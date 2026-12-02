@@ -47,12 +47,12 @@ Types : `note, npc, place, faction, item, quest, clue, creature, session, event,
 Visibilités : `private` (moi seul), `gm` (moi + MJ), `group` (tous), `custom` (moi + `acl: [userId]`).
 `collab` : page commune modifiable par tous les joueurs (par défaut à la publication pour `npc, place, faction, item, quest, creature, clue, rumor, theory, map, pin`).
 
-Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdown), data, visibility, collab, parentId, sessionId, characterId, pinned, version, createdAt, updatedAt, revealedAt, deletedAt, canWrite, mine, acl? }`.
+Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdown), data, visibility, collab, parentId, sessionId, characterId, pinned, version, createdAt, updatedAt, revealedAt, deletedAt, canWrite, mine, acl?, commentCount, lastCommentAt, votes? }`. Liens : `{ id, type, title, kind }` (`mention`, `related`, `giver`…).
 `GET` d'une entrée ajoute : `links`, `backlinks` (`[{id,type,title}]`), `children` (entrées filles lisibles), `comments`, `votes: {up, down, mine}`, `revisionCount`.
 
 | Méthode | Route | Notes |
 | --- | --- | --- |
-| GET | `/campaigns/:cid/entries` | filtres : `type` (liste séparée par virgules), `owner=me|<uid>`, `visibility`, `session`, `parent`, `withChildren=1`, `character`, `pinned=1`, `status` (= `data.status`), `tag` (dans `data.tags`), `since`, `q` (plein texte), `trash=1`, `full=1` (sinon `excerpt` au lieu de `body`), `sort=updated|title|created`, `limit` (≤ 500), `cursor` → `{ items, next }` |
+| GET | `/campaigns/:cid/entries` | filtres : `type` (liste séparée par virgules), `owner=me|<uid>`, `visibility` (ou `shared` = tout sauf privé), `sharedWithMe=1` (entrées d'autres partagées avec moi : `custom`/`gm`), `withVotes=1` (ajoute `votes`), `session`, `parent`, `withChildren=1`, `character`, `pinned=1`, `status` (= `data.status`), `tag` (dans `data.tags`), `since`, `q` (plein texte), `trash=1`, `full=1` (sinon `excerpt` au lieu de `body`), `sort=updated|title|created`, `limit` (≤ 500), `cursor` → `{ items, next }` |
 | POST | `/campaigns/:cid/entries` | `{ type, title, body?, data?, visibility?, acl?, collab?, parentId?, sessionId?, characterId?, pinned?, announce? }` (MJ + `announce` : notifie tout le monde) |
 | GET / PATCH / DELETE | `/campaigns/:cid/entries/:id` | PATCH partiel + `ifVersion` ; seul l'auteur change visibilité/type/parent/collab ; DELETE = corbeille (auteur, ou MJ pour masquer une entrée `group`) |
 | POST | `…/entries/:id/visibility` | `{ visibility, acl?, collab? }` : publier / dépublier / partager (auteur) |
@@ -61,6 +61,7 @@ Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdo
 | POST / DELETE | `…/entries/:id/links`, `…/links/:to?kind=` | `{ to, kind? }` |
 | POST | `…/entries/:id/comments` ; DELETE `/campaigns/:cid/comments/:commentId` | `{ body }` |
 | POST | `…/entries/:id/vote` | `{ value: -1|0|1 }` → `{ up, down, mine }` |
+| POST | `…/entries/:id/resolve` | MJ : classe une question « Au MJ » `{ resolved, answer? }` (notifie le joueur) |
 
 Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des liens et rétroliens) ; `@identifiant` notifie la personne si elle peut lire l'entrée.
 
@@ -114,7 +115,7 @@ Vue d'un personnage : `{ id, name, ownerId, ownerName, status, theme, portrait, 
 | GET | `/campaigns/:cid/combat` | `{ current }` (combat actif ou null) |
 | POST | `/campaigns/:cid/combats` | `{ name?, combatants: [{ kind: pc|npc|ally|lair, characterId?, name, init, hp, ac, hidden, showHp, srd }] }` |
 | POST | `/campaigns/:cid/combats/:id/ops` | `{ action, args, ifVersion? }` : `join {characterId, init}`, `add {combatants}`, `setInit {id, init}`, `update {id, name?, hp?, damage?, ac?, hidden?, showHp?, note?}`, `conditions {id, conditions}`, `remove {id}`, `next`, `prev`, `end`, `reopen` |
-| POST / GET | `/campaigns/:cid/dice` | `{ expr, label?, visibility?: private|gm|group, characterId?, adv?, dis? }` ; GET `?mine=1&limit=` |
+| POST / GET | `/campaigns/:cid/dice` | `{ expr, label?, visibility?: private|gm|group, characterId?, adv?, dis?, luck?, crit? }` ; GET `?mine=1&limit=` ; `GET …/dice/stats` (avec consentement) |
 | GET | `/campaigns/:cid/search?q=&types=&srd=0` | `{ entries, characters, srd }` |
 | GET | `/srd/search?q=&kind=` · `/srd/:kind/:id` | compendium SRD 5.2.1 (CC-BY-4.0) |
 
@@ -133,7 +134,9 @@ Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, cha
 | GET | `/campaigns/:cid/ai` | `{ available, source: user|campaign|server, model }` |
 | POST | `/campaigns/:cid/ai[?stream=1]` | `{ mode, input, history?, sessionId?, entryId?, characterId?, voice?, lang? }` ; modes : `ask, turn, rules, memory, cleanup, recap, chronicle, briefing, translate, generator (MJ)` ; flux SSE `event: text {d}`, `done {text, json?}`, `error` |
 | GET / PUT / DELETE | `/campaigns/:cid/secrets[/:kind]` | MJ : `anthropic`, `slack_webhook` |
-| GET / POST | `/campaigns/:cid/slack` | POST `{ text, confirm: true }` — **toujours après confirmation explicite dans l'interface** |
+| GET / POST | `/campaigns/:cid/slack` | POST `{ text, confirm: true, sessionId? }` — **toujours après confirmation explicite dans l'interface** (`sessionId` : marque `slackPostedAt`) |
+| GET | `/docs/:name?lang=` | guides en Markdown : `connecteur`, `joueur`, `deploiement` (adresse réelle substituée) |
+| GET | `/campaigns/:cid/achievements` · `/pantheon` | succès du groupe, personnages tombés |
 | GET | `/campaigns/:cid/export?format=json|md|ics&scope=mine|readable` | sauvegarde JSON, coffre Obsidian (zip), agenda |
 | GET | `/campaigns/:cid/book` | livre de campagne (sessions publiques + pages communes) |
 | POST | `/campaigns/:cid/import/tobinhq/preview` · `/import/tobinhq` | sauvegarde Tobin HQ (`{ backup, character? }`) → tout en privé |
