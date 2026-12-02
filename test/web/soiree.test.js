@@ -204,6 +204,9 @@ test('table : « Tu es le prochain » et mon combattant', () => {
 test('table : butin pré-rempli depuis une ligne du fil', () => {
   assert.deepEqual(lootFromLine('40 po et 2 potions de soins'), { coins: { gp: 40 }, items: [{ name: 'potions de soins', qty: 2 }] });
   assert.deepEqual(lootFromLine('15 gp, 3 sp and a rusty key'), { coins: { gp: 15, sp: 3 }, items: [{ name: 'a rusty key', qty: 1 }] });
+  // l'étiquette « Loot: » / « Butin : » (exemple du guide) n'est pas un objet
+  assert.deepEqual(lootFromLine('Loot: 30 gp and a silver dagger'), { coins: { gp: 30 }, items: [{ name: 'a silver dagger', qty: 1 }] });
+  assert.deepEqual(lootFromLine('Butin : 12 po, une gemme'), { coins: { gp: 12 }, items: [{ name: 'une gemme', qty: 1 }] });
   assert.deepEqual(lootFromLine('Quarante po et une clé rouillée').coins, {});
   assert.deepEqual(lootFromLine('12 pièces d’or').coins, { gp: 12 });
   assert.equal(coinsText({ gp: 40, sp: 3 }, mkT2('fr')), '40 po, 3 pa');

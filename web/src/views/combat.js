@@ -5,7 +5,7 @@
    cachés / révélés, dégâts rapides, états, suivant / précédent, fin. Conflits 409 : rechargement et reprise silencieux. */
 import * as S from './_soiree.js';
 import { groupCombatants, logEntry, currentTurn, monsterInitMod, monsterName, encounterCombatants, myCombatant, bonusActionFeatures } from './_soiree-logic.js';
-import { CONDITIONS } from '../../../shared/i18n-terms.js';
+import { CONDITIONS, knownTerm } from '../../../shared/i18n-terms.js';
 import { derive } from '../../../shared/rules/character.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { rand } from '../core/util.js';
@@ -190,7 +190,7 @@ function meCard(ctx, combat) {
         <button type="button" class="btn lg primary tb-heal" data-a="tb-hp" data-k="heal" data-id="${esc(c.id)}">${icon('plus')}<span>${th('w.perso.heal')}</span></button>
         <button type="button" class="btn tb-tmp" data-a="tb-hp" data-k="temp" data-id="${esc(c.id)}">${icon('shield')}<span>${th('table.hp.m.temp')}</span></button></div></div>`;
   const ds = char.sheet.deathSaves || {};
-  const death = hp.current === 0 && !d.dead ? `<div class="banner bad tb-death" data-key="tb-death">${icon('skull')}<div class="grow"><b>${ctx.term('Death Saving Throws', 'Jets de sauvegarde contre la mort')}</b> · ${th('table.me.deathCount', { s: ds.success || 0, f: ds.failure || 0 })}
+  const death = hp.current === 0 && !d.dead ? `<div class="banner bad tb-death" data-key="tb-death">${icon('skull')}<div class="grow"><b>${ctx.term('Death Saving Throws', 'Jets de sauvegarde contre la mort')}</b> · ${th('table.me.deathOk', { n: ds.success || 0 })} · ${th('table.me.deathKo', { n: ds.failure || 0 })}
       <div class="row"><button type="button" class="btn primary" data-a="cb-ds-roll" data-char="${cid}">${icon('d20')}<span>${th('table.me.deathRoll')}</span></button><button type="button" class="btn sm" data-a="cb-ds" data-k="success" data-char="${cid}">${th('table.me.success')}</button><button type="button" class="btn sm" data-a="cb-ds" data-k="failure" data-char="${cid}">${th('table.me.failure')}</button></div></div></div>` : '';
   // états en un toucher (la fiche est la seule vérité), épuisement, inspiration, concentration
   const on = new Set(d.conditions.map((x) => x.id));
@@ -211,7 +211,7 @@ function meCard(ctx, combat) {
   const roll = ctx.ui.tbRoll && ctx.ui.tbRoll.cid === char.id ? rollHtml(ctx, ctx.ui.tbRoll, { key: 'tb-roll' }) : '';
   const atks = d.attacks.length ? `<div class="tb-sec" data-key="tb-atks"><h3 class="so-h3">${icon('sword')}${th('table.me.attacks')}</h3>
       ${sa ? `<button type="button" class="chip tb-sneak${sneakOn ? ' on' : ''}" aria-pressed="${sneakOn}" data-a="cb-sneak">${icon('target')}<span>${ctx.term('Sneak Attack', 'Attaque sournoise')} ${esc(sa)}</span></button>` : ''}
-      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range, w.mastery].filter(Boolean).join(' · '))}</small></span>
+      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range, w.mastery ? ((k) => (k ? ctx.termText(k.en, k.fr) : w.mastery))(knownTerm(w.mastery)) : ''].filter(Boolean).join(' · '))}</small></span>
         <span class="row nowrap"><button type="button" class="btn tb-hit" data-a="cb-atk" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollHit', { name: wname(w), bonus: signA(w.hit - d.d20malus) })}">${icon('target')}<span>${esc(signA(w.hit - d.d20malus))}</span></button>
         <button type="button" class="btn primary tb-wdmg${ctx.ui.tbHit === `${char.id}:${i}` ? ' tb-next' : ''}" data-a="cb-dmg" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollDmg', { name: wname(w), dmg: w.dmg })}">${icon('sword')}<span>${esc(w.dmg)}${sneakOn && sa ? ` + ${esc(sa)}` : ''}</span></button></span></li>`).join('')}</ul>
       <div data-key="tb-rollzone" class="tb-rollzone">${roll}</div></div>` : '';
@@ -490,7 +490,7 @@ export default {
     'cb-init': async (el, ctx) => {
       const c = findC(ctx, el.dataset.id); if (!c) return;
       const ids = el.dataset.group ? el.dataset.group.split(',') : [c.id];
-      const v = await ctx.form({ title: ctx.t('soiree.combat.initOf', { name: ids.length > 1 ? c.name.replace(/\s+\d+$/, '') : c.name, n: c.init ?? '—' }), fields: [{ id: 'init', label: ctx.t('soiree.combat.init'), type: 'number', min: -20, max: 60, value: c.init ?? '', required: true, autofocus: true }], ok: ctx.t('ui.save') });
+      const v = await ctx.form({ title: ctx.t(c.init == null ? 'soiree.combat.initFor' : 'soiree.combat.initOf', { name: ids.length > 1 ? c.name.replace(/\s+\d+$/, '') : c.name, n: c.init ?? '' }), fields: [{ id: 'init', label: ctx.t('soiree.combat.init'), type: 'number', min: -20, max: 60, value: c.init ?? '', required: true, autofocus: true }], ok: ctx.t('ui.save') });
       if (!v || v.init === '') return;
       for (const id of ids) await S.combatOp(ctx, 'setInit', { id, init: Math.trunc(v.init) });
     },

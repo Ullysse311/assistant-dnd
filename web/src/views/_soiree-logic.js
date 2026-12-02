@@ -102,7 +102,8 @@ const COIN_UNITS = { po: 'gp', gp: 'gp', or: 'gp', gold: 'gp', pa: 'sp', sp: 'sp
  */
 export function lootFromLine(text) {
   const coins = {};
-  let rest = String(text || '').replace(/(\d+)\s*(po|gp|pa|sp|pc|cp|pp|pe|ep|pièces? d['’]or|pi[eè]ces? d['’]argent|gold(?: pieces?)?|silver(?: pieces?)?|copper(?: pieces?)?|platinum(?: pieces?)?|electrum(?: pieces?)?)\b\.?/gi, (m, n, u) => {
+  // « Loot: 30 gp… », « Butin : … » (l'exemple du guide) : l'étiquette n'est pas un objet
+  let rest = String(text || '').replace(/^\s*(?:loot|butin|treasure|trésor)\s*[:\-–—]\s*/i, '').replace(/(\d+)\s*(po|gp|pa|sp|pc|cp|pp|pe|ep|pièces? d['’]or|pi[eè]ces? d['’]argent|gold(?: pieces?)?|silver(?: pieces?)?|copper(?: pieces?)?|platinum(?: pieces?)?|electrum(?: pieces?)?)\b\.?/gi, (m, n, u) => {
     const key = /or$|gold/i.test(u) ? 'gp' : /argent|silver/i.test(u) ? 'sp' : /copper/i.test(u) ? 'cp' : /platinum/i.test(u) ? 'pp' : /electrum/i.test(u) ? 'ep' : COIN_UNITS[u.toLowerCase()];
     if (key) coins[key] = (coins[key] || 0) + Number(n);
     return ' , ';

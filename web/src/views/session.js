@@ -90,7 +90,10 @@ export async function lootFromFeed(ctx, eventId, sessionId) {
   const text = String(line.body || line.title || '').trim();
   const { coins, items } = lootFromLine(text);
   const session = live?.id === sid ? live : null;
-  const participants = (session?.data?.present || []).length ? session.data.present.slice(0, 30) : [ctx.me.id];
+  // le partage se fait entre les personnages présents : le MJ n'a pas de part
+  const gms = new Set((ctx.campaign?.members || []).filter((m) => m.role === 'gm').map((m) => m.id));
+  const present = (session?.data?.present || []).filter((u) => !gms.has(u));
+  const participants = present.length ? present.slice(0, 30) : [ctx.me.id];
   const res = await ctx.api.post(ctx.path('/entries'), {
     type: 'loot', title: text.split('\n')[0].slice(0, 120) || ctx.t('soiree.kind.loot'), body: '', visibility: 'private', sessionId: sid,
     data: { coins, items: items.map((i) => ({ name: i.name, qty: i.qty, value: 0, magic: false })), participants, settled: false, sessionId: sid, fromEvent: eventId },
@@ -370,7 +373,8 @@ const view = {
       if (!feed) { try { feed = (await ctx.store.fetch(feedKey(ctx, s.id)))?.items || []; } catch (e) { feed = []; } }
       // bilan de la soirée (combat, butins, documents révélés), filtré par mes droits ; sans lui, le fil seul
       let digest = null;
-      try { digest = await ctx.api.get(ctx.path(`/sessions/${s.id}/digest`)); } catch (e) { digest = null; }
+      // le résumé est publié au groupe (et peut partir sur Slack) : seulement ce que le groupe peut lire
+      try { digest = await ctx.api.get(ctx.path(`/sessions/${s.id}/digest?audience=group`)); } catch (e) { digest = null; }
       el.disabled = false;
       // le résumé est publié au groupe : il est rédigé dans la langue des contenus de la campagne
       const lang = S.contentLang(ctx);
@@ -411,7 +415,10 @@ const view = {
       const variants = parts.second
         ? [{ id: 'second', label: ctx.t('soiree.slack.second'), text: slackText(s, parts.second) }, { id: 'all', label: ctx.t('soiree.slack.all'), text: slackText(s, s.body) }, { id: 'first', label: ctx.t('soiree.slack.first'), text: slackText(s, parts.first) }]
         : [{ id: 'all', label: ctx.t('soiree.slack.all'), text: slackText(s, s.body) }];
-      if (await S.confirmSlack(ctx, variants)) ctx.set({ slackSent: true });
+      if (await S.confirmSlack(ctx, variants, { sessionId: s.id, postedAt: s.data?.slackPostedAt || null })) {
+        ctx.set({ slackSent: true });
+        ctx.store.invalidate(ctx.path('/entries/' + s.id), { exact: true });
+      }
     },
     'so-done-close': (el, ctx) => ctx.set({ ended: null, slackSent: false }),
     'so-inspi': async (el, ctx) => {

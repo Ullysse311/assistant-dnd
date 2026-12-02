@@ -314,7 +314,7 @@ export async function streamAi(ctx, body, { onText, signal } = {}) {
  * Ouvre la confirmation d'envoi sur Slack. variants : [{ id, label, text }] (le premier est choisi) ; rien n'est envoyé
  * avant le clic sur « Envoyer ». Résout true si envoyé.
  */
-export function confirmSlack(ctx, variants) {
+export function confirmSlack(ctx, variants, { sessionId = null, postedAt = null } = {}) {
   return new Promise((resolve) => {
     let cur = variants[0];
     let sent = false;
@@ -322,7 +322,7 @@ export function confirmSlack(ctx, variants) {
     const bodyHtml = () => `<p>${th(channel ? 'soiree.slack.intro.channel' : 'soiree.slack.intro', { channel: channel || '' })}</p>
       ${variants.length > 1 ? `<span class="seg sm" role="radiogroup" aria-label="${th('soiree.slack.which')}">${variants.map((v) => `<label><input type="radio" name="so-slack-v" value="${esc(v.id)}"${v.id === cur.id ? ' checked' : ''}><span>${esc(v.label)}</span></label>`).join('')}</span>` : ''}
       <pre class="so-pre" data-slack-text tabindex="0" aria-label="${th('soiree.slack.exact')}">${esc(cur.text)}</pre>
-      <p class="hint">${th('soiree.slack.hint')}</p>`;
+      <p class="hint">${th('soiree.slack.hint')}</p>${postedAt ? `<p class="banner warn" role="note">${th('soiree.slack.already', { when: ctx.fmtDate(postedAt, 'datetime') })}</p>` : ''}`;
     const s = sheet({
       title: `${icon('send')} ${th('soiree.slack.title')}`,
       body: bodyHtml(),
@@ -338,7 +338,8 @@ export function confirmSlack(ctx, variants) {
     btn.onclick = async () => {
       btn.disabled = true;
       try {
-        await ctx.api.post(ctx.path('/slack'), { text: cur.text, confirm: true }, { queue: false });
+        // avec sessionId, le serveur note la publication (évite qu'un autre joueur la refasse)
+        await ctx.api.post(ctx.path('/slack'), { text: cur.text, confirm: true, ...(sessionId ? { sessionId } : {}) }, { queue: false });
         sent = true;
         toast(t('soiree.slack.sent'), { type: 'ok' });
         s.close(true);

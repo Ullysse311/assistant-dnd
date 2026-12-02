@@ -22,7 +22,7 @@ export default function (router, ctx) {
   router.post('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.status(201).json(sessions.post(ctx, req.actor, req.params.id, req.body || {})));
   router.post('/campaigns/:cid/sessions/:id/end', user, actor, (req, res) => res.json(sessions.end(ctx, req.actor, req.params.id, req.body || {})));
   // bilan de la soirée (combats, dégâts subis visibles, butins de la session, documents révélés) pour le résumé sans IA
-  router.get('/campaigns/:cid/sessions/:id/digest', user, actor, (req, res) => res.json(sessions.digest(ctx, req.actor, req.params.id)));
+  router.get('/campaigns/:cid/sessions/:id/digest', user, actor, (req, res) => res.json(sessions.digest(ctx, req.actor, req.params.id, { audience: req.query.audience === 'group' ? 'group' : undefined })));
 
   router.get('/campaigns/:cid/achievements', user, actor, (req, res) => res.json({ items: achievements.compute(ctx, req.actor, { lang: req.query.lang }) }));
   router.get('/campaigns/:cid/pantheon', user, actor, (req, res) => res.json({ items: achievements.pantheon(ctx, req.actor) }));

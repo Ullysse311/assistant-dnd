@@ -127,9 +127,14 @@ function normalizeCombatant(ctx, actor, input) {
 function sortOrder(s) {
   const curId = s.order[s.turn]?.id;
   s.order.sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || (a.kind === 'pc' ? -1 : 1) - (b.kind === 'pc' ? -1 : 1) || a.name.localeCompare(b.name));
+  // tant que personne n'a joué (le MJ a lancé la rencontre, les joueurs jettent leur initiative), le round 1 commence
+  // en haut de l'ordre : un personnage qui rejoint avec 17 joue avant le monstre à 11
+  if (!hasStarted(s)) { s.turn = 0; return; }
   const idx = s.order.findIndex((c) => c.id === curId);
   s.turn = idx >= 0 ? idx : 0;
 }
+/** Le combat a-t-il commencé (un tour a été passé) ? Combats d'avant ce drapeau : une ligne « turn » dans le journal. */
+const hasStarted = (s) => !!s.started || (s.round || 1) > 1 || (s.log || []).some((l) => l.code === 'turn');
 
 /**
  * États d'un personnage joueur depuis le combat : appliqués à SA FICHE par le moteur de règles (une seule vérité,
@@ -237,11 +242,13 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const cur = s.order[s.turn];
       if (!driver && cur?.ownerId !== actor.userId) throw forbidden('Ce n’est pas ton tour.');
       if (!s.order.length) break;
-      let guard = 0;
-      do { s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; } guard++; } while (s.order[s.turn]?.hidden && guard <= s.order.length && !driver);
+      // un combattant caché joue aussi son tour (les joueurs voient « En attente… ») : on ne le saute jamais,
+      // quel que soit celui qui avance le tour
+      s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; }
+      s.started = true;
       log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden); break;
     }
-    case 'prev': { onlyDriver(); if (!s.order.length) break; s.turn--; if (s.turn < 0) { s.turn = s.order.length - 1; s.round = Math.max(1, (s.round || 1) - 1); } break; }
+    case 'prev': { onlyDriver(); if (!s.order.length) break; s.started = true; s.turn--; if (s.turn < 0) { s.turn = s.order.length - 1; s.round = Math.max(1, (s.round || 1) - 1); } break; }
     case 'end': { onlyDriver(); log('end'); break; }
     case 'reopen': { onlyDriver(); log('reopen'); break; }
     default: throw bad(`Action inconnue : ${action}.`);

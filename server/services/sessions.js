@@ -92,7 +92,12 @@ const UNDO_DAMAGE = /^(?:Annulé\s*:\s*|Undone:\s*)[−-]\s?(\d+)\s*(?:PV|HP)$/;
  * Renvoie { from, to, combats: [{ id, name, rounds, defeated: [{ name, n }], foes, dealt }],
  *           damage: [{ characterId, name, taken }], loot: [{ id, title, coins, items, visibility }], revealed: [{ id, title, type }] }.
  */
-export function digest(ctx, actor, id) {
+/**
+ * Matière du résumé de soirée. audience 'group' : ce que le GROUPE peut lire (le résumé est publié au groupe et
+ * peut partir sur Slack) — jamais un monstre resté caché, jamais une ligne secrète du meneur, et les dégâts subis
+ * seulement pour les personnages partagés « en entier » avec le groupe (ou ceux de l'auteur, libre de publier les siens).
+ */
+export function digest(ctx, actor, id, { audience } = {}) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
   if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
   const d = parseJson(row.data);
@@ -100,8 +105,11 @@ export function digest(ctx, actor, id) {
   const to = d.endedAt || now();
   const inWindow = (x) => x && x >= from && x <= to;
 
+  const group = audience === 'group';
+  // lecteur fictif « le groupe » : ni MJ, propriétaire de rien, partage de chaque personnage = partage avec le groupe
+  const viewer = group ? { ...actor, userId: '\u0000group', isGm: false, role: 'player' } : actor;
   const combats = ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at LIMIT 20').all(actor.campaignId, from, to).map((r) => {
-    const v = projectCombat(ctx, actor, r);
+    const v = projectCombat(ctx, viewer, r);
     const state = parseJson(r.state, {});
     const foes = v.order.filter((c) => c.kind === 'npc');
     const counts = new Map();
@@ -110,18 +118,21 @@ export function digest(ctx, actor, id) {
       counts.set(base, (counts.get(base) || 0) + 1);
     }
     // dégâts infligés : lignes du journal que le lecteur a le droit de lire (les secrets du meneur restent cachés)
-    const dealt = (state.log || []).filter((l) => l.code === 'hp' && (!l.secret || actor.isGm || l.by === actor.userId))
+    const dealt = (state.log || []).filter((l) => l.code === 'hp' && (!l.secret || (!group && (actor.isGm || l.by === actor.userId))))
       .reduce((n, l) => n + (Number(l.p?.delta) < 0 ? -Number(l.p.delta) : 0), 0);
     return { id: v.id, name: v.name || '', rounds: v.round, status: v.status, foes: foes.length, defeated: [...counts].map(([name, n]) => ({ name, n })), dealt };
   });
 
   // dégâts subis : actions de personnage de la soirée (détail visible seulement pour une fiche partagée en entier)
   const taken = new Map();
+  const shareOf = new Map(ctx.db.prepare('SELECT id, owner_id, share_group FROM characters WHERE campaign_id = ?').all(actor.campaignId).map((c) => [c.id, c]));
+  const publicDamage = (cid) => { const c = shareOf.get(cid); return !!c && (c.share_group === 'full' || c.owner_id === actor.userId); };
   let before;
   for (let page = 0; page < 5; page++) {
     const items = listActivity(ctx, actor, { limit: 200, before });
     for (const a of items) {
       if (a.verb !== 'character_action' || !a.characterId || !inWindow(a.createdAt) || !a.detail?.q) continue;
+      if (group && !publicDamage(a.characterId)) continue;
       const q = String(a.detail.q).trim();
       let m = DAMAGE.exec(q), n = m ? Number(m[1]) : 0;
       if (!m && (m = UNDO_DAMAGE.exec(q))) n = -Number(m[1]);
@@ -135,6 +146,7 @@ export function digest(ctx, actor, id) {
   }
 
   const loot = entries.list(ctx, actor, { type: 'loot', session: id, limit: 100, full: true }).items
+    .filter((e) => !group || e.visibility === 'group')
     .map((e) => ({ id: e.id, title: e.title, coins: e.data?.coins || {}, items: (e.data?.items || []).map((x) => ({ name: x.name, qty: x.qty ?? 1 })), visibility: e.visibility }));
   const revealed = entries.list(ctx, actor, { type: 'handout', since: from, limit: 100 }).items
     .filter((e) => e.visibility === 'group' && inWindow(e.revealedAt))

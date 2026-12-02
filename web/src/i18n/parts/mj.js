@@ -877,7 +877,7 @@ export default {
     'mj.enc.needOne': 'Add at least one creature.',
     'mj.enc.saved': 'Encounter “{title}” saved.',
     'mj.enc.launchTitle': 'Launch “{name}”',
-    'mj.enc.launchIntro': { one: '{n} creature joins the shared combat, Initiative rolled automatically.', other: '{n} creatures join the shared combat, Initiative rolled automatically.' },
+    'mj.enc.launchIntro': { one: '{n} creature joins the shared combat; initiative is rolled automatically.', other: '{n} creatures join the shared combat; initiative is rolled automatically.' },
     'mj.enc.hidden': 'Creatures hidden from players at first',
     'mj.enc.hiddenHint': 'Reveal them whenever you like from the combat screen.',
     'mj.enc.pcs': 'Add characters right away (optional)',
