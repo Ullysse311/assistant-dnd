@@ -61,8 +61,11 @@ export function visibleTabs(ctx, all) {
 
 function syncHtml() {
   const s = api.sync.get();
-  const label = t('sync.' + s.state, { n: s.pending });
-  return `<button type="button" class="sync" id="sync" data-a="sync-info" data-state="${s.state}" aria-label="${esc(label)}" title="${esc(label)}"><i aria-hidden="true"></i><b>${esc(t('sync.short.' + s.state, { n: s.pending }))}</b></button>`;
+  const short = t('sync.short.' + s.state, { n: s.pending });
+  const long = t('sync.' + s.state, { n: s.pending });
+  // nom accessible = texte visible d'abord (commande vocale), puis le détail
+  const label = long.toLowerCase().startsWith(short.toLowerCase()) ? long : `${short} — ${long}`;
+  return `<button type="button" class="sync" id="sync" data-a="sync-info" data-state="${s.state}" aria-label="${esc(label)}" title="${esc(long)}"><i aria-hidden="true"></i><b>${esc(t('sync.short.' + s.state, { n: s.pending }))}</b></button>`;
 }
 /** Met à jour seulement l'indicateur de synchro. */
 export function renderSync() {

@@ -120,19 +120,19 @@ export default {
             if (it.group !== cur) {
               if (cur !== null) html += '</ul></section>';
               cur = it.group;
-              html += `<section class="wk-sgroup" aria-labelledby="sg-${esc(cur)}" data-key="sg-${esc(cur)}"><h2 class="wk-h3" id="sg-${esc(cur)}" role="presentation">${esc(groupLabel(ctx, cur))}</h2><ul class="wk-slist" role="group" aria-labelledby="sg-${esc(cur)}">`;
+              html += `<section class="wk-sgroup" aria-labelledby="sg-${esc(cur)}" data-key="sg-${esc(cur)}"><h2 class="wk-h3" id="sg-${esc(cur)}">${esc(groupLabel(ctx, cur))}</h2><ul class="wk-slist">`;
             }
-            const attrs = `id="wk-sr-${i}" role="option" aria-selected="${i === sel}" class="wk-sr${i === sel ? ' on' : ''}" data-i="${i}"`;
-            html += `<li role="none" data-key="r-${esc(it.id)}">${it.href ? `<a ${attrs} href="${esc(it.href)}" data-a="wk-s-go">${it.html}</a>` : it.kind === 'srd' ? `<button type="button" ${attrs} data-a="wk-s-go">${it.html}</button>` : `<div ${attrs}>${it.html}</div>`}</li>`;
+            // simples titres et listes de liens (lecteurs d'écran) ; le résultat choisi aux flèches porte aria-current
+            const attrs = `id="wk-sr-${i}"${i === sel ? ' aria-current="true"' : ''} class="wk-sr${i === sel ? ' on' : ''}" data-i="${i}"`;
+            html += `<li data-key="r-${esc(it.id)}">${it.href ? `<a ${attrs} href="${esc(it.href)}" data-a="wk-s-go">${it.html}</a>` : it.kind === 'srd' ? `<button type="button" ${attrs} data-a="wk-s-go">${it.html}</button>` : `<div ${attrs}>${it.html}</div>`}</li>`;
           });
           html += '</ul></section>';
-          body = `<p class="small muted" aria-live="polite" data-key="n">${th('wiki.search.count', { n: list.length })}</p><div class="wk-sres" role="listbox" id="wk-slist" aria-label="${th('wiki.search.results')}" data-key="res">${html}</div>`;
+          body = `<p class="small muted" aria-live="polite" data-key="n">${th('wiki.search.count', { n: list.length })}</p><div class="wk-sres" id="wk-slist" role="region" aria-label="${th('wiki.search.results')}" data-key="res">${html}</div>`;
         }
       }
     }
-    const sel = Number(ctx.ui.sel) || 0;
     const box = `<div class="card wk-sbox" data-key="box"><div class="wk-search lg"><label class="sr" for="wk-sq">${th('wiki.search.label')}</label>${icon('search')}
-      <input id="wk-sq" type="search" data-bind="q" data-keys="wk-search" value="${esc(ctx.ui.q || '')}" placeholder="${th('wiki.search.placeholderAll')}" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="${list.length > 0}" aria-controls="wk-slist" aria-autocomplete="list"${list.length ? ` aria-activedescendant="wk-sr-${sel}"` : ''}></div></div>`;
+      <input id="wk-sq" type="search" data-bind="q" data-keys="wk-search" value="${esc(ctx.ui.q || '')}" placeholder="${th('wiki.search.placeholderAll')}" autocomplete="off" enterkeyhint="search" aria-controls="wk-slist"></div></div>`;
     ctx.ui._list = list;
     return `${head}${W.subnav(ctx, 'recherche')}${box}${body}`;
   },

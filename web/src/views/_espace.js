@@ -303,7 +303,7 @@ export async function pickVisibility(ctx, e) {
 /** Confirmation avant la toute première publication au groupe (puis plus jamais). */
 export async function confirmFirstGroup(ctx, e) {
   if (userPrefs().espaceGroupOk) return true;
-  const ok = await confirm(t('espace.vis.firstGroup', { title: e.title || t('espace.untitled') }), { title: t('espace.vis.firstGroupTitle'), ok: t('espace.vis.publish') });
+  const ok = await confirm(t('espace.vis.firstGroup', { title: e.title || t('espace.untitled') }), { title: t('espace.vis.firstGroupTitle'), ok: t('espace.vis.publish'), careful: true });
   if (ok) setUserPrefs({ espaceGroupOk: true });
   return ok;
 }

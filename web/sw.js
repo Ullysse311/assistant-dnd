@@ -1,5 +1,5 @@
 /* Service worker du Grimoire de la Guilde.
-   - Coquille (index.html, dist/app.js, dist/app.css, dictionnaires dist/i18n-*.json, manifeste, icônes) : mise en cache à l'installation,
+   - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes ; le dictionnaire de la langue utilisée au passage) : mise en cache à l'installation,
      servie depuis le cache puis rafraîchie en arrière-plan.
    - Données SRD (data/*.json) : cache d'abord, rafraîchies en arrière-plan.
    - Polices (fonts/*) hébergées par le Grimoire : cache d'abord (elles ne changent pas).
@@ -10,12 +10,14 @@
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = `gdg-shell-${VERSION}`;
 const DATA = 'gdg-data-v1';
-const SHELL_FILES = ['./', 'index.html', 'dist/app.js', 'dist/app.css', 'dist/i18n-fr.json', 'dist/i18n-en.json', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+// (les dictionnaires dist/i18n-*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
+const SHELL_FILES = ['./', 'index.html', 'dist/app.js', 'dist/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    await cache.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'reload' })));
+    // 'no-cache' : revalidation auprès du serveur (304 si la page vient de les charger) au lieu d'un second téléchargement
+    await cache.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'no-cache' })));
   })());
 });
 

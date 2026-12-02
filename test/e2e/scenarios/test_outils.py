@@ -156,11 +156,11 @@ def t_settings_fr(b):
     # style des termes de jeu
     p.click('label:has(input[name="termsStyle"][value="french"])'); settle(p, 300)
     ex = p.inner_text('.ou-example')
-    assert 'Action rusée' in ex and 'Cunning' not in ex, ex
+    assert ex.strip() == 'Ruse' and 'Cunning' not in ex, ex
     p.click('label:has(input[name="termsStyle"][value="english"])'); settle(p, 300)
     ex = p.inner_text('.ou-example'); assert ex.strip() == 'Cunning Action', ex
     p.click('label:has(input[name="termsStyle"][value="bilingual"])'); settle(p, 300)
-    ex = p.inner_text('.ou-example'); assert 'Cunning Action' in ex and '(Action rusée)' in ex, ex
+    ex = p.inner_text('.ou-example'); assert 'Cunning Action' in ex and '(Ruse)' in ex, ex
     # visibilité par défaut de mes notes (enregistrée sur le compte)
     p.click('#ou-s-confidentialite label:has(input[name="defaultVisibility"][value="group"])'); settle(p, 900)
     assert p.evaluate("fetch('/api/me').then((r) => r.json()).then((j) => j.user.prefs.defaultVisibility)") == 'group'

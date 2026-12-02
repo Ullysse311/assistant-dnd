@@ -65,7 +65,7 @@ export function yourTurnAlert({ key, name, round, toastIt = false } = {}) {
       action: r.cid ? { label: t('soiree.turn.open'), run: () => go(href({ cid: r.cid, view: 'combat' })) } : undefined,
     });
   }
-  announce(t('soiree.turn.banner'));
+  announce(t('soiree.turn.banner'), { urgent: true });
   return true;
 }
 /** Alerte douce « Tu es le prochain » (une fois par tour). */
@@ -225,7 +225,7 @@ export const visBadge = (v) => (v && v !== 'group' ? `<span class="pill line so-
 /** Confirmation avant la première publication au groupe (une fois par compte). */
 export async function confirmGroupOnce(ctx) {
   if (ctx.prefs?.soireeGroupOk) return true;
-  const ok = await ctx.confirm(t('soiree.vis.firstGroup'), { title: t('soiree.vis.firstGroupTitle'), ok: t('soiree.vis.firstGroupOk') });
+  const ok = await ctx.confirm(t('soiree.vis.firstGroup'), { title: t('soiree.vis.firstGroupTitle'), ok: t('soiree.vis.firstGroupOk'), careful: true });
   if (ok) ctx.setPrefs({ soireeGroupOk: true });
   return ok;
 }
@@ -477,6 +477,14 @@ registerGlobalActions({
   'tb-end': async (el, ctx) => {
     el.disabled = true;
     try { await combatOp(ctx, 'next'); ctx.play('tap'); announce(t('table.banner.ended')); } finally { el.disabled = false; }
+    // le bandeau disparaît avec le bouton : le focus va sur le titre de l'écran (pas sur <body>)
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body && document.contains(document.activeElement)) return;
+      const h1 = document.querySelector('#view h1') || document.getElementById('view');
+      if (!h1) return;
+      if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
+      h1.focus({ preventScroll: true });
+    });
   },
   'tb-hp': async (el, ctx) => {
     const combat = useCombat(ctx).combat || store.get(ctx.path('/combat'))?.current;

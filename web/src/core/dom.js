@@ -105,8 +105,16 @@ export function toast(msg, o = {}) {
   el.appendChild(x);
   toastRoot.appendChild(el);
   while (toastRoot.children.length > 3) toastRoot.firstChild.remove();
+  // durée : en pause tant que le pointeur ou le focus est sur le toast (le temps de toucher « Annuler »)
   const ms = o.ms || (o.type === 'error' ? 9000 : o.action ? 7000 : 3800);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
+  let left = ms, started = Date.now(), timer = null;
+  const hide = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  const run = () => { started = Date.now(); timer = setTimeout(hide, left); };
+  const pause = () => { if (timer) { clearTimeout(timer); timer = null; left = Math.max(1500, left - (Date.now() - started)); } };
+  el.addEventListener('pointerenter', pause); el.addEventListener('focusin', pause);
+  el.addEventListener('pointerleave', () => { if (!timer && !el.contains(document.activeElement)) run(); });
+  el.addEventListener('focusout', (e) => { if (!timer && !el.contains(e.relatedTarget)) run(); });
+  run();
   return el;
 }
 
@@ -148,8 +156,14 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   stack.push(api);
   try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
   onMount && onMount(api);
+  // focus initial : le champ marqué autofocus, sinon le titre de la feuille (lu par le lecteur d'écran ; la
+  // tabulation repart de là) plutôt que la croix de fermeture
   const f = d.querySelector('[autofocus]');
   if (f) setTimeout(() => f.focus(), 30);
+  else {
+    const h = d.querySelector('.sheet-h h2');
+    if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { if (!d.contains(document.activeElement) || document.activeElement === d.querySelector('.sheet-h [data-close]')) h.focus({ preventScroll: true }); }, 30); }
+  }
   return api;
 }
 export const topSheet = () => stack[stack.length - 1];
@@ -161,7 +175,8 @@ export function confirm(text, o = {}) {
     const s = sheet({
       title: esc(o.title || t('ui.confirm')),
       body: `<p class="lead">${esc(text)}</p>`,
-      foot: `<button type="button" class="btn ghost" data-close>${esc(o.cancel || t('ui.cancel'))}</button><button type="button" class="btn ${o.danger ? 'danger' : 'primary'}" data-ok autofocus>${esc(o.ok || t('ui.confirm'))}</button>`,
+      // o.careful : action vue de toute la table (publier au groupe…) ou destructrice : Entrée ne la déclenche pas d'emblée
+      foot: `<button type="button" class="btn ghost" data-close${o.careful || o.danger ? ' autofocus' : ''}>${esc(o.cancel || t('ui.cancel'))}</button><button type="button" class="btn ${o.danger ? 'danger' : 'primary'}" data-ok${o.careful || o.danger ? '' : ' autofocus'}>${esc(o.ok || t('ui.confirm'))}</button>`,
       onClose: (v) => res(v === true),
     });
     s.el.querySelector('[data-ok]').onclick = () => s.close(true);
@@ -246,9 +261,11 @@ export async function copy(text) {
 }
 
 /** Annonce pour les lecteurs d'écran (région aria-live dédiée). */
-export function announce(msg) {
-  let r = document.getElementById('sr-live');
-  if (!r) { r = document.createElement('div'); r.id = 'sr-live'; r.className = 'sr'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); }
+/** Annonce pour lecteur d'écran. { urgent: true } : région « assertive » (« C'est à toi ! » passe avant le fil). */
+export function announce(msg, { urgent = false } = {}) {
+  const id = urgent ? 'sr-live-urgent' : 'sr-live';
+  let r = document.getElementById(id);
+  if (!r) { r = document.createElement('div'); r.id = id; r.className = 'sr'; r.setAttribute('aria-live', urgent ? 'assertive' : 'polite'); document.body.appendChild(r); }
   r.textContent = '';
   setTimeout(() => { r.textContent = msg; }, 30);
 }

@@ -150,7 +150,12 @@ function renderNow() {
     const first = lastHash === null;
     lastHash = r.hash;
     if (view.id !== lastViewId) { try { view.onEnter?.(ctx); } catch (e) { console.error(e); } }
-    if (!first) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+    // nouvel écran : le focus va sur son titre (le lecteur d'écran dit quelle page s'ouvre), sinon sur la zone principale
+    if (!first) {
+      window.scrollTo(0, 0);
+      const h1 = main.querySelector('h1');
+      if (h1) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); } else main.focus({ preventScroll: true });
+    }
   }
   lastViewId = view.id;
 }
@@ -173,6 +178,8 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   applyDisplay(device);
   applyTheme({ theme: device.theme || 'auto' });
 
+  // session existante ? (demandée tout de suite, en même temps que le dictionnaire : pas de cascade)
+  const meP = api.get('/api/me', { noAuthRedirect: true }).then((res) => ({ res }), (err) => ({ err }));
   // la langue de l'appareil d'abord (dictionnaire chargé avant le premier affichage)
   const firstLang = ls.get('gdg.lang', null) || detectLang();
   try { await loadLang(firstLang); } catch (e) { try { await loadLang('fr'); } catch (e2) { /* hors ligne sans cache */ } }
@@ -203,7 +210,8 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
 
   // session existante ?
   try {
-    const res = await api.get('/api/me', { noAuthRedirect: true });
+    const { res, err } = await meP;
+    if (err) throw err;
     acceptMe(res);
     await signedIn(res.user, { navigate: false });
   } catch (e) { setMe(null); }

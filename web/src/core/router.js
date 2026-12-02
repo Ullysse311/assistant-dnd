@@ -50,4 +50,29 @@ export const back = () => history.back();
 export const onRoute = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 function emit() { for (const fn of listeners) fn(current); }
 
-window.addEventListener('hashchange', () => { current = parse(location.hash); emit(); });
+window.addEventListener('hashchange', () => {
+  // ancre de la page (« Aller au contenu » → #view) : ce n'est pas une route ; on rétablit l'adresse et on y va
+  const h = location.hash;
+  if (h && h !== '#' && !h.startsWith('#/')) {
+    history.replaceState(history.state, '', current.hash);
+    focusAnchor(decodeURIComponent(h.slice(1)));
+    return;
+  }
+  current = parse(h); emit();
+});
+/** Va à un élément de la page (lien d'évitement) : le titre de l'écran s'il y en a un, sinon l'élément lui-même. */
+export function focusAnchor(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const target = (id === 'view' && el.querySelector('h1')) || el;
+  if (!target.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) target.setAttribute('tabindex', '-1');
+  target.focus();
+  target.scrollIntoView?.({ block: 'start' });
+}
+// le lien d'évitement ne change même pas l'adresse
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a.skip[href^="#"]:not([href^="#/"])');
+  if (!a) return;
+  e.preventDefault();
+  focusAnchor(a.getAttribute('href').slice(1));
+});

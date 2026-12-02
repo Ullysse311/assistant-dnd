@@ -53,6 +53,8 @@ const fr = {
   // ---- jets
   'espace.roll.announce': '{label} : {total}',
   'espace.roll.check': 'Test de {name} ({bonus})',
+  'espace.roll.checkSr': ', test de {name}',
+  'espace.roll.saveSr': ', sauvegarde de {name}',
   'espace.roll.save': 'Sauvegarde de {name} ({bonus})',
   'espace.roll.saveLabel': 'Sauvegarde : {name}',
   'espace.roll.skill': 'Jet de {name} ({bonus})',
@@ -718,6 +720,8 @@ const en = {
 
   'espace.roll.announce': '{label}: {total}',
   'espace.roll.check': '{name} check ({bonus})',
+  'espace.roll.checkSr': ', {name} check',
+  'espace.roll.saveSr': ', {name} saving throw',
   'espace.roll.save': '{name} saving throw ({bonus})',
   'espace.roll.saveLabel': 'Save: {name}',
   'espace.roll.skill': '{name} roll ({bonus})',

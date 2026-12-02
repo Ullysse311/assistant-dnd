@@ -109,7 +109,9 @@ export async function createApp(ctx) {
     if (p.endsWith('.map') && !ctx.config.serveSourceMaps) return res.status(404).end();
     next();
   });
-  app.use('/dist', express.static(ctx.config.webDist, { maxAge: '1h' }));
+  // client assemblé : toujours revalidé (ETag → 304 sans corps) : jamais d'ancienne version servie après une mise à jour,
+  // et le service worker peut le mettre en cache sans le retélécharger
+  app.use('/dist', express.static(ctx.config.webDist, { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: '1d' }));
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
   app.use(errorHandler(ctx));

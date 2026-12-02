@@ -110,8 +110,8 @@ function abilitiesCard(ctx, c, d) {
   return `<section class="card esp-card" data-key="abil" aria-labelledby="ab-h"><div class="card-h"><h2 id="ab-h">${ctx.icon('user')}${ctx.th('espace.abilities')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="abilities" aria-label="${ctx.th('espace.edit.title', { what: ctx.t('espace.abilities') })}">${ctx.icon('edit')}</button>` : ''}</div>
     <div class="esp-abils">${ABILITIES.map((a) => {
       const sv = d.saves[a.id];
-      return `<div class="esp-abil" data-key="ab-${a.id}"><button type="button" class="esp-abil-b" data-a="f-roll" data-kind="check" data-id="${a.id}" aria-label="${ctx.th('espace.roll.check', { name: ctx.termText(a.en, a.fr), bonus: sign(d.mods[a.id]) })}"><small>${ctx.esc(a.abbr[ctx.lang === 'en' ? 'en' : 'fr'])}</small><b>${sign(d.mods[a.id])}</b><span>${d.abilities[a.id]}</span></button>
-        <button type="button" class="esp-save${sv.prof ? ' prof' : ''}" data-a="f-roll" data-kind="save" data-id="${a.id}" aria-label="${ctx.th('espace.roll.save', { name: ctx.termText(a.en, a.fr), bonus: sign(sv.bonus) })}"><i aria-hidden="true"></i>${ctx.th('espace.saveShort')} ${sign(sv.bonus)}</button></div>`;
+      return `<div class="esp-abil" data-key="ab-${a.id}"><button type="button" class="esp-abil-b" data-a="f-roll" data-kind="check" data-id="${a.id}" ><small>${ctx.esc(a.abbr[ctx.lang === 'en' ? 'en' : 'fr'])}</small><b>${sign(d.mods[a.id])}</b><span>${d.abilities[a.id]}</span><span class="sr">${ctx.th('espace.roll.checkSr', { name: ctx.lang === 'en' ? a.en : a.fr })}</span></button>
+        <button type="button" class="esp-save${sv.prof ? ' prof' : ''}" data-a="f-roll" data-kind="save" data-id="${a.id}" ><i aria-hidden="true"></i>${ctx.th('espace.saveShort')} ${sign(sv.bonus)}<span class="sr">${ctx.th('espace.roll.saveSr', { name: ctx.lang === 'en' ? a.en : a.fr })}</span></button></div>`;
     }).join('')}</div></section>`;
 }
 
@@ -120,7 +120,7 @@ function skillsCard(ctx, c, d) {
   return `<section class="card esp-card" data-key="skills" aria-labelledby="sk-h"><div class="card-h"><h2 id="sk-h">${ctx.icon('star')}${ctx.term('Skills', 'Compétences')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="skills" aria-label="${ctx.th('espace.edit.title', { what: ctx.termText('Skills', 'Compétences') })}">${ctx.icon('edit')}</button>` : ''}</div>
     <ul class="esp-skills">${SKILLS.map((k) => {
       const s = d.skills[k.id];
-      return `<li data-key="sk-${k.id}"><button type="button" class="esp-skill${s.prof ? ' prof' : ''}${s.prof === 2 ? ' exp' : ''}" data-a="f-roll" data-kind="skill" data-id="${k.id}" aria-label="${ctx.th('espace.roll.skill', { name: ctx.termText(k.en, k.fr), bonus: sign(s.bonus) })}"><i aria-hidden="true"></i><span>${ctx.esc(ctx.termText(k.en, k.fr))}</span><b>${sign(s.bonus)}</b></button></li>`;
+      return `<li data-key="sk-${k.id}"><button type="button" class="esp-skill${s.prof ? ' prof' : ''}${s.prof === 2 ? ' exp' : ''}" data-a="f-roll" data-kind="skill" data-id="${k.id}" ><i aria-hidden="true"></i><span>${ctx.term(k.en, k.fr, { bold: false })}</span><b>${sign(s.bonus)}</b></button></li>`;
     }).join('')}</ul></section>`;
 }
 
