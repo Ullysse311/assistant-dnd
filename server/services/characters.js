@@ -1,0 +1,151 @@
+// Personnages : fiches, actions de jeu appliquées côté serveur avec le moteur partagé, annulation, partage
+import { newId, now } from '../lib/ids.js';
+import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
+import { str, oneOf, obj } from '../lib/validate.js';
+import { parseJson, toJson } from '../db/index.js';
+import { assertCanCreate, characterLevelFor } from '../lib/perms.js';
+import { logActivity } from './activity.js';
+
+let rules = null;
+/** Moteur de règles partagé (chargé à la demande). */
+export async function loadRules() {
+  if (!rules) rules = await import('../../shared/rules/index.js');
+  return rules;
+}
+export function rulesSync() { return rules; }
+
+const HP_WORD = { unhurt: 'unhurt', hurt: 'hurt', bloodied: 'bloodied', down: 'down', dead: 'dead' };
+export function hpState(sheet, status) {
+  if (status === 'dead') return HP_WORD.dead;
+  if (rules?.hpState) { try { return rules.hpState(sheet); } catch { /* repli */ } }
+  const hp = sheet?.hp || {};
+  const cur = Number(hp.current ?? 0), max = Number(hp.max ?? 0);
+  if (!max) return null;
+  if (cur <= 0) return HP_WORD.down;
+  if (cur <= max / 2) return HP_WORD.bloodied;
+  if (cur < max) return HP_WORD.hurt;
+  return HP_WORD.unhurt;
+}
+function classSummary(sheet) {
+  const cl = Array.isArray(sheet?.classes) ? sheet.classes : [];
+  return cl.map((c) => ({ id: c.id, level: c.level, subclass: c.subclass || null }));
+}
+
+/** Vue d'un personnage selon ce que son joueur partage avec l'acteur. */
+export function project(actor, row) {
+  const level = characterLevelFor(actor, row);
+  const sheet = parseJson(row.sheet);
+  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
+  if (level === 'name') return base;
+  const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id) };
+  if (level === 'status') return summary;
+  return { ...summary, sheet, version: row.version, shareGroup: row.share_group, shareGm: row.share_gm };
+}
+function rowOf(ctx, id) {
+  return ctx.db.prepare('SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(id);
+}
+function mustRead(actor, row) { if (!row || row.campaign_id !== actor.campaignId) throw notFound('Personnage introuvable.'); }
+function mustOwn(actor, row) { mustRead(actor, row); if (row.owner_id !== actor.userId) throw forbidden('Seul le joueur de ce personnage peut le modifier.'); }
+
+export function list(ctx, actor, { owner, status } = {}) {
+  const where = ['c.campaign_id = ?']; const p = [actor.campaignId];
+  if (owner === 'me') { where.push('c.owner_id = ?'); p.push(actor.userId); } else if (owner) { where.push('c.owner_id = ?'); p.push(owner); }
+  if (status) { where.push('c.status = ?'); p.push(oneOf(status, ['active', 'retired', 'dead'], { name: 'statut' })); }
+  return ctx.db.prepare(`SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE ${where.join(' AND ')} ORDER BY c.status, c.name COLLATE NOCASE`).all(...p).map((r) => project(actor, r));
+}
+export function get(ctx, actor, id) { const row = rowOf(ctx, id); mustRead(actor, row); return project(actor, row); }
+
+export async function create(ctx, actor, input) {
+  assertCanCreate(actor);
+  const name = str(input.name, { name: 'nom', min: 1, max: 80 });
+  const sheet = input.sheet ? obj(input.sheet, { name: 'fiche', maxBytes: 400000 }) : (await loadRules()).newSheet({ ...(input.options || {}), name });
+  sheet.name = name;
+  const id = newId(), t = now();
+  ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`).run(id, actor.campaignId, actor.userId, name, toJson(sheet),
+    oneOf(input.shareGroup || 'status', ['full', 'status', 'name'], { name: 'partage groupe' }), oneOf(input.shareGm || 'full', ['full', 'status'], { name: 'partage MJ' }), input.theme || null, t, t);
+  logActivity(ctx, actor, 'character_created', { characterId: id });
+  publish(ctx, actor.campaignId, id, 'created');
+  return get(ctx, actor, id);
+}
+
+/** Remplace la fiche (édition libre) avec contrôle de version. */
+export function updateSheet(ctx, actor, id, sheet, { ifVersion, label = 'Fiche modifiée' } = {}) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });
+  const next = obj(sheet, { name: 'fiche', optional: false, maxBytes: 400000 });
+  save(ctx, actor, row, next, { q: label, d: '' });
+  return get(ctx, actor, id);
+}
+/** Réglages hors fiche : nom, statut, partage, thème. */
+export function updateMeta(ctx, actor, id, input) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  const next = {
+    name: input.name !== undefined ? str(input.name, { name: 'nom', min: 1, max: 80 }) : row.name,
+    status: input.status !== undefined ? oneOf(input.status, ['active', 'retired', 'dead'], { name: 'statut' }) : row.status,
+    share_group: input.shareGroup !== undefined ? oneOf(input.shareGroup, ['full', 'status', 'name'], { name: 'partage groupe' }) : row.share_group,
+    share_gm: input.shareGm !== undefined ? oneOf(input.shareGm, ['full', 'status'], { name: 'partage MJ' }) : row.share_gm,
+    theme: input.theme !== undefined ? (input.theme ? str(input.theme, { max: 40 }) : null) : row.theme,
+  };
+  ctx.db.prepare('UPDATE characters SET name=@name, status=@status, share_group=@share_group, share_gm=@share_gm, theme=@theme, version=version+1, updated_at=@t WHERE id=@id').run({ ...next, t: now(), id });
+  if (next.status !== row.status) logActivity(ctx, actor, next.status === 'dead' ? 'character_died' : 'character_status', { characterId: id, detail: { status: next.status } });
+  publish(ctx, actor.campaignId, id, 'updated');
+  return get(ctx, actor, id);
+}
+
+/** Action de jeu (dégâts, soins, repos…) appliquée par le moteur partagé. Atomique : relit, applique, enregistre. */
+export async function applyAction(ctx, actor, id, action, args = {}) {
+  const R = await loadRules();
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  if (!R.ACTIONS || !Object.prototype.hasOwnProperty.call(R.ACTIONS, action)) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
+  let res;
+  try { res = R.apply(parseJson(row.sheet), action, args || {}); } catch (e) {
+    if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
+    throw e;
+  }
+  // la ligne a pu changer pendant le calcul (autre requête) : on vérifie la version dans la même transaction
+  const done = ctx.db.transaction(() => {
+    const cur = ctx.db.prepare('SELECT version FROM characters WHERE id = ?').get(id);
+    if (cur.version !== row.version) return false;
+    save(ctx, actor, row, res.sheet, res);
+    return true;
+  })();
+  if (!done) return applyAction(ctx, actor, id, action, args); // nouvelle tentative sur la version fraîche
+  return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [] };
+}
+
+function save(ctx, actor, row, sheet, { q, d }) {
+  const t = now();
+  ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);
+  ctx.db.prepare('DELETE FROM character_revisions WHERE character_id = ? AND id NOT IN (SELECT id FROM character_revisions WHERE character_id = ? ORDER BY id DESC LIMIT 200)').run(row.id, row.id);
+  ctx.db.prepare('UPDATE characters SET sheet = ?, name = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(sheet), String(sheet.name || row.name).slice(0, 80), t, row.id);
+  if (q) logActivity(ctx, actor, 'character_action', { characterId: row.id, detail: { q, d } });
+  publish(ctx, row.campaign_id, row.id, 'updated');
+}
+
+/** Annule la dernière modification de la fiche (restaure la révision précédente). */
+export function undo(ctx, actor, id) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  const rev = ctx.db.prepare('SELECT * FROM character_revisions WHERE character_id = ? ORDER BY id DESC LIMIT 1').get(id);
+  if (!rev) throw bad('Rien à annuler.', 'nothing_to_undo');
+  const t = now();
+  ctx.db.transaction(() => {
+    ctx.db.prepare('DELETE FROM character_revisions WHERE id = ?').run(rev.id);
+    ctx.db.prepare('UPDATE characters SET sheet = ?, version = version + 1, updated_at = ? WHERE id = ?').run(rev.sheet, t, id);
+    logActivity(ctx, actor, 'character_action', { characterId: id, detail: { q: `Annulé : ${rev.label || 'modification'}` } });
+  })();
+  publish(ctx, row.campaign_id, id, 'updated');
+  return { character: get(ctx, actor, id), undone: rev.label };
+}
+export function history(ctx, actor, id, { limit = 50 } = {}) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  return ctx.db.prepare('SELECT id, label AS q, detail AS d, created_at AS createdAt FROM character_revisions WHERE character_id = ? AND label IS NOT NULL ORDER BY id DESC LIMIT ?').all(id, Math.min(500, Number(limit) || 50));
+}
+export function remove(ctx, actor, id) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  ctx.db.prepare('DELETE FROM characters WHERE id = ?').run(id);
+  publish(ctx, row.campaign_id, id, 'deleted');
+  return { ok: true };
+}
+
+function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { kind: 'character', id, action }); }

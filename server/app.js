@@ -1,0 +1,107 @@
+// Application Express : testable sans réseau (createContext + createApp)
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import { openDb, migrate } from './db/index.js';
+import { createHub } from './lib/events.js';
+import { createLogger } from './lib/log.js';
+import { requireUser, requireAdmin, csrfGuard } from './lib/auth.js';
+import { withActor, idempotency, errorHandler, purgeIdempotency } from './lib/http.js';
+import { newToken, sha256, now, addSeconds } from './lib/ids.js';
+
+const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+/** Contexte partagé : configuration, base, diffusion temps réel, journal. */
+export function createContext(config) {
+  const db = openDb(config.dbFile);
+  migrate(db);
+  const ctx = { config, db, hub: createHub(), log: createLogger(config.logLevel), version: pkg.version };
+  ctx.mw = { user: requireUser(ctx), admin: requireAdmin(ctx), actor: withActor(ctx) };
+  return ctx;
+}
+
+/** Premier démarrage : aucune personne inscrite → lien d'invitation administrateur (journalisé). */
+export function ensureBootstrap(ctx) {
+  const n = ctx.db.prepare('SELECT COUNT(*) n FROM users').get().n;
+  if (n > 0) return null;
+  const token = newToken(24);
+  const t = now();
+  ctx.db.prepare('INSERT INTO invites (token_hash, campaign_id, role, make_admin, note, created_by, created_at, expires_at) VALUES (?, NULL, ?, 1, ?, NULL, ?, ?)')
+    .run(sha256(token), 'gm', 'Premier administrateur', t, addSeconds(t, 7 * 86400));
+  const url = `${ctx.config.baseUrl}/#/invite/${token}`;
+  ctx.log.info(`Aucun compte : crée l'administrateur avec ce lien (valable 7 jours) → ${url}`);
+  return url;
+}
+
+export async function createApp(ctx) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', /^\d+$/.test(String(ctx.config.trustProxy)) ? Number(ctx.config.trustProxy) : ctx.config.trustProxy);
+  app.set('etag', 'strong');
+
+  app.use(helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        'default-src': ["'self'"],
+        'script-src': ["'self'"],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'img-src': ["'self'", 'data:', 'blob:'],
+        'font-src': ["'self'", 'data:'],
+        'connect-src': ["'self'"],
+        'media-src': ["'self'", 'blob:'],
+        'worker-src': ["'self'"],
+        'manifest-src': ["'self'"],
+        'object-src': ["'none'"],
+        'base-uri': ["'self'"],
+        'frame-ancestors': ["'none'"],
+        // pas de form-action : la page /authorize redirige vers claude.ai après consentement
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+    strictTransportSecurity: ctx.config.secure ? { maxAge: 31536000 } : false,
+  }));
+  app.use(cookieParser());
+
+  // Connecteur Claude (MCP + OAuth) : monté avant l'API, s'il est présent
+  const mcpDir = path.join(ctx.config.root, 'server', 'mcp', 'index.js');
+  if (fs.existsSync(mcpDir)) {
+    const mod = await import(mcpDir);
+    await mod.mountMcp(app, ctx);
+  }
+
+  const api = express.Router();
+  api.use(express.json({ limit: '2mb' }));
+  api.use(rateLimit({ windowMs: 60_000, limit: ctx.config.apiRateLimit ?? 1200, standardHeaders: 'draft-8', legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: { code: 'rate_limited', message: 'Trop de requêtes. Patiente un instant.' } }) }));
+  api.use(csrfGuard);
+  api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  // rejeu des écritures (Idempotency-Key) pour les utilisateurs connectés
+  const idem = idempotency(ctx);
+  api.use((req, res, next) => {
+    if (req.method === 'GET' || !req.get('idempotency-key')) return next();
+    ctx.mw.user(req, res, (err) => { if (err) req.user = null; idem(req, res, next); });
+  });
+  const routesDir = path.join(ctx.config.root, 'server', 'routes');
+  for (const f of fs.readdirSync(routesDir).filter((x) => x.endsWith('.js')).sort()) {
+    const mod = await import(path.join(routesDir, f));
+    mod.default(api, ctx);
+  }
+  api.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Route inconnue.' } }));
+  app.use('/api', api);
+
+  // Client web (fichiers statiques). Les sources (web/src) ne sont pas servies.
+  const web = ctx.config.webDir;
+  app.use((req, res, next) => (req.path.startsWith('/src/') ? res.status(404).end() : next()));
+  app.use('/dist', express.static(path.join(web, 'dist'), { maxAge: '1h' }));
+  app.use('/data', express.static(path.join(web, 'data'), { maxAge: '1d' }));
+  app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
+  app.use(errorHandler(ctx));
+  app.use((_req, res) => res.status(404).type('text').send('Introuvable.'));
+
+  purgeIdempotency(ctx);
+  return app;
+}

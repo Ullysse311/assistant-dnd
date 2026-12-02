@@ -1,0 +1,65 @@
+// Connexion, profil, invitations publiques
+import rateLimit from 'express-rate-limit';
+import { createSession, destroySession, setSessionCookie, clearSessionCookie, COOKIE, userFromRequest } from '../lib/auth.js';
+import * as users from '../services/users.js';
+import * as campaigns from '../services/campaigns.js';
+import { str } from '../lib/validate.js';
+
+export default function (router, ctx) {
+  const { user } = ctx.mw;
+  const loginLimit = rateLimit({ windowMs: 60_000, limit: ctx.config.loginRateLimit ?? 10, standardHeaders: 'draft-8', legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans une minute.' } }) });
+
+  router.post('/auth/login', loginLimit, (req, res) => {
+    const u = users.checkLogin(ctx, req.body?.username, req.body?.password);
+    const token = createSession(ctx, u.id, req.get('user-agent'));
+    setSessionCookie(ctx, res, token);
+    res.json({ user: u });
+  });
+  router.post('/auth/logout', (req, res) => {
+    destroySession(ctx, req.cookies?.[COOKIE]);
+    clearSessionCookie(ctx, res);
+    res.json({ ok: true });
+  });
+  router.get('/invites/:token', loginLimit, (req, res) => res.json(campaigns.peekInvite(ctx, req.params.token)));
+  /** Accepter une invitation : avec un compte existant (connecté) ou en créant un compte. */
+  router.post('/invites/:token/accept', loginLimit, (req, res) => {
+    const current = userFromRequest(ctx, req);
+    const out = campaigns.acceptInvite(ctx, req.params.token, current ? { user: current } : {
+      account: { username: req.body?.username, displayName: req.body?.displayName, password: req.body?.password, lang: req.body?.lang || 'fr' },
+    });
+    if (!current) setSessionCookie(ctx, res, createSession(ctx, out.user.id, req.get('user-agent')));
+    res.status(201).json({ user: users.getUser(ctx, out.user.id), campaignId: out.campaignId });
+  });
+
+  router.get('/me', user, (req, res) => res.json({ user: req.user, campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
+  router.patch('/me', user, (req, res) => res.json({ user: users.updateProfile(ctx, req.user.id, req.body || {}) }));
+  router.post('/me/password', user, (req, res) => {
+    users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);
+    // déconnecte les autres appareils
+    ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(req.user.id);
+    setSessionCookie(ctx, res, createSession(ctx, req.user.id, req.get('user-agent')));
+    res.json({ ok: true });
+  });
+  router.get('/me/sessions', user, (req, res) => {
+    res.json({ items: ctx.db.prepare('SELECT substr(id_hash,1,10) AS ref, created_at AS createdAt, expires_at AS expiresAt, ua FROM auth_sessions WHERE user_id = ? ORDER BY created_at DESC').all(req.user.id) });
+  });
+  router.delete('/me/sessions/:ref', user, (req, res) => {
+    ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ? AND substr(id_hash,1,10) = ?').run(req.user.id, str(req.params.ref, { max: 10 }));
+    res.json({ ok: true });
+  });
+  router.get('/health', (_req, res) => res.json({ ok: true, version: ctx.version }));
+}
+
+/** Fonctions disponibles sur ce serveur (le client masque le reste). */
+export function features(ctx) {
+  return {
+    mcp: true,
+    ai: !!ctx.config.anthropicKey || 'byok',
+    push: !!(ctx.config.vapidPublic && ctx.config.vapidPrivate),
+    vapidPublicKey: ctx.config.vapidPublic || null,
+    srd: true,
+    baseUrl: ctx.config.baseUrl,
+    version: ctx.version,
+  };
+}

@@ -1,0 +1,48 @@
+// Outils HTTP communs aux routes : acteur de campagne, idempotence, gestion d'erreurs
+import { actorFor } from './perms.js';
+import { AppError } from './errors.js';
+import { now, addSeconds } from './ids.js';
+
+/** Middleware : résout l'acteur (utilisateur + campagne :cid + rôle). Exige requireUser avant. */
+export function withActor(ctx) {
+  return (req, _res, next) => {
+    try { req.actor = actorFor(ctx, req.user, req.params.cid); next(); } catch (e) { next(e); }
+  };
+}
+
+/** Rejeu sûr : une écriture répétée avec la même Idempotency-Key renvoie la réponse initiale. */
+export function idempotency(ctx) {
+  return (req, res, next) => {
+    const key = req.get('idempotency-key');
+    if (!key || req.method === 'GET' || !req.user) return next();
+    if (key.length > 100) return next(new AppError(400, 'bad_request', 'Idempotency-Key trop longue.'));
+    const hit = ctx.db.prepare('SELECT status, body FROM idempotency WHERE user_id = ? AND key = ?').get(req.user.id, key);
+    if (hit) { res.set('Idempotent-Replay', 'true'); return res.status(hit.status).type('json').send(hit.body); }
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode < 500) {
+        try { ctx.db.prepare('INSERT OR IGNORE INTO idempotency (key, user_id, status, body, created_at) VALUES (?, ?, ?, ?, ?)').run(key, req.user.id, res.statusCode, JSON.stringify(body ?? null), now()); } catch { /* */ }
+      }
+      return json(body);
+    };
+    next();
+  };
+}
+export function purgeIdempotency(ctx) {
+  ctx.db.prepare('DELETE FROM idempotency WHERE created_at < ?').run(addSeconds(now(), -2 * 86400));
+}
+
+/** Gestionnaire d'erreurs JSON. */
+export function errorHandler(ctx) {
+  // eslint-disable-next-line no-unused-vars
+  return (err, req, res, _next) => {
+    if (err instanceof AppError) {
+      return res.status(err.status).json({ error: { code: err.code, message: err.message, ...(err.extra || {}) } });
+    }
+    if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'too_large', message: 'Requête trop volumineuse.' } });
+    if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: { code: 'bad_json', message: 'JSON invalide.' } });
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: { code: 'too_large', message: 'Fichier trop volumineux.' } });
+    ctx.log.error('Erreur interne', req.method, req.originalUrl, err?.stack || err);
+    res.status(500).json({ error: { code: 'internal', message: 'Erreur interne du serveur.' } });
+  };
+}

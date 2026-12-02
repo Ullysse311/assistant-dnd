@@ -1,0 +1,135 @@
+# Grimoire de la Guilde : architecture (contrat pour tous les développeurs)
+
+Plateforme de groupe pour une campagne D&D 2024 (format West Marches) : un espace privé par joueur, une base commune, un antre du MJ, et un connecteur Claude (MCP + OAuth) par joueur. Successeur multi-joueurs de Tobin HQ (`/home/claude/tobinhq`, dont on réutilise le moteur de règles, l'UI et les données SRD).
+
+## Règles d'or
+
+1. **Les permissions se vérifient côté serveur, toujours.** Jamais de filtrage seulement côté client. Toute lecture d'entrées passe par `server/lib/perms.js`.
+2. **Français d'abord, anglais aussi.** Toute chaîne d'interface passe par `t('clé')` (fichiers `web/src/i18n/fr.js` et `en.js`). Pas de texte en dur dans les vues.
+3. **Aucune dépendance front.** Le client est en JavaScript natif (modules ES) assemblé par esbuild. Pas de framework.
+4. **Échapper toute donnée** insérée dans du HTML : `esc()` de `web/src/core/util.js`. Le Markdown passe par `md()` (sous-ensemble sûr).
+5. **Chaque module a ses tests.** Serveur : `node --test test/server`. Règles : `node --test test/shared`. Interface : `python3 test/e2e/run.py`.
+6. **Ne pas lancer `git`** si tu es un agent : l'orchestrateur committe. Ne modifie que les fichiers de ton périmètre ; si tu as besoin d'un changement ailleurs, écris-le dans ton rapport.
+7. **Pas de marque Dungeons & Dragons** (logo, esperluette-dragon, illustrations officielles). Seul le SRD 5.2.1 (CC-BY-4.0) est utilisé, avec son attribution.
+
+## Pile technique
+
+- Node.js ≥ 22.12, modules ES (`"type": "module"`), JavaScript + JSDoc.
+- Serveur : Express 5, better-sqlite3 (WAL), helmet, express-rate-limit, cookie-parser, multer (fichiers).
+- Temps réel : Server-Sent Events (`GET /api/campaigns/:cid/events`).
+- Connecteur Claude : `@modelcontextprotocol/sdk` (Streamable HTTP) + serveur OAuth 2.1 maison (DCR, PKCE S256, refresh tournant).
+- IA dans l'appli (facultative) : `@anthropic-ai/sdk`, clé du joueur sinon clé de la campagne, sinon fonction masquée.
+- Notifications : Web Push (`web-push`, clés VAPID).
+- Client : `web/src/**` → esbuild → `web/dist/app.js` + `web/dist/app.css`. PWA (manifest + service worker).
+- Déploiement : Docker + Caddy (HTTPS automatique), volume `/data`.
+
+## Arborescence
+
+```
+server/
+  index.js            démarrage (lit la config, ouvre la base, écoute)
+  app.js              createApp(ctx) → app Express (testable sans réseau)
+  config.js           variables d'environnement (voir plus bas)
+  db/index.js         openDb(file) + migrations (db/migrations/*.sql, ordre alphabétique)
+  lib/                auth, perms, events (SSE), errors, validate, crypto, ids, audit
+  services/           logique métier réutilisée par l'API REST, le MCP et l'IA
+                      (entries, characters, campaigns, sessions, loot, combat, dice, srd, search…)
+  routes/*.js         chaque fichier exporte `export default function (router, ctx) {}` ; chargés automatiquement
+  mcp/                oauth.js (serveur d'autorisation), tools.js (outils MCP), server.js (transport)
+shared/
+  rules/              moteur de règles D&D 2024 (pur, sans DOM ni Node) utilisé par le client ET le serveur
+  i18n-terms.js       termes EN/FR de jeu partagés
+web/
+  index.html, manifest.webmanifest, sw.js, icons/
+  src/core/           dom (morph, sheet, toast, form), api (fetch + SSE + file hors ligne), store, router, i18n, theme, util
+  src/views/          une vue par écran (auto-enregistrées via src/views/index.js)
+  src/widgets/        modules du tableau de bord (auto-enregistrés via src/widgets/index.js)
+  src/themes/         un fichier CSS par thème (variables), + base.css
+  data/               données SRD (copiées de tobinhq/data)
+test/
+  server/*.test.js    tests API et permissions (node:test, serveur en mémoire)
+  shared/*.test.js    tests du moteur de règles
+  e2e/                Playwright (Python) : run.py + scénarios
+deploy/               Dockerfile, docker-compose.yml, Caddyfile, scripts de sauvegarde/mise à jour, .env.example
+docs/                 ARCHITECTURE.md, GUIDE_DEPLOIEMENT.md, CONNECTEUR_CLAUDE.md, CHANGELOG.md, GUIDE_JOUEUR.md
+```
+
+## Configuration (variables d'environnement)
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `PORT` | 3000 | port HTTP interne |
+| `BASE_URL` | `http://localhost:3000` | URL publique (sert aux métadonnées OAuth et aux liens) |
+| `DATA_DIR` | `./data` | base `grimoire.db`, fichiers envoyés `uploads/`, sauvegardes |
+| `SECRET` | généré au premier démarrage dans `DATA_DIR/secret` | signature et chiffrement des clés API |
+| `ANTHROPIC_API_KEY` | vide | clé IA par défaut pour le serveur (facultatif) |
+| `AI_MODEL` / `AI_MODEL_FAST` | `claude-sonnet-5-5` / `claude-haiku-5-5` | modèles de l'IA dans l'appli |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | générés au premier démarrage | notifications push |
+| `TRUST_PROXY` | 1 | derrière Caddy |
+| `LOG_LEVEL` | info | |
+
+## Modèle de données (SQLite)
+
+Identifiants : chaînes aléatoires de 12 caractères (`newId()`), dates en ISO 8601 UTC (`now()`).
+
+- `users(id, username UNIQUE, display_name, email, pass_hash, is_admin, lang, prefs JSON, created_at, last_seen_at, disabled)`
+- `auth_sessions(id_hash, user_id, created_at, expires_at, ua)` — cookie `gdg_session` HttpOnly, SameSite=Lax, Secure en HTTPS
+- `invites(token_hash, campaign_id, role, created_by, created_at, expires_at, used_by, used_at, note)`
+- `campaigns(id, name, settings JSON, created_at)` ; `memberships(campaign_id, user_id, role ∈ gm|player|guest, joined_at, prefs JSON)`
+- `characters(id, campaign_id, owner_id, name, sheet JSON, status ∈ active|retired|dead, share_group ∈ full|status|name, share_gm ∈ full|status, theme, version, created_at, updated_at)` + `character_revisions(id, character_id, sheet JSON, label, actor_id, created_at)`
+- `entries(id, campaign_id, owner_id, type, title, body, data JSON, visibility ∈ private|gm|group|custom, collab 0|1, parent_id, session_id, character_id, pinned, version, created_at, updated_at, revealed_at, deleted_at)`
+  - types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation`
+  - `entry_acl(entry_id, user_id)` pour `custom` ; `entry_links(from_id, to_id, kind)` ; `entry_revisions(id, entry_id, editor_id, title, body, data, created_at)` ; `comments(id, entry_id, author_id, body, created_at, deleted_at)` ; `votes(entry_id, user_id, value)`
+- `dice_rolls(id, campaign_id, user_id, character_id, label, expr, result JSON, visibility, created_at)`
+- `combats(id, campaign_id, state JSON, status ∈ active|ended, version, created_by, created_at, updated_at)`
+- `notifications(id, user_id, campaign_id, kind, payload JSON, read_at, created_at)` ; `push_subscriptions(user_id, endpoint UNIQUE, keys JSON, created_at)`
+- `activity(id, campaign_id, actor_id, verb, entry_id, character_id, created_at)` (filtré par les mêmes permissions que l'entrée liée)
+- `secrets(scope ∈ user|campaign, scope_id, kind, enc_value, created_at)` (clés API chiffrées AES-256-GCM)
+- `assets(id, campaign_id, owner_id, mime, size, sha256, visibility, entry_id, created_at)` ; fichiers dans `DATA_DIR/uploads/<id>`
+- `idempotency(key, user_id, status, body, created_at)` (rejeu sûr des écritures hors ligne)
+- OAuth : `oauth_clients(client_id, secret_hash, name, redirect_uris JSON, metadata JSON, created_at)`, `oauth_codes(code_hash, client_id, user_id, redirect_uri, code_challenge, scope, resource, expires_at, used_at)`, `oauth_tokens(token_hash, kind ∈ access|refresh, client_id, user_id, scope, family, expires_at, revoked_at, created_at, last_used_at)`
+
+## Permissions (server/lib/perms.js)
+
+Lecture d'une entrée par l'utilisateur `u` membre de la campagne (rôle `r`) :
+
+| visibility | lisible par |
+| --- | --- |
+| `private` | l'auteur seul (même pas l'administrateur ni le MJ) |
+| `gm` | l'auteur et les MJ de la campagne |
+| `group` | tous les membres (joueurs, MJ, invités) |
+| `custom` | l'auteur et les utilisateurs listés dans `entry_acl` |
+
+Écriture : l'auteur ; pour une entrée `group` avec `collab = 1` (page de wiki commune), tout membre `player` ou `gm` ; le MJ peut modérer (modifier/masquer) toute entrée `group`. Un invité (`guest`) n'écrit jamais. Une entrée supprimée (`deleted_at`) n'est visible que de son auteur (corbeille). Le filtre SQL unique est `perms.entryReadableSql()`.
+
+Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` (`full` = fiche, `status` = nom, classe, niveau, état de santé en mot, `name` = nom seul). Les MJ selon `share_gm` (défaut `full`). `perms.projectCharacter(char, viewer, role)` produit la vue autorisée.
+
+## Services (server/services/*) : la seule porte d'accès aux données
+
+Chaque fonction prend `(ctx, actor, …)` où `actor = { user, campaignId, role }` et applique les permissions. L'API REST, les outils MCP et l'IA appellent les MÊMES services. Exemples : `entries.list(ctx, actor, {type, q, limit, cursor})`, `entries.get`, `entries.create`, `entries.update(…, {ifVersion})`, `entries.setVisibility`, `entries.remove`, `characters.applyAction(ctx, actor, id, action, args)` (utilise `shared/rules`), `search.query(ctx, actor, q)`.
+
+## API REST
+
+Préfixe `/api`. JSON. Écritures : en-tête obligatoire `X-Grimoire: 1` (anti-CSRF) et facultatif `Idempotency-Key`. Erreurs : `{ error: { code, message } }` avec codes HTTP 400/401/403/404/409/413/429.
+Principales routes : `POST /api/auth/login|logout|register(invite)`, `GET /api/me`, `GET /api/campaigns`, `GET /api/campaigns/:cid`, `…/members`, `…/invites`, `…/entries`, `…/entries/:id`, `…/characters`, `…/characters/:id/actions`, `…/search`, `…/events` (SSE), `…/dice`, `…/combat`, `…/ai/chat`, `GET /api/srd/*`.
+
+## Événements temps réel (SSE)
+
+`event: change` avec `data: {"kind":"entry"|"character"|"combat"|"member"|"notification","id":"…","action":"created|updated|deleted"}`. Le serveur n'envoie un événement d'entrée qu'aux connexions qui peuvent la lire (le client recharge alors l'élément par l'API). `event: ping` toutes les 25 s.
+
+## Connecteur Claude (MCP)
+
+- Point d'entrée : `POST/GET/DELETE /mcp` (Streamable HTTP, sans état côté transport, une instance de serveur MCP par requête liée à l'utilisateur du jeton).
+- Sans jeton valide : `401` + `WWW-Authenticate: Bearer resource_metadata="<BASE_URL>/.well-known/oauth-protected-resource"`.
+- Métadonnées : `/.well-known/oauth-protected-resource` (et `/.well-known/oauth-protected-resource/mcp`) avec `resource = <BASE_URL>/mcp`, `authorization_servers = [<BASE_URL>]` ; `/.well-known/oauth-authorization-server`.
+- Points OAuth à la racine : `/authorize` (page de connexion + consentement, affiche l'hôte de redirection), `/token` (form-urlencoded), `/register` (DCR, JSON), `/revoke`. PKCE S256 obligatoire. Redirections acceptées : `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, et boucle locale `http://localhost:*` / `http://127.0.0.1:*` (port ignoré). Jeton d'accès 1 h, refresh 60 jours tournant (`invalid_grant` si réutilisé ; réutilisation = révocation de la famille). Portées : `grimoire`, `offline_access`.
+- Les outils MCP appellent les services avec l'utilisateur du jeton : Claude ne voit jamais plus que ce joueur.
+
+## Client
+
+- Routage par hash simple (`#/c/<cid>/wiki/<id>`).
+- `api.js` : `api.get/post/patch/del`, file d'attente hors ligne persistée (localStorage) avec `Idempotency-Key`, reconnexion SSE.
+- `dom.js` : `morph(el, html)` (clé de réconciliation `data-key`), `UI.sheet`, `UI.form`, `UI.toast`, `UI.confirm` (repris de Tobin HQ, corrigés).
+- Délégation d'événements : `data-a="action"` + table `ACT` par vue ; formulaires `data-form`.
+- Thèmes : classe `theme-<id>` sur `<html>`, variables CSS (`--bg`, `--surface`, `--ink`, `--muted`, `--brand`, `--accent`, `--line`, `--ok`, `--warn`, `--bad`, `--font-body`, `--font-title`, `--radius`, `--shadow`, textures facultatives `--texture`).
+- Tableau de bord : grille de widgets par page, disposition enregistrée par utilisateur et campagne (`memberships.prefs.dashboard`).

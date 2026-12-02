@@ -1,0 +1,293 @@
+// Entrées (notes, PNJ, lieux, quêtes, butin…) : création, lecture filtrée, publication, révisions, liens, commentaires
+import { newId, now } from '../lib/ids.js';
+import { bad, conflict, notFound, forbidden } from '../lib/errors.js';
+import { parseJson, toJson } from '../db/index.js';
+import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES } from '../lib/perms.js';
+import { str, oneOf, obj, int } from '../lib/validate.js';
+import { logActivity } from './activity.js';
+
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar'];
+/** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
+export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
+const MAX_BODY = 200000;
+const LINK_RE = /entry:([A-Za-z0-9]{12})/g;
+
+/** Représentation publique d'une ligne d'entrée. */
+export function present(ctx, actor, row, { full = true } = {}) {
+  const out = {
+    id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name ?? userName(ctx, row.owner_id),
+    type: row.type, title: row.title, data: parseJson(row.data), visibility: row.visibility, collab: !!row.collab,
+    parentId: row.parent_id, sessionId: row.session_id, characterId: row.character_id, pinned: !!row.pinned,
+    version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, revealedAt: row.revealed_at, deletedAt: row.deleted_at,
+    canWrite: canWriteEntry(actor, row), mine: row.owner_id === actor.userId,
+  };
+  if (full) out.body = row.body;
+  else out.excerpt = String(row.body || '').replace(/[#*_>`[\]()]/g, '').slice(0, 220);
+  if (row.visibility === 'custom' && row.owner_id === actor.userId) {
+    out.acl = ctx.db.prepare('SELECT user_id FROM entry_acl WHERE entry_id = ?').all(row.id).map((r) => r.user_id);
+  }
+  return out;
+}
+const nameCache = new WeakMap();
+function userName(ctx, id) {
+  let m = nameCache.get(ctx); if (!m) { m = new Map(); nameCache.set(ctx, m); }
+  if (!m.has(id)) m.set(id, ctx.db.prepare('SELECT display_name FROM users WHERE id = ?').get(id)?.display_name || '?');
+  return m.get(id);
+}
+export function invalidateNames(ctx) { nameCache.delete(ctx); }
+
+function rowById(ctx, id) { return ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id); }
+
+/** Liste filtrée et paginée des entrées lisibles. */
+export function list(ctx, actor, f = {}) {
+  const where = ['e.campaign_id = @cid', entryReadableSql('e')];
+  const p = { cid: actor.campaignId, ...sqlParams(actor) };
+  if (f.type) {
+    const types = String(f.type).split(',').filter((t) => TYPES.includes(t));
+    if (!types.length) throw bad('Type inconnu.');
+    where.push(`e.type IN (${types.map((_, i) => '@t' + i).join(',')})`); types.forEach((t, i) => { p['t' + i] = t; });
+  }
+  if (f.owner === 'me') where.push('e.owner_id = @uid');
+  else if (f.owner) { where.push('e.owner_id = @owner'); p.owner = f.owner; }
+  if (f.visibility) { where.push('e.visibility = @vis'); p.vis = oneOf(f.visibility, VISIBILITIES, { name: 'visibilité' }); }
+  if (f.session) { where.push('e.session_id = @sess'); p.sess = f.session; }
+  if (f.parent) { where.push('e.parent_id = @parent'); p.parent = f.parent; } else if (!f.withChildren) where.push('e.parent_id IS NULL');
+  if (f.character) { where.push('e.character_id = @char'); p.char = f.character; }
+  if (f.pinned) where.push('e.pinned = 1');
+  if (f.status) { where.push("json_extract(e.data, '$.status') = @status"); p.status = String(f.status); }
+  if (f.tag) { where.push("EXISTS (SELECT 1 FROM json_each(e.data, '$.tags') j WHERE j.value = @tag)"); p.tag = String(f.tag); }
+  if (f.since) { where.push('e.updated_at > @since'); p.since = String(f.since); }
+  if (f.trash) { where[1] = '(e.owner_id = @uid AND e.deleted_at IS NOT NULL)'; }
+  let ftsJoin = '';
+  if (f.q && String(f.q).trim()) {
+    ftsJoin = 'JOIN entries_fts f ON f.rowid = e.rowid';
+    where.push('entries_fts MATCH @q'); p.q = ftsQuery(f.q);
+  }
+  const limit = int(f.limit ?? 50, { min: 1, max: 500, name: 'limite' });
+  const order = f.sort === 'title' ? 'e.title COLLATE NOCASE ASC, e.id' : f.sort === 'created' ? 'e.created_at DESC, e.id' : 'e.pinned DESC, e.updated_at DESC, e.id';
+  if (f.cursor) { where.push('e.updated_at < @cursor'); p.cursor = String(f.cursor); }
+  const rows = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e ${ftsJoin} JOIN users u ON u.id = e.owner_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${limit + 1}`).all(p);
+  const more = rows.length > limit; if (more) rows.pop();
+  return { items: rows.map((r) => present(ctx, actor, r, { full: !!f.full })), next: more && f.sort !== 'title' ? rows.at(-1)?.updated_at : null };
+}
+/** Requête FTS5 sûre : chaque mot devient un préfixe entre guillemets. */
+export function ftsQuery(q) {
+  const words = String(q).normalize('NFKC').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 0).slice(0, 8);
+  if (!words.length) return '""';
+  return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(' ');
+}
+
+/** Une entrée avec son contexte : liens, rétroliens, annotations privées, commentaires, révisions. */
+export function get(ctx, actor, id, { withContext = true } = {}) {
+  const row = rowById(ctx, id);
+  assertReadEntry(ctx, actor, row);
+  const out = present(ctx, actor, row);
+  if (!withContext) return out;
+  const p = { ...sqlParams(actor), cid: actor.campaignId, id };
+  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
+  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
+  out.children = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.parent_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')} ORDER BY e.created_at`).all(p).map((r) => present(ctx, actor, r));
+  out.comments = listComments(ctx, actor, id);
+  out.votes = voteSummary(ctx, actor, id);
+  out.revisionCount = ctx.db.prepare('SELECT COUNT(*) n FROM entry_revisions WHERE entry_id = ?').get(id).n;
+  return out;
+}
+
+function normalizeInput(ctx, actor, input, { creating }) {
+  const out = {};
+  if (creating || input.type !== undefined) out.type = oneOf(input.type, TYPES, { name: 'type' });
+  if (creating || input.title !== undefined) out.title = str(input.title ?? '', { name: 'titre', max: 300 });
+  if (input.body !== undefined) out.body = str(input.body, { name: 'texte', max: MAX_BODY, trim: false });
+  if (input.data !== undefined) out.data = obj(input.data, { name: 'données' }) || {};
+  if (input.visibility !== undefined) out.visibility = oneOf(input.visibility, VISIBILITIES, { name: 'visibilité' });
+  if (input.collab !== undefined) out.collab = input.collab ? 1 : 0;
+  if (input.pinned !== undefined) out.pinned = input.pinned ? 1 : 0;
+  for (const [k, col] of [['parentId', 'parent_id'], ['sessionId', 'session_id'], ['characterId', 'character_id']]) {
+    if (input[k] !== undefined) out[col] = input[k] || null;
+  }
+  // références : doivent appartenir à la campagne et être lisibles
+  if (out.parent_id) { const pr = rowById(ctx, out.parent_id); if (!canReadEntry(ctx, actor, pr)) throw bad('Élément parent introuvable.'); }
+  if (out.session_id) { const sr = rowById(ctx, out.session_id); if (!canReadEntry(ctx, actor, sr) || sr.type !== 'session') throw bad('Session introuvable.'); }
+  if (out.character_id) {
+    const c = ctx.db.prepare('SELECT campaign_id, owner_id FROM characters WHERE id = ?').get(out.character_id);
+    if (!c || c.campaign_id !== actor.campaignId) throw bad('Personnage introuvable.');
+  }
+  return out;
+}
+
+/** Création. Visibilité par défaut : privée (ou la préférence de l'utilisateur, passée par l'appelant). */
+export function create(ctx, actor, input) {
+  assertCanCreate(actor);
+  const v = normalizeInput(ctx, actor, input, { creating: true });
+  const t = now();
+  const id = newId();
+  const visibility = v.visibility || 'private';
+  if (visibility === 'gm' && actor.isGm && input.type !== 'question') { /* un MJ peut garder une note « MJ » partagée avec les autres MJ */ }
+  const collab = v.collab ?? (visibility === 'group' && WIKI_TYPES.has(v.type) ? 1 : 0);
+  ctx.db.transaction(() => {
+    ctx.db.prepare(`INSERT INTO entries (id, campaign_id, owner_id, type, title, body, data, visibility, collab, parent_id, session_id, character_id, pinned, version, created_at, updated_at, revealed_at)
+      VALUES (@id, @cid, @uid, @type, @title, @body, @data, @vis, @collab, @parent, @sess, @char, @pinned, 1, @t, @t, @rev)`).run({
+      id, cid: actor.campaignId, uid: actor.userId, type: v.type, title: v.title || '', body: v.body || '', data: toJson(v.data || {}),
+      vis: visibility, collab, parent: v.parent_id || null, sess: v.session_id || null, char: v.character_id || null, pinned: v.pinned || 0, t,
+      rev: visibility === 'group' && actor.isGm ? t : null,
+    });
+    if (visibility === 'custom') setAcl(ctx, actor, id, input.acl || []);
+    syncLinks(ctx, id, v.body || '');
+    logActivity(ctx, actor, 'created', { entryId: id });
+  })();
+  const row = rowById(ctx, id);
+  notify(ctx, row, 'created');
+  return present(ctx, actor, row);
+}
+
+/** Mise à jour optimiste : ifVersion obligatoire pour éviter d'écraser le travail d'un autre. */
+export function update(ctx, actor, id, input, { ifVersion } = {}) {
+  const row = rowById(ctx, id);
+  assertWriteEntry(ctx, actor, row);
+  if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
+  const v = normalizeInput(ctx, actor, input, { creating: false });
+  // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
+  const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
+  if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
+  const t = now();
+  const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
+  ctx.db.transaction(() => {
+    ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, t);
+    // on garde 50 révisions par entrée
+    ctx.db.prepare('DELETE FROM entry_revisions WHERE entry_id = ? AND id NOT IN (SELECT id FROM entry_revisions WHERE entry_id = ? ORDER BY id DESC LIMIT 50)').run(id, id);
+    const revealed = row.visibility !== 'group' && next.visibility === 'group' ? t : row.revealed_at;
+    ctx.db.prepare(`UPDATE entries SET type=@type, title=@title, body=@body, data=@data, visibility=@visibility, collab=@collab, parent_id=@parent_id, session_id=@session_id,
+      character_id=@character_id, pinned=@pinned, version=version+1, updated_at=@t, revealed_at=@revealed WHERE id=@id`).run({ ...next, t, revealed, id });
+    if (v.visibility === 'custom' || (next.visibility === 'custom' && input.acl)) setAcl(ctx, actor, id, input.acl || []);
+    if (v.visibility && v.visibility !== 'custom') ctx.db.prepare('DELETE FROM entry_acl WHERE entry_id = ?').run(id);
+    if (v.body !== undefined) syncLinks(ctx, id, next.body);
+    const verb = v.visibility && v.visibility !== row.visibility ? (v.visibility === 'group' ? 'published' : 'visibility') : 'updated';
+    logActivity(ctx, actor, verb, { entryId: id });
+  })();
+  const after = rowById(ctx, id);
+  notify(ctx, after, 'updated', row);
+  return present(ctx, actor, after);
+}
+
+/** Publier / dépublier / partager : raccourci de update pour la visibilité. */
+export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) {
+  const row = rowById(ctx, id);
+  assertReadEntry(ctx, actor, row);
+  if (row.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut changer la visibilité.');
+  const patch = { visibility, acl };
+  if (visibility === 'group') patch.collab = collab ?? (WIKI_TYPES.has(row.type) ? 1 : row.collab);
+  return update(ctx, actor, id, patch, {});
+}
+
+function setAcl(ctx, actor, id, acl) {
+  const members = new Set(ctx.db.prepare('SELECT user_id FROM memberships WHERE campaign_id = ?').all(actor.campaignId).map((r) => r.user_id));
+  const list = [...new Set((Array.isArray(acl) ? acl : []).map(String))].filter((u) => members.has(u) && u !== actor.userId);
+  ctx.db.prepare('DELETE FROM entry_acl WHERE entry_id = ?').run(id);
+  const ins = ctx.db.prepare('INSERT INTO entry_acl (entry_id, user_id) VALUES (?, ?)');
+  for (const u of list) ins.run(id, u);
+}
+
+function syncLinks(ctx, id, body) {
+  ctx.db.prepare("DELETE FROM entry_links WHERE from_id = ? AND kind = 'mention'").run(id);
+  const ids = new Set([...String(body).matchAll(LINK_RE)].map((m) => m[1]).filter((x) => x !== id));
+  const ins = ctx.db.prepare("INSERT OR IGNORE INTO entry_links (from_id, to_id, kind) SELECT ?, id, 'mention' FROM entries WHERE id = ?");
+  for (const t of ids) ins.run(id, t);
+}
+
+/** Lien explicite (ex. quête ↔ PNJ) posé depuis l'interface. */
+export function link(ctx, actor, fromId, toId, kind = 'related') {
+  const a = rowById(ctx, fromId), b = rowById(ctx, toId);
+  assertWriteEntry(ctx, actor, a); assertReadEntry(ctx, actor, b);
+  ctx.db.prepare('INSERT OR IGNORE INTO entry_links (from_id, to_id, kind) VALUES (?, ?, ?)').run(fromId, toId, str(kind, { max: 40 }));
+  notify(ctx, a, 'updated');
+  return { ok: true };
+}
+export function unlink(ctx, actor, fromId, toId, kind = 'related') {
+  const a = rowById(ctx, fromId);
+  assertWriteEntry(ctx, actor, a);
+  ctx.db.prepare('DELETE FROM entry_links WHERE from_id = ? AND to_id = ? AND kind = ?').run(fromId, toId, kind);
+  notify(ctx, a, 'updated');
+  return { ok: true };
+}
+
+/** Corbeille : suppression douce, restauration, purge (auteur ; le MJ peut masquer une entrée « group »). */
+export function remove(ctx, actor, id) {
+  const row = rowById(ctx, id);
+  assertReadEntry(ctx, actor, row);
+  const isOwner = row.owner_id === actor.userId;
+  if (!isOwner && !(actor.isGm && row.visibility === 'group')) throw forbidden('Seul l’auteur peut supprimer cet élément.');
+  const t = now();
+  ctx.db.prepare('UPDATE entries SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?').run(t, t, id);
+  logActivity(ctx, actor, 'deleted', { entryId: id });
+  notify(ctx, { ...row, deleted_at: t }, 'deleted', row);
+  return { ok: true };
+}
+export function restore(ctx, actor, id) {
+  const row = rowById(ctx, id);
+  if (!row || row.campaign_id !== actor.campaignId || row.owner_id !== actor.userId || !row.deleted_at) throw notFound('Élément introuvable dans ta corbeille.');
+  const t = now();
+  ctx.db.prepare('UPDATE entries SET deleted_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?').run(t, id);
+  const after = rowById(ctx, id);
+  notify(ctx, after, 'created');
+  return present(ctx, actor, after);
+}
+export function purge(ctx, actor, id) {
+  const row = rowById(ctx, id);
+  if (!row || row.campaign_id !== actor.campaignId || row.owner_id !== actor.userId || !row.deleted_at) throw notFound('Élément introuvable dans ta corbeille.');
+  ctx.db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+  return { ok: true };
+}
+
+export function revisions(ctx, actor, id) {
+  const row = rowById(ctx, id);
+  assertReadEntry(ctx, actor, row);
+  return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
+    .all(id).filter((r) => r.visibility === row.visibility || row.owner_id === actor.userId || r.visibility === 'group' || (r.visibility === 'gm' && actor.isGm))
+    .map((r) => ({ ...r, data: parseJson(r.data) }));
+}
+
+// ---- commentaires et votes ----
+export function listComments(ctx, actor, entryId) {
+  return ctx.db.prepare('SELECT c.id, c.author_id AS authorId, u.display_name AS authorName, c.body, c.created_at AS createdAt, c.updated_at AS updatedAt FROM comments c JOIN users u ON u.id = c.author_id WHERE c.entry_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at').all(entryId)
+    .map((c) => ({ ...c, mine: c.authorId === actor.userId }));
+}
+export function addComment(ctx, actor, entryId, body) {
+  const row = rowById(ctx, entryId);
+  assertReadEntry(ctx, actor, row);
+  if (actor.role === 'guest') throw forbidden('Un invité ne peut pas commenter.');
+  const id = newId();
+  ctx.db.prepare('INSERT INTO comments (id, entry_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, entryId, actor.userId, str(body, { name: 'commentaire', min: 1, max: 5000 }), now());
+  logActivity(ctx, actor, 'commented', { entryId });
+  notify(ctx, row, 'updated');
+  return listComments(ctx, actor, entryId).find((c) => c.id === id);
+}
+export function deleteComment(ctx, actor, commentId) {
+  const c = ctx.db.prepare('SELECT c.*, e.campaign_id FROM comments c JOIN entries e ON e.id = c.entry_id WHERE c.id = ?').get(commentId);
+  if (!c || c.campaign_id !== actor.campaignId) throw notFound('Commentaire introuvable.');
+  if (c.author_id !== actor.userId && !actor.isGm) throw forbidden('Seul l’auteur peut supprimer ce commentaire.');
+  ctx.db.prepare('UPDATE comments SET deleted_at = ? WHERE id = ?').run(now(), commentId);
+  notify(ctx, rowById(ctx, c.entry_id), 'updated');
+  return { ok: true };
+}
+export function vote(ctx, actor, entryId, value) {
+  const row = rowById(ctx, entryId);
+  assertReadEntry(ctx, actor, row);
+  if (actor.role === 'guest') throw forbidden('Un invité ne peut pas voter.');
+  const v = int(value, { min: -1, max: 1, name: 'vote' });
+  if (v === 0) ctx.db.prepare('DELETE FROM votes WHERE entry_id = ? AND user_id = ?').run(entryId, actor.userId);
+  else ctx.db.prepare('INSERT INTO votes (entry_id, user_id, value, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(entry_id, user_id) DO UPDATE SET value = excluded.value').run(entryId, actor.userId, v, now());
+  notify(ctx, row, 'updated');
+  return voteSummary(ctx, actor, entryId);
+}
+function voteSummary(ctx, actor, entryId) {
+  const r = ctx.db.prepare('SELECT COALESCE(SUM(CASE WHEN value > 0 THEN 1 ELSE 0 END), 0) up, COALESCE(SUM(CASE WHEN value < 0 THEN 1 ELSE 0 END), 0) down FROM votes WHERE entry_id = ?').get(entryId);
+  const mine = ctx.db.prepare('SELECT value FROM votes WHERE entry_id = ? AND user_id = ?').get(entryId, actor.userId)?.value || 0;
+  return { up: r.up, down: r.down, mine };
+}
+
+/** Temps réel : avertit ceux qui peuvent lire l'entrée (et ceux qui la lisaient avant un changement de visibilité). */
+export function notify(ctx, row, action, before) {
+  if (!ctx.hub || !row) return;
+  const payload = { kind: 'entry', id: row.id, type: row.type, action };
+  ctx.hub.publish(row.campaign_id, payload, (a) => canReadEntry(ctx, a, row) || (before && canReadEntry(ctx, a, before)) || (action === 'deleted' && a.userId === row.owner_id));
+}

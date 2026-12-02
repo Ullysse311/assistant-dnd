@@ -1,0 +1,28 @@
+// Recherche globale : entrées lisibles (plein texte) + personnages visibles
+import { entryReadableSql, sqlParams } from '../lib/perms.js';
+import { ftsQuery, present } from './entries.js';
+import { list as listChars } from './characters.js';
+import { str } from '../lib/validate.js';
+
+export function search(ctx, actor, q, { limit = 30, types } = {}) {
+  const text = str(q, { name: 'recherche', min: 1, max: 200 });
+  const p = { cid: actor.campaignId, ...sqlParams(actor), q: ftsQuery(text), like: `%${text.replace(/[%_]/g, '')}%` };
+  let typeSql = '';
+  if (types) { const ts = String(types).split(',').filter(Boolean).slice(0, 20); typeSql = `AND e.type IN (${ts.map((_, i) => '@ty' + i).join(',')})`; ts.forEach((t, i) => { p['ty' + i] = t; }); }
+  const n = Math.min(100, Number(limit) || 30);
+  const rows = ctx.db.prepare(`
+    SELECT e.*, u.display_name AS owner_name, bm25(entries_fts, 5.0, 1.0) AS score
+    FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid JOIN users u ON u.id = e.owner_id
+    WHERE entries_fts MATCH @q AND e.campaign_id = @cid AND ${entryReadableSql('e')} ${typeSql}
+    ORDER BY score LIMIT ${n}`).all(p);
+  const seen = new Set(rows.map((r) => r.id));
+  // complément : correspondance simple sur le titre (mots très courts ou caractères spéciaux)
+  if (rows.length < n) {
+    const more = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id
+      WHERE e.campaign_id = @cid AND ${entryReadableSql('e')} ${typeSql} AND e.title LIKE @like LIMIT ${n}`).all(p);
+    for (const r of more) if (!seen.has(r.id) && rows.length < n) { rows.push(r); seen.add(r.id); }
+  }
+  const needle = text.toLowerCase();
+  const characters = listChars(ctx, actor).filter((c) => c.name.toLowerCase().includes(needle)).slice(0, 10);
+  return { entries: rows.map((r) => present(ctx, actor, r, { full: false })), characters };
+}

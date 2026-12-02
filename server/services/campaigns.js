@@ -1,0 +1,133 @@
+// Campagnes, membres et invitations
+import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
+import { bad, forbidden, notFound, conflict } from '../lib/errors.js';
+import { str, oneOf, obj, int } from '../lib/validate.js';
+import { parseJson, toJson } from '../db/index.js';
+import { createUser } from './users.js';
+import { ROLES } from '../lib/perms.js';
+import { invalidateNames } from './entries.js';
+
+export function createCampaign(ctx, user, { name, settings = {} }) {
+  if (!user.isAdmin) throw forbidden('Seul l’administrateur crée une campagne.');
+  const id = newId();
+  const t = now();
+  ctx.db.transaction(() => {
+    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, str(name, { name: 'nom', min: 1, max: 120 }), toJson(obj(settings) || {}), t);
+    ctx.db.prepare("INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, 'gm', ?)").run(id, user.id, t);
+  })();
+  return getCampaign(ctx, user, id);
+}
+
+export function listCampaigns(ctx, user) {
+  return ctx.db.prepare(`SELECT c.id, c.name, c.settings, c.created_at, m.role,
+      (SELECT COUNT(*) FROM memberships mm WHERE mm.campaign_id = c.id) AS members
+    FROM campaigns c JOIN memberships m ON m.campaign_id = c.id AND m.user_id = ? ORDER BY c.created_at`).all(user.id)
+    .map((r) => ({ id: r.id, name: r.name, role: r.role, members: r.members, settings: publicSettings(parseJson(r.settings)), createdAt: r.created_at }));
+}
+/** Réglages lisibles par tous les membres (jamais de secret ici). */
+function publicSettings(s) { const { ...rest } = s || {}; delete rest.secret; return rest; }
+
+export function getCampaign(ctx, user, id) {
+  const c = ctx.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(id);
+  const m = ctx.db.prepare('SELECT role, prefs FROM memberships WHERE campaign_id = ? AND user_id = ?').get(id, user.id);
+  if (!c || !m) throw notFound('Campagne introuvable.');
+  return { id: c.id, name: c.name, settings: publicSettings(parseJson(c.settings)), createdAt: c.created_at, role: m.role, prefs: parseJson(m.prefs), members: listMembers(ctx, id) };
+}
+export function updateCampaign(ctx, actor, { name, settings }) {
+  if (!actor.isGm && !actor.user.isAdmin) throw forbidden('Réservé au MJ.');
+  const c = ctx.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(actor.campaignId);
+  const nextSettings = settings ? { ...parseJson(c.settings), ...obj(settings, { name: 'réglages', maxBytes: 50000 }) } : parseJson(c.settings);
+  ctx.db.prepare('UPDATE campaigns SET name = ?, settings = ? WHERE id = ?').run(name !== undefined ? str(name, { name: 'nom', min: 1, max: 120 }) : c.name, toJson(nextSettings), actor.campaignId);
+  ctx.hub?.publish(actor.campaignId, { kind: 'campaign', id: actor.campaignId, action: 'updated' });
+  return getCampaign(ctx, actor.user, actor.campaignId);
+}
+
+export function listMembers(ctx, campaignId) {
+  return ctx.db.prepare(`SELECT u.id, u.username, u.display_name AS displayName, m.role, m.joined_at AS joinedAt, u.last_seen_at AS lastSeenAt
+    FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? ORDER BY CASE m.role WHEN 'gm' THEN 0 WHEN 'player' THEN 1 ELSE 2 END, u.display_name COLLATE NOCASE`).all(campaignId);
+}
+function canManage(actor) { return actor.isGm || actor.user.isAdmin; }
+export function setMemberRole(ctx, actor, userId, role) {
+  if (!canManage(actor)) throw forbidden('Réservé au MJ.');
+  oneOf(role, ROLES, { name: 'rôle' });
+  const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(actor.campaignId, userId);
+  if (!m) throw notFound('Membre introuvable.');
+  if (m.role === 'gm' && role !== 'gm') {
+    const gms = ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(actor.campaignId).n;
+    if (gms <= 1) throw bad('La campagne doit garder au moins un MJ.');
+  }
+  ctx.db.prepare('UPDATE memberships SET role = ? WHERE campaign_id = ? AND user_id = ?').run(role, actor.campaignId, userId);
+  ctx.hub?.publish(actor.campaignId, { kind: 'member', id: userId, action: 'updated' });
+  return listMembers(ctx, actor.campaignId);
+}
+export function removeMember(ctx, actor, userId) {
+  if (!canManage(actor) && userId !== actor.userId) throw forbidden('Réservé au MJ.');
+  const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(actor.campaignId, userId);
+  if (!m) throw notFound('Membre introuvable.');
+  if (m.role === 'gm' && ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(actor.campaignId).n <= 1) throw bad('La campagne doit garder au moins un MJ.');
+  ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
+  ctx.hub?.publish(actor.campaignId, { kind: 'member', id: userId, action: 'deleted' });
+  return { ok: true };
+}
+
+export function getMemberPrefs(ctx, actor) {
+  return parseJson(ctx.db.prepare('SELECT prefs FROM memberships WHERE campaign_id = ? AND user_id = ?').get(actor.campaignId, actor.userId)?.prefs);
+}
+export function setMemberPrefs(ctx, actor, prefs, { merge = true } = {}) {
+  const cur = getMemberPrefs(ctx, actor);
+  const next = merge ? { ...cur, ...obj(prefs, { name: 'préférences', maxBytes: 100000 }) } : obj(prefs, { name: 'préférences', maxBytes: 100000 });
+  ctx.db.prepare('UPDATE memberships SET prefs = ? WHERE campaign_id = ? AND user_id = ?').run(toJson(next), actor.campaignId, actor.userId);
+  return next;
+}
+
+// ---- invitations ----
+/** Crée une invitation (lien à usage unique). L'administrateur peut inviter sans campagne (compte seul) ou rendre administrateur. */
+export function createInvite(ctx, user, { campaignId = null, role = 'player', days = 14, note = '', makeAdmin = false }) {
+  if (campaignId) {
+    const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(campaignId, user.id);
+    if (!user.isAdmin && m?.role !== 'gm') throw forbidden('Seul le MJ ou l’administrateur invite dans cette campagne.');
+  } else if (!user.isAdmin) throw forbidden('Réservé à l’administrateur.');
+  if (makeAdmin && !user.isAdmin) throw forbidden('Réservé à l’administrateur.');
+  const token = newToken(24);
+  const t = now();
+  ctx.db.prepare('INSERT INTO invites (token_hash, campaign_id, role, make_admin, note, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(sha256(token), campaignId, oneOf(role, ROLES, { name: 'rôle' }), makeAdmin ? 1 : 0, str(note || '', { max: 200 }), user.id, t, addSeconds(t, int(days, { min: 1, max: 90, name: 'durée' }) * 86400));
+  return { token, url: `${ctx.config.baseUrl}/#/invite/${token}`, role, campaignId, expiresAt: addSeconds(t, days * 86400) };
+}
+export function listInvites(ctx, actor) {
+  if (!canManage(actor)) throw forbidden('Réservé au MJ.');
+  return ctx.db.prepare(`SELECT substr(i.token_hash, 1, 12) AS ref, i.role, i.note, i.created_at AS createdAt, i.expires_at AS expiresAt, i.used_at AS usedAt, u.display_name AS usedBy
+    FROM invites i LEFT JOIN users u ON u.id = i.used_by WHERE i.campaign_id = ? ORDER BY i.created_at DESC`).all(actor.campaignId);
+}
+export function revokeInvite(ctx, actor, ref) {
+  if (!canManage(actor)) throw forbidden('Réservé au MJ.');
+  const r = ctx.db.prepare('DELETE FROM invites WHERE campaign_id = ? AND substr(token_hash, 1, 12) = ? AND used_at IS NULL').run(actor.campaignId, String(ref));
+  if (!r.changes) throw notFound('Invitation introuvable ou déjà utilisée.');
+  return { ok: true };
+}
+/** Infos publiques d'une invitation (avant inscription). */
+export function peekInvite(ctx, token) {
+  const i = ctx.db.prepare('SELECT i.*, c.name AS campaign_name FROM invites i LEFT JOIN campaigns c ON c.id = i.campaign_id WHERE i.token_hash = ?').get(sha256(token));
+  if (!i || i.used_at || i.expires_at < now()) throw notFound('Invitation invalide ou expirée.');
+  return { campaignName: i.campaign_name, role: i.role };
+}
+/** Utilise l'invitation : crée le compte (ou rattache l'utilisateur connecté) et l'ajoute à la campagne. */
+export function acceptInvite(ctx, token, { user = null, account = null }) {
+  const i = ctx.db.prepare('SELECT * FROM invites WHERE token_hash = ?').get(sha256(token));
+  if (!i || i.used_at || i.expires_at < now()) throw notFound('Invitation invalide ou expirée.');
+  let u = user;
+  const tx = ctx.db.transaction(() => {
+    if (!u) u = createUser(ctx, { ...account, isAdmin: !!i.make_admin });
+    else if (i.make_admin) ctx.db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(u.id);
+    if (i.campaign_id) {
+      const exists = ctx.db.prepare('SELECT 1 FROM memberships WHERE campaign_id = ? AND user_id = ?').get(i.campaign_id, u.id);
+      if (exists) throw conflict('Tu fais déjà partie de cette campagne.');
+      ctx.db.prepare('INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(i.campaign_id, u.id, i.role, now());
+    }
+    ctx.db.prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE token_hash = ?').run(u.id, now(), i.token_hash);
+  });
+  tx();
+  invalidateNames(ctx);
+  if (i.campaign_id) ctx.hub?.publish(i.campaign_id, { kind: 'member', id: u.id, action: 'created' });
+  return { user: u, campaignId: i.campaign_id };
+}

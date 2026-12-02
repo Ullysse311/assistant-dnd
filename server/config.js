@@ -1,0 +1,45 @@
+// Configuration lue dans l'environnement (voir docs/ARCHITECTURE.md)
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export function loadConfig(env = process.env) {
+  const dataDir = path.resolve(env.DATA_DIR || './data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'uploads'), { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
+  // secret : fourni, sinon créé une fois et conservé dans DATA_DIR/secret
+  let secret = env.SECRET;
+  const secretFile = path.join(dataDir, 'secret');
+  if (!secret) {
+    if (fs.existsSync(secretFile)) secret = fs.readFileSync(secretFile, 'utf8').trim();
+    else { secret = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(secretFile, secret, { mode: 0o600 }); }
+  }
+  const baseUrl = (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
+  return {
+    port: Number(env.PORT || 3000),
+    baseUrl,
+    secure: baseUrl.startsWith('https://'),
+    dataDir,
+    uploadsDir: path.join(dataDir, 'uploads'),
+    backupsDir: path.join(dataDir, 'backups'),
+    secret,
+    anthropicKey: env.ANTHROPIC_API_KEY || '',
+    aiModel: env.AI_MODEL || 'claude-sonnet-5-5',
+    aiModelFast: env.AI_MODEL_FAST || 'claude-haiku-5-5',
+    vapidPublic: env.VAPID_PUBLIC_KEY || '',
+    vapidPrivate: env.VAPID_PRIVATE_KEY || '',
+    vapidSubject: env.VAPID_SUBJECT || 'mailto:admin@example.com',
+    trustProxy: env.TRUST_PROXY ?? '1',
+    logLevel: env.LOG_LEVEL || 'info',
+    maxUploadMb: Number(env.MAX_UPLOAD_MB || 8),
+    sessionDays: Number(env.SESSION_DAYS || 60),
+    root: ROOT,
+    webDir: path.join(ROOT, 'web'),
+    srdDir: env.SRD_DIR || path.join(ROOT, 'web', 'data'),
+    dbFile: env.DB_FILE || path.join(dataDir, 'grimoire.db'),
+  };
+}
