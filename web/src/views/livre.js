@@ -1,0 +1,62 @@
+/* Livre de campagne (équipe Outils) : GET …/book (sessions publiées dans l'ordre avec leur fil, pages communes
+   du wiki par type), mis en page pour l'impression : couverture aux couleurs du thème, sommaire, une session par
+   page, attribution SRD. « Imprimer / enregistrer en PDF » ouvre la boîte d'impression du navigateur. */
+import { themeInfo } from '../core/theme.js';
+import { emblem } from '../core/icons.js';
+import { attributionHtml, skel, typeName } from './_outils.js';
+
+const WIKI_ORDER = ['npc', 'place', 'faction', 'item', 'quest', 'creature', 'quote'];
+const EVENT_ICON = { loot: 'coin', kill: 'sword', quote: 'chat', clue: 'search', npc: 'user', place: 'map', death: 'x', level: 'star', rest: 'moon' };
+
+function sessionMeta(ctx, s) {
+  const d = s.data || {};
+  const bits = [];
+  if (d.number) bits.push(ctx.t('outils.book.sessionN', { n: d.number }));
+  if (d.date) bits.push(ctx.fmtDate(d.date, 'long'));
+  else if (s.createdAt) bits.push(ctx.fmtDate(s.createdAt, 'long'));
+  return bits.join(' · ');
+}
+
+export default {
+  id: 'livre', scope: 'campaign', title: 'nav.livre', icon: 'printer', nav: false,
+  render(ctx) {
+    const { th, esc, icon } = ctx;
+    const q = ctx.use(ctx.path('/book'));
+    const tools = `<div class="ou-book-tools" data-key="tools"><a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'donnees' }))}">${icon('chevl')}<span>${th('nav.settings')}</span></a>
+      <button type="button" class="btn primary" data-a="ou-print"${q.data ? '' : ' disabled'}>${icon('printer')}<span>${th('outils.book.print')}</span></button>
+      <p class="hint grow">${th('outils.book.printHint')}</p></div>`;
+    if (q.loading) return `${tools}<div class="card">${skel(6)}</div>`;
+    if (q.error) return `${tools}<div class="card"><p class="bad">${esc(q.error.message)}</p></div>`;
+    const b = q.data || {};
+    const sessions = b.sessions || [];
+    const wiki = b.wiki || [];
+    const byType = WIKI_ORDER.map((t) => [t, wiki.filter((e) => e.type === t)]).filter(([, l]) => l.length);
+    const camp = ctx.campaign || {};
+    const guild = camp.settings?.guildName;
+    const cover = `<section class="ou-cover" data-key="cover" aria-labelledby="ou-book-title">
+        ${emblem(themeInfo(ctx.theme).motif, 'xl')}
+        <p class="ou-cover-k">${th('outils.book.kicker')}</p>
+        <h1 id="ou-book-title">${esc(b.campaign || camp.name || '')}</h1>
+        ${guild ? `<p class="ou-cover-g">${th('camp.guild', { name: guild })}</p>` : ''}
+        <p class="ou-cover-d">${th('outils.book.generated', { date: ctx.fmtDate(b.generatedAt || Date.now(), 'long') })}</p>
+        <p class="ou-cover-n">${th('outils.book.countS', { n: sessions.length })} · ${th('outils.book.countW', { n: wiki.length })}</p></section>`;
+    const toc = `<nav class="ou-toc" aria-labelledby="ou-toc-h" data-key="toc"><h2 id="ou-toc-h">${th('outils.book.toc')}</h2>
+        ${sessions.length ? `<h3>${th('outils.book.sessions')}</h3><ol>${sessions.map((s) => `<li data-key="ts-${esc(s.id)}"><button type="button" class="ou-tocl" data-a="ou-book-go" data-id="ou-b-${esc(s.id)}">${esc(s.title)}</button> <span class="small muted">${esc(sessionMeta(ctx, s))}</span></li>`).join('')}</ol>` : ''}
+        ${byType.length ? `<h3>${th('outils.book.wiki')}</h3><ul>${byType.map(([t, l]) => `<li data-key="tw-${t}"><button type="button" class="ou-tocl" data-a="ou-book-go" data-id="ou-bw-${t}">${esc(typeName(t, 2))}</button> <span class="small muted">(${ctx.fmtNum(l.length)})</span></li>`).join('')}</ul>` : ''}</nav>`;
+    const sess = sessions.length ? sessions.map((s) => `<article class="ou-bsess" id="ou-b-${esc(s.id)}" data-key="bs-${esc(s.id)}">
+        <h2>${esc(s.title)}</h2><p class="ou-bmeta">${esc(sessionMeta(ctx, s))}</p>
+        ${s.data?.recap || s.body ? `<div class="prose">${ctx.md(s.data?.recap || s.body)}</div>` : ''}
+        ${(s.feed || []).length ? `<h3>${th('outils.book.feed')}</h3><ul class="ou-feed">${s.feed.map((f) => `<li data-key="bf-${esc(f.id)}">${icon(EVENT_ICON[f.data?.kind] || 'feather')}<div class="grow"><div class="prose">${ctx.md(f.body || f.title)}</div><span class="small muted">${esc(f.ownerName || '')}</span></div></li>`).join('')}</ul>` : ''}
+      </article>`).join('') : `<p class="muted ou-bempty">${th('outils.book.noSessions')}</p>`;
+    const pages = byType.map(([t, l]) => `<section class="ou-bwiki" id="ou-bw-${t}" data-key="bw-${t}"><h2>${esc(typeName(t, 2))}</h2>
+        ${l.map((e) => `<article class="ou-bpage" data-key="bp-${esc(e.id)}"><h3>${esc(e.title)}</h3>${e.body ? `<div class="prose">${ctx.md(e.body)}</div>` : ''}<p class="small muted">${th('outils.book.by', { name: e.ownerName || '' })}</p></article>`).join('')}</section>`).join('');
+    return `${tools}<div class="ou-book" data-key="book">${cover}${toc}
+      <div class="ou-bpart" data-key="sessions"><h2 class="ou-bpart-h">${th('outils.book.sessions')}</h2>${sess}</div>
+      ${pages ? `<div class="ou-bpart" data-key="wiki"><h2 class="ou-bpart-h">${th('outils.book.wiki')}</h2>${pages}</div>` : ''}
+      <footer class="ou-bfoot" data-key="foot">${attributionHtml()}</footer></div>`;
+  },
+  actions: {
+    'ou-print': () => window.print(),
+    'ou-book-go': (el) => { const t = document.getElementById(el.dataset.id); t?.scrollIntoView({ block: 'start' }); t?.querySelector('h2')?.setAttribute('tabindex', '-1'); t?.querySelector('h2')?.focus({ preventScroll: true }); },
+  },
+};

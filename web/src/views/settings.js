@@ -1,76 +1,512 @@
-/* Réglages : profil, langue, thème (aperçu des 18 thèmes), affichage (taille du texte, densité), sons,
-   visibilité par défaut des notes, onglets visibles. Chaque choix s'applique et s'enregistre tout de suite. */
+/* Réglages (équipe Outils) : une page en sections, avec une navigation interne (puces sur téléphone, colonne sur PC).
+   Profil · Apparence · Confidentialité et partage · Notifications · Connecteur Claude · IA dans l'appli · Données ·
+   Campagne (MJ) · Administration (administrateur) · À propos. Chaque choix s'applique et s'enregistre tout de suite ;
+   les clés et le webhook ne sont jamais réaffichés (seulement « …1234 »). Lien direct : #/c/<cid>/settings/<section>. */
 import { fieldHtml } from '../core/dom.js';
 import { themePicker, langSeg } from './_shared.js';
 import { navViews } from '../core/shell.js';
 import { setMe, setUserPrefs } from '../core/prefs.js';
-import { signOut } from '../core/app.js';
+import { signOut, views, app } from '../core/app.js';
 import { play } from '../core/sound.js';
+import { DEFAULT as CAL_DEFAULT, describe as calDescribe, weekday as calWeekday, addDays, fromMonthDay } from '../../../shared/calendar.js';
+import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, canDictate, richMd } from './_outils.js';
 
+const ROLES = ['player', 'gm', 'guest'];
+const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
+const COLORS = [['red', '#b5473a'], ['amber', '#b8731f'], ['gold', '#9c8424'], ['green', '#3f7f35'], ['teal', '#257a70'], ['blue', '#3565a8'], ['violet', '#6a4fb0'], ['rose', '#a8467e'], ['slate', '#5f6672']];
+const DAYS = [1, 3, 7, 14, 30, 90];
+const MAX_IMPORT = 2 * 1024 * 1024;
+
+/** Sections, dans l'ordre ; when(ctx) : visible ou non. */
+const SECTIONS = [
+  { id: 'profil', icon: 'user' },
+  { id: 'apparence', icon: 'brush' },
+  { id: 'confidentialite', icon: 'lock' },
+  { id: 'notifications', icon: 'bell' },
+  { id: 'claude', icon: 'spark' },
+  { id: 'ia', icon: 'sparkle' },
+  { id: 'donnees', icon: 'database' },
+  { id: 'campagne', icon: 'castle', when: (ctx) => !!ctx.cid && ctx.role === 'gm' },
+  { id: 'admin', icon: 'key', when: (ctx) => !!ctx.me?.isAdmin },
+  { id: 'apropos', icon: 'book' },
+];
+const visibleSections = (ctx) => SECTIONS.filter((s) => !s.when || s.when(ctx));
+
+// ------------------------------------------------------------ aides d'affichage
 const seg = (ctx, key, options, value, labelKey) => `<span class="seg" role="radiogroup" aria-label="${ctx.th(labelKey)}">${options.map(([v, l]) => `<label><input type="radio" name="${key}" value="${v}" data-a="set-pref" data-k="${key}"${v === value ? ' checked' : ''}><span>${ctx.th(l)}</span></label>`).join('')}</span>`;
+const radios = (ctx, name, options, value, label, action = '', cls = '') => `<span class="seg${cls ? ' ' + cls : ''}" role="radiogroup" aria-label="${ctx.esc(label)}">${options.map(([v, l]) => `<label><input type="radio" name="${name}" value="${ctx.esc(v)}"${action ? ` data-a="${action}"` : ''}${String(v) === String(value) ? ' checked' : ''}><span>${ctx.esc(l)}</span></label>`).join('')}</span>`;
+const check = (ctx, key, on, label, hint = '') => `<label class="check"><input type="checkbox" data-a="set-pref" data-k="${key}"${on ? ' checked' : ''}><span>${ctx.esc(label)}${hint ? `<small>${ctx.esc(hint)}</small>` : ''}</span></label>`;
+const sub = (title, body, key) => `<div class="sec" data-key="${key}"><h3>${title}</h3>${body}</div>`;
+const needCampaign = (ctx) => `<p class="hint">${ctx.th('outils.set.needCampaign')} <a href="#/campaigns">${ctx.th('nav.campaigns')}</a></p>`;
+const when = (ctx, d) => (d ? ctx.fmtDate(d, 'medium') : '—');
 
-function tabsSection(ctx) {
+function section(ctx, s, body, extra = '') {
+  return `<section class="card ou-sec" id="ou-s-${s.id}" aria-labelledby="ou-h-${s.id}" data-key="s-${s.id}" data-sec="${s.id}">
+    <div class="card-h"><h2 id="ou-h-${s.id}" tabindex="-1">${ctx.icon(s.icon)}${ctx.th('outils.s.' + s.id)}</h2>${extra}</div>${body}</section>`;
+}
+
+// ------------------------------------------------------------ Profil
+function profil(ctx) {
+  const { th, esc, icon, t } = ctx;
+  const me = ctx.me || {};
+  const color = ctx.prefs.color || '';
+  const sessions = ctx.use('/api/me/sessions');
+  let devs;
+  if (sessions.loading) devs = skel(2);
+  else if (sessions.error) devs = loadError(sessions.error, '/api/me/sessions');
+  else {
+    const items = sessions.data?.items || [];
+    devs = items.length ? `<ul class="list ou-devices">${items.map((x, i) => `<li data-key="dev-${esc(x.ref)}"><span class="grow">${icon('device')} <span class="t">${esc(deviceName(x.ua))}</span>${i === 0 ? ` <span class="pill line">${th('outils.devices.latest')}</span>` : ''}<br><span class="s">${th('outils.devices.since', { date: when(ctx, x.createdAt) })} · ${th('outils.devices.until', { date: when(ctx, x.expiresAt) })}</span></span>
+      <button type="button" class="btn sm ghost danger" data-a="ou-session-del" data-ref="${esc(x.ref)}">${icon('logout')}<span>${th('outils.devices.signOut')}<span class="sr"> ${esc(deviceName(x.ua))}</span></span></button></li>`).join('')}</ul>`
+      : `<p class="muted">${th('outils.devices.none')}</p>`;
+  }
+  return `<div class="sec" data-key="p-form"><form class="form" data-form="profile" data-key="f-profile">
+      ${fieldHtml({ id: 'displayName', label: t('invite.displayName'), value: me.displayName || '', required: true, maxlength: 60, autocomplete: 'nickname', hint: t('invite.displayNameHint') })}
+      <div class="field"><span class="hint">${th('auth.username')}</span><b>${esc(me.username || '')}</b></div>
+      <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button>
+      <button type="button" class="btn ghost danger" data-a="settings-logout">${icon('logout')}<span>${th('auth.logout')}</span></button></div>
+    </form></div>
+    ${sub(th('outils.color'), `<p class="hint">${th('outils.colorHint')}</p><div class="ou-swatches" role="radiogroup" aria-label="${th('outils.color')}">${COLORS.map(([n, hex]) => `<label class="ou-sw" style="--sw:${hex}"><input type="radio" name="ou-color" value="${hex}" data-a="ou-color"${color === hex ? ' checked' : ''}><span aria-hidden="true"></span><span class="sr">${th('outils.color.' + n)}</span></label>`).join('')}</div>`, 'p-color')}
+    ${sub(th('settings.lang'), `${langSeg()}<p class="hint">${th('outils.langHint')}</p>`, 'p-lang')}
+    ${sub(th('outils.pw.title'), `<form class="form" data-form="ou-password" data-key="f-pw" novalidate>
+      ${fieldHtml({ id: 'pwCurrent', label: t('outils.pw.current'), type: 'password', autocomplete: 'current-password', required: true })}
+      ${fieldHtml({ id: 'pwNext', label: t('outils.pw.next'), type: 'password', autocomplete: 'new-password', minlength: 8, required: true, hint: t('invite.passwordHint') })}
+      ${fieldHtml({ id: 'pwConfirm', label: t('outils.pw.confirm'), type: 'password', autocomplete: 'new-password', minlength: 8, required: true })}
+      <div class="form-err" role="alert">${esc(ctx.ui.pwError || '')}</div>
+      <p class="hint full">${th('outils.pw.hint')}</p>
+      <div class="row full"><button type="submit" class="btn">${icon('key')}<span>${th('outils.pw.change')}</span></button></div></form>`, 'p-pw')}
+    ${sub(th('outils.devices'), `<p class="hint">${th('outils.devices.hint')}</p>${devs}`, 'p-dev')}
+    ${ctx.cid && views.has('accueil') ? `<div class="sec" data-key="p-welcome"><a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'accueil' }))}">${icon('home')}<span>${th('outils.welcomeAgain')}</span></a></div>` : ''}`;
+}
+
+// ------------------------------------------------------------ Apparence
+function tabsBlock(ctx) {
   const all = navViews(ctx);
   const pref = Array.isArray(ctx.prefs.tabs) && ctx.prefs.tabs.length ? ctx.prefs.tabs : null;
   const visible = pref ? pref.filter((id) => all.some((v) => v.id === id)) : all.map((v) => v.id);
   const ordered = [...visible.map((id) => all.find((v) => v.id === id)), ...all.filter((v) => !visible.includes(v.id))];
-  return `<section class="card" aria-labelledby="s-tabs" data-key="s-tabs"><div class="card-h"><h2 id="s-tabs">${ctx.icon('grid')}${ctx.th('settings.tabs')}</h2></div>
-    <p class="hint">${ctx.th('settings.tabsHint')}</p>
+  return `<p class="hint">${ctx.th('settings.tabsHint')}</p>
     <ul class="tabsel">${ordered.map((v, i) => {
       const on = visible.includes(v.id);
       const name = ctx.t(v.navTitle || v.title);
       return `<li data-key="tab-${ctx.esc(v.id)}"><label class="check"><input type="checkbox" data-a="tab-toggle" data-id="${ctx.esc(v.id)}"${on ? ' checked' : ''}${v.pinned ? ' disabled' : ''}><span>${ctx.icon(v.icon || 'grid')} ${ctx.esc(name)}${v.pinned ? `<small>${ctx.th('settings.tabsPinned')}</small>` : ''}</span></label>
         <button type="button" class="iconbtn sm" data-a="tab-move" data-id="${ctx.esc(v.id)}" data-d="-1" aria-label="${ctx.th('dash.moveUp', { title: name })}"${!on || i === 0 ? ' disabled' : ''}>${ctx.icon('up')}</button>
         <button type="button" class="iconbtn sm" data-a="tab-move" data-id="${ctx.esc(v.id)}" data-d="1" aria-label="${ctx.th('dash.moveDown', { title: name })}"${!on || i >= visible.length - 1 ? ' disabled' : ''}>${ctx.icon('down')}</button></li>`;
-    }).join('')}</ul></section>`;
+    }).join('')}</ul>`;
+}
+function apparence(ctx) {
+  const { th, icon, t } = ctx;
+  const p = ctx.prefs;
+  const ch = ctx.character;
+  const chTheme = ch?.theme ? t('theme.' + ch.theme) : '';
+  return `${sub(`${th('settings.theme')} <span class="pill">${th('settings.theme.current', { name: t('theme.' + ctx.theme) })}</span>`, `<label class="check"><input type="checkbox" data-a="set-pref" data-k="themeFollowsCharacter"${p.themeFollowsCharacter ? ' checked' : ''}><span>${th('settings.theme.follow')}<small>${ch ? (chTheme ? th('settings.theme.followHint', { name: ch.name, theme: chTheme }) : th('settings.theme.followNone', { name: ch.name })) : th('settings.theme.followNoChar')}</small></span></label>
+      ${themePicker({ value: p.theme || 'auto' })}`, 'a-theme')}
+    ${sub(th('settings.textSize'), seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize'), 'a-text')}
+    ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
+    ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Action rusée')}</span></p>`, 'a-terms') : ''}
+    ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div>`, 'a-sounds')}
+    ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
+    ${ctx.cid ? sub(th('settings.tabs'), tabsBlock(ctx), 'a-tabs') : ''}`;
+}
+
+// ------------------------------------------------------------ Confidentialité et partage
+function confidentialite(ctx) {
+  const { th, esc, t } = ctx;
+  const p = ctx.prefs;
+  let chars = '';
+  if (!ctx.cid) chars = needCampaign(ctx);
+  else if (ctx.role === 'guest') chars = `<p class="muted">${th('outils.share.guest')}</p>`;
+  else {
+    const q = ctx.use(ctx.path('/characters'));
+    if (q.loading) chars = skel(2);
+    else if (q.error) chars = loadError(q.error, ctx.path('/characters'));
+    else {
+      const mine = (q.data?.items || []).filter((c) => c.mine);
+      chars = mine.length ? `<ul class="list ou-share">${mine.map((c) => `<li data-key="sh-${esc(c.id)}"><span class="t grow">${esc(c.name)}</span>
+          <span class="ou-share-f"><label for="ou-sg-${esc(c.id)}">${th('outils.share.group')}</label><select id="ou-sg-${esc(c.id)}" data-a="ou-share" data-id="${esc(c.id)}" data-k="shareGroup">${['full', 'status', 'name'].map((v) => `<option value="${v}"${(c.shareGroup || 'status') === v ? ' selected' : ''}>${th('outils.share.g.' + v)}</option>`).join('')}</select></span>
+          <span class="ou-share-f"><label for="ou-sm-${esc(c.id)}">${th('outils.share.gm')}</label><select id="ou-sm-${esc(c.id)}" data-a="ou-share" data-id="${esc(c.id)}" data-k="shareGm">${['full', 'status'].map((v) => `<option value="${v}"${(c.shareGm || 'full') === v ? ' selected' : ''}>${th('outils.share.m.' + v)}</option>`).join('')}</select></span></li>`).join('')}</ul>`
+        : `<p class="muted">${th('outils.share.none')}</p>`;
+    }
+  }
+  return `${sub(th('settings.notes'), `${seg(ctx, 'defaultVisibility', [['private', 'vis.private'], ['group', 'vis.group']], p.defaultVisibility === 'group' ? 'group' : 'private', 'settings.notes')}<p class="hint">${th('outils.visHint')}</p>`, 'c-vis')}
+    ${sub(th('outils.share.title'), `<p class="hint">${th('outils.share.hint')}</p>${chars}`, 'c-chars')}
+    ${sub(th('outils.dice.title'), check(ctx, 'diceStats', p.diceStats === true, t('outils.dice.on'), t('outils.dice.hint')), 'c-dice')}
+    ${sub(th('outils.rp.title'), check(ctx, 'aiRpLines', p.aiRpLines === true, t('outils.rp.on'), t('outils.rp.hint')), 'c-rp')}`;
+}
+
+// ------------------------------------------------------------ Notifications
+const pushSupported = (ctx) => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window && !!ctx.features?.push && !!ctx.features?.vapidPublicKey;
+async function swReg() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) throw new Error('sw');
+  return reg;
+}
+function checkPush(ctx) {
+  if (ctx.ui.pushChecking || ctx.ui.push) return;
+  ctx.ui.pushChecking = true;
+  (async () => {
+    let state = 'off';
+    try {
+      if (Notification.permission === 'denied') state = 'denied';
+      else { const reg = await swReg(); state = (await reg.pushManager.getSubscription()) ? 'on' : 'off'; }
+    } catch (e) { state = 'nosw'; }
+    ctx.set({ push: state, pushChecking: false });
+  })();
+}
+function notifications(ctx) {
+  const { th, icon, t } = ctx;
+  const kinds = ctx.prefs.pushKinds || {};
+  let device = '';
+  if (pushSupported(ctx)) {
+    checkPush(ctx);
+    const st = ctx.ui.push || 'checking';
+    const btn = st === 'on'
+      ? `<button type="button" class="btn" data-a="ou-push-off">${icon('x')}<span>${th('outils.push.disable')}</span></button>`
+      : st === 'off' ? `<button type="button" class="btn primary" data-a="ou-push-on"${ctx.ui.pushBusy ? ' disabled aria-busy="true"' : ''}>${icon('bell')}<span>${th('outils.push.enable')}</span></button>` : '';
+    device = sub(th('outils.push.device'), `<p class="hint">${th('outils.push.hint')}</p><p data-key="push-st"><span class="pill${st === 'on' ? ' ok' : st === 'denied' ? ' bad' : ''}">${th('outils.push.state.' + st)}</span></p>${btn}`, 'n-dev');
+  }
+  return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${PUSH_KINDS.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
+    ${device}
+    ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}`;
+}
+
+// ------------------------------------------------------------ Connecteur Claude
+export function connectorSteps(ctx, url) {
+  const { th, esc, t } = ctx;
+  const cmd = `claude mcp add --transport http grimoire ${url}`;
+  return `<ol class="ou-steps" data-key="steps-web">
+      <li>${th('outils.cn.web.1')}</li><li>${th('outils.cn.web.2')}</li>
+      <li>${th('outils.cn.web.3', { name: t('app.name') })}</li><li>${th('outils.cn.web.4')}</li>
+      <li>${th('outils.cn.web.5')}</li><li>${th('outils.cn.web.6')}</li><li>${th('outils.cn.web.7')}</li></ol>
+    <div class="banner" data-key="cn-team">${ctx.icon('users')}<span><b>${th('outils.cn.team.title')}</b> ${th('outils.cn.team')}</span></div>
+    <h4 class="ou-h4">${th('outils.cn.mobile.title')}</h4><p>${th('outils.cn.mobile')}</p>
+    <h4 class="ou-h4">${th('outils.cn.use.title')}</h4><p>${th('outils.cn.use', { name: t('app.name') })}</p>
+    <h4 class="ou-h4">${th('outils.cn.code.title')}</h4>
+    <div class="ou-copybox" data-key="cn-cmd"><code id="ou-cmd" class="grow">${esc(cmd)}</code>${copyBtn(cmd)}</div>
+    <p class="hint">${th('outils.cn.code.hint')}</p>`;
+}
+function claudeSection(ctx) {
+  const { th, esc, icon } = ctx;
+  const q = ctx.use('/api/me/connector');
+  const url = q.data?.mcpUrl || `${String(ctx.features?.baseUrl || location.origin).replace(/\/+$/, '')}/mcp`;
+  let apps;
+  if (q.loading) apps = skel(2);
+  else if (q.error) apps = loadError(q.error, '/api/me/connector');
+  else {
+    const list = q.data?.clients || [];
+    apps = list.length ? `<ul class="list ou-apps">${list.map((c) => `<li data-key="app-${esc(c.clientId)}"><span class="grow"><span class="t">${esc(c.name || c.clientId)}</span> <span class="pill${c.active ? ' ok' : ' line'}">${th(c.active ? 'outils.cn.active' : 'outils.cn.inactive')}</span><br>
+        <span class="s">${th('outils.cn.linked', { date: when(ctx, c.createdAt) })}${c.lastUsedAt ? ' · ' + th('outils.cn.lastUsed', { when: ctx.fmtRel(c.lastUsedAt) }) : ''}</span></span>
+        ${c.active ? `<button type="button" class="btn sm ghost danger" data-a="ou-revoke" data-id="${esc(c.clientId)}" data-name="${esc(c.name || c.clientId)}">${icon('x')}<span>${th('outils.cn.revoke')}<span class="sr"> ${esc(c.name || c.clientId)}</span></span></button>` : ''}</li>`).join('')}</ul>`
+      : `<p class="muted ou-empty-apps">${th('outils.cn.none')}</p>`;
+  }
+  const guide = ctx.ui.guide ? guideBlock(ctx, 'connecteur') : `<button type="button" class="btn ghost" data-a="ou-guide">${icon('book')}<span>${th('outils.cn.guide')}</span></button>`;
+  return `<p>${th('outils.cn.intro')}</p>
+    <p class="hint">${th('outils.cn.rights')}</p>
+    <div class="ou-url" data-key="cn-url"><span class="ou-label">${th('outils.cn.url')}</span><div class="ou-copybox"><code id="ou-mcp-url" class="grow">${esc(url)}</code>${copyBtn(url)}</div></div>
+    ${sub(th('outils.cn.howto'), connectorSteps(ctx, url), 'cn-howto')}
+    ${sub(th('outils.cn.apps'), `<p class="hint">${th('outils.cn.appsHint')}</p>${apps}`, 'cn-apps')}
+    <div class="sec" data-key="cn-guide">${guide}</div>`;
+}
+/** Guide servi par le serveur (GET /api/docs/:name), chargé à la demande. */
+export function guideBlock(ctx, name) {
+  const { th } = ctx;
+  const q = ctx.use(`/api/docs/${name}?lang=${ctx.lang}`);
+  if (q.loading) return skel(4);
+  if (q.error) return `<p class="muted">${th(q.error.status === 404 ? 'outils.guide.missing' : 'outils.loadError')}</p>`;
+  if (q.data?.lang && q.data.lang !== ctx.lang) return `<p class="muted">${th('outils.guide.otherLang')}</p>`;
+  return `<div class="prose ou-guide" data-key="guide-${name}">${richMd(ctx, mdPrep(q.data?.markdown || ''))}</div>`;
+}
+
+// ------------------------------------------------------------ IA dans l'appli
+function ia(ctx) {
+  const { th, esc, icon, t } = ctx;
+  let status = '';
+  if (ctx.cid) {
+    const st = ctx.use(ctx.path('/ai'));
+    if (st.loading) status = skel(1);
+    else if (st.error) status = loadError(st.error, ctx.path('/ai'));
+    else {
+      const d = st.data || {};
+      status = `<p data-key="ai-st"><span class="pill${d.available ? ' ok' : ' line'}">${th(d.available ? 'outils.ia.on' : 'outils.ia.off')}</span>${d.available && d.source ? ` <span class="small muted">${th('outils.ia.source.' + d.source)}</span>` : ''}</p>`;
+    }
+  }
+  const s = ctx.use('/api/me/secrets');
+  let key;
+  if (s.loading) key = skel(1);
+  else if (s.error) key = loadError(s.error, '/api/me/secrets');
+  else {
+    const a = s.data?.anthropic || {};
+    key = `<p data-key="key-st">${a.set ? `${icon('key')} ${th('outils.key.set', { hint: a.hint || '' })} <span class="small muted">${th('outils.key.updated', { date: when(ctx, a.updatedAt) })}</span>` : th('outils.key.none')}</p>
+      <form class="form" data-form="ou-key" data-key="f-key" novalidate>
+        ${fieldHtml({ id: 'ouKey', label: t(a.set ? 'outils.key.replace' : 'outils.key.add'), type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off', hint: t('outils.key.hint') })}
+        <div class="form-err" role="alert">${esc(ctx.ui.keyError || '')}</div>
+        <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('outils.key.save')}</span></button>
+        ${a.set ? `<button type="button" class="btn ghost danger" data-a="ou-key-del">${icon('trash')}<span>${th('outils.key.remove')}</span></button>` : ''}</div></form>`;
+  }
+  return `<p>${th('outils.ia.intro')}</p>${status}
+    ${sub(th('outils.key.title'), key, 'ia-key')}
+    ${sub(th('outils.ia.cost.title'), `<p>${th('outils.ia.cost')}</p><p class="hint">${th('outils.ia.connectorFree')}</p>`, 'ia-cost')}`;
+}
+
+// ------------------------------------------------------------ Données
+function donnees(ctx) {
+  const { th, esc, icon, t } = ctx;
+  if (!ctx.cid) return needCampaign(ctx);
+  const scope = ctx.ui.scope === 'readable' ? 'readable' : 'mine';
+  const link = (format, ic, label) => `<a class="btn" data-key="ex-${format}" href="${esc(ctx.path(`/export?format=${format}&scope=${scope}`))}" download data-export="${format}">${icon(ic)}<span>${th(label)}</span></a>`;
+  const imp = ctx.ui.imp || {};
+  let importBody;
+  if (ctx.role === 'guest') importBody = `<p class="muted">${th('outils.imp.guest')}</p>`;
+  else if (imp.result) {
+    const r = imp.result;
+    importBody = `<div class="banner ok" role="status" data-key="imp-done">${icon('check')}<div><b>${th('outils.imp.done')}</b>
+      <ul class="ou-ul">${r.character ? `<li>${r.character.skipped ? th('outils.imp.charSkipped') : th('outils.imp.charCreated', { name: r.character.name || '' })}</li>` : ''}
+      <li>${th('outils.imp.created', { n: r.created || 0 })}</li>${r.skipped ? `<li>${th('outils.imp.skipped', { n: r.skipped })}</li>` : ''}${r.linked ? `<li>${th('outils.imp.linked', { n: r.linked })}</li>` : ''}</ul>
+      <p>${th('outils.imp.private')}</p></div></div>
+      <button type="button" class="btn ghost" data-a="ou-imp-reset">${icon('upload')}<span>${th('outils.imp.again')}</span></button>`;
+  } else if (imp.preview) {
+    const p = imp.preview;
+    const rows = [['character', p.character ? 1 : 0], ['places', p.journal?.places], ['quests', p.journal?.quests], ['clues', p.journal?.clues], ['npcs', p.journal?.npcs], ['questions', p.journal?.questions], ['party', p.party], ['bestiary', p.bestiary], ['sessions', p.sessions], ['registry', p.registry], ['inventory', p.inventory]].filter(([, n]) => n);
+    importBody = `<div class="card inner" data-key="imp-prev"><p><b>${esc(imp.fileName || '')}</b></p>
+      ${p.character ? `<p>${th('outils.imp.char', { name: p.character })}</p>` : ''}
+      <ul class="ou-ul">${rows.filter(([k]) => k !== 'character').map(([k, n]) => `<li>${th('outils.imp.k.' + k, { n })}</li>`).join('')}</ul>
+      ${p.character ? `<label class="check"><input type="checkbox" id="ou-imp-char" checked><span>${th('outils.imp.withChar')}</span></label>` : ''}
+      <p class="hint">${th('outils.imp.private')}</p>
+      <div class="row"><button type="button" class="btn primary" data-a="ou-imp-go"${imp.busy ? ' disabled aria-busy="true"' : ''}>${icon('upload')}<span>${th(imp.busy ? 'outils.imp.busy' : 'outils.imp.confirm')}</span></button>
+      <button type="button" class="btn ghost" data-a="ou-imp-reset">${th('ui.cancel')}</button></div></div>`;
+  } else {
+    importBody = `<p class="hint">${th('outils.imp.hint')}</p>
+      ${imp.error ? `<div class="banner bad" role="alert" data-key="imp-err">${icon('x')}<span>${esc(imp.error)}</span></div>` : ''}
+      <label class="btn ou-file" data-key="imp-pick">${icon('upload')}<span>${th(imp.busy ? 'outils.imp.reading' : 'outils.imp.pick')}</span><input type="file" class="sr" accept=".json,application/json" data-a="ou-imp-file" aria-label="${th('outils.imp.pick')}"></label>`;
+  }
+  return `${sub(th('outils.ex.title'), `<p class="hint">${th('outils.ex.hint')}</p>
+      ${radios(ctx, 'ou-scope', [['mine', t('outils.ex.mine')], ['readable', t('outils.ex.readable')]], scope, t('outils.ex.scope'), 'ou-scope', 'ou-seg-stack')}
+      <div class="row ou-exports">${link('json', 'download', 'outils.ex.json')}${link('md', 'book', 'outils.ex.md')}${link('ics', 'calendar', 'outils.ex.ics')}</div>`, 'd-ex')}
+    ${sub(th('outils.imp.title'), importBody, 'd-imp')}
+    ${views.has('livre') ? sub(th('outils.book.title'), `<p class="hint">${th('outils.book.hint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('printer')}<span>${th('outils.book.open')}</span></a>`, 'd-book') : ''}`;
+}
+
+// ------------------------------------------------------------ Campagne (MJ)
+function calOf(ctx) {
+  const c = ctx.campaign?.settings?.calendar;
+  if (c && Array.isArray(c.months) && c.months.length) return c;
+  // calendrier par défaut, nommé dans la langue de l'interface
+  return { ...CAL_DEFAULT, name: ctx.t('outils.cal.defaultName'), weekdays: CAL_DEFAULT.weekdays.map((_, i) => ctx.t('outils.cal.dayN', { n: i + 1 })), months: CAL_DEFAULT.months.map((m, i) => ({ name: ctx.t('outils.cal.monthN', { n: i + 1 }), days: m.days })) };
+}
+function campagne(ctx) {
+  const { th, esc, icon, t } = ctx;
+  const c = ctx.campaign || {};
+  const st = c.settings || {};
+  const titheP = Math.round(((st.tithe ?? 0.1) * 100) * 10) / 10;
+  // membres
+  const mq = ctx.use(ctx.path('/members'));
+  let members;
+  if (mq.loading) members = skel(3);
+  else if (mq.error) members = loadError(mq.error, ctx.path('/members'));
+  else {
+    members = `<ul class="list ou-members">${(mq.data?.items || []).map((m) => `<li data-key="m-${esc(m.id)}"><span class="grow"><span class="t">${esc(m.displayName)}</span> <span class="s">@${esc(m.username)}${m.id === ctx.me?.id ? ' · ' + th('outils.camp.you') : ''}</span><br><span class="s">${m.lastSeenAt ? th('outils.camp.seen', { when: ctx.fmtRel(m.lastSeenAt) }) : ''}</span></span>
+      <label class="sr" for="ou-role-${esc(m.id)}">${th('outils.camp.roleOf', { name: m.displayName })}</label>
+      <select id="ou-role-${esc(m.id)}" class="ou-role" data-a="ou-role" data-uid="${esc(m.id)}" data-cur="${esc(m.role)}">${ROLES.map((r) => `<option value="${r}"${m.role === r ? ' selected' : ''}>${th('role.' + r)}</option>`).join('')}</select>
+      ${m.id !== ctx.me?.id ? `<button type="button" class="iconbtn sm" data-a="ou-member-del" data-uid="${esc(m.id)}" data-name="${esc(m.displayName)}" aria-label="${th('outils.camp.remove', { name: m.displayName })}" title="${th('outils.camp.remove', { name: m.displayName })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>`;
+  }
+  // invitations
+  const iq = ctx.use(ctx.path('/invites'));
+  let invites;
+  if (iq.loading) invites = skel(2);
+  else if (iq.error) invites = loadError(iq.error, ctx.path('/invites'));
+  else {
+    const now = Date.now();
+    const list = iq.data?.items || [];
+    invites = list.length ? `<ul class="list ou-invites">${list.map((i) => {
+      const expired = !i.usedAt && Date.parse(i.expiresAt) < now;
+      const state = i.usedAt ? th('outils.inv.used', { name: i.usedBy || '?', date: when(ctx, i.usedAt) }) : expired ? th('outils.inv.expired') : th('outils.inv.expires', { date: when(ctx, i.expiresAt) });
+      return `<li data-key="i-${esc(i.ref)}"><span class="grow"><span class="pill">${th('role.' + i.role)}</span> ${i.note ? `<span class="t">${esc(i.note)}</span>` : ''}<br><span class="s">${state}</span></span>
+        ${!i.usedAt && !expired ? `<button type="button" class="btn sm ghost danger" data-a="ou-inv-del" data-ref="${esc(i.ref)}">${icon('x')}<span>${th('outils.inv.revoke')}</span></button>` : ''}</li>`;
+    }).join('')}</ul>` : `<p class="muted">${th('outils.inv.none')}</p>`;
+  }
+  const fresh = ctx.ui.newInvite;
+  const inviteForm = `<form class="form" data-form="ou-invite" data-key="f-inv" novalidate>
+      <fieldset class="field full"><legend>${th('outils.inv.role')}</legend>${radios(ctx, 'invRole', ROLES.map((r) => [r, t('role.' + r)]), ctx.ui.invRole || 'player', t('outils.inv.role'))}</fieldset>
+      ${fieldHtml({ id: 'invDays', label: t('outils.inv.days'), type: 'select', value: '14', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
+      ${fieldHtml({ id: 'invNote', label: t('outils.inv.note'), maxlength: 200, placeholder: t('outils.inv.notePh') })}
+      <div class="row full"><button type="submit" class="btn primary">${icon('plus')}<span>${th('outils.inv.create')}</span></button></div></form>
+    ${fresh ? `<div class="banner ok ou-newlink" data-key="inv-new" role="status">${icon('link')}<div class="grow"><b>${th('outils.inv.ready', { role: t('role.' + fresh.role) })}</b><div class="ou-copybox"><code id="ou-inv-url" class="grow">${esc(fresh.url)}</code>${copyBtn(fresh.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, fresh.expiresAt) })}</p></div></div>` : ''}`;
+  // secrets de campagne
+  const sq = ctx.use(ctx.path('/secrets'));
+  let secrets;
+  if (sq.loading) secrets = skel(2);
+  else if (sq.error) secrets = loadError(sq.error, ctx.path('/secrets'));
+  else {
+    const one = (kind, ic, type, ph) => {
+      const d = sq.data?.[kind] || {};
+      return `<form class="form ou-secret" data-form="ou-csecret" data-kind="${kind}" data-key="cs-${kind}" novalidate>
+        <p class="full"><b>${icon(ic)} ${th('outils.cs.' + kind)}</b><br><span class="small">${d.set ? th('outils.key.set', { hint: d.hint || '' }) + ' · ' + th('outils.key.updated', { date: when(ctx, d.updatedAt) }) : th('outils.cs.none')}</span></p>
+        ${fieldHtml({ id: 'cs-' + kind, label: t(d.set ? 'outils.cs.replace' : 'outils.cs.add'), type, placeholder: ph, autocomplete: 'off' })}
+        <div class="row full"><button type="submit" class="btn">${icon('check')}<span>${th('ui.save')}</span></button>
+        ${d.set ? `<button type="button" class="btn ghost danger" data-a="ou-csecret-del" data-kind="${kind}">${icon('trash')}<span>${th('outils.key.remove')}</span></button>` : ''}</div></form>`;
+    };
+    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…')}${one('anthropic', 'key', 'password', 'sk-ant-…')}`;
+  }
+  // calendrier et date en jeu
+  const cal = ctx.ui.calDraft || calOf(ctx);
+  const gd = st.gameDate && st.gameDate.year ? st.gameDate : null;
+  const cur = gd ? calDescribe(gd, cal) : null;
+  const B = 'data-bind="calEdit"';
+  const calForm = `<form class="stack tight" data-form="ou-cal" data-key="f-cal" novalidate>
+      <div class="form"><div class="field"><label for="ou-cal-name">${th('outils.cal.name')}</label><input id="ou-cal-name" name="calName" value="${esc(cal.name || '')}" maxlength="80" ${B}></div>
+        <div class="field"><label for="ou-cal-era">${th('outils.cal.era')}</label><input id="ou-cal-era" name="calEra" value="${esc(cal.era || '')}" maxlength="40" placeholder="${th('outils.cal.eraPh')}" ${B}></div></div>
+      <div class="field"><label for="ou-cal-wd">${th('outils.cal.weekdays')}</label><textarea id="ou-cal-wd" name="calWeekdays" rows="3" aria-describedby="ou-cal-wd-h" ${B}>${esc((cal.weekdays || []).join('\n'))}</textarea><div class="hint" id="ou-cal-wd-h">${th('outils.cal.weekdaysHint')}</div></div>
+      <fieldset class="field"><legend>${th('outils.cal.months')}</legend><div class="ou-calrows">${(cal.months || []).map((m, i) => `<div class="ou-calrow" data-key="cm-${i}">
+          <label class="sr" for="ou-cm-n-${i}">${th('outils.cal.monthName', { n: i + 1 })}</label><input id="ou-cm-n-${i}" name="mName" value="${esc(m.name)}" maxlength="40" ${B}>
+          <label class="sr" for="ou-cm-d-${i}">${th('outils.cal.monthDays', { n: i + 1 })}</label><input id="ou-cm-d-${i}" name="mDays" type="number" min="1" max="100" inputmode="numeric" value="${Number(m.days) || 30}" ${B}>
+          <button type="button" class="iconbtn sm" data-a="ou-cal-del" data-what="month" data-i="${i}" aria-label="${th('outils.cal.removeMonth', { name: m.name })}"${cal.months.length <= 1 ? ' disabled' : ''}>${icon('trash')}</button></div>`).join('')}</div>
+        <button type="button" class="btn sm ghost" data-a="ou-cal-add" data-what="month">${icon('plus')}<span>${th('outils.cal.addMonth')}</span></button></fieldset>
+      <fieldset class="field"><legend>${th('outils.cal.festivals')}</legend><div class="ou-calrows">${(cal.festivals || []).map((f, i) => `<div class="ou-calrow fest" data-key="cf-${i}">
+          <label class="sr" for="ou-cf-n-${i}">${th('outils.cal.festName', { n: i + 1 })}</label><input id="ou-cf-n-${i}" name="fName" value="${esc(f.name)}" maxlength="40" ${B}>
+          <label class="sr" for="ou-cf-a-${i}">${th('outils.cal.festAfter')}</label><select id="ou-cf-a-${i}" name="fAfter" ${B}>${(cal.months || []).map((m, j) => `<option value="${j}"${Number(f.afterMonth) === j ? ' selected' : ''}>${th('outils.cal.after', { name: m.name })}</option>`).join('')}</select>
+          <label class="sr" for="ou-cf-d-${i}">${th('outils.cal.festDays')}</label><input id="ou-cf-d-${i}" name="fDays" type="number" min="1" max="30" inputmode="numeric" value="${Number(f.days) || 1}" ${B}>
+          <button type="button" class="iconbtn sm" data-a="ou-cal-del" data-what="festival" data-i="${i}" aria-label="${th('outils.cal.removeFest', { name: f.name })}">${icon('trash')}</button></div>`).join('') || `<p class="hint">${th('outils.cal.noFest')}</p>`}</div>
+        <button type="button" class="btn sm ghost" data-a="ou-cal-add" data-what="festival">${icon('plus')}<span>${th('outils.cal.addFest')}</span></button></fieldset>
+      <div class="row"><button type="submit" class="btn primary">${icon('check')}<span>${th('outils.cal.save')}</span></button>${ctx.ui.calDraft ? `<button type="button" class="btn ghost" data-a="ou-cal-cancel">${th('ui.cancel')}</button>` : ''}</div></form>`;
+  const dateForm = `<p data-key="gd-cur">${gd ? `${icon('calendar')} <b>${esc(gameDateText(gd, cal, calDescribe, calWeekday))}</b>` : th('outils.gd.none')}</p>
+    ${gd ? `<div class="row"><button type="button" class="btn sm" data-a="ou-gd-add" data-n="-1">${icon('minus')}<span>${th('outils.gd.minus')}</span></button><button type="button" class="btn sm" data-a="ou-gd-add" data-n="1">${icon('plus')}<span>${th('outils.gd.plus')}</span></button><button type="button" class="btn sm" data-a="ou-gd-add" data-n="7">${icon('plus')}<span>${th('outils.gd.week', { n: (cal.weekdays || []).length || 7 })}</span></button></div>` : ''}
+    <form class="form" data-form="ou-gd" data-key="f-gd" novalidate>
+      ${fieldHtml({ id: 'gdDay', label: t('outils.gd.day'), type: 'number', min: 1, max: 100, value: cur?.day || 1, keep: false })}
+      ${fieldHtml({ id: 'gdMonth', label: t('outils.gd.month'), type: 'select', value: String(cur?.month ?? 0), options: (cal.months || []).map((m, i) => [String(i), m.name]), keep: false })}
+      ${fieldHtml({ id: 'gdYear', label: t('outils.gd.year'), type: 'number', min: -99999, max: 99999, value: gd?.year ?? 1, keep: false })}
+      <div class="row full"><button type="submit" class="btn">${icon('check')}<span>${th('outils.gd.set')}</span></button></div></form>`;
+
+  return `<form class="form" data-form="ou-camp" data-key="f-camp" novalidate>
+      ${fieldHtml({ id: 'campName', label: t('outils.camp.name'), value: c.name || '', required: true, maxlength: 120 })}
+      ${fieldHtml({ id: 'campGuild', label: t('outils.camp.guild'), value: st.guildName || '', maxlength: 60 })}
+      <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'campLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], st.lang === 'fr' ? 'fr' : 'en', t('outils.camp.lang'))}<span class="hint">${th('outils.camp.langHint')}</span></fieldset>
+      ${fieldHtml({ id: 'campTithe', label: t('outils.camp.tithe'), type: 'number', min: 0, max: 50, step: 1, value: titheP, hint: t('outils.camp.titheHint') })}
+      <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button></div></form>
+    ${sub(th('outils.camp.members'), `<p class="hint">${th('outils.camp.membersHint')}</p>${members}`, 'k-members')}
+    ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
+    ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
+    ${sub(th('outils.gd.title'), dateForm, 'k-date')}
+    ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}`;
+}
+
+// ------------------------------------------------------------ Administration
+function admin(ctx) {
+  const { th, esc, icon, t } = ctx;
+  const inv = ctx.ui.adminInvite;
+  const made = ctx.ui.newCampaign;
+  return `<p class="hint">${th('outils.adm.intro')}</p>
+    ${sub(th('outils.adm.invite'), `<form class="form" data-form="ou-adm-invite" data-key="f-adm" novalidate>
+        <label class="check full"><input type="checkbox" name="makeAdmin" id="ou-adm-admin"><span>${th('outils.adm.makeAdmin')}<small>${th('outils.adm.makeAdminHint')}</small></span></label>
+        ${fieldHtml({ id: 'admDays', label: t('outils.inv.days'), type: 'select', value: '7', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
+        <div class="row full"><button type="submit" class="btn primary">${icon('plus')}<span>${th('outils.adm.create')}</span></button></div></form>
+      ${inv ? `<div class="banner ok" data-key="adm-new" role="status">${icon('link')}<div class="grow"><b>${th(inv.admin ? 'outils.adm.readyAdmin' : 'outils.adm.ready')}</b><div class="ou-copybox"><code id="ou-adm-url" class="grow">${esc(inv.url)}</code>${copyBtn(inv.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, inv.expiresAt) })}</p></div></div>` : ''}`, 'ad-inv')}
+    ${sub(th('outils.adm.campaign'), `<form class="form" data-form="ou-adm-camp" data-key="f-admc" novalidate>
+        ${fieldHtml({ id: 'admCampName', label: t('outils.camp.name'), required: true, maxlength: 120 })}
+        <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'admCampLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], ctx.lang, t('outils.camp.lang'))}</fieldset>
+        <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
+      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${th('outils.adm.campMade', { name: made.name })}</span><a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a></div>` : ''}`, 'ad-camp')}`;
+}
+
+// ------------------------------------------------------------ À propos
+function apropos(ctx) {
+  const { th, icon, esc } = ctx;
+  return `<p>${th('settings.aboutText')}</p>
+    <p class="small muted">${th('settings.srd')}</p>
+    <p class="small muted">${th('settings.version', { v: ctx.features?.version || '—' })}</p>
+    <div class="row">${ctx.cid && views.has('aide') ? `<a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'aide' }))}">${icon('question')}<span>${th('nav.aide')}</span></a>` : ''}
+    <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
+}
+
+const RENDER = { profil, apparence, confidentialite, notifications, claude: claudeSection, ia, donnees, campagne, admin, apropos };
+
+/** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
+let spying = false;
+function installSpy() {
+  if (spying) return;
+  spying = true;
+  let raf = 0;
+  window.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const secs = Array.from(document.querySelectorAll('.view-settings .ou-sec'));
+      if (!secs.length) return;
+      let cur = secs[0];
+      for (const el of secs) if (el.getBoundingClientRect().top < 140) cur = el;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
+      const id = cur.dataset.sec;
+      const ui = app.ctx().ui;
+      if (ui.sec === id) return;
+      ui.sec = id;
+      for (const b of document.querySelectorAll('.ou-subnav .ou-navi')) { if (b.dataset.id === id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+      const on = document.querySelector(`.ou-subnav .ou-navi[data-id="${id}"]`);
+      const bar = on?.closest('ul');
+      if (on && bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - 12, behavior: 'auto' });
+    });
+  }, { passive: true });
+}
+
+/** Fait défiler jusqu'à une section (lien direct ou navigation interne). */
+function scrollToSection(id, focus = false) {
+  const el = document.getElementById('ou-s-' + id);
+  if (!el) return;
+  el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (focus) document.getElementById('ou-h-' + id)?.focus({ preventScroll: true });
+}
+
+// ------------------------------------------------------------ calendrier : lecture du formulaire
+function readCal(form, ctx) {
+  const base = ctx.ui.calDraft || calOf(ctx);
+  const names = Array.from(form.querySelectorAll('[name="mName"]')).map((x) => x.value.trim());
+  const days = Array.from(form.querySelectorAll('[name="mDays"]')).map((x) => Math.min(100, Math.max(1, parseInt(x.value, 10) || 30)));
+  const fn = Array.from(form.querySelectorAll('[name="fName"]')).map((x) => x.value.trim());
+  const fa = Array.from(form.querySelectorAll('[name="fAfter"]')).map((x) => Number(x.value) || 0);
+  const fd = Array.from(form.querySelectorAll('[name="fDays"]')).map((x) => Math.min(30, Math.max(1, parseInt(x.value, 10) || 1)));
+  return {
+    name: form.querySelector('[name="calName"]')?.value.trim() || base.name || '',
+    era: form.querySelector('[name="calEra"]')?.value.trim() || '',
+    weekdays: String(form.querySelector('[name="calWeekdays"]')?.value || '').split(/\n|,/).map((x) => x.trim()).filter(Boolean).slice(0, 20),
+    months: names.map((n, i) => ({ name: n || ctx.t('outils.cal.monthN', { n: i + 1 }), days: days[i] })),
+    festivals: fn.map((n, i) => ({ name: n || ctx.t('outils.cal.festN', { n: i + 1 }), afterMonth: fa[i], days: fd[i] })),
+  };
+}
+async function saveSettings(ctx, patch, okKey = 'ui.saved') {
+  const res = await ctx.api.patch(ctx.path(''), { settings: patch }, { queue: false });
+  ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
+  ctx.store.invalidate('/api/campaigns', { exact: true });
+  ctx.toast(ctx.t(okKey), { type: 'ok' });
+  return res;
 }
 
 export default {
   id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true,
+  onEnter(ctx) {
+    installSpy();
+    if (!ctx.route.id) return;
+    const id = ctx.route.id;
+    ctx.ui.goto = id; ctx.ui.gotoUntil = Date.now() + 1500; ctx.ui.sec = id;
+    setTimeout(() => scrollToSection(id), 60);
+  },
+  binds: {
+    /** Brouillon du calendrier tenu à jour à chaque frappe (un nouveau rendu ne perd rien). */
+    calEdit: (val, ctx, el) => { const f = el.closest('form'); if (f) ctx.ui.calDraft = readCal(f, ctx); },
+  },
   render(ctx) {
-    const { th, esc, icon, t } = ctx;
-    const p = ctx.prefs;
-    const me = ctx.me || {};
-    const ch = ctx.character;
-    const chTheme = ch?.theme ? t('theme.' + ch.theme) : '';
+    const { th } = ctx;
+    const secs = visibleSections(ctx);
+    // lien direct #/…/settings/<section> : on y va (plusieurs fois pendant le chargement, la page grandit)
+    if (ctx.route.id && ctx.ui.gotoHash !== ctx.route.hash) { ctx.ui.gotoHash = ctx.route.hash; ctx.ui.goto = ctx.route.id; ctx.ui.gotoUntil = Date.now() + 1500; }
+    if (ctx.ui.goto && Date.now() < (ctx.ui.gotoUntil || 0)) { const id = ctx.ui.goto; setTimeout(() => scrollToSection(id), 40); } else ctx.ui.goto = null;
+    const cur = ctx.ui.sec || ctx.route.id || secs[0].id;
+    const nav = `<nav class="ou-subnav" aria-label="${th('outils.set.nav')}" data-key="subnav"><ul>${secs.map((s) => `<li data-key="n-${s.id}"><button type="button" class="ou-navi" data-a="ou-sec" data-id="${s.id}"${s.id === cur ? ' aria-current="true"' : ''}>${ctx.icon(s.icon)}<span>${th('outils.s.' + s.id)}</span></button></li>`).join('')}</ul></nav>`;
     return `<header class="view-h" data-key="head"><div><h1>${th('nav.settings')}</h1><p>${th('settings.intro')}</p></div></header>
-    <div class="settings">
-      <section class="card" aria-labelledby="s-profile" data-key="s-profile"><div class="card-h"><h2 id="s-profile">${icon('user')}${th('settings.profile')}</h2></div>
-        <form class="form" data-form="profile">
-          ${fieldHtml({ id: 'displayName', label: t('invite.displayName'), value: me.displayName || '', required: true, maxlength: 60, autocomplete: 'nickname' })}
-          <div class="field"><span class="hint">${th('auth.username')}</span><b>${esc(me.username || '')}</b></div>
-          <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button>
-          <button type="button" class="btn ghost danger" data-a="settings-logout">${icon('logout')}<span>${th('auth.logout')}</span></button></div>
-        </form></section>
-
-      <section class="card" aria-labelledby="s-display" data-key="s-display"><div class="card-h"><h2 id="s-display">${icon('type')}${th('settings.display')}</h2></div>
-        <div class="sec"><h3>${th('settings.lang')}</h3>${langSeg()}</div>
-        ${ctx.lang === 'fr' ? `<div class="sec"><h3>${th('settings.terms')}</h3>${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} ${ctx.term('Cunning Action', 'Action rusée')}</p></div>` : ''}
-        <div class="sec"><h3>${th('settings.textSize')}</h3>${seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize')}</div>
-        <div class="sec"><h3>${th('settings.density')}</h3>${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p></div>
-        <div class="sec"><h3>${th('settings.sounds')}</h3><div class="row"><label class="check"><input type="checkbox" data-a="set-pref" data-k="sounds"${p.sounds ? ' checked' : ''}><span>${th('settings.soundsOn')}</span></label>
-          <button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div></div>
-        <div class="sec"><h3>${th('settings.notes')}</h3>${seg(ctx, 'defaultVisibility', [['private', 'vis.private'], ['group', 'vis.group']], p.defaultVisibility === 'group' ? 'group' : 'private', 'settings.notes')}<p class="hint">${th('settings.notesHint')}</p></div>
-      </section>
-
-      <section class="card span2" aria-labelledby="s-theme" data-key="s-theme"><div class="card-h"><h2 id="s-theme">${icon('brush')}${th('settings.theme')}</h2><span class="pill">${th('settings.theme.current', { name: t('theme.' + ctx.theme) })}</span></div>
-        <label class="check"><input type="checkbox" data-a="set-pref" data-k="themeFollowsCharacter"${p.themeFollowsCharacter ? ' checked' : ''}><span>${th('settings.theme.follow')}<small>${ch ? (chTheme ? th('settings.theme.followHint', { name: ch.name, theme: chTheme }) : th('settings.theme.followNone', { name: ch.name })) : th('settings.theme.followNoChar')}</small></span></label>
-        ${themePicker({ value: p.theme || 'auto' })}
-      </section>
-
-      ${ctx.cid ? tabsSection(ctx) : ''}
-
-      <section class="card" aria-labelledby="s-about" data-key="s-about"><div class="card-h"><h2 id="s-about">${icon('book')}${th('settings.about')}</h2></div>
-        <p>${th('settings.aboutText')}</p>
-        <p class="small muted">${th('settings.srd')}</p>
-        <p class="small muted">${th('settings.version', { v: ctx.features?.version || '—' })}</p>
-        <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a>
-      </section>
-    </div>`;
+      <div class="ou-set" data-key="set">${nav}<div class="ou-set-b" data-key="body">${secs.map((s) => section(ctx, s, RENDER[s.id](ctx))).join('')}</div></div>`;
   },
   actions: {
+    'ou-sec': (el, ctx) => { ctx.ui.sec = el.dataset.id; ctx.ui.goto = null; ctx.render(); scrollToSection(el.dataset.id, true); },
     'settings-logout': () => signOut(),
     'sound-test': () => play('dice'),
+    'ou-color': (el) => setUserPrefs({ color: el.value }),
     'tab-toggle': (el, ctx) => {
       const all = navViews(ctx).map((v) => v.id);
       const cur = Array.isArray(ctx.prefs.tabs) && ctx.prefs.tabs.length ? ctx.prefs.tabs.filter((id) => all.includes(id)) : all;
@@ -86,6 +522,147 @@ export default {
       setUserPrefs({ tabs: cur });
       ctx.announce(ctx.t('dash.moved', { pos: j + 1, n: cur.length }));
     },
+    // appareils
+    'ou-session-del': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('outils.devices.confirm'), { danger: true, ok: ctx.t('outils.devices.signOut') }))) return;
+      await ctx.api.del(`/api/me/sessions/${encodeURIComponent(el.dataset.ref)}`, { queue: false });
+      ctx.store.invalidate('/api/me/sessions', { exact: true });
+      ctx.toast(ctx.t('outils.devices.done'), { type: 'ok' });
+    },
+    // partage des personnages
+    'ou-share': async (el, ctx) => {
+      const key = ctx.path('/characters');
+      const prev = ctx.store.get(key);
+      const patch = { [el.dataset.k]: el.value };
+      ctx.store.patch(key, (d) => d && ({ ...d, items: d.items.map((x) => (x.id === el.dataset.id ? { ...x, ...patch } : x)) }));
+      try {
+        const res = await ctx.api.patch(ctx.path(`/characters/${el.dataset.id}`), patch, { label: 'character' });
+        if (res?.queued) ctx.toast(ctx.t('sync.queuedToast'), { type: 'warn' });
+        else { if (res?.id) ctx.store.patch(key, (d) => d && ({ ...d, items: d.items.map((x) => (x.id === res.id ? { ...x, ...res } : x)) })); ctx.toast(ctx.t('outils.share.saved'), { type: 'ok' }); }
+      } catch (e) { if (prev) ctx.store.set(key, prev); throw e; }
+    },
+    // notifications
+    'ou-pushkind': (el, ctx) => setUserPrefs({ pushKinds: { ...(ctx.prefs.pushKinds || {}), [el.dataset.kind]: el.checked } }),
+    'ou-push-on': async (el, ctx) => {
+      ctx.set({ pushBusy: true });
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { ctx.set({ push: 'denied', pushBusy: false }); return; }
+        const reg = await swReg();
+        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(ctx.features.vapidPublicKey) });
+        await ctx.api.post('/api/push/subscribe', s.toJSON(), { queue: false });
+        setUserPrefs({ push: true });
+        ctx.set({ push: 'on', pushBusy: false });
+        ctx.toast(ctx.t('outils.push.enabled'), { type: 'ok' });
+      } catch (e) { ctx.set({ pushBusy: false }); ctx.toast(ctx.t('outils.push.failed'), { type: 'error' }); }
+    },
+    'ou-push-off': async (el, ctx) => {
+      try {
+        const reg = await swReg();
+        const s = await reg.pushManager.getSubscription();
+        if (s) { await ctx.api.post('/api/push/unsubscribe', { endpoint: s.endpoint }, { queue: false }).catch(() => {}); await s.unsubscribe(); }
+      } catch (e) { /* plus d'abonnement */ }
+      ctx.set({ push: 'off' });
+      ctx.toast(ctx.t('outils.push.disabled'));
+    },
+    // connecteur
+    'ou-revoke': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('outils.cn.revokeQ', { name: el.dataset.name }), { danger: true, ok: ctx.t('outils.cn.revoke') }))) return;
+      await ctx.api.del(`/api/me/connector/${encodeURIComponent(el.dataset.id)}`, { queue: false });
+      ctx.store.invalidate('/api/me/connector', { exact: true });
+      ctx.toast(ctx.t('outils.cn.revoked', { name: el.dataset.name }), { type: 'ok' });
+    },
+    'ou-guide': (el, ctx) => ctx.set({ guide: true }),
+    // clé Anthropic
+    'ou-key-del': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('outils.key.removeQ'), { danger: true, ok: ctx.t('outils.key.remove') }))) return;
+      await ctx.api.del('/api/me/secrets/anthropic', { queue: false });
+      ctx.store.set('/api/me/secrets', { anthropic: { kind: 'anthropic', set: false } });
+      if (ctx.cid) ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.toast(ctx.t('outils.key.removed'), { type: 'ok' });
+    },
+    // données
+    'ou-scope': (el, ctx) => ctx.set({ scope: el.value }),
+    'ou-imp-file': async (el, ctx) => {
+      const f = el.files?.[0];
+      el.value = '';
+      if (!f) return;
+      if (f.size > MAX_IMPORT) { ctx.set({ imp: { error: ctx.t('outils.imp.tooBig') } }); return; }
+      ctx.set({ imp: { busy: true } });
+      let backup;
+      try { backup = JSON.parse(await f.text()); } catch (e) { ctx.set({ imp: { error: ctx.t('outils.imp.notJson') } }); return; }
+      if (!backup || backup.app !== 'Tobin HQ') { ctx.set({ imp: { error: ctx.t('outils.imp.notTobin') } }); return; }
+      try {
+        const preview = await ctx.api.post(ctx.path('/import/tobinhq/preview'), backup, { queue: false });
+        ctx.set({ imp: { preview, backup, fileName: f.name } });
+      } catch (e) { ctx.set({ imp: { error: e.message } }); }
+    },
+    'ou-imp-go': async (el, ctx) => {
+      const imp = ctx.ui.imp || {};
+      if (!imp.backup) return;
+      const withChar = document.getElementById('ou-imp-char')?.checked !== false;
+      ctx.set({ imp: { ...imp, busy: true } });
+      try {
+        const result = await ctx.api.post(ctx.path('/import/tobinhq'), { backup: imp.backup, character: withChar }, { queue: false });
+        ctx.set({ imp: { result } });
+        ctx.store.invalidate(ctx.path('/entries'));
+        ctx.store.invalidate(ctx.path('/characters'));
+        ctx.play('ok');
+      } catch (e) { ctx.set({ imp: { ...imp, busy: false } }); throw e; }
+    },
+    'ou-imp-reset': (el, ctx) => ctx.set({ imp: null }),
+    // campagne
+    'ou-role': async (el, ctx) => {
+      const prev = el.dataset.cur;
+      try {
+        await ctx.api.patch(ctx.path(`/members/${el.dataset.uid}`), { role: el.value }, { queue: false });
+        ctx.store.invalidate(ctx.path('/members'), { exact: true });
+        ctx.toast(ctx.t('outils.camp.roleSaved'), { type: 'ok' });
+      } catch (e) { el.value = prev; throw e; }
+    },
+    'ou-member-del': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('outils.camp.removeQ', { name: el.dataset.name }), { danger: true, ok: ctx.t('outils.camp.removeOk') }))) return;
+      await ctx.api.del(ctx.path(`/members/${el.dataset.uid}`), { queue: false });
+      ctx.store.invalidate(ctx.path('/members'), { exact: true });
+      ctx.toast(ctx.t('outils.camp.removed', { name: el.dataset.name }), { type: 'ok' });
+    },
+    'ou-inv-del': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('outils.inv.revokeQ'), { danger: true, ok: ctx.t('outils.inv.revoke') }))) return;
+      await ctx.api.del(ctx.path(`/invites/${encodeURIComponent(el.dataset.ref)}`), { queue: false });
+      ctx.store.invalidate(ctx.path('/invites'), { exact: true });
+      ctx.toast(ctx.t('outils.inv.revoked'), { type: 'ok' });
+    },
+    'ou-csecret-del': async (el, ctx) => {
+      const kind = el.dataset.kind;
+      if (!(await ctx.confirm(ctx.t('outils.cs.removeQ', { what: ctx.t('outils.cs.' + kind) }), { danger: true, ok: ctx.t('outils.key.remove') }))) return;
+      await ctx.api.del(ctx.path(`/secrets/${kind}`), { queue: false });
+      ctx.store.invalidate(ctx.path('/secrets'), { exact: true });
+      ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.toast(ctx.t('outils.key.removed'), { type: 'ok' });
+    },
+    'ou-cal-add': (el, ctx) => {
+      const form = el.closest('form');
+      const cal = readCal(form, ctx);
+      if (el.dataset.what === 'month') cal.months.push({ name: ctx.t('outils.cal.monthN', { n: cal.months.length + 1 }), days: 30 });
+      else cal.festivals.push({ name: ctx.t('outils.cal.festN', { n: cal.festivals.length + 1 }), afterMonth: Math.max(0, cal.months.length - 1), days: 1 });
+      ctx.set({ calDraft: cal });
+    },
+    'ou-cal-del': (el, ctx) => {
+      const form = el.closest('form');
+      const cal = readCal(form, ctx);
+      const i = Number(el.dataset.i);
+      if (el.dataset.what === 'month') { if (cal.months.length > 1) { cal.months.splice(i, 1); cal.festivals = cal.festivals.map((f) => ({ ...f, afterMonth: Math.min(f.afterMonth, cal.months.length - 1) })); } }
+      else cal.festivals.splice(i, 1);
+      ctx.set({ calDraft: cal });
+    },
+    'ou-cal-cancel': (el, ctx) => ctx.set({ calDraft: null }),
+    'ou-gd-add': async (el, ctx) => {
+      const cal = calOf(ctx);
+      const gd = ctx.campaign?.settings?.gameDate;
+      if (!gd) return;
+      const next = addDays(gd, Number(el.dataset.n) || 0, cal);
+      await saveSettings(ctx, { gameDate: next }, 'outils.gd.saved');
+    },
   },
   forms: {
     async profile(form, ctx, v) {
@@ -94,6 +671,84 @@ export default {
       const res = await ctx.api.patch('/api/me', { displayName }, { label: 'profile' });
       if (res.user) setMe(res.user); else setMe({ ...ctx.me, displayName });
       ctx.toast(res.queued ? ctx.t('sync.queuedToast') : ctx.t('ui.saved'), { type: res.queued ? 'warn' : 'ok' });
+    },
+    async 'ou-password'(form, ctx, v) {
+      const err = (k) => { ctx.set({ pwError: ctx.t(k) }); };
+      if (!v.pwCurrent || !v.pwNext) return err('outils.pw.fill');
+      if (String(v.pwNext).length < 8) return err('invite.passwordHint');
+      if (v.pwNext !== v.pwConfirm) return err('outils.pw.mismatch');
+      try {
+        await ctx.api.post('/api/me/password', { current: v.pwCurrent, next: v.pwNext }, { queue: false });
+      } catch (e) { ctx.set({ pwError: e.message }); return; }
+      form.reset();
+      ctx.set({ pwError: '' });
+      ctx.store.invalidate('/api/me/sessions', { exact: true });
+      ctx.store.invalidate('/api/me/connector', { exact: true });
+      ctx.toast(ctx.t('outils.pw.done'), { type: 'ok' });
+    },
+    async 'ou-key'(form, ctx, v) {
+      const value = String(v.ouKey || '').trim();
+      if (!/^sk-ant-[A-Za-z0-9_-]{10,}$/.test(value)) { ctx.set({ keyError: ctx.t('outils.key.invalid') }); return; }
+      let res;
+      try { res = await ctx.api.put('/api/me/secrets/anthropic', { value }, { queue: false }); } catch (e) { ctx.set({ keyError: e.message }); return; }
+      form.reset();
+      ctx.ui.keyError = '';
+      ctx.store.set('/api/me/secrets', { anthropic: res });
+      if (ctx.cid) ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.toast(ctx.t('outils.key.saved', { hint: res.hint || '' }), { type: 'ok' });
+    },
+    async 'ou-camp'(form, ctx, v) {
+      const name = String(v.campName || '').trim();
+      if (!name) { ctx.toast(ctx.t('ui.required', { label: ctx.t('outils.camp.name') }), { type: 'warn' }); return; }
+      const tithe = Math.min(50, Math.max(0, Number(v.campTithe) || 0)) / 100;
+      const res = await ctx.api.patch(ctx.path(''), { name, settings: { lang: v.campLang === 'fr' ? 'fr' : 'en', tithe, guildName: String(v.campGuild || '').trim() } }, { queue: false });
+      ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
+      ctx.store.invalidate('/api/campaigns', { exact: true });
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    async 'ou-invite'(form, ctx, v) {
+      const role = ROLES.includes(v.invRole) ? v.invRole : 'player';
+      const res = await ctx.api.post(ctx.path('/invites'), { role, days: Number(v.invDays) || 14, note: String(v.invNote || '').trim() }, { queue: false });
+      form.reset();
+      ctx.store.invalidate(ctx.path('/invites'), { exact: true });
+      ctx.set({ newInvite: res, invRole: role });
+      ctx.announce(ctx.t('outils.inv.ready', { role: ctx.t('role.' + role) }));
+    },
+    async 'ou-csecret'(form, ctx, v) {
+      const kind = form.dataset.kind;
+      const value = String(v['cs-' + kind] || '').trim();
+      if (!value) { ctx.toast(ctx.t('outils.cs.empty'), { type: 'warn' }); return; }
+      await ctx.api.put(ctx.path(`/secrets/${kind}`), { value }, { queue: false });
+      form.reset();
+      ctx.store.invalidate(ctx.path('/secrets'), { exact: true });
+      ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    async 'ou-cal'(form, ctx) {
+      const cal = readCal(form, ctx);
+      if (!cal.weekdays.length) cal.weekdays = calOf(ctx).weekdays;
+      await saveSettings(ctx, { calendar: cal }, 'outils.cal.saved');
+      ctx.set({ calDraft: null });
+    },
+    async 'ou-gd'(form, ctx, v) {
+      const cal = calOf(ctx);
+      const date = fromMonthDay(Math.trunc(Number(v.gdYear) || 1), Number(v.gdMonth) || 0, Math.trunc(Number(v.gdDay) || 1), cal);
+      await saveSettings(ctx, { gameDate: date }, 'outils.gd.saved');
+    },
+    async 'ou-adm-invite'(form, ctx, v) {
+      const makeAdmin = v.makeAdmin === 'on';
+      const res = await ctx.api.post('/api/admin/invites', { makeAdmin, days: Number(v.admDays) || 7 }, { queue: false });
+      form.reset();
+      ctx.set({ adminInvite: { ...res, admin: makeAdmin } });
+    },
+    async 'ou-adm-camp'(form, ctx, v) {
+      const name = String(v.admCampName || '').trim();
+      if (!name) { ctx.toast(ctx.t('ui.required', { label: ctx.t('outils.camp.name') }), { type: 'warn' }); return; }
+      const res = await ctx.api.post('/api/campaigns', { name, settings: { lang: v.admCampLang === 'en' ? 'en' : 'fr', tithe: 0.1 } }, { queue: false });
+      form.reset();
+      ctx.store.invalidate('/api/campaigns', { exact: true });
+      ctx.set({ newCampaign: res });
+      ctx.toast(ctx.t('outils.adm.campMade', { name: res.name }), { type: 'ok' });
     },
   },
 };

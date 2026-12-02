@@ -2,8 +2,8 @@
    - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes) : mise en cache à l'installation,
      servie depuis le cache puis rafraîchie en arrière-plan.
    - Données SRD (data/*.json) : cache d'abord, rafraîchies en arrière-plan.
-   - Requêtes vers d'autres origines (polices Google) : laissées au navigateur (cache HTTP), pour ne pas dépendre
-     de la politique de sécurité (CSP connect-src) du service worker.
+   - Polices (fonts/*) hébergées par le Grimoire : cache d'abord (elles ne changent pas).
+   - Notifications push : affichage (événement push) et ouverture de la bonne page au clic.
    - /api : toujours le réseau ; JAMAIS de mise en cache des réponses (elles sont authentifiées).
      Sans réseau, une requête /api reçoit 503 { error: { code: 'offline' } } (le client met alors l'écriture en file).
    La version vient de l'URL d'enregistrement (sw.js?v=<empreinte du build>). */
@@ -62,6 +62,43 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(swr(DATA, req, event)); return; }
+    if (url.pathname.startsWith('/fonts/')) { event.respondWith(swr(DATA, req, event)); return; }
     if (/\/(dist|icons)\/|manifest\.webmanifest$/.test(url.pathname)) event.respondWith(swr(SHELL, req, event));
   }
+});
+
+// ---------------------------------------------------------------- notifications push
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: 'Grimoire', body: event.data ? event.data.text() : '' }; }
+  const title = d.title || 'Grimoire de la Guilde';
+  event.waitUntil((async () => {
+    // pas de doublon si l'appli est ouverte et visible : elle affiche déjà la notification en temps réel
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (wins.some((w) => w.visibilityState === 'visible' && w.focused)) return;
+    await self.registration.showNotification(title, {
+      body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      tag: d.kind === 'your_turn' ? 'gdg-your-turn' : `gdg-${d.kind || 'info'}-${(d.payload && (d.payload.entryId || d.payload.combatId)) || ''}`,
+      renotify: d.kind === 'your_turn', requireInteraction: d.kind === 'your_turn',
+      data: { url: d.url || '/', kind: d.kind, payload: d.payload, campaignId: d.campaignId },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  let url = data.url || '/';
+  const p = data.payload || {};
+  if (data.campaignId) {
+    if (p.entryId) url = `/#/c/${data.campaignId}/e/${p.entryId}`;
+    else if (data.kind === 'your_turn') url = `/#/c/${data.campaignId}/combat`;
+  }
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (new URL(w.url).origin === self.location.origin) { await w.focus(); try { await w.navigate(new URL(url, self.location.origin).href); } catch (e) { w.postMessage({ type: 'navigate', url }); } return; }
+    }
+    await self.clients.openWindow(url);
+  })());
 });

@@ -84,7 +84,7 @@ export function md(text, o = {}) {
   const out = [];
   let list = null; let kind = '';
   const inline = (s) => s
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(?:`|&#96;)(.+?)(?:`|&#96;)/g, '<code>$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])_(\S(?:.*?\S)?)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
     .replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
