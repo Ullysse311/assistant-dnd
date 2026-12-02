@@ -2,6 +2,7 @@
 import * as combat from '../services/combat.js';
 import * as notifications from '../services/notifications.js';
 import * as sessions from '../services/sessions.js';
+import * as achievements from '../services/achievements.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -19,6 +20,9 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.json({ items: sessions.feed(ctx, req.actor, req.params.id) }));
   router.post('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.status(201).json(sessions.post(ctx, req.actor, req.params.id, req.body || {})));
   router.post('/campaigns/:cid/sessions/:id/end', user, actor, (req, res) => res.json(sessions.end(ctx, req.actor, req.params.id, req.body || {})));
+
+  router.get('/campaigns/:cid/achievements', user, actor, (req, res) => res.json({ items: achievements.compute(ctx, req.actor) }));
+  router.get('/campaigns/:cid/pantheon', user, actor, (req, res) => res.json({ items: achievements.pantheon(ctx, req.actor) }));
 
   router.get('/notifications', user, (req, res) => res.json({ items: notifications.list(ctx, req.user.id, { campaignId: req.query.campaign, unread: req.query.unread === '1', limit: req.query.limit }), unread: notifications.unreadCount(ctx, req.user.id, req.query.campaign) }));
   router.post('/notifications/read', user, (req, res) => res.json(notifications.markRead(ctx, req.user.id, req.body?.ids === 'all' ? 'all' : req.body?.ids)));

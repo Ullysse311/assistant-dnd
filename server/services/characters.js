@@ -88,6 +88,12 @@ export function updateMeta(ctx, actor, id, input) {
     theme: input.theme !== undefined ? (input.theme ? str(input.theme, { max: 40 }) : null) : row.theme,
   };
   ctx.db.prepare('UPDATE characters SET name=@name, status=@status, share_group=@share_group, share_gm=@share_gm, theme=@theme, version=version+1, updated_at=@t WHERE id=@id').run({ ...next, t: now(), id });
+  if (input.epitaph !== undefined || input.portrait !== undefined) {
+    const sheet = parseJson(ctx.db.prepare('SELECT sheet FROM characters WHERE id = ?').get(id).sheet);
+    if (input.epitaph !== undefined) sheet.epitaph = str(input.epitaph || '', { max: 500 });
+    if (input.portrait !== undefined) sheet.portrait = input.portrait ? str(input.portrait, { max: 40 }) : null;
+    ctx.db.prepare('UPDATE characters SET sheet = ? WHERE id = ?').run(toJson(sheet), id);
+  }
   if (next.status !== row.status) logActivity(ctx, actor, next.status === 'dead' ? 'character_died' : 'character_status', { characterId: id, detail: { status: next.status } });
   publish(ctx, actor.campaignId, id, 'updated');
   return get(ctx, actor, id);

@@ -247,3 +247,18 @@ test('soirée de jeu : lancer, rejoindre, fil commun privé/public, terminer', a
   assert.match(ended.body, /chef gobelin/);
   assert.equal((await gm.post(`${B()}/sessions/${s.id}/end`)).status, 400);
 });
+
+test('succès et panthéon', async () => {
+  const { julien, remy } = P;
+  const a = (await julien.get(`${B()}/achievements`)).body.items;
+  const first = a.find((x) => x.id === 'sessions-1');
+  assert.equal(first.earned, true, 'une session a été jouée plus haut');
+  assert.equal(a.find((x) => x.id === 'first-dragon').earned, false);
+  await remy.post(`${B()}/entries`, { type: 'creature', title: 'Jeune dragon bleu', visibility: 'group', data: { status: 'vaincu' } });
+  assert.equal((await julien.get(`${B()}/achievements`)).body.items.find((x) => x.id === 'first-dragon').earned, true);
+  await remy.patch(`${B()}/characters/${remyCharId}`, { status: 'dead', epitaph: 'Il a giflé un dragon. Une fois.' });
+  const p = (await julien.get(`${B()}/pantheon`)).body.items;
+  assert.equal(p[0].name, 'Mass Baf’');
+  assert.equal(p[0].epitaph, 'Il a giflé un dragon. Une fois.');
+  assert.equal((await julien.patch(`${B()}/characters/${remyCharId}`, { epitaph: 'x' })).status, 403);
+});
