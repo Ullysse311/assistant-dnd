@@ -394,4 +394,10 @@ export default {
   'theme.john.quests': 'Paths of the Lady',
   'theme.john.base': 'The common glade',
   'theme.john.priv': 'Under the moss (private)',
+  'nav.group.jouer': 'Play',
+  'nav.group.espace': 'My space',
+  'nav.group.commune': 'Campaign wiki',
+  'nav.group.organiser': 'Organise',
+  'nav.group.mj': 'The GM',
+  'nav.group.outils': 'Tools',
 };

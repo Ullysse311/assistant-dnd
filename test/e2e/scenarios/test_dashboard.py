@@ -18,8 +18,8 @@ def t_dash(b):
     login(p)
     first_campaign_dashboard(p)
     p.click('.tpl[data-id="combat"]'); settle(p, 600)
-    assert order(p) == ['perso', 'des'], order(p)
-    assert p.locator('.wd-placeholder').count() == 2, 'modules à venir masqués hors édition'
+    assert order(p) == ['perso', 'des', 'initiative', 'etats'], order(p)
+    assert p.locator('.wd-placeholder').count() == 0, 'tous les modules du modèle existent'
     shot(p, 'dash_combat_mobile', full_page=True)
     # mode édition
     p.click('[data-a="dash-edit"]'); settle(p)

@@ -18,7 +18,8 @@ const SRC = path.join(WEB, 'src');
 // GDG_DIST : dossier de sortie (par défaut web/dist) — permet à plusieurs développeurs d'assembler en parallèle
 const DIST = process.env.GDG_DIST ? path.resolve(process.env.GDG_DIST) : path.join(WEB, 'dist');
 const DATA = path.join(WEB, 'data');
-const SRD_SRC = process.env.SRD_SRC || '/home/claude/tobinhq/data';
+// SRD_SRC : dossier source facultatif des données SRD à recopier dans web/data (versionnées dans le dépôt)
+const SRD_SRC = process.env.SRD_SRC || '';
 const WATCH = process.argv.includes('--watch');
 const DEV = process.argv.includes('--dev');
 const log = (...a) => console.log(`[build ${new Date().toLocaleTimeString('fr-FR')}]`, ...a);
@@ -79,7 +80,7 @@ async function buildCss() {
 
 /** Données SRD : copie des JSON de Tobin HQ (seulement s'ils ont changé). */
 function copyData() {
-  if (!fs.existsSync(SRD_SRC)) { if (!fs.existsSync(DATA)) log(`attention : pas de données SRD (${SRD_SRC} introuvable)`); return 0; }
+  if (!SRD_SRC || !fs.existsSync(SRD_SRC)) { if (!fs.existsSync(DATA)) log(`attention : pas de données SRD (${SRD_SRC} introuvable)`); return 0; }
   fs.mkdirSync(DATA, { recursive: true });
   let n = 0;
   for (const f of fs.readdirSync(SRD_SRC).filter((x) => x.endsWith('.json'))) {

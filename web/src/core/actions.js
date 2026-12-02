@@ -10,7 +10,7 @@ import { app, views, widgets, signOut } from './app.js';
 import { route, href, go } from './router.js';
 import { undo, canUndo } from './undo.js';
 import { api } from './api.js';
-import { syncDetails, overflowTabs, renderSync } from './shell.js';
+import { syncDetails, overflowTabs, renderSync, groupedViews } from './shell.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { setLang } from './i18n.js';
@@ -61,12 +61,20 @@ const GLOBAL = {
     });
   },
   'nav-more': (el, ctx) => {
-    const list = overflowTabs(ctx);
+    const more = new Set(overflowTabs(ctx).map((v) => v.id));
+    const groups = groupedViews(ctx).map((g) => ({ ...g, views: g.views.filter((v) => more.has(v.id)) })).filter((g) => g.views.length);
+    const cur = ctx.view?.id;
     const s = sheet({
       title: esc(t('nav.more')),
-      body: `<nav class="stack tight" aria-label="${esc(t('nav.more'))}">${list.map((v) => `<a class="btn block" style="justify-content:flex-start" href="${esc(href({ cid: ctx.cid, view: v.id }))}">${icon(v.icon || 'grid')}<span>${esc(t(v.navTitle || v.title))}</span></a>`).join('')}<a class="btn block ghost" style="justify-content:flex-start" href="#/campaigns">${icon('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a></nav>`,
+      body: `<nav class="nav-more" aria-label="${esc(t('nav.more'))}">${groups.map((g) => `<section><h3 class="nav-more-h">${esc(t('nav.group.' + g.id))}</h3><div class="nav-more-g">${g.views.map((v) => `<a class="nav-more-i" href="${esc(href({ cid: ctx.cid, view: v.id }))}"${v.id === cur ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${esc(t(v.navTitle || v.title))}</span></a>`).join('')}</div></section>`).join('')}<a class="btn block ghost" style="justify-content:flex-start;margin-top:8px" href="#/campaigns">${icon('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a></nav>`,
     });
     s.el.addEventListener('click', (e) => { if (e.target.closest('a')) s.close(null); });
+  },
+  'rail-group': (el, ctx) => {
+    const g = el.dataset.g;
+    const closed = new Set(Array.isArray(ctx.prefs?.railClosed) ? ctx.prefs.railClosed : []);
+    if (closed.has(g)) closed.delete(g); else closed.add(g);
+    setUserPrefs({ railClosed: [...closed] });
   },
 };
 export function registerGlobalActions(obj) { Object.assign(GLOBAL, obj); }

@@ -399,3 +399,19 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .ccard > .ic { color: var(--muted); }
 .term b { font-weight: 700; }
 .term-fr { font-weight: 400; }
+
+/* Navigation groupée : rail du PC (groupes repliables) et feuille « Plus » du téléphone */
+.rail-g { display: flex; flex-direction: column; gap: 2px; }
+.rail-gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 8px 12px 4px; border: 0; background: none; color: color-mix(in srgb, var(--nav-ink) 70%, transparent);
+  font: 700 .72rem/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; border-radius: 8px; }
+.rail-gh:hover { color: var(--nav-ink); }
+.rail-gh .ic { width: 1rem; height: 1rem; }
+.rail-gh:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.nav-more { display: flex; flex-direction: column; gap: 14px; }
+.nav-more-h { font: 700 .75rem/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.nav-more-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.nav-more-i { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2, color-mix(in srgb, var(--ink) 5%, var(--surface)));
+  color: var(--ink); text-decoration: none; font-weight: 600; border: 1px solid var(--line); }
+.nav-more-i[aria-current="page"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.nav-more-i .ic { flex: none; }
+.nav-more-i span { overflow: hidden; text-overflow: ellipsis; }

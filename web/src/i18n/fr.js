@@ -411,4 +411,10 @@ export default {
   'theme.john.quests': 'Sentes de la Dame',
   'theme.john.base': 'La clairière commune',
   'theme.john.priv': 'Sous la mousse (privé)',
+  'nav.group.jouer': 'Jouer',
+  'nav.group.espace': 'Mon espace',
+  'nav.group.commune': 'Base commune',
+  'nav.group.organiser': 'Organiser',
+  'nav.group.mj': 'Le MJ',
+  'nav.group.outils': 'Outils',
 };

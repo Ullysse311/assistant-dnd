@@ -40,7 +40,8 @@ def t_lang(b):
     go(p, '#/c/c_mages00000/settings')
     p.click('label:has(input[name="lang"][value="fr"])')
     settle(p, 400)
-    assert 'Réglages' in p.inner_text('#tabs')
+    assert 'Réglages' in p.inner_text('#top'), p.inner_text('#top')
+    assert 'Accueil' in p.inner_text('#tabs'), p.inner_text('#tabs')
     missing = p.evaluate('Array.from(window.__GDG.i18n.missing)')
     assert not missing, f'clés manquantes : {missing}'
     assert_clean(p)

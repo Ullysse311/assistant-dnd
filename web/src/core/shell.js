@@ -13,15 +13,36 @@ import { canUndo, lastUndoLabel, onUndo } from './undo.js';
 let lastCtx = null;
 const MAX_TABS = 5;
 
+/** Groupes de navigation (rail sur PC, feuille « Plus » sur téléphone). Une vue peut déclarer navGroup. */
+export const NAV_GROUPS = [
+  { id: 'jouer', views: ['dashboard', 'session', 'combat', 'des', 'voyage'] },
+  { id: 'espace', views: ['moi', 'fiche', 'carnet', 'sac', 'collections', 'objectifs'] },
+  { id: 'commune', views: ['wiki', 'quetes', 'chronologie', 'butin', 'recherche', 'activite', 'rumeurs', 'citations', 'relations'] },
+  { id: 'organiser', views: ['expeditions', 'dispos', 'carte', 'documents', 'boite'] },
+  { id: 'mj', views: ['ecran-mj', 'preparation', 'rencontres', 'generateurs'] },
+  { id: 'outils', views: ['claude', 'regles', 'succes', 'pantheon', 'armoiries', 'livre', 'aide', 'settings'] },
+];
+const groupOf = (v) => v.navGroup || NAV_GROUPS.find((g) => g.views.includes(v.id))?.id || 'outils';
+/** Onglets du téléphone par défaut (avant tout réglage personnel) : l'essentiel de la table. */
+export const DEFAULT_TABS = { player: ['dashboard', 'moi', 'session', 'wiki'], gm: ['dashboard', 'ecran-mj', 'session', 'wiki'], guest: ['dashboard', 'wiki', 'chronologie', 'regles'] };
+
 /** Vues de navigation de la campagne, dans l'ordre (toutes, puis visibles). */
 export function navViews(ctx) {
   const all = appViews().filter((v) => v.nav && v.scope !== 'global' && (!v.roles || v.roles.includes(ctx.role))).sort((a, b) => a.order - b.order);
   return all;
 }
+/** Vues regroupées pour le rail et la feuille « Plus » : [{ id, views }]. */
+export function groupedViews(ctx, all = navViews(ctx)) {
+  return NAV_GROUPS.map((g) => ({ id: g.id, views: all.filter((v) => groupOf(v) === g.id).sort((a, b) => { const ia = g.views.indexOf(a.id), ib = g.views.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.order - b.order; }) })).filter((g) => g.views.length);
+}
 export function visibleTabs(ctx, all) {
   const pref = ctx.prefs?.tabs;
-  if (!Array.isArray(pref) || !pref.length) return all;
   const byId = new Map(all.map((v) => [v.id, v]));
+  if (!Array.isArray(pref) || !pref.length) {
+    // sans réglage : les onglets essentiels du rôle d'abord, puis le reste (rangé dans « Plus » sur téléphone)
+    const first = (DEFAULT_TABS[ctx.role] || DEFAULT_TABS.player).map((id) => byId.get(id)).filter(Boolean);
+    return [...first, ...all.filter((v) => !first.includes(v))];
+  }
   const list = pref.map((id) => byId.get(id)).filter(Boolean);
   for (const v of all) if (v.pinned && !list.includes(v)) list.push(v); // les réglages restent toujours accessibles
   return list;
@@ -70,7 +91,7 @@ export function render(ctx) {
   const me = ctx.me;
   morph(document.getElementById('rail'), `
     <a class="rail-brand" href="${ctx.cid ? esc(href({ cid: ctx.cid })) : '#/campaigns'}" data-key="brand">${emblem(info.motif)}<span><b>${th('app.name')}</b>${ctx.campaign ? `<small>${esc(ctx.campaign.name)}</small>` : ''}</span></a>
-    <nav class="stack tight" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? tabs.map((v) => item(v, 'rail-i')).join('') : `<a class="rail-i" href="#/campaigns"${ctx.view?.id === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="rail-i" href="#/settings"${ctx.view?.id === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`}</nav>
+    <nav class="stack tight" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? railGroups(ctx, tabs, item) : `<a class="rail-i" href="#/campaigns"${ctx.view?.id === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="rail-i" href="#/settings"${ctx.view?.id === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`}</nav>
     <div class="rail-sep" data-key="sep"></div>
     ${ctx.cid ? `<a class="rail-i" data-key="camps" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a>` : ''}
     ${me ? `<div class="rail-user" data-key="user">${icon('user')}<span class="grow">${esc(me.displayName || me.username)}</span><button type="button" class="iconbtn sm" data-a="logout" aria-label="${th('auth.logout')}" title="${th('auth.logout')}">${icon('logout')}</button></div>` : ''}`);
@@ -82,6 +103,18 @@ export function render(ctx) {
   tabsEl.setAttribute('aria-label', t('nav.main'));
   morph(tabsEl, ctx.cid ? bar.map((v) => item(v, 'tab')).join('') + (more ? `<button type="button" class="tab" data-key="more" data-a="nav-more"${tabs.slice(MAX_TABS - 1).some((v) => v.id === cur) ? ' aria-current="page"' : ''}>${icon('more')}<span>${th('nav.more')}</span></button>` : '')
     : `<a class="tab" href="#/campaigns"${cur === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="tab" href="#/settings"${cur === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`);
+}
+
+/** Rail du PC : groupes repliables (le groupe de l'écran courant est toujours ouvert). */
+function railGroups(ctx, tabs, item) {
+  const visible = new Set(tabs.map((v) => v.id));
+  const groups = groupedViews(ctx).map((g) => ({ ...g, views: g.views.filter((v) => visible.has(v.id)) })).filter((g) => g.views.length);
+  const closed = new Set(Array.isArray(ctx.prefs?.railClosed) ? ctx.prefs.railClosed : []);
+  return groups.map((g) => {
+    const hasCur = g.views.some((v) => v.id === ctx.view?.id);
+    const open = hasCur || !closed.has(g.id);
+    return `<div class="rail-g" data-key="rg-${g.id}"><button type="button" class="rail-gh" data-a="rail-group" data-g="${g.id}" aria-expanded="${open}">${th('nav.group.' + g.id)}${icon(open ? 'chevron-down' : 'chevron-right')}</button>${open ? `<div class="stack tight">${g.views.map((v) => item(v, 'rail-i')).join('')}</div>` : ''}</div>`;
+  }).join('');
 }
 
 let viewsGetter = () => [];
