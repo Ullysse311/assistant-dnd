@@ -172,6 +172,19 @@ if ((OFFSITE)) && [[ -n $REMOTE ]]; then
   fi
 fi
 
+# ---------------------------------------------------------------- 6. repère pour « admin.sh doctor » et « stats »
+# (lisible depuis l'application, qui ne voit pas $BACKUP_DIR quand elle tourne dans Docker)
+offsite_json=null
+if ((OFFSITE)) && [[ -n $REMOTE ]]; then
+  if ((offsite_failed)); then offsite_json=false; else offsite_json=true; fi
+fi
+marker="$DATA/backups/last-backup.json"
+if ! { printf '{"date":"%s","type":"%s","archive":"%s","bytes":%s,"offsite":%s}\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TYPE" "$archive" "$(stat -c %s "$archive")" "$offsite_json" >"$marker.tmp" &&
+  chmod 644 "$marker.tmp" && mv -f -- "$marker.tmp" "$marker"; }; then
+  warn "Impossible d'écrire le repère $marker (sans gravité)."
+fi
+
 if ((offsite_failed)); then
   exit 2
 fi

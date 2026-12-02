@@ -184,3 +184,55 @@ test('stats : chiffres cohérents', () => {
   assert.ok(r.json.storage.dbBytes > 0);
   assert.match(cli(['stats']).out, /Comptes\s+: 3/);
 });
+
+test('doctor : bilan par points, code 1 seulement pour un vrai problème ; repère de sauvegarde lu', () => {
+  // client assemblé factice (le vrai web/dist n'existe pas forcément dans l'environnement de test)
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-dist-'));
+  const run = (extraEnv = {}) => {
+    const r = spawnSync(process.execPath, [CLI, 'doctor', '--json'], {
+      cwd: ROOT, encoding: 'utf8', timeout: 30_000,
+      env: { ...process.env, DATA_DIR: dir, BASE_URL: BASE, LOG_LEVEL: 'silent', WEB_DIST: dist, TRUST_PROXY: '1', ...extraEnv },
+    });
+    return { code: r.status, json: JSON.parse(r.stdout), err: r.stderr };
+  };
+  const by = (r, id) => r.json.checks.find((c) => c.id === id);
+  try {
+    // client incomplet : problème bloquant, code 1, avec la marche à suivre
+    let r = run();
+    assert.equal(r.code, 1, r.err);
+    assert.equal(by(r, 'client').level, 'error');
+    assert.match(by(r, 'client').fix, /update\.sh/);
+    for (const f of ['app.js', 'app.css', 'i18n-fr.json', 'i18n-en.json']) fs.writeFileSync(path.join(dist, f), '{}');
+    fs.writeFileSync(path.join(dist, 'build.json'), JSON.stringify({ version: 'abc123' }));
+    // sans sauvegarde : simple avertissement
+    r = run();
+    assert.equal(by(r, 'client').level, 'ok');
+    assert.equal(by(r, 'db').level, 'ok');
+    assert.equal(by(r, 'migrations').level, 'ok');
+    assert.equal(by(r, 'admin').level, 'ok');
+    assert.equal(by(r, 'backup').level, 'warn');
+    assert.equal(r.json.errors, 0);
+    assert.equal(r.code, 0);
+    // repère écrit par deploy/backup.sh : récent → ok ; copie hors serveur ratée → avertissement
+    const marker = path.join(dir, 'backups', 'last-backup.json');
+    fs.writeFileSync(marker, JSON.stringify({ date: new Date().toISOString(), type: 'quotidienne', archive: '/var/backups/grimoire/quotidienne/grimoire-20261202-031500.tar.gz', offsite: true }));
+    r = run();
+    assert.equal(by(r, 'backup').level, 'ok');
+    assert.match(by(r, 'backup').text, /grimoire-20261202-031500/);
+    fs.writeFileSync(marker, JSON.stringify({ date: new Date(Date.now() - 4 * 86400e3).toISOString(), offsite: null }));
+    assert.equal(by(run(), 'backup').level, 'warn');
+    assert.match(cli(['stats']).out, /Dernière copie\s+: \d{4}-/);
+    fs.rmSync(marker);
+    // HTTPS sans proxy de confiance : avertissement ; HTTP hors machine locale : problème
+    assert.equal(by(run({ TRUST_PROXY: 'false' }), 'trust-proxy').level, 'warn');
+    const http = run({ BASE_URL: 'http://grimoire.exemple.fr' });
+    assert.equal(by(http, 'base-url').level, 'error');
+    assert.equal(http.code, 1);
+    // sortie texte lisible
+    const txt = spawnSync(process.execPath, [CLI, 'doctor'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, DATA_DIR: dir, BASE_URL: BASE, LOG_LEVEL: 'silent', WEB_DIST: dist, TRUST_PROXY: '1' } });
+    assert.match(txt.stdout, /Bilan de santé/);
+    assert.match(txt.stdout, /✓ Schéma à jour/);
+  } finally {
+    fs.rmSync(dist, { recursive: true, force: true });
+  }
+});

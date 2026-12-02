@@ -162,4 +162,6 @@ if [[ $MODE == docker ]]; then
   check_public || true
 fi
 [[ -n $backup_file ]] && printf '%s\n' "Sauvegarde d'avant mise à jour : $backup_file"
+# bilan de santé (informatif : la mise à jour est faite quoi qu'il dise)
+"$DEPLOY_DIR/admin.sh" doctor || warn "Le bilan de santé signale un point à corriger (voir ci-dessus)."
 exit 0

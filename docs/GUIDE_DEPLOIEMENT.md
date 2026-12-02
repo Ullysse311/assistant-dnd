@@ -220,6 +220,14 @@ sudo docker compose ps
 
 Les deux services `app` et `caddy` doivent être `Up`, et `app` marqué `(healthy)`. Depuis ton ordinateur, ouvre `https://grimoire.mondomaine.fr/api/health` : la page affiche `{"ok":true,"version":"…"}` avec un cadenas dans la barre d'adresse.
 
+Puis le **bilan de santé**, qui vérifie en une fois la base, la configuration, le client web, les notifications, la place disque et la dernière sauvegarde, et dit quoi faire pour chaque point :
+
+```bash
+sudo /opt/grimoire/deploy/admin.sh doctor
+```
+
+`✓` : bon ; `!` : à regarder (par exemple « Aucune sauvegarde connue » juste après l'installation, ou « Aucun administrateur encore » tant que tu n'as pas ouvert le lien du § 4) ; `✗` : à corriger. La commande sort avec le code 1 s'il reste un `✗` (pratique dans un script de surveillance).
+
 ---
 
 ## 4. Premier démarrage : ton compte administrateur
@@ -551,7 +559,8 @@ cd /opt/grimoire/deploy
 sudo docker compose ps                      # app doit être « (healthy) »
 sudo docker compose logs -f app             # journal de l'application (Ctrl+C pour quitter)
 sudo docker compose logs --since 1h caddy   # journal de Caddy (certificats, erreurs de proxy)
-sudo /opt/grimoire/deploy/admin.sh stats    # comptes, campagnes, taille de la base, dernière copie
+sudo /opt/grimoire/deploy/admin.sh doctor   # bilan de santé complet, avec la marche à suivre
+sudo /opt/grimoire/deploy/admin.sh stats    # comptes, campagnes, taille de la base, dernière sauvegarde
 df -h /                                     # place disque
 sudo tail -n 20 /var/log/grimoire-backup.log
 ```
