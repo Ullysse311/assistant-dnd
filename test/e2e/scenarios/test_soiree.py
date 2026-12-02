@@ -433,9 +433,11 @@ def t_combat(b):
     # une rencontre lancée pendant un combat : jamais de fusion silencieuse (confirmation ; Annuler n'ajoute rien)
     n0 = len(store_get(pN, key)['current']['order'])
     pN.evaluate("(e) => { window.__encP = window.__soiree.startEncounter(window.__GDG.app.ctx(), e, { navigate: false }).then(() => 'ok', (err) => (err.cancelled ? 'cancelled' : err.message)); }", enc)
-    pN.wait_for_selector('dialog.sheet[open] [data-ok]', timeout=6000)
-    assert 'A combat is already running' in pN.inner_text('dialog.sheet[open]') and 'Crypt ambush' in pN.inner_text('dialog.sheet[open]'), pN.inner_text('dialog.sheet[open]')
-    pN.click('dialog.sheet[open] .sheet-f [data-close]')
+    # (sous charge, la feuille précédente peut être encore en train de se fermer : on attend la bonne)
+    conf = 'dialog.sheet[open]:has-text("A combat is already running")'
+    pN.wait_for_selector(conf + ' [data-ok]', timeout=8000)
+    assert 'Crypt ambush' in pN.inner_text(conf), pN.inner_text(conf)
+    pN.click(conf + ' .sheet-f [data-close]')
     assert pN.evaluate('() => window.__encP') == 'cancelled'
     settle(pN, 400)
     assert len(store_get(pN, key)['current']['order']) == n0, 'rien n’a été ajouté'

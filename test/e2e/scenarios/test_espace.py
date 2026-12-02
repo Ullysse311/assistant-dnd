@@ -600,6 +600,7 @@ def t_espace_widgets(b):
         assert 'Prix des bottes' in p.inner_text('.wd[data-w-type="liste"]')
         p.click('.wd[data-w-type="lien"] [data-a="wk-config"]'); sheet_open(p)
         p.fill('dialog.sheet[open] #f-url', 'example.org/playlist'); p.fill('dialog.sheet[open] #f-label', 'Playlist de la table'); p.click('dialog.sheet[open] [data-ok]'); settle(p, 900)
+        p.wait_for_selector('.wd[data-w-type="lien"] a.esp-extlink[href="https://example.org/playlist"]', timeout=8000)
         a = p.locator('.wd[data-w-type="lien"] a.esp-extlink')
         assert a.get_attribute('rel') == 'noopener noreferrer' and a.get_attribute('href') == 'https://example.org/playlist'
         shot(p, 'espace_widgets_1366', full_page=True)
