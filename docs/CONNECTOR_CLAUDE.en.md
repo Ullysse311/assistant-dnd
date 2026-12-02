@@ -1,0 +1,176 @@
+# Grimoire de la Guilde: the Claude connector
+
+The connector lets each player plug **their own** Claude (claude.ai on the web, Claude Desktop, Claude on mobile, Claude Code) into the Grimoire. Claude can then search your notes and the shared campaign wiki, draft a session recap, write up an NPC, roll dice or apply damage to your character, on your behalf and **never with more rights than you have**.
+
+Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HTTP" transport) protected by an OAuth 2.1 authorization server built into the Grimoire. Every player signs in with their own Grimoire username and password.
+
+> *Version française : [CONNECTEUR_CLAUDE.md](CONNECTEUR_CLAUDE.md).*
+
+> **Address to enter in Claude**: `https://<grimoire-address>/mcp`
+> (for example `https://grimoire.example.com/mcp`). It is also shown in the Grimoire under **Settings → Claude connector**.
+
+---
+
+## 1. Before you start
+
+- An active Grimoire account (you get one through an invitation from the GM).
+- The Grimoire must be reachable from the internet over **HTTPS on port 443** (this is the case with the Docker + Caddy deployment). Claude connects from Anthropic's servers, not from your computer: a private address, a VPN or another port (such as `:8443`) will not work.
+- A Claude account:
+  - **Free**: one custom connector at most.
+  - **Pro, Max**: you add the connector yourself.
+  - **Team, Enterprise**: only an organization **Owner** can add a custom connector for the organization (on Enterprise, also a custom role allowed to manage libraries); **each member then connects with their own Grimoire account**.
+
+## 2. Adding the connector
+
+### 2.1 claude.ai (web) and Claude Desktop: Free, Pro and Max plans
+
+1. Open **Customize → Connectors**.
+2. Click **+ Add**, then **Add custom connector**.
+3. **Name**: `Grimoire de la Guilde`.
+4. **Remote MCP server URL**: `https://<grimoire-address>/mcp` (with `/mcp` at the end and no trailing slash), then **Continue**.
+5. **Authentication**: choose **Sign in now** (or **Sign in when needed**).
+6. **OAuth client**: keep the default or pick **Register automatically**. The Grimoire supports automatic client registration (DCR); it does not publish a Client ID Metadata Document, so Claude falls back to registration on its own. **Do not** choose "Use your own OAuth client", and leave Client ID and Client Secret empty. If your dialog shows a single screen with **Advanced settings**, leave those fields blank.
+7. No **Request headers** are needed. Click **Add**.
+8. A Grimoire page opens, in your account's language (before you sign in: your browser's language); the small **Français** / **English** link in the top right corner switches language:
+   - sign in with your **Grimoire username and password** (if you are already signed in to the Grimoire in this browser, this step is skipped);
+   - check the authorization screen: the application name, the **return address `claude.ai`**, what Claude will be able to do, and your campaigns;
+   - click **Allow**. You land back in Claude and the connector is ready.
+
+If the authorization screen does not show `claude.ai` (or `claude.com`) as the return address although you came from claude.ai, click **Deny**.
+
+### 2.2 Team and Enterprise plans
+
+**The Owner, once for the whole organization:**
+
+1. **Organization settings → Connectors**.
+2. **Add**, then **Custom**, then **Web** if Claude asks for the type.
+3. Enter the URL `https://<grimoire-address>/mcp`, leave the OAuth fields (Client ID / Secret) **empty**, then click **Add**.
+
+**Each member afterwards:**
+
+1. **Customize → Connectors**.
+2. Find the connector labelled **Custom**.
+3. Click **Connect** and follow step 8 above with **your own** Grimoire account. Each member only sees what their own Grimoire account allows.
+
+### 2.3 Claude on mobile (iOS, Android)
+
+Add the connector from claude.ai or Claude Desktop (that is the main path for custom connectors; installing from mobile is in beta). It then becomes available in the mobile app the next time you sign in.
+
+### 2.4 Turning the connector on in a conversation
+
+In the message box, click **+** (bottom left), then **Connectors**, and switch **Grimoire de la Guilde** on for that conversation. Switch it off when you are not using it.
+
+### 2.5 Claude Code (terminal)
+
+```bash
+# for all your projects (otherwise the connector only exists in the current folder)
+claude mcp add --transport http --scope user grimoire https://<grimoire-address>/mcp
+```
+
+Then, in Claude Code, type `/mcp`, pick **grimoire** and start authentication: your browser opens the Grimoire page (sign in, then **Allow**). From the terminal, `claude mcp login grimoire` does the same (`--no-browser` on a remote machine: copy the printed address into your browser).
+
+Claude Code receives the answer on a local address (`http://localhost:<port>/callback`) whose port changes every time; the Grimoire accepts it whatever the port. The authorization screen then shows a **"local address" warning**: only allow it if you have just started the connection yourself.
+
+## 3. What Claude can do
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `whoami` | your account, your campaigns and role, your characters | no |
+| `list_campaigns` | your campaigns and their members | no |
+| `search` | full-text search in what you can read, plus character names and the SRD reference | no |
+| `list_entries` / `get_entry` | list (filters: type, mine, tag, status, visibility, text) and read an entry with its links and comments | no |
+| `create_entry` | create a note, NPC, place, quest, loot… **private by default** | yes |
+| `update_entry` | edit an entry you are allowed to edit (append text, tags, status…); every edit keeps a revision | yes |
+| `publish_entry` | change who can read **your** entry: private, GM, group, or chosen people | yes |
+| `add_comment` | comment on an entry | yes |
+| `delete_entry` | move an entry to the trash (its author can restore it) | yes |
+| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only) | no |
+| `list_character_actions` / `character_action` | game actions on **your** character through the rules engine (damage, healing, rests, spell slots, conditions, money, items…) | yes |
+| `undo_character` | undo the last change to your sheet | yes |
+| `roll_dice` | roll dice (private, GM or group) | yes |
+| `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…) | no |
+| `recent_activity` | the recent campaign activity you are allowed to see | no |
+| `session_recap_context` | gather the material for a session recap (read-only) | no |
+
+Two ready-made prompts are offered too: **Session recap** and **Prepare my turn**.
+
+**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
+
+Example requests:
+
+- "Recap yesterday's session from the Grimoire, then offer to save it as a private note."
+- "Write up an NPC entry for the old herbalist we met, private for now."
+- "Pip takes 7 piercing damage." / "We take a short rest, I spend two Hit Dice."
+- "Which quests are still open?" / "What does the SRD say about the Grappled condition?"
+
+If you belong to several campaigns, name the one you mean ("in the Silver Road campaign"); otherwise Claude uses your first campaign.
+
+## 4. Privacy and limits
+
+- **Claude acts on your behalf, with exactly your rights.** It cannot see other players' private notes, GM-only entries if you are not a GM, or campaigns you are not a member of. A GM sees through Claude what they see in the Grimoire (including GM-only entries). A guest cannot write anything. All these rules are enforced by the server, not by Claude.
+- **What Claude reads is sent to Claude.** The entries Claude looks at (your private notes included) become part of your conversation with Claude and are handled under the terms of your Claude account. Only turn the connector on in conversations where you need it.
+- **Publishing means revealing.** Entries created by Claude are private by default; Claude has to ask you before publishing anything. Check every approval request for tools that write, and keep "Always allow" for read-only tools.
+- **Research mode**: Claude's Research mode can call tools without asking you again; avoid it with a connector that can write, or block the writing tools in the connector's settings.
+- **Prompt injection**: an entry written by someone else could contain instructions aimed at Claude. Claude has safeguards, but keep an eye on what it does on your behalf.
+- **Your password never leaves the Grimoire**: you type it on the Grimoire's own page; Claude only receives a token.
+- **Tokens**: the access token lasts 1 hour and is renewed automatically; the refresh token lasts 60 days and is replaced every time it is used. The server only keeps their fingerprint (SHA-256). If an old refresh token is ever reused (a sign of theft), the whole connection is cut and you have to reconnect.
+- **Nothing is posted anywhere else**: the connector never posts to Slack, by email or to any other service.
+- SRD 5.2.1 texts are licensed CC-BY-4.0; Claude receives the attribution with every entry.
+
+## 5. Revoking access
+
+- **In the Grimoire**: **Settings → Claude connector** lists the authorized applications (name, date, last use, active or not). **Revoke** cuts access immediately (every token of that application for your account).
+- **In Claude**: **Customize → Connectors**, then **Disconnect** or **Remove** on the connector (Team/Enterprise Owners: **Organization settings → Connectors** to remove it from the organization).
+- **In Claude Code**: `claude mcp logout grimoire` (revokes the token on the Grimoire side), then `claude mcp remove grimoire`. `remove` on its own deletes the tokens from your computer but does not revoke them on the server.
+- Changing your Grimoire password **also disconnects Claude** (all your tokens are revoked): you will need to reconnect the connector.
+- If the administrator disables your account, all your tokens are refused immediately.
+
+## 6. Troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| "Couldn't reach the MCP server" | The URL must end with `/mcp` and be public over HTTPS (port 443). Check: `curl -i https://<address>/mcp` must answer **401** with a `WWW-Authenticate: Bearer resource_metadata="…"` header, and `https://<address>/.well-known/oauth-protected-resource` must return JSON whose `resource` is exactly the URL you entered. |
+| "Authorization with the MCP server failed" | Most often `BASE_URL` is wrong on the server (it must be the exact public address, `https://…`, with no trailing slash). Otherwise remove the connector and add it again. |
+| "Invalid authorization request" page | Unknown application (database reset, or a registration that was never used and got cleaned up after 24 hours) or a return address that is not allowed: remove the connector in Claude and add it again. |
+| "Sign-in session expired" page | The form is more than an hour old, or your browser blocks the Grimoire's cookies: start the connection again from Claude. |
+| "Wrong username or password" / "Too many attempts" | Check your Grimoire credentials; after too many tries, wait a minute. |
+| Claude says you are not a member of any campaign | Ask the GM for an invitation, then try again (no need to reconnect). |
+| Claude asks you to reconnect | The refresh token expired (60 days without use), was revoked, or was reused: reconnect the connector. |
+| Pages or answers in the wrong language | Pages follow your account language once you are signed in (before that, your browser's); use the **English** / **Français** link. Tool answers follow **Settings → Language** in the Grimoire. |
+| Claude Code: the browser does not open | Copy the printed address into your browser; on a remote machine, `claude mcp login grimoire --no-browser`. |
+| Claude cannot find an entry | It may be private to someone else, in another campaign (say which one), or in the trash. |
+
+## 7. For the administrator
+
+### Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `BASE_URL` | **Required in production**: the exact public address (`https://grimoire.example.com`). It is used for the OAuth issuer, the metadata and the token audience check; if it changes, players must reconnect the connector. |
+| `OAUTH_EXTRA_REDIRECT_URIS` | Optional. Extra return addresses allowed when clients register, comma-separated and compared exactly (for example another self-hosted MCP client over HTTPS). By default only `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` and the loopback addresses `http://localhost:<port>/…`, `http://127.0.0.1:<port>/…` (`[::1]` too) are accepted. |
+
+### Endpoints (all at the root of the site)
+
+| Path | Purpose |
+| --- | --- |
+| `POST /mcp` | MCP server (Streamable HTTP, stateless, JSON responses); `GET`/`DELETE` → 405; without a valid token → 401 + `WWW-Authenticate` |
+| `GET /.well-known/oauth-protected-resource` (and `…/mcp`) | protected resource metadata (RFC 9728) |
+| `GET /.well-known/oauth-authorization-server` (and `/.well-known/openid-configuration`) | authorization server metadata (RFC 8414) |
+| `POST /register` | dynamic client registration (RFC 7591, JSON) |
+| `GET/POST /authorize` | sign-in and consent page (S256 PKCE required), in French or English (`ui_lang` switch, account language, then `Accept-Language`) |
+| `POST /token` | code exchange and refresh (form-urlencoded or JSON) |
+| `POST /revoke` | revocation (RFC 7009) |
+| `GET /api/me/connector`, `DELETE /api/me/connector/:clientId` | the player's "Claude connector" page |
+
+The server log records every authorization (`OAuth : <player> autorise « <application> » (<host>)`) and every revocation. Expired codes and tokens, and registered clients never used within 24 hours, are cleaned up automatically.
+
+## Sources
+
+Steps checked on 2 December 2026 against:
+
+- Claude Help Center, "Get started with custom connectors using remote MCP": https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp
+- Claude Help Center, "Use connectors to extend Claude's capabilities" (mobile, per-conversation toggle, disconnecting): https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-capabilities
+- Claude docs, "Add a connector that isn't in the directory" (authentication options, Team/Enterprise, security): https://claude.com/docs/connectors/custom/add-unlisted.md
+- Claude docs, "Authentication for connectors" (OAuth requirements, callback URLs, token refresh): https://claude.com/docs/connectors/building/authentication.md
+- Claude Code docs, MCP page (adding an HTTP server, `/mcp`, `claude mcp login/logout/remove`): https://code.claude.com/docs/en/mcp
+- MCP specification 2025-06-18, "Authorization": https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization

@@ -69,21 +69,21 @@ export function authorizePath({ clientId, redirectUri = CLAUDE_CB, challenge, st
  * Flux d'autorisation complet tel qu'un navigateur le vit : GET /authorize → formulaire de connexion → 303 →
  * consentement → POST allow|deny → 302 vers redirect_uri.
  */
-export async function authorize(srv, { username, password = PASSWORD, client, redirectUri, scope, state = 'etat-42', decision = 'allow', resource, br } = {}) {
+export async function authorize(srv, { username, password = PASSWORD, client, redirectUri, scope, state = 'etat-42', decision = 'allow', resource, br, headers = {} } = {}) {
   const p = pkce();
   const b = br || browser(srv.base);
   const ru = redirectUri || client.redirect_uris[0];
-  let r = await b.go(authorizePath({ clientId: client.client_id, redirectUri: ru, challenge: p.challenge, state, scope, resource: resource === undefined ? `${srv.base}/mcp` : resource }));
+  let r = await b.go(authorizePath({ clientId: client.client_id, redirectUri: ru, challenge: p.challenge, state, scope, resource: resource === undefined ? `${srv.base}/mcp` : resource }), { headers });
   assert.equal(r.status, 200, r.text);
   if (r.text.includes('name="action" value="login"')) {
-    r = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(r.text), action: 'login', username, password } });
+    r = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(r.text), action: 'login', username, password }, headers });
     assert.equal(r.status, 303, r.text);
-    r = await b.go(r.location);
+    r = await b.go(r.location, { headers });
     assert.equal(r.status, 200);
   }
   const consentHtml = r.text;
   assert.ok(consentHtml.includes('value="allow"'), 'écran de consentement');
-  r = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(consentHtml), action: decision } });
+  r = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(consentHtml), action: decision }, headers });
   assert.equal(r.status, 302, r.text);
   const loc = new URL(r.location);
   return { location: loc, code: loc.searchParams.get('code'), verifier: p.verifier, challenge: p.challenge, redirectUri: ru, browser: b, consentHtml, response: r };
@@ -115,3 +115,31 @@ export async function mcpClient(base, accessToken) {
 
 /** Texte d'un résultat d'outil. */
 export const textOf = (r) => (r.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+
+// ---------------------------------------------------------------- détection de texte français (versions anglaises)
+
+const FR_CHARS = /[àâçéèêëîïôûùüÿœæ«»]/i;
+const FR_WORDS = /\b(le|la|les|des|du|une|et|ou|pour|avec|dans|sur|ton|ta|tes|ce|cette|qui|que|pas|est|sont|aucune?|entrées?|élément|personnages?|campagnes?|joueur|joueurs|invité|rôle|membres|identifiant|mot de passe|autoriser|refuser|connecte|connecté|retour|vers|introuvable|modifiée?|créée?|séance|tronqué|santé|niveau|corbeille|activité|résumé|recherche|attention|jamais|droits|lire|écrire|ajouté|annulé|rien|trouvé|suite)\b/i;
+const ENTITIES = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
+/** Texte visible d'une page (plus les attributs lus par les lecteurs d'écran), sans styles, icône ni lien de bascule de langue. */
+export function pageText(html) {
+  const attrs = [...String(html).matchAll(/\s(?:aria-label|title|alt|placeholder)="([^"]*)"/g)].map((m) => m[1]);
+  const body = String(html)
+    .replace(/<style>[\s\S]*?<\/style>/g, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+    .replace(/<nav class="lang"[\s\S]*?<\/nav>/g, ' ')
+    .replace(/<input type="hidden"[^>]*>/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  return [body, ...attrs].join(' ').replace(/&[a-z#0-9]+;/gi, (e) => ENTITIES[e] ?? ' ');
+}
+/** Fragments français trouvés dans `text` une fois retirées les données des joueurs (`allow`). Tableau vide = aucun. */
+export function frenchLeaks(text, allow = []) {
+  let s = String(text);
+  for (const a of ['Grimoire de la Guilde', ...allow]) s = s.split(a).join(' ');
+  const out = [];
+  for (const re of [new RegExp(FR_CHARS.source, 'gi'), new RegExp(FR_WORDS.source, 'gi')]) {
+    for (const m of s.matchAll(re)) out.push(s.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim());
+  }
+  return out;
+}

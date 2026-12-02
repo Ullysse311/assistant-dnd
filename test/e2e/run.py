@@ -18,6 +18,8 @@ import lib  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
+# --isolated : assemble dans un dossier temporaire (GDG_DIST) pour ne pas gêner d'autres développeurs
+DIST = os.environ.get('GDG_DIST') or (tempfile.mkdtemp(prefix='gdg-dist-') if '--isolated' in sys.argv else '')
 FLAGS = {a for a in sys.argv[1:] if a.startswith('--')}
 lib.CFG['filter'] = args[0] if args else ''
 
@@ -36,6 +38,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_message(self, *a):  # silencieux
         pass
+
+    def translate_path(self, path):
+        # GDG_DIST : le client assemblé vit hors de web/dist (assemblages parallèles)
+        if DIST and path.split('?')[0].startswith('/dist/'):
+            return os.path.join(DIST, path.split('?')[0][len('/dist/'):])
+        return super().translate_path(path)
 
     def do_GET(self):
         if self.path.startswith('/api/'):
@@ -58,6 +66,8 @@ def start_static():
 def start_real():
     data = tempfile.mkdtemp(prefix='gdg-e2e-')
     env = {**os.environ, 'DATA_DIR': data, 'LOG_LEVEL': 'warn'}
+    if DIST:
+        env['WEB_DIST'] = DIST
     subprocess.run(['node', 'scripts/dev-seed.mjs', '--reset'], cwd=lib.ROOT, env=env, check=True, capture_output=True)
     port = free_port()
     env.update({'PORT': str(port), 'BASE_URL': f'http://127.0.0.1:{port}', 'TRUST_PROXY': '0'})
@@ -74,7 +84,8 @@ def start_real():
 
 def main():
     if '--no-build' not in FLAGS:
-        r = subprocess.run(['node', 'scripts/build.mjs'], cwd=lib.ROOT, capture_output=True, text=True)
+        benv = {**os.environ, **({'GDG_DIST': DIST} if DIST else {})}
+        r = subprocess.run(['node', 'scripts/build.mjs'], cwd=lib.ROOT, capture_output=True, text=True, env=benv)
         print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else '', r.stderr.strip())
         if r.returncode:
             raise SystemExit('Assemblage en échec.')

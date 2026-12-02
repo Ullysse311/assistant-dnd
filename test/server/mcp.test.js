@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, party } from './helpers.js';
-import { connectAs, mcpClient, textOf } from './mcp-helpers.js';
+import { connectAs, mcpClient, textOf, frenchLeaks, PASSWORD } from './mcp-helpers.js';
 
 let srv, P, M, data;
 const E = (cid) => `/api/campaigns/${cid}/entries`;
@@ -69,6 +69,8 @@ test('liste des outils : noms, titres et annotations', async () => {
   for (const n of ['create_entry', 'update_entry', 'delete_entry', 'character_action', 'roll_dice']) assert.equal(by[n].readOnlyHint, false, n);
   assert.equal(by.delete_entry.destructiveHint, true);
   assert.equal(by.create_entry.destructiveHint, false);
+  assert.equal(tools.find((t) => t.name === 'whoami').title, 'Qui suis-je ?', 'titres dans la langue de l’utilisateur (fr)');
+  assert.match(M.julien.getInstructions(), /language is French/);
   const { prompts } = await M.julien.listPrompts();
   assert.deepEqual(prompts.map((p) => p.name).sort(), ['prepare_turn', 'session_recap']);
 });
@@ -85,7 +87,7 @@ test('whoami et list_campaigns : seulement ses campagnes et ses personnages', as
   assert.equal(g.structuredContent.items.length, 2);
   assert.ok(g.structuredContent.items[0].members.some((m) => m.username === 'julien'));
   const o = await okCall('dehors', 'whoami');
-  assert.match(textOf(o), /Not a member of any campaign/);
+  assert.match(textOf(o), /Tu ne fais encore partie d’aucune campagne/);
   assert.equal(o.structuredContent.campaigns.length, 0);
 });
 
@@ -99,7 +101,7 @@ test('Rémy via MCP ne voit pas la note privée de Julien (lecture, liste, reche
     assert.ok(!l.structuredContent.items.some((e) => e.id === priv.id), who);
     const s = await okCall(who, 'search', { q: 'zéphyrine', include_srd: false });
     assert.equal(s.structuredContent.entries.length, 0, who);
-    assert.ok(!textOf(s).includes('zéphyrine') || textOf(s).startsWith('# Search: zéphyrine'), who);
+    assert.ok(!textOf(s).includes('cachée sous le puits'), who);
     const a = await okCall(who, 'recent_activity', { limit: 100 });
     assert.ok(!a.structuredContent.items.some((x) => x.entryId === priv.id), who);
     // pas d'écriture non plus
@@ -141,11 +143,11 @@ test('l’invité lit le groupe mais ne crée, ne commente ni ne modifie rien', 
 
 test('un non-membre ne voit pas la campagne ni ses entrées ou personnages', async () => {
   const { cid } = P;
-  await errCall('dehors', 'list_entries', {}, /not a member/i);
-  await errCall('dehors', 'list_entries', { campaign: cid }, /not a member|not found/i);
+  await errCall('dehors', 'list_entries', {}, /aucune campagne/);
+  await errCall('dehors', 'list_entries', { campaign: cid }, /aucune campagne/);
   await errCall('dehors', 'search', { q: 'forgeron' });
   await errCall('dehors', 'get_entry', { id: data.npc.id }, /introuvable/);
-  await errCall('dehors', 'get_entry', { id: data.npc.id, campaign: cid }, /not a member|not found/i);
+  await errCall('dehors', 'get_entry', { id: data.npc.id, campaign: cid }, /aucune campagne/);
   await errCall('dehors', 'get_character', { character_id: data.char.id }, /introuvable/);
   await errCall('dehors', 'recent_activity', {});
   await errCall('dehors', 'session_recap_context', {});
@@ -157,8 +159,8 @@ test('cloisonnement entre campagnes : identifiant connu mais campagne étrangèr
   const a = await errCall('julien', 'get_entry', { id: otherNote.id });
   const b = await errCall('julien', 'get_entry', { id: 'zzzzzzzzzzzz' });
   assert.equal(textOf(a), textOf(b));
-  await errCall('julien', 'list_entries', { campaign: 'Autre table' }, /Campaign not found/);
-  await errCall('julien', 'list_entries', { campaign: other.id }, /Campaign not found/);
+  await errCall('julien', 'list_entries', { campaign: 'Autre table' }, /Campagne introuvable/);
+  await errCall('julien', 'list_entries', { campaign: other.id }, /Campagne introuvable/);
   // le MJ, membre des deux, choisit la campagne par nom ou par identifiant
   const l = await okCall('noah', 'list_entries', { campaign: 'autre', limit: 50 });
   assert.ok(l.structuredContent.items.some((e) => e.id === otherNote.id));
@@ -189,7 +191,7 @@ test('création, publication, modification collaborative, commentaire et corbeil
   assert.deepEqual(u2.structuredContent.entry.data, { attitude: 'amicale', tags: ['village'], status: 'alliée' });
   // conflit de version
   await errCall('julien', 'update_entry', { id: e.id, patch: { title: 'Vieux titre' }, if_version: 1 }, /conflict/);
-  await errCall('julien', 'update_entry', { id: e.id, patch: {} }, /Nothing to change/);
+  await errCall('julien', 'update_entry', { id: e.id, patch: {} }, /Rien à modifier/);
   // note publiée non collaborative : Rémy ne la modifie pas
   await errCall('remy', 'update_entry', { id: data.note.id, patch: { append: 'graffiti' } }, /forbidden/);
   // commentaire
@@ -209,7 +211,7 @@ test('visibilité custom : membres désignés par identifiant ou nom ; membre in
   const c = await okCall('julien', 'create_entry', { type: 'clue', title: 'Indice pour Rémy', visibility: 'custom', acl: ['remy'] });
   await okCall('remy', 'get_entry', { id: c.structuredContent.entry.id });
   await errCall('noah', 'get_entry', { id: c.structuredContent.entry.id }, /introuvable/);
-  await errCall('julien', 'create_entry', { type: 'clue', title: 'x', visibility: 'custom', acl: ['fantome'] }, /Unknown member/);
+  await errCall('julien', 'create_entry', { type: 'clue', title: 'x', visibility: 'custom', acl: ['fantome'] }, /Membre\(s\) inconnu\(s\)/);
   await errCall('julien', 'create_entry', { type: 'dragon', title: 'x' });
 });
 
@@ -221,7 +223,7 @@ test('personnages : vue selon le partage ; seule la joueuse ou le joueur annule 
   assert.equal(t.sheet, undefined);
   const r = await okCall('remy', 'get_character', { character_id: char.id });
   assert.equal(r.structuredContent.character.sheet, undefined);
-  assert.match(textOf(r), /status summary/);
+  assert.match(textOf(r), /résumé de son état/);
   const own = await okCall('julien', 'get_character', { character_id: char.id });
   assert.equal(own.structuredContent.character.access, 'owner');
   assert.ok(own.structuredContent.character.sheet);
@@ -264,14 +266,14 @@ test('jets de dés', { skip: RULES ? false : 'shared/rules/index.js absent' }, a
   assert.ok(total >= 4 && total <= 23, String(total));
   assert.match(textOf(r), /Discrétion/);
   await errCall('julien', 'roll_dice', { expr: 'n’importe quoi' });
-  await errCall('remy', 'roll_dice', { expr: '1d20', character_id: data.char.id }, /own characters/);
+  await errCall('remy', 'roll_dice', { expr: '1d20', character_id: data.char.id }, /tes propres personnages/);
 });
 
 test('référence SRD : recherche et fiche avec attribution CC-BY-4.0', async () => {
   const has = fs.existsSync(path.join(srv.ctx.config.srdDir, 'srd-index.json'));
   if (!has) {
-    await errCall('julien', 'srd_lookup', { q: 'fireball' }, /not installed/);
-    await errCall('julien', 'srd_get', { kind: 'sort', id: 'fireball' }, /not installed/);
+    await errCall('julien', 'srd_lookup', { q: 'fireball' }, /pas installées/);
+    await errCall('julien', 'srd_get', { kind: 'sort', id: 'fireball' }, /pas installées/);
     return;
   }
   const s = await okCall('julien', 'srd_lookup', { q: 'boule de feu' });
@@ -299,9 +301,9 @@ test('matière de résumé de session : ce que le lecteur peut lire, rien de plu
   const wt = textOf(w);
   assert.match(wt, /Soupçons de Rémy/);
   assert.ok(!wt.includes('zéphyrine') && !wt.includes('Vouivre'));
-  assert.match(wt, /Latest session entry/);
-  await errCall('julien', 'session_recap_context', { session_id: data.npc.id }, /not a session/);
-  await errCall('julien', 'session_recap_context', { since: 'hier soir' }, /Invalid "since"/);
+  assert.match(wt, /Dernière séance enregistrée/);
+  await errCall('julien', 'session_recap_context', { session_id: data.npc.id }, /n’est pas une séance/);
+  await errCall('julien', 'session_recap_context', { since: 'hier soir' }, /Date « since » invalide/);
   const since = await okCall('julien', 'session_recap_context', { since: new Date(Date.now() - 3600_000).toISOString() });
   assert.ok(since.structuredContent.entries.some((e) => e.id === pub.id));
 });
@@ -344,4 +346,95 @@ test('jeton révoqué depuis le Grimoire : le client MCP est refusé', async () 
   await c.close().catch(() => {});
   // les autres connexions de Rémy restent valides
   await okCall('remy', 'whoami');
+});
+
+test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outils en anglais, sans texte français', async () => {
+  const { gm } = P;
+  const camp = (await gm.post('/api/campaigns', { name: 'Silver Road' })).body;
+  const join = async (name) => {
+    const inv = (await gm.post(`/api/campaigns/${camp.id}/invites`, { role: 'player' })).body;
+    const c = srv.client();
+    const r = await c.post(`/api/invites/${inv.token}/accept`, { username: name, password: PASSWORD, displayName: name[0].toUpperCase() + name.slice(1), lang: 'en' });
+    assert.equal(r.status, 201, r.text);
+    return c;
+  };
+  const alice = await join('alice');
+  await join('bob');
+  const E2 = `/api/campaigns/${camp.id}/entries`;
+  const smith = (await gm.post(E2, { type: 'npc', title: 'Old Tom the smith', body: 'Blacksmith at the harbour.', visibility: 'group' })).body;
+  const chronicle = (await gm.post(E2, { type: 'note', title: 'GM chronicle', body: 'Shared but read-only.', visibility: 'group' })).body;
+  const lair = (await gm.post(E2, { type: 'note', title: 'Dragon lair', body: 'Sleeping wyrm.', visibility: 'gm' })).body;
+  const C2 = `/api/campaigns/${camp.id}/characters`;
+  const ch = (await alice.post(C2, { name: 'Pip', shareGroup: 'status', sheet: { name: 'Pip', species: 'Halfling', classes: [{ id: 'rogue', level: 2 }], hp: { current: 14, max: 14, temp: 0 } } })).body;
+
+  const { tokens } = await connectAs(srv, 'alice');
+  const A = await mcpClient(srv.base, tokens.access_token);
+  const outputs = [];
+  const run = async (name, args = {}, expectError = false) => {
+    const r = await A.callTool({ name, arguments: args });
+    assert.equal(!!r.isError, expectError, `${name} : ${textOf(r)}`);
+    outputs.push([name, textOf(r)]);
+    return r;
+  };
+  try {
+    const { tools } = await A.listTools();
+    for (const t of tools) outputs.push([`titre ${t.name}`, t.title]);
+    assert.equal(tools.find((t) => t.name === 'whoami').title, 'Who am I?');
+    assert.match(A.getInstructions(), /language is English/);
+
+    const w = await run('whoami');
+    assert.match(textOf(w), /## Campaigns/);
+    assert.match(textOf(w), /role: player/);
+    await run('list_campaigns');
+    const c = await run('create_entry', { type: 'note', title: 'Harbour notes', body: 'The smith owes us a favour.', tags: ['harbour'] });
+    const id = c.structuredContent.entry.id;
+    assert.match(textOf(c), /^Created note "Harbour notes" \(private\)/);
+    await run('list_entries');
+    await run('search', { q: 'smith' });
+    await run('add_comment', { entry_id: id, body: 'Ask about the anchor.' });
+    await run('update_entry', { id, patch: { append: 'He lives near the docks.', status: 'open' } });
+    const pub = await run('publish_entry', { id, visibility: 'group' });
+    assert.match(textOf(pub), /is now group/);
+    const g = await run('get_entry', { id });
+    assert.match(textOf(g), /## Comments/);
+    assert.match(textOf(g), /You can edit it: yes/);
+    await run('get_entry', { id: smith.id });
+    await run('list_characters');
+    const gc = await run('get_character', { character_id: ch.id });
+    assert.match(textOf(gc), /your character/);
+    const sheet = { ...gc.structuredContent.character.sheet, hp: { current: 9, max: 14, temp: 0 } };
+    assert.equal((await alice.put(`${C2}/${ch.id}/sheet`, { sheet, label: 'Hit by an arrow' })).status, 200);
+    assert.equal((await alice.put(`${C2}/${ch.id}/sheet`, { sheet: { ...sheet, hp: { current: 8, max: 14, temp: 0 } } })).status, 200); // libellé par défaut du service
+    const u = await run('undo_character', { character_id: ch.id });
+    assert.match(textOf(u), /^Undone: Sheet edited\./);
+    await run('recent_activity', { limit: 50 });
+    await run('session_recap_context', {});
+    const srdHere = fs.existsSync(path.join(srv.ctx.config.srdDir, 'srd-index.json'));
+    await run('srd_lookup', { q: 'fireball' }, !srdHere);
+    if (RULES) {
+      const d = await run('roll_dice', { expr: '1d20+2', label: 'Stealth' });
+      assert.match(textOf(d), /\(private\)/);
+    }
+    // erreurs : celles des services sont traduites, celles du connecteur rédigées en anglais
+    assert.match(textOf(await run('get_entry', { id: lair.id }, true)), /^Error \(not_found\): Item not found\.$/);
+    assert.match(textOf(await run('update_entry', { id: chronicle.id, patch: { append: 'graffiti' } }, true)), /You can read this item but not edit it/);
+    const conflict = textOf(await run('update_entry', { id, patch: { title: 'Old title' }, if_version: 1 }, true));
+    assert.match(conflict, /^Error \(conflict\): .*Current version: \d+\.$/);
+    assert.match(textOf(await run('search', { q: '   ' }, true)), /search/);
+    assert.match(textOf(await run('create_entry', { type: 'clue', title: 'Secret', visibility: 'custom', acl: ['nobody'] }, true)), /Unknown member/);
+    assert.match(textOf(await run('list_entries', { campaign: 'Mages de Toulouse' }, true)), /Campaign not found/);
+    assert.match(textOf(await run('session_recap_context', { since: 'last night' }, true)), /Invalid "since" date/);
+    assert.match(textOf(await run('delete_entry', { id: smith.id }, true)), /Only the author can delete/);
+    assert.match(textOf(await run('get_character', { character_id: data.char.id }, true)), /Character not found/);
+    await run('delete_entry', { id });
+    const pr = await A.getPrompt({ name: 'session_recap', arguments: { style: 'epic' } });
+    outputs.push(['prompt session_recap', pr.messages[0].content.text]);
+    const pt = await A.getPrompt({ name: 'prepare_turn', arguments: {} });
+    outputs.push(['prompt prepare_turn', pt.messages[0].content.text]);
+
+    const allow = ['Silver Road', 'Alice', 'Bob', 'Noah', 'Mages de Toulouse'];
+    for (const [name, text] of outputs) assert.deepEqual(frenchLeaks(text, allow), [], `texte français dans ${name}`);
+  } finally {
+    await A.close().catch(() => {});
+  }
 });

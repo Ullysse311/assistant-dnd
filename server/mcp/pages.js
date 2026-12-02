@@ -1,10 +1,87 @@
-// Pages HTML du serveur d'autorisation (connexion, consentement, erreur).
+// Pages HTML du serveur d'autorisation (connexion, consentement, erreur), en français ou en anglais.
 // Autonomes : CSS dans une balise <style> (la CSP autorise les styles en ligne), AUCUN script (interdit par la CSP).
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** Paramètres de la demande d'autorisation recopiés dans chaque formulaire (re-validés à chaque POST). */
-export const PARAM_KEYS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource'];
+/**
+ * Paramètres de la demande d'autorisation recopiés dans chaque formulaire (re-validés à chaque POST et couverts par le jeton CSRF).
+ * ui_lang : langue choisie avec le lien de bascule FR/EN (facultatif).
+ */
+export const PARAM_KEYS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource', 'ui_lang'];
+
+const T = {
+  fr: {
+    langNav: 'Langue', switchTo: 'English', other: 'en',
+    loginTitle: 'Connexion', loginH1: 'Connecte-toi pour autoriser Claude',
+    loginIntro: 'Une application demande l’accès à ton Grimoire. Connecte-toi d’abord ; tu verras ensuite exactement ce qu’elle pourra faire avant de décider.',
+    app: 'Application', returnTo: 'Retour vers', noName: 'Application sans nom',
+    localApp: (host) => `une application sur ton ordinateur (<code>${host}</code>, par exemple Claude Code)`,
+    username: 'Identifiant', password: 'Mot de passe', signIn: 'Se connecter', pwNote: 'Ton mot de passe reste sur ce serveur : Claude ne le voit jamais.',
+    consentTitle: 'Autoriser Claude', consentH1: (name) => `Autoriser «&nbsp;${name}&nbsp;» à accéder à ton Grimoire&nbsp;?`, thisApp: 'cette application',
+    loopWarn: '<strong>Attention :</strong> le retour se fait vers une adresse locale de ton ordinateur. N’autorise que si c’est toi qui viens de lancer la connexion (par exemple depuis Claude Code).',
+    signedInAs: (d, u) => `Connecté en tant que <strong>${d}</strong> <span class="muted">(${u})</span>.`,
+    canDo: 'Ce que Claude pourra faire',
+    read: (gm) => `<strong>Lire ce que tu peux lire</strong> : tes notes privées, ce qui est partagé avec toi, la base commune${gm ? ', l’antre du MJ de tes campagnes' : ''}, tes personnages et la référence SRD.`,
+    write: (guest) => `<strong>Écrire en ton nom</strong>${guest ? ' (aucune écriture possible : tu es invité)' : ''} : créer ou modifier des notes, les publier si tu le lui demandes, commenter, lancer des dés et appliquer des actions de jeu à tes personnages.`,
+    never: '<strong>Jamais plus que tes droits</strong> : Claude ne voit pas les notes privées des autres joueurs ni ce que le MJ garde pour lui.',
+    campaigns: 'Campagnes concernées', noCampaign: 'Tu ne fais encore partie d’aucune campagne.',
+    revoke: 'Tu peux retirer cet accès à tout moment depuis le Grimoire (Réglages, Connecteur Claude) ou depuis Claude.',
+    allow: 'Autoriser', deny: 'Refuser', notYou: 'Ce n’est pas toi&nbsp;? Changer de compte',
+    roles: { gm: 'MJ', player: 'joueur', guest: 'invité' },
+    loginErrors: { bad_login: 'Identifiant ou mot de passe incorrect.', session_expired: 'Ta session a expiré : reconnecte-toi.' },
+    errTitle: 'Demande d’autorisation invalide',
+    errHint: 'Retourne dans Claude et relance la connexion du connecteur. Si le problème persiste, préviens l’administrateur du Grimoire.',
+    errors: {
+      missing_client_id: 'Paramètre client_id manquant.',
+      unknown_client: 'Application inconnue : ce client_id n’est pas (ou plus) enregistré. Retire puis ajoute à nouveau le connecteur dans Claude.',
+      missing_redirect_uri: 'Paramètre redirect_uri manquant.',
+      bad_redirect_uri: 'Adresse de retour (redirect_uri) non enregistrée pour cette application.',
+      state_too_long: 'Paramètre state trop long.',
+      bad_form: 'Formulaire invalide.',
+      unknown_action: 'Action inconnue.',
+    },
+    special: {
+      csrf: { title: 'Session de connexion expirée', message: 'Le jeton de sécurité du formulaire est absent, expiré ou invalide.', hint: 'Relance la connexion depuis Claude. Si cela se reproduit, vérifie que ton navigateur accepte les cookies de ce site.' },
+      rate: { title: 'Trop de tentatives', message: 'Trop de tentatives de connexion.', hint: 'Patiente une minute puis relance la connexion depuis Claude.' },
+    },
+  },
+  en: {
+    langNav: 'Language', switchTo: 'Français', other: 'fr',
+    loginTitle: 'Sign in', loginH1: 'Sign in to authorize Claude',
+    loginIntro: 'An application is asking for access to your Grimoire. Sign in first; you will then see exactly what it will be able to do before you decide.',
+    app: 'Application', returnTo: 'Returns to', noName: 'Unnamed application',
+    localApp: (host) => `an application on your computer (<code>${host}</code>, for example Claude Code)`,
+    username: 'Username', password: 'Password', signIn: 'Sign in', pwNote: 'Your password stays on this server: Claude never sees it.',
+    consentTitle: 'Authorize Claude', consentH1: (name) => `Allow "${name}" to access your Grimoire?`, thisApp: 'this application',
+    loopWarn: '<strong>Caution:</strong> the response goes to a local address on your computer. Only allow this if you have just started the connection yourself (for example from Claude Code).',
+    signedInAs: (d, u) => `Signed in as <strong>${d}</strong> <span class="muted">(${u})</span>.`,
+    canDo: 'What Claude will be able to do',
+    read: (gm) => `<strong>Read what you can read</strong>: your private notes, what is shared with you, the shared campaign wiki${gm ? ', the GM lair of your campaigns' : ''}, your characters and the SRD reference.`,
+    write: (guest) => `<strong>Write on your behalf</strong>${guest ? ' (no writing possible: you are a guest)' : ''}: create or edit notes, publish them when you ask, comment, roll dice and apply game actions to your characters.`,
+    never: '<strong>Never more than your own rights</strong>: Claude cannot see the other players\' private notes or what the GM keeps to themselves.',
+    campaigns: 'Campaigns covered', noCampaign: 'You are not a member of any campaign yet.',
+    revoke: 'You can withdraw this access at any time from the Grimoire (Settings, Claude connector) or from Claude.',
+    allow: 'Allow', deny: 'Deny', notYou: 'Not you? Switch account',
+    roles: { gm: 'GM', player: 'player', guest: 'guest' },
+    loginErrors: { bad_login: 'Wrong username or password.', session_expired: 'Your session has expired: please sign in again.' },
+    errTitle: 'Invalid authorization request',
+    errHint: 'Go back to Claude and start the connector sign-in again. If the problem persists, tell the Grimoire administrator.',
+    errors: {
+      missing_client_id: 'Missing client_id parameter.',
+      unknown_client: 'Unknown application: this client_id is not (or no longer) registered. Remove the connector in Claude and add it again.',
+      missing_redirect_uri: 'Missing redirect_uri parameter.',
+      bad_redirect_uri: 'This return address (redirect_uri) is not registered for this application.',
+      state_too_long: 'The state parameter is too long.',
+      bad_form: 'Invalid form.',
+      unknown_action: 'Unknown action.',
+    },
+    special: {
+      csrf: { title: 'Sign-in session expired', message: 'The security token of the form is missing, expired or invalid.', hint: 'Start the sign-in again from Claude. If it happens again, check that your browser accepts cookies from this site.' },
+      rate: { title: 'Too many attempts', message: 'Too many sign-in attempts.', hint: 'Wait a minute, then start the sign-in again from Claude.' },
+    },
+  },
+};
+const tr = (lang) => T[lang] || T.fr;
 
 const CSS = `
 :root{color-scheme:light dark;--bg:#efe5cf;--surface:#fbf5e6;--ink:#2a2017;--muted:#6a5843;--brand:#7b3a1c;--brand-ink:#fff8ec;--accent:#9a6b12;
@@ -15,8 +92,11 @@ const CSS = `
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,"Iowan Old Style","Palatino Linotype",Palatino,serif}
 body{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:clamp(12px,4vw,48px)}
 main{width:100%;max-width:34rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(18px,4vw,32px)}
-.brand{display:flex;align-items:center;gap:.6rem;color:var(--muted);font-size:.9rem;letter-spacing:.04em;text-transform:uppercase;margin:0 0 .75rem}
+.top{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .75rem}
+.brand{display:flex;align-items:center;gap:.6rem;color:var(--muted);font-size:.9rem;letter-spacing:.04em;text-transform:uppercase;margin:0}
 .brand svg{width:1.6rem;height:1.6rem;flex:none}
+.lang a{color:var(--muted);font-size:.85rem;text-decoration:underline;text-underline-offset:2px;padding:.25rem .35rem;border-radius:6px}
+.lang a:hover{color:var(--brand)}
 h1{font-size:1.45rem;line-height:1.25;margin:0 0 .75rem}
 h2{font-size:1.05rem;margin:1.25rem 0 .4rem}
 p{margin:.5rem 0}
@@ -46,9 +126,17 @@ footer{margin-top:1.25rem;font-size:.85rem;color:var(--muted)}
 
 const LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5"/><path d="M12 6l1.2 2.6 2.8.3-2.1 1.9.6 2.8L12 12.2 9.5 13.6l.6-2.8L8 8.9l2.8-.3z"/></svg>';
 
-function layout(title, body) {
+/** Lien discret vers la même page dans l'autre langue (GET /authorize avec ui_lang ; le formulaire suivant reçoit un nouveau jeton CSRF). */
+function langSwitch(lang, params) {
+  const t = tr(lang);
+  const q = new URLSearchParams(PARAM_KEYS.filter((k) => k !== 'ui_lang' && params?.[k] != null && params[k] !== '').map((k) => [k, String(params[k])]));
+  q.set('ui_lang', t.other);
+  return `<nav class="lang" aria-label="${t.langNav}"><a href="/authorize?${esc(q.toString())}" lang="${t.other}" hreflang="${t.other}">${t.switchTo}</a></nav>`;
+}
+
+function layout(lang, title, body, params) {
   return `<!doctype html>
-<html lang="fr">
+<html lang="${lang === 'en' ? 'en' : 'fr'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,7 +147,7 @@ function layout(title, body) {
 </head>
 <body>
 <main>
-<p class="brand">${LOGO}<span>Grimoire de la Guilde</span></p>
+<div class="top"><p class="brand">${LOGO}<span>Grimoire de la Guilde</span></p>${params ? langSwitch(lang, params) : ''}</div>
 ${body}
 </main>
 </body>
@@ -72,75 +160,76 @@ function hidden(params, csrf) {
   return fields.join('\n');
 }
 
-function clientBlock(client, redirect) {
-  const where = redirect.loopback
-    ? `une application sur ton ordinateur (<code>${esc(redirect.host)}</code>, par exemple Claude Code)`
-    : `<code>${esc(redirect.host)}</code>`;
+function clientBlock(t, client, redirect) {
+  const where = redirect.loopback ? t.localApp(esc(redirect.host)) : `<code>${esc(redirect.host)}</code>`;
   return `<div class="card"><dl class="kv">
-<dt>Application</dt><dd>${esc(client.name || 'Application sans nom')}</dd>
-<dt>Retour vers</dt><dd>${where}</dd>
+<dt>${t.app}</dt><dd>${esc(client.name || t.noName)}</dd>
+<dt>${t.returnTo}</dt><dd>${where}</dd>
 </dl></div>`;
 }
 
-/** Formulaire de connexion (aucune session). */
-export function loginPage({ params, csrf, client, redirect, error, username }) {
-  const err = error ? `<div class="card error" role="alert"><strong>${esc(error)}</strong></div>` : '';
-  return layout('Connexion', `
-<h1>Connecte-toi pour autoriser Claude</h1>
-<p>Une application demande l’accès à ton Grimoire. Connecte-toi d’abord ; tu verras ensuite exactement ce qu’elle pourra faire avant de décider.</p>
-${clientBlock(client, redirect)}
+/** Formulaire de connexion (aucune session). `error` : clé de T[lang].loginErrors. */
+export function loginPage({ lang = 'fr', params, csrf, client, redirect, error, username }) {
+  const t = tr(lang);
+  const err = error ? `<div class="card error" role="alert"><strong>${esc(t.loginErrors[error] || error)}</strong></div>` : '';
+  return layout(lang, t.loginTitle, `
+<h1>${t.loginH1}</h1>
+<p>${t.loginIntro}</p>
+${clientBlock(t, client, redirect)}
 ${err}
 <form method="post" action="/authorize" autocomplete="on">
 ${hidden(params, csrf)}
 <input type="hidden" name="action" value="login">
-<label for="username">Identifiant</label>
+<label for="username">${t.username}</label>
 <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" value="${esc(username || '')}"${error || !username ? ' autofocus' : ''}>
-<label for="password">Mot de passe</label>
+<label for="password">${t.password}</label>
 <input type="password" id="password" name="password" autocomplete="current-password" required maxlength="200">
-<div class="actions"><button type="submit" class="primary">Se connecter</button></div>
+<div class="actions"><button type="submit" class="primary">${t.signIn}</button></div>
 </form>
-<footer>Ton mot de passe reste sur ce serveur : Claude ne le voit jamais.</footer>`);
+<footer>${t.pwNote}</footer>`, params);
 }
 
-const ROLE_FR = { gm: 'MJ', player: 'joueur', guest: 'invité' };
-
 /** Écran de consentement. */
-export function consentPage({ params, csrf, client, redirect, user, campaigns }) {
+export function consentPage({ lang = 'fr', params, csrf, client, redirect, user, campaigns }) {
+  const t = tr(lang);
   const camps = campaigns.length
-    ? `<ul>${campaigns.map((c) => `<li>${esc(c.name)} <span class="muted">(${esc(ROLE_FR[c.role] || c.role)})</span></li>`).join('')}</ul>`
-    : '<p class="muted">Tu ne fais encore partie d’aucune campagne.</p>';
-  const isGuestOnly = campaigns.length > 0 && campaigns.every((c) => c.role === 'guest');
-  const loopWarn = redirect.loopback
-    ? `<div class="card warn" role="note"><strong>Attention :</strong> le retour se fait vers une adresse locale de ton ordinateur. N’autorise que si c’est toi qui viens de lancer la connexion (par exemple depuis Claude Code).</div>`
-    : '';
-  return layout('Autoriser Claude', `
-<h1>Autoriser «&nbsp;${esc(client.name || 'cette application')}&nbsp;» à accéder à ton Grimoire&nbsp;?</h1>
-${clientBlock(client, redirect)}
+    ? `<ul>${campaigns.map((c) => `<li>${esc(c.name)} <span class="muted">(${esc(t.roles[c.role] || c.role)})</span></li>`).join('')}</ul>`
+    : `<p class="muted">${t.noCampaign}</p>`;
+  const guestOnly = campaigns.length > 0 && campaigns.every((c) => c.role === 'guest');
+  const loopWarn = redirect.loopback ? `<div class="card warn" role="note">${t.loopWarn}</div>` : '';
+  return layout(lang, t.consentTitle, `
+<h1>${t.consentH1(esc(client.name || t.thisApp))}</h1>
+${clientBlock(t, client, redirect)}
 ${loopWarn}
-<p>Connecté en tant que <strong>${esc(user.displayName)}</strong> <span class="muted">(${esc(user.username)})</span>.</p>
-<h2>Ce que Claude pourra faire</h2>
+<p>${t.signedInAs(esc(user.displayName), esc(user.username))}</p>
+<h2>${t.canDo}</h2>
 <ul>
-<li><strong>Lire ce que tu peux lire</strong> : tes notes privées, ce qui est partagé avec toi, la base commune${campaigns.some((c) => c.role === 'gm') ? ', l’antre du MJ de tes campagnes' : ''}, tes personnages et la référence SRD.</li>
-<li><strong>Écrire en ton nom</strong>${isGuestOnly ? ' (aucune écriture possible : tu es invité)' : ''} : créer ou modifier des notes, les publier si tu le lui demandes, commenter, lancer des dés et appliquer des actions de jeu à tes personnages.</li>
-<li><strong>Jamais plus que tes droits</strong> : Claude ne voit pas les notes privées des autres joueurs ni ce que le MJ garde pour lui.</li>
+<li>${t.read(campaigns.some((c) => c.role === 'gm'))}</li>
+<li>${t.write(guestOnly)}</li>
+<li>${t.never}</li>
 </ul>
-<h2>Campagnes concernées</h2>
+<h2>${t.campaigns}</h2>
 ${camps}
-<p class="muted">Tu peux retirer cet accès à tout moment depuis le Grimoire (Réglages, Connecteur Claude) ou depuis Claude.</p>
+<p class="muted">${t.revoke}</p>
 <form method="post" action="/authorize">
 ${hidden(params, csrf)}
 <div class="actions">
-<button type="submit" name="action" value="allow" class="primary">Autoriser</button>
-<button type="submit" name="action" value="deny" class="secondary">Refuser</button>
+<button type="submit" name="action" value="allow" class="primary">${t.allow}</button>
+<button type="submit" name="action" value="deny" class="secondary">${t.deny}</button>
 </div>
-<p><button type="submit" name="action" value="switch" class="link">Ce n’est pas toi&nbsp;? Changer de compte</button></p>
-</form>`);
+<p><button type="submit" name="action" value="switch" class="link">${t.notYou}</button></p>
+</form>`, params);
 }
 
-/** Erreur affichée sans redirection (demande invalide avant validation de l'adresse de retour, ou session expirée). */
-export function errorPage({ title = 'Demande d’autorisation invalide', message, hint }) {
-  return layout(title, `
-<h1>${esc(title)}</h1>
-<div class="card error" role="alert"><strong>${esc(message)}</strong></div>
-<p class="muted">${esc(hint || 'Retourne dans Claude et relance la connexion du connecteur. Si le problème persiste, préviens l’administrateur du Grimoire.')}</p>`);
+/**
+ * Erreur affichée sans redirection. `kind` : clé de T[lang].errors (demande invalide) ou de T[lang].special (csrf, rate).
+ * `params` (facultatif) : paramètres de la demande, pour le lien de bascule de langue.
+ */
+export function errorPage({ lang = 'fr', kind, params }) {
+  const t = tr(lang);
+  const s = t.special[kind] || { title: t.errTitle, message: t.errors[kind] || t.errors.bad_form, hint: t.errHint };
+  return layout(lang, s.title, `
+<h1>${esc(s.title)}</h1>
+<div class="card error" role="alert"><strong>${esc(s.message)}</strong></div>
+<p class="muted">${esc(s.hint)}</p>`, params);
 }

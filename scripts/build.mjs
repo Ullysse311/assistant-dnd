@@ -15,7 +15,8 @@ import * as esbuild from 'esbuild';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
 const SRC = path.join(WEB, 'src');
-const DIST = path.join(WEB, 'dist');
+// GDG_DIST : dossier de sortie (par défaut web/dist) — permet à plusieurs développeurs d'assembler en parallèle
+const DIST = process.env.GDG_DIST ? path.resolve(process.env.GDG_DIST) : path.join(WEB, 'dist');
 const DATA = path.join(WEB, 'data');
 const SRD_SRC = process.env.SRD_SRC || '/home/claude/tobinhq/data';
 const WATCH = process.argv.includes('--watch');
@@ -57,11 +58,18 @@ function genI18nParts() {
   return files.length;
 }
 
-/** CSS : base.css d'abord, puis chaque thème (ordre alphabétique). */
+/** CSS : base.css d'abord, puis les styles des écrans (src/styles/*.css), puis chaque thème (ordre alphabétique). */
 async function buildCss() {
   const dir = path.join(SRC, 'themes');
+  const sdir = path.join(SRC, 'styles');
+  fs.mkdirSync(sdir, { recursive: true });
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.css') && f !== 'base.css').sort();
-  const parts = ['base.css', ...files].map((f) => `/* ${f} */\n` + fs.readFileSync(path.join(dir, f), 'utf8'));
+  const styles = fs.readdirSync(sdir).filter((f) => f.endsWith('.css') && !f.startsWith('_')).sort();
+  const parts = [
+    `/* base.css */\n${fs.readFileSync(path.join(dir, 'base.css'), 'utf8')}`,
+    ...styles.map((f) => `/* styles/${f} */\n` + fs.readFileSync(path.join(sdir, f), 'utf8')),
+    ...files.map((f) => `/* ${f} */\n` + fs.readFileSync(path.join(dir, f), 'utf8')),
+  ];
   const css = parts.join('\n');
   const out = DEV ? css : (await esbuild.transform(css, { loader: 'css', minify: true, target: ['chrome100', 'safari15.4', 'firefox110'] })).code;
   fs.mkdirSync(DIST, { recursive: true });

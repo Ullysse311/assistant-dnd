@@ -9,6 +9,7 @@ import { checkLogin } from '../services/users.js';
 import { listCampaigns } from '../services/campaigns.js';
 import { parseJson } from '../db/index.js';
 import * as pages from './pages.js';
+import { fromAcceptLanguage, normLang, LANGS } from './i18n.js';
 
 export const SCOPES = ['grimoire', 'offline_access'];
 export const ACCESS_TTL = 3600; // 1 h
@@ -193,25 +194,32 @@ function readParams(src) {
   let dup = false;
   for (const k of pages.PARAM_KEYS) {
     const v = src?.[k];
+    if (k === 'ui_lang') { if (LANGS.includes(v)) p.ui_lang = v; continue; } // bascule FR/EN : valeur inconnue ignorée
     if (Array.isArray(v)) dup = true;
     else if (v != null) p[k] = String(v);
   }
   return { p, dup };
+}
+/** Langue des pages : bascule explicite (ui_lang), sinon langue du compte connecté, sinon Accept-Language. */
+function pageLang(req, p, user) {
+  if (p && LANGS.includes(p.ui_lang)) return p.ui_lang;
+  if (user) return normLang(user.lang);
+  return fromAcceptLanguage(req.get('accept-language'));
 }
 /**
  * Renvoie { fatal } (afficher une page : on ne redirige JAMAIS vers une adresse non validée),
  * { redirectError } (adresse validée : erreur renvoyée au client) ou { client, redirectUri, scope, resource }.
  */
 function validateAuthorize(ctx, { p, dup }) {
-  if (!p.client_id) return { fatal: 'Paramètre client_id manquant.' };
+  if (!p.client_id) return { fatal: 'missing_client_id' };
   const client = getClient(ctx, p.client_id);
-  if (!client) return { fatal: 'Application inconnue : ce client_id n’est pas (ou plus) enregistré. Retire puis ajoute à nouveau le connecteur dans Claude.' };
-  if (!p.redirect_uri) return { fatal: 'Paramètre redirect_uri manquant.' };
-  if (!redirectMatches(client.redirect_uris, p.redirect_uri) || !isAllowedRedirect(ctx, p.redirect_uri)) return { fatal: 'Adresse de retour (redirect_uri) non enregistrée pour cette application.' };
+  if (!client) return { fatal: 'unknown_client' };
+  if (!p.redirect_uri) return { fatal: 'missing_redirect_uri' };
+  if (!redirectMatches(client.redirect_uris, p.redirect_uri) || !isAllowedRedirect(ctx, p.redirect_uri)) return { fatal: 'bad_redirect_uri' };
   const redirectUri = p.redirect_uri;
   const err = (error, error_description) => ({ redirectError: { error, error_description }, redirectUri, client });
   if (dup) return err('invalid_request', 'Duplicate parameter');
-  if (p.state && p.state.length > 2048) return { fatal: 'Paramètre state trop long.' };
+  if (p.state && p.state.length > 2048) return { fatal: 'state_too_long' };
   if (p.response_type !== 'code') return err('unsupported_response_type', 'Only response_type=code is supported');
   if (!p.code_challenge) return err('invalid_request', 'PKCE code_challenge is required');
   if (p.code_challenge_method !== 'S256') return err('invalid_request', 'code_challenge_method must be S256');
@@ -331,54 +339,59 @@ export function mountOAuth(app, ctx) {
   });
 
   // --- autorisation : page de connexion + consentement servie par le serveur ---
+  // le contenu dépend de la langue du navigateur et de la session
+  const htmlHeaders = (res) => res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache', Vary: 'Accept-Language, Cookie' });
   app.get('/authorize', (req, res) => {
-    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    htmlHeaders(res);
     const rp = readParams(req.query);
     const v = validateAuthorize(ctx, rp);
-    if (v.fatal) return res.status(400).type('html').send(pages.errorPage({ message: v.fatal }));
+    const user = userFromRequest(ctx, req);
+    const lang = pageLang(req, rp.p, user);
+    if (v.fatal) return res.status(400).type('html').send(pages.errorPage({ lang, kind: v.fatal, params: rp.p }));
     if (v.redirectError) return res.redirect(302, withParams(v.redirectUri, { ...v.redirectError, state: rp.p.state }));
     const nonce = ensureNonce(ctx, req, res);
-    const user = userFromRequest(ctx, req);
-    const common = { params: rp.p, client: v.client, redirect: redirectInfo(v.redirectUri) };
+    const common = { lang, params: rp.p, client: v.client, redirect: redirectInfo(v.redirectUri) };
     if (!user) return res.type('html').send(pages.loginPage({ ...common, csrf: signCsrf(ctx, 'login', nonce, '', rp.p) }));
     res.type('html').send(pages.consentPage({ ...common, csrf: signCsrf(ctx, 'consent', nonce, user.id, rp.p), user, campaigns: listCampaigns(ctx, user) }));
   });
 
   const loginLimit = rateLimit({ windowMs: 60_000, limit: C.loginRateLimit ?? 10, standardHeaders: 'draft-8', legacyHeaders: false,
     skip: (req) => req.body?.action !== 'login',
-    handler: (_req, res) => res.status(429).type('html').send(pages.errorPage({ title: 'Trop de tentatives', message: 'Trop de tentatives de connexion.', hint: 'Patiente une minute puis relance la connexion depuis Claude.' })) });
+    handler: (req, res) => { const rp = readParams(req.body); res.status(429).type('html').send(pages.errorPage({ lang: pageLang(req, rp.p, null), kind: 'rate', params: rp.p })); } });
 
-  app.post('/authorize', urlencoded, (err, _req, res, next) => {
+  app.post('/authorize', urlencoded, (err, req, res, next) => {
     if (!err) return next();
-    res.status(400).type('html').send(pages.errorPage({ message: 'Formulaire invalide.' }));
+    htmlHeaders(res);
+    res.status(400).type('html').send(pages.errorPage({ lang: fromAcceptLanguage(req.get('accept-language')), kind: 'bad_form' }));
   }, loginLimit, (req, res) => {
-    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    htmlHeaders(res);
     const b = req.body || {};
     const rp = readParams(b);
     const v = validateAuthorize(ctx, rp);
-    if (v.fatal) return res.status(400).type('html').send(pages.errorPage({ message: v.fatal }));
-    if (v.redirectError) return res.redirect(302, withParams(v.redirectUri, { ...v.redirectError, state: rp.p.state }));
     const p = rp.p;
+    const sessionUser = userFromRequest(ctx, req);
+    const lang = pageLang(req, p, sessionUser);
+    if (v.fatal) return res.status(400).type('html').send(pages.errorPage({ lang, kind: v.fatal, params: p }));
+    if (v.redirectError) return res.redirect(302, withParams(v.redirectUri, { ...v.redirectError, state: p.state }));
     const nonce = req.cookies?.[NONCE_COOKIE];
-    const forbidden = () => res.status(403).type('html').send(pages.errorPage({ title: 'Session de connexion expirée',
-      message: 'Le jeton de sécurité du formulaire est absent, expiré ou invalide.',
-      hint: 'Relance la connexion depuis Claude. Si cela se reproduit, vérifie que ton navigateur accepte les cookies de ce site.' }));
-    const common = { params: p, client: v.client, redirect: redirectInfo(v.redirectUri) };
+    const forbidden = () => res.status(403).type('html').send(pages.errorPage({ lang, kind: 'csrf', params: p }));
+    // la page de connexion suit la bascule ou le navigateur (pas de compte connecté à ce stade)
+    const loginCommon = { lang: pageLang(req, p, null), params: p, client: v.client, redirect: redirectInfo(v.redirectUri) };
 
     if (b.action === 'login') {
       if (!verifyCsrf(ctx, 'login', nonce, '', p, b.csrf)) return forbidden();
       let u;
       try { u = checkLogin(ctx, b.username, b.password); } catch {
-        return res.status(401).type('html').send(pages.loginPage({ ...common, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'Identifiant ou mot de passe incorrect.', username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
+        return res.status(401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'bad_login', username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
       }
       setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
       return res.redirect(303, authorizeUrl(p));
     }
 
-    const user = userFromRequest(ctx, req);
+    const user = sessionUser;
     if (!user) {
       if (!nonce) return forbidden();
-      return res.status(401).type('html').send(pages.loginPage({ ...common, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'Ta session a expiré : reconnecte-toi.' }));
+      return res.status(401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'session_expired' }));
     }
     if (!verifyCsrf(ctx, 'consent', nonce, user.id, p, b.csrf)) return forbidden();
     if (b.action === 'switch') {
@@ -387,7 +400,7 @@ export function mountOAuth(app, ctx) {
       return res.redirect(303, authorizeUrl(p));
     }
     if (b.action === 'deny') return res.redirect(302, withParams(v.redirectUri, { error: 'access_denied', error_description: 'The user denied the request', state: p.state }));
-    if (b.action !== 'allow') return res.status(400).type('html').send(pages.errorPage({ message: 'Action inconnue.' }));
+    if (b.action !== 'allow') return res.status(400).type('html').send(pages.errorPage({ lang, kind: 'unknown_action', params: p }));
     const code = newToken(32);
     const t = now();
     ctx.db.prepare('INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, scope, resource, expires_at, family, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')

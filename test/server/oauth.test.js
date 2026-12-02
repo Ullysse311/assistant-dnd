@@ -3,8 +3,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, party } from './helpers.js';
 import { sha256, addSeconds, now } from '../../server/lib/ids.js';
+import { fromAcceptLanguage } from '../../server/mcp/i18n.js';
 import {
-  CLAUDE_CB, pkce, browser, hiddenFields, postJson, postForm, registerClient, authorizePath, authorize, exchange, refreshTokens, connectAs,
+  CLAUDE_CB, PASSWORD, pkce, browser, hiddenFields, postJson, postForm, registerClient, authorizePath, authorize, exchange, refreshTokens, connectAs,
+  pageText, frenchLeaks,
 } from './mcp-helpers.js';
 
 let srv, P;
@@ -508,4 +510,140 @@ test('les points OAuth ne passent pas par le garde CSRF de l’API et répondent
   const r = await fetch(`${srv.base}/token`, { method: 'OPTIONS' });
   assert.equal(r.status, 204);
   assert.equal(r.headers.get('access-control-allow-origin'), '*');
+});
+
+// ------------------------------------------------------------ version anglaise des pages
+
+/** Nouveau joueur de la campagne de test, avec la langue de compte voulue. */
+async function joinWithLang(name, lang) {
+  const inv = (await P.gm.post(`/api/campaigns/${P.cid}/invites`, { role: 'player' })).body;
+  const c = srv.client();
+  const r = await c.post(`/api/invites/${inv.token}/accept`, { username: name, password: PASSWORD, displayName: name[0].toUpperCase() + name.slice(1), lang });
+  assert.equal(r.status, 201, r.text);
+  return c;
+}
+const firstLangLink = (html) => /<nav class="lang"[^>]*><a href="([^"]+)"/.exec(html)?.[1].replace(/&amp;/g, '&');
+
+test('langue des pages : Accept-Language (français s’il est préféré ou absent, anglais sinon)', () => {
+  assert.equal(fromAcceptLanguage(undefined), 'fr');
+  assert.equal(fromAcceptLanguage(''), 'fr');
+  assert.equal(fromAcceptLanguage('*'), 'fr');
+  assert.equal(fromAcceptLanguage('fr-FR,fr;q=0.9,en;q=0.8'), 'fr');
+  assert.equal(fromAcceptLanguage('fr-CA'), 'fr');
+  assert.equal(fromAcceptLanguage('en-GB,en;q=0.9,fr;q=0.8'), 'en');
+  assert.equal(fromAcceptLanguage('de-DE,de;q=0.9'), 'en');
+  assert.equal(fromAcceptLanguage('en;q=0.5, fr;q=0.9'), 'fr', 'ordre des préférences (q)');
+  assert.equal(fromAcceptLanguage('fr;q=0, en'), 'en');
+});
+
+test('parcours OAuth complet en anglais (Accept-Language: en-GB) : aucun mot français sur les pages', async () => {
+  await joinWithLang('alice', 'en');
+  const H = { 'accept-language': 'en-GB,en;q=0.9' };
+  const allow = ['Mages de Toulouse', 'Alice', 'alice'];
+  const check = (r, what) => {
+    assert.match(r.text, /<html lang="en">/, what);
+    assert.deepEqual(frenchLeaks(pageText(r.text), allow), [], `texte français : ${what}`);
+  };
+  const client = await registerClient(srv.base, { client_name: 'Claude' });
+  const p = pkce();
+  const b = browser(srv.base);
+  // erreur avant validation de l'adresse de retour
+  const bad = await b.go(authorizePath({ clientId: 'unknown', challenge: p.challenge }), { headers: H });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.location, null);
+  check(bad, 'page d’erreur');
+  assert.match(bad.text, /Invalid authorization request/);
+  // connexion
+  let r = await b.go(authorizePath({ clientId: client.client_id, challenge: p.challenge }), { headers: H });
+  check(r, 'connexion');
+  assert.match(r.text, /Sign in to authorize Claude/);
+  assert.match(r.text, /<label for="username">Username<\/label>/);
+  assert.match(r.text, /hreflang="fr">Français<\/a>/, 'lien de bascule vers le français');
+  assert.match(r.headers.get('vary'), /Accept-Language/);
+  const wrong = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(r.text), action: 'login', username: 'alice', password: 'wrong-password' }, headers: H });
+  assert.equal(wrong.status, 401);
+  check(wrong, 'mauvais mot de passe');
+  assert.match(wrong.text, /Wrong username or password/);
+  const { csrf: _c, ...noCsrf } = hiddenFields(wrong.text);
+  const forb = await b.go('/authorize', { method: 'POST', form: { ...noCsrf, action: 'login', username: 'alice', password: PASSWORD }, headers: H });
+  assert.equal(forb.status, 403);
+  check(forb, 'jeton CSRF');
+  assert.match(forb.text, /Sign-in session expired/);
+  r = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(wrong.text), action: 'login', username: 'alice', password: PASSWORD }, headers: H });
+  assert.equal(r.status, 303);
+  r = await b.go(r.location, { headers: H });
+  // consentement
+  check(r, 'consentement');
+  assert.match(r.text, /Allow "Claude" to access your Grimoire\?/);
+  assert.match(r.text, /Read what you can read/);
+  assert.match(r.text, /Write on your behalf/);
+  assert.match(r.text, /<code>claude\.ai<\/code>/);
+  assert.match(r.text, /\(player\)/);
+  const done = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(r.text), action: 'allow' }, headers: H });
+  assert.equal(done.status, 302);
+  const loc = new URL(done.location);
+  assert.equal(`${loc.origin}${loc.pathname}`, CLAUDE_CB);
+  const t = await exchange(srv, { client, code: loc.searchParams.get('code'), verifier: p.verifier, redirectUri: CLAUDE_CB });
+  assert.equal(t.status, 200, t.text);
+  // boucle locale (Claude Code) : avertissement en anglais
+  const cc = await registerClient(srv.base, { client_name: 'Claude Code', redirect_uris: ['http://localhost:3118/callback'] });
+  const lp = await b.go(authorizePath({ clientId: cc.client_id, redirectUri: 'http://localhost:4000/callback', challenge: p.challenge }), { headers: H });
+  check(lp, 'consentement boucle locale');
+  assert.match(lp.text, /local address on your computer/);
+  // la langue du compte prime : même sans Accept-Language, Alice voit l'anglais une fois connectée
+  const noHeader = await b.go(authorizePath({ clientId: client.client_id, challenge: p.challenge }));
+  check(noHeader, 'consentement sans en-tête');
+  // refus en anglais aussi
+  const deny = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(noHeader.text), action: 'deny' } });
+  assert.equal(new URL(deny.location).searchParams.get('error'), 'access_denied');
+});
+
+test('bascule FR/EN : la langue du compte prime sur le navigateur ; ui_lang conservé et couvert par le jeton CSRF', async () => {
+  const client = await registerClient(srv.base);
+  const p = pkce();
+  const H = { 'accept-language': 'en-US,en;q=0.9' };
+  const b = browser(srv.base);
+  let r = await b.go(authorizePath({ clientId: client.client_id, challenge: p.challenge }), { headers: H });
+  assert.match(r.text, /<html lang="en">/, 'pas de session : langue du navigateur');
+  r = await b.go('/authorize', { method: 'POST', form: { ...hiddenFields(r.text), action: 'login', username: 'julien', password: PASSWORD }, headers: H });
+  r = await b.go(r.location, { headers: H });
+  assert.match(r.text, /<html lang="fr">/, 'Julien a choisi le français dans son compte');
+  assert.match(r.text, />Autoriser</);
+  // lien de bascule vers l'anglais
+  const href = firstLangLink(r.text);
+  assert.match(href, /ui_lang=en/);
+  const en = await b.go(href, { headers: H });
+  assert.match(en.text, /<html lang="en">/);
+  assert.deepEqual(frenchLeaks(pageText(en.text), ['Mages de Toulouse', 'Julien', 'julien']), []);
+  assert.match(en.text, /hreflang="fr">Français/);
+  const f = hiddenFields(en.text);
+  assert.equal(f.ui_lang, 'en', 'ui_lang conservé dans le formulaire');
+  // ui_lang modifié ou retiré : le jeton ne correspond plus
+  assert.equal((await b.go('/authorize', { method: 'POST', form: { ...f, ui_lang: 'fr', action: 'allow' }, headers: H })).status, 403);
+  const { ui_lang: _u, ...noLang } = f;
+  assert.equal((await b.go('/authorize', { method: 'POST', form: { ...noLang, action: 'allow' }, headers: H })).status, 403);
+  // valeur inconnue : ignorée
+  const odd = await b.go(authorizePath({ clientId: client.client_id, challenge: p.challenge, extra: { ui_lang: 'de' } }), { headers: H });
+  assert.match(odd.text, /<html lang="fr">/);
+  assert.equal(hiddenFields(odd.text).ui_lang, undefined);
+  // le formulaire intact fonctionne ; ui_lang ne part pas vers le client
+  const ok = await b.go('/authorize', { method: 'POST', form: { ...f, action: 'allow' }, headers: H });
+  assert.equal(ok.status, 302);
+  const loc = new URL(ok.location);
+  assert.ok(loc.searchParams.get('code'));
+  assert.equal(loc.searchParams.get('ui_lang'), null);
+  // ui_lang conservé à travers la connexion (303) : page de consentement en anglais pour un compte français
+  const b2 = browser(srv.base);
+  let x = await b2.go(authorizePath({ clientId: client.client_id, challenge: p.challenge, extra: { ui_lang: 'en' } }));
+  assert.match(x.text, /<html lang="en">/);
+  x = await b2.go('/authorize', { method: 'POST', form: { ...hiddenFields(x.text), action: 'login', username: 'julien', password: PASSWORD } });
+  assert.equal(x.status, 303);
+  assert.match(x.location, /ui_lang=en/);
+  x = await b2.go(x.location);
+  assert.match(x.text, /<html lang="en">/);
+  assert.match(x.text, /Allow "Claude" to access your Grimoire\?/);
+  // et la bascule inverse depuis une page anglaise
+  const back = await b2.go(firstLangLink(x.text));
+  assert.match(back.text, /<html lang="fr">/);
+  assert.equal(hiddenFields(back.text).ui_lang, 'fr');
 });

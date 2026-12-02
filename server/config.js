@@ -40,6 +40,7 @@ export function loadConfig(env = process.env) {
     extraRedirectUris: String(env.OAUTH_EXTRA_REDIRECT_URIS || '').split(',').map((x) => x.trim()).filter(Boolean),
     root: ROOT,
     webDir: path.join(ROOT, 'web'),
+    webDist: env.WEB_DIST ? path.resolve(env.WEB_DIST) : path.join(ROOT, 'web', 'dist'),
     srdDir: env.SRD_DIR || path.join(ROOT, 'web', 'data'),
     dbFile: env.DB_FILE || path.join(dataDir, 'grimoire.db'),
   };

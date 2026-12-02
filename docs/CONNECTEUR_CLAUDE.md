@@ -4,6 +4,8 @@ Le connecteur permet à chaque joueur de brancher **son** Claude (claude.ai sur 
 
 Techniquement, c'est un serveur MCP distant (Model Context Protocol, transport « Streamable HTTP ») protégé par un serveur d'autorisation OAuth 2.1 intégré au Grimoire. Chaque joueur se connecte avec son propre identifiant et son propre mot de passe du Grimoire.
 
+> *English version: [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md).*
+
 > **Adresse à saisir dans Claude** : `https://<adresse-du-grimoire>/mcp`
 > (par exemple `https://grimoire.example.fr/mcp`). Elle est aussi affichée dans le Grimoire, page **Réglages → Connecteur Claude**.
 
@@ -31,7 +33,7 @@ Les libellés ci-dessous sont ceux de l'interface anglaise de Claude ; ils peuve
 5. **Authentication** : choisis **Sign in now** (ou **Sign in when needed**).
 6. **OAuth client** : laisse le choix par défaut ou choisis **Register automatically** (enregistrement automatique). Le Grimoire accepte l'enregistrement automatique des clients (DCR) ; il ne publie pas de « Client ID Metadata Document », donc Claude se rabat automatiquement sur l'enregistrement. **Ne choisis pas** « Use your own OAuth client » et ne remplis ni Client ID ni Client Secret. Si ta boîte de dialogue n'a qu'un écran avec des **Advanced settings**, laisse ces champs vides.
 7. Pas d'en-tête (**Request headers**) à ajouter. Clique sur **Add**.
-8. Une page du Grimoire s'ouvre :
+8. Une page du Grimoire s'ouvre, dans la langue de ton compte (avant connexion : celle de ton navigateur) ; le petit lien **English** / **Français** en haut à droite change de langue :
    - connecte-toi avec ton **identifiant et ton mot de passe du Grimoire** (si tu es déjà connecté dans ce navigateur, cette étape est sautée) ;
    - vérifie l'écran d'autorisation : nom de l'application, **adresse de retour `claude.ai`**, ce que Claude pourra faire, tes campagnes ;
    - clique sur **Autoriser**. Tu reviens dans Claude, le connecteur est prêt.
@@ -92,7 +94,9 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `recent_activity` | l'activité récente de la campagne que tu peux voir | non |
 | `session_recap_context` | rassembler la matière d'un résumé de séance (lecture seule) | non |
 
-Deux modèles de demande (« prompts ») sont aussi proposés : **Résumé de session** et **Préparer mon tour**.
+Deux modèles de demande (« prompts ») sont aussi proposés : **Résumé de séance** et **Préparer mon tour**.
+
+**Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
 
 Exemples de demandes :
 
@@ -120,7 +124,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 - **Dans le Grimoire** : **Réglages → Connecteur Claude** liste les applications autorisées (nom, date, dernière utilisation, active ou non). **Révoquer** coupe l'accès immédiatement (tous les jetons de cette application pour ton compte).
 - **Dans Claude** : **Customize → Connectors**, puis **Disconnect** ou **Remove** sur le connecteur (Owners Team/Enterprise : **Organization settings → Connectors** pour le retirer de l'organisation).
 - **Dans Claude Code** : `claude mcp logout grimoire` (révoque le jeton côté Grimoire), puis `claude mcp remove grimoire`. `remove` seul efface les jetons de ton ordinateur mais ne les révoque pas sur le serveur.
-- Changer ton mot de passe du Grimoire **ne déconnecte pas** Claude : révoque aussi l'application depuis la page Connecteur Claude.
+- Changer ton mot de passe du Grimoire **déconnecte aussi Claude** (tous tes jetons sont révoqués) : il faudra reconnecter le connecteur.
 - Si l'administrateur désactive ton compte, tous tes jetons sont refusés immédiatement.
 
 ## 6. Dépannage
@@ -134,6 +138,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | « Identifiant ou mot de passe incorrect » / « Trop de tentatives » | Vérifie tes identifiants du Grimoire ; après trop d'essais, patiente une minute. |
 | Claude dit que tu n'es membre d'aucune campagne | Demande une invitation au MJ, puis réessaie (pas besoin de reconnecter). |
 | Claude demande de se reconnecter | Jeton de renouvellement expiré (60 jours sans usage), révoqué, ou réutilisé : reconnecte le connecteur. |
+| Pages ou réponses dans la mauvaise langue | Les pages suivent la langue de ton compte une fois connecté (avant : celle du navigateur) ; utilise le lien **English** / **Français**. Les réponses des outils suivent **Réglages → Langue** dans le Grimoire. |
 | Claude Code : le navigateur ne s'ouvre pas | Copie l'adresse affichée dans ton navigateur ; à distance, `claude mcp login grimoire --no-browser`. |
 | Claude ne trouve pas une entrée | Elle est peut-être privée à quelqu'un d'autre, dans une autre campagne (précise laquelle), ou à la corbeille. |
 
@@ -154,7 +159,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | `GET /.well-known/oauth-protected-resource` (et `…/mcp`) | métadonnées de la ressource (RFC 9728) |
 | `GET /.well-known/oauth-authorization-server` (et `/.well-known/openid-configuration`) | métadonnées du serveur d'autorisation (RFC 8414) |
 | `POST /register` | enregistrement dynamique des clients (RFC 7591, JSON) |
-| `GET/POST /authorize` | page de connexion et de consentement (PKCE S256 obligatoire) |
+| `GET/POST /authorize` | page de connexion et de consentement (PKCE S256 obligatoire), en français ou en anglais (bascule `ui_lang`, puis langue du compte, puis `Accept-Language`) |
 | `POST /token` | échange du code et renouvellement (form-urlencoded ou JSON) |
 | `POST /revoke` | révocation (RFC 7009) |
 | `GET /api/me/connector`, `DELETE /api/me/connector/:clientId` | page « Connecteur Claude » du joueur |

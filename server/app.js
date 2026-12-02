@@ -97,7 +97,7 @@ export async function createApp(ctx) {
   // Client web (fichiers statiques). Les sources (web/src) ne sont pas servies.
   const web = ctx.config.webDir;
   app.use((req, res, next) => (req.path.startsWith('/src/') ? res.status(404).end() : next()));
-  app.use('/dist', express.static(path.join(web, 'dist'), { maxAge: '1h' }));
+  app.use('/dist', express.static(ctx.config.webDist, { maxAge: '1h' }));
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: '1d' }));
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
   app.use(errorHandler(ctx));
