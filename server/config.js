@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,6 +19,19 @@ export function loadConfig(env = process.env) {
     if (fs.existsSync(secretFile)) secret = fs.readFileSync(secretFile, 'utf8').trim();
     else { secret = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(secretFile, secret, { mode: 0o600 }); }
   }
+  // clés VAPID (notifications push) : fournies, sinon créées une fois et conservées dans DATA_DIR/vapid.json
+  let vapidPublic = env.VAPID_PUBLIC_KEY || '', vapidPrivate = env.VAPID_PRIVATE_KEY || '';
+  if (!vapidPublic || !vapidPrivate) {
+    const vf = path.join(dataDir, 'vapid.json');
+    try {
+      if (fs.existsSync(vf)) ({ publicKey: vapidPublic, privateKey: vapidPrivate } = JSON.parse(fs.readFileSync(vf, 'utf8')));
+      else if (env.VAPID_AUTO !== '0') {
+        const keys = createRequire(import.meta.url)('web-push').generateVAPIDKeys();
+        fs.writeFileSync(vf, JSON.stringify(keys), { mode: 0o600 });
+        ({ publicKey: vapidPublic, privateKey: vapidPrivate } = keys);
+      }
+    } catch { vapidPublic = ''; vapidPrivate = ''; }
+  }
   const baseUrl = (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
   return {
     port: Number(env.PORT || 3000),
@@ -30,8 +44,8 @@ export function loadConfig(env = process.env) {
     anthropicKey: env.ANTHROPIC_API_KEY || '',
     aiModel: env.AI_MODEL || 'claude-sonnet-5-5',
     aiModelFast: env.AI_MODEL_FAST || 'claude-haiku-5-5',
-    vapidPublic: env.VAPID_PUBLIC_KEY || '',
-    vapidPrivate: env.VAPID_PRIVATE_KEY || '',
+    vapidPublic,
+    vapidPrivate,
     vapidSubject: env.VAPID_SUBJECT || 'mailto:admin@example.com',
     trustProxy: env.TRUST_PROXY ?? '1',
     logLevel: env.LOG_LEVEL || 'info',

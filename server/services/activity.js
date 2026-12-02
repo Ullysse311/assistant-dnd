@@ -33,6 +33,8 @@ export function listActivity(ctx, actor, { limit = 50, before } = {}) {
       const level = actor.isGm ? charShareGm : charShareGroup;
       if (level !== 'full') detail = r.verb === 'character_action' ? null : detail && detail.status ? { status: detail.status } : null;
     }
+    // libellé dans la langue du lecteur quand l'action a été rédigée dans les deux langues
+    if (detail?.i18n) { const v = detail.i18n[actor.user?.lang === 'en' ? 'en' : 'fr']; const { i18n: _i, ...rest } = detail; detail = v ? { ...rest, ...v } : rest; }
     return { ...r, detail };
   });
 }

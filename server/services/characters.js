@@ -1,4 +1,5 @@
 // Personnages : fiches, actions de jeu appliquées côté serveur avec le moteur partagé, annulation, partage
+import { randomInt } from 'node:crypto';
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, oneOf, obj } from '../lib/validate.js';
@@ -70,11 +71,13 @@ export async function create(ctx, actor, input) {
 }
 
 /** Remplace la fiche (édition libre) avec contrôle de version. */
-export function updateSheet(ctx, actor, id, sheet, { ifVersion, label = 'Fiche modifiée' } = {}) {
+const LABEL_EN = { 'Fiche modifiée': 'Sheet edited', modification: 'change' };
+export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });
   const next = obj(sheet, { name: 'fiche', optional: false, maxBytes: 400000 });
-  save(ctx, actor, row, next, { q: label, d: '' });
+  const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
+  save(ctx, actor, row, next, { q, d: '', i18n: label ? undefined : { fr: { q: 'Fiche modifiée' }, en: { q: 'Sheet edited' } } });
   return get(ctx, actor, id);
 }
 /** Réglages hors fiche : nom, statut, partage, thème. */
@@ -105,10 +108,23 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (!(R.isAction ? R.isAction(action) : R.ACTIONS && Object.prototype.hasOwnProperty.call(R.ACTIONS, action))) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
   let res;
-  try { res = R.apply(parseJson(row.sheet), action, args || {}, { lang: actor.user?.lang === 'en' ? 'en' : 'fr' }); } catch (e) {
+  const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
+  const at = new Date().toISOString();
+  // les dés tirés sont mémorisés pour rédiger la même action dans l'autre langue (fil d'activité bilingue)
+  const draws = [];
+  const rng = (n) => { const r = 1 + randomInt(Math.max(1, n)); draws.push(r); return r; };
+  const sheet0 = parseJson(row.sheet);
+  try { res = R.apply(sheet0, action, args || {}, { lang, rng, now: at }); } catch (e) {
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
     throw e;
   }
+  const i18n = { [lang]: { q: res.q, d: res.d } };
+  try {
+    let k = 0;
+    const alt = R.apply(sheet0, action, args || {}, { lang: lang === 'en' ? 'fr' : 'en', rng: (n) => draws[k++] ?? 1 + randomInt(Math.max(1, n)), now: at });
+    i18n[lang === 'en' ? 'fr' : 'en'] = { q: alt.q, d: alt.d };
+  } catch { /* sans traduction, le libellé de l'auteur sert pour tous */ }
+  res.i18n = i18n;
   // la ligne a pu changer pendant le calcul (autre requête) : on vérifie la version dans la même transaction
   const done = ctx.db.transaction(() => {
     const cur = ctx.db.prepare('SELECT version FROM characters WHERE id = ?').get(id);
@@ -123,12 +139,12 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [] };
 }
 
-function save(ctx, actor, row, sheet, { q, d }) {
+function save(ctx, actor, row, sheet, { q, d, i18n }) {
   const t = now();
   ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);
   ctx.db.prepare('DELETE FROM character_revisions WHERE character_id = ? AND id NOT IN (SELECT id FROM character_revisions WHERE character_id = ? ORDER BY id DESC LIMIT 200)').run(row.id, row.id);
   ctx.db.prepare('UPDATE characters SET sheet = ?, name = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(sheet), String(sheet.name || row.name).slice(0, 80), t, row.id);
-  if (q) logActivity(ctx, actor, 'character_action', { characterId: row.id, detail: { q, d } });
+  if (q) logActivity(ctx, actor, 'character_action', { characterId: row.id, detail: { q, d, ...(i18n ? { i18n } : {}) } });
   publish(ctx, row.campaign_id, row.id, 'updated');
 }
 
@@ -141,7 +157,7 @@ export function undo(ctx, actor, id) {
   ctx.db.transaction(() => {
     ctx.db.prepare('DELETE FROM character_revisions WHERE id = ?').run(rev.id);
     ctx.db.prepare('UPDATE characters SET sheet = ?, version = version + 1, updated_at = ? WHERE id = ?').run(rev.sheet, t, id);
-    logActivity(ctx, actor, 'character_action', { characterId: id, detail: { q: `Annulé : ${rev.label || 'modification'}` } });
+    logActivity(ctx, actor, 'character_action', { characterId: id, detail: { q: `Annulé : ${rev.label || 'modification'}`, i18n: { fr: { q: `Annulé : ${rev.label || 'modification'}` }, en: { q: `Undone: ${LABEL_EN[rev.label] || rev.label || 'change'}` } } } });
   })();
   publish(ctx, row.campaign_id, id, 'updated');
   return { character: get(ctx, actor, id), undone: rev.label };

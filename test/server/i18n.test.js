@@ -78,3 +78,34 @@ test('exports, succès et notifications en anglais', async () => {
   assert.deepEqual(render('your_turn', { name: 'Tobin', round: 2 }, 'en'), { title: 'Your turn!', body: 'Tobin — round 2' });
   assert.equal(render('your_turn', { name: 'Tobin', round: 2 }, 'fr').title, 'À toi de jouer !');
 });
+
+test('Accept-Language : valeurs q et joker', async () => {
+  const { fromAcceptLanguage } = await import('../../server/lib/i18n.js');
+  assert.equal(fromAcceptLanguage('*'), 'fr');
+  assert.equal(fromAcceptLanguage(''), 'fr');
+  assert.equal(fromAcceptLanguage('en;q=0.5, fr;q=0.9'), 'fr');
+  assert.equal(fromAcceptLanguage('de-DE, en;q=0.8'), 'en');
+  assert.equal(fromAcceptLanguage('fr-CA'), 'fr');
+});
+
+test('fil d’activité : une action de personnage se lit dans la langue du lecteur, avec les mêmes dés', async () => {
+  const C = `/api/campaigns/${P.cid}/characters`;
+  const ch = (await P.julien.post(C, { name: 'Lefty', options: { name: 'Lefty', class: 'rogue', level: 4 }, shareGroup: 'full' })).body;
+  const r = await P.julien.post(`${C}/${ch.id}/actions`, { action: 'damage', args: { amount: 4 } });
+  assert.equal(r.status, 200, r.text);
+  const fr = (await P.remy.get(`/api/campaigns/${P.cid}/activity`)).body.items.find((a) => a.characterId === ch.id && a.verb === 'character_action');
+  const en = (await hugo.get(`/api/campaigns/${P.cid}/activity`)).body.items.find((a) => a.characterId === ch.id && a.verb === 'character_action');
+  assert.ok(fr.detail.q && en.detail.q);
+  assert.notEqual(fr.detail.q, en.detail.q);
+  assert.ok(!FRENCH.test(`${en.detail.q} ${en.detail.d || ''}`), `${en.detail.q} ${en.detail.d}`);
+  assert.equal(en.detail.i18n, undefined);
+  // dés de vie : même résultat dans les deux langues
+  await P.julien.post(`${C}/${ch.id}/actions`, { action: 'shortRest', args: {} });
+  const hd = await P.julien.post(`${C}/${ch.id}/actions`, { action: 'spendHitDice', args: { count: 1 } });
+  if (hd.status === 200) {
+    const a1 = (await P.remy.get(`/api/campaigns/${P.cid}/activity`)).body.items.find((a) => a.characterId === ch.id);
+    const a2 = (await hugo.get(`/api/campaigns/${P.cid}/activity`)).body.items.find((a) => a.characterId === ch.id);
+    const nums = (s) => (String(s).match(/\d+/g) || []).join(',');
+    assert.equal(nums(a1.detail.d), nums(a2.detail.d), `${a1.detail.d} / ${a2.detail.d}`);
+  }
+});

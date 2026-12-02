@@ -1,13 +1,23 @@
 // Langue des messages du serveur : français par défaut, anglais natif pour les utilisateurs `lang: 'en'`.
 // Les services écrivent en français ; la traduction se fait à la sortie (erreurs, notifications, exports).
 
-/** Langue d'une requête : l'utilisateur connecté, sinon l'en-tête Accept-Language (fr si le français vient en premier). */
+/** Langue préférée d'un en-tête Accept-Language (valeurs q respectées, « * » ignoré) : fr par défaut. */
+export function fromAcceptLanguage(header) {
+  if (!header || !String(header).trim()) return 'fr';
+  const items = String(header).split(',').map((part, i) => {
+    const [tag, ...params] = part.trim().split(';');
+    const qp = params.map((p) => p.trim()).find((p) => /^q=/i.test(p));
+    return { tag: tag.trim().toLowerCase(), q: qp ? Number(qp.slice(2)) : 1, i };
+  }).filter((x) => x.tag && x.tag !== '*' && Number.isFinite(x.q) && x.q > 0);
+  if (!items.length) return 'fr';
+  items.sort((a, b) => b.q - a.q || a.i - b.i);
+  return items[0].tag.startsWith('fr') ? 'fr' : 'en';
+}
+
+/** Langue d'une requête : l'utilisateur connecté, sinon l'en-tête Accept-Language. */
 export function langOf(req) {
   if (req?.user?.lang === 'en' || req?.user?.lang === 'fr') return req.user.lang;
-  const al = String(req?.get?.('accept-language') || '').toLowerCase();
-  if (!al) return 'fr';
-  const first = al.split(',')[0].trim();
-  return first.startsWith('fr') ? 'fr' : 'en';
+  return fromAcceptLanguage(req?.get?.('accept-language'));
 }
 
 const FIELDS = {
