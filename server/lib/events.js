@@ -20,6 +20,14 @@ export function createHub() {
       }
       return n;
     },
+    /** Coupe les connexions d'un membre (rôle changé ou retiré) : son client se reconnecte avec ses nouveaux droits. */
+    dropUser(campaignId, userId) {
+      const set = byCampaign.get(campaignId);
+      if (!set) return 0;
+      let n = 0;
+      for (const c of [...set]) if (c.actor.userId === userId) { set.delete(c); try { c.res.end(); } catch { /* */ } n++; }
+      return n;
+    },
     count(campaignId) { return byCampaign.get(campaignId)?.size || 0; },
     pingAll() { for (const set of byCampaign.values()) for (const c of set) { try { c.res.write('event: ping\ndata: {}\n\n'); } catch { /* */ } } },
     closeAll() { for (const set of byCampaign.values()) for (const c of set) { try { c.res.end(); } catch { /* */ } } byCampaign.clear(); },

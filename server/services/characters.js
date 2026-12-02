@@ -94,7 +94,7 @@ export function updateMeta(ctx, actor, id, input) {
 }
 
 /** Action de jeu (dégâts, soins, repos…) appliquée par le moteur partagé. Atomique : relit, applique, enregistre. */
-export async function applyAction(ctx, actor, id, action, args = {}) {
+export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0) {
   const R = await loadRules();
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (!R.ACTIONS || !Object.prototype.hasOwnProperty.call(R.ACTIONS, action)) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
@@ -110,7 +110,10 @@ export async function applyAction(ctx, actor, id, action, args = {}) {
     save(ctx, actor, row, res.sheet, res);
     return true;
   })();
-  if (!done) return applyAction(ctx, actor, id, action, args); // nouvelle tentative sur la version fraîche
+  if (!done) {
+    if (attempt >= 3) throw conflict('La fiche change trop vite : réessaie.');
+    return applyAction(ctx, actor, id, action, args, attempt + 1); // nouvelle tentative sur la version fraîche
+  }
   return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [] };
 }
 

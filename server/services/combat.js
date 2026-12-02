@@ -58,7 +58,7 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
   if (ctx.db.prepare("SELECT 1 FROM combats WHERE campaign_id = ? AND status = 'active'").get(actor.campaignId)) throw conflict('Un combat est déjà en cours.');
   const id = newId(), t = now();
   const state = { name: str(name, { max: 120 }), round: 1, turn: 0, order: [], log: [] };
-  for (const c of combatants) state.order.push(normalizeCombatant(ctx, actor, c));
+  for (const c of (Array.isArray(combatants) ? combatants : []).slice(0, MAX)) state.order.push(normalizeCombatant(ctx, actor, { ...c, _byDriver: true }));
   sortOrder(state);
   state.turn = 0;
   state.log.push({ t, q: 'Combat lancé', by: actor.userId });
@@ -67,14 +67,15 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
   return get(ctx, actor, id);
 }
 
-function normalizeCombatant(ctx, actor, c) {
+function normalizeCombatant(ctx, actor, input) {
+  const { _byDriver, ...c } = input;
   const kind = oneOf(c.kind || (c.characterId ? 'pc' : 'npc'), ['pc', 'npc', 'ally', 'lair'], { name: 'type' });
   const out = { id: newId(8), kind, name: str(c.name || '', { name: 'nom', max: 80 }), init: c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' }), conditions: [] };
   if (kind === 'pc') {
     const ch = ctx.db.prepare('SELECT id, owner_id, name FROM characters WHERE id = ? AND campaign_id = ?').get(c.characterId, actor.campaignId);
     if (!ch) throw bad('Personnage introuvable.');
     // un joueur n'inscrit que son propre personnage ; le MJ inscrit tout le monde
-    if (!actor.isGm && ch.owner_id !== actor.userId && !c._byDriver) throw forbidden('Tu ne peux inscrire que ton personnage.');
+    if (!actor.isGm && ch.owner_id !== actor.userId && !_byDriver) throw forbidden('Tu ne peux inscrire que ton personnage.');
     out.characterId = ch.id; out.ownerId = ch.owner_id; out.name = out.name || ch.name;
   } else {
     if (!out.name) throw bad('Nom requis.');
@@ -112,7 +113,7 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   switch (action) {
     case 'join': {
       if (s.order.some((c) => c.characterId === args.characterId)) throw conflict('Ce personnage est déjà dans le combat.');
-      const c = normalizeCombatant(ctx, actor, { kind: 'pc', characterId: args.characterId, init: args.init });
+      const c = normalizeCombatant(ctx, actor, { kind: 'pc', characterId: args.characterId, init: args.init, _byDriver: driver });
       s.order.push(c); sortOrder(s); q = `${c.name} rejoint le combat${c.init != null ? ` (init ${c.init})` : ''}`; break;
     }
     case 'add': {

@@ -57,6 +57,7 @@ export function setMemberRole(ctx, actor, userId, role) {
     if (gms <= 1) throw bad('La campagne doit garder au moins un MJ.');
   }
   ctx.db.prepare('UPDATE memberships SET role = ? WHERE campaign_id = ? AND user_id = ?').run(role, actor.campaignId, userId);
+  ctx.hub?.dropUser(actor.campaignId, userId);
   ctx.hub?.publish(actor.campaignId, { kind: 'member', id: userId, action: 'updated' });
   return listMembers(ctx, actor.campaignId);
 }
@@ -66,6 +67,7 @@ export function removeMember(ctx, actor, userId) {
   if (!m) throw notFound('Membre introuvable.');
   if (m.role === 'gm' && ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(actor.campaignId).n <= 1) throw bad('La campagne doit garder au moins un MJ.');
   ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
+  ctx.hub?.dropUser(actor.campaignId, userId);
   ctx.hub?.publish(actor.campaignId, { kind: 'member', id: userId, action: 'deleted' });
   return { ok: true };
 }

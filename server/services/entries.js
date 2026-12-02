@@ -97,7 +97,7 @@ export function get(ctx, actor, id, { withContext = true } = {}) {
   return out;
 }
 
-function normalizeInput(ctx, actor, input, { creating }) {
+function normalizeInput(ctx, actor, input, { creating, selfId = null }) {
   const out = {};
   if (creating || input.type !== undefined) out.type = oneOf(input.type, TYPES, { name: 'type' });
   if (creating || input.title !== undefined) out.title = str(input.title ?? '', { name: 'titre', max: 300 });
@@ -110,7 +110,14 @@ function normalizeInput(ctx, actor, input, { creating }) {
     if (input[k] !== undefined) out[col] = input[k] || null;
   }
   // références : doivent appartenir à la campagne et être lisibles
-  if (out.parent_id) { const pr = rowById(ctx, out.parent_id); if (!canReadEntry(ctx, actor, pr)) throw bad('Élément parent introuvable.'); }
+  if (out.parent_id) {
+    const pr = rowById(ctx, out.parent_id);
+    if (!canReadEntry(ctx, actor, pr) || pr.deleted_at) throw bad('Élément parent introuvable.');
+    // pas de boucle : le parent ne doit pas descendre de l'élément lui-même
+    for (let cur = pr, depth = 0; cur && depth < 20; cur = cur.parent_id ? rowById(ctx, cur.parent_id) : null, depth++) {
+      if (selfId && cur.id === selfId) throw bad('Un élément ne peut pas être son propre parent.');
+    }
+  }
   if (out.session_id) { const sr = rowById(ctx, out.session_id); if (!canReadEntry(ctx, actor, sr) || sr.type !== 'session') throw bad('Session introuvable.'); }
   if (out.character_id) {
     const c = ctx.db.prepare('SELECT campaign_id, owner_id FROM characters WHERE id = ?').get(out.character_id);
@@ -151,7 +158,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   const row = rowById(ctx, id);
   assertWriteEntry(ctx, actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
-  const v = normalizeInput(ctx, actor, input, { creating: false });
+  const v = normalizeInput(ctx, actor, input, { creating: false, selfId: id });
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
@@ -258,7 +265,11 @@ export function restore(ctx, actor, id) {
 export function purge(ctx, actor, id) {
   const row = rowById(ctx, id);
   if (!row || row.campaign_id !== actor.campaignId || row.owner_id !== actor.userId || !row.deleted_at) throw notFound('Élément introuvable dans ta corbeille.');
-  ctx.db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+  // les éléments des autres rattachés à celui-ci (témoignages, notes privées) ne disparaissent pas avec lui
+  ctx.db.transaction(() => {
+    ctx.db.prepare('UPDATE entries SET parent_id = NULL WHERE parent_id = ? AND owner_id <> ?').run(id, actor.userId);
+    ctx.db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+  })();
   return { ok: true };
 }
 

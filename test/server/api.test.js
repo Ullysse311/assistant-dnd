@@ -229,3 +229,30 @@ test('santé et sécurité HTTP', async () => {
   assert.equal(bad.status, 400);
   assert.equal((await fetch(`${srv.base}/src/core/api.js`)).status, 404, 'les sources du client ne sont pas servies');
 });
+
+test('hiérarchie : pas de boucle ; purger un élément garde les notes des autres rattachées', async () => {
+  const { julien, remy, cid } = P;
+  const page = (await julien.post(E(cid), { type: 'npc', title: 'Hamlin', visibility: 'group' })).body;
+  const child = (await julien.post(E(cid), { type: 'note', title: 'enfant', parentId: page.id })).body;
+  assert.equal((await julien.patch(`${E(cid)}/${page.id}`, { parentId: child.id })).status, 400, 'boucle refusée');
+  assert.equal((await julien.patch(`${E(cid)}/${page.id}`, { parentId: page.id })).status, 400);
+  const remyNote = (await remy.post(E(cid), { type: 'note', title: 'Ce que je sais en privé', parentId: page.id })).body;
+  assert.ok(!(await julien.get(`${E(cid)}/${page.id}`)).body.children.some((c) => c.id === remyNote.id), 'l’encart privé de Rémy est invisible pour Julien');
+  assert.ok((await remy.get(`${E(cid)}/${page.id}`)).body.children.some((c) => c.id === remyNote.id));
+  await julien.del(`${E(cid)}/${page.id}`);
+  await julien.del(`${E(cid)}/${page.id}/purge`);
+  const still = await remy.get(`${E(cid)}/${remyNote.id}`);
+  assert.equal(still.status, 200);
+  assert.equal(still.body.parentId, null);
+});
+
+test('changer le rôle d’un membre coupe son flux temps réel (reconnexion avec ses nouveaux droits)', async () => {
+  const { gm, remy, cid } = P;
+  const res = await fetch(`${srv.base}/api/campaigns/${cid}/events`, { headers: { cookie: remy.cookie } });
+  const reader = res.body.getReader();
+  await reader.read();
+  await gm.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'guest' });
+  const end = await Promise.race([(async () => { for (;;) { const r = await reader.read(); if (r.done) return 'closed'; } })(), new Promise((r) => setTimeout(() => r('open'), 1000))]);
+  assert.equal(end, 'closed');
+  await gm.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'player' });
+});
