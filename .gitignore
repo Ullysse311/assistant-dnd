@@ -5,3 +5,4 @@ test/e2e/shots/
 *.log
 .env
 /data-demo/
+__pycache__/
