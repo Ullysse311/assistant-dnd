@@ -1,9 +1,9 @@
 # Grimoire de la Guilde
 
-Plateforme de groupe pour une campagne D&D 2024 (format West Marches) : un espace privé par joueur (fiche à la carte, carnet, sac, collections), une base commune (wiki, quêtes, chronologie, butin), l'antre du MJ, la soirée de jeu en direct (fil commun, combat partagé) et un **connecteur Claude** que chaque joueur relie à son propre compte.
+Plateforme de groupe pour une campagne de jeu de rôle (règles de 2024, format West Marches) : un espace privé par joueur (fiche à la carte, carnet, sac, collections), une base commune (wiki, quêtes, chronologie, butin), l'antre du MJ, la soirée de jeu en direct (fil commun, combat partagé) et un **connecteur Claude** que chaque joueur relie à son propre compte.
 
 - **Privé par défaut**, partage explicite (privé, au MJ, au groupe, à des joueurs choisis).
-- Interface en français ou en anglais, 16 thèmes, écrans composés de modules.
+- Deux versions natives : française (termes de jeu en anglais, traduits entre parenthèses, comme à une table anglophone) et anglaise ; 18 thèmes ; écrans composés de modules.
 - Fonctionne sur téléphone (installable, saisies gardées hors ligne).
 - Contenu de règles : SRD 5.2.1 (CC-BY-4.0). Aucune marque Dungeons & Dragons.
 
@@ -21,15 +21,16 @@ Sans données de démo : `npm start`, puis ouvrir le lien d'administrateur affic
 ## Tests
 
 ```bash
-npm test               # serveur + moteur de règles
+npm test               # serveur, moteur de règles, interface (Node)
 npm run lint
-python3 test/e2e/run.py   # interface (Playwright)
+python3 test/e2e/run.py --real   # scénarios de navigateur (Playwright), y compris contre le vrai serveur
 ```
 
 ## Documentation
 
-- `docs/GUIDE_DEPLOIEMENT.md` : installer sur un serveur dédié (Docker + Caddy, HTTPS).
-- `docs/CONNECTEUR_CLAUDE.md` : relier son compte Claude.
+- `docs/GUIDE_DEPLOIEMENT.md` : installer sur un serveur dédié (Docker + Caddy, HTTPS) ; bilan de santé : `deploy/admin.sh doctor`.
+- `docs/CONNECTEUR_CLAUDE.md` : relier son compte Claude ; `docs/GUIDE_JOUEUR.md` : guide du joueur.
+- En anglais : `README.en.md`, `docs/DEPLOYMENT_GUIDE.en.md`, `docs/CONNECTOR_CLAUDE.en.md`, `docs/PLAYER_GUIDE.en.md`.
 - `docs/ARCHITECTURE.md` : architecture et conventions ; `docs/API.md` : API REST.
 - `docs/CHANGELOG.md` : versions.
 
