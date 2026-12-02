@@ -79,6 +79,7 @@ export function render(ctx) {
     <div class="top-r">
       ${ctx.bellHtml || ''}
       ${syncHtml()}
+ ${ctx.cid && ctx.role !== 'guest' ? `<button type="button" class="iconbtn hide-sm" data-a="cmd-open" aria-label="${th('nav.command')} (Ctrl+K)" title="${th('nav.command')} (Ctrl+K)">${icon('terminal')}</button>` : ''}
       <button type="button" class="iconbtn" data-a="undo" aria-label="${esc(undoLabel)}" title="${esc(undoLabel)}"${canUndo() ? '' : ' disabled'}>${icon('undo')}</button>
       <button type="button" class="btn ghost sm btn-claude" data-a="claude" aria-label="${th('claude.open')}">${icon('spark')}<span>${th('claude.name')}</span></button>
     </div>`);

@@ -417,4 +417,6 @@ export default {
   'nav.group.organiser': 'Organiser',
   'nav.group.mj': 'Le MJ',
   'nav.group.outils': 'Outils',
+  'nav.command': 'Barre de commande',
+  'nav.commandHint': 'Ex. « -7 gobelin », « +12 po », « repos long », « note : … ». Ctrl+K l’ouvre depuis n’importe quel écran.',
 };

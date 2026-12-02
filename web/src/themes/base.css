@@ -416,3 +416,4 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .nav-more-i .ic { flex: none; }
 .nav-more-i span { overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 900px) { .rail-g .rail-i { min-height: 38px; } .rail-g .stack.tight { gap: 1px; } }
+@media (max-width: 599px) { .hide-sm { display: none !important; } }

@@ -4,11 +4,11 @@ import { oneOf, str, int } from '../lib/validate.js';
 import { bad } from '../lib/errors.js';
 import { loadRules } from './characters.js';
 
-export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false }) {
+export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false, crit = false }) {
   const R = await loadRules();
   const e = str(expr, { name: 'expression', min: 1, max: 80 });
   let result;
-  try { result = R.rollDice(e, { adv: !!adv, dis: !!dis, luck: !!luck, label, lang: actor.user?.lang === 'en' ? 'en' : 'fr' }); } catch (err) { throw bad(err.message || 'Expression de dés invalide.', 'dice'); }
+  try { result = R.rollDice(e, { adv: !!adv, dis: !!dis, luck: !!luck, crit: !!crit, label, lang: actor.user?.lang === 'en' ? 'en' : 'fr' }); } catch (err) { throw bad(err.message || 'Expression de dés invalide.', 'dice'); }
   const vis = oneOf(visibility, ['private', 'gm', 'group'], { name: 'visibilité' });
   const id = newId();
   ctx.db.prepare('INSERT INTO dice_rolls (id, campaign_id, user_id, character_id, label, expr, result, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')

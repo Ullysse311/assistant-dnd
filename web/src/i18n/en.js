@@ -400,4 +400,6 @@ export default {
   'nav.group.organiser': 'Organise',
   'nav.group.mj': 'The GM',
   'nav.group.outils': 'Tools',
+  'nav.command': 'Command bar',
+  'nav.commandHint': 'E.g. "-7 goblin", "+12 gp", "long rest", "note: …". Ctrl+K opens it from any screen.',
 };

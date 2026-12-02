@@ -16,6 +16,7 @@ import { icon } from './icons.js';
 import { setLang } from './i18n.js';
 import { getMe, setUserPrefs } from './prefs.js';
 import { play } from './sound.js';
+import { commandBar } from '../views/_espace.js';
 
 /** Actions globales (coquille). Les vues et modules peuvent en ajouter avec registerGlobalActions. */
 const GLOBAL = {
@@ -70,6 +71,8 @@ const GLOBAL = {
     });
     s.el.addEventListener('click', (e) => { if (e.target.closest('a')) s.close(null); });
   },
+  // barre de commande accessible partout (Ctrl+K ou bouton de l'en-tête)
+  'cmd-open': (el, ctx) => openCommand(ctx),
   'rail-group': (el, ctx) => {
     const g = el.dataset.g;
     const closed = new Set(Array.isArray(ctx.prefs?.railClosed) ? ctx.prefs.railClosed : []);
@@ -78,6 +81,13 @@ const GLOBAL = {
   },
 };
 export function registerGlobalActions(obj) { Object.assign(GLOBAL, obj); }
+
+/** Feuille de la barre de commande (composant de « Mon espace ») : -7 gobelin, +12 po, repos long… */
+function openCommand(ctx) {
+  if (!ctx?.cid || ctx.role === 'guest') return;
+  const s = sheet({ title: `${icon('terminal')} ${esc(t('nav.command'))}`, body: `${commandBar(ctx, { id: 'global' })}<p class="hint">${esc(t('nav.commandHint'))}</p>` });
+  setTimeout(() => s.el.querySelector('input[name="q"]')?.focus(), 30);
+}
 
 function findHandler(el, kind) {
   const name = el.dataset[kind === 'a' ? 'a' : 'form'];
@@ -160,6 +170,7 @@ export function installActions() {
       const fn = w?.keys?.[k.dataset.keys] || ctx.view?.keys?.[k.dataset.keys];
       if (fn && fn(ev, k, wEl ? { ...ctx, wid: wEl.dataset.w, widget: w } : ctx)) { ev.preventDefault(); return; }
     }
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'k' && route().name === 'campaign') { ev.preventDefault(); if (!topSheet()) openCommand(app.ctx()); return; }
     if (inField || topSheet()) return;
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z' && route().name === 'campaign') { ev.preventDefault(); run(GLOBAL.undo, null, app.ctx()); }
   });

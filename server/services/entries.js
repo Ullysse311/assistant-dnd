@@ -52,7 +52,9 @@ export function list(ctx, actor, f = {}) {
   }
   if (f.owner === 'me') where.push('e.owner_id = @uid');
   else if (f.owner) { where.push('e.owner_id = @owner'); p.owner = f.owner; }
-  if (f.visibility) { where.push('e.visibility = @vis'); p.vis = oneOf(f.visibility, VISIBILITIES, { name: 'visibilité' }); }
+  if (f.visibility === 'shared') where.push("e.visibility <> 'private'");
+  else if (f.visibility) { where.push('e.visibility = @vis'); p.vis = oneOf(f.visibility, VISIBILITIES, { name: 'visibilité' }); }
+  if (f.sharedWithMe) where.push("e.owner_id <> @uid AND e.visibility IN ('custom', 'gm')");
   if (f.session) { where.push('e.session_id = @sess'); p.sess = f.session; }
   if (f.parent) { where.push('e.parent_id = @parent'); p.parent = f.parent; } else if (!f.withChildren) where.push('e.parent_id IS NULL');
   if (f.character) { where.push('e.character_id = @char'); p.char = f.character; }

@@ -298,3 +298,16 @@ test('le MJ classe une question « Au MJ » sans pouvoir réécrire le texte du 
   const n = (await julien.get('/api/notifications?unread=1')).body.items;
   assert.ok(n.some((x) => x.kind === 'gm_answer' && x.payload.entryId === q.id));
 });
+
+test('filtres « partagé » et « partagé avec moi » ; dés en critique', async () => {
+  const { julien, remy, cid } = P;
+  const a = (await julien.post(E(cid), { type: 'note', title: 'Filtre privé' })).body;
+  const b = (await julien.post(E(cid), { type: 'note', title: 'Filtre publié', visibility: 'group' })).body;
+  const c = (await julien.post(E(cid), { type: 'note', title: 'Filtre pour Rémy', visibility: 'custom', acl: [remy.user.id] })).body;
+  const shared = (await julien.get(`${E(cid)}?owner=me&visibility=shared&limit=500`)).body.items.map((x) => x.id);
+  assert.ok(shared.includes(b.id) && shared.includes(c.id) && !shared.includes(a.id));
+  const withMe = (await remy.get(`${E(cid)}?sharedWithMe=1&limit=500`)).body.items.map((x) => x.id);
+  assert.ok(withMe.includes(c.id) && !withMe.includes(b.id));
+  const r = (await julien.post(`/api/campaigns/${cid}/dice`, { expr: '1d6+4', crit: true })).body;
+  assert.match(r.result.detail, /2d6/);
+});
