@@ -256,3 +256,15 @@ test('changer le rôle d’un membre coupe son flux temps réel (reconnexion ave
   assert.equal(end, 'closed');
   await gm.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'player' });
 });
+
+test('guides servis à l’interface, dans la langue demandée', async () => {
+  const fr = await P.julien.get('/api/docs/connecteur');
+  assert.equal(fr.status, 200);
+  assert.equal(fr.body.lang, 'fr');
+  assert.match(fr.body.markdown, /Claude/);
+  assert.ok(!fr.body.markdown.includes('<adresse-du-grimoire>'), 'adresse réelle substituée');
+  const en = await P.julien.get('/api/docs/connecteur?lang=en');
+  assert.equal(en.body.lang, 'en');
+  assert.equal((await P.julien.get('/api/docs/..%2Fpackage.json')).status, 404);
+  assert.equal((await srv.client().get('/api/docs/connecteur')).status, 401);
+});

@@ -73,7 +73,7 @@ const EXACT = {
   'Slack ne répond pas.': 'Slack is not responding.', 'Slack n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Slack is not set up for this campaign (the GM adds a webhook in the settings).',
   'Erreur interne du serveur.': 'Internal server error.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
   'Route inconnue.': 'Unknown route.', 'Trop de requêtes. Patiente un instant.': 'Too many requests. Please wait a moment.', 'Trop de tentatives. Réessaie dans une minute.': 'Too many attempts. Try again in a minute.',
-  'Expression de dés invalide.': 'Invalid dice expression.', 'Aucune campagne.': 'No campaign.',
+  'Expression de dés invalide.': 'Invalid dice expression.', 'Guide introuvable.': 'Guide not found.', 'Aucune campagne.': 'No campaign.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],

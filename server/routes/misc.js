@@ -24,6 +24,8 @@ export default function (router, ctx) {
     res.json({ kind, item: rec, attribution: srd.ATTRIBUTION });
   });
 
+  docsRoutes(router, ctx);
+
   // Flux temps réel : chaque connexion ne reçoit que ce qu'elle peut lire
   router.get('/campaigns/:cid/events', user, actor, (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -31,5 +33,22 @@ export default function (router, ctx) {
     res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ campaignId: req.actor.campaignId, role: req.actor.role })}\n\n`);
     const off = ctx.hub.add(req.actor, res);
     req.on('close', off);
+  });
+}
+
+// Guides servis à l'interface (Markdown) : connecteur Claude, déploiement, joueur — en français ou en anglais
+const DOCS = { connecteur: { fr: 'CONNECTEUR_CLAUDE.md', en: 'CONNECTOR_CLAUDE.en.md' }, joueur: { fr: 'GUIDE_JOUEUR.md', en: 'PLAYER_GUIDE.en.md' }, deploiement: { fr: 'GUIDE_DEPLOIEMENT.md', en: 'GUIDE_DEPLOIEMENT.md' } };
+export function docsRoutes(router, ctx) {
+  router.get('/docs/:name', ctx.mw.user, async (req, res) => {
+    const d = DOCS[req.params.name];
+    if (!d) throw notFound('Guide introuvable.');
+    const lang = req.query.lang === 'en' || (req.query.lang !== 'fr' && req.user.lang === 'en') ? 'en' : 'fr';
+    const fsm = await import('node:fs');
+    const pathm = await import('node:path');
+    for (const f of [d[lang], d.fr]) {
+      const p = pathm.join(ctx.config.root, 'docs', f);
+      if (fsm.existsSync(p)) return res.json({ name: req.params.name, lang: f === d[lang] ? lang : 'fr', markdown: fsm.readFileSync(p, 'utf8').replace(/https:\/\/<(?:adresse-du-grimoire|grimoire-address|your-grimoire[a-z-]*)>/g, ctx.config.baseUrl) });
+    }
+    throw notFound('Guide introuvable.');
   });
 }
