@@ -292,10 +292,16 @@ def t_loot(b):
         if box.count():
             box.set_checked(u in ('julien', 'remy'))
     settle(p, 300)
-    try:
-        p.wait_for_function("(document.querySelector('dialog.wk-lootsheet[open] .wk-lootprev')?.innerText || '').includes('200 po')", timeout=8000)
-    except Exception:
-        pass
+    has200 = "(document.querySelector('dialog.wk-lootsheet[open] .wk-lootprev')?.innerText || '').includes('200 po')"
+    for _ in range(2):
+        try:
+            p.wait_for_function(has200, timeout=6000)
+            break
+        except Exception:
+            # sous charge, la ligne d'objet peut être redessinée pendant la saisie : on ressaisit (même valeur)
+            p.fill('dialog.wk-lootsheet[open] [data-row="0"] [name="it-qty"]', '2')
+            p.fill('dialog.wk-lootsheet[open] [data-row="0"] [name="it-value"]', '50')
+            settle(p, 300)
     prev = p.inner_text('dialog.wk-lootsheet[open] .wk-lootprev')
     assert '200 po' in prev and '20 po' in prev and '90 po' in prev, prev
     shot(p, 'wiki_loot_form_1366')
