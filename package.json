@@ -19,6 +19,7 @@
     "test:e2e:real": "python3 test/e2e/run.py --real",
     "admin": "node scripts/admin.mjs",
     "backup": "node scripts/backup.mjs",
+    "release": "node scripts/release.mjs",
     "fonts": "node scripts/fonts.mjs"
   },
   "author": "",
