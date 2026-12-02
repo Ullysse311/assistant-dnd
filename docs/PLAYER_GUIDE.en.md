@@ -4,8 +4,8 @@ The Grimoire is the table's memory: your private space (sheet, notebook, bag, co
 
 ## 1. Getting started
 
-1. Open the invitation link from the GM (or Julien). Pick a username, a password and your language: **English** or **French**.
-2. The welcome flow takes two minutes: your character (full sheet, light tracking or "just my notes"), a screen template (Paper first, Combat, Everything, Chronicler), a theme and your default visibility.
+1. Open the invitation link from the GM (or Julien). Pick a username and a password; the language follows your device and can be switched under the form: **English** or **French**.
+2. The welcome flow has 4 steps: your character and your default visibility (Private, GM or Group); your screen, with an **Add to home screen** button to install the app; a theme; Claude (optional). It ends on "Previously…", the recap of the last session.
 3. **Install the app**: on a phone, browser menu → "Add to Home Screen"; on a computer, the install icon in the address bar.
 
 ## 2. Who sees what
@@ -30,10 +30,11 @@ Your character too: in the sheet → Settings, choose what the group sees (full 
   - `-7 goblin` (damage), `+8` or `heal 8`, `temp 5`
   - `+12 gp`, `-3 sp`
   - `short rest`, `long rest`, `spend 2 hit dice`
-  - `poisoned` / `cond - poisoned`, `insp on`, `death save success`
+  - `poisoned` / `cond - poisoned`, `insp` (Heroic Inspiration gained; `insp off` when you use it), `death save success`
+  - a preview shows before you press Enter ("→ −7 HP · 35 → 28"), so you see what will happen
   - `note: the smith lied`, `1d20+6 adv`
 - **Bag**: purse with change-making, tracked items with big −1/+1 buttons, attunement.
-- **Notebook**: one line + Enter, dictation if your device supports it, `#tags`, `@Name` or `#place` to link (or create on the fly) a wiki page.
+- **Notebook**: one line + Enter, dictation if your device supports it, `#tags`, `@Name` or `#place` to link (or create on the fly) a wiki page: pick the first suggestion with Enter or Tab, or tap it. Anywhere else, writing `@Lionel Windwalker` or `[[Port-Brume]]` creates the link by itself when exactly one page has that name.
 - **Collections**: Lefty's Registry of Left Shoes, trophies, scars… or your own collection with your own fields.
 - **Goals**: personal quests and secret goals, reminders, counters.
 
@@ -47,14 +48,15 @@ Around it: **Quests** (open, active, done, abandoned), the session **Timeline** 
 
 - **Tonight**: start or join the session and pick your character. The **shared feed** shows, live, what everyone posts ("the goblin boss is dead", "loot: 30 gp"); a line can stay private.
 - **End of session**: Claude drafts a recap from the feed (or you get a pre-filled template without AI), a player reviews and approves it. Posting to Slack **always shows the exact text and asks for your confirmation**. The session note earns Heroic Inspiration: one button ticks it on your sheet.
-- **Combat**: initiative order is shared. When it's your turn, the **"Your turn!"** banner appears (with a sound if enabled) on any screen; you end your turn yourself.
+- **Combat**: during a fight, the **Combat** tab replaces "Tonight". Initiative order is shared and your **My character** card has everything at hand: HP (keypad, 3 taps), conditions and exhaustion in one tap, attacks and Sneak Attack in one tap, bonus actions. One turn before yours you get **"You're up next"**; on your turn the **"Your turn!"** banner stays under the header of every screen (sound and vibration if enabled), with HP, "Open combat" and "End my turn". Your HP and conditions are your sheet's: the GM sees them change live, but only you can change them.
+- **Loot**: a "loot" line in the feed opens a pre-filled loot entry (coins, items) that you check before publishing it.
 - **Dice**: advantage, disadvantage, halfling Luck, private, GM-only or public rolls. Other players' statistics only show if they opt in.
 - **Travel**: days on the road, rations, water, forced march (SRD rules).
 
 ## 6. The GM and organisation
 
 - **To the GM**: write to the GM (question, secret backstory, item request); the answer arrives as a notification.
-- **Handouts** revealed by the GM (letters, maps, pictures), the shared **Map**, **Expeditions** (propose an outing, sign up, the GM confirms a date), **Availability** (answer yes / maybe / no to time slots), the **Pantheon** and **Achievements**.
+- **Handouts** revealed by the GM (letters, maps, pictures), the shared **Map**, **Expeditions** (propose an outing, visible to the group with you signed up already; others sign up, the GM confirms a date; reminders the day before and 2 hours before), **Availability** (answer yes / maybe / no to time slots), the **Pantheon** and **Achievements**.
 
 ## 7. Claude
 

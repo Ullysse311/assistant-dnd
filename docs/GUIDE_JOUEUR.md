@@ -4,9 +4,8 @@ Le Grimoire est la mémoire de la table : ton espace privé (fiche, carnet, sac,
 
 ## 1. Premiers pas
 
-1. Ouvre le lien d'invitation reçu du MJ (ou de Julien). Choisis un identifiant, un mot de passe et ta langue : **français** (termes de jeu en anglais avec le français entre parenthèses) ou **anglais**.
-2. L'accueil te propose en deux minutes : ton personnage (fiche complète, suivi léger ou « seulement mes notes »), un modèle d'écran (Papier d'abord, Combat, Complet, Chroniqueur), un thème et ta visibilité par défaut.
-3. **Installe l'appli** : sur téléphone, menu du navigateur → « Ajouter à l'écran d'accueil » ; sur ordinateur, l'icône d'installation dans la barre d'adresse.
+1. Ouvre le lien d'invitation reçu du MJ (ou de Julien). Choisis un identifiant et un mot de passe ; la langue suit ton appareil et se change sous le formulaire : **français** (termes de jeu en anglais avec le français entre parenthèses, VF 2024) ou **anglais**.
+2. L'accueil tient en 4 étapes : ton personnage et ta visibilité par défaut (Privé, Au MJ ou Groupe) ; ton écran, avec le bouton **« Ajouter à l'écran d'accueil »** pour installer l'appli ; un thème ; Claude (facultatif). Il se termine sur « Précédemment… », le résumé de la dernière session.
 
 ## 2. Qui voit quoi
 
@@ -30,11 +29,12 @@ Ton personnage aussi : dans sa fiche → Réglages, choisis ce que le groupe voi
   - `-7 gobelin` (dégâts), `+8` ou `soin 8`, `temp 5`
   - `+12 po`, `-3 pa`
   - `repos court`, `repos long`, `dv 5 3` (tes dés de vie lancés : 5 et 3)
-  - `empoisonné` / `cond - poison`, `insp`, `mort succès`
+  - `empoisonné` / `cond - poison`, `insp` (Inspiration héroïque gagnée ; `insp off` quand tu l'utilises), `mort succès`
+  - l'aperçu s'affiche avant Entrée (« → −7 PV · 35 → 28 ») : tu vois ce qui va se passer
   - `note : le forgeron a menti`, `1d20+6 adv`
   - en anglais : `-7 goblin`, `heal 8`, `+12 gp`, `short rest`, `spend 2 hit dice`…
 - **Sac** : bourse avec rendu de monnaie, objets suivis avec gros boutons −1/+1, harmonisation.
-- **Carnet** : une ligne + Entrée, dictée si ton appareil la propose, `#mots-clés`, `@Nom` ou `#lieu` pour lier (ou créer au passage) une fiche.
+- **Carnet** : une ligne + Entrée, dictée si ton appareil la propose, `#mots-clés`, `@Nom` ou `#lieu` pour lier (ou créer au passage) une fiche : la première suggestion se choisit avec Entrée ou Tab, ou d'un toucher. Partout ailleurs, écrire `@Lionel Windwalker` ou `[[Port-Brume]]` crée le lien tout seul quand une seule fiche porte ce nom.
 - **Collections** : le Registre des chaussures gauches de Lefty, des trophées, des cicatrices… ou ta propre collection avec tes champs.
 - **Objectifs** : quêtes personnelles et buts secrets, rappels, compteurs.
 
@@ -48,14 +48,15 @@ Autour : **Quêtes** (ouvertes, en cours, terminées, abandonnées), **Chronolog
 
 - **Ce soir** : lance ou rejoins la session, choisis ton personnage. Le **fil commun** reçoit en direct ce que chacun publie (« le chef gobelin est mort », « butin : 30 po ») ; une ligne peut rester privée.
 - **Fin de session** : Claude propose un résumé à partir du fil (ou un modèle pré-rempli sans IA), un joueur le relit et le valide. L'envoi sur Slack affiche **toujours le texte exact et demande ta confirmation**. La note de session rapporte une Inspiration héroïque : un bouton la coche sur ta fiche.
-- **Combat** : l'ordre d'initiative est commun. Quand c'est ton tour, le bandeau **« C'est à toi ! »** apparaît (avec un son si tu l'as activé), sur n'importe quel écran ; tu termines ton tour toi-même.
+- **Combat** : pendant un combat, l'onglet **Combat** remplace « Ce soir ». L'ordre d'initiative est commun et ta carte **« Mon personnage »** a tout sous la main : PV (pavé, 3 touchers), états et épuisement en un toucher, attaques et Sneak Attack en un toucher, actions bonus. Un tour avant le tien, **« Tu es le prochain »** ; à ton tour, le bandeau **« C'est à toi ! »** reste sous l'en-tête de n'importe quel écran (son et vibration si tu les as activés), avec PV, « Voir le combat » et « Fin de mon tour ». Tes PV et tes états sont ceux de ta fiche : le MJ les voit changer en direct, mais seul toi les modifies.
+- **Butin** : une ligne « butin » du fil ouvre un butin pré-rempli (pièces, objets) que tu vérifies avant de le publier.
 - **Dés** : avantage, désavantage, Luck du halfelin, jets privés, au MJ ou publics. Les statistiques des autres n'apparaissent que s'ils l'acceptent.
 - **Voyage** : jours de route, rations, eau, marche forcée (règles du SRD).
 
 ## 6. Le MJ et l'organisation
 
 - **Au MJ** : écris au MJ (question, passif secret, demande d'objet) ; sa réponse arrive en notification.
-- **Documents** révélés par le MJ (lettres, cartes, images), **Carte** collaborative, **Expéditions** (propose une sortie, inscris-toi, le MJ valide une date), **Disponibilités** (réponds oui / peut-être / non aux créneaux), **Panthéon** et **Succès**.
+- **Documents** révélés par le MJ (lettres, cartes, images), **Carte** collaborative, **Expéditions** (propose une sortie, visible du groupe et où tu es inscrit d'office ; les autres s'inscrivent, le MJ valide une date ; rappel la veille et 2 h avant), **Disponibilités** (réponds oui / peut-être / non aux créneaux), **Panthéon** et **Succès**.
 
 ## 7. Claude
 
