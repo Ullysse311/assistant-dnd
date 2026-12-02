@@ -1,0 +1,280 @@
+// Bilan de santé du serveur : partagé par la CLI (node scripts/admin.mjs doctor) et l'API d'administration
+// (GET /api/admin/health, écran Réglages → Administration). Chaque point : ok, warn (à regarder) ou error
+// (à corriger), avec la marche à suivre, en français ou en anglais (versions natives, pas de traduction à la volée).
+import fs from 'node:fs';
+import path from 'node:path';
+import { now } from '../lib/ids.js';
+
+const T = {
+  fr: {
+    node: 'Grimoire {v}, Node.js {node}',
+    'node.fix': 'Node.js 22 ou plus est nécessaire (l\'image Docker l\'inclut).',
+    baseUrl: 'Adresse publique : {url}',
+    baseHttp: 'Adresse publique en HTTP : {url}',
+    'baseHttp.local': 'Normal en développement. En production, BASE_URL doit commencer par https:// (deploy/.env).',
+    'baseHttp.fix': 'BASE_URL doit commencer par https:// (deploy/.env) : sans HTTPS, ni le connecteur Claude ni les notifications ne fonctionnent.',
+    proxy: 'Proxy de confiance : {v}',
+    proxyMissing: 'TRUST_PROXY n\'est pas réglé alors que le site est servi en HTTPS',
+    'proxyMissing.fix': 'Derrière Caddy (installation standard), mets TRUST_PROXY=1 : sinon les limites de connexion s\'appliquent à l\'adresse du proxy, donc à tout le monde à la fois.',
+    secretEnv: 'Secret fourni par SECRET (garde-le avec tes sauvegardes)',
+    secretFile: 'Secret : {file}',
+    secretMode: 'Secret : {file} (droits {mode})',
+    'secretMode.fix': 'chmod 600 {file}',
+    secretNone: 'Aucun secret',
+    'secretNone.fix': 'Redémarre l\'application : elle en crée un dans DATA_DIR/secret.',
+    db: 'Base de données : {size}, vérification rapide « {check} »',
+    'db.fix': 'Arrête l\'application et restaure la dernière sauvegarde (deploy/restore.sh).',
+    wal: 'Journal : {mode}',
+    'wal.fix': 'Le mode WAL est attendu (l\'application le règle au démarrage).',
+    walBig: 'Journal WAL volumineux : {size}',
+    'walBig.fix': 'Redémarre l\'application (le journal est replié dans la base à la fermeture).',
+    migOk: 'Schéma à jour ({n} migration(s))',
+    migMissing: 'Migrations non appliquées : {list}',
+    'migMissing.fix': 'Redémarre l\'application : elle applique les migrations au démarrage.',
+    client: 'Client web assemblé (version {v})',
+    clientMissing: 'Client web incomplet, manque : {list}',
+    'clientMissing.fix': 'Reconstruis : sudo /opt/grimoire/deploy/update.sh (ou npm run build sans Docker).',
+    srd: 'Données de règles SRD 5.2.1 : {n} fichier(s)',
+    srdNone: 'Aucune donnée SRD dans {dir}',
+    'srdNone.fix': 'Le dossier web/data doit être présent (il fait partie du code source).',
+    fonts: 'Polices hébergées sur le serveur',
+    fontsNone: 'Polices absentes (web/fonts)',
+    'fontsNone.fix': 'npm run fonts, puis reconstruis : l\'appli utilise les polices du système en attendant.',
+    admins: '{n} administrateur(s) actif(s)',
+    adminPending: 'Aucun administrateur encore : une invitation administrateur attend',
+    'adminPending.fix': 'Ouvre le lien affiché au premier démarrage (docker compose logs app | grep -i invit), ou : sudo /opt/grimoire/deploy/admin.sh invite --admin',
+    adminNone: 'Aucun administrateur actif',
+    'adminNone.fix': 'sudo /opt/grimoire/deploy/admin.sh invite --admin (puis ouvre le lien affiché).',
+    push: 'Notifications push actives (contact : {subject})',
+    'push.fix': 'Mets ton adresse dans VAPID_SUBJECT=mailto:toi@… (deploy/.env) : certains services de push refusent une adresse d\'exemple.',
+    pushOff: 'Notifications push désactivées (pas de clés VAPID)',
+    'pushOff.fix': 'Retire VAPID_AUTO=0, ou renseigne VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY (deploy/.env).',
+    ai: 'Clé Anthropic du serveur configurée (modèles {m1} / {m2})',
+    aiNone: 'Pas de clé Anthropic sur le serveur : chacun peut mettre la sienne, ou le MJ celle de la campagne (facultatif)',
+    disk: 'Place libre : {free} sur {total} ({pct} %)',
+    'disk.fix': 'Libère de la place : sudo docker system prune, anciennes archives dans /var/backups/grimoire.',
+    diskUnknown: 'Place disque inconnue',
+    uploads: 'Fichiers envoyés : {n}, {size}',
+    backupNone: 'Aucune sauvegarde connue',
+    'backupNone.fix': 'Lance sudo /opt/grimoire/deploy/backup.sh, et vérifie la tâche quotidienne (cat /etc/cron.d/grimoire).',
+    backup: 'Dernière sauvegarde : {date} (il y a {h} h){archive}',
+    backupOffsite: ' ; la copie hors serveur a échoué',
+    'backupLate.fix': 'La sauvegarde quotidienne ne passe plus : sudo tail -n 30 /var/log/grimoire-backup.log',
+    'backupOffsite.fix': 'Teste rclone : rclone lsd <remote>: (guide de déploiement, § 9.3).',
+    process: 'Application lancée depuis {h} h, mémoire {mem}, {sse} connexion(s) en temps réel',
+    title: 'Bilan de santé du Grimoire de la Guilde — {url}',
+    sumErr: '{e} problème(s) à corriger, {w} point(s) à regarder.',
+    sumWarn: 'Rien de bloquant ; {w} point(s) à regarder.',
+    sumOk: 'Tout va bien.',
+  },
+  en: {
+    node: 'Grimoire {v}, Node.js {node}',
+    'node.fix': 'Node.js 22 or later is required (the Docker image includes it).',
+    baseUrl: 'Public address: {url}',
+    baseHttp: 'Public address over HTTP: {url}',
+    'baseHttp.local': 'Fine for development. In production, BASE_URL must start with https:// (deploy/.env).',
+    'baseHttp.fix': 'BASE_URL must start with https:// (deploy/.env): without HTTPS, neither the Claude connector nor notifications work.',
+    proxy: 'Trusted proxy: {v}',
+    proxyMissing: 'TRUST_PROXY is not set although the site is served over HTTPS',
+    'proxyMissing.fix': 'Behind Caddy (standard install), set TRUST_PROXY=1: otherwise sign-in limits apply to the proxy address, i.e. to everyone at once.',
+    secretEnv: 'Secret provided by SECRET (keep it with your backups)',
+    secretFile: 'Secret: {file}',
+    secretMode: 'Secret: {file} (permissions {mode})',
+    'secretMode.fix': 'chmod 600 {file}',
+    secretNone: 'No secret',
+    'secretNone.fix': 'Restart the app: it creates one in DATA_DIR/secret.',
+    db: 'Database: {size}, quick check "{check}"',
+    'db.fix': 'Stop the app and restore the latest backup (deploy/restore.sh).',
+    wal: 'Journal: {mode}',
+    'wal.fix': 'WAL mode is expected (the app sets it on start-up).',
+    walBig: 'Large WAL journal: {size}',
+    'walBig.fix': 'Restart the app (the journal is folded into the database on shutdown).',
+    migOk: 'Schema up to date ({n} migration(s))',
+    migMissing: 'Migrations not applied: {list}',
+    'migMissing.fix': 'Restart the app: it applies migrations on start-up.',
+    client: 'Web client built (version {v})',
+    clientMissing: 'Web client incomplete, missing: {list}',
+    'clientMissing.fix': 'Rebuild: sudo /opt/grimoire/deploy/update.sh (or npm run build without Docker).',
+    srd: 'SRD 5.2.1 rules data: {n} file(s)',
+    srdNone: 'No SRD data in {dir}',
+    'srdNone.fix': 'The web/data folder must be present (it is part of the source code).',
+    fonts: 'Fonts self-hosted on the server',
+    fontsNone: 'Fonts missing (web/fonts)',
+    'fontsNone.fix': 'npm run fonts, then rebuild: the app uses system fonts meanwhile.',
+    admins: '{n} active administrator(s)',
+    adminPending: 'No administrator yet: an administrator invitation is waiting',
+    'adminPending.fix': 'Open the link printed on first start (docker compose logs app | grep -i invit), or: sudo /opt/grimoire/deploy/admin.sh invite --admin',
+    adminNone: 'No active administrator',
+    'adminNone.fix': 'sudo /opt/grimoire/deploy/admin.sh invite --admin (then open the printed link).',
+    push: 'Push notifications on (contact: {subject})',
+    'push.fix': 'Put your address in VAPID_SUBJECT=mailto:you@… (deploy/.env): some push services reject an example address.',
+    pushOff: 'Push notifications off (no VAPID keys)',
+    'pushOff.fix': 'Remove VAPID_AUTO=0, or set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (deploy/.env).',
+    ai: 'Server Anthropic key configured (models {m1} / {m2})',
+    aiNone: 'No Anthropic key on the server: everyone can add their own, or the GM one for the campaign (optional)',
+    disk: 'Free space: {free} of {total} ({pct}%)',
+    'disk.fix': 'Free some space: sudo docker system prune, old archives in /var/backups/grimoire.',
+    diskUnknown: 'Free space unknown',
+    uploads: 'Uploaded files: {n}, {size}',
+    backupNone: 'No known backup',
+    'backupNone.fix': 'Run sudo /opt/grimoire/deploy/backup.sh, and check the daily job (cat /etc/cron.d/grimoire).',
+    backup: 'Latest backup: {date} ({h} h ago){archive}',
+    backupOffsite: '; the off-site copy failed',
+    'backupLate.fix': 'The daily backup is no longer running: sudo tail -n 30 /var/log/grimoire-backup.log',
+    'backupOffsite.fix': 'Test rclone: rclone lsd <remote>: (deployment guide, § 9.3).',
+    process: 'App running for {h} h, memory {mem}, {sse} live connection(s)',
+    title: 'Grimoire de la Guilde health check — {url}',
+    sumErr: '{e} problem(s) to fix, {w} item(s) to look at.',
+    sumWarn: 'Nothing blocking; {w} item(s) to look at.',
+    sumOk: 'All good.',
+  },
+};
+
+const fill = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in p ? String(p[k]) : m));
+
+export function human(bytes, lang = 'fr') {
+  const u = lang === 'en' ? ['B', 'KB', 'MB', 'GB', 'TB'] : ['o', 'Ko', 'Mo', 'Go', 'To'];
+  let i = 0, n = Number(bytes) || 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  const v = i ? n.toFixed(1) : String(n);
+  return `${lang === 'en' ? v : v.replace('.', ',')} ${u[i]}`;
+}
+const fileSize = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
+export function dirSize(dir) {
+  let bytes = 0, files = 0;
+  if (!fs.existsSync(dir)) return { bytes, files };
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { const s = dirSize(p); bytes += s.bytes; files += s.files; } else if (e.isFile()) { bytes += fs.statSync(p).size; files += 1; }
+  }
+  return { bytes, files };
+}
+const stamp = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—');
+
+/** Dernière sauvegarde : repère écrit par deploy/backup.sh (DATA_DIR/backups/last-backup.json), sinon copies .db locales. */
+export function lastBackup(cfg) {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(cfg.backupsDir, 'last-backup.json'), 'utf8'));
+    if (m?.date && !Number.isNaN(Date.parse(m.date))) return { date: m.date, archive: m.archive || null, type: m.type || null, offsite: m.offsite ?? null };
+  } catch { /* pas de repère */ }
+  const files = fs.existsSync(cfg.backupsDir) ? fs.readdirSync(cfg.backupsDir).filter((f) => /^grimoire-.*\.db$/.test(f)).sort() : [];
+  if (!files.length) return null;
+  const f = files[files.length - 1];
+  return { date: fs.statSync(path.join(cfg.backupsDir, f)).mtime.toISOString(), archive: f, type: null, offsite: null };
+}
+
+/**
+ * Bilan de santé. `ctx` : { config, db, version, hub? }. Rend { ok, errors, warnings, checks:[{id, level, text, fix?}], title, summary }.
+ * Avec `hub` (appel depuis le serveur en marche), ajoute l'état du processus (durée, mémoire, connexions temps réel).
+ */
+export function healthReport(ctx, { lang = 'fr' } = {}) {
+  const L = lang === 'en' ? 'en' : 'fr';
+  const tx = (k, p) => fill(T[L][k] ?? T.fr[k] ?? k, p);
+  const cfg = ctx.config;
+  const checks = [];
+  const add = (id, level, key, p = {}, fixKey = '', fp = p) => checks.push({ id, level, text: tx(key, p), ...(fixKey ? { fix: tx(fixKey, fp) } : {}) });
+
+  const major = Number(process.versions.node.split('.')[0]);
+  add('node', major >= 22 ? 'ok' : 'error', 'node', { v: ctx.version, node: process.versions.node }, major >= 22 ? '' : 'node.fix');
+  if (ctx.hub) {
+    const mem = process.memoryUsage().rss;
+    add('process', 'ok', 'process', { h: Math.floor(process.uptime() / 3600), mem: human(mem, L), sse: ctx.hub.count() });
+  }
+
+  // adresse publique et proxy
+  const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(cfg.baseUrl);
+  if (cfg.secure) add('base-url', 'ok', 'baseUrl', { url: cfg.baseUrl });
+  else add('base-url', local ? 'warn' : 'error', 'baseHttp', { url: cfg.baseUrl }, local ? 'baseHttp.local' : 'baseHttp.fix');
+  const tp = String(cfg.trustProxy).toLowerCase();
+  if (cfg.secure && ['false', '0', ''].includes(tp)) add('trust-proxy', 'warn', 'proxyMissing', {}, 'proxyMissing.fix');
+  else add('trust-proxy', 'ok', 'proxy', { v: cfg.trustProxy });
+
+  // secret
+  const secretFile = path.join(cfg.dataDir, 'secret');
+  if (process.env.SECRET) add('secret', 'ok', 'secretEnv');
+  else if (fs.existsSync(secretFile)) {
+    const mode = fs.statSync(secretFile).mode & 0o777;
+    if (mode & 0o077) add('secret', 'warn', 'secretMode', { file: secretFile, mode: mode.toString(8) }, 'secretMode.fix');
+    else add('secret', 'ok', 'secretFile', { file: secretFile });
+  } else add('secret', 'error', 'secretNone', {}, 'secretNone.fix');
+
+  // base de données
+  let quick = 'unknown';
+  try { quick = ctx.db.pragma('quick_check', { simple: true }); } catch (e) { quick = e.message; }
+  add('db', quick === 'ok' ? 'ok' : 'error', 'db', { size: human(fileSize(cfg.dbFile), L), check: quick }, quick === 'ok' ? '' : 'db.fix');
+  const jm = ctx.db.pragma('journal_mode', { simple: true });
+  add('db-wal', jm === 'wal' ? 'ok' : 'warn', 'wal', { mode: jm }, jm === 'wal' ? '' : 'wal.fix');
+  const wal = fileSize(`${cfg.dbFile}-wal`);
+  if (wal > 256 * 1024 * 1024) add('db-wal-size', 'warn', 'walBig', { size: human(wal, L) }, 'walBig.fix');
+  const migDir = path.join(cfg.root, 'server', 'db', 'migrations');
+  const files = fs.existsSync(migDir) ? fs.readdirSync(migDir).filter((f) => f.endsWith('.sql')) : [];
+  const applied = new Set(ctx.db.prepare('SELECT name FROM _migrations').all().map((r) => r.name));
+  const missing = files.filter((f) => !applied.has(f));
+  if (missing.length) add('migrations', 'error', 'migMissing', { list: missing.join(', ') }, 'migMissing.fix');
+  else add('migrations', 'ok', 'migOk', { n: applied.size });
+
+  // client web et données
+  const absent = ['app.js', 'app.css', 'i18n-fr.json', 'i18n-en.json', 'build.json'].filter((f) => !fs.existsSync(path.join(cfg.webDist, f)));
+  let built = '—';
+  try { built = JSON.parse(fs.readFileSync(path.join(cfg.webDist, 'build.json'), 'utf8')).version || '—'; } catch { /* absent */ }
+  if (absent.length) add('client', 'error', 'clientMissing', { list: absent.join(', ') }, 'clientMissing.fix');
+  else add('client', 'ok', 'client', { v: built });
+  const srd = fs.existsSync(cfg.srdDir) ? fs.readdirSync(cfg.srdDir).filter((f) => f.endsWith('.json')).length : 0;
+  if (srd) add('srd', 'ok', 'srd', { n: srd });
+  else add('srd', 'error', 'srdNone', { dir: cfg.srdDir }, 'srdNone.fix');
+  if (fs.existsSync(path.join(cfg.webDir, 'fonts', 'fonts.css'))) add('fonts', 'ok', 'fonts');
+  else add('fonts', 'warn', 'fontsNone', {}, 'fontsNone.fix');
+
+  // comptes
+  const admins = ctx.db.prepare('SELECT COUNT(*) n FROM users WHERE is_admin = 1 AND disabled = 0').get().n;
+  const pendingAdmin = ctx.db.prepare('SELECT COUNT(*) n FROM invites WHERE used_at IS NULL AND expires_at > ? AND make_admin = 1').get(now()).n;
+  if (admins) add('admin', 'ok', 'admins', { n: admins });
+  else if (pendingAdmin) add('admin', 'warn', 'adminPending', {}, 'adminPending.fix');
+  else add('admin', 'error', 'adminNone', {}, 'adminNone.fix');
+
+  // notifications push
+  if (cfg.vapidPublic && cfg.vapidPrivate) {
+    const generic = /example\.(com|fr|org)/.test(cfg.vapidSubject);
+    add('push', generic ? 'warn' : 'ok', 'push', { subject: cfg.vapidSubject }, generic ? 'push.fix' : '');
+  } else add('push', 'warn', 'pushOff', {}, 'pushOff.fix');
+
+  // IA (facultative)
+  if (cfg.anthropicKey) add('ai', 'ok', 'ai', { m1: cfg.aiModel, m2: cfg.aiModelFast });
+  else add('ai', 'ok', 'aiNone');
+
+  // place disque
+  try {
+    const st = fs.statfsSync(cfg.dataDir);
+    const free = st.bavail * st.bsize, total = st.blocks * st.bsize;
+    const pct = total ? Math.round((free / total) * 100) : 100;
+    const level = free < 200 * 1024 * 1024 ? 'error' : free < 1024 * 1024 * 1024 || pct < 10 ? 'warn' : 'ok';
+    add('disk', level, 'disk', { free: human(free, L), total: human(total, L), pct }, level === 'ok' ? '' : 'disk.fix');
+  } catch { add('disk', 'warn', 'diskUnknown'); }
+  const up = dirSize(cfg.uploadsDir);
+  add('uploads', 'ok', 'uploads', { n: up.files, size: human(up.bytes, L) });
+
+  // sauvegardes
+  const lb = lastBackup(cfg);
+  if (!lb) add('backup', 'warn', 'backupNone', {}, 'backupNone.fix');
+  else {
+    const h = Math.max(0, Math.round((Date.now() - Date.parse(lb.date)) / 3600e3));
+    const late = h > 48;
+    const p = { date: stamp(lb.date), h, archive: (lb.archive ? ` — ${path.basename(lb.archive)}` : '') + (lb.offsite === false ? tx('backupOffsite') : '') };
+    add('backup', late || lb.offsite === false ? 'warn' : 'ok', 'backup', p, late ? 'backupLate.fix' : lb.offsite === false ? 'backupOffsite.fix' : '');
+  }
+
+  const errors = checks.filter((c) => c.level === 'error').length;
+  const warnings = checks.filter((c) => c.level === 'warn').length;
+  return {
+    ok: errors === 0, errors, warnings, checks,
+    title: tx('title', { url: cfg.baseUrl }),
+    summary: errors ? tx('sumErr', { e: errors, w: warnings }) : warnings ? tx('sumWarn', { w: warnings }) : tx('sumOk'),
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+/** Texte pour le terminal. */
+export function healthText(r) {
+  const mark = { ok: '✓', warn: '!', error: '✗' };
+  return [r.title, '', ...r.checks.flatMap((c) => [`${mark[c.level]} ${c.text}`, ...(c.fix ? [`    → ${c.fix}`] : [])]), '', r.summary].join('\n');
+}

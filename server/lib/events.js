@@ -35,7 +35,11 @@ export function createHub() {
       for (const c of [...set]) if (c.actor.userId === userId) { set.delete(c); try { c.res.end(); } catch { /* */ } n++; }
       return n;
     },
-    count(campaignId) { return byCampaign.get(campaignId)?.size || 0; },
+    /** Connexions ouvertes : d'une campagne, ou de toutes (sans argument). */
+    count(campaignId) {
+      if (campaignId === undefined) { let n = 0; for (const set of byCampaign.values()) n += set.size; return n; }
+      return byCampaign.get(campaignId)?.size || 0;
+    },
     pingAll() {
       for (const set of byCampaign.values()) for (const c of [...set]) {
         try {

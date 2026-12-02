@@ -36,6 +36,7 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | PATCH / DELETE | `/campaigns/:cid/members/:uid` | MJ : `{ role: 'gm'|'player'|'guest' }` ; au moins un MJ reste |
 | GET / POST / DELETE | `/campaigns/:cid/invites[/:ref]` | MJ : POST `{ role, days?, note? }` → `{ token, url, expiresAt }` |
 | POST | `/admin/invites` | admin : invitation sans campagne `{ makeAdmin?, days? }` |
+| GET | `/admin/health` | admin : bilan de santé du serveur (le même que `admin.sh doctor`), dans la langue du compte : `{ ok, errors, warnings, checks: [{ id, level: ok\|warn\|error, text, fix? }], summary, checkedAt }` |
 | GET / PATCH / PUT | `/campaigns/:cid/prefs` | mes réglages pour cette campagne (tableau de bord, thème…) ; PATCH fusionne, PUT remplace |
 | GET | `/campaigns/:cid/activity?limit&before` | fil d'activité filtré par mes droits : `[{ id, verb, actorName, entryId, entryType, entryTitle, characterId, characterName, detail, createdAt }]` |
 

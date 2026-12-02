@@ -16,6 +16,7 @@ import { createUser } from '../server/services/users.js';
 import { createInvite } from '../server/services/campaigns.js';
 import { hashPassword } from '../server/lib/crypto.js';
 import { now } from '../server/lib/ids.js';
+import { healthReport, healthText, lastBackup, dirSize, human } from '../server/services/health.js';
 
 const USAGE = `Administration du Grimoire de la Guilde
 
@@ -41,9 +42,10 @@ Commandes :
         Déconnecte un compte partout : sessions du site et jetons du connecteur Claude.
   stats
         Chiffres clés : comptes, campagnes, contenu, taille de la base et des fichiers.
-  doctor
+  doctor [--lang en]
         Bilan de santé du serveur (base, configuration, client, place disque, notifications,
         dernière sauvegarde…) avec la marche à suivre pour chaque point. Code 1 s'il y a un problème.
+        Aussi visible dans l'appli : Réglages → Administration.
 
 Options communes :
   --json             sortie JSON (pour les scripts)
@@ -143,23 +145,7 @@ function revokeAll(ctx, userId) {
   }))();
 }
 
-function dirSize(dir) {
-  let bytes = 0, files = 0;
-  if (!fs.existsSync(dir)) return { bytes, files };
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) { const s = dirSize(p); bytes += s.bytes; files += s.files; }
-    else if (e.isFile()) { bytes += fs.statSync(p).size; files += 1; }
-  }
-  return { bytes, files };
-}
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
-function human(bytes) {
-  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
-  let i = 0, n = bytes;
-  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return `${i ? n.toFixed(1).replace('.', ',') : n} ${u[i]}`;
-}
 const day = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—');
 
 function table(rows, cols) {
@@ -316,116 +302,10 @@ function cmdStats(ctx) {
   return { json: { ok: true, ...s }, text };
 }
 
-/** Dernière sauvegarde : repère écrit par deploy/backup.sh (DATA_DIR/backups/last-backup.json), sinon copies .db locales. */
-function lastBackup(cfg) {
-  try {
-    const m = JSON.parse(fs.readFileSync(path.join(cfg.backupsDir, 'last-backup.json'), 'utf8'));
-    if (m?.date) return { date: m.date, archive: m.archive || null, type: m.type || null, offsite: m.offsite ?? null };
-  } catch { /* pas de repère */ }
-  const files = fs.existsSync(cfg.backupsDir) ? fs.readdirSync(cfg.backupsDir).filter((f) => /^grimoire-.*\.db$/.test(f)).sort() : [];
-  if (!files.length) return null;
-  const f = files[files.length - 1];
-  return { date: fs.statSync(path.join(cfg.backupsDir, f)).mtime.toISOString(), archive: f, type: null, offsite: null };
-}
-
-/** Bilan de santé : chaque point est ok, warn (à regarder) ou error (à corriger), avec la marche à suivre. */
-function cmdDoctor(ctx) {
-  const cfg = ctx.config;
-  const checks = [];
-  const add = (id, level, text, fix = '') => checks.push({ id, level, text, ...(fix ? { fix } : {}) });
-
-  // version et Node
-  const major = Number(process.versions.node.split('.')[0]);
-  add('node', major >= 22 ? 'ok' : 'error', `Grimoire ${ctx.version}, Node.js ${process.versions.node}`, major >= 22 ? '' : 'Node.js 22 ou plus est nécessaire (l\'image Docker l\'inclut).');
-
-  // adresse publique et proxy
-  const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(cfg.baseUrl);
-  if (cfg.secure) add('base-url', 'ok', `Adresse publique : ${cfg.baseUrl}`);
-  else add('base-url', local ? 'warn' : 'error', `Adresse publique en HTTP : ${cfg.baseUrl}`, local ? 'Normal en développement. En production, BASE_URL doit commencer par https:// (deploy/.env).' : 'BASE_URL doit commencer par https:// (deploy/.env) : sans HTTPS, ni le connecteur Claude ni les notifications ne fonctionnent.');
-  const tp = String(cfg.trustProxy).toLowerCase();
-  if (cfg.secure && ['false', '0', ''].includes(tp)) add('trust-proxy', 'warn', 'TRUST_PROXY n\'est pas réglé alors que le site est servi en HTTPS', 'Derrière Caddy (installation standard), mets TRUST_PROXY=1 : sinon les limites de connexion s\'appliquent à l\'adresse du proxy, donc à tout le monde à la fois.');
-  else add('trust-proxy', 'ok', `Proxy de confiance : ${cfg.trustProxy}`);
-
-  // secret
-  const secretFile = path.join(cfg.dataDir, 'secret');
-  if (process.env.SECRET) add('secret', 'ok', 'Secret fourni par SECRET (pense à le garder dans tes sauvegardes)');
-  else if (fs.existsSync(secretFile)) {
-    const mode = fs.statSync(secretFile).mode & 0o777;
-    add('secret', mode & 0o077 ? 'warn' : 'ok', `Secret : ${secretFile}${mode & 0o077 ? ` (droits ${mode.toString(8)})` : ''}`, mode & 0o077 ? `chmod 600 ${secretFile}` : '');
-  } else add('secret', 'error', 'Aucun secret', 'Redémarre l\'application : elle en crée un dans DATA_DIR/secret.');
-
-  // base de données
-  let quick = 'inconnu';
-  try { quick = ctx.db.pragma('quick_check', { simple: true }); } catch (e) { quick = e.message; }
-  add('db', quick === 'ok' ? 'ok' : 'error', `Base de données : ${human(fileSize(cfg.dbFile))}, vérification rapide « ${quick} »`, quick === 'ok' ? '' : 'Arrête l\'application et restaure la dernière sauvegarde (deploy/restore.sh).');
-  const mode = ctx.db.pragma('journal_mode', { simple: true });
-  add('db-wal', mode === 'wal' ? 'ok' : 'warn', `Journal : ${mode}`, mode === 'wal' ? '' : 'Le mode WAL est attendu (l\'application le règle au démarrage).');
-  const wal = fileSize(`${cfg.dbFile}-wal`);
-  if (wal > 256 * 1024 * 1024) add('db-wal-size', 'warn', `Journal WAL volumineux : ${human(wal)}`, 'Redémarre l\'application (le journal est replié dans la base à la fermeture).');
-  const migDir = path.join(cfg.root, 'server', 'db', 'migrations');
-  const files = fs.existsSync(migDir) ? fs.readdirSync(migDir).filter((f) => f.endsWith('.sql')) : [];
-  const applied = new Set(ctx.db.prepare('SELECT name FROM _migrations').all().map((r) => r.name));
-  const missing = files.filter((f) => !applied.has(f));
-  add('migrations', missing.length ? 'error' : 'ok', missing.length ? `Migrations non appliquées : ${missing.join(', ')}` : `Schéma à jour (${applied.size} migration(s))`, missing.length ? 'Redémarre l\'application : elle applique les migrations au démarrage.' : '');
-
-  // client web et données
-  const need = ['app.js', 'app.css', 'i18n-fr.json', 'i18n-en.json', 'build.json'];
-  const absent = need.filter((f) => !fs.existsSync(path.join(cfg.webDist, f)));
-  let built = '';
-  try { built = JSON.parse(fs.readFileSync(path.join(cfg.webDist, 'build.json'), 'utf8')).version; } catch { /* absent */ }
-  add('client', absent.length ? 'error' : 'ok', absent.length ? `Client web incomplet, manque : ${absent.join(', ')}` : `Client web assemblé (version ${built})`, absent.length ? 'Reconstruis l\'image : sudo /opt/grimoire/deploy/update.sh (ou npm run build sans Docker).' : '');
-  const srd = fs.existsSync(cfg.srdDir) ? fs.readdirSync(cfg.srdDir).filter((f) => f.endsWith('.json')).length : 0;
-  add('srd', srd ? 'ok' : 'error', srd ? `Données de règles SRD 5.2.1 : ${srd} fichier(s)` : `Aucune donnée SRD dans ${cfg.srdDir}`, srd ? '' : 'Le dossier web/data doit être présent (il fait partie du code source).');
-  const fonts = fs.existsSync(path.join(cfg.webDir, 'fonts', 'fonts.css'));
-  add('fonts', fonts ? 'ok' : 'warn', fonts ? 'Polices hébergées sur le serveur' : 'Polices absentes (web/fonts)', fonts ? '' : 'npm run fonts, puis reconstruis : l\'appli marche avec les polices du système en attendant.');
-
-  // comptes
-  const admins = ctx.db.prepare('SELECT COUNT(*) n FROM users WHERE is_admin = 1 AND disabled = 0').get().n;
-  const pendingAdmin = ctx.db.prepare('SELECT COUNT(*) n FROM invites WHERE used_at IS NULL AND expires_at > ? AND make_admin = 1').get(now()).n;
-  if (admins) add('admin', 'ok', `${admins} administrateur(s) actif(s)`);
-  else add('admin', pendingAdmin ? 'warn' : 'error', pendingAdmin ? 'Aucun administrateur encore : une invitation administrateur attend' : 'Aucun administrateur actif', pendingAdmin ? 'Ouvre le lien affiché au premier démarrage (journal : docker compose logs app | grep invite), ou : admin.sh invite --admin' : 'sudo /opt/grimoire/deploy/admin.sh invite --admin (puis ouvre le lien affiché).');
-
-  // notifications push
-  if (cfg.vapidPublic && cfg.vapidPrivate) {
-    const generic = /example\.(com|fr|org)/.test(cfg.vapidSubject);
-    add('push', generic ? 'warn' : 'ok', `Notifications push actives (contact : ${cfg.vapidSubject})`, generic ? 'Mets ton adresse dans VAPID_SUBJECT=mailto:toi@… (deploy/.env) : certains services de push refusent une adresse d\'exemple.' : '');
-  } else add('push', 'warn', 'Notifications push désactivées (pas de clés VAPID)', 'Retire VAPID_AUTO=0, ou renseigne VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY (deploy/.env).');
-
-  // IA
-  add('ai', 'ok', cfg.anthropicKey ? `Clé Anthropic du serveur configurée (modèles ${cfg.aiModel} / ${cfg.aiModelFast})` : 'Pas de clé Anthropic sur le serveur : chacun peut mettre la sienne, ou le MJ celle de la campagne (facultatif)');
-
-  // place disque
-  try {
-    const st = fs.statfsSync(cfg.dataDir);
-    const free = st.bavail * st.bsize, total = st.blocks * st.bsize;
-    const pct = total ? Math.round((free / total) * 100) : 100;
-    const level = free < 200 * 1024 * 1024 ? 'error' : free < 1024 * 1024 * 1024 || pct < 10 ? 'warn' : 'ok';
-    add('disk', level, `Place libre : ${human(free)} sur ${human(total)} (${pct} %)`, level === 'ok' ? '' : 'Libère de la place : sudo docker system prune, anciennes archives dans /var/backups/grimoire.');
-  } catch { add('disk', 'warn', 'Place disque inconnue (statfs indisponible)'); }
-  const up = dirSize(cfg.uploadsDir);
-  add('uploads', 'ok', `Fichiers envoyés : ${up.files}, ${human(up.bytes)}`);
-
-  // sauvegardes
-  const lb = lastBackup(cfg);
-  if (!lb) add('backup', 'warn', 'Aucune sauvegarde connue', 'Lance sudo /opt/grimoire/deploy/backup.sh, et vérifie la tâche quotidienne (cat /etc/cron.d/grimoire).');
-  else {
-    const hours = Math.round((Date.now() - Date.parse(lb.date)) / 3600e3);
-    const late = !(hours <= 48);
-    const off = lb.offsite === false ? ' ; la copie hors serveur a échoué' : '';
-    add('backup', late || lb.offsite === false ? 'warn' : 'ok', `Dernière sauvegarde : ${day(lb.date)} (il y a ${hours} h)${lb.archive ? ` — ${path.basename(lb.archive)}` : ''}${off}`, late ? 'La sauvegarde quotidienne ne passe plus : sudo tail -n 30 /var/log/grimoire-backup.log' : lb.offsite === false ? 'Teste rclone : rclone lsd <remote>: (voir le guide, § 9.3).' : '');
-  }
-
-  const errors = checks.filter((c) => c.level === 'error').length;
-  const warns = checks.filter((c) => c.level === 'warn').length;
-  const mark = { ok: '✓', warn: '!', error: '✗' };
-  const text = [
-    `Bilan de santé du Grimoire de la Guilde — ${cfg.baseUrl}`,
-    '',
-    ...checks.flatMap((c) => [`${mark[c.level]} ${c.text}`, ...(c.fix ? [`    → ${c.fix}`] : [])]),
-    '',
-    errors ? `${errors} problème(s) à corriger, ${warns} point(s) à regarder.` : warns ? `Rien de bloquant ; ${warns} point(s) à regarder.` : 'Tout va bien.',
-  ].join('\n');
-  return { json: { ok: errors === 0, errors, warnings: warns, checks }, text, exitCode: errors ? 1 : 0 };
+/** Bilan de santé (server/services/health.js, partagé avec Réglages → Administration). --lang en : en anglais. */
+function cmdDoctor(ctx, _args, o) {
+  const r = healthReport(ctx, { lang: o.lang === 'en' ? 'en' : 'fr' });
+  return { json: r, text: healthText(r), exitCode: r.ok ? 0 : 1 };
 }
 
 const COMMANDS = {

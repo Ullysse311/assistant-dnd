@@ -404,7 +404,27 @@ function admin(ctx) {
         ${fieldHtml({ id: 'admCampName', label: t('outils.camp.name'), required: true, maxlength: 120 })}
         <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'admCampLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], ctx.lang, t('outils.camp.lang'))}</fieldset>
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
-      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${th('outils.adm.campMade', { name: made.name })}</span><a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a></div>` : ''}`, 'ad-camp')}`;
+      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${th('outils.adm.campMade', { name: made.name })}</span><a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a></div>` : ''}`, 'ad-camp')}
+    ${sub(th('sante.title'), health(ctx), 'ad-health')}`;
+}
+
+/** Santé du serveur : bilan à la demande (GET /api/admin/health, textes déjà dans la langue du compte). */
+function health(ctx) {
+  const { th, esc, icon } = ctx;
+  const h = ctx.ui.health;
+  const btn = `<button type="button" class="btn${h?.report ? '' : ' primary'}" data-a="ou-health"${h?.busy ? ' disabled aria-busy="true"' : ''}>${icon('refresh')}<span>${th(h?.busy ? 'sante.checking' : h?.report ? 'sante.recheck' : 'sante.check')}</span></button>`;
+  if (!h?.report) return `<p class="hint">${th('sante.hint')}</p><div class="row">${btn}</div>${h?.error ? `<p class="banner bad" role="alert">${esc(h.error)}</p>` : ''}`;
+  const r = h.report;
+  const cls = { ok: 'ok', warn: 'warn', error: 'bad' };
+  const ico = { ok: 'check', warn: 'question', error: 'x' };
+  const summary = r.errors ? th('sante.sumErr', { n: r.errors }) : r.warnings ? th('sante.sumWarn', { n: r.warnings }) : th('sante.sumOk');
+  // problèmes d'abord, puis points à regarder, puis le reste (ordre du serveur conservé dans chaque groupe)
+  const order = { error: 0, warn: 1, ok: 2 };
+  const items = r.checks.map((c, i) => ({ c, i })).sort((a, b) => order[a.c.level] - order[b.c.level] || a.i - b.i).map(({ c }) => c);
+  return `<p class="hint">${th('sante.hint')}</p>
+    <div class="row"><span class="pill ${r.errors ? 'bad' : r.warnings ? 'warn' : 'ok'}" role="status">${summary}</span><span class="small muted grow">${th('sante.at', { when: ctx.fmtDate(r.checkedAt, 'time') })}</span>${btn}</div>
+    <ul class="list ou-health">${items.map((c) => `<li data-key="h-${esc(c.id)}" data-level="${esc(c.level)}"><span class="pill ${cls[c.level]}" title="${th('sante.level.' + c.level)}">${icon(ico[c.level])}<span class="sr">${th('sante.level.' + c.level)}</span></span>
+      <span class="grow"><span class="t">${esc(c.text)}</span>${c.fix ? `<br><span class="s"><b>${th('sante.fix')}</b> ${esc(c.fix)}</span>` : ''}</span></li>`).join('')}</ul>`;
 }
 
 // ------------------------------------------------------------ À propos
@@ -573,6 +593,15 @@ export default {
       ctx.toast(ctx.t('outils.cn.revoked', { name: el.dataset.name }), { type: 'ok' });
     },
     'ou-guide': (el, ctx) => ctx.set({ guide: true }),
+    'ou-health': async (el, ctx) => {
+      ctx.set({ health: { ...(ctx.ui.health || {}), busy: true, error: null } });
+      try {
+        const report = await ctx.api.get('/api/admin/health');
+        ctx.set({ health: { report, busy: false } });
+      } catch (e) {
+        ctx.set({ health: { ...(ctx.ui.health || {}), busy: false, error: e.message || String(e) } });
+      }
+    },
     // clé Anthropic
     'ou-key-del': async (el, ctx) => {
       if (!(await ctx.confirm(ctx.t('outils.key.removeQ'), { danger: true, ok: ctx.t('outils.key.remove') }))) return;

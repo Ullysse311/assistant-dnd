@@ -1,0 +1,58 @@
+# -*- coding: utf-8 -*-
+"""Santé du serveur (Réglages → Administration) contre le VRAI serveur : réservée à l'administrateur, bilan par points,
+problèmes d'abord, marche à suivre affichée, version anglaise native, téléphone sans débordement."""
+import os
+from lib import test, new_page, login, settle, go, shot, no_overflow, SHOTS
+
+
+def shot_path(name):
+    return os.path.join(SHOTS, name + '.png')
+
+
+def admin_health(p, cid):
+    go(p, f'#/c/{cid}/settings/admin'); settle(p, 600)
+    p.wait_for_selector('[data-key="ad-health"] [data-a="ou-health"]', timeout=8000)
+    p.click('[data-key="ad-health"] [data-a="ou-health"]')
+    p.wait_for_selector('.ou-health > li', timeout=10000)
+    settle(p, 300)
+
+
+@test('santé du serveur : administrateur (julien), bilan par points, problèmes d\'abord, anglais natif, téléphone', real=True)
+def t_sante(b):
+    ctx, p = new_page(b, w=1366, h=900, real=True)
+    login(p, 'julien')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    admin_health(p, cid)
+    levels = p.eval_on_selector_all('.ou-health > li', 'els => els.map(e => e.dataset.level)')
+    assert len(levels) >= 10, levels
+    rank = {'error': 0, 'warn': 1, 'ok': 2}
+    assert [rank[x] for x in levels] == sorted(rank[x] for x in levels), f'ordre : {levels}'
+    text = p.inner_text('[data-key="ad-health"]')
+    assert 'Base de données' in text and 'Schéma à jour' in text, text[:400]
+    # chaque point à regarder ou à corriger dit quoi faire
+    for li in p.query_selector_all('.ou-health > li[data-level="warn"], .ou-health > li[data-level="error"]'):
+        assert 'Marche à suivre' in li.inner_text(), li.inner_text()
+    p.locator('[data-key="ad-health"]').scroll_into_view_if_needed(); settle(p, 200)
+    p.locator('[data-key="ad-health"]').screenshot(path=shot_path('sante-pc'))
+    # un joueur n'a pas la section Administration
+    ctx2, p2 = new_page(b, w=390, h=844, real=True)
+    login(p2, 'remy')
+    go(p2, f'#/c/{cid}/settings'); settle(p2, 600)
+    assert p2.locator('[data-key="ad-health"]').count() == 0
+    ctx2.close()
+    # anglais natif, téléphone
+    ctx3, p3 = new_page(b, w=390, h=844, real=True, lang='en')
+    login(p3, 'julien')
+    p3.evaluate("window.__GDG.i18n.setLang('en')"); settle(p3, 300)
+    p3.evaluate("window.__GDG.api.patch('/api/me', {lang:'en'})"); settle(p3, 400)
+    admin_health(p3, cid)
+    t = p3.inner_text('[data-key="ad-health"]')
+    assert 'Server health' in t and 'Database' in t, t[:300]
+    for w in ['Base de données', 'Schéma', 'Marche à suivre', 'Vérifié', 'sauvegarde']:
+        assert w not in t, f'mot français « {w} » : {t[:300]}'
+    no_overflow(p3, 'santé 390 px')
+    p3.locator('[data-key="ad-health"]').scroll_into_view_if_needed(); settle(p3, 200)
+    shot(p3, 'sante-tel-en')
+    p3.evaluate("window.__GDG.api.patch('/api/me', {lang:'fr'})"); settle(p3, 300)
+    ctx3.close()
+    ctx.close()

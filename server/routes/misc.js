@@ -5,6 +5,8 @@ import * as srd from '../services/srd.js';
 import { notFound } from '../lib/errors.js';
 import { oneOf } from '../lib/validate.js';
 import { userFromRequest } from '../lib/auth.js';
+import { healthReport } from '../services/health.js';
+import { langOf } from '../lib/i18n.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -26,6 +28,12 @@ export default function (router, ctx) {
   });
 
   docsRoutes(router, ctx);
+
+  // Bilan de santé du serveur (administrateurs) : le même que « admin.sh doctor », dans la langue du compte
+  router.get('/admin/health', user, ctx.mw.admin, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(healthReport(ctx, { lang: langOf(req) }));
+  });
 
   // Flux temps réel : chaque connexion ne reçoit que ce qu'elle peut lire
   router.get('/campaigns/:cid/events', user, actor, (req, res) => {
