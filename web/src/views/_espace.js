@@ -607,6 +607,12 @@ if (typeof document !== 'undefined' && !globalThis.__espaceInstalled) {
 }
 
 registerGlobalActions({
+  // barre de commande accessible partout (Ctrl+K, bouton de l'en-tête) : -7 gobelin, +12 po, repos long…
+  'cmd-open': (_el, ctx) => {
+    if (!ctx?.cid || ctx.role === 'guest') return;
+    const s = openSheet({ title: `${icon('terminal')} ${th('nav.command')}`, body: `${commandBar(ctx, { id: 'global' })}<p class="hint">${th('nav.commandHint')}</p>` });
+    setTimeout(() => s?.el?.querySelector('input[name="q"]')?.focus(), 30);
+  },
   'esp-vis': async (el, ctx) => { const e = await entryById(ctx, el.dataset.id); if (e) await openVisibility(ctx, e); },
   'esp-pn-del': async (el, ctx) => {
     const id = el.dataset.id;

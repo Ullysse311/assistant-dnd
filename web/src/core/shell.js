@@ -11,6 +11,8 @@ import { themeInfo, currentTheme } from './theme.js';
 import { canUndo, lastUndoLabel, onUndo } from './undo.js';
 
 let lastCtx = null;
+/** Points d'extension posés par les écrans (évite les imports circulaires cœur ↔ vues) : bell(ctx) → HTML de la cloche. */
+export const hooks = { bell: null };
 const MAX_TABS = 5;
 
 /** Groupes de navigation (rail sur PC, feuille « Plus » sur téléphone). Une vue peut déclarer navGroup. */

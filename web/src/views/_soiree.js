@@ -5,6 +5,7 @@
    - notificationsButton(ctx) : cloche + liste des notifications (actions globales so-notif-*) ;
    - outils : opérations de combat avec reprise sur conflit 409, flux de l'IA, envoi Slack confirmé, puces de visibilité. */
 import { app } from '../core/app.js';
+import { hooks as shellHooks } from '../core/shell.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
@@ -351,8 +352,9 @@ registerGlobalActions({
 });
 
 /** Outils d'en-tête des écrans de l'équipe (cloche). */
-// la cloche vit désormais dans l'en-tête de l'appli (core/shell.js) : plus de doublon dans les écrans
+// la cloche vit dans l'en-tête de l'appli (core/shell.js, point d'extension « bell ») : plus de doublon dans les écrans
 export const headTools = () => '';
+shellHooks.bell = (ctx) => notificationsButton(ctx);
 
 /** Valeur mémorisée sur l'appareil (par campagne). */
 export const memo = {

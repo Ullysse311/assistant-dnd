@@ -12,7 +12,6 @@ import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPre
 import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
 import * as shell from './shell.js';
-import { notificationsButton } from '../views/_soiree.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -128,7 +127,7 @@ function renderNow() {
       try { prev?.onLeave?.(ctx); } catch (e) { console.error(e); }
     }
     // cloche des notifications de l'en-tête (rendue ici pour que son badge suive le cache)
-    try { ctx.bellHtml = ctx.cid && ctx.me ? notificationsButton(ctx) : ''; } catch (e) { ctx.bellHtml = ''; }
+    try { ctx.bellHtml = ctx.cid && ctx.me && shell.hooks.bell ? shell.hooks.bell(ctx) : ''; } catch (e) { ctx.bellHtml = ''; }
     let html;
     if (ctx.campaignError && r.name === 'campaign') html = campaignErrorHtml(ctx);
     else {
