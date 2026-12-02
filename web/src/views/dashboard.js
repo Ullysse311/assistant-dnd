@@ -1,6 +1,9 @@
 /* Vue « Tableau de bord » : grille de modules par page, mode édition (catalogue, retrait, tailles,
-   déplacement au glisser-déposer, aux boutons ou au clavier), modèles de départ, plusieurs pages. */
-import { app, widgets } from '../core/app.js';
+   déplacement au glisser-déposer, aux boutons ou au clavier), modèles de départ, plusieurs pages.
+   À la première arrivée, le MJ est conduit sur l'écran du MJ (modèle « MJ » posé pour plus tard) ; l'invité, qui
+   n'écrit rien, voit « Précédemment… » : dernier résumé, combat en cours, derniers documents (lecture seule). */
+import { app, widgets, views } from '../core/app.js';
+import { lastEndedSession, sessionRecapHtml, rememberTitles } from './_shared.js';
 import {
   TEMPLATES, normalize, activePage, applyTemplate, addWidget, removeWidget, resizeWidget, moveWidget,
   addPage, renamePage, removePage, setActive, widgetFrame, installDrag, templatePreview,
@@ -8,6 +11,7 @@ import {
 import { has } from '../core/i18n.js';
 import { undo } from '../core/undo.js';
 import { closeAllSheets } from '../core/dom.js';
+import { flushPrefs } from '../core/prefs.js';
 
 let dragReady = false;
 const current = (ctx) => normalize(ctx.cprefs?.dashboard);
@@ -28,6 +32,30 @@ function templatesHtml(ctx) {
   const list = TEMPLATES.filter((x) => !x.roles || x.roles.includes(ctx.role));
   return `<div class="tpls">${list.map((x) => `<button type="button" class="card tpl" data-a="tpl-apply" data-id="${x.id}" data-key="tpl-${x.id}">
       <b>${ctx.icon(x.icon)}${ctx.th('dash.tpl.' + x.id)}</b><span>${ctx.th('dash.tpl.' + x.id + '.desc')}</span>${templatePreview(x)}</button>`).join('')}</div>`;
+}
+
+/** Page de l'invité : ce qui s'est passé et ce qui se passe, sans rien à écrire. */
+function guestHome(ctx) {
+  const { th, esc, icon } = ctx;
+  const last = lastEndedSession(ctx);
+  const combat = ctx.use(ctx.path('/combat'));
+  const docs = ctx.use(ctx.path('/entries?type=handout&visibility=group&limit=4&sort=updated'));
+  const cur = combat.data?.current || null;
+  const prev = last.loading ? `<span class="skel"></span><span class="skel" style="width:70%"></span>` : last.entry ? sessionRecapHtml(ctx, last.entry) : `<p class="muted">${th('liens.prev.none')}</p>`;
+  const fight = combat.loading ? '' : cur
+    ? `<section class="card liens-g-combat" data-key="g-combat" aria-labelledby="g-combat-h"><div class="card-h"><h2 id="g-combat-h">${icon('sword')}${th('liens.guest.combat')}</h2></div>
+        <p>${th('liens.guest.combatNow', { name: cur.name || ctx.t('liens.guest.combatNoName'), round: cur.round || 1 })}</p>
+        ${cur.order?.length ? `<p class="small muted">${esc(cur.order.filter((c) => !c.hidden).map((c) => c.name).join(' · '))}</p>` : ''}
+        ${views.has('combat') ? `<a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'combat' }))}">${icon('eye')}<span>${th('liens.guest.follow')}</span></a>` : ''}</section>` : '';
+  const list = rememberTitles(docs.data?.items || []);
+  const papers = docs.loading ? '' : `<section class="card" data-key="g-docs" aria-labelledby="g-docs-h"><div class="card-h"><h2 id="g-docs-h">${icon('scroll')}${th('liens.guest.docs')}</h2></div>
+      ${list.length ? `<ul class="list">${list.map((e) => `<li data-key="gd-${esc(e.id)}"><a class="li-link" href="${esc(ctx.href({ cid: ctx.cid, view: views.has('documents') ? 'documents' : 'wiki', ...(views.has('documents') ? {} : { id: e.id }) }))}"><span class="t">${esc(e.title || '')}</span><span class="s">${esc(ctx.fmtRel(e.revealedAt || e.updatedAt))}</span></a></li>`).join('')}</ul>` : `<p class="muted small">${th('liens.guest.noDocs')}</p>`}</section>`;
+  return `<header class="view-h" data-key="head"><div><h1>${esc(ctx.campaign?.name || '')}</h1><p><span class="pill line liens-ro">${icon('lock')}<span>${th('liens.guest.readOnly')}</span></span></p></div></header>
+    <div class="liens-guest stack" data-key="guest">
+      <section class="card" data-key="g-prev" aria-labelledby="g-prev-h"><div class="card-h"><h2 id="g-prev-h">${icon('scroll')}${th('liens.prev.title')}</h2></div>${prev}
+        <div class="row"><a class="btn ghost sm" href="${esc(ctx.href({ cid: ctx.cid, view: views.has('chronologie') ? 'chronologie' : 'wiki' }))}">${icon('calendar')}<span>${th('liens.guest.all')}</span></a></div></section>
+      ${fight}${papers}
+      <p class="hint">${th('liens.guest.hint')}</p></div>`;
 }
 
 function renderWidget(ctx, w, i, count, editing) {
@@ -65,7 +93,14 @@ export default {
   render(ctx) {
     const { th, esc, icon } = ctx;
     if (!ctx.cprefs) return `<div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div>`;
+    if (ctx.role === 'guest') return guestHome(ctx);
     const d = current(ctx);
+    // première arrivée du MJ : son écran, pas « Compose ton tableau de bord » (le modèle « MJ » l'attend ici)
+    if (!d && ctx.role === 'gm' && !ctx.cprefs.gmLanded && views.has('ecran-mj')) {
+      const cid = ctx.cid;
+      setTimeout(() => { const c = app.ctx(); if (c.cid !== cid || c.view?.id !== 'dashboard') return; c.setCampaignPrefs({ dashboard: applyTemplate(null, 'mj'), gmLanded: true }); flushPrefs(); c.go(c.href({ cid, view: 'ecran-mj' }), { replace: true }); }, 0);
+      return `<div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span></div>`;
+    }
     const editing = !!ctx.ui.editing;
     const name = ctx.character?.name || ctx.campaign?.name || '';
     const greet = greeting(ctx);

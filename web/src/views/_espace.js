@@ -11,17 +11,18 @@
 import { P, icon } from '../core/icons.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { app, views } from '../core/app.js';
-import { t, th, has, getLang, term } from '../core/i18n.js';
+import { t, th, has, getLang, term, termText } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { sheet as openSheet, toast, confirm, announce } from '../core/dom.js';
 import { href, go, route } from '../core/router.js';
-import { pushUndo, undo, canUndo } from '../core/undo.js';
+import { pushUndo, undo, canUndo, lastUndoLabel } from '../core/undo.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { play } from '../core/sound.js';
 import { apply as applyRule, hpState, parseCommand, helpFor, isAction, actionLabel, roll as rollLocal } from '../../../shared/rules/index.js';
 import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField } from './_espace-logic.js';
+import { mdEntry } from './_shared.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -450,9 +451,11 @@ export function counterStep(ctx, e, dir) {
 export async function quickNote(ctx, body, o = {}) {
   const text = String(body || '').trim();
   if (!text) return null;
-  const vis = o.visibility || (ctx.prefs?.defaultVisibility === 'group' ? 'group' : 'private');
+  const vis = o.visibility || (['private', 'gm', 'group'].includes(ctx.prefs?.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private');
   if (vis === 'group' && !(await confirmFirstGroup(ctx, { title: noteTitle(text) }))) return null;
-  const res = await createEntry(ctx, { type: 'note', title: noteTitle(text) || t('espace.note.untitled'), body: text, data: { tags: extractTags(text), ...(o.data || {}) }, ...(o.parentId ? { parentId: o.parentId } : {}), ...(o.characterId ? { characterId: o.characterId } : {}) }, { visibility: vis, undoLabel: t('espace.note.undo') });
+  // titre lisible : « @Jacob » et « [[Jacob]] » (liés par le serveur) s'écrivent « Jacob »
+  const title = noteTitle(text).replace(/\[\[(?!entry:)([^[\]|\n]+)\]\]/g, '$1').replace(/(^|[\s(])@(?=[\p{L}\p{N}])/gu, '$1');
+  const res = await createEntry(ctx, { type: 'note', title: title || t('espace.note.untitled'), body: text, data: { tags: extractTags(text), ...(o.data || {}) }, ...(o.parentId ? { parentId: o.parentId } : {}), ...(o.characterId ? { characterId: o.characterId } : {}) }, { visibility: vis, undoLabel: t('espace.note.undo') });
   if (res?.id) { toast(t('w.notes.saved', { vis: visLabel(vis) }), { type: 'ok' }); play('ok'); }
   return res;
 }
@@ -470,7 +473,7 @@ export function privateNotesPanel(ctx, entryId, o = {}) {
   const title = o.title || flavor(ctx, 'priv', 'espace.pn.title');
   const items = (q.data?.items || []).filter((e) => e.visibility !== 'group' && !e.deletedAt).map(remember);
   const list = q.loading ? skel(2) : q.error ? `<p class="wd-err">${esc(q.error.message)}</p>`
-    : items.length ? `<ul class="esp-pn-list">${items.map((e) => `<li data-key="pn-${esc(e.id)}"><div class="prose">${ctx.md(e.body || e.title)}</div>
+    : items.length ? `<ul class="esp-pn-list">${items.map((e) => `<li data-key="pn-${esc(e.id)}"><div class="prose">${mdEntry(ctx, e, e.body || e.title)}</div>
         <div class="row between"><small class="muted">${esc(ctx.fmtRel(e.updatedAt))}</small><span class="row nowrap">${visChip(ctx, e)}
         <button type="button" class="iconbtn sm" data-a="esp-pn-del" data-id="${esc(e.id)}" aria-label="${th('espace.note.trash')}" title="${th('espace.note.trash')}">${icon('trash')}</button></span></div></li>`).join('')}</ul>`
       : `<p class="muted small">${th('espace.pn.empty')}</p>`;
@@ -490,16 +493,67 @@ export const hooks = {};
 const NAV_TO = { status: 'fiche', sheet: 'fiche', inventory: 'sac', collection: 'collections', journal: 'carnet', history: 'fiche' };
 const NAV_OTHER = { rules: ['regles', 'srd', 'compendium'], map: ['carte', 'map'], dice: ['des', 'dashboard'] };
 
-/** HTML de la barre de commande (formulaire autonome : Entrée valide). */
+/** Aperçu courant de chaque barre de commande (survit aux nouveaux rendus). */
+const PREVIEW = new Map();
+/** HTML de la barre de commande (formulaire autonome : Entrée valide) et de son aperçu. */
 export function commandBar(ctx, { id = 'cmd', hint = true } = {}) {
   if (ctx.role === 'guest') return '';
-  return `<form class="esp-cmd" data-esp-form="cmd" data-key="esp-cmd-${esc(id)}" role="search" aria-label="${th('espace.cmd.label')}">
+  const prev = PREVIEW.get(id) || null;
+  return `<form class="esp-cmd" data-esp-form="cmd" data-cmd-id="${esc(id)}" data-key="esp-cmd-${esc(id)}" role="search" aria-label="${th('espace.cmd.label')}">
     <span class="esp-cmd-i" aria-hidden="true">${icon('terminal')}</span>
     <label class="sr" for="esp-cmd-${esc(id)}">${th('espace.cmd.label')}</label>
-    <input id="esp-cmd-${esc(id)}" name="q" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-keep="1" placeholder="${th('espace.cmd.placeholder')}" aria-describedby="esp-cmd-h-${esc(id)}">
+    <input id="esp-cmd-${esc(id)}" name="q" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-keep="1" placeholder="${th('espace.cmd.placeholder')}" aria-describedby="esp-cmd-p-${esc(id)} esp-cmd-h-${esc(id)}">
     <button type="submit" class="btn primary sm">${th('espace.cmd.go')}</button>
     <button type="button" class="iconbtn sm" data-a="esp-cmd-help" aria-label="${th('espace.cmd.help')}" title="${th('espace.cmd.help')}">${icon('question')}</button>
-  </form>${hint ? `<p class="hint esp-cmd-hint" id="esp-cmd-h-${esc(id)}" data-key="esp-cmd-h-${esc(id)}">${th('espace.cmd.hint')}</p>` : `<span class="sr" id="esp-cmd-h-${esc(id)}">${th('espace.cmd.hint')}</span>`}`;
+  </form><p class="esp-cmd-prev${prev?.warn ? ' warn' : ''}" id="esp-cmd-p-${esc(id)}" data-key="esp-cmd-p-${esc(id)}" aria-live="polite">${esc(prev?.text || '')}</p>${hint ? `<p class="hint esp-cmd-hint" id="esp-cmd-h-${esc(id)}" data-key="esp-cmd-h-${esc(id)}">${th('espace.cmd.hint')}</p>` : `<span class="sr" id="esp-cmd-h-${esc(id)}">${th('espace.cmd.hint')}</span>`}`;
+}
+
+/** Actions dont le résultat dépend d'un jet de dés : l'aperçu les nomme sans les simuler. */
+const RANDOM_ACTIONS = new Set(['drinkPotion', 'spendHitDice', 'shortRest', 'longRest', 'deathSave', 'levelUp']);
+/** Mot « avantage » / « désavantage » d'un jet (terme de jeu). */
+const advWord = (args) => (args?.adv ? termText('Advantage', 'Avantage') : args?.dis ? termText('Disadvantage', 'Désavantage') : '');
+/**
+ * Ce que la commande va faire, avant Entrée : { text, warn } ou null. Les actions de fiche passent par le moteur
+ * local (apply, { lang }) sur une copie : « → −7 PV · 23 → 16 ».
+ */
+export function commandPreview(ctx, text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const c = shownChar(ctx);
+  const names = c ? [c.name, String(c.name).split(/[\s«»"]+/)[0]].filter(Boolean) : [];
+  const r = parseCommand(raw, getLang(), { sheet: c?.sheet, names });
+  if (!r) return null;
+  const arrow = (s) => ({ text: `→ ${s}` });
+  switch (r.c) {
+    case 'undo': return arrow(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('undo.none'));
+    case 'help': return arrow(t('liens.cmd.prev.help'));
+    case 'roll': { const w = advWord(r.args); return arrow(t('liens.cmd.prev.roll', { expr: r.args.expr }) + (w ? ` · ${w}` : '') + (r.args.crit ? ` · ${t('w.des.crit')}` : '')); }
+    case 'note': return arrow(t('liens.cmd.prev.note', { text: noteTitle(r.args.text) }));
+    case 'nav': {
+      const to = NAV_TO[r.args.to] || (NAV_OTHER[r.args.to] || []).find((v) => views.has(v));
+      const v = to ? views.get(to) : null;
+      return arrow(v ? t('liens.cmd.prev.open', { name: t(v.navTitle || v.title) }) : t('liens.cmd.prev.nav'));
+    }
+    case 'collection': return r.args.side === 'right' ? { text: t('espace.cmd.rightShoe'), warn: true } : arrow(t('liens.cmd.prev.collection'));
+    case 'ai': case 'aiTurn': return arrow(t('liens.cmd.prev.ai'));
+    case 'potion': return c?.sheet ? arrow(actionLabel('drinkPotion', ctx.lang)) : { text: t('espace.cmd.noChar'), warn: true };
+    case 'unknown': return { text: t('liens.cmd.prev.unknown'), warn: true };
+    default: break;
+  }
+  if (r.c === 'concentration' && r.args.on !== false && !r.args.spell && !c?.sheet?.concentration) return arrow(t('liens.cmd.prev.concAsk'));
+  if (!isAction(r.c)) return arrow(t('liens.cmd.prev.other'));
+  if (!c?.sheet) return { text: t('espace.cmd.noChar'), warn: true };
+  if (RANDOM_ACTIONS.has(r.c)) return arrow(actionLabel(r.c, ctx.lang));
+  try {
+    const res = applyRule(c.sheet, r.c, r.args, { lang: ctx.lang });
+    const hp = new RegExp(`^${ctx.lang === 'en' ? 'HP' : 'PV'} `);
+    const main = [res.q, String(res.d || '').replace(hp, '')].filter(Boolean).join(' · ');
+    const extra = importantMsgs(res.msgs)[0] || '';
+    return { text: `→ ${main.length > 160 ? main.slice(0, 159) + '…' : main}${extra ? ` — ${extra}` : ''}`, warn: !!extra };
+  } catch (e) {
+    if (e?.name === 'RuleError') return { text: e.message, warn: true };
+    return null;
+  }
 }
 /** Aide de la barre de commande (exemples dans la langue de l'interface). */
 export function commandHelp(_ctx) {
@@ -525,8 +579,17 @@ export async function runCommand(ctx, text) {
     case 'help': commandHelp(ctx); return true;
     case 'roll': {
       const res = await rollDice(ctx, r.args.expr, '', { adv: r.args.adv, dis: r.args.dis, characterId: c?.id });
-      toast(`${res.expr} → ${res.total}${res.crit ? ' · ' + t('w.des.crit') : res.fumble ? ' · ' + t('w.des.fumble') : ''} (${res.detail || ''})`, { type: res.crit ? 'ok' : res.fumble ? 'error' : '' });
+      const w = advWord(r.args);
+      toast(`${res.expr}${w ? ` (${w})` : ''} → ${res.total}${res.crit ? ' · ' + t('w.des.crit') : res.fumble ? ' · ' + t('w.des.fumble') : ''} (${res.detail || ''})`, { type: res.crit ? 'ok' : res.fumble ? 'error' : '' });
       return true;
+    }
+    case 'concentration': {
+      if (!need()) return true;
+      // « concentration » seul : on demande le sort (sinon la fiche indiquerait « sort »)
+      if (r.args.on === false || r.args.spell || c.sheet.concentration) break;
+      const v = await ctx.form({ title: t('liens.cmd.concTitle'), fields: [{ id: 'spell', label: termText('Spell', 'Sort'), required: true, autofocus: true, maxlength: 80, placeholder: t('liens.cmd.concPh') }], ok: t('liens.cmd.concOk') });
+      if (!v?.spell?.trim()) return false;
+      return !!(await act(ctx, c, 'concentration', { on: true, spell: v.spell.trim() }));
     }
     case 'potion': return need() && !!(await act(ctx, c, 'drinkPotion', {}, { sound: 'ok' }));
     case 'note': return !!(await quickNote(ctx, r.args.text, { characterId: c?.id }));
@@ -568,8 +631,19 @@ export async function runCommand(ctx, text) {
 const FORMS = {
   async cmd(f, ctx, v) {
     const input = f.querySelector('input[name="q"]');
+    const id = f.dataset.cmdId || 'cmd';
+    const inSheet = !!f.closest('dialog');
+    const r = parseCommand(String(v.q || ''), getLang(), {});
+    // commandes qui ouvrent un écran ou une feuille : la barre (Ctrl+K) se ferme d'abord
+    if (inSheet && r && OPENS_UI.has(r.c)) closeCmdSheet();
     const ok = await runCommand(ctx, v.q);
-    if (ok && input) { input.value = ''; input.focus(); }
+    if (!ok) return;
+    PREVIEW.delete(id);
+    const p = document.getElementById(`esp-cmd-p-${id}`);
+    if (p) { p.textContent = ''; p.classList.remove('warn'); }
+    if (input) input.value = '';
+    if (inSheet) closeCmdSheet();
+    else if (input) input.focus();
   },
   async 'pn-add'(f, ctx, v) {
     const input = f.querySelector('input[name="body"]');
@@ -577,6 +651,10 @@ const FORMS = {
     if (res && input) { input.value = ''; input.focus(); }
   },
 };
+const OPENS_UI = new Set(['help', 'nav', 'levelUp', 'shortRest', 'ai', 'aiTurn', 'concentration']);
+let cmdSheet = null;
+function closeCmdSheet() { const s = cmdSheet; cmdSheet = null; s?.close(null); }
+
 /** Ajoute des formulaires autonomes (utilisables dans n'importe quelle vue, même d'une autre équipe). */
 export function registerEspForms(obj) { Object.assign(FORMS, obj); }
 
@@ -592,6 +670,17 @@ if (typeof document !== 'undefined' && !globalThis.__espaceInstalled) {
     ev.preventDefault();
     const fn = FORMS[f.dataset.espForm];
     if (fn) runSafe(() => fn(f, app.ctx(), Object.fromEntries(new FormData(f).entries()), ev));
+  });
+  // aperçu de la commande à la frappe (moteur local, sur une copie de la fiche)
+  document.addEventListener('input', (ev) => {
+    const input = ev.target;
+    if (input?.name !== 'q' || !input.closest?.('form[data-esp-form="cmd"]')) return;
+    const id = input.closest('form').dataset.cmdId || 'cmd';
+    let pv = null;
+    try { pv = commandPreview(app.ctx(), input.value); } catch (e) { pv = null; }
+    if (pv) PREVIEW.set(id, pv); else PREVIEW.delete(id);
+    const p = document.getElementById(`esp-cmd-p-${id}`);
+    if (p) { p.textContent = pv?.text || ''; p.classList.toggle('warn', !!pv?.warn); }
   });
   // « / » : place le curseur dans la barre de commande (écrans de mon espace)
   document.addEventListener('keydown', (ev) => {
@@ -610,7 +699,9 @@ registerGlobalActions({
   // barre de commande accessible partout (Ctrl+K, bouton de l'en-tête) : -7 gobelin, +12 po, repos long…
   'cmd-open': (_el, ctx) => {
     if (!ctx?.cid || ctx.role === 'guest') return;
-    const s = openSheet({ title: `${icon('terminal')} ${th('nav.command')}`, body: `${commandBar(ctx, { id: 'global' })}<p class="hint">${th('nav.commandHint')}</p>` });
+    PREVIEW.delete('global');
+    const s = openSheet({ title: `${icon('terminal')} ${th('nav.command')}`, cls: 'esp-cmdsheet', body: `${commandBar(ctx, { id: 'global' })}<p class="hint">${th('nav.commandHint')}</p>`, onClose: () => { if (cmdSheet === s) cmdSheet = null; } });
+    cmdSheet = s;
     setTimeout(() => s?.el?.querySelector('input[name="q"]')?.focus(), 30);
   },
   'esp-vis': async (el, ctx) => { const e = await entryById(ctx, el.dataset.id); if (e) await openVisibility(ctx, e); },

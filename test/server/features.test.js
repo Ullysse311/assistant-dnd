@@ -413,3 +413,121 @@ test('audit : panthéon selon le partage ; personnage et dés rattachés seuleme
   assert.equal((await julien.post(`${B()}/entries`, { type: 'note', title: 'x', characterId: s.id })).status, 400);
   assert.equal((await julien.post(`${B()}/dice`, { expr: '1d20', characterId: s.id })).status, 400);
 });
+
+// ------------------------------------------------------------ équipe « Table de jeu »
+test('table : les états d’un PJ au combat sont ceux de sa fiche (une seule vérité), le MJ reçoit un refus clair', async () => {
+  const { gm, julien, remy } = P;
+  const C = `${B()}/characters`;
+  const cur = (await gm.get(`${B()}/combat`)).body.current;
+  if (cur) await (cur.canDrive ? gm : julien).post(`${B()}/combats/${cur.id}/ops`, { action: 'end' });
+  const t = (await julien.post(C, { name: 'Tobin T', sheet: { name: 'Tobin T', hp: { current: 35, max: 35, temp: 0 }, conditions: [], exhaustion: 0 }, shareGroup: 'status' })).body;
+  const c = (await gm.post(`${B()}/combats`, { name: 'Vérité', combatants: [{ name: 'Gobelin', init: 5, hp: 7 }] })).body;
+  await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: t.id, init: 18 } });
+  const me = (v) => v.order.find((x) => x.characterId === t.id);
+  // depuis le combat : appliqué à la fiche par le moteur (annulable depuis la fiche)
+  let v = (await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'conditions', args: { id: me((await julien.get(`${B()}/combat`)).body.current).id, conditions: ['poisoned', 'Prone'] } })).body;
+  assert.deepEqual(me(v).conditions.sort(), ['poisoned', 'prone']);
+  let sheet = (await julien.get(`${C}/${t.id}`)).body.sheet;
+  assert.deepEqual(sheet.conditions.map((x) => x.id).sort(), ['poisoned', 'prone'], 'la fiche porte les états posés dans le combat');
+  // depuis la fiche : le combat suit (le MJ et un joueur qui voit l'état)
+  await julien.post(`${C}/${t.id}/actions`, { action: 'condition', args: { id: 'prone', on: false } });
+  await julien.post(`${C}/${t.id}/actions`, { action: 'exhaustion', args: { value: 2 } });
+  const asGm = me((await gm.get(`${B()}/combat`)).body.current);
+  assert.deepEqual(asGm.conditions, ['poisoned', 'exhaustion']);
+  assert.equal(asGm.exhaustion, 2);
+  assert.deepEqual(me((await remy.get(`${B()}/combat`)).body.current).conditions, ['poisoned', 'exhaustion'], 'partage « état » : les états restent visibles');
+  // le MJ ne modifie pas la fiche d'un joueur : refus explicite, rien n'a changé
+  const refused = await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'conditions', args: { id: asGm.id, conditions: [] } });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.error.code, 'pc_owner_only');
+  assert.equal((await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'conditions', args: { id: asGm.id, conditions: [] } })).status, 403);
+  assert.equal((await julien.get(`${C}/${t.id}`)).body.sheet.conditions.length, 1);
+  // épuisement depuis le combat, état libre ajouté puis retiré par son nom ; annulation par la fiche
+  v = (await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'conditions', args: { id: asGm.id, conditions: ['poisoned', 'Marqué'], exhaustion: 1 } })).body;
+  assert.deepEqual(me(v).conditions, ['poisoned', 'Marqué', 'exhaustion']);
+  assert.equal(me(v).exhaustion, 1);
+  v = (await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'conditions', args: { id: asGm.id, conditions: ['poisoned'], exhaustion: 0 } })).body;
+  assert.deepEqual(me(v).conditions, ['poisoned']);
+  await julien.post(`${C}/${t.id}/undo`, {});
+  sheet = (await julien.get(`${C}/${t.id}`)).body.sheet;
+  assert.equal(sheet.exhaustion, 1, 'chaque changement est annulable depuis la fiche');
+  // les monstres gardent leurs états dans le combat (Exhaustion compris)
+  const gob = v.order.find((x) => x.name === 'Gobelin');
+  v = (await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'conditions', args: { id: gob.id, conditions: ['prone', 'exhaustion'] } })).body;
+  assert.deepEqual(v.order.find((x) => x.id === gob.id).conditions, ['prone', 'exhaustion']);
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' });
+});
+
+test('table : « tu es le prochain » (on_deck) au joueur qui suit, en temps réel seulement', async () => {
+  const { gm, julien, remy } = P;
+  const cur = (await gm.get(`${B()}/combat`)).body.current;
+  if (cur) await (cur.canDrive ? gm : julien).post(`${B()}/combats/${cur.id}/ops`, { action: 'end' });
+  const c = (await gm.post(`${B()}/combats`, { combatants: [{ name: 'Ogre', init: 20, hp: 50 }, { name: 'Caché', init: 12, hp: 5, hidden: true }] })).body;
+  await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: tobinId, init: 10 } });
+  await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: remyCharId, init: 15 } });
+  const ctl = new AbortController();
+  const res = await fetch(`${srv.base}${B()}/events`, { headers: { cookie: julien.cookie }, signal: ctl.signal });
+  const reader = res.body.getReader(); const got = [];
+  const pump = (async () => { const dec = new TextDecoder(); try { for (;;) { const { value, done } = await reader.read(); if (done) break; got.push(dec.decode(value)); } } catch { /* */ } })();
+  await new Promise((r) => setTimeout(r, 80));
+  // Ogre → Mass Baf’ : le suivant visible est Tobin (le combattant caché est sauté)
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'next' });
+  await new Promise((r) => setTimeout(r, 120)); ctl.abort(); await pump;
+  const txt = got.join('');
+  assert.ok(txt.includes('"on_deck"'), txt.slice(-600));
+  assert.ok(!txt.includes('Caché'), 'rien ne fuit du combattant caché');
+  const n = (await julien.get(`/api/notifications?campaign=${P.cid}`)).body.items;
+  assert.ok(!n.some((x) => x.kind === 'on_deck'), 'pas enregistrée dans la cloche');
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' });
+});
+
+test('table : la notification de réponse du MJ montre le début de la réponse', async () => {
+  const { gm, julien } = P;
+  const q = (await julien.post(`${B()}/entries`, { type: 'question', title: 'Relance d’inspiration ?', visibility: 'gm' })).body;
+  await gm.post(`${B()}/entries/${q.id}/comments`, { body: '**Oui** : tu relances un dé de ton choix, puis tu gardes le nouveau résultat même s’il est pire, c’est la règle 2024 et elle est stricte, même pour un halfelin chanceux qui a déjà relancé ses 1.' });
+  let n = (await julien.get(`/api/notifications?campaign=${P.cid}`)).body.items.find((x) => x.kind === 'gm_answer' && x.payload.entryId === q.id);
+  assert.ok(n, 'notification reçue');
+  assert.ok(n.payload.answer.startsWith('Oui : tu relances'), n.payload.answer);
+  assert.ok(n.payload.answer.length <= 140 && n.payload.answer.endsWith('…'));
+  const { render } = await import('../../server/services/notifications.js');
+  assert.equal(render('gm_answer', n.payload, 'en').body.startsWith('“Oui'), true);
+  assert.equal(render('on_deck', { name: 'Tobin', round: 2 }, 'en').title, 'You’re up next');
+  await gm.post(`${B()}/entries/${q.id}/resolve`, { resolved: true, answer: 'Non, finalement.' });
+  n = (await julien.get(`/api/notifications?campaign=${P.cid}`)).body.items.filter((x) => x.kind === 'gm_answer' && x.payload.entryId === q.id);
+  assert.equal(n[0].payload.answer, 'Non, finalement.');
+});
+
+test('table : bilan de la soirée (combats, monstres vaincus, dégâts subis visibles, butin de la session, documents révélés)', async () => {
+  const { gm, julien, remy } = P;
+  for (const s of (await gm.get(`${B()}/sessions/live`)).body.items) await gm.post(`${B()}/sessions/${s.id}/end`, {});
+  const cur = (await gm.get(`${B()}/combat`)).body.current;
+  if (cur) await (cur.canDrive ? gm : julien).post(`${B()}/combats/${cur.id}/ops`, { action: 'end' });
+  const s = (await gm.post(`${B()}/sessions`, { title: 'Bilan' })).body;
+  const h = (await gm.post(`${B()}/entries`, { type: 'handout', title: 'Carte du marais', visibility: 'gm' })).body;
+  const c = (await gm.post(`${B()}/combats`, { name: 'Marais', combatants: [{ name: 'Gobelin 1', init: 9, hp: 7 }, { name: 'Gobelin 2', init: 9, hp: 7 }, { name: 'Loup', init: 3, hp: 11, hidden: true }] })).body;
+  const g1 = c.order.find((x) => x.name === 'Gobelin 1');
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: g1.id, damage: 9 } });
+  const wolf = c.order.find((x) => x.name === 'Loup');
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: wolf.id, damage: 20 } });
+  await julien.post(`${B()}/characters/${tobinId}/actions`, { action: 'damage', args: { amount: 6 } });
+  await julien.post(`${B()}/characters/${tobinId}/actions`, { action: 'damage', args: { amount: 2 } });
+  await julien.post(`${B()}/characters/${tobinId}/undo`, {});
+  await julien.post(`${B()}/entries`, { type: 'loot', title: '40 po et une clé', sessionId: s.id, data: { coins: { gp: 40 }, items: [{ name: 'clé', qty: 1 }], sessionId: s.id } });
+  await gm.post(`${B()}/entries/${h.id}/visibility`, { visibility: 'group' });
+  const asJ = (await julien.get(`${B()}/sessions/${s.id}/digest`)).body;
+  const m = asJ.combats.find((x) => x.id === c.id);
+  assert.ok(m, JSON.stringify(asJ));
+  assert.deepEqual(m.defeated, [{ name: 'Gobelin', n: 1 }], 'le loup caché ne fuit pas');
+  assert.equal(m.dealt, 0, 'les PV des monstres cachés aux joueurs : dégâts infligés invisibles');
+  assert.deepEqual(asJ.damage.map((x) => [x.name, x.taken]), [['Tobin', 6]], 'dégâts subis (annulation déduite)');
+  assert.equal(asJ.loot[0].title, '40 po et une clé');
+  assert.deepEqual(asJ.revealed.map((x) => x.title), ['Carte du marais']);
+  const asGm = (await gm.get(`${B()}/sessions/${s.id}/digest`)).body;
+  const mg = asGm.combats.find((x) => x.id === c.id);
+  assert.deepEqual(mg.defeated.map((x) => x.name).sort(), ['Gobelin', 'Loup']);
+  assert.equal(mg.dealt, 29, 'dégâts annoncés par le meneur (9 + 20)');
+  assert.equal(asGm.loot.length, 0, 'le butin privé de Julien reste privé');
+  assert.deepEqual((await remy.get(`${B()}/sessions/${s.id}/digest`)).body.damage, [], 'Tobin ne partage que son état : pas de chiffres pour Rémy');
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' });
+  await gm.post(`${B()}/sessions/${s.id}/end`, {});
+});

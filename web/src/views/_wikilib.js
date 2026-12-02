@@ -287,3 +287,46 @@ export function magicItems(loots) {
   }
   return out;
 }
+
+/* ------------------------------------------------------------ attitude d'un PNJ (liste fermée) */
+/** Attitudes d'un PNJ envers le groupe (liste fermée, traduite : liens.att.<id>). */
+export const NPC_ATTITUDES = Object.freeze(['ally', 'friendly', 'indifferent', 'hostile', 'family', 'unknown']);
+const ATT_WORDS = {
+  ally: ['ally', 'allied', 'allie', 'alliee', 'allies', 'alliees', 'allie e'],
+  friendly: ['friendly', 'friend', 'amical', 'amicale', 'amicaux', 'amicales', 'ami', 'amie'],
+  indifferent: ['indifferent', 'indifferente', 'neutral', 'neutre'],
+  hostile: ['hostile', 'hostiles', 'enemy', 'ennemi', 'ennemie', 'ennemis'],
+  family: ['family', 'famille', 'parent', 'parente'],
+  unknown: ['unknown', 'inconnu', 'inconnue', 'inconnus', '?'],
+  dead: ['dead', 'mort', 'morte', 'decede', 'decedee'],
+};
+const ATT_INDEX = new Map(Object.entries(ATT_WORDS).flatMap(([id, ws]) => ws.map((w) => [w, id])));
+/**
+ * Identifiant d'attitude d'une valeur enregistrée (identifiant, ou mot libre des anciennes données / de l'import
+ * Tobin HQ : « amical », « Alliée », « Inconnue »…). 'dead' pour « Mort » (ce n'est pas une attitude : alive = false).
+ * null si vide ou inconnu (le texte d'origine reste alors affiché tel quel).
+ */
+export function npcAttitude(v) {
+  if (v == null) return null;
+  const s = String(v).trim();
+  if (!s) return null;
+  if (NPC_ATTITUDES.includes(s)) return s;
+  const n = s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z?]+/g, ' ').trim();
+  return ATT_INDEX.get(n) || null;
+}
+
+/* ------------------------------------------------------------ fil d'activité : actions répétées */
+/**
+ * Regroupe les lignes consécutives identiques (même personne, même verbe, même élément ou même personnage, même jour) :
+ * « Julien a mis la fiche à jour » ×10 devient une ligne { ...la plus récente, count: 10, ids }.
+ */
+export function groupRepeats(items, getDate = (x) => x.createdAt) {
+  const out = [];
+  for (const a of items || []) {
+    const prev = out[out.length - 1];
+    const same = prev && prev.actorId === a.actorId && prev.verb === a.verb && (prev.entryId || null) === (a.entryId || null)
+      && (prev.characterId || null) === (a.characterId || null) && dayKey(getDate(prev)) === dayKey(getDate(a));
+    if (same) { prev.count += 1; prev.ids.push(a.id); prev.firstAt = getDate(a); } else out.push({ ...a, count: 1, ids: [a.id], firstAt: getDate(a) });
+  }
+  return out;
+}

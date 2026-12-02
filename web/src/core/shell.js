@@ -9,11 +9,20 @@ import { href } from './router.js';
 import { api } from './api.js';
 import { themeInfo, currentTheme } from './theme.js';
 import { canUndo, lastUndoLabel, onUndo } from './undo.js';
+import { store } from './store.js';
 
 let lastCtx = null;
-/** Points d'extension posés par les écrans (évite les imports circulaires cœur ↔ vues) : bell(ctx) → HTML de la cloche. */
-export const hooks = { bell: null };
+/**
+ * Points d'extension posés par les écrans (évite les imports circulaires cœur ↔ vues) :
+ * - bell(ctx) → HTML de la cloche ;
+ * - banner(ctx) → HTML d'un bandeau fixe sous l'en-tête (« C'est à toi », « Tu es le prochain »), '' sinon ;
+ * - liveCombat(ctx) → vrai pendant un combat actif : l'onglet « Ce soir » du téléphone devient « Combat » (pastille).
+ * Les données lues par banner et liveCombat sont suivies : la coquille se redessine quand elles changent.
+ */
+export const hooks = { bell: null, banner: null, liveCombat: null };
 const MAX_TABS = 5;
+let shellDeps = new Set();
+store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
 /** Groupes de navigation (rail sur PC, feuille « Plus » sur téléphone). Une vue peut déclarer navGroup. */
 export const NAV_GROUPS = [
@@ -74,8 +83,21 @@ export function render(ctx) {
   const viewTitle = t(ctx.view?.title || 'app.name');
   const main = ctx.campaign?.name || t('app.name');
   const undoLabel = canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('undo.none');
+  // points d'extension des écrans : bandeau de tour et combat en cours (lectures suivies pour se redessiner)
+  const ext = store.track(() => {
+    let banner = '', live = false;
+    if (ctx.cid && ctx.me) {
+      try { banner = hooks.banner ? hooks.banner(ctx) || '' : ''; } catch (e) { console.error(e); banner = ''; }
+      try { live = !!(hooks.liveCombat && hooks.liveCombat(ctx)); } catch (e) { console.error(e); live = false; }
+    }
+    return { banner, live };
+  });
+  shellDeps = ext.deps;
+  const { banner, live } = ext.result;
+  const topEl = document.getElementById('top');
+  topEl.classList.toggle('has-banner', !!banner);
 
-  morph(document.getElementById('top'), `
+  morph(topEl, `
     ${emblem(info.motif)}
     <div class="top-t"><b>${esc(main)}</b><small>${esc(viewTitle)}</small></div>
     <div class="top-r">
@@ -84,12 +106,14 @@ export function render(ctx) {
  ${ctx.cid && ctx.role !== 'guest' ? `<button type="button" class="iconbtn hide-sm" data-a="cmd-open" aria-label="${th('nav.command')} (Ctrl+K)" title="${th('nav.command')} (Ctrl+K)">${icon('terminal')}</button>` : ''}
       <button type="button" class="iconbtn" data-a="undo" aria-label="${esc(undoLabel)}" title="${esc(undoLabel)}"${canUndo() ? '' : ' disabled'}>${icon('undo')}</button>
       <button type="button" class="btn ghost sm btn-claude" data-a="claude" aria-label="${th('claude.open')}">${icon('spark')}<span>${th('claude.name')}</span></button>
-    </div>`);
+    </div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}`);
 
   const cur = ctx.view?.id;
   const item = (v, cls2) => {
     const on = v.id === cur;
-    return `<a class="${cls2}" data-key="n-${esc(v.id)}" href="${esc(href({ cid: ctx.cid, view: v.id === 'dashboard' ? '' : v.id }))}"${on ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${th(v.navTitle || v.title)}</span></a>`;
+    // pastille « combat en cours » sur l'onglet Combat (texte pour les lecteurs d'écran)
+    const dot = live && v.id === 'combat' ? `<i class="tab-dot" aria-hidden="true"></i><span class="sr"> · ${th('table.tab.live')}</span>` : '';
+    return `<a class="${cls2}${dot ? ' tab-live' : ''}" data-key="n-${esc(v.id)}" href="${esc(href({ cid: ctx.cid, view: v.id === 'dashboard' ? '' : v.id }))}"${on ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${th(v.navTitle || v.title)}</span>${dot}</a>`;
   };
 
   const me = ctx.me;
@@ -100,12 +124,10 @@ export function render(ctx) {
     ${ctx.cid ? `<a class="rail-i" data-key="camps" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a>` : ''}
     ${me ? `<div class="rail-user" data-key="user">${icon('user')}<span class="grow">${esc(me.displayName || me.username)}</span><button type="button" class="iconbtn sm" data-a="logout" aria-label="${th('auth.logout')}" title="${th('auth.logout')}">${icon('logout')}</button></div>` : ''}`);
 
-  let bar = tabs;
-  let more = false;
-  if (bar.length > MAX_TABS) { bar = tabs.slice(0, MAX_TABS - 1); more = true; }
+  const { bar, more, overflow } = splitTabs(tabs, all, live);
   const tabsEl = document.getElementById('tabs');
   tabsEl.setAttribute('aria-label', t('nav.main'));
-  morph(tabsEl, ctx.cid ? bar.map((v) => item(v, 'tab')).join('') + (more ? `<button type="button" class="tab" data-key="more" data-a="nav-more"${tabs.slice(MAX_TABS - 1).some((v) => v.id === cur) ? ' aria-current="page"' : ''}>${icon('more')}<span>${th('nav.more')}</span></button>` : '')
+  morph(tabsEl, ctx.cid ? bar.map((v) => item(v, 'tab')).join('') + (more ? `<button type="button" class="tab" data-key="more" data-a="nav-more"${overflow.some((v) => v.id === cur) ? ' aria-current="page"' : ''}>${icon('more')}<span>${th('nav.more')}</span></button>` : '')
     : `<a class="tab" href="#/campaigns"${cur === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="tab" href="#/settings"${cur === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`);
 }
 
@@ -127,10 +149,30 @@ export function setViewsGetter(fn) { viewsGetter = fn; }
 const appViews = () => viewsGetter();
 export const lastShellCtx = () => lastCtx;
 
+/**
+ * Barre d'onglets du téléphone : { bar, more, overflow }. Pendant un combat actif (live), l'onglet « Ce soir »
+ * devient « Combat » s'il n'est pas déjà dans la barre ; « Ce soir » passe alors dans « Plus ».
+ */
+function splitTabs(tabs, all, live) {
+  let bar = tabs;
+  let more = false;
+  if (bar.length > MAX_TABS) { bar = tabs.slice(0, MAX_TABS - 1); more = true; }
+  if (live && !bar.some((v) => v.id === 'combat')) {
+    const combat = all.find((v) => v.id === 'combat');
+    const i = bar.findIndex((v) => v.id === 'session');
+    if (combat && i >= 0) {
+      bar = bar.map((v, k) => (k === i ? combat : v));
+      if (!more) { more = true; if (bar.length >= MAX_TABS) bar = bar.slice(0, MAX_TABS - 1); }
+    }
+  }
+  return { bar, more, overflow: tabs.filter((v) => !bar.includes(v)) };
+}
 /** Onglets en trop (bouton « Plus »). */
 export function overflowTabs(ctx) {
-  const tabs = visibleTabs(ctx, navViews(ctx));
-  return tabs.length > MAX_TABS ? tabs.slice(MAX_TABS - 1) : [];
+  const all = navViews(ctx);
+  let live = false;
+  try { live = !!(ctx.cid && ctx.me && hooks.liveCombat && hooks.liveCombat(ctx)); } catch (e) { live = false; }
+  return splitTabs(visibleTabs(ctx, all), all, live).overflow;
 }
 
 /** Détails de la synchro (feuille). */

@@ -25,6 +25,8 @@ Object.assign(P, {
   wkLink: 'M9 15l6-6M10.5 6.5l1-1a4 4 0 0 1 5.7 5.7l-1 1M13.5 17.5l-1 1a4 4 0 0 1-5.7-5.7l1-1',
   wkBack: 'M15 6l-6 6 6 6',
   wkImage: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5a1.5 1.5 0 1 0 0 .01',
+  // « Base commune » : une étagère de livres (distincte du livre seul des « Règles »)
+  wkBase: 'M3.5 20.5h17M5.5 20.5V5h3.5v15.5M9 20.5V3.5h3.5v17M13.4 6.3l3.4-.9 3.7 14.2-3.4.9zM5.5 8.5H9M9 7.5h3.5M5.5 17H9M9 17.5h3.5',
 });
 
 // ------------------------------------------------------------ types d'entrées
@@ -74,7 +76,7 @@ export const entryHref = (ctx, id) => ctx.href({ cid: ctx.cid, view: 'wiki', id 
 export const viewHref = (ctx, view, params) => ctx.href({ cid: ctx.cid, view, params });
 export const assetUrl = (ctx, id) => `/api/campaigns/${encodeURIComponent(ctx.cid)}/assets/${encodeURIComponent(id)}`;
 /** Écrans de l'équipe pour la sous-navigation de la base commune. */
-export const SUBNAV = [['wiki', 'book'], ['quetes', 'quest'], ['chronologie', 'calendar'], ['rumeurs', 'chat'], ['citations', 'wkQuote'], ['relations', 'wkGraph'], ['butin', 'coin'], ['activite', 'wkPulse'], ['recherche', 'search']];
+export const SUBNAV = [['wiki', 'wkBase'], ['quetes', 'quest'], ['chronologie', 'calendar'], ['rumeurs', 'chat'], ['citations', 'wkQuote'], ['relations', 'wkGraph'], ['butin', 'coin'], ['activite', 'wkPulse'], ['recherche', 'search']];
 export function subnav(ctx, current) {
   const items = SUBNAV.filter(([id]) => hasView(id));
   return `<nav class="wk-subnav" aria-label="${th('wiki.subnav')}" data-key="subnav">${items.map(([id, ic]) => `<a class="chip${id === current ? ' on' : ''}" href="${esc(viewHref(ctx, id))}"${id === current ? ' aria-current="page"' : ''} data-key="sn-${id}">${ctx.icon(ic)}<span>${th('nav.' + id)}</span></a>`).join('')}</nav>`;

@@ -218,3 +218,38 @@
 .so-synblock { border-top: 1px solid var(--line); padding-top: 8px; }
 .so-wtr input { flex: 1; min-width: 0; }
 .so-wtres { margin: 0; font-weight: 700; }
+
+/* ------------------------------------------------------------ table de jeu : « Mon personnage » (écran Combat) */
+.tb-me { display: flex; flex-direction: column; gap: 12px; }
+.tb-me .card-h { margin-bottom: 0; }
+.tb-me.tb-myturn { border-color: var(--brand); box-shadow: var(--shadow), 0 0 0 3px color-mix(in srgb, var(--brand) 40%, transparent); }
+.tb-hp { display: flex; flex-direction: column; gap: 8px; }
+.tb-hpline { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
+.tb-hpn { font-family: var(--font-title); font-size: 2.5rem; line-height: 1; }
+.tb-hpm { color: var(--muted); font-weight: 700; }
+.tb-ac { margin-left: auto; }
+.tb-hpbtns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); gap: 8px; }
+.tb-hpbtns .btn { padding-inline: 8px; }
+.tb-dmg { background: var(--chip); color: var(--chip-ink); border-color: transparent; }
+.tb-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tb-sec .so-h3 { margin: 0; }
+.tb-conds .chip, .tb-toggles .chip, .tb-ba .chip { min-height: 44px; white-space: normal; text-align: left; }
+.tb-more { border-style: dashed; }
+.tb-exh .iconbtn { width: 44px; height: 44px; }
+.tb-atklist > li { flex-wrap: wrap; gap: 8px; }
+.tb-atk-n { display: flex; flex-direction: column; min-width: 0; flex: 1 1 120px; }
+.tb-hit, .tb-wdmg { min-height: 48px; min-width: 64px; }
+.tb-wdmg.tb-next { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.tb-sneak { min-height: 48px; align-self: flex-start; white-space: normal; text-align: left; }
+.tb-rollzone:empty { display: none; }
+.tb-cunning { margin: 0; }
+.tb-cmd .hint { margin: 0; }
+.tb-death .row { margin-top: 6px; }
+/* boutons « fantômes » posés sur le fond de page : un fond de carte pour rester lisibles dans tous les thèmes */
+.so-endrow .btn.ghost, .so-endbar .btn.ghost { background: var(--surface); }
+.so-fi-x { margin-top: 6px; }
+.so-lootbtn { min-height: 40px; }
+.tb-wdeck { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 6px 10px; border-radius: var(--radius); background: var(--brand-soft); color: var(--ink); }
+.tb-wdeck .ic { color: var(--brand); }
+/* barre de commande dans la carte « Mon personnage » : cibles tactiles ≥ 44 px */
+.tb-cmd .esp-cmd .btn, .tb-cmd .esp-cmd .iconbtn { min-height: 44px; min-width: 44px; }

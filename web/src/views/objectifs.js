@@ -61,7 +61,7 @@ function counters(ctx, items) {
 }
 
 export default {
-  id: 'objectifs', scope: 'campaign', title: 'espace.nav.objectifs', navTitle: 'espace.nav.objectifs', icon: 'quest', nav: false, order: 15,
+  id: 'objectifs', scope: 'campaign', title: 'espace.nav.objectifs', navTitle: 'espace.nav.objectifs', icon: 'quest', nav: false, order: 15, roles: ['gm', 'player'],
   onEnter(ctx) { const p = ctx.route?.params?.get('tab'); if (TABS.includes(p)) ctx.ui.tab = p; },
   render(ctx) {
     const { th, esc, icon } = ctx;

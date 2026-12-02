@@ -77,7 +77,8 @@ export const ls = {
 /**
  * Mini-Markdown sûr : on échappe d'abord, puis titres (### ou ####), gras, italique, code, listes
  * (puces et numérotées), liens http(s) ou internes (#/…), liens d'entrée [[entry:ID|libellé]] et paragraphes.
- * Aucun HTML brut n'est accepté. o : { entryHref(id) → URL, linkLabel (libellé d'un [[entry:ID]] sans libellé) }
+ * Aucun HTML brut n'est accepté. o : { entryHref(id) → URL, linkLabel (libellé d'un [[entry:ID]] sans libellé),
+ * titleOf(id) → titre réel de la fiche (texte brut, échappé ici) pour un [[entry:ID]] sans libellé, sinon linkLabel }
  */
 export function md(text, o = {}) {
   // lignes bornées : un texte piégé ne doit pas figer l'onglet de tous les membres
@@ -89,7 +90,11 @@ export function md(text, o = {}) {
     .replace(/\*\*([^*\n]{1,400}?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])_([^_\s](?:[^_\n]{0,400}[^_\s])?)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
     .replace(/(^|[\s(])\*([^*\s](?:[^*\n]{0,400}[^*\s])?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
-    .replace(/\[\[entry:([A-Za-z0-9_-]{4,40})(?:\|([^\]\n]{1,200}))?\]\]/g, (m, id, label) => (o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${label || esc(o.linkLabel || '↗')}</a>` : (label || '')))
+    .replace(/\[\[entry:([A-Za-z0-9_-]{4,40})(?:\|([^\]\n]{1,200}))?\]\]/g, (m, id, label) => {
+      let text = label;
+      if (!text) { let real = ''; try { real = o.titleOf ? String(o.titleOf(id) || '') : ''; } catch (e) { real = ''; } text = real ? esc(real.slice(0, 200)) : ''; }
+      return o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${text || esc(o.linkLabel || '↗')}</a>` : text;
+    })
     .replace(/\[([^\]\n]{1,300})\]\(((?:https?:\/\/|#\/)[^\s)]{1,2000})\)/g, (m, label, url) => `<a href="${url}"${url[0] === '#' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`);
   const flush = () => { if (list) { out.push(`<${kind}>${list.join('')}</${kind}>`); list = null; } };
   for (const raw of lines) {

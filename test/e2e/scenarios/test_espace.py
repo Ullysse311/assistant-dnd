@@ -346,11 +346,11 @@ def t_espace_carnet(b):
         assert 'Lionel regarde mes pieds' in first.inner_text() and 'priv' in first.get_attribute('class')
         assert first.locator('.esp-tagchip').count() == 1
         secret_id = first.get_attribute('data-note')
-        # lien @Nom vers une fiche existante (recherche) : flèche + Entrée
+        # lien @Nom vers une fiche existante (recherche) : la première suggestion est surlignée, Entrée la choisit
         p.click('#carnet-in'); p.keyboard.type('Vu @Lion', delay=30)
         p.wait_for_selector('.esp-sugg >> text=Lionel Windwalker', timeout=5000)
         shot(p, 'espace_carnet_suggest_390')
-        p.keyboard.press('ArrowDown'); settle(p, 150); p.keyboard.press('Enter'); settle(p, 300)
+        p.keyboard.press('Enter'); settle(p, 300)
         assert '@Lionel Windwalker' in p.input_value('#carnet-in'), p.input_value('#carnet-in')
         p.keyboard.type('à Beregost', delay=10); p.keyboard.press('Enter'); settle(p, 1000)
         assert p.locator('.esp-note').first.locator('a.elink', has_text='Lionel Windwalker').count() == 1

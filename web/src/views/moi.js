@@ -7,6 +7,7 @@ import { myChars, espNav, commandBar, skel, visChip, quickNote, flavor, remember
 import { newCharacterWizard, classLine } from './_espace-flows.js';
 import { portraitHtml } from './fiche.js';
 import { dueState, trackingMode } from './_espace-logic.js';
+import { mdEntry } from './_shared.js';
 
 const notesKey = (ctx) => ctx.path('/entries?type=note&owner=me&withChildren=1&full=1&limit=5');
 const goalsKey = (ctx) => ctx.path('/entries?type=quest,reminder,counter&owner=me&limit=200');
@@ -70,7 +71,7 @@ function lastNotes(ctx) {
   const q = ctx.use(notesKey(ctx));
   const items = (q.data?.items || []).map(remember);
   const list = q.loading ? skel(3) : q.error ? `<p class="wd-err">${esc(q.error.message)}</p>` : items.length
-    ? `<ul class="esp-notes compact">${items.map((e) => `<li class="esp-note${e.visibility === 'private' ? ' priv' : ''}" data-key="n-${esc(e.id)}"><div class="prose">${ctx.md(e.body || e.title)}</div><div class="row between"><small class="muted">${esc(ctx.fmtRel(e.updatedAt))}</small>${visChip(ctx, e)}</div></li>`).join('')}</ul>`
+    ? `<ul class="esp-notes compact">${items.map((e) => `<li class="esp-note${e.visibility === 'private' ? ' priv' : ''}" data-key="n-${esc(e.id)}"><div class="prose">${mdEntry(ctx, e, e.body || e.title)}</div><div class="row between"><small class="muted">${esc(ctx.fmtRel(e.updatedAt))}</small>${visChip(ctx, e)}</div></li>`).join('')}</ul>`
     : `<p class="muted small">${th('w.notes.none')}</p>`;
   return `<section class="card" data-key="notes" aria-labelledby="mn-h"><div class="card-h"><h2 id="mn-h">${icon('feather')}${esc(flavor(ctx, 'notes', 'espace.moi.lastNotes'))}</h2><a class="btn ghost sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'carnet' }))}">${th('espace.moi.allNotes')}${icon('chev')}</a></div>
     ${ctx.role === 'guest' ? '' : `<form class="esp-qadd" data-form="moi-note" data-key="mn-form"><label class="sr" for="moi-note">${th('w.notes.new')}</label><input id="moi-note" name="body" type="text" maxlength="4000" placeholder="${th('espace.note.quickPh')}" autocomplete="off" data-keep="1" enterkeyhint="send"><button type="submit" class="btn primary sm">${icon('plus')}<span>${th('w.notes.add')}</span></button></form>`}
@@ -87,7 +88,7 @@ function reminders(ctx) {
 }
 
 export default {
-  id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10,
+  id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10, roles: ['gm', 'player'],
   render(ctx) {
     const { th, esc } = ctx;
     const { q, list } = myChars(ctx);

@@ -352,3 +352,54 @@ test('audit : premier démarrage, une seule invitation administrateur valide', a
     assert.equal((await s2.client().get(`/api/invites/${t2}`)).status, 200);
   } finally { await s2.close(); }
 });
+
+// ---- liens automatiques « @Nom » et « [[Nom]] » (équipe « liens ») ----
+test('liens : @Nom et [[Nom]] deviennent [[entry:ID|Nom]] vers UNE fiche lisible (accents et casse ignorés), création et mise à jour', async () => {
+  const { julien, remy, cid } = P;
+  const elodie = (await remy.post(E(cid), { type: 'npc', title: 'Élodie Lienauto', visibility: 'group' })).body;
+  const port = (await remy.post(E(cid), { type: 'place', title: 'Port-aux-Liens', visibility: 'group' })).body;
+  // création : plusieurs mots, sans accents ni majuscules, ponctuation après le nom
+  const a = (await julien.post(E(cid), { type: 'note', title: 'Vu', body: 'Vu @elodie lienauto, au [[port aux liens]].' })).body;
+  assert.equal(a.body, `Vu [[entry:${elodie.id}|elodie lienauto]], au [[entry:${port.id}|port aux liens]].`);
+  const full = (await julien.get(`${E(cid)}/${a.id}`)).body;
+  assert.deepEqual(full.links.map((l) => l.id).sort(), [elodie.id, port.id].sort(), 'liens et rétroliens posés');
+  assert.ok((await remy.get(`${E(cid)}/${elodie.id}`)).body.backlinks.length === 0, 'la note privée de Julien ne se voit pas en rétrolien chez Rémy');
+  // mise à jour
+  const b = (await julien.post(E(cid), { type: 'note', title: 'Plus tard', body: 'rien' })).body;
+  const up = (await julien.patch(`${E(cid)}/${b.id}`, { body: 'Revu @Élodie Lienauto !', ifVersion: b.version })).body;
+  assert.equal(up.body, `Revu [[entry:${elodie.id}|Élodie Lienauto]] !`);
+  // en anglais : même règle (le titre est une donnée)
+  const en = (await julien.post(E(cid), { type: 'note', title: 'EN', body: 'Met [[ELODIE LIENAUTO]] at @Port-aux-Liens' })).body;
+  assert.equal(en.body, `Met [[entry:${elodie.id}|ELODIE LIENAUTO]] at [[entry:${port.id}|Port-aux-Liens]]`);
+  // le code et les adresses ne sont pas touchés
+  const code = (await julien.post(E(cid), { type: 'note', title: 'code', body: 'Tape `@Élodie Lienauto` ou écris à elodie@Élodie.fr' })).body;
+  assert.equal(code.body, 'Tape `@Élodie Lienauto` ou écris à elodie@Élodie.fr');
+});
+
+test('liens : rien si ambigu, jamais vers une fiche illisible, @identifiant d’un membre reste une mention, texte publié → fiches publiées', async () => {
+  const { julien, remy, gm, cid } = P;
+  await remy.post(E(cid), { type: 'npc', title: 'Jumeau Lien', visibility: 'group' });
+  await gm.post(E(cid), { type: 'creature', title: 'jumeau lien', visibility: 'group' });
+  const amb = (await julien.post(E(cid), { type: 'note', title: 'amb', body: 'Vu @Jumeau Lien et [[Jumeau Lien]]' })).body;
+  assert.equal(amb.body, 'Vu @Jumeau Lien et [[Jumeau Lien]]', 'deux fiches lisibles du même titre : on ne choisit pas');
+  // fiche privée de Rémy, fiche « Au MJ » du MJ : invisibles pour Julien
+  await remy.post(E(cid), { type: 'npc', title: 'Secret de Remy', visibility: 'private' });
+  await gm.post(E(cid), { type: 'npc', title: 'Secret du MJ', visibility: 'gm' });
+  const hid = (await julien.post(E(cid), { type: 'note', title: 'hid', body: '@Secret de Remy [[Secret du MJ]]' })).body;
+  assert.equal(hid.body, '@Secret de Remy [[Secret du MJ]]');
+  // mention d'un membre : pas de lien, la notification part
+  const before = (await remy.get('/api/notifications?unread=1')).body.items.filter((n) => n.kind === 'mention').length;
+  const men = (await julien.post(E(cid), { type: 'note', title: 'men', body: 'Salut @remy, à toi', visibility: 'group' })).body;
+  assert.equal(men.body, 'Salut @remy, à toi');
+  const after = (await remy.get('/api/notifications?unread=1')).body.items.filter((n) => n.kind === 'mention').length;
+  assert.equal(after, before + 1, 'mention notifiée');
+  // fiche privée de Julien : liée dans une note privée, pas dans un texte publié au groupe
+  const mine = (await julien.post(E(cid), { type: 'npc', title: 'Ombre Privée', visibility: 'private' })).body;
+  const priv = (await julien.post(E(cid), { type: 'note', title: 'p', body: '@Ombre Privée' })).body;
+  assert.equal(priv.body, `[[entry:${mine.id}|Ombre Privée]]`);
+  const pub = (await julien.post(E(cid), { type: 'note', title: 'g', body: '@Ombre Privée', visibility: 'group' })).body;
+  assert.equal(pub.body, '@Ombre Privée');
+  // une fiche ne se lie pas à elle-même
+  const self = (await julien.patch(`${E(cid)}/${mine.id}`, { body: 'C’est @Ombre Privée.', ifVersion: mine.version })).body;
+  assert.equal(self.body, 'C’est @Ombre Privée.');
+});

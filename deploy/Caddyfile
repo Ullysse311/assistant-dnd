@@ -43,9 +43,11 @@
 	# En-têtes de sécurité NON couverts par helmet côté application (CSP, X-Frame-Options, nosniff,
 	# Referrer-Policy, COOP/CORP… viennent de l'application). Le préfixe « ? » ne pose l'en-tête que s'il manque
 	# (pages d'erreur produites par Caddy lui-même, par exemple quand l'application redémarre).
+	# microphone=(self) : la dictée des notes (Web Speech API) en a besoin, pour ce site seulement ;
+	# microphone=() la bloquerait en production.
 	header {
 		-Server
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()"
 		?Strict-Transport-Security "max-age=31536000"
 		?X-Content-Type-Options "nosniff"
 		?Referrer-Policy "no-referrer"

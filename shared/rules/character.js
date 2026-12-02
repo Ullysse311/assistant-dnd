@@ -403,7 +403,7 @@ function wake(s, msgs, ctx) {
   s.deathSaves = { success: 0, failure: 0, stable: false };
   delCond(s, 'unconscious');
   addCond(s, 'prone');
-  msgs.push(M('info', ctx.t(`${s.name} reprend conscience mais reste À terre (Prone) : se relever coûte la moitié de la vitesse.`,
+  msgs.push(M('info', ctx.t(`${s.name} reprend conscience mais reste Prone (à terre) : se relever coûte la moitié de la vitesse.`,
     `${s.name} regains consciousness but stays Prone: standing up costs half their Speed.`), 'wake-prone'));
 }
 const combatLog = (s, t) => {
@@ -498,11 +498,11 @@ H.damage = (s, a, ctx) => {
       } else {
         addCond(s, 'unconscious');
         s.deathSaves = { success: 0, failure: 0, stable: false };
-        msgs.push(M('danger', t(`${s.name} tombe à 0 PV : Inconscient (Unconscious). À son tour : jet de sauvegarde contre la mort (d20, 10+ = succès).`,
+        msgs.push(M('danger', t(`${s.name} tombe à 0 PV : Unconscious (inconscient). À son tour : jet de sauvegarde contre la mort (d20, 10+ = succès).`,
           `${s.name} drops to 0 HP and is Unconscious. On their turn: Death Saving Throw (d20, 10+ = success).`), 'down'));
       }
     } else if (2 * hp.current <= hp.max && 2 * before > hp.max) {
-      msgs.push(M('warn', t(`${s.name} est En péril (Bloodied) : moitié de ses PV ou moins.`, `${s.name} is Bloodied: at half their Hit Points or fewer.`), 'bloodied'));
+      msgs.push(M('warn', t(`${s.name} est Bloodied (en péril) : il lui reste la moitié de ses PV ou moins.`, `${s.name} is Bloodied: at half their Hit Points or fewer.`), 'bloodied'));
     }
   }
   if (s.concentration) {
@@ -544,7 +544,7 @@ H.setHp = (s, a, ctx) => {
     addCond(s, 'unconscious');
     s.deathSaves = { success: 0, failure: 0, stable: false };
     endConcentration(s, msgs, ctx, ['inconscient', 'unconscious']);
-    msgs.push(M('danger', t(`${s.name} est à 0 PV : Inconscient (Unconscious).`, `${s.name} is at 0 HP and Unconscious.`), 'down'));
+    msgs.push(M('danger', t(`${s.name} est à 0 PV : Unconscious (inconscient).`, `${s.name} is at 0 HP and Unconscious.`), 'down'));
   }
   return { q: `${t('PV', 'HP')} = ${hp.current}`, d: `${t('PV', 'HP')} ${before} → ${hp.current}`, msgs };
 };

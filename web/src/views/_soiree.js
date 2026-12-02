@@ -9,14 +9,17 @@ import { hooks as shellHooks } from '../core/shell.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
-import { t, th, term, termText, fmtRel } from '../core/i18n.js';
+import { t, th, term, termText, fmtRel, DICTS } from '../core/i18n.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
 import { P, icon } from '../core/icons.js';
-import { toast, sheet, copy, announce } from '../core/dom.js';
+import { toast, sheet, copy, announce, confirm } from '../core/dom.js';
 import { route, go, href } from '../core/router.js';
 import { play } from '../core/sound.js';
+import { userPrefs } from '../core/prefs.js';
+import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
-import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, VIS, HP_STATES } from './_soiree-logic.js';
+import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES } from './_soiree-logic.js';
+import { act } from './_espace.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
 Object.assign(P, {
@@ -34,15 +37,27 @@ const cpath = (cid, p = '') => `/api/campaigns/${cid}${p}`;
 
 // ------------------------------------------------------------ temps réel
 // Le cache commun ne connaît pas les routes de session : une entrée « session » ou « event » qui change recharge
-// la session en cours et son fil. « your_turn » arrive au seul joueur concerné : toast + son + vibration.
+// la session en cours et son fil. « your_turn » arrive au seul joueur concerné : bandeau fixe sous l'en-tête (coquille),
+// son selon la préférence, vibration si permise. « on_deck » : « Tu es le prochain ». Les gestes du MJ (révélation,
+// réponse à une question) donnent un toast avec « Ouvrir », en plus de la cloche.
 let lastAlert = '';
-/** Alerte « C'est à toi » (une seule fois par tour). key : turnKey(combatId, round, name). */
-export function yourTurnAlert({ key, name, round, toastIt = true } = {}) {
+let lastDeck = '';
+/** Vibration si l'appareil le permet et si le joueur ne l'a pas coupée (préférence vibrate: false). */
+export function buzz(pattern) {
+  if (userPrefs()?.vibrate === false) return;
+  try { navigator.vibrate?.(pattern); } catch (e) { /* vibration non permise */ }
+}
+/**
+ * Alerte « C'est à toi » (une seule fois par tour) : son (préférence « Sons »), vibration, annonce. Le bandeau de la
+ * coquille reste affiché tant que c'est le tour du joueur ; toastIt (faux par défaut) ajoute un toast hors de l'appli.
+ * key : turnKey(combatId, round, name).
+ */
+export function yourTurnAlert({ key, name, round, toastIt = false } = {}) {
   if (key && key === lastAlert) return false;
   lastAlert = key || String(Date.now());
   play('ok');
   setTimeout(() => play('ok'), 260);
-  try { navigator.vibrate?.([140, 70, 140]); } catch (e) { /* vibration non permise */ }
+  buzz([140, 70, 140]);
   const r = route();
   if (toastIt && !(r.name === 'campaign' && r.view === 'combat')) {
     toast(t('soiree.turn.toast', { name: name || '', round: round ?? '' }), {
@@ -53,14 +68,42 @@ export function yourTurnAlert({ key, name, round, toastIt = true } = {}) {
   announce(t('soiree.turn.banner'));
   return true;
 }
+/** Alerte douce « Tu es le prochain » (une fois par tour). */
+export function onDeckAlert({ key } = {}) {
+  if (key && key === lastDeck) return false;
+  lastDeck = key || String(Date.now());
+  play('tap');
+  buzz(60);
+  announce(t('table.deck.banner'));
+  return true;
+}
+/** Toast d'un geste du MJ (révélation, réponse) : « Ouvrir » mène à l'élément ; la cloche garde la notification. */
+function gmGestureToast(cid, n) {
+  const x = notifText(n, t);
+  const tg = notifTarget(n);
+  play('ok');
+  buzz([90, 60, 90]);
+  toast(x.body ? `${x.title} — ${x.body}` : x.title, {
+    type: 'ok', ms: 12000,
+    action: { label: t('table.notif.open'), run: () => go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id })) },
+  });
+}
 api.events.on((evt) => {
   if (!evt || !evt.cid) return;
   if (evt.kind === 'entry' && (evt.type === 'session' || evt.type === 'event')) store.invalidate(cpath(evt.cid, '/sessions'));
   if (evt.kind === 'entry' && evt.type === 'session') store.invalidate(cpath(evt.cid, '/entries'));
-  if (evt.kind === 'notification' && evt.notification?.kind === 'your_turn') {
-    const p = evt.notification.payload || {};
+  if (evt.kind === 'entry' && (evt.type === 'loot' || evt.type === 'handout')) store.invalidate(cpath(evt.cid, '/sessions'));
+  const n = evt.kind === 'notification' ? evt.notification : null;
+  if (n?.kind === 'your_turn') {
+    const p = n.payload || {};
     yourTurnAlert({ key: turnKey(p.combatId, p.round, p.name), name: p.name, round: p.round });
   }
+  if (n?.kind === 'on_deck') {
+    const p = n.payload || {};
+    onDeckAlert({ key: turnKey(p.combatId, p.round, p.name) });
+    store.invalidate(cpath(evt.cid, '/combat'));
+  }
+  if (n && (n.kind === 'revealed' || n.kind === 'gm_answer')) gmGestureToast(evt.cid, n);
 });
 
 // ------------------------------------------------------------ données partagées
@@ -156,8 +199,12 @@ export async function startEncounter(ctx, entry, { navigate = true } = {}) {
   const cur = (await ctx.store.fetch(key, { force: true }))?.current;
   let res;
   if (cur && !cur.canDrive) throw new Error(t('soiree.enc.busy'));
-  if (cur) res = await combatOp(ctx, 'add', { combatants });
-  else {
+  if (cur) {
+    // jamais de fusion silencieuse : le meneur confirme l'ajout au combat déjà en cours
+    const ok = await confirm(t('table.enc.mergeQ', { name: cur.name || t('soiree.combat.order'), round: cur.round || 1, n: combatants.length, enc: entry?.title || '' }), { title: t('table.enc.mergeTitle'), ok: t('table.enc.mergeOk') });
+    if (!ok) { const e = new Error(t('table.enc.notMerged')); e.cancelled = true; throw e; }
+    res = await combatOp(ctx, 'add', { combatants });
+  } else {
     res = await ctx.api.post(ctx.path('/combats'), { name: String(entry?.title || '').slice(0, 120), combatants }, { queue: false });
     ctx.store.set(key, { current: res });
   }
@@ -191,12 +238,30 @@ export function hpWord(state) {
 }
 export const hpTone = (state) => (state === 'down' || state === 'dead' ? 'bad' : state === 'bloodied' ? 'warn' : state === 'hurt' ? '' : 'ok');
 
-/** Nom d'un état (id, nom anglais ou français) en terme de jeu, texte. */
-export function condText(x) {
+/** Nom d'un état (id, nom anglais ou français, « exhaustion ») en terme de jeu, texte. level : niveau d'épuisement. */
+export function condText(x, level) {
   const s = String(x || '').trim().toLowerCase();
+  if (s === 'exhaustion' || s === 'épuisement') return `${termText('Exhaustion', 'Épuisement')}${level ? ` ${level}` : ''}`;
   const c = CONDITIONS.find((y) => y.id === s || y.en.toLowerCase() === s || String(y.fr).toLowerCase() === s);
   return c ? termText(c.en, c.fr) : String(x || '');
 }
+
+/**
+ * Traduction dans une langue donnée (celle du CONTENU de la campagne, pas forcément celle de l'interface) :
+ * même règles que t() (variables {x}, pluriels { one, other }).
+ */
+export function tIn(lang) {
+  const d = DICTS[lang === 'en' ? 'en' : 'fr'];
+  const loc = lang === 'en' ? 'en-GB' : 'fr-FR';
+  return (key, vars) => {
+    let v = key in d ? d[key] : DICTS.fr[key];
+    if (v == null) return key;
+    if (typeof v === 'object') v = v[new Intl.PluralRules(loc).select(Number(vars?.n ?? 0))] ?? v.other ?? '';
+    return vars ? String(v).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (k === 'n' && typeof vars.n === 'number' ? new Intl.NumberFormat(loc).format(vars.n) : String(vars[k] ?? '')) : m)) : String(v);
+  };
+}
+/** Langue des contenus partagés de la campagne (réglage lang), sinon celle de l'interface. */
+export const contentLang = (ctx) => (['fr', 'en'].includes(ctx.campaign?.settings?.lang) ? ctx.campaign.settings.lang : ctx.lang);
 
 /** Squelette de chargement. */
 export const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[70, 100, 55, 85][i % 4]}%"></span>`).join('');
@@ -356,6 +421,70 @@ registerGlobalActions({
 export const headTools = () => '';
 shellHooks.bell = (ctx) => notificationsButton(ctx);
 
+// ------------------------------------------------------------ bandeau « C'est à toi » / « Tu es le prochain » (coquille)
+/** Mon personnage (fiche complète, à moi) pour un combattant. */
+export function charOfCombatant(ctx, c) {
+  if (!c?.characterId) return null;
+  return (store.get(ctx.path('/characters'))?.items || []).find((x) => x.id === c.characterId && x.mine && x.sheet) || null;
+}
+/**
+ * Bandeau fixe sous l'en-tête, partout dans la campagne, tant que c'est mon tour (« C'est à toi ! » : PV, Voir le combat,
+ * Fin de mon tour) ; un tour avant, « Tu es le prochain ». Calculé à partir de l'ordre visible (vue du serveur pour moi).
+ */
+export function turnBanner(ctx) {
+  if (isGuest(ctx)) return '';
+  const { combat } = useCombat(ctx);
+  if (!combat || combat.status !== 'active') return '';
+  const me = ctx.me?.id;
+  const cur = currentTurn(combat);
+  const onCombat = ctx.view?.id === 'combat';
+  const open = onCombat ? '' : `<a class="btn tb-btn" data-key="tb-open" href="${esc(href({ cid: ctx.cid, view: 'combat' }))}">${icon('sword')}<span>${th('soiree.turn.open')}</span></a>`;
+  if (cur && cur.ownerId === me) {
+    const key = turnKey(combat.id, combat.round, cur.name);
+    if (key !== lastAlert) setTimeout(() => yourTurnAlert({ key, name: cur.name, round: combat.round }), 0);
+    const hasSheet = !!charOfCombatant(ctx, cur);
+    return `<section class="tb-turn tb-now" data-key="tb-now" aria-labelledby="tb-now-t">
+      <div class="tb-txt">${icon('hourglassTurn')}<b id="tb-now-t">${th('soiree.turn.banner')}</b><span>${th('soiree.turn.bannerSub', { name: cur.name, round: combat.round })}</span></div>
+      <div class="tb-acts">${hasSheet ? `<button type="button" class="btn tb-btn" data-a="tb-hp" data-id="${esc(cur.id)}" aria-label="${th('table.banner.hpOf', { name: cur.name })}">${icon('heart')}<span>${th('table.banner.hp')}</span></button>` : ''}${open}
+        <button type="button" class="btn tb-btn tb-main" data-a="tb-end">${icon('check')}<span>${th('soiree.turn.end')}</span></button></div></section>`;
+  }
+  const deck = onDeckFor(combat, me);
+  if (deck) {
+    // même clé que la notification on_deck du serveur (round du tour à venir) : une seule alerte
+    const ids = combat.order.map((x) => x.id);
+    const key = turnKey(combat.id, (combat.round || 1) + (ids.indexOf(deck.id) <= ids.indexOf(cur?.id) ? 1 : 0), deck.name);
+    if (key !== lastDeck) setTimeout(() => onDeckAlert({ key }), 0);
+    return `<section class="tb-turn tb-next" data-key="tb-next" aria-labelledby="tb-next-t">
+      <div class="tb-txt">${icon('hourglassTurn')}<b id="tb-next-t">${th('table.deck.banner')}</b><span>${th('table.deck.sub', { name: deck.name, cur: cur?.name || '' })}</span></div>
+      ${open ? `<div class="tb-acts">${open}</div>` : ''}</section>`;
+  }
+  return '';
+}
+shellHooks.banner = (ctx) => turnBanner(ctx);
+shellHooks.liveCombat = (ctx) => !!useCombat(ctx).combat;
+
+/** Pavé de PV pour mon personnage (combattant c) : dégâts par défaut ; moteur de règles, toast, annulation. */
+export async function myHpPad(ctx, char, mode = 'damage') {
+  if (!char?.sheet) return null;
+  const r = await openHpPad({ title: `${icon('heart')} ${th('table.hp.title', { name: char.name })}`, mode, hp: char.sheet.hp });
+  if (!r) return null;
+  const [action, args] = hpAction(r);
+  return act(ctx, char, action, args, { sound: r.mode === 'damage' ? 'tap' : 'ok' });
+}
+
+registerGlobalActions({
+  'tb-end': async (el, ctx) => {
+    el.disabled = true;
+    try { await combatOp(ctx, 'next'); ctx.play('tap'); announce(t('table.banner.ended')); } finally { el.disabled = false; }
+  },
+  'tb-hp': async (el, ctx) => {
+    const combat = useCombat(ctx).combat || store.get(ctx.path('/combat'))?.current;
+    const c = (combat?.order || []).find((x) => x.id === el.dataset.id) || myCombatant(combat, ctx.me?.id, ctx.character?.id);
+    const char = charOfCombatant(ctx, c) || (ctx.character?.sheet && ctx.character.access === 'owner' ? ctx.character : null);
+    if (char) await myHpPad(ctx, char, el.dataset.k || 'damage');
+  },
+});
+
 /** Valeur mémorisée sur l'appareil (par campagne). */
 export const memo = {
   get: (ctx, k, def) => ls.get(`gdg.so.${ctx.cid}.${k}`, def),
@@ -365,4 +494,4 @@ export const memo = {
 export { app };
 
 // accroche pour les tests de bout en bout (?e2e=1 ou ?mock=1) : l'intégration documentée de startEncounter
-if (typeof window !== 'undefined' && /[?&](e2e|mock)=/.test(window.location?.search || '')) window.__soiree = { startEncounter, combatOp, yourTurnAlert };
+if (typeof window !== 'undefined' && /[?&](e2e|mock)=/.test(window.location?.search || '')) window.__soiree = { startEncounter, combatOp, yourTurnAlert, onDeckAlert };

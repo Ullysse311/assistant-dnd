@@ -36,11 +36,19 @@ const RECAP_SECTIONS = [
   ['quotes', ['quote']],
 ];
 
+/** Pièces d'un butin en texte court (« 40 gp, 3 sp ») : unités dans la langue du texte (t('table.coin.gp')…). */
+export function coinsText(coins = {}, t) {
+  return ['pp', 'gp', 'ep', 'sp', 'cp'].filter((k) => Number(coins?.[k]) > 0).map((k) => `${Number(coins[k])} ${t('table.coin.' + k)}`).join(', ');
+}
+
 /**
  * Modèle de résumé pré-rempli à partir du fil, SANS IA. Seules les lignes publiées au groupe sont reprises
- * (le résumé est publié au groupe). o : { session, feed, t, fmtDate, names: { [userId]: nom }, chars: { [characterId]: nom } }
+ * (le résumé est publié au groupe). o : { session, feed, t, fmtDate, names: { [userId]: nom }, chars: { [characterId]: nom },
+ * digest } ; digest (GET …/sessions/:id/digest, filtré par les droits du lecteur) ajoute le combat (monstres vaincus,
+ * dégâts infligés et subis visibles), les butins de la session (publiés au groupe seulement) et les documents révélés.
+ * t est la traduction dans la langue du CONTENU de la campagne (le résumé est publié au groupe).
  */
-export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d).slice(0, 10), names = {}, chars = {} }) {
+export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d).slice(0, 10), names = {}, chars = {}, digest = null }) {
   const lines = [];
   const date = session?.data?.date || (session?.createdAt || '').slice(0, 10);
   lines.push(`# ${session?.title || t('soiree.recap.untitled')}${date ? ` · ${fmtDate(date)}` : ''}`);
@@ -48,17 +56,63 @@ export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d
   const heroes = (session?.data?.characters || []).map((c) => chars[c]).filter(Boolean);
   if (present.length) lines.push('', `${t('soiree.recap.present')} ${present.join(', ')}${heroes.length ? ` (${heroes.join(', ')})` : ''}`);
   const pub = feed.filter((e) => e && e.visibility === 'group' && e.type === 'event' && String(e.body || e.title || '').trim());
-  for (const [sec, kinds] of RECAP_SECTIONS) {
-    const items = pub.filter((e) => kinds.includes(feedKind(e)));
-    if (!items.length) continue;
-    lines.push('', `## ${t('soiree.recap.sec.' + sec)}`);
-    for (const e of items) {
-      const text = String(e.body || e.title).replace(/\s*\n+\s*/g, ' ').trim();
-      lines.push(sec === 'quotes' ? `- ${t('soiree.recap.quote', { text, by: e.ownerName || '?' })}` : `- ${text}`);
+  const extra = { loot: [] };
+  // combat : un résumé par combat de la soirée (monstres vaincus, dégâts visibles)
+  const fights = (digest?.combats || []).filter((c) => c && (c.defeated?.length || c.dealt || c.foes));
+  const damage = (digest?.damage || []).filter((x) => x && x.taken > 0);
+  if (fights.length || damage.length) {
+    lines.push('', `## ${t('table.recap.combat')}`);
+    for (const c of fights) {
+      const won = (c.defeated || []).map((d) => (d.n > 1 ? `${d.name} ×${d.n}` : d.name)).join(', ');
+      const parts = [t('table.recap.rounds', { n: Number(c.rounds) || 1 })];
+      if (won) parts.push(t('table.recap.defeated', { list: won }));
+      if (c.dealt) parts.push(t('table.recap.dealt', { n: c.dealt }));
+      const details = parts.join(t('table.recap.sep'));
+      lines.push(`- ${c.name ? t('table.recap.fight', { name: c.name, details }) : details}`);
     }
+    if (damage.length) lines.push(`- ${t('table.recap.taken', { list: damage.map((x) => `${x.name} ${x.taken}`).join(', ') })}`);
+  }
+  // butins enregistrés pour la session (publiés au groupe seulement : le résumé l'est aussi)
+  for (const l of (digest?.loot || []).filter((x) => x && x.visibility === 'group')) {
+    const what = [coinsText(l.coins, t), ...(l.items || []).map((i) => (Number(i.qty) > 1 ? `${i.qty} × ${i.name}` : i.name))].filter(Boolean).join(', ');
+    extra.loot.push(`${l.title}${what && what !== l.title ? ` (${what})` : ''}`);
+  }
+  for (const [sec, kinds] of RECAP_SECTIONS) {
+    const items = pub.filter((e) => kinds.includes(feedKind(e))).map((e) => String(e.body || e.title).replace(/\s*\n+\s*/g, ' ').trim());
+    const more = (extra[sec] || []).filter((x) => !items.some((i) => i === x || x.startsWith(i)));
+    if (!items.length && !more.length) continue;
+    lines.push('', `## ${t('soiree.recap.sec.' + sec)}`);
+    pub.filter((e) => kinds.includes(feedKind(e))).forEach((e, i) => lines.push(sec === 'quotes' ? `- ${t('soiree.recap.quote', { text: items[i], by: e.ownerName || '?' })}` : `- ${items[i]}`));
+    for (const x of more) lines.push(`- ${x}`);
+  }
+  const docs = digest?.revealed || [];
+  if (docs.length) {
+    lines.push('', `## ${t('table.recap.revealed')}`);
+    for (const d of docs) lines.push(`- [[entry:${d.id}|${String(d.title).replace(/[|\]]/g, ' ')}]]`);
   }
   lines.push('', `## ${t('soiree.recap.sec.open')}`, '- ');
   return lines.join('\n');
+}
+
+// ------------------------------------------------------------ butin depuis une ligne du fil
+const COIN_UNITS = { po: 'gp', gp: 'gp', or: 'gp', gold: 'gp', pa: 'sp', sp: 'sp', argent: 'sp', silver: 'sp', pc: 'cp', cp: 'cp', cuivre: 'cp', copper: 'cp', pp: 'pp', platine: 'pp', platinum: 'pp', pe: 'ep', ep: 'ep', electrum: 'ep' };
+/**
+ * Butin pré-rempli à partir d'une ligne « Butin » du fil : pièces (« 40 po », « 15 gp ») et objets (le reste, séparé
+ * par des virgules, « et » ou « and » ; « 2 potions » donne 2 × potions). Renvoie { coins, items: [{ name, qty }] }.
+ */
+export function lootFromLine(text) {
+  const coins = {};
+  let rest = String(text || '').replace(/(\d+)\s*(po|gp|pa|sp|pc|cp|pp|pe|ep|pièces? d['’]or|pi[eè]ces? d['’]argent|gold(?: pieces?)?|silver(?: pieces?)?|copper(?: pieces?)?|platinum(?: pieces?)?|electrum(?: pieces?)?)\b\.?/gi, (m, n, u) => {
+    const key = /or$|gold/i.test(u) ? 'gp' : /argent|silver/i.test(u) ? 'sp' : /copper/i.test(u) ? 'cp' : /platinum/i.test(u) ? 'pp' : /electrum/i.test(u) ? 'ep' : COIN_UNITS[u.toLowerCase()];
+    if (key) coins[key] = (coins[key] || 0) + Number(n);
+    return ' , ';
+  });
+  rest = rest.replace(/\s+(?:et|and|plus)\s+/gi, ' , ');
+  const items = rest.split(/[,;+\n]/).map((x) => x.trim().replace(/^(?:et|and|plus)\s+/i, '').replace(/[.!]+$/, '').trim()).filter((x) => x && /[\p{L}]/u.test(x)).slice(0, 20).map((x) => {
+    const m = /^(\d+)\s*(?:x\s*)?(.+)$/i.exec(x);
+    return m ? { name: m[2].trim().slice(0, 120), qty: Math.min(999, Number(m[1])) } : { name: x.slice(0, 120), qty: 1 };
+  });
+  return { coins, items };
 }
 
 /** Sépare un résumé bilingue « français --- anglais » (format du mode IA recap en français). */
@@ -186,23 +240,65 @@ export function parseLog(q) {
 
 /** Le combattant dont c'est le tour (ou null si caché pour moi). */
 export const currentTurn = (combat) => (combat?.turnId ? (combat.order || []).find((c) => c.id === combat.turnId) || null : null);
+/**
+ * « Tu es le prochain » : le combattant visible qui suit le tour en cours, s'il est à moi (et que le tour en cours
+ * n'est pas déjà le mien). Renvoie le combattant ou null.
+ */
+export function onDeckFor(combat, userId) {
+  const order = combat?.order || [];
+  const i = order.findIndex((c) => c.id === combat?.turnId);
+  if (i < 0 || !userId || order[i].ownerId === userId || order.length < 2) return null;
+  const next = order[(i + 1) % order.length];
+  return next && next.ownerId === userId ? next : null;
+}
+/** Mon combattant dans le combat : celui du personnage voulu, sinon le premier à moi. */
+export function myCombatant(combat, userId, characterId) {
+  const mine = (combat?.order || []).filter((c) => c.kind === 'pc' && c.ownerId === userId && c.characterId);
+  return mine.find((c) => c.characterId === characterId) || mine[0] || null;
+}
+
+/**
+ * Aptitudes de classe qui se jouent en Action bonus (rappel du tour), d'après les données SRD des classes
+ * (srd-classes.json : classes[].f[{ n, fr, lv, sub, d }]) et les classes de la fiche (derive().classes).
+ * Renvoie [{ id, n, fr, d, cls }] (au plus 6, les plus basses d'abord).
+ */
+export function bonusActionFeatures(data, classes = []) {
+  const out = [];
+  for (const e of classes || []) {
+    const cl = (data?.classes || []).find((x) => x.id === e.id);
+    if (!cl) continue;
+    const subEn = e.subclassEn || '';
+    for (const f of cl.f || []) {
+      if (f.lv > (Number(e.level) || 0) || (f.sub && f.sub !== subEn) || !/\bBonus Action\b/.test(f.d || '')) continue;
+      out.push({ id: `${e.id}:${f.n}`, n: f.n, fr: f.fr || '', d: f.d || '', cls: e.id, lv: f.lv });
+    }
+  }
+  return out.sort((a, b) => a.lv - b.lv).slice(0, 6);
+}
 /** Clé unique d'un tour (pour ne sonner qu'une fois). */
 export const turnKey = (combatId, round, name) => `${combatId}:${round}:${name}`;
 
 // ------------------------------------------------------------ notifications
-export const NOTIF_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
-/** Texte d'une notification (titre, détail) dans la langue de l'interface ; le serveur ajoute « commence » au titre de session. */
+export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
+/**
+ * Texte d'une notification (titre, détail) dans la langue de l'interface ; le serveur ajoute « commence » au titre de session.
+ * La réponse du MJ montre le début de sa réponse (payload.answer) quand le serveur la fournit.
+ */
 export function notifText(n, t) {
   const p = n?.payload || {};
   const kind = NOTIF_KINDS.includes(n?.kind) ? n.kind : 'other';
   const title = String(p.title || '').replace(/ commence$/, '');
   const vars = { name: p.name || '', round: p.round ?? '', by: p.by || '', title };
+  if (kind === 'on_deck') return { title: t('table.notif.onDeck'), body: t('table.notif.onDeckBody', vars) };
+  // rappel d'expédition (la veille, le jour même, peu avant le départ)
+  if (kind === 'expedition' && ['tomorrow', 'today', 'soon'].includes(p.reminder)) return { title: t(`sante.remind.${p.reminder}${p.time ? '' : '.noTime'}`, { time: p.time || '' }), body: title };
+  if (kind === 'gm_answer' && p.answer) return { title: t('soiree.notif.gm_answer', vars), body: t('table.notif.answer', { title, text: String(p.answer) }) };
   return { title: t(`soiree.notif.${kind}`, vars), body: kind === 'your_turn' ? t('soiree.notif.your_turn.body', vars) : title };
 }
 /** Où mène une notification : { view, id } (le cœur construit l'adresse). */
 export function notifTarget(n) {
   const p = n?.payload || {};
-  if (n?.kind === 'your_turn') return { view: 'combat', id: null };
+  if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'session') return { view: 'session', id: null };
   if (p.entryId) return { view: 'wiki', id: p.entryId };
   return { view: 'dashboard', id: null };

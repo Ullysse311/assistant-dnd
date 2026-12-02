@@ -242,7 +242,7 @@ async function collectionVisibility(ctx, col) {
 }
 
 export default {
-  id: 'collections', scope: 'campaign', title: 'espace.nav.collections', navTitle: 'espace.nav.collections', icon: 'boot', nav: false, order: 14,
+  id: 'collections', scope: 'campaign', title: 'espace.nav.collections', navTitle: 'espace.nav.collections', icon: 'boot', nav: false, order: 14, roles: ['gm', 'player'],
   render(ctx) { return ctx.route?.id ? renderDetail(ctx, ctx.route.id) : renderList(ctx); },
   onEnter(ctx) { ctx.ui.q = ''; ctx.ui.filterKey = null; ctx.ui.filterVal = null; },
   actions: {

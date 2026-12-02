@@ -129,6 +129,43 @@ export const TERMS = Object.freeze([
   { id: 'immunity', en: 'Immunity', fr: 'Immunité' }, { id: 'surprise', en: 'Surprise', fr: 'Surprise' },
 ]);
 
+/** Alignements (VF 2024 d'AideDD, « Création de personnage »). */
+export const ALIGNMENTS = Object.freeze([
+  { id: 'lg', en: 'Lawful Good', fr: 'Loyal Bon' }, { id: 'ng', en: 'Neutral Good', fr: 'Neutre Bon' }, { id: 'cg', en: 'Chaotic Good', fr: 'Chaotique Bon' },
+  { id: 'ln', en: 'Lawful Neutral', fr: 'Loyal Neutre' }, { id: 'n', en: 'Neutral', fr: 'Neutre', alias: ['true neutral', 'neutre strict'] }, { id: 'cn', en: 'Chaotic Neutral', fr: 'Chaotique Neutre' },
+  { id: 'le', en: 'Lawful Evil', fr: 'Loyal Mauvais' }, { id: 'ne', en: 'Neutral Evil', fr: 'Neutre Mauvais' }, { id: 'ce', en: 'Chaotic Evil', fr: 'Chaotique Mauvais' },
+  { id: 'unaligned', en: 'Unaligned', fr: 'Sans alignement' },
+]);
+/** Historiques du PHB 2024 (VF d'AideDD, « Description des historiques » ; le SRD 5.2.1 en donne quatre). */
+export const BACKGROUNDS = Object.freeze([
+  { id: 'acolyte', en: 'Acolyte', fr: 'Acolyte' }, { id: 'artisan', en: 'Artisan', fr: 'Artisan' }, { id: 'charlatan', en: 'Charlatan', fr: 'Charlatan' },
+  { id: 'criminal', en: 'Criminal', fr: 'Criminel' }, { id: 'entertainer', en: 'Entertainer', fr: 'Artiste' }, { id: 'farmer', en: 'Farmer', fr: 'Fermier' },
+  { id: 'guard', en: 'Guard', fr: 'Garde' }, { id: 'guide', en: 'Guide', fr: 'Guide' }, { id: 'hermit', en: 'Hermit', fr: 'Ermite' },
+  { id: 'merchant', en: 'Merchant', fr: 'Marchand' }, { id: 'noble', en: 'Noble', fr: 'Noble' }, { id: 'sage', en: 'Sage', fr: 'Sage' },
+  { id: 'sailor', en: 'Sailor', fr: 'Marin' }, { id: 'scribe', en: 'Scribe', fr: 'Scribe' }, { id: 'soldier', en: 'Soldier', fr: 'Soldat' },
+  { id: 'wayfarer', en: 'Wayfarer', fr: 'Voyageur' },
+]);
+/** Langues (VF 2024 d'AideDD, « Création de personnage » : langues courantes et rares). */
+export const LANGUAGES = Object.freeze([
+  { id: 'common', en: 'Common', fr: 'Commun' }, { id: 'common-sign', en: 'Common Sign Language', fr: 'Langue des signes', alias: ['sign language'] },
+  { id: 'draconic', en: 'Draconic', fr: 'Draconique' }, { id: 'dwarvish', en: 'Dwarvish', fr: 'Nain' }, { id: 'elvish', en: 'Elvish', fr: 'Elfique' },
+  { id: 'giant', en: 'Giant', fr: 'Géant' }, { id: 'gnomish', en: 'Gnomish', fr: 'Gnome' }, { id: 'goblin', en: 'Goblin', fr: 'Gobelin' },
+  { id: 'halfling', en: 'Halfling', fr: 'Halfelin' }, { id: 'orc', en: 'Orc', fr: 'Orc' },
+  { id: 'abyssal', en: 'Abyssal', fr: 'Abyssal' }, { id: 'celestial', en: 'Celestial', fr: 'Céleste' }, { id: 'deep-speech', en: 'Deep Speech', fr: 'Profond' },
+  { id: 'druidic', en: 'Druidic', fr: 'Druidique' }, { id: 'infernal', en: 'Infernal', fr: 'Infernal' }, { id: 'primordial', en: 'Primordial', fr: 'Primordial' },
+  { id: 'sylvan', en: 'Sylvan', fr: 'Sylvestre' }, { id: 'thieves-cant', en: "Thieves' Cant", fr: 'Argot des voleurs' }, { id: 'undercommon', en: 'Undercommon', fr: 'Commun des profondeurs' },
+]);
+/** Propriétés d'armes et bottes d'arme (VF 2024 d'AideDD). */
+export const WEAPON_PROPERTIES = Object.freeze([
+  { id: 'ammunition', en: 'Ammunition', fr: 'Munitions' }, { id: 'finesse', en: 'Finesse', fr: 'Finesse' }, { id: 'heavy', en: 'Heavy', fr: 'Lourde' },
+  { id: 'light', en: 'Light', fr: 'Légère' }, { id: 'loading', en: 'Loading', fr: 'Chargement' }, { id: 'range', en: 'Range', fr: 'Portée' },
+  { id: 'reach', en: 'Reach', fr: 'Allonge' }, { id: 'thrown', en: 'Thrown', fr: 'Lancer' }, { id: 'two-handed', en: 'Two-Handed', fr: 'Deux mains' },
+  { id: 'versatile', en: 'Versatile', fr: 'Polyvalente' },
+  { id: 'cleave', en: 'Cleave', fr: 'Enchaînement' }, { id: 'graze', en: 'Graze', fr: 'Écorchure' }, { id: 'nick', en: 'Nick', fr: 'Coup double' },
+  { id: 'push', en: 'Push', fr: 'Poussée' }, { id: 'sap', en: 'Sap', fr: 'Sape' }, { id: 'slow', en: 'Slow', fr: 'Ralentissement' },
+  { id: 'topple', en: 'Topple', fr: 'Renversement' }, { id: 'vex', en: 'Vex', fr: 'Ouverture' },
+]);
+
 /** Libellés des valeurs de classe exposées par derive().classStats. */
 export const CLASS_STATS = Object.freeze({
   sneakAttack: { en: 'Sneak Attack', fr: 'Attaque sournoise' }, sneakDice: { en: 'Sneak Attack dice', fr: 'Dés d’attaque sournoise' },
@@ -176,6 +213,18 @@ export const findSkill = (q) => find(SKILLS, q);
 export const findAbility = (q) => find(ABILITIES, q) || ABILITIES.find((a) => [norm(a.abbr.en), norm(a.abbr.fr)].includes(norm(q))) || null;
 export const findDamageType = (q) => find(DAMAGE_TYPES, q);
 export const findCombatAction = (q) => find(ACTIONS_COMBAT, q);
+/** Alignement, historique, langue, propriété d'arme ou état saisi librement (FR ou EN) → { id, en, fr } ou null. */
+export const findAlignment = (q) => find(ALIGNMENTS, q);
+export const findBackground = (q) => find(BACKGROUNDS, q);
+export const findLanguage = (q) => find(LANGUAGES, q);
+export const findWeaponProperty = (q) => find(WEAPON_PROPERTIES, q) || find(DAMAGE_TYPES, q);
+/**
+ * Terme connu d'une saisie libre (« Lawful Neutral », « Criminal », « Thieves' Cant », « Piercing »…) : { en, fr } pour
+ * term(), ou null si inconnu (le texte saisi s'affiche alors tel quel).
+ */
+export function knownTerm(q) {
+  return findAlignment(q) || findBackground(q) || findLanguage(q) || findWeaponProperty(q) || null;
+}
 /** Pièce par clé ou abréviation FR/EN (« po », « gp », « or »…) → clé de stockage ('gp'…), ou null. */
 export function coinId(q) {
   const n = norm(q);

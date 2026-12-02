@@ -1,7 +1,7 @@
 /* Module « Initiative » (id initiative) : ordre d'initiative du combat partagé, round et tour en cours,
    « C'est à toi ! » et « Fin de mon tour » en un geste ; le reste (rejoindre, monstres, états) dans l'écran Combat. */
 import * as S from '../views/_soiree.js';
-import { groupCombatants, currentTurn } from '../views/_soiree-logic.js';
+import { groupCombatants, currentTurn, onDeckFor } from '../views/_soiree-logic.js';
 
 export default {
   id: 'initiative',
@@ -25,7 +25,9 @@ export default {
     const view = groups.length <= max ? groups : [...groups.slice(idx), ...groups.slice(0, idx)].slice(0, max);
     const inCombat = combat.order.some((c) => c.ownerId === ctx.me?.id);
     const head = `<div class="row between"><span class="pill brand">${th('soiree.combat.round', { n: combat.round })}</span><b class="so-wturn">${esc(cur ? th('soiree.combat.turnOf', { name: cur.name }) : th('soiree.combat.waiting'))}</b></div>`;
-    const yt = mine ? `<div class="so-yourturn so-small" role="alert"><b>${th('soiree.turn.banner')}</b><button type="button" class="btn so-endturn" data-a="wi-next">${icon('check')}<span>${th('soiree.turn.end')}</span></button></div>` : '';
+    const deck = !mine && !S.isGuest(ctx) ? onDeckFor(combat, ctx.me?.id) : null;
+    const yt = mine ? `<div class="so-yourturn so-small" role="alert"><b>${th('soiree.turn.banner')}</b><button type="button" class="btn so-endturn" data-a="wi-next">${icon('check')}<span>${th('soiree.turn.end')}</span></button></div>`
+      : deck ? `<p class="tb-wdeck">${icon('hourglassTurn')}<b>${th('table.deck.banner')}</b> <span class="muted">${esc(deck.name)}</span></p>` : '';
     const list = `<ol class="so-worder">${view.map((g) => {
       const on = g.members.some((m) => m.id === combat.turnId);
       const me = g.members.some((m) => m.ownerId === ctx.me?.id);

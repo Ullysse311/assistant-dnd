@@ -95,7 +95,8 @@ def open_as(b, user, w=390, h=844, lang='fr', nosw=False):
         ctx.add_cookies(COOKIES[user])
         p.goto(f"{CFG['real']}/{q or '?'}{'&' if q else ''}e2e=1&again=1#/c/{CID['id']}/dashboard")
         p.wait_for_selector('body.ready', timeout=15000)
-        p.wait_for_selector('.view-dashboard', timeout=10000)
+        # à sa première arrivée, le MJ est conduit sur l'écran du MJ
+        p.wait_for_selector('.view-dashboard, .view-ecran-mj', timeout=10000)
     else:
         login_retry(p, user)
         if p.evaluate("location.hash.startsWith('#/campaigns')"):  # plusieurs campagnes (créées par d'autres scénarios)
@@ -210,6 +211,8 @@ def t_session(b):
     pN.wait_for_selector('.so-feed >> text=Le portail runique', timeout=8000)
     post_line(pR, 'Quarante po et une clé rouillée', kind='loot')
     pJ.wait_for_selector('.so-feed >> text=Quarante po', timeout=8000)
+    # une ligne « Butin » propose d'ouvrir un butin pré-rempli (à tous les joueurs, pas aux invités)
+    pJ.wait_for_selector('.so-fi:has-text("Quarante po") [data-a="tb-loot"]', timeout=8000)
     # ligne privée : visible de julien seul
     post_line(pJ, 'Je garde la clé en secret', vis='private')
     assert 'priv' in pJ.get_attribute('.so-fi:has-text("Je garde la clé")', 'class')
@@ -263,10 +266,12 @@ def t_session(b):
     pJ.wait_for_selector('#so-sum', timeout=6000)
     pJ.wait_for_selector('.so-end [data-key="noai"]:has-text("IA indisponible")', timeout=8000)
     tpl = pJ.input_value('#so-sum')
-    assert 'Le portail runique' in tpl and 'Quarante po' in tpl and '## Indices' in tpl and '## Butin' in tpl and 'Tobin' in tpl, tpl
+    # le résumé est publié au groupe : rédigé dans la langue des contenus de la campagne (anglais ici), interface en français
+    assert 'Le portail runique' in tpl and 'Quarante po' in tpl and '## Clues' in tpl and '## Loot' in tpl and 'Tobin' in tpl, tpl
     assert 'Je garde la clé' not in tpl, 'ligne privée absente du modèle'
+    assert 'Résumé de la soirée' in pJ.inner_text('label[for="so-sum"]') and 'anglais' in pJ.inner_text('#so-sum-h'), pJ.inner_text('.so-end')
     assert 'Inspiration héroïque' in pJ.inner_text('.so-end .so-inspi'), pJ.inner_text('.so-end')
-    pJ.fill('#so-sum', tpl.replace('## Questions ouvertes\n- ', '## Questions ouvertes\n- Qui a forgé le portail ?'))
+    pJ.fill('#so-sum', tpl.replace('## Open questions\n- ', '## Open questions\n- Qui a forgé le portail ?'))
     a11y(pJ, 'fin de session')
     shot(pJ, 'soiree_end_template_fr_mobile', full_page=True)
     no_overflow(pJ, 'fin de session 390')
@@ -372,19 +377,26 @@ def t_combat(b):
         pN.click('.so-turn [data-a="cb-next"]'); settle(pN, 500)
         if nxt['name'].startswith('Tobin'):
             break
-    pJ.wait_for_selector('.toast:has-text("C’est à toi")', timeout=8000)
+    # le bandeau fixe sous l'en-tête remplace le toast (qui recouvrait le bouton « États »)
+    pJ.wait_for_selector('#top .tb-now', timeout=8000)
+    assert 'Voir le combat' in pJ.inner_text('#top .tb-now')
     view(pJ, 'combat')
-    pJ.wait_for_selector('.so-yourturn', timeout=8000)
-    assert 'C’est à toi' in pJ.inner_text('.so-yourturn')
+    pJ.wait_for_selector('#top .tb-now', timeout=8000)
+    assert 'C’est à toi' in pJ.inner_text('#top .tb-now')
     shot(pJ, 'soiree_combat_yourturn_fr_mobile')
-    pJ.click('.so-yourturn [data-a="cb-next"]')
-    pJ.wait_for_selector('.so-yourturn', state='detached', timeout=8000)
+    pJ.click('#top .tb-now [data-a="tb-end"]')
+    pJ.wait_for_selector('#top .tb-now', state='detached', timeout=8000)
     pN.wait_for_function("(k) => { const c = window.__GDG.store.get(k)?.current; const t = c && c.order.find((x) => x.id === c.turnId); return t && !t.name.startsWith('Tobin'); }", arg=key, timeout=8000)
 
     # dégâts rapides sur un gobelin (meneur) ; invisibles en chiffres pour julien
     pN.click('.so-group .so-mchip >> nth=0')
-    pN.wait_for_selector('dialog.sheet[open] [data-x="hp"]'); pN.click('dialog.sheet[open] [data-x="hp"]')
-    pN.wait_for_selector('dialog.sheet[open] #cb-amount'); pN.fill('dialog.sheet[open] #cb-amount', '4'); pN.click('dialog.sheet[open] [data-dmg]')
+    pN.wait_for_selector('dialog.sheet[open] [data-x="hp"]')
+    assert 'Damage / healing' in pN.inner_text('dialog.sheet[open] [data-x="hp"]')
+    pN.click('dialog.sheet[open] [data-x="hp"]')
+    # pavé de PV commun : touche 4 puis « Take 4 damage »
+    pN.wait_for_selector('dialog.sheet[open] .hp-k[data-hpk="4"]'); pN.click('dialog.sheet[open] .hp-k[data-hpk="4"]')
+    assert 'Take 4 damage' in pN.inner_text('dialog.sheet[open] [data-ok]'), pN.inner_text('dialog.sheet[open] [data-ok]')
+    pN.click('dialog.sheet[open] [data-ok]')
     pN.wait_for_selector('.so-group .so-mchip:has-text("6/10")', timeout=8000)
     settle(pJ, 800)
     assert '6/10' not in pJ.inner_text('.so-order')
@@ -418,6 +430,15 @@ def t_combat(b):
     pN.wait_for_selector('.view-combat .so-ordercard:has-text("Crypt ambush")', timeout=8000)
     pJ.wait_for_selector('.so-order >> text=Goblin Boss', timeout=8000)
     assert 'Goblin Minion' not in pJ.inner_text('.so-order'), 'monstres cachés de la rencontre invisibles'
+    # une rencontre lancée pendant un combat : jamais de fusion silencieuse (confirmation ; Annuler n'ajoute rien)
+    n0 = len(store_get(pN, key)['current']['order'])
+    pN.evaluate("(e) => { window.__encP = window.__soiree.startEncounter(window.__GDG.app.ctx(), e, { navigate: false }).then(() => 'ok', (err) => (err.cancelled ? 'cancelled' : err.message)); }", enc)
+    pN.wait_for_selector('dialog.sheet[open] [data-ok]', timeout=6000)
+    assert 'A combat is already running' in pN.inner_text('dialog.sheet[open]') and 'Crypt ambush' in pN.inner_text('dialog.sheet[open]'), pN.inner_text('dialog.sheet[open]')
+    pN.click('dialog.sheet[open] .sheet-f [data-close]')
+    assert pN.evaluate('() => window.__encP') == 'cancelled'
+    settle(pN, 400)
+    assert len(store_get(pN, key)['current']['order']) == n0, 'rien n’a été ajouté'
     reset_table(pN)
     for c, p, label in ((cN, pN, 'noah'), (cJ, pJ, 'julien')):
         clean(p, ('status of 409',))

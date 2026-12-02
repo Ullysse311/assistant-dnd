@@ -1,5 +1,5 @@
-/* Module « Personnage » : PV, PV temporaires, CA, dés de vie, états du personnage actif ; dégâts et soins en deux
-   gestes (moteur de règles : affichage local immédiat, serveur, annulation), inspiration, concentration, jets
+/* Module « Personnage » : PV, PV temporaires, CA, dés de vie, états du personnage actif ; dégâts et soins par le pavé
+   de PV commun (core/hppad.js : touches 1 à 10, +5, +10, valeurs récentes ; moteur de règles, annulation), inspiration, concentration, jets
    contre la mort à 0 PV, photo de la fiche papier à portée de doigt, accès à la fiche. */
 import { derive } from '../../../shared/rules/character.js';
 import { getSpecies } from '../../../shared/rules/classes.js';
@@ -8,6 +8,17 @@ import { initials } from '../core/util.js';
 import { termText } from '../core/i18n.js';
 import { act, assetUrl } from '../views/_espace.js';
 import { wChar, charActions, concChip } from '../views/_espace-widgets.js';
+import { openHpPad, hpAction } from '../core/hppad.js';
+
+/** Pavé de PV commun (dégâts, soins, PV temporaires) pour le personnage actif ; moteur de règles, annulation. */
+async function hpPad(ctx, mode) {
+  const c = wChar(ctx);
+  if (!c) return null;
+  const r = await openHpPad({ title: `${ctx.icon('heart')} ${ctx.th('table.hp.title', { name: c.name })}`, mode, hp: c.sheet.hp });
+  if (!r) return null;
+  const [action, args] = hpAction(r);
+  return act(ctx, c, action, args, { sound: r.mode === 'heal' ? 'ok' : 'tap' });
+}
 
 const listKey = (ctx) => ctx.path('/characters');
 
@@ -62,8 +73,9 @@ export default {
   },
   actions: {
     ...charActions,
-    'perso-damage': (el, ctx) => charActions['ew-hp']({ dataset: { k: 'damage' } }, ctx),
-    'perso-heal': (el, ctx) => charActions['ew-hp']({ dataset: { k: 'heal' } }, ctx),
+    'perso-damage': (el, ctx) => hpPad(ctx, 'damage'),
+    'perso-heal': (el, ctx) => hpPad(ctx, 'heal'),
+    'ew-hp': (el, ctx) => hpPad(ctx, el.dataset.k || 'damage'),
     'perso-ds': (el, ctx) => act(ctx, wChar(ctx), 'deathSave', { result: el.dataset.k }),
   },
 };

@@ -1,10 +1,11 @@
 // Combat partagé : ordre d'initiative commun, tour en cours, « c'est à toi »
 import { newId, now } from '../lib/ids.js';
-import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
+import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
-import { hpState } from './characters.js';
+import { hpState, applyAction } from './characters.js';
 import { notifyUser } from './notifications.js';
+import { findCondition } from '../../shared/i18n-terms.js';
 
 const MAX = 60;
 
@@ -30,6 +31,23 @@ function canDrive(actor, row) { return actor.isGm || row.created_by === actor.us
  */
 const sees = (actor, c) => actor.isGm || (c.addedBy && c.addedBy === actor.userId);
 
+/** États lus sur une fiche : identifiants SRD (ou nom libre), plus « exhaustion » quand le niveau d'épuisement est > 0. */
+export function sheetConditions(sheet) {
+  const list = (Array.isArray(sheet?.conditions) ? sheet.conditions : []).filter((x) => x && (x.id || x.name))
+    .map((x) => (x.id && !String(x.id).startsWith('x-') ? String(x.id) : String(x.name || x.id)));
+  const exhaustion = Math.max(0, Math.min(6, Number.parseInt(sheet?.exhaustion, 10) || 0));
+  if (exhaustion) list.push('exhaustion');
+  return { conditions: list, exhaustion };
+}
+/** Combattant suivant (non caché) après l'indice i, dans l'ordre circulaire. */
+function nextVisible(order, i) {
+  for (let k = 1; k < order.length; k++) {
+    const c = order[(i + k) % order.length];
+    if (c && !c.hidden) return { c, wrapped: i + k >= order.length };
+  }
+  return null;
+}
+
 /** Vue d'un combat pour un acteur : combattants cachés et PV des PNJ réservés au MJ (ou à qui les a ajoutés). */
 export function project(ctx, actor, row) {
   const s = parseJson(row.state, {});
@@ -45,6 +63,10 @@ export function project(ctx, actor, row) {
       if (level === 'owner' || level === 'full') out.hp = { current: sheet.hp?.current ?? null, max: sheet.hp?.max ?? null, temp: sheet.hp?.temp ?? 0 };
       if (level !== 'name') out.hpState = hpState(sheet, ch.status);
       if (level === 'owner' || level === 'full') out.ac = sheet.ac ?? null;
+      // une seule vérité : les états d'un personnage joueur sont ceux de sa fiche (selon ce que son joueur partage)
+      const st = level === 'name' ? { conditions: [], exhaustion: 0 } : sheetConditions(sheet);
+      out.conditions = st.conditions;
+      if (st.exhaustion) out.exhaustion = st.exhaustion;
     } else if (c.kind !== 'pc') {
       if (mine || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
       if (c.hp?.max) out.hpState = hpState({ hp: c.hp });
@@ -110,10 +132,45 @@ function sortOrder(s) {
 }
 
 /**
+ * États d'un personnage joueur depuis le combat : appliqués à SA FICHE par le moteur de règles (une seule vérité,
+ * chaque changement annulable depuis la fiche). Le service des personnages réserve la fiche à son joueur : le MJ
+ * reçoit un refus explicite (code pc_owner_only) plutôt qu'une double liste d'états.
+ * args : { id, conditions?: [id|nom…] (liste complète voulue), exhaustion?: 0..6 }.
+ */
+async function pcConditions(ctx, actor, c, args) {
+  if (c.ownerId !== actor.userId) throw new AppError(403, 'pc_owner_only', 'Seul le joueur de ce personnage peut le modifier.');
+  const row = ctx.db.prepare('SELECT sheet FROM characters WHERE id = ? AND campaign_id = ?').get(c.characterId, actor.campaignId);
+  if (!row) throw notFound('Combattant introuvable.');
+  const cur = parseJson(row.sheet);
+  const have = new Map((Array.isArray(cur.conditions) ? cur.conditions : []).filter((x) => x && x.id).map((x) => [String(x.id), x]));
+  if (Array.isArray(args.conditions)) {
+    const want = new Map();
+    for (const raw of args.conditions.slice(0, 15)) {
+      const v = str(String(raw ?? ''), { max: 40 });
+      if (!v || v === 'exhaustion') continue;
+      const info = findCondition(v);
+      if (info) want.set(info.id, { id: info.id });
+      else {
+        const known = [...have.values()].find((x) => String(x.name || '').toLowerCase() === v.toLowerCase());
+        want.set(known ? String(known.id) : `name:${v}`, known ? { id: known.id } : { name: v });
+      }
+    }
+    // un état libre (« x-… ») se retire par son nom (le moteur recalcule l'identifiant)
+    for (const [cid, x] of have) if (!want.has(cid)) await applyAction(ctx, actor, c.characterId, 'condition', cid.startsWith('x-') ? { name: x.name || cid, on: false } : { id: cid, on: false });
+    for (const [cid, a] of want) if (!have.has(cid)) await applyAction(ctx, actor, c.characterId, 'condition', { ...a, on: true });
+  }
+  if (args.exhaustion !== undefined) {
+    const value = int(args.exhaustion, { min: 0, max: 6, name: 'valeur' });
+    if (value !== (Number(cur.exhaustion) || 0)) await applyAction(ctx, actor, c.characterId, 'exhaustion', { value });
+  }
+}
+
+/**
  * Opérations : join (joueur inscrit son perso avec son jet), add, update, remove, next, prev, setInit, end, reorder.
  * Le pilote (MJ ou lanceur) fait tout ; un joueur fait join/setInit/conditions sur SON combattant et « next » quand c'est son tour.
+ * Asynchrone : les états d'un personnage joueur passent par le moteur de règles (fiche).
  */
-export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
+export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   const row = rowOf(ctx, actor, id);
   if (row.status !== 'active' && action !== 'reopen') throw bad('Ce combat est terminé.');
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Le combat a changé entre-temps.', { current: project(ctx, actor, row) });
@@ -122,6 +179,14 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   s.order ||= []; s.log ||= [];
   const driver = canDrive(actor, row);
   const find = (cid) => { const c = s.order.find((x) => x.id === cid); if (!c) throw notFound('Combattant introuvable.'); return c; };
+  if (action === 'conditions') {
+    const c = find(args?.id);
+    if (c.kind === 'pc' && c.characterId) {
+      await pcConditions(ctx, actor, c, args || {});
+      publish(ctx, actor.campaignId, id, 'updated');
+      return get(ctx, actor, id);
+    }
+  }
   const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let entry = null; // { code, p, secret }
@@ -160,7 +225,7 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
       if (args.note !== undefined) c.note = str(args.note, { max: 500 });
       break;
     }
-    case 'conditions': { const c = find(args.id); mineOrDriver(c); c.conditions = (Array.isArray(args.conditions) ? args.conditions : []).slice(0, 15).map((x) => str(String(x), { max: 40 })); break; }
+    case 'conditions': { const c = find(args.id); mineOrDriver(c); c.conditions = (Array.isArray(args.conditions) ? args.conditions : []).slice(0, 15).map((x) => str(String(x), { max: 40 })).filter(Boolean); break; }
     case 'remove': {
       const c = find(args.id);
       if (!(actor.isGm || c.ownerId === actor.userId || (driver && c.addedBy === actor.userId) || (driver && !c.hidden && c.kind !== 'pc'))) throw forbidden('Seul le meneur du combat peut faire ça.');
@@ -188,10 +253,14 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);
   if (!r.changes) throw conflict('Le combat a changé entre-temps.');
   publish(ctx, actor.campaignId, id, 'updated');
-  // « c'est à toi » : notifie le joueur dont c'est le tour
+  // « c'est à toi » : notifie le joueur dont c'est le tour ; « tu es le prochain » : celui qui suit (temps réel seulement)
   const now_ = s.order[s.turn];
-  if (status === 'active' && now_ && now_.id !== before && now_.ownerId && !now_.hidden) {
-    notifyUser(ctx, now_.ownerId, actor.campaignId, 'your_turn', { combatId: id, name: now_.name, round: s.round }, { push: true, store: false });
+  if (status === 'active' && now_ && now_.id !== before) {
+    if (now_.ownerId && !now_.hidden) notifyUser(ctx, now_.ownerId, actor.campaignId, 'your_turn', { combatId: id, name: now_.name, round: s.round }, { push: true, store: false });
+    const deck = nextVisible(s.order, s.turn);
+    if (deck && deck.c.ownerId && deck.c.id !== now_.id && deck.c.ownerId !== now_.ownerId) {
+      notifyUser(ctx, deck.c.ownerId, actor.campaignId, 'on_deck', { combatId: id, name: deck.c.name, round: (s.round || 1) + (deck.wrapped ? 1 : 0) }, { push: false, store: false });
+    }
   }
   return get(ctx, actor, id);
 }

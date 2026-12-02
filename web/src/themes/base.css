@@ -417,3 +417,52 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .nav-more-i span { overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 900px) { .rail-g .rail-i { min-height: 38px; } .rail-g .stack.tight { gap: 1px; } }
 @media (max-width: 599px) { .hide-sm { display: none !important; } }
+
+/* ------------------------------------------------------------ table de jeu : bandeau de tour (coquille), onglet Combat, pavé de PV */
+/* Bandeau « C'est à toi » / « Tu es le prochain » : dans l'en-tête collant, sur toute sa largeur */
+.top.has-banner { flex-wrap: wrap; row-gap: 8px; }
+.top.has-banner > .top-t { flex: 1 1 0; }
+.top-banner { flex: 1 0 100%; order: 10; min-width: 0; }
+.tb-turn { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); box-shadow: 0 4px 14px rgb(0 0 0 / .22); font-family: var(--font-body); }
+.tb-now { background: var(--brand); color: var(--brand-ink); animation: tb-glow 1.8s ease-in-out infinite; }
+.tb-next { background: var(--surface); color: var(--ink); border-left: 6px solid var(--brand); }
+.tb-txt { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; flex: 1 1 180px; min-width: 0; }
+.tb-txt b { font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 1.25rem; line-height: 1.1; }
+.tb-txt span { font-weight: 700; opacity: .92; overflow-wrap: anywhere; }
+.tb-txt .ic { width: 1.3rem; height: 1.3rem; }
+.tb-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.top .tb-btn, .tb-btn { min-height: 44px; padding: 0 12px; background: var(--surface); color: var(--ink); border-color: var(--line); }
+.tb-now .tb-btn { border-color: var(--surface); }
+.tb-now .tb-main { font-weight: 800; box-shadow: inset 0 0 0 2px var(--ink); }
+.tb-next .tb-btn { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+@keyframes tb-glow { 50% { box-shadow: 0 4px 14px rgb(0 0 0 / .22), 0 0 0 4px color-mix(in srgb, var(--brand) 35%, transparent); } }
+@media (max-width: 599px) {
+  .tb-acts { width: 100%; flex-wrap: nowrap; }
+  .tb-btn { flex: 1 1 auto; padding: 4px 8px; white-space: normal; line-height: 1.1; text-align: center; font-size: .92rem; gap: 6px; }
+  .tb-btn[data-a="tb-hp"] { flex: 0 0 auto; }
+}
+/* pastille « combat en cours » sur l'onglet Combat (téléphone) et dans le rail (PC) */
+.tab-dot { position: absolute; top: 7px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 2px var(--tab-bg); animation: pulse 1.6s infinite; }
+.rail-i .tab-dot { position: static; margin-left: auto; flex: none; box-shadow: none; }
+
+/* Pavé de PV (core/hppad.js) : grosses touches, Entrée valide */
+.hppad { display: flex; flex-direction: column; gap: 12px; }
+.hp-now { margin: 0; font-weight: 700; color: var(--muted); }
+.hp-modes span { min-height: 48px; }
+.hp-amt { display: flex; align-items: center; gap: 10px; }
+.hp-amt label { font-weight: 700; flex: none; }
+.hp-amt input { min-height: 56px; text-align: center; font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hp-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.hp-k { min-height: 56px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: 800 1.35rem/1 var(--font-body); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
+.hp-k:hover { background: color-mix(in srgb, var(--brand) 12%, var(--surface2)); }
+.hp-k:active { transform: translateY(1px); }
+.hp-k.hp-add { color: var(--brand); }
+.hp-keys.hp-compact { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.hp-compact .hp-k { min-height: 44px; font-size: 1.08rem; }
+.hp-recent { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hp-recent-l { color: var(--muted); font-size: .9rem; font-weight: 700; }
+.hp-rec { min-width: 56px; justify-content: center; font-variant-numeric: tabular-nums; }
+.hp-prev { margin: 0; min-height: 1.3em; color: var(--muted); font-weight: 700; }
+.hp-crit[hidden] { display: none; }
+.hppad .form-err { margin: 0; }
+.hp-sheet .sheet-f .hp-ok { flex: 1 1 auto; }

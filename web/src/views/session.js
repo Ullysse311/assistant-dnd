@@ -3,9 +3,12 @@
    en flux, ou modèle pré-rempli sans IA, relu puis validé et publié au groupe, envoi Slack confirmé ou copie) et
    « Précédemment… » (#/c/<cid>/session/brief) : dernier résumé, quêtes ouvertes, PNJ récents, version IA. */
 import * as S from './_soiree.js';
-import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, splitBilingual, slackText, pickLastEnded } from './_soiree-logic.js';
+import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, splitBilingual, slackText, pickLastEnded, lootFromLine } from './_soiree-logic.js';
+import { registerGlobalActions } from '../core/actions.js';
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
+/** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
+const lootKey = (ctx, sid) => ctx.path(`/entries?type=loot&session=${encodeURIComponent(sid)}&limit=100&full=1`);
 const QUESTS = '/entries?type=quest&limit=40';
 const OPEN = ['open', 'active', 'personal'];
 
@@ -48,17 +51,59 @@ function joinHtml(ctx, s) {
     <button type="button" class="btn ghost sm" data-a="so-leave">${icon('logout')}<span>${th('soiree.session.leave')}</span></button></div>`;
 }
 
-function feedItem(ctx, e, { tools = true } = {}) {
+function feedItem(ctx, e, { tools = true, loots = null } = {}) {
   const { esc, th, icon } = ctx;
   const k = feedKind(e);
   const vis = e.visibility || 'group';
+  const real = !e.pending && !String(e.id).startsWith('tmp-');
+  // une ligne « Butin » propose d'ouvrir un butin pré-rempli (entrée « loot » liée à la session, privée puis publiable)
+  const linked = k === 'loot' && loots ? loots.find((l) => l.data?.fromEvent === e.id) : null;
+  const loot = k === 'loot' && real && !S.isGuest(ctx)
+    ? (linked ? `<a class="btn sm so-lootbtn" href="${esc(lootHref(ctx, linked.id))}">${icon('coin')}<span>${th('table.loot.see')}</span></a>`
+      : `<button type="button" class="btn sm so-lootbtn" data-a="tb-loot" data-id="${esc(e.id)}" data-session="${esc(e.sessionId || '')}">${icon('coin')}<span>${th('table.loot.open')}</span></button>`)
+    : '';
   return `<li class="so-fi so-k-${k}${vis !== 'group' ? ' priv' : ''}${e.pending ? ' so-pending' : ''}" data-key="f-${esc(e.id)}">
     <span class="so-fi-ic" aria-hidden="true">${icon(FEED_ICONS[k] || 'note')}</span>
     <div class="grow"><div class="prose">${ctx.md(e.body || e.title || '')}</div>
-      <small class="so-meta"><b>${th('soiree.kind.' + (k === 'other' ? 'note' : k))}</b> · ${esc(e.ownerName || '')} · ${esc(ctx.fmtDate(e.createdAt || e.data?.at, 'time'))}${e.pending ? ' · ' + th('sync.pendingOne') : ''} ${S.visBadge(vis)}</small></div>
-    ${tools && e.mine && !e.pending && !String(e.id).startsWith('tmp-') ? `<button type="button" class="iconbtn sm" data-a="so-feed-del" data-id="${esc(e.id)}" aria-label="${th('soiree.feed.delete')}">${icon('trash')}</button>` : ''}
+      <small class="so-meta"><b>${th('soiree.kind.' + (k === 'other' ? 'note' : k))}</b> · ${esc(e.ownerName || '')} · ${esc(ctx.fmtDate(e.createdAt || e.data?.at, 'time'))}${e.pending ? ' · ' + th('sync.pendingOne') : ''} ${S.visBadge(vis)}</small>
+      ${tools && loot ? `<div class="row so-fi-x">${loot}</div>` : ''}</div>
+    ${tools && e.mine && real ? `<button type="button" class="iconbtn sm" data-a="so-feed-del" data-id="${esc(e.id)}" aria-label="${th('soiree.feed.delete')}">${icon('trash')}</button>` : ''}
   </li>`;
 }
+/** Adresse d'un butin : l'écran Butin (carte mise en avant) s'il existe, sinon la page de l'entrée. */
+const lootHref = (ctx, id) => (S.app.views.has('butin') ? ctx.href({ cid: ctx.cid, view: 'butin', params: { loot: id } }) : ctx.href({ cid: ctx.cid, view: 'wiki', id }));
+
+/**
+ * Crée un butin pré-rempli à partir d'une ligne « Butin » du fil (pièces et objets reconnus, présents comme
+ * participants), privé : le joueur le vérifie puis le publie depuis l'écran Butin. Une seule fois par ligne.
+ */
+export async function lootFromFeed(ctx, eventId, sessionId) {
+  const live = S.useLive(ctx).session;
+  const sid = sessionId || live?.id;
+  if (!sid) return null;
+  let line = (ctx.store.get(feedKey(ctx, sid))?.items || []).find((x) => x.id === eventId);
+  if (!line) { try { line = await ctx.api.get(ctx.path(`/entries/${encodeURIComponent(eventId)}`)); } catch (e) { line = null; } }
+  if (!line) return null;
+  let have = null;
+  try { have = ((await ctx.store.fetch(lootKey(ctx, sid), { force: true }))?.items || []).find((l) => l.data?.fromEvent === eventId); } catch (e) { have = null; }
+  if (have) { ctx.go(lootHref(ctx, have.id)); return have; }
+  const text = String(line.body || line.title || '').trim();
+  const { coins, items } = lootFromLine(text);
+  const session = live?.id === sid ? live : null;
+  const participants = (session?.data?.present || []).length ? session.data.present.slice(0, 30) : [ctx.me.id];
+  const res = await ctx.api.post(ctx.path('/entries'), {
+    type: 'loot', title: text.split('\n')[0].slice(0, 120) || ctx.t('soiree.kind.loot'), body: '', visibility: 'private', sessionId: sid,
+    data: { coins, items: items.map((i) => ({ name: i.name, qty: i.qty, value: 0, magic: false })), participants, settled: false, sessionId: sid, fromEvent: eventId },
+  }, { queue: false });
+  ctx.store.invalidate(ctx.path('/entries'));
+  ctx.toast(ctx.t('table.loot.created'), { type: 'ok', ms: 9000 });
+  ctx.play('ok');
+  ctx.go(lootHref(ctx, res.id));
+  return res;
+}
+registerGlobalActions({
+  'tb-loot': async (el, ctx) => { el.disabled = true; try { await lootFromFeed(ctx, el.dataset.id, el.dataset.session); } finally { el.disabled = false; } },
+});
 
 function feedForm(ctx) {
   const { th, icon } = ctx;
@@ -77,11 +122,12 @@ function liveHtml(ctx, s) {
   const { th, esc, icon } = ctx;
   const fq = ctx.use(feedKey(ctx, s.id));
   const items = (fq.data?.items || []).slice().reverse();
+  const loots = items.some((e) => feedKind(e) === 'loot') && !S.isGuest(ctx) ? ctx.use(lootKey(ctx, s.id)).data?.items || [] : [];
   const n = ctx.ui.feedAll ? items.length : 40;
   let list;
   if (fq.loading) list = S.skel(3);
   else if (fq.error) list = S.errBox(ctx, fq.error);
-  else list = items.length ? `<ol class="so-feed" aria-label="${th('soiree.feed.title')}" aria-live="polite">${items.slice(0, n).map((e) => feedItem(ctx, e)).join('')}</ol>${items.length > n ? `<button type="button" class="btn ghost sm" data-a="so-feed-all">${th('soiree.feed.more', { n: items.length - n })}</button>` : ''}`
+  else list = items.length ? `<ol class="so-feed" aria-label="${th('soiree.feed.title')}" aria-live="polite">${items.slice(0, n).map((e) => feedItem(ctx, e, { loots })).join('')}</ol>${items.length > n ? `<button type="button" class="btn ghost sm" data-a="so-feed-all">${th('soiree.feed.more', { n: items.length - n })}</button>` : ''}`
     : `<div class="empty"><p>${th('soiree.feed.empty')}</p></div>`;
   const since = s.data?.startedAt || s.createdAt;
   return `<section class="card so-live" data-key="live" aria-labelledby="so-live-h">
@@ -132,7 +178,8 @@ function endHtml(ctx) {
     ${ctx.ui.aiError ? `<div class="banner warn" role="alert">${icon('x')}<p>${esc(ctx.ui.aiError)}</p></div>` : ''}
     <form class="stack tight" data-form="so-end">
       <label for="so-sum" class="so-lab">${th('soiree.end.summary')}</label>
-      <textarea id="so-sum" name="summary" rows="14" data-keep="1" data-bind="endText" aria-busy="${busy}">${esc(ctx.ui.endText || '')}</textarea>
+      <p class="hint" id="so-sum-h">${th('table.end.format')}${ctx.ui.endLang && ctx.ui.endLang !== ctx.lang ? ` ${th('table.end.lang', { lang: ctx.t('table.lang.' + ctx.ui.endLang) })}` : ''}</p>
+      <textarea id="so-sum" name="summary" rows="14" data-keep="1" data-bind="endText" aria-busy="${busy}" aria-describedby="so-sum-h">${esc(ctx.ui.endText || '')}</textarea>
       ${inspiReminder(ctx, false)}
       <div class="row end"><button type="button" class="btn ghost" data-a="so-end-cancel">${th('ui.cancel')}</button>
         <button type="submit" class="btn primary lg"${busy ? ' disabled' : ''}>${icon('check')}<span>${th('soiree.end.validate')}</span></button></div>
@@ -318,10 +365,18 @@ const view = {
     },
     'so-end-start': async (el, ctx) => {
       const s = S.useLive(ctx).session; if (!s) return;
+      el.disabled = true;
       let feed = ctx.store.get(feedKey(ctx, s.id))?.items;
       if (!feed) { try { feed = (await ctx.store.fetch(feedKey(ctx, s.id)))?.items || []; } catch (e) { feed = []; } }
-      const text = recapTemplate({ session: s, feed, t: ctx.t, fmtDate: (d) => ctx.fmtDate(d, 'long'), names: memberNames(ctx), chars: charNames(ctx) });
-      ctx.set({ ending: s.id, endText: text, endBase: text, aiError: '' });
+      // bilan de la soirée (combat, butins, documents révélés), filtré par mes droits ; sans lui, le fil seul
+      let digest = null;
+      try { digest = await ctx.api.get(ctx.path(`/sessions/${s.id}/digest`)); } catch (e) { digest = null; }
+      el.disabled = false;
+      // le résumé est publié au groupe : il est rédigé dans la langue des contenus de la campagne
+      const lang = S.contentLang(ctx);
+      const fmtDate = (d) => { try { return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d)); } catch (e) { return String(d).slice(0, 10); } };
+      const text = recapTemplate({ session: s, feed, t: S.tIn(lang), fmtDate, names: memberNames(ctx), chars: charNames(ctx), digest });
+      ctx.set({ ending: s.id, endText: text, endBase: text, endLang: lang, aiError: '' });
       setTimeout(() => { const ta = document.getElementById('so-sum'); if (ta) { ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: 'center' }); } }, 60);
     },
     'so-end-cancel': (el, ctx) => { if (aiCtl) { aiCtl.abort(); aiCtl = null; } ctx.set({ ending: null, aiBusy: false }); },

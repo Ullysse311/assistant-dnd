@@ -81,7 +81,7 @@ function cleanupCard(ctx, m) {
   const { th, esc, icon } = ctx;
   const j = m.json;
   if (!j || typeof j !== 'object' || !j.body) return `<p class="bad">${th('outils.ai.cleanup.bad')}</p><div class="prose">${ctx.md(m.content)}</div>`;
-  const vis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
+  const vis = ['private', 'gm', 'group'].includes(ctx.prefs.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private';
   const ents = Array.isArray(j.newEntities) ? j.newEntities.filter((x) => x && x.title).slice(0, 12) : [];
   return `<div class="ou-clean" data-key="cl-${m.id}"><h3>${esc(j.title || ctx.t('outils.ai.cleanup.untitled'))}</h3><div class="prose">${richMd(ctx, withTitles(ctx, j.body))}</div>
     <div class="row">${m.savedId ? `<span class="pill ok">${th('outils.ai.cleanup.saved', { vis: ctx.t('vis.' + (m.savedVis || vis)) })}</span>` : `<button type="button" class="btn primary sm" data-a="ou-ai-save" data-id="${m.id}">${icon('check')}<span>${th('outils.ai.cleanup.save', { vis: ctx.t('vis.' + vis) })}</span></button>`}</div>
@@ -119,7 +119,7 @@ function translatePicker(ctx) {
 }
 
 export default {
-  id: 'claude', scope: 'campaign', title: 'nav.claude', icon: 'spark', nav: true, order: 60,
+  id: 'claude', scope: 'campaign', title: 'nav.claude', icon: 'spark', nav: true, order: 60, roles: ['gm', 'player'],
   onEnter(ctx) {
     const m = ctx.route.params.get('mode');
     if (m && MODES.includes(m)) ctx.ui.mode = m;
@@ -187,7 +187,7 @@ export default {
     'ou-ai-save': async (el, ctx) => {
       const m = convOf(ctx.cid).messages.find((x) => x.id === Number(el.dataset.id));
       if (!m?.json) return;
-      const visibility = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
+      const visibility = ['private', 'gm', 'group'].includes(ctx.prefs.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private';
       const res = await ctx.api.post(ctx.path('/entries'), { type: 'note', title: String(m.json.title || ctx.t('outils.ai.cleanup.untitled')).slice(0, 200), body: String(m.json.body || ''), visibility }, { label: 'note' });
       m.savedId = res.id || 'queued'; m.savedVis = visibility;
       ctx.store.invalidate(ctx.path('/entries'));

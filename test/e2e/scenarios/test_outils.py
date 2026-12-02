@@ -271,9 +271,10 @@ def t_gm_invite_import(b):
     assert 'Bienvenue' in p.inner_text('.view-accueil h1')
     no_overflow(p, 'accueil 390')
     a11y(p, 'accueil')
-    shot(p, 'outils_accueil_lang_390')
-    p.click('[data-a="ou-wel-next"]'); settle(p, 600)  # personnage
+    # quatre étapes, la langue n'est pas redemandée : on commence par le personnage
+    assert p.locator('.ou-steps-bar li').count() == 4
     p.wait_for_selector('form[data-form="ou-wel-char"]')
+    shot(p, 'outils_accueil_start_390')
     if p.locator('a[href*="/fiche?new=1"]').count():
         assert p.get_attribute('a[href*="/fiche?new=1"]', 'href').endswith('/fiche?new=1')
     p.fill('#ou-wc-name', 'Pip'); p.select_option('#ou-wc-class', 'bard'); p.select_option('#ou-wc-species', 'gnome')
@@ -286,10 +287,9 @@ def t_gm_invite_import(b):
     p.click('label.tcard:has(input[value="feerique"])'); settle(p, 500)
     assert 'theme-feerique' in p.evaluate('document.documentElement.className')
     shot(p, 'outils_accueil_theme_feerique_390')
-    p.click('[data-a="ou-wel-next"]'); settle(p, 400)  # visibilité
-    p.click('[data-a="ou-wel-next"]'); settle(p, 600)  # Claude
+    p.click('[data-a="ou-wel-next"]'); settle(p, 900)  # Claude (facultatif) et précédemment
     assert p.inner_text('.view-accueil code').strip().endswith('/mcp')
-    p.click('[data-a="ou-wel-next"]'); settle(p, 900)  # briefing (IA non activée : derniers résumés)
+    p.wait_for_selector('.liens-brief')
     shot(p, 'outils_accueil_briefing_390')
     no_overflow(p, 'accueil briefing')
     p.click('[data-a="ou-wel-finish"]')
@@ -569,8 +569,7 @@ def t_guest(b):
     assert p.locator('input[data-a="ou-imp-file"]').count() == 0
     assert 'Les invités n’ont pas de personnage' in p.inner_text('#ou-s-confidentialite')
     assert p.locator('#ou-s-campagne').count() == 0 and p.locator('#ou-s-admin').count() == 0
-    go(p, f'#/c/{cid_of(p)}/accueil'); settle(p, 600)
-    p.click('[data-a="ou-wel-next"]'); settle(p, 500)
+    go(p, f'#/c/{cid_of(p)}/accueil'); settle(p, 600)  # première étape : le personnage (aucun pour un invité)
     assert 'invité' in p.inner_text('.ou-wel') and p.locator('form[data-form="ou-wel-char"]').count() == 0
     clean(p); assert_clean(p, 'visiteur')
     ctx.close()

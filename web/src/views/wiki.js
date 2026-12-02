@@ -7,15 +7,17 @@
 import { fieldHtml, copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
-import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey } from './_wikilib.js';
+import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES } from './_wikilib.js';
 import * as W from './_wiki.js';
+import { mdEntry, rememberTitles } from './_shared.js';
+import { normTitle } from './_espace-logic.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
 const VOTED = new Set(['rumor', 'theory', 'quote']);
 /** Champs de data modifiables par type (jamais de statistiques de créature). */
 const FIELDS = {
-  npc: [['role', 'text'], ['attitude', 'text'], ['place', 'text'], ['alive', 'checkbox']],
+  npc: [['role', 'text'], ['attitude', 'attitude'], ['place', 'text'], ['alive', 'checkbox']],
   place: [['region', 'text']],
   faction: [['motto', 'text']],
   item: [['holder', 'text'], ['magic', 'checkbox']],
@@ -29,6 +31,13 @@ const FIELDS = {
 const HOME = { quest: 'quetes', rumor: 'rumeurs', theory: 'rumeurs', quote: 'citations', session: 'chronologie', loot: 'butin', debt: 'butin', stash: 'butin', relation: 'relations' };
 
 const entryKey = (ctx, id) => ctx.path(`/entries/${id}`);
+/** Attitude d'un PNJ lisible dans la langue de l'interface (liste fermée ; un ancien texte libre inconnu reste tel quel). */
+export function attitudeLabel(ctx, v) {
+  const id = npcAttitude(v);
+  if (id === 'dead') return ctx.t('wiki.f.dead');
+  return id ? ctx.t('liens.att.' + id) : String(v ?? '');
+}
+const isDead = (d) => d?.alive === false || npcAttitude(d?.attitude) === 'dead';
 const pickBase = (e) => ({ id: e.id, version: e.version, title: e.title, body: e.body || '', data: e.data || {}, type: e.type });
 
 // ------------------------------------------------------------ index
@@ -62,8 +71,8 @@ function cardHtml(ctx, e, { q, showType }) {
   const meta = [];
   if (showType) meta.push(W.typePill(ctx, e.type));
   if (e.type === 'creature' && d.status) meta.push(`<span class="pill">${esc(d.status)}${d.count > 1 ? ` ×${esc(d.count)}` : ''}</span>`);
-  if (e.type === 'npc' && d.alive === false) meta.push(`<span class="pill bad">${ctx.th('wiki.f.dead')}</span>`);
-  else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line">${esc(d.attitude)}</span>`);
+  if (e.type === 'npc' && isDead(d)) meta.push(`<span class="pill bad">${ctx.th('wiki.f.dead')}</span>`);
+  else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line wk-att-${esc(npcAttitude(d.attitude) || 'other')}">${esc(attitudeLabel(ctx, d.attitude))}</span>`);
   if (e.type === 'place' && d.region) meta.push(`<span class="pill line">${esc(d.region)}</span>`);
   return `<li data-key="e-${esc(e.id)}"><a class="wk-card" href="${esc(W.entryHref(ctx, e.id))}">${W.portraitHtml(ctx, e)}
     <span class="wk-card-b"><span class="wk-card-t">${markHtml(esc(e.title), q)}</span>${sub ? `<span class="wk-card-s">${markHtml(esc(sub), q)}</span>` : ''}
@@ -80,7 +89,7 @@ function indexView(ctx) {
   const keys = [base, ...(u.cursors || []).map((c) => `${base}&cursor=${encodeURIComponent(c)}`)];
   const pages = keys.map((k) => ctx.use(k));
   const first = pages[0];
-  const items = pages.flatMap((p) => p.data?.items || []);
+  const items = rememberTitles(pages.flatMap((p) => p.data?.items || []));
   const last = pages[pages.length - 1];
   const q = String(u.q || '').trim();
   const flavor = `theme.${ctx.theme}.base`;
@@ -161,11 +170,12 @@ function kvHtml(ctx, e) {
   for (const [k, kind] of FIELDS[e.type] || []) {
     const v = d[k];
     if (kind === 'checkbox') {
-      if (k === 'alive' && v === false) add(ctx.t('wiki.f.state'), th('wiki.f.dead'));
+      if (k === 'alive' && isDead(d)) add(ctx.t('wiki.f.state'), th('wiki.f.dead'));
       else if (k === 'magic' && v) add(ctx.t('wiki.f.magic'), th('wiki.yes'));
       continue;
     }
     if (v == null || v === '') continue;
+    if (kind === 'attitude') { if (npcAttitude(v) !== 'dead') add(ctx.t('wiki.f.attitude'), esc(attitudeLabel(ctx, v))); continue; }
     if (e.type === 'quest' && k === 'status') add(ctx.t('wiki.f.status'), th('w.quetes.status.' + (QUEST_STATUS.includes(v) ? v : 'open')));
     else add(ctx.t('wiki.f.' + k), linkOrText(String(v)));
   }
@@ -186,7 +196,13 @@ function fieldsForm(ctx, ed) {
   const out = [];
   for (const [k, kind] of FIELDS[ed.base.type] || []) {
     const label = ctx.t('wiki.f.' + (k === 'alive' ? 'alive' : k));
-    if (kind === 'checkbox') out.push(fieldHtml({ id: 'f_' + k, label, type: 'checkbox', value: k === 'alive' ? d[k] !== false : !!d[k] }));
+    if (kind === 'checkbox') out.push(fieldHtml({ id: 'f_' + k, label, type: 'checkbox', value: k === 'alive' ? !isDead(d) : !!d[k] }));
+    else if (kind === 'attitude') {
+      const id = npcAttitude(d[k]);
+      const raw = d[k] && !id ? String(d[k]) : '';
+      const opts = [['', '—'], ...NPC_ATTITUDES.map((a) => [a, ctx.t('liens.att.' + a)]), ...(raw ? [[raw, raw]] : [])];
+      out.push(fieldHtml({ id: 'f_' + k, label, type: 'select', value: id && id !== 'dead' ? id : raw, options: opts }));
+    }
     else if (kind === 'select') out.push(fieldHtml({ id: 'f_' + k, label, type: 'select', value: d[k] || 'open', options: QUEST_STATUS.map((s) => [s, ctx.t('w.quetes.status.' + s)]) }));
     else out.push(fieldHtml({ id: 'f_' + k, label, type: kind, value: d[k] ?? '', maxlength: kind === 'text' ? 200 : undefined, min: kind === 'number' ? 0 : undefined }));
   }
@@ -200,6 +216,7 @@ function readFields(form, base) {
     const el = form.querySelector(`[name="f_${k}"]`);
     if (!el) continue;
     if (kind === 'checkbox') data[k] = !!el.checked;
+    else if (kind === 'attitude') { const v = el.value; if (v) data[k] = v; else delete data[k]; }
     else if (kind === 'number') { const n = el.value === '' ? null : Number(el.value); if (n == null || !Number.isFinite(n)) delete data[k]; else data[k] = n; }
     else { const v = el.value.trim(); if (v) data[k] = v; else delete data[k]; }
   }
@@ -213,7 +230,7 @@ function readFields(form, base) {
 function editHtml(ctx, e, ed) {
   const { th, esc, icon } = ctx;
   const moved = e.version !== ed.base.version;
-  const preview = ed.preview ? `<div class="card inner prose wk-preview" data-key="preview" aria-live="polite">${ctx.md(ed.draft || '') || `<p class="muted">${th('wiki.edit.emptyPreview')}</p>`}</div>` : '';
+  const preview = ed.preview ? `<div class="card inner prose wk-preview" data-key="preview" aria-live="polite">${mdEntry(ctx, e, ed.draft || '') || `<p class="muted">${th('wiki.edit.emptyPreview')}</p>`}</div>` : '';
   return `<form class="wk-edit card" data-form="wk-save" data-key="edit-${esc(e.id)}" aria-labelledby="wk-edit-h" novalidate>
     <h2 id="wk-edit-h" class="wk-h2">${icon('edit')}${th('wiki.edit.title')}</h2>
     ${moved ? `<div class="banner warn" role="status" data-key="moved">${icon('wkMerge')}<span>${th('wiki.edit.moved')}</span></div>` : ''}
@@ -238,7 +255,7 @@ function testimoniesHtml(ctx, e) {
   const { th, esc, icon } = ctx;
   if (e.visibility !== 'group') return '';
   const list = (e.children || []).filter((c) => c.visibility === 'group' && c.type === 'note');
-  const items = list.length ? `<ol class="wk-tlist">${list.map((c) => `<li data-key="te-${esc(c.id)}"><blockquote class="prose">${ctx.md(c.body || c.title)}</blockquote>
+  const items = list.length ? `<ol class="wk-tlist">${list.map((c) => `<li data-key="te-${esc(c.id)}"><blockquote class="prose">${mdEntry(ctx, e, c.body || c.title)}</blockquote>
       <footer class="row between"><span class="small"><b>— ${esc(c.ownerName || '?')}</b> <span class="muted">· ${esc(ctx.fmtRel(c.createdAt))}</span></span>${c.mine && W.canCreate(ctx) ? `<button type="button" class="iconbtn sm" data-a="wk-child-del" data-id="${esc(c.id)}" aria-label="${th('wiki.testi.delete')}">${icon('trash')}</button>` : ''}</footer></li>`).join('')}</ol>`
     : `<p class="small muted">${th('wiki.testi.none')}</p>`;
   const form = W.canCreate(ctx) ? `<form class="stack tight" data-form="wk-testi-add" data-key="testi-form"><label class="sr" for="wk-testi-t">${th('wiki.testi.new')}</label>
@@ -252,7 +269,7 @@ function commentsHtml(ctx, e) {
   const { th, esc, icon } = ctx;
   const list = e.comments || [];
   const items = list.length ? `<ul class="wk-clist">${list.map((c) => `<li data-key="c-${esc(c.id)}"><div class="row between"><span class="small"><b>${esc(c.authorName || '?')}</b> <span class="muted">· ${esc(ctx.fmtRel(c.createdAt))}</span></span>
-      ${(c.mine || W.isGm(ctx)) && W.canCreate(ctx) ? `<button type="button" class="iconbtn sm" data-a="wk-comment-del" data-id="${esc(c.id)}" aria-label="${th('wiki.comment.delete')}">${icon('trash')}</button>` : ''}</div><div class="prose">${ctx.md(c.body)}</div></li>`).join('')}</ul>`
+      ${(c.mine || W.isGm(ctx)) && W.canCreate(ctx) ? `<button type="button" class="iconbtn sm" data-a="wk-comment-del" data-id="${esc(c.id)}" aria-label="${th('wiki.comment.delete')}">${icon('trash')}</button>` : ''}</div><div class="prose">${mdEntry(ctx, e, c.body)}</div></li>`).join('')}</ul>`
     : `<p class="small muted">${th('wiki.comment.none')}</p>`;
   const form = W.canCreate(ctx) ? `<form class="stack tight" data-form="wk-comment-add" data-key="c-form"><label class="sr" for="wk-c-t">${th('wiki.comment.new')}</label>
       <textarea id="wk-c-t" name="body" rows="2" maxlength="5000" placeholder="${th('wiki.comment.placeholder')}" data-keep="1" required></textarea>
@@ -321,7 +338,7 @@ function pageView(ctx, id) {
         <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1>${esc(e.title || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
-    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}<div class="prose wk-body">${e.body ? ctx.md(e.body) : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
+    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}<div class="prose wk-body">${e.body ? mdEntry(ctx, e) : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
       ${e.type === 'creature' ? `<p class="small muted wk-nostats">${icon('lock')} ${th('wiki.creature.noStats')}</p>` : ''}</article>`;
   const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
   const social = `<div class="wk-social">${testimoniesHtml(ctx, e)}${commentsHtml(ctx, e)}</div>`;
@@ -350,7 +367,7 @@ async function openHistory(ctx, e) {
     const titleLine = (r.title || '') !== (a.title || '') ? `<p class="small">${th('wiki.hist.titleFromTo', { from: r.title || '', to: a.title || '' })}</p>` : '';
     const detail = `<div class="wk-hdetail"><p class="small"><b>${th('wiki.hist.changeBy', { name: r.editorName || '?', when: ctx.fmtRel(r.createdAt) })}</b></p>
       <div class="seg sm" role="tablist" aria-label="${th('wiki.hist.view')}"><label><input type="radio" name="wkht" value="diff" data-tab="diff"${tab === 'diff' ? ' checked' : ''}><span>${th('wiki.hist.diff')}</span></label><label><input type="radio" name="wkht" value="before" data-tab="before"${tab === 'before' ? ' checked' : ''}><span>${th('wiki.hist.before')}</span></label></div>
-      ${titleLine}${tab === 'diff' ? W.diffHtml(ctx, r.body || '', a.body || '', { labels: [t('wiki.hist.before'), t('wiki.hist.after')] }) : `<div class="card inner"><h3>${esc(r.title || '')}</h3><div class="prose">${ctx.md(r.body || '') || `<p class="muted">${th('wiki.body.empty')}</p>`}</div></div>`}
+      ${titleLine}${tab === 'diff' ? W.diffHtml(ctx, r.body || '', a.body || '', { labels: [t('wiki.hist.before'), t('wiki.hist.after')] }) : `<div class="card inner"><h3>${esc(r.title || '')}</h3><div class="prose">${mdEntry(ctx, e, r.body || '') || `<p class="muted">${th('wiki.body.empty')}</p>`}</div></div>`}
       ${can ? `<div class="row end"><button type="button" class="btn primary" data-restore="${sel}">${icon('undo')}<span>${th('wiki.hist.restore')}</span></button></div>` : ''}</div>`;
     s.setBody(`<div class="wk-hist">${list}${detail}</div>`);
   };
@@ -389,16 +406,59 @@ async function newEntrySheet(ctx) {
     ],
   });
   if (!v) return;
+  const type = W.BASE_TYPES.includes(v.type) ? v.type : 'npc';
+  // doublon : une fiche du même type porte déjà ce titre (sans accents ni casse) → l'ouvrir ou y ajouter un témoignage
+  const twin = await findSameTitle(ctx, type, v.title);
+  if (twin) {
+    const pick = await twinSheet(ctx, twin, { canTestify: twin.visibility === 'group' && !!String(v.body || v.summary || '').trim() });
+    if (!pick) return;
+    if (pick === 'open') { ctx.go(W.entryHref(ctx, twin.id)); return; }
+    if (pick === 'testimony') {
+      if (!(await W.confirmGroup(ctx))) return;
+      const body = String(v.body || v.summary || '').trim();
+      await W.createEntry(ctx, { type: 'note', title: titleFrom(body, 120) || twin.title, body, parentId: twin.id, visibility: 'group', data: { kind: 'testimony' } });
+      ctx.toast(t('liens.dup.testified', { title: twin.title }), { type: 'ok' });
+      ctx.go(W.entryHref(ctx, twin.id));
+      return;
+    }
+  }
   if (v.visibility === 'group' && !(await W.confirmGroup(ctx))) return;
   const data = {};
   if (v.summary) data.summary = v.summary;
   const tags = parseTags(v.tags);
   if (tags.length) data.tags = tags;
-  const res = await ctx.api.post(ctx.path('/entries'), { type: W.BASE_TYPES.includes(v.type) ? v.type : 'npc', title: v.title, body: v.body || '', data, visibility: ['group', 'gm', 'private'].includes(v.visibility) ? v.visibility : 'private' }, { queue: false });
+  const res = await ctx.api.post(ctx.path('/entries'), { type, title: v.title, body: v.body || '', data, visibility: ['group', 'gm', 'private'].includes(v.visibility) ? v.visibility : 'private' }, { queue: false });
   W.afterWrite(ctx);
   ctx.toast(v.visibility === 'group' ? t('wiki.new.published', { title: v.title }) : t('wiki.new.saved', { title: v.title }), { type: 'ok' });
   ctx.play('ok');
   ctx.go(W.entryHref(ctx, res.id));
+}
+
+/** Fiche lisible du même type dont le titre est le même (comparaison sans accents, casse ni ponctuation), ou null. */
+async function findSameTitle(ctx, type, title) {
+  const n = normTitle(title);
+  if (!n) return null;
+  try {
+    const res = await ctx.api.get(ctx.path(`/entries?type=${type}&limit=30&q=${encodeURIComponent(title)}`));
+    const list = (res.items || []).filter((x) => normTitle(x.title) === n);
+    return list.find((x) => x.visibility === 'group') || list[0] || null;
+  } catch (e) { return null; }
+}
+/** Feuille « Cette fiche existe déjà » : 'open' | 'testimony' | 'dup' | null. */
+function twinSheet(ctx, twin, { canTestify }) {
+  const { th, icon, esc } = ctx;
+  return new Promise((resolve) => {
+    const s = ctx.sheet({
+      title: `${icon('wkLink')} ${th('liens.dup.title')}`,
+      body: `<p class="lead">${th(twin.visibility === 'group' ? 'liens.dup.found' : 'liens.dup.foundMine', { title: twin.title, name: twin.ownerName || '?' })}</p>
+        <p class="muted small">${th(canTestify ? 'liens.dup.hint' : twin.visibility === 'group' ? 'liens.dup.hintEmpty' : 'liens.dup.hintMine')}</p>`,
+      foot: `<button type="button" class="btn ghost" data-pick="dup">${th('liens.dup.anyway')}</button>
+        ${canTestify ? `<button type="button" class="btn" data-pick="testimony">${icon('feather')}<span>${th('liens.dup.testify')}</span></button>` : ''}
+        <button type="button" class="btn primary" data-pick="open" autofocus>${icon('eye')}<span>${esc(ctx.t('liens.dup.open'))}</span></button>`,
+      onClose: (v) => resolve(typeof v === 'string' ? v : null),
+    });
+    s.el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pick]'); if (b) s.close(b.dataset.pick); });
+  });
 }
 
 // ------------------------------------------------------------ actions
@@ -591,7 +651,7 @@ export const wikiForms = forms;
 export const wikiKeys = keys;
 
 export default {
-  id: 'wiki', title: 'nav.wiki', icon: 'book', nav: true, order: 20,
+  id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20,
   render: renderWiki,
   actions, forms, keys,
 };

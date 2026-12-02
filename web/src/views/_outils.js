@@ -152,7 +152,12 @@ export function dictate(field, lang, onEnd) {
   try { r.start(); } catch (e) { return null; }
   return () => { try { r.stop(); } catch (e) { /* déjà arrêtée */ } };
 }
-export const canDictate = () => typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+/** Dictée possible : l'API existe ET la page a le droit d'utiliser le micro (en-tête Permissions-Policy). */
+export const canDictate = () => {
+  if (typeof window === 'undefined' || !(window.SpeechRecognition || window.webkitSpeechRecognition)) return false;
+  const pp = document.permissionsPolicy || document.featurePolicy;
+  try { return pp?.allowsFeature ? pp.allowsFeature('microphone') !== false : true; } catch (e) { return true; }
+};
 
 /** Date en jeu lisible, dans la langue de l'interface (calendrier de la campagne). */
 export function gameDateText(date, cal, describe, weekday) {

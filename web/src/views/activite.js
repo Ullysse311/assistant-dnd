@@ -1,9 +1,10 @@
 /* « Quoi de neuf depuis ma dernière visite » : fil d'activité (GET …/activity, filtré par les droits de lecture
    côté serveur), filtres par type et par personne, regroupement par jour, marqueur « depuis ta dernière visite »
-   (date enregistrée dans les préférences de campagne), liens vers les éléments. */
+   (date enregistrée dans les préférences de campagne), liens vers les éléments. Les actions répétées d'une même
+   personne sur le même élément (ou personnage), le même jour, tiennent sur une ligne : « … ×10 ». */
 import { has, t } from '../core/i18n.js';
 import * as W from './_wiki.js';
-import { groupByDay, relativeDay, sinceIndex } from './_wikilib.js';
+import { groupByDay, relativeDay, sinceIndex, groupRepeats } from './_wikilib.js';
 
 export const actKey = (ctx, before) => ctx.path(`/activity?limit=60${before ? `&before=${encodeURIComponent(before)}` : ''}`);
 export const VERB_ICON = { created: 'plus', updated: 'edit', published: 'users', visibility: 'eye', deleted: 'trash', commented: 'chat', character_created: 'shield', character_died: 'flame', character_status: 'shield', character_action: 'heart', slack_posted: 'send' };
@@ -12,7 +13,9 @@ const seen = new Map(); // cid → date de la visite précédente (capturée à 
 /** Phrase d'une ligne d'activité (texte, sans HTML). */
 export function verbText(ctx, a) {
   const who = a.actorName || '?';
-  const type = a.entryType ? W.typeLabel(a.entryType).toLowerCase() : '';
+  // type traduit (« PNJ », « NPC », « question au MJ » : les sigles gardent leurs majuscules ; « lieu », « place »)
+  const lab = a.entryType ? W.typeLabel(a.entryType) : '';
+  const type = /^\p{Lu}{2}/u.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1);
   const title = a.entryTitle || a.characterName || '';
   const k = 'wiki.verb.' + a.verb;
   return has(k) ? t(k, { who, type, title }) : t('wiki.verb.other', { who, title });
@@ -39,7 +42,10 @@ export function actItem(ctx, a, { compact = false } = {}) {
   const text = verbText(ctx, a);
   const det = detailText(ctx, a);
   const ic = a.entryType ? W.typeIcon(a.entryType) : (VERB_ICON[a.verb] || 'more');
-  const inner = `<span class="wk-act-i" aria-hidden="true">${icon(ic)}</span><span class="grow"><span class="wk-act-t">${esc(text)}</span>${det ? `<span class="small muted wk-act-d">${esc(det)}</span>` : ''}</span><time class="small muted" datetime="${esc(a.createdAt)}">${esc(compact ? ctx.fmtRel(a.createdAt) : ctx.fmtDate(a.createdAt, 'time'))}</time>`;
+  const n = Number(a.count) || 1;
+  const times = n > 1 ? ` <span class="pill line liens-times" title="${ctx.th('liens.act.times', { n })}" aria-label="${ctx.th('liens.act.times', { n })}">×${n}</span>` : '';
+  const span = n > 1 && a.firstAt && !compact ? `${ctx.fmtDate(a.firstAt, 'time')}–${ctx.fmtDate(a.createdAt, 'time')}` : (compact ? ctx.fmtRel(a.createdAt) : ctx.fmtDate(a.createdAt, 'time'));
+  const inner = `<span class="wk-act-i" aria-hidden="true">${icon(ic)}</span><span class="grow"><span class="wk-act-t">${esc(text)}${times}</span>${det ? `<span class="small muted wk-act-d">${esc(det)}</span>` : ''}</span><time class="small muted" datetime="${esc(a.createdAt)}">${esc(span)}</time>`;
   return `<li data-key="a-${esc(a.id)}">${link ? `<a class="wk-act" href="${esc(link)}">${inner}</a>` : `<span class="wk-act">${inner}</span>`}</li>`;
 }
 
@@ -76,10 +82,11 @@ export default {
         <label class="wk-sel"><span>${th('wiki.filter.type')}</span><select data-a="wk-act-type"><option value="">${th('wiki.all')}</option>${types.map((x) => `<option value="${esc(x)}"${fType === x ? ' selected' : ''}>${esc(W.typesLabel(x))}</option>`).join('')}<option value="character"${fType === 'character' ? ' selected' : ''}>${th('wiki.act.characters')}</option></select></label>
         <label class="wk-sel"><span>${th('wiki.act.who')}</span><select data-a="wk-act-who"><option value="">${th('wiki.filter.anyone')}</option>${people.map(([id, name]) => `<option value="${esc(id)}"${fWho === id ? ' selected' : ''}>${esc(name || '?')}</option>`).join('')}</select></label></div>`;
     if (!items.length) return head + W.subnav(ctx, 'activite') + banner + tools + W.emptyHtml(ctx, all.length ? t('wiki.empty.filtered') : t('wiki.act.empty'));
-    const cut = sinceIndex(items, since);
+    const grouped = groupRepeats(items);
+    const cut = sinceIndex(grouped, since);
     const marker = `<li class="wk-since" data-key="marker" role="separator"><span>${th('wiki.act.sinceMarker')}</span></li>`;
     let idx = 0;
-    const days = groupByDay(items).map((g) => {
+    const days = groupByDay(grouped).map((g) => {
       const rel = relativeDay(g.day);
       const label = rel ? t('wiki.act.' + rel) : ctx.fmtDate(g.day + 'T12:00:00', 'long');
       const rows = g.items.map((a) => { const html = (idx === cut && cut > 0 ? marker : '') + actItem(ctx, a); idx++; return html; }).join('');

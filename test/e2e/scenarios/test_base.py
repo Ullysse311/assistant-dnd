@@ -128,11 +128,13 @@ def t_english(b):
     ctx.close()
 
 
-@test('invitation : inscription avec langue et thème')
+@test('invitation : inscription en trois champs et un bouton (le thème se choisit ensuite, dans l’accueil)')
 def t_invite(b):
     ctx, p = new_page(b, hash='#/invite/demo-invite')
     p.wait_for_selector('form[data-form="register"]')
     assert 'Mages de Toulouse' in p.inner_text('.auth-h')
+    assert p.eval_on_selector_all('form[data-form="register"] input, form[data-form="register"] select', 'els => els.length') == 3
+    assert p.locator('.tcard').count() == 0, 'plus de choix de thème à l’inscription'
     no_overflow(p, 'invitation')
     p.fill('#f-displayName', 'Camille')
     p.fill('#f-username', 'Camille !')
@@ -141,15 +143,10 @@ def t_invite(b):
     p.wait_for_selector('.form-err:not(:empty)')
     p.fill('#f-username', 'camille')
     p.fill('#f-password', 'une phrase assez longue')
-    p.click('label.tcard:has(input[value="feerique"])')
-    settle(p)
-    assert 'theme-feerique' in p.evaluate('document.documentElement.className'), 'aperçu du thème en direct'
     shot(p, 'base_invite_mobile', full_page=True)
     p.click('form[data-form="register"] button[type="submit"]')
     p.wait_for_selector('.view-dashboard', timeout=8000)
     settle(p, 600)
-    assert 'theme-feerique' in p.evaluate('document.documentElement.className')
-    assert p.evaluate('window.__GDG.prefs.userPrefs().theme') == 'feerique'
     # invitation déjà utilisée
     p.evaluate("location.hash = '#/invite/demo-invite'")
     settle(p, 500)

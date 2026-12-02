@@ -54,7 +54,7 @@ function inventory(ctx, c, inv, d) {
 }
 
 export default {
-  id: 'sac', scope: 'campaign', title: 'espace.nav.sac', navTitle: 'espace.nav.sac', icon: 'bag', nav: false, order: 13,
+  id: 'sac', scope: 'campaign', title: 'espace.nav.sac', navTitle: 'espace.nav.sac', icon: 'bag', nav: false, order: 13, roles: ['gm', 'player'],
   render(ctx) {
     const { th, esc, icon } = ctx;
     const { q } = myChars(ctx);

@@ -10,11 +10,12 @@ import {
   myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, assetUrl, saveSheet,
 } from './_espace.js';
 import {
-  newCharacterWizard, hpFlow, shortRestFlow, longRestFlow, levelUpFlow, historyFlow, settingsFlow, paperFlow, portraitFlow,
+  newCharacterWizard, shortRestFlow, longRestFlow, levelUpFlow, historyFlow, settingsFlow, paperFlow, portraitFlow,
   editSheetFlow, conditionsFlow, resourceAddFlow, classLine, prettySlug,
 } from './_espace-flows.js';
 import { trackingMode, pips, sneakDice, critExpr } from './_espace-logic.js';
 import { initials } from '../core/util.js';
+import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
@@ -40,12 +41,13 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
     <div class="hp"><div><span class="hp-n esp-hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
       ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : ''}</div>
     <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
-    ${own ? `<form class="esp-hpform" data-form="f-hp" data-key="hpform">
+    ${own ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
       <label class="sr" for="hp-amt">${th('w.perso.amount')}</label>
-      <input id="hp-amt" name="amount" type="number" inputmode="numeric" min="0" max="999" placeholder="${th('espace.hp.amountPh')}" data-keep="1" autocomplete="off"${big ? '' : ' class="sm"'}>
+      <input id="hp-amt" name="amount" type="number" inputmode="numeric" min="0" max="999" placeholder="${th('espace.hp.amountPh')}" data-keep="1" data-hp-amount autocomplete="off"${big ? '' : ' class="sm"'}>
       <button type="submit" class="btn chipbtn esp-dmg" name="kind" value="damage">${icon('minus')}<span>${th('w.perso.damage')}</span></button>
       <button type="submit" class="btn primary esp-heal" name="kind" value="heal">${icon('plus')}<span>${th('w.perso.heal')}</span></button>
-      <button type="submit" class="btn ghost esp-tmp" name="kind" value="temp">${icon('shield')}<span>${th('espace.hp.temp')}</span></button>
+      <button type="submit" class="btn esp-tmp" name="kind" value="temp">${icon('shield')}<span>${th('espace.hp.temp')}</span></button>
+      <div class="tb-padkeys">${keysHtml({ compact: true })}</div>
     </form>` : ''}</div>`;
 }
 
@@ -130,7 +132,7 @@ function attacksCard(ctx, c, d) {
       <span class="row nowrap"><button type="button" class="btn sm" data-a="f-atk" data-i="${i}" aria-label="${ctx.th('espace.atk.rollHit', { name: name(w), bonus: sign(w.hit - d.d20malus) })}">${ctx.icon('target')}<span>${sign(w.hit - d.d20malus)}</span></button>
       <button type="button" class="btn sm primary" data-a="f-dmg" data-i="${i}" aria-label="${ctx.th('espace.atk.rollDmg', { name: name(w), dmg: w.dmg })}">${ctx.icon('sword')}<span>${ctx.esc(w.dmg)}</span></button></span></li>`).join('');
   return `<section class="card esp-card" data-key="atks" aria-labelledby="atk-h"><div class="card-h"><h2 id="atk-h">${ctx.icon('sword')}${ctx.th('espace.atk.title')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="weapons" aria-label="${ctx.th('espace.atk.edit')}">${ctx.icon('edit')}</button>` : ''}</div>
-    ${sa ? `<label class="check esp-sneak"><input type="checkbox" data-a="f-sneak"${sneakOn ? ' checked' : ''}><span>${ctx.term('Sneak Attack', 'Attaque sournoise')} (${ctx.esc(sa)})<small>${ctx.th('espace.atk.sneakHint')}</small></span></label>` : ''}
+    ${sa ? `<div class="esp-sneak tb-sneakrow"><button type="button" class="chip tb-sneak${sneakOn ? ' on' : ''}" aria-pressed="${sneakOn}" data-a="f-sneak" aria-describedby="sa-hint">${ctx.icon('target')}<span>${ctx.term('Sneak Attack', 'Attaque sournoise')} (${ctx.esc(sa)})</span></button><small class="muted" id="sa-hint">${ctx.th('espace.atk.sneakHint')}</small></div>` : ''}
     ${rows ? `<ul class="list">${rows}</ul>` : `<p class="muted">${ctx.th('espace.atk.none')}</p>`}
     ${d.spellAttack != null ? `<p class="small muted">${ctx.term('Spell Attack', 'Attaque de sort')} ${sign(d.spellAttack)} · ${ctx.term('Spell Save DC', 'DD de sauvegarde des sorts')} ${d.spellDc}</p>` : ''}</section>`;
 }
@@ -228,12 +230,12 @@ function render(ctx) {
       <div class="perso-h">${own ? `<button type="button" class="esp-portrait-b" data-a="f-portrait" aria-label="${th('espace.portrait.change')}" title="${th('espace.portrait.change')}">${portraitHtml(ctx, c, 'esp-plg')}</button>` : portraitHtml(ctx, c, 'esp-plg')}
         <div><h1>${esc(c.name)}</h1><p>${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || th('espace.mode.light'))}</p>${statusPill(ctx, c)}${c.status === 'dead' && c.sheet.epitaph ? `<p class="esp-epitaph">« ${esc(c.sheet.epitaph)} »</p>` : ''}</div></div>
       <div class="row">
-        ${own ? `<button type="button" class="btn${paper ? '' : ' ghost'}" data-a="f-paper">${icon(paper ? 'paper' : 'camera')}<span>${th(paper ? 'espace.paper.open' : 'espace.paper.add')}</span></button>` : ''}
+        ${own ? `<button type="button" class="btn${paper ? '' : ' ghost onbg'}" data-a="f-paper">${icon(paper ? 'paper' : 'camera')}<span>${th(paper ? 'espace.paper.open' : 'espace.paper.add')}</span></button>` : ''}
         <button type="button" class="iconbtn bordered" data-a="f-history" aria-label="${th('espace.hist.open')}" title="${th('espace.hist.open')}">${icon('clock')}</button>
         ${own ? `<button type="button" class="iconbtn bordered" data-a="f-settings" aria-label="${th('espace.char.settingsShort')}" title="${th('espace.char.settingsShort')}">${icon('gear')}</button>` : ''}
       </div></header>`;
   const modeSeg = `<div class="row between esp-modebar" data-key="modebar"><span class="seg" role="radiogroup" aria-label="${th('espace.mode.label')}">${['light', 'full'].map((m) => `<label><input type="radio" name="fmode" value="${m}" data-a="f-mode"${mode === m ? ' checked' : ''}><span>${icon(m === 'light' ? 'heart' : 'shield')}${th('espace.mode.' + m)}</span></label>`).join('')}</span>
-    ${own && !isActive && c.status === 'active' ? `<button type="button" class="btn ghost sm" data-a="esp-set-active" data-id="${esc(c.id)}">${icon('check')}<span>${th('espace.char.makeActive')}</span></button>` : isActive ? `<span class="pill ok">${icon('check')}${th('espace.char.active')}</span>` : ''}</div>`;
+    ${own && !isActive && c.status === 'active' ? `<button type="button" class="btn ghost onbg sm" data-a="esp-set-active" data-id="${esc(c.id)}">${icon('check')}<span>${th('espace.char.makeActive')}</span></button>` : isActive ? `<span class="pill ok">${icon('check')}${th('espace.char.active')}</span>` : ''}</div>`;
   const roll = ctx.ui.lastRoll && ctx.ui.lastRoll.cid === c.id ? rollHtml(ctx, ctx.ui.lastRoll, { key: 'lastroll' }) : '';
   const vitals = `<section class="card esp-card esp-vitals" data-key="vitals" aria-labelledby="vt-h"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><span class="pill">${th('w.perso.ac')} ${d.ac}</span></div>
       ${hpBlock(ctx, c, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${mode === 'full' ? statsRow(ctx, d) : ''}</section>`;
@@ -264,7 +266,7 @@ async function doRoll(ctx, expr, label, o = {}) {
 }
 
 export default {
-  id: 'fiche', scope: 'campaign', title: 'espace.nav.fiche', navTitle: 'espace.nav.fiche', icon: 'shield', nav: true, order: 11,
+  id: 'fiche', scope: 'campaign', title: 'espace.nav.fiche', navTitle: 'espace.nav.fiche', icon: 'shield', nav: true, order: 11, roles: ['gm', 'player'],
   onEnter(ctx) {
     if (ctx.route?.params?.get('new') === '1') setTimeout(() => newCharacterWizard(ctx), 200);
   },
@@ -309,7 +311,7 @@ export default {
       const r = await doRoll(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'));
       await act(ctx, cur(ctx), 'deathSave', { roll: r.nat ?? r.total });
     },
-    'f-sneak': (el, ctx) => ctx.set({ sneak: el.checked }),
+    'f-sneak': (el, ctx) => ctx.set({ sneak: !ctx.ui.sneak }),
     'f-roll': (el, ctx) => {
       const c = cur(ctx); const d = derive(c.sheet);
       const id = el.dataset.id;
@@ -340,13 +342,19 @@ export default {
     },
   },
   forms: {
+    // pavé de PV commun : montant (touches ou clavier) puis Dégâts / Soins / PV temp. ; sans montant, la feuille du pavé
     'f-hp': async (form, ctx, values, ev) => {
       const c = cur(ctx);
       const kind = ev?.submitter?.value || 'damage';
       const n = Number(values.amount);
       const input = form.querySelector('input[name="amount"]');
-      if (!values.amount || !Number.isFinite(n) || n < 0 || (kind !== 'temp' && n < 1)) { await hpFlow(ctx, c, kind); return; }
+      if (!values.amount || !Number.isFinite(n) || n < 0 || (kind !== 'temp' && n < 1)) {
+        const r = await openHpPad({ title: `${ctx.icon('heart')} ${ctx.th('table.hp.title', { name: c.name })}`, mode: kind, hp: c.sheet?.hp });
+        if (r) { const [action, args] = hpAction(r); await act(ctx, c, action, args, { sound: r.mode === 'heal' ? 'ok' : 'tap' }); }
+        return;
+      }
       if (input) input.value = '';
+      rememberAmount(n);
       if (kind === 'temp') await act(ctx, c, 'tempHp', { amount: n });
       else await act(ctx, c, kind, { amount: n }, { sound: kind === 'heal' ? 'ok' : 'tap' });
       input?.focus();

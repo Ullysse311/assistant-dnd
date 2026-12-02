@@ -422,3 +422,8 @@ a.wk-act:hover { background: var(--surface2); }
 
 @media print { .wk-subnav, .wk-tools, .wk-toolbar, .wk-aside, .wk-qadd, .wk-filters { display: none !important; } }
 .wk-wtime { flex: none; white-space: nowrap; }
+
+/* ---- équipe « liens » : actions répétées (×N), attitudes ---- */
+.liens-times { margin-left: 6px; font-size: .78rem; padding: 0 6px; vertical-align: 1px; }
+.wk-att-hostile { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.wk-att-ally, .wk-att-friendly { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }

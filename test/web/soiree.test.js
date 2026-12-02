@@ -161,3 +161,94 @@ test('traductions de l’équipe : chaque type du fil a son libellé et son exem
     }
   }
 });
+
+// ------------------------------------------------------------ équipe « Table de jeu »
+import tableParts from '../../web/src/i18n/parts/table.js';
+import { lootFromLine, onDeckFor, myCombatant, bonusActionFeatures, coinsText } from '../../web/src/views/_soiree-logic.js';
+import { keyValue, preview, hpAction } from '../../web/src/core/hppad.js';
+
+const mkT2 = (lang) => (key, vars = {}) => {
+  let v = tableParts[lang][key] ?? parts[lang][key];
+  if (v == null) return key;
+  if (typeof v === 'object') v = Number(vars.n) === 1 ? v.one : v.other;
+  return v.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+};
+
+test('table : pavé de PV (touches, aperçu avec PV temporaires, action du moteur)', () => {
+  assert.equal(keyValue('', '7'), 7);
+  assert.equal(keyValue('7', '3'), 3, 'un chiffre remplace');
+  assert.equal(keyValue('3', '+10'), 13, '+10 ajoute');
+  assert.equal(keyValue('995', '+10'), 999);
+  assert.equal(keyValue('12', 'C'), 0);
+  assert.deepEqual(preview({ current: 28, max: 35, temp: 3 }, 'damage', 7), { current: 24, temp: 0, max: 35 });
+  assert.deepEqual(preview({ current: 30, max: 35, temp: 0 }, 'heal', 9), { current: 35, temp: 0, max: 35 });
+  assert.deepEqual(preview({ current: 30, max: 35, temp: 5 }, 'temp', 3), { current: 30, temp: 5, max: 35 }, 'les PV temporaires ne s’additionnent pas');
+  assert.deepEqual(hpAction({ mode: 'damage', n: 7, crit: true }), ['damage', { amount: 7, crit: true }]);
+  assert.deepEqual(hpAction({ mode: 'temp', n: 4 }), ['tempHp', { amount: 4 }]);
+  assert.deepEqual(hpAction({ mode: 'heal', n: 2 }), ['heal', { amount: 2 }]);
+});
+
+test('table : « Tu es le prochain » et mon combattant', () => {
+  const combat = { turnId: 'a', order: [{ id: 'a', ownerId: null, kind: 'npc' }, { id: 'b', ownerId: 'u1', kind: 'pc', characterId: 'c1' }, { id: 'c', ownerId: 'u2', kind: 'pc', characterId: 'c2' }] };
+  assert.equal(onDeckFor(combat, 'u1').id, 'b');
+  assert.equal(onDeckFor(combat, 'u2'), null);
+  assert.equal(onDeckFor({ ...combat, turnId: 'c' }, 'u2'), null, 'pas « prochain » pendant son propre tour');
+  assert.equal(onDeckFor({ ...combat, turnId: 'c' }, 'u3'), null);
+  assert.equal(onDeckFor({ ...combat, turnId: null }, 'u1'), null, 'tour caché : rien à annoncer');
+  assert.equal(onDeckFor({ turnId: 'c', order: [{ id: 'b', ownerId: 'u1' }, { id: 'c', ownerId: 'u2' }] }, 'u1').id, 'b', 'ordre circulaire');
+  assert.equal(myCombatant(combat, 'u1').id, 'b');
+  assert.equal(myCombatant(combat, 'u1', 'cX').id, 'b');
+  assert.equal(myCombatant(combat, 'u9'), null);
+});
+
+test('table : butin pré-rempli depuis une ligne du fil', () => {
+  assert.deepEqual(lootFromLine('40 po et 2 potions de soins'), { coins: { gp: 40 }, items: [{ name: 'potions de soins', qty: 2 }] });
+  assert.deepEqual(lootFromLine('15 gp, 3 sp and a rusty key'), { coins: { gp: 15, sp: 3 }, items: [{ name: 'a rusty key', qty: 1 }] });
+  assert.deepEqual(lootFromLine('Quarante po et une clé rouillée').coins, {});
+  assert.deepEqual(lootFromLine('12 pièces d’or').coins, { gp: 12 });
+  assert.equal(coinsText({ gp: 40, sp: 3 }, mkT2('fr')), '40 po, 3 pa');
+  assert.equal(coinsText({ gp: 40 }, mkT2('en')), '40 gp');
+});
+
+test('table : rappel des actions bonus d’après les données SRD (classe, niveau, sous-classe)', () => {
+  const data = { classes: [{ id: 'rogue', f: [
+    { n: 'Sneak Attack', lv: 1, d: 'Once per turn…' },
+    { n: 'Cunning Action', fr: 'Ruse', lv: 2, d: 'You can take a Bonus Action on each of your turns to take only the Dash, Disengage, or Hide action.' },
+    { n: 'Fast Hands', lv: 3, sub: 'Thief', d: 'As a Bonus Action, you can…' },
+    { n: 'Devious Strikes', lv: 14, d: 'Bonus Action…' },
+  ] }] };
+  const f = bonusActionFeatures(data, [{ id: 'rogue', level: 4, subclassEn: 'Thief' }]);
+  assert.deepEqual(f.map((x) => x.n), ['Cunning Action', 'Fast Hands']);
+  assert.equal(f[0].fr, 'Ruse');
+  assert.deepEqual(bonusActionFeatures(data, [{ id: 'rogue', level: 4, subclassEn: 'Assassin' }]).map((x) => x.n), ['Cunning Action']);
+  assert.deepEqual(bonusActionFeatures(data, []), []);
+});
+
+test('table : résumé sans IA avec le bilan (combat, dégâts subis, butin publié, documents) dans la langue du contenu', () => {
+  const session = { title: 'Marsh night', data: { date: '2026-12-02', present: ['u1'] } };
+  const feed = [{ type: 'event', visibility: 'group', body: '40 po et une clé', data: { kind: 'loot' }, id: 'e1' }];
+  const digest = {
+    combats: [{ name: 'Bridge', rounds: 3, defeated: [{ name: 'Goblin', n: 2 }, { name: 'Wolf', n: 1 }], dealt: 21, foes: 3 }, { name: '', rounds: 1, defeated: [], dealt: 0, foes: 0 }],
+    damage: [{ name: 'Tobin', taken: 12 }],
+    loot: [{ id: 'l1', title: '40 po et une clé', coins: { gp: 40 }, items: [{ name: 'clé', qty: 1 }], visibility: 'group' }, { id: 'l2', title: 'Coffre', coins: { sp: 5 }, items: [], visibility: 'group' }, { id: 'l3', title: 'Secret', coins: {}, items: [], visibility: 'private' }],
+    revealed: [{ id: 'h1', title: 'Map of the marsh', type: 'handout' }],
+  };
+  const en = recapTemplate({ session, feed, t: mkT2('en'), names: { u1: 'Julien' }, digest });
+  assert.match(en, /## Combat\n- Bridge: 3 rounds; defeated: Goblin ×2, Wolf; damage dealt: 21\n- Damage taken: Tobin 12/);
+  assert.match(en, /## Loot\n- 40 po et une clé\n- Coffre \(5 sp\)/, 'butin du fil non répété, butin publié ajouté');
+  assert.ok(!en.includes('Secret'), 'butin privé absent du résumé publié');
+  assert.match(en, /## Documents revealed\n- \[\[entry:h1\|Map of the marsh\]\]/);
+  assert.ok(!/Dégâts|vaincus|Documents révélés|Butin/.test(en), en);
+  const fr = recapTemplate({ session, feed, t: mkT2('fr'), digest });
+  assert.match(fr, /- Bridge : 3 rounds ; vaincus : Goblin ×2, Wolf ; dégâts infligés : 21/);
+  assert.match(fr, /Dégâts subis : Tobin 12/);
+  assert.match(fr, /## Documents révélés/);
+});
+
+test('table : notifications « tu es le prochain » et réponse du MJ avec le début de la réponse', () => {
+  assert.deepEqual(notifText({ kind: 'on_deck', payload: { name: 'Tobin', round: 2 } }, mkT2('en')), { title: 'You’re up next', body: 'Tobin · get your action ready' });
+  assert.equal(notifTarget({ kind: 'on_deck', payload: {} }).view, 'combat');
+  const n = { kind: 'gm_answer', payload: { title: 'Relance ?', answer: 'Oui, un dé.' } };
+  assert.equal(notifText(n, mkT2('fr')).body, '« Oui, un dé. »');
+  assert.equal(notifText({ kind: 'gm_answer', payload: { title: 'Relance ?' } }, mkT2('fr')).body, 'Relance ?');
+});

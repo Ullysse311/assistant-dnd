@@ -7,6 +7,7 @@ import { api } from './api.js';
 const cache = new Map();      // key → { data, error, status: 'loading'|'ok'|'error', stale, at, promise }
 const listeners = new Set();  // fn(key) à chaque changement
 let tracking = null;          // Set des clés lues pendant le rendu en cours
+let seq = 0;                  // horloge des chargements et des invalidations (une invalidation pendant un chargement n'est pas perdue)
 const DEFAULT_TTL = 5 * 60 * 1000;
 
 function emit(key) { for (const fn of listeners) fn(key); }
@@ -18,10 +19,21 @@ export function fetchKey(key, { loader, force = false } = {}) {
   if (e?.promise && !force) return e.promise;
   const run = loader || (() => api.get(key));
   const next = e ? { ...e } : { data: undefined, error: null, status: 'loading', stale: false, at: 0 };
-  next.promise = Promise.resolve().then(run).then(
-    (data) => { cache.set(key, { data, error: null, status: 'ok', stale: false, at: Date.now(), promise: null }); emit(key); return data; },
-    (error) => { const cur = entry(key) || {}; cache.set(key, { ...cur, error, status: 'error', stale: false, at: Date.now(), promise: null }); emit(key); throw error; },
+  const started = ++seq;
+  const p = Promise.resolve().then(run).then(
+    (data) => {
+      const cur = entry(key) || {};
+      if (cur.promise && cur.promise !== p) return data; // un chargement plus récent fera foi
+      // une valeur écrite pendant le chargement (réponse d'une écriture) est plus récente que cette lecture : on la garde
+      if ((cur.setAt || 0) > started) { cache.set(key, { ...cur, promise: null }); return cur.data; }
+      // invalidée pendant le chargement (événement temps réel arrivé entre-temps) : la réponse est peut-être déjà
+      // dépassée → gardée mais marquée périmée, la prochaine lecture recharge
+      cache.set(key, { data, error: null, status: 'ok', stale: (cur.inval || 0) > started, at: Date.now(), promise: null, inval: cur.inval || 0 });
+      emit(key); return data;
+    },
+    (error) => { const cur = entry(key) || {}; if (cur.promise && cur.promise !== p) throw error; cache.set(key, { ...cur, error, status: 'error', stale: false, at: Date.now(), promise: null }); emit(key); throw error; },
   );
+  next.promise = p;
   next.promise.catch(() => {});
   if (!e) next.status = 'loading';
   cache.set(key, next);
@@ -45,7 +57,7 @@ export function use(key, o = {}) {
 /** Valeur en cache (sans chargement ni suivi). */
 export const get = (key) => entry(key)?.data;
 /** Écrit une valeur (mise à jour optimiste ou donnée connue). */
-export function set(key, data) { const e = entry(key) || {}; cache.set(key, { ...e, data, error: null, status: 'ok', stale: false, at: Date.now() }); emit(key); }
+export function set(key, data) { const e = entry(key) || {}; cache.set(key, { ...e, data, error: null, status: 'ok', stale: false, at: Date.now(), setAt: ++seq }); emit(key); }
 /** Modifie la valeur en cache via fn(ancienne) → nouvelle. */
 export function patch(key, fn) { set(key, fn(get(key))); }
 /**
@@ -55,7 +67,7 @@ export function patch(key, fn) { set(key, fn(get(key))); }
 export function invalidate(prefix, { exact = false } = {}) {
   for (const [k, e] of cache) {
     if (k === prefix || k.startsWith(prefix + '?') || (!exact && k.startsWith(prefix.endsWith('/') ? prefix : prefix + '/'))) {
-      cache.set(k, { ...e, stale: true });
+      cache.set(k, { ...e, stale: true, inval: ++seq });
       emit(k);
     }
   }
@@ -75,7 +87,8 @@ export function onEvent(evt) {
   const base = `/api/campaigns/${evt.cid}`;
   switch (evt.kind) {
     case 'entry': invalidate(`${base}/entries`); invalidate(`${base}/search`); invalidate(`${base}/activity`); break;
-    case 'character': invalidate(`${base}/characters`); break;
+    // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés
+    case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); break;
     case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
     case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); break;

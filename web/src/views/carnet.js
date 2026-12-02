@@ -10,11 +10,20 @@ import {
   espNav, skel, visChip, remember, entryById, quickNote, savePatch, setVisibility, createEntry, findTwin, addTestimony,
   confirmFirstGroup, refreshEntries, privateNotesPanel, flavor, visLabel,
 } from './_espace.js';
-import { noteTitle, extractTags, findTrigger, replaceToken, applyLinks, paragraphs } from './_espace-logic.js';
+import { noteTitle, extractTags, findTrigger, replaceToken, applyLinks, paragraphs, normTitle } from './_espace-logic.js';
+import { mdEntry, rememberTitles } from './_shared.js';
 
 const PAGE = 30;
 const FILTERS = ['all', 'pinned', 'private', 'shared', 'withme', 'trash'];
 const SR = () => (typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null);
+/** Le micro est-il permis sur cette page (en-tête Permissions-Policy) ? Sans API pour le savoir : oui. */
+export function micAllowed() {
+  if (typeof document === 'undefined') return false;
+  const pp = document.permissionsPolicy || document.featurePolicy;
+  try { return pp?.allowsFeature ? pp.allowsFeature('microphone') !== false : true; } catch (e) { return true; }
+}
+/** Visibilité par défaut d'une note (préférence : privé, au MJ ou groupe). */
+export const defaultVis = (ctx) => (['private', 'gm', 'group'].includes(ctx.prefs?.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private');
 
 function listKey(ctx) {
   const f = ctx.ui.filter || 'all';
@@ -34,23 +43,44 @@ function withTags(ctx, html) {
 }
 
 // ------------------------------------------------------------ suggestions @Nom / #lieu
+/**
+ * Suggestions sous la saisie : fiches existantes (la correspondance exacte d'abord), membres (« @identifiant » :
+ * mention), créer la fiche, garder le mot-clé (« # »). La première est choisie par Entrée ou Tab.
+ */
 function suggOptions(ctx) {
   const s = ctx.ui.sugg;
   if (!s) return [];
   const type = s.kind === '@' ? 'npc' : 'place';
-  const out = (s.items || []).slice(0, 6).map((e) => ({ k: 'link', id: e.id, title: e.title, type: e.type, vis: e.visibility, mine: e.mine }));
-  if (s.query.length >= 2 && !out.some((o) => o.title.toLowerCase() === s.query.toLowerCase())) out.push({ k: 'create', type, title: s.query });
-  if (s.kind === '#') out.push({ k: 'tag', title: s.query });
-  return out;
+  const q = normTitle(s.query);
+  const links = (s.items || []).slice(0, 6).map((e) => ({ k: 'link', id: e.id, title: e.title, type: e.type, vis: e.visibility, mine: e.mine }))
+    .sort((a, b) => (normTitle(b.title) === q) - (normTitle(a.title) === q));
+  const members = s.kind === '@' ? (ctx.campaign?.members || []).filter((m) => m.id !== ctx.me?.id && q && (normTitle(m.username).startsWith(q) || normTitle(m.displayName).startsWith(q)))
+    .slice(0, 3).map((m) => ({ k: 'member', title: m.displayName || m.username, username: m.username })) : [];
+  const exactMember = members.some((m) => normTitle(m.username) === q);
+  const out = exactMember ? [...members, ...links] : [...links, ...members];
+  const tag = s.kind === '#' ? [{ k: 'tag', title: s.query }] : [];
+  const create = s.query.length >= 2 && !links.some((o) => normTitle(o.title) === q) && !exactMember ? [{ k: 'create', type, title: s.query }] : [];
+  // « # » sert surtout aux mots-clés : sans lieu existant, Entrée garde le mot-clé plutôt que de créer un lieu
+  return s.kind === '#' ? [...out, ...tag, ...create] : [...out, ...create];
 }
-const fetchSugg = debounce(async (tr) => {
+async function loadSugg(tr) {
   const ctx = app.ctx();
   if (!ctx.ui.sugg || ctx.ui.sugg.query !== tr.query) return;
   try {
     const res = await ctx.api.get(ctx.path(`/entries?type=${tr.kind === '@' ? 'npc' : 'place'}&limit=6&q=${encodeURIComponent(tr.query)}`));
-    if (ctx.ui.sugg && ctx.ui.sugg.query === tr.query) { ctx.ui.sugg.items = res.items || []; app.render(); }
-  } catch (e) { /* recherche indisponible : on garde « créer » et « mot-clé » */ }
-}, 180);
+    if (ctx.ui.sugg && ctx.ui.sugg.query === tr.query) { ctx.ui.sugg.items = rememberTitles(res.items || []); ctx.ui.sugg.loaded = tr.query; app.render(); }
+  } catch (e) { if (ctx.ui.sugg && ctx.ui.sugg.query === tr.query) ctx.ui.sugg.loaded = tr.query; /* recherche indisponible : on garde « créer » et « mot-clé » */ }
+}
+const fetchSugg = debounce(loadSugg, 180);
+/** Entrée ou Tab, menu ouvert : la suggestion surlignée (la première par défaut), après la recherche en cours. */
+async function pickActive(ctx) {
+  const s = ctx.ui.sugg;
+  if (!s) return;
+  if (s.loaded !== s.query) { fetchSugg.cancel(); await loadSugg({ kind: s.kind, query: s.query }); }
+  const opts = suggOptions(ctx);
+  if (!opts.length) return;
+  await pickSugg(ctx, opts[Math.max(0, Math.min(opts.length - 1, ctx.ui.sugg?.active ?? 0))]);
+}
 
 async function pickSugg(ctx, opt) {
   const input = document.getElementById('carnet-in');
@@ -66,6 +96,7 @@ async function pickSugg(ctx, opt) {
     ctx.ui.links[`${s.kind}${res.title}`] = res.id;
     label = res.title;
   } else if (opt.k === 'link') ctx.ui.links[`${s.kind}${opt.title}`] = opt.id;
+  else if (opt.k === 'member') label = opt.username;
   const r = replaceToken(input.value, tr.start, tr.end, `${s.kind}${label} `);
   input.value = r.text;
   ctx.ui.draft = r.text;
@@ -99,11 +130,12 @@ function dictate(ctx) {
 // ------------------------------------------------------------ rendu
 function composer(ctx) {
   const { th, esc, icon } = ctx;
-  const vis = ctx.ui.vis || (ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private');
+  const vis = ctx.ui.vis || defaultVis(ctx);
   const opts = suggOptions(ctx);
-  const active = ctx.ui.sugg?.active ?? -1;
-  const mic = SR() && ctx.prefs.dictation !== false;
+  const active = opts.length ? Math.max(0, Math.min(opts.length - 1, ctx.ui.sugg?.active ?? 0)) : -1;
+  const mic = SR() && ctx.prefs.dictation !== false && micAllowed();
   const sugg = opts.length ? `<ul class="esp-sugg" id="carnet-sugg" role="listbox" aria-label="${th('espace.link.suggestions')}" data-key="sugg">${opts.map((o, i) => `<li role="option" id="sg-${i}" aria-selected="${i === active}" data-key="sg-${i}"><button type="button" class="esp-sugg-b${i === active ? ' on' : ''}" data-a="c-sugg" data-i="${i}" tabindex="-1">${o.k === 'link' ? `${icon(o.type === 'npc' ? 'user' : 'pin')}<span>${esc(o.title)}</span>${o.vis === 'private' ? `<small>${th('vis.private')}</small>` : ''}`
+      : o.k === 'member' ? `${icon('users')}<span>${esc(o.title)}</span><small>${th('liens.sugg.mention', { user: o.username })}</small>`
       : o.k === 'create' ? `${icon('plus')}<span>${th(o.type === 'npc' ? 'espace.link.createNpc' : 'espace.link.createPlace', { title: o.title })}</span>`
       : `${icon('tag')}<span>${th('espace.link.keepTag', { tag: o.title })}</span>`}</button></li>`).join('')}</ul>` : '';
   return `<form class="esp-composer card" data-form="c-add" data-key="composer" autocomplete="off">
@@ -145,7 +177,7 @@ function noteItem(ctx, e) {
       <small class="muted" title="${esc(ctx.fmtDate(e.createdAt, 'datetime'))}">${esc(ctx.fmtDate(e.createdAt, 'datetime'))}${e.updatedAt !== e.createdAt ? ` · ${th('espace.note.edited', { when: ctx.fmtRel(e.updatedAt) })}` : ''}</small>
       ${e.data?.testimony ? `<span class="pill line">${th('espace.testimony.pill')}</span>` : ''}${e.data?.passage ? `<span class="pill line">${th('espace.passage.pill')}</span>` : ''}
       <span class="grow"></span>${visChip(ctx, e)}</div>
-    <div class="prose esp-note-b${long && !open ? ' esp-clamp' : ''}" data-note-body="${esc(e.id)}" id="nb-${esc(e.id)}">${withTags(ctx, ctx.md(e.body || e.title))}</div>
+    <div class="prose esp-note-b${long && !open ? ' esp-clamp' : ''}" data-note-body="${esc(e.id)}" id="nb-${esc(e.id)}">${withTags(ctx, mdEntry(ctx, e, e.body || e.title))}</div>
     ${long ? `<button type="button" class="btn ghost sm esp-more" data-a="c-expand" data-id="${esc(e.id)}" aria-expanded="${open}" aria-controls="nb-${esc(e.id)}">${icon(open ? 'chevu' : 'chevd')}<span>${th(open ? 'espace.note.less' : 'espace.note.readMore')}</span></button>` : ''}
     ${mine && ctx.role !== 'guest' ? `<div class="row esp-note-a">
       <button type="button" class="btn ghost sm" data-a="c-edit" data-id="${esc(e.id)}" title="${th('dash.edit')}">${icon('edit')}<span>${th('dash.edit')}</span></button>
@@ -159,7 +191,7 @@ function noteItem(ctx, e) {
 function trashItem(ctx, e) {
   const { th, esc, icon } = ctx;
   return `<li class="esp-note card" data-key="t-${esc(e.id)}"><div class="esp-note-h"><span class="pill line">${esc(ctx.t('espace.type.' + e.type) === 'espace.type.' + e.type ? e.type : ctx.t('espace.type.' + e.type))}</span><b>${esc(e.title || '—')}</b><span class="grow"></span><small class="muted">${th('espace.trash.when', { when: ctx.fmtRel(e.deletedAt || e.updatedAt) })}</small></div>
-    ${e.body ? `<div class="prose esp-note-b">${ctx.md(String(e.body).slice(0, 400))}</div>` : ''}
+    ${e.body ? `<div class="prose esp-note-b">${mdEntry(ctx, e, String(e.body).slice(0, 400))}</div>` : ''}
     <div class="row esp-note-a"><button type="button" class="btn sm" data-a="c-restore" data-id="${esc(e.id)}">${icon('restore')}<span>${th('espace.trash.restore')}</span></button><button type="button" class="btn ghost danger sm" data-a="c-purge" data-id="${esc(e.id)}">${icon('trash')}<span>${th('espace.trash.purge')}</span></button></div></li>`;
 }
 
@@ -170,6 +202,7 @@ function render(ctx) {
   const q = ctx.use(key);
   const extra = ctx.ui.extra?.key === key ? ctx.ui.extra : null;
   let items = [...(q.data?.items || []), ...(extra?.items || [])].filter((e, i, a) => a.findIndex((x) => x.id === e.id) === i);
+  rememberTitles(items);
   if (f === 'shared') items = items.filter((e) => e.visibility !== 'private');
   if (f === 'withme') items = items.filter((e) => !e.mine);
   const next = extra ? extra.next : q.data?.next;
@@ -180,7 +213,7 @@ function render(ctx) {
   else if (q.error) list = `<div class="banner bad">${icon('x')}<p>${esc(q.error.message)}</p></div>`;
   else if (!items.length) {
     list = `<div class="card empty" data-key="empty"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p>${th(f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : 'espace.note.none')}</p>
-      ${f === 'all' && !ctx.ui.q && !ctx.ui.tag ? `<button type="button" class="btn primary" data-a="c-focus">${icon('plus')}<span>${th('espace.note.first')}</span></button>` : ''}</div>`;
+      ${f === 'all' && !ctx.ui.q && !ctx.ui.tag && ctx.role !== 'guest' ? `<button type="button" class="btn primary" data-a="c-focus">${icon('plus')}<span>${th('espace.note.first')}</span></button>` : ''}</div>`;
   } else {
     list = `<ul class="esp-notes" data-key="list-${esc(f)}">${items.map((e) => (f === 'trash' ? trashItem(ctx, e) : noteItem(ctx, e))).join('')}</ul>
       ${next && f !== 'trash' ? `<div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-a="c-more" data-next="${esc(next)}">${icon('down')}<span>${th('espace.note.more')}</span></button></div>` : ''}`;
@@ -265,13 +298,13 @@ async function bigEditor(ctx) {
     onMount: (s) => { const ta = s.el.querySelector('textarea'); ta?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); s.el.querySelector('[data-ok]').click(); } }); },
   });
   if (!v || !v.body.trim()) return;
-  const vis = ctx.ui.vis || (ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private');
+  const vis = ctx.ui.vis || defaultVis(ctx);
   const res = await quickNote(ctx, applyLinks(v.body, ctx.ui.links || {}), { visibility: vis });
   if (res) { if (input) input.value = ''; ctx.ui.draft = ''; ctx.ui.links = {}; }
 }
 
 export default {
-  id: 'carnet', scope: 'campaign', title: 'espace.nav.carnet', navTitle: 'espace.nav.carnet', icon: 'feather', nav: true, order: 12,
+  id: 'carnet', scope: 'campaign', title: 'espace.nav.carnet', navTitle: 'espace.nav.carnet', icon: 'feather', nav: true, order: 12, roles: ['gm', 'player'],
   render,
   onLeave() { if (rec) { try { rec.abort(); } catch (e) { /* */ } rec = null; } },
   binds: {
@@ -279,7 +312,7 @@ export default {
       const tr = findTrigger(el.value, el.selectionStart ?? el.value.length);
       if (!tr) { ctx.ui.sugg = null; return; }
       const same = ctx.ui.sugg && ctx.ui.sugg.kind === tr.kind && ctx.ui.sugg.query === tr.query;
-      ctx.ui.sugg = { ...tr, items: same ? ctx.ui.sugg.items : [], active: same ? ctx.ui.sugg.active : -1 };
+      ctx.ui.sugg = { ...tr, items: same ? ctx.ui.sugg.items : [], active: same ? ctx.ui.sugg.active : 0, loaded: same ? ctx.ui.sugg.loaded : null };
       if (!same) fetchSugg(tr);
     },
     q(val, ctx) { ctx.ui.extra = null; },
@@ -287,12 +320,14 @@ export default {
   keys: {
     composer(ev, el, ctx) {
       const opts = suggOptions(ctx);
-      if (!ctx.ui.sugg || !opts.length) return false;
+      // seulement quand le menu est affiché : une saisie rapide « @Jacob » + Entrée part telle quelle (le serveur lie le nom exact)
+      if (!ctx.ui.sugg || !opts.length || !document.getElementById('carnet-sugg') || ev.isComposing) return false;
       const s = ctx.ui.sugg;
-      if (ev.key === 'ArrowDown') { s.active = (s.active + 1) % opts.length; ctx.render(); return true; }
-      if (ev.key === 'ArrowUp') { s.active = s.active <= 0 ? opts.length - 1 : s.active - 1; ctx.render(); return true; }
+      const cur = Math.max(0, Math.min(opts.length - 1, s.active ?? 0));
+      if (ev.key === 'ArrowDown') { s.active = (cur + 1) % opts.length; ctx.render(); return true; }
+      if (ev.key === 'ArrowUp') { s.active = cur <= 0 ? opts.length - 1 : cur - 1; ctx.render(); return true; }
       if (ev.key === 'Escape') { ctx.ui.sugg = null; ctx.render(); return true; }
-      if ((ev.key === 'Enter' || ev.key === 'Tab') && s.active >= 0) { pickSugg(ctx, opts[s.active]); return true; }
+      if ((ev.key === 'Enter' && !ev.shiftKey) || (ev.key === 'Tab' && !ev.shiftKey)) { s.active = cur; pickActive(ctx).catch((e) => ctx.toast(e.message, { type: 'error' })); return true; }
       return false;
     },
   },
@@ -345,7 +380,7 @@ export default {
       const input = form.querySelector('#carnet-in');
       const raw = String(input?.value || v.body || '').trim();
       if (!raw) { input?.focus(); return; }
-      const vis = ['private', 'gm', 'group'].includes(v.vis) ? v.vis : 'private';
+      const vis = ['private', 'gm', 'group'].includes(v.vis) ? v.vis : defaultVis(ctx);
       const body = applyLinks(raw, ctx.ui.links || {});
       if (input) input.value = '';
       ctx.ui.draft = ''; ctx.ui.sugg = null;
@@ -356,3 +391,10 @@ export default {
     },
   },
 };
+
+if (typeof document !== 'undefined' && !globalThis.__carnetSuggTouch) {
+  globalThis.__carnetSuggTouch = true;
+  const keep = (ev) => { if (ev.target.closest?.('.esp-sugg-b')) ev.preventDefault(); };
+  document.addEventListener('pointerdown', keep, true);
+  document.addEventListener('mousedown', keep, true);
+}

@@ -7,6 +7,7 @@ import { isGm, canCreate, head, skel, errBox, emptyBox, memberName, refreshEntri
 import { boxState, setBoxState, qOpen, qUnread, markSeen, lastGmAnswer, Q_KINDS } from './_mj-flows.js';
 import { esc } from '../core/util.js';
 import { sheet } from '../core/dom.js';
+import { mdEntry } from './_shared.js';
 
 const listAll = (ctx) => ctx.path('/entries?type=question&limit=100&full=1');
 const listMine = (ctx) => ctx.path('/entries?type=question&owner=me&limit=50&full=1');
@@ -74,7 +75,7 @@ function playerRender(ctx) {
       const withThread = details.has(e.id) || e.data?.resolved;
       return `<article class="card mj-q mj-q-${st}" data-key="q-${esc(e.id)}" id="q-${esc(e.id)}" aria-labelledby="qt-${esc(e.id)}">
         <div class="row between"><div class="row">${kindPill(ctx, e)}<span class="pill ${STATUS_PILL[st]}">${th('mj.box.status.' + st)}</span></div><span class="small muted">${esc(ctx.fmtRel(e.createdAt))}</span></div>
-        <h3 id="qt-${esc(e.id)}">${esc(e.title)}</h3>${e.body ? `<div class="prose small">${ctx.md(e.body)}</div>` : ''}
+        <h3 id="qt-${esc(e.id)}">${esc(e.title)}</h3>${e.body ? `<div class="prose small">${mdEntry(ctx, e)}</div>` : ''}
         ${e.characterId ? `<p class="small muted">${icon('user')} ${esc(charName(chars, e.characterId))}</p>` : ''}
         ${st === 'draft' ? `<p class="small muted">${icon('lock')} ${th('mj.box.draftHint')}</p>` : withThread ? answerBlock(ctx, e) : ''}
         <div class="row end">${e.canWrite ? `${st === 'draft' ? `<button type="button" class="btn sm primary" data-a="box-senddraft" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.box.send')}</span></button>` : `<button type="button" class="btn sm ghost" data-a="box-more" data-id="${esc(e.id)}">${icon('chat')}<span>${th('mj.box.addMore')}</span></button>`}
@@ -109,7 +110,7 @@ function gmRender(ctx) {
       <div class="row between"><div class="row">${unread ? `<span class="mj-dot" aria-hidden="true"></span><span class="sr">${th('mj.unread')}</span>` : ''}${kindPill(ctx, e)}${e.data?.resolved ? `<span class="pill">${th('mj.box.status.resolved')}</span>` : st.done[e.id] ? `<span class="pill">${th('mj.box.filed')}</span>` : ''}</div><span class="small muted">${esc(ctx.fmtRel(e.createdAt))}</span></div>
       <h3 id="qt-${esc(e.id)}">${esc(e.title)}</h3>
       <p class="small muted">${th('mj.box.from', { name: e.ownerName || memberName(ctx, e.ownerId) })}${e.characterId && charName(chars, e.characterId) ? ` · ${icon('user')} ${esc(charName(chars, e.characterId))}` : ''}</p>
-      ${e.body ? `<div class="prose small">${ctx.md(e.body)}</div>` : ''}
+      ${e.body ? `<div class="prose small">${mdEntry(ctx, e)}</div>` : ''}
       ${e.data?.resolved && e.data?.answer ? `<div class="mj-answer"><b>${th('mj.box.answer')}</b><div class="prose small">${ctx.md(e.data.answer)}</div></div>` : ''}
       <div class="row end">${unread ? `<button type="button" class="btn sm ghost" data-a="box-markseen" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.box.markRead')}</span></button>` : ''}
         ${done ? (st.done[e.id] ? `<button type="button" class="btn sm" data-a="box-unfile" data-id="${esc(e.id)}">${icon('undo')}<span>${th('mj.box.reopen')}</span></button>` : '') : `<button type="button" class="btn sm" data-a="box-file" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.box.file')}</span></button>`}
@@ -173,7 +174,7 @@ function findQ(ctx, id) {
 }
 
 export default {
-  id: 'boite', title: 'nav.boite', icon: 'mjInbox', nav: true, order: 30,
+  id: 'boite', title: 'nav.boite', icon: 'mjInbox', nav: true, order: 30, roles: ['gm', 'player'],
   onEnter(ctx) {
     if (ctx.route.params.get('new') === '1') setTimeout(() => document.getElementById('mj-q-title')?.focus(), 80);
     const q = ctx.route.params.get('q');

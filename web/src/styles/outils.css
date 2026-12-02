@@ -240,3 +240,18 @@ kbd { white-space: nowrap; }
 .ou-wlex { margin: 0; }
 .ou-wlex blockquote { margin: 4px 0; font-family: var(--font-title); font-size: 1.12rem; line-height: 1.35; padding-left: 10px; border-left: 3px solid var(--accent); }
 .ou-wlex figcaption { margin: 0; }
+
+/* ---- équipe « liens » : accueil (installation, précédemment, visibilité), page de l'invité ---- */
+.liens-install { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.liens-install h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }
+.liens-install .btn { align-self: flex-start; }
+.liens-how { margin: 4px 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; font-size: .92rem; }
+.liens-brief { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.liens-brief h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }
+.liens-recap h4 { margin: 0 0 2px; font-family: var(--font-title); }
+.liens-recap .prose { max-height: 22rem; overflow: auto; }
+.liens-priv { margin-top: 14px; }
+.liens-priv .seg { flex-wrap: wrap; }
+.liens-guest { gap: 12px; }
+.liens-ro { display: inline-flex; align-items: center; gap: 4px; }
+.liens-g-combat p { margin: 0 0 6px; }

@@ -14,23 +14,31 @@ async function pushLib(ctx) {
   return webpush;
 }
 
+// rappels d'expédition (services/reminders.js) : payload.reminder = 'tomorrow' | 'today' | 'soon', payload.time = 'HH:MM' ou null
+const REMIND = {
+  fr: (p) => ({ tomorrow: p.time ? `Expédition demain à ${p.time}` : 'Expédition demain', today: p.time ? `Expédition aujourd'hui à ${p.time}` : "Expédition aujourd'hui", soon: p.time ? `Départ à ${p.time} : c'est bientôt` : "Départ bientôt" })[p.reminder] || 'Expédition',
+  en: (p) => ({ tomorrow: p.time ? `Expedition tomorrow at ${p.time}` : 'Expedition tomorrow', today: p.time ? `Expedition today at ${p.time}` : 'Expedition today', soon: p.time ? `Setting off at ${p.time}: coming up soon` : 'Setting off soon' })[p.reminder] || 'Expedition',
+};
+
 const TEXT = {
   fr: {
     your_turn: (p) => ({ title: 'À toi de jouer !', body: `${p.name} — round ${p.round}` }),
+    on_deck: (p) => ({ title: 'Tu es le prochain', body: `${p.name} — prépare ton action` }),
     revealed: (p) => ({ title: 'Révélation du MJ', body: p.title || 'Nouvelle information' }),
-    gm_answer: (p) => ({ title: 'Réponse du MJ', body: p.title || '' }),
+    gm_answer: (p) => ({ title: p.title ? `Réponse du MJ : ${p.title}` : 'Réponse du MJ', body: p.answer ? `« ${p.answer} »` : p.title || '' }),
     comment: (p) => ({ title: `${p.by} a commenté`, body: p.title || '' }),
     mention: (p) => ({ title: `${p.by} t'a mentionné`, body: p.title || '' }),
-    expedition: (p) => ({ title: 'Expédition', body: p.title || '' }),
+    expedition: (p) => ({ title: p.reminder ? REMIND.fr(p) : 'Expédition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
+    on_deck: (p) => ({ title: 'You’re up next', body: `${p.name} — get your action ready` }),
     revealed: (p) => ({ title: 'GM reveal', body: p.title || 'New information' }),
-    gm_answer: (p) => ({ title: 'The GM answered', body: p.title || '' }),
+    gm_answer: (p) => ({ title: p.title ? `The GM answered: ${p.title}` : 'The GM answered', body: p.answer ? `“${p.answer}”` : p.title || '' }),
     comment: (p) => ({ title: `${p.by} commented`, body: p.title || '' }),
     mention: (p) => ({ title: `${p.by} mentioned you`, body: p.title || '' }),
-    expedition: (p) => ({ title: 'Expedition', body: p.title || '' }),
+    expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
   },
 };
@@ -40,10 +48,35 @@ export function render(kind, payload, lang = 'fr') {
   return (T[kind] || (() => ({ title: 'Grimoire', body: '' })))(payload || {});
 }
 
+/** Extrait court et lisible (Markdown simplifié, liens [[entry:…]] réduits à leur libellé). */
+export function excerpt(text, max = 140) {
+  const s = String(text || '').replace(/\[\[entry:[A-Za-z0-9_-]+\|([^\]]+)\]\]/g, '$1').replace(/\[\[entry:[A-Za-z0-9_-]+\]\]/g, '')
+    .replace(/[*_`>#]+/g, '').replace(/\s+/g, ' ').trim();
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+}
+/**
+ * Début de la réponse du MJ à une question « Au MJ » : son dernier commentaire, ou la réponse saisie en classant
+ * la question (la plus récente des deux). Le destinataire est l'auteur de la question : il lit les deux.
+ */
+function gmAnswerText(ctx, entryId) {
+  try {
+    const e = ctx.db.prepare('SELECT data FROM entries WHERE id = ?').get(entryId);
+    if (!e) return '';
+    const d = parseJson(e.data);
+    const c = ctx.db.prepare('SELECT body, created_at FROM comments WHERE entry_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1').get(entryId);
+    const fromResolve = d.answer && (!c || String(d.resolvedAt || '') >= String(c.created_at)) ? d.answer : '';
+    return excerpt(fromResolve || c?.body || d.answer || '');
+  } catch { return ''; }
+}
+
 /** Notifie un utilisateur. store=false : seulement temps réel + push (ex. « c'est ton tour »). */
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
   const id = newId();
   const t = now();
+  if (kind === 'gm_answer' && payload?.entryId && !payload.answer) {
+    const answer = gmAnswerText(ctx, payload.entryId);
+    if (answer) payload = { ...payload, answer };
+  }
   if (store) ctx.db.prepare('INSERT INTO notifications (id, user_id, campaign_id, kind, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, userId, campaignId, kind, JSON.stringify(payload), t);
   ctx.hub?.publish(campaignId, { kind: 'notification', id, action: 'created', notification: { id, kind, payload, createdAt: t } }, (a) => a.userId === userId);
   if (push) sendPush(ctx, userId, kind, payload, campaignId).catch((e) => ctx.log.warn('push', e?.message));

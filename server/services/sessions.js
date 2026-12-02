@@ -6,6 +6,8 @@ import { str } from '../lib/validate.js';
 import * as entries from './entries.js';
 import { notifyMembers } from './notifications.js';
 import { canReadEntry } from '../lib/perms.js';
+import { project as projectCombat } from './combat.js';
+import { listActivity } from './activity.js';
 
 const FEED_KINDS = ['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest', 'other'];
 
@@ -77,4 +79,65 @@ export function end(ctx, actor, id, { summary } = {}) {
 /** Marque la session comme annoncée sur Slack (après envoi réussi). */
 export function markSlackPosted(ctx, actor, id) {
   return mergeData(ctx, actor, id, (d) => { d.slackPostedAt = now(); return d; });
+}
+
+// ------------------------------------------------------------ bilan de la soirée (pour le résumé sans IA)
+const DAMAGE = /^[−-]\s?(\d+)\s*(?:PV|HP)$/;
+const UNDO_DAMAGE = /^(?:Annulé\s*:\s*|Undone:\s*)[−-]\s?(\d+)\s*(?:PV|HP)$/;
+
+/**
+ * Ce qui s'est passé pendant la session, filtré par les droits du lecteur : combats lancés pendant la soirée
+ * (monstres vaincus visibles, dégâts infligés visibles dans le journal), dégâts subis par les personnages dont
+ * le lecteur voit la fiche complète (actions de personnage), butins liés à la session, documents révélés.
+ * Renvoie { from, to, combats: [{ id, name, rounds, defeated: [{ name, n }], foes, dealt }],
+ *           damage: [{ characterId, name, taken }], loot: [{ id, title, coins, items, visibility }], revealed: [{ id, title, type }] }.
+ */
+export function digest(ctx, actor, id) {
+  const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
+  if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
+  const d = parseJson(row.data);
+  const from = d.startedAt || row.created_at;
+  const to = d.endedAt || now();
+  const inWindow = (x) => x && x >= from && x <= to;
+
+  const combats = ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at LIMIT 20').all(actor.campaignId, from, to).map((r) => {
+    const v = projectCombat(ctx, actor, r);
+    const state = parseJson(r.state, {});
+    const foes = v.order.filter((c) => c.kind === 'npc');
+    const counts = new Map();
+    for (const c of foes.filter((x) => x.hpState === 'down' || x.hpState === 'dead')) {
+      const base = String(c.name).replace(/\s+\d+$/, '').trim() || c.name;
+      counts.set(base, (counts.get(base) || 0) + 1);
+    }
+    // dégâts infligés : lignes du journal que le lecteur a le droit de lire (les secrets du meneur restent cachés)
+    const dealt = (state.log || []).filter((l) => l.code === 'hp' && (!l.secret || actor.isGm || l.by === actor.userId))
+      .reduce((n, l) => n + (Number(l.p?.delta) < 0 ? -Number(l.p.delta) : 0), 0);
+    return { id: v.id, name: v.name || '', rounds: v.round, status: v.status, foes: foes.length, defeated: [...counts].map(([name, n]) => ({ name, n })), dealt };
+  });
+
+  // dégâts subis : actions de personnage de la soirée (détail visible seulement pour une fiche partagée en entier)
+  const taken = new Map();
+  let before;
+  for (let page = 0; page < 5; page++) {
+    const items = listActivity(ctx, actor, { limit: 200, before });
+    for (const a of items) {
+      if (a.verb !== 'character_action' || !a.characterId || !inWindow(a.createdAt) || !a.detail?.q) continue;
+      const q = String(a.detail.q).trim();
+      let m = DAMAGE.exec(q), n = m ? Number(m[1]) : 0;
+      if (!m && (m = UNDO_DAMAGE.exec(q))) n = -Number(m[1]);
+      if (!n) continue;
+      const cur = taken.get(a.characterId) || { characterId: a.characterId, name: a.characterName, taken: 0 };
+      cur.taken += n;
+      taken.set(a.characterId, cur);
+    }
+    if (items.length < 200 || !items.length || items[items.length - 1].createdAt < from) break;
+    before = items[items.length - 1].id;
+  }
+
+  const loot = entries.list(ctx, actor, { type: 'loot', session: id, limit: 100, full: true }).items
+    .map((e) => ({ id: e.id, title: e.title, coins: e.data?.coins || {}, items: (e.data?.items || []).map((x) => ({ name: x.name, qty: x.qty ?? 1 })), visibility: e.visibility }));
+  const revealed = entries.list(ctx, actor, { type: 'handout', since: from, limit: 100 }).items
+    .filter((e) => e.visibility === 'group' && inWindow(e.revealedAt))
+    .map((e) => ({ id: e.id, title: e.title, type: e.type }));
+  return { from, to, combats, damage: [...taken.values()].filter((x) => x.taken > 0), loot, revealed };
 }

@@ -1,9 +1,12 @@
 /* Tableau des expéditions (West Marches) : un joueur propose (but, lieu, date souhaitée, places), les autres
    s'inscrivent avec leur personnage (data.signups, fusion sur conflit), le MJ valide une date (gmApproved,
    status scheduled), puis terminée ou annulée. Annonce Slack après confirmation montrant le texte exact ; ajout à
-   l'agenda (export ICS). Une proposition part en brouillon privé ou au groupe (page commune : collab). */
-import { isGm, canCreate, head, skel, errBox, emptyBox, byline, memberName, patchData, refreshEntries, confirmPublish, slackConfirm, icsLink, fmtSlot, todayIso, datalist, findByTitle, entryHref, visPill } from './_mj.js';
+   l'agenda (export ICS). Une proposition est publiée au groupe (sinon le MJ ne la voit pas), après la confirmation
+   de première publication ; celui qui propose y est inscrit d'office. Un brouillon privé reste possible. */
+import { isGm, canCreate, head, skel, errBox, emptyBox, byline, memberName, patchData, refreshEntries, slackConfirm, icsLink, fmtSlot, todayIso, datalist, findByTitle, entryHref, visPill } from './_mj.js';
 import { esc } from '../core/util.js';
+import { confirmFirstGroup } from './_espace.js';
+import { mdEntry } from './_shared.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
 const placesKey = (ctx) => ctx.path('/entries?type=place&limit=300&sort=title');
@@ -63,7 +66,7 @@ function card(ctx, e, chars, places) {
   const gm = isGm(ctx);
   const owner = e.mine;
   const place = d.placeId ? places.find((p) => p.id === d.placeId) : null;
-  const playing = canCreate(ctx) && !gm && (st === 'proposed' || st === 'scheduled');
+  const playing = canCreate(ctx) && !gm && e.visibility === 'group' && (st === 'proposed' || st === 'scheduled');
   const signups = signupsOf(e);
   return `<article class="card mj-exp mj-exp-${st}" data-key="x-${esc(e.id)}" aria-labelledby="xt-${esc(e.id)}">
     <div class="row between"><h3 id="xt-${esc(e.id)}">${icon('mjCompass')} ${esc(e.title)}</h3><span class="row">${e.visibility !== 'group' ? visPill(ctx, e) : ''}<span class="pill ${st === 'scheduled' ? 'ok' : st === 'cancelled' ? 'bad' : st === 'done' ? '' : 'line'}">${th('mj.exp.status.' + st)}</span></span></div>
@@ -71,9 +74,9 @@ function card(ctx, e, chars, places) {
     <div class="mj-exp-meta small">${d.place ? `<span>${icon('pin')} ${place ? `<a href="${esc(entryHref(ctx, place.id))}">${esc(d.place)}</a>` : esc(d.place)}</span>` : ''}
       ${d.date ? `<span>${icon('calendar')} ${esc(fmtSlot(ctx, d.date, d.time))}${d.gmApproved ? ` <b class="ok">${th('mj.exp.confirmed')}</b>` : ` <span class="muted">${th('mj.exp.wished')}</span>`}</span>` : ''}
       <span>${icon('users')} ${th('mj.exp.places', { n: signups.length, max: d.max || '∞' })}</span></div>
-    ${e.body ? `<div class="prose small">${ctx.md(e.body)}</div>` : ''}
+    ${e.body ? `<div class="prose small">${mdEntry(ctx, e)}</div>` : ''}
     ${signups.length ? `<ul class="chips mj-signups" aria-label="${th('mj.exp.party')}">${signups.map((s) => `<li class="pill${s.userId === ctx.me?.id ? ' brand' : ''}">${esc(chars.find((c) => c.id === s.characterId)?.name || '?')} <span class="small">· ${esc(memberName(ctx, s.userId))}</span></li>`).join('')}</ul>` : `<p class="small muted">${th('mj.exp.noSignups')}</p>`}
-    ${byline(ctx, e)}
+    ${e.visibility === 'group' ? byline(ctx, e) : `<span class="small muted mj-by">${ctx.icon('lock')} ${ctx.th(e.visibility === 'gm' ? 'liens.exp.toGm' : 'liens.exp.draft')}</span>`}
     <div class="row end">
       ${playing ? (signed ? `<button type="button" class="btn sm ghost" data-a="exp-off" data-id="${esc(e.id)}">${icon('x')}<span>${th('mj.exp.signoff')}</span></button>` : `<button type="button" class="btn sm primary" data-a="exp-on" data-id="${esc(e.id)}"${full ? ' disabled' : ''}>${icon('mjHand')}<span>${th(full ? 'mj.exp.full' : 'mj.exp.signup')}</span></button>`) : ''}
       ${owner && e.visibility !== 'group' ? `<button type="button" class="btn sm" data-a="exp-publish" data-id="${esc(e.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}
@@ -87,7 +90,7 @@ function card(ctx, e, chars, places) {
 
 async function proposeForm(ctx) {
   const places = ctx.store.get(placesKey(ctx))?.items || [];
-  const defVis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
+  const chars = (ctx.store.get(ctx.path('/characters'))?.items || []).filter((c) => c.mine && c.status === 'active');
   const v = await ctx.form({
     title: ctx.t('mj.exp.propose'), wide: true,
     intro: `<p class="hint">${ctx.th('mj.exp.proposeIntro')}</p>${datalist(ctx, 'exp-places', places)}`,
@@ -99,7 +102,8 @@ async function proposeForm(ctx) {
       { id: 'time', label: ctx.t('mj.exp.timeLabel'), type: 'time', value: '20:00' },
       { id: 'max', label: ctx.t('mj.exp.maxLabel'), type: 'number', min: 1, max: 12, value: 5 },
       { id: 'body', label: ctx.t('mj.exp.details'), type: 'textarea', rows: 3, full: true, maxlength: 4000 },
-      { id: 'visibility', label: ctx.t('mj.visibility'), type: 'seg', options: [['private', ctx.t('mj.exp.draft')], ['group', ctx.t('vis.group')]], value: defVis, full: true },
+      { id: 'visibility', label: ctx.t('mj.visibility'), type: 'seg', options: [['group', ctx.t('liens.exp.visGroup')], ['private', ctx.t('mj.exp.draft')]], value: 'group', full: true, hint: ctx.t('liens.exp.visHint') },
+      ...(chars.length > 1 && !isGm(ctx) ? [{ id: 'characterId', label: ctx.t('mj.exp.withChar'), type: 'select', options: chars.map((c) => [c.id, c.name]), value: ctx.character?.id || chars[0].id }] : []),
     ],
     ok: ctx.t('mj.exp.proposeOk'),
     validate: (x) => (x.date && x.date < todayIso() ? ctx.t('mj.exp.pastDate') : ''),
@@ -107,9 +111,12 @@ async function proposeForm(ctx) {
   });
   if (!v) return;
   const visibility = v.visibility === 'group' ? 'group' : 'private';
-  if (visibility === 'group' && !(await confirmPublish(ctx, ctx.t('mj.exp.publishConfirm')))) return;
+  if (visibility === 'group' && !(await confirmFirstGroup(ctx, { title: v.title }))) return;
   const place = findByTitle(places, v.place);
-  const data = { status: 'proposed', goal: v.goal, place: v.place, placeId: place?.id || null, date: v.date || null, time: v.time || null, max: Number(v.max) || 0, signups: [], gmApproved: false };
+  // celui qui propose part avec : inscrit d'office avec son personnage (le MJ n'a pas de place à prendre)
+  const charId = chars.some((c) => c.id === v.characterId) ? v.characterId : (ctx.character?.id && chars.some((c) => c.id === ctx.character.id) ? ctx.character.id : chars[0]?.id);
+  const signups = !isGm(ctx) && charId ? [{ userId: ctx.me.id, characterId: charId, at: new Date().toISOString() }] : [];
+  const data = { status: 'proposed', goal: v.goal, place: v.place, placeId: place?.id || null, date: v.date || null, time: v.time || null, max: Number(v.max) || 0, signups, gmApproved: false };
   const res = await ctx.api.post(ctx.path('/entries'), { type: 'expedition', title: v.title, body: v.body, visibility, collab: true, data }, { label: 'note' });
   refreshEntries(ctx);
   ctx.toast(res.queued ? ctx.t('sync.queuedToast') : ctx.t(visibility === 'group' ? 'mj.exp.proposed' : 'mj.exp.drafted'), { type: res.queued ? 'warn' : 'ok' });
@@ -148,7 +155,7 @@ export default {
     'exp-off': async (el, ctx) => { const e = findExp(ctx, el.dataset.id); if (e) await signOff(ctx, e); },
     'exp-publish': async (el, ctx) => {
       const e = findExp(ctx, el.dataset.id);
-      if (!e || !(await confirmPublish(ctx, ctx.t('mj.exp.publishConfirm')))) return;
+      if (!e || !(await confirmFirstGroup(ctx, { title: e.title }))) return;
       await ctx.api.post(ctx.path(`/entries/${e.id}/visibility`), { visibility: 'group', collab: true }, { queue: false });
       refreshEntries(ctx);
       ctx.toast(ctx.t('mj.exp.proposed'), { type: 'ok' });
@@ -158,7 +165,8 @@ export default {
       if (!e) return;
       const v = await ctx.form({
         title: ctx.t('mj.exp.approveTitle', { title: e.title }),
-        fields: [{ id: 'date', label: ctx.t('mj.exp.dateLabel'), type: 'date', value: e.data?.date || '', required: true }, { id: 'time', label: ctx.t('mj.exp.timeLabel'), type: 'time', value: e.data?.time || '20:00', required: true }],
+        intro: e.data?.date ? `<p class="hint">${ctx.th('liens.exp.wishedWas', { when: fmtSlot(ctx, e.data.date, e.data.time) })}</p>` : '',
+        fields: [{ id: 'date', label: ctx.t('liens.exp.dateFixed'), type: 'date', value: e.data?.date || '', required: true }, { id: 'time', label: ctx.t('mj.exp.timeLabel'), type: 'time', value: e.data?.time || '20:00', required: true }],
         ok: ctx.t('mj.exp.approve'),
       });
       if (!v) return;

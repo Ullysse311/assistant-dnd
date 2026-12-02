@@ -4,13 +4,21 @@
    Meneur (MJ ou lanceur) : monstres du SRD (PV et CA pré-remplis, réservés au meneur), groupes « Gobelin ×4 »,
    cachés / révélés, dégâts rapides, états, suivant / précédent, fin. Conflits 409 : rechargement et reprise silencieux. */
 import * as S from './_soiree.js';
-import { groupCombatants, logEntry, currentTurn, turnKey, monsterInitMod, monsterName, encounterCombatants } from './_soiree-logic.js';
+import { groupCombatants, logEntry, currentTurn, monsterInitMod, monsterName, encounterCombatants, myCombatant, bonusActionFeatures } from './_soiree-logic.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
 import { derive } from '../../../shared/rules/character.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { rand } from '../core/util.js';
+import { openHpPad } from '../core/hppad.js';
+import { act, rollDice, rollHtml, commandBar } from './_espace.js';
+import { sneakDice, critExpr } from './_espace-logic.js';
 
-const condLabel = (ctx, id) => S.condText(id);
+const condLabel = (ctx, id, level) => S.condText(id, level);
+/** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
+const COMMON_CONDS = ['prone', 'poisoned', 'frightened', 'grappled', 'restrained', 'invisible', 'blinded'];
+const SRD_KEY = 'srd:classes';
+const loadSrd = () => fetch('/data/srd-classes.json', { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
 const crText = (cr) => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[cr] || String(cr));
 const fmtMod = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -32,7 +40,7 @@ function hpHtml(ctx, c, lead) {
   return `<span class="pill ${S.hpTone(c.hpState)} so-state">${c.kind !== 'pc' && ['down', 'dead'].includes(c.hpState) ? ctx.th('soiree.combat.defeated') : S.hpWord(c.hpState)}</span>`;
 }
 function condsHtml(ctx, c) {
-  return (c.conditions || []).length ? `<span class="so-conds">${c.conditions.map((x) => `<span class="pill line">${ctx.esc(condLabel(ctx, x))}</span>`).join('')}</span>` : '';
+  return (c.conditions || []).length ? `<span class="so-conds">${c.conditions.map((x) => `<span class="pill line">${ctx.esc(condLabel(ctx, x, x === 'exhaustion' ? c.exhaustion : 0))}</span>`).join('')}</span>` : '';
 }
 function kindIcon(ctx, c) {
   const k = c.kind === 'pc' ? 'user' : c.kind === 'ally' ? 'shield' : c.kind === 'lair' ? 'castle' : 'skull';
@@ -50,7 +58,7 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
     tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-hide" data-id="${esc(c.id)}" aria-pressed="${!!c.hidden}" aria-label="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}" title="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}">${icon(c.hidden ? 'eyeoff' : 'eye')}</button>`);
   }
   if (lead) tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.editOf', { name: c.name })}" title="${th('soiree.combat.editOf', { name: c.name })}">${icon('more')}</button>`);
-  else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
+  else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-conds-all" data-char="${esc(c.characterId || '')}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
   return `<li class="so-cb${isCur ? ' so-cur' : ''}${c.hidden ? ' so-hidden' : ''}${mine ? ' so-mine' : ''}" data-key="c-${esc(c.id)}"${isCur ? ' aria-current="true"' : ''}>
     <button type="button" class="so-init" data-a="cb-init" data-id="${esc(c.id)}"${canInit ? '' : ' disabled'} aria-label="${th('soiree.combat.initOf', { name: c.name, n: c.init ?? '—' })}">${c.init ?? '—'}</button>
     <div class="grow so-cb-main"><div class="so-cb-n">${kindIcon(ctx, c)}<b>${esc(c.name)}</b>${isCur ? `<span class="pill brand">${icon('hourglassTurn')}${th('soiree.combat.now')}</span>` : ''}${c.hidden ? `<span class="pill warn">${icon('eyeoff')}${th('soiree.combat.hidden')}</span>` : ''}${lead && c.ac != null ? `<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span>` : ''}</div>
@@ -145,9 +153,79 @@ function alliesHtml(ctx, combat) {
   const { th, esc, icon } = ctx;
   const allies = combat.order.filter((c) => (c.kind === 'pc' || c.kind === 'ally') && c.ownerId !== ctx.me?.id);
   if (!allies.length) return '';
-  return `<section class="card so-allies" data-key="allies" aria-labelledby="so-al-h"><div class="card-h"><h2 id="so-al-h">${icon('users')}<span>${th('soiree.combat.allies')}</span></h2></div>
+  // pour le MJ, ce sont les personnages des joueurs (pas « ses » alliés)
+  return `<section class="card so-allies" data-key="allies" aria-labelledby="so-al-h"><div class="card-h"><h2 id="so-al-h">${icon('users')}<span>${th(S.isGm(ctx) ? 'table.combat.characters' : 'soiree.combat.allies')}</span></h2></div>
     <ul class="list">${allies.map((c) => `<li data-key="a-${esc(c.id)}"><span><span class="t">${esc(c.name)}</span>${c.ownerId ? `<span class="s"> · ${esc(S.memberName(ctx, c.ownerId))}</span>` : ''}<br>${condsHtml(ctx, c)}</span>${hpHtml(ctx, c, false) || `<span class="muted small">${th('soiree.combat.notShared')}</span>`}</li>`).join('')}</ul>
     <p class="hint">${th('soiree.combat.alliesHint')}</p></section>`;
+}
+
+// ------------------------------------------------------------ « Mon personnage » : tout mon tour sur cet écran
+/** Mon personnage inscrit au combat (fiche complète, à moi) : { c (combattant), char } ou null. */
+function myEntry(ctx, combat) {
+  if (S.isGuest(ctx)) return null;
+  const c = myCombatant(combat, ctx.me?.id, ctx.character?.id);
+  if (!c) return null;
+  const char = S.useChars(ctx).list.find((x) => x.id === c.characterId && x.mine && x.sheet);
+  return char ? { c, char } : null;
+}
+const charById = (ctx, id) => S.useChars(ctx).list.find((x) => x.id === id && x.mine && x.sheet) || null;
+
+function meCard(ctx, combat) {
+  const { th, esc, icon } = ctx;
+  const me = myEntry(ctx, combat);
+  if (!me) return '';
+  const { c, char } = me;
+  let d;
+  try { d = derive(char.sheet); } catch (e) { return ''; }
+  const hp = d.hp;
+  const pct = hp.max ? Math.max(0, Math.min(100, Math.round((100 * hp.current) / hp.max))) : 0;
+  const tone = pct <= 25 ? 'bad' : pct <= 50 ? 'warn' : '';
+  const isTurn = combat.turnId === c.id;
+  const cid = esc(char.id);
+  const state = d.dead ? `<span class="pill bad">${icon('skull')}${th('table.me.dead')}</span>` : d.dying ? `<span class="pill bad">${th('table.me.dying')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : '';
+  const hpRow = `<div class="tb-hp" data-key="tb-hp">
+      <div class="tb-hpline"><span class="tb-hpn num" aria-live="polite">${esc(hp.current)}</span><span class="tb-hpm">/ ${esc(hp.max)} ${th('w.perso.hp')}${hp.temp ? ` · <b>+${esc(hp.temp)}</b> ${th('w.perso.temp')}` : ''}</span>${state}<span class="pill line tb-ac">${th('w.perso.ac')} ${esc(d.ac)}</span></div>
+      <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${esc(hp.max)}" aria-valuenow="${esc(hp.current)}"><i style="width:${pct}%"></i></div>
+      <div class="tb-hpbtns"><button type="button" class="btn lg tb-dmg" data-a="tb-hp" data-k="damage" data-id="${esc(c.id)}">${icon('minus')}<span>${th('w.perso.damage')}</span></button>
+        <button type="button" class="btn lg primary tb-heal" data-a="tb-hp" data-k="heal" data-id="${esc(c.id)}">${icon('plus')}<span>${th('w.perso.heal')}</span></button>
+        <button type="button" class="btn tb-tmp" data-a="tb-hp" data-k="temp" data-id="${esc(c.id)}">${icon('shield')}<span>${th('table.hp.m.temp')}</span></button></div></div>`;
+  const ds = char.sheet.deathSaves || {};
+  const death = hp.current === 0 && !d.dead ? `<div class="banner bad tb-death" data-key="tb-death">${icon('skull')}<div class="grow"><b>${ctx.term('Death Saving Throws', 'Jets de sauvegarde contre la mort')}</b> · ${th('table.me.deathCount', { s: ds.success || 0, f: ds.failure || 0 })}
+      <div class="row"><button type="button" class="btn primary" data-a="cb-ds-roll" data-char="${cid}">${icon('d20')}<span>${th('table.me.deathRoll')}</span></button><button type="button" class="btn sm" data-a="cb-ds" data-k="success" data-char="${cid}">${th('table.me.success')}</button><button type="button" class="btn sm" data-a="cb-ds" data-k="failure" data-char="${cid}">${th('table.me.failure')}</button></div></div></div>` : '';
+  // états en un toucher (la fiche est la seule vérité), épuisement, inspiration, concentration
+  const on = new Set(d.conditions.map((x) => x.id));
+  const show = [...CONDITIONS.filter((k) => on.has(k.id)), ...CONDITIONS.filter((k) => !on.has(k.id) && COMMON_CONDS.includes(k.id))];
+  const custom = d.conditions.filter((x) => !CONDITIONS.some((k) => k.id === x.id));
+  const exh = d.exhaustion;
+  const conds = `<div class="tb-sec" data-key="tb-conds"><h3 class="so-h3">${icon('flame')}${th('table.me.conditions')}</h3>
+      <div class="chips tb-conds">${show.map((k) => `<button type="button" class="chip${on.has(k.id) ? ' on' : ''}" aria-pressed="${on.has(k.id)}" data-a="cb-cond" data-char="${cid}" data-id="${k.id}" title="${esc(k.brief[ctx.lang === 'en' ? 'en' : 'fr'])}">${esc(ctx.termText(k.en, k.fr))}</button>`).join('')}
+        ${custom.map((x) => `<button type="button" class="chip on" aria-pressed="true" data-a="cb-cond" data-char="${cid}" data-name="${esc(x.name || x.id)}">${esc(x.name || x.id)}</button>`).join('')}
+        <button type="button" class="chip tb-more" data-a="cb-conds-all" data-char="${cid}">${icon('plus')}<span>${th('table.me.allConds')}</span></button></div>
+      <div class="row between tb-exh"><span><b>${esc(ctx.termText('Exhaustion', 'Épuisement'))}</b> <span class="num">${exh}/6</span></span><span class="row nowrap"><button type="button" class="iconbtn bordered" data-a="cb-exh" data-d="-1" data-char="${cid}"${exh > 0 ? '' : ' disabled'} aria-label="${th('table.me.exhLess')}">${icon('minus')}</button><button type="button" class="iconbtn bordered" data-a="cb-exh" data-d="1" data-char="${cid}"${exh < 6 ? '' : ' disabled'} aria-label="${th('table.me.exhMore')}">${icon('plus')}</button></span></div>
+      <div class="chips tb-toggles"><button type="button" class="chip${char.sheet.inspiration ? ' on' : ''}" aria-pressed="${!!char.sheet.inspiration}" data-a="cb-insp" data-char="${cid}">${icon('star')}<span>${ctx.term('Heroic Inspiration', 'Inspiration héroïque')}</span></button>
+        ${d.concentration ? `<button type="button" class="chip on" aria-pressed="true" data-a="cb-conc-off" data-char="${cid}" aria-label="${th('table.me.concEnd', { spell: d.concentration.spell })}">${icon('focus')}<span>${esc(ctx.termText('Concentration', 'Concentration'))} : ${esc(d.concentration.spell)}</span>${icon('x')}</button>` : ''}</div></div>`;
+  // attaques en un toucher : jet pour toucher, puis dégâts (Sneak Attack proposée au roublard, critique doublé)
+  const sa = sneakDice(d);
+  const sneakOn = !!ctx.ui.sneak;
+  const wname = (w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn);
+  const roll = ctx.ui.tbRoll && ctx.ui.tbRoll.cid === char.id ? rollHtml(ctx, ctx.ui.tbRoll, { key: 'tb-roll' }) : '';
+  const atks = d.attacks.length ? `<div class="tb-sec" data-key="tb-atks"><h3 class="so-h3">${icon('sword')}${th('table.me.attacks')}</h3>
+      ${sa ? `<button type="button" class="chip tb-sneak${sneakOn ? ' on' : ''}" aria-pressed="${sneakOn}" data-a="cb-sneak">${icon('target')}<span>${ctx.term('Sneak Attack', 'Attaque sournoise')} ${esc(sa)}</span></button>` : ''}
+      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range, w.mastery].filter(Boolean).join(' · '))}</small></span>
+        <span class="row nowrap"><button type="button" class="btn tb-hit" data-a="cb-atk" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollHit', { name: wname(w), bonus: signA(w.hit - d.d20malus) })}">${icon('target')}<span>${esc(signA(w.hit - d.d20malus))}</span></button>
+        <button type="button" class="btn primary tb-wdmg${ctx.ui.tbHit === `${char.id}:${i}` ? ' tb-next' : ''}" data-a="cb-dmg" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollDmg', { name: wname(w), dmg: w.dmg })}">${icon('sword')}<span>${esc(w.dmg)}${sneakOn && sa ? ` + ${esc(sa)}` : ''}</span></button></span></li>`).join('')}</ul>
+      <div data-key="tb-rollzone" class="tb-rollzone">${roll}</div></div>` : '';
+  // rappel des actions bonus de classe (données SRD), au toucher : la règle complète
+  const q = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 });
+  const feats = q.data ? bonusActionFeatures(q.data, d.classes) : [];
+  const bonus = feats.length ? `<div class="tb-sec" data-key="tb-bonus"><h3 class="so-h3">${icon('bolt')}${ctx.term('Bonus Action', 'Action bonus')}</h3>
+      <div class="chips tb-ba">${feats.map((f) => `<button type="button" class="chip tb-bachip" data-a="cb-ba" data-cls="${esc(f.cls)}" data-n="${esc(f.n)}">${ctx.term(f.n, f.fr)}</button>`).join('')}</div>
+      ${feats.some((f) => f.n === 'Cunning Action') ? `<p class="hint tb-cunning">${th('table.me.cunningHint')} ${ctx.term('Dash', 'Foncer')}, ${ctx.term('Disengage', 'Se désengager')}, ${ctx.term('Hide', 'Se cacher')}</p>` : ''}</div>` : '';
+  return `<section class="card tb-me${isTurn ? ' tb-myturn' : ''}" data-key="tb-me" aria-labelledby="tb-me-h">
+    <div class="card-h"><h2 id="tb-me-h">${icon('user')}<span>${esc(char.name)}</span></h2><span class="pill${isTurn ? ' brand' : ' line'}">${th(isTurn ? 'table.me.yourTurn' : 'table.me.title')}</span></div>
+    ${hpRow}${death}${conds}${atks}${bonus}
+    <div class="tb-sec tb-cmd" data-key="tb-cmd">${commandBar(ctx, { id: 'combat', hint: false })}<p class="hint">${th('table.me.cmdHint')}</p></div>
+  </section>`;
 }
 
 function logHtml(ctx, combat) {
@@ -167,12 +245,9 @@ function renderCombat(ctx, combat) {
   const { th, icon, esc } = ctx;
   const lead = combat.canDrive;
   const cur = currentTurn(combat);
-  const mineTurn = !!(cur && cur.ownerId === ctx.me?.id && !S.isGuest(ctx));
-  if (mineTurn) { const key = turnKey(combat.id, combat.round, cur.name); setTimeout(() => S.yourTurnAlert({ key, name: cur.name, round: combat.round, toastIt: false }), 0); }
+  // « C'est à toi ! » (son, vibration, Fin de mon tour) : le bandeau fixe de la coquille, sous l'en-tête, partout et ici
   const groups = groupCombatants(combat.order);
   const o = { lead, curId: combat.turnId };
-  const banner = mineTurn ? `<div class="so-yourturn" role="alert" data-key="yt"><div><b>${th('soiree.turn.banner')}</b><span>${th('soiree.turn.bannerSub', { name: cur.name, round: combat.round })}</span></div>
-      <button type="button" class="btn lg so-endturn" data-a="cb-next">${icon('check')}<span>${th('soiree.turn.end')}</span></button></div>` : '';
   const turnLine = cur ? th('soiree.combat.turnOf', { name: cur.name }) : th('soiree.combat.waiting');
   const turn = `<section class="card so-turn" data-key="turn" aria-live="polite">
       <div class="so-turn-l"><span class="pill brand so-round">${th('soiree.combat.round', { n: combat.round })}</span><b class="so-turnname">${esc(turnLine)}</b></div>
@@ -182,76 +257,109 @@ function renderCombat(ctx, combat) {
   const order = combat.order.length
     ? `<ol class="so-order" aria-label="${th('soiree.combat.order')}">${groups.map((g) => groupHtml(ctx, combat, g, o)).join('')}</ol>`
     : `<div class="empty"><p>${th('soiree.combat.emptyOrder')}</p></div>`;
-  return `${banner}${turn}
+  return `${turn}
+    ${meCard(ctx, combat)}
     <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}</div>${order}</section>
     ${joinHtml(ctx, combat)}
     ${lead ? addHtml(ctx) : ''}
     ${alliesHtml(ctx, combat)}
     ${logHtml(ctx, combat)}
-    ${lead ? `<div class="row end" data-key="endrow"><button type="button" class="btn ghost danger" data-a="cb-end">${icon('flag')}<span>${th('soiree.combat.end')}</span></button></div>` : ''}`;
+    ${lead ? `<div class="row end so-endrow" data-key="endrow"><button type="button" class="btn ghost danger" data-a="cb-end">${icon('flag')}<span>${th('soiree.combat.end')}</span></button></div>` : ''}`;
 }
 
 // ------------------------------------------------------------ feuilles (gestes du meneur et du joueur)
 function findC(ctx, id) { return (S.useCombat(ctx).combat?.order || []).find((c) => c.id === id) || (ctx.store.get(ctx.path('/combat'))?.current?.order || []).find((c) => c.id === id); }
 
-function hpSheet(ctx, c) {
-  const s = ctx.sheet({
-    title: `${ctx.icon('heart')} ${ctx.esc(c.name)}`,
-    body: `<form class="stack tight" data-hp-form><p class="lead so-hpnow">${c.hp ? `<b class="num">${ctx.esc(c.hp.current)}</b> / ${ctx.esc(c.hp.max)} ${ctx.th('w.perso.hp')}` : ctx.th('soiree.combat.noHp')}</p>
-      <label for="cb-amount">${ctx.th('w.perso.amount')}</label><input id="cb-amount" name="amount" type="number" inputmode="numeric" min="1" max="9999" required autofocus>
-      <div class="so-quickn">${[1, 2, 3, 5, 8, 10].map((n) => `<button type="button" class="btn sm" data-n="${n}">${n}</button>`).join('')}</div>
-      <button type="submit" hidden></button></form>`,
-    foot: `<button type="button" class="btn" data-heal>${ctx.icon('plus')}<span>${ctx.th('w.perso.heal')}</span></button><button type="button" class="btn primary" data-dmg>${ctx.icon('minus')}<span>${ctx.th('w.perso.damage')}</span></button>`,
-  });
-  const input = s.el.querySelector('#cb-amount');
-  s.el.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { input.value = b.dataset.n; input.focus(); }; });
-  const go = async (heal) => {
-    const n = Math.trunc(Number(input.value));
-    if (!(n >= 1)) { input.focus(); return; }
-    const before = c.hp ? { ...c.hp } : null;
-    s.close(true);
-    const args = heal && c.hp ? { id: c.id, hp: { current: Math.min(c.hp.max, c.hp.current + n), max: c.hp.max } } : { id: c.id, damage: heal ? -n : n };
+/** Dégâts ou soins d'un monstre (meneur) : le pavé de PV commun, sans PV temporaires. Annulable. */
+async function hpSheet(ctx, c) {
+  const r = await openHpPad({ title: `${ctx.icon('heart')} ${ctx.th('table.hp.title', { name: c.name })}`, mode: 'damage', modes: ['damage', 'heal'], hp: c.hp || null });
+  if (!r) return;
+  const { n } = r;
+  const heal = r.mode === 'heal';
+  const before = c.hp ? { ...c.hp } : null;
+  const args = heal && c.hp ? { id: c.id, hp: { current: Math.min(c.hp.max, c.hp.current + n), max: c.hp.max } } : { id: c.id, damage: heal ? -n : n };
+  try {
     const res = await S.combatOp(ctx, 'update', args);
     const after = res?.order?.find((x) => x.id === c.id);
     ctx.toast(ctx.t(heal ? 'soiree.combat.healed' : 'soiree.combat.damaged', { name: c.name, n, hp: after?.hp ? `${after.hp.current}/${after.hp.max}` : '?' }), { type: 'ok' });
     if (before) ctx.pushUndo(ctx.t('soiree.combat.undoHp', { name: c.name }), () => S.combatOp(ctx, 'update', { id: c.id, hp: before }));
     ctx.play('tap');
-  };
-  s.el.querySelector('[data-hp-form]').addEventListener('submit', (e) => { e.preventDefault(); go(false).catch((err) => ctx.toast(err.message, { type: 'error' })); });
-  s.el.querySelector('[data-dmg]').onclick = () => go(false).catch((err) => ctx.toast(err.message, { type: 'error' }));
-  s.el.querySelector('[data-heal]').onclick = () => go(true).catch((err) => ctx.toast(err.message, { type: 'error' }));
+  } catch (err) { ctx.toast(err.message, { type: 'error' }); }
 }
 
+/** États d'un combattant non joueur (meneur) : un toucher ajoute ou retire, tout de suite (annulable). Épuisement compris. */
 function condSheet(ctx, c) {
-  const on = new Set((c.conditions || []).map((x) => CONDITIONS.find((y) => y.id === x || y.en.toLowerCase() === String(x).toLowerCase())?.id || x));
+  const norm = (x) => (String(x).toLowerCase() === 'exhaustion' ? 'exhaustion' : CONDITIONS.find((y) => y.id === x || y.en.toLowerCase() === String(x).toLowerCase())?.id || x);
+  const cur = () => (findC(ctx, c.id)?.conditions || c.conditions || []).map(norm);
+  const list = [...CONDITIONS.map((x) => [x.id, ctx.term(x.en, x.fr)]), ['exhaustion', ctx.term('Exhaustion', 'Épuisement')]];
+  const body = () => { const on = new Set(cur()); return `<p class="hint">${ctx.th('soiree.combat.condsHint')}</p><div class="chips so-condchips">${list.map(([id, label]) => `<button type="button" class="chip" data-cond="${ctx.esc(id)}" aria-pressed="${on.has(id)}">${label}</button>`).join('')}</div>`; };
   const s = ctx.sheet({
     title: `${ctx.icon('flame')} ${ctx.th('soiree.combat.condsOf', { name: c.name })}`,
-    body: `<p class="hint">${ctx.th('soiree.combat.condsHint')}</p><div class="chips so-condchips">${CONDITIONS.map((x) => `<button type="button" class="chip" data-cond="${ctx.esc(x.id)}" aria-pressed="${on.has(x.id)}">${ctx.term(x.en, x.fr)}</button>`).join('')}</div>`,
-    foot: `<button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn primary" data-save>${ctx.th('ui.save')}</button>`,
+    body: body(),
+    foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>`,
   });
-  s.el.querySelectorAll('[data-cond]').forEach((b) => { b.onclick = () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); if (v) on.add(b.dataset.cond); else on.delete(b.dataset.cond); }; });
-  s.el.querySelector('[data-save]').onclick = async () => {
-    s.close(true);
+  s.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cond]');
+    if (!b || b.disabled) return;
+    const prev = cur();
+    const id = b.dataset.cond;
+    const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+    b.setAttribute('aria-pressed', String(!prev.includes(id)));
+    b.disabled = true;
     try {
-      const prev = c.conditions || [];
-      await S.combatOp(ctx, 'conditions', { id: c.id, conditions: [...on] });
-      ctx.toast(ctx.t('soiree.combat.condsSaved', { name: c.name }), { type: 'ok' });
+      await S.combatOp(ctx, 'conditions', { id: c.id, conditions: next });
+      ctx.announce(ctx.t('soiree.combat.condsSaved', { name: c.name }));
       ctx.pushUndo(ctx.t('soiree.combat.undoConds', { name: c.name }), () => S.combatOp(ctx, 'conditions', { id: c.id, conditions: prev }));
-    } catch (e) { ctx.toast(e.message, { type: 'error' }); }
+      ctx.play('tap');
+    } catch (err) { ctx.toast(err.message, { type: 'error' }); }
+    b.disabled = false;
+    s.setBody(body());
+  });
+}
+
+/** États de MON personnage (sa fiche, la seule vérité) : un toucher ajoute ou retire par le moteur, annulable. */
+function charCondSheet(ctx, charId) {
+  const get = () => charById(ctx, charId) || (ctx.store.get(ctx.path('/characters'))?.items || []).find((x) => x.id === charId && x.mine && x.sheet);
+  const char = get();
+  if (!char) return;
+  const body = () => {
+    const ch = get() || char;
+    const on = new Set((ch.sheet?.conditions || []).map((x) => x.id));
+    const exh = Number(ch.sheet?.exhaustion) || 0;
+    return `<p class="hint">${ctx.th('table.me.condsHint')}</p><div class="chips so-condchips">${CONDITIONS.map((x) => `<button type="button" class="chip" data-cond="${ctx.esc(x.id)}" aria-pressed="${on.has(x.id)}" title="${ctx.esc(x.brief[ctx.lang === 'en' ? 'en' : 'fr'])}">${ctx.term(x.en, x.fr)}</button>`).join('')}</div>
+      <div class="row between tb-exh"><span><b>${ctx.esc(ctx.termText('Exhaustion', 'Épuisement'))}</b> <span class="num">${exh}/6</span></span><span class="row nowrap"><button type="button" class="iconbtn bordered" data-exh="-1"${exh > 0 ? '' : ' disabled'} aria-label="${ctx.th('table.me.exhLess')}">${ctx.icon('minus')}</button><button type="button" class="iconbtn bordered" data-exh="1"${exh < 6 ? '' : ' disabled'} aria-label="${ctx.th('table.me.exhMore')}">${ctx.icon('plus')}</button></span></div>`;
   };
+  const s = ctx.sheet({
+    title: `${ctx.icon('flame')} ${ctx.th('soiree.combat.condsOf', { name: char.name })}`,
+    body: body(),
+    foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>`,
+  });
+  s.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cond], [data-exh]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.cond) await act(ctx, get(), 'condition', { id: b.dataset.cond });
+      else await act(ctx, get(), 'exhaustion', { delta: Number(b.dataset.exh) });
+    } catch (err) { ctx.toast(err.message, { type: 'error' }); }
+    s.setBody(body());
+  });
 }
 
 function editSheet(ctx, c) {
   const combat = S.useCombat(ctx).combat || ctx.store.get(ctx.path('/combat'))?.current;
   const lead = combat?.canDrive;
-  if (!lead) { condSheet(ctx, c); return; }
+  if (!lead) { if (c.kind === 'pc' && c.ownerId === ctx.me?.id) charCondSheet(ctx, c.characterId); else condSheet(ctx, c); return; }
   const npc = c.kind !== 'pc';
+  const mine = c.kind === 'pc' && c.ownerId === ctx.me?.id;
   const { th, esc, icon } = ctx;
+  // les états d'un personnage joueur sont ceux de sa fiche : seul son joueur les change (le MJ les voit en direct)
   const s = ctx.sheet({
     title: `${icon('more')} ${esc(c.name)}`,
-    body: `<div class="row so-editq">${npc ? `<button type="button" class="btn" data-x="hp">${icon('heart')}<span>${th('soiree.combat.hpBtn')}</span></button>` : ''}
+    body: `${npc || mine ? `<div class="row so-editq">${npc ? `<button type="button" class="btn" data-x="hp">${icon('heart')}<span>${th('soiree.combat.hpBtn')}</span></button>` : ''}
         <button type="button" class="btn" data-x="cond">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>
-        ${npc ? `<button type="button" class="btn" data-x="hide">${icon(c.hidden ? 'eye' : 'eyeoff')}<span>${th(c.hidden ? 'soiree.combat.revealShort' : 'soiree.combat.hideShort')}</span></button>` : ''}</div>
+        ${npc ? `<button type="button" class="btn" data-x="hide">${icon(c.hidden ? 'eye' : 'eyeoff')}<span>${th(c.hidden ? 'soiree.combat.revealShort' : 'soiree.combat.hideShort')}</span></button>` : ''}</div>`
+      : `<p class="hint tb-pchint">${icon('flame')} ${th('table.combat.pcCondsHint', { name: c.name })}</p>`}
       <form class="form" data-edit-form>
         <div class="field"><label for="cbe-name">${th('soiree.combat.name')}</label><input id="cbe-name" name="name" type="text" maxlength="80" value="${esc(c.name)}"></div>
         ${npc ? `<div class="field"><label for="cbe-hpmax">${th('soiree.combat.hpMax')}</label><input id="cbe-hpmax" name="hpmax" type="number" min="0" max="9999" value="${esc(c.hp?.max ?? '')}"></div>
@@ -264,8 +372,8 @@ function editSheet(ctx, c) {
   s.el.querySelectorAll('[data-x]').forEach((b) => {
     b.onclick = async () => {
       s.close(null);
-      if (b.dataset.x === 'hp') hpSheet(ctx, c);
-      else if (b.dataset.x === 'cond') condSheet(ctx, c);
+      if (b.dataset.x === 'hp') await hpSheet(ctx, c);
+      else if (b.dataset.x === 'cond') { if (mine) charCondSheet(ctx, c.characterId); else condSheet(ctx, c); }
       else await toggleHidden(ctx, [c.id], !c.hidden).catch((e) => ctx.toast(e.message, { type: 'error' }));
     };
   });
@@ -386,7 +494,50 @@ export default {
       if (!v || v.init === '') return;
       for (const id of ids) await S.combatOp(ctx, 'setInit', { id, init: Math.trunc(v.init) });
     },
-    'cb-dmg': (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) hpSheet(ctx, c); },
+    // carte « Mon personnage » : tout passe par l'API d'actions de personnage (moteur, toast, annulation)
+    'cb-cond': (el, ctx) => { const ch = charById(ctx, el.dataset.char); if (!ch) return null; return act(ctx, ch, 'condition', el.dataset.id ? { id: el.dataset.id } : { name: el.dataset.name, on: false }); },
+    'cb-conds-all': (el, ctx) => { const id = el.dataset.char || myEntry(ctx, S.useCombat(ctx).combat || {})?.char?.id; if (id) charCondSheet(ctx, id); },
+    'cb-exh': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'exhaustion', { delta: Number(el.dataset.d) }) : null; },
+    // inspiration : on/off explicite (pas de bascule qui retirerait ce qu'on vient de cocher)
+    'cb-insp': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'inspiration', { on: !ch.sheet.inspiration }) : null; },
+    'cb-conc-off': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'concentration', { on: false }) : null; },
+    'cb-ds': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'deathSave', { result: el.dataset.k }) : null; },
+    'cb-ds-roll': async (el, ctx) => {
+      const ch = charById(ctx, el.dataset.char); if (!ch) return;
+      const r = await rollDice(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'), { characterId: ch.id });
+      ctx.set({ tbRoll: { ...r, cid: ch.id } });
+      await act(ctx, ch, 'deathSave', { roll: r.nat ?? r.total });
+    },
+    'cb-sneak': (el, ctx) => ctx.set({ sneak: !ctx.ui.sneak }),
+    'cb-atk': async (el, ctx) => {
+      const ch = charById(ctx, el.dataset.char); if (!ch) return;
+      const d = derive(ch.sheet); const i = Number(el.dataset.i); const w = d.attacks[i]; if (!w) return;
+      const total = w.hit - d.d20malus;
+      const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
+      const r = await rollDice(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name }), { characterId: ch.id });
+      ctx.ui.critNext = !!r.crit;
+      ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: `${ch.id}:${i}` });
+    },
+    'cb-dmg': async (el, ctx) => {
+      if (el.dataset.id) { const c = findC(ctx, el.dataset.id); if (c) await hpSheet(ctx, c); return; }
+      const ch = charById(ctx, el.dataset.char); if (!ch) return;
+      const d = derive(ch.sheet); const w = d.attacks[Number(el.dataset.i)]; if (!w) return;
+      let expr = String(w.dmg).replace(/\s+/g, '');
+      const sneak = ctx.ui.sneak && sneakDice(d);
+      if (sneak) expr += '+' + sneak;
+      const crit = !!ctx.ui.critNext;
+      if (crit) expr = critExpr(expr);
+      const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
+      const r = await rollDice(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), { characterId: ch.id });
+      ctx.ui.critNext = false;
+      ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: null, ...(sneak ? { sneak: false } : {}) });
+    },
+    'cb-ba': (el, ctx) => {
+      const data = ctx.store.get(SRD_KEY);
+      const f = (data?.classes || []).find((x) => x.id === el.dataset.cls)?.f?.find((x) => x.n === el.dataset.n);
+      if (!f) return;
+      ctx.sheet({ title: `${ctx.icon('bolt')} ${ctx.term(f.n, f.fr)}`, body: `<div class="prose" lang="en">${ctx.md(f.d || '')}</div><p class="xsmall muted">${ctx.th('espace.srd')}</p>`, foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>` });
+    },
     'cb-edit': (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) editSheet(ctx, c); },
     'cb-hide': async (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) await toggleHidden(ctx, [c.id], !c.hidden); },
     'cb-hide-group': async (el, ctx) => {

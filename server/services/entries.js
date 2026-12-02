@@ -12,6 +12,88 @@ export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue'
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;
 const LINK_RE = /entry:([A-Za-z0-9]{12})/g;
+/** Types vers lesquels « @Nom » et « [[Nom]] » deviennent des liens (fiches de la base commune ou privées). */
+export const AUTOLINK_TYPES = ['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue'];
+
+/** Forme normalisée d'un titre : minuscules, sans accents ni ponctuation (même règle que le client). */
+export const normTitle = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[’'`«»"“”]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+const AT_BEFORE = /[\s([{"'«“‘,;:!?>]/u;
+const AT_WORDS = /^([\p{L}\p{N}][\p{L}\p{N}'’_-]*)((?:[ \t]+[\p{L}\p{N}][\p{L}\p{N}'’_-]*){0,5})/u;
+
+/**
+ * Liens automatiques à l'enregistrement d'un texte : « @Nom » (jusqu'à six mots) et « [[Nom]] » deviennent
+ * « [[entry:ID|Nom]] » quand UNE seule fiche lisible par l'auteur (types AUTOLINK_TYPES) porte exactement ce titre
+ * (comparaison sans accents ni casse). Ambigu ou inconnu : le texte reste tel quel. « @identifiant » d'un membre de la
+ * campagne reste une mention (notification). Rien n'est touché dans le code (`…`) ni dans les liens déjà posés.
+ * groupOnly : un texte publié au groupe ne pointe que vers des fiches publiées (pas de lien mort chez les autres).
+ */
+export function autoLink(ctx, actor, body, { selfId = null, groupOnly = false } = {}) {
+  const text = String(body ?? '');
+  if (!text || (!text.includes('@') && !text.includes('[['))) return text;
+  let index = null;
+  const lookup = (label) => {
+    if (!index) {
+      index = new Map();
+      const p = { ...sqlParams(actor), cid: actor.campaignId };
+      const rows = ctx.db.prepare(`SELECT e.id, e.title FROM entries e WHERE e.campaign_id = @cid AND e.type IN (${AUTOLINK_TYPES.map((x) => `'${x}'`).join(',')})${groupOnly ? " AND e.visibility = 'group'" : ''} AND ${entryReadableSql('e')}`).all(p);
+      for (const r of rows) {
+        if (r.id === selfId) continue;
+        const k = normTitle(r.title);
+        if (!k) continue;
+        if (!index.has(k)) index.set(k, []);
+        index.get(k).push(r.id);
+      }
+    }
+    const ids = index.get(normTitle(label));
+    return ids && ids.length === 1 ? ids[0] : null;
+  };
+  let members = null;
+  const isMember = (w) => {
+    if (!members) members = new Set(ctx.db.prepare('SELECT u.username FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.campaign_id = ?').all(actor.campaignId).map((r) => String(r.username).toLowerCase()));
+    return members.has(String(w).toLowerCase());
+  };
+  const clean = (s) => s.replace(/[[\]|\n]/g, '').trim();
+  const linkSeg = (seg) => {
+    // [[Nom]] (hors [[entry:…]])
+    const out = seg.replace(/\[\[(?!entry:)([^[\]|\n]{1,160})\]\]/g, (m, label) => {
+      const id = lookup(label);
+      return id ? `[[entry:${id}|${clean(label)}]]` : m;
+    });
+    // @Nom : le plus long groupe de mots (≤ 6) qui correspond exactement à un titre
+    let res = '';
+    let i = 0;
+    for (;;) {
+      const at = out.indexOf('@', i);
+      if (at < 0) { res += out.slice(i); break; }
+      const prev = at > 0 ? out[at - 1] : '';
+      const m = (!prev || AT_BEFORE.test(prev)) ? AT_WORDS.exec(out.slice(at + 1)) : null;
+      if (!m) { res += out.slice(i, at + 1); i = at + 1; continue; }
+      const words = [m[1], ...m[2].split(/[ \t]+/).filter(Boolean)];
+      let hit = null;
+      for (let n = words.length; n >= 1 && !hit; n--) {
+        if (n === 1 && isMember(words[0])) break; // @identifiant : mention d'un membre
+        const id = lookup(words.slice(0, n).join(' '));
+        if (id) {
+          // retrouve le passage exact (avec ses espaces d'origine)
+          const rest = out.slice(at + 1);
+          let end = 0;
+          for (let w = 0; w < n; w++) { const pos = rest.indexOf(words[w], end); end = pos + words[w].length; }
+          hit = { id, len: end, label: rest.slice(0, end) };
+        }
+      }
+      if (!hit) { res += out.slice(i, at + 1); i = at + 1; continue; }
+      res += out.slice(i, at) + `[[entry:${hit.id}|${clean(hit.label)}]]`;
+      i = at + 1 + hit.len;
+    }
+    return res;
+  };
+  // on ne touche ni au code en ligne, ni aux liens déjà posés, ni aux liens Markdown [texte](url)
+  const parts = text.split(/(`[^`\n]*`|\[\[entry:[^\]\n]*\]\]|\[[^\]\n]*\]\([^)\n]*\))/g);
+  const out = parts.map((seg, k) => (k % 2 ? seg : linkSeg(seg))).join('');
+  return out.length > MAX_BODY ? text : out;
+}
 
 /** Représentation publique d'une ligne d'entrée. */
 export function present(ctx, actor, row, { full = true } = {}) {
@@ -146,6 +228,7 @@ export function create(ctx, actor, input) {
   const t = now();
   const id = newId();
   const visibility = v.visibility || 'private';
+  if (v.body) v.body = autoLink(ctx, actor, v.body, { groupOnly: visibility === 'group' });
   if (visibility === 'gm' && actor.isGm && input.type !== 'question') { /* un MJ peut garder une note « MJ » partagée avec les autres MJ */ }
   const collab = v.collab ?? (visibility === 'group' && WIKI_TYPES.has(v.type) ? 1 : 0);
   ctx.db.transaction(() => {
@@ -172,6 +255,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   assertWriteEntry(ctx, actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
   const v = normalizeInput(ctx, actor, input, { creating: false, selfId: id });
+  if (v.body) v.body = autoLink(ctx, actor, v.body, { selfId: id, groupOnly: (v.visibility || row.visibility) === 'group' });
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');

@@ -63,3 +63,20 @@ test('passe de rappels : inscrits, organisateur et MJ, une seule fois par horair
   assert.equal(runReminders(srv.ctx, start2 - 22 * 3600e3), 3);
   await remy.patch('/api/me', { lang: 'fr' });
 });
+
+test('textes des rappels : push dans la langue de chacun, interface (cloche) en français et en anglais', async () => {
+  const { render } = await import('../../server/services/notifications.js');
+  assert.equal(render('expedition', { reminder: 'tomorrow', time: '19:00', title: 'La mine' }, 'fr').title, 'Expédition demain à 19:00');
+  assert.equal(render('expedition', { reminder: 'soon', time: '19:00', title: 'La mine' }, 'en').title, 'Setting off at 19:00: coming up soon');
+  assert.equal(render('expedition', { reminder: 'today', time: null }, 'en').title, 'Expedition today');
+  assert.equal(render('expedition', { title: 'La mine' }, 'fr').title, 'Expédition', 'notification ordinaire inchangée');
+  const { notifText } = await import('../../web/src/views/_soiree-logic.js');
+  const { default: sante } = await import('../../web/src/i18n/parts/sante.js');
+  for (const lang of ['fr', 'en']) {
+    const t = (k, v = {}) => String(sante[lang][k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
+    const a = notifText({ kind: 'expedition', payload: { reminder: 'tomorrow', time: '19:00', title: 'La mine' } }, t);
+    assert.match(a.title, lang === 'fr' ? /^Expédition demain à 19:00$/ : /^Expedition tomorrow at 19:00$/);
+    assert.equal(a.body, 'La mine');
+    assert.doesNotMatch(notifText({ kind: 'expedition', payload: { reminder: 'soon', title: 'x' } }, t).title, /\{time\}|sante\./);
+  }
+});

@@ -32,7 +32,8 @@ def open_as(b, user, w=1366, h=900, lang='fr', nosw=False):
     # nosw : sans service worker (sinon Playwright ne peut pas intercepter les requêtes, ex. Slack)
     ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, query='?e2e=1&nosw=1' if nosw else '')
     login(p, user)
-    p.wait_for_selector('.view-dashboard', timeout=10000)
+    # à sa première connexion, le MJ arrive sur l'écran du MJ (et non sur « Compose ton tableau de bord »)
+    p.wait_for_selector('.view-dashboard, .view-ecran-mj', timeout=10000)
     settle(p, 500)
     cid = p.evaluate("location.hash.split('/')[2]")
     ST['cid'] = cid
@@ -70,7 +71,7 @@ def click_ok(p, sel='[data-ok]'):
     settle(p, 400)
 
 
-PUBLISH_TITLES = ('Share with the group', 'Publier au groupe')
+PUBLISH_TITLES = ('Share with the group', 'Publier au groupe', 'Publier au groupe ?', 'Publish to the group?')
 
 
 def maybe_confirm(p):
@@ -356,6 +357,8 @@ def t_expedition(b):
     card = f'.mj-exp:has-text("{title}")'
     pr.wait_for_selector(card, timeout=8000)
     assert 'Proposée' in pr.inner_text(card)
+    # celui qui propose est inscrit d'office avec son personnage
+    assert 'Mass Baf' in pr.inner_text(f'{card} .mj-signups') and '1 / 4' in pr.inner_text(card), pr.inner_text(card)
     snap(pr, 'expeditions_remy_mobile')
 
     cj, pj, _ = open_as(b, 'julien')
@@ -367,7 +370,7 @@ def t_expedition(b):
         pj.select_option('dialog.sheet[open] #f-characterId', tob)
         click_ok(pj)
     pj.wait_for_selector(f'{card} .mj-signups:has-text("Tobin")', timeout=8000)
-    assert '1 / 4' in pj.inner_text(card)
+    assert '2 / 4' in pj.inner_text(card)
     snap(pj, 'expeditions_julien_desktop')
 
     cn, pn, _ = open_as(b, 'noah', lang='en', nosw=True)
@@ -403,7 +406,7 @@ def t_expedition(b):
     assert pn.locator(f'{card} a[download="grimoire.ics"]').count() == 1
     e = [x for x in api(pn, 'GET', f'/api/campaigns/{cid}/entries?type=expedition&full=1')['body']['items'] if x['title'] == title][0]
     assert e['data']['status'] == 'scheduled' and e['data']['gmApproved'] is True and e['data']['time'] == '19:30'
-    assert len(e['data']['signups']) == 1
+    assert len(e['data']['signups']) == 2
     ics = pn.evaluate(f"fetch('/api/campaigns/{cid}/export?format=ics&scope=readable').then((r) => r.text())")
     assert 'BEGIN:VEVENT' in ics and 'grottes' in ics, ics[:400]
     snap(pn, 'expeditions_noah_desktop')

@@ -10,7 +10,8 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/combats', user, actor, (req, res) => res.json({ items: combat.list(ctx, req.actor, req.query) }));
   router.post('/campaigns/:cid/combats', user, actor, (req, res) => res.status(201).json(combat.start(ctx, req.actor, req.body || {})));
   router.get('/campaigns/:cid/combats/:id', user, actor, (req, res) => res.json(combat.get(ctx, req.actor, req.params.id)));
-  router.post('/campaigns/:cid/combats/:id/ops', user, actor, (req, res) => res.json(combat.op(ctx, req.actor, req.params.id, req.body?.action, req.body?.args || {}, { ifVersion: req.get('if-match') ?? req.body?.ifVersion })));
+  // asynchrone : les états d'un personnage joueur passent par le moteur de règles (Express 5 transmet les rejets)
+  router.post('/campaigns/:cid/combats/:id/ops', user, actor, async (req, res) => res.json(await combat.op(ctx, req.actor, req.params.id, req.body?.action, req.body?.args || {}, { ifVersion: req.get('if-match') ?? req.body?.ifVersion })));
 
   // soirée de jeu
   router.get('/campaigns/:cid/sessions/live', user, actor, (req, res) => res.json({ items: sessions.live(ctx, req.actor) }));
@@ -20,6 +21,8 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.json({ items: sessions.feed(ctx, req.actor, req.params.id) }));
   router.post('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.status(201).json(sessions.post(ctx, req.actor, req.params.id, req.body || {})));
   router.post('/campaigns/:cid/sessions/:id/end', user, actor, (req, res) => res.json(sessions.end(ctx, req.actor, req.params.id, req.body || {})));
+  // bilan de la soirée (combats, dégâts subis visibles, butins de la session, documents révélés) pour le résumé sans IA
+  router.get('/campaigns/:cid/sessions/:id/digest', user, actor, (req, res) => res.json(sessions.digest(ctx, req.actor, req.params.id)));
 
   router.get('/campaigns/:cid/achievements', user, actor, (req, res) => res.json({ items: achievements.compute(ctx, req.actor, { lang: req.query.lang }) }));
   router.get('/campaigns/:cid/pantheon', user, actor, (req, res) => res.json({ items: achievements.pantheon(ctx, req.actor) }));

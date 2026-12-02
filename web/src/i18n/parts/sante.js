@@ -1,6 +1,12 @@
 /* Bilan de santé du serveur (Réglages → Administration) fuseau horaire de la campagne (Réglages → Campagne) et création de la première campagne (écran des campagnes). Les textes des points viennent du serveur, déjà dans la
    langue du compte ; ici seulement le cadre. Mêmes clés en français et en anglais. */
 const fr = {
+  'sante.remind.tomorrow': 'Expédition demain à {time}',
+  'sante.remind.tomorrow.noTime': 'Expédition demain',
+  'sante.remind.today': 'Expédition aujourd’hui à {time}',
+  'sante.remind.today.noTime': 'Expédition aujourd’hui',
+  'sante.remind.soon': 'Départ à {time} : c’est bientôt',
+  'sante.remind.soon.noTime': 'Départ bientôt',
   'camp.create': 'Créer une campagne',
   'camp.noneAdmin': 'Aucune campagne pour l’instant. Tu es administrateur : crée la première, tu en seras le MJ, puis invite les joueurs depuis Réglages → Campagne.',
   'sante.tz': 'Fuseau horaire de la campagne',
@@ -20,6 +26,12 @@ const fr = {
   'sante.sumErr': { one: '{n} problème à corriger', other: '{n} problèmes à corriger' },
 };
 const en = {
+  'sante.remind.tomorrow': 'Expedition tomorrow at {time}',
+  'sante.remind.tomorrow.noTime': 'Expedition tomorrow',
+  'sante.remind.today': 'Expedition today at {time}',
+  'sante.remind.today.noTime': 'Expedition today',
+  'sante.remind.soon': 'Setting off at {time}: coming up soon',
+  'sante.remind.soon.noTime': 'Setting off soon',
   'camp.create': 'Create a campaign',
   'camp.noneAdmin': 'No campaign yet. You are the administrator: create the first one (you will be its GM), then invite the players from Settings → Campaign.',
   'sante.tz': 'Campaign time zone',
