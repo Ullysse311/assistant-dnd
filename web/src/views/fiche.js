@@ -15,6 +15,7 @@ import {
 } from './_espace-flows.js';
 import { trackingMode, pips, sneakDice, critExpr } from './_espace-logic.js';
 import { initials } from '../core/util.js';
+import { knownTerm } from '../../../shared/i18n-terms.js';
 import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
@@ -128,7 +129,7 @@ function attacksCard(ctx, c, d) {
   const sa = sneakDice(d);
   const sneakOn = !!ctx.ui.sneak;
   const name = (w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn);
-  const rows = d.attacks.map((w, i) => `<li data-key="atk-${i}" class="esp-atk"><span class="esp-atk-n"><b>${ctx.esc(name(w))}</b><small class="muted">${ctx.esc([w.type, w.range, w.mastery].filter(Boolean).join(' · '))}</small></span>
+  const rows = d.attacks.map((w, i) => `<li data-key="atk-${i}" class="esp-atk"><span class="esp-atk-n"><b>${ctx.esc(name(w))}</b><small class="muted">${ctx.esc([knownList(ctx, w.type), w.range, known(ctx, w.mastery)].filter(Boolean).join(' · '))}</small></span>
       <span class="row nowrap"><button type="button" class="btn sm" data-a="f-atk" data-i="${i}" aria-label="${ctx.th('espace.atk.rollHit', { name: name(w), bonus: sign(w.hit - d.d20malus) })}">${ctx.icon('target')}<span>${sign(w.hit - d.d20malus)}</span></button>
       <button type="button" class="btn sm primary" data-a="f-dmg" data-i="${i}" aria-label="${ctx.th('espace.atk.rollDmg', { name: name(w), dmg: w.dmg })}">${ctx.icon('sword')}<span>${ctx.esc(w.dmg)}</span></button></span></li>`).join('');
   return `<section class="card esp-card" data-key="atks" aria-labelledby="atk-h"><div class="card-h"><h2 id="atk-h">${ctx.icon('sword')}${ctx.th('espace.atk.title')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="weapons" aria-label="${ctx.th('espace.atk.edit')}">${ctx.icon('edit')}</button>` : ''}</div>
@@ -178,14 +179,22 @@ function featuresCard(ctx, c, d) {
   return `<section class="card esp-card esp-feats" data-key="feats" aria-labelledby="ft-h"><div class="card-h"><h2 id="ft-h">${ctx.icon('book')}${ctx.th('espace.feat.title')}</h2></div>${body}<p class="xsmall muted esp-srd">${ctx.th('espace.srd')}</p></section>`;
 }
 
+/** Terme connu (alignement, historique, langue, propriété ou botte d'arme, type de dégâts) au format de la langue :
+    « Criminal (Criminel) » en français bilingue, « Criminal » en anglais ; texte libre inchangé. */
+const known = (ctx, v) => { const k = v ? knownTerm(v) : null; return k ? ctx.termText(k.en, k.fr) : String(v || ''); };
+const knownList = (ctx, v) => String(v || '').split(/\s*,\s*/).filter(Boolean).map((x) => known(ctx, x)).join(', ');
+
 function detailsCard(ctx, c, d) {
   const own = c.access === 'owner';
   const s = c.sheet;
+  // dons : nom anglais du SRD et VF 2024 (données de classes, déjà en cache pour la carte des aptitudes)
+  const srd = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 }).data;
+  const featName = (id) => { const f = (srd?.feats || []).find((x) => x.id === id || x.n?.toLowerCase() === String(id).toLowerCase()); return f ? ctx.termText(f.n, f.fr) : prettySlug(id); };
   const line = (label, v) => (v ? `<div><dt>${label}</dt><dd>${ctx.esc(v)}</dd></div>` : '');
   const tools = (d.tools || []).map((x) => `${ctx.lang === 'en' ? x.en : x.fr} ${sign(x.bonus)}`).join(', ');
   return `<section class="card esp-card" data-key="details" aria-labelledby="dt-h"><div class="card-h"><h2 id="dt-h">${ctx.icon('scroll')}${ctx.th('espace.details')}</h2>
     ${own ? `<span class="row nowrap"><button type="button" class="iconbtn sm" data-a="f-edit" data-s="identity" aria-label="${ctx.th('espace.edit.identity')}">${ctx.icon('edit')}</button><button type="button" class="iconbtn sm" data-a="f-edit" data-s="profs" aria-label="${ctx.th('espace.edit.profs')}">${ctx.icon('globe')}</button><button type="button" class="iconbtn sm" data-a="f-edit" data-s="notes" aria-label="${ctx.th('espace.edit.notes')}">${ctx.icon('note')}</button></span>` : ''}</div>
-    <dl class="esp-dl">${line(ctx.th('espace.background'), s.background)}${line(ctx.th('espace.alignment'), s.alignment)}${line(ctx.th('espace.languages'), (s.languages || []).join(', '))}${line(ctx.th('espace.tools'), tools)}${line(ctx.th('espace.feats'), (s.feats || []).map(prettySlug).join(', '))}${line(ctx.th('espace.player'), s.player)}</dl>
+    <dl class="esp-dl">${line(ctx.th('espace.background'), known(ctx, s.background))}${line(ctx.th('espace.alignment'), known(ctx, s.alignment))}${line(ctx.th('espace.languages'), (s.languages || []).map((x) => known(ctx, x)).join(', '))}${line(ctx.th('espace.tools'), tools)}${line(ctx.th('espace.feats'), (s.feats || []).map(featName).join(', '))}${line(ctx.th('espace.player'), s.player)}</dl>
     ${s.notes ? `<div class="prose esp-sheetnotes">${ctx.md(s.notes)}</div>` : ''}</section>`;
 }
 

@@ -1,6 +1,7 @@
 /* Module « Quoi de neuf » : les dernières lignes du fil d'activité et le nombre de nouveautés depuis ma dernière visite. */
 import * as W from '../views/_wiki.js';
 import { actItem, lastVisit } from '../views/activite.js';
+import { groupRepeats } from '../views/_wikilib.js';
 
 export default {
   id: 'activite',
@@ -21,6 +22,6 @@ export default {
     const badge = n ? `<p class="wk-wnew">${icon('star')} ${th('wiki.act.newSince', { n, when: ctx.fmtRel(since) })}</p>` : '';
     if (!items.length) return { tools, body: `<div class="empty"><p>${th('wiki.act.empty')}</p></div>` };
     const max = ctx.size === 's' ? 3 : ctx.size === 'l' ? 10 : 5;
-    return { tools, body: `${badge}<ul class="wk-actlist compact">${items.slice(0, max).map((a) => actItem(ctx, a, { compact: true })).join('')}</ul>` };
+    return { tools, body: `${badge}<ul class="wk-actlist compact">${groupRepeats(items).slice(0, max).map((a) => actItem(ctx, a, { compact: true })).join('')}</ul>` };
   },
 };

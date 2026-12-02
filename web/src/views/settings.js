@@ -114,7 +114,7 @@ function apparence(ctx) {
       ${themePicker({ value: p.theme || 'auto' })}`, 'a-theme')}
     ${sub(th('settings.textSize'), seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize'), 'a-text')}
     ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
-    ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Action rusée')}</span></p>`, 'a-terms') : ''}
+    ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}
     ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div>`, 'a-sounds')}
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
     ${ctx.cid ? sub(th('settings.tabs'), tabsBlock(ctx), 'a-tabs') : ''}`;
@@ -139,7 +139,7 @@ function confidentialite(ctx) {
         : `<p class="muted">${th('outils.share.none')}</p>`;
     }
   }
-  return `${sub(th('settings.notes'), `${seg(ctx, 'defaultVisibility', [['private', 'vis.private'], ['group', 'vis.group']], p.defaultVisibility === 'group' ? 'group' : 'private', 'settings.notes')}<p class="hint">${th('outils.visHint')}</p>`, 'c-vis')}
+  return `${sub(th('settings.notes'), `${seg(ctx, 'defaultVisibility', [['private', 'vis.private'], ['gm', 'liens.vis.gm'], ['group', 'vis.group']], ['gm', 'group'].includes(p.defaultVisibility) ? p.defaultVisibility : 'private', 'settings.notes')}<p class="hint">${th('outils.visHint')}</p>`, 'c-vis')}
     ${sub(th('outils.share.title'), `<p class="hint">${th('outils.share.hint')}</p>${chars}`, 'c-chars')}
     ${sub(th('outils.dice.title'), check(ctx, 'diceStats', p.diceStats === true, t('outils.dice.on'), t('outils.dice.hint')), 'c-dice')}
     ${sub(th('outils.rp.title'), check(ctx, 'aiRpLines', p.aiRpLines === true, t('outils.rp.on'), t('outils.rp.hint')), 'c-rp')}`;

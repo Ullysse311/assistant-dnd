@@ -1,5 +1,6 @@
 /* Module « PNJ récents » : les personnages non joueurs publiés ou complétés dernièrement dans la base commune. */
 import * as W from '../views/_wiki.js';
+import { attitudeLabel } from '../views/wiki.js';
 
 export default {
   id: 'pnj',
@@ -21,7 +22,7 @@ export default {
       tools,
       body: `<ul class="list wk-wlist">${list.map((e) => {
         const d = e.data || {};
-        const sub = [d.role, d.alive === false ? ctx.t('wiki.f.dead') : d.attitude].filter(Boolean).join(' · ') || e.excerpt || '';
+        const sub = [d.role, d.alive === false ? ctx.t('wiki.f.dead') : d.attitude ? attitudeLabel(ctx, d.attitude) : ''].filter(Boolean).join(' · ') || e.excerpt || '';
         return `<li data-key="${esc(e.id)}"><a class="li-link wk-wl" href="${esc(W.entryHref(ctx, e.id))}">${W.portraitHtml(ctx, e, 'sm')}<span class="grow"><span class="t">${esc(e.title)}</span><span class="s">${esc(sub)}</span></span></a><span class="small muted wk-wtime">${esc(ctx.fmtRel(e.updatedAt))}</span></li>`;
       }).join('')}</ul>`,
     };

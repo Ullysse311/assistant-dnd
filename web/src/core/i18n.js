@@ -3,8 +3,8 @@
      remplacé ; une valeur { one, other } est un pluriel choisi avec vars.n (Intl.PluralRules). Renvoie du TEXTE ;
      dans du HTML, utiliser th() (résultat échappé).
    - term(en, fr) : terme de jeu (règles, sorts, états, classes…). Interface en anglais : l'anglais seul.
-     Interface en français : selon la préférence termsStyle — 'bilingual' (défaut) « <b>Cunning Action</b> (Action rusée) »,
-     'french' « Action rusée », 'english' « Cunning Action ». Renvoie du HTML échappé ; termText() la version texte.
+     Interface en français : selon la préférence termsStyle — 'bilingual' (défaut) « <b>Cunning Action</b> (Ruse) »,
+     'french' « Ruse », 'english' « Cunning Action ». Renvoie du HTML échappé ; termText() la version texte.
      srdTerm(obj) pour une donnée SRD ({ n | name | en, fr }).
    - fmtDate / fmtNum / fmtRel : formats fr-FR ou en-GB. setLang() met à jour <html lang> et redessine. */
 import { esc } from './util.js';
@@ -106,7 +106,7 @@ export function term(en, fr, { bold = true } = {}) {
   if (b == null) return `<span class="term" lang="${a === String(fr ?? '').trim() ? 'fr' : 'en'}">${esc(a)}</span>`;
   return `<span class="term"><${bold ? 'b' : 'span'} lang="en">${esc(a)}</${bold ? 'b' : 'span'}> <span class="term-fr" lang="fr">(${esc(b)})</span></span>`;
 }
-/** Terme de jeu en texte (titres, attributs, toasts) : « Cunning Action (Action rusée) ». */
+/** Terme de jeu en texte (titres, attributs, toasts) : « Cunning Action (Ruse) ». */
 export function termText(en, fr) { const [a, b] = termParts(en, fr); return b == null ? a : `${a} (${b})`; }
 /** Terme d'une donnée SRD (anglais d'origine + champ fr). */
 export const srdTerm = (o, opts) => term(o?.n ?? o?.name ?? o?.en, o?.fr, opts);

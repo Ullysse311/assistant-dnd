@@ -17,7 +17,7 @@ function sheetInfo(ctx) {
   try { const d = derive(c.sheet); return { luck: !!d.luck, init: d.init, name: c.name, id: c.id }; } catch (e) { return null; }
 }
 const modeOf = (ctx) => (MODES.includes(ctx.ui.mode) ? ctx.ui.mode : 'normal');
-const visOf = (ctx) => (S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private');
+const visOf = (ctx) => (S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : S.VIS.includes(ctx.prefs.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private');
 const luckOn = (ctx, info) => !!info?.luck && ctx.ui.luck !== false && ctx.prefs?.soireeLuck !== false;
 const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
 

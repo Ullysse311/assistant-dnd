@@ -64,7 +64,7 @@ Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdo
 | POST | `…/entries/:id/vote` | `{ value: -1|0|1 }` → `{ up, down, mine }` |
 | POST | `…/entries/:id/resolve` | MJ : classe une question « Au MJ » `{ resolved, answer? }` (notifie le joueur) |
 
-Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des liens et rétroliens) ; `@identifiant` notifie la personne si elle peut lire l'entrée.
+Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des liens et rétroliens) ; `@identifiant` notifie la personne si elle peut lire l'entrée. Le serveur transforme aussi `@Nom` (jusqu'à 6 mots) et `[[Nom]]` en `[[entry:ID|Nom]]`, à la création et à la modification, quand **une seule** fiche lisible par l'auteur porte ce titre (types `npc, place, faction, item, quest, creature, clue` ; accents et casse ignorés) ; un texte publié au groupe ne pointe que vers des fiches publiées. Sinon le texte reste tel quel ; le code, les adresses e-mail et les liens existants ne sont pas touchés.
 
 ### Conventions de `data` par type (le serveur stocke librement ; respecter ces clés)
 
