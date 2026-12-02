@@ -23,7 +23,7 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | GET / DELETE | `/me/connector`, `/me/connector/:clientId` | | URL MCP et applications Claude reliées |
 | GET | `/health` | | `{ ok, version }` |
 
-`user.prefs` (libre, conseillé) : `theme` (`auto` ou id), `themeFollowsCharacter` (bool), `textSize` (`s|m|l|xl`), `density` (`compact|comfy`), `sounds`, `dictation`, `push` (bool), `pushKinds` ({kind: bool}), `defaultVisibility` (`private|group`), `aiRpLines` (bool, défaut false), `tabs` (liste ordonnée d'onglets).
+`user.prefs` (libre, conseillé) : `theme` (`auto` ou id), `themeFollowsCharacter` (bool), `textSize` (`s|m|l|xl`), `density` (`compact|comfy`), `sounds`, `dictation`, `push` (bool), `pushKinds` ({kind: bool}), `defaultVisibility` (`private|group`), `aiRpLines` (bool, défaut false), `vibrate` (bool : vibration pour « à toi » et les gestes du MJ), `tabs` (liste ordonnée d'onglets).
 
 ## Campagnes et membres
 
@@ -40,7 +40,7 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | GET / PATCH / PUT | `/campaigns/:cid/prefs` | mes réglages pour cette campagne (tableau de bord, thème…) ; PATCH fusionne, PUT remplace |
 | GET | `/campaigns/:cid/activity?limit&before` | fil d'activité filtré par mes droits : `[{ id, verb, actorName, entryId, entryType, entryTitle, characterId, characterName, detail, createdAt }]` |
 
-`settings` de campagne (libre, conseillé) : `lang` du contenu partagé, `tithe` (0.1), `guildName`, `calendar` (calendrier en jeu), `slackChannelName`.
+`settings` de campagne (libre, conseillé) : `lang` du contenu partagé, `tithe` (0.1), `guildName`, `calendar` (calendrier en jeu), `slackChannelName`, `timezone` (fuseau IANA, défaut `Europe/Paris` : heures des expéditions, rappels, export ICS).
 
 ## Entrées (tout ce qui s'écrit : notes, wiki, quêtes, butin…)
 
@@ -75,7 +75,7 @@ Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des lie
 - `creature` : `srd: { kind:'monstre', id }`, `status` (rencontré, vaincu), `count`. **Jamais de statistiques pour les joueurs.**
 - `session` : `status: planned|live|ended`, `number`, `date` (AAAA-MM-JJ), `time` (HH:MM), `startedAt`, `endedAt`, `gameDate`, `present: userId[]`, `characters: characterId[]`, `recap` (résumé validé), `slackPostedAt`.
 - `event` (ligne du fil de session) : `kind: note|loot|kill|quote|clue|npc|place|death|level|rest|other`, `at`.
-- `loot` : `coins: {pp,gp,ep,sp,cp}`, `items: [{ name, value (po), qty, carrier: characterId|userId|'guild', magic: bool, attuned: characterId, keep: bool }]`, `participants: userId[]`, `tithe: 0.1`, `split: {...}` (voir `shared/loot.js`), `settled: bool`, `sessionId`.
+- `loot` : `coins: {pp,gp,ep,sp,cp}`, `items: [{ name, value (po), qty, carrier: characterId|userId|'guild', magic: bool, attuned: characterId, keep: bool }]`, `participants: userId[]`, `tithe: 0.1`, `split: {...}` (voir `shared/loot.js`), `settled: bool`, `sessionId`, `fromEvent` (ligne du fil d'où le butin a été pré-rempli).
 - `debt` : `from: userId`, `to: userId`, `cp: int`, `reason`, `settled: bool`.
 - `stash` (inventaire de groupe) : `items: [{ id, name, qty, note, holder }]`.
 - `collection` : `fields: string[]`, `icon` ; `collection_item` (enfant via `parentId`) : valeurs des champs.
@@ -113,21 +113,22 @@ Vue d'un personnage : `{ id, name, ownerId, ownerName, status, theme, portrait, 
 | POST | `…/sessions/:id/join` · `/leave` | présence `{ characterId? }` |
 | GET / POST | `…/sessions/:id/feed` | fil commun : POST `{ body, kind?, visibility? (group par défaut) }` |
 | POST | `…/sessions/:id/end` | `{ summary? }` (présents ou MJ) |
+| GET | `…/sessions/:id/digest` | matière du résumé sans IA, dans la langue du contenu de la campagne et selon les droits du lecteur : combats (monstres vaincus, dégâts visibles), butins publiés, documents révélés |
 | GET | `/campaigns/:cid/combat` | `{ current }` (combat actif ou null) |
 | POST | `/campaigns/:cid/combats` | `{ name?, combatants: [{ kind: pc|npc|ally|lair, characterId?, name, init, hp, ac, hidden, showHp, srd }] }` |
-| POST | `/campaigns/:cid/combats/:id/ops` | `{ action, args, ifVersion? }` : `join {characterId, init}`, `add {combatants}`, `setInit {id, init}`, `update {id, name?, hp?, damage?, ac?, hidden?, showHp?, note?}`, `conditions {id, conditions}`, `remove {id}`, `next`, `prev`, `end`, `reopen` |
+| POST | `/campaigns/:cid/combats/:id/ops` | `{ action, args, ifVersion? }` : `join {characterId, init}`, `add {combatants}`, `setInit {id, init}`, `update {id, name?, hp?, damage?, ac?, hidden?, showHp?, note?}`, `conditions {id, conditions, exhaustion?}`, `remove {id}`, `next`, `prev`, `end`, `reopen` |
 | POST / GET | `/campaigns/:cid/dice` | `{ expr, label?, visibility?: private|gm|group, characterId?, adv?, dis?, luck?, crit? }` ; GET `?mine=1&limit=` ; `GET …/dice/stats` (avec consentement) |
 | GET | `/campaigns/:cid/search?q=&types=&srd=0` | `{ entries, characters, srd }` |
 | GET | `/srd/search?q=&kind=` · `/srd/:kind/:id` | compendium SRD 5.2.1 (CC-BY-4.0) |
 
-Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, characterId, ownerId, conditions, hidden, hp?, hpState?, ac? }], log, canDrive, version }`. Le meneur (MJ ou lanceur) voit les combattants cachés et les PV des monstres.
+Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, characterId, ownerId, conditions, hidden, hp?, hpState?, ac? }], log, canDrive, version }`. Le meneur (MJ ou lanceur) voit les combattants cachés et les PV des monstres. Un personnage joueur n'a qu'une vérité : ses PV, ses états et son épuisement (`exhaustion`) sont ceux de sa fiche ; `conditions` sur un PJ passe par le moteur de règles de sa fiche (annulable) et n'est permis qu'à son joueur (sinon 403, code `pc_owner_only`, message traduit).
 
 ## Notifications, temps réel, fichiers, IA, exports
 
 | Méthode | Route | Notes |
 | --- | --- | --- |
 | GET | `/campaigns/:cid/events` | **SSE** : `event: hello`, `event: change` `{kind: entry|character|combat|member|campaign|dice|notification, id, action, type?, notification?}`, `event: ping` |
-| GET | `/notifications?campaign=&unread=1` | `{ items, unread }` ; types : `your_turn, revealed, gm_answer, comment, mention, session, expedition` |
+| GET | `/notifications?campaign=&unread=1` | `{ items, unread }` ; types : `your_turn, revealed, gm_answer` (`payload.answer` : début de la réponse), `comment, mention, session, expedition` (rappels : `payload.reminder` = `tomorrow|today|soon`, `payload.time`) ; `on_deck` (« tu es le prochain ») arrive seulement en temps réel, sans cloche ni push |
 | POST | `/notifications/read` | `{ ids: [...] | 'all' }` |
 | POST | `/push/subscribe` · `/push/unsubscribe` | abonnement Web Push (`features.vapidPublicKey`) |
 | POST | `/campaigns/:cid/assets` | multipart `file` (+ `visibility`, `name`) ; PNG, JPEG, WebP, GIF, AVIF, PDF ; ≤ 8 Mo → `{ id, url, mime, size }` |
