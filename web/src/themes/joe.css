@@ -8,7 +8,7 @@
   --ink: #f3edff; --muted: #c8bbe4; --line: #40305f;
   --bg-ink: #f3edff; --bg-muted: #c8bbe4;
   --brand: #bb8fff; --brand-ink: #1a0f2e; --accent: #4fe0c8;
-  --ok: #7fe3b6; --warn: #ffd479; --bad: #ff97ab; --on-solid: #1a0f2e;
+  --good: #7fe3b6; --ok: #7fe3b6; --warn: #ffd479; --bad: #ff97ab; --on-solid: #1a0f2e;
   --chip: #2e2148; --chip-ink: #efe6ff;
   --font-title: "Syne", "Montserrat", system-ui, sans-serif; --title-weight: 800;
   --font-body: "Lexend", "Poppins", system-ui, sans-serif; --body-size: 15px;

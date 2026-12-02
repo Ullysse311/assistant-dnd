@@ -8,7 +8,7 @@
   --ink: #f3ebe1; --muted: #c9baa8; --line: #4d4540;
   --bg-ink: #f3ebe1; --bg-muted: #c9baa8;
   --brand: #e8742a; --brand-ink: #1b0f07; --accent: #ffb066;
-  --ok: #9cc777; --warn: #f0b54a; --bad: #ff8a7a; --on-solid: #1b0f07;
+  --good: #9cc777; --ok: #9cc777; --warn: #f0b54a; --bad: #ff8a7a; --on-solid: #1b0f07;
   --chip: #3b3531; --chip-ink: #f3ebe1;
   --font-title: "Metamorphous", "Cinzel", Georgia, serif; --title-weight: 400;
   --font-body: "Alegreya Sans", "Fira Sans", system-ui, sans-serif; --body-size: 16px;

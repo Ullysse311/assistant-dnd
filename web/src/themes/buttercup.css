@@ -8,7 +8,7 @@
   --ink: #3a1030; --muted: #6c3a5e; --line: #f2bfd6;
   --bg-ink: #3a1030; --bg-muted: #6c3a5e;
   --brand: #c2185b; --brand-ink: #ffffff; --accent: #f2b705;
-  --ok: #2e7d4f; --warn: #7a5200; --bad: #b3261e; --on-solid: #ffffff;
+  --good: #2e7d4f; --ok: #276b43; --warn: #7a5200; --bad: #b3261e; --on-solid: #ffffff;
   --chip: #fff4d6; --chip-ink: #6b4a00;
   --font-title: "Pacifico", "Comic Relief", cursive; --title-weight: 400;
   --font-body: "Quicksand", "Poppins", system-ui, sans-serif; --body-size: 15px;

@@ -8,7 +8,7 @@
   --ink: #2b1d12; --muted: #5c4632; --line: #cdb68a;
   --bg-ink: #2b1d12; --bg-muted: #5c4632;
   --brand: #8c1c13; --brand-ink: #fff8ec; --accent: #c9a24a;
-  --ok: #3d6a28; --warn: #7f5300; --bad: #a3241a; --on-solid: #ffffff;
+  --good: #3d6a28; --ok: #3d6a28; --warn: #7f5300; --bad: #a3241a; --on-solid: #ffffff;
   --chip: #efe1c2; --chip-ink: #3b2a1a;
   --font-title: "Cinzel", "Trajan Pro", Georgia, serif; --title-weight: 700;
   --font-body: "EB Garamond", Garamond, "Cardo", Georgia, serif; --body-size: 16px;

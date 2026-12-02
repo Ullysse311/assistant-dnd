@@ -1,0 +1,28 @@
+/* John (personnage) : clerc de Mielikki, déesse des forêts. Vert forêt profond, argent, lumière de clairière ;
+   cartes claires comme une clairière au milieu des sous-bois, coins en forme de feuille, ton serein.
+   Même jeu de variables que les thèmes de la planche Claude Design. */
+.theme-john {
+  color-scheme: light;
+  --bg: #13291f;
+  --texture: radial-gradient(ellipse at 50% -10%, rgba(246,242,200,.30), transparent 55%), radial-gradient(circle at 12% 70%, rgba(120,170,120,.16), transparent 40%), radial-gradient(circle at 88% 85%, rgba(192,200,194,.12), transparent 38%), radial-gradient(circle, rgba(220,235,210,.05) 1px, transparent 1.6px) 0 0 / 16px 16px, #13291f;
+  --surface: #f5f7f1; --surface2: #e8eee2;
+  --ink: #172a20; --muted: #46594d; --line: #b9c7b6;
+  --bg-ink: #eef3ea; --bg-muted: #c4d3c2;
+  --brand: #2e6b4a; --brand-ink: #ffffff; --accent: #c0c8c2;
+  --ok: #276b45; --warn: #765000; --bad: #a8322a; --on-solid: #ffffff;
+  --chip: #e3ecdf; --chip-ink: #20432f;
+  --font-title: "Fondamento", "Cormorant Garamond", Georgia, serif; --title-weight: 400;
+  --font-body: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; --body-size: 16px;
+  --radius: 18px 4px;
+  --shadow: 0 1px 0 #c9d6c6, 0 10px 24px rgba(10,35,20,.28);
+  --border: 1px solid #b9c7b6;
+  --header-bg: linear-gradient(180deg, #1f4a35, #143224); --header-ink: #eef3ea;
+  --header-edge: linear-gradient(90deg, transparent, #d9e4d0 25%, #f6f2c8 50%, #d9e4d0 75%, transparent);
+  --emblem-bg: #eef3ea; --motif-color: #2e6b4a;
+  --tab-bg: #143224; --tab-ink: #cfdccd; --tab-on: #e9f1c9;
+  --nav-bg: #e8eee2; --nav-ink: #172a20;
+  --priv-border: 2px dashed #7d8f86; --priv-bg: #f0f3f4;
+  --portrait-radius: 50% 4px 50% 4px;
+  --focus: #2e6b4a; --focus-halo: #e9f1c9; --chrome: #1f4a35;
+  --edge-h: 3px;
+}

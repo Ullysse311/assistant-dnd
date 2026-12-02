@@ -76,6 +76,9 @@ const E = {
   oeil: '<path d="M4 24c6-9 13-13 20-13s14 4 20 13c-6 9-13 13-20 13S10 33 4 24z"/><circle cx="24" cy="24" r="6"/><path d="M24 22v4"/><path d="M8 8l6 5M40 8l-6 5"/>',
   spirale: '<path d="M24 22c0-3 4-3 4 0 0 5-8 5-8 0 0-8 12-8 12 0 0 11-16 11-16 0 0-14 20-14 20 0"/><path d="M9 41c4-2 6-6 6-10"/><path d="M39 41c-4-2-6-6-6-10"/><path d="M24 45c0-3 1-5 3-7"/>',
   fleur: '<circle cx="20" cy="15" r="6"/><circle cx="29" cy="22" r="6"/><circle cx="26" cy="33" r="6"/><circle cx="14" cy="33" r="6"/><circle cx="11" cy="22" r="6"/><circle cx="20" cy="25" r="3.5"/><path d="M40 4l1.6 4.4L46 10l-4.4 1.6L40 16l-1.6-4.4L34 10l4.4-1.6z"/>',
+  // créations originales pour John (feuille dont la nervure est une corne torsadée) et l'antre du MJ (bougie)
+  feuille: '<path d="M24 44C14 38 9 29 11 18c1-6 6-11 13-14 7 3 12 8 13 14 2 11-3 20-13 26z"/><path d="M24 41V10"/><path d="M20.5 33.5l7-2.5M20.5 26.5l7-2.5M20.5 19.5l7-2.5"/><path d="M40 4l1.2 3 3 1.2-3 1.2L40 12.4l-1.2-3-3-1.2 3-1.2z"/>',
+  bougie: '<path d="M24 5c3.5 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 1.5-5 5-9z"/><path d="M24 19v4"/><path d="M17 23h14v17H17z"/><path d="M17 27c2.5 0 2.5 4 5 4s1.5-4 4-4 2 3 5 3"/><path d="M11 40h26l-2 4H13z"/><path d="M12 11l-3-2M36 11l3-2M10 18H7M38 18h3"/>',
 };
 export const MOTIFS = Object.keys(E);
 

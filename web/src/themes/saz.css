@@ -8,7 +8,7 @@
   --ink: #1e291b; --muted: #4a5843; --line: #b8c4a0;
   --bg-ink: #1e291b; --bg-muted: #4a5843;
   --brand: #3d6a31; --brand-ink: #ffffff; --accent: #8a5a2b;
-  --ok: #3d6a31; --warn: #765000; --bad: #a83224; --on-solid: #ffffff;
+  --good: #3d6a31; --ok: #3d6a31; --warn: #765000; --bad: #a83224; --on-solid: #ffffff;
   --chip: #efe6d6; --chip-ink: #5b3d1c;
   --font-title: "Alegreya SC", Georgia, serif; --title-weight: 700;
   --font-body: "Alegreya Sans", "Fira Sans", system-ui, sans-serif; --body-size: 16px;

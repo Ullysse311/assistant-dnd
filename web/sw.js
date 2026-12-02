@@ -1,0 +1,67 @@
+/* Service worker du Grimoire de la Guilde.
+   - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes) : mise en cache à l'installation,
+     servie depuis le cache puis rafraîchie en arrière-plan.
+   - Données SRD (data/*.json) : cache d'abord, rafraîchies en arrière-plan.
+   - Requêtes vers d'autres origines (polices Google) : laissées au navigateur (cache HTTP), pour ne pas dépendre
+     de la politique de sécurité (CSP connect-src) du service worker.
+   - /api : toujours le réseau ; JAMAIS de mise en cache des réponses (elles sont authentifiées).
+     Sans réseau, une requête /api reçoit 503 { error: { code: 'offline' } } (le client met alors l'écriture en file).
+   La version vient de l'URL d'enregistrement (sw.js?v=<empreinte du build>). */
+const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
+const SHELL = `gdg-shell-${VERSION}`;
+const DATA = 'gdg-data-v1';
+const SHELL_FILES = ['./', 'index.html', 'dist/app.js', 'dist/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    await cache.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'reload' })));
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keep = new Set([SHELL, DATA]);
+    for (const k of await caches.keys()) if (k.startsWith('gdg-') && !keep.has(k)) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => { if (event.data === 'skipWaiting') self.skipWaiting(); });
+
+const offline = () => new Response(JSON.stringify({ error: { code: 'offline', message: 'Hors ligne.' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+/** Cache d'abord, réseau en arrière-plan (stale-while-revalidate). */
+async function swr(cacheName, request, event) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(request, { ignoreSearch: cacheName === SHELL });
+  const net = fetch(request).then((res) => { if (res.ok || res.type === 'opaque') cache.put(request, res.clone()); return res; }).catch(() => null);
+  if (hit) { event.waitUntil(net); return hit; }
+  return (await net) || new Response('', { status: 504 });
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') {
+    // écritures vers /api : réseau seulement, réponse « hors ligne » normalisée si le réseau manque
+    if (new URL(req.url).pathname.startsWith('/api/')) event.respondWith(fetch(req).catch(offline));
+    return;
+  }
+  const url = new URL(req.url);
+  if (url.origin === self.location.origin) {
+    if (url.pathname.startsWith('/api/')) {
+      // flux temps réel : on ne s'en mêle pas
+      if (req.headers.get('accept')?.includes('text/event-stream')) return;
+      event.respondWith(fetch(req).catch(offline));
+      return;
+    }
+    if (url.pathname.startsWith('/mcp') || url.pathname.startsWith('/.well-known') || ['/authorize', '/token', '/register', '/revoke'].includes(url.pathname)) return;
+    if (req.mode === 'navigate') {
+      // réseau d'abord pour la page (nouvelle version tout de suite), repli sur la coquille en cache
+      event.respondWith(fetch(req).catch(async () => (await caches.match('index.html', { ignoreSearch: true })) || (await caches.match('./')) || offline()));
+      return;
+    }
+    if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(swr(DATA, req, event)); return; }
+    if (/\/(dist|icons)\/|manifest\.webmanifest$/.test(url.pathname)) event.respondWith(swr(SHELL, req, event));
+  }
+});

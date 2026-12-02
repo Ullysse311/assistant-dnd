@@ -8,7 +8,7 @@
   --ink: #2b2016; --muted: #5c4934; --line: #e2cba6;
   --bg-ink: #2b2016; --bg-muted: #5c4934;
   --brand: #b0441b; --brand-ink: #ffffff; --accent: #4d7a3a;
-  --ok: #3f7a35; --warn: #7a4f00; --bad: #a3261a; --on-solid: #ffffff;
+  --good: #3f7a35; --ok: #356a2c; --warn: #7a4f00; --bad: #a3261a; --on-solid: #ffffff;
   --chip: #eef3e6; --chip-ink: #2f4d24;
   --font-title: "Shojumaru", "Archivo Black", Impact, sans-serif; --title-weight: 400;
   --font-body: "Nunito", "Quicksand", system-ui, sans-serif; --body-size: 15px;

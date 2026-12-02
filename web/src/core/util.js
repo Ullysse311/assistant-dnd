@@ -35,10 +35,12 @@ export function deepEqual(a, b) {
   for (const k of ka) if (!deepEqual(a[k], b[k])) return false;
   return true;
 }
+/** Appel différé ; d.cancel() l'annule, d.flush() l'exécute tout de suite s'il est en attente. */
 export function debounce(fn, ms) {
-  let t;
-  const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
-  d.cancel = () => clearTimeout(t);
+  let t = null, last = null;
+  const d = (...a) => { last = a; clearTimeout(t); t = setTimeout(() => { t = null; fn(...a); }, ms); };
+  d.cancel = () => { clearTimeout(t); t = null; };
+  d.flush = () => { if (t !== null) { clearTimeout(t); t = null; fn(...last); } };
   return d;
 }
 /** Entier aléatoire uniforme dans [1, n] (crypto si disponible). */
@@ -72,38 +74,12 @@ export const ls = {
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* stockage indisponible */ } },
 };
 
-/** Lanceur de dés : « 2d6+3 », « d20 », « 1d8+1d6-1 ». Renvoie null si l'expression est invalide. */
-export function rollExpr(expr, rnd = rand) {
-  const src = String(expr || '').toLowerCase().replace(/\s+/g, '').replace(/−/g, '-');
-  if (!src || src.length > 60 || !/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(src)) return null;
-  const terms = src.match(/[+-]?(\d*d\d+|\d+)/g) || [];
-  let total = 0; const parts = []; let nat = null; let dice = 0;
-  for (const t of terms) {
-    const s = t[0] === '-' ? -1 : 1;
-    const body = t.replace(/^[+-]/, '');
-    const m = /^(\d*)d(\d+)$/.exec(body);
-    if (m) {
-      const n = Math.min(Number(m[1] || 1), 50), f = Number(m[2]);
-      if (!n || !f || f > 1000) return null;
-      const rolls = Array.from({ length: n }, () => rnd(f));
-      dice += n;
-      if (f === 20 && n === 1 && nat === null) nat = rolls[0];
-      total += s * rolls.reduce((a, b) => a + b, 0);
-      parts.push(`${s < 0 ? '−' : parts.length ? '+' : ''}${n}d${f} [${rolls.join(', ')}]`);
-    } else {
-      total += s * Number(body);
-      parts.push(`${s < 0 ? '−' : '+'}${body}`);
-    }
-  }
-  if (!dice) return null;
-  return { expr: src, total, detail: parts.join(' '), nat };
-}
-
 /**
  * Mini-Markdown sûr : on échappe d'abord, puis titres (### ou ####), gras, italique, code, listes
- * (puces et numérotées), liens http(s) ou internes (#/…) et paragraphes. Aucun HTML brut n'est accepté.
+ * (puces et numérotées), liens http(s) ou internes (#/…), liens d'entrée [[entry:ID|libellé]] et paragraphes.
+ * Aucun HTML brut n'est accepté. o : { entryHref(id) → URL, linkLabel (libellé d'un [[entry:ID]] sans libellé) }
  */
-export function md(text) {
+export function md(text, o = {}) {
   const lines = esc(text || '').split('\n');
   const out = [];
   let list = null; let kind = '';
@@ -112,6 +88,7 @@ export function md(text) {
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])_(\S(?:.*?\S)?)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
     .replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
+    .replace(/\[\[entry:([A-Za-z0-9_-]{4,40})(?:\|([^\]]+))?\]\]/g, (m, id, label) => (o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${label || esc(o.linkLabel || '↗')}</a>` : (label || '')))
     .replace(/\[([^\]]+)\]\(((?:https?:\/\/|#\/)[^\s)]+)\)/g, (m, label, url) => `<a href="${url}"${url[0] === '#' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`);
   const flush = () => { if (list) { out.push(`<${kind}>${list.join('')}</${kind}>`); list = null; } };
   for (const raw of lines) {

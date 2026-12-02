@@ -8,7 +8,7 @@
   --ink: #f0e7db; --muted: #c2b19b; --line: #3e342c;
   --bg-ink: #f0e7db; --bg-muted: #c2b19b;
   --brand: #c9a24a; --brand-ink: #1a1206; --accent: #f3dfb3;
-  --ok: #9cc98f; --warn: #e8b44a; --bad: #ff8a80; --on-solid: #1a1206;
+  --good: #9cc98f; --ok: #9cc98f; --warn: #e8b44a; --bad: #ff8a80; --on-solid: #1a1206;
   --chip: #2c241f; --chip-ink: #efe3cf;
   --font-title: "IM Fell English SC", Georgia, serif; --title-weight: 400;
   --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif; --body-size: 15px;

@@ -8,7 +8,7 @@
   --ink: #1f2b36; --muted: #4a5764; --line: #b9a67c;
   --bg-ink: #1f2b36; --bg-muted: #4a5764;
   --brand: #1f4e79; --brand-ink: #ffffff; --accent: #9b2c1d;
-  --ok: #2d6a4f; --warn: #7a4f00; --bad: #9b2c1d; --on-solid: #ffffff;
+  --good: #2d6a4f; --ok: #2d6a4f; --warn: #7a4f00; --bad: #9b2c1d; --on-solid: #ffffff;
   --chip: #e3e9ef; --chip-ink: #1f3550;
   --font-title: "Marcellus SC", "Marcellus", Georgia, serif; --title-weight: 400;
   --font-body: "Spectral", "Lora", Georgia, serif; --body-size: 15px;

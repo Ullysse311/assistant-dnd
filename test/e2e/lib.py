@@ -1,0 +1,161 @@
+# -*- coding: utf-8 -*-
+"""Outils communs des tests de bout en bout du client web (Playwright Python + Chrome).
+
+Un scénario est un fichier test/e2e/scenarios/<nom>.py qui importe ce module et décore ses fonctions :
+
+    from lib import test, new_page, login, shot, no_overflow, assert_clean
+
+    @test('dés : lancer un d20')
+    def _(b):
+        ctx, p = new_page(b)          # ?mock=1 (faux serveur) par défaut ; real=True pour le vrai serveur
+        login(p)
+        ...
+        assert_clean(p)               # aucune erreur dans la console
+        ctx.close()
+
+run.py lance l'assemblage, un serveur statique local (et, avec --real, le vrai serveur), puis les scénarios.
+"""
+import json, os, re, time, traceback
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+SHOTS = os.path.join(os.path.dirname(__file__), 'shots')
+os.makedirs(SHOTS, exist_ok=True)
+CHROME = '/usr/bin/google-chrome'
+PASSWORD = 'grimoire-demo'
+# 18 thèmes : 14 de la planche Claude Design, John, l'antre du MJ, clair et sombre
+THEMES = ['clair', 'sombre', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj', 'taverne', 'atelier-lefty', 'mimique',
+          'tobin', 'mass-baf', 'aldwyn', 'saz', 'alyiosha', 'joe', 'buttercup', 'john']
+
+CFG = {'base': None, 'real': None, 'filter': '', 'verbose': False}
+TESTS = []
+RESULTS = []
+
+
+def test(name, real=False):
+    """Déclare un test. real=True : ne tourne que si le vrai serveur est lancé (run.py --real)."""
+    def deco(fn):
+        TESTS.append({'name': name, 'fn': fn, 'real': real})
+        return fn
+    return deco
+
+
+def run_all(browser):
+    for t in TESTS:
+        if CFG['filter'] and CFG['filter'] not in t['name']:
+            continue
+        if t['real'] and not CFG['real']:
+            RESULTS.append((t['name'], 'IGNORÉ', 0, 'vrai serveur absent (--real)'))
+            continue
+        t0 = time.time()
+        try:
+            t['fn'](browser)
+            RESULTS.append((t['name'], 'OK', round(time.time() - t0, 1), ''))
+        except Exception as e:  # noqa: BLE001
+            RESULTS.append((t['name'], 'ÉCHEC', round(time.time() - t0, 1), f'{e}\n{traceback.format_exc()[-1800:]}'))
+        print(f"  {RESULTS[-1][1]:7} {t['name']} ({RESULTS[-1][2]} s)", flush=True)
+
+
+def _block_fonts(route):
+    # pas d'accès à Google Fonts dans le bac à sable : réponse vide (évite erreurs et attentes)
+    ctype = 'text/css' if 'googleapis' in route.request.url else 'font/woff2'
+    route.fulfill(status=200, body='', headers={'Content-Type': ctype, 'Access-Control-Allow-Origin': '*'})
+
+
+def new_page(browser, w=390, h=844, scheme='light', mock=True, hash='#/login', query='', real=False, lang='fr', reduced=True):
+    """Nouveau contexte isolé (stockage vierge) et page ouverte sur l'appli."""
+    ctx = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme, device_scale_factor=1, locale='fr-FR' if lang == 'fr' else 'en-GB',
+                              reduced_motion='reduce' if reduced else 'no-preference', service_workers='block' if 'nosw' in query else 'allow',
+                              bypass_csp=real)  # les attentes de Playwright évaluent du JS (interdit par la CSP du serveur)
+    ctx.route(re.compile(r'https://fonts\.(googleapis|gstatic)\.com/.*'), _block_fonts)
+    page = ctx.new_page()
+    page.errors = []
+
+    def on_console(m):
+        if m.type == 'error' and 'favicon' not in m.text:
+            page.errors.append(m.text)
+    page.on('console', on_console)
+    page.on('pageerror', lambda e: page.errors.append('PAGEERROR ' + str(e)))
+    base = CFG['real'] if real else CFG['base']
+    q = query or ('?mock=1' if mock and not real else '?e2e=1')
+    if real and 'e2e' not in q:
+        q += '&e2e=1'
+    page.goto(f'{base}/{q}{hash}')
+    page.wait_for_selector('body.ready', timeout=15000)
+    return ctx, page
+
+
+def login(page, user='julien', pw=PASSWORD):
+    page.wait_for_selector('form[data-form="login"]')
+    page.fill('#f-username', user)
+    page.fill('#f-password', pw)
+    page.click('form[data-form="login"] button[type="submit"]')
+    page.wait_for_function("location.hash.startsWith('#/c/') || location.hash.startsWith('#/campaigns')", timeout=10000)
+    settle(page)
+
+
+def settle(page, ms=250):
+    """Laisse passer les rendus (requestAnimationFrame) et les réponses du faux serveur."""
+    page.wait_for_timeout(ms)
+    page.evaluate('() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
+
+
+def go(page, h):
+    page.evaluate(f'location.hash = {json.dumps(h)}')
+    settle(page, 350)
+
+
+def set_prefs(page, **prefs):
+    page.evaluate('(p) => window.__GDG.prefs.setUserPrefs(p)', prefs)
+    settle(page, 200)
+
+
+def no_overflow(page, label):
+    sw = page.evaluate('document.documentElement.scrollWidth')
+    iw = page.evaluate('window.innerWidth')
+    if sw > iw + 1:
+        wide = page.evaluate('''() => Array.from(document.querySelectorAll('body *')).filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+            .slice(0, 6).map((e) => e.tagName.toLowerCase() + '.' + String(e.className).replace(/\\s+/g, '.') + ' →' + Math.round(e.getBoundingClientRect().right))''')
+        raise AssertionError(f'{label} : débordement horizontal {sw} > {iw} : {wide}')
+
+
+def shot(page, name, full_page=False):
+    path = os.path.join(SHOTS, name + '.png')
+    page.screenshot(path=path, full_page=full_page)
+    return path
+
+
+def assert_clean(page, label=''):
+    errs = [e for e in page.errors if 'net::ERR' not in e or '/api/' in e]
+    assert not errs, f'{label} erreurs console : {errs[:5]}'
+
+
+def first_campaign_dashboard(page):
+    """Après connexion : va au tableau de bord de la campagne « Mages de Toulouse »."""
+    if page.evaluate("location.hash.startsWith('#/campaigns')"):
+        page.click('a.ccard >> text=Mages de Toulouse')
+        settle(page, 400)
+    page.wait_for_selector('.view-dashboard', timeout=8000)
+
+
+def contact_sheet(files, out, cols=6, width=260, label=True):
+    """Assemble des captures en planche (pour les regarder d'un coup d'œil)."""
+    from PIL import Image, ImageDraw
+    ims = [Image.open(f).convert('RGB') for f in files]
+    if not ims:
+        return None
+    thumbs = []
+    for f, im in zip(files, ims):
+        h = int(im.height * width / im.width)
+        t = im.resize((width, h))
+        if label:
+            ImageDraw.Draw(t).rectangle([0, h - 18, width, h], fill=(0, 0, 0))
+            ImageDraw.Draw(t).text((4, h - 15), os.path.basename(f)[:-4], fill=(255, 255, 255))
+        thumbs.append(t)
+    rows = (len(thumbs) + cols - 1) // cols
+    th = max(t.height for t in thumbs)
+    sheet = Image.new('RGB', (cols * (width + 8) + 8, rows * (th + 8) + 8), (40, 40, 40))
+    for i, t in enumerate(thumbs):
+        sheet.paste(t, (8 + (i % cols) * (width + 8), 8 + (i // cols) * (th + 8)))
+    path = os.path.join(SHOTS, out + '.png')
+    sheet.save(path)
+    return path

@@ -8,7 +8,7 @@
   --ink: #eef2ff; --muted: #b9c4e6; --line: #33447e;
   --bg-ink: #eef2ff; --bg-muted: #b9c4e6;
   --brand: #cdbcff; --brand-ink: #17122e; --accent: #fff6c4;
-  --ok: #93e2bb; --warn: #ffd479; --bad: #ff9aa8; --on-solid: #17122e;
+  --good: #93e2bb; --ok: #93e2bb; --warn: #ffd479; --bad: #ff9aa8; --on-solid: #17122e;
   --chip: #26336a; --chip-ink: #e8ecff;
   --font-title: "Cormorant SC", "Cormorant Garamond", Georgia, serif; --title-weight: 700;
   --font-body: "Mulish", "Nunito", system-ui, sans-serif; --body-size: 15px;

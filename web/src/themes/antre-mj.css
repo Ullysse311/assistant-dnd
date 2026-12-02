@@ -1,0 +1,31 @@
+/* L'antre du MJ (sérieux) : chêne sombre, cire à cacheter rouge, lueur de bougie et parchemin ; ton mystérieux.
+   Table de chêne au fond, feuillets de parchemin pour les cartes, emblème en sceau de cire.
+   Même jeu de variables que les thèmes de la planche Claude Design. */
+.theme-antre-mj {
+  color-scheme: light;
+  --bg: #1a120c;
+  --texture: radial-gradient(ellipse at 85% 6%, rgba(255,176,80,.20), transparent 42%), radial-gradient(ellipse at 10% 100%, rgba(142,27,27,.16), transparent 45%), repeating-linear-gradient(92deg, #22170f 0 2px, #1c130d 2px 9px, #1f150e 9px 13px);
+  --surface: #f1e4c6; --surface2: #e6d4ad;
+  --ink: #2a1a10; --muted: #5b4330; --line: #c8ad7e;
+  --bg-ink: #f1e4c6; --bg-muted: #d9c39a;
+  --brand: #8e1b1b; --brand-ink: #fff4e2; --accent: #f0b350;
+  --good: #2f6a39; --ok: #2a6033; --warn: #714a00; --bad: #9e1c1c; --on-solid: #ffffff;
+  --chip: #ead9b3; --chip-ink: #3a2414;
+  --font-title: "Almendra SC", "Almendra", Georgia, serif; --title-weight: 400;
+  --font-body: "Crimson Pro", "Crimson Text", Georgia, serif; --body-size: 17px;
+  --radius: 3px;
+  --shadow: 0 2px 0 #0d0805, 0 12px 26px rgba(0,0,0,.55), 0 0 30px rgba(240,179,80,.08);
+  --border: 1px solid #c8ad7e;
+  --header-bg: linear-gradient(180deg, #2a1c12, #170f0a); --header-ink: #f3dcb0;
+  --header-edge: radial-gradient(circle at 50% 30%, #a32020 0 3px, #8e1b1b 3px 4px, transparent 4.5px) 0 0 / 20px 7px, linear-gradient(#170f0a, #170f0a);
+  --emblem-bg: #8e1b1b; --motif-color: #f3dcb0;
+  --tab-bg: #170f0a; --tab-ink: #d9c39a; --tab-on: #f0b350;
+  --nav-bg: #22170f; --nav-ink: #f1e4c6;
+  --priv-border: 2px dashed #8e1b1b; --priv-bg: #f6ead0;
+  --portrait-radius: 50%;
+  --focus: #8e1b1b; --focus-halo: #f0b350; --chrome: #2a1c12;
+  --edge-h: 7px;
+}
+/* l'emblème est un sceau de cire : liseré foncé plutôt que clair */
+.theme-antre-mj .emblem { box-shadow: 0 0 0 2px #5e1010, 0 0 0 3px rgba(240,179,80,.35); }
+.theme-antre-mj .rail .rail-i[aria-current="page"] { box-shadow: 0 0 18px rgba(240,179,80,.18); }

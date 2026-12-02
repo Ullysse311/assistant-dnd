@@ -8,7 +8,7 @@
   --ink: #e1e8e3; --muted: #a3b4aa; --line: #2c3731;
   --bg-ink: #e1e8e3; --bg-muted: #a3b4aa;
   --brand: #93d6a4; --brand-ink: #08130b; --accent: #93d6a4;
-  --ok: #93d6a4; --warn: #e6c36a; --bad: #ff8f86; --on-solid: #08130b;
+  --good: #93d6a4; --ok: #93d6a4; --warn: #e6c36a; --bad: #ff8f86; --on-solid: #08130b;
   --chip: #1d2420; --chip-ink: #d6e3da;
   --font-title: "Spectral SC", Georgia, serif; --title-weight: 500;
   --font-body: "IBM Plex Sans", "Inter", system-ui, sans-serif; --body-size: 15px;

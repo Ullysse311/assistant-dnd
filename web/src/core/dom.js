@@ -171,7 +171,8 @@ export function confirm(text, o = {}) {
 // ------------------------------------------------------------ formulaires
 /**
  * HTML d'un champ. f : { id, label, type, value, options:[[v,l]], placeholder, required, min, max, step,
- * hint, full, rows, autocomplete, autofocus, maxlength, minlength }
+ * hint, full, rows, autocomplete, autofocus, maxlength, minlength, keep (faux : la valeur suit le rendu) }
+ * Par défaut la saisie de l'utilisateur est conservée lors d'un nouveau rendu (data-keep).
  * Types : text, password (avec bouton afficher), email, number, date, time, search, textarea, select,
  * checkbox, seg (radios segmentés).
  */
@@ -182,7 +183,7 @@ export function fieldHtml(f) {
   const hintId = f.hint ? ` aria-describedby="${id}-h"` : '';
   const hint = f.hint ? `<div class="hint" id="${id}-h">${esc(f.hint)}</div>` : '';
   const ac = ` autocomplete="${esc(f.autocomplete || 'off')}"`;
-  const lim = (f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : '') + (f.minlength ? ` minlength="${Number(f.minlength)}"` : '');
+  const lim = (f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : '') + (f.minlength ? ` minlength="${Number(f.minlength)}"` : '') + (f.keep === false ? '' : ' data-keep="1"');
   if (f.type === 'checkbox') return `<label class="check${f.full ? ' full' : ''}"><input type="checkbox" id="${id}" name="${esc(f.id)}"${f.value ? ' checked' : ''}${hintId}><span>${esc(f.label)}${f.hint ? `<small id="${id}-h">${esc(f.hint)}</small>` : ''}</span></label>`;
   if (f.type === 'seg') {
     return `<fieldset class="field${f.full ? ' full' : ''}"><legend>${esc(f.label)}</legend><div class="seg${f.wide ? ' full' : ''}">${(f.options || []).map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<label><input type="radio" name="${esc(f.id)}" value="${esc(v)}"${String(v) === String(f.value ?? '') ? ' checked' : ''}><span>${esc(l)}</span></label>`; }).join('')}</div>${hint}</fieldset>`;

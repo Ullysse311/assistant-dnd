@@ -11,6 +11,8 @@ export class ApiError extends Error {
     super(message || code || `HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status; this.code = code || 'error'; this.data = data;
+    /** Pour un 409 : version actuelle renvoyée par le serveur. */
+    this.current = data?.error?.current;
   }
   get offline() { return this.status === 0 || this.code === 'offline'; }
 }
@@ -34,7 +36,9 @@ function normalizeError(status, body) {
   const e = body && typeof body === 'object' ? body.error : null;
   const code = e?.code || (status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : status === 404 ? 'not_found' : status === 409 ? 'conflict' : status === 413 ? 'too_large' : status === 429 ? 'rate_limited' : 'error');
   const key = 'api.err.' + code;
-  return new ApiError(status, code, has(key) ? t(key) : (e?.message || t('api.err.error')), body);
+  // le serveur écrit ses messages dans la langue de l'utilisateur ; à défaut, on traduit le code
+  const msg = e?.message || (has(key) ? t(key) : t('api.err.error'));
+  return new ApiError(status, code, msg, body);
 }
 
 async function send(method, url, body, headers) {
@@ -55,8 +59,9 @@ async function send(method, url, body, headers) {
 }
 
 /**
- * Requête générique. o : { queue (écritures : mise en file si hors ligne, vrai par défaut sauf /api/auth),
- * idem (clé d'idempotence imposée), label (texte pour la file), noAuthRedirect }
+ * Requête générique. o : { queue (écritures : mise en file si hors ligne, vrai par défaut sauf /api/auth et
+ * /api/invites), collapse (une écriture plus récente au même endroit remplace celle en attente), idem (clé
+ * d'idempotence imposée), label (sync.kind.<label> dans la file), noAuthRedirect }
  * Renvoie le corps JSON ; une écriture mise en file renvoie { queued: true }.
  */
 async function request(method, path, body, o = {}) {
@@ -65,18 +70,18 @@ async function request(method, path, body, o = {}) {
   const write = WRITE.has(method);
   const headers = {};
   if (write) { headers['X-Grimoire'] = '1'; headers['Idempotency-Key'] = o.idem || uid('k'); }
-  const canQueue = write && o.queue !== false && !url.startsWith('/api/auth/');
+  const canQueue = write && o.queue !== false && !url.startsWith('/api/auth/') && !url.startsWith('/api/invites/');
   let res;
   try {
     res = await send(method, url, body, headers);
   } catch (e) {
     netDown = true; emitSync();
-    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label);
+    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label, o.collapse);
     throw new ApiError(0, 'offline', t('api.err.offline'));
   }
   if (res.status === 503 && res.body?.error?.code === 'offline') {
     netDown = true; emitSync();
-    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label);
+    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label, o.collapse);
     throw new ApiError(0, 'offline', t('api.err.offline'));
   }
   if (netDown) { netDown = false; emitSync(); if (queue.length) flush(); }
@@ -85,9 +90,9 @@ async function request(method, path, body, o = {}) {
   return res.body ?? {};
 }
 
-function enqueue(method, url, body, key, label) {
-  // un PUT remplace entièrement la ressource : seul le dernier compte
-  if (method === 'PUT') queue = queue.filter((q) => !(q.method === 'PUT' && q.url === url));
+function enqueue(method, url, body, key, label, collapse) {
+  // un PUT remplace entièrement la ressource ; une écriture marquée collapse remplace la précédente au même endroit
+  if (method === 'PUT' || collapse) queue = queue.filter((q) => !(q.method === method && q.url === url && (method === 'PUT' || q.label === (label || ''))));
   queue.push({ id: uid('q'), method, url, body, key, label: label || '', at: new Date().toISOString() });
   saveQueue();
   return { queued: true };

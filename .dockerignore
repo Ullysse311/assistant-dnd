@@ -1,0 +1,25 @@
+# Fichiers exclus du contexte de construction Docker (image plus petite, aucun secret ni donnée dedans)
+.git
+.gitignore
+.dockerignore
+**/node_modules
+**/*.log
+**/.env
+**/.env.*
+!deploy/.env.example
+
+# données et sauvegardes locales (jamais dans l'image)
+data
+deploy/data
+deploy/data.*
+**/*.db
+**/*.db-wal
+**/*.db-shm
+backups
+
+# tests de bout en bout, captures, outils
+test/e2e/shots
+.vscode
+.idea
+*.swp
+.DS_Store

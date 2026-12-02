@@ -8,7 +8,7 @@
   --ink: #2a150b; --muted: #5e3b26; --line: #d6a54a;
   --bg-ink: #fff1d6; --bg-muted: #f3d9a8;
   --brand: #b8264f; --brand-ink: #ffffff; --accent: #ffd36b;
-  --ok: #2e6b3f; --warn: #7a4e00; --bad: #a31d16; --on-solid: #ffffff;
+  --good: #2e6b3f; --ok: #2e6b3f; --warn: #7a4e00; --bad: #a31d16; --on-solid: #ffffff;
   --chip: #fbe3ea; --chip-ink: #6e1430;
   --font-title: "Lilita One", "Archivo Black", system-ui, sans-serif; --title-weight: 400;
   --font-body: "Nunito", "Quicksand", system-ui, sans-serif; --body-size: 15px;

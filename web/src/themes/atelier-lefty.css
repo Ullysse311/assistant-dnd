@@ -9,7 +9,7 @@
   --ink: #2a1a0e; --muted: #5a412d; --line: #c9a679;
   --bg-ink: #f4e7cf; --bg-muted: #e2cdaa;
   --brand: #7a3412; --brand-ink: #fff5e8; --accent: #f2b45a;
-  --ok: #2f6a39; --warn: #6f4700; --bad: #9e2318; --on-solid: #ffffff;
+  --good: #2f6a39; --ok: #2f6a39; --warn: #6f4700; --bad: #9e2318; --on-solid: #ffffff;
   --chip: #ecdcbc; --chip-ink: #3a2414;
   --font-title: "Rye", "Bitter", Georgia, serif; --title-weight: 400;
   --font-body: "Bitter", Georgia, serif; --body-size: 15px;

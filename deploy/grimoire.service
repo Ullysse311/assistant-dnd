@@ -1,0 +1,59 @@
+# Grimoire de la Guilde sans Docker : service systemd (voir docs/GUIDE_DEPLOIEMENT.md, « Alternative sans Docker »)
+#   sudo cp /opt/grimoire/deploy/grimoire.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now grimoire
+#   journal : journalctl -u grimoire -f
+#
+# Prérequis : Node.js ≥ 22.12 dans /usr/local/bin/node (Node 24 LTS conseillé), code dans /opt/grimoire
+# (npm ci --omit=dev + client construit), configuration dans /opt/grimoire/deploy/.env, Caddy natif devant.
+[Unit]
+Description=Grimoire de la Guilde (Node.js)
+Documentation=file:///opt/grimoire/docs/GUIDE_DEPLOIEMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=grimoire
+Group=grimoire
+WorkingDirectory=/opt/grimoire
+# Valeurs propres à ce mode (le fichier .env ne doit PAS redéfinir DATA_DIR ni PORT : il est prioritaire)
+Environment=NODE_ENV=production
+Environment=DATA_DIR=/var/lib/grimoire
+Environment=PORT=3000
+Environment=TRUST_PROXY=loopback
+EnvironmentFile=/opt/grimoire/deploy/.env
+ExecStart=/usr/local/bin/node server/index.js
+Restart=on-failure
+RestartSec=5
+# arrêt propre : Node ferme les flux SSE et écrit le journal WAL dans la base
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# Données : /var/lib/grimoire (créé par systemd, appartient à grimoire)
+StateDirectory=grimoire
+StateDirectoryMode=0750
+UMask=0027
+
+# Durcissement (le processus ne peut écrire que dans /var/lib/grimoire et /tmp privé)
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

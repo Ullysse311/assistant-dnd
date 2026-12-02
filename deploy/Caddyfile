@@ -1,0 +1,71 @@
+# Caddy devant Grimoire de la Guilde : HTTPS automatique (Let's Encrypt / ZeroSSL), compression, en-têtes.
+# Variables lues dans l'environnement (deploy/.env via docker-compose.yml) :
+#   DOMAIN            nom public, ex. grimoire.exemple.fr (enregistrement DNS A/AAAA vers ce serveur)
+#   ACME_EMAIL        adresse de contact pour l'autorité de certification
+#   MAX_REQUEST_BODY  taille maximale d'une requête (défaut 25MB, doit rester ≥ MAX_UPLOAD_MB)
+#   UPSTREAM_HOST     hôte de l'application (défaut « app » avec Docker ; 127.0.0.1 sans Docker)
+#   UPSTREAM_PORT     port de l'application (défaut 3000)
+#
+# Vérifier après modification :  docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
+# Recharger sans coupure :        docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	# Taille maximale des requêtes (l'application applique aussi ses propres limites : JSON 2 Mo, fichiers MAX_UPLOAD_MB).
+	request_body {
+		max_size {$MAX_REQUEST_BODY:25MB}
+	}
+
+	# Compression des contenus textuels SAUF text/event-stream (flux temps réel /api/campaigns/*/events
+	# et réponses en flux du connecteur Claude /mcp) : la liste explicite ci-dessous l'exclut.
+	encode {
+		zstd
+		gzip
+		minimum_length 1024
+		match {
+			header Content-Type text/html*
+			header Content-Type text/css*
+			header Content-Type text/plain*
+			header Content-Type text/javascript*
+			header Content-Type text/markdown*
+			header Content-Type text/xml*
+			header Content-Type application/javascript*
+			header Content-Type application/json*
+			header Content-Type application/manifest+json*
+			header Content-Type application/xml*
+			header Content-Type image/svg+xml*
+		}
+	}
+
+	# En-têtes de sécurité NON couverts par helmet côté application (CSP, X-Frame-Options, nosniff,
+	# Referrer-Policy, COOP/CORP… viennent de l'application). Le préfixe « ? » ne pose l'en-tête que s'il manque
+	# (pages d'erreur produites par Caddy lui-même, par exemple quand l'application redémarre).
+	header {
+		-Server
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+		?Strict-Transport-Security "max-age=31536000"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+	}
+
+	# Proxy vers l'application. Caddy transmet X-Forwarded-For / -Proto / -Host (valeurs du client ignorées
+	# pour éviter l'usurpation) ; l'application leur fait confiance pour un seul saut (TRUST_PROXY=1).
+	reverse_proxy {$UPSTREAM_HOST:app}:{$UPSTREAM_PORT:3000} {
+		# aucune mise en tampon : indispensable pour le SSE et le flux MCP
+		flush_interval -1
+		transport http {
+			# plus court que le keepAliveTimeout de Node (65 s) : évite les 502 sur connexion fermée
+			keepalive 55s
+		}
+	}
+
+	# Journal d'accès désactivé par défaut (adresses IP = données personnelles).
+	# Pour l'activer temporairement (dépannage), décommenter :
+	# log {
+	# 	output stdout
+	# 	format console
+	# }
+}

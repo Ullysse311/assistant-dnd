@@ -1,0 +1,244 @@
+/* Cœur de l'appli : registre des vues et des modules, état (utilisateur, route), boucle de rendu
+   par morph (un seul rendu par image, et seulement si une donnée lue a changé), contexte passé aux vues. */
+import { esc, md, cls, ls } from './util.js';
+import { t, th, fmtDate, fmtNum, fmtRel, getLang, setLang, onLang, detectLang, term, termText, srdTerm, setTermsStyle } from './i18n.js';
+import { icon, emblem } from './icons.js';
+import { morph, toast, sheet, form, confirm, announce } from './dom.js';
+import { route as currentRoute, onRoute, go, href } from './router.js';
+import { api } from './api.js';
+import { store } from './store.js';
+import { apply as applyTheme, applyDisplay, themeInfo, currentTheme } from './theme.js';
+import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPrefs, onPrefs } from './prefs.js';
+import { pushUndo } from './undo.js';
+import { setSoundEnabled, play } from './sound.js';
+import * as shell from './shell.js';
+
+/** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
+export const views = new Map();
+export const widgets = new Map();
+
+/**
+ * Enregistre une vue. v : { id, scope: 'campaign'|'global', auth (false pour les écrans publics), layout ('bare'),
+ * title (clé i18n), icon, nav (onglet), order, roles, render(ctx), actions, forms, binds, onEnter(ctx), onLeave(ctx) }
+ */
+export function registerView(v) {
+  if (!v?.id || typeof v.render !== 'function') throw new Error('Vue invalide : ' + (v?.id || '?'));
+  views.set(v.id, { scope: 'campaign', auth: true, nav: false, order: 50, actions: {}, forms: {}, ...v });
+}
+/** Enregistre un module : { id, title (clé i18n), desc, icon, sizes: ['s','m','l'], size, roles, render(ctx), actions } */
+export function registerWidget(w) {
+  if (!w?.id || typeof w.render !== 'function') throw new Error('Module invalide : ' + (w?.id || '?'));
+  widgets.set(w.id, { sizes: ['s', 'm', 'l'], size: 'm', actions: {}, ...w });
+}
+
+const uiState = new Map(); // état d'interface par vue (et par campagne), conservé pendant la session
+let scheduled = false;
+let deps = new Set();
+let lastHash = null;
+let lastViewId = null;
+let booted = false;
+
+export const app = {
+  /** Demande un rendu (regroupé à l'image suivante). */
+  render() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => { scheduled = false; renderNow(); });
+  },
+  renderNow: () => renderNow(),
+  get me() { return getMe(); },
+  views, widgets,
+  /** Fonctions disponibles sur le serveur (GET /api/me → features). */
+  features: {},
+  /** Contexte de la vue courante (utile aux actions globales). */
+  ctx: () => makeCtx(currentRoute()),
+};
+
+function uiFor(key) { if (!uiState.has(key)) uiState.set(key, {}); return uiState.get(key); }
+
+/** Personnage actif du joueur dans la campagne (préférence, sinon son premier personnage actif). */
+function activeCharacter(cid, cprefs) {
+  const me = getMe();
+  if (!cid || !me) return null;
+  const q = store.use(`/api/campaigns/${cid}/characters`);
+  const list = q.data?.items || [];
+  return list.find((c) => c.id === cprefs?.activeCharacter && c.mine) || list.find((c) => c.mine && c.status === 'active') || null;
+}
+
+/** Construit le contexte passé à render(ctx), aux actions et aux modules. */
+function makeCtx(r) {
+  const me = getMe();
+  const cid = r.name === 'campaign' ? r.cid : null;
+  const camp = cid && me ? store.use(`/api/campaigns/${cid}`) : null;
+  const cp = cid && me ? useCampaignPrefs(cid) : null;
+  const character = cid ? activeCharacter(cid, cp?.prefs) : null;
+  const view = resolveView(r);
+  const ui = uiFor(`${cid || '-'}:${view?.id || '-'}`);
+  return {
+    route: r, cid, me, view,
+    campaign: camp?.data || null,
+    role: camp?.data?.role || null,
+    features: app.features,
+    campaignError: camp?.error || null,
+    cprefs: cp?.prefs || null,
+    character,
+    prefs: userPrefs(),
+    lang: getLang(),
+    theme: currentTheme(),
+    ui,
+    /** Modifie l'état d'interface de la vue et redessine. */
+    set(patch) { Object.assign(ui, patch); app.render(); },
+    setPrefs: setUserPrefs,
+    setCampaignPrefs: (patch) => cid && setCampaignPrefs(cid, patch),
+    // outils
+    t, th, term, termText, srdTerm, esc, cls, icon, emblem, fmtDate, fmtNum, fmtRel,
+    /** Markdown sûr ; les liens [[entry:ID]] mènent à la fiche dans la campagne courante. */
+    md: (text, o = {}) => md(text, { entryHref: cid ? (id) => href({ cid, view: 'wiki', id }) : null, linkLabel: t('ui.entryLink'), ...o }),
+    api, store, use: store.use, go, href,
+    toast, sheet, form, confirm, announce, pushUndo, play,
+    render: app.render,
+    /** Chemin d'API de la campagne courante : ctx.path('/entries?type=quest'). */
+    path: (p = '') => `/api/campaigns/${cid}${p}`,
+  };
+}
+
+function resolveView(r) {
+  const me = getMe();
+  if (r.name === 'campaign') return views.get(r.view) || views.get('notfound');
+  if (r.name === 'home') return me ? views.get('campaigns') : views.get('login');
+  return views.get(r.name) || views.get('notfound');
+}
+
+function renderNow() {
+  if (!booted) return;
+  const r = currentRoute();
+  const me = getMe();
+  let view = resolveView(r);
+  if (view?.auth !== false && !me) { go(`#/login${r.hash && r.name !== 'home' && r.name !== 'login' ? '?next=' + encodeURIComponent(r.hash) : ''}`, { replace: true }); return; }
+  if (view?.scope === 'campaign' && r.name !== 'campaign') view = views.get('notfound');
+
+  const { result, deps: d } = store.track(() => {
+    const ctx = makeCtx(r);
+    // thème : préférences + personnage actif
+    applyTheme(ctx.prefs, ctx.character);
+    ctx.theme = currentTheme();
+    if (view?.id !== lastViewId) {
+      const prev = views.get(lastViewId);
+      try { prev?.onLeave?.(ctx); } catch (e) { console.error(e); }
+    }
+    let html;
+    if (ctx.campaignError && r.name === 'campaign') html = campaignErrorHtml(ctx);
+    else {
+      try { html = view.render(ctx); } catch (e) { console.error(e); html = `<div class="card"><p class="bad">${th('app.renderError')}</p><p class="small muted">${esc(e.message)}</p></div>`; }
+    }
+    return { ctx, html };
+  });
+  deps = d;
+  const { ctx, html } = result;
+  const bare = view.layout === 'bare';
+  const skip = document.querySelector('.skip');
+  if (skip && skip.textContent !== t('app.skip')) skip.textContent = t('app.skip');
+  const root = document.getElementById('app');
+  root.classList.toggle('bare', bare);
+  if (!bare) shell.render(ctx);
+  const main = document.getElementById('view');
+  morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
+  document.title = `${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
+  if (r.hash !== lastHash) {
+    const first = lastHash === null;
+    lastHash = r.hash;
+    if (view.id !== lastViewId) { try { view.onEnter?.(ctx); } catch (e) { console.error(e); } }
+    if (!first) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+  }
+  lastViewId = view.id;
+}
+
+function campaignErrorHtml(ctx) {
+  const e = ctx.campaignError;
+  return `<div class="card empty"><p>${e.status === 404 ? th('app.campaignNotFound') : esc(e.message)}</p><a class="btn primary" href="#/campaigns">${th('nav.campaigns')}</a></div>`;
+}
+
+// ------------------------------------------------------------ démarrage
+/** Appelé par main.js : options { mock } */
+export async function boot({ viewsList = [], widgetsList = [] } = {}) {
+  for (const v of viewsList) registerView(v);
+  for (const w of widgetsList) registerWidget(w);
+  if (!views.has('notfound')) registerView({ id: 'notfound', scope: 'global', title: 'app.notFound', render: (c) => `<div class="card empty"><p>${c.th('app.notFound')}</p><a class="btn primary" href="#/">${c.th('nav.home')}</a></div>` });
+
+  // préférences de l'appareil (avant la connexion) : thème, langue, affichage
+  const device = ls.get('gdg.device', {}) || {};
+  applyDisplay(device);
+  applyTheme({ theme: device.theme || 'auto' });
+
+  setLang(ls.get('gdg.lang', null) || detectLang());
+
+  api.onUnauthorized(() => {
+    if (!getMe()) return;
+    setMe(null); store.clear(); api.events.disconnect();
+    const r = currentRoute();
+    if (r.name !== 'login' && r.name !== 'invite') go(`#/login?next=${encodeURIComponent(r.hash)}`, { replace: true });
+    toast(t('auth.expired'), { type: 'warn' });
+  });
+  api.onQueueError((q, e) => toast(t('sync.replayFailed', { msg: e.message }), { type: 'error' }));
+  api.events.on((evt) => store.onEvent(evt));
+  api.sync.on(() => shell.renderSync());
+
+  store.onChange((key) => { if (key === '*' || deps.has(key)) app.render(); });
+  onRoute((r) => {
+    if (r.name === 'campaign' && getMe()) { api.events.connect(r.cid); ls.set('gdg.lastCampaign', r.cid); }
+    app.render();
+  });
+  onLang(() => { ls.set('gdg.lang', getLang()); app.render(); });
+  onPrefs(() => {
+    const p = userPrefs();
+    applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle);
+    app.render();
+  });
+
+  // session existante ?
+  try {
+    const res = await api.get('/api/me', { noAuthRedirect: true });
+    acceptMe(res);
+    await signedIn(res.user, { navigate: false });
+  } catch (e) { setMe(null); }
+  booted = true;
+  const r = currentRoute();
+  if (r.name === 'campaign' && getMe()) api.events.connect(r.cid);
+  renderNow();
+  document.body.classList.add('ready');
+}
+
+/** Réponse de GET /api/me : { user, campaigns, features }. */
+export function acceptMe(res) {
+  if (Array.isArray(res?.campaigns)) store.set('/api/campaigns', { items: res.campaigns });
+  if (res?.features) app.features = res.features;
+}
+
+/** Après connexion ou inscription : mémorise l'utilisateur, applique ses préférences, navigue. */
+export async function signedIn(user, { navigate = true, next = null, campaignId = null } = {}) {
+  setMe(user);
+  // la langue du compte s'applique, sauf si on vient d'en choisir une sur l'écran de connexion : on l'enregistre alors
+  if (ls.get('gdg.langPicked', false)) {
+    ls.del('gdg.langPicked');
+    if (user?.lang !== getLang()) { user.lang = getLang(); api.patch('/api/me', { lang: getLang() }, { label: 'prefs' }).catch(() => {}); }
+  } else if (user?.lang) setLang(user.lang);
+  const p = userPrefs();
+  applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); applyTheme(p);
+  if (!navigate) return;
+  if (next && next.startsWith('#/') && !next.startsWith('#/login')) { go(next, { replace: true }); return; }
+  if (campaignId) { go(href({ cid: campaignId }), { replace: true }); return; }
+  try {
+    const list = (await store.fetch('/api/campaigns'))?.items || [];
+    const pick = list.length === 1 ? list[0] : null;
+    go(pick ? href({ cid: pick.id }) : '#/campaigns', { replace: true });
+  } catch (e) { go('#/campaigns', { replace: true }); }
+}
+
+/** Déconnexion. */
+export async function signOut() {
+  try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
+  setMe(null); store.clear(); api.events.disconnect();
+  go('#/login', { replace: true });
+}
+
+export { themeInfo, announce, play, cls };

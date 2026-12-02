@@ -8,7 +8,7 @@
   --ink: #1a2236; --muted: #4a5670; --line: #dcc68a;
   --bg-ink: #1a2236; --bg-muted: #4a5670;
   --brand: #7d5c0c; --brand-ink: #ffffff; --accent: #2b6cb0;
-  --ok: #2f7a4c; --warn: #7a4f00; --bad: #b42318; --on-solid: #ffffff;
+  --good: #2f7a4c; --ok: #2f7a4c; --warn: #7a4f00; --bad: #b42318; --on-solid: #ffffff;
   --chip: #eaf1fb; --chip-ink: #1d3d6b;
   --font-title: "Marcellus", Georgia, serif; --title-weight: 400;
   --font-body: "Lato", "Open Sans", system-ui, sans-serif; --body-size: 15px;

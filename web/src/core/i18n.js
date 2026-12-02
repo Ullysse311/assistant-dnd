@@ -1,10 +1,21 @@
-/* Traductions : t('clé', {vars}) et formats (dates, nombres). Dictionnaires plats dans src/i18n/<langue>.js.
-   Une valeur peut être un objet de pluriel { one, other } (choisi avec vars.n via Intl.PluralRules).
-   t() renvoie du TEXTE ; dans du HTML, utiliser th() qui échappe le résultat. */
-import fr from '../i18n/fr.js';
-import en from '../i18n/en.js';
+/* Traductions et termes de jeu.
+   - t('clé', {vars}) : texte d'interface (dictionnaires plats src/i18n/fr.js et en.js, mêmes clés). {nom} est
+     remplacé ; une valeur { one, other } est un pluriel choisi avec vars.n (Intl.PluralRules). Renvoie du TEXTE ;
+     dans du HTML, utiliser th() (résultat échappé).
+   - term(en, fr) : terme de jeu (règles, sorts, états, classes…). Interface en anglais : l'anglais seul.
+     Interface en français : selon la préférence termsStyle — 'bilingual' (défaut) « <b>Cunning Action</b> (Action rusée) »,
+     'french' « Action rusée », 'english' « Cunning Action ». Renvoie du HTML échappé ; termText() la version texte.
+     srdTerm(obj) pour une donnée SRD ({ n | name | en, fr }).
+   - fmtDate / fmtNum / fmtRel : formats fr-FR ou en-GB. setLang() met à jour <html lang> et redessine. */
+import frBase from '../i18n/fr.js';
+import enBase from '../i18n/en.js';
+import parts from '../i18n/parts/index.js';
 import { esc } from './util.js';
 
+// Dictionnaires de base + morceaux par module (src/i18n/parts/*.js, un fichier par équipe d'écrans)
+const fr = { ...frBase };
+const en = { ...enBase };
+for (const p of parts) { Object.assign(fr, p.fr || {}); Object.assign(en, p.en || {}); }
 export const DICTS = { fr, en };
 export const LANGS = ['fr', 'en'];
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
@@ -58,6 +69,32 @@ export function t(key, vars) {
 export const th = (key, vars) => esc(t(key, vars));
 /** La clé existe-t-elle (pour des libellés facultatifs, propres à un thème par exemple) ? */
 export const has = (key) => key in (DICTS[lang] || {}) || key in fr;
+
+// ------------------------------------------------------------ termes de jeu
+export const TERMS_STYLES = ['bilingual', 'french', 'english'];
+let termsStyle = 'bilingual';
+export const getTermsStyle = () => termsStyle;
+export function setTermsStyle(s) { termsStyle = TERMS_STYLES.includes(s) ? s : 'bilingual'; }
+/** Parties à afficher d'un terme : [principal, secondaire|null]. */
+function termParts(en, fr) {
+  const E = String(en ?? '').trim(), F = String(fr ?? '').trim();
+  if (!F || F.toLowerCase() === E.toLowerCase()) return [E || F, null];
+  if (!E) return [F, null];
+  if (lang === 'en' || termsStyle === 'english') return [E, null];
+  if (termsStyle === 'french') return [F, null];
+  return [E, F];
+}
+/** Terme de jeu en HTML (échappé). o.bold : terme anglais en gras dans le style bilingue (vrai par défaut). */
+export function term(en, fr, { bold = true } = {}) {
+  const [a, b] = termParts(en, fr);
+  if (b == null) return `<span class="term" lang="${a === String(fr ?? '').trim() ? 'fr' : 'en'}">${esc(a)}</span>`;
+  return `<span class="term"><${bold ? 'b' : 'span'} lang="en">${esc(a)}</${bold ? 'b' : 'span'}> <span class="term-fr" lang="fr">(${esc(b)})</span></span>`;
+}
+/** Terme de jeu en texte (titres, attributs, toasts) : « Cunning Action (Action rusée) ». */
+export function termText(en, fr) { const [a, b] = termParts(en, fr); return b == null ? a : `${a} (${b})`; }
+/** Terme d'une donnée SRD (anglais d'origine + champ fr). */
+export const srdTerm = (o, opts) => term(o?.n ?? o?.name ?? o?.en, o?.fr, opts);
+export const srdTermText = (o) => termText(o?.n ?? o?.name ?? o?.en, o?.fr);
 
 const toDate = (d) => (d instanceof Date ? d : new Date(d));
 const DATE_STYLES = {

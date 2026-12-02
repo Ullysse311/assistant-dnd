@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Raccourci vers la CLI d'administration (scripts/admin.mjs), avec ou sans Docker.
+#
+# Utilisation (en root) :
+#   sudo /opt/grimoire/deploy/admin.sh --help
+#   sudo /opt/grimoire/deploy/admin.sh invite --admin
+#   sudo /opt/grimoire/deploy/admin.sh list-users
+#   sudo /opt/grimoire/deploy/admin.sh reset-password julien
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+need_root
+detect_mode
+[[ -f $ENV_FILE ]] || die "Fichier $ENV_FILE introuvable."
+
+if [[ $MODE == docker ]]; then
+  app_running || die "L'application ne tourne pas (cd $DEPLOY_DIR && docker compose up -d)."
+  # terminal interactif : saisie du mot de passe sans écho ; sinon (tube, cron) : -T
+  if [[ -t 0 && -t 1 ]]; then
+    exec docker compose --project-directory "$DEPLOY_DIR" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec app node scripts/admin.mjs "$@"
+  fi
+  exec docker compose --project-directory "$DEPLOY_DIR" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T app node scripts/admin.mjs "$@"
+fi
+cd "$ROOT_DIR"
+exec runuser -u grimoire -- env HOME=/var/lib/grimoire DATA_DIR="$(data_dir)" BASE_URL="$(env_get BASE_URL)" LOG_LEVEL=warn \
+  node "$ROOT_DIR/scripts/admin.mjs" "$@"

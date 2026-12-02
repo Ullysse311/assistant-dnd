@@ -1,0 +1,24 @@
+/* Petits sons synthétisés (aucun fichier) : joués seulement si l'option « Sons » est active. */
+let ctx = null;
+let enabled = false;
+export const setSoundEnabled = (v) => { enabled = !!v; };
+const NOTES = {
+  dice: [[220, 0, .05], [330, .05, .05], [440, .1, .08]],
+  ok: [[660, 0, .07], [880, .07, .1]],
+  error: [[220, 0, .12], [180, .12, .14]],
+  tap: [[520, 0, .04]],
+};
+/** Joue un son court : dice | ok | error | tap. */
+export function play(name) {
+  if (!enabled || !NOTES[name]) return;
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = ctx.currentTime;
+    for (const [f, at, dur] of NOTES[name]) {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(0.12, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      o.connect(g).connect(ctx.destination); o.start(t0 + at); o.stop(t0 + at + dur + 0.02);
+    }
+  } catch (e) { /* audio indisponible */ }
+}

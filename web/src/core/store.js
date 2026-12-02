@@ -48,10 +48,13 @@ export const get = (key) => entry(key)?.data;
 export function set(key, data) { const e = entry(key) || {}; cache.set(key, { ...e, data, error: null, status: 'ok', stale: false, at: Date.now() }); emit(key); }
 /** Modifie la valeur en cache via fn(ancienne) → nouvelle. */
 export function patch(key, fn) { set(key, fn(get(key))); }
-/** Marque comme périmées la clé exacte et toutes celles qui commencent par prefix ; les vues abonnées rechargent. */
-export function invalidate(prefix) {
+/**
+ * Marque comme périmées la clé exacte et celles qui la prolongent (« prefix/… », « prefix?… ») ;
+ * les vues qui les lisent rechargent. { exact: true } : la clé seule (et ses variantes « ?… »).
+ */
+export function invalidate(prefix, { exact = false } = {}) {
   for (const [k, e] of cache) {
-    if (k === prefix || k.startsWith(prefix.endsWith('?') || prefix.endsWith('/') ? prefix : prefix + '/') || k.startsWith(prefix + '?')) {
+    if (k === prefix || k.startsWith(prefix + '?') || (!exact && k.startsWith(prefix.endsWith('/') ? prefix : prefix + '/'))) {
       cache.set(k, { ...e, stale: true });
       emit(k);
     }
@@ -73,8 +76,10 @@ export function onEvent(evt) {
   switch (evt.kind) {
     case 'entry': invalidate(`${base}/entries`); invalidate(`${base}/search`); invalidate(`${base}/activity`); break;
     case 'character': invalidate(`${base}/characters`); break;
-    case 'combat': invalidate(`${base}/combat`); break;
-    case 'member': invalidate(`${base}/members`); invalidate(base); break;
+    case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); break;
+    case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
+    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); break;
+    case 'dice': invalidate(`${base}/dice`); break;
     case 'notification': invalidate('/api/notifications'); break;
     case 'resync': invalidate(base); break;
     case 'replayed': invalidate(evt.url.split('?')[0]); break;

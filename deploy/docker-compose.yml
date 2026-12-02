@@ -1,0 +1,67 @@
+# Grimoire de la Guilde : application + Caddy (HTTPS automatique)
+# À lancer depuis ce dossier (deploy/) :  docker compose up -d --build
+# Variables : fichier .env de ce dossier (copie de .env.example), lu à la fois ici et par l'application.
+name: grimoire
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        NODE_VERSION: ${NODE_VERSION:-24}
+    image: grimoire-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # imposés par l'image et le montage ci-dessous (ne pas les changer dans .env)
+      NODE_ENV: production
+      DATA_DIR: /data
+      PORT: "3000"
+      TRUST_PROXY: "1"
+    # même uid/gid que l'utilisateur « grimoire » de l'hôte : les fichiers de ./data lui appartiennent
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    volumes:
+      - ./data:/data
+    # aucun port publié : seul Caddy joint l'application, par le réseau interne
+    expose:
+      - "3000"
+    stop_grace_period: 20s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN manquant dans deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL manquant dans deploy/.env}
+      MAX_REQUEST_BODY: ${MAX_REQUEST_BODY:-25MB}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    # recommandé par Caddy pour HTTP/3 (taille des tampons UDP)
+    cap_add:
+      - NET_ADMIN
+    logging: *logging
+
+volumes:
+  # certificats HTTPS et clés ACME : à conserver (sinon nouvelle demande de certificat)
+  caddy_data:
+  caddy_config:
