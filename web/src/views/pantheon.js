@@ -1,0 +1,62 @@
+/* Panthéon : les personnages tombés ou retirés (GET …/pantheon), leur épitaphe et leurs exploits. Le joueur d'un
+   personnage écrit son épitaphe (PATCH du personnage) et ajoute des exploits (PUT de la fiche, ligne d'historique). */
+import { canCreate, head, skel, errBox, emptyBox } from './_mj.js';
+import { classLine } from './ecran-mj.js';
+import { esc } from '../core/util.js';
+
+const key = (ctx) => ctx.path('/pantheon');
+
+function stele(ctx, c, mine) {
+  const { th, icon } = ctx;
+  const deeds = (Array.isArray(c.deeds) ? c.deeds : []).map((d) => (typeof d === 'string' ? d : d?.text || '')).filter(Boolean);
+  return `<article class="card mj-stele mj-stele-${c.status === 'dead' ? 'dead' : 'retired'}" data-key="c-${esc(c.id)}" aria-labelledby="ph-${esc(c.id)}">
+    <div class="mj-stele-h">${icon(c.status === 'dead' ? 'mjTomb' : 'feather')}<div><h3 id="ph-${esc(c.id)}">${esc(c.name)}</h3><p class="small muted">${esc([classLine(c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.ownerName].filter(Boolean).join(' · '))}</p></div></div>
+    <p class="pill ${c.status === 'dead' ? 'bad' : 'line'}">${th(c.status === 'dead' ? 'mj.pan.fell' : 'mj.pan.retired')}${c.at ? ` · ${esc(ctx.fmtDate(c.at, 'medium'))}` : ''}</p>
+    ${c.epitaph ? `<blockquote class="mj-epitaph">${esc(c.epitaph)}</blockquote>` : `<p class="muted small">${th('mj.pan.noEpitaph')}</p>`}
+    ${deeds.length ? `<h4 class="mj-sub">${th('mj.pan.deeds')}</h4><ul class="mj-deeds">${deeds.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+    ${mine ? `<div class="row end"><button type="button" class="btn sm" data-a="pan-deed" data-id="${esc(c.id)}">${icon('star')}<span>${th('mj.pan.addDeed')}</span></button><button type="button" class="btn sm" data-a="pan-epitaph" data-id="${esc(c.id)}">${icon('edit')}<span>${th('mj.pan.writeEpitaph')}</span></button></div>` : ''}
+  </article>`;
+}
+
+export default {
+  id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72,
+  render(ctx) {
+    const q = ctx.use(key(ctx));
+    const mine = new Set((ctx.use(ctx.path('/characters?owner=me')).data?.items || []).map((c) => c.id));
+    let body;
+    if (q.loading) body = skel(2);
+    else if (q.error) body = errBox(ctx, q.error);
+    else {
+      const items = q.data?.items || [];
+      const fallen = items.filter((c) => c.status === 'dead');
+      const retired = items.filter((c) => c.status !== 'dead');
+      body = items.length ? `${fallen.length ? `<section class="stack tight" data-key="fallen" aria-labelledby="pan-f"><h2 id="pan-f" class="mj-h2">${ctx.th('mj.pan.fallen', { n: fallen.length })}</h2><div class="mj-steles">${fallen.map((c) => stele(ctx, c, mine.has(c.id) && canCreate(ctx))).join('')}</div></section>` : ''}
+        ${retired.length ? `<section class="stack tight" data-key="retired" aria-labelledby="pan-r"><h2 id="pan-r" class="mj-h2">${ctx.th('mj.pan.retiredH', { n: retired.length })}</h2><div class="mj-steles">${retired.map((c) => stele(ctx, c, mine.has(c.id) && canCreate(ctx))).join('')}</div></section>` : ''}`
+        : emptyBox(ctx, 'mj.pan.empty');
+    }
+    return `${head(ctx, 'nav.pantheon', 'mj.pan.intro')}${body}`;
+  },
+  actions: {
+    'pan-epitaph': async (el, ctx) => {
+      const c = (ctx.store.get(key(ctx))?.items || []).find((x) => x.id === el.dataset.id);
+      if (!c) return;
+      const v = await ctx.form({ title: ctx.t('mj.pan.epitaphTitle', { name: c.name }), fields: [{ id: 'epitaph', label: ctx.t('mj.pan.epitaph'), type: 'textarea', rows: 3, value: c.epitaph || '', maxlength: 500, autofocus: true }], ok: ctx.t('ui.save') });
+      if (!v) return;
+      await ctx.api.patch(ctx.path(`/characters/${c.id}`), { epitaph: v.epitaph }, { label: 'character' });
+      ctx.store.invalidate(key(ctx));
+      ctx.toast(ctx.t('mj.pan.epitaphSaved'), { type: 'ok' });
+    },
+    'pan-deed': async (el, ctx) => {
+      const v = await ctx.form({ title: ctx.t('mj.pan.addDeed'), fields: [{ id: 'text', label: ctx.t('mj.pan.deed'), required: true, maxlength: 200, autofocus: true }], ok: ctx.t('mj.add') });
+      if (!v) return;
+      const ch = await ctx.api.get(ctx.path(`/characters/${el.dataset.id}`));
+      if (!ch.sheet) return;
+      const sheet = { ...ch.sheet, deeds: [...(Array.isArray(ch.sheet.deeds) ? ch.sheet.deeds : []), v.text] };
+      try {
+        await ctx.api.put(ctx.path(`/characters/${ch.id}/sheet`), { sheet, ifVersion: ch.version, label: ctx.t('mj.pan.deedLabel') }, { queue: false, label: 'character' });
+      } catch (e) { if (e.status === 409) { ctx.toast(ctx.t('mj.err.conflict'), { type: 'warn' }); return; } throw e; }
+      ctx.store.invalidate(key(ctx));
+      ctx.toast(ctx.t('mj.pan.deedSaved', { name: ch.name }), { type: 'ok' });
+    },
+  },
+};

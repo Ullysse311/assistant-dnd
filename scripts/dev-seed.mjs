@@ -15,9 +15,11 @@ import * as sessions from '../server/services/sessions.js';
 import { actorFor } from '../server/lib/perms.js';
 
 const env = { ...process.env, DATA_DIR: process.env.DATA_DIR || './data-demo', LOG_LEVEL: 'warn' };
+// pas de push pendant le remplissage (la base est fermée avant la fin des envois asynchrones)
+const noPush = { vapidPublic: '', vapidPrivate: '' };
 if (process.argv.includes('--reset')) fs.rmSync(path.resolve(env.DATA_DIR), { recursive: true, force: true });
 const config = loadConfig(env);
-const ctx = createContext(config);
+const ctx = createContext({ ...config, ...noPush });
 if (ctx.db.prepare('SELECT COUNT(*) n FROM users').get().n) { console.log(`Base déjà remplie (${config.dbFile}). Relance avec --reset pour repartir de zéro.`); process.exit(0); }
 
 const PW = 'grimoire-demo';
@@ -45,9 +47,9 @@ for (const e of entries.list(ctx, A(julien), { owner: 'me', limit: 500, type: 'n
 
 // Personnages des autres
 const R = await characters.loadRules().catch(() => null);
-const sheet = (o) => (R?.newSheet ? R.newSheet(o) : { name: o.name, hp: { current: o.hp || 30, max: o.hp || 30, temp: 0 }, classes: [{ id: o.classId, level: o.level || 4 }], level: o.level || 4, species: o.species });
-await characters.create(ctx, A(remy), { name: 'Mass Baf’', sheet: sheet({ name: 'Mass Baf’', classId: 'monk', subclass: 'warrior-of-the-open-hand', species: 'orc', level: 4, hp: 31 }), shareGroup: 'full', theme: 'mass-baf' });
-await characters.create(ctx, A(sarah), { name: 'Saz', sheet: sheet({ name: 'Saz', classId: 'druid', subclass: 'circle-of-the-shepherd', species: 'dwarf', level: 4, hp: 33 }), shareGroup: 'status', theme: 'saz' });
+const sheet = (o) => (R?.newSheet ? R.newSheet(o) : { name: o.name, hp: { current: o.hp || 30, max: o.hp || 30, temp: 0 }, classes: [{ id: o.class, level: o.level || 4 }], level: o.level || 4, species: o.species });
+await characters.create(ctx, A(remy), { name: 'Mass Baf’', sheet: sheet({ name: 'Mass Baf’', class: 'monk', subclass: 'warrior-of-the-open-hand', species: 'orc', level: 4, hp: 31 }), shareGroup: 'full', theme: 'mass-baf' });
+await characters.create(ctx, A(sarah), { name: 'Saz', sheet: sheet({ name: 'Saz', class: 'druid', subclass: 'circle-of-the-shepherd', species: 'dwarf', level: 4, hp: 33 }), shareGroup: 'status', theme: 'saz' });
 
 // Base commune
 const npc = entries.create(ctx, A(remy), { type: 'npc', title: 'Lionel Windwalker', body: 'Moine, chef de la Storm Fist Heroes Guild, basée à Beregost. Distribue les contrats.', visibility: 'group', data: { attitude: 'amical', tags: ['guilde'] } });

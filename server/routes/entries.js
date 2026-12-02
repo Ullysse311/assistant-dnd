@@ -20,5 +20,6 @@ export default function (router, ctx) {
   router.delete(`${base}/:id/links/:to`, user, actor, (req, res) => res.json(entries.unlink(ctx, req.actor, req.params.id, req.params.to, req.query.kind || 'related')));
   router.post(`${base}/:id/comments`, user, actor, (req, res) => res.status(201).json(entries.addComment(ctx, req.actor, req.params.id, req.body?.body)));
   router.delete('/campaigns/:cid/comments/:commentId', user, actor, (req, res) => res.json(entries.deleteComment(ctx, req.actor, req.params.commentId)));
+  router.post(`${base}/:id/resolve`, user, actor, (req, res) => res.json(entries.gmResolve(ctx, req.actor, req.params.id, req.body || {})));
   router.post(`${base}/:id/vote`, user, actor, (req, res) => res.json(entries.vote(ctx, req.actor, req.params.id, req.body?.value)));
 }

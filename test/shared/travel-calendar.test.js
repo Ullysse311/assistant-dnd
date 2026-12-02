@@ -28,3 +28,9 @@ test('calendrier configurable : fêtes, passage d’année, format', () => {
   assert.deepEqual(ny, { year: 1493, dayOfYear: 1 });
   assert.deepEqual(addDays(ny, -1, cal), { year: 1492, dayOfYear: 61 });
 });
+
+test('calendrier : format anglais natif', async () => {
+  const { DEFAULT, format, fromMonthDay } = await import('../../shared/calendar.js');
+  const cal = { ...DEFAULT, months: [{ name: 'Frost', days: 30 }], era: 'DR' };
+  assert.equal(format(fromMonthDay(1492, 0, 3, cal), cal, 'en'), 'Frost 3, year 1492 DR');
+});

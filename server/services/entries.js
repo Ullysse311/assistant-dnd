@@ -22,6 +22,8 @@ export function present(ctx, actor, row, { full = true } = {}) {
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, revealedAt: row.revealed_at, deletedAt: row.deleted_at,
     canWrite: canWriteEntry(actor, row), mine: row.owner_id === actor.userId,
   };
+  if (row.comment_count !== undefined) { out.commentCount = row.comment_count; out.lastCommentAt = row.last_comment_at || null; }
+  if (row.votes_up !== undefined) out.votes = { up: row.votes_up, down: row.votes_down, mine: row.votes_mine || 0 };
   if (full) out.body = row.body;
   else out.excerpt = String(row.body || '').replace(/[#*_>`[\]()]/g, '').slice(0, 220);
   if (row.visibility === 'custom' && row.owner_id === actor.userId) {
@@ -67,7 +69,13 @@ export function list(ctx, actor, f = {}) {
   const limit = int(f.limit ?? 50, { min: 1, max: 500, name: 'limite' });
   const order = f.sort === 'title' ? 'e.title COLLATE NOCASE ASC, e.id' : f.sort === 'created' ? 'e.created_at DESC, e.id' : 'e.pinned DESC, e.updated_at DESC, e.id';
   if (f.cursor) { where.push('e.updated_at < @cursor'); p.cursor = String(f.cursor); }
-  const rows = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e ${ftsJoin} JOIN users u ON u.id = e.owner_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${limit + 1}`).all(p);
+  const rows = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name,
+      (SELECT COUNT(*) FROM comments c WHERE c.entry_id = e.id AND c.deleted_at IS NULL) AS comment_count,
+      (SELECT MAX(c.created_at) FROM comments c WHERE c.entry_id = e.id AND c.deleted_at IS NULL) AS last_comment_at
+      ${f.withVotes ? `, (SELECT COUNT(*) FROM votes v WHERE v.entry_id = e.id AND v.value > 0) AS votes_up,
+      (SELECT COUNT(*) FROM votes v WHERE v.entry_id = e.id AND v.value < 0) AS votes_down,
+      (SELECT v.value FROM votes v WHERE v.entry_id = e.id AND v.user_id = @uid) AS votes_mine` : ''}
+    FROM entries e ${ftsJoin} JOIN users u ON u.id = e.owner_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${limit + 1}`).all(p);
   const more = rows.length > limit; if (more) rows.pop();
   return { items: rows.map((r) => present(ctx, actor, r, { full: !!f.full })), next: more && f.sort !== 'title' ? rows.at(-1)?.updated_at : null };
 }
@@ -88,10 +96,12 @@ export function get(ctx, actor, id, { withContext = true } = {}) {
   const out = present(ctx, actor, row);
   if (!withContext) return out;
   const p = { ...sqlParams(actor), cid: actor.campaignId, id };
-  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
-  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
+  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
+  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
   out.children = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.parent_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')} ORDER BY e.created_at`).all(p).map((r) => present(ctx, actor, r));
   out.comments = listComments(ctx, actor, id);
+  out.commentCount = out.comments.length;
+  out.lastCommentAt = out.comments.at(-1)?.createdAt || null;
   out.votes = voteSummary(ctx, actor, id);
   out.revisionCount = ctx.db.prepare('SELECT COUNT(*) n FROM entry_revisions WHERE entry_id = ?').get(id).n;
   return out;
@@ -140,7 +150,7 @@ export function create(ctx, actor, input) {
       VALUES (@id, @cid, @uid, @type, @title, @body, @data, @vis, @collab, @parent, @sess, @char, @pinned, 1, @t, @t, @rev)`).run({
       id, cid: actor.campaignId, uid: actor.userId, type: v.type, title: v.title || '', body: v.body || '', data: toJson(v.data || {}),
       vis: visibility, collab, parent: v.parent_id || null, sess: v.session_id || null, char: v.character_id || null, pinned: v.pinned || 0, t,
-      rev: visibility === 'group' && actor.isGm ? t : null,
+      rev: visibility === 'group' ? t : null,
     });
     if (visibility === 'custom') setAcl(ctx, actor, id, input.acl || []);
     syncLinks(ctx, id, v.body || '');
@@ -184,6 +194,11 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     notifyMembers(ctx, actor.campaignId, 'revealed', { entryId: id, title: after.title, type: after.type }, { except: [actor.userId] });
   }
   if (v.body !== undefined) notifyMentions(ctx, actor, after, row.body);
+  // expédition validée : les inscrits sont prévenus
+  if (row.type === 'expedition' && v.data && v.data.status === 'scheduled' && parseJson(row.data).status !== 'scheduled') {
+    const ids = new Set([row.owner_id, ...(v.data.signups || []).map((x) => x.userId)].filter(Boolean));
+    for (const uid of ids) if (uid !== actor.userId) notifyUser(ctx, uid, actor.campaignId, 'expedition', { entryId: id, title: after.title });
+  }
   return present(ctx, actor, after);
 }
 
@@ -207,7 +222,32 @@ export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) 
   if (row.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut changer la visibilité.');
   const patch = { visibility, acl };
   if (visibility === 'group') patch.collab = collab ?? (WIKI_TYPES.has(row.type) ? 1 : row.collab);
-  return update(ctx, actor, id, patch, {});
+  const out = update(ctx, actor, id, patch, {});
+  // document révélé ou carte : le fichier attaché suit la visibilité de l'entrée (révélation en un seul geste)
+  // le portrait d'une fiche suit aussi sa publication (jamais l'inverse : dépublier ne cache pas une image déjà vue)
+  const d = parseJson(row.data);
+  const vis = visibility === 'group' ? 'group' : visibility === 'gm' ? 'gm' : 'private';
+  const setAsset = (aid, v) => aid && ctx.db.prepare('UPDATE assets SET visibility = ? WHERE id = ? AND campaign_id = ? AND owner_id = ?').run(v, String(aid), actor.campaignId, actor.userId);
+  if (['handout', 'map'].includes(row.type)) setAsset(d.assetId || d.image, vis);
+  if (d.portrait && visibility === 'group') setAsset(d.portrait, 'group');
+  return out;
+}
+
+/** Le MJ classe une question qu'on lui a posée (« Au MJ ») sans pouvoir modifier le texte du joueur. */
+export function gmResolve(ctx, actor, id, { resolved = true, answer } = {}) {
+  const row = rowById(ctx, id);
+  assertReadEntry(ctx, actor, row);
+  if (!actor.isGm) throw forbidden('Réservé au MJ.');
+  if (row.type !== 'question') throw bad('Type inconnu.');
+  const d = parseJson(row.data);
+  d.resolved = !!resolved;
+  if (answer !== undefined) d.answer = str(answer || '', { name: 'texte', max: 20000, trim: false });
+  d.resolvedBy = actor.userId; d.resolvedAt = now();
+  ctx.db.prepare('UPDATE entries SET data = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(d), now(), id);
+  const after = rowById(ctx, id);
+  notify(ctx, after, 'updated');
+  if (row.owner_id !== actor.userId) notifyUser(ctx, row.owner_id, actor.campaignId, 'gm_answer', { entryId: id, title: row.title, by: actor.user.displayName });
+  return present(ctx, actor, after);
 }
 
 function setAcl(ctx, actor, id, acl) {

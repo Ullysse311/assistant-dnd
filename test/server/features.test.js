@@ -294,3 +294,17 @@ test('push : clés VAPID créées au premier démarrage, module chargé sans err
   } finally { srv.ctx.log.warn = orig; }
   assert.ok(!warns.some((w) => /setVapidDetails|is not a function|undefined/.test(w)), warns.join('\n'));
 });
+
+test('révéler un document : le fichier suit en un seul geste ; agenda à l’heure de la campagne', async () => {
+  const { gm, remy } = P;
+  const a = (await upload(gm, PNG, { visibility: 'gm' })).body;
+  const h = (await gm.post(`${B()}/entries`, { type: 'handout', title: 'Lettre', visibility: 'gm', data: { assetId: a.id } })).body;
+  const get = () => fetch(`${srv.base}${a.url}`, { headers: { cookie: remy.cookie } });
+  assert.equal((await get()).status, 404);
+  await gm.post(`${B()}/entries/${h.id}/visibility`, { visibility: 'group' });
+  assert.equal((await get()).status, 200);
+  await gm.post(`${B()}/entries`, { type: 'session', title: 'Heure locale', visibility: 'group', data: { date: '2026-12-16', time: '19:30' } });
+  const ics = await (await fetch(`${srv.base}${B()}/export?format=ics`, { headers: { cookie: remy.cookie } })).text();
+  assert.match(ics, /DTSTART;TZID=Europe\/Paris:20261216T193000/);
+  assert.match(ics, /DTEND;TZID=Europe\/Paris:20261216T223000/);
+});

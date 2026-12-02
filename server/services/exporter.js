@@ -82,15 +82,27 @@ export function ics(ctx, actor, baseUrl) {
   const items = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.data FROM entries e WHERE e.campaign_id = @cid AND e.type IN ('session','expedition') AND ${entryReadableSql('e')}`).all(p);
   const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   const dt = (iso) => String(iso).replace(/[-:]/g, '').replace(/\.\d+/, '').replace(/Z?$/, 'Z');
+  const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(actor.campaignId)?.settings);
+  const tz = /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2}$/.test(String(settings.timezone || '')) ? settings.timezone : 'Europe/Paris';
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Grimoire de la Guilde//FR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Grimoire de la Guilde'];
   for (const it of items) {
     const d = parseJson(it.data);
-    const start = d.startsAt || (d.date && d.time ? `${d.date}T${d.time}:00` : null);
-    if (!start) continue;
-    const startDate = new Date(start);
-    if (Number.isNaN(startDate.getTime())) continue;
-    const end = new Date(startDate.getTime() + (Number(d.durationMin) || 180) * 60000);
-    lines.push('BEGIN:VEVENT', `UID:${it.id}@grimoire`, `DTSTAMP:${dt(new Date().toISOString())}`, `DTSTART:${dt(startDate.toISOString())}`, `DTEND:${dt(end.toISOString())}`, `SUMMARY:${esc((it.type === 'expedition' ? (isEn(actor) ? 'Expedition: ' : 'Expédition : ') : (isEn(actor) ? 'Session: ' : 'Session : ')) + it.title)}`, `URL:${baseUrl}/#/c/${actor.campaignId}/e/${it.id}`, 'END:VEVENT');
+    const dur = (Number(d.durationMin) || 180) * 60000;
+    let dStart, dEnd;
+    if (d.startsAt) {
+      const s0 = new Date(d.startsAt);
+      if (Number.isNaN(s0.getTime())) continue;
+      dStart = `DTSTART:${dt(s0.toISOString())}`; dEnd = `DTEND:${dt(new Date(s0.getTime() + dur).toISOString())}`;
+    } else if (d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) {
+      if (d.time && /^\d{2}:\d{2}$/.test(d.time)) {
+        // heure locale de la campagne (fuseau IANA), pas l'heure du serveur
+        const local = (iso) => iso.replace(/[-:]/g, '').slice(0, 15);
+        const s0 = `${d.date}T${d.time}:00`;
+        const e0 = new Date(Date.parse(`${s0}Z`) + dur).toISOString();
+        dStart = `DTSTART;TZID=${tz}:${local(s0)}`; dEnd = `DTEND;TZID=${tz}:${local(e0)}`;
+      } else { dStart = `DTSTART;VALUE=DATE:${d.date.replace(/-/g, '')}`; dEnd = null; }
+    } else continue;
+    lines.push('BEGIN:VEVENT', `UID:${it.id}@grimoire`, `DTSTAMP:${dt(new Date().toISOString())}`, dStart, ...(dEnd ? [dEnd] : []), `SUMMARY:${esc((it.type === 'expedition' ? (isEn(actor) ? 'Expedition: ' : 'Expédition : ') : (isEn(actor) ? 'Session: ' : 'Session : ')) + it.title)}`, `URL:${baseUrl}/#/c/${actor.campaignId}/e/${it.id}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';

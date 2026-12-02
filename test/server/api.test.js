@@ -268,3 +268,33 @@ test('guides servis à l’interface, dans la langue demandée', async () => {
   assert.equal((await P.julien.get('/api/docs/..%2Fpackage.json')).status, 404);
   assert.equal((await srv.client().get('/api/docs/connecteur')).status, 401);
 });
+
+test('liste avec votes et commentaires, nature des liens, date de publication', async () => {
+  const { julien, remy, cid } = P;
+  const r = (await julien.post(E(cid), { type: 'rumor', title: 'Rumeur votée', visibility: 'group' })).body;
+  assert.ok(r.revealedAt, 'publiée dès la création par un joueur');
+  await remy.post(`${E(cid)}/${r.id}/vote`, { value: 1 });
+  await remy.post(`${E(cid)}/${r.id}/comments`, { body: 'Plausible' });
+  const it = (await julien.get(`${E(cid)}?type=rumor&withVotes=1`)).body.items.find((x) => x.id === r.id);
+  assert.deepEqual(it.votes, { up: 1, down: 0, mine: 0 });
+  assert.equal(it.commentCount, 1);
+  assert.ok(it.lastCommentAt);
+  const n = (await julien.post(E(cid), { type: 'npc', title: 'Donneur', visibility: 'group' })).body;
+  const q = (await julien.post(E(cid), { type: 'quest', title: 'Quête liée', visibility: 'group', body: `Voir [[entry:${n.id}]]` })).body;
+  await julien.post(`${E(cid)}/${q.id}/links`, { to: n.id, kind: 'giver' });
+  const full = (await julien.get(`${E(cid)}/${q.id}`)).body;
+  assert.deepEqual(full.links.map((l) => l.kind).sort(), ['giver', 'mention']);
+});
+
+test('le MJ classe une question « Au MJ » sans pouvoir réécrire le texte du joueur', async () => {
+  const { julien, gm, remy, cid } = P;
+  const q = (await julien.post(E(cid), { type: 'question', title: 'Outils de cordonnier ?', visibility: 'gm' })).body;
+  assert.equal((await remy.post(`${E(cid)}/${q.id}/resolve`, { resolved: true })).status, 404);
+  const r = await gm.post(`${E(cid)}/${q.id}/resolve`, { resolved: true, answer: 'Oui, confirmé.' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.resolved, true);
+  assert.equal(r.body.data.answer, 'Oui, confirmé.');
+  assert.equal((await gm.patch(`${E(cid)}/${q.id}`, { title: 'réécrit' })).status, 403);
+  const n = (await julien.get('/api/notifications?unread=1')).body.items;
+  assert.ok(n.some((x) => x.kind === 'gm_answer' && x.payload.entryId === q.id));
+});

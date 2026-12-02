@@ -26,10 +26,12 @@ export function describe(date, cal = DEFAULT) {
   }
   return { year: date.year, month: 0, monthName: cal.months[0].name, day: 1, festival: null };
 }
-export function format(date, cal = DEFAULT) {
+export function format(date, cal = DEFAULT, lang = 'fr') {
   const x = describe(date, cal);
   const era = cal.era ? ` ${cal.era}` : '';
-  return x.festival ? `${x.festival}${x.day > 1 ? ` (jour ${x.day})` : ''}, an ${x.year}${era}` : `${x.day} ${x.monthName}, an ${x.year}${era}`;
+  const yr = lang === 'en' ? `year ${x.year}` : `an ${x.year}`;
+  if (x.festival) return `${x.festival}${x.day > 1 ? (lang === 'en' ? ` (day ${x.day})` : ` (jour ${x.day})`) : ''}, ${yr}${era}`;
+  return lang === 'en' ? `${x.monthName} ${x.day}, ${yr}${era}` : `${x.day} ${x.monthName}, ${yr}${era}`;
 }
 /** Ajoute (ou retire) des jours. */
 export function addDays(date, n, cal = DEFAULT) {

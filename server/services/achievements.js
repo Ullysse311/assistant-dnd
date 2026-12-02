@@ -5,25 +5,25 @@ import { totalCp } from '../../shared/loot.js';
 const MILESTONES = [1, 5, 10, 25, 50, 100];
 const EN = {
   ...Object.fromEntries(MILESTONES.map((m) => [`sessions-${m}`, [m === 1 ? 'First session' : `${m} sessions`, `Play ${m} session${m > 1 ? 's' : ''} together`]])),
-  'quests-1': ['First quest completed', ''], 'quests-10': ['10 quests completed', ''], 'quests-25': ['25 quests completed', ''],
+  'quests-1': ['First quest completed', 'Complete a group quest'], 'quests-10': ['10 quests completed', 'Complete 10 group quests'], 'quests-25': ['25 quests completed', 'Complete 25 group quests'],
   'first-dragon': ['First dragon', 'Defeat a dragon'], 'bestiary-10': ['Seasoned hunters', '10 creatures defeated'],
   'loot-1000': ['A thousand gold pieces', '1,000 gp of loot in total'], 'quotes-10': ['Wall of legends', '10 quotes on the wall'],
-  pantheon: ['The first to fall', 'A hero joins the Pantheon'], 'nat20-20': ['Blessed by Lady Luck', '20 public natural 20s'],
+  pantheon: ['The first to fall', 'A hero joins the Pantheon'], 'nat20-20': ['Blessed by fate', '20 public natural 20s'],
   'expedition-1': ['First expedition', 'A West Marches expedition completed'],
 };
 
-export function compute(ctx, actor) {
+export function compute(ctx, actor, { lang } = {}) {
   const cid = actor.campaignId;
   const pub = (type) => ctx.db.prepare("SELECT id, title, data, created_at FROM entries WHERE campaign_id = ? AND type = ? AND visibility = 'group' AND deleted_at IS NULL ORDER BY created_at").all(cid, type).map((r) => ({ ...r, data: parseJson(r.data) }));
   const out = [];
-  const en = actor.user?.lang === 'en';
+  const en = (lang || actor.user?.lang) === 'en';
   const add = (id, icon, title, detail, earnedAt, progress) => out.push({ id, icon, title: en ? EN[id]?.[0] || title : title, detail: en ? EN[id]?.[1] ?? detail : detail, earned: !!earnedAt, earnedAt: earnedAt || null, progress: progress || null });
 
   const sessions = pub('session').filter((s) => s.data.status !== 'planned');
   for (const m of MILESTONES) add(`sessions-${m}`, 'calendar', m === 1 ? 'Première session' : `${m} sessions`, `Jouer ${m} session${m > 1 ? 's' : ''} ensemble`, sessions[m - 1]?.created_at, { value: Math.min(sessions.length, m), max: m });
 
   const quests = pub('quest').filter((q) => q.data.status === 'done');
-  for (const m of [1, 10, 25]) add(`quests-${m}`, 'scroll', m === 1 ? 'Première quête accomplie' : `${m} quêtes accomplies`, '', quests[m - 1]?.created_at, { value: Math.min(quests.length, m), max: m });
+  for (const m of [1, 10, 25]) add(`quests-${m}`, 'scroll', m === 1 ? 'Première quête accomplie' : `${m} quêtes accomplies`, m === 1 ? 'Mener à bien une quête du groupe' : `Mener à bien ${m} quêtes du groupe`, quests[m - 1]?.created_at, { value: Math.min(quests.length, m), max: m });
 
   const beasts = pub('creature').filter((c) => /vaincu|defeated|tué|killed/i.test(String(c.data.status || '')));
   const isDragon = (c) => /dragon|drake|wyrm/i.test(`${c.title} ${c.data.srd?.id || ''}`);
@@ -43,7 +43,7 @@ export function compute(ctx, actor) {
   add('pantheon', 'skull', 'Le premier tombé', 'Un héros rejoint le Panthéon', fallen[0]?.updated_at);
 
   const nat20 = ctx.db.prepare("SELECT result, created_at FROM dice_rolls WHERE campaign_id = ? AND visibility = 'group' ORDER BY created_at").all(cid).filter((r) => { const x = parseJson(r.result); return x.nat === 20 || x.natural === 20 || (x.d20 && x.d20 === 20); });
-  add('nat20-20', 'd20', 'Bénis de Tymora', '20 réussites naturelles publiques', nat20[19]?.created_at, { value: Math.min(nat20.length, 20), max: 20 });
+  add('nat20-20', 'd20', 'Bénis du destin', '20 réussites naturelles publiques', nat20[19]?.created_at, { value: Math.min(nat20.length, 20), max: 20 });
 
   const exped = pub('expedition').filter((e) => e.data.status === 'done');
   add('expedition-1', 'compass', 'Première expédition', 'Une expédition West Marches menée à bien', exped[0]?.created_at);
@@ -52,6 +52,6 @@ export function compute(ctx, actor) {
 
 /** Panthéon : personnages tombés (ou retirés), avec leur épitaphe. */
 export function pantheon(ctx, actor) {
-  return ctx.db.prepare(`SELECT c.id, c.name, c.status, c.sheet, c.updated_at, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status IN ('dead','retired') ORDER BY c.updated_at DESC`).all(actor.campaignId)
-    .map((c) => { const s = parseJson(c.sheet); return { id: c.id, name: c.name, status: c.status, ownerName: c.owner_name, epitaph: s.epitaph || '', deeds: s.deeds || [], level: s.level || null, classes: s.classes || [], portrait: s.portrait || null, at: c.updated_at }; });
+  return ctx.db.prepare(`SELECT c.id, c.name, c.status, c.sheet, c.updated_at, c.owner_id, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status IN ('dead','retired') ORDER BY c.updated_at DESC`).all(actor.campaignId)
+    .map((c) => { const s = parseJson(c.sheet); return { id: c.id, name: c.name, status: c.status, ownerId: c.owner_id, mine: c.owner_id === actor.userId, ownerName: c.owner_name, epitaph: s.epitaph || '', deeds: s.deeds || [], level: s.level || null, classes: s.classes || [], portrait: s.portrait || null, at: c.updated_at }; });
 }
