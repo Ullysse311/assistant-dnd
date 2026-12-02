@@ -117,9 +117,8 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   const find = (cid) => { const c = s.order.find((x) => x.id === cid); if (!c) throw notFound('Combattant introuvable.'); return c; };
   const mineOrDriver = (c) => { if (!driver && c.ownerId !== actor.userId) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
-  let q = '';
   let entry = null; // { code, p, secret }
-  const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; q = code; };
+  const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
   const before = s.order[s.turn]?.id;
   switch (action) {
     case 'join': {
