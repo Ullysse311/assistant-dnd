@@ -76,11 +76,15 @@ export function book(ctx, actor) {
   return { campaign: camp?.name, generatedAt: new Date().toISOString(), sessions: sessions.map((s) => ({ ...s, feed: feed.filter((f) => f.sessionId === s.id) })), wiki };
 }
 
+// caractères de contrôle interdits dans un calendrier (injection de lignes)
+// eslint-disable-next-line no-control-regex
+const CTRL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
+
 /** Agenda ICS des sessions et expéditions datées (lisibles par l'utilisateur). */
 export function ics(ctx, actor, baseUrl) {
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
   const items = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.data FROM entries e WHERE e.campaign_id = @cid AND e.type IN ('session','expedition') AND ${entryReadableSql('e')}`).all(p);
-  const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n').replace(CTRL, '');
   const dt = (iso) => String(iso).replace(/[-:]/g, '').replace(/\.\d+/, '').replace(/Z?$/, 'Z');
   const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(actor.campaignId)?.settings);
   const tz = /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2}$/.test(String(settings.timezone || '')) ? settings.timezone : 'Europe/Paris';

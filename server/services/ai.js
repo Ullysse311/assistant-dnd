@@ -3,7 +3,8 @@
 import { bad, forbidden, AppError } from '../lib/errors.js';
 import { str, oneOf } from '../lib/validate.js';
 import { entryReadableSql, sqlParams } from '../lib/perms.js';
-import { resolveAnthropicKey } from './secrets.js';
+import { resolveAnthropicKey, getSecret } from './secrets.js';
+import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
 import * as characters from './characters.js';
 import * as srd from './srd.js';
@@ -135,9 +136,26 @@ function checkAccess(ctx, actor, mode) {
   oneOf(mode, MODES, { name: 'mode' });
   if (GM_ONLY.has(mode) && !actor.isGm) throw forbidden('Réservé au MJ.');
   if (actor.role === 'guest' && !['ask', 'rules', 'memory', 'translate', 'briefing'].includes(mode)) throw forbidden('Un invité ne peut utiliser que les questions.');
-  const key = resolveAnthropicKey(ctx, actor);
+  const own = getSecret(ctx, 'user', actor.userId, 'anthropic');
+  const key = own || resolveAnthropicKey(ctx, actor);
   if (!key) throw new AppError(412, 'ai_unavailable', 'L’IA dans l’appli n’est pas activée : ajoute ta clé Anthropic dans tes réglages (ou utilise le connecteur Claude).');
+  // la clé de la campagne ou du serveur est payée par quelqu'un d'autre : pas pour les invités (sauf choix du MJ), et avec un quota
+  if (!own && actor.role === 'guest') {
+    const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(actor.campaignId)?.settings);
+    if (!settings.aiGuests) throw forbidden('Un invité utilise seulement sa propre clé.');
+  }
+  rateLimit(ctx, actor.userId, own ? ctx.config.aiPerHourOwn ?? 300 : ctx.config.aiPerHour ?? (Number(process.env.AI_PER_HOUR) || 60));
   return key;
+}
+
+/** Quota glissant sur une heure, par utilisateur (en mémoire : suffisant pour un seul serveur). */
+function rateLimit(ctx, userId, perHour) {
+  ctx.aiCalls ||= new Map();
+  const nowMs = Date.now();
+  const list = (ctx.aiCalls.get(userId) || []).filter((t) => nowMs - t < 3600_000);
+  if (list.length >= perHour) throw new AppError(429, 'ai_quota', 'Tu as beaucoup sollicité l’IA : réessaie dans un moment.');
+  list.push(nowMs);
+  ctx.aiCalls.set(userId, list);
 }
 
 function aiError(e) {

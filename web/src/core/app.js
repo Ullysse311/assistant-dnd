@@ -163,6 +163,7 @@ function campaignErrorHtml(ctx) {
 // ------------------------------------------------------------ démarrage
 /** Appelé par main.js : options { mock } */
 export async function boot({ viewsList = [], widgetsList = [] } = {}) {
+  api.setOwner(() => getMe()?.id || null);
   for (const v of viewsList) registerView(v);
   for (const w of widgetsList) registerWidget(w);
   if (!views.has('notfound')) registerView({ id: 'notfound', scope: 'global', title: 'app.notFound', render: (c) => `<div class="card empty"><p>${c.th('app.notFound')}</p><a class="btn primary" href="#/">${c.th('nav.home')}</a></div>` });
@@ -238,6 +239,13 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
 
 /** Déconnexion. */
 export async function signOut() {
+  const me = getMe();
+  const pending = api.queue.size();
+  if (pending) {
+    // appareil partagé : les saisies non envoyées ne doivent ni rester en clair ni partir sous le compte suivant
+    if (!(await confirm(t('sync.logoutPending', { n: pending }), { danger: true, ok: t('auth.logout') }))) return;
+  }
+  if (me) api.queue.clearFor(me.id);
   try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
   setMe(null); store.clear(); api.events.disconnect();
   go('#/login', { replace: true });

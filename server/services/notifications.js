@@ -87,9 +87,22 @@ export function markRead(ctx, userId, ids) {
   else for (const id of [].concat(ids || [])) ctx.db.prepare('UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ?').run(t, String(id), userId);
   return { ok: true };
 }
+/** Services de notification des navigateurs (seules destinations autorisées : pas de requête vers une adresse arbitraire). */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
+export function isPushEndpoint(endpoint, extra = []) {
+  let u; try { u = new URL(String(endpoint)); } catch { return false; }
+  if (u.protocol !== 'https:' || u.port) return false;
+  return PUSH_HOSTS.some((re) => re.test(u.hostname)) || extra.includes(u.hostname);
+}
 export function subscribe(ctx, userId, sub) {
-  if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw bad('Abonnement push invalide.');
-  ctx.db.prepare('INSERT INTO push_subscriptions (endpoint, user_id, keys, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, keys = excluded.keys').run(sub.endpoint, userId, JSON.stringify({ p256dh: sub.keys.p256dh, auth: sub.keys.auth }), now());
+  if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth || String(sub.endpoint).length > 1000) throw bad('Abonnement push invalide.');
+  if (!isPushEndpoint(sub.endpoint, ctx.config.pushHosts || [])) throw bad('Service de notifications non reconnu.');
+  const existing = ctx.db.prepare('SELECT user_id FROM push_subscriptions WHERE endpoint = ?').get(sub.endpoint);
+  if (existing && existing.user_id !== userId) {
+    // un même appareil passé à un autre compte : l'ancien abonnement est retiré (jamais réattribué en silence)
+    ctx.db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
+  }
+  ctx.db.prepare('INSERT INTO push_subscriptions (endpoint, user_id, keys, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET keys = excluded.keys').run(sub.endpoint, userId, JSON.stringify({ p256dh: String(sub.keys.p256dh).slice(0, 200), auth: String(sub.keys.auth).slice(0, 100) }), now());
   return { ok: true };
 }
 export function unsubscribe(ctx, userId, endpoint) {

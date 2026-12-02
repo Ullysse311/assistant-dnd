@@ -50,8 +50,16 @@ export function compute(ctx, actor, { lang } = {}) {
   return out;
 }
 
-/** Panthéon : personnages tombés (ou retirés), avec leur épitaphe. */
+/** Panthéon : personnages tombés (ou retirés), avec leur épitaphe — détails selon le partage choisi par leur joueur. */
 export function pantheon(ctx, actor) {
-  return ctx.db.prepare(`SELECT c.id, c.name, c.status, c.sheet, c.updated_at, c.owner_id, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status IN ('dead','retired') ORDER BY c.updated_at DESC`).all(actor.campaignId)
-    .map((c) => { const s = parseJson(c.sheet); return { id: c.id, name: c.name, status: c.status, ownerId: c.owner_id, mine: c.owner_id === actor.userId, ownerName: c.owner_name, epitaph: s.epitaph || '', deeds: s.deeds || [], level: s.level || null, classes: s.classes || [], portrait: s.portrait || null, at: c.updated_at }; });
+  return ctx.db.prepare(`SELECT c.id, c.name, c.status, c.sheet, c.updated_at, c.owner_id, c.share_group, c.share_gm, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status IN ('dead','retired') ORDER BY c.updated_at DESC`).all(actor.campaignId)
+    .map((c) => {
+      const s = parseJson(c.sheet);
+      const level = c.owner_id === actor.userId ? 'owner' : actor.isGm ? c.share_gm : c.share_group;
+      const out = { id: c.id, name: c.name, status: c.status, ownerId: c.owner_id, mine: c.owner_id === actor.userId, ownerName: c.owner_name, epitaph: s.epitaph || '', portrait: s.portrait || null, at: c.updated_at, access: level };
+      // l'épitaphe est écrite pour le Panthéon ; le reste suit le partage (état : classe et niveau ; complet : exploits)
+      if (level !== 'name') { out.level = s.level ?? null; out.classes = (s.classes || []).map((x) => ({ id: x.id, level: x.level, subclass: x.subclass || null })); }
+      if (level === 'owner' || level === 'full') out.deeds = Array.isArray(s.deeds) ? s.deeds : [];
+      return out;
+    });
 }

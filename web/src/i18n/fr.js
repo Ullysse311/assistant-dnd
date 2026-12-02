@@ -419,4 +419,5 @@ export default {
   'nav.group.outils': 'Outils',
   'nav.command': 'Barre de commande',
   'nav.commandHint': 'Ex. « -7 gobelin », « +12 po », « repos long », « note : … ». Ctrl+K l’ouvre depuis n’importe quel écran.',
+  'sync.logoutPending': { one: 'Une saisie n’a pas encore été envoyée (hors ligne). Elle sera perdue si tu te déconnectes maintenant.', other: '{n} saisies n’ont pas encore été envoyées (hors ligne). Elles seront perdues si tu te déconnectes maintenant.' },
 };

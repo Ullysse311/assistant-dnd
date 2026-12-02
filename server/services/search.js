@@ -9,7 +9,7 @@ export function search(ctx, actor, q, { limit = 30, types } = {}) {
   const p = { cid: actor.campaignId, ...sqlParams(actor), q: ftsQuery(text), like: `%${text.replace(/[%_]/g, '')}%` };
   let typeSql = '';
   if (types) { const ts = String(types).split(',').filter(Boolean).slice(0, 20); typeSql = `AND e.type IN (${ts.map((_, i) => '@ty' + i).join(',')})`; ts.forEach((t, i) => { p['ty' + i] = t; }); }
-  const n = Math.min(100, Number(limit) || 30);
+  const n = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 30));
   const rows = ctx.db.prepare(`
     SELECT e.*, u.display_name AS owner_name, bm25(entries_fts, 5.0, 1.0) AS score
     FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid JOIN users u ON u.id = e.owner_id

@@ -22,16 +22,22 @@ function rowOf(ctx, actor, id) {
   if (!r || r.campaign_id !== actor.campaignId) throw notFound('Combat introuvable.');
   return r;
 }
-/** Qui pilote : le MJ, ou le joueur qui a lancé le combat. */
+/** Qui mène le tour (suivant, précédent, fin, ajouts) : le MJ, ou le joueur qui a lancé le combat. */
 function canDrive(actor, row) { return actor.isGm || row.created_by === actor.userId; }
+/**
+ * Les secrets d'un combattant (caché, PV, CA, note) ne dépendent JAMAIS du simple fait de mener le combat :
+ * le MJ voit tout ; un joueur ne voit que les secrets des combattants qu'il a lui-même ajoutés.
+ */
+const sees = (actor, c) => actor.isGm || (c.addedBy && c.addedBy === actor.userId);
 
-/** Vue d'un combat pour un acteur : combattants cachés et PV des PNJ réservés au pilote. */
+/** Vue d'un combat pour un acteur : combattants cachés et PV des PNJ réservés au MJ (ou à qui les a ajoutés). */
 export function project(ctx, actor, row) {
   const s = parseJson(row.state, {});
   const driver = canDrive(actor, row);
   const chars = new Map(ctx.db.prepare('SELECT id, owner_id, sheet, share_group, share_gm, status FROM characters WHERE campaign_id = ?').all(actor.campaignId).map((c) => [c.id, c]));
-  const order = (s.order || []).filter((c) => driver || !c.hidden).map((c) => {
-    const out = { id: c.id, name: c.name, init: c.init, kind: c.kind, characterId: c.characterId || null, ownerId: c.ownerId || null, conditions: c.conditions || [], hidden: !!c.hidden, note: driver ? c.note || '' : undefined };
+  const order = (s.order || []).filter((c) => !c.hidden || sees(actor, c)).map((c) => {
+    const mine = sees(actor, c);
+    const out = { id: c.id, name: c.name, init: c.init, kind: c.kind, characterId: c.characterId || null, ownerId: c.ownerId || null, conditions: c.conditions || [], hidden: !!c.hidden, note: mine ? c.note || '' : undefined, canEdit: c.kind === 'pc' ? (c.ownerId === actor.userId || actor.isGm) : mine };
     if (c.kind === 'pc' && c.characterId && chars.has(c.characterId)) {
       const ch = chars.get(c.characterId);
       const sheet = parseJson(ch.sheet);
@@ -40,16 +46,16 @@ export function project(ctx, actor, row) {
       if (level !== 'name') out.hpState = hpState(sheet, ch.status);
       if (level === 'owner' || level === 'full') out.ac = sheet.ac ?? null;
     } else if (c.kind !== 'pc') {
-      if (driver || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
+      if (mine || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
       if (c.hp?.max) out.hpState = hpState({ hp: c.hp });
-      if (driver) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; }
+      if (mine) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; }
     }
     return out;
   });
   const cur = (s.order || [])[s.turn];
   return {
-    id: row.id, status: row.status, round: s.round || 1, turnId: cur && (driver || !cur.hidden) ? cur.id : null,
-    order, log: (s.log || []).filter((l) => driver || !l.secret).slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
+    id: row.id, status: row.status, round: s.round || 1, turnId: cur && (!cur.hidden || sees(actor, cur)) ? cur.id : null,
+    order, isGm: !!actor.isGm, log: (s.log || []).filter((l) => !l.secret || actor.isGm || l.by === actor.userId).slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
   };
 }
 
@@ -58,7 +64,7 @@ export function current(ctx, actor) {
   return row ? project(ctx, actor, row) : null;
 }
 export function list(ctx, actor, { limit = 20 } = {}) {
-  return ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? ORDER BY created_at DESC LIMIT ?').all(actor.campaignId, Math.min(100, Number(limit) || 20)).map((r) => project(ctx, actor, r));
+  return ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? ORDER BY created_at DESC LIMIT ?').all(actor.campaignId, Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20))).map((r) => project(ctx, actor, r));
 }
 export function get(ctx, actor, id) { return project(ctx, actor, rowOf(ctx, actor, id)); }
 
@@ -79,7 +85,7 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
 function normalizeCombatant(ctx, actor, input) {
   const { _byDriver, ...c } = input;
   const kind = oneOf(c.kind || (c.characterId ? 'pc' : 'npc'), ['pc', 'npc', 'ally', 'lair'], { name: 'type' });
-  const out = { id: newId(8), kind, name: str(c.name || '', { name: 'nom', max: 80 }), init: c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' }), conditions: [] };
+  const out = { id: newId(8), kind, addedBy: actor.userId, name: str(c.name || '', { name: 'nom', max: 80 }), init: c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' }), conditions: [] };
   if (kind === 'pc') {
     const ch = ctx.db.prepare('SELECT id, owner_id, name FROM characters WHERE id = ? AND campaign_id = ?').get(c.characterId, actor.campaignId);
     if (!ch) throw bad('Personnage introuvable.');
@@ -91,7 +97,8 @@ function normalizeCombatant(ctx, actor, input) {
     if (c.hp !== undefined) out.hp = { current: int(c.hp?.current ?? c.hp, { min: -999, max: 9999, name: 'PV' }), max: int(c.hp?.max ?? c.hp, { min: 0, max: 9999, name: 'PV max' }) };
     if (c.ac !== undefined) out.ac = int(c.ac, { min: 0, max: 40, name: 'CA' });
     if (c.srd) out.srd = { kind: 'monstre', id: str(c.srd.id || c.srd, { max: 80 }) };
-    out.hidden = !!c.hidden; out.showHp = !!c.showHp;
+    // seul le MJ cache des combattants (un joueur qui mène le combat n'a pas de secrets à garder)
+    out.hidden = !!c.hidden && actor.isGm; out.showHp = !!c.showHp || !actor.isGm;
   }
   return out;
 }
@@ -115,7 +122,7 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   s.order ||= []; s.log ||= [];
   const driver = canDrive(actor, row);
   const find = (cid) => { const c = s.order.find((x) => x.id === cid); if (!c) throw notFound('Combattant introuvable.'); return c; };
-  const mineOrDriver = (c) => { if (!driver && c.ownerId !== actor.userId) throw forbidden('Seul le meneur du combat peut faire ça.'); };
+  const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let entry = null; // { code, p, secret }
   const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
@@ -130,13 +137,15 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
       onlyDriver();
       if (s.order.length >= MAX) throw bad('Trop de combattants.');
       const list = Array.isArray(args.combatants) ? args.combatants : [args];
+      if (s.order.length + list.length > MAX) throw bad('Trop de combattants.');
       for (const x of list) s.order.push(normalizeCombatant(ctx, actor, { ...x, _byDriver: true }));
       sortOrder(s); log('add', { n: list.length }, list.some((x) => x.hidden)); break;
     }
     case 'setInit': { const c = find(args.id); mineOrDriver(c); c.init = int(args.init, { min: -20, max: 60, name: 'initiative' }); sortOrder(s); log('init', { name: c.name, init: c.init }, !!c.hidden); break; }
     case 'update': {
-      onlyDriver();
       const c = find(args.id);
+      if (!(actor.isGm || (c.kind !== 'pc' && c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
+      if (args.hidden !== undefined && !actor.isGm) throw forbidden('Seul le meneur du combat peut faire ça.');
       if (args.name !== undefined) c.name = str(args.name, { min: 1, max: 80, name: 'nom' });
       if (args.hp !== undefined && c.kind !== 'pc') c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
       if (args.damage !== undefined && c.kind !== 'pc' && c.hp) {
@@ -154,7 +163,7 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
     case 'conditions': { const c = find(args.id); mineOrDriver(c); c.conditions = (Array.isArray(args.conditions) ? args.conditions : []).slice(0, 15).map((x) => str(String(x), { max: 40 })); break; }
     case 'remove': {
       const c = find(args.id);
-      if (!(driver || c.ownerId === actor.userId)) throw forbidden('Seul le meneur du combat peut faire ça.');
+      if (!(actor.isGm || c.ownerId === actor.userId || (driver && c.addedBy === actor.userId) || (driver && !c.hidden && c.kind !== 'pc'))) throw forbidden('Seul le meneur du combat peut faire ça.');
       const idx = s.order.indexOf(c); s.order.splice(idx, 1);
       if (idx < s.turn) s.turn--; if (s.turn >= s.order.length) s.turn = 0;
       log('leave', { name: c.name }, !!c.hidden); break;

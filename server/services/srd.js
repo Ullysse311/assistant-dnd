@@ -48,7 +48,7 @@ export function search(ctx, q, { kind, limit = 20 } = {}) {
     scored.push([s, r]);
   }
   scored.sort((a, b) => b[0] - a[0]);
-  return scored.slice(0, Math.min(100, limit)).map(([, r]) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub }));
+  return scored.slice(0, Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20))).map(([, r]) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub }));
 }
 export function get(ctx, kind, id) {
   const m = load(ctx.config.srdDir).byKind.get(kind);

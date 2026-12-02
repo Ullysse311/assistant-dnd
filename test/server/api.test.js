@@ -311,3 +311,44 @@ test('filtres « partagé » et « partagé avec moi » ; dés en critique', asy
   const r = (await julien.post(`/api/campaigns/${cid}/dice`, { expr: '1d6+4', crit: true })).body;
   assert.match(r.result.detail, /2d6/);
 });
+
+test('audit : limites bornées, ICS sans injection de lignes, /src encodé refusé, cartes des sources non servies', async () => {
+  const { julien, cid } = P;
+  assert.equal((await julien.get(`/api/campaigns/${cid}/search?q=a&limit=-Infinity`)).status, 200);
+  assert.ok((await julien.get(`/api/campaigns/${cid}/search?q=a&limit=-1`)).body.entries.length <= 100);
+  await julien.post(E(cid), { type: 'session', title: 'Grotte\rURL:https://evil.example\rLOCATION:x', visibility: 'group', data: { date: '2026-12-30', time: '20:00' } });
+  const ics = await (await fetch(`${srv.base}/api/campaigns/${cid}/export?format=ics`, { headers: { cookie: julien.cookie } })).text();
+  assert.ok(!/\r\nURL:https:\/\/evil/.test(ics), 'pas de ligne injectée');
+  assert.equal((await fetch(`${srv.base}/%73rc/core/util.js`)).status, 404);
+  assert.equal((await fetch(`${srv.base}/dist/app.js.map`)).status, 404);
+});
+
+test('audit : push limité aux services des navigateurs, sans détournement d’abonnement', async () => {
+  const { julien, remy } = P;
+  const keys = { p256dh: 'BOr3m5a7Xz1kQf2s9W9h5n7x4Yb0cR2t6Lq8w3E1u5I7o9P2a4S6d8F0g2H4j6K8l0Z2x4C6v8B0n2M4q6W8e0', auth: 'abcdefghijklmnopqrstuv' };
+  assert.equal((await julien.post('/api/push/subscribe', { endpoint: 'https://127.0.0.1:9/interne', keys })).status, 400);
+  assert.equal((await julien.post('/api/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys })).status, 200);
+  assert.equal((await remy.post('/api/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys })).status, 200);
+  const owner = srv.ctx.db.prepare('SELECT user_id FROM push_subscriptions WHERE endpoint = ?').get('https://fcm.googleapis.com/fcm/send/abc').user_id;
+  assert.equal(owner, remy.user.id, 'le même appareil passe au nouveau compte, l’ancien abonnement est retiré');
+});
+
+test('audit : la déconnexion coupe le flux temps réel', async () => {
+  const c = srv.client();
+  await c.post('/api/auth/login', { username: 'remy', password: 'motdepasse-solide' });
+  const res = await fetch(`${srv.base}/api/campaigns/${P.cid}/events`, { headers: { cookie: c.cookie } });
+  const reader = res.body.getReader(); await reader.read();
+  await c.post('/api/auth/logout');
+  const end = await Promise.race([(async () => { for (;;) { const r = await reader.read(); if (r.done) return 'closed'; } })(), new Promise((r) => setTimeout(() => r('open'), 1000))]);
+  assert.equal(end, 'closed');
+});
+
+test('audit : premier démarrage, une seule invitation administrateur valide', async () => {
+  const s2 = await startServer();
+  try {
+    const u1 = s2.ensureBootstrap(); const u2 = s2.ensureBootstrap();
+    const t1 = u1.split('/').pop(), t2 = u2.split('/').pop();
+    assert.equal((await s2.client().get(`/api/invites/${t1}`)).status, 404, 'l’ancien lien est remplacé');
+    assert.equal((await s2.client().get(`/api/invites/${t2}`)).status, 200);
+  } finally { await s2.close(); }
+});

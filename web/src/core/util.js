@@ -80,16 +80,17 @@ export const ls = {
  * Aucun HTML brut n'est accepté. o : { entryHref(id) → URL, linkLabel (libellé d'un [[entry:ID]] sans libellé) }
  */
 export function md(text, o = {}) {
-  const lines = esc(text || '').split('\n');
+  // lignes bornées : un texte piégé ne doit pas figer l'onglet de tous les membres
+  const lines = esc(String(text || '').slice(0, 200000)).split('\n').map((l) => (l.length > 8000 ? l.slice(0, 8000) + '…' : l));
   const out = [];
   let list = null; let kind = '';
   const inline = (s) => s
-    .replace(/(?:`|&#96;)(.+?)(?:`|&#96;)/g, '<code>$1</code>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[\s(])_(\S(?:.*?\S)?)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
-    .replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
-    .replace(/\[\[entry:([A-Za-z0-9_-]{4,40})(?:\|([^\]]+))?\]\]/g, (m, id, label) => (o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${label || esc(o.linkLabel || '↗')}</a>` : (label || '')))
-    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|#\/)[^\s)]+)\)/g, (m, label, url) => `<a href="${url}"${url[0] === '#' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`);
+    .replace(/(?:`|&#96;)([^`\n]{1,400}?)(?:`|&#96;)/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]{1,400}?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])_([^_\s](?:[^_\n]{0,400}[^_\s])?)_(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
+    .replace(/(^|[\s(])\*([^*\s](?:[^*\n]{0,400}[^*\s])?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
+    .replace(/\[\[entry:([A-Za-z0-9_-]{4,40})(?:\|([^\]\n]{1,200}))?\]\]/g, (m, id, label) => (o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${label || esc(o.linkLabel || '↗')}</a>` : (label || '')))
+    .replace(/\[([^\]\n]{1,300})\]\(((?:https?:\/\/|#\/)[^\s)]{1,2000})\)/g, (m, label, url) => `<a href="${url}"${url[0] === '#' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`);
   const flush = () => { if (list) { out.push(`<${kind}>${list.join('')}</${kind}>`); list = null; } };
   for (const raw of lines) {
     const l = raw.trim();

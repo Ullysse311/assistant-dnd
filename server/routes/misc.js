@@ -4,11 +4,12 @@ import * as dice from '../services/dice.js';
 import * as srd from '../services/srd.js';
 import { notFound } from '../lib/errors.js';
 import { oneOf } from '../lib/validate.js';
+import { userFromRequest } from '../lib/auth.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
   router.get('/campaigns/:cid/search', user, actor, (req, res) => {
-    const out = search.search(ctx, req.actor, req.query.q, { limit: req.query.limit, types: req.query.types });
+    const out = search.search(ctx, req.actor, req.query.q, { limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30)), types: req.query.types });
     if (req.query.srd !== '0') out.srd = srd.search(ctx, req.query.q, { limit: 8 });
     res.json(out);
   });
@@ -16,7 +17,7 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/dice/stats', user, actor, (req, res) => res.json(dice.stats(ctx, req.actor, req.query)));
   router.get('/campaigns/:cid/dice', user, actor, (req, res) => res.json({ items: dice.recent(ctx, req.actor, { limit: req.query.limit ?? 30, mine: req.query.mine === '1' }) }));
 
-  router.get('/srd/search', user, (req, res) => res.json({ items: srd.search(ctx, req.query.q || '', { kind: req.query.kind, limit: Number(req.query.limit) || 20 }) }));
+  router.get('/srd/search', user, (req, res) => res.json({ items: srd.search(ctx, req.query.q || '', { kind: req.query.kind, limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20)) }) }));
   router.get('/srd/:kind/:id', user, (req, res) => {
     const kind = oneOf(req.params.kind, srd.KINDS, { name: 'type' });
     const rec = srd.get(ctx, kind, req.params.id);
@@ -31,7 +32,10 @@ export default function (router, ctx) {
     res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders?.();
     res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ campaignId: req.actor.campaignId, role: req.actor.role })}\n\n`);
-    const off = ctx.hub.add(req.actor, res);
+    // la connexion est revérifiée au ping : déconnexion, mot de passe changé ou session expirée la coupent
+    const token = req.cookies?.gdg_session;
+    const check = () => !!(token && userFromRequest(ctx, req)) && !!ctx.db.prepare('SELECT 1 FROM memberships WHERE campaign_id = ? AND user_id = ?').get(req.actor.campaignId, req.actor.userId);
+    const off = ctx.hub.add(req.actor, res, { check });
     req.on('close', off);
   });
 }

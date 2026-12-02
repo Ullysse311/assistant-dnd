@@ -26,6 +26,8 @@ let flushing = false;
 let netDown = false;
 let unauthorizedHandler = null;
 let queueErrorHandler = null;
+/** Propriétaire de la file : chaque saisie hors ligne n'est rejouée que pour la personne qui l'a faite (appareil partagé). */
+let ownerOf = () => null;
 const syncListeners = new Set();
 const eventListeners = new Set();
 
@@ -93,7 +95,7 @@ async function request(method, path, body, o = {}) {
 function enqueue(method, url, body, key, label, collapse) {
   // un PUT remplace entièrement la ressource ; une écriture marquée collapse remplace la précédente au même endroit
   if (method === 'PUT' || collapse) queue = queue.filter((q) => !(q.method === method && q.url === url && (method === 'PUT' || q.label === (label || ''))));
-  queue.push({ id: uid('q'), method, url, body, key, label: label || '', at: new Date().toISOString() });
+  queue.push({ id: uid('q'), method, url, body, key, label: label || '', at: new Date().toISOString(), owner: ownerOf() || null });
   saveQueue();
   return { queued: true };
 }
@@ -104,7 +106,11 @@ async function flush() {
   flushing = true; emitSync();
   try {
     while (queue.length) {
-      const q = queue[0];
+      // les saisies d'une autre personne (appareil partagé) attendent son retour : jamais rejouées sous ce compte
+      const me = ownerOf();
+      const idx = queue.findIndex((x) => !x.owner || x.owner === me);
+      if (idx < 0) break;
+      const q = queue[idx];
       let res;
       try {
         res = await send(q.method, q.url, q.body, { 'X-Grimoire': '1', 'Idempotency-Key': q.key });
@@ -113,7 +119,7 @@ async function flush() {
       netDown = false;
       if (res.status === 401) { if (unauthorizedHandler) unauthorizedHandler(); break; }
       if (res.status === 408 || res.status === 429 || res.status >= 500) { await sleep(500); break; }
-      queue.shift(); saveQueue();
+      queue.splice(queue.indexOf(q), 1); saveQueue();
       if (res.status >= 400 && queueErrorHandler) queueErrorHandler(q, normalizeError(res.status, res.body));
       else if (res.status < 400) for (const fn of eventListeners) fn({ kind: 'replayed', url: q.url, method: q.method });
     }
@@ -185,7 +191,13 @@ export const api = {
   put: (path, body, o) => request('PUT', path, body ?? {}, o),
   patch: (path, body, o) => request('PATCH', path, body ?? {}, o),
   del: (path, o) => request('DELETE', path, null, o),
-  queue: { list: () => queue.slice(), size: () => queue.length, flush, clear() { queue = []; saveQueue(); } },
+  queue: {
+    list: () => queue.filter((x) => !x.owner || x.owner === ownerOf()), size: () => queue.filter((x) => !x.owner || x.owner === ownerOf()).length, flush,
+    clear() { queue = []; saveQueue(); },
+    /** Retire les saisies en attente d'une personne (déconnexion). */
+    clearFor(userId) { queue = queue.filter((x) => x.owner && x.owner !== userId); saveQueue(); },
+  },
+  setOwner(fn) { ownerOf = typeof fn === 'function' ? fn : () => null; },
   events: {
     connect(cid) { if (cid === esCid && sseState !== 'off') return; closeEvents(); esCid = cid; openEvents(); },
     disconnect: closeEvents,

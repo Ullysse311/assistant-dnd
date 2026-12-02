@@ -23,3 +23,8 @@ test/e2e/shots
 .idea
 *.swp
 .DS_Store
+
+# outils de développement (données de démo, tests) : jamais dans l'image de production
+scripts/dev-seed.mjs
+test
+docs/EQUIPE_ECRANS.md

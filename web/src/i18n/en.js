@@ -402,4 +402,5 @@ export default {
   'nav.group.outils': 'Tools',
   'nav.command': 'Command bar',
   'nav.commandHint': 'E.g. "-7 goblin", "+12 gp", "long rest", "note: …". Ctrl+K opens it from any screen.',
+  'sync.logoutPending': { one: 'One entry has not been sent yet (offline). It will be lost if you sign out now.', other: '{n} entries have not been sent yet (offline). They will be lost if you sign out now.' },
 };

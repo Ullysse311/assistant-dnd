@@ -17,7 +17,9 @@ const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const params = new URLSearchParams(location.search);
 
 // mode démo / tests : faux serveur en mémoire (?mock=1, ?mock=reset, &latency=…)
-if (params.has('mock')) api.mock.enable({ reset: params.get('mock') === 'reset', latency: params.has('latency') ? Number(params.get('latency')) : undefined });
+// jamais en production : seulement sur la machine du développeur (ou les tests)
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+if (params.has('mock') && LOCAL) api.mock.enable({ reset: params.get('mock') === 'reset', latency: params.has('latency') ? Number(params.get('latency')) : undefined });
 
 setViewsGetter(() => Array.from(views.values()));
 installActions();

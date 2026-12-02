@@ -18,7 +18,9 @@ export default function (router, ctx) {
     res.json({ user: u });
   });
   router.post('/auth/logout', (req, res) => {
+    const u = userFromRequest(ctx, req);
     destroySession(ctx, req.cookies?.[COOKIE]);
+    if (u) ctx.hub.dropUserEverywhere(u.id);
     clearSessionCookie(ctx, res);
     res.json({ ok: true });
   });
@@ -35,12 +37,13 @@ export default function (router, ctx) {
 
   router.get('/me', user, (req, res) => res.json({ user: req.user, campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
   router.patch('/me', user, (req, res) => res.json({ user: users.updateProfile(ctx, req.user.id, req.body || {}) }));
-  router.post('/me/password', user, (req, res) => {
+  router.post('/me/password', loginLimit, user, (req, res) => {
     users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);
     // déconnecte les autres appareils
     ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(req.user.id);
     // et les accès accordés à Claude (le connecteur devra se reconnecter)
     ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(new Date().toISOString(), req.user.id);
+    ctx.hub.dropUserEverywhere(req.user.id);
     setSessionCookie(ctx, res, createSession(ctx, req.user.id, req.get('user-agent')));
     res.json({ ok: true });
   });

@@ -10,6 +10,10 @@ export async function roll(ctx, actor, { expr, label = '', visibility = 'private
   let result;
   try { result = R.rollDice(e, { adv: !!adv, dis: !!dis, luck: !!luck, crit: !!crit, label, lang: actor.user?.lang === 'en' ? 'en' : 'fr' }); } catch (err) { throw bad(err.message || 'Expression de dés invalide.', 'dice'); }
   const vis = oneOf(visibility, ['private', 'gm', 'group'], { name: 'visibilité' });
+  if (characterId) {
+    const ch = ctx.db.prepare('SELECT owner_id, campaign_id FROM characters WHERE id = ?').get(String(characterId));
+    if (!ch || ch.campaign_id !== actor.campaignId || (ch.owner_id !== actor.userId && !actor.isGm)) throw bad('Personnage introuvable.');
+  }
   const id = newId();
   ctx.db.prepare('INSERT INTO dice_rolls (id, campaign_id, user_id, character_id, label, expr, result, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, actor.campaignId, actor.userId, characterId, str(label, { max: 120 }), e, JSON.stringify(result), vis, now());

@@ -76,7 +76,11 @@ test('note publiée non collaborative : lisible par tous, modifiable par l’aut
   // l'auteur la retrouve dans sa corbeille et la restaure
   const trash = (await julien.get(`${E(cid)}?trash=1`)).body.items;
   assert.ok(trash.some((x) => x.id === n.id));
-  assert.equal((await julien.post(`${E(cid)}/${n.id}/restore`)).status, 200);
+  const back = await julien.post(`${E(cid)}/${n.id}/restore`);
+  assert.equal(back.status, 200);
+  assert.equal(back.body.visibility, 'private', 'masquée par le MJ : l’auteur la retrouve en privé, pas directement dans la base commune');
+  assert.equal((await remy.get(`${E(cid)}/${n.id}`)).status, 404);
+  await julien.post(`${E(cid)}/${n.id}/visibility`, { visibility: 'group' });
   assert.equal((await remy.get(`${E(cid)}/${n.id}`)).status, 200);
 });
 

@@ -154,7 +154,16 @@ test('IA : clé requise, contexte limité aux droits du joueur, flux SSE', async
   assert.match(txt, /event: text/); assert.match(txt, /event: done/); assert.match(txt, /"text":"Bonjour"/);
   // la clé de campagne (MJ) sert à tout le monde
   await gm.put(`${B()}/secrets/anthropic`, { value: 'sk-ant-api03-CAMPAGNEKEY0000000000' });
-  assert.equal((await guest.post(`${B()}/ai`, { mode: 'rules', input: 'Sneak Attack ?' })).status, 200);
+  assert.equal((await guest.post(`${B()}/ai`, { mode: 'rules', input: 'Sneak Attack ?' })).status, 403, 'clé de campagne : pas pour les invités par défaut');
+  await gm.patch(`${B()}`, { settings: { aiGuests: true } });
+  assert.equal((await guest.post(`${B()}/ai`, { mode: 'rules', input: 'Sneak Attack ?' })).status, 200, 'sauf si le MJ l’autorise');
+  // quota horaire sur une clé partagée
+  srv.ctx.config.aiPerHour = 2; srv.ctx.aiCalls = new Map();
+  assert.equal((await remy.post(`${B()}/ai`, { mode: 'ask', input: 'a' })).status, 200);
+  assert.equal((await remy.post(`${B()}/ai`, { mode: 'ask', input: 'b' })).status, 200);
+  const q = await remy.post(`${B()}/ai`, { mode: 'ask', input: 'c' });
+  assert.equal(q.status, 429); assert.equal(q.body.error.code, 'ai_quota');
+  delete srv.ctx.config.aiPerHour;
   assert.equal((await guest.post(`${B()}/ai`, { mode: 'turn', input: 'Mon tour' })).status, 403);
   assert.equal((await remy.get(`${B()}/ai`)).body.source, 'campaign');
   delete srv.ctx.aiFactory;
@@ -324,4 +333,83 @@ test('combat : journal rédigé dans la langue du lecteur, secrets du meneur fil
   assert.ok(asJulien.log.some((l) => l.code === 'join' && /rejoint/.test(l.q)));
   assert.ok(g.log.some((l) => l.code === 'turn' && l.p.name === 'Loup caché' || l.code === 'turn'));
   await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' });
+});
+
+test('audit : un joueur qui lance le combat ne voit pas les secrets du MJ ; un MJ rétrogradé non plus', async () => {
+  const { gm, remy, julien, cid } = P;
+  const cur = (await gm.get(`${B()}/combat`)).body.current;
+  if (cur) await gm.post(`${B()}/combats/${cur.id}/ops`, { action: 'end' });
+  const c = (await remy.post(`${B()}/combats`, { combatants: [{ name: 'Rat', init: 3, hp: 4, hidden: true }] })).body;
+  assert.equal(c.order.find((x) => x.name === 'Rat').hidden, false, 'un joueur ne cache rien');
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'add', args: { combatants: [{ name: 'Doppelganger', init: 20, hp: 52, ac: 14, hidden: true, note: 'attaque au round 2' }] } });
+  const asRemy = (await remy.get(`${B()}/combat`)).body.current;
+  assert.ok(!JSON.stringify(asRemy).includes('Doppelganger'), 'aucune trace du combattant caché pour le joueur meneur');
+  assert.ok(!JSON.stringify(asRemy).includes('round 2'));
+  const asGm = (await gm.get(`${B()}/combat`)).body.current;
+  const dop = asGm.order.find((x) => x.name === 'Doppelganger');
+  assert.equal(dop.hp.current, 52);
+  assert.equal((await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: dop.id, damage: 10 } })).status, 403);
+  assert.equal((await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'remove', args: { id: dop.id } })).status, 403);
+  // le joueur meneur gère ses propres monstres
+  const rat = asRemy.order.find((x) => x.name === 'Rat');
+  assert.equal((await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: rat.id, damage: 1 } })).status, 200);
+  // trop de combattants d'un coup
+  assert.equal((await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'add', args: { combatants: Array.from({ length: 70 }, (_, i) => ({ name: `G${i}`, init: 1 })) } })).status, 400);
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' });
+  void julien; void cid;
+});
+
+test('audit : révisions et commentaires d’une note « choisis » ne fuient pas au nouveau destinataire', async () => {
+  const { julien, remy, cid } = P;
+  const sarahLike = julien; // l'auteur
+  const n = (await sarahLike.post(`${B()}/entries`, { type: 'note', title: 'Plan', body: 'SECRET pour Rémy', visibility: 'custom', acl: [remy.user.id] })).body;
+  await remy.post(`${B()}/entries/${n.id}/comments`, { body: 'Je couvre' });
+  const gmUser = P.gm;
+  await sarahLike.patch(`${B()}/entries/${n.id}`, { body: 'Texte anodin', acl: [gmUser.user.id] });
+  const revs = (await gmUser.get(`${B()}/entries/${n.id}/revisions`)).body.items;
+  assert.equal(revs.length, 0, 'l’ancienne version (réservée à Rémy) reste invisible');
+  const full = (await gmUser.get(`${B()}/entries/${n.id}`)).body;
+  assert.equal(full.comments.length, 0, 'le commentaire écrit pour Rémy reste invisible');
+  assert.equal(full.revisionCount, 0);
+  assert.equal((await sarahLike.get(`${B()}/entries/${n.id}/revisions`)).body.items.length, 1, 'l’auteur voit tout son historique');
+  void cid;
+});
+
+test('audit : purger ne détruit jamais les éléments des autres, même en profondeur', async () => {
+  const { julien, remy } = P;
+  const y = (await remy.post(`${B()}/entries`, { type: 'npc', title: 'Page Y', visibility: 'group' })).body;
+  const z = (await julien.post(`${B()}/entries`, { type: 'note', title: 'Note Z de Julien', parentId: y.id })).body;
+  const x = (await remy.post(`${B()}/entries`, { type: 'note', title: 'X' })).body;
+  await remy.patch(`${B()}/entries/${y.id}`, { parentId: x.id });
+  await remy.del(`${B()}/entries/${x.id}`);
+  assert.equal((await remy.del(`${B()}/entries/${x.id}/purge`)).status, 200);
+  assert.equal((await julien.get(`${B()}/entries/${z.id}`)).status, 200, 'la note de Julien survit');
+});
+
+test('audit : décisions du MJ et réponses personnelles protégées côté serveur', async () => {
+  const { julien, remy, gm } = P;
+  const r = (await remy.post(`${B()}/entries`, { type: 'rumor', title: 'R', visibility: 'group', data: { status: 'open' } })).body;
+  assert.equal((await julien.patch(`${B()}/entries/${r.id}`, { data: { status: 'confirmed' } })).status, 403);
+  assert.equal((await remy.patch(`${B()}/entries/${r.id}`, { data: { status: 'confirmed' } })).status, 403, 'même l’auteur ne tranche pas');
+  assert.equal((await gm.patch(`${B()}/entries/${r.id}`, { data: { status: 'confirmed' } })).status, 200);
+  const ex = (await remy.post(`${B()}/entries`, { type: 'expedition', title: 'Mine', visibility: 'group', collab: true, data: { status: 'proposed', signups: [] } })).body;
+  assert.equal((await julien.patch(`${B()}/entries/${ex.id}`, { data: { status: 'proposed', signups: [{ userId: julien.user.id }] } })).status, 200, 's’inscrire soi-même');
+  assert.equal((await julien.patch(`${B()}/entries/${ex.id}`, { data: { status: 'scheduled', gmApproved: true, signups: [{ userId: julien.user.id }] } })).status, 403);
+  assert.equal((await julien.patch(`${B()}/entries/${ex.id}`, { data: { status: 'proposed', signups: [{ userId: julien.user.id }, { userId: gm.user.id }] } })).status, 403, 'pas d’inscription au nom d’un autre');
+  const cal = (await gm.post(`${B()}/entries`, { type: 'calendar', title: 'Créneaux', visibility: 'group', collab: true, data: { slots: [{ date: '2026-12-20' }], answers: {} } })).body;
+  assert.equal((await julien.patch(`${B()}/entries/${cal.id}`, { data: { slots: [{ date: '2026-12-20' }], answers: { [julien.user.id]: { 0: 'yes' } } } })).status, 200);
+  assert.equal((await julien.patch(`${B()}/entries/${cal.id}`, { data: { slots: [{ date: '2026-12-20' }], answers: { [julien.user.id]: { 0: 'yes' }, [remy.user.id]: { 0: 'no' } } } })).status, 403);
+});
+
+test('audit : panthéon selon le partage ; personnage et dés rattachés seulement aux siens', async () => {
+  const { remy, julien } = P;
+  const C = `${B()}/characters`;
+  const s = (await remy.post(C, { name: 'Secret', sheet: { name: 'Secret', classes: [{ id: 'warlock', level: 7, subclass: 'fiend', patron: 'Asmodée (secret)' }], deeds: ['A tué le roi en secret'] }, shareGroup: 'name', shareGm: 'status' })).body;
+  await remy.patch(`${C}/${s.id}`, { status: 'retired', epitaph: 'Parti en mer' });
+  const p = (await julien.get(`${B()}/pantheon`)).body.items.find((x) => x.id === s.id);
+  assert.ok(p, 'présent au panthéon');
+  assert.ok(!JSON.stringify(p).includes('Asmodée') && !JSON.stringify(p).includes('roi'), JSON.stringify(p));
+  assert.equal(p.epitaph, 'Parti en mer');
+  assert.equal((await julien.post(`${B()}/entries`, { type: 'note', title: 'x', characterId: s.id })).status, 400);
+  assert.equal((await julien.post(`${B()}/dice`, { expr: '1d20', characterId: s.id })).status, 400);
 });

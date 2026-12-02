@@ -3,12 +3,19 @@ export function createHub() {
   /** @type {Map<string, Set<{res:any, actor:any}>>} */
   const byCampaign = new Map();
   return {
-    add(actor, res) {
+    /** check() facultatif : rappelé au ping ; s'il renvoie false (session expirée ou fermée), la connexion est coupée. */
+    add(actor, res, { check, max = 5 } = {}) {
       if (!byCampaign.has(actor.campaignId)) byCampaign.set(actor.campaignId, new Set());
-      const c = { res, actor };
-      byCampaign.get(actor.campaignId).add(c);
+      const set = byCampaign.get(actor.campaignId);
+      // au plus `max` connexions par personne et par campagne : la plus ancienne cède sa place
+      const mine = [...set].filter((x) => x.actor.userId === actor.userId);
+      for (const old of mine.slice(0, Math.max(0, mine.length - max + 1))) { set.delete(old); try { old.res.end(); } catch { /* */ } }
+      const c = { res, actor, check };
+      set.add(c);
       return () => byCampaign.get(actor.campaignId)?.delete(c);
     },
+    /** Coupe toutes les connexions d'une personne (déconnexion, changement de mot de passe). */
+    dropUserEverywhere(userId) { let n = 0; for (const [cid] of byCampaign) n += this.dropUser(cid, userId); return n; },
     /** Envoie l'événement aux connexions de la campagne pour lesquelles allow(actor) est vrai. */
     publish(campaignId, payload, allow = () => true) {
       const set = byCampaign.get(campaignId);
@@ -29,7 +36,14 @@ export function createHub() {
       return n;
     },
     count(campaignId) { return byCampaign.get(campaignId)?.size || 0; },
-    pingAll() { for (const set of byCampaign.values()) for (const c of set) { try { c.res.write('event: ping\ndata: {}\n\n'); } catch { /* */ } } },
+    pingAll() {
+      for (const set of byCampaign.values()) for (const c of [...set]) {
+        try {
+          if (c.check && !c.check()) { set.delete(c); c.res.end(); continue; }
+          c.res.write('event: ping\ndata: {}\n\n');
+        } catch { /* */ }
+      }
+    },
     closeAll() { for (const set of byCampaign.values()) for (const c of set) { try { c.res.end(); } catch { /* */ } } byCampaign.clear(); },
   };
 }

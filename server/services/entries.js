@@ -105,7 +105,8 @@ export function get(ctx, actor, id, { withContext = true } = {}) {
   out.commentCount = out.comments.length;
   out.lastCommentAt = out.comments.at(-1)?.createdAt || null;
   out.votes = voteSummary(ctx, actor, id);
-  out.revisionCount = ctx.db.prepare('SELECT COUNT(*) n FROM entry_revisions WHERE entry_id = ?').get(id).n;
+  out.revisionCount = row.owner_id === actor.userId ? ctx.db.prepare('SELECT COUNT(*) n FROM entry_revisions WHERE entry_id = ?').get(id).n
+    : ctx.db.prepare('SELECT visibility, acl FROM entry_revisions WHERE entry_id = ?').all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id)).length;
   return out;
 }
 
@@ -133,7 +134,7 @@ function normalizeInput(ctx, actor, input, { creating, selfId = null }) {
   if (out.session_id) { const sr = rowById(ctx, out.session_id); if (!canReadEntry(ctx, actor, sr) || sr.type !== 'session') throw bad('Session introuvable.'); }
   if (out.character_id) {
     const c = ctx.db.prepare('SELECT campaign_id, owner_id FROM characters WHERE id = ?').get(out.character_id);
-    if (!c || c.campaign_id !== actor.campaignId) throw bad('Personnage introuvable.');
+    if (!c || c.campaign_id !== actor.campaignId || (c.owner_id !== actor.userId && !actor.isGm)) throw bad('Personnage introuvable.');
   }
   return out;
 }
@@ -174,10 +175,11 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
+  if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
   ctx.db.transaction(() => {
-    ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, t);
+    ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, row.visibility === 'custom' ? JSON.stringify(aclOf(ctx, id)) : null, t);
     // on garde 50 révisions par entrée
     ctx.db.prepare('DELETE FROM entry_revisions WHERE entry_id = ? AND id NOT IN (SELECT id FROM entry_revisions WHERE entry_id = ? ORDER BY id DESC LIMIT 50)').run(id, id);
     const revealed = row.visibility !== 'group' && next.visibility === 'group' ? t : row.revealed_at;
@@ -217,6 +219,51 @@ function notifyMentions(ctx, actor, row, previousBody = '') {
   }
 }
 
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/**
+ * Décisions réservées au MJ et réponses personnelles, vérifiées côté serveur (pas seulement dans l'interface) :
+ * verdict d'une rumeur/théorie, validation d'une expédition, statut d'une session, créneau choisi ;
+ * sur la page d'un autre, chacun ne modifie que SA réponse (disponibilités) ou SON inscription (expédition) ;
+ * une dette ne se solde que par l'un des deux joueurs concernés.
+ */
+function guardData(actor, row, before, after) {
+  const uid = actor.userId;
+  const isOwner = row.owner_id === uid;
+  const gmOnly = () => { throw forbidden('Seul le MJ peut trancher.'); };
+  const onlyKeys = (allowed) => {
+    for (const k of new Set([...Object.keys(before || {}), ...Object.keys(after || {})])) if (!allowed.includes(k) && !same(before[k], after[k])) throw forbidden('Tu ne peux modifier que ta propre réponse.');
+  };
+  switch (row.type) {
+    case 'rumor': case 'theory':
+      if (!same(before.status ?? 'open', after.status ?? 'open')) gmOnly();
+      break;
+    case 'expedition': {
+      if (!same(before.gmApproved, after.gmApproved)) gmOnly();
+      if (!same(before.status, after.status) && !(isOwner && ['proposed', 'cancelled'].includes(after.status))) gmOnly();
+      if (!isOwner) {
+        onlyKeys(['signups']);
+        const mineOf = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.userId !== uid);
+        if (!same(mineOf(before.signups), mineOf(after.signups))) throw forbidden('Tu ne peux modifier que ta propre réponse.');
+      }
+      break;
+    }
+    case 'calendar':
+      if (!isOwner) {
+        onlyKeys(['answers']);
+        const others = (a) => Object.fromEntries(Object.entries(a || {}).filter(([k]) => k !== uid).sort());
+        if (!same(others(before.answers), others(after.answers))) throw forbidden('Tu ne peux modifier que ta propre réponse.');
+      }
+      break;
+    case 'session':
+      if (!isOwner && !same(before.status, after.status)) gmOnly();
+      break;
+    case 'debt':
+      if (!same(before.settled, after.settled) && !isOwner && ![before.from, before.to].includes(uid)) throw forbidden('Seul l’un des deux joueurs concernés solde une dette.');
+      break;
+    default:
+  }
+}
+
 /** Publier / dépublier / partager : raccourci de update pour la visibilité. */
 export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) {
   const row = rowById(ctx, id);
@@ -250,6 +297,17 @@ export function gmResolve(ctx, actor, id, { resolved = true, answer } = {}) {
   notify(ctx, after, 'updated');
   if (row.owner_id !== actor.userId) notifyUser(ctx, row.owner_id, actor.campaignId, 'gm_answer', { entryId: id, title: row.title, by: actor.user.displayName });
   return present(ctx, actor, after);
+}
+
+/** Lecteurs « custom » d'une entrée au moment présent (instantané pour révisions et commentaires). */
+function aclOf(ctx, id) { return ctx.db.prepare('SELECT user_id FROM entry_acl WHERE entry_id = ?').all(id).map((r) => r.user_id); }
+/** Un lecteur pouvait-il lire l'élément avec cette visibilité et cette liste de lecteurs ? */
+function couldRead(actor, vis, aclJson, ownerId) {
+  if (ownerId === actor.userId) return true;
+  if (vis === 'group') return true;
+  if (vis === 'gm') return actor.isGm;
+  if (vis === 'custom') { try { return (JSON.parse(aclJson || '[]') || []).includes(actor.userId); } catch { return false; } }
+  return false;
 }
 
 function setAcl(ctx, actor, id, acl) {
@@ -290,7 +348,7 @@ export function remove(ctx, actor, id) {
   const isOwner = row.owner_id === actor.userId;
   if (!isOwner && !(actor.isGm && row.visibility === 'group')) throw forbidden('Seul l’auteur peut supprimer cet élément.');
   const t = now();
-  ctx.db.prepare('UPDATE entries SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?').run(t, t, id);
+  ctx.db.prepare('UPDATE entries SET deleted_at = ?, deleted_by = ?, updated_at = ?, version = version + 1 WHERE id = ?').run(t, actor.userId, t, id);
   logActivity(ctx, actor, 'deleted', { entryId: id });
   notify(ctx, { ...row, deleted_at: t }, 'deleted', row);
   return { ok: true };
@@ -298,8 +356,11 @@ export function remove(ctx, actor, id) {
 export function restore(ctx, actor, id) {
   const row = rowById(ctx, id);
   if (!row || row.campaign_id !== actor.campaignId || row.owner_id !== actor.userId || !row.deleted_at) throw notFound('Élément introuvable dans ta corbeille.');
+  // masqué par le MJ : l'auteur ne peut pas le remettre seul dans la base commune (il redevient privé)
+  const hiddenByGm = row.deleted_by && row.deleted_by !== row.owner_id;
   const t = now();
-  ctx.db.prepare('UPDATE entries SET deleted_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?').run(t, id);
+  ctx.db.prepare(`UPDATE entries SET deleted_at = NULL, deleted_by = NULL, ${hiddenByGm ? "visibility = 'private', collab = 0," : ''} updated_at = ?, version = version + 1 WHERE id = ?`).run(t, id);
+  if (hiddenByGm) ctx.db.prepare('DELETE FROM entry_acl WHERE entry_id = ?').run(id);
   const after = rowById(ctx, id);
   notify(ctx, after, 'created');
   return present(ctx, actor, after);
@@ -309,7 +370,9 @@ export function purge(ctx, actor, id) {
   if (!row || row.campaign_id !== actor.campaignId || row.owner_id !== actor.userId || !row.deleted_at) throw notFound('Élément introuvable dans ta corbeille.');
   // les éléments des autres rattachés à celui-ci (témoignages, notes privées) ne disparaissent pas avec lui
   ctx.db.transaction(() => {
-    ctx.db.prepare('UPDATE entries SET parent_id = NULL WHERE parent_id = ? AND owner_id <> ?').run(id, actor.userId);
+    // toute la descendance (pas seulement les enfants directs) : ce qui appartient à d'autres est détaché, jamais effacé
+    ctx.db.prepare(`WITH RECURSIVE d(id) AS (SELECT id FROM entries WHERE parent_id = @id UNION SELECT e.id FROM entries e JOIN d ON e.parent_id = d.id)
+      UPDATE entries SET parent_id = NULL WHERE id IN (SELECT id FROM d) AND owner_id <> @uid`).run({ id, uid: actor.userId });
     ctx.db.prepare('DELETE FROM entries WHERE id = ?').run(id);
   })();
   return { ok: true };
@@ -318,22 +381,26 @@ export function purge(ctx, actor, id) {
 export function revisions(ctx, actor, id) {
   const row = rowById(ctx, id);
   assertReadEntry(ctx, actor, row);
-  return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
-    .all(id).filter((r) => r.visibility === row.visibility || row.owner_id === actor.userId || r.visibility === 'group' || (r.visibility === 'gm' && actor.isGm))
-    .map((r) => ({ ...r, data: parseJson(r.data) }));
+  // une ancienne version n'est montrée qu'à qui pouvait la lire à l'époque (visibilité et lecteurs d'alors)
+  return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.acl, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
+    .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id))
+    .map(({ acl: _acl, ...r }) => ({ ...r, data: parseJson(r.data) }));
 }
 
 // ---- commentaires et votes ----
 export function listComments(ctx, actor, entryId) {
-  return ctx.db.prepare('SELECT c.id, c.author_id AS authorId, u.display_name AS authorName, c.body, c.created_at AS createdAt, c.updated_at AS updatedAt FROM comments c JOIN users u ON u.id = c.author_id WHERE c.entry_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at').all(entryId)
-    .map((c) => ({ ...c, mine: c.authorId === actor.userId }));
+  const owner = ctx.db.prepare('SELECT owner_id FROM entries WHERE id = ?').get(entryId)?.owner_id;
+  // un commentaire n'est montré qu'à qui pouvait lire l'élément quand il a été écrit (élargir les lecteurs ne dévoile pas le passé)
+  return ctx.db.prepare('SELECT c.id, c.author_id AS authorId, u.display_name AS authorName, c.body, c.created_at AS createdAt, c.updated_at AS updatedAt, c.vis, c.acl FROM comments c JOIN users u ON u.id = c.author_id WHERE c.entry_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at').all(entryId)
+    .filter((c) => !c.vis || c.authorId === actor.userId || couldRead(actor, c.vis, c.acl, owner))
+    .map(({ vis: _v, acl: _a, ...c }) => ({ ...c, mine: c.authorId === actor.userId }));
 }
 export function addComment(ctx, actor, entryId, body) {
   const row = rowById(ctx, entryId);
   assertReadEntry(ctx, actor, row);
   if (actor.role === 'guest') throw forbidden('Un invité ne peut pas commenter.');
   const id = newId();
-  ctx.db.prepare('INSERT INTO comments (id, entry_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, entryId, actor.userId, str(body, { name: 'commentaire', min: 1, max: 5000 }), now());
+  ctx.db.prepare('INSERT INTO comments (id, entry_id, author_id, body, created_at, vis, acl) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, entryId, actor.userId, str(body, { name: 'commentaire', min: 1, max: 5000 }), now(), row.visibility, row.visibility === 'custom' ? JSON.stringify([row.owner_id, ...aclOf(ctx, entryId)]) : null);
   logActivity(ctx, actor, 'commented', { entryId });
   notify(ctx, row, 'updated');
   if (row.owner_id !== actor.userId) {
@@ -344,7 +411,7 @@ export function addComment(ctx, actor, entryId, body) {
 }
 export function deleteComment(ctx, actor, commentId) {
   const c = ctx.db.prepare('SELECT c.*, e.campaign_id FROM comments c JOIN entries e ON e.id = c.entry_id WHERE c.id = ?').get(commentId);
-  if (!c || c.campaign_id !== actor.campaignId) throw notFound('Commentaire introuvable.');
+  if (!c || c.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, rowById(ctx, c.entry_id))) throw notFound('Commentaire introuvable.');
   if (c.author_id !== actor.userId && !actor.isGm) throw forbidden('Seul l’auteur peut supprimer ce commentaire.');
   ctx.db.prepare('UPDATE comments SET deleted_at = ? WHERE id = ?').run(now(), commentId);
   notify(ctx, rowById(ctx, c.entry_id), 'updated');

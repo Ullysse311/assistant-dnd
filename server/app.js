@@ -27,6 +27,8 @@ export function createContext(config) {
 /** Premier démarrage : aucune personne inscrite → lien d'invitation administrateur (journalisé). */
 export function ensureBootstrap(ctx) {
   const n = ctx.db.prepare('SELECT COUNT(*) n FROM users').get().n;
+  // une seule invitation administrateur de démarrage à la fois, et aucune une fois qu'un compte existe
+  ctx.db.prepare('DELETE FROM invites WHERE make_admin = 1 AND campaign_id IS NULL AND created_by IS NULL AND used_at IS NULL').run();
   if (n > 0) return null;
   const token = newToken(24);
   const t = now();
@@ -40,7 +42,8 @@ export function ensureBootstrap(ctx) {
 export async function createApp(ctx) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', /^\d+$/.test(String(ctx.config.trustProxy)) ? Number(ctx.config.trustProxy) : ctx.config.trustProxy);
+  const tp = String(ctx.config.trustProxy);
+  app.set('trust proxy', /^\d+$/.test(tp) ? Number(tp) : tp === 'false' ? false : tp === 'true' ? true : tp);
   app.set('etag', 'strong');
 
   app.use(helmet({
@@ -96,7 +99,14 @@ export async function createApp(ctx) {
 
   // Client web (fichiers statiques). Les sources (web/src) ne sont pas servies.
   const web = ctx.config.webDir;
-  app.use((req, res, next) => (req.path.startsWith('/src/') ? res.status(404).end() : next()));
+  app.use((req, res, next) => {
+    let p = req.path;
+    try { p = decodeURIComponent(p); } catch { return res.status(400).end(); }
+    if (p.startsWith('/src/') || p.includes('/../')) return res.status(404).end();
+    // cartes des sources : seulement si SOURCE_MAPS=1 (débogage)
+    if (p.endsWith('.map') && !ctx.config.serveSourceMaps) return res.status(404).end();
+    next();
+  });
   app.use('/dist', express.static(ctx.config.webDist, { maxAge: '1h' }));
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: '1d' }));
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));

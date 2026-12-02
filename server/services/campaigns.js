@@ -127,6 +127,8 @@ export function acceptInvite(ctx, token, { user = null, account = null }) {
       ctx.db.prepare('INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(i.campaign_id, u.id, i.role, now());
     }
     ctx.db.prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE token_hash = ?').run(u.id, now(), i.token_hash);
+    // premier administrateur créé : les autres liens de démarrage deviennent inutilisables
+    if (i.make_admin && !i.created_by) ctx.db.prepare('DELETE FROM invites WHERE make_admin = 1 AND created_by IS NULL AND used_at IS NULL').run();
   });
   tx();
   invalidateNames(ctx);

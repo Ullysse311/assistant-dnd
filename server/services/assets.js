@@ -47,14 +47,14 @@ export function open(ctx, actor, id) {
 }
 export function update(ctx, actor, id, { visibility, name }) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
-  if (!a || a.campaign_id !== actor.campaignId) throw notFound('Fichier introuvable.');
+  if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut modifier ce fichier.');
   ctx.db.prepare('UPDATE assets SET visibility = ?, name = ? WHERE id = ?').run(visibility ? oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }) : a.visibility, name !== undefined ? str(name, { max: 200 }) : a.name, id);
   return meta(ctx, id);
 }
 export function remove(ctx, actor, id) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
-  if (!a || a.campaign_id !== actor.campaignId) throw notFound('Fichier introuvable.');
+  if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId && !actor.isGm) throw forbidden('Seul l’auteur peut supprimer ce fichier.');
   ctx.db.prepare('DELETE FROM assets WHERE id = ?').run(id);
   try { fs.unlinkSync(path.join(ctx.config.uploadsDir, id)); } catch { /* déjà absent */ }
