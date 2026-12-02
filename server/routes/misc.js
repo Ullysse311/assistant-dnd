@@ -13,6 +13,7 @@ export default function (router, ctx) {
     res.json(out);
   });
   router.post('/campaigns/:cid/dice', user, actor, async (req, res) => res.status(201).json(await dice.roll(ctx, req.actor, req.body || {})));
+  router.get('/campaigns/:cid/dice/stats', user, actor, (req, res) => res.json(dice.stats(ctx, req.actor, req.query)));
   router.get('/campaigns/:cid/dice', user, actor, (req, res) => res.json({ items: dice.recent(ctx, req.actor, { limit: req.query.limit ?? 30, mine: req.query.mine === '1' }) }));
 
   router.get('/srd/search', user, (req, res) => res.json({ items: srd.search(ctx, req.query.q || '', { kind: req.query.kind, limit: Number(req.query.limit) || 20 }) }));

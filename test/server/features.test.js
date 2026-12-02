@@ -262,3 +262,20 @@ test('succès et panthéon', async () => {
   assert.equal(p[0].epitaph, 'Il a giflé un dragon. Une fois.');
   assert.equal((await julien.patch(`${B()}/characters/${remyCharId}`, { epitaph: 'x' })).status, 403);
 });
+
+test('statistiques de dés : consentement et jets publics seulement', async () => {
+  const { julien, remy, cid } = P;
+  const ins = srv.ctx.db.prepare('INSERT INTO dice_rolls (id, campaign_id, user_id, label, expr, result, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const t = new Date().toISOString();
+  for (let i = 0; i < 12; i++) ins.run(`rj${i}`, cid, julien.user.id, '', '1d20', JSON.stringify({ total: 3, nat: i < 2 ? 20 : 3 }), 'group', t);
+  for (let i = 0; i < 12; i++) ins.run(`rr${i}`, cid, remy.user.id, '', '1d20', JSON.stringify({ total: 15, nat: 15 }), i < 6 ? 'group' : 'private', t);
+  let s = (await julien.get(`${B()}/dice/stats`)).body;
+  assert.equal(s.items.length, 1, 'Rémy n’a pas accepté : invisible');
+  assert.equal(s.items[0].nat20, 2);
+  await remy.patch('/api/me', { prefs: { diceStats: true } });
+  s = (await julien.get(`${B()}/dice/stats`)).body;
+  const r = s.items.find((x) => x.name === 'remy');
+  assert.equal(r.d20, 6, 'seulement ses jets publics');
+  assert.equal(s.cursed, null, 'moins de 10 jets publics pour Rémy : pas de comparaison');
+  assert.equal((await remy.get(`${B()}/dice/stats`)).body.items.find((x) => x.me).d20, 12, 'je vois tous mes jets');
+});

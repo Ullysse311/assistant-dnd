@@ -23,3 +23,31 @@ export function recent(ctx, actor, { limit = 30, mine = false } = {}) {
     ORDER BY d.created_at DESC LIMIT ${n}`).all({ cid: actor.campaignId, uid: actor.userId, isgm: actor.isGm ? 1 : 0, mine: mine ? 1 : 0 });
   return rows.map((r) => ({ id: r.id, userId: r.user_id, userName: r.user_name, characterId: r.character_id, label: r.label, expr: r.expr, visibility: r.visibility, result: JSON.parse(r.result), createdAt: r.created_at }));
 }
+
+/**
+ * Statistiques de dés (v3) : les miennes toujours ; celles des autres seulement s'ils l'acceptent (prefs.diceStats = true)
+ * et seulement sur leurs jets publics. « Dé maudit » : la plus basse moyenne de d20 (au moins 10 jets).
+ */
+export function stats(ctx, actor, { days = 365 } = {}) {
+  const since = new Date(Date.now() - Math.min(3650, Math.max(1, Number(days) || 365)) * 86400000).toISOString();
+  const members = ctx.db.prepare('SELECT u.id, u.display_name, u.prefs FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ?').all(actor.campaignId);
+  const out = [];
+  for (const m of members) {
+    const me = m.id === actor.userId;
+    let consent = false; try { consent = JSON.parse(m.prefs || '{}').diceStats === true; } catch { /* */ }
+    if (!me && !consent) continue;
+    const rows = ctx.db.prepare(`SELECT result FROM dice_rolls WHERE campaign_id = ? AND user_id = ? AND created_at >= ? ${me ? '' : "AND visibility = 'group'"}`).all(actor.campaignId, m.id, since);
+    let n = 0, sum = 0, n20 = 0, n1 = 0, rolls = 0;
+    for (const r of rows) {
+      rolls++;
+      let x; try { x = JSON.parse(r.result); } catch { continue; }
+      if (x.nat == null) continue;
+      n++; sum += x.nat; if (x.nat === 20) n20++; if (x.nat === 1) n1++;
+    }
+    out.push({ userId: m.id, name: m.display_name, me, rolls, d20: n, avg: n ? Math.round((sum / n) * 100) / 100 : null, nat20: n20, nat1: n1 });
+  }
+  const eligible = out.filter((s) => s.d20 >= 10);
+  const cursed = eligible.length > 1 ? eligible.reduce((a, b) => (b.avg < a.avg ? b : a)) : null;
+  const blessed = eligible.length > 1 ? eligible.reduce((a, b) => (b.avg > a.avg ? b : a)) : null;
+  return { items: out, cursed: cursed && { userId: cursed.userId, name: cursed.name, avg: cursed.avg }, blessed: blessed && { userId: blessed.userId, name: blessed.name, avg: blessed.avg } };
+}
