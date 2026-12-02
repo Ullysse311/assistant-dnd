@@ -1,0 +1,173 @@
+/* Vue « Dés » (id des) : lanceur (gros boutons, expression libre, avantage / désavantage, Luck halfelin si la fiche
+   l'a, visibilité Privé / MJ / Groupe), historique (le mien, et les jets publics des autres en temps réel) et
+   statistiques (les miennes, celles des membres qui l'acceptent, « dé maudit » et « dé béni », consentement expliqué). */
+import * as S from './_soiree.js';
+import { diceBadges } from './_soiree-logic.js';
+import { roll } from '../../../shared/rules/dice.js';
+import { derive } from '../../../shared/rules/character.js';
+
+const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
+const MODES = ['normal', 'adv', 'dis'];
+const histKey = (ctx, mine) => ctx.path(`/dice?limit=30${mine ? '&mine=1' : ''}`);
+const statsKey = (ctx) => ctx.path('/dice/stats');
+
+function sheetInfo(ctx) {
+  const c = ctx.character;
+  if (!c?.sheet) return null;
+  try { const d = derive(c.sheet); return { luck: !!d.luck, init: d.init, name: c.name, id: c.id }; } catch (e) { return null; }
+}
+const modeOf = (ctx) => (MODES.includes(ctx.ui.mode) ? ctx.ui.mode : 'normal');
+const visOf = (ctx) => (S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private');
+const luckOn = (ctx, info) => !!info?.luck && ctx.ui.luck !== false && ctx.prefs?.soireeLuck !== false;
+const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
+
+/**
+ * Lance une expression (jet enregistré par le serveur, avec mon personnage actif) ; hors ligne, jet local signalé.
+ * o : { label, adv, dis, vis }. Demande confirmation avant le premier jet public. Renvoie le résultat (ou null).
+ */
+export async function rollDice(ctx, expr, { label = '', adv = false, dis = false, vis = 'private' } = {}) {
+  const info = sheetInfo(ctx);
+  const a = !!adv, d = !!dis;
+  const visibility = S.VIS.includes(vis) ? vis : 'private';
+  try { roll(expr); } catch (e) { ctx.toast(ctx.t('w.des.invalid'), { type: 'warn' }); return null; }
+  if (visibility === 'group' && !(await S.confirmGroupOnce(ctx))) return null;
+  let r;
+  try {
+    const res = await ctx.api.post(ctx.path('/dice'), { expr, label, visibility, characterId: info?.id || null, adv: a, dis: d, luck: luckOn(ctx, info) }, { queue: false });
+    r = { ...res.result, id: res.id, label, visibility, local: false, req: { expr, label, adv: a, dis: d, visibility } };
+    ctx.store.invalidate(ctx.path('/dice'));
+  } catch (e) {
+    if (!e.offline) throw e;
+    r = { ...roll(expr, { label, adv: a, dis: d, luck: luckOn(ctx, info), lang: ctx.lang }), label, visibility, local: true, req: { expr, label, adv: a, dis: d, visibility } };
+  }
+  ctx.play('dice');
+  ctx.announce(ctx.t('w.des.result', { expr, total: r.total }));
+  return r;
+}
+
+async function viewRoll(ctx, expr, label) {
+  const mode = modeOf(ctx);
+  const r = await rollDice(ctx, expr, { label, adv: mode === 'adv', dis: mode === 'dis', vis: visOf(ctx) });
+  if (r) {
+    const lab = document.getElementById('ds-label');
+    if (lab && label && lab.value.trim() === label) lab.value = '';
+    ctx.set({ last: r });
+  }
+  return r;
+}
+
+function resultHtml(ctx, r, info) {
+  const { th, esc, icon } = ctx;
+  if (!r) return `<div class="so-result so-result-empty" data-key="res"><span class="muted">${th('soiree.dice.ready')}</span></div>`;
+  const notes = (r.notes || []).filter(Boolean);
+  const luckDone = notes.some((n) => /luck/i.test(n));
+  const canLuck = info?.luck && r.nat === 1 && !luckDone && !r.luckReroll;
+  return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="res" aria-live="polite">
+    <span class="so-total num">${esc(r.total)}</span>
+    <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
+      <br><span class="muted">${esc(r.detail || '')}</span>${r.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : r.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>` : ''}
+      ${notes.length ? `<br><span class="small">${esc(notes.join(' · '))}</span>` : ''}
+      <br><span class="small muted">${icon(r.visibility === 'private' ? 'lock' : r.visibility === 'gm' ? 'eye' : 'users')} ${th('vis.long.' + (r.visibility || 'private'))}${r.local ? ' · ' + th('w.des.local') : ''}</span>
+      ${canLuck ? `<br><button type="button" class="btn sm primary" data-a="ds-luck">${icon('star')}<span>${th('soiree.dice.luckReroll')}</span></button>` : ''}</div>
+  </div>`;
+}
+
+function rollerHtml(ctx) {
+  const { th, esc, icon } = ctx;
+  const info = sheetInfo(ctx);
+  const mode = modeOf(ctx);
+  const guest = S.isGuest(ctx);
+  if (guest) return `<section class="card" data-key="roller"><p class="muted">${th('soiree.dice.guest')}</p></section>`;
+  const quick = info ? `<div class="row so-quickrolls" data-key="quick">
+      <button type="button" class="btn sm" data-a="ds-roll" data-e="1d20${signed(info.init)}" data-l="${esc(ctx.t('soiree.combat.initLabel'))}">${icon('bolt')}<span>${th('soiree.dice.init', { mod: signed(info.init) })}</span></button>
+      <button type="button" class="btn sm" data-a="ds-roll" data-e="1d20" data-l="${esc(ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'))}">${icon('heart')}<span>${ctx.term('Death Saving Throw', 'Jet de sauvegarde contre la mort')}</span></button></div>` : '';
+  return `<section class="card so-roller" data-key="roller" aria-labelledby="so-roll-h">
+    <div class="card-h"><h2 id="so-roll-h">${icon('d20')}<span>${th('soiree.dice.roller')}</span></h2>${info?.luck ? `<label class="check so-luck"><input type="checkbox" data-a="ds-luckon"${luckOn(ctx, info) ? ' checked' : ''}><span>${ctx.term('Luck', 'Chance')}<small>${th('soiree.dice.luckHint')}</small></span></label>` : ''}</div>
+    ${resultHtml(ctx, ctx.ui.last, info)}
+    <div class="so-dice" role="group" aria-label="${th('soiree.dice.dice')}">${DICE.map((d) => `<button type="button" class="btn so-die" data-a="ds-roll" data-e="1${d}" aria-label="${th('w.des.rollOne', { die: d })}">${d}</button>`).join('')}</div>
+    <form class="row nowrap so-exprf" data-form="ds-expr"><label class="sr" for="ds-expr">${th('w.des.expr')}</label>
+      <input id="ds-expr" name="expr" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="1d20+5, 2d6+3, 4d6kh3" maxlength="60" data-keep="1">
+      <label class="sr" for="ds-label">${th('soiree.dice.label')}</label><input id="ds-label" name="label" type="text" maxlength="60" placeholder="${th('soiree.dice.labelPh')}" data-keep="1" class="so-labin">
+      <button type="submit" class="btn primary">${th('w.des.roll')}</button></form>
+    <div class="row between">
+      <span class="seg sm" role="radiogroup" aria-label="${th('soiree.dice.mode')}">${MODES.map((m) => `<label><input type="radio" name="ds-mode" value="${m}" data-a="ds-mode"${m === mode ? ' checked' : ''}><span>${th('soiree.dice.' + m)}</span></label>`).join('')}</span>
+      ${S.visSeg(ctx, { name: 'ds-vis', value: visOf(ctx), action: 'ds-vis', label: ctx.t('w.des.visibility') })}
+    </div>
+    ${quick}
+  </section>`;
+}
+
+function histHtml(ctx) {
+  const { th, esc, icon } = ctx;
+  const mine = ctx.ui.hist === 'mine';
+  const q = ctx.use(histKey(ctx, mine));
+  const items = q.data?.items || [];
+  const body = q.loading ? S.skel(4) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : items.length
+    ? `<ul class="list so-hist">${items.map((x) => `<li data-key="h-${esc(x.id)}" class="${x.userId === ctx.me?.id ? 'so-me' : ''}"><span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}${x.label ? ` (${esc(x.expr)})` : ''}</span><br><span class="s">${esc(x.result?.detail || '')}${(x.result?.notes || []).length ? ' · ' + esc(x.result.notes.join(' · ')) : ''}</span></span>
+        <span class="so-hr"><b class="num so-htotal${x.result?.crit ? ' ok' : x.result?.fumble ? ' bad' : ''}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span></span></li>`).join('')}</ul>`
+    : `<div class="empty"><p>${th('soiree.dice.noHist')}</p></div>`;
+  return `<section class="card so-histcard" data-key="hist" aria-labelledby="so-hist-h"><div class="card-h"><h2 id="so-hist-h">${icon('clock')}<span>${th('soiree.dice.history')}</span></h2>
+    <span class="seg sm" role="radiogroup" aria-label="${th('soiree.dice.history')}"><label><input type="radio" name="ds-hist" value="all" data-a="ds-hist"${mine ? '' : ' checked'}><span>${th('soiree.dice.histAll')}</span></label><label><input type="radio" name="ds-hist" value="mine" data-a="ds-hist"${mine ? ' checked' : ''}><span>${th('soiree.dice.histMine')}</span></label></span></div>
+    ${body}<p class="hint">${th('soiree.dice.histHint')}</p></section>`;
+}
+
+function statsHtml(ctx) {
+  const { th, esc, icon } = ctx;
+  const q = ctx.use(statsKey(ctx));
+  const consent = ctx.prefs?.diceStats === true;
+  const d = q.data;
+  const items = d?.items || [];
+  const me = items.find((x) => x.me);
+  const others = items.filter((x) => !x.me);
+  const avg = (x) => (x.avg == null ? '—' : ctx.fmtNum(x.avg, { maximumFractionDigits: 2 }));
+  const row = (x) => `<tr data-key="s-${esc(x.userId)}"${x.me ? ' class="so-me"' : ''}><th scope="row">${esc(x.name)}${x.me ? ` <span class="muted small">(${th('soiree.dice.you')})</span>` : ''}</th><td class="num">${esc(x.rolls)}</td><td class="num">${esc(x.d20)}</td><td class="num"><b>${avg(x)}</b></td><td class="num">${esc(x.nat20)}</td><td class="num">${esc(x.nat1)}</td></tr>`;
+  const badges = diceBadges(d).map((b) => `<span class="pill ${b.kind === 'cursed' ? 'bad' : 'ok'} so-badgepill">${icon(b.kind === 'cursed' ? 'skull' : 'star')}${th('soiree.dice.' + b.kind, { name: b.name, avg: ctx.fmtNum(b.avg, { maximumFractionDigits: 2 }) })}</span>`).join('');
+  const table = q.loading ? S.skel(3) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : `<div class="so-tablewrap"><table class="so-table"><caption class="sr">${th('soiree.dice.stats')}</caption>
+      <thead><tr><th scope="col">${th('soiree.dice.who')}</th><th scope="col">${th('soiree.dice.rolls')}</th><th scope="col">d20</th><th scope="col">${th('soiree.dice.avg')}</th><th scope="col">${th('soiree.dice.nat20')}</th><th scope="col">${th('soiree.dice.nat1')}</th></tr></thead>
+      <tbody>${me ? row(me) : ''}${others.map(row).join('')}</tbody></table></div>
+      ${others.length ? '' : `<p class="hint">${th('soiree.dice.noOthers')}</p>`}
+      ${badges ? `<div class="chips" data-key="badges">${badges}</div>` : `<p class="hint">${th('soiree.dice.badgesHint')}</p>`}`;
+  return `<section class="card so-stats" data-key="stats" aria-labelledby="so-stats-h"><div class="card-h"><h2 id="so-stats-h">${icon('sliders')}<span>${th('soiree.dice.stats')}</span></h2></div>
+    ${table}
+    ${S.isGuest(ctx) ? '' : `<div class="so-consent priv" data-key="consent"><label class="check"><input type="checkbox" data-a="ds-consent"${consent ? ' checked' : ''}><span>${th('soiree.dice.consent')}<small>${th('soiree.dice.consentHint')}</small></span></label></div>`}
+  </section>`;
+}
+
+export default {
+  id: 'des', scope: 'campaign', title: 'nav.des', icon: 'dice', nav: true, order: 30,
+
+  render(ctx) {
+    const { th } = ctx;
+    return `<header class="view-h" data-key="head"><div><h1>${th('soiree.dice.title')}</h1><p>${th('soiree.dice.sub')}</p></div>${S.headTools(ctx)}</header>
+      <div class="so-grid2">${rollerHtml(ctx)}${histHtml(ctx)}</div>${statsHtml(ctx)}`;
+  },
+
+  actions: {
+    'ds-retry': (el, ctx) => { ctx.store.invalidate(ctx.path('/dice')); ctx.render(); },
+    'ds-roll': (el, ctx) => viewRoll(ctx, el.dataset.e, el.dataset.l || String(document.getElementById('ds-label')?.value || '').trim()),
+    'ds-mode': (el, ctx) => ctx.set({ mode: el.value }),
+    'ds-vis': (el, ctx) => ctx.set({ vis: el.value }),
+    'ds-luckon': (el, ctx) => { ctx.setPrefs({ soireeLuck: el.checked }); ctx.set({ luck: el.checked }); },
+    'ds-hist': (el, ctx) => ctx.set({ hist: el.value }),
+    'ds-luck': async (el, ctx) => {
+      const last = ctx.ui.last; if (!last?.req) return;
+      const r = await rollDice(ctx, last.req.expr, { label: `${last.req.label || last.req.expr} · ${ctx.termText('Luck', 'Chance')}`, adv: last.req.adv, dis: last.req.dis, vis: last.req.visibility });
+      if (r) ctx.set({ last: { ...r, luckReroll: true } });
+    },
+    'ds-consent': async (el, ctx) => {
+      const v = !!el.checked;
+      ctx.setPrefs({ diceStats: v });
+      try { await ctx.api.patch('/api/me', { prefs: { diceStats: v } }, { queue: false }); } catch (e) { /* la préférence suivra par la file */ }
+      ctx.store.invalidate(statsKey(ctx));
+      ctx.toast(ctx.t(v ? 'soiree.dice.consentOn' : 'soiree.dice.consentOff'), { type: 'ok' });
+    },
+  },
+
+  forms: {
+    'ds-expr': (form, ctx, values) => {
+      const expr = String(values.expr || '').trim();
+      if (!expr) { form.querySelector('#ds-expr')?.focus(); return; }
+      return viewRoll(ctx, expr, String(values.label || '').trim());
+    },
+  },
+};

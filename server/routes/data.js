@@ -7,6 +7,7 @@ import * as ai from '../services/ai.js';
 import * as exporter from '../services/exporter.js';
 import * as importer from '../services/importer.js';
 import * as slack from '../services/slack.js';
+import * as sessions from '../services/sessions.js';
 import { oneOf } from '../lib/validate.js';
 
 export default function (router, ctx) {
@@ -34,7 +35,11 @@ export default function (router, ctx) {
   router.put('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.setSecret(ctx, 'campaign', req.actor.campaignId, req.params.kind, req.body?.value)); });
   router.delete('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.deleteSecret(ctx, 'campaign', req.actor.campaignId, oneOf(req.params.kind, secrets.KINDS, { name: 'type' }))); });
   router.get('/campaigns/:cid/slack', user, actor, (req, res) => res.json({ configured: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook').set }));
-  router.post('/campaigns/:cid/slack', user, actor, async (req, res) => res.json(await slack.post(ctx, req.actor, req.body || {})));
+  router.post('/campaigns/:cid/slack', user, actor, async (req, res) => {
+    const out = await slack.post(ctx, req.actor, req.body || {});
+    if (req.body?.sessionId) { try { sessions.markSlackPosted(ctx, req.actor, String(req.body.sessionId)); } catch { /* session inconnue : l'envoi a quand même eu lieu */ } }
+    res.json(out);
+  });
 
   // ---- IA dans l'appli
   router.get('/campaigns/:cid/ai', user, actor, (req, res) => res.json(ai.status(ctx, req.actor)));

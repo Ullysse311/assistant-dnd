@@ -8,6 +8,15 @@ import { notifyUser } from './notifications.js';
 
 const MAX = 60;
 
+/** Journal du combat : enregistré en codes, rédigé à la lecture dans la langue du lecteur. */
+const LOG = {
+  fr: { start: () => 'Combat lancé', join: (p) => `${p.name} rejoint le combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => `${p.n} combattant(s) ajouté(s)`, init: (p) => `${p.name} : initiative ${p.init}`,
+    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert' },
+  en: { start: () => 'Combat started', join: (p) => `${p.name} joins the combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => `${p.n} combatant(s) added`, init: (p) => `${p.name}: initiative ${p.init}`,
+    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened' },
+};
+export function logText(code, p, lang) { const f = LOG[lang === 'en' ? 'en' : 'fr'][code]; return f ? f(p || {}) : code; }
+
 function rowOf(ctx, actor, id) {
   const r = ctx.db.prepare('SELECT * FROM combats WHERE id = ?').get(id);
   if (!r || r.campaign_id !== actor.campaignId) throw notFound('Combat introuvable.');
@@ -40,7 +49,7 @@ export function project(ctx, actor, row) {
   const cur = (s.order || [])[s.turn];
   return {
     id: row.id, status: row.status, round: s.round || 1, turnId: cur && (driver || !cur.hidden) ? cur.id : null,
-    order, log: (s.log || []).slice(-30), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
+    order, log: (s.log || []).filter((l) => driver || !l.secret).slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
   };
 }
 
@@ -61,7 +70,7 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
   for (const c of (Array.isArray(combatants) ? combatants : []).slice(0, MAX)) state.order.push(normalizeCombatant(ctx, actor, { ...c, _byDriver: true }));
   sortOrder(state);
   state.turn = 0;
-  state.log.push({ t, q: 'Combat lancé', by: actor.userId });
+  state.log.push({ t, code: 'start', p: {}, by: actor.userId });
   ctx.db.prepare("INSERT INTO combats (id, campaign_id, state, status, version, created_by, created_at, updated_at) VALUES (?, ?, ?, 'active', 1, ?, ?, ?)").run(id, actor.campaignId, toJson(state), actor.userId, t, t);
   publish(ctx, actor.campaignId, id, 'created');
   return get(ctx, actor, id);
@@ -109,29 +118,36 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   const mineOrDriver = (c) => { if (!driver && c.ownerId !== actor.userId) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let q = '';
+  let entry = null; // { code, p, secret }
+  const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; q = code; };
   const before = s.order[s.turn]?.id;
   switch (action) {
     case 'join': {
       if (s.order.some((c) => c.characterId === args.characterId)) throw conflict('Ce personnage est déjà dans le combat.');
       const c = normalizeCombatant(ctx, actor, { kind: 'pc', characterId: args.characterId, init: args.init, _byDriver: driver });
-      s.order.push(c); sortOrder(s); q = `${c.name} rejoint le combat${c.init != null ? ` (init ${c.init})` : ''}`; break;
+      s.order.push(c); sortOrder(s); log('join', { name: c.name, init: c.init }); break;
     }
     case 'add': {
       onlyDriver();
       if (s.order.length >= MAX) throw bad('Trop de combattants.');
       const list = Array.isArray(args.combatants) ? args.combatants : [args];
       for (const x of list) s.order.push(normalizeCombatant(ctx, actor, { ...x, _byDriver: true }));
-      sortOrder(s); q = `${list.length} combattant(s) ajouté(s)`; break;
+      sortOrder(s); log('add', { n: list.length }, list.some((x) => x.hidden)); break;
     }
-    case 'setInit': { const c = find(args.id); mineOrDriver(c); c.init = int(args.init, { min: -20, max: 60, name: 'initiative' }); sortOrder(s); q = `${c.name} : initiative ${c.init}`; break; }
+    case 'setInit': { const c = find(args.id); mineOrDriver(c); c.init = int(args.init, { min: -20, max: 60, name: 'initiative' }); sortOrder(s); log('init', { name: c.name, init: c.init }, !!c.hidden); break; }
     case 'update': {
       onlyDriver();
       const c = find(args.id);
       if (args.name !== undefined) c.name = str(args.name, { min: 1, max: 80, name: 'nom' });
       if (args.hp !== undefined && c.kind !== 'pc') c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
-      if (args.damage !== undefined && c.kind !== 'pc' && c.hp) { c.hp.current = Math.max(0, c.hp.current - int(args.damage, { min: -9999, max: 9999, name: 'dégâts' })); q = `${c.name} : ${args.damage > 0 ? '-' : '+'}${Math.abs(args.damage)} PV`; }
+      if (args.damage !== undefined && c.kind !== 'pc' && c.hp) {
+        const dmg = int(args.damage, { min: -9999, max: 9999, name: 'dégâts' });
+        // soins (dégâts négatifs) plafonnés aux PV max
+        c.hp.current = Math.max(0, Math.min(c.hp.max || Infinity, c.hp.current - dmg));
+        log('hp', { name: c.name, delta: -dmg }, !!c.hidden || !c.showHp);
+      }
       if (args.ac !== undefined) c.ac = int(args.ac, { min: 0, max: 40, name: 'CA' });
-      if (args.hidden !== undefined) { c.hidden = !!args.hidden; if (!c.hidden) q = `${c.name} apparaît`; }
+      if (args.hidden !== undefined) { const was = !!c.hidden; c.hidden = !!args.hidden; if (was && !c.hidden) log('appear', { name: c.name }); }
       if (args.showHp !== undefined) c.showHp = !!args.showHp;
       if (args.note !== undefined) c.note = str(args.note, { max: 500 });
       break;
@@ -142,7 +158,7 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
       if (!(driver || c.ownerId === actor.userId)) throw forbidden('Seul le meneur du combat peut faire ça.');
       const idx = s.order.indexOf(c); s.order.splice(idx, 1);
       if (idx < s.turn) s.turn--; if (s.turn >= s.order.length) s.turn = 0;
-      q = `${c.name} quitte le combat`; break;
+      log('leave', { name: c.name }, !!c.hidden); break;
     }
     case 'next': {
       const cur = s.order[s.turn];
@@ -150,15 +166,16 @@ export function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
       if (!s.order.length) break;
       let guard = 0;
       do { s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; } guard++; } while (s.order[s.turn]?.hidden && guard <= s.order.length && !driver);
-      q = `Tour de ${s.order[s.turn]?.name || '?'}`; break;
+      log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden); break;
     }
     case 'prev': { onlyDriver(); if (!s.order.length) break; s.turn--; if (s.turn < 0) { s.turn = s.order.length - 1; s.round = Math.max(1, (s.round || 1) - 1); } break; }
-    case 'end': { onlyDriver(); q = 'Combat terminé'; break; }
-    case 'reopen': { onlyDriver(); q = 'Combat rouvert'; break; }
+    case 'end': { onlyDriver(); log('end'); break; }
+    case 'reopen': { onlyDriver(); log('reopen'); break; }
     default: throw bad(`Action inconnue : ${action}.`);
   }
   const t = now();
-  if (q) s.log.push({ t, q, by: actor.userId }); if (s.log.length > 200) s.log = s.log.slice(-200);
+  if (entry) s.log.push({ t, code: entry.code, p: entry.p, by: actor.userId, ...(entry.secret ? { secret: true } : {}) });
+  if (s.log.length > 200) s.log = s.log.slice(-200);
   const status = action === 'end' ? 'ended' : action === 'reopen' ? 'active' : row.status;
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);
   if (!r.changes) throw conflict('Le combat a changé entre-temps.');

@@ -77,6 +77,7 @@ export function render(ctx) {
     ${emblem(info.motif)}
     <div class="top-t"><b>${esc(main)}</b><small>${esc(viewTitle)}</small></div>
     <div class="top-r">
+      ${ctx.bellHtml || ''}
       ${syncHtml()}
       <button type="button" class="iconbtn" data-a="undo" aria-label="${esc(undoLabel)}" title="${esc(undoLabel)}"${canUndo() ? '' : ' disabled'}>${icon('undo')}</button>
       <button type="button" class="btn ghost sm btn-claude" data-a="claude" aria-label="${th('claude.open')}">${icon('spark')}<span>${th('claude.name')}</span></button>

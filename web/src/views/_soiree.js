@@ -1,0 +1,366 @@
+/* Équipe « Soirée et combat » : morceaux partagés par les vues session, combat, des, voyage et leurs modules
+   (fichier « _ » : non enregistré comme vue).
+   - temps réel : le cache des sessions suit les événements d'entrées ; « C'est à toi » (toast, son, vibration) partout ;
+   - startEncounter(ctx, entry) : lance (ou complète) le combat partagé depuis une rencontre préparée par le MJ ;
+   - notificationsButton(ctx) : cloche + liste des notifications (actions globales so-notif-*) ;
+   - outils : opérations de combat avec reprise sur conflit 409, flux de l'IA, envoi Slack confirmé, puces de visibilité. */
+import { app } from '../core/app.js';
+import { registerGlobalActions } from '../core/actions.js';
+import { api } from '../core/api.js';
+import { store } from '../core/store.js';
+import { t, th, term, termText, fmtRel } from '../core/i18n.js';
+import { CONDITIONS } from '../../../shared/i18n-terms.js';
+import { P, icon } from '../core/icons.js';
+import { toast, sheet, copy, announce } from '../core/dom.js';
+import { route, go, href } from '../core/router.js';
+import { play } from '../core/sound.js';
+import { esc, rand, ls } from '../core/util.js';
+import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, VIS, HP_STATES } from './_soiree-logic.js';
+
+// ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
+Object.assign(P, {
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  skull: 'M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.4 3 5.6V19a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3.4c1.8-1.2 3-3.2 3-5.6a7 7 0 0 0-7-7zM8 10.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M13 10.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M12 14l-1 2h2zM10.5 20v-2M13.5 20v-2',
+  d20: 'M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3zM12 2.5 7 11h10zM7 11l5 10.5L17 11M3.5 7.3 7 11M20.5 7.3 17 11M3.5 16.7 7 11M20.5 16.7 17 11',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  hourglassTurn: 'M7 3h10M7 21h10M8 3c0 4 4 5 4 9s-4 5-4 9M16 3c0 4-4 5-4 9s4 5 4 9',
+  boot: 'M8 3h6v9l5 3a2 2 0 0 1 1 2v2H5V15l3-3z M5 19h15',
+  campfire: 'M12 3c1.5 2.5 4 4 4 7a4 4 0 0 1-8 0c0-1.5.7-2.5 1.5-3.3.3 1.3 1 2 2 2.3-.5-2 .5-4 .5-6zM4 20l16-3M4 17l16 3',
+});
+
+export { VIS, HP_STATES };
+const cpath = (cid, p = '') => `/api/campaigns/${cid}${p}`;
+
+// ------------------------------------------------------------ temps réel
+// Le cache commun ne connaît pas les routes de session : une entrée « session » ou « event » qui change recharge
+// la session en cours et son fil. « your_turn » arrive au seul joueur concerné : toast + son + vibration.
+let lastAlert = '';
+/** Alerte « C'est à toi » (une seule fois par tour). key : turnKey(combatId, round, name). */
+export function yourTurnAlert({ key, name, round, toastIt = true } = {}) {
+  if (key && key === lastAlert) return false;
+  lastAlert = key || String(Date.now());
+  play('ok');
+  setTimeout(() => play('ok'), 260);
+  try { navigator.vibrate?.([140, 70, 140]); } catch (e) { /* vibration non permise */ }
+  const r = route();
+  if (toastIt && !(r.name === 'campaign' && r.view === 'combat')) {
+    toast(t('soiree.turn.toast', { name: name || '', round: round ?? '' }), {
+      type: 'ok', ms: 10000,
+      action: r.cid ? { label: t('soiree.turn.open'), run: () => go(href({ cid: r.cid, view: 'combat' })) } : undefined,
+    });
+  }
+  announce(t('soiree.turn.banner'));
+  return true;
+}
+api.events.on((evt) => {
+  if (!evt || !evt.cid) return;
+  if (evt.kind === 'entry' && (evt.type === 'session' || evt.type === 'event')) store.invalidate(cpath(evt.cid, '/sessions'));
+  if (evt.kind === 'entry' && evt.type === 'session') store.invalidate(cpath(evt.cid, '/entries'));
+  if (evt.kind === 'notification' && evt.notification?.kind === 'your_turn') {
+    const p = evt.notification.payload || {};
+    yourTurnAlert({ key: turnKey(p.combatId, p.round, p.name), name: p.name, round: p.round });
+  }
+});
+
+// ------------------------------------------------------------ données partagées
+/** Session en cours : { session, loading, error }. */
+export function useLive(ctx) {
+  const q = ctx.use(ctx.path('/sessions/live'));
+  return { session: pickLive(q.data?.items), loading: q.loading, error: q.error && q.error.status !== 404 ? q.error : null, raw: q };
+}
+/** Combat actif (vue du serveur pour moi) : { combat, loading, error }. */
+export function useCombat(ctx) {
+  const q = ctx.use(ctx.path('/combat'));
+  return { combat: q.data?.current || null, loading: q.loading, error: q.error && q.error.status !== 404 ? q.error : null };
+}
+/** Personnages de la campagne (vue selon le partage). */
+export function useChars(ctx) {
+  const q = ctx.use(ctx.path('/characters'));
+  return { list: q.data?.items || [], loading: q.loading, error: q.error };
+}
+/** Mes personnages actifs. */
+export const myChars = (ctx) => useChars(ctx).list.filter((c) => c.mine && c.status === 'active');
+/** Nom affiché d'un membre de la campagne. */
+export function memberName(ctx, uid) {
+  const m = (ctx.campaign?.members || []).find((x) => x.id === uid);
+  return m ? m.displayName || m.username : '';
+}
+export const isGm = (ctx) => ctx.role === 'gm';
+export const isGuest = (ctx) => ctx.role === 'guest' || !ctx.role;
+
+/** État de l'IA (GET …/ai) : disponible ou non (une erreur vaut « indisponible »). */
+export function useAi(ctx) {
+  const q = ctx.use(ctx.path('/ai'), { ttl: 10 * 60 * 1000 });
+  return { available: !!q.data?.available, loading: q.loading, known: !!q.data || !!q.error };
+}
+/** Slack configuré pour la campagne ? */
+export function useSlack(ctx) {
+  const q = ctx.use(ctx.path('/slack'), { ttl: 10 * 60 * 1000 });
+  return { configured: !!q.data?.configured, loading: q.loading };
+}
+
+// ------------------------------------------------------------ monstres du SRD (fiches complètes, réservées au meneur)
+let monstersP = null;
+/** Fiches de monstres SRD (web/data/srd-monstres.json) en Map id → fiche ; chargées une fois, à la demande. */
+export function loadMonsters() {
+  if (!monstersP) {
+    monstersP = fetch(new URL('data/srd-monstres.json', document.baseURI), { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((arr) => new Map((Array.isArray(arr) ? arr : []).map((m) => [m.id, m])))
+      .catch(() => { monstersP = null; return new Map(); });
+  }
+  return monstersP;
+}
+export const useMonsters = (ctx) => ctx.use('soiree:srd-monstres', { loader: loadMonsters, ttl: Infinity });
+
+// ------------------------------------------------------------ combat
+/**
+ * Opération sur le combat actif (POST …/combats/:id/ops) avec ifVersion. Sur un conflit 409 (quelqu'un a agi
+ * entre-temps), on recharge silencieusement et on réapplique (deux fois au plus). Met le cache à jour.
+ */
+export async function combatOp(ctx, action, args = {}) {
+  const key = ctx.path('/combat');
+  for (let attempt = 0; ; attempt++) {
+    let cur = ctx.store.get(key)?.current;
+    if (!cur) cur = (await ctx.store.fetch(key, { force: true }))?.current;
+    if (!cur) throw new Error(t('soiree.combat.none'));
+    try {
+      const res = await ctx.api.post(ctx.path(`/combats/${cur.id}/ops`), { action, args, ifVersion: cur.version }, { queue: false });
+      ctx.store.set(key, { current: res?.status === 'active' ? res : null });
+      return res;
+    } catch (e) {
+      const retry = e.status === 409 && attempt < 2 && (e.current || action !== 'join');
+      if (!retry) throw e;
+      if (e.current) ctx.store.set(key, { current: e.current });
+      else await ctx.store.fetch(key, { force: true });
+    }
+  }
+}
+
+/** Langue des noms de monstres : celle du contenu partagé de la campagne (la table joue en anglais par défaut). */
+export const tableLang = (ctx) => (ctx.campaign?.settings?.lang === 'fr' ? 'fr' : 'en');
+
+/**
+ * Lance une rencontre préparée (entrée de type « encounter », data.monsters = [{ srd, name, count, hp, ac, init, hidden }])
+ * dans le combat partagé : crée le combat (nommé d'après l'entrée) s'il n'y en a pas, sinon ajoute les monstres au combat
+ * en cours (si je le mène). PV et CA viennent de la fiche SRD quand la rencontre ne les donne pas ; une initiative
+ * (1d20 + Dex) par groupe de monstres identiques. o : { navigate (vrai par défaut : ouvre l'écran Combat) }.
+ * Renvoie la vue du combat. Lève une erreur traduite si la rencontre est vide ou si un autre mène le combat en cours.
+ */
+export async function startEncounter(ctx, entry, { navigate = true } = {}) {
+  const srd = await loadMonsters();
+  const combatants = encounterCombatants(entry?.data?.monsters || [], { srd, lang: tableLang(ctx), rng: rand });
+  if (!combatants.length) throw new Error(t('soiree.enc.empty'));
+  const key = ctx.path('/combat');
+  const cur = (await ctx.store.fetch(key, { force: true }))?.current;
+  let res;
+  if (cur && !cur.canDrive) throw new Error(t('soiree.enc.busy'));
+  if (cur) res = await combatOp(ctx, 'add', { combatants });
+  else {
+    res = await ctx.api.post(ctx.path('/combats'), { name: String(entry?.title || '').slice(0, 120), combatants }, { queue: false });
+    ctx.store.set(key, { current: res });
+  }
+  ctx.toast(t('soiree.enc.started', { name: entry?.title || '', n: combatants.length }), { type: 'ok' });
+  ctx.play('ok');
+  if (navigate && ctx.cid) ctx.go(ctx.href({ cid: ctx.cid, view: 'combat' }));
+  return res;
+}
+
+// ------------------------------------------------------------ puces et petits morceaux
+/** Puce de visibilité (radios) : Privé / MJ / Groupe. */
+export function visSeg(ctx, { name, value, action, options = VIS, label = t('soiree.vis.label') }) {
+  return `<span class="seg sm so-vis" role="radiogroup" aria-label="${esc(label)}">${options.map((v) => `<label><input type="radio" name="${esc(name)}" value="${v}" data-a="${esc(action)}"${v === value ? ' checked' : ''}><span>${icon(v === 'private' ? 'lock' : v === 'gm' ? 'eye' : 'users')}${th('vis.' + v)}</span></label>`).join('')}</span>`;
+}
+/** Icône + texte court de visibilité d'un élément partagé. */
+export const visBadge = (v) => (v && v !== 'group' ? `<span class="pill line so-visb">${icon(v === 'private' ? 'lock' : 'eye')}${th('vis.' + v)}</span>` : '');
+
+/** Confirmation avant la première publication au groupe (une fois par compte). */
+export async function confirmGroupOnce(ctx) {
+  if (ctx.prefs?.soireeGroupOk) return true;
+  const ok = await ctx.confirm(t('soiree.vis.firstGroup'), { title: t('soiree.vis.firstGroupTitle'), ok: t('soiree.vis.firstGroupOk') });
+  if (ok) ctx.setPrefs({ soireeGroupOk: true });
+  return ok;
+}
+
+/** Mot d'état de santé (« En péril » est un terme de jeu). */
+export function hpWord(state) {
+  if (!HP_STATES.includes(state)) return '';
+  if (state === 'bloodied') return term('Bloodied', 'En péril');
+  return th('soiree.hp.' + state);
+}
+export const hpTone = (state) => (state === 'down' || state === 'dead' ? 'bad' : state === 'bloodied' ? 'warn' : state === 'hurt' ? '' : 'ok');
+
+/** Nom d'un état (id, nom anglais ou français) en terme de jeu, texte. */
+export function condText(x) {
+  const s = String(x || '').trim().toLowerCase();
+  const c = CONDITIONS.find((y) => y.id === s || y.en.toLowerCase() === s || String(y.fr).toLowerCase() === s);
+  return c ? termText(c.en, c.fr) : String(x || '');
+}
+
+/** Squelette de chargement. */
+export const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[70, 100, 55, 85][i % 4]}%"></span>`).join('');
+
+/** Message d'erreur lisible (avec bouton Réessayer). */
+export const errBox = (ctx, e, retry = 'so-retry') => `<div class="banner bad" role="alert">${icon('x')}<div class="grow"><p>${esc(e?.message || t('api.err.error'))}</p><button type="button" class="btn sm" data-a="${retry}">${icon('refresh')}<span>${th('ui.retry')}</span></button></div></div>`;
+
+// ------------------------------------------------------------ IA en flux
+/**
+ * Demande à l'IA (POST …/ai?stream=1) et suit le flux SSE (event: text {d}, done {text}, error {message}).
+ * onText(textComplet) est appelé à chaque morceau. Renvoie le texte final. Lève une erreur (status, code) sinon.
+ */
+export async function streamAi(ctx, body, { onText, signal } = {}) {
+  const res = await fetch(`/api/campaigns/${encodeURIComponent(ctx.cid)}/ai?stream=1`, {
+    method: 'POST', credentials: 'same-origin', signal, cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Grimoire': '1' },
+    body: JSON.stringify({ lang: ctx.lang, ...body }),
+  });
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok || !ct.includes('event-stream')) {
+    let j = null; try { j = await res.json(); } catch (e) { /* corps illisible */ }
+    const err = new Error(j?.error?.message || t('soiree.ai.error'));
+    err.status = res.status; err.code = j?.error?.code || 'ai_error';
+    throw err;
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', full = '';
+  const handle = (events) => {
+    for (const ev of events) {
+      if (ev.event === 'text') { full += ev.data?.d ?? ''; onText?.(full); }
+      else if (ev.event === 'done') { if (typeof ev.data?.text === 'string' && ev.data.text) full = ev.data.text; onText?.(full); }
+      else if (ev.event === 'error') { const err = new Error(ev.data?.message || t('soiree.ai.error')); err.code = ev.data?.code || 'ai_error'; throw err; }
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const { events, rest } = parseSse(buf);
+    buf = rest;
+    handle(events);
+  }
+  if (buf.trim()) handle(parseSse(buf + '\n\n').events);
+  return full;
+}
+
+// ------------------------------------------------------------ Slack : jamais sans confirmation montrant le texte exact
+/**
+ * Ouvre la confirmation d'envoi sur Slack. variants : [{ id, label, text }] (le premier est choisi) ; rien n'est envoyé
+ * avant le clic sur « Envoyer ». Résout true si envoyé.
+ */
+export function confirmSlack(ctx, variants) {
+  return new Promise((resolve) => {
+    let cur = variants[0];
+    let sent = false;
+    const channel = ctx.campaign?.settings?.slackChannelName;
+    const bodyHtml = () => `<p>${th(channel ? 'soiree.slack.intro.channel' : 'soiree.slack.intro', { channel: channel || '' })}</p>
+      ${variants.length > 1 ? `<span class="seg sm" role="radiogroup" aria-label="${th('soiree.slack.which')}">${variants.map((v) => `<label><input type="radio" name="so-slack-v" value="${esc(v.id)}"${v.id === cur.id ? ' checked' : ''}><span>${esc(v.label)}</span></label>`).join('')}</span>` : ''}
+      <pre class="so-pre" data-slack-text tabindex="0" aria-label="${th('soiree.slack.exact')}">${esc(cur.text)}</pre>
+      <p class="hint">${th('soiree.slack.hint')}</p>`;
+    const s = sheet({
+      title: `${icon('send')} ${th('soiree.slack.title')}`,
+      body: bodyHtml(),
+      foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-slack-send>${icon('send')}<span>${th('soiree.slack.send')}</span></button>`,
+      onClose: () => resolve(sent),
+    });
+    s.el.addEventListener('change', (e) => {
+      if (e.target.name !== 'so-slack-v') return;
+      cur = variants.find((v) => v.id === e.target.value) || cur;
+      s.el.querySelector('[data-slack-text]').textContent = cur.text;
+    });
+    const btn = s.el.querySelector('[data-slack-send]');
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await ctx.api.post(ctx.path('/slack'), { text: cur.text, confirm: true }, { queue: false });
+        sent = true;
+        toast(t('soiree.slack.sent'), { type: 'ok' });
+        s.close(true);
+      } catch (e) {
+        btn.disabled = false;
+        toast(e.code === 'slack_unconfigured' ? t('soiree.slack.unconfigured') : e.message, { type: 'error' });
+      }
+    };
+  });
+}
+export { copy };
+
+// ------------------------------------------------------------ notifications (cloche)
+const NOTIF_LIMIT = 30;
+export const notifKey = (cid) => `/api/notifications?${cid ? `campaign=${encodeURIComponent(cid)}&` : ''}limit=${NOTIF_LIMIT}`;
+
+/**
+ * Bouton cloche avec le nombre de notifications non lues (à poser dans l'en-tête de la coquille, ou d'un écran).
+ * Les actions so-notif-* sont globales : le bouton marche partout. o : { cls } classes du bouton.
+ */
+export function notificationsButton(ctx, { cls = 'iconbtn' } = {}) {
+  if (!ctx.me) return '';
+  const q = ctx.use(notifKey(ctx.cid));
+  const n = Number(q.data?.unread) || 0;
+  const label = n ? t('soiree.notif.unread', { n }) : t('soiree.notif.title');
+  return `<button type="button" class="${esc(cls)} so-bell" data-a="so-notif-open" aria-label="${esc(label)}" title="${esc(label)}" data-key="so-bell">${icon('bell')}${n ? `<span class="so-badge" aria-hidden="true">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
+}
+
+function notifListHtml(cid) {
+  const d = store.get(notifKey(cid));
+  const items = d?.items || [];
+  if (!d) return skel(3);
+  if (!items.length) return `<div class="empty"><p>${th('soiree.notif.none')}</p></div>`;
+  return `<ul class="list so-notifs">${items.map((n) => {
+    const x = notifText(n, t);
+    return `<li data-key="${esc(n.id)}" class="${n.readAt ? '' : 'so-unread'}"><button type="button" class="so-notif" data-a="so-notif-go" data-id="${esc(n.id)}">
+      <span class="t">${n.readAt ? '' : `<span class="so-dot" aria-hidden="true"></span><span class="sr">${th('soiree.notif.new')} </span>`}${esc(x.title)}</span>
+      ${x.body ? `<span class="s">${esc(x.body)}</span>` : ''}<span class="s">${esc(fmtRel(n.createdAt))}</span></button></li>`;
+  }).join('')}</ul>`;
+}
+let notifSheet = null;
+async function markRead(ids) {
+  if (!ids.length) return;
+  try { await api.post('/api/notifications/read', { ids }, { queue: true }); } catch (e) { /* hors ligne : réessayé plus tard */ }
+  store.invalidate('/api/notifications');
+}
+registerGlobalActions({
+  'so-notif-open': async (el, ctx) => {
+    const key = notifKey(ctx.cid);
+    notifSheet = sheet({
+      title: `${icon('bell')} ${th('soiree.notif.title')}`,
+      body: notifListHtml(ctx.cid),
+      foot: `<button type="button" class="btn ghost" data-a="so-notif-all">${icon('check')}<span>${th('soiree.notif.allRead')}</span></button><button type="button" class="btn primary" data-close>${th('ui.close')}</button>`,
+      onClose: () => { notifSheet = null; },
+    });
+    try { await store.fetch(key, { force: true }); } catch (e) { /* liste vide */ }
+    notifSheet?.setBody(notifListHtml(ctx.cid));
+  },
+  'so-notif-all': async (el, ctx) => {
+    try { await api.post('/api/notifications/read', { ids: 'all' }, { queue: true }); } catch (e) { /* */ }
+    store.invalidate('/api/notifications');
+    try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* */ }
+    notifSheet?.setBody(notifListHtml(ctx.cid));
+    announce(t('soiree.notif.allReadDone'));
+  },
+  'so-notif-go': async (el, ctx) => {
+    const d = store.get(notifKey(ctx.cid));
+    const n = (d?.items || []).find((x) => x.id === el.dataset.id);
+    if (!n) return;
+    const cid = n.campaignId || ctx.cid;
+    if (!n.readAt) markRead([n.id]);
+    notifSheet?.close(null);
+    const tg = notifTarget(n);
+    if (cid) go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id }));
+  },
+});
+
+/** Outils d'en-tête des écrans de l'équipe (cloche). */
+// la cloche vit désormais dans l'en-tête de l'appli (core/shell.js) : plus de doublon dans les écrans
+export const headTools = () => '';
+
+/** Valeur mémorisée sur l'appareil (par campagne). */
+export const memo = {
+  get: (ctx, k, def) => ls.get(`gdg.so.${ctx.cid}.${k}`, def),
+  set: (ctx, k, v) => ls.set(`gdg.so.${ctx.cid}.${k}`, v),
+};
+
+export { app };
+
+// accroche pour les tests de bout en bout (?e2e=1 ou ?mock=1) : l'intégration documentée de startEncounter
+if (typeof window !== 'undefined' && /[?&](e2e|mock)=/.test(window.location?.search || '')) window.__soiree = { startEncounter, combatOp, yourTurnAlert };

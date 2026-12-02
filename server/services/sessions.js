@@ -21,7 +21,7 @@ export function start(ctx, actor, { title, number, gameDate, present, characterI
     title: str(title || `Session ${n}`, { max: 200 }),
     data: { status: 'live', number: n, date: now().slice(0, 10), startedAt: now(), gameDate: gameDate || null, present: Array.isArray(present) && present.length ? present.slice(0, 30) : [actor.userId], characters: Array.isArray(characterIds) ? characterIds.slice(0, 30) : [] },
   });
-  notifyMembers(ctx, actor.campaignId, 'session', { entryId: e.id, title: `${e.title} commence` }, { except: [actor.userId] });
+  notifyMembers(ctx, actor.campaignId, 'session', { entryId: e.id, title: e.title, action: 'started' }, { except: [actor.userId] });
   return e;
 }
 
@@ -66,8 +66,15 @@ export function end(ctx, actor, id, { summary } = {}) {
   if (!actor.isGm && row.owner_id !== actor.userId && !parseJson(row.data).present?.includes(actor.userId)) throw forbidden('Seuls les présents ou le MJ terminent la session.');
   const out = mergeData(ctx, actor, id, (d) => { if (d.status !== 'live') throw bad('Cette session n’est pas en cours.'); d.status = 'ended'; d.endedAt = now(); return d; });
   if (summary !== undefined) {
+    const text = str(summary, { max: 100000, trim: false });
+    mergeData(ctx, actor, id, (d) => { d.recap = text; return d; });
     const r = ctx.db.prepare('SELECT version FROM entries WHERE id = ?').get(id);
-    return entries.update(ctx, actor, id, { body: str(summary, { max: 100000, trim: false }) }, { ifVersion: r.version });
+    return entries.update(ctx, actor, id, { body: text }, { ifVersion: r.version });
   }
   return out;
+}
+
+/** Marque la session comme annoncée sur Slack (après envoi réussi). */
+export function markSlackPosted(ctx, actor, id) {
+  return mergeData(ctx, actor, id, (d) => { d.slackPostedAt = now(); return d; });
 }

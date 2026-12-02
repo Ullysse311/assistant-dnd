@@ -22,7 +22,7 @@ const TEXT = {
     comment: (p) => ({ title: `${p.by} a commenté`, body: p.title || '' }),
     mention: (p) => ({ title: `${p.by} t'a mentionné`, body: p.title || '' }),
     expedition: (p) => ({ title: 'Expédition', body: p.title || '' }),
-    session: (p) => ({ title: 'Session', body: p.title || '' }),
+    session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -31,7 +31,7 @@ const TEXT = {
     comment: (p) => ({ title: `${p.by} commented`, body: p.title || '' }),
     mention: (p) => ({ title: `${p.by} mentioned you`, body: p.title || '' }),
     expedition: (p) => ({ title: 'Expedition', body: p.title || '' }),
-    session: (p) => ({ title: 'Session', body: p.title || '' }),
+    session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */

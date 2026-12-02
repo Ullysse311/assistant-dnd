@@ -8,7 +8,7 @@ import { langOf, tr } from '../lib/i18n.js';
 
 export default function (router, ctx) {
   const { user } = ctx.mw;
-  const loginLimit = rateLimit({ windowMs: 60_000, limit: ctx.config.loginRateLimit ?? 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  const loginLimit = rateLimit({ windowMs: 60_000, limit: ctx.config.loginRateLimit ?? (Number(process.env.LOGIN_RATE_LIMIT) || 10), standardHeaders: 'draft-8', legacyHeaders: false,
     handler: (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de tentatives. Réessaie dans une minute.', langOf(req)) } }) });
 
   router.post('/auth/login', loginLimit, (req, res) => {

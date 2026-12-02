@@ -308,3 +308,20 @@ test('révéler un document : le fichier suit en un seul geste ; agenda à l’h
   assert.match(ics, /DTSTART;TZID=Europe\/Paris:20261216T193000/);
   assert.match(ics, /DTEND;TZID=Europe\/Paris:20261216T223000/);
 });
+
+test('combat : journal rédigé dans la langue du lecteur, secrets du meneur filtrés, soins plafonnés', async () => {
+  const { gm, julien } = P;
+  const cur = (await gm.get(`${B()}/combat`)).body.current;
+  if (cur) await (cur.canDrive ? gm : julien).post(`${B()}/combats/${cur.id}/ops`, { action: 'end' });
+  const c = (await gm.post(`${B()}/combats`, { combatants: [{ name: 'Loup caché', init: 30, hp: 10, hidden: true }, { name: 'Gobelin', init: 5, hp: { current: 4, max: 7 } }] })).body;
+  await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: tobinId, init: 12 } });
+  let g = (await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'next' })).body;
+  const gob = g.order.find((x) => x.name === 'Gobelin');
+  g = (await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: gob.id, damage: -50 } })).body;
+  assert.equal(g.order.find((x) => x.id === gob.id).hp.current, 7, 'soins plafonnés');
+  const asJulien = (await julien.get(`${B()}/combat`)).body.current;
+  assert.ok(!JSON.stringify(asJulien).includes('Loup caché'), 'le nom du combattant caché ne fuit pas');
+  assert.ok(asJulien.log.some((l) => l.code === 'join' && /rejoint/.test(l.q)));
+  assert.ok(g.log.some((l) => l.code === 'turn' && l.p.name === 'Loup caché' || l.code === 'turn'));
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' });
+});
