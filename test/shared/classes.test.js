@@ -28,11 +28,11 @@ test('Barbare : aucun emplacement aux niveaux 1, 2, 3, 5, 9, 11, 17, 20', () => 
 test('Barde : lanceur complet (Charisme)', () => { checkClass('bard', FULL); assert.equal(R.spellAbility({ id: 'bard' }), 'cha'); });
 test('Clerc : lanceur complet (Sagesse)', () => { checkClass('cleric', FULL); assert.equal(R.spellAbility({ id: 'cleric' }), 'wis'); });
 test('Druide : lanceur complet (Sagesse)', () => { checkClass('druid', FULL); assert.equal(R.spellAbility({ id: 'druid' }), 'wis'); });
-test('Guerrier : aucun emplacement (Champion) ; Chevalier occulte en tiers de lanceur', () => {
+test('Guerrier : aucun emplacement (Champion) ; sous-classe déclarée « tiers de lanceur »', () => {
   checkClass('fighter', null);
   const ek = { 3: [2], 4: [3], 7: [4, 2], 10: [4, 3], 13: [4, 3, 2], 16: [4, 3, 3], 19: [4, 3, 3, 1], 20: [4, 3, 3, 1] };
-  for (const [l, v] of Object.entries(ek)) assert.deepEqual(R.classSlots('fighter', Number(l), 'eldritch-knight'), v, `EK ${l}`);
-  assert.deepEqual(R.classSlots('fighter', 2, 'eldritch-knight'), []);
+  for (const [l, v] of Object.entries(ek)) assert.deepEqual(R.classSlots('fighter', Number(l), 'perso', 'third'), v, `tiers ${l}`);
+  assert.deepEqual(R.classSlots('fighter', 2, 'perso', 'third'), []);
 });
 test('Moine : aucun emplacement', () => checkClass('monk', null));
 test('Paladin : demi-lanceur 2024 (emplacements dès le niveau 1, Charisme)', () => { checkClass('paladin', HALF); assert.equal(R.spellAbility({ id: 'paladin' }), 'cha'); });
@@ -139,7 +139,7 @@ test('multiclassage : demi-lanceurs arrondis au supérieur (2024), pacte à part
   assert.equal(R.casterLevel([{ id: 'paladin', level: 3 }, { id: 'ranger', level: 3 }]), 4);
   assert.deepEqual(R.spellSlots([{ id: 'paladin', level: 3 }, { id: 'ranger', level: 3 }]).slots, [4, 3]);
   assert.equal(R.casterLevel([{ id: 'paladin', level: 5 }, { id: 'sorcerer', level: 1 }]), 4);
-  assert.equal(R.casterLevel([{ id: 'fighter', level: 7, subclass: 'eldritch-knight' }, { id: 'wizard', level: 1 }]), 3, 'tiers arrondi à l’inférieur');
+  assert.equal(R.casterLevel([{ id: 'fighter', level: 7, subclass: 'perso', caster: 'third' }, { id: 'wizard', level: 1 }]), 3, 'tiers arrondi à l’inférieur');
   const ws = R.spellSlots([{ id: 'warlock', level: 5 }, { id: 'sorcerer', level: 3 }]);
   assert.deepEqual(ws.slots, [4, 2]); assert.deepEqual(ws.pact, { count: 2, level: 3 });
   assert.deepEqual(R.spellSlots([{ id: 'paladin', level: 1 }, { id: 'fighter', level: 5 }]).slots, [2], 'un seul lanceur : sa propre table');
@@ -161,4 +161,12 @@ test('occultiste 5 : emplacements de pacte, repos court, Rouerie magique', () =>
   assert.equal(sr.sheet.pactSlots.used, 0);
   assert.equal(sr.sheet.resources['magical-cunning'].used, 1, 'Rouerie magique : repos long seulement');
   assert.equal(R.derive(s0).spellDc, 14);
+});
+
+test('sous-classe hors SRD : le type de lanceur se déclare dans la fiche (tiers de lanceur)', async () => {
+  const R = await import('../../shared/rules/index.js');
+  const { default: assert } = await import('node:assert/strict');
+  assert.deepEqual(R.spellSlots([{ id: 'fighter', level: 7, subclass: 'perso', caster: 'third' }]).slots, [4, 2]);
+  assert.deepEqual(R.spellSlots([{ id: 'rogue', level: 2, caster: 'third' }]).slots, []);
+  assert.deepEqual(R.spellSlots([{ id: 'fighter', level: 7 }]).slots, []);
 });

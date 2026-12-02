@@ -80,7 +80,6 @@ export const CLASSES = {
     stats: { weaponMastery: { 1: 3, 4: 4, 10: 5, 16: 6 }, attacks: { 1: 1, 5: 2, 11: 3, 20: 4 } },
     subclasses: {
       champion: { en: 'Champion', fr: 'Champion' },
-      'eldritch-knight': { en: 'Eldritch Knight', fr: 'Chevalier occulte', caster: 'third', ability: 'int', srd: false },
     },
   },
   monk: {
@@ -125,7 +124,6 @@ export const CLASSES = {
     stats: { sneakAttack: { 1: 1, 3: 2, 5: 3, 7: 4, 9: 5, 11: 6, 13: 7, 15: 8, 17: 9, 19: 10 } },
     subclasses: {
       thief: { en: 'Thief', fr: 'Voleur' },
-      'arcane-trickster': { en: 'Arcane Trickster', fr: 'Arnaqueur arcanique', caster: 'third', ability: 'int', srd: false },
     },
   },
   sorcerer: {
@@ -221,7 +219,8 @@ export const profBonus = (lvl) => Math.ceil(Math.max(1, lvl) / 4) + 1;
 export function casterType(entry) {
   const c = getClass(entry.id);
   if (!c) return null;
-  return c.caster || subOf(c, entry.subclass)?.caster || null;
+  // une sous-classe hors SRD peut déclarer son propre type de lanceur dans la fiche : { id, level, subclass, caster: 'third' }
+  return c.caster || subOf(c, entry.subclass)?.caster || (['full', 'half', 'third', 'pact'].includes(entry.caster) ? entry.caster : null);
 }
 /** Caractéristique d'incantation d'une entrée de classe, ou null. */
 export function spellAbility(entry) {
@@ -230,8 +229,8 @@ export function spellAbility(entry) {
   return c.ability || subOf(c, entry.subclass)?.ability || null;
 }
 /** Emplacements (hors pacte) d'une classe seule à un niveau : [niv. 1, niv. 2, …]. */
-export function classSlots(id, level, subclass) {
-  const t = casterType({ id, subclass });
+export function classSlots(id, level, subclass, caster) {
+  const t = casterType({ id, subclass, caster });
   const l = Math.max(0, Math.min(20, level | 0));
   if (t === 'full') return [...FULL_CASTER_SLOTS[l]];
   if (t === 'half') return [...FULL_CASTER_SLOTS[Math.ceil(l / 2)]];
@@ -263,7 +262,7 @@ export function spellSlots(classes) {
   const casters = list.filter((e) => ['full', 'half', 'third'].includes(casterType(e)));
   const cl = casterLevel(list);
   let slots = [];
-  if (casters.length === 1) slots = classSlots(casters[0].id, casters[0].level, casters[0].subclass);
+  if (casters.length === 1) slots = classSlots(casters[0].id, casters[0].level, casters[0].subclass, casters[0].caster);
   else if (casters.length > 1) slots = [...FULL_CASTER_SLOTS[cl]];
   const wl = list.filter((e) => casterType(e) === 'pact').reduce((t, e) => t + e.level, 0);
   return { slots, pact: pactSlots(wl), casterLevel: cl };

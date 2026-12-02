@@ -16,7 +16,7 @@ test('FR : dégâts, soins, PV temporaires, PV fixés', () => {
   assert.deepEqual(p('+5 pv potion'), { c: 'heal', args: { amount: 5, reason: 'potion' } });
   same(['temp 8', 'pvt 8', '+8 temp', '+8 pv temporaires'], { c: 'tempHp', args: { amount: 8 } });
   same(['pv = 12', 'PV=12'], { c: 'setHp', args: { value: 12 } });
-  assert.equal(p('').c, undefined, 'saisie vide → null');
+  assert.equal(p(''), null, 'saisie vide → null');
   assert.equal(p('   '), null);
 });
 
@@ -90,7 +90,7 @@ test('munitions et objets (FR/EN)', () => {
   assert.deepEqual(p('tire 2'), { c: 'shoot', args: { n: 2 } });
   same(['+5 arrows', '+5 flèches', 'récupère 5 flèches'], { c: 'itemAdd', args: { name: 'Flèches', nameEn: 'Arrows', qty: 5, cat: 'ammo', tracked: true } });
   assert.deepEqual(pe('use healer’s kit'), { c: 'itemUse', args: { query: 'healer’s kit', n: 1 } });
-  assert.deepEqual(p('mangé 2 rations'), { c: 'unknown', args: { text: 'mangé 2 rations', lang: 'fr' } }, 'participe passé non reconnu (comme Tobin HQ)');
+  assert.deepEqual(p('mangé 2 rations'), { c: 'itemUse', args: { query: 'rations', n: 2 } }, 'les accents ne comptent pas');
   assert.deepEqual(p('mange 2 rations'), { c: 'itemUse', args: { query: 'rations', n: 2 } });
   assert.deepEqual(pe('found a rope'), { c: 'itemAdd', args: { name: 'Rope', qty: 1 } });
   assert.deepEqual(p('trouve dague x2'), { c: 'itemAdd', args: { name: 'Dague', qty: 2 } });
