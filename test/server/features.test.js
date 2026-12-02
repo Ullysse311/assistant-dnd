@@ -225,3 +225,25 @@ test('Slack : confirmation obligatoire, envoi par webhook', async () => {
   assert.equal((await julien.post(`${B()}/slack`, { text: 'x', confirm: true })).status, 502);
   delete srv.ctx.slackFetch;
 });
+
+test('soirée de jeu : lancer, rejoindre, fil commun privé/public, terminer', async () => {
+  const { julien, remy, guest, gm } = P;
+  assert.equal((await guest.post(`${B()}/sessions`, {})).status, 403);
+  const s = (await julien.post(`${B()}/sessions`, { title: 'Session plage' })).body;
+  assert.equal(s.data.status, 'live');
+  assert.equal(s.visibility, 'group');
+  assert.ok((await remy.get(`${B()}/sessions/live`)).body.items.some((x) => x.id === s.id));
+  const j = (await remy.post(`${B()}/sessions/${s.id}/join`, { characterId: remyCharId })).body;
+  assert.deepEqual(j.data.present.sort(), [julien.user.id, remy.user.id].sort());
+  await remy.post(`${B()}/sessions/${s.id}/feed`, { body: 'Le chef gobelin est mort', kind: 'kill' });
+  await julien.post(`${B()}/sessions/${s.id}/feed`, { body: 'Je garde la bague pour moi', visibility: 'private' });
+  assert.equal((await remy.post(`${B()}/sessions/${s.id}/feed`, { body: '' })).status, 400);
+  const fr = (await remy.get(`${B()}/sessions/${s.id}/feed`)).body.items;
+  assert.deepEqual(fr.map((x) => x.body), ['Le chef gobelin est mort'], 'la ligne privée de Julien reste privée');
+  assert.equal((await julien.get(`${B()}/sessions/${s.id}/feed`)).body.items.length, 2);
+  assert.equal((await guest.post(`${B()}/sessions/${s.id}/end`)).status, 403);
+  const ended = (await remy.post(`${B()}/sessions/${s.id}/end`, { summary: '## Résumé\n- Le chef gobelin est mort' })).body;
+  assert.equal(ended.data.status, 'ended');
+  assert.match(ended.body, /chef gobelin/);
+  assert.equal((await gm.post(`${B()}/sessions/${s.id}/end`)).status, 400);
+});

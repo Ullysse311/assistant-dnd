@@ -1,6 +1,7 @@
 // Combat partagé, notifications, push
 import * as combat from '../services/combat.js';
 import * as notifications from '../services/notifications.js';
+import * as sessions from '../services/sessions.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -9,6 +10,15 @@ export default function (router, ctx) {
   router.post('/campaigns/:cid/combats', user, actor, (req, res) => res.status(201).json(combat.start(ctx, req.actor, req.body || {})));
   router.get('/campaigns/:cid/combats/:id', user, actor, (req, res) => res.json(combat.get(ctx, req.actor, req.params.id)));
   router.post('/campaigns/:cid/combats/:id/ops', user, actor, (req, res) => res.json(combat.op(ctx, req.actor, req.params.id, req.body?.action, req.body?.args || {}, { ifVersion: req.get('if-match') ?? req.body?.ifVersion })));
+
+  // soirée de jeu
+  router.get('/campaigns/:cid/sessions/live', user, actor, (req, res) => res.json({ items: sessions.live(ctx, req.actor) }));
+  router.post('/campaigns/:cid/sessions', user, actor, (req, res) => res.status(201).json(sessions.start(ctx, req.actor, req.body || {})));
+  router.post('/campaigns/:cid/sessions/:id/join', user, actor, (req, res) => res.json(sessions.join(ctx, req.actor, req.params.id, req.body || {})));
+  router.post('/campaigns/:cid/sessions/:id/leave', user, actor, (req, res) => res.json(sessions.leave(ctx, req.actor, req.params.id)));
+  router.get('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.json({ items: sessions.feed(ctx, req.actor, req.params.id) }));
+  router.post('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.status(201).json(sessions.post(ctx, req.actor, req.params.id, req.body || {})));
+  router.post('/campaigns/:cid/sessions/:id/end', user, actor, (req, res) => res.json(sessions.end(ctx, req.actor, req.params.id, req.body || {})));
 
   router.get('/notifications', user, (req, res) => res.json({ items: notifications.list(ctx, req.user.id, { campaignId: req.query.campaign, unread: req.query.unread === '1', limit: req.query.limit }), unread: notifications.unreadCount(ctx, req.user.id, req.query.campaign) }));
   router.post('/notifications/read', user, (req, res) => res.json(notifications.markRead(ctx, req.user.id, req.body?.ids === 'all' ? 'all' : req.body?.ids)));

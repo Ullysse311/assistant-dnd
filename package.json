@@ -8,7 +8,9 @@
     "dev": "node --watch server/index.js",
     "test:server": "node --test --test-concurrency=1 test/server/*.test.js",
     "test:shared": "node --test test/shared/*.test.js",
-    "lint": "eslint server shared web/src scripts test --ext .js,.mjs"
+    "lint": "eslint server shared web/src scripts test --ext .js,.mjs",
+    "seed:demo": "node scripts/dev-seed.mjs --reset",
+    "start:demo": "DATA_DIR=./data-demo node server/index.js"
   },
   "author": "",
   "license": "UNLICENSED",
