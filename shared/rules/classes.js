@@ -226,7 +226,7 @@ export function casterType(entry) {
 export function spellAbility(entry) {
   const c = getClass(entry.id);
   if (!c) return null;
-  return c.ability || subOf(c, entry.subclass)?.ability || null;
+  return c.ability || subOf(c, entry.subclass)?.ability || (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(entry.ability) ? entry.ability : null);
 }
 /** Emplacements (hors pacte) d'une classe seule à un niveau : [niv. 1, niv. 2, …]. */
 export function classSlots(id, level, subclass, caster) {

@@ -3,10 +3,10 @@
 export * from './util.js';
 export * from './classes.js';
 export {
-  newSheet, derive, apply, hpState, ACTIONS, isAction, migrateTobin, findItem, ARMORS,
+  newSheet, derive, apply, hpState, ACTIONS, isAction, actionLabel, migrateTobin, findItem, ARMORS,
   COIN_ORDER, COIN_CP, totalCp, moneyStr, cpStr, pay, splitLoot,
 } from './character.js';
-export { parseCommand, HELP } from './parser.js';
+export { parseCommand, HELP, helpFor } from './parser.js';
 export { parse as parseDice, roll, roll as rollDice, stats as diceStats, avgDice, avgDiceOnly, hitProb, dpr } from './dice.js';
 export * as terms from '../i18n-terms.js';
-export { ABILITIES, SKILLS, CONDITIONS, EXHAUSTION, ACTIONS_COMBAT, DAMAGE_TYPES, COINS, ITEM_CATEGORIES, findCondition, findSkill, findAbility, coinId } from '../i18n-terms.js';
+export { ABILITIES, SKILLS, CONDITIONS, EXHAUSTION, ACTIONS_COMBAT, DAMAGE_TYPES, COINS, ITEM_CATEGORIES, findCondition, findSkill, findAbility, coinId, label, term, CLASS_STATS, TERMS } from '../i18n-terms.js';

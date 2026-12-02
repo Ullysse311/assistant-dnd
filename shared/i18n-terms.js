@@ -129,9 +129,39 @@ export const TERMS = Object.freeze([
   { id: 'immunity', en: 'Immunity', fr: 'Immunité' }, { id: 'surprise', en: 'Surprise', fr: 'Surprise' },
 ]);
 
+/** Libellés des valeurs de classe exposées par derive().classStats. */
+export const CLASS_STATS = Object.freeze({
+  sneakAttack: { en: 'Sneak Attack', fr: 'Attaque sournoise' }, sneakDice: { en: 'Sneak Attack dice', fr: 'Dés d’attaque sournoise' },
+  dc: { en: 'Save DC', fr: 'DD de sauvegarde' }, rageDamage: { en: 'Rage Damage', fr: 'Dégâts de Rage' },
+  weaponMastery: { en: 'Weapon Mastery', fr: 'Bottes d’arme' }, attacks: { en: 'Attacks per Attack action', fr: 'Attaques par action Attaque' },
+  martialArts: { en: 'Martial Arts die', fr: 'Dé d’arts martiaux' }, unarmoredMovement: { en: 'Unarmored Movement', fr: 'Déplacement sans armure' },
+  inspirationDie: { en: 'Bardic Inspiration die', fr: 'Dé d’inspiration bardique' }, invocations: { en: 'Eldritch Invocations', fr: 'Manifestations occultes' },
+  divineSpark: { en: 'Divine Spark', fr: 'Étincelle divine' }, divineSparkDice: { en: 'Divine Spark dice', fr: 'Dés d’étincelle divine' },
+});
+
+// ------------------------------------------------------------ libellés
+/**
+ * Libellé d'un objet dans une langue : accepte { en, fr }, { name, nameEn } (fiche : name = FR) ou une chaîne.
+ * 'en' → anglais seul (repli sur le nom saisi), 'fr' (défaut) → français seul (repli sur l'anglais). Jamais de parenthèse.
+ */
+export function label(obj, lang = 'fr') {
+  if (obj === null || obj === undefined) return '';
+  if (typeof obj !== 'object') return String(obj);
+  const en = obj.en ?? obj.nameEn ?? '', fr = obj.fr ?? obj.name ?? '';
+  return (lang === 'en' ? en || fr : fr || en) || obj.id || '';
+}
+/**
+ * Terme de jeu en texte brut. lang 'en' → « EN » ; lang 'fr' : style 'bilingual' (défaut) → « EN (FR) »,
+ * style 'french' → « FR ». Si les deux noms sont identiques (« Initiative »), un seul est donné.
+ */
+export function term(en, fr, lang = 'fr', style = 'bilingual') {
+  en = en || ''; fr = fr || '';
+  if (lang === 'en') return en || fr;
+  if (style === 'french') return fr || en;
+  return en && fr && norm(en) !== norm(fr) ? `${en} (${fr})` : fr || en;
+}
+
 // ------------------------------------------------------------ recherche
-/** Libellé d'une entrée dans une langue ('fr' par défaut, repli sur l'anglais). */
-export const label = (entry, lang = 'fr') => (entry ? entry[lang] || entry.en || entry.id : '');
 const find = (list, q, partial = false) => {
   const n = norm(q).replace(/-/g, ' ');
   if (n.length < 2) return null;

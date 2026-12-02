@@ -5,35 +5,36 @@ import { RuleError, rand as defaultRand } from './util.js';
 const TERM = /([+-]?)(\d*)d(\d+|%)(?:(kh|kl)(\d+))?|([+-]?)(\d+)/g;
 const VALID = /^[+-]?(\d*d(\d+|%)((kh|kl)\d+)?|\d+)([+-](\d*d(\d+|%)((kh|kl)\d+)?|\d+))*$/;
 
-/** Analyse une expression en termes : {k:'d', n, f, s, keep?} ou {k:'c', v}. Lève RuleError si invalide. */
-export function parse(expr) {
+/** Analyse une expression en termes : {k:'d', n, f, s, keep?} ou {k:'c', v}. Lève RuleError (message FR, ou EN si lang === 'en'). */
+export function parse(expr, lang = 'fr') {
+  const t = (fr, en) => (lang === 'en' ? en : fr);
   const s = String(expr ?? '').toLowerCase().replace(/\s+/g, '');
-  if (!s) throw new RuleError('Expression de dés vide.', 'dice-empty');
-  if (!VALID.test(s)) throw new RuleError(`Expression de dés invalide : « ${expr} » (ex. 1d20+6, 2d6+4).`, 'dice-invalid');
+  if (!s) throw new RuleError(t('Expression de dés vide.', 'Empty dice expression.'), 'dice-empty');
+  if (!VALID.test(s)) throw new RuleError(t(`Expression de dés invalide : « ${expr} » (ex. 1d20+6, 2d6+4).`, `Invalid dice expression: "${expr}" (e.g. 1d20+6, 2d6+4).`), 'dice-invalid');
   const terms = [];
   for (const m of s.matchAll(TERM)) {
     if (m[3]) {
       const n = Number(m[2] || 1), f = m[3] === '%' ? 100 : Number(m[3]);
-      if (n < 1 || n > 100 || f < 2 || f > 1000) throw new RuleError('Trop de dés ou dé invalide.', 'dice-range');
-      const t = { k: 'd', n, f, s: m[1] === '-' ? -1 : 1 };
+      if (n < 1 || n > 100 || f < 2 || f > 1000) throw new RuleError(t('Trop de dés ou dé invalide.', 'Too many dice, or an invalid die.'), 'dice-range');
+      const term = { k: 'd', n, f, s: m[1] === '-' ? -1 : 1 };
       if (m[4]) {
         const keep = Number(m[5]);
-        if (keep < 1 || keep > n) throw new RuleError(`On ne peut garder que 1 à ${n} dés.`, 'dice-keep');
-        t.keep = { hi: m[4] === 'kh', n: keep };
+        if (keep < 1 || keep > n) throw new RuleError(t(`On ne peut garder que 1 à ${n} dés.`, `You can only keep 1 to ${n} dice.`), 'dice-keep');
+        term.keep = { hi: m[4] === 'kh', n: keep };
       }
-      terms.push(t);
+      terms.push(term);
     } else if (m[7]) terms.push({ k: 'c', v: Number(m[7]) * (m[6] === '-' ? -1 : 1) });
   }
   return terms;
 }
 
 /**
- * Lance une expression. o : {adv, dis, luck, crit, critOn, label, rng, now}.
+ * Lance une expression. o : {adv, dis, luck, crit, critOn, label, rng, now, lang}.
  * Le premier « 1d20 » est le dé de test : avantage, désavantage et Luck s'y appliquent.
  * crit : coup critique, tous les dés de dégâts sont doublés (pas les modificateurs).
  */
 export function roll(expr, o = {}) {
-  const terms = parse(expr);
+  const terms = parse(expr, o.lang);
   const R = typeof o.rng === 'function' ? o.rng : defaultRand;
   let total = 0, nat = null, d20Used = false;
   const parts = [], notes = [];
@@ -43,7 +44,7 @@ export function roll(expr, o = {}) {
       d20Used = true;
       const one = () => {
         let r = R(20);
-        if (o.luck && r === 1) { const r2 = R(20); notes.push(`Luck : 1 relancé → ${r2}`); r = r2; }
+        if (o.luck && r === 1) { const r2 = R(20); notes.push(o.lang === 'en' ? `Luck: rerolled a 1 → ${r2}` : `Luck : 1 relancé → ${r2}`); r = r2; }
         return r;
       };
       let r = one(), shown = String(r);
@@ -72,8 +73,8 @@ export function roll(expr, o = {}) {
 }
 
 /** Valeurs min / moyenne / max d'une expression (sans d20 spécial ; « kh/kl » approximé par les dés gardés). */
-export function stats(expr) {
-  const terms = parse(expr);
+export function stats(expr, lang) {
+  const terms = parse(expr, lang);
   let min = 0, max = 0, avg = 0;
   for (const t of terms) {
     if (t.k === 'c') { min += t.v; max += t.v; avg += t.v; continue; }

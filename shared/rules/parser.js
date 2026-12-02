@@ -87,6 +87,11 @@ function parse0(raw, lang, opts) {
     if ((d = /^(\d*)d(\d+)$/.exec(rest))) return C('spendHitDice', { count: Number(d[1] || 1), die: `d${d[2]}` });
     if (/^[\d ,]+$/.test(rest)) return C('spendHitDice', { rolls: rest.split(/[ ,]+/).filter(Boolean).map(Number) });
   }
+  // « spend 2 hit dice », « use a hit die », « dépense 2 dés de vie »
+  if ((m = /^(?:spend|use|roll|depense|depenser|utilise|lance)?\s*(\d+|a|one|un)?\s*(?:hit di(?:ce|e)|hit point di(?:ce|e)|hd|des de vie|de de vie|dv)$/.exec(s)) && s !== 'dv') {
+    const n = /^\d+$/.test(m[1] || '') ? num(m[1]) : 1;
+    return C('spendHitDice', { count: n });
+  }
 
   // Jets contre la mort
   if ((m = /^(?:mort|death save|death|ds|jet contre la mort|jcm|js mort|jsm)\s+(succes|reussite|reussi|s|success|succ|echec|e|rate|fail|failure|f|nat ?1|nat ?20|stable|stabilise|stabilized|reset|\d+)$/.exec(s))) {
@@ -101,7 +106,8 @@ function parse0(raw, lang, opts) {
     const v = m[1];
     return C('inspiration', v === undefined ? {} : { on: /^(on|\+|oui|yes|gagnee?|gained)$/.test(v) });
   }
-  if ((m = /^(?:pv temporaires?|pvt|temp|thp|temp hp|temporary hp|hp temp)\s*\+?(\d+)$/.exec(s)) || (m = /^\+(\d+)\s*(?:pv\s*|hp\s*)?temp(?:oraires?|orary)?(?: hp)?$/.exec(s))) return C('tempHp', { amount: num(m[1]) });
+  if ((m = /^(?:gain|gained|get|got|gagne)\s+(\d+)\s+(?:temp|temporary|pv temporaires?)(?: hp| hit points)?$/.exec(s))) return C('tempHp', { amount: num(m[1]) });
+  if ((m = /^(?:pv temporaires?|pvt|temp|thp|temp hp|temporary hp|temporary hit points|hp temp)\s*\+?(\d+)$/.exec(s)) || (m = /^\+(\d+)\s*(?:pv\s*|hp\s*)?temp(?:oraires?|orary)?(?: hp)?$/.exec(s))) return C('tempHp', { amount: num(m[1]) });
   if ((m = /^(?:pv|hp)\s*=\s*(\d+)$/.exec(s))) return C('setHp', { value: num(m[1]) });
 
   // Argent : vente, achat, paiement, gain
@@ -141,6 +147,7 @@ function parse0(raw, lang, opts) {
 
   // Potion de soins
   if (/^(?:j ai )?(?:bu|bois|boire|boit|drink|drank|quaff|quaffed)\s+(?:la |une |ma |a |the |my )?(?:healing )?potion(?: de (?:soins?|guerison)| of healing)?$/.test(s) || /^(?:healing )?potion( de (?:soins?|guerison)| of healing)?$/.test(s)) return C('potion');
+  if (/^(?:use|used|utilise|utiliser)\s+(?:la |une |ma |a |the |my |one )?(?:healing potion|potion of healing|potion de (?:soins?|guerison))$/.test(s)) return C('potion');
 
   // Ressources de classe : « rage », « utilise second souffle », « +1 rage », « imposition des mains 5 »
   if ((m = /^\+\s*(\d+)\s+(.+)$/.exec(s))) { const id = resource(m[2], opts.sheet); if (id) return C('recoverResource', { id, n: num(m[1]) }); }
@@ -223,7 +230,35 @@ function diceCmd(d) {
   return C('roll', { expr: d[1].replace(/\s+/g, ''), adv: /^(adv|avantage|avec avantage|advantage|with advantage)$/.test(f), dis: /desavantage|disadvantage|^dis$/.test(f), crit: /crit/.test(f) });
 }
 
-/** Aide de la barre de commande : [exemple, description FR, description EN]. */
+/** Aide native par langue : [exemple, description]. */
+const HELP_BY_LANG = {
+  fr: [
+    ['-7 gobelin', 'Dégâts (PV temporaires d’abord)'], ['+8 / soin 8', 'Soins'], ['temp 5', 'PV temporaires'],
+    ['+12 po / paye 3 pa', 'Argent (pc, pa, pe, po, pp)'], ['achète corde 1 po / vendu dague pour 2 po', 'Achat et vente'],
+    ['3 flèches', 'Munitions tirées (moitié récupérée en fin de combat)'], ['utilise trousse', 'Utiliser un objet'], ['trouve dague x2', 'Ajouter un objet'],
+    ['potion', 'Boire une potion de soins (2d4+2)'], ['empoisonné / + empoisonné / - empoisonné', 'Basculer, ajouter, retirer un état'],
+    ['insp', 'Inspiration héroïque'], ['emplacement 2 / pacte', 'Dépenser un emplacement de sort'], ['concentration bénédiction / fin de concentration', 'Concentration'],
+    ['rage / second souffle / credo 2', 'Dépenser une ressource de classe'], ['combat 17 / round / fin combat', 'Suivi du combat'],
+    ['note : …', 'Note de session'], ['1d20+6 adv', 'Lancer des dés'], ['mort succès / mort 14', 'Jets contre la mort'],
+    ['repos court / repos long', 'Repos'], ['dv 5 3 / dépense 2 dés de vie', 'Dépenser des dés de vie'], ['épuisement 1', 'Épuisement'],
+    ['session 5 / fin de session', 'Sessions'], ['niveau 5', 'Montée de niveau'], ['mon tour : …', 'Conseil de l’assistant pour ton tour'], ['annule', 'Annuler la dernière modification'],
+  ],
+  en: [
+    ['-7 goblin', 'Damage (Temporary HP first)'], ['+8 / heal 8', 'Healing'], ['temp 5', 'Temporary Hit Points'],
+    ['+12 gp / pay 3 sp', 'Money (cp, sp, ep, gp, pp)'], ['buy rope 1 gp / sold dagger for 2 gp', 'Buying and selling'],
+    ['3 arrows', 'Ammunition shot (half recovered after combat)'], ['use healer’s kit', 'Use an item'], ['found dagger x2', 'Add an item'],
+    ['potion / use potion of healing', 'Drink a Potion of Healing (2d4+2)'], ['poisoned / cond + poisoned / - poisoned', 'Toggle, add or remove a condition'],
+    ['insp on', 'Heroic Inspiration'], ['slot 2 / pact slot', 'Expend a spell slot'], ['concentration bless / concentration off', 'Concentration'],
+    ['rage / second wind / ki 2', 'Spend a class resource'], ['combat 17 / next round / end combat', 'Combat tracking'],
+    ['note: …', 'Session note'], ['1d20+6 adv', 'Roll dice'], ['death save success / death save 14', 'Death Saving Throws'],
+    ['short rest / long rest', 'Rests'], ['spend 2 hit dice / hd 5 3', 'Spend Hit Point Dice'], ['exhaustion 1', 'Exhaustion'],
+    ['session 5 / end session', 'Sessions'], ['level up', 'Level up'], ['my turn: …', 'Turn advice from the assistant'], ['undo', 'Undo the last change'],
+  ],
+};
+/** Aide de la barre de commande dans une langue : [[exemple, description]], exemples dans la langue elle-même. */
+export const helpFor = (lang = 'fr') => HELP_BY_LANG[lang === 'en' ? 'en' : 'fr'];
+
+/** Aide de la barre de commande (forme historique) : [exemple, description FR, description EN]. */
 export const HELP = Object.freeze([
   ['-7 gobelin / -7 goblin', 'Dégâts (PV temporaires d’abord)', 'Damage (temp HP first)'],
   ['+8 / soin 8 / heal 8', 'Soins', 'Healing'], ['temp 5', 'PV temporaires', 'Temporary HP'],
