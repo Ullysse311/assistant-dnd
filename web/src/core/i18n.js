@@ -7,16 +7,30 @@
      'french' « Action rusée », 'english' « Cunning Action ». Renvoie du HTML échappé ; termText() la version texte.
      srdTerm(obj) pour une donnée SRD ({ n | name | en, fr }).
    - fmtDate / fmtNum / fmtRel : formats fr-FR ou en-GB. setLang() met à jour <html lang> et redessine. */
-import frBase from '../i18n/fr.js';
-import enBase from '../i18n/en.js';
-import parts from '../i18n/parts/index.js';
 import { esc } from './util.js';
 
-// Dictionnaires de base + morceaux par module (src/i18n/parts/*.js, un fichier par équipe d'écrans)
-const fr = { ...frBase };
-const en = { ...enBase };
-for (const p of parts) { Object.assign(fr, p.fr || {}); Object.assign(en, p.en || {}); }
+/* global __BUILD__ */
+// Dictionnaires chargés à la demande : seule la langue utilisée est téléchargée (dist/i18n-<lang>.json, assemblés
+// par scripts/build.mjs à partir de src/i18n/fr.js, en.js et des morceaux src/i18n/parts/*.js).
+const fr = {};
+const en = {};
 export const DICTS = { fr, en };
+const loading = {};
+const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+/** Charge un dictionnaire (une seule fois). */
+export function loadLang(l) {
+  const L = l === 'en' ? 'en' : 'fr';
+  if (Object.keys(DICTS[L]).length) return Promise.resolve();
+  if (!loading[L]) {
+    loading[L] = fetch(`/dist/i18n-${L}.json?v=${encodeURIComponent(BUILD)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => { Object.assign(DICTS[L], d); })
+      .catch((e) => { loading[L] = null; throw e; });
+  }
+  return loading[L];
+}
+/** Injecte des dictionnaires déjà connus (tests unitaires sous Node). */
+export function provideDicts(d) { for (const k of Object.keys(d || {})) Object.assign(DICTS[k] || (DICTS[k] = {}), d[k]); }
 export const LANGS = ['fr', 'en'];
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 let lang = 'fr';
@@ -38,6 +52,8 @@ export function detectLang() {
 
 export function setLang(l) {
   const next = LANGS.includes(l) ? l : 'fr';
+  // dictionnaire pas encore là : on le charge, puis on bascule (l'écran se redessine alors)
+  if (!Object.keys(DICTS[next]).length) { loadLang(next).then(() => setLang(next)).catch(() => {}); return; }
   if (next === lang && document.documentElement.lang === next) return;
   lang = next;
   document.documentElement.lang = next;

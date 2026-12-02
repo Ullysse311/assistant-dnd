@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,6 +57,21 @@ function genI18nParts() {
     + `\nexport default [${files.map((_, i) => `p${i}`).join(', ')}];\n`;
   if (writeIfChanged(path.join(dir, 'index.js'), out)) log(`src/i18n/parts/index.js : ${files.length} fichier(s)`);
   return files.length;
+}
+
+/** Dictionnaires par langue : dist/i18n-fr.json et dist/i18n-en.json (le client ne télécharge que le sien). */
+async function buildI18n() {
+  const stamp = `?t=${Date.now()}`;
+  const load = async (rel) => (await import(pathToFileURL(path.join(SRC, rel)).href + stamp)).default;
+  const out = { fr: { ...(await load('i18n/fr.js')) }, en: { ...(await load('i18n/en.js')) } };
+  const dir = path.join(SRC, 'i18n', 'parts');
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js') && !x.startsWith('_') && x !== 'index.js').sort()) {
+    const p = await load(`i18n/parts/${f}`);
+    Object.assign(out.fr, p.fr || {}); Object.assign(out.en, p.en || {});
+  }
+  fs.mkdirSync(DIST, { recursive: true });
+  for (const l of ['fr', 'en']) writeIfChanged(path.join(DIST, `i18n-${l}.json`), JSON.stringify(out[l]));
+  return { fr: Object.keys(out.fr).length, en: Object.keys(out.en).length };
 }
 
 /** CSS : base.css d'abord, puis les styles des écrans (src/styles/*.css), puis chaque thème (ordre alphabétique). */
@@ -121,10 +136,10 @@ async function buildAll() {
   genI18nParts();
   copyData();
   const version = sourceHash();
-  const [css] = await Promise.all([buildCss(), esbuild.build(jsOptions(version))]);
+  const [css, , dicts] = await Promise.all([buildCss(), esbuild.build(jsOptions(version)), buildI18n()]);
   const js = fs.statSync(path.join(DIST, 'app.js')).size;
   writeIfChanged(path.join(DIST, 'build.json'), JSON.stringify({ version, builtAt: new Date().toISOString(), views: nv, widgets: nw }, null, 2) + '\n');
-  log(`ok en ${Date.now() - t0} ms : app.js ${(js / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.themes} thèmes), ${nv} vue(s), ${nw} module(s), version ${version}`);
+  log(`ok en ${Date.now() - t0} ms : app.js ${(js / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.themes} thèmes), ${nv} vue(s), ${nw} module(s), ${dicts.fr} textes FR / ${dicts.en} EN, version ${version}`);
 }
 
 try {

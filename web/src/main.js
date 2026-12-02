@@ -41,6 +41,8 @@ if ('serviceWorker' in navigator && !params.has('nosw') && (location.protocol ==
   }).catch(() => { /* navigation privée ou HTTP : l'appli marche sans */ });
 }
 
+// tests de bout en bout : les deux langues chargées (parité vérifiée dans le navigateur)
+if (api.mock.enabled || params.has('e2e')) Promise.all([i18n.loadLang('fr'), i18n.loadLang('en')]).catch(() => {});
 boot({ viewsList, widgetsList });
 
 // accroches pour les tests de bout en bout (mode démo, ou ?e2e=1)

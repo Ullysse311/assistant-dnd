@@ -1,7 +1,7 @@
 /* Cœur de l'appli : registre des vues et des modules, état (utilisateur, route), boucle de rendu
    par morph (un seul rendu par image, et seulement si une donnée lue a changé), contexte passé aux vues. */
 import { esc, md, cls, ls } from './util.js';
-import { t, th, fmtDate, fmtNum, fmtRel, getLang, setLang, onLang, detectLang, term, termText, srdTerm, setTermsStyle } from './i18n.js';
+import { t, th, fmtDate, fmtNum, fmtRel, getLang, setLang, onLang, detectLang, term, termText, srdTerm, setTermsStyle, loadLang } from './i18n.js';
 import { icon, emblem } from './icons.js';
 import { morph, toast, sheet, form, confirm, announce } from './dom.js';
 import { route as currentRoute, onRoute, go, href } from './router.js';
@@ -173,7 +173,10 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   applyDisplay(device);
   applyTheme({ theme: device.theme || 'auto' });
 
-  setLang(ls.get('gdg.lang', null) || detectLang());
+  // la langue de l'appareil d'abord (dictionnaire chargé avant le premier affichage)
+  const firstLang = ls.get('gdg.lang', null) || detectLang();
+  try { await loadLang(firstLang); } catch (e) { try { await loadLang('fr'); } catch (e2) { /* hors ligne sans cache */ } }
+  setLang(firstLang);
 
   api.onUnauthorized(() => {
     if (!getMe()) return;
