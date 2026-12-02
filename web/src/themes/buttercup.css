@@ -1,0 +1,28 @@
+/* 14 · Buttercup Blossoms (personnage) : paillettes dorées, rose bonbon et boutons d'or.
+   Jetons repris tels quels de la planche Claude Design (T14-buttercup). */
+.theme-buttercup {
+  color-scheme: light;
+  --bg: #fff0f6;
+  --texture: radial-gradient(circle, #e0a800 1px, transparent 1.7px) 0 0 / 30px 30px, radial-gradient(circle at 18% 15%, rgba(255,170,210,.55), transparent 42%), radial-gradient(circle at 85% 5%, rgba(255,215,130,.45), transparent 40%), #fff0f6;
+  --surface: #ffffff; --surface2: #fff3f8;
+  --ink: #3a1030; --muted: #6c3a5e; --line: #f2bfd6;
+  --bg-ink: #3a1030; --bg-muted: #6c3a5e;
+  --brand: #c2185b; --brand-ink: #ffffff; --accent: #f2b705;
+  --ok: #2e7d4f; --warn: #7a5200; --bad: #b3261e; --on-solid: #ffffff;
+  --chip: #fff4d6; --chip-ink: #6b4a00;
+  --font-title: "Pacifico", "Comic Relief", cursive; --title-weight: 400;
+  --font-body: "Quicksand", "Poppins", system-ui, sans-serif; --body-size: 15px;
+  --radius: 22px;
+  --shadow: 0 0 0 2px #ffd6e8, 0 12px 28px rgba(194,24,91,.15);
+  --border: 1px solid #f2bfd6;
+  --header-bg: linear-gradient(135deg, #c2185b, #8e1a6e); --header-ink: #fff6fb;
+  --header-edge: linear-gradient(90deg, #f2b705, #ff8fc4, #f2b705);
+  --emblem-bg: #fff4d6; --motif-color: #c2185b;
+  --tab-bg: #ffffff; --tab-ink: #6c3a5e; --tab-on: #c2185b;
+  --nav-bg: #fff3f8; --nav-ink: #3a1030;
+  --priv-border: 2px dashed #c2185b; --priv-bg: #fff6fa;
+  --portrait-radius: 50%;
+  --focus: #c2185b; --chrome: #c2185b;
+}
+/* Pacifico est une écriture liée : on l'allège un peu pour les petits titres */
+.theme-buttercup .wd-h h2, .theme-buttercup .card-h h2 { font-size: 1.15rem; letter-spacing: .01em; }

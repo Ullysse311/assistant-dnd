@@ -5,6 +5,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES } from '../lib/perms.js';
 import { str, oneOf, obj, int } from '../lib/validate.js';
 import { logActivity } from './activity.js';
+import { notifyUser, notifyMembers } from './notifications.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
@@ -71,11 +72,14 @@ export function list(ctx, actor, f = {}) {
   return { items: rows.map((r) => present(ctx, actor, r, { full: !!f.full })), next: more && f.sort !== 'title' ? rows.at(-1)?.updated_at : null };
 }
 /** Requête FTS5 sûre : chaque mot devient un préfixe entre guillemets. */
-export function ftsQuery(q) {
-  const words = String(q).normalize('NFKC').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 0).slice(0, 8);
+export function ftsQuery(q, { any = false } = {}) {
+  let words = String(q).normalize('NFKC').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 0);
+  if (any) { const long = words.filter((w) => w.length >= 3 && !STOP.has(w.toLowerCase())); if (long.length) words = long; }
+  words = words.slice(0, any ? 12 : 8);
   if (!words.length) return '""';
-  return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(' ');
+  return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(any ? ' OR ' : ' ');
 }
+const STOP = new Set(['les', 'des', 'une', 'est', 'que', 'qui', 'quoi', 'dans', 'pour', 'avec', 'sur', 'par', 'pas', 'plus', 'nous', 'vous', 'ils', 'elle', 'elles', 'son', 'sa', 'ses', 'leur', 'aux', 'du', 'the', 'and', 'what', 'who', 'where', 'when', 'how', 'with', 'from', 'this', 'that', 'est-ce', 'comment', 'quel', 'quelle', 'quels', 'quelles', 'avait', 'ont', 'été', 'nous', 'notre', 'parlé']);
 
 /** Une entrée avec son contexte : liens, rétroliens, annotations privées, commentaires, révisions. */
 export function get(ctx, actor, id, { withContext = true } = {}) {
@@ -137,6 +141,8 @@ export function create(ctx, actor, input) {
   })();
   const row = rowById(ctx, id);
   notify(ctx, row, 'created');
+  if (actor.isGm && visibility === 'group' && input.announce) notifyMembers(ctx, actor.campaignId, 'revealed', { entryId: id, title: row.title, type: row.type }, { except: [actor.userId] });
+  notifyMentions(ctx, actor, row, '');
   return present(ctx, actor, row);
 }
 
@@ -166,7 +172,25 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   })();
   const after = rowById(ctx, id);
   notify(ctx, after, 'updated', row);
+  // révélation du MJ : tout le monde est prévenu
+  if (actor.isGm && row.visibility !== 'group' && after.visibility === 'group') {
+    notifyMembers(ctx, actor.campaignId, 'revealed', { entryId: id, title: after.title, type: after.type }, { except: [actor.userId] });
+  }
+  if (v.body !== undefined) notifyMentions(ctx, actor, after, row.body);
   return present(ctx, actor, after);
+}
+
+/** @identifiant dans le texte : prévient la personne mentionnée si elle peut lire l'élément (une seule fois). */
+function notifyMentions(ctx, actor, row, previousBody = '') {
+  const names = (s) => new Set([...String(s || '').matchAll(/(^|[\s(])@([a-zA-Z0-9._-]{3,32})\b/g)].map((m) => m[2].toLowerCase()));
+  const now_ = names(row.body), before = names(previousBody);
+  for (const n of now_) {
+    if (before.has(n)) continue;
+    const u = ctx.db.prepare('SELECT u.id FROM users u JOIN memberships m ON m.user_id = u.id AND m.campaign_id = ? WHERE u.username = ?').get(actor.campaignId, n);
+    if (!u || u.id === actor.userId) continue;
+    const role = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(actor.campaignId, u.id).role;
+    if (canReadEntry(ctx, { userId: u.id, campaignId: actor.campaignId, role, isGm: role === 'gm' }, row)) notifyUser(ctx, u.id, actor.campaignId, 'mention', { entryId: row.id, title: row.title, by: actor.user.displayName });
+  }
 }
 
 /** Publier / dépublier / partager : raccourci de update pour la visibilité. */
@@ -259,6 +283,10 @@ export function addComment(ctx, actor, entryId, body) {
   ctx.db.prepare('INSERT INTO comments (id, entry_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, entryId, actor.userId, str(body, { name: 'commentaire', min: 1, max: 5000 }), now());
   logActivity(ctx, actor, 'commented', { entryId });
   notify(ctx, row, 'updated');
+  if (row.owner_id !== actor.userId) {
+    const kind = actor.isGm && row.type === 'question' ? 'gm_answer' : 'comment';
+    notifyUser(ctx, row.owner_id, actor.campaignId, kind, { entryId, title: row.title, by: actor.user.displayName });
+  }
   return listComments(ctx, actor, entryId).find((c) => c.id === id);
 }
 export function deleteComment(ctx, actor, commentId) {

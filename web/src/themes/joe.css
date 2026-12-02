@@ -1,0 +1,26 @@
+/* 13 · Joe (personnage) : violet psionique, reflets turquoise et formes qui ondulent.
+   Jetons repris tels quels de la planche Claude Design (T13-joe). */
+.theme-joe {
+  color-scheme: dark;
+  --bg: #160f24;
+  --texture: radial-gradient(circle at 85% 8%, rgba(185,140,255,.32), transparent 45%), radial-gradient(circle at 8% 92%, rgba(79,224,200,.16), transparent 42%), #160f24;
+  --surface: #221836; --surface2: #2b1f44;
+  --ink: #f3edff; --muted: #c8bbe4; --line: #40305f;
+  --bg-ink: #f3edff; --bg-muted: #c8bbe4;
+  --brand: #bb8fff; --brand-ink: #1a0f2e; --accent: #4fe0c8;
+  --ok: #7fe3b6; --warn: #ffd479; --bad: #ff97ab; --on-solid: #1a0f2e;
+  --chip: #2e2148; --chip-ink: #efe6ff;
+  --font-title: "Syne", "Montserrat", system-ui, sans-serif; --title-weight: 800;
+  --font-body: "Lexend", "Poppins", system-ui, sans-serif; --body-size: 15px;
+  --radius: 20px 8px 20px 8px;
+  --shadow: 0 0 0 1px rgba(187,143,255,.18), 0 12px 30px rgba(10,0,30,.6);
+  --border: 1px solid #40305f;
+  --header-bg: radial-gradient(circle at 80% 0%, #5b2f9c, #2a1747 70%); --header-ink: #f6efff;
+  --header-edge: linear-gradient(90deg, #4fe0c8, #bb8fff, #ff97ab);
+  --emblem-bg: #160f24; --motif-color: #4fe0c8;
+  --tab-bg: #1b1230; --tab-ink: #c8bbe4; --tab-on: #4fe0c8;
+  --nav-bg: #1b1230; --nav-ink: #f3edff;
+  --priv-border: 2px dashed #4fe0c8; --priv-bg: #261a3d;
+  --portrait-radius: 42% 58% 62% 38% / 45% 40% 60% 55%;
+  --focus: #4fe0c8; --chrome: #2a1747;
+}

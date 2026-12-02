@@ -1,0 +1,255 @@
+/* DOM : patch sans perte de focus (morph), feuilles modales (<dialog>), formulaires, toasts, confirmation.
+   Repris de Tobin HQ src/01-dom.js, corrigé : focus et sélection conservés quand un nœud clé bouge,
+   retour du focus à l'ouvreur après une feuille, textes traduits, champs mot de passe et radios accessibles. */
+import { esc } from './util.js';
+import { t, th } from './i18n.js';
+import { icon } from './icons.js';
+
+// ------------------------------------------------------------ morph
+// clé de réconciliation : data-key. Un élément marqué data-keep garde la valeur saisie.
+const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') : null);
+const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && keyOf(a) === keyOf(b)));
+
+function patchAttrs(a, b) {
+  for (const at of Array.from(a.attributes)) {
+    if (at.name === 'open' && (a.tagName === 'DETAILS' || a.tagName === 'DIALOG')) continue;
+    if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  }
+  for (const at of Array.from(b.attributes)) {
+    if (at.name === 'open' && a.tagName === 'DETAILS') { if (!a.dataset.touched && !a.hasAttribute('open')) a.setAttribute('open', ''); continue; }
+    if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  }
+}
+function patchNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  patchAttrs(a, b);
+  const tag = a.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+    const focused = a === document.activeElement;
+    if (tag === 'INPUT' && (a.type === 'checkbox' || a.type === 'radio')) a.checked = b.hasAttribute('checked');
+    else if (!focused && !a.dataset.keep) {
+      const v = tag === 'TEXTAREA' ? b.textContent : (tag === 'SELECT' ? null : b.getAttribute('value') ?? '');
+      if (v !== null && a.value !== v) a.value = v;
+    }
+    if (tag === 'SELECT') { patchChildren(a, b); const sel = b.querySelector('option[selected]'); if (sel && !focused) a.value = sel.value; }
+    else if (tag === 'TEXTAREA' && focused) { /* on ne touche pas au texte en cours de saisie */ }
+    return;
+  }
+  patchChildren(a, b);
+}
+function patchChildren(parent, src) {
+  const old = Array.from(parent.childNodes);
+  const keyed = new Map();
+  for (const n of old) { const k = keyOf(n); if (k != null && !keyed.has(k)) keyed.set(k, n); }
+  const used = new Set();
+  let ref = parent.firstChild;
+  for (const nb of Array.from(src.childNodes)) {
+    while (ref && used.has(ref)) ref = ref.nextSibling;
+    const k = keyOf(nb);
+    let na = null;
+    if (k != null) { na = keyed.get(k) || null; if (na && used.has(na)) na = null; }
+    else if (ref && keyOf(ref) == null) na = ref;
+    if (na && same(na, nb)) {
+      if (na !== ref) parent.insertBefore(na, ref);
+      patchNode(na, nb);
+      used.add(na);
+      ref = na.nextSibling;
+    } else {
+      parent.insertBefore(nb, ref);
+      used.add(nb);
+    }
+  }
+  for (const n of old) if (!used.has(n) && n.parentNode === parent) parent.removeChild(n);
+}
+/** Remplace le contenu de el par html en ne modifiant que ce qui change (focus et saisie conservés). */
+export function morph(el, html) {
+  if (!el) return;
+  const active = document.activeElement;
+  const sel = active && 'selectionStart' in active ? (() => { try { return [active.selectionStart, active.selectionEnd]; } catch (e) { return null; } })() : null;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  patchChildren(el, tpl.content);
+  if (active && active !== document.body && active.isConnected && document.activeElement !== active && el.contains(active)) {
+    active.focus({ preventScroll: true });
+    if (sel) { try { active.setSelectionRange(sel[0], sel[1]); } catch (e) { /* type sans sélection */ } }
+  }
+}
+
+// ------------------------------------------------------------ toasts
+let toastRoot;
+/** Message bref. o : { type: ''|'ok'|'warn'|'error', action: { label, run }, ms } */
+export function toast(msg, o = {}) {
+  toastRoot = toastRoot?.isConnected ? toastRoot : document.getElementById('toasts');
+  if (!toastRoot) return null;
+  const el = document.createElement('div');
+  el.className = 'toast ' + (o.type || '');
+  el.setAttribute('role', o.type === 'error' ? 'alert' : 'status');
+  const txt = document.createElement('div');
+  txt.className = 'toast-t';
+  txt.textContent = msg;
+  el.appendChild(txt);
+  if (o.action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn sm';
+    b.textContent = o.action.label;
+    b.onclick = () => { el.remove(); o.action.run(); };
+    el.appendChild(b);
+  }
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'iconbtn sm';
+  x.setAttribute('aria-label', t('ui.close'));
+  x.innerHTML = icon('x');
+  x.onclick = () => el.remove();
+  el.appendChild(x);
+  toastRoot.appendChild(el);
+  while (toastRoot.children.length > 3) toastRoot.firstChild.remove();
+  const ms = o.ms || (o.type === 'error' ? 9000 : o.action ? 7000 : 3800);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
+  return el;
+}
+
+// ------------------------------------------------------------ feuilles modales
+const stack = [];
+/**
+ * Ouvre une feuille modale. title, body et foot sont du HTML (échapper les données !).
+ * Renvoie { el, body, close(v), setBody(html), setTitle(html) }.
+ */
+export function sheet({ title = '', body = '', foot = '', wide = false, cls = '', onMount, onClose, label } = {}) {
+  const opener = document.activeElement;
+  const d = document.createElement('dialog');
+  d.className = 'sheet' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '');
+  const tl = document.createElement('template'); tl.innerHTML = title; // contenu inerte : rien ne s'exécute
+  d.setAttribute('aria-label', label || tl.content.textContent.trim());
+  d.innerHTML = `<div class="sheet-h"><h2>${title}</h2><button type="button" class="iconbtn" data-close aria-label="${th('ui.close')}">${icon('x')}</button></div>
+    <div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ''}`;
+  document.body.appendChild(d);
+  let closed = false;
+  const api = {
+    el: d,
+    body: d.querySelector('.sheet-b'),
+    close(v) {
+      if (closed) return; closed = true;
+      const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
+      d.classList.add('out');
+      setTimeout(() => { try { d.close(); } catch (e) { /* déjà fermée */ } d.remove(); }, 160);
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+      onClose && onClose(v);
+    },
+    setBody: (h) => morph(d.querySelector('.sheet-b'), h),
+    setTitle: (h) => { d.querySelector('.sheet-h h2').innerHTML = h; },
+  };
+  d.addEventListener('cancel', (e) => { e.preventDefault(); api.close(null); });
+  d.addEventListener('click', (e) => {
+    if (e.target === d) api.close(null);
+    else if (e.target.closest('[data-close]')) api.close(null);
+  });
+  stack.push(api);
+  try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+  onMount && onMount(api);
+  const f = d.querySelector('[autofocus]');
+  if (f) setTimeout(() => f.focus(), 30);
+  return api;
+}
+export const topSheet = () => stack[stack.length - 1];
+export const closeAllSheets = () => { while (stack.length) stack[stack.length - 1].close(null); };
+
+/** Confirmation : résout true ou false. */
+export function confirm(text, o = {}) {
+  return new Promise((res) => {
+    const s = sheet({
+      title: esc(o.title || t('ui.confirm')),
+      body: `<p class="lead">${esc(text)}</p>`,
+      foot: `<button type="button" class="btn ghost" data-close>${esc(o.cancel || t('ui.cancel'))}</button><button type="button" class="btn ${o.danger ? 'danger' : 'primary'}" data-ok autofocus>${esc(o.ok || t('ui.confirm'))}</button>`,
+      onClose: (v) => res(v === true),
+    });
+    s.el.querySelector('[data-ok]').onclick = () => s.close(true);
+  });
+}
+
+// ------------------------------------------------------------ formulaires
+/**
+ * HTML d'un champ. f : { id, label, type, value, options:[[v,l]], placeholder, required, min, max, step,
+ * hint, full, rows, autocomplete, autofocus, maxlength, minlength }
+ * Types : text, password (avec bouton afficher), email, number, date, time, search, textarea, select,
+ * checkbox, seg (radios segmentés).
+ */
+export function fieldHtml(f) {
+  const id = 'f-' + f.id;
+  const req = f.required ? ' required aria-required="true"' : '';
+  const ph = f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : '';
+  const hintId = f.hint ? ` aria-describedby="${id}-h"` : '';
+  const hint = f.hint ? `<div class="hint" id="${id}-h">${esc(f.hint)}</div>` : '';
+  const ac = ` autocomplete="${esc(f.autocomplete || 'off')}"`;
+  const lim = (f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : '') + (f.minlength ? ` minlength="${Number(f.minlength)}"` : '');
+  if (f.type === 'checkbox') return `<label class="check${f.full ? ' full' : ''}"><input type="checkbox" id="${id}" name="${esc(f.id)}"${f.value ? ' checked' : ''}${hintId}><span>${esc(f.label)}${f.hint ? `<small id="${id}-h">${esc(f.hint)}</small>` : ''}</span></label>`;
+  if (f.type === 'seg') {
+    return `<fieldset class="field${f.full ? ' full' : ''}"><legend>${esc(f.label)}</legend><div class="seg${f.wide ? ' full' : ''}">${(f.options || []).map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<label><input type="radio" name="${esc(f.id)}" value="${esc(v)}"${String(v) === String(f.value ?? '') ? ' checked' : ''}><span>${esc(l)}</span></label>`; }).join('')}</div>${hint}</fieldset>`;
+  }
+  let input;
+  if (f.type === 'textarea') input = `<textarea id="${id}" name="${esc(f.id)}" rows="${f.rows || 3}"${ph}${req}${hintId}${lim}${f.autofocus ? ' autofocus' : ''}>${esc(f.value ?? '')}</textarea>`;
+  else if (f.type === 'select') input = `<select id="${id}" name="${esc(f.id)}"${req}${hintId}>${(f.options || []).map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(f.value ?? '') ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+  else {
+    const tp = f.type || 'text';
+    const extra = (f.min !== undefined ? ` min="${esc(f.min)}"` : '') + (f.max !== undefined ? ` max="${esc(f.max)}"` : '') + (f.step !== undefined ? ` step="${esc(f.step)}"` : '') + (tp === 'number' ? ' inputmode="numeric"' : '') + (f.autofocus ? ' autofocus' : '') + lim;
+    input = `<input id="${id}" name="${esc(f.id)}" type="${esc(tp)}" value="${esc(f.value ?? '')}"${ph}${req}${extra}${ac}${hintId}${tp === 'text' || tp === 'password' ? ' autocapitalize="none" spellcheck="false"' : ''}>`;
+    if (tp === 'password') input = `<div class="pw">${input}<button type="button" class="iconbtn sm" data-a="pw-toggle" aria-controls="${id}" aria-pressed="false" aria-label="${th('ui.showPassword')}">${icon('eye')}</button></div>`;
+  }
+  return `<div class="field${f.full ? ' full' : ''}"><label for="${id}">${esc(f.label)}${f.required ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input}${hint}</div>`;
+}
+/** Lit les valeurs d'un formulaire selon la liste de champs (types respectés). */
+export function readForm(form, fields) {
+  const v = {};
+  for (const f of fields) {
+    const el = form.querySelector(`[name="${CSS.escape(f.id)}"]`);
+    if (f.type === 'checkbox') v[f.id] = !!el?.checked;
+    else if (f.type === 'seg') v[f.id] = form.querySelector(`[name="${CSS.escape(f.id)}"]:checked`)?.value ?? '';
+    else v[f.id] = String(el?.value ?? '').trim();
+    if (f.type === 'number' && v[f.id] !== '') v[f.id] = Number(v[f.id]);
+  }
+  return v;
+}
+/** Formulaire dans une feuille ; résout l'objet des valeurs, ou null si annulé. */
+export function form({ title, fields, ok, intro = '', validate, wide, onMount }) {
+  return new Promise((res) => {
+    const body = `${intro ? `<div class="intro">${intro}</div>` : ''}<form class="form" novalidate>${fields.map(fieldHtml).join('')}<div class="form-err" role="alert"></div><button type="submit" hidden></button></form>`;
+    const s = sheet({
+      title: esc(title), body, wide,
+      foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${esc(ok || t('ui.save'))}</button>`,
+      onClose: (v) => res(v && typeof v === 'object' ? v : null), onMount,
+    });
+    const f = s.el.querySelector('form');
+    const submit = (e) => {
+      e && e.preventDefault();
+      const v = readForm(f, fields);
+      const miss = fields.find((x) => x.required && (v[x.id] === '' || v[x.id] === undefined));
+      const msg = miss ? t('ui.required', { label: miss.label }) : (validate ? validate(v) : '');
+      if (msg) { f.querySelector('.form-err').textContent = msg; return; }
+      s.close(v);
+    };
+    f.addEventListener('submit', submit);
+    s.el.querySelector('[data-ok]').onclick = submit;
+    f.addEventListener('input', () => { f.querySelector('.form-err').textContent = ''; });
+  });
+}
+
+/** Copie dans le presse-papiers, avec repli. */
+export async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast(t('ui.copied')); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove(); toast(ok ? t('ui.copied') : t('ui.copyFailed'), { type: ok ? '' : 'warn' }); return ok;
+  }
+}
+
+/** Annonce pour les lecteurs d'écran (région aria-live dédiée). */
+export function announce(msg) {
+  let r = document.getElementById('sr-live');
+  if (!r) { r = document.createElement('div'); r.id = 'sr-live'; r.className = 'sr'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); }
+  r.textContent = '';
+  setTimeout(() => { r.textContent = msg; }, 30);
+}
+
+export const UI = { morph, toast, sheet, topSheet, closeAllSheets, confirm, form, fieldHtml, readForm, copy, announce };

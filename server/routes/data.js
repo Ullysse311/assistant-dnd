@@ -1,0 +1,61 @@
+// Fichiers, secrets (clés), IA, exports, import Tobin HQ, Slack
+import fs from 'node:fs';
+import multer from 'multer';
+import * as assets from '../services/assets.js';
+import * as secrets from '../services/secrets.js';
+import * as ai from '../services/ai.js';
+import * as exporter from '../services/exporter.js';
+import * as importer from '../services/importer.js';
+import * as slack from '../services/slack.js';
+import { oneOf } from '../lib/validate.js';
+
+export default function (router, ctx) {
+  const { user, actor } = ctx.mw;
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: ctx.config.maxUploadMb * 1024 * 1024, files: 1 } });
+
+  // ---- fichiers
+  router.post('/campaigns/:cid/assets', user, actor, upload.single('file'), (req, res) => res.status(201).json(assets.save(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '', visibility: req.body?.visibility || 'private' })));
+  router.get('/campaigns/:cid/assets', user, actor, (req, res) => res.json({ items: assets.listMine(ctx, req.actor) }));
+  router.get('/campaigns/:cid/assets/:id', user, actor, (req, res) => {
+    const f = assets.open(ctx, req.actor, req.params.id);
+    res.set({ 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=86400', ETag: `"${f.sha256}"`, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
+    if (f.mime === 'application/pdf') res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name || 'document.pdf')}`);
+    if (req.get('if-none-match') === `"${f.sha256}"`) return res.status(304).end();
+    fs.createReadStream(f.file).on('error', () => res.status(404).end()).pipe(res);
+  });
+  router.patch('/campaigns/:cid/assets/:id', user, actor, (req, res) => res.json(assets.update(ctx, req.actor, req.params.id, req.body || {})));
+  router.delete('/campaigns/:cid/assets/:id', user, actor, (req, res) => res.json(assets.remove(ctx, req.actor, req.params.id)));
+
+  // ---- secrets : ma clé Anthropic ; clé et webhook Slack de la campagne (MJ)
+  router.get('/me/secrets', user, (req, res) => res.json({ anthropic: secrets.describe(ctx, 'user', req.user.id, 'anthropic') }));
+  router.put('/me/secrets/:kind', user, (req, res) => res.json(secrets.setSecret(ctx, 'user', req.user.id, oneOf(req.params.kind, ['anthropic'], { name: 'type' }), req.body?.value)));
+  router.delete('/me/secrets/:kind', user, (req, res) => res.json(secrets.deleteSecret(ctx, 'user', req.user.id, oneOf(req.params.kind, ['anthropic'], { name: 'type' }))));
+  router.get('/campaigns/:cid/secrets', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json({ anthropic: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'anthropic'), slack_webhook: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook') }); });
+  router.put('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.setSecret(ctx, 'campaign', req.actor.campaignId, req.params.kind, req.body?.value)); });
+  router.delete('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.deleteSecret(ctx, 'campaign', req.actor.campaignId, oneOf(req.params.kind, secrets.KINDS, { name: 'type' }))); });
+  router.get('/campaigns/:cid/slack', user, actor, (req, res) => res.json({ configured: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook').set }));
+  router.post('/campaigns/:cid/slack', user, actor, async (req, res) => res.json(await slack.post(ctx, req.actor, req.body || {})));
+
+  // ---- IA dans l'appli
+  router.get('/campaigns/:cid/ai', user, actor, (req, res) => res.json(ai.status(ctx, req.actor)));
+  router.post('/campaigns/:cid/ai', user, actor, async (req, res) => {
+    if (req.query.stream === '1' || req.body?.stream) return ai.stream(ctx, req.actor, req.body || {}, res);
+    res.json(await ai.run(ctx, req.actor, req.body || {}));
+  });
+
+  // ---- exports
+  router.get('/campaigns/:cid/export', user, actor, (req, res) => {
+    const format = oneOf(req.query.format || 'json', ['json', 'md', 'ics'], { name: 'format' });
+    const scope = oneOf(req.query.scope || 'mine', ['mine', 'readable'], { name: 'portée' });
+    const day = new Date().toISOString().slice(0, 10);
+    if (format === 'json') { res.set('Content-Disposition', `attachment; filename="grimoire-${day}.json"`); return res.json(exporter.jsonBackup(ctx, req.actor, { scope })); }
+    if (format === 'md') { res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="grimoire-${day}.zip"` }); return res.send(exporter.markdownZip(ctx, req.actor, { scope })); }
+    res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="grimoire.ics"' });
+    res.send(exporter.ics(ctx, req.actor, ctx.config.baseUrl));
+  });
+  router.get('/campaigns/:cid/book', user, actor, (req, res) => res.json(exporter.book(ctx, req.actor)));
+
+  // ---- import Tobin HQ (corps JSON jusqu'à 2 Mo, voir app.js)
+  router.post('/campaigns/:cid/import/tobinhq/preview', user, actor, (req, res) => res.json(importer.preview(req.body)));
+  router.post('/campaigns/:cid/import/tobinhq', user, actor, async (req, res) => res.json(await importer.importTobin(ctx, req.actor, req.body?.backup ?? req.body, { character: req.body?.character !== false })));
+}

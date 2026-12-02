@@ -1,0 +1,18 @@
+{
+  "root": true,
+  "env": { "es2024": true, "node": true },
+  "parserOptions": { "ecmaVersion": 2024, "sourceType": "module" },
+  "extends": "eslint:recommended",
+  "rules": {
+    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "no-empty": ["error", { "allowEmptyCatch": true }],
+    "eqeqeq": ["error", "smart"],
+    "no-var": "error",
+    "prefer-const": ["warn", { "destructuring": "all" }]
+  },
+  "overrides": [
+    { "files": ["web/**/*.js"], "env": { "browser": true, "node": false } },
+    { "files": ["shared/**/*.js"], "env": { "browser": true, "node": false } }
+  ],
+  "ignorePatterns": ["node_modules/", "web/dist/", "data/", "web/data/"]
+}

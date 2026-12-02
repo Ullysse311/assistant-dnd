@@ -15,6 +15,16 @@ export function search(ctx, actor, q, { limit = 30, types } = {}) {
     FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid JOIN users u ON u.id = e.owner_id
     WHERE entries_fts MATCH @q AND e.campaign_id = @cid AND ${entryReadableSql('e')} ${typeSql}
     ORDER BY score LIMIT ${n}`).all(p);
+  // aucun résultat avec tous les mots : on cherche n'importe lequel (questions en langage courant)
+  if (rows.length < Math.min(3, n)) {
+    const anyRows = ctx.db.prepare(`
+      SELECT e.*, u.display_name AS owner_name, bm25(entries_fts, 5.0, 1.0) AS score
+      FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid JOIN users u ON u.id = e.owner_id
+      WHERE entries_fts MATCH @qa AND e.campaign_id = @cid AND ${entryReadableSql('e')} ${typeSql}
+      ORDER BY score LIMIT ${n}`).all({ ...p, qa: ftsQuery(text, { any: true }) });
+    const have = new Set(rows.map((r) => r.id));
+    for (const r of anyRows) if (!have.has(r.id) && rows.length < n) { rows.push(r); have.add(r.id); }
+  }
   const seen = new Set(rows.map((r) => r.id));
   // complément : correspondance simple sur le titre (mots très courts ou caractères spéciaux)
   if (rows.length < n) {

@@ -1,0 +1,28 @@
+/* 5 · Taverne (moins sérieux) : ardoise à la craie, comptoir en chêne et chopes qui moussent.
+   Jetons repris tels quels de la planche Claude Design (T05-taverne). */
+.theme-taverne {
+  color-scheme: dark;
+  --bg: #33261d;
+  --texture: repeating-linear-gradient(0deg, #3a2b21 0 3px, #33261d 3px 8px, #2e231b 8px 11px);
+  --surface: #2d3a33; --surface2: #26322c;
+  --ink: #f6f3e8; --muted: #d3d8cc; --line: #5d6c63;
+  --bg-ink: #f6f3e8; --bg-muted: #e9dcc8;
+  --brand: #f2c14e; --brand-ink: #2a1c08; --accent: #5a4130;
+  --ok: #b5e8a8; --warn: #ffd27a; --bad: #ff9b8a; --on-solid: #1c140c;
+  --chip: #3b4a41; --chip-ink: #f6f3e8;
+  --font-title: "Fredericka the Great", "Rye", Georgia, serif; --title-weight: 400;
+  --font-body: "Patrick Hand", "Comic Relief", "Comic Sans MS", cursive; --body-size: 17px;
+  --radius: 8px;
+  --shadow: 0 0 0 5px #5a4130, 0 10px 22px rgba(0,0,0,.45);
+  --border: 2px dashed rgba(246,243,232,.35);
+  --header-bg: linear-gradient(180deg, #5a4130, #3f2d21); --header-ink: #ffe7b0;
+  --header-edge: repeating-linear-gradient(90deg, #f2c14e 0 14px, #5a4130 14px 18px);
+  --emblem-bg: #2d3a33; --motif-color: #f2c14e;
+  --tab-bg: #3f2d21; --tab-ink: #e9dcc8; --tab-on: #f2c14e;
+  --nav-bg: #2a201a; --nav-ink: #f6f3e8;
+  --priv-border: 2px dashed #f2c14e; --priv-bg: #26322c;
+  --portrait-radius: 12px;
+  --focus: #f2c14e; --chrome: #5a4130;
+  --gap: 20px;
+}
+.theme-taverne[data-density="compact"] { --gap: 16px; }

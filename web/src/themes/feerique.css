@@ -1,0 +1,27 @@
+/* 4 · Nuit féerique (sérieux) : bleu de minuit, argent et lucioles.
+   Jetons repris tels quels de la planche Claude Design (T04-nuit). */
+.theme-feerique {
+  color-scheme: dark;
+  --bg: #0f1630;
+  --texture: radial-gradient(2px 2px at 18% 22%, #fff6c4 50%, transparent 52%), radial-gradient(1.5px 1.5px at 72% 38%, #fff6c4 50%, transparent 52%), radial-gradient(1.5px 1.5px at 42% 78%, #d9e6ff 50%, transparent 52%), radial-gradient(2px 2px at 88% 82%, #fff6c4 50%, transparent 52%), radial-gradient(1.5px 1.5px at 8% 60%, #fff6c4 50%, transparent 52%), radial-gradient(ellipse at 50% 0%, #22346a 0, #0f1630 70%);
+  --surface: #18224a; --surface2: #202c5a;
+  --ink: #eef2ff; --muted: #b9c4e6; --line: #33447e;
+  --bg-ink: #eef2ff; --bg-muted: #b9c4e6;
+  --brand: #cdbcff; --brand-ink: #17122e; --accent: #fff6c4;
+  --ok: #93e2bb; --warn: #ffd479; --bad: #ff9aa8; --on-solid: #17122e;
+  --chip: #26336a; --chip-ink: #e8ecff;
+  --font-title: "Cormorant SC", "Cormorant Garamond", Georgia, serif; --title-weight: 700;
+  --font-body: "Mulish", "Nunito", system-ui, sans-serif; --body-size: 15px;
+  --radius: 16px;
+  --shadow: 0 0 0 1px rgba(205,188,255,.12), 0 10px 30px rgba(5,8,25,.6), 0 0 24px rgba(205,188,255,.10);
+  --border: 1px solid #33447e;
+  --header-bg: radial-gradient(ellipse at 30% 0%, #2c3f80, #141d42 75%); --header-ink: #f3eeff;
+  --header-edge: linear-gradient(90deg, transparent, #cdbcff, transparent);
+  --emblem-bg: #0f1630; --motif-color: #e9dcff;
+  --tab-bg: #121a3c; --tab-ink: #b9c4e6; --tab-on: #cdbcff;
+  --nav-bg: #121a3c; --nav-ink: #eef2ff;
+  --priv-border: 1.5px dashed #cdbcff; --priv-bg: #1c2350;
+  --portrait-radius: 50%;
+  --focus: #cdbcff; --chrome: #141d42;
+}
+.theme-feerique .emblem { box-shadow: 0 0 0 2px var(--header-ink), 0 0 16px rgba(205,188,255,.35); }

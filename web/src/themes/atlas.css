@@ -1,0 +1,27 @@
+/* 2 · Atlas du cartographe (sérieux) : encre bleue sur papier sépia, quadrillage et rose des vents.
+   Jetons repris tels quels de la planche Claude Design (T02-atlas). */
+.theme-atlas {
+  color-scheme: light;
+  --bg: #e3d6b5;
+  --texture: repeating-linear-gradient(0deg, rgba(31,78,121,.07) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(31,78,121,.07) 0 1px, transparent 1px 44px), radial-gradient(circle at 70% 30%, #f1e8d2, #e3d6b5 80%);
+  --surface: #f6efdc; --surface2: #ece1c4;
+  --ink: #1f2b36; --muted: #4a5764; --line: #b9a67c;
+  --bg-ink: #1f2b36; --bg-muted: #4a5764;
+  --brand: #1f4e79; --brand-ink: #ffffff; --accent: #9b2c1d;
+  --ok: #2d6a4f; --warn: #7a4f00; --bad: #9b2c1d; --on-solid: #ffffff;
+  --chip: #e3e9ef; --chip-ink: #1f3550;
+  --font-title: "Marcellus SC", "Marcellus", Georgia, serif; --title-weight: 400;
+  --font-body: "Spectral", "Lora", Georgia, serif; --body-size: 15px;
+  --radius: 2px;
+  --shadow: 0 1px 0 #cbbb94, 0 6px 14px rgba(40,50,60,.12);
+  --border: 1px solid #b9a67c;
+  --header-bg: linear-gradient(180deg, #1f4e79, #163a5a); --header-ink: #f4efe2;
+  --header-edge: repeating-linear-gradient(90deg, #1f2b36 0 22px, #f6efdc 22px 44px);
+  --emblem-bg: #f6efdc; --motif-color: #1f4e79;
+  --tab-bg: #efe6cf; --tab-ink: #4a5764; --tab-on: #1f4e79;
+  --nav-bg: #ece1c4; --nav-ink: #1f2b36;
+  --priv-border: 2px dashed #9b2c1d; --priv-bg: #f8efe0;
+  --portrait-radius: 50%;
+  --focus: #1f4e79; --chrome: #1f4e79;
+}
+.theme-atlas .view-h h1 { letter-spacing: .02em; }

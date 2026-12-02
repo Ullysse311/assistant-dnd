@@ -1,0 +1,25 @@
+/* Sombre : thème neutre sombre (palette sombre de Tobin HQ). */
+.theme-sombre {
+  color-scheme: dark;
+  --bg: #131417;
+  --texture: radial-gradient(ellipse at 10% 0%, #1b1d22 0, transparent 50%), #131417;
+  --surface: #1c1e23; --surface2: #262930;
+  --ink: #eceae6; --muted: #a6a39c; --line: #33363f;
+  --bg-ink: #eceae6; --bg-muted: #a6a39c;
+  --brand: #4fc3b8; --brand-ink: #062320; --accent: #e3935c;
+  --ok: #63d08f; --warn: #f0b54a; --bad: #ff7d83; --on-solid: #141414;
+  --chip: #262930; --chip-ink: #eceae6;
+  --font-title: "Alegreya Sans", "Atkinson Hyperlegible", system-ui, sans-serif; --title-weight: 800;
+  --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif; --body-size: 16px;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 6px 18px rgb(0 0 0 / .25);
+  --border: 1px solid #33363f;
+  --header-bg: #17191d; --header-ink: #eceae6;
+  --header-edge: #33363f; --edge-h: 1px;
+  --emblem-bg: #16312f; --motif-color: #4fc3b8;
+  --tab-bg: #1c1e23; --tab-ink: #a6a39c; --tab-on: #4fc3b8;
+  --nav-bg: #1a1c20; --nav-ink: #eceae6;
+  --priv-border: 2px dashed #e3935c; --priv-bg: #241d19;
+  --portrait-radius: 50%;
+  --focus: #8ab4ff; --chrome: #17191d;
+}

@@ -1,0 +1,90 @@
+// Exports : sauvegarde JSON de mes données, carnet Markdown compatible Obsidian (zip), livre de campagne (données), agenda ICS
+import { zip } from '../lib/zip.js';
+import { parseJson } from '../db/index.js';
+import { entryReadableSql, sqlParams } from '../lib/perms.js';
+import { list as listChars } from './characters.js';
+import { listComments } from './entries.js';
+
+const FOLDERS = { note: 'Carnet', npc: 'PNJ', place: 'Lieux', faction: 'Factions', item: 'Objets', quest: 'Quêtes', clue: 'Indices', creature: 'Bestiaire', session: 'Sessions', event: 'Sessions/Fil', rumor: 'Rumeurs', quote: 'Citations', handout: 'Documents', loot: 'Butin', collection: 'Collections', collection_item: 'Collections/Éléments', map: 'Cartes', pin: 'Cartes/Repères', expedition: 'Expéditions', question: 'Questions au MJ', relation: 'Relations', stash: 'Inventaire de groupe', theory: 'Théories', calendar: 'Calendrier' };
+
+function rows(ctx, actor, scope) {
+  const where = scope === 'readable' ? entryReadableSql('e') : 'e.owner_id = @uid AND e.deleted_at IS NULL';
+  return ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND ${where} ORDER BY e.created_at`).all({ cid: actor.campaignId, ...sqlParams(actor) });
+}
+
+export function jsonBackup(ctx, actor, { scope = 'mine' } = {}) {
+  const camp = ctx.db.prepare('SELECT id, name FROM campaigns WHERE id = ?').get(actor.campaignId);
+  const list = rows(ctx, actor, scope);
+  return {
+    app: 'Grimoire de la Guilde', v: 1, date: new Date().toISOString(), scope,
+    user: { id: actor.userId, username: actor.user.username, displayName: actor.user.displayName },
+    campaign: camp,
+    characters: listChars(ctx, actor, { owner: 'me' }),
+    entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: parseJson(e.data), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
+    links: ctx.db.prepare(`SELECT l.from_id AS fromId, l.to_id AS toId, l.kind FROM entry_links l JOIN entries a ON a.id = l.from_id JOIN entries b ON b.id = l.to_id WHERE a.campaign_id = ?`).all(actor.campaignId).filter((l) => list.some((e) => e.id === l.fromId) && list.some((e) => e.id === l.toId)),
+  };
+}
+
+const safe = (s) => String(s || 'Sans titre').replace(/[\\/:*?"<>|#^[\]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Sans titre';
+const yaml = (v) => (typeof v === 'string' ? JSON.stringify(v) : Array.isArray(v) ? `[${v.map((x) => JSON.stringify(String(x))).join(', ')}]` : String(v));
+
+/** Coffre Obsidian : un fichier .md par entrée, liens [[Titre]], en-tête YAML. */
+export function markdownZip(ctx, actor, { scope = 'mine' } = {}) {
+  const list = rows(ctx, actor, scope);
+  const names = new Map(); const used = new Set();
+  for (const e of list) {
+    const folder = FOLDERS[e.type] || 'Divers';
+    let base = safe(e.title); let n = 2;
+    while (used.has(`${folder}/${base}`.toLowerCase())) base = `${safe(e.title)} (${n++})`;
+    used.add(`${folder}/${base}`.toLowerCase());
+    names.set(e.id, { folder, base });
+  }
+  const linkify = (body) => String(body || '').replace(/\[\[entry:([A-Za-z0-9]{12})(?:\|([^\]]+))?\]\]|entry:([A-Za-z0-9]{12})/g, (m, a, label, b) => { const n = names.get(a || b); return n ? `[[${n.base}${label ? `|${label}` : ''}]]` : m; });
+  const files = list.map((e) => {
+    const d = parseJson(e.data);
+    const front = { type: e.type, visibilite: e.visibility, auteur: e.owner_name, cree: e.created_at, modifie: e.updated_at };
+    if (Array.isArray(d.tags) && d.tags.length) front.tags = d.tags;
+    if (d.status) front.statut = d.status;
+    const fm = Object.entries(front).map(([k, v]) => `${k}: ${yaml(v)}`).join('\n');
+    const { folder, base } = names.get(e.id);
+    const parent = e.parent_id && names.get(e.parent_id) ? `\nParent : [[${names.get(e.parent_id).base}]]\n` : '';
+    return { name: `Grimoire/${folder}/${base}.md`, data: `---\n${fm}\n---\n# ${e.title || 'Sans titre'}\n${parent}\n${linkify(e.body)}\n` };
+  });
+  for (const c of listChars(ctx, actor, { owner: 'me' })) {
+    files.push({ name: `Grimoire/Personnages/${safe(c.name)}.json`, data: JSON.stringify(c.sheet || {}, null, 2) });
+  }
+  files.push({ name: 'Grimoire/LISEZMOI.md', data: `# Export du Grimoire de la Guilde\n\nExporté le ${new Date().toLocaleString('fr-FR')} par ${actor.user.displayName}.\nOuvre le dossier « Grimoire » comme coffre dans Obsidian. Les liens [[…]] relient les fiches.\n` });
+  return zip(files);
+}
+
+/** Livre de campagne : sessions publiées (dans l'ordre) + pages communes, prêtes à imprimer côté client. */
+export function book(ctx, actor) {
+  const p = { cid: actor.campaignId, ...sqlParams(actor) };
+  const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: parseJson(e.data), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id }));
+  const base = `FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND e.visibility = 'group' AND ${entryReadableSql('e')}`;
+  const sessions = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type = 'session' ORDER BY COALESCE(json_extract(e.data,'$.date'), e.created_at)`);
+  const feed = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.session_id IS NOT NULL AND e.type <> 'session' ORDER BY e.created_at`);
+  const wiki = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type IN ('npc','place','faction','item','quest','creature','quote') ORDER BY e.type, e.title COLLATE NOCASE`);
+  const camp = ctx.db.prepare('SELECT name FROM campaigns WHERE id = ?').get(actor.campaignId);
+  return { campaign: camp?.name, generatedAt: new Date().toISOString(), sessions: sessions.map((s) => ({ ...s, feed: feed.filter((f) => f.sessionId === s.id) })), wiki };
+}
+
+/** Agenda ICS des sessions et expéditions datées (lisibles par l'utilisateur). */
+export function ics(ctx, actor, baseUrl) {
+  const p = { cid: actor.campaignId, ...sqlParams(actor) };
+  const items = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.data FROM entries e WHERE e.campaign_id = @cid AND e.type IN ('session','expedition') AND ${entryReadableSql('e')}`).all(p);
+  const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const dt = (iso) => String(iso).replace(/[-:]/g, '').replace(/\.\d+/, '').replace(/Z?$/, 'Z');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Grimoire de la Guilde//FR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Grimoire de la Guilde'];
+  for (const it of items) {
+    const d = parseJson(it.data);
+    const start = d.startsAt || (d.date && d.time ? `${d.date}T${d.time}:00` : null);
+    if (!start) continue;
+    const startDate = new Date(start);
+    if (Number.isNaN(startDate.getTime())) continue;
+    const end = new Date(startDate.getTime() + (Number(d.durationMin) || 180) * 60000);
+    lines.push('BEGIN:VEVENT', `UID:${it.id}@grimoire`, `DTSTAMP:${dt(new Date().toISOString())}`, `DTSTART:${dt(startDate.toISOString())}`, `DTEND:${dt(end.toISOString())}`, `SUMMARY:${esc((it.type === 'expedition' ? 'Expédition : ' : 'Session : ') + it.title)}`, `URL:${baseUrl}/#/c/${actor.campaignId}/e/${it.id}`, 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}

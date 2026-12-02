@@ -1,0 +1,231 @@
+// API : comptes, invitations, entrées, versions, idempotence, membres, notifications
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, party } from './helpers.js';
+
+let srv, P;
+before(async () => { srv = await startServer(); P = await party(srv); });
+after(async () => { await srv.close(); });
+const E = (cid) => `/api/campaigns/${cid}/entries`;
+
+test('premier démarrage : lien administrateur à usage unique, puis plus rien', async () => {
+  const s2 = await startServer();
+  try {
+    const url = s2.ensureBootstrap();
+    assert.match(url, /#\/invite\/[A-Za-z0-9_-]+$/);
+    const token = url.split('/').pop();
+    const c = s2.client();
+    assert.equal((await c.get(`/api/invites/${token}`)).status, 200);
+    const r = await c.post(`/api/invites/${token}/accept`, { username: 'julien', password: 'un-mot-de-passe', displayName: 'Julien' });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.user.isAdmin, true);
+    assert.equal((await c.get('/api/me')).status, 200);
+    assert.equal((await s2.client().post(`/api/invites/${token}/accept`, { username: 'pirate', password: 'un-mot-de-passe' })).status, 404, 'usage unique');
+    assert.equal(s2.ensureBootstrap(), null, 'plus de lien une fois un compte créé');
+  } finally { await s2.close(); }
+});
+
+test('connexion : mauvais mot de passe, déconnexion, changement de mot de passe', async () => {
+  const c = srv.client();
+  assert.equal((await c.post('/api/auth/login', { username: 'julien', password: 'faux-mot-de-passe' })).status, 401);
+  assert.equal((await c.post('/api/auth/login', { username: 'personne', password: 'faux-mot-de-passe' })).status, 401);
+  assert.equal((await c.post('/api/auth/login', { username: 'JULIEN', password: 'motdepasse-solide' })).status, 200, 'identifiant insensible à la casse');
+  const me = (await c.get('/api/me')).body;
+  assert.equal(me.user.username, 'julien');
+  assert.equal(me.campaigns.length, 1);
+  assert.ok(me.features);
+  assert.equal((await c.post('/api/me/password', { current: 'mauvais', next: 'nouveau-mot-de-passe' })).status, 400);
+  // une autre session de Julien sera déconnectée
+  const other = srv.client(); await other.post('/api/auth/login', { username: 'julien', password: 'motdepasse-solide' });
+  assert.equal((await c.post('/api/me/password', { current: 'motdepasse-solide', next: 'nouveau-mot-de-passe' })).status, 200);
+  assert.equal((await other.get('/api/me')).status, 401);
+  assert.equal((await c.get('/api/me')).status, 200);
+  await c.post('/api/me/password', { current: 'nouveau-mot-de-passe', next: 'motdepasse-solide' });
+  assert.equal((await c.post('/api/auth/logout')).status, 200);
+  assert.equal((await c.get('/api/me')).status, 401);
+  // P.julien a été déconnecté par le changement : on le reconnecte
+  await P.julien.post('/api/auth/login', { username: 'julien', password: 'motdepasse-solide' });
+});
+
+test('invitations : expirée, révoquée, déjà membre, réservée au MJ', async () => {
+  const { gm, julien, cid } = P;
+  assert.equal((await julien.post(`/api/campaigns/${cid}/invites`, { role: 'player' })).status, 403);
+  const inv = (await gm.post(`/api/campaigns/${cid}/invites`, { role: 'player', note: 'pour Sarah' })).body;
+  const list = (await gm.get(`/api/campaigns/${cid}/invites`)).body.items;
+  const ref = list.find((i) => i.note === 'pour Sarah').ref;
+  assert.equal((await gm.del(`/api/campaigns/${cid}/invites/${ref}`)).status, 200);
+  assert.equal((await srv.client().get(`/api/invites/${inv.token}`)).status, 404);
+  const inv2 = (await gm.post(`/api/campaigns/${cid}/invites`, { role: 'player' })).body;
+  srv.ctx.db.prepare("UPDATE invites SET expires_at = '2000-01-01T00:00:00.000Z' WHERE used_at IS NULL").run();
+  assert.equal((await srv.client().post(`/api/invites/${inv2.token}/accept`, { username: 'sarah', password: 'motdepasse-solide' })).status, 404);
+  const inv3 = (await gm.post(`/api/campaigns/${cid}/invites`, { role: 'player' })).body;
+  assert.equal((await julien.post(`/api/invites/${inv3.token}/accept`, {})).status, 409, 'déjà membre');
+  // identifiant déjà pris / invalide
+  const inv4 = (await gm.post(`/api/campaigns/${cid}/invites`, { role: 'player' })).body;
+  assert.equal((await srv.client().post(`/api/invites/${inv4.token}/accept`, { username: 'julien', password: 'motdepasse-solide' })).status, 409);
+  assert.equal((await srv.client().post(`/api/invites/${inv4.token}/accept`, { username: 'a b', password: 'motdepasse-solide' })).status, 400);
+  assert.equal((await srv.client().post(`/api/invites/${inv4.token}/accept`, { username: 'sarah', password: 'court' })).status, 400);
+  assert.equal((await srv.client().post(`/api/invites/${inv4.token}/accept`, { username: 'sarah', password: 'motdepasse-solide' })).status, 201);
+});
+
+test('membres : rôles, au moins un MJ, départ', async () => {
+  const { gm, julien, remy, cid } = P;
+  const members = (await julien.get(`/api/campaigns/${cid}/members`)).body.items;
+  assert.equal(members[0].role, 'gm');
+  assert.equal((await julien.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'gm' })).status, 403);
+  assert.equal((await gm.patch(`/api/campaigns/${cid}/members/${gm.user.id}`, { role: 'player' })).status, 400, 'dernier MJ');
+  assert.equal((await gm.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'gm' })).status, 200);
+  assert.equal((await gm.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'player' })).status, 200);
+  assert.equal((await gm.patch(`/api/campaigns/${cid}/members/${remy.user.id}`, { role: 'roi' })).status, 400);
+});
+
+test('entrées : version optimiste, révisions, restauration du contenu', async () => {
+  const { julien, remy, cid } = P;
+  const n = (await julien.post(E(cid), { type: 'place', title: 'Maerin', body: 'Village minier', visibility: 'group' })).body;
+  const a = await remy.patch(`${E(cid)}/${n.id}`, { body: 'Village minier, garçons disparus', ifVersion: n.version });
+  assert.equal(a.status, 200);
+  const b = await julien.patch(`${E(cid)}/${n.id}`, { body: 'écrasement', ifVersion: n.version });
+  assert.equal(b.status, 409);
+  assert.equal(b.body.error.code, 'conflict');
+  assert.equal(b.body.error.current.body, 'Village minier, garçons disparus');
+  const revs = (await julien.get(`${E(cid)}/${n.id}/revisions`)).body.items;
+  assert.equal(revs.length, 1);
+  assert.equal(revs[0].body, 'Village minier');
+  assert.equal(revs[0].editorName, 'remy');
+  // If-Match fonctionne aussi
+  assert.equal((await julien.patch(`${E(cid)}/${n.id}`, { title: 'Maerin (village)' }, { 'if-match': String(a.body.version) })).status, 200);
+});
+
+test('entrées : validation (type inconnu, titre trop long, données non objet)', async () => {
+  const { julien, cid } = P;
+  assert.equal((await julien.post(E(cid), { type: 'dragon', title: 'x' })).status, 400);
+  assert.equal((await julien.post(E(cid), { type: 'note', title: 'x'.repeat(301) })).status, 400);
+  assert.equal((await julien.post(E(cid), { type: 'note', title: 'x', data: [1, 2] })).status, 400);
+  assert.equal((await julien.post(E(cid), { type: 'note', title: 'x', visibility: 'secret' })).status, 400);
+  const r = await julien.post(E(cid), { type: 'note' });
+  assert.equal(r.status, 201, 'titre facultatif');
+});
+
+test('liste : filtres type, tag, statut, tri, pagination', async () => {
+  const { julien, cid } = P;
+  for (let i = 0; i < 5; i++) await julien.post(E(cid), { type: 'quest', title: `Quête ${i}`, data: { status: i % 2 ? 'open' : 'done', tags: i === 3 ? ['vermeillon'] : [] } });
+  const open = (await julien.get(`${E(cid)}?type=quest&status=open`)).body.items;
+  assert.ok(open.length >= 2 && open.every((q) => q.data.status === 'open'));
+  const tagged = (await julien.get(`${E(cid)}?tag=vermeillon`)).body.items;
+  assert.equal(tagged.length, 1);
+  const p1 = (await julien.get(`${E(cid)}?type=quest&limit=2`)).body;
+  assert.equal(p1.items.length, 2);
+  assert.ok(p1.next);
+  const p2 = (await julien.get(`${E(cid)}?type=quest&limit=2&cursor=${encodeURIComponent(p1.next)}`)).body;
+  assert.ok(p2.items.every((x) => !p1.items.some((y) => y.id === x.id)));
+  const byTitle = (await julien.get(`${E(cid)}?type=quest&sort=title&limit=50`)).body.items.map((x) => x.title);
+  assert.deepEqual(byTitle, [...byTitle].sort((a, b) => a.localeCompare(b)));
+  assert.equal((await julien.get(`${E(cid)}?type=bidule`)).status, 400);
+});
+
+test('recherche plein texte : accents, préfixes, caractères spéciaux, SRD', async () => {
+  const { julien, remy, cid } = P;
+  await julien.post(E(cid), { type: 'npc', title: 'Wilma', body: 'Grand-mère de Tobin à Beregost, très sévère', visibility: 'group' });
+  const r = (await remy.get(`/api/campaigns/${cid}/search?q=${encodeURIComponent('severe beregos')}`)).body;
+  assert.ok(r.entries.some((e) => e.title === 'Wilma'), 'sans accent et en préfixe');
+  assert.ok(r.entries[0].excerpt !== undefined && r.entries[0].body === undefined);
+  const weird = await remy.get(`/api/campaigns/${cid}/search?q=${encodeURIComponent('"OR* (NEAR')}`);
+  assert.equal(weird.status, 200, 'aucune erreur FTS sur une saisie bizarre');
+  assert.ok(Array.isArray(r.srd));
+});
+
+test('commentaires et votes', async () => {
+  const { julien, remy, gm, cid } = P;
+  const t = (await julien.post(E(cid), { type: 'theory', title: 'Bluegon est un dragon bleu', visibility: 'group' })).body;
+  const c = (await remy.post(`${E(cid)}/${t.id}/comments`, { body: 'Écailleux ET bleu…' })).body;
+  assert.equal(c.mine, true);
+  assert.equal((await remy.post(`${E(cid)}/${t.id}/comments`, { body: '' })).status, 400);
+  await remy.post(`${E(cid)}/${t.id}/vote`, { value: 1 });
+  await gm.post(`${E(cid)}/${t.id}/vote`, { value: -1 });
+  const v = (await julien.post(`${E(cid)}/${t.id}/vote`, { value: 1 })).body;
+  assert.deepEqual(v, { up: 2, down: 1, mine: 1 });
+  assert.deepEqual((await julien.post(`${E(cid)}/${t.id}/vote`, { value: 0 })).body, { up: 1, down: 1, mine: 0 });
+  assert.equal((await julien.post(`${E(cid)}/${t.id}/vote`, { value: 5 })).status, 400);
+  const full = (await julien.get(`${E(cid)}/${t.id}`)).body;
+  assert.equal(full.comments.length, 1);
+  assert.equal((await julien.del(`/api/campaigns/${cid}/comments/${c.id}`)).status, 403);
+  assert.equal((await remy.del(`/api/campaigns/${cid}/comments/${c.id}`)).status, 200);
+});
+
+test('corbeille et purge', async () => {
+  const { julien, cid } = P;
+  const n = (await julien.post(E(cid), { type: 'note', title: 'À jeter' })).body;
+  await julien.del(`${E(cid)}/${n.id}`);
+  assert.equal((await julien.get(`${E(cid)}/${n.id}`)).status, 200, 'l’auteur voit sa corbeille');
+  assert.ok(!(await julien.get(`${E(cid)}?type=note&limit=200`)).body.items.some((x) => x.id === n.id));
+  assert.equal((await julien.del(`${E(cid)}/${n.id}/purge`)).status, 200);
+  assert.equal((await julien.get(`${E(cid)}/${n.id}`)).status, 404);
+  const m = (await julien.post(E(cid), { type: 'note', title: 'pas en corbeille' })).body;
+  assert.equal((await julien.del(`${E(cid)}/${m.id}/purge`)).status, 404, 'on ne purge que la corbeille');
+});
+
+test('idempotence : la même clé ne crée qu’une fois', async () => {
+  const { julien, cid } = P;
+  const h = { 'idempotency-key': 'hors-ligne-123' };
+  const a = await julien.post(E(cid), { type: 'note', title: 'Saisie hors ligne' }, h);
+  const b = await julien.post(E(cid), { type: 'note', title: 'Saisie hors ligne' }, h);
+  assert.equal(a.status, 201); assert.equal(b.status, 201);
+  assert.equal(a.body.id, b.body.id);
+  assert.equal(b.headers.get('idempotent-replay'), 'true');
+  const n = (await julien.get(`${E(cid)}?q=${encodeURIComponent('Saisie hors ligne')}`)).body.items.length;
+  assert.equal(n, 1);
+});
+
+test('notifications : révélation du MJ, réponse à une question, mention', async () => {
+  const { gm, julien, remy, cid } = P;
+  const before = (await remy.get('/api/notifications?unread=1')).body.unread;
+  const secret = (await gm.post(E(cid), { type: 'handout', title: 'Lettre scellée', visibility: 'gm' })).body;
+  await gm.post(`${E(cid)}/${secret.id}/visibility`, { visibility: 'group' });
+  const n1 = (await remy.get('/api/notifications?unread=1')).body;
+  assert.equal(n1.unread, before + 1);
+  assert.equal(n1.items[0].kind, 'revealed');
+  const q = (await julien.post(E(cid), { type: 'question', title: 'Inspiration : relance ?', visibility: 'gm' })).body;
+  await gm.post(`${E(cid)}/${q.id}/comments`, { body: 'Oui, relance (2024).' });
+  const nj = (await julien.get('/api/notifications?unread=1')).body.items;
+  assert.ok(nj.some((x) => x.kind === 'gm_answer' && x.payload.entryId === q.id));
+  await julien.post(E(cid), { type: 'note', title: 'Pour Rémy', visibility: 'group', body: 'Merci @remy pour la baguette' });
+  await julien.post(E(cid), { type: 'note', title: 'Privé', body: '@remy ne doit pas le savoir' });
+  const nr = (await remy.get('/api/notifications?unread=1')).body.items;
+  assert.equal(nr.filter((x) => x.kind === 'mention').length, 1, 'pas de mention pour une note qu’il ne peut pas lire');
+  assert.equal((await remy.post('/api/notifications/read', { ids: 'all' })).status, 200);
+  assert.equal((await remy.get('/api/notifications?unread=1')).body.unread, 0);
+});
+
+test('préférences par campagne (tableau de bord) et profil', async () => {
+  const { julien, remy, cid } = P;
+  await julien.patch(`/api/campaigns/${cid}/prefs`, { dashboard: { pages: [{ id: 'p1', widgets: ['hp'] }] } });
+  await julien.patch(`/api/campaigns/${cid}/prefs`, { theme: 'tobin' });
+  const p = (await julien.get(`/api/campaigns/${cid}/prefs`)).body;
+  assert.equal(p.theme, 'tobin');
+  assert.equal(p.dashboard.pages[0].widgets[0], 'hp');
+  assert.deepEqual((await remy.get(`/api/campaigns/${cid}/prefs`)).body, {}, 'chacun ses réglages');
+  const u = (await julien.patch('/api/me', { displayName: 'Julien B', lang: 'en', prefs: { textSize: 'l' } })).body.user;
+  assert.equal(u.lang, 'en'); assert.equal(u.prefs.textSize, 'l');
+  assert.equal((await julien.patch('/api/me', { lang: 'de' })).status, 400);
+  await julien.patch('/api/me', { lang: 'fr', displayName: 'Julien' });
+});
+
+test('activité : fil filtré et pagination', async () => {
+  const { julien, cid } = P;
+  const a = (await julien.get(`/api/campaigns/${cid}/activity?limit=5`)).body.items;
+  assert.equal(a.length, 5);
+  const b = (await julien.get(`/api/campaigns/${cid}/activity?limit=5&before=${a.at(-1).id}`)).body.items;
+  assert.ok(b.every((x) => x.id < a.at(-1).id));
+});
+
+test('santé et sécurité HTTP', async () => {
+  const r = await srv.client().get('/api/health');
+  assert.equal(r.status, 200);
+  assert.ok(r.headers.get('content-security-policy').includes("default-src 'self'"));
+  assert.equal(r.headers.get('x-powered-by'), null);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal((await srv.client().get('/api/route-inexistante')).status, 404);
+  const bad = await fetch(`${srv.base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-grimoire': '1' }, body: '{pas du json' });
+  assert.equal(bad.status, 400);
+  assert.equal((await fetch(`${srv.base}/src/core/api.js`)).status, 404, 'les sources du client ne sont pas servies');
+});

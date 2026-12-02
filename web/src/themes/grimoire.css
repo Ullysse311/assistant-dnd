@@ -1,0 +1,28 @@
+/* 1 · Grimoire enluminé (sérieux) : parchemin, encre de noix et lettrines rouges.
+   Jetons repris tels quels de la planche Claude Design (T01-grimoire). */
+.theme-grimoire {
+  color-scheme: light;
+  --bg: #efe4cc;
+  --texture: radial-gradient(circle at 15% 10%, #fbf5e6 0, transparent 55%), radial-gradient(circle at 85% 95%, #e0cda4 0, transparent 50%), #efe4cc;
+  --surface: #fbf6ea; --surface2: #f1e6cc;
+  --ink: #2b1d12; --muted: #5c4632; --line: #cdb68a;
+  --bg-ink: #2b1d12; --bg-muted: #5c4632;
+  --brand: #8c1c13; --brand-ink: #fff8ec; --accent: #c9a24a;
+  --ok: #3d6a28; --warn: #7f5300; --bad: #a3241a; --on-solid: #ffffff;
+  --chip: #efe1c2; --chip-ink: #3b2a1a;
+  --font-title: "Cinzel", "Trajan Pro", Georgia, serif; --title-weight: 700;
+  --font-body: "EB Garamond", Garamond, "Cardo", Georgia, serif; --body-size: 16px;
+  --radius: 4px;
+  --shadow: 0 1px 0 #d8c49b, 0 8px 18px rgba(70,45,15,.12);
+  --border: 1px solid #cdb68a;
+  --header-bg: linear-gradient(180deg, #8c1c13, #6e140e); --header-ink: #fff3e0;
+  --header-edge: repeating-linear-gradient(90deg, #c9a24a 0 6px, transparent 6px 12px);
+  --emblem-bg: #f6e7c5; --motif-color: #8c1c13;
+  --tab-bg: #f6edd8; --tab-ink: #5c4632; --tab-on: #8c1c13;
+  --nav-bg: #f3e8cf; --nav-ink: #2b1d12;
+  --priv-border: 2px dashed #8c1c13; --priv-bg: #fbf1e4;
+  --portrait-radius: 50% 50% 8px 8px;
+  --focus: #8c1c13; --chrome: #8c1c13;
+}
+/* lettrine rouge sur le titre de page */
+.theme-grimoire .view-h h1::first-letter { color: var(--brand); font-size: 1.18em; }

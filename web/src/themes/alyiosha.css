@@ -1,0 +1,27 @@
+/* 12 · Alyiosha le Pisteur (personnage) : presque noir, filets à peine visibles, lueur de mousse.
+   Jetons repris tels quels de la planche Claude Design (T12-alyiosha). */
+.theme-alyiosha {
+  color-scheme: dark;
+  --bg: #0b0d0c;
+  --texture: radial-gradient(ellipse at 75% 0%, rgba(120,160,135,.14), transparent 55%), #0b0d0c;
+  --surface: #141816; --surface2: #1b201d;
+  --ink: #e1e8e3; --muted: #a3b4aa; --line: #2c3731;
+  --bg-ink: #e1e8e3; --bg-muted: #a3b4aa;
+  --brand: #93d6a4; --brand-ink: #08130b; --accent: #93d6a4;
+  --ok: #93d6a4; --warn: #e6c36a; --bad: #ff8f86; --on-solid: #08130b;
+  --chip: #1d2420; --chip-ink: #d6e3da;
+  --font-title: "Spectral SC", Georgia, serif; --title-weight: 500;
+  --font-body: "IBM Plex Sans", "Inter", system-ui, sans-serif; --body-size: 15px;
+  --radius: 2px;
+  --shadow: 0 0 0 1px #1f2723, 0 12px 30px rgba(0,0,0,.7);
+  --border: 1px solid #2c3731;
+  --header-bg: linear-gradient(180deg, #111513, #0b0d0c); --header-ink: #e1e8e3;
+  --header-edge: linear-gradient(90deg, transparent, #93d6a4 50%, transparent);
+  --emblem-bg: #050606; --motif-color: #93d6a4;
+  --tab-bg: #090b0a; --tab-ink: #a3b4aa; --tab-on: #93d6a4;
+  --nav-bg: #0f1211; --nav-ink: #e1e8e3;
+  --priv-border: 1.5px dashed #93d6a4; --priv-bg: #111614;
+  --portrait-radius: 2px;
+  --focus: #93d6a4; --chrome: #111513;
+  --edge-h: 2px;
+}

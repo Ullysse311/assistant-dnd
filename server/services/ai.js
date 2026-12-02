@@ -1,0 +1,190 @@
+// IA dans l'appli (facultative) : Claude via l'API Anthropic, avec la clé du joueur > de la campagne > du serveur.
+// Le contexte envoyé ne contient QUE ce que le joueur peut lire (mêmes services, mêmes permissions).
+import { bad, forbidden, AppError } from '../lib/errors.js';
+import { str, oneOf } from '../lib/validate.js';
+import { entryReadableSql, sqlParams } from '../lib/perms.js';
+import { resolveAnthropicKey } from './secrets.js';
+import * as entries from './entries.js';
+import * as characters from './characters.js';
+import * as srd from './srd.js';
+import { search as searchAll } from './search.js';
+
+export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator'];
+const FAST = new Set(['cleanup', 'translate']);
+const GM_ONLY = new Set(['generator']);
+
+/** Client Anthropic (injectable pour les tests via ctx.aiFactory). */
+async function client(ctx, apiKey) {
+  if (ctx.aiFactory) return ctx.aiFactory(apiKey);
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  return new Anthropic({ apiKey, timeout: 90_000, maxRetries: 1 });
+}
+
+export function status(ctx, actor) {
+  const key = resolveAnthropicKey(ctx, actor);
+  return { available: !!key, source: key ? (ctx.db.prepare("SELECT 1 FROM secrets WHERE scope='user' AND scope_id=? AND kind='anthropic'").get(actor.userId) ? 'user' : ctx.db.prepare("SELECT 1 FROM secrets WHERE scope='campaign' AND scope_id=? AND kind='anthropic'").get(actor.campaignId) ? 'campaign' : 'server') : null, model: ctx.config.aiModel };
+}
+
+const LANG = { fr: 'français', en: 'English' };
+
+function baseSystem(actor, lang) {
+  const prefs = actor.user.prefs || {};
+  return [
+    `You are the assistant of a Dungeons & Dragons 2024 (fifth edition, 2024 Player's Handbook rules; SRD 5.2.1) West Marches campaign platform called "Grimoire de la Guilde". You help ${actor.user.displayName} (${actor.isGm ? 'the Game Master' : actor.role === 'guest' ? 'a guest' : 'a player'}).`,
+    `Answer in ${LANG[lang] || 'français'}. The table plays in English: when you name a game action, feature, skill or condition, write the English term in bold followed by the ${lang === 'en' ? 'French' : 'French'} term in parentheses, e.g. **Cunning Action: Disengage** (Action rusée : Se désengager).`,
+    'Be concise and actionable. Use 2024 rules only and flag any 2014 rule. If unsure, say so in one line ("à vérifier avec le MJ") instead of inventing. The Game Master always has the final word.',
+    'Only use the campaign context given below; never claim to know what is not in it. When you use a context item, cite it as [[entry:ID]] with its ID.',
+    prefs.aiRpLines ? 'You may suggest short in-character lines.' : 'Do not suggest in-character roleplay lines unless the user explicitly asks for them.',
+    'Never reveal or speculate about other players\' private notes; you only see what this user may read.',
+  ].join('\n');
+}
+
+function charContext(ctx, actor, characterId) {
+  const mine = characters.list(ctx, actor, { owner: 'me', status: 'active' });
+  const c = characterId ? mine.find((x) => x.id === characterId) : mine[0];
+  if (!c?.sheet) return '';
+  const s = c.sheet;
+  const keep = { name: s.name, species: s.species, classes: s.classes, level: s.level, hp: s.hp, ac: s.ac, speed: s.speed, abilities: s.abilities, conditions: s.conditions, exhaustion: s.exhaustion, inspiration: s.inspiration, slots: s.slots, resources: s.resources, concentration: s.concentration, attacks: s.attacks, features: (s.features || []).map((f) => f.name || f.id || f).slice(0, 40), skills: s.skills, saves: s.saves, inventory: (s.inventory || []).slice(0, 60).map((i) => `${i.name}${i.qty > 1 ? ` x${i.qty}` : ''}`), money: s.money };
+  return `\n<character_sheet owner="${actor.user.displayName}">\n${JSON.stringify(keep)}\n</character_sheet>`;
+}
+function entriesContext(items, max = 12, maxChars = 1200) {
+  return items.slice(0, max).map((e) => `<entry id="${e.id}" type="${e.type}" title="${String(e.title).replace(/"/g, "'")}" by="${e.ownerName}" visibility="${e.visibility}">\n${String(e.body ?? e.excerpt ?? '').slice(0, maxChars)}\n</entry>`).join('\n');
+}
+function readableFull(ctx, actor, ids) { return ids.map((id) => { try { return entries.get(ctx, actor, id, { withContext: false }); } catch { return null; } }).filter(Boolean); }
+
+/** Construit la requête (system + messages) pour un mode. */
+export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = [], sessionId, entryId, characterId, voice, lang }) {
+  const L = lang || actor.user.lang || 'fr';
+  let system = baseSystem(actor, L);
+  let user = String(input || '');
+  let maxTokens = 1500;
+  const q = user.slice(0, 300);
+  const related = () => { try { return searchAll(ctx, actor, q, { limit: 10 }).entries.map((e) => e.id); } catch { return []; } };
+  const srdBits = () => srd.search(ctx, q, { limit: 4 }).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id)).slice(0, 2500)).join('\n\n');
+
+  switch (mode) {
+    case 'turn':
+      system += '\nTask: give turn advice in 3 to 6 lines, ready to use right now: Move / Action / Bonus Action / Reaction, with to-hit and damage when known. End with a line "**À dire :**" giving the exact English sentence to say to the GM.' + charContext(ctx, actor, characterId);
+      break;
+    case 'rules':
+      system += `\nTask: answer a rules question precisely and briefly, quoting the relevant SRD rule.\n<srd>\n${srdBits()}\n</srd>` + charContext(ctx, actor, characterId);
+      break;
+    case 'memory': {
+      const items = readableFull(ctx, actor, related());
+      system += `\nTask: answer the question using ONLY the campaign notes below, citing each source as [[entry:ID]]. If the notes do not contain the answer, say so.\n<campaign_notes>\n${entriesContext(items, 14, 1500)}\n</campaign_notes>`;
+      break;
+    }
+    case 'cleanup': {
+      const known = ctx.db.prepare(`SELECT e.id, e.type, e.title FROM entries e WHERE e.campaign_id = @cid AND e.type IN ('npc','place','faction','item','quest','creature') AND ${entryReadableSql('e')} ORDER BY e.updated_at DESC LIMIT 300`).all({ cid: actor.campaignId, ...sqlParams(actor) });
+      system += `\nTask: turn a messy dictated note into a clean note in the same language. Fix spelling, keep every fact, add nothing. Replace mentions of known entities by [[entry:ID]] links. Reply ONLY with JSON: {"title": string, "body": markdown string, "newEntities": [{"type": "npc"|"place"|"faction"|"item"|"quest"|"creature", "title": string}]}.\n<known_entities>\n${known.map((k) => `${k.id}\t${k.type}\t${k.title}`).join('\n')}\n</known_entities>`;
+      maxTokens = 2000;
+      break;
+    }
+    case 'recap':
+    case 'chronicle': {
+      if (!sessionId) throw bad('Session requise.');
+      const sess = entries.get(ctx, actor, sessionId, { withContext: false });
+      const feed = entries.list(ctx, actor, { session: sessionId, withChildren: true, limit: 300, sort: 'created', full: true }).items.reverse();
+      const ctxText = entriesContext(feed, 300, 800);
+      if (mode === 'recap') system += `\nTask: write the end-of-session summary from the group's published notes below. Format: a title line, then 5 to 12 bullet points in chronological order (who, what, where, loot, open threads), then "Open questions". Keep only facts present in the notes. Write it in ${L === 'en' ? 'English' : 'French then an English version below a --- separator (the table plays in English and posts the English version on Slack)'}.`;
+      else system += `\nTask: retell the session as a short narrative (300-500 words) ${voice ? `in the voice of ${String(voice).slice(0, 80)}` : 'in the voice of a travelling bard'}, faithful to the notes, to be read aloud at the start of the next session. No new facts.`;
+      system += `\n<session title="${sess.title}" data='${JSON.stringify(sess.data || {}).slice(0, 500)}'>\n${String(sess.body || '').slice(0, 2000)}\n</session>\n<session_notes>\n${ctxText}\n</session_notes>`;
+      user = user || (mode === 'recap' ? 'Rédige le résumé de la session.' : 'Raconte la session.');
+      maxTokens = 2500;
+      break;
+    }
+    case 'briefing': {
+      const recent = entries.list(ctx, actor, { type: 'session', visibility: 'group', limit: 4, full: true }).items;
+      const quests = entries.list(ctx, actor, { type: 'quest', limit: 30, full: true }).items.filter((e) => !['done', 'abandoned'].includes(e.data?.status));
+      const npcs = entries.list(ctx, actor, { type: 'npc', limit: 30 }).items;
+      system += `\nTask: write a one-page "Previously…" briefing for a player who joins or returns: the last sessions, the open quests, the key NPCs and places, and 3 suggestions of what to do next. Cite sources as [[entry:ID]].\n<sessions>\n${entriesContext(recent, 4, 1500)}\n</sessions>\n<open_quests>\n${entriesContext(quests, 20, 500)}\n</open_quests>\n<npcs>\n${npcs.map((n) => `${n.id}\t${n.title}\t${n.excerpt}`).join('\n')}\n</npcs>`;
+      user = user || 'Prépare le briefing.';
+      maxTokens = 2500;
+      break;
+    }
+    case 'translate': {
+      const e = entryId ? entries.get(ctx, actor, entryId, { withContext: false }) : null;
+      system += `\nTask: translate the text into ${LANG[L] || 'français'}. Keep Markdown and [[entry:ID]] links. Keep proper names. Output only the translation.`;
+      user = e ? `# ${e.title}\n\n${e.body}` : user;
+      maxTokens = 3000;
+      break;
+    }
+    case 'generator':
+      system += `\nTask: you help the Game Master improvise (names, taverns, rumours, NPCs, encounters). Stay consistent with the world below. Offer 3 to 5 options, short.\n<world>\n${entriesContext(readableFull(ctx, actor, related()), 10, 600)}\n</world>`;
+      break;
+    default: {
+      const items = q ? readableFull(ctx, actor, related().slice(0, 6)) : [];
+      if (items.length) system += `\n<campaign_notes>\n${entriesContext(items, 6, 900)}\n</campaign_notes>`;
+      system += charContext(ctx, actor, characterId);
+    }
+  }
+  if (!user.trim()) throw bad('Message vide.');
+  const msgs = [];
+  for (const h of (Array.isArray(history) ? history : []).slice(-10)) {
+    if ((h.role === 'user' || h.role === 'assistant') && h.content) msgs.push({ role: h.role, content: String(h.content).slice(0, 8000) });
+  }
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  if (msgs.length && msgs.at(-1).role === 'user') msgs.pop();
+  msgs.push({ role: 'user', content: user.slice(0, 20000) });
+  return { system, messages: msgs, maxTokens, model: FAST.has(mode) ? ctx.config.aiModelFast : ctx.config.aiModel };
+}
+
+function checkAccess(ctx, actor, mode) {
+  oneOf(mode, MODES, { name: 'mode' });
+  if (GM_ONLY.has(mode) && !actor.isGm) throw forbidden('Réservé au MJ.');
+  if (actor.role === 'guest' && !['ask', 'rules', 'memory', 'translate', 'briefing'].includes(mode)) throw forbidden('Un invité ne peut utiliser que les questions.');
+  const key = resolveAnthropicKey(ctx, actor);
+  if (!key) throw new AppError(412, 'ai_unavailable', 'L’IA dans l’appli n’est pas activée : ajoute ta clé Anthropic dans tes réglages (ou utilise le connecteur Claude).');
+  return key;
+}
+
+function aiError(e) {
+  const status = e?.status;
+  if (status === 401) return new AppError(502, 'ai_auth', 'La clé Anthropic est refusée. Vérifie-la dans tes réglages.');
+  if (status === 429) return new AppError(503, 'ai_rate', 'L’IA est très sollicitée : réessaie dans un instant.');
+  if (status === 529 || status === 503) return new AppError(503, 'ai_overloaded', 'Le service IA est surchargé : réessaie dans un instant.');
+  return new AppError(502, 'ai_error', 'L’IA n’a pas pu répondre.');
+}
+
+/** Réponse complète (JSON). */
+export async function run(ctx, actor, opts) {
+  const mode = opts.mode || 'ask';
+  const key = checkAccess(ctx, actor, mode);
+  const p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
+  const c = await client(ctx, key);
+  let msg;
+  try { msg = await c.messages.create({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages }); } catch (e) { ctx.log.warn('IA', e?.status, e?.message); throw aiError(e); }
+  const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const out = { mode, text, model: msg.model, usage: msg.usage || null, stop: msg.stop_reason };
+  if (mode === 'cleanup') out.json = parseJsonLoose(text);
+  return out;
+}
+
+/** Réponse en flux (Server-Sent Events) : event: text (delta), event: done, event: error. */
+export async function stream(ctx, actor, opts, res) {
+  const mode = opts.mode || 'ask';
+  const key = checkAccess(ctx, actor, mode);
+  const p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
+  const c = await client(ctx, key);
+  res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders?.();
+  const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
+  let full = '';
+  try {
+    const s = c.messages.stream({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages });
+    res.on('close', () => { try { s.controller?.abort(); } catch { /* */ } });
+    s.on('text', (d) => { full += d; send('text', { d }); });
+    const msg = await s.finalMessage();
+    send('done', { mode, text: full, usage: msg.usage || null, stop: msg.stop_reason, json: mode === 'cleanup' ? parseJsonLoose(full) : undefined });
+  } catch (e) {
+    const err = e instanceof AppError ? e : aiError(e);
+    send('error', { code: err.code, message: err.message });
+  }
+  res.end();
+}
+
+export function parseJsonLoose(text) {
+  const m = String(text).match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}

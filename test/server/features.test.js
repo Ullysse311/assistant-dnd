@@ -1,0 +1,227 @@
+// Combat partagé, fichiers, secrets, IA (client simulé), exports, import Tobin HQ, Slack
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { startServer, party } from './helpers.js';
+
+let srv, P, tobinId, remyCharId;
+before(async () => {
+  srv = await startServer(); P = await party(srv);
+  const C = `/api/campaigns/${P.cid}/characters`;
+  tobinId = (await P.julien.post(C, { name: 'Tobin', sheet: { name: 'Tobin', hp: { current: 35, max: 35, temp: 0 }, ac: 16 }, shareGroup: 'status' })).body.id;
+  remyCharId = (await P.remy.post(C, { name: 'Mass Baf’', sheet: { name: 'Mass Baf’', hp: { current: 20, max: 40, temp: 0 } }, shareGroup: 'full' })).body.id;
+});
+after(async () => { await srv.close(); });
+const B = () => `/api/campaigns/${P.cid}`;
+
+test('combat : lancement par le MJ, inscriptions, ordre, tours, cachés, c’est à toi', async () => {
+  const { gm, julien, remy, guest } = P;
+  assert.equal((await guest.post(`${B()}/combats`, {})).status, 403);
+  const c = (await gm.post(`${B()}/combats`, { name: 'Embuscade', combatants: [{ name: 'Gobelin A', init: 12, hp: 7, ac: 15 }, { name: 'Chef caché', init: 25, hp: 30, hidden: true }] })).body;
+  assert.equal(c.canDrive, true);
+  assert.equal((await julien.post(`${B()}/combats`, {})).status, 409, 'un seul combat actif');
+  const j = (await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: tobinId, init: 18 } })).body;
+  assert.equal(j.canDrive, false);
+  assert.equal(j.order.some((x) => x.name === 'Chef caché'), false, 'combattant caché invisible pour un joueur');
+  assert.equal(j.order.find((x) => x.name === 'Gobelin A').hp, undefined, 'PV des monstres cachés aux joueurs');
+  assert.equal((await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: remyCharId, init: 3 } })).status, 403, 'on n’inscrit que son perso');
+  await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'join', args: { characterId: remyCharId, init: 15 } });
+  let g = (await gm.get(`${B()}/combat`)).body.current;
+  assert.deepEqual(g.order.map((x) => x.name), ['Chef caché', 'Tobin', 'Mass Baf’', 'Gobelin A']);
+  assert.equal(g.order.find((x) => x.name === 'Tobin').hpState, 'unhurt');
+  assert.equal(g.order.find((x) => x.name === 'Mass Baf’').hp.current, 20, 'partage complet → PV chiffrés');
+  // Tobin partage seulement son état : Rémy voit l'état, pas les PV
+  const asRemy = (await remy.get(`${B()}/combat`)).body.current;
+  assert.equal(asRemy.order.find((x) => x.name === 'Tobin').hp, undefined);
+  assert.equal(asRemy.order.find((x) => x.name === 'Tobin').hpState, 'unhurt');
+  assert.equal(asRemy.turnId, null, 'le tour du combattant caché n’est pas révélé');
+  // Julien ne peut pas passer le tour d'un autre
+  assert.equal((await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'next' })).status, 403);
+  // SSE de Julien : il reçoit « your_turn »
+  const ctl = new AbortController();
+  const res = await fetch(`${srv.base}${B()}/events`, { headers: { cookie: julien.cookie }, signal: ctl.signal });
+  const reader = res.body.getReader(); const got = [];
+  const pump = (async () => { const dec = new TextDecoder(); try { for (;;) { const { value, done } = await reader.read(); if (done) break; got.push(dec.decode(value)); } } catch { /* */ } })();
+  await new Promise((r) => setTimeout(r, 80));
+  g = (await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'next', ifVersion: g.version })).body;
+  assert.equal(g.order.find((x) => x.id === g.turnId).name, 'Tobin');
+  await new Promise((r) => setTimeout(r, 120)); ctl.abort(); await pump;
+  assert.ok(got.join('').includes('your_turn'));
+  // Julien termine son tour lui-même
+  g = (await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'next' })).body;
+  assert.equal(g.order.find((x) => x.id === g.turnId).name, 'Mass Baf’');
+  // version périmée
+  assert.equal((await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'next', ifVersion: 1 })).status, 409);
+  // dégâts au gobelin, révélation du chef, fin
+  const gob = g.order.find((x) => x.name === 'Gobelin A');
+  let gg = (await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: gob.id, damage: 5 } })).body;
+  assert.equal(gg.order.find((x) => x.id === gob.id).hp.current, 2);
+  const chef = gg.order.find((x) => x.name === 'Chef caché');
+  await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'update', args: { id: chef.id, hidden: false } });
+  assert.ok((await remy.get(`${B()}/combat`)).body.current.order.some((x) => x.name === 'Chef caché'));
+  // tour complet : le round augmente
+  for (let i = 0; i < 4; i++) gg = (await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'next' })).body;
+  assert.equal(gg.round, 2);
+  assert.equal((await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'end' })).status, 403);
+  assert.equal((await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'end' })).status, 200);
+  assert.equal((await gm.get(`${B()}/combat`)).body.current, null);
+  assert.equal((await gm.post(`${B()}/combats/${c.id}/ops`, { action: 'next' })).status, 400);
+});
+
+test('combat lancé par un joueur (sans MJ) : il le pilote', async () => {
+  const { julien, remy } = P;
+  const c = (await julien.post(`${B()}/combats`, { combatants: [{ kind: 'pc', characterId: tobinId, init: 10 }, { name: 'Loup', init: 12, hp: 11 }] })).body;
+  assert.equal(c.canDrive, true);
+  assert.equal(c.order.find((x) => x.name === 'Loup').hp.current, 11);
+  assert.equal((await remy.post(`${B()}/combats/${c.id}/ops`, { action: 'end' })).status, 403);
+  assert.equal((await julien.post(`${B()}/combats/${c.id}/ops`, { action: 'end' })).status, 200);
+});
+
+// Petites images valides (signatures réelles)
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+async function upload(client, buf, fields = {}) {
+  const fd = new FormData();
+  fd.append('file', new Blob([buf]), 'portrait.png');
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const r = await fetch(`${srv.base}${B()}/assets`, { method: 'POST', body: fd, headers: { cookie: client.cookie, 'x-grimoire': '1' } });
+  return { status: r.status, body: await r.json() };
+}
+
+test('fichiers : signature vérifiée, visibilité, suppression', async () => {
+  const { julien, remy, gm, guest } = P;
+  assert.equal((await upload(julien, Buffer.from('<script>alert(1)</script>'))).status, 400, 'contenu non image refusé');
+  const priv = (await upload(julien, PNG)).body;
+  assert.equal(priv.mime, 'image/png');
+  const pub = (await upload(julien, PNG, { visibility: 'group' })).body;
+  const get = (c, a) => fetch(`${srv.base}${a.url}`, { headers: { cookie: c.cookie } });
+  assert.equal((await get(julien, priv)).status, 200);
+  assert.equal((await get(remy, priv)).status, 404);
+  assert.equal((await get(gm, priv)).status, 404);
+  const r = await get(guest, pub);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'image/png');
+  assert.match(r.headers.get('content-security-policy'), /sandbox/);
+  assert.equal((await upload(guest, PNG)).status, 403);
+  assert.equal((await remy.del(`${B()}/assets/${pub.id}`)).status, 403);
+  assert.equal((await julien.del(`${B()}/assets/${pub.id}`)).status, 200);
+  assert.equal((await get(guest, pub)).status, 404);
+});
+
+test('secrets : jamais renvoyés en clair, validation, portée', async () => {
+  const { julien, remy, gm } = P;
+  assert.equal((await julien.put('/api/me/secrets/anthropic', { value: 'pas-une-cle' })).status, 400);
+  const s = (await julien.put('/api/me/secrets/anthropic', { value: 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ1234' })).body;
+  assert.deepEqual(Object.keys(s).sort(), ['hint', 'kind', 'set', 'updatedAt']);
+  assert.equal(s.hint, '…1234');
+  const raw = srv.ctx.db.prepare("SELECT enc_value FROM secrets WHERE scope='user'").get().enc_value;
+  assert.ok(!raw.includes('ABCDEFGH'), 'chiffré en base');
+  assert.equal((await remy.get('/api/me/secrets')).body.anthropic.set, false);
+  assert.equal((await julien.get(`${B()}/secrets`)).status, 403, 'secrets de campagne : MJ seulement');
+  assert.equal((await gm.put(`${B()}/secrets/slack_webhook`, { value: 'https://exemple.com/hook' })).status, 400);
+  assert.equal((await gm.put(`${B()}/secrets/slack_webhook`, { value: 'https://hooks.slack.com/services/T000/B000/XXXX' })).status, 200);
+  assert.equal((await julien.get(`${B()}/slack`)).body.configured, true);
+});
+
+test('IA : clé requise, contexte limité aux droits du joueur, flux SSE', async () => {
+  const { julien, remy, guest, gm } = P;
+  // Rémy n'a pas de clé (ni la campagne, ni le serveur)
+  assert.equal((await remy.post(`${B()}/ai`, { mode: 'ask', input: 'Bonjour' })).status, 412);
+  const calls = [];
+  srv.ctx.aiFactory = () => ({
+    messages: {
+      create: async (p) => { calls.push(p); return { content: [{ type: 'text', text: p.system.includes('clean note') ? '{"title":"Propre","body":"Texte","newEntities":[]}' : 'Réponse' }], model: p.model, usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn' }; },
+      stream: (p) => { calls.push(p); const handlers = {}; return { on: (ev, fn) => { handlers[ev] = fn; }, finalMessage: async () => { handlers.text?.('Bon'); handlers.text?.('jour'); return { usage: {}, stop_reason: 'end_turn' }; }, controller: new AbortController() }; },
+    },
+  });
+  await remy.post(`${B()}/entries`, { type: 'note', title: 'Secret de Rémy', body: 'La baguette magique est cachée sous le four' });
+  await remy.post(`${B()}/entries`, { type: 'place', title: 'Boulangerie', body: 'La baguette du groupe vient d’ici', visibility: 'group' });
+  const r = await julien.post(`${B()}/ai`, { mode: 'memory', input: 'Où est la baguette ?' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.text, 'Réponse');
+  const sys = calls.at(-1).system;
+  assert.ok(sys.includes('Boulangerie'), 'le contexte contient la page commune');
+  assert.ok(!sys.includes('sous le four'), 'jamais la note privée d’un autre joueur');
+  assert.ok(sys.includes('Do not suggest in-character roleplay lines'), 'pas de répliques RP par défaut');
+  // modes : MJ seulement, invité limité
+  assert.equal((await julien.post(`${B()}/ai`, { mode: 'generator', input: 'Une taverne' })).status, 403);
+  assert.equal((await julien.post(`${B()}/ai`, { mode: 'inconnu', input: 'x' })).status, 400);
+  const cl = (await julien.post(`${B()}/ai`, { mode: 'cleanup', input: 'euh le forgeron ren il a dit que' })).body;
+  assert.equal(cl.json.title, 'Propre');
+  assert.equal(calls.at(-1).model, srv.ctx.config.aiModelFast);
+  // flux
+  const s = await fetch(`${srv.base}${B()}/ai?stream=1`, { method: 'POST', headers: { cookie: julien.cookie, 'x-grimoire': '1', 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'ask', input: 'Salut' }) });
+  const txt = await s.text();
+  assert.match(txt, /event: text/); assert.match(txt, /event: done/); assert.match(txt, /"text":"Bonjour"/);
+  // la clé de campagne (MJ) sert à tout le monde
+  await gm.put(`${B()}/secrets/anthropic`, { value: 'sk-ant-api03-CAMPAGNEKEY0000000000' });
+  assert.equal((await guest.post(`${B()}/ai`, { mode: 'rules', input: 'Sneak Attack ?' })).status, 200);
+  assert.equal((await guest.post(`${B()}/ai`, { mode: 'turn', input: 'Mon tour' })).status, 403);
+  assert.equal((await remy.get(`${B()}/ai`)).body.source, 'campaign');
+  delete srv.ctx.aiFactory;
+});
+
+test('exports : JSON, coffre Markdown (zip), ICS, livre de campagne', async () => {
+  const { julien, remy } = P;
+  const a = (await julien.post(`${B()}/entries`, { type: 'npc', title: 'Ren/le forgeron', body: 'Ami' })).body;
+  await julien.post(`${B()}/entries`, { type: 'note', title: 'Note', body: `Voir [[entry:${a.id}]]` });
+  await julien.post(`${B()}/entries`, { type: 'session', title: 'Session 2', visibility: 'group', data: { date: '2026-12-08', time: '20:00' } });
+  const j = (await julien.get(`${B()}/export?format=json`)).body;
+  assert.equal(j.app, 'Grimoire de la Guilde');
+  assert.ok(j.entries.every((e) => e.mine));
+  assert.ok(j.characters.some((c) => c.name === 'Tobin'));
+  const z = await fetch(`${srv.base}${B()}/export?format=md`, { headers: { cookie: julien.cookie } });
+  assert.equal(z.headers.get('content-type'), 'application/zip');
+  const buf = Buffer.from(await z.arrayBuffer());
+  assert.equal(buf.readUInt32LE(0), 0x04034b50);
+  const s = buf.toString('utf8');
+  assert.ok(s.includes('Grimoire/PNJ/Ren-le forgeron.md'), 'nom de fichier assaini');
+  assert.ok(s.includes('Voir [[Ren-le forgeron]]'), 'liens Obsidian');
+  // vérifie l'archive avec unzip si présent
+  const tmp = `${srv.dir}/x.zip`; fs.writeFileSync(tmp, buf);
+  const { spawnSync } = await import('node:child_process');
+  const u = spawnSync('unzip', ['-t', tmp]);
+  if (!u.error) assert.equal(u.status, 0, u.stdout.toString());
+  const ics = await (await fetch(`${srv.base}${B()}/export?format=ics`, { headers: { cookie: remy.cookie } })).text();
+  assert.match(ics, /BEGIN:VEVENT[\s\S]*SUMMARY:Session : Session 2/);
+  const book = (await remy.get(`${B()}/book`)).body;
+  assert.ok(book.sessions.some((x) => x.title === 'Session 2'));
+  assert.ok(!book.wiki.some((x) => x.title === 'Ren/le forgeron'), 'le livre ne contient que le public');
+});
+
+test('import Tobin HQ : aperçu, import privé, sans doublon au second passage', async () => {
+  const { julien, remy } = P;
+  const backup = JSON.parse(fs.readFileSync(new URL('../fixtures/tobinhq-backup.json', import.meta.url)));
+  assert.equal((await julien.post(`${B()}/import/tobinhq/preview`, { app: 'Autre' })).status, 400);
+  const pv = (await julien.post(`${B()}/import/tobinhq/preview`, backup)).body;
+  assert.equal(pv.character, 'Tobin « Lefty » Sinistrel');
+  assert.equal(pv.journal.npcs, 8);
+  const r = (await julien.post(`${B()}/import/tobinhq`, { backup })).body;
+  assert.ok(r.created > 40, `créés : ${r.created}`);
+  assert.ok(r.linked > 0);
+  assert.ok(r.character?.id);
+  const quests = (await julien.get(`${B()}/entries?type=quest&owner=me&limit=100`)).body.items;
+  assert.ok(quests.some((q) => q.title.startsWith('Retrouver la Left Sock')));
+  assert.ok(quests.every((q) => q.visibility === 'private'), 'tout arrive en privé');
+  assert.equal((await remy.get(`${B()}/entries?type=quest&limit=100`)).body.items.filter((q) => q.title.startsWith('Retrouver la Left Sock')).length, 0);
+  const reg = (await julien.get(`${B()}/entries?type=collection&owner=me`)).body.items.find((c) => c.title === 'Registre des chaussures gauches');
+  const regFull = (await julien.get(`${B()}/entries/${reg.id}`)).body;
+  assert.equal(regFull.children.length, 1);
+  assert.equal(regFull.children[0].data.odeur, 'Soufre');
+  const again = (await julien.post(`${B()}/import/tobinhq`, { backup })).body;
+  assert.equal(again.created, 0);
+  assert.ok(again.character.skipped);
+});
+
+test('Slack : confirmation obligatoire, envoi par webhook', async () => {
+  const { julien, guest } = P;
+  const sent = [];
+  srv.ctx.slackFetch = async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 200 }; };
+  assert.equal((await julien.post(`${B()}/slack`, { text: 'Résumé' })).status, 400, 'sans confirm: true');
+  assert.equal((await guest.post(`${B()}/slack`, { text: 'x', confirm: true })).status, 403);
+  assert.equal((await julien.post(`${B()}/slack`, { text: 'Résumé de session', confirm: true })).status, 200);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.text, 'Résumé de session');
+  srv.ctx.slackFetch = async () => ({ ok: false, status: 404 });
+  assert.equal((await julien.post(`${B()}/slack`, { text: 'x', confirm: true })).status, 502);
+  delete srv.ctx.slackFetch;
+});
