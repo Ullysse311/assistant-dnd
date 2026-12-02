@@ -247,9 +247,9 @@ def t_espace_fiche(b):
         assert p.get_attribute('[data-a="f-insp"]', 'aria-pressed') == 'true'
         p.click('[data-a="f-res-add"] >> nth=0'); sheet_open(p)
         p.fill('dialog.sheet[open] #f-name', 'Chance'); p.fill('dialog.sheet[open] #f-max', '3'); p.click('dialog.sheet[open] [data-ok]'); settle(p, 900)
-        assert p.locator('.esp-res .esp-pip-b.on').count() == 3
+        p.wait_for_function("document.querySelectorAll('.esp-res .esp-pip-b.on').length === 3", timeout=10000)
         p.click('.esp-res .esp-pip-b.on >> nth=0'); settle(p, 800)
-        assert p.locator('.esp-res .esp-pip-b.on').count() == 2
+        p.wait_for_function("document.querySelectorAll('.esp-res .esp-pip-b.on').length === 2", timeout=10000)
         shot(p, 'espace_fiche_light_390', full_page=True)
         no_overflow(p, 'fiche légère 390')
         # photo de la fiche papier : envoi (POST …/assets), bouton flottant, plein écran

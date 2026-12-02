@@ -18,6 +18,10 @@ def t_real(b):
     p.wait_for_selector('.view-dashboard', timeout=10000)
     settle(p, 600)
     assert 'Mages de Toulouse' in p.inner_text('#top'), p.inner_text('#top')
+    # d'autres scénarios ont pu composer le tableau de bord de julien : on repart d'un tableau vierge
+    if p.locator('.tpl[data-id="complet"]').count() == 0:
+        p.evaluate("""async () => { const cid = location.hash.split('/')[2]; await fetch(`/api/campaigns/${cid}/prefs`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-grimoire': '1' }, body: JSON.stringify({ dashboard: null }) }); localStorage.clear(); }""")
+        p.reload(); p.wait_for_selector('body.ready'); p.wait_for_selector('.view-dashboard', timeout=10000); settle(p, 800)
     p.click('.tpl[data-id="complet"]'); settle(p, 1500)
     assert p.locator('.wd-err').count() == 0, p.inner_text('#view')
     assert p.locator('.wd[data-w-type="perso"] .hp-n').count() == 1, p.inner_text('.wd[data-w-type="perso"]')

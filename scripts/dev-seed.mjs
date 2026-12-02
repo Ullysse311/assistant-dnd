@@ -39,11 +39,6 @@ const A = (u) => actorFor(ctx, u, cid);
 // Tobin et son journal (import Tobin HQ)
 const backup = JSON.parse(fs.readFileSync(new URL('../test/fixtures/tobinhq-backup.json', import.meta.url)));
 const imp = await importer.importTobin(ctx, A(julien), backup);
-// Julien publie ce qui est public
-for (const e of entries.list(ctx, A(julien), { owner: 'me', limit: 500, type: 'npc,place,quest,creature' }).items) {
-  if (e.data?.personal) continue;
-  entries.setVisibility(ctx, A(julien), e.id, 'group');
-}
 
 // Personnages des autres
 const R = await characters.loadRules().catch(() => null);
@@ -53,6 +48,12 @@ await characters.create(ctx, A(sarah), { name: 'Saz', sheet: sheet({ name: 'Saz'
 
 // Base commune
 const npc = entries.create(ctx, A(remy), { type: 'npc', title: 'Lionel Windwalker', body: 'Moine, chef de la Storm Fist Heroes Guild, basée à Beregost. Distribue les contrats.', visibility: 'group', data: { attitude: 'amical', tags: ['guilde'] } });
+// Julien publie ce qui est public ; une fiche qui existe déjà (Lionel, publié par Rémy) devient un témoignage signé
+for (const e of entries.list(ctx, A(julien), { owner: 'me', limit: 500, type: 'npc,place,quest,creature' }).items) {
+  if (e.data?.personal) continue;
+  if (e.title === npc.title) { entries.update(ctx, A(julien), e.id, { type: 'note', parentId: npc.id, data: { ...e.data, testimony: true } }); entries.setVisibility(ctx, A(julien), e.id, 'group'); continue; }
+  entries.setVisibility(ctx, A(julien), e.id, 'group');
+}
 entries.create(ctx, A(remy), { type: 'rumor', title: 'Bluegon serait un dragon bleu', body: 'Écailleux, bleu, riche… on se comprend.', visibility: 'group', data: { status: 'open' } });
 entries.create(ctx, A(sarah), { type: 'quote', title: 'They had a bowl of mush, they’re fine', body: 'They had a bowl of mush, they’re fine.', visibility: 'group', data: { author: 'Saz' } });
 entries.create(ctx, A(noah), { type: 'handout', title: 'Lettre scellée trouvée sur le corbeau', body: 'À remettre à B. — le métal partira par Nashkel à la nouvelle lune.', visibility: 'gm', data: {} });
