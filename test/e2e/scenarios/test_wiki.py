@@ -292,6 +292,10 @@ def t_loot(b):
         if box.count():
             box.set_checked(u in ('julien', 'remy'))
     settle(p, 300)
+    try:
+        p.wait_for_function("(document.querySelector('dialog.wk-lootsheet[open] .wk-lootprev')?.innerText || '').includes('200 po')", timeout=8000)
+    except Exception:
+        pass
     prev = p.inner_text('dialog.wk-lootsheet[open] .wk-lootprev')
     assert '200 po' in prev and '20 po' in prev and '90 po' in prev, prev
     shot(p, 'wiki_loot_form_1366')

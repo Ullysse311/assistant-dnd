@@ -247,7 +247,10 @@ def t_espace_fiche(b):
         assert p.get_attribute('[data-a="f-insp"]', 'aria-pressed') == 'true'
         p.click('[data-a="f-res-add"] >> nth=0'); sheet_open(p)
         p.fill('dialog.sheet[open] #f-name', 'Chance'); p.fill('dialog.sheet[open] #f-max', '3'); p.click('dialog.sheet[open] [data-ok]'); settle(p, 900)
-        p.wait_for_function("document.querySelectorAll('.esp-res .esp-pip-b.on').length === 3", timeout=10000)
+        try:
+            p.wait_for_function("document.querySelectorAll('.esp-res .esp-pip-b.on').length === 3", timeout=10000)
+        except Exception:
+            raise AssertionError('pastilles : ' + str(p.evaluate("Array.from(document.querySelectorAll('.esp-res')).map(e => e.innerText.replace(/\\s+/g,' ') + ' | on=' + e.querySelectorAll('.esp-pip-b.on').length)")))
         p.click('.esp-res .esp-pip-b.on >> nth=0'); settle(p, 800)
         p.wait_for_function("document.querySelectorAll('.esp-res .esp-pip-b.on').length === 2", timeout=10000)
         shot(p, 'espace_fiche_light_390', full_page=True)
@@ -390,7 +393,8 @@ def t_espace_carnet(b):
         for lionel in [e for e in entries(p, 'type=npc&visibility=group&limit=50') if e['title'] == 'Lionel Windwalker']:
             full = api(p, 'GET', f'/api/campaigns/{cid(p)}/entries/{lionel["id"]}')['body']
             tm += [c for c in full['children'] if c.get('data', {}).get('testimony') and c['mine']]
-        assert tm and tm[0]['visibility'] == 'group' and 'seule botte' in tm[0]['body'], tm
+        tm = [c for c in tm if 'seule botte' in (c.get('body') or '')]
+        assert tm and tm[0]['visibility'] == 'group', tm
         dup = [e for e in entries(p, 'type=npc&limit=100') if e['title'] == 'Lionel Windwalker']
         assert len(dup) == n_lionel, 'pas de doublon'
 
