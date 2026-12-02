@@ -14,7 +14,7 @@ export function listActivity(ctx, actor, { limit = 50, before } = {}) {
   const rows = ctx.db.prepare(`
     SELECT a.id, a.verb, a.created_at AS createdAt, a.actor_id AS actorId, u.display_name AS actorName,
            e.id AS entryId, e.type AS entryType, e.title AS entryTitle, e.visibility AS entryVisibility,
-           c.id AS characterId, c.name AS characterName, a.detail
+           c.id AS characterId, c.name AS characterName, c.owner_id AS charOwner, c.share_group AS charShareGroup, c.share_gm AS charShareGm, a.detail
     FROM activity a
     LEFT JOIN users u ON u.id = a.actor_id
     LEFT JOIN entries e ON e.id = a.entry_id
@@ -26,5 +26,13 @@ export function listActivity(ctx, actor, { limit = 50, before } = {}) {
         OR (a.entry_id IS NULL AND a.character_id IS NULL)
       )
     ORDER BY a.id DESC LIMIT ${n}`).all(p);
-  return rows.map((r) => ({ ...r, detail: r.detail ? JSON.parse(r.detail) : null }));
+  return rows.map(({ charOwner, charShareGroup, charShareGm, ...r }) => {
+    let detail = r.detail ? JSON.parse(r.detail) : null;
+    // le détail d'une action de personnage (« PV 23 → 18 ») n'est montré qu'à qui voit la fiche complète
+    if (r.characterId && !r.entryId && charOwner !== actor.userId) {
+      const level = actor.isGm ? charShareGm : charShareGroup;
+      if (level !== 'full') detail = r.verb === 'character_action' ? null : detail && detail.status ? { status: detail.status } : null;
+    }
+    return { ...r, detail };
+  });
 }

@@ -103,7 +103,7 @@ export function updateMeta(ctx, actor, id, input) {
 export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0) {
   const R = await loadRules();
   const row = rowOf(ctx, id); mustOwn(actor, row);
-  if (!R.ACTIONS || !Object.prototype.hasOwnProperty.call(R.ACTIONS, action)) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
+  if (!(R.isAction ? R.isAction(action) : R.ACTIONS && Object.prototype.hasOwnProperty.call(R.ACTIONS, action))) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
   let res;
   try { res = R.apply(parseJson(row.sheet), action, args || {}); } catch (e) {
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');

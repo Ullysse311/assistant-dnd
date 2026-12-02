@@ -35,7 +35,8 @@ server/
   services/           logique métier réutilisée par l'API REST, le MCP et l'IA
                       (entries, characters, campaigns, sessions, loot, combat, dice, srd, search…)
   routes/*.js         chaque fichier exporte `export default function (router, ctx) {}` ; chargés automatiquement
-  mcp/                oauth.js (serveur d'autorisation), tools.js (outils MCP), server.js (transport)
+  mcp/                index.js (mountMcp, transport /mcp), oauth.js (serveur d'autorisation), tools.js (outils et prompts MCP), pages.js (connexion, consentement)
+                      + routes/connector.js (GET/DELETE /api/me/connector) et db/migrations/002_oauth.sql
 shared/
   rules/              moteur de règles D&D 2024 (pur, sans DOM ni Node) utilisé par le client ET le serveur
   i18n-terms.js       termes EN/FR de jeu partagés
@@ -67,6 +68,9 @@ docs/                 ARCHITECTURE.md, GUIDE_DEPLOIEMENT.md, CONNECTEUR_CLAUDE.m
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | générés au premier démarrage | notifications push |
 | `TRUST_PROXY` | 1 | derrière Caddy |
 | `LOG_LEVEL` | info | |
+| `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth supplémentaires (séparées par des virgules) |
+| `MAX_UPLOAD_MB` | 8 | taille maximale d'un fichier envoyé |
+| `SESSION_DAYS` | 60 | durée d'une session de connexion |
 
 ## Modèle de données (SQLite)
 
@@ -78,7 +82,7 @@ Identifiants : chaînes aléatoires de 12 caractères (`newId()`), dates en ISO 
 - `campaigns(id, name, settings JSON, created_at)` ; `memberships(campaign_id, user_id, role ∈ gm|player|guest, joined_at, prefs JSON)`
 - `characters(id, campaign_id, owner_id, name, sheet JSON, status ∈ active|retired|dead, share_group ∈ full|status|name, share_gm ∈ full|status, theme, version, created_at, updated_at)` + `character_revisions(id, character_id, sheet JSON, label, actor_id, created_at)`
 - `entries(id, campaign_id, owner_id, type, title, body, data JSON, visibility ∈ private|gm|group|custom, collab 0|1, parent_id, session_id, character_id, pinned, version, created_at, updated_at, revealed_at, deleted_at)`
-  - types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation`
+  - types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter` (conventions de `data` : `docs/API.md`)
   - `entry_acl(entry_id, user_id)` pour `custom` ; `entry_links(from_id, to_id, kind)` ; `entry_revisions(id, entry_id, editor_id, title, body, data, created_at)` ; `comments(id, entry_id, author_id, body, created_at, deleted_at)` ; `votes(entry_id, user_id, value)`
 - `dice_rolls(id, campaign_id, user_id, character_id, label, expr, result JSON, visibility, created_at)`
 - `combats(id, campaign_id, state JSON, status ∈ active|ended, version, created_by, created_at, updated_at)`

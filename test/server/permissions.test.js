@@ -174,3 +174,19 @@ test('le temps réel n’envoie un événement qu’aux lecteurs autorisés', as
   assert.ok(all.includes(pub.id), 'reçoit l’entrée publique');
   assert.ok(!all.includes(priv.id), 'ne reçoit pas l’entrée privée');
 });
+
+test('activité : le détail d’une action de personnage suit le partage de la fiche', async () => {
+  const { julien, remy, gm, cid } = P;
+  const C = `/api/campaigns/${cid}/characters`;
+  const t = (await julien.post(C, { name: 'Lefty', options: { name: 'Lefty' }, shareGroup: 'status', shareGm: 'full' })).body;
+  const hpMax = t.sheet?.hp?.max ?? 0;
+  await julien.put(`${C}/${t.id}/sheet`, { sheet: { ...t.sheet, hp: { current: 20, max: Math.max(20, hpMax), temp: 0 } } });
+  const r = await julien.post(`${C}/${t.id}/actions`, { action: 'damage', args: { amount: 3 } });
+  assert.equal(r.status, 200, r.text);
+  const mine = (await julien.get(`/api/campaigns/${cid}/activity`)).body.items.find((a) => a.characterId === t.id && a.verb === 'character_action');
+  assert.ok(mine.detail, 'le joueur voit son détail');
+  const other = (await remy.get(`/api/campaigns/${cid}/activity`)).body.items.find((a) => a.characterId === t.id && a.verb === 'character_action');
+  assert.equal(other.detail, null, 'partage « état » : pas de PV chiffrés dans le fil');
+  const asGm = (await gm.get(`/api/campaigns/${cid}/activity`)).body.items.find((a) => a.characterId === t.id && a.verb === 'character_action');
+  assert.ok(asGm.detail, 'le MJ (partage complet) voit le détail');
+});

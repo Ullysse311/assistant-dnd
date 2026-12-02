@@ -38,6 +38,8 @@ export default function (router, ctx) {
     users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);
     // déconnecte les autres appareils
     ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(req.user.id);
+    // et les accès accordés à Claude (le connecteur devra se reconnecter)
+    ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(new Date().toISOString(), req.user.id);
     setSessionCookie(ctx, res, createSession(ctx, req.user.id, req.get('user-agent')));
     res.json({ ok: true });
   });

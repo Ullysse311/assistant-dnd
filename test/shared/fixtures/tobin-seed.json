@@ -1,0 +1,389 @@
+{
+ "etat": {
+  "v": 1,
+  "niveau": 4,
+  "pv": {
+   "actuels": 35,
+   "max": 35,
+   "temp": 0
+  },
+  "dv": {
+   "total": 4,
+   "depenses": 0,
+   "de": "d8",
+   "bonus": 3
+  },
+  "insp": false,
+  "mort": {
+   "succes": 0,
+   "echecs": 0
+  },
+  "conditions": [],
+  "epuisement": 0,
+  "argent": {
+   "pc": 0,
+   "pa": 0,
+   "pe": 0,
+   "po": 18,
+   "pp": 0
+  },
+  "bottes": {
+   "Shortsword": "Vex",
+   "Dagger": "Nick"
+  },
+  "harmonisation": [],
+  "session": {
+   "numero": null,
+   "date": null,
+   "active": false,
+   "id": null
+  },
+  "combat": {
+   "actif": false,
+   "round": 0,
+   "tour": {},
+   "tirees": 0,
+   "debut": null,
+   "journal": [],
+   "stats": {}
+  },
+  "effets": []
+ },
+ "fiche": {
+  "v": 1,
+  "nom": "Tobin « Lefty » Sinistrel",
+  "joueur": "Julien",
+  "espece": "Halfling",
+  "classe": "Rogue",
+  "sousclasse": "Thief",
+  "historique": "Criminal",
+  "alignement": "Lawful Neutral",
+  "taille": "Small",
+  "carac": {
+   "str": 8,
+   "dex": 18,
+   "con": 16,
+   "int": 12,
+   "wis": 13,
+   "cha": 10
+  },
+  "sauvegardes": [
+   "dex",
+   "int"
+  ],
+  "competences": {
+   "acrobatics": 1,
+   "sleight": 1,
+   "insight": 1,
+   "investigation": 1,
+   "stealth": 2,
+   "perception": 2
+  },
+  "outils": [
+   {
+    "id": "thieves",
+    "en": "Thieves' Tools",
+    "fr": "Outils de voleur",
+    "ab": "dex",
+    "prof": 1,
+    "note": "avec avantage (Sleight of Hand maîtrisé) · serrure ou piège DD 15"
+   },
+   {
+    "id": "cobbler",
+    "en": "Cobbler's Tools",
+    "fr": "Outils de cordonnier",
+    "ab": "dex",
+    "prof": 1,
+    "note": "à confirmer par Noah"
+   }
+  ],
+  "armure": {
+   "nom": "Studded Leather Armor",
+   "base": 12,
+   "dex": true,
+   "bouclier": 0
+  },
+  "vitesse": 30,
+  "escalade": 30,
+  "dons": [
+   "Alert"
+  ],
+  "vision": "",
+  "langues": [
+   "Common",
+   "Halfling",
+   "Dwarvish",
+   "Orc",
+   "Thieves' Cant"
+  ],
+  "armes": [
+   {
+    "id": "shortsword",
+    "en": "Shortsword",
+    "fr": "Épée courte",
+    "de": "1d6",
+    "mod": true,
+    "type": "Piercing",
+    "props": "Finesse, Light",
+    "botte": "Vex",
+    "portee": ""
+   },
+   {
+    "id": "dagger-nick",
+    "en": "Dagger (Nick)",
+    "fr": "Dague (2e attaque)",
+    "de": "1d4",
+    "mod": false,
+    "type": "Piercing",
+    "props": "Finesse, Light, Thrown",
+    "botte": "Nick",
+    "portee": "",
+    "note": "Dans la même action Attack, sans le modificateur."
+   },
+   {
+    "id": "dagger-thrown",
+    "en": "Dagger (thrown)",
+    "fr": "Dague lancée",
+    "de": "1d4",
+    "mod": true,
+    "type": "Piercing",
+    "props": "Finesse, Light, Thrown",
+    "botte": "Nick",
+    "portee": "20/60"
+   },
+   {
+    "id": "shortbow",
+    "en": "Shortbow",
+    "fr": "Arc court",
+    "de": "1d6",
+    "mod": true,
+    "type": "Piercing",
+    "props": "Ammunition, Two-Handed",
+    "botte": "",
+    "portee": "80/320",
+    "munition": "Flèches"
+   }
+  ],
+  "pvMethode": "fixe",
+  "notes": ""
+ },
+ "inventaire": {
+  "items": [
+   {
+    "id": "o001seed",
+    "nom": "Épée courte",
+    "en": "Shortsword",
+    "qte": 1,
+    "cat": "arme",
+    "note": "+6 · 1d6+4 perforant · Finesse, Light · Vex",
+    "valeur": 10
+   },
+   {
+    "id": "o002seed",
+    "nom": "Dague",
+    "en": "Dagger",
+    "qte": 2,
+    "cat": "arme",
+    "note": "+6 · 1d4+4 (1d4 en 2e attaque Nick) · lancer 20/60 ft · Nick",
+    "valeur": 2
+   },
+   {
+    "id": "o003seed",
+    "nom": "Arc court",
+    "en": "Shortbow",
+    "qte": 1,
+    "cat": "arme",
+    "note": "+6 · 1d6+4 perforant · 80/320 ft · à deux mains",
+    "valeur": 25
+   },
+   {
+    "id": "o004seed",
+    "nom": "Flèches",
+    "en": "Arrows",
+    "qte": 20,
+    "cat": "munition",
+    "note": "après un combat, on récupère la moitié des flèches tirées",
+    "suivi": true
+   },
+   {
+    "id": "o005seed",
+    "nom": "Carquois",
+    "en": "Quiver",
+    "qte": 1,
+    "cat": "munition",
+    "note": ""
+   },
+   {
+    "id": "o006seed",
+    "nom": "Armure de cuir clouté",
+    "en": "Studded Leather Armor",
+    "qte": 1,
+    "cat": "armure",
+    "note": "portée · CA 12 + Dex"
+   },
+   {
+    "id": "o007seed",
+    "nom": "Armure de cuir (rechange)",
+    "en": "Leather Armor",
+    "qte": 1,
+    "cat": "tresor",
+    "note": "à revendre (vaut 10 po neuve ; revente habituelle 5 po)",
+    "valeur": 10
+   },
+   {
+    "id": "o008seed",
+    "nom": "Outils de voleur",
+    "en": "Thieves' Tools",
+    "qte": 1,
+    "cat": "outil",
+    "note": "+6 avec avantage · serrure/piège DD 15",
+    "valeur": 25
+   },
+   {
+    "id": "o009seed",
+    "nom": "Outils de cordonnier",
+    "en": "Cobbler's Tools",
+    "qte": 1,
+    "cat": "outil",
+    "note": "à la place du doublon d'outils de voleur (à confirmer par Noah)"
+   },
+   {
+    "id": "o00aseed",
+    "nom": "Trousse de soins",
+    "en": "Healer's Kit",
+    "qte": 10,
+    "cat": "consommable",
+    "note": "1 utilisation = stabiliser une créature à 0 PV (action Utilize, ou action bonus avec Fast Hands)",
+    "suivi": true,
+    "valeur": 5
+   },
+   {
+    "id": "o00bseed",
+    "nom": "Sac à dos",
+    "en": "Backpack",
+    "qte": 1,
+    "cat": "equipement",
+    "note": ""
+   },
+   {
+    "id": "o00cseed",
+    "nom": "Billes",
+    "en": "Ball Bearings",
+    "qte": 1,
+    "cat": "consommable",
+    "note": "sac : couvre un carré de 10 ft, jet de Dex DD 10 ou À terre (Prone)"
+   },
+   {
+    "id": "o00dseed",
+    "nom": "Clochette",
+    "en": "Bell",
+    "qte": 1,
+    "cat": "equipement",
+    "note": ""
+   },
+   {
+    "id": "o00eseed",
+    "nom": "Bougies",
+    "en": "Candles",
+    "qte": 10,
+    "cat": "consommable",
+    "note": "1 h de lumière chacune",
+    "suivi": true
+   },
+   {
+    "id": "o00fseed",
+    "nom": "Pied-de-biche",
+    "en": "Crowbar",
+    "qte": 1,
+    "cat": "equipement",
+    "note": "avantage aux tests de Force pour forcer",
+    "valeur": 2
+   },
+   {
+    "id": "o00gseed",
+    "nom": "Lanterne à capote",
+    "en": "Hooded Lantern",
+    "qte": 1,
+    "cat": "equipement",
+    "note": "brûle 6 h par flasque d'huile",
+    "valeur": 5
+   },
+   {
+    "id": "o00hseed",
+    "nom": "Flasques d'huile",
+    "en": "Oil flasks",
+    "qte": 7,
+    "cat": "consommable",
+    "note": "carburant de lanterne ou projectile enflammé",
+    "suivi": true
+   },
+   {
+    "id": "o00iseed",
+    "nom": "Rations (jours)",
+    "en": "Rations",
+    "qte": 5,
+    "cat": "consommable",
+    "note": "",
+    "suivi": true
+   },
+   {
+    "id": "o00jseed",
+    "nom": "Corde",
+    "en": "Rope",
+    "qte": 1,
+    "cat": "equipement",
+    "note": "50 ft",
+    "valeur": 1
+   },
+   {
+    "id": "o00kseed",
+    "nom": "Boîte à amadou",
+    "en": "Tinderbox",
+    "qte": 1,
+    "cat": "equipement",
+    "note": ""
+   },
+   {
+    "id": "o00lseed",
+    "nom": "Outre",
+    "en": "Waterskin",
+    "qte": 1,
+    "cat": "equipement",
+    "note": ""
+   },
+   {
+    "id": "o00mseed",
+    "nom": "Belle botte gauche",
+    "en": "Fine left boot",
+    "qte": 1,
+    "cat": "personnel",
+    "note": "portée, impeccable, cirée · pied droit nu"
+   },
+   {
+    "id": "o00nseed",
+    "nom": "Bourse de chaussettes gauches",
+    "en": "Pouch of left socks",
+    "qte": 1,
+    "cat": "personnel",
+    "note": ""
+   },
+   {
+    "id": "o00oseed",
+    "nom": "Le Registre des Chaussures et Chaussettes Gauches",
+    "en": "The Ledger of Left Shoes and Socks",
+    "qte": 1,
+    "cat": "personnel",
+    "note": "relu chaque soir"
+   },
+   {
+    "id": "o00pseed",
+    "nom": "Lingots de platine",
+    "en": "Platinum bars",
+    "qte": 4,
+    "cat": "tresor",
+    "note": "200 po chacun (800 po au total), trouvés sur le corbeau ; à partager (HAAG) et dîme de 10 %",
+    "valeur": 200
+   }
+  ]
+ }
+}

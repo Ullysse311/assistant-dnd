@@ -37,6 +37,7 @@ export function loadConfig(env = process.env) {
     logLevel: env.LOG_LEVEL || 'info',
     maxUploadMb: Number(env.MAX_UPLOAD_MB || 8),
     sessionDays: Number(env.SESSION_DAYS || 60),
+    extraRedirectUris: String(env.OAUTH_EXTRA_REDIRECT_URIS || '').split(',').map((x) => x.trim()).filter(Boolean),
     root: ROOT,
     webDir: path.join(ROOT, 'web'),
     srdDir: env.SRD_DIR || path.join(ROOT, 'web', 'data'),
