@@ -95,6 +95,8 @@ export function md(text, o = {}) {
       if (!text) { let real = ''; try { real = o.titleOf ? String(o.titleOf(id) || '') : ''; } catch (e) { real = ''; } text = real ? esc(real.slice(0, 200)) : ''; }
       return o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${text || esc(o.linkLabel || '↗')}</a>` : text;
     })
+    // [[Nom]] sans fiche correspondante (le serveur n'a pas pu le lier) : le nom seul, souligné en pointillés
+    .replace(/\[\[([^[\]\n|:]{1,120})\]\]/g, '<span class="elink missing">$1</span>')
     .replace(/\[([^\]\n]{1,300})\]\(((?:https?:\/\/|#\/)[^\s)]{1,2000})\)/g, (m, label, url) => `<a href="${url}"${url[0] === '#' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`);
   const flush = () => { if (list) { out.push(`<${kind}>${list.join('')}</${kind}>`); list = null; } };
   for (const raw of lines) {

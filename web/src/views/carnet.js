@@ -245,14 +245,17 @@ async function publishPassage(ctx, e) {
   const paras = paragraphs(e.body || '');
   const choices = [...(sel ? [sel] : []), ...paras];
   if (!choices.length) return;
+  // présélection : la sélection, sinon le premier vrai paragraphe (pas un titre ni une ligne de quelques mots)
+  const isHeading = (p) => /^#{1,6}\s/.test(p) || (!/[.!?:…]$/.test(p.trim()) && p.trim().split(/\s+/).length <= 8 && !p.includes('\n'));
+  const pre = sel ? 0 : Math.max(0, choices.findIndex((p) => !isHeading(p)));
   const TYPES = [['note', ctx.t('espace.type.note')], ['npc', ctx.t('espace.type.npc')], ['place', ctx.t('espace.type.place')], ['clue', ctx.t('espace.type.clue')], ['rumor', ctx.t('espace.type.rumor')]];
   const v = await new Promise((resolve) => {
     const s = ctx.sheet({
       title: `${ctx.icon('send')} ${ctx.th('espace.passage.title')}`, wide: true,
       body: `<p class="muted">${ctx.th('espace.passage.intro')}</p>
-        <fieldset class="field"><legend>${ctx.th('espace.passage.which')}</legend><div class="stack tight esp-passages">${choices.map((p, i) => `<label class="esp-passage"><input type="radio" name="pp" value="${i}"${i === 0 ? ' checked' : ''}><span>${i === 0 && sel ? `<small class="pill line">${ctx.th('espace.passage.selection')}</small>` : ''}<span class="prose">${ctx.md(p)}</span></span></label>`).join('')}</div></fieldset>
+        <fieldset class="field"><legend>${ctx.th('espace.passage.which')}</legend><div class="stack tight esp-passages">${choices.map((p, i) => `<label class="esp-passage"><input type="radio" name="pp" value="${i}"${i === pre ? ' checked' : ''}><span>${i === 0 && sel ? `<small class="pill line">${ctx.th('espace.passage.selection')}</small>` : ''}<span class="prose">${ctx.md(p)}</span></span></label>`).join('')}</div></fieldset>
         <div class="form">
-          <div class="field full"><label for="pp-title">${ctx.th('espace.passage.titleLabel')}</label><input id="pp-title" name="title" type="text" maxlength="200" value="${ctx.esc(noteTitle(choices[0]))}"></div>
+          <div class="field full"><label for="pp-title">${ctx.th('espace.passage.titleLabel')}</label><input id="pp-title" name="title" type="text" maxlength="200" value="${ctx.esc(noteTitle(choices[pre]))}"></div>
           <fieldset class="field"><legend>${ctx.th('espace.passage.type')}</legend><select name="type" aria-label="${ctx.th('espace.passage.type')}">${TYPES.map(([id, l]) => `<option value="${id}">${ctx.esc(l)}</option>`).join('')}</select></fieldset>
           <fieldset class="field"><legend>${ctx.th('espace.passage.to')}</legend><span class="seg">${['group', 'gm'].map((x, i) => `<label><input type="radio" name="pvis" value="${x}"${i === 0 ? ' checked' : ''}><span>${ctx.esc(visLabel(x))}</span></label>`).join('')}</span></fieldset>
         </div>`,

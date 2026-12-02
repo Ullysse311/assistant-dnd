@@ -210,6 +210,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .list > li > .pill, .list > li > .btn, .list > li > .iconbtn { flex: none; }
 .list > li > .li-link { flex: 1 1 auto; }
 a.elink { white-space: nowrap; }
+.elink.missing { text-decoration: underline dotted; text-underline-offset: 3px; }
 .list .s { font-size: .88rem; color: var(--muted); }
 .list a.li-link { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 44px; justify-content: center; }
 .list a.li-link:hover .t { text-decoration: underline; }

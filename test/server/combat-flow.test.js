@@ -67,3 +67,9 @@ test('résumé publié au groupe : ni monstre resté caché, ni secret du meneur
   const byRemy = (await remy.get(`${B()}/sessions/${s.id}/digest?audience=group`)).body;
   assert.ok(byRemy.damage.some((d) => d.name === 'Saz' && d.taken === 8));
 });
+
+test('un invité ne lance pas de dés dans l’historique de la table (il n’écrit jamais)', async () => {
+  const r = await P.guest.post(`${B()}/dice`, { expr: '1d20', visibility: 'group' });
+  assert.equal(r.status, 403);
+  assert.equal((await P.julien.post(`${B()}/dice`, { expr: '1d20', visibility: 'group' })).status, 201);
+});
