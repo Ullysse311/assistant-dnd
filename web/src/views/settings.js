@@ -32,6 +32,17 @@ const SECTIONS = [
 ];
 const visibleSections = (ctx) => SECTIONS.filter((s) => !s.when || s.when(ctx));
 
+/** Fuseaux horaires proposés pour la campagne (rappels d'expédition, export agenda) : ceux du navigateur. */
+let ZONES = null;
+function timeZones(current) {
+  if (!ZONES) {
+    let all = [];
+    try { all = Intl.supportedValuesOf('timeZone'); } catch { /* navigateur ancien */ }
+    ZONES = [...new Set(['Europe/Paris', ...all])].filter((z) => /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2}$/.test(z)).map((z) => [z, z.replace(/_/g, ' ')]);
+  }
+  return current && !ZONES.some(([z]) => z === current) ? [[current, current], ...ZONES] : ZONES;
+}
+
 // ------------------------------------------------------------ aides d'affichage
 const seg = (ctx, key, options, value, labelKey) => `<span class="seg" role="radiogroup" aria-label="${ctx.th(labelKey)}">${options.map(([v, l]) => `<label><input type="radio" name="${key}" value="${v}" data-a="set-pref" data-k="${key}"${v === value ? ' checked' : ''}><span>${ctx.th(l)}</span></label>`).join('')}</span>`;
 const radios = (ctx, name, options, value, label, action = '', cls = '') => `<span class="seg${cls ? ' ' + cls : ''}" role="radiogroup" aria-label="${ctx.esc(label)}">${options.map(([v, l]) => `<label><input type="radio" name="${name}" value="${ctx.esc(v)}"${action ? ` data-a="${action}"` : ''}${String(v) === String(value) ? ' checked' : ''}><span>${ctx.esc(l)}</span></label>`).join('')}</span>`;
@@ -381,6 +392,7 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'campGuild', label: t('outils.camp.guild'), value: st.guildName || '', maxlength: 60 })}
       <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'campLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], st.lang === 'fr' ? 'fr' : 'en', t('outils.camp.lang'))}<span class="hint">${th('outils.camp.langHint')}</span></fieldset>
       ${fieldHtml({ id: 'campTithe', label: t('outils.camp.tithe'), type: 'number', min: 0, max: 50, step: 1, value: titheP, hint: t('outils.camp.titheHint') })}
+      ${fieldHtml({ id: 'campTz', label: t('sante.tz'), type: 'select', value: st.timezone || 'Europe/Paris', options: timeZones(st.timezone), hint: t('sante.tzHint') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button></div></form>
     ${sub(th('outils.camp.members'), `<p class="hint">${th('outils.camp.membersHint')}</p>${members}`, 'k-members')}
     ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
@@ -730,7 +742,8 @@ export default {
       const name = String(v.campName || '').trim();
       if (!name) { ctx.toast(ctx.t('ui.required', { label: ctx.t('outils.camp.name') }), { type: 'warn' }); return; }
       const tithe = Math.min(50, Math.max(0, Number(v.campTithe) || 0)) / 100;
-      const res = await ctx.api.patch(ctx.path(''), { name, settings: { lang: v.campLang === 'fr' ? 'fr' : 'en', tithe, guildName: String(v.campGuild || '').trim() } }, { queue: false });
+      const timezone = timeZones().some(([z]) => z === v.campTz) ? v.campTz : 'Europe/Paris';
+      const res = await ctx.api.patch(ctx.path(''), { name, settings: { lang: v.campLang === 'fr' ? 'fr' : 'en', tithe, guildName: String(v.campGuild || '').trim(), timezone } }, { queue: false });
       ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
       ctx.store.invalidate('/api/campaigns', { exact: true });
       ctx.toast(ctx.t('ui.saved'), { type: 'ok' });

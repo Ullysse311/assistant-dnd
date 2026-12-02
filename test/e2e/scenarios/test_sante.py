@@ -56,3 +56,21 @@ def t_sante(b):
     p3.evaluate("window.__GDG.api.patch('/api/me', {lang:'fr'})"); settle(p3, 300)
     ctx3.close()
     ctx.close()
+
+
+@test('fuseau horaire de la campagne : le MJ (noah) le choisit, il est enregistré', real=True)
+def t_fuseau(b):
+    ctx, p = new_page(b, w=1366, h=900, real=True)
+    login(p, 'noah')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    go(p, f'#/c/{cid}/settings/campagne'); settle(p, 600)
+    p.wait_for_selector('#f-campTz', timeout=8000)
+    assert p.eval_on_selector('#f-campTz', 'e => e.value') == 'Europe/Paris'
+    assert p.eval_on_selector('#f-campTz', 'e => e.options.length') > 50
+    p.select_option('#f-campTz', 'America/Toronto')
+    p.click('form[data-form="ou-camp"] button[type="submit"]'); settle(p, 800)
+    tz = p.evaluate(f"window.__GDG.api.get('/api/campaigns/{cid}').then(c => c.settings.timezone)")
+    assert tz == 'America/Toronto', tz
+    p.select_option('#f-campTz', 'Europe/Paris')
+    p.click('form[data-form="ou-camp"] button[type="submit"]'); settle(p, 600)
+    ctx.close()
