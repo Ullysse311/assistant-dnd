@@ -5,7 +5,7 @@ Plateforme de groupe pour une campagne D&D 2024 (format West Marches) : un espac
 ## Règles d'or
 
 1. **Les permissions se vérifient côté serveur, toujours.** Jamais de filtrage seulement côté client. Toute lecture d'entrées passe par `server/lib/perms.js`.
-2. **Français d'abord, anglais aussi.** Toute chaîne d'interface passe par `t('clé')` (fichiers `web/src/i18n/fr.js` et `en.js`). Pas de texte en dur dans les vues.
+2. **Deux versions natives : française et anglaise.** La version française affiche les termes de jeu en anglais avec le français entre parenthèses (« **Cunning Action** (Action rusée) », réglable) ; la version anglaise est 100 % anglaise, termes officiels du SRD seuls, jamais de français. Toute chaîne d'interface passe par `t('clé')` (fichiers `web/src/i18n/fr.js` et `en.js`, à parité, testés) et tout terme de jeu par `term(en, fr)`. Pas de texte en dur dans les vues. Le serveur traduit ses messages à la sortie (`server/lib/i18n.js`, langue de l'utilisateur ou `Accept-Language`) ; le moteur de règles reçoit `{ lang }`.
 3. **Aucune dépendance front.** Le client est en JavaScript natif (modules ES) assemblé par esbuild. Pas de framework.
 4. **Échapper toute donnée** insérée dans du HTML : `esc()` de `web/src/core/util.js`. Le Markdown passe par `md()` (sous-ensemble sûr).
 5. **Chaque module a ses tests.** Serveur : `node --test test/server`. Règles : `node --test test/shared`. Interface : `python3 test/e2e/run.py`.
