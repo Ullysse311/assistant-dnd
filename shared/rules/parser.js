@@ -103,8 +103,9 @@ function parse0(raw, lang, opts) {
 
   // Inspiration, PV temporaires, PV fixés
   if ((m = /^(?:insp|inspiration(?: heroique)?|heroic inspiration)(?:\s+(on|off|\+|-|oui|non|yes|no|gagnee?|utilisee?|perdue?|gained|used|spent|lost))?$/.exec(s))) {
+    // « insp » seul : on la gagne (le cas courant, et deux « insp » de suite ne l'annulent pas) ; « insp off » : utilisée
     const v = m[1];
-    return C('inspiration', v === undefined ? {} : { on: /^(on|\+|oui|yes|gagnee?|gained)$/.test(v) });
+    return C('inspiration', { on: v === undefined || /^(on|\+|oui|yes|gagnee?|gained)$/.test(v) });
   }
   if ((m = /^(?:gain|gained|get|got|gagne)\s+(\d+)\s+(?:temp|temporary|pv temporaires?)(?: hp| hit points)?$/.exec(s))) return C('tempHp', { amount: num(m[1]) });
   if ((m = /^(?:pv temporaires?|pvt|temp|thp|temp hp|temporary hp|temporary hit points|hp temp)\s*\+?(\d+)$/.exec(s)) || (m = /^\+(\d+)\s*(?:pv\s*|hp\s*)?temp(?:oraires?|orary)?(?: hp)?$/.exec(s))) return C('tempHp', { amount: num(m[1]) });

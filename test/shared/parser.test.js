@@ -154,6 +154,11 @@ test('parseur → apply : une soirée de jeu tapée en français et en anglais',
   withRolls([6], () => run('dv 1d8'));
   assert.equal(g.s.hp.current, 24 + 6 + 3);
   run('insp');
+  run('insp');
+  assert.equal(g.s.inspiration, true, '« insp » deux fois de suite : toujours acquise (pas une bascule)');
+  run('insp off');
+  assert.equal(g.s.inspiration, false);
+  run('insp');
   run('long rest');
   assert.equal(g.s.hp.current, 35); assert.equal(g.s.inspiration, true);
   assert.equal(g.s.inventory.find((i) => i.nameEn === 'Rations').qty, 4);
