@@ -238,6 +238,15 @@ test('actionLabel() : libellé court de chaque action en anglais et en français
   assert.equal(R.actionLabel('nope', 'en'), 'nope');
 });
 
+test('ACTIONS en anglais : libellés et arguments exposés au connecteur sans français', () => {
+  for (const a of R.ACTIONS) {
+    for (const txt of [R.actionLabel(a.name, 'en'), R.actionArgs(a.name, 'en'), a.args, a.en]) assert.ok(isEnglish(txt) && !/\b(ou|niveau|nombre|et)\b/i.test(txt), `${a.name} → « ${txt} »`);
+    assert.equal(R.actionArgs(a.name, 'en'), R.actionArgs(a.name, 'fr'), 'arguments neutres');
+  }
+  assert.equal(R.actionArgs('damage'), 'amount, crit?, reason?, resist?, vuln?');
+  assert.equal(R.actionArgs('nope'), '');
+});
+
 test('parseur anglais natif : le vocabulaire de table attendu donne une action utilisable', () => {
   const cases = {
     '-7 goblin': ['damage', { amount: 7, crit: false, reason: 'goblin' }], 'heal 8': ['heal', { amount: 8, reason: '' }],

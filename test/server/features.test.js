@@ -279,3 +279,18 @@ test('statistiques de dés : consentement et jets publics seulement', async () =
   assert.equal(s.cursed, null, 'moins de 10 jets publics pour Rémy : pas de comparaison');
   assert.equal((await remy.get(`${B()}/dice/stats`)).body.items.find((x) => x.me).d20, 12, 'je vois tous mes jets');
 });
+
+test('push : clés VAPID créées au premier démarrage, module chargé sans erreur', async () => {
+  assert.ok(srv.ctx.config.vapidPublic && srv.ctx.config.vapidPrivate);
+  assert.equal((await P.julien.get('/api/me')).body.features.push, true);
+  const warns = [];
+  const orig = srv.ctx.log.warn;
+  srv.ctx.log.warn = (...a) => warns.push(a.join(' '));
+  try {
+    const { notifyUser } = await import('../../server/services/notifications.js');
+    srv.ctx.db.prepare('INSERT OR REPLACE INTO push_subscriptions (endpoint, user_id, keys, created_at) VALUES (?, ?, ?, ?)').run('https://127.0.0.1:9/push/x', P.julien.user.id, JSON.stringify({ p256dh: 'BOr3m5a7Xz1kQf2s9W9h5n7x4Yb0cR2t6Lq8w3E1u5I7o9P2a4S6d8F0g2H4j6K8l0Z2x4C6v8B0n2M4q6W8e0', auth: 'abcdefghijklmnopqrstuv' }), new Date().toISOString());
+    notifyUser(srv.ctx, P.julien.user.id, P.cid, 'comment', { title: 'x', by: 'Rémy' });
+    await new Promise((r) => setTimeout(r, 400));
+  } finally { srv.ctx.log.warn = orig; }
+  assert.ok(!warns.some((w) => /setVapidDetails|is not a function|undefined/.test(w)), warns.join('\n'));
+});

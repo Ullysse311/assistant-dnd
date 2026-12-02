@@ -7,7 +7,8 @@ let webpush = null;
 async function pushLib(ctx) {
   if (!ctx.config.vapidPublic || !ctx.config.vapidPrivate) return null;
   if (!webpush) {
-    webpush = (await import('web-push')).default;
+    const m = await import('web-push');
+    webpush = m.default?.setVapidDetails ? m.default : m;
     webpush.setVapidDetails(ctx.config.vapidSubject, ctx.config.vapidPublic, ctx.config.vapidPrivate);
   }
   return webpush;

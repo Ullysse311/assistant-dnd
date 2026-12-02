@@ -1347,20 +1347,20 @@ H.setField = (s, a, ctx) => {
 };
 
 // ------------------------------------------------------------ API
-/** Actions acceptées par apply(), avec une courte description FR/EN et les arguments. */
+/** Actions acceptées par apply(), avec une courte description FR/EN et les arguments (noms techniques anglais, neutres). */
 export const ACTIONS = Object.freeze([
   ['damage', 'Dégâts (PV temporaires d’abord, 0 PV, dégâts massifs, concentration)', 'Damage (Temporary HP first, 0 HP, massive damage, Concentration)', 'amount, crit?, reason?, resist?, vuln?'],
   ['heal', 'Soins (depuis 0 PV : réveil, À terre)', 'Healing (from 0 HP: wake up Prone)', 'amount, reason?'],
   ['setHp', 'Fixer les PV actuels', 'Set current Hit Points', 'value'],
   ['tempHp', 'PV temporaires (on garde le plus haut, 0 efface)', 'Temporary Hit Points (keep the higher, 0 clears)', 'amount, mode?: max|replace'],
-  ['deathSave', 'Jet contre la mort', 'Death Saving Throw', 'result: success|failure|nat1|nat20|stable|reset, ou roll'],
+  ['deathSave', 'Jet contre la mort', 'Death Saving Throw', 'result: success|failure|nat1|nat20|stable|reset | roll: 1-20'],
   ['revive', 'Retour à la vie', 'Return to life', 'hp?'],
-  ['spendHitDice', 'Dépenser des dés de vie', 'Spend Hit Point Dice', 'rolls[] (ou {die, value}), die?, count?'],
+  ['spendHitDice', 'Dépenser des dés de vie', 'Spend Hit Point Dice', 'rolls?: number[] | {die, value}[], die?, count?'],
   ['shortRest', 'Repos court', 'Short Rest', 'rolls?, die?, count?'],
   ['longRest', 'Repos long', 'Long Rest', 'ration?'],
   ['useSlot', 'Dépenser un emplacement de sort', 'Expend a spell slot', 'level, pact?'],
   ['recoverSlot', 'Récupérer un emplacement de sort', 'Regain a spell slot', 'level, pact?, n?'],
-  ['arcaneRecovery', 'Restauration magique / Ressourcement', 'Arcane Recovery / Natural Recovery', 'slots {niveau: n}, feature?'],
+  ['arcaneRecovery', 'Restauration magique / Ressourcement', 'Arcane Recovery / Natural Recovery', 'slots: {level: count}, feature?: arcane-recovery|natural-recovery'],
   ['magicalCunning', 'Rouerie magique (occultiste)', 'Magical Cunning (Warlock)', ''],
   ['fontOfMagic', 'Réserve arcanique (ensorceleur)', 'Font of Magic (Sorcerer)', 'mode: slotToPoints|pointsToSlot, level'],
   ['concentration', 'Concentration sur un sort (ou fin)', 'Concentrate on a spell (or stop)', 'spell?, on?'],
@@ -1390,13 +1390,15 @@ export const ACTIONS = Object.freeze([
   ['effectRemove', 'Retirer un effet', 'Remove an effect', 'id'],
   ['sessionStart', 'Début de session', 'Start a session', 'number, date?'],
   ['sessionEnd', 'Fin de session', 'End the session', ''],
-  ['levelUp', 'Monter de niveau (PV fixes ou dé)', 'Level up (fixed or rolled HP)', 'classId?, subclass?, hp?: fixed|roll|n, roll?, hpMax?'],
+  ['levelUp', 'Monter de niveau (PV fixes ou dé)', 'Level up (fixed or rolled HP)', 'classId?, subclass?, hp?: fixed|roll|number, roll?, hpMax?, level?'],
   ['setField', 'Modifier un champ de la fiche', 'Edit a sheet field', 'path, value'],
 ].map(([name, fr, en, args]) => Object.freeze({ name, fr, en, args })));
 const ACTION_SET = new Set(ACTIONS.map((x) => x.name));
 const ACTION_BY_NAME = Object.fromEntries(ACTIONS.map((x) => [x.name, x]));
 /** Vrai si `name` est une action de apply(). */
 export const isAction = (name) => ACTION_SET.has(name);
+/** Arguments d'une action (notation technique neutre, identique dans les deux langues) ; '' si inconnue. */
+export const actionArgs = (name, lang = 'fr') => (ACTION_BY_NAME[name] ? ACTION_BY_NAME[name].args : '');
 /** Libellé court d'une action dans une langue ('fr' par défaut) ; le nom technique si inconnue. */
 export const actionLabel = (name, lang = 'fr') => (ACTION_BY_NAME[name] ? ACTION_BY_NAME[name][L(lang)] : String(name ?? ''));
 
