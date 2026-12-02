@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 1.1.0 (3 décembre 2026, nuit)
+Passe d'amélioration complète après une QA exploratoire et un audit indépendants.
+- **Table de jeu** : une seule vérité pour les PV et les états d'un personnage (fiche), visibles en direct chez le MJ ; pavé de PV partout ; carte « Mon personnage » au combat (PV, états, attaques en un toucher, Sneak Attack, actions bonus) ; bandeau « C'est à toi » / « Tu es le prochain » sur tous les écrans ; onglet Combat pendant un combat ; butin pré-rempli depuis le fil ; résumé de soirée enrichi sans IA ; gestes du MJ en direct.
+- **Liens et accueil** : `@Nom` et `[[Nom]]` deviennent des liens (une seule fiche correspondante) ; suggestions au clavier et au toucher ; aperçu des commandes Ctrl+K ; expéditions publiées au groupe ; inscription en 3 champs et accueil en 4 étapes ; MJ conduit à son écran, invité sur « Précédemment… » ; doublons détectés ; termes VF 2024 (AideDD) jusque dans la fiche (historique, alignement, langues, dons, bottes d'arme).
+- **Rappels d'expédition** la veille et 2 h avant (push et cloche, dans la langue de chacun), fuseau horaire de campagne réglable.
+- **Administration** : bilan de santé du serveur (`admin.sh doctor`, et Réglages → Administration → « Santé du serveur ») ; repère de dernière sauvegarde ; clés push sauvegardées et restaurées ; liens administrateur qui survivent aux redémarrages ; guides présents dans l'image Docker ; « Créer une campagne » depuis l'écran des campagnes.
+- **Anglais natif** : guide de déploiement et README en anglais ; tous les guides servis dans la langue du compte.
+- **Performance** : l'appli ne télécharge plus que la langue utilisée (−20 % de JavaScript).
+- **Qualité** : 137 tests serveur, 133 tests de règles, 62 tests d'interface, 78 scénarios de navigateur.
+
 ## 1.0.0 (3 décembre 2026, nuit)
 Toutes les fonctionnalités prévues pour les versions 1, 2 et 3 de la proposition.
 - **Mon espace** : fiche légère ou complète (12 classes, multiclassage, emplacements, concentration, repos guidés, montée de niveau), photo de la fiche papier, sac et bourse, carnet (dictée, liens @Nom, publication d'un passage, témoignages), collections (Registre des chaussures gauches), objectifs, rappels, compteurs, barre de commande FR/EN (Ctrl+K partout).
