@@ -1,0 +1,89 @@
+// Langue des messages du serveur : français par défaut, anglais natif pour les utilisateurs `lang: 'en'`.
+// Les services écrivent en français ; la traduction se fait à la sortie (erreurs, notifications, exports).
+
+/** Langue d'une requête : l'utilisateur connecté, sinon l'en-tête Accept-Language (fr si le français vient en premier). */
+export function langOf(req) {
+  if (req?.user?.lang === 'en' || req?.user?.lang === 'fr') return req.user.lang;
+  const al = String(req?.get?.('accept-language') || '').toLowerCase();
+  if (!al) return 'fr';
+  const first = al.split(',')[0].trim();
+  return first.startsWith('fr') ? 'fr' : 'en';
+}
+
+const FIELDS = {
+  'CA': 'AC', 'PV max': 'max HP', 'PV': 'HP', 'client': 'client', 'commentaire': 'comment', 'données': 'data', 'durée': 'duration', 'dégâts': 'damage',
+  'expression': 'expression', 'fiche': 'sheet', 'format': 'format', 'identifiant': 'username', 'initiative': 'initiative', 'langue': 'language', 'limite': 'limit',
+  'message': 'message', 'mode': 'mode', 'mot de passe': 'password', 'nom affiché': 'display name', 'nom': 'name', 'partage MJ': 'GM sharing', 'partage groupe': 'group sharing',
+  'portée': 'scope', 'préférences': 'preferences', 'recherche': 'search', 'réglages': 'settings', 'rôle': 'role', 'statut': 'status', 'texte': 'text', 'titre': 'title',
+  'type de secret': 'secret type', 'type': 'type', 'valeur': 'value', 'visibilité': 'visibility', 'vote': 'vote', 'champ': 'field', 'nombre': 'number', 'objet': 'object',
+};
+const f = (n) => FIELDS[n] || n;
+
+const EXACT = {
+  'Requête invalide.': 'Invalid request.', 'Connexion requise.': 'Please sign in.', 'Action non autorisée.': 'Not allowed.', 'Introuvable.': 'Not found.',
+  'Conflit : la donnée a changé entre-temps.': 'Conflict: the data changed in the meantime.', 'Trop volumineux.': 'Too large.',
+  'Abonnement push invalide.': 'Invalid push subscription.',
+  'Adresse de webhook Slack invalide (https://hooks.slack.com/services/…).': 'Invalid Slack webhook URL (https://hooks.slack.com/services/…).',
+  'Application inconnue.': 'Unknown application.', 'Campagne introuvable.': 'Campaign not found.', 'Ce combat est terminé.': 'This combat has ended.',
+  'Ce fichier n’est pas une sauvegarde Tobin HQ.': 'This file is not a Tobin HQ backup.', 'Ce n’est pas ton tour.': 'It’s not your turn.',
+  'Ce personnage est déjà dans le combat.': 'This character is already in the combat.', 'Cet identifiant est déjà pris.': 'This username is already taken.',
+  'Cette session n’est pas en cours.': 'This session is not live.', 'Clé Anthropic invalide (elle commence par sk-ant-).': 'Invalid Anthropic key (it starts with sk-ant-).',
+  'Combat introuvable.': 'Combat not found.', 'Combattant introuvable.': 'Combatant not found.', 'Commentaire introuvable.': 'Comment not found.',
+  'Confirmation requise avant l’envoi sur Slack.': 'Confirmation required before posting to Slack.', 'En-tête X-Grimoire manquant.': 'Missing X-Grimoire header.',
+  'Fiche SRD introuvable.': 'SRD entry not found.', 'Fichier introuvable.': 'File not found.', 'Fichier vide.': 'Empty file.',
+  'Format non pris en charge (PNG, JPEG, WebP, GIF, AVIF ou PDF).': 'Unsupported format (PNG, JPEG, WebP, GIF, AVIF or PDF).',
+  'Identifiant : 3 à 32 caractères parmi lettres, chiffres, point, tiret et souligné.': 'Username: 3 to 32 characters among letters, digits, dot, hyphen and underscore.',
+  'Identifiant ou mot de passe incorrect.': 'Wrong username or password.', 'Invitation introuvable ou déjà utilisée.': 'Invitation not found or already used.',
+  'Invitation invalide ou expirée.': 'Invalid or expired invitation.', 'La campagne doit garder au moins un MJ.': 'The campaign must keep at least one GM.',
+  'La fiche a changé entre-temps (autre appareil ?).': 'The sheet changed in the meantime (another device?).', 'La fiche change trop vite : réessaie.': 'The sheet is changing too fast: try again.',
+  'Le combat a changé entre-temps.': 'The combat changed in the meantime.', 'Membre introuvable.': 'Member not found.', 'Message vide.': 'Empty message.',
+  'Mot de passe actuel incorrect.': 'Current password is wrong.', 'Nom requis.': 'Name required.', 'Personnage introuvable.': 'Character not found.',
+  'Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.': 'Someone changed this item in the meantime. Reload to see their version.',
+  'Rien à annuler.': 'Nothing to undo.', 'Réservé au MJ.': 'GM only.', 'Réservé à l’administrateur.': 'Administrator only.', 'Session introuvable.': 'Session not found.',
+  'Session requise.': 'Session required.', 'Seul le MJ ou l’administrateur invite dans cette campagne.': 'Only the GM or the administrator can invite to this campaign.',
+  'Seul le joueur de ce personnage peut le modifier.': 'Only this character’s player can change it.', 'Seul le meneur du combat peut faire ça.': 'Only the combat leader can do that.',
+  'Seul l’administrateur crée une campagne.': 'Only the administrator can create a campaign.',
+  'Seul l’auteur peut changer la visibilité ou la nature de cet élément.': 'Only the author can change this item’s visibility or kind.',
+  'Seul l’auteur peut changer la visibilité.': 'Only the author can change the visibility.', 'Seul l’auteur peut modifier ce fichier.': 'Only the author can change this file.',
+  'Seul l’auteur peut supprimer ce commentaire.': 'Only the author can delete this comment.', 'Seul l’auteur peut supprimer ce fichier.': 'Only the author can delete this file.',
+  'Seul l’auteur peut supprimer cet élément.': 'Only the author can delete this item.', 'Seuls les présents ou le MJ terminent la session.': 'Only attendees or the GM can end the session.',
+  'Trop de combattants.': 'Too many combatants.', 'Tu fais déjà partie de cette campagne.': 'You are already in this campaign.',
+  'Tu ne peux inscrire que ton personnage.': 'You can only add your own character.', 'Tu peux lire cet élément, mais pas le modifier.': 'You can read this item but not edit it.',
+  'Type inconnu.': 'Unknown type.', 'Un combat est déjà en cours.': 'A combat is already running.', 'Un invité ne lance pas de combat.': 'Guests cannot start a combat.',
+  'Un invité ne lance pas de session.': 'Guests cannot start a session.', 'Un invité ne modifie pas la session.': 'Guests cannot change the session.',
+  'Un invité ne modifie pas le combat.': 'Guests cannot change the combat.', 'Un invité ne peut pas commenter.': 'Guests cannot comment.', 'Un invité ne peut pas voter.': 'Guests cannot vote.',
+  'Un invité ne peut rien créer.': 'Guests cannot create anything.', 'Un invité ne peut utiliser que les questions.': 'Guests can only ask questions.',
+  'Un invité ne publie pas sur Slack.': 'Guests cannot post to Slack.', 'Un élément ne peut pas être son propre parent.': 'An item cannot be its own parent.',
+  'Utilisateur introuvable.': 'User not found.', 'Élément introuvable dans ta corbeille.': 'Item not found in your trash.', 'Élément introuvable.': 'Item not found.',
+  'Élément parent introuvable.': 'Parent item not found.', 'Idempotency-Key trop longue.': 'Idempotency-Key too long.',
+  'La clé Anthropic est refusée. Vérifie-la dans tes réglages.': 'The Anthropic key was rejected. Check it in your settings.',
+  'Le service IA est surchargé : réessaie dans un instant.': 'The AI service is overloaded: try again in a moment.',
+  'L’IA dans l’appli n’est pas activée : ajoute ta clé Anthropic dans tes réglages (ou utilise le connecteur Claude).': 'In-app AI is not enabled: add your Anthropic key in your settings (or use the Claude connector).',
+  'L’IA est très sollicitée : réessaie dans un instant.': 'The AI is very busy: try again in a moment.', 'L’IA n’a pas pu répondre.': 'The AI could not answer.',
+  'Slack ne répond pas.': 'Slack is not responding.', 'Slack n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Slack is not set up for this campaign (the GM adds a webhook in the settings).',
+  'Erreur interne du serveur.': 'Internal server error.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
+  'Route inconnue.': 'Unknown route.', 'Trop de requêtes. Patiente un instant.': 'Too many requests. Please wait a moment.', 'Trop de tentatives. Réessaie dans une minute.': 'Too many attempts. Try again in a minute.',
+  'Expression de dés invalide.': 'Invalid dice expression.', 'Aucune campagne.': 'No campaign.',
+};
+const PATTERNS = [
+  [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
+  [/^Champ « (.+) » : texte attendu\.$/, (m) => `The ${f(m[1])} must be text.`],
+  [/^Champ « (.+) » trop court \((\d+) caractères minimum\)\.$/, (m) => `The ${f(m[1])} is too short (at least ${m[2]} characters).`],
+  [/^Champ « (.+) » trop long \((\d+) caractères maximum\)\.$/, (m) => `The ${f(m[1])} is too long (at most ${m[2]} characters).`],
+  [/^Valeur invalide pour « (.+) »\.$/, (m) => `Invalid value for ${f(m[1])}.`],
+  [/^Champ « (.+) » : nombre entier entre (-?[\d.e+]+) et (-?[\d.e+]+) attendu\.$/, (m) => `The ${f(m[1])} must be a whole number between ${m[2]} and ${m[3]}.`],
+  [/^Champ « (.+) » : objet attendu\.$/, (m) => `The ${f(m[1])} must be an object.`],
+  [/^Champ « (.+) » trop volumineux\.$/, (m) => `The ${f(m[1])} is too large.`],
+  [/^Action inconnue : (.+)\.$/, (m) => `Unknown action: ${m[1]}.`],
+  [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
+  [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],
+];
+
+/** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */
+export function tr(message, lang) {
+  if (lang !== 'en' || !message) return message;
+  if (EXACT[message]) return EXACT[message];
+  for (const [re, fn] of PATTERNS) { const m = String(message).match(re); if (m) return fn(m); }
+  return message;
+}
+export const KNOWN_MESSAGES = Object.keys(EXACT);

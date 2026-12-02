@@ -1,0 +1,80 @@
+// Version anglaise native du serveur : messages, exports, succès, notifications
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { startServer, party } from './helpers.js';
+import { tr, KNOWN_MESSAGES } from '../../server/lib/i18n.js';
+import { render } from '../../server/services/notifications.js';
+
+let srv, P, hugo;
+before(async () => {
+  srv = await startServer(); P = await party(srv);
+  const inv = (await P.gm.post(`/api/campaigns/${P.cid}/invites`, { role: 'player' })).body;
+  hugo = srv.client();
+  const r = await hugo.post(`/api/invites/${inv.token}/accept`, { username: 'hugo', password: 'motdepasse-solide', displayName: 'Hugo', lang: 'en' });
+  hugo.user = r.body.user;
+});
+after(async () => { await srv.close(); });
+
+const FRENCH = /[éèêàùçôîœ]|\b(le|la|les|des|une|est|pas|introuvable|réservé|invité|élément|fichier)\b/i;
+
+test('chaque message d’erreur du serveur a sa traduction anglaise', () => {
+  const files = [];
+  const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js') && !p.includes(`${path.sep}mcp${path.sep}`)) files.push(p); } };
+  walk(new URL('../../server', import.meta.url).pathname);
+  const missing = [];
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/\b(?:bad|forbidden|notFound|conflict|unauthorized|tooLarge)\('([^']+)'/g)) if (tr(m[1], 'en') === m[1]) missing.push(`${path.basename(f)}: ${m[1]}`);
+    for (const m of src.matchAll(/new AppError\(\d+, '[a-z_]+', '([^']+)'/g)) if (tr(m[1], 'en') === m[1]) missing.push(`${path.basename(f)}: ${m[1]}`);
+  }
+  assert.deepEqual(missing, []);
+  for (const k of KNOWN_MESSAGES) assert.ok(!FRENCH.test(tr(k, 'en')), `traduction encore française : ${tr(k, 'en')}`);
+  assert.equal(tr('Champ « titre » trop long (300 caractères maximum).', 'en'), 'The title is too long (at most 300 characters).');
+  assert.equal(tr('Réservé au MJ.', 'fr'), 'Réservé au MJ.');
+});
+
+test('erreurs en anglais pour un joueur anglophone, en français pour les autres', async () => {
+  const E = `/api/campaigns/${P.cid}/entries`;
+  const a = await hugo.post(E, { type: 'dragon', title: 'x' });
+  assert.equal(a.status, 400);
+  assert.equal(a.body.error.message, 'Invalid value for type.');
+  const b = await hugo.post(E, { type: 'note', title: 'x'.repeat(400) });
+  assert.equal(b.body.error.message, 'The title is too long (at most 300 characters).');
+  const c = await P.julien.post(E, { type: 'dragon', title: 'x' });
+  assert.equal(c.body.error.message, 'Valeur invalide pour « type ».');
+  const anon = srv.client();
+  assert.equal((await anon.get('/api/me', { 'accept-language': 'en-GB,en;q=0.9' })).body.error.message, 'Please sign in.');
+  assert.equal((await anon.get('/api/me', { 'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8' })).body.error.message, 'Connexion requise.');
+  const priv = (await P.julien.post(E, { type: 'note', title: 'secret' })).body;
+  assert.equal((await hugo.get(`${E}/${priv.id}`)).body.error.message, 'Item not found.');
+});
+
+test('actions de personnage et dés : libellés selon la langue du joueur', async () => {
+  const C = `/api/campaigns/${P.cid}/characters`;
+  const ch = (await hugo.post(C, { name: 'Alyiosha', options: { name: 'Alyiosha', class: 'ranger', level: 4 } })).body;
+  const r = await hugo.post(`${C}/${ch.id}/actions`, { action: 'damage', args: { amount: 3 } });
+  assert.equal(r.status, 200, r.text);
+  assert.ok(r.body.q, 'un libellé est renvoyé');
+  const d = await hugo.post(`/api/campaigns/${P.cid}/dice`, { expr: '1d20+5', label: 'Stealth' });
+  assert.equal(d.status, 201);
+  assert.equal((await hugo.post(`/api/campaigns/${P.cid}/dice`, { expr: 'abc' })).status, 400);
+});
+
+test('exports, succès et notifications en anglais', async () => {
+  await hugo.post(`/api/campaigns/${P.cid}/entries`, { type: 'npc', title: 'Bluegon', body: 'Scaly and blue.' });
+  await hugo.post(`/api/campaigns/${P.cid}/entries`, { type: 'session', title: 'Beach', visibility: 'group', data: { date: '2026-12-09', time: '19:30' } });
+  const z = await fetch(`${srv.base}/api/campaigns/${P.cid}/export?format=md`, { headers: { cookie: hugo.cookie } });
+  const s = Buffer.from(await z.arrayBuffer()).toString('utf8');
+  assert.ok(s.includes('Grimoire/NPCs/Bluegon.md'));
+  assert.ok(s.includes('Grimoire/README.md'));
+  assert.ok(!s.includes('LISEZMOI'));
+  const ics = await (await fetch(`${srv.base}/api/campaigns/${P.cid}/export?format=ics`, { headers: { cookie: hugo.cookie } })).text();
+  assert.match(ics, /SUMMARY:Session: Beach/);
+  const ach = (await hugo.get(`/api/campaigns/${P.cid}/achievements`)).body.items;
+  assert.ok(ach.every((a) => !FRENCH.test(a.title) && !FRENCH.test(a.detail || '')), JSON.stringify(ach.map((a) => a.title)));
+  assert.equal(ach.find((a) => a.id === 'first-dragon').title, 'First dragon');
+  assert.deepEqual(render('your_turn', { name: 'Tobin', round: 2 }, 'en'), { title: 'Your turn!', body: 'Tobin — round 2' });
+  assert.equal(render('your_turn', { name: 'Tobin', round: 2 }, 'fr').title, 'À toi de jouer !');
+});

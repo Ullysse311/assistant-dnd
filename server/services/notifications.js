@@ -14,14 +14,30 @@ async function pushLib(ctx) {
 }
 
 const TEXT = {
-  your_turn: (p) => ({ title: 'À toi de jouer !', body: `${p.name} — round ${p.round}` }),
-  revealed: (p) => ({ title: 'Révélation du MJ', body: p.title || 'Nouvelle information' }),
-  gm_answer: (p) => ({ title: 'Réponse du MJ', body: p.title || '' }),
-  comment: (p) => ({ title: `${p.by} a commenté`, body: p.title || '' }),
-  mention: (p) => ({ title: `${p.by} t'a mentionné`, body: p.title || '' }),
-  expedition: (p) => ({ title: 'Expédition', body: p.title || '' }),
-  session: (p) => ({ title: 'Session', body: p.title || '' }),
+  fr: {
+    your_turn: (p) => ({ title: 'À toi de jouer !', body: `${p.name} — round ${p.round}` }),
+    revealed: (p) => ({ title: 'Révélation du MJ', body: p.title || 'Nouvelle information' }),
+    gm_answer: (p) => ({ title: 'Réponse du MJ', body: p.title || '' }),
+    comment: (p) => ({ title: `${p.by} a commenté`, body: p.title || '' }),
+    mention: (p) => ({ title: `${p.by} t'a mentionné`, body: p.title || '' }),
+    expedition: (p) => ({ title: 'Expédition', body: p.title || '' }),
+    session: (p) => ({ title: 'Session', body: p.title || '' }),
+  },
+  en: {
+    your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
+    revealed: (p) => ({ title: 'GM reveal', body: p.title || 'New information' }),
+    gm_answer: (p) => ({ title: 'The GM answered', body: p.title || '' }),
+    comment: (p) => ({ title: `${p.by} commented`, body: p.title || '' }),
+    mention: (p) => ({ title: `${p.by} mentioned you`, body: p.title || '' }),
+    expedition: (p) => ({ title: 'Expedition', body: p.title || '' }),
+    session: (p) => ({ title: 'Session', body: p.title || '' }),
+  },
 };
+/** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
+export function render(kind, payload, lang = 'fr') {
+  const T = TEXT[lang === 'en' ? 'en' : 'fr'];
+  return (T[kind] || (() => ({ title: 'Grimoire', body: '' })))(payload || {});
+}
 
 /** Notifie un utilisateur. store=false : seulement temps réel + push (ex. « c'est ton tour »). */
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
@@ -41,10 +57,11 @@ export function notifyMembers(ctx, campaignId, kind, payload, { except = [], fil
 async function sendPush(ctx, userId, kind, payload, campaignId) {
   const wp = await pushLib(ctx);
   if (!wp) return;
-  const prefs = parseJson(ctx.db.prepare('SELECT prefs FROM users WHERE id = ?').get(userId)?.prefs);
+  const urow = ctx.db.prepare('SELECT prefs, lang FROM users WHERE id = ?').get(userId);
+  const prefs = parseJson(urow?.prefs);
   if (prefs.push === false || (prefs.pushKinds && prefs.pushKinds[kind] === false)) return;
   const subs = ctx.db.prepare('SELECT endpoint, keys FROM push_subscriptions WHERE user_id = ?').all(userId);
-  const msg = (TEXT[kind] || (() => ({ title: 'Grimoire', body: '' })))(payload);
+  const msg = render(kind, payload, urow?.lang);
   const body = JSON.stringify({ ...msg, kind, campaignId, payload, url: `/#/c/${campaignId}` });
   for (const s of subs) {
     try { await wp.sendNotification({ endpoint: s.endpoint, keys: JSON.parse(s.keys) }, body, { TTL: 3600 }); } catch (e) {

@@ -2,6 +2,7 @@
 import { actorFor } from './perms.js';
 import { AppError } from './errors.js';
 import { now, addSeconds } from './ids.js';
+import { langOf, tr } from './i18n.js';
 
 /** Middleware : résout l'acteur (utilisateur + campagne :cid + rôle). Exige requireUser avant. */
 export function withActor(ctx) {
@@ -36,13 +37,14 @@ export function purgeIdempotency(ctx) {
 export function errorHandler(ctx) {
   // eslint-disable-next-line no-unused-vars
   return (err, req, res, _next) => {
+    const L = langOf(req);
     if (err instanceof AppError) {
-      return res.status(err.status).json({ error: { code: err.code, message: err.message, ...(err.extra || {}) } });
+      return res.status(err.status).json({ error: { code: err.code, message: tr(err.message, L), ...(err.extra || {}) } });
     }
-    if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'too_large', message: 'Requête trop volumineuse.' } });
-    if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: { code: 'bad_json', message: 'JSON invalide.' } });
-    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: { code: 'too_large', message: 'Fichier trop volumineux.' } });
+    if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'too_large', message: tr('Requête trop volumineuse.', L) } });
+    if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: { code: 'bad_json', message: tr('JSON invalide.', L) } });
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: { code: 'too_large', message: tr('Fichier trop volumineux.', L) } });
     ctx.log.error('Erreur interne', req.method, req.originalUrl, err?.stack || err);
-    res.status(500).json({ error: { code: 'internal', message: 'Erreur interne du serveur.' } });
+    res.status(500).json({ error: { code: 'internal', message: tr('Erreur interne du serveur.', L) } });
   };
 }

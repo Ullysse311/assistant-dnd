@@ -5,7 +5,10 @@ import { entryReadableSql, sqlParams } from '../lib/perms.js';
 import { list as listChars } from './characters.js';
 import { listComments } from './entries.js';
 
-const FOLDERS = { note: 'Carnet', npc: 'PNJ', place: 'Lieux', faction: 'Factions', item: 'Objets', quest: 'Quêtes', clue: 'Indices', creature: 'Bestiaire', session: 'Sessions', event: 'Sessions/Fil', rumor: 'Rumeurs', quote: 'Citations', handout: 'Documents', loot: 'Butin', collection: 'Collections', collection_item: 'Collections/Éléments', map: 'Cartes', pin: 'Cartes/Repères', expedition: 'Expéditions', question: 'Questions au MJ', relation: 'Relations', stash: 'Inventaire de groupe', theory: 'Théories', calendar: 'Calendrier' };
+const FOLDERS_FR = { note: 'Carnet', npc: 'PNJ', place: 'Lieux', faction: 'Factions', item: 'Objets', quest: 'Quêtes', clue: 'Indices', creature: 'Bestiaire', session: 'Sessions', event: 'Sessions/Fil', rumor: 'Rumeurs', quote: 'Citations', handout: 'Documents', loot: 'Butin', collection: 'Collections', collection_item: 'Collections/Éléments', map: 'Cartes', pin: 'Cartes/Repères', expedition: 'Expéditions', question: 'Questions au MJ', relation: 'Relations', stash: 'Inventaire de groupe', theory: 'Théories', calendar: 'Calendrier', debt: 'Dettes', achievement: 'Succès', encounter: 'Rencontres', reminder: 'Rappels', counter: 'Compteurs' };
+
+const FOLDERS_EN = { note: 'Notebook', npc: 'NPCs', place: 'Places', faction: 'Factions', item: 'Items', quest: 'Quests', clue: 'Clues', creature: 'Bestiary', session: 'Sessions', event: 'Sessions/Feed', rumor: 'Rumours', quote: 'Quotes', handout: 'Handouts', loot: 'Loot', collection: 'Collections', collection_item: 'Collections/Items', map: 'Maps', pin: 'Maps/Pins', expedition: 'Expeditions', question: 'Questions for the GM', relation: 'Relations', stash: 'Party stash', theory: 'Theories', calendar: 'Calendar', debt: 'Debts', achievement: 'Achievements', encounter: 'Encounters', reminder: 'Reminders', counter: 'Counters' };
+const isEn = (actor) => actor.user?.lang === 'en';
 
 function rows(ctx, actor, scope) {
   const where = scope === 'readable' ? entryReadableSql('e') : 'e.owner_id = @uid AND e.deleted_at IS NULL';
@@ -31,10 +34,13 @@ const yaml = (v) => (typeof v === 'string' ? JSON.stringify(v) : Array.isArray(v
 /** Coffre Obsidian : un fichier .md par entrée, liens [[Titre]], en-tête YAML. */
 export function markdownZip(ctx, actor, { scope = 'mine' } = {}) {
   const list = rows(ctx, actor, scope);
+  const en = isEn(actor);
+  const FOLDERS = en ? FOLDERS_EN : FOLDERS_FR;
+  const untitled = en ? 'Untitled' : 'Sans titre';
   const names = new Map(); const used = new Set();
   for (const e of list) {
-    const folder = FOLDERS[e.type] || 'Divers';
-    let base = safe(e.title); let n = 2;
+    const folder = FOLDERS[e.type] || (en ? 'Misc' : 'Divers');
+    let base = safe(e.title || untitled); let n = 2;
     while (used.has(`${folder}/${base}`.toLowerCase())) base = `${safe(e.title)} (${n++})`;
     used.add(`${folder}/${base}`.toLowerCase());
     names.set(e.id, { folder, base });
@@ -42,18 +48,19 @@ export function markdownZip(ctx, actor, { scope = 'mine' } = {}) {
   const linkify = (body) => String(body || '').replace(/\[\[entry:([A-Za-z0-9]{12})(?:\|([^\]]+))?\]\]|entry:([A-Za-z0-9]{12})/g, (m, a, label, b) => { const n = names.get(a || b); return n ? `[[${n.base}${label ? `|${label}` : ''}]]` : m; });
   const files = list.map((e) => {
     const d = parseJson(e.data);
-    const front = { type: e.type, visibilite: e.visibility, auteur: e.owner_name, cree: e.created_at, modifie: e.updated_at };
+    const front = en ? { type: e.type, visibility: e.visibility, author: e.owner_name, created: e.created_at, updated: e.updated_at } : { type: e.type, visibilite: e.visibility, auteur: e.owner_name, cree: e.created_at, modifie: e.updated_at };
     if (Array.isArray(d.tags) && d.tags.length) front.tags = d.tags;
-    if (d.status) front.statut = d.status;
+    if (d.status) front[en ? 'status' : 'statut'] = d.status;
     const fm = Object.entries(front).map(([k, v]) => `${k}: ${yaml(v)}`).join('\n');
     const { folder, base } = names.get(e.id);
-    const parent = e.parent_id && names.get(e.parent_id) ? `\nParent : [[${names.get(e.parent_id).base}]]\n` : '';
-    return { name: `Grimoire/${folder}/${base}.md`, data: `---\n${fm}\n---\n# ${e.title || 'Sans titre'}\n${parent}\n${linkify(e.body)}\n` };
+    const parent = e.parent_id && names.get(e.parent_id) ? `\n${en ? 'Parent:' : 'Parent :'} [[${names.get(e.parent_id).base}]]\n` : '';
+    return { name: `Grimoire/${folder}/${base}.md`, data: `---\n${fm}\n---\n# ${e.title || untitled}\n${parent}\n${linkify(e.body)}\n` };
   });
   for (const c of listChars(ctx, actor, { owner: 'me' })) {
-    files.push({ name: `Grimoire/Personnages/${safe(c.name)}.json`, data: JSON.stringify(c.sheet || {}, null, 2) });
+    files.push({ name: `Grimoire/${en ? 'Characters' : 'Personnages'}/${safe(c.name)}.json`, data: JSON.stringify(c.sheet || {}, null, 2) });
   }
-  files.push({ name: 'Grimoire/LISEZMOI.md', data: `# Export du Grimoire de la Guilde\n\nExporté le ${new Date().toLocaleString('fr-FR')} par ${actor.user.displayName}.\nOuvre le dossier « Grimoire » comme coffre dans Obsidian. Les liens [[…]] relient les fiches.\n` });
+  if (en) files.push({ name: 'Grimoire/README.md', data: `# Grimoire de la Guilde export\n\nExported on ${new Date().toLocaleString('en-GB')} by ${actor.user.displayName}.\nOpen the "Grimoire" folder as a vault in Obsidian. [[…]] links connect the pages.\n` });
+  else files.push({ name: 'Grimoire/LISEZMOI.md', data: `# Export du Grimoire de la Guilde\n\nExporté le ${new Date().toLocaleString('fr-FR')} par ${actor.user.displayName}.\nOuvre le dossier « Grimoire » comme coffre dans Obsidian. Les liens [[…]] relient les fiches.\n` });
   return zip(files);
 }
 
@@ -83,7 +90,7 @@ export function ics(ctx, actor, baseUrl) {
     const startDate = new Date(start);
     if (Number.isNaN(startDate.getTime())) continue;
     const end = new Date(startDate.getTime() + (Number(d.durationMin) || 180) * 60000);
-    lines.push('BEGIN:VEVENT', `UID:${it.id}@grimoire`, `DTSTAMP:${dt(new Date().toISOString())}`, `DTSTART:${dt(startDate.toISOString())}`, `DTEND:${dt(end.toISOString())}`, `SUMMARY:${esc((it.type === 'expedition' ? 'Expédition : ' : 'Session : ') + it.title)}`, `URL:${baseUrl}/#/c/${actor.campaignId}/e/${it.id}`, 'END:VEVENT');
+    lines.push('BEGIN:VEVENT', `UID:${it.id}@grimoire`, `DTSTAMP:${dt(new Date().toISOString())}`, `DTSTART:${dt(startDate.toISOString())}`, `DTEND:${dt(end.toISOString())}`, `SUMMARY:${esc((it.type === 'expedition' ? (isEn(actor) ? 'Expedition: ' : 'Expédition : ') : (isEn(actor) ? 'Session: ' : 'Session : ')) + it.title)}`, `URL:${baseUrl}/#/c/${actor.campaignId}/e/${it.id}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';

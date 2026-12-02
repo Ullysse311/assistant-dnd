@@ -31,8 +31,10 @@ function baseSystem(actor, lang) {
   const prefs = actor.user.prefs || {};
   return [
     `You are the assistant of a Dungeons & Dragons 2024 (fifth edition, 2024 Player's Handbook rules; SRD 5.2.1) West Marches campaign platform called "Grimoire de la Guilde". You help ${actor.user.displayName} (${actor.isGm ? 'the Game Master' : actor.role === 'guest' ? 'a guest' : 'a player'}).`,
-    `Answer in ${LANG[lang] || 'français'}. The table plays in English: when you name a game action, feature, skill or condition, write the English term in bold followed by the ${lang === 'en' ? 'French' : 'French'} term in parentheses, e.g. **Cunning Action: Disengage** (Action rusée : Se désengager).`,
-    'Be concise and actionable. Use 2024 rules only and flag any 2014 rule. If unsure, say so in one line ("à vérifier avec le MJ") instead of inventing. The Game Master always has the final word.',
+    lang === 'en'
+      ? 'Answer in natural English. Use the official English game terms of the 2024 rules (bold for actions, features, skills and conditions, e.g. **Cunning Action: Disengage**). Never add French translations.'
+      : 'Réponds en français. La table joue en anglais : quand tu nommes une action, une aptitude, une compétence ou un état, écris le terme anglais en gras suivi du terme français entre parenthèses, par ex. **Cunning Action: Disengage** (Action rusée : Se désengager).',
+    `Be concise and actionable. Use 2024 rules only and flag any 2014 rule. If unsure, say so in one line ("${lang === 'en' ? 'check with the GM' : 'à vérifier avec le MJ'}") instead of inventing. The Game Master always has the final word.`,
     'Only use the campaign context given below; never claim to know what is not in it. When you use a context item, cite it as [[entry:ID]] with its ID.',
     prefs.aiRpLines ? 'You may suggest short in-character lines.' : 'Do not suggest in-character roleplay lines unless the user explicitly asks for them.',
     'Never reveal or speculate about other players\' private notes; you only see what this user may read.',
@@ -64,7 +66,7 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
 
   switch (mode) {
     case 'turn':
-      system += '\nTask: give turn advice in 3 to 6 lines, ready to use right now: Move / Action / Bonus Action / Reaction, with to-hit and damage when known. End with a line "**À dire :**" giving the exact English sentence to say to the GM.' + charContext(ctx, actor, characterId);
+      system += `\nTask: give turn advice in 3 to 6 lines, ready to use right now: Move / Action / Bonus Action / Reaction, with to-hit and damage when known. End with a line "${L === 'en' ? '**Say:**' : '**À dire :**'}" giving the exact English sentence to say to the GM.` + charContext(ctx, actor, characterId);
       break;
     case 'rules':
       system += `\nTask: answer a rules question precisely and briefly, quoting the relevant SRD rule.\n<srd>\n${srdBits()}\n</srd>` + charContext(ctx, actor, characterId);
@@ -86,10 +88,10 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
       const sess = entries.get(ctx, actor, sessionId, { withContext: false });
       const feed = entries.list(ctx, actor, { session: sessionId, withChildren: true, limit: 300, sort: 'created', full: true }).items.reverse();
       const ctxText = entriesContext(feed, 300, 800);
-      if (mode === 'recap') system += `\nTask: write the end-of-session summary from the group's published notes below. Format: a title line, then 5 to 12 bullet points in chronological order (who, what, where, loot, open threads), then "Open questions". Keep only facts present in the notes. Write it in ${L === 'en' ? 'English' : 'French then an English version below a --- separator (the table plays in English and posts the English version on Slack)'}.`;
+      if (mode === 'recap') system += `\nTask: write the end-of-session summary from the group's published notes below. Format: a title line, then 5 to 12 bullet points in chronological order (who, what, where, loot, open threads), then "Open questions". Keep only facts present in the notes. Write it in ${L === 'en' ? 'English only' : 'French then an English version below a --- separator (the table plays in English and posts the English version on Slack)'}.`;
       else system += `\nTask: retell the session as a short narrative (300-500 words) ${voice ? `in the voice of ${String(voice).slice(0, 80)}` : 'in the voice of a travelling bard'}, faithful to the notes, to be read aloud at the start of the next session. No new facts.`;
       system += `\n<session title="${sess.title}" data='${JSON.stringify(sess.data || {}).slice(0, 500)}'>\n${String(sess.body || '').slice(0, 2000)}\n</session>\n<session_notes>\n${ctxText}\n</session_notes>`;
-      user = user || (mode === 'recap' ? 'Rédige le résumé de la session.' : 'Raconte la session.');
+      user = user || (mode === 'recap' ? (L === 'en' ? 'Write the session summary.' : 'Rédige le résumé de la session.') : (L === 'en' ? 'Tell the story of the session.' : 'Raconte la session.'));
       maxTokens = 2500;
       break;
     }
@@ -98,7 +100,7 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
       const quests = entries.list(ctx, actor, { type: 'quest', limit: 30, full: true }).items.filter((e) => !['done', 'abandoned'].includes(e.data?.status));
       const npcs = entries.list(ctx, actor, { type: 'npc', limit: 30 }).items;
       system += `\nTask: write a one-page "Previously…" briefing for a player who joins or returns: the last sessions, the open quests, the key NPCs and places, and 3 suggestions of what to do next. Cite sources as [[entry:ID]].\n<sessions>\n${entriesContext(recent, 4, 1500)}\n</sessions>\n<open_quests>\n${entriesContext(quests, 20, 500)}\n</open_quests>\n<npcs>\n${npcs.map((n) => `${n.id}\t${n.title}\t${n.excerpt}`).join('\n')}\n</npcs>`;
-      user = user || 'Prépare le briefing.';
+      user = user || (L === 'en' ? 'Prepare the briefing.' : 'Prépare le briefing.');
       maxTokens = 2500;
       break;
     }

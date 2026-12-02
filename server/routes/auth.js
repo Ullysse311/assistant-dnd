@@ -4,11 +4,12 @@ import { createSession, destroySession, setSessionCookie, clearSessionCookie, CO
 import * as users from '../services/users.js';
 import * as campaigns from '../services/campaigns.js';
 import { str } from '../lib/validate.js';
+import { langOf, tr } from '../lib/i18n.js';
 
 export default function (router, ctx) {
   const { user } = ctx.mw;
   const loginLimit = rateLimit({ windowMs: 60_000, limit: ctx.config.loginRateLimit ?? 10, standardHeaders: 'draft-8', legacyHeaders: false,
-    handler: (_req, res) => res.status(429).json({ error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans une minute.' } }) });
+    handler: (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de tentatives. Réessaie dans une minute.', langOf(req)) } }) });
 
   router.post('/auth/login', loginLimit, (req, res) => {
     const u = users.checkLogin(ctx, req.body?.username, req.body?.password);

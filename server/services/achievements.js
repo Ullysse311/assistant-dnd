@@ -3,12 +3,21 @@ import { parseJson } from '../db/index.js';
 import { totalCp } from '../../shared/loot.js';
 
 const MILESTONES = [1, 5, 10, 25, 50, 100];
+const EN = {
+  ...Object.fromEntries(MILESTONES.map((m) => [`sessions-${m}`, [m === 1 ? 'First session' : `${m} sessions`, `Play ${m} session${m > 1 ? 's' : ''} together`]])),
+  'quests-1': ['First quest completed', ''], 'quests-10': ['10 quests completed', ''], 'quests-25': ['25 quests completed', ''],
+  'first-dragon': ['First dragon', 'Defeat a dragon'], 'bestiary-10': ['Seasoned hunters', '10 creatures defeated'],
+  'loot-1000': ['A thousand gold pieces', '1,000 gp of loot in total'], 'quotes-10': ['Wall of legends', '10 quotes on the wall'],
+  pantheon: ['The first to fall', 'A hero joins the Pantheon'], 'nat20-20': ['Blessed by Lady Luck', '20 public natural 20s'],
+  'expedition-1': ['First expedition', 'A West Marches expedition completed'],
+};
 
 export function compute(ctx, actor) {
   const cid = actor.campaignId;
   const pub = (type) => ctx.db.prepare("SELECT id, title, data, created_at FROM entries WHERE campaign_id = ? AND type = ? AND visibility = 'group' AND deleted_at IS NULL ORDER BY created_at").all(cid, type).map((r) => ({ ...r, data: parseJson(r.data) }));
   const out = [];
-  const add = (id, icon, title, detail, earnedAt, progress) => out.push({ id, icon, title, detail, earned: !!earnedAt, earnedAt: earnedAt || null, progress: progress || null });
+  const en = actor.user?.lang === 'en';
+  const add = (id, icon, title, detail, earnedAt, progress) => out.push({ id, icon, title: en ? EN[id]?.[0] || title : title, detail: en ? EN[id]?.[1] ?? detail : detail, earned: !!earnedAt, earnedAt: earnedAt || null, progress: progress || null });
 
   const sessions = pub('session').filter((s) => s.data.status !== 'planned');
   for (const m of MILESTONES) add(`sessions-${m}`, 'calendar', m === 1 ? 'Première session' : `${m} sessions`, `Jouer ${m} session${m > 1 ? 's' : ''} ensemble`, sessions[m - 1]?.created_at, { value: Math.min(sessions.length, m), max: m });

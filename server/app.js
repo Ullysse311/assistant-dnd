@@ -11,6 +11,7 @@ import { createLogger } from './lib/log.js';
 import { requireUser, requireAdmin, csrfGuard } from './lib/auth.js';
 import { withActor, idempotency, errorHandler, purgeIdempotency } from './lib/http.js';
 import { newToken, sha256, now, addSeconds } from './lib/ids.js';
+import { langOf, tr } from './lib/i18n.js';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -76,7 +77,7 @@ export async function createApp(ctx) {
   const api = express.Router();
   api.use(express.json({ limit: '2mb' }));
   api.use(rateLimit({ windowMs: 60_000, limit: ctx.config.apiRateLimit ?? 1200, standardHeaders: 'draft-8', legacyHeaders: false,
-    handler: (_req, res) => res.status(429).json({ error: { code: 'rate_limited', message: 'Trop de requêtes. Patiente un instant.' } }) }));
+    handler: (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de requêtes. Patiente un instant.', langOf(req)) } }) }));
   api.use(csrfGuard);
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   // rejeu des écritures (Idempotency-Key) pour les utilisateurs connectés
@@ -90,7 +91,7 @@ export async function createApp(ctx) {
     const mod = await import(path.join(routesDir, f));
     mod.default(api, ctx);
   }
-  api.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Route inconnue.' } }));
+  api.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: tr('Route inconnue.', langOf(req)) } }));
   app.use('/api', api);
 
   // Client web (fichiers statiques). Les sources (web/src) ne sont pas servies.
@@ -100,7 +101,7 @@ export async function createApp(ctx) {
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: '1d' }));
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
   app.use(errorHandler(ctx));
-  app.use((_req, res) => res.status(404).type('text').send('Introuvable.'));
+  app.use((req, res) => res.status(404).type('text').send(tr('Introuvable.', langOf(req))));
 
   purgeIdempotency(ctx);
   return app;
