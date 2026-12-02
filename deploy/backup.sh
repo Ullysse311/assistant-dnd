@@ -115,6 +115,8 @@ commit=$(git -c safe.directory="$ROOT_DIR" -C "$ROOT_DIR" rev-parse --short HEAD
 members=(-C "$STAGE" MANIFEST.txt grimoire.db .env)
 [[ -d $DATA/uploads ]] && members+=(-C "$DATA" uploads)
 [[ -f $DATA/secret ]] && members+=(-C "$DATA" secret)
+# clés de notification créées par l'appli (sans elles, tous les abonnements push seraient à refaire après restauration)
+[[ -f $DATA/vapid.json ]] && members+=(-C "$DATA" vapid.json)
 [[ -f $DATA/secret ]] || [[ -n $(env_get SECRET) ]] || warn "Aucun fichier secret ni SECRET dans .env : les clés API enregistrées ne pourront pas être relues après restauration."
 
 archive="$BACKUP_DIR/$TYPE/grimoire-$ts.tar.gz"

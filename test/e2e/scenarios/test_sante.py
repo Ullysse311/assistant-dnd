@@ -34,11 +34,17 @@ def t_sante(b):
         assert 'Marche à suivre' in li.inner_text(), li.inner_text()
     p.locator('[data-key="ad-health"]').scroll_into_view_if_needed(); settle(p, 200)
     p.locator('[data-key="ad-health"]').screenshot(path=shot_path('sante-pc'))
+    # écran des campagnes : l'administrateur a « Créer une campagne », qui mène au formulaire
+    go(p, '#/campaigns'); settle(p, 500)
+    p.click('a[href="#/settings/admin"]'); settle(p, 900)
+    p.wait_for_selector('#f-admCampName', timeout=8000)
     # un joueur n'a pas la section Administration
     ctx2, p2 = new_page(b, w=390, h=844, real=True)
     login(p2, 'remy')
     go(p2, f'#/c/{cid}/settings'); settle(p2, 600)
     assert p2.locator('[data-key="ad-health"]').count() == 0
+    go(p2, '#/campaigns'); settle(p2, 500)
+    assert p2.locator('a[href="#/settings/admin"]').count() == 0, 'pas de création de campagne pour un joueur'
     ctx2.close()
     # anglais natif, téléphone
     ctx3, p3 = new_page(b, w=390, h=844, real=True, lang='en')

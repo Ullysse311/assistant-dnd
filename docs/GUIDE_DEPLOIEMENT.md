@@ -2,7 +2,7 @@
 
 Ce guide t'accompagne de zéro jusqu'à un Grimoire en ligne, en HTTPS, sauvegardé chaque nuit et facile à mettre à jour. Il vise une personne à l'aise avec un terminal, sans être administrateur système de métier. Compte une heure pour la première installation, dont une bonne partie d'attente.
 
-Toutes les commandes se copient telles quelles. Remplace seulement les valeurs en `MAJUSCULES` ou les exemples (`grimoire.exemple.fr`, `toi@exemple.fr`, `203.0.113.10`).
+Toutes les commandes se copient telles quelles. Remplace seulement les valeurs en `MAJUSCULES` ou les exemples (`grimoire.mondomaine.fr`, `toi@exemple.fr`, `203.0.113.10`).
 
 **Sommaire**
 
@@ -256,13 +256,13 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien"
 
 ## 5. Campagne, MJ et joueurs
 
-1. **Crée la campagne** dans l'application avec ton compte administrateur, depuis l'écran des campagnes. Le créateur d'une campagne en devient automatiquement **MJ**.
+1. **Crée la campagne** dans l'application avec ton compte administrateur : **Réglages → Administration → « Nouvelle campagne »** (l'écran des campagnes, vide au début, y mène par le bouton « Créer une campagne »). Seul un administrateur peut créer une campagne ; son créateur en devient automatiquement **MJ**.
 2. **Invite les membres**, chacun avec un lien à usage unique (valable 14 jours par défaut) et un rôle :
    - `gm` : MJ (voit les entrées « MJ », modère la base commune, gère les membres) ;
    - `player` : joueur ;
    - `guest` : invité, en lecture seule.
 
-   Tu peux créer les invitations dans l'application (écran des membres de la campagne, réservé au MJ et à l'administrateur) ou en ligne de commande :
+   Tu peux créer les invitations dans l'application (**Réglages → Campagne**, parties « Membres et rôles » et « Invitations », visibles du seul MJ de la campagne) ou, en tant qu'administrateur du serveur, en ligne de commande :
 
    ```bash
    sudo /opt/grimoire/deploy/admin.sh list-campaigns            # repère l'identifiant de la campagne
@@ -271,7 +271,7 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien"
    ```
 
 3. **Envoie chaque lien en privé** (message direct, pas un salon public) : la première personne qui l'ouvre crée son compte avec.
-4. **Si tu es joueur et pas MJ** : une fois le vrai MJ arrivé (rôle `gm`), passe-toi en `player` depuis l'écran des membres. Une campagne garde toujours au moins un MJ.
+4. **Si tu es joueur et pas MJ** : une fois le vrai MJ arrivé (rôle `gm`), passe-toi en `player` dans Réglages → Campagne → « Membres et rôles ». Une campagne garde toujours au moins un MJ.
 
 Rappel des règles de confidentialité : une note **privée** n'est lisible que par son auteur, ni par le MJ ni par l'administrateur, même en accédant au serveur par l'application. (L'administrateur système qui a accès au fichier de base de données peut techniquement tout lire : c'est toi, garde cet accès pour toi.)
 
@@ -333,7 +333,7 @@ sudo nano .env                              # recopie les deux clés
 sudo docker compose up -d
 ```
 
-**Ne change plus ces clés ensuite** : tous les abonnements existants deviendraient invalides (chacun devrait réactiver les notifications). Elles sont incluses dans les sauvegardes (fichier `.env`).
+**Ne change plus ces clés ensuite** : tous les abonnements existants deviendraient invalides (chacun devrait réactiver les notifications). Elles sont incluses dans les sauvegardes (fichier `.env`, ou `data/vapid.json` si l'appli les a créées elle-même).
 
 ---
 
@@ -344,9 +344,10 @@ sudo docker compose up -d
 Chaque nuit à **3 h 30**, `backup.sh` (planifié dans `/etc/cron.d/grimoire`) :
 
 1. fait une **copie cohérente de la base SQLite pendant que le site tourne** (`scripts/backup.mjs`, API de sauvegarde en ligne de SQLite : aucune coupure, les écritures en cours sont incluses), puis vérifie la copie (`PRAGMA integrity_check`) ;
-2. range dans une archive `grimoire-AAAAMMJJ-HHMMSS.tar.gz` : la base (`grimoire.db`), les fichiers envoyés (`uploads/`), le secret du serveur (`secret`, qui chiffre les clés API enregistrées), la configuration (`.env`) et un `MANIFEST.txt` ;
+2. range dans une archive `grimoire-AAAAMMJJ-HHMMSS.tar.gz` : la base (`grimoire.db`), les fichiers envoyés (`uploads/`), le secret du serveur (`secret`, qui chiffre les clés API enregistrées), les clés de notification si l'appli les a créées elle-même (`vapid.json`), la configuration (`.env`) et un `MANIFEST.txt` ;
 3. garde **7 archives quotidiennes** et **4 hebdomadaires** dans `/var/backups/grimoire/` (accessibles à root seulement) ;
 4. envoie l'archive hors du serveur si tu l'as configuré (§ 9.3).
+5. laisse un repère (`data/backups/last-backup.json`) que lisent `admin.sh doctor`, `admin.sh stats` et l'écran Réglages → Administration → « Santé du serveur ».
 
 Le journal est dans `/var/log/grimoire-backup.log`. Sauvegarde immédiate (rangée à part, 10 dernières conservées) :
 
@@ -460,7 +461,7 @@ Une sauvegarde jamais testée n'est qu'un espoir. Deux niveaux :
 
   Le script extrait l'archive, contrôle l'intégrité de la base et affiche son contenu (nombre de comptes, personnages, entrées…).
 
-- **Une ou deux fois par an (30 minutes)** : restauration complète sur un serveur neuf, comme après une panne (§ 9.6), avec un sous-domaine de test (`test-grimoire.mondomaine.fr`). Connecte-toi, ouvre quelques notes et une image, puis supprime ce serveur de test.
+- **Une ou deux fois par an (30 minutes)** : restauration complète sur un serveur neuf, comme après une panne (§ 9.6), mais avec un sous-domaine de test (`test-grimoire.mondomaine.fr`) donné à `install.sh`, et en restaurant **sans** l'ancienne configuration (`restore.sh … --without-env`) : sinon le serveur de test reprendrait le domaine de production et Caddy demanderait son certificat. Connecte-toi, ouvre quelques notes et une image, puis supprime ce serveur de test.
 
 ### 9.6 Reconstruire sur un nouveau serveur (panne, changement d'hébergeur)
 
@@ -472,7 +473,7 @@ Une sauvegarde jamais testée n'est qu'un espoir. Deux niveaux :
    sudo /opt/grimoire/deploy/restore.sh /root/grimoire-AAAAMMJJ-HHMMSS.tar.gz --with-env
    ```
 
-   `--with-env` reprend l'ancien `.env` (clés VAPID, clé Anthropic, réglages) ; l'uid de l'application est réajusté automatiquement. Les comptes, sessions et connecteurs Claude des joueurs continuent de fonctionner.
+   `--with-env` reprend l'ancien `.env` (clés VAPID, clé Anthropic, réglages ; les clés de notification créées par l'appli, `data/vapid.json`, sont de toute façon dans l'archive) ; l'uid de l'application est réajusté automatiquement. Les comptes, sessions et connecteurs Claude des joueurs continuent de fonctionner.
 
 ---
 
@@ -586,7 +587,7 @@ Ce que fait `install.sh`, et ce qui reste à ta charge :
 | Mises à jour de sécurité automatiques | activé | `systemctl status unattended-upgrades` |
 | Application sans privilèges : utilisateur non root, aucune capacité Linux, port 3000 jamais publié | activé (`docker-compose.yml`) | `sudo docker compose ps` (seul Caddy publie 80/443) |
 | HTTPS partout, HSTS, en-têtes de sécurité (CSP…) | activé (Caddy + application) | test sur securityheaders.com |
-| Secrets : `deploy/.env` et `data/secret` lisibles par root seulement, archives en 600 dans un dossier 700 | activé | `sudo ls -l /opt/grimoire/deploy/.env` |
+| Secrets : `deploy/.env` lisible par root seulement ; `data/secret` et `data/vapid.json` en 600, propriété du compte de l'application, dans un dossier 750 ; archives en 600 dans un dossier 700 | activé | `sudo ls -l /opt/grimoire/deploy/.env /opt/grimoire/deploy/data` |
 
 Bonnes pratiques :
 
@@ -743,7 +744,7 @@ Utilise la **console de secours** de l'hébergeur (console VNC/KVM dans l'interf
 
 ## 15. Migration depuis Tobin HQ
 
-Le Grimoire sait importer une sauvegarde de Tobin HQ (personnage, notes, registre…) : dans l'application, **Réglages → Importer**, choisis le fichier de sauvegarde exporté depuis Tobin HQ et la campagne de destination. Un aperçu est affiché avant l'import. Fais une sauvegarde manuelle du serveur juste avant (`sudo /opt/grimoire/deploy/backup.sh --manual`) : en cas de mauvaise surprise, la restauration (§ 9.4) te ramène à l'état d'avant.
+Le Grimoire sait importer une sauvegarde de Tobin HQ (personnage, notes, registre…) : ouvre la campagne de destination, puis **Réglages → Données → « Importer depuis Tobin HQ »** et choisis le fichier de sauvegarde exporté depuis Tobin HQ. Un aperçu s'affiche ; « Importer (en privé) » confirme. Tout arrive dans ton espace privé, tu publies ensuite ce que tu veux. Fais une sauvegarde manuelle du serveur juste avant (`sudo /opt/grimoire/deploy/backup.sh --manual`) : en cas de mauvaise surprise, la restauration (§ 9.4) te ramène à l'état d'avant.
 
 ---
 

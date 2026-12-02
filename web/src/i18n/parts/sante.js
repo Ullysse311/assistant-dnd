@@ -1,6 +1,8 @@
-/* Bilan de santé du serveur (Réglages → Administration) et fuseau horaire de la campagne (Réglages → Campagne). Les textes des points viennent du serveur, déjà dans la
+/* Bilan de santé du serveur (Réglages → Administration) fuseau horaire de la campagne (Réglages → Campagne) et création de la première campagne (écran des campagnes). Les textes des points viennent du serveur, déjà dans la
    langue du compte ; ici seulement le cadre. Mêmes clés en français et en anglais. */
 const fr = {
+  'camp.create': 'Créer une campagne',
+  'camp.noneAdmin': 'Aucune campagne pour l’instant. Tu es administrateur : crée la première, tu en seras le MJ, puis invite les joueurs depuis Réglages → Campagne.',
   'sante.tz': 'Fuseau horaire de la campagne',
   'sante.tzHint': 'Pour les heures des expéditions, leurs rappels (la veille et 2 h avant) et l’export d’agenda.',
   'sante.title': 'Santé du serveur',
@@ -18,6 +20,8 @@ const fr = {
   'sante.sumErr': { one: '{n} problème à corriger', other: '{n} problèmes à corriger' },
 };
 const en = {
+  'camp.create': 'Create a campaign',
+  'camp.noneAdmin': 'No campaign yet. You are the administrator: create the first one (you will be its GM), then invite the players from Settings → Campaign.',
   'sante.tz': 'Campaign time zone',
   'sante.tzHint': 'Used for expedition times, their reminders (the day before and 2 hours before) and the calendar export.',
   'sante.title': 'Server health',

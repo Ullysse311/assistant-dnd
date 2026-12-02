@@ -23,8 +23,8 @@ const USAGE = `Administration du Grimoire de la Guilde
 Utilisation : node scripts/admin.mjs <commande> [options]
 
 Commandes :
-  create-admin <identifiant> [--name "Nom affiché"] [--email adresse] [--password-stdin]
-        Crée un compte administrateur (mot de passe demandé sans écho).
+  create-admin <identifiant> [--name "Nom affiché"] [--email adresse] [--lang fr|en] [--password-stdin]
+        Crée un compte administrateur (mot de passe demandé sans écho ; --lang en : appli en anglais).
   reset-password <identifiant> [--password-stdin]
         Change le mot de passe d'un compte et le déconnecte de tous ses appareils.
   invite [--campaign <id>] [--role player|gm|guest] [--admin] [--days 14] [--note "texte"]

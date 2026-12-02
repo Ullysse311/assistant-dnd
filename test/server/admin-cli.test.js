@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../server/config.js';
-import { createContext } from '../../server/app.js';
+import { createContext, ensureBootstrap } from '../../server/app.js';
 import { createCampaign, acceptInvite } from '../../server/services/campaigns.js';
 import { checkLogin } from '../../server/services/users.js';
 import { sha256, now, addSeconds } from '../../server/lib/ids.js';
@@ -92,6 +92,9 @@ test('invite : lien administrateur sans campagne, utilisable pour créer un comp
   assert.equal(row.campaign_id, null);
   const days = (Date.parse(row.expires_at) - Date.parse(row.created_at)) / 86400e3;
   assert.equal(Math.round(days), 7);
+  // un redémarrage de l'appli (ensureBootstrap) ne supprime pas un lien créé à la main
+  ensureBootstrap(ctx);
+  assert.ok(ctx.db.prepare('SELECT 1 FROM invites WHERE token_hash = ?').get(sha256(token)), 'le lien survit au redémarrage');
   const out = acceptInvite(ctx, token, { account: { username: 'noah', password: 'motdepasse-solide', displayName: 'Noah' } });
   assert.equal(out.user.isAdmin, true);
 });

@@ -24,16 +24,18 @@ export function createContext(config) {
   return ctx;
 }
 
+const BOOTSTRAP_NOTE = 'Premier administrateur';
 /** Premier démarrage : aucune personne inscrite → lien d'invitation administrateur (journalisé). */
 export function ensureBootstrap(ctx) {
   const n = ctx.db.prepare('SELECT COUNT(*) n FROM users').get().n;
-  // une seule invitation administrateur de démarrage à la fois, et aucune une fois qu'un compte existe
-  ctx.db.prepare('DELETE FROM invites WHERE make_admin = 1 AND campaign_id IS NULL AND created_by IS NULL AND used_at IS NULL').run();
+  // une seule invitation administrateur de démarrage à la fois, et aucune une fois qu'un compte existe ;
+  // les liens créés à la main (admin.sh invite --admin, note différente) survivent aux redémarrages
+  ctx.db.prepare('DELETE FROM invites WHERE make_admin = 1 AND campaign_id IS NULL AND created_by IS NULL AND used_at IS NULL AND note = ?').run(BOOTSTRAP_NOTE);
   if (n > 0) return null;
   const token = newToken(24);
   const t = now();
   ctx.db.prepare('INSERT INTO invites (token_hash, campaign_id, role, make_admin, note, created_by, created_at, expires_at) VALUES (?, NULL, ?, 1, ?, NULL, ?, ?)')
-    .run(sha256(token), 'gm', 'Premier administrateur', t, addSeconds(t, 7 * 86400));
+    .run(sha256(token), 'gm', BOOTSTRAP_NOTE, t, addSeconds(t, 7 * 86400));
   const url = `${ctx.config.baseUrl}/#/invite/${token}`;
   ctx.log.info(`Aucun compte : crée l'administrateur avec ce lien (valable 7 jours) → ${url}`);
   return url;

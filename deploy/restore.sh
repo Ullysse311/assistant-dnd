@@ -97,7 +97,7 @@ counts=$(printf '%s' "$check" | sed -n 's/.*"counts":{\([^}]*\)}.*/\1/p' | tr -d
 ok "Base intègre (integrity_check = ok). Contenu : ${counts:-?}"
 nb_uploads=0
 [[ -d $WORK/uploads ]] && nb_uploads=$(find "$WORK/uploads" -type f | wc -l)
-ok "Fichiers envoyés dans l'archive : $nb_uploads ; secret : $([[ -f $WORK/secret ]] && echo présent || echo absent) ; .env : $([[ -f $WORK/.env ]] && echo présent || echo absent)"
+ok "Fichiers envoyés dans l'archive : $nb_uploads ; secret : $([[ -f $WORK/secret ]] && echo présent || echo absent) ; clés push : $([[ -f $WORK/vapid.json ]] && echo présentes || echo 'dans .env ou absentes') ; .env : $([[ -f $WORK/.env ]] && echo présent || echo absent)"
 
 if ((CHECK_ONLY)); then
   ok "Test de restauration réussi : cette archive est utilisable. Rien n'a été modifié."
@@ -150,10 +150,12 @@ if [[ -d $WORK/uploads ]]; then
   mv -- "$WORK/uploads" "$DATA/uploads"
 fi
 [[ -f $WORK/secret ]] && mv -- "$WORK/secret" "$DATA/secret"
+[[ -f $WORK/vapid.json ]] && mv -- "$WORK/vapid.json" "$DATA/vapid.json"
 chown -R "$OWNER" "$DATA"
 chmod 750 "$DATA"
 chmod 600 "$DATA/grimoire.db"
 [[ -f $DATA/secret ]] && chmod 600 "$DATA/secret"
+[[ -f $DATA/vapid.json ]] && chmod 600 "$DATA/vapid.json"
 if ((restore_env)); then
   [[ -f $ENV_FILE ]] && cp -p -- "$ENV_FILE" "$ASIDE/.env"
   if [[ -f $ENV_FILE ]]; then cat -- "$WORK/.env" >"$ENV_FILE"; else install -m 600 -- "$WORK/.env" "$ENV_FILE"; fi

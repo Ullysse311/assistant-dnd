@@ -51,6 +51,8 @@ COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 COPY --from=build /app/web ./web
 COPY --from=build /app/scripts ./scripts
+# guides affichés dans l'appli (/api/docs : connecteur Claude, guide du joueur, déploiement ; FR et EN)
+COPY --from=build /app/docs ./docs
 # /data appartient à l'utilisateur non root « node » (uid 1000) ; docker-compose peut imposer un autre uid (APP_UID)
 RUN mkdir -p /data && chown node:node /data
 USER node
