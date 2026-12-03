@@ -51,7 +51,12 @@ test('bonus du MJ : réservé au MJ de la campagne, journalisé, visible du joue
   // un bonus non « MJ » ne se retire pas par ce chemin
   const sheet = (await P.julien.get(`${B}/characters/${tobin}`)).body.sheet;
   sheet.bonuses.push({ id: 'objet01', target: 'ac', value: 1, label: 'Anneau', source: 'item' });
+  // le joueur qui enregistre sa fiche entière ne peut ni retirer, ni modifier, ni forger un bonus du MJ
+  sheet.bonuses = sheet.bonuses.filter((x) => x.source !== 'gm');
+  sheet.bonuses.push({ id: 'faux01', target: 'ac', value: 10, label: 'Faux bonus', source: 'gm', by: 'x' });
   await P.julien.put(`${B}/characters/${tobin}/sheet`, { sheet });
+  const kept = (await P.julien.get(`${B}/characters/${tobin}`)).body.sheet.bonuses;
+  assert.deepEqual(kept.filter((x) => x.source === 'gm').map((x) => x.id), [b.id], 'le bonus du MJ reste, le faux est ignoré');
   assert.equal((await P.gm.del(`${url}/objet01`)).status, 404);
   assert.equal((await P.julien.del(`${url}/${b.id}`)).status, 403, 'le joueur passe par sa fiche, pas par ce chemin');
   const del = await P.gm.del(`${url}/${b.id}`);

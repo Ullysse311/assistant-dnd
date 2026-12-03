@@ -76,6 +76,11 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });
   const next = obj(sheet, { name: 'fiche', optional: false, maxBytes: 400000 });
+  // les bonus accordés par le MJ (source « gm ») ne se modifient que par l'endpoint du MJ : la fiche enregistrée par le
+  // joueur garde ceux de la version actuelle, et ceux qu'il enverrait lui-même sont ignorés
+  const prevGm = (Array.isArray(parseJson(row.sheet)?.bonuses) ? parseJson(row.sheet).bonuses : []).filter((b) => b && b.source === 'gm');
+  next.bonuses = [...(Array.isArray(next.bonuses) ? next.bonuses : []).filter((b) => b && b.source !== 'gm'), ...prevGm];
+  if (!next.bonuses.length && !Array.isArray(sheet.bonuses)) delete next.bonuses;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
   save(ctx, actor, row, next, { q, d: '', i18n: label ? undefined : { fr: { q: 'Fiche modifiée' }, en: { q: 'Sheet edited' } } });
   return get(ctx, actor, id);
