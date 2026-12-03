@@ -418,3 +418,4 @@ img.esp-portrait { object-fit: cover; padding: 0; }
 .tb-sneakrow .chip { min-height: 44px; white-space: normal; text-align: left; }
 /* puce « Nouveau personnage » posée sur le fond de page (thèmes à fond sombre et cartes claires) */
 .esp-switch .chip.esp-dashed { color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 55%, transparent); }
+.esp-rollmode { gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; align-items: center; }

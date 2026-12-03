@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.3.3 (3 décembre 2026, petit matin) — avantage depuis la fiche
+- Fiche : un choix « Normal / Avantage / Désavantage » pour le prochain jet de d20 (par exemple le nain contre Empoisonné, ou un avantage accordé par le MJ) ; il revient à « Normal » après le jet. Les états de la fiche restent comptés automatiquement.
+- Guides joueur FR/EN : la ligne correspondante.
+- **Qualité** : 164 tests serveur, 134 tests de règles, 64 tests d'interface, 83 scénarios de navigateur.
+
 ## 1.3.2 (3 décembre 2026, petit matin) — finitions
 - Ressources de classe nommées « anglais (français) » en français, comme le reste de l'appli : « Wild Shape (Forme sauvage) −1 », « Second Wind (Second souffle) +1 ».
 - Assistant de personnage : à la fin, un rappel des compétences de classe à cocher et du don à choisir dès le niveau 4 (l'assistant ne les choisit pas).

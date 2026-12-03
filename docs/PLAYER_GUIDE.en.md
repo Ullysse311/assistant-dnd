@@ -50,7 +50,7 @@ Around it: **Quests** (open, active, done, abandoned), the session **Timeline** 
 - **End of session**: Claude drafts a recap from the log (or you get a pre-filled template without AI), a player reviews and approves it. Posting to Slack **always shows the exact text and asks for your confirmation**. The session note earns Heroic Inspiration: one button marks it on your sheet.
 - **Combat**: during a fight, the **Combat** tab replaces "Tonight". Initiative order is shared and your **My character** card has everything at hand: HP (keypad, 3 taps), conditions and Exhaustion in one tap, attacks and Sneak Attack in one tap, Bonus Actions. One turn before yours you get **"You're up next"**; on your turn the **"Your turn!"** banner stays under the header of every screen (sound and vibration if enabled), with HP, "Open combat" and "End my turn". Your HP and conditions come from your sheet: the GM sees them change live, but only you can change them.
 - **Loot**: a "loot" line in the log opens a pre-filled loot entry (coins, items) that you check before publishing it.
-- **Dice**: Advantage, Disadvantage, Halfling Luck, private, GM-only or public rolls. Other players' statistics only show if they opt in.
+- **Dice**: Advantage, Disadvantage, Halfling Luck, private, GM-only or public rolls. On the sheet, "Advantage" or "Disadvantage" above the rolls applies to your next d20; conditions (Poisoned, Prone…) and Halfling Luck are counted automatically. Other players' statistics only show if they opt in.
 - **Travel**: days on the road, rations, water, forced march (SRD rules).
 
 ## 6. The GM and organization

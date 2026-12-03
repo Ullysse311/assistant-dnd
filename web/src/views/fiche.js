@@ -264,7 +264,10 @@ function render(ctx) {
       ${abilitiesCard(ctx, c, d)}${attacksCard(ctx, c, d)}${skillsCard(ctx, c, d)}${magicCard(ctx, c, d)}${resourcesCard(ctx, c, d)}${detailsCard(ctx, c, d)}${featuresCard(ctx, c, d)}</div>`;
   }
   const fab = paper ? `<button type="button" class="esp-fab" data-a="f-paper-view" aria-label="${th('espace.paper.open')}" title="${th('espace.paper.open')}" data-key="fab">${icon('paper')}</button>` : '';
-  return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}${own ? commandBar(ctx, { id: 'fiche', hint: false }) : ''}${modeSeg}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;
+  // avantage / désavantage pour le prochain d20 de la fiche (ex. le nain contre Empoisonné), remis à « normal » après le jet
+  const rm = ['normal', 'adv', 'dis'].includes(ctx.ui.rollMode) ? ctx.ui.rollMode : 'normal';
+  const rollMode = own ? `<div class="row esp-rollmode" data-key="rollmode"><span class="seg sm" role="radiogroup" aria-label="${th('espace.roll.nextMode')}">${['normal', 'adv', 'dis'].map((m) => `<label><input type="radio" name="f-rollmode" value="${m}" data-a="f-rollmode"${m === rm ? ' checked' : ''}><span>${th('soiree.dice.' + m)}</span></label>`).join('')}</span><small class="muted">${th('espace.roll.nextModeHint')}</small></div>` : '';
+  return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}${own ? commandBar(ctx, { id: 'fiche', hint: false }) : ''}${modeSeg}${rollMode}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;
 }
 
 /** « de Force », « d’Intelligence » (élision devant une voyelle). */
@@ -274,6 +277,10 @@ const deName = (fr) => (/^[aeiouyàâéèêîôûh]/i.test(String(fr || '')) ? `
 const cur = (ctx) => shownChar(ctx);
 async function doRoll(ctx, expr, label, o = {}) {
   const c = cur(ctx);
+  // mode choisi au-dessus de la zone de jet : seulement pour un d20, une seule fois
+  const m = /^\s*1d20\b/i.test(expr) ? ctx.ui.rollMode : null;
+  if (m === 'adv') o = { ...o, adv: true }; else if (m === 'dis') o = { ...o, dis: true };
+  if (m && m !== 'normal') ctx.ui.rollMode = 'normal';
   const r = await rollDice(ctx, expr, label, { characterId: c?.id, ...o });
   ctx.set({ lastRoll: { ...r, cid: c?.id } });
   // sur téléphone, la zone du jet (en haut de la fiche) peut être hors de l'écran : le résultat en toast
@@ -332,6 +339,7 @@ export default {
       await act(ctx, cur(ctx), 'deathSave', { roll: r.nat ?? r.total });
     },
     'f-sneak': (el, ctx) => ctx.set({ sneak: !ctx.ui.sneak }),
+    'f-rollmode': (el, ctx) => ctx.set({ rollMode: el.value }),
     'f-roll': (el, ctx) => {
       const c = cur(ctx); const d = derive(c.sheet);
       const id = el.dataset.id;

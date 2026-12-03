@@ -50,7 +50,7 @@ Autour : **Quêtes** (ouvertes, en cours, terminées, abandonnées), **Chronolog
 - **Fin de session** : Claude propose un résumé à partir du fil (ou un modèle pré-rempli sans IA), un joueur le relit et le valide. L'envoi sur Slack affiche **toujours le texte exact et demande ta confirmation**. La note de session rapporte une Inspiration héroïque : un bouton la coche sur ta fiche.
 - **Combat** : pendant un combat, l'onglet **Combat** remplace « Ce soir ». L'ordre d'initiative est commun et ta carte **« Mon personnage »** a tout sous la main : PV (pavé, 3 touchers), états et épuisement en un toucher, attaques et Sneak Attack en un toucher, actions bonus. Un tour avant le tien, **« Tu es le prochain »** ; à ton tour, le bandeau **« C'est à toi ! »** reste sous l'en-tête de n'importe quel écran (son et vibration si tu les as activés), avec PV, « Voir le combat » et « Fin de mon tour ». Tes PV et tes états sont ceux de ta fiche : le MJ les voit changer en direct, mais seul toi les modifies.
 - **Butin** : une ligne « butin » du fil ouvre un butin pré-rempli (pièces, objets) que tu vérifies avant de le publier.
-- **Dés** : avantage, désavantage, Luck du halfelin, jets privés, au MJ ou publics. Les statistiques des autres n'apparaissent que s'ils l'acceptent.
+- **Dés** : avantage, désavantage, Luck du halfelin, jets privés, au MJ ou publics. Sur la fiche, « Avantage » ou « Désavantage » au-dessus des jets vaut pour le prochain d20 ; les états (Empoisonné, À terre…) et la Chance halfeline sont comptés tout seuls. Les statistiques des autres n'apparaissent que s'ils l'acceptent.
 - **Voyage** : jours de route, rations, eau, marche forcée (règles du SRD).
 
 ## 6. Le MJ et l'organisation
