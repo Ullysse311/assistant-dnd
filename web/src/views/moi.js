@@ -3,7 +3,8 @@
    rappels à venir. « La fiche papier reste reine » : chacun choisit son niveau, de « seulement mes notes » à
    « fiche complète suivie en direct ». */
 import { derive, moneyStr } from '../../../shared/rules/index.js';
-import { myChars, espNav, commandBar, skel, visChip, quickNote, flavor, remember } from './_espace.js';
+import { myChars, espNav, commandBar, skel, visChip, quickNote, flavor, remember, offersHtml } from './_espace.js';
+import { stockRowHtml } from './_g1-flows.js';
 import { newCharacterWizard, classLine } from './_espace-flows.js';
 import { portraitHtml } from './fiche.js';
 import { dueState, trackingMode } from './_espace-logic.js';
@@ -41,9 +42,16 @@ function charCard(ctx, list) {
     <div class="hp"><div><span class="hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · +${hp.temp} ${th('w.perso.temp')}` : ''} · ${th('w.perso.ac')} ${d.ac}</span></div>
       <div class="row nowrap"><button type="button" class="btn chipbtn" data-a="esp-hp" data-k="damage" data-id="${esc(c.id)}">${icon('minus')}<span>${th('w.perso.damage')}</span></button><button type="button" class="btn primary" data-a="esp-hp" data-k="heal" data-id="${esc(c.id)}">${icon('plus')}<span>${th('w.perso.heal')}</span></button></div></div>
     <div class="bar ${pct <= 25 ? 'bad' : pct <= 50 ? 'warn' : ''}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
+    ${stocksHtml(ctx, c, d)}
     <div class="row between">${pick || `<span class="small muted">${light ? th('espace.mode.light') : th('espace.mode.full')}</span>`}
       <span class="row nowrap">${c.sheet.paperPhoto ? `<button type="button" class="btn ghost sm" data-a="esp-paper" data-id="${esc(c.id)}">${icon('paper')}<span>${th('espace.paper.short')}</span></button>` : ''}<button type="button" class="btn ghost sm" data-a="esp-new-char">${icon('plus')}<span>${th('espace.char.new')}</span></button></span></div>
   </section>`;
+}
+
+/** Réserves (R8 : pain, rations…) en jauges compactes sur la carte « Mon personnage ». */
+function stocksHtml(ctx, c, d) {
+  const st = (d.resources || []).filter((r) => r.kind === 'stock');
+  return st.length ? `<div class="g1-stocks" data-key="stocks">${st.map((r) => stockRowHtml(ctx, c, r, { compact: true })).join('')}</div>` : '';
 }
 
 function tiles(ctx, list) {
@@ -96,7 +104,8 @@ export default {
     const head = `<header class="view-h" data-key="head"><div><h1>${th('espace.nav.moi')}</h1><p class="greet">${esc(greet)}</p></div></header>`;
     if (ctx.role === 'guest') return `${head}<section class="card empty" data-key="guest"><p>${th('espace.moi.guest')}</p></section>`;
     const char = q.loading ? `<div class="card">${skel(3)}</div>` : q.error ? `<div class="card"><p class="bad">${esc(q.error.message)}</p></div>` : charCard(ctx, list);
-    return `${head}${espNav(ctx, 'moi')}${commandBar(ctx, { id: 'moi' })}<div class="esp-moi">${char}${tiles(ctx, list)}${lastNotes(ctx)}${reminders(ctx)}</div>`;
+    const active = ctx.character && list.find((x) => x.id === ctx.character.id);
+    return `${head}${espNav(ctx, 'moi')}${commandBar(ctx, { id: 'moi' })}<div class="esp-moi">${char}${active ? offersHtml(ctx, active, { key: 'moi-offers' }) : ''}${tiles(ctx, list)}${lastNotes(ctx)}${reminders(ctx)}</div>`;
   },
   actions: {
     'moi-new': (el, ctx) => newCharacterWizard(ctx, { mode: el.dataset.mode }),

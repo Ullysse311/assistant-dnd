@@ -1,0 +1,110 @@
+/* Chantier G1 « Personnage » : objets v2, équipement, bonus et détail des calculs, réserves, aptitudes en un geste,
+   propositions du moteur. Uniquement des jetons du système de design (aucune couleur en dur) ; cibles de 44 px. */
+
+/* blocs masqués (cases « arme », « armure », « charges ») : [hidden] l'emporte sur display: grid */
+.g1-itemform [hidden], .g1-bonusform [hidden] { display: none !important; }
+
+/* ---------- propositions du moteur (carte commune, voir _espace.js offersHtml) */
+.g1-offers { border-left: 4px solid var(--brand); }
+.g1-offer-list > li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.g1-offer-list > li > .grow { flex: 1 1 14rem; font-weight: 600; }
+.g1-offers .btn.sm, .g1-feats .btn.sm, .g1-equip .btn.sm, .g1-bonuses .btn.sm, .g1-takelist .btn.sm, .g1-sac-more .btn.sm, .g1-react .chip { min-height: 44px; }
+.g1-bonuses .iconbtn.sm, .g1-ch .iconbtn.sm { width: 44px; height: 44px; }
+
+/* ---------- valeurs cliquables (détail des calculs) */
+.g1-acpill { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); cursor: pointer; font: inherit; font-weight: 700; }
+.g1-kv { display: block; width: 100%; text-align: left; background: var(--surface2); border: 1px solid transparent; border-radius: var(--radius); padding: 6px 10px; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.g1-kv span { display: block; color: var(--muted); font-size: .85rem; }
+.g1-kv b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+.g1-kv:hover, .g1-acpill:hover { border-color: var(--brand); }
+.g1-ex { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.g1-ex h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: var(--fs-2); }
+.g1-ex h3 b { font-size: var(--fs-3); }
+.g1-ex-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.g1-ex-parts li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.g1-ex-parts li b { min-width: 3.2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.g1-ex-line { margin: 4px 0 0; overflow-wrap: anywhere; }
+.g1-ex-others { margin-top: 16px; }
+.g1-h3 { font-size: var(--fs-1); margin: 12px 0 4px; color: var(--on-muted); text-transform: none; }
+
+/* ---------- éditeur d'objet */
+.g1-itemform { display: grid; gap: 12px; }
+.g1-sec { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 12px; margin: 0; min-width: 0; }
+.g1-sec > legend { font-weight: 700; padding: 0 6px; }
+.g1-sub { margin-top: 6px; }
+.g1-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+@media (min-width: 720px) { .g1-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.g1-grid .field { min-width: 0; }
+.g1-props .chips { gap: 6px; }
+.chipcheck { border: 1px solid var(--line); border-radius: var(--pill); padding: 0 12px; background: var(--surface); }
+.chipcheck:has(input:checked) { border-color: var(--brand); }
+.g1-brow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px; border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; }
+@media (min-width: 720px) { .g1-brow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr); align-items: end; } .g1-brow > .btn { grid-column: 1 / -1; justify-self: end; } }
+.g1-brow > .btn { justify-self: start; min-height: 44px; }
+.g1-srd-note:empty { display: none; }
+.g1-srd-note { color: var(--ok); font-weight: 600; margin: -4px 0 6px; }
+
+/* ---------- fiche d'un objet */
+.g1-itemview .chips { gap: 6px; }
+.g1-facts { margin: 8px 0; }
+.g1-charges { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
+.g1-effs > li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.g1-desc { margin-top: 8px; }
+.g1-item-acts { margin-top: 12px; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- sac */
+.g1-item-n { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 700; color: inherit; text-align: left; cursor: pointer; min-height: 44px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.g1-item-n:hover { text-decoration-color: var(--brand); }
+.g1-facts-line { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; }
+.g1-facts-line > span:not(:last-child)::after { content: ' ·'; color: var(--muted); }
+.g1-ch { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 600; }
+.g1-desc-d { margin-top: 4px; }
+.g1-desc-d > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--on-muted); font-weight: 600; }
+.esp-item-c .iconbtn.on { color: var(--brand); border-color: var(--brand); }
+.g1-sac-more { gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.g1-carry .card-h b { font-variant-numeric: tabular-nums; }
+.g1-carry.bad .card-h b { color: var(--bad); }
+.g1-takelist > li { display: flex; align-items: center; gap: 10px; }
+.g1-takelist > li > .grow { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- équipement porté */
+.g1-eq > li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.g1-eq-k { flex: 0 0 5.5rem; color: var(--on-muted); font-size: .92rem; font-weight: 700; }
+.g1-eq-n { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; justify-content: center; }
+span.g1-eq-n { cursor: default; }
+.g1-eq-n small { overflow-wrap: anywhere; }
+.g1-warn { list-style: none; margin: 8px 0 0; padding: 8px 10px; border-radius: var(--radius); background: var(--warn-soft); color: var(--ink); display: grid; gap: 4px; }
+.g1-warn li { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; }
+.g1-warn svg { flex: none; color: var(--warn); margin-top: 2px; }
+
+/* ---------- aptitudes en un geste */
+.g1-feats .list > li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.g1-feats .grow { flex: 1 1 12rem; min-width: 0; }
+.g1-feat-m { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.g1-uses { font-variant-numeric: tabular-nums; min-width: 3.2ch; text-align: right; }
+
+/* ---------- bonus */
+.g1-bonus > li { display: flex; align-items: center; gap: 8px; }
+.g1-bonus .grow { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.g1-src { vertical-align: middle; }
+
+/* ---------- réserves (R8) */
+.g1-stock { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name step' 'gauge gauge' 'mood mood'; align-items: center; gap: 2px 10px; padding: 4px 0; }
+.g1-stock-n { grid-area: name; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.g1-stock-n:disabled { cursor: default; }
+.g1-stock-i { font-size: 1.2em; }
+.g1-stock .esp-stepper { grid-area: step; }
+.g1-stock .esp-stepper b small { color: var(--muted); font-weight: 600; }
+.g1-stock .iconbtn { width: 44px; height: 44px; }
+.g1-gauge { grid-area: gauge; height: 10px; border-radius: var(--pill); background: var(--line); overflow: hidden; }
+.g1-gauge > i { display: block; height: 100%; background: var(--brand); border-radius: inherit; transition: width var(--dur-2) var(--ease); }
+.g1-gauge.over > i { background: var(--ok); }
+.g1-stock.empty .g1-gauge > i { width: 0 !important; }
+.g1-mood { grid-area: mood; margin: 0; color: var(--on-muted); font-style: italic; }
+.g1-stock.compact { padding: 0; }
+.g1-stocks { display: grid; gap: 4px; margin-top: 8px; }
+
+/* ---------- réactions du moine (formulaire des PV) */
+.g1-react { gap: 6px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+
+@media (prefers-reduced-motion: reduce) { .g1-gauge > i { transition: none; } }

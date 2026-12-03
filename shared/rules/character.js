@@ -21,7 +21,7 @@ import {
 import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
 import { SPELL_ACTIONS } from './spells.js';
 import { PROGRESSION_ACTIONS } from './progression.js';
-import { speciesSpells } from './species.js';
+import { speciesSpells, speciesResistance } from './species.js';
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -632,6 +632,12 @@ H.damage = (s, a, ctx) => {
     resist = true;
     msgs.push(M('info', t(`Résistance (${sp.fr}) aux dégâts de ${dtype.fr.toLowerCase()} : dégâts divisés par deux.`, `${sp.en} Resistance to ${dtype.en} damage: damage halved.`), 'species-resistance', { type: dtype.id }));
   }
+  // Drakéide « Damage Resistance » (SRD 5.2.1 p. 84 : type de l'ascendance draconique) et Tieffelin « Fiendish Legacy »
+  // (p. 86, table Fiendish Legacies : poison, nécrotique ou feu) : le type vient du choix d'origine (sheet.build.origin)
+  if (!resist && dtype && speciesResistance(s.species, s.build?.origin || {}) === dtype.id) {
+    resist = true;
+    msgs.push(M('info', t(`Résistance (${sp.fr}) aux dégâts de ${dtype.fr.toLowerCase()} : dégâts divisés par deux.`, `${sp.en} Resistance to ${dtype.en} damage: damage halved.`), 'species-resistance', { type: dtype.id }));
+  }
   if (!resist) {
     const why = resistanceFrom(s, dtype);
     if (why) { resist = true; msgs.push(M('info', t(`Résistance (${why[0]}) : dégâts divisés par deux.`, `Resistance (${why[1]}): damage halved.`), 'resistance', { from: why[2] })); }
@@ -643,7 +649,7 @@ H.damage = (s, a, ctx) => {
   const abs = Math.min(hp.temp, n);
   hp.temp -= abs;
   const rest = n - abs;
-  if (abs) msgs.push(M('info', t(`${abs} absorbé(s) par les PV temporaires.`, `${abs} absorbed by Temporary Hit Points.`), 'temp-absorbed', { n: abs }));
+  if (abs) msgs.push(M('info', t(`${abs} ${abs > 1 ? 'absorbés' : 'absorbé'} par les PV temporaires.`, `${abs} absorbed by Temporary Hit Points.`), 'temp-absorbed', { n: abs }));
   if (before === 0) {
     if (rest > 0) {
       if (rest >= hp.max) {
@@ -838,7 +844,7 @@ function spendDice(s, a, ctx) {
     count[r.die] = (count[r.die] || 0) + 1;
   }
   for (const [d, c] of Object.entries(count)) {
-    if (c > avail(d)) fail(t(`Seulement ${avail(d)} dé(s) de vie ${d} disponible(s).`, `Only ${avail(d)} ${d} Hit Point Dice left.`), 'hit-dice-left');
+    if (c > avail(d)) fail(t(avail(d) > 1 ? `Seulement ${avail(d)} dés de vie ${d} disponibles.` : avail(d) === 1 ? `Seulement 1 dé de vie ${d} disponible.` : `Plus aucun dé de vie ${d} disponible.`, avail(d) === 1 ? `Only 1 ${d} Hit Point Die left.` : `Only ${avail(d)} ${d} Hit Point Dice left.`), 'hit-dice-left');
   }
   if (s.hp.current === 0) fail(t('Règle 2024 : il faut au moins 1 PV pour un repos court (et donc pour dépenser des dés de vie).',
     '2024 rules: you need at least 1 HP to take a Short Rest (and so to spend Hit Point Dice).'), 'need-1hp');
@@ -1048,7 +1054,7 @@ H.fontOfMagic = (s, a, ctx) => {
   if (!sl || sl.used >= sl.max + (sl.extra || 0)) fail(t(`Pas d’emplacement de niveau ${lvl} disponible.`, `No level ${lvl} spell slot available.`), 'no-slot-left');
   const gain = Math.min(lvl, pts.used);
   // A12 : « You can't have more Sorcery Points than the number shown in the table » (p. 66) → points perdus : confirmation
-  if (gain < lvl && !a.confirm) fail(t(`Tu ne gagnerais que ${gain} point(s) sur ${lvl} (maximum de la table) : confirme pour convertir quand même.`, `You would gain only ${gain} of ${lvl} point(s) (table maximum): confirm to convert anyway.`), 'points-capped');
+  if (gain < lvl && !a.confirm) fail(t(`Tu ne gagnerais que ${gain} ${gain > 1 ? 'points' : 'point'} sur ${lvl} (maximum de la table) : confirme pour convertir quand même.`, `You would gain only ${gain} of ${lvl} ${lvl > 1 ? 'points' : 'point'} (table maximum): confirm to convert anyway.`), 'points-capped');
   sl.used += 1; pts.used -= gain;
   const msgs = gain < lvl ? [M('info', t('Les points de sorcellerie ne dépassent pas le maximum de la table.', "Sorcery Points can't exceed the maximum shown on your table."), 'points-capped')] : [];
   return {
@@ -1369,6 +1375,14 @@ H.itemUpdate = (s, a, ctx) => {
   if (f.tracked !== undefined) it.tracked = !!f.tracked;
   updateItemV2(it, { ...f, ...(f.description !== undefined && f.desc === undefined ? { desc: f.description } : {}) }); // objets v2
   if (!it.name) fail(t('Nom d’objet manquant.', 'The item needs a name.'), 'item-name');
+  // effets déclarés de l'objet (éditeur d'objet, chantier G1) : la liste remplace les bonus liés à l'objet (sauf ceux du MJ)
+  if (Array.isArray(f.bonuses)) {
+    s.bonuses = s.bonuses.filter((b) => b.itemId !== it.id || b.source === 'gm');
+    for (const b of f.bonuses) {
+      const nb = normBonuses([{ ...b, itemId: it.id, source: 'item', requires: b.requires ?? (it.attunement ? { attuned: true } : { equipped: true }) }])[0];
+      if (nb) s.bonuses.push(nb);
+    }
+  }
   return { q: t(`Objet modifié : ${itemLabel(it)}`, `Item edited: ${itemLabel(it, 'en')}`), d: '', msgs: [] };
 };
 H.itemRemove = (s, a, ctx) => {

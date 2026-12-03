@@ -602,7 +602,7 @@ const fr = {
   'outils.wel.char.species': 'Espèce',
   'outils.wel.char.level': 'Niveau',
   'outils.wel.char.create': 'Créer le personnage',
-  'outils.wel.char.created': '{name} est prêt.',
+  'outils.wel.char.created': 'Fiche de {name} prête.',
   'outils.wel.char.share': 'Par défaut, le groupe voit son état (classe, niveau, santé) et le MJ toute la fiche.',
   'outils.wel.char.guest': 'Tu es invité : tu lis tout ce qui est partagé, sans personnage.',
   'outils.wel.dash.text': 'Choisis un modèle de tableau de bord : tu pourras tout déplacer ensuite.',

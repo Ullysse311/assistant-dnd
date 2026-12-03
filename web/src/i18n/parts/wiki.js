@@ -196,7 +196,7 @@ const K = {
   'wiki.diff.skip': [P('… {n} ligne identique', '… {n} lignes identiques'), P('… {n} unchanged line', '… {n} unchanged lines')],
   'wiki.diff.added': ['Ajouté :', 'Added:'],
   'wiki.diff.removed': ['Retiré :', 'Removed:'],
-  'wiki.diff.stats': ['+{add} ligne(s), −{del} ligne(s)', '+{add} line(s), −{del} line(s)'],
+  'wiki.diff.stats': ['Lignes : +{add}, −{del}', 'Lines: +{add}, −{del}'],
 
   // ---- historique
   'wiki.hist.title': ['Historique de la page', 'Page history'],

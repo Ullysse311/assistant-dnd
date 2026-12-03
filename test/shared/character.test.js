@@ -381,7 +381,7 @@ test('dés de vie en multiclassage : par type de dé, le plus gros par défaut, 
   assert.equal(g.s.hitDice.d10.used, 1);
   g.do('spendHitDice', { rolls: [{ die: 'd6', value: 4 }, { die: 'd10', value: 2 }] });
   assert.deepEqual([g.s.hitDice.d10.used, g.s.hitDice.d6.used], [2, 1]);
-  assert.throws(() => g.do('spendHitDice', { rolls: [3] }), /dé\(s\) de vie d10|d6/);
+  assert.throws(() => g.do('spendHitDice', { rolls: [3] }), /(dé|dés) de vie d10|d6/);
   assert.throws(() => g.do('spendHitDice', { rolls: [3], die: 'd8' }), /Pas de dé de vie d8/);
 });
 
