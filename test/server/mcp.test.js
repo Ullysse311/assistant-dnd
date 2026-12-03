@@ -296,12 +296,17 @@ test('matière de résumé de session : ce que le lecteur peut lire, rien de plu
   assert.ok(!txt.includes('triche'), 'la note privée de Rémy n’apparaît pas');
   assert.ok(!r.structuredContent.entries.some((e) => e.id === remyPriv.id));
   assert.ok(r.structuredContent.entries.some((e) => e.id === pub.id));
-  // fenêtre par défaut (7 jours) pour Rémy : pas la note privée de Julien ni l'antre du MJ
+  // sans argument : directement la dernière séance (récente), toujours filtrée pour Rémy
   const w = await okCall('remy', 'session_recap_context', {});
   const wt = textOf(w);
+  assert.match(wt, /Séance 12/);
+  assert.equal(w.structuredContent.sessionId, s.id);
   assert.match(wt, /Soupçons de Rémy/);
   assert.ok(!wt.includes('zéphyrine') && !wt.includes('Vouivre'));
-  assert.match(wt, /Dernière séance enregistrée/);
+  // fenêtre de dates : pas la note privée de Julien ni l'antre du MJ
+  const w2 = textOf(await okCall('remy', 'session_recap_context', { since: new Date(Date.now() - 86400_000).toISOString() }));
+  assert.ok(!w2.includes('zéphyrine') && !w2.includes('Vouivre'));
+  assert.match(w2, /Dernière séance enregistrée/);
   await errCall('julien', 'session_recap_context', { session_id: data.npc.id }, /n’est pas une séance/);
   await errCall('julien', 'session_recap_context', { since: 'hier soir' }, /Date « since » invalide/);
   const since = await okCall('julien', 'session_recap_context', { since: new Date(Date.now() - 3600_000).toISOString() });
@@ -488,6 +493,8 @@ test('MCP QA : termes dans la langue du compte, combat en cours, fil de séance,
   await julien.patch('/api/me', { lang: 'fr' });
   const actsFr = textOf(await okCall('julien', 'list_character_actions', {}));
   assert.match(actsFr, /`damage` — Damage \(Dégâts\) — PV temporaires/);
+  // argument inconnu signalé (type de dégâts)
+  assert.match(textOf(await okCall('julien', 'character_action', { character_id: id, action: 'heal', args: { amount: 1, type: 'piercing' } })), /Ignoré \(argument inconnu de cette action\) : type/);
   // dégâts sans montant : message clair
   await errCall('julien', 'character_action', { character_id: id, action: 'damage', args: {} }, /Valeur manquante/);
   // résultat structuré léger (pas de fiche entière)

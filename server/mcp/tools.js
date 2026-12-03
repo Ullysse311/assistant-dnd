@@ -456,7 +456,15 @@ export function buildServer(ctx, user) {
     // la langue du moteur sera propagée par le service (apply(sheet, action, args, { lang }))
     const r = await characters.applyAction(ctx, actor, character_id, action, args || {});
     const msg = (m) => (typeof m === 'string' ? m : m?.m ? `${m.t && m.t !== 'info' ? `[${m.t}] ` : ''}${m.m}` : JSON.stringify(m));
-    const lines = [`**${r.q || action}**${r.d ? ` — ${r.d}` : ''}`, ...(r.msgs || []).map((m) => `- ${msg(m)}`), '', F.charLine(r.character)];
+    const lines = [`**${r.q || action}**${r.d ? ` — ${r.d}` : ''}`, ...(r.msgs || []).map((m) => `- ${msg(m)}`)];
+    // arguments que le moteur ignore (ex. damage {type:"piercing"}) : on le dit au lieu de les perdre en silence
+    const def = actionList(characters.rulesSync()).find((x) => x.name === action);
+    if (def && typeof def.args === 'string') {
+      const known = new Set(def.args.split(/[,|]/).map((x) => /^\s*([A-Za-z]+)/.exec(x)?.[1]).filter(Boolean));
+      const ignored = Object.keys(args || {}).filter((k) => !known.has(k));
+      if (ignored.length) lines.push(`- ${t.ignoredArgs(ignored.join(', '), def.args || '—')}`);
+    }
+    lines.push('', F.charLine(r.character));
     return ok(lines.join('\n'), { result: { q: r.q, d: r.d, msgs: r.msgs }, character: slimChar(r.character) });
   });
 
@@ -611,7 +619,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('session_recap_context', { hints: RO,
-    description: 'Gather what you can read about a game session (the session entry and the entries attached or linked to it) or about a period (entries updated since a date, default 7 days): notes, quests, NPCs, places, loot, clues, plus activity and visible dice rolls. Read-only: use it to draft a session recap, then let the user decide where to save it.',
+    description: 'Gather what you can read about a game session (the session entry and the entries attached or linked to it; without arguments: the latest session if it is recent) or about a period (entries updated since a date, default 7 days): notes, quests, NPCs, places, loot, clues, plus activity and visible dice rolls. Read-only: use it to draft a session recap, then let the user decide where to save it.',
     input: {
       session_id: z.string().max(64).optional().describe('Id of a "session" entry'),
       since: z.string().max(40).optional().describe('ISO date; used when no session_id is given (default: 7 days ago)'),
@@ -619,6 +627,12 @@ export function buildServer(ctx, user) {
       campaign: campaignArg,
     } },
   async ({ session_id, since, max_entries, campaign }) => {
+    // sans argument : directement la dernière séance (en cours ou de moins de 14 jours), sinon les 7 derniers jours
+    if (!session_id && !since) {
+      const a0 = actorIn(campaign);
+      const last = entries.list(ctx, a0, { type: 'session', sort: 'created', limit: 1 }).items[0];
+      if (last && (last.data?.status === 'live' || Date.now() - Date.parse(last.createdAt) < 14 * 86400_000)) session_id = last.id;
+    }
     const actor = session_id ? actorForEntry(session_id, campaign) : actorIn(campaign);
     let session = null, sinceIso, items;
     if (session_id) {
