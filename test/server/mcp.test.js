@@ -543,3 +543,11 @@ test('prompt end_of_session : FR et rien n’est publié sans accord', async () 
   assert.match(txt, new RegExp(data.char.id));
   assert.match(txt, /Ne publie jamais rien/);
 });
+
+test('roll_dice : le MJ ne devine pas un bonus sur une fiche qui ne lui est pas partagée', async () => {
+  const { remy, cid } = P;
+  const ch = (await remy.post(`/api/campaigns/${cid}/characters`, { name: 'Secret', shareGroup: 'name', shareGm: 'status', sheet: { name: 'Secret', classes: [{ id: 'rogue', level: 1 }] } })).body;
+  assert.ok(ch.id, JSON.stringify(ch));
+  await errCall('noah', 'roll_dice', { character_id: ch.id, check: 'skill', check_id: 'stealth' }, /pas partagée|not shared/);
+  await errCall('julien', 'roll_dice', { character_id: ch.id, expr: '1d20' });
+});

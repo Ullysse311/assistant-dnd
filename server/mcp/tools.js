@@ -501,6 +501,8 @@ export function buildServer(ctx, user) {
       // le joueur pour ses personnages ; le MJ peut lancer pour un personnage joueur (comme dans l'appli)
       if (!c.mine && !actor.isGm) throw localError(403, 'forbidden', t.ownCharactersOnly);
       if (a.check) {
+        // fiche non partagée (MJ avec un partage « nom » ou « état ») : pas de bonus deviné
+        if (!c.sheet) throw localError(403, 'forbidden', lang === 'en' ? 'This character’s sheet is not shared with you: give expr instead.' : 'La fiche de ce personnage ne t’est pas partagée : donne plutôt expr.');
         const R = await characters.loadRules();
         const d = R.derive(c.sheet || {});
         const id = String(a.check_id || '').toLowerCase();
