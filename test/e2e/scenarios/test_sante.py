@@ -109,3 +109,22 @@ def t_offline_start(b):
     go(p, f"#/login?next=%23%2Fc%2F{cid}%2Fcarnet"); settle(p, 600)
     p.wait_for_function("location.hash.endsWith('/carnet')", timeout=8000)
     ctx.close()
+
+
+@test('bouton retour : ferme d’abord la fenêtre ouverte (la page derrière ne change pas), puis revient à l’écran précédent', real=True)
+def t_back_closes_sheet(b):
+    ctx, p = new_page(b, w=390, h=844, real=True)
+    login(p, 'julien')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    go(p, f'#/c/{cid}/wiki'); settle(p, 500)
+    go(p, f'#/c/{cid}/carnet'); settle(p, 600)
+    p.click('[data-a="c-big"]'); p.wait_for_selector('dialog.sheet[open]', timeout=6000)
+    p.go_back(); settle(p, 500)
+    assert p.locator('dialog.sheet[open]').count() == 0, 'la fenêtre est fermée'
+    assert p.evaluate('location.hash').endswith('/carnet'), p.evaluate('location.hash')
+    # fermée par « Annuler » : pas d'entrée d'historique fantôme, le retour suivant change bien d'écran
+    p.click('[data-a="c-big"]'); p.wait_for_selector('dialog.sheet[open]', timeout=6000)
+    p.click('dialog.sheet[open] [data-close] >> nth=0'); settle(p, 500)
+    p.go_back(); settle(p, 600)
+    assert p.evaluate('location.hash').endswith('/wiki'), p.evaluate('location.hash')
+    ctx.close()
