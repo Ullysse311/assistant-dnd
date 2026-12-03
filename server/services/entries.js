@@ -190,7 +190,18 @@ export function list(ctx, actor, f = {}) {
   }
   const limit = int(f.limit ?? 50, { min: 1, max: 500, name: 'limite' });
   const order = f.sort === 'title' ? 'e.title COLLATE NOCASE ASC, e.id' : f.sort === 'created' ? 'e.created_at DESC, e.id' : 'e.pinned DESC, e.updated_at DESC, e.id';
-  if (f.cursor) { where.push('e.updated_at < @cursor'); p.cursor = String(f.cursor); }
+  // pagination par clé composée (l'ordre exact du tri, id compris) : aucune entrée sautée ni répétée, même quand
+  // plusieurs partagent la même date ou sont épinglées. Ancien curseur (une simple date) toujours accepté.
+  if (f.cursor) {
+    const c = String(f.cursor).split('|');
+    if (c.length === 3 && f.sort !== 'created' && f.sort !== 'title') {
+      where.push('(e.pinned < @cp OR (e.pinned = @cp AND (e.updated_at < @cu OR (e.updated_at = @cu AND e.id > @ci))))');
+      Object.assign(p, { cp: Number(c[0]) ? 1 : 0, cu: c[1], ci: c[2] });
+    } else if (c.length === 2 && f.sort === 'created') {
+      where.push('(e.created_at < @cc OR (e.created_at = @cc AND e.id > @ci))');
+      Object.assign(p, { cc: c[0], ci: c[1] });
+    } else { where.push('e.updated_at < @cursor'); p.cursor = String(f.cursor); }
+  }
   const rows = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name,
       (SELECT COUNT(*) FROM comments c WHERE c.entry_id = e.id AND c.deleted_at IS NULL) AS comment_count,
       (SELECT MAX(c.created_at) FROM comments c WHERE c.entry_id = e.id AND c.deleted_at IS NULL) AS last_comment_at
@@ -199,7 +210,10 @@ export function list(ctx, actor, f = {}) {
       (SELECT v.value FROM votes v WHERE v.entry_id = e.id AND v.user_id = @uid) AS votes_mine` : ''}
     FROM entries e ${ftsJoin} JOIN users u ON u.id = e.owner_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${limit + 1}`).all(p);
   const more = rows.length > limit; if (more) rows.pop();
-  return { items: rows.map((r) => present(ctx, actor, r, { full: !!f.full })), next: more && f.sort !== 'title' ? rows.at(-1)?.updated_at : null };
+  const lastRow = rows.at(-1);
+  const next = !more || f.sort === 'title' || !lastRow ? null
+    : f.sort === 'created' ? `${lastRow.created_at}|${lastRow.id}` : `${lastRow.pinned ? 1 : 0}|${lastRow.updated_at}|${lastRow.id}`;
+  return { items: rows.map((r) => present(ctx, actor, r, { full: !!f.full })), next };
 }
 /** Requête FTS5 sûre : chaque mot devient un préfixe entre guillemets. */
 export function ftsQuery(q, { any = false } = {}) {

@@ -53,3 +53,24 @@ test('expéditions : un joueur ne crée pas une expédition « prévue » ni ave
 test('/api/docs/__proto__ et /constructor : 404 (pas 500)', async () => {
   for (const n of ['__proto__', 'constructor', 'hasOwnProperty']) assert.equal((await P.julien.get(`/api/docs/${n}`)).status, 404, n);
 });
+
+test('pagination des entrées : ni saut ni doublon quand des dates sont égales ou des entrées épinglées', async () => {
+  const { remy } = P;
+  const ids = [];
+  for (let i = 0; i < 23; i++) ids.push((await remy.post(`${B()}/entries`, { type: 'clue', title: `Indice ${i}`, pinned: i % 7 === 0 })).body.id);
+  // dates identiques par paquets (même milliseconde)
+  const same = '2026-12-01T10:00:00.000Z';
+  srv.ctx.db.prepare(`UPDATE entries SET updated_at = ? WHERE id IN (${ids.slice(0, 15).map(() => '?').join(',')})`).run(same, ...ids.slice(0, 15));
+  for (const limit of [1, 4, 7, 10]) {
+    const seen = [];
+    let cursor = null;
+    for (let guard = 0; guard < 100; guard++) {
+      const r = (await remy.get(`${B()}/entries?type=clue&owner=me&limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)).body;
+      seen.push(...r.items.map((e) => e.id));
+      if (!r.next) break;
+      cursor = r.next;
+    }
+    assert.equal(new Set(seen).size, seen.length, `doublons (limit ${limit})`);
+    assert.deepEqual([...seen].sort(), [...ids].sort(), `entrées sautées (limit ${limit})`);
+  }
+});
