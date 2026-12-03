@@ -54,18 +54,47 @@ export function get(ctx, kind, id) {
   const m = load(ctx.config.srdDir).byKind.get(kind);
   return m?.get(id) || null;
 }
-/** Texte lisible d'une fiche SRD (pour le connecteur Claude et l'IA). */
-export function toText(kind, rec) {
+/** Texte lisible d'une fiche SRD (pour le connecteur Claude et l'IA), en français (en : version anglaise). */
+export function toText(kind, rec, lang = 'fr') {
   if (!rec) return '';
-  const lines = [`# ${rec.n}${rec.fr ? ` (${rec.fr})` : ''}`];
-  if (kind === 'sort') lines.push(`Niveau ${rec.lvl} · ${rec.sch} · ${rec.ct} · portée ${rec.rng} · ${rec.cmp}${rec.mat ? ` (${rec.mat})` : ''} · durée ${rec.dur}${rec.conc ? ' · concentration' : ''}${rec.rit ? ' · rituel' : ''}`, `Classes : ${(rec.cls || []).join(', ')}`);
-  if (kind === 'monstre') lines.push(`${rec.sz} ${rec.ty}, ${rec.al} · CA ${rec.ac} · PV ${rec.hp} (${rec.hd}) · vitesse ${rec.spd} · FP ${rec.cr} (${rec.xp} XP)`, `FOR ${rec.ab?.[0]} DEX ${rec.ab?.[1]} CON ${rec.ab?.[2]} INT ${rec.ab?.[3]} SAG ${rec.ab?.[4]} CHA ${rec.ab?.[5]}`);
-  if (kind === 'objet') lines.push(`${rec.cat} · ${rec.rar}${rec.att ? ' · harmonisation' : ''}`);
-  if (kind === 'equipement') lines.push(`${(rec.cat || []).join(', ')} · ${rec.q ?? '?'} ${rec.u || ''} · ${rec.w ?? '?'} lb`);
+  const en = lang === 'en';
+  const L = (fr, e) => (en ? e : fr);
+  const lines = [`# ${rec.n}${!en && rec.fr ? ` (${rec.fr})` : ''}`];
+  const pairs = (list) => (Array.isArray(list) ? list : []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x)).filter((x) => x && (x.n || x.d));
+  const section = (title, list) => { const it = pairs(list); if (it.length) { lines.push('', `## ${title}`); for (const t of it) lines.push(`**${t.n}.** ${t.d ?? ''}`); } };
+  const kv = (label, v) => { if (v !== undefined && v !== null && String(v).trim() !== '') lines.push(`${label} : ${v}`.replace(' : ', en ? ': ' : ' : ')); };
+  if (kind === 'sort') {
+    lines.push(`${rec.lvl ? L(`Niveau ${rec.lvl}`, `Level ${rec.lvl}`) : L('Sort mineur', 'Cantrip')} · ${en ? rec.sch : rec.schfr || rec.sch} · ${rec.ct} · ${L('portée', 'range')} ${rec.rng} · ${rec.cmp}${rec.mat ? ` (${rec.mat})` : ''} · ${L('durée', 'duration')} ${rec.dur}${rec.conc ? ' · concentration' : ''}${rec.rit ? L(' · rituel', ' · ritual') : ''}`, `Classes${en ? ':' : ' :'} ${(rec.cls || []).join(', ')}`);
+  }
+  if (kind === 'monstre') {
+    lines.push(`${rec.sz} ${rec.ty}, ${rec.al} · ${L('CA', 'AC')} ${rec.ac} · ${L('PV', 'HP')} ${rec.hp} (${rec.hd}) · ${L('vitesse', 'speed')} ${rec.spd} · ${L('FP', 'CR')} ${rec.cr} (${rec.xp} XP)`,
+      en ? `STR ${rec.ab?.[0]} DEX ${rec.ab?.[1]} CON ${rec.ab?.[2]} INT ${rec.ab?.[3]} WIS ${rec.ab?.[4]} CHA ${rec.ab?.[5]}` : `FOR ${rec.ab?.[0]} DEX ${rec.ab?.[1]} CON ${rec.ab?.[2]} INT ${rec.ab?.[3]} SAG ${rec.ab?.[4]} CHA ${rec.ab?.[5]}`);
+    kv(L('Sauvegardes', 'Saving Throws'), rec.sv); kv(L('Compétences', 'Skills'), rec.sk); kv(L('Vulnérabilités', 'Vulnerabilities'), rec.vul);
+    kv(L('Résistances', 'Resistances'), rec.res); kv(L('Immunités', 'Immunities'), [rec.imm, rec.ci].filter(Boolean).join(' ; '));
+    kv(L('Sens', 'Senses'), rec.sen); kv(L('Langues', 'Languages'), rec.lng);
+  }
+  if (kind === 'objet') lines.push(`${rec.cat} · ${en ? rec.rar : rec.rarfr || rec.rar}${rec.att ? L(' · harmonisation', ' · requires attunement') : ''}`);
+  if (kind === 'equipement') {
+    lines.push(`${(rec.cat || []).join(', ')} · ${rec.q ?? '?'} ${rec.u || ''} · ${rec.w ?? '?'} lb`);
+    kv(L('Dégâts', 'Damage'), rec.dmg); kv(L('Propriétés', 'Properties'), (rec.pr || []).join(', ')); kv(L('Botte', 'Mastery'), rec.ma);
+    kv(L('Portée', 'Range'), rec.rg && rec.rg !== '5' ? rec.rg : ''); kv(L('CA', 'AC'), rec.ca);
+  }
+  if (kind === 'classe') {
+    kv(L('Dé de vie', 'Hit Die'), rec.hd ? `d${rec.hd}` : '');
+    const byLv = new Map();
+    for (const f of (rec.f || []).filter((x) => !x.sub)) { if (!byLv.has(f.lv)) byLv.set(f.lv, []); byLv.get(f.lv).push(!en && f.fr ? `${f.n} (${f.fr})` : f.n); }
+    if (byLv.size) { lines.push('', `## ${L('Aptitudes par niveau', 'Features by level')}`); for (const [lv, names] of [...byLv].sort((a, b) => a[0] - b[0])) lines.push(`- ${L('Niveau', 'Level')} ${lv} : ${names.join(', ')}`.replace(' : ', en ? ': ' : ' : ')); }
+    const subs = [...new Set((rec.f || []).map((x) => x.sub).filter(Boolean))];
+    if (subs.length) kv(L('Sous-classe du SRD', 'SRD subclass'), subs.join(', '));
+  }
   if (rec.d) lines.push('', rec.d);
-  if (Array.isArray(rec.tr)) for (const t of rec.tr) lines.push(`**${t.n}.** ${t.d}`);
-  for (const key of ['tr2', 'act', 'ba', 'rea', 'leg']) if (Array.isArray(rec[key])) for (const t of rec[key]) lines.push(`**${t.n}.** ${t.d}`);
-  if (rec.hl) lines.push('', `Aux niveaux supérieurs : ${rec.hl}`);
+  section(L('Traits', 'Traits'), rec.tr);
+  section(L('Traits', 'Traits'), rec.tr2);
+  section('Actions', rec.ac_ || rec.act);
+  section(L('Actions bonus', 'Bonus Actions'), rec.ba);
+  section(L('Réactions', 'Reactions'), rec.re || rec.rea);
+  section(L('Actions légendaires', 'Legendary Actions'), rec.la || rec.leg);
+  if (rec.hl) lines.push('', `${L('Aux niveaux supérieurs', 'At higher levels')}${en ? ':' : ' :'} ${rec.hl}`);
   lines.push('', '_SRD 5.2.1, CC-BY-4.0_');
   return lines.join('\n');
 }

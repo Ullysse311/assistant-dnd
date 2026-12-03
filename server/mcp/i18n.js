@@ -225,18 +225,7 @@ export function srdHitLine(h, lang) {
   return `- ${h.en}${h.fr ? ` / ${h.fr}` : ''} — ${h.sub || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
 }
 
-/** Texte d'une fiche SRD : srd.toText en français, mise en forme anglaise des mêmes champs sinon. */
+/** Texte d'une fiche SRD dans la langue du compte (services/srd.js toText, versions française et anglaise). */
 export function srdText(kind, rec, lang) {
-  if (lang !== 'en') return srd.toText(kind, rec);
-  if (!rec) return '';
-  const lines = [`# ${rec.n}`];
-  if (kind === 'sort') lines.push(`${rec.lvl ? `Level ${rec.lvl}` : 'Cantrip'} · ${rec.sch} · ${rec.ct} · range ${rec.rng} · ${rec.cmp}${rec.mat ? ` (${rec.mat})` : ''} · duration ${rec.dur}${rec.conc ? ' · concentration' : ''}${rec.rit ? ' · ritual' : ''}`, `Classes: ${(rec.cls || []).join(', ')}`);
-  if (kind === 'monstre') lines.push(`${rec.sz} ${rec.ty}, ${rec.al} · AC ${rec.ac} · HP ${rec.hp} (${rec.hd}) · speed ${rec.spd} · CR ${rec.cr} (${rec.xp} XP)`, `STR ${rec.ab?.[0]} DEX ${rec.ab?.[1]} CON ${rec.ab?.[2]} INT ${rec.ab?.[3]} WIS ${rec.ab?.[4]} CHA ${rec.ab?.[5]}`);
-  if (kind === 'objet') lines.push(`${rec.cat} · ${rec.rar}${rec.att ? ' · requires attunement' : ''}`);
-  if (kind === 'equipement') lines.push(`${(rec.cat || []).join(', ')} · ${rec.q ?? '?'} ${rec.u || ''} · ${rec.w ?? '?'} lb`);
-  if (rec.d) lines.push('', rec.d);
-  for (const key of ['tr', 'tr2', 'act', 'ba', 'rea', 'leg']) if (Array.isArray(rec[key])) for (const t of rec[key]) lines.push(`**${t.n}.** ${t.d}`);
-  if (rec.hl) lines.push('', `At higher levels: ${rec.hl}`);
-  lines.push('', '_SRD 5.2.1, CC-BY-4.0_');
-  return lines.join('\n');
+  return srd.toText(kind, rec, lang === 'en' ? 'en' : 'fr');
 }
