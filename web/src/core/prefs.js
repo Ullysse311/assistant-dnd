@@ -44,9 +44,11 @@ export function setUserPrefs(patch) {
 
 /** Chargeur des préférences de campagne : serveur si possible, sinon copie locale. */
 async function loadCampaignPrefs(cid) {
-  const local = ls.get(cKey(cid), null);
   let server = null;
   try { server = await api.get(cprefsPath(cid)); } catch (e) { if (e.status === 401 || e.status === 404 || e.status === 403) throw e; }
+  // la copie locale est relue APRÈS la réponse : un changement fait pendant le chargement (module configuré,
+  // tableau de bord modifié) n'est pas écrasé par une réponse partie avant lui
+  const local = ls.get(cKey(cid), null);
   if (server && typeof server !== 'object') server = null;
   return { ...CAMPAIGN_DEFAULTS, ...(local && server ? newer(local, server) : local || server || {}) };
 }

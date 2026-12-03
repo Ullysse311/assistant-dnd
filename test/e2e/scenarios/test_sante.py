@@ -152,3 +152,20 @@ def t_wiki_leave_guard(b):
     p.click('dialog.sheet[open] [data-ok]'); settle(p, 800)
     assert p.evaluate('location.hash') != page_hash
     ctx.close()
+
+
+@test('carnet hors ligne : la note en attente est visible (grisée) puis rejoint la liste au retour du réseau', real=True)
+def t_pending_note(b):
+    ctx, p = new_page(b, w=390, h=844, real=True)
+    login(p, 'julien')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    go(p, f'#/c/{cid}/carnet'); settle(p, 800)
+    ctx.set_offline(True)
+    box = '#carnet-in'
+    p.fill(box, 'Note écrite sans réseau 🌧️'); p.press(box, 'Enter'); settle(p, 800)
+    p.wait_for_selector('[data-key="pending"]', timeout=6000)
+    assert 'Note écrite sans réseau' in p.inner_text('[data-key="pending"]')
+    ctx.set_offline(False)
+    p.wait_for_function("!document.querySelector('[data-key=\"pending\"]')", timeout=20000)
+    p.wait_for_selector('.esp-note:has-text("Note écrite sans réseau")', timeout=8000)
+    ctx.close()

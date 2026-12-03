@@ -218,7 +218,17 @@ function render(ctx) {
     list = `<ul class="esp-notes" data-key="list-${esc(f)}">${items.map((e) => (f === 'trash' ? trashItem(ctx, e) : noteItem(ctx, e))).join('')}</ul>
       ${next && f !== 'trash' ? `<div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-a="c-more" data-next="${esc(next)}">${icon('down')}<span>${th('espace.note.more')}</span></button></div>` : ''}`;
   }
-  return `${head}${espNav(ctx, 'carnet')}${ctx.role === 'guest' ? '' : composer(ctx)}${filters(ctx, q.data?.items || [])}${list}`;
+  return `${head}${espNav(ctx, 'carnet')}${ctx.role === 'guest' ? '' : composer(ctx)}${filters(ctx, q.data?.items || [])}${f === 'all' ? pendingNotes(ctx) : ''}${list}`;
+}
+
+/** Notes écrites hors ligne, encore dans la file d'envoi : visibles (grisées) pour ne pas être retapées. */
+function pendingNotes(ctx) {
+  let items = [];
+  try { items = (ctx.api.queue?.list?.() || []).filter((x) => x.method === 'POST' && x.url === ctx.path('/entries') && (!x.body?.type || x.body.type === 'note')); } catch (e) { items = []; }
+  if (!items.length) return '';
+  return `<ul class="esp-notes esp-pending" data-key="pending" aria-label="${ctx.th('espace.pending.list')}">${items.map((x) => `<li class="esp-note card" data-key="q-${ctx.esc(x.id)}" aria-disabled="true" style="opacity:.7">
+    <div class="esp-note-h"><span class="pill warn">${ctx.icon('clock')}${ctx.th('espace.pending.one')}</span><b>${ctx.esc(x.body?.title || '')}</b></div>
+    ${x.body?.body ? `<div class="prose esp-note-b">${ctx.md(String(x.body.body).slice(0, 600))}</div>` : ''}</li>`).join('')}</ul>`;
 }
 
 // ------------------------------------------------------------ édition, passage
