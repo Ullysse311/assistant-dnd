@@ -141,7 +141,7 @@ function composer(ctx) {
   return `<form class="esp-composer card" data-form="c-add" data-key="composer" autocomplete="off">
     <div class="esp-compose-row">
       <label class="sr" for="carnet-in">${th('w.notes.new')}</label>
-      <input id="carnet-in" name="body" type="text" maxlength="4000" data-bind="draft" data-keys="composer" data-keep="1" enterkeyhint="send" placeholder="${th('espace.note.quickPh')}" role="combobox" aria-autocomplete="list" aria-expanded="${opts.length ? 'true' : 'false'}" aria-controls="carnet-sugg"${active >= 0 ? ` aria-activedescendant="sg-${active}"` : ''} aria-describedby="carnet-help">
+      <input id="carnet-in" name="body" type="text" maxlength="4000" data-bind="draft" data-draft="carnet" data-keys="composer" data-keep="1" enterkeyhint="send" placeholder="${th('espace.note.quickPh')}" role="combobox" aria-autocomplete="list" aria-expanded="${opts.length ? 'true' : 'false'}" aria-controls="carnet-sugg"${active >= 0 ? ` aria-activedescendant="sg-${active}"` : ''} aria-describedby="carnet-help">
       ${mic ? `<button type="button" class="iconbtn bordered esp-mic${ctx.ui.listening ? ' on' : ''}" data-a="c-mic" aria-pressed="${!!ctx.ui.listening}" aria-label="${th(ctx.ui.listening ? 'espace.dict.stop' : 'espace.dict.start')}" title="${th(ctx.ui.listening ? 'espace.dict.stop' : 'espace.dict.start')}">${icon('mic')}</button>` : ''}
       <button type="button" class="iconbtn bordered" data-a="c-big" aria-label="${th('espace.note.bigEditor')}" title="${th('espace.note.bigEditor')}">${icon('expand')}</button>
       <button type="submit" class="btn primary">${icon('plus')}<span>${th('w.notes.add')}</span></button>

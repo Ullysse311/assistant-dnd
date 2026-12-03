@@ -105,8 +105,33 @@ function report(e) {
   toast(e?.message ? t('app.actionError', { msg: e.message }) : t('app.renderError'), { type: 'error' });
 }
 
+// ------------------------------------------------------------ brouillons (data-draft="clé")
+// Un champ marqué data-draft garde sa saisie sur l'appareil (par personne et par campagne) : un rechargement, un
+// onglet relancé par le téléphone ou une coupure ne la perdent plus. Effacé quand le formulaire est envoyé.
+const draftKey = (el) => { const me = app.ctx()?.me?.id; const cid = app.ctx()?.cid || '-'; return me && el.dataset.draft ? `gdg.draft:${me}:${cid}:${el.dataset.draft}` : null; };
+function saveDraft(el) {
+  const k = draftKey(el); if (!k) return;
+  try { if (el.value) localStorage.setItem(k, el.value.slice(0, 20000)); else localStorage.removeItem(k); } catch (e) { /* stockage plein ou interdit */ }
+}
+/** Remet les brouillons dans les champs vides (après un rendu ou à l'ouverture d'une feuille). */
+export function restoreDrafts(root = document) {
+  for (const el of root.querySelectorAll('[data-draft]')) {
+    if (el.value) continue;
+    const k = draftKey(el); if (!k) continue;
+    let v = null; try { v = localStorage.getItem(k); } catch (e) { v = null; }
+    if (!v) continue;
+    el.value = v;
+    const bind = el.dataset.bind;
+    if (bind) app.ctx().ui[bind] = v;
+  }
+}
+function clearDrafts(form) {
+  for (const el of form.querySelectorAll('[data-draft]')) { const k = draftKey(el); if (k) { try { localStorage.removeItem(k); } catch (e) { /* */ } } }
+}
+
 /** Branche les écouteurs (une seule fois). */
 export function installActions() {
+  app.onRendered = (root) => restoreDrafts(root || document);
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-a]');
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
@@ -124,11 +149,16 @@ export function installActions() {
     const h = findHandler(f, 'form');
     if (!h) return;
     const values = Object.fromEntries(new FormData(f).entries());
-    run(h.fn, f, h.ctx, values, ev);
+    // brouillons effacés une fois l'envoi réussi (une écriture mise en file hors ligne compte comme envoyée)
+    try {
+      const r = h.fn(f, h.ctx, values, ev);
+      Promise.resolve(r).then(() => clearDrafts(f), report);
+    } catch (e) { report(e); }
   });
   const rerender = debounce(() => app.render(), 140);
   document.addEventListener('input', (ev) => {
     const el = ev.target;
+    if (el.dataset?.draft) saveDraft(el);
     // une erreur de formulaire s'efface dès qu'on corrige la saisie
     const f = el.closest?.('form[data-form]');
     const errEl = f?.querySelector('.form-err');

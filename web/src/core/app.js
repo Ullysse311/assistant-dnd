@@ -191,6 +191,8 @@ function renderNow() {
     }
   }
   lastViewId = view.id;
+  // après chaque rendu (brouillons remis dans les champs vides, etc.) : branché par core/actions.js
+  try { app.onRendered?.(main); } catch (e) { console.error(e); }
 }
 
 function campaignErrorHtml(ctx) {
@@ -299,6 +301,8 @@ export async function signOut() {
     if (!(await confirm(t('sync.logoutPending', { n: pending }), { danger: true, ok: t('auth.logout') }))) return;
   }
   if (me) api.queue.clearFor(me.id);
+  // brouillons de cette personne (appareil partagé)
+  if (me) { try { for (const k of Object.keys(localStorage)) if (k.startsWith(`gdg.draft:${me.id}:`)) localStorage.removeItem(k); } catch (e) { /* */ } }
   try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
   setMe(null); store.clear(); api.events.disconnect();
   go('#/login', { replace: true });

@@ -169,3 +169,27 @@ def t_pending_note(b):
     p.wait_for_function("!document.querySelector('[data-key=\"pending\"]')", timeout=20000)
     p.wait_for_selector('.esp-note:has-text("Note écrite sans réseau")', timeout=8000)
     ctx.close()
+
+
+@test('brouillons : la ligne du carnet et la question au MJ survivent à un rechargement, puis s’effacent à l’envoi', real=True)
+def t_drafts(b):
+    ctx, p = new_page(b, w=390, h=844, real=True)
+    login(p, 'julien')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    go(p, f'#/c/{cid}/carnet'); settle(p, 800)
+    p.fill('#carnet-in', 'Idée à ne pas perdre')
+    go(p, f'#/c/{cid}/boite'); settle(p, 800)
+    p.fill('#mj-q-title', 'Prix des bottes gauches ?'); p.fill('#mj-q-body', 'Au marché de Maerin')
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000); settle(p, 900)
+    p.wait_for_selector('#mj-q-title', timeout=8000)
+    assert p.input_value('#mj-q-title') == 'Prix des bottes gauches ?' and p.input_value('#mj-q-body') == 'Au marché de Maerin'
+    p.click('form[data-form="box-write"] button[type="submit"]'); settle(p, 1200)
+    go(p, f'#/c/{cid}/carnet'); settle(p, 800)
+    assert p.input_value('#carnet-in') == 'Idée à ne pas perdre'
+    p.press('#carnet-in', 'Enter'); settle(p, 1200)
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000); settle(p, 900)
+    p.wait_for_selector('#carnet-in', timeout=8000)
+    assert p.input_value('#carnet-in') == '', 'brouillon effacé après l’envoi'
+    go(p, f'#/c/{cid}/boite'); settle(p, 800)
+    assert p.input_value('#mj-q-title') == ''
+    ctx.close()

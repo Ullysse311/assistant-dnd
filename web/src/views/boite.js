@@ -29,8 +29,8 @@ function writeForm(ctx) {
     <div class="card-h"><h2 id="mj-write-h">${icon('send')}${th('mj.box.write')}</h2><span class="pill line">${icon('eye')}${th('vis.long.gm')}</span></div>
     <form class="stack tight" data-form="box-write">
       <div class="seg" role="radiogroup" aria-label="${th('mj.box.kindLabel')}">${Q_KINDS.map((k) => `<label><input type="radio" name="kind" value="${k}" data-a="box-kind"${k === kind ? ' checked' : ''}><span>${icon(KIND_ICON[k])}${th('mj.box.kind.' + k)}</span></label>`).join('')}</div>
-      <div class="field"><label for="mj-q-title">${th('mj.box.titleLabel')}</label><input id="mj-q-title" name="title" maxlength="200" required data-keep="1" placeholder="${th('mj.box.ph.' + kind)}" autocomplete="off"></div>
-      <div class="field"><label for="mj-q-body">${th('mj.box.bodyLabel')}</label><textarea id="mj-q-body" name="body" rows="3" maxlength="4000" data-keep="1" placeholder="${th('mj.box.bodyPh')}"></textarea></div>
+      <div class="field"><label for="mj-q-title">${th('mj.box.titleLabel')}</label><input id="mj-q-title" name="title" maxlength="200" required data-keep="1" data-draft="box-title" placeholder="${th('mj.box.ph.' + kind)}" autocomplete="off"></div>
+      <div class="field"><label for="mj-q-body">${th('mj.box.bodyLabel')}</label><textarea id="mj-q-body" name="body" rows="3" maxlength="4000" data-keep="1" data-draft="box-body" placeholder="${th('mj.box.bodyPh')}"></textarea></div>
       ${mine.length > 1 ? `<div class="field"><label for="mj-q-char">${th('mj.box.character')}</label><select id="mj-q-char" name="characterId">${mine.map((c) => `<option value="${esc(c.id)}"${c.id === ctx.character?.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : mine.length ? `<input type="hidden" name="characterId" value="${esc(mine[0].id)}">` : ''}
       <div class="row between"><span class="hint">${th('mj.box.privacy')}</span><button type="submit" class="btn primary">${icon('send')}<span>${th('mj.box.send')}</span></button></div>
     </form></section>`;
