@@ -183,10 +183,12 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   // focus initial : le champ marqué autofocus, sinon le titre de la feuille (lu par le lecteur d'écran ; la
   // tabulation repart de là) plutôt que la croix de fermeture
   const f = d.querySelector('[autofocus]');
-  if (f) setTimeout(() => f.focus(), 30);
+  // focus différé (après l'animation d'ouverture) : jamais volé à un champ où l'on a déjà commencé à écrire
+  const untouched = () => !d.contains(document.activeElement) || document.activeElement === d || document.activeElement === d.querySelector('.sheet-h [data-close]') || document.activeElement === f;
+  if (f) setTimeout(() => { if (untouched()) f.focus(); }, 30);
   else {
     const h = d.querySelector('.sheet-h h2');
-    if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { if (!d.contains(document.activeElement) || document.activeElement === d.querySelector('.sheet-h [data-close]')) h.focus({ preventScroll: true }); }, 30); }
+    if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { if (untouched()) h.focus({ preventScroll: true }); }, 30); }
   }
   return api;
 }
