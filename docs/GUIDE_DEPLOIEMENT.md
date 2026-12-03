@@ -198,7 +198,7 @@ Le script pose d'abord ses questions (pour que la suite tourne seule) :
 
 Puis il enchaîne, en affichant chaque étape :
 
-- mise à jour du système, fuseau horaire `Europe/Paris`, fichier d'échange si moins de 2 Go de RAM ;
+- mise à jour du système, fuseau horaire `Europe/Paris` (pour un autre, mets `TZ=` dans `deploy/.env`, par exemple `TZ=America/Montreal`, puis relance `install.sh`), fichier d'échange si moins de 2 Go de RAM ;
 - installation de **Docker Engine** depuis le dépôt officiel `download.docker.com` (procédure de docs.docker.com) ;
 - création de l'utilisateur de service `grimoire` (sans mot de passe ni connexion) et copie du code dans **`/opt/grimoire`** ;
 - création de `/opt/grimoire/deploy/.env` (droits 600) avec ton domaine, ton e-mail et des clés VAPID générées ;
@@ -493,6 +493,8 @@ Dans l'ordre, le script :
 4. redémarre l'application (environ 5 à 10 secondes de coupure ; l'arrêt est propre, les clients se reconnectent seuls et les écritures faites hors ligne sont rejouées) ;
 5. vérifie la santé pendant 3 minutes au plus ; **en cas d'échec, il remet automatiquement l'image précédente** et affiche les messages d'erreur, ainsi que la commande pour restaurer la sauvegarde faite au point 1 si des données semblaient abîmées.
 
+Pour finir, il affiche le chemin de la sauvegarde faite avant la mise à jour et lance le bilan de santé (`admin.sh doctor`).
+
 Si tu as installé depuis une archive (§ 3.4 B), fournis la nouvelle :
 
 ```bash
@@ -780,6 +782,7 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 ## 17. Checklist finale
 
 - [ ] `https://grimoire.mondomaine.fr` s'ouvre avec un cadenas, `…/api/health` répond `"ok":true`.
+- [ ] `sudo /opt/grimoire/deploy/admin.sh doctor` n'affiche aucun `✗`.
 - [ ] `sudo docker compose ps` : `app` est `(healthy)`, `caddy` est `Up`.
 - [ ] Ton compte administrateur existe et tu t'y connectes ; le lien d'installation est utilisé.
 - [ ] La campagne est créée, le MJ et les joueurs ont reçu leur lien en privé et ont créé leur compte.

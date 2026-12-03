@@ -1,12 +1,12 @@
 # Deployment guide: Grimoire de la Guilde on your own server
 
-This guide takes you from nothing to a Grimoire that is online, served over HTTPS, backed up every night and easy to update. It is written for someone comfortable with a terminal, but not a professional system administrator. Allow about an hour for the first installation, much of it spent waiting.
+This guide takes you from scratch to a Grimoire running online over HTTPS, backed up every night and easy to update. It is written for someone comfortable with a terminal who is not a professional system administrator. Allow about an hour for the first installation, much of it spent waiting.
 
 > *Version française : [GUIDE_DEPLOIEMENT.md](GUIDE_DEPLOIEMENT.md).*
 
-Every command can be copied as is. Only replace the values in `CAPITALS` and the examples (`grimoire.example.com`, `you@example.com`, `203.0.113.10`, `2001:db8:1234::1`).
+You can copy every command as is. Just replace the values in `UPPERCASE` and the example values (`grimoire.example.com`, `you@example.com`, `203.0.113.10`, `2001:db8:1234::1`).
 
-> **About the language of the scripts.** The server scripts (`install.sh`, `update.sh`, `backup.sh`, `restore.sh`) and most `admin.sh` commands print their messages in French. This guide quotes them as they appear, with a short English gloss. The health check can answer in English: `admin.sh doctor --lang en`. Yes/no questions end with `[O/n]` or `[o/N]`: `o` stands for *oui* (yes), and `y` works too; the capital letter is the default, used when you just press Enter.
+> **About the language of the scripts.** The server scripts (`install.sh`, `update.sh`, `backup.sh`, `restore.sh`) and most `admin.sh` commands print their messages in French. This guide quotes them as they appear, with a short English gloss. The health check can report in English: `admin.sh doctor --lang en`. Yes/no questions end with `[O/n]` or `[o/N]`: `o` stands for *oui* (yes), and `y` works too. The uppercase letter is the default, which you get by just pressing Enter.
 
 **Contents**
 
@@ -40,11 +40,11 @@ Internet ──HTTPS (443)──▶ Caddy ──(internal Docker network)──�
                           real-time streams
 ```
 
-- **Caddy** obtains and renews the HTTPS certificate (Let's Encrypt) on its own and passes requests on to the application. It is set up to buffer nothing, so real-time updates (SSE) and the Claude connector work.
-- **The application** runs in a Docker container, as a non-root user, with a health check (`/api/health`) every 30 seconds and automatic restart.
+- **Caddy** obtains and renews the HTTPS certificate (Let's Encrypt) automatically and forwards requests to the application. It is configured not to buffer anything, so real-time updates (SSE) and the Claude connector work.
+- **The application** runs in a Docker container as a non-root user, with a health check (`/api/health`) every 30 seconds and automatic restarts.
 - **The data** lives in a single folder, `/opt/grimoire/deploy/data`: the SQLite database, uploaded files and the server secret.
-- **Backups** go every night to `/var/backups/grimoire` (7 daily + 4 weekly) and, if you wish, to external storage.
-- **The server** is locked down: firewall (SSH, 80 and 443 only), fail2ban, automatic security updates, SSH login with a key.
+- **Backups** are written every night to `/var/backups/grimoire` (7 daily + 4 weekly) and, optionally, copied to external storage.
+- **The server** is locked down: firewall (SSH, 80 and 443 only), fail2ban, automatic security updates, key-based SSH login.
 
 The deployment files are in `deploy/`:
 
@@ -53,9 +53,9 @@ The deployment files are in `deploy/`:
 | `install.sh` | complete installation on a fresh VPS |
 | `update.sh` | update, with a backup first and automatic rollback |
 | `backup.sh` | backup (scheduled every night) |
-| `restore.sh` | guided restore, and restore test (`--check`) |
+| `restore.sh` | guided restore, plus a restore test (`--check`) |
 | `admin.sh` | command-line administration (accounts, invitations, statistics, health check) |
-| `docker-compose.yml`, `Dockerfile`, `Caddyfile` | description of the containers and of the HTTPS proxy |
+| `docker-compose.yml`, `Dockerfile`, `Caddyfile` | container and HTTPS proxy definitions |
 | `.env.example` | configuration template (copied to `deploy/.env`) |
 | `grimoire.service` | systemd service for the installation without Docker |
 
@@ -65,36 +65,36 @@ The deployment files are in `deploy/`:
 
 ### 2.1 A server (VPS)
 
-You need a small Linux server rented by the month, with:
+You need a small Linux server, rented monthly, with:
 
 - **2 vCPUs, 4 GB of RAM, 40 GB of disk** (plenty for a group of 5 to 10 people);
 - **Debian 13** (recommended) or **Ubuntu 24.04 LTS**;
 - a public IPv4 address (and IPv6 if possible);
-- a data center close to your players (the two examples below are European providers, which keeps the data in the EU).
+- a data center near your players (both providers below are European, so the data stays in the EU).
 
-Two offers that fit, checked on **2 December 2026** on the providers' official sites. Prices are **indicative, monthly and in euros**; the "incl. VAT" figures apply the French VAT rate of 20% (worked out by this guide), and the VAT you actually pay depends on your country and status:
+Two suitable plans, checked on **December 2, 2026** on the providers' official websites. Prices are **indicative, monthly and in euros**. The "incl. VAT" figures apply the French VAT rate of 20% (calculated for this guide); the VAT you actually pay depends on your country and tax status.
 
-| Offer | Specs | Price | Notes |
+| Plan | Specs | Price | Notes |
 | --- | --- | --- | --- |
-| **OVHcloud VPS-1** | 2 vCores, 4 GB, 40 GB NVMe, unlimited traffic | €3.81 excl. VAT, i.e. **€4.57 incl. VAT**, "from" price | French host, automatic daily backup included; check the commitment period attached to the price when you order |
-| **Hetzner Cloud CX23** (*Cost-Optimized* range) | 2 vCPUs, 4 GB, 40 GB NVMe, 20 TB of traffic | €5.99 excl. VAT with IPv4, i.e. **≈ €7.19 incl. VAT** | Hetzner backups optional (≈ 20% of the server price, from €1.10 excl. VAT); **on 2 December 2026 the official page listed these offers as "currently unavailable"** (limited stock) |
+| **OVHcloud VPS-1** | 2 vCores, 4 GB, 40 GB NVMe, unlimited traffic | €3.81 excl. VAT, i.e. **€4.57 incl. VAT** ("starting at" price) | French provider, automatic daily backup included; when ordering, check the commitment period tied to that price |
+| **Hetzner Cloud CX23** (*Cost-Optimized* range) | 2 vCPUs, 4 GB, 40 GB NVMe, 20 TB of traffic | €5.99 excl. VAT including IPv4, i.e. **≈ €7.19 incl. VAT** | optional Hetzner backups (≈ 20% of the server price, from €1.10 excl. VAT); **on December 2, 2026, the official page listed these plans as "currently unavailable"** (limited stock) |
 
-Hetzner raised its prices twice in 2026 (the CX23 went from €3.99 to €5.49 excl. VAT, without IPv4, on 15 June 2026), and the equivalent *Regular Performance* plan (CPX22, 2 vCPUs / 4 GB) costs €19.99 excl. VAT per month in Germany. If the CX23 (or its ARM equivalent, the CAX11, which also works) is not available, choose OVHcloud's VPS-1 instead. **Always check price and availability when you order.**
+Hetzner raised its prices twice in 2026 (on June 15, 2026, the CX23 went from €3.99 to €5.49 excl. VAT, not counting IPv4), and the equivalent *Regular Performance* plan (CPX22, 2 vCPUs / 4 GB) costs €19.99 excl. VAT per month in Germany. If the CX23 (or its ARM equivalent, the CAX11, which also works) is not available, go with OVHcloud's VPS-1 instead. **Always check price and availability when you order.**
 
-The Grimoire runs on Intel/AMD (x86_64) as well as ARM (aarch64) processors.
+The Grimoire runs on both Intel/AMD (x86_64) and ARM (aarch64) processors.
 
 ### 2.2 A domain name
 
 You need a domain name (or a subdomain of a domain you already own), for example `grimoire.example.com`. The Claude connector requires **HTTPS on port 443** with a real certificate: a bare IP address is not enough.
 
-Example price: a `.fr` domain at OVHcloud costs €5.99 incl. VAT for the first year, then €9.35 incl. VAT per year on renewal. Prices vary with the extension (`.com`, `.net`…) and the registrar.
+For example, a `.fr` domain at OVHcloud costs €5.99 incl. VAT for the first year, then €9.35 incl. VAT per year to renew. Prices vary by extension (`.com`, `.net`…) and registrar.
 
-At your domain provider (DNS zone), you will create:
+In your domain's DNS zone (usually managed at your registrar), you will create:
 
 | Type | Name | Value |
 | --- | --- | --- |
 | `A` | `grimoire` | the server's IPv4 address, e.g. `203.0.113.10` |
-| `AAAA` | `grimoire` | the server's IPv6 address, e.g. `2001:db8:1234::1` (only if the server has a working IPv6) |
+| `AAAA` | `grimoire` | the server's IPv6 address, e.g. `2001:db8:1234::1` (only if the server's IPv6 actually works) |
 
 Do not put a CDN proxy in front of the Grimoire (on Cloudflare: **gray** cloud, "DNS only").
 
@@ -103,15 +103,15 @@ Do not put a CDN proxy in front of the Grimoire (on Cloudflare: **gray** cloud, 
 | Item | Cost per month, incl. VAT |
 | --- | --- |
 | Server (OVHcloud VPS-1 or Hetzner CX23) | €4.57 to €7.19 |
-| Host's automatic backup | included (OVHcloud) or ≈ €1.32 (Hetzner, optional) |
+| Provider's automatic backup | included (OVHcloud) or ≈ €1.32 (Hetzner, optional) |
 | `.fr` domain name (€9.35 per year) | ≈ €0.78 |
 | Off-server copy of the backups (optional, e.g. Hetzner Storage Box BX11, 1 TB, €3.20 excl. VAT) | ≈ €3.84 |
-| AI in the app (optional) | pay as you go, on your Anthropic account |
+| AI in the app (optional) | pay as you go, billed to your Anthropic account |
 | **Total** | **≈ €5.40 to €13 per month** |
 
 ### 2.4 What you need on your computer
 
-- A terminal: **Terminal** (macOS, Linux) or **PowerShell** / **Windows Terminal** (Windows 10 and 11 include `ssh`).
+- A terminal: **Terminal** (macOS, Linux) or **PowerShell** / **Windows Terminal** (`ssh` is built into Windows 10 and 11).
 - An **SSH key** (created in step 3.1).
 
 ---
@@ -120,13 +120,13 @@ Do not put a CDN proxy in front of the Grimoire (on Cloudflare: **gray** cloud, 
 
 ### 3.1 Create your SSH key (on your computer)
 
-An SSH key replaces the password for logging in to the server: it is much safer.
+An SSH key replaces your password for logging in to the server, and it is much safer.
 
 ```bash
 ssh-keygen -t ed25519 -C "julien@grimoire"
 ```
 
-Press Enter to accept the default location, then choose a passphrase (recommended). Then display the **public key** (the one you can share):
+Press Enter to accept the default location, then choose a passphrase (recommended). Next, display your **public key** (the one that is safe to share):
 
 ```bash
 # macOS, Linux
@@ -135,28 +135,28 @@ cat ~/.ssh/id_ed25519.pub
 type $env:USERPROFILE\.ssh\id_ed25519.pub
 ```
 
-The file **without** `.pub` is your private key: never give it to anyone.
+The file **without** `.pub` is your private key: never share it with anyone.
 
 ### 3.2 Create the server
 
-In your host's control panel:
+In your provider's control panel:
 
-1. Create a server with the **Debian 13** image (or Ubuntu 24.04), in a European data center (or one close to your players).
+1. Create a server from the **Debian 13** image (or Ubuntu 24.04), in a European data center (or one near your players).
 2. Add your **public SSH key** (paste the contents of the `.pub` file).
 3. Leave IPv4 (and IPv6) enabled.
-4. Write down the server's **IPv4 address** (and IPv6).
+4. Write down the server's **IPv4 address** (and IPv6 address).
 
-Depending on the host, you log in as `root` (Hetzner) or as a user created for you, often `debian` or `ubuntu` (OVHcloud; it is given in the delivery email). In the second case you need `sudo` in front of the commands in this guide (they are already written with `sudo`).
+Depending on the provider, you log in as `root` (Hetzner) or as a user created for you, usually `debian` or `ubuntu` (OVHcloud; the user name is in the email you get when the server is delivered). In that case, commands need `sudo`, which this guide already includes.
 
 ### 3.3 Point the domain to the server
 
-At your domain provider, create the `A` record (and `AAAA`) described in § 2.2. Propagation takes from a few minutes to an hour. Check from your computer:
+In your domain's DNS zone, create the `A` record (and the `AAAA` record) described in § 2.2. Propagation takes anywhere from a few minutes to an hour. Check from your computer:
 
 ```bash
 nslookup grimoire.example.com
 ```
 
-The answer must be your server's address.
+It should return your server's address.
 
 ### 3.4 Log in and upload the code
 
@@ -164,18 +164,18 @@ The answer must be your server's address.
 ssh root@203.0.113.10          # or: ssh debian@203.0.113.10
 ```
 
-On the first connection, answer `yes` to accept the server's fingerprint.
+The first time you connect, answer `yes` to accept the server's fingerprint.
 
-Then put the Grimoire's code on the server, in one of two ways:
+Then copy the Grimoire code to the server, using one of these two methods:
 
-**A. From a reachable git repository** (public repository, or private if you have access set up):
+**A. From a git repository the server can reach** (public, or private if you have access set up):
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
 git clone https://github.com/ACCOUNT/REPO.git ~/grimoire
 ```
 
-**B. From an archive** (always works, private repository included). On **your computer**, in the project folder:
+**B. From an archive** (always works, including for a private repository). On **your computer**, in the project folder:
 
 ```bash
 git archive --format=tar.gz --prefix=grimoire/ -o grimoire.tar.gz HEAD
@@ -194,59 +194,59 @@ tar -xzf ~/grimoire.tar.gz -C ~
 sudo bash ~/grimoire/deploy/install.sh
 ```
 
-The script asks its questions first (so that the rest can run unattended). The prompts are in French:
+The script asks all its questions up front, so the rest can run unattended. The prompts are in French:
 
-1. **Domain name**, `Nom de domaine du Grimoire (ex. grimoire.mondomaine.fr) :`: type `grimoire.example.com` (without `https://`).
-2. **Email address**, `Adresse e-mail de contact (certificats HTTPS, notifications push) :`: used for the HTTPS certificate authority and for push notifications.
-3. **Anthropic API key**, `Clé API Anthropic pour l'IA dans l'appli (facultatif, Entrée pour passer) :`: optional, press Enter to skip (see § 7). What you type is not shown. Asked only on the first run.
-4. **Disable SSH password login**, `Désactiver la connexion SSH par mot de passe (connexion par clé uniquement, recommandé) ? [O/n]`: answer `o` or `y` (yes) if your key works (you have just used it to log in). Asked only if an SSH key is installed on the server.
+1. **Domain name** (`Nom de domaine du Grimoire (ex. grimoire.mondomaine.fr) :`): enter `grimoire.example.com`, without `https://`.
+2. **Email address** (`Adresse e-mail de contact (certificats HTTPS, notifications push) :`): used for the HTTPS certificate authority and for push notifications.
+3. **Anthropic API key** (`Clé API Anthropic pour l'IA dans l'appli (facultatif, Entrée pour passer) :`): optional; press Enter to skip (see § 7). Your input is not displayed. Only asked on the first run.
+4. **Disable SSH password login** (`Désactiver la connexion SSH par mot de passe (connexion par clé uniquement, recommandé) ? [O/n]`): answer `o` or `y` (yes) if your key works (you just used it to log in). Only asked if an SSH key is installed on the server.
 
-It then carries on by itself, showing each step:
+It then carries on unattended, showing each step as it:
 
-- system update, time zone `Europe/Paris` (to use another one, set `TZ=` in `deploy/.env`, for example `TZ=America/New_York`, and run `install.sh` again), swap file if the server has less than 2 GB of RAM;
-- installation of **Docker Engine** from the official `download.docker.com` repository (the procedure from docs.docker.com);
-- creation of the `grimoire` service user (no password, no login) and copy of the code to **`/opt/grimoire`**;
-- creation of `/opt/grimoire/deploy/.env` (permissions 600) with your domain, your email and freshly generated VAPID keys;
-- **ufw** firewall (rate-limited SSH, 80, 443 TCP and UDP), **fail2ban** on SSH, **automatic security updates** (with a night-time reboot at 4:30 a.m. only when a kernel update requires it; the `--no-auto-reboot` option prevents it);
-- DNS check, build of the image (3 to 5 minutes the first time), start, HTTPS certificate;
-- scheduling of the daily backup at 3:30 a.m.;
-- display of the **link for creating the administrator account**.
+- updates the system, sets the time zone to `Europe/Paris` (for another one, set `TZ=` in `deploy/.env`, for example `TZ=America/New_York`, and run `install.sh` again) and adds a swap file if the server has less than 2 GB of RAM;
+- installs **Docker Engine** from the official `download.docker.com` repository (following the procedure on docs.docker.com);
+- creates the `grimoire` service user (no password, no login) and copies the code to **`/opt/grimoire`**;
+- creates `/opt/grimoire/deploy/.env` (permissions 600) with your domain, your email and freshly generated VAPID keys;
+- sets up the **ufw** firewall (rate-limited SSH, 80, 443 TCP and UDP), **fail2ban** for SSH and **automatic security updates** (with a reboot at 4:30 a.m. only when a kernel update requires it; the `--no-auto-reboot` option prevents this);
+- checks the DNS, builds the image (3 to 5 minutes the first time), starts the services and obtains the HTTPS certificate;
+- schedules the daily backup at 3:30 a.m.;
+- prints the **link for creating the administrator account**.
 
-If the DNS does not point to the server yet, the script asks `Continuer quand même ? Caddy réessaiera d'obtenir le certificat HTTPS tout seul. [O/n]` ("Carry on anyway? Caddy will keep trying to get the HTTPS certificate by itself"). The script is safe to run again (for example after fixing the DNS). Useful options: `--domain`, `--email`, `--yes` (no questions at all), `--help`.
+If the DNS does not point to the server yet, the script asks `Continuer quand même ? Caddy réessaiera d'obtenir le certificat HTTPS tout seul. [O/n]` ("Continue anyway? Caddy will keep trying to get the HTTPS certificate on its own."). You can safely run the script again, for example after fixing the DNS. Useful options: `--domain`, `--email`, `--yes` (no questions at all), `--help`.
 
-> **After disabling SSH password login**, keep your session open and check in a **second terminal** that `ssh root@203.0.113.10` still works before closing the first one.
+> **After disabling SSH password login**, keep your current session open and, in a **second terminal**, check that `ssh root@203.0.113.10` still works before you close the first one.
 
-### 3.6 Check
+### 3.6 Verify the installation
 
 ```bash
 cd /opt/grimoire/deploy
 sudo docker compose ps
 ```
 
-Both services, `app` and `caddy`, must be `Up`, and `app` marked `(healthy)`. From your computer, open `https://grimoire.example.com/api/health`: the page shows `{"ok":true,"version":"…"}` with a padlock in the address bar.
+Both services, `app` and `caddy`, should be `Up`, with `app` marked `(healthy)`. From your computer, open `https://grimoire.example.com/api/health`: the page should show `{"ok":true,"version":"…"}`, with a padlock in the address bar.
 
-Then run the **health check**, which checks the database, the configuration, the web client, notifications, disk space and the latest backup in one go, and says what to do for each item:
+Then run the **health check**. In one go, it checks the database, configuration, web client, notifications, disk space and latest backup, and tells you what to do about each item:
 
 ```bash
 sudo /opt/grimoire/deploy/admin.sh doctor --lang en
 ```
 
-`✓`: good; `!`: worth a look (for example "No known backup" right after the installation, or "No administrator yet: an administrator invitation is waiting" until you have opened the link from § 4); `✗`: to fix. The command exits with code 1 if any `✗` remains (handy in a monitoring script). Without `--lang en`, it answers in French.
+`✓` means OK; `!` means worth a look (for example "No known backup" right after installation, or "No administrator yet: an administrator invitation is waiting" until you have opened the link from § 4); `✗` means something to fix. The command exits with code 1 if any `✗` remains (handy in a monitoring script). Without `--lang en`, it reports in French.
 
 ---
 
 ## 4. First start: your administrator account
 
-On the very first start, when no account exists, the server writes an **administrator invitation link, valid for 7 days**, to its log. `install.sh` prints it at the end ("Next step: open this link to create YOUR administrator account (valid for 7 days)"):
+On the very first start, when no account exists yet, the server writes an **administrator invitation link, valid for 7 days**, to its log. `install.sh` prints it at the end ("Next step: open this link to create YOUR administrator account (valid for 7 days)"):
 
 ```
  Étape suivante : ouvre ce lien pour créer TON compte administrateur (valable 7 jours) :
    https://grimoire.example.com/#/invite/Xy7…
 ```
 
-Open it and choose your username (3 to 32 characters: letters, digits, dot, dash, underscore), your display name and a **strong password** (at least 8 characters; a passphrase of 4 or 5 words is ideal). The page follows your device's language; a switch under the form lets you choose English or French. This account is the server administrator.
+Open it and choose your username (3 to 32 characters: letters, digits, dot, dash, underscore), your display name and a **strong password** (at least 8 characters; a passphrase of 4 or 5 words is ideal). The page uses your device's language; a toggle below the form switches between English and French. This account will be the server administrator.
 
-Link lost or expired? Three solutions, on the server:
+Lost the link, or has it expired? You have three options on the server:
 
 ```bash
 # find the link in the log (if there are several, the last one is the valid one)
@@ -262,13 +262,13 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien" --lang en
 
 ## 5. Campaign, GM and players
 
-1. **Create the campaign** in the app with your administrator account: **Settings → Administration → New campaign** (the campaigns screen, empty at first, leads there with its **Create a campaign** button), fill in the **Campaign name**, choose the **Language of shared content** (English or Français), then **Create the campaign**. Whoever creates a campaign automatically becomes its **GM**.
-2. **Invite the members**, each with a single-use link (valid for 14 days by default) and a role:
-   - `gm`: GM (sees entries with GM visibility, moderates the Campaign wiki, manages members);
+1. **Create the campaign** in the app, signed in with your administrator account: **Settings → Administration → New campaign** (or the **Create a campaign** button on the campaigns screen, which is empty at first). Enter the **Campaign name**, choose the **Language of shared content** (English or Français), then click **Create the campaign**. Only an administrator can create a campaign; its creator automatically becomes its **GM**.
+2. **Invite the members**, each with their own single-use link (valid for 14 days by default) and a role:
+   - `gm`: GM (sees entries with GM visibility, moderates the campaign wiki, manages members);
    - `player`: player;
-   - `guest`: guest, read only.
+   - `guest`: guest (read-only).
 
-   You can create the invitations in the app (**Settings → Campaign → Invitations**: choose the **Role** and how long it is **Valid for**, then **Create the link**; this section is shown to the campaign's GM) or from the command line:
+   You can create invitations in the app, under **Settings → Campaign → Invitations** (choose the **Role** and how long the link is **Valid for**, then click **Create the link**; the **Members and roles** and **Invitations** sections are visible only to the campaign's GM), or, as the server administrator, from the command line:
 
    ```bash
    sudo /opt/grimoire/deploy/admin.sh list-campaigns            # find the campaign's ID
@@ -276,24 +276,24 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien" --lang en
    sudo /opt/grimoire/deploy/admin.sh invite --campaign CAMPAIGN_ID --role player    # one link per player
    ```
 
-3. **Send each link privately** (direct message, not a public channel): the first person who opens it creates their account with it.
-4. **If you are a player and not the GM**: once the real GM has joined (role `gm`), switch yourself to `player` in **Settings → Campaign → Members and roles**. A campaign always keeps at least one GM.
+3. **Send each link privately** (direct message, not a public channel): the first person to open it uses it to create their account.
+4. **If you are a player rather than the GM**: once the actual GM has joined (role `gm`), switch yourself to `player` in **Settings → Campaign → Members and roles**. A campaign must always have at least one GM.
 
-A reminder of the privacy rules: a **Private** note can only be read by its author, not by the GM, not by the administrator, even through the app. (The system administrator who has access to the database file can technically read everything: that is you, so keep that access to yourself.)
+A reminder about privacy: a **Private** note can be read only by its author, not by the GM and not by the administrator, even through the app. (Whoever has access to the database file on the server can technically read everything. That is you, so keep that access to yourself.)
 
 ---
 
 ## 6. Claude connector
 
-Each player can plug **their own** Claude into the Grimoire, with their own rights. The address to enter in Claude is:
+Each player can connect **their own** Claude to the Grimoire, with their own permissions. The address to enter in Claude is:
 
 ```
 https://grimoire.example.com/mcp
 ```
 
-It is also shown in the app under **Settings → Claude connector**. The full procedure (claude.ai, Claude Desktop, mobile, Claude Code, Team/Enterprise plans) and player-side troubleshooting are in **[docs/CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md)**.
+It is also shown in the app under **Settings → Claude connector**. The full setup (claude.ai, Claude Desktop, mobile, Claude Code, Team/Enterprise plans) and player-side troubleshooting are covered in **[docs/CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md)**.
 
-On the server side there is nothing to switch on: the connector works as soon as the site answers over HTTPS on port 443 and `BASE_URL` is exactly `https://` followed by your domain. Quick test from any computer:
+There is nothing to enable on the server: the connector works as soon as the site responds over HTTPS on port 443 and `BASE_URL` is exactly `https://` followed by your domain. To test it quickly from any computer:
 
 ```bash
 curl -i -X POST https://grimoire.example.com/mcp
@@ -302,21 +302,21 @@ curl https://grimoire.example.com/.well-known/oauth-protected-resource
 # expected: "resource":"https://grimoire.example.com/mcp"
 ```
 
-To cut Claude's access to an account (lost device, any doubt): `sudo /opt/grimoire/deploy/admin.sh revoke-sessions USERNAME`.
+To revoke Claude's access for an account (lost device, or any doubt): `sudo /opt/grimoire/deploy/admin.sh revoke-sessions USERNAME`.
 
 ---
 
 ## 7. AI in the app (Anthropic key, optional)
 
-The AI features built into the Grimoire use an Anthropic API key, in this order of priority:
+The Grimoire's built-in AI features use an Anthropic API key, in this order of priority:
 
-1. a player's **personal key**, entered in **Settings → In-app AI → My Anthropic key** (it is encrypted on the server);
+1. a player's **personal key**, entered in **Settings → In-app AI → My Anthropic key** (stored encrypted on the server);
 2. the **campaign key**, entered by the GM in **Settings → Campaign → Campaign Slack and AI → Campaign Anthropic key**;
 3. the **server key**, `ANTHROPIC_API_KEY` in `deploy/.env`.
 
 With no key at all, these features are simply hidden. The Claude connector (§ 6) needs no key: it uses each player's own Claude subscription.
 
-To set or change the server key (create it at console.anthropic.com; it is billed per use, so set a spending limit in the console):
+To set or change the server key (create it at console.anthropic.com; it is billed by usage, so set a spending limit in the console):
 
 ```bash
 sudo nano /opt/grimoire/deploy/.env        # line ANTHROPIC_API_KEY=sk-ant-…
@@ -327,9 +327,9 @@ cd /opt/grimoire/deploy && sudo docker compose up -d
 
 ## 8. Push notifications
 
-`install.sh` generates the VAPID keys and writes them to `deploy/.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:your-address`). Each player then turns notifications on in **Settings → Notifications → Notifications on this device → Turn on for this device**, on each of their devices. On iPhone and iPad, the Grimoire must first be added to the home screen (Share → **Add to Home Screen**).
+`install.sh` generates the VAPID keys and writes them to `deploy/.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:your-address`). Each player then turns on notifications on each of their devices, in **Settings → Notifications → Notifications on this device → Turn on for this device**. On iPhone and iPad, the Grimoire must first be added to the Home Screen (Share → **Add to Home Screen**).
 
-To generate the keys by hand (if they are empty):
+To generate the keys manually (if they are empty):
 
 ```bash
 cd /opt/grimoire/deploy
@@ -339,7 +339,7 @@ sudo nano .env                              # copy the two keys in
 sudo docker compose up -d
 ```
 
-**Do not change these keys afterwards**: every existing subscription would become invalid (everyone would have to turn notifications on again). They are included in the backups (in the `.env` file, or in `data/vapid.json` if the app generated them itself).
+**Never change these keys afterwards**: all existing subscriptions would become invalid, and everyone would have to turn notifications back on. The keys are included in the backups (in the `.env` file, or in `data/vapid.json` if the app generated them itself).
 
 ---
 
@@ -349,60 +349,60 @@ sudo docker compose up -d
 
 Every night at **3:30 a.m.** (server time), `backup.sh` (scheduled in `/etc/cron.d/grimoire`):
 
-1. makes a **consistent copy of the SQLite database while the site is running** (`scripts/backup.mjs`, SQLite's online backup API: no downtime, writes in progress are included), then checks the copy (`PRAGMA integrity_check`);
-2. packs into an archive named `grimoire-YYYYMMDD-HHMMSS.tar.gz`: the database (`grimoire.db`), uploaded files (`uploads/`), the server secret (`secret`, which encrypts the stored API keys), the notification keys if the app generated them itself (`vapid.json`), the configuration (`.env`) and a `MANIFEST.txt`;
+1. makes a **consistent copy of the SQLite database while the site keeps running** (`scripts/backup.mjs`, using SQLite's online backup API: no downtime, and writes in progress are included), then verifies the copy (`PRAGMA integrity_check`);
+2. bundles into a `grimoire-YYYYMMDD-HHMMSS.tar.gz` archive: the database (`grimoire.db`), uploaded files (`uploads/`), the server secret (`secret`, which encrypts the stored API keys), the notification keys if the app generated them itself (`vapid.json`), the configuration (`.env`) and a `MANIFEST.txt`;
 3. keeps **7 daily** and **4 weekly archives** in `/var/backups/grimoire/` (readable by root only);
-4. sends the archive off the server if you have set that up (§ 9.3);
-5. leaves a marker (`data/backups/last-backup.json`) read by `admin.sh doctor`, `admin.sh stats` and the **Settings → Administration → Server health** screen.
+4. copies the archive off the server, if you have set this up (§ 9.3);
+5. writes a marker file (`data/backups/last-backup.json`) that `admin.sh doctor`, `admin.sh stats` and the **Settings → Administration → Server health** screen read.
 
-The archives sit in three sub-folders whose names are French: `quotidienne` (daily), `hebdomadaire` (weekly) and `manuelle` (manual). The log is in `/var/log/grimoire-backup.log`. Immediate backup (stored separately, the last 10 are kept):
+The archives are stored in three subfolders with French names: `quotidienne` (daily), `hebdomadaire` (weekly) and `manuelle` (manual). The log is `/var/log/grimoire-backup.log`. To back up right now (manual backups are stored separately, and the last 10 are kept):
 
 ```bash
 sudo /opt/grimoire/deploy/backup.sh --manual
 sudo ls -lh /var/backups/grimoire/quotidienne /var/backups/grimoire/hebdomadaire /var/backups/grimoire/manuelle
 ```
 
-The settings (folder, number of archives, external copy, monitoring) are in `deploy/.env`: `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL`.
+The settings (folder, number of archives kept, external copy, monitoring) are in `deploy/.env`: `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL`.
 
-The cron line, should you need to recreate it by hand (`sudo nano /etc/cron.d/grimoire`):
+If you ever need to recreate the cron entry by hand (`sudo nano /etc/cron.d/grimoire`), here it is:
 
 ```
 30 3 * * * root /opt/grimoire/deploy/backup.sh --quiet >> /var/log/grimoire-backup.log 2>&1
 ```
 
-> The archives contain secrets (`.env`, `secret`) and the password hashes: treat them as sensitive data and **encrypt any copy that leaves the server**.
+> The archives contain secrets (`.env`, `secret`) and password hashes: treat them as sensitive data and **encrypt any copy that leaves the server**.
 
 ### 9.2 The 3-2-1 rule
 
-Keep **3 copies** of your data, on **2 different media**, **1 of them off the server**:
+Keep **3 copies** of your data, on **2 different media**, with **1 copy off the server**:
 
-| Copy | Where | Set-up |
+| Copy | Where | Setup |
 | --- | --- | --- |
 | 1 | the live data, `/opt/grimoire/deploy/data` | automatic |
 | 2 | the local archives, `/var/backups/grimoire` | automatic (cron) |
-| 3 | off the server: object storage or Storage Box (§ 9.3), plus the host's backup | to set up once |
+| 3 | off the server: object storage or Storage Box (§ 9.3), plus the provider's backup | one-time setup |
 
-The host's backup (included at OVHcloud, optional at Hetzner) protects you against losing the server, but not against a mistake you only notice several days later: keep the archives too. Every now and then, download an archive to your computer:
+The provider's backup (included with OVHcloud, optional with Hetzner) protects you if the server is lost, but not against a mistake you only notice several days later, so keep the archives too. From time to time, download an archive to your computer:
 
 ```bash
 # on your computer (logging in as root)
 scp 'root@203.0.113.10:/var/backups/grimoire/hebdomadaire/grimoire-*.tar.gz' .
 ```
 
-If you log in as another user (`debian`…), first copy the archive you want into your home folder on the server: `sudo cp /var/backups/grimoire/hebdomadaire/grimoire-YYYYMMDD-HHMMSS.tar.gz ~/ && sudo chown "$USER" ~/grimoire-*.tar.gz`.
+If you log in as another user (`debian`…), first copy the archive you want into your home directory on the server: `sudo cp /var/backups/grimoire/hebdomadaire/grimoire-YYYYMMDD-HHMMSS.tar.gz ~/ && sudo chown "$USER" ~/grimoire-*.tar.gz`.
 
 ### 9.3 Off-server copy with rclone (optional, recommended)
 
-[rclone](https://rclone.org) copies the archives to almost any storage: Hetzner Storage Box (SFTP), S3 object storage (OVHcloud, Scaleway, Backblaze…), Google Drive, and so on. Example with a **Hetzner Storage Box** and **encryption** done on the server:
+[rclone](https://rclone.org) copies the archives to almost any storage service: Hetzner Storage Box (SFTP), S3 object storage (OVHcloud, Scaleway, Backblaze…), Google Drive, and so on. Here is an example with a **Hetzner Storage Box**, with **encryption** done on the server:
 
-1. In the Hetzner console, enable **SSH support** on the Storage Box (and **external reachability**), then add the server's root public key:
+1. In the Hetzner console, enable **SSH support** on the Storage Box (and **external reachability**), then add the public key of the server's root user:
 
    ```bash
    sudo ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519 -C "grimoire-backups"
    sudo cat /root/.ssh/id_ed25519.pub
    ```
 
-2. Install rclone and create root's configuration:
+2. Install rclone and create the configuration for root:
 
    ```bash
    sudo apt-get install -y rclone
@@ -425,9 +425,9 @@ If you log in as another user (`debian`…), first copy the archive you want int
    password = OUTPUT-OF-RCLONE-OBSCURE
    ```
 
-   (`storagebox` and `grimoire-crypt` are names you choose; the rest of this guide uses these two.) **Write the passphrase down somewhere else** (a password manager): without it, the encrypted copies cannot be read.
+   (`storagebox` and `grimoire-crypt` are names of your choosing; this guide uses them from here on.) **Store the passphrase somewhere else** (in a password manager): without it, the encrypted copies are unreadable.
 
-3. Test, then connect it to the backups:
+3. Test it, then hook it up to the backups:
 
    ```bash
    sudo rclone lsd storagebox:
@@ -436,7 +436,7 @@ If you log in as another user (`debian`…), first copy the archive you want int
    sudo rclone ls grimoire-crypt:
    ```
 
-The remote archives follow the same retention as the local ones. If the upload fails, `backup.sh` reports it (exit code 2) without touching the local archive.
+Remote archives follow the same retention policy as local ones. If the upload fails, `backup.sh` reports it (exit code 2) and leaves the local archive untouched.
 
 ### 9.4 Restore
 
@@ -444,7 +444,7 @@ The remote archives follow the same retention as the local ones. If the upload f
 sudo /opt/grimoire/deploy/restore.sh
 ```
 
-The script lists the archives (most recent first) and asks which one to use (`Numéro de l'archive à restaurer [1]`: the archive number, 1 = the most recent). It **checks the database inside it**, then asks you to type `RESTAURER` (French for "restore") to go ahead. If the archive's `.env` differs from the current one, it also asks whether to replace `deploy/.env` (default: no). It then stops the application, **sets the current data aside** (in `/var/backups/grimoire/avant-restauration-…`, "before restore": nothing is deleted), puts the archive's data in place, restarts and checks the health. If the application does not start again, it **puts the previous state back by itself**.
+The script lists the archives (most recent first) and asks which one to restore (`Numéro de l'archive à restaurer [1]`: the archive's number, 1 being the most recent). It **checks the database in the archive**, then asks you to type `RESTAURER` (French for "restore") to proceed. If the archive's `.env` differs from the current one, it also asks whether to replace `deploy/.env` (default: no). It then stops the application, **moves the current data aside** (to `/var/backups/grimoire/avant-restauration-…`, "before restore"; nothing is deleted), puts the archive's data in place, restarts the application and checks its health. If the application fails to start again, the script **automatically puts the previous state back**.
 
 To restore a specific archive (for example one fetched from external storage):
 
@@ -453,11 +453,11 @@ sudo rclone copy grimoire-crypt:quotidienne/grimoire-20261201-033000.tar.gz /roo
 sudo /opt/grimoire/deploy/restore.sh /root/grimoire-20261201-033000.tar.gz
 ```
 
-Anything written after the archive's time is lost: warn your players.
+Anything written after the archive was made is lost, so warn your players.
 
 ### 9.5 Test the restore (really)
 
-A backup that has never been tested is only a hope. Two levels:
+An untested backup is just a hope. There are two levels:
 
 - **Every month (2 minutes)**: check the latest archive without changing anything:
 
@@ -467,9 +467,9 @@ A backup that has never been tested is only a hope. Two levels:
 
   The script extracts the archive, checks the database's integrity and shows what it contains (number of accounts, characters, entries…).
 
-- **Once or twice a year (30 minutes)**: a full restore on a fresh server, as after an outage (§ 9.6), with a test subdomain (`test-grimoire.example.com`). On that test server, restore with `--without-env` instead of `--with-env`, so that it keeps its own domain (the archive's `.env` holds the production domain). Sign in, open a few notes and an image, then delete the test server.
+- **Once or twice a year (30 minutes)**: do a full restore on a fresh server, as after an outage (§ 9.6), but give `install.sh` a test subdomain (`test-grimoire.example.com`) and restore **without** the old configuration (`restore.sh … --without-env`). Otherwise the test server would take over the production domain and Caddy would request its certificate. Sign in, open a few notes and an image, then delete the test server.
 
-### 9.6 Rebuild on a new server (outage, change of host)
+### 9.6 Rebuild on a new server (outage, change of provider)
 
 1. Create the new server and point the DNS to it (§ 3.2 and 3.3).
 2. Upload the code and run `install.sh` with the same domain (§ 3.4 and 3.5). Ignore the administrator link it prints.
@@ -479,7 +479,7 @@ A backup that has never been tested is only a hope. Two levels:
    sudo /opt/grimoire/deploy/restore.sh /root/grimoire-YYYYMMDD-HHMMSS.tar.gz --with-env
    ```
 
-   `--with-env` brings back the old `.env` (VAPID keys, Anthropic key, settings); the owner of the data files is adjusted automatically to match it. The players' accounts, sessions and Claude connectors keep working.
+   `--with-env` brings back the old `.env` (VAPID keys, Anthropic key, settings; notification keys generated by the app, in `data/vapid.json`, are in the archive anyway). The owner of the data files is adjusted automatically to the application's UID. The players' accounts, sessions and Claude connectors keep working.
 
 ---
 
@@ -491,17 +491,17 @@ A backup that has never been tested is only a hope. Two levels:
 sudo /opt/grimoire/deploy/update.sh
 ```
 
-In order, the script:
+The script runs these steps in order:
 
-1. makes a **full backup** (and cancels everything if it fails);
+1. makes a **full backup** (and aborts if the backup fails);
 2. fetches the new code (`git pull`);
-3. builds the new image **while the old version keeps serving**;
-4. restarts the application (about 5 to 10 seconds of downtime; the shutdown is clean, clients reconnect by themselves and changes made offline are replayed);
-5. checks the health for up to 3 minutes; **if that fails, it automatically puts the previous image back** and prints the error messages, together with the command to restore the backup made in step 1 should any data look damaged.
+3. builds the new image **while the current version keeps serving**;
+4. restarts the application (about 5 to 10 seconds of downtime; the shutdown is clean, clients reconnect automatically and changes made offline are replayed);
+5. checks the application's health for up to 3 minutes; **if the check fails, it automatically rolls back to the previous image** and prints the error messages, along with the command to restore the step 1 backup in case any data looks damaged.
 
-At the end it prints the path of the pre-update backup and runs the health check (`admin.sh doctor`, in French).
+Finally, it prints the path of the pre-update backup and runs the health check (`admin.sh doctor`, which reports in French).
 
-If you installed from an archive (§ 3.4 B), provide the new one:
+If you installed from an archive (§ 3.4 B), upload a new archive:
 
 ```bash
 # on your computer
@@ -511,13 +511,13 @@ scp grimoire-new.tar.gz root@203.0.113.10:~/
 sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-new.tar.gz
 ```
 
-An update never replaces your `deploy/.env` or your data.
+An update never overwrites your `deploy/.env` or your data.
 
-**Run `update.sh` once a month even when nothing new has been released**: it rebuilds the image with the latest Node.js and Debian security fixes, and updates Caddy.
+**Run `update.sh` once a month, even if there is no new release**: it rebuilds the image with the latest Node.js and Debian security fixes, and updates Caddy.
 
-### 10.2 Private repository: updates through git with a deploy key
+### 10.2 Private repository: updates via git with a deploy key
 
-If the repository is private on GitHub, give the server read-only access:
+If your repository is private on GitHub, give the server read-only access to it:
 
 ```bash
 sudo install -d -m 700 -o grimoire -g grimoire /home/grimoire/.ssh
@@ -525,7 +525,7 @@ sudo -u grimoire ssh-keygen -t ed25519 -N '' -f /home/grimoire/.ssh/id_ed25519 -
 sudo cat /home/grimoire/.ssh/id_ed25519.pub
 ```
 
-Add this key on GitHub: repository → *Settings* → *Deploy keys* → *Add deploy key* (leave write access unchecked). Then:
+Add this key on GitHub: repository → *Settings* → *Deploy keys* → *Add deploy key* (leave *Allow write access* unchecked). Then:
 
 ```bash
 sudo -u grimoire sh -c 'ssh-keyscan github.com >> ~/.ssh/known_hosts'
@@ -535,7 +535,7 @@ sudo -u grimoire git -C /opt/grimoire pull --ff-only
 
 (If you installed from an archive, `/opt/grimoire` is not a git repository: keep using `update.sh --archive`.)
 
-### 10.3 Go back to a specific version
+### 10.3 Roll back to a specific version
 
 ```bash
 sudo -u grimoire git -C /opt/grimoire log --oneline | head -n 20    # find the version
@@ -543,11 +543,11 @@ sudo -u grimoire git -C /opt/grimoire checkout COMMIT
 cd /opt/grimoire/deploy && sudo docker compose up -d --build app
 ```
 
-To return to the latest version afterwards: `sudo -u grimoire git -C /opt/grimoire checkout main`, then `update.sh`. If the recent version had changed the database, also restore the backup made before the update (§ 9.4).
+To return to the latest version later, run `sudo -u grimoire git -C /opt/grimoire checkout main`, then `update.sh`. If the newer version had changed the database, also restore the backup taken before the update (§ 9.4).
 
 ### 10.4 The operating system
 
-Debian/Ubuntu security updates install themselves every day (`unattended-upgrades`), with a reboot at 4:30 a.m. only when one is needed (unless you installed with `--no-auto-reboot`); Docker then restarts the Grimoire on its own. Once a month, also apply the remaining updates and tidy up a little:
+Debian/Ubuntu security updates are installed automatically every day (`unattended-upgrades`), with a reboot at 4:30 a.m. only when one is required (unless you installed with `--no-auto-reboot`); Docker then restarts the Grimoire automatically. Once a month, also install the remaining updates and clean up a little:
 
 ```bash
 sudo apt-get update && sudo apt-get full-upgrade -y
@@ -555,7 +555,7 @@ sudo docker system prune -f                 # unused images and containers
 sudo docker builder prune -f --filter until=720h
 ```
 
-Check whether a reboot is pending: `ls /var/run/reboot-required` (if the file exists, `sudo reboot` at a quiet moment).
+To check whether a reboot is pending: `ls /var/run/reboot-required` (if the file exists, run `sudo reboot` at a quiet time).
 
 ---
 
@@ -574,61 +574,61 @@ df -h /                                     # disk space
 sudo tail -n 20 /var/log/grimoire-backup.log
 ```
 
-The same health check is available in the app, for the administrator: **Settings → Administration → Server health → Check**.
+Administrators can run the same health check in the app: **Settings → Administration → Server health → Check**.
 
-Docker logs are capped at 5 files of 10 MB per service: they will not fill the disk.
+Docker logs are capped at 5 files of 10 MB per service, so they will not fill up the disk.
 
 **Get alerted automatically** (optional, free):
 
-- **healthchecks.io** (free plan: 20 checks): create a check with a period of 1 day and a grace time of 2 hours, and copy its ping URL (`https://hc-ping.com/…`) into `HEALTHCHECK_PING_URL` in `deploy/.env`. `backup.sh` reports the start, success or failure of every backup; you get an email if a backup fails or does not run.
-- **Uptime Kuma** (free software, to install **on another machine** than the server it watches, a Raspberry Pi for example) or any HTTP monitoring service: watch `https://grimoire.example.com/api/health` (expected answer: `"ok":true`) and the certificate's expiry.
+- **healthchecks.io** (free plan: 20 checks): create a check with a period of 1 day and a grace time of 2 hours, and copy its ping URL (`https://hc-ping.com/…`) into `HEALTHCHECK_PING_URL` in `deploy/.env`. `backup.sh` reports the start, success or failure of every backup, and you get an email if a backup fails or does not run.
+- **Uptime Kuma** (open source; install it **on a different machine** from the server it monitors, such as a Raspberry Pi) or any HTTP monitoring service: monitor `https://grimoire.example.com/api/health` (expected response: `"ok":true`) and the certificate's expiry date.
 
 ---
 
 ## 12. Security
 
-What `install.sh` does, and what remains up to you:
+What `install.sh` sets up, and what is left to you:
 
-| Measure | State after installation | Check |
+| Measure | After installation | How to check |
 | --- | --- | --- |
-| SSH login with a key only, root without a password | on if you answered yes (`/etc/ssh/sshd_config.d/01-grimoire.conf`) | `sudo sshd -T \| grep -E 'passwordauth\|permitroot'` |
-| Firewall: only SSH (rate-limited), 80 and 443 open | on | `sudo ufw status verbose` |
-| fail2ban: ban after 5 failed SSH attempts in 10 min | on | `sudo fail2ban-client status sshd` |
-| Automatic security updates | on | `systemctl status unattended-upgrades` |
-| Unprivileged application: non-root user, no Linux capabilities, port 3000 never published | on (`docker-compose.yml`) | `sudo docker compose ps` (only Caddy publishes 80/443) |
-| HTTPS everywhere, HSTS, security headers (CSP…) | on (Caddy + application) | test on securityheaders.com |
-| Secrets: `deploy/.env` readable by root only, `data/secret` only by the application's service account, archives 600 in a 700 folder | on | `sudo ls -l /opt/grimoire/deploy/.env /opt/grimoire/deploy/data/secret` |
+| Key-only SSH login, root included | enabled if you answered yes (`/etc/ssh/sshd_config.d/01-grimoire.conf`) | `sudo sshd -T \| grep -E 'passwordauth\|permitroot'` |
+| Firewall: only SSH (rate-limited), 80 and 443 open | enabled | `sudo ufw status verbose` |
+| fail2ban: ban after 5 failed SSH attempts in 10 minutes | enabled | `sudo fail2ban-client status sshd` |
+| Automatic security updates | enabled | `systemctl status unattended-upgrades` |
+| Unprivileged application: non-root user, no Linux capabilities, port 3000 never published | enabled (`docker-compose.yml`) | `sudo docker compose ps` (only Caddy publishes 80/443) |
+| HTTPS everywhere, HSTS, security headers (CSP…) | enabled (Caddy + application) | test at securityheaders.com |
+| Secrets: `deploy/.env` readable by root only; `data/secret` and `data/vapid.json` mode 600, owned by the application's account, in a 750 folder; archives 600 in a 700 folder | enabled | `sudo ls -l /opt/grimoire/deploy/.env /opt/grimoire/deploy/data` |
 
-Good practice:
+Best practices:
 
-- **Never publish the application's port** (no `ports:` under `app`): Docker opens published ports by going around ufw.
-- Membership of the `docker` group is equivalent to root: add nobody to it.
-- Keep your private SSH key protected by a passphrase; if you change computers, add the new key to `/root/.ssh/authorized_keys` (or to your user's `~/.ssh/authorized_keys`) before removing the old one.
+- **Never publish the application's port** (no `ports:` under `app`): Docker bypasses ufw for published ports.
+- Membership in the `docker` group is equivalent to root access: do not add anyone to it.
+- Protect your private SSH key with a passphrase. If you switch computers, add the new key to `/root/.ssh/authorized_keys` (or to your user's `~/.ssh/authorized_keys`) before removing the old one.
 - Use a long, unique password for your Grimoire administrator account.
-- Send invitations privately; an unused invitation expires by itself (14 days by default).
-- A player leaves, a device is lost: `admin.sh revoke-sessions USERNAME` (signs out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account).
-- Never put `deploy/.env`, a backup archive or `data/` in a git repository or a public share. Encrypt external copies (§ 9.3).
-- If you suspect the Anthropic key has leaked: revoke it in the Anthropic console and replace it.
+- Send invitations privately; an unused invitation expires on its own (14 days by default).
+- When a player leaves or a device is lost: `admin.sh revoke-sessions USERNAME` (signs the account out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account).
+- Never put `deploy/.env`, a backup archive or `data/` in a git repository or on a public share. Encrypt off-server copies (§ 9.3).
+- If you suspect the Anthropic key has leaked, revoke it in the Anthropic console and replace it.
 
 ---
 
 ## 13. Troubleshooting
 
-**First thing to do**: `cd /opt/grimoire/deploy && sudo docker compose ps && sudo docker compose logs --tail 50 app caddy`.
+**Start here**: `cd /opt/grimoire/deploy && sudo docker compose ps && sudo docker compose logs --tail 50 app caddy`.
 
-### The HTTPS certificate is not obtained (certificate error, site unreachable)
+### No HTTPS certificate (certificate error, site unreachable)
 
-1. Does the DNS point to the server? `getent ahosts grimoire.example.com` on the server must return its address. If you created an `AAAA` record, IPv6 must really work (`curl -6 https://grimoire.example.com` from a machine with IPv6); otherwise delete the record: the certificate authority tries IPv6 first.
-2. Are ports 80 and 443 open? `sudo ufw status`, and the host's own firewall if there is one (Hetzner or OVHcloud console).
+1. Does the DNS point to the server? On the server, `getent ahosts grimoire.example.com` should return its address. If you created an `AAAA` record, IPv6 must actually work (`curl -6 https://grimoire.example.com` from a machine with IPv6); if it does not, delete the record, because the certificate authority tries IPv6 first.
+2. Are ports 80 and 443 open? Check `sudo ufw status`, and the provider's firewall if there is one (Hetzner or OVHcloud console).
 3. Read what Caddy says: `sudo docker compose logs caddy | grep -i -E 'error|challenge|certificate'`.
-4. No CDN proxy in front (Cloudflare: gray cloud).
-5. Do not restart over and over: Caddy retries by itself, and certificate authorities limit the number of failures per hour.
+4. Make sure there is no CDN proxy in front (Cloudflare: gray cloud).
+5. Do not keep restarting: Caddy retries on its own, and certificate authorities limit the number of failed attempts per hour.
 
 ### "502 Bad Gateway" or a Caddy error page
 
-The application is not answering: `sudo docker compose logs --tail 100 app`. Common causes:
+The application is not responding: `sudo docker compose logs --tail 100 app`. Common causes:
 
-- **`EACCES: permission denied`** on `/data`: the data folder does not belong to the right user. Fix it:
+- **`EACCES: permission denied`** on `/data`: the data folder is not owned by the right user. To fix it:
 
   ```bash
   cd /opt/grimoire/deploy
@@ -636,48 +636,48 @@ The application is not answering: `sudo docker compose logs --tail 100 app`. Com
   sudo docker compose up -d
   ```
 
-- disk full: `df -h /`, then `sudo docker system prune -f`;
-- a badly written variable in `.env` (no spaces around the `=`, no quotes, no comment at the end of a line).
+- a full disk: `df -h /`, then `sudo docker system prune -f`;
+- a malformed variable in `.env` (no spaces around the `=`, no quotes, no comment at the end of a line).
 
 ### Pages do not update in real time (SSE)
 
-- With the supplied `Caddyfile`, the `/api/campaigns/…/events` stream is neither buffered (`flush_interval -1`) nor compressed. If you have edited the Caddyfile, check these two points.
-- If another proxy sits in front (Cloudflare in proxy mode, nginx, a corporate proxy), it often buffers responses: switch the DNS to "DNS only", or in nginx use `proxy_buffering off;`.
-- In the browser: the developer tools (Network tab) must show an `events` request that stays open, with a `ping` every 25 seconds.
+- With the supplied `Caddyfile`, the `/api/campaigns/…/events` stream is neither buffered (`flush_interval -1`) nor compressed. If you have edited the Caddyfile, check both of these.
+- If another proxy sits in front (Cloudflare in proxy mode, nginx, a corporate proxy), it often buffers responses: switch the DNS record to "DNS only" or, in nginx, set `proxy_buffering off;`.
+- In the browser, the developer tools (Network tab) should show an `events` request that stays open, with a `ping` every 25 seconds.
 
-### The Claude connector fails
+### The Claude connector does not work
 
-First go through the troubleshooting table in [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md#6-troubleshooting). On the server side:
+Start with the troubleshooting table in [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md#6-troubleshooting). Then, on the server:
 
-1. `curl https://grimoire.example.com/.well-known/oauth-protected-resource` must return `"resource":"https://grimoire.example.com/mcp"`. Any other address (`http://`, `localhost`, an old domain): fix `BASE_URL` in `deploy/.env`, then `sudo docker compose up -d`.
-2. `curl -i -X POST https://grimoire.example.com/mcp` must answer `401` with the `www-authenticate` header.
-3. **IP filtering**: Claude connects from Anthropic's servers. If you restrict access to the server (host firewall, allow list), allow Anthropic's outbound addresses published in their documentation: **`160.79.104.0/21`** and **`153.61.208.0/20`** (IPv4) as of 2 December 2026. Without filtering, there is nothing to do.
-4. **Server clock**: tokens expire after one hour; a clock that is off makes them invalid. `timedatectl` must show `System clock synchronized: yes`; otherwise `sudo timedatectl set-ntp true`.
-5. The application log shows refused requests: `sudo docker compose logs --since 10m app`.
+1. `curl https://grimoire.example.com/.well-known/oauth-protected-resource` should return `"resource":"https://grimoire.example.com/mcp"`. If it shows any other address (`http://`, `localhost`, an old domain), fix `BASE_URL` in `deploy/.env`, then run `sudo docker compose up -d`.
+2. `curl -i -X POST https://grimoire.example.com/mcp` should return `401` with a `www-authenticate` header.
+3. **IP filtering**: Claude connects from Anthropic's servers. If you restrict access to the server (provider firewall, allowlist), allow Anthropic's outbound IP ranges, as published in its documentation: **`160.79.104.0/21`** and **`153.61.208.0/20`** (IPv4) as of December 2, 2026. If you do not filter by IP, there is nothing to do.
+4. **Server clock**: tokens expire after one hour, and a clock that is off makes them invalid. `timedatectl` should show `System clock synchronized: yes`; if not, run `sudo timedatectl set-ntp true`.
+5. The application log shows rejected requests: `sudo docker compose logs --since 10m app`.
 
-### I can no longer sign in to the site (forgotten password)
+### I cannot sign in to the site (forgotten password)
 
 ```bash
 sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME
 ```
 
-### I can no longer connect to the server over SSH
+### I cannot connect to the server over SSH
 
-Use the host's **rescue console** (VNC/KVM console in the Hetzner or OVHcloud web interface), log in, then fix `/root/.ssh/authorized_keys` or delete `/etc/ssh/sshd_config.d/01-grimoire.conf` and run `sudo systemctl reload ssh`. If fail2ban has banned you: `sudo fail2ban-client set sshd unbanip YOUR.IP.ADDRESS`.
+Use your provider's **rescue console** (VNC/KVM console in the Hetzner or OVHcloud web interface), log in, then fix `/root/.ssh/authorized_keys` or delete `/etc/ssh/sshd_config.d/01-grimoire.conf` and run `sudo systemctl reload ssh`. If fail2ban has banned you: `sudo fail2ban-client set sshd unbanip YOUR.IP.ADDRESS`.
 
 ### A backup fails
 
-`sudo tail -n 30 /var/log/grimoire-backup.log`, then run `sudo /opt/grimoire/deploy/backup.sh --manual` by hand to see the full message (disk space, application stopped, rclone misconfigured…).
+Check `sudo tail -n 30 /var/log/grimoire-backup.log`, then run `sudo /opt/grimoire/deploy/backup.sh --manual` by hand to see the full error message (disk space, application stopped, rclone misconfigured…).
 
 ### The update failed
 
-`update.sh` has automatically gone back to the previous image: the site is running the old version. The messages it printed explain the cause; pass them on to the developer. Nothing is lost: a backup was made just before (its path is printed).
+`update.sh` has automatically rolled back to the previous image, so the site is running the old version. The messages it printed explain why; pass them on to the developer. Nothing is lost: a backup was taken just before the update (its path is printed).
 
 ---
 
 ## 14. Alternative without Docker (systemd + native Caddy)
 
-Only for those who prefer to avoid Docker. The `backup.sh`, `restore.sh`, `update.sh` and `admin.sh` scripts detect this mode by themselves (when the `grimoire.service` service exists). The security measures of `install.sh` (§ 12) have to be applied by hand, or by reusing its sections.
+For those who would rather not use Docker. The `backup.sh`, `restore.sh`, `update.sh` and `admin.sh` scripts detect this mode automatically (when `grimoire.service` is installed). You have to apply the security measures from `install.sh` (§ 12) by hand, or by reusing the relevant sections of the script.
 
 1. **Packages and Node.js 24 LTS** (official binary from nodejs.org, verified against its checksum; on an ARM server, replace `x64` with `arm64`):
 
@@ -705,7 +705,7 @@ Only for those who prefer to avoid Docker. The `backup.sh`, `restore.sh`, `updat
    sudo -u grimoire npm prune --omit=dev
    ```
 
-3. **Configuration**: copy `deploy/.env.example` to `deploy/.env` (owned by root, permissions 600) and fill it in as in § 3.5. Leave the `DATA_DIR`, `PORT` and `TRUST_PROXY` lines **commented out**: these come from the service (`DATA_DIR=/var/lib/grimoire`).
+3. **Configuration**: copy `deploy/.env.example` to `deploy/.env` (owned by root, permissions 600) and fill it in as in § 3.5. Leave the `DATA_DIR`, `PORT` and `TRUST_PROXY` lines **commented out**: the service sets them (`DATA_DIR=/var/lib/grimoire`).
 
    ```bash
    sudo install -m 600 /opt/grimoire/deploy/.env.example /opt/grimoire/deploy/.env
@@ -723,7 +723,7 @@ Only for those who prefer to avoid Docker. The `backup.sh`, `restore.sh`, `updat
    sudo journalctl -u grimoire | grep invite     # administrator account link
    ```
 
-5. **Native Caddy** (official repository, procedure from caddyserver.com):
+5. **Native Caddy** (official repository, following the procedure on caddyserver.com):
 
    ```bash
    sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl
@@ -748,76 +748,76 @@ Only for those who prefer to avoid Docker. The `backup.sh`, `restore.sh`, `updat
    sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow 443/udp && sudo ufw limit 22/tcp && sudo ufw --force enable
    ```
 
-6. **Backups**: the same cron line as in § 9.1, in `/etc/cron.d/grimoire`. Updates: `sudo /opt/grimoire/deploy/update.sh` (dependencies, client build, restart, and return to the previous code if anything fails).
+6. **Backups**: add the same cron line as in § 9.1 to `/etc/cron.d/grimoire`. Updates: `sudo /opt/grimoire/deploy/update.sh` (installs dependencies, builds the client, restarts, and reverts to the previous code if anything fails).
 
 ---
 
 ## 15. Migrating from Tobin HQ
 
-The Grimoire can import a Tobin HQ backup (character, notes, registry…). In the app, first open the destination campaign, then go to **Settings → Data → Import from Tobin HQ** and **Choose the file** (the JSON backup exported from Tobin HQ). A preview is shown before anything is imported; confirm with **Import (as private)**: everything arrives as private, and you then choose what to publish. Make a manual server backup just before (`sudo /opt/grimoire/deploy/backup.sh --manual`): if anything goes wrong, a restore (§ 9.4) takes you back to the previous state.
+The Grimoire can import a Tobin HQ backup (character, notes, registry…). In the app, open the destination campaign, go to **Settings → Data → Import from Tobin HQ**, click **Choose the file** and select the JSON backup exported from Tobin HQ. A preview shows what will be created before anything is imported; confirm with **Import (as private)**. Everything lands in your private space, and you can then publish whatever you like. Take a manual server backup right before importing (`sudo /opt/grimoire/deploy/backup.sh --manual`): if anything goes wrong, restoring it (§ 9.4) takes you back to where you were.
 
 ---
 
 ## 16. Command cheat sheet
 
-All on the server, with `sudo` (or as root); run the `docker compose` commands from `/opt/grimoire/deploy`.
+Run all of these on the server with `sudo` (or as root), and run the `docker compose` commands from `/opt/grimoire/deploy`.
 
-| Need | Command |
+| Task | Command |
 | --- | --- |
 | Service status | `cd /opt/grimoire/deploy && sudo docker compose ps` |
 | Application log | `sudo docker compose logs -f app` |
 | Restart the application | `sudo docker compose restart app` |
 | Apply a change to `.env` | `sudo docker compose up -d` |
 | Stop / start everything | `sudo docker compose down` / `sudo docker compose up -d` |
-| Immediate backup | `sudo /opt/grimoire/deploy/backup.sh --manual` |
+| Back up now | `sudo /opt/grimoire/deploy/backup.sh --manual` |
 | Test the latest backup | `sudo /opt/grimoire/deploy/restore.sh --check --latest` |
 | Restore | `sudo /opt/grimoire/deploy/restore.sh` |
 | Update | `sudo /opt/grimoire/deploy/update.sh` |
 | Health check | `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` |
-| Administrator link | `sudo /opt/grimoire/deploy/admin.sh invite --admin` |
+| New administrator link | `sudo /opt/grimoire/deploy/admin.sh invite --admin` |
 | Invite to a campaign | `sudo /opt/grimoire/deploy/admin.sh invite --campaign CAMPAIGN_ID --role player` |
 | List accounts / campaigns | `sudo /opt/grimoire/deploy/admin.sh list-users` / `list-campaigns` |
-| Forgotten password | `sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME` |
+| Reset a forgotten password | `sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME` |
 | Sign out everywhere (site + Claude) | `sudo /opt/grimoire/deploy/admin.sh revoke-sessions USERNAME` |
 | Block / unblock an account | `sudo /opt/grimoire/deploy/admin.sh disable USERNAME` / `enable USERNAME` |
-| Key figures | `sudo /opt/grimoire/deploy/admin.sh stats` |
-| Check the Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
+| Key statistics | `sudo /opt/grimoire/deploy/admin.sh stats` |
+| Validate the Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
 | Reload Caddy without downtime | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
 
-`admin.sh` accepts `--json` for machine-readable output and `--help` for the full list (the help text is in French).
+`admin.sh` accepts `--json` for machine-readable output and `--help` for the full list of commands (the help text is in French).
 
 ---
 
 ## 17. Final checklist
 
-- [ ] `https://grimoire.example.com` opens with a padlock, and `…/api/health` answers `"ok":true`.
+- [ ] `https://grimoire.example.com` opens with a padlock, and `…/api/health` returns `"ok":true`.
 - [ ] `sudo docker compose ps`: `app` is `(healthy)`, `caddy` is `Up`.
-- [ ] Your administrator account exists and you can sign in to it; the installation link has been used.
-- [ ] The campaign is created, the GM and the players received their links privately and created their accounts.
-- [ ] A player has connected the Claude connector, and Claude sees their notes (and not other people's).
+- [ ] Your administrator account exists and you can sign in; the installation link has been used.
+- [ ] The campaign exists; the GM and players have received their links privately and created their accounts.
+- [ ] A player has set up the Claude connector, and Claude sees their notes (and nobody else's).
 - [ ] SSH: key login tested in a second terminal, password login disabled (`sudo sshd -T | grep passwordauthentication` → `no`).
 - [ ] `sudo ufw status`: only SSH, 80 and 443 open.
-- [ ] `sudo fail2ban-client status sshd` answers.
-- [ ] The nightly backup has run (`/var/log/grimoire-backup.log`), and `restore.sh --check` on the latest archive is green.
-- [ ] Off-server copy set up (encrypted rclone, or at the very least the host's backup); the passphrase is written down elsewhere.
+- [ ] `sudo fail2ban-client status sshd` responds.
+- [ ] The nightly backup has run (`/var/log/grimoire-backup.log`), and `restore.sh --check` passes on the latest archive.
+- [ ] Off-server copy set up (encrypted rclone, or at the very least the provider's backup); the passphrase is stored somewhere else.
 - [ ] `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` shows no `✗`.
 - [ ] (Optional) healthchecks.io and monitoring of `/api/health` alert you by email.
-- [ ] Monthly reminder in your calendar: `update.sh`, system updates, `restore.sh --check`.
+- [ ] A monthly reminder is in your calendar: `update.sh`, system updates, `restore.sh --check`.
 
 ---
 
 ## 18. Sources
 
-Prices, offers and procedures checked on 2 December 2026:
+Prices, plans and procedures checked on December 2, 2026:
 
-- Hetzner, Cloud *Cost-Optimized* offers (CX23, CAX11; prices excl. VAT with IPv4, backups, availability): <https://www.hetzner.com/cloud/cost-optimized>
-- Hetzner, price adjustment of 15 June 2026: <https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/>
-- Hetzner, *Regular Performance* offers (CPX22): <https://www.hetzner.com/cloud/regular-performance>
+- Hetzner, Cloud *Cost-Optimized* plans (CX23, CAX11; prices excl. VAT including IPv4, backups, availability): <https://www.hetzner.com/cloud/cost-optimized>
+- Hetzner, June 15, 2026 price adjustment: <https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/>
+- Hetzner, *Regular Performance* plans (CPX22): <https://www.hetzner.com/cloud/regular-performance>
 - Hetzner, Storage Box (prices): <https://www.hetzner.com/storage/storage-box> and SSH/SFTP access on port 23: <https://docs.hetzner.com/storage/storage-box/access/access-ssh-rsync-borg/>
 - OVHcloud, VPS (VPS-1: 2 vCores, 4 GB, 40 GB, €3.81 excl. VAT / €4.57 incl. VAT; French site): <https://www.ovhcloud.com/fr/vps/>
 - OVHcloud, `.fr` domain name (French site): <https://www.ovhcloud.com/fr/domains/tld/fr/>
 - Docker Engine on Debian and Ubuntu (official repository, `docker.sources` file): <https://docs.docker.com/engine/install/debian/> and <https://docs.docker.com/engine/install/ubuntu/>
-- Node.js release schedule (22: end of life 30 April 2027; 24: end of life 30 April 2028): <https://endoflife.date/nodejs> and <https://nodejs.org/en/about/releases/>
+- Node.js release schedule (22: end of life April 30, 2027; 24: end of life April 30, 2028): <https://endoflife.date/nodejs> and <https://nodejs.org/en/about/releases/>
 - Caddy: `reverse_proxy` (`flush_interval`, `X-Forwarded-*` headers), `encode`, `header`, `request_body`, installation on Debian: <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy>, <https://caddyserver.com/docs/caddyfile/directives/encode>, <https://caddyserver.com/docs/caddyfile/directives/header>, <https://caddyserver.com/docs/caddyfile/directives/request_body>, <https://caddyserver.com/docs/install>
 - Anthropic IP addresses (outbound: `160.79.104.0/21`, `153.61.208.0/20`): <https://platform.claude.com/docs/en/api/ip-addresses>
 - rclone, SFTP and Hetzner Storage Box: <https://rclone.org/sftp/>
