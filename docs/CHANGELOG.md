@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 1.2.0 (3 décembre 2026, nuit)
+Deuxième passe : une QA exploratoire (une vraie soirée à quatre, FR et EN) et un audit d'accessibilité et de performance indépendants, puis leurs corrections.
+- **Soirée de jeu** : un monstre caché joue toujours son tour ; au round 1, les personnages qui rejoignent après le lancement jouent dans l'ordre d'initiative ; le résumé publié au groupe (et sur Slack) ne contient que ce que le groupe peut lire ; butin pré-rempli juste (pas d'objet « Loot: », pas de part pour le MJ) ; Slack marque la session publiée et prévient avant une deuxième publication ; un invité ne lance plus de dés publics.
+- **Robustesse** : relancée sans réseau, l'appli affiche « Pas de réseau » (au lieu de la connexion) et repart seule ; notes en attente visibles dans le carnet ; brouillons gardés au rechargement (carnet, question au MJ) ; le bouton retour ferme d'abord la fenêtre ouverte ; quitter une page du wiki en cours de modification demande confirmation ; un réglage fait pendant un chargement n'est plus écrasé.
+- **Accessibilité** : textes lisibles sur le fond de page dans les 18 thèmes (jusqu'à 1:1 auparavant dans 4 thèmes), texte à 200 % sans défilement horizontal, cibles de 44 px au combat, « Aller au contenu » réparé, focus jamais perdu ni caché, recherche lisible au lecteur d'écran, noms accessibles qui commencent par le texte visible, termes anglais balisés, « C'est à toi ! » annoncé en priorité.
+- **Chargement** : session et dictionnaire demandés en parallèle, client revalidé au lieu d'un cache d'une heure, service worker qui ne retélécharge plus rien.
+- **Divers** : accueil (« Suivant » crée le personnage tapé), « Créer une campagne » mène au formulaire, `[[Nom]]` sans fiche lisible, passage à publier mieux présélectionné, pluriels.
+- **Qualité** : 141 tests serveur, 133 tests de règles, 62 tests d'interface, 83 scénarios de navigateur.
+
 ## 1.1.0 (3 décembre 2026, nuit)
 Passe d'amélioration complète après une QA exploratoire et un audit indépendants.
 - **Table de jeu** : une seule vérité pour les PV et les états d'un personnage (fiche), visibles en direct chez le MJ ; pavé de PV partout ; carte « Mon personnage » au combat (PV, états, attaques en un toucher, Sneak Attack, actions bonus) ; bandeau « C'est à toi » / « Tu es le prochain » sur tous les écrans ; onglet Combat pendant un combat ; butin pré-rempli depuis le fil ; résumé de soirée enrichi sans IA ; gestes du MJ en direct.
