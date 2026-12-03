@@ -57,6 +57,7 @@ Around it: **Quests** (open, active, done, abandoned), the session **Timeline** 
 
 - **To the GM**: write to the GM (question, secret backstory, item request); the answer arrives as a notification.
 - **Handouts** revealed by the GM (letters, maps, pictures), the shared **Map**, **Expeditions** (propose an expedition, visible to the group with you signed up already; others sign up, the GM confirms a date; reminders the day before and 2 hours before), **Availability** (answer yes / maybe / no to time slots), the **Pantheon** and **Achievements**.
+- **For the GM**: a wiki page or a quest created by the GM is set to "GM" by default (no spoilers); switch it to the group once the table finds out. When launching an encounter, you can hide all creatures or a single line; players only learn that a monster is "Defeated", unless you check "Show its HP to players".
 
 ## 7. Claude
 

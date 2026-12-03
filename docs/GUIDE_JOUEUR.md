@@ -57,6 +57,7 @@ Autour : **Quêtes** (ouvertes, en cours, terminées, abandonnées), **Chronolog
 
 - **Au MJ** : écris au MJ (question, passif secret, demande d'objet) ; sa réponse arrive en notification.
 - **Documents** révélés par le MJ (lettres, cartes, images), **Carte** collaborative, **Expéditions** (propose une sortie, visible du groupe et où tu es inscrit d'office ; les autres s'inscrivent, le MJ valide une date ; rappel la veille et 2 h avant), **Disponibilités** (réponds oui / peut-être / non aux créneaux), **Panthéon** et **Succès**.
+- **Pour le MJ** : une fiche du wiki ou une quête créée par le MJ part en « Au MJ » par défaut (pas de divulgâchage) ; il la passe au groupe quand la table la découvre. En lançant une rencontre, il peut cacher toutes les créatures ou une seule ligne ; les joueurs ne voient des PV d'un monstre que « Vaincu », sauf s'il coche « Montrer ses PV aux joueurs ».
 
 ## 7. Claude
 
