@@ -1,5 +1,6 @@
 /* Équipe « Soirée et combat » : logique pure (sans DOM ni réseau), partagée par les vues et les modules,
    testée par test/web/soiree.test.js. Les textes passent par une fonction t(clé, vars) fournie par l'appelant. */
+import { monsterInitMod } from '../../../shared/rules/monsters.js';
 import { describe as calDescribe, addDays as calAddDays, yearLength, weekday as calWeekday, DEFAULT as CAL_DEFAULT } from '../../../shared/calendar.js';
 
 /** Types rapides d'une ligne du fil commun (ordre des puces) et leur icône. */
@@ -183,11 +184,9 @@ export function groupCombatants(order = []) {
   return out;
 }
 
-/** Modificateur d'initiative d'une fiche de monstre SRD (Dextérité). */
-export function monsterInitMod(rec) {
-  const dex = Array.isArray(rec?.ab) ? Number(rec.ab[1]) : 10;
-  return Math.floor(((Number.isFinite(dex) ? dex : 10) - 10) / 2);
-}
+/** Modificateur d'initiative d'une fiche de monstre SRD : valeur du bloc du SRD 5.2.1 (« Initiative +X », p. 254 ;
+ *  106 créatures ont plus que leur Dextérité, audit A2), sinon Dextérité. Voir shared/rules/monsters.js. */
+export { monsterInitMod };
 /** Nom d'un monstre SRD dans la langue de la table (paramètre lang de la campagne). */
 export const monsterName = (rec, lang = 'en') => (lang === 'fr' ? rec?.fr || rec?.n : rec?.n || rec?.fr) || '';
 

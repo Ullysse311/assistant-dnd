@@ -2,7 +2,7 @@
    Notes rapides (titre, mots-clés #tag, liens @Nom / #lieu), passages, collections personnalisables
    (modèles, champs, tri), rappels, liens externes sûrs. */
 
-import { derive } from '../../../shared/rules/index.js';
+import { rollMods, normalizeSheet } from '../../../shared/rules/index.js';
 
 /** Forme normalisée pour comparer des titres : minuscules, sans accents ni ponctuation. */
 export const normTitle = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -209,20 +209,18 @@ export function critExpr(expr) {
 }
 
 /**
- * Effets de la fiche sur un d20 (SRD 5.2.1) : Chance halfeline (Luck, tout D20 Test) et avantage / désavantage des états
- * qui s'appliquent toujours, sans condition (Poisoned : attaques et tests ; Prone, Restrained, Blinded : attaques).
- * kind : attack | check | save | death | d20. Ce qui dépend de la situation reste au joueur (choix Avantage / Désavantage) :
- * Invisible (pas d'avantage si la cible peut te voir), Frightened (si la source est en vue).
+ * Effets de la fiche sur un d20 (SRD 5.2.1), calculés par le moteur (shared/rules/effects.js rollMods) : Chance halfeline,
+ * états (Poisoned, Prone, Restrained, Blinded, Invisible et Incapacitated à l'initiative, échec automatique des
+ * sauvegardes de For et Dex sous Paralyzed, Petrified, Stunned, Unconscious…), aptitudes (Danger Sense, Feral Instinct,
+ * Remarkable Athlete, Gnomish Cunning…), armure sans formation, épuisement à part (d20malus).
+ * kind : attack | check | save | death | init | d20 ; o : { ability, skill, proficient, weapon, adv, dis (demandés) }.
+ * Ce qui dépend de la situation reste au joueur (choix Avantage / Désavantage) : voir hints.
+ * Renvoie { adv, dis, cancelled, autoFail, luck, why: [ids], advWhy, disWhy, failWhy, hints }.
  */
-export function d20Mods(sheet, kind) {
-  const ids = new Set((Array.isArray(sheet?.conditions) ? sheet.conditions : []).map((c) => c && c.id));
-  const why = [];
-  const adv = false;
-  let dis = false;
-  if (kind === 'attack') {
-    for (const x of ['poisoned', 'prone', 'restrained', 'blinded']) if (ids.has(x)) { dis = true; why.push(x); }
-  } else if (kind === 'check' && ids.has('poisoned')) { dis = true; why.push('poisoned'); }
-  let luck = false;
-  try { luck = !!(sheet && derive(sheet).luck); } catch (e) { luck = false; }
-  return { adv, dis, luck, why };
+export function d20Mods(sheet, kind, o = {}) {
+  let m = null;
+  try { m = rollMods(normalizeSheet(sheet), { kind, ability: o.ability, skill: o.skill, proficient: o.proficient, weapon: o.weapon, adv: !!o.adv, dis: !!o.dis }); } catch (e) { m = null; }
+  if (!m) return { adv: !!o.adv && !o.dis, dis: !!o.dis && !o.adv, cancelled: false, autoFail: false, luck: false, why: [], advWhy: [], disWhy: [], failWhy: [], hints: [] };
+  const why = [...m.advWhy, ...m.disWhy, ...m.failWhy].map((w) => w.id);
+  return { adv: m.adv, dis: m.dis, cancelled: m.cancelled, autoFail: m.autoFail, luck: m.luck, why, advWhy: m.advWhy, disWhy: m.disWhy, failWhy: m.failWhy, hints: m.hints };
 }

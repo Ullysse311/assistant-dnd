@@ -5,8 +5,15 @@
      (une seule copie par action) ; une saisie invalide lève RuleError.
    Textes : français par défaut (termes anglais + français entre parenthèses), anglais natif si lang === 'en'.
    La langue passe par le contexte de l'action (ctx.t), jamais par un état global ; chaque message porte un `code`. */
-import { RuleError, fail, norm, uid, clone, clamp, sign, signAscii, mod as abilityMod, today, toInt, rand } from './util.js';
+import { RuleError, fail, norm, uid, clone, clamp, sign, mod as abilityMod, today, toInt, rand } from './util.js';
 import { roll as rollExpr } from './dice.js';
+// 2.0 (chantier B1) : bonus sourcés, objets v2, effets sur les jets, attaques, aptitudes en un geste, XP
+import { normBonuses, collect as collectBonuses, bonusAction, declaredResistances, explain as explainParts } from './bonuses.js';
+import { normItemV2, updateItemV2, itemActions, acInfo, longRestCharges, potionExpr, srdProfile, worn as wornGear } from './items.js';
+import { rollMods, modsContext, speedInfo, initiativeInfo, incapacitated as isIncap, hasEffect, d20Test } from './effects.js';
+import { buildAttacks } from './attacks.js';
+import { featureAction, featureList, initiativeOffers, initiativeRules } from './features.js';
+import { normXpLog, xpInfo, xpAction } from './xp.js';
 import {
   getClass, getSpecies, subclassId, profBonus, spellSlots, spellAbility, casterType,
   characterResources, classStats, fixedHp, findResourceDefs,
@@ -40,7 +47,8 @@ const FONT_OF_MAGIC = { 1: [2, 2], 2: [3, 3], 3: [5, 5], 4: [6, 7], 5: [7, 9] };
 const AMMO = { arrows: ['fleches', 'arrows'], bolts: ['carreaux', 'bolts'], needles: ['aiguilles', 'needles'], bullets: ['billes de fronde', 'sling bullets'] };
 
 // ------------------------------------------------------------ petits outils
-const M = (t, m, code, params) => ({ t, m, ...(code ? { code } : {}), ...(params ? { params } : {}) });
+/** Message d'action ; offer = proposition { action, args } que l'interface présente comme un bouton (jamais appliquée seule). */
+const M = (t, m, code, params, offer) => ({ t, m, ...(code ? { code } : {}), ...(params ? { params } : {}), ...(offer ? { offer } : {}) });
 const str = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const int = (v, d = 0) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.trunc(Number(v)) : d);
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -149,7 +157,7 @@ function normItem(it) {
   };
   const v = it.value ?? it.valeur;
   if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) o.value = Number(v);
-  return o;
+  return normItemV2(o, it); // objets v2 : description, poids, rareté, harmonisation, équipé, charges, arme, armure, entryId
 }
 const DEF_COMBAT = () => ({ active: false, round: 0, turn: {}, shots: {}, start: null, log: [], stats: {}, init: null });
 
@@ -201,6 +209,13 @@ function normalize(s, defaultName = 'Sans nom') {
   if (typeof s.combat.shots !== 'object' || s.combat.shots === null) s.combat.shots = {};
   const se = s.session || {};
   s.session = { number: se.number ?? null, date: se.date ?? null, active: !!se.active, id: se.id ?? null };
+  // 2.0 : bonus sourcés, part des PV max venue des bonus, XP, formation aux armures déclarée
+  s.bonuses = normBonuses(s.bonuses);
+  s.hpMaxBonus = int(s.hpMaxBonus);
+  s.xp = Math.max(0, int(s.xp));
+  s.xpLog = normXpLog(s.xpLog);
+  if (s.armorTraining !== undefined) s.armorTraining = (Array.isArray(s.armorTraining) ? s.armorTraining : []).filter((x) => ['light', 'medium', 'heavy', 'shield'].includes(x));
+  if (s.lastDrop !== undefined && (!s.lastDrop || typeof s.lastDrop !== 'object')) delete s.lastDrop;
   return s;
 }
 /** Nom stocké d'un état (forme « EN (FR) » de Tobin HQ ; l'affichage passe par l'id et derive). */
@@ -234,26 +249,35 @@ function sync(s) {
     if (next[id] || !r || r.auto) continue;
     const mx = Math.max(0, int(r.max));
     next[id] = { max: mx, used: clamp(int(r.used), 0, mx), recover: ['long', 'short', 'short1', 'none'].includes(r.recover) ? r.recover : 'long', name: str(r.name) || id, nameEn: str(r.nameEn), auto: false };
+    if (r.kind === 'stock') Object.assign(next[id], stockFields(r, mx)); // R8 : réserve (pain, flèches de rechange…)
   }
   s.resources = next;
+  // bonus sourcés de PV max (R5) : la part qui en vient est suivie dans hpMaxBonus pour que hp.max reste le maximum effectif
+  const hpB = collectBonuses(s, 'hpMax', { level: s.level }).total;
+  if (hpB !== s.hpMaxBonus) {
+    s.hp.max = Math.max(1, s.hp.max + hpB - s.hpMaxBonus);
+    s.hp.current = clamp(s.hp.current, 0, s.hp.max);
+    s.hpMaxBonus = hpB;
+  }
   if (s.acMode === 'auto') s.ac = computeAc(s, md);
   return s;
 }
-
-/** CA calculée : armure (+ Dex selon le type) ou meilleure Défense sans armure, + bouclier + bonus divers. */
-function computeAc(s, md) {
-  const shield = s.shield || 0, bonus = s.acBonus || 0;
-  if (s.armor) {
-    const a = s.armor;
-    const dex = a.type === 'heavy' ? 0 : a.type === 'medium' ? Math.min(2, md.dex) : md.dex;
-    return a.base + dex + shield + bonus + (hasFeat(s, 'defense') ? 1 : 0);
+/** Champs d'une réserve (R8) : la valeur peut dépasser le plafond, qui ne règle que la jauge ; humeurs saisies par le joueur. */
+function stockFields(r, mx) {
+  const o = { kind: 'stock', value: Math.max(0, int(r.value, mx - int(r.used))), recover: 'none' };
+  if (str(r.icon)) o.icon = str(r.icon).slice(0, 8);
+  if (r.moods && typeof r.moods === 'object') {
+    const m = {};
+    for (const k of ['zero', 'one', 'other']) if (str(r.moods[k])) m[k] = str(r.moods[k]).slice(0, 200);
+    if (Object.keys(m).length) o.moods = m;
   }
-  const opts = [10 + md.dex];
-  if (classLevel(s, 'barbarian')) opts.push(10 + md.dex + md.con);
-  if (classLevel(s, 'monk') && !shield) opts.push(10 + md.dex + md.wis);
-  if (s.classes.some((e) => e.id === 'sorcerer' && e.subclass === 'draconic-sorcery' && e.level >= 3)) opts.push(10 + md.dex + md.cha);
-  return Math.max(...opts) + shield + bonus;
+  o.used = clamp(mx - o.value, 0, mx);
+  return o;
 }
+
+/** CA calculée (voir items.js acInfo) : armure portée ou meilleure Défense sans armure, bouclier, bonus. */
+const acDetail = (s, md) => acInfo(s, md, { classLevel: (id) => classLevel(s, id), hasFeat: (id) => hasFeat(s, id), bonuses: collectBonuses(s, 'ac', { legacy: false }) });
+function computeAc(s, md) { return acDetail(s, md).value; }
 
 /** PV maximum par défaut : dé de vie maximal au niveau 1 de la première classe, puis valeur fixe ; + Con par niveau ; + bonus d'espèce. */
 function defaultMaxHp(s) {
@@ -269,8 +293,9 @@ function defaultMaxHp(s) {
   }
   return hp + extraHp(s, s.level) + s.classes.filter((e) => e.id === 'sorcerer' && e.subclass === 'draconic-sorcery' && e.level >= 3).reduce((t, e) => t + e.level, 0);
 }
-/** PV supplémentaires par niveau gagné (Ténacité naine, don Robuste). */
-const extraHp = (s, levels) => levels * ((getSpecies(s.species)?.hpPerLevel || 0) + (hasFeat(s, 'tough') ? 2 : 0));
+/** PV supplémentaires par niveau gagné (Ténacité naine). Le don Tough n'est pas dans le SRD 5.2.1 (audit B1) : à déclarer
+ *  comme bonus de PV max (perLevel) si la table l'utilise. */
+const extraHp = (s, levels) => levels * (getSpecies(s.species)?.hpPerLevel || 0);
 
 // ------------------------------------------------------------ création
 /**
@@ -288,7 +313,7 @@ export function newSheet(opts = {}, o2 = {}) {
   const rawCur = o.hp && o.hp.current !== undefined && o.hp.current !== null ? int(o.hp.current, 0) : null;
   const s = normalize(o, o2?.lang === 'en' ? 'Unnamed' : 'Sans nom');
   sync(s);
-  if (!givenMax) s.hp.max = defaultMaxHp(s);
+  if (!givenMax) s.hp.max = defaultMaxHp(s) + s.hpMaxBonus;
   s.hp.current = clamp(rawCur === null ? s.hp.max : rawCur, 0, s.hp.max);
   return s;
 }
@@ -300,32 +325,50 @@ function saveProfList(s) {
   if (classLevel(s, 'monk') >= 14) ABILITY_IDS.forEach((a) => set.add(a)); // Survivant discipliné
   return set;
 }
-const saveBonus = (s, ab) => abilityMod(s.abilities[ab]) + (saveProfList(s).has(ab) ? profBonus(s.level) : 0);
+/** Bonus de sauvegarde complet (maîtrise, Aura of Protection, bonus sourcés) : celui que derive() affiche. */
+const saveBonus = (s, ab) => derive(s).saves[ab].bonus;
 const ABILITY_NAMES = Object.fromEntries(ABILITIES.map((a) => [a.id, { en: a.en, fr: a.fr }]));
 
-/** Valeurs dérivées d'une fiche (ne la modifie pas). Chaque élément nommé porte `en` et `fr` (voir label()). */
+/** Valeurs dérivées d'une fiche (ne la modifie pas). Chaque élément nommé porte `en` et `fr` (voir label()).
+ *  2.0 : détail des calculs (breakdown), bonus sourcés, effets des états et aptitudes sur les jets (adv, dis, autoFail),
+ *  frappe à mains nues, Arts martiaux, options d'attaque, aptitudes en un geste, XP, équipement porté. */
 export function derive(sheet) {
   const s = sync(normalize(clone(sheet || {}))); // copie complétée : tolère les fiches anciennes ou partielles
   const lvl = s.classes.length ? clamp(s.classes.reduce((t, e) => t + e.level, 0), 1, 20) : s.level;
   const pb = profBonus(lvl), md = mods(s);
   const profs = saveProfList(s);
-  const saves = Object.fromEntries(ABILITY_IDS.map((a) => [a, { bonus: md[a] + (profs.has(a) ? pb : 0), prof: profs.has(a), ...ABILITY_NAMES[a] }]));
+  const incap = isIncap(s);
+  const mcx = modsContext(s); // effets sur les jets : calculés une fois pour toute la fiche
+  // Aura of Protection (paladin 6, p. 55) : + Cha (min +1) aux sauvegardes du paladin, sauf s'il est Incapable d'agir
+  const aura = classLevel(s, 'paladin') >= 6 ? Math.max(1, md.cha) : 0;
+  const allSaves = collectBonuses(s, 'saves');
+  const saves = Object.fromEntries(ABILITY_IDS.map((a) => {
+    const parts = [{ en: ABILITY_NAMES[a].en, fr: ABILITY_NAMES[a].fr, value: md[a] }];
+    if (profs.has(a)) parts.push({ en: 'Proficiency', fr: 'Maîtrise', value: pb });
+    if (aura && !incap) parts.push({ en: 'Aura of Protection', fr: 'Aura de protection', value: aura });
+    parts.push(...allSaves.parts, ...collectBonuses(s, `save.${a}`).parts);
+    const m = rollMods(s, { kind: 'save', ability: a }, mcx);
+    return [a, { bonus: parts.reduce((t, p) => t + p.value, 0), prof: profs.has(a), ...ABILITY_NAMES[a], parts,
+      ...(m.adv ? { adv: true } : {}), ...(m.dis ? { dis: true } : {}), ...(m.autoFail ? { autoFail: true } : {}), why: [...m.advWhy, ...m.disWhy, ...m.failWhy].map((w) => w.id) }];
+  }));
   const joat = classLevel(s, 'bard') >= 2 ? Math.floor(pb / 2) : 0; // Touche-à-tout
   const skills = {};
   for (const sk of SKILLS) {
     const p = s.skills[sk.id] || 0;
-    skills[sk.id] = { bonus: md[sk.ab] + p * pb + (p ? 0 : joat), prof: p, ab: sk.ab, en: sk.en, fr: sk.fr };
+    const extra = collectBonuses(s, `skill.${sk.id}`);
+    const m = rollMods(s, { kind: 'check', ability: sk.ab, skill: sk.id, proficient: p > 0 }, mcx);
+    skills[sk.id] = { bonus: md[sk.ab] + p * pb + (p ? 0 : joat) + extra.total, prof: p, ab: sk.ab, en: sk.en, fr: sk.fr,
+      ...(extra.parts.length ? { bonusParts: extra.parts } : {}), ...(m.adv ? { adv: true } : {}), ...(m.dis ? { dis: true } : {}), ...(m.minD20 ? { minD20: m.minD20 } : {}) };
   }
   const exh = s.exhaustion;
-  // Vitesse : base, Déplacement sans armure (moine), Déplacement rapide (barbare), épuisement.
-  let speedBonus = 0;
-  const monk = classLevel(s, 'monk'), barb = classLevel(s, 'barbarian');
-  if (monk && !s.armor && !s.shield) speedBonus += classStats('monk', monk).unarmoredMovement || 0;
-  if (barb >= 5 && s.armor?.type !== 'heavy') speedBonus += 10;
-  const speeds = Object.fromEntries(Object.entries(s.speeds).map(([k, v]) => [k, Math.max(0, int(v) - 5 * exh)]));
+  const sp0 = speedInfo(s, { level: lvl });
+  const speeds = sp0.speeds;
+  const innate = hasEffect(s, 'innate-sorcery') ? 1 : 0; // Innate Sorcery (p. 65) : DD des sorts d'ensorceleur +1
+  const dcB = collectBonuses(s, 'spellDc'), saB = collectBonuses(s, 'spellAttack');
   const spellcasting = s.classes.filter((e) => spellAbility(e) && casterType(e)).map((e) => {
     const ab = spellAbility(e);
-    return { classId: e.id, ability: ab, dc: 8 + md[ab] + pb, attack: md[ab] + pb };
+    const c = getClass(e.id);
+    return { classId: e.id, en: c?.en || e.id, fr: c?.fr || e.id, ability: ab, dc: 8 + md[ab] + pb + dcB.total + (e.id === 'sorcerer' ? innate : 0), attack: md[ab] + pb + saB.total };
   });
   const sp = s.classes.length ? spellSlots(s.classes) : null;
   const slots = Object.entries(s.slots).map(([l, v]) => {
@@ -342,43 +385,86 @@ export function derive(sheet) {
     if (e.id === 'cleric' && st.divineSparkDice) st.divineSpark = `${st.divineSparkDice}d8`;
     classStatsOut[e.id] = st;
   }
-  const weaponMod = (w) => {
-    if (w.ability === 'finesse') return Math.max(md.str, md.dex);
-    return md[ABILITY_IDS.includes(w.ability) ? w.ability : 'str'];
-  };
-  const attacks = s.weapons.map((w) => {
-    const m = weaponMod(w), bonus = int(w.bonus);
-    const ranged = /ammunition|munition/i.test(w.props || '') || w.ranged === true;
-    const hit = m + (w.prof === false ? 0 : pb) + bonus + (ranged && hasFeat(s, 'archery') ? 2 : 0);
-    // Propriété Légère : pas de modificateur sur l'attaque supplémentaire, sauf s'il est négatif.
-    const dm = (w.addMod !== false || m < 0) ? m : 0;
-    const flat = dm + bonus;
-    return { ...w, hit, dmg: `${w.die || '1d4'}${flat ? signAscii(flat) : ''}`, en: w.nameEn || w.name || '', fr: w.name || w.nameEn || '' };
-  });
+  const atk = buildAttacks(s, { mods: md, pb, level: lvl });
   const species = getSpecies(s.species);
+  const ini = initiativeInfo(s, { mods: md, pb });
+  const acD = acDetail(s, md);
+  const acManual = s.acMode === 'manual';
+  const acParts = acManual ? [{ en: 'AC (entered)', fr: 'CA saisie', value: s.ac, kind: 'base' }, ...collectBonuses(s, 'ac', { legacy: false }).parts] : acD.parts;
+  const ac = acManual ? acParts.reduce((t, p) => t + p.value, 0) : acD.value;
+  // Perception passive (p. 186) : 10 + bonus du test ; +5 avec avantage, −5 avec désavantage ; bonus « passive.<id> »
+  const passive = {};
+  for (const id of ['perception', 'insight', 'investigation']) {
+    const k = skills[id];
+    passive[id] = 10 + k.bonus + (k.adv ? 5 : k.dis ? -5 : 0) + collectBonuses(s, `passive.${id}`).total;
+  }
+  const deathB = [...allSaves.parts, ...(aura && !incap ? [{ en: 'Aura of Protection', fr: 'Aura de protection', value: aura }] : [])];
+  const dm = rollMods(s, { kind: 'death' }, mcx);
+  const resist = declaredResistances(s).map((x) => x.type);
+  const { armor: wornArmor, shield: wornShield } = wornGear(s);
+  const warnings = [...acD.warnings, ...atk.warnings];
+  if (hasFeat(s, 'tough')) warnings.push({ code: 'tough-not-srd', en: 'Tough is not in the SRD 5.2.1: its Hit Points are not added automatically (declare an hpMax bonus if your table uses it).', fr: 'Tough (Robuste) n’est pas dans le SRD 5.2.1 : ses PV ne sont pas ajoutés automatiquement (déclare un bonus de PV max si ta table l’utilise).' });
+  const hpParts = [{ en: 'Hit Points', fr: 'Points de vie', value: s.hp.max - s.hpMaxBonus, kind: 'base' }, ...collectBonuses(s, 'hpMax', { level: lvl }).parts];
+  const weight = (s.inventory || []).reduce((t, it) => t + (Number(it.weight) || 0) * (it.qty || 0), 0) + COIN_ORDER.reduce((t, c) => t + (s.money[c] || 0), 0) / 50;
+  const mult = { Tiny: 7.5, Large: 30, Huge: 60, Gargantuan: 120 }[str(s.size).split(' ')[0]] || 15;
   return {
     level: lvl, pb, mods: md, abilities: { ...s.abilities }, saves, skills,
-    init: md.dex + (hasFeat(s, 'alert') ? pb : 0) + s.initBonus,
-    passive: { perception: 10 + skills.perception.bonus, insight: 10 + skills.insight.bonus, investigation: 10 + skills.investigation.bonus },
-    ac: s.acMode === 'manual' ? s.ac : computeAc(s, md), acMode: s.acMode,
-    speed: Math.max(0, s.speed + speedBonus - 5 * exh), speeds,
+    init: ini.bonus, initiative: ini,
+    passive,
+    ac, acMode: s.acMode,
+    speed: sp0.value, speeds, speedZero: sp0.zero,
     hp: { ...s.hp }, hpState: hpState(s), exhaustion: exh, d20malus: 2 * exh,
     dead: isDead(s), dying: s.hp.current === 0 && !isDead(s) && !s.deathSaves.stable, stable: s.hp.current === 0 && s.deathSaves.stable,
+    deathSave: { bonus: deathB.reduce((t, p) => t + p.value, 0), parts: deathB, ...(dm.adv ? { adv: true } : {}), nat20On: dm.advWhy.some((w) => w.id === 'survivor') ? 18 : 20 },
     spellcasting, spellDc: spellcasting[0]?.dc ?? null, spellAttack: spellcasting[0]?.attack ?? null,
     casterLevel: sp ? sp.casterLevel : 0, slots,
     pact: { max: ps.max, used: ps.used, available: Math.max(0, ps.max - ps.used), level: ps.level },
-    resources: Object.entries(s.resources).map(([id, r]) => ({ id, name: r.name, nameEn: r.nameEn, en: r.nameEn || r.name, fr: r.name || r.nameEn, max: r.max, used: r.used, value: r.max - r.used, recover: r.recover, pool: !!r.pool, auto: !!r.auto })),
+    resources: Object.entries(s.resources).map(([id, r]) => ({ id, name: r.name, nameEn: r.nameEn, en: r.nameEn || r.name, fr: r.name || r.nameEn, max: r.max, used: r.used,
+      value: r.kind === 'stock' ? r.value : r.max - r.used, recover: r.recover, pool: !!r.pool, auto: !!r.auto,
+      ...(r.kind === 'stock' ? { kind: 'stock', ...(r.icon ? { icon: r.icon } : {}), ...(r.moods ? { moods: r.moods, mood: r.value <= 0 ? r.moods.zero || '' : r.value === 1 ? r.moods.one || '' : r.moods.other || '' } : {}) } : {}) })),
     hitDice: Object.entries(s.hitDice).map(([die, v]) => ({ die, max: v.max, used: v.used, available: v.max - v.used })),
     classes: s.classes.map((e) => { const c = getClass(e.id); const sub = c?.subclasses[e.subclass]; return { ...e, en: c?.en || e.id, fr: c?.fr || e.id, hd: c?.hd || 8, subclassEn: sub?.en || e.subclass, subclassFr: sub?.fr || e.subclass }; }),
     species: species ? { id: species.id, en: species.en, fr: species.fr } : (s.species ? { id: s.species, en: s.species, fr: s.species } : null),
-    classStats: classStatsOut, attacks,
+    classStats: classStatsOut, attacks: atk.attacks, unarmed: atk.unarmed, grapple: atk.grapple, attackOptions: atk.options, critOn: atk.critOn, attacksPerAction: atk.attacksPerAction,
     tools: s.tools.map((t) => { const ab = t.ability || t.ab || 'dex'; return { ...t, bonus: md[ab] + int(t.prof) * pb, en: t.nameEn || t.en || t.name || t.fr || '', fr: t.name || t.fr || t.nameEn || t.en || '' }; }),
     attunementMax: s.classes.some((e) => e.id === 'rogue' && e.subclass === 'thief' && e.level >= 13) ? 4 : 3,
     luck: !!species?.luck, concentration: s.concentration,
     conditions: s.conditions.map((c) => { const i = conditionInfo(c.id); return { ...c, en: i ? i.en : c.name, fr: i ? i.fr : c.name }; }),
-    auraOfProtection: classLevel(s, 'paladin') >= 6 ? Math.max(1, md.cha) : 0,
+    auraOfProtection: aura && !incap ? aura : 0,
+    // 2.0
+    bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s) })),
+    breakdown: { ac: acParts, speed: sp0.parts, init: ini.parts, hpMax: hpParts, saves: Object.fromEntries(ABILITY_IDS.map((a) => [a, saves[a].parts])),
+      spellDc: dcB.parts, spellAttack: saB.parts },
+    armor: { worn: wornArmor, shield: wornShield, trained: acD.trained },
+    features: featureList(s), effects: s.effects, resistances: resist,
+    xp: xpInfo(s, lvl),
+    carry: { weight: Math.round(weight * 100) / 100, capacity: abilityCapacity(s.abilities.str, mult), drag: abilityCapacity(s.abilities.str, mult * 2) },
+    warnings,
   };
 }
+const abilityCapacity = (str0, mult) => Math.round(str0 * mult * 10) / 10;
+const legacyBonusList = (s) => [
+  ...(s.acBonus && s.acMode !== 'manual' ? [{ id: 'legacy-acBonus', target: 'ac', value: s.acBonus, label: '', source: 'other', legacy: true }] : []),
+  ...(s.initBonus ? [{ id: 'legacy-initBonus', target: 'init', value: s.initBonus, label: '', source: 'other', legacy: true }] : []),
+];
+function bonusIsActive(b, s) {
+  if (!b.itemId) return true;
+  const it = s.inventory.find((x) => x.id === b.itemId);
+  return !!it && it.qty > 0 && (!b.requires?.equipped || !!it.equipped) && (!b.requires?.attuned || s.attuned.includes(it.id));
+}
+/**
+ * Jet de d20 d'une fiche, avec dés physiques possibles (voir effects.js d20Test) : la fiche n'est pas modifiée.
+ * spec : { kind: 'attack'|'check'|'save'|'death'|'init', ability?, skill?, tool?, attack?, adv?, dis?, surprised? } ;
+ * opts : { given: [n] | [n1, n2], rng, lang }.
+ */
+export function test(sheet, spec, opts = {}) {
+  const s = sync(normalize(clone(sheet || {})));
+  return d20Test(s, derive(s), spec, opts);
+}
+/** Fiche complétée (valeurs par défaut, ressources et emplacements recalculés) : copie, l'entrée n'est pas modifiée. */
+export const normalizeSheet = (sheet) => sync(normalize(clone(sheet || {})));
+/** Détail lisible d'un calcul de derive().breakdown (« 30 (Orc) + 10 (Unarmored Movement) + 20 (accordé par le MJ) = 60 ft »). */
+export const explain = explainParts;
 
 // ------------------------------------------------------------ états, combat
 function hasCond(s, id) { return s.conditions.some((c) => c.id === id); }
@@ -405,6 +491,73 @@ function wake(s, msgs, ctx) {
   addCond(s, 'prone');
   msgs.push(M('info', ctx.t(`${s.name} reprend conscience mais reste Prone (à terre) : se relever coûte la moitié de la vitesse.`,
     `${s.name} regains consciousness but stays Prone: standing up costs half their Speed.`), 'wake-prone'));
+}
+/** Effets d'aptitude qui s'arrêtent avec l'état Incapable d'agir (Rage p. 29, Superior Defense p. 52, Wild Shape p. 42). */
+function endIncapEffects(s, msgs, ctx) {
+  const gone = (s.effects || []).filter((e) => e.endsOnIncap);
+  if (!gone.length) return;
+  s.effects = s.effects.filter((e) => !e.endsOnIncap);
+  msgs.push(M('warn', ctx.t(`Fin d’effet (Incapable d’agir) : ${gone.map((e) => e.name).join(', ')}.`, `Effect ended (Incapacitated): ${gone.map((e) => e.nameEn || e.name).join(', ')}.`), 'effect-ended'));
+}
+const BPS = ['bludgeoning', 'piercing', 'slashing'];
+/**
+ * Réductions avant la résistance (p. 17) : Slow Fall (moine 4, p. 51 : réaction, chute − 5 × niveau de moine) et
+ * Deflect Attacks (moine 3, p. 51 : réaction, 1d10 + Dex + niveau de moine contre une attaque contondante, perforante ou
+ * tranchante ; tout type dès Deflect Energy, niveau 13). Demandées par le joueur (a.slowFall, a.deflect) : « you can ».
+ */
+function reduceDamage(s, a, n, dtype, msgs, ctx) {
+  const { t } = ctx;
+  const monk = classLevel(s, 'monk');
+  const reaction = () => { if (s.combat.active) { if (s.combat.turn.reaction) msgs.push(M('warn', t('Réaction déjà utilisée ce round.', 'Reaction already used this round.'), 'reaction-used')); s.combat.turn.reaction = true; } };
+  if (a.slowFall) {
+    if (monk < 4) fail(t('Slow Fall (Chute ralentie) : moine de niveau 4.', 'Slow Fall: level 4 Monk.'), 'no-feature');
+    const r = 5 * monk;
+    reaction();
+    msgs.push(M('info', t(`Slow Fall (Chute ralentie) : dégâts de chute −${r}.`, `Slow Fall: falling damage −${r}.`), 'slow-fall', { reduction: r }));
+    n = Math.max(0, n - r);
+  }
+  if (a.deflect) {
+    if (monk < 3) fail(t('Deflect Attacks (Parade) : moine de niveau 3.', 'Deflect Attacks: level 3 Monk.'), 'no-feature');
+    if (dtype && !BPS.includes(dtype.id) && monk < 13) fail(t('Deflect Attacks (Parade) : seulement contre des dégâts contondants, perforants ou tranchants (tout type au niveau 13).', 'Deflect Attacks: only against Bludgeoning, Piercing or Slashing damage (any type at level 13).'), 'deflect-type');
+    const md = mods(s);
+    const r = rollExpr(`1d10+${md.dex + monk}`, { rng: ctx.rng, lang: ctx.lang, kind: 'damage', ...(a.deflectRoll !== undefined ? { dice: [num(ctx, a.deflectRoll, 'résultat du d10', 'd10 result')] } : {}) });
+    reaction();
+    const before = n;
+    n = Math.max(0, n - r.total);
+    msgs.push(M('info', t(`Deflect Attacks (Parade) : −${r.total} (${r.detail}), dégâts ${before} → ${n}.`, `Deflect Attacks: −${r.total} (${r.detail}), damage ${before} → ${n}.`), 'deflect', { reduction: r.total }));
+    const f = s.resources.focus;
+    if (n === 0 && f && f.used < f.max) msgs.push(M('info', t('Dégâts réduits à 0 : renvoyer l’attaque pour 1 point de focalisation ?', 'Damage reduced to 0: redirect the attack for 1 Focus Point?'), 'offer-deflect-redirect', null, { action: 'feature', args: { id: 'deflect-redirect' } }));
+  }
+  return n;
+}
+/** Résistance sans condition autre que le type : Petrified (tout, p. 186), Rage (B/P/S, p. 29), Superior Defense (tout sauf
+ *  force, p. 52), résistance déclarée (bonus resist.<type>). Renvoie [fr, en, id] ou null. */
+function resistanceFrom(s, dtype) {
+  if (hasCond(s, 'petrified')) return ['Pétrifié', 'Petrified', 'petrified'];
+  if (!dtype) return null;
+  if (hasEffect(s, 'rage') && BPS.includes(dtype.id)) return ['Rage', 'Rage', 'rage'];
+  if (hasEffect(s, 'superior-defense') && dtype.id !== 'force') return ['Défense supérieure', 'Superior Defense', 'superior-defense'];
+  const dec = declaredResistances(s).find((x) => x.type === dtype.id);
+  if (dec) { const it = dec.b.itemId ? s.inventory.find((x) => x.id === dec.b.itemId) : null; const lab = dec.b.label || (it ? it.name : 'bonus'); return [lab, dec.b.label || (it ? it.nameEn || it.name : 'bonus'), 'declared']; }
+  return null;
+}
+/** Relentless Endurance appliquée (après une proposition acceptée) : 1 PV au lieu de 0, comme si on n'était pas tombé. */
+function relentless(s, msgs, ctx) {
+  const { t } = ctx;
+  if (s.hp.current !== 0 || isDead(s)) fail(t('Relentless Endurance (Acharnement) : seulement quand tu tombes à 0 PV sans être tué.', 'Relentless Endurance: only when you drop to 0 HP without being killed outright.'), 'not-down');
+  const drop = s.lastDrop || {};
+  s.hp.current = 1;
+  s.deathSaves = { success: 0, failure: 0, stable: false };
+  delCond(s, 'unconscious');
+  if (!drop.prone) delCond(s, 'prone');
+  let d = t(`${s.name} reste à 1 PV`, `${s.name} stays at 1 HP`);
+  if (drop.concentration && !s.concentration) {
+    s.concentration = drop.concentration;
+    const dc = Math.min(30, Math.max(10, Math.floor((drop.damage || 0) / 2)));
+    msgs.push(M('warn', t(`Concentration (${s.concentration.spell}) : jet de sauvegarde de Constitution DD ${dc} (${sign(saveBonus(s, 'con'))}).`, `Concentration (${s.concentration.spell}): Constitution saving throw, DC ${dc} (${sign(saveBonus(s, 'con'))}).`), 'concentration-save', { dc, spell: s.concentration.spell }));
+  }
+  delete s.lastDrop;
+  return { d };
 }
 const combatLog = (s, t) => {
   if (!s.combat.active) return;
@@ -469,10 +622,16 @@ H.damage = (s, a, ctx) => {
   // type de dégâts (type, ou une raison qui en est un : « -10 poison ») → résistance de l'espèce (Dwarven Resilience)
   const dtype = findDamageType(String(a.type ?? '').trim()) || findDamageType(String(a.reason ?? '').trim());
   const sp = getSpecies(s.species);
+  // Réductions d'abord, puis résistance, puis vulnérabilité (SRD 5.2.1 p. 17, « Order of Application »)
+  n = reduceDamage(s, a, n, dtype, msgs, ctx);
   let resist = !!a.resist;
   if (!resist && dtype && sp?.damageResist?.includes(dtype.id)) {
     resist = true;
     msgs.push(M('info', t(`Résistance (${sp.fr}) aux dégâts de ${dtype.fr.toLowerCase()} : dégâts divisés par deux.`, `${sp.en} Resistance to ${dtype.en} damage: damage halved.`), 'species-resistance', { type: dtype.id }));
+  }
+  if (!resist) {
+    const why = resistanceFrom(s, dtype);
+    if (why) { resist = true; msgs.push(M('info', t(`Résistance (${why[0]}) : dégâts divisés par deux.`, `Resistance (${why[1]}): damage halved.`), 'resistance', { from: why[2] })); }
   }
   if (resist) n = Math.floor(n / 2);
   if (a.vuln) n *= 2;
@@ -506,15 +665,20 @@ H.damage = (s, a, ctx) => {
         msgs.push(M('danger', t(`DÉGÂTS MASSIFS : ${overflow} dégâts restants ≥ ${hp.max} PV max = mort instantanée (règle 2024). Vérifie avec le MJ.`,
           `MASSIVE DAMAGE: ${overflow} damage left over ≥ ${hp.max} HP maximum = instant death (2024 rules). Check with the GM.`), 'massive-damage', { overflow, max: hp.max }));
       } else {
+        s.lastDrop = { at: now(ctx), damage: n, ...(s.concentration ? { concentration: { ...s.concentration } } : {}), prone: hasCond(s, 'prone') };
         addCond(s, 'unconscious');
         s.deathSaves = { success: 0, failure: 0, stable: false };
         msgs.push(M('danger', t(`${s.name} tombe à 0 PV : Unconscious (inconscient). À son tour : jet de sauvegarde contre la mort (d20, 10+ = succès).`,
           `${s.name} drops to 0 HP and is Unconscious. On their turn: Death Saving Throw (d20, 10+ = success).`), 'down'));
+        // Relentless Endurance (Orc, p. 86) : « you can drop to 1 Hit Point instead » → proposé, jamais imposé
+        const re = s.resources['relentless-endurance'];
+        if (re && re.used < re.max) msgs.push(M('info', t('Relentless Endurance (Acharnement) : rester à 1 PV au lieu de 0 ?', 'Relentless Endurance: drop to 1 Hit Point instead of 0?'), 'offer-relentless-endurance', null, { action: 'feature', args: { id: 'relentless-endurance' } }));
       }
     } else if (2 * hp.current <= hp.max && 2 * before > hp.max) {
       msgs.push(M('warn', t(`${s.name} est Bloodied (en péril) : il lui reste la moitié de ses PV ou moins.`, `${s.name} is Bloodied: at half their Hit Points or fewer.`), 'bloodied'));
     }
   }
+  if (hp.current === 0 && before > 0) endIncapEffects(s, msgs, ctx);
   if (s.concentration) {
     if (hp.current === 0) endConcentration(s, msgs, ctx, isDead(s) ? ['mort', 'dead'] : ['inconscient', 'unconscious']);
     else {
@@ -538,6 +702,7 @@ H.heal = (s, a, ctx) => {
   const hp = s.hp, msgs = [];
   const before = hp.current;
   if (before === 0) wake(s, msgs, ctx);
+  delete s.lastDrop;
   hp.current = Math.min(hp.max, before + n);
   cstat(s, 'healed', hp.current - before);
   combatLog(s, `+${n} ${t('PV', 'HP')}${a.reason ? ' (' + a.reason + ')' : ''}`);
@@ -575,10 +740,22 @@ const DS_KEYS = { success: 'success', succes: 'success', reussite: 'success', s:
 H.deathSave = (s, a, ctx) => {
   const { t } = ctx;
   let kind = DS_KEYS[norm(a.result ?? a.k ?? '').replace(/\s/g, '')];
-  if (!kind && a.roll !== undefined) {
-    const r = num(ctx, a.roll, 'résultat du d20', 'd20 result');
+  let rollNote = '';
+  if (!kind && (a.roll !== undefined || Array.isArray(a.given))) {
+    // a.roll : d20 naturel (gardé, après avantage) ; a.given : [n] ou [n1, n2] lus sur la table. Le 1 et le 20 naturels
+    // gardent leur règle (p. 18) ; sinon on compare à 10 le total : épuisement (p. 181), Aura of Protection (p. 55),
+    // bonus aux sauvegardes déclarés ; Survivor du Champion (p. 49) : avantage, et 18-20 comptent comme 20.
+    const dd = derive(s);
+    let r;
+    if (Array.isArray(a.given)) {
+      const g = a.given.map((x) => num(ctx, x, 'résultat du d20', 'd20 result'));
+      if (!g.length || g.some((x) => x < 1 || x > 20)) fail(t('Le d20 donne un résultat entre 1 et 20.', 'A d20 rolls between 1 and 20.'), 'd20-range');
+      r = dd.deathSave.adv && g.length > 1 ? Math.max(g[0], g[1]) : g[0];
+    } else r = num(ctx, a.roll, 'résultat du d20', 'd20 result');
     if (r < 1 || r > 20) fail(t('Le d20 donne un résultat entre 1 et 20.', 'A d20 rolls between 1 and 20.'), 'd20-range');
-    kind = r === 1 ? 'nat1' : r === 20 ? 'nat20' : r >= 10 ? 'success' : 'failure';
+    const total = r + dd.deathSave.bonus - dd.d20malus;
+    kind = r === 1 ? 'nat1' : r >= dd.deathSave.nat20On ? 'nat20' : total >= 10 ? 'success' : 'failure';
+    if (total !== r && kind !== 'nat1' && kind !== 'nat20') rollNote = ` (${r} ${total - r >= 0 ? '+' : '−'} ${Math.abs(total - r)} = ${total})`;
   }
   if (!kind) fail(t('Résultat de jet contre la mort inconnu (succès, échec, nat1, nat20, stable, reset).', 'Unknown Death Saving Throw result (success, failure, nat1, nat20, stable, reset).'), 'death-save-unknown');
   const ds = s.deathSaves, msgs = [];
@@ -604,7 +781,7 @@ H.deathSave = (s, a, ctx) => {
   if (kind === 'success') ds.success += 1;
   else ds.failure += kind === 'nat1' ? 2 : 1;
   ds.success = Math.min(3, ds.success); ds.failure = Math.min(3, ds.failure);
-  const what = t({ success: 'succès', failure: 'échec', nat1: '1 naturel (2 échecs)' }[kind], { success: 'success', failure: 'failure', nat1: 'natural 1 (2 failures)' }[kind]);
+  const what = t({ success: 'succès', failure: 'échec', nat1: '1 naturel (2 échecs)' }[kind], { success: 'success', failure: 'failure', nat1: 'natural 1 (2 failures)' }[kind]) + rollNote;
   const d = t(`${ds.success} succès / ${ds.failure} échecs`, `${ds.success} success${ds.success === 1 ? '' : 'es'} / ${ds.failure} failure${ds.failure === 1 ? '' : 's'}`);
   if (ds.failure >= 3) msgs.push(M('danger', t(`3 échecs : ${s.name} meurt. Préviens le MJ.`, `3 failures: ${s.name} dies. Tell the GM.`), 'dead'));
   else if (ds.success >= 3) {
@@ -620,7 +797,8 @@ H.revive = (s, a, ctx) => {
   if (!isDead(s)) fail(t(`${s.name} n’est pas mort.`, `${s.name} isn't dead.`), 'not-dead');
   const n = clamp(a.hp === undefined ? 1 : num(ctx, a.hp, 'nombre de PV', 'number of Hit Points'), 1, s.hp.max);
   s.deathSaves = { success: 0, failure: 0, stable: false };
-  s.exhaustion = Math.min(s.exhaustion, 5);
+  // le SRD ne retire pas d'épuisement au retour à la vie (Raise Dead p. 157, Revivify p. 159) : le MJ l'ajuste (audit B5)
+  if (s.exhaustion >= 6) s.exhaustion = 5; // seule exception : l'épuisement 6 est la mort elle-même
   delCond(s, 'unconscious');
   s.hp.current = n;
   return { q: t(`Retour à la vie (${n} PV)`, `Back to life (${n} HP)`), d: a.reason || '', msgs: [M('info', t(`${s.name} revient à la vie avec ${n} PV.`, `${s.name} comes back to life with ${n} HP.`), 'revived')] };
@@ -727,8 +905,10 @@ H.longRest = (s, a, ctx) => {
   if (ep) s.exhaustion = ep - 1;
   for (const v of Object.values(s.slots)) { v.used = 0; delete v.extra; }
   s.pactSlots.used = 0;
-  for (const r of Object.values(s.resources)) if (r.recover !== 'none') r.used = 0;
+  for (const r of Object.values(s.resources)) if (r.recover !== 'none' && r.kind !== 'stock') r.used = 0;
+  const charged = longRestCharges(s); // charges déclarées « au repos long » par le joueur
   s.effects = [];
+  delete s.lastDrop;
   if (s.concentration) endConcentration(s, msgs, ctx, ['repos long', 'Long Rest']);
   if (s.combat.active) s.combat = { ...DEF_COMBAT(), last: s.combat.last };
   let extra = '';
@@ -742,8 +922,10 @@ H.longRest = (s, a, ctx) => {
     s.inspiration = true;
     extra += t(' · Inspiration héroïque (Ingénieux)', ' · Heroic Inspiration (Resourceful)');
   }
-  // SRD 5.2.1 : Paladin, Ranger et Rogue changent les types d'armes choisis ; Barbarian et Fighter, un seul choix
-  if (s.weapons.length || Object.keys(s.masteries).length) {
+  if (charged.length) extra += t(` · charges : ${charged.map((x) => itemLabel(x)).join(', ')}`, ` · charges: ${charged.map((x) => itemLabel(x, 'en')).join(', ')}`);
+  // SRD 5.2.1 : Paladin, Ranger et Rogue changent les types d'armes choisis ; Barbarian et Fighter, un seul choix ;
+  // seules ces cinq classes ont Weapon Mastery (p. 29, 48, 54, 58, 62 ; audit B3)
+  if ((s.weapons.length || Object.keys(s.masteries).length) && s.classes.some((c) => ['barbarian', 'fighter', 'paladin', 'ranger', 'rogue'].includes(c.id))) {
     const all = (s.classes || []).some((c) => ['paladin', 'ranger', 'rogue'].includes(c.id));
     msgs.push(M('info', all ? t('Tu peux changer les armes choisies pour Weapon Mastery (bottes d’arme).', 'You can change the kinds of weapons you chose for Weapon Mastery.')
       : t('Tu peux changer un de tes choix d’armes de Weapon Mastery (bottes d’arme).', 'You can change one of your Weapon Mastery weapon choices.'), 'weapon-mastery-swap'));
@@ -862,6 +1044,8 @@ H.fontOfMagic = (s, a, ctx) => {
   const sl = s.slots[lvl];
   if (!sl || sl.used >= sl.max + (sl.extra || 0)) fail(t(`Pas d’emplacement de niveau ${lvl} disponible.`, `No level ${lvl} spell slot available.`), 'no-slot-left');
   const gain = Math.min(lvl, pts.used);
+  // A12 : « You can't have more Sorcery Points than the number shown in the table » (p. 66) → points perdus : confirmation
+  if (gain < lvl && !a.confirm) fail(t(`Tu ne gagnerais que ${gain} point(s) sur ${lvl} (maximum de la table) : confirme pour convertir quand même.`, `You would gain only ${gain} of ${lvl} point(s) (table maximum): confirm to convert anyway.`), 'points-capped');
   sl.used += 1; pts.used -= gain;
   const msgs = gain < lvl ? [M('info', t('Les points de sorcellerie ne dépassent pas le maximum de la table.', "Sorcery Points can't exceed the maximum shown on your table."), 'points-capped')] : [];
   return {
@@ -895,23 +1079,22 @@ H.useResource = (s, a, ctx) => {
   const r = s.resources[id], name = resName(r, lang);
   const n = a.n === undefined ? 1 : num(ctx, a.n, 'nombre', 'number');
   if (n < 1) fail(t('Nombre invalide.', 'Invalid number.'), 'invalid-number');
+  if (r.kind === 'stock') return H.stock(s, { id, delta: -n }, ctx);
   const left = r.max - r.used;
   if (left < n) fail(t(`Il ne reste que ${left} ${name} (récupération : ${recLabel(r.recover)}).`, `Only ${left} ${name} left (regained on ${recLabel(r.recover, 'en')}).`), 'resource-empty');
   r.used += n;
   combatLog(s, `${name} −${n}`);
   const msgs = r.used >= r.max ? [M('warn', t(`Plus de ${name} : récupération au ${recLabel(r.recover)}.`, `No ${name} left: regained on ${recLabel(r.recover, 'en')}.`), 'resource-depleted', { id })] : [];
-  let extra = '';
-  // Wild Shape (SRD 5.2.1) : en prenant une forme, PV temporaires égaux au niveau de Druide (on garde le plus haut)
-  if (id === 'wild-shape') {
-    const lvl = (s.classes || []).filter((c) => c.id === 'druid').reduce((x, c) => x + (Number(c.level) || 0), 0);
-    if (lvl > 0 && lvl > (s.hp.temp || 0)) { s.hp.temp = lvl; extra = t(` · PV temporaires ${lvl}`, ` · Temporary HP ${lvl}`); }
-  }
-  return { q: `${name} −${n}`, d: `${r.max - r.used}/${r.max}${extra}`, msgs };
+  // Wild Shape (SRD 5.2.1 p. 43) : les PV temporaires ne viennent qu'en prenant une forme (action feature wild-shape) ;
+  // une utilisation dépensée pour autre chose (Wild Companion, Wild Resurgence) n'en donne pas (audit B6).
+  if (id === 'wild-shape') msgs.push(M('info', t('Pour prendre une forme (PV temporaires = niveau de druide), utilise l’aptitude Wild Shape.', 'To assume a form (Temporary HP = Druid level), use the Wild Shape feature.'), 'hint-wild-shape', null, { action: 'feature', args: { id: 'wild-shape' } }));
+  return { q: `${name} −${n}`, d: `${r.max - r.used}/${r.max}`, msgs };
 };
 H.recoverResource = (s, a, ctx) => {
   const { t, lang } = ctx;
   const id = resourceId(s, a.id ?? a.name, ctx);
   const r = s.resources[id], name = resName(r, lang);
+  if (r.kind === 'stock') return H.stock(s, { id, delta: a.n === undefined ? 1 : num(ctx, a.n, 'nombre', 'number') }, ctx);
   const n = a.n === undefined ? r.used : num(ctx, a.n, 'nombre', 'number');
   if (!r.used) fail(t(`${name} est déjà au maximum.`, `${name} is already full.`), 'nothing-to-recover');
   r.used = Math.max(0, r.used - n);
@@ -929,11 +1112,25 @@ H.setResource = (s, a, ctx) => {
     id = slug(key) || uid('r');
     const rec = ['long', 'short', 'short1', 'none'].includes(a.recover) ? a.recover : 'long';
     s.resources[id] = { max: mx, used: 0, recover: rec, name: str(a.name ?? key) || id, nameEn: str(a.nameEn), auto: false };
+    if (a.kind === 'stock') {
+      // réserve (R8) : la valeur peut dépasser le plafond ; récupération manuelle ; humeurs saisies par le joueur
+      Object.assign(s.resources[id], stockFields({ value: a.value !== undefined && a.max !== undefined ? num(ctx, a.value, 'valeur', 'value') : mx, icon: a.icon, moods: a.moods }, mx));
+      const r = s.resources[id];
+      return { q: t(`Nouvelle réserve : ${resName(r)}`, `New stock: ${resName(r, 'en')}`), d: `${r.value}/${mx}`, msgs: [] };
+    }
     if (a.value !== undefined && a.max !== undefined) s.resources[id].used = mx - clamp(num(ctx, a.value, 'valeur', 'value'), 0, mx);
     const r = s.resources[id];
     return { q: t(`Nouvelle ressource : ${resName(r)}`, `New resource: ${resName(r, 'en')}`), d: `${mx - r.used}/${mx} · ${recLabel(rec, lang)}`, msgs: [] };
   }
   const r = s.resources[id], name = resName(r, lang);
+  if (r.kind === 'stock') {
+    const before = r.value;
+    if (a.max !== undefined) r.max = Math.max(1, num(ctx, a.max, 'maximum', 'maximum'));
+    if (a.value !== undefined) r.value = Math.max(0, num(ctx, a.value, 'valeur', 'value'));
+    if (a.icon !== undefined || a.moods !== undefined) Object.assign(r, stockFields({ value: r.value, icon: a.icon ?? r.icon, moods: a.moods ?? r.moods }, r.max));
+    r.used = clamp(r.max - r.value, 0, r.max);
+    return { q: `${name}${t(' : ', ': ')}${before} → ${r.value}`, d: `/${r.max}`, msgs: [] };
+  }
   if (a.max !== undefined) {
     if (r.auto) fail(t(`Le maximum de ${name} dépend de la classe : il se recalcule tout seul.`, `${name}'s maximum comes from your class and is recalculated automatically.`), 'resource-auto');
     r.max = Math.max(0, num(ctx, a.max, 'maximum', 'maximum'));
@@ -943,6 +1140,32 @@ H.setResource = (s, a, ctx) => {
   if (a.value !== undefined) r.used = r.max - clamp(num(ctx, a.value, 'valeur', 'value'), 0, r.max);
   r.used = clamp(r.used, 0, r.max);
   return { q: `${name}${t(' : ', ': ')}${before} → ${r.max - r.used}`, d: `/${r.max}`, msgs: [] };
+};
+
+/**
+ * Réserve (R8) : ajoute (delta > 0) ou retire (delta < 0). Le plafond ne règle que la jauge : on peut le dépasser.
+ * Fonctionne aussi avec une ressource ordinaire (dépense ou récupération bornées). a : { id | name, delta } ou { id, set }.
+ */
+H.stock = (s, a, ctx) => {
+  const { t, lang } = ctx;
+  const id = resourceId(s, a.id ?? a.name, ctx);
+  const r = s.resources[id], name = resName(r, lang);
+  if (r.kind !== 'stock') {
+    const d0 = num(ctx, a.delta ?? a.n, 'nombre', 'number');
+    if (!d0) fail(t('Nombre nul.', 'The number is zero.'), 'zero-amount');
+    return d0 < 0 ? H.useResource(s, { id, n: -d0 }, ctx) : H.recoverResource(s, { id, n: d0 }, ctx);
+  }
+  const before = r.value;
+  if (a.set !== undefined) r.value = Math.max(0, num(ctx, a.set, 'valeur', 'value'));
+  else {
+    const d0 = num(ctx, a.delta ?? a.n, 'nombre', 'number');
+    if (!d0) fail(t('Nombre nul.', 'The number is zero.'), 'zero-amount');
+    if (d0 < 0 && r.value + d0 < 0) fail(t(`Il ne reste que ${r.value} ${name}.`, `Only ${r.value} ${name} left.`), 'resource-empty');
+    r.value += d0;
+  }
+  r.used = clamp(r.max - r.value, 0, r.max);
+  const mood = r.moods ? (r.value <= 0 ? r.moods.zero : r.value === 1 ? r.moods.one : r.moods.other) : '';
+  return { q: `${name} ${r.value >= before ? '+' : '−'}${Math.abs(r.value - before)}`, d: `${before} → ${r.value}/${r.max}${mood ? ` · ${mood}` : ''}`, msgs: [] };
 };
 
 // ------------------------------------------------------------ états, épuisement, inspiration
@@ -968,6 +1191,9 @@ H.condition = (s, a, ctx) => {
   const add = a.on === undefined ? !present : !!a.on;
   if (add) {
     if (present) fail(t(`${lab} est déjà actif.`, `${lab} is already active.`), 'condition-present');
+    // Petrified : immunité à l'état Empoisonné (p. 186, audit A9)
+    if (info.id === 'poisoned' && hasCond(s, 'petrified')) fail(t('Pétrifié : immunité à l’état Empoisonné.', 'Petrified: Immunity to the Poisoned condition.'), 'condition-immune');
+    if (info.id === 'petrified' && delCond(s, 'poisoned')) msgs.push(M('info', t('Pétrifié : immunité à l’état Empoisonné, qui prend fin.', 'Petrified: Immunity to the Poisoned condition, which ends.'), 'condition-immune'));
     addCond(s, info.id);
     combatLog(s, `+ ${t(info.fr, info.en)}`);
     msgs.push(M('info', info.brief[L(lang)], `condition-${info.id}`));
@@ -977,7 +1203,7 @@ H.condition = (s, a, ctx) => {
       msgs.push(M('info', t(`${tr0[0]} : avantage aux jets de sauvegarde pour éviter ou terminer l’état ${info.fr}.`,
         `${tr0[1]}: Advantage on saving throws to avoid or end the ${info.en} condition.`), 'species-advantage', { condition: info.id }));
     }
-    if (info.incap) endConcentration(s, msgs, ctx, [info.fr, info.en]);
+    if (info.incap) { endConcentration(s, msgs, ctx, [info.fr, info.en]); endIncapEffects(s, msgs, ctx); }
     return { q: t(`Condition ajoutée : ${lab}`, `Condition added: ${lab}`), d: '', msgs };
   }
   if (!present) fail(t(`${lab} n’est pas actif.`, `${lab} isn't active.`), 'condition-absent');
@@ -1036,7 +1262,7 @@ H.buy = (s, a, ctx) => {
   if (cost < 0) fail(t('Prix invalide.', 'Invalid price.'), 'invalid-number');
   const before = moneyStr(s.money, lang);
   s.money = pay(s.money, cost * COIN_CP[u], lang);
-  const r = H.itemAdd(s, { ...a, value: a.value ?? (a.qty ? cost / Math.max(1, int(a.qty, 1)) : cost) * COIN_CP[u] / 100 }, ctx);
+  const r = H.itemAdd(s, { ...a, unit: 'gp', value: a.value ?? (a.qty ? cost / Math.max(1, int(a.qty, 1)) : cost) * COIN_CP[u] / 100 }, ctx);
   return {
     q: t(`Achat : ${r.q.replace(/^Ajouté : /, '')}`, `Bought: ${r.q.replace(/^Added: /, '')}`),
     d: `${cost} ${COIN_ABBR[lang][u]} · ${before} → ${moneyStr(s.money, lang)}`, msgs: r.msgs, data: r.data,
@@ -1061,17 +1287,46 @@ H.itemAdd = (s, a, ctx) => {
   const qty = a.qty === undefined || a.qty === '' ? 1 : num(ctx, a.qty, 'quantité', 'quantity');
   if (qty <= 0) fail(t('Quantité invalide.', 'Invalid quantity.'), 'invalid-number');
   const en = str(a.nameEn ?? a.en);
-  const ex = s.inventory.find((x) => norm(x.name) === norm(name) || (en && norm(x.nameEn) === norm(en)) || (x.nameEn && norm(x.nameEn) === norm(name)));
+  const msgs = [];
+  // B-01 : les champs inconnus ne sont plus jetés sans rien dire : on les signale
+  const ignored = Object.keys(a).filter((k) => !ITEM_ADD_KEYS.has(k));
+  if (ignored.length) msgs.push(M('warn', t(`Champs ignorés : ${ignored.join(', ')}.`, `Ignored fields: ${ignored.join(', ')}.`), 'fields-ignored', { fields: ignored }));
+  // valeur dans une autre pièce (« 5 pa ») : convertie en po
+  let value = a.value;
+  if (value !== undefined && value !== null && value !== '' && a.unit && a.unit !== 'gp') value = Number(value) * COIN_CP[coin(a.unit, ctx)] / 100;
+  const v2 = ['desc', 'description', 'weight', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId'].some((k) => a[k] !== undefined && a[k] !== null && a[k] !== '');
+  const same = s.inventory.filter((x) => norm(x.name) === norm(name) || (en && norm(x.nameEn) === norm(en)) || (x.nameEn && norm(x.nameEn) === norm(name)));
+  // B-20 : on ne fusionne qu'un objet de même nom ET de même catégorie (sans caractéristiques v2 nouvelles)
+  const ex = !v2 && !a.bonuses ? same.find((x) => !a.cat || x.cat === a.cat) : null;
   if (ex) {
     ex.qty += qty;
     if (a.note) ex.note = str(a.note);
-    return { q: `${itemLabel(ex, lang)} +${qty}`, d: `→ ${ex.qty}`, msgs: [], data: { id: ex.id } };
+    return { q: `${itemLabel(ex, lang)} +${qty}`, d: `→ ${ex.qty}`, msgs, data: { id: ex.id } };
   }
-  const it = normItem({ id: a.id, name, nameEn: en, qty, cat: a.cat, note: a.note, tracked: a.tracked, value: a.value });
+  if (same.length) msgs.push(M('info', t(`« ${name} » existe déjà dans une autre catégorie ou avec d’autres caractéristiques : nouvelle ligne.`, `"${name}" already exists in another category or with other details: added as a new line.`), 'item-not-merged', { id: same[0].id }));
+  const it = normItem({ ...a, id: a.id, name, nameEn: en, qty, value });
+  // arme ou armure du SRD reconnue par son nom : profil rempli (le joueur l'équipe ensuite ; weapon: null pour refuser)
+  if (!it.weapon && !it.armor && a.weapon !== null && a.armor !== null && (a.cat === 'weapon' || a.cat === 'armor' || a.cat === 'magic')) {
+    const prof = srdProfile({ ...it, cat: a.cat });
+    if (prof) normItemV2(it, prof);
+  }
   s.inventory.push(it);
+  // effets déclarés de l'objet (bonus sourcés liés à l'objet, R5) : [{ target, value, requires? }]
+  for (const b of Array.isArray(a.bonuses) ? a.bonuses : []) {
+    const nb = normBonuses([{ ...b, itemId: it.id, source: 'item', requires: b.requires ?? (it.attunement ? { attuned: true } : it.armor || it.weapon ? { equipped: true } : undefined) }])[0];
+    if (nb) s.bonuses.push(nb);
+  }
   const cat = ITEM_CATEGORIES.find((c) => c.id === it.cat);
-  return { q: t(`Ajouté : ${itemLabel(it)} ×${qty}`, `Added: ${itemLabel(it, 'en')} ×${qty}`), d: (cat ? cat[L(lang)] : it.cat) + (it.note ? ` · ${it.note}` : ''), msgs: [], data: { id: it.id } };
+  return { q: t(`Ajouté : ${itemLabel(it)} ×${qty}`, `Added: ${itemLabel(it, 'en')} ×${qty}`), d: (cat ? cat[L(lang)] : it.cat) + (it.note ? ` · ${it.note}` : ''), msgs, data: { id: it.id } };
 };
+/** Champs acceptés par itemAdd (les autres sont signalés, B-01). */
+const ITEM_ADD_KEYS = new Set(['id', 'name', 'nom', 'nameEn', 'en', 'qty', 'qte', 'cat', 'note', 'tracked', 'suivi', 'value', 'valeur', 'unit', 'cost', 'amount', 'query',
+  'desc', 'description', 'weight', 'poids', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId', 'bonuses']);
+/** Retire ce qui pointe vers un objet disparu du sac : harmonisation, bonus liés (sauf ceux du MJ). */
+function dropItemRefs(s, id) {
+  s.attuned = s.attuned.filter((x) => x !== id);
+  s.bonuses = s.bonuses.filter((b) => b.itemId !== id || b.source === 'gm');
+}
 H.itemUse = (s, a, ctx) => {
   const { t, lang } = ctx;
   const it = findItem(s.inventory, a.id ?? a.query ?? a.name, true, lang);
@@ -1084,7 +1339,7 @@ H.itemUse = (s, a, ctx) => {
   let q = `${lab} −${n}`;
   if (it.qty === 0 && !it.tracked) {
     s.inventory = s.inventory.filter((x) => x !== it);
-    s.attuned = s.attuned.filter((x) => x !== it.id);
+    dropItemRefs(s, it.id);
     q = t(`Retiré : ${lab}`, `Removed: ${lab}`);
   } else if (it.qty === 0) msgs.push(M('warn', t(`Plus aucun(e) ${name} !`, `No ${name} left!`), 'item-empty'));
   else if (it.tracked && it.qty <= 3) msgs.push(M('warn', t(`Attention : plus que ${it.qty} ${name}.`, `Careful: only ${it.qty} ${name} left.`), 'item-low', { qty: it.qty }));
@@ -1109,6 +1364,7 @@ H.itemUpdate = (s, a, ctx) => {
   if (f.value !== undefined) { if (f.value === null || f.value === '') delete it.value; else it.value = Number(f.value) || 0; }
   if (f.qty !== undefined) it.qty = Math.max(0, num(ctx, f.qty, 'quantité', 'quantity'));
   if (f.tracked !== undefined) it.tracked = !!f.tracked;
+  updateItemV2(it, { ...f, ...(f.description !== undefined && f.desc === undefined ? { desc: f.description } : {}) }); // objets v2
   if (!it.name) fail(t('Nom d’objet manquant.', 'The item needs a name.'), 'item-name');
   return { q: t(`Objet modifié : ${itemLabel(it)}`, `Item edited: ${itemLabel(it, 'en')}`), d: '', msgs: [] };
 };
@@ -1116,7 +1372,7 @@ H.itemRemove = (s, a, ctx) => {
   const { t, lang } = ctx;
   const it = a.id ? s.inventory.find((x) => x.id === a.id) || fail(t('Objet introuvable.', 'Item not found.'), 'item-not-found') : findItem(s.inventory, a.query ?? a.name, true, lang);
   s.inventory = s.inventory.filter((x) => x !== it);
-  s.attuned = s.attuned.filter((x) => x !== it.id);
+  dropItemRefs(s, it.id);
   return { q: t(`Retiré : ${itemLabel(it)}`, `Removed: ${itemLabel(it, 'en')}`), d: `×${it.qty}`, msgs: [] };
 };
 H.attune = (s, a, ctx) => {
@@ -1139,14 +1395,25 @@ H.drinkPotion = (s, a, ctx) => {
   const { t, lang } = ctx;
   const it = a.id || a.query ? findItem(s.inventory, a.id ?? a.query, true, lang)
     : findItem(s.inventory, 'potion de soins', false, lang) || findItem(s.inventory, 'potion of healing', false, lang) || findItem(s.inventory, 'potion', true, lang);
+  const lab = itemLabel(it, lang);
+  // B-10 : à PV max, la potion serait gaspillée → confirmation demandée (confirm: true pour la boire quand même)
+  if (s.hp.current >= s.hp.max && !a.confirm) fail(t(`${s.name} est déjà à ses PV max : boire ${lab} ne rendrait aucun PV (confirme pour la boire quand même).`, `${s.name} is already at maximum HP: drinking ${lab} would restore nothing (confirm to drink it anyway).`), 'hp-full');
   let amount = a.amount;
   let detail = '';
-  if (amount === undefined) { const r = rollExpr(a.expr || '2d4+2', { rng: ctx.rng, now: ctx.now, lang }); amount = r.total; detail = ` (${r.detail})`; }
+  if (amount === undefined) {
+    // Potions of Healing (p. 236) : 2d4+2, 4d4+4 (greater), 8d4+8 (superior), 10d4+20 (supreme), d'après le nom (audit A10)
+    const expr = a.expr || potionExpr(it);
+    if (!expr) fail(t(`${lab} : quelle quantité de PV ? (donne le jet ou l’expression de dés)`, `${lab}: how many Hit Points? (give the roll or the dice expression)`), 'potion-expr');
+    const r = rollExpr(expr, { rng: ctx.rng, now: ctx.now, lang, kind: 'damage', ...(Array.isArray(a.given) ? { dice: a.given } : {}) });
+    amount = r.total; detail = ` (${expr} : ${r.detail})`.replace(' : ', t(' : ', ': '));
+  }
   amount = num(ctx, amount, 'nombre de PV', 'number of Hit Points');
-  const lab = itemLabel(it, lang);
   const u = H.itemUse(s, { id: it.id, n: 1, reason: t('bue', 'drunk') }, ctx);
+  const before = s.hp.current;
   const h = H.heal(s, { amount, reason: lab }, ctx);
-  return { q: `${lab}${t(' : ', ': ')}+${amount} ${t('PV', 'HP')}`, d: h.d + detail, msgs: [...u.msgs, ...h.msgs], data: { amount } };
+  const gain = s.hp.current - before;
+  const capped = gain < amount ? t(` (jet ${amount}, PV max atteints)`, ` (rolled ${amount}, HP maximum reached)`) : '';
+  return { q: `${lab}${t(' : ', ': ')}+${gain} ${t('PV', 'HP')}${capped}`, d: h.d + detail, msgs: [...u.msgs, ...h.msgs], data: { amount, gain } };
 };
 
 // ------------------------------------------------------------ combat, effets
@@ -1155,7 +1422,14 @@ H.combatStart = (s, a, ctx) => {
   if (s.combat.active) fail(t(`Combat déjà en cours (round ${s.combat.round}).`, `Combat already in progress (round ${s.combat.round}).`), 'combat-active');
   const init = a.init === undefined || a.init === null || a.init === '' ? null : num(ctx, a.init, 'initiative', 'Initiative');
   s.combat = { ...DEF_COMBAT(), active: true, round: 1, start: now(ctx), stats: { hpStart: s.hp.current }, init, last: s.combat.last };
-  return { q: t('Début du combat', 'Combat begins'), d: init !== null ? t(`initiative ${init}`, `Initiative ${init}`) : '', msgs: [] };
+  // jet d'initiative : règles sans choix (Perfect Focus, Superior Inspiration), puis propositions (Uncanny Metabolism)
+  const auto = initiativeRules(s, a, ctx);
+  const msgs = [];
+  if (a.uncannyMetabolism) {
+    const r = featureAction(featureTools)(s, { id: 'uncanny-metabolism', atInitiative: true, given: a.given }, ctx);
+    auto.push(`${r.q} : ${r.d}`.replace(' : ', t(' : ', ': '))); msgs.push(...r.msgs);
+  } else msgs.push(...initiativeOffers(s, featureTools, ctx));
+  return { q: t('Début du combat', 'Combat begins'), d: [init !== null ? t(`initiative ${init}`, `Initiative ${init}`) : '', ...auto].filter(Boolean).join(' · '), msgs };
 };
 const closeTurn = (s) => {
   for (const [k, v] of Object.entries(s.combat.turn)) if (v) cstat(s, `flag:${k}`, 1);
@@ -1215,10 +1489,16 @@ H.combatEnd = (s, a, ctx) => {
   }
   const st = c.stats;
   const flags = Object.fromEntries(Object.entries(st).filter(([k]) => k.startsWith('flag:')).map(([k, v]) => [k.slice(5), v]));
-  const summary = { rounds: c.round, taken: st.taken || 0, healed: st.healed || 0, shots, recovered, turns: st.turns || 0, flags, log: c.log, hpStart: st.hpStart, hpEnd: s.hp.current, start: c.start, end: now(ctx) };
+  const thrown = Object.fromEntries(Object.entries(c.thrown || {}).filter(([, n]) => n > 0));
+  const summary = { rounds: c.round, taken: st.taken || 0, healed: st.healed || 0, shots, recovered, turns: st.turns || 0, flags, log: c.log, hpStart: st.hpStart, hpEnd: s.hp.current, start: c.start, end: now(ctx), ...(Object.keys(thrown).length ? { thrown } : {}) };
   s.combat = { ...DEF_COMBAT(), last: summary };
   s.effects = s.effects.filter((ef) => !ef.rounds);
   const msgs = recovered ? [M('info', t(`${recovered} munition(s) récupérée(s) (la moitié des ${shots} tirées).`, `${recovered} piece(s) of ammunition recovered (half of the ${shots} shot).`), 'ammo-recovered', { recovered, shots })] : [];
+  // R22 : armes lancées → ramassage proposé (aucune règle « moitié » pour elles dans le SRD, p. 89)
+  for (const [id, n] of Object.entries(thrown)) {
+    const it = s.inventory.find((x) => x.id === id);
+    if (it) msgs.push(M('info', t(`Ramasser ${n} × ${itemLabel(it)} ?`, `Pick up ${n} × ${itemLabel(it, 'en')}?`), 'offer-pickup', { id, n }, { action: 'pickUp', args: { id, n } }));
+  }
   return {
     q: t('Fin du combat', 'Combat ends'),
     d: t(`${summary.rounds} round(s), −${summary.taken} PV`, `${summary.rounds} round(s), −${summary.taken} HP`)
@@ -1363,6 +1643,7 @@ H.setField = (s, a, ctx) => {
     s.hp.max = Math.max(1, num(ctx, v, 'PV max', 'Hit Point maximum'));
     s.hp.current = Math.min(s.hp.current, s.hp.max);
   } else if (path === 'hpMethod') s.hpMethod = v === 'roll' ? 'roll' : 'fixed';
+  else if (path === 'armorTraining') s.armorTraining = (Array.isArray(v) ? v : []).filter((x) => ['light', 'medium', 'heavy', 'shield'].includes(x));
   else if (path === 'level') {
     if (s.classes.length) fail(t('Le niveau découle des classes : utilise levelUp.', 'The level comes from the classes: use levelUp.'), 'level-from-classes');
     s.level = clamp(num(ctx, v, 'niveau', 'level'), 1, 20);
@@ -1370,6 +1651,16 @@ H.setField = (s, a, ctx) => {
   const shown = v !== null && typeof v === 'object' ? '…' : String(v);
   return { q: t(`Fiche : ${path} = `, `Sheet: ${path} = `) + (shown.length > 40 ? shown.slice(0, 40) + '…' : shown), d: '', msgs: [] };
 };
+
+// ------------------------------------------------------------ 2.0 : actions des nouveaux modules (outils injectés)
+const featureTools = {
+  M, fail, num, mods, roll: rollExpr, combatLog, endConcentration, relentless,
+  heal: (s, a, ctx) => H.heal(s, a, ctx), useResource: (s, a, ctx) => H.useResource(s, a, ctx),
+};
+Object.assign(H, itemActions({ M, fail, num, findItem, itemLabel, combatLog }));
+H.bonus = bonusAction({ M, fail, num });
+H.feature = featureAction(featureTools);
+H.xp = xpAction({ M, fail, num });
 
 // ------------------------------------------------------------ API
 /** Actions acceptées par apply(), avec une courte description FR/EN et les arguments (noms techniques anglais, neutres). */
@@ -1417,6 +1708,15 @@ export const ACTIONS = Object.freeze([
   ['sessionEnd', 'Fin de session', 'End the session', ''],
   ['levelUp', 'Monter de niveau (PV fixes ou dé)', 'Level up (fixed or rolled HP)', 'classId?, subclass?, hp?: fixed|roll|number, roll?, hpMax?, level?'],
   ['setField', 'Modifier un champ de la fiche', 'Edit a sheet field', 'path, value'],
+  // 2.0 (chantier B1)
+  ['bonus', 'Bonus sourcé (ajout, modification, retrait ; bonus du MJ : option gm)', 'Sourced bonus (add, edit, remove; GM bonus: gm option)', 'op?: add|edit|remove, id?, target, value, label?, source?: gm|item|feat|other, note?, requires?: {equipped?, attuned?}, itemId?, perLevel?'],
+  ['itemEquip', 'Équiper ou retirer un objet (armure, bouclier, arme)', 'Equip or unequip an item (armor, Shield, weapon)', 'id|query, on?'],
+  ['itemCharges', 'Charges d’un objet', 'Item charges', 'id|query, op?: use|recover|set|reset, n?, value?, max?, reset?: manual|long'],
+  ['throwWeapon', 'Lancer une arme (suivie pour le ramassage)', 'Throw a weapon (tracked for pick-up)', 'id|query, n?'],
+  ['pickUp', 'Ramasser des armes lancées', 'Pick up thrown weapons', 'id|query, n?'],
+  ['feature', 'Utiliser une aptitude du SRD (dépense, soins, PV temporaires, effet)', 'Use an SRD feature (spend, heal, Temporary HP, effect)', 'id, given?: number[], focus?, n?, cure?, target?: self|other, mode?: heal|harm, atInitiative?, form?'],
+  ['stock', 'Réserve : ajouter ou retirer (pain +3)', 'Stock: add or remove (bread +3)', 'id|name, delta | set'],
+  ['xp', 'Points d’expérience (ajout, correction, retrait d’une ligne)', 'Experience Points (add, correct, remove an entry)', 'amount, reason?, session?, by? | set | remove'],
 ].map(([name, fr, en, args]) => Object.freeze({ name, fr, en, args })));
 const ACTION_SET = new Set(ACTIONS.map((x) => x.name));
 const ACTION_BY_NAME = Object.fromEntries(ACTIONS.map((x) => [x.name, x]));
@@ -1433,6 +1733,7 @@ export const actionLabel = (name, lang = 'fr') => (ACTION_BY_NAME[name] ? ACTION
  * Lève RuleError (message dans la langue demandée, `code` identique dans les deux langues).
  */
 export function apply(sheet, action, args = {}, opts = {}) {
+  // opts.gm : action faite par le MJ de la campagne (seul cas où il écrit dans la fiche d'un joueur : bonus 'gm')
   const lang = L(opts?.lang);
   const ctx = { ...(opts || {}), lang, t: tr(lang) };
   const h = ACTION_SET.has(action) ? H[action] : null;
@@ -1444,47 +1745,6 @@ export function apply(sheet, action, args = {}, opts = {}) {
   return { sheet: s, q: r.q, d: r.d || '', msgs: r.msgs || [], undoable: r.undoable !== false, ...(r.data ? { data: r.data } : {}) };
 }
 
-// ------------------------------------------------------------ reprise des données de Tobin HQ
-const TOBIN_CAT = { arme: 'weapon', munition: 'ammo', armure: 'armor', outil: 'tool', consommable: 'consumable', equipement: 'gear', magique: 'magic', tresor: 'treasure', quete: 'quest', personnel: 'personal', divers: 'misc' };
-/** Convertit les documents de Tobin HQ (tobin/etat, tobin/fiche, tobin/inventaire) en fiche générique. */
-export function migrateTobin(etat = {}, fiche = {}, inventaire = {}) {
-  const e = etat || {}, f = fiche || {}, inv = inventaire || {};
-  const cls = getClass(f.classe || 'rogue');
-  const weapon = (w) => {
-    const props = String(w.props || '');
-    return {
-      id: w.id, name: w.fr || w.en, nameEn: w.en || '', die: w.de || '1d4',
-      ability: /finesse/i.test(props) ? 'finesse' : /ammunition/i.test(props) ? 'dex' : 'str',
-      addMod: w.mod !== false, type: w.type || '', props, mastery: w.botte || '', range: w.portee || '',
-      ...(w.munition ? { ammo: w.munition } : {}), ...(w.note ? { note: w.note } : {}),
-    };
-  };
-  const pv = e.pv || {}, dv = e.dv || {}, mort = e.mort || {}, arg = e.argent || {}, cb = e.combat || {};
-  const sheet = newSheet({
-    name: f.nom, player: f.joueur, species: f.espece, background: f.historique, alignment: f.alignement, size: f.taille,
-    classes: [{ id: cls ? cls.id : 'rogue', level: e.niveau || 1, subclass: f.sousclasse }],
-    abilities: f.carac, saveProfs: Array.isArray(f.sauvegardes) && cls && [...f.sauvegardes].sort().join() !== [...cls.saves].sort().join() ? f.sauvegardes : null,
-    skills: f.competences,
-    tools: (f.outils || []).map((t) => ({ id: t.id, name: t.fr || t.en, nameEn: t.en || '', ability: t.ab || 'dex', prof: t.prof || 0, ...(t.note ? { note: t.note } : {}) })),
-    armor: f.armure ? { name: f.armure.nom, base: f.armure.base, type: f.armure.dex === false ? 'heavy' : 'light' } : null,
-    shield: f.armure?.bouclier || 0,
-    speed: f.vitesse, speeds: f.escalade ? { climb: f.escalade } : {},
-    feats: f.dons, languages: f.langues, vision: f.vision, weapons: (f.armes || []).map(weapon),
-    hpMethod: f.pvMethode === 'de' || f.pvMethode === 'roll' ? 'roll' : 'fixed', notes: f.notes,
-    hp: { current: pv.actuels, max: pv.max, temp: pv.temp },
-    hitDice: { [dv.de || 'd8']: { max: dv.total, used: dv.depenses } },
-    inspiration: !!e.insp, deathSaves: { success: mort.succes || 0, failure: mort.echecs || 0 },
-    conditions: (e.conditions || []).map((c) => ({ id: c.id, name: c.nom })), exhaustion: e.epuisement || 0,
-    money: { pp: arg.pp, gp: arg.po, ep: arg.pe, sp: arg.pa, cp: arg.pc },
-    masteries: e.bottes || {}, attuned: e.harmonisation || [],
-    session: e.session ? { number: e.session.numero, date: e.session.date, active: e.session.active, id: e.session.id } : undefined,
-    combat: cb.actif ? { active: true, round: cb.round, turn: cb.tour || {}, shots: {}, start: cb.debut, log: cb.journal || [], stats: cb.stats || {}, init: cb.init ?? null } : undefined,
-    effects: (e.effets || []).map((x) => ({ id: x.id, name: x.nom, rounds: x.rounds || 0, note: x.note || '' })),
-    inventory: (inv.items || []).map((it) => ({ id: it.id, name: it.nom, nameEn: it.en, qty: it.qte, cat: TOBIN_CAT[it.cat] || 'misc', note: it.note, tracked: !!it.suivi, value: it.valeur })),
-  });
-  if (cb.actif && cb.tirees) {
-    const ammo = sheet.inventory.find((x) => x.cat === 'ammo' && /fl[eè]che|arrow/i.test(x.name + x.nameEn));
-    if (ammo) sheet.combat.shots[ammo.id] = cb.tirees;
-  }
-  return sheet;
-}
+// ------------------------------------------------------------ reprise des données de Tobin HQ (et des sauvegardes « … HQ »)
+// La conversion vit dans tobin.js (2.0, chantier B1) ; on la réexporte ici pour les anciens appels.
+export { migrateTobin } from './tobin.js';

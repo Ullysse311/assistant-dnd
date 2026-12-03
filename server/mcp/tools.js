@@ -513,30 +513,27 @@ export function buildServer(ctx, user) {
         const id = String(a.check_id || '').toLowerCase();
         const en = lang === 'en';
         const nm = (x) => (en || !x.fr ? x.en : `${x.en} (${x.fr})`);
-        let bonus = 0, what = '';
-        if (a.check === 'initiative') { bonus = d.init; what = 'Initiative'; } else if (a.check === 'skill') {
+        let bonus = 0, what = '', mk = { kind: 'check' };
+        if (a.check === 'initiative') { bonus = d.init; what = 'Initiative'; mk = { kind: 'init' }; } else if (a.check === 'skill') {
           const k = Object.keys(d.skills || {}).find((x) => x === id || d.skills[x].en.toLowerCase() === id || String(d.skills[x].fr || '').toLowerCase() === id);
           if (!k) throw localError(400, 'bad_request', en ? `Unknown skill "${a.check_id}". Skills: ${Object.keys(d.skills).join(', ')}` : `Compétence inconnue « ${a.check_id} ». Compétences : ${Object.keys(d.skills).join(', ')}`);
-          bonus = d.skills[k].bonus; what = nm(d.skills[k]);
+          bonus = d.skills[k].bonus; what = nm(d.skills[k]); mk = { kind: 'check', skill: k, ability: d.skills[k].ab, proficient: d.skills[k].prof > 0 };
         } else {
           const ab = Object.keys(d.saves || {}).find((x) => x === id || d.saves[x].en.toLowerCase() === id || String(d.saves[x].fr || '').toLowerCase() === id);
           if (!ab) throw localError(400, 'bad_request', en ? `Unknown ability "${a.check_id}" (str, dex, con, int, wis, cha).` : `Caractéristique inconnue « ${a.check_id} » (str, dex, con, int, wis, cha).`);
+          mk = { kind: a.check === 'save' ? 'save' : 'check', ability: ab };
           if (a.check === 'save') { bonus = d.saves[ab].bonus; what = en ? `${d.saves[ab].en} saving throw` : `Sauvegarde de ${d.saves[ab].fr} (${d.saves[ab].en} saving throw)`; } else { bonus = d.mods[ab]; what = en ? `${d.saves[ab].en} check` : `Test de ${d.saves[ab].fr} (${d.saves[ab].en} check)`; }
         }
         bonus -= d.d20malus || 0;
         expr = `1d20${bonus >= 0 ? '+' : ''}${bonus}`;
         if (!label) label = what;
         if (luck === undefined) luck = !!d.luck;
-        // Empoisonné : désavantage aux tests de caractéristique et de compétence (SRD 5.2.1) ; avantage + désavantage s'annulent
-        // le libellé dit ce qui s'applique vraiment : un avantage demandé et le désavantage d'Empoisonné s'annulent (QA B-19)
-        const poisoned = (a.check === 'skill' || a.check === 'ability') && (c.sheet.conditions || []).some((x) => x?.id === 'poisoned');
-        const P = T('Poisoned', 'Empoisonné'), ADV = T('Advantage', 'Avantage'), DIS = T('Disadvantage', 'Désavantage');
-        if (poisoned) {
-          if (a.advantage) label += en ? ` · ${ADV} + ${DIS} (${P}): they cancel out` : ` · ${ADV} + ${DIS} : ${P}, ils s’annulent`;
-          else label += en ? ` · ${DIS}: ${P}` : ` · ${DIS} : ${P}`;
-          a.disadvantage = true;
-        } else if (a.advantage && a.disadvantage) label += en ? ` · ${ADV} + ${DIS}: they cancel out` : ` · ${ADV} + ${DIS} : ils s’annulent`;
-        if (a.advantage && a.disadvantage) a.advantage = a.disadvantage = false;
+        // moteur de règles (chantier B1) : états, aptitudes et armure sur le jet (Empoisonné, Invisible à l'initiative, échec
+        // automatique…) ; avantage et désavantage s'annulent, et le libellé le dit (B-19)
+        const m = R.rollMods(R.normalizeSheet(c.sheet), { ...mk, adv: !!a.advantage, dis: !!a.disadvantage });
+        a.advantage = m.adv; a.disadvantage = m.dis;
+        const ml = R.modsLabel(m, lang);
+        if (ml) label += ` · ${ml}`;
       }
     }
     if (!expr) throw localError(400, 'bad_request', lang === 'en' ? 'Give expr, or character_id with check.' : 'Donne expr, ou character_id avec check.');

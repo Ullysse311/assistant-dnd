@@ -14,7 +14,7 @@ const statsKey = (ctx) => ctx.path('/dice/stats');
 function sheetInfo(ctx) {
   const c = ctx.character;
   if (!c?.sheet) return null;
-  try { const d = derive(c.sheet); return { luck: !!d.luck, init: d.init, name: c.name, id: c.id }; } catch (e) { return null; }
+  try { const d = derive(c.sheet); return { luck: !!d.luck, init: d.init - d.d20malus, name: c.name, id: c.id }; } catch (e) { return null; }
 }
 const modeOf = (ctx) => (MODES.includes(ctx.ui.mode) ? ctx.ui.mode : 'normal');
 const visOf = (ctx) => (S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : S.VIS.includes(ctx.prefs.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private');

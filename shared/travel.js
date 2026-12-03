@@ -14,7 +14,9 @@ const WATER_GAL = { tiny: 0.25, small: 1, medium: 1, large: 4, huge: 16, gargant
 export function plan({ miles, pace = 'normal', hoursPerDay = 8, travelers = [{}], mounts = [] }) {
   const P = PACES[pace] || PACES.normal;
   const h = Math.max(1, Math.min(24, Number(hoursPerDay) || 8));
-  const perDay = P.milesPerHour * h;
+  // SRD 5.2.1 p. 12 (Travel Pace) : une journée de 8 h = la colonne « Day » (30, 24, 18 miles) ; au-delà, marche forcée à
+  // la vitesse horaire ; en deçà, la part de la journée (audit A11 : l'ancien calcul donnait 32 et 16 miles)
+  const perDay = h >= 8 ? P.milesPerDay + P.milesPerHour * (h - 8) : Math.round(P.milesPerDay * h / 8 * 10) / 10;
   const dist = Math.max(0, Number(miles) || 0);
   const days = dist ? Math.ceil(dist / perDay) : 0;
   const all = [...travelers, ...mounts];

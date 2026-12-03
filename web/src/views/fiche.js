@@ -101,7 +101,7 @@ function resourcesBlock(ctx, c, d, { only } = {}) {
 
 function statsRow(ctx, d) {
   const cell = (label, value, title) => `<div${title ? ` title="${ctx.esc(title)}"` : ''}><span>${label}</span><b>${ctx.esc(value)}</b></div>`;
-  return `<div class="kv esp-kv" data-key="kv">${cell(ctx.th('w.perso.ac'), d.ac)}${cell(ctx.esc(ctx.termText('Initiative', 'Initiative')), sign(d.init))}${cell(ctx.th('espace.speed'), ctx.lang === 'en' ? `${d.speed} ft` : `${String(Math.round(d.speed * 0.3 * 10) / 10).replace('.', ',')} m`)}
+  return `<div class="kv esp-kv" data-key="kv">${cell(ctx.th('w.perso.ac'), d.ac)}${cell(ctx.esc(ctx.termText('Initiative', 'Initiative')), sign(d.init - d.d20malus))}${cell(ctx.th('espace.speed'), ctx.lang === 'en' ? `${d.speed} ft` : `${String(Math.round(d.speed * 0.3 * 10) / 10).replace('.', ',')} m`)}
     ${cell(ctx.th('espace.pb'), sign(d.pb), ctx.termText('Proficiency Bonus', 'Bonus de maîtrise'))}${cell(ctx.th('espace.passive'), d.passive.perception, ctx.termText('Passive Perception', 'Perception passive'))}${cell(ctx.th('w.perso.hitDice'), d.hitDice.map((h) => `${h.available}/${h.max} ${h.die}`).join(' · ') || '—')}</div>`;
 }
 
@@ -348,12 +348,13 @@ export default {
       else if (el.dataset.kind === 'save') { const a = ABILITIES.find((x) => x.id === id); bonus = d.saves[id].bonus; label = ctx.t('espace.roll.saveLabel', { name: ctx.termText(a.en, a.fr) }); }
       else { const a = ABILITIES.find((x) => x.id === id); bonus = d.mods[id]; label = ctx.termText(a.en, a.fr); }
       const total = bonus - d.d20malus;
-      return doRoll(ctx, `1d20${total ? signA(total) : ''}`, label, { kind: el.dataset.kind === 'save' ? 'save' : 'check', sheet: c.sheet });
+      const skill = el.dataset.kind === 'skill' ? d.skills[id] : null; // effets propres à la caractéristique ou à la compétence (moteur B1)
+      return doRoll(ctx, `1d20${total ? signA(total) : ''}`, label, { kind: el.dataset.kind === 'save' ? 'save' : 'check', sheet: c.sheet, ability: skill ? skill.ab : id, skill: skill ? id : undefined, proficient: !!skill?.prof });
     },
     'f-atk': async (el, ctx) => {
       const c = cur(ctx); const d = derive(c.sheet); const w = d.attacks[Number(el.dataset.i)]; if (!w) return;
       const total = w.hit - d.d20malus;
-      const r = await doRoll(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name: ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn }), { kind: 'attack', sheet: c.sheet });
+      const r = await doRoll(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name: ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn }), { kind: 'attack', sheet: c.sheet, weapon: { ability: w.abilityUsed, heavyDis: w.heavyDis }, critOn: w.critOn });
       ctx.ui.critNext = !!r.crit;
     },
     'f-dmg': async (el, ctx) => {

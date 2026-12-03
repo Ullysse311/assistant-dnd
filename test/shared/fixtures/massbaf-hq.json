@@ -1,0 +1,641 @@
+{
+ "_source": "Mass Baf' HQ (sauvegarde de la table, 3 décembre 2026), fiche réduite aux données de jeu ; massbafHQ = format natif (vitesseMJ, dé ma), converted = export déjà converti à la main pour la 1.3.3",
+ "massbafHQ": {
+  "fiche": {
+   "alignement": "",
+   "armes": [
+    {
+     "de": "ma",
+     "en": "Unarmed Strike",
+     "fr": "Frappe à mains nues",
+     "id": "unarmed",
+     "mod": true,
+     "note": "Options : Damage, Grapple ou Shove.",
+     "portee": "",
+     "props": "",
+     "type": "Bludgeoning"
+    },
+    {
+     "de": "1d6",
+     "deux": "1d8",
+     "en": "Spear",
+     "fr": "Lance",
+     "id": "spear",
+     "mod": true,
+     "portee": "20/60",
+     "props": "Thrown, Versatile",
+     "type": "Piercing"
+    },
+    {
+     "de": "1d4",
+     "en": "Dagger",
+     "fr": "Dague",
+     "id": "dagger",
+     "mod": true,
+     "portee": "20/60",
+     "props": "Finesse, Light, Thrown",
+     "type": "Piercing"
+    }
+   ],
+   "armure": {
+    "base": 10,
+    "bouclier": 0,
+    "dex": true,
+    "nom": "Unarmored Defense",
+    "wis": true
+   },
+   "carac": {
+    "cha": 7,
+    "con": 12,
+    "dex": 18,
+    "int": 10,
+    "str": 12,
+    "wis": 12
+   },
+   "classe": "Monk",
+   "competences": {
+    "acrobatics": 1,
+    "athletics": 1,
+    "history": 1,
+    "intimidation": 1
+   },
+   "dons": [
+    "Savage Attacker"
+   ],
+   "escalade": 0,
+   "espece": "Orc",
+   "historique": "Soldier",
+   "joueur": "",
+   "langues": [
+    "Common",
+    "Orc",
+    "Common Sign Language"
+   ],
+   "nom": "Mass Baf'",
+   "notes": "Fonds du groupe (Party Funds) : 200 po.\nVitesse : 60 ft décidé avec le MJ (30 Orc + 10 Unarmored Movement + 20 accordés par le MJ).",
+   "outils": [
+    {
+     "ab": "wis",
+     "en": "Dice Set",
+     "fr": "Jeu de dés",
+     "id": "dice",
+     "note": "",
+     "prof": 1
+    },
+    {
+     "ab": "wis",
+     "en": "Cook's Utensils",
+     "fr": "Ustensiles de cuisinier",
+     "id": "cook",
+     "note": "",
+     "prof": 1
+    }
+   ],
+   "pvMethode": "fixe",
+   "sauvegardes": [
+    "str",
+    "dex"
+   ],
+   "sousclasse": "Warrior of the Open Hand",
+   "taille": "Medium (6.3 ft)",
+   "v": 1,
+   "vision": "Darkvision 120 ft",
+   "vitesse": 30,
+   "vitesseMJ": 20
+  },
+  "etat": {
+   "adrenaline": {
+    "utilises": 0
+   },
+   "argent": {
+    "pa": 9,
+    "pc": 3,
+    "pe": 0,
+    "po": 297,
+    "pp": 0
+   },
+   "combat": {
+    "actif": false,
+    "debut": null,
+    "journal": [],
+    "round": 0,
+    "stats": {},
+    "tirees": 0,
+    "tour": {}
+   },
+   "conditions": [],
+   "dv": {
+    "bonus": 1,
+    "de": "d8",
+    "depenses": 1,
+    "total": 5
+   },
+   "effets": [],
+   "endurance": false,
+   "epuisement": 0,
+   "harmonisation": [],
+   "insp": false,
+   "metabolisme": false,
+   "mort": {
+    "echecs": 0,
+    "succes": 0
+   },
+   "niveau": 5,
+   "pain": {
+    "max": 6,
+    "stock": 3
+   },
+   "pf": {
+    "actuels": 5,
+    "max": 5
+   },
+   "pv": {
+    "actuels": 31,
+    "max": 31,
+    "temp": 0
+   },
+   "session": {
+    "active": false,
+    "date": null,
+    "id": null,
+    "numero": null
+   },
+   "v": 1
+  },
+  "inventaire": {
+   "items": [
+    {
+     "cat": "arme",
+     "en": "Spear",
+     "id": "omx690yrtwl0ms",
+     "nom": "Lance",
+     "note": "Lancer 20/60 ft, 1d8 à deux mains",
+     "qte": 2
+    },
+    {
+     "cat": "arme",
+     "en": "Dagger",
+     "id": "omx690yrt2eenu",
+     "nom": "Dagues",
+     "note": "Lancer 20/60 ft",
+     "qte": 5,
+     "suivi": true
+    },
+    {
+     "cat": "equipement",
+     "en": "Backpack",
+     "id": "omx690yrtd4bf9",
+     "nom": "Sac à dos",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Bedroll",
+     "id": "omx690yrtuo1wa",
+     "nom": "Sac de couchage",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Rope",
+     "id": "omx690yrtuzfu5",
+     "nom": "Corde",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Tinderbox",
+     "id": "omx690yrteul0d",
+     "nom": "Boîte à briquet",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Waterskin",
+     "id": "omx690yrtwirui",
+     "nom": "Outre",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "consommable",
+     "en": "Oil",
+     "id": "omx690yrtb4o3n",
+     "nom": "Huile",
+     "note": "",
+     "qte": 2,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Rations",
+     "id": "omx690yrt72opg",
+     "nom": "Rations",
+     "note": "",
+     "qte": 9,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Torches",
+     "id": "omx690yrtspbpo",
+     "nom": "Torches",
+     "note": "",
+     "qte": 9,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Healer's Kit",
+     "id": "omx690yrt9lips",
+     "nom": "Trousse de soins",
+     "note": "10 utilisations : stabiliser une créature à 0 PV",
+     "qte": 10,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Potion of Healing",
+     "id": "omx690yrtbplzg",
+     "nom": "Potion de guérison",
+     "note": "2d4+2, action bonus",
+     "qte": 1,
+     "suivi": true
+    },
+    {
+     "cat": "magique",
+     "en": "Big Gold Potion of advantage",
+     "id": "omx690yrtpl6oi",
+     "nom": "Grande potion dorée d’avantage",
+     "note": "2 doses",
+     "qte": 2,
+     "suivi": true
+    },
+    {
+     "cat": "magique",
+     "en": "Horn of Valhalla",
+     "id": "omx690yrt0faa7",
+     "nom": "Cor du Valhalla",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "quete",
+     "en": "Tanner's map",
+     "id": "omx690yrt7nny3",
+     "nom": "Carte du tanneur",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "personnel",
+     "en": "A doll that looks like me",
+     "id": "omx690yrtvrmj4",
+     "nom": "Une poupée qui me ressemble",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "outil",
+     "en": "Dice Set",
+     "id": "omx690yrtg2ii1",
+     "nom": "Jeu de dés",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "outil",
+     "en": "Cook's Utensils",
+     "id": "omx690yrtqggu8",
+     "nom": "Ustensiles de cuisinier",
+     "note": "",
+     "qte": 1
+    }
+   ]
+  }
+ },
+ "converted": {
+  "fiche": {
+   "alignement": "",
+   "armes": [
+    {
+     "de": "1d8",
+     "en": "Unarmed Strike",
+     "fr": "Frappe à mains nues",
+     "id": "unarmed",
+     "mod": true,
+     "note": "Options : Damage, Grapple ou Shove.",
+     "portee": "",
+     "props": "",
+     "type": "Bludgeoning"
+    },
+    {
+     "de": "1d6",
+     "deux": "1d8",
+     "en": "Spear",
+     "fr": "Lance",
+     "id": "spear",
+     "mod": true,
+     "portee": "20/60",
+     "props": "Thrown, Versatile",
+     "type": "Piercing"
+    },
+    {
+     "de": "1d4",
+     "en": "Dagger",
+     "fr": "Dague",
+     "id": "dagger",
+     "mod": true,
+     "portee": "20/60",
+     "props": "Finesse, Light, Thrown",
+     "type": "Piercing"
+    }
+   ],
+   "armure": null,
+   "carac": {
+    "cha": 7,
+    "con": 12,
+    "dex": 18,
+    "int": 10,
+    "str": 12,
+    "wis": 12
+   },
+   "classe": "Monk",
+   "competences": {
+    "acrobatics": 1,
+    "athletics": 1,
+    "history": 1,
+    "intimidation": 1
+   },
+   "dons": [
+    "Savage Attacker"
+   ],
+   "escalade": 0,
+   "espece": "Orc",
+   "historique": "Soldier",
+   "joueur": "",
+   "langues": [
+    "Common",
+    "Orc",
+    "Common Sign Language"
+   ],
+   "nom": "Mass Baf'",
+   "notes": "Fonds du groupe (Party Funds) : 200 po.\nVitesse : 60 ft décidé avec le MJ (30 Orc + 10 Unarmored Movement + 20 accordés par le MJ).",
+   "outils": [
+    {
+     "ab": "wis",
+     "en": "Dice Set",
+     "fr": "Jeu de dés",
+     "id": "dice",
+     "note": "",
+     "prof": 1
+    },
+    {
+     "ab": "wis",
+     "en": "Cook's Utensils",
+     "fr": "Ustensiles de cuisinier",
+     "id": "cook",
+     "note": "",
+     "prof": 1
+    }
+   ],
+   "pvMethode": "fixe",
+   "sauvegardes": [
+    "str",
+    "dex"
+   ],
+   "sousclasse": "Warrior of the Open Hand",
+   "taille": "Medium (6.3 ft)",
+   "v": 1,
+   "vision": "Darkvision 120 ft",
+   "vitesse": 50
+  },
+  "etat": {
+   "adrenaline": {
+    "utilises": 0
+   },
+   "argent": {
+    "pa": 9,
+    "pc": 3,
+    "pe": 0,
+    "po": 297,
+    "pp": 0
+   },
+   "combat": {
+    "actif": false,
+    "debut": null,
+    "journal": [],
+    "round": 0,
+    "stats": {},
+    "tirees": 0,
+    "tour": {}
+   },
+   "conditions": [],
+   "dv": {
+    "bonus": 1,
+    "de": "d8",
+    "depenses": 1,
+    "total": 5
+   },
+   "effets": [],
+   "endurance": false,
+   "epuisement": 0,
+   "harmonisation": [],
+   "insp": false,
+   "metabolisme": false,
+   "mort": {
+    "echecs": 0,
+    "succes": 0
+   },
+   "niveau": 5,
+   "pain": {
+    "max": 6,
+    "stock": 3
+   },
+   "pf": {
+    "actuels": 5,
+    "max": 5
+   },
+   "pv": {
+    "actuels": 31,
+    "max": 31,
+    "temp": 0
+   },
+   "session": {
+    "active": false,
+    "date": null,
+    "id": null,
+    "numero": null
+   },
+   "v": 1
+  },
+  "inventaire": {
+   "items": [
+    {
+     "cat": "arme",
+     "en": "Spear",
+     "id": "omx690yrtwl0ms",
+     "nom": "Lance",
+     "note": "Lancer 20/60 ft, 1d8 à deux mains",
+     "qte": 2
+    },
+    {
+     "cat": "arme",
+     "en": "Dagger",
+     "id": "omx690yrt2eenu",
+     "nom": "Dagues",
+     "note": "Lancer 20/60 ft",
+     "qte": 5,
+     "suivi": true
+    },
+    {
+     "cat": "equipement",
+     "en": "Backpack",
+     "id": "omx690yrtd4bf9",
+     "nom": "Sac à dos",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Bedroll",
+     "id": "omx690yrtuo1wa",
+     "nom": "Sac de couchage",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Rope",
+     "id": "omx690yrtuzfu5",
+     "nom": "Corde",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Tinderbox",
+     "id": "omx690yrteul0d",
+     "nom": "Boîte à briquet",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Waterskin",
+     "id": "omx690yrtwirui",
+     "nom": "Outre",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "consommable",
+     "en": "Oil",
+     "id": "omx690yrtb4o3n",
+     "nom": "Huile",
+     "note": "",
+     "qte": 2,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Rations",
+     "id": "omx690yrt72opg",
+     "nom": "Rations",
+     "note": "",
+     "qte": 9,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Torches",
+     "id": "omx690yrtspbpo",
+     "nom": "Torches",
+     "note": "",
+     "qte": 9,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Healer's Kit",
+     "id": "omx690yrt9lips",
+     "nom": "Trousse de soins",
+     "note": "10 utilisations : stabiliser une créature à 0 PV",
+     "qte": 10,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Potion of Healing",
+     "id": "omx690yrtbplzg",
+     "nom": "Potion de guérison",
+     "note": "2d4+2, action bonus",
+     "qte": 1,
+     "suivi": true
+    },
+    {
+     "cat": "magique",
+     "en": "Big Gold Potion of advantage",
+     "id": "omx690yrtpl6oi",
+     "nom": "Grande potion dorée d’avantage",
+     "note": "2 doses",
+     "qte": 2,
+     "suivi": true
+    },
+    {
+     "cat": "magique",
+     "en": "Horn of Valhalla",
+     "id": "omx690yrt0faa7",
+     "nom": "Cor du Valhalla",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "quete",
+     "en": "Tanner's map",
+     "id": "omx690yrt7nny3",
+     "nom": "Carte du tanneur",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "personnel",
+     "en": "A doll that looks like me",
+     "id": "omx690yrtvrmj4",
+     "nom": "Une poupée qui me ressemble",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "outil",
+     "en": "Dice Set",
+     "id": "omx690yrtg2ii1",
+     "nom": "Jeu de dés",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "outil",
+     "en": "Cook's Utensils",
+     "id": "omx690yrtqggu8",
+     "nom": "Ustensiles de cuisinier",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "consommable",
+     "en": "Warm bread",
+     "id": "omxpain",
+     "nom": "Pain chaud",
+     "note": "réserve max 6 (suivie dans Mass Baf' HQ)",
+     "qte": 3,
+     "suivi": true
+    }
+   ]
+  }
+ }
+}

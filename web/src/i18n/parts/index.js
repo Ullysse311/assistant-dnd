@@ -4,10 +4,11 @@ import p0 from './admin.js';
 import p1 from './espace.js';
 import p2 from './liens.js';
 import p3 from './mj.js';
-import p4 from './outils.js';
-import p5 from './sante.js';
-import p6 from './soiree.js';
-import p7 from './table.js';
-import p8 from './wiki.js';
+import p4 from './moteur.js';
+import p5 from './outils.js';
+import p6 from './sante.js';
+import p7 from './soiree.js';
+import p8 from './table.js';
+import p9 from './wiki.js';
 
-export default [p0, p1, p2, p3, p4, p5, p6, p7, p8];
+export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9];

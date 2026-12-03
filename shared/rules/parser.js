@@ -4,6 +4,8 @@
 import { norm } from './util.js';
 import { findCondition } from '../i18n-terms.js';
 import { findResourceDefs } from './classes.js';
+import { FEATURES } from './features.js';
+import { srdWeapon } from './items.js';
 
 const UNIT = '(pc|pa|pe|po|pp|cp|sp|ep|gp|or|gold|pieces? d or|gold pieces?)';
 const UNIT_ID = { pc: 'cp', pa: 'sp', pe: 'ep', po: 'gp', pp: 'pp', cp: 'cp', sp: 'sp', ep: 'ep', gp: 'gp', or: 'gp', gold: 'gp' };
@@ -32,6 +34,26 @@ function recover(raw, n) {
 const cleanReason = (r) => String(r || '').replace(/\bcrit(ique|ical)?\b/, '').trim()
   .replace(/^(de |par |du |des |sur |from |by |of )+/, '').replace(/^(degats?|pv|damage|dmg|hp)\s*/, '').replace(/^(l |la |le |les |un |une |the |a |an )/, '').trim();
 const C = (c, args = {}) => ({ c, args });
+
+/* 2.0 (R9) : aptitudes du SRD nommées → action feature. Noms EN/FR des définitions + alias de table. */
+const FEATURE_ALIASES = {
+  'flurry-of-blows': ['flurry', 'deluge'], 'patient-defense': ['defense patiente'], 'step-of-the-wind': ['pas du vent'],
+  'stunning-strike': ['frappe etourdissante', 'stunning'], 'deflect-redirect': ['renvoi', 'renvoyer', 'redirect', 'deflect redirect'],
+  'adrenaline-rush': ['adrenaline', 'poussee d adrenaline'], 'uncanny-metabolism': ['metabolisme', 'metabolism'], 'relentless-endurance': ['acharnement'],
+  'wild-shape': ['wildshape', 'forme sauvage'], 'second-wind': ['secondwind'], 'action-surge': ['fougue', 'sursaut d activite'],
+};
+// aptitudes dont le nom est aussi celui d'une ressource dosable : nommées seules, elles restent une dépense (« imposition des mains 5 »)
+const POOL_FEATURES = new Set(['lay-on-hands']);
+function featureId(q) {
+  const n = norm(q).replace(/-/g, ' ');
+  if (!n) return null;
+  for (const f of FEATURES) {
+    if (POOL_FEATURES.has(f.id)) continue;
+    const names = [f.id.replace(/-/g, ' '), norm(f.en), norm(f.fr), ...(FEATURE_ALIASES[f.id] || [])];
+    if (names.includes(n)) return f.id;
+  }
+  return null;
+}
 
 /** Ressource : identifiant si le texte nomme une ressource connue (de la fiche si fournie, sinon du catalogue). */
 function resource(q, sheet) {
@@ -111,8 +133,17 @@ function parse0(raw, lang, opts) {
   if ((m = /^(?:pv temporaires?|pvt|temp|thp|temp hp|temporary hp|temporary hit points|hp temp)\s*\+?(\d+)$/.exec(s)) || (m = /^\+(\d+)\s*(?:pv\s*|hp\s*)?temp(?:oraires?|orary)?(?: hp)?$/.exec(s))) return C('tempHp', { amount: num(m[1]) });
   if ((m = /^(?:pv|hp)\s*=\s*(\d+)$/.exec(s))) return C('setHp', { value: num(m[1]) });
 
+  // Réserves et ressources nommées : « pain +3 », « pain -1 », « bread -1 », « credo +2 » (R8)
+  if ((m = /^(.+?)\s+([+-])(\d+)$/.exec(s))) {
+    const id = resource(m[1], opts.sheet);
+    if (id) return C('stock', { id, delta: (m[2] === '-' ? -1 : 1) * num(m[3]) });
+  }
+  // XP : « xp +300 gobelins », « +300 xp », « 300 xp »
+  if ((m = /^(?:xp|px|experience)\s*([+-]?\d+)\s*(.*)$/.exec(s)) || (m = /^([+-]?\d+)\s*(?:xp|px)\b\s*(.*)$/.exec(s))) return C('xp', { amount: num(m[1]), reason: m[2] || '' });
+
   // Argent : vente, achat, paiement, gain
-  if ((m = new RegExp(`^(?:j ai )?(?:vendu?s?|sold|sell)\\s+${ART}(.+?)\\s+(?:pour|a|for)\\s+(\\d+)\\s*${UNIT}$`).exec(s))) return C('sell', { query: m[1], price: num(m[2]), unit: unit(m[3]) });
+  // vente : « vendu dague pour 2 po », et comme l'achat sans « pour » : « vends corde en soie 5 po », « sell rope 5 gp » (B-11)
+  if ((m = new RegExp(`^(?:j ai )?(?:vendu?s?|vendre|sold|sell|sells)\\s+${ART}(.+?)\\s+(?:(?:pour|a|for)\\s+)?(\\d+)\\s*${UNIT}$`).exec(s))) return C('sell', { query: m[1], price: num(m[2]), unit: unit(m[3]) });
   if ((m = new RegExp(`^(?:ach(?:ete|eter|at)|buy|bought|purchased?)\\s+${ART}(.+?)\\s+(?:pour\\s+|for\\s+)?(\\d+)\\s*${UNIT}$`).exec(s))) return C('buy', { name: m[1], cost: num(m[2]), unit: unit(m[3]) });
   if ((m = new RegExp(`^(?:paye|payer|paie|depense|depenser|donne|pay|paid|spend|spent|give|gave|-)\\s*(\\d+)\\s*${UNIT}\\b\\s*(.*)$`).exec(s))) return C('money', { amount: -num(m[1]), unit: unit(m[2]), reason: m[3] || '' });
   if ((m = new RegExp(`^(?:gagne|recu|recois|trouve|gain|gained|got|found|receive|received|loot|looted|\\+)?\\s*(\\d+)\\s*${UNIT}\\b\\s*(.*)$`).exec(s))) return C('money', { amount: num(m[1]), unit: unit(m[2]), reason: m[3] || '' });
@@ -150,7 +181,16 @@ function parse0(raw, lang, opts) {
   if (/^(?:j ai )?(?:bu|bois|boire|boit|drink|drank|quaff|quaffed)\s+(?:la |une |ma |a |the |my )?(?:healing )?potion(?: de (?:soins?|guerison)| of healing)?$/.test(s) || /^(?:healing )?potion( de (?:soins?|guerison)| of healing)?$/.test(s)) return C('potion');
   if (/^(?:use|used|utilise|utiliser)\s+(?:la |une |ma |a |the |my |one )?(?:healing potion|potion of healing|potion de (?:soins?|guerison))$/.test(s)) return C('potion');
 
-  // Ressources de classe : « rage », « utilise second souffle », « +1 rage », « imposition des mains 5 »
+  // Aptitudes du SRD en un geste (R9) : « flurry », « défense patiente », « renvoi », « rage », « second souffle »…
+  { const fid = featureId(s); if (fid) return C('feature', { id: fid }); }
+  if ((m = /^(defense patiente|patient defense|pas du vent|step of the wind)\s+(?:sans (?:point|credo|focus)|free|no focus)$/.exec(s))) return C('feature', { id: featureId(m[1]), focus: false });
+  // Armes lancées (R22) : « lance 2 dagues », « throw a dagger »
+  if ((m = new RegExp(`^(?:lance|lancer|throw|throws|threw)\\s+(?:(\\d+)\\s+)?${ART}(.+)$`).exec(s)) && srdWeapon(m[2])?.props.includes('thrown')) return C('throwWeapon', { query: m[2], n: num(m[1] || 1) });
+  // Équiper : « équipe la cotte de mailles », « equip shield », « unequip the shield »
+  if ((m = new RegExp(`^(?:equipe|equiper|equip|wear|don)\\s+${ART}(.+)$`).exec(s))) return C('itemEquip', { query: m[1], on: true });
+  if ((m = new RegExp(`^(?:desequipe|desequiper|unequip|doff|take off)\\s+${ART}(.+)$`).exec(s))) return C('itemEquip', { query: m[1], on: false });
+
+  // Ressources de classe : « utilise rage », « +1 rage », « imposition des mains 5 »
   if ((m = /^\+\s*(\d+)\s+(.+)$/.exec(s))) { const id = resource(m[2], opts.sheet); if (id) return C('recoverResource', { id, n: num(m[1]) }); }
   if ((m = /^(?:utilise|utiliser|depense|depenser|use|used|spend|spent)\s+(?:(\d+)\s+)?(?:la |le |les |l |une |un |mon |ma |mes |my |a |an |the )?(.+?)(?:\s+x?(\d+))?$/.exec(s))) {
     const id = resource(m[2], opts.sheet);
@@ -224,6 +264,8 @@ function parse0(raw, lang, opts) {
     const after = String(raw).replace(/^[^:]*:\s*/, '').trim();
     return C('aiTurn', { scene: after === String(raw).trim() ? m[1] : after });
   }
+  // « <nom> +N » sans fiche (aperçu, aide) : la réserve est cherchée par son nom au moment d'appliquer (R8)
+  if (!opts.sheet && (m = /^([a-z][a-z ]*?)\s+([+-])(\d+)$/.exec(s))) return C('stock', { name: m[1], delta: (m[2] === '-' ? -1 : 1) * num(m[3]) });
   return C('unknown', { text: String(raw).trim(), lang });
 }
 function diceCmd(d) {
@@ -235,22 +277,26 @@ function diceCmd(d) {
 const HELP_BY_LANG = {
   fr: [
     ['-7 gobelin', 'Dégâts (PV temporaires d’abord)'], ['+8 / soin 8', 'Soins'], ['temp 5', 'PV temporaires'],
-    ['+12 po / paye 3 pa', 'Argent (pc, pa, pe, po, pp)'], ['achète corde 1 po / vendu dague pour 2 po', 'Achat et vente'],
+    ['+12 po / paye 3 pa', 'Argent (pc, pa, pe, po, pp)'], ['achète corde 1 po / vends dague 2 po', 'Achat et vente'],
     ['3 flèches', 'Munitions tirées (moitié récupérée en fin de combat)'], ['utilise trousse', 'Utiliser un objet'], ['trouve dague x2', 'Ajouter un objet'],
     ['potion', 'Boire une potion de soins (2d4+2)'], ['empoisonné / + empoisonné / - empoisonné', 'Basculer, ajouter, retirer un état'],
     ['insp', 'Inspiration héroïque'], ['emplacement 2 / pacte', 'Dépenser un emplacement de sort'], ['concentration bénédiction / fin de concentration', 'Concentration'],
-    ['rage / second souffle / credo 2', 'Dépenser une ressource de classe'], ['combat 17 / round / fin combat', 'Suivi du combat'],
+    ['rage / second souffle / flurry / renvoi', 'Utiliser une aptitude (effet compris)'], ['utilise rage / credo 2', 'Dépenser une ressource de classe'],
+    ['pain +3 / pain -1', 'Réserve (pain, flèches de rechange…)'], ['lance 2 dagues / équipe bouclier', 'Arme lancée, objet équipé'], ['xp +300 gobelins', 'Points d’expérience'],
+    ['combat 17 / round / fin combat', 'Suivi du combat'],
     ['note : …', 'Note de session'], ['1d20+6 adv', 'Lancer des dés'], ['mort succès / mort 14', 'Jets contre la mort'],
     ['repos court / repos long', 'Repos'], ['dv 5 3 / dépense 2 dés de vie', 'Dépenser des dés de vie'], ['épuisement 1', 'Épuisement'],
     ['session 5 / fin de session', 'Sessions'], ['niveau 5', 'Montée de niveau'], ['mon tour : …', 'Conseil de l’assistant pour ton tour'], ['annule', 'Annuler la dernière modification'],
   ],
   en: [
     ['-7 goblin', 'Damage (Temporary HP first)'], ['+8 / heal 8', 'Healing'], ['temp 5', 'Temporary Hit Points'],
-    ['+12 gp / pay 3 sp', 'Money (cp, sp, ep, gp, pp)'], ['buy rope 1 gp / sold dagger for 2 gp', 'Buying and selling'],
+    ['+12 gp / pay 3 sp', 'Money (cp, sp, ep, gp, pp)'], ['buy rope 1 gp / sell dagger 2 gp', 'Buying and selling'],
     ['3 arrows', 'Ammunition shot (half recovered after combat)'], ['use healer’s kit', 'Use an item'], ['found dagger x2', 'Add an item'],
     ['potion / use potion of healing', 'Drink a Potion of Healing (2d4+2)'], ['poisoned / cond + poisoned / - poisoned', 'Toggle, add or remove a condition'],
     ['insp on', 'Heroic Inspiration'], ['slot 2 / pact slot', 'Expend a spell slot'], ['concentration bless / concentration off', 'Concentration'],
-    ['rage / second wind / focus 2', 'Spend a class resource'], ['combat 17 / next round / end combat', 'Combat tracking'],
+    ['rage / second wind / flurry / redirect', 'Use a feature (with its effect)'], ['use rage / focus 2', 'Spend a class resource'],
+    ['bread +3 / bread -1', 'Stock (bread, spare arrows…)'], ['throw 2 daggers / equip shield', 'Thrown weapon, equipped item'], ['xp +300 goblins', 'Experience Points'],
+    ['combat 17 / next round / end combat', 'Combat tracking'],
     ['note: …', 'Session note'], ['1d20+6 adv', 'Roll dice'], ['death save success / death save 14', 'Death Saving Throws'],
     ['short rest / long rest', 'Rests'], ['spend 2 hit dice / hd 5 3', 'Spend Hit Point Dice'], ['exhaustion 1', 'Exhaustion'],
     ['session 5 / end session', 'Sessions'], ['level up', 'Level up'], ['my turn: …', 'Turn advice from the assistant'], ['undo', 'Undo the last change'],

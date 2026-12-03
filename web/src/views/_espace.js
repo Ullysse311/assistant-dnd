@@ -166,10 +166,14 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
   let r;
   // un d20 du personnage : Chance halfeline et états de la fiche, sauf choix explicite de l'appelant
   if (o.kind && o.sheet) {
-    const m = d20Mods(o.sheet, o.kind);
-    o = { ...o, adv: !!o.adv || m.adv, dis: !!o.dis || m.dis, luck: o.luck ?? m.luck };
-    if (o.adv && o.dis) o.adv = o.dis = false; // avantage et désavantage s'annulent
-    if (m.why.length && (m.adv || m.dis)) label = `${label} · ${termText(m.adv && !m.dis ? 'Advantage' : 'Disadvantage', m.adv && !m.dis ? 'Avantage' : 'Désavantage')}`;
+    // moteur (B1) : avantage et désavantage s'annulent ; le libellé dit pourquoi (B-19)
+    const m = d20Mods(o.sheet, o.kind, o);
+    o = { ...o, adv: m.adv, dis: m.dis, luck: o.luck ?? m.luck };
+    const why = (list) => list.map((w) => termText(w.en, w.fr)).join(', ');
+    if (m.autoFail) label = `${label} · ${t('moteur.roll.autoFail')} (${why(m.failWhy)})`;
+    if (m.cancelled && (m.advWhy.length || m.disWhy.length)) label = `${label} · ${termText('Advantage', 'Avantage')} + ${termText('Disadvantage', 'Désavantage')}${m.disWhy.length ? ` (${why(m.disWhy)})` : ''} → ${t('moteur.roll.cancel')}`;
+    else if (m.advWhy.length && m.adv) label = `${label} · ${termText('Advantage', 'Avantage')} (${why(m.advWhy)})`;
+    else if (m.disWhy.length && m.dis) label = `${label} · ${termText('Disadvantage', 'Désavantage')} (${why(m.disWhy)})`;
   }
   try {
     const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck }, { queue: false });
@@ -179,6 +183,9 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
     if (!e.offline) throw e;
     r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang }), label, local: true };
   }
+  // 20 et 1 naturels : coup critique et échec automatique seulement pour une attaque (SRD 5.2.1 p. 7, audit B2)
+  if (o.kind && o.kind !== 'attack') r = { ...r, crit: false, fumble: false };
+  else if (o.kind === 'attack' && o.critOn && r.nat >= o.critOn) r = { ...r, crit: true }; // Improved/Superior Critical (Champion, p. 49)
   play('dice');
   announce(t('espace.roll.announce', { label: label || expr, total: r.total }));
   return r;
