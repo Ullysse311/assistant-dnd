@@ -69,7 +69,9 @@ Langue (sans rechargement), style des termes de jeu en français (bilingue, fran
 
 ## 9. Hors ligne
 
-Sans réseau, tes saisies partent dans une file d'attente (indicateur en haut à droite) et sont renvoyées dès le retour de la connexion, sans doublon.
+Sans réseau, tes saisies partent dans une file d'attente (indicateur en haut à droite) et sont renvoyées dès le retour de la connexion, sans doublon ; tes notes en attente restent visibles, grisées, dans le carnet. Si le téléphone relance l'appli sans réseau, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart toute seule au retour du réseau. Une ligne du carnet ou une question au MJ en cours d'écriture survit à un rechargement.
+
+Le bouton « retour » du téléphone ferme d'abord la fenêtre ouverte ; quitter une page du wiki en cours de modification demande confirmation.
 
 ## 10. Raccourcis
 

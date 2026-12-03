@@ -69,7 +69,9 @@ Language (no reload), theme (including one per character, and "follow the active
 
 ## 9. Offline
 
-Without a connection, your entries go into a queue (indicator at the top right) and are sent as soon as you're back online, with no duplicates.
+Without a connection, your entries go into a queue (indicator at the top right) and are sent as soon as you're back online, with no duplicates; queued notes stay visible, greyed out, in your notebook. If your phone restarts the app with no network, it shows "No network" (you are not signed out) and carries on by itself when the network is back. A notebook line or a question to the GM you are typing survives a reload.
+
+Your phone's Back button closes the open window first; leaving a wiki page you are editing asks for confirmation.
 
 ## 10. Shortcuts
 
