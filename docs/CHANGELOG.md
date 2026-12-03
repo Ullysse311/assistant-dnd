@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 1.2.1 (3 décembre 2026, nuit) — correctif de sécurité
+Audit de sécurité indépendant de tout ce qui a changé depuis la v1.0 ; quatre failles hautes corrigées et testées, aucune critique.
+- Liens automatiques `@Nom` / `[[Nom]]` : découpage linéaire (un texte piégé pouvait geler le serveur une vingtaine de secondes).
+- Combat : un joueur qui passe le tour à un monstre caché ne peut plus lire son nom dans le journal.
+- Expéditions : rappels réservés à ceux qui peuvent lire l'expédition ; un joueur ne crée plus d'expédition « prévue » ou validée, ni n'inscrit les autres, ni ne crée de rumeur déjà tranchée (une notification piégée était possible).
+- Sauvegardes : le repère de dernière sauvegarde est écrit par l'application elle-même, plus par root dans un dossier de l'application.
+- Brouillons effacés aussi à l'expiration de session ; `/api/docs/__proto__` répond 404.
+- Temps réel : une entrée modifiée ne recharge plus les listes des autres types (soirée plus fluide).
+
 ## 1.2.0 (3 décembre 2026, nuit)
 Deuxième passe : une QA exploratoire (une vraie soirée à quatre, FR et EN) et un audit d'accessibilité et de performance indépendants, puis leurs corrections.
 - **Soirée de jeu** : un monstre caché joue toujours son tour ; au round 1, les personnages qui rejoignent après le lancement jouent dans l'ordre d'initiative ; le résumé publié au groupe (et sur Slack) ne contient que ce que le groupe peut lire ; butin pré-rempli juste (pas d'objet « Loot: », pas de part pour le MJ) ; Slack marque la session publiée et prévient avant une deuxième publication ; un invité ne lance plus de dés publics.
