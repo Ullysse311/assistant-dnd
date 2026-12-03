@@ -8,6 +8,7 @@
   --surface: #f5f7f1; --surface2: #e8eee2;
   --ink: #172a20; --muted: #46594d; --line: #b9c7b6;
   --bg-ink: #eef3ea; --bg-muted: #c4d3c2;
+  --bg-brand: #a6e0bb; --bg-bad: #ffa396; /* liens et danger posés sur le sous-bois */
   --brand: #2e6b4a; --brand-ink: #ffffff; --accent: #c0c8c2;
   --ok: #276b45; --warn: #765000; --bad: #a8322a; --on-solid: #ffffff;
   --chip: #e3ecdf; --chip-ink: #20432f;

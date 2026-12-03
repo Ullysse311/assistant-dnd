@@ -1,6 +1,7 @@
 /* Équipe « Outils, réglages et Claude » : réglages, accueil, Claude, règles, livre de campagne, aide, modules.
    Uniquement les variables des thèmes ; classes préfixées .ou-. Le texte posé directement sur le fond de page
-   utilise --bg-ink / --bg-muted, le texte dans une carte --ink / --muted. */
+   utilise --bg-ink / --bg-muted, le texte dans une carte --ink / --muted ; un composant qui peut être dans l'un ou l'autre
+   utilise les encres de support --on-ink / --on-muted (voir l'en-tête de themes/base.css). */
 
 /* ------------------------------------------------------------ communs */
 .ou-h4 { font-family: var(--font-title); font-size: 1rem; margin: 14px 0 6px; }
@@ -23,6 +24,9 @@
 .ou-table thead th { font-size: .85rem; color: var(--muted); font-weight: 700; }
 .ou-table td code { white-space: normal; overflow-wrap: anywhere; background: var(--surface2); border-radius: 6px; padding: 1px 6px; }
 .ou-tablewrap { overflow-x: auto; }
+/* raccourcis clavier : la combinaison peut passer à la ligne entre deux touches (texte agrandi) ; chaque touche reste entière */
+.ou-table td.nowrap { white-space: normal; }
+.ou-table td { overflow-wrap: anywhere; }
 .ou-count { display: inline-grid; place-items: center; min-width: 1.5em; padding: 0 5px; border-radius: var(--pill); background: color-mix(in srgb, currentColor 18%, transparent); font-size: .8rem; }
 .ou-example .term { font-size: 1rem; }
 kbd { white-space: nowrap; }
@@ -80,11 +84,11 @@ kbd { white-space: nowrap; }
 }
 
 /* ------------------------------------------------------------ accueil */
-.ou-steps-bar { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; justify-content: space-between; color: var(--bg-ink); }
+.ou-steps-bar { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; justify-content: space-between; color: var(--on-ink); }
 .ou-steps-bar li { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; position: relative; }
-.ou-steps-bar li::after { content: ""; position: absolute; top: 20px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; background: color-mix(in srgb, var(--bg-ink) 25%, transparent); }
+.ou-steps-bar li::after { content: ""; position: absolute; top: 20px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; background: color-mix(in srgb, var(--on-ink) 25%, transparent); }
 .ou-steps-bar li:last-child::after { display: none; }
-.ou-steps-bar li > span { display: none; font-size: .78rem; color: var(--bg-muted); line-height: 1.2; }
+.ou-steps-bar li > span { display: none; font-size: .78rem; color: var(--on-muted); line-height: 1.2; }
 .ou-stepdot { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--bg-ink) 40%, transparent); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; position: relative; z-index: 1; }
 .ou-steps-bar li.done .ou-stepdot { background: var(--ok); border-color: var(--ok); color: var(--on-solid); }
 .ou-steps-bar li.cur .ou-stepdot { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
@@ -105,8 +109,8 @@ kbd { white-space: nowrap; }
 .ou-modes { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
 .ou-modes .chip { flex: none; position: relative; }
 .ou-modes .chip:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.view-claude > .hint { color: var(--bg-muted); margin: 0; }
-.ou-ai-foot { color: var(--bg-muted); text-align: center; }
+.view-claude > .hint { color: var(--on-muted); margin: 0; }
+.ou-ai-foot { color: var(--on-muted); text-align: center; }
 .ou-log { display: flex; flex-direction: column; gap: 10px; }
 .ou-msg { display: flex; }
 .ou-msg.me { justify-content: flex-end; }
@@ -182,7 +186,7 @@ kbd { white-space: nowrap; }
 
 /* ------------------------------------------------------------ livre de campagne */
 .ou-book-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ou-book-tools .hint { color: var(--bg-muted); margin: 0; flex: 1 1 220px; }
+.ou-book-tools .hint { color: var(--on-muted); margin: 0; flex: 1 1 220px; }
 .ou-book { background: var(--surface); color: var(--ink); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(16px, 4vw, 48px); display: flex; flex-direction: column; gap: 28px; font-family: var(--font-body); }
 .ou-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; min-height: 340px; padding: 40px 20px; border-radius: var(--radius);
   background: var(--header-bg); color: var(--header-ink); position: relative; overflow: hidden; }

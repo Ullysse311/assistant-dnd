@@ -8,6 +8,7 @@
   --surface: #f1e4c6; --surface2: #e6d4ad;
   --ink: #2a1a10; --muted: #5b4330; --line: #c8ad7e;
   --bg-ink: #f1e4c6; --bg-muted: #d9c39a;
+  --bg-brand: #f0b350; --bg-bad: #ff8a7a; /* liens et danger posés sur le chêne sombre */
   --brand: #8e1b1b; --brand-ink: #fff4e2; --accent: #f0b350;
   --good: #2f6a39; --ok: #2a6033; --warn: #714a00; --bad: #9e1c1c; --on-solid: #ffffff;
   --chip: #ead9b3; --chip-ink: #3a2414;

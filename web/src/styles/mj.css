@@ -4,7 +4,7 @@
 
 /* ------------------------------------------------------------ communs */
 .mj-h-ic { display: inline-flex; vertical-align: -3px; margin-right: 8px; color: var(--accent, var(--brand)); }
-.mj-h2 { font-size: 1.15rem; color: var(--bg-ink); display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.mj-h2 { font-size: 1.15rem; color: var(--on-ink); display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .mj-h3 { font-size: 1.05rem; margin: 0 0 8px; }
 .mj-sub { font-size: .95rem; margin: 12px 0 6px; color: var(--muted); }
 .card .mj-h2, .wd .mj-h2 { color: var(--ink); }
@@ -23,7 +23,7 @@
 .mj-add { margin-top: 8px; gap: 6px; }
 .mj-add input { flex: 1 1 auto; min-width: 0; }
 .mj-attrib { margin: 8px 0 0; }
-.view .mj-attrib[data-key="attrib"] { color: var(--bg-muted); text-align: center; }
+.view .mj-attrib[data-key="attrib"] { color: var(--on-muted); text-align: center; }
 .mj-slack-text { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92rem; }
 .mj-focus { box-shadow: 0 0 0 3px var(--brand), var(--shadow); }
 .mj-archive > summary, .mj-col-closed > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; }
@@ -40,6 +40,7 @@
 .mj-panel .card-h .btn.ghost { min-height: 38px; }
 .mj-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .mj-order li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); background: var(--surface2); }
+.mj-order li > :not(.grow) { flex: none; }
 .mj-order li.on { background: var(--brand); color: var(--brand-ink); }
 .mj-order li.on .pill { background: var(--surface); color: var(--ink); }
 .mj-order li.hid { opacity: .75; border: 1px dashed var(--line); }
@@ -182,7 +183,7 @@
 .mj-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-items: start; }
 @media (min-width: 1000px) { .mj-map { grid-template-columns: minmax(0, 1fr) 300px; } }
 .mj-map-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.mj-map-main > .hint { color: var(--bg-muted); }
+.mj-map-main > .hint { color: var(--on-muted); }
 .mj-map-bar { gap: 8px; }
 .mj-map-hint { align-items: center; }
 .mj-map-stage { display: flex; justify-content: center; }

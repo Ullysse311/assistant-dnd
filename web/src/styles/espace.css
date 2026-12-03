@@ -7,9 +7,9 @@
 .esp-nav .chip .ic { width: 1.1rem; height: 1.1rem; }
 .chip.esp-sm { min-height: 40px; padding: 0 12px; font-size: .88rem; }
 .chip.esp-sm .ic { width: 1.05rem; height: 1.05rem; }
-.chip.esp-dashed { border-style: dashed; background: transparent; color: var(--muted); }
+.chip.esp-dashed { border-style: dashed; background: transparent; color: var(--on-muted); }
 .esp-conc .ic:last-child:not(:first-child), .esp-cond .ic { width: 1rem; height: 1rem; opacity: .85; }
-.esp-h2 { font-size: 1.15rem; margin: 6px 0 8px; color: var(--bg-ink); }
+.esp-h2 { font-size: 1.15rem; margin: 6px 0 8px; color: var(--on-ink); }
 .esp-search { max-width: 100%; }
 .esp-num { width: 5.5rem !important; flex: none; }
 .esp-date { width: auto !important; flex: 0 1 11rem; }
@@ -41,7 +41,7 @@
 .card.empty > p:first-child .ic, .esp-wempty .ic { color: var(--brand); }
 
 /* puce de visibilité (Privé / Au MJ / Groupe / Choisis…) */
-.esp-vis { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: .85rem; cursor: pointer; white-space: nowrap; flex: none; touch-action: manipulation; }
+.esp-vis { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: .85rem; line-height: 1.2; cursor: pointer; flex: none; max-width: 100%; touch-action: manipulation; }
 .esp-vis .ic { width: 1rem; height: 1rem; }
 .esp-vis:hover { background: var(--surface2); }
 .esp-vis-private { border-style: dashed; color: var(--muted); }
@@ -71,7 +71,7 @@
 .esp-cmd input:focus-visible { outline: none; }
 .esp-cmd:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
 .esp-cmd-i { color: var(--brand); display: inline-flex; }
-.esp-cmd-hint { margin: -6px 2px 0; color: var(--bg-muted); }
+.esp-cmd-hint { margin: -6px 2px 0; color: var(--on-muted); }
 .esp-help { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
 .esp-help > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 @media (min-width: 720px) { .esp-help > div { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 12px; } }
@@ -134,7 +134,7 @@ dialog.sheet.esp-full { max-height: 100dvh; }
 .portrait.esp-plg { width: 64px; height: 64px; font-size: 1.45rem; }
 img.esp-portrait { object-fit: cover; padding: 0; }
 .esp-portrait-b { border: 0; background: none; padding: 0; cursor: pointer; border-radius: var(--portrait-radius); flex: none; }
-.esp-epitaph { font-style: italic; color: var(--bg-muted); }
+.esp-epitaph { font-style: italic; color: var(--on-muted); }
 .esp-switch { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px 2px 6px; }
 .esp-switch .chip { flex: none; text-decoration: none; min-height: 40px; font-size: .9rem; max-width: 70vw; }
 .esp-switch .chip span { overflow: hidden; text-overflow: ellipsis; }
@@ -231,8 +231,8 @@ img.esp-portrait { object-fit: cover; padding: 0; }
 .esp-composer { display: flex; flex-direction: column; gap: 8px; position: relative; padding: 10px; }
 .esp-compose-row { display: flex; gap: 6px; align-items: center; }
 .esp-compose-row input { flex: 1 1 auto; min-width: 0; min-height: 48px; font-size: 1.02rem; }
-.esp-compose-row .btn span { display: none; }
-@media (min-width: 560px) { .esp-compose-row .btn span { display: inline; } }
+/* sur téléphone, « Noter » n'affiche que son icône ; le libellé reste lu par les lecteurs d'écran (mêmes règles que .sr) */
+@media (max-width: 559px) { .esp-compose-row .btn span { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .esp-mic.on { background: var(--bad); color: var(--on-solid); border-color: var(--bad); animation: pulse 1.2s infinite; }
 .esp-sugg { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px; }
 .esp-sugg-b { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 0 10px; border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
@@ -313,7 +313,7 @@ img.esp-portrait { object-fit: cover; padding: 0; }
 .esp-colicon.lg .ic { width: 2rem; height: 2rem; }
 .esp-colhead h1 { overflow-wrap: anywhere; }
 .esp-colhead p { margin: 4px 0 0; }
-.esp-coldesc { color: var(--bg-ink); }
+.esp-coldesc { color: var(--on-ink); }
 .esp-coltools { gap: 6px; }
 .esp-coltools input { flex: 1 1 12rem; }
 .esp-coltools select { width: auto; flex: 0 1 12rem; min-width: 0; }
@@ -406,7 +406,7 @@ img.esp-portrait { object-fit: cover; padding: 0; }
 
 /* ---- équipe « liens » : barre de commande (aperçu, aide hors de l'anneau de focus), suggestions ---- */
 .esp-cmd-hint { margin: 10px 2px 0; }
-.esp-cmd-prev { margin: 10px 2px 0; min-height: 1.4em; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9rem; color: var(--ink); overflow-wrap: anywhere; }
+.esp-cmd-prev { margin: 10px 2px 0; min-height: 1.4em; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9rem; color: var(--on-ink); overflow-wrap: anywhere; }
 .esp-cmd-prev:empty { min-height: 0; margin: 0; }
 .esp-cmd-prev.warn { color: var(--ink); background: var(--warn-soft); border-radius: calc(var(--radius) - 2px); padding: 2px 6px; }
 .esp-cmdsheet .sheet-b > .hint { margin-top: 12px; }
@@ -417,4 +417,4 @@ img.esp-portrait { object-fit: cover; padding: 0; }
 .tb-sneakrow { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
 .tb-sneakrow .chip { min-height: 44px; white-space: normal; text-align: left; }
 /* puce « Nouveau personnage » posée sur le fond de page (thèmes à fond sombre et cartes claires) */
-.esp-switch .chip.esp-dashed { color: var(--bg-ink); border-color: color-mix(in srgb, var(--bg-ink) 55%, transparent); }
+.esp-switch .chip.esp-dashed { color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 55%, transparent); }

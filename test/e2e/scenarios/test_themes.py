@@ -10,6 +10,7 @@ UI = 3.0
 PAIRS = [
     ('--ink', '--surface', TEXT), ('--ink', '--surface2', TEXT), ('--muted', '--surface', TEXT), ('--muted', '--surface2', TEXT),
     ('--bg-ink', '--bg', TEXT), ('--bg-muted', '--bg', TEXT), ('--bg-ink', 'tex:--texture', UI),
+    ('--bg-brand', '--bg', TEXT), ('--bg-bad', '--bg', TEXT),
     ('--brand-ink', '--brand', TEXT), ('--brand', '--surface', TEXT), ('--brand', '--surface2', UI),
     ('--chip-ink', '--chip', TEXT), ('--header-ink', 'grad:--header-bg', TEXT),
     ('--tab-ink', '--tab-bg', TEXT), ('--tab-on', '--tab-bg', TEXT), ('--nav-ink', '--nav-bg', TEXT), ('--brand-ink', '--brand', TEXT),

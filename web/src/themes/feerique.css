@@ -25,3 +25,5 @@
   --focus: #cdbcff; --chrome: #141d42;
 }
 .theme-feerique .emblem { box-shadow: 0 0 0 2px var(--header-ink), 0 0 16px rgba(205,188,255,.35); }
+/* surlignage des résultats : l'accent clair à 38 % donnait un fond moyen (4,3:1 avec l'encre claire) ; 28 % garde ≥ 4,5:1 */
+.theme-feerique mark { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }

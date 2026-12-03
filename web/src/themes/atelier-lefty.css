@@ -8,6 +8,7 @@
   --surface: #f4e7cf; --surface2: #ead8b8;
   --ink: #2a1a0e; --muted: #5a412d; --line: #c9a679;
   --bg-ink: #f4e7cf; --bg-muted: #e2cdaa;
+  --bg-brand: #f7c77f; --bg-bad: #ffc2b5; /* liens et danger posés sur le cuir */
   --brand: #7a3412; --brand-ink: #fff5e8; --accent: #f2b45a;
   --good: #2f6a39; --ok: #2f6a39; --warn: #6f4700; --bad: #9e2318; --on-solid: #ffffff;
   --chip: #ecdcbc; --chip-ink: #3a2414;

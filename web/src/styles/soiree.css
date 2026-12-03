@@ -25,11 +25,11 @@
 .so-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46dvh; overflow: auto; margin: 10px 0; padding: 12px; border-radius: var(--radius);
   background: var(--surface2); color: var(--ink); border: 1px solid var(--line); font-size: .9rem; line-height: 1.45; }
 .so-h3 { display: flex; align-items: center; gap: 6px; font-size: 1rem; margin: 6px 0 4px; }
-.so-h3 .ic { color: var(--brand); }
+.so-h3 .ic { color: var(--on-brand); }
 .so-select { width: auto; min-width: 9rem; max-width: 100%; min-height: 44px; }
 
 /* ------------------------------------------------------------ session en cours */
-.so-livepill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+.so-livepill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.6s 3; }
 .so-present { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .so-present .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .so-present .ic { width: 1rem; height: 1rem; }
@@ -79,7 +79,7 @@
 
 /* ------------------------------------------------------------ combat */
 .so-yourturn { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: var(--radius);
-  background: var(--brand); color: var(--brand-ink); box-shadow: var(--shadow), 0 0 0 4px color-mix(in srgb, var(--brand) 35%, transparent); animation: so-glow 1.6s ease-in-out infinite; }
+  background: var(--brand); color: var(--brand-ink); box-shadow: var(--shadow), 0 0 0 4px color-mix(in srgb, var(--brand) 35%, transparent); animation: so-glow 1.6s ease-in-out 3; }
 .so-yourturn > div { display: flex; flex-direction: column; }
 .so-yourturn b { font-family: var(--font-title); font-weight: var(--title-weight); font-size: 1.7rem; line-height: 1.1; }
 .so-yourturn .btn { background: var(--surface); color: var(--ink); border-color: var(--surface); }
@@ -228,7 +228,8 @@
 .tb-hpn { font-family: var(--font-title); font-size: 2.5rem; line-height: 1; }
 .tb-hpm { color: var(--muted); font-weight: 700; }
 .tb-ac { margin-left: auto; }
-.tb-hpbtns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); gap: 8px; }
+/* trois boutons côte à côte ; avec le texte agrandi, deux puis un par ligne (largeur minimale en rem) au lieu de couper les mots */
+.tb-hpbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: 8px; }
 .tb-hpbtns .btn { padding-inline: 8px; }
 .tb-dmg { background: var(--chip); color: var(--chip-ink); border-color: transparent; }
 .tb-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -239,17 +240,30 @@
 .tb-atklist > li { flex-wrap: wrap; gap: 8px; }
 .tb-atk-n { display: flex; flex-direction: column; min-width: 0; flex: 1 1 120px; }
 .tb-hit, .tb-wdmg { min-height: 48px; min-width: 64px; }
-.tb-wdmg.tb-next { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+/* « lance les dégâts maintenant » : un repère qui ne ressemble pas au focus clavier (pas d'anneau) — barre claire en bas du bouton
+   et pastille en coin ; l'anneau de focus reste réservé au focus réel */
+.tb-wdmg.tb-next { position: relative; box-shadow: inset 0 -5px 0 var(--brand-ink); }
+.tb-wdmg.tb-next::after { content: ""; position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border-radius: 50%; background: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand); pointer-events: none; }
 .tb-sneak { min-height: 48px; align-self: flex-start; white-space: normal; text-align: left; }
 .tb-rollzone:empty { display: none; }
 .tb-cunning { margin: 0; }
 .tb-cmd .hint { margin: 0; }
 .tb-death .row { margin-top: 6px; }
-/* boutons « fantômes » posés sur le fond de page : un fond de carte pour rester lisibles dans tous les thèmes */
-.so-endrow .btn.ghost, .so-endbar .btn.ghost { background: var(--surface); }
+/* boutons « fantômes » posés sur le fond de page : un fond de carte pour rester lisibles dans tous les thèmes (donc l'encre des cartes) */
+.so-endrow .btn.ghost, .so-endbar .btn.ghost { background: var(--surface); color: var(--ink); }
 .so-fi-x { margin-top: 6px; }
 .so-lootbtn { min-height: 40px; }
 .tb-wdeck { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 6px 10px; border-radius: var(--radius); background: var(--brand-soft); color: var(--ink); }
 .tb-wdeck .ic { color: var(--brand); }
 /* barre de commande dans la carte « Mon personnage » : cibles tactiles ≥ 44 px */
 .tb-cmd .esp-cmd .btn, .tb-cmd .esp-cmd .iconbtn { min-height: 44px; min-width: 44px; }
+
+/* ------------------------------------------------------------ cibles tactiles sur téléphone (≥ 44 × 44 px) */
+@media (max-width: 899px), (pointer: coarse) {
+  /* meneur : puce de PV d'un combattant, « Gérer », « Cacher aux joueurs », puces de monstres, « Ajouter un personnage », « Créature perso » */
+  .so-hpbtn, .so-mchip, .view-combat .btn.sm { min-height: 44px; }
+  .so-cb-a .iconbtn.sm { width: 44px; height: 44px; }
+  /* joueur : « Tous les états » ; Ce soir : visibilité de la saisie du fil et « Je pars » */
+  .seg.so-vis span { min-height: 44px; }
+  .view-session .btn.sm { min-height: 44px; }
+}

@@ -7,7 +7,7 @@
   --surface: #2a2725; --surface2: #35302d;
   --ink: #f3ebe1; --muted: #c9baa8; --line: #4d4540;
   --bg-ink: #f3ebe1; --bg-muted: #c9baa8;
-  --brand: #e8742a; --brand-ink: #1b0f07; --accent: #ffb066;
+  --brand: #f08238; --brand-ink: #1b0f07; --accent: #ffb066; /* braise un peu plus claire : texte orange ≥ 4,5:1 aussi sur --surface2 */
   --good: #9cc777; --ok: #9cc777; --warn: #f0b54a; --bad: #ff8a7a; --on-solid: #1b0f07;
   --chip: #3b3531; --chip-ink: #f3ebe1;
   --font-title: "Metamorphous", "Cinzel", Georgia, serif; --title-weight: 400;
