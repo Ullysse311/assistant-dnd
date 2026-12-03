@@ -31,6 +31,8 @@ const TEXT = {
     expedition: (p) => ({ title: p.reminder ? REMIND.fr(p) : 'Expédition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'Bonus du MJ retiré' : 'Bonus accordé par le MJ', body: [p.name, p.title].filter(Boolean).join(' — ') }),
+    init_call: (p) => ({ title: 'Lancez l’initiative !', body: p.name ? `${p.name} : saisis ton dé ou lance` : '' }),
+    pause: (p) => ({ title: p.action === 'resumed' ? 'Reprise de la soirée' : 'Pause', body: p.title || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -42,6 +44,8 @@ const TEXT = {
     expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'GM bonus removed' : 'Bonus granted by the GM', body: [p.name, p.title].filter(Boolean).join(' — ') }),
+    init_call: (p) => ({ title: 'Roll initiative!', body: p.name ? `${p.name}: enter your die or roll` : '' }),
+    pause: (p) => ({ title: p.action === 'resumed' ? 'Back to the game' : 'Break', body: p.title || '' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
@@ -71,9 +75,21 @@ function gmAnswerText(ctx, entryId) {
   } catch { return ''; }
 }
 
+/** Avis urgents pendant le jeu (2.0) : les autres attendent la pause pour le push (ils restent dans la cloche). */
+export const URGENT = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_call', 'pause'];
+/** Le destinataire est-il présent à une soirée en cours, hors pause ? (les avis non urgents ne le dérangent pas) */
+export function inPlay(ctx, userId, campaignId) {
+  if (!campaignId) return false;
+  try {
+    const rows = ctx.db.prepare("SELECT data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live'").all(campaignId);
+    return rows.some((r) => { const d = parseJson(r.data); return (d.present || []).includes(userId) && !d.pause; });
+  } catch { return false; }
+}
+
 /** Notifie un utilisateur. store=false : seulement temps réel + push (ex. « c'est ton tour »). */
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
   const id = newId();
+  if (push && !URGENT.includes(kind) && inPlay(ctx, userId, campaignId)) push = false; // retenu jusqu'à la pause
   const t = now();
   if (kind === 'gm_answer' && payload?.entryId && !payload.answer) {
     const answer = gmAnswerText(ctx, payload.entryId);

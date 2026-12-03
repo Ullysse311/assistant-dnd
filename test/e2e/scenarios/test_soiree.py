@@ -573,6 +573,9 @@ def t_widgets_themes(b):
         {'id': 'w4', 'type': 'synergies', 'size': 'm'}, {'id': 'w5', 'type': 'des', 'size': 'm'}, {'id': 'w6', 'type': 'voyage', 'size': 's'}, {'id': 'w7', 'type': 'calendrier', 'size': 's'}]}]}
     pJ.evaluate("(d) => window.__GDG.prefs.setCampaignPrefs(location.hash.split('/')[2], { dashboard: d })", layout)
     view(pJ, 'dashboard')
+    # 2.0 (chantier F) : julien est présent à la soirée, « Ce soir » ouvre le mode Soirée ; le tableau de bord à un toucher
+    if pJ.locator('[data-a="sv-mode"][data-to="dash"]').count():
+        pJ.click('[data-a="sv-mode"][data-to="dash"]'); settle(pJ, 600)
     pJ.wait_for_selector('.wd[data-w-type="initiative"] .so-worder', timeout=8000)
     for wt in ('session', 'initiative', 'groupe', 'synergies', 'des', 'voyage', 'calendrier'):
         assert pJ.locator(f'.wd[data-w-type="{wt}"]').count() == 1, wt

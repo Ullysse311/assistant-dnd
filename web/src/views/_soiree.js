@@ -19,7 +19,7 @@ import { play } from '../core/sound.js';
 import { userPrefs } from '../core/prefs.js';
 import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
-import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES } from './_soiree-logic.js';
+import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES, isUrgent, pauseOf, inPlay } from './_soiree-logic.js';
 import { act } from './_espace.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
@@ -34,6 +34,8 @@ Object.assign(P, {
 });
 
 export { VIS, HP_STATES };
+/** Points d'accroche posés par _soiree-tour.js (évite un import circulaire) : turnStart(ctx, combat, cur) au début de mon tour. */
+export const soirHooks = { turnStart: null };
 const cpath = (cid, p = '') => `/api/campaigns/${cid}${p}`;
 
 // ------------------------------------------------------------ temps réel
@@ -105,6 +107,23 @@ api.events.on((evt) => {
     store.invalidate(cpath(evt.cid, '/combat'));
   }
   if (n && (n.kind === 'revealed' || n.kind === 'gm_answer')) gmGestureToast(evt.cid, n);
+  // 2.0 (chantier F) : gestes du MJ vers les téléphones
+  if (n?.kind === 'init_call') {
+    store.invalidate(cpath(evt.cid, '/combat'));
+    play('ok'); buzz([120, 60, 120, 60, 120]);
+    announce(t('soir.init.banner'), { urgent: true });
+  }
+  if (n?.kind === 'pause') {
+    store.invalidate(cpath(evt.cid, '/sessions'));
+    store.invalidate('/api/notifications');
+    const paused = n.payload?.action !== 'resumed';
+    play(paused ? 'ok' : 'tap'); buzz(paused ? [200] : [80, 40, 80]);
+    if (paused) setTimeout(() => {
+      const held = heldCount(evt.cid);
+      toast(held ? t('soir.pause.toastHeld', { n: held }) : t('soir.pause.toast'), { type: 'ok', ms: 10000, action: held ? { label: t('soir.pause.see'), run: () => document.querySelector('#top [data-a="so-notif-open"]')?.click() } : undefined });
+    }, 400);
+    else toast(t('soir.pause.resumedToast'), { type: 'ok' });
+  }
 });
 
 // ------------------------------------------------------------ données partagées
@@ -359,10 +378,23 @@ export const notifKey = (cid) => `/api/notifications?${cid ? `campaign=${encodeU
  * Bouton cloche avec le nombre de notifications non lues (à poser dans l'en-tête de la coquille, ou d'un écran).
  * Les actions so-notif-* sont globales : le bouton marche partout. o : { cls } classes du bouton.
  */
+/** Suis-je « en jeu » (présent à la soirée en cours, hors pause) dans cette campagne ? Les avis non urgents attendent. */
+function playing(ctx) {
+  if (!ctx?.cid || !ctx.me) return false;
+  const live = pickLive(store.get(cpath(ctx.cid, '/sessions/live'))?.items);
+  return inPlay(live, ctx.me.id);
+}
+/** Notifications non lues retenues (non urgentes) dans le cache de la cloche. */
+function heldCount(cid) {
+  return (store.get(notifKey(cid))?.items || []).filter((x) => !x.readAt && !isUrgent(x)).length;
+}
 export function notificationsButton(ctx, { cls = 'iconbtn' } = {}) {
   if (!ctx.me) return '';
   const q = ctx.use(notifKey(ctx.cid));
-  const n = Number(q.data?.unread) || 0;
+  if (ctx.cid) ctx.use(ctx.path('/sessions/live'));
+  // pendant le jeu, la pastille ne compte que l'urgent ; le reste attend la pause (chantier F, mode Soirée)
+  const held = playing(ctx) ? (q.data?.items || []).filter((x) => !x.readAt && !isUrgent(x)).length : 0;
+  const n = Math.max(0, (Number(q.data?.unread) || 0) - held);
   const label = n ? t('soiree.notif.unread', { n }) : t('soiree.notif.title');
   return `<button type="button" class="${esc(cls)} so-bell" data-a="so-notif-open" aria-label="${esc(label)}" title="${esc(label)}" data-key="so-bell">${icon('bell')}${n ? `<span class="so-badge" aria-hidden="true">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
 }
@@ -372,6 +404,17 @@ function notifListHtml(cid) {
   const items = d?.items || [];
   if (!d) return skel(3);
   if (!items.length) return `<div class="empty"><p>${th('soiree.notif.none')}</p></div>`;
+  const me = app.me;
+  const live = cid ? pickLive(store.get(cpath(cid, '/sessions/live'))?.items) : null;
+  // en jeu : l'urgent d'abord, le reste replié (« retenues jusqu'à la pause »)
+  if (me && inPlay(live, me.id)) {
+    const held = items.filter((n) => !n.readAt && !isUrgent(n));
+    const rest = items.filter((n) => !held.includes(n));
+    if (held.length) return `${rest.length ? notifUl(rest) : ''}<details class="sv-held" data-key="held"><summary>${th('soir.notif.held', { n: held.length })}</summary>${notifUl(held)}</details>`;
+  }
+  return notifUl(items);
+}
+function notifUl(items) {
   return `<ul class="list so-notifs">${items.map((n) => {
     const x = notifText(n, t);
     return `<li data-key="${esc(n.id)}" class="${n.readAt ? '' : 'so-unread'}"><button type="button" class="so-notif" data-a="so-notif-go" data-id="${esc(n.id)}">
@@ -433,6 +476,42 @@ export function charOfCombatant(ctx, c) {
  */
 export function turnBanner(ctx) {
   if (isGuest(ctx)) return '';
+  return pauseBanner(ctx) || initCallBanner(ctx) + combatBanner(ctx);
+}
+/** « Pause » (geste du MJ) : bandeau pour les présents et le MJ, avec les notifications retenues ; « Reprise » pour le MJ. */
+function pauseBanner(ctx) {
+  const live = useLive(ctx).session;
+  const p = pauseOf(live);
+  if (!p || !(isGm(ctx) || (live.data?.present || []).includes(ctx.me?.id))) return '';
+  const q = ctx.use(notifKey(ctx.cid));
+  const held = (q.data?.items || []).filter((x) => !x.readAt && !isUrgent(x)).length;
+  return `<section class="tb-turn sv-pausebar" data-key="sv-pause" aria-labelledby="sv-pause-t">
+    <div class="tb-txt">${icon('clock')}<b id="sv-pause-t">${th('soir.pause.banner')}</b><span>${th('soir.pause.since', { t: fmtTime(p.at) })}</span></div>
+    <div class="tb-acts">${held ? `<button type="button" class="btn tb-btn" data-a="so-notif-open">${icon('bell')}<span>${th('soir.pause.held', { n: held })}</span></button>` : ''}
+      ${isGm(ctx) ? `<button type="button" class="btn tb-btn tb-main" data-a="sv-pause" data-on="0">${icon('flame')}<span>${th('soir.gm.resume')}</span></button>` : ''}</div></section>`;
+}
+const fmtTime = (iso) => { try { return new Intl.DateTimeFormat(document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } };
+const dismissedCalls = new Set();
+registerGlobalActions({ 'sv-init-later': (el) => { dismissedCalls.add(el.dataset.k); app.render(); } });
+/**
+ * « Lancez l'initiative ! » (geste du MJ) : tant que mon personnage actif n'est pas dans l'ordre, un bandeau propose
+ * de lancer (ou « J'ai lancé : __ » avec les dés physiques) ; il disparaît à l'inscription ou sur « Plus tard ».
+ */
+function initCallBanner(ctx) {
+  const { combat } = useCombat(ctx);
+  if (!combat?.initCall || combat.status !== 'active' || isGm(ctx)) return '';
+  const k = `${combat.id}:${combat.initCall.n}`;
+  if (dismissedCalls.has(k)) return '';
+  const inIds = new Set(combat.order.map((c) => c.characterId).filter(Boolean));
+  const mine = myChars(ctx).filter((c) => c.sheet);
+  const pick = mine.find((c) => c.id === ctx.character?.id) || mine[0];
+  if (!pick || inIds.has(pick.id)) return '';
+  return `<section class="tb-turn sv-initbar" data-key="sv-init" aria-labelledby="sv-init-t">
+    <div class="tb-txt">${icon('d20')}<b id="sv-init-t">${th('soir.init.banner')}</b><span>${th('soir.init.sub', { name: pick.name })}</span></div>
+    <div class="tb-acts"><button type="button" class="btn tb-btn tb-main" data-a="sv-init-roll" data-char="${esc(pick.id)}">${icon('d20')}<span>${th(userPrefs()?.dice === 'physical' ? 'soir.init.rolled' : 'soir.init.roll')}</span></button>
+      <button type="button" class="btn tb-btn" data-a="sv-init-later" data-k="${esc(k)}">${th('soir.init.later')}</button></div></section>`;
+}
+function combatBanner(ctx) {
   const { combat } = useCombat(ctx);
   if (!combat || combat.status !== 'active') return '';
   const me = ctx.me?.id;
@@ -442,6 +521,8 @@ export function turnBanner(ctx) {
   if (cur && cur.ownerId === me) {
     const key = turnKey(combat.id, combat.round, cur.name);
     if (key !== lastAlert) setTimeout(() => yourTurnAlert({ key, name: cur.name, round: combat.round }), 0);
+    // début de mon tour (chantier F) : la réaction revient, les effets avancent (une fois par tour, voir _soiree-tour.js)
+    if (soirHooks.turnStart) setTimeout(() => soirHooks.turnStart(ctx, combat, cur), 0);
     const hasSheet = !!charOfCombatant(ctx, cur);
     return `<section class="tb-turn tb-now" data-key="tb-now" aria-labelledby="tb-now-t">
       <div class="tb-txt">${icon('hourglassTurn')}<b id="tb-now-t">${th('soiree.turn.banner')}</b><span>${th('soiree.turn.bannerSub', { name: cur.name, round: combat.round })}</span></div>

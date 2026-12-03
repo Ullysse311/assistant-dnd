@@ -12,6 +12,8 @@ import { has } from '../core/i18n.js';
 import { undo } from '../core/undo.js';
 import { closeAllSheets } from '../core/dom.js';
 import { flushPrefs } from '../core/prefs.js';
+import { useMoment, momentHtml, soireeModeHtml, holdWake } from './_soiree-mode.js';
+import { postFeed } from './session.js';
 
 let dragReady = false;
 const current = (ctx) => normalize(ctx.cprefs?.dashboard);
@@ -94,6 +96,10 @@ export default {
     const { th, esc, icon } = ctx;
     if (!ctx.cprefs) return `<div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div>`;
     if (ctx.role === 'guest') return guestHome(ctx);
+    // 2.0 (chantier F) : accueil selon le moment ; pendant une session, le mode Soirée (le tableau de bord à un toucher)
+    const m = useMoment(ctx);
+    if (m.mode && !ctx.ui.editing) return soireeModeHtml(ctx, m.live);
+    holdWake(false);
     const d = current(ctx);
     // première arrivée du MJ : son écran, pas « Compose ton tableau de bord » (le modèle « MJ » l'attend ici)
     if (!d && ctx.role === 'gm' && !ctx.cprefs.gmLanded && views.has('ecran-mj')) {
@@ -104,8 +110,9 @@ export default {
     const editing = !!ctx.ui.editing;
     const name = ctx.character?.name || ctx.campaign?.name || '';
     const greet = greeting(ctx);
+    const back = m.moment === 'live' && m.here && ctx.role !== 'gm' ? `<button type="button" class="btn primary" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>` : '';
     const head = `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}</div>
-      ${d ? `<button type="button" class="btn ${editing ? 'primary' : ''}" data-a="dash-edit" aria-pressed="${editing}">${icon(editing ? 'check' : 'edit')}<span>${th(editing ? 'dash.done' : 'dash.edit')}</span></button>` : ''}</header>`;
+      <div class="row">${back}${d ? `<button type="button" class="btn ${editing ? 'primary' : ''}" data-a="dash-edit" aria-pressed="${editing}">${icon(editing ? 'check' : 'edit')}<span>${th(editing ? 'dash.done' : 'dash.edit')}</span></button>` : ''}</div></header>${editing ? '' : momentHtml(ctx, m)}`;
 
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>
@@ -208,6 +215,13 @@ export default {
       save(ctx, removePage(d, p.id), ctx.t('dash.undo.page'));
     },
   },
+
+  forms: {
+    // mode Soirée : une ligne au fil commun (publiée au groupe, confirmation commune la première fois)
+    'sv-feed': (form, ctx, values) => postFeed(ctx, form, values),
+  },
+
+  onLeave() { holdWake(false); },
 
   /** Clavier sur la poignée : flèches, Début, Fin. */
   keys: {

@@ -62,7 +62,7 @@ const EXACT = {
   'Trop de combattants.': 'Too many combatants.', 'Tu fais déjà partie de cette campagne.': 'You are already in this campaign.',
   'Tu ne peux inscrire que ton personnage.': 'You can only add your own character.', 'Tu peux lire cet élément, mais pas le modifier.': 'You can read this item but not edit it.',
   'Type inconnu.': 'Unknown type.', 'Un combat est déjà en cours.': 'Combat is already underway.', 'Un invité ne lance pas de combat.': 'Guests cannot start a combat.',
-  'Un invité ne lance pas de session.': 'Guests cannot start a session.', 'Un invité ne modifie pas la session.': 'Guests cannot change the session.',
+  'Un invité ne lance pas de session.': 'Guests cannot start a session.', 'Seul le MJ met la soirée en pause.': 'Only the GM can call a break.', 'Un invité ne modifie pas la session.': 'Guests cannot change the session.',
   'Un invité ne modifie pas le combat.': 'Guests cannot change the combat.', 'Un invité ne peut pas commenter.': 'Guests cannot comment.', 'Un invité ne peut pas voter.': 'Guests cannot vote.',
   'Un invité ne peut rien créer.': 'Guests cannot create anything.', 'Un invité ne peut utiliser que les questions.': 'Guests can only ask questions.',
   'Un invité ne publie pas sur Slack.': 'Guests cannot post to Slack.', 'Un élément ne peut pas être son propre parent.': 'An item cannot be its own parent.',

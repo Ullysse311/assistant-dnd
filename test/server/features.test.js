@@ -517,7 +517,7 @@ test('table : bilan de la soirée (combats, monstres vaincus, dégâts subis vis
   const asJ = (await julien.get(`${B()}/sessions/${s.id}/digest`)).body;
   const m = asJ.combats.find((x) => x.id === c.id);
   assert.ok(m, JSON.stringify(asJ));
-  assert.deepEqual(m.defeated, [{ name: 'Gobelin', n: 1 }], 'le loup caché ne fuit pas');
+  assert.deepEqual(m.defeated, [{ name: 'Gobelin', n: 1, of: 2 }], 'le loup caché ne fuit pas (QA B-17 : « 1 sur 2 », le loup caché n’est pas compté)');
   assert.equal(m.dealt, 0, 'les PV des monstres cachés aux joueurs : dégâts infligés invisibles');
   assert.deepEqual(asJ.damage.map((x) => [x.name, x.taken]), [['Tobin', 6]], 'dégâts subis (annulation déduite)');
   assert.equal(asJ.loot[0].title, '40 po et une clé');

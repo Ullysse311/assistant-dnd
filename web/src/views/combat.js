@@ -4,20 +4,20 @@
    Meneur (MJ ou lanceur) : monstres du SRD (PV et CA pré-remplis, réservés au meneur), groupes « Gobelin ×4 »,
    cachés / révélés, dégâts rapides, états, suivant / précédent, fin. Conflits 409 : rechargement et reprise silencieux. */
 import * as S from './_soiree.js';
-import { groupCombatants, logEntry, currentTurn, monsterInitMod, monsterName, encounterCombatants, myCombatant, bonusActionFeatures } from './_soiree-logic.js';
+import { groupCombatants, logEntry, currentTurn, monsterInitMod, monsterName, encounterCombatants, myCombatant } from './_soiree-logic.js';
 import { CONDITIONS, knownTerm } from '../../../shared/i18n-terms.js';
 import { derive } from '../../../shared/rules/character.js';
-import { roll } from '../../../shared/rules/dice.js';
 import { rand } from '../core/util.js';
 import { openHpPad } from '../core/hppad.js';
+import * as E from './_espace.js';
 import { act, rollDice, rollHtml, commandBar } from './_espace.js';
-import { sneakDice, critExpr, d20Mods } from './_espace-logic.js';
+import { sneakDice, critExpr } from './_espace-logic.js';
+import { myTurnHtml, effectsHtml, attackOptionsHtml, savageDamage, bilanPromptHtml, openGmBilan, rollInitiative, joinCombat, freshChar } from './_soiree-tour.js';
+import { physicalDice } from './_soiree-des.js';
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
 const COMMON_CONDS = ['prone', 'poisoned', 'frightened', 'grappled', 'restrained', 'invisible', 'blinded'];
-const SRD_KEY = 'srd:classes';
-const loadSrd = () => fetch('/data/srd-classes.json', { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
 const crText = (cr) => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[cr] || String(cr));
 const fmtMod = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -25,7 +25,6 @@ const fmtMod = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 function myInitMod(ctx, char) {
   try { if (!char?.sheet) return 0; const d = derive(char.sheet); return d.init - d.d20malus; } catch (e) { return 0; } // épuisement : −2 × niveau (SRD p. 181)
 }
-function luckOf(char) { try { return !!(char?.sheet && derive(char.sheet).luck); } catch (e) { return false; } }
 
 // ------------------------------------------------------------ lignes de l'ordre d'initiative
 function hpHtml(ctx, c, lead) {
@@ -104,7 +103,7 @@ function joinHtml(ctx, combat) {
     <div class="card-h"><h2 id="so-join-h">${icon('user')}<span>${th('soiree.combat.join', { name: pick.name })}</span></h2></div>
     ${mine.length > 1 ? `<label class="sr" for="cb-joinchar">${th('soiree.session.withChar')}</label><select id="cb-joinchar" data-a="cb-joinchar">${mine.map((c) => `<option value="${esc(c.id)}"${c.id === pick.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
     <div class="so-joinrow">
-      <button type="button" class="btn primary lg" data-a="cb-roll-join" data-char="${esc(pick.id)}">${icon('d20')}<span>${th('soiree.combat.rollJoin', { expr: `1d20${fmtMod(mod)}` })}</span></button>
+      <button type="button" class="btn primary lg" data-a="cb-roll-join" data-char="${esc(pick.id)}">${icon('d20')}<span>${physicalDice(ctx) ? th('soir.init.rolledExpr', { expr: `1d20${fmtMod(mod)}` }) : th('soiree.combat.rollJoin', { expr: `1d20${fmtMod(mod)}` })}</span></button>
       <form class="row nowrap so-initform" data-form="cb-join"><label class="sr" for="cb-init-in">${th('soiree.combat.myInit')}</label>
         <input id="cb-init-in" name="init" type="number" inputmode="numeric" min="-20" max="60" placeholder="${th('soiree.combat.myInit')}" data-keep="1">
         <input type="hidden" name="characterId" value="${esc(pick.id)}">
@@ -210,27 +209,22 @@ function meCard(ctx, combat) {
   const sa = sneakDice(d);
   const sneakOn = !!ctx.ui.sneak;
   const wname = (w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn);
-  const roll = ctx.ui.tbRoll && ctx.ui.tbRoll.cid === char.id ? rollHtml(ctx, ctx.ui.tbRoll, { key: 'tb-roll' }) : '';
+  // dés physiques : un 1 saisi avec la Chance halfeline n'est pas relancé d'office, la relance est proposée (bouton)
+  const luckBtn = ctx.ui.tbRoll?.cid === char.id && (ctx.ui.tbRoll.offers || []).includes('luck-reroll') && ctx.ui.tbReq ? `<button type="button" class="btn sm primary sv-luck" data-a="sv-luck" data-char="${cid}">${icon('star')}<span>${th('soir.dice.luck', { luck: ctx.termText('Luck', 'Chance') })}</span></button>` : '';
+  const roll = ctx.ui.tbRoll && ctx.ui.tbRoll.cid === char.id ? rollHtml(ctx, ctx.ui.tbRoll, { key: 'tb-roll' }) + luckBtn : '';
   const atks = d.attacks.length ? `<div class="tb-sec" data-key="tb-atks"><h3 class="so-h3">${icon('sword')}${th('table.me.attacks')}</h3>
       ${sa ? `<button type="button" class="chip tb-sneak${sneakOn ? ' on' : ''}" aria-pressed="${sneakOn}" data-a="cb-sneak">${icon('target')}<span>${ctx.term('Sneak Attack', 'Attaque sournoise')} ${esc(sa)}</span></button>` : ''}
-      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range, w.mastery ? ((k) => (k ? ctx.termText(k.en, k.fr) : w.mastery))(knownTerm(w.mastery)) : ''].filter(Boolean).join(' · '))}</small></span>
+      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range, w.mastery ? ((k) => (k ? ctx.termText(k.en, k.fr) : w.mastery))(knownTerm(w.mastery)) : ''].filter(Boolean).join(' · '))}</small>${attackOptionsHtml(ctx, char, d, w, i)}</span>
         <span class="row nowrap"><button type="button" class="btn tb-hit" data-a="cb-atk" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollHit', { name: wname(w), bonus: signA(w.hit - d.d20malus) })}">${icon('target')}<span>${esc(signA(w.hit - d.d20malus))}</span></button>
         <button type="button" class="btn primary tb-wdmg${ctx.ui.tbHit === `${char.id}:${i}` ? ' tb-next' : ''}" data-a="cb-dmg" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollDmg', { name: wname(w), dmg: w.dmg })}${ctx.ui.tbHit === `${char.id}:${i}` ? ` · ${th('table.me.dmgNow')}` : ''}">${icon('sword')}<span>${esc(w.dmg)}${sneakOn && sa ? ` + ${esc(sa)}` : ''}</span></button></span></li>`).join('')}</ul>
       <div data-key="tb-rollzone" class="tb-rollzone">${roll}</div></div>` : '';
-  // rappel des actions bonus de classe (données SRD), au toucher : la règle complète
-  const q = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 });
-  const feats = q.data ? bonusActionFeatures(q.data, d.classes) : [];
-  const bonus = feats.length ? `<div class="tb-sec" data-key="tb-bonus"><h3 class="so-h3">${icon('bolt')}${ctx.term('Bonus Action', 'Action bonus')}</h3>
-      <div class="chips tb-ba">${feats.map((f) => {
-        // aptitude à utilisations (Wild Shape…) : le compteur et un bouton qui en dépense une, à côté de la règle
-        const r = (d.resources || []).find((x) => x.en === f.n);
-        const use = r ? `<button type="button" class="chip tb-bause" data-a="cb-res-use" data-char="${cid}" data-id="${esc(r.id)}"${r.max - r.used <= 0 ? ' disabled' : ''} aria-label="${th('table.me.useRes', { name: ctx.termText(r.en, r.fr), n: r.max - r.used, max: r.max })}">${icon('check')}<span>${th('table.me.useShort')} · ${r.max - r.used}/${r.max}</span></button>` : '';
-        return `<button type="button" class="chip tb-bachip" data-a="cb-ba" data-cls="${esc(f.cls)}" data-n="${esc(f.n)}">${ctx.term(f.n, f.fr)}</button>${use}`;
-      }).join('')}</div>
-      ${feats.some((f) => f.n === 'Cunning Action') ? `<p class="hint tb-cunning">${th('table.me.cunningHint')} ${ctx.term('Dash', 'Foncer')}, ${ctx.term('Disengage', 'Se désengager')}, ${ctx.term('Hide', 'Se cacher')}</p>` : ''}</div>` : '';
+  // 2.0 (chantier F) : « Mon tour » (cases, actions du SRD, action bonus et réaction de la fiche, rappels, phrase à
+  // dire), puis les effets en cours ; les propositions du moteur restent visibles (gestionnaire commun, chantier G1)
+  const turn = myTurnHtml(ctx, char, { combat, key: 'tb-turn', inMe: true });
+  const offers = typeof E.offersHtml === 'function' ? E.offersHtml(ctx, char, { key: 'tb-offers' }) || '' : '';
   return `<section class="card tb-me${isTurn ? ' tb-myturn' : ''}" data-key="tb-me" aria-labelledby="tb-me-h">
     <div class="card-h"><h2 id="tb-me-h">${icon('user')}<span>${esc(char.name)}</span></h2><span class="pill${isTurn ? ' brand' : ' line'}">${th(isTurn ? 'table.me.yourTurn' : 'table.me.title')}</span></div>
-    ${hpRow}${death}${conds}${atks}${bonus}
+    ${hpRow}${death}${offers}${turn}${conds}${atks}${effectsHtml(ctx, char, { key: 'tb-fx' })}
     <div class="tb-sec tb-cmd" data-key="tb-cmd">${commandBar(ctx, { id: 'combat', hint: false })}<p class="hint">${th('table.me.cmdHint')}</p></div>
   </section>`;
 }
@@ -258,7 +252,7 @@ function renderCombat(ctx, combat) {
   const turnLine = cur ? th('soiree.combat.turnOf', { name: cur.name }) : th('soiree.combat.waiting');
   const turn = `<section class="card so-turn" data-key="turn" aria-live="polite">
       <div class="so-turn-l"><span class="pill brand so-round">${th('soiree.combat.round', { n: combat.round })}</span><b class="so-turnname">${esc(turnLine)}</b></div>
-      ${lead ? `<div class="row nowrap so-turnbtns"><button type="button" class="btn" data-a="cb-prev" aria-label="${th('soiree.combat.prev')}">${icon('chevl')}<span class="so-hide-sm">${th('soiree.combat.prev')}</span></button>
+      ${lead ? `<div class="row nowrap so-turnbtns">${S.isGm(ctx) ? `<button type="button" class="btn sv-callbtn" data-a="sv-callinit" title="${th('soir.gm.callInitHint')}">${icon('d20')}<span class="so-hide-sm">${th('soir.gm.callInit')}</span><span class="sr">${th('soir.gm.callInit')}</span></button>` : ''}<button type="button" class="btn" data-a="cb-prev" aria-label="${th('soiree.combat.prev')}">${icon('chevl')}<span class="so-hide-sm">${th('soiree.combat.prev')}</span></button>
         <button type="button" class="btn primary lg" data-a="cb-next">${th('soiree.combat.next')}${icon('chev')}</button></div>` : ''}
     </section>`;
   const order = combat.order.length
@@ -284,12 +278,12 @@ async function hpSheet(ctx, c) {
   const { n } = r;
   const heal = r.mode === 'heal';
   const before = c.hp ? { ...c.hp } : null;
-  const args = heal && c.hp ? { id: c.id, hp: { current: Math.min(c.hp.max, c.hp.current + n), max: c.hp.max } } : { id: c.id, damage: heal ? -n : n };
+  const args = heal && c.hp ? { id: c.id, hp: { current: Math.min(c.hp.max, c.hp.current + n), max: c.hp.max }, log: true } : { id: c.id, damage: heal ? -n : n };
   try {
     const res = await S.combatOp(ctx, 'update', args);
     const after = res?.order?.find((x) => x.id === c.id);
     ctx.toast(ctx.t(heal ? 'soiree.combat.healed' : 'soiree.combat.damaged', { name: c.name, n, hp: after?.hp ? `${after.hp.current}/${after.hp.max}` : '?' }), { type: 'ok' });
-    if (before) ctx.pushUndo(ctx.t('soiree.combat.undoHp', { name: c.name }), () => S.combatOp(ctx, 'update', { id: c.id, hp: before }));
+    if (before) ctx.pushUndo(ctx.t('soiree.combat.undoHp', { name: c.name }), () => S.combatOp(ctx, 'update', { id: c.id, hp: before, log: true }));
     ctx.play('tap');
   } catch (err) { ctx.toast(err.message, { type: 'error' }); }
 }
@@ -417,28 +411,15 @@ async function toggleHidden(ctx, ids, hidden) {
   ctx.toast(ctx.t(hidden ? 'soiree.combat.hiddenDone' : 'soiree.combat.revealedDone', { name: c ? (ids.length > 1 ? c.name.replace(/\s+\d+$/, '') : c.name) : '' }), { type: 'ok' });
 }
 
-/** Jet d'initiative (enregistré et visible du groupe : l'ordre est public). Hors ligne : jet local. */
-async function rollInit(ctx, char) {
-  const mod = myInitMod(ctx, char);
-  const expr = `1d20${mod >= 0 ? '+' : ''}${mod}`;
-  try {
-    const m = char?.sheet ? d20Mods(char.sheet, 'init') : { adv: false, dis: false }; // Invisible, Incapable d'agir, Empoisonné, Feral Instinct… (moteur B1)
-    const res = await ctx.api.post(ctx.path('/dice'), { expr, label: ctx.t('soiree.combat.initLabel'), visibility: 'group', characterId: char.id, luck: luckOf(char), adv: !!m.adv, dis: !!m.dis }, { queue: false });
-    ctx.store.invalidate(ctx.path('/dice'));
-    return res.result;
-  } catch (e) {
-    if (!e.offline) throw e;
-    const m = char?.sheet ? d20Mods(char.sheet, 'init') : { adv: false, dis: false };
-    return roll(expr, { luck: luckOf(char), lang: ctx.lang, adv: !!m.adv, dis: !!m.dis, kind: 'init' });
-  }
-}
-
-async function join(ctx, characterId, init) {
-  const res = await S.combatOp(ctx, 'join', { characterId, init });
-  const c = S.myChars(ctx).find((x) => x.id === characterId);
-  ctx.toast(ctx.t('soiree.combat.joined', { name: c?.name || '', n: init }), { type: 'ok' });
-  ctx.play('ok');
-  return res;
+/** « Mon tour » : pendant mon tour, un jet d'attaque coche l'action Attaque (sauf si une autre action est déjà choisie). */
+async function checkAttack(ctx, ch) {
+  const combat = S.useCombat(ctx).combat;
+  const me = combat?.order?.find((c) => c.characterId === ch.id);
+  if (!me || combat.turnId !== me.id) return;
+  const c = freshChar(ctx, ch.id) || ch;
+  const turn = c.sheet?.combat?.active ? c.sheet.combat.turn || {} : null;
+  if (!turn || turn['act.attack'] || Object.keys(turn).some((k) => k.startsWith('act.') && turn[k])) return;
+  await act(ctx, c, 'combatFlag', { key: 'act.attack', on: true }, { quiet: true });
 }
 
 export default {
@@ -451,7 +432,9 @@ export default {
     if (loading) return `${head}<section class="card" data-key="load">${S.skel(5)}</section>`;
     if (error) return `${head}<section class="card" data-key="err">${S.errBox(ctx, error, 'cb-retry')}</section>`;
     if (!combat) {
-      return `${head}<section class="card empty so-none" data-key="none"><p class="so-big">${icon('sword')}</p><p>${th('soiree.combat.none')}</p>
+      const mineOpen = S.myChars(ctx).find((c) => c.sheet?.combat?.active);
+      return `${head}${mineOpen ? bilanPromptHtml(ctx, mineOpen) : ''}<section class="card empty so-none" data-key="none"><p class="so-big">${icon('sword')}</p><p>${th('soiree.combat.none')}</p>
+        ${S.isGm(ctx) ? `<button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : ''}
         ${S.isGuest(ctx) ? '' : `<button type="button" class="btn primary lg" data-a="cb-start">${icon('sword')}<span>${th('soiree.combat.start')}</span></button><p class="hint">${th('soiree.combat.startHint')}</p>`}</section>`;
     }
     return head + renderCombat(ctx, combat);
@@ -478,6 +461,7 @@ export default {
       const combat = S.useCombat(ctx).combat; if (!combat) return;
       if (!(await ctx.confirm(ctx.t('soiree.combat.endQ'), { danger: true, ok: ctx.t('soiree.combat.end') }))) return;
       await S.combatOp(ctx, 'end');
+      if (S.isGm(ctx)) openGmBilan(ctx, combat).catch(() => {});
       const id = combat.id;
       const reopen = async () => {
         const r = await ctx.api.post(ctx.path(`/combats/${id}/ops`), { action: 'reopen', args: {} }, { queue: false });
@@ -491,9 +475,10 @@ export default {
       const char = S.myChars(ctx).find((c) => c.id === el.dataset.char); if (!char) return;
       el.disabled = true;
       try {
-        const r = await rollInit(ctx, char);
+        const r = await rollInitiative(ctx, char);
+        if (!r) return;
         ctx.play('dice');
-        await join(ctx, char.id, r.total);
+        await joinCombat(ctx, char, r.total);
       } finally { el.disabled = false; }
     },
     'cb-init': async (el, ctx) => {
@@ -513,19 +498,36 @@ export default {
     'cb-ds': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'deathSave', { result: el.dataset.k }) : null; },
     'cb-ds-roll': async (el, ctx) => {
       const ch = charById(ctx, el.dataset.char); if (!ch) return;
-      const r = await rollDice(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'), { characterId: ch.id, kind: 'death', sheet: ch.sheet });
+      const req = { expr: '1d20', label: ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'), o: { characterId: ch.id, kind: 'death', sheet: ch.sheet } };
+      const r = await rollDice(ctx, req.expr, req.label, req.o);
+      if (!r) return;
+      ctx.ui.tbReq = null; // jet contre la mort : la valeur part tout de suite au moteur (qui propose lui-même la Chance)
       ctx.set({ tbRoll: { ...r, cid: ch.id } });
       await act(ctx, ch, 'deathSave', { roll: r.nat ?? r.total });
     },
     'cb-sneak': (el, ctx) => ctx.set({ sneak: !ctx.ui.sneak }),
+    // Chance halfeline (SRD 5.2.1 p. 85, « you can reroll the die ») : relance du 1 naturel, proposée au joueur
+    'sv-luck': async (el, ctx) => {
+      const ch = charById(ctx, el.dataset.char); const req = ctx.ui.tbReq; if (!ch || !req) return;
+      const r = await rollDice(ctx, req.expr, `${req.label} · ${ctx.termText('Luck', 'Chance')}`, { ...req.o, sheet: ch.sheet, luck: false });
+      if (!r) return;
+      ctx.ui.critNext = !!r.crit;
+      ctx.ui.tbReq = null;
+      ctx.set({ tbRoll: { ...r, offers: [], cid: ch.id }, ...(req.hit ? { tbHit: req.hit } : {}) });
+    },
     'cb-atk': async (el, ctx) => {
       const ch = charById(ctx, el.dataset.char); if (!ch) return;
       const d = derive(ch.sheet); const i = Number(el.dataset.i); const w = d.attacks[i]; if (!w) return;
       const total = w.hit - d.d20malus;
       const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
-      const r = await rollDice(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name }), { characterId: ch.id, kind: 'attack', sheet: ch.sheet, weapon: { ability: w.abilityUsed, heavyDis: w.heavyDis }, critOn: w.critOn });
+      const req = { expr: `1d20${total ? signA(total) : ''}`, label: ctx.t('espace.atk.hitLabel', { name }), o: { characterId: ch.id, kind: 'attack', sheet: ch.sheet, weapon: { ability: w.abilityUsed, heavyDis: w.heavyDis }, critOn: w.critOn }, hit: `${ch.id}:${i}` };
+      const r = await rollDice(ctx, req.expr, req.label, req.o);
+      if (!r) return;
+      ctx.ui.tbReq = req;
       ctx.ui.critNext = !!r.crit;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: `${ch.id}:${i}` });
+      // « Mon tour » : un jet d'attaque coche l'action Attaque (pendant mon tour, si elle ne l'est pas déjà)
+      checkAttack(ctx, ch).catch(() => {});
     },
     'cb-dmg': async (el, ctx) => {
       if (el.dataset.id) { const c = findC(ctx, el.dataset.id); if (c) await hpSheet(ctx, c); return; }
@@ -537,17 +539,16 @@ export default {
       const crit = !!ctx.ui.critNext;
       if (crit) expr = critExpr(expr);
       const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
-      const r = await rollDice(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), { characterId: ch.id });
+      const label = ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : '');
+      // Savage Attacker (R11) : deux jets des dés de l'arme, le meilleur proposé ; une fois par tour
+      const savage = !!ctx.ui.svSavage && (w.options || []).includes('savage-attacker');
+      const r = savage ? await savageDamage(ctx, ch, expr, label) : await rollDice(ctx, expr, label, { characterId: ch.id });
+      if (!r) return;
+      if (savage) ctx.ui.svSavage = false;
       ctx.ui.critNext = false;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: null, ...(sneak ? { sneak: false } : {}) });
     },
     'cb-res-use': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'useResource', { id: el.dataset.id }) : null; },
-    'cb-ba': (el, ctx) => {
-      const data = ctx.store.get(SRD_KEY);
-      const f = (data?.classes || []).find((x) => x.id === el.dataset.cls)?.f?.find((x) => x.n === el.dataset.n);
-      if (!f) return;
-      ctx.sheet({ title: `${ctx.icon('bolt')} ${ctx.term(f.n, f.fr)}`, body: `<div class="prose" lang="en">${ctx.md(f.d || '')}</div><p class="xsmall muted">${ctx.th('espace.srd')}</p>`, foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>` });
-    },
     'cb-edit': (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) editSheet(ctx, c); },
     'cb-hide': async (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) await toggleHidden(ctx, [c.id], !c.hidden); },
     'cb-hide-group': async (el, ctx) => {
@@ -584,7 +585,8 @@ export default {
     'cb-join': async (form, ctx, values) => {
       const init = String(values.init ?? '').trim();
       if (init === '' || !Number.isFinite(Number(init))) { ctx.toast(ctx.t('soiree.combat.initMissing'), { type: 'warn' }); form.querySelector('#cb-init-in')?.focus(); return; }
-      await join(ctx, values.characterId, Math.trunc(Number(init)));
+      const char = S.myChars(ctx).find((x) => x.id === values.characterId);
+      if (char) await joinCombat(ctx, char, Math.trunc(Number(init)));
     },
     'cb-add': async (form, ctx, values) => {
       const p = ctx.ui.pick; if (!p) return;

@@ -571,6 +571,9 @@ MY_WIDGETS = ['perso', 'notes', 'etats', 'attaques', 'sorts', 'ressources', 'inv
 
 
 def add_widgets(p, types):
+    # 2.0 (chantier F) : julien est présent à la soirée de démonstration ; le tableau de bord reste à un toucher
+    if p.locator('[data-a="sv-mode"][data-to="dash"]').count():
+        p.click('[data-a="sv-mode"][data-to="dash"]'); settle(p, 600)
     if p.locator('.tpl[data-id="papier"]').count():
         p.click('[data-a="dash-blank"]'); settle(p, 600)
     elif not p.locator('.dash.editing').count():

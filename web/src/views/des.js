@@ -5,6 +5,7 @@ import * as S from './_soiree.js';
 import { diceBadges } from './_soiree-logic.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { derive } from '../../../shared/rules/character.js';
+import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const MODES = ['normal', 'adv', 'dis'];
@@ -31,14 +32,21 @@ export async function rollDice(ctx, expr, { label = '', adv = false, dis = false
   const visibility = S.VIS.includes(vis) ? vis : 'private';
   try { roll(expr); } catch (e) { ctx.toast(ctx.t('w.des.invalid'), { type: 'warn' }); return null; }
   if (visibility === 'group' && !(await S.confirmGroupOnce(ctx))) return null;
+  // dés physiques (chantier F) : « J'ai lancé : __ » ; l'appli ajoute les modificateurs et signale 20 et 1 naturels
+  let phys = {};
+  if (physicalDice(ctx)) {
+    const g = await askGiven(ctx, { expr, label, adv: a, dis: d });
+    if (g === null) return null;
+    if (g) phys = { ...(g.given ? { given: g.given } : {}), ...(g.dice ? { dice: g.dice } : {}) };
+  }
   let r;
   try {
-    const res = await ctx.api.post(ctx.path('/dice'), { expr, label, visibility, characterId: info?.id || null, adv: a, dis: d, luck: luckOn(ctx, info) }, { queue: false });
+    const res = await ctx.api.post(ctx.path('/dice'), { expr, label, visibility, characterId: info?.id || null, adv: a, dis: d, luck: luckOn(ctx, info), ...phys }, { queue: false });
     r = { ...res.result, id: res.id, label, visibility, local: false, req: { expr, label, adv: a, dis: d, visibility } };
     ctx.store.invalidate(ctx.path('/dice'));
   } catch (e) {
     if (!e.offline) throw e;
-    r = { ...roll(expr, { label, adv: a, dis: d, luck: luckOn(ctx, info), lang: ctx.lang }), label, visibility, local: true, req: { expr, label, adv: a, dis: d, visibility } };
+    r = { ...roll(expr, { label, adv: a, dis: d, luck: luckOn(ctx, info), lang: ctx.lang, ...phys }), label, visibility, local: true, req: { expr, label, adv: a, dis: d, visibility } };
   }
   ctx.play('dice');
   ctx.announce(ctx.t('w.des.result', { expr, total: r.total }));
@@ -61,7 +69,7 @@ function resultHtml(ctx, r, info) {
   if (!r) return `<div class="so-result so-result-empty" data-key="res"><span class="muted">${th('soiree.dice.ready')}</span></div>`;
   const notes = (r.notes || []).filter(Boolean);
   const luckDone = notes.some((n) => /luck/i.test(n));
-  const canLuck = info?.luck && r.nat === 1 && !luckDone && !r.luckReroll;
+  const canLuck = info?.luck && r.nat === 1 && !luckDone && !r.luckReroll; // dé physique : la relance est proposée (offers)
   return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="res" aria-live="polite">
     <span class="so-total num">${esc(r.total)}</span>
     <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
@@ -83,7 +91,8 @@ function rollerHtml(ctx) {
       <button type="button" class="btn sm" data-a="ds-roll" data-e="1d20" data-l="${esc(ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'))}">${icon('heart')}<span>${ctx.term('Death Saving Throw', 'Jet de sauvegarde contre la mort')}</span></button></div>` : '';
   return `<section class="card so-roller" data-key="roller" aria-labelledby="so-roll-h">
     <div class="card-h"><h2 id="so-roll-h">${icon('d20')}<span>${th('soiree.dice.roller')}</span></h2>${info?.luck ? `<label class="check so-luck"><input type="checkbox" data-a="ds-luckon"${luckOn(ctx, info) ? ' checked' : ''}><span>${ctx.term('Luck', 'Chance')}<small>${th('soiree.dice.luckHint')}</small></span></label>` : ''}</div>
-    ${resultHtml(ctx, ctx.ui.last, info)}
+    <div class="row sv-dicepref" data-key="dicepref"><span class="small"><b>${th('soir.dice.pref')}</b></span><span class="seg sm" role="radiogroup" aria-label="${th('soir.dice.pref')}">${['app', 'physical'].map((v) => `<label><input type="radio" name="ds-dice" value="${v}" data-a="ds-dice"${(physicalDice(ctx) ? 'physical' : 'app') === v ? ' checked' : ''}><span>${th('soir.dice.pref.' + v)}</span></label>`).join('')}</span></div>
+    ${resultHtml(ctx, ctx.ui.last, info)}${ctx.ui.last?.physical ? `<p class="hint" data-key="physhint">${th('soir.dice.physResult')}</p>` : ''}
     <div class="so-dice" role="group" aria-label="${th('soiree.dice.dice')}">${DICE.map((d) => `<button type="button" class="btn so-die" data-a="ds-roll" data-e="1${d}" aria-label="${th('w.des.rollOne', { die: d })}">${d}</button>`).join('')}</div>
     <form class="row nowrap so-exprf" data-form="ds-expr"><label class="sr" for="ds-expr">${th('w.des.expr')}</label>
       <input id="ds-expr" name="expr" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="1d20+5, 2d6+3, 4d6kh3" maxlength="60" data-keep="1">
@@ -146,6 +155,7 @@ export default {
     'ds-retry': (el, ctx) => { ctx.store.invalidate(ctx.path('/dice')); ctx.render(); },
     'ds-roll': (el, ctx) => viewRoll(ctx, el.dataset.e, el.dataset.l || String(document.getElementById('ds-label')?.value || '').trim()),
     'ds-mode': (el, ctx) => ctx.set({ mode: el.value }),
+    'ds-dice': (el, ctx) => { setPhysicalDice(ctx, el.value === 'physical'); ctx.toast(ctx.t(el.value === 'physical' ? 'soir.dice.prefOn' : 'soir.dice.prefOff'), { type: 'ok' }); },
     'ds-vis': (el, ctx) => ctx.set({ vis: el.value }),
     'ds-luckon': (el, ctx) => { ctx.setPrefs({ soireeLuck: el.checked }); ctx.set({ luck: el.checked }); },
     'ds-hist': (el, ctx) => ctx.set({ hist: el.value }),

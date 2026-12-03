@@ -1,0 +1,92 @@
+/* Chantier F (2.0) « Soirée » : écran de table (télévision, vidéoprojecteur), vision A6. Vue plein écran, en lecture
+   seule, ouverte sans compte par l'adresse à jeton du MJ (#/tv/<jeton>, jeton « affichage » du chantier C, géré par H) :
+   ordre d'initiative sans créature cachée, round, à qui le tour, document ou carte révélés, citation du soir. Lisible à
+   3 m (tailles en vw), ambiance de nuit d'un geste, écran maintenu allumé. Données : GET /api/display/:jeton (le serveur
+   ne renvoie que ce qui est publié au groupe : jamais de PV chiffrés) ; temps réel : /api/display/:jeton/events. */
+import { condText, hpWord, hpTone } from './_soiree.js';
+import { holdWake } from './_soiree-mode.js';
+import { modelOf, mapSvg } from './_carte-render.js';
+import { conditionIcon } from '../core/icons.js';
+import { ambient } from '../core/theme.js';
+import { store } from '../core/store.js';
+
+const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
+let es = null;
+let esToken = '';
+let poll = null;
+/** Temps réel : un avis de changement relit la vue ; relecture de secours toutes les 30 s. */
+function connect(token) {
+  if (esToken === token && es) return;
+  disconnect();
+  esToken = token;
+  let tm = null;
+  // plusieurs avis d'affilée (un tour qui passe, des PV qui changent) : une seule relecture
+  const refresh = () => { if (tm) return; tm = setTimeout(() => { tm = null; store.invalidate(keyOf(token), { exact: true }); }, 300); };
+  try {
+    es = new EventSource(`${keyOf(token)}/events`);
+    es.addEventListener('change', refresh);
+  } catch (e) { es = null; }
+  poll = setInterval(refresh, 30000);
+}
+function disconnect() {
+  try { es?.close(); } catch (e) { /* déjà fermé */ }
+  es = null; esToken = '';
+  if (poll) { clearInterval(poll); poll = null; }
+}
+
+function orderHtml(ctx, c) {
+  const { esc, th, icon } = ctx;
+  const rows = c.order.map((x) => {
+    const st = x.hpState && (x.kind === 'pc' || ['down', 'dead'].includes(x.hpState)) ? `<span class="tv-st tone-${hpTone(x.hpState)}">${x.kind !== 'pc' ? th('soiree.combat.defeated') : esc(hpWord(x.hpState))}</span>` : '';
+    const conds = (x.conditions || []).map((k) => `<span class="tv-cond">${icon(conditionIcon(k))}<span>${esc(condText(k, k === 'exhaustion' ? x.exhaustion : 0))}</span></span>`).join('');
+    return `<li class="tv-row${x.current ? ' tv-now' : ''} tv-k-${esc(x.kind)}" data-key="o-${esc(x.id)}"${x.current ? ' aria-current="true"' : ''}><span class="tv-init num">${x.init ?? '—'}</span><span class="tv-name">${icon(x.kind === 'pc' ? 'user' : x.kind === 'ally' ? 'shield' : 'skull')}<b>${esc(x.name)}</b></span><span class="tv-meta">${st}${conds}</span></li>`;
+  }).join('');
+  return `<section class="tv-panel tv-order" aria-labelledby="tv-ord-h"><h2 id="tv-ord-h">${icon('sword')}${th('soir.tv.order')}</h2>${c.order.length ? `<ol>${rows}</ol>` : `<p class="tv-muted">${th('soiree.combat.emptyOrder')}</p>`}</section>`;
+}
+function revealedHtml(ctx, r) {
+  if (!r) return '';
+  const { esc, th, icon } = ctx;
+  let visual = '';
+  if (r.type === 'map' && r.data) {
+    const m = modelOf({ id: r.id, version: r.revealedAt, data: r.data, updatedAt: r.revealedAt });
+    const svg = m ? mapSvg(m, { view: 'player', key: 'tv', overlay: !!r.image, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
+    visual = `<div class="tv-map">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${svg}</div>`;
+  } else if (r.image) visual = `<img class="tv-img" src="${esc(r.image)}" alt="${esc(r.title)}">`;
+  return `<section class="tv-panel tv-rev" aria-labelledby="tv-rev-h"><h2 id="tv-rev-h">${icon(r.type === 'map' ? 'map' : 'scroll')}${th(r.type === 'map' ? 'soir.tv.map' : 'soir.tv.doc')}</h2>
+    <h3 class="tv-revt">${esc(r.title)}</h3>${visual}${!visual && r.body ? `<div class="prose tv-body">${ctx.md(String(r.body).slice(0, 1200))}</div>` : ''}</section>`;
+}
+
+export default {
+  id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title',
+  render(ctx) {
+    const { th, esc, icon } = ctx;
+    const token = ctx.route.id || '';
+    const q = ctx.use(keyOf(token), { ttl: 15000 });
+    if (token && !q.error) connect(token);
+    setTimeout(() => holdWake(true), 0);
+    const night = ambient();
+    const tools = `<div class="tv-tools"><button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
+      <button type="button" class="btn ghost tv-btn" data-a="tv-full">${icon('layout')}<span>${th('soir.tv.full')}</span></button></div>`;
+    if (q.loading && !q.data) return `<div class="tv" data-key="tv-load"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><p class="tv-big tv-muted">${th('soir.tv.loading')}</p></div>`;
+    if (q.error || !q.data) return `<div class="tv" data-key="tv-bad"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><div class="tv-panel"><p class="tv-big">${th('soir.tv.invalid')}</p><p class="tv-muted">${th('soir.tv.invalidHint')}</p></div></div>`;
+    const s = q.data;
+    const c = s.combat;
+    const head = `<header class="tv-top" data-key="tv-top"><div><h1>${esc(s.campaign?.name || '')}</h1><p>${s.session ? esc(s.session.title) : th('soir.tv.noSession')}${s.label ? ` · ${esc(s.label)}` : ''}</p></div>${tools}</header>`;
+    const turn = c ? `<section class="tv-panel tv-turn" aria-live="polite"><span class="tv-round">${th('soiree.combat.round', { n: c.round })}</span><p class="tv-big">${c.turn ? th('soir.tv.turnOf', { name: esc(c.turn.name) }) : th(c.started ? 'soiree.combat.waiting' : 'soir.tv.rollInit')}</p>${c.name ? `<p class="tv-muted">${esc(c.name)}</p>` : ''}</section>` : '';
+    const quote = s.quote ? `<section class="tv-panel tv-quote" aria-labelledby="tv-q-h"><h2 id="tv-q-h" class="sr">${th('soir.tv.quote')}</h2><blockquote><p>« ${esc(s.quote.text)} »</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote></section>` : '';
+    const rev = revealedHtml(ctx, s.revealed);
+    const idle = !c && !rev ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
+    // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
+    const solo = c && !rev && !quote;
+    return `<div class="tv${c ? ' tv-fight' : ''}" data-key="tv">${head}<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${idle}${quote}</div>
+      <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
+  },
+  onLeave() { disconnect(); holdWake(false); },
+  actions: {
+    'tv-full': () => {
+      const el = document.documentElement;
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      else el.requestFullscreen?.().catch(() => {});
+    },
+  },
+};

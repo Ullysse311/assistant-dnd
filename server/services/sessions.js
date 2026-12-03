@@ -4,7 +4,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { now } from '../lib/ids.js';
 import { str } from '../lib/validate.js';
 import * as entries from './entries.js';
-import { notifyMembers } from './notifications.js';
+import { notifyMembers, notifyUser } from './notifications.js';
 import { canReadEntry } from '../lib/perms.js';
 import { project as projectCombat } from './combat.js';
 import { listActivity } from './activity.js';
@@ -76,6 +76,29 @@ export function end(ctx, actor, id, { summary } = {}) {
   return out;
 }
 
+/**
+ * Geste du MJ (2.0, chantier F) : « Pause » / « Reprise » de la soirée. MJ seulement (il mène la table) ; la pause est
+ * posée dans data.pause = { at, by } (null à la reprise) et l'historique dans data.pauses (20 au plus). Les présents
+ * reçoivent un avis en temps réel (non stocké) : les notifications non urgentes retenues pendant le jeu sont alors
+ * montrées (client) et les avis push retenus reprennent (services/notifications.js).
+ */
+export function pause(ctx, actor, id, { on = true } = {}) {
+  if (!actor.isGm) throw forbidden('Seul le MJ met la soirée en pause.');
+  let paused = null;
+  const out = mergeData(ctx, actor, id, (d) => {
+    if (d.status !== 'live') throw bad('Cette session n’est pas en cours.');
+    const t = now();
+    if (on && !d.pause) d.pause = { at: t, by: actor.userId };
+    if (!on && d.pause) { d.pauses = [...(Array.isArray(d.pauses) ? d.pauses : []), { from: d.pause.at, to: t }].slice(-20); d.pause = null; }
+    paused = !!d.pause;
+    return d;
+  });
+  const row = ctx.db.prepare('SELECT data, title FROM entries WHERE id = ?').get(id);
+  const present = (parseJson(row.data).present || []).filter((u) => u !== actor.userId);
+  for (const u of present) notifyUser(ctx, u, actor.campaignId, 'pause', { entryId: id, title: row.title, action: paused ? 'paused' : 'resumed' }, { push: false, store: false });
+  return out;
+}
+
 /** Marque la session comme annoncée sur Slack (après envoi réussi). */
 export function markSlackPosted(ctx, actor, id) {
   return mergeData(ctx, actor, id, (d) => { d.slackPostedAt = now(); return d; });
@@ -106,6 +129,9 @@ export function digest(ctx, actor, id, { audience } = {}) {
   const inWindow = (x) => x && x >= from && x <= to;
 
   const group = audience === 'group';
+  // fenêtres de combat (QA B-17) : du lancement (ou d'une réouverture) à la fin ; un dégât hors de ces fenêtres n'est
+  // pas un dégât de combat
+  const windows = [];
   // lecteur fictif « le groupe » : ni MJ, propriétaire de rien, partage de chaque personnage = partage avec le groupe
   const viewer = group ? { ...actor, userId: '\u0000group', isGm: false, role: 'player' } : actor;
   const combats = ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at LIMIT 20').all(actor.campaignId, from, to).map((r) => {
@@ -119,12 +145,19 @@ export function digest(ctx, actor, id, { audience } = {}) {
     }
     // dégâts infligés : lignes du journal que le lecteur a le droit de lire (les secrets du meneur restent cachés)
     const dealt = (state.log || []).filter((l) => l.code === 'hp' && (!l.secret || (!group && (actor.isGm || l.by === actor.userId))))
-      .reduce((n, l) => n + (Number(l.p?.delta) < 0 ? -Number(l.p.delta) : 0), 0);
-    return { id: v.id, name: v.name || '', rounds: v.round, status: v.status, foes: foes.length, defeated: [...counts].map(([name, n]) => ({ name, n })), dealt };
+      // dégâts annoncés par le meneur (p.asked : demande d'origine quand les PV ont été plafonnés, QA B-25)
+      .reduce((n, l) => { const v = Number(l.p?.asked ?? l.p?.delta); return n + (v < 0 ? -v : 0); }, 0);
+    // effectif par nom de base (« Goblin Boss » 1 vaincu sur 3) : le résumé ne laisse pas croire que tous le sont
+    const totals = new Map();
+    for (const c of foes) { const base = String(c.name).replace(/\s+\d+$/, '').trim() || c.name; totals.set(base, (totals.get(base) || 0) + 1); }
+    windows.push(...combatWindows(r, state));
+    return { id: v.id, name: v.name || '', rounds: v.round, status: v.status, foes: foes.length, defeated: [...counts].map(([name, n]) => ({ name, n, of: totals.get(name) || n })), dealt };
   });
+  const inCombat = (x) => windows.some(([a, b]) => x >= a && x <= b);
 
   // dégâts subis : actions de personnage de la soirée (détail visible seulement pour une fiche partagée en entier)
   const taken = new Map();
+  const takenOut = new Map();
   const shareOf = new Map(ctx.db.prepare('SELECT id, owner_id, share_group FROM characters WHERE campaign_id = ?').all(actor.campaignId).map((c) => [c.id, c]));
   const publicDamage = (cid) => { const c = shareOf.get(cid); return !!c && (c.share_group === 'full' || c.owner_id === actor.userId); };
   let before;
@@ -137,9 +170,10 @@ export function digest(ctx, actor, id, { audience } = {}) {
       let m = DAMAGE.exec(q), n = m ? Number(m[1]) : 0;
       if (!m && (m = UNDO_DAMAGE.exec(q))) n = -Number(m[1]);
       if (!n) continue;
-      const cur = taken.get(a.characterId) || { characterId: a.characterId, name: a.characterName, taken: 0 };
+      const bucket = inCombat(a.createdAt) ? taken : takenOut;
+      const cur = bucket.get(a.characterId) || { characterId: a.characterId, name: a.characterName, taken: 0 };
       cur.taken += n;
-      taken.set(a.characterId, cur);
+      bucket.set(a.characterId, cur);
     }
     if (items.length < 200 || !items.length || items[items.length - 1].createdAt < from) break;
     before = items[items.length - 1].id;
@@ -151,5 +185,20 @@ export function digest(ctx, actor, id, { audience } = {}) {
   const revealed = entries.list(ctx, actor, { type: 'handout', since: from, limit: 100 }).items
     .filter((e) => e.visibility === 'group' && inWindow(e.revealedAt))
     .map((e) => ({ id: e.id, title: e.title, type: e.type }));
-  return { from, to, combats, damage: [...taken.values()].filter((x) => x.taken > 0), loot, revealed };
+  return { from, to, combats, damage: [...taken.values()].filter((x) => x.taken > 0), damageOut: [...takenOut.values()].filter((x) => x.taken > 0), loot, revealed };
+}
+
+/**
+ * Fenêtres [début, fin] d'un combat, d'après son journal (start/reopen → end) ; le lancement vaut un début même si
+ * la ligne est sortie du journal (200 lignes au plus). Un combat actif court jusqu'à maintenant.
+ */
+export function combatWindows(row, state) {
+  const out = [];
+  let open = row.created_at;
+  for (const l of state?.log || []) {
+    if ((l.code === 'start' || l.code === 'reopen') && !open) open = l.t;
+    else if (l.code === 'end' && open) { out.push([open, l.t]); open = null; }
+  }
+  if (open) out.push([open, row.status === 'active' ? now() : row.updated_at || now()]);
+  return out;
 }

@@ -18,6 +18,10 @@ def t_real(b):
     p.wait_for_selector('.view-dashboard', timeout=10000)
     settle(p, 600)
     assert 'Mages de Toulouse' in p.inner_text('#top'), p.inner_text('#top')
+    # 2.0 (chantier F) : julien est présent à la soirée de démonstration, « Ce soir » ouvre le mode Soirée ; le tableau
+    # de bord reste à un toucher (choix mémorisé pour cette soirée)
+    if p.locator('[data-a="sv-mode"][data-to="dash"]').count():
+        p.click('[data-a="sv-mode"][data-to="dash"]'); settle(p, 600)
     # d'autres scénarios ont pu composer le tableau de bord de julien : on repart d'un tableau vierge
     if p.locator('.tpl[data-id="complet"]').count() == 0:
         p.evaluate("""async () => { const cid = location.hash.split('/')[2]; await fetch(`/api/campaigns/${cid}/prefs`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-grimoire': '1' }, body: JSON.stringify({ dashboard: null }) }); localStorage.clear(); }""")

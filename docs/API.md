@@ -144,11 +144,12 @@ Vue d'un personnage : `{ id, name, ownerId, ownerName, status, theme, portrait, 
 | POST | `…/sessions/:id/join` · `/leave` | présence `{ characterId? }` |
 | GET / POST | `…/sessions/:id/feed` | fil commun : POST `{ body, kind?, visibility? (group par défaut) }` |
 | POST | `…/sessions/:id/end` | `{ summary? }` (présents ou MJ) |
-| GET | `…/sessions/:id/digest` | matière du résumé sans IA, dans la langue du contenu de la campagne et selon les droits du lecteur : combats (monstres vaincus, dégâts visibles), butins publiés, documents révélés |
+| POST | `…/sessions/:id/pause` | `{ on: true|false }` (MJ seulement, 2.0) : `data.pause = { at, by }` (null à la reprise), historique `data.pauses` ; avis temps réel `pause` aux présents. Pendant le jeu (présent, hors pause), les avis push non urgents sont retenus (`notifications.URGENT`) |
+| GET | `…/sessions/:id/digest` | matière du résumé sans IA, dans la langue du contenu de la campagne et selon les droits du lecteur : combats (monstres vaincus `{ name, n, of }`, dégâts visibles), dégâts subis pendant les combats (`damage`) et hors combat (`damageOut`, QA B-17), butins publiés, documents révélés |
 | GET | `/campaigns/:cid/combat` | `{ current }` (combat actif ou null) |
 | POST | `/campaigns/:cid/combats` | `{ name?, combatants: [{ kind: pc|npc|ally|lair, characterId?, name, init, hp, ac, hidden, showHp, srd }] }` |
-| POST | `/campaigns/:cid/combats/:id/ops` | `{ action, args, ifVersion? }` : `join {characterId, init}`, `add {combatants}`, `setInit {id, init}`, `update {id, name?, hp?, damage?, ac?, hidden?, showHp?, note?}`, `conditions {id, conditions, exhaustion?}`, `remove {id}`, `next`, `prev`, `end`, `reopen` |
-| POST / GET | `/campaigns/:cid/dice` | `{ expr, label?, visibility?: private|gm|group, characterId?, adv?, dis?, luck?, crit? }` ; GET `?mine=1&limit=` ; `GET …/dice/stats` (avec consentement) |
+| POST | `/campaigns/:cid/combats/:id/ops` | `{ action, args, ifVersion? }` : `join {characterId, init}`, `add {combatants}`, `setInit {id, init}`, `update {id, name?, hp?, damage?, ac?, hidden?, showHp?, note?}`, `conditions {id, conditions, exhaustion?}`, `remove {id}`, `next`, `prev`, `end`, `reopen`, `callInit` (meneur : « Lancez l'initiative », `initCall { t, n }` dans la vue, avis `init_call` aux joueurs pas encore inscrits, 2.0). `update` : le journal `hp` porte le changement réel (`p.delta`) et la demande d'origine si elle a été plafonnée (`p.asked`) ; `hp` + `log: true` journalise des soins saisis en PV |
+| POST / GET | `/campaigns/:cid/dice` | `{ expr, label?, visibility?: private|gm|group, characterId?, adv?, dis?, luck?, crit?, given?: [d20] ou [d20, d20], dice?: [valeurs], kind?, critOn? }` (dés physiques, 2.0 : le moteur ajoute les bonus, `result.physical`, Chance proposée par `result.offers`) ; GET `?mine=1&limit=` ; `GET …/dice/stats` (avec consentement) |
 | GET | `/campaigns/:cid/search?q=&types=&srd=0` | `{ entries, characters, srd }` |
 | GET | `/srd/search?q=&kind=` · `/srd/:kind/:id` | compendium SRD 5.2.1 (CC-BY-4.0) |
 
