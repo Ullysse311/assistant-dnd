@@ -252,7 +252,7 @@ kbd { white-space: nowrap; }
 .liens-how { margin: 4px 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; font-size: .92rem; }
 .liens-brief { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .liens-brief h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }
-.liens-recap h4 { margin: 0 0 2px; font-family: var(--font-title); }
+.liens-recap h3, .liens-recap h4 { margin: 0 0 2px; font-family: var(--font-title); font-size: 1rem; }
 .liens-recap .prose { max-height: 22rem; overflow: auto; }
 .liens-priv { margin-top: 14px; }
 .liens-priv .seg { flex-wrap: wrap; }

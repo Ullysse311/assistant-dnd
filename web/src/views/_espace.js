@@ -478,7 +478,7 @@ export function privateNotesPanel(ctx, entryId, o = {}) {
         <button type="button" class="iconbtn sm" data-a="esp-pn-del" data-id="${esc(e.id)}" aria-label="${th('espace.note.trash')}" title="${th('espace.note.trash')}">${icon('trash')}</button></span></div></li>`).join('')}</ul>`
       : `<p class="muted small">${th('espace.pn.empty')}</p>`;
   return `<section class="esp-pn priv" data-key="esp-pn-${esc(entryId)}" aria-labelledby="pn-h-${esc(entryId)}">
-    <h3 id="pn-h-${esc(entryId)}">${icon('lock')}<span>${esc(title)}</span>${items.length ? ` <span class="pill">${items.length}</span>` : ''}</h3>
+    <h2 id="pn-h-${esc(entryId)}">${icon('lock')}<span>${esc(title)}</span>${items.length ? ` <span class="pill">${items.length}</span>` : ''}</h2>
     ${list}
     <form class="esp-qadd" data-esp-form="pn-add" data-parent="${esc(entryId)}" data-key="pn-form">
       <label class="sr" for="pn-in-${esc(entryId)}">${th('espace.pn.add')}</label>

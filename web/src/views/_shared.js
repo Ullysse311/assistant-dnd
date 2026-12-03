@@ -70,6 +70,6 @@ export function lastEndedSession(ctx) {
 export function sessionRecapHtml(ctx, e) {
   const text = String(e.data?.recap || e.body || '').trim();
   const date = e.data?.date ? ctx.fmtDate(e.data.date + 'T12:00:00', 'long') : e.data?.endedAt ? ctx.fmtDate(e.data.endedAt, 'long') : '';
-  return `<article class="card inner liens-recap" data-key="recap-${esc(e.id)}"><h4>${esc(e.title || '')}</h4>${date ? `<p class="small muted">${esc(date)}</p>` : ''}
+  return `<article class="card inner liens-recap" data-key="recap-${esc(e.id)}"><h3>${esc(e.title || '')}</h3>${date ? `<p class="small muted">${esc(date)}</p>` : ''}
     ${text ? `<div class="prose">${mdEntry(ctx, e, text.slice(0, 2000))}</div>` : `<p class="muted small">${th('liens.prev.noRecap')}</p>`}</article>`;
 }

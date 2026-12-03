@@ -85,8 +85,8 @@
 
 /* encart « Ce que je sais en privé » */
 .esp-pn { display: flex; flex-direction: column; gap: 8px; }
-.esp-pn h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
-.esp-pn h3 .ic { color: var(--brand); }
+.esp-pn h2, .esp-pn h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin: 0; }
+.esp-pn h2 .ic, .esp-pn h3 .ic { color: var(--brand); }
 .esp-pn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .esp-pn-list li { background: var(--surface); border-radius: var(--radius); padding: 6px 10px; border: 1px solid var(--line); }
 .esp-pn-list .prose p { margin: 0; }
