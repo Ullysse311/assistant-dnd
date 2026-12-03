@@ -123,9 +123,12 @@ def french_left(p):
       const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const word = (x) => new RegExp('(^|[^\\wÀ-ÿ])' + esc(x) + '($|[^\\wÀ-ÿ])');
       const vals = new Set();
+      // un texte français du dictionnaire qui est aussi un nom propre des données (thème « Tobin « Lefty » » et
+      // personnage « Tobin « Lefty » Sinistrel ») n'est pas du texte d'interface (QA B-21)
+      const userAll = user.join('\n');
       for (const [k, v] of Object.entries(fr)) {
         for (const x of (typeof v === 'object' ? Object.values(v) : [v])) {
-          if (typeof x !== 'string' || x.includes('{') || x.length < 4 || flat(en[k]).includes(x) || word(x).test(enAll)) continue;
+          if (typeof x !== 'string' || x.includes('{') || x.length < 4 || flat(en[k]).includes(x) || word(x).test(enAll) || userAll.includes(x)) continue;
           vals.add(x);
         }
       }

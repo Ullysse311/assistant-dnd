@@ -70,7 +70,9 @@ def start_real():
         env['WEB_DIST'] = DIST
     subprocess.run(['node', 'scripts/dev-seed.mjs', '--reset'], cwd=lib.ROOT, env=env, check=True, capture_output=True)
     port = free_port()
-    env.update({'PORT': str(port), 'BASE_URL': f'http://127.0.0.1:{port}', 'TRUST_PROXY': '0'})
+    # toutes les connexions des scénarios viennent de 127.0.0.1 : la limite des échecs de connexion ne doit pas
+    # bloquer la suite (QA B-21) ; la limite elle-même est testée dans test/server
+    env.update({'PORT': str(port), 'BASE_URL': f'http://127.0.0.1:{port}', 'TRUST_PROXY': '0', 'LOGIN_RATE_LIMIT': env.get('LOGIN_RATE_LIMIT', '1000')})
     proc = subprocess.Popen(['node', 'server/index.js'], cwd=lib.ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     url = f'http://127.0.0.1:{port}'
     for _ in range(80):

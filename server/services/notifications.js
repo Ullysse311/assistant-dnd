@@ -30,6 +30,7 @@ const TEXT = {
     mention: (p) => ({ title: `${p.by} t'a mentionné`, body: p.title || '' }),
     expedition: (p) => ({ title: p.reminder ? REMIND.fr(p) : 'Expédition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
+    gm_bonus: (p) => ({ title: p.action === 'removed' ? 'Bonus du MJ retiré' : 'Bonus accordé par le MJ', body: [p.name, p.title].filter(Boolean).join(' — ') }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -40,6 +41,7 @@ const TEXT = {
     mention: (p) => ({ title: `${p.by} mentioned you`, body: p.title || '' }),
     expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
+    gm_bonus: (p) => ({ title: p.action === 'removed' ? 'GM bonus removed' : 'Bonus granted by the GM', body: [p.name, p.title].filter(Boolean).join(' — ') }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */

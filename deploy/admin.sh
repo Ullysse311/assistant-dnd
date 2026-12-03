@@ -6,6 +6,8 @@
 #   sudo /opt/grimoire/deploy/admin.sh invite --admin
 #   sudo /opt/grimoire/deploy/admin.sh list-users
 #   sudo /opt/grimoire/deploy/admin.sh reset-password julien
+#   sudo /opt/grimoire/deploy/admin.sh reset-link remy      (lien de réinitialisation à envoyer, usage unique)
+#   sudo /opt/grimoire/deploy/admin.sh audit                (journal d'administration)
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

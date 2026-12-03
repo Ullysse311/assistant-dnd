@@ -139,6 +139,9 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [] };
 }
 
+/** Enregistrement d'une fiche par un autre service (bonus du MJ) : révision, activité et temps réel, comme une action. */
+export function saveSheetAs(ctx, actor, row, sheet, meta) { save(ctx, actor, row, sheet, meta || {}); }
+
 function save(ctx, actor, row, sheet, { q, d, i18n }) {
   const t = now();
   ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);

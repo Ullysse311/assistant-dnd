@@ -1,6 +1,7 @@
 /* Inscription par invitation : #/invite/<token>. Trois champs (nom affiché, identifiant, mot de passe) et un bouton.
    La langue suit l'appareil (bascule discrète sous le formulaire, comme à la connexion) ; le thème se choisit ensuite,
-   dans l'accueil, avec le personnage. */
+   dans l'accueil, avec le personnage. Les textes distinguent : compte seul (sans campagne), administrateur, MJ,
+   joueur, invité (lecture seule). */
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
 import { langSeg, authHead } from './_shared.js';
@@ -20,15 +21,20 @@ export default {
     }
     const inv = q.data || {};
     const role = ['gm', 'player', 'guest'].includes(inv.role) ? inv.role : 'player';
-    return `<div class="auth">${authHead(ctx.theme, t('invite.welcome', { campaign: inv.campaignName || t('app.name') }), t('invite.as.' + role))}
+    // compte seul (sans campagne, éventuellement administrateur), ou adhésion à une campagne avec un rôle (QA B-15)
+    const account = !!inv.accountOnly || !inv.campaignName;
+    const title = account ? t('adm.inv.welcomeApp', { app: t('app.name') }) : t('invite.welcome', { campaign: inv.campaignName });
+    const lead = account ? t(inv.admin ? 'adm.inv.asAdmin' : 'adm.inv.asAccount') : `${t('invite.as.' + role)}${inv.admin ? ` ${t('adm.inv.alsoAdmin')}` : ''}`;
+    const after = account ? (inv.admin ? 'adm.inv.afterAdmin' : 'adm.inv.afterAccount') : role === 'guest' ? 'adm.inv.afterGuest' : role === 'gm' ? 'adm.inv.afterGm' : 'liens.invite.after';
+    return `<div class="auth">${authHead(ctx.theme, title, lead)}
       <form class="card form one" data-form="register" novalidate data-key="reg-form" aria-labelledby="reg-h">
         <h2 id="reg-h">${th('invite.create')}</h2>
         ${fieldHtml({ id: 'displayName', label: t('invite.displayName'), hint: t('invite.displayNameHint'), required: true, autocomplete: 'nickname', maxlength: 60, autofocus: true })}
         ${fieldHtml({ id: 'username', label: t('auth.username'), hint: t('invite.usernameHint'), required: true, autocomplete: 'username', maxlength: 32 })}
         ${fieldHtml({ id: 'password', label: t('auth.password'), type: 'password', hint: t('invite.passwordHint'), required: true, autocomplete: 'new-password', minlength: 8, maxlength: 200 })}
         <div class="form-err" role="alert" data-key="err">${esc(ui.error || '')}</div>
-        <button type="submit" class="btn primary lg block"${ui.busy ? ' disabled aria-busy="true"' : ''}>${th(ui.busy ? 'invite.creating' : 'invite.join')}</button>
-        <p class="hint center">${th('liens.invite.after')}</p>
+        <button type="submit" class="btn primary lg block"${ui.busy ? ' disabled aria-busy="true"' : ''}>${th(ui.busy ? 'invite.creating' : account ? 'adm.inv.createBtn' : 'invite.join')}</button>
+        <p class="hint center" data-key="after">${th(after)}</p>
         <p class="hint center">${th('invite.already')} <a href="#/login">${th('auth.signIn')}</a></p>
       </form>
       <div class="auth-f">${langSeg()}</div></div>`;

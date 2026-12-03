@@ -1,6 +1,7 @@
 // Outils et prompts MCP du connecteur Claude.
 // Règle : chaque outil appelle UNIQUEMENT les services, avec l'acteur du joueur du jeton (actorFor) — Claude ne voit jamais plus que lui.
-// Langue : les descriptions d'outils sont en anglais ; titres, résultats et messages d'erreur suivent user.lang (fr ou en).
+// Langue (2.0, F1) : descriptions d'outils, de paramètres et de modèles, titres, résultats et messages d'erreur suivent
+// user.lang (fr ou en) ; voir descriptions.js.
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AppError } from '../lib/errors.js';
@@ -18,26 +19,17 @@ import { term, conditionInfo } from '../../shared/i18n-terms.js';
 
 // le moteur de règles sert aux noms de classes et d'espèces des lignes de personnage : chargé une fois au démarrage
 await characters.loadRules().catch(() => null);
-import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN } from './i18n.js';
+import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN, srdKindOf, SRD_KIND_ALIASES, SRD_KIND_INPUTS } from './i18n.js';
+import { DESC } from './descriptions.js';
+import { computed } from '../services/sheetsummary.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
-const VIS_HELP = 'private = only you; gm = you and the campaign GMs; group = every campaign member; custom = you and the members listed in acl';
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const EDIT = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 
-const instructions = (lang) => {
-  const name = lang === 'en' ? 'English' : 'French';
-  return `Grimoire de la Guilde is the private web platform of a D&D 2024 (SRD 5.2.1) West Marches group: personal notes, a shared campaign wiki (NPCs, places, quests, loot…), the GM's lair, character sheets and dice.
-You act as the signed-in player and can never see or do more than they can: other players' private notes and GM-only material stay invisible.
-- The signed-in user's language is ${name}: answer and write entries in ${name} unless asked otherwise. Tool results are already in ${name}.
-- New entries are private by default. Publishing (publish_entry to "group", "gm" or "custom") reveals content to other people: ask the user before doing it.
-- IDs are 12-character strings: pass them back exactly. The optional "campaign" parameter (id or name) only matters when the user belongs to several campaigns.
-- Entry bodies are Markdown; mention another entry with entry:<id> to link it.
-- During a game night: get_character shows computed bonuses (no need to recompute them); roll_dice with character_id + check rolls a skill, save or ability check with the sheet's bonus; get_combat shows whose turn it is; post_session_event adds a line to the live session feed (ask first, it is shared).
-- SRD 5.2.1 content is licensed CC-BY-4.0: keep the attribution when you quote it at length.`;
-};
+const instructions = (lang) => DESC[lang].instructions();
 
 const when = (iso) => (iso ? `${String(iso).slice(0, 16).replace('T', ' ')} UTC` : '');
 const ok = (text, structuredContent) => ({ content: [{ type: 'text', text }], ...(structuredContent ? { structuredContent } : {}) });
@@ -75,6 +67,16 @@ function derivedText(sheet, lang, T) {
   if (skills.length) out.push(`- ${en ? 'Skills' : 'Compétences'} (* ${en ? 'proficient' : 'maîtrise'}, ** ${en ? 'expertise' : 'expertise'}) : ${skills.join(', ')}`.replace(' : ', en ? ': ' : ' : '));
   const atk = (d.attacks || []).map((w) => `${en ? w.nameEn || w.name : w.name || w.nameEn} ${sgn(w.hit - (d.d20malus || 0))} → ${w.dmg}${w.mastery ? ` (${w.mastery})` : ''}`);
   if (atk.length) out.push(`- ${en ? 'Attacks' : 'Attaques'} : ${atk.join(' ; ')}`.replace(' : ', en ? ': ' : ' : '));
+  // 2.0 (R6) : vitesse (et son détail quand le moteur le donne), DD des sorts, emplacements, ressources restantes, bonus sourcés
+  const c = computed(R, sheet) || {};
+  const C = en ? ': ' : ' : ';
+  const other = Object.entries(c.speeds || {}).filter(([k]) => k !== 'walk').map(([k, v]) => `${k} ${v} ft`);
+  const detail = c.speedDetail || c.breakdown?.speed;
+  out.push(`- ${T ? T('Speed', 'Vitesse') : 'Speed'} ${c.speed ?? '?'} ft${other.length ? ` (${other.join(', ')})` : ''}${detail ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
+  if (c.spellSaveDc != null) out.push(`- ${en ? 'Spell save DC' : 'DD des sorts'} ${c.spellSaveDc} · ${en ? 'Spell attack' : 'Attaque des sorts'} ${sgn(c.spellAttack)}`);
+  if (c.spellSlots?.length) out.push(`- ${en ? 'Spell slots' : 'Emplacements de sorts'}${C}${c.spellSlots.map((x) => `${x.level}: ${x.available}/${x.max}`).join(', ')}`);
+  if (c.resources?.length) out.push(`- ${en ? 'Resources left' : 'Ressources restantes'}${C}${c.resources.map((r) => `${T ? T(r.name, r.nameFr) : r.name} ${r.left}/${r.max}`).join(', ')}`);
+  if (c.bonuses?.length) out.push(`- ${en ? 'Bonuses' : 'Bonus'}${C}${c.bonuses.map((b) => `${b.target} ${sgn(b.value)}${b.label ? ` (${b.label}${b.source === 'gm' ? (en ? ', GM' : ', MJ') : ''})` : b.source === 'gm' ? (en ? ' (GM)' : ' (MJ)') : ''}`).join(', ')}`);
   return out.join('\n');
 }
 
@@ -97,22 +99,22 @@ function formatters(t, T = (en, fr) => en || fr) {
   function entryFull(e, { maxBody = 60000 } = {}) {
     const f = t.f;
     const out = [`# ${title(e.title)}`, '',
-      `- ${f.type}: ${typeL(e.type)} · ${f.visibility}: ${visL(e.visibility)}${e.collab ? ` (${f.sharedWikiLong})` : ''} · ${f.author}: ${e.mine ? t.you : e.ownerName}`,
-      `- Id: \`${e.id}\` · ${f.version}: ${e.version} · ${f.created}: ${when(e.createdAt)} · ${f.updated}: ${when(e.updatedAt)}${e.revealedAt ? ` · ${f.revealed}: ${when(e.revealedAt)}` : ''}`,
-      `- ${f.canEdit}: ${e.canWrite ? t.yes : t.no}`];
+      `- ${f.type}${t.colon}${typeL(e.type)} · ${f.visibility}${t.colon}${visL(e.visibility)}${e.collab ? ` (${f.sharedWikiLong})` : ''} · ${f.author}${t.colon}${e.mine ? t.you : e.ownerName}`,
+      `- Id${t.colon}\`${e.id}\` · ${f.version}${t.colon}${e.version} · ${f.created}${t.colon}${when(e.createdAt)} · ${f.updated}${t.colon}${when(e.updatedAt)}${e.revealedAt ? ` · ${f.revealed}${t.colon}${when(e.revealedAt)}` : ''}`,
+      `- ${f.canEdit}${t.colon}${e.canWrite ? t.yes : t.no}`];
     if (e.deletedAt) out.push(`- ${t.inTrash}`);
-    if (e.acl?.length) out.push(`- ${f.sharedWith}: ${(e.aclNames || e.acl).join(', ')}`);
-    if (tagsOf(e).length) out.push(`- ${f.tags}: ${tagsOf(e).join(', ')}`);
+    if (e.acl?.length) out.push(`- ${f.sharedWith}${t.colon}${(e.aclNames || e.acl).join(', ')}`);
+    if (tagsOf(e).length) out.push(`- ${f.tags}${t.colon}${tagsOf(e).join(', ')}`);
     const data = { ...(e.data || {}) }; delete data.tags;
-    if (Object.keys(data).length) out.push(`- ${f.data}:`, '```json', json(data, 8000), '```');
-    if (e.parentId) out.push(`- ${f.parent}: \`${e.parentId}\``);
-    if (e.sessionId) out.push(`- ${f.session}: \`${e.sessionId}\``);
-    if (e.characterId) out.push(`- ${f.character}: \`${e.characterId}\``);
+    if (Object.keys(data).length) out.push(`- ${f.data}${t.colon.trimEnd()}`, '```json', json(data, 8000), '```');
+    if (e.parentId) out.push(`- ${f.parent}${t.colon}\`${e.parentId}\``);
+    if (e.sessionId) out.push(`- ${f.session}${t.colon}\`${e.sessionId}\``);
+    if (e.characterId) out.push(`- ${f.character}${t.colon}\`${e.characterId}\``);
     out.push('', `## ${f.content}`, '', clip(e.body || t.empty, maxBody));
     const refs = (h, list) => { if (list?.length) out.push('', `## ${h}`, ...list.map((x) => `- ${title(x.title)} (${typeL(x.type)}) — id \`${x.id}\``)); };
     refs(f.links, e.links); refs(f.backlinks, e.backlinks); refs(f.children, e.children);
-    if (e.comments?.length) out.push('', `## ${f.comments}`, ...e.comments.map((c) => `- ${c.authorName} (${when(c.createdAt)}): ${c.body}`));
-    if (e.votes && (e.votes.up || e.votes.down)) out.push('', `${f.votes}: +${e.votes.up} / -${e.votes.down}`);
+    if (e.comments?.length) out.push('', `## ${f.comments}`, ...e.comments.map((c) => `- ${c.authorName} (${when(c.createdAt)})${t.colon}${c.body}`));
+    if (e.votes && (e.votes.up || e.votes.down)) out.push('', `${f.votes}${t.colon}+${e.votes.up} / -${e.votes.down}`);
     return out.join('\n');
   }
   // noms de classes, sous-classes, espèces et états dans la langue du compte (« Rogue (Roublard) » en français, selon termsStyle)
@@ -140,8 +142,8 @@ function formatters(t, T = (en, fr) => en || fr) {
     else if (c.access === 'status') out.push('', t.statusOnly);
     if (c.sheet) {
       const s = c.sheet;
-      if (s.hp) out.push(`- ${t.hpL}: ${s.hp.current ?? '?'} / ${s.hp.max ?? '?'}${s.hp.temp ? ` (+${s.hp.temp} temp)` : ''}`);
-      if (s.ac != null) out.push(`- ${t.acL}: ${typeof s.ac === 'object' ? json(s.ac, 500) : s.ac}`);
+      if (s.hp) out.push(`- ${t.hpL}${t.colon}${s.hp.current ?? '?'} / ${s.hp.max ?? '?'}${s.hp.temp ? ` (+${s.hp.temp} temp)` : ''}`);
+      if (s.ac != null) out.push(`- ${t.acL}${t.colon}${typeof s.ac === 'object' ? json(s.ac, 500) : s.ac}`);
       const dv = derivedText(s, t === TEXT.en ? 'en' : 'fr', T);
       if (dv) out.push('', dv);
       out.push('', t.fullSheet(c.version), '```json', json(s, 30000), '```');
@@ -157,6 +159,9 @@ function formatters(t, T = (en, fr) => en || fr) {
 export function buildServer(ctx, user) {
   const lang = normLang(user.lang);
   const t = TEXT[lang];
+  const D = DESC[lang];
+  // types de fiches SRD : identifiants français (historiques) et leurs alias anglais, acceptés tous les deux
+  const srdKindsHelp = lang === 'en' ? srd.KINDS.map((k) => SRD_KIND_ALIASES.en[k] || k).join(', ') : srd.KINDS.map((k) => (SRD_KINDS_EN[k] && SRD_KINDS_EN[k] !== k ? `${k} (${SRD_KINDS_EN[k]})` : k)).join(', ');
   // termes de jeu : anglais seul pour un compte anglais ; en français selon la préférence de l'appli (« EN (FR) » par défaut)
   const style = ['bilingual', 'french', 'english'].includes(user.prefs?.termsStyle) ? user.prefs.termsStyle : 'bilingual';
   const T = (en, fr) => (lang === 'en' || style === 'english' ? en || fr : term(en, fr, 'fr', style));
@@ -227,12 +232,12 @@ export function buildServer(ctx, user) {
     const { sheet, ...rest } = c;
     return sheet ? { ...rest, hp: sheet.hp || null, ac: sheet.ac ?? null, exhaustion: sheet.exhaustion || 0 } : rest;
   };
-  const campaignArg = z.string().max(120).optional().describe('Campaign id or name. Optional: defaults to your only (or first) campaign.');
-  const idArg = (what) => z.string().min(1).max(64).describe(`${what} id (12 characters)`);
+  const campaignArg = z.string().max(120).optional().describe(D.campaign);
+  const idArg = (what) => z.string().min(1).max(64).describe(D.id(what === 'Entry' ? D.entry : D.character));
 
   // ============================================================ compte et campagnes
   tool('whoami', { hints: RO,
-    description: 'Show the signed-in Grimoire user, their campaigns with their role (gm, player, guest) and their own characters. Call this first to know the context.' },
+    description: D.whoami },
   async () => {
     const camps = myCampaigns().map((c) => {
       const actor = actorFor(ctx, user, c.id);
@@ -248,25 +253,25 @@ export function buildServer(ctx, user) {
   });
 
   tool('list_campaigns', { hints: RO,
-    description: 'List the campaigns you belong to, with your role and the members (display name, username, role).' },
+    description: D.list_campaigns },
   async () => {
     const items = myCampaigns().map((c) => {
       const full = campaigns.getCampaign(ctx, user, c.id);
       return { id: c.id, name: c.name, role: c.role, createdAt: c.createdAt, members: full.members.map((m) => ({ id: m.id, username: m.username, displayName: m.displayName, role: m.role })) };
     });
     const text = items.length
-      ? items.map((c) => `## ${c.name}\n- Id: \`${c.id}\` · ${t.yourRole}: ${t.roles[c.role] || c.role}\n- ${t.members}: ${c.members.map((m) => `${m.displayName} (${m.username}, ${t.roles[m.role] || m.role})`).join(', ')}`).join('\n\n')
+      ? items.map((c) => `## ${c.name}\n- Id${t.colon}\`${c.id}\` · ${t.yourRole}${t.colon}${t.roles[c.role] || c.role}\n- ${t.members}${t.colon}${c.members.map((m) => `${m.displayName} (${m.username}, ${t.roles[m.role] || m.role})`).join(', ')}`).join('\n\n')
       : t.notMember;
     return ok(text, { items });
   });
 
   // ============================================================ recherche et lecture
   tool('search', { hints: RO,
-    description: 'Full-text search across the campaign entries you can read (notes, NPCs, places, quests, loot…) and character names, plus the SRD 5.2.1 rules reference. Use it to find ids before get_entry.',
+    description: D.search,
     input: {
-      q: z.string().min(1).max(200).describe('Words to search for (French or English)'),
-      types: z.array(z.enum(entries.TYPES)).max(20).optional().describe('Restrict to these entry types'),
-      include_srd: z.boolean().default(true).describe('Also search the SRD rules reference'),
+      q: z.string().min(1).max(200).describe(D.search_q),
+      types: z.array(z.enum(entries.TYPES)).max(20).optional().describe(D.search_types),
+      include_srd: z.boolean().default(true).describe(D.search_srd),
       limit: z.number().int().min(1).max(50).default(20),
       campaign: campaignArg,
     } },
@@ -281,17 +286,17 @@ export function buildServer(ctx, user) {
   });
 
   tool('list_entries', { hints: RO,
-    description: `List campaign entries you can read, newest first, with an excerpt. Filter by type, owner ("me"), tag, status (data.status, e.g. open/done for quests), visibility (${VIS_HELP}) or text. Use "next" as cursor for the next page.`,
+    description: D.list_entries(),
     input: {
-      type: z.enum(entries.TYPES).optional().describe('Entry type'),
-      owner: z.enum(['me']).optional().describe('"me" = only your own entries'),
+      type: z.enum(entries.TYPES).optional().describe(D.le_type),
+      owner: z.enum(['me']).optional().describe(D.le_owner),
       tag: z.string().max(60).optional(),
-      status: z.string().max(40).optional().describe('Value of data.status (quests: open, done…)'),
+      status: z.string().max(40).optional().describe(D.le_status),
       visibility: z.enum(VIS).optional(),
-      q: z.string().max(200).optional().describe('Full-text filter'),
-      parent_id: z.string().max(64).optional().describe('List the children of this entry (collections, maps)'),
+      q: z.string().max(200).optional().describe(D.le_q),
+      parent_id: z.string().max(64).optional().describe(D.le_parent),
       limit: z.number().int().min(1).max(100).default(25),
-      cursor: z.string().max(120).optional().describe('Value of "next" from a previous call'),
+      cursor: z.string().max(120).optional().describe(D.le_cursor),
       campaign: campaignArg,
     } },
   async ({ type, owner, tag, status, visibility, q, parent_id, limit, cursor, campaign }) => {
@@ -302,7 +307,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('get_entry', { hints: RO,
-    description: 'Read one entry in full: Markdown body, data, tags, links, backlinks, children and comments. Returns "not found" for anything you are not allowed to read.',
+    description: D.get_entry,
     input: { id: idArg('Entry'), campaign: campaignArg } },
   async ({ id, campaign }) => {
     const actor = actorForEntry(id, campaign);
@@ -316,18 +321,18 @@ export function buildServer(ctx, user) {
 
   // ============================================================ écriture d'entrées
   tool('create_entry', { hints: ADD,
-    description: `Create an entry (note, NPC, place, quest, loot, session…) in your name. Visibility defaults to private (${VIS_HELP}). Do not create shared entries without the user's consent. Guests cannot create anything.`,
+    description: D.create_entry(),
     input: {
-      type: z.enum(entries.TYPES).describe('Entry type'),
+      type: z.enum(entries.TYPES).describe(D.le_type),
       title: z.string().min(1).max(300),
-      body: z.string().max(200000).optional().describe('Markdown content; mention entries with entry:<id>'),
+      body: z.string().max(200000).optional().describe(D.ce_body),
       visibility: z.enum(VIS).default('private'),
-      acl: z.array(z.string().max(64)).max(50).optional().describe('For visibility "custom": member usernames, display names or ids'),
+      acl: z.array(z.string().max(64)).max(50).optional().describe(D.ce_acl),
       tags: z.array(z.string().min(1).max(60)).max(30).optional(),
-      data: z.record(z.string(), z.unknown()).optional().describe('Structured fields (e.g. {"status":"open"} for a quest)'),
+      data: z.record(z.string(), z.unknown()).optional().describe(D.ce_data),
       parent_id: z.string().max(64).optional(),
-      session_id: z.string().max(64).optional().describe('Attach to a session entry'),
-      character_id: z.string().max(64).optional().describe('Attach to a character'),
+      session_id: z.string().max(64).optional().describe(D.ce_session),
+      character_id: z.string().max(64).optional().describe(D.ce_character),
       campaign: campaignArg,
     } },
   async (a) => {
@@ -340,19 +345,19 @@ export function buildServer(ctx, user) {
   });
 
   tool('update_entry', { hints: EDIT,
-    description: 'Edit an entry you may write (yours, a shared wiki page, or as GM any group entry). Only the fields given in patch change; "append" adds text at the end of the body; "data" is merged into the existing data. Each edit keeps a revision. Use publish_entry to change visibility.',
+    description: D.update_entry,
     input: {
       id: idArg('Entry'),
       patch: z.object({
         title: z.string().min(1).max(300).optional(),
-        body: z.string().max(200000).optional().describe('Replaces the whole body'),
-        append: z.string().max(50000).optional().describe('Text appended to the body (after a blank line)'),
-        data: z.record(z.string(), z.unknown()).optional().describe('Merged into the existing data'),
-        tags: z.array(z.string().min(1).max(60)).max(30).optional().describe('Replaces the tags'),
-        status: z.string().max(40).optional().describe('Sets data.status'),
+        body: z.string().max(200000).optional().describe(D.ue_body),
+        append: z.string().max(50000).optional().describe(D.ue_append),
+        data: z.record(z.string(), z.unknown()).optional().describe(D.ue_data),
+        tags: z.array(z.string().min(1).max(60)).max(30).optional().describe(D.ue_tags),
+        status: z.string().max(40).optional().describe(D.ue_status),
         pinned: z.boolean().optional(),
       }),
-      if_version: z.number().int().min(1).optional().describe('Fail with a conflict if the entry changed since this version'),
+      if_version: z.number().int().min(1).optional().describe(D.ue_ifv),
       campaign: campaignArg,
     } },
   async ({ id, patch, if_version, campaign }) => {
@@ -376,12 +381,12 @@ export function buildServer(ctx, user) {
   });
 
   tool('publish_entry', { hints: { ...EDIT, idempotentHint: true },
-    description: `Change who can read one of YOUR entries: ${VIS_HELP}. Publishing to "group" makes NPCs, places, quests… shared wiki pages that members can edit. Ask the user before revealing anything.`,
+    description: D.publish_entry(),
     input: {
       id: idArg('Entry'),
       visibility: z.enum(VIS),
-      acl: z.array(z.string().max(64)).max(50).optional().describe('For "custom": member usernames, display names or ids'),
-      collab: z.boolean().optional().describe('For "group": let members edit it (default: yes for wiki types)'),
+      acl: z.array(z.string().max(64)).max(50).optional().describe(D.pe_acl),
+      collab: z.boolean().optional().describe(D.pe_collab),
       campaign: campaignArg,
     } },
   async ({ id, visibility, acl, collab, campaign }) => {
@@ -391,7 +396,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('add_comment', { hints: ADD,
-    description: 'Add a comment in your name under an entry you can read (guests cannot comment).',
+    description: D.add_comment,
     input: { entry_id: idArg('Entry'), body: z.string().min(1).max(5000), campaign: campaignArg } },
   async ({ entry_id, body, campaign }) => {
     const actor = actorForEntry(entry_id, campaign);
@@ -400,7 +405,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('delete_entry', { hints: { ...EDIT, idempotentHint: true },
-    description: 'Move an entry to the trash (its author can restore it from the Grimoire). Only the author can delete; a GM can hide a group entry. Confirm with the user first.',
+    description: D.delete_entry,
     input: { id: idArg('Entry'), campaign: campaignArg } },
   async ({ id, campaign }) => {
     const actor = actorForEntry(id, campaign);
@@ -410,7 +415,7 @@ export function buildServer(ctx, user) {
 
   // ============================================================ personnages
   tool('list_characters', { hints: RO,
-    description: 'List the characters of the campaign as their players share them with you (full sheet, status summary or name only).',
+    description: D.list_characters,
     input: { owner: z.enum(['me']).optional(), status: z.enum(['active', 'retired', 'dead']).optional(), campaign: campaignArg } },
   async ({ owner, status, campaign }) => {
     const actor = actorIn(campaign);
@@ -419,7 +424,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('get_character', { hints: RO,
-    description: 'Read a character: the full sheet if it is yours (or shared in full with you), otherwise the summary its player shares.',
+    description: D.get_character,
     input: { character_id: idArg('Character'), campaign: campaignArg } },
   async ({ character_id, campaign }) => {
     const actor = actorForCharacter(character_id, campaign);
@@ -429,7 +434,7 @@ export function buildServer(ctx, user) {
 
   const actionNames = actionList(characters.rulesSync()).map((a) => a.name);
   tool('list_character_actions', { hints: RO,
-    description: 'List the game actions the rules engine can apply to a character with character_action, with their arguments.' },
+    description: D.list_character_actions },
   async () => {
     const items = actionList(await characters.loadRules());
     // « Dégâts (PV temporaires d’abord…) » → nom court « Dégâts » + précision ; en français : « Damage (Dégâts) — précision »
@@ -439,16 +444,16 @@ export function buildServer(ctx, user) {
       const d = lang === 'en' ? enD : frD || enD;
       return `${T(en, fr)}${d ? ` — ${d}` : ''}`;
     };
-    const line = (a) => `- \`${a.name}\`${label(a) ? ` — ${label(a)}` : ''}${a.args ? ` — ${t.argsL}: ${a.args}` : ''}`;
+    const line = (a) => `- \`${a.name}\`${label(a) ? ` — ${label(a)}` : ''}${a.args ? ` — ${t.argsL}${t.colon}${a.args}` : ''}`;
     return ok([t.actionsH(items.length), '', ...items.map(line), '', t.actionsFoot].join('\n'), { items });
   });
 
   tool('character_action', { hints: EDIT,
-    description: `Apply a game action to one of YOUR characters through the D&D 2024 rules engine (damage, healing, rests, spell slots, conditions, resources…). The server computes the result and keeps a revision (undo_character reverts it). ${actionNames.length ? `Actions: ${actionNames.slice(0, 80).join(', ')}.` : 'Call list_character_actions for the available actions.'}`,
+    description: D.character_action(actionNames),
     input: {
       character_id: idArg('Character'),
-      action: z.string().min(1).max(60).describe('Action name (see list_character_actions)'),
-      args: z.record(z.string(), z.unknown()).optional().describe('Action arguments, e.g. {"amount": 7}'),
+      action: z.string().min(1).max(60).describe(D.ca_action),
+      args: z.record(z.string(), z.unknown()).optional().describe(D.ca_args),
       campaign: campaignArg,
     } },
   async ({ character_id, action, args, campaign }) => {
@@ -469,7 +474,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('undo_character', { hints: EDIT,
-    description: 'Undo the last change made to one of YOUR character sheets (restores the previous revision).',
+    description: D.undo_character,
     input: { character_id: idArg('Character'), campaign: campaignArg } },
   async ({ character_id, campaign }) => {
     const actor = actorForCharacter(character_id, campaign);
@@ -479,18 +484,18 @@ export function buildServer(ctx, user) {
 
   // ============================================================ dés
   tool('roll_dice', { hints: ADD,
-    description: 'Roll dice on the Grimoire server and record the roll (e.g. "1d20+5", "2d6+3", "4d6kh3"). For a character check, give character_id and check (+ check_id) instead of expr: the server adds the right bonus from the sheet (skill, saving throw, ability check or initiative), exhaustion and Halfling Luck. Visibility: private (default), gm, or group to show it to the table.',
+    description: D.roll_dice,
     input: {
-      expr: z.string().min(1).max(80).optional().describe('Dice expression (not needed with check)'),
-      check: z.enum(['skill', 'save', 'ability', 'initiative']).optional().describe('Character check computed from the sheet (needs character_id)'),
-      check_id: z.string().max(40).optional().describe('Skill id (e.g. stealth, perception, sleight) or ability (str, dex, con, int, wis, cha)'),
-      luck: z.boolean().optional().describe('Halfling Luck: reroll natural 1s on the d20 (default: from the sheet)'),
-      crit: z.boolean().optional().describe('Critical hit: double the damage dice'),
-      label: z.string().max(120).optional().describe('What the roll is for, e.g. "Stealth"'),
+      expr: z.string().min(1).max(80).optional().describe(D.rd_expr),
+      check: z.enum(['skill', 'save', 'ability', 'initiative']).optional().describe(D.rd_check),
+      check_id: z.string().max(40).optional().describe(D.rd_checkId),
+      luck: z.boolean().optional().describe(D.rd_luck),
+      crit: z.boolean().optional().describe(D.rd_crit),
+      label: z.string().max(120).optional().describe(D.rd_label),
       visibility: z.enum(['private', 'gm', 'group']).default('private'),
       advantage: z.boolean().optional(),
       disadvantage: z.boolean().optional(),
-      character_id: z.string().max(64).optional().describe('Your character making the roll'),
+      character_id: z.string().max(64).optional().describe(D.rd_char),
       campaign: campaignArg,
     } },
   async (a) => {
@@ -523,10 +528,14 @@ export function buildServer(ctx, user) {
         if (!label) label = what;
         if (luck === undefined) luck = !!d.luck;
         // Empoisonné : désavantage aux tests de caractéristique et de compétence (SRD 5.2.1) ; avantage + désavantage s'annulent
-        if ((a.check === 'skill' || a.check === 'ability') && (c.sheet.conditions || []).some((x) => x?.id === 'poisoned')) {
+        // le libellé dit ce qui s'applique vraiment : un avantage demandé et le désavantage d'Empoisonné s'annulent (QA B-19)
+        const poisoned = (a.check === 'skill' || a.check === 'ability') && (c.sheet.conditions || []).some((x) => x?.id === 'poisoned');
+        const P = T('Poisoned', 'Empoisonné'), ADV = T('Advantage', 'Avantage'), DIS = T('Disadvantage', 'Désavantage');
+        if (poisoned) {
+          if (a.advantage) label += en ? ` · ${ADV} + ${DIS} (${P}): they cancel out` : ` · ${ADV} + ${DIS} : ${P}, ils s’annulent`;
+          else label += en ? ` · ${DIS}: ${P}` : ` · ${DIS} : ${P}`;
           a.disadvantage = true;
-          label += en ? ' · Disadvantage: Poisoned' : ' · Disadvantage (Désavantage) : Poisoned (Empoisonné)';
-        }
+        } else if (a.advantage && a.disadvantage) label += en ? ` · ${ADV} + ${DIS}: they cancel out` : ` · ${ADV} + ${DIS} : ils s’annulent`;
         if (a.advantage && a.disadvantage) a.advantage = a.disadvantage = false;
       }
     }
@@ -540,7 +549,7 @@ export function buildServer(ctx, user) {
 
   // ============================================================ table : combat et fil de la séance
   tool('get_combat', { hints: RO,
-    description: 'Read the combat in progress: initiative order, round, whose turn it is, hit points and conditions you are allowed to see (hidden combatants and secret notes stay with the GM). Read-only: the combat is run in the app.',
+    description: D.get_combat,
     input: { campaign: campaignArg } },
   async ({ campaign }) => {
     const actor = actorIn(campaign);
@@ -573,12 +582,12 @@ export function buildServer(ctx, user) {
   });
 
   tool('post_session_event', { hints: ADD,
-    description: 'Post a short line to the shared log (feed) of the game session in progress (what the table sees live in the app): loot found, a kill, a quote, a clue, an NPC or place met, a rest… Visible to the group by default: only post what the user asked you to share.',
+    description: D.post_session_event,
     input: {
-      text: z.string().min(1).max(2000).describe('The line to post, e.g. "Found 12 gp and a left boot"'),
+      text: z.string().min(1).max(2000).describe(D.ps_text),
       kind: z.enum(['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest', 'other']).default('note'),
       visibility: z.enum(['group', 'gm', 'private']).default('group'),
-      session_id: z.string().max(64).optional().describe('Session entry id (default: the session in progress)'),
+      session_id: z.string().max(64).optional().describe(D.ps_session),
       campaign: campaignArg,
     } },
   async ({ text, kind, visibility, session_id, campaign }) => {
@@ -591,20 +600,21 @@ export function buildServer(ctx, user) {
 
   // ============================================================ référence SRD
   tool('srd_lookup', { hints: RO,
-    description: `Search the SRD 5.2.1 rules reference (spells, monsters, magic items, equipment, conditions, rules glossary, classes, feats, species…) by English or French name. Kinds (French ids): ${srd.KINDS.map((k) => (SRD_KINDS_EN[k] && SRD_KINDS_EN[k] !== k ? `${k} = ${SRD_KINDS_EN[k]}` : k)).join(', ')}.`,
-    input: { q: z.string().min(1).max(100), kind: z.enum(srd.KINDS).optional(), limit: z.number().int().min(1).max(50).default(10) } },
+    description: D.srd_lookup(srdKindsHelp),
+    input: { q: z.string().min(1).max(100), kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)).optional(), limit: z.number().int().min(1).max(50).default(10) } },
   async ({ q, kind, limit }) => {
     if (!srd.available(ctx)) return fail(t.srdMissing);
-    const items = srd.search(ctx, q, { kind, limit });
+    const items = srd.search(ctx, q, { kind: srdKindOf(kind), limit });
     const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${srd.ATTRIBUTION}_`].join('\n');
     return ok(text, { items, attribution: srd.ATTRIBUTION });
   });
 
   tool('srd_get', { hints: RO,
-    description: 'Read the full text of one SRD 5.2.1 record (kind and id come from srd_lookup or search). Licensed CC-BY-4.0.',
-    input: { kind: z.enum(srd.KINDS), id: z.string().min(1).max(120) } },
-  async ({ kind, id }) => {
+    description: D.srd_get,
+    input: { kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)), id: z.string().min(1).max(120) } },
+  async ({ kind: kindIn, id }) => {
     if (!srd.available(ctx)) return fail(t.srdMissing);
+    const kind = srdKindOf(kindIn);
     const rec = srd.get(ctx, kind, id);
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);
     return ok(`${srdText(kind, rec, lang)}\n\n${srd.ATTRIBUTION}`, { kind, id, item: rec, attribution: srd.ATTRIBUTION });
@@ -612,13 +622,14 @@ export function buildServer(ctx, user) {
 
   // ============================================================ activité et récapitulatifs
   const activityLine = (a) => {
-    const what = a.entryId ? `${F.typeL(a.entryType)} ${t.q(F.title(a.entryTitle))} (\`${a.entryId}\`)` : a.characterId ? `${t.characterL} ${a.characterName} (\`${a.characterId}\`)` : '';
-    const det = a.detail?.q ? ` — ${detailText(a.detail.q, lang)}${a.detail.d ? `: ${a.detail.d}` : ''}` : '';
+    // « Sarah a créé « Le moulin » (lieu, `id`) », « Sarah a mis à jour la fiche de Saz (`id`) — Dégâts : … » (QA B-27)
+    const what = a.entryId ? `${t.q(F.title(a.entryTitle))} (${F.typeL(a.entryType)}, \`${a.entryId}\`)` : a.characterId ? `${a.characterName} (\`${a.characterId}\`)` : '';
+    const det = a.detail?.q ? ` — ${detailText(a.detail.q, lang)}${a.detail.d ? `${t.colon}${a.detail.d}` : ''}` : '';
     return `- ${when(a.createdAt)} · ${a.actorName || '?'} ${t.verbs[a.verb] || a.verb} ${what}${det}`;
   };
 
   tool('recent_activity', { hints: RO,
-    description: 'Recent activity in the campaign (entries created, published, edited, commented; character actions), limited to what you can see.',
+    description: D.recent_activity,
     input: { limit: z.number().int().min(1).max(100).default(30), campaign: campaignArg } },
   async ({ limit, campaign }) => {
     const actor = actorIn(campaign);
@@ -627,10 +638,10 @@ export function buildServer(ctx, user) {
   });
 
   tool('session_recap_context', { hints: RO,
-    description: 'Gather what you can read about a game session (the session entry and the entries attached or linked to it; without arguments: the latest session if it is recent) or about a period (entries updated since a date, default 7 days): notes, quests, NPCs, places, loot, clues, plus activity and visible dice rolls. Read-only: use it to draft a session recap, then let the user decide where to save it.',
+    description: D.session_recap_context,
     input: {
-      session_id: z.string().max(64).optional().describe('Id of a "session" entry'),
-      since: z.string().max(40).optional().describe('ISO date; used when no session_id is given (default: 7 days ago)'),
+      session_id: z.string().max(64).optional().describe(D.sr_session),
+      since: z.string().max(40).optional().describe(D.sr_since),
       max_entries: z.number().int().min(1).max(100).default(30),
       campaign: campaignArg,
     } },
@@ -669,7 +680,7 @@ export function buildServer(ctx, user) {
     out.push('', `## ${t.entriesH(items.length)}`);
     for (const e of items) out.push('', `### ${F.title(e.title)} — ${F.typeL(e.type)}, ${F.visL(e.visibility)}, ${t.by(e.mine ? t.you : e.ownerName)}, ${t.updatedOn(when(e.updatedAt))} (\`${e.id}\`)`, F.clip(e.body || '', 2000));
     if (activity.length) out.push('', `## ${t.activityH2}`, ...activity.map(activityLine));
-    if (rolls.length) out.push('', `## ${t.rollsH}`, ...rolls.map((r) => `- ${when(r.createdAt)} · ${r.userName}: ${r.label || r.expr} → ${r.result?.total ?? '?'} (${F.visL(r.visibility)})`));
+    if (rolls.length) out.push('', `## ${t.rollsH}`, ...rolls.map((r) => `- ${when(r.createdAt)} · ${r.userName}${t.colon}${r.label || r.expr} → ${r.result?.total ?? '?'} (${F.visL(r.visibility)})`));
     out.push('', t.recapFoot);
     // structuré : un index (le texte porte déjà le contenu)
     const slim = items.map((e) => ({ id: e.id, type: e.type, title: e.title, visibility: e.visibility, ownerName: e.ownerName, updatedAt: e.updatedAt }));
@@ -727,30 +738,30 @@ export function buildServer(ctx, user) {
 
   server.registerPrompt('session_recap', {
     title: TITLES.session_recap[lang],
-    description: 'Draft a recap of the last game session from what you can read in the Grimoire.',
+    description: D.p_recap,
     argsSchema: {
-      session_id: z.string().optional().describe('Id of the session entry (optional)'),
-      campaign: z.string().optional().describe('Campaign id or name (optional)'),
-      style: z.string().optional().describe('Tone or format wishes, e.g. "epic chronicle", "bullet points"'),
+      session_id: z.string().optional().describe(D.pa_session),
+      campaign: z.string().optional().describe(D.pa_campaign),
+      style: z.string().optional().describe(D.pa_style),
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.recap(a).join('\n') } }] }));
 
   server.registerPrompt('prepare_turn', {
     title: TITLES.prepare_turn[lang],
-    description: 'Help prepare your next turn in combat or exploration, using your character sheet and the SRD rules.',
+    description: D.p_turn,
     argsSchema: {
-      character_id: z.string().optional().describe('Your character id (optional: your first character)'),
-      situation: z.string().optional().describe('What is happening right now'),
-      campaign: z.string().optional().describe('Campaign id or name (optional)'),
+      character_id: z.string().optional().describe(D.pa_character),
+      situation: z.string().optional().describe(D.pa_situation),
+      campaign: z.string().optional().describe(D.pa_campaign),
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.turn(a).join('\n') } }] }));
 
   server.registerPrompt('end_of_session', {
     title: TITLES.end_of_session[lang],
-    description: 'After a game session: collect what happened, update your character sheet with your agreement, and draft a recap and private notes.',
+    description: D.p_end,
     argsSchema: {
-      character_id: z.string().optional().describe('Your character id (optional: your first character)'),
-      campaign: z.string().optional().describe('Campaign id or name (optional)'),
+      character_id: z.string().optional().describe(D.pa_character),
+      campaign: z.string().optional().describe(D.pa_campaign),
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.end(a).join('\n') } }] }));
 

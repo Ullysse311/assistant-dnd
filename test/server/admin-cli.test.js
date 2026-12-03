@@ -239,3 +239,30 @@ test('doctor : bilan par points, code 1 seulement pour un vrai problème ; repè
     fs.rmSync(dist, { recursive: true, force: true });
   }
 });
+
+test('2.0 : reset-link (usage unique, même service que l’appli) et journal d’administration des commandes', async () => {
+  const r = cli(['reset-link', 'remy', '--hours', '2', '--json']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.json.url, /^https:\/\/grimoire\.test\/#\/reset\/[A-Za-z0-9_-]{20,}$/);
+  assert.equal(cli(['reset-link', 'remy', '--hours', '0']).code, 2);
+  assert.equal(cli(['reset-link', 'personne']).code, 1);
+  const { peekReset, useReset } = await import('../../server/services/admin.js');
+  const token = r.json.url.split('#/reset/')[1];
+  assert.equal(peekReset(ctx, token).username, 'remy');
+  ctx.log = { warn: () => {}, info: () => {}, error: () => {} };
+  useReset(ctx, token, 'un-nouveau-mot-de-passe');
+  assert.throws(() => useReset(ctx, token, 'encore-un-autre'), /invalide|expiré/);
+  assert.equal(checkLogin(ctx, 'remy', 'un-nouveau-mot-de-passe').username, 'remy');
+  // reset-password coupe aussi les jetons Claude et annule un lien en attente
+  cli(['reset-link', 'remy']);
+  const rp = cli(['reset-password', 'remy', '--password-stdin', '--json'], 'motdepasse-solide\n');
+  assert.equal(rp.code, 0, rp.err);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM password_resets WHERE used_at IS NULL').get().n, 0);
+  const a = cli(['audit', '--json', '--limit', '50']);
+  assert.equal(a.code, 0, a.err);
+  const acts = a.json.items.map((x) => x.action);
+  for (const k of ['user_reset_link', 'user_reset_used', 'user_password_set', 'user_disabled', 'user_enabled', 'user_signed_out', 'invite_created']) assert.ok(acts.includes(k), `${k} : ${acts.join()}`);
+  assert.ok(a.json.items.filter((x) => x.action !== 'user_reset_used').every((x) => x.cli), 'acteur : ligne de commande');
+  assert.match(cli(['audit']).out, /\(ligne de commande\)\s+user_password_set\s+remy/);
+  assert.equal(cli(['audit', '--limit', '500']).code, 2);
+});

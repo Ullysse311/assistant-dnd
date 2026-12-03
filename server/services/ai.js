@@ -9,6 +9,7 @@ import * as entries from './entries.js';
 import * as characters from './characters.js';
 import * as srd from './srd.js';
 import { search as searchAll } from './search.js';
+import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 
 export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator'];
 const FAST = new Set(['cleanup', 'translate']);
@@ -31,7 +32,7 @@ const LANG = { fr: 'français', en: 'English' };
 function baseSystem(actor, lang) {
   const prefs = actor.user.prefs || {};
   return [
-    `You are the assistant of a Dungeons & Dragons 2024 (fifth edition, 2024 Player's Handbook rules; SRD 5.2.1) West Marches campaign platform called "Grimoire de la Guilde". You help ${actor.user.displayName} (${actor.isGm ? 'the Game Master' : actor.role === 'guest' ? 'a guest' : 'a player'}).`,
+    `You are the assistant of "Grimoire de la Guilde", the platform of a West Marches campaign played with the 2024 fifth-edition rules (SRD 5.2.1). You help ${actor.user.displayName} (${actor.isGm ? 'the Game Master' : actor.role === 'guest' ? 'a guest' : 'a player'}).`,
     lang === 'en'
       ? 'Answer in natural English. Use the official English game terms of the 2024 rules (bold for actions, features, skills and conditions, e.g. **Cunning Action: Disengage**). Never add French translations.'
       : 'Réponds en français. La table joue en anglais : quand tu nommes une action, une aptitude, une compétence ou un état, écris le terme anglais en gras suivi du terme français entre parenthèses, par ex. **Cunning Action: Disengage** (Ruse : Désengagement).',
@@ -42,13 +43,24 @@ function baseSystem(actor, lang) {
   ].join('\n');
 }
 
-function charContext(ctx, actor, characterId) {
+/**
+ * Personnage du joueur pour Claude (R6) : l'essentiel de la fiche, puis les valeurs CALCULÉES par le moteur de règles
+ * (CA, initiative, vitesse et son détail, attaques chiffrées, DD, ressources restantes, bonus sourcés) et un résumé
+ * court de ses réserves et registres. Seulement SON personnage (owner: 'me') et SES registres.
+ */
+export function charContext(ctx, actor, characterId) {
   const mine = characters.list(ctx, actor, { owner: 'me', status: 'active' });
   const c = characterId ? mine.find((x) => x.id === characterId) : mine[0];
   if (!c?.sheet) return '';
   const s = c.sheet;
-  const keep = { name: s.name, species: s.species, classes: s.classes, level: s.level, hp: s.hp, ac: s.ac, speed: s.speed, abilities: s.abilities, conditions: s.conditions, exhaustion: s.exhaustion, inspiration: s.inspiration, slots: s.slots, resources: s.resources, concentration: s.concentration, attacks: s.attacks, features: (s.features || []).map((f) => f.name || f.id || f).slice(0, 40), skills: s.skills, saves: s.saves, inventory: (s.inventory || []).slice(0, 60).map((i) => `${i.name}${i.qty > 1 ? ` x${i.qty}` : ''}`), money: s.money };
-  return `\n<character_sheet owner="${actor.user.displayName}">\n${JSON.stringify(keep)}\n</character_sheet>`;
+  const keep = { name: s.name, species: s.species, classes: s.classes, level: s.level, hp: s.hp, abilities: s.abilities, conditions: s.conditions, exhaustion: s.exhaustion, inspiration: s.inspiration, concentration: s.concentration, feats: Array.isArray(s.feats) ? s.feats.slice(0, 20) : undefined, features: (s.features || []).map((f) => f.name || f.id || f).slice(0, 40), inventory: (s.inventory || []).slice(0, 60).map((i) => `${i.name}${i.qty > 1 ? ` x${i.qty}` : ''}${i.equipped ? ' (equipped)' : ''}`), money: s.money };
+  const comp = computed(characters.rulesSync(), s);
+  let regs = [];
+  try { regs = registers(ctx, actor); } catch { /* registres facultatifs */ }
+  const extra = reservesText(reserves(s), regs);
+  return `\n<character_sheet owner="${actor.user.displayName}">\n${JSON.stringify(keep)}\n</character_sheet>`
+    + (comp ? `\n<computed_values note="Computed by the rules engine from the sheet: use these numbers as they are, do not recompute them.">\n${JSON.stringify(comp)}\n</computed_values>` : '')
+    + (extra ? `\n<reserves_and_registers>\n${extra}\n</reserves_and_registers>` : '');
 }
 function entriesContext(items, max = 12, maxChars = 1200) {
   return items.slice(0, max).map((e) => `<entry id="${e.id}" type="${e.type}" title="${String(e.title).replace(/"/g, "'")}" by="${e.ownerName}" visibility="${e.visibility}">\n${String(e.body ?? e.excerpt ?? '').slice(0, maxChars)}\n</entry>`).join('\n');
@@ -170,6 +182,7 @@ function aiError(e) {
 export async function run(ctx, actor, opts) {
   const mode = opts.mode || 'ask';
   const key = checkAccess(ctx, actor, mode);
+  await characters.loadRules().catch(() => null);
   const p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
   const c = await client(ctx, key);
   let msg;
@@ -184,6 +197,7 @@ export async function run(ctx, actor, opts) {
 export async function stream(ctx, actor, opts, res) {
   const mode = opts.mode || 'ask';
   const key = checkAccess(ctx, actor, mode);
+  await characters.loadRules().catch(() => null);
   const p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
   const c = await client(ctx, key);
   res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });

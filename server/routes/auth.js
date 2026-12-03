@@ -3,6 +3,7 @@ import { loginLimit as sharedLoginLimit } from '../lib/login-limit.js';
 import { createSession, destroySession, setSessionCookie, clearSessionCookie, COOKIE, userFromRequest } from '../lib/auth.js';
 import * as users from '../services/users.js';
 import * as campaigns from '../services/campaigns.js';
+import * as admin from '../services/admin.js';
 import { str } from '../lib/validate.js';
 import { langOf, tr } from '../lib/i18n.js';
 
@@ -35,14 +36,25 @@ export default function (router, ctx) {
     res.status(201).json({ user: users.getUser(ctx, out.user.id), campaignId: out.campaignId });
   });
 
+  // lien de réinitialisation du mot de passe créé par un administrateur (#/reset/<jeton>) : usage unique, limité comme la connexion
+  router.get('/reset/:token', loginLimit, (req, res) => res.json(admin.peekReset(ctx, req.params.token)));
+  router.post('/reset/:token', loginLimit, (req, res) => {
+    const u = admin.useReset(ctx, req.params.token, req.body?.password);
+    // ce navigateur passe sur le compte réinitialisé (l'ancienne session de l'appareil est fermée)
+    destroySession(ctx, req.cookies?.[COOKIE]);
+    setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
+    res.json({ user: u });
+  });
+
   router.get('/me', user, (req, res) => res.json({ user: req.user, campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
   router.patch('/me', user, (req, res) => res.json({ user: users.updateProfile(ctx, req.user.id, req.body || {}) }));
   router.post('/me/password', loginLimit, user, (req, res) => {
     users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);
     // déconnecte les autres appareils
     ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(req.user.id);
-    // et les accès accordés à Claude (le connecteur devra se reconnecter)
+    // et les accès accordés à Claude (le connecteur devra se reconnecter) ; un lien de réinitialisation en attente ne sert plus
     ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(new Date().toISOString(), req.user.id);
+    ctx.db.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').run(req.user.id);
     ctx.hub.dropUserEverywhere(req.user.id);
     setSessionCookie(ctx, res, createSession(ctx, req.user.id, req.get('user-agent')));
     res.json({ ok: true });

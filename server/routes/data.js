@@ -1,4 +1,4 @@
-// Fichiers, secrets (clés), IA, exports, import Tobin HQ, Slack
+// Fichiers, secrets (clés), IA, exports, import « … HQ », Slack
 import fs from 'node:fs';
 import multer from 'multer';
 import * as assets from '../services/assets.js';
@@ -60,7 +60,10 @@ export default function (router, ctx) {
   });
   router.get('/campaigns/:cid/book', user, actor, (req, res) => res.json(exporter.book(ctx, req.actor)));
 
-  // ---- import Tobin HQ (corps JSON jusqu'à 2 Mo, voir app.js)
-  router.post('/campaigns/:cid/import/tobinhq/preview', user, actor, (req, res) => res.json(importer.preview(req.body)));
-  router.post('/campaigns/:cid/import/tobinhq', user, actor, async (req, res) => res.json(await importer.importTobin(ctx, req.actor, req.body?.backup ?? req.body, { character: req.body?.character !== false })));
+  // ---- import d'une sauvegarde « … HQ » (Tobin HQ, Mass Baf' HQ…) ; corps JSON jusqu'à 2 Mo, voir app.js.
+  // /import/hq (2.0) et /import/tobinhq (1.x) sont la même route.
+  for (const name of ['hq', 'tobinhq']) {
+    router.post(`/campaigns/:cid/import/${name}/preview`, user, actor, (req, res) => res.json(importer.preview(req.body?.backup ?? req.body, ctx)));
+    router.post(`/campaigns/:cid/import/${name}`, user, actor, async (req, res) => res.json(await importer.importBackup(ctx, req.actor, req.body?.backup ?? req.body, { character: req.body?.character !== false })));
+  }
 }

@@ -1,11 +1,16 @@
 // Campagnes, membres, invitations, préférences par campagne, activité
 import * as campaigns from '../services/campaigns.js';
 import { listActivity } from '../services/activity.js';
+import { logAdmin } from '../lib/audit.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
   router.get('/campaigns', user, (req, res) => res.json({ items: campaigns.listCampaigns(ctx, req.user) }));
-  router.post('/campaigns', user, (req, res) => res.status(201).json(campaigns.createCampaign(ctx, req.user, req.body || {})));
+  router.post('/campaigns', user, (req, res) => {
+    const c = campaigns.createCampaign(ctx, req.user, req.body || {});
+    logAdmin(ctx, req.user.id, 'campaign_created', { targetUserId: req.user.id, campaignId: c.id, detail: { campaignName: c.name, targetName: req.user.displayName, targetUsername: req.user.username } });
+    res.status(201).json(c);
+  });
   router.get('/campaigns/:cid', user, actor, (req, res) => res.json(campaigns.getCampaign(ctx, req.user, req.params.cid)));
   router.patch('/campaigns/:cid', user, actor, (req, res) => res.json(campaigns.updateCampaign(ctx, req.actor, req.body || {})));
   router.get('/campaigns/:cid/members', user, actor, (req, res) => res.json({ items: campaigns.listMembers(ctx, req.params.cid) }));
@@ -18,6 +23,5 @@ export default function (router, ctx) {
   router.patch('/campaigns/:cid/prefs', user, actor, (req, res) => res.json(campaigns.setMemberPrefs(ctx, req.actor, req.body || {})));
   router.put('/campaigns/:cid/prefs', user, actor, (req, res) => res.json(campaigns.setMemberPrefs(ctx, req.actor, req.body || {}, { merge: false })));
   router.get('/campaigns/:cid/activity', user, actor, (req, res) => res.json({ items: listActivity(ctx, req.actor, { limit: req.query.limit ?? 50, before: req.query.before }) }));
-  // invitation sans campagne (administrateur) : nouveau compte, ou nouvel administrateur
-  router.post('/admin/invites', ctx.mw.admin, (req, res) => res.status(201).json(campaigns.createInvite(ctx, req.user, { ...(req.body || {}), campaignId: null })));
+  // invitation sans campagne (administrateur) : POST /admin/invites, dans routes/admin.js (journalisée)
 }

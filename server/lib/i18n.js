@@ -26,6 +26,7 @@ const FIELDS = {
   'message': 'message', 'mode': 'mode', 'mot de passe': 'password', 'nom affiché': 'display name', 'nom': 'name', 'partage MJ': 'GM sharing', 'partage groupe': 'group sharing',
   'portée': 'scope', 'préférences': 'preferences', 'recherche': 'search', 'réglages': 'settings', 'rôle': 'role', 'statut': 'status', 'texte': 'text', 'titre': 'title',
   'type de secret': 'secret type', 'type': 'type', 'valeur': 'value', 'visibilité': 'visibility', 'vote': 'vote', 'champ': 'field', 'nombre': 'number', 'objet': 'object',
+  'cible': 'target', 'libellé': 'label', 'note': 'note',
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -73,6 +74,17 @@ const EXACT = {
   'Slack ne répond pas.': 'Slack is not responding.', 'Slack n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Slack is not set up for this campaign (the GM adds a webhook in the settings).',
   'Erreur interne du serveur.': 'Internal server error.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
   'Route inconnue.': 'Unknown route.', 'Trop de requêtes. Patiente un instant.': 'Too many requests. Please wait a moment.', 'Trop de tentatives. Réessaie dans une minute.': 'Too many attempts. Try again in a minute.',
+  // 2.0 : administration, réinitialisation, écran de table, bonus du MJ, import « … HQ »
+  'Trop de tentatives sur ce compte. Réessaie dans quelques minutes.': 'Too many attempts on this account. Try again in a few minutes.',
+  'Confirmation requise.': 'Confirmation required.', 'Lien de réinitialisation invalide ou expiré.': 'Invalid or expired reset link.',
+  'Tu ne peux pas bloquer ton propre compte.': 'You cannot block your own account.',
+  'C’est le dernier administrateur actif : nomme d’abord un autre administrateur.': 'This is the last active administrator: make someone else an administrator first.',
+  'Pour te retirer l’administration, retape ton identifiant.': 'To remove your own administrator rights, type your username again.',
+  'Ce compte est bloqué.': 'This account is blocked.', 'Écran de table introuvable ou révoqué.': 'Table screen not found or revoked.',
+  'Trop d’écrans de table actifs : révoque d’abord un ancien lien.': 'Too many active table screens: revoke an old link first.',
+  'Cible de bonus inconnue.': 'Unknown bonus target.', 'Un bonus de 0 ne change rien.': 'A bonus of 0 changes nothing.',
+  'Trop de bonus du MJ sur cette fiche.': 'Too many GM bonuses on this sheet.', 'Bonus introuvable.': 'Bonus not found.',
+  'Ce fichier n’est pas une sauvegarde « … HQ » (Tobin HQ, Mass Baf’ HQ…).': 'This file is not a “… HQ” backup (Tobin HQ, Mass Baf’ HQ…).',
   'Expression de dés invalide.': 'Invalid dice expression.', 'Guide introuvable.': 'Guide not found.', 'Seul le MJ peut trancher.': 'Only the GM can decide this.', 'Tu ne peux inscrire que toi-même.': 'You can only sign yourself up.', 'Tu ne peux modifier que ta propre réponse.': 'You can only change your own answer.', 'Seul l’un des deux joueurs concernés solde une dette.': 'Only one of the two players involved can settle a debt.', 'Un invité utilise seulement sa propre clé.': 'Guests can only use their own key.', 'Tu as beaucoup sollicité l’IA : réessaie dans un moment.': 'You have been using the AI a lot: try again later.', 'Service de notifications non reconnu.': 'Unrecognized push service.', 'Masqué par le MJ.': 'Hidden by the GM.', 'Aucune campagne.': 'No campaign.',
 };
 const PATTERNS = [

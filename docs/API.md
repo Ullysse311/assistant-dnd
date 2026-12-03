@@ -11,9 +11,10 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 
 | Méthode | Route | Corps / requête | Réponse |
 | --- | --- | --- | --- |
-| POST | `/auth/login` | `{ username, password }` | `{ user }` + cookie |
+| POST | `/auth/login` | `{ username, password }` | `{ user }` + cookie. 429 `rate_limited` : trop d'**échecs** depuis cette adresse (`LOGIN_RATE_LIMIT`/min) ou sur ce compte (`LOGIN_ACCOUNT_LIMIT` en 15 min) ; les connexions réussies ne comptent pas |
 | POST | `/auth/logout` | | `{ ok }` |
-| GET | `/invites/:token` | | `{ campaignName, role }` (404 si invalide/expirée) |
+| GET | `/invites/:token` | | `{ campaignName, role, accountOnly, admin }` (404 si invalide/expirée) ; `accountOnly` : compte seul, sans campagne |
+| GET / POST | `/reset/:token` | POST `{ password }` | lien de réinitialisation créé par un administrateur (`#/reset/<jeton>`) : GET `{ username, displayName, lang, expiresAt }` ; POST : nouveau mot de passe, toutes les sessions et jetons Claude du compte coupés, cet appareil connecté → `{ user }` + cookie. Usage unique ; 404 si invalide, expiré, utilisé ou compte bloqué. Limité comme la connexion |
 | POST | `/invites/:token/accept` | connecté : `{}` ; sinon `{ username, password, displayName, lang }` | 201 `{ user, campaignId }` + cookie |
 | GET | `/me` | | `{ user, campaigns: [{id,name,role,members,settings}], features: {mcp, ai, push, vapidPublicKey, srd, baseUrl, version} }` |
 | PATCH | `/me` | `{ displayName?, email?, lang?: 'fr'|'en', prefs?: {...fusion} }` | `{ user }` |
@@ -34,11 +35,33 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | GET / PATCH | `/campaigns/:cid` | `{ id, name, settings, role, prefs, members }` ; PATCH MJ : `{ name?, settings? }` |
 | GET | `/campaigns/:cid/members` | `[{ id, username, displayName, role, joinedAt, lastSeenAt }]` |
 | PATCH / DELETE | `/campaigns/:cid/members/:uid` | MJ : `{ role: 'gm'|'player'|'guest' }` ; au moins un MJ reste |
-| GET / POST / DELETE | `/campaigns/:cid/invites[/:ref]` | MJ : POST `{ role, days?, note? }` → `{ token, url, expiresAt }` |
-| POST | `/admin/invites` | admin : invitation sans campagne `{ makeAdmin?, days? }` |
+| GET / POST / DELETE | `/campaigns/:cid/invites[/:ref]` | MJ : POST `{ role, days?, note? }` → `{ token, ref, url, role, makeAdmin, expiresAt }` (`ref` = référence de la liste) |
+| POST | `/admin/invites` | admin : invitation sans campagne `{ makeAdmin?, days? }`, ou dans une campagne choisie `{ campaignId, role }` (journalisée) |
 | GET | `/admin/health` | admin : bilan de santé du serveur (le même que `admin.sh doctor`), dans la langue du compte : `{ ok, errors, warnings, checks: [{ id, level: ok\|warn\|error, text, fix? }], summary, checkedAt }` |
 | GET / PATCH / PUT | `/campaigns/:cid/prefs` | mes réglages pour cette campagne (tableau de bord, thème…) ; PATCH fusionne, PUT remplace |
 | GET | `/campaigns/:cid/activity?limit&before` | fil d'activité filtré par mes droits : `[{ id, verb, actorName, entryId, entryType, entryTitle, characterId, characterName, detail, createdAt }]` |
+
+### Administration (2.0) : administrateurs seulement
+
+Toutes ces routes répondent 401 sans session et 403 à tout compte non administrateur (MJ compris). **Toute écriture exige `{ confirm: true }`** dans le corps (400 `confirm_required` sinon) et laisse une ligne au journal d'administration.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/admin/users?q=` | comptes (recherche : identifiant, nom affiché, adresse) : `[{ id, username, displayName, email, isAdmin, disabled, lang, createdAt, lastSeenAt, lastActiveAt, sessions, claude: { apps, lastUsedAt }, resetPendingUntil, campaigns: [{ id, name, role, joinedAt }] }]` ; jamais de hachage ni de jeton |
+| GET | `/admin/users/:uid` | `{ user }` : la même chose + `devices` (appareils connectés : `createdAt, expiresAt, ua`) et `claudeApps` (`clientId, name, lastUsedAt, active`) |
+| POST | `/admin/users/:uid/reset-link` | `{ confirm, hours? (1-336, défaut 72) }` → 201 `{ url, token, expiresAt }` : **affiché une seule fois** (seul le hachage est gardé) ; remplace le lien précédent |
+| POST | `/admin/users/:uid/reset-link/revoke` | annule le lien en attente → `{ revoked }` |
+| POST | `/admin/users/:uid/disable` · `/enable` | bloquer (sessions, jetons et codes Claude coupés, flux temps réel fermés) ou débloquer. Jamais soi-même (403), jamais le dernier administrateur actif (403) |
+| POST | `/admin/users/:uid/signout` | déconnecter partout (site + Claude) ; pour soi-même, l'appareil qui le demande reste connecté |
+| POST | `/admin/users/:uid/admin` | `{ confirm, isAdmin, confirmUsername? }` : donner ou retirer l'administration. Jamais le dernier administrateur actif (403) ; se retirer soi-même exige `confirmUsername` = son identifiant (400 `strong_confirm_required`) |
+| POST | `/admin/campaigns/:cid/members/:uid/role` | `{ confirm, role }` : rôle dans une campagne (l'administrateur n'a pas besoin d'en être membre) ; la campagne garde au moins un MJ |
+| POST | `/admin/campaigns/:cid/members/:uid/remove` | retirer d'une campagne (personnages et notes gardés) ; au moins un MJ reste |
+| GET | `/admin/invites` | invitations encore utilisables, toutes campagnes : `[{ ref, campaignId, campaignName, role, makeAdmin, note, createdBy, createdByName, createdAt, expiresAt }]` |
+| POST | `/admin/invites/:ref/revoke` | révoque une invitation |
+| GET / POST | `/admin/campaigns` | toutes les campagnes (`gms, players, guests, characters`) ; POST `{ confirm, name, settings?, gmUserId? }` : sans `gmUserId`, l'administrateur en est le MJ ; avec, ce compte l'est (l'administrateur n'en devient pas membre) |
+| GET | `/admin/audit?limit=&before=&user=` | journal d'administration, le plus récent d'abord : `{ items: [{ id, action, actorId, actorName, actorUsername, cli, targetUserId, targetName, targetUsername, campaignId, campaignName, detail, createdAt }], next }` (`cli` : action de `scripts/admin.mjs`) |
+
+Actions du journal : `user_reset_link`, `user_reset_revoked`, `user_reset_used`, `user_disabled`, `user_enabled`, `user_signed_out`, `user_admin_granted`, `user_admin_revoked`, `user_created`, `user_password_set` (ligne de commande), `member_role`, `member_removed`, `invite_created`, `invite_revoked`, `campaign_created`.
 
 `settings` de campagne (libre, conseillé) : `lang` du contenu partagé, `tithe` (0.1), `guildName`, `calendar` (calendrier en jeu), `slackChannelName`, `timezone` (fuseau IANA, défaut `Europe/Paris` : heures des expéditions, rappels, export ICS).
 
@@ -104,6 +127,14 @@ Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des lie
 
 Vue d'un personnage : `{ id, name, ownerId, ownerName, status, theme, portrait, access, species, classes, level, hpState: unhurt|hurt|bloodied|down|dead, conditions, sheet?, version?, shareGroup?, shareGm? }`.
 
+**Bonus du MJ** (le seul cas où un MJ écrit dans la fiche d'un joueur) :
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `…/characters/:id/gm-bonuses` | MJ de la campagne ou joueur du personnage (sinon 404) : `{ items: [{ id, target, value, label, note, source: 'gm', by, byName, at }] }` (même si le partage MJ est « état seulement » : seuls ces bonus sont montrés) |
+| POST | `…/characters/:id/gm-bonuses` | MJ seulement : `{ target, value (-100..100, ≠ 0), label?, note? }` → 201 `{ bonus, items }`. Cibles : `speed`, `speed.<walk\|climb\|swim\|fly\|burrow>`, `ac`, `init`, `hpMax`, `attack`, `damage`, `saves`, `save.<ab>`, `skill.<id>`, `passive.<perception\|insight\|investigation>`, `spellDc`, `spellAttack`. Libellé par défaut dans la langue du joueur (« Accordé par Noah »). Ajouté à `sheet.bonuses` (`source: 'gm'`), révision de la fiche, activité bilingue, notification `gm_bonus` au joueur |
+| DELETE | `…/characters/:id/gm-bonuses/:bid` | MJ seulement ; seulement un bonus `source: 'gm'` (jamais un bonus d'objet ou saisi par le joueur) |
+
 ## Jouer
 
 | Méthode | Route | Notes |
@@ -128,20 +159,32 @@ Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, cha
 | Méthode | Route | Notes |
 | --- | --- | --- |
 | GET | `/campaigns/:cid/events` | **SSE** : `event: hello`, `event: change` `{kind: entry|character|combat|member|campaign|dice|notification, id, action, type?, notification?}`, `event: ping` |
-| GET | `/notifications?campaign=&unread=1` | `{ items, unread }` ; types : `your_turn, revealed, gm_answer` (`payload.answer` : début de la réponse), `comment, mention, session, expedition` (rappels : `payload.reminder` = `tomorrow|today|soon`, `payload.time`) ; `on_deck` (« tu es le prochain ») arrive seulement en temps réel, sans cloche ni push |
+| GET | `/notifications?campaign=&unread=1` | `{ items, unread }` ; types : `your_turn, revealed, gm_answer` (`payload.answer` : début de la réponse), `comment, mention, session, expedition` (rappels : `payload.reminder` = `tomorrow|today|soon`, `payload.time`), `gm_bonus` (`payload` : `characterId, name, action: added|removed, target, value, label, by, title` — `title` déjà rédigé dans la langue du joueur) ; `on_deck` (« tu es le prochain ») arrive seulement en temps réel, sans cloche ni push |
 | POST | `/notifications/read` | `{ ids: [...] | 'all' }` |
 | POST | `/push/subscribe` · `/push/unsubscribe` | abonnement Web Push (`features.vapidPublicKey`) |
 | POST | `/campaigns/:cid/assets` | multipart `file` (+ `visibility`, `name`) ; PNG, JPEG, WebP, GIF, AVIF, PDF ; ≤ 8 Mo → `{ id, url, mime, size }` |
 | GET / PATCH / DELETE | `/campaigns/:cid/assets/:id` | fichier (contrôle d'accès) |
 | GET | `/campaigns/:cid/ai` | `{ available, source: user|campaign|server, model }` |
-| POST | `/campaigns/:cid/ai[?stream=1]` | `{ mode, input, history?, sessionId?, entryId?, characterId?, voice?, lang? }` ; modes : `ask, turn, rules, memory, cleanup, recap, chronicle, briefing, translate, generator (MJ)` ; flux SSE `event: text {d}`, `done {text, json?}`, `error` |
+| POST | `/campaigns/:cid/ai[?stream=1]` | `{ mode, input, history?, sessionId?, entryId?, characterId?, voice?, lang? }` ; modes : `ask, turn, rules, memory, cleanup, recap, chronicle, briefing, translate, generator (MJ)` ; flux SSE `event: text {d}`, `done {text, json?}`, `error`. Modes `ask`, `turn`, `rules` : Claude reçoit la fiche **calculée** du personnage du joueur (`derive()` : CA, initiative, vitesse et son détail, attaques chiffrées, DD, emplacements, ressources restantes, bonus sourcés) et un résumé de ses réserves et registres (les siens seulement) |
 | GET / PUT / DELETE | `/campaigns/:cid/secrets[/:kind]` | MJ : `anthropic`, `slack_webhook` |
 | GET / POST | `/campaigns/:cid/slack` | POST `{ text, confirm: true, sessionId? }` — **toujours après confirmation explicite dans l'interface** (`sessionId` : marque `slackPostedAt`) |
 | GET | `/docs/:name?lang=` | guides en Markdown : `connecteur`, `joueur`, `deploiement` (adresse réelle substituée) |
 | GET | `/campaigns/:cid/achievements` · `/pantheon` | succès du groupe, personnages tombés |
 | GET | `/campaigns/:cid/export?format=json|md|ics&scope=mine|readable` | sauvegarde JSON, coffre Obsidian (zip), agenda |
 | GET | `/campaigns/:cid/book` | livre de campagne (sessions publiques + pages communes) |
-| POST | `/campaigns/:cid/import/tobinhq/preview` · `/import/tobinhq` | sauvegarde Tobin HQ (`{ backup, character? }`) → tout en privé |
+| POST | `/campaigns/:cid/import/hq/preview` · `/import/hq` | sauvegarde d'une appli « … HQ » (Tobin HQ, Mass Baf' HQ… : `app` terminé par « HQ » ; `source` facultatif pour un fichier converti) ; `{ backup, character? }` → tout en privé. Préfixe des documents du personnage détecté (`<préfixe>/fiche`, `<préfixe>/etat`), fiche convertie par `migrateTobin`, thème d'après le personnage, `importedFrom` (nom de l'appli). Aperçu : `{ app, prefix, character, theme, journal{…}, party, bestiary, bestiaryImages, sessions, summaries, registry, bakeries, gifts, reserve, inventory }` ; import : `{ app, character, theme, created, skipped, linked, images }`. Résumés de session (`resumeFR`), registres (chaussures gauches, « Carnet des boulangeries », « Pains donnés »), bestiaire (`portraitAlt`, `portraitCredit`, `portraitSource` https, `portraitLicense` ; image intégrée `data:image/…` importée en fichier privé) ; le lien « officiel » vers un site tiers n'est jamais repris. Ré-import sans doublon. `/import/tobinhq[/preview]` : même route (1.x) |
+
+## Écran de table (2.0)
+
+Un jeton « affichage » par écran (télévision, tablette posée sur la table), créé et révoqué par un MJ. Il ne donne accès qu'aux routes `/display/:token…`, en lecture seule, avec **moins** que les droits d'un invité : seulement ce qui est publié au groupe.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET / POST | `/campaigns/:cid/display-tokens` | MJ : liste `[{ ref, label, createdAt, lastUsedAt, createdByName }]` ; POST `{ label? }` → 201 `{ ref, token, url: '<BASE_URL>/#/tv/<jeton>', label, createdAt }` (**affiché une seule fois** ; 10 écrans actifs au plus) |
+| DELETE | `/campaigns/:cid/display-tokens/:ref` | MJ : révoque (l'écran ouvert est coupé tout de suite) |
+| GET | `/display/:token` | sans compte : `{ campaign: { id, name, lang }, label, session: { id, title, number, gameDate, startedAt } \| null, combat: { id, name, round, started, turn: { id, name, kind } \| null, order: [{ id, name, kind, init, current, hpState?, conditions, exhaustion? }] } \| null, revealed: { id, type: handout\|map, title, body, revealedAt, image, data? (carte) } \| null, quote: { id, text, author, at } \| null, at }`. Jamais de combattant caché (ni son tour), de PV chiffrés, de CA, de note ou de journal ; PJ selon le partage de groupe de leur joueur ; document ou carte : le dernier révélé au groupe pendant la soirée en cours (vue d'un non-MJ) ; citation du soir : la dernière citation publiée pendant la soirée (sinon la dernière). 404 si le jeton est inconnu ou révoqué |
+| GET | `/display/:token/assets/:id` | seulement le fichier du document ou de la carte révélés, et seulement s'il est publié au groupe |
+| GET | `/display/:token/events` | **SSE** : `hello`, puis `change` (`{ kind, id, action }` des entrées publiées, du combat, des personnages) : l'écran relit alors `/display/:token`. Coupé à la révocation |
 
 ## Connecteur Claude (MCP)
 

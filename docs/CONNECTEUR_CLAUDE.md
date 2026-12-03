@@ -101,7 +101,7 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 
 Le serveur propose 22 outils et trois modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour** et **Fin de séance**. Ce dernier recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
 
-**Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les termes de jeu suivent aussi cette langue et, en français, ton choix **Réglages → Apparence → Termes de jeu**. Les **descriptions** des outils (le texte que Claude lit pour choisir un outil, visible aussi dans le détail du connecteur) restent en anglais, quelle que soit la langue du compte. Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
+**Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les termes de jeu suivent aussi cette langue et, en français, ton choix **Réglages → Apparence → Termes de jeu**. Depuis la 2.0, les **descriptions** des outils et des modèles (le texte que Claude lit pour choisir un outil, visible aussi dans le détail du connecteur) suivent elles aussi la langue du compte. L'outil `srd_get` accepte les types de fiches en français (`sort`, `monstre`…) comme en anglais (`spell`, `monster`…). Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
 
 Exemples de demandes :
 
@@ -155,7 +155,8 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | --- | --- |
 | `BASE_URL` | **Obligatoire en production** : l'adresse publique exacte (`https://grimoire.example.fr`). Elle sert à l'émetteur OAuth, aux métadonnées et à la vérification de l'audience des jetons ; si elle change, les joueurs doivent reconnecter le connecteur. |
 | `OAUTH_EXTRA_REDIRECT_URIS` | Facultatif. Adresses de retour supplémentaires autorisées pour l'enregistrement des clients, séparées par des virgules, comparées exactement (ex. un autre client MCP auto-hébergé en HTTPS). Par défaut seules sont acceptées `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` et les boucles locales `http://localhost:<port>/…`, `http://127.0.0.1:<port>/…` (`[::1]` aussi). |
-| `LOGIN_RATE_LIMIT` | Facultatif. Tentatives de connexion par minute et par adresse IP (10 par défaut), pour la connexion à l'appli comme pour la page `/authorize` du connecteur. |
+| `LOGIN_RATE_LIMIT` | Facultatif. Tentatives de connexion **ratées** par minute et par adresse IP (10 par défaut), pour la connexion à l'appli comme pour la page `/authorize` du connecteur ; les connexions réussies ne comptent pas (une table entière derrière la même box se connecte d'un coup). |
+| `LOGIN_ACCOUNT_LIMIT` | Facultatif. Échecs permis sur un même compte en 15 minutes, toutes adresses confondues (30 par défaut) ; une connexion réussie remet le compteur à zéro. |
 
 ### Réseau
 

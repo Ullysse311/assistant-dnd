@@ -1,0 +1,61 @@
+// Administration (Réglages → Administration) : comptes, adhésions, invitations en attente, campagnes, journal.
+// Toutes les routes sont réservées aux administrateurs (ctx.mw.admin) ; toute écriture exige { confirm: true }.
+import * as admin from '../services/admin.js';
+import * as campaigns from '../services/campaigns.js';
+import { listAdmin, logAdmin } from '../lib/audit.js';
+import { COOKIE } from '../lib/auth.js';
+import { sha256 } from '../lib/ids.js';
+import { notFound } from '../lib/errors.js';
+import { bool } from '../lib/validate.js';
+
+export default function (router, ctx) {
+  const A = ctx.mw.admin;
+  const confirmed = (req) => { admin.needConfirm(req.body); return req.body; };
+
+  // ---- comptes
+  router.get('/admin/users', A, (req, res) => res.json({ items: admin.listUsers(ctx, { q: req.query.q }) }));
+  router.get('/admin/users/:uid', A, (req, res) => res.json({ user: admin.getUserDetail(ctx, req.params.uid) }));
+  router.post('/admin/users/:uid/reset-link', A, (req, res) => res.status(201).json(admin.createResetLink(ctx, req.user, req.params.uid, confirmed(req))));
+  router.post('/admin/users/:uid/reset-link/revoke', A, (req, res) => { confirmed(req); res.json(admin.revokeResetLinks(ctx, req.user, req.params.uid)); });
+  router.post('/admin/users/:uid/disable', A, (req, res) => { confirmed(req); res.json(admin.setDisabled(ctx, req.user, req.params.uid, true)); });
+  router.post('/admin/users/:uid/enable', A, (req, res) => { confirmed(req); res.json(admin.setDisabled(ctx, req.user, req.params.uid, false)); });
+  router.post('/admin/users/:uid/signout', A, (req, res) => {
+    confirmed(req);
+    const tok = req.cookies?.[COOKIE];
+    res.json(admin.signOutEverywhere(ctx, req.user, req.params.uid, { currentHash: tok ? sha256(tok) : null }));
+  });
+  router.post('/admin/users/:uid/admin', A, (req, res) => {
+    const b = confirmed(req);
+    res.json(admin.setAdmin(ctx, req.user, req.params.uid, bool(b.isAdmin), { confirmUsername: b.confirmUsername }));
+  });
+
+  // ---- adhésions (l'administrateur n'a pas besoin d'être membre de la campagne)
+  router.post('/admin/campaigns/:cid/members/:uid/role', A, (req, res) => res.json(admin.setMemberRole(ctx, req.user, req.params.cid, req.params.uid, confirmed(req).role)));
+  router.post('/admin/campaigns/:cid/members/:uid/remove', A, (req, res) => { confirmed(req); res.json(admin.removeMember(ctx, req.user, req.params.cid, req.params.uid)); });
+
+  // ---- invitations en attente
+  router.get('/admin/invites', A, (req, res) => res.json({ items: admin.listPendingInvites(ctx) }));
+  router.post('/admin/invites/:ref/revoke', A, (req, res) => { confirmed(req); res.json(admin.revokeInvite(ctx, req.user, req.params.ref)); });
+
+  // ---- campagnes
+  router.get('/admin/campaigns', A, (req, res) => res.json({ items: admin.listAllCampaigns(ctx) }));
+  router.post('/admin/campaigns', A, (req, res) => {
+    const b = confirmed(req);
+    res.status(201).json(admin.createCampaign(ctx, req.user, { name: b.name, settings: b.settings || {}, gmUserId: b.gmUserId || null }));
+  });
+
+  // ---- journal d'administration
+  router.get('/admin/audit', A, (req, res) => res.json(listAdmin(ctx, { limit: req.query.limit ?? 50, before: req.query.before, user: req.query.user })));
+
+  // ---- invitation sans campagne (compte seul ou nouvel administrateur), ou dans une campagne choisie : journalisée
+  router.post('/admin/invites', A, (req, res) => {
+    const b = req.body || {};
+    // un lien qui crée un ADMINISTRATEUR est confirmé comme les autres actions sensibles
+    if (b.makeAdmin) admin.needConfirm(b);
+    const campaignId = b.campaignId ? String(b.campaignId) : null;
+    if (campaignId && !ctx.db.prepare('SELECT 1 FROM campaigns WHERE id = ?').get(campaignId)) throw notFound('Campagne introuvable.');
+    const out = campaigns.createInvite(ctx, req.user, { ...b, campaignId });
+    logAdmin(ctx, req.user.id, 'invite_created', { campaignId, detail: { role: out.role, makeAdmin: !!b.makeAdmin, expiresAt: out.expiresAt } });
+    res.status(201).json(out);
+  });
+}

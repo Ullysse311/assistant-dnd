@@ -1,6 +1,7 @@
 // Comptes : création, profil, préférences, mot de passe
 import { newId, now } from '../lib/ids.js';
-import { bad, conflict, notFound, unauthorized } from '../lib/errors.js';
+import { AppError, bad, conflict, notFound, unauthorized } from '../lib/errors.js';
+import { accountLocked, noteLoginFailure, noteLoginSuccess } from '../lib/login-limit.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { publicUser } from '../lib/auth.js';
 import { str, oneOf, obj } from '../lib/validate.js';
@@ -24,10 +25,13 @@ export function getUser(ctx, id) {
   return publicUser(row);
 }
 export function checkLogin(ctx, username, password) {
+  // trop d'échecs récents sur cet identifiant (toutes adresses confondues) : on n'essaie même pas le mot de passe
+  if (accountLocked(ctx, username)) throw new AppError(429, 'rate_limited', 'Trop de tentatives sur ce compte. Réessaie dans quelques minutes.');
   const row = ctx.db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
   // calcul systématique pour ne pas révéler l'existence du compte par le temps de réponse
   const ok = verifyPassword(password, row?.pass_hash || 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAA');
-  if (!row || !ok || row.disabled) throw unauthorized('Identifiant ou mot de passe incorrect.');
+  if (!row || !ok || row.disabled) { noteLoginFailure(ctx, username); throw unauthorized('Identifiant ou mot de passe incorrect.'); }
+  noteLoginSuccess(ctx, username);
   return publicUser(row);
 }
 export function updateProfile(ctx, userId, input) {

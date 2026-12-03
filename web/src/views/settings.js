@@ -282,28 +282,31 @@ function donnees(ctx) {
     const r = imp.result;
     importBody = `<div class="banner ok" role="status" data-key="imp-done">${icon('check')}<div><b>${th('outils.imp.done')}</b>
       <ul class="ou-ul">${r.character ? `<li>${r.character.skipped ? th('outils.imp.charSkipped') : th('outils.imp.charCreated', { name: r.character.name || '' })}</li>` : ''}
-      <li>${th('outils.imp.created', { n: r.created || 0 })}</li>${r.skipped ? `<li>${th('outils.imp.skipped', { n: r.skipped })}</li>` : ''}${r.linked ? `<li>${th('outils.imp.linked', { n: r.linked })}</li>` : ''}</ul>
-      <p>${th('outils.imp.private')}</p></div></div>
+      <li>${th('outils.imp.created', { n: r.created || 0 })}</li>${r.skipped ? `<li>${th('outils.imp.skipped', { n: r.skipped })}</li>` : ''}${r.linked ? `<li>${th('outils.imp.linked', { n: r.linked })}</li>` : ''}${r.images ? `<li>${th('adm.imp.images', { n: r.images })}</li>` : ''}</ul>
+      <p>${th('outils.imp.private')}</p>
+      ${r.character && !r.character.skipped && r.theme && !ctx.prefs.themeFollowsCharacter ? `<div class="row" data-key="imp-theme"><button type="button" class="btn sm" data-a="adm-follow-theme">${icon('brush')}<span>${th('adm.imp.followTheme')}</span></button><span class="hint grow">${th('adm.imp.theme', { theme: t('theme.' + r.theme) })} · ${th('adm.imp.followThemeHint')}</span></div>` : ''}</div></div>
       <button type="button" class="btn ghost" data-a="ou-imp-reset">${icon('upload')}<span>${th('outils.imp.again')}</span></button>`;
   } else if (imp.preview) {
     const p = imp.preview;
     const rows = [['character', p.character ? 1 : 0], ['places', p.journal?.places], ['quests', p.journal?.quests], ['clues', p.journal?.clues], ['npcs', p.journal?.npcs], ['questions', p.journal?.questions], ['party', p.party], ['bestiary', p.bestiary], ['sessions', p.sessions], ['registry', p.registry], ['inventory', p.inventory]].filter(([, n]) => n);
-    importBody = `<div class="card inner" data-key="imp-prev"><p><b>${esc(imp.fileName || '')}</b></p>
-      ${p.character ? `<p>${th('outils.imp.char', { name: p.character })}</p>` : ''}
-      <ul class="ou-ul">${rows.filter(([k]) => k !== 'character').map(([k, n]) => `<li>${th('outils.imp.k.' + k, { n })}</li>`).join('')}</ul>
+    // 2.0 : résumés de session, carnet des boulangeries, pains donnés, illustrations du bestiaire
+    const more = [['summaries', p.summaries], ['bakeries', p.bakeries], ['gifts', p.gifts], ['images', p.bestiaryImages]].filter(([, n]) => n);
+    importBody = `<div class="card inner" data-key="imp-prev"><p><b>${esc(imp.fileName || '')}</b>${p.app ? `<br><span class="small muted">${th('adm.imp.from', { app: p.app })}</span>` : ''}</p>
+      ${p.character ? `<p>${th('outils.imp.char', { name: p.character })}${p.theme ? `<br><span class="small">${th('adm.imp.theme', { theme: t('theme.' + p.theme) })}</span>` : ''}</p>` : ''}
+      <ul class="ou-ul">${rows.filter(([k]) => k !== 'character').map(([k, n]) => `<li>${th('outils.imp.k.' + k, { n })}</li>`).join('')}${more.map(([k, n]) => `<li>${th('adm.imp.k.' + k, { n })}</li>`).join('')}${p.reserve ? `<li>${th('adm.imp.reserve', p.reserve)}</li>` : ''}</ul>
       ${p.character ? `<label class="check"><input type="checkbox" id="ou-imp-char" checked><span>${th('outils.imp.withChar')}</span></label>` : ''}
       <p class="hint">${th('outils.imp.private')}</p>
       <div class="row"><button type="button" class="btn primary" data-a="ou-imp-go"${imp.busy ? ' disabled aria-busy="true"' : ''}>${icon('upload')}<span>${th(imp.busy ? 'outils.imp.busy' : 'outils.imp.confirm')}</span></button>
       <button type="button" class="btn ghost" data-a="ou-imp-reset">${th('ui.cancel')}</button></div></div>`;
   } else {
-    importBody = `<p class="hint">${th('outils.imp.hint')}</p>
+    importBody = `<p class="hint">${th('adm.imp.hint')}</p>
       ${imp.error ? `<div class="banner bad" role="alert" data-key="imp-err">${icon('x')}<span>${esc(imp.error)}</span></div>` : ''}
       <label class="btn ou-file" data-key="imp-pick">${icon('upload')}<span>${th(imp.busy ? 'outils.imp.reading' : 'outils.imp.pick')}</span><input type="file" class="sr" accept=".json,application/json" data-a="ou-imp-file" aria-label="${th('outils.imp.pick')}"></label>`;
   }
   return `${sub(th('outils.ex.title'), `<p class="hint">${th('outils.ex.hint')}</p>
       ${radios(ctx, 'ou-scope', [['mine', t('outils.ex.mine')], ['readable', t('outils.ex.readable')]], scope, t('outils.ex.scope'), 'ou-scope', 'ou-seg-stack')}
       <div class="row ou-exports">${link('json', 'download', 'outils.ex.json')}${link('md', 'book', 'outils.ex.md')}${link('ics', 'calendar', 'outils.ex.ics')}</div>`, 'd-ex')}
-    ${sub(th('outils.imp.title'), importBody, 'd-imp')}
+    ${sub(th('adm.imp.title'), importBody, 'd-imp')}
     ${views.has('livre') ? sub(th('outils.book.title'), `<p class="hint">${th('outils.book.hint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('printer')}<span>${th('outils.book.open')}</span></a>`, 'd-book') : ''}`;
 }
 
@@ -330,7 +333,13 @@ function campagne(ctx) {
       <select id="ou-role-${esc(m.id)}" class="ou-role" data-a="ou-role" data-uid="${esc(m.id)}" data-cur="${esc(m.role)}">${ROLES.map((r) => `<option value="${r}"${m.role === r ? ' selected' : ''}>${th('role.' + r)}</option>`).join('')}</select>
       ${m.id !== ctx.me?.id ? `<button type="button" class="iconbtn sm" data-a="ou-member-del" data-uid="${esc(m.id)}" data-name="${esc(m.displayName)}" aria-label="${th('outils.camp.remove', { name: m.displayName })}" title="${th('outils.camp.remove', { name: m.displayName })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>`;
   }
-  // invitations
+  // invitations : un nouveau membre (invitation utilisée) arrive par le temps réel sur /members ; la liste des
+  // invitations est alors rechargée (QA B-06), sans attendre un nouveau chargement de la page
+  const mcount = mq.data ? (mq.data.items || []).length : null;
+  if (mcount != null) {
+    if (ctx.ui.memberCount != null && ctx.ui.memberCount !== mcount) setTimeout(() => ctx.store.invalidate(ctx.path('/invites'), { exact: true }), 0);
+    ctx.ui.memberCount = mcount;
+  }
   const iq = ctx.use(ctx.path('/invites'));
   let invites;
   if (iq.loading) invites = skel(2);
@@ -345,7 +354,9 @@ function campagne(ctx) {
         ${!i.usedAt && !expired ? `<button type="button" class="btn sm ghost danger" data-a="ou-inv-del" data-ref="${esc(i.ref)}">${icon('x')}<span>${th('outils.inv.revoke')}</span></button>` : ''}</li>`;
     }).join('')}</ul>` : `<p class="muted">${th('outils.inv.none')}</p>`;
   }
-  const fresh = ctx.ui.newInvite;
+  // le lien qui vient d'être créé n'est plus montré une fois utilisé (ou révoqué) : la liste dit par qui
+  const freshRow = ctx.ui.newInvite && iq.data ? (iq.data.items || []).find((i) => i.ref === ctx.ui.newInvite.ref) : null;
+  const fresh = ctx.ui.newInvite && (!ctx.ui.newInvite.ref || !iq.data || (freshRow && !freshRow.usedAt)) ? ctx.ui.newInvite : null;
   const inviteForm = `<form class="form" data-form="ou-invite" data-key="f-inv" novalidate>
       <fieldset class="field full"><legend>${th('outils.inv.role')}</legend>${radios(ctx, 'invRole', ROLES.map((r) => [r, t('role.' + r)]), ctx.ui.invRole || 'player', t('outils.inv.role'))}</fieldset>
       ${fieldHtml({ id: 'invDays', label: t('outils.inv.days'), type: 'select', value: '14', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
@@ -412,11 +423,116 @@ function campagne(ctx) {
 }
 
 // ------------------------------------------------------------ Administration
+// Comptes (2.0, chantier C) : liste cherchable, puis pour chaque compte (dépliant) ses campagnes et rôles, sa dernière
+// activité, ses connexions Claude et les actions d'administration. Toute action est confirmée ici ET exigée par le
+// serveur (confirm: true), et laisse une ligne au journal d'administration affiché plus bas.
+const USERS = '/api/admin/users';
+const PENDING = '/api/admin/invites';
+const auditKey = (ctx) => `/api/admin/audit?limit=${Math.min(200, Number(ctx.ui.admAuditLimit) || 30)}`;
+const fold = (x) => String(x || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function adminUserRow(ctx, u) {
+  const { th, esc, icon } = ctx;
+  const me = u.id === ctx.me?.id;
+  const name = u.displayName || u.username;
+  const pills = [u.isAdmin ? `<span class="pill">${icon('key')}${th('adm.u.admin')}</span>` : '', u.disabled ? `<span class="pill bad">${icon('lock')}${th('adm.u.blocked')}</span>` : '', u.resetPendingUntil ? `<span class="pill warn">${th('adm.u.resetPending')}</span>` : ''].join('');
+  const camps = u.campaigns.length ? u.campaigns.map((c) => `${esc(c.name)} · ${th('role.' + c.role)}`).join(' — ') : th('adm.u.noCampaign');
+  const seen = u.lastActiveAt ? th('adm.u.seen', { when: ctx.fmtRel(u.lastActiveAt) }) : th('adm.u.never');
+  const claude = u.claude?.apps ? th('adm.u.claude', { n: u.claude.apps }) : th('adm.u.claudeNone');
+  const reset = ctx.ui.admReset && ctx.ui.admReset.uid === u.id ? ctx.ui.admReset : null;
+  const facts = [th('adm.u.created', { date: when(ctx, u.createdAt) }), th('adm.u.devices', { n: u.sessions || 0 }), u.claude?.lastUsedAt ? th('adm.u.claudeLast', { when: ctx.fmtRel(u.claude.lastUsedAt) }) : '', u.resetPendingUntil ? th('adm.u.resetUntil', { date: when(ctx, u.resetPendingUntil) }) : ''].filter(Boolean);
+  const btn = (a, ic, label, extra = '') => `<button type="button" class="btn sm${extra}" data-a="${a}" data-uid="${esc(u.id)}" data-name="${esc(name)}">${icon(ic)}<span>${th(label)}</span></button>`;
+  const actions = [
+    btn('adm-reset', 'key', 'adm.act.reset'),
+    u.resetPendingUntil ? btn('adm-reset-revoke', 'x', 'adm.act.resetRevoke', ' ghost') : '',
+    btn('adm-signout', 'logout', 'adm.act.signout', ' ghost'),
+    me ? '' : u.disabled ? btn('adm-unblock', 'check', 'adm.act.unblock') : btn('adm-block', 'lock', 'adm.act.block', ' ghost danger'),
+    u.isAdmin ? btn('adm-unadmin', 'x', 'adm.act.revokeAdmin', ' ghost danger') : u.disabled ? '' : btn('adm-admin', 'key', 'adm.act.grant', ' ghost'),
+  ].join('');
+  const memberships = u.campaigns.length ? `<ul class="list adm-camps">${u.campaigns.map((c) => `<li data-key="m-${esc(c.id)}"><span class="grow t">${esc(c.name)}</span>
+      <label class="sr" for="adm-r-${esc(u.id)}-${esc(c.id)}">${th('adm.u.roleIn', { name, campaign: c.name })}</label>
+      <select id="adm-r-${esc(u.id)}-${esc(c.id)}" data-a="adm-role" data-uid="${esc(u.id)}" data-cid="${esc(c.id)}" data-cur="${esc(c.role)}" data-name="${esc(name)}" data-camp="${esc(c.name)}">${ROLES.map((r) => `<option value="${r}"${c.role === r ? ' selected' : ''}>${th('role.' + r)}</option>`).join('')}</select>
+      <button type="button" class="iconbtn sm" data-a="adm-remove" data-uid="${esc(u.id)}" data-cid="${esc(c.id)}" data-name="${esc(name)}" data-camp="${esc(c.name)}" aria-label="${th('adm.u.removeFrom', { name, campaign: c.name })}" title="${th('adm.u.removeFrom', { name, campaign: c.name })}">${icon('trash')}</button></li>`).join('')}</ul>`
+    : `<p class="muted">${th('adm.u.noCampaign')}</p>`;
+  return `<li data-key="u-${esc(u.id)}" class="adm-user${u.disabled ? ' off' : ''}"><details data-key="ud-${esc(u.id)}"${reset ? ' open' : ''}>
+    <summary><span class="grow"><span class="t">${esc(name)}</span> <span class="s">@${esc(u.username)}${me ? ` · ${th('adm.u.you')}` : ''}</span> ${pills}<br>
+      <span class="s">${camps}</span><br><span class="s">${seen} · ${claude}</span></span></summary>
+    <div class="adm-u-b">
+      <p class="small muted">${facts.join(' · ')}</p>
+      ${reset ? `<div class="banner ok" role="status" data-key="adm-reset-${esc(u.id)}">${icon('link')}<div class="grow"><b>${th('adm.act.resetReady', { name })}</b>
+        <div class="ou-copybox"><code class="grow">${esc(reset.url)}</code>${copyBtn(reset.url)}</div>
+        <p class="hint">${th('adm.act.resetOnce', { date: when(ctx, reset.expiresAt), name })}</p>
+        <button type="button" class="btn sm ghost" data-a="adm-reset-hide">${th('adm.act.resetHide')}</button></div></div>` : ''}
+      <h4 class="ou-h4">${th('adm.u.actions')}</h4><div class="row adm-acts">${actions}</div>
+      <h4 class="ou-h4">${th('adm.u.campaigns')}</h4>${memberships}
+    </div></details></li>`;
+}
+
+function adminUsers(ctx) {
+  const { th, esc, t } = ctx;
+  // relues au plus toutes les 20 s pendant qu'on reste sur la page (connexions, invitations utilisées)
+  const q = ctx.use(USERS, { ttl: 20000 });
+  if (q.loading) return skel(3);
+  if (q.error) return loadError(q.error, USERS);
+  const all = q.data?.items || [];
+  const needle = fold(ctx.ui.admQ);
+  const list = needle ? all.filter((u) => [u.displayName, u.username, u.email, ...u.campaigns.map((c) => c.name)].some((x) => fold(x).includes(needle))) : all;
+  const admins = all.filter((u) => u.isAdmin && !u.disabled).length, blocked = all.filter((u) => u.disabled).length;
+  return `<p class="hint">${th('adm.users.hint')}</p>
+    <div class="field adm-search"><label for="adm-q">${th('adm.users.search')}</label><input id="adm-q" type="search" data-bind="admQ" value="${esc(ctx.ui.admQ || '')}" placeholder="${esc(t('adm.users.searchPh'))}" autocomplete="off" data-keep="1"></div>
+    <p class="small muted" role="status" data-key="adm-count">${th('adm.users.count', { n: list.length })} · ${th('adm.users.admins', { n: admins })}${blocked ? ` · ${th('adm.users.blockedN', { n: blocked })}` : ''}</p>
+    ${list.length ? `<ul class="list adm-users">${list.map((u) => adminUserRow(ctx, u)).join('')}</ul>` : `<p class="muted">${th('adm.users.none')}</p>`}`;
+}
+
+function adminPending(ctx) {
+  const { th, esc, icon } = ctx;
+  const q = ctx.use(PENDING, { ttl: 20000 });
+  if (q.loading) return skel(2);
+  if (q.error) return loadError(q.error, PENDING);
+  const list = q.data?.items || [];
+  if (!list.length) return `<p class="hint">${th('adm.pending.hint')}</p><p class="muted">${th('adm.pending.none')}</p>`;
+  return `<p class="hint">${th('adm.pending.hint')}</p><ul class="list adm-pending">${list.map((i) => {
+    const what = i.campaignId ? `${i.campaignName || '?'} · ${ctx.t('role.' + i.role)}` : ctx.t('adm.pending.account');
+    return `<li data-key="p-${esc(i.ref)}"><span class="grow"><span class="t">${esc(what)}</span>${i.makeAdmin ? ` <span class="pill">${th('adm.pending.admin')}</span>` : ''}${i.note ? `<br><span class="s">${esc(i.note)}</span>` : ''}
+      <br><span class="s">${i.createdByName ? th('adm.pending.by', { name: i.createdByName }) : th('adm.pending.cli')} · ${th('adm.pending.until', { date: when(ctx, i.expiresAt) })}</span></span>
+      <button type="button" class="btn sm ghost danger" data-a="adm-inv-revoke" data-ref="${esc(i.ref)}" aria-label="${th('adm.pending.revokeOf', { what })}">${icon('x')}<span>${th('adm.pending.revoke')}</span></button></li>`;
+  }).join('')}</ul>`;
+}
+
+function auditLine(ctx, a) {
+  const { t } = ctx;
+  const who = (n, u) => (n ? `${n}${u ? ` (@${u})` : ''}` : t('adm.log.someone'));
+  const vars = {
+    actor: a.cli ? t('adm.log.cli') : who(a.actorName, a.actorUsername), target: who(a.targetName, a.targetUsername), campaign: a.campaignName ? `« ${a.campaignName} »` : '?',
+    from: a.detail?.from ? t('role.' + a.detail.from) : '?', to: a.detail?.to ? t('role.' + a.detail.to) : '?',
+    what: a.campaignName ? `${a.campaignName}${a.detail?.role ? ` · ${t('role.' + a.detail.role)}` : ''}` : `${t('adm.log.account')}${a.detail?.makeAdmin ? ` · ${t('adm.pending.admin')}` : ''}`, action: a.action,
+  };
+  if (ctx.lang === 'en') vars.campaign = a.campaignName ? `“${a.campaignName}”` : '?';
+  const key = `adm.log.${a.action}`;
+  const s = t(key, vars);
+  return s === key ? t('adm.log.other', vars) : s;
+}
+function adminAudit(ctx) {
+  const { th, esc, icon } = ctx;
+  const key = auditKey(ctx);
+  const q = ctx.use(key, { ttl: 20000 });
+  if (q.loading) return skel(3);
+  if (q.error) return loadError(q.error, key);
+  const items = q.data?.items || [];
+  if (!items.length) return `<p class="hint">${th('adm.audit.hint')}</p><p class="muted">${th('adm.audit.none')}</p>`;
+  return `<p class="hint">${th('adm.audit.hint')}</p><ul class="list adm-audit">${items.map((a) => `<li data-key="a-${esc(a.id)}"><span class="grow"><span class="t">${esc(auditLine(ctx, a))}</span><br><span class="s"><time datetime="${esc(a.createdAt)}">${esc(ctx.fmtDate(a.createdAt, 'medium'))} · ${esc(ctx.fmtRel(a.createdAt))}</time></span></span></li>`).join('')}</ul>
+    ${q.data?.next && (Number(ctx.ui.admAuditLimit) || 30) < 200 ? `<div class="row"><button type="button" class="btn sm ghost" data-a="adm-audit-more">${icon('down')}<span>${th('adm.audit.more')}</span></button></div>` : ''}`;
+}
+
 function admin(ctx) {
   const { th, esc, icon, t } = ctx;
   const inv = ctx.ui.adminInvite;
   const made = ctx.ui.newCampaign;
+  const users = ctx.store.get(USERS)?.items || [];
+  const gms = users.filter((u) => !u.disabled && u.id !== ctx.me?.id);
   return `<p class="hint">${th('outils.adm.intro')}</p>
+    ${sub(th('adm.users.title'), adminUsers(ctx), 'ad-users')}
+    ${sub(th('adm.pending.title'), adminPending(ctx), 'ad-pending')}
     ${sub(th('outils.adm.invite'), `<form class="form" data-form="ou-adm-invite" data-key="f-adm" novalidate>
         <label class="check full"><input type="checkbox" name="makeAdmin" id="ou-adm-admin"><span>${th('outils.adm.makeAdmin')}<small>${th('outils.adm.makeAdminHint')}</small></span></label>
         ${fieldHtml({ id: 'admDays', label: t('outils.inv.days'), type: 'select', value: '7', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
@@ -424,9 +540,11 @@ function admin(ctx) {
       ${inv ? `<div class="banner ok" data-key="adm-new" role="status">${icon('link')}<div class="grow"><b>${th(inv.admin ? 'outils.adm.readyAdmin' : 'outils.adm.ready')}</b><div class="ou-copybox"><code id="ou-adm-url" class="grow">${esc(inv.url)}</code>${copyBtn(inv.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, inv.expiresAt) })}</p></div></div>` : ''}`, 'ad-inv')}
     ${sub(th('outils.adm.campaign'), `<form class="form" data-form="ou-adm-camp" data-key="f-admc" novalidate>
         ${fieldHtml({ id: 'admCampName', label: t('outils.camp.name'), required: true, maxlength: 120 })}
+        ${fieldHtml({ id: 'admCampGm', label: t('adm.camp.gm'), type: 'select', value: '', options: [['', t('adm.camp.gmMe', { name: ctx.me?.displayName || '' })], ...gms.map((u) => [u.id, `${u.displayName} (@${u.username})`])] })}
         <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'admCampLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], ctx.lang, t('outils.camp.lang'))}</fieldset>
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
-      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${th('outils.adm.campMade', { name: made.name })}</span><a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a></div>` : ''}`, 'ad-camp')}
+      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
+    ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('sante.title'), health(ctx), 'ad-health')}`;
 }
 
@@ -512,6 +630,16 @@ function readCal(form, ctx) {
     festivals: fn.map((n, i) => ({ name: n || ctx.t('outils.cal.festN', { n: i + 1 }), afterMonth: fa[i], days: fd[i] })),
   };
 }
+/** Écriture d'administration : confirm: true (exigé par le serveur), puis listes et journal relus. */
+async function admPost(ctx, url, body = {}) {
+  const res = await ctx.api.post(url, { ...body, confirm: true }, { queue: false });
+  ctx.store.invalidate(USERS, { exact: true });
+  ctx.store.invalidate(PENDING, { exact: true });
+  ctx.store.invalidate('/api/admin/audit');
+  return res;
+}
+const admUrl = (uid, what) => `${USERS}/${encodeURIComponent(uid)}/${what}`;
+
 async function saveSettings(ctx, patch, okKey = 'ui.saved') {
   const res = await ctx.api.patch(ctx.path(''), { settings: patch }, { queue: false });
   ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
@@ -524,6 +652,9 @@ export default {
   id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true,
   onEnter(ctx) {
     installSpy();
+    // invitations utilisées entre-temps (autre appareil, page restée ouverte) : relues à chaque arrivée sur la page
+    if (ctx.cid && ctx.role === 'gm') ctx.store.invalidate(ctx.path('/invites'), { exact: true });
+    if (ctx.me?.isAdmin) { ctx.store.invalidate('/api/admin/users', { exact: true }); ctx.store.invalidate('/api/admin/invites', { exact: true }); }
     if (!ctx.route.id) return;
     const id = ctx.route.id;
     ctx.ui.goto = id; ctx.ui.gotoUntil = Date.now() + 1500; ctx.ui.sec = id;
@@ -636,6 +767,85 @@ export default {
       if (ctx.cid) ctx.store.invalidate(ctx.path('/ai'), { exact: true });
       ctx.toast(ctx.t('outils.key.removed'), { type: 'ok' });
     },
+    // administration des comptes (chaque geste confirmé, puis exigé confirmé par le serveur)
+    'adm-reset': async (el, ctx) => {
+      const name = el.dataset.name;
+      if (!(await ctx.confirm(ctx.t('adm.act.resetQ', { name }), { careful: true, ok: ctx.t('adm.act.resetOk') }))) return;
+      const res = await admPost(ctx, admUrl(el.dataset.uid, 'reset-link'));
+      // le lien n'est montré qu'ici, une seule fois (jamais relu depuis le serveur)
+      ctx.set({ admReset: { uid: el.dataset.uid, url: res.url, expiresAt: res.expiresAt } });
+      ctx.announce(ctx.t('adm.act.resetReady', { name }));
+    },
+    'adm-reset-hide': (el, ctx) => ctx.set({ admReset: null }),
+    'adm-reset-revoke': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('adm.act.resetRevokeQ', { name: el.dataset.name }), { danger: true, ok: ctx.t('adm.act.resetRevoke') }))) return;
+      await admPost(ctx, admUrl(el.dataset.uid, 'reset-link/revoke'));
+      if (ctx.ui.admReset?.uid === el.dataset.uid) ctx.ui.admReset = null;
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    'adm-signout': async (el, ctx) => {
+      const self = el.dataset.uid === ctx.me?.id;
+      if (!(await ctx.confirm(ctx.t(self ? 'adm.act.signoutSelfQ' : 'adm.act.signoutQ', { name: el.dataset.name }), { danger: true, ok: ctx.t('adm.act.signout') }))) return;
+      await admPost(ctx, admUrl(el.dataset.uid, 'signout'));
+      if (self) ctx.store.invalidate('/api/me/sessions', { exact: true });
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    'adm-block': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('adm.act.blockQ', { name: el.dataset.name }), { danger: true, ok: ctx.t('adm.act.block') }))) return;
+      await admPost(ctx, admUrl(el.dataset.uid, 'disable'));
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    'adm-unblock': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('adm.act.unblockQ', { name: el.dataset.name }), { careful: true, ok: ctx.t('adm.act.unblock') }))) return;
+      await admPost(ctx, admUrl(el.dataset.uid, 'enable'));
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    'adm-admin': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('adm.act.grantQ', { name: el.dataset.name }), { careful: true, ok: ctx.t('adm.act.grant') }))) return;
+      await admPost(ctx, admUrl(el.dataset.uid, 'admin'), { isAdmin: true });
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    'adm-unadmin': async (el, ctx) => {
+      const self = el.dataset.uid === ctx.me?.id;
+      let confirmUsername;
+      if (self) {
+        // confirmation forte : son propre identifiant retapé
+        const user = ctx.me?.username || '';
+        const v = await ctx.form({ title: ctx.t('adm.act.selfAdminTitle'), intro: ctx.esc(ctx.t('adm.act.selfAdminIntro', { user })), ok: ctx.t('adm.act.revokeAdmin'),
+          fields: [{ id: 'confirmUsername', label: ctx.t('adm.act.selfAdminField'), required: true, autocomplete: 'off', keep: false }],
+          validate: (x) => (String(x.confirmUsername || '').trim().toLowerCase() === user.toLowerCase() ? '' : ctx.t('adm.act.selfAdminMismatch')) });
+        if (!v) return;
+        confirmUsername = v.confirmUsername;
+      } else if (!(await ctx.confirm(ctx.t('adm.act.revokeAdminQ', { name: el.dataset.name }), { danger: true, ok: ctx.t('adm.act.revokeAdmin') }))) return;
+      await admPost(ctx, admUrl(el.dataset.uid, 'admin'), { isAdmin: false, confirmUsername });
+      if (self) { location.reload(); return; }
+      ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+    },
+    'adm-role': async (el, ctx) => {
+      const prev = el.dataset.cur;
+      const q = ctx.t('adm.act.roleQ', { name: el.dataset.name, from: ctx.t('role.' + prev), to: ctx.t('role.' + el.value), campaign: el.dataset.camp });
+      if (!(await ctx.confirm(q, { careful: true }))) { el.value = prev; return; }
+      try {
+        await admPost(ctx, `/api/admin/campaigns/${encodeURIComponent(el.dataset.cid)}/members/${encodeURIComponent(el.dataset.uid)}/role`, { role: el.value });
+        if (ctx.cid === el.dataset.cid) ctx.store.invalidate(ctx.path('/members'), { exact: true });
+        ctx.toast(ctx.t('outils.camp.roleSaved'), { type: 'ok' });
+      } catch (e) { el.value = prev; throw e; }
+    },
+    'adm-remove': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('adm.act.removeQ', { name: el.dataset.name, campaign: el.dataset.camp }), { danger: true, ok: ctx.t('adm.act.remove') }))) return;
+      await admPost(ctx, `/api/admin/campaigns/${encodeURIComponent(el.dataset.cid)}/members/${encodeURIComponent(el.dataset.uid)}/remove`);
+      if (ctx.cid === el.dataset.cid) ctx.store.invalidate(ctx.path('/members'), { exact: true });
+      if (el.dataset.uid === ctx.me?.id) ctx.store.invalidate('/api/campaigns', { exact: true });
+      ctx.toast(ctx.t('outils.camp.removed', { name: el.dataset.name }), { type: 'ok' });
+    },
+    'adm-inv-revoke': async (el, ctx) => {
+      if (!(await ctx.confirm(ctx.t('adm.pending.revokeQ'), { danger: true, ok: ctx.t('adm.pending.revoke') }))) return;
+      await admPost(ctx, `${PENDING}/${encodeURIComponent(el.dataset.ref)}/revoke`);
+      if (ctx.cid) ctx.store.invalidate(ctx.path('/invites'), { exact: true });
+      ctx.toast(ctx.t('adm.pending.done'), { type: 'ok' });
+    },
+    'adm-audit-more': (el, ctx) => ctx.set({ admAuditLimit: Math.min(200, (Number(ctx.ui.admAuditLimit) || 30) + 50) }),
+    'adm-follow-theme': (el, ctx) => { setUserPrefs({ themeFollowsCharacter: true }); ctx.toast(ctx.t('adm.imp.followed'), { type: 'ok' }); ctx.render(); },
     // données
     'ou-scope': (el, ctx) => ctx.set({ scope: el.value }),
     'ou-imp-file': async (el, ctx) => {
@@ -646,9 +856,9 @@ export default {
       ctx.set({ imp: { busy: true } });
       let backup;
       try { backup = JSON.parse(await f.text()); } catch (e) { ctx.set({ imp: { error: ctx.t('outils.imp.notJson') } }); return; }
-      if (!backup || backup.app !== 'Tobin HQ') { ctx.set({ imp: { error: ctx.t('outils.imp.notTobin') } }); return; }
+      if (!backup || typeof backup.app !== 'string' || !/\bHQ\s*$/i.test(backup.app.trim())) { ctx.set({ imp: { error: ctx.t('adm.imp.notHq') } }); return; }
       try {
-        const preview = await ctx.api.post(ctx.path('/import/tobinhq/preview'), backup, { queue: false });
+        const preview = await ctx.api.post(ctx.path('/import/hq/preview'), backup, { queue: false });
         ctx.set({ imp: { preview, backup, fileName: f.name } });
       } catch (e) { ctx.set({ imp: { error: e.message } }); }
     },
@@ -658,7 +868,7 @@ export default {
       const withChar = document.getElementById('ou-imp-char')?.checked !== false;
       ctx.set({ imp: { ...imp, busy: true } });
       try {
-        const result = await ctx.api.post(ctx.path('/import/tobinhq'), { backup: imp.backup, character: withChar }, { queue: false });
+        const result = await ctx.api.post(ctx.path('/import/hq'), { backup: imp.backup, character: withChar }, { queue: false });
         ctx.set({ imp: { result } });
         ctx.store.invalidate(ctx.path('/entries'));
         ctx.store.invalidate(ctx.path('/characters'));
@@ -793,18 +1003,24 @@ export default {
     },
     async 'ou-adm-invite'(form, ctx, v) {
       const makeAdmin = v.makeAdmin === 'on';
-      const res = await ctx.api.post('/api/admin/invites', { makeAdmin, days: Number(v.admDays) || 7 }, { queue: false });
+      if (makeAdmin && !(await ctx.confirm(ctx.t('adm.inv.adminQ'), { careful: true, ok: ctx.t('outils.adm.create') }))) return;
+      const res = await ctx.api.post('/api/admin/invites', { makeAdmin, days: Number(v.admDays) || 7, confirm: makeAdmin || undefined }, { queue: false });
       form.reset();
+      ctx.store.invalidate(PENDING, { exact: true });
+      ctx.store.invalidate('/api/admin/audit');
       ctx.set({ adminInvite: { ...res, admin: makeAdmin } });
     },
     async 'ou-adm-camp'(form, ctx, v) {
       const name = String(v.admCampName || '').trim();
       if (!name) { ctx.toast(ctx.t('ui.required', { label: ctx.t('outils.camp.name') }), { type: 'warn' }); return; }
-      const res = await ctx.api.post('/api/campaigns', { name, settings: { lang: v.admCampLang === 'en' ? 'en' : 'fr', tithe: 0.1 } }, { queue: false });
+      const gmUser = v.admCampGm ? (ctx.store.get(USERS)?.items || []).find((u) => u.id === v.admCampGm) : null;
+      const gmName = gmUser ? gmUser.displayName : ctx.me?.displayName || '';
+      if (!(await ctx.confirm(ctx.t('adm.camp.createQ', { name, gm: gmName }), { careful: true, ok: ctx.t('outils.adm.createCamp') }))) return;
+      const res = await admPost(ctx, '/api/admin/campaigns', { name, gmUserId: gmUser?.id || null, settings: { lang: v.admCampLang === 'en' ? 'en' : 'fr', tithe: 0.1 } });
       form.reset();
       ctx.store.invalidate('/api/campaigns', { exact: true });
-      ctx.set({ newCampaign: res });
-      ctx.toast(ctx.t('outils.adm.campMade', { name: res.name }), { type: 'ok' });
+      ctx.set({ newCampaign: { ...res, mine: !gmUser, gmName: gmUser ? gmName : null } });
+      ctx.toast(gmUser ? ctx.t('adm.camp.madeFor', { name: res.name, gm: gmName }) : ctx.t('outils.adm.campMade', { name: res.name }), { type: 'ok' });
     },
   },
 };

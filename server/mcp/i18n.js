@@ -1,5 +1,5 @@
 // Langues du connecteur Claude : choix de la langue, textes des outils MCP (fr/en), traduction des erreurs des services.
-// Les descriptions d'outils restent en anglais (les modèles les comprennent mieux) ; tout ce que l'utilisateur lit suit sa langue.
+// Les descriptions d'outils et de modèles suivent aussi la langue du compte (descriptions.js) ; tout ce que l'utilisateur lit suit sa langue.
 import * as srd from '../services/srd.js';
 import { tr as trShared } from '../lib/i18n.js';
 
@@ -23,7 +23,7 @@ export function fromAcceptLanguage(header) {
 // ---------------------------------------------------------------- textes des outils MCP
 
 const FR = {
-  untitled: '(sans titre)', empty: '(vide)', you: 'toi', yes: 'oui', no: 'non',
+  untitled: '(sans titre)', empty: '(vide)', you: 'toi', yes: 'oui', no: 'non', colon: ' : ',
   truncated: (n) => `… (tronqué : encore ${n} caractères)`,
   q: (s) => `« ${s} »`,
   vis: { private: 'privée', gm: 'MJ', group: 'groupe', custom: 'personnalisée' },
@@ -33,7 +33,7 @@ const FR = {
   charStatus: { active: 'actif', retired: 'retraité', dead: 'mort' },
   hp: { unhurt: 'indemne', hurt: 'blessé', bloodied: 'en sang', down: 'à terre', dead: 'mort' },
   access: { owner: 'tout (c’est le tien)', full: 'fiche complète', status: 'état seulement', name: 'nom seulement' },
-  verbs: { created: 'a créé', updated: 'a modifié', published: 'a publié', visibility: 'a changé la visibilité de', deleted: 'a supprimé', restored: 'a restauré', commented: 'a commenté', character_created: 'a créé', character_action: 'action de jeu sur', character_status: 'a changé le statut de', character_died: 'a perdu', slack_posted: 'a partagé' },
+  verbs: { created: 'a créé', updated: 'a modifié', published: 'a publié', visibility: 'a changé la visibilité de', deleted: 'a supprimé', restored: 'a restauré', commented: 'a commenté', character_created: 'a créé le personnage', character_action: 'a mis à jour la fiche de', character_status: 'a changé le statut de', character_died: 'a perdu son personnage', slack_posted: 'a partagé sur Slack' },
   // entrées
   sharedWiki: 'page commune', by: (w) => `par ${w}`, updatedOn: (d) => `modifiée ${d}`, status: (s) => `statut : ${s}`, tags: (s) => `tags : ${s}`, inTrash: 'À LA CORBEILLE',
   f: { type: 'Type', visibility: 'Visibilité', sharedWikiLong: 'page commune : les membres peuvent la modifier', author: 'Auteur', version: 'Version', created: 'Créée', updated: 'Modifiée', revealed: 'Révélée', canEdit: 'Tu peux la modifier', sharedWith: 'Partagée avec', tags: 'Tags', data: 'Données', parent: 'Parent', session: 'Séance', character: 'Personnage', content: 'Contenu', links: 'Liens', backlinks: 'Rétroliens', children: 'Sous-éléments', comments: 'Commentaires', votes: 'Votes' },
@@ -98,7 +98,7 @@ const FR = {
 };
 
 const EN = {
-  untitled: '(untitled)', empty: '(empty)', you: 'you', yes: 'yes', no: 'no',
+  untitled: '(untitled)', empty: '(empty)', you: 'you', yes: 'yes', no: 'no', colon: ': ',
   truncated: (n) => `… (truncated, ${n} more characters)`,
   q: (s) => `"${s}"`,
   vis: { private: 'private', gm: 'GM only', group: 'group', custom: 'custom' },
@@ -108,7 +108,7 @@ const EN = {
   charStatus: { active: 'active', retired: 'retired', dead: 'dead' },
   hp: { unhurt: 'unhurt', hurt: 'hurt', bloodied: 'bloodied', down: 'down', dead: 'dead' },
   access: { owner: 'everything (yours)', full: 'full sheet', status: 'status only', name: 'name only' },
-  verbs: { created: 'created', updated: 'edited', published: 'published', visibility: 'changed the visibility of', deleted: 'deleted', restored: 'restored', commented: 'commented on', character_created: 'created', character_action: 'game action on', character_status: 'changed the status of', character_died: 'lost', slack_posted: 'shared' },
+  verbs: { created: 'created', updated: 'edited', published: 'published', visibility: 'changed the visibility of', deleted: 'deleted', restored: 'restored', commented: 'commented on', character_created: 'created the character', character_action: 'updated the sheet of', character_status: 'changed the status of', character_died: 'lost their character', slack_posted: 'shared on Slack' },
   sharedWiki: 'shared wiki page', by: (w) => `by ${w}`, updatedOn: (d) => `updated ${d}`, status: (s) => `status: ${s}`, tags: (s) => `tags: ${s}`, inTrash: 'IN TRASH',
   f: { type: 'Type', visibility: 'Visibility', sharedWikiLong: 'shared wiki page: members can edit it', author: 'Author', version: 'Version', created: 'Created', updated: 'Updated', revealed: 'Revealed', canEdit: 'You can edit it', sharedWith: 'Shared with', tags: 'Tags', data: 'Data', parent: 'Parent', session: 'Session', character: 'Character', content: 'Content', links: 'Links', backlinks: 'Backlinks', children: 'Children', comments: 'Comments', votes: 'Votes' },
   notMember: 'Not a member of any campaign yet.',
@@ -242,9 +242,17 @@ export function detailText(q, lang) {
 
 export const SRD_KINDS_EN = { sort: 'spell', monstre: 'monster', objet: 'magic item', equipement: 'equipment', glossaire: 'glossary', action: 'action', etat: 'condition', regle: 'rule', outil: 'tool', aptitude: 'class feature', sousclasse: 'subclass', don: 'feat', espece: 'species', maitrise: 'weapon mastery', propriete: 'weapon property', poison: 'poison', classe: 'class' };
 
+/** Alias anglais des types de fiches SRD (QA B-27) : un compte anglais n'a pas à connaître les identifiants français. */
+export const SRD_KIND_ALIASES = { en: { sort: 'spell', monstre: 'monster', objet: 'magic-item', equipement: 'equipment', glossaire: 'glossary', action: 'action', etat: 'condition', regle: 'rule', outil: 'tool', aptitude: 'class-feature', sousclasse: 'subclass', don: 'feat', espece: 'species', maitrise: 'weapon-mastery', propriete: 'weapon-property', poison: 'poison', classe: 'class' } };
+const KIND_FROM_EN = Object.fromEntries(Object.entries(SRD_KIND_ALIASES.en).map(([fr, en]) => [en, fr]));
+/** Type de fiche SRD (identifiant français) depuis un identifiant français ou son alias anglais. */
+export const srdKindOf = (k) => (k == null ? k : KIND_FROM_EN[k] || k);
+/** Valeurs acceptées en entrée : identifiants français et alias anglais. */
+export const SRD_KIND_INPUTS = (kinds) => [...new Set([...kinds, ...kinds.map((k) => SRD_KIND_ALIASES.en[k] || k)])];
+
 /** Ligne de résultat SRD : noms anglais et français en français, anglais seul en anglais. */
 export function srdHitLine(h, lang) {
-  if (lang === 'en') return `- ${h.en} — ${SRD_KINDS_EN[h.kind] || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
+  if (lang === 'en') return `- ${h.en} — ${SRD_KINDS_EN[h.kind] || h.kind} — kind \`${SRD_KIND_ALIASES.en[h.kind] || h.kind}\`, id \`${h.id}\``;
   return `- ${h.en}${h.fr && h.fr !== h.en ? ` (${h.fr})` : ''} — ${h.sub || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
 }
 

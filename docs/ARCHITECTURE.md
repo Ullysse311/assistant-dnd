@@ -31,7 +31,7 @@ server/
   app.js              createApp(ctx) → app Express (testable sans réseau)
   config.js           variables d'environnement (voir plus bas)
   db/index.js         openDb(file) + migrations (db/migrations/*.sql, ordre alphabétique)
-  lib/                auth, perms, events (SSE), errors, validate, crypto, ids, audit
+  lib/                auth, perms, events (SSE), errors, validate, crypto, ids, audit (journal d'administration), login-limit
   services/           logique métier réutilisée par l'API REST, le MCP et l'IA
                       (entries, characters, campaigns, sessions, loot, combat, dice, srd, search…)
   routes/*.js         chaque fichier exporte `export default function (router, ctx) {}` ; chargés automatiquement
@@ -69,7 +69,8 @@ docs/                 ARCHITECTURE.md, GUIDE_DEPLOIEMENT.md, CONNECTEUR_CLAUDE.m
 | `TRUST_PROXY` | 1 | derrière Caddy |
 | `LOG_LEVEL` | info | |
 | `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth supplémentaires (séparées par des virgules) |
-| `LOGIN_RATE_LIMIT` | 10 | tentatives de connexion par minute et par IP (appli et page `/authorize` du connecteur) |
+| `LOGIN_RATE_LIMIT` | 10 | tentatives de connexion **ratées** par minute et par IP (appli, invitations, liens de réinitialisation et page `/authorize` du connecteur) ; les réussites ne comptent pas |
+| `LOGIN_ACCOUNT_LIMIT` | 30 | échecs de connexion permis sur un même compte en 15 minutes, toutes adresses confondues |
 | `MAX_UPLOAD_MB` | 8 | taille maximale d'un fichier envoyé |
 | `SESSION_DAYS` | 60 | durée d'une session de connexion |
 
@@ -92,6 +93,7 @@ Identifiants : chaînes aléatoires de 12 caractères (`newId()`), dates en ISO 
 - `secrets(scope ∈ user|campaign, scope_id, kind, enc_value, created_at)` (clés API chiffrées AES-256-GCM)
 - `assets(id, campaign_id, owner_id, mime, size, sha256, visibility, entry_id, created_at)` ; fichiers dans `DATA_DIR/uploads/<id>`
 - `idempotency(key, user_id, status, body, created_at)` (rejeu sûr des écritures hors ligne)
+- 2.0 (migration 005, additive) : `admin_audit(id, actor_id, action, target_user_id, campaign_id, detail JSON, created_at)` (journal d'administration, sans clé étrangère : rien ne s'y perd ; `actor_id` NULL = ligne de commande), `password_resets(token_hash, user_id, created_by, created_at, expires_at, used_at)` (liens de réinitialisation à usage unique, hachage seul), `display_tokens(token_hash, campaign_id, label, created_by, created_at, last_used_at, revoked_at)` (écran de table, hachage seul)
 - OAuth : `oauth_clients(client_id, secret_hash, name, redirect_uris JSON, metadata JSON, created_at)`, `oauth_codes(code_hash, client_id, user_id, redirect_uri, code_challenge, scope, resource, expires_at, used_at)`, `oauth_tokens(token_hash, kind ∈ access|refresh, client_id, user_id, scope, family, expires_at, revoked_at, created_at, last_used_at)`
 
 ## Permissions (server/lib/perms.js)
@@ -108,6 +110,13 @@ Lecture d'une entrée par l'utilisateur `u` membre de la campagne (rôle `r`) :
 Écriture : l'auteur ; pour une entrée `group` avec `collab = 1` (page de wiki commune), tout membre `player` ou `gm` ; le MJ peut modérer (modifier/masquer) toute entrée `group`. Un invité (`guest`) n'écrit jamais. Une entrée supprimée (`deleted_at`) n'est visible que de son auteur (corbeille). Le filtre SQL unique est `perms.entryReadableSql()`.
 
 Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` (`full` = fiche, `status` = nom, classe, niveau, état de santé en mot, `name` = nom seul). Les MJ selon `share_gm` (défaut `full`). `perms.projectCharacter(char, viewer, role)` produit la vue autorisée.
+
+## Administration, écran de table, bonus du MJ (2.0)
+
+- **Administration** (`server/services/admin.js`, `routes/admin.js`, `lib/audit.js`) : réservée aux administrateurs (`ctx.mw.admin`). Toute écriture exige `confirm: true` et écrit `admin_audit`. Invariants : jamais le dernier administrateur actif (ni bloqué, ni retiré) ; un administrateur ne se bloque pas ; se retirer l'administration exige son identifiant retapé ; une campagne garde au moins un MJ. Bloquer ou déconnecter coupe les sessions, les jetons et codes OAuth et les flux SSE (`revokeEverywhere`). La CLI (`scripts/admin.mjs`) passe par les mêmes services et journalise ses actions.
+- **Écran de table** (`services/display.js`, `routes/display.js`) : acteur fictif (`role: 'guest'`, `isGm: false`, identifiant `display:<ref>` qui n'est celui d'aucun compte) ; lectures limitées à `visibility = 'group'` ; combat projeté comme pour un non-MJ puis réduit (ni PV chiffrés, ni CA, ni notes, ni journal) ; aucune route d'écriture.
+- **Bonus du MJ** (`services/bonuses.js`) : seul chemin par lequel un MJ écrit dans la fiche d'un joueur (`sheet.bonuses`, `source: 'gm'`) : révision, activité, notification.
+- **Fiche calculée pour Claude** (`services/sheetsummary.js`) : `derive()` résumé pour l'IA dans l'appli et `get_character` du connecteur.
 
 ## Services (server/services/*) : la seule porte d'accès aux données
 
@@ -127,7 +136,7 @@ Principales routes : `POST /api/auth/login|logout|register(invite)`, `GET /api/m
 - Point d'entrée : `POST/GET/DELETE /mcp` (Streamable HTTP, sans état côté transport, une instance de serveur MCP par requête liée à l'utilisateur du jeton).
 - Sans jeton valide : `401` + `WWW-Authenticate: Bearer resource_metadata="<BASE_URL>/.well-known/oauth-protected-resource"`.
 - Métadonnées : `/.well-known/oauth-protected-resource` (et `/.well-known/oauth-protected-resource/mcp`) avec `resource = <BASE_URL>/mcp`, `authorization_servers = [<BASE_URL>]` ; `/.well-known/oauth-authorization-server`.
-- Points OAuth à la racine : `/authorize` (page de connexion + consentement, affiche l'hôte de redirection), `/token` (form-urlencoded), `/register` (DCR, JSON), `/revoke`. PKCE S256 obligatoire. Redirections acceptées : `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, et boucle locale `http://localhost:*` / `http://127.0.0.1:*` (port ignoré). Redirection d'autorisation avec `iss` (RFC 9207). Jeton d'accès 1 h, refresh 60 jours tournant (`invalid_grant` si réutilisé ; réutilisation = révocation de la famille, sauf une fois dans les 60 s qui suivent la rotation si la famille est vivante : nouveaux jetons, puis la première branche qui sert ferme l'autre). `/revoke` d'un jeton d'accès ou de renouvellement avec le `client_id` révoque la famille ; sans `client_id`, le seul jeton ; `client_id` inconnu : rien. `LOGIN_RATE_LIMIT` : un seul compteur par IP pour `/api/auth/login`, les invitations et `/authorize` (`server/lib/login-limit.js`). Portées : `grimoire`, `offline_access`.
+- Points OAuth à la racine : `/authorize` (page de connexion + consentement, affiche l'hôte de redirection), `/token` (form-urlencoded), `/register` (DCR, JSON), `/revoke`. PKCE S256 obligatoire. Redirections acceptées : `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, et boucle locale `http://localhost:*` / `http://127.0.0.1:*` (port ignoré). Redirection d'autorisation avec `iss` (RFC 9207). Jeton d'accès 1 h, refresh 60 jours tournant (`invalid_grant` si réutilisé ; réutilisation = révocation de la famille, sauf une fois dans les 60 s qui suivent la rotation si la famille est vivante : nouveaux jetons, puis la première branche qui sert ferme l'autre). `/revoke` d'un jeton d'accès ou de renouvellement avec le `client_id` révoque la famille ; sans `client_id`, le seul jeton ; `client_id` inconnu : rien. `LOGIN_RATE_LIMIT` : un seul compteur d'échecs par IP pour `/api/auth/login`, les invitations, les liens de réinitialisation et `/authorize`, plus un compteur d'échecs par compte (`LOGIN_ACCOUNT_LIMIT`) (`server/lib/login-limit.js`). Portées : `grimoire`, `offline_access`.
 - Les outils MCP appellent les services avec l'utilisateur du jeton : Claude ne voit jamais plus que ce joueur.
 
 ## Client

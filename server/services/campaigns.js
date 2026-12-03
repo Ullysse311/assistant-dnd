@@ -94,7 +94,8 @@ export function createInvite(ctx, user, { campaignId = null, role = 'player', da
   const t = now();
   ctx.db.prepare('INSERT INTO invites (token_hash, campaign_id, role, make_admin, note, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(sha256(token), campaignId, oneOf(role, ROLES, { name: 'rôle' }), makeAdmin ? 1 : 0, str(note || '', { max: 200 }), user.id, t, addSeconds(t, int(days, { min: 1, max: 90, name: 'durée' }) * 86400));
-  return { token, url: `${ctx.config.baseUrl}/#/invite/${token}`, role, campaignId, expiresAt: addSeconds(t, days * 86400) };
+  // ref : la même référence que la liste des invitations (le client sait ainsi quand ce lien a servi)
+  return { token, ref: sha256(token).slice(0, 12), url: `${ctx.config.baseUrl}/#/invite/${token}`, role, campaignId, makeAdmin: !!makeAdmin, expiresAt: addSeconds(t, days * 86400) };
 }
 export function listInvites(ctx, actor) {
   if (!canManage(actor)) throw forbidden('Réservé au MJ.');
@@ -107,11 +108,11 @@ export function revokeInvite(ctx, actor, ref) {
   if (!r.changes) throw notFound('Invitation introuvable ou déjà utilisée.');
   return { ok: true };
 }
-/** Infos publiques d'une invitation (avant inscription). */
+/** Infos publiques d'une invitation (avant inscription) : compte seul (sans campagne) et administrateur distingués. */
 export function peekInvite(ctx, token) {
   const i = ctx.db.prepare('SELECT i.*, c.name AS campaign_name FROM invites i LEFT JOIN campaigns c ON c.id = i.campaign_id WHERE i.token_hash = ?').get(sha256(token));
   if (!i || i.used_at || i.expires_at < now()) throw notFound('Invitation invalide ou expirée.');
-  return { campaignName: i.campaign_name, role: i.role };
+  return { campaignName: i.campaign_name, role: i.role, accountOnly: !i.campaign_id, admin: !!i.make_admin };
 }
 /** Utilise l'invitation : crée le compte (ou rattache l'utilisateur connecté) et l'ajoute à la campagne. */
 export function acceptInvite(ctx, token, { user = null, account = null }) {

@@ -70,7 +70,7 @@ test('liste des outils : noms, titres et annotations', async () => {
   assert.equal(by.delete_entry.destructiveHint, true);
   assert.equal(by.create_entry.destructiveHint, false);
   assert.equal(tools.find((t) => t.name === 'whoami').title, 'Qui suis-je ?', 'titres dans la langue de l’utilisateur (fr)');
-  assert.match(M.julien.getInstructions(), /language is French/);
+  assert.match(M.julien.getInstructions(), /langue de l’utilisateur connecté est le français/);
   const { prompts } = await M.julien.listPrompts();
   assert.deepEqual(prompts.map((p) => p.name).sort(), ['end_of_session', 'prepare_turn', 'session_recap']);
 });
@@ -542,7 +542,7 @@ test('MCP QA : termes dans la langue du compte, combat en cours, fil de séance,
   // ACL : noms des membres
   const cu = textOf(await okCall('julien', 'create_entry', { type: 'note', title: 'Pour Rémy', body: 'x', visibility: 'custom', acl: ['remy'] }));
   const cuId = /id `([^`]+)`/.exec(cu)[1];
-  assert.match(textOf(await okCall('julien', 'get_entry', { id: cuId })), /Partagée avec: .*\(remy\)/);
+  assert.match(textOf(await okCall('julien', 'get_entry', { id: cuId })), /Partagée avec : .*\(remy\)/);
   // SRD : « Fireball (Boule de feu) »
   assert.match(textOf(await okCall('julien', 'srd_lookup', { q: 'fireball', kind: 'sort' })), /Fireball \(Boule de feu\)/);
 });

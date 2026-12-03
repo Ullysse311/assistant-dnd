@@ -1,0 +1,155 @@
+// Écran de table (télévision, tablette posée sur la table) : un jeton « affichage » par campagne, créé et révoqué par
+// un MJ. Le jeton ne donne accès qu'à une vue en lecture seule, avec AU PLUS les droits d'un invité, en réalité moins :
+// seulement ce qui est publié au groupe (jamais une note privée, « au MJ » ou « choisis »), l'ordre d'initiative sans
+// combattant caché, des états de santé en mots (jamais de PV chiffrés), le dernier document ou la dernière carte
+// révélés, la citation du soir. Le jeton n'ouvre aucune autre route de l'API (ce n'est ni un cookie ni un jeton OAuth).
+import { newToken, sha256, now, addSeconds } from '../lib/ids.js';
+import { forbidden, notFound } from '../lib/errors.js';
+import { str } from '../lib/validate.js';
+import { parseJson } from '../db/index.js';
+import * as entries from './entries.js';
+import { project as projectCombat } from './combat.js';
+
+const MAX_TOKENS = 10;
+const REF_RE = /^[0-9a-f]{12}$/;
+const mustGm = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.'); };
+
+export function create(ctx, actor, { label } = {}) {
+  mustGm(actor);
+  const n = ctx.db.prepare('SELECT COUNT(*) n FROM display_tokens WHERE campaign_id = ? AND revoked_at IS NULL').get(actor.campaignId).n;
+  if (n >= MAX_TOKENS) throw forbidden('Trop d’écrans de table actifs : révoque d’abord un ancien lien.');
+  const token = newToken(24);
+  const hash = sha256(token);
+  const t = now();
+  const lb = str(label || '', { name: 'nom', max: 60 });
+  ctx.db.prepare('INSERT INTO display_tokens (token_hash, campaign_id, label, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(hash, actor.campaignId, lb, actor.userId, t);
+  // affiché une seule fois : seul le hachage est conservé
+  return { ref: hash.slice(0, 12), token, url: `${ctx.config.baseUrl}/#/tv/${token}`, label: lb, createdAt: t };
+}
+
+export function list(ctx, actor) {
+  mustGm(actor);
+  return ctx.db.prepare(`SELECT substr(d.token_hash, 1, 12) AS ref, d.label, d.created_at AS createdAt, d.last_used_at AS lastUsedAt, u.display_name AS createdByName
+    FROM display_tokens d LEFT JOIN users u ON u.id = d.created_by WHERE d.campaign_id = ? AND d.revoked_at IS NULL ORDER BY d.created_at DESC`).all(actor.campaignId);
+}
+
+export function revoke(ctx, actor, ref) {
+  mustGm(actor);
+  const r = String(ref || '');
+  if (!REF_RE.test(r)) throw notFound('Écran de table introuvable ou révoqué.');
+  const row = ctx.db.prepare('SELECT token_hash FROM display_tokens WHERE campaign_id = ? AND substr(token_hash, 1, 12) = ? AND revoked_at IS NULL').get(actor.campaignId, r);
+  if (!row) throw notFound('Écran de table introuvable ou révoqué.');
+  ctx.db.prepare('UPDATE display_tokens SET revoked_at = ? WHERE token_hash = ?').run(now(), row.token_hash);
+  // l'écran déjà ouvert est coupé tout de suite
+  ctx.hub?.dropUser(actor.campaignId, displayUserId(r));
+  return { ok: true };
+}
+
+const displayUserId = (ref) => `display:${ref}`;
+
+/** Jeton → ligne valable (non révoquée, campagne existante), sinon 404 (même réponse quel que soit le cas). */
+export function resolve(ctx, token) {
+  const t = String(token || '');
+  if (t.length < 16 || t.length > 100) throw notFound('Écran de table introuvable ou révoqué.');
+  const row = ctx.db.prepare('SELECT d.*, c.name AS campaign_name, c.settings AS campaign_settings FROM display_tokens d JOIN campaigns c ON c.id = d.campaign_id WHERE d.token_hash = ?').get(sha256(t));
+  if (!row || row.revoked_at) throw notFound('Écran de table introuvable ou révoqué.');
+  const stamp = now();
+  // dernière utilisation : au plus une écriture par minute
+  if (!row.last_used_at || row.last_used_at < addSeconds(stamp, -60)) ctx.db.prepare('UPDATE display_tokens SET last_used_at = ? WHERE token_hash = ?').run(stamp, row.token_hash);
+  return row;
+}
+
+/**
+ * Acteur fictif de l'écran : rôle invité, jamais MJ, identifiant qui n'est celui d'aucun compte (aucune entrée, aucun
+ * combattant ni aucune liste « choisis » ne peut lui appartenir).
+ */
+export function actorOf(row) {
+  const settings = parseJson(row.campaign_settings);
+  const lang = settings.lang === 'en' ? 'en' : 'fr';
+  const ref = row.token_hash.slice(0, 12);
+  const id = displayUserId(ref);
+  return { user: { id, username: id, displayName: lang === 'en' ? 'Table screen' : 'Écran de table', isAdmin: false, lang, prefs: {} }, userId: id, campaignId: row.campaign_id, role: 'guest', isGm: false, display: true };
+}
+
+// Seules les entrées publiées au groupe (et non supprimées) existent pour l'écran : filtre plus strict que pour un invité.
+const GROUP = "e.campaign_id = @cid AND e.deleted_at IS NULL AND e.visibility = 'group'";
+
+function liveSession(ctx, cid) {
+  const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type = 'session' AND json_extract(e.data, '$.status') = 'live' ORDER BY e.created_at DESC LIMIT 1`).get({ cid });
+  if (!r) return null;
+  const d = parseJson(r.data);
+  return { id: r.id, title: r.title, number: d.number ?? null, gameDate: d.gameDate ?? null, startedAt: d.startedAt || r.created_at };
+}
+
+/** Combat en cours vu par l'écran : la projection d'un non-MJ, réduite (pas de PV chiffrés, de CA, de note ni de journal). */
+function combatView(ctx, actor) {
+  const row = ctx.db.prepare("SELECT * FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(actor.campaignId);
+  if (!row) return null;
+  const p = projectCombat(ctx, actor, row);
+  const s = parseJson(row.state, {});
+  const started = !!s.started || (s.round || 1) > 1 || (s.log || []).some((l) => l.code === 'turn');
+  const order = p.order.filter((c) => !c.hidden).map((c) => ({
+    id: c.id, name: c.name, kind: c.kind, init: c.init ?? null, current: c.id === p.turnId,
+    ...(c.hpState ? { hpState: c.hpState } : {}), conditions: Array.isArray(c.conditions) ? c.conditions : [], ...(c.exhaustion ? { exhaustion: c.exhaustion } : {}),
+  }));
+  const cur = order.find((c) => c.current) || null;
+  return { id: p.id, name: p.name || '', round: p.round, started, turn: cur ? { id: cur.id, name: cur.name, kind: cur.kind } : null, order, updatedAt: p.updatedAt };
+}
+
+/** Dernier document ou dernière carte révélés au groupe (pendant la soirée si elle est en cours). */
+function revealedView(ctx, actor, token, session) {
+  const p = { cid: actor.campaignId, since: session?.startedAt || '' };
+  const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type IN ('handout', 'map') AND e.revealed_at IS NOT NULL AND e.revealed_at >= @since
+    ORDER BY e.revealed_at DESC LIMIT 1`).get(p);
+  if (!r) return null;
+  // même lecture qu'un non-MJ (projection éventuelle des cartes : brouillard de découverte)
+  const e = entries.get(ctx, actor, r.id, { withContext: false });
+  const d = e.data || {};
+  const assetId = d.assetId || d.image || null;
+  const out = { id: e.id, type: e.type, title: e.title, body: String(e.body || '').slice(0, 4000), revealedAt: e.revealedAt, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null };
+  if (e.type === 'map') { const { assetId: _a, image: _i, ...rest } = d; out.data = rest; }
+  return out;
+}
+function visibleAsset(ctx, cid, id) {
+  return !!ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(String(id), cid);
+}
+
+/** Citation du soir : la dernière citation publiée pendant la soirée en cours (sinon la dernière publiée). */
+function quoteView(ctx, actor, session) {
+  const p = { cid: actor.campaignId, since: session?.startedAt || '', sid: session?.id || '' };
+  const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.created_at >= @since
+      AND (e.type = 'quote' OR (e.type = 'event' AND e.session_id = @sid AND json_extract(e.data, '$.kind') = 'quote'))
+    ORDER BY e.created_at DESC LIMIT 1`).get(p);
+  if (!r) return null;
+  const d = parseJson(r.data);
+  return { id: r.id, text: String(r.body || r.title || '').slice(0, 600), author: typeof d.author === 'string' ? d.author.slice(0, 80) : null, at: r.created_at };
+}
+
+/** Tout ce que l'écran affiche, en une lecture. */
+export function state(ctx, token) {
+  const row = resolve(ctx, token);
+  const actor = actorOf(row);
+  const session = liveSession(ctx, actor.campaignId);
+  return {
+    campaign: { id: row.campaign_id, name: row.campaign_name, lang: actor.user.lang },
+    label: row.label || '',
+    session,
+    combat: combatView(ctx, actor),
+    revealed: revealedView(ctx, actor, token, session),
+    quote: quoteView(ctx, actor, session),
+    at: now(),
+  };
+}
+
+/** Fichier du document ou de la carte révélés : seulement celui-là, et seulement s'il est publié au groupe. */
+export function asset(ctx, token, assetId) {
+  const row = resolve(ctx, token);
+  const actor = actorOf(row);
+  const session = liveSession(ctx, actor.campaignId);
+  const rev = revealedView(ctx, actor, token, session);
+  const want = String(assetId || '');
+  const allowed = rev?.image && rev.image.endsWith(`/assets/${encodeURIComponent(want)}`);
+  const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
+  if (!a) throw notFound('Fichier introuvable.');
+  return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };
+}

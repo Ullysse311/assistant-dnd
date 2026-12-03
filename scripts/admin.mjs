@@ -17,6 +17,8 @@ import { createInvite } from '../server/services/campaigns.js';
 import { hashPassword } from '../server/lib/crypto.js';
 import { now } from '../server/lib/ids.js';
 import { healthReport, healthText, lastBackup, dirSize, human } from '../server/services/health.js';
+import { createResetLink, revokeEverywhere } from '../server/services/admin.js';
+import { logAdmin, listAdmin } from '../server/lib/audit.js';
 
 const USAGE = `Administration du Grimoire de la Guilde
 
@@ -40,6 +42,11 @@ Commandes :
         Réactive un compte désactivé.
   revoke-sessions <identifiant>
         Déconnecte un compte partout : sessions du site et jetons du connecteur Claude.
+  reset-link <identifiant> [--hours 72]
+        Crée un lien de réinitialisation du mot de passe (usage unique, affiché une seule fois), comme
+        Réglages → Administration. Il remplace le lien précédent encore valable.
+  audit [--limit 30]
+        Journal d'administration : dernières actions sur les comptes, adhésions, invitations et campagnes.
   stats
         Chiffres clés : comptes, campagnes, contenu, taille de la base et des fichiers.
   doctor [--lang en]
@@ -135,15 +142,9 @@ function findUser(ctx, username) {
   return u;
 }
 
-/** Coupe toutes les connexions d'un compte (site + connecteur Claude). */
-function revokeAll(ctx, userId) {
-  const t = now();
-  return ctx.db.transaction(() => ({
-    sessions: ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(userId).changes,
-    oauthTokens: ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(t, userId).changes,
-    oauthCodes: ctx.db.prepare('DELETE FROM oauth_codes WHERE user_id = ? AND used_at IS NULL').run(userId).changes,
-  }))();
-}
+/** Coupe toutes les connexions d'un compte (site + connecteur Claude) : même règle que Réglages → Administration. */
+const revokeAll = (ctx, userId) => revokeEverywhere(ctx, userId);
+const who = (u) => ({ targetName: u.display_name, targetUsername: u.username });
 
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
 const day = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—');
@@ -164,6 +165,7 @@ async function cmdCreateAdmin(ctx, args, o) {
   }
   const password = await readPassword({ fromStdin: o['password-stdin'] });
   const u = createUser(ctx, { username, displayName: o.name || username, email: o.email, password, isAdmin: true, lang: o.lang || 'fr' });
+  logAdmin(ctx, null, 'user_created', { targetUserId: u.id, detail: { targetName: u.displayName, targetUsername: u.username, admin: true } });
   return { json: { ok: true, user: u, loginUrl: ctx.config.baseUrl }, text: `Administrateur « ${u.username} » (${u.displayName}) créé.\nConnecte-toi sur ${ctx.config.baseUrl}` };
 }
 
@@ -171,8 +173,12 @@ async function cmdResetPassword(ctx, args, o) {
   const u = findUser(ctx, args[0]);
   const password = await readPassword({ fromStdin: o['password-stdin'] });
   ctx.db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hashPassword(password), u.id);
-  const sessions = ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(u.id).changes;
-  return { json: { ok: true, username: u.username, sessionsClosed: sessions }, text: `Mot de passe de « ${u.username} » changé. ${sessions} session(s) fermée(s) : il faut se reconnecter.` };
+  // un nouveau mot de passe coupe aussi les jetons du connecteur Claude et annule les liens de réinitialisation en attente
+  const r = revokeAll(ctx, u.id);
+  ctx.db.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').run(u.id);
+  logAdmin(ctx, null, 'user_password_set', { targetUserId: u.id, detail: who(u) });
+  const sessions = r.sessions;
+  return { json: { ok: true, username: u.username, sessionsClosed: sessions, oauthTokens: r.oauthTokens }, text: `Mot de passe de « ${u.username} » changé. ${sessions} session(s) fermée(s), ${r.oauthTokens} jeton(s) Claude révoqué(s) : il faut se reconnecter.` };
 }
 
 function cmdInvite(ctx, _args, o) {
@@ -189,6 +195,7 @@ function cmdInvite(ctx, _args, o) {
   }
   // l'invitation est émise « par le serveur » (created_by NULL), avec les droits d'administrateur
   const inv = createInvite(ctx, { id: null, isAdmin: true }, { campaignId: campaign?.id || null, role, days, note: o.note || 'Créée en ligne de commande', makeAdmin: !!o.admin });
+  logAdmin(ctx, null, 'invite_created', { campaignId: campaign?.id || null, detail: { role, makeAdmin: !!o.admin, campaignName: campaign?.name || null, expiresAt: inv.expiresAt } });
   const what = [campaign ? `campagne « ${campaign.name} », rôle ${ROLE_FR[role]}` : 'compte seul, sans campagne', o.admin ? 'administrateur' : null].filter(Boolean).join(', ');
   return {
     json: { ok: true, url: inv.url, role, campaignId: campaign?.id || null, campaignName: campaign?.name || null, admin: !!o.admin, expiresAt: inv.expiresAt },
@@ -238,18 +245,21 @@ function cmdDisable(ctx, args, o) {
   }
   ctx.db.prepare('UPDATE users SET disabled = 1 WHERE id = ?').run(u.id);
   const r = revokeAll(ctx, u.id);
+  logAdmin(ctx, null, 'user_disabled', { targetUserId: u.id, detail: { ...who(u), ...r } });
   return { json: { ok: true, username: u.username, ...r }, text: `Compte « ${u.username} » désactivé. Sessions fermées : ${r.sessions}, jetons Claude révoqués : ${r.oauthTokens}.` };
 }
 
 function cmdEnable(ctx, args) {
   const u = findUser(ctx, args[0]);
   ctx.db.prepare('UPDATE users SET disabled = 0 WHERE id = ?').run(u.id);
+  if (u.disabled) logAdmin(ctx, null, 'user_enabled', { targetUserId: u.id, detail: who(u) });
   return { json: { ok: true, username: u.username, wasDisabled: !!u.disabled }, text: u.disabled ? `Compte « ${u.username} » réactivé.` : `Le compte « ${u.username} » était déjà actif.` };
 }
 
 function cmdRevokeSessions(ctx, args) {
   const u = findUser(ctx, args[0]);
   const r = revokeAll(ctx, u.id);
+  logAdmin(ctx, null, 'user_signed_out', { targetUserId: u.id, detail: { ...who(u), ...r } });
   return { json: { ok: true, username: u.username, ...r }, text: `« ${u.username} » est déconnecté partout. Sessions fermées : ${r.sessions}, jetons Claude révoqués : ${r.oauthTokens} (le connecteur Claude demandera une nouvelle autorisation).` };
 }
 
@@ -302,6 +312,32 @@ function cmdStats(ctx) {
   return { json: { ok: true, ...s }, text };
 }
 
+/** Lien de réinitialisation du mot de passe (même service que Réglages → Administration ; journalisé, acteur « ligne de commande »). */
+function cmdResetLink(ctx, args, o) {
+  const u = findUser(ctx, args[0]);
+  const hours = o.hours === undefined ? undefined : Number(o.hours);
+  if (hours !== undefined && !(Number.isInteger(hours) && hours >= 1 && hours <= 336)) throw new CliError('--hours : un nombre entier d’heures entre 1 et 336.', 2);
+  if (u.disabled) process.stderr.write(`Attention : le compte « ${u.username} » est désactivé ; le lien ne marchera qu'après « enable ${u.username} ».\n`);
+  const r = createResetLink(ctx, null, u.id, { hours });
+  return {
+    json: { ok: true, username: u.username, url: r.url, expiresAt: r.expiresAt },
+    text: `Lien de réinitialisation pour « ${u.username} », valable jusqu'au ${day(r.expiresAt)} UTC, usage unique :\n\n  ${r.url}\n\nEnvoie-le par un canal privé. À l'usage, toutes ses connexions (site et Claude) sont coupées.`,
+  };
+}
+
+/** Journal d'administration (les actions de la ligne de commande y figurent aussi). */
+function cmdAudit(ctx, _args, o) {
+  const limit = o.limit === undefined ? 30 : Number(o.limit);
+  if (!(Number.isInteger(limit) && limit >= 1 && limit <= 200)) throw new CliError('--limit : un nombre entier entre 1 et 200.', 2);
+  const { items } = listAdmin(ctx, { limit });
+  const rows = items.map((a) => ({
+    quand: day(a.createdAt), qui: a.cli ? '(ligne de commande)' : a.actorUsername || '?', action: a.action,
+    cible: [a.targetUsername, a.campaignName ? `« ${a.campaignName} »` : ''].filter(Boolean).join(' '),
+  }));
+  const text = rows.length ? table(rows, [{ key: 'quand', title: 'Date (UTC)' }, { key: 'qui', title: 'Par' }, { key: 'action', title: 'Action' }, { key: 'cible', title: 'Compte / campagne' }]) : 'Journal vide.';
+  return { json: { ok: true, items }, text };
+}
+
 /** Bilan de santé (server/services/health.js, partagé avec Réglages → Administration). --lang en : en anglais. */
 function cmdDoctor(ctx, _args, o) {
   const r = healthReport(ctx, { lang: o.lang === 'en' ? 'en' : 'fr' });
@@ -317,6 +353,8 @@ const COMMANDS = {
   disable: cmdDisable,
   enable: cmdEnable,
   'revoke-sessions': cmdRevokeSessions,
+  'reset-link': cmdResetLink,
+  audit: cmdAudit,
   stats: cmdStats,
   doctor: cmdDoctor,
 };
@@ -341,6 +379,8 @@ export async function main(argv = process.argv.slice(2)) {
         days: { type: 'string' },
         note: { type: 'string' },
         force: { type: 'boolean' },
+        hours: { type: 'string' },
+        limit: { type: 'string' },
         json: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -361,7 +401,7 @@ export async function main(argv = process.argv.slice(2)) {
   const db = openDb(config.dbFile);
   migrate(db);
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const ctx = { config, db, hub: null, version: pkg.version };
+  const ctx = { config, db, hub: null, version: pkg.version, log: { warn: () => {}, info: () => {}, error: () => {} } };
   try {
     const out = await fn(ctx, args, o);
     process.stdout.write((o.json ? JSON.stringify(out.json) : out.text) + '\n');

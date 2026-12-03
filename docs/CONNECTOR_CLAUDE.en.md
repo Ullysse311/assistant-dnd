@@ -99,7 +99,7 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 
 The server offers 22 tools and three ready-made prompts: **Session recap**, **Prepare my turn** and **End of session**. The last one gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 
-**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Tool **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) stay in English whatever the account language. Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
+**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
 
 Example requests:
 
@@ -153,7 +153,8 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | --- | --- |
 | `BASE_URL` | **Required in production**: the exact public address (`https://grimoire.example.com`). It is used for the OAuth issuer, the metadata and the token audience check; if it changes, players must reconnect the connector. |
 | `OAUTH_EXTRA_REDIRECT_URIS` | Optional. Extra return addresses allowed when clients register, comma-separated and compared exactly (for example another self-hosted MCP client over HTTPS). By default only `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` and the loopback addresses `http://localhost:<port>/…`, `http://127.0.0.1:<port>/…` (`[::1]` too) are accepted. |
-| `LOGIN_RATE_LIMIT` | Optional. Sign-in attempts per minute and per IP address (10 by default), for signing in to the app as well as on the connector's `/authorize` page. |
+| `LOGIN_RATE_LIMIT` | Optional. **Failed** sign-in attempts per minute and per IP address (10 by default), for signing in to the app as well as on the connector's `/authorize` page; successful sign-ins are not counted (a whole table behind one router can sign in at once). |
+| `LOGIN_ACCOUNT_LIMIT` | Optional. Failed sign-ins allowed on one account within 15 minutes, from any address (30 by default); a successful sign-in resets it. |
 
 ### Network
 

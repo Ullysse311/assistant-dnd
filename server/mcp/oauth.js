@@ -398,7 +398,9 @@ export function mountOAuth(app, ctx) {
     if (b.action === 'login') {
       if (!verifyCsrf(ctx, 'login', nonce, '', p, b.csrf)) return forbidden();
       let u;
-      try { u = checkLogin(ctx, b.username, b.password); } catch {
+      try { u = checkLogin(ctx, b.username, b.password); } catch (e) {
+        // trop d'échecs sur ce compte : même page que la limite par adresse
+        if (e?.status === 429) return res.status(429).type('html').send(pages.errorPage({ lang: loginCommon.lang, kind: 'rate', params: p }));
         return res.status(401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'bad_login', username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
       }
       setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));

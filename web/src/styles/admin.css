@@ -1,0 +1,30 @@
+/* Chantier C (2.0) : Réglages → Administration (comptes, invitations en attente, journal). Cibles de 44 px, focus visible. */
+.adm-search { max-width: 460px; margin: 6px 0; }
+.adm-search input { width: 100%; min-height: 44px; }
+.list.adm-users > li { display: block; padding: 0; }
+.adm-user > details > summary {
+  display: flex; gap: 8px; align-items: flex-start; min-height: 44px; padding: 10px 2px; cursor: pointer; list-style: none;
+}
+.adm-user > details > summary::-webkit-details-marker { display: none; }
+.adm-user > details > summary::before {
+  content: ''; flex: none; width: 0; height: 0; margin: 7px 4px 0 2px;
+  border-left: 7px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+  transition: transform var(--dur-1, .12s) ease;
+}
+.adm-user > details[open] > summary::before { transform: rotate(90deg); }
+.adm-user > details > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.adm-user .pill { margin-left: 4px; vertical-align: middle; }
+.adm-user .pill .ic { width: 14px; height: 14px; }
+.adm-u-b { padding: 0 2px 14px 22px; }
+.adm-acts { flex-wrap: wrap; gap: 8px; }
+.adm-acts .btn { min-height: 44px; }
+.list.adm-camps > li { gap: 8px; flex-wrap: wrap; }
+.adm-camps select { min-height: 44px; max-width: 12rem; }
+.adm-camps .iconbtn { min-width: 44px; min-height: 44px; }
+.list.adm-pending > li .btn, .list.adm-audit > li { min-height: 44px; }
+.adm-audit .t { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .adm-user > details > summary::before { transition: none; } }
+/* toute la section Administration : cibles tactiles de 44 px */
+#ou-s-admin .btn, #ou-s-admin .iconbtn { min-height: 44px; }
+#ou-s-admin .iconbtn { min-width: 44px; }
+#ou-s-admin select { min-height: 44px; }
