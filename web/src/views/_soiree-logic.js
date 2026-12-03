@@ -318,6 +318,7 @@ export function notifTarget(n) {
   const p = n?.payload || {};
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'session') return { view: 'session', id: null };
+  if (p.entryId && p.type === 'map') return { view: 'carte', id: p.entryId }; // carte révélée (chantier D)
   if (p.entryId) return { view: 'wiki', id: p.entryId };
   return { view: 'dashboard', id: null };
 }

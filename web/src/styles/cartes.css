@@ -1,0 +1,119 @@
+/* Cartes (chantier D) : couleurs de la carte dessinée (dérivées du thème : justes en clair, en sombre et sous
+   l'ambiance de nuit), barre d'outils de l'éditeur, panneaux, légende. Les règles des classes du SVG lui-même sont dans
+   views/_carte-render.js (une seule source, recopiée dans l'export PNG). */
+.ct-svg, .ct-legend, .ct-tool, .ct-probe, .ct-gen-prev {
+  --ct-paper: color-mix(in srgb, var(--surface) 78%, #d7c39a);
+  --ct-ink: color-mix(in srgb, var(--ink) 90%, #3a2a17);
+  --ct-floor: color-mix(in srgb, var(--surface) 90%, #ffffff);
+  --ct-rock: color-mix(in srgb, var(--ct-paper) 88%, var(--ink));
+  --ct-hatch: color-mix(in srgb, var(--ink) 62%, var(--ct-paper));
+  --ct-grid: color-mix(in srgb, var(--ink) 16%, var(--ct-floor));
+  --ct-water: color-mix(in srgb, #4b8ab8 34%, var(--ct-floor));
+  --ct-wave: color-mix(in srgb, #2a6593 62%, var(--ct-ink));
+  --ct-fog: color-mix(in srgb, var(--surface2) 88%, var(--muted));
+  --ct-fogline: color-mix(in srgb, var(--muted) 55%, var(--ct-fog));
+  --ct-road: color-mix(in srgb, #8b5a2b 72%, var(--ct-ink));
+  --ct-gm: var(--brand);
+  --ct-sel: var(--focus, var(--brand));
+  --ct-t-p: color-mix(in srgb, #c9d48a 52%, var(--ct-paper));
+  --ct-t-f: color-mix(in srgb, #5f9a55 50%, var(--ct-paper));
+  --ct-t-h: color-mix(in srgb, #c09a5f 46%, var(--ct-paper));
+  --ct-t-m: color-mix(in srgb, #8f877c 52%, var(--ct-paper));
+  --ct-t-w: color-mix(in srgb, #5d97c4 56%, var(--ct-paper));
+  --ct-t-s: color-mix(in srgb, #7d9a6a 48%, var(--ct-paper));
+  --ct-g-p: color-mix(in srgb, #5e7a2c 70%, var(--ct-ink));
+  --ct-g-f: color-mix(in srgb, #24521f 70%, var(--ct-ink));
+  --ct-g-h: color-mix(in srgb, #6d4f22 70%, var(--ct-ink));
+  --ct-g-m: color-mix(in srgb, #3d3a35 75%, var(--ct-ink));
+  --ct-g-w: color-mix(in srgb, #24557e 72%, var(--ct-ink));
+  --ct-g-s: color-mix(in srgb, #3d5a2e 72%, var(--ct-ink));
+}
+/* thèmes sombres (color-scheme: dark) : parchemin sombre, sols un peu plus clairs, encre claire */
+@supports (color: light-dark(#000, #fff)) {
+  .ct-svg, .ct-legend, .ct-tool, .ct-probe, .ct-gen-prev {
+    --ct-paper: light-dark(color-mix(in srgb, var(--surface) 78%, #d7c39a), color-mix(in srgb, var(--surface) 84%, #5e4a2e));
+    --ct-floor: light-dark(color-mix(in srgb, var(--surface) 90%, #ffffff), color-mix(in srgb, var(--surface) 74%, #a89878));
+    --ct-ink: light-dark(color-mix(in srgb, var(--ink) 90%, #3a2a17), var(--ink));
+    --ct-g-p: light-dark(color-mix(in srgb, #5e7a2c 70%, var(--ct-ink)), color-mix(in srgb, #d8e39a 55%, var(--ct-ink)));
+    --ct-g-f: light-dark(color-mix(in srgb, #24521f 70%, var(--ct-ink)), color-mix(in srgb, #b9e0a8 50%, var(--ct-ink)));
+    --ct-g-h: light-dark(color-mix(in srgb, #6d4f22 70%, var(--ct-ink)), color-mix(in srgb, #f0d3a0 50%, var(--ct-ink)));
+    --ct-g-m: light-dark(color-mix(in srgb, #3d3a35 75%, var(--ct-ink)), color-mix(in srgb, #ece6dc 40%, var(--ct-ink)));
+    --ct-g-w: light-dark(color-mix(in srgb, #24557e 72%, var(--ct-ink)), color-mix(in srgb, #b6daf5 55%, var(--ct-ink)));
+    --ct-g-s: light-dark(color-mix(in srgb, #3d5a2e 72%, var(--ct-ink)), color-mix(in srgb, #cfe3bf 50%, var(--ct-ink)));
+    --ct-road: light-dark(color-mix(in srgb, #8b5a2b 72%, var(--ct-ink)), color-mix(in srgb, #e3b27c 70%, var(--ct-ink)));
+  }
+}
+.ct-svg { display: block; }
+.ct-fade { animation: ct-fade 400ms ease-out forwards; }
+@keyframes ct-fade { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ct-fade { animation: none; display: none; } }
+:root[data-motion="none"] .ct-fade, :root[data-motion="reduced"] .ct-fade { animation: none; display: none; }
+
+/* scène : la grille dessinée sous les repères existants */
+.ct-pz { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--surface2); border-radius: 4px; }
+.ct-pz:focus-visible { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.ct-pz .mj-pz-layer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.ct-pz .ct-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ct-pz.tool-paint, .ct-pz.tool-tap { cursor: crosshair; box-shadow: 0 0 0 3px var(--brand), var(--shadow); }
+.ct-pz .mj-pin { z-index: 2; }
+
+/* barre d'outils : défile à l'horizontale au téléphone, se replie sur plusieurs lignes au PC */
+.ct-bar { display: flex; flex-direction: column; gap: 8px; }
+.ct-modes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ct-tools { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+@media (min-width: 900px) { .ct-tools { flex-wrap: wrap; overflow: visible; } }
+.ct-tool { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); flex: none; cursor: pointer; font: inherit; }
+.ct-tool[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); font-weight: 700; }
+.ct-tool:disabled { opacity: .5; cursor: default; }
+.ct-tool .ct-sw { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--ct-ink); flex: none; display: inline-block; }
+.ct-sep { width: 1px; align-self: stretch; background: var(--line); flex: none; margin: 4px 2px; }
+.ct-opts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.ct-opts label { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.ct-opts select { min-height: 44px; width: auto; }
+.ct-status { font-size: .875rem; color: var(--on-muted); min-height: 1.4em; }
+.ct-status.bad { color: var(--on-bad); }
+.ct-calib { display: grid; gap: 8px; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .ct-calib { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ct-calib .field { margin: 0; }
+.ct-calib input[type="range"] { width: 100%; min-height: 44px; }
+
+/* légende, détail d'une case */
+.ct-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.ct-legend li { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+.ct-legend .ct-sw { width: 26px; height: 22px; border-radius: 5px; border: 1px solid var(--ct-ink); flex: none; display: inline-flex; overflow: hidden; }
+.ct-legend .ct-sw svg { width: 100%; height: 100%; }
+.ct-cell { display: flex; flex-direction: column; gap: 8px; }
+.ct-cell textarea { min-height: 88px; }
+.ct-offline { align-items: center; }
+.ct-gen-prev { border: var(--border); border-radius: 8px; background: var(--surface2); overflow: hidden; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; }
+.ct-gen-prev svg { width: 100%; height: 100%; }
+.ct-genf .seg { flex-wrap: wrap; }
+.ct-seedrow { display: flex; gap: 8px; align-items: flex-end; }
+.ct-seedrow .field { flex: 1 1 auto; margin: 0; }
+.ct-kbd { font-size: .85rem; }
+.ct-labels { margin: 0; padding-left: 1.2em; }
+.ct-probe { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ct-pz { cursor: grab; }
+.ct-pz:active { cursor: grabbing; }
+.ct-pz.tool-paint, .ct-pz.tool-tap { cursor: crosshair; }
+/* réticule de la pose au clavier (B-16) : taille constante quel que soit le zoom */
+.ct-kcur { position: absolute; z-index: 3; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; transform: scale(calc(1 / var(--pz-s, 1))); border: 2px solid var(--focus, var(--brand)); border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.ct-kcur::before, .ct-kcur::after { content: ""; position: absolute; background: var(--focus, var(--brand)); }
+.ct-kcur::before { left: 50%; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; }
+.ct-kcur::after { top: 50%; left: -8px; right: -8px; height: 2px; margin-top: -1px; }
+.mj-wmap .ct-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mj-wmap .mj-wpin { z-index: 1; }
+.ct-legend-box summary, .ct-labels-box summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.ct-modes .btn[aria-pressed="true"] { font-weight: 700; }
+.ct-newmap [hidden] { display: none !important; }
+.ct-seg { border: 0; padding: 0; margin: 0; min-width: 0; }
+/* téléphone : la carte d'abord, les outils sous le pouce (juste en dessous) */
+@media (max-width: 899px) {
+  .ct-editing { display: flex; flex-direction: column; }
+  .ct-editing > .ct-top { order: 1; }
+  .ct-editing > .mj-map-stage { order: 2; }
+  .ct-editing > .ct-bar { order: 3; }
+  .ct-editing > .ct-zhint { order: 4; }
+}
+.ct-pz:not(:focus-visible) .ct-kcur { display: none; }
+.ct-top { gap: 8px; }

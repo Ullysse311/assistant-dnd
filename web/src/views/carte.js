@@ -1,11 +1,40 @@
 /* Carte collaborative : image envoyée (fichier) + entrée map ; repères (entrées pin enfants : x, y entre 0 et 1, lien
    vers une fiche lieu), chemins parcourus (pin avec data.path), zones (pin avec data.r). Les repères et zones du MJ
    naissent cachés (visibilité gm, revealed false) et se révèlent d'un geste (visibilité group : tout le monde est
-   prévenu). Zoom et déplacement au doigt, à la souris, aux boutons et au clavier ; liste des repères à côté. */
+   prévenu). Zoom et déplacement au doigt, à la souris, aux boutons et au clavier ; liste des repères à côté.
+   2.0 (chantier D) : carte quadrillée dessinée (donjon, grotte, région en hexagones, ou grille calée sur une image),
+   générateur à graine, éditeur (pinceaux, pièces, étiquettes, symboles, gomme, annuler/refaire), brouillard de
+   découverte filtré par le serveur, export PNG, copie hors ligne, pose des repères au clavier ou par formulaire. */
 import { isGm, canCreate, head, skel, errBox, emptyBox, byline, assetUrl, uploadFile, imageSize, MAX_MB, refreshEntries, patchData, confirmPublish, visPill,
-  installPanZoom, pzStyle, pzTools, pzAction, pzKeys, pzFocus, pzPoint, pzJustDragged, WIKI_TYPES, datalist, findByTitle, entryHref } from './_mj.js';
-import { esc } from '../core/util.js';
+  WIKI_TYPES, datalist, findByTitle, entryHref } from './_mj.js';
+import { esc, ls } from '../core/util.js';
 import { sheet } from '../core/dom.js';
+import { P } from '../core/icons.js';
+import { app } from '../core/app.js';
+import { installStage, stStyle, stZoom, stReset, stFocus, stFit, stPoint, stJustHandled, stPan, stKeepVisible } from './_carte-stage.js';
+import { mapSvg, modelOf, mapStats } from './_carte-render.js';
+import * as ED from './_carte-edit.js';
+import { generate, modelToData } from '../../../shared/mapgen.js';
+import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf } from '../../../shared/mapdata.js';
+
+// icônes des outils (24 × 24, trait, dessins originaux)
+Object.assign(P, {
+  ctWall: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4',
+  ctFloor: 'M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16',
+  ctDoor: 'M6 21V4h12v17M3 21h18M14 12.5h.01',
+  ctWater: 'M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+  ctRough: 'M4 17.5a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 0 0-3.6 0M9.5 12a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 0 0-4.8 0M15.5 18a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 0 0-3.6 0M14.5 7a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 0 0-2.8 0',
+  ctStairs: 'M3 20h5v-5h5v-5h5V5h3',
+  ctRoom: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  ctErase: 'M16 3l5 5-11 11H5l-2-2L16 3zM10 19h11M8 11l5 5',
+  ctRedo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  ctFog: 'M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 17.5 18zM4 21h16',
+  ctArea: 'M4 4h16v16H4zM9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
+  ctRoad: 'M8 3L5 21M16 3l3 18M12 4v3M12 10.5v3M12 17v3',
+  ctVillage: 'M3 20v-7l5-4 5 4v7zM13 20v-5l4-3 4 3v5M7 20v-3h2v3',
+  ctKbd: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+  ctLabel: 'M4 7V5h16v2M12 5v14M9 19h6',
+});
 
 const mapsKey = (ctx) => ctx.path('/entries?type=map&limit=50&full=1');
 const pinsKey = (ctx, id) => ctx.path(`/entries?type=pin&parent=${encodeURIComponent(id)}&limit=500&full=1`);
@@ -13,23 +42,127 @@ const placesKey = (ctx) => ctx.path(`/entries?type=${WIKI_TYPES}&limit=300&sort=
 const kindOf = (p) => (Array.isArray(p.data?.path) && p.data.path.length > 1 ? 'path' : Number(p.data?.r) > 0 ? 'zone' : 'pin');
 const hiddenPin = (p) => p.visibility !== 'group';
 const pct = (v) => `${(Math.min(1, Math.max(0, Number(v) || 0)) * 100).toFixed(3)}%`;
+/** Auteur de la carte ou MJ : voit toute la carte et peut la dessiner (le serveur applique la même règle). */
+const fullView = (ctx, map) => !!map && (map.mine || isGm(ctx));
+const canDraw = (ctx, map) => fullView(ctx, map) && map.canWrite !== false && canCreate(ctx);
+
+// ------------------------------------------------------------ copie hors ligne (projection reçue, effacée à la déconnexion)
+// La clé suit le préfixe des brouillons (gdg.draft:<utilisateur>:) : core/app.js l'efface à la déconnexion et à
+// l'expiration de la session (appareil partagé). Jamais d'image : seulement la data déjà reçue.
+const offKey = (ctx) => (ctx.me?.id && ctx.cid ? `gdg.draft:${ctx.me.id}:${ctx.cid}:carte-copie` : null);
+const savedCopies = new Set();
+function saveOffline(ctx, maps, pinsByMap) {
+  const k = offKey(ctx);
+  if (!k) return;
+  const sig = `${k}|${maps.map((m) => `${m.id}:${m.version}`).join(',')}|${Object.values(pinsByMap).map((l) => l.length).join(',')}`;
+  if (savedCopies.has(sig)) return;
+  savedCopies.add(sig);
+  try {
+    let json = JSON.stringify({ at: new Date().toISOString(), maps, pins: pinsByMap });
+    if (json.length > 1_500_000) json = JSON.stringify({ at: new Date().toISOString(), maps: maps.slice(0, 1), pins: {} });
+    localStorage.setItem(k, json);
+  } catch (e) { /* stockage plein : pas de copie */ }
+}
+const loadOffline = (ctx) => { const k = offKey(ctx); return k ? ls.get(k, null) : null; };
 
 function currentMap(ctx, maps) {
+  // une adresse #/c/…/carte/<id> (lien, notification) choisit la carte, même si une autre était ouverte
+  if (ctx.route.id && ctx.route.id !== ctx.ui.routeId) { ctx.ui.routeId = ctx.route.id; ctx.ui.mapId = ctx.route.id; ctx.ui.ct = ''; ctx.ui.cell = null; ctx.ui.sel = null; }
   const id = ctx.ui.mapId || ctx.route.id;
   return maps.find((m) => m.id === id) || maps[0] || null;
 }
 
-function stage(ctx, map, pins) {
+// ------------------------------------------------------------ modèle affiché
+const LAST_REV = new Map(); // carte → dernière révélation vue (fondu des cases qui viennent d'être révélées)
+const RECENT = new Map();
+/** { m, view, editing, image } : ce que la scène dessine pour cette personne. */
+function shown(ctx, map) {
+  const ed = ctx.ui.ct ? ED.peekEditor(map.id) : null;
+  const full = fullView(ctx, map);
+  if (ctx.ui.ct === 'draw' && ctx.ui.calib && full) {
+    // calage en cours : la grille réglée est dessinée en direct sur l'image (ou le parchemin)
+    const m = ED.calibModel(ctx.ui.calib, ed?.m || null);
+    m.fogOn = false;
+    return { m, view: 'full', editing: true, image: map.data?.image || null };
+  }
+  if (ed) {
+    if (ctx.ui.asPlayers && ctx.ui.ct === 'fog') {
+      const pd = projectMapData(ED.dataOf(ed));
+      let m = null; try { m = decodeMap(pd); } catch (e) { m = null; }
+      return { m, view: 'player', editing: true, image: pd.image || null };
+    }
+    return { m: ed.m, view: 'full', editing: true, image: ed.m.image };
+  }
+  let m = modelOf(map);
+  let image = map.data?.image || null;
+  if (full && ctx.ui.asPlayers && m) {
+    const pd = projectMapData(map.data);
+    try { m = decodeMap(pd); } catch (e) { m = null; }
+    image = pd.image || null;
+  }
+  const view = full && !ctx.ui.asPlayers ? 'full' : 'player';
+  if (m && view === 'player' && m.fogOn) {
+    const prev = LAST_REV.get(map.id);
+    if (prev && prev.length === m.rev.length && prev !== m.rev) {
+      const cells = [];
+      for (let i = 0; i < m.n; i++) if (m.rev[i] === 'r' && prev[i] !== 'r') cells.push(i);
+      if (cells.length) {
+        const id = Date.now().toString(36);
+        RECENT.set(map.id, { id, cells });
+        setTimeout(() => { if (RECENT.get(map.id)?.id === id) { RECENT.delete(map.id); app.render(); } }, 480);
+      }
+    }
+    LAST_REV.set(map.id, m.rev);
+  }
+  return { m, view, editing: false, image };
+}
+
+/** À la première ouverture d'une carte sous brouillard, la vue se cadre sur ce qui est révélé (le reste n'est que brume). */
+const FITTED = new Set();
+function fitRevealed(map, m) {
+  if (FITTED.has(map.id)) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
+  for (let i = 0; i < m.n; i++) {
+    if (m.rev[i] !== 'r' || m.cells[i] === UNKNOWN) continue;
+    const [x, y] = cellCenter(m, i);
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); n++;
+  }
+  FITTED.add(map.id);
+  if (!n || n === m.n) return;
+  const pad = m.cell * 1.5;
+  requestAnimationFrame(() => { if (!stFit(`map-${map.id}`, (x0 - pad) / m.width, (y0 - pad) / m.height, (x1 + pad) / m.width, (y1 + pad) / m.height)) FITTED.delete(map.id); });
+}
+
+function activeTool(ctx, m) {
+  if (!ctx.ui.ct || !m) return null;
+  return ED.toolDef(m, ctx.ui.ct, ctx.ui.tool || ED.defaultTool(m, ctx.ui.ct));
+}
+
+// ------------------------------------------------------------ scène
+function stage(ctx, map, pins, s) {
   const { th } = ctx;
   const id = `map-${map.id}`;
-  const W = Number(map.data?.width) || 1200, H = Number(map.data?.height) || 900;
+  const m = s.m;
+  const W = m ? m.width : Number(map.data?.width) || 1200, H = m ? m.height : Number(map.data?.height) || 900;
   const ratio = H / W;
   const mode = ctx.ui.mode || '';
   const draft = ctx.ui.draft || [];
   const sel = ctx.ui.sel;
-  const img = map.data?.image ? `<img class="mj-map-img" src="${esc(assetUrl(ctx, map.data.image))}" alt="" draggable="false" data-a="map-tap" decoding="async">`
-    : `<svg class="mj-map-img mj-map-blank" viewBox="0 0 100 ${Math.round(100 * ratio)}" preserveAspectRatio="none" data-a="map-tap" aria-hidden="true"><defs><pattern id="mj-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="currentColor" stroke-width=".25" opacity=".35"/></pattern></defs><rect width="100%" height="100%" fill="url(#mj-grid)"/></svg>`;
-  const svg = `<svg class="mj-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  const tool = activeTool(ctx, m);
+  const imgSrc = s.image ? assetUrl(ctx, s.image) : '';
+  const img = imgSrc ? `<img class="mj-map-img" src="${esc(imgSrc)}" alt="" draggable="false" data-a="map-tap" decoding="async">` : '';
+  let grid = '';
+  if (m) {
+    grid = mapSvg(m, {
+      key: `v-${map.id}`, view: s.view, overlay: !!imgSrc || !!map.data?.image, showGm: s.view === 'full',
+      sel: ctx.ui.cell ?? null, cursor: tool && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
+      preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null,
+      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"',
+    });
+  } else if (!imgSrc) {
+    grid = `<svg class="mj-map-img mj-map-blank" viewBox="0 0 100 ${Math.round(100 * ratio)}" preserveAspectRatio="none" data-a="map-tap" aria-hidden="true"><defs><pattern id="mj-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="currentColor" stroke-width=".25" opacity=".35"/></pattern></defs><rect width="100%" height="100%" fill="url(#mj-grid)"/></svg>`;
+  }
+  const legacy = `<svg class="mj-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     ${pins.filter((p) => kindOf(p) === 'zone').map((p) => `<ellipse class="mj-zone${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" cx="${(p.data.x * 100).toFixed(2)}" cy="${(p.data.y * 100).toFixed(2)}" rx="${(p.data.r * 100).toFixed(2)}" ry="${(p.data.r * 100 / ratio).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('')}
     ${pins.filter((p) => kindOf(p) === 'path').map((p) => `<polyline class="mj-path${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" points="${p.data.path.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(' ')}" vector-effect="non-scaling-stroke"/>`).join('')}
     ${draft.length ? `<polyline class="mj-path draft" points="${draft.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(' ')}" vector-effect="non-scaling-stroke"/>` : ''}
@@ -41,24 +174,150 @@ function stage(ctx, map, pins) {
     return `<button type="button" class="mj-pin mj-pin-${k}${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" style="left:${pct(x)};top:${pct(y)}" data-a="map-pin" data-id="${esc(p.id)}" aria-label="${esc(p.title)}${hiddenPin(p) ? ` (${th(p.visibility === 'gm' ? 'mj.map.hiddenShort' : 'vis.private')})` : ''}" title="${esc(p.title)}">${ctx.icon(k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin')}${hiddenPin(p) ? `<i class="mj-pin-hid">${ctx.icon('eyeoff')}</i>` : ''}</button>`;
   }).join('');
   const draftDots = draft.map(([x, y], i) => `<span class="mj-dot-draft" style="left:${pct(x)};top:${pct(y)}" aria-hidden="true">${i + 1}</span>`).join('');
-  return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}">
-    <div class="mj-pz mj-pz-map" data-pz="${esc(id)}" data-wheel="1" tabindex="0" data-keys="pz" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" style="aspect-ratio:${W} / ${H};width:min(100%, calc(72vh * ${(W / H).toFixed(4)}))">
-      <div class="mj-pz-layer" style="${pzStyle(id)}">${img}${svg}${markers}${draftDots}</div>
+  const aiming = !!(mode || tool);
+  const kc = aiming && ctx.ui.kc ? `<span class="ct-kcur" style="left:${pct(ctx.ui.kc[0])};top:${pct(ctx.ui.kc[1])}" aria-hidden="true"></span>` : '';
+  const cls = tool ? ` tool-${tool.kind === 'tap' ? 'tap' : 'paint'}` : '';
+  return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}">
+    <div class="ct-pz mj-pz-map${cls}" data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(72vh * ${(W / H).toFixed(4)}))">
+      <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${legacy}${markers}${draftDots}${kc}</div>
     </div></div>`;
 }
 
-function toolbar(ctx, map) {
+/** Description pour les lecteurs d'écran (taille, part révélée). */
+function describe(ctx, map, s) {
+  const m = s.m;
+  if (!m) return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th('mj.map.stageLabel', { title: map.title })}</p>`;
+  const st = mapStats(m, s.view);
+  return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th(m.kind === 'hex' ? 'cartes.desc.hex' : 'cartes.desc.sq', { cols: m.cols, rows: m.rows })}${m.fogOn ? ' ' + ctx.th('cartes.desc.fog', { shown: st.shown, total: st.total }) : ''}</p>`;
+}
+
+// ------------------------------------------------------------ barres d'outils
+function legacyBar(ctx, map, offline = false) {
   const { th, icon } = ctx;
   const mode = ctx.ui.mode || '';
   const id = `map-${map.id}`;
-  const can = canCreate(ctx) && (map.visibility === 'group' || map.mine);
+  const can = !offline && canCreate(ctx) && (map.visibility === 'group' || map.mine);
   const modeBtn = (m, ic, key) => `<button type="button" class="btn sm${mode === m ? ' primary' : ''}" aria-pressed="${mode === m}" data-a="map-mode" data-m="${m}">${icon(ic)}<span>${th(key)}</span></button>`;
-  return `<div class="row between mj-map-bar" data-key="bar">${pzTools(ctx, id)}
+  return `<div class="row between mj-map-bar" data-key="bar">${zoomTools(ctx, id)}
     ${can ? `<div class="row">${modeBtn('pin', 'pin', 'mj.map.addPin')}${modeBtn('path', 'mjRoute', 'mj.map.addPath')}${isGm(ctx) ? modeBtn('zone', 'mjZone', 'mj.map.addZone') : ''}</div>` : ''}</div>
-    ${mode ? `<div class="banner mj-map-hint" role="status" data-key="hint">${icon('pin')}<span class="grow">${th('mj.map.hint.' + mode)}</span>${mode === 'path' ? `<button type="button" class="btn sm primary" data-a="map-path-done"${(ctx.ui.draft || []).length < 2 ? ' disabled' : ''}>${icon('check')}<span>${th('mj.map.finishPath')}</span></button>` : ''}<button type="button" class="btn sm ghost" data-a="map-mode" data-m="">${th('ui.cancel')}</button></div>` : ''}`;
+    ${mode ? `<div class="banner mj-map-hint" role="status" data-key="hint">${icon('pin')}<span class="grow">${th('mj.map.hint.' + mode)} ${th('cartes.kbd')}</span>${mode === 'path' ? `<button type="button" class="btn sm" data-a="map-kc-apply">${icon('plus')}<span>${th('cartes.pos.here')}</span></button><button type="button" class="btn sm primary" data-a="map-path-done"${(ctx.ui.draft || []).length < 2 ? ' disabled' : ''}>${icon('check')}<span>${th('mj.map.finishPath')}</span></button>` : `<button type="button" class="btn sm" data-a="map-pos-form">${icon('ctKbd')}<span>${th('cartes.pos.form')}</span></button>`}<button type="button" class="btn sm ghost" data-a="map-mode" data-m="">${th('ui.cancel')}</button></div>` : ''}`;
+}
+function zoomTools(ctx, id) {
+  const b = (op, ic, key) => `<button type="button" class="iconbtn bordered" data-a="mj-pz" data-pz-id="${esc(id)}" data-op="${op}" aria-label="${ctx.th(key)}" title="${ctx.th(key)}">${ctx.icon(ic)}</button>`;
+  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}</div>`;
+}
+const TOOL_ICON = { floor: 'ctFloor', wall: 'ctWall', door: 'ctDoor', water: 'ctWater', rough: 'ctRough', stairs: 'ctStairs', room: 'ctRoom', label: 'ctLabel', symbol: 'star', erase: 'ctErase', road: 'ctRoad', village: 'ctVillage', reveal: 'eye', hide: 'eyeoff', area: 'ctArea' };
+const T_NAME = { p: 'plain', f: 'forest', h: 'hills', m: 'mountain', w: 'water', s: 'swamp', _: 'none', '?': 'unknown' };
+const C_NAME = { '#': 'rock', '.': 'floor', '+': 'door', '~': 'water', '%': 'rough', '>': 'stairs', _: 'empty', '?': 'unknown' };
+/** « Difficult Terrain » est un terme de jeu : il suit le réglage du joueur (anglais, ou anglais puis français). */
+const roughName = (ctx) => esc(ctx.termText('Difficult Terrain', 'Terrain difficile'));
+const toolLabel = (ctx, m, t) => (t.terrain ? ctx.th('cartes.t.' + t.terrain) : t.id === 'rough' ? roughName(ctx) : t.id === 'area' ? ctx.th(m.kind === 'hex' ? 'cartes.tool.area.hex' : 'cartes.tool.area.sq') : ctx.th('cartes.tool.' + t.id));
+function toolBtn(ctx, m, t, cur) {
+  const sw = t.terrain ? `<span class="ct-sw" style="background:var(--ct-t-${t.code})" aria-hidden="true"></span>` : ctx.icon(TOOL_ICON[t.id] || 'brush');
+  return `<button type="button" class="ct-tool" data-a="ct-tool" data-t="${t.id}" aria-pressed="${cur === t.id}">${sw}<span>${toolLabel(ctx, m, t)}</span></button>`;
+}
+function saveStatus(ctx, ed) {
+  if (!ed) return '';
+  if (ed.err) return `<span class="ct-status bad" role="alert">${ctx.th('cartes.status.error', { msg: ed.err })}</span>`;
+  const k = ed.saving ? 'saving' : ed.dirty ? 'dirty' : ed.savedAt ? 'saved' : '';
+  return `<span class="ct-status" aria-live="polite">${k ? ctx.th('cartes.status.' + k) : ''}</span>`;
+}
+function editorBar(ctx, map) {
+  const { th, icon } = ctx;
+  const ed = ED.peekEditor(map.id);
+  const m = ed?.m;
+  const ct = ctx.ui.ct;
+  const calib = ct === 'draw' && (ctx.ui.calib || !m);
+  if (calib) return calibPanel(ctx, map, ed);
+  const curId = ctx.ui.tool || ED.defaultTool(m, ct);
+  const tool = ED.toolDef(m, ct, curId);
+  const tools = ED.toolsFor(m, ct).map((t) => toolBtn(ctx, m, t, curId)).join('');
+  const brush = tool?.kind === 'paint' ? `<fieldset class="ct-seg"><legend class="sr">${th('cartes.brush')}</legend><div class="seg" role="radiogroup" aria-label="${th('cartes.brush')}">${[1, 2, 3].map((b) => `<label><input type="radio" name="ct-brush" value="${b}" data-a="ct-brush"${(ctx.ui.brush || 1) === b ? ' checked' : ''}><span>${th('cartes.brush.' + b)}</span></label>`).join('')}</div></fieldset>` : '';
+  const sym = tool?.id === 'symbol' ? `<label for="ct-sym">${th('cartes.sym.pick')}</label><select id="ct-sym" data-a="ct-sym">${SYMBOLS.map((x) => `<option value="${x}"${(ctx.ui.sym || 'star') === x ? ' selected' : ''}>${th('cartes.sym.' + x)}</option>`).join('')}</select>
+    <label><input type="checkbox" data-a="ct-symgm"${ctx.ui.symGm ? ' checked' : ''}><span>${th('cartes.secret')}</span></label>` : '';
+  const undoRedo = `<button type="button" class="btn sm" data-a="ct-undo"${ed?.undo.length ? '' : ' disabled'}>${icon('undo')}<span>${th('cartes.undo')}</span></button><button type="button" class="btn sm" data-a="ct-redo"${ed?.redo.length ? '' : ' disabled'}>${icon('ctRedo')}<span>${th('cartes.redo')}</span></button>`;
+  let extra = '';
+  if (ct === 'draw') {
+    extra = `${!m.image && m.kind ? `<button type="button" class="btn sm" data-a="ct-regen">${icon('dice')}<span>${th('cartes.generate')}</span></button>` : ''}
+      ${m.image || !m.gen ? `<button type="button" class="btn sm" data-a="ct-calib">${icon('grid')}<span>${th('cartes.grid')}</span></button>` : ''}`;
+  } else {
+    extra = m.fogOn ? `<button type="button" class="btn sm" data-a="ct-fog-all" data-on="1">${icon('eye')}<span>${th('cartes.fog.all')}</span></button>
+      <button type="button" class="btn sm" data-a="ct-fog-all" data-on="0">${icon('eyeoff')}<span>${th('cartes.fog.none')}</span></button>
+      <label><input type="checkbox" data-a="ct-asplayers"${ctx.ui.asPlayers ? ' checked' : ''}><span>${th('cartes.fog.asPlayers')}</span></label>
+      ${map.visibility === 'group' && isGm(ctx) ? `<button type="button" class="btn sm primary" data-a="ct-announce"${ed.revealedSince ? '' : ' disabled'}>${icon('mjBell')}<span>${th('cartes.fog.announce', { n: ed.revealedSince })}</span></button>` : ''}
+      <button type="button" class="btn sm ghost" data-a="ct-fog-toggle" data-on="0">${th('cartes.fog.off')}</button>`
+      : `<button type="button" class="btn sm primary" data-a="ct-fog-toggle" data-on="1">${icon('ctFog')}<span>${th('cartes.fog.on')}</span></button>`;
+  }
+  const hint = ct === 'fog' ? th(m.fogOn ? (m.kind === 'hex' ? 'cartes.fog.hint.hex' : 'cartes.fog.hint.sq') : 'cartes.fog.offHint') : th('cartes.draw.hint');
+  return `<section class="card inner ct-bar" data-key="ctbar-${ct}" aria-label="${th(ct === 'fog' ? 'cartes.mode.fog' : 'cartes.mode.draw')}">
+    ${ct === 'fog' && !m.fogOn ? '' : `<div class="ct-tools" role="toolbar" aria-label="${th('cartes.tools')}" data-key="tools">${tools}</div>`}
+    <div class="ct-opts" data-key="opts">${ct === 'fog' && !m.fogOn ? '' : brush}${sym}${undoRedo}${extra}${saveStatus(ctx, ed)}</div>
+    <p class="hint small ct-kbd">${hint} ${th('cartes.kbd')}</p></section>`;
+}
+/** Calage d'une grille sur l'image (ou sur le parchemin) : réglages en direct. */
+function calibPanel(ctx, map, ed) {
+  const { th, icon } = ctx;
+  const c = ctx.ui.calib || ED.defaultCalib('hex', Number(map.data?.width) || 1200, Number(map.data?.height) || 900, !map.data?.image);
+  const seg = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" data-a="ct-calib-set" data-k="${name}"${String(v) === String(cur) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  const range = (k, min, max, step, val) => `<div class="field"><label for="ct-c-${k}">${th('cartes.calib.' + k)} <b>${Math.round(val)}</b></label><input id="ct-c-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-bind="calib-${k}"></div>`;
+  return `<section class="card inner ct-bar" data-key="ctbar-calib" aria-label="${th('cartes.calib.title')}">
+    <h2 class="mj-h3">${icon('grid')} ${th('cartes.calib.title')}</h2><p class="hint small">${th('cartes.calib.hint')}</p>
+    <div class="ct-calib">
+      <fieldset class="field"><legend>${th('cartes.calib.kind')}</legend>${seg('kind', [['hex', th('cartes.grid.hex')], ['square', th('cartes.grid.square')]], c.kind)}</fieldset>
+      ${c.kind === 'hex' ? `<fieldset class="field"><legend>${th('cartes.gen.orient')}</legend>${seg('orient', [['flat', th('cartes.orient.flat')], ['pointy', th('cartes.orient.pointy')]], c.orient)}</fieldset>` : '<div></div>'}
+      ${range('cell', 6, Math.max(60, Math.round(Math.min(c.w, c.h) / 3)), 0.5, c.cell)}
+      <div class="field"><label for="ct-c-cellnum">${th('cartes.calib.cellExact')}</label><input id="ct-c-cellnum" type="number" min="4" max="2000" step="0.1" value="${c.cell}" data-bind="calib-cell"></div>
+      ${range('ox', -Math.round(c.cell * 2), Math.round(c.cell * 2), 0.5, c.ox)}
+      ${range('oy', -Math.round(c.cell * 2), Math.round(c.cell * 2), 0.5, c.oy)}
+    </div>
+    <div class="row"><button type="button" class="btn primary" data-a="ct-calib-apply">${icon('check')}<span>${th('cartes.calib.apply')}</span></button>
+      ${ed?.m ? `<button type="button" class="btn ghost" data-a="ct-calib-cancel">${th('ui.cancel')}</button><button type="button" class="btn ghost" data-a="ct-calib-remove">${icon('trash')}<span>${th('cartes.calib.remove')}</span></button>` : `<button type="button" class="btn ghost" data-a="ct-mode" data-m="">${th('ui.cancel')}</button>`}</div></section>`;
+}
+function modeSwitch(ctx, map, s) {
+  if (!canDraw(ctx, map)) return '';
+  const { th, icon } = ctx;
+  const cur = ctx.ui.ct || '';
+  const b = (m, ic, key, dis) => `<button type="button" class="btn sm${cur === m ? ' primary' : ''}" aria-pressed="${cur === m}" data-a="ct-mode" data-m="${m}"${dis ? ' disabled' : ''}>${icon(ic)}<span>${th(key)}</span></button>`;
+  return `<div class="row ct-modes" role="group" aria-label="${th('cartes.modes')}" data-key="ctmodes">${b('', 'eye', 'cartes.mode.view')}${b('draw', 'brush', 'cartes.mode.draw')}${b('fog', 'ctFog', 'cartes.mode.fog', !s.m && !ED.peekEditor(map.id))}</div>`;
 }
 
-function side(ctx, map, pins, places) {
+// ------------------------------------------------------------ panneau latéral
+function legend(ctx, m) {
+  const { th } = ctx;
+  const sw = (cls, svg = '') => `<span class="ct-sw" style="background:var(${cls})" aria-hidden="true">${svg}</span>`;
+  const items = m.kind === 'hex'
+    ? [...HEX_TERRAINS.map((t) => `<li>${sw('--ct-t-' + HEX[t])}${th('cartes.t.' + t)}</li>`), `<li>${sw('--ct-paper', '<svg viewBox="0 0 26 22"><path d="M3 11h20" stroke="var(--ct-road)" stroke-width="3" stroke-dasharray="6 2"/></svg>')}${th('cartes.tool.road')}</li>`, `<li>${sw('--ct-paper', '<svg viewBox="0 0 26 22"><path d="M8 16v-5l5-4 5 4v5z" fill="var(--ct-floor)" stroke="var(--ct-ink)" stroke-width="1.4"/></svg>')}${th('cartes.tool.village')}</li>`]
+    : [['--ct-floor', 'floor'], ['--ct-rock', 'rock'], ['--ct-water', 'water']].map(([v, k]) => `<li>${sw(v)}${th('cartes.c.' + k)}</li>`).concat([
+      `<li>${sw('--ct-floor', '<svg viewBox="0 0 26 22"><rect x="5" y="8" width="16" height="6" fill="var(--ct-floor)" stroke="var(--ct-ink)" stroke-width="1.4"/></svg>')}${th('cartes.c.door')}</li>`,
+      `<li>${sw('--ct-floor', '<svg viewBox="0 0 26 22"><path d="M6 6h14M7 9.5h12M8 13h10M9 16.5h8" stroke="var(--ct-ink)" stroke-width="1.4"/></svg>')}${th('cartes.c.stairs')}</li>`,
+      `<li>${sw('--ct-floor', '<svg viewBox="0 0 26 22"><circle cx="8" cy="13" r="2" fill="var(--ct-hatch)"/><circle cx="15" cy="8" r="2.4" fill="var(--ct-hatch)"/><circle cx="18" cy="15" r="1.8" fill="var(--ct-hatch)"/></svg>')}${roughName(ctx)}</li>`]);
+  return `<details class="ct-legend-box" data-key="legend"><summary>${th('cartes.legend')}</summary><ul class="ct-legend">${items.join('')}</ul></details>`;
+}
+function cellPanel(ctx, map, s) {
+  const m = s.m, i = ctx.ui.cell;
+  if (!m || i == null || i < 0 || i >= m.n) return '';
+  const { th, icon } = ctx;
+  const ch = m.cells[i];
+  const name = cellName(m, i);
+  const what = ch === UNKNOWN ? th('cartes.t.unknown') : m.kind === 'hex' ? th('cartes.t.' + T_NAME[ch]) : ch === SQ.rough ? roughName(ctx) : th('cartes.c.' + C_NAME[ch]);
+  const f = m.kind === 'hex' && m.feat ? featMask(m.feat[i]) : 0;
+  const extra = [f & FEAT.road ? th('cartes.tool.road') : '', f & FEAT.village ? th('cartes.tool.village') : ''].filter(Boolean);
+  const syms = (m.symbols || []).filter((x) => x.i === i && (s.view === 'full' || !x.gm)).map((x) => th('cartes.sym.' + x.s));
+  const ed = ED.peekEditor(map.id);
+  const gmTools = s.view === 'full' && canDraw(ctx, map) && m.fogOn ? `<div class="row"><span class="pill line">${icon(m.rev[i] === 'r' ? 'eye' : 'eyeoff')}${th(m.rev[i] === 'r' ? 'cartes.cell.shown' : 'cartes.cell.hidden')}</span>
+      <button type="button" class="btn sm" data-a="ct-cell-rev" data-on="${m.rev[i] === 'r' ? 0 : 1}">${th(m.rev[i] === 'r' ? 'cartes.cell.hide' : 'cartes.cell.reveal')}</button></div>` : '';
+  const note = s.view === 'full' && canDraw(ctx, map) ? `<form data-form="ct-note" class="form"><div class="field full"><label for="ct-note">${th('cartes.cell.note')}</label><textarea id="ct-note" name="note" rows="3" maxlength="2000">${esc((ed ? ed.m : m).notes?.[i] || '')}</textarea></div><div class="row end"><button type="submit" class="btn sm">${icon('check')}<span>${th('cartes.cell.noteSave')}</span></button></div></form>` : '';
+  return `<div class="card inner ct-cell" data-key="cell-${i}" aria-live="polite"><div class="row between"><b>${th(m.kind === 'hex' ? 'cartes.cell.hex' : 'cartes.cell.sq', { name })}</b><button type="button" class="iconbtn sm" data-a="ct-cell-close" aria-label="${th('ui.close')}">${icon('x')}</button></div>
+    <p class="small">${what}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}${syms.length ? ' · ' + esc(syms.join(', ')) : ''}</p>${gmTools}${note}</div>`;
+}
+function labelsList(ctx, map, s) {
+  const m = s.m;
+  if (!m) return '';
+  const list = (m.labels || []).filter((l) => (s.view === 'full' || !l.gm) && !(m.cells[cellAt(m, l.x, l.y)] === UNKNOWN));
+  if (!list.length) return '';
+  return `<details class="ct-labels-box" data-key="labels"><summary>${ctx.th('cartes.labels')} (${list.length})</summary><ul class="list">${list.slice(0, 80).map((l) => `<li><button type="button" class="mj-linkbtn" data-a="ct-label-focus" data-x="${l.x}" data-y="${l.y}">${ctx.icon('ctLabel')} ${esc(l.text)}${l.gm ? ` <span class="small muted">(${ctx.th('cartes.secret')})</span>` : ''}</button></li>`).join('')}</ul></details>`;
+}
+function side(ctx, map, pins, places, s) {
   const { th, icon } = ctx;
   const sel = pins.find((p) => p.id === ctx.ui.sel);
   const gm = isGm(ctx);
@@ -75,50 +334,280 @@ function side(ctx, map, pins, places) {
         ${sel.mine && !hiddenPin(sel) && gm ? `<button type="button" class="btn sm ghost" data-a="map-hide" data-id="${esc(sel.id)}">${icon('eyeoff')}<span>${th('mj.map.hide')}</span></button>` : ''}
         ${sel.mine ? `<button type="button" class="iconbtn sm" data-a="map-pin-del" data-id="${esc(sel.id)}" aria-label="${th('mj.map.deletePin', { title: sel.title })}">${icon('trash')}</button>` : ''}</div></div>`;
   }
-  return `<aside class="mj-map-side" data-key="side" aria-labelledby="map-side-h"><h2 id="map-side-h" class="mj-h3">${th('mj.map.pins', { n: pins.length })}</h2>${detail}${list}</aside>`;
+  return `<aside class="mj-map-side" data-key="side" aria-labelledby="map-side-h">${cellPanel(ctx, map, s)}${s.m ? legend(ctx, s.m) : ''}${labelsList(ctx, map, s)}<h2 id="map-side-h" class="mj-h3">${th('mj.map.pins', { n: pins.length })}</h2>${detail}${list}</aside>`;
 }
 
-/** Nouvelle carte : image (facultative : sinon parchemin quadrillé), titre, visibilité. */
+// ------------------------------------------------------------ enregistrement de l'éditeur
+const hooks = (ctx, map) => ({
+  patch: (body) => ctx.api.patch(ctx.path(`/entries/${map.id}`), body, { queue: false, label: 'note' }),
+  upload: (file, vis) => uploadFile(ctx, file, vis),
+  del: (id) => ctx.api.del(ctx.path(`/assets/${encodeURIComponent(id)}`), { queue: false }),
+  mapsKeyPatch: (res) => ctx.store.patch(mapsKey(ctx), (d) => (d ? { ...d, items: (d.items || []).map((x) => (x.id === res.id ? res : x)) } : d)),
+  assetUrl: (id) => assetUrl(ctx, id),
+});
+const findMap = (ctx, id) => (ctx.store.get(mapsKey(ctx))?.items || []).find((x) => x.id === id);
+const findPin = (ctx, id) => { const m = currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []); return m ? (ctx.store.get(pinsKey(ctx, m.id))?.items || []).find((x) => x.id === id) : null; };
+const curMap = (ctx) => currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []);
+
+function scheduleSave(ctx, mapId, delay = 900) {
+  const ed = ED.peekEditor(mapId);
+  if (!ed) return;
+  ed.dirty = true; ed.err = '';
+  clearTimeout(ed.timer);
+  ed.timer = setTimeout(() => saveNow(ctx, mapId), delay);
+  ctx.render();
+}
+async function saveNow(ctx, mapId) {
+  const ed = ED.peekEditor(mapId);
+  const map = findMap(ctx, mapId);
+  if (!ed || !map) return;
+  clearTimeout(ed.timer); ed.timer = null;
+  try {
+    await ED.saveEditor(ed, map, hooks(ctx, map));
+  } catch (e) {
+    ctx.toast(ctx.t('cartes.status.error', { msg: e.message }), { type: 'error' });
+  }
+  if (ed.dirty && !ed.saving && !ed.err) scheduleSave(ctx, mapId, 300);
+  app.render();
+}
+async function flushEditor(ctx, mapId, drop = false) {
+  const ed = ED.peekEditor(mapId);
+  if (!ed) return;
+  if (ed.dirty || ed.timer) await saveNow(ctx, mapId);
+  if (drop && !ed.dirty) ED.dropEditor(mapId);
+}
+
+// ------------------------------------------------------------ pose au clavier (B-16) et outils
+function kcOf(ctx) { return ctx.ui.kc || [0.5, 0.5]; }
+function moveKc(ctx, map, m, dx, dy, big) {
+  let [x, y] = kcOf(ctx);
+  if (m && activeTool(ctx, m)) {
+    // d'une case à la voisine
+    let i = cellAt(m, x * m.width, y * m.height);
+    if (i < 0) i = 0;
+    const c = i % m.cols, r = (i - c) / m.cols, k = big ? 5 : 1;
+    const nc = Math.max(0, Math.min(m.cols - 1, c + dx * k)), nr = Math.max(0, Math.min(m.rows - 1, r + dy * k));
+    const [cx, cy] = cellCenter(m, nr * m.cols + nc);
+    x = cx / m.width; y = cy / m.height;
+  } else {
+    const st = big ? 0.1 : 0.02;
+    x = Math.max(0, Math.min(1, x + dx * st)); y = Math.max(0, Math.min(1, y + dy * st));
+  }
+  ctx.set({ kc: [Number(x.toFixed(4)), Number(y.toFixed(4))] });
+  stKeepVisible(`map-${map.id}`, x, y);
+}
+/** Applique l'outil courant (ou le mode de repère) au point visé. */
+async function applyAt(ctx, map, pt, s) {
+  const mode = ctx.ui.mode;
+  if (mode === 'path') { ctx.set({ draft: [...(ctx.ui.draft || []), [Number(pt.x.toFixed(4)), Number(pt.y.toFixed(4))]] }); return; }
+  if (mode === 'pin' || mode === 'zone') { const ok = await pinForm(ctx, map, mode, { x: Number(pt.x.toFixed(4)), y: Number(pt.y.toFixed(4)) }); if (ok) ctx.set({ mode: '' }); return; }
+  const m = s?.m;
+  const tool = activeTool(ctx, m);
+  if (!tool) return;
+  const ed = ED.editorOf(map);
+  if (tool.kind === 'paint') {
+    ED.strokeStart(ed, tool, pt, { brush: ctx.ui.brush || 1 });
+    if (ED.strokeEnd(ed, tool)) scheduleSave(ctx, map.id);
+  } else if (tool.kind === 'drag') {
+    // pièce au clavier : premier appui = un coin, second = l'autre coin
+    const i = ED.cellOfPoint(ed.m, pt);
+    if (ctx.ui.anchor == null) { ctx.set({ anchor: i, preview: null }); return; }
+    const a = ctx.ui.anchor;
+    ED.strokeStart(ed, tool, { x: (cellCenter(ed.m, a)[0]) / ed.m.width, y: (cellCenter(ed.m, a)[1]) / ed.m.height });
+    ed.st.to = i;
+    if (ED.strokeEnd(ed, tool)) scheduleSave(ctx, map.id);
+    ctx.set({ anchor: null, preview: null });
+  } else await tapTool(ctx, map, ed, tool, pt);
+  ctx.render();
+}
+async function tapTool(ctx, map, ed, tool, pt) {
+  const m = ed.m;
+  const i = ED.cellOfPoint(m, pt);
+  if (tool.id === 'label') { await labelForm(ctx, map, ed, pt); return; }
+  if (tool.id === 'symbol') {
+    if (i < 0) return;
+    ED.toggleSymbol(ed, i, ctx.ui.sym || 'star', !!ctx.ui.symGm);
+    scheduleSave(ctx, map.id);
+    return;
+  }
+  if (ED.tapCell(ed, tool.id, i)) scheduleSave(ctx, map.id);
+}
+async function labelForm(ctx, map, ed, pt) {
+  const m = ed.m;
+  const x = pt.x * m.width, y = pt.y * m.height;
+  const cur = ED.labelNear(m, x, y);
+  const v = await ctx.form({
+    title: ctx.t(cur ? 'cartes.label.edit' : 'cartes.label.new'),
+    fields: [
+      { id: 'text', label: ctx.t('cartes.label.text'), required: true, maxlength: 120, value: cur?.text || '', autofocus: true, full: true },
+      { id: 'size', label: ctx.t('cartes.label.size'), type: 'seg', value: String(cur?.size || 2), options: [['1', ctx.t('cartes.size.s')], ['2', ctx.t('cartes.size.m')], ['3', ctx.t('cartes.size.l')]], full: true },
+      { id: 'gm', label: ctx.t('cartes.secret'), type: 'checkbox', value: !!cur?.gm, hint: ctx.t('cartes.secretHint') },
+      ...(cur ? [{ id: 'remove', label: ctx.t('cartes.label.delete'), type: 'checkbox', value: false }] : []),
+    ],
+    ok: ctx.t(cur ? 'ui.save' : 'mj.add'),
+  });
+  if (!v) return;
+  ED.putLabel(ed, v.remove ? { id: cur.id, remove: true } : { id: cur?.id || ED.newSmallId('l'), x: cur ? cur.x : Math.round(x * 10) / 10, y: cur ? cur.y : Math.round(y * 10) / 10, text: v.text.trim().slice(0, 120), size: Number(v.size) || 2, ...(v.gm ? { gm: true } : {}) });
+  scheduleSave(ctx, map.id);
+}
+
+// gestes de la scène : peinture, pièce, toucher
+installStage({
+  kind(ctx) {
+    const map = curMap(ctx);
+    if (!map || !ctx.ui.ct || ctx.ui.calib) return null;
+    const ed = ED.peekEditor(map.id);
+    if (!ed || (ctx.ui.ct === 'fog' && (!ed.m.fogOn || ctx.ui.asPlayers))) return null;
+    return activeTool(ctx, ed.m)?.kind || null;
+  },
+  start(ctx, el, pt) {
+    const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+    const tool = activeTool(ctx, ed.m);
+    const i = ED.strokeStart(ed, tool, pt, { brush: ctx.ui.brush || 1 });
+    if (tool.kind === 'drag') ctx.ui.preview = i >= 0 ? rectOf(ed.m, i, i) : null;
+    ctx.ui.kc = [pt.x, pt.y];
+    app.render();
+  },
+  move(ctx, el, pt) {
+    const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed?.st) return;
+    const tool = activeTool(ctx, ed.m);
+    ED.strokeMove(ed, tool, pt, { brush: ctx.ui.brush || 1 });
+    if (tool.kind === 'drag') ctx.ui.preview = ed.st.from >= 0 && ed.st.to >= 0 ? rectOf(ed.m, ed.st.from, ed.st.to) : null;
+    app.render();
+  },
+  end(ctx) {
+    const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed?.st) return;
+    if (ED.strokeEnd(ed, activeTool(ctx, ed.m))) scheduleSave(ctx, map.id);
+    ctx.ui.preview = null;
+    app.render();
+  },
+  cancel(ctx) {
+    const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+    ED.strokeCancel(ed); ctx.ui.preview = null; app.render();
+  },
+  tap(ctx, el, pt) {
+    const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+    ctx.ui.kc = [pt.x, pt.y];
+    tapTool(ctx, map, ed, activeTool(ctx, ed.m), pt).then(() => app.render(), (e) => ctx.toast(e.message, { type: 'error' }));
+  },
+});
+const rectOf = (m, a, b) => [a % m.cols, Math.floor(a / m.cols), b % m.cols, Math.floor(b / m.cols)];
+
+// ------------------------------------------------------------ nouvelle carte (image, parchemin ou générée)
 function newMapSheet(ctx) {
+  const gm = isGm(ctx);
   const defVis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
+  const th = ctx.th;
+  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')]];
+  const segR = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   const s = sheet({
-    title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true,
-    body: `<form class="form" novalidate><div class="field full"><label for="map-title">${ctx.th('mj.titleField')} <span class="req" aria-hidden="true">*</span></label><input id="map-title" name="title" maxlength="160" required autocomplete="off"></div>
-      <div class="field full"><label for="map-file">${ctx.th('mj.map.image')}</label><input id="map-file" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"><span class="hint">${ctx.th('mj.map.imageHint', { n: MAX_MB })}</span></div>
+    title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true, cls: 'ct-newmap',
+    body: `<form class="form ct-genf" novalidate><div class="field full"><label for="map-title">${ctx.th('mj.titleField')} <span class="req" aria-hidden="true">*</span></label><input id="map-title" name="title" maxlength="160" required autocomplete="off"></div>
+      <fieldset class="field full"><legend>${th('cartes.src')}</legend>${segR('src', src, 'image')}</fieldset>
+      <div class="full" data-part="image"><div class="field full"><label for="map-file">${ctx.th('mj.map.image')}</label><input id="map-file" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"><span class="hint">${ctx.th('mj.map.imageHint', { n: MAX_MB })}</span></div>
+        <fieldset class="field full"><legend>${th('cartes.new.grid')}</legend>${segR('igrid', [['none', th('cartes.grid.none')], ['hex', th('cartes.grid.hex')], ['square', th('cartes.grid.square')]], 'none')}</fieldset></div>
+      <div class="full" data-part="gen" hidden>${ED.genFieldsHtml(ctx, { type: 'dungeon', size: 'm', density: '0.5', seed: ED.randomSeedSafe(), orient: 'flat' }, ['dungeon'])}</div>
+      <label class="check full" data-part="fog"><input type="checkbox" name="fog"${gm ? ' checked' : ''}><span>${th('cartes.new.fog')}<small>${th('cartes.new.fogHint')}</small></span></label>
       <fieldset class="field full"><legend>${ctx.th('mj.visibility')}</legend><div class="seg"><label><input type="radio" name="vis" value="private"${defVis === 'private' ? ' checked' : ''}><span>${ctx.icon('lock')}${ctx.th('vis.private')}</span></label><label><input type="radio" name="vis" value="group"${defVis === 'group' ? ' checked' : ''}><span>${ctx.icon('users')}${ctx.th('vis.group')}</span></label></div></fieldset>
       <div class="form-err" role="alert"></div></form>`,
     foot: `<button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${ctx.icon('check')}<span>${ctx.th('mj.map.create')}</span></button>`,
   });
   const f = s.el.querySelector('form');
   const el = (n) => f.querySelector(`[name="${n}"]`);
+  const genBox = f.querySelector('[data-part="gen"]');
+  let drawPrev = null;
+  const sync = () => {
+    const v = f.querySelector('input[name="src"]:checked')?.value || 'image';
+    f.querySelector('[data-part="image"]').hidden = v !== 'image';
+    genBox.hidden = !['dungeon', 'cave', 'hex'].includes(v);
+    const igrid = f.querySelector('input[name="igrid"]:checked')?.value || 'none';
+    f.querySelector('[data-part="fog"]').hidden = v === 'blank' || (v === 'image' && igrid === 'none');
+    if (!genBox.hidden) {
+      const cur = genBox.querySelector('[name="gtype"]')?.value;
+      if (cur !== v) {
+        const seed = genBox.querySelector('[name="gseed"]')?.value || ED.randomSeedSafe();
+        genBox.innerHTML = ED.genFieldsHtml(ctx, { type: v, size: 'm', density: '0.5', seed, orient: 'flat' }, [v]);
+      }
+      if (!drawPrev) drawPrev = ED.bindGenPreview(ctx, genBox);
+      else drawPrev();
+    }
+  };
+  f.addEventListener('change', (e) => { if (e.target.name === 'src' || e.target.name === 'igrid') sync(); });
+  sync();
   setTimeout(() => el('title')?.focus(), 40);
   const ok = s.el.querySelector('[data-ok]');
   const submit = async (ev) => {
     ev?.preventDefault();
-    const err = (m) => { f.querySelector('.form-err').textContent = m; };
+    const err = (msg) => { f.querySelector('.form-err').textContent = msg; };
     const title = el('title').value.trim();
     if (!title) { err(ctx.t('ui.required', { label: ctx.t('mj.titleField') })); el('title').focus(); return; }
-    const file = el('file').files?.[0] || null;
+    const srcV = f.querySelector('input[name="src"]:checked')?.value || 'image';
+    const file = srcV === 'image' ? el('file').files?.[0] || null : null;
     if (file && file.size > MAX_MB * 1024 * 1024) { err(ctx.t('mj.doc.tooBig', { n: MAX_MB })); return; }
     const visibility = f.querySelector('input[name="vis"]:checked')?.value === 'group' ? 'group' : 'private';
+    const fog = !!el('fog')?.checked && !f.querySelector('[data-part="fog"]').hidden;
+    const igrid = f.querySelector('input[name="igrid"]:checked')?.value || 'none';
     if (visibility === 'group' && !(await confirmPublish(ctx, ctx.t('mj.map.publishConfirm')))) return;
     ok.disabled = true;
     try {
-      const data = {};
-      if (file) {
+      let data = {};
+      let after = {};
+      if (srcV === 'image' && file) {
         const size = await imageSize(file);
-        const a = await uploadFile(ctx, file, visibility);
+        // sous brouillard, l'image d'origine reste à l'auteur (et aux MJ) : les joueurs recevront l'image masquée
+        const a = await uploadFile(ctx, file, fog && igrid !== 'none' ? (gm ? 'gm' : 'private') : visibility);
         Object.assign(data, { image: a.id, ...(size || {}) });
+        if (igrid !== 'none') {
+          const c = ED.defaultCalib(igrid, data.width || 1200, data.height || 900);
+          const m = ED.calibModel(c);
+          m.fogOn = fog; m.image = a.id;
+          data = { ...data, ...ED.dataOfModel(m) };
+          after = { ct: 'draw', calib: c };
+        }
+      } else if (['dungeon', 'cave', 'hex'].includes(srcV)) {
+        const p = ED.readGen(f);
+        const m = generate(p);
+        data = modelToData(m, { fog });
+        after = fog ? { ct: 'fog', tool: 'area' } : {};
       }
-      const m = await ctx.api.post(ctx.path('/entries'), { type: 'map', title, visibility, data }, { queue: false, label: 'note' });
+      const created = await ctx.api.post(ctx.path('/entries'), { type: 'map', title, visibility, data }, { queue: false, label: 'note' });
       refreshEntries(ctx);
-      ctx.set({ mapId: m.id, sel: null, mode: '' });
+      ctx.set({ mapId: created.id, sel: null, mode: '', cell: null, ct: '', calib: null });
       s.close(true);
       ctx.toast(ctx.t('mj.map.created', { title }), { type: 'ok' });
+      if (after.ct && canDraw(ctx, created)) { ED.dropEditor(created.id); ED.editorOf(created); ctx.set({ ...after, tool: after.tool || null }); }
     } catch (x) { ok.disabled = false; err(x.message); }
   };
   f.addEventListener('submit', submit);
   ok.onclick = submit;
+}
+
+/** Générer à nouveau (même type de grille), annulable. */
+function regenSheet(ctx, map, ed) {
+  const g = ed.m.gen || {};
+  const kinds = ed.m.kind === 'hex' ? ['hex'] : ['dungeon', 'cave'];
+  const type = kinds.includes(g.type) ? g.type : kinds[0];
+  const sizeOf = (t) => Object.entries(ED.GEN_SIZES[t]).find(([, [c, r]]) => c === ed.m.cols && r === ed.m.rows)?.[0] || 'm';
+  const s = sheet({
+    title: `${ctx.icon('dice')} ${ctx.th('cartes.gen.title')}`, wide: true,
+    body: `<p class="banner warn small">${ctx.th('cartes.gen.warn')}</p><form class="form ct-genf" novalidate>${ED.genFieldsHtml(ctx, { type, size: sizeOf(type), density: String(g.density ?? 0.5), seed: g.seed || ED.randomSeedSafe(), orient: ed.m.orient || 'flat' }, kinds)}</form>`,
+    foot: `<button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${ctx.icon('dice')}<span>${ctx.th('cartes.gen.ok')}</span></button>`,
+  });
+  const f = s.el.querySelector('form');
+  ED.bindGenPreview(ctx, s.el, (t) => {
+    // le type change : on redessine les champs (la taille dépend du type)
+    const seed = f.querySelector('[name="gseed"]')?.value;
+    f.innerHTML = ED.genFieldsHtml(ctx, { type: t, size: 'm', density: '0.5', seed, orient: 'flat' }, kinds);
+  });
+  s.el.querySelector('[data-ok]').onclick = () => {
+    const p = ED.readGen(f);
+    const m = generate(p);
+    ED.checkpoint(ed);
+    Object.assign(ed.m, { ...m, fogOn: ed.m.fogOn, rev: (ed.m.fogOn ? 'h' : 'r').repeat(m.n), image: null });
+    ed.maskDirty = true;
+    s.close(true);
+    scheduleSave(ctx, map.id, 300);
+  };
 }
 
 /** Formulaire d'un repère, d'un chemin ou d'une zone, puis création (MJ : caché par défaut). */
@@ -152,64 +641,144 @@ async function pinForm(ctx, map, kind, geo) {
   return true;
 }
 
-const findMap = (ctx, id) => (ctx.store.get(mapsKey(ctx))?.items || []).find((x) => x.id === id);
-const findPin = (ctx, id) => { const m = currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []); return m ? (ctx.store.get(pinsKey(ctx, m.id))?.items || []).find((x) => x.id === id) : null; };
+// ------------------------------------------------------------ vue
+function renderView(ctx) {
+  const { th, icon } = ctx;
+  const q = ctx.use(mapsKey(ctx));
+  const tools = canCreate(ctx) ? `<button type="button" class="btn primary" data-a="map-new">${icon('plus')}<span>${th('mj.map.new')}</span></button>` : '';
+  let maps = q.data?.items;
+  let offline = null;
+  if (!maps && q.error && (q.error.status === 0 || q.error.code === 'offline')) {
+    const copy = loadOffline(ctx);
+    if (copy?.maps?.length) { maps = copy.maps; offline = copy; }
+  }
+  if (!maps && q.loading) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${skel(2)}`;
+  if (!maps && q.error) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${errBox(ctx, q.error)}`;
+  maps = maps || [];
+  const map = currentMap(ctx, maps);
+  if (!map) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${emptyBox(ctx, 'mj.map.empty', tools)}`;
+  const pq = offline ? { data: { items: offline.pins?.[map.id] || [] } } : ctx.use(pinsKey(ctx, map.id));
+  const places = offline ? [] : ctx.use(placesKey(ctx)).data?.items || [];
+  const pins = pq.data?.items || [];
+  if (!offline && q.data && pq.data) saveOffline(ctx, maps, { [map.id]: pins });
+  if (ctx.ui.ct && !canDraw(ctx, map)) ctx.ui.ct = '';
+  if (ctx.ui.ct && !ED.peekEditor(map.id) && hasGrid(map.data)) ED.editorOf(map);
+  const s = shown(ctx, map);
+  if (s.view === 'player' && s.m?.fogOn && !s.editing) fitRevealed(map, s.m);
+  const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';
+  const offBanner = offline ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(offline.at) })}</span></div>` : '';
+  const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>` : '';
+  const bar = ctx.ui.ct && !offline ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline);
+  return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
+    <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
+      <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
+    <div class="mj-map" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>${side(ctx, map, pins, places, s)}</div>`;
+}
 
 export default {
   id: 'carte', title: 'nav.carte', icon: 'map', nav: true, order: 34,
-  onEnter() { installPanZoom(); },
-  render(ctx) {
-    const { th, icon } = ctx;
-    const q = ctx.use(mapsKey(ctx));
-    const tools = canCreate(ctx) ? `<button type="button" class="btn primary" data-a="map-new">${icon('plus')}<span>${th('mj.map.new')}</span></button>` : '';
-    if (q.loading) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${skel(2)}`;
-    if (q.error) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${errBox(ctx, q.error)}`;
-    const maps = q.data?.items || [];
-    const map = currentMap(ctx, maps);
-    if (!map) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${emptyBox(ctx, 'mj.map.empty', tools)}`;
-    const pq = ctx.use(pinsKey(ctx, map.id));
-    const places = ctx.use(placesKey(ctx)).data?.items || [];
-    const pins = pq.data?.items || [];
-    const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';
-    return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}
-      <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
-        ${map.mine && map.visibility !== 'group' ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div>
-      <div class="mj-map" data-key="map-${esc(map.id)}"><div class="mj-map-main">${toolbar(ctx, map)}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins)}<p class="hint">${th('mj.zoom.hint')}</p></div>${side(ctx, map, pins, places)}</div>`;
+  onLeave(ctx) {
+    const map = curMap(ctx);
+    if (map && ED.peekEditor(map.id)) flushEditor(ctx, map.id, true);
   },
-  keys: { pz: (ev, el) => pzKeys(ev, el) },
+  render: renderView,
+  keys: {
+    ct: (ev, el, ctx) => {
+      const map = curMap(ctx);
+      if (!map) return false;
+      const s = shown(ctx, map);
+      const m = s.m;
+      const id = `map-${map.id}`;
+      const tool = activeTool(ctx, m);
+      const aiming = !!(ctx.ui.mode || tool);
+      const k = ev.key;
+      if ((ev.ctrlKey || ev.metaKey) && ctx.ui.ct && ['z', 'y', 'Z'].includes(k)) {
+        const ed = ED.peekEditor(map.id);
+        if (ed && ((k.toLowerCase() === 'y' || ev.shiftKey) ? ED.redo(ed) : ED.undo(ed))) scheduleSave(ctx, map.id);
+        return true;
+      }
+      if (k === 'Escape' && aiming) {
+        // Échap : quitte le mode repère, ou l'éditeur (retour à « Voir », après enregistrement)
+        if (ctx.ui.mode) ctx.set({ mode: '', draft: [] });
+        else { flushEditor(ctx, map.id, true); ctx.set({ ct: '', tool: null, calib: null, asPlayers: false, preview: null, anchor: null }); }
+        return true;
+      }
+      const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (aiming && dirs[k]) { moveKc(ctx, map, m, dirs[k][0], dirs[k][1], ev.shiftKey); return true; }
+      if (aiming && (k === 'Enter' || k === ' ')) { const [x, y] = kcOf(ctx); applyAt(ctx, map, { x, y }, s); return true; }
+      if (dirs[k]) { stPan(id, -dirs[k][0] * 50, -dirs[k][1] * 50); return true; }
+      if (k === '+' || k === '=') { stZoom(id, 1.25); return true; }
+      if (k === '-' || k === '_') { stZoom(id, 1 / 1.25); return true; }
+      if (k === '0') { stReset(id); return true; }
+      return false;
+    },
+  },
+  binds: {
+    'calib-cell': (v, ctx) => calibSet(ctx, 'cell', Number(v)),
+    'calib-ox': (v, ctx) => calibSet(ctx, 'ox', Number(v)),
+    'calib-oy': (v, ctx) => calibSet(ctx, 'oy', Number(v)),
+  },
+  forms: {
+    'ct-note': (form, ctx, values) => {
+      const map = curMap(ctx);
+      if (!map || ctx.ui.cell == null) return;
+      const ed = ED.editorOf(map);
+      ED.setNote(ed, ctx.ui.cell, String(values.note || ''));
+      scheduleSave(ctx, map.id, 50);
+      ctx.toast(ctx.t('cartes.cell.noteSaved'), { type: 'ok' });
+    },
+  },
   actions: {
-    'mj-pz': (el) => pzAction(el),
+    'mj-pz': (el) => { const id = el.dataset.pzId; if (el.dataset.op === 'in') stZoom(id, 1.4); else if (el.dataset.op === 'out') stZoom(id, 1 / 1.4); else stReset(id); },
     'map-new': (el, ctx) => newMapSheet(ctx),
-    'map-pick': (el, ctx) => ctx.set({ mapId: el.value, sel: null, mode: '', draft: [] }),
-    'map-mode': (el, ctx) => { ctx.set({ mode: ctx.ui.mode === el.dataset.m ? '' : el.dataset.m, draft: [] }); },
+    'map-pick': (el, ctx) => { const prev = curMap(ctx); if (prev && ED.peekEditor(prev.id)) flushEditor(ctx, prev.id, true); ctx.set({ mapId: el.value, sel: null, mode: '', draft: [], cell: null, ct: '', calib: null, asPlayers: false }); },
+    'map-mode': (el, ctx) => { ctx.set({ mode: ctx.ui.mode === el.dataset.m ? '' : el.dataset.m, draft: [], kc: ctx.ui.kc || [0.5, 0.5] }); },
     'map-tap': async (el, ctx, ev) => {
-      if (pzJustDragged()) return;
+      if (stJustHandled()) return;
       const mode = ctx.ui.mode;
-      if (!mode) { if (ctx.ui.sel) ctx.set({ sel: null }); return; }
-      const map = currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []);
+      const map = curMap(ctx);
       if (!map) return;
-      const p = pzPoint(el, ev);
-      const pt = [Number(p.x.toFixed(4)), Number(p.y.toFixed(4))];
-      if (mode === 'path') { ctx.set({ draft: [...(ctx.ui.draft || []), pt] }); return; }
-      const ok = await pinForm(ctx, map, mode, { x: pt[0], y: pt[1] });
-      if (ok) ctx.set({ mode: '' });
+      const p = stPoint(el, ev);
+      if (!mode) {
+        if (ctx.ui.ct) return;
+        const s = shown(ctx, map);
+        if (s.m) { const i = cellAt(s.m, p.x * s.m.width, p.y * s.m.height); ctx.set({ sel: null, cell: i >= 0 && ctx.ui.cell !== i ? i : null }); } else if (ctx.ui.sel) ctx.set({ sel: null });
+        return;
+      }
+      ctx.ui.kc = [p.x, p.y];
+      await applyAt(ctx, map, p, null);
+    },
+    'map-kc-apply': async (el, ctx) => { const map = curMap(ctx); if (!map) return; const [x, y] = kcOf(ctx); await applyAt(ctx, map, { x, y }, shown(ctx, map)); },
+    'map-pos-form': async (el, ctx) => {
+      const map = curMap(ctx);
+      if (!map || !ctx.ui.mode) return;
+      const [x0, y0] = kcOf(ctx);
+      const v = await ctx.form({
+        title: ctx.t('cartes.pos.title'),
+        fields: [{ id: 'x', label: ctx.t('cartes.pos.x'), type: 'number', min: 0, max: 100, value: Math.round(x0 * 100), required: true }, { id: 'y', label: ctx.t('cartes.pos.y'), type: 'number', min: 0, max: 100, value: Math.round(y0 * 100), required: true }],
+        ok: ctx.t('ui.ok'),
+      });
+      if (!v) return;
+      const pt = { x: Math.max(0, Math.min(1, Number(v.x) / 100)), y: Math.max(0, Math.min(1, Number(v.y) / 100)) };
+      ctx.ui.kc = [pt.x, pt.y];
+      await applyAt(ctx, map, pt, null);
     },
     'map-path-done': async (el, ctx) => {
-      const map = currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []);
+      const map = curMap(ctx);
       const draft = ctx.ui.draft || [];
       if (!map || draft.length < 2) return;
       const ok = await pinForm(ctx, map, 'path', { x: draft[0][0], y: draft[0][1], path: draft });
       if (ok) ctx.set({ mode: '', draft: [] });
     },
-    'map-pin': (el, ctx) => { if (!pzJustDragged()) ctx.set({ sel: ctx.ui.sel === el.dataset.id ? null : el.dataset.id }); },
+    'map-pin': (el, ctx) => { if (!stJustHandled()) ctx.set({ sel: ctx.ui.sel === el.dataset.id ? null : el.dataset.id, cell: null }); },
     'map-focus': (el, ctx) => {
       const p = findPin(ctx, el.dataset.id);
-      const map = currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []);
+      const map = curMap(ctx);
       if (!p || !map) return;
-      ctx.set({ sel: p.id });
+      ctx.set({ sel: p.id, cell: null });
       const k = kindOf(p);
       const [x, y] = k === 'path' ? p.data.path[0] : [p.data.x, p.data.y];
-      requestAnimationFrame(() => pzFocus(`map-${map.id}`, x, y, k === 'zone' ? 1.5 : 2.5));
+      requestAnimationFrame(() => stFocus(`map-${map.id}`, x, y, k === 'zone' ? 1.5 : 2.5));
     },
     'map-reveal': async (el, ctx) => {
       const p = findPin(ctx, el.dataset.id);
@@ -238,10 +807,125 @@ export default {
     'map-publish': async (el, ctx) => {
       const m = findMap(ctx, el.dataset.id);
       if (!m || !(await confirmPublish(ctx, ctx.t('mj.map.publishConfirm')))) return;
-      if (m.data?.image) await ctx.api.patch(ctx.path(`/assets/${m.data.image}`), { visibility: 'group' }, { queue: false });
+      if (ED.peekEditor(m.id)) await flushEditor(ctx, m.id);
+      // l'image publiée : l'image masquée sous brouillard (le serveur ne publie jamais l'image d'origine d'une carte sous brouillard)
+      const pub = publicImageOf(m.data);
+      if (pub) await ctx.api.patch(ctx.path(`/assets/${pub}`), { visibility: 'group' }, { queue: false });
       await ctx.api.post(ctx.path(`/entries/${m.id}/visibility`), { visibility: 'group' }, { queue: false });
       refreshEntries(ctx);
       ctx.toast(ctx.t('mj.map.published', { title: m.title }), { type: 'ok' });
     },
+    // ---- éditeur
+    'ct-mode': async (el, ctx) => {
+      const map = curMap(ctx);
+      if (!map) return;
+      const m = el.dataset.m || '';
+      if (!m) { await flushEditor(ctx, map.id, true); ctx.set({ ct: '', tool: null, calib: null, asPlayers: false, preview: null, anchor: null }); return; }
+      if (!hasGrid(map.data) && !ED.peekEditor(map.id)) {
+        // pas encore de grille : calage (sur l'image ou le parchemin)
+        ctx.set({ ct: 'draw', mode: '', calib: ED.defaultCalib('hex', Number(map.data?.width) || 1200, Number(map.data?.height) || 900, !map.data?.image), tool: null });
+        return;
+      }
+      ED.editorOf(map);
+      ctx.set({ ct: m, mode: '', tool: null, calib: null, sel: null, kc: ctx.ui.kc || [0.5, 0.5] });
+    },
+    'ct-tool': (el, ctx) => ctx.set({ tool: el.dataset.t, anchor: null, preview: null }),
+    'ct-brush': (el, ctx) => ctx.set({ brush: Number(el.value) || 1 }),
+    'ct-sym': (el, ctx) => ctx.set({ sym: SYMBOLS.includes(el.value) ? el.value : 'star', symGm: el.value === 'trap' ? true : ctx.ui.symGm }),
+    'ct-symgm': (el, ctx) => ctx.set({ symGm: el.checked }),
+    'ct-asplayers': (el, ctx) => ctx.set({ asPlayers: el.checked }),
+    'ct-undo': (el, ctx) => { const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (ed && ED.undo(ed)) scheduleSave(ctx, map.id); },
+    'ct-redo': (el, ctx) => { const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (ed && ED.redo(ed)) scheduleSave(ctx, map.id); },
+    'ct-regen': (el, ctx) => { const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (ed) regenSheet(ctx, map, ed); },
+    'ct-fog-all': async (el, ctx) => {
+      const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+      const on = el.dataset.on === '1';
+      if (!(await ctx.confirm(ctx.t(on ? 'cartes.fog.allQ' : 'cartes.fog.noneQ'), { ok: ctx.t(on ? 'cartes.fog.all' : 'cartes.fog.none') }))) return;
+      ED.revealAll(ed, on); scheduleSave(ctx, map.id, 200);
+    },
+    'ct-fog-toggle': async (el, ctx) => {
+      const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+      const on = el.dataset.on === '1';
+      if (!(await ctx.confirm(ctx.t(on ? 'cartes.fog.onQ' : 'cartes.fog.offQ'), { ok: ctx.t(on ? 'cartes.fog.on' : 'cartes.fog.off') }))) return;
+      ED.setFog(ed, on); scheduleSave(ctx, map.id, 200);
+    },
+    'ct-announce': async (el, ctx) => {
+      const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+      ed.announce = true;
+      await saveNow(ctx, map.id);
+      if (!ed.announce) ctx.toast(ctx.t('cartes.fog.announced'), { type: 'ok' });
+    },
+    'ct-calib': (el, ctx) => {
+      const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+      const m = ed.m;
+      ctx.set({ calib: { kind: m.kind, orient: m.orient, cell: m.cell, ox: m.ox, oy: m.oy, w: m.width, h: m.height, ...(m.image ? {} : { noImage: true }) } });
+    },
+    'ct-calib-set': (el, ctx) => calibSet(ctx, el.dataset.k, el.value),
+    'ct-calib-cancel': (el, ctx) => ctx.set({ calib: null }),
+    'ct-calib-apply': async (el, ctx) => {
+      const map = curMap(ctx);
+      const c = ctx.ui.calib;
+      if (!map || !c) return;
+      const ed = ED.peekEditor(map.id) || (hasGrid(map.data) ? ED.editorOf(map) : null);
+      const base = ed?.m || null;
+      const next = ED.calibModel(c, base);
+      if (base && base.fogOn && base.rev.includes('r') && next.rev !== base.rev && !(await ctx.confirm(ctx.t('cartes.calib.resetQ'), { ok: ctx.t('cartes.calib.apply') }))) return;
+      next.image = map.data?.image || null;
+      if (!base) next.fogOn = isFogged(map.data) || isGm(ctx);
+      const e2 = ed || ED.editorFromModel(map, next);
+      if (ed) { ED.checkpoint(ed); Object.assign(ed.m, next); ed.maskDirty = true; }
+      ctx.set({ calib: null, ct: e2.m.fogOn ? 'fog' : 'draw', tool: null });
+      scheduleSave(ctx, map.id, 50);
+    },
+    'ct-calib-remove': async (el, ctx) => {
+      const map = curMap(ctx); if (!map) return;
+      if (!(await ctx.confirm(ctx.t('cartes.calib.removeQ'), { danger: true, ok: ctx.t('cartes.calib.remove') }))) return;
+      ED.dropEditor(map.id);
+      const d = { ...(map.data || {}) };
+      for (const k of ['grid', 'fog', 'labels', 'symbols', 'rooms', 'notes', 'gen', 'playerImage']) delete d[k];
+      await ctx.api.patch(ctx.path(`/entries/${map.id}`), { data: d, ifVersion: map.version }, { queue: false, label: 'note' });
+      refreshEntries(ctx);
+      ctx.set({ ct: '', calib: null, tool: null });
+    },
+    'ct-cell-close': (el, ctx) => ctx.set({ cell: null }),
+    'ct-cell-rev': (el, ctx) => {
+      const map = curMap(ctx); if (!map || ctx.ui.cell == null) return;
+      const ed = ED.editorOf(map);
+      ED.setRevealed(ed, ctx.ui.cell, el.dataset.on === '1');
+      scheduleSave(ctx, map.id, 50);
+    },
+    'ct-label-focus': (el, ctx) => {
+      const map = curMap(ctx); const s = map && shown(ctx, map); if (!s?.m) return;
+      stFocus(`map-${map.id}`, Number(el.dataset.x) / s.m.width, Number(el.dataset.y) / s.m.height, 2);
+    },
+    'ct-png': async (el, ctx) => {
+      const map = curMap(ctx); if (!map) return;
+      const s = shown(ctx, map);
+      const pins = (ctx.store.get(pinsKey(ctx, map.id))?.items || []).filter((p) => kindOf(p) !== 'path' && (s.view === 'full' || !hiddenPin(p))).map((p) => ({ x: p.data.x, y: p.data.y, title: p.title }));
+      el.disabled = true;
+      try {
+        const m = s.m || { kind: 'square', cols: 1, rows: 1, n: 1, cell: 32, ox: 0, oy: 0, cells: SQ.empty, feat: '', rev: 'r', fogOn: false, labels: [], symbols: [], width: Number(map.data?.width) || 1200, height: Number(map.data?.height) || 900 };
+        const blob = await ED.exportPng(m, { imageUrl: s.image ? assetUrl(ctx, s.image) : '', pins, view: s.view });
+        if (!blob) throw new Error('PNG');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${String(map.title || 'carte').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80)}.png`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        ctx.toast(ctx.t('cartes.exported'), { type: 'ok' });
+      } finally { el.disabled = false; }
+    },
   },
 };
+
+/** Réglage du calage (aperçu en direct). */
+function calibSet(ctx, k, v) {
+  const map = curMap(ctx);
+  if (!map) return;
+  const c = { ...(ctx.ui.calib || ED.defaultCalib('hex', Number(map.data?.width) || 1200, Number(map.data?.height) || 900, !map.data?.image)) };
+  if (k === 'kind') { c.kind = v === 'square' ? 'square' : 'hex'; } else if (k === 'orient') c.orient = v === 'pointy' ? 'pointy' : 'flat';
+  else if (Number.isFinite(v)) c[k] = k === 'cell' ? Math.max(4, Math.min(2000, v)) : Math.max(-4000, Math.min(4000, v));
+  ctx.ui.calib = c;
+  // aperçu : un éditeur provisoire n'est pas créé ; la scène dessine la grille du calage
+  ctx.render();
+}

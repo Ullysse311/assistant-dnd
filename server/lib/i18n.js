@@ -55,6 +55,7 @@ const EXACT = {
   'Seul le joueur de ce personnage peut le modifier.': 'Only this character’s player can change it.', 'Seul le meneur du combat peut faire ça.': 'Only the combat leader can do that.',
   'Seul l’administrateur crée une campagne.': 'Only the administrator can create a campaign.',
   'Seul l’auteur peut changer la visibilité ou la nature de cet élément.': 'Only the author can change this item’s visibility or type.',
+  'Données de carte illisibles.': 'Unreadable map data.', 'Cette image est couverte par le brouillard de la carte.': 'This picture is covered by the map’s fog.', // cartes (chantier D)
   'Seul l’auteur peut changer la visibilité.': 'Only the author can change the visibility.', 'Seul l’auteur peut modifier ce fichier.': 'Only the author can change this file.',
   'Seul l’auteur peut supprimer ce commentaire.': 'Only the author can delete this comment.', 'Seul l’auteur peut supprimer ce fichier.': 'Only the author can delete this file.',
   'Seul l’auteur peut supprimer cet élément.': 'Only the author can delete this item.', 'Seuls les présents ou le MJ terminent la session.': 'Only attendees or the GM can end the session.',
