@@ -680,7 +680,10 @@ H.shortRest = (s, a, ctx) => {
   const parts = [], msgs = [];
   if ((Array.isArray(a.rolls) && a.rolls.length) || a.count !== undefined) {
     const r = spendDice(s, a, ctx);
-    parts.push(t(`dés de vie ${r.values.join(', ')} : PV ${r.before} → ${s.hp.current}`, `Hit Point Dice ${r.values.join(', ')}: HP ${r.before} → ${s.hp.current}`));
+    // « dés de vie 2 » se lisait comme deux dés : on dit combien de dés et ce qu'ils ont donné
+    const n = r.values.length;
+    parts.push(t(`${n > 1 ? `${n} dés de vie` : '1 dé de vie'} (${r.values.join(', ')}, ${sign(r.con)} chacun) : PV ${r.before} → ${s.hp.current}`,
+      `${n > 1 ? `${n} Hit Point Dice` : '1 Hit Point Die'} (rolled ${r.values.join(', ')}, ${sign(r.con)} each): HP ${r.before} → ${s.hp.current}`));
   }
   const got = [];
   for (const r of Object.values(s.resources)) {
@@ -698,7 +701,7 @@ H.shortRest = (s, a, ctx) => {
   hint('natural-recovery', `Ressourcement disponible : récupère des emplacements (total ≤ ${dru} niveaux, aucun de niveau 6+).`,
     `Natural Recovery available: regain expended spell slots (combined level ≤ ${dru}, none of level 6+).`);
   hint('sorcerous-restoration', `Restauration ensorcelée disponible : jusqu’à ${sor} points de sorcellerie.`, `Sorcerous Restoration available: up to ${sor} Sorcery Points.`);
-  return { q: t('Repos court (Short Rest)', 'Short Rest'), d: parts.join(' · '), msgs };
+  return { q: t('Short Rest (Repos court)', 'Short Rest'), d: parts.join(' · '), msgs };
 };
 
 H.longRest = (s, a, ctx) => {
@@ -729,9 +732,14 @@ H.longRest = (s, a, ctx) => {
     s.inspiration = true;
     extra += t(' · Inspiration héroïque (Ingénieux)', ' · Heroic Inspiration (Resourceful)');
   }
-  if (s.weapons.length || Object.keys(s.masteries).length) msgs.push(M('info', t('Tu peux changer une de tes bottes d’arme (Weapon Mastery).', 'You can swap one of your Weapon Mastery choices.'), 'weapon-mastery-swap'));
+  // SRD 5.2.1 : Paladin, Ranger et Rogue changent les types d'armes choisis ; Barbarian et Fighter, un seul choix
+  if (s.weapons.length || Object.keys(s.masteries).length) {
+    const all = (s.classes || []).some((c) => ['paladin', 'ranger', 'rogue'].includes(c.id));
+    msgs.push(M('info', all ? t('Tu peux changer les armes choisies pour Weapon Mastery (bottes d’arme).', 'You can change the kinds of weapons you chose for Weapon Mastery.')
+      : t('Tu peux changer un de tes choix d’armes de Weapon Mastery (bottes d’arme).', 'You can change one of your Weapon Mastery weapon choices.'), 'weapon-mastery-swap'));
+  }
   return {
-    q: t('Repos long (Long Rest)', 'Long Rest'),
+    q: t('Long Rest (Repos long)', 'Long Rest'),
     d: t(`PV ${before} → ${s.hp.max}, tous les dés de vie, emplacements et ressources`, `HP ${before} → ${s.hp.max}, all Hit Point Dice, spell slots and resources`)
       + (ep ? t(`, épuisement ${ep} → ${ep - 1}`, `, Exhaustion ${ep} → ${ep - 1}`) : '') + extra,
     msgs,

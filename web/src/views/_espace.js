@@ -21,7 +21,8 @@ import { pushUndo, undo, canUndo, lastUndoLabel } from '../core/undo.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { play } from '../core/sound.js';
 import { apply as applyRule, hpState, parseCommand, helpFor, isAction, actionLabel, roll as rollLocal } from '../../../shared/rules/index.js';
-import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField } from './_espace-logic.js';
+import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField, d20Mods } from './_espace-logic.js';
+export { d20Mods };
 import { mdEntry } from './_shared.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
@@ -159,13 +160,20 @@ export const rollVis = (ctx) => (ctx.prefs?.espaceRollVis === 'group' ? 'group' 
 /** Lance des dés (serveur : enregistré et visible selon la préférence ; hors ligne : jet local). */
 export async function rollDice(ctx, expr, label = '', o = {}) {
   let r;
+  // un d20 du personnage : Chance halfeline et états de la fiche, sauf choix explicite de l'appelant
+  if (o.kind && o.sheet) {
+    const m = d20Mods(o.sheet, o.kind);
+    o = { ...o, adv: !!o.adv || m.adv, dis: !!o.dis || m.dis, luck: o.luck ?? m.luck };
+    if (o.adv && o.dis) o.adv = o.dis = false; // avantage et désavantage s'annulent
+    if (m.why.length && (m.adv || m.dis)) label = `${label} · ${termText(m.adv && !m.dis ? 'Advantage' : 'Disadvantage', m.adv && !m.dis ? 'Avantage' : 'Désavantage')}`;
+  }
   try {
-    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis }, { queue: false });
+    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck }, { queue: false });
     r = { ...res.result, label, expr: res.result?.expr || expr, local: false };
     store.invalidate(ctx.path('/dice'));
   } catch (e) {
     if (!e.offline) throw e;
-    r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, lang: ctx.lang }), label, local: true };
+    r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang }), label, local: true };
   }
   play('dice');
   announce(t('espace.roll.announce', { label: label || expr, total: r.total }));
@@ -578,7 +586,7 @@ export async function runCommand(ctx, text) {
     case 'undo': { if (!canUndo()) { toast(t('undo.none')); return true; } const l = await undo(); if (l) toast(t('undo.done', { label: l })); app.render(); return true; }
     case 'help': commandHelp(ctx); return true;
     case 'roll': {
-      const res = await rollDice(ctx, r.args.expr, '', { adv: r.args.adv, dis: r.args.dis, characterId: c?.id });
+      const res = await rollDice(ctx, r.args.expr, '', { adv: r.args.adv, dis: r.args.dis, characterId: c?.id, ...(/^\s*1d20\b/i.test(r.args.expr || '') && c?.sheet ? { kind: 'd20', sheet: c.sheet } : {}) });
       const w = advWord(r.args);
       toast(`${res.expr}${w ? ` (${w})` : ''} → ${res.total}${res.crit ? ' · ' + t('w.des.crit') : res.fumble ? ' · ' + t('w.des.fumble') : ''} (${res.detail || ''})`, { type: res.crit ? 'ok' : res.fumble ? 'error' : '' });
       return true;

@@ -34,7 +34,7 @@ export default {
     'wa-hit': async (el, ctx) => {
       const c = wChar(ctx); const d = derive(c.sheet); const w = d.attacks[Number(el.dataset.i)]; if (!w) return;
       const total = w.hit - d.d20malus;
-      const r = await wRoll(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name: nameOf(ctx, w) }));
+      const r = await wRoll(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name: nameOf(ctx, w) }), { kind: 'attack', sheet: ctx.character?.sheet });
       ctx.ui[`crit:${ctx.wid}`] = !!r.crit;
     },
     'wa-dmg': async (el, ctx) => {

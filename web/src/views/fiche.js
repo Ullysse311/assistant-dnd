@@ -110,7 +110,7 @@ function abilitiesCard(ctx, c, d) {
   return `<section class="card esp-card" data-key="abil" aria-labelledby="ab-h"><div class="card-h"><h2 id="ab-h">${ctx.icon('user')}${ctx.th('espace.abilities')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="abilities" aria-label="${ctx.th('espace.edit.title', { what: ctx.t('espace.abilities') })}">${ctx.icon('edit')}</button>` : ''}</div>
     <div class="esp-abils">${ABILITIES.map((a) => {
       const sv = d.saves[a.id];
-      return `<div class="esp-abil" data-key="ab-${a.id}"><button type="button" class="esp-abil-b" data-a="f-roll" data-kind="check" data-id="${a.id}" ><small>${ctx.esc(a.abbr[ctx.lang === 'en' ? 'en' : 'fr'])}</small><b>${sign(d.mods[a.id])}</b><span>${d.abilities[a.id]}</span><span class="sr">${ctx.th('espace.roll.checkSr', { name: ctx.lang === 'en' ? a.en : a.fr })}</span></button>
+      return `<div class="esp-abil" data-key="ab-${a.id}"><button type="button" class="esp-abil-b" data-a="f-roll" data-kind="check" data-id="${a.id}" ><small>${ctx.esc(a.abbr[ctx.lang === 'en' ? 'en' : 'fr'])}</small><b>${sign(d.mods[a.id])}</b><span>${d.abilities[a.id]}</span><span class="sr">${ctx.th('espace.roll.checkSr', { name: ctx.lang === 'en' ? a.en : deName(a.fr) })}</span></button>
         <button type="button" class="esp-save${sv.prof ? ' prof' : ''}" data-a="f-roll" data-kind="save" data-id="${a.id}" ><i aria-hidden="true"></i>${ctx.th('espace.saveShort')} ${sign(sv.bonus)}<span class="sr">${ctx.th('espace.roll.saveSr', { name: ctx.lang === 'en' ? a.en : a.fr })}</span></button></div>`;
     }).join('')}</div></section>`;
 }
@@ -165,7 +165,9 @@ function featuresCard(ctx, c, d) {
       const cl = (q.data.classes || []).find((x) => x.id === e.id);
       if (!cl) continue;
       const subEn = getClass(e.id)?.subclasses?.[e.subclass]?.en || '';
-      const feats = (cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement');
+      // classe et sous-classe mêlées, par niveau (les aptitudes du Voleur de niveau 3 avant celles de niveau 5)
+      const feats = (cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement')
+        .map((f, i) => [f, i]).sort((a, b) => (a[0].lv - b[0].lv) || (a[1] - b[1])).map(([f]) => f);
       out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(e.en, e.fr))} ${e.level}${e.subclass ? ` · ${ctx.esc(subEn ? ctx.termText(subEn, e.subclassFr) : prettySlug(e.subclass))}` : ''}</h3>`);
       out.push(feats.map((f) => `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
     }
@@ -265,6 +267,9 @@ function render(ctx) {
   return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}${own ? commandBar(ctx, { id: 'fiche', hint: false }) : ''}${modeSeg}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;
 }
 
+/** « de Force », « d’Intelligence » (élision devant une voyelle). */
+const deName = (fr) => (/^[aeiouyàâéèêîôûh]/i.test(String(fr || '')) ? `d’${fr}` : `de ${fr}`);
+
 // ------------------------------------------------------------ actions
 const cur = (ctx) => shownChar(ctx);
 async function doRoll(ctx, expr, label, o = {}) {
@@ -317,7 +322,7 @@ export default {
     'f-edit': (el, ctx) => editSheetFlow(ctx, cur(ctx), el.dataset.s),
     'f-ds': (el, ctx) => act(ctx, cur(ctx), 'deathSave', { result: el.dataset.k }),
     'f-ds-roll': async (el, ctx) => {
-      const r = await doRoll(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'));
+      const r = await doRoll(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'), { kind: 'death', sheet: cur(ctx)?.sheet });
       await act(ctx, cur(ctx), 'deathSave', { roll: r.nat ?? r.total });
     },
     'f-sneak': (el, ctx) => ctx.set({ sneak: !ctx.ui.sneak }),
@@ -329,12 +334,12 @@ export default {
       else if (el.dataset.kind === 'save') { const a = ABILITIES.find((x) => x.id === id); bonus = d.saves[id].bonus; label = ctx.t('espace.roll.saveLabel', { name: ctx.termText(a.en, a.fr) }); }
       else { const a = ABILITIES.find((x) => x.id === id); bonus = d.mods[id]; label = ctx.termText(a.en, a.fr); }
       const total = bonus - d.d20malus;
-      return doRoll(ctx, `1d20${total ? signA(total) : ''}`, label);
+      return doRoll(ctx, `1d20${total ? signA(total) : ''}`, label, { kind: el.dataset.kind === 'save' ? 'save' : 'check', sheet: c.sheet });
     },
     'f-atk': async (el, ctx) => {
       const c = cur(ctx); const d = derive(c.sheet); const w = d.attacks[Number(el.dataset.i)]; if (!w) return;
       const total = w.hit - d.d20malus;
-      const r = await doRoll(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name: ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn }));
+      const r = await doRoll(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name: ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn }), { kind: 'attack', sheet: c.sheet });
       ctx.ui.critNext = !!r.crit;
     },
     'f-dmg': async (el, ctx) => {

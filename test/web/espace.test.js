@@ -88,3 +88,23 @@ test('fiche : pastilles, mode de suivi, critiques, Attaque sournoise', () => {
   assert.equal(sneakDice({ classStats: { rogue: { sneakAttack: '2d6' } } }), '2d6');
   assert.equal(sneakDice({ classStats: {} }), '');
 });
+
+test('d20Mods : Chance halfeline et états de la fiche (SRD 5.2.1)', async () => {
+  const { d20Mods } = await import('../../web/src/views/_espace-logic.js');
+  const R = await import('../../shared/rules/index.js');
+  const tobin = R.newSheet({ name: 'Tobin', species: 'halfling', classes: [{ id: 'rogue', level: 4 }] });
+  assert.equal(d20Mods(tobin, 'attack').luck, true);
+  assert.deepEqual([d20Mods(tobin, 'attack').adv, d20Mods(tobin, 'attack').dis], [false, false]);
+  const poisoned = { ...tobin, conditions: [{ id: 'poisoned', name: 'Poisoned (Empoisonné)' }] };
+  assert.equal(d20Mods(poisoned, 'attack').dis, true);
+  assert.equal(d20Mods(poisoned, 'check').dis, true);
+  assert.equal(d20Mods(poisoned, 'save').dis, false, 'Empoisonné ne touche pas les sauvegardes');
+  const prone = { ...tobin, conditions: [{ id: 'prone' }] };
+  assert.equal(d20Mods(prone, 'attack').dis, true);
+  assert.equal(d20Mods(prone, 'check').dis, false);
+  const inv = { ...tobin, conditions: [{ id: 'invisible' }, { id: 'poisoned' }] };
+  const m = d20Mods(inv, 'attack');
+  assert.ok(m.adv && m.dis, 'les deux : rollDice les annule');
+  const human = R.newSheet({ name: 'Joe', species: 'human', classes: [{ id: 'sorcerer', level: 1 }] });
+  assert.equal(d20Mods(human, 'death').luck, false);
+});

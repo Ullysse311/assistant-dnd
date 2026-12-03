@@ -149,7 +149,7 @@ test('français inchangé par défaut : sans option, lang « fr » et lang incon
     assert.deepEqual([b.q, b.d, b.msgs], [a.q, a.d, a.msgs]);
     assert.deepEqual([c.q, c.d, c.msgs], [a.q, a.d, a.msgs]);
   }
-  assert.equal(R.apply(base(), 'longRest', {}).q, 'Repos long (Long Rest)');
+  assert.equal(R.apply(base(), 'longRest', {}).q, 'Long Rest (Repos long)');
   assert.equal(R.apply(base(), 'longRest', {}, { lang: 'en' }).q, 'Long Rest');
   assert.equal(R.apply(base(), 'damage', { amount: 3 }, { lang: 'en' }).q, '−3 HP');
 });
@@ -285,7 +285,7 @@ test('aide : version anglaise native et version française, mêmes entrées', ()
 test('dés et monnaie en anglais : note de Luck, bourse en gp/sp, conversion en cp', () => {
   const r = R.rollDice('1d20', { luck: true, rng: seq(1, 15), lang: 'en' });
   assert.equal(r.nat, 15); assert.equal(r.notes[0], 'Luck: rerolled a 1 → 15');
-  assert.equal(R.rollDice('1d20', { luck: true, rng: seq(1, 15) }).notes[0], 'Luck : 1 relancé → 15');
+  assert.equal(R.rollDice('1d20', { luck: true, rng: seq(1, 15) }).notes[0], 'Luck (Chance) : 1 relancé → 15');
   assert.equal(R.moneyStr({ gp: 18, sp: 5 }, 'en'), '18 gp · 5 sp'); assert.equal(R.moneyStr({ gp: 18, sp: 5 }), '18 po · 5 pa');
   assert.equal(R.moneyStr({}, 'en'), '0 gp'); assert.equal(R.cpStr(123, 'en'), '1 gp 2 sp 3 cp');
   assert.throws(() => R.pay({ gp: 1 }, 500, 'en'), /Not enough money: you need 5 gp, the purse holds 1 gp\./);

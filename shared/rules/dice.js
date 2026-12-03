@@ -44,7 +44,7 @@ export function roll(expr, o = {}) {
       d20Used = true;
       const one = () => {
         let r = R(20);
-        if (o.luck && r === 1) { const r2 = R(20); notes.push(o.lang === 'en' ? `Luck: rerolled a 1 → ${r2}` : `Luck : 1 relancé → ${r2}`); r = r2; }
+        if (o.luck && r === 1) { const r2 = R(20); notes.push(o.lang === 'en' ? `Luck: rerolled a 1 → ${r2}` : `Luck (Chance) : 1 relancé → ${r2}`); r = r2; }
         return r;
       };
       let r = one(), shown = String(r);

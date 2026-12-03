@@ -506,7 +506,7 @@ export default {
     'cb-ds': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'deathSave', { result: el.dataset.k }) : null; },
     'cb-ds-roll': async (el, ctx) => {
       const ch = charById(ctx, el.dataset.char); if (!ch) return;
-      const r = await rollDice(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'), { characterId: ch.id });
+      const r = await rollDice(ctx, '1d20', ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'), { characterId: ch.id, kind: 'death', sheet: ch.sheet });
       ctx.set({ tbRoll: { ...r, cid: ch.id } });
       await act(ctx, ch, 'deathSave', { roll: r.nat ?? r.total });
     },
@@ -516,7 +516,7 @@ export default {
       const d = derive(ch.sheet); const i = Number(el.dataset.i); const w = d.attacks[i]; if (!w) return;
       const total = w.hit - d.d20malus;
       const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
-      const r = await rollDice(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name }), { characterId: ch.id });
+      const r = await rollDice(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name }), { characterId: ch.id, kind: 'attack', sheet: ch.sheet });
       ctx.ui.critNext = !!r.crit;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: `${ch.id}:${i}` });
     },

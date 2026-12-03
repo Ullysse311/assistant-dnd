@@ -292,8 +292,23 @@ export async function historyFlow(ctx, c) {
   try {
     const res = await api.get(ctx.path(`/characters/${c.id}/history?limit=80`));
     const items = res.items || [];
-    s.setBody(items.length ? `<p class="muted">${th('espace.hist.intro')}</p><ul class="list esp-hist">${items.map((h) => `<li data-key="h-${esc(h.id)}"><span><span class="t">${esc(h.q)}</span>${h.d ? `<br><span class="s">${esc(h.d)}</span>` : ''}</span><small class="muted nowrap" title="${esc(fmtDate(h.createdAt, 'datetime'))}">${esc(fmtRel(h.createdAt))}</small></li>`).join('')}</ul>`
+    // l'annulation du serveur : elle marche aussi après un rechargement (la pile ↶ de l'appli vit en mémoire)
+    const own = c.mine || c.ownerId === ctx.me?.id;
+    s.setBody(items.length ? `<p class="muted">${th('espace.hist.intro')}</p>${own ? `<p><button type="button" class="btn ghost sm" data-hist-undo>${icon('undo')}<span>${th('espace.hist.undoLast')}</span></button></p>` : ''}<ul class="list esp-hist">${items.map((h) => `<li data-key="h-${esc(h.id)}"><span><span class="t">${esc(h.q)}</span>${h.d ? `<br><span class="s">${esc(h.d)}</span>` : ''}</span><small class="muted nowrap" title="${esc(fmtDate(h.createdAt, 'datetime'))}">${esc(fmtRel(h.createdAt))}</small></li>`).join('')}</ul>`
       : `<div class="empty"><p>${th('espace.hist.empty')}</p></div>`);
+    const btn = s.el.querySelector('[data-hist-undo]');
+    if (btn) {
+      btn.onclick = async () => {
+        if (!(await confirm(t('espace.hist.undoConfirm', { what: items[0]?.q || '' }), { ok: t('espace.hist.undoLast'), careful: true }))) return;
+        btn.disabled = true;
+        try {
+          const r = await api.post(ctx.path(`/characters/${c.id}/undo`), {}, { queue: false });
+          if (r?.character) patchChar(ctx, c.id, r.character, true);
+          toast(t('espace.hist.undone'), { type: 'ok' });
+          s.close();
+        } catch (e) { btn.disabled = false; toast(e.message, { type: 'bad' }); }
+      };
+    }
   } catch (e) { s.setBody(`<p class="bad">${esc(e.message)}</p>`); }
 }
 
