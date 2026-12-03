@@ -14,8 +14,9 @@ import p10 from './moteur.js';
 import p11 from './outils.js';
 import p12 from './registres.js';
 import p13 from './sante.js';
-import p14 from './soiree.js';
-import p15 from './table.js';
-import p16 from './wiki.js';
+import p14 from './soir.js';
+import p15 from './soiree.js';
+import p16 from './table.js';
+import p17 from './wiki.js';
 
-export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16];
+export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17];

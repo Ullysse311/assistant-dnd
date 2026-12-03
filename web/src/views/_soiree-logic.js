@@ -2,6 +2,7 @@
    testée par test/web/soiree.test.js. Les textes passent par une fonction t(clé, vars) fournie par l'appelant. */
 import { MARCHES_NOTIFS, marchesNotif, marchesTarget } from './_marches-logic.js';
 import { monsterInitMod } from '../../../shared/rules/monsters.js';
+import { parse as parseDice } from '../../../shared/rules/dice.js';
 import { describe as calDescribe, addDays as calAddDays, yearLength, weekday as calWeekday, DEFAULT as CAL_DEFAULT } from '../../../shared/calendar.js';
 
 /** Types rapides d'une ligne du fil commun (ordre des puces) et leur icône. */
@@ -58,14 +59,18 @@ export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d
   const heroes = (session?.data?.characters || []).map((c) => chars[c]).filter(Boolean);
   if (present.length) lines.push('', `${t('soiree.recap.present')} ${present.join(', ')}${heroes.length ? ` (${heroes.join(', ')})` : ''}`);
   const pub = feed.filter((e) => e && e.visibility === 'group' && e.type === 'event' && String(e.body || e.title || '').trim());
-  const extra = { loot: [] };
+  const extra = { loot: [], story: [] };
+  // QA B-17 : les dégâts subis hors combat ne sont pas rangés dans « Combat »
+  const outside = (digest?.damageOut || []).filter((x) => x && x.taken > 0);
+  if (outside.length) extra.story.push(t('soir.recap.takenOut', { list: outside.map((x) => `${x.name} ${x.taken}`).join(', ') }));
   // combat : un résumé par combat de la soirée (monstres vaincus, dégâts visibles)
   const fights = (digest?.combats || []).filter((c) => c && (c.defeated?.length || c.dealt || c.foes));
   const damage = (digest?.damage || []).filter((x) => x && x.taken > 0);
   if (fights.length || damage.length) {
     lines.push('', `## ${t('table.recap.combat')}`);
     for (const c of fights) {
-      const won = (c.defeated || []).map((d) => (d.n > 1 ? `${d.name} ×${d.n}` : d.name)).join(', ');
+      // QA B-17 : « 1 sur 3 » quand tous ne sont pas vaincus (le résumé ne laisse pas croire le contraire)
+      const won = (c.defeated || []).map((d) => (d.of > d.n ? `${d.name} (${t('soir.recap.of', { n: d.n, of: d.of })})` : d.n > 1 ? `${d.name} ×${d.n}` : d.name)).join(', ');
       const parts = [t('table.recap.rounds', { n: Number(c.rounds) || 1 })];
       if (won) parts.push(t('table.recap.defeated', { list: won }));
       if (c.dealt) parts.push(t('table.recap.dealt', { n: c.dealt }));
@@ -238,6 +243,7 @@ export function logEntry(l) {
     case 'hp': return { code: p.delta < 0 ? 'damage' : 'heal', name: p.name, n: Math.abs(p.delta) };
     case 'appear': return { code: 'revealed', name: p.name };
     case 'leave': return { code: 'left', name: p.name };
+    case 'call': return { code: 'initCall' };
     default: return { code: 'raw', text: l.q || l.code };
   }
 }
@@ -410,3 +416,207 @@ export function diceBadges(stats) {
   if (stats?.blessed && stats.blessed.userId !== stats?.cursed?.userId) out.push({ kind: 'blessed', userId: stats.blessed.userId, name: stats.blessed.name, avg: stats.blessed.avg });
   return out;
 }
+
+// ------------------------------------------------------------ 2.0 (chantier F) : « Mon tour », rappels, notifications, bilan
+/** Actions du glossaire SRD 5.2.1 (« Actions », p. 176) dans l'ordre de la carte « Mon tour » ; id = celui de ACTIONS_COMBAT. */
+export const TURN_ACTIONS = Object.freeze(['attack', 'dash', 'disengage', 'dodge', 'help', 'hide', 'influence', 'magic', 'ready', 'search', 'study', 'utilize']);
+/** Cases du tour : clés des indicateurs du moteur (sheet.combat.turn, action combatFlag). */
+export const TURN_BOXES = Object.freeze(['move', 'action', 'bonus', 'reaction']);
+/** Notifications urgentes pendant le jeu (les autres sont retenues jusqu'à la pause ; serveur : notifications.URGENT). */
+export const URGENT_NOTIFS = Object.freeze(['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_call', 'pause']);
+export const isUrgent = (n) => URGENT_NOTIFS.includes(n?.kind);
+
+const nrmName = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+
+/**
+ * Indicateurs du tour en cours sur la fiche : { move, action, bonus, reaction, acts: [ids d'actions], extra (attaque Light
+ * faite) }. Le moteur pose bonus/reaction (aptitudes en un geste) ; la carte pose move, act.<id> et action.
+ */
+export function turnFlags(sheet) {
+  const turn = sheet?.combat?.active && sheet.combat.turn && typeof sheet.combat.turn === 'object' ? sheet.combat.turn : {};
+  const acts = TURN_ACTIONS.filter((a) => turn['act.' + a]);
+  return { move: !!turn.move, action: !!turn.action || acts.length > 0, bonus: !!turn.bonus, reaction: !!turn.reaction, acts, extra: !!turn.lightExtra, savage: !!turn.savage, sneak: !!turn.sneak };
+}
+
+/**
+ * Aptitudes d'action bonus et de réaction de la fiche, sans doublon : « Mes aptitudes » (shared/phrases.js myFeatures :
+ * classes, espèce, dons, d'après le texte SRD), aptitudes en un geste du moteur (derive().features : id de l'action
+ * `feature`, coût, utilisations), options d'attaque (frappe bonus d'Arts martiaux, attaque supplémentaire Light) et les
+ * réactions de tout le monde (Opportunity Attack). Rien n'est inventé : seulement ce que la fiche contient.
+ * Renvoie { bonus: [it], reaction: [it] } ; it = { key, en, fr, feature?, res?, cost?, uses?, available, sum?, kind }.
+ */
+export function turnFeatures(d, mine = [], { potion = false } = {}) {
+  const out = { bonus: [], reaction: [] };
+  const seen = new Set();
+  const eng = new Map((d?.features || []).map((f) => [nrmName(f.en), f]));
+  const add = (slot, it) => { const k = nrmName(it.en); if (!k || seen.has(slot + k)) return; seen.add(slot + k); out[slot].push(it); };
+  const fromEngine = (f) => ({ feature: f.id, res: f.resource || null, cost: f.cost || 0, uses: f.uses || null, available: f.available !== false });
+  for (const f of mine || []) {
+    if (f.act !== 'bonus' && f.act !== 'reaction') continue;
+    const e = eng.get(nrmName(f.en));
+    add(f.act, { key: f.id, en: f.en, fr: f.fr || '', sum: f.sum || '', costText: f.cost || null, kind: f.src || 'class', available: true, ...(e ? fromEngine(e) : {}) });
+  }
+  for (const f of d?.features || []) {
+    if (f.action !== 'bonus' && f.action !== 'reaction') continue;
+    add(f.action, { key: f.id, en: f.en, fr: f.fr || '', kind: 'feature', ...fromEngine(f) });
+  }
+  for (const o of d?.attackOptions || []) {
+    if (o.action === 'bonus') add('bonus', { key: 'opt-' + o.id, en: o.en, fr: o.fr || '', option: o.id, kind: 'option', available: true });
+  }
+  if ((d?.attacks || []).some((a) => (a.options || []).includes('light-extra'))) add('bonus', { key: 'opt-light-extra', en: 'Light: extra attack', fr: 'Light (Légère) : attaque supplémentaire', option: 'light-extra', kind: 'option', available: true });
+  if (potion) add('bonus', { key: 'potion', en: 'Drink a Potion of Healing', fr: 'Boire une potion de guérison', phrase: 'c-potion', kind: 'common', available: true });
+  add('reaction', { key: 'opportunity-attack', en: 'Opportunity Attack', fr: 'Attaque d’opportunité', phrase: 'c-opportunity', kind: 'common', available: true });
+  return out;
+}
+
+/** La fiche a-t-elle une potion de soins dans le sac ? (« As a Bonus Action, you can drink it », SRD 5.2.1 p. 99) */
+export const hasHealingPotion = (sheet) => (Array.isArray(sheet?.inventory) ? sheet.inventory : []).some((i) => Number(i?.qty ?? 1) > 0 && /potion\s+(of\s+healing|de\s+(soins|gu[ée]rison))/i.test(`${i?.name || ''} ${i?.nameEn || ''}`));
+
+/**
+ * Rappels générés depuis la fiche (R10), sans IA : action bonus encore disponible, réaction prête, PV bas (En péril,
+ * à 0 PV), ressources de repos court jamais entamées, concentration, vitesse à 0, états (aide SRD de l'état).
+ * o : { flags (turnFlags), feats (turnFeatures), myTurn, inCombat }. Renvoie [{ id, tone, vars }] (textes : soir.rem.<id>).
+ */
+export function turnReminders(d, o = {}) {
+  const out = [];
+  if (!d) return out;
+  const f = o.flags || {};
+  const feats = o.feats || { bonus: [], reaction: [] };
+  const hp = d.hp || {};
+  if (Number(hp.max) > 0) {
+    if (Number(hp.current) <= 0) out.push({ id: 'down', tone: 'bad' });
+    else if (Number(hp.current) * 2 <= Number(hp.max)) out.push({ id: 'bloodied', tone: 'warn', vars: { cur: hp.current, max: hp.max } });
+  }
+  if (d.speedZero && d.speedZero.length) out.push({ id: 'speedZero', tone: 'warn', vars: { why: d.speedZero } });
+  const usable = (x) => x.available !== false && !(x.uses && Number(x.uses.value) < (Number(x.cost) || 1) && x.res);
+  if (o.inCombat && o.myTurn && !f.bonus) {
+    const list = feats.bonus.filter((x) => usable(x) && x.kind !== 'common');
+    if (list.length) out.push({ id: 'bonus', tone: 'ok', vars: { list } });
+  }
+  if (o.inCombat && !f.reaction) {
+    const list = feats.reaction.filter(usable);
+    if (list.length) out.push({ id: 'reaction', tone: 'ok', vars: { list } });
+  }
+  if (o.inCombat) {
+    const fresh = (d.resources || []).filter((r) => r.kind !== 'stock' && /^short/.test(String(r.recover || '')) && Number(r.max) > 0 && !Number(r.used));
+    if (fresh.length) out.push({ id: 'shortRest', tone: '', vars: { list: fresh } });
+  }
+  if (d.concentration) out.push({ id: 'concentration', tone: '', vars: { spell: d.concentration.spell || '' } });
+  for (const c of d.conditions || []) out.push({ id: 'cond', tone: 'warn', vars: { cond: c } });
+  return out;
+}
+
+/** Durée SRD d'un sort en rounds (« up to 1 minute » → 10 ; un round dure environ 6 secondes, SRD 5.2.1 p. 13) ; 0 si inconnue ou instantanée. */
+export function roundsOf(duration) {
+  const m = /(\d+)\s*(round|minute|hour)s?/i.exec(String(duration || ''));
+  if (!m) return 0;
+  const n = Number(m[1]);
+  return m[2].toLowerCase() === 'round' ? n : m[2].toLowerCase() === 'minute' ? n * 10 : n * 600;
+}
+/** Effets proposés (R16) : sorts du SRD à durée courante, cités tels quels (id des données srd-sorts.json). */
+export const EFFECT_SUGGESTIONS = Object.freeze(['bless', 'bane', 'haste', 'faerie-fire', 'shield-of-faith', 'heroism', 'hunters-mark', 'shield', 'guidance', 'blur', 'mirror-image', 'greater-invisibility', 'protection-from-evil-and-good', 'slow', 'hold-person', 'barkskin']);
+
+/**
+ * Bilan de combat d'un personnage (R15) depuis le résumé du moteur (sheet.combat.last, posé par combatEnd) :
+ * rounds, PV perdus et soignés, tours joués, cases cochées (actions SRD choisies, action bonus, réaction), munitions,
+ * armes lancées ; ressources dépensées (comparaison avec l'instantané du début : { id: used }) ; jets et critiques
+ * (mes jets enregistrés pendant le combat : résultat du serveur). Renvoie un objet prêt à afficher.
+ */
+export function combatBilan(last, { resStart = null, resources = [], rolls = [] } = {}) {
+  if (!last) return null;
+  const flags = last.flags || {};
+  const acts = TURN_ACTIONS.map((a) => ({ id: a, n: Number(flags['act.' + a]) || 0 })).filter((x) => x.n);
+  const spent = resStart ? (resources || []).map((r) => ({ id: r.id, en: r.en || r.nameEn || r.name, fr: r.fr || r.name, n: Math.max(0, (Number(r.used) || 0) - (Number(resStart[r.id]) || 0)) })).filter((x) => x.n > 0) : [];
+  const from = last.start || '', to = last.end || '';
+  const mine = (rolls || []).filter((r) => (!from || r.createdAt >= from) && (!to || r.createdAt <= to));
+  const d20 = mine.filter((r) => r.result?.nat != null);
+  return {
+    rounds: Number(last.rounds) || 0, turns: Number(last.turns) || 0, taken: Number(last.taken) || 0, healed: Number(last.healed) || 0,
+    hpStart: last.hpStart ?? null, hpEnd: last.hpEnd ?? null, shots: Number(last.shots) || 0, recovered: Number(last.recovered) || 0,
+    bonus: Number(flags.bonus) || 0, reaction: Number(flags.reaction) || 0, move: Number(flags.move) || 0, acts, spent,
+    rolls: mine.length, nat20: d20.filter((r) => r.result.nat === 20).length, nat1: d20.filter((r) => r.result.nat === 1).length,
+    crits: mine.filter((r) => r.result?.crit).length, thrown: last.thrown || null, start: from, end: to,
+  };
+}
+
+/**
+ * XP des créatures vaincues d'un combat (information, R15) : combattants PNJ à terre ou morts, liés à une fiche SRD
+ * (vue du meneur : c.srd), XP du bloc de stat (srd-monstres.json, champ xp). Renvoie { list: [{ name, n, xp }], total }.
+ */
+export function defeatedXp(order = [], monsters) {
+  const get = (id) => (monsters instanceof Map ? monsters.get(id) : monsters?.[id]) || null;
+  const by = new Map();
+  for (const c of order || []) {
+    if (c.kind === 'pc' || !['down', 'dead'].includes(c.hpState)) continue;
+    const rec = c.srd?.id ? get(c.srd.id) : null;
+    const xp = Number(rec?.xp) || 0;
+    const name = baseName(c.name) || c.name;
+    const cur = by.get(name) || { name, n: 0, xp: 0, known: !!rec };
+    cur.n += 1; cur.xp += xp; by.set(name, cur);
+  }
+  const list = [...by.values()];
+  return { list, total: list.reduce((a, x) => a + x.xp, 0) };
+}
+
+/** Moment de la soirée pour l'accueil (vision G2) : 'live' (session en cours), 'after' (terminée depuis moins de 3 jours), 'before'. */
+export function momentOf({ live = null, lastEnded = null, now = Date.now() } = {}) {
+  if (live) return 'live';
+  const end = Date.parse(lastEnded?.data?.endedAt || lastEnded?.updatedAt || '');
+  if (end && now - end < 3 * 86400000) return 'after';
+  return 'before';
+}
+
+/** La soirée est-elle en pause ? { at, by } ou null. */
+export const pauseOf = (session) => (session?.data?.pause && session.data.status === 'live' ? session.data.pause : null);
+/** Suis-je présent à cette soirée (et hors pause : en jeu) ? */
+export const inPlay = (session, userId) => !!session && session.data?.status === 'live' && (session.data.present || []).includes(userId) && !session.data.pause;
+
+// ------------------------------------------------------------ dés physiques (« J'ai lancé : __ »)
+/**
+ * Champs à demander pour une expression : { d20: 0 | 1 | 2, dice: [{ f, i }] } ; d20 = 2 en avantage ou désavantage
+ * (exclusifs), dés gardés (« 4d6kh3 ») compris. null si l'expression est illisible.
+ */
+export function givenFields(expr, { adv = false, dis = false } = {}) {
+  let terms;
+  try { terms = parseDice(expr); } catch (e) { return null; }
+  let d20 = 0;
+  const dice = [];
+  for (const x of terms) {
+    if (x.k !== 'd') continue;
+    if (x.f === 20 && x.n === 1 && !x.keep && !d20) { d20 = adv !== dis ? 2 : 1; continue; }
+    for (let i = 0; i < x.n; i++) dice.push({ f: x.f, i: dice.length });
+  }
+  return { d20, dice };
+}
+/**
+ * Lit les valeurs saisies (form : éléments name="g0", "g1" pour le d20, "dv<i>" pour les autres dés).
+ * Renvoie { ok, given?, dice?, error?, field? } ; les autres dés sont tout ou rien (aucun : l'appli les lance).
+ */
+export function readGivenValues(values, fields) {
+  const int = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).trim()));
+  const out = {};
+  if (fields.d20) {
+    const g = [];
+    for (let i = 0; i < fields.d20; i++) {
+      const n = int(values['g' + i]);
+      if (n === null || !Number.isInteger(n) || n < 1 || n > 20) return { ok: false, error: 'd20', field: 'g' + i };
+      g.push(n);
+    }
+    out.given = g;
+  }
+  if (fields.dice.length) {
+    const vals = fields.dice.map((x) => int(values['dv' + x.i]));
+    const filled = vals.filter((v) => v !== null);
+    if (filled.length && filled.length < vals.length) return { ok: false, error: 'partial', field: 'dv' + fields.dice[vals.indexOf(null)].i };
+    if (filled.length) {
+      for (let k = 0; k < vals.length; k++) {
+        const v = vals[k], f = fields.dice[k].f;
+        if (!Number.isInteger(v) || v < 1 || v > f) return { ok: false, error: 'die', f, field: 'dv' + fields.dice[k].i };
+      }
+      out.dice = vals;
+    }
+  }
+  if (!out.given && !out.dice) return { ok: false, error: 'empty', field: fields.d20 ? 'g0' : 'dv0' };
+  return { ok: true, ...out };
+}
+

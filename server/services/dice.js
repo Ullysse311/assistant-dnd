@@ -5,12 +5,19 @@ import { bad } from '../lib/errors.js';
 import { loadRules } from './characters.js';
 import { assertCanCreate } from '../lib/perms.js';
 
-export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false, crit = false }) {
+const KINDS = ['attack', 'check', 'save', 'death', 'init', 'damage', 'd20'];
+/** Dés physiques (2.0, chantier F) : valeurs lues sur les vrais dés ; le moteur les vérifie (1 à 20, faces du dé). */
+const natList = (v, max) => (Array.isArray(v) ? v.slice(0, max).map((n) => Number(n)) : undefined);
+
+export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false, crit = false, given, dice, kind, critOn }) {
   assertCanCreate(actor); // un invité n'écrit jamais, pas même un jet de dés dans l'historique de la table
   const R = await loadRules();
   const e = str(expr, { name: 'expression', min: 1, max: 80 });
+  // dés physiques : given = [n] ou [n1, n2] (d20 naturels), dice = autres dés dans l'ordre ; kind : critique d'attaque seulement
+  const phys = { given: natList(given, 2), dice: natList(dice, 100), kind: KINDS.includes(kind) && kind !== 'd20' ? kind : undefined, critOn: Number.isInteger(Number(critOn)) && Number(critOn) >= 2 && Number(critOn) <= 20 ? Number(critOn) : undefined };
   let result;
-  try { result = R.rollDice(e, { adv: !!adv, dis: !!dis, luck: !!luck, crit: !!crit, label, lang: actor.user?.lang === 'en' ? 'en' : 'fr' }); } catch (err) { throw bad(err.message || 'Expression de dés invalide.', 'dice'); }
+  try { result = R.rollDice(e, { adv: !!adv, dis: !!dis, luck: !!luck, crit: !!crit, label, lang: actor.user?.lang === 'en' ? 'en' : 'fr', ...phys }); } catch (err) { throw bad(err.message || 'Expression de dés invalide.', 'dice'); }
+  if (phys.given || (phys.dice && phys.dice.length)) result.physical = true;
   const vis = oneOf(visibility, ['private', 'gm', 'group'], { name: 'visibilité' });
   if (characterId) {
     const ch = ctx.db.prepare('SELECT owner_id, campaign_id FROM characters WHERE id = ?').get(String(characterId));

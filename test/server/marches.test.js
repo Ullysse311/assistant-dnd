@@ -239,7 +239,7 @@ test('rapport : matière filtrée pour le groupe (fil, combats, butin, cases ré
   assert.equal(m.body.session.id, s.id);
   assert.deepEqual(m.body.feed.map((x) => x.text), ['On a trouvé la meule fendue']);
   assert.equal(m.body.expedition.party[0].character, 'Tobin');
-  assert.equal(m.body.digest.combats.length, 1); assert.deepEqual(m.body.digest.combats[0].defeated, [{ name: 'Gobelin', n: 1 }]);
+  assert.equal(m.body.digest.combats.length, 1); assert.deepEqual(m.body.digest.combats[0].defeated, [{ name: 'Gobelin', n: 1, of: 1 }]);
   assert.deepEqual(m.body.digest.loot.map((x) => x.title), ['Coffre du meunier']);
   assert.deepEqual(m.body.maps.map((x) => [x.title, x.count, x.cells]), [['Moulin', 2, ['B1', 'B2']]]);
   // le MJ lit la même matière (elle est faite pour le groupe)

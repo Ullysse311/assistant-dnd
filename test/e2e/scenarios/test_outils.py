@@ -488,6 +488,9 @@ def t_claude_stream(b):
     # modules du tableau de bord : Claude (question rapide), Règles, Lexique
     p.evaluate("(cid) => window.__GDG.prefs.setCampaignPrefs(cid, { dashboard: { v: 1, active: 'p1', pages: [{ id: 'p1', name: 'Outils', widgets: [{ id: 'w1', type: 'claude', size: 'm' }, { id: 'w2', type: 'regles', size: 'm' }, { id: 'w3', type: 'lexique', size: 's' }] }] } })", cid)
     go(p, f'#/c/{cid}'); settle(p, 1200)
+    # 2.0 (chantier F) : julien est présent à la soirée de démonstration ; le tableau de bord reste à un toucher
+    if p.locator('[data-a="sv-mode"][data-to="dash"]').count():
+        p.click('[data-a="sv-mode"][data-to="dash"]'); settle(p, 600)
     assert p.locator('.wd-err').count() == 0
     SSEHandler.script = [(0.2, 'text', {'d': 'Oui, '}), (0.3, 'text', {'d': 'avec avantage.'}), (0.1, 'done', {'text': 'Oui, avec avantage.'})]
     p.fill('.wd[data-w-type="claude"] input[name="q"]', 'Avantage si caché ?')

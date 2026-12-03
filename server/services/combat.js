@@ -12,9 +12,9 @@ const MAX = 60;
 /** Journal du combat : enregistré en codes, rédigé à la lecture dans la langue du lecteur. */
 const LOG = {
   fr: { start: () => 'Combat lancé', join: (p) => `${p.name} rejoint le combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combattants ajoutés` : `${p.n} combattant ajouté`), init: (p) => `${p.name} : initiative ${p.init}`,
-    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert' },
+    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative' },
   en: { start: () => 'Combat started', join: (p) => `${p.name} joins the combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combatants added` : `${p.n} combatant added`), init: (p) => `${p.name}: initiative ${p.init}`,
-    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened' },
+    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative' },
 };
 export function logText(code, p, lang) { const f = LOG[lang === 'en' ? 'en' : 'fr'][code]; return f ? f(p || {}) : code; }
 
@@ -79,6 +79,7 @@ export function project(ctx, actor, row) {
   return {
     id: row.id, status: row.status, round: s.round || 1, turnId: cur && (!cur.hidden || sees(actor, cur)) ? cur.id : null,
     order, isGm: !!actor.isGm, log: (s.log || []).filter((l) => !l.secret || actor.isGm || l.by === actor.userId).slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
+    initCall: s.initCall ? { t: s.initCall.t, n: s.initCall.n || 1 } : null,
   };
 }
 
@@ -218,12 +219,18 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       if (!(actor.isGm || (c.kind !== 'pc' && c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
       if (args.hidden !== undefined && !actor.isGm) throw forbidden('Seul le meneur du combat peut faire ça.');
       if (args.name !== undefined) c.name = str(args.name, { min: 1, max: 80, name: 'nom' });
-      if (args.hp !== undefined && c.kind !== 'pc') c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
+      if (args.hp !== undefined && c.kind !== 'pc') {
+        const before = c.hp ? { ...c.hp } : null;
+        c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
+        // soins ou dégâts saisis en PV (pavé du meneur, annulation) : le changement réel, jamais pour une correction du maximum
+        if (args.log && before && before.max === c.hp.max && c.hp.current !== before.current) log('hp', { name: c.name, delta: c.hp.current - before.current }, !!c.hidden || !c.showHp);
+      }
       if (args.damage !== undefined && c.kind !== 'pc' && c.hp) {
         const dmg = int(args.damage, { min: -9999, max: 9999, name: 'dégâts' });
-        // soins (dégâts négatifs) plafonnés aux PV max
+        // soins (dégâts négatifs) plafonnés aux PV max ; le journal dit le changement réel (QA B-25 : « +100 PV » à 52/52)
+        const before = c.hp.current;
         c.hp.current = Math.max(0, Math.min(c.hp.max || Infinity, c.hp.current - dmg));
-        log('hp', { name: c.name, delta: -dmg }, !!c.hidden || !c.showHp);
+        log('hp', { name: c.name, delta: c.hp.current - before, ...(c.hp.current - before !== -dmg ? { asked: -dmg } : {}) }, !!c.hidden || !c.showHp);
       }
       if (args.ac !== undefined) c.ac = int(args.ac, { min: 0, max: 40, name: 'CA' });
       if (args.hidden !== undefined) { const was = !!c.hidden; c.hidden = !!args.hidden; if (was && !c.hidden) log('appear', { name: c.name }); }
@@ -250,6 +257,13 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden); break;
     }
     case 'prev': { onlyDriver(); if (!s.order.length) break; s.started = true; s.turn--; if (s.turn < 0) { s.turn = s.order.length - 1; s.round = Math.max(1, (s.round || 1) - 1); } break; }
+    case 'callInit': {
+      // geste du meneur vers les téléphones (2.0, chantier F) : chaque joueur dont le personnage n'est pas encore dans
+      // l'ordre saisit son dé physique ou lance ; rien n'est lancé à sa place
+      onlyDriver();
+      s.initCall = { t: now(), by: actor.userId, n: (Number(s.initCall?.n) || 0) + 1 };
+      log('call'); break;
+    }
     case 'end': { onlyDriver(); log('end'); break; }
     case 'reopen': { onlyDriver(); log('reopen'); break; }
     default: throw bad(`Action inconnue : ${action}.`);
@@ -266,6 +280,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);
   if (!r.changes) throw conflict('Le combat a changé entre-temps.');
   publish(ctx, actor.campaignId, id, 'updated');
+  if (action === 'callInit') callInitNotify(ctx, actor, id, s);
   // « c'est à toi » : notifie le joueur dont c'est le tour ; « tu es le prochain » : celui qui suit (temps réel seulement)
   const now_ = s.order[s.turn];
   if (status === 'active' && now_ && now_.id !== before) {
@@ -279,3 +294,15 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
 }
 
 function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { kind: 'combat', id, action }); }
+
+/**
+ * « Lancez l'initiative » : avis en temps réel et en push (urgent) aux joueurs qui ont un personnage actif pas encore
+ * inscrit dans l'ordre. Rien n'est stocké (la cloche n'en garde pas trace) : l'appel vit dans le combat (initCall).
+ */
+function callInitNotify(ctx, actor, combatId, s) {
+  const inOrder = new Set((s.order || []).map((c) => c.characterId).filter(Boolean));
+  const rows = ctx.db.prepare("SELECT c.id, c.owner_id, c.name FROM characters c JOIN memberships m ON m.campaign_id = c.campaign_id AND m.user_id = c.owner_id WHERE c.campaign_id = ? AND c.status = 'active' AND m.role = 'player'").all(actor.campaignId);
+  const users = new Map();
+  for (const r of rows) if (!inOrder.has(r.id) && r.owner_id !== actor.userId && !users.has(r.owner_id)) users.set(r.owner_id, r.name);
+  for (const [uid, name] of users) notifyUser(ctx, uid, actor.campaignId, 'init_call', { combatId, name, title: s.name || '' }, { push: true, store: false });
+}

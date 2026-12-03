@@ -591,6 +591,9 @@ def t_widgets(b):
             dash = {'v': 1, 'active': 'pw', 'pages': [{'id': 'pw', 'name': 'Wiki', 'widgets': [{'id': f'w{i}', 'type': t_, 'size': s} for i, (t_, s) in enumerate(WIDGETS)]}]}
             p.evaluate('([c, d]) => window.__GDG.prefs.setCampaignPrefs(c, { dashboard: d })', [c, dash])
             go(p, f'#/c/{c}'); settle(p, 1800)
+            # 2.0 (chantier F) : julien est présent à la soirée de démonstration ; le tableau de bord reste à un toucher
+            if p.locator('[data-a="sv-mode"][data-to="dash"]').count():
+                p.click('[data-a="sv-mode"][data-to="dash"]'); settle(p, 800)
             for t_, _ in WIDGETS:
                 assert p.locator(f'.wd[data-w-type="{t_}"]:not(.wd-placeholder)').count() == 1, f'module {t_} absent'
             assert p.locator('.wd-err').count() == 0, p.inner_text('#view')[:800]

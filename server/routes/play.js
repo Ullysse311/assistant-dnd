@@ -21,6 +21,8 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.json({ items: sessions.feed(ctx, req.actor, req.params.id) }));
   router.post('/campaigns/:cid/sessions/:id/feed', user, actor, (req, res) => res.status(201).json(sessions.post(ctx, req.actor, req.params.id, req.body || {})));
   router.post('/campaigns/:cid/sessions/:id/end', user, actor, (req, res) => res.json(sessions.end(ctx, req.actor, req.params.id, req.body || {})));
+  // geste du MJ : pause et reprise de la soirée (2.0)
+  router.post('/campaigns/:cid/sessions/:id/pause', user, actor, (req, res) => res.json(sessions.pause(ctx, req.actor, req.params.id, { on: req.body?.on !== false })));
   // bilan de la soirée (combats, dégâts subis visibles, butins de la session, documents révélés) pour le résumé sans IA
   router.get('/campaigns/:cid/sessions/:id/digest', user, actor, (req, res) => res.json(sessions.digest(ctx, req.actor, req.params.id, { audience: req.query.audience === 'group' ? 'group' : undefined })));
 

@@ -25,6 +25,7 @@ import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs,
 export { d20Mods };
 import { mdEntry } from './_shared.js';
 import { offersOf, CONFIRM_CODES } from './_g1-logic.js';
+import { physicalDice, askGiven } from './_soiree-des.js'; // chantier F : dés physiques (« J'ai lancé : __ »)
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -257,13 +258,20 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
     else if (m.advWhy.length && m.adv) label = `${label} · ${termText('Advantage', 'Avantage')} (${why(m.advWhy)})`;
     else if (m.disWhy.length && m.dis) label = `${label} · ${termText('Disadvantage', 'Désavantage')} (${why(m.disWhy)})`;
   }
+  // chantier F : dés physiques — « J'ai lancé : __ » ; le moteur ajoute les bonus (given, dice). Annulé : null.
+  if (!o.given && !o.dice && physicalDice(ctx)) {
+    const g = await askGiven(ctx, { expr, label, adv: !!o.adv, dis: !!o.dis, kind: o.kind });
+    if (g === null) return null;
+    if (g) o = { ...o, ...g };
+  }
+  const phys = { given: o.given, dice: o.dice, kind: o.kind && o.kind !== 'd20' ? o.kind : undefined, critOn: o.critOn };
   try {
-    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck }, { queue: false });
+    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck, ...phys }, { queue: false });
     r = { ...res.result, label, expr: res.result?.expr || expr, local: false };
     store.invalidate(ctx.path('/dice'));
   } catch (e) {
     if (!e.offline) throw e;
-    r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang }), label, local: true };
+    r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang, ...phys }), label, local: true };
   }
   // 20 et 1 naturels : coup critique et échec automatique seulement pour une attaque (SRD 5.2.1 p. 7, audit B2)
   if (o.kind && o.kind !== 'attack') r = { ...r, crit: false, fumble: false };
@@ -678,6 +686,7 @@ export async function runCommand(ctx, text) {
     case 'help': commandHelp(ctx); return true;
     case 'roll': {
       const res = await rollDice(ctx, r.args.expr, '', { adv: r.args.adv, dis: r.args.dis, characterId: c?.id, ...(/^\s*1d20\b/i.test(r.args.expr || '') && c?.sheet ? { kind: 'd20', sheet: c.sheet } : {}) });
+      if (!res) return true; // dés physiques : saisie annulée
       const w = advWord(r.args);
       toast(`${res.expr}${w ? ` (${w})` : ''} → ${res.total}${res.crit ? ' · ' + t('w.des.crit') : res.fumble ? ' · ' + t('w.des.fumble') : ''} (${res.detail || ''})`, { type: res.crit ? 'ok' : res.fumble ? 'error' : '' });
       return true;

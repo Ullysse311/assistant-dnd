@@ -65,6 +65,7 @@ export const charActions = {
 /** Jet depuis un module : résultat gardé par module (ctx.ui['roll:<wid>']). */
 export async function wRoll(ctx, expr, label, o = {}) {
   const r = await rollDice(ctx, expr, label, { characterId: ctx.character?.id, ...o });
+  if (!r) return null; // dés physiques : saisie annulée (chantier F)
   ctx.ui[`roll:${ctx.wid}`] = r;
   ctx.render();
   return r;

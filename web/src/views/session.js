@@ -3,8 +3,9 @@
    en flux, ou modèle pré-rempli sans IA, relu puis validé et publié au groupe, envoi Slack confirmé ou copie) et
    « Précédemment… » (#/c/<cid>/session/brief) : dernier résumé, quêtes ouvertes, PNJ récents, version IA. */
 import * as S from './_soiree.js';
-import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, tidyRecap, splitBilingual, slackText, pickLastEnded, lootFromLine } from './_soiree-logic.js';
+import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, tidyRecap, splitBilingual, slackText, pickLastEnded, lootFromLine, pauseOf } from './_soiree-logic.js';
 import { registerGlobalActions } from '../core/actions.js';
+import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions globales du chantier F
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -134,8 +135,9 @@ function liveHtml(ctx, s) {
     : `<div class="empty"><p>${th('soiree.feed.empty')}</p></div>`;
   const since = s.data?.startedAt || s.createdAt;
   return `<section class="card so-live" data-key="live" aria-labelledby="so-live-h">
-      <div class="card-h"><h2 id="so-live-h">${icon('campfire')}<span>${esc(s.title)}</span></h2><span class="pill ok so-livepill">${th('soiree.session.liveSince', { t: ctx.fmtDate(since, 'time') })}</span></div>
+      <div class="card-h"><h2 id="so-live-h">${icon('campfire')}<span>${esc(s.title)}</span></h2>${pauseOf(s) ? `<span class="pill warn so-livepill">${th('soir.mode.paused', { t: ctx.fmtDate(pauseOf(s).at, 'time') })}</span>` : `<span class="pill ok so-livepill">${th('soiree.session.liveSince', { t: ctx.fmtDate(since, 'time') })}</span>`}</div>
       ${presentHtml(ctx, s)}${joinHtml(ctx, s)}
+      ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button></div>` : ''}
     </section>
     ${ctx.ui.ending === s.id ? endHtml(ctx) : `<section class="card" data-key="feed" aria-labelledby="so-feed-h">
       <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span></div>

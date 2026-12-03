@@ -2,7 +2,7 @@
    (temps réel) et saisie rapide d'une ligne (type + visibilité) sans quitter le tableau de bord. */
 import * as S from '../views/_soiree.js';
 import { startSession, joinSession, leaveSession, postFeed, feedKey, feedItem } from '../views/session.js';
-import { FEED_KINDS } from '../views/_soiree-logic.js';
+import { FEED_KINDS, pauseOf } from '../views/_soiree-logic.js';
 
 export default {
   id: 'session',
@@ -23,7 +23,7 @@ export default {
         <p><a href="${esc(ctx.href({ cid: ctx.cid, view: 'session', id: 'brief' }))}">${th('soiree.brief.title')}</a></p></div>`;
     }
     const here = (s.data?.present || []).includes(ctx.me?.id);
-    const head = `<div class="row between so-wsh"><span><b>${esc(s.title)}</b><br><span class="small muted">${th('soiree.w.session.present', { n: (s.data?.present || []).length })} · ${th('soiree.session.liveSince', { t: ctx.fmtDate(s.data?.startedAt || s.createdAt, 'time') })}</span></span>
+    const head = `<div class="row between so-wsh"><span><b>${esc(s.title)}</b><br><span class="small muted">${th('soiree.w.session.present', { n: (s.data?.present || []).length })} · ${pauseOf(s) ? th('soir.mode.paused', { t: ctx.fmtDate(pauseOf(s).at, 'time') }) : th('soiree.session.liveSince', { t: ctx.fmtDate(s.data?.startedAt || s.createdAt, 'time') })}</span></span>
       ${S.isGuest(ctx) ? '' : here ? `<button type="button" class="btn ghost sm" data-a="ws-leave">${icon('logout')}<span>${th('soiree.session.leave')}</span></button>` : `<button type="button" class="btn primary sm" data-a="ws-join">${icon('user')}<span>${th('soiree.session.join')}</span></button>`}</div>`;
     if (ctx.size === 's') return { body: head, tools: open };
     const fq = ctx.use(feedKey(ctx, s.id));
