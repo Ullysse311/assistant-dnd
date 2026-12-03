@@ -522,6 +522,12 @@ export function buildServer(ctx, user) {
         expr = `1d20${bonus >= 0 ? '+' : ''}${bonus}`;
         if (!label) label = what;
         if (luck === undefined) luck = !!d.luck;
+        // Empoisonné : désavantage aux tests de caractéristique et de compétence (SRD 5.2.1) ; avantage + désavantage s'annulent
+        if ((a.check === 'skill' || a.check === 'ability') && (c.sheet.conditions || []).some((x) => x?.id === 'poisoned')) {
+          a.disadvantage = true;
+          label += en ? ' · Disadvantage: Poisoned' : ' · Disadvantage (Désavantage) : Poisoned (Empoisonné)';
+        }
+        if (a.advantage && a.disadvantage) a.advantage = a.disadvantage = false;
       }
     }
     if (!expr) throw localError(400, 'bad_request', lang === 'en' ? 'Give expr, or character_id with check.' : 'Donne expr, ou character_id avec check.');
