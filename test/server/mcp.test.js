@@ -438,3 +438,25 @@ test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outi
     await A.close().catch(() => {});
   }
 });
+
+test('soirée avec Claude : jet de compétence calculé depuis la fiche (avec avantage et Chance halfeline), valeurs calculées, le MJ lance pour un PJ, SRD complet', async () => {
+  const id = data.char.id;
+  const r = await okCall('julien', 'roll_dice', { character_id: id, check: 'skill', check_id: 'stealth', advantage: true });
+  const txt = textOf(r);
+  assert.match(txt, /Stealth \(Discrétion\)/, txt);
+  assert.match(txt, /1d20\+\d/, txt);
+  assert.equal(r.structuredContent?.roll?.result?.luck ?? true, true, 'Chance halfeline prise de la fiche');
+  await errCall('julien', 'roll_dice', { character_id: id, check: 'skill', check_id: 'pétanque' }, /Compétence inconnue/);
+  await errCall('julien', 'roll_dice', {}, /expr/);
+  // le MJ peut lancer pour un personnage joueur ; un autre joueur non
+  assert.match(textOf(await okCall('noah', 'roll_dice', { character_id: id, check: 'save', check_id: 'dex' })), /Dexterity saving throw/);
+  await errCall('remy', 'roll_dice', { character_id: id, check: 'save', check_id: 'dex' });
+  // la fiche montre les valeurs calculées (plus besoin de les recalculer depuis le JSON)
+  const sheet = textOf(await okCall('julien', 'get_character', { character_id: id }));
+  assert.match(sheet, /## Valeurs calculées/);
+  assert.match(sheet, /Stealth \(Discrétion\) [+-]\d/);
+  // fiches SRD : actions des monstres, dégâts des armes
+  const boss = textOf(await okCall('noah', 'srd_get', { kind: 'monstre', id: 'goblin-boss' }));
+  assert.match(boss, /## Actions/); assert.match(boss, /Scimitar/); assert.match(boss, /## (Bonus Actions|Actions bonus)/); assert.ok(!boss.includes('undefined'), boss);
+  assert.match(textOf(await okCall('noah', 'srd_get', { kind: 'equipement', id: 'longsword' })), /(Damage: |Dégâts : )1d8 Slashing/);
+});

@@ -48,6 +48,29 @@ function actionList(R) {
 }
 
 /** Mise en forme Markdown dans la langue `t`. */
+const sgn = (n) => `${Number(n) >= 0 ? '+' : ''}${Number(n) || 0}`;
+/**
+ * Valeurs calculées par le moteur de règles (bonus de compétences, sauvegardes, attaques…) : Claude n'a pas à les
+ * recalculer depuis le JSON brut. Termes « anglais (français) » en français, anglais seul en anglais.
+ */
+function derivedText(sheet, lang) {
+  const R = characters.rulesSync();
+  if (!R?.derive || !sheet) return '';
+  let d;
+  try { d = R.derive(sheet); } catch { return ''; }
+  const en = lang === 'en';
+  const nm = (x) => (en || !x.fr || x.fr === x.en ? x.en : `${x.en} (${x.fr})`);
+  const out = [en ? '## Computed values' : '## Valeurs calculées'];
+  out.push(`- ${en ? 'AC' : 'CA'} ${d.ac} · ${en ? 'Initiative' : 'Initiative'} ${sgn(d.init)} · ${en ? 'Passive Perception' : 'Perception passive'} ${d.passive?.perception ?? '?'} · ${en ? 'Proficiency Bonus' : 'Bonus de maîtrise'} ${sgn(d.pb)}${d.d20malus ? ` · ${en ? 'd20 penalty (exhaustion)' : 'malus aux d20 (épuisement)'} −${d.d20malus}` : ''}${d.luck ? ` · ${en ? 'Halfling Luck (reroll 1s on d20)' : 'Chance halfeline (relance les 1 au d20)'}` : ''}`);
+  const saves = Object.entries(d.saves || {}).map(([, v]) => `${nm(v)} ${sgn(v.bonus)}${v.prof ? '*' : ''}`);
+  if (saves.length) out.push(`- ${en ? 'Saving throws' : 'Sauvegardes'} (* = ${en ? 'proficient' : 'maîtrise'}) : ${saves.join(', ')}`.replace(' : ', en ? ': ' : ' : '));
+  const skills = Object.entries(d.skills || {}).map(([, v]) => `${nm(v)} ${sgn(v.bonus)}${v.prof === 2 ? '**' : v.prof ? '*' : ''}`);
+  if (skills.length) out.push(`- ${en ? 'Skills' : 'Compétences'} (* ${en ? 'proficient' : 'maîtrise'}, ** ${en ? 'expertise' : 'expertise'}) : ${skills.join(', ')}`.replace(' : ', en ? ': ' : ' : '));
+  const atk = (d.attacks || []).map((w) => `${en ? w.nameEn || w.name : w.name || w.nameEn} ${sgn(w.hit - (d.d20malus || 0))} → ${w.dmg}${w.mastery ? ` (${w.mastery})` : ''}`);
+  if (atk.length) out.push(`- ${en ? 'Attacks' : 'Attaques'} : ${atk.join(' ; ')}`.replace(' : ', en ? ': ' : ' : '));
+  return out.join('\n');
+}
+
 function formatters(t) {
   const clip = (s, n) => { const x = String(s ?? ''); return x.length > n ? `${x.slice(0, n)}\n${t.truncated(x.length - n)}` : x; };
   const json = (o, n = 20000) => clip(JSON.stringify(o, null, 1), n);
@@ -105,6 +128,8 @@ function formatters(t) {
       const s = c.sheet;
       if (s.hp) out.push(`- ${t.hpL}: ${s.hp.current ?? '?'} / ${s.hp.max ?? '?'}${s.hp.temp ? ` (+${s.hp.temp} temp)` : ''}`);
       if (s.ac != null) out.push(`- ${t.acL}: ${typeof s.ac === 'object' ? json(s.ac, 500) : s.ac}`);
+      const dv = derivedText(s, t === TEXT.en ? 'en' : 'fr');
+      if (dv) out.push('', dv);
       out.push('', t.fullSheet(c.version), '```json', json(s, 30000), '```');
     }
     return out.join('\n');
@@ -409,9 +434,13 @@ export function buildServer(ctx, user) {
 
   // ============================================================ dés
   tool('roll_dice', { hints: ADD,
-    description: 'Roll dice on the Grimoire server and record the roll (e.g. "1d20+5", "2d6+3", "4d6kh3"). Visibility: private (default), gm, or group to show it to the table.',
+    description: 'Roll dice on the Grimoire server and record the roll (e.g. "1d20+5", "2d6+3", "4d6kh3"). For a character check, give character_id and check (+ check_id) instead of expr: the server adds the right bonus from the sheet (skill, saving throw, ability check or initiative), exhaustion and Halfling Luck. Visibility: private (default), gm, or group to show it to the table.',
     input: {
-      expr: z.string().min(1).max(80).describe('Dice expression'),
+      expr: z.string().min(1).max(80).optional().describe('Dice expression (not needed with check)'),
+      check: z.enum(['skill', 'save', 'ability', 'initiative']).optional().describe('Character check computed from the sheet (needs character_id)'),
+      check_id: z.string().max(40).optional().describe('Skill id (e.g. stealth, perception, sleight) or ability (str, dex, con, int, wis, cha)'),
+      luck: z.boolean().optional().describe('Halfling Luck: reroll natural 1s on the d20 (default: from the sheet)'),
+      crit: z.boolean().optional().describe('Critical hit: double the damage dice'),
       label: z.string().max(120).optional().describe('What the roll is for, e.g. "Stealth"'),
       visibility: z.enum(['private', 'gm', 'group']).default('private'),
       advantage: z.boolean().optional(),
@@ -421,12 +450,39 @@ export function buildServer(ctx, user) {
     } },
   async (a) => {
     const actor = a.character_id ? actorForCharacter(a.character_id, a.campaign) : actorIn(a.campaign);
-    if (a.character_id) { const c = characters.get(ctx, actor, a.character_id); if (!c.mine) throw localError(403, 'forbidden', t.ownCharactersOnly); }
-    const r = await dice.roll(ctx, actor, { expr: a.expr, label: a.label || '', visibility: a.visibility, characterId: a.character_id || null, adv: a.advantage, dis: a.disadvantage });
+    let expr = a.expr, label = a.label || '', luck = a.luck;
+    if (a.character_id) {
+      const c = characters.get(ctx, actor, a.character_id);
+      // le joueur pour ses personnages ; le MJ peut lancer pour un personnage joueur (comme dans l'appli)
+      if (!c.mine && !actor.isGm) throw localError(403, 'forbidden', t.ownCharactersOnly);
+      if (a.check) {
+        const R = await characters.loadRules();
+        const d = R.derive(c.sheet || {});
+        const id = String(a.check_id || '').toLowerCase();
+        const en = lang === 'en';
+        const nm = (x) => (en || !x.fr ? x.en : `${x.en} (${x.fr})`);
+        let bonus = 0, what = '';
+        if (a.check === 'initiative') { bonus = d.init; what = 'Initiative'; } else if (a.check === 'skill') {
+          const k = Object.keys(d.skills || {}).find((x) => x === id || d.skills[x].en.toLowerCase() === id || String(d.skills[x].fr || '').toLowerCase() === id);
+          if (!k) throw localError(400, 'bad_request', en ? `Unknown skill "${a.check_id}". Skills: ${Object.keys(d.skills).join(', ')}` : `Compétence inconnue « ${a.check_id} ». Compétences : ${Object.keys(d.skills).join(', ')}`);
+          bonus = d.skills[k].bonus; what = nm(d.skills[k]);
+        } else {
+          const ab = Object.keys(d.saves || {}).find((x) => x === id || d.saves[x].en.toLowerCase() === id || String(d.saves[x].fr || '').toLowerCase() === id);
+          if (!ab) throw localError(400, 'bad_request', en ? `Unknown ability "${a.check_id}" (str, dex, con, int, wis, cha).` : `Caractéristique inconnue « ${a.check_id} » (str, dex, con, int, wis, cha).`);
+          if (a.check === 'save') { bonus = d.saves[ab].bonus; what = en ? `${d.saves[ab].en} saving throw` : `Sauvegarde de ${d.saves[ab].fr} (${d.saves[ab].en} saving throw)`; } else { bonus = d.mods[ab]; what = en ? `${d.saves[ab].en} check` : `Test de ${d.saves[ab].fr} (${d.saves[ab].en} check)`; }
+        }
+        bonus -= d.d20malus || 0;
+        expr = `1d20${bonus >= 0 ? '+' : ''}${bonus}`;
+        if (!label) label = what;
+        if (luck === undefined) luck = !!d.luck;
+      }
+    }
+    if (!expr) throw localError(400, 'bad_request', lang === 'en' ? 'Give expr, or character_id with check.' : 'Donne expr, ou character_id avec check.');
+    const r = await dice.roll(ctx, actor, { expr, label, visibility: a.visibility, characterId: a.character_id || null, adv: a.advantage, dis: a.disadvantage, luck: !!luck, crit: !!a.crit });
     const res = r.result || {};
     const total = res.total ?? res.value;
     const detail = typeof res.text === 'string' ? res.text : typeof res.detail === 'string' ? res.detail : F.json(res, 2000);
-    return ok(`**${a.label || r.expr}**: ${r.expr}${total != null ? ` → **${total}**` : ''} (${F.visL(r.visibility)})\n${detail}`, { roll: r });
+    return ok(`**${label || r.expr}**: ${r.expr}${total != null ? ` → **${total}**` : ''} (${F.visL(r.visibility)})\n${detail}`, { roll: r });
   });
 
   // ============================================================ référence SRD
