@@ -11,7 +11,7 @@ import { roll } from '../../../shared/rules/dice.js';
 import { rand } from '../core/util.js';
 import { openHpPad } from '../core/hppad.js';
 import { act, rollDice, rollHtml, commandBar } from './_espace.js';
-import { sneakDice, critExpr } from './_espace-logic.js';
+import { sneakDice, critExpr, d20Mods } from './_espace-logic.js';
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -23,7 +23,7 @@ const crText = (cr) => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[cr] || String(
 const fmtMod = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 function myInitMod(ctx, char) {
-  try { return char?.sheet ? derive(char.sheet).init : 0; } catch (e) { return 0; }
+  try { if (!char?.sheet) return 0; const d = derive(char.sheet); return d.init - d.d20malus; } catch (e) { return 0; } // épuisement : −2 × niveau (SRD p. 181)
 }
 function luckOf(char) { try { return !!(char?.sheet && derive(char.sheet).luck); } catch (e) { return false; } }
 
@@ -422,12 +422,14 @@ async function rollInit(ctx, char) {
   const mod = myInitMod(ctx, char);
   const expr = `1d20${mod >= 0 ? '+' : ''}${mod}`;
   try {
-    const res = await ctx.api.post(ctx.path('/dice'), { expr, label: ctx.t('soiree.combat.initLabel'), visibility: 'group', characterId: char.id, luck: luckOf(char) }, { queue: false });
+    const m = char?.sheet ? d20Mods(char.sheet, 'init') : { adv: false, dis: false }; // Invisible, Incapable d'agir, Empoisonné, Feral Instinct… (moteur B1)
+    const res = await ctx.api.post(ctx.path('/dice'), { expr, label: ctx.t('soiree.combat.initLabel'), visibility: 'group', characterId: char.id, luck: luckOf(char), adv: !!m.adv, dis: !!m.dis }, { queue: false });
     ctx.store.invalidate(ctx.path('/dice'));
     return res.result;
   } catch (e) {
     if (!e.offline) throw e;
-    return roll(expr, { luck: luckOf(char), lang: ctx.lang });
+    const m = char?.sheet ? d20Mods(char.sheet, 'init') : { adv: false, dis: false };
+    return roll(expr, { luck: luckOf(char), lang: ctx.lang, adv: !!m.adv, dis: !!m.dis, kind: 'init' });
   }
 }
 
@@ -521,7 +523,7 @@ export default {
       const d = derive(ch.sheet); const i = Number(el.dataset.i); const w = d.attacks[i]; if (!w) return;
       const total = w.hit - d.d20malus;
       const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
-      const r = await rollDice(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name }), { characterId: ch.id, kind: 'attack', sheet: ch.sheet });
+      const r = await rollDice(ctx, `1d20${total ? signA(total) : ''}`, ctx.t('espace.atk.hitLabel', { name }), { characterId: ch.id, kind: 'attack', sheet: ch.sheet, weapon: { ability: w.abilityUsed, heavyDis: w.heavyDis }, critOn: w.critOn });
       ctx.ui.critNext = !!r.crit;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: `${ch.id}:${i}` });
     },

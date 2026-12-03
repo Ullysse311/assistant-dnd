@@ -407,7 +407,10 @@ test('CA calculée : Défense sans armure (barbare, moine), armure intermédiair
   const ac = (o) => R.derive(R.newSheet({ name: 'ac', ...o })).ac;
   assert.equal(ac({ class: 'barbarian', abilities: { dex: 14, con: 16 }, shield: 2 }), 10 + 2 + 3 + 2);
   assert.equal(ac({ class: 'monk', abilities: { dex: 16, wis: 14 } }), 15);
-  assert.equal(ac({ class: 'monk', abilities: { dex: 16, wis: 14 }, shield: 2 }), 15, 'pas de Défense sans armure du moine avec un bouclier');
+  // 2.0 : pas de Défense sans armure du moine avec un bouclier ; et le moine n'a pas la formation au bouclier :
+  // « You gain the Armor Class benefit of a Shield only if you have training with it » (SRD 5.2.1 p. 92) → 10 + Dex
+  assert.equal(ac({ class: 'monk', abilities: { dex: 16, wis: 14 }, shield: 2 }), 13, 'pas de Défense sans armure ni de bouclier pour le moine');
+  assert.equal(ac({ class: 'cleric', abilities: { dex: 16 }, shield: 2 }), 15, 'le clerc a la formation au bouclier');
   assert.equal(ac({ class: 'fighter', abilities: { dex: 18 }, armor: 'half-plate' }), 17);
   assert.equal(ac({ class: 'fighter', abilities: { dex: 8 }, armor: 'Harnois', shield: true, feats: ['Defense'] }), 18 + 2 + 1);
   assert.equal(ac({ class: 'sorcerer', level: 3, subclass: 'draconic-sorcery', abilities: { dex: 14, cha: 16 } }), 15);
@@ -417,7 +420,9 @@ test('CA calculée : Défense sans armure (barbare, moine), armure intermédiair
 test('vitesse : Déplacement sans armure, Déplacement rapide, Goliath, épuisement ; Touche-à-tout et sauvegardes de haut niveau', () => {
   const d = (o) => R.derive(R.newSheet({ name: 'v', ...o }));
   assert.equal(d({ class: 'monk', level: 6 }).speed, 45);
-  assert.equal(d({ class: 'barbarian', level: 5, armor: 'chain-mail' }).speed, 30);
+  assert.equal(d({ class: 'barbarian', level: 5, armor: 'chain-mail', abilities: { str: 13 } }).speed, 30);
+  // 2.0 : Cotte de mailles sans Force 13 : −10 ft (SRD 5.2.1 p. 92, audit A8)
+  assert.equal(d({ class: 'barbarian', level: 5, armor: 'chain-mail' }).speed, 20);
   assert.equal(d({ class: 'barbarian', level: 5 }).speed, 40);
   assert.equal(d({ species: 'goliath' }).speed, 35);
   assert.equal(d({ species: 'goliath', exhaustion: 3 }).speed, 20);

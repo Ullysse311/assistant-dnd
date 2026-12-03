@@ -29,47 +29,98 @@ export function parse(expr, lang = 'fr') {
 }
 
 /**
- * Lance une expression. o : {adv, dis, luck, crit, critOn, label, rng, now, lang}.
+ * Lance une expression. o : {adv, dis, luck, crit, critOn, label, rng, now, lang, kind, given, dice, minD20, minDie, floor}.
  * Le premier « 1d20 » est le dé de test : avantage, désavantage et Luck s'y appliquent.
  * crit : coup critique, tous les dés de dégâts sont doublés (pas les modificateurs).
+ * kind : 'attack' | 'check' | 'save' | 'death' | 'init' | 'damage'. Le 20 naturel (coup critique) et le 1 naturel
+ *   (échec automatique) ne concernent que les jets d'attaque (SRD 5.2.1 p. 7) : `crit`/`fumble` ne sont vrais que pour
+ *   kind 'attack' (ou kind absent : comportement historique). `nat20`/`nat1` signalent toujours le dé naturel.
+ * Dés physiques : given = [n] (ou [n1, n2] en avantage/désavantage) remplace le d20 ; dice = [valeurs] remplace,
+ *   dans l'ordre, les autres dés. Avec Luck et un 1 fourni, on ne relance pas : offers contient 'luck-reroll'
+ *   (Halfling Luck, p. 85 : « you can reroll the die » → proposé).
+ * minD20 : un d20 de 1 à minD20−1 compte comme minD20 (Reliable Talent, p. 63). minDie : un dé de dégâts sous minDie
+ *   compte comme minDie (Great Weapon Fighting, p. 88). floor : total minimal (Indomitable Might, p. 30).
  */
 export function roll(expr, o = {}) {
   const terms = parse(expr, o.lang);
   const R = typeof o.rng === 'function' ? o.rng : defaultRand;
-  let total = 0, nat = null, d20Used = false;
-  const parts = [], notes = [];
+  const en = o.lang === 'en';
+  const given = Array.isArray(o.given) ? o.given.map(Number) : null;
+  const dice = Array.isArray(o.dice) ? o.dice.map(Number) : [];
+  if (given) {
+    if (!given.length || given.length > 2 || given.some((n) => !Number.isInteger(n) || n < 1 || n > 20)) {
+      throw new RuleError(en ? 'A d20 rolls between 1 and 20.' : 'Le d20 donne un résultat entre 1 et 20.', 'd20-range');
+    }
+  }
+  let total = 0, nat = null, d20Used = false, di = 0;
+  const parts = [], notes = [], offers = [];
   for (const t of terms) {
     if (t.k === 'c') { total += t.v; parts.push(String(t.v)); continue; }
     if (t.f === 20 && t.n === 1 && !t.keep && !d20Used) {
       d20Used = true;
-      const one = () => {
-        let r = R(20);
-        if (o.luck && r === 1) { const r2 = R(20); notes.push(o.lang === 'en' ? `Luck: rerolled a 1 → ${r2}` : `Luck (Chance) : 1 relancé → ${r2}`); r = r2; }
-        return r;
-      };
-      let r = one(), shown = String(r);
-      if ((o.adv && !o.dis) || (o.dis && !o.adv)) {
-        const r2 = one();
-        const keep = o.adv ? Math.max(r, r2) : Math.min(r, r2);
-        shown = `${r}|${r2}→${keep}`;
-        r = keep;
+      const advMode = (o.adv && !o.dis) || (o.dis && !o.adv);
+      let r, shown;
+      if (given) {
+        const [a, b] = given;
+        if (advMode && b !== undefined) { r = o.adv ? Math.max(a, b) : Math.min(a, b); shown = `${a}|${b}→${r}`; } else { r = a; shown = String(a); }
+        if (o.luck && given.includes(1)) offers.push('luck-reroll');
+      } else {
+        const one = () => {
+          let x = R(20);
+          if (o.luck && x === 1) { const x2 = R(20); notes.push(en ? `Luck: rerolled a 1 → ${x2}` : `Luck (Chance) : 1 relancé → ${x2}`); x = x2; }
+          return x;
+        };
+        r = one(); shown = String(r);
+        if (advMode) {
+          const r2 = one();
+          const keep = o.adv ? Math.max(r, r2) : Math.min(r, r2);
+          shown = `${r}|${r2}→${keep}`;
+          r = keep;
+        }
       }
-      nat = r; total += t.s * r; parts.push(`d20(${shown})`);
+      nat = r;
+      let used = r;
+      if (o.minD20 && r < o.minD20) { used = o.minD20; notes.push(en ? `Reliable Talent: ${r} counts as ${used}` : `Reliable Talent (Savoir-faire) : ${r} compte pour ${used}`); }
+      total += t.s * used; parts.push(`d20(${shown})`);
       continue;
     }
     const n = o.crit && !t.keep ? t.n * 2 : t.n;
-    const rs = Array.from({ length: n }, () => R(t.f));
+    const rs = Array.from({ length: n }, () => {
+      let v = di < dice.length ? dice[di++] : R(t.f);
+      if (!Number.isInteger(v) || v < 1 || v > t.f) throw new RuleError(en ? `A d${t.f} rolls between 1 and ${t.f}.` : `Un d${t.f} donne un résultat entre 1 et ${t.f}.`, 'die-range');
+      if (o.minDie && v < o.minDie) v = o.minDie;
+      return v;
+    });
     let kept = rs;
     if (t.keep) kept = [...rs].sort((a, b) => (t.keep.hi ? b - a : a - b)).slice(0, t.keep.n);
     const sum = kept.reduce((a, b) => a + b, 0);
     total += t.s * sum;
     parts.push(`${t.s < 0 ? '−' : ''}${n}d${t.f}${t.keep ? (t.keep.hi ? 'kh' : 'kl') + t.keep.n : ''}(${rs.join('+')}${t.keep ? ' → ' + sum : ''})`);
   }
+  if (o.floor !== undefined && o.floor !== null && total < o.floor) {
+    notes.push(en ? `Indomitable Might: ${total} → ${o.floor}` : `Indomitable Might (Puissance indomptable) : ${total} → ${o.floor}`);
+    total = o.floor;
+  }
   const critOn = o.critOn || 20;
+  const attackish = o.kind === undefined || o.kind === null || o.kind === 'attack';
   return {
-    expr: String(expr), total, nat, crit: nat !== null && nat >= critOn, fumble: nat === 1, detail: parts.join(' + '), notes,
+    expr: String(expr), total, nat, crit: attackish && nat !== null && nat >= critOn, fumble: attackish && nat === 1,
+    nat20: nat === 20, nat1: nat === 1, ...(o.kind ? { kind: o.kind } : {}), ...(offers.length ? { offers } : {}),
+    detail: parts.join(' + '), notes,
     adv: !!o.adv, dis: !!o.dis, critDmg: !!o.crit, label: o.label || '', t: o.now || new Date().toISOString(),
   };
+}
+
+/**
+ * Savage Attacker (don d'origine, SRD 5.2.1 p. 87) : une fois par tour, on lance deux fois les dés de dégâts de l'arme
+ * et on garde l'un des deux jets (le meilleur est proposé). Les modificateurs ne sont comptés qu'une fois.
+ * Renvoie { first, second, best: 'first'|'second', total } ; o : comme roll() (crit, rng, dice…).
+ */
+export function savageRoll(expr, o = {}) {
+  const first = roll(expr, { ...o, kind: 'damage' });
+  const second = roll(expr, { ...o, kind: 'damage', dice: Array.isArray(o.dice2) ? o.dice2 : undefined });
+  const best = second.total > first.total ? 'second' : 'first';
+  return { first, second, best, total: best === 'second' ? second.total : first.total };
 }
 
 /** Valeurs min / moyenne / max d'une expression (sans d20 spécial ; « kh/kl » approximé par les dés gardés). */

@@ -3,6 +3,7 @@
    - budget d'XP 2024 par niveau et taille du groupe : lu dans les données de règles SRD SEULEMENT si la table
      « XP Budget per Character » y figure (sinon null : on n'invente pas de valeurs) ;
    - liste des combattants à envoyer au combat partagé (PV, CA, initiative tirée). */
+import { monsterInitMod } from '../../../shared/rules/monsters.js';
 
 /** Index des créatures SRD par identifiant. */
 export function indexMonsters(list) { return new Map((Array.isArray(list) ? list : []).map((m) => [m.id, m])); }
@@ -58,7 +59,7 @@ export function difficulty(xp, budget) {
 const mod = (s) => Math.floor(((Number(s) || 10) - 10) / 2);
 /**
  * Combattants pour POST …/combats : une entrée par créature (numérotées si plusieurs), initiative tirée
- * (d20 + DEX) avec roll(20), PV et CA de la fiche SRD ou saisis.
+ * (d20 + modificateur d'initiative du SRD, sinon DEX) avec roll(20), PV et CA de la fiche SRD ou saisis.
  */
 export function combatants(lines, byId, roll, { hidden = false } = {}) {
   const out = [];
@@ -68,7 +69,8 @@ export function combatants(lines, byId, roll, { hidden = false } = {}) {
     const base = String(l.name || m?.n || '?').slice(0, 60);
     for (let i = 1; i <= n; i++) {
       const hp = Number(l.hp ?? m?.hp) || 1;
-      const c = { kind: 'npc', name: n > 1 ? `${base} ${i}` : base, init: roll(20) + mod(m?.ab?.[1] ?? l.dex), hp: { current: hp, max: hp }, hidden: !!(l.hidden ?? hidden) };
+      // initiative du bloc du SRD 5.2.1 (p. 254, audit A2), sinon Dextérité saisie
+      const c = { kind: 'npc', name: n > 1 ? `${base} ${i}` : base, init: roll(20) + (m ? monsterInitMod(m) : mod(l.dex)), hp: { current: hp, max: hp }, hidden: !!(l.hidden ?? hidden) };
       const ac = Number(l.ac ?? m?.ac);
       if (ac) c.ac = ac;
       if (m) c.srd = { kind: 'monstre', id: m.id };

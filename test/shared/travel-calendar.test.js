@@ -11,11 +11,15 @@ test('voyage : rythme, jours, rations, marche forcée (SRD 5.2.1)', () => {
   assert.equal(p.rations, 9);
   assert.equal(p.waterGal, 9);
   const f = plan({ miles: 30, pace: 'fast', hoursPerDay: 10, mounts: [{ size: 'large' }] });
-  assert.equal(f.milesPerDay, 40);
+  assert.equal(f.milesPerDay, 38, '30 miles en 8 h (Fast, p. 12) + 2 h de marche forcée à 4 miles/h');
   assert.equal(f.days, 1);
   assert.deepEqual(f.forcedMarch, [{ hour: 9, dc: 11 }, { hour: 10, dc: 12 }]);
   assert.equal(f.foodLb, 5, 'monture Grande : 4 lb par jour');
   assert.equal(plan({ miles: 0 }).days, 0);
+  // audit A11 : distances par jour du SRD (p. 12) : Fast 30, Normal 24, Slow 18 ; 90 miles en allure lente = 5 jours
+  assert.equal(plan({ miles: 30, pace: 'fast' }).milesPerDay, 30);
+  assert.equal(plan({ miles: 90, pace: 'slow' }).milesPerDay, 18);
+  assert.equal(plan({ miles: 90, pace: 'slow' }).days, 5);
 });
 test('calendrier configurable : fêtes, passage d’année, format', () => {
   const cal = { ...DEFAULT, months: [{ name: 'Givre', days: 30 }, { name: 'Dégel', days: 30 }], festivals: [{ name: 'Mi-hiver', afterMonth: 0, days: 1 }], era: 'CV' };

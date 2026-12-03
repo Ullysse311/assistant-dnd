@@ -58,8 +58,8 @@ const SCENARIOS = [
   ['recoverSlot', () => after(base({ classes: [{ id: 'warlock', level: 3 }] }), ['useSlot', {}]), { pact: true }],
   ['arcaneRecovery', () => after(base({ classes: [{ id: 'wizard', level: 6 }] }), ['useSlot', { level: 2 }], ['useSlot', { level: 1 }]), { slots: { 2: 1, 1: 1 } }],
   ['magicalCunning', () => after(base({ classes: [{ id: 'warlock', level: 5 }] }), ['useSlot', {}], ['useSlot', {}]), {}],
-  ['fontOfMagic', () => base({ classes: [{ id: 'sorcerer', level: 5 }] }), { mode: 'slotToPoints', level: 2 }],
-  ['fontOfMagic', () => after(base({ classes: [{ id: 'sorcerer', level: 5 }] }), ['useResource', { id: 'sorcery-points', n: 1 }]), { mode: 'slotToPoints', level: 3 }],
+  ['fontOfMagic', () => base({ classes: [{ id: 'sorcerer', level: 5 }] }), { mode: 'slotToPoints', level: 2, confirm: true }],
+  ['fontOfMagic', () => after(base({ classes: [{ id: 'sorcerer', level: 5 }] }), ['useResource', { id: 'sorcery-points', n: 1 }]), { mode: 'slotToPoints', level: 3, confirm: true }],
   ['fontOfMagic', () => base({ classes: [{ id: 'sorcerer', level: 5 }] }), { mode: 'pointsToSlot', level: 1 }],
   ['concentration', () => after(base(), ['concentration', { spell: 'Bless' }]), { spell: 'Hold Person' }],
   ['concentration', () => after(base(), ['concentration', { spell: 'Bless' }]), { on: false }],
@@ -108,6 +108,19 @@ const SCENARIOS = [
   ['levelUp', () => base({ classes: [], hp: 20, ac: 14 }), { hp: 7 }],
   ['setField', () => base(), { path: 'abilities.cha', value: 14 }],
   ['setField', () => base(), { path: 'ac', value: 17 }],
+  // 2.0 (chantier B1)
+  ['bonus', () => base(), { id: 'b1', target: 'speed', value: 10, label: 'Boots' }],
+  ['bonus', () => after(base(), ['bonus', { id: 'b2', target: 'ac', value: 1 }]), { id: 'b2', op: 'remove' }],
+  ['bonus', () => base({ acBonus: 2 }), { id: 'legacy-acBonus', label: 'Ring' }],
+  ['itemEquip', () => after(base(), ['itemAdd', { id: 'cm', name: 'Cotte de mailles', nameEn: 'Chain Mail', cat: 'armor', armor: { type: 'heavy', base: 16, str: 13 } }]), { id: 'cm' }],
+  ['itemCharges', () => after(base(), ['itemAdd', { id: 'wand', name: 'Baguette', nameEn: 'Wand', cat: 'magic', charges: { max: 7, reset: 'long' } }]), { id: 'wand', op: 'use', n: 2 }],
+  ['throwWeapon', () => after(base(), ['itemAdd', { id: 'dg', name: 'Dagues', nameEn: 'Daggers', qty: 3, cat: 'weapon' }], ['combatStart', {}]), { id: 'dg', n: 2 }],
+  ['pickUp', () => after(base(), ['itemAdd', { id: 'dg', name: 'Dagues', nameEn: 'Daggers', qty: 3, cat: 'weapon' }], ['combatStart', {}], ['throwWeapon', { id: 'dg', n: 2 }], ['combatEnd', {}]), { id: 'dg' }],
+  ['feature', () => after(fighter(5), ['damage', { amount: 10 }]), { id: 'second-wind' }],
+  ['feature', () => base({ classes: [{ id: 'monk', level: 10 }] }), { id: 'patient-defense' }],
+  ['feature', () => down(base({ species: 'orc' })), { id: 'relentless-endurance' }],
+  ['stock', () => after(base(), ['setResource', { id: 'bread', name: 'Pain', nameEn: 'Bread', max: 6, value: 3, kind: 'stock' }]), { id: 'bread', delta: 5 }],
+  ['xp', () => base(), { id: 'x1', amount: 7000, reason: 'goblins' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {
@@ -300,7 +313,10 @@ test('dégâts typés : la résistance du nain au poison (SRD 5.2.1) ; Wild Shap
   assert.ok(r.msgs.some((m) => m.code === 'species-resistance'));
   assert.equal(R.apply(saz, 'damage', { amount: 10, type: 'piercing' }).sheet.hp.current, hp - 10);
   assert.equal(R.apply(saz, 'damage', { amount: 10, type: 'Poison' }, { lang: 'en' }).sheet.hp.current, hp - 5);
+  // 2.0 (audit B6, SRD 5.2.1 p. 43) : les PV temporaires viennent en prenant une forme (aptitude), pas à chaque dépense
   const ws = R.apply(saz, 'useResource', { id: 'wild-shape' });
-  assert.equal(ws.sheet.hp.temp, 4);
-  assert.deepEqual(R.parseCommand('wildshape'), { c: 'useResource', args: { id: 'wild-shape', n: 1 } });
+  assert.equal(ws.sheet.hp.temp, 0);
+  assert.ok(ws.msgs.some((m) => m.offer?.args?.id === 'wild-shape'));
+  assert.equal(R.apply(saz, 'feature', { id: 'wild-shape' }).sheet.hp.temp, 4);
+  assert.deepEqual(R.parseCommand('wildshape'), { c: 'feature', args: { id: 'wild-shape' } });
 });

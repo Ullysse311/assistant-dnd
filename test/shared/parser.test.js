@@ -71,9 +71,12 @@ test('états (FR/EN) : ajout, retrait, bascule, personnalisés', () => {
 });
 
 test('ressources de classe (FR/EN), avec la fiche pour choisir le bon Conduit divin', () => {
-  same(['rage', 'Rage', 'utilise rage', 'use rage'], { c: 'useResource', args: { id: 'rage', n: 1 } });
-  same(['second souffle', 'second wind'], { c: 'useResource', args: { id: 'second-wind', n: 1 } });
-  same(['fougue', 'action surge', 'use action surge'], { c: 'useResource', args: { id: 'action-surge', n: 1 } });
+  // 2.0 (R9) : une aptitude nommée seule s'utilise avec son effet (feature) ; « utilise … » ne fait que dépenser
+  same(['rage', 'Rage'], { c: 'feature', args: { id: 'rage' } });
+  same(['utilise rage', 'use rage'], { c: 'useResource', args: { id: 'rage', n: 1 } });
+  same(['second souffle', 'second wind'], { c: 'feature', args: { id: 'second-wind' } });
+  same(['fougue', 'action surge'], { c: 'feature', args: { id: 'action-surge' } });
+  same(['use action surge'], { c: 'useResource', args: { id: 'action-surge', n: 1 } });
   same(['ki 2', 'utilise 2 ki', 'credo 2', 'spend 2 focus'], { c: 'useResource', args: { id: 'focus', n: 2 } });
   assert.deepEqual(p('imposition des mains 5'), { c: 'useResource', args: { id: 'lay-on-hands', n: 5 } });
   assert.deepEqual(p('+1 rage'), { c: 'recoverResource', args: { id: 'rage', n: 1 } });

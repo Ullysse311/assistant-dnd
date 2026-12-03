@@ -7,7 +7,7 @@ export const CAPS = {
   revive: { fr: 'Peut relever un allié à 0 PV à distance (Healing Word)', en: 'Can pick up a downed ally at range (Healing Word)', for: ['*'] },
   darkvision: { fr: 'Voit dans le noir', en: 'Has Darkvision', for: ['*'] },
   frontliner: { fr: 'Se bat au contact : un ennemi à côté de lui = Sneak Attack possible', en: 'Fights in melee: an enemy next to them enables Sneak Attack', for: ['rogue'] },
-  advantage: { fr: 'Donne l’avantage contre une cible (Faerie Fire, Prone, Restrained, Help…)', en: 'Grants advantage against a target (Faerie Fire, Prone, Restrained, Help…)', for: ['rogue', 'fighter', 'barbarian', 'monk', 'paladin', 'ranger'] },
+  advantage: { fr: 'Donne l’avantage contre une cible (Faerie Fire, Prone au corps à corps, Restrained, Help…)', en: 'Grants advantage against a target (Faerie Fire, Prone in melee, Restrained, Help…)', for: ['rogue', 'fighter', 'barbarian', 'monk', 'paladin', 'ranger'] },
   bless: { fr: 'Bless / Guidance : un dé en plus sur tes jets', en: 'Bless / Guidance: an extra die on your rolls', for: ['*'] },
   inspiration: { fr: 'Inspiration bardique : un dé à ajouter à un jet', en: 'Bardic Inspiration: a die to add to a roll', for: ['*'] },
   control: { fr: 'Contrôle (immobiliser, faire tomber, ralentir)', en: 'Control (restrain, knock prone, slow)', for: ['*'] },
@@ -28,7 +28,8 @@ const BY_SUBCLASS = {
   'gloom-stalker': ['darkvision', 'scout'], 'aberrant-sorcery': ['control'], 'oath-of-the-noble-genies': ['frontliner'],
   'life-domain': ['healer'], 'battle-master': ['advantage', 'control'],
 };
-const DARKVISION = ['dwarf', 'elf', 'gnome', 'orc', 'tiefling', 'dragonborn', 'drow', 'half-elf', 'half-orc', 'aasimar', 'goliath'];
+// le Goliath n'a pas Darkvision dans le SRD 5.2.1 (p. 85-86, audit B8)
+const DARKVISION = ['dwarf', 'elf', 'gnome', 'orc', 'tiefling', 'dragonborn', 'drow', 'half-elf', 'half-orc', 'aasimar'];
 const SPELLS = { 'faerie-fire': 'advantage', 'bless': 'bless', 'guidance': 'bless', 'healing-word': 'revive', 'cure-wounds': 'healer', 'hold-person': 'control', 'web': 'control', 'entangle': 'control', 'sleep': 'control', 'detect-magic': 'utility', 'dispel-magic': 'utility', 'command': 'control', 'pass-without-trace': 'scout', 'darkvision': 'darkvision', 'aid': 'healer', 'mass-healing-word': 'revive' };
 
 const slug = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
