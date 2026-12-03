@@ -111,7 +111,8 @@ export function newCharacterWizard(ctx, { onDone, mode } = {}) {
       store.patch(charsKey(ctx), (d) => ({ ...(d || {}), items: [...(d?.items || []).filter((x) => x.id !== c.id), c] }));
       store.invalidate(charsKey(ctx));
       ctx.setCampaignPrefs({ activeCharacter: c.id });
-      toast(t('espace.wiz.created', { name: c.name }), { type: 'ok' });
+      // fiche complète : l'assistant ne choisit ni les compétences de classe ni le don du niveau 4 → on le dit
+      toast(st.mode === 'full' ? `${t('espace.wiz.created', { name: c.name })} ${t('espace.wiz.nextSteps')}` : t('espace.wiz.created', { name: c.name }), { type: 'ok', ms: st.mode === 'full' ? 9000 : undefined });
       s.close(c);
       if (onDone) onDone(c); else go(href({ cid: ctx.cid, view: 'fiche', id: c.id }));
     } catch (e) { st.busy = false; s.redraw(); s.el.querySelector('.form-err').textContent = e.message; }
