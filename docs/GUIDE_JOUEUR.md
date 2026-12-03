@@ -60,7 +60,7 @@ Autour : **Quêtes** (ouvertes, en cours, terminées, abandonnées), **Chronolog
 
 ## 7. Claude
 
-- **Connecteur Claude** (Réglages → Connecteur Claude) : copie l'adresse indiquée dans Claude (claude.ai, appli mobile ou de bureau, Claude Code). Claude peut alors chercher dans la base, lire tes notes, écrire dans ton carnet, appliquer une action à ta fiche, lancer des dés… **jamais plus que tes propres droits**. Tu révoques l'accès quand tu veux. Sur un forfait Team ou Enterprise, un propriétaire de l'organisation doit d'abord ajouter le connecteur.
+- **Connecteur Claude** (Réglages → Connecteur Claude) : copie l'adresse indiquée dans Claude (claude.ai, appli mobile ou de bureau, Claude Code). Claude peut alors chercher dans la base, lire tes notes, écrire dans ton carnet, appliquer une action à ta fiche, lancer des dés… **jamais plus que tes propres droits**. En soirée, demande-lui par exemple « jet de Discrétion avec avantage » (il prend le bonus sur ta fiche, avec la Chance halfeline), « à qui le tour ? » (il lit le combat en cours) ou « ajoute au fil : 12 po et une botte gauche » (il te demande avant de publier). Le modèle **Fin de séance** reprend la soirée avec toi et ne touche ta fiche qu'après ton accord. Tu révoques l'accès quand tu veux. Sur un forfait Team ou Enterprise, un propriétaire de l'organisation doit d'abord ajouter le connecteur.
 - **Claude dans l'appli** (onglet Claude) : question libre, conseil de tour, règle, **Mémoire** (une question sur toute la base, avec les sources citées), mise au propre d'une dictée. Il faut une clé Anthropic (la tienne dans Réglages → IA, ou celle de la campagne). Par défaut, Claude ne te propose pas de répliques de jeu de rôle (réglable).
 
 ## 8. Réglages utiles

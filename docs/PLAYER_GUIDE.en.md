@@ -60,7 +60,7 @@ Around it: **Quests** (open, active, done, abandoned), the session **Timeline** 
 
 ## 7. Claude
 
-- **Claude connector** (Settings → Claude connector): add the address shown there to Claude (claude.ai, mobile or desktop app, Claude Code). Claude can then search the wiki, read your notes, write in your notebook, apply an action to your sheet, roll dice… **never more than your own rights**. You can revoke access at any time. On a Team or Enterprise plan, an organisation owner must add the connector first.
+- **Claude connector** (Settings → Claude connector): add the address shown there to Claude (claude.ai, mobile or desktop app, Claude Code). Claude can then search the wiki, read your notes, write in your notebook, apply an action to your sheet, roll dice… **never more than your own rights**. During a game night, ask for instance "Stealth check with advantage" (it takes the bonus from your sheet, with Halfling Luck), "whose turn is it?" (it reads the combat in progress) or "add to the feed: 12 gp and a left boot" (it asks before posting). The **End of session** prompt goes over the evening with you and only changes your sheet once you agree. You can revoke access at any time. On a Team or Enterprise plan, an organisation owner must add the connector first.
 - **Claude in the app** (Claude tab): free questions, turn advice, rules, **Memory** (a question about the whole wiki, with sources) and tidying up a dictated note. It needs an Anthropic key (yours in Settings → AI, or the campaign's). By default Claude does not suggest roleplay lines (you can change that).
 
 ## 8. Useful settings
