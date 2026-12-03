@@ -47,7 +47,9 @@ test('moine orc niveau 5 : attaques, Focus, Deflect, Stunning Strike, traits d�
   const atk = d.attacks[0];
   const p = byId(ph, 's-atk-spear');
   assert.ok(p.en.includes(`d20 +${atk.hit}`) && p.en.includes(atk.dmg) && p.en.includes('Piercing'), p.en);
-  assert.ok(byId(ph, 's-crit-spear').en.includes('2d6'), 'critique : dés doublés');
+  // critique : dés doublés (avec le moteur 2.0, la lance du moine utilise le dé d'arts martiaux, d8 au niveau 5 : SRD p. 49)
+  const critDice = String(atk.dmg).replace(/(\d*)d(\d+)/, (x, n, f) => `${(Number(n) || 1) * 2}d${f}`);
+  assert.ok(byId(ph, 's-crit-spear').en.includes(critDice), `critique : dés doublés (${critDice})`);
   assert.match(byId(ph, 's-extra').en, /attack twice/);
   // moine 5 : dé d'arts martiaux d8, DD 8 + Sag + maîtrise = 12, Deflect 1d10 + Dex + niveau = 1d10 +9, Slow Fall 25
   assert.match(byId(ph, 'k-ma').en, /1d8/);
