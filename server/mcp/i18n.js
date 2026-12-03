@@ -190,6 +190,7 @@ export const TITLES = {
   session_recap_context: { fr: 'Matière pour un résumé de séance', en: 'Material for a session recap' },
   session_recap: { fr: 'Résumé de séance', en: 'Session recap' },
   prepare_turn: { fr: 'Préparer mon tour', en: 'Prepare my turn' },
+  end_of_session: { fr: 'Fin de séance', en: 'End of session' },
 };
 
 // ---------------------------------------------------------------- erreurs des services en anglais

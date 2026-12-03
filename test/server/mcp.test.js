@@ -72,7 +72,7 @@ test('liste des outils : noms, titres et annotations', async () => {
   assert.equal(tools.find((t) => t.name === 'whoami').title, 'Qui suis-je ?', 'titres dans la langue de l’utilisateur (fr)');
   assert.match(M.julien.getInstructions(), /language is French/);
   const { prompts } = await M.julien.listPrompts();
-  assert.deepEqual(prompts.map((p) => p.name).sort(), ['prepare_turn', 'session_recap']);
+  assert.deepEqual(prompts.map((p) => p.name).sort(), ['end_of_session', 'prepare_turn', 'session_recap']);
 });
 
 test('whoami et list_campaigns : seulement ses campagnes et ses personnages', async () => {
@@ -521,4 +521,18 @@ test('MCP QA : termes dans la langue du compte, combat en cours, fil de séance,
   assert.match(textOf(await okCall('julien', 'get_entry', { id: cuId })), /Partagée avec: .*\(remy\)/);
   // SRD : « Fireball (Boule de feu) »
   assert.match(textOf(await okCall('julien', 'srd_lookup', { q: 'fireball', kind: 'sort' })), /Fireball \(Boule de feu\)/);
+});
+
+test('capacités : pas de listChanged annoncé par un serveur sans état', () => {
+  const caps = M.julien.getServerCapabilities();
+  assert.equal(caps.tools.listChanged, false);
+  assert.equal(caps.prompts.listChanged, false);
+});
+
+test('prompt end_of_session : FR et rien n’est publié sans accord', async () => {
+  const p = await M.julien.getPrompt({ name: 'end_of_session', arguments: { character_id: data.char.id } });
+  const txt = p.messages[0].content.text;
+  assert.match(txt, /La séance vient de se terminer/);
+  assert.match(txt, new RegExp(data.char.id));
+  assert.match(txt, /Ne publie jamais rien/);
 });

@@ -671,6 +671,13 @@ export function buildServer(ctx, user) {
       '4. Suggest 2 or 3 concrete options (action, bonus action, movement, reaction) with the relevant rules (srd_lookup / srd_get) and the rolls to make.',
       '5. Do not apply any action to my sheet (character_action) and do not roll any dice without asking me.',
     ],
+    end: ({ character_id, campaign }) => [
+      'The game session just ended: help me update the Grimoire.',
+      `1. Read my character with get_character${character_id ? ` (character_id="${character_id}")` : ' (find it first with whoami)'}${campaign ? `, campaign="${campaign}"` : ''}, then session_recap_context for what is already recorded.`,
+      '2. Ask me in ONE short list: who was there, what happened, fights, loot and money, NPCs, places, clues, my remaining hit points and consumables.',
+      '3. Show me the exact list of changes to my sheet (character_action: damage, heal, money, items, conditions, rests…) and apply them only after my yes.',
+      '4. Draft a short recap in English for the group and a private note with the clues and open questions; save them with create_entry as private and let me decide what to publish. Never post anything to the group or to Slack yourself.',
+    ],
   } : {
     recap: ({ session_id, campaign, style }) => [
       'Rédige le résumé de notre dernière séance de jeu à partir du Grimoire de la Guilde.',
@@ -686,6 +693,13 @@ export function buildServer(ctx, user) {
       situation ? `3. Situation actuelle : ${situation}` : '3. Demande-moi la situation si elle n’est pas claire.',
       '4. Propose 2 ou 3 options concrètes (action, action bonus, déplacement, réaction) avec les règles utiles (srd_lookup / srd_get) et les jets à faire.',
       '5. N’applique aucune action à ma fiche (character_action) et ne lance aucun dé sans me le demander.',
+    ],
+    end: ({ character_id, campaign }) => [
+      'La séance vient de se terminer : aide-moi à mettre le Grimoire à jour.',
+      `1. Lis mon personnage avec get_character${character_id ? ` (character_id="${character_id}")` : ' (trouve-le d’abord avec whoami)'}${campaign ? `, campaign="${campaign}"` : ''}, puis session_recap_context pour ce qui est déjà noté.`,
+      '2. Pose-moi en UNE seule liste courte : présents, ce qui s’est passé, combats, butin et argent, PNJ, lieux, indices, mes PV et consommables restants.',
+      '3. Montre-moi la liste exacte des changements de ma fiche (character_action : dégâts, soins, argent, objets, états, repos…) et ne les applique qu’après mon accord.',
+      '4. Rédige un court résumé en anglais pour le groupe et une note privée avec les indices et les questions en suspens ; enregistre-les avec create_entry en privé et laisse-moi décider de ce que je publie. Ne publie jamais rien au groupe ni sur Slack toi-même.',
     ],
   };
 
@@ -709,5 +723,16 @@ export function buildServer(ctx, user) {
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.turn(a).join('\n') } }] }));
 
+  server.registerPrompt('end_of_session', {
+    title: TITLES.end_of_session[lang],
+    description: 'After a game session: collect what happened, update your character sheet with your agreement, and draft a recap and private notes.',
+    argsSchema: {
+      character_id: z.string().optional().describe('Your character id (optional: your first character)'),
+      campaign: z.string().optional().describe('Campaign id or name (optional)'),
+    },
+  }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.end(a).join('\n') } }] }));
+
+  // serveur sans état : il ne peut jamais notifier un changement de liste, donc il ne l'annonce pas
+  server.server.registerCapabilities({ tools: { listChanged: false }, prompts: { listChanged: false } });
   return server;
 }
