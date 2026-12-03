@@ -72,6 +72,22 @@ export function invalidate(prefix, { exact = false } = {}) {
     }
   }
 }
+/**
+ * Entrée modifiée (temps réel) : les listes filtrées sur d'autres types ne bougent pas (une ligne du fil de la
+ * soirée ne recharge plus les quêtes, le butin, les PNJ… de tout l'écran) ; fiches détaillées toujours rechargées.
+ */
+function invalidateEntries(base, type) {
+  const p = `${base}/entries`;
+  for (const [k, e] of cache) {
+    if (!(k === p || k.startsWith(p + '?') || k.startsWith(p + '/'))) continue;
+    if (type && k.startsWith(p + '?')) {
+      const types = (new URLSearchParams(k.slice(p.length + 1)).get('type') || '').split(',').map((x) => x.trim()).filter(Boolean);
+      if (types.length && !types.includes(type)) continue;
+    }
+    cache.set(k, { ...e, stale: true, inval: ++seq });
+    emit(k);
+  }
+}
 /** Oublie tout (déconnexion). */
 export function clear() { cache.clear(); emit('*'); }
 /** Abonnement à tout changement : fn(key). */
@@ -86,7 +102,7 @@ export function track(fn) {
 export function onEvent(evt) {
   const base = `/api/campaigns/${evt.cid}`;
   switch (evt.kind) {
-    case 'entry': invalidate(`${base}/entries`); invalidate(`${base}/search`); invalidate(`${base}/activity`); break;
+    case 'entry': invalidateEntries(base, evt.type); invalidate(`${base}/search`); invalidate(`${base}/activity`); break;
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés
     case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); break;
     case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); break;

@@ -180,11 +180,11 @@ offsite_json=null
 if ((OFFSITE)) && [[ -n $REMOTE ]]; then
   if ((offsite_failed)); then offsite_json=false; else offsite_json=true; fi
 fi
-marker="$DATA/backups/last-backup.json"
-if ! { printf '{"date":"%s","type":"%s","archive":"%s","bytes":%s,"offsite":%s}\n' \
-  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TYPE" "$archive" "$(stat -c %s "$archive")" "$offsite_json" >"$marker.tmp" &&
-  chmod 644 "$marker.tmp" && mv -f -- "$marker.tmp" "$marker"; }; then
-  warn "Impossible d'écrire le repère $marker (sans gravité)."
+# écrit par l'application elle-même (run_app_node), jamais par root dans un dossier qui lui appartient
+mark=$(printf '{"date":"%s","type":"%s","archive":"%s","bytes":%s,"offsite":%s}' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TYPE" "$archive" "$(stat -c %s "$archive")" "$offsite_json")
+if ! run_app_node scripts/backup.mjs --mark "$mark" >/dev/null; then
+  warn "Impossible d'écrire le repère de la dernière sauvegarde (sans gravité)."
 fi
 
 if ((offsite_failed)); then

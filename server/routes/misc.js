@@ -52,7 +52,7 @@ export default function (router, ctx) {
 const DOCS = { connecteur: { fr: 'CONNECTEUR_CLAUDE.md', en: 'CONNECTOR_CLAUDE.en.md' }, joueur: { fr: 'GUIDE_JOUEUR.md', en: 'PLAYER_GUIDE.en.md' }, deploiement: { fr: 'GUIDE_DEPLOIEMENT.md', en: 'DEPLOYMENT_GUIDE.en.md' } };
 export function docsRoutes(router, ctx) {
   router.get('/docs/:name', ctx.mw.user, async (req, res) => {
-    const d = DOCS[req.params.name];
+    const d = Object.hasOwn(DOCS, req.params.name) ? DOCS[req.params.name] : null;
     if (!d) throw notFound('Guide introuvable.');
     const lang = req.query.lang === 'en' || (req.query.lang !== 'fr' && req.user.lang === 'en') ? 'en' : 'fr';
     const fsm = await import('node:fs');

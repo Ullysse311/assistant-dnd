@@ -90,9 +90,47 @@ export function autoLink(ctx, actor, body, { selfId = null, groupOnly = false } 
     return res;
   };
   // on ne touche ni au code en ligne, ni aux liens déjà posés, ni aux liens Markdown [texte](url)
-  const parts = text.split(/(`[^`\n]*`|\[\[entry:[^\]\n]*\]\]|\[[^\]\n]*\]\([^)\n]*\))/g);
+  const parts = protectedSplit(text);
   const out = parts.map((seg, k) => (k % 2 ? seg : linkSeg(seg))).join('');
   return out.length > MAX_BODY ? text : out;
+}
+
+/**
+ * Découpe en [texte, protégé, texte, protégé…] : `code`, [[entry:…]] et [texte](url), sur une seule ligne.
+ * Balayage LINÉAIRE (index précalculés du prochain caractère utile) : un corps fait de milliers de « [ » ou de
+ * « ` » ne coûte pas plus qu'un autre (une expression régulière à alternatives y passait des secondes).
+ */
+function protectedSplit(text) {
+  const n = text.length;
+  const nextOf = (ch) => {
+    const a = new Int32Array(n + 1); a[n] = n;
+    for (let k = n - 1; k >= 0; k--) a[k] = text[k] === ch ? k : a[k + 1];
+    return a;
+  };
+  const nl = nextOf('\n'), bt = nextOf('`'), br = nextOf(']'), pa = nextOf(')');
+  const parts = [];
+  let last = 0, i = 0;
+  const cut = (start, end) => { parts.push(text.slice(last, start), text.slice(start, end)); last = end; i = end; };
+  while (i < n) {
+    const c = text[i];
+    if (c === '`') {
+      const j = bt[i + 1];
+      if (j < n && j < nl[i + 1]) { cut(i, j + 1); continue; }
+    } else if (c === '[') {
+      const j = br[i + 1];
+      if (j < n && j < nl[i + 1]) {
+        if (text.startsWith('[[entry:', i)) {
+          if (text[j + 1] === ']') { cut(i, j + 2); continue; }
+        } else if (text[j + 1] === '(') {
+          const k = pa[j + 2];
+          if (k < n && k < nl[j + 2]) { cut(i, k + 1); continue; }
+        }
+      }
+    }
+    i++;
+  }
+  parts.push(text.slice(last));
+  return parts;
 }
 
 /** Représentation publique d'une ligne d'entrée. */
@@ -225,6 +263,7 @@ function normalizeInput(ctx, actor, input, { creating, selfId = null }) {
 export function create(ctx, actor, input) {
   assertCanCreate(actor);
   const v = normalizeInput(ctx, actor, input, { creating: true });
+  guardCreate(actor, v.type, v.data || {});
   const t = now();
   const id = newId();
   const visibility = v.visibility || 'private';
@@ -310,6 +349,21 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
  * sur la page d'un autre, chacun ne modifie que SA réponse (disponibilités) ou SON inscription (expédition) ;
  * une dette ne se solde que par l'un des deux joueurs concernés.
  */
+/**
+ * À la création, les mêmes décisions réservées au MJ qu'à la modification : un joueur ne crée pas une expédition
+ * déjà « prévue » ou validée (ni avec d'autres inscrits que lui), ni une rumeur ou théorie déjà tranchée.
+ */
+function guardCreate(actor, type, data) {
+  if (actor.isGm) return;
+  const gmOnly = () => { throw forbidden('Seul le MJ peut trancher.'); };
+  if (type === 'expedition') {
+    if (data.gmApproved) gmOnly();
+    if (data.status !== undefined && data.status !== null && !['proposed', 'cancelled'].includes(data.status)) gmOnly();
+    if ((Array.isArray(data.signups) ? data.signups : []).some((x) => x && x.userId !== actor.userId)) throw forbidden('Tu ne peux inscrire que toi-même.');
+  }
+  if ((type === 'rumor' || type === 'theory') && data.status !== undefined && data.status !== null && data.status !== 'open') gmOnly();
+}
+
 function guardData(actor, row, before, after) {
   const uid = actor.userId;
   const isOwner = row.owner_id === uid;

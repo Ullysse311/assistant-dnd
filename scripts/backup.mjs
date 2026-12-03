@@ -74,6 +74,7 @@ async function main() {
     options: {
       dest: { type: 'string' },
       verify: { type: 'string' },
+      mark: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
     strict: true,
@@ -82,6 +83,7 @@ async function main() {
     process.stdout.write(`Utilisation :
   node scripts/backup.mjs [--dest <dossier>]   sauvegarde la base (par défaut dans DATA_DIR/backups)
   node scripts/backup.mjs --verify <fichier>   vérifie l'intégrité d'une copie
+  node scripts/backup.mjs --mark '<json>'      note la dernière sauvegarde (DATA_DIR/backups/last-backup.json)
 `);
     return;
   }
@@ -91,6 +93,25 @@ async function main() {
     out.ok = out.integrity === 'ok';
     process.stdout.write(JSON.stringify(out) + '\n');
     if (!out.ok) { process.stderr.write(`Base corrompue : ${out.integrity}\n`); process.exitCode = 1; }
+    return;
+  }
+  if (values.mark !== undefined) {
+    // repère de la dernière sauvegarde, écrit par l'application elle-même (jamais par root dans son dossier)
+    const config = loadConfig();
+    let m;
+    try { m = JSON.parse(values.mark); } catch { throw new Error('Repère illisible (JSON attendu).'); }
+    const safe = {
+      date: typeof m.date === 'string' && !Number.isNaN(Date.parse(m.date)) ? m.date : new Date().toISOString(),
+      type: ['quotidienne', 'hebdomadaire', 'manuelle'].includes(m.type) ? m.type : null,
+      archive: typeof m.archive === 'string' ? m.archive.slice(0, 500) : null,
+      bytes: Number.isFinite(Number(m.bytes)) ? Number(m.bytes) : null,
+      offsite: m.offsite === true || m.offsite === false ? m.offsite : null,
+    };
+    const file = path.join(config.backupsDir, 'last-backup.json');
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(safe) + '\n', { mode: 0o644, flag: 'wx' });
+    fs.renameSync(tmp, file);
+    process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
     return;
   }
   const config = loadConfig();

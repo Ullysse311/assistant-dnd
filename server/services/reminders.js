@@ -3,6 +3,7 @@
 // server/index.js ; chaque rappel n'est envoyé qu'une fois par personne et par horaire (table reminders_sent).
 import { parseJson } from '../db/index.js';
 import { notifyUser } from './notifications.js';
+import { canReadEntry } from '../lib/perms.js';
 
 export const DAY_BEFORE_H = 24;
 export const SOON_H = 2;
@@ -69,11 +70,11 @@ export function runReminders(ctx, now = Date.now()) {
   const today = new Date(now);
   const lo = new Date(today.getTime() - 2 * 24 * HOUR).toISOString().slice(0, 10);
   const hi = new Date(today.getTime() + 3 * 24 * HOUR).toISOString().slice(0, 10);
-  const rows = ctx.db.prepare(`SELECT e.id, e.campaign_id, e.owner_id, e.title, e.data, c.settings FROM entries e JOIN campaigns c ON c.id = e.campaign_id
+  const rows = ctx.db.prepare(`SELECT e.id, e.campaign_id, e.owner_id, e.title, e.data, e.visibility, e.deleted_at, c.settings FROM entries e JOIN campaigns c ON c.id = e.campaign_id
     WHERE e.type = 'expedition' AND e.deleted_at IS NULL AND json_extract(e.data, '$.status') = 'scheduled'
       AND json_extract(e.data, '$.date') BETWEEN ? AND ?`).all(lo, hi);
   if (!rows.length) return 0;
-  const isMember = ctx.db.prepare('SELECT 1 FROM memberships WHERE campaign_id = ? AND user_id = ?');
+  const roleOf = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?');
   const gmsOf = ctx.db.prepare("SELECT user_id FROM memberships WHERE campaign_id = ? AND role = 'gm'");
   const sent = ctx.db.prepare('SELECT 1 FROM reminders_sent WHERE entry_id = ? AND user_id = ? AND kind = ? AND slot = ?');
   const mark = ctx.db.prepare('INSERT OR IGNORE INTO reminders_sent (entry_id, user_id, kind, slot, sent_at) VALUES (?, ?, ?, ?, ?)');
@@ -86,7 +87,10 @@ export function runReminders(ctx, now = Date.now()) {
     // les inscrits, l'organisateur et le ou les MJ (qui mènent l'expédition)
     const people = new Set([r.owner_id, ...(Array.isArray(data.signups) ? data.signups.map((s) => s?.userId) : []), ...gmsOf.all(r.campaign_id).map((g) => g.user_id)].filter(Boolean));
     for (const uid of people) {
-      if (!isMember.get(r.campaign_id, uid)) continue;
+      // seulement aux membres qui peuvent LIRE l'expédition (une expédition privée ne prévient personne d'autre)
+      const m = roleOf.get(r.campaign_id, uid);
+      if (!m || m.role === 'guest') continue;
+      if (!canReadEntry(ctx, { userId: uid, campaignId: r.campaign_id, isGm: m.role === 'gm', role: m.role }, r)) continue;
       for (const d of due) {
         if (sent.get(r.id, uid, d.kind, d.slot)) continue;
         mark.run(r.id, uid, d.kind, d.slot, new Date(now).toISOString());

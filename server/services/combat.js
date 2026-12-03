@@ -254,7 +254,12 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
     default: throw bad(`Action inconnue : ${action}.`);
   }
   const t = now();
-  if (entry) s.log.push({ t, code: entry.code, p: entry.p, by: actor.userId, ...(entry.secret ? { secret: true } : {}) });
+  // une ligne secrète n'est lisible que du MJ et de son auteur : quand un joueur passe le tour à un combattant caché,
+  // il n'en est pas l'« auteur » (sinon il lirait le nom du monstre caché)
+  if (entry) {
+    const by = entry.secret && entry.code === 'turn' && !actor.isGm ? null : actor.userId;
+    s.log.push({ t, code: entry.code, p: entry.p, by, ...(entry.secret ? { secret: true } : {}) });
+  }
   if (s.log.length > 200) s.log = s.log.slice(-200);
   const status = action === 'end' ? 'ended' : action === 'reopen' ? 'active' : row.status;
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);

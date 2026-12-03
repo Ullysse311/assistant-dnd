@@ -109,6 +109,11 @@ function resolveView(r) {
   return views.get(r.name) || views.get('notfound');
 }
 
+/** Brouillons d'une personne (data-draft, core/actions.js) : effacés à la déconnexion et à l'expiration de session. */
+function clearDraftsOf(userId) {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith(`gdg.draft:${userId}:`)) localStorage.removeItem(k); } catch (e) { /* stockage indisponible */ }
+}
+
 let offlineStart = false; // démarrage sans réseau : écran d'attente au lieu de la connexion (la session reste valable)
 
 function offlineHtml() {
@@ -222,6 +227,7 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
 
   api.onUnauthorized(() => {
     if (!getMe()) return;
+    clearDraftsOf(getMe().id); // session expirée : pas de saisie en clair laissée sur un appareil partagé
     setMe(null); store.clear(); api.events.disconnect();
     const r = currentRoute();
     if (r.name !== 'login' && r.name !== 'invite') go(`#/login?next=${encodeURIComponent(r.hash)}`, { replace: true });
@@ -301,8 +307,7 @@ export async function signOut() {
     if (!(await confirm(t('sync.logoutPending', { n: pending }), { danger: true, ok: t('auth.logout') }))) return;
   }
   if (me) api.queue.clearFor(me.id);
-  // brouillons de cette personne (appareil partagé)
-  if (me) { try { for (const k of Object.keys(localStorage)) if (k.startsWith(`gdg.draft:${me.id}:`)) localStorage.removeItem(k); } catch (e) { /* */ } }
+  if (me) clearDraftsOf(me.id);
   try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
   setMe(null); store.clear(); api.events.disconnect();
   go('#/login', { replace: true });
