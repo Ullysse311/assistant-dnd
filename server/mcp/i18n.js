@@ -67,6 +67,8 @@ const FR = {
   ownCharactersOnly: 'Tu ne peux lancer les dés que pour tes propres personnages.',
   // SRD
   srdH2: (q) => `# SRD 5.2.1 : ${q}`, noMatch: 'Aucun résultat.', srdMissing: 'Les données de référence SRD ne sont pas installées sur ce serveur.', srdNotFound: 'Fiche SRD introuvable.',
+  srdStatsNever: 'Statistiques cachées : le MJ a choisi de ne jamais montrer aux joueurs les statistiques des monstres du SRD. Respecte ce choix : ne les donne pas de mémoire.',
+  srdStatsHidden: 'Statistiques cachées : le MJ ne les a pas encore révélées (fiche de créature publiée par le MJ, ou « Montrer les statistiques aux joueurs »). Respecte ce choix : ne les donne pas de mémoire.',
   // activité et résumé
   activityH: (n) => `# Activité récente (${n})`, nothingYet: 'Rien pour l’instant.', characterL: 'personnage',
   recapH: (c) => `# Matière pour un résumé de séance — ${c}`,
@@ -136,6 +138,8 @@ const EN = {
   undone: (l) => `Undone: ${l || 'last change'}.`,
   ownCharactersOnly: 'You can only roll for your own characters.',
   srdH2: (q) => `# SRD 5.2.1: ${q}`, noMatch: 'No match.', srdMissing: 'The SRD reference data is not installed on this server.', srdNotFound: 'SRD entry not found.',
+  srdStatsNever: 'Statistics hidden: the GM chose never to show SRD monster statistics to the players. Respect that choice: do not give them from memory.',
+  srdStatsHidden: 'Statistics hidden: the GM has not revealed them yet (a creature entry published by the GM, or "Show the stats to the players"). Respect that choice: do not give them from memory.',
   activityH: (n) => `# Recent activity (${n})`, nothingYet: 'Nothing yet.', characterL: 'character',
   recapH: (c) => `# Session recap material — ${c}`,
   sessionLine: (s, d) => `Session: **${s.title}** (\`${s.id}\`), created ${d}.`,

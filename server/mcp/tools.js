@@ -22,6 +22,8 @@ await characters.loadRules().catch(() => null);
 import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN, srdKindOf, SRD_KIND_ALIASES, SRD_KIND_INPUTS } from './i18n.js';
 import { DESC } from './descriptions.js';
 import { computed } from '../services/sheetsummary.js';
+import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, explainParts } from './v2.js';
+import { TITLES_V2 } from './v2-text.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -72,11 +74,15 @@ function derivedText(sheet, lang, T) {
   const C = en ? ': ' : ' : ';
   const other = Object.entries(c.speeds || {}).filter(([k]) => k !== 'walk').map(([k, v]) => `${k} ${v} ft`);
   const detail = c.speedDetail || c.breakdown?.speed;
-  out.push(`- ${T ? T('Speed', 'Vitesse') : 'Speed'} ${c.speed ?? '?'} ft${other.length ? ` (${other.join(', ')})` : ''}${detail ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
+  // détail du calcul (chantier B1) : « 30 (Orc) + 10 (Déplacement sans armure) = 40 ft »
+  const detailTxt = Array.isArray(detail) ? explainParts(detail, lang, 'ft') : typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : '';
+  out.push(`- ${T ? T('Speed', 'Vitesse') : 'Speed'} ${c.speed ?? '?'} ft${other.length ? ` (${other.join(', ')})` : ''}${detailTxt ? ` — ${detailTxt}` : ''}`);
   if (c.spellSaveDc != null) out.push(`- ${en ? 'Spell save DC' : 'DD des sorts'} ${c.spellSaveDc} · ${en ? 'Spell attack' : 'Attaque des sorts'} ${sgn(c.spellAttack)}`);
   if (c.spellSlots?.length) out.push(`- ${en ? 'Spell slots' : 'Emplacements de sorts'}${C}${c.spellSlots.map((x) => `${x.level}: ${x.available}/${x.max}`).join(', ')}`);
   if (c.resources?.length) out.push(`- ${en ? 'Resources left' : 'Ressources restantes'}${C}${c.resources.map((r) => `${T ? T(r.name, r.nameFr) : r.name} ${r.left}/${r.max}`).join(', ')}`);
   if (c.bonuses?.length) out.push(`- ${en ? 'Bonuses' : 'Bonus'}${C}${c.bonuses.map((b) => `${b.target} ${sgn(b.value)}${b.label ? ` (${b.label}${b.source === 'gm' ? (en ? ', GM' : ', MJ') : ''})` : b.source === 'gm' ? (en ? ' (GM)' : ' (MJ)') : ''}`).join(', ')}`);
+  // 2.0 : XP (seuils du SRD ; la montée de niveau n'est jamais imposée)
+  if (d.xp && (d.xp.total || d.xp.log)) out.push(`- XP ${d.xp.total}${d.xp.next != null ? ` / ${d.xp.next}` : ''}${d.xp.levelUpAvailable ? (en ? ' · level up available' : ' · montée de niveau disponible') : ''}`);
   return out.join('\n');
 }
 
@@ -210,9 +216,19 @@ export function buildServer(ctx, user) {
     return ids;
   }
 
+  /** Règle des statistiques SRD des monstres pour l'utilisateur (réglage settings.srdStats de la campagne, chantier E). */
+  function srdRuleIn(campaign) {
+    let actor = null;
+    try { actor = actorIn(campaign); } catch (e) { if (campaign) throw e; }
+    const settings = actor ? myCampaigns().find((c) => c.id === actor.campaignId)?.settings || {} : {};
+    return srdStatsRule(ctx, actor, settings);
+  }
+  /** Ligne de recherche SRD : un monstre dont les statistiques sont cachées perd son facteur de puissance. */
+  const srdShown = (h, rule) => (h.kind === 'monstre' && !rule.canSee(h.id) ? hideMonsterSub(h) : h);
+
   // --- enregistrement avec gestion d'erreur homogène (erreurs des services traduites pour l'anglais) ---
   function tool(name, { description, input = {}, hints }, fn) {
-    const title = TITLES[name][lang];
+    const title = (TITLES[name] || TITLES_V2[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       try { return await fn(args || {}); } catch (e) {
         if (e instanceof AppError) {
@@ -278,7 +294,8 @@ export function buildServer(ctx, user) {
   async ({ q, types, include_srd, limit, campaign }) => {
     const actor = actorIn(campaign);
     const r = searchSvc.search(ctx, actor, q, { limit, types: types?.length ? types.join(',') : undefined });
-    const srdHits = include_srd && srd.available(ctx) ? srd.search(ctx, q, { limit: 8 }) : [];
+    const rule = srdRuleIn(campaign);
+    const srdHits = include_srd && srd.available(ctx) ? srd.search(ctx, q, { limit: 8 }).map((h) => srdShown(h, rule)) : [];
     const lines = [t.searchH(q), '', `## ${t.entriesH(r.entries.length)}`, ...(r.entries.length ? r.entries.map(F.entryLine) : [t.noEntryMatch])];
     if (r.characters.length) lines.push('', `## ${t.charactersH}`, ...r.characters.map(F.charLine));
     if (srdHits.length) lines.push('', `## ${t.srdH}`, ...srdHits.map((h) => srdHitLine(h, lang)));
@@ -460,8 +477,8 @@ export function buildServer(ctx, user) {
     const actor = actorForCharacter(character_id, campaign);
     // la langue du moteur sera propagée par le service (apply(sheet, action, args, { lang }))
     const r = await characters.applyAction(ctx, actor, character_id, action, args || {});
-    const msg = (m) => (typeof m === 'string' ? m : m?.m ? `${m.t && m.t !== 'info' ? `[${m.t}] ` : ''}${m.m}` : JSON.stringify(m));
-    const lines = [`**${r.q || action}**${r.d ? ` — ${r.d}` : ''}`, ...(r.msgs || []).map((m) => `- ${msg(m)}`)];
+    // 2.0 : les propositions du moteur (msgs[].offer) sont rendues comme telles, jamais appliquées (voir v2.js)
+    const lines = [actionText(r, { lang, action, characterId: character_id })];
     // arguments que le moteur ignore (ex. damage {type:"piercing"}) : on le dit au lieu de les perdre en silence
     const def = actionList(characters.rulesSync()).find((x) => x.name === action);
     if (def && typeof def.args === 'string') {
@@ -470,7 +487,7 @@ export function buildServer(ctx, user) {
       if (ignored.length) lines.push(`- ${t.ignoredArgs(ignored.join(', '), def.args || '—')}`);
     }
     lines.push('', F.charLine(r.character));
-    return ok(lines.join('\n'), { result: { q: r.q, d: r.d, msgs: r.msgs }, character: slimChar(r.character) });
+    return ok(lines.join('\n'), { result: { q: r.q, d: r.d, msgs: r.msgs, offers: offersOf(r.msgs) }, character: slimChar(r.character) });
   });
 
   tool('undo_character', { hints: EDIT,
@@ -598,22 +615,32 @@ export function buildServer(ctx, user) {
   // ============================================================ référence SRD
   tool('srd_lookup', { hints: RO,
     description: D.srd_lookup(srdKindsHelp),
-    input: { q: z.string().min(1).max(100), kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)).optional(), limit: z.number().int().min(1).max(50).default(10) } },
-  async ({ q, kind, limit }) => {
+    input: { q: z.string().min(1).max(100), kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)).optional(), limit: z.number().int().min(1).max(50).default(10), campaign: campaignArg } },
+  async ({ q, kind, limit, campaign }) => {
     if (!srd.available(ctx)) return fail(t.srdMissing);
-    const items = srd.search(ctx, q, { kind: srdKindOf(kind), limit });
+    const rule = srdRuleIn(campaign);
+    const items = srd.search(ctx, q, { kind: srdKindOf(kind), limit }).map((h) => srdShown(h, rule));
     const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${srd.ATTRIBUTION}_`].join('\n');
     return ok(text, { items, attribution: srd.ATTRIBUTION });
   });
 
   tool('srd_get', { hints: RO,
     description: D.srd_get,
-    input: { kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)), id: z.string().min(1).max(120) } },
-  async ({ kind: kindIn, id }) => {
+    input: { kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)), id: z.string().min(1).max(120), campaign: campaignArg } },
+  async ({ kind: kindIn, id, campaign }) => {
     if (!srd.available(ctx)) return fail(t.srdMissing);
     const kind = srdKindOf(kindIn);
     const rec = srd.get(ctx, kind, id);
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);
+    // 2.0 : statistiques des monstres selon le réglage du MJ (settings.srdStats), comme dans l'appli
+    if (kind === 'monstre') {
+      const rule = srdRuleIn(campaign);
+      if (!rule.canSee(rec.id)) {
+        const name = lang === 'en' ? rec.n : rec.fr && rec.fr !== rec.n ? `${rec.n} (${rec.fr})` : rec.n;
+        const why = rule.mode === 'never' ? t.srdStatsNever : t.srdStatsHidden;
+        return ok(`# ${name}\n${[rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}\n\n${srd.ATTRIBUTION}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, attribution: srd.ATTRIBUTION });
+      }
+    }
     return ok(`${srdText(kind, rec, lang)}\n\n${srd.ATTRIBUTION}`, { kind, id, item: rec, attribution: srd.ATTRIBUTION });
   });
 
@@ -683,6 +710,9 @@ export function buildServer(ctx, user) {
     const slim = items.map((e) => ({ id: e.id, type: e.type, title: e.title, visibility: e.visibility, ownerName: e.ownerName, updatedAt: e.updatedAt }));
     return ok(out.join('\n'), { campaignId: actor.campaignId, since: sinceIso, sessionId: session?.id || null, entries: slim, activityCount: activity.length, rollCount: rolls.length });
   });
+
+  // ============================================================ 2.0 (chantier J) : sorts, objets, bonus, réserves, aptitudes, XP, registres, cartes
+  registerV2({ ctx, server, lang, t, T, F, D, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, when, slimChar, TITLES_ALL: { ...TITLES, ...TITLES_V2 } });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

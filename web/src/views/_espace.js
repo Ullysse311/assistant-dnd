@@ -716,6 +716,8 @@ export async function runCommand(ctx, text) {
       toast(t('espace.cmd.noAi'), { type: 'warn' });
       return true;
     case 'unknown': {
+      // R23 (chantier J, _commande-ia.js) : avec l'IA dans l'appli, Claude propose une commande, appliquée après confirmation
+      if (hooks.unknownCommand && await hooks.unknownCommand(ctx, raw, c)) return false;
       toast(t('espace.cmd.unknown', { text: raw }), { type: 'warn', action: { label: t('espace.cmd.asNote'), run: () => quickNote(app.ctx(), raw) } });
       return false;
     }
