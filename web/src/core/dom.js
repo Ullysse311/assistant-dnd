@@ -121,16 +121,22 @@ export function toast(msg, o = {}) {
 // ------------------------------------------------------------ feuilles modales
 const stack = [];
 // bouton « retour » (geste Android, retour du navigateur) : il ferme la feuille du dessus au lieu de changer la page
-// derrière. Chaque feuille ajoute une entrée d'historique à la même adresse ; la fermer autrement la retire.
+// derrière. Chaque feuille ajoute une entrée d'historique à la même adresse. Fermée autrement, son entrée est
+// neutralisée sur place (replaceState, jamais history.back() : un recul différé pourrait annuler un changement
+// d'écran fait juste après la fermeture) ; le retour suivant saute ces entrées neutralisées.
 let sheetSeq = 0;
-let ignorePops = 0;
+let prev = { dead: false, url: '' };
+const noteState = () => { prev = { dead: !!history.state?.gdgDead, url: location.href }; };
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
-    if (ignorePops > 0) { ignorePops--; return; }
     const top = stack[stack.length - 1];
-    if (top && top.historyId && history.state?.gdgSheet !== top.historyId) top.close(null, { fromBack: true });
+    if (top && top.historyId && history.state?.gdgSheet !== top.historyId) { top.close(null, { fromBack: true }); noteState(); return; }
+    // entrée neutralisée (feuille déjà fermée), ou on la quitte vers la même adresse : on passe, sans rien montrer
+    if (!top && (history.state?.gdgDead || (prev.dead && prev.url === location.href))) { prev = { dead: false, url: location.href }; history.back(); return; }
+    noteState();
   });
 }
+
 /**
  * Ouvre une feuille modale. title, body et foot sont du HTML (échapper les données !).
  * Renvoie { el, body, close(v), setBody(html), setTitle(html) }.
@@ -146,7 +152,7 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   document.body.appendChild(d);
   let closed = false;
   const historyId = `s${Date.now().toString(36)}${++sheetSeq}`;
-  try { history.pushState({ ...(history.state || {}), gdgSheet: historyId }, ''); } catch (e) { /* bac à sable */ }
+  try { const st = { ...(history.state || {}), gdgSheet: historyId }; delete st.gdgDead; history.pushState(st, ''); noteState(); } catch (e) { /* bac à sable */ }
   const api = {
     el: d,
     historyId,
@@ -154,9 +160,10 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
     close(v, { fromBack = false } = {}) {
       if (closed) return; closed = true;
       const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
-      // fermée autrement que par « retour » : on retire son entrée d'historique, si l'on y est encore au tour suivant
-      // (une action qui ferme la feuille puis change d'écran a déjà remplacé cette entrée : on ne recule pas)
-      if (!fromBack) setTimeout(() => { if (history.state?.gdgSheet === historyId) { ignorePops++; history.back(); } }, 0);
+      // fermée autrement que par « retour » : son entrée d'historique est neutralisée sur place
+      if (!fromBack && history.state?.gdgSheet === historyId) {
+        try { const st = { ...history.state, gdgDead: true }; delete st.gdgSheet; history.replaceState(st, ''); noteState(); } catch (e) { /* */ }
+      }
       d.classList.add('out');
       setTimeout(() => { try { d.close(); } catch (e) { /* déjà fermée */ } d.remove(); }, 160);
       if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });

@@ -25,6 +25,7 @@ const fr = {
 
   // ---- bandeau de tour (coquille) et onglet Combat
   'table.banner.hp': 'PV',
+  'table.me.dmgNow': 'à lancer maintenant (l’attaque a touché)',
   'table.banner.hpOf': 'PV de {name}',
   'table.banner.ended': 'Tour terminé.',
   'table.deck.banner': 'Tu es le prochain',
@@ -114,6 +115,7 @@ const en = {
   'table.hp.go.temp': 'Gain {n} temporary HP',
 
   'table.banner.hp': 'HP',
+  'table.me.dmgNow': 'roll now (the attack hit)',
   'table.banner.hpOf': 'HP of {name}',
   'table.banner.ended': 'Turn ended.',
   'table.deck.banner': 'You’re up next',

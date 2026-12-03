@@ -65,7 +65,7 @@ window.addEventListener('hashchange', () => {
       const target = location.hash;
       const { confirmLeave } = leaveGuard;
       // on reste (l'adresse revient à l'écran en cours, sans événement hashchange), puis on demande
-      history.pushState(history.state, '', current.hash);
+      history.pushState(null, '', current.hash);
       Promise.resolve(confirmLeave()).then((leave) => { if (leave) { leaveGuard = null; location.hash = target; } }).catch(() => {});
       return;
     }
