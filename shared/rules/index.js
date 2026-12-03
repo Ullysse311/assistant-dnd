@@ -1,4 +1,4 @@
-/* Moteur de règles D&D 2024 (SRD 5.2.1) de Grimoire de la Guilde : point d'entrée unique.
+/* Moteur de règles (SRD 5.2.1) de Grimoire de la Guilde : point d'entrée unique.
    Modules ES purs (sans DOM ni API Node), utilisables dans le navigateur et dans Node 22. */
 export * from './util.js';
 export * from './classes.js';

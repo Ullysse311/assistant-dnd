@@ -1,4 +1,4 @@
-/* Module « Lien » (id lien) : un lien externe à portée de doigt (fiche D&D Beyond, playlist de la table…),
+/* Module « Lien » (id lien) : un lien externe à portée de doigt (fiche de personnage en ligne, playlist de la table…),
    ouvert dans un nouvel onglet (rel="noopener noreferrer") ; seulement http(s). */
 import { wcfg, setWcfg } from '../views/_espace.js';
 import { safeUrl, hostOf } from '../views/_espace-logic.js';

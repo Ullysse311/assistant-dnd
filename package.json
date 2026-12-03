@@ -1,7 +1,7 @@
 {
   "name": "grimoire-de-la-guilde",
   "version": "1.3.3",
-  "description": "Plateforme de groupe pour une campagne D&D 2024 : espaces privés, base commune, antre du MJ, connecteur Claude.",
+  "description": "Plateforme de groupe pour une campagne de jeu de rôle (règles SRD 5.2.1) : espaces privés, base commune, antre du MJ, connecteur Claude.",
   "scripts": {
     "test": "npm run test:server && npm run test:shared && npm run test:web",
     "start": "node server/index.js",

@@ -1,4 +1,4 @@
-/* Fiche de personnage générique (D&D 2024, SRD 5.2.1) : modèle, valeurs dérivées et actions pures.
+/* Fiche de personnage générique (règles SRD 5.2.1) : modèle, valeurs dérivées et actions pures.
    - newSheet(opts) : fiche complète ou suivi léger (juste PV et CA) ;
    - derive(sheet) : bonus de maîtrise, sauvegardes, compétences, CA, sorts, emplacements, ressources… (libellés en et fr) ;
    - apply(sheet, action, args, { lang }) → { sheet, q, d, msgs, undoable, data? } : la fiche d'entrée n'est jamais modifiée

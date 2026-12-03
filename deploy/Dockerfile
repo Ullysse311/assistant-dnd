@@ -66,5 +66,5 @@ ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server/index.js"]
 
 LABEL org.opencontainers.image.title="Grimoire de la Guilde" \
-      org.opencontainers.image.description="Plateforme de groupe pour une campagne D&D 2024 (SRD 5.2.1) avec connecteur Claude" \
+      org.opencontainers.image.description="Plateforme de groupe pour une campagne de jeu de rôle (règles SRD 5.2.1) avec connecteur Claude" \
       org.opencontainers.image.licenses="UNLICENSED"

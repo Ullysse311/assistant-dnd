@@ -1,6 +1,6 @@
 # Grimoire de la Guilde : architecture (contrat pour tous les développeurs)
 
-Plateforme de groupe pour une campagne D&D 2024 (format West Marches) : un espace privé par joueur, une base commune, un antre du MJ, et un connecteur Claude (MCP + OAuth) par joueur. Successeur multi-joueurs de Tobin HQ (`/home/claude/tobinhq`, dont on réutilise le moteur de règles, l'UI et les données SRD).
+Plateforme de groupe pour une campagne de jeu de rôle en SRD 5.2.1 (format West Marches) : un espace privé par joueur, une base commune, un antre du MJ, et un connecteur Claude (MCP + OAuth) par joueur. Successeur multi-joueurs de Tobin HQ (`/home/claude/tobinhq`, dont on réutilise le moteur de règles, l'UI et les données SRD).
 
 ## Règles d'or
 
@@ -38,7 +38,7 @@ server/
   mcp/                index.js (mountMcp, transport /mcp), oauth.js (serveur d'autorisation), tools.js (outils et prompts MCP), pages.js (connexion, consentement)
                       + routes/connector.js (GET/DELETE /api/me/connector) et db/migrations/002_oauth.sql
 shared/
-  rules/              moteur de règles D&D 2024 (pur, sans DOM ni Node) utilisé par le client ET le serveur
+  rules/              moteur de règles SRD 5.2.1 (pur, sans DOM ni Node) utilisé par le client ET le serveur
   i18n-terms.js       termes EN/FR de jeu partagés
 web/
   index.html, manifest.webmanifest, sw.js, icons/
