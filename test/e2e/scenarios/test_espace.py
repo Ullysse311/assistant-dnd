@@ -156,6 +156,8 @@ def new_char(p):
 def new_char_full(p, name, species='elf', cls='wizard', level='3'):
     new_char(p)
     p.fill('dialog.sheet[open] #f-name', name)
+    # 2.0 (G2) : la création guidée est proposée par défaut ; ce parcours teste la « Saisie libre » (personnage existant)
+    p.click('dialog.sheet[open] label.esp-mode:has(input[value="full"])')
     p.click('dialog.sheet[open] [data-sa="next"]'); settle(p, 200)
     p.select_option('dialog.sheet[open] #w-species', species)
     p.select_option('dialog.sheet[open] #w-cls-0', cls); settle(p, 200)
@@ -225,10 +227,17 @@ def t_espace_fiche(b):
         assert p.inner_text(f'{row} small') == '4/4'
         assert p.locator('.esp-conc').count() == 0
         # montée de niveau guidée (PV fixes)
-        p.click('[data-a="f-lvl"]'); sheet_open(p)
-        assert p.locator('dialog.sheet[open] .banner.ok').count() == 1, 'aperçu du niveau suivant'
+        # 2.0 (G2) : montée de niveau par étapes (classe et PV, choix, sorts, récapitulatif avant → après)
+        p.click('[data-a="f-lvl"]'); sheet_open(p); settle(p, 600)
+        p.click('dialog.sheet[open] [data-sa="next"]'); settle(p, 300)
+        p.click('dialog.sheet[open] label:has(input[name="feat"][value="later"])'); settle(p, 200)
+        for _ in range(4):
+            if p.locator('dialog.sheet[open] [data-sa="go"]').count():
+                break
+            p.click('dialog.sheet[open] [data-sa="next"]'); settle(p, 300)
+        assert 'Avant → après' in p.inner_text('dialog.sheet[open]'), 'aperçu du niveau suivant'
         shot(p, 'espace_fiche_levelup_390')
-        p.click('dialog.sheet[open] [data-sa="go"]'); settle(p, 1100)
+        p.click('dialog.sheet[open] [data-sa="go"]'); settle(p, 1500)
         assert 'Wizard (Magicien) 4' in p.inner_text('.esp-fiche-h'), p.inner_text('.esp-fiche-h')
         assert hp(p) == hp0 + 6, hp(p)
         # historique

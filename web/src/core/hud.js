@@ -10,7 +10,7 @@
      de règles (act(ctx, character, action, args, o) avec toast et annulation) et le choix des états ;
    - hudCharacter(ctx, pick) : personnage à montrer (pick(ctx) d'abord, sinon le personnage actif), s'il est à moi.
    Aucune règle ici : toutes les valeurs viennent de derive() (moteur partagé). */
-import { derive } from '../../../shared/rules/index.js';
+import { derive, concentrationLabel } from '../../../shared/rules/index.js';
 import { t, th, termText } from './i18n.js';
 import { icon, conditionIcon } from './icons.js';
 import { esc } from './util.js';
@@ -63,7 +63,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   if (slots.m) slotParts.push(t('fd.hud.slotsLong', { n: slots.n, max: slots.m }));
   if (pact) slotParts.push(t('fd.hud.pactLong', { n: pact.available, max: pact.max }));
   const slotsEl = slots.m || pact
-    ? `<a class="hud-stat hud-slots" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: c.id, params: { at: 'magie' } }))}" aria-label="${esc(slotParts.join(' · '))}">${icon('hudSlot')}<span><small>${th('fd.hud.slots')}</small><b class="num">${slots.m ? `${slots.n}/${slots.m}` : ''}${slots.m && pact ? '·' : ''}${pact ? `${pact.available}/${pact.max}` : ''}</b></span></a>` : '';
+    ? `<a class="hud-stat hud-slots" href="${esc(href({ cid: ctx.cid, view: 'sorts', id: c.id }))}" aria-label="${esc(slotParts.join(' · '))}">${icon('hudSlot')}<span><small>${th('fd.hud.slots')}</small><b class="num">${slots.m ? `${slots.n}/${slots.m}` : ''}${slots.m && pact ? '·' : ''}${pact ? `${pact.available}/${pact.max}` : ''}</b></span></a>` : '';
   const night = document.documentElement.dataset.ambient === 'night';
   const nightEl = `<button type="button" class="hud-stat hud-night${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}" aria-label="${th('fd.top.night')}" title="${th('fd.top.night')}">${icon('night')}</button>`;
   // second rang : seulement ce qui existe (états, épuisement, concentration, 0 PV)
@@ -74,7 +74,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   }
   if (d.exhaustion) states.push(`<button type="button" class="hud-chip hud-exh" data-a="hud-conds" data-id="${esc(c.id)}" aria-label="${esc(`${termText('Exhaustion', 'Épuisement')} ${d.exhaustion} — ${t('fd.hud.condsEdit')}`)}"${own ? '' : ' disabled'}>${icon('condExhaustion')}<span>${esc(termText('Exhaustion', 'Épuisement'))} <b class="num">${d.exhaustion}</b></span></button>`);
   if (d.concentration) {
-    const spell = String(d.concentration.spell || '');
+    const spell = concentrationLabel(c.sheet, ctx.lang) || String(d.concentration.spell || ''); // G2 : « Bless (Bénédiction) » en français
     states.push(`<button type="button" class="hud-chip hud-conc" data-a="hud-conc" data-id="${esc(c.id)}" aria-label="${esc(t('fd.hud.concEnd', { spell }))}"${own ? '' : ' disabled'}>${icon('hudConc')}<span>${esc(termText('Concentration', 'Concentration'))}${spell ? `${ctx.lang === 'en' ? ': ' : ' : '}${esc(spell)}` : ''}</span>${own ? icon('x', 'hud-x') : ''}</button>`);
   }
   if (cur <= 0 && max > 0) {
