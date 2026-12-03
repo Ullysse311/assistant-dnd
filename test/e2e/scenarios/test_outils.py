@@ -147,7 +147,7 @@ def t_settings_fr(b):
     p.evaluate('window.__ouMarker = 42')
     p.click('#ou-s-profil label:has(input[name="lang"][value="en"])'); settle(p, 600)
     assert p.inner_text('.view-settings h1').strip() == 'Settings'
-    assert 'Settings' in p.inner_text('#top') and 'Home' in p.inner_text('#tabs') and p.evaluate('document.documentElement.lang') == 'en', p.inner_text('#top')
+    assert 'Settings' in p.inner_text('#top') and 'Tonight' in p.inner_text('#tabs') and p.evaluate('document.documentElement.lang') == 'en', p.inner_text('#top')
     assert p.evaluate('window.__ouMarker') == 42, 'pas de rechargement'
     assert p.locator('input[name="termsStyle"]').count() == 0, 'pas de style des termes en anglais'
     p.click('#ou-s-profil label:has(input[name="lang"][value="fr"])'); settle(p, 800)
@@ -275,8 +275,11 @@ def t_gm_invite_import(b):
     assert p.locator('.ou-steps-bar li').count() == 4
     p.wait_for_selector('form[data-form="ou-wel-char"]')
     shot(p, 'outils_accueil_start_390')
-    if p.locator('a[href*="/fiche?new=1"]').count():
-        assert p.get_attribute('a[href*="/fiche?new=1"]', 'href').endswith('/fiche?new=1')
+    # B-14 : « Créer ma fiche complète » ouvre l'assistant dans l'accueil, qui reste affiché si l'on renonce
+    if p.locator('[data-a="ou-wel-full"]').count():
+        p.click('[data-a="ou-wel-full"]'); p.wait_for_selector('dialog.sheet[open]'); settle(p, 300)
+        p.keyboard.press('Escape'); settle(p, 400)
+        assert p.locator('.view-accueil').count() == 1 and '?new=1' not in p.evaluate('location.hash')
     p.fill('#ou-wc-name', 'Pip'); p.select_option('#ou-wc-class', 'bard'); p.select_option('#ou-wc-species', 'gnome')
     p.click('form[data-form="ou-wel-char"] button[type="submit"]'); settle(p, 1200)
     p.wait_for_selector('.view-accueil .pill.ok')

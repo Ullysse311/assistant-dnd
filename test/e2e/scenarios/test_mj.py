@@ -4,7 +4,7 @@ lancées dans le combat partagé, expéditions (Slack intercepté), disponibilit
 armoiries, écrans réservés au MJ ; noah (MJ) en anglais sans aucun mot français, julien et remy en français ;
 téléphone 390 px et PC 1366 px sans débordement ; captures dans plusieurs thèmes."""
 import json, os, re, tempfile, datetime
-from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, contact_sheet, SHOTS
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, contact_sheet, SHOTS, nav_hrefs
 
 ST = {}
 MJ_VIEWS = ['ecran-mj', 'boite', 'documents', 'preparation', 'rencontres', 'generateurs', 'expeditions', 'dispos', 'carte', 'pantheon', 'succes', 'armoiries']
@@ -566,11 +566,7 @@ def t_arms(b):
 def t_player_hidden(b):
     for w in (1366, 390):
         cj, pj, cid = open_as(b, 'julien', w=w, h=900)
-        hrefs = pj.evaluate("Array.from(document.querySelectorAll('#rail a, #tabs a')).map((a) => a.getAttribute('href'))")
-        if pj.locator('#tabs [data-a="nav-more"]').count() and w < 900:
-            pj.click('#tabs [data-a="nav-more"]'); s = sheet_open(pj)
-            hrefs += pj.evaluate("Array.from(document.querySelectorAll('dialog.sheet[open] a')).map((a) => a.getAttribute('href'))")
-            pj.keyboard.press('Escape'); settle(pj, 300)
+        hrefs = nav_hrefs(pj)  # 2.0 : espaces, onglets et plan de la campagne du menu de l'en-tête
         for v in ('ecran-mj', 'preparation', 'rencontres', 'generateurs'):
             assert not [h for h in hrefs if h and h.endswith('/' + v)], f'onglet {v} visible pour un joueur ({w})'
         for v in ('ecran-mj', 'preparation', 'rencontres', 'generateurs'):

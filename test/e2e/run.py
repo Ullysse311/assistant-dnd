@@ -66,6 +66,8 @@ def start_static():
 def start_real():
     data = tempfile.mkdtemp(prefix='gdg-e2e-')
     env = {**os.environ, 'DATA_DIR': data, 'LOG_LEVEL': 'warn'}
+    # B-21 : toute la suite se connecte depuis 127.0.0.1 ; la limite de connexion par minute ne doit pas la ralentir
+    env.setdefault('LOGIN_RATE_LIMIT', '1000')
     if DIST:
         env['WEB_DIST'] = DIST
     subprocess.run(['node', 'scripts/dev-seed.mjs', '--reset'], cwd=lib.ROOT, env=env, check=True, capture_output=True)

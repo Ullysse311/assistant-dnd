@@ -5,7 +5,7 @@ expédition publiée et vue du MJ, inscription en trois champs puis accueil en q
 (« Précédemment… », pas de bouton d'écriture ni de vues inutiles), Quoi de neuf regroupé, doublon de fiche, version
 anglaise sans un mot de français (sarah). Téléphone 390 px et PC 1366 px, captures dans test/e2e/shots/liens_*."""
 import re, time
-from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, CFG, PASSWORD, _block_fonts
+from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, CFG, PASSWORD, _block_fonts, nav_hrefs
 
 UNIQ = str(int(time.time()))[-5:]
 FRENCH = re.compile(r"\b(le|la|les|des|une|pour|avec|personnage|réglages|enregistrer|annuler|rechercher|quête|quêtes|butin|rumeur|"
@@ -346,12 +346,8 @@ def t_guest(b):
     assert p.locator('#view [data-form], #view [data-esp-form], #view [data-a="dash-blank"], #view [data-a="tpl-apply"]').count() == 0
     shot(p, 'liens_guest_home_390', full_page=True)
     no_overflow(p, 'invité accueil')
-    # navigation : onglets + « Plus » (téléphone)
-    hrefs = p.eval_on_selector_all('#tabs a', 'els => els.map((e) => e.getAttribute("href"))')
-    if p.locator('#tabs [data-a="nav-more"]').count():
-        p.click('#tabs [data-a="nav-more"]'); settle(p, 400)
-        hrefs += p.eval_on_selector_all('dialog.sheet[open] a', 'els => els.map((e) => e.getAttribute("href"))')
-        p.keyboard.press('Escape'); settle(p, 300)
+    # navigation : espaces, onglets de l'espace et plan de la campagne du menu (2.0)
+    hrefs = nav_hrefs(p)
     views = {h.split('/')[3] if len(h.split('/')) > 3 else 'dashboard' for h in hrefs if h and h.startswith('#/c/')}
     bad = [v for v in GUEST_HIDDEN if v in views]
     assert not bad, f'vues inutiles dans la navigation de l’invité : {bad}'

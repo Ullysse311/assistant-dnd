@@ -8,14 +8,58 @@ import { t } from './i18n.js';
 import { toast, topSheet, sheet } from './dom.js';
 import { app, views, widgets, signOut } from './app.js';
 import { route, href, go } from './router.js';
-import { undo, canUndo } from './undo.js';
+import { undo, canUndo, lastUndoLabel, undoItem, onPush } from './undo.js';
 import { api } from './api.js';
-import { syncDetails, overflowTabs, renderSync, groupedViews } from './shell.js';
+import { syncDetails, renderSync, siteMapHtml } from './shell.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { setLang } from './i18n.js';
-import { getMe, setUserPrefs } from './prefs.js';
+import { getMe, setUserPrefs, userPrefs } from './prefs.js';
 import { play } from './sound.js';
+import { ambient, setAmbient } from './theme.js';
+import { hudActions } from './hud.js';
+import { openTour } from './tour.js';
+import { lastToast } from './dom.js';
+
+/** Menu de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude. */
+function menuSheet(ctx) {
+  const me = getMe();
+  const night = ambient();
+  const row = (inner) => `<div class="menu-row">${inner}</div>`;
+  const body = `<div class="menu-sheet">
+    ${me ? `<p class="menu-user">${icon('user')}<b>${esc(me.displayName || me.username)}</b>${ctx.campaign ? `<span class="muted"> · ${esc(ctx.campaign.name)}</span>` : ''}</p>` : ''}
+    <section class="menu-sec" aria-labelledby="menu-d"><h3 class="nav-more-h" id="menu-d">${esc(t('fd.menu.display'))}</h3>
+      ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
+      ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${icon('undo')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}</section>
+    ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
+    <section class="menu-sec">
+      ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${icon('spark')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
+      ${row(`<button type="button" class="btn block ghost menu-i" data-a="tour-open">${icon('tour')}<span>${esc(t('fd.menu.tour'))}</span></button>`)}
+      ${ctx.cid ? row(`<a class="btn block ghost menu-i" href="#/campaigns">${icon('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a>`) : ''}
+      ${me ? row(`<button type="button" class="btn block ghost menu-i" data-a="logout">${icon('logout')}<span>${esc(t('auth.logout'))}</span></button>`) : ''}</section></div>`;
+  const s = sheet({ title: `${icon('menu')} ${esc(t('fd.menu.title'))}`, body, cls: 'menu-sheet-d' });
+  // un choix ferme le menu (lien, ou action qui ouvre autre chose) ; l'ambiance de nuit le laisse ouvert
+  s.el.addEventListener('click', (e) => {
+    const el = e.target.closest('a[href], [data-a]');
+    if (!el || el.disabled || el.dataset.a === 'ambient-toggle') return;
+    s.close(null);
+  }, true);
+  return s;
+}
+
+/**
+ * « Annuler » dans le message d'une action annulable (6 s) : le message que l'action vient d'afficher reçoit le bouton,
+ * qui défait CETTE action (même si d'autres ont suivi). Une action silencieuse (déplacer un module…) n'ouvre pas de
+ * message : le bouton d'annulation de l'en-tête, le menu et Ctrl+Z restent là.
+ */
+function undoToast(item) {
+  setTimeout(() => {
+    const last = lastToast();
+    const fresh = last && last.el.isConnected && Date.now() - last.at < 900;
+    if (!fresh || last.hasAction) return; // pas de message, ou il propose déjà une action (souvent « Annuler »)
+    last.addAction({ label: t('undo.short'), run: async () => { const l = await undoItem(item); if (l) toast(t('undo.done', { label: l })); app.render(); } }, 6000);
+  }, 60);
+}
 
 /** Actions globales (coquille). Les vues et modules peuvent en ajouter avec registerGlobalActions. */
 const GLOBAL = {
@@ -60,22 +104,19 @@ const GLOBAL = {
       foot: `<button type="button" class="btn primary" data-close>${esc(t('ui.ok'))}</button>`,
     });
   },
-  'nav-more': (el, ctx) => {
-    const more = new Set(overflowTabs(ctx).map((v) => v.id));
-    const groups = groupedViews(ctx).map((g) => ({ ...g, views: g.views.filter((v) => more.has(v.id)) })).filter((g) => g.views.length);
-    const cur = ctx.view?.id;
-    const s = sheet({
-      title: esc(t('nav.more')),
-      body: `<nav class="nav-more" aria-label="${esc(t('nav.more'))}">${groups.map((g) => `<section><h3 class="nav-more-h">${esc(t('nav.group.' + g.id))}</h3><div class="nav-more-g">${g.views.map((v) => `<a class="nav-more-i" href="${esc(href({ cid: ctx.cid, view: v.id }))}"${v.id === cur ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${esc(t(v.navTitle || v.title))}</span></a>`).join('')}</div></section>`).join('')}<a class="btn block ghost" style="justify-content:flex-start;margin-top:8px" href="#/campaigns">${icon('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a></nav>`,
-    });
-    s.el.addEventListener('click', (e) => { if (e.target.closest('a')) s.close(null); });
+  'menu-open': (el, ctx) => menuSheet(ctx),
+  /** 1.x : « Plus » ouvrait la liste des écrans ; c'est maintenant le menu de l'en-tête. */
+  'nav-more': (el, ctx) => menuSheet(ctx),
+  'rail-toggle': () => { setUserPrefs({ railWide: !userPrefs().railWide }); },
+  'ambient-toggle': (el) => {
+    const on = !ambient();
+    setAmbient(on);
+    toast(t(on ? 'fd.ambient.on' : 'fd.ambient.off'));
+    if (el && el.hasAttribute('aria-pressed')) { el.setAttribute('aria-pressed', String(on)); el.classList.toggle('on', on); }
+    app.render();
   },
-  'rail-group': (el, ctx) => {
-    const g = el.dataset.g;
-    const closed = new Set(Array.isArray(ctx.prefs?.railClosed) ? ctx.prefs.railClosed : []);
-    if (closed.has(g)) closed.delete(g); else closed.add(g);
-    setUserPrefs({ railClosed: [...closed] });
-  },
+  'tour-open': () => openTour(),
+  ...hudActions,
 };
 export function registerGlobalActions(obj) { Object.assign(GLOBAL, obj); }
 
@@ -132,6 +173,12 @@ function clearDrafts(form) {
 /** Branche les écouteurs (une seule fois). */
 export function installActions() {
   app.onRendered = (root) => restoreDrafts(root || document);
+  // focus visible au clavier, sans cadre après un toucher ou un clic (titre focalisé par programme : CSS [data-input])
+  const root = document.documentElement;
+  root.dataset.input = 'pointer';
+  document.addEventListener('pointerdown', () => { if (root.dataset.input !== 'pointer') root.dataset.input = 'pointer'; }, true);
+  document.addEventListener('keydown', (ev) => { if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && /^(Tab|Arrow|Enter$|Escape$| $|Home$|End$|PageUp$|PageDown$)/.test(ev.key) && root.dataset.input !== 'key') root.dataset.input = 'key'; }, true);
+  onPush(undoToast);
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-a]');
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;

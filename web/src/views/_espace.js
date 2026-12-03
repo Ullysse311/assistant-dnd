@@ -10,15 +10,15 @@
    - réglages des modules (cprefs.espaceWidgets), envoi de fichiers. */
 import { P, icon } from '../core/icons.js';
 import { registerGlobalActions } from '../core/actions.js';
+import { confirmGroupPublish } from '../core/publish.js';
 import { app, views } from '../core/app.js';
 import { t, th, has, getLang, term, termText } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
-import { sheet as openSheet, toast, confirm, announce } from '../core/dom.js';
+import { sheet as openSheet, toast, announce } from '../core/dom.js';
 import { href, go, route } from '../core/router.js';
 import { pushUndo, undo, canUndo, lastUndoLabel } from '../core/undo.js';
-import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { play } from '../core/sound.js';
 import { apply as applyRule, hpState, parseCommand, helpFor, isAction, actionLabel, roll as rollLocal } from '../../../shared/rules/index.js';
 import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField, d20Mods } from './_espace-logic.js';
@@ -314,10 +314,8 @@ export async function pickVisibility(ctx, e) {
 
 /** Confirmation avant la toute première publication au groupe (puis plus jamais). */
 export async function confirmFirstGroup(ctx, e) {
-  if (userPrefs().espaceGroupOk) return true;
-  const ok = await confirm(t('espace.vis.firstGroup', { title: e.title || t('espace.untitled') }), { title: t('espace.vis.firstGroupTitle'), ok: t('espace.vis.publish'), careful: true });
-  if (ok) setUserPrefs({ espaceGroupOk: true });
-  return ok;
+  // 2.0 : la confirmation commune (même texte partout, une seule fois par compte) : core/publish.js
+  return confirmGroupPublish({ title: e.title || t('espace.untitled') });
 }
 
 /** Une page commune du même type et du même titre existe-t-elle déjà (publiée par quelqu'un d'autre ou par moi) ? */

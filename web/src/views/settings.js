@@ -4,7 +4,9 @@
    les clés et le webhook ne sont jamais réaffichés (seulement « …1234 »). Lien direct : #/c/<cid>/settings/<section>. */
 import { fieldHtml } from '../core/dom.js';
 import { themePicker, langSeg } from './_shared.js';
-import { navViews } from '../core/shell.js';
+import { hiddenSet, visibleSpaces } from '../core/spaces.js';
+import { viewLabel } from '../core/shell.js';
+import { ambient } from '../core/theme.js';
 import { setMe, setUserPrefs } from '../core/prefs.js';
 import { signOut, views, app } from '../core/app.js';
 import { play } from '../core/sound.js';
@@ -91,19 +93,16 @@ function profil(ctx) {
 }
 
 // ------------------------------------------------------------ Apparence
+// 2.0 (chantier A) : les écrans sont rangés par espace ; décocher retire un écran de son espace (prefs.hiddenTabs).
+// L'ancien réglage 1.x (prefs.tabs : écrans visibles) est relu tant que hiddenTabs n'existe pas.
 function tabsBlock(ctx) {
-  const all = navViews(ctx);
-  const pref = Array.isArray(ctx.prefs.tabs) && ctx.prefs.tabs.length ? ctx.prefs.tabs : null;
-  const visible = pref ? pref.filter((id) => all.some((v) => v.id === id)) : all.map((v) => v.id);
-  const ordered = [...visible.map((id) => all.find((v) => v.id === id)), ...all.filter((v) => !visible.includes(v.id))];
-  return `<p class="hint">${ctx.th('settings.tabsHint')}</p>
-    <ul class="tabsel">${ordered.map((v, i) => {
-      const on = visible.includes(v.id);
-      const name = ctx.t(v.navTitle || v.title);
-      return `<li data-key="tab-${ctx.esc(v.id)}"><label class="check"><input type="checkbox" data-a="tab-toggle" data-id="${ctx.esc(v.id)}"${on ? ' checked' : ''}${v.pinned ? ' disabled' : ''}><span>${ctx.icon(v.icon || 'grid')} ${ctx.esc(name)}${v.pinned ? `<small>${ctx.th('settings.tabsPinned')}</small>` : ''}</span></label>
-        <button type="button" class="iconbtn sm" data-a="tab-move" data-id="${ctx.esc(v.id)}" data-d="-1" aria-label="${ctx.th('dash.moveUp', { title: name })}"${!on || i === 0 ? ' disabled' : ''}>${ctx.icon('up')}</button>
-        <button type="button" class="iconbtn sm" data-a="tab-move" data-id="${ctx.esc(v.id)}" data-d="1" aria-label="${ctx.th('dash.moveDown', { title: name })}"${!on || i >= visible.length - 1 ? ' disabled' : ''}>${ctx.icon('down')}</button></li>`;
-    }).join('')}</ul>`;
+  const hidden = hiddenSet(ctx.prefs);
+  const spaces = visibleSpaces({ views: Array.from(views.values()), role: ctx.role, prefs: {} });
+  return `<p class="hint">${ctx.th('fd.set.tabsHint')}</p>${spaces.map((s) => `<fieldset class="field" data-key="tsp-${s.id}"><legend>${ctx.icon(s.icon)} ${ctx.th('fd.space.' + s.id)}</legend>
+    <ul class="tabsel">${s.tabs.flatMap((tab) => tab.views).map((v) => {
+      const name = viewLabel(v);
+      return `<li data-key="tab-${ctx.esc(v.id)}"><label class="check"><input type="checkbox" data-a="tab-toggle" data-id="${ctx.esc(v.id)}"${v.pinned || !hidden.has(v.id) ? ' checked' : ''}${v.pinned ? ' disabled' : ''}><span>${ctx.icon(v.icon || 'grid')} ${ctx.esc(name)}${v.pinned ? `<small>${ctx.th('settings.tabsPinned')}</small>` : ''}</span></label></li>`;
+    }).join('')}</ul></fieldset>`).join('')}`;
 }
 function apparence(ctx) {
   const { th, icon, t } = ctx;
@@ -117,6 +116,8 @@ function apparence(ctx) {
     ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}
     ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div>`, 'a-sounds')}
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
+    ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')}</p>`, 'a-motion')}
+    ${sub(th('fd.set.ambient'), `<label class="check"><input type="checkbox" data-a="ambient-toggle"${ambient() ? ' checked' : ''}><span>${th('fd.set.ambientOn')}<small>${th('fd.menu.nightHint')}</small></span></label>`, 'a-ambient')}
     ${ctx.cid ? sub(th('settings.tabs'), tabsBlock(ctx), 'a-tabs') : ''}`;
 }
 
@@ -554,19 +555,9 @@ export default {
     'sound-test': () => play('dice'),
     'ou-color': (el) => setUserPrefs({ color: el.value }),
     'tab-toggle': (el, ctx) => {
-      const all = navViews(ctx).map((v) => v.id);
-      const cur = Array.isArray(ctx.prefs.tabs) && ctx.prefs.tabs.length ? ctx.prefs.tabs.filter((id) => all.includes(id)) : all;
-      const next = el.checked ? [...cur.filter((x) => x !== el.dataset.id), el.dataset.id] : cur.filter((x) => x !== el.dataset.id);
-      setUserPrefs({ tabs: next });
-    },
-    'tab-move': (el, ctx) => {
-      const all = navViews(ctx).map((v) => v.id);
-      const cur = Array.isArray(ctx.prefs.tabs) && ctx.prefs.tabs.length ? ctx.prefs.tabs.filter((id) => all.includes(id)) : all.slice();
-      const i = cur.indexOf(el.dataset.id), j = i + Number(el.dataset.d);
-      if (i < 0 || j < 0 || j >= cur.length) return;
-      [cur[i], cur[j]] = [cur[j], cur[i]];
-      setUserPrefs({ tabs: cur });
-      ctx.announce(ctx.t('dash.moved', { pos: j + 1, n: cur.length }));
+      const hidden = hiddenSet(ctx.prefs);
+      if (el.checked) hidden.delete(el.dataset.id); else hidden.add(el.dataset.id);
+      setUserPrefs({ hiddenTabs: [...hidden] });
     },
     // appareils
     'ou-session-del': async (el, ctx) => {

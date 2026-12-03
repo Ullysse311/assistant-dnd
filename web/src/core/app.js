@@ -7,7 +7,8 @@ import { morph, toast, sheet, form, confirm, announce } from './dom.js';
 import { route as currentRoute, onRoute, go, href } from './router.js';
 import { api } from './api.js';
 import { store } from './store.js';
-import { apply as applyTheme, applyDisplay, themeInfo, currentTheme } from './theme.js';
+import { apply as applyTheme, applyDisplay, applyAmbient, themeInfo, currentTheme, motionLevel } from './theme.js';
+import { maybeTour } from './tour.js';
 import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPrefs, onPrefs } from './prefs.js';
 import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
@@ -37,6 +38,8 @@ let deps = new Set();
 let lastHash = null;
 let lastViewId = null;
 let booted = false;
+let focusAfter = null; // titre à refocaliser après une transition de vue
+let vtPending = false; // une transition de vue attend son rendu
 
 export const app = {
   /** Demande un rendu (regroupé à l'image suivante). */
@@ -104,7 +107,7 @@ function makeCtx(r) {
 
 function resolveView(r) {
   const me = getMe();
-  if (r.name === 'campaign') return views.get(r.view) || views.get('notfound');
+  if (r.name === 'campaign') return views.get(r.view) || (shell.isSpace(r.view) ? views.get('dashboard') : null) || views.get('notfound');
   if (r.name === 'home') return me ? views.get('campaigns') : views.get('login');
   return views.get(r.name) || views.get('notfound');
 }
@@ -139,7 +142,7 @@ async function retryStart() {
   return true;
 }
 
-function renderNow() {
+function renderNow(noTransition = false) {
   if (!booted) return;
   const r = currentRoute();
   if (offlineStart) {
@@ -154,7 +157,41 @@ function renderNow() {
   let view = resolveView(r);
   if (view?.auth !== false && !me) { go(`#/login${r.hash && r.name !== 'home' && r.name !== 'login' ? '?next=' + encodeURIComponent(r.hash) : ''}`, { replace: true }); return; }
   if (view?.scope === 'campaign' && r.name !== 'campaign') view = views.get('notfound');
+  // adresse d'un espace (#/c/<cid>/compagnie) : le dernier écran ouvert de cet espace (2.0) ; attend le rôle
+  if (r.name === 'campaign' && !views.has(r.view) && shell.isSpace(r.view)) {
+    const tr = store.track(() => makeCtx(r));
+    deps = tr.deps; // le rôle et les préférences arrivent : on redessine
+    const c = tr.result;
+    if (!c.campaign && !c.campaignError) { morph(document.getElementById('view'), `<div class="view" data-key="v-wait"><div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span></div></div>`); return; }
+    const to = shell.spaceLanding(c, r.view);
+    go(href({ cid: r.cid, view: to && to !== 'dashboard' ? to : '' }), { replace: true });
+    return;
+  }
 
+  // changement d'écran : transition de vue sobre (amélioration progressive), jamais sous une feuille ouverte. Le rendu
+  // se fait DANS la transition (état le plus récent) ; les rendus demandés pendant qu'elle se prépare y sont absorbés.
+  const changing = lastViewId !== null && view.id !== lastViewId && r.hash !== lastHash;
+  if (vtPending && !noTransition) return;
+  if (changing && !noTransition && typeof document.startViewTransition === 'function' && motionLevel() !== 'none' && !document.querySelector('dialog[open]') && document.visibilityState === 'visible') {
+    document.documentElement.dataset.vt = motionLevel();
+    vtPending = true;
+    try {
+      const vt = document.startViewTransition(() => { vtPending = false; renderNow(true); });
+      // le navigateur peut retirer le focus pendant la transition : on le rend au titre de l'écran à la fin
+      vt.finished.finally(() => {
+        vtPending = false;
+        delete document.documentElement.dataset.vt;
+        const el = focusAfter;
+        if (el?.isConnected && (document.activeElement === document.body || !document.activeElement)) el.focus({ preventScroll: true });
+      });
+      return;
+    } catch (e) { vtPending = false; }
+  }
+  renderView(r, view);
+}
+
+/** Rendu d'une vue (coquille, contenu, focus, onEnter) : partie synchrone de renderNow. */
+function renderView(r, view) {
   const { result, deps: d } = store.track(() => {
     const ctx = makeCtx(r);
     // thème : préférences + personnage actif
@@ -176,28 +213,36 @@ function renderNow() {
   deps = d;
   const { ctx, html } = result;
   const bare = view.layout === 'bare';
-  const skip = document.querySelector('.skip');
-  if (skip && skip.textContent !== t('app.skip')) skip.textContent = t('app.skip');
-  const root = document.getElementById('app');
-  root.classList.toggle('bare', bare);
-  if (!bare) shell.render(ctx);
-  const main = document.getElementById('view');
-  morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
-  document.title = `${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
-  if (r.hash !== lastHash) {
-    const first = lastHash === null;
-    lastHash = r.hash;
-    if (view.id !== lastViewId) { try { view.onEnter?.(ctx); } catch (e) { console.error(e); } }
-    // nouvel écran : le focus va sur son titre (le lecteur d'écran dit quelle page s'ouvre), sinon sur la zone principale
-    if (!first) {
-      window.scrollTo(0, 0);
-      const h1 = main.querySelector('h1');
-      if (h1) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); } else main.focus({ preventScroll: true });
+  const commit = () => {
+    const skip = document.querySelector('.skip');
+    if (skip && skip.textContent !== t('app.skip')) skip.textContent = t('app.skip');
+    const root = document.getElementById('app');
+    root.classList.toggle('bare', bare);
+    if (!bare) shell.render(ctx);
+    const main = document.getElementById('view');
+    morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
+    document.title = `${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
+    if (r.hash !== lastHash) {
+      const first = lastHash === null;
+      lastHash = r.hash;
+      if (view.id !== lastViewId) { try { view.onEnter?.(ctx); } catch (e) { console.error(e); } }
+      // nouvel écran : le focus va sur son titre (le lecteur d'écran dit quelle page s'ouvre), sinon sur la zone principale.
+      // Posé par programme : aucun cadre après une navigation au doigt (CSS [data-input]), visible au clavier.
+      if (!first) {
+        window.scrollTo(0, 0);
+        const h1 = main.querySelector('h1');
+        if (h1) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); } else main.focus({ preventScroll: true });
+        focusAfter = h1 || main;
+      }
+      if (!bare && ctx.cid) shell.rememberView(ctx);
     }
-  }
-  lastViewId = view.id;
-  // après chaque rendu (brouillons remis dans les champs vides, etc.) : branché par core/actions.js
-  try { app.onRendered?.(main); } catch (e) { console.error(e); }
+    lastViewId = view.id;
+    // après chaque rendu (brouillons remis dans les champs vides, etc.) : branché par core/actions.js
+    try { app.onRendered?.(main); } catch (e) { console.error(e); }
+    // première ouverture de la 2.0 : visite des nouveautés (trois écrans), une fois par compte
+    if (!bare && ctx.cid && ctx.me) maybeTour(ctx);
+  };
+  commit();
 }
 
 function campaignErrorHtml(ctx) {
@@ -216,6 +261,7 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   // préférences de l'appareil (avant la connexion) : thème, langue, affichage
   const device = ls.get('gdg.device', {}) || {};
   applyDisplay(device);
+  applyAmbient();
   applyTheme({ theme: device.theme || 'auto' });
 
   // session existante ? (demandée tout de suite, en même temps que le dictionnaire : pas de cascade)

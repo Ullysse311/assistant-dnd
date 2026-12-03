@@ -5,7 +5,7 @@ au téléphone (390 px) et sur PC (1366 px), dans plusieurs thèmes ; confidenti
 avec un second joueur (remy)."""
 import json
 import re
-from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, set_prefs
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, set_prefs, fiche_menu
 
 VIEWS = ['moi', 'fiche', 'sac', 'carnet', 'collections', 'objectifs']
 # mots français qui ne doivent jamais apparaître dans la version anglaise (interface de l'espace)
@@ -94,7 +94,7 @@ def restore(p, snap):
         call('PUT', f'/api/campaigns/{c}/characters/{x["id"]}/sheet', {'sheet': old['sheet'], 'label': 'restauration après test'})
         call('PATCH', f'/api/campaigns/{c}/characters/{x["id"]}', {'status': old['status'], 'shareGroup': old['shareGroup'], 'shareGm': old['shareGm'], 'theme': old['theme']})
     call('PUT', f'/api/campaigns/{c}/prefs', snap['cprefs'] or {})
-    defaults = {'theme': 'auto', 'themeFollowsCharacter': False, 'espaceGroupOk': False, 'espaceRollVis': 'private', 'defaultVisibility': 'private'}
+    defaults = {'theme': 'auto', 'themeFollowsCharacter': False, 'espaceGroupOk': False, 'groupOk': False, 'espaceRollVis': 'private', 'defaultVisibility': 'private'}
     keep = {k: snap['uprefs'].get(k, d) for k, d in defaults.items()}
     call('PATCH', '/api/me', {'prefs': {**keep, '_at': 0}})
 
@@ -144,8 +144,17 @@ def t_espace_smoke(b):
     ctx.close()
 
 
+def new_char(p):
+    """« Nouveau personnage » : dans le menu « ⋯ » de la fiche (2.0), ailleurs le bouton de l'écran."""
+    if p.locator('[data-a="f-menu"]').count():
+        fiche_menu(p, 'esp-new-char')
+    else:
+        p.click('[data-a="esp-new-char"] >> nth=0')
+    sheet_open(p)
+
+
 def new_char_full(p, name, species='elf', cls='wizard', level='3'):
-    p.click('[data-a="esp-new-char"] >> nth=0'); sheet_open(p)
+    new_char(p)
     p.fill('dialog.sheet[open] #f-name', name)
     p.click('dialog.sheet[open] [data-sa="next"]'); settle(p, 200)
     p.select_option('dialog.sheet[open] #w-species', species)
@@ -223,19 +232,19 @@ def t_espace_fiche(b):
         assert 'Wizard (Magicien) 4' in p.inner_text('.esp-fiche-h'), p.inner_text('.esp-fiche-h')
         assert hp(p) == hp0 + 6, hp(p)
         # historique
-        p.click('[data-a="f-history"]'); sheet_open(p); settle(p, 600)
+        fiche_menu(p, 'f-history'); sheet_open(p); settle(p, 600)
         assert p.locator('dialog.sheet[open] .esp-hist li').count() >= 5
         p.keyboard.press('Escape'); settle(p, 300)
         no_overflow(p, 'fiche complète 390')
         # --- suivi léger seulement
-        p.click('[data-a="esp-new-char"] >> nth=0'); sheet_open(p)
+        new_char(p)
         p.fill('dialog.sheet[open] #f-name', 'Ombre')
         p.click('dialog.sheet[open] label.esp-mode:has(input[value="light"])')
         p.click('dialog.sheet[open] [data-sa="next"]'); settle(p, 200)
         p.fill('dialog.sheet[open] #f-hp', '20'); p.fill('dialog.sheet[open] #f-ac', '13')
         p.click('dialog.sheet[open] [data-sa="next"]')
         p.wait_for_function("document.querySelector('.esp-fiche-h h1')?.textContent === 'Ombre'", timeout=8000); settle(p, 600)
-        assert p.is_checked('input[name="fmode"][value="light"]')
+        assert p.locator('.esp-grid[data-mode="light"]').count() == 1, 'suivi léger'
         assert hp(p) == 20 and 'CA 13' in p.inner_text('.esp-vitals'), p.inner_text('.esp-vitals')
         assert p.locator('.esp-abils').count() == 0, 'suivi léger : pas de caractéristiques'
         # état, inspiration, ressource suivie
@@ -260,8 +269,9 @@ def t_espace_fiche(b):
         png = os.path.join(tempfile.mkdtemp(), 'fiche.png')
         with open(png, 'wb') as fh:
             fh.write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC'))
+        p.click('[data-a="f-menu"]'); p.wait_for_selector('dialog.sheet[open].fd-fiche-menu')
         with p.expect_file_chooser() as fc:
-            p.click('[data-a="f-paper"]')
+            p.click('dialog.sheet[open].fd-fiche-menu [data-a="f-paper"]')
         fc.value.set_files(png); settle(p, 2000)
         p.wait_for_selector('.esp-fab', timeout=8000)
         p.click('.esp-fab'); sheet_open(p); settle(p, 800)
@@ -269,7 +279,7 @@ def t_espace_fiche(b):
         shot(p, 'espace_fiche_paper_390')
         p.keyboard.press('Escape'); settle(p, 300)
         # réglages : partage, statut mort avec épitaphe
-        p.click('[data-a="f-settings"]'); sheet_open(p)
+        fiche_menu(p, 'f-settings'); sheet_open(p)
         p.click('dialog.sheet[open] label.esp-visopt:has(input[name="sg"][value="name"])')
         p.click('dialog.sheet[open] label:has(input[name="status"][value="dead"])'); settle(p, 300)
         p.fill('dialog.sheet[open] textarea[name="epitaph"]', 'Partie sans laisser de traces.')
@@ -631,7 +641,7 @@ def t_espace_english(b):
             # fiche : Saz (suivi léger dans les données de démo), puis création d'une clerc complète en anglais
             view(p, 'fiche')
             assert 'Saz' in p.inner_text('.esp-fiche-h h1')
-            p.click('[data-a="esp-new-char"] >> nth=0'); sheet_open(p)
+            new_char(p)
             left = french_left(p); assert not left, f'assistant : {left}'
             p.keyboard.press('Escape'); settle(p, 300)
             new_char_full(p, 'Brother Oak', species='human', cls='cleric', level='3')
@@ -649,7 +659,11 @@ def t_espace_english(b):
             p.keyboard.press('Escape'); settle(p, 300)
             assert 'Frightened' in p.inner_text('.esp-condrow')
             for a in ['f-short', 'f-long', 'f-lvl', 'f-settings', 'f-history']:
-                p.click(f'[data-a="{a}"]'); sheet_open(p); settle(p, 500)
+                if a in ('f-settings', 'f-history'):
+                    fiche_menu(p, a)  # 2.0 : menu « ⋯ » de la fiche
+                else:
+                    p.click(f'[data-a="{a}"]')
+                sheet_open(p); settle(p, 500)
                 left = french_left(p); assert not left, f'{a} : {left}'
                 shot(p, f'espace_en_{a}')
                 p.keyboard.press('Escape'); settle(p, 300)

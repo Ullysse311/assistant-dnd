@@ -13,6 +13,8 @@ const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagN
 function patchAttrs(a, b) {
   for (const at of Array.from(a.attributes)) {
     if (at.name === 'open' && (a.tagName === 'DETAILS' || a.tagName === 'DIALOG')) continue;
+    // titre focalisé par programme (tabindex="-1" posé après une navigation) : un nouveau rendu ne lui retire pas le focus
+    if (at.name === 'tabindex' && a === document.activeElement) continue;
     if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
   }
   for (const at of Array.from(b.attributes)) {
@@ -77,6 +79,9 @@ export function morph(el, html) {
 
 // ------------------------------------------------------------ toasts
 let toastRoot;
+let last = null;
+/** Dernier message affiché : { el, at, hasAction, addAction(action, ms) } (sert au bouton « Annuler » automatique). */
+export const lastToast = () => last;
 /** Message bref. o : { type: ''|'ok'|'warn'|'error', action: { label, run }, ms } */
 export function toast(msg, o = {}) {
   toastRoot = toastRoot?.isConnected ? toastRoot : document.getElementById('toasts');
@@ -88,14 +93,15 @@ export function toast(msg, o = {}) {
   txt.className = 'toast-t';
   txt.textContent = msg;
   el.appendChild(txt);
-  if (o.action) {
+  const actBtn = (a) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn sm';
-    b.textContent = o.action.label;
-    b.onclick = () => { el.remove(); o.action.run(); };
-    el.appendChild(b);
-  }
+    b.className = 'btn sm toast-a';
+    b.textContent = a.label;
+    b.onclick = () => { el.remove(); a.run(); };
+    return b;
+  };
+  if (o.action) el.appendChild(actBtn(o.action));
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'iconbtn sm';
@@ -115,6 +121,16 @@ export function toast(msg, o = {}) {
   el.addEventListener('pointerleave', () => { if (!timer && !el.contains(document.activeElement)) run(); });
   el.addEventListener('focusout', (e) => { if (!timer && !el.contains(e.relatedTarget)) run(); });
   run();
+  last = {
+    el, at: Date.now(), hasAction: !!o.action,
+    // ajoute une action (« Annuler ») à un message déjà affiché et lui laisse au moins `ms` pour être touchée
+    addAction(a, minMs = 6000) {
+      if (this.hasAction || !el.isConnected) return;
+      this.hasAction = true;
+      el.insertBefore(actBtn(a), x);
+      pause(); left = Math.max(left, minMs); if (!el.matches(':hover') && !el.contains(document.activeElement)) run();
+    },
+  };
   return el;
 }
 
@@ -147,7 +163,7 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   d.className = 'sheet' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '');
   const tl = document.createElement('template'); tl.innerHTML = title; // contenu inerte : rien ne s'exécute
   d.setAttribute('aria-label', label || tl.content.textContent.trim());
-  d.innerHTML = `<div class="sheet-h"><h2>${title}</h2><button type="button" class="iconbtn" data-close aria-label="${th('ui.close')}">${icon('x')}</button></div>
+  d.innerHTML = `<div class="sheet-h"><span class="sheet-grip" aria-hidden="true"></span><h2>${title}</h2><button type="button" class="iconbtn" data-close aria-label="${th('ui.close')}">${icon('x')}</button></div>
     <div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ''}`;
   document.body.appendChild(d);
   let closed = false;
@@ -179,6 +195,7 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   });
   stack.push(api);
   try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+  dragToDismiss(d, api);
   onMount && onMount(api);
   // focus initial : le champ marqué autofocus, sinon le titre de la feuille (lu par le lecteur d'écran ; la
   // tabulation repart de là) plutôt que la croix de fermeture
@@ -191,6 +208,36 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
     if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { if (untouched()) h.focus({ preventScroll: true }); }, 30); }
   }
   return api;
+}
+/**
+ * Feuille du bas (téléphone) : on la tire par sa poignée ou son en-tête. Vers le bas (≥ 90 px) elle se ferme, vers le
+ * haut (≥ 40 px) elle passe en plein écran. Les boutons de l'en-tête gardent leur rôle ; le clavier ferme par Échap.
+ */
+function dragToDismiss(d, api) {
+  const head = d.querySelector('.sheet-h');
+  if (!head || typeof matchMedia !== 'function') return;
+  let y0 = null, dy = 0, id = null;
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, a, input, select, textarea') || matchMedia('(min-width: 720px)').matches) return;
+    y0 = e.clientY; dy = 0; id = e.pointerId;
+    try { head.setPointerCapture(id); } catch (err) { /* */ }
+    d.classList.add('dragging');
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (y0 === null || e.pointerId !== id) return;
+    dy = e.clientY - y0;
+    d.style.transform = dy > 0 ? `translateY(${dy}px)` : '';
+  });
+  const end = (e) => {
+    if (y0 === null || (e && e.pointerId !== id)) return;
+    y0 = null;
+    d.classList.remove('dragging');
+    d.style.transform = '';
+    if (dy > 90) api.close(null);
+    else if (dy < -40) d.classList.add('full');
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
 }
 export const topSheet = () => stack[stack.length - 1];
 export const closeAllSheets = () => { while (stack.length) stack[stack.length - 1].close(null); };
