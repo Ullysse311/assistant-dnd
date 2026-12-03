@@ -1,6 +1,7 @@
 # Journal des versions
 
 ## Non publié
+- Montée de niveau : « Sneak Attack (Attaque sournoise) 3d6 » au lieu du français seul.
 - Règles : l'avantage d'Invisible n'est plus ajouté tout seul aux attaques (le SRD 5.2.1 l'annule si la cible peut te voir) ; il reste au choix « Avantage » de la fiche. Seuls les effets d'états sans condition sont automatiques.
 
 ## 1.3.3 (3 décembre 2026, petit matin) — avantage depuis la fiche

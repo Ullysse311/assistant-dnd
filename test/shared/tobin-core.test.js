@@ -25,7 +25,7 @@ test('niveau 5 : bonus de maîtrise +3 et Attaque sournoise 3d6', () => {
   assert.equal(d.pb, 3); assert.equal(d.attacks[0].hit, 7); assert.equal(d.init, 7); assert.equal(d.skills.stealth.bonus, 10);
   assert.equal(d.passive.perception, 17); assert.equal(d.classStats.rogue.sneakDice, 3); assert.equal(d.classStats.rogue.dc, 15);
   assert.equal(g.s.hp.max, 43); assert.equal(g.s.hp.current, 43); assert.equal(g.s.hitDice.d8.max, 5);
-  assert.match(r.d, /Attaque sournoise 3d6/);
+  assert.match(r.d, /Sneak Attack \(Attaque sournoise\) 3d6/);
 });
 
 test('dégâts : PV temporaires d’abord, puis PV', () => {

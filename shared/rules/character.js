@@ -1312,8 +1312,9 @@ H.levelUp = (s, a, ctx) => {
   s.hp.current = clamp(s.hp.current + Math.max(0, gain), 0, newMax);
   sync(s);
   const d2 = derive(s);
-  const extras = Object.values(d2.classStats).map((st) => (st.sneakAttack ? `${t('Attaque sournoise', 'Sneak Attack')} ${st.sneakAttack}`
-    : st.rageDamage ? `${t('Rage', 'Rage Damage')} +${st.rageDamage}` : st.martialArts ? `${t('Arts martiaux', 'Martial Arts')} ${st.martialArts}` : '')).filter(Boolean);
+  // termes de jeu « anglais (français) » en français, comme le reste de l'appli
+  const extras = Object.values(d2.classStats).map((st) => (st.sneakAttack ? `${t('Sneak Attack (Attaque sournoise)', 'Sneak Attack')} ${st.sneakAttack}`
+    : st.rageDamage ? `${t('Rage Damage (dégâts de Rage)', 'Rage Damage')} +${st.rageDamage}` : st.martialArts ? `${t('Martial Arts (Arts martiaux)', 'Martial Arts')} ${st.martialArts}` : '')).filter(Boolean);
   const slots = d2.slots.map((x) => x.max).join('/');
   return {
     q: t(`Niveau ${before} → ${s.level}`, `Level ${before} → ${s.level}`),
