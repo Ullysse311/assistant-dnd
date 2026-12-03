@@ -22,8 +22,15 @@ export function loadLang(l) {
   const L = l === 'en' ? 'en' : 'fr';
   if (Object.keys(DICTS[L]).length) return Promise.resolve();
   if (!loading[L]) {
-    loading[L] = fetch(`/dist/i18n-${L}.json?v=${encodeURIComponent(BUILD)}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    const url = `/dist/i18n-${L}.json?v=${encodeURIComponent(BUILD)}`;
+    loading[L] = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        // aussi dans le cache de la coquille (celui du service worker de cette version) : l'appli redémarre hors ligne
+        // dans la bonne langue, même si le service worker ne contrôlait pas encore la page
+        try { if (typeof caches !== 'undefined') { const copy = r.clone(); caches.open(`gdg-shell-${BUILD}`).then((c) => c.put(url, copy)).catch(() => {}); } } catch (e) { /* navigation privée */ }
+        return r.json();
+      })
       .then((d) => { Object.assign(DICTS[L], d); })
       .catch((e) => { loading[L] = null; throw e; });
   }

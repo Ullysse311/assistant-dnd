@@ -1,6 +1,11 @@
 /* Bilan de santé du serveur (Réglages → Administration) fuseau horaire de la campagne (Réglages → Campagne) et création de la première campagne (écran des campagnes). Les textes des points viennent du serveur, déjà dans la
    langue du compte ; ici seulement le cadre. Mêmes clés en français et en anglais. */
 const fr = {
+  'offline.title': 'Pas de réseau',
+  'offline.text': 'Le Grimoire a besoin du réseau pour ouvrir ta session et afficher les données de la table. Tu n’es pas déconnecté : rien à retaper.',
+  'offline.pending': { one: '{n} saisie en attente est gardée sur cet appareil et partira au retour du réseau.', other: '{n} saisies en attente sont gardées sur cet appareil et partiront au retour du réseau.' },
+  'offline.auto': 'Nouvel essai automatique dès que le réseau revient.',
+  'offline.retry': 'Réessayer',
   'sante.remind.tomorrow': 'Expédition demain à {time}',
   'sante.remind.tomorrow.noTime': 'Expédition demain',
   'sante.remind.today': 'Expédition aujourd’hui à {time}',
@@ -26,6 +31,11 @@ const fr = {
   'sante.sumErr': { one: '{n} problème à corriger', other: '{n} problèmes à corriger' },
 };
 const en = {
+  'offline.title': 'No network',
+  'offline.text': 'The Grimoire needs the network to open your session and show the table’s data. You are not signed out: nothing to type again.',
+  'offline.pending': { one: '{n} entry is kept on this device and will be sent when the network is back.', other: '{n} entries are kept on this device and will be sent when the network is back.' },
+  'offline.auto': 'It tries again automatically as soon as the network is back.',
+  'offline.retry': 'Try again',
   'sante.remind.tomorrow': 'Expedition tomorrow at {time}',
   'sante.remind.tomorrow.noTime': 'Expedition tomorrow',
   'sante.remind.today': 'Expedition today at {time}',

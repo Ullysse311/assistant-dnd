@@ -109,10 +109,43 @@ function resolveView(r) {
   return views.get(r.name) || views.get('notfound');
 }
 
+let offlineStart = false; // démarrage sans réseau : écran d'attente au lieu de la connexion (la session reste valable)
+
+function offlineHtml() {
+  const n = api.queue.size();
+  return `<div class="auth"><div class="card one" role="status" data-key="offline-start"><h1>${th('offline.title')}</h1>
+    <p>${th('offline.text')}</p>${n ? `<p><b>${th('offline.pending', { n })}</b></p>` : ''}
+    <p class="hint">${th('offline.auto')}</p><div class="row"><button type="button" class="btn primary" data-a="offline-retry">${icon('refresh')}<span>${th('offline.retry')}</span></button></div></div></div>`;
+}
+/** Nouvel essai de GET /api/me après un démarrage hors ligne ; vrai quand la session est retrouvée (ou absente). */
+async function retryStart() {
+  if (!offlineStart) return true;
+  try {
+    const res = await api.get('/api/me', { noAuthRedirect: true });
+    offlineStart = false; acceptMe(res);
+    await signedIn(res.user, { navigate: false });
+  } catch (e) {
+    if (e.code === 'offline' || e.status === 0) return false;
+    offlineStart = false; setMe(null); // vraie absence de session : la connexion s'affiche
+  }
+  const r = currentRoute();
+  if (r.name === 'campaign' && getMe()) api.events.connect(r.cid);
+  renderNow();
+  return true;
+}
+
 function renderNow() {
   if (!booted) return;
   const r = currentRoute();
+  if (offlineStart) {
+    const main = document.getElementById('view');
+    document.getElementById('app')?.classList.add('bare');
+    morph(main, `<div class="view view-offline" data-view="offline" data-key="v-offline">${offlineHtml()}</div>`);
+    return;
+  }
   const me = getMe();
+  // déjà connecté : l'écran de connexion mène où l'on voulait aller (#/login?next=…)
+  if (r.name === 'login' && me) { const next = r.params.get('next'); go(next && next.startsWith('#/') && !next.startsWith('#/login') ? next : '#/', { replace: true }); return; }
   let view = resolveView(r);
   if (view?.auth !== false && !me) { go(`#/login${r.hash && r.name !== 'home' && r.name !== 'login' ? '?next=' + encodeURIComponent(r.hash) : ''}`, { replace: true }); return; }
   if (view?.scope === 'campaign' && r.name !== 'campaign') view = views.get('notfound');
@@ -214,7 +247,16 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
     if (err) throw err;
     acceptMe(res);
     await signedIn(res.user, { navigate: false });
-  } catch (e) { setMe(null); }
+  } catch (e) {
+    setMe(null);
+    // pas de réseau (et non « pas de session ») : on n'envoie pas vers la connexion, on attend le réseau
+    if (e.code === 'offline' || e.status === 0) {
+      offlineStart = true;
+      window.addEventListener('online', () => retryStart());
+      document.addEventListener('click', (ev) => { if (ev.target.closest?.('[data-a="offline-retry"]')) retryStart(); });
+      const tick = setInterval(async () => { if (await retryStart()) clearInterval(tick); }, 15000);
+    }
+  }
   booted = true;
   const r = currentRoute();
   if (r.name === 'campaign' && getMe()) api.events.connect(r.cid);

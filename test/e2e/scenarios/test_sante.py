@@ -80,3 +80,32 @@ def t_fuseau(b):
     p.select_option('#f-campTz', 'Europe/Paris')
     p.click('form[data-form="ou-camp"] button[type="submit"]'); settle(p, 600)
     ctx.close()
+
+
+@test('démarrage sans réseau : écran « Pas de réseau » (pas la connexion), reprise seule au retour du réseau ; #/login déjà connecté suit next', real=True)
+def t_offline_start(b):
+    ctx, p = new_page(b, w=390, h=844, real=True)
+    login(p, 'julien')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    # le service worker prend la main (coquille et dictionnaire en cache)
+    p.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)", timeout=10000)
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    p.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
+    settle(p, 600)
+    ctx.set_offline(True)
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    p.wait_for_selector('[data-key="offline-start"]', timeout=8000)
+    txt = p.inner_text('[data-key="offline-start"]')
+    assert 'Pas de réseau' in txt and 'déconnecté' in txt, txt
+    assert p.locator('form[data-form="login"]').count() == 0, 'pas d’écran de connexion hors ligne'
+    shot(p, 'sante-hors-ligne-390')
+    ctx.set_offline(False)
+    # reprise automatique (événement « online ») ; sinon le bouton « Réessayer »
+    settle(p, 1500)
+    if p.locator('[data-a="offline-retry"]').count():
+        p.click('[data-a="offline-retry"]')
+    p.wait_for_function("!document.querySelector('[data-key=\"offline-start\"]') && document.querySelector('.view') && !document.querySelector('form[data-form=\"login\"]')", timeout=15000)
+    # connecté, #/login?next=… mène à next
+    go(p, f"#/login?next=%23%2Fc%2F{cid}%2Fcarnet"); settle(p, 600)
+    p.wait_for_function("location.hash.endsWith('/carnet')", timeout=8000)
+    ctx.close()
