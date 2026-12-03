@@ -64,7 +64,7 @@ def t_real_en(b):
     p.wait_for_selector('.view-dashboard', timeout=10000)
     settle(p, 600)
     assert p.evaluate('document.documentElement.lang') == 'en'
-    assert 'Home' in p.inner_text('#tabs')
+    assert 'Tonight' in p.inner_text('#tabs'), p.inner_text('#tabs')
     clean(p)
     assert_clean(p, 'sarah')
     ctx.close()

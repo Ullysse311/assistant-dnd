@@ -33,8 +33,11 @@ export default {
       <p class="small">${th('outils.help.credits')}</p>
       <p class="small muted">${th('outils.help.noBrand')}</p>
       ${attributionHtml()}</section>`;
+    // 2.0 (chantier A) : la visite des nouveautés se rejoue d'ici (action globale tour-open, core/tour.js)
+    const tour = `<section class="card" aria-labelledby="ou-help-tour" data-key="tour"><div class="card-h"><h2 id="ou-help-tour">${icon('tour')}${th('fd.tour.title')}</h2></div>
+      <button type="button" class="btn" data-a="tour-open">${icon('tour')}<span>${th('fd.tour.again')}</span></button></section>`;
     return `<header class="view-h" data-key="head"><div><h1>${th('outils.help.title')}</h1><p>${th('outils.help.intro')}</p></div></header>
-      <div class="ou-help">${faq}${vis}${shortcuts}${commandsHtml(ctx)}${guide}${about}</div>`;
+      <div class="ou-help">${tour}${faq}${vis}${shortcuts}${commandsHtml(ctx)}${guide}${about}</div>`;
   },
   actions: {
     'ou-help-guide': (el, ctx) => ctx.set({ guide: true }),

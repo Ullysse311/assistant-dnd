@@ -7,6 +7,7 @@
 import { app } from '../core/app.js';
 import { hooks as shellHooks } from '../core/shell.js';
 import { registerGlobalActions } from '../core/actions.js';
+import { confirmGroupPublish } from '../core/publish.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { t, th, term, termText, fmtRel, DICTS } from '../core/i18n.js';
@@ -223,11 +224,9 @@ export function visSeg(ctx, { name, value, action, options = VIS, label = t('soi
 export const visBadge = (v) => (v && v !== 'group' ? `<span class="pill line so-visb">${icon(v === 'private' ? 'lock' : 'eye')}${th('vis.' + v)}</span>` : '');
 
 /** Confirmation avant la première publication au groupe (une fois par compte). */
-export async function confirmGroupOnce(ctx) {
-  if (ctx.prefs?.soireeGroupOk) return true;
-  const ok = await ctx.confirm(t('soiree.vis.firstGroup'), { title: t('soiree.vis.firstGroupTitle'), ok: t('soiree.vis.firstGroupOk'), careful: true });
-  if (ok) ctx.setPrefs({ soireeGroupOk: true });
-  return ok;
+export async function confirmGroupOnce() {
+  // 2.0 : la confirmation commune (même texte partout, une seule fois par compte) : core/publish.js
+  return confirmGroupPublish();
 }
 
 /** Mot d'état de santé (« En péril » est un terme de jeu). */

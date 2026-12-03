@@ -3,7 +3,11 @@
    d'espèce, emplacements de sorts et magie de pacte, concentration, ressources, dés de vie, jets contre la mort,
    épuisement, repos guidés, montée de niveau, multiclassage). Toute modification de jeu passe par le moteur de
    règles (act) avec annulation ; l'édition libre par PUT …/sheet. La photo de la fiche papier reste à portée
-   de doigt (bouton flottant). */
+   de doigt (bouton flottant).
+   2.0 « l'essentiel d'abord » : PV, CA, états sont dans le bandeau du personnage (core/hud.js) en haut de l'écran ;
+   l'en-tête de la fiche est compact, les contrôles secondaires (photo, portrait, historique, réglages, suivi
+   léger/complet, personnage actif, nouveau personnage) passent dans le menu « ⋯ » ; les compétences maîtrisées
+   d'abord, les autres repliées. Cette vue fournit au bandeau l'écriture de la fiche (setHudHooks). */
 import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import {
@@ -17,6 +21,14 @@ import { trackingMode, pips, sneakDice, critExpr } from './_espace-logic.js';
 import { initials } from '../core/util.js';
 import { knownTerm } from '../../../shared/i18n-terms.js';
 import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
+import { CLASS_STATS } from '../../../shared/i18n-terms.js';
+import { setHudHooks } from '../core/hud.js';
+import { hooks as shellHooks } from '../core/shell.js';
+
+// le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
+// sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
+setHudHooks({ act, conditions: conditionsFlow });
+shellHooks.hudCharacter = (ctx) => (['fiche', 'sac'].includes(ctx.view?.id) ? shownChar(ctx) : null);
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
@@ -117,11 +129,17 @@ function abilitiesCard(ctx, c, d) {
 
 function skillsCard(ctx, c, d) {
   const own = c.access === 'owner';
+  const item = (k) => {
+    const s = d.skills[k.id];
+    return `<li data-key="sk-${k.id}"><button type="button" class="esp-skill${s.prof ? ' prof' : ''}${s.prof === 2 ? ' exp' : ''}" data-a="f-roll" data-kind="skill" data-id="${k.id}" ><i aria-hidden="true"></i><span>${ctx.term(k.en, k.fr, { bold: false })}</span><b>${sign(s.bonus)}</b></button></li>`;
+  };
+  // l'essentiel d'abord : les compétences maîtrisées (expertise en tête), les autres repliées
+  const mine = SKILLS.filter((k) => d.skills[k.id]?.prof).sort((a, b) => (d.skills[b.id].prof - d.skills[a.id].prof));
+  const rest = SKILLS.filter((k) => !d.skills[k.id]?.prof);
+  const list = mine.length ? `<ul class="esp-skills" data-key="sk-mine">${mine.map(item).join('')}</ul>` : '';
+  const more = rest.length ? `<details class="fd-skill-more" data-key="sk-more"${mine.length ? '' : ' open'}><summary>${ctx.th('fd.fiche.otherSkills', { n: rest.length })}</summary><ul class="esp-skills">${rest.map(item).join('')}</ul></details>` : '';
   return `<section class="card esp-card" data-key="skills" aria-labelledby="sk-h"><div class="card-h"><h2 id="sk-h">${ctx.icon('star')}${ctx.term('Skills', 'Compétences')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="skills" aria-label="${ctx.th('espace.edit.title', { what: ctx.termText('Skills', 'Compétences') })}">${ctx.icon('edit')}</button>` : ''}</div>
-    <ul class="esp-skills">${SKILLS.map((k) => {
-      const s = d.skills[k.id];
-      return `<li data-key="sk-${k.id}"><button type="button" class="esp-skill${s.prof ? ' prof' : ''}${s.prof === 2 ? ' exp' : ''}" data-a="f-roll" data-kind="skill" data-id="${k.id}" ><i aria-hidden="true"></i><span>${ctx.term(k.en, k.fr, { bold: false })}</span><b>${sign(s.bonus)}</b></button></li>`;
-    }).join('')}</ul></section>`;
+    ${list}${more}</section>`;
 }
 
 function attacksCard(ctx, c, d) {
@@ -140,15 +158,16 @@ function attacksCard(ctx, c, d) {
 
 function magicCard(ctx, c, d) {
   if (!d.slots.length && !d.pact.max && d.spellDc == null) return '';
-  return `<section class="card esp-card" data-key="magic" aria-labelledby="mg-h"><div class="card-h"><h2 id="mg-h">${ctx.icon('wand')}${ctx.th('espace.magic.title')}</h2>${d.spellDc != null ? `<span class="pill">${ctx.th('espace.magic.dc', { dc: d.spellDc, atk: sign(d.spellAttack) })}</span>` : ''}</div>
+  return `<section class="card esp-card" data-key="magic" id="fd-magie" aria-labelledby="mg-h"><div class="card-h"><h2 id="mg-h">${ctx.icon('wand')}${ctx.th('espace.magic.title')}</h2>${d.spellDc != null ? `<span class="pill">${ctx.th('espace.magic.dc', { dc: d.spellDc, atk: sign(d.spellAttack) })}</span>` : ''}</div>
     ${slotsBlock(ctx, c, d) || `<p class="muted small">${ctx.th('espace.magic.noSlots')}</p>`}</section>`;
 }
 
 function resourcesCard(ctx, c, d) {
   const own = c.access === 'owner';
   const stats = Object.entries(d.classStats).flatMap(([cid, st]) => Object.entries(st).filter(([k]) => !['dc', 'sneakDice', 'divineSparkDice', 'weaponMastery'].includes(k)).map(([k, v]) => [cid, k, v]));
-  const LABELS = { sneakAttack: ['Sneak Attack', 'Attaque sournoise'], rageDamage: ['Rage Damage', 'Dégâts de Rage'], attacks: ['Extra Attack', 'Attaque supplémentaire'], martialArts: ['Martial Arts', 'Arts martiaux'], unarmoredMovement: ['Unarmored Movement', 'Déplacement sans armure'], inspirationDie: ['Bardic Inspiration', 'Inspiration bardique'], invocations: ['Eldritch Invocations', 'Manifestations occultes'], divineSpark: ['Divine Spark', 'Étincelle divine'] };
-  const statHtml = stats.filter(([, k]) => LABELS[k]).map(([, k, v]) => `<span class="pill line">${ctx.esc(ctx.termText(...LABELS[k]))} ${ctx.esc(v)}</span>`).join('');
+  // B-04 : « attacks » est le nombre d'attaques par action Attaque (1 avant Extra Attack), pas « Extra Attack 1 »
+  const SHOWN = ['sneakAttack', 'rageDamage', 'attacks', 'martialArts', 'unarmoredMovement', 'inspirationDie', 'invocations', 'divineSpark'];
+  const statHtml = stats.filter(([, k]) => SHOWN.includes(k) && CLASS_STATS[k]).map(([, k, v]) => `<span class="pill line">${ctx.esc(ctx.termText(CLASS_STATS[k].en, CLASS_STATS[k].fr))} ${ctx.esc(v)}</span>`).join('');
   return `<section class="card esp-card" data-key="res" aria-labelledby="rs-h"><div class="card-h"><h2 id="rs-h">${ctx.icon('flame')}${ctx.th('espace.res.title')}</h2>${own ? `<button type="button" class="btn ghost sm" data-a="f-res-add">${ctx.icon('plus')}<span>${ctx.th('espace.res.addShort')}</span></button>` : ''}</div>
     ${statHtml ? `<div class="chips esp-stats">${statHtml}</div>` : ''}
     ${resourcesBlock(ctx, c, d) || `<p class="muted small">${ctx.th('espace.res.none')}</p>`}</section>`;
@@ -219,7 +238,7 @@ function noCharacter(ctx) {
 }
 
 function switcher(ctx, list, c) {
-  if (list.length < 2 && ctx.role === 'guest') return '';
+  if (list.length < 2) return '';
   return `<div class="esp-switch" data-key="switch" role="group" aria-label="${ctx.th('espace.char.mine')}">${list.map((x) => `<a class="chip${x.id === c.id ? ' on' : ''}" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'fiche', id: x.id }))}"${x.id === c.id ? ' aria-current="page"' : ''} data-key="sw-${ctx.esc(x.id)}">${x.status === 'dead' ? ctx.icon('skull') : x.status === 'retired' ? ctx.icon('moon') : ctx.icon('user')}<span>${ctx.esc(x.name)}</span></a>`).join('')}
     <button type="button" class="chip esp-dashed" data-a="esp-new-char">${ctx.icon('plus')}<span>${ctx.th('espace.char.new')}</span></button></div>`;
 }
@@ -235,39 +254,64 @@ function render(ctx) {
   const d = derive(c.sheet);
   const mode = ctx.ui[`mode:${c.id}`] || trackingMode(c.sheet);
   const own = c.access === 'owner' && ctx.role !== 'guest';
-  const isActive = ctx.character?.id === c.id;
   const paper = c.sheet.paperPhoto;
-  const head = `<header class="view-h esp-fiche-h" data-key="head">
-      <div class="perso-h">${own ? `<button type="button" class="esp-portrait-b" data-a="f-portrait" aria-label="${th('espace.portrait.change')}" title="${th('espace.portrait.change')}">${portraitHtml(ctx, c, 'esp-plg')}</button>` : portraitHtml(ctx, c, 'esp-plg')}
-        <div><h1>${esc(c.name)}</h1><p>${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || th('espace.mode.light'))}</p>${statusPill(ctx, c)}${c.status === 'dead' && c.sheet.epitaph ? `<p class="esp-epitaph">« ${esc(c.sheet.epitaph)} »</p>` : ''}</div></div>
-      <div class="row">
-        ${own ? `<button type="button" class="btn${paper ? '' : ' ghost onbg'}" data-a="f-paper">${icon(paper ? 'paper' : 'camera')}<span>${th(paper ? 'espace.paper.open' : 'espace.paper.add')}</span></button>` : ''}
-        <button type="button" class="iconbtn bordered" data-a="f-history" aria-label="${th('espace.hist.open')}" title="${th('espace.hist.open')}">${icon('clock')}</button>
-        ${own ? `<button type="button" class="iconbtn bordered" data-a="f-settings" aria-label="${th('espace.char.settingsShort')}" title="${th('espace.char.settingsShort')}">${icon('gear')}</button>` : ''}
-      </div></header>`;
-  const modeSeg = `<div class="row between esp-modebar" data-key="modebar"><span class="seg" role="radiogroup" aria-label="${th('espace.mode.label')}">${['light', 'full'].map((m) => `<label><input type="radio" name="fmode" value="${m}" data-a="f-mode"${mode === m ? ' checked' : ''}><span>${icon(m === 'light' ? 'heart' : 'shield')}${th('espace.mode.' + m)}</span></label>`).join('')}</span>
-    ${own && !isActive && c.status === 'active' ? `<button type="button" class="btn ghost onbg sm" data-a="esp-set-active" data-id="${esc(c.id)}">${icon('check')}<span>${th('espace.char.makeActive')}</span></button>` : isActive ? `<span class="pill ok">${icon('check')}${th('espace.char.active')}</span>` : ''}</div>`;
+  // lien « emplacements » du bandeau (?at=magie) : la carte de la magie à l'écran
+  const at = ctx.route?.params?.get('at');
+  if (at && ctx.ui._at !== at + c.id) { ctx.ui._at = at + c.id; setTimeout(() => document.getElementById('fd-magie')?.scrollIntoView({ block: 'start' }), 60); }
+  // en-tête compact : portrait, nom, classe et espèce ; les contrôles secondaires sont dans le menu « ⋯ »
+  const head = `<header class="view-h esp-fiche-h fd-fiche-h" data-key="head">
+      <div class="perso-h">${portraitHtml(ctx, c, 'esp-plg')}
+        <div><h1>${esc(c.name)}</h1><p class="fd-classline">${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || th('espace.mode.light'))}</p>${statusPill(ctx, c)}${c.status === 'dead' && c.sheet.epitaph ? `<p class="esp-epitaph">« ${esc(c.sheet.epitaph)} »</p>` : ''}</div></div>
+      <button type="button" class="iconbtn bordered" data-a="f-menu" aria-haspopup="dialog" aria-label="${th('fd.fiche.menu')}" title="${th('fd.fiche.menu')}">${icon('more')}</button></header>`;
   const roll = ctx.ui.lastRoll && ctx.ui.lastRoll.cid === c.id ? rollHtml(ctx, ctx.ui.lastRoll, { key: 'lastroll' }) : '';
   const vitals = `<section class="card esp-card esp-vitals" data-key="vitals" aria-labelledby="vt-h"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><span class="pill">${th('w.perso.ac')} ${d.ac}</span></div>
       ${hpBlock(ctx, c, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${mode === 'full' ? statsRow(ctx, d) : ''}</section>`;
+  const cmd = own ? `<div class="fd-cmd" data-key="fd-cmd">${commandBar(ctx, { id: 'fiche', hint: false })}</div>` : '';
+  // avantage / désavantage pour le prochain d20 de la fiche (ex. le nain contre Empoisonné), remis à « normal » après le jet
+  const rm = ['normal', 'adv', 'dis'].includes(ctx.ui.rollMode) ? ctx.ui.rollMode : 'normal';
+  const rollMode = own ? `<div class="row esp-rollmode fd-rollmode" data-key="rollmode"><span class="seg sm" role="radiogroup" aria-label="${th('espace.roll.nextMode')}">${['normal', 'adv', 'dis'].map((m) => `<label><input type="radio" name="f-rollmode" value="${m}" data-a="f-rollmode"${m === rm ? ' checked' : ''}><span>${th('soiree.dice.' + m)}</span></label>`).join('')}</span><small class="muted">${th('espace.roll.nextModeHint')}</small></div>` : '';
   let main;
   if (mode === 'light') {
     const pinned = Array.isArray(c.sheet.pinnedRes) ? c.sheet.pinnedRes : null;
     const res = resourcesBlock(ctx, c, d, { only: pinned || undefined });
-    main = `<div class="esp-grid">${vitals}${deathSaves(ctx, c, d)}
+    main = `<div class="esp-grid" data-mode="light" data-key="grid-light">${vitals}${deathSaves(ctx, c, d)}${cmd}
       <section class="card esp-card" data-key="lres" aria-labelledby="lr-h"><div class="card-h"><h2 id="lr-h">${icon('flame')}${th('espace.res.chosen')}</h2>${own ? `<span class="row nowrap"><button type="button" class="btn ghost sm" data-a="f-res-pick">${icon('sliders')}<span>${th('espace.res.pick')}</span></button><button type="button" class="btn ghost sm" data-a="f-res-add">${icon('plus')}<span>${th('espace.res.addShort')}</span></button></span>` : ''}</div>
         ${res || `<p class="muted small">${th('espace.res.lightNone')}</p>`}${slotsBlock(ctx, c, d)}</section>
       <section class="card esp-card" data-key="lrest">${restsCard(ctx, c, d)}<p class="hint">${th('espace.mode.lightHint')}</p></section></div>`;
   } else {
-    main = `<div class="esp-grid">${vitals}${deathSaves(ctx, c, d)}
+    // l'essentiel d'abord : PV et états (bandeau + carte), attaques, magie, ressources, repos ; puis jets et détails
+    main = `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
+      ${attacksCard(ctx, c, d)}${magicCard(ctx, c, d)}${resourcesCard(ctx, c, d)}
       <section class="card esp-card" data-key="rest" aria-labelledby="rt-h"><div class="card-h"><h2 id="rt-h">${icon('campfire')}${th('espace.rest.title')}</h2></div>${restsCard(ctx, c, d)}</section>
-      ${abilitiesCard(ctx, c, d)}${attacksCard(ctx, c, d)}${skillsCard(ctx, c, d)}${magicCard(ctx, c, d)}${resourcesCard(ctx, c, d)}${detailsCard(ctx, c, d)}${featuresCard(ctx, c, d)}</div>`;
+      ${abilitiesCard(ctx, c, d)}${skillsCard(ctx, c, d)}${detailsCard(ctx, c, d)}${featuresCard(ctx, c, d)}</div>`;
   }
   const fab = paper ? `<button type="button" class="esp-fab" data-a="f-paper-view" aria-label="${th('espace.paper.open')}" title="${th('espace.paper.open')}" data-key="fab">${icon('paper')}</button>` : '';
-  // avantage / désavantage pour le prochain d20 de la fiche (ex. le nain contre Empoisonné), remis à « normal » après le jet
-  const rm = ['normal', 'adv', 'dis'].includes(ctx.ui.rollMode) ? ctx.ui.rollMode : 'normal';
-  const rollMode = own ? `<div class="row esp-rollmode" data-key="rollmode"><span class="seg sm" role="radiogroup" aria-label="${th('espace.roll.nextMode')}">${['normal', 'adv', 'dis'].map((m) => `<label><input type="radio" name="f-rollmode" value="${m}" data-a="f-rollmode"${m === rm ? ' checked' : ''}><span>${th('soiree.dice.' + m)}</span></label>`).join('')}</span><small class="muted">${th('espace.roll.nextModeHint')}</small></div>` : '';
-  return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}${own ? commandBar(ctx, { id: 'fiche', hint: false }) : ''}${modeSeg}${rollMode}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;
+  return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;
+}
+
+/** Menu « ⋯ » de la fiche : suivi léger ou complet, photo de la fiche papier, portrait, historique, réglages,
+    personnage actif, nouveau personnage. Chaque entrée garde l'action (data-a) qu'elle avait dans l'en-tête 1.x. */
+function ficheMenu(ctx, c) {
+  const { th, icon, esc } = ctx;
+  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const mode = ctx.ui[`mode:${c.id}`] || trackingMode(c.sheet);
+  const isActive = ctx.character?.id === c.id;
+  const paper = c.sheet?.paperPhoto;
+  const item = (a, ic, label, extra = '') => `<div class="menu-row"><button type="button" class="btn block ghost menu-i" data-a="${a}"${extra}>${icon(ic)}<span>${label}</span></button></div>`;
+  const modes = own ? `<fieldset class="field fd-modes"><legend>${th('fd.fiche.mode')}</legend><span class="seg full" role="radiogroup" aria-label="${th('espace.mode.label')}">${['light', 'full'].map((m) => `<label><input type="radio" name="fmode" value="${m}" data-a="f-mode"${mode === m ? ' checked' : ''}><span>${icon(m === 'light' ? 'heart' : 'shield')}${th('espace.mode.' + m)}</span></label>`).join('')}</span></fieldset>` : '';
+  const body = `<div class="menu-sheet">${modes}<section class="menu-sec">
+    ${own ? item('f-paper', paper ? 'paper' : 'camera', th(paper ? 'espace.paper.open' : 'espace.paper.add')) : ''}
+    ${own ? item('f-portrait', 'user', th('espace.portrait.change')) : ''}
+    ${item('f-history', 'clock', th('espace.hist.open'))}
+    ${own ? item('f-settings', 'gear', th('espace.char.settingsShort')) : ''}
+    ${own && !isActive && c.status === 'active' ? item('esp-set-active', 'check', th('espace.char.makeActive'), ` data-id="${esc(c.id)}"`) : ''}
+    ${isActive ? `<p class="menu-user"><span class="pill ok">${icon('check')}${th('espace.char.active')}</span></p>` : ''}
+    ${ctx.role !== 'guest' ? item('esp-new-char', 'plus', th('espace.char.new')) : ''}</section></div>`;
+  const s = ctx.sheet({ title: `${icon('spQuill')} ${th('fd.fiche.menuTitle', { name: c.name })}`, body, cls: 'fd-fiche-menu' });
+  // une entrée ouvre sa propre feuille : le menu se ferme d'abord (le changement de suivi le laisse ouvert)
+  s.el.addEventListener('click', (e) => { const el = e.target.closest('button[data-a]'); if (el && !el.disabled) s.close(null); }, true);
+  s.el.addEventListener('change', (e) => { if (e.target.name === 'fmode') setTimeout(() => s.close(null), 150); });
+  return s;
 }
 
 /** « de Force », « d’Intelligence » (élision devant une voyelle). */
@@ -295,10 +339,16 @@ async function doRoll(ctx, expr, label, o = {}) {
 export default {
   id: 'fiche', scope: 'campaign', title: 'espace.nav.fiche', navTitle: 'espace.nav.fiche', icon: 'shield', nav: true, order: 11, roles: ['gm', 'player'],
   onEnter(ctx) {
-    if (ctx.route?.params?.get('new') === '1') setTimeout(() => newCharacterWizard(ctx), 200);
+    // ?new=1 (lien « Nouveau personnage ») : l'assistant s'ouvre une fois, puis l'adresse est nettoyée (B-14 : un
+    // rechargement ne le rouvre plus)
+    if (ctx.route?.params?.get('new') === '1') {
+      ctx.go(ctx.href({ cid: ctx.cid, view: 'fiche', id: ctx.route.id || undefined }), { replace: true });
+      setTimeout(() => newCharacterWizard(ctx), 200);
+    }
   },
   render,
   actions: {
+    'f-menu': (el, ctx) => { const c = cur(ctx); if (c) ficheMenu(ctx, c); },
     'f-mode': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;
       ctx.set({ [`mode:${c.id}`]: el.value });

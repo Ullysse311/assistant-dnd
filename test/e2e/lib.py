@@ -109,6 +109,27 @@ def set_prefs(page, **prefs):
     settle(page, 200)
 
 
+def nav_hrefs(page):
+    """2.0 : toutes les adresses de navigation offertes : barre des espaces, rail, onglets de l'espace et plan de la
+    campagne du menu de l'en-tête (qui remplace la feuille « Plus » de la 1.x)."""
+    hrefs = page.evaluate("Array.from(document.querySelectorAll('#rail a, #tabs a, #subnav a')).map((a) => a.getAttribute('href'))")
+    if page.locator('#top [data-a="menu-open"]').count():
+        page.click('#top [data-a="menu-open"]')
+        page.wait_for_selector('dialog.sheet[open] .menu-sheet', timeout=5000)
+        hrefs += page.evaluate("Array.from(document.querySelectorAll('dialog.sheet[open] a')).map((a) => a.getAttribute('href'))")
+        page.keyboard.press('Escape')
+        settle(page, 300)
+    return [h for h in hrefs if h]
+
+
+def fiche_menu(page, action):
+    """2.0 : les contrôles secondaires de la fiche (photo, historique, réglages, suivi…) sont dans le menu « ⋯ »."""
+    page.click('[data-a="f-menu"]')
+    page.wait_for_selector('dialog.sheet[open].fd-fiche-menu', timeout=5000)
+    page.click(f'dialog.sheet[open].fd-fiche-menu [data-a="{action}"]')
+    settle(page, 300)
+
+
 def no_overflow(page, label):
     sw = page.evaluate('document.documentElement.scrollWidth')
     iw = page.evaluate('window.innerWidth')

@@ -25,7 +25,8 @@ export const prettySlug = (s) => String(s || '').replace(/[-_]+/g, ' ').replace(
 export function classLine(d) {
   return (d?.classes || []).map((x) => {
     const sub = x.subclass ? (x.subclassEn && x.subclassEn !== x.subclass ? termText(x.subclassEn, x.subclassFr) : prettySlug(x.subclass)) : '';
-    return `${termText(x.en || x.id, x.fr)} ${x.level}${sub ? ` (${sub})` : ''}`;
+    // « Rogue (Roublard) 4 · Thief (Voleur) » : sans parenthèses imbriquées (constat de production n° 2)
+    return `${termText(x.en || x.id, x.fr)} ${x.level}${sub ? ` · ${sub}` : ''}`;
   }).join(' / ');
 }
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);

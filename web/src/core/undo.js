@@ -2,14 +2,27 @@
    le bouton d'annulation de l'en-tête (et Ctrl+Z) dépile. */
 const stack = [];
 const listeners = new Set();
+const pushListeners = new Set();
 const emit = () => { for (const fn of listeners) fn(); };
 
-/** Ajoute une action annulable. run() peut être asynchrone. */
+/** Ajoute une action annulable. run() peut être asynchrone. Les écouteurs onPush la reçoivent (toast « Annuler »). */
 export function pushUndo(label, run) {
-  stack.push({ label: String(label || ''), run });
+  const item = { label: String(label || ''), run };
+  stack.push(item);
   if (stack.length > 30) stack.shift();
   emit();
+  for (const fn of pushListeners) { try { fn(item); } catch (e) { /* un écouteur ne bloque pas les autres */ } }
 }
+/** Annule une action précise (bouton « Annuler » de son message) si elle est encore dans la pile. */
+export async function undoItem(item) {
+  const i = stack.indexOf(item);
+  if (i < 0) return null;
+  stack.splice(i, 1);
+  emit();
+  await item.run();
+  return item.label;
+}
+export const onPush = (fn) => { pushListeners.add(fn); return () => pushListeners.delete(fn); };
 /** Annule la dernière action ; renvoie son libellé (ou null s'il n'y avait rien). */
 export async function undo() {
   const u = stack.pop();

@@ -21,6 +21,7 @@ import { toast } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { copyBtn, skel } from './_outils.js';
 import { lastEndedSession, sessionRecapHtml } from './_shared.js';
+import { newCharacterWizard } from './_espace-flows.js';
 
 const STEPS = ['character', 'dashboard', 'theme', 'claude'];
 const VIS = ['private', 'gm', 'group'];
@@ -100,7 +101,8 @@ function stepCharacter(ctx) {
   const mine = (q.data?.items || []).filter((c) => c.mine && c.status === 'active');
   const list = mine.length ? `<ul class="list" data-key="wel-chars">${mine.map((c) => `<li data-key="wc-${esc(c.id)}"><span class="grow"><span class="t">${esc(c.name)}</span><br><span class="s">${esc((c.classes || []).map((x) => { const k = CLASSES[x.id]; return `${k ? termOf(ctx, k) : x.id} ${x.level}`; }).join(' / '))}</span></span>
       ${ctx.character?.id === c.id ? `<span class="pill ok">${th('outils.wel.char.active')}</span>` : `<button type="button" class="btn sm" data-a="ou-wel-active" data-id="${esc(c.id)}">${th('outils.wel.char.choose')}</button>`}</li>`).join('')}</ul>` : '';
-  const fiche = views.has('fiche') ? `<a class="btn${mine.length ? '' : ' primary'}" href="${esc(ctx.href({ cid: ctx.cid, view: 'fiche', params: { new: '1' } }))}">${icon('edit')}<span>${th('outils.wel.char.full')}</span></a>` : '';
+  // B-14 : l'assistant de fiche complète s'ouvre ici, dans l'accueil ; après la création, on passe à l'étape 2
+  const fiche = views.has('fiche') ? `<button type="button" class="btn${mine.length ? '' : ' primary'}" data-a="ou-wel-full">${icon('edit')}<span>${th('outils.wel.char.full')}</span></button>` : '';
   const quick = `<form class="form" data-form="ou-wel-char" data-key="wel-cform" novalidate>
       <div class="field"><label for="ou-wc-name">${th('outils.wel.char.name')}</label><input id="ou-wc-name" name="name" required maxlength="80" autocomplete="off" data-keep="1"></div>
       <div class="field"><label for="ou-wc-class">${th('outils.wel.char.class')}</label><select id="ou-wc-class" name="cls">${Object.values(CLASSES).map((c) => `<option value="${c.id}">${esc(termOf(ctx, c))}</option>`).join('')}</select></div>
@@ -198,6 +200,7 @@ export default {
     'ou-wel-go': (el, ctx) => goStep(ctx, Number(el.dataset.i) || 0),
     'ou-wel-skip': (el, ctx) => finish(ctx),
     'ou-wel-finish': (el, ctx) => finish(ctx),
+    'ou-wel-full': (el, ctx) => newCharacterWizard(ctx, { onDone: () => goStep(ctx, 1) }),
     'ou-wel-active': (el, ctx) => { ctx.setCampaignPrefs({ activeCharacter: el.dataset.id }); ctx.toast(ctx.t('outils.wel.char.activated'), { type: 'ok' }); },
     'ou-wel-tpl': (el, ctx) => {
       const id = el.value;

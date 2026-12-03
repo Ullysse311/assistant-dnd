@@ -55,6 +55,39 @@ export const P = {
   refresh: 'M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4',
   quest: 'M5 3h10l4 4v14H5zM15 3v4h4M9 12l2 2 4-4',
   hourglass: 'M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9',
+  // 2.0 : les cinq espaces (dessins originaux, trait de 2 px), le menu de l'en-tête et l'ambiance de nuit
+  spCandle: 'M12 2.8c1.7 1.9 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.8-2.7 2.5-4.6zM12 10v1.5M9 11.5h6V21H9zM6 21h12',
+  spQuill: 'M12 2.8c3.9 0 6.6 4.1 6.6 9.2S15.9 21.2 12 21.2 5.4 17.1 5.4 12 8.1 2.8 12 2.8zM12 7.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM8.4 17.4c.8-1.9 2-2.8 3.6-2.8s2.8.9 3.6 2.8',
+  spBook: 'M3 5.6c3-1.1 6-.9 9 1 3-1.9 6-2.1 9-1V19c-3-1.1-6-.9-9 1-3-1.9-6-2.1-9-1zM12 6.6V20',
+  spCompass: 'M12 2.6l8.2 4.7v9.4L12 21.4l-8.2-4.7V7.3zM12 6.8l2 5.2-2 5.2-2-5.2z',
+  spScreen: 'M3 6.2l6-2.2v15.3l-6 2.2zM9 4l6 2.2v15.3L9 19.3zM15 6.2l6-2.2v15.3l-6 2.2z',
+  spMore: 'M6 12h.01M12 12h.01M18 12h.01M4 5h16M4 19h16',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  night: 'M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10zM16 3.5v2M15 4.5h2M20 8v1.6M19.2 8.8h1.6',
+  tour: 'M4 5h11l5 5v9H4zM15 5v5h5M8 13h8M8 16.5h5',
+  hudSlot: 'M12 3.5l6.5 8.5-6.5 8.5L5.5 12zM12 8.5l2.7 3.5-2.7 3.5L9.3 12z',
+  hudConc: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 12h.01',
+  // les 15 états du SRD (forme distincte, toujours avec le mot à côté)
+  condBlinded: 'M3 12c2.7-3.8 5.7-5.7 9-5.7s6.3 1.9 9 5.7M3 12c2.7 3.8 5.7 5.7 9 5.7M4 4l16 16',
+  condCharmed: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10zM19.5 2.5v3M18 4h3',
+  condDeafened: 'M7.5 9a4.5 4.5 0 1 1 9 0c0 3.2-3.2 3.8-3.2 6.8a2.6 2.6 0 0 1-5.2 0M4 4l16 16',
+  condExhaustion: 'M3 8h15v8H3zM21 10.5v3M6 11v2',
+  condFrightened: 'M12 3.5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9 9.5v1.2M15 9.5v1.2M8 15.5l2-1.5 2 1.5 2-1.5 2 1.5',
+  condGrappled: 'M7 11V6.5a1.5 1.5 0 0 1 3 0V10M10 10V5a1.5 1.5 0 0 1 3 0v5M13 10V6a1.5 1.5 0 0 1 3 0v5M16 11V8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L7 14',
+  condIncapacitated: 'M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7zM8.5 12h7',
+  condInvisible: 'M12 4h.01M9.3 5.6h.01M14.7 5.6h.01M9.3 8.6h.01M14.7 8.6h.01M12 10.2h.01M6.5 20h.01M8.6 16.6h.01M12 15h.01M15.4 16.6h.01M17.5 20h.01',
+  condParalyzed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM13 6.5l-4 6h4l-2 5',
+  condPetrified: 'M4 18.5l3-8 5-4.5 5 3 3 9.5zM7 10.5l5 2 5-3.5M12 12.5v6',
+  condPoisoned: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM10 14h.01M14 14h.01M10 17.5h4',
+  condProne: 'M3 18.5h18M6.5 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.5 15h10l-3-3.5h-5',
+  condRestrained: 'M9.5 14.5l5-5M8 11l-2 2a3.5 3.5 0 0 0 5 5l2-2M16 13l2-2a3.5 3.5 0 0 0-5-5l-2 2',
+  condStunned: 'M12 13a1.6 1.6 0 1 0 1.6 1.6 3.4 3.4 0 1 0-3.4-3.4 5.3 5.3 0 1 0 5.3 5.3M5 4.5l.8 1.8 1.8.8-1.8.8L5 9.7l-.8-1.8-1.8-.8 1.8-.8zM19 3l.6 1.4 1.4.6-1.4.6L19 7l-.6-1.4-1.4-.6 1.4-.6z',
+  condUnconscious: 'M4 7h5l-5 6h5M12 11h4l-4 5h4M18 4h3l-3 3.6h3',
+};
+/** Icône d'un état du SRD (id du moteur : blinded, charmed… ; « exhaustion » compris), sinon une icône neutre. */
+export const conditionIcon = (id) => {
+  const k = 'cond' + String(id || '').charAt(0).toUpperCase() + String(id || '').slice(1).toLowerCase();
+  return P[k] ? k : 'flame';
 };
 
 /** Icône SVG (décorative, aria-hidden). */
@@ -79,6 +112,8 @@ const E = {
   fleur: '<circle cx="20" cy="15" r="6"/><circle cx="29" cy="22" r="6"/><circle cx="26" cy="33" r="6"/><circle cx="14" cy="33" r="6"/><circle cx="11" cy="22" r="6"/><circle cx="20" cy="25" r="3.5"/><path d="M40 4l1.6 4.4L46 10l-4.4 1.6L40 16l-1.6-4.4L34 10l4.4-1.6z"/>',
   // créations originales pour John (feuille dont la nervure est une corne torsadée) et l'antre du MJ (bougie)
   feuille: '<path d="M24 44C14 38 9 29 11 18c1-6 6-11 13-14 7 3 12 8 13 14 2 11-3 20-13 26z"/><path d="M24 41V10"/><path d="M20.5 33.5l7-2.5M20.5 26.5l7-2.5M20.5 19.5l7-2.5"/><path d="M40 4l1.2 3 3 1.2-3 1.2L40 12.4l-1.2-3-3-1.2 3-1.2z"/>',
+  // 2.0 : sceau de la guilde (livre ouvert, rose des vents, deux plumes croisées), un seul tracé, lisible à 24 px
+  sceau: '<circle cx="24" cy="24" r="21"/><path d="M21 28L10.5 13.5M27 28l10.5-14.5"/><path d="M10.5 13.5c1 3.3 3.3 5.4 6.8 6.4M37.5 13.5c-1 3.3-3.3 5.4-6.8 6.4"/><path d="M24 9.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/><path d="M12 29c4.2-1.8 8.2-1.6 12 1 3.8-2.6 7.8-2.8 12-1v6.5c-4.2-1.8-8.2-1.6-12 1-3.8-2.6-7.8-2.8-12-1z"/><path d="M24 30v6.5"/>',
   bougie: '<path d="M24 5c3.5 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 1.5-5 5-9z"/><path d="M24 19v4"/><path d="M17 23h14v17H17z"/><path d="M17 27c2.5 0 2.5 4 5 4s1.5-4 4-4 2 3 5 3"/><path d="M11 40h26l-2 4H13z"/><path d="M12 11l-3-2M36 11l3-2M10 18H7M38 18h3"/>',
 };
 export const MOTIFS = Object.keys(E);

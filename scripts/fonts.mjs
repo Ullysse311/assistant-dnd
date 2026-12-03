@@ -2,6 +2,8 @@
 // Polices des thèmes hébergées par le Grimoire lui-même (pas d'appel à Google Fonts : vie privée, CSP stricte, hors ligne).
 // Source : paquets npm @fontsource/* (licence SIL OFL 1.1). Sous-ensemble « latin » (couvre tout le français, œ et €).
 // Usage : npm i -D @fontsource/<famille>… puis node scripts/fonts.mjs  → web/fonts/*.woff2 + web/fonts/fonts.css
+// FONTSOURCE_EXTRA (facultatif) : dossiers supplémentaires (séparés par « : ») où chercher un paquet @fontsource absent de
+// node_modules (paquet téléchargé à part avec « npm pack », le temps de l'ajouter aux devDependencies).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +11,15 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'web', 'fonts');
 const NM = process.env.FONTSOURCE_DIR || path.join(ROOT, 'node_modules', '@fontsource');
+const EXTRA = String(process.env.FONTSOURCE_EXTRA || '').split(':').filter(Boolean);
+/** Dossier du paquet @fontsource/<slug> : node_modules d'abord, puis FONTSOURCE_EXTRA. */
+const pkgDir = (s) => [NM, ...EXTRA].map((d) => path.join(d, s)).find((d) => fs.existsSync(path.join(d, 'files'))) || path.join(NM, s);
 
 // famille : [graisses normales], [graisses italiques]
 export const FONTS = {
   'Alegreya SC': [[500, 700]], 'Alegreya Sans': [[400, 500, 700, 800], [400]], 'Almendra SC': [[400]], 'Atkinson Hyperlegible': [[400, 700], [400]],
+  // 2.0 : police de texte par défaut (Braille Institute, SIL OFL 1.1) ; l'ancienne reste pour les thèmes qui la nomment
+  'Atkinson Hyperlegible Next': [[400, 600, 700], [400]],
   Bitter: [[400, 600], [400]], Cinzel: [[500, 700]], 'Cormorant SC': [[500, 700]], 'Crimson Pro': [[400, 600], [400]], 'EB Garamond': [[400, 600], [400]],
   Fondamento: [[400]], 'Fredericka the Great': [[400]], 'IBM Plex Sans': [[400, 600], [400]], 'IM Fell English SC': [[400]], Lato: [[400, 700], [400]],
   Lexend: [[400, 600]], 'Lilita One': [[400]], Marcellus: [[400]], 'Marcellus SC': [[400]], Metamorphous: [[400]], Mulish: [[400, 700], [400]],
@@ -28,7 +35,7 @@ const lic = ['# Polices', '', 'Toutes les polices de ce dossier sont sous licenc
 let n = 0, bytes = 0;
 for (const [family, [normal = [], italic = []]] of Object.entries(FONTS)) {
   const s = slug(family);
-  const dir = path.join(NM, s, 'files');
+  const dir = path.join(pkgDir(s), 'files');
   if (!fs.existsSync(dir)) throw new Error(`Paquet manquant : @fontsource/${s} (npm i -D @fontsource/${s})`);
   for (const [style, weights] of [['normal', normal], ['italic', italic]]) {
     for (const w of weights) {
@@ -40,8 +47,12 @@ for (const [family, [normal = [], italic = []]] of Object.entries(FONTS)) {
       css += `@font-face{font-family:'${family}';font-style:${style};font-weight:${w};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${RANGE}}\n`;
     }
   }
-  const pkg = JSON.parse(fs.readFileSync(path.join(NM, s, 'package.json'), 'utf8'));
-  lic.push(`- ${family} — ${pkg.license || 'OFL-1.1'} — ${pkg.author?.name || pkg.author || ''}`.trim());
+  const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'package.json'), 'utf8'));
+  // titulaire des droits : métadonnées Fontsource (attribution de la licence) quand elles existent, sinon l'auteur du paquet
+  let meta = null;
+  try { meta = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'metadata.json'), 'utf8')); } catch (e) { meta = null; }
+  const holder = String(meta?.license?.attribution || '').split(/\s+\S+\.ttf:/)[0].trim() || pkg.author?.name || pkg.author || '';
+  lic.push(`- ${family} — ${meta?.license?.type || pkg.license || 'OFL-1.1'} — ${holder}`.trim());
 }
 fs.writeFileSync(path.join(OUT, 'fonts.css'), css);
 fs.writeFileSync(path.join(OUT, 'LICENCES.md'), lic.join('\n') + '\n');

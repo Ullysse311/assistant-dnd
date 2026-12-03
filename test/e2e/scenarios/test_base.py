@@ -36,12 +36,12 @@ def t_lang(b):
     assert p.evaluate('document.documentElement.lang') == 'en'
     login(p)
     first_campaign_dashboard(p)
-    assert 'Home' in p.inner_text('#tabs'), p.inner_text('#tabs')
+    assert 'Tonight' in p.inner_text('#tabs'), p.inner_text('#tabs')  # 2.0 : espaces (Tonight, Character…)
     go(p, '#/c/c_mages00000/settings')
     p.click('label:has(input[name="lang"][value="fr"])')
     settle(p, 400)
     assert 'Réglages' in p.inner_text('#top'), p.inner_text('#top')
-    assert 'Accueil' in p.inner_text('#tabs'), p.inner_text('#tabs')
+    assert 'Ce soir' in p.inner_text('#tabs') and 'Personnage' in p.inner_text('#tabs'), p.inner_text('#tabs')
     missing = p.evaluate('Array.from(window.__GDG.i18n.missing)')
     assert not missing, f'clés manquantes : {missing}'
     assert_clean(p)
@@ -166,7 +166,7 @@ def t_campaigns(b):
     p.click('a.ccard >> text=Château-Suif')
     p.wait_for_selector('.view-dashboard')
     settle(p, 400)
-    assert 'Château-Suif' in p.inner_text('#rail')
+    assert 'Château-Suif' in p.inner_text('#top'), p.inner_text('#top')  # 2.0 : rail compact, la campagne est en tête
     assert_clean(p)
     ctx.close()
 
@@ -287,13 +287,13 @@ def t_a11y(b):
     ctx.close()
 
 
-@test('thème automatique : clair ou sombre selon l’appareil')
+@test('thème automatique : Registre ou Registre de nuit selon l’appareil (2.0)')
 def t_auto(b):
     ctx, p = new_page(b, scheme='dark')
-    assert 'theme-sombre' in p.evaluate('document.documentElement.className')
+    assert 'theme-registre-nuit' in p.evaluate('document.documentElement.className')
     login(p)
-    assert 'theme-sombre' in p.evaluate('document.documentElement.className')
+    assert 'theme-registre-nuit' in p.evaluate('document.documentElement.className')
     ctx.close()
     ctx, p = new_page(b, scheme='light')
-    assert 'theme-clair' in p.evaluate('document.documentElement.className')
+    assert 'theme-registre' in p.evaluate('document.documentElement.className')
     ctx.close()
