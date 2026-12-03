@@ -88,6 +88,7 @@ function lootData(s) {
     const o = { id: it.id || uid('i'), name: it.name, qty: it.qty ?? 1, value: it.value || 0, carrier: it.carrier || null };
     if (it.magic) { o.magic = true; if (it.attuned) o.attuned = it.attuned; }
     if (it.keep) o.keep = true;
+    if (it.entryId) o.entryId = it.entryId; // objet maison de la campagne (fiche « objet » du wiki, chantier H)
     return o;
   });
   return { coins, items, participants: [...s.participants], tithe: Math.round(s.tithePct * 10) / 1000 };
@@ -168,8 +169,10 @@ function lootCard(ctx, l, hl) {
   const can = l.canWrite && W.canCreate(ctx);
   const items = d.items || [];
   const coinsTxt = Object.values(d.coins || {}).some((v) => Number(v)) ? W.coins(ctx, totalCp({ coins: d.coins })) : '';
-  const itemRows = items.map((it) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
-      <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span></span></li>`).join('');
+  // « Prendre » (action de G1 : l'objet arrive dans le sac du personnage, avec entryId) ; jamais pour un invité
+  const take = (it, i) => (ctx.role && ctx.role !== 'guest' ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : '');
+  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
+      <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span></span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);
   const shares = (d.participants || []).map((u) => `<span class="pill${u === me ? ' brand' : ''}">${esc(W.memberName(ctx, u))} · ${esc(W.coins(ctx, sp.shareCp))}</span>`).join('');
   return `<article class="card wk-loot${hl ? ' hl' : ''}" id="loot-${esc(l.id)}" data-key="l-${esc(l.id)}" aria-labelledby="lh-${esc(l.id)}">

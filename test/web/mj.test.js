@@ -117,5 +117,8 @@ test('rencontres : pas de table de budget dans les données SRD locales → aucu
   assert.deepEqual(b, { low: 60, moderate: 120, high: 180 });
   assert.equal(difficulty(100, b), 'moderate');
   assert.equal(difficulty(200, b), 'beyond');
-  assert.equal(difficulty(10, b), 'trivial');
+  // audit B7 : trois difficultés seulement dans le SRD (p. 201) ; une petite rencontre reste « faible »
+  assert.equal(difficulty(10, b), 'low');
+  assert.equal(difficulty(60, b), 'low');
+  assert.equal(difficulty(61, b), 'moderate');
 });

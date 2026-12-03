@@ -1,5 +1,6 @@
 /* Équipe « Soirée et combat » : logique pure (sans DOM ni réseau), partagée par les vues et les modules,
    testée par test/web/soiree.test.js. Les textes passent par une fonction t(clé, vars) fournie par l'appelant. */
+import { MARCHES_NOTIFS, marchesNotif, marchesTarget } from './_marches-logic.js';
 import { monsterInitMod } from '../../../shared/rules/monsters.js';
 import { describe as calDescribe, addDays as calAddDays, yearLength, weekday as calWeekday, DEFAULT as CAL_DEFAULT } from '../../../shared/calendar.js';
 
@@ -303,6 +304,7 @@ export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'co
  * La réponse du MJ montre le début de sa réponse (payload.answer) quand le serveur la fournit.
  */
 export function notifText(n, t) {
+  if (MARCHES_NOTIFS.includes(n?.kind)) return marchesNotif(n, t); // XP du MJ, jalons, chronique, bonus du MJ (chantier H)
   const p = n?.payload || {};
   const kind = NOTIF_KINDS.includes(n?.kind) ? n.kind : 'other';
   const title = String(p.title || '').replace(/ commence$/, '');
@@ -315,6 +317,7 @@ export function notifText(n, t) {
 }
 /** Où mène une notification : { view, id } (le cœur construit l'adresse). */
 export function notifTarget(n) {
+  if (MARCHES_NOTIFS.includes(n?.kind)) return marchesTarget(n); // chantier H
   const p = n?.payload || {};
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'session') return { view: 'session', id: null };

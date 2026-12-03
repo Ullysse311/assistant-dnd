@@ -7,6 +7,10 @@ import { isGm, canCreate, head, skel, errBox, emptyBox, byline, memberName, patc
 import { esc } from '../core/util.js';
 import { confirmFirstGroup } from './_espace.js';
 import { mdEntry } from './_shared.js';
+// 2.0 (chantier H) : clôture avec chroniqueur, rapport d'expédition, équité des sorties, XP aux participants
+import { closeExpedition, openReport, expeditionExtras, equityHtml } from './_marches.js';
+import { equity, priorityIds } from './_marches-logic.js';
+import { gmIds } from './_mj.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
 const placesKey = (ctx) => ctx.path('/entries?type=place&limit=300&sort=title');
@@ -57,7 +61,7 @@ export async function signOff(ctx, e) {
   ctx.toast(ctx.t('mj.exp.signedOff'));
 }
 
-function card(ctx, e, chars, places) {
+function card(ctx, e, chars, places, prio = new Set()) {
   const { th, icon } = ctx;
   const d = e.data || {};
   const st = STATUS.includes(d.status) ? d.status : 'proposed';
@@ -68,6 +72,8 @@ function card(ctx, e, chars, places) {
   const place = d.placeId ? places.find((p) => p.id === d.placeId) : null;
   const playing = canCreate(ctx) && !gm && e.visibility === 'group' && (st === 'proposed' || st === 'scheduled');
   const signups = signupsOf(e);
+  const extra = expeditionExtras(ctx, e);
+  const open = st === 'proposed' || st === 'scheduled';
   return `<article class="card mj-exp mj-exp-${st}" data-key="x-${esc(e.id)}" aria-labelledby="xt-${esc(e.id)}">
     <div class="row between"><h3 id="xt-${esc(e.id)}">${icon('mjCompass')} ${esc(e.title)}</h3><span class="row">${e.visibility !== 'group' ? visPill(ctx, e) : ''}<span class="pill ${st === 'scheduled' ? 'ok' : st === 'cancelled' ? 'bad' : st === 'done' ? '' : 'line'}">${th('mj.exp.status.' + st)}</span></span></div>
     ${d.goal ? `<p><b>${th('mj.exp.goal')}</b> ${esc(d.goal)}</p>` : ''}
@@ -75,7 +81,8 @@ function card(ctx, e, chars, places) {
       ${d.date ? `<span>${icon('calendar')} ${esc(fmtSlot(ctx, d.date, d.time))}${d.gmApproved ? ` <b class="ok">${th('mj.exp.confirmed')}</b>` : ` <span class="muted">${th('mj.exp.wished')}</span>`}</span>` : ''}
       <span>${icon('users')} ${th('mj.exp.places', { n: signups.length, max: d.max || '∞' })}</span></div>
     ${e.body ? `<div class="prose small">${mdEntry(ctx, e)}</div>` : ''}
-    ${signups.length ? `<ul class="chips mj-signups" aria-label="${th('mj.exp.party')}">${signups.map((s) => `<li class="pill${s.userId === ctx.me?.id ? ' brand' : ''}">${esc(chars.find((c) => c.id === s.characterId)?.name || '?')} <span class="small">· ${esc(memberName(ctx, s.userId))}</span></li>`).join('')}</ul>` : `<p class="small muted">${th('mj.exp.noSignups')}</p>`}
+    ${signups.length ? `<ul class="chips mj-signups" aria-label="${th('mj.exp.party')}">${signups.map((s) => `<li class="pill${s.userId === ctx.me?.id ? ' brand' : ''}">${esc(chars.find((c) => c.id === s.characterId)?.name || '?')} <span class="small">· ${esc(memberName(ctx, s.userId))}</span>${open && prio.has(s.characterId) ? ` <span class="mh-prio" title="${th('marches.eq.priorityHint')}">${th('marches.eq.priority')}</span>` : ''}</li>`).join('')}</ul>` : `<p class="small muted">${th('mj.exp.noSignups')}</p>`}
+    ${extra.info}
     ${e.visibility === 'group' ? byline(ctx, e) : `<span class="small muted mj-by">${ctx.icon('lock')} ${ctx.th(e.visibility === 'gm' ? 'liens.exp.toGm' : 'liens.exp.draft')}</span>`}
     <div class="row end">
       ${playing ? (signed ? `<button type="button" class="btn sm ghost" data-a="exp-off" data-id="${esc(e.id)}">${icon('x')}<span>${th('mj.exp.signoff')}</span></button>` : `<button type="button" class="btn sm primary" data-a="exp-on" data-id="${esc(e.id)}"${full ? ' disabled' : ''}>${icon('mjHand')}<span>${th(full ? 'mj.exp.full' : 'mj.exp.signup')}</span></button>`) : ''}
@@ -84,7 +91,8 @@ function card(ctx, e, chars, places) {
       ${st === 'scheduled' ? icsLink(ctx) : ''}
       ${(gm || owner) && st === 'scheduled' ? `<button type="button" class="btn sm" data-a="exp-slack" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.slack.announce')}</span></button><button type="button" class="btn sm" data-a="exp-done" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.exp.markDone')}</span></button>` : ''}
       ${(gm || owner) && (st === 'proposed' || st === 'scheduled') ? `<button type="button" class="btn sm ghost danger" data-a="exp-cancel" data-id="${esc(e.id)}">${th('mj.exp.cancel')}</button>` : ''}
-      ${(gm || owner) && (st === 'done' || st === 'cancelled') ? `<button type="button" class="btn sm ghost" data-a="exp-reopen" data-id="${esc(e.id)}">${icon('undo')}<span>${th('mj.exp.reopen')}</span></button>` : ''}
+      ${extra.buttons}
+      ${gm && (st === 'done' || st === 'cancelled') ? `<button type="button" class="btn sm ghost" data-a="exp-reopen" data-id="${esc(e.id)}">${icon('undo')}<span>${th('mj.exp.reopen')}</span></button>` : ''}
     </div></article>`;
 }
 
@@ -136,17 +144,19 @@ export default {
     if (q.loading) return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${skel(3)}`;
     if (q.error) return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${errBox(ctx, q.error)}`;
     const items = q.data?.items || [];
+    const prio = priorityIds(equity(items, chars, gmIds(ctx)));
+    if (items.some((e) => e.data?.sessionId)) ctx.use(ctx.path('/entries?type=session&limit=300')); // soirée reliée (chantier H)
     const by = (s) => items.filter((e) => (STATUS.includes(e.data?.status) ? e.data.status : 'proposed') === s).sort((a, b) => String(a.data?.date || '9999').localeCompare(String(b.data?.date || '9999')));
     const col = (s, open = true) => {
       const list = by(s);
-      const inner = list.length ? `<div class="stack tight">${list.map((e) => card(ctx, e, chars, places)).join('')}</div>` : `<p class="muted small">${th('mj.exp.none.' + s)}</p>`;
+      const inner = list.length ? `<div class="stack tight">${list.map((e) => card(ctx, e, chars, places, prio)).join('')}</div>` : `<p class="muted small">${th('mj.exp.none.' + s)}</p>`;
       return open ? `<section class="mj-col" data-key="col-${s}" aria-labelledby="xc-${s}"><h2 id="xc-${s}" class="mj-h2">${th('mj.exp.col.' + s)} <span class="pill line">${list.length}</span></h2>${inner}</section>`
         : `<details class="mj-col mj-col-closed" data-key="col-${s}"><summary class="mj-h2">${th('mj.exp.col.' + s)} <span class="pill line">${list.length}</span></summary>${inner}</details>`;
     };
     const old = [...by('done'), ...by('cancelled')];
     return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}
-      ${items.length ? `<div class="mj-board" data-key="board">${col('proposed')}${col('scheduled')}</div>
-        ${old.length ? `<details class="card mj-archive" data-key="archive"><summary><b>${th('mj.exp.archive', { n: old.length })}</b></summary><div class="stack tight">${old.map((e) => card(ctx, e, chars, places)).join('')}</div></details>` : ''}`
+      ${items.length ? `${equityHtml(ctx, items, chars)}<div class="mj-board" data-key="board">${col('proposed')}${col('scheduled')}</div>
+        ${old.length ? `<details class="card mj-archive" data-key="archive"><summary><b>${th('mj.exp.archive', { n: old.length })}</b></summary><div class="stack tight">${old.map((e) => card(ctx, e, chars, places, prio)).join('')}</div></details>` : ''}`
         : emptyBox(ctx, 'mj.exp.empty', canCreate(ctx) ? `<button type="button" class="btn primary" data-a="exp-new">${icon('mjFlag')}<span>${th('mj.exp.propose')}</span></button>` : '')}`;
   },
   actions: {
@@ -180,13 +190,15 @@ export default {
       const e = findExp(ctx, el.dataset.id);
       if (e) await slackConfirm(ctx, slackText(ctx, e, ctx.store.get(ctx.path('/characters'))?.items || []));
     },
+    // « Terminée » : soirée jouée, chroniqueur désigné (rotation proposée), XP ensuite (chantier H, routes/marches.js)
     'exp-done': async (el, ctx) => {
       const e = findExp(ctx, el.dataset.id);
       if (!e) return;
-      await patchData(ctx, e, (d) => ({ ...d, status: 'done', doneAt: new Date().toISOString() }), { label: 'note' });
-      ctx.pushUndo(ctx.t('mj.exp.markDone'), async () => { const cur = await ctx.api.get(ctx.path(`/entries/${e.id}`)); await patchData(ctx, cur, (d) => ({ ...d, status: 'scheduled' })); });
-      ctx.toast(ctx.t('mj.exp.doneToast'), { type: 'ok' });
+      const r = await closeExpedition(ctx, e, ctx.store.get(listKey(ctx))?.items || []);
+      if (r && isGm(ctx)) ctx.pushUndo(ctx.t('mj.exp.markDone'), async () => { const cur = await ctx.api.get(ctx.path(`/entries/${e.id}`)); await patchData(ctx, cur, (d) => ({ ...d, status: 'scheduled' })); });
     },
+    'mh-exp-close': async (el, ctx) => { const e = findExp(ctx, el.dataset.id); if (e) await closeExpedition(ctx, e, ctx.store.get(listKey(ctx))?.items || []); },
+    'mh-exp-report': async (el, ctx) => { const e = findExp(ctx, el.dataset.id); if (e) await openReport(ctx, e); },
     'exp-cancel': async (el, ctx) => {
       const e = findExp(ctx, el.dataset.id);
       if (!e || !(await ctx.confirm(ctx.t('mj.exp.cancelQ', { title: e.title }), { danger: true, ok: ctx.t('mj.exp.cancel'), cancel: ctx.t('mj.keep') }))) return;

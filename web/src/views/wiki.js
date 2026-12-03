@@ -12,6 +12,7 @@ import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, has
 import { useIndex, monsterBody } from './regles.js';
 import { attributionHtml } from './_outils.js';
 import * as W from './_wiki.js';
+import { itemRows, itemFormHtml, readItemForm, itemActionsHtml, giveItem } from './_objet.js'; // fiche « objet » structurée (chantier H)
 import { mdEntry, rememberTitles } from './_shared.js';
 import { normTitle } from './_espace-logic.js';
 
@@ -186,6 +187,7 @@ function kvHtml(ctx, e) {
     if (e.type === 'quest' && k === 'status') add(ctx.t('wiki.f.status'), th('w.quetes.status.' + (QUEST_STATUS.includes(v) ? v : 'open')));
     else add(ctx.t('wiki.f.' + k), linkOrText(String(v)));
   }
+  if (e.type === 'item') for (const [label, html] of itemRows(ctx, e)) add(label, html); // chantier H
   if (e.type === 'quest') {
     if (d.giver) add(ctx.t('wiki.f.giver'), linkOrText(d.giver));
     if (Array.isArray(d.participants) && d.participants.length) add(ctx.t('wiki.f.participants'), esc(d.participants.map((x) => W.memberName(ctx, x)).join(', ')));
@@ -218,6 +220,7 @@ function fieldsForm(ctx, ed) {
     else if (kind === 'select') out.push(fieldHtml({ id: 'f_' + k, label, type: 'select', value: d[k] || 'open', options: QUEST_STATUS.map((s) => [s, ctx.t('w.quetes.status.' + s)]) }));
     else out.push(fieldHtml({ id: 'f_' + k, label, type: kind, value: d[k] ?? '', maxlength: kind === 'text' ? 200 : undefined, min: kind === 'number' ? 0 : undefined }));
   }
+  if (ed.base.type === 'item') out.push(itemFormHtml(ctx, ed.base)); // chantier H
   out.push(fieldHtml({ id: 'f_summary', label: ctx.t('wiki.f.summary'), value: d.summary || '', maxlength: 240, full: true, hint: ctx.t('wiki.f.summaryHint') }));
   out.push(fieldHtml({ id: 'f_tags', label: ctx.t('wiki.f.tags'), value: (d.tags || []).join(', '), maxlength: 400, full: true, hint: ctx.t('wiki.f.tagsHint') }));
   return out.join('');
@@ -236,7 +239,7 @@ function readFields(form, base) {
   if (sum) data.summary = sum; else delete data.summary;
   const tags = parseTags(form.querySelector('[name="f_tags"]')?.value || '');
   if (tags.length) data.tags = tags; else delete data.tags;
-  return data;
+  return base.type === 'item' ? readItemForm(form, data) : data; // chantier H
 }
 
 function editHtml(ctx, e, ed) {
@@ -421,6 +424,7 @@ function pageView(ctx, id) {
       ${can && !ed ? `<button type="button" class="btn primary" data-a="wk-edit">${icon('edit')}<span>${th('wiki.edit')}</span></button>` : ''}
       <button type="button" class="btn" data-a="wk-history">${icon('wkHistory')}<span>${th('wiki.history')}</span>${e.revisionCount ? ` <span class="pill line">${e.revisionCount}</span>` : ''}</button>
       ${VOTED.has(e.type) && e.visibility === 'group' ? W.voteHtml(ctx, e, e.votes, { down: e.type !== 'quote' }) : ''}
+      ${e.type === 'item' && !ed ? itemActionsHtml(ctx, e) : ''}
       ${home !== 'wiki' ? `<a class="btn ghost" href="${esc(W.viewHref(ctx, home))}">${icon(W.typeIcon(e.type))}<span>${th('nav.' + home)}</span></a>` : ''}
     </div>`;
   const head = `<header class="wk-head" data-key="head">
@@ -588,6 +592,8 @@ const actions = {
     W.afterWrite(ctx);
     ctx.toast(ctx.t('wiki.purged'));
   },
+  // fiche « objet » : « Donner » (MJ, chantier H)
+  'mh-item-give': async (el, ctx) => { const e = currentEntry(ctx); if (e && e.id === el.dataset.id) await giveItem(ctx, e); },
   // page
   'wk-edit': (el, ctx) => {
     const e = currentEntry(ctx); if (!e) return;
