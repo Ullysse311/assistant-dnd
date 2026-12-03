@@ -7,6 +7,7 @@ import { str, oneOf, obj, int } from '../lib/validate.js';
 import { logActivity } from './activity.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
+import { excerptOf } from '../../shared/excerpt.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
@@ -146,11 +147,16 @@ export function present(ctx, actor, row, { full = true } = {}) {
   if (row.comment_count !== undefined) { out.commentCount = row.comment_count; out.lastCommentAt = row.last_comment_at || null; }
   if (row.votes_up !== undefined) out.votes = { up: row.votes_up, down: row.votes_down, mine: row.votes_mine || 0 };
   if (full) out.body = row.body;
-  else out.excerpt = String(row.body || '').replace(/[#*_>`[\]()]/g, '').slice(0, 220);
+  else out.excerpt = excerptOf(row.body, 220, { resolve: (id) => linkedTitle(ctx, actor, id) });
   if (row.visibility === 'custom' && row.owner_id === actor.userId) {
     out.acl = ctx.db.prepare('SELECT user_id FROM entry_acl WHERE entry_id = ?').all(row.id).map((r) => r.user_id);
   }
   return out;
+}
+/** Titre d'une fiche liée sans libellé ([[entry:ID]]) pour un extrait, seulement si le lecteur peut la lire (chantier E, B-05). */
+function linkedTitle(ctx, actor, id) {
+  const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
+  return row && canReadEntry(ctx, actor, row) ? row.title : '';
 }
 const nameCache = new WeakMap();
 function userName(ctx, id) {

@@ -1,0 +1,54 @@
+// Chantier E côté serveur : extraits sans syntaxe interne (QA B-05) et sans fuite de titre, réglage de campagne
+// « statistiques SRD » (MJ seulement), données des registres et du bestiaire stockées telles quelles (lecture tolérante)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, party } from './helpers.js';
+
+let srv, P;
+before(async () => { srv = await startServer(); P = await party(srv); });
+after(async () => { await srv.close(); });
+const B = () => `/api/campaigns/${P.cid}`;
+
+test('extraits : [[entry:ID|Nom]] → Nom, parenthèses gardées, lien nu résolu seulement si lisible', async () => {
+  const { julien, remy, gm } = P;
+  const secret = (await julien.post(`${B()}/entries`, { type: 'npc', title: 'Agent secret', visibility: 'private', body: 'x' })).body;
+  const pub = (await julien.post(`${B()}/entries`, { type: 'npc', title: 'Lionel Windwalker', visibility: 'group', body: 'x' })).body;
+  const body = `Travaille pour [[entry:${pub.id}|Lionel]] (session 4). Payé par [[entry:${secret.id}]] et [[entry:${pub.id}]]. **Fiable** ?`;
+  const n = (await julien.post(`${B()}/entries`, { type: 'npc', title: 'Informateur', visibility: 'group', body })).body;
+  const ex = async (c) => (await c.get(`${B()}/entries?type=npc&limit=50`)).body.items.find((x) => x.id === n.id).excerpt;
+  // l'auteur lit les deux fiches : titres résolus
+  assert.equal(await ex(julien), 'Travaille pour Lionel (session 4). Payé par Agent secret et Lionel Windwalker. Fiable ?');
+  // Rémy ne lit pas la fiche privée : son titre ne fuit pas par l'extrait
+  const r = await ex(remy);
+  assert.ok(!r.includes('Agent secret') && !r.includes('entry:') && r.includes('(session 4)'), r);
+  assert.ok(!(await ex(gm)).includes('Agent secret'), 'le MJ ne lit pas une fiche privée');
+  // la recherche renvoie aussi des extraits propres
+  const s = (await remy.get(`${B()}/search?q=informateur&srd=0`)).body.entries.find((x) => x.id === n.id);
+  assert.ok(s && !String(s.excerpt).includes('entry:'), JSON.stringify(s));
+});
+
+test('réglage « statistiques SRD » : le MJ le règle, un joueur non ; tous le lisent', async () => {
+  const { gm, remy } = P;
+  assert.equal((await remy.patch(B(), { settings: { srdStats: 'always' } })).status, 403);
+  assert.equal((await gm.patch(B(), { settings: { srdStats: 'never' } })).status, 200);
+  assert.equal((await remy.get(B())).body.settings.srdStats, 'never');
+  await gm.patch(B(), { settings: { srdStats: 'revealed' } });
+});
+
+test('bestiaire et registres : champs additionnels conservés (crédit, fiche SRD, réserve, liens), le MJ révèle une créature publiée', async () => {
+  const { remy, gm, julien } = P;
+  const c = (await remy.post(`${B()}/entries`, { type: 'creature', title: 'Cerbère', visibility: 'group', data: { status: 'met', srd: { kind: 'monstre', id: 'hell-hound' }, portraitAlt: 'Un chien à trois têtes', portraitCredit: 'Gustave Doré (1861)', portraitSource: 'https://commons.wikimedia.org/x', portraitLicense: 'pd' } })).body;
+  // le MJ peut écrire une fiche publiée (srdShown) ; un autre joueur non (fiche non collaborative)
+  const cur = (await gm.get(`${B()}/entries/${c.id}`)).body;
+  const r = await gm.patch(`${B()}/entries/${c.id}`, { data: { ...cur.data, srdShown: true }, ifVersion: cur.version });
+  assert.equal(r.status, 200, r.text);
+  assert.equal((await remy.get(`${B()}/entries/${c.id}`)).body.data.srdShown, true);
+  assert.equal((await remy.get(`${B()}/entries/${c.id}`)).body.data.portraitCredit, 'Gustave Doré (1861)');
+  // registre : réglages et pièces typées, privés par défaut
+  const col = (await remy.post(`${B()}/entries`, { type: 'collection', title: 'Boulangeries', data: { template: 'boulangeries', groupBy: 'adresse', summary: { sum: 'nb', avg: 'note' }, stock: { characterId: 'x', resource: 'pain', field: 'nb', sign: 1 } } })).body;
+  const it = (await remy.post(`${B()}/entries`, { type: 'collection_item', parentId: col.id, title: 'Temple', data: { n: 1, adresse: 'Temple', note: 4.5, prix: 20, lieuWiki: { id: c.id, title: 'Cerbère' } } })).body;
+  assert.equal(it.visibility, 'private');
+  const got = (await remy.get(`${B()}/entries/${col.id}`)).body;
+  assert.deepEqual(got.children.find((x) => x.id === it.id).data.lieuWiki, { id: c.id, title: 'Cerbère' });
+  assert.equal((await julien.get(`${B()}/entries/${col.id}`)).status, 404, 'registre privé');
+});

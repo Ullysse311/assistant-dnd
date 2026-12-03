@@ -121,7 +121,9 @@ def t_collab(b):
     original = 'Ligne 1 : corbeaux dressés\nLigne 2 : vit à Nashkel\nLigne 3 : doit de l’argent à la guilde'
     p.click('[data-a="wk-new"]')
     p.wait_for_selector('dialog.sheet[open] #f-title')
-    assert p.locator('dialog.sheet[open] input[name="visibility"][value="group"]').is_checked(), 'visibilité groupe proposée sur la base commune'
+    # 2.0 (QA B-12) : la visibilité par défaut du compte (« Privé » si rien n'est réglé) est présélectionnée ; on publie au groupe
+    assert p.locator('dialog.sheet[open] input[name="visibility"][value="private"]').is_checked(), 'visibilité par défaut du compte proposée'
+    p.click('dialog.sheet[open] label:has(input[name="visibility"][value="group"])')
     p.fill('#f-title', title)
     p.fill('#f-summary', 'Dresseur de corbeaux')
     p.fill('#f-body', original)

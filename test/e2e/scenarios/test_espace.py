@@ -533,7 +533,7 @@ def t_espace_collections(b):
         # nouvelle collection depuis un modèle
         view(p, 'collections')
         p.click('[data-a="col-new"] >> nth=0'); sheet_open(p)
-        p.click('dialog.sheet[open] [data-tpl="baguettes"]'); settle(p, 300)
+        p.click('dialog.sheet[open] [data-tpl="boulangeries"]'); settle(p, 300)
         sheet_open(p); p.click('dialog.sheet[open] [data-ok]'); settle(p, 1500)
         p.wait_for_selector('#col-in')
         p.fill('#col-in', 'Tradition de la rue des Filatiers'); p.press('#col-in', 'Enter'); settle(p, 1200)

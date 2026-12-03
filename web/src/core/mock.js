@@ -7,6 +7,7 @@
 import { uid, clone, ls } from './util.js';
 import { newSheet, apply as applyAction, hpState } from '../../../shared/rules/character.js';
 import { roll } from '../../../shared/rules/dice.js';
+import { excerptOf } from '../../../shared/excerpt.js';
 
 const DB_KEY = 'gdg.mock.db';
 export const MOCK_PASSWORD = 'grimoire-demo';
@@ -93,7 +94,7 @@ const canWrite = (e, a) => a.role !== 'guest' && (e.ownerId === a.me.id || (e.vi
 function presentEntry(e, a, full = true) {
   const out = { ...e, ownerName: nameOf(e.ownerId), canWrite: canWrite(e, a), mine: e.ownerId === a.me.id };
   delete out.body; delete out.acl;
-  if (full) out.body = e.body; else out.excerpt = String(e.body || '').replace(/[#*_>`[\]()]/g, '').slice(0, 220);
+  if (full) out.body = e.body; else out.excerpt = excerptOf(e.body);
   if (e.visibility === 'custom' && e.ownerId === a.me.id) out.acl = e.acl || [];
   return out;
 }

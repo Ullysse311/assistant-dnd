@@ -330,3 +330,84 @@ export function groupRepeats(items, getDate = (x) => x.createdAt) {
   }
   return out;
 }
+
+/* ------------------------------------------------------------ chantier E : extraits, statistiques SRD, crédits d'images */
+export { plainText, excerptOf } from '../../../shared/excerpt.js';
+
+/** Réglage de campagne « statistiques des monstres du SRD pour les joueurs » (MJ) : never | revealed | always. */
+export const SRD_STATS_MODES = Object.freeze(['never', 'revealed', 'always']);
+/** Mode en vigueur (settings.srdStats), « après révélation » par défaut : le MJ garde la main. */
+export const srdStatsMode = (settings) => (SRD_STATS_MODES.includes(settings?.srdStats) ? settings.srdStats : 'revealed');
+/** Identifiant du monstre SRD lié à une fiche de créature (data.srd = { kind: 'monstre', id } ou ancienne chaîne). */
+export function srdMonsterId(data) {
+  const s = data?.srd;
+  if (!s) return null;
+  if (typeof s === 'string') return s.trim() || null;
+  return s.kind && s.kind !== 'monstre' ? null : (s.id ? String(s.id) : null);
+}
+/**
+ * Monstres « révélés » aux joueurs : liés à une fiche de créature lisible qui est soit marquée par le MJ
+ * (data.srdShown), soit écrite par un MJ et publiée au groupe. members : [{ id, role }].
+ */
+export function revealedMonsters(entries = [], members = []) {
+  const gms = new Set((members || []).filter((m) => m.role === 'gm').map((m) => m.id));
+  const out = new Set();
+  for (const e of entries || []) {
+    if (!e || e.type !== 'creature' || e.deletedAt) continue;
+    const id = srdMonsterId(e.data);
+    if (id && (e.data?.srdShown === true || (gms.has(e.ownerId) && e.visibility === 'group'))) out.add(id);
+  }
+  return out;
+}
+/** Un membre voit-il les statistiques de ce monstre ? Le MJ toujours ; un invité ou un joueur selon le réglage. */
+export function canSeeSrdStats({ role, mode = 'revealed', revealed = new Set(), id = null } = {}) {
+  if (role === 'gm') return true;
+  if (mode === 'always') return true;
+  if (mode === 'never') return false;
+  return !!id && revealed.has(id);
+}
+
+/** Licences proposées pour une image (crédit obligatoire dès qu'une source est donnée). */
+export const IMAGE_LICENSES = Object.freeze(['pd', 'cc0', 'cc-by', 'cc-by-sa', 'own', 'permission', 'other']);
+/** Adresse de source acceptée : https seulement (jamais javascript:, data:, http:). Renvoie l'URL normalisée ou ''. */
+export function httpsUrl(url) {
+  const s = String(url ?? '').trim();
+  if (!s) return '';
+  try { const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : ''; } catch (e) { return ''; }
+}
+/** Nom de domaine affiché d'une source (« commons.wikimedia.org »). */
+export function sourceHost(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+/**
+ * Vérifie et nettoie le crédit d'une image : { alt, credit, source, license } → { data, error }.
+ * error : 'source' (adresse non https) | 'credit' (source sans crédit) | 'license' (licence inconnue) | null.
+ */
+export function cleanCredit({ alt = '', credit = '', source = '', license = '' } = {}) {
+  const data = { portraitAlt: String(alt || '').trim().slice(0, 300), portraitCredit: String(credit || '').trim().slice(0, 300) };
+  const src = String(source || '').trim();
+  data.portraitSource = src ? httpsUrl(src) : '';
+  data.portraitLicense = String(license || '').trim();
+  if (src && !data.portraitSource) return { data, error: 'source' };
+  if (data.portraitSource && !data.portraitCredit) return { data, error: 'credit' };
+  if (data.portraitLicense && !IMAGE_LICENSES.includes(data.portraitLicense)) return { data, error: 'license' };
+  return { data, error: null };
+}
+
+/* ------------------------------------------------------------ statut d'une créature (liste fermée, QA prod n° 3) */
+/**
+ * Statut d'une créature : liste fermée traduite (wiki.creature.st.<id>) ; un ancien texte libre ou importé de Tobin HQ
+ * (« Vaincu », « Rumour »…) est reconnu, sinon il reste affiché tel quel. « heard » (1.x) devient « rumor ».
+ */
+export const CREATURE_STATUSES = Object.freeze(['met', 'defeated', 'fled', 'mystery', 'rumor', 'ally']);
+const CREATURE_ST = { met: ['met', 'seen', 'encountered', 'rencontre', 'rencontree', 'rencontres', 'rencontrees', 'vu', 'vue', 'croise', 'croisee'],
+  defeated: ['defeated', 'killed', 'slain', 'dead', 'vaincu', 'vaincus', 'vaincue', 'vaincues', 'tue', 'tues', 'tuee', 'mort', 'morts', 'morte'], fled: ['fled', 'escaped', 'enfui', 'enfuie', 'enfuis', 'en fuite', 'fui', 'fuite'],
+  mystery: ['mystery', 'mysterious', 'unknown', 'mystere', 'mysterieux', 'mysterieuse', 'inconnu', 'inconnue', '?'],
+  rumor: ['rumor', 'rumour', 'heard', 'heard of', 'rumeur', 'rumeurs', 'entendu', 'entendu parler', 'oui dire'],
+  ally: ['ally', 'allied', 'allies', 'allie', 'alliee', 'allies', 'alliees'] };
+const CREATURE_IDX = new Map(Object.entries(CREATURE_ST).flatMap(([k, ws]) => ws.map((w) => [w, k])));
+export function creatureStatus(v) {
+  const s = String(v || '').trim();
+  if (!s) return null;
+  if (CREATURE_STATUSES.includes(s)) return s;
+  const n = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z?]+/g, ' ').trim();
+  return CREATURE_IDX.get(n) || null;
+}

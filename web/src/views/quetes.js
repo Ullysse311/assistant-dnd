@@ -166,17 +166,18 @@ export default {
           { id: 'join', label: t('wiki.q.joinMe'), type: 'checkbox', value: true },
           { id: 'body', label: t('wiki.f.body'), type: 'textarea', rows: 4, full: true },
           { id: 'tags', label: t('wiki.f.tags'), maxlength: 400, full: true, hint: t('wiki.f.tagsHint') },
-          { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')]], full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
+          { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: W.newVisOptions(), full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
         ],
       });
       if (!v) return;
-      if (v.visibility === 'group' && !(await W.confirmGroup(ctx))) return;
+      const vis = await W.resolveNewVis(ctx, v.visibility, v.title);
+      if (!vis) return;
       const data = { status: v.status === 'active' ? 'active' : 'open', personal: false, participants: v.join ? [ctx.me.id] : [] };
       if (v.summary) data.summary = v.summary;
       if (v.giver) data.giver = v.giver;
       if (v.reward) data.reward = v.reward;
       const tags = parseTags(v.tags); if (tags.length) data.tags = tags;
-      const res = await W.createEntry(ctx, { type: 'quest', title: v.title, body: v.body || '', data, visibility: ['group', 'gm', 'private'].includes(v.visibility) ? v.visibility : 'private' });
+      const res = await W.createEntry(ctx, { type: 'quest', title: v.title, body: v.body || '', data, ...vis });
       if (res.id && v.giver) ctx.api.post(ctx.path(`/entries/${res.id}/links`), { to: v.giver, kind: 'giver' }, { queue: false }).then(() => W.afterWrite(ctx)).catch(() => {});
       ctx.set({ col: data.status });
       if (!res.queued) ctx.toast(ctx.t('wiki.q.created', { title: v.title }), { type: 'ok' });

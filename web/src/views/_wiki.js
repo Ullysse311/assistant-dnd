@@ -3,12 +3,13 @@
    confirmation de publication, enregistrement avec contrôle de version (conflit 409 : garder / prendre /
    fusionner), modifications de données « par opération », votes, sélecteur d'entrée, différences ; l'encart
    « Ce que je sais en privé » vient de l'équipe « espace » (privateNotesPanel). */
+import { confirmGroupPublish } from '../core/publish.js';
 import { P } from '../core/icons.js';
 import { ls, clone, esc, debounce } from '../core/util.js';
 import { has, t, th, fmtRel, fmtDate } from '../core/i18n.js';
 import { views } from '../core/app.js';
 import { formatCoins, cpToCoins } from '../../../shared/loot.js';
-import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml } from './_wikilib.js';
+import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux, 24×24, trait)
@@ -45,17 +46,44 @@ export const typesLabel = (type) => (has('wiki.types.' + type) ? t('wiki.types.'
 // ------------------------------------------------------------ rôles, membres, personnages
 export const canCreate = (ctx) => !!ctx.role && ctx.role !== 'guest';
 export const isGm = (ctx) => ctx.role === 'gm';
-/** Visibilité proposée pour une nouvelle fiche du wiki : le groupe pour un joueur, « MJ » pour le MJ (pas de divulgâchage). */
-export const newVis = (ctx) => (isGm(ctx) ? 'gm' : 'group');
-/** Statut d'une créature (saisi librement ou importé de Tobin HQ en français) → clé traduisible, sinon null. */
-const CREATURE_ST = { heard: ['heard', 'heard of', 'rumor', 'rumour', 'entendu', 'entendu parler', 'rumeur'], met: ['met', 'seen', 'encountered', 'rencontre', 'rencontré', 'rencontree', 'vu', 'croisé', 'croise'],
-  defeated: ['defeated', 'killed', 'slain', 'dead', 'vaincu', 'vaincus', 'vaincue', 'tué', 'tue', 'mort', 'morts'], fled: ['fled', 'escaped', 'enfui', 'enfuie', 'en fuite', 'fui'],
-  ally: ['ally', 'allied', 'allié', 'allie', 'alliée'] };
-export function creatureStatus(v) {
-  const n = String(v || '').trim().toLowerCase();
-  for (const [k, list] of Object.entries(CREATURE_ST)) if (list.includes(n) || list.includes(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return k;
-  return null;
+/**
+ * Visibilité proposée pour une nouvelle fiche ou quête : la préférence du compte (Réglages → « Visibilité par défaut »,
+ * privé si rien n'est choisi) ; pour le MJ, « MJ » sauf s'il a choisi « Groupe » (pas de divulgâchage). QA B-12.
+ */
+export function newVis(ctx) {
+  const p = ctx.prefs?.defaultVisibility;
+  if (isGm(ctx)) return p === 'group' ? 'group' : 'gm';
+  return ['private', 'gm', 'group'].includes(p) ? p : 'private';
 }
+/** Choix de visibilité à la création : Groupe, MJ, Privé, Choisis… (seg d'un formulaire). */
+export const newVisOptions = () => [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')], ['custom', t('reg.vis.pick')]];
+/** Feuille « Qui peut lire ? » : personnes de la campagne à cocher. Renvoie la liste d'identifiants, ou null si annulé. */
+export function pickPeople(ctx, { title = '', acl = [] } = {}) {
+  const others = members(ctx).filter((m) => m.id !== ctx.me?.id);
+  const on = new Set(acl);
+  return new Promise((res) => {
+    const s = ctx.sheet({
+      title: `${ctx.icon('user')} ${th('reg.vis.pickTitle')}`,
+      body: `${title ? `<p class="muted">${esc(title)}</p>` : ''}<fieldset class="wk-acl"><legend>${th('wiki.vis.people')}</legend>${others.map((m) => `<label class="check"><input type="checkbox" name="acl" value="${esc(m.id)}"${on.has(m.id) ? ' checked' : ''}><span>${esc(m.displayName || m.username)} <small>${th('role.' + m.role)}</small></span></label>`).join('') || `<p class="muted">${th('reg.vis.nobody')}</p>`}</fieldset>`,
+      foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${th('ui.ok')}</button>`,
+      onClose: (v) => res(Array.isArray(v) ? v : null),
+    });
+    s.el.querySelector('[data-ok]').onclick = () => s.close(Array.from(s.el.querySelectorAll('input[name="acl"]:checked')).map((x) => x.value));
+  });
+}
+/**
+ * Visibilité choisie dans un formulaire de création → { visibility, acl? } prêt pour POST /entries, ou null (annulé).
+ * « Choisis… » ouvre la liste des personnes ; « Groupe » demande la confirmation de première publication.
+ */
+export async function resolveNewVis(ctx, vis, title = '') {
+  if (vis === 'custom') {
+    const acl = await pickPeople(ctx, { title });
+    return acl ? { visibility: 'custom', acl } : null;
+  }
+  if (vis === 'group' && !(await confirmGroup(ctx))) return null;
+  return { visibility: ['group', 'gm', 'private'].includes(vis) ? vis : 'private' };
+}
+export { creatureStatus, CREATURE_STATUSES } from './_wikilib.js';
 export const hasView = (id) => views.has(id);
 export const members = (ctx) => ctx.campaign?.members || [];
 /** Joueurs et MJ (ceux qui prennent part au butin, aux dettes…). */
@@ -118,11 +146,49 @@ export function byline(ctx, e) {
   if (e.updatedAt && e.updatedAt !== e.createdAt) parts.push(t('wiki.updatedRel', { when: fmtRel(e.updatedAt) }));
   return `<span class="wk-by"><span>${parts.map(esc).join(' · ')}</span></span>`;
 }
-/** Portrait (image de l'entrée) ou pastille d'icône du type. */
+/**
+ * Portrait (image de l'entrée) ou pastille d'icône du type. Dans les listes, la vignette est décorative (le titre est
+ * à côté) ; en grand (size 'lg'), elle porte son texte alternatif (data.portraitAlt).
+ */
 export function portraitHtml(ctx, e, size = '') {
   const id = e?.data?.portrait;
-  if (id) return `<span class="wk-portrait ${size}"><img src="${esc(assetUrl(ctx, id))}" alt="" loading="lazy" decoding="async"></span>`;
+  const alt = size === 'lg' ? String(e?.data?.portraitAlt || '') : '';
+  if (id) return `<span class="wk-portrait ${size}"><img src="${esc(assetUrl(ctx, id))}" alt="${esc(alt)}" loading="lazy" decoding="async"></span>`;
   return `<span class="wk-portrait wk-noimg ${size}" aria-hidden="true">${ctx.icon(typeIcon(e?.type))}</span>`;
+}
+/** Légende d'un portrait : crédit · licence · source (nom de domaine, nouvel onglet). Jamais de lien « officiel ». */
+export function portraitCaption(ctx, e) {
+  const d = e?.data || {};
+  if (!d.portrait) return '';
+  const src = httpsUrl(d.portraitSource);
+  const parts = [];
+  if (d.portraitCredit) parts.push(`<span class="wk-credit">${esc(d.portraitCredit)}</span>`);
+  if (d.portraitLicense) parts.push(`<span class="wk-lic">${th(has('reg.lic.' + d.portraitLicense) ? 'reg.lic.' + d.portraitLicense : 'reg.lic.other')}</span>`);
+  if (src) parts.push(`<a class="wk-src" href="${esc(src)}" target="_blank" rel="noopener noreferrer nofollow">${th('reg.img.source', { host: sourceHost(src) })}<span class="sr"> ${th('reg.img.newTab')}</span></a>`);
+  return parts.length ? `<figcaption class="wk-cap small">${parts.join(' · ')}</figcaption>` : '';
+}
+
+// ------------------------------------------------------------ statistiques SRD des monstres (réglage du MJ)
+/**
+ * Règle commune aux Règles, à la recherche et au bestiaire : { mode, revealed, canSee(id) }.
+ * Les données SRD sont publiques (CC-BY-4.0) : c'est une protection contre le divulgâchage, pas un secret.
+ */
+export function useSrdStats(ctx) {
+  const mode = srdStatsMode(ctx.campaign?.settings);
+  const need = ctx.role !== 'gm' && mode === 'revealed' && ctx.cid;
+  const list = need ? ctx.use(ctx.path('/entries?type=creature&limit=200')).data?.items || [] : [];
+  const revealed = need ? revealedMonsters(list, members(ctx)) : new Set();
+  return { mode, revealed, canSee: (id) => canSeeSrdStats({ role: ctx.role, mode, revealed, id }) };
+}
+export const SRD_MODES = SRD_STATS_MODES;
+/** Le MJ change le réglage de campagne (PATCH des réglages, campagne mise à jour en mémoire). */
+export async function setSrdStatsMode(ctx, mode) {
+  if (!isGm(ctx) || !SRD_STATS_MODES.includes(mode)) return null;
+  const res = await ctx.api.patch(ctx.path(''), { settings: { srdStats: mode } }, { queue: false });
+  ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
+  ctx.store.invalidate('/api/campaigns', { exact: true });
+  ctx.toast(t('reg.srd.modeSaved', { mode: t('reg.srd.mode.' + mode) }), { type: 'ok' });
+  return res;
 }
 
 // ------------------------------------------------------------ visibilité
@@ -147,12 +213,10 @@ export function visSeg(ctx, value = 'group', { options = ['private', 'gm', 'grou
  * Confirmation avant la toute première publication au groupe (par personne, sur cet appareil).
  * Renvoie true si l'on peut publier.
  */
-export async function confirmGroup(ctx) {
-  const k = `gdg.wiki.groupOk.${ctx.me?.id || 'anon'}`;
-  if (ls.get(k, false)) return true;
-  const ok = await ctx.confirm(t('wiki.publish.confirm'), { title: t('wiki.publish.title'), ok: t('wiki.publish.ok') });
-  if (ok) ls.set(k, true);
-  return ok;
+export async function confirmGroup(ctx, title = '') {
+  // une seule confirmation « Publier au groupe » pour toute l'appli (core/publish.js) ; l'accord donné ici en 1.x compte encore
+  if (ls.get(`gdg.wiki.groupOk.${ctx.me?.id || 'anon'}`, false)) return true;
+  return confirmGroupPublish({ title });
 }
 /** Feuille « Qui peut lire ? » ; publie, dépublie ou partage. Renvoie l'entrée à jour, ou null. */
 export async function changeVisibility(ctx, entry) {

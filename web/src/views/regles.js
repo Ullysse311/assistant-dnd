@@ -5,9 +5,13 @@
 import { helpFor } from '../../../shared/rules/parser.js';
 import { SKILLS, ABILITIES } from '../../../shared/i18n-terms.js';
 import { setUserPrefs } from '../core/prefs.js';
-import { useData, buildIndex, searchIndex, srdSub, SRD_FILTERS, attributionHtml, skel, speakEn, canSpeak, CLASS_FR_EN, enPhrase } from './_outils.js';
+import { useData, buildIndex, searchIndex, srdSub, SRD_FILTERS, attributionHtml, skel, speakEn, canSpeak, CLASS_FR_EN } from './_outils.js';
+import { usePhrases, phraseLi, phraseMatch, featureLi } from './_dire.js';
+import * as W from './_wiki.js';
 
 const TABS = ['srd', 'lexique', 'commandes'];
+/** Exemples de recherche proposés sur l'écran d'accueil du compendium (genre:id de l'index SRD). */
+const START_EXAMPLES = ['aptitude:rogue-sneak-attack', 'sort:fireball', 'etat:g-grappled-condition', 'monstre:goblin-warrior', 'equipement:potion-of-healing'];
 const favKey = (kind, id) => `${kind}:${id}`;
 export const favorites = (ctx) => (Array.isArray(ctx.prefs.srdFavs) ? ctx.prefs.srdFavs : []);
 export function toggleFav(ctx, kind, id) {
@@ -46,7 +50,8 @@ function spellBody(ctx, x) {
     <div class="prose" lang="en">${ctx.md(x.d || '')}</div>
     ${x.hl ? `<div class="prose" lang="en"><p><b>${L(ctx, 'Using a Higher-Level Spell Slot', 'Emplacement de niveau supérieur')}.</b> ${esc(x.hl)}</p></div>` : ''}`;
 }
-function monsterBody(ctx, x) {
+/** Bloc de statistiques d'un monstre (aussi utilisé par le bestiaire de la base commune). */
+export function monsterBody(ctx, x) {
   const { esc } = ctx;
   const abil = ABILITIES.map((a, i) => `<div><dt>${esc(ctx.lang === 'en' ? a.abbr.en : (ctx.prefs.termsStyle === 'french' ? a.abbr.fr : a.abbr.en))}</dt><dd>${esc(x.ab?.[i] ?? '—')} <span class="small muted">(${esc(modOf(x.ab?.[i] ?? 10))})</span></dd></div>`).join('');
   const sec = (en, fr, arr) => (Array.isArray(arr) && arr.length ? `<h4 class="ou-h4">${L(ctx, en, fr)}</h4>${blocks(ctx, arr)}` : '');
@@ -89,6 +94,23 @@ function genericBody(ctx, kind, x) {
     ${Array.isArray(x.f) && x.f.length ? `<div class="stack tight">${x.f.map((f, i) => `<details class="ou-details" data-key="sf-${i}"><summary>${f.lv ? `<span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ` : ''}${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join('')}</div>` : ''}`;
 }
 
+/**
+ * Monstre : statistiques selon le réglage du MJ (jamais / après révélation / toujours), même règle que la recherche et
+ * le bestiaire (useSrdStats). Le MJ voit tout et règle le mode ; chacun peut ajouter la créature à la base commune.
+ */
+function monsterGate(ctx, id, x) {
+  const { th, icon } = ctx;
+  const rule = W.useSrdStats(ctx);
+  const add = W.canCreate(ctx) ? `<p><button type="button" class="btn sm" data-a="reg-bestiary" data-id="${ctx.esc(id)}" data-en="${ctx.esc(x.n || '')}" data-fr="${ctx.esc(x.fr || '')}">${icon('plus')}<span>${th('reg.srd.toBestiary')}</span></button></p>` : '';
+  if (rule.canSee(id)) return `${W.isGm(ctx) ? srdModeHtml(ctx, rule.mode) : ''}${monsterBody(ctx, x)}${add}`;
+  return `<p class="ou-sub" lang="en">${ctx.esc(x.sz || '')} ${ctx.esc(x.ty || '')}</p><p class="muted wk-nostats">${icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>${add}`;
+}
+/** Réglage du MJ : statistiques des monstres pour les joueurs. */
+export function srdModeHtml(ctx, mode, where = 'd') {
+  const { th, esc } = ctx;
+  return `<fieldset class="card inner reg-srdmode" data-key="srdmode-${where}"><legend>${th('reg.srd.modeTitle')}</legend><div class="seg sm">${W.SRD_MODES.map((m) => `<label><input type="radio" name="srdStats-${where}" value="${m}" data-a="reg-srdmode"${m === mode ? ' checked' : ''}><span>${th('reg.srd.mode.' + m)}</span></label>`).join('')}</div><p class="hint small">${esc(ctx.t('reg.srd.modeHint.' + mode))}</p></fieldset>`;
+}
+
 function detail(ctx, kind, id) {
   const { th, esc, icon } = ctx;
   const q = ctx.use(`/api/srd/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`, { ttl: 24 * 3600 * 1000 });
@@ -99,7 +121,7 @@ function detail(ctx, kind, id) {
   const fav = favorites(ctx).includes(favKey(kind, id));
   let body;
   if (kind === 'sort') body = spellBody(ctx, x);
-  else if (kind === 'monstre') body = monsterBody(ctx, x);
+  else if (kind === 'monstre') body = monsterGate(ctx, id, x);
   else if (kind === 'objet') body = itemBody(ctx, x);
   else if (kind === 'equipement') body = equipBody(ctx, x);
   else if (kind === 'classe') body = classBody(ctx, x);
@@ -128,11 +150,18 @@ function results(ctx, idx) {
   }
   const chips = `<div class="chips ou-filters" role="group" aria-label="${th('outils.srd.filters')}" data-key="filters">${[...SRD_FILTERS.map(([k]) => k), 'favs'].map((k) => `<button type="button" class="chip${k === filter ? ' on' : ''}" data-a="ou-srd-filter" data-f="${k}" aria-pressed="${k === filter}">${k === 'favs' ? icon('star') : ''}${th('outils.srd.f.' + k)}${k === 'favs' && favs.length ? ` <span class="ou-count">${ctx.fmtNum(favs.length)}</span>` : ''}</button>`).join('')}</div>`;
   let body;
-  if (!q && filter === 'all') body = `<div class="ou-srd-start" data-key="start"><p class="muted">${th('outils.srd.start')}</p><div class="chips">${['sneak attack', 'fireball', 'grappled', 'goblin', 'potion of healing'].map((s) => `<button type="button" class="chip" data-a="ou-srd-try" data-q="${esc(s)}">${icon('search')}${esc(s)}</button>`).join('')}</div></div>`;
+  if (!q && filter === 'all') {
+    // exemples de recherche : vrais noms du SRD, dans la langue et le style de termes du joueur (QA B-29)
+    const byKey = new Map(idx.list.map((r) => [favKey(r.kind, r.id), r]));
+    const ex = START_EXAMPLES.map((k) => byKey.get(k)).filter(Boolean);
+    body = `<div class="ou-srd-start" data-key="start"><p class="muted">${th('outils.srd.start')}</p><div class="chips">${ex.map((r) => `<button type="button" class="chip" data-a="ou-srd-try" data-q="${esc(ctx.lang === 'fr' && r.fr ? r.fr : r.en)}">${icon('search')}${ctx.srdTerm({ n: r.en, fr: r.fr }, { bold: false })}</button>`).join('')}</div></div>`;
+  }
   else if (!list.length) body = `<div class="empty" data-key="none"><p>${th(filter === 'favs' && !(favs.length && q) ? 'outils.srd.noFavs' : 'outils.srd.none', { q })}</p></div>`;
   else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
     ${list.length >= 60 ? `<p class="small muted">${th('outils.srd.more')}</p>` : ''}`;
-  return `${chips}${body}`;
+  // réglage du MJ : dans la liste (filtre Monstres) seulement si aucune fiche de monstre n'est ouverte (elle le porte déjà)
+  const gmSet = W.isGm(ctx) && (filter === 'monstre' || ctx.route.params.get('srdset')) && ctx.route.id !== 'monstre' ? srdModeHtml(ctx, W.useSrdStats(ctx).mode, 'l') : '';
+  return `${chips}${gmSet}${body}`;
 }
 
 function compendium(ctx) {
@@ -155,6 +184,35 @@ function speakBtn(ctx, text) {
   if (!canSpeak()) return '';
   return `<button type="button" class="iconbtn sm" data-a="ou-speak" data-text="${ctx.esc(text)}" aria-label="${ctx.th('outils.lex.speak', { text })}" title="${ctx.th('outils.lex.speakShort')}">${ctx.icon('speak')}</button>`;
 }
+/** Mes personnages avec une fiche lisible (le personnage actif d'abord). */
+function lexChars(ctx) {
+  const list = (ctx.use(ctx.path('/characters')).data?.items || []).filter((c) => c.mine && c.sheet && c.status !== 'dead');
+  const act = ctx.character?.id;
+  return list.sort((a, b) => (b.id === act) - (a.id === act) || (b.status === 'active') - (a.status === 'active'));
+}
+const LEX_CATS = ['all', 'combat', 'attack', 'bonus', 'reaction', 'magic', 'check', 'rest'];
+/** « Mon personnage » : phrases chiffrées tirées de la fiche (shared/phrases.js) et « Mes aptitudes ». */
+function myLexicon(ctx, match) {
+  const { th, esc } = ctx;
+  if (ctx.role === 'guest') return '';
+  const chars = lexChars(ctx);
+  if (!chars.length) return `<section class="card ou-lexsec reg-mine" data-key="lx-mine"><div class="card-h"><h2>${th('reg.lex.mine')}</h2></div><p class="muted">${th('reg.lex.noChar')}</p></section>`;
+  const c = chars.find((x) => x.id === ctx.ui.lexChar) || chars[0];
+  const { mine, features } = usePhrases(ctx, c);
+  const cat = LEX_CATS.includes(ctx.ui.lexCat) ? ctx.ui.lexCat : 'all';
+  const inCat = (p) => cat === 'all' || p.cat === cat || (cat === 'combat' && ['action', 'table'].includes(p.cat)) || (cat === 'check' && p.cat === 'trait');
+  const present = new Set(mine.map((p) => (['action', 'table'].includes(p.cat) ? 'combat' : p.cat === 'trait' ? 'check' : p.cat)));
+  const phrases = mine.filter((p) => inCat(p) && match(p));
+  const pick = chars.length > 1 ? `<label class="sr" for="reg-lexchar">${th('reg.lex.char')}</label><select id="reg-lexchar" data-a="reg-lexchar">${chars.map((x) => `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : '';
+  const chips = `<div class="chips reg-lexcats" role="group" aria-label="${th('reg.lex.cats')}">${LEX_CATS.filter((k) => k === 'all' || present.has(k)).map((k) => `<button type="button" class="chip${k === cat ? ' on' : ''}" data-a="reg-lexcat" data-c="${k}" aria-pressed="${k === cat}">${th('reg.lex.cat.' + k)}</button>`).join('')}</div>`;
+  const feats = features.filter((f) => match({ en: f.en, fr: f.fr, sit: { fr: f.fr, en: f.en } }));
+  const srdHref = (kind, id) => ctx.href({ cid: ctx.cid, view: 'regles', id: kind, rest: [id] });
+  return `<section class="card ou-lexsec reg-mine" aria-labelledby="ou-lx-mine" data-key="lx-mine"><div class="card-h"><h2 id="ou-lx-mine">${th('reg.lex.mineOf', { name: c.name })}</h2>${pick}</div>
+      <p class="hint">${th('reg.lex.mineHint')}</p>${chips}
+      <ul class="list ou-phrases reg-phrases">${phrases.map((p, i) => phraseLi(ctx, p, i)).join('') || `<li>${th('outils.lex.none')}</li>`}</ul></section>
+    <section class="card ou-lexsec reg-feats" aria-labelledby="ou-lx-feats" data-key="lx-feats"><div class="card-h"><h2 id="ou-lx-feats">${th('reg.lex.features')}</h2></div>
+      <p class="hint">${th('reg.lex.featuresHint')}</p><ul class="list reg-featlist">${feats.map((f) => featureLi(ctx, f, srdHref)).join('') || `<li>${th('outils.lex.none')}</li>`}</ul></section>`;
+}
 function lexique(ctx) {
   const { th, esc } = ctx;
   const q = useData(ctx, 'lexique.json');
@@ -163,24 +221,28 @@ function lexique(ctx) {
   const d = q.data || {};
   const en = ctx.lang === 'en';
   const filt = String(ctx.ui.lq || '').trim();
-  const match = (...s) => !filt || s.some((x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(filt.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
-  const phrases = (d.phrases || []).filter((p) => match(p.en, en ? '' : p.fr, en ? '' : p.sit));
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const match = (...s) => !filt || s.some((x) => norm(x).includes(norm(filt)));
+  const pmatch = (p) => phraseMatch(ctx, p, filt);
+  const { common } = usePhrases(ctx, null);
   const sec = (key, inner) => `<section class="card ou-lexsec" aria-labelledby="ou-lx-${key}" data-key="lx-${key}"><div class="card-h"><h2 id="ou-lx-${key}">${th('outils.lex.' + key)}</h2></div>${inner}</section>`;
-  const phr = sec('phrases', `<p class="hint">${th('outils.lex.phrasesHint')}</p><ul class="list ou-phrases">${phrases.map((p, i) => `<li data-key="ph-${i}"><span class="grow">${en ? '' : `<span class="s">${esc(p.sit)}</span><br>`}<b lang="en">${esc(enPhrase(p.en))}</b>${en ? '' : `<br><span class="small muted" lang="fr">${esc(p.fr)}</span>`}</span>${speakBtn(ctx, enPhrase(p.en))}</li>`).join('') || `<li>${th('outils.lex.none')}</li>`}</ul>`);
+  const phr = sec('phrases', `<p class="hint">${th('outils.lex.phrasesHint')}</p><ul class="list ou-phrases">${common.filter(pmatch).map((p, i) => phraseLi(ctx, p, i)).join('') || `<li>${th('outils.lex.none')}</li>`}</ul>`);
   let acts;
   if (en) {
     const idx = useIndex(ctx);
     const byName = new Map((idx.list || []).filter((r) => r.kind === 'action').map((r) => [r.en.toLowerCase(), r]));
-    acts = (d.actions || []).filter((a) => match(a.en)).map((a, i) => { const r = byName.get(String(a.en).toLowerCase()); return `<li data-key="ac-${i}"><span class="grow">${r ? `<a href="${esc(entryHref(ctx, r))}"><b lang="en">${esc(a.en)}</b></a>` : `<b lang="en">${esc(a.en)}</b>`}</span>${speakBtn(ctx, a.en)}</li>`; }).join('');
+    acts = (d.actions || []).filter((a) => match(a.en, a.brefEn)).map((a, i) => { const r = byName.get(String(a.en).toLowerCase()); return `<li data-key="ac-${i}"><span class="grow">${r ? `<a href="${esc(entryHref(ctx, r))}"><b lang="en">${esc(a.en)}</b></a>` : `<b lang="en">${esc(a.en)}</b>`}${a.brefEn ? `<br><span class="s">${esc(a.brefEn)}</span>` : ''}</span>${speakBtn(ctx, a.en)}</li>`; }).join('');
   } else acts = (d.actions || []).filter((a) => match(a.en, a.fr, a.bref)).map((a, i) => `<li data-key="ac-${i}"><span class="grow">${ctx.term(a.en, a.fr)}<br><span class="s">${esc(a.bref)}</span></span>${speakBtn(ctx, a.en)}</li>`).join('');
   const actions = sec('actions', `<ul class="list">${acts || `<li>${th('outils.lex.none')}</li>`}</ul>`);
   const terms = en ? '' : sec('terms', `<ul class="list">${(d.termes || []).filter((x) => match(x.en, x.fr)).map((x, i) => `<li data-key="te-${i}"><span class="grow"><b lang="en">${esc(x.en)}</b><br><span class="s" lang="fr">${esc(x.fr)}</span></span>${speakBtn(ctx, x.en.replace(/\(.*?\)/g, ''))}</li>`).join('') || `<li>${th('outils.lex.none')}</li>`}</ul>`);
   const skills = en
-    ? sec('skills', `<ul class="list">${SKILLS.filter((s) => match(s.en)).map((s) => `<li data-key="sk-${s.id}"><span class="grow"><b lang="en">${esc(s.en)}</b> <span class="s">${esc(ABILITIES.find((a) => a.id === s.ab)?.en || '')}</span></span>${speakBtn(ctx, s.en)}</li>`).join('')}</ul>`)
+    ? sec('skills', `<p class="hint">${th('outils.lex.skillsHint')}</p><ul class="list">${(d.competences || []).filter((x) => match(x.need, x.en)).map((x, i) => `<li data-key="sk-${i}"><span class="grow"><span class="s">${esc(x.need || '')}</span><br><b lang="en">${esc(x.en)}</b></span>${speakBtn(ctx, x.en)}</li>`).join('') || SKILLS.filter((s) => match(s.en)).map((s) => `<li data-key="sk-${s.id}"><span class="grow"><b lang="en">${esc(s.en)}</b> <span class="s">${esc(ABILITIES.find((a) => a.id === s.ab)?.en || '')}</span></span>${speakBtn(ctx, s.en)}</li>`).join('')}</ul>`)
     : sec('skills', `<p class="hint">${th('outils.lex.skillsHint')}</p><ul class="list">${(d.competences || []).filter((x) => match(x.besoin, x.en)).map((x, i) => `<li data-key="sk-${i}"><span class="grow"><span class="s">${esc(x.besoin)}</span><br><b lang="en">${esc(x.en)}</b></span>${speakBtn(ctx, x.en)}</li>`).join('') || `<li>${th('outils.lex.none')}</li>`}</ul>`);
-  const conv = en || !d.conversions ? '' : sec('conv', `<div class="prose">${String(d.conversions).split('\n').map((l) => `<p>${esc(l)}</p>`).join('')}</div>`);
+  const convText = en ? d.conversionsEn : d.conversions;
+  const conv = convText ? sec('conv', `<div class="prose">${String(convText).split('\n').map((l) => `<p>${esc(l)}</p>`).join('')}</div>`) : '';
   return `<div class="ou-search card" data-key="lsearch"><label class="sr" for="ou-lex-q">${th('outils.lex.search')}</label>${ctx.icon('search')}<input id="ou-lex-q" type="search" data-bind="lq" value="${esc(ctx.ui.lq || '')}" placeholder="${th('outils.lex.ph')}" autocomplete="off" data-keep="1"></div>
     ${canSpeak() ? '' : `<p class="hint">${th('outils.lex.noSpeech')}</p>`}
+    <div class="reg-lexmine">${myLexicon(ctx, pmatch)}</div>
     <div class="ou-lexgrid">${phr}${actions}${terms}${skills}${conv}</div>`;
 }
 
@@ -224,5 +286,16 @@ export default {
       ctx.toast(ctx.t(on ? 'outils.srd.favAdded' : 'outils.srd.favRemoved'));
     },
     'ou-speak': (el, ctx) => { if (!speakEn(el.dataset.text)) ctx.toast(ctx.t('outils.lex.noSpeech'), { type: 'warn' }); },
+    'reg-lexchar': (el, ctx) => ctx.set({ lexChar: el.value }),
+    'reg-srdmode': (el, ctx) => W.setSrdStatsMode(ctx, el.value),
+    'reg-bestiary': async (el, ctx) => {
+      // « Au bestiaire » : une fiche de créature liée à ce monstre (MJ : visible du MJ ; joueur : sa visibilité par défaut)
+      const title = ctx.lang === 'fr' && el.dataset.fr ? el.dataset.fr : el.dataset.en;
+      const vis = W.newVis(ctx);
+      if (vis === 'group' && !(await W.confirmGroup(ctx))) return;
+      const res = await W.createEntry(ctx, { type: 'creature', title, body: '', data: { srd: { kind: 'monstre', id: el.dataset.id }, status: 'met' }, visibility: vis });
+      if (res?.id) { ctx.toast(ctx.t('reg.srd.added', { title }), { type: 'ok' }); ctx.go(W.entryHref(ctx, res.id)); }
+    },
+    'reg-lexcat': (el, ctx) => ctx.set({ lexCat: el.dataset.c }),
   },
 };

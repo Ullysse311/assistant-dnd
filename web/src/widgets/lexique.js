@@ -1,6 +1,16 @@
-/* Module « Lexique » (équipe Outils) : une phrase de table au hasard, en anglais (et sa traduction en français),
-   avec prononciation par la synthèse vocale du navigateur. */
-import { useData, skel, speakEn, canSpeak, enPhrase } from '../views/_outils.js';
+/* Module « Lexique » (équipe Outils, R13) : une phrase de table en anglais au hasard, avec sa traduction en français,
+   à écouter (synthèse vocale) ou copier. Les phrases viennent du socle commun et de la fiche du personnage actif
+   (shared/phrases.js : attaques, DD, ressources, aptitudes, chiffres à jour). */
+import { skel, enPhrase } from '../views/_outils.js';
+import { usePhrases, sayButtons } from '../views/_dire.js';
+import { localize } from '../../../shared/phrases.js';
+
+/** Phrases proposées : celles de mon personnage actif d'abord, puis le socle commun. */
+function pool(ctx) {
+  const c = ctx.character?.sheet && ctx.character.access === 'owner' ? ctx.character : null;
+  const { common, mine } = usePhrases(ctx, c);
+  return [...mine.filter((p) => !p.id.startsWith('s-save-') && !p.id.startsWith('s-skill-')), ...common];
+}
 
 export default {
   id: 'lexique',
@@ -11,24 +21,22 @@ export default {
   size: 's',
   render(ctx) {
     const { th, esc, icon } = ctx;
-    const q = useData(ctx, 'lexique.json');
-    if (!q.data) return q.error ? `<p class="wd-err">${th('outils.loadError')}</p>` : skel(2);
-    const list = q.data.phrases || [];
-    if (!list.length) return `<p class="muted">${th('outils.lex.none')}</p>`;
+    const list = pool(ctx);
+    if (!list.length) return skel(2);
     const key = `ouLex:${ctx.wid}`;
     if (ctx.ui[key] == null || ctx.ui[key] >= list.length) ctx.ui[key] = Math.floor(Math.random() * list.length);
     const p = list[ctx.ui[key]];
+    const l = localize(p, ctx.lang);
     const en = ctx.lang === 'en';
-    return `<figure class="ou-wlex" data-key="ph-${ctx.ui[key]}">${en || ctx.size === 's' ? '' : `<figcaption class="small muted">${esc(p.sit)}</figcaption>`}
-        <blockquote lang="en">${esc(enPhrase(p.en))}</blockquote>${en ? '' : `<p class="small muted" lang="fr">${esc(p.fr)}</p>`}</figure>
-      <div class="row">${canSpeak() ? `<button type="button" class="btn sm" data-a="ou-wlex-speak" data-text="${esc(enPhrase(p.en))}">${icon('speak')}<span>${th('outils.lex.speakShort')}</span></button>` : ''}
-      <button type="button" class="btn sm ghost" data-a="ou-wlex-next">${icon('refresh')}<span>${th('outils.w.lex.next')}</span></button></div>`;
+    return `<figure class="ou-wlex" data-key="ph-${esc(p.id)}">${ctx.size === 's' ? '' : `<figcaption class="small muted">${esc(l.sit)}</figcaption>`}
+        <blockquote lang="en">${esc(enPhrase(l.say))}</blockquote>${en || !l.tr ? '' : `<p class="small muted" lang="fr">${esc(l.tr)}</p>`}</figure>
+      <div class="row">${sayButtons(ctx, l.say)}
+      <button type="button" class="btn sm ghost" data-a="ou-wlex-next" data-n="${list.length}">${icon('refresh')}<span>${th('outils.w.lex.next')}</span></button></div>`;
   },
   actions: {
-    'ou-wlex-speak': (el, ctx) => { if (!speakEn(el.dataset.text)) ctx.toast(ctx.t('outils.lex.noSpeech'), { type: 'warn' }); },
     'ou-wlex-next': (el, ctx) => {
       const key = `ouLex:${ctx.wid}`;
-      const n = ctx.store.get('data:/data/lexique.json')?.phrases?.length || 1;
+      const n = Number(el.dataset.n) || 1;
       let i = Math.floor(Math.random() * n);
       if (n > 1 && i === ctx.ui[key]) i = (i + 1) % n;
       ctx.ui[key] = i;
