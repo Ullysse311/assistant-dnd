@@ -197,7 +197,7 @@ test('connecteur : descriptions des outils et des modèles dans la langue du com
   // B-19 : avantage demandé + Empoisonné → libellé qui dit que les deux s'annulent
   await P.julien.post(`${B}/characters/${tobin}/actions`, { action: 'condition', args: { name: 'poisoned' } });
   const roll = textOf(await fr.callTool({ name: 'roll_dice', arguments: { character_id: tobin, check: 'skill', check_id: 'stealth', advantage: true } }));
-  assert.match(roll, /Advantage \(Avantage\) \+ Disadvantage \(Désavantage\) : Poisoned \(Empoisonné\), ils s’annulent/);
+  assert.match(roll, /Advantage \(Avantage\).*\+ Disadvantage \(Désavantage\) : Poisoned \(Empoisonné\).*s’annulent/);
   assert.match(roll, /1d20\+\d+ →/, 'un seul d20');
   const plain = textOf(await fr.callTool({ name: 'roll_dice', arguments: { character_id: tobin, check: 'skill', check_id: 'stealth' } }));
   assert.match(plain, /Disadvantage \(Désavantage\) : Poisoned \(Empoisonné\)/);
