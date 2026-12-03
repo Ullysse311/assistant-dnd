@@ -567,7 +567,7 @@ export function buildServer(ctx, user) {
   });
 
   tool('post_session_event', { hints: ADD,
-    description: 'Post a short line to the feed of the game session in progress (what the table sees live in the app): loot found, a kill, a quote, a clue, an NPC or place met, a rest… Visible to the group by default: only post what the user asked you to share.',
+    description: 'Post a short line to the shared log (feed) of the game session in progress (what the table sees live in the app): loot found, a kill, a quote, a clue, an NPC or place met, a rest… Visible to the group by default: only post what the user asked you to share.',
     input: {
       text: z.string().min(1).max(2000).describe('The line to post, e.g. "Found 12 gp and a left boot"'),
       kind: z.enum(['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest', 'other']).default('note'),

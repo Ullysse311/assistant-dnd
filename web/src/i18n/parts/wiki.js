@@ -67,7 +67,7 @@ const K = {
   'wiki.types.question': ['Questions au MJ', 'Questions for the GM'],
 
   // ---- commun
-  'wiki.intro': ['La mémoire de la compagnie : ce que chacun a publié, complété au fil des sessions.', 'The party’s shared memory: everything people shared, filled in session after session.'],
+  'wiki.intro': ['La mémoire de la compagnie : ce que chacun a publié, complété au fil des sessions.', 'The party’s shared memory: everything shared so far, built up session after session.'],
   'wiki.subnav': ['Écrans de la base commune', 'Campaign wiki screens'],
   'wiki.loading': ['Chargement…', 'Loading…'],
   'wiki.new': ['Nouvelle fiche', 'New page'],
@@ -108,12 +108,12 @@ const K = {
   'wiki.purgeQ': ['Supprimer définitivement cet élément ? Ce n’est pas annulable. Les témoignages et notes des autres qui y sont rattachés sont conservés.', 'Delete this for good? This cannot be undone. Other people’s testimonies and notes attached to it are kept.'],
   'wiki.purged': ['Supprimé définitivement.', 'Deleted for good.'],
   'wiki.aside': ['Autour de cette fiche', 'Around this page'],
-  'wiki.err.notFound': ['Introuvable : peut-être supprimé, ou réservé à d’autres.', 'Not found: maybe deleted, or kept for someone else.'],
+  'wiki.err.notFound': ['Introuvable : peut-être supprimé, ou réservé à d’autres.', 'Not found: it may have been deleted, or it is not shared with you.'],
   'wiki.err.gone': ['Cette fiche n’existe pas, ou tu ne peux pas la lire.', 'This page doesn’t exist, or you can’t read it.'],
 
   // ---- corbeille et modération
   'wiki.trash.title': ['Ma corbeille', 'My trash'],
-  'wiki.trash.intro': ['Ce que tu as supprimé, et ce que le MJ a masqué parmi tes publications. Restaure-le d’un geste.', 'What you deleted, and what the GM hid among your posts. Restore it in one tap.'],
+  'wiki.trash.intro': ['Ce que tu as supprimé, et ce que le MJ a masqué parmi tes publications. Restaure-le d’un geste.', 'What you deleted, and any of your posts the GM hid. Restore them in one tap.'],
   'wiki.trash.mine': ['Ma corbeille', 'My trash'],
   'wiki.trash.empty': ['Ta corbeille est vide.', 'Your trash is empty.'],
   'wiki.trash.when': ['supprimé {when}', 'deleted {when}'],
@@ -190,7 +190,7 @@ const K = {
   'wiki.merge.mine': ['ma version', 'my version'],
   'wiki.merge.theirs': ['leur version', 'their version'],
   'wiki.merge.done': ['Versions fusionnées et enregistrées.', 'Versions merged and saved.'],
-  'wiki.merge.todo': [P('Fusion faite : {n} passage changé des deux côtés est marqué (<<<<<<<). Choisis, puis enregistre.', 'Fusion faite : {n} passages changés des deux côtés sont marqués (<<<<<<<). Choisis, puis enregistre.'), P('Merged: {n} passage changed on both sides is marked (<<<<<<<). Pick one, then save.', 'Merged: {n} passages changed on both sides are marked (<<<<<<<). Pick, then save.')],
+  'wiki.merge.todo': [P('Fusion faite : {n} passage changé des deux côtés est marqué (<<<<<<<). Choisis, puis enregistre.', 'Fusion faite : {n} passages changés des deux côtés sont marqués (<<<<<<<). Choisis, puis enregistre.'), P('Merged: {n} passage changed on both sides is marked (<<<<<<<). Pick one, then save.', 'Merged: {n} passages changed on both sides are marked (<<<<<<<). Pick one each time, then save.')],
   'wiki.merge.markersQ': ['Le texte contient encore des marques de fusion (<<<<<<< / >>>>>>>). Enregistrer quand même ?', 'The text still has merge markers (<<<<<<< / >>>>>>>). Save anyway?'],
   'wiki.diff.same': ['Aucune différence dans le texte.', 'No difference in the text.'],
   'wiki.diff.skip': [P('… {n} ligne identique', '… {n} lignes identiques'), P('… {n} unchanged line', '… {n} unchanged lines')],
@@ -232,7 +232,7 @@ const K = {
 
   // ---- témoignages, commentaires, notes privées
   'wiki.testi.title': ['Témoignages', 'Testimonies'],
-  'wiki.testi.intro': ['Ce que chacun a vu ou entendu, signé de son nom. On complète au lieu d’écraser.', 'What each person saw or heard, signed. We add to it, we never overwrite.'],
+  'wiki.testi.intro': ['Ce que chacun a vu ou entendu, signé de son nom. On complète au lieu d’écraser.', 'What each person saw or heard, signed. Add to it; never overwrite.'],
   'wiki.testi.none': ['Pas encore de témoignage.', 'No testimony yet.'],
   'wiki.testi.new': ['Ton témoignage', 'Your testimony'],
   'wiki.testi.placeholder': ['J’ai vu… J’ai entendu dire que…', 'I saw… I heard that…'],
@@ -281,12 +281,12 @@ const K = {
   // ---- quêtes
   'wiki.q.intro': ['Les quêtes de la compagnie, de l’affiche au récit. Glisse une carte d’une colonne à l’autre, ou change son état.', 'The party’s quests, from notice board to tale. Drag a card between columns, or change its status.'],
   'wiki.q.new': ['Nouvelle quête', 'New quest'],
-  'wiki.q.empty': ['Pas encore de quête commune. Les quêtes personnelles restent dans ton espace.', 'No party quest yet. Personal quests stay in your own space.'],
+  'wiki.q.empty': ['Pas encore de quête commune. Les quêtes personnelles restent dans ton espace.', 'No party quests yet. Personal quests stay in your own space.'],
   'wiki.q.search': ['Filtrer les quêtes', 'Filter quests'],
   'wiki.q.mine': ['Mes quêtes', 'My quests'],
   'wiki.q.participant': ['Participant', 'Participant'],
   'wiki.q.columns': ['Colonne affichée', 'Column shown'],
-  'wiki.q.colEmpty': ['Aucune quête ici.', 'No quest here.'],
+  'wiki.q.colEmpty': ['Aucune quête ici.', 'No quests here.'],
   'wiki.q.dndHint': ['Sur ordinateur, glisse une carte vers une autre colonne pour changer son état.', 'On a computer, drag a card to another column to change its status.'],
   'wiki.q.statusFor': ['État de « {title} »', 'Status of “{title}”'],
   'wiki.q.with': ['Avec :', 'With:'],
@@ -304,7 +304,7 @@ const K = {
   'wiki.q.created': ['Quête « {title} » créée.', 'Quest “{title}” created.'],
 
   // ---- chronologie
-  'wiki.chrono.intro': ['Les sessions dans l’ordre : qui était là, ce qui s’est passé, ce qu’on a gagné.', 'Sessions in order: who was there, what happened, what we won.'],
+  'wiki.chrono.intro': ['Les sessions dans l’ordre : qui était là, ce qui s’est passé, ce qu’on a gagné.', 'Sessions in order: who was there, what happened, what was won.'],
   'wiki.chrono.empty': ['Aucune session pour l’instant.', 'No sessions yet.'],
   'wiki.chrono.previously': ['Précédemment…', 'Previously…'],
   'wiki.chrono.live': ['En cours', 'Live'],
@@ -313,7 +313,7 @@ const K = {
   'wiki.chrono.count': [P('{n} session', '{n} sessions'), P('{n} session', '{n} sessions')],
   'wiki.chrono.order': ['Ordre', 'Order'],
   'wiki.chrono.newest': ['Récentes d’abord', 'Newest first'],
-  'wiki.chrono.oldest': ['Dans l’ordre', 'In order'],
+  'wiki.chrono.oldest': ['Dans l’ordre', 'Oldest first'],
   'wiki.chrono.session': ['Session {n}', 'Session {n}'],
   'wiki.chrono.inGame': ['En jeu : {date}', 'In game: {date}'],
   'wiki.chrono.present': ['Présents : {names}', 'Present: {names}'],
@@ -562,7 +562,7 @@ const K = {
   'wiki.verb.deleted': ['{who} a supprimé « {title} »', '{who} deleted “{title}”'],
   'wiki.verb.commented': ['{who} a commenté « {title} »', '{who} commented on “{title}”'],
   'wiki.verb.character_created': ['{who} a créé le personnage {title}', '{who} created the character {title}'],
-  'wiki.verb.character_died': ['Mort de {title}', 'Death of {title}'],
+  'wiki.verb.character_died': ['Mort de {title}', '{title} died'],
   'wiki.verb.character_status': ['{who} a changé le statut de {title}', '{who} changed the status of {title}'],
   'wiki.verb.character_action': ['{title} : {who} a mis la fiche à jour', '{title}: {who} updated the sheet'],
   'wiki.verb.slack_posted': ['{who} a posté sur Slack', '{who} posted to Slack'],

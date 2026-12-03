@@ -94,7 +94,7 @@ const fr = {
 };
 
 const en = {
-  'table.hp.title': '{name}: hit points',
+  'table.hp.title': '{name}: Hit Points',
   'table.hp.mode': 'What happens',
   'table.hp.m.damage': 'Damage',
   'table.hp.m.heal': 'Healing',
@@ -108,11 +108,11 @@ const en = {
   'table.hp.after': 'After: {cur} / {max} HP',
   'table.hp.temp': '+{n} temp HP',
   'table.hp.crit': 'Critical Hit (at 0 HP: two Death Saving Throw failures)',
-  'table.hp.invalid': 'Pick a number (a key or the keyboard).',
+  'table.hp.invalid': 'Enter a number (tap a key or type it).',
   'table.hp.go.none': 'Confirm',
   'table.hp.go.damage': { one: 'Take {n} damage', other: 'Take {n} damage' },
   'table.hp.go.heal': 'Regain {n} HP',
-  'table.hp.go.temp': 'Gain {n} temporary HP',
+  'table.hp.go.temp': 'Gain {n} Temporary HP',
 
   'table.banner.hp': 'HP',
   'table.me.dmgNow': 'roll now (the attack hit)',
@@ -138,9 +138,9 @@ const en = {
   'table.me.failure': 'Failure',
   'table.me.conditions': 'Conditions',
   'table.me.allConds': 'All conditions',
-  'table.me.condsHint': 'One tap adds or removes the condition on your sheet (can be undone).',
-  'table.me.exhLess': 'Exhaustion: one level less',
-  'table.me.exhMore': 'Exhaustion: one level more',
+  'table.me.condsHint': 'Tap to add or remove a condition on your sheet (you can undo it).',
+  'table.me.exhLess': 'Exhaustion: remove one level',
+  'table.me.exhMore': 'Exhaustion: add one level',
   'table.me.concEnd': 'End Concentration ({spell})',
   'table.me.attacks': 'Attacks',
   'table.me.rollHit': 'Attack with {name} ({bonus})',
@@ -150,7 +150,7 @@ const en = {
   'table.combat.characters': 'Characters',
   'table.combat.pcCondsHint': '{name}’s conditions come from their sheet: their player changes them, you see them live.',
 
-  'table.enc.mergeTitle': 'A combat is already running',
+  'table.enc.mergeTitle': 'Combat already in progress',
   'table.enc.mergeQ': { one: '“{name}” is running (round {round}). Add the combatant from “{enc}” to this combat?', other: '“{name}” is running (round {round}). Add the {n} combatants from “{enc}” to this combat?' },
   'table.enc.mergeOk': 'Add to the combat',
   'table.enc.notMerged': 'Nothing was added to the running combat.',

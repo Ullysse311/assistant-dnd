@@ -432,7 +432,7 @@ test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outi
       assert.match(textOf(await run('get_combat')), /Pip/);
       assert.match(textOf(await run('post_session_event', { text: 'We found a map' }, true)), /No session in progress/);
       await gm.post(`/api/campaigns/${camp.id}/sessions`, { title: 'Session 1' });
-      assert.match(textOf(await run('post_session_event', { text: 'We found a map', kind: 'clue' })), /Added to the session feed \(group\)/);
+      assert.match(textOf(await run('post_session_event', { text: 'We found a map', kind: 'clue' })), /Added to the session log \(group\)/);
       await run('session_recap_context', {});
       const pe = await A.getPrompt({ name: 'end_of_session', arguments: {} });
       outputs.push(['prompt end_of_session', pe.messages[0].content.text]);

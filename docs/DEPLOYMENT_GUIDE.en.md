@@ -70,7 +70,7 @@ You need a small Linux server rented by the month, with:
 - **2 vCPUs, 4 GB of RAM, 40 GB of disk** (plenty for a group of 5 to 10 people);
 - **Debian 13** (recommended) or **Ubuntu 24.04 LTS**;
 - a public IPv4 address (and IPv6 if possible);
-- a data centre close to your players (the two examples below are European providers, which keeps the data in the EU).
+- a data center close to your players (the two examples below are European providers, which keeps the data in the EU).
 
 Two offers that fit, checked on **2 December 2026** on the providers' official sites. Prices are **indicative, monthly and in euros**; the "incl. VAT" figures apply the French VAT rate of 20% (worked out by this guide), and the VAT you actually pay depends on your country and status:
 
@@ -96,7 +96,7 @@ At your domain provider (DNS zone), you will create:
 | `A` | `grimoire` | the server's IPv4 address, e.g. `203.0.113.10` |
 | `AAAA` | `grimoire` | the server's IPv6 address, e.g. `2001:db8:1234::1` (only if the server has a working IPv6) |
 
-Do not put a CDN proxy in front of the Grimoire (on Cloudflare: **grey** cloud, "DNS only").
+Do not put a CDN proxy in front of the Grimoire (on Cloudflare: **gray** cloud, "DNS only").
 
 ### 2.3 Estimated monthly cost
 
@@ -141,7 +141,7 @@ The file **without** `.pub` is your private key: never give it to anyone.
 
 In your host's control panel:
 
-1. Create a server with the **Debian 13** image (or Ubuntu 24.04), in a European data centre (or one close to your players).
+1. Create a server with the **Debian 13** image (or Ubuntu 24.04), in a European data center (or one close to your players).
 2. Add your **public SSH key** (paste the contents of the `.pub` file).
 3. Leave IPv4 (and IPv6) enabled.
 4. Write down the server's **IPv4 address** (and IPv6).
@@ -525,7 +525,7 @@ sudo -u grimoire ssh-keygen -t ed25519 -N '' -f /home/grimoire/.ssh/id_ed25519 -
 sudo cat /home/grimoire/.ssh/id_ed25519.pub
 ```
 
-Add this key on GitHub: repository → *Settings* → *Deploy keys* → *Add deploy key* (leave write access unticked). Then:
+Add this key on GitHub: repository → *Settings* → *Deploy keys* → *Add deploy key* (leave write access unchecked). Then:
 
 ```bash
 sudo -u grimoire sh -c 'ssh-keyscan github.com >> ~/.ssh/known_hosts'
@@ -621,7 +621,7 @@ Good practice:
 1. Does the DNS point to the server? `getent ahosts grimoire.example.com` on the server must return its address. If you created an `AAAA` record, IPv6 must really work (`curl -6 https://grimoire.example.com` from a machine with IPv6); otherwise delete the record: the certificate authority tries IPv6 first.
 2. Are ports 80 and 443 open? `sudo ufw status`, and the host's own firewall if there is one (Hetzner or OVHcloud console).
 3. Read what Caddy says: `sudo docker compose logs caddy | grep -i -E 'error|challenge|certificate'`.
-4. No CDN proxy in front (Cloudflare: grey cloud).
+4. No CDN proxy in front (Cloudflare: gray cloud).
 5. Do not restart over and over: Caddy retries by itself, and certificate authorities limit the number of failures per hour.
 
 ### "502 Bad Gateway" or a Caddy error page

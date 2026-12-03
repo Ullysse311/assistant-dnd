@@ -35,7 +35,7 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
 9. A Grimoire page opens, in your account's language (before you sign in: your browser's language); the small **Français** / **English** link in the top right corner switches language:
    - sign in with your **Grimoire username and password** (if you are already signed in to the Grimoire in this browser, this step is skipped);
    - check the authorization screen: the application name, the **return address `claude.ai`**, what Claude will be able to do, and your campaigns;
-   - click **Allow**. You land back in Claude and the connector is ready.
+   - click **Allow**. You are taken back to Claude and the connector is ready.
 
 If the authorization screen does not show `claude.ai` (or `claude.com`) as the return address although you came from claude.ai, click **Deny**.
 
@@ -50,7 +50,7 @@ If the authorization screen does not show `claude.ai` (or `claude.com`) as the r
 **Each member afterwards:**
 
 1. **Customize → Connectors**.
-2. Find the connector labelled **Custom**.
+2. Find the connector labeled **Custom**.
 3. Click **Connect** and follow step 9 above with **your own** Grimoire account. Each member only sees what their own Grimoire account allows.
 
 ### 2.3 Claude on mobile (iOS, Android)
@@ -92,7 +92,7 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `undo_character` | undo the last change to your sheet | yes |
 | `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character | yes |
 | `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
-| `post_session_event` | add a line to the feed of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
+| `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
 | `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…) | no |
 | `recent_activity` | the recent campaign activity you are allowed to see | no |
 | `session_recap_context` | gather the material for a session recap (read-only) | no |

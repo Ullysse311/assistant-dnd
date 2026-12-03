@@ -434,7 +434,7 @@ def t_combat(b):
     n0 = len(store_get(pN, key)['current']['order'])
     pN.evaluate("(e) => { window.__encP = window.__soiree.startEncounter(window.__GDG.app.ctx(), e, { navigate: false }).then(() => 'ok', (err) => (err.cancelled ? 'cancelled' : err.message)); }", enc)
     # (sous charge, la feuille précédente peut être encore en train de se fermer : on attend la bonne)
-    conf = 'dialog.sheet[open]:has-text("A combat is already running")'
+    conf = 'dialog.sheet[open]:has-text("Combat already in progress")'
     pN.wait_for_selector(conf + ' [data-ok]', timeout=8000)
     assert 'Crypt ambush' in pN.inner_text(conf), pN.inner_text(conf)
     pN.click(conf + ' .sheet-f [data-close]')

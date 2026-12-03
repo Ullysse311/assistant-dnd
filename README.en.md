@@ -1,9 +1,9 @@
 # Grimoire de la Guilde
 
-A group platform for a tabletop role-playing campaign (2024 rules, West Marches style): a private space for each player (pick-and-choose character sheet, notebook, bag, collections), a shared knowledge base (wiki, quests, timeline, loot), the GM's lair, live game night (shared feed, shared combat tracker) and a **Claude connector** that each player links to their own Claude account.
+A group platform for a tabletop role-playing campaign (2024 rules, West Marches style): a private space for each player (character sheet with as much or as little tracking as you like, notebook, bag, collections), a shared knowledge base (wiki, quests, timeline, loot), the GM's lair, live session tools (shared log, shared combat tracker) and a **Claude connector** that each player links to their own Claude account.
 
 - **Private by default**, explicit sharing (private, GM only, group, chosen players).
-- Two native versions: English, and French (game terms kept in English with the French in brackets, as at an English-speaking table); 18 themes; screens built from modules.
+- Two native versions: English, and French (game terms kept in English with the French in parentheses, as at an English-speaking table); 18 themes; screens built from modules.
 - Works on phones (installable, entries kept while offline).
 - Rules content: SRD 5.2.1 (CC-BY-4.0). No Dungeons & Dragons trademarks.
 
@@ -33,6 +33,6 @@ python3 test/e2e/run.py --real   # browser scenarios (Playwright), including aga
 - `docs/ARCHITECTURE.md` (architecture and conventions), `docs/API.md` (REST API) and `docs/CHANGELOG.md` (versions) are in French.
 - In French: `README.md`, `docs/GUIDE_DEPLOIEMENT.md`, `docs/CONNECTEUR_CLAUDE.md`, `docs/GUIDE_JOUEUR.md`.
 
-## Licence and attributions
+## License and attributions
 
 Private code (for the group's use). This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
