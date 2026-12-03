@@ -50,6 +50,11 @@ export function search(ctx, q, { kind, limit = 20 } = {}) {
   scored.sort((a, b) => b[0] - a[0]);
   return scored.slice(0, Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20))).map(([, r]) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub }));
 }
+/** Toutes les fiches d'un type (listes de sorts d'une classe pour le connecteur Claude, 2.0). */
+export function all(ctx, kind) {
+  const m = load(ctx.config.srdDir).byKind.get(kind);
+  return m ? [...m.values()] : [];
+}
 export function get(ctx, kind, id) {
   const m = load(ctx.config.srdDir).byKind.get(kind);
   return m?.get(id) || null;

@@ -11,8 +11,8 @@ import * as srd from './srd.js';
 import { search as searchAll } from './search.js';
 import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 
-export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator'];
-const FAST = new Set(['cleanup', 'translate']);
+export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator', 'command'];
+const FAST = new Set(['cleanup', 'translate', 'command']);
 const GM_ONLY = new Set(['generator']);
 
 /** Client Anthropic (injectable pour les tests via ctx.aiFactory). */
@@ -124,6 +124,15 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
       maxTokens = 3000;
       break;
     }
+    case 'command': {
+      // R23 (2.0, chantier J) : la barre de commande n'a pas compris la saisie ; Claude PROPOSE une commande de la barre,
+      // que le client montre au joueur et n'applique qu'après sa confirmation (rien n'est appliqué ici).
+      const R = characters.rulesSync();
+      const help = (R?.helpFor ? R.helpFor(L) : []).map(([ex, d]) => `${ex} — ${d}`).join('\n');
+      system += `\nTask: the player typed something the app's command bar did not understand. Suggest ONE command of the command bar that does what they meant, using only the syntax shown below (it understands French and English; prefer the player's language, ${LANG[L] || 'français'}). Keep the player's own numbers and names; never invent a rule, a number or a target that is not in their words or their sheet. If nothing fits (a question, a story, something only the Game Master decides), answer with "command": null and say what to do instead. Reply ONLY with JSON: {"command": string or null, "explanation": one short sentence in ${LANG[L] || 'français'} saying what the command will do}.\n<command_bar_help>\n${help}\n</command_bar_help>` + charContext(ctx, actor, characterId);
+      maxTokens = 300;
+      break;
+    }
     case 'generator':
       system += `\nTask: you help the Game Master improvise (names, taverns, rumours, NPCs, encounters). Stay consistent with the world below. Offer 3 to 5 options, short.\n<world>\n${entriesContext(readableFull(ctx, actor, related()), 10, 600)}\n</world>`;
       break;
@@ -190,7 +199,37 @@ export async function run(ctx, actor, opts) {
   const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   const out = { mode, text, model: msg.model, usage: msg.usage || null, stop: msg.stop_reason };
   if (mode === 'cleanup') out.json = parseJsonLoose(text);
+  if (mode === 'command') out.json = commandSuggestion(ctx, actor, parseJsonLoose(text), opts);
   return out;
+}
+
+/**
+ * R23 : réponse de Claude en mode « command » → { command, explanation, parsed, preview } vérifiés par le serveur.
+ * La commande doit être comprise par la barre (parseCommand du moteur) ; sinon command = null. L'aperçu est calculé
+ * sur une COPIE de la fiche du joueur (apply ne modifie jamais la fiche reçue) : rien n'est enregistré ici, le client
+ * n'exécute la commande qu'après la confirmation du joueur.
+ */
+export function commandSuggestion(ctx, actor, json, { characterId, lang } = {}) {
+  const L = (lang || actor.user?.lang) === 'en' ? 'en' : 'fr';
+  const explanation = typeof json?.explanation === 'string' ? json.explanation.trim().slice(0, 300) : '';
+  const raw = typeof json?.command === 'string' ? json.command.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  const R = characters.rulesSync();
+  if (!raw || !R?.parseCommand) return { command: null, explanation };
+  let sheet = null;
+  try {
+    const mine = characters.list(ctx, actor, { owner: 'me', status: 'active' });
+    sheet = (characterId ? mine.find((x) => x.id === characterId) : mine[0])?.sheet || null;
+  } catch { sheet = null; }
+  const parsed = R.parseCommand(raw, L, { sheet });
+  // ni commande inconnue, ni renvoi vers l'assistant (pas de boucle)
+  if (!parsed || ['unknown', 'ai', 'aiTurn'].includes(parsed.c)) return { command: null, explanation };
+  let preview = null;
+  if (sheet && R.isAction(parsed.c)) {
+    try { const r = R.apply(sheet, parsed.c, parsed.args, { lang: L }); preview = { q: r.q, d: r.d || '', msgs: (r.msgs || []).map((m) => m.m).filter(Boolean).slice(0, 3) }; } catch (e) {
+      if (e?.name === 'RuleError') preview = { error: e.message }; else throw e;
+    }
+  }
+  return { command: raw, explanation, parsed: { c: parsed.c, args: parsed.args }, preview };
 }
 
 /** Réponse en flux (Server-Sent Events) : event: text (delta), event: done, event: error. */
@@ -209,7 +248,7 @@ export async function stream(ctx, actor, opts, res) {
     res.on('close', () => { try { s.controller?.abort(); } catch { /* */ } });
     s.on('text', (d) => { full += d; send('text', { d }); });
     const msg = await s.finalMessage();
-    send('done', { mode, text: full, usage: msg.usage || null, stop: msg.stop_reason, json: mode === 'cleanup' ? parseJsonLoose(full) : undefined });
+    send('done', { mode, text: full, usage: msg.usage || null, stop: msg.stop_reason, json: mode === 'cleanup' ? parseJsonLoose(full) : mode === 'command' ? commandSuggestion(ctx, actor, parseJsonLoose(full), opts) : undefined });
   } catch (e) {
     const err = e instanceof AppError ? e : aiError(e);
     send('error', { code: err.code, message: err.message });

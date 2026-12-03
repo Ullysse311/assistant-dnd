@@ -95,11 +95,41 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `roll_dice` | lancer des dés (privé, MJ ou groupe) ; pour un test de personnage (`check` : compétence, sauvegarde, caractéristique ou initiative), le serveur ajoute le bon bonus depuis la fiche, l'épuisement et la Chance halfeline ; options `luck` et `crit` ; le MJ peut lancer pour un personnage joueur | oui |
 | `get_combat` | le combat en cours : ordre d'initiative, round, à qui le tour, PV et états visibles selon le partage de chacun (les combattants cachés restent au MJ) | non |
 | `post_session_event` | ajouter une ligne au fil de la séance en cours (note, butin, ennemi vaincu, citation, indice, PNJ, lieu, mort, niveau, repos…) ; visible du **groupe** par défaut (ou MJ, ou privé) ; refusé aux invités | oui |
-| `srd_lookup` / `srd_get` | chercher et lire une fiche du SRD 5.2.1 (sorts, monstres, objets, règles…) | non |
+| `srd_lookup` / `srd_get` | chercher et lire une fiche du SRD 5.2.1 (sorts, monstres, objets, règles…) ; les **statistiques des monstres** suivent le réglage du MJ (voir plus bas) | non |
 | `recent_activity` | l'activité récente de la campagne que tu peux voir | non |
 | `session_recap_context` | rassembler la matière d'un résumé de séance (lecture seule) | non |
 
-Le serveur propose 22 outils et trois modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour** et **Fin de séance**. Ce dernier recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
+### Nouveautés de la 2.0
+
+| Outil | Ce qu'il fait | Écrit ? |
+| --- | --- | --- |
+| `list_spells` | les sorts d'un personnage : DD et attaque par classe, sorts mineurs et préparés comparés à la table de classe, emplacements restants, concentration, ce qui permet de lancer chaque sort ; avec `class_list`, les sorts du SRD de sa liste de classe (filtres `level`, `q`) | non |
+| `prepare_spell` | préparer ou retirer un sort de **ton** personnage (un sort absent de la fiche est pris dans le SRD s'il est sur la liste de ta classe) | oui |
+| `cast_spell` | lancer un sort de ta fiche : emplacement dépensé (le plus petit qui convient, ou `level`), magie de pacte, rituel sans emplacement, lancement gratuit d'une aptitude, concentration (la précédente prend fin). Les effets restent du texte : les dégâts se lancent avec `roll_dice` | oui |
+| `add_item` | ajouter un objet personnalisé complet : description, poids, valeur, rareté, harmonisation, charges (et leur retour au repos long), profil d'arme ou d'armure, bonus déclarés, lien vers un objet maison de la campagne (`entry_id`, seulement s'il t'est lisible) | oui |
+| `equip_item` | équiper ou retirer un objet (armure, bouclier, arme), s'y harmoniser ou non | oui |
+| `item_charges` | dépenser, récupérer, fixer ou remettre à neuf les charges d'un objet | oui |
+| `get_bonuses` | les bonus sourcés (MJ, objet, don, autre) et le **détail des calculs** : « 30 (Orc) + 10 (Déplacement sans armure) + 20 (Accordé par le MJ) = 60 ft » pour la CA, la vitesse, l'initiative, les PV maximum, les sauvegardes, le DD et l'attaque des sorts | non |
+| `gm_bonus` | **MJ seulement** : accorder ou retirer un bonus du MJ sur un personnage de sa campagne ; le joueur est prévenu et le voit dans l'historique de sa fiche | oui |
+| `update_stock` | une réserve (pain, flèches de rechange…) : `delta` (+3, −1) ou `set` ; jamais sous 0 | oui |
+| `list_features` / `use_feature` | les aptitudes du SRD utilisables en un geste (Second Wind, Rage, Flurry of Blows, Lay On Hands…) avec leurs utilisations restantes ; les utiliser (dés physiques acceptés dans `dice`) | non / oui |
+| `get_xp` | XP, niveau, seuil suivant, montée de niveau disponible (jamais imposée), registre d'XP ; indique si la campagne progresse à l'XP ou aux jalons | non |
+| `award_xp` | **MJ seulement** : attribuer de l'XP à un ou plusieurs personnages (motif, séance) ; chaque joueur est prévenu | oui |
+| `list_registers` / `add_register_entry` | lire les registres (chaussures gauches, carnet des boulangeries…) et ajouter une entrée à **tes** registres, avec les types de champ (note, montant « 2 po 5 pa », quantité, choix, date…) | non / oui |
+| `get_map` | lire une carte telle que tu as le droit de la voir : grille, part révélée, terrains, étiquettes, symboles, repères ; le **brouillard est appliqué par le serveur** | non |
+| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses séances, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule) | non |
+
+Le serveur propose 39 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**.
+
+- **Fin de séance** recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
+- **Rapport d'expédition** part de ce que la table a écrit (fil commun, combats, butin, cartes), en français, en anglais ou dans les deux langues ; il te montre le brouillon, propose ensuite de l'enregistrer en note privée et ne publie rien sans ton accord. Les éléments privés, « MJ » ou « personnalisés » sont signalés et laissés de côté sans ton accord.
+- **Prépare ma séance (MJ)** rassemble les quêtes ouvertes, les rumeurs, les expéditions prévues, la dernière séance, la compagnie et la carte, puis propose scènes, secrets et indices, et rencontres du SRD (avec le budget d'XP du SRD). Rien n'est montré aux joueurs : une éventuelle note est enregistrée en visibilité « MJ ».
+
+**Propositions du moteur.** Quand le SRD dit qu'une créature « peut » faire quelque chose (Acharnement en tombant à 0 PV, Métabolisme surnaturel au jet d'initiative, ramasser les armes lancées…), le moteur de règles ne l'applique jamais seul : le résultat de l'outil contient une section **« Propositions du moteur (rien n'est appliqué) »** avec l'appel exact à faire. Claude doit te demander d'abord ; il n'applique la proposition qu'avec ton accord. Il en va de même pour un registre relié à une réserve : l'ajout d'une visite **propose** de reporter les pains obtenus dans la réserve.
+
+**Statistiques des monstres.** `srd_get`, `srd_lookup` et `search` suivent le réglage du MJ **Statistiques des monstres pour les joueurs** (Jamais visibles / Après révélation / Toujours visibles, dans les Règles) comme l'appli : tant qu'un monstre n'est pas révélé (fiche de créature publiée par le MJ, ou « Montrer les statistiques aux joueurs »), Claude ne reçoit que son nom, sa taille et son type, et il lui est demandé de ne pas les donner de mémoire. Le MJ voit toujours tout.
+
+**Ce que Claude ne fait jamais** : modifier la fiche d'un autre joueur (les seules écritures du MJ sur une fiche de joueur sont `gm_bonus` et `award_xp`), écrire dans le registre d'un autre, voir une case de carte non révélée, les notes ou étiquettes secrètes du MJ, ou toucher aux jetons de l'écran de table (aucun outil ne les lit, et un jeton d'affichage n'ouvre pas le connecteur).
 
 **Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les termes de jeu suivent aussi cette langue et, en français, ton choix **Réglages → Apparence → Termes de jeu**. Depuis la 2.0, les **descriptions** des outils et des modèles (le texte que Claude lit pour choisir un outil, visible aussi dans le détail du connecteur) suivent elles aussi la langue du compte. L'outil `srd_get` accepte les types de fiches en français (`sort`, `monstre`…) comme en anglais (`spell`, `monster`…). Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
 
@@ -109,12 +139,15 @@ Exemples de demandes :
 - « Crée une fiche de PNJ pour la vieille herboriste qu'on a rencontrée, privée pour l'instant. »
 - « Tobin prend 7 dégâts perforants. » / « On fait un repos court, je dépense deux dés de vie. »
 - « Quelles quêtes sont encore ouvertes ? » / « Que dit le SRD sur l'état Agrippé ? »
+- « Prépare Bénédiction et lance-le au niveau 2. » / « J'ai trouvé une dague +1 qui demande une harmonisation : ajoute-la et équipe-la. »
+- « Ajoute la boulangerie de la rue du Four à mon carnet : 4,5 étoiles, deux pains, 1 po 5 pa. » / « Qu'a-t-on découvert sur la carte des Marches ? »
+- (MJ) « Donne 300 XP à Tobin et Mass Baf' pour l'embuscade. » / « Accorde +10 ft de vitesse à Saz jusqu'à la fin de l'expédition. »
 
 Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages de Toulouse ») ; sinon Claude utilise ta première campagne.
 
 ## 4. Confidentialité et limites
 
-- **Claude agit en ton nom, avec exactement tes droits.** Il ne voit pas les notes privées des autres joueurs, ni les entrées réservées au MJ si tu n'es pas MJ, ni les campagnes dont tu n'es pas membre. Un MJ voit via Claude ce qu'il voit dans le Grimoire (dont les entrées « MJ »). Un invité ne peut rien écrire. Toutes ces règles sont appliquées par le serveur, pas par Claude.
+- **Claude agit en ton nom, avec exactement tes droits.** Il ne voit pas les notes privées des autres joueurs, ni les entrées réservées au MJ si tu n'es pas MJ, ni les campagnes dont tu n'es pas membre, ni les cases non révélées d'une carte. Il ne lit la fiche d'un autre personnage que si son joueur te la partage en entier, et ne modifie que la tienne. Un MJ voit via Claude ce qu'il voit dans le Grimoire (dont les entrées « MJ » et toute la carte). Un invité ne peut rien écrire. Toutes ces règles sont appliquées par le serveur, pas par Claude.
 - **Ce que Claude lit est envoyé à Claude.** Les entrées que Claude consulte (y compris tes notes privées) entrent dans ta conversation avec Claude et sont traitées selon les conditions de ton compte Claude. N'active le connecteur que dans les conversations où tu en as besoin.
 - **Publier, c'est révéler.** Les entrées créées par Claude sont privées par défaut ; Claude doit te demander avant de publier quoi que ce soit. Vérifie chaque demande d'approbation d'outil qui écrit, et réserve « Always allow » aux outils de lecture.
 - **Recherche approfondie** : le mode Research de Claude peut appeler les outils sans te redemander ; évite-le avec un connecteur capable d'écrire, ou bloque les outils d'écriture dans les réglages du connecteur.

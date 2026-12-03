@@ -5,6 +5,7 @@
    (par campagne, effaçable). IA indisponible → les deux voies : relier Claude (connecteur) ou mettre sa clé. */
 import { app } from '../core/app.js';
 import { streamAI, aiErrorText, skel, dictate, canDictate, richMd } from './_outils.js';
+import './_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
 
 export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'translate', 'briefing'];
 const GUEST_MODES = ['ask', 'rules', 'memory', 'translate', 'briefing'];

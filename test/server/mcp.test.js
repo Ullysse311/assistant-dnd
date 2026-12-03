@@ -72,7 +72,8 @@ test('liste des outils : noms, titres et annotations', async () => {
   assert.equal(tools.find((t) => t.name === 'whoami').title, 'Qui suis-je ?', 'titres dans la langue de l’utilisateur (fr)');
   assert.match(M.julien.getInstructions(), /langue de l’utilisateur connecté est le français/);
   const { prompts } = await M.julien.listPrompts();
-  assert.deepEqual(prompts.map((p) => p.name).sort(), ['end_of_session', 'prepare_turn', 'session_recap']);
+  // 2.0 (chantier J) : « Rapport d'expédition » et « Prépare ma séance » (MJ)
+  assert.deepEqual(prompts.map((p) => p.name).sort(), ['end_of_session', 'expedition_report', 'prepare_session', 'prepare_turn', 'session_recap']);
 });
 
 test('whoami et list_campaigns : seulement ses campagnes et ses personnages', async () => {

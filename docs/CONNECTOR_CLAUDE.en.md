@@ -93,11 +93,41 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character | yes |
 | `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
 | `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
-| `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…) | no |
+| `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…); **monster statistics** follow the GM's setting (see below) | no |
 | `recent_activity` | the recent campaign activity you are allowed to see | no |
 | `session_recap_context` | gather the material for a session recap (read-only) | no |
 
-The server offers 22 tools and three ready-made prompts: **Session recap**, **Prepare my turn** and **End of session**. The last one gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
+### New in 2.0
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `list_spells` | a character's spells: save DC and attack by class, cantrips and prepared spells against the class table, spell slots left, Concentration, what lets each spell be cast; with `class_list`, the SRD spells of their class list (filters `level`, `q`) | no |
+| `prepare_spell` | prepare or unprepare a spell of **your** character (a spell not on the sheet yet is taken from the SRD if it is on your class list) | yes |
+| `cast_spell` | cast a spell from your sheet: spell slot spent (the lowest that fits, or `level`), Pact Magic, Ritual without a slot, free casting from a feature, Concentration (the previous one ends). Effects stay as text: roll damage with `roll_dice` | yes |
+| `add_item` | add a fully custom item: description, weight, value, rarity, attunement, charges (and whether they come back on a Long Rest), weapon or armor profile, declared bonuses, link to a campaign house item (`entry_id`, only if you can read it) | yes |
+| `equip_item` | equip or unequip an item (armor, Shield, weapon), attune to it or end the attunement | yes |
+| `item_charges` | spend, regain, set or reset an item's charges | yes |
+| `get_bonuses` | sourced bonuses (GM, item, feat, other) and **how each value is computed**: "30 (Orc) + 10 (Unarmored Movement) + 20 (Granted by the GM) = 60 ft" for AC, Speed, Initiative, Hit Point maximum, saving throws, spell save DC and attack | no |
+| `gm_bonus` | **GM only**: grant or remove a GM bonus on a character of their campaign; the player is notified and sees it in their sheet history | yes |
+| `update_stock` | a stock (bread, spare arrows…): `delta` (+3, −1) or `set`; never below 0 | yes |
+| `list_features` / `use_feature` | the SRD features usable in one go (Second Wind, Rage, Flurry of Blows, Lay On Hands…) with their uses left; use one (physical dice accepted in `dice`) | no / yes |
+| `get_xp` | XP, level, next threshold, level up available (never forced), XP log; says whether the campaign uses XP or milestones | no |
+| `award_xp` | **GM only**: award XP to one or more characters (reason, session); each player is notified | yes |
+| `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…) | no / yes |
+| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server** | no |
+| `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only) | no |
+
+The server offers 39 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
+
+- **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
+- **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
+- **Prepare my session (GM)** gathers open quests, rumors, scheduled expeditions, the last session, the party and the map, then suggests scenes, secrets and clues, and SRD encounters (with the SRD XP budget). Nothing is shown to the players: a note, if any, is saved as GM only.
+
+**Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
+
+**Monster statistics.** `srd_get`, `srd_lookup` and `search` follow the GM's setting **Monster stats for players** (Never shown / Once revealed / Always shown, in the Rules) just like the app: until a monster is revealed (a creature entry published by the GM, or "Show the stats to the players"), Claude only receives its name, size and type, and is asked not to give the statistics from memory. The GM always sees everything.
+
+**What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen tokens (no tool reads them, and a display token does not open the connector).
 
 **Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
 
@@ -107,12 +137,15 @@ Example requests:
 - "Write up an NPC entry for the old herbalist we met, private for now."
 - "Pip takes 7 piercing damage." / "We take a short rest, I spend two Hit Dice."
 - "Which quests are still open?" / "What does the SRD say about the Grappled condition?"
+- "Prepare Bless and cast it at level 2." / "I found a +1 dagger that requires attunement: add it and equip it."
+- "Add the Corner bakery to my log: 4.5 stars, two loaves, 1 gp 5 sp." / "What have we discovered on the map of the Marches?"
+- (GM) "Give 300 XP to Pip and Wren for the ambush." / "Grant Pip +10 ft of Speed until the end of the expedition."
 
 If you belong to several campaigns, name the one you mean ("in the Silver Road campaign"); otherwise Claude uses your first campaign.
 
 ## 4. Privacy and limits
 
-- **Claude acts on your behalf, with exactly your rights.** It cannot see other players' private notes, GM-only entries if you are not a GM, or campaigns you are not a member of. A GM sees through Claude what they see in the Grimoire (including GM-only entries). A guest cannot write anything. All these rules are enforced by the server, not by Claude.
+- **Claude acts on your behalf, with exactly your rights.** It cannot see other players' private notes, GM-only entries if you are not a GM, campaigns you are not a member of, or unrevealed map cells. It only reads another character's sheet if its player shares it with you in full, and only changes yours. A GM sees through Claude what they see in the Grimoire (including GM-only entries and the whole map). A guest cannot write anything. All these rules are enforced by the server, not by Claude.
 - **What Claude reads is sent to Claude.** The entries Claude looks at (your private notes included) become part of your conversation with Claude and are handled under the terms of your Claude account. Only turn the connector on in conversations where you need it.
 - **Publishing means revealing.** Entries created by Claude are private by default; Claude has to ask you before publishing anything. Check every approval request for tools that write, and keep "Always allow" for read-only tools.
 - **Research mode**: Claude's Research mode can call tools without asking you again; avoid it with a connector that can write, or block the writing tools in the connector's settings.
