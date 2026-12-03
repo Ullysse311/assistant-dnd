@@ -145,4 +145,4 @@ Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, cha
 
 ## Connecteur Claude (MCP)
 
-`/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` (avec `authorization_response_iss_parameter_supported`), points `/authorize` (redirection avec `iss`, RFC 9207), `/token`, `/register`, `/revoke` (un jeton d'accès ou de renouvellement révoque toute la connexion). Voir `docs/CONNECTEUR_CLAUDE.md`.
+`/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` (avec `authorization_response_iss_parameter_supported`), points `/authorize` (redirection avec `iss`, RFC 9207), `/token`, `/register`, `/revoke` (avec le `client_id`, un jeton d'accès ou de renouvellement révoque toute la connexion). Voir `docs/CONNECTEUR_CLAUDE.md`.

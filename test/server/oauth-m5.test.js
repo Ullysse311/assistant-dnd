@@ -44,7 +44,7 @@ test('M5.1 LOGIN_RATE_LIMIT : lu par la configuration (10 par défaut)', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('M5.1 LOGIN_RATE_LIMIT : appliqué à la page /authorize du connecteur comme à la connexion de l’appli', async () => {
+test('M5.1 LOGIN_RATE_LIMIT : un seul compteur pour la page /authorize du connecteur et la connexion à l’appli', async () => {
   const s2 = await startServer({ LOGIN_RATE_LIMIT: '2' });
   try {
     const client = await registerClient(s2.base);
@@ -56,12 +56,11 @@ test('M5.1 LOGIN_RATE_LIMIT : appliqué à la page /authorize du connecteur comm
     assert.deepEqual(statuses, [401, 401, 429]);
     // la page de consentement (sans action=login) n'est pas comptée : le GET répond toujours
     assert.equal((await b.go(authorizePath({ clientId: client.client_id, challenge: pkce().challenge }))).status, 200);
-    // connexion à l'appli : même limite (compteur distinct)
+    // connexion à l'appli : MÊME compteur (sinon deux routes doublaient les essais permis) → déjà épuisé
     const app = s2.client();
-    const api = [];
-    for (let i = 0; i < 3; i++) api.push((await app.post('/api/auth/login', { username: 'julien', password: 'pas-le-bon' })).status);
-    assert.ok(api[0] !== 429 && api[1] !== 429, api.join(','));
-    assert.equal(api[2], 429);
+    const api = (await app.post('/api/auth/login', { username: 'julien', password: 'pas-le-bon' }));
+    assert.equal(api.status, 429);
+    assert.equal(api.body.error.code, 'rate_limited');
   } finally { await s2.close(); }
 });
 
@@ -261,4 +260,13 @@ test('/revoke par un client public purgé : 200 (rien à révoquer), un client c
   assert.equal(r.status, 200);
   const c = await postForm(srv.base, '/revoke', { token: 'jeton-perime', client_id: 'client-purge-inexistant', client_secret: 'x' });
   assert.equal(c.status, 401);
+});
+
+test('/revoke : client_id inconnu → 200 sans rien révoquer ; sans client_id → seulement le jeton présenté', async () => {
+  const { client, tokens } = await connectAs(srv, 'remy');
+  assert.equal((await postForm(srv.base, '/revoke', { token: tokens.access_token, client_id: 'client-invente' })).status, 200);
+  assert.equal((await refreshTokens(srv, { client, refreshToken: tokens.refresh_token })).status, 200, 'rien n’a été révoqué');
+  const { client: c2, tokens: t2 } = await connectAs(srv, 'remy');
+  assert.equal((await postForm(srv.base, '/revoke', { token: t2.access_token })).status, 200);
+  assert.equal((await refreshTokens(srv, { client: c2, refreshToken: t2.refresh_token })).status, 200, 'le refresh reste valable');
 });

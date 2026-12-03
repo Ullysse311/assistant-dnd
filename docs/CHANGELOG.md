@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 1.3.0 (3 décembre 2026, nuit) — Claude à la table
+QA indépendante du connecteur Claude (5 comptes, FR et EN, ~600 appels, une vraie soirée de jeu) : aucune fuite de permission ; tous ses constats sont corrigés.
+- **En soirée avec Claude** : « jet de Discrétion avec avantage » calcule le bonus depuis la fiche (compétence, sauvegarde, caractéristique ou initiative, épuisement, Chance halfeline, critiques) ; la fiche montre ses valeurs calculées (CA, initiative, Perception passive, sauvegardes, compétences, attaques) ; le MJ peut lancer pour un personnage joueur ; nouveaux outils **Combat en cours** (ordre, round, à qui le tour, sans les monstres cachés) et **Ajouter au fil de la séance** ; nouveau modèle **Fin de séance** (rien n'est appliqué ni publié sans ton accord) ; le résumé sans argument vise directement la dernière séance.
+- **Langue** : états, classes, sous-classes et espèces nommés dans la langue du compte (« Poisoned » en anglais, « Rogue (Roublard) » en français, selon le réglage des termes de jeu) ; ordre « anglais (français) » partout ; actions de fiche sans phrase en double ; textes clarifiés (« visible par le groupe », membres nommés, campagne ambiguë, montant manquant, argument ignoré signalé).
+- **Fiches SRD complètes** pour Claude : actions, actions bonus, réactions et actions légendaires des monstres, dégâts et propriétés des armes, aptitudes des classes.
+- **Fiabilité** : deux renouvellements de jeton simultanés ne coupent plus la connexion (délai de grâce de 60 s) ; la pagination ne saute plus d'entrées ; réponses de Claude 2 à 5 fois plus légères.
+- **OAuth** : `LOGIN_RATE_LIMIT` respecté sur la page de connexion de Claude, `invalid_grant` après purge, `/revoke` coupe toute la connexion et apparaît dans le journal, paramètre `iss` (RFC 9207), 404 en JSON.
+- **Réglages → Connecteur Claude** : chaque connexion dit d'où elle vient (Claude web/desktop/mobile ou Claude Code) ; les anciennes connexions sont repliées ; commande Claude Code avec `--scope user`.
+- **Docs** : guide du connecteur FR/EN à jour des écrans de Claude au 3 décembre 2026 (forfait Ultra, étapes d'ajout, plage d'adresses d'Anthropic) ; guides joueur avec des exemples de soirée.
+- **Divers** : une fenêtre qui s'ouvre ne vole plus le curseur d'un champ où l'on a commencé à écrire ; hiérarchie des titres corrigée (« Ce que je sais en privé », « Précédemment… »).
+- **Sécurité** : audit indépendant du delta depuis la 1.2.1 ; une faille moyenne (le délai de grâce du renouvellement pouvait masquer un vol de jeton : désormais une seule réémission, et la première branche qui sert ferme l'autre) et trois basses (`/revoke` avec un `client_id` inventé, un combattant caché trahi par « Tour en cours », compteur de connexions doublé entre l'appli et la page du connecteur) corrigées et testées.
+- **Qualité** : 163 tests serveur, 133 tests de règles, 62 tests d'interface, 83 scénarios de navigateur ; version vérifiée depuis l'archive propre.
+
 ## 1.2.1 (3 décembre 2026, nuit) — correctif de sécurité
 Audit de sécurité indépendant de tout ce qui a changé depuis la v1.0 ; quatre failles hautes corrigées et testées, aucune critique.
 - Liens automatiques `@Nom` / `[[Nom]]` : découpage linéaire (un texte piégé pouvait geler le serveur une vingtaine de secondes).

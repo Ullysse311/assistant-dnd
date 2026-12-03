@@ -399,10 +399,26 @@ test('refresh : deux rafraîchissements simultanés (ou un nouvel essai après u
   assert.equal(b.status, 200, b.text);
   assert.equal(await accepted(a.body.access_token), true);
   assert.equal(await accepted(b.body.access_token), true);
-  // nouvel essai juste après (réponse perdue) : toujours accepté, la connexion continue
-  const retry = await refreshTokens(srv, { client, refreshToken: tokens.refresh_token });
+  // un troisième usage du même refresh n'est plus une course : vol probable, toute la connexion tombe
+  const third = await refreshTokens(srv, { client, refreshToken: tokens.refresh_token });
+  assert.equal(third.body.error, 'invalid_grant');
+  assert.equal(await accepted(a.body.access_token), false);
+  assert.equal(await accepted(b.body.access_token), false);
+
+  // réponse perdue : le nouvel essai est accepté (une fois) ; la première branche qui sert l'emporte, l'autre tombe
+  const { client: c3, tokens: t3 } = await connectAs(srv, 'julien');
+  const lost = await refreshTokens(srv, { client: c3, refreshToken: t3.refresh_token });
+  assert.equal(lost.status, 200);
+  const retry = await refreshTokens(srv, { client: c3, refreshToken: t3.refresh_token });
   assert.equal(retry.status, 200);
-  assert.equal((await refreshTokens(srv, { client, refreshToken: retry.body.refresh_token })).status, 200);
+  const next = await refreshTokens(srv, { client: c3, refreshToken: retry.body.refresh_token });
+  assert.equal(next.status, 200);
+  assert.equal(await accepted(next.body.access_token), true);
+  assert.equal(await accepted(lost.body.access_token), false, 'branche perdante fermée');
+  // représenter la branche perdante (ex. un voleur qui avait rejoué le jeton) : la famille entière est coupée
+  assert.equal((await refreshTokens(srv, { client: c3, refreshToken: lost.body.refresh_token })).body.error, 'invalid_grant');
+  assert.equal(await accepted(next.body.access_token), false);
+
   // un refresh RÉVOQUÉ (et non tourné) n'a pas de délai de grâce
   const { client: c2, tokens: t2 } = await connectAs(srv, 'julien');
   srv.ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ?').run(new Date().toISOString(), createHash('sha256').update(t2.refresh_token).digest('hex'));

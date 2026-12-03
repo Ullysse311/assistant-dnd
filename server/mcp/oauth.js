@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
+import { loginLimit as sharedLoginLimit } from '../lib/login-limit.js';
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { userFromRequest, createSession, setSessionCookie, destroySession, clearSessionCookie, publicUser, COOKIE } from '../lib/auth.js';
 import { checkLogin } from '../services/users.js';
@@ -370,10 +371,10 @@ export function mountOAuth(app, ctx) {
     res.type('html').send(pages.consentPage({ ...common, csrf: signCsrf(ctx, 'consent', nonce, user.id, rp.p), user, campaigns: listCampaigns(ctx, user) }));
   });
 
-  // même limite que la connexion à l'appli (server/routes/auth.js) : LOGIN_RATE_LIMIT, lu par loadConfig
-  const loginLimit = rateLimit({ windowMs: 60_000, limit: C.loginRateLimit ?? (Number(process.env.LOGIN_RATE_LIMIT) || 10), standardHeaders: 'draft-8', legacyHeaders: false,
-    skip: (req) => req.body?.action !== 'login',
-    handler: (req, res) => { const rp = readParams(req.body); res.status(429).type('html').send(pages.errorPage({ lang: pageLang(req, rp.p, null), kind: 'rate', params: rp.p })); } });
+  // même compteur que la connexion à l'appli (server/lib/login-limit.js) : LOGIN_RATE_LIMIT essais par minute et par IP au total
+  const loginLimit = sharedLoginLimit(ctx,
+    (req, res) => { const rp = readParams(req.body); res.status(429).type('html').send(pages.errorPage({ lang: pageLang(req, rp.p, null), kind: 'rate', params: rp.p })); },
+    (req) => req.body?.action !== 'login');
 
   app.post('/authorize', urlencoded, (err, req, res, next) => {
     if (!err) return next();
@@ -461,10 +462,13 @@ export function mountOAuth(app, ctx) {
       const tok = param(req.body, 'token');
       if (!tok) throw new OAuthFail(400, 'invalid_request', 'token is required');
       const row = ctx.db.prepare('SELECT * FROM oauth_tokens WHERE token_hash = ?').get(sha256(tok));
-      if (row && (!client || client.client_id === row.client_id)) {
+      // client_id inconnu : ce ne peut pas être le client du jeton → 200 sans rien révoquer (RFC 7009 §2.2)
+      const unknownClient = !client && !!param(req.body, 'client_id');
+      if (row && !unknownClient && (!client || client.client_id === row.client_id)) {
         // jeton d'accès OU refresh : toute la connexion tombe (même famille : accès et refresh courants, anciens tournés).
         // Ex. `claude mcp logout` peut ne présenter que le jeton d'accès ; RFC 7009 §2.1 permet de révoquer le reste.
-        const n = row.family ? revokeFamily(ctx, row.family)
+        // sans identification du client : seulement le jeton présenté
+        const n = row.family && client ? revokeFamily(ctx, row.family)
           : ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(now(), row.token_hash).changes;
         if (n) {
           // même trace que la révocation depuis l'appli (routes/connector.js) ; jamais de jeton dans le journal
@@ -512,6 +516,7 @@ function exchangeCode(ctx, client, b) {
 function refresh(ctx, client, b) {
   const rt = param(b, 'refresh_token'), resource = param(b, 'resource'), scope = param(b, 'scope');
   if (!rt) throw new OAuthFail(400, 'invalid_request', 'refresh_token is required');
+  if (resource && !sameResource(ctx, resource)) throw new OAuthFail(400, 'invalid_target', 'Unknown resource');
   const row = ctx.db.prepare("SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind = 'refresh'").get(sha256(rt));
   if (!row || row.client_id !== client.client_id) throw new OAuthFail(400, 'invalid_grant', 'Unknown refresh token');
   if (row.revoked_at) {
@@ -523,7 +528,6 @@ function refresh(ctx, client, b) {
     throw new OAuthFail(400, 'invalid_grant', 'Refresh token already used or revoked');
   }
   if (row.expires_at <= now()) throw new OAuthFail(400, 'invalid_grant', 'Refresh token expired');
-  if (resource && !sameResource(ctx, resource)) throw new OAuthFail(400, 'invalid_target', 'Unknown resource');
   const user = ctx.db.prepare('SELECT disabled FROM users WHERE id = ?').get(row.user_id);
   if (!user || user.disabled) { revokeFamily(ctx, row.family); throw new OAuthFail(400, 'invalid_grant', 'User account disabled'); }
   // portée : jamais plus large que l'accord initial
@@ -534,6 +538,11 @@ function refresh(ctx, client, b) {
     const t = now(); // même instant pour revoked_at et last_used_at : c'est la marque d'une rotation
     const r = ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ?, last_used_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(t, t, row.token_hash);
     if (!r.changes) return null;
+    // une réémission de grâce a pu laisser une branche parallèle : la première branche qui sert l'emporte, les autres
+    // (refresh et jeton d'accès émis avec lui) tombent, sans marque de rotation → si on les représente : vol, famille coupée
+    for (const o of ctx.db.prepare("SELECT created_at FROM oauth_tokens WHERE family = ? AND kind = 'refresh' AND revoked_at IS NULL AND token_hash != ?").all(row.family, row.token_hash)) {
+      ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE family = ? AND created_at = ? AND revoked_at IS NULL').run(t, row.family, o.created_at);
+    }
     return issueTokens(ctx, { clientId: client.client_id, userId: row.user_id, scope: nextScope, resource: row.resource || mcpUrl(ctx), family: row.family });
   })();
   if (!out) {
@@ -559,5 +568,9 @@ function graceReissue(ctx, client, row) {
   if (!alive) return null;
   const user = ctx.db.prepare('SELECT disabled FROM users WHERE id = ?').get(row.user_id);
   if (!user || user.disabled) return null;
+  // une seule réémission par jeton tourné : on efface la marque de rotation (last_used_at ≠ revoked_at), atomiquement
+  const mark = new Date(Math.max(Date.now(), Date.parse(row.revoked_at) + 1)).toISOString();
+  const used = ctx.db.prepare('UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ? AND last_used_at = revoked_at').run(mark, row.token_hash);
+  if (!used.changes) return null;
   return issueTokens(ctx, { clientId: client.client_id, userId: row.user_id, scope: row.scope || 'grimoire', resource: row.resource || mcpUrl(ctx), family: row.family });
 }
