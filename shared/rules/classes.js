@@ -202,13 +202,16 @@ const byName = (table, q) => {
 export const getClass = (q) => byName(CLASSES, q);
 /** Espèce par identifiant ou nom (FR/EN). */
 export const getSpecies = (q) => byName(SPECIES, q);
-/** Identifiant canonique d'une sous-classe d'une classe (par id ou nom FR/EN), ou la saisie normalisée. */
+/**
+ * Identifiant canonique d'une sous-classe du SRD (par id ou nom FR/EN) ; une sous-classe hors SRD garde le texte saisi
+ * (espaces réduits, 60 caractères au plus) : « Domaine de la Forge » reste « Domaine de la Forge » (QA B-23).
+ */
 export function subclassId(classId, q) {
   if (!q) return '';
   const c = getClass(classId);
   const n = norm(q).replace(/-/g, ' ');
   if (c) for (const [id, s] of Object.entries(c.subclasses)) if ([id.replace(/-/g, ' '), norm(s.en), norm(s.fr)].includes(n)) return id;
-  return norm(q).replace(/\s+/g, '-');
+  return String(q).replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 const subOf = (c, sub) => (c && sub ? c.subclasses[sub] || null : null);
 

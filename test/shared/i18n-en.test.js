@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../../shared/rules/index.js';
+import { B2_SCENARIOS } from './fixtures/b2-scenarios.js';
 
 const NOW = '2026-12-02T20:00:00.000Z';
 const FR_ACCENTS = /[àâäçéèêëîïôöùûüÿœæ]/i;
@@ -30,6 +31,7 @@ const fighter = (lvl = 5, o = {}) => base({ species: 'halfling', classes: [{ id:
 
 /** Un ou plusieurs scénarios par action de ACTIONS : [action, fiche, args]. */
 const SCENARIOS = [
+  ...B2_SCENARIOS,
   ['damage', () => after(base(), ['tempHp', { amount: 3 }], ['concentration', { spell: 'Bless' }]), { amount: 20, reason: 'ogre' }],
   ['damage', () => after(base(), ['concentration', { spell: 'Bless' }]), { amount: 40 }],
   ['damage', () => down(base()), { amount: 3, crit: true }],

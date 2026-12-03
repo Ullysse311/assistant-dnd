@@ -22,12 +22,15 @@ export function srdSub(r, lang = 'fr') {
   switch (r.kind) {
     case 'sort':
       if ((m = /^Niveau (\d+) · (.+)$/.exec(s))) return `Level ${m[1]} · ${SCHOOLS[m[2]] || m[2]}`;
-      if ((m = /^Tour de magie · (.+)$/.exec(s))) return `Cantrip · ${SCHOOLS[m[1]] || m[1]}`;
+      if ((m = /^(?:Tour de magie|Sort mineur) · (.+)$/.exec(s))) return `Cantrip · ${SCHOOLS[m[1]] || m[1]}`;
       return s;
     case 'monstre':
       if ((m = /^FP ([\d/]+) · (.+)$/.exec(s))) return `CR ${m[1]} · ${MTYPES[m[2]] || m[2]}`;
       return s;
-    case 'objet': return s.replace(/ · harmonisation$/, ' · attunement').replace(/^(Peu commun|Très rare|Commun|Rare|Légendaire|Artefact)/, (x) => RARITY[x] || x);
+    // raretés composées traduites depuis 2.0 (« Peu commun (+1), rare (+2) ou très rare (+3) », « Rareté variable »)
+    case 'objet': return s.replace(/ · harmonisation$/, ' · attunement').replace(/^Rareté variable/, 'Rarity Varies').replace(/ ou /g, ', or ')
+      .replace(/\b(peu commun|très rare|commun|rare|légendaire|artefact)\b/gi, (x) => RARITY[x[0].toUpperCase() + x.slice(1).toLowerCase()] || x)
+      .replace(/\((argent|laiton|bronze|fer)\b/g, (x, w) => `(${{ argent: 'Silver', laiton: 'Brass', bronze: 'Bronze', fer: 'Iron' }[w]}`).replace(/ (laiton|bronze|fer)\)/g, (x, w) => ` ${{ laiton: 'Brass', bronze: 'Bronze', fer: 'Iron' }[w]})`);
     case 'glossaire': return s.replace('Glossaire', 'Glossary').replace("[Zone d'effet]", '[Area of Effect]').replace('[Danger]', '[Hazard]').replace('[Attitude]', '[Attitude]');
     case 'action': return 'Action';
     case 'etat': return 'Condition';

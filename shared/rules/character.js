@@ -12,6 +12,9 @@ import {
   characterResources, classStats, fixedHp, findResourceDefs,
 } from './classes.js';
 import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
+import { SPELL_ACTIONS } from './spells.js';
+import { PROGRESSION_ACTIONS } from './progression.js';
+import { speciesSpells } from './species.js';
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -1371,6 +1374,12 @@ H.setField = (s, a, ctx) => {
   return { q: t(`Fiche : ${path} = `, `Sheet: ${path} = `) + (shown.length > 40 ? shown.slice(0, 40) + '…' : shown), d: '', msgs: [] };
 };
 
+// ------------------------------------------------------------ actions des modules sorts et progression (spells.js, progression.js)
+// Chaque module décrit ses actions { name, fr, en, args, run(s, a, ctx, api) } ; elles passent par apply() comme les autres.
+const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS];
+const EXT_API = Object.freeze({ H, M, num, derive, sync, log: combatLog, speciesSpells });
+for (const x of EXT_ACTIONS) H[x.name] = (s, a, ctx) => x.run(s, a, ctx, EXT_API);
+
 // ------------------------------------------------------------ API
 /** Actions acceptées par apply(), avec une courte description FR/EN et les arguments (noms techniques anglais, neutres). */
 export const ACTIONS = Object.freeze([
@@ -1417,6 +1426,7 @@ export const ACTIONS = Object.freeze([
   ['sessionEnd', 'Fin de session', 'End the session', ''],
   ['levelUp', 'Monter de niveau (PV fixes ou dé)', 'Level up (fixed or rolled HP)', 'classId?, subclass?, hp?: fixed|roll|number, roll?, hpMax?, level?'],
   ['setField', 'Modifier un champ de la fiche', 'Edit a sheet field', 'path, value'],
+  ...EXT_ACTIONS.map((x) => [x.name, x.fr, x.en, x.args]),
 ].map(([name, fr, en, args]) => Object.freeze({ name, fr, en, args })));
 const ACTION_SET = new Set(ACTIONS.map((x) => x.name));
 const ACTION_BY_NAME = Object.fromEntries(ACTIONS.map((x) => [x.name, x]));

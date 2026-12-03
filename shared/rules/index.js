@@ -7,6 +7,10 @@ export {
   COIN_ORDER, COIN_CP, totalCp, moneyStr, cpStr, pay, splitLoot,
 } from './character.js';
 export { parseCommand, HELP, helpFor } from './parser.js';
+export * from './spells.js';
+export * from './species.js';
+export * from './progression.js';
+export * from './creation.js';
 export { parse as parseDice, roll, roll as rollDice, stats as diceStats, avgDice, avgDiceOnly, hitProb, dpr } from './dice.js';
 export * as terms from '../i18n-terms.js';
 export { ABILITIES, SKILLS, CONDITIONS, EXHAUSTION, ACTIONS_COMBAT, DAMAGE_TYPES, COINS, ITEM_CATEGORIES, findCondition, findSkill, findAbility, coinId, label, term, CLASS_STATS, TERMS } from '../i18n-terms.js';
