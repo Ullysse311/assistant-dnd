@@ -9,7 +9,7 @@ import { createUser } from '../../server/services/users.js';
 export async function startServer(env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-test-'));
   const config = loadConfig({ DATA_DIR: dir, PORT: '0', LOG_LEVEL: 'silent', BASE_URL: 'http://127.0.0.1:0', ...env });
-  config.loginRateLimit = 1000;
+  if (env.LOGIN_RATE_LIMIT == null) config.loginRateLimit = 1000; // sinon : la valeur lue par loadConfig
   const ctx = createContext(config);
   const app = await createApp(ctx);
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });

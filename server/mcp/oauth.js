@@ -46,6 +46,8 @@ export function authorizationServerMetadata(ctx) {
     token_endpoint_auth_methods_supported: AUTH_METHODS,
     revocation_endpoint_auth_methods_supported: AUTH_METHODS,
     scopes_supported: SCOPES,
+    // RFC 9207 : chaque redirection d'autorisation (code ou erreur) porte `iss` = issuer
+    authorization_response_iss_parameter_supported: true,
   };
 }
 
@@ -90,6 +92,8 @@ function withParams(uri, params) {
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') u.searchParams.set(k, v);
   return u.toString();
 }
+/** Réponse d'autorisation (succès ou erreur) renvoyée au client, avec `iss` (RFC 9207, contre la confusion d'émetteur). */
+const authResponse = (ctx, uri, params) => withParams(uri, { ...params, iss: baseUrl(ctx) });
 
 // ---------------------------------------------------------------- clients et jetons
 
@@ -247,8 +251,11 @@ function param(b, k) {
   if (Array.isArray(v)) throw new OAuthFail(400, 'invalid_request', `Duplicate parameter: ${k}`);
   return v == null || v === '' ? undefined : String(v);
 }
-/** client_secret_basic, client_secret_post ou none (client public). `optional` : aucune identification fournie → null. */
-function authenticateClient(ctx, req, { optional = false } = {}) {
+/**
+ * client_secret_basic, client_secret_post ou none (client public). `optional` : aucune identification fournie → null.
+ * `unknownPublic` : erreur OAuthFail à lever (au lieu de invalid_client) si un client PUBLIC (sans secret) est inconnu.
+ */
+function authenticateClient(ctx, req, { optional = false, unknownPublic = null } = {}) {
   const b = req.body || {};
   let id = param(b, 'client_id'), secret = param(b, 'client_secret'), basic = false;
   const h = req.get('authorization') || '';
@@ -267,7 +274,10 @@ function authenticateClient(ctx, req, { optional = false } = {}) {
   }
   const client = getClient(ctx, id);
   const fail = () => new OAuthFail(401, 'invalid_client', 'Client authentication failed', basic ? { 'WWW-Authenticate': 'Basic realm="grimoire"' } : undefined);
-  if (!client) throw fail();
+  if (!client) {
+    if (unknownPublic === 'ignore' && !secret && !basic) return null;
+    throw (unknownPublic && !secret && !basic ? unknownPublic : fail());
+  }
   if (client.secret_hash && (!secret || !safeEqual(sha256(secret), client.secret_hash))) throw fail();
   return client;
 }
@@ -305,6 +315,11 @@ export function mountOAuth(app, ctx) {
   app.options(/^\/\.well-known\/(oauth-protected-resource(\/mcp)?|oauth-authorization-server|openid-configuration)$/, openCors);
   app.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], openCors, prm);
   app.get(['/.well-known/oauth-authorization-server', '/.well-known/openid-configuration'], openCors, asm);
+  // variantes « avec chemin » (RFC 8414 §3.1, ex. …/oauth-authorization-server/mcp) que les clients essaient d'abord :
+  // l'émetteur n'a pas de chemin → 404 en JSON neutre (pas la page texte localisée du site)
+  const wellKnownMiss = /^\/\.well-known\/(oauth-protected-resource|oauth-authorization-server|openid-configuration)\/.+$/;
+  app.options(wellKnownMiss, openCors);
+  app.get(wellKnownMiss, openCors, (_req, res) => res.status(404).set('Cache-Control', 'no-store').json({ error: 'not_found' }));
 
   // --- enregistrement dynamique (RFC 7591) ---
   app.options('/register', openCors);
@@ -348,14 +363,15 @@ export function mountOAuth(app, ctx) {
     const user = userFromRequest(ctx, req);
     const lang = pageLang(req, rp.p, user);
     if (v.fatal) return res.status(400).type('html').send(pages.errorPage({ lang, kind: v.fatal, params: rp.p }));
-    if (v.redirectError) return res.redirect(302, withParams(v.redirectUri, { ...v.redirectError, state: rp.p.state }));
+    if (v.redirectError) return res.redirect(302, authResponse(ctx, v.redirectUri, { ...v.redirectError, state: rp.p.state }));
     const nonce = ensureNonce(ctx, req, res);
     const common = { lang, params: rp.p, client: v.client, redirect: redirectInfo(v.redirectUri) };
     if (!user) return res.type('html').send(pages.loginPage({ ...common, csrf: signCsrf(ctx, 'login', nonce, '', rp.p) }));
     res.type('html').send(pages.consentPage({ ...common, csrf: signCsrf(ctx, 'consent', nonce, user.id, rp.p), user, campaigns: listCampaigns(ctx, user) }));
   });
 
-  const loginLimit = rateLimit({ windowMs: 60_000, limit: C.loginRateLimit ?? 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  // même limite que la connexion à l'appli (server/routes/auth.js) : LOGIN_RATE_LIMIT, lu par loadConfig
+  const loginLimit = rateLimit({ windowMs: 60_000, limit: C.loginRateLimit ?? (Number(process.env.LOGIN_RATE_LIMIT) || 10), standardHeaders: 'draft-8', legacyHeaders: false,
     skip: (req) => req.body?.action !== 'login',
     handler: (req, res) => { const rp = readParams(req.body); res.status(429).type('html').send(pages.errorPage({ lang: pageLang(req, rp.p, null), kind: 'rate', params: rp.p })); } });
 
@@ -372,7 +388,7 @@ export function mountOAuth(app, ctx) {
     const sessionUser = userFromRequest(ctx, req);
     const lang = pageLang(req, p, sessionUser);
     if (v.fatal) return res.status(400).type('html').send(pages.errorPage({ lang, kind: v.fatal, params: p }));
-    if (v.redirectError) return res.redirect(302, withParams(v.redirectUri, { ...v.redirectError, state: p.state }));
+    if (v.redirectError) return res.redirect(302, authResponse(ctx, v.redirectUri, { ...v.redirectError, state: p.state }));
     const nonce = req.cookies?.[NONCE_COOKIE];
     const forbidden = () => res.status(403).type('html').send(pages.errorPage({ lang, kind: 'csrf', params: p }));
     // la page de connexion suit la bascule ou le navigateur (pas de compte connecté à ce stade)
@@ -399,14 +415,14 @@ export function mountOAuth(app, ctx) {
       clearSessionCookie(ctx, res);
       return res.redirect(303, authorizeUrl(p));
     }
-    if (b.action === 'deny') return res.redirect(302, withParams(v.redirectUri, { error: 'access_denied', error_description: 'The user denied the request', state: p.state }));
+    if (b.action === 'deny') return res.redirect(302, authResponse(ctx, v.redirectUri, { error: 'access_denied', error_description: 'The user denied the request', state: p.state }));
     if (b.action !== 'allow') return res.status(400).type('html').send(pages.errorPage({ lang, kind: 'unknown_action', params: p }));
     const code = newToken(32);
     const t = now();
     ctx.db.prepare('INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, scope, resource, expires_at, family, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(sha256(code), v.client.client_id, user.id, v.redirectUri, p.code_challenge, v.scope, v.resource, addSeconds(t, CODE_TTL), newId(16), t);
     ctx.log.info(`OAuth : ${user.username} autorise « ${v.client.name} » (${redirectInfo(v.redirectUri).host})`);
-    return res.redirect(302, withParams(v.redirectUri, { code, state: p.state }));
+    return res.redirect(302, authResponse(ctx, v.redirectUri, { code, state: p.state }));
   });
 
   // --- jetons ---
@@ -415,9 +431,16 @@ export function mountOAuth(app, ctx) {
   app.options(['/token', '/revoke'], openCors);
   app.post('/token', openCors, tokenLimit, ...tokenBody, (req, res) => {
     try {
-      const client = authenticateClient(ctx, req);
       const b = req.body || {};
       const grant = param(b, 'grant_type');
+      // Client public inconnu :
+      // - refresh_token → 400 invalid_grant. Un client n'est purgé (purgeOAuth) que s'il n'a plus AUCUN jeton : son
+      //   refresh a donc forcément expiré ou disparu. C'est le jeton qui n'est plus valable, pas l'authentification du
+      //   client, et invalid_grant est ce qu'attend Claude pour relancer une connexion.
+      // - authorization_code → 401 invalid_client (RFC 6749 §5.2) : le code a quelques minutes au plus, un client
+      //   inconnu à ce stade signale un enregistrement invalide (base réinitialisée, client_id erroné), pas un jeton périmé.
+      // Un client confidentiel (secret fourni, en POST ou en Basic) inconnu reste invalid_client dans les deux cas.
+      const client = authenticateClient(ctx, req, { unknownPublic: grant === 'refresh_token' ? new OAuthFail(400, 'invalid_grant', 'Unknown refresh token') : null });
       purgeOAuth(ctx);
       if (grant === 'authorization_code') return res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' }).json(exchangeCode(ctx, client, b));
       if (grant === 'refresh_token') return res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' }).json(refresh(ctx, client, b));
@@ -433,13 +456,21 @@ export function mountOAuth(app, ctx) {
   // --- révocation (RFC 7009) : 200 même si le jeton est inconnu ---
   app.post('/revoke', openCors, tokenLimit, ...tokenBody, (req, res) => {
     try {
-      const client = authenticateClient(ctx, req, { optional: true });
+      // client public purgé (plus aucun jeton) : rien à révoquer → 200 comme pour un jeton inconnu (RFC 7009 §2.2)
+      const client = authenticateClient(ctx, req, { optional: true, unknownPublic: 'ignore' });
       const tok = param(req.body, 'token');
       if (!tok) throw new OAuthFail(400, 'invalid_request', 'token is required');
       const row = ctx.db.prepare('SELECT * FROM oauth_tokens WHERE token_hash = ?').get(sha256(tok));
       if (row && (!client || client.client_id === row.client_id)) {
-        if (row.kind === 'refresh') revokeFamily(ctx, row.family);
-        else ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(now(), row.token_hash);
+        // jeton d'accès OU refresh : toute la connexion tombe (même famille : accès et refresh courants, anciens tournés).
+        // Ex. `claude mcp logout` peut ne présenter que le jeton d'accès ; RFC 7009 §2.1 permet de révoquer le reste.
+        const n = row.family ? revokeFamily(ctx, row.family)
+          : ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(now(), row.token_hash).changes;
+        if (n) {
+          // même trace que la révocation depuis l'appli (routes/connector.js) ; jamais de jeton dans le journal
+          const who = ctx.db.prepare('SELECT username FROM users WHERE id = ?').get(row.user_id)?.username || row.user_id;
+          ctx.log.info(`OAuth : ${who} révoque l’application ${row.client_id} (${n} jeton(s), via /revoke)`);
+        }
       }
       res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' }).status(200).json({});
     } catch (e) {

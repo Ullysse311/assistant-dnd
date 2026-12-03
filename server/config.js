@@ -53,6 +53,8 @@ export function loadConfig(env = process.env) {
     maxUploadMb: Number(env.MAX_UPLOAD_MB || 8),
     sessionDays: Number(env.SESSION_DAYS || 60),
     extraRedirectUris: String(env.OAUTH_EXTRA_REDIRECT_URIS || '').split(',').map((x) => x.trim()).filter(Boolean),
+    // tentatives de connexion par minute et par adresse IP : connexion à l'appli ET page /authorize du connecteur Claude
+    loginRateLimit: Number(env.LOGIN_RATE_LIMIT) > 0 ? Math.floor(Number(env.LOGIN_RATE_LIMIT)) : 10,
     serveSourceMaps: env.SOURCE_MAPS === '1',
     root: ROOT,
     webDir: path.join(ROOT, 'web'),

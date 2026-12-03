@@ -69,6 +69,7 @@ docs/                 ARCHITECTURE.md, GUIDE_DEPLOIEMENT.md, CONNECTEUR_CLAUDE.m
 | `TRUST_PROXY` | 1 | derrière Caddy |
 | `LOG_LEVEL` | info | |
 | `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth supplémentaires (séparées par des virgules) |
+| `LOGIN_RATE_LIMIT` | 10 | tentatives de connexion par minute et par IP (appli et page `/authorize` du connecteur) |
 | `MAX_UPLOAD_MB` | 8 | taille maximale d'un fichier envoyé |
 | `SESSION_DAYS` | 60 | durée d'une session de connexion |
 
@@ -126,7 +127,7 @@ Principales routes : `POST /api/auth/login|logout|register(invite)`, `GET /api/m
 - Point d'entrée : `POST/GET/DELETE /mcp` (Streamable HTTP, sans état côté transport, une instance de serveur MCP par requête liée à l'utilisateur du jeton).
 - Sans jeton valide : `401` + `WWW-Authenticate: Bearer resource_metadata="<BASE_URL>/.well-known/oauth-protected-resource"`.
 - Métadonnées : `/.well-known/oauth-protected-resource` (et `/.well-known/oauth-protected-resource/mcp`) avec `resource = <BASE_URL>/mcp`, `authorization_servers = [<BASE_URL>]` ; `/.well-known/oauth-authorization-server`.
-- Points OAuth à la racine : `/authorize` (page de connexion + consentement, affiche l'hôte de redirection), `/token` (form-urlencoded), `/register` (DCR, JSON), `/revoke`. PKCE S256 obligatoire. Redirections acceptées : `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, et boucle locale `http://localhost:*` / `http://127.0.0.1:*` (port ignoré). Jeton d'accès 1 h, refresh 60 jours tournant (`invalid_grant` si réutilisé ; réutilisation = révocation de la famille). Portées : `grimoire`, `offline_access`.
+- Points OAuth à la racine : `/authorize` (page de connexion + consentement, affiche l'hôte de redirection), `/token` (form-urlencoded), `/register` (DCR, JSON), `/revoke`. PKCE S256 obligatoire. Redirections acceptées : `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, et boucle locale `http://localhost:*` / `http://127.0.0.1:*` (port ignoré). Redirection d'autorisation avec `iss` (RFC 9207). Jeton d'accès 1 h, refresh 60 jours tournant (`invalid_grant` si réutilisé ; réutilisation = révocation de la famille, sauf dans les 60 s qui suivent la rotation si la famille est vivante : nouveaux jetons). `/revoke` d'un jeton d'accès ou de renouvellement révoque la famille. Portées : `grimoire`, `offline_access`.
 - Les outils MCP appellent les services avec l'utilisateur du jeton : Claude ne voit jamais plus que ce joueur.
 
 ## Client

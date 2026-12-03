@@ -184,7 +184,7 @@ function notifications(ctx) {
 // ------------------------------------------------------------ Connecteur Claude
 export function connectorSteps(ctx, url) {
   const { th, esc, t } = ctx;
-  const cmd = `claude mcp add --transport http grimoire ${url}`;
+  const cmd = `claude mcp add --transport http --scope user grimoire ${url}`;
   return `<ol class="ou-steps" data-key="steps-web">
       <li>${th('outils.cn.web.1')}</li><li>${th('outils.cn.web.2')}</li>
       <li>${th('outils.cn.web.3', { name: t('app.name') })}</li><li>${th('outils.cn.web.4')}</li>
@@ -196,6 +196,16 @@ export function connectorSteps(ctx, url) {
     <div class="ou-copybox" data-key="cn-cmd"><code id="ou-cmd" class="grow">${esc(cmd)}</code>${copyBtn(cmd)}</div>
     <p class="hint">${th('outils.cn.code.hint')}</p>`;
 }
+/** D'où vient l'application (champ `via` du serveur) : Claude (web, Desktop, mobile), Claude Code, ou l'hôte de retour. */
+const appVia = (ctx, c) => (c.via === 'claude' ? ctx.t('outils.cn.via.claude') : c.via === 'claude-code' ? ctx.t('outils.cn.via.code') : c.host || '');
+function appItem(ctx, c) {
+  const { th, esc, icon } = ctx;
+  const name = c.name || c.clientId;
+  const via = appVia(ctx, c);
+  return `<li data-key="app-${esc(c.clientId)}"><span class="grow"><span class="t">${esc(name)}</span> <span class="pill${c.active ? ' ok' : ' line'}">${th(c.active ? 'outils.cn.active' : 'outils.cn.inactive')}</span><br>
+        <span class="s">${via ? `<span class="ou-via"${c.host ? ` title="${esc(c.host)}"` : ''}>${th('outils.cn.via', { app: via })}</span> · ` : ''}${th('outils.cn.linked', { date: when(ctx, c.createdAt) })}${c.lastUsedAt ? ' · ' + th('outils.cn.lastUsed', { when: ctx.fmtRel(c.lastUsedAt) }) : ''}</span></span>
+        ${c.active ? `<button type="button" class="btn sm ghost danger" data-a="ou-revoke" data-id="${esc(c.clientId)}" data-name="${esc(name)}">${icon('x')}<span>${th('outils.cn.revoke')}<span class="sr"> ${esc(name)}</span></span></button>` : ''}</li>`;
+}
 function claudeSection(ctx) {
   const { th, esc, icon } = ctx;
   const q = ctx.use('/api/me/connector');
@@ -205,10 +215,10 @@ function claudeSection(ctx) {
   else if (q.error) apps = loadError(q.error, '/api/me/connector');
   else {
     const list = q.data?.clients || [];
-    apps = list.length ? `<ul class="list ou-apps">${list.map((c) => `<li data-key="app-${esc(c.clientId)}"><span class="grow"><span class="t">${esc(c.name || c.clientId)}</span> <span class="pill${c.active ? ' ok' : ' line'}">${th(c.active ? 'outils.cn.active' : 'outils.cn.inactive')}</span><br>
-        <span class="s">${th('outils.cn.linked', { date: when(ctx, c.createdAt) })}${c.lastUsedAt ? ' · ' + th('outils.cn.lastUsed', { when: ctx.fmtRel(c.lastUsedAt) }) : ''}</span></span>
-        ${c.active ? `<button type="button" class="btn sm ghost danger" data-a="ou-revoke" data-id="${esc(c.clientId)}" data-name="${esc(c.name || c.clientId)}">${icon('x')}<span>${th('outils.cn.revoke')}<span class="sr"> ${esc(c.name || c.clientId)}</span></span></button>` : ''}</li>`).join('')}</ul>`
-      : `<p class="muted ou-empty-apps">${th('outils.cn.none')}</p>`;
+    // applications sans jeton actif depuis plus de 24 h : repliées (chaque reconnexion depuis Claude en crée une)
+    const older = q.data?.older || [];
+    apps = (list.length ? `<ul class="list ou-apps">${list.map((c) => appItem(ctx, c)).join('')}</ul>` : `<p class="muted ou-empty-apps">${th('outils.cn.none')}</p>`)
+      + (older.length ? `<details class="ou-details" data-key="cn-older"><summary>${th('outils.cn.older', { n: older.length })}</summary><p class="hint">${th('outils.cn.olderHint')}</p><ul class="list ou-apps">${older.map((c) => appItem(ctx, c)).join('')}</ul></details>` : '');
   }
   const guide = ctx.ui.guide ? guideBlock(ctx, 'connecteur') : `<button type="button" class="btn ghost" data-a="ou-guide">${icon('book')}<span>${th('outils.cn.guide')}</span></button>`;
   return `<p>${th('outils.cn.intro')}</p>

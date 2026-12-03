@@ -20,7 +20,7 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | POST | `/me/password` | `{ current, next }` | `{ ok }` (déconnecte les autres appareils) |
 | GET / DELETE | `/me/sessions`, `/me/sessions/:ref` | | appareils connectés |
 | GET / PUT / DELETE | `/me/secrets`, `/me/secrets/anthropic` | PUT `{ value: 'sk-ant-…' }` | `{ anthropic: { set, hint: '…1234', updatedAt } }` (jamais la clé) |
-| GET / DELETE | `/me/connector`, `/me/connector/:clientId` | | URL MCP et applications Claude reliées |
+| GET / DELETE | `/me/connector`, `/me/connector/:clientId` | | GET : `{ mcpUrl, clients, older }` ; chaque application `{ clientId, name, createdAt, lastUsedAt, active, via: 'claude'|'claude-code'|'other', host, endedAt }` ; `older` = sans jeton actif depuis plus de 24 h. DELETE : révoque tous ses jetons → `{ ok, revoked }` |
 | GET | `/health` | | `{ ok, version }` |
 
 `user.prefs` (libre, conseillé) : `theme` (`auto` ou id), `themeFollowsCharacter` (bool), `textSize` (`s|m|l|xl`), `density` (`compact|comfy`), `sounds`, `dictation`, `push` (bool), `pushKinds` ({kind: bool}), `defaultVisibility` (`private|group`), `aiRpLines` (bool, défaut false), `vibrate` (bool : vibration pour « à toi » et les gestes du MJ), `tabs` (liste ordonnée d'onglets).
@@ -145,4 +145,4 @@ Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, cha
 
 ## Connecteur Claude (MCP)
 
-`/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, points `/authorize`, `/token`, `/register`, `/revoke`. Voir `docs/CONNECTEUR_CLAUDE.md`.
+`/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` (avec `authorization_response_iss_parameter_supported`), points `/authorize` (redirection avec `iss`, RFC 9207), `/token`, `/register`, `/revoke` (un jeton d'accès ou de renouvellement révoque toute la connexion). Voir `docs/CONNECTEUR_CLAUDE.md`.

@@ -17,21 +17,22 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
 - The Grimoire must be reachable from the internet over **HTTPS on port 443** (this is the case with the Docker + Caddy deployment). Claude connects from Anthropic's servers, not from your computer: a private address, a VPN or another port (such as `:8443`) will not work.
 - A Claude account:
   - **Free**: one custom connector at most.
-  - **Pro, Max**: you add the connector yourself.
+  - **Pro, Max, Ultra**: you add the connector yourself.
   - **Team, Enterprise**: only an organization **Owner** can add a custom connector for the organization (on Enterprise, also a custom role allowed to manage libraries); **each member then connects with their own Grimoire account**.
 
 ## 2. Adding the connector
 
-### 2.1 claude.ai (web) and Claude Desktop: Free, Pro and Max plans
+### 2.1 claude.ai (web) and Claude Desktop: Free, Pro, Max and Ultra plans
 
 1. Open **Customize → Connectors**.
 2. Click **+ Add**, then **Add custom connector**.
 3. **Name**: `Grimoire de la Guilde`.
 4. **Remote MCP server URL**: `https://<grimoire-address>/mcp` (with `/mcp` at the end and no trailing slash), then **Continue**.
-5. **Authentication**: choose **Sign in now** (or **Sign in when needed**).
-6. **OAuth client**: keep the default or pick **Register automatically**. The Grimoire supports automatic client registration (DCR); it does not publish a Client ID Metadata Document, so Claude falls back to registration on its own. **Do not** choose "Use your own OAuth client", and leave Client ID and Client Secret empty. If your dialog shows a single screen with **Advanced settings**, leave those fields blank.
-7. No **Request headers** are needed. Click **Add**.
-8. A Grimoire page opens, in your account's language (before you sign in: your browser's language); the small **Français** / **English** link in the top right corner switches language:
+5. Claude shows the authentication settings it detected (**Review the detected authentication settings…**): leave them as they are and click **Continue**.
+6. **Authentication**: choose **Sign in now** (or **Sign in when needed**).
+7. **OAuth client**: Claude first offers **Use Claude's published identity (Recommended)**. You can keep it or pick **Register automatically**: the Grimoire does not support this "published identity" (Client ID Metadata Document, CIMD), so Claude falls back on its own to automatic registration (DCR), which the Grimoire accepts. Either way the result is the same. **Do not** choose "Use your own OAuth client", and leave Client ID and Client Secret empty. If your dialog shows a single screen with **Advanced settings**, leave those fields blank.
+8. No **Request headers** are needed; that section is in beta and may not appear. Click **Add**.
+9. A Grimoire page opens, in your account's language (before you sign in: your browser's language); the small **Français** / **English** link in the top right corner switches language:
    - sign in with your **Grimoire username and password** (if you are already signed in to the Grimoire in this browser, this step is skipped);
    - check the authorization screen: the application name, the **return address `claude.ai`**, what Claude will be able to do, and your campaigns;
    - click **Allow**. You land back in Claude and the connector is ready.
@@ -50,7 +51,7 @@ If the authorization screen does not show `claude.ai` (or `claude.com`) as the r
 
 1. **Customize → Connectors**.
 2. Find the connector labelled **Custom**.
-3. Click **Connect** and follow step 8 above with **your own** Grimoire account. Each member only sees what their own Grimoire account allows.
+3. Click **Connect** and follow step 9 above with **your own** Grimoire account. Each member only sees what their own Grimoire account allows.
 
 ### 2.3 Claude on mobile (iOS, Android)
 
@@ -66,6 +67,8 @@ In the message box, click **+** (bottom left), then **Connectors**, and switch *
 # for all your projects (otherwise the connector only exists in the current folder)
 claude mcp add --transport http --scope user grimoire https://<grimoire-address>/mcp
 ```
+
+The app shows the same command, with the right address, under **Settings → Claude connector**.
 
 Then, in Claude Code, type `/mcp`, pick **grimoire** and start authentication: your browser opens the Grimoire page (sign in, then **Allow**). From the terminal, `claude mcp login grimoire` does the same (`--no-browser` on a remote machine: copy the printed address into your browser).
 
@@ -84,17 +87,19 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `publish_entry` | change who can read **your** entry: private, GM, group, or chosen people | yes |
 | `add_comment` | comment on an entry | yes |
 | `delete_entry` | move an entry to the trash (its author can restore it) | yes |
-| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only) | no |
+| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only); a full sheet starts with its **computed values** (AC, initiative, passive Perception, saving throws, skills, attacks) | no |
 | `list_character_actions` / `character_action` | game actions on **your** character through the rules engine (damage, healing, rests, spell slots, conditions, money, items…) | yes |
 | `undo_character` | undo the last change to your sheet | yes |
-| `roll_dice` | roll dice (private, GM or group) | yes |
+| `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character | yes |
+| `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
+| `post_session_event` | add a line to the feed of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
 | `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…) | no |
 | `recent_activity` | the recent campaign activity you are allowed to see | no |
 | `session_recap_context` | gather the material for a session recap (read-only) | no |
 
-Two ready-made prompts are offered too: **Session recap** and **Prepare my turn**.
+The server offers 22 tools and three ready-made prompts: **Session recap**, **Prepare my turn** and **End of session**. The last one gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 
-**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
+**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Tool **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) stay in English whatever the account language. Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
 
 Example requests:
 
@@ -113,15 +118,15 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 - **Research mode**: Claude's Research mode can call tools without asking you again; avoid it with a connector that can write, or block the writing tools in the connector's settings.
 - **Prompt injection**: an entry written by someone else could contain instructions aimed at Claude. Claude has safeguards, but keep an eye on what it does on your behalf.
 - **Your password never leaves the Grimoire**: you type it on the Grimoire's own page; Claude only receives a token.
-- **Tokens**: the access token lasts 1 hour and is renewed automatically; the refresh token lasts 60 days and is replaced every time it is used. The server only keeps their fingerprint (SHA-256). If an old refresh token is ever reused (a sign of theft), the whole connection is cut and you have to reconnect.
+- **Tokens**: the access token lasts 1 hour and is renewed automatically; the refresh token lasts 60 days and is replaced every time it is used. The server only keeps their fingerprint (SHA-256). Two near-simultaneous refreshes (two open conversations, or Claude retrying after a lost response) do not break anything: if a refresh token replaced **less than 60 seconds ago** is presented again and the connection has not been revoked, the server simply issues new tokens. After 60 seconds, reusing an old refresh token is treated as theft: the whole connection is cut and you have to reconnect.
 - **Nothing is posted anywhere else**: the connector never posts to Slack, by email or to any other service.
 - SRD 5.2.1 texts are licensed CC-BY-4.0; Claude receives the attribution with every entry.
 
 ## 5. Revoking access
 
-- **In the Grimoire**: **Settings → Claude connector** lists the authorized applications (name, date, last use, active or not). **Revoke** cuts access immediately (every token of that application for your account).
-- **In Claude**: **Customize → Connectors**, then **Disconnect** or **Remove** on the connector (Team/Enterprise Owners: **Organization settings → Connectors** to remove it from the organization).
-- **In Claude Code**: `claude mcp logout grimoire` (revokes the token on the Grimoire side), then `claude mcp remove grimoire`. `remove` on its own deletes the tokens from your computer but does not revoke them on the server.
+- **In the Grimoire**: **Settings → Claude connector** lists the authorized applications: name, origin ("Claude (web, desktop, mobile)" for a return to claude.ai or claude.com, "Claude Code" for a local address, otherwise the return host), date, last use, active or not. Every reconnection from Claude registers a new application: those with no active access for more than 24 hours are grouped under **older connections**. **Revoke** cuts access immediately (every token of that application for your account).
+- **In Claude**: **Customize → Connectors**, then **Disconnect** or **Remove** on the connector, or the **⋯** menu next to it (Team/Enterprise Owners: **Organization settings → Connectors** to remove it from the organization).
+- **In Claude Code**: `claude mcp logout grimoire` (revokes the whole connection on the Grimoire side, even if Claude Code only presents its access token), then `claude mcp remove grimoire`. `remove` on its own deletes the tokens from your computer but does not revoke them on the server.
 - Changing your Grimoire password **also disconnects Claude** (all your tokens are revoked): you will need to reconnect the connector.
 - If the administrator disables your account, all your tokens are refused immediately.
 
@@ -135,7 +140,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | "Sign-in session expired" page | The form is more than an hour old, or your browser blocks the Grimoire's cookies: start the connection again from Claude. |
 | "Wrong username or password" / "Too many attempts" | Check your Grimoire credentials; after too many tries, wait a minute. |
 | Claude says you are not a member of any campaign | Ask the GM for an invitation, then try again (no need to reconnect). |
-| Claude asks you to reconnect | The refresh token expired (60 days without use), was revoked, or was reused: reconnect the connector. |
+| Claude asks you to reconnect | The refresh token expired (60 days without use), was revoked, or was reused more than 60 seconds after being replaced: reconnect the connector. |
 | Pages or answers in the wrong language | Pages follow your account language once you are signed in (before that, your browser's); use the **English** / **Français** link. Tool answers follow **Settings → Language** in the Grimoire. |
 | Claude Code: the browser does not open | Copy the printed address into your browser; on a remote machine, `claude mcp login grimoire --no-browser`. |
 | Claude cannot find an entry | It may be private to someone else, in another campaign (say which one), or in the trash. |
@@ -148,6 +153,11 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | --- | --- |
 | `BASE_URL` | **Required in production**: the exact public address (`https://grimoire.example.com`). It is used for the OAuth issuer, the metadata and the token audience check; if it changes, players must reconnect the connector. |
 | `OAUTH_EXTRA_REDIRECT_URIS` | Optional. Extra return addresses allowed when clients register, comma-separated and compared exactly (for example another self-hosted MCP client over HTTPS). By default only `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` and the loopback addresses `http://localhost:<port>/…`, `http://127.0.0.1:<port>/…` (`[::1]` too) are accepted. |
+| `LOGIN_RATE_LIMIT` | Optional. Sign-in attempts per minute and per IP address (10 by default), for signing in to the app as well as on the connector's `/authorize` page. |
+
+### Network
+
+Claude (web, Desktop, mobile) reaches the Grimoire from Anthropic's outbound address range, **`160.79.104.0/21`**: if you filter by IP address (firewall, WAF), allow it at least for `/mcp`, `/.well-known/…`, `/register`, `/token` and `/revoke`. The `/authorize` page is opened by the player's browser, and Claude Code connects from the player's computer.
 
 ### Endpoints (all at the root of the site)
 
@@ -155,22 +165,22 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | --- | --- |
 | `POST /mcp` | MCP server (Streamable HTTP, stateless, JSON responses); `GET`/`DELETE` → 405; without a valid token → 401 + `WWW-Authenticate` |
 | `GET /.well-known/oauth-protected-resource` (and `…/mcp`) | protected resource metadata (RFC 9728) |
-| `GET /.well-known/oauth-authorization-server` (and `/.well-known/openid-configuration`) | authorization server metadata (RFC 8414) |
+| `GET /.well-known/oauth-authorization-server` (and `/.well-known/openid-configuration`) | authorization server metadata (RFC 8414), including `authorization_response_iss_parameter_supported: true`; a variant with a path (such as `…/oauth-authorization-server/mcp`) answers 404 `{"error":"not_found"}` |
 | `POST /register` | dynamic client registration (RFC 7591, JSON) |
-| `GET/POST /authorize` | sign-in and consent page (S256 PKCE required), in French or English (`ui_lang` switch, account language, then `Accept-Language`) |
-| `POST /token` | code exchange and refresh (form-urlencoded or JSON) |
-| `POST /revoke` | revocation (RFC 7009) |
+| `GET/POST /authorize` | sign-in and consent page (S256 PKCE required), in French or English (`ui_lang` switch, account language, then `Accept-Language`); the redirect back to Claude carries `code` (or `error`), `state` and `iss` (RFC 9207); sign-ins limited by `LOGIN_RATE_LIMIT` |
+| `POST /token` | code exchange and rotating refresh (form-urlencoded or JSON); a refresh for an application removed by the clean-up → `invalid_grant` |
+| `POST /revoke` | revocation (RFC 7009): an access token or a refresh token revokes the whole connection (access and refresh) |
 | `GET /api/me/connector`, `DELETE /api/me/connector/:clientId` | the player's "Claude connector" page |
 
-The server log records every authorization (`OAuth : <player> autorise « <application> » (<host>)`) and every revocation. Expired codes and tokens, and registered clients never used within 24 hours, are cleaned up automatically.
+The server log records every authorization (`OAuth : <player> autorise « <application> » (<host>)`) and every revocation, from the app (`OAuth : <player> révoque l’application <client_id> (<n> jeton(s))`) as well as through `POST /revoke`, for example `claude mcp logout` (`… (<n> jeton(s), via /revoke)`). The log lines are in French, and no token is ever written to the log. Expired codes and tokens, and registered clients never used within 24 hours, are cleaned up automatically.
 
 ## Sources
 
-Steps checked on 2 December 2026 against:
+Steps checked on 3 December 2026 against:
 
 - Claude Help Center, "Get started with custom connectors using remote MCP": https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp
 - Claude Help Center, "Use connectors to extend Claude's capabilities" (mobile, per-conversation toggle, disconnecting): https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-capabilities
 - Claude docs, "Add a connector that isn't in the directory" (authentication options, Team/Enterprise, security): https://claude.com/docs/connectors/custom/add-unlisted.md
-- Claude docs, "Authentication for connectors" (OAuth requirements, callback URLs, token refresh): https://claude.com/docs/connectors/building/authentication.md
+- Claude docs, "Authentication for connectors" (OAuth requirements, callback URLs, token refresh, outbound address range): https://claude.com/docs/connectors/building/authentication.md
 - Claude Code docs, MCP page (adding an HTTP server, `/mcp`, `claude mcp login/logout/remove`): https://code.claude.com/docs/en/mcp
 - MCP specification 2025-06-18, "Authorization": https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization

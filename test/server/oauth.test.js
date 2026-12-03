@@ -462,8 +462,10 @@ test('révocation (RFC 7009) : access, refresh (et sa famille), jeton inconnu �
   let r = await postForm(srv.base, '/revoke', { token: tokens.access_token, client_id: client.client_id });
   assert.equal(r.status, 200);
   assert.equal(await accepted(tokens.access_token), false);
-  // le refresh reste utilisable après révocation du seul access
-  const r1 = await refreshTokens(srv, { client, refreshToken: tokens.refresh_token });
+  // révoquer le jeton d'accès coupe aussi le refresh de la même connexion (détail : oauth-m5.test.js)
+  assert.equal((await refreshTokens(srv, { client, refreshToken: tokens.refresh_token })).body.error, 'invalid_grant');
+  const { tokens: t1 } = await connectAs(srv, 'julien', { client });
+  const r1 = await refreshTokens(srv, { client, refreshToken: t1.refresh_token });
   assert.equal(r1.status, 200);
   r = await postForm(srv.base, '/revoke', { token: r1.body.refresh_token, token_type_hint: 'refresh_token', client_id: client.client_id });
   assert.equal(r.status, 200);
