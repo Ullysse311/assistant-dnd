@@ -1,0 +1,351 @@
+/* Cartes (chantier D) : générateurs DÉTERMINISTES (même graine, mêmes paramètres → même carte, sur tout moteur JS).
+   Donjon (salles, couloirs, portes, escaliers), grotte (automate cellulaire) et région en hexagones (terrains, villages,
+   routes). Seules opérations utilisées pour décider : + − × ÷, racine carrée, plancher (exactes en IEEE 754 sur tous
+   les moteurs) ; aucun sinus ni exponentielle. Rapide : une grande carte se génère en quelques millisecondes. */
+import { SQ, HEX, FEAT, featChar, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V } from './mapdata.js';
+
+// ------------------------------------------------------------ hasard reproductible
+/** Empreinte 32 bits d'une chaîne (xmur3). */
+export function hashSeed(str) {
+  let h = 1779033703 ^ String(str).length;
+  for (let i = 0; i < String(str).length; i++) { h = Math.imul(h ^ String(str).charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return (h ^= h >>> 16) >>> 0;
+}
+/** Générateur pseudo-aléatoire (mulberry32) : nombres dans [0, 1). */
+export function rng(seed) {
+  let a = typeof seed === 'number' ? seed >>> 0 : hashSeed(seed);
+  const next = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  next.int = (n) => Math.floor(next() * n);
+  next.pick = (arr) => arr[Math.floor(next() * arr.length)];
+  return next;
+}
+/** Graine lisible au hasard (6 caractères). */
+export function randomSeed(rand = Math.random) {
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = '';
+  for (let i = 0; i < 6; i++) s += A[Math.floor(rand() * A.length)];
+  return s;
+}
+
+export const GEN_TYPES = ['dungeon', 'cave', 'hex'];
+/** Tailles proposées (colonnes × lignes). */
+export const GEN_SIZES = {
+  dungeon: { s: [40, 30], m: [60, 45], l: [80, 60] },
+  cave: { s: [48, 36], m: [72, 54], l: [96, 72] },
+  hex: { s: [16, 12], m: [24, 18], l: [36, 27] },
+};
+export const CELL = { square: 32, hex: 24 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let uid = 0;
+const mkId = (r, p) => `${p}${(++uid).toString(36)}${Math.floor(r() * 1e8).toString(36)}`.slice(0, 20);
+
+// ------------------------------------------------------------ donjon
+function dungeon(R, cols, rows, density) {
+  const n = cols * rows;
+  const c = new Array(n).fill(SQ.rock);
+  const at = (x, y) => y * cols + x;
+  const target = clamp(Math.round(((cols * rows) / 95) * (0.55 + density * 0.9)), 4, 90);
+  const rooms = [];
+  for (let k = 0; k < target * 40 && rooms.length < target; k++) {
+    const w = 3 + R.int(4 + R.int(5)), h = 3 + R.int(3 + R.int(4));
+    if (w + 3 > cols || h + 3 > rows) continue;
+    const x = 1 + R.int(cols - w - 2), y = 1 + R.int(rows - h - 2);
+    if (rooms.some((o) => x < o.x + o.w + 3 && x + w + 3 > o.x && y < o.y + o.h + 3 && y + h + 3 > o.y)) continue;
+    rooms.push({ x, y, w, h });
+  }
+  for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) c[at(x, y)] = SQ.floor;
+  const cx = (r) => r.x + Math.floor(r.w / 2), cy = (r) => r.y + Math.floor(r.h / 2);
+  const dist = (a, b) => Math.abs(cx(a) - cx(b)) + Math.abs(cy(a) - cy(b));
+  const carve = (x0, y0, x1, y1, hFirst) => {
+    const line = (ax, ay, bx, by) => {
+      const dx = Math.sign(bx - ax), dy = Math.sign(by - ay);
+      for (let x = ax, y = ay; ; x += dx, y += dy) { if (c[at(x, y)] === SQ.rock) c[at(x, y)] = SQ.floor; if (x === bx && y === by) break; }
+    };
+    if (hFirst) { line(x0, y0, x1, y0); line(x1, y0, x1, y1); } else { line(x0, y0, x0, y1); line(x0, y1, x1, y1); }
+  };
+  // arbre couvrant (Prim) puis quelques boucles : un donjon qu'on peut parcourir en rond
+  const links = new Set();
+  if (rooms.length > 1) {
+    const inTree = new Set([0]);
+    while (inTree.size < rooms.length) {
+      let best = null;
+      for (const i of inTree) for (let j = 0; j < rooms.length; j++) if (!inTree.has(j)) { const d = dist(rooms[i], rooms[j]); if (!best || d < best[0]) best = [d, i, j]; }
+      inTree.add(best[2]); links.add(`${Math.min(best[1], best[2])}-${Math.max(best[1], best[2])}`);
+    }
+    for (let i = 0; i < rooms.length; i++) {
+      if (R() > 0.12 + density * 0.2) continue;
+      const order = rooms.map((r, j) => [dist(rooms[i], r), j]).filter(([, j]) => j !== i).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const j = order[1]?.[1] ?? order[0]?.[1];
+      if (j != null) links.add(`${Math.min(i, j)}-${Math.max(i, j)}`);
+    }
+    for (const l of [...links].sort()) { const [i, j] = l.split('-').map(Number); carve(cx(rooms[i]), cy(rooms[i]), cx(rooms[j]), cy(rooms[j]), R() < 0.5); }
+  }
+  // portes : un couloir qui entre dans une salle entre deux murs
+  for (const r of rooms) {
+    const ring = [];
+    for (let x = r.x; x < r.x + r.w; x++) { ring.push([x, r.y - 1, 'h']); ring.push([x, r.y + r.h, 'h']); }
+    for (let y = r.y; y < r.y + r.h; y++) { ring.push([r.x - 1, y, 'v']); ring.push([r.x + r.w, y, 'v']); }
+    for (const [x, y, o] of ring) {
+      if (x < 1 || y < 1 || x >= cols - 1 || y >= rows - 1 || c[at(x, y)] !== SQ.floor) continue;
+      const sides = o === 'h' ? [c[at(x - 1, y)], c[at(x + 1, y)]] : [c[at(x, y - 1)], c[at(x, y + 1)]];
+      if (sides.every((s) => s === SQ.rock) && R() < 0.75) c[at(x, y)] = SQ.door;
+    }
+  }
+  // eau, éboulis, escaliers
+  for (const r of rooms) {
+    if (r.w >= 5 && r.h >= 5 && R() < 0.1 + density * 0.12) {
+      const rx = (r.w - 2) / 2, ry = (r.h - 2) / 2, mx = r.x + r.w / 2 - 0.5, my = r.y + r.h / 2 - 0.5;
+      for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
+        const dx = (x - mx) / rx, dy = (y - my) / ry;
+        if (dx * dx + dy * dy <= 0.8) c[at(x, y)] = SQ.water;
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) if (c[i] === SQ.floor && R() < 0.015 * density) c[i] = SQ.rough;
+  if (rooms.length) c[at(cx(rooms[0]), cy(rooms[0]))] = SQ.stairs;
+  if (rooms.length > 3) { const far = rooms.map((r, j) => [dist(rooms[0], r), j]).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0][1]; c[at(cx(rooms[far]), cy(rooms[far]))] = SQ.stairs; }
+  // symboles : mobilier (visible une fois révélé), pièges et numéros de salle (MJ)
+  const symbols = [], labels = [];
+  const furniture = ['chest', 'statue', 'altar', 'pillar', 'fire', 'skull', 'well'];
+  rooms.forEach((r, k) => {
+    labels.push({ id: mkId(R, 'l'), x: (r.x + 0.5) * CELL.square, y: (r.y + 0.6) * CELL.square, text: String(k + 1), size: 1, gm: true });
+    if (R() < 0.35) {
+      const x = r.x + R.int(r.w), y = r.y + R.int(r.h);
+      if (c[at(x, y)] === SQ.floor) symbols.push({ id: mkId(R, 's'), i: at(x, y), s: furniture[R.int(furniture.length)] });
+    }
+  });
+  const corridor = [];
+  for (let i = 0; i < n; i++) if (c[i] === SQ.floor && !rooms.some((r) => { const x = i % cols, y = (i - x) / cols; return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; })) corridor.push(i);
+  for (let k = 0; k < Math.round(rooms.length / 4) && corridor.length; k++) symbols.push({ id: mkId(R, 's'), i: corridor[R.int(corridor.length)], s: 'trap', gm: true });
+  return { cells: c.join(''), rooms, symbols, labels };
+}
+
+// ------------------------------------------------------------ grotte (automate cellulaire)
+function cave(R, cols, rows, density) {
+  const n = cols * rows;
+  const at = (x, y) => y * cols + x;
+  let c = new Uint8Array(n); // 1 = roche
+  const fill = 0.45 - (density - 0.5) * 0.06;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) c[at(x, y)] = x === 0 || y === 0 || x === cols - 1 || y === rows - 1 || R() < fill ? 1 : 0;
+  const rockAround = (g, x, y, rad) => {
+    let k = 0;
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= cols || yy >= rows || g[at(xx, yy)]) k++;
+    }
+    return k;
+  };
+  for (let it = 0; it < 5; it++) {
+    const nx = new Uint8Array(n);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) { nx[at(x, y)] = 1; continue; }
+      const r1 = rockAround(c, x, y, 1);
+      nx[at(x, y)] = it < 3 ? (r1 >= 5 || rockAround(c, x, y, 2) <= 2 ? 1 : 0) : (r1 >= 5 ? 1 : 0);
+    }
+    c = nx;
+  }
+  // on garde la plus grande poche (tout est relié)
+  const region = new Int32Array(n).fill(-1);
+  let best = -1, bestSize = 0, id = 0;
+  for (let i = 0; i < n; i++) {
+    if (c[i] || region[i] >= 0) continue;
+    const stack = [i]; region[i] = id; let size = 0;
+    while (stack.length) {
+      const k = stack.pop(); size++;
+      const x = k % cols, y = (k - x) / cols;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = at(x + dx, y + dy); if (!c[j] && region[j] < 0) { region[j] = id; stack.push(j); } }
+    }
+    if (size > bestSize) { bestSize = size; best = id; }
+    id++;
+  }
+  if (bestSize < n * 0.22) return null; // trop petit : on recommence avec une graine dérivée
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) out[i] = !c[i] && region[i] === best ? SQ.floor : SQ.rock;
+  const floors = []; for (let i = 0; i < n; i++) if (out[i] === SQ.floor) floors.push(i);
+  // mares : quelques taches d'eau dans la poche
+  const g = { kind: 'square', cols, rows };
+  const pools = Math.round(1 + density * 3);
+  for (let p = 0; p < pools; p++) {
+    const start = floors[R.int(floors.length)];
+    const size = 4 + R.int(10 + Math.round(density * 14));
+    const q = [start]; const seen = new Set(q);
+    for (let k = 0; k < q.length && k < size; k++) {
+      out[q[k]] = SQ.water;
+      for (const j of neighbors(g, q[k])) if (!seen.has(j) && out[j] === SQ.floor && R() < 0.8) { seen.add(j); q.push(j); }
+    }
+  }
+  // éboulis le long des parois
+  for (const i of floors) if (out[i] === SQ.floor && neighbors(g, i).some((j) => out[j] === SQ.rock) && R() < 0.06 * density + 0.01) out[i] = SQ.rough;
+  // escaliers : une entrée et le point le plus éloigné (parcours en largeur)
+  const entry = floors.find((i) => out[i] === SQ.floor);
+  const symbols = [];
+  if (entry != null) {
+    const d = new Int32Array(n).fill(-1); d[entry] = 0; const q = [entry]; let far = entry;
+    for (let k = 0; k < q.length; k++) for (const j of neighbors(g, q[k])) if (d[j] < 0 && out[j] !== SQ.rock) { d[j] = d[q[k]] + 1; q.push(j); if (d[j] > d[far] && out[j] === SQ.floor) far = j; }
+    out[entry] = SQ.stairs;
+    if (far !== entry) out[far] = SQ.stairs;
+    const spots = floors.filter((i) => out[i] === SQ.floor);
+    const kinds = ['skull', 'fire', 'chest', 'pillar'];
+    for (let k = 0; k < 2 + Math.round(density * 3) && spots.length; k++) symbols.push({ id: mkId(R, 's'), i: spots[R.int(spots.length)], s: kinds[R.int(kinds.length)] });
+  }
+  return { cells: out.join(''), rooms: [], symbols, labels: [] };
+}
+
+// ------------------------------------------------------------ région en hexagones
+function valueNoise(R, w, h, scale) {
+  const gw = Math.floor(w / scale) + 3, gh = Math.floor(h / scale) + 3;
+  const lat = new Float64Array(gw * gh);
+  for (let i = 0; i < lat.length; i++) lat[i] = R();
+  const sm = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const fx = x / scale, fy = y / scale;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = sm(fx - x0), ty = sm(fy - y0);
+    const v = (a, b) => lat[(b + 1) * gw + (a + 1)];
+    const top = v(x0, y0) + (v(x0 + 1, y0) - v(x0, y0)) * tx;
+    const bot = v(x0, y0 + 1) + (v(x0 + 1, y0 + 1) - v(x0, y0 + 1)) * tx;
+    return top + (bot - top) * ty;
+  };
+}
+/** File de priorité (tas binaire) : à priorité égale, le plus petit indice d'abord (ordre reproductible). */
+class Heap {
+  constructor() { this.p = []; this.v = []; }
+  get size() { return this.v.length; }
+  less(a, b) { return this.p[a] < this.p[b] || (this.p[a] === this.p[b] && this.v[a] < this.v[b]); }
+  swap(a, b) { [this.p[a], this.p[b]] = [this.p[b], this.p[a]]; [this.v[a], this.v[b]] = [this.v[b], this.v[a]]; }
+  push(prio, val) {
+    this.p.push(prio); this.v.push(val);
+    for (let i = this.v.length - 1; i > 0;) { const up = (i - 1) >> 1; if (!this.less(i, up)) break; this.swap(i, up); i = up; }
+  }
+  pop() {
+    const top = this.v[0], last = this.v.length - 1;
+    this.swap(0, last); this.p.pop(); this.v.pop();
+    for (let i = 0; ;) {
+      const l = 2 * i + 1, r = l + 1; let m = i;
+      if (l < this.v.length && this.less(l, m)) m = l;
+      if (r < this.v.length && this.less(r, m)) m = r;
+      if (m === i) break;
+      this.swap(i, m); i = m;
+    }
+    return top;
+  }
+}
+
+function hexRegion(R, cols, rows, density, orient) {
+  const g = gridInfo({ kind: 'hex', cols, rows, cell: 1, orient });
+  const n = g.n;
+  const { w, h } = gridExtent(g);
+  const e1 = valueNoise(R, w, h, 5), e2 = valueNoise(R, w, h, 2.5), m1 = valueNoise(R, w, h, 4), m2 = valueNoise(R, w, h, 2);
+  const cells = new Array(n), feat = new Array(n).fill(0);
+  const wild = (density - 0.5) * 2; // -1 … 1
+  for (let i = 0; i < n; i++) {
+    const [x, y] = cellCenter(g, i);
+    const e = e1(x, y) * 0.68 + e2(x, y) * 0.32;
+    const m = m1(x, y) * 0.65 + m2(x, y) * 0.35;
+    let t;
+    if (e < 0.3) t = HEX.water;
+    else if (e > 0.72 - 0.04 * wild) t = HEX.mountain;
+    else if (e > 0.6 - 0.03 * wild) t = HEX.hills;
+    else if (m > 0.64 && e < 0.44) t = HEX.swamp;
+    else if (m > 0.5 - 0.1 * wild) t = HEX.forest;
+    else t = HEX.plain;
+    cells[i] = t;
+  }
+  // villages : sur la plaine, de préférence près de l'eau, espacés d'au moins 4 hexagones
+  const want = clamp(Math.round((n / 70) * (1.25 - 0.5 * density)), 2, 24);
+  const cand = [];
+  for (let i = 0; i < n; i++) if (cells[i] === HEX.plain) cand.push([neighbors(g, i).some((j) => cells[j] === HEX.water) ? 3 : 1, i]);
+  const villages = [];
+  for (let k = 0; k < want * 30 && villages.length < want && cand.length; k++) {
+    const total = cand.reduce((s, [wgt]) => s + wgt, 0);
+    let r = R() * total, pick = cand[0][1];
+    for (const [wgt, i] of cand) { r -= wgt; if (r <= 0) { pick = i; break; } }
+    if (villages.every((v) => cellDistance(g, v, pick) >= 4)) villages.push(pick);
+  }
+  for (const v of villages) feat[v] |= FEAT.village;
+  // routes : arbre couvrant entre villages, chemins A* selon le terrain (les routes existantes coûtent moins)
+  const COST = { [HEX.plain]: 1, [HEX.forest]: 2.2, [HEX.hills]: 3, [HEX.swamp]: 4, [HEX.mountain]: 9, [HEX.water]: 40 };
+  const path = (a, b) => {
+    const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+    dist[a] = 0;
+    const heap = new Heap();
+    heap.push(cellDistance(g, a, b), a);
+    while (heap.size) {
+      const cur = heap.pop();
+      if (cur === b) break;
+      if (done[cur]) continue;
+      done[cur] = 1;
+      for (const j of neighbors(g, cur)) {
+        const step = (feat[j] & FEAT.road ? 0.6 : COST[cells[j]] || 2);
+        if (dist[cur] + step < dist[j]) { dist[j] = dist[cur] + step; prev[j] = cur; heap.push(dist[j] + cellDistance(g, j, b), j); }
+      }
+    }
+    const out = [];
+    for (let k = b; k >= 0; k = prev[k]) { out.push(k); if (k === a) break; }
+    return out;
+  };
+  if (villages.length > 1) {
+    const inTree = new Set([0]);
+    while (inTree.size < villages.length) {
+      let best = null;
+      for (const i of inTree) for (let j = 0; j < villages.length; j++) if (!inTree.has(j)) { const d = cellDistance(g, villages[i], villages[j]); if (!best || d < best[0]) best = [d, i, j]; }
+      inTree.add(best[2]);
+      for (const k of path(villages[best[1]], villages[best[2]])) feat[k] |= FEAT.road;
+    }
+  }
+  // lieux remarquables (visibles une fois révélés)
+  const symbols = [];
+  const POI = { [HEX.mountain]: ['cave', 'tower'], [HEX.hills]: ['ruin', 'tower', 'cave'], [HEX.forest]: ['ruin', 'camp'], [HEX.plain]: ['camp', 'castle'], [HEX.swamp]: ['ruin'] };
+  const spots = [];
+  for (let i = 0; i < n; i++) if (POI[cells[i]] && !feat[i]) spots.push(i);
+  for (let k = 0; k < clamp(Math.round(n / 90 * (0.6 + density)), 1, 20) && spots.length; k++) {
+    const i = spots.splice(R.int(spots.length), 1)[0];
+    symbols.push({ id: mkId(R, 's'), i, s: POI[cells[i]][R.int(POI[cells[i]].length)] });
+  }
+  return { cells: cells.join(''), feat: feat.map(featChar).join(''), rooms: [], symbols, labels: [] };
+}
+
+/**
+ * Génère une carte. o : { type: 'dungeon'|'cave'|'hex', cols, rows, density (0..1), seed, orient ('flat'|'pointy') }.
+ * Renvoie le modèle de travail (couches en clair) : { kind, cols, rows, n, cell, orient, ox, oy, cells, feat, rev,
+ * fogOn, labels, symbols, rooms, notes, width, height, gen }.
+ */
+export function generate(o = {}) {
+  const type = GEN_TYPES.includes(o.type) ? o.type : 'dungeon';
+  const size = GEN_SIZES[type].m;
+  const cols = clamp(Math.trunc(Number(o.cols) || size[0]), type === 'hex' ? 4 : 12, type === 'hex' ? 80 : 160);
+  const rows = clamp(Math.trunc(Number(o.rows) || size[1]), type === 'hex' ? 4 : 10, type === 'hex' ? 80 : 120);
+  const density = clamp(Number.isFinite(Number(o.density)) ? Number(o.density) : 0.5, 0, 1);
+  const seed = String(o.seed ?? '').slice(0, 64) || 'grimoire';
+  const orient = o.orient === 'pointy' ? 'pointy' : 'flat';
+  uid = 0;
+  let res = null;
+  for (let attempt = 0; !res && attempt < 8; attempt++) {
+    const R = rng(`${type}|${cols}x${rows}|${density}|${seed}${attempt ? '#' + attempt : ''}`);
+    res = type === 'dungeon' ? dungeon(R, cols, rows, density) : type === 'cave' ? cave(R, cols, rows, density) : hexRegion(R, cols, rows, density, orient);
+  }
+  if (!res) res = { cells: SQ.floor.repeat(cols * rows), rooms: [], symbols: [], labels: [] };
+  const kind = type === 'hex' ? 'hex' : 'square';
+  const g = gridInfo({ kind, cols, rows, cell: CELL[kind], orient });
+  const ext = gridExtent(g);
+  return {
+    ...g, cells: res.cells, feat: kind === 'hex' ? res.feat : '', rev: 'h'.repeat(g.n), fogOn: true,
+    labels: res.labels, symbols: res.symbols, rooms: res.rooms, notes: {},
+    width: Math.round(ext.w), height: Math.round(ext.h),
+    gen: { type, seed, density, cols, rows, orient, v: MAP_V },
+  };
+}
+
+/** Données d'entrée « map » prêtes à enregistrer pour un modèle (généré ou édité). */
+export function modelToData(m, { fog = m.fogOn } = {}) {
+  const out = { ...encodeMap({ ...m, fogOn: !!fog }), width: m.width, height: m.height };
+  if (m.gen) out.gen = m.gen;
+  return out;
+}

@@ -1,6 +1,8 @@
-/* Module « Carte » : aperçu de la carte (repères visibles) et lien vers la carte collaborative. */
-import { skelLines, assetUrl } from '../views/_mj.js';
+/* Module « Carte » : aperçu de la carte (grille dessinée, image, repères visibles) et lien vers la carte collaborative.
+   Ce que le serveur envoie est déjà filtré (brouillard) : un joueur ne voit que les cases révélées. */
+import { skelLines, assetUrl, isGm } from '../views/_mj.js';
 import { esc } from '../core/util.js';
+import { mapSvg, modelOf } from '../views/_carte-render.js';
 
 export default {
   id: 'carte', title: 'mj.w.carte.title', desc: 'mj.w.carte.desc', icon: 'map', sizes: ['s', 'm', 'l'], size: 'm',
@@ -14,9 +16,12 @@ export default {
     if (!map) return { tools: link, body: `<p class="muted small">${th('mj.map.empty')}</p>` };
     const pins = ctx.use(ctx.path(`/entries?type=pin&parent=${encodeURIComponent(map.id)}&limit=500&full=1`)).data?.items || [];
     const shown = pins.filter((p) => p.visibility === 'group' && !(Array.isArray(p.data?.path) && p.data.path.length > 1));
-    const W = Number(map.data?.width) || 4, H = Number(map.data?.height) || 3;
+    const m = modelOf(map);
+    const W = m ? m.width : Number(map.data?.width) || 4, H = m ? m.height : Number(map.data?.height) || 3;
+    const full = map.mine || isGm(ctx);
+    const grid = m ? mapSvg(m, { key: `w-${ctx.wid || 'x'}-${map.id}`, view: full ? 'full' : 'player', overlay: !!map.data?.image, showGm: full, cls: 'ct-wsvg' }) : '';
     return { tools: link, body: `<a class="mj-wmap" href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: map.id }))}" style="aspect-ratio:${W} / ${H}" aria-label="${th('mj.map.stageLabel', { title: map.title })}">
-      ${map.data?.image ? `<img src="${esc(assetUrl(ctx, map.data.image))}" alt="" loading="lazy">` : ''}${shown.map((p) => `<i class="mj-wpin" style="left:${(p.data.x * 100).toFixed(2)}%;top:${(p.data.y * 100).toFixed(2)}%" aria-hidden="true"></i>`).join('')}</a>
+      ${map.data?.image ? `<img src="${esc(assetUrl(ctx, map.data.image))}" alt="" loading="lazy">` : ''}${grid}${shown.map((p) => `<i class="mj-wpin" style="left:${(p.data.x * 100).toFixed(2)}%;top:${(p.data.y * 100).toFixed(2)}%" aria-hidden="true"></i>`).join('')}</a>
       <p class="small"><b>${esc(map.title)}</b> · ${th('mj.map.pinsShown', { n: shown.length })}</p>` };
   },
 };

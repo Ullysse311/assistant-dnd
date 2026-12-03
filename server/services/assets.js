@@ -49,6 +49,8 @@ export function update(ctx, actor, id, { visibility, name }) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
   if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut modifier ce fichier.');
+  // cartes : l'image d'origine d'une carte sous brouillard n'est jamais publiée (les joueurs reçoivent l'image masquée)
+  if (visibility === 'group' && ctx.db.prepare("SELECT 1 FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND json_extract(data, '$.fog.on') = 1 AND json_extract(data, '$.image') = ?").get(a.campaign_id, id)) throw forbidden('Cette image est couverte par le brouillard de la carte.');
   ctx.db.prepare('UPDATE assets SET visibility = ?, name = ? WHERE id = ?').run(visibility ? oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }) : a.visibility, name !== undefined ? str(name, { max: 200 }) : a.name, id);
   return meta(ctx, id);
 }

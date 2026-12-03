@@ -1,0 +1,163 @@
+/* Cartes (chantier D) : scène de la carte — zoom et déplacement (un doigt, pincer, souris, molette, clavier) et
+   PEINTURE avec un outil : un doigt (ou le bouton gauche) dessine, deux doigts (ou le bouton du milieu, ou Espace
+   enfoncé) déplacent et zooment. Un appui sans mouvement est un « toucher ». Écouteurs délégués, posés une fois. */
+import { app } from '../core/app.js';
+
+const PZ = new Map(); // id de scène → { x, y, s }
+const MIN_S = 1, MAX_S = 12;
+export const stState = (id) => { if (!PZ.has(id)) PZ.set(id, { x: 0, y: 0, s: 1 }); return PZ.get(id); };
+export const stGet = (id) => ({ ...stState(id) });
+export const stStyle = (id) => { const p = stState(id); return `transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)});--pz-s:${p.s.toFixed(3)}`; };
+const stEl = (id) => document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]`);
+function clampP(el, p) {
+  p.s = Math.min(MAX_S, Math.max(MIN_S, p.s));
+  const w = el.clientWidth, h = el.clientHeight;
+  p.x = Math.min(0, Math.max(w - w * p.s, p.x));
+  p.y = Math.min(0, Math.max(h - h * p.s, p.y));
+}
+function apply(el, id) {
+  const layer = el.querySelector(':scope > .mj-pz-layer');
+  if (!layer) return;
+  const p = stState(id);
+  clampP(el, p);
+  layer.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)})`;
+  layer.style.setProperty('--pz-s', p.s.toFixed(3));
+  el.dataset.zoomed = p.s > 1.01 ? '1' : '0';
+}
+/** Zoom d'un facteur autour d'un point du cadre (centre par défaut). */
+export function stZoom(id, factor, cx, cy) {
+  const el = stEl(id);
+  if (!el) return;
+  const p = stState(id);
+  const px = cx ?? el.clientWidth / 2, py = cy ?? el.clientHeight / 2;
+  const s2 = Math.min(MAX_S, Math.max(MIN_S, p.s * factor));
+  p.x = px - (px - p.x) * (s2 / p.s); p.y = py - (py - p.y) * (s2 / p.s); p.s = s2;
+  apply(el, id);
+}
+export function stReset(id) { PZ.set(id, { x: 0, y: 0, s: 1 }); const el = stEl(id); if (el) apply(el, id); }
+/** Déplace la vue (pixels). */
+export function stPan(id, dx, dy) { const el = stEl(id); if (!el) return; const p = stState(id); p.x += dx; p.y += dy; apply(el, id); }
+/** Centre la vue sur un point relatif (0..1) avec un zoom minimal. */
+export function stFocus(id, rx, ry, minScale = 2.5) {
+  const el = stEl(id);
+  if (!el) return;
+  const p = stState(id);
+  p.s = Math.max(p.s, minScale);
+  p.x = el.clientWidth / 2 - rx * el.clientWidth * p.s;
+  p.y = el.clientHeight / 2 - ry * el.clientHeight * p.s;
+  apply(el, id);
+}
+/** Cadre la vue sur un rectangle relatif (0..1) : zoom juste assez pour le montrer en entier (au plus ×6). */
+export function stFit(id, x0, y0, x1, y1) {
+  const el = stEl(id);
+  if (!el || !el.clientWidth) return false;
+  const p = stState(id);
+  const w = Math.max(0.02, x1 - x0), h = Math.max(0.02, y1 - y0);
+  p.s = Math.max(MIN_S, Math.min(6, 0.85 / w, 0.85 / h));
+  p.x = el.clientWidth / 2 - ((x0 + x1) / 2) * el.clientWidth * p.s;
+  p.y = el.clientHeight / 2 - ((y0 + y1) / 2) * el.clientHeight * p.s;
+  apply(el, id);
+  return true;
+}
+/** Garde un point relatif visible (curseur clavier) sans changer le zoom. */
+export function stKeepVisible(id, rx, ry) {
+  const el = stEl(id);
+  if (!el) return;
+  const p = stState(id), w = el.clientWidth, h = el.clientHeight, m = 24;
+  const x = rx * w * p.s + p.x, y = ry * h * p.s + p.y;
+  if (x < m) p.x += m - x; else if (x > w - m) p.x -= x - (w - m);
+  if (y < m) p.y += m - y; else if (y > h - m) p.y -= y - (h - m);
+  apply(el, id);
+}
+/** Point relatif (0..1) d'un événement de pointeur sur le calque transformé. */
+export function stPoint(el, ev) {
+  const layer = el.closest('.ct-pz')?.querySelector(':scope > .mj-pz-layer') || el;
+  const r = layer.getBoundingClientRect();
+  return { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) };
+}
+let lastGesture = 0;
+/** Le dernier geste (déplacement, trait, toucher d'outil) vient-il de finir ? (pour ignorer le « clic » qui suit) */
+export const stJustHandled = () => Date.now() - lastGesture < 320;
+
+let H = null;
+let ready = false;
+let space = false;
+/**
+ * Branche les écouteurs (une fois). h : { kind(ctx, el) → 'paint'|'drag'|'tap'|null, start(ctx, el, pt), move(ctx, el, pt),
+ * end(ctx, el, pt), cancel(ctx, el), tap(ctx, el, pt) } ; pt : point relatif { x, y }.
+ */
+export function installStage(h) {
+  H = h;
+  if (ready) return;
+  ready = true;
+  const ptrs = new Map();
+  let g = null; // { el, id, mode: 'pan'|'paint'|'drag'|'tap'|'pinch', x0, y0, px, py, moved, pinch }
+  const ctx = () => app.ctx();
+  document.addEventListener('keydown', (ev) => { if (ev.key === ' ' && ev.target.closest?.('.ct-pz')) space = true; });
+  document.addEventListener('keyup', (ev) => { if (ev.key === ' ') space = false; });
+  document.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest?.('.ct-pz');
+    if (!el || ev.button === 2) return;
+    if (ev.target.closest('button, a, input, select, textarea, label')) return;
+    ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const id = el.dataset.ct;
+    const p = stState(id);
+    if (ptrs.size === 1) {
+      const kind = H?.kind(ctx(), el) || null;
+      const navOnly = ev.pointerType === 'mouse' && (ev.button === 1 || space);
+      g = { el, id, mode: kind && !navOnly ? kind : 'pan', x0: ev.clientX, y0: ev.clientY, px: p.x, py: p.y, moved: false, pinch: null };
+      if (g.mode === 'paint' || g.mode === 'drag') {
+        try { el.setPointerCapture(ev.pointerId); } catch (e) { /* relâché */ }
+        H.start(ctx(), el, stPoint(el, ev));
+        ev.preventDefault();
+      }
+    } else if (ptrs.size === 2 && g) {
+      if (g.mode === 'paint' || g.mode === 'drag') H.cancel(ctx(), g.el);
+      const [a, b] = Array.from(ptrs.values());
+      g.mode = 'pinch';
+      g.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: p.s };
+    }
+  });
+  document.addEventListener('pointermove', (ev) => {
+    if (!g || !ptrs.has(ev.pointerId)) return;
+    ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const p = stState(g.id);
+    const r = g.el.getBoundingClientRect();
+    if (g.mode === 'pinch' && ptrs.size >= 2) {
+      const [a, b] = Array.from(ptrs.values());
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top;
+      const s2 = Math.min(MAX_S, Math.max(MIN_S, g.pinch.s * (dist / g.pinch.dist)));
+      p.x = cx - (cx - p.x) * (s2 / p.s); p.y = cy - (cy - p.y) * (s2 / p.s); p.s = s2;
+      g.moved = true;
+      apply(g.el, g.id);
+      return;
+    }
+    const dx = ev.clientX - g.x0, dy = ev.clientY - g.y0;
+    if (g.mode === 'paint' || g.mode === 'drag') { g.moved = true; H.move(ctx(), g.el, stPoint(g.el, ev)); return; }
+    if (!g.moved && Math.hypot(dx, dy) < 7) return;
+    if (g.mode === 'tap') g.mode = 'pan';
+    if (!g.moved) { g.moved = true; try { g.el.setPointerCapture(ev.pointerId); } catch (e) { /* relâché */ } }
+    p.x = g.px + dx; p.y = g.py + dy;
+    apply(g.el, g.id);
+  });
+  const end = (ev, cancelled) => {
+    if (!ptrs.has(ev.pointerId)) return;
+    ptrs.delete(ev.pointerId);
+    if (g) {
+      if (g.mode === 'paint' || g.mode === 'drag') { if (cancelled) H.cancel(ctx(), g.el); else H.end(ctx(), g.el, stPoint(g.el, ev)); lastGesture = Date.now(); } else if (g.mode === 'tap' && !g.moved && !cancelled) { H.tap(ctx(), g.el, stPoint(g.el, ev)); lastGesture = Date.now(); } else if (g.moved) lastGesture = Date.now();
+    }
+    if (!ptrs.size) g = null;
+    else if (g) { const [a] = Array.from(ptrs.values()); const p = stState(g.id); g = { ...g, mode: 'pan', x0: a.x, y0: a.y, px: p.x, py: p.y, pinch: null }; }
+  };
+  document.addEventListener('pointerup', (ev) => end(ev, false));
+  document.addEventListener('pointercancel', (ev) => end(ev, true));
+  document.addEventListener('wheel', (ev) => {
+    const el = ev.target.closest?.('.ct-pz');
+    if (!el) return;
+    ev.preventDefault();
+    const r = el.getBoundingClientRect();
+    stZoom(el.dataset.ct, ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top);
+  }, { passive: false });
+  window.addEventListener('resize', () => { for (const id of PZ.keys()) { const el = stEl(id); if (el) apply(el, id); } });
+}

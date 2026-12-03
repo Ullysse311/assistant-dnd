@@ -4,6 +4,7 @@ import { parseJson } from '../db/index.js';
 import { entryReadableSql, sqlParams } from '../lib/perms.js';
 import { list as listChars } from './characters.js';
 import { listComments } from './entries.js';
+import { projectEntryData } from './cartes.js';
 
 const FOLDERS_FR = { note: 'Carnet', npc: 'PNJ', place: 'Lieux', faction: 'Factions', item: 'Objets', quest: 'Quêtes', clue: 'Indices', creature: 'Bestiaire', session: 'Sessions', event: 'Sessions/Fil', rumor: 'Rumeurs', quote: 'Citations', handout: 'Documents', loot: 'Butin', collection: 'Collections', collection_item: 'Collections/Éléments', map: 'Cartes', pin: 'Cartes/Repères', expedition: 'Expéditions', question: 'Questions au MJ', relation: 'Relations', stash: 'Inventaire de groupe', theory: 'Théories', calendar: 'Calendrier', debt: 'Dettes', achievement: 'Succès', encounter: 'Rencontres', reminder: 'Rappels', counter: 'Compteurs' };
 
@@ -23,7 +24,7 @@ export function jsonBackup(ctx, actor, { scope = 'mine' } = {}) {
     user: { id: actor.userId, username: actor.user.username, displayName: actor.user.displayName },
     campaign: camp,
     characters: listChars(ctx, actor, { owner: 'me' }),
-    entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: parseJson(e.data), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
+    entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
     links: ctx.db.prepare(`SELECT l.from_id AS fromId, l.to_id AS toId, l.kind FROM entry_links l JOIN entries a ON a.id = l.from_id JOIN entries b ON b.id = l.to_id WHERE a.campaign_id = ?`).all(actor.campaignId).filter((l) => list.some((e) => e.id === l.fromId) && list.some((e) => e.id === l.toId)),
   };
 }
@@ -67,7 +68,7 @@ export function markdownZip(ctx, actor, { scope = 'mine' } = {}) {
 /** Livre de campagne : sessions publiées (dans l'ordre) + pages communes, prêtes à imprimer côté client. */
 export function book(ctx, actor) {
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
-  const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: parseJson(e.data), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id }));
+  const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id }));
   const base = `FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND e.visibility = 'group' AND ${entryReadableSql('e')}`;
   const sessions = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type = 'session' ORDER BY COALESCE(json_extract(e.data,'$.date'), e.created_at)`);
   const feed = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.session_id IS NOT NULL AND e.type <> 'session' ORDER BY e.created_at`);

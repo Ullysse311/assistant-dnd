@@ -6,6 +6,7 @@ import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEnt
 import { str, oneOf, obj, int } from '../lib/validate.js';
 import { logActivity } from './activity.js';
 import { notifyUser, notifyMembers } from './notifications.js';
+import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
@@ -137,7 +138,7 @@ function protectedSplit(text) {
 export function present(ctx, actor, row, { full = true } = {}) {
   const out = {
     id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name ?? userName(ctx, row.owner_id),
-    type: row.type, title: row.title, data: parseJson(row.data), visibility: row.visibility, collab: !!row.collab,
+    type: row.type, title: row.title, data: projectEntryData(actor, row, parseJson(row.data)), visibility: row.visibility, collab: !!row.collab,
     parentId: row.parent_id, sessionId: row.session_id, characterId: row.character_id, pinned: !!row.pinned,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, revealedAt: row.revealed_at, deletedAt: row.deleted_at,
     canWrite: canWriteEntry(actor, row), mine: row.owner_id === actor.userId,
@@ -278,6 +279,7 @@ export function create(ctx, actor, input) {
   assertCanCreate(actor);
   const v = normalizeInput(ctx, actor, input, { creating: true });
   guardCreate(actor, v.type, v.data || {});
+  if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
   const t = now();
   const id = newId();
   const visibility = v.visibility || 'private';
@@ -296,6 +298,7 @@ export function create(ctx, actor, input) {
     logActivity(ctx, actor, 'created', { entryId: id });
   })();
   const row = rowById(ctx, id);
+  afterMapWrite(ctx, actor, row, parseJson(row.data));
   notify(ctx, row, 'created');
   if (actor.isGm && visibility === 'group' && input.announce) notifyMembers(ctx, actor.campaignId, 'revealed', { entryId: id, title: row.title, type: row.type }, { except: [actor.userId] });
   notifyMentions(ctx, actor, row, '');
@@ -312,6 +315,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
+  if (v.data !== undefined) v.data = guardMapWrite(actor, row, parseJson(row.data), v.data);
   if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
@@ -329,6 +333,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     logActivity(ctx, actor, verb, { entryId: id });
   })();
   const after = rowById(ctx, id);
+  if (v.data !== undefined) afterMapWrite(ctx, actor, after, parseJson(after.data), { announce: !!input.announce && row.visibility === 'group' });
   notify(ctx, after, 'updated', row);
   // révélation du MJ : tout le monde est prévenu
   if (actor.isGm && row.visibility !== 'group' && after.visibility === 'group') {
@@ -429,7 +434,7 @@ export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) 
   const d = parseJson(row.data);
   const vis = visibility === 'group' ? 'group' : visibility === 'gm' ? 'gm' : 'private';
   const setAsset = (aid, v) => aid && ctx.db.prepare('UPDATE assets SET visibility = ? WHERE id = ? AND campaign_id = ? AND owner_id = ?').run(v, String(aid), actor.campaignId, actor.userId);
-  if (['handout', 'map'].includes(row.type)) setAsset(d.assetId || d.image, vis);
+  if (['handout', 'map'].includes(row.type)) setAsset(row.type === 'map' ? mapPublicAsset(d) : d.assetId || d.image, vis);
   if (d.portrait && visibility === 'group') setAsset(d.portrait, 'group');
   return out;
 }
@@ -536,7 +541,7 @@ export function revisions(ctx, actor, id) {
   // une ancienne version n'est montrée qu'à qui pouvait la lire à l'époque (visibilité et lecteurs d'alors)
   return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.acl, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
     .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id))
-    .map(({ acl: _acl, ...r }) => ({ ...r, data: parseJson(r.data) }));
+    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, parseJson(r.data)) }));
 }
 
 // ---- commentaires et votes ----
