@@ -184,7 +184,16 @@ export default {
       </section>`;
   },
   actions: {
-    'ou-wel-next': (el, ctx) => goStep(ctx, (ctx.ui.step || 0) + 1),
+    'ou-wel-next': async (el, ctx) => {
+      // étape 1 : un nom de personnage tapé mais pas encore créé l'est en passant (rien ne se perd avec « Suivant »)
+      const f = document.querySelector('form[data-form="ou-wel-char"]');
+      const name = String(f?.querySelector('[name="name"]')?.value || '').trim();
+      if (f && name && !ctx.ui.charBusy) {
+        const v = Object.fromEntries(new FormData(f).entries());
+        await createChar(ctx, f, v);
+      }
+      goStep(ctx, (ctx.ui.step || 0) + 1);
+    },
     'ou-wel-prev': (el, ctx) => goStep(ctx, (ctx.ui.step || 0) - 1),
     'ou-wel-go': (el, ctx) => goStep(ctx, Number(el.dataset.i) || 0),
     'ou-wel-skip': (el, ctx) => finish(ctx),
@@ -218,16 +227,22 @@ export default {
     async 'ou-wel-char'(form, ctx, v) {
       const name = String(v.name || '').trim();
       if (!name) { form.querySelector('[name="name"]')?.focus(); ctx.toast(ctx.t('ui.required', { label: ctx.t('outils.wel.char.name') }), { type: 'warn' }); return; }
-      const level = Math.min(20, Math.max(1, parseInt(v.level, 10) || 1));
-      ctx.set({ charBusy: true });
-      try {
-        const c = await ctx.api.post(ctx.path('/characters'), { name, options: { class: v.cls, species: v.species, level }, shareGroup: 'status', shareGm: 'full' }, { queue: false });
-        ctx.store.invalidate(ctx.path('/characters'));
-        ctx.setCampaignPrefs({ activeCharacter: c.id });
-        form.reset();
-        ctx.toast(ctx.t('outils.wel.char.created', { name: c.name }), { type: 'ok' });
-        ctx.play('ok');
-      } finally { ctx.set({ charBusy: false }); }
+      await createChar(ctx, form, v);
     },
   },
 };
+
+/** Crée le personnage de l'étape 1 (bouton « Créer » ou « Suivant » avec un nom tapé). */
+async function createChar(ctx, form, v) {
+  const name = String(v.name || '').trim();
+  const level = Math.min(20, Math.max(1, parseInt(v.level, 10) || 1));
+  ctx.set({ charBusy: true });
+  try {
+    const c = await ctx.api.post(ctx.path('/characters'), { name, options: { class: v.cls, species: v.species, level }, shareGroup: 'status', shareGm: 'full' }, { queue: false });
+    ctx.store.invalidate(ctx.path('/characters'));
+    ctx.setCampaignPrefs({ activeCharacter: c.id });
+    form.reset();
+    ctx.toast(ctx.t('outils.wel.char.created', { name: c.name }), { type: 'ok' });
+    ctx.play('ok');
+  } finally { ctx.set({ charBusy: false }); }
+}

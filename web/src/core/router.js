@@ -50,7 +50,27 @@ export const back = () => history.back();
 export const onRoute = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 function emit() { for (const fn of listeners) fn(current); }
 
+/**
+ * Garde de sortie : un écran avec une saisie non enregistrée (éditeur du wiki…) peut retenir un changement
+ * d'adresse (bouton retour, lien). guard() rend vrai si l'on peut partir ; sinon confirm() (asynchrone) décide.
+ */
+let leaveGuard = null;
+export function setLeaveGuard(guard, confirmLeave) { leaveGuard = guard ? { guard, confirmLeave } : null; }
+
 window.addEventListener('hashchange', () => {
+  if (leaveGuard && location.hash.startsWith('#/') && location.hash !== current.hash) {
+    let ok = true;
+    try { ok = leaveGuard.guard(parse(location.hash)) !== false; } catch (e) { ok = true; }
+    if (!ok) {
+      const target = location.hash;
+      const { confirmLeave } = leaveGuard;
+      // on reste (l'adresse revient à l'écran en cours, sans événement hashchange), puis on demande
+      history.pushState(history.state, '', current.hash);
+      Promise.resolve(confirmLeave()).then((leave) => { if (leave) { leaveGuard = null; location.hash = target; } }).catch(() => {});
+      return;
+    }
+    leaveGuard = null;
+  }
   // ancre de la page (« Aller au contenu » → #view) : ce n'est pas une route ; on rétablit l'adresse et on y va
   const h = location.hash;
   if (h && h !== '#' && !h.startsWith('#/')) {

@@ -518,6 +518,10 @@ export default {
     const id = ctx.route.id;
     ctx.ui.goto = id; ctx.ui.gotoUntil = Date.now() + 1500; ctx.ui.sec = id;
     setTimeout(() => scrollToSection(id), 60);
+    // « Créer une campagne » (écran des campagnes) : droit au champ du nom
+    if (id === 'admin' && ctx.route.params?.get('new') === 'campaign') {
+      setTimeout(() => { const f = document.getElementById('f-admCampName'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } ctx.ui.goto = null; }, 400);
+    }
   },
   binds: {
     /** Brouillon du calendrier tenu à jour à chaque frappe (un nouveau rendu ne perd rien). */

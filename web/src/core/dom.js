@@ -154,8 +154,9 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
     close(v, { fromBack = false } = {}) {
       if (closed) return; closed = true;
       const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
-      // fermée autrement que par « retour » : on retire son entrée d'historique (si on y est encore)
-      if (!fromBack && history.state?.gdgSheet === historyId) { ignorePops++; history.back(); }
+      // fermée autrement que par « retour » : on retire son entrée d'historique, si l'on y est encore au tour suivant
+      // (une action qui ferme la feuille puis change d'écran a déjà remplacé cette entrée : on ne recule pas)
+      if (!fromBack) setTimeout(() => { if (history.state?.gdgSheet === historyId) { ignorePops++; history.back(); } }, 0);
       d.classList.add('out');
       setTimeout(() => { try { d.close(); } catch (e) { /* déjà fermée */ } d.remove(); }, 160);
       if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });

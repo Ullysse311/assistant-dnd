@@ -36,15 +36,16 @@ def t_sante(b):
     p.locator('[data-key="ad-health"]').screenshot(path=shot_path('sante-pc'))
     # écran des campagnes : l'administrateur a « Créer une campagne », qui mène au formulaire
     go(p, '#/campaigns'); settle(p, 500)
-    p.click('a[href="#/settings/admin"]'); settle(p, 900)
+    p.click('a[href^="#/settings/admin"]'); settle(p, 900)
     p.wait_for_selector('#f-admCampName', timeout=8000)
+    p.wait_for_function("document.activeElement && document.activeElement.id === 'f-admCampName'", timeout=5000)
     # un joueur n'a pas la section Administration
     ctx2, p2 = new_page(b, w=390, h=844, real=True)
     login(p2, 'remy')
     go(p2, f'#/c/{cid}/settings'); settle(p2, 600)
     assert p2.locator('[data-key="ad-health"]').count() == 0
     go(p2, '#/campaigns'); settle(p2, 500)
-    assert p2.locator('a[href="#/settings/admin"]').count() == 0, 'pas de création de campagne pour un joueur'
+    assert p2.locator('a[href^="#/settings/admin"]').count() == 0, 'pas de création de campagne pour un joueur'
     ctx2.close()
     # anglais natif, téléphone
     ctx3, p3 = new_page(b, w=390, h=844, real=True, lang='en')
@@ -127,4 +128,27 @@ def t_back_closes_sheet(b):
     p.click('dialog.sheet[open] [data-close] >> nth=0'); settle(p, 500)
     p.go_back(); settle(p, 600)
     assert p.evaluate('location.hash').endswith('/wiki'), p.evaluate('location.hash')
+    ctx.close()
+
+
+@test('wiki : bouton retour pendant une modification non enregistrée → confirmation ; « Annuler » garde le texte', real=True)
+def t_wiki_leave_guard(b):
+    ctx, p = new_page(b, w=1366, h=900, real=True)
+    login(p, 'julien')
+    cid = p.evaluate("location.hash.split('/')[2]")
+    go(p, f'#/c/{cid}/wiki'); settle(p, 700)
+    p.click('.view-wiki a[href*="/wiki/"] >> nth=0'); settle(p, 900)
+    page_hash = p.evaluate('location.hash')
+    p.click('[data-a="wk-edit"]'); settle(p, 500)
+    p.fill('#wk-body', 'modif non enregistrée')
+    p.go_back(); settle(p, 600)
+    p.wait_for_selector('dialog.sheet[open] [data-ok]', timeout=6000)
+    p.click('dialog.sheet[open] .sheet-f [data-close]'); settle(p, 500)
+    assert p.evaluate('location.hash') == page_hash, p.evaluate('location.hash')
+    assert p.input_value('#wk-body') == 'modif non enregistrée'
+    # on confirme : on part, sans enregistrer
+    p.go_back(); settle(p, 600)
+    p.wait_for_selector('dialog.sheet[open] [data-ok]', timeout=6000)
+    p.click('dialog.sheet[open] [data-ok]'); settle(p, 800)
+    assert p.evaluate('location.hash') != page_hash
     ctx.close()

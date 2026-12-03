@@ -7,6 +7,7 @@
 import { fieldHtml, copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
+import { setLeaveGuard } from '../core/router.js';
 import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES } from './_wikilib.js';
 import * as W from './_wiki.js';
 import { mdEntry, rememberTitles } from './_shared.js';
@@ -502,6 +503,18 @@ const actions = {
     ctx.set({ edit: { id: e.id, base: pickBase(e), preview: false } });
     app.renderNow();
     document.getElementById('wk-body')?.focus();
+    // quitter l'écran (bouton retour, lien) avec une modification non enregistrée : on demande d'abord
+    const base = ctx.ui.edit.base;
+    const dirty = () => {
+      const body = document.getElementById('wk-body')?.value ?? ctx.ui.edit?.draft;
+      const title = document.getElementById('f-title')?.value;
+      return !!ctx.ui.edit && ((body != null && body !== base.body) || (title != null && title !== base.title));
+    };
+    setLeaveGuard(() => !dirty(), async () => {
+      const leave = await ctx.confirm(ctx.t('wiki.edit.discardQ'), { danger: true, ok: ctx.t('wiki.edit.discard') });
+      if (leave) ctx.ui.edit = null;
+      return leave;
+    });
   },
   'wk-cancel': async (el, ctx) => {
     const ed = ctx.ui.edit; if (!ed) return;
@@ -511,6 +524,7 @@ const actions = {
       if (!(await ctx.confirm(ctx.t('wiki.edit.discardQ'), { danger: true, ok: ctx.t('wiki.edit.discard') }))) return;
     }
     ctx.ui.editError = '';
+    setLeaveGuard(null);
     ctx.set({ edit: null });
   },
   'wk-preview': (el, ctx) => {
@@ -603,6 +617,7 @@ const forms = {
       document.getElementById('wk-body')?.focus();
       return;
     }
+    setLeaveGuard(null);
     if (res.took) { ctx.set({ edit: null }); ctx.toast(ctx.t('wiki.conflict.tookTheirs')); return; }
     ctx.set({ edit: null });
     ctx.toast(ctx.t('wiki.saved'), { type: 'ok' });
