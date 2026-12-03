@@ -183,7 +183,7 @@ def t_settings_fr(b):
     p.wait_for_selector('.toast >> text=Copié')
     assert p.locator('.ou-empty-apps').count() == 1, 'aucune application reliée'
     cmd = p.inner_text('#ou-cmd')
-    assert cmd == f'claude mcp add --transport http grimoire {url}', cmd
+    assert cmd == f'claude mcp add --transport http --scope user grimoire {url}', cmd
     assert 'Owner' in p.inner_text('[data-key="cn-team"]')
     shot(p, 'outils_settings_connector_390')
     # clé Anthropic : enregistrée puis seulement « …1234 »
