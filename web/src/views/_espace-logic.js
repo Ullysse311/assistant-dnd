@@ -217,7 +217,8 @@ export function critExpr(expr) {
 export function d20Mods(sheet, kind) {
   const ids = new Set((Array.isArray(sheet?.conditions) ? sheet.conditions : []).map((c) => c && c.id));
   const why = [];
-  let adv = false, dis = false;
+  const adv = false;
+  let dis = false;
   if (kind === 'attack') {
     for (const x of ['poisoned', 'prone', 'restrained', 'blinded']) if (ids.has(x)) { dis = true; why.push(x); }
   } else if (kind === 'check' && ids.has('poisoned')) { dis = true; why.push('poisoned'); }
