@@ -419,6 +419,23 @@ test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outi
     if (RULES) {
       const d = await run('roll_dice', { expr: '1d20+2', label: 'Stealth' });
       assert.match(textOf(d), /\(private\)/);
+      // soirée en anglais : jet calculé, action de fiche, combat, fil de séance, prompt de fin de séance
+      assert.match(textOf(await run('roll_dice', { character_id: ch.id, check: 'save', check_id: 'dex' })), /Dexterity saving throw/);
+      assert.match(textOf(await run('roll_dice', { character_id: ch.id, check: 'skill', check_id: 'sleight' })), /Sleight of Hand/);
+      await run('list_character_actions');
+      await run('character_action', { character_id: ch.id, action: 'condition', args: { name: 'prone' } });
+      await run('character_action', { character_id: ch.id, action: 'heal', args: { amount: 1, kind: 'magic' } });
+      assert.match(textOf(await run('character_action', { character_id: ch.id, action: 'damage', args: {} }, true)), /Missing value/);
+      assert.match(textOf(await run('get_combat')), /No combat/);
+      const cb = (await gm.post(`/api/campaigns/${camp.id}/combats`, { name: 'Bridge', combatants: [{ name: 'Wolf', init: 14, kind: 'npc' }] })).body;
+      assert.equal((await alice.post(`/api/campaigns/${camp.id}/combats/${cb.id}/ops`, { action: 'join', args: { characterId: ch.id, init: 17 } })).status, 200);
+      assert.match(textOf(await run('get_combat')), /Pip/);
+      assert.match(textOf(await run('post_session_event', { text: 'We found a map' }, true)), /No session in progress/);
+      await gm.post(`/api/campaigns/${camp.id}/sessions`, { title: 'Session 1' });
+      assert.match(textOf(await run('post_session_event', { text: 'We found a map', kind: 'clue' })), /Added to the session feed \(group\)/);
+      await run('session_recap_context', {});
+      const pe = await A.getPrompt({ name: 'end_of_session', arguments: {} });
+      outputs.push(['prompt end_of_session', pe.messages[0].content.text]);
     }
     // erreurs : celles des services sont traduites, celles du connecteur rédigées en anglais
     assert.match(textOf(await run('get_entry', { id: lair.id }, true)), /^Error \(not_found\): Item not found\.$/);
