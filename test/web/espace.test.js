@@ -102,9 +102,9 @@ test('d20Mods : Chance halfeline et états de la fiche (SRD 5.2.1)', async () =>
   const prone = { ...tobin, conditions: [{ id: 'prone' }] };
   assert.equal(d20Mods(prone, 'attack').dis, true);
   assert.equal(d20Mods(prone, 'check').dis, false);
-  const inv = { ...tobin, conditions: [{ id: 'invisible' }, { id: 'poisoned' }] };
-  const m = d20Mods(inv, 'attack');
-  assert.ok(m.adv && m.dis, 'les deux : rollDice les annule');
+  // Invisible : l'avantage dépend de la cible (SRD 5.2.1 : pas si elle peut te voir) → laissé au joueur
+  const inv = { ...tobin, conditions: [{ id: 'invisible' }] };
+  assert.equal(d20Mods(inv, 'attack').adv, false);
   const human = R.newSheet({ name: 'Joe', species: 'human', classes: [{ id: 'sorcerer', level: 1 }] });
   assert.equal(d20Mods(human, 'death').luck, false);
 });

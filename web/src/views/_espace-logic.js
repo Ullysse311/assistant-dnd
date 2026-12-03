@@ -210,8 +210,9 @@ export function critExpr(expr) {
 
 /**
  * Effets de la fiche sur un d20 (SRD 5.2.1) : Chance halfeline (Luck, tout D20 Test) et avantage / désavantage des états
- * qui s'appliquent toujours (Poisoned : attaques et tests ; Prone, Restrained, Blinded : attaques ; Invisible : avantage
- * en attaque). kind : attack | check | save | death | d20. Frightened dépend de la source : laissé au joueur.
+ * qui s'appliquent toujours, sans condition (Poisoned : attaques et tests ; Prone, Restrained, Blinded : attaques).
+ * kind : attack | check | save | death | d20. Ce qui dépend de la situation reste au joueur (choix Avantage / Désavantage) :
+ * Invisible (pas d'avantage si la cible peut te voir), Frightened (si la source est en vue).
  */
 export function d20Mods(sheet, kind) {
   const ids = new Set((Array.isArray(sheet?.conditions) ? sheet.conditions : []).map((c) => c && c.id));
@@ -219,7 +220,6 @@ export function d20Mods(sheet, kind) {
   let adv = false, dis = false;
   if (kind === 'attack') {
     for (const x of ['poisoned', 'prone', 'restrained', 'blinded']) if (ids.has(x)) { dis = true; why.push(x); }
-    if (ids.has('invisible')) { adv = true; why.push('invisible'); }
   } else if (kind === 'check' && ids.has('poisoned')) { dis = true; why.push('poisoned'); }
   let luck = false;
   try { luck = !!(sheet && derive(sheet).luck); } catch (e) { luck = false; }

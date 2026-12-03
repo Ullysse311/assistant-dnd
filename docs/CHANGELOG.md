@@ -1,5 +1,8 @@
 # Journal des versions
 
+## Non publié
+- Règles : l'avantage d'Invisible n'est plus ajouté tout seul aux attaques (le SRD 5.2.1 l'annule si la cible peut te voir) ; il reste au choix « Avantage » de la fiche. Seuls les effets d'états sans condition sont automatiques.
+
 ## 1.3.3 (3 décembre 2026, petit matin) — avantage depuis la fiche
 - Fiche : un choix « Normal / Avantage / Désavantage » pour le prochain jet de d20 (par exemple le nain contre Empoisonné, ou un avantage accordé par le MJ) ; il revient à « Normal » après le jet. Les états de la fiche restent comptés automatiquement.
 - Guides joueur FR/EN : la ligne correspondante.
@@ -12,7 +15,7 @@
 
 ## 1.3.1 (3 décembre 2026, petit matin) — le MJ, Tobin et l'anglais
 Trois nouvelles QA exploratoires indépendantes (le MJ mène une séance avec un compte anglais ; Julien importe Tobin, passe au niveau 5 et joue un combat sur téléphone ; une joueuse anglophone crée une druide naine et joue sur téléphone) et une relecture complète de l'anglais.
-- **Tobin et les jets** : la Chance halfeline s'applique à toutes les attaques et aux sauvegardes contre la mort (plus seulement à l'initiative) ; Empoisonné donne le désavantage aux attaques et aux tests, À terre, Entravé et Aveuglé aux attaques, Invisible l'avantage (aussi pour Claude) ; l'historique de la fiche permet d'annuler la dernière modification même après un rechargement (montée de niveau comprise).
+- **Tobin et les jets** : la Chance halfeline s'applique à toutes les attaques et aux sauvegardes contre la mort (plus seulement à l'initiative) ; Empoisonné donne le désavantage aux attaques et aux tests, À terre, Entravé et Aveuglé aux attaques (Empoisonné aussi pour Claude) ; l'historique de la fiche permet d'annuler la dernière modification même après un rechargement (montée de niveau comprise).
 - **Niveau 5 vérifié** contre la table du Roublard du SRD 5.2.1 : maîtrise +3, Sneak Attack 3d6, Cunning Strike et Uncanny Dodge, 43 PV, initiative +7 avec Alert.
 - **MJ** : une fiche du wiki ou une quête créée par le MJ part « Au MJ » par défaut (plus de divulgâchage) ; les fiches privées ou « MJ » apparaissent dans le wiki, marquées ; une seule créature peut être cachée au lancement d'une rencontre ; les joueurs ne voient plus « en sang » sur un monstre (seulement « Vaincu ») ; les états d'un monstre en groupe sont affichés ; le résumé publié n'a plus de puce vide.
 - **Lanceurs de sorts et espèces** : dégâts typés (« -10 poison ») et résistance du nain aux dégâts de poison ; Wild Shape utilisable d'un toucher au combat, avec ses PV temporaires (niveau de Druide) ; sous-classe hors SRD possible à la création et à la montée de niveau (ex. Circle of the Shepherd) ; résultat d'un jet affiché en toast quand la zone de jet est hors de l'écran ; rappels utiles (avantage du nain contre Empoisonné, résistance) montrés dans le toast ; « wildshape », « focus 2 » compris par la barre de commande.
