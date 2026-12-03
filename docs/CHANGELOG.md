@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.3.2 (3 décembre 2026, petit matin) — finitions
+- Ressources de classe nommées « anglais (français) » en français, comme le reste de l'appli : « Wild Shape (Forme sauvage) −1 », « Second Wind (Second souffle) +1 ».
+- Assistant de personnage : à la fin, un rappel des compétences de classe à cocher et du don à choisir dès le niveau 4 (l'assistant ne les choisit pas).
+- **Qualité** : 164 tests serveur, 134 tests de règles, 64 tests d'interface, 83 scénarios de navigateur.
+
 ## 1.3.1 (3 décembre 2026, petit matin) — le MJ, Tobin et l'anglais
 Trois nouvelles QA exploratoires indépendantes (le MJ mène une séance avec un compte anglais ; Julien importe Tobin, passe au niveau 5 et joue un combat sur téléphone ; une joueuse anglophone crée une druide naine et joue sur téléphone) et une relecture complète de l'anglais.
 - **Tobin et les jets** : la Chance halfeline s'applique à toutes les attaques et aux sauvegardes contre la mort (plus seulement à l'initiative) ; Empoisonné donne le désavantage aux attaques et aux tests, À terre, Entravé et Aveuglé aux attaques, Invisible l'avantage (aussi pour Claude) ; l'historique de la fiche permet d'annuler la dernière modification même après un rechargement (montée de niveau comprise).
