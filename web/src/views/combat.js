@@ -205,7 +205,7 @@ function meCard(ctx, combat) {
         <button type="button" class="chip tb-more" data-a="cb-conds-all" data-char="${cid}">${icon('plus')}<span>${th('table.me.allConds')}</span></button></div>
       <div class="row between tb-exh"><span><b>${ctx.term('Exhaustion', 'Épuisement', { bold: false })}</b> <span class="num">${exh}/6</span></span><span class="row nowrap"><button type="button" class="iconbtn bordered" data-a="cb-exh" data-d="-1" data-char="${cid}"${exh > 0 ? '' : ' disabled'} aria-label="${th('table.me.exhLess')}">${icon('minus')}</button><button type="button" class="iconbtn bordered" data-a="cb-exh" data-d="1" data-char="${cid}"${exh < 6 ? '' : ' disabled'} aria-label="${th('table.me.exhMore')}">${icon('plus')}</button></span></div>
       <div class="chips tb-toggles"><button type="button" class="chip${char.sheet.inspiration ? ' on' : ''}" aria-pressed="${!!char.sheet.inspiration}" data-a="cb-insp" data-char="${cid}">${icon('star')}<span>${ctx.term('Heroic Inspiration', 'Inspiration héroïque')}</span></button>
-        ${d.concentration ? `<button type="button" class="chip on" aria-pressed="true" data-a="cb-conc-off" data-char="${cid}" aria-label="${th('table.me.concEnd', { spell: d.concentration.spell })}">${icon('focus')}<span>${esc(ctx.termText('Concentration', 'Concentration'))} : ${esc(d.concentration.spell)}</span>${icon('x')}</button>` : ''}</div></div>`;
+        ${d.concentration ? `<button type="button" class="chip on" aria-pressed="true" data-a="cb-conc-off" data-char="${cid}" aria-label="${th('table.me.concEnd', { spell: d.concentration.spell })}">${icon('focus')}<span>${esc(ctx.termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${esc(d.concentration.spell)}</span>${icon('x')}</button>` : ''}</div></div>`;
   // attaques en un toucher : jet pour toucher, puis dégâts (Sneak Attack proposée au roublard, critique doublé)
   const sa = sneakDice(d);
   const sneakOn = !!ctx.ui.sneak;
@@ -221,7 +221,12 @@ function meCard(ctx, combat) {
   const q = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 });
   const feats = q.data ? bonusActionFeatures(q.data, d.classes) : [];
   const bonus = feats.length ? `<div class="tb-sec" data-key="tb-bonus"><h3 class="so-h3">${icon('bolt')}${ctx.term('Bonus Action', 'Action bonus')}</h3>
-      <div class="chips tb-ba">${feats.map((f) => `<button type="button" class="chip tb-bachip" data-a="cb-ba" data-cls="${esc(f.cls)}" data-n="${esc(f.n)}">${ctx.term(f.n, f.fr)}</button>`).join('')}</div>
+      <div class="chips tb-ba">${feats.map((f) => {
+        // aptitude à utilisations (Wild Shape…) : le compteur et un bouton qui en dépense une, à côté de la règle
+        const r = (d.resources || []).find((x) => x.en === f.n);
+        const use = r ? `<button type="button" class="chip tb-bause" data-a="cb-res-use" data-char="${cid}" data-id="${esc(r.id)}"${r.max - r.used <= 0 ? ' disabled' : ''} aria-label="${th('table.me.useRes', { name: ctx.termText(r.en, r.fr), n: r.max - r.used, max: r.max })}">${icon('check')}<span>${th('table.me.useShort')} · ${r.max - r.used}/${r.max}</span></button>` : '';
+        return `<button type="button" class="chip tb-bachip" data-a="cb-ba" data-cls="${esc(f.cls)}" data-n="${esc(f.n)}">${ctx.term(f.n, f.fr)}</button>${use}`;
+      }).join('')}</div>
       ${feats.some((f) => f.n === 'Cunning Action') ? `<p class="hint tb-cunning">${th('table.me.cunningHint')} ${ctx.term('Dash', 'Foncer')}, ${ctx.term('Disengage', 'Se désengager')}, ${ctx.term('Hide', 'Se cacher')}</p>` : ''}</div>` : '';
   return `<section class="card tb-me${isTurn ? ' tb-myturn' : ''}" data-key="tb-me" aria-labelledby="tb-me-h">
     <div class="card-h"><h2 id="tb-me-h">${icon('user')}<span>${esc(char.name)}</span></h2><span class="pill${isTurn ? ' brand' : ' line'}">${th(isTurn ? 'table.me.yourTurn' : 'table.me.title')}</span></div>
@@ -534,6 +539,7 @@ export default {
       ctx.ui.critNext = false;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: null, ...(sneak ? { sneak: false } : {}) });
     },
+    'cb-res-use': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'useResource', { id: el.dataset.id }) : null; },
     'cb-ba': (el, ctx) => {
       const data = ctx.store.get(SRD_KEY);
       const f = (data?.classes || []).find((x) => x.id === el.dataset.cls)?.f?.find((x) => x.n === el.dataset.n);

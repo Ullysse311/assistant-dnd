@@ -243,7 +243,7 @@ test('ACTIONS en anglais : libellés et arguments exposés au connecteur sans fr
     for (const txt of [R.actionLabel(a.name, 'en'), R.actionArgs(a.name, 'en'), a.args, a.en]) assert.ok(isEnglish(txt) && !/\b(ou|niveau|nombre|et)\b/i.test(txt), `${a.name} → « ${txt} »`);
     assert.equal(R.actionArgs(a.name, 'en'), R.actionArgs(a.name, 'fr'), 'arguments neutres');
   }
-  assert.equal(R.actionArgs('damage'), 'amount, crit?, reason?, resist?, vuln?');
+  assert.equal(R.actionArgs('damage'), 'amount, type?, crit?, reason?, resist?, vuln?');
   assert.equal(R.actionArgs('nope'), '');
 });
 
@@ -290,4 +290,17 @@ test('dés et monnaie en anglais : note de Luck, bourse en gp/sp, conversion en 
   assert.equal(R.moneyStr({}, 'en'), '0 gp'); assert.equal(R.cpStr(123, 'en'), '1 gp 2 sp 3 cp');
   assert.throws(() => R.pay({ gp: 1 }, 500, 'en'), /Not enough money: you need 5 gp, the purse holds 1 gp\./);
   assert.equal(R.newSheet({}, { lang: 'en' }).name, 'Unnamed'); assert.equal(R.newSheet({}).name, 'Sans nom');
+});
+
+test('dégâts typés : la résistance du nain au poison (SRD 5.2.1) ; Wild Shape donne des PV temporaires', () => {
+  const saz = R.newSheet({ name: 'Saz', species: 'dwarf', classes: [{ id: 'druid', level: 4 }] });
+  const hp = saz.hp.current;
+  const r = R.apply(saz, 'damage', { amount: 10, reason: 'poison' });
+  assert.equal(r.sheet.hp.current, hp - 5);
+  assert.ok(r.msgs.some((m) => m.code === 'species-resistance'));
+  assert.equal(R.apply(saz, 'damage', { amount: 10, type: 'piercing' }).sheet.hp.current, hp - 10);
+  assert.equal(R.apply(saz, 'damage', { amount: 10, type: 'Poison' }, { lang: 'en' }).sheet.hp.current, hp - 5);
+  const ws = R.apply(saz, 'useResource', { id: 'wild-shape' });
+  assert.equal(ws.sheet.hp.temp, 4);
+  assert.deepEqual(R.parseCommand('wildshape'), { c: 'useResource', args: { id: 'wild-shape', n: 1 } });
 });

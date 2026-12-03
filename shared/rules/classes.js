@@ -177,7 +177,8 @@ export const CLASS_IDS = Object.freeze(Object.keys(CLASSES));
 export const SPECIES = {
   dragonborn: { id: 'dragonborn', en: 'Dragonborn', fr: 'Drakéide', size: 'Medium', speed: 30,
     resources: [R('breath-weapon', 'Breath Weapon', 'Souffle', 'pb', 'long', { from: 1 }), R('draconic-flight', 'Draconic Flight', 'Vol draconique', 1, 'long', { from: 5 })] },
-  dwarf: { id: 'dwarf', en: 'Dwarf', fr: 'Nain', size: 'Medium', speed: 30, hpPerLevel: 1, resist: ['poisoned'],
+  // resist : avantage aux sauvegardes contre ces états ; damageResist : résistance à ces types de dégâts (SRD 5.2.1)
+  dwarf: { id: 'dwarf', en: 'Dwarf', fr: 'Nain', size: 'Medium', speed: 30, hpPerLevel: 1, resist: ['poisoned'], damageResist: ['poison'],
     resources: [R('stonecunning', 'Stonecunning', 'Connaissance de la pierre', 'pb', 'long', { from: 1 })] },
   elf: { id: 'elf', en: 'Elf', fr: 'Elfe', size: 'Medium', speed: 30, resist: ['charmed'] },
   gnome: { id: 'gnome', en: 'Gnome', fr: 'Gnome', size: 'Small', speed: 30 },
@@ -314,7 +315,11 @@ export const ALL_RESOURCES = Object.freeze([
 export function findResourceDefs(q) {
   const n = norm(q).replace(/-/g, ' ');
   if (!n) return [];
-  return ALL_RESOURCES.filter((d) => [d.id.replace(/-/g, ' '), norm(d.en), norm(d.fr), ...(d.alias || [])].includes(n));
+  const exact = ALL_RESOURCES.filter((d) => [d.id.replace(/-/g, ' '), norm(d.en), norm(d.fr), ...(d.alias || [])].includes(n));
+  if (exact.length) return exact;
+  // « wildshape », « secondwind » : mêmes mots sans espaces
+  const flat = n.replace(/\s+/g, '');
+  return flat.length >= 5 ? ALL_RESOURCES.filter((d) => [d.id, d.en, d.fr].some((x) => norm(x).replace(/[\s-]+/g, '') === flat)) : [];
 }
 
 /** Valeurs chiffrées d'une classe à un niveau (Attaque sournoise, dégâts de Rage, dé d'arts martiaux…). */

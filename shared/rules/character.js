@@ -11,7 +11,7 @@ import {
   getClass, getSpecies, subclassId, profBonus, spellSlots, spellAbility, casterType,
   characterResources, classStats, fixedHp, findResourceDefs,
 } from './classes.js';
-import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
+import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -464,9 +464,18 @@ H.damage = (s, a, ctx) => {
   let n = num(ctx, a.amount ?? a.n, 'nombre de dégâts', 'damage amount');
   if (n <= 0) fail(t('Les dégâts doivent être positifs.', 'Damage must be positive.'), 'damage-positive');
   if (isDead(s)) fail(t(`${s.name} est mort : impossible de subir des dégâts.`, `${s.name} is dead and can't take damage.`), 'dead');
-  if (a.resist) n = Math.floor(n / 2);
+  const msgs = [];
+  // type de dégâts (type, ou une raison qui en est un : « -10 poison ») → résistance de l'espèce (Dwarven Resilience)
+  const dtype = findDamageType(String(a.type ?? '').trim()) || findDamageType(String(a.reason ?? '').trim());
+  const sp = getSpecies(s.species);
+  let resist = !!a.resist;
+  if (!resist && dtype && sp?.damageResist?.includes(dtype.id)) {
+    resist = true;
+    msgs.push(M('info', t(`Résistance (${sp.fr}) aux dégâts de ${dtype.fr.toLowerCase()} : dégâts divisés par deux.`, `${sp.en} Resistance to ${dtype.en} damage: damage halved.`), 'species-resistance', { type: dtype.id }));
+  }
+  if (resist) n = Math.floor(n / 2);
   if (a.vuln) n *= 2;
-  const hp = s.hp, msgs = [];
+  const hp = s.hp;
   const before = hp.current, tempBefore = hp.temp;
   const abs = Math.min(hp.temp, n);
   hp.temp -= abs;
@@ -890,7 +899,13 @@ H.useResource = (s, a, ctx) => {
   r.used += n;
   combatLog(s, `${name} −${n}`);
   const msgs = r.used >= r.max ? [M('warn', t(`Plus de ${name} : récupération au ${recLabel(r.recover)}.`, `No ${name} left: regained on ${recLabel(r.recover, 'en')}.`), 'resource-depleted', { id })] : [];
-  return { q: `${name} −${n}`, d: `${r.max - r.used}/${r.max}`, msgs };
+  let extra = '';
+  // Wild Shape (SRD 5.2.1) : en prenant une forme, PV temporaires égaux au niveau de Druide (on garde le plus haut)
+  if (id === 'wild-shape') {
+    const lvl = (s.classes || []).filter((c) => c.id === 'druid').reduce((x, c) => x + (Number(c.level) || 0), 0);
+    if (lvl > 0 && lvl > (s.hp.temp || 0)) { s.hp.temp = lvl; extra = t(` · PV temporaires ${lvl}`, ` · Temporary HP ${lvl}`); }
+  }
+  return { q: `${name} −${n}`, d: `${r.max - r.used}/${r.max}${extra}`, msgs };
 };
 H.recoverResource = (s, a, ctx) => {
   const { t, lang } = ctx;
@@ -1357,7 +1372,7 @@ H.setField = (s, a, ctx) => {
 // ------------------------------------------------------------ API
 /** Actions acceptées par apply(), avec une courte description FR/EN et les arguments (noms techniques anglais, neutres). */
 export const ACTIONS = Object.freeze([
-  ['damage', 'Dégâts (PV temporaires d’abord, 0 PV, dégâts massifs, concentration)', 'Damage (Temporary HP first, 0 HP, massive damage, Concentration)', 'amount, crit?, reason?, resist?, vuln?'],
+  ['damage', 'Dégâts (PV temporaires d’abord, 0 PV, dégâts massifs, concentration)', 'Damage (Temporary HP first, 0 HP, massive damage, Concentration)', 'amount, type?, crit?, reason?, resist?, vuln?'],
   ['heal', 'Soins (depuis 0 PV : réveil, À terre)', 'Healing (from 0 HP: wake up Prone)', 'amount, reason?'],
   ['setHp', 'Fixer les PV actuels', 'Set current Hit Points', 'value'],
   ['tempHp', 'PV temporaires (on garde le plus haut, 0 efface)', 'Temporary Hit Points (keep the higher, 0 clears)', 'amount, mode?: max|replace'],

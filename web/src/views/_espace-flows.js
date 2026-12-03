@@ -60,7 +60,7 @@ export function newCharacterWizard(ctx, { onDone, mode } = {}) {
     if (st.step === 2 && st.mode === 'light') { st.hp = f.elements.hp?.value || ''; st.ac = f.elements.ac?.value || ''; }
     if (st.step === 2 && st.mode === 'full') {
       st.species = f.elements.species?.value || st.species;
-      st.classes = Array.from(f.querySelectorAll('[data-cls-row]')).map((r) => ({ id: r.querySelector('select[name="cls"]').value, level: Math.max(1, Math.min(20, Number(r.querySelector('input[name="lvl"]').value) || 1)), subclass: r.querySelector('select[name="sub"]')?.value || '' }));
+      st.classes = Array.from(f.querySelectorAll('[data-cls-row]')).map((r) => ({ id: r.querySelector('select[name="cls"]').value, level: Math.max(1, Math.min(20, Number(r.querySelector('input[name="lvl"]').value) || 1)), subclass: String(r.querySelector('input[name="subFree"]')?.value || '').trim() || r.querySelector('select[name="sub"]')?.value || '' }));
     }
     if (st.step === 3) for (const a of ABILITIES) st.abilities[a.id] = Math.max(1, Math.min(30, Number(f.elements['ab-' + a.id]?.value) || 10));
   };
@@ -81,8 +81,9 @@ export function newCharacterWizard(ctx, { onDone, mode } = {}) {
     } else if (st.step === 2) {
       const rows = st.classes.map((c, i) => `<div class="esp-clsrow" data-cls-row data-key="cr-${i}">
           <div class="field"><label for="w-cls-${i}">${th(i ? 'espace.wiz.multiclass' : 'espace.wiz.class')}</label><select id="w-cls-${i}" name="cls" data-sc="cls">${CLASS_LIST().map(([v, l]) => `<option value="${v}"${v === c.id ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
-          <div class="field"><label for="w-lvl-${i}">${th('espace.level')}</label><input id="w-lvl-${i}" name="lvl" type="number" inputmode="numeric" min="1" max="20" value="${c.level}"></div>
+          <div class="field"><label for="w-lvl-${i}">${th('espace.level')}</label><input id="w-lvl-${i}" name="lvl" type="number" inputmode="numeric" min="1" max="20" value="${c.level}" data-sc="cls"></div>
           <div class="field"><label for="w-sub-${i}">${th('espace.subclass')}</label><select id="w-sub-${i}" name="sub"><option value="">${th('espace.wiz.subNone')}</option>${subOptions(c.id).map(([v, l]) => `<option value="${v}"${v === c.subclass ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+          <div class="field"><label for="w-subf-${i}">${th('espace.wiz.subFree')}</label><input id="w-subf-${i}" name="subFree" maxlength="60" autocomplete="off" value="${esc(c.subclass && !subOptions(c.id).some(([v]) => v === c.subclass) ? prettySlug(c.subclass) : '')}" placeholder="${th('espace.wiz.subFreePh')}"></div>
           ${i ? `<button type="button" class="iconbtn" data-sa="rmcls" data-i="${i}" aria-label="${th('espace.wiz.rmClass')}">${icon('trash')}</button>` : ''}</div>`).join('');
       body = `<div class="field"><label for="w-species">${th('espace.species')}</label><select id="w-species" name="species" data-autofocus>${SPECIES_LIST().map(([v, l]) => `<option value="${v}"${v === st.species ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
         <div class="stack tight">${rows}</div>
@@ -232,7 +233,9 @@ export function levelUpFlow(ctx, c) {
     const classId = st.classId === '__new' ? st.other : st.classId;
     if (!classId) return null;
     const a = { classId };
-    if (st.subclass) a.subclass = st.subclass;
+    // sous-classe hors SRD (ex. Circle of the Shepherd) : saisie libre, gardée telle quelle
+    const free = String(st.subFree || '').trim();
+    if (free) a.subclass = free; else if (st.subclass) a.subclass = st.subclass;
     if (st.method === 'roll') { if (st.roll === '') return null; a.hp = 'roll'; a.roll = Number(st.roll); } else if (st.method === 'manual') { if (st.hp === '') return null; a.hp = Number(st.hp); } else a.hp = 'fixed';
     return a;
   };
@@ -259,7 +262,8 @@ export function levelUpFlow(ctx, c) {
         <label class="check"><input type="radio" name="cls" value="__new" data-sc="cls"${st.classId === '__new' ? ' checked' : ''}><span>${th('espace.lvl.newClass')}</span></label>
         ${st.classId === '__new' ? `<select name="other" data-sc="other" aria-label="${th('espace.wiz.class')}"><option value="">—</option>${others.map((x) => `<option value="${x.id}"${st.other === x.id ? ' selected' : ''}>${esc(termText(x.en, x.fr))}</option>`).join('')}</select><p class="hint">${th('espace.lvl.multiHint')}</p>` : ''}
       </div></fieldset>
-      ${needSub ? `<div class="field"><label for="lv-sub">${th('espace.lvl.subclass')}</label><select id="lv-sub" name="sub" data-sc="sub"><option value="">${th('espace.lvl.subLater')}</option>${subOptions(classId).map(([v, l]) => `<option value="${v}"${st.subclass === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>` : ''}
+      ${needSub ? `<div class="field"><label for="lv-sub">${th('espace.lvl.subclass')}</label><select id="lv-sub" name="sub" data-sc="sub"><option value="">${th('espace.lvl.subLater')}</option>${subOptions(classId).map(([v, l]) => `<option value="${v}"${st.subclass === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+        <div class="field"><label for="lv-subf">${th('espace.wiz.subFree')}</label><input id="lv-subf" name="subFree" maxlength="60" autocomplete="off" value="${esc(st.subFree || '')}" placeholder="${th('espace.wiz.subFreePh')}"></div>` : ''}
       ${cls ? `<fieldset class="field"><legend>${th('espace.lvl.hp')}</legend>${seg('method', [['fixed', t('espace.lvl.fixed', { n: fixed })], ['roll', t('espace.lvl.roll', { die: 'd' + hd })], ['manual', t('espace.lvl.manual')]], st.method, t('espace.lvl.hp'))}
         ${st.method === 'roll' ? `<div class="row"><input name="roll" type="number" inputmode="numeric" min="1" max="${hd}" value="${esc(st.roll)}" aria-label="${th('espace.lvl.rollValue', { die: 'd' + hd })}" style="max-width:120px" data-autofocus><button type="button" class="btn sm" data-sa="rollme">${icon('dice')}<span>${th('espace.lvl.rollForMe')}</span></button></div>` : ''}
         ${st.method === 'manual' ? `<input name="hp" type="number" inputmode="numeric" min="0" max="99" value="${esc(st.hp)}" aria-label="${th('espace.lvl.hpGained')}" style="max-width:120px" data-autofocus>` : ''}</fieldset>` : ''}
@@ -270,6 +274,7 @@ export function levelUpFlow(ctx, c) {
     const r = s.el.querySelector('input[name="roll"]'); if (r) st.roll = r.value;
     const h = s.el.querySelector('input[name="hp"]'); if (h) st.hp = h.value;
     const m = s.el.querySelector('input[name="method"]:checked'); if (m) st.method = m.value;
+    const f = s.el.querySelector('input[name="subFree"]'); if (f) st.subFree = f.value;
   };
   const s = stepSheet({
     title: `${icon('levelup')} ${th('espace.lvl.title', { name: c.name })}`, render,

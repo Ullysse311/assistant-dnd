@@ -75,7 +75,7 @@ function toggles(ctx, c, d) {
   const conc = d.concentration;
   return `<div class="row esp-toggles" data-key="toggles">
     <button type="button" class="chip${c.sheet.inspiration ? ' on' : ''}" aria-pressed="${!!c.sheet.inspiration}" data-a="f-insp">${icon('star')}<span>${ctx.term('Heroic Inspiration', 'Inspiration héroïque')}</span></button>
-    ${conc ? `<button type="button" class="chip on esp-conc" aria-pressed="true" data-a="f-conc-off" title="${th('espace.conc.end')}">${icon('focus')}<span>${ctx.esc(ctx.termText('Concentration', 'Concentration'))} : ${ctx.esc(conc.spell)}</span>${icon('x')}</button>`
+    ${conc ? `<button type="button" class="chip on esp-conc" aria-pressed="true" data-a="f-conc-off" title="${th('espace.conc.end')}">${icon('focus')}<span>${ctx.esc(ctx.termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${ctx.esc(conc.spell)}</span>${icon('x')}</button>`
     : `<button type="button" class="chip" aria-pressed="false" data-a="f-conc">${icon('focus')}<span>${ctx.term('Concentration', 'Concentration')}</span></button>`}</div>`;
 }
 
@@ -276,6 +276,12 @@ async function doRoll(ctx, expr, label, o = {}) {
   const c = cur(ctx);
   const r = await rollDice(ctx, expr, label, { characterId: c?.id, ...o });
   ctx.set({ lastRoll: { ...r, cid: c?.id } });
+  // sur téléphone, la zone du jet (en haut de la fiche) peut être hors de l'écran : le résultat en toast
+  setTimeout(() => {
+    const z = document.querySelector('.esp-rollzone');
+    const rc = z?.getBoundingClientRect();
+    if (rc && (rc.bottom < 60 || rc.top > window.innerHeight - 60)) ctx.toast(`${r.label || label || expr} → ${r.total}${r.crit ? ' ★' : ''}`, { ms: 6000 });
+  }, 80);
   return r;
 }
 

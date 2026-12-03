@@ -78,6 +78,9 @@ const charOf = (ctx, id) => (store.get(charsKey(ctx))?.items || []).find((c) => 
 
 /** Messages du moteur qui méritent d'être lus (avertissements, dangers). */
 const importantMsgs = (msgs) => (msgs || []).filter((m) => m && (m.t === 'warn' || m.t === 'danger')).map((m) => m.m).filter(Boolean);
+/** Rappels utiles à la table (avantage d'espèce, résistance, bottes d'arme…) : montés dans le toast, sans l'alarme d'un avertissement. */
+const USEFUL_INFO = new Set(['species-advantage', 'species-resistance', 'weapon-mastery-swap', 'inspiration-already', 'temp-absorbed', 'wake-prone']);
+const usefulInfo = (msgs) => (msgs || []).filter((m) => m && m.t === 'info' && USEFUL_INFO.has(m.code)).map((m) => m.m).filter(Boolean);
 
 /**
  * Action de jeu sur un personnage : moteur local (affichage immédiat, { lang: ctx.lang }), puis serveur
@@ -101,8 +104,9 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     if (res.queued) { toast(t('sync.queuedToast'), { type: 'warn' }); return res; }
     if (res.character) patchChar(ctx, cur.id, res.character, true);
     const extra = importantMsgs(res.msgs);
-    const text = [[res.q, res.d].filter(Boolean).join(' · '), ...extra].filter(Boolean).join(' — ');
-    if (!o.silent && (!o.quiet || extra.length)) toast(text || t('ui.saved'), { type: extra.length ? 'warn' : '', ms: extra.length ? 9000 : undefined });
+    const info = usefulInfo(res.msgs);
+    const text = [[res.q, res.d].filter(Boolean).join(' · '), ...extra, ...info].filter(Boolean).join(' — ');
+    if (!o.silent && (!o.quiet || extra.length)) toast(text || t('ui.saved'), { type: extra.length ? 'warn' : '', ms: extra.length || info.length ? 9000 : undefined });
     announce(text);
     pushUndo(res.q || actionLabel(action, ctx.lang), async () => {
       const r = await api.post(ctx.path(`/characters/${cur.id}/undo`), {}, { queue: false });

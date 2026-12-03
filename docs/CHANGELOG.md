@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 1.3.1 (3 décembre 2026, petit matin) — le MJ, Tobin et l'anglais
+Deux nouvelles QA exploratoires indépendantes (le MJ mène une séance avec un compte anglais ; Julien importe Tobin, passe au niveau 5 et joue un combat sur téléphone) et une relecture complète de l'anglais.
+- **Tobin et les jets** : la Chance halfeline s'applique à toutes les attaques et aux sauvegardes contre la mort (plus seulement à l'initiative) ; Empoisonné donne le désavantage aux attaques et aux tests, À terre, Entravé et Aveuglé aux attaques, Invisible l'avantage (aussi pour Claude) ; l'historique de la fiche permet d'annuler la dernière modification même après un rechargement (montée de niveau comprise).
+- **Niveau 5 vérifié** contre la table du Roublard du SRD 5.2.1 : maîtrise +3, Sneak Attack 3d6, Cunning Strike et Uncanny Dodge, 43 PV, initiative +7 avec Alert.
+- **MJ** : une fiche du wiki ou une quête créée par le MJ part « Au MJ » par défaut (plus de divulgâchage) ; les fiches privées ou « MJ » apparaissent dans le wiki, marquées ; une seule créature peut être cachée au lancement d'une rencontre ; les joueurs ne voient plus « en sang » sur un monstre (seulement « Vaincu ») ; les états d'un monstre en groupe sont affichés ; le résumé publié n'a plus de puce vide.
+- **Textes** : statut des créatures traduit (« Rencontrée », « Encountered »), « Short Rest (Repos court) », Weapon Mastery selon la classe, « 1 dé de vie (2, +3 chacun) », « test d'Intelligence », aptitudes triées par niveau, texte d'import exact sur le partage du personnage.
+- **Anglais natif** : ~245 textes relus (tournures, orthographe américaine, termes SRD en majuscules, « campaign wiki », « session log »), guide de déploiement anglais réécrit en anglais naturel ; guide français complété (bilan de santé après `update.sh`, fuseau `TZ`).
+- **Qualité** : 164 tests serveur, 133 tests de règles, 64 tests d'interface, 83 scénarios de navigateur.
+
 ## 1.3.0 (3 décembre 2026, nuit) — Claude à la table
 QA indépendante du connecteur Claude (5 comptes, FR et EN, ~600 appels, une vraie soirée de jeu) : aucune fuite de permission ; tous ses constats sont corrigés.
 - **En soirée avec Claude** : « jet de Discrétion avec avantage » calcule le bonus depuis la fiche (compétence, sauvegarde, caractéristique ou initiative, épuisement, Chance halfeline, critiques) ; la fiche montre ses valeurs calculées (CA, initiative, Perception passive, sauvegardes, compétences, attaques) ; le MJ peut lancer pour un personnage joueur ; nouveaux outils **Combat en cours** (ordre, round, à qui le tour, sans les monstres cachés) et **Ajouter au fil de la séance** ; nouveau modèle **Fin de séance** (rien n'est appliqué ni publié sans ton accord) ; le résumé sans argument vise directement la dernière séance.

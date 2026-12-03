@@ -268,7 +268,7 @@ export default {
   'settings.tabsHint': 'Choose the screens in the navigation bar and their order. Beyond five, the others go into “More”.',
   'settings.tabsPinned': 'Always visible',
   'settings.about': 'About',
-  'settings.aboutText': 'The Grimoire de la Guilde is the company’s shared space: a private notebook for each player, a shared campaign wiki and the GM’s lair.',
+  'settings.aboutText': 'The Grimoire de la Guilde is the party’s shared space: a private notebook for each player, a shared campaign wiki and the GM’s lair.',
   'settings.srd': 'Rules: System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0).',
   'settings.version': 'Version {v}',
   'lang.fr': 'Français',

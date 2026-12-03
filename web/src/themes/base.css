@@ -497,7 +497,9 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 /* Pavé de PV (core/hppad.js) : grosses touches, Entrée valide */
 .hppad { display: flex; flex-direction: column; gap: 12px; }
 .hp-now { margin: 0; font-weight: 700; color: var(--muted); }
-.hp-modes span { min-height: 48px; }
+.hp-modes span { min-height: 48px; padding: 4px 8px; gap: 4px; overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+/* téléphone étroit ou texte agrandi : l'icône cède la place au mot (« Damage » ne se coupe plus en « Damag / e ») */
+@media (max-width: 420px) { .hp-modes span > svg { display: none; } }
 .hp-amt { display: flex; align-items: center; gap: 10px; }
 .hp-amt label { font-weight: 700; flex: none; }
 .hp-amt input { min-height: 56px; text-align: center; font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
