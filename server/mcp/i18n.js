@@ -36,7 +36,7 @@ const FR = {
   verbs: { created: 'a créé', updated: 'a modifié', published: 'a publié', visibility: 'a changé la visibilité de', deleted: 'a supprimé', restored: 'a restauré', commented: 'a commenté', character_created: 'a créé', character_action: 'action de jeu sur', character_status: 'a changé le statut de', character_died: 'a perdu', slack_posted: 'a partagé' },
   // entrées
   sharedWiki: 'page commune', by: (w) => `par ${w}`, updatedOn: (d) => `modifiée ${d}`, status: (s) => `statut : ${s}`, tags: (s) => `tags : ${s}`, inTrash: 'À LA CORBEILLE',
-  f: { type: 'Type', visibility: 'Visibilité', sharedWikiLong: 'page commune : les membres peuvent la modifier', author: 'Auteur', version: 'Version', created: 'Créée', updated: 'Modifiée', revealed: 'Révélée', canEdit: 'Tu peux la modifier', sharedWith: 'Partagée avec (identifiants)', tags: 'Tags', data: 'Données', parent: 'Parent', session: 'Séance', character: 'Personnage', content: 'Contenu', links: 'Liens', backlinks: 'Rétroliens', children: 'Sous-éléments', comments: 'Commentaires', votes: 'Votes' },
+  f: { type: 'Type', visibility: 'Visibilité', sharedWikiLong: 'page commune : les membres peuvent la modifier', author: 'Auteur', version: 'Version', created: 'Créée', updated: 'Modifiée', revealed: 'Révélée', canEdit: 'Tu peux la modifier', sharedWith: 'Partagée avec', tags: 'Tags', data: 'Données', parent: 'Parent', session: 'Séance', character: 'Personnage', content: 'Contenu', links: 'Liens', backlinks: 'Rétroliens', children: 'Sous-éléments', comments: 'Commentaires', votes: 'Votes' },
   // campagnes
   notMember: 'Tu ne fais encore partie d’aucune campagne.',
   campaignsH: 'Campagnes',
@@ -52,7 +52,7 @@ const FR = {
   created: (e) => `Créé : ${e.type} « ${e.title} » (${e.vis}) — id \`${e.id}\`, version ${e.version}.`,
   updated: (e) => `Modifié : « ${e.title} » — id \`${e.id}\`, version ${e.version}.`,
   nothingToChange: 'Rien à modifier : donne au moins un champ dans patch.',
-  published: (e) => `« ${e.title} » est maintenant ${e.vis}${e.collab ? ' (page commune)' : ''} — id \`${e.id}\`.`,
+  published: (e) => `« ${e.title} » est maintenant ${({ private: 'privée (toi seul)', gm: 'visible par toi et le MJ', group: 'visible par le groupe', custom: 'visible par les membres choisis' })[e.visibility] || e.vis}${e.collab ? ' (page commune)' : ''} — id \`${e.id}\`.`,
   commentAdded: (id) => `Commentaire ajouté (id \`${id}\`).`,
   trashed: (id) => `Entrée \`${id}\` mise à la corbeille : son auteur peut la restaurer depuis la corbeille du Grimoire.`,
   unknownMembers: (u, m) => `Membre(s) inconnu(s) : ${u}. Membres : ${m}.`,
@@ -82,6 +82,15 @@ const FR = {
   error: 'Erreur', currentVersion: (v) => ` Version actuelle : ${v}.`,
   noCampaign: 'Tu ne fais encore partie d’aucune campagne : demande un lien d’invitation à ton MJ.',
   campaignNotFound: (list) => `Campagne introuvable. Tes campagnes : ${list}.`,
+  campaignAmbiguous: (q, list) => `Plusieurs campagnes correspondent à « ${q} » : ${list}. Donne le nom complet ou l’identifiant.`,
+  noCombat: 'Aucun combat en cours dans cette campagne.',
+  combatH: (name, round) => `# Combat${name ? ` : ${name}` : ''} — round ${round}`,
+  turnLine: (who, mine) => `Tour de : **${who}**${mine ? ' (c’est à toi !)' : ''}`,
+  turnHidden: 'Tour en cours : un combattant que tu ne vois pas.',
+  notStarted: 'Le combat n’a pas encore commencé (premier tour à venir).',
+  initL: 'init', hpL2: 'PV', acL2: 'CA', hiddenL: 'caché', yoursL: 'à toi', combatLog: 'Journal', combatFoot: 'Lecture seule : le combat se mène dans l’appli (onglet Combat).',
+  noLiveSession: 'Aucune séance en cours. Lance-la dans l’appli (Soirée) ou donne session_id.',
+  feedPosted: (e, vis) => `Ajouté au fil de la séance (${vis}) — id \`${e.id}\`.`,
   entryNotFound: 'Élément introuvable.', characterNotFound: 'Personnage introuvable.',
   rulesUnavailable: 'Le moteur de règles n’est pas encore disponible sur ce serveur.',
   internal: 'Erreur interne du Grimoire. Réessaie plus tard.',
@@ -100,7 +109,7 @@ const EN = {
   access: { owner: 'everything (yours)', full: 'full sheet', status: 'status only', name: 'name only' },
   verbs: { created: 'created', updated: 'edited', published: 'published', visibility: 'changed the visibility of', deleted: 'deleted', restored: 'restored', commented: 'commented on', character_created: 'created', character_action: 'game action on', character_status: 'changed the status of', character_died: 'lost', slack_posted: 'shared' },
   sharedWiki: 'shared wiki page', by: (w) => `by ${w}`, updatedOn: (d) => `updated ${d}`, status: (s) => `status: ${s}`, tags: (s) => `tags: ${s}`, inTrash: 'IN TRASH',
-  f: { type: 'Type', visibility: 'Visibility', sharedWikiLong: 'shared wiki page: members can edit it', author: 'Author', version: 'Version', created: 'Created', updated: 'Updated', revealed: 'Revealed', canEdit: 'You can edit it', sharedWith: 'Shared with (user ids)', tags: 'Tags', data: 'Data', parent: 'Parent', session: 'Session', character: 'Character', content: 'Content', links: 'Links', backlinks: 'Backlinks', children: 'Children', comments: 'Comments', votes: 'Votes' },
+  f: { type: 'Type', visibility: 'Visibility', sharedWikiLong: 'shared wiki page: members can edit it', author: 'Author', version: 'Version', created: 'Created', updated: 'Updated', revealed: 'Revealed', canEdit: 'You can edit it', sharedWith: 'Shared with', tags: 'Tags', data: 'Data', parent: 'Parent', session: 'Session', character: 'Character', content: 'Content', links: 'Links', backlinks: 'Backlinks', children: 'Children', comments: 'Comments', votes: 'Votes' },
   notMember: 'Not a member of any campaign yet.',
   campaignsH: 'Campaigns',
   campaignLine: (c) => `- **${c.name}** — role: ${c.role} · ${c.members} members — id \`${c.id}\``,
@@ -113,7 +122,7 @@ const EN = {
   created: (e) => `Created ${e.type} "${e.title}" (${e.vis}) — id \`${e.id}\`, version ${e.version}.`,
   updated: (e) => `Updated "${e.title}" — id \`${e.id}\`, now version ${e.version}.`,
   nothingToChange: 'Nothing to change: give at least one field in patch.',
-  published: (e) => `"${e.title}" is now ${e.vis}${e.collab ? ' (shared wiki page)' : ''} — id \`${e.id}\`.`,
+  published: (e) => `"${e.title}" is now ${({ private: 'private (only you)', gm: 'visible to you and the GM', group: 'visible to the group', custom: 'visible to the chosen members' })[e.visibility] || e.vis}${e.collab ? ' (shared wiki page)' : ''} — id \`${e.id}\`.`,
   commentAdded: (id) => `Comment added (id \`${id}\`).`,
   trashed: (id) => `Entry \`${id}\` moved to the trash. Its author can restore it from the Grimoire trash.`,
   unknownMembers: (u, m) => `Unknown member(s): ${u}. Members: ${m}.`,
@@ -139,6 +148,15 @@ const EN = {
   error: 'Error', currentVersion: (v) => ` Current version: ${v}.`,
   noCampaign: 'You are not a member of any campaign yet. Ask your GM for an invitation link.',
   campaignNotFound: (list) => `Campaign not found. Your campaigns: ${list}.`,
+  campaignAmbiguous: (q, list) => `Several campaigns match "${q}": ${list}. Give the full name or the id.`,
+  noCombat: 'No combat in progress in this campaign.',
+  combatH: (name, round) => `# Combat${name ? `: ${name}` : ''} — round ${round}`,
+  turnLine: (who, mine) => `Turn: **${who}**${mine ? ' (your turn!)' : ''}`,
+  turnHidden: 'Current turn: a combatant you cannot see.',
+  notStarted: 'The combat has not started yet (first turn coming).',
+  initL: 'init', hpL2: 'HP', acL2: 'AC', hiddenL: 'hidden', yoursL: 'yours', combatLog: 'Log', combatFoot: 'Read-only: the combat is run in the app (Combat tab).',
+  noLiveSession: 'No session in progress. Start it in the app (Game night) or give session_id.',
+  feedPosted: (e, vis) => `Added to the session feed (${vis}) — id \`${e.id}\`.`,
   entryNotFound: 'Item not found.', characterNotFound: 'Character not found.',
   rulesUnavailable: 'The rules engine is not available on this server yet.',
   internal: 'Internal error in the Grimoire. Try again later.',
@@ -149,6 +167,8 @@ export const TEXT = { fr: FR, en: EN };
 /** Titres d'outils et de prompts, dans la langue de l'utilisateur. */
 export const TITLES = {
   whoami: { fr: 'Qui suis-je ?', en: 'Who am I?' },
+  get_combat: { fr: 'Combat en cours', en: 'Current combat' },
+  post_session_event: { fr: 'Ajouter au fil de la séance', en: 'Post to the session feed' },
   list_campaigns: { fr: 'Mes campagnes', en: 'My campaigns' },
   search: { fr: 'Rechercher dans le Grimoire', en: 'Search the Grimoire' },
   list_entries: { fr: 'Lister les entrées', en: 'List entries' },
@@ -222,7 +242,7 @@ export const SRD_KINDS_EN = { sort: 'spell', monstre: 'monster', objet: 'magic i
 /** Ligne de résultat SRD : noms anglais et français en français, anglais seul en anglais. */
 export function srdHitLine(h, lang) {
   if (lang === 'en') return `- ${h.en} — ${SRD_KINDS_EN[h.kind] || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
-  return `- ${h.en}${h.fr ? ` / ${h.fr}` : ''} — ${h.sub || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
+  return `- ${h.en}${h.fr && h.fr !== h.en ? ` (${h.fr})` : ''} — ${h.sub || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
 }
 
 /** Texte d'une fiche SRD dans la langue du compte (services/srd.js toText, versions française et anglaise). */

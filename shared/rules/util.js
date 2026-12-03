@@ -116,7 +116,10 @@ export function fitBytes(arr, max) {
 /** Valeur entière stricte (accepte « +5 », « 5 », « 5,0 »), sinon RuleError (message en français, ou en anglais si lang === 'en'). */
 export function toInt(x, what, lang = 'fr') {
   const n = Number(String(x ?? '').replace(/[+\s]/g, '').replace(',', '.'));
-  if (x === undefined || x === null || x === '' || !Number.isFinite(n) || !Number.isInteger(n)) {
+  if (x === undefined || x === null || x === '') {
+    fail(lang === 'en' ? `Missing value: ${what || 'number'}.` : `Valeur manquante : ${what || 'nombre'}.`, 'invalid-number');
+  }
+  if (!Number.isFinite(n) || !Number.isInteger(n)) {
     fail(lang === 'en' ? `"${x}" is not a valid ${what || 'number'}.` : `« ${x} » n’est pas un ${what || 'nombre'} valide.`, 'invalid-number');
   }
   return n;

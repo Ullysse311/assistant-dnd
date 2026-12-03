@@ -38,7 +38,7 @@ export function project(actor, row) {
   const sheet = parseJson(row.sheet);
   const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
   if (level === 'name') return base;
-  const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id) };
+  const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
   if (level === 'status') return summary;
   return { ...summary, sheet, version: row.version, shareGroup: row.share_group, shareGm: row.share_gm };
 }

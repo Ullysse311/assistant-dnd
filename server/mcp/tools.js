@@ -12,7 +12,13 @@ import * as searchSvc from '../services/search.js';
 import * as srd from '../services/srd.js';
 import * as dice from '../services/dice.js';
 import { listActivity } from '../services/activity.js';
-import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText } from './i18n.js';
+import * as combatSvc from '../services/combat.js';
+import * as sessions from '../services/sessions.js';
+import { term, conditionInfo } from '../../shared/i18n-terms.js';
+
+// le moteur de règles sert aux noms de classes et d'espèces des lignes de personnage : chargé une fois au démarrage
+await characters.loadRules().catch(() => null);
+import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN } from './i18n.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const VIS_HELP = 'private = only you; gm = you and the campaign GMs; group = every campaign member; custom = you and the members listed in acl';
@@ -29,6 +35,7 @@ You act as the signed-in player and can never see or do more than they can: othe
 - New entries are private by default. Publishing (publish_entry to "group", "gm" or "custom") reveals content to other people: ask the user before doing it.
 - IDs are 12-character strings: pass them back exactly. The optional "campaign" parameter (id or name) only matters when the user belongs to several campaigns.
 - Entry bodies are Markdown; mention another entry with entry:<id> to link it.
+- During a game night: get_character shows computed bonuses (no need to recompute them); roll_dice with character_id + check rolls a skill, save or ability check with the sheet's bonus; get_combat shows whose turn it is; post_session_event adds a line to the live session feed (ask first, it is shared).
 - SRD 5.2.1 content is licensed CC-BY-4.0: keep the attribution when you quote it at length.`;
 };
 
@@ -53,13 +60,13 @@ const sgn = (n) => `${Number(n) >= 0 ? '+' : ''}${Number(n) || 0}`;
  * Valeurs calculées par le moteur de règles (bonus de compétences, sauvegardes, attaques…) : Claude n'a pas à les
  * recalculer depuis le JSON brut. Termes « anglais (français) » en français, anglais seul en anglais.
  */
-function derivedText(sheet, lang) {
+function derivedText(sheet, lang, T) {
   const R = characters.rulesSync();
   if (!R?.derive || !sheet) return '';
   let d;
   try { d = R.derive(sheet); } catch { return ''; }
   const en = lang === 'en';
-  const nm = (x) => (en || !x.fr || x.fr === x.en ? x.en : `${x.en} (${x.fr})`);
+  const nm = (x) => (T ? T(x.en, x.fr) : en || !x.fr || x.fr === x.en ? x.en : `${x.en} (${x.fr})`);
   const out = [en ? '## Computed values' : '## Valeurs calculées'];
   out.push(`- ${en ? 'AC' : 'CA'} ${d.ac} · ${en ? 'Initiative' : 'Initiative'} ${sgn(d.init)} · ${en ? 'Passive Perception' : 'Perception passive'} ${d.passive?.perception ?? '?'} · ${en ? 'Proficiency Bonus' : 'Bonus de maîtrise'} ${sgn(d.pb)}${d.d20malus ? ` · ${en ? 'd20 penalty (exhaustion)' : 'malus aux d20 (épuisement)'} −${d.d20malus}` : ''}${d.luck ? ` · ${en ? 'Halfling Luck (reroll 1s on d20)' : 'Chance halfeline (relance les 1 au d20)'}` : ''}`);
   const saves = Object.entries(d.saves || {}).map(([, v]) => `${nm(v)} ${sgn(v.bonus)}${v.prof ? '*' : ''}`);
@@ -71,7 +78,7 @@ function derivedText(sheet, lang) {
   return out.join('\n');
 }
 
-function formatters(t) {
+function formatters(t, T = (en, fr) => en || fr) {
   const clip = (s, n) => { const x = String(s ?? ''); return x.length > n ? `${x.slice(0, n)}\n${t.truncated(x.length - n)}` : x; };
   const json = (o, n = 20000) => clip(JSON.stringify(o, null, 1), n);
   const typeL = (ty) => t.types[ty] || ty;
@@ -94,7 +101,7 @@ function formatters(t) {
       `- Id: \`${e.id}\` · ${f.version}: ${e.version} · ${f.created}: ${when(e.createdAt)} · ${f.updated}: ${when(e.updatedAt)}${e.revealedAt ? ` · ${f.revealed}: ${when(e.revealedAt)}` : ''}`,
       `- ${f.canEdit}: ${e.canWrite ? t.yes : t.no}`];
     if (e.deletedAt) out.push(`- ${t.inTrash}`);
-    if (e.acl?.length) out.push(`- ${f.sharedWith}: ${e.acl.join(', ')}`);
+    if (e.acl?.length) out.push(`- ${f.sharedWith}: ${(e.aclNames || e.acl).join(', ')}`);
     if (tagsOf(e).length) out.push(`- ${f.tags}: ${tagsOf(e).join(', ')}`);
     const data = { ...(e.data || {}) }; delete data.tags;
     if (Object.keys(data).length) out.push(`- ${f.data}:`, '```json', json(data, 8000), '```');
@@ -108,15 +115,22 @@ function formatters(t) {
     if (e.votes && (e.votes.up || e.votes.down)) out.push('', `${f.votes}: +${e.votes.up} / -${e.votes.down}`);
     return out.join('\n');
   }
-  const classText = (c) => (c.classes || []).map((x) => `${x.id}${x.subclass ? ` (${x.subclass})` : ''} ${x.level ?? ''}`.trim()).join(' / ');
+  // noms de classes, sous-classes, espèces et états dans la langue du compte (« Rogue (Roublard) » en français, selon termsStyle)
+  const R = () => characters.rulesSync();
+  const classText = (c) => (c.classes || []).map((x) => {
+    const cl = R()?.getClass?.(x.id), sub = cl?.subclasses?.[x.subclass];
+    return `${cl ? T(cl.en, cl.fr) : x.id} ${x.level ?? ''}`.trim() + (x.subclass ? `, ${sub ? T(sub.en, sub.fr) : x.subclass}` : '');
+  }).join(' / ');
+  const speciesText = (id) => { const sp = R()?.getSpecies?.(id); return sp ? T(sp.en, sp.fr) : id; };
+  const condText = (c) => (c.conditions || []).map((n, i) => { const ci = conditionInfo(c.conditionIds?.[i]); return ci ? T(ci.en, ci.fr) : n; });
   function charLine(c) {
     const bits = [c.mine ? t.yourCharacter : t.playerOf(c.ownerName), t.charStatus[c.status] || c.status];
     if (c.access !== 'name') {
-      if (c.species) bits.push(c.species);
+      if (c.species) bits.push(speciesText(c.species));
       if (classText(c)) bits.push(classText(c));
       if (c.level) bits.push(t.level(c.level));
       if (c.hpState) bits.push(t.health(t.hp[c.hpState] || c.hpState));
-      if (c.conditions?.length) bits.push(t.conditions(c.conditions.join(', ')));
+      if (c.conditions?.length) bits.push(t.conditions(condText(c).join(', ')));
     }
     return `- **${c.name}** — ${bits.join(' · ')} — id \`${c.id}\` (${t.youSee(t.access[c.access] || c.access)})`;
   }
@@ -128,7 +142,7 @@ function formatters(t) {
       const s = c.sheet;
       if (s.hp) out.push(`- ${t.hpL}: ${s.hp.current ?? '?'} / ${s.hp.max ?? '?'}${s.hp.temp ? ` (+${s.hp.temp} temp)` : ''}`);
       if (s.ac != null) out.push(`- ${t.acL}: ${typeof s.ac === 'object' ? json(s.ac, 500) : s.ac}`);
-      const dv = derivedText(s, t === TEXT.en ? 'en' : 'fr');
+      const dv = derivedText(s, t === TEXT.en ? 'en' : 'fr', T);
       if (dv) out.push('', dv);
       out.push('', t.fullSheet(c.version), '```json', json(s, 30000), '```');
     }
@@ -143,7 +157,10 @@ function formatters(t) {
 export function buildServer(ctx, user) {
   const lang = normLang(user.lang);
   const t = TEXT[lang];
-  const F = formatters(t);
+  // termes de jeu : anglais seul pour un compte anglais ; en français selon la préférence de l'appli (« EN (FR) » par défaut)
+  const style = ['bilingual', 'french', 'english'].includes(user.prefs?.termsStyle) ? user.prefs.termsStyle : 'bilingual';
+  const T = (en, fr) => (lang === 'en' || style === 'english' ? en || fr : term(en, fr, 'fr', style));
+  const F = formatters(t, T);
   const server = new McpServer({ name: 'grimoire-de-la-guilde', title: 'Grimoire de la Guilde', version: ctx.version || '0.0.0' }, { instructions: instructions(lang) });
 
   // --- campagne et acteur ---
@@ -156,7 +173,11 @@ export function buildServer(ctx, user) {
     else {
       const q = String(campaign).trim().toLowerCase();
       c = list.find((x) => x.id === campaign) || list.find((x) => x.name.toLowerCase() === q);
-      if (!c) { const m = list.filter((x) => x.name.toLowerCase().includes(q)); if (m.length === 1) c = m[0]; }
+      if (!c) {
+        const m = list.filter((x) => x.name.toLowerCase().includes(q));
+        if (m.length === 1) c = m[0];
+        else if (m.length > 1) throw localError(400, 'ambiguous', t.campaignAmbiguous(campaign, m.map((x) => `${x.name} (id ${x.id})`).join(', ')));
+      }
     }
     if (!c) throw localError(404, 'not_found', t.campaignNotFound(list.map((x) => `${x.name} (id ${x.id})`).join(', ')));
     return actorFor(ctx, user, c.id);
@@ -200,6 +221,12 @@ export function buildServer(ctx, user) {
       }
     });
   }
+  /** Résultat structuré léger : la fiche complète est déjà dans le texte de get_character (et coûte ~7 ko par réponse). */
+  const slimChar = (c) => {
+    if (!c) return c;
+    const { sheet, ...rest } = c;
+    return sheet ? { ...rest, hp: sheet.hp || null, ac: sheet.ac ?? null, exhaustion: sheet.exhaustion || 0 } : rest;
+  };
   const campaignArg = z.string().max(120).optional().describe('Campaign id or name. Optional: defaults to your only (or first) campaign.');
   const idArg = (what) => z.string().min(1).max(64).describe(`${what} id (12 characters)`);
 
@@ -280,6 +307,10 @@ export function buildServer(ctx, user) {
   async ({ id, campaign }) => {
     const actor = actorForEntry(id, campaign);
     const e = entries.get(ctx, actor, id);
+    if (e.acl?.length) {
+      const members = new Map(campaigns.listMembers(ctx, actor.campaignId).map((m) => [m.id, `${m.displayName} (${m.username})`]));
+      e.aclNames = e.acl.map((u) => members.get(u) || u);
+    }
     return ok(F.entryFull(e), { entry: e });
   });
 
@@ -401,7 +432,13 @@ export function buildServer(ctx, user) {
     description: 'List the game actions the rules engine can apply to a character with character_action, with their arguments.' },
   async () => {
     const items = actionList(await characters.loadRules());
-    const label = (a) => (lang === 'en' ? a.en || a.description : a.fr ? `${a.fr}${a.en ? ` (${a.en})` : ''}` : a.en || a.description);
+    // « Dégâts (PV temporaires d’abord…) » → nom court « Dégâts » + précision ; en français : « Damage (Dégâts) — précision »
+    const cut = (s) => { const m = /^(.*?)\s*\((.*)\)\s*$/.exec(s || ''); return m ? [m[1], m[2]] : [s || '', '']; };
+    const label = (a) => {
+      const [en, enD] = cut(a.en || a.description), [fr, frD] = cut(a.fr);
+      const d = lang === 'en' ? enD : frD || enD;
+      return `${T(en, fr)}${d ? ` — ${d}` : ''}`;
+    };
     const line = (a) => `- \`${a.name}\`${label(a) ? ` — ${label(a)}` : ''}${a.args ? ` — ${t.argsL}: ${a.args}` : ''}`;
     return ok([t.actionsH(items.length), '', ...items.map(line), '', t.actionsFoot].join('\n'), { items });
   });
@@ -420,7 +457,7 @@ export function buildServer(ctx, user) {
     const r = await characters.applyAction(ctx, actor, character_id, action, args || {});
     const msg = (m) => (typeof m === 'string' ? m : m?.m ? `${m.t && m.t !== 'info' ? `[${m.t}] ` : ''}${m.m}` : JSON.stringify(m));
     const lines = [`**${r.q || action}**${r.d ? ` — ${r.d}` : ''}`, ...(r.msgs || []).map((m) => `- ${msg(m)}`), '', F.charLine(r.character)];
-    return ok(lines.join('\n'), { result: { q: r.q, d: r.d, msgs: r.msgs }, character: r.character });
+    return ok(lines.join('\n'), { result: { q: r.q, d: r.d, msgs: r.msgs }, character: slimChar(r.character) });
   });
 
   tool('undo_character', { hints: EDIT,
@@ -429,7 +466,7 @@ export function buildServer(ctx, user) {
   async ({ character_id, campaign }) => {
     const actor = actorForCharacter(character_id, campaign);
     const r = characters.undo(ctx, actor, character_id);
-    return ok(`${t.undone(detailText(r.undone, lang))}\n\n${F.charLine(r.character)}`, { undone: r.undone || null, character: r.character });
+    return ok(`${t.undone(detailText(r.undone, lang))}\n\n${F.charLine(r.character)}`, { undone: r.undone || null, character: slimChar(r.character) });
   });
 
   // ============================================================ dés
@@ -485,9 +522,60 @@ export function buildServer(ctx, user) {
     return ok(`**${label || r.expr}**: ${r.expr}${total != null ? ` → **${total}**` : ''} (${F.visL(r.visibility)})\n${detail}`, { roll: r });
   });
 
+  // ============================================================ table : combat et fil de la séance
+  tool('get_combat', { hints: RO,
+    description: 'Read the combat in progress: initiative order, round, whose turn it is, hit points and conditions you are allowed to see (hidden combatants and secret notes stay with the GM). Read-only: the combat is run in the app.',
+    input: { campaign: campaignArg } },
+  async ({ campaign }) => {
+    const actor = actorIn(campaign);
+    const cb = combatSvc.current(ctx, actor);
+    if (!cb) return ok(t.noCombat, { combat: null });
+    const condL = (x) => { const ci = conditionInfo(x); return ci ? T(ci.en, ci.fr) : x === 'exhaustion' ? T('Exhaustion', 'Épuisement') : x; };
+    const cur = cb.order.find((c) => c.id === cb.turnId);
+    const started = cb.log.some((l) => l.code === 'turn') || cb.round > 1;
+    const lines = [t.combatH(cb.name, cb.round), ''];
+    if (!started) lines.push(t.notStarted);
+    if (cur) lines.push(t.turnLine(cur.name, cur.ownerId === actor.userId));
+    else if (cb.order.length) lines.push(t.turnHidden);
+    lines.push('');
+    cb.order.forEach((c, i) => {
+      const bits = [`${t.initL} ${c.init ?? '?'}`];
+      if (c.hp && c.hp.current != null) bits.push(`${t.hpL2} ${c.hp.current}/${c.hp.max ?? '?'}${c.hp.temp ? ` (+${c.hp.temp})` : ''}`);
+      else if (c.hpState) bits.push(t.hp[c.hpState] || c.hpState);
+      if (c.ac != null && typeof c.ac !== 'object') bits.push(`${t.acL2} ${c.ac}`);
+      if (c.conditions?.length) bits.push(c.conditions.map(condL).join(', '));
+      if (c.exhaustion) bits.push(`${T('Exhaustion', 'Épuisement')} ${c.exhaustion}`);
+      if (c.hidden) bits.push(t.hiddenL);
+      if (c.ownerId === actor.userId) bits.push(t.yoursL);
+      lines.push(`${c.id === cb.turnId ? '▶' : ' '} ${i + 1}. **${c.name}** — ${bits.join(' · ')}`);
+    });
+    const log = cb.log.slice(-8);
+    if (log.length) lines.push('', `## ${t.combatLog}`, ...log.map((l) => `- ${l.q || l.text || l.code}`));
+    lines.push('', `_${t.combatFoot}_`);
+    const order = cb.order.map((c) => ({ id: c.id, name: c.name, init: c.init, kind: c.kind, hp: c.hp, hpState: c.hpState, conditions: c.conditions, current: c.id === cb.turnId, mine: c.ownerId === actor.userId }));
+    return ok(lines.join('\n'), { combat: { id: cb.id, name: cb.name, round: cb.round, turnId: cb.turnId, order } });
+  });
+
+  tool('post_session_event', { hints: ADD,
+    description: 'Post a short line to the feed of the game session in progress (what the table sees live in the app): loot found, a kill, a quote, a clue, an NPC or place met, a rest… Visible to the group by default: only post what the user asked you to share.',
+    input: {
+      text: z.string().min(1).max(2000).describe('The line to post, e.g. "Found 12 gp and a left boot"'),
+      kind: z.enum(['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest', 'other']).default('note'),
+      visibility: z.enum(['group', 'gm', 'private']).default('group'),
+      session_id: z.string().max(64).optional().describe('Session entry id (default: the session in progress)'),
+      campaign: campaignArg,
+    } },
+  async ({ text, kind, visibility, session_id, campaign }) => {
+    const actor = session_id ? actorForEntry(session_id, campaign) : actorIn(campaign);
+    const sid = session_id || sessions.live(ctx, actor)[0]?.id;
+    if (!sid) throw localError(404, 'no_session', t.noLiveSession);
+    const e = sessions.post(ctx, actor, sid, { body: text, kind, visibility });
+    return ok(t.feedPosted(e, F.visL(e.visibility)), { entry: { id: e.id, sessionId: sid, kind, visibility: e.visibility } });
+  });
+
   // ============================================================ référence SRD
   tool('srd_lookup', { hints: RO,
-    description: `Search the SRD 5.2.1 rules reference (spells, monsters, magic items, equipment, conditions, rules glossary, classes, feats, species…) by English or French name. Kinds: ${srd.KINDS.join(', ')}.`,
+    description: `Search the SRD 5.2.1 rules reference (spells, monsters, magic items, equipment, conditions, rules glossary, classes, feats, species…) by English or French name. Kinds (French ids): ${srd.KINDS.map((k) => (SRD_KINDS_EN[k] && SRD_KINDS_EN[k] !== k ? `${k} = ${SRD_KINDS_EN[k]}` : k)).join(', ')}.`,
     input: { q: z.string().min(1).max(100), kind: z.enum(srd.KINDS).optional(), limit: z.number().int().min(1).max(50).default(10) } },
   async ({ q, kind, limit }) => {
     if (!srd.available(ctx)) return fail(t.srdMissing);
@@ -548,8 +636,9 @@ export function buildServer(ctx, user) {
       items = entries.list(ctx, actor, { type: RECAP_TYPES.join(','), since: sinceIso, withChildren: true, full: true, limit: max_entries }).items;
     }
     const lastSession = session_id ? null : entries.list(ctx, actor, { type: 'session', sort: 'created', limit: 1 }).items[0] || null;
-    const activity = listActivity(ctx, actor, { limit: 100 }).filter((a) => a.createdAt >= sinceIso).slice(0, 60);
-    const rolls = dice.recent(ctx, actor, { limit: 50 }).filter((r) => r.createdAt >= sinceIso).slice(0, 30);
+    // l'activité et les jets suivent aussi max_entries (sortie bornée)
+    const activity = listActivity(ctx, actor, { limit: 100 }).filter((a) => a.createdAt >= sinceIso).slice(0, Math.min(60, max_entries * 2));
+    const rolls = dice.recent(ctx, actor, { limit: 50 }).filter((r) => r.createdAt >= sinceIso).slice(0, Math.min(30, max_entries));
     const camp = myCampaigns().find((c) => c.id === actor.campaignId);
     const out = [t.recapH(camp?.name || ''), '',
       session ? t.sessionLine({ ...session, title: F.title(session.title) }, when(session.createdAt)) : `${t.windowLine(when(sinceIso))}${lastSession ? t.latestSession({ ...lastSession, title: F.title(lastSession.title) }) : ''}`,
@@ -560,8 +649,9 @@ export function buildServer(ctx, user) {
     if (activity.length) out.push('', `## ${t.activityH2}`, ...activity.map(activityLine));
     if (rolls.length) out.push('', `## ${t.rollsH}`, ...rolls.map((r) => `- ${when(r.createdAt)} · ${r.userName}: ${r.label || r.expr} → ${r.result?.total ?? '?'} (${F.visL(r.visibility)})`));
     out.push('', t.recapFoot);
-    const slim = items.map((e) => ({ ...e, body: F.clip(e.body || '', 2000) }));
-    return ok(out.join('\n'), { campaignId: actor.campaignId, since: sinceIso, session, entries: slim, activity, rolls });
+    // structuré : un index (le texte porte déjà le contenu)
+    const slim = items.map((e) => ({ id: e.id, type: e.type, title: e.title, visibility: e.visibility, ownerName: e.ownerName, updatedAt: e.updatedAt }));
+    return ok(out.join('\n'), { campaignId: actor.campaignId, since: sinceIso, sessionId: session?.id || null, entries: slim, activityCount: activity.length, rollCount: rolls.length });
   });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)

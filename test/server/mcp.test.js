@@ -255,9 +255,9 @@ test('actions de jeu (moteur de règles partagé)', { skip: RULES ? false : 'sha
     return t.skip('services/characters.js ne reconnaît pas les actions du moteur (ACTIONS est un tableau) — à corriger hors du connecteur');
   }
   assert.ok(!r.isError, textOf(r));
-  assert.equal(r.structuredContent.character.sheet.hp.current, before - 3);
+  assert.equal(r.structuredContent.character.hp.current, before - 3);
   const u = await okCall('julien', 'undo_character', { character_id: char.id });
-  assert.equal(u.structuredContent.character.sheet.hp.current, before);
+  assert.equal(u.structuredContent.character.hp.current, before);
 });
 
 test('jets de dés', { skip: RULES ? false : 'shared/rules/index.js absent' }, async () => {
@@ -394,7 +394,7 @@ test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outi
     await run('add_comment', { entry_id: id, body: 'Ask about the anchor.' });
     await run('update_entry', { id, patch: { append: 'He lives near the docks.', status: 'open' } });
     const pub = await run('publish_entry', { id, visibility: 'group' });
-    assert.match(textOf(pub), /is now group/);
+    assert.match(textOf(pub), /is now visible to the group/);
     const g = await run('get_entry', { id });
     assert.match(textOf(g), /## Comments/);
     assert.match(textOf(g), /You can edit it: yes/);
@@ -459,4 +459,66 @@ test('soirée avec Claude : jet de compétence calculé depuis la fiche (avec av
   const boss = textOf(await okCall('noah', 'srd_get', { kind: 'monstre', id: 'goblin-boss' }));
   assert.match(boss, /## Actions/); assert.match(boss, /Scimitar/); assert.match(boss, /## (Bonus Actions|Actions bonus)/); assert.ok(!boss.includes('undefined'), boss);
   assert.match(textOf(await okCall('noah', 'srd_get', { kind: 'equipement', id: 'longsword' })), /(Damage: |Dégâts : )1d8 Slashing/);
+});
+
+test('MCP QA : termes dans la langue du compte, combat en cours, fil de séance, sorties légères, textes', async () => {
+  const id = data.char.id;
+  const { julien, gm, cid } = P;
+  // état ajouté : « Poisoned (Empoisonné) » en français, classes et espèce nommées
+  await okCall('julien', 'character_action', { character_id: id, action: 'condition', args: { name: 'poisoned' } });
+  const fr = textOf(await okCall('julien', 'list_characters', {}));
+  assert.match(fr, /Poisoned \(Empoisonné\)/, fr);
+  assert.match(fr, /Halfling \(Halfelin\)/, fr);
+  assert.match(fr, /Rogue \(Roublard\) 4, Thief \(Voleur\)/, fr);
+  // préférence « termes en français » de l'appli
+  await julien.patch('/api/me', { prefs: { termsStyle: 'french' } });
+  const M2 = await mcpClient(srv.base, M.julien.tokens.access_token);
+  const fr2 = textOf(await M2.callTool({ name: 'list_characters', arguments: {} }));
+  assert.match(fr2, /Empoisonné/); assert.ok(!fr2.includes('Poisoned'), fr2);
+  await M2.close();
+  await julien.patch('/api/me', { prefs: { termsStyle: 'bilingual' } });
+  // compte anglais : « Poisoned » seul
+  await julien.patch('/api/me', { lang: 'en' });
+  const M3 = await mcpClient(srv.base, M.julien.tokens.access_token);
+  const en = textOf(await M3.callTool({ name: 'list_characters', arguments: {} }));
+  assert.match(en, /Poisoned/); assert.ok(!en.includes('Empoisonné'), en); assert.match(en, /Rogue 4, Thief/);
+  const acts = textOf(await M3.callTool({ name: 'list_character_actions', arguments: {} }));
+  assert.ok(!/Dégâts/.test(acts), 'actions en anglais');
+  await M3.close();
+  await julien.patch('/api/me', { lang: 'fr' });
+  const actsFr = textOf(await okCall('julien', 'list_character_actions', {}));
+  assert.match(actsFr, /`damage` — Damage \(Dégâts\) — PV temporaires/);
+  // dégâts sans montant : message clair
+  await errCall('julien', 'character_action', { character_id: id, action: 'damage', args: {} }, /Valeur manquante/);
+  // résultat structuré léger (pas de fiche entière)
+  const ca = await okCall('julien', 'character_action', { character_id: id, action: 'condition', args: { name: 'poisoned', on: false } });
+  assert.equal(ca.structuredContent.character.sheet, undefined);
+  assert.ok(JSON.stringify(ca.structuredContent).length < 3000);
+  // combat : rien, puis un combat avec un gobelin caché
+  assert.match(textOf(await okCall('julien', 'get_combat', {})), /Aucun combat/);
+  const cb = (await gm.post(`/api/campaigns/${cid}/combats`, { name: 'Embuscade', combatants: [{ name: 'Gobelin', init: 12, kind: 'npc', hp: { current: 7, max: 7 } }, { name: 'Gobelin caché', init: 18, kind: 'npc', hidden: true }] })).body;
+  assert.ok(cb.id, JSON.stringify(cb));
+  await julien.post(`/api/campaigns/${cid}/combats/${cb.id}/ops`, { action: 'join', args: { characterId: id, init: 15 } });
+  const cj = textOf(await okCall('julien', 'get_combat', {}));
+  assert.match(cj, /Embuscade/); assert.match(cj, /Tobin/); assert.match(cj, /Gobelin/);
+  assert.ok(!cj.includes('Gobelin caché'), cj);
+  assert.match(textOf(await okCall('noah', 'get_combat', {})), /Gobelin caché/);
+  // fil de séance : pas de séance, puis une séance lancée
+  await errCall('julien', 'post_session_event', { text: 'Butin : 12 po' }, /Aucune séance en cours/);
+  const s = (await gm.post(`/api/campaigns/${cid}/sessions`, { title: 'Séance test' })).body;
+  const posted = await okCall('julien', 'post_session_event', { text: 'Butin : 12 po et une botte gauche', kind: 'loot' });
+  assert.match(textOf(posted), /fil de la séance \(groupe\)/);
+  const feedTxt = (await gm.get(`/api/campaigns/${cid}/sessions/${s.id}/feed`)).body.items.map((x) => x.body).join('\n');
+  assert.match(feedTxt, /botte gauche/);
+  await errCall('invite', 'post_session_event', { text: 'coucou' });
+  // publication : « visible par le groupe »
+  const n = textOf(await okCall('julien', 'create_entry', { type: 'note', title: 'À publier', body: 'x' }));
+  const nid = /id `([^`]+)`/.exec(n)[1];
+  assert.match(textOf(await okCall('julien', 'publish_entry', { id: nid, visibility: 'group' })), /est maintenant visible par le groupe/);
+  // ACL : noms des membres
+  const cu = textOf(await okCall('julien', 'create_entry', { type: 'note', title: 'Pour Rémy', body: 'x', visibility: 'custom', acl: ['remy'] }));
+  const cuId = /id `([^`]+)`/.exec(cu)[1];
+  assert.match(textOf(await okCall('julien', 'get_entry', { id: cuId })), /Partagée avec: .*\(remy\)/);
+  // SRD : « Fireball (Boule de feu) »
+  assert.match(textOf(await okCall('julien', 'srd_lookup', { q: 'fireball', kind: 'sort' })), /Fireball \(Boule de feu\)/);
 });
