@@ -23,12 +23,13 @@ import { knownTerm } from '../../../shared/i18n-terms.js';
 import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
 import { CLASS_STATS } from '../../../shared/i18n-terms.js';
 import { setHudHooks } from '../core/hud.js';
+import { xpCardHtml } from './_perso-niveau.js'; // G2 : XP (total, barre, montée disponible, journal)
 import { hooks as shellHooks } from '../core/shell.js';
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
 setHudHooks({ act, conditions: conditionsFlow });
-shellHooks.hudCharacter = (ctx) => (['fiche', 'sac'].includes(ctx.view?.id) ? shownChar(ctx) : null);
+shellHooks.hudCharacter = (ctx) => (['fiche', 'sac', 'sorts'].includes(ctx.view?.id) ? shownChar(ctx) : null);
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
@@ -158,7 +159,7 @@ function attacksCard(ctx, c, d) {
 
 function magicCard(ctx, c, d) {
   if (!d.slots.length && !d.pact.max && d.spellDc == null) return '';
-  return `<section class="card esp-card" data-key="magic" id="fd-magie" aria-labelledby="mg-h"><div class="card-h"><h2 id="mg-h">${ctx.icon('wand')}${ctx.th('espace.magic.title')}</h2>${d.spellDc != null ? `<span class="pill">${ctx.th('espace.magic.dc', { dc: d.spellDc, atk: sign(d.spellAttack) })}</span>` : ''}</div>
+  return `<section class="card esp-card" data-key="magic" id="fd-magie" aria-labelledby="mg-h"><div class="card-h"><h2 id="mg-h">${ctx.icon('wand')}${ctx.th('espace.magic.title')}</h2>${d.spellDc != null ? `<span class="pill">${ctx.th('espace.magic.dc', { dc: d.spellDc, atk: sign(d.spellAttack) })}</span>` : ''}<a class="btn sm" data-key="g2-mysp" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'sorts', id: c.id }))}">${ctx.icon('wand')}<span>${ctx.th('g2.nav.sorts')}</span></a></div>
     ${slotsBlock(ctx, c, d) || `<p class="muted small">${ctx.th('espace.magic.noSlots')}</p>`}</section>`;
 }
 
@@ -282,7 +283,7 @@ function render(ctx) {
     // l'essentiel d'abord : PV et états (bandeau + carte), attaques, magie, ressources, repos ; puis jets et détails
     main = `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
       ${attacksCard(ctx, c, d)}${magicCard(ctx, c, d)}${resourcesCard(ctx, c, d)}
-      <section class="card esp-card" data-key="rest" aria-labelledby="rt-h"><div class="card-h"><h2 id="rt-h">${icon('campfire')}${th('espace.rest.title')}</h2></div>${restsCard(ctx, c, d)}</section>
+      <section class="card esp-card" data-key="rest" aria-labelledby="rt-h"><div class="card-h"><h2 id="rt-h">${icon('campfire')}${th('espace.rest.title')}</h2></div>${restsCard(ctx, c, d)}</section>${xpCardHtml(ctx, c, d)}
       ${abilitiesCard(ctx, c, d)}${skillsCard(ctx, c, d)}${detailsCard(ctx, c, d)}${featuresCard(ctx, c, d)}</div>`;
   }
   const fab = paper ? `<button type="button" class="esp-fab" data-a="f-paper-view" aria-label="${th('espace.paper.open')}" title="${th('espace.paper.open')}" data-key="fab">${icon('paper')}</button>` : '';

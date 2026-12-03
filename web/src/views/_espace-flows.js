@@ -54,7 +54,9 @@ const subOptions = (classId) => { const c = getClass(classId); return c ? Object
 
 /** Assistant court : nom, niveau de suivi, espèce, classe(s), niveau, caractéristiques. */
 export function newCharacterWizard(ctx, { onDone, mode } = {}) {
-  const st = { step: 1, name: '', mode: mode === 'light' ? 'light' : 'full', hp: '', ac: '', species: 'human', classes: [{ id: 'fighter', level: 1, subclass: '' }], abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, busy: false };
+  // 2.0 (G2) : « Création guidée » (règles du SRD, pas à pas) par défaut ; « Saisie libre » (personnage existant) et suivi léger restent ici
+  const guided = !!hooks.guidedCreation;
+  const st = { step: 1, name: '', mode: mode === 'light' ? 'light' : guided ? 'guided' : 'full', hp: '', ac: '', species: 'human', classes: [{ id: 'fighter', level: 1, subclass: '' }], abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, busy: false };
   const read = (root) => {
     const f = root.querySelector('form');
     if (!f) return;
@@ -74,7 +76,7 @@ export function newCharacterWizard(ctx, { onDone, mode } = {}) {
       body = `<p class="muted">${th('espace.wiz.intro')}</p>
         ${fieldHtml({ id: 'name', label: t('espace.wiz.name'), value: st.name, required: true, maxlength: 80, autofocus: true, full: true, keep: false })}
         <fieldset class="field full"><legend>${th('espace.wiz.level')}</legend><div class="esp-modes">
-          ${[['full', 'shield', 'espace.mode.full', 'espace.wiz.fullHint'], ['light', 'heart', 'espace.mode.light', 'espace.wiz.lightHint']].map(([v, ic, l, h]) => `<label class="esp-mode"><input type="radio" name="mode" value="${v}"${st.mode === v ? ' checked' : ''}><span>${icon(ic)}<b>${th(l)}</b><small>${th(h)}</small></span></label>`).join('')}
+          ${[...(guided ? [['guided', 'spark', 'g2.wiz.guided', 'g2.wiz.guidedHint']] : []), ['full', 'shield', guided ? 'g2.wiz.free' : 'espace.mode.full', guided ? 'g2.wiz.freeHint' : 'espace.wiz.fullHint'], ['light', 'heart', 'espace.mode.light', 'espace.wiz.lightHint']].map(([v, ic, l, h]) => `<label class="esp-mode"><input type="radio" name="mode" value="${v}"${st.mode === v ? ' checked' : ''}><span>${icon(ic)}<b>${th(l)}</b><small>${th(h)}</small></span></label>`).join('')}
         </div></fieldset>`;
     } else if (st.step === 2 && st.mode === 'light') {
       body = `<p class="muted">${th('espace.wiz.lightIntro')}</p>
@@ -122,6 +124,7 @@ export function newCharacterWizard(ctx, { onDone, mode } = {}) {
   const next = (b, s) => {
     read(s.el);
     if (st.step === 1 && !st.name) { s.el.querySelector('.form-err').textContent = t('ui.required', { label: t('espace.wiz.name') }); s.el.querySelector('#f-name')?.focus(); return; }
+    if (st.step === 1 && st.mode === 'guided' && hooks.guidedCreation) { s.close(null); hooks.guidedCreation(ctx, { name: st.name, onDone }); return; }
     const last = (st.mode === 'light' && st.step === 2) || st.step === 3;
     if (last) { create(s); return; }
     st.step += 1; s.redraw();
@@ -223,6 +226,7 @@ export async function longRestFlow(ctx, c) {
 // ------------------------------------------------------------ montée de niveau
 /** Montée de niveau guidée : classe (ou multiclassage), sous-classe au niveau 3, PV fixes / au dé / saisis, aperçu. */
 export function levelUpFlow(ctx, c) {
+  if (hooks.guidedLevelUp) return hooks.guidedLevelUp(ctx, c); // 2.0 (G2) : montée de niveau avec ses choix (_perso-niveau.js)
   const d = derive(c.sheet);
   const light = !c.sheet.classes?.length;
   const st = { classId: d.classes[0]?.id || '', other: '', subclass: '', method: 'fixed', roll: '', hp: '' };

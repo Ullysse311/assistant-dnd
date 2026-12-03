@@ -432,7 +432,8 @@ export function recap(before, after, features = []) {
   add('init', 'Initiative', 'Initiative', before.init, after.init);
   add('speed', 'Speed', 'Vitesse', before.speed, after.speed);
   for (const ab of ABS) add(`abilities.${ab}`, AB_EN[ab], AB_FR[ab], before.abilities?.[ab], after.abilities?.[ab]);
-  for (const ab of ABS) add(`saves.${ab}`, `${AB_EN[ab]} saving throw`, `Sauvegarde de ${AB_FR[ab]}`, before.saves?.[ab]?.bonus, after.saves?.[ab]?.bonus);
+  // B-22 : « Sauvegarde d’Intelligence » (élision devant une voyelle), pas « de Intelligence »
+  for (const ab of ABS) add(`saves.${ab}`, `${AB_EN[ab]} saving throw`, `Sauvegarde ${/^[AEIOUÉ]/.test(AB_FR[ab]) ? 'd’' : 'de '}${AB_FR[ab]}`, before.saves?.[ab]?.bonus, after.saves?.[ab]?.bonus);
   const sk = (d) => Object.fromEntries(Object.entries(d.skills || {}).map(([k, v]) => [k, v.bonus]));
   const skB = sk(before), skA = sk(after);
   for (const k of Object.keys(skA)) add(`skills.${k}`, after.skills[k].en, after.skills[k].fr, skB[k], skA[k]);
@@ -464,7 +465,12 @@ export function recap(before, after, features = []) {
 const str = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const SKILL_IDS = ['acrobatics', 'animal-handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature',
   'perception', 'performance', 'persuasion', 'religion', 'sleight-of-hand', 'stealth', 'survival'];
-const skillId = (q) => { const n = slug(q); return SKILL_IDS.find((k) => k === n || k.replace(/-/g, '') === n.replace(/-/g, '')) || null; };
+/** Identifiants de compétence de la fiche (shared/i18n-terms.js : « animal », « sleight ») pour les identifiants longs du SRD
+    utilisés par la création et la progression (« animal-handling », « sleight-of-hand ») : sans cette conversion, normalize()
+    jetait ces deux maîtrises (chantier G2). */
+export const SHEET_SKILL_IDS = Object.freeze({ 'animal-handling': 'animal', 'sleight-of-hand': 'sleight' });
+export const sheetSkillId = (id) => SHEET_SKILL_IDS[id] || id;
+const skillId = (q) => { const n = slug(q); const long = Object.entries(SHEET_SKILL_IDS).find(([, v]) => v === n)?.[0] || n; const k = SKILL_IDS.find((x) => x === long || x.replace(/-/g, '') === long.replace(/-/g, '')); return k ? sheetSkillId(k) : null; };
 function ensureBuild(s) {
   if (!s.build || typeof s.build !== 'object') s.build = {};
   if (!s.build.options || typeof s.build.options !== 'object') s.build.options = {};

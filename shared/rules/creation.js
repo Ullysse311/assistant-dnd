@@ -11,7 +11,7 @@ import { getClass, getSpecies, CLASSES } from './classes.js';
 import { newSheet, derive } from './character.js';
 import { SPELLCASTING, cantripsMax, preparedMax, spellEntry, BONUS_CANTRIPS } from './spells.js';
 import { speciesOrigin, speciesSpells, speciesSpeed, speciesDarkvision } from './species.js';
-import { FEATS } from './progression.js';
+import { FEATS, sheetSkillId } from './progression.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const AB = { str: ['Strength', 'Force'], dex: ['Dexterity', 'Dextérité'], con: ['Constitution', 'Constitution'], int: ['Intelligence', 'Intelligence'], wis: ['Wisdom', 'Sagesse'], cha: ['Charisma', 'Charisme'] };
@@ -416,7 +416,7 @@ export function buildCharacter(choices = {}, opts = {}) {
   const abilities = Object.fromEntries(ABS.map((ab) => [ab, Math.min(20, (Number(ch.abilities?.base?.[ab]) || 10) + (Number(ch.backgroundBonus?.[ab]) || 0))]));
   // compétences : classe, historique, espèce (Sens aiguisés, Compétent), don Doué
   const skills = {};
-  const prof = (id) => { const k = slug(id); if (SKILLS.includes(k)) skills[k] = 1; };
+  const prof = (id) => { const k = slug(id); if (SKILLS.includes(k)) skills[sheetSkillId(k)] = 1; }; // identifiants de la fiche (G2)
   (ch.skills || []).forEach(prof); (bg?.skills || []).forEach(prof);
   if (origin.keenSenses) prof(origin.keenSenses);
   if (origin.skillful) prof(origin.skillful);
