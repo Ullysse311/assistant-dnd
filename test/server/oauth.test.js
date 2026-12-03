@@ -1,6 +1,7 @@
 // Serveur d'autorisation OAuth 2.1 du connecteur Claude : découverte, DCR, autorisation, jetons, révocation
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { startServer, party } from './helpers.js';
 import { sha256, addSeconds, now } from '../../server/lib/ids.js';
 import { fromAcceptLanguage } from '../../server/mcp/i18n.js';
@@ -381,12 +382,31 @@ test('refresh tournant : nouveau refresh à chaque usage ; réutilisation d’un
   // un autre client ne peut pas utiliser ce refresh
   const other = await registerClient(srv.base);
   assert.equal((await refreshTokens(srv, { client: other, refreshToken: r2.body.refresh_token })).body.error, 'invalid_grant');
-  // rejeu du premier refresh (déjà tourné) : vol présumé → toute la famille tombe
+  // rejeu du premier refresh, tourné il y a plus d'une minute : vol présumé → toute la famille tombe
+  const old = new Date(Date.now() - 5 * 60_000).toISOString();
+  srv.ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ?, last_used_at = ? WHERE token_hash = ?').run(old, old, createHash('sha256').update(tokens.refresh_token).digest('hex'));
   const replay = await refreshTokens(srv, { client, refreshToken: tokens.refresh_token });
   assert.equal(replay.status, 400);
   assert.equal(replay.body.error, 'invalid_grant');
   assert.equal(await accepted(r2.body.access_token), false);
   assert.equal((await refreshTokens(srv, { client, refreshToken: r2.body.refresh_token })).body.error, 'invalid_grant');
+});
+
+test('refresh : deux rafraîchissements simultanés (ou un nouvel essai après une réponse perdue) ne coupent pas la connexion', async () => {
+  const { client, tokens } = await connectAs(srv, 'julien');
+  const [a, b] = await Promise.all([refreshTokens(srv, { client, refreshToken: tokens.refresh_token }), refreshTokens(srv, { client, refreshToken: tokens.refresh_token })]);
+  assert.equal(a.status, 200, a.text);
+  assert.equal(b.status, 200, b.text);
+  assert.equal(await accepted(a.body.access_token), true);
+  assert.equal(await accepted(b.body.access_token), true);
+  // nouvel essai juste après (réponse perdue) : toujours accepté, la connexion continue
+  const retry = await refreshTokens(srv, { client, refreshToken: tokens.refresh_token });
+  assert.equal(retry.status, 200);
+  assert.equal((await refreshTokens(srv, { client, refreshToken: retry.body.refresh_token })).status, 200);
+  // un refresh RÉVOQUÉ (et non tourné) n'a pas de délai de grâce
+  const { client: c2, tokens: t2 } = await connectAs(srv, 'julien');
+  srv.ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ?').run(new Date().toISOString(), createHash('sha256').update(t2.refresh_token).digest('hex'));
+  assert.equal((await refreshTokens(srv, { client: c2, refreshToken: t2.refresh_token })).body.error, 'invalid_grant');
 });
 
 test('client confidentiel : secret exigé (client_secret_post ou client_secret_basic)', async () => {

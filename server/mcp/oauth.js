@@ -484,7 +484,10 @@ function refresh(ctx, client, b) {
   const row = ctx.db.prepare("SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind = 'refresh'").get(sha256(rt));
   if (!row || row.client_id !== client.client_id) throw new OAuthFail(400, 'invalid_grant', 'Unknown refresh token');
   if (row.revoked_at) {
-    // réutilisation d'un refresh déjà tourné ou révoqué : vol probable, on coupe toute la famille
+    // tout juste tourné (deux rafraîchissements simultanés, ou un nouvel essai après une réponse perdue) : on
+    // réémet au lieu de couper la connexion ; au-delà de ce délai, ou s'il a été révoqué : vol probable
+    const again = graceReissue(ctx, client, row);
+    if (again) return again;
     revokeFamily(ctx, row.family);
     throw new OAuthFail(400, 'invalid_grant', 'Refresh token already used or revoked');
   }
@@ -497,10 +500,33 @@ function refresh(ctx, client, b) {
   const asked = scope ? scope.split(/\s+/).filter((s) => original.includes(s)) : [];
   const nextScope = asked.includes('grimoire') ? asked.join(' ') : original.join(' ');
   const out = ctx.db.transaction(() => {
-    const r = ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ?, last_used_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(now(), now(), row.token_hash);
+    const t = now(); // même instant pour revoked_at et last_used_at : c'est la marque d'une rotation
+    const r = ctx.db.prepare('UPDATE oauth_tokens SET revoked_at = ?, last_used_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(t, t, row.token_hash);
     if (!r.changes) return null;
     return issueTokens(ctx, { clientId: client.client_id, userId: row.user_id, scope: nextScope, resource: row.resource || mcpUrl(ctx), family: row.family });
   })();
-  if (!out) { revokeFamily(ctx, row.family); throw new OAuthFail(400, 'invalid_grant', 'Refresh token already used or revoked'); }
+  if (!out) {
+    // perdu la course contre un rafraîchissement simultané du même jeton
+    const again = graceReissue(ctx, client, ctx.db.prepare('SELECT * FROM oauth_tokens WHERE token_hash = ?').get(row.token_hash));
+    if (again) return again;
+    revokeFamily(ctx, row.family);
+    throw new OAuthFail(400, 'invalid_grant', 'Refresh token already used or revoked');
+  }
   return out;
+}
+
+/** Délai pendant lequel un refresh qui vient d'être tourné peut encore servir (rafraîchissements concurrents). */
+export const REFRESH_GRACE_MS = 60_000;
+/**
+ * Réémission « de grâce » : le refresh présenté vient d'être tourné (pas révoqué), il y a moins de
+ * REFRESH_GRACE_MS, et sa famille est toujours vivante (aucune révocation pour vol entre-temps).
+ */
+function graceReissue(ctx, client, row) {
+  if (!row || !row.revoked_at || !row.last_used_at || row.revoked_at !== row.last_used_at) return null; // révocation, pas rotation
+  if (Date.now() - Date.parse(row.revoked_at) > REFRESH_GRACE_MS) return null;
+  const alive = ctx.db.prepare("SELECT 1 FROM oauth_tokens WHERE family = ? AND kind = 'refresh' AND revoked_at IS NULL LIMIT 1").get(row.family);
+  if (!alive) return null;
+  const user = ctx.db.prepare('SELECT disabled FROM users WHERE id = ?').get(row.user_id);
+  if (!user || user.disabled) return null;
+  return issueTokens(ctx, { clientId: client.client_id, userId: row.user_id, scope: row.scope || 'grimoire', resource: row.resource || mcpUrl(ctx), family: row.family });
 }
