@@ -1,14 +1,22 @@
 /* Vue « Sac » (id sac) : inventaire par catégories (quantités, objets suivis et consommables avec gros boutons
    −1/+1, objets magiques et harmonisation) et bourse (pp, po, pe, pa, pc : gain, paiement avec rendu de monnaie,
    change). Tout passe par les actions du moteur (itemAdd, itemUse, itemSet, itemUpdate, itemRemove, attune,
-   money, convert), avec annulation. */
+   money, convert), avec annulation.
+   2.0 (chantier G1, objets v2) : poids porté et capacité de port (derive().carry), ajout rapide avec les objets du SRD
+   proposés à la frappe (poids, prix, profil d'arme ou d'armure), éditeur complet d'objet personnalisé, fiche d'un objet
+   (description repliable, charges, effets déclarés), équiper / déséquiper, harmonisation seulement si l'objet la
+   demande, « Depuis la campagne » (fiches « objet » du wiki et butins). */
 import { derive, COINS, ITEM_CATEGORIES, totalCp, cpStr } from '../../../shared/rules/index.js';
 import { myChars, shownChar, act, espNav, commandBar, skel } from './_espace.js';
-import { moneyFlow, itemEditFlow } from './_espace-flows.js';
+import { moneyFlow } from './_espace-flows.js';
 import { normTitle } from './_espace-logic.js';
+import { itemEditor, srdItems, srdMatch, equippable, weaponLine, armorLine } from './_g1-flows.js';
+import { carryInfo, fmtWeight, bestUnit, srdItemArgs } from './_g1-logic.js';
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 const itemTerm = (ctx, it) => (it.nameEn && it.name && normTitle(it.nameEn) !== normTitle(it.name) ? ctx.term(it.nameEn, it.name) : ctx.esc(nameOf(ctx, it)));
+const coinLabel = (ctx, id) => COINS.find((x) => x.id === id)?.[ctx.lang === 'en' ? 'en' : 'fr'] || id;
+const valueText = (ctx, gp) => { const [n, u] = bestUnit(gp); return `${ctx.fmtNum(n)} ${coinLabel(ctx, u)}`; };
 
 function purse(ctx, c) {
   const { th, esc, icon } = ctx;
@@ -20,6 +28,16 @@ function purse(ctx, c) {
     ${own ? `<div class="row"><button type="button" class="btn primary" data-a="sac-money" data-m="gain">${icon('plus')}<span>${th('espace.money.gain')}</span></button><button type="button" class="btn" data-a="sac-money" data-m="pay">${icon('minus')}<span>${th('espace.money.pay')}</span></button><button type="button" class="btn ghost" data-a="sac-money" data-m="convert">${icon('refresh')}<span>${th('espace.money.convert')}</span></button></div>` : ''}</section>`;
 }
 
+/** Poids porté et capacité de port (SRD 5.2.1 p. 178) : jauge, avec les pièces (50 pièces = 1 lb). */
+function carry(ctx, d) {
+  const k = carryInfo(d.carry);
+  if (!k.capacity) return '';
+  const lang = ctx.lang === 'en' ? 'en' : 'fr';
+  return `<section class="card g1-carry${k.tone ? ' ' + k.tone : ''}" data-key="carry" aria-labelledby="ca-h"><div class="card-h"><h2 id="ca-h">${ctx.icon('bag')}${ctx.th('g1.carry.title')}</h2><b class="num">${ctx.esc(fmtWeight(k.weight, lang))} / ${ctx.esc(fmtWeight(k.capacity, lang))}</b></div>
+    <div class="bar ${k.tone}" role="meter" aria-label="${ctx.th('g1.carry.meter', { w: fmtWeight(k.weight, lang), cap: fmtWeight(k.capacity, lang) })}" aria-valuemin="0" aria-valuemax="${k.capacity}" aria-valuenow="${Math.min(k.weight, k.capacity)}"><i style="width:${Math.min(100, k.pct)}%"></i></div>
+    <p class="hint">${ctx.th(k.weight > k.capacity ? 'g1.carry.over' : 'g1.carry.hint', { drag: fmtWeight(k.drag, lang) })}</p></section>`;
+}
+
 function tracked(ctx, c, inv) {
   const { th, esc, icon } = ctx;
   const list = inv.filter((it) => it.tracked || it.cat === 'consumable' || it.cat === 'ammo').filter((it) => it.tracked || it.qty > 1);
@@ -29,25 +47,72 @@ function tracked(ctx, c, inv) {
       <div class="esp-track-c"><button type="button" class="btn lg chipbtn" data-a="sac-use" data-id="${esc(it.id)}"${it.qty > 0 ? '' : ' disabled'} aria-label="${th('espace.inv.useOne', { name: nameOf(ctx, it) })}">−1</button><b class="num esp-track-q" aria-live="polite">${it.qty}</b><button type="button" class="btn lg primary" data-a="sac-plus" data-id="${esc(it.id)}" aria-label="${th('espace.inv.addOne', { name: nameOf(ctx, it) })}">+1</button></div></div>`).join('')}</div></section>`;
 }
 
+let DL = { lang: '', html: '' };
+/** Suggestions du SRD pour l'ajout rapide (datalist), calculées une fois par langue. */
+function srdDatalistHtml(ctx) {
+  const q = ctx.use('g1:srd-items', { loader: srdItems, ttl: 24 * 3600 * 1000 });
+  if (!q.data) return '<datalist id="sac-srd"></datalist>';
+  if (DL.lang !== ctx.lang) {
+    const seen = new Set();
+    const opts = [];
+    for (const rec of [...q.data.equip, ...q.data.magic]) {
+      for (const n of ctx.lang === 'en' ? [rec.n] : [rec.fr, rec.n]) {
+        const k = String(n || '').toLowerCase();
+        if (!n || seen.has(k)) continue;
+        seen.add(k);
+        opts.push(`<option value="${ctx.esc(n)}"></option>`);
+      }
+    }
+    DL = { lang: ctx.lang, html: `<datalist id="sac-srd">${opts.join('')}</datalist>` };
+  }
+  return DL.html;
+}
+
 function inventory(ctx, c, inv, d) {
   const { th, esc, icon } = ctx;
   const own = c.access === 'owner';
   const qn = normTitle(ctx.ui.q || '');
-  const shown = qn ? inv.filter((it) => normTitle(`${it.name} ${it.nameEn} ${it.note}`).includes(qn)) : inv;
+  const shown = qn ? inv.filter((it) => normTitle(`${it.name} ${it.nameEn} ${it.note} ${it.desc || ''}`).includes(qn)) : inv;
   const attuned = new Set(c.sheet.attuned || []);
+  const bonuses = c.sheet.bonuses || [];
+  const lang = ctx.lang === 'en' ? 'en' : 'fr';
   const cats = ITEM_CATEGORIES.map((cat) => [cat, shown.filter((it) => (it.cat || 'misc') === cat.id)]).filter(([, l]) => l.length);
-  const row = (it) => `<li class="esp-item" data-key="it-${esc(it.id)}"><div class="grow"><span class="t">${itemTerm(ctx, it)}</span>${attuned.has(it.id) ? ` <span class="pill ok">${icon('spark')}${ctx.term('Attuned', 'Harmonisé')}</span>` : ''}${it.tracked ? ` <span class="pill line">${th('espace.inv.trackedShort')}</span>` : ''}
-      ${it.note ? `<br><span class="s">${esc(it.note)}</span>` : ''}${it.value ? `<br><span class="s">${th('espace.inv.valueEach', { v: ctx.fmtNum(it.value) })}</span>` : ''}</div>
-    <div class="row nowrap esp-item-c">${own ? `<button type="button" class="iconbtn bordered" data-a="sac-use" data-id="${esc(it.id)}"${it.qty > 0 ? '' : ' disabled'} aria-label="${th('espace.inv.useOne', { name: nameOf(ctx, it) })}">${icon('minus')}</button>` : ''}<b class="num esp-qty">×${it.qty}</b>${own ? `<button type="button" class="iconbtn bordered" data-a="sac-plus" data-id="${esc(it.id)}" aria-label="${th('espace.inv.addOne', { name: nameOf(ctx, it) })}">${icon('plus')}</button>
-      ${it.cat === 'magic' ? `<button type="button" class="iconbtn" data-a="sac-attune" data-id="${esc(it.id)}" aria-pressed="${attuned.has(it.id)}" aria-label="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nameOf(ctx, it) })}" title="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nameOf(ctx, it) })}">${icon('spark')}</button>` : ''}
-      <button type="button" class="iconbtn" data-a="sac-edit" data-id="${esc(it.id)}" aria-label="${th('espace.inv.editOne', { name: nameOf(ctx, it) })}">${icon('edit')}</button>
-      <button type="button" class="iconbtn" data-a="sac-rm" data-id="${esc(it.id)}" aria-label="${th('espace.inv.removeOne', { name: nameOf(ctx, it) })}">${icon('trash')}</button>` : ''}</div></li>`;
-  const magicCount = cats.some(([cat]) => cat.id === 'magic') ? `<span class="pill">${ctx.term('Attunement', 'Harmonisation')} ${attuned.size}/${d.attunementMax}</span>` : '';
+  const row = (it) => {
+    const nm = nameOf(ctx, it);
+    const pills = [
+      it.equipped ? `<span class="pill ok">${icon('check')}${th('g1.item.equippedPill')}</span>` : '',
+      attuned.has(it.id) ? `<span class="pill ok">${icon('spark')}${ctx.term('Attuned', 'Harmonisé')}</span>` : it.attunement ? `<span class="pill warn">${th('g1.item.attunePill')}</span>` : '',
+      it.rarity ? `<span class="pill line">${th('g1.rarity.' + it.rarity)}</span>` : '',
+      it.tracked ? `<span class="pill line">${th('espace.inv.trackedShort')}</span>` : '',
+    ].join(' ');
+    const facts = [
+      it.weapon ? weaponLine(it.weapon) : '', it.armor ? armorLine(it.armor) : '',
+      it.weight !== undefined ? (it.qty > 1 ? th('g1.item.weightEach', { w: fmtWeight(it.weight, lang) }) : esc(fmtWeight(it.weight, lang))) : '',
+      it.value ? th('g1.item.valueEach', { v: valueText(ctx, it.value) }) : '',
+    ].filter(Boolean);
+    const charges = it.charges ? `<span class="g1-ch">${th('g1.item.chargesShort', { n: it.charges.value, max: it.charges.max })}${own ? ` <button type="button" class="iconbtn sm bordered" data-a="g1-item-charge" data-char="${esc(c.id)}" data-id="${esc(it.id)}" data-op="use"${it.charges.value > 0 ? '' : ' disabled'} aria-label="${th('g1.item.chargeUse', { name: nm })}">${icon('minus')}</button><button type="button" class="iconbtn sm bordered" data-a="g1-item-charge" data-char="${esc(c.id)}" data-id="${esc(it.id)}" data-op="recover"${it.charges.value < it.charges.max ? '' : ' disabled'} aria-label="${th('g1.item.chargeRecover', { name: nm })}">${icon('plus')}</button>` : ''}</span>` : '';
+    const nb = bonuses.filter((b) => b.itemId === it.id).length;
+    const canEquip = own && equippable(it, bonuses);
+    // l'harmonisation n'est proposée que si l'objet la demande (ou s'il l'est déjà, ou objet magique 1.x sans détails)
+    const canAttune = own && (it.attunement || attuned.has(it.id) || (it.cat === 'magic' && !it.rarity && !it.attunement && !it.desc));
+    return `<li class="esp-item" data-key="it-${esc(it.id)}"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}">${itemTerm(ctx, it)}</button> ${pills}
+      ${facts.length || charges || nb ? `<br><span class="s g1-facts-line">${facts.map((x) => `<span>${x.startsWith('<') ? x : esc(x)}</span>`).join('')}${nb ? `<span>${th('g1.item.effectsN', { n: nb })}</span>` : ''}</span>${charges}` : ''}
+      ${it.note ? `<br><span class="s">${esc(it.note)}</span>` : ''}
+      ${it.desc ? `<details class="g1-desc-d"><summary>${th('g1.item.desc')}</summary><div class="prose g1-desc">${ctx.md(it.desc)}</div></details>` : ''}</div>
+    <div class="row nowrap esp-item-c">${own ? `<button type="button" class="iconbtn bordered" data-a="sac-use" data-id="${esc(it.id)}"${it.qty > 0 ? '' : ' disabled'} aria-label="${th('espace.inv.useOne', { name: nm })}">${icon('minus')}</button>` : ''}<b class="num esp-qty">×${it.qty}</b>${own ? `<button type="button" class="iconbtn bordered" data-a="sac-plus" data-id="${esc(it.id)}" aria-label="${th('espace.inv.addOne', { name: nm })}">${icon('plus')}</button>
+      ${canEquip ? `<button type="button" class="iconbtn${it.equipped ? ' on' : ''}" data-a="g1-item-equip" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-pressed="${!!it.equipped}" aria-label="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nm })}" title="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nm })}">${icon('shield')}</button>` : ''}
+      ${canAttune ? `<button type="button" class="iconbtn${attuned.has(it.id) ? ' on' : ''}" data-a="sac-attune" data-id="${esc(it.id)}" aria-pressed="${attuned.has(it.id)}" aria-label="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nm })}" title="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nm })}">${icon('spark')}</button>` : ''}
+      <button type="button" class="iconbtn" data-a="sac-edit" data-id="${esc(it.id)}" aria-label="${th('espace.inv.editOne', { name: nm })}">${icon('edit')}</button>
+      <button type="button" class="iconbtn" data-a="sac-rm" data-id="${esc(it.id)}" aria-label="${th('espace.inv.removeOne', { name: nm })}">${icon('trash')}</button>` : ''}</div></li>`;
+  };
+  const magicCount = attuned.size || inv.some((it) => it.attunement || it.cat === 'magic') ? `<span class="pill">${ctx.term('Attunement', 'Harmonisation')} ${attuned.size}/${d.attunementMax}</span>` : '';
   return `<section class="card" data-key="inv" aria-labelledby="iv-h"><div class="card-h"><h2 id="iv-h">${icon('bag')}${th('espace.inv.title')}</h2><span class="row nowrap">${magicCount}<span class="pill line">${th('espace.moi.items', { n: inv.length })}</span></span></div>
-    ${own ? `<form class="esp-additem" data-form="sac-add" data-key="addform"><label class="sr" for="sac-name">${th('espace.inv.name')}</label><input id="sac-name" name="name" type="text" maxlength="80" placeholder="${th('espace.inv.addPh')}" autocomplete="off" data-keep="1" enterkeyhint="done">
+    ${own ? `<form class="esp-additem" data-form="sac-add" data-key="addform"><label class="sr" for="sac-name">${th('espace.inv.name')}</label><input id="sac-name" name="name" type="text" maxlength="80" placeholder="${th('espace.inv.addPh')}" autocomplete="off" data-keep="1" enterkeyhint="done" list="sac-srd" aria-describedby="sac-add-h">
       <label class="sr" for="sac-qty">${th('espace.inv.qty')}</label><input id="sac-qty" name="qty" type="number" inputmode="numeric" min="1" max="9999" value="1" class="esp-num">
       <label class="sr" for="sac-cat">${th('espace.inv.cat')}</label><select id="sac-cat" name="cat">${ITEM_CATEGORIES.map((x) => `<option value="${x.id}"${x.id === (ctx.ui.lastCat || 'gear') ? ' selected' : ''}>${esc(ctx.termText(x.en, x.fr))}</option>`).join('')}</select>
-      <button type="submit" class="btn primary">${icon('plus')}<span>${th('dash.add')}</span></button></form>` : ''}
+      <button type="submit" class="btn primary">${icon('plus')}<span>${th('dash.add')}</span></button></form>${srdDatalistHtml(ctx)}
+      <p class="hint" id="sac-add-h">${th('g1.sac.addHint')}</p>
+      <div class="row g1-sac-more" data-key="sac-more"><button type="button" class="btn ghost sm" data-a="g1-item-new" data-char="${esc(c.id)}">${icon('edit')}<span>${th('g1.sac.full')}</span></button><button type="button" class="btn ghost sm" data-a="g1-take-pick" data-char="${esc(c.id)}">${icon('book')}<span>${th('g1.take.fromCampaign')}</span></button></div>` : ''}
     ${inv.length > 6 ? `<label class="sr" for="sac-q">${th('espace.inv.search')}</label><input id="sac-q" type="search" data-bind="q" value="${esc(ctx.ui.q || '')}" placeholder="${th('espace.inv.search')}" autocomplete="off" class="esp-search">` : ''}
     ${cats.length ? cats.map(([cat, l]) => `<h3 class="esp-cat" data-key="cat-${cat.id}">${esc(ctx.termText(cat.en, cat.fr))} <small class="muted">${l.length}</small></h3><ul class="list esp-items" data-key="cl-${cat.id}">${l.map(row).join('')}</ul>`).join('')
     : `<div class="empty"><p>${th(inv.length ? 'espace.inv.noMatch' : 'espace.inv.empty')}</p></div>`}</section>`;
@@ -67,7 +132,7 @@ export default {
     }
     const inv = (c.sheet.inventory || []).filter(Boolean);
     const d = derive(c.sheet);
-    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${purse(ctx, c)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
+    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${purse(ctx, c)}${carry(ctx, d)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
   },
   actions: {
     'sac-money': (el, ctx) => moneyFlow(ctx, shownChar(ctx), el.dataset.m),
@@ -79,7 +144,8 @@ export default {
       return null;
     },
     'sac-attune': (el, ctx) => act(ctx, shownChar(ctx), 'attune', { id: el.dataset.id }),
-    'sac-edit': (el, ctx) => { const c = shownChar(ctx); const it = (c.sheet.inventory || []).find((x) => x.id === el.dataset.id); if (it) itemEditFlow(ctx, c, it); },
+    // 2.0 : l'éditeur complet (objets v2) remplace la petite fenêtre 1.x
+    'sac-edit': (el, ctx) => { const c = shownChar(ctx); const it = (c.sheet.inventory || []).find((x) => x.id === el.dataset.id); if (it) itemEditor(ctx, c, it); },
     'sac-rm': async (el, ctx) => {
       const c = shownChar(ctx); const it = (c.sheet.inventory || []).find((x) => x.id === el.dataset.id); if (!it) return;
       if (!(await ctx.confirm(ctx.t('espace.inv.removeQ', { name: nameOf(ctx, it), n: it.qty }), { danger: true, ok: ctx.t('espace.inv.remove') }))) return;
@@ -90,8 +156,16 @@ export default {
     'sac-add': async (form, ctx, v) => {
       const name = String(v.name || '').trim();
       if (!name) { form.querySelector('[name="name"]')?.focus(); return; }
+      const qty = Math.max(1, Math.min(9999, Math.trunc(Number(v.qty)) || 1));
+      if (!(Number(v.qty) >= 1 && Number(v.qty) <= 9999)) { ctx.toast(ctx.t('g1.err.qty'), { type: 'warn' }); form.querySelector('[name="qty"]')?.focus(); return; }
       ctx.ui.lastCat = v.cat;
-      const res = await act(ctx, shownChar(ctx), 'itemAdd', { name, qty: Math.max(1, Number(v.qty) || 1), cat: v.cat || 'gear' });
+      // objet du SRD reconnu par son nom (FR ou EN) : poids, prix, catégorie et profil d'arme ou d'armure ; sinon objet libre
+      // (un objet du même nom déjà dans le sac garde sa ligne : la quantité s'ajoute, comme en 1.x)
+      const c = shownChar(ctx);
+      const same = (c?.sheet?.inventory || []).find((x) => [x.name, x.nameEn].some((n) => normTitle(n) && normTitle(n) === normTitle(name)));
+      const m = same ? null : await srdMatch(name);
+      const args = m ? { ...srdItemArgs(m.rec, m.kind, ctx.lang), qty } : { name, qty, cat: v.cat || 'gear' };
+      const res = await act(ctx, c, 'itemAdd', args);
       if (res) { const n = form.querySelector('[name="name"]'); n.value = ''; form.querySelector('[name="qty"]').value = '1'; n.focus(); }
     },
   },

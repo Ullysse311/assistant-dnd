@@ -365,7 +365,7 @@ export function itemActions(K) {
           for (const x of s.inventory) {
             if (x !== it && x.equipped && x.armor && (x.armor.type === 'shield') === shieldSlot) {
               delete x.equipped;
-              msgs.push(M('info', t(`${itemLabel(x)} retiré(e) : une seule ${shieldSlot ? 'protection de ce type' : 'armure'} à la fois.`,
+              msgs.push(M('info', t(`Retiré : ${itemLabel(x)} (une seule ${shieldSlot ? 'protection de ce type' : 'armure'} à la fois).`,
                 `${itemLabel(x, 'en')} taken off: you can wear only one ${shieldSlot ? 'Shield' : 'suit of armor'} at a time.`), 'item-unequipped', { id: x.id }));
             }
           }
@@ -399,7 +399,7 @@ export function itemActions(K) {
       if (op === 'use') {
         const n = a.n === undefined ? 1 : num(ctx, a.n, 'nombre', 'number');
         if (n < 1) fail(t('Nombre invalide.', 'Invalid number.'), 'invalid-number');
-        if (c.value < n) fail(t(`Il ne reste que ${c.value} charge(s) à ${lab}.`, `${lab} has only ${c.value} charge(s) left.`), 'charges-empty');
+        if (c.value < n) fail(t(`${lab} : ${c.value ? `il ne reste que ${c.value} ${c.value > 1 ? 'charges' : 'charge'}` : 'plus aucune charge'}.`, `${lab} has ${c.value ? `only ${c.value} ${c.value > 1 ? 'charges' : 'charge'}` : 'no charges'} left.`), 'charges-empty');
         c.value -= n;
       } else if (op === 'recover') {
         const n = a.n === undefined ? 1 : num(ctx, a.n, 'nombre', 'number');
@@ -429,7 +429,7 @@ export function itemActions(K) {
       }
       K.combatLog(s, `${itemLabel(it)} −${n}`);
       const msgs = where ? [] : [M('info', t(`Pense à ramasser ${lab} après le combat (action pickUp).`, `Remember to pick up ${lab} after the fight (pickUp action).`), 'pickup-later', { id: it.id, n })];
-      return { q: t(`${n} × ${lab} lancé(s)`, `${n} × ${lab} thrown`), d: `→ ${it.qty}`, msgs, data: { id: it.id } };
+      return { q: t(`Lancer : ${n} × ${lab}`, `${n} × ${lab} thrown`), d: `→ ${it.qty}`, msgs, data: { id: it.id } };
     },
     /** Ramasser des armes lancées (ou tout objet) : +n au sac. Sans n : tout ce qui a été lancé pendant le dernier combat. */
     pickUp(s, a, ctx) {

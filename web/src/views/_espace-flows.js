@@ -13,10 +13,11 @@ import { registerGlobalActions } from '../core/actions.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { themePicker } from './_shared.js';
 import {
-  derive, apply as applyRule, CLASSES, SPECIES, getClass, getSpecies, fixedHp, ABILITIES, SKILLS, ARMORS, COINS, CONDITIONS, ITEM_CATEGORIES, findItem,
+  derive, apply as applyRule, CLASSES, SPECIES, getClass, getSpecies, fixedHp, ABILITIES, SKILLS, ARMORS, COINS, CONDITIONS, findItem,
 } from '../../../shared/rules/index.js';
 import { act, saveSheet, patchCharMeta, patchChar, charsKey, hooks, uploadAsset, assetUrl, choose } from './_espace.js';
 import { STANDARD_ARRAY } from './_espace-logic.js';
+import { itemEditor } from './_g1-flows.js';
 
 const LANG = () => (document.documentElement.lang === 'en' ? 'en' : 'fr');
 /** « circle-of-the-shepherd » → « Circle Of The Shepherd » (sous-classe hors SRD). */
@@ -508,21 +509,23 @@ function weaponsFlow(ctx, c) {
     <button type="button" class="btn ghost danger sm" data-rmw="${i}">${icon('trash')}<span>${th('espace.atk.remove')}</span></button></fieldset>`;
   const s = openSheet({
     title: `${icon('sword')} ${th('espace.atk.edit')}`, wide: true,
-    body: `<div class="stack esp-weapons">${list.map(row).join('') || `<p class="muted">${th('espace.atk.none')}</p>`}</div><button type="button" class="btn ghost" data-addw>${icon('plus')}<span>${th('espace.atk.add')}</span></button>`,
+    body: `<p class="hint">${th('g1.atk.editHint')}</p><div class="stack esp-weapons">${list.map(row).join('') || `<p class="muted">${th('espace.atk.none')}</p>`}</div><button type="button" class="btn ghost" data-addw>${icon('plus')}<span>${th('espace.atk.add')}</span></button>`,
     foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${th('ui.save')}</button>`,
   });
-  const collect = () => Array.from(s.el.querySelectorAll('fieldset.esp-weapon')).map((fs) => {
+  // B-07 : la lecture garde toutes les lignes (index = data-i) ; les lignes sans nom ne sont écartées qu'à l'enregistrement
+  const collect = (keepEmpty = false) => Array.from(s.el.querySelectorAll('fieldset.esp-weapon')).map((fs) => {
     const i = Number(fs.dataset.i);
     const w = list[i] || {};
     const name = fs.querySelector('[name="name"]').value.trim();
     const ranged = fs.querySelector('[name="ranged"]').checked;
-    return { ...w, id: w.id || 'w' + Date.now().toString(36) + i, ...(LANG() === 'en' ? { nameEn: name, name: w.name || name } : { name, nameEn: w.nameEn || '' }), die: fs.querySelector('[name="die"]').value.trim() || '1d4', ability: fs.querySelector('[name="ability"]').value, bonus: Number(fs.querySelector('[name="bonus"]').value) || 0, type: fs.querySelector('[name="type"]').value.trim(), range: fs.querySelector('[name="range"]').value.trim(), ranged };
-  }).filter((w) => w.name || w.nameEn);
-  const redraw = () => { s.setBody(`<div class="stack esp-weapons">${list.map(row).join('') || `<p class="muted">${th('espace.atk.none')}</p>`}</div><button type="button" class="btn ghost" data-addw>${icon('plus')}<span>${th('espace.atk.add')}</span></button>`); };
+    // nom vidé : la ligne reste vide (B-07), elle sera écartée à l'enregistrement
+    return { ...w, id: w.id || 'w' + Date.now().toString(36) + i, ...(LANG() === 'en' ? { nameEn: name, name: name ? w.name || name : '' } : { name, nameEn: name ? w.nameEn || '' : '' }), die: fs.querySelector('[name="die"]').value.trim() || '1d4', ability: fs.querySelector('[name="ability"]').value, bonus: Number(fs.querySelector('[name="bonus"]').value) || 0, type: fs.querySelector('[name="type"]').value.trim(), range: fs.querySelector('[name="range"]').value.trim(), ranged };
+  }).filter((w) => keepEmpty || w.name || w.nameEn);
+  const redraw = () => { s.setBody(`<p class="hint">${th('g1.atk.editHint')}</p><div class="stack esp-weapons">${list.map(row).join('') || `<p class="muted">${th('espace.atk.none')}</p>`}</div><button type="button" class="btn ghost" data-addw>${icon('plus')}<span>${th('espace.atk.add')}</span></button>`); };
   s.el.addEventListener('click', (ev) => {
-    if (ev.target.closest('[data-addw]')) { const cur = collect(); list.length = 0; list.push(...cur, { name: '', die: '1d6', ability: 'str', bonus: 0 }); redraw(); s.el.querySelector('fieldset.esp-weapon:last-of-type input')?.focus(); }
+    if (ev.target.closest('[data-addw]')) { const cur = collect(true); list.length = 0; list.push(...cur, { name: '', die: '1d6', ability: 'str', bonus: 0 }); redraw(); s.el.querySelector('fieldset.esp-weapon:last-of-type input')?.focus(); }
     const rm = ev.target.closest('[data-rmw]');
-    if (rm) { const cur = collect(); list.length = 0; list.push(...cur.filter((_, i) => i !== Number(rm.dataset.rmw))); redraw(); }
+    if (rm) { const cur = collect(true); list.length = 0; list.push(...cur.filter((_, i) => i !== Number(rm.dataset.rmw))); redraw(); }
   });
   s.el.querySelector('[data-ok]').onclick = async () => { const weapons = collect(); s.close(true); await saveSheet(ctx, c, { ...s0, weapons }, t('espace.atk.edit')); };
 }
@@ -581,24 +584,8 @@ export async function moneyFlow(ctx, c, mode = 'gain') {
 }
 
 // ------------------------------------------------------------ objets
-export async function itemEditFlow(ctx, c, it) {
-  const v = await ctx.form({
-    title: t(it ? 'espace.inv.edit' : 'espace.inv.add'),
-    fields: [
-      { id: 'name', label: t('espace.inv.name'), value: it ? (LANG() === 'en' ? it.nameEn || it.name : it.name || it.nameEn) : '', required: true, autofocus: !it, maxlength: 80, full: true },
-      { id: 'qty', label: t('espace.inv.qty'), type: 'number', min: 0, max: 9999, value: it?.qty ?? 1 },
-      { id: 'cat', label: t('espace.inv.cat'), type: 'select', value: it?.cat || 'misc', options: ITEM_CATEGORIES.map((x) => [x.id, termText(x.en, x.fr)]) },
-      { id: 'value', label: t('espace.inv.value'), type: 'number', min: 0, step: 'any', value: it?.value ?? '' },
-      { id: 'tracked', label: t('espace.inv.tracked'), type: 'checkbox', value: !!it?.tracked, hint: t('espace.inv.trackedHint') },
-      { id: 'note', label: t('espace.inv.note'), type: 'textarea', rows: 2, value: it?.note || '', full: true },
-    ],
-    ok: t(it ? 'ui.save' : 'dash.add'),
-  });
-  if (!v) return null;
-  const nameField = LANG() === 'en' && it?.nameEn !== undefined && it?.nameEn ? { nameEn: v.name } : { name: v.name };
-  if (it) return act(ctx, c, 'itemUpdate', { id: it.id, fields: { ...nameField, qty: v.qty, cat: v.cat, value: v.value === '' ? null : v.value, tracked: v.tracked, note: v.note } });
-  return act(ctx, c, 'itemAdd', { name: v.name, qty: v.qty || 1, cat: v.cat, tracked: v.tracked, note: v.note, ...(v.value !== '' ? { value: v.value } : {}) });
-}
+/** Ajout ou modification d'un objet : éditeur complet des objets v2 (chantier G1, _g1-flows.js). */
+export function itemEditFlow(ctx, c, it) { return itemEditor(ctx, c, it || null); }
 
 // ------------------------------------------------------------ branchements
 hooks.levelUp = levelUpFlow;

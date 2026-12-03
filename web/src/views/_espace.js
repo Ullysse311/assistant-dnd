@@ -16,7 +16,7 @@ import { t, th, has, getLang, term, termText } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
-import { sheet as openSheet, toast, announce } from '../core/dom.js';
+import { sheet as openSheet, toast, announce, confirm as confirmSheet } from '../core/dom.js';
 import { href, go, route } from '../core/router.js';
 import { pushUndo, undo, canUndo, lastUndoLabel } from '../core/undo.js';
 import { play } from '../core/sound.js';
@@ -24,6 +24,7 @@ import { apply as applyRule, hpState, parseCommand, helpFor, isAction, actionLab
 import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField, d20Mods } from './_espace-logic.js';
 export { d20Mods };
 import { mdEntry } from './_shared.js';
+import { offersOf, CONFIRM_CODES } from './_g1-logic.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -79,13 +80,83 @@ const charOf = (ctx, id) => (store.get(charsKey(ctx))?.items || []).find((c) => 
 /** Messages du moteur qui méritent d'être lus (avertissements, dangers). */
 const importantMsgs = (msgs) => (msgs || []).filter((m) => m && (m.t === 'warn' || m.t === 'danger')).map((m) => m.m).filter(Boolean);
 /** Rappels utiles à la table (avantage d'espèce, résistance, bottes d'arme…) : montés dans le toast, sans l'alarme d'un avertissement. */
-const USEFUL_INFO = new Set(['species-advantage', 'species-resistance', 'weapon-mastery-swap', 'inspiration-already', 'temp-absorbed', 'wake-prone']);
+// 2.0 (G1) : objet non fusionné (B-20), armure retirée en en équipant une autre, résistance, parade, etc.
+const USEFUL_INFO = new Set(['species-advantage', 'species-resistance', 'weapon-mastery-swap', 'inspiration-already', 'temp-absorbed', 'wake-prone',
+  'item-not-merged', 'item-unequipped', 'resistance', 'deflect', 'slow-fall', 'temp-keep-highest', 'concentration-replaced', 'level-up-available', 'pickup-later']);
+
+// ------------------------------------------------------------ propositions du moteur (gestionnaire commun, chantier G1)
+/* Une proposition est un message du moteur { code: 'offer-…', m, offer: { action, args } } (Relentless Endurance à 0 PV,
+   Uncanny Metabolism à l'initiative, renvoi de Deflect Attacks, ramassage des armes lancées…). Quand le SRD dit « can »,
+   rien n'est appliqué sans le geste du joueur : act() montre chaque proposition en toast (« Oui ») et la garde en attente
+   pour le personnage (carte offersHtml) jusqu'à « Oui », « Non merci », l'annulation de l'action qui l'a produite ou
+   10 minutes. « Oui » rejoue act(ctx, c, offer.action, offer.args). */
+const PENDING = new Map(); // id du personnage → [{ id, code, text, action, args, at, batch, toastEl }]
+const OFFER_TTL = 10 * 60 * 1000;
+let offerSeq = 0;
+/** Propositions en attente d'un personnage (les plus anciennes d'abord). */
+export function pendingOffers(charId) {
+  const now = Date.now();
+  const list = (PENDING.get(charId) || []).filter((o) => now - o.at < OFFER_TTL);
+  if (list.length) PENDING.set(charId, list); else PENDING.delete(charId);
+  return list;
+}
+function dropOffers(charId, pred) {
+  const list = PENDING.get(charId) || [];
+  const gone = list.filter(pred);
+  if (!gone.length) return;
+  for (const o of gone) o.toastEl?.remove?.();
+  const rest = list.filter((o) => !gone.includes(o));
+  if (rest.length) PENDING.set(charId, rest); else PENDING.delete(charId);
+  app.render();
+}
+/** Affiche les propositions d'une réponse du moteur (toast « Oui » + attente). Renvoie les propositions ajoutées. */
+export function showOffers(ctx, c, msgs, { batch = null } = {}) {
+  const list = offersOf(msgs);
+  if (!list.length || !c?.id) return [];
+  // une même proposition (même code) remplace la précédente
+  dropOffers(c.id, (o) => list.some((x) => x.code === o.code));
+  const added = list.map((x) => ({ ...x, id: `of${++offerSeq}`, at: Date.now(), batch, charId: c.id }));
+  PENDING.set(c.id, [...pendingOffers(c.id), ...added]);
+  // après le message de l'action (qui reçoit « Annuler ») : chaque proposition a son propre message
+  setTimeout(() => {
+    for (const o of added) {
+      if (!pendingOffers(c.id).includes(o)) continue;
+      o.toastEl = toast(o.text, { action: { label: t('g1.offer.yes'), run: () => acceptOffer(app.ctx(), c.id, o.id) }, ms: 15000 });
+    }
+  }, 140);
+  app.render();
+  return added;
+}
+/** « Oui » : applique la proposition (par act, avec toast et annulation). */
+export async function acceptOffer(ctx, charId, id) {
+  const o = pendingOffers(charId).find((x) => x.id === id);
+  if (!o) return null;
+  dropOffers(charId, (x) => x.id === id);
+  const c = charOf(ctx, charId);
+  return c ? act(ctx, c, o.action, o.args, { sound: 'ok' }) : null;
+}
+/** « Non merci » : la proposition disparaît, rien n'est appliqué. */
+export function dismissOffer(charId, id) { dropOffers(charId, (x) => x.id === id); }
+/** Carte des propositions en attente d'un personnage (fiche, combat, Ce soir) ; '' s'il n'y en a pas. */
+export function offersHtml(ctx, c, { key = 'offers' } = {}) {
+  if (!c?.id || c.access !== 'owner' || ctx.role === 'guest') return '';
+  const list = pendingOffers(c.id);
+  if (!list.length) return '';
+  return `<section class="card g1-offers" data-key="${esc(key)}" aria-labelledby="${esc(key)}-h"><div class="card-h"><h2 id="${esc(key)}-h">${icon('spark')}${th('g1.offer.title')}</h2></div>
+    <ul class="list g1-offer-list">${list.map((o) => `<li data-key="of-${esc(o.id)}"><span class="grow">${esc(o.text)}</span><span class="row nowrap">
+      <button type="button" class="btn sm primary" data-a="g1-offer-ok" data-char="${esc(c.id)}" data-id="${esc(o.id)}">${icon('check')}<span>${th('g1.offer.yes')}</span></button>
+      <button type="button" class="btn sm ghost" data-a="g1-offer-no" data-char="${esc(c.id)}" data-id="${esc(o.id)}" aria-label="${th('g1.offer.noLong', { text: o.text })}">${th('g1.offer.no')}</button></span></li>`).join('')}</ul></section>`;
+}
 const usefulInfo = (msgs) => (msgs || []).filter((m) => m && m.t === 'info' && USEFUL_INFO.has(m.code)).map((m) => m.m).filter(Boolean);
 
 /**
  * Action de jeu sur un personnage : moteur local (affichage immédiat, { lang: ctx.lang }), puis serveur
  * (POST …/actions), toast « ce qui a changé », annulation (…/undo + ctx.pushUndo).
- * o : { silent, quiet (pas de toast si tout va bien), sound } — renvoie la réponse du serveur, ou null.
+ * o : { silent, quiet (pas de toast si tout va bien), sound, offers (false : pas d'affichage des propositions),
+ *   confirm (false : pas de demande de confirmation) } — renvoie la réponse du serveur, ou null.
+ * Propositions du moteur (msgs[].offer) : toast « Oui » + carte offersHtml (voir plus haut), jamais appliquées d'office.
+ * Erreurs du moteur à confirmer (CONFIRM_CODES : hp-full, points-capped) : confirmation, puis l'action est rejouée
+ * avec confirm: true.
  */
 export async function act(ctx, c, action, args = {}, o = {}) {
   const cur = charOf(ctx, c?.id) || c;
@@ -97,11 +168,20 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     local = applyRule(cur.sheet, action, args, { lang: ctx.lang });
     patchChar(ctx, cur.id, { sheet: local.sheet, hpState: hpState(local.sheet) });
   } catch (e) {
-    if (e && e.name === 'RuleError') { toast(e.message, { type: 'warn' }); play('error'); return null; }
+    if (e && e.name === 'RuleError') {
+      // le moteur demande une confirmation (potion à PV max, conversion à perte…) : on la demande, puis on rejoue
+      if (CONFIRM_CODES.includes(e.code) && !args?.confirm && o.confirm !== false) {
+        play('error');
+        if (await confirmSheet(e.message, { ok: t('g1.confirm.anyway'), careful: true })) return act(ctx, cur, action, { ...args, confirm: true }, o);
+        return null;
+      }
+      toast(e.message, { type: 'warn' }); play('error'); return null;
+    }
   }
+  const batch = `b${++offerSeq}`;
   try {
     const res = await api.post(ctx.path(`/characters/${cur.id}/actions`), { action, args }, { label: 'character' });
-    if (res.queued) { toast(t('sync.queuedToast'), { type: 'warn' }); return res; }
+    if (res.queued) { toast(t('sync.queuedToast'), { type: 'warn' }); if (o.offers !== false) showOffers(ctx, cur, local?.msgs, { batch }); return res; }
     if (res.character) patchChar(ctx, cur.id, res.character, true);
     const extra = importantMsgs(res.msgs);
     const info = usefulInfo(res.msgs);
@@ -109,9 +189,11 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     if (!o.silent && (!o.quiet || extra.length)) toast(text || t('ui.saved'), { type: extra.length ? 'warn' : '', ms: extra.length || info.length ? 9000 : undefined });
     announce(text);
     pushUndo(res.q || actionLabel(action, ctx.lang), async () => {
+      dropOffers(cur.id, (x) => x.batch === batch); // les propositions de l'action annulée n'ont plus de sens
       const r = await api.post(ctx.path(`/characters/${cur.id}/undo`), {}, { queue: false });
       if (r.character) patchChar(ctx, cur.id, r.character, true);
     });
+    if (o.offers !== false) showOffers(ctx, cur, res.msgs, { batch });
     play(o.sound || 'tap');
     return res;
   } catch (e) {
@@ -713,6 +795,9 @@ if (typeof document !== 'undefined' && !globalThis.__espaceInstalled) {
 }
 
 registerGlobalActions({
+  // propositions du moteur (carte offersHtml) : « Oui » applique, « Non merci » écarte
+  'g1-offer-ok': (el, ctx) => acceptOffer(ctx, el.dataset.char, el.dataset.id),
+  'g1-offer-no': (el) => dismissOffer(el.dataset.char, el.dataset.id),
   // barre de commande accessible partout (Ctrl+K, bouton de l'en-tête) : -7 gobelin, +12 po, repos long…
   'cmd-open': (_el, ctx) => {
     if (!ctx?.cid || ctx.role === 'guest') return;
