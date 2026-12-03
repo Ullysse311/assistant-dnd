@@ -26,7 +26,7 @@ const FIELDS = {
   'message': 'message', 'mode': 'mode', 'mot de passe': 'password', 'nom affiché': 'display name', 'nom': 'name', 'partage MJ': 'GM sharing', 'partage groupe': 'group sharing',
   'portée': 'scope', 'préférences': 'preferences', 'recherche': 'search', 'réglages': 'settings', 'rôle': 'role', 'statut': 'status', 'texte': 'text', 'titre': 'title',
   'type de secret': 'secret type', 'type': 'type', 'valeur': 'value', 'visibilité': 'visibility', 'vote': 'vote', 'champ': 'field', 'nombre': 'number', 'objet': 'object',
-  'cible': 'target', 'libellé': 'label', 'note': 'note',
+  'cible': 'target', 'libellé': 'label', 'note': 'note', 'motif': 'reason', // motif : XP du MJ (chantier H)
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -86,6 +86,12 @@ const EXACT = {
   'Cible de bonus inconnue.': 'Unknown bonus target.', 'Un bonus de 0 ne change rien.': 'A bonus of 0 changes nothing.',
   'Trop de bonus du MJ sur cette fiche.': 'Too many GM bonuses on this sheet.', 'Bonus introuvable.': 'Bonus not found.',
   'Ce fichier n’est pas une sauvegarde « … HQ » (Tobin HQ, Mass Baf’ HQ…).': 'This file is not a “… HQ” backup (Tobin HQ, Mass Baf’ HQ…).',
+  // 2.0 (chantier H) : XP du MJ, jalons, expéditions et rapport
+  'Cette campagne progresse aux jalons : pas d’attribution d’XP.': 'This campaign uses milestones: no XP awards.', 'Choisis au moins un personnage.': 'Choose at least one character.',
+  'Trop de personnages à la fois.': 'Too many characters at once.', 'Un personnage apparaît deux fois.': 'A character appears twice.', 'Un montant d’XP de 0 ne change rien.': 'An XP amount of 0 changes nothing.',
+  'Attribution introuvable.': 'Award not found.', 'Expédition introuvable.': 'Expedition not found.', 'Cette expédition est annulée.': 'This expedition was cancelled.',
+  'Chroniqueur introuvable.': 'Chronicler not found.', 'Seul le chroniqueur relie le rapport.': 'Only the chronicler can link the report.', 'Rapport introuvable.': 'Report not found.',
+  'Publie d’abord le rapport au groupe.': 'Share the report with the group first.',
   'Expression de dés invalide.': 'Invalid dice expression.', 'Guide introuvable.': 'Guide not found.', 'Seul le MJ peut trancher.': 'Only the GM can decide this.', 'Tu ne peux inscrire que toi-même.': 'You can only sign yourself up.', 'Tu ne peux modifier que ta propre réponse.': 'You can only change your own answer.', 'Seul l’un des deux joueurs concernés solde une dette.': 'Only one of the two players involved can settle a debt.', 'Un invité utilise seulement sa propre clé.': 'Guests can only use their own key.', 'Tu as beaucoup sollicité l’IA : réessaie dans un moment.': 'You have been using the AI a lot: try again later.', 'Service de notifications non reconnu.': 'Unrecognized push service.', 'Masqué par le MJ.': 'Hidden by the GM.', 'Aucune campagne.': 'No campaign.',
 };
 const PATTERNS = [

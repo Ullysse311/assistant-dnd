@@ -46,14 +46,17 @@ export function partyBudget(table, levels) {
   }
   return out;
 }
-/** Difficulté indicative : 'trivial' | 'low' | 'moderate' | 'high' | 'beyond', ou null sans table. */
+/**
+ * Difficulté indicative : 'low' | 'moderate' | 'high' | 'beyond', ou null sans table. Le SRD 5.2.1 (p. 201) n'a que
+ * trois difficultés (Low, Moderate, High) : une rencontre qui tient dans le budget « Low » est de difficulté faible
+ * (plus de catégorie « anodine » inventée, audit B7) ; au-delà du budget « High », on le dit simplement.
+ */
 export function difficulty(xp, budget) {
   if (!budget) return null;
   if (xp > budget.high) return 'beyond';
   if (xp > budget.moderate) return 'high';
   if (xp > budget.low) return 'moderate';
-  if (xp >= budget.low * 0.5) return 'low';
-  return 'trivial';
+  return 'low';
 }
 
 const mod = (s) => Math.floor(((Number(s) || 10) - 10) / 2);

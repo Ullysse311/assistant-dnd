@@ -2,7 +2,9 @@
    PNJ maison ; composition créature × nombre, total d'XP, difficulté indicative 2024 SEULEMENT si la table de budget
    figure dans les règles SRD locales (sinon le total d'XP seul : on n'invente pas de valeurs), notes, lancement dans le
    combat partagé en un clic (initiative tirée, créatures cachées ou non). Jamais de statistiques côté joueurs. */
-import { isGm, gmOnly, head, skel, errBox, emptyBox, refreshEntries, useMonsters, useRules, gmIds, SRD_ATTRIB_KEY } from './_mj.js';
+import { isGm, gmOnly, head, skel, errBox, emptyBox, refreshEntries, useMonsters, useRules, SRD_ATTRIB_KEY } from './_mj.js';
+import { useParty, openPartyPicker } from './_mj-pj.js';
+import { levelsOf } from './_marches-logic.js';
 import { launchEncounter, crText } from './_mj-flows.js';
 import { indexMonsters, totalXp, creatureCount, budgetTable, partyBudget, difficulty } from './_mj-enc.js';
 import { esc, norm } from '../core/util.js';
@@ -10,11 +12,14 @@ import { sheet } from '../core/dom.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=encounter&owner=me&limit=100&full=1');
 
+/**
+ * Groupe pris en compte pour le budget (QA B-13) : les présents de la soirée, sinon les personnages choisis par le MJ
+ * sur son écran, sinon un personnage actif par joueur (en West Marches, chacun peut en avoir plusieurs).
+ */
 function partyOf(ctx) {
-  const gms = gmIds(ctx);
-  const chars = (ctx.use(ctx.path('/characters')).data?.items || []).filter((c) => c.status === 'active' && !gms.has(c.ownerId));
-  const levels = chars.map((c) => Number(c.level) || 1);
-  return { size: chars.length, level: levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1, levels };
+  const { list, source } = useParty(ctx);
+  const levels = levelsOf(list);
+  return { size: list.length, level: levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1, levels, source };
 }
 
 function summary(ctx, data, byId, table) {
@@ -22,7 +27,9 @@ function summary(ctx, data, byId, table) {
   const xp = totalXp(lines, byId);
   const size = Number(data?.party?.size) || 0;
   const level = Number(data?.party?.level) || 1;
-  const budget = table && size ? partyBudget(table, Array.from({ length: size }, () => level)) : null;
+  // budget par personnage selon SON niveau (SRD p. 201) : les niveaux réels quand ils sont connus
+  const lv = Array.isArray(data?.party?.levels) && data.party.levels.length === size ? data.party.levels : Array.from({ length: size }, () => level);
+  const budget = table && size ? partyBudget(table, lv) : null;
   const diff = difficulty(xp, budget);
   return { xp, perChar: size ? Math.round(xp / size) : null, budget, diff, count: creatureCount(lines) };
 }
@@ -54,6 +61,7 @@ function builder(ctx, e, monsters, table, party) {
     title: e?.title || '', notes: e?.data?.notes || '', q: '',
     lines: (e?.data?.monsters || []).map((l) => ({ ...l })),
     size: Number(e?.data?.party?.size) || party.size || 4, level: Number(e?.data?.party?.level) || party.level || 1,
+    levels: e ? (Array.isArray(e.data?.party?.levels) ? e.data.party.levels : null) : party.levels,
   };
   const results = () => {
     const n = norm(st.q);
@@ -67,7 +75,7 @@ function builder(ctx, e, monsters, table, party) {
       <button type="button" class="iconbtn sm" data-rm="${i}" aria-label="${ctx.th('mj.enc.remove', { name: l.name })}">${ctx.icon('x')}</button></li>`;
   };
   const body = () => {
-    const s = summary(ctx, { monsters: st.lines, party: { size: st.size, level: st.level } }, byId, table);
+    const s = summary(ctx, { monsters: st.lines, party: { size: st.size, level: st.level, levels: st.levels } }, byId, table);
     const res = results();
     return `<form class="stack" novalidate data-key="encf">
       <div class="form"><div class="field full"><label for="enc-title">${ctx.th('mj.enc.name')} <span class="req" aria-hidden="true">*</span></label><input id="enc-title" name="title" maxlength="200" value="${esc(st.title)}" data-keep="1" autocomplete="off" required></div>
@@ -102,8 +110,8 @@ function builder(ctx, e, monsters, table, party) {
     if (n === 'title') st.title = ev.target.value;
     else if (n === 'notes') st.notes = ev.target.value;
     else if (n === 'q') { st.q = ev.target.value; redraw(); }
-    else if (n === 'size') { st.size = Math.max(1, Math.min(12, Number(ev.target.value) || 1)); redraw(); }
-    else if (n === 'level') { st.level = Math.max(1, Math.min(20, Number(ev.target.value) || 1)); redraw(); }
+    else if (n === 'size') { st.size = Math.max(1, Math.min(12, Number(ev.target.value) || 1)); st.levels = null; redraw(); }
+    else if (n === 'level') { st.level = Math.max(1, Math.min(20, Number(ev.target.value) || 1)); st.levels = null; redraw(); }
   });
   s.el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.name === 'q') { ev.preventDefault(); const first = results()[0]; if (first) s.el.querySelector(`[data-add="${CSS.escape(first.id)}"]`)?.click(); } });
   s.el.addEventListener('click', (ev) => {
@@ -137,7 +145,7 @@ function builder(ctx, e, monsters, table, party) {
     const err = (m) => { s.el.querySelector('.form-err').textContent = m; };
     if (!st.title) { err(ctx.t('ui.required', { label: ctx.t('mj.enc.name') })); s.el.querySelector('#enc-title')?.focus(); return; }
     if (!st.lines.length) { err(ctx.t('mj.enc.needOne')); s.el.querySelector('#enc-q')?.focus(); return; }
-    const data = { ...(e?.data || {}), monsters: st.lines.map((l) => ({ srd: l.srd || null, name: l.name, count: l.count, hp: l.hp, ac: l.ac, ...(l.xp ? { xp: l.xp } : {}) })), notes: st.notes, party: { size: st.size, level: st.level }, status: e?.data?.status === 'used' ? 'used' : 'ready' };
+    const data = { ...(e?.data || {}), monsters: st.lines.map((l) => ({ srd: l.srd || null, name: l.name, count: l.count, hp: l.hp, ac: l.ac, ...(l.xp ? { xp: l.xp } : {}) })), notes: st.notes, party: { size: st.size, level: st.level, ...(st.levels && st.levels.length === st.size ? { levels: st.levels } : {}) }, status: e?.data?.status === 'used' ? 'used' : 'ready' };
     ok.disabled = true;
     try {
       if (e) await ctx.api.patch(ctx.path(`/entries/${e.id}`), { title: st.title, data, ifVersion: e.version }, { queue: false, label: 'note' });
@@ -173,7 +181,7 @@ export default {
         : emptyBox(ctx, 'mj.enc.empty', `<button type="button" class="btn primary" data-a="enc-new">${icon('plus')}<span>${th('mj.enc.new')}</span></button>`);
     }
     return `${head(ctx, 'nav.rencontres', 'mj.enc.intro', tools)}
-      <p class="banner small" data-key="party">${icon('users')}<span>${th('mj.enc.party', { n: party.size, level: party.level })}${table ? '' : ` ${th('mj.enc.noBudgetShort')}`}</span></p>
+      <p class="banner small" data-key="party">${icon('users')}<span class="grow">${th('mj.enc.party', { n: party.size, level: party.level })} ${party.source !== 'none' ? `<span class="muted">${th('marches.party.srcShort.' + party.source)}</span>` : ''}${table ? '' : ` ${th('mj.enc.noBudgetShort')}`}</span><button type="button" class="btn sm ghost" data-a="mh-party-pick">${icon('users')}<span>${th('marches.party.pickShort')}</span></button></p>
       ${list}<p class="xsmall muted mj-attrib" data-key="attrib">${th(SRD_ATTRIB_KEY)}</p>`;
   },
   actions: {
@@ -202,5 +210,6 @@ export default {
       ctx.toast(ctx.t('mj.enc.deleted'), { action: { label: ctx.t('mj.undo'), run: restore } });
     },
     'enc-launch': async (el, ctx) => { const e = findEnc(ctx, el.dataset.id); if (e) await launchEncounter(ctx, e); },
+    'mh-party-pick': (el, ctx) => openPartyPicker(ctx),
   },
 };

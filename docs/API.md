@@ -135,6 +135,27 @@ Vue d'un personnage : `{ id, name, ownerId, ownerName, status, theme, portrait, 
 | POST | `…/characters/:id/gm-bonuses` | MJ seulement : `{ target, value (-100..100, ≠ 0), label?, note? }` → 201 `{ bonus, items }`. Cibles : `speed`, `speed.<walk\|climb\|swim\|fly\|burrow>`, `ac`, `init`, `hpMax`, `attack`, `damage`, `saves`, `save.<ab>`, `skill.<id>`, `passive.<perception\|insight\|investigation>`, `spellDc`, `spellAttack`. Libellé par défaut dans la langue du joueur (« Accordé par Noah »). Ajouté à `sheet.bonuses` (`source: 'gm'`), révision de la fiche, activité bilingue, notification `gm_bonus` au joueur |
 | DELETE | `…/characters/:id/gm-bonuses/:bid` | MJ seulement ; seulement un bonus `source: 'gm'` (jamais un bonus d'objet ou saisi par le joueur) |
 
+**XP attribuée par le MJ et jalons** (2.0, chantier H ; `routes/marches.js`, `services/xp.js`). L'XP est « awarded by the Game Master » (SRD 5.2.1 p. 181) : le montant est toujours saisi par le MJ, aucune règle de partage n'est appliquée. Réglage de campagne `settings.progression` : `xp` (défaut, et toute valeur inconnue) ou `milestones`.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| POST | `/campaigns/:cid/xp-awards` | MJ de la campagne seulement (joueur, invité, écran de table : 403 ; autre campagne : 404) : `{ awards: [{ characterId, amount (entier ≠ 0, ±100 000) }] (1 à 30), reason? (≤ 200), sessionId?, expeditionId? }` → 201 `{ batchId, items: [{ id, characterId, name, amount, total?, levelUpAvailable? }] }` (`total` seulement pour une fiche montrée en entier au MJ). Action `xp` du moteur (ligne `{ id: 'gm…', amount, reason, session?, by: <nom du MJ>, at }` dans `sheet.xpLog`), révision de la fiche, activité bilingue, notification `xp_award` au joueur, ligne du journal `xp_awards`. 400 `progression_milestones` aux jalons. Tout est validé avant la première écriture |
+| GET | `/campaigns/:cid/xp-awards?limit=&characterId=` | MJ : journal `{ items: [{ id, batchId, characterId, characterName, ownerId, actorName, amount, reason, sessionId, expeditionId, createdAt, removedAt }], progression }` |
+| DELETE | `/campaigns/:cid/xp-awards/:id` | MJ : retire la ligne de la fiche si elle y est encore (`sheetChanged`), marque le journal, notifie le joueur |
+| POST | `/campaigns/:cid/milestones` | MJ : `{ characterIds, note? }` → 201 ; notification `milestone` à chaque joueur, **rien n'est écrit dans les fiches** |
+
+**Expéditions : chroniqueur et rapport** (2.0, chantier H ; `services/marches.js`) :
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| POST | `/campaigns/:cid/expeditions/:id/close` | MJ, ou auteur d'une expédition validée (`scheduled`/`done`) : `{ sessionId?, chroniclerId? }` → l'entrée (`data.status: 'done'`, `doneAt`, `sessionId`, `chronicler: { userId, characterId, at, by }`). Chroniqueur : membre joueur ou MJ, prévenu (`chronicle`, `action: 'designated'`) |
+| GET | `/campaigns/:cid/expeditions/:id/report-material` | joueur ou MJ (pas d'invité) : `{ expedition: { …, party }, session, window, feed, digest, maps: [{ id, title, count, cells }] }` filtré pour le **groupe** (fil commun publié au groupe, combats et butins vus par le groupe, documents révélés, cases révélées pendant la soirée sur une carte publiée) |
+| POST | `/campaigns/:cid/expeditions/:id/report` | le chroniqueur (ou MJ, auteur) : `{ reportId }` (sa note, déjà publiée au groupe) → `data.reportId`, `reportAt`, `reportBy` ; le groupe est prévenu (`chronicle`, `action: 'published'`) |
+
+Rapport : une entrée `note` du chroniqueur, `sessionId` = la soirée, `data: { kind: 'expedition-report', expeditionId, tags: ['rapport'] }`, privée (brouillon) puis publiée au groupe.
+
+**Fiche « objet » du wiki** (type `item`, 2.0, chantier H) : `data.item = { cat, type, rarity, attunement, attunementNote, weight, value, charges: { max, reset: 'manual'|'long', note }, weapon, armor, bonuses: [{ target, value, label?, requires? }] }` (mêmes formes que les objets v2 du sac) et `data.nameEn` ; tout est facultatif. Une ligne de butin peut porter `entryId` (objet maison donné par le MJ).
+
 ## Jouer
 
 | Méthode | Route | Notes |

@@ -1,7 +1,10 @@
 /* Écran du MJ (MJ seulement) : tout sur un écran, PC d'abord, utilisable sur tablette.
    Initiative en cours (lecture, tour suivant / précédent, lien vers le combat complet de l'équipe « soirée »),
    état des personnages selon ce que chaque joueur montre au MJ, boîte « Au MJ » (non lues), révélations prêtes,
-   rencontres prêtes à lancer, notes de préparation et liste de la prochaine session, compendium SRD rapide. */
+   rencontres prêtes à lancer, notes de préparation et liste de la prochaine session, compendium SRD rapide.
+   2.0 (chantier H) : personnages du groupe du soir seulement (présents de la soirée ou du combat, sinon choisis par le
+   MJ, sinon un par joueur ; QA B-13), regroupés par joueur ; suivi léger sans Perception ni Intuition inventées (B-18) ;
+   XP (attribution, journal) ou jalons ; fiche d'un PJ vue par le MJ avec ses bonus du MJ ; écran de table (jetons). */
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -10,6 +13,9 @@ import { isGm, gmOnly, skel, head, skelLines, errBox, memberName, hasView, pzAct
 import { revealHandout, launchEncounter, boxState, qUnread, qOpen, checklistKey, checklistHtml, checklistToggle, checklistAdd, srdResults, srdSheet } from './_mj-flows.js';
 import { totalXp, indexMonsters } from './_mj-enc.js';
 import { useMonsters } from './_mj.js';
+import { useParty, openPartyPicker, openXpAward, openXpJournal } from './_mj-pj.js';
+import { tvPanelBody, tvActions, tvForms } from './_mj-tv.js';
+import { groupByPlayer, isLightSheet, progressionOf } from './_marches-logic.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -45,33 +51,46 @@ function initiativePanel(ctx) {
   return panel(ctx, 'init', 'mjSwords', 'mj.screen.initiative', body);
 }
 
-// ------------------------------------------------------------ personnages
+// ------------------------------------------------------------ personnages (groupe du soir, B-13 ; suivi léger, B-18)
+function charCard(ctx, c) {
+  const { esc, th } = ctx;
+  let d = null;
+  if (c.sheet) { try { d = derive(c.sheet); } catch (e) { d = null; } }
+  // suivi léger : pas de caractéristiques, donc ni Perception ni Intuition calculées (QA B-18)
+  const light = !!c.sheet && isLightSheet(c.sheet);
+  const hp = c.sheet?.hp;
+  const pct = hp?.max ? Math.max(0, Math.min(100, Math.round((100 * hp.current) / hp.max))) : 0;
+  const conds = (c.sheet?.conditions || c.conditions || []).map(condName).filter(Boolean);
+  const xp = d && !light && progressionOf(ctx.campaign?.settings) === 'xp' ? d.xp : null;
+  const stats = d ? `<div class="mj-stats"><span title="${th('mj.ac')}"><small>${th('mj.ac')}</small><b>${d.ac}</b></span><span title="${th('mj.passive.perception')}"><small>${th('mj.passive.perceptionShort')}</small><b>${light ? '—' : d.passive?.perception ?? '—'}</b></span><span title="${th('mj.passive.insight')}"><small>${th('mj.passive.insightShort')}</small><b>${light ? '—' : d.passive?.insight ?? '—'}</b></span>${xp ? `<span title="XP"><small>XP</small><b>${ctx.fmtNum(xp.total)}</b></span>` : ''}</div>` : '';
+  const hpHtml = hp ? `<div class="row between nowrap"><span class="num"><b>${hp.current}</b>/${hp.max}${hp.temp ? ` +${hp.temp}` : ''} ${th('mj.hp')}</span><span class="pill ${HP_TONE[c.hpState] || ''}">${th('mj.hpState.' + (c.hpState || 'unhurt'))}</span></div><div class="bar ${pct <= 25 ? 'bad' : pct <= 50 ? 'warn' : ''}" role="meter" aria-label="${th('mj.hp')} ${esc(c.name)}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${pct}%"></i></div>`
+    : c.hpState ? `<span class="pill ${HP_TONE[c.hpState] || ''}">${th('mj.hpState.' + c.hpState)}</span>` : '';
+  return `<li data-key="c-${esc(c.id)}"><div class="row between nowrap"><span class="grow"><b>${esc(c.name)}</b>${xp?.levelUpAvailable ? ` <span class="pill ok" title="${th('marches.xp.levelUpOne', { level: xp.xpLevel })}">${ctx.icon('star')}${th('marches.xp.levelUpShort')}</span>` : ''}</span>${c.access !== 'full' && c.access !== 'owner' ? `<span class="pill line" title="${th('mj.screen.partialHint')}">${ctx.icon('eyeoff')}${th('mj.screen.partial')}</span>` : ''}
+      <button type="button" class="iconbtn sm bordered" data-a="mh-pj-open" data-id="${esc(c.id)}" aria-label="${th('marches.pj.open', { name: c.name })}" title="${th('marches.pj.open', { name: c.name })}">${ctx.icon('more')}</button></div>
+    <div class="small muted">${esc([classLine(c), c.level ? ctx.t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</div>${hpHtml}${stats}${conds.length ? `<div class="chips mj-conds">${conds.map((x) => `<span class="pill warn">${esc(x)}</span>`).join('')}</div>` : ''}</li>`;
+}
 function partyPanel(ctx) {
   const { esc, th } = ctx;
   const q = ctx.use(ctx.path('/characters'));
+  const party = useParty(ctx);
+  const ms = progressionOf(ctx.campaign?.settings) === 'milestones';
   let body;
   if (q.loading) body = skelLines(3);
   else if (q.error) body = errBox(ctx, q.error);
+  else if (!party.list.length && !party.others.length) body = `<p class="muted">${th('mj.screen.noChars')}</p>`;
   else {
-    const list = (q.data?.items || []).filter((c) => c.status === 'active');
-    if (!list.length) body = `<p class="muted">${th('mj.screen.noChars')}</p>`;
-    else {
-      body = `<ul class="mj-party">${list.map((c) => {
-        let d = null;
-        if (c.sheet) { try { d = derive(c.sheet); } catch (e) { d = null; } }
-        const hp = c.sheet?.hp;
-        const pct = hp?.max ? Math.max(0, Math.min(100, Math.round((100 * hp.current) / hp.max))) : 0;
-        const conds = (c.sheet?.conditions || c.conditions || []).map(condName).filter(Boolean);
-        const stats = d ? `<div class="mj-stats"><span title="${th('mj.ac')}"><small>${th('mj.ac')}</small><b>${d.ac}</b></span><span title="${th('mj.passive.perception')}"><small>${th('mj.passive.perceptionShort')}</small><b>${d.passive?.perception ?? '—'}</b></span><span title="${th('mj.passive.insight')}"><small>${th('mj.passive.insightShort')}</small><b>${d.passive?.insight ?? '—'}</b></span></div>` : '';
-        const hpHtml = hp ? `<div class="row between nowrap"><span class="num"><b>${hp.current}</b>/${hp.max}${hp.temp ? ` +${hp.temp}` : ''} ${th('mj.hp')}</span><span class="pill ${HP_TONE[c.hpState] || ''}">${th('mj.hpState.' + (c.hpState || 'unhurt'))}</span></div><div class="bar ${pct <= 25 ? 'bad' : pct <= 50 ? 'warn' : ''}" role="meter" aria-label="${th('mj.hp')} ${esc(c.name)}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${pct}%"></i></div>`
-          : c.hpState ? `<span class="pill ${HP_TONE[c.hpState] || ''}">${th('mj.hpState.' + c.hpState)}</span>` : '';
-        return `<li data-key="c-${esc(c.id)}"><div class="row between"><span><b>${esc(c.name)}</b> <span class="small muted">${esc(c.ownerName || memberName(ctx, c.ownerId))}</span></span>${c.access !== 'full' && c.access !== 'owner' ? `<span class="pill line" title="${th('mj.screen.partialHint')}">${ctx.icon('eyeoff')}${th('mj.screen.partial')}</span>` : ''}</div>
-          <div class="small muted">${esc([classLine(c), c.level ? ctx.t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</div>${hpHtml}${stats}${conds.length ? `<div class="chips mj-conds">${conds.map((x) => `<span class="pill warn">${esc(x)}</span>`).join('')}</div>` : ''}</li>`;
-      }).join('')}</ul>`;
-    }
+    // regroupés par joueur (un joueur peut avoir plusieurs personnages en West Marches)
+    const groups = groupByPlayer(party.list, (c) => c.ownerName || memberName(ctx, c.ownerId));
+    body = `<p class="small mh-psrc" data-key="psrc">${ctx.icon(party.source === 'present' ? 'mjFlag' : party.source === 'selected' ? 'check' : 'users')} ${th('marches.party.src.' + party.source, { n: party.list.length })}</p>
+      ${groups.map((g) => `<section class="mh-pg" data-key="g-${esc(g.ownerId)}" aria-label="${esc(g.ownerName)}">${groups.length > 1 || g.chars.length > 1 ? `<h3 class="mh-pgh">${esc(g.ownerName)}</h3>` : ''}<ul class="mj-party">${g.chars.map((c) => charCard(ctx, c)).join('')}</ul></section>`).join('')}
+      ${party.others.length ? `<details class="mh-others" data-key="others"><summary>${th('marches.party.others', { n: party.others.length })}</summary><ul class="list">${party.others.map((c) => `<li data-key="o-${esc(c.id)}"><span class="grow"><span class="t">${esc(c.name)}</span> <span class="s">${esc([c.ownerName || memberName(ctx, c.ownerId), c.level ? ctx.t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</span></span><button type="button" class="iconbtn sm" data-a="mh-pj-open" data-id="${esc(c.id)}" aria-label="${th('marches.pj.open', { name: c.name })}">${ctx.icon('more')}</button></li>`).join('')}</ul></details>` : ''}`;
   }
-  return panel(ctx, 'party', 'users', 'mj.screen.party', body);
+  const tools = `<span class="row nowrap mh-ptools"><button type="button" class="btn sm" data-a="mh-party-pick">${ctx.icon('users')}<span>${th('marches.party.pickShort')}</span></button><button type="button" class="btn sm primary" data-a="mh-xp-award">${ctx.icon('star')}<span>${th(ms ? 'marches.ms.short' : 'marches.xp.short')}</span></button>${ms ? '' : `<button type="button" class="iconbtn sm bordered" data-a="mh-xp-journal" aria-label="${th('marches.xp.journal')}" title="${th('marches.xp.journal')}">${ctx.icon('scroll')}</button>`}</span>`;
+  return panel(ctx, 'party', 'users', 'mj.screen.party', body, tools);
 }
+
+// ------------------------------------------------------------ écran de table (jetons « affichage »)
+function tvPanel(ctx) { return panel(ctx, 'tv', 'mjScreen', 'marches.tv.title', tvPanelBody(ctx)); }
 
 // ------------------------------------------------------------ boîte « Au MJ »
 function inboxPanel(ctx) {
@@ -160,7 +179,7 @@ export default {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);
     return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', '', '')}
-      <div class="mj-screen" data-key="screen">${initiativePanel(ctx)}${partyPanel(ctx)}${inboxPanel(ctx)}${revealsPanel(ctx)}${encountersPanel(ctx)}${prepPanel(ctx)}${compendiumPanel(ctx)}</div>`;
+      <div class="mj-screen" data-key="screen">${initiativePanel(ctx)}${partyPanel(ctx)}${inboxPanel(ctx)}${revealsPanel(ctx)}${encountersPanel(ctx)}${prepPanel(ctx)}${tvPanel(ctx)}${compendiumPanel(ctx)}</div>`;
   },
   actions: {
     'mj-turn': async (el, ctx) => {
@@ -184,8 +203,14 @@ export default {
     },
     'mj-srd-open': (el, ctx) => srdSheet(ctx, el.dataset.kind, el.dataset.id),
     'mj-pz': (el) => pzAction(el),
+    // groupe du soir, XP, journal (chantier H)
+    'mh-party-pick': (el, ctx) => openPartyPicker(ctx),
+    'mh-xp-award': (el, ctx) => openXpAward(ctx),
+    'mh-xp-journal': (el, ctx) => openXpJournal(ctx),
+    ...tvActions,
   },
   forms: {
+    ...tvForms,
     'mj-check-add': async (form, ctx, v) => {
       const text = String(v.text || '').trim();
       if (!text) return;

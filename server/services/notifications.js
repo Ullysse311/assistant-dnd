@@ -31,6 +31,10 @@ const TEXT = {
     expedition: (p) => ({ title: p.reminder ? REMIND.fr(p) : 'Expédition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'Bonus du MJ retiré' : 'Bonus accordé par le MJ', body: [p.name, p.title].filter(Boolean).join(' — ') }),
+    // 2.0 (chantier H) : XP du MJ, montée de niveau aux jalons, chronique d'expédition
+    xp_award: (p) => ({ title: p.action === 'removed' ? 'XP retirée par le MJ' : p.levelUpAvailable ? 'XP du MJ : montée de niveau possible' : 'XP accordée par le MJ', body: p.title || '' }),
+    milestone: (p) => ({ title: 'Montée de niveau annoncée', body: p.title || '' }),
+    chronicle: (p) => ({ title: p.action === 'published' ? 'Rapport d’expédition publié' : 'Tu es chroniqueur', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -42,6 +46,9 @@ const TEXT = {
     expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: p.title || '' }),
     session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'GM bonus removed' : 'Bonus granted by the GM', body: [p.name, p.title].filter(Boolean).join(' — ') }),
+    xp_award: (p) => ({ title: p.action === 'removed' ? 'XP removed by the GM' : p.levelUpAvailable ? 'XP from the GM: you can level up' : 'XP granted by the GM', body: p.title || '' }),
+    milestone: (p) => ({ title: 'Level up announced', body: p.title || '' }),
+    chronicle: (p) => ({ title: p.action === 'published' ? 'Expedition report published' : 'You are the chronicler', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */

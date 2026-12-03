@@ -12,6 +12,8 @@ import { signOut, views, app } from '../core/app.js';
 import { play } from '../core/sound.js';
 import { DEFAULT as CAL_DEFAULT, describe as calDescribe, weekday as calWeekday, addDays, fromMonthDay } from '../../../shared/calendar.js';
 import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, canDictate, richMd } from './_outils.js';
+import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
+import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -416,11 +418,25 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'campTithe', label: t('outils.camp.tithe'), type: 'number', min: 0, max: 50, step: 1, value: titheP, hint: t('outils.camp.titheHint') })}
       ${fieldHtml({ id: 'campTz', label: t('sante.tz'), type: 'select', value: st.timezone || 'Europe/Paris', options: timeZones(st.timezone), hint: t('sante.tzHint') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button></div></form>
+    ${sub(th('marches.set.title'), jeu(ctx), 'k-jeu')}
     ${sub(th('outils.camp.members'), `<p class="hint">${th('outils.camp.membersHint')}</p>${members}`, 'k-members')}
     ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
     ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
     ${sub(th('outils.gd.title'), dateForm, 'k-date')}
     ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}`;
+}
+
+// ------------------------------------------------------------ Campagne : réglages de jeu (2.0, chantier H)
+// Progression « XP ou jalons » (settings.progression, lu par l'interface des joueurs : barre d'XP ou non) et
+// statistiques SRD des monstres pour les joueurs (settings.srdStats, même réglage que dans les Règles, chantier E).
+function jeu(ctx) {
+  const { th } = ctx;
+  const st = ctx.campaign?.settings || {};
+  const prog = progressionOf(st);
+  const srd = srdStatsMode(st);
+  const seg = (name, value, opts, action) => `<div class="seg" role="radiogroup" aria-label="${th(name === 'mhProg' ? 'marches.set.progression' : 'reg.srd.modeTitle')}">${opts.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}" data-a="${action}"${v === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
+  return `<fieldset class="field mh-set" data-key="mh-prog"><legend>${th('marches.set.progression')}</legend>${seg('mhProg', prog, PROGRESSIONS.map((p) => [p, th('marches.set.prog.' + p)]), 'mh-set-prog')}<p class="hint">${th('marches.set.progHint.' + prog)}</p></fieldset>
+    <fieldset class="field mh-set" data-key="mh-srd"><legend>${th('reg.srd.modeTitle')}</legend>${seg('mhSrd', srd, SRD_STATS_MODES.map((m) => [m, th('reg.srd.mode.' + m)]), 'mh-set-srd')}<p class="hint">${th('reg.srd.modeHint.' + srd)}</p></fieldset>`;
 }
 
 // ------------------------------------------------------------ Administration
@@ -912,6 +928,15 @@ export default {
       ctx.set({ calDraft: cal });
     },
     'ou-cal-cancel': (el, ctx) => ctx.set({ calDraft: null }),
+    // réglages de jeu de la campagne (chantier H)
+    'mh-set-prog': async (el, ctx) => {
+      if (!PROGRESSIONS.includes(el.value) || progressionOf(ctx.campaign?.settings) === el.value) return;
+      await saveSettings(ctx, { progression: el.value }, 'marches.set.progSaved');
+    },
+    'mh-set-srd': async (el, ctx) => {
+      if (!SRD_STATS_MODES.includes(el.value) || srdStatsMode(ctx.campaign?.settings) === el.value) return;
+      await saveSettings(ctx, { srdStats: el.value }, 'marches.set.srdSaved');
+    },
     'ou-gd-add': async (el, ctx) => {
       const cal = calOf(ctx);
       const gd = ctx.campaign?.settings?.gameDate;
