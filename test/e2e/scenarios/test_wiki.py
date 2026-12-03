@@ -129,9 +129,11 @@ def t_collab(b):
     p.fill('#f-body', original)
     p.fill('#f-tags', 'corbeaux, Nashkel')
     sheet_ok(p)
-    # première publication au groupe : confirmation
-    assert p.locator('dialog.sheet[open]:not(.out) [data-ok]').count() == 1, 'confirmation de la première publication'
-    sheet_ok(p)
+    # première publication au groupe : confirmation (2.0 : une seule fois par compte pour toute l'appli, core/publish.js ;
+    # elle a pu être donnée dans un scénario précédent du même compte)
+    settle(p, 300)
+    if p.locator('dialog.sheet[open]:not(.out) [data-ok]').count() == 1:
+        sheet_ok(p)
     p.wait_for_function("location.hash.includes('/wiki/')", timeout=8000)
     settle(p, 900)
     eid = entry_id(p)
