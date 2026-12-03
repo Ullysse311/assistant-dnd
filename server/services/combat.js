@@ -12,9 +12,9 @@ const MAX = 60;
 /** Journal du combat : enregistré en codes, rédigé à la lecture dans la langue du lecteur. */
 const LOG = {
   fr: { start: () => 'Combat lancé', join: (p) => `${p.name} rejoint le combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combattants ajoutés` : `${p.n} combattant ajouté`), init: (p) => `${p.name} : initiative ${p.init}`,
-    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative' },
+    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative', tie: (p) => `${p.name} : ordre des ex aequo (initiative ${p.init})` },
   en: { start: () => 'Combat started', join: (p) => `${p.name} joins the combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combatants added` : `${p.n} combatant added`), init: (p) => `${p.name}: initiative ${p.init}`,
-    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative' },
+    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative', tie: (p) => `${p.name}: tie order changed (initiative ${p.init})` },
 };
 export function logText(code, p, lang) { const f = LOG[lang === 'en' ? 'en' : 'fr'][code]; return f ? f(p || {}) : code; }
 
@@ -128,7 +128,8 @@ function normalizeCombatant(ctx, actor, input) {
 }
 function sortOrder(s) {
   const curId = s.order[s.turn]?.id;
-  s.order.sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || (a.kind === 'pc' ? -1 : 1) - (b.kind === 'pc' ? -1 : 1) || a.name.localeCompare(b.name));
+  // égalités (SRD 5.2.1 p. 13) : ordre choisi par le meneur (tb, posé par « tieMove ») ; sinon personnages d'abord, puis par nom
+  s.order.sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || (a.tb ?? 99) - (b.tb ?? 99) || (a.kind === 'pc' ? -1 : 1) - (b.kind === 'pc' ? -1 : 1) || a.name.localeCompare(b.name));
   // tant que personne n'a joué (le MJ a lancé la rencontre, les joueurs jettent leur initiative), le round 1 commence
   // en haut de l'ordre : un personnage qui rejoint avec 17 joue avant le monstre à 11
   if (!hasStarted(s)) { s.turn = 0; return; }
@@ -213,7 +214,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       for (const x of list) s.order.push(normalizeCombatant(ctx, actor, { ...x, _byDriver: true }));
       sortOrder(s); log('add', { n: list.length }, list.some((x) => x.hidden)); break;
     }
-    case 'setInit': { const c = find(args.id); mineOrDriver(c); c.init = int(args.init, { min: -20, max: 60, name: 'initiative' }); sortOrder(s); log('init', { name: c.name, init: c.init }, !!c.hidden); break; }
+    case 'setInit': { const c = find(args.id); mineOrDriver(c); c.init = int(args.init, { min: -20, max: 60, name: 'initiative' }); delete c.tb; sortOrder(s); log('init', { name: c.name, init: c.init }, !!c.hidden); break; }
     case 'update': {
       const c = find(args.id);
       if (!(actor.isGm || (c.kind !== 'pc' && c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
@@ -263,6 +264,18 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       onlyDriver();
       s.initCall = { t: now(), by: actor.userId, n: (Number(s.initCall?.n) || 0) + 1 };
       log('call'); break;
+    }
+    case 'tieMove': {
+      // départager des ex aequo : le meneur monte ou descend un combattant parmi ceux qui ont la même initiative
+      onlyDriver();
+      const c = find(args.id);
+      const same = s.order.filter((x) => (x.init ?? -99) === (c.init ?? -99));
+      if (same.length < 2) throw bad('Aucune égalité d’initiative à départager.');
+      const i = same.indexOf(c), j = i + (args.dir === 'down' ? 1 : -1);
+      if (j < 0 || j >= same.length) break;
+      [same[i], same[j]] = [same[j], same[i]];
+      same.forEach((x, k) => { x.tb = k; });
+      sortOrder(s); log('tie', { name: c.name, init: c.init }, !!c.hidden); break;
     }
     case 'end': { onlyDriver(); log('end'); break; }
     case 'reopen': { onlyDriver(); log('reopen'); break; }

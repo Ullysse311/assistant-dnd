@@ -56,6 +56,13 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
     tools.push(`<button type="button" class="btn sm so-hpbtn" data-a="cb-dmg" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.hpOf', { name: c.name })}">${icon('heart')}<span>±</span></button>`);
     tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-hide" data-id="${esc(c.id)}" aria-pressed="${!!c.hidden}" aria-label="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}" title="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}">${icon(c.hidden ? 'eyeoff' : 'eye')}</button>`);
   }
+  // égalité d'initiative (SRD p. 13) : le meneur choisit l'ordre des ex aequo
+  if (lead && c.init != null) {
+    const ord = combat.order || [], i = ord.findIndex((x) => x.id === c.id);
+    const tie = (j) => ord[j] && ord[j].init === c.init;
+    if (tie(i - 1)) tools.push(`<button type="button" class="iconbtn sm" data-a="cb-tie" data-id="${esc(c.id)}" data-dir="up" aria-label="${th('soiree.combat.tieUp', { name: c.name })}" title="${th('soiree.combat.tieUp', { name: c.name })}">${icon('up')}</button>`);
+    if (tie(i + 1)) tools.push(`<button type="button" class="iconbtn sm" data-a="cb-tie" data-id="${esc(c.id)}" data-dir="down" aria-label="${th('soiree.combat.tieDown', { name: c.name })}" title="${th('soiree.combat.tieDown', { name: c.name })}">${icon('down')}</button>`);
+  }
   if (lead) tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.editOf', { name: c.name })}" title="${th('soiree.combat.editOf', { name: c.name })}">${icon('more')}</button>`);
   else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-conds-all" data-char="${esc(c.characterId || '')}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
   return `<li class="so-cb${isCur ? ' so-cur' : ''}${c.hidden ? ' so-hidden' : ''}${mine ? ' so-mine' : ''}" data-key="c-${esc(c.id)}"${isCur ? ' aria-current="true"' : ''}>
@@ -481,6 +488,7 @@ export default {
         await joinCombat(ctx, char, r.total);
       } finally { el.disabled = false; }
     },
+    'cb-tie': (el, ctx) => S.combatOp(ctx, 'tieMove', { id: el.dataset.id, dir: el.dataset.dir }),
     'cb-init': async (el, ctx) => {
       const c = findC(ctx, el.dataset.id); if (!c) return;
       const ids = el.dataset.group ? el.dataset.group.split(',') : [c.id];

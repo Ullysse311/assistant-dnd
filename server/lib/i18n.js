@@ -52,7 +52,7 @@ const EXACT = {
   'Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.': 'Someone changed this item in the meantime. Reload to see their version.',
   'Rien à annuler.': 'Nothing to undo.', 'Réservé au MJ.': 'GM only.', 'Réservé à l’administrateur.': 'Administrator only.', 'Session introuvable.': 'Session not found.',
   'Session requise.': 'Session required.', 'Seul le MJ ou l’administrateur invite dans cette campagne.': 'Only the GM or the administrator can invite to this campaign.',
-  'Seul le joueur de ce personnage peut le modifier.': 'Only this character’s player can change it.', 'Seul le meneur du combat peut faire ça.': 'Only the combat leader can do that.',
+  'Seul le joueur de ce personnage peut le modifier.': 'Only this character’s player can change it.', 'Seul le meneur du combat peut faire ça.': 'Only the combat leader can do that.', 'Aucune égalité d’initiative à départager.': 'No initiative tie to settle.',
   'Seul l’administrateur crée une campagne.': 'Only the administrator can create a campaign.',
   'Seul l’auteur peut changer la visibilité ou la nature de cet élément.': 'Only the author can change this item’s visibility or type.',
   'Données de carte illisibles.': 'Unreadable map data.', 'Cette image est couverte par le brouillard de la carte.': 'This picture is covered by the map’s fog.', // cartes (chantier D)

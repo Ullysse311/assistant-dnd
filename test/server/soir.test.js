@@ -117,3 +117,21 @@ test('QA B-17 : bilan de soirée — dégâts subis hors combat à part, « 1 su
   assert.deepEqual(d.damageOut.map((x) => [x.name, x.taken]), [['Mass Baf', 4]], 'après le combat');
   await P.gm.post(`${B}/sessions/${s.id}/end`, {});
 });
+
+test('égalité d’initiative (audit B4, SRD p. 13) : personnages d’abord par défaut, le meneur départage ; un joueur ne peut pas', async () => {
+  const c = (await P.gm.post(`${B}/combats`, { name: 'Ex aequo', combatants: [{ name: 'Orc', init: 12, hp: 15, ac: 13 }, { name: 'Loup', init: 12, hp: 11, ac: 13 }] })).body;
+  await P.julien.post(`${B}/combats/${c.id}/ops`, { action: 'join', args: { characterId: tobin, init: 12 } });
+  const names = (v) => v.order.map((x) => x.name);
+  let v = (await P.gm.get(`${B}/combats/${c.id}`)).body;
+  assert.deepEqual(names(v), ['Tobin', 'Loup', 'Orc']);
+  const orc = v.order.find((x) => x.name === 'Orc').id;
+  v = (await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'tieMove', args: { id: orc, dir: 'up' } })).body;
+  assert.deepEqual(names(v.combat || v), ['Tobin', 'Orc', 'Loup']);
+  v = (await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'tieMove', args: { id: orc, dir: 'up' } })).body;
+  assert.deepEqual(names(v.combat || v), ['Orc', 'Tobin', 'Loup']);
+  const r = await P.julien.post(`${B}/combats/${c.id}/ops`, { action: 'tieMove', args: { id: orc, dir: 'down' } });
+  assert.equal(r.status, 403);
+  // une nouvelle initiative sort le combattant des ex aequo
+  v = (await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'setInit', args: { id: orc, init: 5 } })).body;
+  assert.deepEqual(names(v.combat || v), ['Tobin', 'Loup', 'Orc']);
+});
