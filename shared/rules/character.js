@@ -19,6 +19,9 @@ import {
   characterResources, classStats, fixedHp, findResourceDefs,
 } from './classes.js';
 import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
+import { SPELL_ACTIONS } from './spells.js';
+import { PROGRESSION_ACTIONS } from './progression.js';
+import { speciesSpells } from './species.js';
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -1661,6 +1664,11 @@ Object.assign(H, itemActions({ M, fail, num, findItem, itemLabel, combatLog }));
 H.bonus = bonusAction({ M, fail, num });
 H.feature = featureAction(featureTools);
 H.xp = xpAction({ M, fail, num });
+// ------------------------------------------------------------ actions des modules sorts et progression (spells.js, progression.js)
+// Chaque module décrit ses actions { name, fr, en, args, run(s, a, ctx, api) } ; elles passent par apply() comme les autres.
+const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS];
+const EXT_API = Object.freeze({ H, M, num, derive, sync, log: combatLog, speciesSpells });
+for (const x of EXT_ACTIONS) H[x.name] = (s, a, ctx) => x.run(s, a, ctx, EXT_API);
 
 // ------------------------------------------------------------ API
 /** Actions acceptées par apply(), avec une courte description FR/EN et les arguments (noms techniques anglais, neutres). */
@@ -1717,6 +1725,7 @@ export const ACTIONS = Object.freeze([
   ['feature', 'Utiliser une aptitude du SRD (dépense, soins, PV temporaires, effet)', 'Use an SRD feature (spend, heal, Temporary HP, effect)', 'id, given?: number[], focus?, n?, cure?, target?: self|other, mode?: heal|harm, atInitiative?, form?'],
   ['stock', 'Réserve : ajouter ou retirer (pain +3)', 'Stock: add or remove (bread +3)', 'id|name, delta | set'],
   ['xp', 'Points d’expérience (ajout, correction, retrait d’une ligne)', 'Experience Points (add, correct, remove an entry)', 'amount, reason?, session?, by? | set | remove'],
+  ...EXT_ACTIONS.map((x) => [x.name, x.fr, x.en, x.args]),
 ].map(([name, fr, en, args]) => Object.freeze({ name, fr, en, args })));
 const ACTION_SET = new Set(ACTIONS.map((x) => x.name));
 const ACTION_BY_NAME = Object.fromEntries(ACTIONS.map((x) => [x.name, x]));

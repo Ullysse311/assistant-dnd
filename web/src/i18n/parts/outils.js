@@ -464,7 +464,7 @@ const fr = {
   'outils.srd.favAdded': 'Ajouté aux favoris.',
   'outils.srd.favRemoved': 'Retiré des favoris.',
   'outils.srd.level': 'Niveau {n}',
-  'outils.srd.cantrip': 'Tour de magie',
+  'outils.srd.cantrip': 'Sort mineur',
   'outils.srd.yes': 'oui',
   'outils.srd.no': 'non',
   'outils.srd.classes': 'Classes',

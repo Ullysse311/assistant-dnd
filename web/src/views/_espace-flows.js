@@ -20,7 +20,8 @@ import { STANDARD_ARRAY } from './_espace-logic.js';
 
 const LANG = () => (document.documentElement.lang === 'en' ? 'en' : 'fr');
 /** « circle-of-the-shepherd » → « Circle Of The Shepherd » (sous-classe hors SRD). */
-export const prettySlug = (s) => String(s || '').replace(/[-_]+/g, ' ').replace(/\b\p{L}/gu, (m) => m.toUpperCase()).trim();
+// un texte saisi (espaces ou majuscules : sous-classe hors SRD depuis la 2.0) reste tel quel ; un ancien identifiant « domaine-de-la-forge » est mis en forme
+export const prettySlug = (s) => (/[\s\p{Lu}]/u.test(String(s || '').trim()) ? String(s).trim() : String(s || '').replace(/[-_]+/g, ' ').replace(/\b\p{L}/gu, (m) => m.toUpperCase()).trim());
 /** Nom affiché d'une classe ({ en, fr } de derive) et de sa sous-classe. */
 export function classLine(d) {
   return (d?.classes || []).map((x) => {

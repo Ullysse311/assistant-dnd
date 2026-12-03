@@ -147,7 +147,7 @@ export const BACKGROUNDS = Object.freeze([
 ]);
 /** Langues (VF 2024 d'AideDD, « Création de personnage » : langues courantes et rares). */
 export const LANGUAGES = Object.freeze([
-  { id: 'common', en: 'Common', fr: 'Commun' }, { id: 'common-sign', en: 'Common Sign Language', fr: 'Langue des signes', alias: ['sign language'] },
+  { id: 'common', en: 'Common', fr: 'Commun' }, { id: 'common-sign', en: 'Common Sign Language', fr: 'Langue des signes commune', alias: ['sign language', 'langue des signes'] },
   { id: 'draconic', en: 'Draconic', fr: 'Draconique' }, { id: 'dwarvish', en: 'Dwarvish', fr: 'Nain' }, { id: 'elvish', en: 'Elvish', fr: 'Elfique' },
   { id: 'giant', en: 'Giant', fr: 'Géant' }, { id: 'gnomish', en: 'Gnomish', fr: 'Gnome' }, { id: 'goblin', en: 'Goblin', fr: 'Gobelin' },
   { id: 'halfling', en: 'Halfling', fr: 'Halfelin' }, { id: 'orc', en: 'Orc', fr: 'Orc' },
