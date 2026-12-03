@@ -56,7 +56,8 @@ function syncParams(ctx) {
 function baseKey(ctx) {
   const u = ctx.ui;
   const type = u.type && u.type !== 'all' ? u.type : W.BASE_TYPES.join(',');
-  const p = new URLSearchParams({ type, visibility: 'group', limit: '100', sort: u.sort || 'updated' });
+  // tout ce que je peux lire (fiches du groupe, et mes fiches privées ou « MJ », marquées comme telles)
+  const p = new URLSearchParams({ type, limit: '100', sort: u.sort || 'updated' });
   if (u.tag) p.set('tag', u.tag);
   if (u.owner) p.set('owner', u.owner);
   if (u.recent) p.set('since', dayKey(new Date(Date.now() - 7 * 864e5).toISOString()));
@@ -71,7 +72,8 @@ function cardHtml(ctx, e, { q, showType }) {
   const sub = d.summary || d.role || e.excerpt || '';
   const meta = [];
   if (showType) meta.push(W.typePill(ctx, e.type));
-  if (e.type === 'creature' && d.status) meta.push(`<span class="pill">${esc(d.status)}${d.count > 1 ? ` ×${esc(d.count)}` : ''}</span>`);
+  if (e.visibility && e.visibility !== 'group') meta.push(W.visChip(ctx, { ...e, mine: false }));
+  if (e.type === 'creature' && d.status) { const st = W.creatureStatus(d.status); meta.push(`<span class="pill">${st ? ctx.th('wiki.creature.st.' + st) : esc(d.status)}${d.count > 1 ? ` ×${esc(d.count)}` : ''}</span>`); }
   if (e.type === 'npc' && isDead(d)) meta.push(`<span class="pill bad">${ctx.th('wiki.f.dead')}</span>`);
   else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line wk-att-${esc(npcAttitude(d.attitude) || 'other')}">${esc(attitudeLabel(ctx, d.attitude))}</span>`);
   if (e.type === 'place' && d.region) meta.push(`<span class="pill line">${esc(d.region)}</span>`);
@@ -178,6 +180,7 @@ function kvHtml(ctx, e) {
     if (v == null || v === '') continue;
     if (kind === 'attitude') { if (npcAttitude(v) !== 'dead') add(ctx.t('wiki.f.attitude'), esc(attitudeLabel(ctx, v))); continue; }
     if (e.type === 'quest' && k === 'status') add(ctx.t('wiki.f.status'), th('w.quetes.status.' + (QUEST_STATUS.includes(v) ? v : 'open')));
+    else if (e.type === 'creature' && k === 'status' && W.creatureStatus(v)) add(ctx.t('wiki.f.status'), th('wiki.creature.st.' + W.creatureStatus(v)));
     else add(ctx.t('wiki.f.' + k), linkOrText(String(v)));
   }
   if (e.type === 'quest') {
@@ -403,7 +406,7 @@ async function newEntrySheet(ctx) {
       { id: 'summary', label: t('wiki.f.summary'), maxlength: 240, full: true, hint: t('wiki.f.summaryHint') },
       { id: 'body', label: t('wiki.f.body'), type: 'textarea', rows: 5, full: true, hint: t('wiki.edit.mdHint') },
       { id: 'tags', label: t('wiki.f.tags'), maxlength: 400, full: true, hint: t('wiki.f.tagsHint') },
-      { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: 'group', options: [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')]], full: true, hint: t('wiki.new.visHint') },
+      { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')]], full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
     ],
   });
   if (!v) return;

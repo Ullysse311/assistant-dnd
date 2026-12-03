@@ -69,7 +69,8 @@ export function project(ctx, actor, row) {
       if (st.exhaustion) out.exhaustion = st.exhaustion;
     } else if (c.kind !== 'pc') {
       if (mine || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
-      if (c.hp?.max) out.hpState = hpState({ hp: c.hp });
+      // PV d'un PNJ cachés aux joueurs (sauf « PV visibles ») : ils ne savent que s'il est vaincu
+      if (c.hp?.max) { const st = hpState({ hp: c.hp }); if (mine || c.showHp || st === 'down' || st === 'dead') out.hpState = st; }
       if (mine) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; }
     }
     return out;

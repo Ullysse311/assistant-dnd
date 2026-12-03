@@ -166,7 +166,7 @@ export default {
           { id: 'join', label: t('wiki.q.joinMe'), type: 'checkbox', value: true },
           { id: 'body', label: t('wiki.f.body'), type: 'textarea', rows: 4, full: true },
           { id: 'tags', label: t('wiki.f.tags'), maxlength: 400, full: true, hint: t('wiki.f.tagsHint') },
-          { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: 'group', options: [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')]], full: true, hint: t('wiki.new.visHint') },
+          { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')]], full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
         ],
       });
       if (!v) return;

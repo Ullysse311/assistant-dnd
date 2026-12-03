@@ -75,10 +75,12 @@ function groupHtml(ctx, combat, g, o) {
   const anyHidden = g.members.some((m) => m.hidden);
   const chips = g.members.map((m) => {
     const hp = m.hp && m.hp.max != null ? `${m.hp.current}/${m.hp.max}` : ['down', 'dead'].includes(m.hpState) ? th('soiree.combat.defeated') : '';
-    const lab = `${m.name}${hp ? ' · ' + hp : ''}`;
+    // états du membre (À terre…) : visibles de tous, sous forme courte dans la puce
+    const cond = (m.conditions || []).map((x) => condLabel(ctx, x, x === 'exhaustion' ? m.exhaustion : 0)).join(', ');
+    const lab = `${m.name}${hp ? ' · ' + hp : ''}${cond ? ' · ' + cond : ''}`;
     return o.lead
-      ? `<button type="button" class="chip so-mchip${m.id === o.curId ? ' on' : ''}${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}${m.hidden ? ' so-hidden' : ''}" data-a="cb-edit" data-id="${esc(m.id)}" data-key="m-${esc(m.id)}" aria-label="${th('soiree.combat.editOf', { name: lab })}">${m.hidden ? icon('eyeoff') : ''}${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` <span class="num">${esc(hp)}</span>` : ''}</button>`
-      : `<span class="pill line${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}" data-key="m-${esc(m.id)}">${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` · ${esc(hp)}` : ''}</span>`;
+      ? `<button type="button" class="chip so-mchip${m.id === o.curId ? ' on' : ''}${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}${m.hidden ? ' so-hidden' : ''}" data-a="cb-edit" data-id="${esc(m.id)}" data-key="m-${esc(m.id)}" aria-label="${th('soiree.combat.editOf', { name: lab })}">${m.hidden ? icon('eyeoff') : ''}${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` <span class="num">${esc(hp)}</span>` : ''}${cond ? ` <span class="small">${esc(cond)}</span>` : ''}</button>`
+      : `<span class="pill line${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}" data-key="m-${esc(m.id)}">${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` · ${esc(hp)}` : ''}${cond ? ` · ${esc(cond)}` : ''}</span>`;
   }).join('');
   const ac = o.lead && g.members[0].ac != null ? `<span class="pill line">${th('w.perso.ac')} ${esc(g.members[0].ac)}</span>` : '';
   return `<li class="so-cb so-group${isCur ? ' so-cur' : ''}${anyHidden ? ' so-hidden' : ''}" data-key="g-${esc(g.key)}"${isCur ? ' aria-current="true"' : ''}>

@@ -45,6 +45,17 @@ export const typesLabel = (type) => (has('wiki.types.' + type) ? t('wiki.types.'
 // ------------------------------------------------------------ rôles, membres, personnages
 export const canCreate = (ctx) => !!ctx.role && ctx.role !== 'guest';
 export const isGm = (ctx) => ctx.role === 'gm';
+/** Visibilité proposée pour une nouvelle fiche du wiki : le groupe pour un joueur, « MJ » pour le MJ (pas de divulgâchage). */
+export const newVis = (ctx) => (isGm(ctx) ? 'gm' : 'group');
+/** Statut d'une créature (saisi librement ou importé de Tobin HQ en français) → clé traduisible, sinon null. */
+const CREATURE_ST = { heard: ['heard', 'heard of', 'rumor', 'rumour', 'entendu', 'entendu parler', 'rumeur'], met: ['met', 'seen', 'encountered', 'rencontre', 'rencontré', 'rencontree', 'vu', 'croisé', 'croise'],
+  defeated: ['defeated', 'killed', 'slain', 'dead', 'vaincu', 'vaincus', 'vaincue', 'tué', 'tue', 'mort', 'morts'], fled: ['fled', 'escaped', 'enfui', 'enfuie', 'en fuite', 'fui'],
+  ally: ['ally', 'allied', 'allié', 'allie', 'alliée'] };
+export function creatureStatus(v) {
+  const n = String(v || '').trim().toLowerCase();
+  for (const [k, list] of Object.entries(CREATURE_ST)) if (list.includes(n) || list.includes(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return k;
+  return null;
+}
 export const hasView = (id) => views.has(id);
 export const members = (ctx) => ctx.campaign?.members || [];
 /** Joueurs et MJ (ceux qui prennent part au butin, aux dettes…). */

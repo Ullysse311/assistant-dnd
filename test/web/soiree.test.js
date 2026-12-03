@@ -5,7 +5,7 @@ import parts from '../../web/src/i18n/parts/soiree.js';
 import {
   pickLive, pickLastEnded, recapTemplate, splitBilingual, slackText, toSlack, groupCombatants, baseName, monsterInitMod, monsterName,
   encounterCombatants, parseLog, currentTurn, notifText, notifTarget, findRations, describeDate, addDays, gameDate,
-  upcomingFestivals, parseSse, diceBadges, FEED_KINDS,
+  upcomingFestivals, parseSse, diceBadges, FEED_KINDS, tidyRecap,
 } from '../../web/src/views/_soiree-logic.js';
 
 // t() minimal : dictionnaire de l'équipe, {var} remplacé, pluriels { one, other }
@@ -254,4 +254,11 @@ test('table : notifications « tu es le prochain » et réponse du MJ avec le d�
   const n = { kind: 'gm_answer', payload: { title: 'Relance ?', answer: 'Oui, un dé.' } };
   assert.equal(notifText(n, mkT2('fr')).body, '« Oui, un dé. »');
   assert.equal(notifText({ kind: 'gm_answer', payload: { title: 'Relance ?' } }, mkT2('fr')).body, 'Relance ?');
+});
+
+test('tidyRecap : ni puce vide ni section vide publiées', () => {
+  const t = '# Séance 3\n\n## Butin\n- 12 po\n\n## Questions en suspens\n- \n';
+  assert.equal(tidyRecap(t), '# Séance 3\n\n## Butin\n- 12 po');
+  assert.equal(tidyRecap('# T\n\n## A\n\n## B\n- x'), '# T\n\n## B\n- x');
+  assert.equal(tidyRecap('# T\n\n## Questions\n- Qui est Zed ?'), '# T\n\n## Questions\n- Qui est Zed ?');
 });

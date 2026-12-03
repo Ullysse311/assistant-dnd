@@ -58,7 +58,7 @@ export async function launchEncounter(ctx, e) {
   const lines = e.data?.monsters || [];
   const n = combatants(lines, byId, () => 10).length;
   const body = `<p>${ctx.th('mj.enc.launchIntro', { n })}</p>
-    <ul class="list small">${lines.map((l) => `<li><span><b>${esc(l.name || byId.get(l.srd)?.n || '?')}</b> × ${Number(l.count) || 0}</span><span class="muted">${ctx.th('mj.enc.hpAc', { hp: l.hp ?? byId.get(l.srd)?.hp ?? '?', ac: l.ac ?? byId.get(l.srd)?.ac ?? '?' })}</span></li>`).join('')}</ul>
+    <ul class="list small">${lines.map((l, i) => { const nm = l.name || byId.get(l.srd)?.n || '?'; return `<li><span><b>${esc(nm)}</b> × ${Number(l.count) || 0}</span><span class="muted">${ctx.th('mj.enc.hpAc', { hp: l.hp ?? byId.get(l.srd)?.hp ?? '?', ac: l.ac ?? byId.get(l.srd)?.ac ?? '?' })}</span><label class="check sm"><input type="checkbox" name="hl" value="${i}"${l.hidden ? ' checked' : ''} aria-label="${ctx.th('mj.enc.hideLineOf', { name: nm })}"><span>${ctx.th('mj.enc.hideLine')}</span></label></li>`; }).join('')}</ul>
     <label class="check"><input type="checkbox" name="hidden"><span>${ctx.th('mj.enc.hidden')}<small>${ctx.th('mj.enc.hiddenHint')}</small></span></label>
     <details class="mj-pcs"><summary>${ctx.th('mj.enc.pcs')}</summary>${pcs.length ? pcs.map((c) => `<label class="check"><input type="checkbox" name="pc" value="${esc(c.id)}"><span>${esc(c.name)}<small>${esc(c.ownerName || memberName(ctx, c.ownerId))}</small></span></label>`).join('') : `<p class="muted small">${ctx.th('mj.enc.noPcs')}</p>`}<p class="hint">${ctx.th('mj.enc.pcsHint')}</p></details>
     <div class="form-err" role="alert"></div>`;
@@ -70,12 +70,19 @@ export async function launchEncounter(ctx, e) {
       onClose: () => res(done),
     });
     const go = s.el.querySelector('[data-go]');
+    // « toutes cachées » coche (ou décoche) chaque ligne ; une ligne seule peut être cachée
+    const all = s.el.querySelector('input[name="hidden"]');
+    const each = () => Array.from(s.el.querySelectorAll('input[name="hl"]'));
+    all.onchange = () => { for (const x of each()) x.checked = all.checked; };
+    for (const x of each()) x.onchange = () => { all.checked = each().every((y) => y.checked); };
+    all.checked = lines.length > 0 && each().every((y) => y.checked);
     go.onclick = async () => {
       go.disabled = true;
-      const hidden = s.el.querySelector('input[name="hidden"]').checked;
+      const hidden = all.checked;
+      const hideLine = new Set(each().filter((x) => x.checked).map((x) => Number(x.value)));
       const ids = Array.from(s.el.querySelectorAll('input[name="pc"]:checked')).map((x) => x.value);
       try {
-        const entry = { ...e, data: { ...e.data, monsters: lines.map((l) => ({ ...l, hidden: hidden || !!l.hidden })) } };
+        const entry = { ...e, data: { ...e.data, monsters: lines.map((l, i) => ({ ...l, hidden: hidden || hideLine.has(i) })) } };
         const combat = await startEncounter(ctx, entry, { navigate: false });
         if (ids.length && combat?.id) {
           const have = new Set((combat.order || []).map((x) => x.characterId).filter(Boolean));

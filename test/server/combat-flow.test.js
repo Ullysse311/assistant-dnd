@@ -73,3 +73,23 @@ test('un invité ne lance pas de dés dans l’historique de la table (il n’é
   assert.equal(r.status, 403);
   assert.equal((await P.julien.post(`${B()}/dice`, { expr: '1d20', visibility: 'group' })).status, 201);
 });
+
+test('PV d’un monstre cachés aux joueurs : ils ne savent que s’il est vaincu (sauf « PV visibles »)', async () => {
+  const { gm, julien } = P;
+  const cur = (await gm.get(`${B()}/combat`)).body.current;
+  if (cur) await op(gm, cur.id, 'end');
+  const c = (await gm.post(`${B()}/combats`, { name: 'Pont', combatants: [{ name: 'Bandit', init: 12, hp: 11 }] })).body;
+  const bid = c.order.find((x) => x.name === 'Bandit').id;
+  await op(gm, c.id, 'update', { id: bid, damage: 7 });
+  const seen = () => julien.get(`${B()}/combats/${c.id}`).then((r) => r.body.order.find((x) => x.id === bid));
+  let b = await seen();
+  assert.equal(b.hp, undefined); assert.equal(b.hpState, undefined, 'pas de « en sang » pour un joueur');
+  assert.equal((await gm.get(`${B()}/combats/${c.id}`)).body.order.find((x) => x.id === bid).hpState, 'bloodied');
+  await op(gm, c.id, 'update', { id: bid, damage: 10 });
+  b = await seen();
+  assert.equal(b.hpState, 'down', 'vaincu : visible de tous');
+  await op(gm, c.id, 'update', { id: bid, damage: -5, showHp: true });
+  b = await seen();
+  assert.equal(b.hpState, 'bloodied'); assert.equal(b.hp.current, 5);
+  await op(gm, c.id, 'end');
+});

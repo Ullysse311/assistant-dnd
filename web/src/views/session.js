@@ -3,7 +3,7 @@
    en flux, ou modèle pré-rempli sans IA, relu puis validé et publié au groupe, envoi Slack confirmé ou copie) et
    « Précédemment… » (#/c/<cid>/session/brief) : dernier résumé, quêtes ouvertes, PNJ récents, version IA. */
 import * as S from './_soiree.js';
-import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, splitBilingual, slackText, pickLastEnded, lootFromLine } from './_soiree-logic.js';
+import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, tidyRecap, splitBilingual, slackText, pickLastEnded, lootFromLine } from './_soiree-logic.js';
 import { registerGlobalActions } from '../core/actions.js';
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
@@ -452,7 +452,7 @@ const view = {
     'so-feed': (form, ctx, values) => postFeed(ctx, form, values),
     'so-end': async (form, ctx, values) => {
       const s = S.useLive(ctx).session; if (!s) return;
-      const summary = String(form.querySelector('#so-sum')?.value ?? values.summary ?? '').trim();
+      const summary = tidyRecap(form.querySelector('#so-sum')?.value ?? values.summary ?? '');
       if (!summary) { ctx.toast(ctx.t('soiree.end.emptySummary'), { type: 'warn' }); form.querySelector('#so-sum')?.focus(); return; }
       if (!(await ctx.confirm(ctx.t('soiree.end.confirm'), { ok: ctx.t('soiree.end.validate') }))) return;
       const res = await ctx.api.post(ctx.path(`/sessions/${s.id}/end`), { summary }, { queue: false });

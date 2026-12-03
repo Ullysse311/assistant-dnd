@@ -94,6 +94,24 @@ export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d
   return lines.join('\n');
 }
 
+/**
+ * Résumé prêt à publier : retire les puces vides (« - » laissé à remplir) et les titres de section restés sans contenu,
+ * pour ne pas publier un « Questions en suspens » vide au groupe.
+ */
+export function tidyRecap(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter((l) => !/^\s*[-*]\s*$/.test(l));
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^#{2,6}\s/.test(lines[i])) {
+      let j = i + 1;
+      while (j < lines.length && !lines[j].trim()) j++;
+      if (j >= lines.length || /^#{1,6}\s/.test(lines[j])) continue; // section vide
+    }
+    out.push(lines[i]);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // ------------------------------------------------------------ butin depuis une ligne du fil
 const COIN_UNITS = { po: 'gp', gp: 'gp', or: 'gp', gold: 'gp', pa: 'sp', sp: 'sp', argent: 'sp', silver: 'sp', pc: 'cp', cp: 'cp', cuivre: 'cp', copper: 'cp', pp: 'pp', platine: 'pp', platinum: 'pp', pe: 'ep', ep: 'ep', electrum: 'ep' };
 /**
