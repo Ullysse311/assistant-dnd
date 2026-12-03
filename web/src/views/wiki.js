@@ -8,7 +8,9 @@ import { fieldHtml, copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
 import { setLeaveGuard } from '../core/router.js';
-import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES } from './_wikilib.js';
+import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES, plainText, srdMonsterId, cleanCredit, IMAGE_LICENSES } from './_wikilib.js';
+import { useIndex, monsterBody } from './regles.js';
+import { attributionHtml } from './_outils.js';
 import * as W from './_wiki.js';
 import { mdEntry, rememberTitles } from './_shared.js';
 import { normTitle } from './_espace-logic.js';
@@ -22,7 +24,7 @@ const FIELDS = {
   place: [['region', 'text']],
   faction: [['motto', 'text']],
   item: [['holder', 'text'], ['magic', 'checkbox']],
-  creature: [['status', 'text'], ['count', 'number']],
+  creature: [['status', 'cstatus'], ['statusNote', 'text'], ['count', 'number']],
   quest: [['status', 'select'], ['reward', 'text']],
   rumor: [['source', 'text']],
   theory: [['source', 'text']],
@@ -69,11 +71,12 @@ function baseKey(ctx) {
 function cardHtml(ctx, e, { q, showType }) {
   const { esc } = ctx;
   const d = e.data || {};
-  const sub = d.summary || d.role || e.excerpt || '';
+  const sub = d.summary || d.role || plainText(e.excerpt || '');
   const meta = [];
   if (showType) meta.push(W.typePill(ctx, e.type));
   if (e.visibility && e.visibility !== 'group') meta.push(W.visChip(ctx, { ...e, mine: false }));
-  if (e.type === 'creature' && d.status) { const st = W.creatureStatus(d.status); meta.push(`<span class="pill">${st ? ctx.th('wiki.creature.st.' + st) : esc(d.status)}${d.count > 1 ? ` ×${esc(d.count)}` : ''}</span>`); }
+  if (e.type === 'creature' && d.status) { const st = W.creatureStatus(d.status); meta.push(`<span class="pill wk-cst-${esc(st || 'other')}">${st ? ctx.th('wiki.creature.st.' + st) : esc(d.status)}${d.count > 1 ? ` ×${esc(d.count)}` : ''}</span>`); }
+  if (e.type === 'creature' && srdMonsterId(d)) meta.push(`<span class="pill line">${ctx.icon('book')}<span>${ctx.th('reg.srd.linkedShort')}</span></span>`);
   if (e.type === 'npc' && isDead(d)) meta.push(`<span class="pill bad">${ctx.th('wiki.f.dead')}</span>`);
   else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line wk-att-${esc(npcAttitude(d.attitude) || 'other')}">${esc(attitudeLabel(ctx, d.attitude))}</span>`);
   if (e.type === 'place' && d.region) meta.push(`<span class="pill line">${esc(d.region)}</span>`);
@@ -179,8 +182,8 @@ function kvHtml(ctx, e) {
     }
     if (v == null || v === '') continue;
     if (kind === 'attitude') { if (npcAttitude(v) !== 'dead') add(ctx.t('wiki.f.attitude'), esc(attitudeLabel(ctx, v))); continue; }
+    if (kind === 'cstatus') { const st = W.creatureStatus(v); add(ctx.t('wiki.f.status'), st ? th('wiki.creature.st.' + st) : esc(v)); continue; }
     if (e.type === 'quest' && k === 'status') add(ctx.t('wiki.f.status'), th('w.quetes.status.' + (QUEST_STATUS.includes(v) ? v : 'open')));
-    else if (e.type === 'creature' && k === 'status' && W.creatureStatus(v)) add(ctx.t('wiki.f.status'), th('wiki.creature.st.' + W.creatureStatus(v)));
     else add(ctx.t('wiki.f.' + k), linkOrText(String(v)));
   }
   if (e.type === 'quest') {
@@ -207,6 +210,11 @@ function fieldsForm(ctx, ed) {
       const opts = [['', '—'], ...NPC_ATTITUDES.map((a) => [a, ctx.t('liens.att.' + a)]), ...(raw ? [[raw, raw]] : [])];
       out.push(fieldHtml({ id: 'f_' + k, label, type: 'select', value: id && id !== 'dead' ? id : raw, options: opts }));
     }
+    else if (kind === 'cstatus') {
+      const id = W.creatureStatus(d[k]);
+      const raw = d[k] && !id ? String(d[k]) : '';
+      out.push(fieldHtml({ id: 'f_' + k, label, type: 'select', value: id || raw, options: [['', '—'], ...W.CREATURE_STATUSES.map((x) => [x, ctx.t('wiki.creature.st.' + x)]), ...(raw ? [[raw, raw]] : [])] }));
+    }
     else if (kind === 'select') out.push(fieldHtml({ id: 'f_' + k, label, type: 'select', value: d[k] || 'open', options: QUEST_STATUS.map((s) => [s, ctx.t('w.quetes.status.' + s)]) }));
     else out.push(fieldHtml({ id: 'f_' + k, label, type: kind, value: d[k] ?? '', maxlength: kind === 'text' ? 200 : undefined, min: kind === 'number' ? 0 : undefined }));
   }
@@ -220,7 +228,7 @@ function readFields(form, base) {
     const el = form.querySelector(`[name="f_${k}"]`);
     if (!el) continue;
     if (kind === 'checkbox') data[k] = !!el.checked;
-    else if (kind === 'attitude') { const v = el.value; if (v) data[k] = v; else delete data[k]; }
+    else if (kind === 'attitude' || kind === 'cstatus') { const v = el.value; if (v) data[k] = v; else delete data[k]; }
     else if (kind === 'number') { const n = el.value === '' ? null : Number(el.value); if (n == null || !Number.isFinite(n)) delete data[k]; else data[k] = n; }
     else { const v = el.value.trim(); if (v) data[k] = v; else delete data[k]; }
   }
@@ -307,6 +315,86 @@ function dangerHtml(ctx, e) {
   return `<div class="wk-danger" data-key="danger">${btns.join('')}${e.mine ? `<a class="small" href="${esc(W.viewHref(ctx, 'wiki', { trash: 1 }))}">${th('wiki.trash.mine')}</a>` : ''}</div>`;
 }
 
+/**
+ * Bestiaire (R12) : fiche SRD liée à une créature. Statistiques selon le réglage du MJ (jamais / après révélation /
+ * toujours), repliées derrière « Afficher » (sans divulgâchage) ; le MJ révèle d'un geste ; l'auteur lie ou délie.
+ */
+function srdHtml(ctx, e, can) {
+  const { th, esc, icon } = ctx;
+  const id = srdMonsterId(e.data);
+  const gm = W.isGm(ctx);
+  const rule = W.useSrdStats(ctx);
+  const tools = can ? `<div class="row wk-srd-tools">${id ? `<button type="button" class="btn ghost sm" data-a="wk-srd-pick">${icon('edit')}<span>${th('reg.srd.change')}</span></button><button type="button" class="btn ghost sm" data-a="wk-srd-del">${icon('x')}<span>${th('reg.srd.unlink')}</span></button>` : `<button type="button" class="btn sm" data-a="wk-srd-pick">${icon('book')}<span>${th('reg.srd.link')}</span></button>`}</div>` : '';
+  if (!id) return `<section class="wk-srd" aria-labelledby="wk-srd-h" data-key="srd"><h2 class="wk-h3" id="wk-srd-h">${icon('book')} ${th('reg.srd.title')}</h2><p class="small muted">${th('reg.srd.none')}</p>${tools}</section>`;
+  const idx = useIndex(ctx);
+  const r = (idx.list || []).find((x) => x.kind === 'monstre' && x.id === id);
+  const name = r ? ctx.srdTerm({ n: r.en, fr: r.fr }) : esc(id);
+  const see = rule.canSee(id);
+  const open = ctx.ui.srdOpen === e.id;
+  let stats = '';
+  if (see && open) {
+    const q = ctx.use(`/api/srd/monstre/${encodeURIComponent(id)}`, { ttl: 24 * 3600 * 1000 });
+    stats = q.loading ? W.skel(4) : q.error ? `<p class="bad">${th('outils.loadError')}</p>` : `<div class="wk-srd-stats" data-key="srd-stats">${monsterBody(ctx, q.data?.item || {})}${attributionHtml()}</div>`;
+  }
+  const reveal = gm && rule.mode === 'revealed' && can ? `<label class="check wk-srd-reveal"><input type="checkbox" data-a="wk-srd-reveal"${e.data?.srdShown ? ' checked' : ''}><span>${th('reg.srd.reveal')}<small>${th('reg.srd.revealHint')}</small></span></label>` : '';
+  const gmNote = gm ? `<p class="small muted">${th('reg.srd.gmMode', { mode: ctx.t('reg.srd.mode.' + rule.mode) })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles', params: { srdset: 1 } }))}">${th('reg.srd.change')}</a></p>` : '';
+  return `<section class="wk-srd" aria-labelledby="wk-srd-h" data-key="srd"><h2 class="wk-h3" id="wk-srd-h">${icon('book')} ${th('reg.srd.title')}</h2>
+    <p><b>${name}</b>${r ? ` <span class="small muted">${esc(r.sub || '')}</span>` : ''}</p>
+    ${see ? `<button type="button" class="btn sm" data-a="wk-srd-show" aria-expanded="${open}">${icon(open ? 'eyeoff' : 'eye')}<span>${th(open ? 'reg.srd.hide' : 'reg.srd.show')}</span></button>${stats}`
+    : `<p class="small muted wk-nostats">${icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>`}
+    ${reveal}${gmNote}${tools}</section>`;
+}
+
+/** Feuille de choix d'un monstre du SRD (recherche instantanée dans l'index). Renvoie l'identifiant ou null. */
+function pickMonster(ctx, title = '') {
+  const idx = useIndex(ctx);
+  const list = (idx.list || []).filter((r) => r.kind === 'monstre');
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return new Promise((res) => {
+    const s = ctx.sheet({
+      title: `${ctx.icon('book')} ${ctx.th('reg.srd.pick')}`, wide: true,
+      body: `<div class="field"><label for="wk-srd-q">${ctx.th('reg.srd.pickLabel')}</label><input id="wk-srd-q" type="search" autocomplete="off" value="${ctx.esc(title)}" autofocus></div><div class="wk-pick" aria-live="polite"></div>`,
+      onClose: (v) => res(typeof v === 'string' ? v : null),
+    });
+    const box = s.el.querySelector('.wk-pick');
+    const input = s.el.querySelector('#wk-srd-q');
+    const draw = () => {
+      const q = norm(input.value).trim();
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = words.length ? list.filter((r) => words.every((w) => r.key.includes(w))).slice(0, 30) : [];
+      box.innerHTML = !words.length ? `<p class="hint">${ctx.th('wiki.pick.hint')}</p>` : hits.length ? `<ul class="list">${hits.map((r) => `<li><button type="button" class="btn ghost block wk-pick-i" data-id="${ctx.esc(r.id)}">${ctx.icon('wkPaw')}<span class="grow">${ctx.srdTerm({ n: r.en, fr: r.fr })}</span><small class="muted">${ctx.esc(r.sub || '')}</small></button></li>`).join('')}</ul>` : `<p class="muted">${ctx.th('wiki.search.none', { q: input.value })}</p>`;
+    };
+    draw();
+    input.addEventListener('input', draw);
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); const b = box.querySelector('[data-id]'); if (b) s.close(b.dataset.id); } });
+    box.addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if (b) s.close(b.dataset.id); });
+  });
+}
+
+/** Légende et crédit d'un portrait : texte alternatif, crédit, source (https), licence. */
+async function creditSheet(ctx, e) {
+  const d = e.data || {};
+  const t = ctx.t;
+  const v = await ctx.form({
+    title: t('reg.img.credit'), wide: true, intro: `<p class="hint">${ctx.th('reg.img.intro')}</p>`,
+    fields: [
+      { id: 'alt', label: t('reg.img.alt'), value: d.portraitAlt || '', maxlength: 300, full: true, hint: t('reg.img.altHint') },
+      { id: 'credit', label: t('reg.img.creditLabel'), value: d.portraitCredit || '', maxlength: 300, full: true, hint: t('reg.img.creditHint') },
+      { id: 'source', label: t('reg.img.sourceLabel'), type: 'url', value: d.portraitSource || '', maxlength: 500, full: true, placeholder: 'https://', hint: t('reg.img.sourceHint') },
+      { id: 'license', label: t('reg.img.license'), type: 'select', value: d.portraitLicense || '', options: [['', '—'], ...IMAGE_LICENSES.map((x) => [x, t('reg.lic.' + x)])] },
+    ],
+    validate: (x) => { const r = cleanCredit(x); return r.error ? t('reg.img.err.' + r.error) : ''; },
+  });
+  if (!v) return null;
+  const { data } = cleanCredit(v);
+  const res = await W.mutateData(ctx, e, (cur) => {
+    for (const [k, val] of Object.entries(data)) { if (val) cur[k] = val; else delete cur[k]; }
+    return cur;
+  });
+  ctx.toast(t('reg.img.saved'), { type: 'ok' });
+  return res;
+}
+
 function pageView(ctx, id) {
   const { th, esc, icon, t } = ctx;
   const key = entryKey(ctx, id);
@@ -328,7 +416,7 @@ function pageView(ctx, id) {
   if (e.deletedAt) pills.push(`<span class="pill bad">${th('wiki.trash.inTrash')}</span>`);
 
   const portraitTools = can ? `<span class="wk-ptools"><label class="btn ghost sm wk-file">${icon('wkImage')}<span>${th(d.portrait ? 'wiki.portrait.change' : 'wiki.portrait.add')}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" data-a="wk-portrait" class="sr"></label>
-    ${d.portrait ? `<button type="button" class="iconbtn sm" data-a="wk-portrait-del" aria-label="${th('wiki.portrait.remove')}">${icon('x')}</button>` : ''}</span>` : '';
+    ${d.portrait ? `<button type="button" class="btn ghost sm" data-a="wk-credit">${icon('feather')}<span>${th('reg.img.credit')}</span></button><button type="button" class="iconbtn sm" data-a="wk-portrait-del" aria-label="${th('wiki.portrait.remove')}">${icon('x')}</button>` : ''}</span>` : '';
   const toolbar = `<div class="wk-toolbar row" data-key="toolbar">
       ${can && !ed ? `<button type="button" class="btn primary" data-a="wk-edit">${icon('edit')}<span>${th('wiki.edit')}</span></button>` : ''}
       <button type="button" class="btn" data-a="wk-history">${icon('wkHistory')}<span>${th('wiki.history')}</span>${e.revisionCount ? ` <span class="pill line">${e.revisionCount}</span>` : ''}</button>
@@ -338,12 +426,12 @@ function pageView(ctx, id) {
   const head = `<header class="wk-head" data-key="head">
       <a class="btn ghost sm wk-back" href="${esc(W.viewHref(ctx, home === 'wiki' ? 'wiki' : home, home === 'wiki' && W.BASE_TYPES.includes(e.type) ? { type: e.type } : undefined))}">${icon('wkBack')}<span>${esc(home === 'wiki' && W.BASE_TYPES.includes(e.type) ? W.typesLabel(e.type) : t('nav.' + home))}</span></a>
       <div class="wk-head-row">
-        <figure class="wk-fig">${W.portraitHtml(ctx, e, 'lg')}${portraitTools}</figure>
+        <figure class="wk-fig">${W.portraitHtml(ctx, e, 'lg')}${W.portraitCaption(ctx, e)}${can && d.portrait && !d.portraitAlt ? `<p class="hint small wk-noalt">${icon('feather')} ${th('reg.img.noAlt')}</p>` : ''}${portraitTools}</figure>
         <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1>${esc(e.title || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
     : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}<div class="prose wk-body">${e.body ? mdEntry(ctx, e) : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
-      ${e.type === 'creature' ? `<p class="small muted wk-nostats">${icon('lock')} ${th('wiki.creature.noStats')}</p>` : ''}</article>`;
+      ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}</article>`;
   const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
   const social = `<div class="wk-social">${testimoniesHtml(ctx, e)}${commentsHtml(ctx, e)}</div>`;
   return `<div class="wk-page" data-key="page-${esc(e.id)}">${head}<div class="wk-content">${content}</div>${aside}${social}</div>`;
@@ -406,7 +494,7 @@ async function newEntrySheet(ctx) {
       { id: 'summary', label: t('wiki.f.summary'), maxlength: 240, full: true, hint: t('wiki.f.summaryHint') },
       { id: 'body', label: t('wiki.f.body'), type: 'textarea', rows: 5, full: true, hint: t('wiki.edit.mdHint') },
       { id: 'tags', label: t('wiki.f.tags'), maxlength: 400, full: true, hint: t('wiki.f.tagsHint') },
-      { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')]], full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
+      { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: W.newVisOptions(), full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
     ],
   });
   if (!v) return;
@@ -426,12 +514,13 @@ async function newEntrySheet(ctx) {
       return;
     }
   }
-  if (v.visibility === 'group' && !(await W.confirmGroup(ctx))) return;
+  const vis = await W.resolveNewVis(ctx, v.visibility, v.title);
+  if (!vis) return;
   const data = {};
   if (v.summary) data.summary = v.summary;
   const tags = parseTags(v.tags);
   if (tags.length) data.tags = tags;
-  const res = await ctx.api.post(ctx.path('/entries'), { type, title: v.title, body: v.body || '', data, visibility: ['group', 'gm', 'private'].includes(v.visibility) ? v.visibility : 'private' }, { queue: false });
+  const res = await ctx.api.post(ctx.path('/entries'), { type, title: v.title, body: v.body || '', data, ...vis }, { queue: false });
   W.afterWrite(ctx);
   ctx.toast(v.visibility === 'group' ? t('wiki.new.published', { title: v.title }) : t('wiki.new.saved', { title: v.title }), { type: 'ok' });
   ctx.play('ok');
@@ -575,8 +664,32 @@ const actions = {
     ctx.toast(ctx.t('wiki.portrait.uploading'));
     const a = await ctx.api.post(ctx.path('/assets'), fd, { queue: false });
     el.value = '';
-    await W.mutateData(ctx, e, (d) => ({ ...d, portrait: a.id }));
+    const saved = await W.mutateData(ctx, e, (d) => ({ ...d, portrait: a.id }));
     ctx.toast(ctx.t('wiki.portrait.saved'), { type: 'ok' });
+    // décrire l'image tout de suite (texte alternatif, crédit, source) : « Annuler » pour plus tard
+    if (saved?.id) await creditSheet(ctx, saved);
+  },
+  'wk-credit': (el, ctx) => { const e = currentEntry(ctx); if (e) return creditSheet(ctx, e); },
+  'wk-srd-show': (el, ctx) => { const e = currentEntry(ctx); if (e) ctx.set({ srdOpen: ctx.ui.srdOpen === e.id ? null : e.id }); },
+  'wk-srd-pick': async (el, ctx) => {
+    const e = currentEntry(ctx); if (!e) return;
+    const id = await pickMonster(ctx, srdMonsterId(e.data) ? '' : e.title);
+    if (!id) return;
+    await W.mutateData(ctx, e, (d) => ({ ...d, srd: { kind: 'monstre', id } }));
+    ctx.toast(ctx.t('reg.srd.linked'), { type: 'ok' });
+  },
+  'wk-srd-del': async (el, ctx) => {
+    const e = currentEntry(ctx); if (!e) return;
+    const prev = e.data?.srd;
+    const res = await W.mutateData(ctx, e, (d) => { delete d.srd; delete d.srdShown; return d; });
+    ctx.pushUndo(ctx.t('reg.srd.unlinked'), () => W.mutateData(ctx, res, (d) => ({ ...d, srd: prev })));
+    ctx.toast(ctx.t('reg.srd.unlinked'));
+  },
+  'wk-srd-reveal': async (el, ctx) => {
+    const e = currentEntry(ctx); if (!e || !W.isGm(ctx)) return;
+    const on = !!el.checked;
+    await W.mutateData(ctx, e, (d) => { if (on) d.srdShown = true; else delete d.srdShown; return d; });
+    ctx.toast(ctx.t(on ? 'reg.srd.revealed' : 'reg.srd.unrevealed'), { type: 'ok' });
   },
   'wk-portrait-del': async (el, ctx) => {
     const e = currentEntry(ctx); if (!e) return;

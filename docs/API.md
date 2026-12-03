@@ -53,7 +53,7 @@ Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdo
 
 | Méthode | Route | Notes |
 | --- | --- | --- |
-| GET | `/campaigns/:cid/entries` | filtres : `type` (liste séparée par virgules), `owner=me|<uid>`, `visibility` (ou `shared` = tout sauf privé), `sharedWithMe=1` (entrées d'autres partagées avec moi : `custom`/`gm`), `withVotes=1` (ajoute `votes`), `session`, `parent`, `withChildren=1`, `character`, `pinned=1`, `status` (= `data.status`), `tag` (dans `data.tags`), `since`, `q` (plein texte), `trash=1`, `full=1` (sinon `excerpt` au lieu de `body`), `sort=updated|title|created`, `limit` (≤ 500), `cursor` → `{ items, next }` |
+| GET | `/campaigns/:cid/entries` | filtres : `type` (liste séparée par virgules), `owner=me|<uid>`, `visibility` (ou `shared` = tout sauf privé), `sharedWithMe=1` (entrées d'autres partagées avec moi : `custom`/`gm`), `withVotes=1` (ajoute `votes`), `session`, `parent`, `withChildren=1`, `character`, `pinned=1`, `status` (= `data.status`), `tag` (dans `data.tags`), `since`, `q` (plein texte), `trash=1`, `full=1` (sinon `excerpt` au lieu de `body` : texte brut de 220 caractères, liens remplacés par leur libellé, ou par le titre d’une fiche lisible pour `[[entry:ID]]`), `sort=updated|title|created`, `limit` (≤ 500), `cursor` → `{ items, next }` |
 | POST | `/campaigns/:cid/entries` | `{ type, title, body?, data?, visibility?, acl?, collab?, parentId?, sessionId?, characterId?, pinned?, announce? }` (MJ + `announce` : notifie tout le monde) |
 | GET / PATCH / DELETE | `/campaigns/:cid/entries/:id` | PATCH partiel + `ifVersion` ; seul l'auteur change visibilité/type/parent/collab ; DELETE = corbeille (auteur, ou MJ pour masquer une entrée `group`) |
 | POST | `…/entries/:id/visibility` | `{ visibility, acl?, collab? }` : publier / dépublier / partager (auteur) |
@@ -68,17 +68,17 @@ Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des lie
 
 ### Conventions de `data` par type (le serveur stocke librement ; respecter ces clés)
 
-- Commun : `tags: string[]`, `portrait: assetId`, `summary: string`.
+- Commun : `tags: string[]`, `portrait: assetId`, `summary: string`. Crédit du portrait (2.0) : `portraitAlt` (texte alternatif), `portraitCredit`, `portraitSource` (adresse https seulement), `portraitLicense` (`pd | cc0 | cc-by | cc-by-sa | own | permission | other`) ; une source exige un crédit. Jamais de lien « officiel » vers un site tiers.
 - `quest` : `status: open|active|done|abandoned|personal`, `participants: userId[]`, `giver: entryId`, `reward`.
 - `npc` : `role`, `place: entryId|string`, `attitude` (amical, neutre, hostile…), `alive: bool`, `faction: entryId`.
 - `place` : `region`, `map: { mapId, x, y }`. `faction` : `reputation: { [characterId]: -3..3 }`.
-- `creature` : `srd: { kind:'monstre', id }`, `status` (rencontré, vaincu), `count`. **Jamais de statistiques pour les joueurs.**
+- `creature` : `srd: { kind:'monstre', id }`, `status` (liste fermée : `met | defeated | fled | mystery | rumor | ally` ; un ancien texte libre reste lu), `statusNote` (précision libre), `count`, `srdShown: bool` (le MJ montre les statistiques SRD liées aux joueurs). Les statistiques suivent le réglage de campagne `settings.srdStats` : `never | revealed` (défaut : monstres liés à une créature publiée par le MJ ou marquée `srdShown`) `| always` ; le MJ voit tout. Données SRD publiques : protection contre le divulgâchage, pas un secret.
 - `session` : `status: planned|live|ended`, `number`, `date` (AAAA-MM-JJ), `time` (HH:MM), `startedAt`, `endedAt`, `gameDate`, `present: userId[]`, `characters: characterId[]`, `recap` (résumé validé), `slackPostedAt`.
 - `event` (ligne du fil de session) : `kind: note|loot|kill|quote|clue|npc|place|death|level|rest|other`, `at`.
 - `loot` : `coins: {pp,gp,ep,sp,cp}`, `items: [{ name, value (po), qty, carrier: characterId|userId|'guild', magic: bool, attuned: characterId, keep: bool }]`, `participants: userId[]`, `tithe: 0.1`, `split: {...}` (voir `shared/loot.js`), `settled: bool`, `sessionId`, `fromEvent` (ligne du fil d'où le butin a été pré-rempli).
 - `debt` : `from: userId`, `to: userId`, `cp: int`, `reason`, `settled: bool`.
 - `stash` (inventaire de groupe) : `items: [{ id, name, qty, note, holder }]`.
-- `collection` : `fields: string[]`, `icon` ; `collection_item` (enfant via `parentId`) : valeurs des champs.
+- `collection` : `fields: string[]`, `icon`, `template`, `schema: [{ key, type, label?, main?, options?, max?, half?, kinds? }]` (types : `text, longtext, number, qty, money (pièces de cuivre), rating (half : demi-étoiles), select, choice, date, entry ({ id, title } ou texte), person`), `groupBy`, `summary: { sum, avg, best }`, `related: collectionId[]` (registres liés), `stock: { characterId, resource, field, sign: 1|-1 }` (réserve liée : chaque nouvelle pièce propose `recoverResource`/`useResource` sur la fiche, voir `web/src/views/_registres-logic.js` `setStockAction`) ; `collection_item` (enfant via `parentId`) : valeurs des champs, `n` (numéro).
 - `rumor` / `theory` : `status: open|confirmed|debunked` (le MJ tranche), `source`.
 - `quote` : `author` (personnage ou joueur), `sessionId`.
 - `relation` : `from: entryId|characterId`, `to: entryId|characterId`, `attitude: -3..3`, `note`.

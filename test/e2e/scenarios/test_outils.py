@@ -356,12 +356,13 @@ def t_rules_book(b):
     shot(p, 'outils_regles_fireball_1366')
     p.click('[data-a="ou-fav"]'); settle(p, 600)
     assert 'sort:fireball' in p.evaluate('window.__GDG.prefs.userPrefs().srdFavs')
-    # filtres : monstres (bloc de statistiques : compendium public)
+    # filtres : monstres. 2.0 (chantier E, R12) : statistiques selon le réglage du MJ, « après révélation » par défaut :
+    # julien (joueur) voit le monstre mais pas son bloc de statistiques tant que le MJ ne l'a pas révélé
     go(p, f'#/c/{cid_of(p)}/regles'); settle(p, 500)
     p.fill('#ou-srd-q', 'goblin'); p.click('.ou-filters [data-f="monstre"]'); settle(p, 500)
     p.click('.ou-results li:first-child a'); settle(p, 1000)
-    p.wait_for_selector('.ou-statblock')
-    assert 'Armor Class' in p.inner_text('.ou-statblock') and 'Classe d’armure' in p.inner_text('.ou-statblock')
+    p.wait_for_selector('.ou-entry .wk-nostats')
+    assert p.locator('.ou-statblock').count() == 0, 'statistiques cachées au joueur'
     shot(p, 'outils_regles_goblin_1366')
     go(p, f'#/c/{cid_of(p)}/regles'); settle(p, 400)
     p.fill('#ou-srd-q', ''); p.click('.ou-filters [data-f="favs"]'); settle(p, 400)

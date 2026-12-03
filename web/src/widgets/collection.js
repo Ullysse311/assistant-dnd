@@ -2,8 +2,20 @@
    dernières pièces, ajout en 5 secondes (Entrée). Le choix est gardé par module (cprefs.espaceWidgets). */
 import { wcfg, setWcfg, addCollectionItem, remember, createEntry } from '../views/_espace.js';
 import { templateData, fieldDefs, mainField } from '../views/_espace-logic.js';
+import { summaryConfig, summarize, stars, moneyText } from '../views/_registres-logic.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=collection&limit=100');
+/** Synthèse courte du registre (moyenne en étoiles, total) : registres v2 (chantier E). */
+function summaryLine(ctx, col, items) {
+  if (!items.length) return '';
+  const defs = fieldDefs(col);
+  const cfg = summaryConfig(col, defs);
+  const s = summarize(items, defs, { ...cfg, groupBy: null, best: null });
+  const out = [];
+  if (s.avg) out.push(`<span class="esp-rating" role="img" aria-label="${ctx.th('espace.col.ratingOf', { label: ctx.t('reg.summary'), n: ctx.fmtNum(Math.round(s.avg.value * 10) / 10), max: 5 })}">${stars(s.avg.value).map((c) => `<i class="${c}"></i>`).join('')}</span>`);
+  if (s.sum) { const f = defs.find((x) => x.key === s.sum.key); out.push(`<span class="muted">· ${ctx.esc(f?.type === 'money' ? moneyText(s.sum.value, ctx.lang) : ctx.fmtNum(s.sum.value))} ${ctx.esc(f?.label || ctx.t('espace.col.f.' + f?.key))}</span>`); }
+  return out.length ? ` ${out.join(' ')}` : '';
+}
 
 export default {
   id: 'collection',
@@ -36,7 +48,7 @@ export default {
       title: col.title,
       tools,
       body: `${picking ? `<select data-a="wc-pick" aria-label="${th('espace.w.collection.pick')}">${cols.map((c) => `<option value="${esc(c.id)}"${c.id === col.id ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''}
-        <p class="esp-wcount"><b class="num">${d.data ? items.length : '…'}</b> <span class="muted">${th('espace.col.countWord', { n: items.length })}</span></p>
+        <p class="esp-wcount"><b class="num">${d.data ? items.length : '…'}</b> <span class="muted">${th('espace.col.countWord', { n: items.length })}</span>${summaryLine(ctx, col, items)}</p>
         ${items.length ? `<ul class="list small">${items.slice(0, max).map((it) => `<li data-key="wc-${esc(it.id)}"><span>${it.data?.n ? `<span class="muted">${th('espace.col.num', { n: it.data.n })}</span> ` : ''}${esc(it.title)}</span></li>`).join('')}</ul>` : ''}
         ${col.mine && ctx.role !== 'guest' ? `<form class="esp-qadd" data-form="wc-add"><label class="sr" for="wci-${esc(ctx.wid)}">${th('espace.col.addPh', { label: main.label || ctx.t('espace.col.f.' + main.key) })}</label><input id="wci-${esc(ctx.wid)}" name="title" type="text" maxlength="200" placeholder="${th('espace.w.collection.addPh')}" autocomplete="off" data-keep="1"><button type="submit" class="btn sm primary">${icon('plus')}<span class="sr">${th('dash.add')}</span></button></form>` : ''}`,
     };

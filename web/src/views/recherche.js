@@ -7,7 +7,8 @@ import { topSheet } from '../core/dom.js';
 import { ls } from '../core/util.js';
 import { has, t } from '../core/i18n.js';
 import * as W from './_wiki.js';
-import { markHtml } from './_wikilib.js';
+import { markHtml, plainText } from './_wikilib.js';
+import { monsterBody } from './regles.js';
 
 const ORDER = ['npc', 'place', 'faction', 'item', 'creature', 'clue', 'quest', 'rumor', 'theory', 'quote', 'session', 'loot', 'stash', 'debt', 'relation', 'note', 'event', 'handout', 'map', 'pin', 'question'];
 const CHAR_VIEWS = ['personnage', 'perso', 'personnages', 'fiche', 'groupe'];
@@ -40,7 +41,7 @@ function results(ctx, data, q) {
   const types = [...new Set(entries.map((e) => e.type))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
   for (const tp of types) {
     for (const e of entries.filter((x) => x.type === tp)) {
-      const sub = e.data?.summary || e.excerpt || '';
+      const sub = e.data?.summary || plainText(e.excerpt || '');
       out.push({
         kind: 'entry', group: 'e-' + tp, id: e.id, href: W.entryHref(ctx, e.id),
         html: `${W.portraitHtml(ctx, e, 'sm')}<span class="grow"><span class="t">${markHtml(esc(e.title || t('wiki.untitled')), q)}</span>${sub ? `<span class="s">${markHtml(esc(sub.slice(0, 200)), q)}</span>` : ''}<span class="small muted">${th('wiki.by', { name: e.ownerName || '?' })}${e.visibility !== 'group' ? ` · ${icon('lock')} ${esc(W.visLabel(e.visibility))}` : ''}</span></span>`,
@@ -64,16 +65,18 @@ function groupLabel(ctx, g) {
   return W.typesLabel(g.slice(2));
 }
 
-async function openSrd(ctx, r) {
+async function openSrd(ctx, r, rule0 = null) {
   const { esc, th } = ctx;
   const kindLabel = has('wiki.srd.kind.' + r.kind) ? t('wiki.srd.kind.' + r.kind) : r.kind;
   const s = ctx.sheet({ title: `${ctx.icon('book')} ${ctx.srdTerm(r)}`, body: W.skel(4), wide: true });
   try {
-    const rec = await ctx.api.get(`/api/srd/${encodeURIComponent(r.kind)}/${encodeURIComponent(r.id)}`);
-    // le MJ garde la main : pas de statistiques de monstre pour les joueurs
-    const hideStats = r.kind === 'monstre' && !W.isGm(ctx);
-    const desc = hideStats ? `<p class="muted">${th('wiki.srd.gmOnly')}</p>` : rec?.d ? `<div class="prose" lang="en">${ctx.md(rec.d)}</div>` : '';
-    s.setBody(`<p class="small muted">${esc(kindLabel)}${ctx.lang === 'fr' && r.sub ? ` · ${esc(r.sub)}` : ''}</p>${desc}<p class="attrib small muted">${th('settings.srd')}</p>`);
+    const rec = (await ctx.api.get(`/api/srd/${encodeURIComponent(r.kind)}/${encodeURIComponent(r.id)}`))?.item || {};
+    // statistiques de monstre : même règle que les Règles et le bestiaire (réglage du MJ : jamais / après révélation / toujours)
+    const rule = r.kind === 'monstre' ? (rule0 || { mode: 'revealed', canSee: () => W.isGm(ctx) }) : null;
+    const desc = rule ? (rule.canSee(r.id) ? monsterBody(ctx, rec) : `<p class="muted wk-nostats">${ctx.icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>`)
+      : rec?.d ? `<div class="prose" lang="en">${ctx.md(rec.d)}</div>` : '';
+    const more = views.has('regles') ? `<p><a class="btn ghost sm" href="${esc(href({ cid: ctx.cid, view: 'regles', id: r.kind, rest: [r.id] }))}">${ctx.icon('book')}<span>${th('reg.srd.openRules')}</span></a></p>` : '';
+    s.setBody(`<p class="small muted">${esc(kindLabel)}${ctx.lang === 'fr' && r.sub ? ` · ${esc(r.sub)}` : ''}</p>${desc}${more}<p class="attrib small muted">${th('settings.srd')}</p>`);
   } catch (e) {
     s.setBody(`<p class="bad">${esc(e.message)}</p>`);
   }
@@ -85,7 +88,7 @@ function activate(ctx, item) {
     const list = [q, ...(ls.get(recentKey(ctx), []) || []).filter((x) => x !== q)].slice(0, 6);
     ls.set(recentKey(ctx), list);
   }
-  if (item.kind === 'srd') { openSrd(ctx, item.srd); return; }
+  if (item.kind === 'srd') { openSrd(ctx, item.srd, ctx.ui._srdRule); return; }
   if (item.href) go(item.href);
 }
 
@@ -134,6 +137,7 @@ export default {
     const box = `<div class="card wk-sbox" data-key="box"><div class="wk-search lg"><label class="sr" for="wk-sq">${th('wiki.search.label')}</label>${icon('search')}
       <input id="wk-sq" type="search" data-bind="q" data-keys="wk-search" value="${esc(ctx.ui.q || '')}" placeholder="${th('wiki.search.placeholderAll')}" autocomplete="off" enterkeyhint="search" aria-controls="wk-slist"></div></div>`;
     ctx.ui._list = list;
+    ctx.ui._srdRule = W.useSrdStats(ctx);
     return `${head}${W.subnav(ctx, 'recherche')}${box}${body}`;
   },
   binds: { q: (_v, ctx) => { ctx.ui.sel = 0; } },
@@ -158,7 +162,7 @@ export default {
     'wk-s-go': (el, ctx) => {
       const it = (ctx.ui._list || [])[Number(el.dataset.i)];
       if (!it) return;
-      if (it.kind === 'srd') openSrd(ctx, it.srd);
+      if (it.kind === 'srd') openSrd(ctx, it.srd, ctx.ui._srdRule);
       else activate(ctx, { ...it, href: null }); // le lien navigue lui-même ; on mémorise la recherche
     },
     'wk-s-recent': (el, ctx) => { ctx.set({ q: el.dataset.q, sel: 0 }); const i = document.getElementById('wk-sq'); if (i) { i.value = el.dataset.q; i.focus(); } },

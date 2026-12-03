@@ -93,11 +93,19 @@ export function dueState(rem, now = Date.now()) {
   return 'later';
 }
 
-// ------------------------------------------------------------ collections
+// ------------------------------------------------------------ collections (registres personnels v2, chantier E)
 /**
- * Modèles de collection. Champ : { key, type: text|number|rating|select|date|longtext, main?, max?, options? }.
+ * Modèles de collection (« registres »). Champ : { key, type, main?, max?, half?, options?, kinds? }.
+ * Types (FIELD_TYPES) : text, longtext, number, rating (note ; half : demi-étoiles), select (liste), date,
+ * entry (lien vers une fiche de la base commune, kinds : types proposés), person (nom, avec suggestions),
+ * qty (quantité entière), money (montant, stocké en pièces de cuivre), choice (segments, peu d'options).
  * Les libellés des champs des modèles sont traduits à l'affichage (clé espace.col.f.<key>), ceux des champs
- * personnalisés sont saisis par le joueur ({ label }).
+ * personnalisés sont saisis par le joueur ({ label }). Les options des modèles aussi (espace.col.o.<key>.<option>).
+ * Réglages d'un modèle (copiés dans data à la création, modifiables ensuite) :
+ *   groupBy (regroupement « par adresse »), summary { sum, avg, best } (synthèse en tête),
+ *   stock { field, sign } (lien facultatif avec une réserve du personnage : +N à chaque visite, −N à chaque don),
+ *   companion (modèle d'un registre lié créé en même temps), legacy (plus proposé, toujours lu).
+ * Aucune règle de jeu ici : ce sont des carnets de jeu de rôle (règle d'or 3).
  */
 export const COLLECTION_TEMPLATES = Object.freeze([
   { id: 'lefty', icon: 'boot', fields: [
@@ -108,21 +116,39 @@ export const COLLECTION_TEMPLATES = Object.freeze([
     { key: 'valeur', type: 'text' },
     { key: 'statut', type: 'select', options: ['bourse', 'portee', 'exposee', 'echangee', 'perdue', 'rendue'] },
   ] },
-  { id: 'trophees', icon: 'trophy', fields: [
-    { key: 'trophee', type: 'text', main: true }, { key: 'creature', type: 'text' }, { key: 'lieu', type: 'text' }, { key: 'date', type: 'date' }, { key: 'fierte', type: 'rating', max: 5 },
+  // carnet des boulangeries de Rémy (Mass Baf' HQ) : une visite par ligne, regroupées par adresse
+  { id: 'boulangeries', icon: 'bread', groupBy: 'adresse', summary: { sum: 'nb', avg: 'note', best: 'note' }, stock: { field: 'nb', sign: 1 }, companion: 'dons', fields: [
+    { key: 'adresse', type: 'text', main: true }, { key: 'lieuWiki', type: 'entry', kinds: ['place'] }, { key: 'ville', type: 'text' },
+    { key: 'obtenu', type: 'choice', options: ['achat', 'repas', 'offert'] }, { key: 'offertPar', type: 'person' },
+    { key: 'pain', type: 'text' }, { key: 'note', type: 'rating', max: 5, half: true }, { key: 'qualite', type: 'rating', max: 5 },
+    { key: 'portion', type: 'choice', options: ['chiche', 'correcte', 'genereuse'] }, { key: 'nb', type: 'qty' },
+    { key: 'prix', type: 'money' }, { key: 'date', type: 'date' },
   ] },
-  { id: 'cicatrices', icon: 'scar', fields: [
+  // dons (pains donnés…) : à qui, combien ; regroupés par personne → « les plus gâtés »
+  { id: 'dons', icon: 'gift', groupBy: 'a', summary: { sum: 'qte' }, stock: { field: 'qte', sign: -1 }, fields: [
+    { key: 'a', type: 'person', main: true }, { key: 'quoi', type: 'text' }, { key: 'qte', type: 'qty' }, { key: 'date', type: 'date' },
+    { key: 'lieuWiki', type: 'entry', kinds: ['place'] }, { key: 'occasion', type: 'text' },
+  ] },
+  { id: 'trophees', icon: 'trophy', summary: { avg: 'fierte', best: 'fierte' }, fields: [
+    { key: 'trophee', type: 'text', main: true }, { key: 'creature', type: 'text' }, { key: 'creatureWiki', type: 'entry', kinds: ['creature'] }, { key: 'lieu', type: 'text' }, { key: 'date', type: 'date' }, { key: 'fierte', type: 'rating', max: 5 },
+  ] },
+  { id: 'cicatrices', icon: 'scar', summary: { avg: 'fierte', best: 'fierte' }, fields: [
     { key: 'cicatrice', type: 'text', main: true }, { key: 'emplacement', type: 'text' }, { key: 'cause', type: 'text' }, { key: 'date', type: 'date' }, { key: 'fierte', type: 'rating', max: 5 },
   ] },
-  { id: 'baguettes', icon: 'bread', fields: [
+  { id: 'baguettes', icon: 'bread', legacy: true, fields: [
     { key: 'baguette', type: 'text', main: true }, { key: 'boulangerie', type: 'text' }, { key: 'lieu', type: 'text' }, { key: 'croustillance', type: 'rating', max: 5 }, { key: 'prix', type: 'text' }, { key: 'date', type: 'date' },
   ] },
   { id: 'vide', icon: 'star', fields: [{ key: 'nom', type: 'text', main: true }] },
 ]);
-export const FIELD_TYPES = ['text', 'longtext', 'number', 'rating', 'select', 'date'];
+/** Types de champ, dans l'ordre du sélecteur. */
+export const FIELD_TYPES = ['text', 'longtext', 'number', 'qty', 'money', 'rating', 'select', 'choice', 'date', 'entry', 'person'];
+/** Types qui portent des options (liste ou segments). */
+export const OPTION_TYPES = new Set(['select', 'choice']);
 const KNOWN = new Map(COLLECTION_TEMPLATES.flatMap((t) => t.fields.map((f) => [f.key, f])));
 // champs de l'import Tobin HQ (Registre) : l'odeur décrite en mots, et son niveau 1-5
 KNOWN.set('odeur', { key: 'odeur', type: 'text' });
+// « prix » (texte libre) des Baguettes mangées 1.x reste du texte ; « date » reste une date
+KNOWN.set('prix', { key: 'prix', type: 'text' });
 
 /** Clé de champ à partir d'un libellé saisi (« Pointure » → « pointure »). */
 export const fieldKey = (label) => normTitle(label).replace(/\s+/g, '_').slice(0, 32) || 'champ';
@@ -144,16 +170,20 @@ export function fieldDefs(collection) {
     if (i >= 0 && !keys.includes('odeurNiv')) defs.splice(i + 1, 0, { ...KNOWN.get('odeurNiv') });
   }
   if (!defs.length) defs = [{ key: 'nom', type: 'text', main: true }];
+  defs = defs.map((f) => (OPTION_TYPES.has(f.type) && !Array.isArray(f.options) ? { ...f, options: [] } : f));
   if (!defs.some((f) => f.main)) defs[0] = { ...defs[0], main: true };
   else defs = defs.map((f, i) => ({ ...f, main: f.main && defs.findIndex((x) => x.main) === i }));
   return defs;
 }
 export const mainField = (defs) => defs.find((f) => f.main) || defs[0];
 
-/** Données d'une nouvelle collection à partir d'un modèle. */
+/** Données d'une nouvelle collection à partir d'un modèle (réglages du modèle compris). */
 export function templateData(tplId) {
   const t = COLLECTION_TEMPLATES.find((x) => x.id === tplId) || COLLECTION_TEMPLATES.at(-1);
-  return { fields: t.fields.map((f) => f.key), schema: t.fields.map((f) => ({ ...f })), icon: t.icon, template: t.id };
+  const d = { fields: t.fields.map((f) => f.key), schema: t.fields.map((f) => ({ ...f, ...(f.options ? { options: [...f.options] } : {}) })), icon: t.icon, template: t.id };
+  if (t.groupBy) d.groupBy = t.groupBy;
+  if (t.summary) d.summary = { ...t.summary };
+  return d;
 }
 
 /** Numéro suivant d'une pièce (n° 1, 2, 3…). */
@@ -167,23 +197,39 @@ export function matchOption(value, options = [], labels = {}) {
   return options.find((o) => normTitle(o) === n || Object.values(labels[o] || {}).some((l) => normTitle(l) === n)) || null;
 }
 
-/** Tri des pièces d'une collection : recent | number | title | <clé d'un champ note ou nombre>. */
+/** Texte d'une valeur de champ (lien vers une fiche : son titre ; nombre : tel quel) — pour chercher et trier. */
+export function valueText(v) {
+  if (v == null) return '';
+  if (typeof v === 'object') return String(v.title ?? v.name ?? '');
+  return String(v);
+}
+/** Valeur numérique d'un champ (nombre, quantité, montant en pc, note), ou null. */
+export function valueNum(f, v) {
+  if (v == null || v === '' || typeof v === 'object') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+const NUMERIC = new Set(['rating', 'number', 'qty', 'money']);
+export const isNumeric = (f) => !!f && NUMERIC.has(f.type);
+
+/** Tri des pièces d'une collection : recent | number | title | <clé d'un champ>. */
 export function sortItems(items, sort = 'recent', defs = []) {
   const list = (items || []).slice();
   const num = (x, k) => Number(x?.data?.[k]) || 0;
   if (sort === 'number') return list.sort((a, b) => num(a, 'n') - num(b, 'n'));
   if (sort === 'title') return list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' }));
   const f = defs.find((x) => x.key === sort);
-  if (f && (f.type === 'rating' || f.type === 'number')) return list.sort((a, b) => num(b, f.key) - num(a, f.key));
-  if (f) return list.sort((a, b) => String(a.data?.[f.key] ?? '').localeCompare(String(b.data?.[f.key] ?? '')));
+  if (f && isNumeric(f)) return list.sort((a, b) => num(b, f.key) - num(a, f.key));
+  if (f && f.type === 'date') return list.sort((a, b) => String(b.data?.[f.key] ?? '').localeCompare(String(a.data?.[f.key] ?? '')));
+  if (f) return list.sort((a, b) => valueText(a.data?.[f.key]).localeCompare(valueText(b.data?.[f.key]), undefined, { sensitivity: 'base' }));
   return list.sort((a, b) => (num(b, 'n') - num(a, 'n')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 }
 
-/** Filtre texte sur le titre, le texte et toutes les valeurs. */
+/** Filtre texte sur le titre, le texte et toutes les valeurs (titres des fiches liées compris). */
 export function matchItem(item, q) {
   const n = normTitle(q);
   if (!n) return true;
-  const hay = normTitle([item.title, item.body, ...Object.values(item.data || {}).map((v) => (typeof v === 'object' ? '' : v))].join(' '));
+  const hay = normTitle([item.title, item.body, ...Object.values(item.data || {}).map(valueText)].join(' '));
   return n.split(' ').every((w) => hay.includes(w));
 }
 
