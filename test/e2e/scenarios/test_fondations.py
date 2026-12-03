@@ -157,6 +157,12 @@ def t_hud(b):
     assert int(p.inner_text('#top .hud-hpn b')) == hp0
     ac = p.get_attribute('#top .hud-ac', 'aria-label')
     assert 'Classe d’armure' in ac, ac
+    # 2.0 : la CA du bandeau ouvre le détail du calcul
+    acv = p.inner_text('#top .hud-ac b').strip()
+    p.click('#top .hud-ac'); p.wait_for_selector('dialog.sheet[open]')
+    det = p.inner_text('dialog.sheet[open]')
+    assert acv in det and ('Dex' in det or 'armure' in det.lower()), det[:300]
+    p.keyboard.press('Escape'); settle(p, 500)
     snap(p, 'fd_hud_fiche_390')
     # dégâts au pavé du bandeau, puis « Annuler » dans le message
     p.click('#top .hud-hp'); p.wait_for_selector('dialog.sheet[open] [data-hp-amount]')
