@@ -155,7 +155,7 @@ test('repos court : ressources « court » et « 1 au repos court », pacte ; re
   const r = g.do('shortRest');
   assert.equal(g.s.resources['second-wind'].used, 1, 'Second souffle : une utilisation');
   assert.equal(g.s.resources['action-surge'].used, 0, 'Fougue : tout');
-  assert.match(r.d, /Second souffle \+1/);
+  assert.match(r.d, /Second Wind \(Second souffle\) \+1/);
   g.do('damage', { amount: g.s.hp.current });
   assert.throws(() => g.do('shortRest'), /au moins 1 PV/);
 });

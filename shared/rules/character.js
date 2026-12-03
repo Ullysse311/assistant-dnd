@@ -417,7 +417,8 @@ const cstat = (s, k, n) => { if (s.combat.active) s.combat.stats[k] = (s.combat.
 /** Libellé d'objet : « EN (FR) » en français, nom anglais (sinon nom saisi) en anglais. */
 const itemLabel = (it, lang = 'fr') => (lang === 'en' ? it.nameEn || it.name : bi(it.nameEn, it.name));
 const itemName = (it, lang = 'fr') => (lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
-const resName = (r, lang = 'fr') => (lang === 'en' ? r.nameEn || r.name : r.name || r.nameEn);
+// en français, « Wild Shape (Forme sauvage) » comme partout dans l'appli (anglais seul pour les ressources saisies sans traduction)
+const resName = (r, lang = 'fr') => (lang === 'en' ? r.nameEn || r.name : r.nameEn && r.name && r.nameEn !== r.name ? bi(r.nameEn, r.name) : r.name || r.nameEn);
 const condLabel = (info, lang = 'fr') => (lang === 'en' ? info.en : bi(info.en, info.fr));
 /** Objet d'inventaire par id ou nom (FR/EN, partiel, pluriel toléré). Lève RuleError si absent ou ambigu (sauf must=false). */
 export function findItem(inventory, query, must = true, lang = 'fr') {
