@@ -8,6 +8,8 @@ import { setUserPrefs } from '../core/prefs.js';
 import { useData, buildIndex, searchIndex, srdSub, SRD_FILTERS, attributionHtml, skel, speakEn, canSpeak, CLASS_FR_EN } from './_outils.js';
 import { usePhrases, phraseLi, phraseMatch, featureLi } from './_dire.js';
 import * as W from './_wiki.js';
+import { myChars, act } from './_espace.js';
+import { srdItemArgs } from './_g1-logic.js';
 
 const TABS = ['srd', 'lexique', 'commandes'];
 /** Exemples de recherche proposés sur l'écran d'accueil du compendium (genre:id de l'index SRD). */
@@ -75,6 +77,14 @@ function equipBody(ctx, x) {
       [L(ctx, 'Armor Class', 'Classe d’armure'), esc(x.ca || '')], [L(ctx, 'Properties', 'Propriétés'), esc((x.pr || []).join(', '))], [L(ctx, 'Mastery', 'Botte'), esc(x.ma || '')], [L(ctx, 'Range', 'Portée'), esc(x.rg || '')]])}
     ${x.d ? `<div class="prose" lang="en">${ctx.md(x.d)}</div>` : ''}`;
 }
+/** « Ajouter au sac » : un objet ou un équipement du SRD va dans le sac d'un de mes personnages (moteur : itemAdd, annulable). */
+function toBagHtml(ctx, kind, id, x) {
+  const mine = myChars(ctx).list.filter((c) => c.access === 'owner' && c.status !== 'dead' && c.status !== 'retired');
+  if (!mine.length || !x?.n) return '';
+  const { esc, icon, th } = ctx;
+  const btn = (c) => `<button type="button" class="btn sm" data-a="reg-tobag" data-kind="${esc(kind)}" data-id="${esc(id)}" data-char="${esc(c.id)}">${icon('plus')}<span>${th('reg.srd.toBag', { name: c.name })}</span></button>`;
+  return `<div class="row wrap reg-tobag" data-key="tobag" role="group" aria-label="${th('reg.srd.toBagShort')}">${mine.slice(0, 4).map(btn).join('')}</div>`;
+}
 function classBody(ctx, x) {
   const { esc, th } = ctx;
   const feats = (x.f || []).slice().sort((a, b) => (a.lv || 0) - (b.lv || 0));
@@ -122,8 +132,8 @@ function detail(ctx, kind, id) {
   let body;
   if (kind === 'sort') body = spellBody(ctx, x);
   else if (kind === 'monstre') body = monsterGate(ctx, id, x);
-  else if (kind === 'objet') body = itemBody(ctx, x);
-  else if (kind === 'equipement') body = equipBody(ctx, x);
+  else if (kind === 'objet') body = itemBody(ctx, x) + toBagHtml(ctx, kind, id, x);
+  else if (kind === 'equipement') body = equipBody(ctx, x) + toBagHtml(ctx, kind, id, x);
   else if (kind === 'classe') body = classBody(ctx, x);
   else body = genericBody(ctx, kind, x);
   return `<article class="card ou-entry" data-key="det-${esc(kind)}-${esc(id)}" aria-labelledby="ou-det-h">
@@ -297,5 +307,18 @@ export default {
       if (res?.id) { ctx.toast(ctx.t('reg.srd.added', { title }), { type: 'ok' }); ctx.go(W.entryHref(ctx, res.id)); }
     },
     'reg-lexcat': (el, ctx) => ctx.set({ lexCat: el.dataset.c }),
+    'reg-tobag': async (el, ctx) => {
+      const c = myChars(ctx).list.find((x) => x.id === el.dataset.char);
+      const rec = ctx.store.get(`/api/srd/${encodeURIComponent(el.dataset.kind)}/${encodeURIComponent(el.dataset.id)}`)?.item;
+      if (!c || !rec) return;
+      const args = srdItemArgs(rec, el.dataset.kind === 'objet' ? 'magic' : 'equip', ctx.lang);
+      if (!args) return;
+      el.disabled = true;
+      try {
+        // un objet du même nom déjà dans le sac garde sa ligne : la quantité s'ajoute (comme l'ajout depuis le sac)
+        const same = (c.sheet?.inventory || []).find((it) => [it.nameEn, it.name].some((n) => n && [args.nameEn, args.name].includes(n)));
+        await (same ? act(ctx, c, 'itemSet', { id: same.id, qty: (Number(same.qty) || 0) + 1 }) : act(ctx, c, 'itemAdd', args));
+      } finally { el.disabled = false; }
+    },
   },
 };
