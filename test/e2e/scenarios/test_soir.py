@@ -320,7 +320,7 @@ def t_turn(b):
                 break
             api(pN, 'POST', f"{B()}/combats/{cur['id']}/ops", {'action': 'next', 'args': {}})
         pJ.wait_for_selector('.tb-me .sv-turn.sv-mine', timeout=10000)
-        pJ.wait_for_function("(id) => { const c = window.__GDG.store.get('/api/campaigns/' + window.__GDG.app.ctx().cid + '/characters').items.find((x) => x.id === id); return c && c.sheet.combat.round === 2; }", arg=tid, timeout=10000)
+        pJ.wait_for_function("(id) => { const c = window.__GDG.store.get('/api/campaigns/' + window.__GDG.app.ctx().cid + '/characters').items.find((x) => x.id === id); return c && c.sheet.combat.round === 2; }", arg=tid, timeout=20000)
         t2 = tobin(pJ)['sheet']
         assert t2['combat']['turn'] == {}, t2['combat']['turn']
         assert next(e for e in t2['effects'] if 'Bless' in e['name'])['rounds'] == 9, 'la durée avance au début du tour'

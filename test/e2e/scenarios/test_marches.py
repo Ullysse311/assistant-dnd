@@ -106,7 +106,8 @@ def t_xp(b):
     party = pn.inner_text('.mj-p-party')
     assert 'One character per player' in party, party
     assert 'Pip' in party and 'Mass Baf' not in pn.inner_text('.mj-p-party .mj-party'), 'un personnage par joueur (le plus récent)'
-    card = pn.locator('.mj-party > li:has-text("Pip")').inner_text()
+    # (un autre scénario de la suite peut avoir créé un « Pip » : on vise celui de ce scénario par son identifiant)
+    card = pn.locator(f'.mj-party > li[data-key="c-{pip["body"]["id"]}"]').inner_text()
     assert 'Perc.\n—' in card or 'Perc. —' in card.replace('\n', ' '), f'B-18 : pas de Perception inventée : {card}'
     no_overflow(pn, 'écran du MJ 1366')
     snap(pn, 'ecran_en_1366_registre', full=True)

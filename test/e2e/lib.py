@@ -41,7 +41,7 @@ def test(name, real=False):
 
 def run_all(browser):
     for t in TESTS:
-        if CFG['filter'] and CFG['filter'] not in t['name']:
+        if CFG['filter'] and not any(f in t['name'] for f in CFG['filter'].split('||')):
             continue
         if t['real'] and not CFG['real']:
             RESULTS.append((t['name'], 'IGNORÉ', 0, 'vrai serveur absent (--real)'))
