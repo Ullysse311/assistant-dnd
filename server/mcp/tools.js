@@ -86,6 +86,17 @@ function derivedText(sheet, lang, T) {
   return out.join('\n');
 }
 
+/**
+ * Contenu écrit par un membre (texte d'une entrée, commentaire, ligne du fil, valeur d'un registre…) balisé comme une
+ * DONNÉE pour Claude (audit 2.0, M-5) : <member_content author="…">…</member_content>. Une balise du même nom écrite
+ * dans le texte est neutralisée (« ‹ ») : le contenu ne peut pas « sortir » de son cadre.
+ */
+const FENCE_RE = /<(\/?)(member_content)/gi;
+export const neutralFence = (s) => String(s ?? '').replace(FENCE_RE, '‹$1$2');
+const attr = (v) => String(v ?? '').replace(/["<>\n\r]/g, ' ').slice(0, 80);
+export function memberBlock(text, author) { return `<member_content${author ? ` author="${attr(author)}"` : ''}>\n${neutralFence(text)}\n</member_content>`; }
+export const memberInline = (text) => `<member_content>${neutralFence(text)}</member_content>`;
+
 function formatters(t, T = (en, fr) => en || fr) {
   const clip = (s, n) => { const x = String(s ?? ''); return x.length > n ? `${x.slice(0, n)}\n${t.truncated(x.length - n)}` : x; };
   const json = (o, n = 20000) => clip(JSON.stringify(o, null, 1), n);
@@ -99,7 +110,7 @@ function formatters(t, T = (en, fr) => en || fr) {
     if (e.deletedAt) bits.push(t.inTrash);
     let s = `- **${title(e.title)}** — ${bits.join(' · ')} — id \`${e.id}\``;
     const ex = (e.excerpt ?? '').replace(/\s+/g, ' ').trim();
-    if (ex) s += `\n  ${ex}`;
+    if (ex) s += `\n  ${memberInline(ex)}`;
     return s;
   }
   function entryFull(e, { maxBody = 60000 } = {}) {
@@ -116,10 +127,10 @@ function formatters(t, T = (en, fr) => en || fr) {
     if (e.parentId) out.push(`- ${f.parent}${t.colon}\`${e.parentId}\``);
     if (e.sessionId) out.push(`- ${f.session}${t.colon}\`${e.sessionId}\``);
     if (e.characterId) out.push(`- ${f.character}${t.colon}\`${e.characterId}\``);
-    out.push('', `## ${f.content}`, '', clip(e.body || t.empty, maxBody));
+    out.push('', `## ${f.content}`, '', e.body ? memberBlock(clip(e.body, maxBody), e.mine ? t.you : e.ownerName) : t.empty);
     const refs = (h, list) => { if (list?.length) out.push('', `## ${h}`, ...list.map((x) => `- ${title(x.title)} (${typeL(x.type)}) — id \`${x.id}\``)); };
     refs(f.links, e.links); refs(f.backlinks, e.backlinks); refs(f.children, e.children);
-    if (e.comments?.length) out.push('', `## ${f.comments}`, ...e.comments.map((c) => `- ${c.authorName} (${when(c.createdAt)})${t.colon}${c.body}`));
+    if (e.comments?.length) out.push('', `## ${f.comments}`, ...e.comments.map((c) => `- ${c.authorName} (${when(c.createdAt)})${t.colon}${memberInline(c.body)}`));
     if (e.votes && (e.votes.up || e.votes.down)) out.push('', `${f.votes}${t.colon}+${e.votes.up} / -${e.votes.down}`);
     return out.join('\n');
   }
@@ -156,7 +167,8 @@ function formatters(t, T = (en, fr) => en || fr) {
     }
     return out.join('\n');
   }
-  return { clip, json, typeL, visL, title, entryLine, entryFull, charLine, charFull };
+  const member = (text, author) => (String(text ?? '').trim() ? memberBlock(text, author) : '');
+  return { clip, json, typeL, visL, title, entryLine, entryFull, charLine, charFull, member, memberInline, neutral: neutralFence };
 }
 
 // ---------------------------------------------------------------- serveur par requête
@@ -700,9 +712,9 @@ export function buildServer(ctx, user) {
     const out = [t.recapH(camp?.name || ''), '',
       session ? t.sessionLine({ ...session, title: F.title(session.title) }, when(session.createdAt)) : `${t.windowLine(when(sinceIso))}${lastSession ? t.latestSession({ ...lastSession, title: F.title(lastSession.title) }) : ''}`,
       t.recapVis(t.visHelp)];
-    if (session) out.push('', `## ${t.sessionEntryH}`, '', F.clip(session.body || t.empty, 6000));
+    if (session) out.push('', `## ${t.sessionEntryH}`, '', session.body ? F.member(F.clip(session.body, 6000), session.ownerName) : t.empty);
     out.push('', `## ${t.entriesH(items.length)}`);
-    for (const e of items) out.push('', `### ${F.title(e.title)} — ${F.typeL(e.type)}, ${F.visL(e.visibility)}, ${t.by(e.mine ? t.you : e.ownerName)}, ${t.updatedOn(when(e.updatedAt))} (\`${e.id}\`)`, F.clip(e.body || '', 2000));
+    for (const e of items) out.push('', `### ${F.title(e.title)} — ${F.typeL(e.type)}, ${F.visL(e.visibility)}, ${t.by(e.mine ? t.you : e.ownerName)}, ${t.updatedOn(when(e.updatedAt))} (\`${e.id}\`)`, F.member(F.clip(e.body || '', 2000), e.ownerName));
     if (activity.length) out.push('', `## ${t.activityH2}`, ...activity.map(activityLine));
     if (rolls.length) out.push('', `## ${t.rollsH}`, ...rolls.map((r) => `- ${when(r.createdAt)} · ${r.userName}${t.colon}${r.label || r.expr} → ${r.result?.total ?? '?'} (${F.visL(r.visibility)})`));
     out.push('', t.recapFoot);

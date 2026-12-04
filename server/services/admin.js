@@ -11,6 +11,7 @@ import { logAdmin } from '../lib/audit.js';
 import { parseJson, toJson } from '../db/index.js';
 import { getUser } from './users.js';
 import { invalidateNames } from './entries.js';
+import { revokeByCreator as revokeDisplays } from './display.js';
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
 export function needConfirm(body) {
@@ -38,6 +39,26 @@ export function revokeEverywhere(ctx, userId, { keepHash = null } = {}) {
   // le flux temps réel de l'appareil gardé se reconnecte seul ; les autres n'ont plus de session valide
   ctx.hub?.dropUserEverywhere(userId);
   return out;
+}
+
+/**
+ * Secrets encore utilisables ÉMIS par un compte (audit 2.0, M-3) : liens de réinitialisation qu'il a créés et
+ * invitations qu'il a émises. adminOnly : seulement ce qui relève de l'administration (liens de réinitialisation,
+ * invitations « administrateur » ou sans campagne) — pour une rétrogradation ; sinon tout (compte bloqué).
+ */
+export function revokeIssued(ctx, userId, { adminOnly = false } = {}) {
+  return ctx.db.transaction(() => ({
+    resetLinks: ctx.db.prepare('DELETE FROM password_resets WHERE created_by = ? AND used_at IS NULL').run(userId).changes,
+    invites: adminOnly
+      ? ctx.db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL AND (make_admin = 1 OR campaign_id IS NULL)').run(userId).changes
+      : ctx.db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(userId).changes,
+  }))();
+}
+/** Un secret émis par `createdBy` vaut-il encore ? (NULL : ligne de commande ou démarrage, toujours valable.) */
+export function issuerStillAdmin(ctx, createdBy) {
+  if (!createdBy) return true;
+  const u = ctx.db.prepare('SELECT is_admin, disabled FROM users WHERE id = ?').get(createdBy);
+  return !!u && !!u.is_admin && !u.disabled;
 }
 
 // ------------------------------------------------------------ lecture
@@ -139,6 +160,8 @@ function resetRow(ctx, token) {
   const r = ctx.db.prepare('SELECT r.*, u.username, u.display_name, u.disabled, u.lang FROM password_resets r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ?').get(sha256(String(token || '')));
   // compte bloqué : le lien ne sert à rien (l'administrateur débloque d'abord) ; même réponse qu'un lien inconnu
   if (!r || r.used_at || r.expires_at < now() || r.disabled) throw notFound('Lien de réinitialisation invalide ou expiré.');
+  // créé par un administrateur qui ne l'est plus (bloqué, rétrogradé, supprimé) : le lien ne vaut plus rien (M-3)
+  if (!issuerStillAdmin(ctx, r.created_by)) throw notFound('Lien de réinitialisation invalide ou expiré.');
   return r;
 }
 /** Ce que montre la page publique du lien (avant de choisir le nouveau mot de passe). */
@@ -171,7 +194,9 @@ export function setDisabled(ctx, admin, userId, disabled) {
   }
   if (!!u.disabled === !!disabled) return { ok: true, unchanged: true, user: getUserDetail(ctx, u.id) };
   ctx.db.prepare('UPDATE users SET disabled = ? WHERE id = ?').run(disabled ? 1 : 0, u.id);
-  const revoked = disabled ? revokeEverywhere(ctx, u.id) : null;
+  const revoked = disabled ? { ...revokeEverywhere(ctx, u.id), ...revokeIssued(ctx, u.id), ...revokeDisplays(ctx, u.id) } : null;
+  // un lien de réinitialisation en attente POUR ce compte ne doit pas resservir au déblocage (I-4)
+  if (disabled) ctx.db.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').run(u.id);
   logAdmin(ctx, admin.id, disabled ? 'user_disabled' : 'user_enabled', { targetUserId: u.id, detail: { ...who(u), ...(revoked || {}) } });
   return { ok: true, revoked, user: getUserDetail(ctx, u.id) };
 }
@@ -198,7 +223,9 @@ export function setAdmin(ctx, admin, userId, isAdmin, { confirmUsername } = {}) 
     }
   }
   ctx.db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, u.id);
-  logAdmin(ctx, admin.id, isAdmin ? 'user_admin_granted' : 'user_admin_revoked', { targetUserId: u.id, detail: who(u) });
+  // rétrogradé : ses liens de réinitialisation et invitations d'administration en attente sont annulés (M-3)
+  const issued = isAdmin ? null : revokeIssued(ctx, u.id, { adminOnly: true });
+  logAdmin(ctx, admin.id, isAdmin ? 'user_admin_granted' : 'user_admin_revoked', { targetUserId: u.id, detail: { ...who(u), ...(issued || {}) } });
   return { ok: true, user: getUserDetail(ctx, u.id) };
 }
 
@@ -218,6 +245,7 @@ export function setMemberRole(ctx, admin, campaignId, userId, role) {
   if (m.role === next) return { ok: true, unchanged: true };
   if (m.role === 'gm' && gmCount(ctx, c.id) <= 1) throw bad('La campagne doit garder au moins un MJ.');
   ctx.db.prepare('UPDATE memberships SET role = ? WHERE campaign_id = ? AND user_id = ?').run(next, c.id, u.id);
+  if (m.role === 'gm' && next !== 'gm') revokeDisplays(ctx, u.id, c.id); // B-1
   ctx.hub?.dropUser(c.id, u.id);
   ctx.hub?.publish(c.id, { kind: 'member', id: u.id, action: 'updated' });
   logAdmin(ctx, admin.id, 'member_role', { targetUserId: u.id, campaignId: c.id, detail: { ...who(u), campaignName: c.name, from: m.role, to: next } });
@@ -228,6 +256,7 @@ export function removeMember(ctx, admin, campaignId, userId) {
   const { c, m, u } = membership(ctx, campaignId, userId);
   if (m.role === 'gm' && gmCount(ctx, c.id) <= 1) throw bad('La campagne doit garder au moins un MJ.');
   ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(c.id, u.id);
+  revokeDisplays(ctx, u.id, c.id); // B-1
   ctx.hub?.dropUser(c.id, u.id);
   ctx.hub?.publish(c.id, { kind: 'member', id: u.id, action: 'deleted' });
   logAdmin(ctx, admin.id, 'member_removed', { targetUserId: u.id, campaignId: c.id, detail: { ...who(u), campaignName: c.name, role: m.role } });

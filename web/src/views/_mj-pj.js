@@ -178,14 +178,17 @@ export async function openMilestone(ctx, o = {}) {
 
 /** Journal des attributions d'XP (MJ) : par lot, avec retrait d'une ligne saisie par erreur. */
 export async function openXpJournal(ctx) {
+  // XP inscrite par les joueurs eux-mêmes (audit 2.0, M-4) : visible du MJ sous ses attributions
+  const players = (list) => (list?.length ? `<h3 class="mh-jh">${ctx.th('marches.xp.playerChanges')}</h3><ul class="list mh-journal">${list.map((x, i) => `<li data-key="p-${i}"><span class="grow">${esc(x.characterName)} <b class="num">${esc(sgn(x.amount))} XP</b>${x.reason ? ` · ${esc(x.reason)}` : ''}<br><span class="s">${x.at ? esc(ctx.fmtRel(x.at)) : ''}</span></span></li>`).join('')}</ul>` : '');
+  let extra = [];
   const draw = (items) => {
-    if (!items.length) return `<p class="muted">${ctx.th('marches.xp.journalEmpty')}</p>`;
+    if (!items.length) return `<p class="muted">${ctx.th('marches.xp.journalEmpty')}</p>${players(extra)}`;
     const batches = [];
     for (const a of items) { const b = batches.find((x) => x.id === a.batchId); if (b) b.items.push(a); else batches.push({ id: a.batchId, at: a.createdAt, reason: a.reason, by: a.actorName, items: [a] }); }
     return `<ul class="list mh-journal">${batches.map((b) => `<li data-key="b-${esc(b.id)}" class="mh-jb"><div class="grow"><span class="t">${esc(b.reason || t('marches.xp.noReason'))}</span><br><span class="s">${esc(ctx.fmtRel(b.at))} · ${esc(b.by || '')}</span>
-      <ul class="mh-jl">${b.items.map((a) => `<li data-key="a-${esc(a.id)}"${a.removedAt ? ' class="removed"' : ''}><span class="grow">${esc(a.characterName)} <b class="num">${esc(sgn(a.amount))} XP</b>${a.removedAt ? ` <span class="pill line">${ctx.th('marches.xp.removed')}</span>` : ''}</span>${a.removedAt ? '' : `<button type="button" class="iconbtn sm" data-rm="${esc(a.id)}" data-name="${esc(a.characterName)}" data-n="${a.amount}" aria-label="${ctx.th('marches.xp.remove', { name: a.characterName, n: sgn(a.amount) })}">${ctx.icon('trash')}</button>`}</li>`).join('')}</ul></div></li>`).join('')}</ul>`;
+      <ul class="mh-jl">${b.items.map((a) => `<li data-key="a-${esc(a.id)}"${a.removedAt ? ' class="removed"' : ''}><span class="grow">${esc(a.characterName)} <b class="num">${esc(sgn(a.amount))} XP</b>${a.removedAt ? ` <span class="pill line">${ctx.th('marches.xp.removed')}</span>` : ''}</span>${a.removedAt ? '' : `<button type="button" class="iconbtn sm" data-rm="${esc(a.id)}" data-name="${esc(a.characterName)}" data-n="${a.amount}" aria-label="${ctx.th('marches.xp.remove', { name: a.characterName, n: sgn(a.amount) })}">${ctx.icon('trash')}</button>`}</li>`).join('')}</ul></div></li>`).join('')}</ul>${players(extra)}`;
   };
-  const load = async () => (await ctx.api.get(xpJournalKey(ctx))).items || [];
+  const load = async () => { const r = await ctx.api.get(xpJournalKey(ctx)); extra = r.playerChanges || []; return r.items || []; };
   let items = [];
   try { items = await load(); } catch (e) { items = []; }
   const s = sheet({ title: `${ctx.icon('scroll')} ${ctx.th('marches.xp.journal')}`, body: draw(items), wide: true, cls: 'mh-xpj' });

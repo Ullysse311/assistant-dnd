@@ -198,6 +198,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let entry = null; // { code, p, secret }
+  let callPush = false;
   const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
   const before = s.order[s.turn]?.id;
   switch (action) {
@@ -262,6 +263,8 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       // geste du meneur vers les téléphones (2.0, chantier F) : chaque joueur dont le personnage n'est pas encore dans
       // l'ordre saisit son dé physique ou lance ; rien n'est lancé à sa place
       onlyDriver();
+      // au plus un avis push toutes les 30 s par combat (audit 2.0, B-4) : l'appel reste visible dans la vue
+      callPush = !s.initCall?.t || Date.parse(now()) - Date.parse(s.initCall.t) >= CALL_PUSH_GAP_MS;
       s.initCall = { t: now(), by: actor.userId, n: (Number(s.initCall?.n) || 0) + 1 };
       log('call'); break;
     }
@@ -293,7 +296,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);
   if (!r.changes) throw conflict('Le combat a changé entre-temps.');
   publish(ctx, actor.campaignId, id, 'updated');
-  if (action === 'callInit') callInitNotify(ctx, actor, id, s);
+  if (action === 'callInit' && callPush) callInitNotify(ctx, actor, id, s);
   // « c'est à toi » : notifie le joueur dont c'est le tour ; « tu es le prochain » : celui qui suit (temps réel seulement)
   const now_ = s.order[s.turn];
   if (status === 'active' && now_ && now_.id !== before) {
@@ -312,6 +315,7 @@ function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { k
  * « Lancez l'initiative » : avis en temps réel et en push (urgent) aux joueurs qui ont un personnage actif pas encore
  * inscrit dans l'ordre. Rien n'est stocké (la cloche n'en garde pas trace) : l'appel vit dans le combat (initCall).
  */
+const CALL_PUSH_GAP_MS = 30_000;
 function callInitNotify(ctx, actor, combatId, s) {
   const inOrder = new Set((s.order || []).map((c) => c.characterId).filter(Boolean));
   const rows = ctx.db.prepare("SELECT c.id, c.owner_id, c.name FROM characters c JOIN memberships m ON m.campaign_id = c.campaign_id AND m.user_id = c.owner_id WHERE c.campaign_id = ? AND c.status = 'active' AND m.role = 'player'").all(actor.campaignId);

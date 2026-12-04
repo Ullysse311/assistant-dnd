@@ -47,6 +47,22 @@ export function revoke(ctx, actor, ref) {
 
 const displayUserId = (ref) => `display:${ref}`;
 
+// Durée de vie (audit 2.0, B-1) : un lien d'écran inutilisé pendant 30 jours expire, et un lien ne vaut que tant que
+// son créateur est MJ de la campagne et que son compte est actif (rétrogradé, retiré ou bloqué : l'écran s'éteint).
+export const IDLE_DAYS = 30;
+/** Révoque les écrans créés par un compte (dans une campagne, ou partout) et coupe ceux qui sont ouverts. */
+export function revokeByCreator(ctx, userId, campaignId = null) {
+  const rows = ctx.db.prepare(`SELECT token_hash, campaign_id FROM display_tokens WHERE created_by = ? AND revoked_at IS NULL${campaignId ? ' AND campaign_id = ?' : ''}`)
+    .all(...(campaignId ? [userId, campaignId] : [userId]));
+  const t = now();
+  for (const r of rows) {
+    ctx.db.prepare('UPDATE display_tokens SET revoked_at = ? WHERE token_hash = ?').run(t, r.token_hash);
+    ctx.hub?.dropUser(r.campaign_id, displayUserId(r.token_hash.slice(0, 12)));
+  }
+  return { displays: rows.length };
+}
+const creatorStillGm = (ctx, row) => !row.created_by || !!ctx.db.prepare("SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? AND m.user_id = ? AND m.role = 'gm' AND u.disabled = 0").get(row.campaign_id, row.created_by);
+
 /** Jeton → ligne valable (non révoquée, campagne existante), sinon 404 (même réponse quel que soit le cas). */
 export function resolve(ctx, token) {
   const t = String(token || '');
@@ -54,6 +70,10 @@ export function resolve(ctx, token) {
   const row = ctx.db.prepare('SELECT d.*, c.name AS campaign_name, c.settings AS campaign_settings FROM display_tokens d JOIN campaigns c ON c.id = d.campaign_id WHERE d.token_hash = ?').get(sha256(t));
   if (!row || row.revoked_at) throw notFound('Écran de table introuvable ou révoqué.');
   const stamp = now();
+  if ((row.last_used_at || row.created_at) < addSeconds(stamp, -IDLE_DAYS * 86400) || !creatorStillGm(ctx, row)) {
+    ctx.db.prepare('UPDATE display_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(stamp, row.token_hash);
+    throw notFound('Écran de table introuvable ou révoqué.');
+  }
   // dernière utilisation : au plus une écriture par minute
   if (!row.last_used_at || row.last_used_at < addSeconds(stamp, -60)) ctx.db.prepare('UPDATE display_tokens SET last_used_at = ? WHERE token_hash = ?').run(stamp, row.token_hash);
   return row;

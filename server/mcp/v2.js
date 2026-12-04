@@ -683,7 +683,7 @@ export function registerV2(K) {
     if (!its.length) out.push(L('Aucune entrée.', 'No entry.'));
     for (const it of its) {
       const vals = fields.filter((f) => !f.main).map((f) => { const v = valueText(f, it.data?.[f.key]); return v ? `${f.label || f.key}${C}${v}` : ''; }).filter(Boolean);
-      out.push(`- **${F.title(it.title)}**${it.data?.n ? L(` (n° ${it.data.n})`, ` (no. ${it.data.n})`) : ''}${vals.length ? ` — ${vals.join(' · ')}` : ''}${it.visibility !== col.visibility ? ` — ${regVis(it)}` : ''}${it.body ? ` — ${clip(it.body, 160)}` : ''}`);
+      out.push(`- **${F.title(it.title)}**${it.data?.n ? L(` (n° ${it.data.n})`, ` (no. ${it.data.n})`) : ''}${vals.length ? ` — ${vals.join(' · ')}` : ''}${it.visibility !== col.visibility ? ` — ${regVis(it)}` : ''}${it.body ? ` — ${F.memberInline(clip(it.body, 160))}` : ''}`);
     }
     if (col.mine) out.push('', `_${L('Pour ajouter une entrée (avec l’accord du joueur) : add_register_entry.', 'To add an entry (with the player’s agreement): add_register_entry.')}_`);
     return ok(out.join('\n'), { register: { id: col.id, title: col.title, mine: col.mine, visibility: col.visibility, fields }, items: its.map((it) => ({ id: it.id, title: it.title, data: it.data, visibility: it.visibility, createdAt: it.createdAt })) });
@@ -826,7 +826,7 @@ export function registerV2(K) {
         out.push(`- **${F.title(p.title)}**${pos}${p.link ? ` → ${F.title(p.link.title)} (${F.typeL(p.link.type)}, \`${p.link.id}\`)` : ''}${p.visibility !== 'group' ? ` — ${F.visL(p.visibility)}` : ''}`);
       }
     }
-    if (e.body) out.push('', `## ${L('Texte', 'Text')}`, '', F.clip(e.body, 4000));
+    if (e.body) out.push('', `## ${L('Texte', 'Text')}`, '', F.member(F.clip(e.body, 4000), e.ownerName));
     return ok(out.join('\n'), { map: s.info, pins });
   });
 
@@ -880,7 +880,7 @@ export function registerV2(K) {
       const chron = d.chronicler || d.chroniclerId;
       if (chron) out.push(`- ${L('Chroniqueur', 'Chronicler')}${C}${members.get(chron) || chars.find((c) => c.id === chron)?.name || chron}`);
       if (d.reportId) out.push(`- ${L('Rapport existant', 'Existing report')}${C}\`${d.reportId}\``);
-      if (exp.body) out.push('', `## ${L('Texte de l’expédition', 'Expedition text')}`, '', F.clip(exp.body, 3000));
+      if (exp.body) out.push('', `## ${L('Texte de l’expédition', 'Expedition text')}`, '', F.member(F.clip(exp.body, 3000), exp.ownerName));
     } else out.push(`# ${L('Rapport d’expédition : matière', 'Expedition report: material')}`, '', L('Aucune expédition lisible : matière tirée de la dernière séance.', 'No readable expedition: material taken from the latest session.'));
     const structured = { expedition: exp ? { id: exp.id, title: exp.title, data: exp.data, visibility: exp.visibility } : null, sessions: [] };
     for (const sid of sids) {
@@ -888,11 +888,13 @@ export function registerV2(K) {
       try { s = entries.get(ctx, actor, sid, { withContext: false }); } catch { continue; }
       if (s.type !== 'session') continue;
       out.push('', `## ${L('Séance', 'Session')} — ${F.title(s.title)} (\`${s.id}\`)${s.data?.date ? ` — ${s.data.date}` : ''}`);
-      if (s.body) out.push('', F.clip(s.body, 3000));
+      if (s.body) out.push('', F.member(F.clip(s.body, 3000), s.ownerName));
       const feed = sessions.feed(ctx, actor, s.id).slice(0, max_entries);
       if (feed.length) {
-        out.push('', `### ${L('Fil commun', 'Shared log')} (${feed.length})`);
-        for (const x of feed) out.push(`- ${when(x.createdAt).slice(11, 16)} · ${x.ownerName}${x.data?.kind && x.data.kind !== 'note' ? ` · ${FEED_KIND[x.data.kind] ? L(...FEED_KIND[x.data.kind]) : x.data.kind}` : ''} · ${clip(x.body || x.title, 300)}${vis(x)}`);
+        // lignes écrites par les membres : un seul bloc de données pour tout le fil (audit 2.0, M-5)
+        out.push('', `### ${L('Fil commun', 'Shared log')} (${feed.length})`, '<member_content>');
+        for (const x of feed) out.push(`- ${when(x.createdAt).slice(11, 16)} · ${x.ownerName}${x.data?.kind && x.data.kind !== 'note' ? ` · ${FEED_KIND[x.data.kind] ? L(...FEED_KIND[x.data.kind]) : x.data.kind}` : ''} · ${F.neutral(clip(x.body || x.title, 300))}${vis(x)}`);
+        out.push('</member_content>');
       }
       // bilan filtré pour le GROUPE (monstres cachés, lignes secrètes du MJ, dégâts des fiches non partagées : exclus)
       const dg = sessions.digest(ctx, actor, s.id, { audience: 'group' });
