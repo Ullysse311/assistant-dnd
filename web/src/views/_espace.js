@@ -278,9 +278,19 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
   // 20 et 1 naturels : coup critique et échec automatique seulement pour une attaque (SRD 5.2.1 p. 7, audit B2)
   if (o.kind && o.kind !== 'attack') r = { ...r, crit: false, fumble: false };
   else if (o.kind === 'attack' && o.critOn && r.nat >= o.critOn) r = { ...r, crit: true }; // Improved/Superior Critical (Champion, p. 49)
+  // Chance halfeline (SRD 5.2.1 p. 85, « you can reroll the die ») : un 1 saisi aux dés physiques n'est pas relancé d'office ;
+  // la relance est proposée ici, pour tous les jets (fiche, Mon tour, Dés…), et le nouveau résultat est gardé (QA J-01)
+  if (!o.noLuckOffer && (r.offers || []).includes('luck-reroll')) {
+    if (await offerLuck(ctx)) return rollDice(ctx, expr, `${label} · ${termText('Luck', 'Chance')}`, { ...o, sheet: undefined, given: undefined, dice: undefined, luck: false });
+    r = { ...r, offers: r.offers.filter((x) => x !== 'luck-reroll') }; // le 1 est gardé : la proposition ne revient pas
+  }
   play('dice');
   announce(t('espace.roll.announce', { label: label || expr, total: r.total }));
   return r;
+}
+/** Proposition de la Chance halfeline après un 1 naturel saisi : relancer (le nouveau dé compte) ou garder le 1. */
+export function offerLuck(_ctx) {
+  return confirmSheet(t('espace.luck.body'), { title: t('espace.luck.title'), ok: t('espace.luck.reroll'), cancel: t('espace.luck.keep') });
 }
 /** Affichage d'un jet (résultat en grand, détail, critique). */
 export function rollHtml(ctx, r, { key = 'roll' } = {}) {

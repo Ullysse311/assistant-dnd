@@ -177,7 +177,7 @@ export async function ensureSheetCombat(ctx, char, init = null) {
  * (« J'ai lancé : __ », given) ou valeur naturelle déjà saisie (o.given). Enregistré et visible du groupe (l'ordre est public).
  * Renvoie le résultat ({ total, nat… }) ou null (saisie annulée).
  */
-export async function rollInitiative(ctx, char, { given } = {}) {
+export async function rollInitiative(ctx, char, { given, luck: luckOk = true } = {}) {
   let d = null; try { d = derive(char.sheet); } catch (e) { d = null; }
   const mod = d ? d.init - d.d20malus : 0;
   const expr = `1d20${mod >= 0 ? '+' : ''}${mod}`;
@@ -188,10 +188,12 @@ export async function rollInitiative(ctx, char, { given } = {}) {
     if (r === null) return null;
     g = r?.given;
   }
-  const luck = !!d?.luck;
+  const luck = luckOk && !!d?.luck;
   try {
     const res = await ctx.api.post(ctx.path('/dice'), { expr, label: t('soiree.combat.initLabel'), visibility: 'group', characterId: char.id, luck, adv: !!m.adv, dis: !!m.dis, kind: 'init', ...(g ? { given: g } : {}) }, { queue: false });
     ctx.store.invalidate(ctx.path('/dice'));
+    // un 1 saisi avec la Chance halfeline : relance proposée, pas imposée (QA J-30)
+    if ((res.result?.offers || []).includes('luck-reroll') && await E.offerLuck(ctx)) return rollInitiative(ctx, char, { luck: false });
     return res.result;
   } catch (e) {
     if (!e.offline) throw e;

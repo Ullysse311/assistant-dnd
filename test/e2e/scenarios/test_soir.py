@@ -203,6 +203,12 @@ def t_gestures(b):
         pJ.fill('dialog.sheet[open] input[name="g0"]', '25')
         pJ.click('dialog.sheet[open] [data-ok]')
         pJ.wait_for_function("document.querySelector('dialog.sheet[open] [data-err]')?.textContent.length > 0", timeout=3000)
+        # 2.0 (QA J-30) : un 1 saisi avec la Chance halfeline → relance proposée (pas imposée), puis nouvelle saisie
+        pJ.fill('dialog.sheet[open] input[name="g0"]', '1')
+        pJ.click('dialog.sheet[open] [data-ok]')
+        pJ.wait_for_function("[...document.querySelectorAll('dialog.sheet[open]')].some((d) => d.textContent.includes('Chance halfeline'))", timeout=5000)
+        pJ.click('dialog.sheet[open] [data-ok]')
+        pJ.wait_for_selector('dialog.sheet[open].sv-given input[name="g0"]', timeout=5000)
         pJ.fill('dialog.sheet[open] input[name="g0"]', '14')
         pJ.click('dialog.sheet[open] [data-ok]')
         pJ.wait_for_function("!document.querySelector('#top .sv-initbar')", timeout=8000)

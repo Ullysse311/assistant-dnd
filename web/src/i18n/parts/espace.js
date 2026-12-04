@@ -52,6 +52,10 @@ const fr = {
 
   // ---- jets
   'espace.roll.announce': '{label} : {total}',
+  'espace.luck.title': 'Chance halfeline : un 1 naturel',
+  'espace.luck.body': 'Tu as fait 1 au d20. Ta Chance (Luck) te permet de relancer ce dé ; tu dois garder le nouveau résultat.',
+  'espace.luck.reroll': 'Relancer le dé',
+  'espace.luck.keep': 'Garder le 1',
   'espace.roll.check': 'Test de {name} ({bonus})',
   'espace.roll.checkSr': ', test {name}',
   'espace.roll.nextMode': 'Prochain jet de d20',
@@ -729,6 +733,10 @@ const en = {
   'espace.sheet.saved': 'Sheet saved: {label}.',
 
   'espace.roll.announce': '{label}: {total}',
+  'espace.luck.title': 'Halfling Luck: a natural 1',
+  'espace.luck.body': 'You rolled a 1 on the d20. Your Luck lets you reroll that die; you must use the new roll.',
+  'espace.luck.reroll': 'Reroll the die',
+  'espace.luck.keep': 'Keep the 1',
   'espace.roll.check': '{name} check ({bonus})',
   'espace.roll.checkSr': ', {name} check',
   'espace.roll.nextMode': 'Next d20 roll',
