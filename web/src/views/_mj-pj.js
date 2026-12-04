@@ -99,10 +99,23 @@ export async function openXpAward(ctx, o = {}) {
   const { chars, list, live } = await partyNow(ctx);
   const gms = gmIds(ctx);
   const active = chars.filter((c) => c.status === 'active' && !gms.has(c.ownerId));
-  const pre = new Set(o.characterIds?.length ? o.characterIds : list.map((c) => c.id));
+  const proposal = o.amount ? null : await lastCombatProposal(ctx, o.combatId);
+  // personnages du combat proposé (QA MJ-09) : cochés d'office, plutôt que tout le groupe du soir
+  const fought = (proposal?.combat?.order || []).filter((x) => x.kind === 'pc' && x.characterId).map((x) => x.characterId);
+  const pre = new Set(o.characterIds?.length ? o.characterIds : fought.length ? fought : list.map((c) => c.id));
   const first = active.filter((c) => pre.has(c.id));
   const rest = active.filter((c) => !pre.has(c.id));
-  const proposal = o.amount ? null : await lastCombatProposal(ctx, o.combatId);
+  // XP de ce combat déjà attribuée (même motif, après le début du combat) : signalée, pour ne pas la donner deux fois
+  let given = null;
+  if (proposal) {
+    try {
+      const j = (await ctx.api.get(xpJournalKey(ctx))).items || [];
+      const name = String(proposal.combat.name || '').trim();
+      const since = proposal.combat.createdAt || '';
+      const lines = j.filter((x) => !x.removedAt && name && String(x.reason || '').trim() === name && (!since || x.createdAt >= since));
+      if (lines.length) given = { n: lines.length, at: lines[0].createdAt };
+    } catch (e) { given = null; }
+  }
   let sessions = [];
   try { sessions = ((await ctx.api.get(ctx.path('/entries?type=session&limit=12'))).items || []); } catch (e) { sessions = []; }
   const sessionId = o.sessionId || live?.id || '';
@@ -110,7 +123,8 @@ export async function openXpAward(ctx, o = {}) {
       <label class="sr" for="mh-xa-${esc(c.id)}">${ctx.th('marches.xp.amountFor', { name: c.name })}</label><input id="mh-xa-${esc(c.id)}" class="mh-xamt" name="amt-${esc(c.id)}" type="number" inputmode="numeric" min="-100000" max="100000" step="1" value="${esc(o.amount ?? '')}" placeholder="XP"></li>`;
   const prop = proposal ? `<div class="banner mh-prop" data-key="prop" role="note">${ctx.icon('mjSwords')}<div class="grow"><b>${ctx.th('marches.xp.proposal', { name: proposal.combat.name || t('marches.rep.combat'), n: ctx.fmtNum(proposal.total) })}</b>
       <div class="small">${esc(proposal.lines.map((l) => `${l.name}${l.n > 1 ? ` ×${l.n}` : ''} (${ctx.fmtNum(l.xp)} XP)`).join(', '))}${proposal.unknown ? ` · ${esc(t('marches.xp.unknown', { n: proposal.unknown }))}` : ''}</div>
-      <p class="hint">${ctx.th('marches.xp.proposalHint')}</p></div><button type="button" class="btn sm" data-use="${proposal.total}">${ctx.th('marches.xp.useTotal', { n: ctx.fmtNum(proposal.total) })}</button></div>` : '';
+      <p class="hint">${ctx.th('marches.xp.proposalHint')}</p>${given ? `<p class="small"><span class="pill warn">${ctx.icon('warn')}${ctx.th('marches.xp.already', { n: given.n, date: ctx.fmtDate ? ctx.fmtDate(given.at) : String(given.at).slice(0, 10) })}</span></p>` : ''}</div>
+      <div class="row wrap mh-propb"><button type="button" class="btn sm" data-use="${proposal.total}">${ctx.th('marches.xp.useEach', { n: ctx.fmtNum(proposal.total) })}</button><button type="button" class="btn sm" data-share="${proposal.total}">${ctx.th('marches.xp.useShare', { n: ctx.fmtNum(proposal.total) })}</button></div></div>` : '';
   const body = `<form class="stack" novalidate data-key="xpf">${prop}
     <div class="row mh-xall"><div class="field grow"><label for="mh-xp-all">${ctx.th('marches.xp.each')}</label><input id="mh-xp-all" name="all" type="number" inputmode="numeric" min="-100000" max="100000" step="1" value="${esc(o.amount ?? '')}" autofocus></div></div>
     <p class="hint">${ctx.th('marches.xp.eachHint')}</p>
@@ -130,6 +144,11 @@ export async function openXpAward(ctx, o = {}) {
     const amts = () => Array.from(s.el.querySelectorAll('.mh-xamt'));
     all.addEventListener('input', () => { for (const x of amts()) x.value = all.value; });
     s.el.querySelector('[data-use]')?.addEventListener('click', (ev) => { all.value = ev.currentTarget.dataset.use; all.dispatchEvent(new Event('input')); all.focus(); });
+    // partage du total entre les personnages cochés (arrondi à l'entier inférieur) : le SRD ne fixe pas de règle, le MJ choisit
+    s.el.querySelector('[data-share]')?.addEventListener('click', (ev) => {
+      const n = s.el.querySelectorAll('input[name="pc"]:checked').length || 1;
+      all.value = String(Math.floor(Number(ev.currentTarget.dataset.share) / n)); all.dispatchEvent(new Event('input')); all.focus();
+    });
     const ok = s.el.querySelector('[data-ok]');
     ok.onclick = async () => {
       const err = (m) => { s.el.querySelector('.form-err').textContent = m; };

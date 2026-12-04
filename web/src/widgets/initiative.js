@@ -31,7 +31,9 @@ export default {
     const list = `<ol class="so-worder">${view.map((g) => {
       const on = g.members.some((m) => m.id === combat.turnId);
       const me = g.members.some((m) => m.ownerId === ctx.me?.id);
-      return `<li class="${on ? 'so-cur' : ''}${me ? ' so-mine' : ''}" data-key="wi-${esc(g.key)}"${on ? ' aria-current="true"' : ''}><span class="num so-winit">${esc(g.init ?? '—')}</span><span class="grow">${esc(g.name)}${g.single ? '' : ` ×${g.members.length}`}</span>${g.members.length === 1 && g.members[0].hpState && g.members[0].kind === 'pc' ? `<span class="small">${S.hpWord(g.members[0].hpState)}</span>` : ''}</li>`;
+      // créature cachée (le MJ seul la reçoit) : même marque que sur l'écran du MJ, contre le divulgâchage écran tourné (QA MJ-26)
+      const hid = g.members.every((m) => m.hidden);
+      return `<li class="${on ? 'so-cur' : ''}${me ? ' so-mine' : ''}${hid ? ' so-hid' : ''}" data-key="wi-${esc(g.key)}"${on ? ' aria-current="true"' : ''}><span class="num so-winit">${esc(g.init ?? '—')}</span><span class="grow">${esc(g.name)}${g.single ? '' : ` ×${g.members.length}`}${hid ? ` <span class="pill line">${icon('eyeoff')}${th('mj.hidden')}</span>` : ''}</span>${g.members.length === 1 && g.members[0].hpState && g.members[0].kind === 'pc' ? `<span class="small">${S.hpWord(g.members[0].hpState)}</span>` : ''}</li>`;
     }).join('')}</ol>`;
     const join = !inCombat && !S.isGuest(ctx) && S.myChars(ctx).length ? `<a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'combat' }))}">${icon('user')}<span>${th('soiree.w.init.join')}</span></a>` : '';
     return { body: `${yt}${head}${list}${join}`, tools: open };

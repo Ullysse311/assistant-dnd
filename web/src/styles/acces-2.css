@@ -21,7 +21,11 @@
 .tv { height: calc(100dvh - 64px); min-height: 0; overflow: hidden; }
 .tv-grid { min-height: 0; }
 .tv-panel { min-height: 0; overflow: hidden; }
-.tv-map svg, .tv-map img { max-height: 100%; width: auto; max-width: 100%; }
+/* carte révélée cadrée sur la zone découverte (tv.js, revealedBox) : la boîte garde le rapport de la zone, l'image et le
+   SVG débordent dans une boîte intérieure décalée, et tout tient dans la hauteur de l'écran */
+.tv-map-fit { position: relative; overflow: hidden; width: min(100%, calc(58vh * var(--tv-map-ar, 1))); margin: 0 auto; border-radius: .5em; }
+.tv-map-in { position: absolute; left: 0; top: 0; }
+.tv-map-fit .tv-map-in > img, .tv-map-fit .tv-map-in > .ct-svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; }
 .tv-row { font-size: clamp(1.1rem, 3.4vh, 2.6rem); }
 .tv-st, .tv-cond { font-size: clamp(1rem, 2.6vh, 2rem); }
 .tv-order ol:has(> li:nth-child(9)) { display: block; columns: 2; column-gap: 1.2vw; }
@@ -34,3 +38,6 @@
   .bar > i, .hud-hp .bar i { forced-color-adjust: none; background: Highlight; }
   .hud button, .hud a { border: 1px solid ButtonText; }
 }
+
+/* module Initiative : créature cachée marquée comme sur l'écran du MJ */
+.so-worder li.so-hid { opacity: .75; border: 1px dashed var(--line); border-radius: var(--radius); }

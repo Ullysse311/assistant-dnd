@@ -135,3 +135,19 @@ test('égalité d’initiative (audit B4, SRD p. 13) : personnages d’abord par
   v = (await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'setInit', args: { id: orc, init: 5 } })).body;
   assert.deepEqual(names(v.combat || v), ['Tobin', 'Loup', 'Orc']);
 });
+
+test('une créature vaincue (0 PV) ne reprend pas son tour ; un personnage à 0 PV garde le sien (QA MJ-08)', async () => {
+  // un seul combat à la fois : on clôt celui du test précédent
+  for (const x of (await P.gm.get(`${B}/combats`)).body.items || []) if (!x.endedAt && !x.ended) await P.gm.post(`${B}/combats/${x.id}/ops`, { action: 'end' });
+  const r0 = await P.gm.post(`${B}/combats`, { name: 'Vaincus', combatants: [{ name: 'A', init: 20, hp: 5, ac: 10 }, { name: 'B', init: 15, hp: 5, ac: 10 }, { name: 'C', init: 10, hp: 5, ac: 10 }] });
+  assert.equal(r0.status, 201, r0.text);
+  const c = r0.body;
+  let v = (await P.gm.get(`${B}/combats/${c.id}`)).body;
+  const id = (n) => v.order.find((x) => x.name === n).id;
+  await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'update', args: { id: id('B'), damage: 5 } });
+  v = (await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'next' })).body;
+  const cur = (x) => { const o = x.combat || x; return o.order.find((y) => y.id === o.turnId)?.name; };
+  assert.equal(cur(v), 'C', 'B est sauté');
+  v = (await P.gm.post(`${B}/combats/${c.id}/ops`, { action: 'next' })).body;
+  assert.equal(cur(v), 'A');
+});

@@ -6,6 +6,7 @@
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
+import { cellCorners, UNKNOWN } from '../../../shared/mapdata.js';
 import { conditionIcon } from '../core/icons.js';
 import { ambient } from '../core/theme.js';
 import { store } from '../core/store.js';
@@ -25,6 +26,9 @@ function connect(token) {
   try {
     es = new EventSource(`${keyOf(token)}/events`);
     es.addEventListener('change', refresh);
+    // flux coupé (lien révoqué par le MJ, serveur redémarré) : relecture tout de suite ; un lien révoqué affiche alors
+    // « lien plus valable » au lieu de garder la partie à l'écran jusqu'à la relecture de secours (QA MJ-06)
+    es.addEventListener('error', refresh);
   } catch (e) { es = null; }
   poll = setInterval(refresh, 30000);
 }
@@ -43,6 +47,21 @@ function orderHtml(ctx, c) {
   }).join('');
   return `<section class="tv-panel tv-order" aria-labelledby="tv-ord-h"><h2 id="tv-ord-h">${icon('sword')}${th('soir.tv.order')}</h2>${c.order.length ? `<ol>${rows}</ol>` : `<p class="tv-muted">${th('soiree.combat.emptyOrder')}</p>`}</section>`;
 }
+/** Boîte englobante des cases révélées (unités de carte), une case de marge ; null si tout est visible ou rien n'est révélé. */
+function revealedBox(m) {
+  if (!m.fogOn || !m.rev) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < m.n; i++) {
+    if (m.rev[i] !== 'r' || m.cells[i] === UNKNOWN) continue;
+    for (const [x, y] of cellCorners(m, i)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  if (!Number.isFinite(x0)) return null;
+  const pad = m.cell;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(m.width, x1 + pad); y1 = Math.min(m.height, y1 + pad);
+  const w = x1 - x0, h = y1 - y0;
+  if (w >= m.width * 0.95 && h >= m.height * 0.95) return null;
+  return { x: x0, y: y0, w, h };
+}
 function revealedHtml(ctx, r) {
   if (!r) return '';
   const { esc, th, icon } = ctx;
@@ -50,7 +69,13 @@ function revealedHtml(ctx, r) {
   if (r.type === 'map' && r.data) {
     const m = modelOf({ id: r.id, version: r.revealedAt, data: r.data, updatedAt: r.revealedAt });
     const svg = m ? mapSvg(m, { view: 'player', key: 'tv', overlay: !!r.image, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
-    visual = `<div class="tv-map">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${svg}</div>`;
+    // cadrage sur la zone révélée (plus une case de marge) : lisible à 3 m, et dans la hauteur de l'écran (QA MJ-20)
+    const b = m ? revealedBox(m) : null;
+    if (b) {
+      const pc = (v) => `${Math.round(v * 10000) / 100}%`;
+      visual = `<div class="tv-map tv-map-fit" style="aspect-ratio:${Math.round(b.w)} / ${Math.round(b.h)};--tv-map-ar:${Math.round(b.w * 1000) / Math.round(b.h * 1000) || 1}">
+        <div class="tv-map-in" style="width:${pc(m.width / b.w)};height:${pc(m.height / b.h)};transform:translate(${pc(-b.x / m.width)},${pc(-b.y / m.height)})">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${svg}</div></div>`;
+    } else visual = `<div class="tv-map">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${svg}</div>`;
   } else if (r.image) visual = `<img class="tv-img" src="${esc(r.image)}" alt="${esc(r.title)}">`;
   return `<section class="tv-panel tv-rev" aria-labelledby="tv-rev-h"><h2 id="tv-rev-h">${icon(r.type === 'map' ? 'map' : 'scroll')}${th(r.type === 'map' ? 'soir.tv.map' : 'soir.tv.doc')}</h2>
     <h3 class="tv-revt">${esc(r.title)}</h3>${visual}${!visual && r.body ? `<div class="prose tv-body">${ctx.md(String(r.body).slice(0, 1200))}</div>` : ''}</section>`;

@@ -261,7 +261,12 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       if (!s.order.length) break;
       // un combattant caché joue aussi son tour (les joueurs voient « En attente… ») : on ne le saute jamais,
       // quel que soit celui qui avance le tour
-      s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; }
+      // une créature vaincue (0 PV, hors personnages : eux font leurs jets contre la mort) ne joue plus : on la saute (QA MJ-08)
+      const out = (x) => x && x.kind !== 'pc' && x.hp && x.hp.max > 0 && x.hp.current <= 0;
+      for (let k = 0; k < s.order.length; k++) {
+        s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; }
+        if (!out(s.order[s.turn])) break;
+      }
       s.started = true;
       log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden); break;
     }
