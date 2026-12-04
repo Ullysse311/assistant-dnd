@@ -45,6 +45,7 @@ export const SVG_RULES = `
 .ct-label{fill:var(--ct-ink);stroke:var(--ct-paper);paint-order:stroke;stroke-linejoin:round;font-family:var(--font-title, Georgia, serif);font-weight:700;text-anchor:middle;dominant-baseline:middle}
 .ct-label.gm{fill:var(--ct-gm);font-style:italic}
 .ct-fog{fill:var(--ct-fog);stroke:var(--ct-fog);stroke-linejoin:round}
+.ct-fog-edge{stroke:var(--ct-fog);stroke-linecap:round;stroke-linejoin:round}
 .ct-fogp{fill:none;stroke:var(--ct-fogline)}
 .ct-fog-gm{fill:var(--ct-fog);fill-opacity:.5}
 .ct-fogp-gm{stroke:var(--ct-fogline);stroke-opacity:.8}
@@ -329,6 +330,26 @@ export function cellsPath(m, test) {
   return out.join('');
 }
 
+/** Contour d'un ensemble de cases : seulement les arêtes entre une case de l'ensemble et une case hors de l'ensemble
+ *  (une arête partagée par deux cases de l'ensemble est retirée). Sert au bord adouci du brouillard des joueurs :
+ *  tracé sur les seules frontières révélé / caché, il ne recouvre ni les murs ni l'intérieur des pièces (QA MJ-03). */
+export function cellsBorder(m, test) {
+  const edges = new Map();
+  const key = (p) => `${Math.round(p[0] * 64)},${Math.round(p[1] * 64)}`;
+  for (let i = 0; i < m.n; i++) {
+    if (!test(i)) continue;
+    const pts = cellCorners(m, i);
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k], b = pts[(k + 1) % pts.length];
+      const ka = key(a), kb = key(b), id = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      if (edges.has(id)) edges.delete(id); else edges.set(id, [a, b]);
+    }
+  }
+  let d = '';
+  for (const [a, b] of edges.values()) d += `M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`;
+  return d;
+}
+
 /**
  * SVG d'une carte quadrillée. m : modèle décodé (decodeMap). o : {
  *   key (identifiants uniques dans la page), view: 'full' (MJ : brouillard translucide) | 'player' (cases « ? » opaques),
@@ -366,9 +387,11 @@ export function mapSvg(m, o = {}) {
   if (m.fogOn) {
     if (o.view === 'player') {
       // tout est brouillard (bords compris), sauf les cases révélées (trous, règle evenodd)
-      const holes = cellsPath(m, (i) => m.cells[i] !== UNKNOWN && m.rev[i] === 'r');
-      const d = `M0 0H${f(W)}V${f(H)}H0Z${holes}`;
-      parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke-width="${f(S * 0.34)}" d="${d}"/><path fill="url(#${pat})" fill-rule="evenodd" d="${d}"/>`);
+      const shown = (i) => m.cells[i] !== UNKNOWN && m.rev[i] === 'r';
+      const d = `M0 0H${f(W)}V${f(H)}H0Z${cellsPath(m, shown)}`;
+      // remplissage sans trait (sinon un trait par bande de cases recouvre les murs), puis bord adouci sur la seule frontière
+      const edge = cellsBorder(m, shown);
+      parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${pat})" fill-rule="evenodd" d="${d}"/>${edge ? `<path class="ct-fog-edge" fill="none" stroke-width="${f(S * 0.34)}" d="${edge}"/>` : ''}`);
     } else {
       const d = cellsPath(m, (i) => m.rev[i] !== 'r');
       if (d) parts.push(`<path class="ct-fog-gm" d="${d}"/><path fill="url(#${pat})" d="${d}"/>`);
