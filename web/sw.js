@@ -1,6 +1,8 @@
 /* Service worker du Grimoire de la Guilde.
-   - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes ; le dictionnaire de la langue utilisée au passage) : mise en cache à l'installation,
+   - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes) : mise en cache à l'installation,
      servie depuis le cache puis rafraîchie en arrière-plan.
+   - Dictionnaires (/lang/<langue>.json?v=<version>) : mis en cache au passage, à l'adresse exacte (version comprise) :
+     jamais le dictionnaire d'une autre version de l'appli.
    - Données SRD (data/*.json) : cache d'abord tant que la version de l'appli ne change pas ; après une mise à jour, réseau d'abord
      (les corrections de règles se voient tout de suite), l'ancienne copie restant le repli hors ligne.
    - Polices (fonts/*) hébergées par le Grimoire : cache d'abord (elles ne changent pas).
@@ -11,7 +13,7 @@
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = `gdg-shell-${VERSION}`;
 const DATA = 'gdg-data-v1';
-// (les dictionnaires dist/i18n-*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
+// (les dictionnaires /lang/*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
 const SHELL_FILES = ['./', 'index.html', 'dist/app.js', 'dist/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -49,6 +51,16 @@ async function data(request, event) {
   }).catch(() => null);
   if (hit && hit.headers.get('x-gdg-build') === VERSION) { event.waitUntil(net); return hit; }
   return (await net) || hit || new Response('', { status: 504 });
+}
+
+/** Adresse versionnée (?v=<version>) : la copie en cache à cette adresse exacte, sinon le réseau (mis en cache). */
+async function exact(cacheName, request) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request).catch(() => null);
+  if (res && res.ok) await cache.put(request, res.clone());
+  return res || new Response('', { status: 504 });
 }
 
 /** Cache d'abord, réseau en arrière-plan (stale-while-revalidate). */
@@ -89,6 +101,7 @@ self.addEventListener('fetch', (event) => {
       })());
       return;
     }
+    if (url.pathname.startsWith('/lang/')) { event.respondWith(exact(SHELL, req)); return; }
     if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(data(req, event)); return; }
     if (url.pathname.startsWith('/fonts/')) { event.respondWith(swr(DATA, req, event)); return; }
     if (/\/(dist|icons)\/|manifest\.webmanifest$/.test(url.pathname)) event.respondWith(swr(SHELL, req, event));

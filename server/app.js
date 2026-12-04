@@ -112,6 +112,15 @@ export async function createApp(ctx) {
   // client assemblé : toujours revalidé (ETag → 304 sans corps) : jamais d'ancienne version servie après une mise à jour,
   // et le service worker peut le mettre en cache sans le retélécharger
   app.use('/dist', express.static(ctx.config.webDist, { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+  // dictionnaires d'interface : /lang/fr.json et /lang/en.json (copie de dist/i18n-<langue>.json). Chemin hors de /dist :
+  // les service workers des versions 1.x et 2.0.0 ne l'interceptent pas, et ne peuvent donc pas servir l'ancien dictionnaire
+  // à la nouvelle appli juste après une mise à jour (libellés bruts « fd.tab.dashboard »)
+  app.get('/lang/:file', (req, res, next) => {
+    const m = /^(fr|en)\.json$/.exec(req.params.file);
+    if (!m) return next();
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(ctx.config.webDist, `i18n-${m[1]}.json`), (err) => { if (err) next(); });
+  });
   // données SRD : revalidées à chaque fois (ETag → 304) : une mise à jour des règles se voit tout de suite (le service worker garde le hors-ligne)
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));

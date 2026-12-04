@@ -648,6 +648,8 @@ sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-nouveau.tar.gz
 
 Ton `deploy/.env` et tes données ne sont jamais remplacés par une mise à jour.
 
+**Côté joueurs.** L'appli installée sur les téléphones et les ordinateurs garde une copie d'elle-même (hors ligne). Après une mise à jour du serveur, elle télécharge la nouvelle version et affiche « Une nouvelle version du Grimoire est prête » : toucher **Recharger** (ou fermer puis rouvrir l'appli). Depuis la 2.0.1, ce message revient à chaque ouverture tant que la nouvelle version attend, et l'appli se recharge d'elle-même, une fois, si elle reçoit les textes d'une autre version (ce qui donnait des libellés bruts comme « fd.tab.dashboard » juste après le passage en 2.0.0).
+
 **Relance `update.sh` une fois par mois même sans nouveauté** : il reconstruit l'image avec les derniers correctifs de sécurité de Node.js et de Debian, et met à jour Caddy.
 
 ### 10.3 Dépôt privé : mises à jour par git avec une clé de déploiement

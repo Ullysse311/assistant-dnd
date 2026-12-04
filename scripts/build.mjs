@@ -59,8 +59,9 @@ function genI18nParts() {
   return files.length;
 }
 
-/** Dictionnaires par langue : dist/i18n-fr.json et dist/i18n-en.json (le client ne télécharge que le sien). */
-async function buildI18n() {
+/** Dictionnaires par langue : dist/i18n-fr.json et dist/i18n-en.json (le client ne télécharge que le sien, par /lang/<langue>.json).
+ *  La clé __build porte la version de l'appli qui les a produits : le client repère ainsi un dictionnaire d'une autre version. */
+async function buildI18n(version) {
   const stamp = `?t=${Date.now()}`;
   const load = async (rel) => (await import(pathToFileURL(path.join(SRC, rel)).href + stamp)).default;
   const out = { fr: { ...(await load('i18n/fr.js')) }, en: { ...(await load('i18n/en.js')) } };
@@ -70,7 +71,7 @@ async function buildI18n() {
     Object.assign(out.fr, p.fr || {}); Object.assign(out.en, p.en || {});
   }
   fs.mkdirSync(DIST, { recursive: true });
-  for (const l of ['fr', 'en']) writeIfChanged(path.join(DIST, `i18n-${l}.json`), JSON.stringify(out[l]));
+  for (const l of ['fr', 'en']) writeIfChanged(path.join(DIST, `i18n-${l}.json`), JSON.stringify({ __build: version, ...out[l] }));
   return { fr: Object.keys(out.fr).length, en: Object.keys(out.en).length };
 }
 
@@ -136,7 +137,7 @@ async function buildAll() {
   genI18nParts();
   copyData();
   const version = sourceHash();
-  const [css, , dicts] = await Promise.all([buildCss(), esbuild.build(jsOptions(version)), buildI18n()]);
+  const [css, , dicts] = await Promise.all([buildCss(), esbuild.build(jsOptions(version)), buildI18n(version)]);
   const js = fs.statSync(path.join(DIST, 'app.js')).size;
   writeIfChanged(path.join(DIST, 'build.json'), JSON.stringify({ version, builtAt: new Date().toISOString(), views: nv, widgets: nw }, null, 2) + '\n');
   log(`ok en ${Date.now() - t0} ms : app.js ${(js / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.themes} thèmes), ${nv} vue(s), ${nw} module(s), ${dicts.fr} textes FR / ${dicts.en} EN, version ${version}`);

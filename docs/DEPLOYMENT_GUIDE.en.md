@@ -652,6 +652,8 @@ sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-new.tar.gz
 
 An update never overwrites your `deploy/.env` or your data.
 
+**For players.** The app installed on phones and computers keeps a copy of itself (offline). After a server update it downloads the new version and shows "A new version of the Grimoire is ready": tap **Reload** (or close and reopen the app). Since 2.0.1 this message comes back each time the app opens while the new version is waiting, and the app reloads itself, once, if it receives the texts of another version (which showed raw labels such as "fd.tab.dashboard" right after moving to 2.0.0).
+
 **Run `update.sh` once a month, even if there is no new release**: it rebuilds the image with the latest Node.js and Debian security fixes, and updates Caddy.
 
 ### 10.3 Private repository: updates via git with a deploy key

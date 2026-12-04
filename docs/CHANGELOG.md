@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.0.1 (4 décembre 2026) — mise à jour en douceur
+
+Une version corrective, sans changement de données ni de règles : rien à faire côté MJ ni joueurs, aucune migration.
+
+- **Plus de libellés bruts après une mise à jour.** Juste après le passage en 2.0.0, l'appli pouvait afficher des clés comme « fd.tab.dashboard » ou « soir.mo.after » : la copie hors ligne de l'ancienne version (1.3.3) servait l'ancien dictionnaire au nouveau programme. Les textes de l'interface passent désormais par une adresse propre à chaque version (`/lang/fr.json`, `/lang/en.json`), que les copies hors ligne des versions précédentes ne touchent pas.
+- **Le message « Une nouvelle version du Grimoire est prête » revient** à chaque ouverture tant que la nouvelle version attend (avant, il ne s'affichait qu'une fois, au téléchargement, puis l'ancienne version restait aux commandes jusqu'à ce que tous les onglets soient fermés). « Recharger » l'active.
+- **Rechargement automatique de secours** : si l'appli reçoit malgré tout les textes d'une autre version, elle se recharge d'elle-même au démarrage, une seule fois par version et par onglet (rien n'est encore saisi à ce moment-là).
+- Tests : route `/lang` (serveur), chargement des dictionnaires (client), trois scénarios de bout en bout (adresse des dictionnaires, rechargement unique sur dictionnaire décalé, version en attente proposée au démarrage puis activée par « Recharger ») ; 271 tests serveur, 290 de règles, 162 d’interface et 141 scénarios de navigateur réussis. Passage simulé 1.3.3 → 2.0.1 et 2.0.0 → 2.0.1 avec l’ancienne copie hors ligne en place : textes toujours ceux du programme, message proposé jusqu’à « Recharger ». Guide de déploiement : ce que voient les joueurs après une mise à jour (§ 10.2).
+
 ## 2.0.0 (4 décembre 2026) — la grande refonte
 
 Une version majeure pour la table : nouvelle présentation, soirée de jeu repensée pour le téléphone, création et progression des personnages guidées, objets maison, cartes du MJ, gestion des comptes dans l'appli et un connecteur Claude bien plus riche. **Toutes les données de la 1.3 sont gardées** : la mise à jour est automatique et seulement additive (voir « Données » plus bas). Guides : [joueur](GUIDE_JOUEUR.md), [MJ](GUIDE_MJ.md), [déploiement](GUIDE_DEPLOIEMENT.md#10-mises-à-jour) (avec le pas à pas « Mettre à jour de 1.3.x vers 2.0 »), [connecteur Claude](CONNECTEUR_CLAUDE.md).

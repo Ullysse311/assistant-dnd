@@ -10,6 +10,7 @@ Captures : test/e2e/shots/. Code de sortie 1 si un test échoue.
 """
 import glob, importlib.util, os, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from functools import partial
+import re
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,6 +41,10 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def translate_path(self, path):
+        # /lang/fr.json : dictionnaire d'interface (comme la route du vrai serveur)
+        m = re.match(r'^/lang/(fr|en)\.json$', path.split('?')[0])
+        if m:
+            return os.path.join(DIST or os.path.join(lib.ROOT, 'web', 'dist'), f'i18n-{m.group(1)}.json')
         # GDG_DIST : le client assemblé vit hors de web/dist (assemblages parallèles)
         if DIST and path.split('?')[0].startswith('/dist/'):
             return os.path.join(DIST, path.split('?')[0][len('/dist/'):])

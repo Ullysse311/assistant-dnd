@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Écrans de base : connexion, langue, invitation, campagnes, réglages, synchro hors ligne, service worker, i18n."""
+import json, re
 from lib import test, new_page, login, settle, go, set_prefs, shot, no_overflow, assert_clean, first_campaign_dashboard, PASSWORD
 
 
@@ -249,6 +250,76 @@ def t_sw(b):
     ctx.close()
     assert any(k.startswith('gdg-shell-') for k in keys), keys
 
+
+
+@test('mise à jour : dictionnaire par /lang (hors des chemins des anciens service workers), version vérifiée')
+def t_lang_path(b):
+    ctx, p = new_page(b, hash='#/login')
+    urls = p.evaluate("performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname)")
+    assert '/lang/fr.json' in urls, [u for u in urls if 'i18n' in u or 'lang' in u]
+    assert not any(u.startswith('/dist/i18n-') for u in urls), 'plus de dictionnaire par /dist (intercepté par les service workers 1.x et 2.0.0)'
+    assert p.evaluate("window.__GDG.i18nx.staleDict()") is False
+    assert '__build' not in p.evaluate("Object.keys(window.__GDG.i18n.DICTS.fr)"), 'la marque de version ne devient pas un texte'
+    assert_clean(p)
+    ctx.close()
+
+
+@test('mise à jour : dictionnaire d’une autre version → la page se recharge une seule fois')
+def t_stale_dict(b):
+    ctx, p = new_page(b, hash='#/login', query='?mock=1&nosw')
+
+    def stale(route):
+        d = route.fetch().json()
+        d['__build'] = 'ancienne-version'
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(d))
+    ctx.route(re.compile(r'.*/lang/fr\.json.*'), stale)
+    loads = []
+    p.on('load', lambda: loads.append(1))
+    p.reload()
+    for _ in range(60):
+        if len(loads) >= 2:
+            break
+        p.wait_for_timeout(200)
+    p.wait_for_selector('body.ready', timeout=15000)
+    settle(p, 2500)
+    assert len(loads) == 2, f'un rechargement manuel + un automatique, pas de boucle : {len(loads)}'
+    assert p.evaluate("sessionStorage.getItem('gdg.staleReload')") == p.evaluate('window.__GDG.build')
+    assert p.evaluate("window.__GDG.i18nx.staleDict()") is True  # toujours décalé : la garde empêche un 2e rechargement
+    p.wait_for_selector('form[data-form="login"]')
+    assert_clean(p)
+    ctx.close()
+
+
+@test('mise à jour : une version téléchargée lors d’une visite précédente est proposée au démarrage, « Recharger » l’active')
+def t_sw_waiting(b):
+    ctx, p = new_page(b, hash='#/login')
+    build = p.evaluate('window.__GDG.build')
+    upd = p.evaluate("window.__GDG.i18n.t('app.update')")
+    p.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)", timeout=10000)
+    # la page est contrôlée par une « ancienne version » du service worker (même script, autre version)
+    p.evaluate("""async () => {
+      const r = await navigator.serviceWorker.register('sw.js?v=ancienne');
+      const w = r.installing || r.waiting;
+      if (w && w.state !== 'activated') await new Promise((ok) => { w.addEventListener('statechange', () => w.state === 'activated' && ok()); w.postMessage('skipWaiting'); });
+    }""")
+    p.wait_for_function("navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.includes('v=ancienne')", timeout=10000)
+    # visite suivante : la nouvelle version se télécharge et attend (message de mise à jour)…
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    p.wait_for_function("(b) => navigator.serviceWorker.getRegistration().then((r) => !!(r && r.waiting && r.waiting.scriptURL.includes('v=' + b)))", arg=build, timeout=10000)
+    # … le message n'est pas suivi ; visite suivante : la version attend toujours, le message doit revenir (défaut de la 2.0.0)
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    p.wait_for_selector('.toast .toast-a', timeout=8000)
+    assert upd in p.inner_text('.toast'), p.inner_text('.toast')
+    assert p.locator('.toast .toast-a').count() == 1
+    with p.expect_navigation(timeout=10000):
+        p.click('.toast .toast-a')
+    p.wait_for_selector('body.ready', timeout=15000)
+    p.wait_for_function("(b) => navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.includes('v=' + b)", arg=build, timeout=10000)
+    settle(p, 800)
+    assert p.evaluate("navigator.serviceWorker.getRegistration().then((r) => !r.waiting)"), 'plus rien en attente'
+    assert p.locator('.toast .toast-a').count() == 0, 'plus de message après la mise à jour'
+    assert_clean(p)
+    ctx.close()
 
 A11Y = r'''() => {
   const name = (e) => (e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby'))?.textContent || e.textContent || e.getAttribute('title') || '').trim();

@@ -10,28 +10,41 @@
 import { esc } from './util.js';
 
 /* global __BUILD__ */
-// Dictionnaires chargés à la demande : seule la langue utilisée est téléchargée (dist/i18n-<lang>.json, assemblés
-// par scripts/build.mjs à partir de src/i18n/fr.js, en.js et des morceaux src/i18n/parts/*.js).
+// Dictionnaires chargés à la demande : seule la langue utilisée est téléchargée (/lang/<langue>.json, copie de
+// dist/i18n-<langue>.json assemblé par scripts/build.mjs à partir de src/i18n/fr.js, en.js et des morceaux src/i18n/parts/*.js).
+// Chemin hors de /dist : les service workers des versions précédentes (1.x, 2.0.0) ne l'interceptent pas et ne peuvent pas
+// servir à cette appli le dictionnaire d'une autre version.
 const fr = {};
 const en = {};
 export const DICTS = { fr, en };
 const loading = {};
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+/** Version de l'appli qui a produit chaque dictionnaire chargé (clé __build du fichier). */
+const dictBuilds = {};
+/** Vrai si un dictionnaire chargé vient d'une autre version que ce programme (mise à jour en cours) : main.js recharge alors la page une fois. */
+export const staleDict = () => BUILD !== 'dev' && Object.values(dictBuilds).some((b) => b && b !== BUILD);
+const get = (url) => fetch(url).then((r) => {
+  if (!r.ok) throw new Error(String(r.status));
+  // aussi dans le cache de la coquille (celui du service worker de cette version) : l'appli redémarre hors ligne
+  // dans la bonne langue, même si le service worker ne contrôlait pas encore la page
+  try { if (typeof caches !== 'undefined') { const copy = r.clone(); caches.open(`gdg-shell-${BUILD}`).then((c) => c.put(url, copy)).catch(() => {}); } } catch (e) { /* navigation privée */ }
+  return r.json();
+});
 /** Charge un dictionnaire (une seule fois). */
 export function loadLang(l) {
   const L = l === 'en' ? 'en' : 'fr';
   if (Object.keys(DICTS[L]).length) return Promise.resolve();
   if (!loading[L]) {
-    const url = `/dist/i18n-${L}.json?v=${encodeURIComponent(BUILD)}`;
-    loading[L] = fetch(url)
-      .then((r) => {
-        if (!r.ok) throw new Error(String(r.status));
-        // aussi dans le cache de la coquille (celui du service worker de cette version) : l'appli redémarre hors ligne
-        // dans la bonne langue, même si le service worker ne contrôlait pas encore la page
-        try { if (typeof caches !== 'undefined') { const copy = r.clone(); caches.open(`gdg-shell-${BUILD}`).then((c) => c.put(url, copy)).catch(() => {}); } } catch (e) { /* navigation privée */ }
-        return r.json();
+    const v = `?v=${encodeURIComponent(BUILD)}`;
+    // repli sur le fichier lui-même : hors ligne avant que le service worker de cette version ne contrôle la page,
+    // ou client servi par un simple serveur de fichiers (sans la route /lang)
+    loading[L] = get(`/lang/${L}.json${v}`)
+      .catch(() => get(`/dist/i18n-${L}.json${v}`))
+      .then((d) => {
+        const { __build: b, ...dict } = d || {};
+        dictBuilds[L] = typeof b === 'string' ? b : null;
+        Object.assign(DICTS[L], dict);
       })
-      .then((d) => { Object.assign(DICTS[L], d); })
       .catch((e) => { loading[L] = null; throw e; });
   }
   return loading[L];
