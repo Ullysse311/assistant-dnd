@@ -15,7 +15,7 @@ import { href, go } from '../core/router.js';
 import {
   derive, CLASSES, getClass, SPECIES, SPECIES_ORIGINS, speciesOrigin, BACKGROUNDS, CLASS_START, STANDARD_ARRAY, STANDARD_ARRAY_BY_CLASS, POINT_BUY,
   ITEMS, PACKS, TOOLS, LANGUAGES, FEATS, SPELLCASTING, cantripsMax, preparedMax, validateCreation, ABILITIES, BONUS_CANTRIPS,
-  DRACONIC_ANCESTRIES, ELVEN_LINEAGES, GNOMISH_LINEAGES, GIANT_ANCESTRIES, FIENDISH_LEGACIES, CLASS_OPTIONS,
+  DRACONIC_ANCESTRIES, ELVEN_LINEAGES, GNOMISH_LINEAGES, GIANT_ANCESTRIES, FIENDISH_LEGACIES, CLASS_OPTIONS, level1Choices,
 } from '../../../shared/rules/index.js';
 import { charsKey, hooks } from './_espace.js';
 import {
@@ -36,6 +36,7 @@ const ALIGNMENTS = [['Lawful Good', 'Loyal Bon'], ['Neutral Good', 'Neutre Bon']
   ['Chaotic Neutral', 'Chaotique Neutre'], ['Lawful Evil', 'Loyal Mauvais'], ['Neutral Evil', 'Neutre Mauvais'], ['Chaotic Evil', 'Chaotique Mauvais']];
 const CHOICE_LISTS = { ancestry: DRACONIC_ANCESTRIES, lineage: null, giant: GIANT_ANCESTRIES, legacy: FIENDISH_LEGACIES };
 const itemName = (id) => { const it = ITEMS[id] || PACKS[id]; return it ? termText(it.en, it.fr) : id; };
+const cap = (x) => String(x || '').replace(/^./, (m) => m.toUpperCase());
 
 /** Création guidée. o : { name, onDone(personnage) }. */
 export async function guidedCreation(ctx, o = {}) {
@@ -46,6 +47,7 @@ export async function guidedCreation(ctx, o = {}) {
     classId: '', skills: [], tools: [], options: {}, fightingStyle: '', method: 'standard', base: startBase('standard'), rolls: null,
     eqClass: 'A', eqBg: 'A', instrument: '', holySymbol: '', monkTool: '', cantrips: [], spells: [], spellbook: [],
     feat: { cantrips: [], spell: '', ability: '' }, versatile: { list: '', cantrips: [], spell: '', ability: '', skills: [] }, languages: [], alignment: '',
+    expertise: [], classLanguages: [], masteries: [], invocation: '', // N3 : choix du niveau 1 des aptitudes de classe
     q: '', busy: false, errors: [], open: '',
   };
   const choices = () => {
@@ -92,7 +94,8 @@ export async function guidedCreation(ctx, o = {}) {
       if (ch.versatileFeat) {
         const origin = Object.entries(FEATS).filter(([, f]) => f.cat === 'origin');
         parts.push(`<fieldset class="field" data-key="o-vf"><legend>${term('Versatile', 'Polyvalent')}</legend><p class="hint">${th('g2.cr.versatileHint')}</p><div class="stack tight">${origin.map(([id, f]) => optRadio('o-vf', 'versatileFeat', id, st.origin.versatileFeat, term(f.en, f.fr), id === 'skilled' ? th('g2.recommendedSrd') : '')).join('')}</div>
-          ${st.origin.versatileFeat === 'skilled' ? `<fieldset class="field"><legend>${th('g2.cr.skilled')}</legend>${skillPicks('vskills', SKILLS_ALL, st.versatile.skills, 3)}</fieldset>` : ''}
+          ${st.origin.versatileFeat === 'skilled' ? `<fieldset class="field"><legend>${th('g2.cr.skilled')}</legend>${skillPicks('vskills', SKILLS_ALL, st.versatile.skills, 3)}
+            <details class="g2-det" data-key="o-vtools"${st.versatile.skills.some((x) => TOOLS[x]) ? ' open' : ''}><summary>${th('g2.lvl.skilledTools')}</summary><div class="g2-picks">${Object.entries(TOOLS).map(([id, x]) => { const on = st.versatile.skills.includes(id); return pick('vskills', id, esc(termText(x.en, x.fr)), on, { disabled: !on && st.versatile.skills.length >= 3, sc: 'vskills' }); }).join('')}</div></details></fieldset>` : ''}
           ${st.origin.versatileFeat === 'magic-initiate' ? `<div class="field"><label>${th('g2.cr.miList')}</label>${seg('vlist', [['cleric', termText('Cleric', 'Clerc')], ['druid', termText('Druid', 'Druide')], ['wizard', termText('Wizard', 'Magicien')]], st.versatile.list, t('g2.cr.miList'), { sc: 'vlist' })}<p class="hint">${th('g2.cr.miLater')}</p></div>` : ''}</fieldset>`);
       }
       const srdSp = (srdClasses?.species || []).find((x) => x.id === sp.id);
@@ -164,6 +167,17 @@ export async function guidedCreation(ctx, o = {}) {
         const styles = Object.entries(FEATS).filter(([, f]) => f.cat === 'fighting-style');
         parts.push(`<fieldset class="field" data-key="cl-fs"><legend>${term('Fighting Style', 'Style de combat')}</legend><div class="stack tight">${styles.map(([id, f]) => optRadio('fs', 'fightingStyle', id, st.fightingStyle, term(f.en, f.fr), id === 'defense' ? th('g2.recommendedSrd') : '')).join('')}</div></fieldset>`);
       }
+      // N3 : choix du niveau 1 des aptitudes de classe (Expertise du roublard, Weapon Mastery, invocation de l'occultiste)
+      const l1 = level1Choices(c.id);
+      if (l1.expertise) {
+        const profs = SKILLS_ALL.filter((k) => st.skills.includes(k) || grantedSkills().has(k));
+        const rec = new Set(l1.expertise.recommended || []);
+        parts.push(`<fieldset class="field" data-key="cl-exp"><legend>${th('g2.cr.expertise', { n: l1.expertise.n })}</legend><p class="hint">${th('g2.cr.expertiseHint')}</p>${profs.length ? `<div class="g2-picks" role="group">${profs.map((k) => { const sk = skillTerm(k); const on = st.expertise.includes(k); return pick('expertise', k, esc(termText(sk.en, sk.fr)), on, { disabled: !on && st.expertise.length >= l1.expertise.n, sc: 'expertise', badge: rec.has(k) ? ` <span class="pill brand">${th('g2.recommendedSrd')}</span>` : '' }); }).join('')}</div>` : `<p class="muted small">${th('g2.cr.expertiseFirst')}</p>`}</fieldset>`);
+      }
+      if (l1.weaponMastery) {
+        parts.push(`<fieldset class="field" data-key="cl-wm"><legend>${th('g2.lvl.masteries', { n: l1.weaponMastery.n })}</legend><p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks" role="group">${l1.weaponMastery.options.map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(cap(x.mastery))}</small>`, on, { disabled: !on && st.masteries.length >= l1.weaponMastery.n, sc: 'masteries' }); }).join('')}</div></fieldset>`);
+      }
+      if (l1.invocations) parts.push(`<div class="field" data-key="cl-inv"><label for="g2-inv">${th('g2.cr.invocation')}</label><input id="g2-inv" maxlength="120" autocomplete="off" value="${esc(st.invocation)}" data-si="invocation" data-keep="1" placeholder="${th('g2.cr.invocationPh')}"><p class="hint">${th('g2.cr.invocationHint')}</p></div>`);
       const srdC = (srdClasses?.classes || []).find((x) => x.id === c.id);
       const f1 = (srdC?.f || []).filter((f) => f.lv === 1 && !f.sub);
       if (f1.length) parts.push(`<details class="g2-det" data-key="cl-f1"><summary>${th('g2.cr.level1', { name: termText(c.en, c.fr) })}</summary>${f1.map((f) => `<div class="prose small"><p><b>${term(f.n, f.fr)}.</b></p><div lang="en">${ctx.md(f.d || '')}</div></div>`).join('')}</details>`);
@@ -272,7 +286,11 @@ export async function guidedCreation(ctx, o = {}) {
   const finishStep = () => {
     const c = getClass(st.classId);
     const known = new Set(['common', ...(CLASS_START[c?.id]?.languages || [])]);
-    const langs = LANGUAGES.standard.filter((l) => !known.has(l.id));
+    const langs = LANGUAGES.standard.filter((l) => !known.has(l.id) && !st.classLanguages.includes(l.id));
+    // N3 : roublard, « Thieves' Cant and one other language of your choice » (langues standard ou rares, p. 62)
+    const l1 = c ? level1Choices(c.id) : {};
+    const clangs = l1.classLanguages ? [...LANGUAGES.standard, ...LANGUAGES.rare].filter((l) => !known.has(l.id) && !st.languages.includes(l.id)) : [];
+    const clangHtml = l1.classLanguages ? `<fieldset class="field" data-key="f-clang"><legend>${th('g2.cr.classLanguage', { name: termText(c.en, c.fr), n: l1.classLanguages })}</legend><p class="hint">${th('g2.cr.classLanguageHint')}</p><div class="g2-picks">${clangs.map((l) => { const on = st.classLanguages.includes(l.id); return pick('classLanguages', l.id, esc(termText(l.en, l.fr)), on, { disabled: !on && st.classLanguages.length >= l1.classLanguages, sc: 'classLanguages' }); }).join('')}</div></fieldset>` : '';
     const v = validate();
     let prev = '';
     if (v.ok) {
@@ -284,7 +302,7 @@ export async function guidedCreation(ctx, o = {}) {
     const errs = v.errors.length ? `<div class="banner bad" role="alert" data-key="errs">${icon('x')}<div><b>${th('g2.cr.toFix')}</b><ul>${v.errors.map((e) => `<li>${esc(msg(e))} <button type="button" class="btn ghost sm" data-sa="goto" data-step="${stepOfError(e)}">${th('g2.cr.goto', { step: labels[stepOfError(e)] })}</button></li>`).join('')}</ul></div></div>` : '';
     const warns = v.warnings.filter((w) => w.code !== 'languages').map((w) => `<li>${esc(msg(w))}</li>`).join('');
     return `<div class="field" data-key="f-name"><label for="g2-name">${th('g2.cr.name')}</label><input id="g2-name" maxlength="80" value="${esc(st.name)}" data-si="name" data-sc="nameDone" data-keep="1" required${st.name ? '' : ' data-autofocus'}></div>
-      <fieldset class="field" data-key="f-lang"><legend>${th('g2.cr.languages', { n: st.languages.length })}</legend><p class="hint">${th('g2.cr.languagesHint', { list: [...known].map((id) => { const l = [...LANGUAGES.standard, ...LANGUAGES.rare].find((x) => x.id === id); return l ? termText(l.en, l.fr) : id; }).join(', ') })}</p><div class="g2-picks">${langs.map((l) => pick('languages', l.id, esc(termText(l.en, l.fr)), st.languages.includes(l.id), { disabled: !st.languages.includes(l.id) && st.languages.length >= 2, sc: 'languages' })).join('')}</div></fieldset>
+      <fieldset class="field" data-key="f-lang"><legend>${th('g2.cr.languages', { n: st.languages.length })}</legend><p class="hint">${th('g2.cr.languagesHint', { list: [...known].map((id) => { const l = [...LANGUAGES.standard, ...LANGUAGES.rare].find((x) => x.id === id); return l ? termText(l.en, l.fr) : id; }).join(', ') })}</p><div class="g2-picks">${langs.map((l) => pick('languages', l.id, esc(termText(l.en, l.fr)), st.languages.includes(l.id), { disabled: !st.languages.includes(l.id) && st.languages.length >= 2, sc: 'languages' })).join('')}</div></fieldset>${clangHtml}
       <div class="field" data-key="f-al"><label for="g2-al">${th('g2.cr.alignment')}</label><select id="g2-al" data-sc="alignment"><option value="">${th('g2.cr.alignmentNone')}</option>${ALIGNMENTS.map(([en, fr]) => `<option value="${esc(en)}"${st.alignment === en ? ' selected' : ''}>${esc(termText(en, fr))}</option>`).join('')}</select></div>
       ${errs}${warns ? `<ul class="g2-msgs" data-key="warns">${warns}</ul>` : ''}${prev}`;
   };
@@ -365,8 +383,12 @@ export async function guidedCreation(ctx, o = {}) {
       customBackground: (el) => { st.customBackground = el.value; },
       backgroundTool: (el, s2) => { st.backgroundTool = el.value; s2.redraw(); },
       // classe
-      classId: (el, s2) => { st.classId = el.value; st.skills = []; st.tools = []; st.options = {}; st.fightingStyle = ''; st.eqClass = 'A'; st.instrument = ''; st.holySymbol = ''; st.monkTool = ''; st.cantrips = []; st.spells = []; st.spellbook = []; if (st.method === 'standard') st.base = { ...STANDARD_ARRAY_BY_CLASS[el.value] }; st.errors = []; s2.redraw(); },
-      skills: (el, s2) => { st.skills = toggle(st.skills, el.value, el.checked); s2.redraw(); },
+      classId: (el, s2) => { st.classId = el.value; st.skills = []; st.tools = []; st.expertise = []; st.classLanguages = []; st.masteries = []; st.invocation = ''; st.options = {}; st.fightingStyle = ''; st.eqClass = 'A'; st.instrument = ''; st.holySymbol = ''; st.monkTool = ''; st.cantrips = []; st.spells = []; st.spellbook = []; if (st.method === 'standard') st.base = { ...STANDARD_ARRAY_BY_CLASS[el.value] }; st.errors = []; s2.redraw(); },
+      skills: (el, s2) => { st.skills = toggle(st.skills, el.value, el.checked); st.expertise = st.expertise.filter((k) => st.skills.includes(k) || grantedSkills().has(k)); s2.redraw(); },
+      expertise: (el, s2) => { st.expertise = toggle(st.expertise, el.value, el.checked); s2.redraw(); },
+      masteries: (el, s2) => { st.masteries = toggle(st.masteries, el.value, el.checked); s2.redraw(); },
+      invocation: (el) => { st.invocation = el.value; },
+      classLanguages: (el, s2) => { st.classLanguages = toggle(st.classLanguages, el.value, el.checked); s2.redraw(); },
       tools: (el, s2) => { st.tools = toggle(st.tools, el.value, el.checked); if (st.classId === 'monk' && el.checked) st.monkTool = el.value; s2.redraw(); },
       order: (el, s2) => { st.options = { [st.classId === 'cleric' ? 'divine-order' : 'primal-order']: el.value }; st.cantrips = []; s2.redraw(); },
       fightingStyle: (el, s2) => { st.fightingStyle = el.value; s2.redraw(); },

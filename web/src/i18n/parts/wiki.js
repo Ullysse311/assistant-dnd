@@ -143,7 +143,7 @@ const K = {
   'wiki.f.summary': ['Résumé en une ligne', 'One-line summary'],
   'wiki.f.summaryHint': ['Affiché dans les listes.', 'Shown in lists.'],
   'wiki.f.tags': ['Étiquettes', 'Tags'],
-  'wiki.f.tagsHint': ['Séparées par des virgules : guilde, Beregost…', 'Comma-separated: guild, Beregost…'],
+  'wiki.f.tagsHint': ['Séparées par des virgules : guilde, port…', 'Comma-separated: guild, harbor…'],
   'wiki.f.role': ['Rôle', 'Role'],
   'wiki.f.attitude': ['Attitude', 'Attitude'],
   'wiki.f.place': ['Où le trouver', 'Where to find them'],

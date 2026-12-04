@@ -11,7 +11,9 @@ import { getClass, getSpecies, CLASSES } from './classes.js';
 import { newSheet, derive } from './character.js';
 import { SPELLCASTING, cantripsMax, preparedMax, spellEntry, BONUS_CANTRIPS } from './spells.js';
 import { speciesOrigin, speciesSpells, speciesSpeed, speciesDarkvision } from './species.js';
-import { FEATS, sheetSkillId } from './progression.js';
+import { FEATS, sheetSkillId, levelUpOptions, weaponMasteryOptions } from './progression.js';
+import { srdWeapon } from './items.js';
+import { TOOLS, toolEntry, toolsOf } from './tools.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const AB = { str: ['Strength', 'Force'], dex: ['Dexterity', 'Dextérité'], con: ['Constitution', 'Constitution'], int: ['Intelligence', 'Intelligence'], wis: ['Wisdom', 'Sagesse'], cha: ['Charisma', 'Charisme'] };
@@ -43,39 +45,7 @@ export function pointBuyCost(scores) {
 
 // ------------------------------------------------------------ outils, langues, objets
 const I = (en, fr, cat, gp, extra = {}) => Object.freeze({ en, fr, cat, ...(gp !== undefined ? { gp } : {}), ...extra });
-/** Outils du SRD : caractéristique associée (tables Tools). */
-export const TOOLS = Object.freeze({
-  'alchemists-supplies': I("Alchemist's Supplies", 'Matériel d’alchimiste', 'tool', 50, { ab: 'int', kind: 'artisan' }),
-  'brewers-supplies': I("Brewer's Supplies", 'Matériel de brasseur', 'tool', 20, { ab: 'int', kind: 'artisan' }),
-  'calligraphers-supplies': I("Calligrapher's Supplies", 'Matériel de calligraphe', 'tool', 10, { ab: 'dex', kind: 'artisan' }),
-  'carpenters-tools': I("Carpenter's Tools", 'Outils de charpentier', 'tool', 8, { ab: 'str', kind: 'artisan' }),
-  'cartographers-tools': I("Cartographer's Tools", 'Outils de cartographe', 'tool', 15, { ab: 'wis', kind: 'artisan' }),
-  'cobblers-tools': I("Cobbler's Tools", 'Outils de cordonnier', 'tool', 5, { ab: 'dex', kind: 'artisan' }),
-  'cooks-utensils': I("Cook's Utensils", 'Ustensiles de cuisinier', 'tool', 1, { ab: 'wis', kind: 'artisan' }),
-  'glassblowers-tools': I("Glassblower's Tools", 'Outils de souffleur de verre', 'tool', 30, { ab: 'int', kind: 'artisan' }),
-  'jewelers-tools': I("Jeweler's Tools", 'Outils de joaillier', 'tool', 25, { ab: 'int', kind: 'artisan' }),
-  'leatherworkers-tools': I("Leatherworker's Tools", 'Outils de tanneur', 'tool', 5, { ab: 'dex', kind: 'artisan' }),
-  'masons-tools': I("Mason's Tools", 'Outils de maçon', 'tool', 10, { ab: 'str', kind: 'artisan' }),
-  'painters-supplies': I("Painter's Supplies", 'Matériel de peintre', 'tool', 10, { ab: 'wis', kind: 'artisan' }),
-  'potters-tools': I("Potter's Tools", 'Outils de potier', 'tool', 10, { ab: 'int', kind: 'artisan' }),
-  'smiths-tools': I("Smith's Tools", 'Outils de forgeron', 'tool', 20, { ab: 'str', kind: 'artisan' }),
-  'tinkers-tools': I("Tinker's Tools", 'Outils de bricoleur', 'tool', 50, { ab: 'dex', kind: 'artisan' }),
-  'weavers-tools': I("Weaver's Tools", 'Outils de tisserand', 'tool', 1, { ab: 'dex', kind: 'artisan' }),
-  'woodcarvers-tools': I("Woodcarver's Tools", 'Outils de sculpteur sur bois', 'tool', 1, { ab: 'dex', kind: 'artisan' }),
-  'disguise-kit': I('Disguise Kit', 'Kit de déguisement', 'tool', 25, { ab: 'cha' }),
-  'forgery-kit': I('Forgery Kit', 'Kit de contrefaçon', 'tool', 15, { ab: 'dex' }),
-  'herbalism-kit': I('Herbalism Kit', 'Matériel d’herboriste', 'tool', 5, { ab: 'int' }),
-  'navigators-tools': I("Navigator's Tools", 'Instruments de navigateur', 'tool', 25, { ab: 'wis' }),
-  'poisoners-kit': I("Poisoner's Kit", 'Kit d’empoisonneur', 'tool', 50, { ab: 'int' }),
-  'thieves-tools': I("Thieves' Tools", 'Outils de voleur', 'tool', 25, { ab: 'dex' }),
-  dice: I('Dice', 'Dés', 'tool', 0.1, { ab: 'wis', kind: 'gaming' }), dragonchess: I('Dragonchess', 'Échecs draconiques', 'tool', 1, { ab: 'wis', kind: 'gaming' }),
-  'playing-cards': I('Playing Cards', 'Cartes à jouer', 'tool', 0.5, { ab: 'wis', kind: 'gaming' }), 'three-dragon-ante': I('Three-Dragon Ante', 'Jeu des trois dragons', 'tool', 1, { ab: 'wis', kind: 'gaming' }),
-  bagpipes: I('Bagpipes', 'Cornemuse', 'tool', 30, { ab: 'cha', kind: 'instrument' }), drum: I('Drum', 'Tambour', 'tool', 6, { ab: 'cha', kind: 'instrument' }),
-  dulcimer: I('Dulcimer', 'Tympanon', 'tool', 25, { ab: 'cha', kind: 'instrument' }), flute: I('Flute', 'Flûte', 'tool', 2, { ab: 'cha', kind: 'instrument' }),
-  horn: I('Horn', 'Cor', 'tool', 3, { ab: 'cha', kind: 'instrument' }), lute: I('Lute', 'Luth', 'tool', 35, { ab: 'cha', kind: 'instrument' }),
-  lyre: I('Lyre', 'Lyre', 'tool', 30, { ab: 'cha', kind: 'instrument' }), 'pan-flute': I('Pan Flute', 'Flûte de Pan', 'tool', 12, { ab: 'cha', kind: 'instrument' }),
-  shawm: I('Shawm', 'Chalemie', 'tool', 2, { ab: 'cha', kind: 'instrument' }), viol: I('Viol', 'Viole', 'tool', 30, { ab: 'cha', kind: 'instrument' }),
-});
+export { TOOLS };
 /** Objets de l'équipement de départ (noms EN/FR, catégorie de sac, prix en po d'après les tables du SRD). */
 export const ITEMS = Object.freeze({
   ...TOOLS,
@@ -197,12 +167,12 @@ const SKILLS = ['acrobatics', 'animal-handling', 'arcana', 'athletics', 'decepti
   'perception', 'performance', 'persuasion', 'religion', 'sleight-of-hand', 'stealth', 'survival'];
 const HOLY_SYMBOLS = ['amulet', 'emblem', 'reliquary'];
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const toolsOf = (kind) => Object.entries(TOOLS).filter(([, t]) => (kind === 'artisan-or-instrument' ? t.kind === 'artisan' || t.kind === 'instrument' : t.kind === kind)).map(([id]) => id);
 
 // ------------------------------------------------------------ ce qu'il faut choisir
 /**
  * Choix de création pour une combinaison classe / historique / espèce (chacun facultatif) :
- * { class: { skills, equipment, tools, cantrips, prepared, spellbook, recommended, standardArray, options },
+ * { class: { skills, equipment, tools, cantrips, prepared, spellbook, recommended, standardArray, options,
+ *            expertise?: { n, recommended }, classLanguages?: n, weaponMastery?: { n, options }, invocations?: n },
  *   background: { abilities, feat, featList, skills, tool, toolChoices?, equipment }, species: { sizes, choices }, languages }.
  */
 export function creationOptions(classId, backgroundId, speciesId) {
@@ -218,12 +188,32 @@ export function creationOptions(classId, backgroundId, speciesId) {
       ...(sc ? { cantrips: cantripsMax(c.id, 1), prepared: preparedMax(c.id, 1), spellbook: sc.spellbook ? sc.spellbook.start : 0, recommended: sc.recommended, lists: [sc.list] } : {}),
       options: c.id === 'cleric' ? ['divine-order'] : c.id === 'druid' ? ['primal-order'] : c.id === 'fighter' ? ['fighting-style'] : [],
       ...(RECOMMENDED.fightingStyle[c.id] ? { recommendedFightingStyle: RECOMMENDED.fightingStyle[c.id] } : {}),
+      ...level1Choices(c.id),
     };
   }
   if (bg) out.background = { ...bg, ...(bg.tool === 'gaming-set' ? { toolChoices: toolsOf('gaming') } : {}) };
   if (sp) out.species = { id: sp.id, sizes: sp.sizes, speed: sp.speed, darkvision: sp.darkvision, choices: sp.choices, traits: sp.traits };
   return out;
 }
+
+/**
+ * Choix du niveau 1 venus des aptitudes de classe (N3) : Expertise et langue du roublard (p. 61-62), Weapon Mastery
+ * (barbare p. 29, guerrier p. 48, paladin p. 54, rôdeur p. 58, roublard p. 62), invocation de l'occultiste (p. 70).
+ */
+export function level1Choices(classId) {
+  const c = getClass(classId);
+  if (!c) return {};
+  const lv = levelUpOptions({ classes: [], abilities: {} }, c.id);
+  const get = (k) => lv?.choices.find((x) => x.kind === k);
+  const out = {};
+  if (get('expertise')) out.expertise = { n: get('expertise').n, ...(RECOMMENDED.expertise[c.id] ? { recommended: RECOMMENDED.expertise[c.id] } : {}) };
+  if (get('language')) out.classLanguages = get('language').n;
+  if (get('weapon-mastery')) out.weaponMastery = { n: get('weapon-mastery').n, options: weaponMasteryOptions({ classes: [] }, c.id).map(({ id, en, fr, mastery }) => ({ id, en, fr, mastery })) };
+  if (get('invocations')) out.invocations = get('invocations').n;
+  return out;
+}
+const cap = (x) => String(x || '').replace(/^./, (m) => m.toUpperCase());
+const ALL_LANGS = () => [...LANGUAGES.standard, ...LANGUAGES.rare];
 
 // ------------------------------------------------------------ validation
 const E = (list, code, fr, en, params) => list.push({ code, fr, en, ...(params ? { params } : {}) });
@@ -243,7 +233,9 @@ export function checkBackgroundBonus(bg, bonus) {
  *   background, backgroundBonus: { car: 2|1 }, backgroundTool?, classId, skills: [ids], abilities: { method: 'standard'|'pointbuy'|'random'|'manual', base: {…} },
  *   equipment: { class: 'A'|'B'|'C', background: 'A'|'B', instrument?, instruments?: [3], holySymbol?, tool? (moine), gamingSet? },
  *   cantrips: [ids], spells: [ids] (préparés), spellbook: [ids] (magicien), feat: { cantrips, spell, ability } (Initié à la magie), versatile: {…} (Initié choisi par Polyvalent),
- *   options: { 'divine-order', 'primal-order' }, fightingStyle (guerrier), languages: [ids] }.
+ *   options: { 'divine-order', 'primal-order' }, fightingStyle (guerrier), languages: [ids],
+ *   expertise?: [ids] (roublard), classLanguages?: [ids] (roublard : langue au choix), masteries?: [armes] (Weapon Mastery),
+ *   invocations?: [textes] (occultiste) }.
  * opts.spells : fiches SRD des sorts (srd-sorts.json) pour vérifier listes et niveaux. Renvoie { ok, errors, warnings } (messages FR et EN).
  */
 export function validateCreation(choices = {}, opts = {}) {
@@ -321,6 +313,33 @@ export function validateCreation(choices = {}, opts = {}) {
     }
     if (c.id === 'cleric' && !['protector', 'thaumaturge'].includes(ch.options?.['divine-order'])) E(errors, 'divine-order', 'Clerc : choisis ton Ordre divin (Protecteur ou Thaumaturge).', 'Cleric: choose your Divine Order (Protector or Thaumaturge).');
     if (c.id === 'druid' && !['magician', 'warden'].includes(ch.options?.['primal-order'])) E(errors, 'primal-order', 'Druide : choisis ton Ordre primitif (Mage ou Gardien).', 'Druid: choose your Primal Order (Magician or Warden).');
+    // choix du niveau 1 des aptitudes de classe (N3)
+    const l1 = level1Choices(c.id);
+    if (l1.expertise) {
+      const ex = (ch.expertise || []).map(slug);
+      const profs = new Set([...sk, ...(bg?.skills || []), origin.keenSenses, origin.skillful, ...(slug(origin.versatileFeat) === 'skilled' ? (ch.versatile?.skills || []).map(slug) : [])].filter(Boolean));
+      if (ex.length !== l1.expertise.n || new Set(ex).size !== ex.length || !ex.every((x) => profs.has(x))) {
+        E(errors, 'class-expertise', `${c.fr} : Expertise dans ${l1.expertise.n} compétences que tu maîtrises (Escamotage et Discrétion sont recommandées).`,
+          `${c.en}: Expertise in ${l1.expertise.n} skills you're proficient in (Sleight of Hand and Stealth are recommended).`, { n: l1.expertise.n });
+      }
+    }
+    if (l1.classLanguages) {
+      const cl = (ch.classLanguages || []).map(slug);
+      const known = new Set(['common', ...(st.languages || []), ...(ch.languages || []).map(slug)]);
+      if (cl.length !== l1.classLanguages || !cl.every((x) => ALL_LANGS().some((l) => l.id === x) && !known.has(x))) {
+        E(errors, 'class-language', `${c.fr} : tu connais l’argot des voleurs et une autre langue au choix (langues standard ou rares).`, `${c.en}: you know Thieves' Cant and one other language of your choice (standard or rare).`, { n: l1.classLanguages });
+      }
+    }
+    if (l1.weaponMastery) {
+      const wm = (ch.masteries || []).map(slug);
+      const ok = l1.weaponMastery.options.map((x) => x.id);
+      if (wm.length && (wm.length !== l1.weaponMastery.n || new Set(wm).size !== wm.length || !wm.every((x) => ok.includes(x)))) {
+        E(errors, 'weapon-mastery', `${c.fr} : choisis ${l1.weaponMastery.n} types d’armes pour tes bottes d’arme.`, `${c.en}: choose ${l1.weaponMastery.n} kinds of weapons for Weapon Mastery.`, { n: l1.weaponMastery.n });
+      } else if (!wm.length) E(warnings, 'weapon-mastery-missing', `${c.fr} : bottes d’arme à choisir (${l1.weaponMastery.n} types d’armes) ; tu pourras les noter plus tard.`, `${c.en}: Weapon Mastery still to choose (${l1.weaponMastery.n} kinds of weapons); you can note them later.`, { n: l1.weaponMastery.n });
+    }
+    if (l1.invocations && !(ch.invocations || []).some((x) => String(x || '').trim())) {
+      E(warnings, 'invocation-missing', 'Occultiste : note ton invocation occulte du niveau 1 (par exemple Pact of the Tome).', 'Warlock: note your level 1 Eldritch Invocation (for example Pact of the Tome).');
+    }
     // sorts de départ
     const sc = SPELLCASTING[c.id];
     if (sc) {
@@ -365,7 +384,10 @@ export function validateCreation(choices = {}, opts = {}) {
         if (r && (r.lvl !== lvl || !r.cls.includes(L))) E(errors, 'magic-initiate-spell', `${r.fr || r.n} n’est pas un sort de niveau ${lvl} de la liste ${L}.`, `${r.n} isn't a level ${lvl} ${L} spell.`, { where });
       }
     }
-    if (fid === 'skilled' && (fc.skills || []).length !== 3) E(errors, 'skilled-choices', 'Doué : choisis trois compétences ou outils.', 'Skilled: choose three skills or tools.', { where });
+    if (fid === 'skilled') {
+      const picks = (fc.skills || []).map(slug);
+      if (picks.length !== 3 || new Set(picks).size !== 3 || !picks.every((x) => SKILLS.includes(x) || TOOLS[x])) E(errors, 'skilled-choices', 'Doué : choisis trois compétences ou outils.', 'Skilled: choose three skills or tools.', { where });
+    }
   }
   const langs = (ch.languages || []).map(slug);
   if (langs.length !== 2) E(warnings, 'languages', 'Langues : le Commun et deux langues standard au choix.', 'Languages: Common plus two standard languages of your choice.');
@@ -373,7 +395,6 @@ export function validateCreation(choices = {}, opts = {}) {
 }
 
 // ------------------------------------------------------------ construction de la fiche
-const toolEntry = (id) => { const t = TOOLS[id]; return t ? { id, name: t.fr, nameEn: t.en, ability: t.ab, prof: 1 } : null; };
 function addItems(inv, list, eq, bgTool) {
   const put = (id, qty, noteEn, noteFr) => {
     const it = ITEMS[id];
@@ -431,6 +452,9 @@ export function buildCharacter(choices = {}, opts = {}) {
     if (vf === 'skilled') for (const k of ch.versatile?.skills || []) prof(k);
   }
   if (bg?.feat === 'skilled') for (const k of ch.feat?.skills || []) prof(k);
+  // Expertise du roublard (p. 61) : maîtrise doublée dans deux compétences maîtrisées
+  const l1 = level1Choices(c.id);
+  if (l1.expertise) for (const k of (ch.expertise || []).map(slug)) if (SKILLS.includes(k) && skills[sheetSkillId(k)]) skills[sheetSkillId(k)] = 2;
   if (c.id === 'fighter' && FEATS[slug(ch.fightingStyle)]?.cat === 'fighting-style') feats.push(slug(ch.fightingStyle));
   // outils et langues
   const tools = [];
@@ -438,8 +462,14 @@ export function buildCharacter(choices = {}, opts = {}) {
   if (bg) addTool(bg.tool === 'gaming-set' ? ch.backgroundTool : bg.tool);
   (st.tools?.fixed || []).forEach(addTool);
   (ch.tools || []).map(slug).forEach(addTool);
-  const langName = (id) => { const l = [...LANGUAGES.standard, ...LANGUAGES.rare].find((x) => x.id === slug(id)); return l ? l.en : String(id); };
-  const languages = [...new Set(['Common', ...(ch.languages || []).map(langName), ...(st.languages || []).map(langName)])];
+  // Doué (p. 87) : « any combination of three skills or tools » (N27)
+  for (const fc of [vf === 'skilled' ? ch.versatile : null, bg?.feat === 'skilled' ? ch.feat : null]) for (const k of fc?.skills || []) if (TOOLS[slug(k)]) addTool(slug(k));
+  const langName = (id) => { const l = ALL_LANGS().find((x) => x.id === slug(id)); return l ? l.en : String(id); };
+  const languages = [...new Set(['Common', ...(ch.languages || []).map(langName), ...(st.languages || []).map(langName), ...(l1.classLanguages ? (ch.classLanguages || []).map(langName) : [])])];
+  // Weapon Mastery (N3) : types d'armes choisis → propriété (sheet.masteries, comme { Shortsword: 'Vex' })
+  const masteries = {};
+  if (l1.weaponMastery) for (const id of (ch.masteries || []).slice(0, l1.weaponMastery.n)) { const w = srdWeapon(slug(id)); if (w?.mastery) masteries[w.en] = cap(w.mastery); }
+  const invocations = l1.invocations ? (ch.invocations || []).map((x) => String(x || '').trim().slice(0, 120)).filter(Boolean).slice(0, l1.invocations) : [];
   // équipement : classe + historique, armure et bouclier portés, attaques
   const inventory = [];
   const classEq = st.equipment[eq.class || 'A'] || st.equipment.A;
@@ -502,6 +532,7 @@ export function buildCharacter(choices = {}, opts = {}) {
   }, { lang: opts.lang });
   for (const rid of pbResources) if (sheet.resources[rid]) sheet.resources[rid].max = derive(sheet).pb;
   sheet.spells = spells;
+  if (Object.keys(masteries).length) sheet.masteries = masteries;
   sheet.build = {
     origin: { ...origin, background: bg?.id || null, backgroundBonus: { ...(ch.backgroundBonus || {}) }, method: ch.abilities?.method || 'standard', base: { ...(ch.abilities?.base || {}) },
       equipment: { class: eq.class || 'A', background: eq.background || 'A' } },
@@ -509,7 +540,8 @@ export function buildCharacter(choices = {}, opts = {}) {
     feats: buildFeats, ...(pbResources.length ? { pbResources } : {}),
     proficiencies: { weapons: [...new Set([...st.weapons, ...(ORDER_PROFS[ch.options?.['divine-order']]?.weapons || []), ...(ORDER_PROFS[ch.options?.['primal-order']]?.weapons || [])])],
       armor: [...new Set([...st.armor, ...(ORDER_PROFS[ch.options?.['divine-order']]?.armor || []), ...(ORDER_PROFS[ch.options?.['primal-order']]?.armor || [])])] },
-    levels: [{ level: 1, classId: c.id, classLevel: 1, hp: sheet.hp.max, created: true, at: opts.now || new Date().toISOString() }],
+    ...(invocations.length ? { invocations } : {}),
+    levels: [{ level: 1, classId: c.id, classLevel: 1, hp: sheet.hp.max, created: true, ...(invocations.length ? { note: invocations.join(' ; ') } : {}), at: opts.now || new Date().toISOString() }],
   };
   return { sheet, warnings: v.warnings };
 }

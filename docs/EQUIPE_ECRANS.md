@@ -30,7 +30,7 @@ Cinq équipes construisent les écrans **en parallèle** dans le même dépôt (
 7. **Performance** : pas de dépendance externe, pas de requête en boucle, listes paginées (`limit`, `cursor`), images en `loading="lazy"`.
 8. **Le MJ garde la main** : rien ne divulgâche (créatures sans statistiques pour les joueurs, révélations au rythme du MJ).
 9. **Préférences de Julien** : ne jamais proposer de répliques de jeu de rôle sauf si l'utilisateur l'a activé (`user.prefs.aiRpLines`) ; **jamais d'envoi Slack sans une confirmation explicite** montrant le texte exact ; ne jamais modifier une statistique de fiche sans le dire (toast ou ligne d'historique).
-10. **Pas de marque Dungeons & Dragons** (logo, esperluette-dragon, illustrations officielles). Contenu de règles : SRD 5.2.1 seulement, avec l'attribution CC-BY-4.0 là où il est affiché.
+10. **Pas de marque de l'éditeur** (nom de la gamme, logo, illustrations officielles). Contenu de règles : SRD 5.2.1 seulement, avec l'attribution CC-BY-4.0 officielle (texte anglais exact) là où il est affiché.
 
 ## Références
 - Contrat d'équipe : `docs/ARCHITECTURE.md`. API complète et conventions de `data` par type d'entrée : `docs/API.md`.

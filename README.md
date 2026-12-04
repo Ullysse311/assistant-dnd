@@ -5,7 +5,7 @@ Plateforme de groupe pour une campagne de jeu de rôle (règles de 2024, format 
 - **Privé par défaut**, partage explicite (privé, au MJ, au groupe, à des joueurs choisis).
 - Deux versions natives : française (termes de jeu en anglais, traduits entre parenthèses, comme à une table anglophone) et anglaise ; 18 thèmes ; écrans composés de modules.
 - Fonctionne sur téléphone (installable, saisies gardées hors ligne).
-- Contenu de règles : SRD 5.2.1 (CC-BY-4.0). Aucune marque Dungeons & Dragons.
+- Contenu de règles : SRD 5.2.1 (CC-BY-4.0), avec son attribution officielle. Aucune marque, aucun logo ni illustration de l'éditeur.
 
 ## Démarrer en local
 
@@ -36,4 +36,4 @@ python3 test/e2e/run.py --real   # scénarios de navigateur (Playwright), y comp
 
 ## Licence et attributions
 
-Code privé (usage du groupe). Ce produit inclut du contenu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible sur https://www.dndbeyond.com/srd, sous licence Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode).
+Code privé (usage du groupe). Attribution du contenu de règles (texte officiel, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

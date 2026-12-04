@@ -565,7 +565,7 @@ const fr = {
   'outils.help.guideOpen': 'Afficher le guide',
   'outils.help.about': 'Version et crédits',
   'outils.help.credits': 'Grimoire de la Guilde, hébergé par la table. Polices sous licence libre (SIL Open Font License). Icônes et emblèmes dessinés pour le Grimoire.',
-  'outils.help.noBrand': 'Projet de fans, sans lien avec Wizards of the Coast. Seul le SRD 5.2.1 est utilisé, sous licence CC-BY-4.0.',
+  'outils.help.noBrand': 'Projet de fans indépendant. Contenu de règles : le SRD 5.2.1 seulement, sous licence CC-BY-4.0 (attribution officielle ci-dessous).',
 
   // accueil
   'outils.wel.title': 'Bienvenue dans « {campaign} »',
@@ -1172,7 +1172,7 @@ const en = {
   'outils.help.guideOpen': 'Show the guide',
   'outils.help.about': 'Version and credits',
   'outils.help.credits': 'Hosted by the table. Fonts under a free license (SIL Open Font License). Icons and emblems drawn for the Grimoire.',
-  'outils.help.noBrand': 'Fan project, not affiliated with Wizards of the Coast. Only the SRD 5.2.1 is used, under the CC-BY-4.0 license.',
+  'outils.help.noBrand': 'Independent fan project. Rules content: the SRD 5.2.1 only, under the CC-BY-4.0 license (official attribution below).',
 
   'outils.wel.title': 'Welcome to “{campaign}”',
   'outils.wel.intro': 'Two minutes to set up your table, {name}. You can change everything later in the settings.',

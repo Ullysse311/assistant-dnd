@@ -48,7 +48,7 @@ function seed() {
     E('e_quest00003', remy, 'quest', 'Le métal de Vermeillon', 'Rumeur entendue à Nashkel : 2 000 po pour le métal.', 'group', { status: 'open', summary: 'Rumeur : 2 000 po à Nashkel', tags: ['indice'] }, 300),
     E('e_quest00004', noah, 'quest', 'La cave inondée', 'Résolue à la session 1.', 'group', { status: 'done', summary: 'Résolue · session 1' }, 60 * 24 * 20),
     E('e_quest00005', julien, 'quest', 'Une botte gauche en peau de basilic', 'Objectif personnel de Tobin.', 'private', { status: 'personal', summary: 'Objectif personnel' }, 60 * 24 * 6),
-    E('e_npc0000001', remy, 'npc', 'Lionel Windwalker', 'Moine, chef de la Storm Fist Heroes Guild, basée à Beregost. Distribue les contrats.', 'group', { attitude: 'amical', tags: ['guilde'], place: 'Beregost' }, 900),
+    E('e_npc0000001', remy, 'npc', 'Lionel Windwalker', 'Moine, chef de la Storm Fist Heroes Guild, basée à Port-Brume. Distribue les contrats.', 'group', { attitude: 'amical', tags: ['guilde'], place: 'Port-Brume' }, 900),
     E('e_rumor00001', remy, 'rumor', 'Bluegon serait un dragon bleu', 'Écailleux, bleu, riche… on se comprend.', 'group', { status: 'open' }, 700),
     E('e_note000001', julien, 'note', 'Bluegon', 'Bluegon, « écailleux et bleu », paierait 2 000 po le métal de Vermeillon.', 'group', {}, 240),
     E('e_note000002', julien, 'note', 'Ma part', '4 lingots de platine à 200 po : ma part, avant la dîme de la HAAG ?', 'private', {}, 120),

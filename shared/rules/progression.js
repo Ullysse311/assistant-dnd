@@ -10,8 +10,11 @@
    Module pur ; n'importe pas character.js (les fonctions du moteur arrivent par l'argument `api` des actions). */
 import { fail, norm, clamp, mod as abilityMod } from './util.js';
 import { CLASSES, getClass, getSpecies, profBonus, fixedHp, classStats, characterResources, casterType, spellAbility } from './classes.js';
-import { SPELLCASTING, SPELL_ACTIONS, spellStatus, cantripsMax, preparedMax, maxSpellLevel, normSpells, spellChangeHints } from './spells.js';
+import { SPELLCASTING, SPELL_ACTIONS, FEATURE_SPELLS, spellStatus, cantripsMax, preparedMax, maxSpellLevel, normSpells, spellChangeHints, spellEntry } from './spells.js';
 import { speciesSpells } from './species.js';
+import { TOOLS, toolEntry, toolsOf } from './tools.js';
+import { WEAPONS, training, weaponProficient, srdWeapon } from './items.js';
+import { DAMAGE_TYPES } from '../i18n-terms.js';
 
 // ------------------------------------------------------------ noms français des aptitudes (VF 2024, AideDD)
 /** Nom anglais du SRD → nom français (VF 2024). Les sous-classes sont dans classes.js. */
@@ -273,6 +276,14 @@ export function checkFeat(sheet, featId, choice = {}) {
   if (f.feature === 'spellcasting' && !hasSpellcasting(sheet)) E('feat-feature', `${featLabel(f, 'fr')} : il faut l’aptitude Sorts.`, `${f.en}: requires the Spellcasting feature.`);
   const owned = (sheet.feats || []).map(slug);
   if (owned.includes(id) && !f.repeatable) E('feat-owned', `${featLabel(f, 'fr')} est déjà sur la fiche (non cumulable).`, `${f.en} is already on this sheet (not repeatable).`);
+  if (f.repeatable === 'list') {
+    // Initié à la magie (p. 87) : « you must choose a different spell list each time »
+    const taken = featLists(sheet, id);
+    const list = slug(choice.list || '');
+    if (list && !f.lists.includes(list)) E('feat-list', `${featLabel(f, 'fr')} : liste de clerc, de druide ou de magicien.`, `${f.en}: Cleric, Druid or Wizard list.`);
+    else if (list && taken.includes(list)) E('feat-list-taken', `${featLabel(f, 'fr')} : la liste ${list} est déjà prise, choisis-en une autre.`, `${f.en}: you already chose the ${list} list; choose a different one.`);
+    else if (!list && owned.includes(id) && f.lists.every((x) => taken.includes(x))) E('feat-owned', `${featLabel(f, 'fr')} : les trois listes sont déjà prises.`, `${f.en}: all three lists are already taken.`);
+  }
   const asi = {};
   if (f.asi) {
     const want = Object.entries(choice.asi || {}).map(([k, v]) => [k, Math.trunc(Number(v) || 0)]).filter(([, v]) => v);
@@ -289,6 +300,11 @@ export function checkFeat(sheet, featId, choice = {}) {
       `${f.en}: assign ${f.asi.n} point${f.asi.n > 1 ? 's' : ''} (${f.asi.split ? '+2 to one ability, or +1 to two' : '+1'}).`);
   }
   return { ok: !errors.length, errors, asi };
+}
+/** Listes déjà choisies pour un don à liste (Initié à la magie) : sheet.build.feats[id] et, à défaut, l'historique d'origine. */
+function featLists(sheet, id) {
+  const lines = Array.isArray(sheet?.build?.feats?.[id]) ? sheet.build.feats[id] : [];
+  return lines.map((x) => slug(x?.list || '')).filter(Boolean);
 }
 /** Dons que la fiche peut prendre maintenant (catégorie facultative). */
 export function availableFeats(sheet, cat) {
@@ -316,10 +332,55 @@ const LEVEL_CHOICES = {
   ranger: [[2, 'expertise', 1], [2, 'language', 2], [2, 'fighting-style', 1, 'druidic-warrior'], [9, 'expertise', 2]],
   rogue: [[1, 'expertise', 2], [1, 'language', 1], [6, 'expertise', 2]],
   sorcerer: [[2, 'metamagic', 2], [10, 'metamagic', 2], [17, 'metamagic', 2]],
-  warlock: [[11, 'arcanum', 6], [13, 'arcanum', 7], [15, 'arcanum', 8], [17, 'arcanum', 9]],
-  wizard: [[2, 'expertise', 1, 'scholar']],
+  // Arcanum mystique (p. 72) : un sort d'occultiste de niveau 6, 7, 8, 9 (FEATURE_SPELLS de spells.js)
+  warlock: [[11, 'feature-spells', 1, 'mystic-arcanum'], [13, 'feature-spells', 1, 'mystic-arcanum'], [15, 'feature-spells', 1, 'mystic-arcanum'], [17, 'feature-spells', 1, 'mystic-arcanum']],
+  // Maîtrise des sorts (18) et Sorts de prédilection (20), p. 79
+  wizard: [[2, 'expertise', 1, 'scholar'], [18, 'feature-spells', 2, 'spell-mastery'], [20, 'feature-spells', 2, 'signature-spells']],
 };
-const SUBCLASS_CHOICES = { 'college-of-lore': [[3, 'skill', 3, 'any'], [6, 'spells', 2, 'magical-discoveries']], champion: [[7, 'fighting-style', 1]], 'evoker': [[3, 'spellbook', 2, 'evocation-savant']] };
+/** Choix des sous-classes du SRD : [niveau, type, nombre?, détail?]. */
+const SUBCLASS_CHOICES = {
+  'college-of-lore': [[3, 'skill', 3, 'any'], [6, 'feature-spells', 2, 'magical-discoveries']], // Maîtrises supplémentaires, Découvertes magiques (p. 35)
+  champion: [[7, 'fighting-style', 1]], // Style de combat supplémentaire (p. 49)
+  evoker: [[3, 'feature-spells', 2, 'evocation-savant']], // Évocateur érudit (p. 82) ; un de plus à chaque nouveau niveau d'emplacement (levelUpOptions)
+  hunter: [[3, 'option', 1, 'hunters-prey'], [7, 'option', 1, 'defensive-tactics']], // Proie du chasseur, Tactiques défensives (p. 61)
+  'draconic-sorcery': [[6, 'option', 1, 'elemental-affinity']], // Affinité élémentaire (p. 70) : type et résistance
+  'fiend-patron': [[10, 'option', 1, 'fiendish-resilience']], // Résistance fiélonne (p. 76) : choisie à chaque repos court ou long
+};
+/** Choix facultatifs à la montée de niveau (le SRD les fait choisir à un autre moment : ici, une première proposition). */
+const OPTIONAL_CHOICES = new Set(['fiendish-resilience']);
+/** Options qui donnent une résistance (bonus sourcé resist.<type>, voir bonuses.js). */
+export const RESIST_OPTIONS = Object.freeze({
+  'elemental-affinity': { en: 'Elemental Affinity', fr: 'Affinité élémentaire', page: 70 },
+  'fiendish-resilience': { en: 'Fiendish Resilience', fr: 'Résistance fiélonne', page: 76 },
+});
+/** Premier niveau d'une classe prise en multiclassage (« As a Multiclass Character ») : choix [type, nombre, détail] et outils donnés. */
+const MULTICLASS_CHOICES = { bard: [['skill', 1, 'any'], ['tool', 1, 'instrument']], ranger: [['skill', 1, 'class-list']], rogue: [['skill', 1, 'class-list']] };
+const MULTICLASS_TOOLS = { rogue: ['thieves-tools'] };
+/** Bottes d'arme sans colonne dans la table de classe (paladin p. 54, rôdeur p. 58, roublard p. 62) : deux types d'armes. */
+const FIXED_MASTERY = { paladin: 2, ranger: 2, rogue: 2 };
+/** Nombre de types d'armes de Weapon Mastery d'une classe à un niveau (0 si la classe n'a pas l'aptitude). */
+export function weaponMasteryCount(classId, level) {
+  const c = getClass(classId);
+  const l = Math.trunc(Number(level) || 0);
+  if (!c || l < 1) return 0;
+  return classStats(c.id, l).weaponMastery || FIXED_MASTERY[c.id] || 0;
+}
+const cap = (x) => String(x || '').replace(/^./, (m) => m.toUpperCase());
+/**
+ * Armes permises pour Weapon Mastery d'une classe : barbare, armes de corps à corps courantes ou de guerre (p. 29) ;
+ * guerrier, armes courantes ou de guerre (p. 48) ; paladin, rôdeur, roublard, armes maîtrisées (p. 54, 58, 62).
+ * Renvoie [{ id, en, fr, mastery, owned }] (owned : déjà choisie sur la fiche).
+ */
+export function weaponMasteryOptions(sheet, classId) {
+  const s = sheet || {};
+  const c = getClass(classId);
+  if (!c) return [];
+  const after = (s.classes || []).some((e) => e.id === c.id) ? s : { ...s, classes: [...(s.classes || []), { id: c.id, level: 1 }] };
+  const tr = training(after);
+  const chosen = Object.keys(s.masteries || {}).map((k) => norm(k));
+  return Object.entries(WEAPONS).filter(([, w]) => (c.id === 'barbarian' ? w.kind === 'melee' : c.id === 'fighter' ? true : weaponProficient(after, { category: w.cat, propIds: w.props }, tr) !== false))
+    .map(([id, w]) => ({ id, en: w.en, fr: w.fr, mastery: w.mastery, owned: chosen.includes(norm(w.en)) }));
+}
 /** Options de classe du SRD (clé de sheet.build.options). */
 export const CLASS_OPTIONS = Object.freeze({
   'divine-order': [{ id: 'protector', en: 'Protector', fr: 'Protecteur' }, { id: 'thaumaturge', en: 'Thaumaturge', fr: 'Thaumaturge' }],
@@ -327,6 +388,12 @@ export const CLASS_OPTIONS = Object.freeze({
   'fighting-style': [{ id: 'feat', en: 'Fighting Style feat', fr: 'Don de style de combat' }, { id: 'blessed-warrior', en: 'Blessed Warrior', fr: 'Guerrier béni', classId: 'paladin' },
     { id: 'druidic-warrior', en: 'Druidic Warrior', fr: 'Guerrier druidique', classId: 'ranger' }],
   land: [{ id: 'arid', en: 'Arid Land', fr: 'Terre aride' }, { id: 'polar', en: 'Polar Land', fr: 'Terre polaire' }, { id: 'temperate', en: 'Temperate Land', fr: 'Terre tempérée' }, { id: 'tropical', en: 'Tropical Land', fr: 'Terre tropicale' }],
+  // Chasseur (p. 61) : on peut changer d'option à chaque repos court ou long
+  'hunters-prey': [{ id: 'colossus-slayer', en: 'Colossus Slayer', fr: 'Goût du sang' }, { id: 'horde-breaker', en: 'Horde Breaker', fr: 'Briseur de hordes' }],
+  'defensive-tactics': [{ id: 'escape-the-horde', en: 'Escape the Horde', fr: 'Cauchemar de la horde' }, { id: 'multiattack-defense', en: 'Multiattack Defense', fr: 'Défense contre les attaques multiples' }],
+  // Sorcellerie draconique 6 (p. 70) : acide, froid, feu, foudre ou poison ; Fiélon 10 (p. 76) : tout type sauf force
+  'elemental-affinity': DAMAGE_TYPES.filter((d) => ['acid', 'cold', 'fire', 'lightning', 'poison'].includes(d.id)).map((d) => ({ id: d.id, en: d.en, fr: d.fr })),
+  'fiendish-resilience': DAMAGE_TYPES.filter((d) => d.id !== 'force').map((d) => ({ id: d.id, en: d.en, fr: d.fr })),
 });
 
 /** PV gagnés avec la valeur fixe au prochain niveau (Ténacité naine et Résistance draconique comprises). */
@@ -348,7 +415,7 @@ export function fixedHpGain(sheet, classId) {
  * Types de choix : 'subclass', 'feat' (amélioration de caractéristique ou don), 'epic-boon', 'skill', 'expertise', 'language',
  * 'fighting-style', 'option', 'metamagic', 'invocations', 'arcanum', 'cantrips', 'spells', 'spellbook', 'weapon-mastery'.
  */
-export function levelUpOptions(sheet, classId) {
+export function levelUpOptions(sheet, classId, o = {}) {
   const s = sheet || {};
   const c = getClass(classId || s.classes?.[0]?.id);
   if (!c) return null;
@@ -356,22 +423,40 @@ export function levelUpOptions(sheet, classId) {
   const cl = (e?.level || 0) + 1;
   const lvl = levelOf(s) + ((s.classes || []).length ? 1 : 0);
   const multiclass = !e && (s.classes || []).length > 0;
-  const ok = (k) => (k.id === 'fighter' ? k.primary.some((ab) => (Number(s.abilities?.[ab]) || 10) >= 13) : k.primary.every((ab) => (Number(s.abilities?.[ab]) || 10) >= 13));
-  const missing = multiclass ? [...new Set([...(s.classes || []).map((x) => getClass(x.id)).filter(Boolean), c].filter((k) => !ok(k)).flatMap((k) => k.primary))] : [];
-  const sub = e?.subclass || '';
+  // prérequis du multiclassage (p. 24-25) : 13 dans la caractéristique principale de la classe actuelle et de la nouvelle ;
+  // on ne liste que les caractéristiques sous 13 (guerrier : Force OU Dextérité)
+  const below = (ab) => (Number(s.abilities?.[ab]) || 10) < 13;
+  const groups = multiclass ? [...new Map([...(s.classes || []).map((x) => getClass(x.id)).filter(Boolean), c].map((k) => [k.id, k])).values()]
+    .map((k) => (k.id === 'fighter' ? { classId: k.id, any: true, abilities: k.primary.every(below) ? [...k.primary] : [] } : { classId: k.id, any: false, abilities: k.primary.filter(below) }))
+    .filter((g) => g.abilities.length) : [];
+  const missing = [...new Set(groups.flatMap((g) => g.abilities))];
+  // sous-classe : celle de la fiche, ou celle choisie dans la même montée de niveau (o.subclass, N4)
+  const subFree = cl >= 3 && !e?.subclass && o.subclass ? (Object.keys(c.subclasses).find((id) => id === slug(o.subclass) || norm(c.subclasses[id].en) === norm(o.subclass) || norm(c.subclasses[id].fr) === norm(o.subclass)) || '') : '';
+  const sub = e?.subclass || subFree;
   const choices = [];
-  if (cl === 3 && !sub) choices.push({ kind: 'subclass', options: Object.entries(c.subclasses).map(([id, x]) => ({ id, en: x.en, fr: x.fr })), free: true });
+  if (cl === 3 && !e?.subclass) choices.push({ kind: 'subclass', options: Object.entries(c.subclasses).map(([id, x]) => ({ id, en: x.en, fr: x.fr })), free: true });
   if (c.asi.includes(cl)) choices.push({ kind: 'feat', default: 'ability-score-improvement' });
   if (cl === 19) choices.push({ kind: 'epic-boon' });
-  for (const [l, kind, n, detail] of [...(LEVEL_CHOICES[c.id] || []), ...(SUBCLASS_CHOICES[sub] || [])]) {
-    if (l !== cl) continue;
+  const maxAfter = maxSpellLevel(c.id, cl, sub), maxBefore = cl > 1 ? maxSpellLevel(c.id, cl - 1, sub) : 0;
+  const rows = [...(LEVEL_CHOICES[c.id] || []), ...(SUBCLASS_CHOICES[sub] || [])].filter(([l]) => l === cl).map((r) => [...r]);
+  // Évocateur érudit : un sort d'évocation de plus à chaque nouveau niveau d'emplacement de magicien (p. 82)
+  if (sub === 'evoker' && cl > 3 && maxAfter > maxBefore) rows.push([cl, 'feature-spells', 1, 'evocation-savant']);
+  for (const [, kind, n, detail] of rows) {
     const ch = { kind, n, ...(detail ? { detail } : {}) };
     if (kind === 'option' || (kind === 'fighting-style' && detail)) ch.options = (CLASS_OPTIONS[detail === 'blessed-warrior' || detail === 'druidic-warrior' ? 'fighting-style' : detail] || [])
-      .filter((o) => !o.classId || o.classId === c.id);
+      .filter((x) => !x.classId || x.classId === c.id);
+    if (kind === 'option' && OPTIONAL_CHOICES.has(detail)) ch.optional = true;
+    if (kind === 'feature-spells') Object.assign(ch, featureSpellChoice(detail, cl, maxAfter));
     choices.push(ch);
   }
+  if (multiclass) {
+    for (const [kind, n, detail] of MULTICLASS_CHOICES[c.id] || []) {
+      choices.push({ kind, n, detail, multiclass: true, ...(kind === 'tool' ? { options: toolsOf(detail).map((id) => ({ id, en: TOOLS[id].en, fr: TOOLS[id].fr })) } : {}) });
+    }
+  }
+  const wmBefore = weaponMasteryCount(c.id, cl - 1), wmAfter = weaponMasteryCount(c.id, cl);
+  if (wmAfter > wmBefore) choices.push({ kind: 'weapon-mastery', n: wmAfter - wmBefore, options: weaponMasteryOptions(s, c.id) });
   const before = classStats(c.id, cl - 1), after = classStats(c.id, cl);
-  if ((after.weaponMastery || 0) > (before.weaponMastery || 0)) choices.push({ kind: 'weapon-mastery', n: after.weaponMastery - (before.weaponMastery || 0) });
   if ((after.invocations || 0) > (before.invocations || 0)) choices.push({ kind: 'invocations', n: after.invocations - (before.invocations || 0) });
   const sc = SPELLCASTING[c.id];
   const opt = (s.build && s.build.options) || {};
@@ -388,10 +473,19 @@ export function levelUpOptions(sheet, classId) {
   const sp = getSpecies(s.species);
   const speciesNew = sp ? speciesSpells(sp.id, s.build?.origin || {}, lvl).filter((x) => x.from === lvl && x.from > 1) : [];
   return {
-    classId: c.id, en: c.en, fr: c.fr, classLevel: cl, level: lvl, multiclass, prereq: { ok: !missing.length, missing },
+    classId: c.id, en: c.en, fr: c.fr, classLevel: cl, level: lvl, multiclass, prereq: { ok: !missing.length, missing, groups }, subclass: sub || null,
     hp: { die: c.hd, fixed: fixedHpGain(s, c.id), min: 1 }, features: featuresAt(c.id, cl, sub), choices, spells, speciesSpells: speciesNew,
-    ...(multiclass ? { proficiencies: MULTICLASS_PROFS[c.id] } : {}),
+    ...(multiclass ? { proficiencies: MULTICLASS_PROFS[c.id], ...(MULTICLASS_TOOLS[c.id] ? { tools: MULTICLASS_TOOLS[c.id].map((id) => ({ id, en: TOOLS[id].en, fr: TOOLS[id].fr })) } : {}) } : {}),
   };
+}
+/** Détail d'un choix « feature-spells » (FEATURE_SPELLS de spells.js) au niveau de classe `cl` : listes, niveaux de sort permis… */
+function featureSpellChoice(fid, cl, maxLevel) {
+  const def = FEATURE_SPELLS[fid];
+  if (!def) return {};
+  const levels = def.arcanum ? Object.entries(def.arcanum).filter(([, from]) => from === cl).map(([l]) => Number(l))
+    : def.levels ? [...def.levels] : fid === 'evocation-savant' && cl === 3 ? [1, 2]
+      : [...(def.classId === 'bard' ? [0] : []), ...Array.from({ length: maxLevel }, (_, i) => i + 1)];
+  return { feature: fid, classId: def.classId, en: def.en, fr: def.fr, lists: [...def.lists], levels, ...(def.school ? { school: def.school } : {}), ...(def.ct ? { ct: def.ct } : {}), ...(def.inBook ? { inBook: true } : {}), page: def.page };
 }
 /** Maîtrises gagnées en multiclassage (SRD 5.2.1, « Becoming a … » → As a Multiclass Character) : texte EN/FR. */
 export const MULTICLASS_PROFS = Object.freeze({
@@ -452,7 +546,9 @@ export function recap(before, after, features = []) {
       add(`class.${cid}.${k}`, n[0], n[1], before.classStats?.[cid]?.[k], v);
     }
   }
-  const atk = (d) => Object.fromEntries((d.attacks || []).map((x, i) => [x.id || i, `${x.hit}|${x.dmg}`]));
+  // J-06 : « +6 · 1d6+4 » (bonus d'attaque signé, dégâts), lisible tel quel dans le récapitulatif
+  const sg = (n) => (Number(n) >= 0 ? '+' : '−') + Math.abs(Number(n) || 0);
+  const atk = (d) => Object.fromEntries((d.attacks || []).map((x, i) => [x.id || i, `${sg(x.hit)} · ${x.dmg}`]));
   const aB = atk(before), aA = atk(after);
   for (const [k, v] of Object.entries(aA)) {
     const x = (after.attacks || []).find((y, i) => (y.id || i) === k || String(y.id || i) === String(k));
@@ -504,9 +600,43 @@ function applyFeat(s, featId, choice, ctx, api) {
   const b = ensureBuild(s);
   const extra = { ...(Object.keys(r.asi).length ? { asi: r.asi } : {}), ...(choice.list ? { list: slug(choice.list) } : {}), ...(choice.ability ? { ability: choice.ability } : {}) };
   if (Object.keys(extra).length) (b.feats[id] = Array.isArray(b.feats[id]) ? b.feats[id] : []).push(extra);
-  if (f.skills && Array.isArray(choice.skills)) for (const q of choice.skills.slice(0, f.skills)) { const k = skillId(q); if (k) s.skills[k] = Math.max(1, s.skills[k] || 0); }
+  // Doué (p. 87) : « any combination of three skills or tools »
+  if (f.skills && Array.isArray(choice.skills)) {
+    for (const q of choice.skills.slice(0, f.skills)) {
+      const k = skillId(q);
+      if (k) { s.skills[k] = Math.max(1, s.skills[k] || 0); continue; }
+      const te = toolEntry(slug(q));
+      if (!te) fail(t(`Doué : compétence ou outil inconnu (${q}).`, `Skilled: unknown skill or tool (${q}).`), 'unknown-skill');
+      if (!s.tools.some((x) => (x.id || slug(x.nameEn || x.name)) === te.id)) s.tools.push(te);
+    }
+  }
+  // Initié à la magie (p. 87) : deux sorts mineurs et un sort de niveau 1 de la liste choisie, toujours préparés ;
+  // le sort de niveau 1 se lance une fois sans emplacement par repos long (ressource magic-initiate-<sort>)
+  if (id === 'magic-initiate' && choice.spells) msgs.push(...magicInitiateSpells(s, choice, ctx));
   const asiTxt = Object.entries(r.asi).map(([ab, n]) => `${t(AB_FR[ab], AB_EN[ab])} +${n}`).join(', ');
   return { label: `${featLabel(f, lang)}${asiTxt ? ` (${asiTxt})` : ''}`, msgs };
+}
+
+function magicInitiateSpells(s, choice, ctx) {
+  const { t } = ctx;
+  const L = { cleric: 'Cleric', druid: 'Druid', wizard: 'Wizard' }[slug(choice.list || '')];
+  if (!L) fail(t('Initié à la magie : choisis la liste (clerc, druide ou magicien).', 'Magic Initiate: choose the list (Cleric, Druid or Wizard).'), 'magic-initiate-list');
+  const ab = ['int', 'wis', 'cha'].includes(choice.ability) ? choice.ability : null;
+  if (!ab) fail(t('Initié à la magie : choisis Intelligence, Sagesse ou Charisme.', 'Magic Initiate: choose Intelligence, Wisdom or Charisma.'), 'magic-initiate-ability');
+  const sp = choice.spells || {};
+  const cans = (Array.isArray(sp.cantrips) ? sp.cantrips : []).filter((x) => x && typeof x === 'object');
+  const one = sp.spell && typeof sp.spell === 'object' ? sp.spell : null;
+  if (cans.length !== 2 || !one) fail(t('Initié à la magie : choisis 2 sorts mineurs et 1 sort de niveau 1 de la liste.', 'Magic Initiate: choose 2 cantrips and 1 level 1 spell from the list.'), 'magic-initiate-spells');
+  for (const [r, lvl] of [...cans.map((x) => [x, 0]), [one, 1]]) {
+    if (Number(r.lvl ?? r.level) !== lvl || !(r.cls || r.lists || []).includes(L)) fail(t(`${r.fr || r.n || r.id} n’est pas un sort de niveau ${lvl} de la liste ${L}.`, `${r.n || r.id} isn't a level ${lvl} ${L} spell.`), 'magic-initiate-spell');
+  }
+  s.spells = normSpells(s.spells);
+  const add = (e) => { if (e && !s.spells.some((x) => x.id === e.id && !x.classId)) s.spells.push(e); };
+  for (const r of cans) add(spellEntry(r, { always: true, source: 'feat', ability: ab }));
+  const rid = `magic-initiate-${one.id}`;
+  if (!s.resources[rid]) s.resources[rid] = { max: 1, used: 0, recover: 'long', name: `Initié à la magie : ${one.fr || one.n}`, nameEn: `Magic Initiate: ${one.n}`, auto: false };
+  add(spellEntry(one, { always: true, source: 'feat', ability: ab, free: rid }));
+  return [];
 }
 
 function runFeatTake(s, a, ctx, api) {
@@ -514,7 +644,9 @@ function runFeatTake(s, a, ctx, api) {
   const id = slug(a.feat ?? a.id);
   if (!id) fail(t('Quel don ?', 'Which feat?'), 'feat-missing');
   const before = api.derive(s);
-  const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, force: !!a.force }, ctx, api);
+  const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, spells: a.spells, force: !!a.force }, ctx, api);
+  // don pris pour une amélioration de caractéristique reportée (« plus tard ») : compté par pendingFeats (vue)
+  if (a.slot) { const b = ensureBuild(s); (b.feats[id] = Array.isArray(b.feats[id]) ? b.feats[id] : []).push({ slot: true }); }
   api.sync(s);
   const after = api.derive(s);
   return { q: t(`Don : ${r.label}`, `Feat: ${r.label}`), d: '', msgs: r.msgs, data: { recap: recap(before, after) } };
@@ -523,13 +655,13 @@ function runFeatTake(s, a, ctx, api) {
 /**
  * Montée de niveau avec ses choix. a : { classId?, subclass?, hp?, roll?, hpMax? (comme levelUp),
  *   feat?: id (dont 'ability-score-improvement'), asi?: { car: points }, featList?, featAbility?, featSkills?,
- *   skills?: [ids] (nouvelles maîtrises), expertise?: [ids], languages?: [noms], options?: { clé: valeur },
+ *   skills?: [ids] (nouvelles maîtrises), expertise?: [ids], languages?: [noms], tools?: [ids], masteries?: [armes], options?: { clé: valeur },
  *   spells?: { add: [arguments de spellAdd], remove: [ids] }, note? }.
  * Renvoie data.recap ({ changes, features }) : le récapitulatif avant → après.
  */
 function runAdvance(s, a, ctx, api) {
   const { t, lang } = ctx;
-  const opts = levelUpOptions(s, a.classId);
+  const opts = levelUpOptions(s, a.classId, { subclass: a.subclass });
   if (!opts && s.classes.length) fail(t(`Classe inconnue : « ${a.classId} ».`, `Unknown class: "${a.classId}".`), 'unknown-class');
   const before = api.derive(s);
   // 1. niveau, PV, sous-classe (moteur existant)
@@ -542,7 +674,7 @@ function runAdvance(s, a, ctx, api) {
   for (const [k, v] of Object.entries(a.options || {})) if (str(v)) { b.options[slug(k)] = slug(v); done.options = { ...(done.options || {}), [slug(k)]: slug(v) }; }
   // 3. amélioration de caractéristique ou don
   if (a.feat) {
-    const fr = applyFeat(s, a.feat, { asi: a.asi, list: a.featList, ability: a.featAbility, skills: a.featSkills, force: !!a.force }, ctx, api);
+    const fr = applyFeat(s, a.feat, { asi: a.asi, list: a.featList, ability: a.featAbility, skills: a.featSkills, spells: a.featSpells, force: !!a.force }, ctx, api);
     msgs.push(...fr.msgs); parts.push(t(`Don : ${fr.label}`, `Feat: ${fr.label}`)); done.feat = slug(a.feat);
     if (a.asi) done.asi = a.asi;
   } else if (opts && opts.choices.some((c) => c.kind === 'feat' || c.kind === 'epic-boon')) {
@@ -561,6 +693,30 @@ function runAdvance(s, a, ctx, api) {
   if (sk.length) done.skills = sk;
   if (ex.length) done.expertise = ex;
   if (Array.isArray(a.languages) && a.languages.length) { s.languages = [...s.languages, ...a.languages.map(str).filter(Boolean)]; done.languages = a.languages.map(str).filter(Boolean); }
+  // outils : donnés par le multiclassage (Thieves' Tools du roublard) ou choisis (instrument du barde), N22
+  const tl = [];
+  for (const q of [...(opts?.multiclass ? (opts.tools || []).map((x) => x.id) : []), ...(Array.isArray(a.tools) ? a.tools : [])]) {
+    const te = toolEntry(slug(q));
+    if (!te) fail(t(`Outil inconnu : ${q}.`, `Unknown tool: ${q}.`), 'unknown-tool');
+    if (!s.tools.some((x) => (x.id || slug(x.nameEn || x.name)) === te.id)) { s.tools.push(te); tl.push(te.id); }
+  }
+  if (tl.length) done.tools = tl;
+  // bottes d'arme (Weapon Mastery) : type d'arme → propriété (sheet.masteries, lue par attacks.js), N3/N22
+  const wm = [];
+  for (const q of Array.isArray(a.masteries) ? a.masteries : []) {
+    const w = srdWeapon(q);
+    if (!w || !w.mastery) fail(t(`Arme inconnue pour les bottes d’arme : ${q}.`, `Unknown weapon for Weapon Mastery: ${q}.`), 'unknown-weapon');
+    s.masteries = { ...(s.masteries || {}), [w.en]: cap(w.mastery) };
+    wm.push(w.id);
+  }
+  if (wm.length) done.masteries = wm;
+  // options qui donnent une résistance (Affinité élémentaire, Résistance fiélonne) : bonus sourcé resist.<type>, N23
+  for (const [k, info] of Object.entries(RESIST_OPTIONS)) {
+    const v = b.options[k];
+    if (!a.options?.[k] || !v) continue;
+    if (!CLASS_OPTIONS[k].some((x) => x.id === v)) fail(t(`${info.fr} : type de dégâts non permis (${v}).`, `${info.en}: damage type not allowed (${v}).`), 'invalid-option');
+    s.bonuses = [...(s.bonuses || []).filter((x) => x.id !== k), { id: k, target: `resist.${v}`, value: 1, label: `${info.en} (${info.fr})`, source: 'other' }];
+  }
   // 5. sorts (remplacements puis ajouts, validés par le module des sorts)
   const add = SPELL_ACTIONS.find((x) => x.name === 'spellAdd'), rem = SPELL_ACTIONS.find((x) => x.name === 'spellRemove');
   for (const id of a.spells?.remove || []) { rem.run(s, { id, classId: opts?.classId }, ctx, api); (done.spellsRemoved = done.spellsRemoved || []).push(String(id)); }
@@ -595,8 +751,8 @@ function runAdvance(s, a, ctx, api) {
 /** Actions du module, ajoutées à apply() : { name, fr, en, args, run(sheet, args, ctx, api) }. */
 export const PROGRESSION_ACTIONS = Object.freeze([
   { name: 'advance', fr: 'Monter de niveau avec ses choix (don, compétences, sorts) et récapitulatif', en: 'Level up with choices (feat, skills, spells) and before/after summary',
-    args: 'classId?, subclass?, hp?, roll?, hpMax?, feat?, asi?, skills?, expertise?, languages?, options?, spells?: {add, remove}, note?', run: runAdvance },
-  { name: 'featTake', fr: 'Prendre un don du SRD (prérequis, augmentation de caractéristique)', en: 'Take an SRD feat (prerequisites, ability increase)', args: 'feat, asi?, list?, ability?, skills?, force?', run: runFeatTake },
+    args: 'classId?, subclass?, hp?, roll?, hpMax?, feat?, asi?, featList?, featAbility?, featSkills?, featSpells?, skills?, expertise?, languages?, tools?, masteries?, options?, spells?: {add, remove}, note?', run: runAdvance },
+  { name: 'featTake', fr: 'Prendre un don du SRD (prérequis, augmentation de caractéristique)', en: 'Take an SRD feat (prerequisites, ability increase)', args: 'feat, asi?, list?, ability?, skills?, spells?, slot?, force?', run: runFeatTake },
 ].map(Object.freeze));
 
 /** Classes du SRD (raccourci pour l'interface). */

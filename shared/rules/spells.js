@@ -14,10 +14,13 @@
        source?    : 'class' | 'subclass' | 'species' | 'feat' | 'item' | 'other' ;
        ability?   : caractéristique d'incantation propre (sorts d'espèce ou de don) ;
        free?      : identifiant de la ressource qui permet un lancement sans emplacement (sheet.resources) ;
+       feature?   : aptitude qui a donné ce sort hors des règles ordinaires (FEATURE_SPELLS : Découvertes magiques,
+                    Arcanum mystique, Maîtrise des sorts, Sorts de prédilection, Évocateur érudit) ;
        note? }
    Une ancienne liste libre (chaînes ou { name, level }) reste lisible : normSpells() la convertit. */
 import { fail, norm, clamp, mod as abilityMod } from './util.js';
 import { getClass, casterType, spellAbility, profBonus, FULL_CASTER_SLOTS, PACT_SLOTS } from './classes.js';
+import { incapacitated, hasEffect } from './effects.js';
 
 // ------------------------------------------------------------ tables de classe (SRD 5.2.1, tables « … Features »)
 const T = (s) => Object.freeze(s.split(' ').map(Number)); // niveaux 1 à 20
@@ -91,6 +94,24 @@ export const BONUS_CANTRIPS = Object.freeze({
   'fighting-style:druidic-warrior': { classId: 'ranger', n: 2, list: 'Druid' },
 });
 const MAGICAL_SECRETS_LISTS = ['Bard', 'Cleric', 'Druid', 'Wizard'];
+/**
+ * Sorts choisis grâce à une aptitude, hors des règles ordinaires de la classe (SRD 5.2.1) : spellAdd avec `feature`.
+ * { classId, subclass?, from (niveau de classe), lists, n? (nombre de sorts), levels? (niveaux de sort permis),
+ *   arcanum? ({ niveau de sort: niveau d'occultiste }), school?, ct? (temps d'incantation), inBook? (sort déjà dans le grimoire),
+ *   always? (toujours préparé), book? (écrit dans le grimoire), free? (ressource de lancement gratuit), atWill?, page, en, fr }.
+ */
+export const FEATURE_SPELLS = Object.freeze({
+  // Collège du Savoir 6 (p. 35) : deux sorts des listes de clerc, druide ou magicien, sort mineur ou niveau d'emplacement de barde
+  'magical-discoveries': { classId: 'bard', subclass: 'college-of-lore', from: 6, n: 2, lists: ['Cleric', 'Druid', 'Wizard'], always: true, page: 35, en: 'Magical Discoveries', fr: 'Découvertes magiques' },
+  // Évocateur 3 (p. 82) : deux sorts d'évocation de niveau 2 au plus, puis un à chaque nouveau niveau d'emplacement, gratuits dans le grimoire
+  'evocation-savant': { classId: 'wizard', subclass: 'evoker', from: 3, lists: ['Wizard'], school: 'Evocation', book: true, page: 82, en: 'Evocation Savant', fr: 'Évocateur érudit' },
+  // Occultiste 11, 13, 15, 17 (p. 72) : un sort d'occultiste de niveau 6, 7, 8, 9, lancé une fois sans emplacement par repos long
+  'mystic-arcanum': { classId: 'warlock', from: 11, lists: ['Warlock'], arcanum: Object.freeze({ 6: 11, 7: 13, 8: 15, 9: 17 }), page: 72, en: 'Mystic Arcanum', fr: 'Arcanum mystique' },
+  // Magicien 18 (p. 79) : un sort de niveau 1 et un de niveau 2 du grimoire, temps d'incantation d'une action, à volonté au plus bas niveau
+  'spell-mastery': { classId: 'wizard', from: 18, lists: ['Wizard'], levels: [1, 2], inBook: true, ct: 'Action', always: true, atWill: true, page: 79, en: 'Spell Mastery', fr: 'Maîtrise des sorts' },
+  // Magicien 20 (p. 79) : deux sorts de niveau 3 du grimoire, toujours préparés, chacun une fois au niveau 3 sans emplacement (repos court ou long)
+  'signature-spells': { classId: 'wizard', from: 20, lists: ['Wizard'], levels: [3], n: 2, inBook: true, always: true, free: 'signature-spells', page: 79, en: 'Signature Spells', fr: 'Sorts de prédilection' },
+});
 
 // ------------------------------------------------------------ petits outils
 const M = (t, m, code, params) => ({ t, m, ...(code ? { code } : {}), ...(params ? { params } : {}) });
@@ -130,6 +151,7 @@ export function spellEntry(rec, extra = {}) {
   if (['class', 'subclass', 'species', 'feat', 'item', 'other'].includes(x.source)) o.source = x.source;
   if (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(x.ability)) o.ability = x.ability;
   if (str(x.free)) o.free = str(x.free);
+  if (FEATURE_SPELLS[str(x.feature)]) o.feature = str(x.feature);
   if (str(x.note)) o.note = str(x.note);
   if (x.auto) o.auto = true; // ajouté par spellSync (toujours préparé) : retiré par spellSync s'il ne l'est plus
   return o;
@@ -335,28 +357,34 @@ export function spellChangeHints(sheet, event, lang = 'fr') {
 /**
  * Façons de lancer un sort de la fiche (sans rien dépenser) : { ok, reason?, levels: [niveaux d'emplacement disponibles ≥ sort],
  *   pact: niveau de pacte si un emplacement de pacte convient, ritual: bool, free: [ressources disponibles], cantrip: bool }.
- * sheet : fiche normalisée (sync) ; entry : entrée de normSpells().
+ * sheet : fiche normalisée (sync) ; entry : entrée de normSpells() ; o.always : alwaysPrepared(sheet) déjà calculé (facultatif).
  */
-export function castOptions(sheet, entry) {
+export function castOptions(sheet, entry, o = {}) {
   if (!entry) return { ok: false, reason: 'spell-not-found', levels: [], pact: null, ritual: false, free: [], cantrip: false };
   if (entry.level === 0) return { ok: true, levels: [], pact: null, ritual: false, free: [], cantrip: true };
-  const levels = Object.entries(sheet?.slots || {}).map(([l, v]) => [Number(l), (v.max || 0) + (v.extra || 0) - (v.used || 0)])
+  // Arcanum mystique (p. 72) : le sort se lance seulement « sans emplacement », une fois par repos long
+  const arcanum = entry.feature === 'mystic-arcanum';
+  const levels = arcanum ? [] : Object.entries(sheet?.slots || {}).map(([l, v]) => [Number(l), (v.max || 0) + (v.extra || 0) - (v.used || 0)])
     .filter(([l, n]) => l >= entry.level && n > 0).map(([l]) => l).sort((a, b) => a - b);
   const P = sheet?.pactSlots || {};
-  const pact = P.max > P.used && P.level >= entry.level ? P.level : null;
-  const st = castable(sheet, entry);
+  const pact = !arcanum && P.max > P.used && P.level >= entry.level ? P.level : null;
+  // P1 (audit perf.) : alwaysPrepared() relit toute la liste ; « Mes sorts » le calcule une fois et le passe (o.always)
+  const ap = o.always || alwaysPrepared(sheet);
+  const st = castable(sheet, entry, ap);
   const ritual = entry.ritual && (st.prepared || st.book);
   const res = sheet?.resources || {};
-  const freeIds = [...new Set([entry.free, ...(FREE_CASTS[entry.id] || []), ...alwaysPrepared(sheet).filter((x) => x.id === entry.id && x.free).map((x) => x.free)].filter(Boolean))];
+  const freeIds = [...new Set([entry.free, ...(FREE_CASTS[entry.id] || []), ...ap.filter((x) => x.id === entry.id && x.free).map((x) => x.free)].filter(Boolean))];
   const free = freeIds.filter((id) => res[id] && res[id].max - res[id].used > 0);
-  const ok = st.prepared && (levels.length > 0 || pact !== null || free.length > 0);
-  return { ok: ok || ritual, ...(st.prepared ? {} : { reason: 'not-prepared' }), ...(!ok && st.prepared && !ritual ? { reason: 'no-slot' } : {}), levels, pact, ritual: !!ritual, free, cantrip: false };
+  // Maîtrise des sorts (magicien 18, p. 79) : au plus bas niveau sans emplacement, à volonté
+  const atWill = !!FEATURE_SPELLS[entry.feature]?.atWill && st.prepared;
+  const ok = st.prepared && (levels.length > 0 || pact !== null || free.length > 0 || atWill);
+  return { ok: ok || ritual, ...(st.prepared ? {} : { reason: 'not-prepared' }), ...(!ok && st.prepared && !ritual ? { reason: 'no-slot' } : {}), levels, pact, ritual: !!ritual, free, cantrip: false, ...(atWill ? { atWill: true } : {}) };
 }
 /** Le sort est-il préparé (ou utilisable sans préparation) ? { prepared, book }. */
-function castable(sheet, entry) {
+function castable(sheet, entry, ap = null) {
   if (!entry.classId) return { prepared: true, book: false }; // sort libre (liste 1.x, objet, don…) : pas de contrôle
-  if (entry.level === 0 || entry.prepared || entry.always) return { prepared: true, book: !!entry.book };
-  if (alwaysPrepared(sheet).some((x) => x.id === entry.id && x.classId === entry.classId)) return { prepared: true, book: !!entry.book };
+  if (entry.level === 0 || entry.prepared || entry.always || entry.feature === 'mystic-arcanum') return { prepared: true, book: !!entry.book };
+  if ((ap || alwaysPrepared(sheet)).some((x) => x.id === entry.id && x.classId === entry.classId)) return { prepared: true, book: !!entry.book };
   return { prepared: false, book: !!entry.book && SPELLCASTING[entry.classId]?.ritual === 'book' };
 }
 
@@ -382,6 +410,26 @@ function classFor(s, classId, ctx) {
   return { c, e: entryOf(s, c.id), sc: SPELLCASTING[c.id] || null };
 }
 
+/**
+ * États qui empêchent de lancer un sort (N5, N6) : Incapable d'agir (p. 184 : ni action, ni action bonus, ni réaction),
+ * Rage (p. 29), Forme sauvage (p. 43, sauf Incantation animale du druide 18), armure portée sans formation (p. 92).
+ * Lève RuleError ; renvoie les rappels à afficher (Incantation animale).
+ */
+export function castBlocked(s, derived) {
+  const druid = (s.classes || []).filter((e) => e.id === 'druid').reduce((n, e) => n + (Number(e.level) || 0), 0);
+  if (incapacitated(s)) return { code: 'cast-incapacitated', page: 184 };
+  if (hasEffect(s, 'rage')) return { code: 'cast-raging', page: 29 };
+  if (hasEffect(s, 'wild-shape') && druid < 18) return { code: 'cast-wild-shape', page: 43 };
+  if (derived?.armor?.trained === false) return { code: 'cast-armor-untrained', page: 92 };
+  return null;
+}
+const BLOCK_TEXT = {
+  'cast-incapacitated': ['Incapable d’agir : ni action, ni action bonus, ni réaction, donc pas de sort (SRD p. 184).', "Incapacitated: you can't take any action, Bonus Action or Reaction, so you can't cast a spell (SRD p. 184)."],
+  'cast-raging': ['En Rage, tu ne peux pas lancer de sort ni maintenir de concentration (SRD p. 29).', "While your Rage is active, you can't cast spells or maintain Concentration (SRD p. 29)."],
+  'cast-wild-shape': ['En Forme sauvage, tu ne peux pas lancer de sort (SRD p. 43) ; Incantation animale (druide 18) le permettra.', "In Wild Shape you can't cast spells (SRD p. 43); Beast Spells (Druid level 18) allows it."],
+  'cast-armor-untrained': ['Tu portes une armure sans en avoir la formation : tu ne peux pas lancer de sort (SRD p. 92).', "You're wearing armor you lack training with: you can't cast spells (SRD p. 92)."],
+};
+
 function runCast(s, a, ctx, api) {
   const { t, lang } = ctx;
   s.spells = normSpells(s.spells);
@@ -389,6 +437,12 @@ function runCast(s, a, ctx, api) {
   const lab = spellLabel(e, lang);
   const st = castable(s, e);
   const msgs = [];
+  const blocked = castBlocked(s, api.derive ? api.derive(s) : null);
+  if (blocked) fail(t(...BLOCK_TEXT[blocked.code]), blocked.code);
+  if (hasEffect(s, 'wild-shape')) {
+    msgs.push(M('info', t('Incantation animale : pas de sort dont la composante matérielle a un coût indiqué ou est consommée (SRD p. 43).',
+      'Beast Spells: no spell whose Material component has a cost specified or is consumed (SRD p. 43).'), 'beast-spells'));
+  }
   let how, castLevel = e.level, detail = '';
   if (e.level === 0) {
     if (a.ritual) fail(t('Un sort mineur ne se lance pas en rituel.', "A cantrip can't be cast as a Ritual."), 'ritual-cantrip');
@@ -400,8 +454,17 @@ function runCast(s, a, ctx, api) {
     detail = t('rituel : sans emplacement, +10 minutes d’incantation', 'Ritual: no spell slot, casting time +10 minutes');
   } else {
     if (!st.prepared) fail(t(`${lab} n’est pas préparé : prépare-le (après un repos long ou un niveau, selon ta classe) avant de le lancer.`, `${lab} isn't prepared: prepare it (after a Long Rest or on gaining a level, depending on your class) before casting it.`), 'not-prepared');
-    const free = a.free === true ? castOptions(s, e).free[0] : str(a.free);
-    if (free) {
+    const co = castOptions(s, e);
+    const free = a.free === true || (e.feature === 'mystic-arcanum' && !a.free) ? co.free[0] : str(a.free) === 'spell-mastery' ? '' : str(a.free);
+    // Maîtrise des sorts : sans niveau ni pacte demandés, le lancement à volonté (au plus bas niveau) est la façon gratuite
+    const atWill = co.atWill && (a.atWill || a.free === 'spell-mastery' || (!free && (a.level === undefined || a.level === null || a.level === '' || Number(a.level) === e.level) && !a.pact));
+    if (atWill) {
+      how = 'at-will';
+      detail = t('Maîtrise des sorts : sans emplacement, au plus bas niveau', 'Spell Mastery: no spell slot, at its lowest level');
+    } else if (e.feature === 'mystic-arcanum' && !free) {
+      fail(t(`${lab} est un arcanum mystique : il se lance une fois sans emplacement, puis il faut un repos long (SRD p. 72).`,
+        `${lab} is a Mystic Arcanum: you cast it once without a spell slot, then you need a Long Rest (SRD p. 72).`), 'no-slot-left');
+    } else if (free) {
       if (!s.resources[free]) fail(t(`Ressource inconnue sur cette fiche : « ${free} ».`, `Unknown resource on this sheet: "${free}".`), 'resource-not-found');
       const r = api.H.useResource(s, { id: free }, ctx);
       msgs.push(...r.msgs);
@@ -459,10 +522,92 @@ function countWarn(s, classId, ctx) {
   return out;
 }
 
+/**
+ * Sorts permis par une aptitude (FEATURE_SPELLS) pour une fiche : { ok, def, level (de classe), maxLevel, levels, n, taken,
+ * reason? } ; `rec` (fiche SRD) facultatif : contrôle aussi la liste, le niveau, l'école, le temps d'incantation.
+ */
+export function featureSpellCheck(sheet, featureId, rec = null) {
+  const def = FEATURE_SPELLS[featureId];
+  if (!def) return { ok: false, reason: 'feature-unknown' };
+  const ce = entryOf(sheet, def.classId);
+  const lvl = Number(ce?.level) || 0;
+  const out = { def, level: lvl, ok: true };
+  if (!ce || lvl < def.from || (def.subclass && ce.subclass !== def.subclass)) return { ...out, ok: false, reason: 'feature-missing' };
+  out.maxLevel = maxSpellLevel(def.classId, lvl, ce.subclass, ce.caster);
+  out.levels = def.arcanum ? Object.entries(def.arcanum).filter(([, from]) => lvl >= from).map(([l]) => Number(l))
+    : def.levels ? [...def.levels] : def.classId === 'bard' ? [0, ...Array.from({ length: out.maxLevel }, (_, i) => i + 1)] : Array.from({ length: out.maxLevel }, (_, i) => i + 1);
+  if (def.subclass === 'evoker' && lvl === 3) out.levels = [1, 2]; // « each of which must be no higher than level 2 »
+  const mine = normSpells(sheet?.spells).filter((x) => x.feature === featureId);
+  out.taken = mine.map((x) => ({ id: x.id, level: x.level }));
+  out.n = def.arcanum ? out.levels.length : def.n || null;
+  if (!rec) return out;
+  const L = Number(rec.lvl ?? rec.level);
+  const lists = rec.cls || rec.lists || [];
+  if (!lists.some((x) => def.lists.includes(x))) return { ...out, ok: false, reason: 'spell-not-on-list' };
+  if (!out.levels.includes(L)) return { ...out, ok: false, reason: 'spell-level' };
+  if (def.school && rec.sch && rec.sch !== def.school && rec.school !== def.school) return { ...out, ok: false, reason: 'spell-school' };
+  if (def.ct && (rec.ct || '') !== def.ct) return { ...out, ok: false, reason: 'spell-casting-time' };
+  return out;
+}
+const FEATURE_ERR = {
+  'feature-unknown': ['Aptitude inconnue pour ce sort.', 'Unknown feature for this spell.'],
+  'feature-missing': ['Cette fiche n’a pas (encore) cette aptitude.', "This sheet doesn't have this feature (yet)."],
+  'spell-not-on-list': ['Ce sort n’est pas sur une liste permise par l’aptitude.', "This spell isn't on a list the feature allows."],
+  'spell-level': ['Ce niveau de sort n’est pas permis par l’aptitude.', "The feature doesn't allow a spell of this level."],
+  'spell-school': ['L’aptitude demande un sort de cette école.', 'The feature requires a spell of that school.'],
+  'spell-casting-time': ['L’aptitude demande un sort dont le temps d’incantation est une action.', 'The feature requires a spell with a casting time of an action.'],
+};
+/** spellAdd avec `feature` : contrôle (FEATURE_SPELLS) puis ajout, ou marque d'un sort déjà dans le grimoire. */
+function addFeatureSpell(s, a, ctx, rec) {
+  const { t } = ctx;
+  const fid = str(a.feature);
+  const r0 = featureSpellCheck(s, fid);
+  const def = r0.def;
+  const name = def ? `${def.en} (${def.fr})` : fid;
+  if (!r0.ok) fail(t(`${name} : ${FEATURE_ERR[r0.reason][0]}`, `${def?.en || fid}: ${FEATURE_ERR[r0.reason][1]}`), r0.reason);
+  // sort déjà dans le grimoire (Maîtrise des sorts, Sorts de prédilection) : l'entrée de la fiche suffit sans fiche SRD
+  const own = !rec && def.inBook ? findIn(s.spells.filter((x) => x.classId === def.classId && x.book), a.id ?? a.name ?? '', def.classId) : null;
+  const e0 = own || spellEntry(rec || { id: a.id, name: a.name, nameEn: a.nameEn, level: a.level, conc: a.conc, ritual: a.ritual }, {});
+  if (!e0) fail(t('Quel sort ajouter ?', 'Which spell should be added?'), 'spell-missing');
+  const r = featureSpellCheck(s, fid, rec || { lvl: e0.level, cls: e0.lists || def.lists, sch: e0.school || a.school, ct: e0.ct || def.ct });
+  if (!r.ok) fail(t(`${name} : ${spellLabel(e0, 'fr')} — ${FEATURE_ERR[r.reason][0]}`, `${def.en}: ${spellLabel(e0, 'en')} — ${FEATURE_ERR[r.reason][1]}`), r.reason);
+  // remplacement (« whenever you gain a level / finish a Long Rest, you can replace one of those spells »)
+  let old = null;
+  if (a.replace) {
+    old = s.spells.find((x) => x.feature === fid && (x.id === slug(a.replace) || norm(x.name) === norm(a.replace) || norm(x.nameEn) === norm(a.replace)));
+    if (!old) fail(t(`Sort à remplacer introuvable : « ${a.replace} ».`, `Spell to replace not found: "${a.replace}".`), 'spell-not-found');
+    if (def.arcanum && old.level !== e0.level) fail(t('Un arcanum se remplace par un sort de même niveau.', 'An arcanum spell is replaced by a spell of the same level.'), 'spell-level');
+  }
+  const taken = r.taken.filter((x) => !old || x.id !== old.id);
+  if (def.arcanum && taken.some((x) => x.level === e0.level)) fail(t(`Tu as déjà un arcanum de niveau ${e0.level}.`, `You already have a level ${e0.level} arcanum.`), 'feature-spells-full');
+  if (def.levels && def.inBook && def.levels.length > 1 && taken.some((x) => x.level === e0.level)) fail(t(`${name} : déjà un sort de niveau ${e0.level}.`, `${def.en}: you already have a level ${e0.level} spell.`), 'feature-spells-full');
+  if (def.n && !def.arcanum && taken.length >= def.n) fail(t(`${name} : déjà ${def.n} sorts.`, `${def.en}: already ${def.n} spells.`), 'feature-spells-full');
+  const label = (x) => t(`Sort ajouté : ${spellLabel(x, 'fr')} (${def.fr})`, `Spell added: ${spellLabel(x, 'en')} (${def.en})`);
+  if (def.inBook) {
+    const inBook = s.spells.find((x) => x.id === e0.id && x.classId === def.classId && x.book);
+    if (!inBook) fail(t(`${spellLabel(e0, 'fr')} doit d’abord être dans ton grimoire.`, `${spellLabel(e0, 'en')} must be in your spellbook first.`), 'spell-not-in-book');
+    if (old) { delete old.feature; delete old.always; if (old.free === def.free) delete old.free; }
+    inBook.feature = fid;
+    if (def.always) inBook.always = true;
+    if (def.free) inBook.free = def.free;
+    return { q: label(inBook), d: def.atWill ? t('toujours préparé, à volonté au plus bas niveau', 'always prepared, at will at its lowest level') : t('toujours préparé, une fois sans emplacement (repos court ou long)', 'always prepared, once without a spell slot (Short or Long Rest)'), msgs: [], data: { id: inBook.id } };
+  }
+  if (old) s.spells = s.spells.filter((x) => x !== old);
+  const e = spellEntry(rec || e0, {
+    classId: def.classId, source: def.subclass ? 'subclass' : 'class', feature: fid, ...(def.always ? { always: true } : {}), ...(def.book ? { book: true } : {}),
+    ...(def.arcanum ? { free: `mystic-arcanum-${e0.level}` } : {}),
+  });
+  if (s.spells.some((x) => x.id === e.id && (x.classId || '') === (e.classId || ''))) fail(t(`${spellLabel(e, 'fr')} est déjà sur la fiche.`, `${spellLabel(e, 'en')} is already on this sheet.`), 'spell-duplicate');
+  s.spells.push(e);
+  const d = def.arcanum ? t('une fois sans emplacement par repos long', 'once without a spell slot per Long Rest') : def.book ? t('grimoire (gratuit)', 'spellbook (free)') : t('toujours préparé', 'always prepared');
+  return { q: label(e) + (old ? t(` (remplace ${spellLabel(old, 'fr')})`, ` (replaces ${spellLabel(old, 'en')})`) : ''), d, msgs: [], data: { id: e.id } };
+}
+
 function runSpellAdd(s, a, ctx) {
   const { t } = ctx;
   s.spells = normSpells(s.spells);
   const rec = a.spell && typeof a.spell === 'object' ? a.spell : null;
+  if (str(a.feature)) return addFeatureSpell(s, a, ctx, rec);
   const e = spellEntry(rec || { id: a.id, name: a.name, nameEn: a.nameEn, level: a.level, conc: a.conc, ritual: a.ritual }, {
     classId: a.classId, prepared: a.prepared, always: a.always, book: a.book, source: a.source || (a.classId ? 'class' : 'other'), ability: a.ability, free: a.free, note: a.note,
   });
@@ -569,7 +714,7 @@ function runSpellSync(s, a, ctx, api) {
 /** Actions du module, ajoutées à apply() : { name, fr, en, args, run(sheet, args, ctx, api) }. */
 export const SPELL_ACTIONS = Object.freeze([
   { name: 'cast', fr: 'Lancer un sort (emplacement ≥ niveau, pacte, rituel ou aptitude ; concentration)', en: 'Cast a spell (slot ≥ spell level, Pact Magic, Ritual or feature; Concentration)', args: 'id|name|spell, level?, pact?, ritual?, free?, classId?', run: runCast },
-  { name: 'spellAdd', fr: 'Ajouter un sort à la fiche (classe, préparé, grimoire, toujours préparé)', en: 'Add a spell to the sheet (class, prepared, spellbook, always prepared)', args: 'spell|id+name+level, classId?, prepared?, book?, always?, source?, ability?, free?, replace?', run: runSpellAdd },
+  { name: 'spellAdd', fr: 'Ajouter un sort à la fiche (classe, préparé, grimoire, toujours préparé)', en: 'Add a spell to the sheet (class, prepared, spellbook, always prepared)', args: 'spell|id+name+level, classId?, prepared?, book?, always?, source?, ability?, free?, replace?, feature?', run: runSpellAdd },
   { name: 'spellRemove', fr: 'Retirer un sort de la fiche', en: 'Remove a spell from the sheet', args: 'id|name, classId?', run: runSpellRemove },
   { name: 'spellPrepare', fr: 'Préparer un sort (ou ne plus le préparer)', en: 'Prepare a spell (or unprepare it)', args: 'id|name, on?, classId?', run: runSpellPrepare },
   { name: 'spellSync', fr: 'Recopier les sorts toujours préparés (classe, sous-classe, espèce)', en: 'Copy always-prepared spells (class, subclass, species)', args: 'spells: fiches SRD', run: runSpellSync },
