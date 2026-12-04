@@ -70,7 +70,7 @@ function resultHtml(ctx, r, info) {
   const notes = (r.notes || []).filter(Boolean);
   const luckDone = notes.some((n) => /luck/i.test(n));
   const canLuck = info?.luck && r.nat === 1 && !luckDone && !r.luckReroll; // dé physique : la relance est proposée (offers)
-  return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="res" aria-live="polite">
+  return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="res">
     <span class="so-total num">${esc(r.total)}</span>
     <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
       <br><span class="muted">${esc(r.detail || '')}</span>${r.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : r.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>` : ''}

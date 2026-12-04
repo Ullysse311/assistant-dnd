@@ -88,7 +88,8 @@ export function toast(msg, o = {}) {
   if (!toastRoot) return null;
   const el = document.createElement('div');
   el.className = 'toast ' + (o.type || '');
-  el.setAttribute('role', o.type === 'error' ? 'alert' : 'status');
+  // une seule annonce par message : l'erreur s'annonce d'elle-même (alert), le reste passe par la région live permanente
+  if (o.type === 'error') el.setAttribute('role', 'alert'); else announce(msg);
   const txt = document.createElement('div');
   txt.className = 'toast-t';
   txt.textContent = msg;

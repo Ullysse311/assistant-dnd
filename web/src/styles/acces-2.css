@@ -1,0 +1,36 @@
+/* Accessibilité 2.0 (audit accessibilité et performance, A2, A3, A4).
+   A2 : au doigt, toutes les commandes de jeu font au moins 44 px (SPEC 2.0 §7), sans changer l'affichage à la souris. */
+@media (pointer: coarse) {
+  .btn.sm, .chip, .esp-skill, .esp-save, details > summary { min-height: 44px; }
+  .seg span { min-height: 44px; }
+  .iconbtn.sm, .iconbtn.bordered { min-width: 44px; min-height: 44px; }
+}
+
+/* A3 : au téléphone, quand le bandeau du personnage est là, « Tu es le prochain » tient sur une ligne
+   (le sous-titre reste lu par les lecteurs d'écran) : l'en-tête collant ne mange plus un tiers de l'écran en combat. */
+@media (max-width: 599px) {
+  #top.has-hud .tb-next { flex-wrap: nowrap; padding: 4px 10px; }
+  #top.has-hud .tb-next .tb-txt { flex: 1 1 auto; }
+  #top.has-hud .tb-next .tb-txt b { font-size: 1.0625rem; }
+  #top.has-hud .tb-next .tb-txt > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #top.has-hud .tb-next .tb-acts { flex: 0 0 auto; }
+}
+
+/* A4 : l'écran de table tient dans la hauteur de l'écran (un écran de table ne défile pas) ; tailles en vh,
+   ordre d'initiative sur deux colonnes au-delà de 8 lignes. */
+.tv { height: calc(100dvh - 64px); min-height: 0; overflow: hidden; }
+.tv-grid { min-height: 0; }
+.tv-panel { min-height: 0; overflow: hidden; }
+.tv-map svg, .tv-map img { max-height: 100%; width: auto; max-width: 100%; }
+.tv-row { font-size: clamp(1.1rem, 3.4vh, 2.6rem); }
+.tv-st, .tv-cond { font-size: clamp(1rem, 2.6vh, 2rem); }
+.tv-order ol:has(> li:nth-child(9)) { display: block; columns: 2; column-gap: 1.2vw; }
+.tv-order ol:has(> li:nth-child(9)) > li { break-inside: avoid; margin-bottom: .3em; }
+@media (max-height: 500px) { .tv { height: auto; overflow: visible; } }
+
+/* A13 : couleurs forcées (contraste élevé de Windows) : les barres de PV restent visibles, les boutons du bandeau ont un bord */
+@media (forced-colors: active) {
+  .bar { border: 1px solid CanvasText; }
+  .bar > i, .hud-hp .bar i { forced-color-adjust: none; background: Highlight; }
+  .hud button, .hud a { border: 1px solid ButtonText; }
+}

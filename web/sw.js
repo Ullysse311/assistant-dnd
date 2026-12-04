@@ -1,7 +1,8 @@
 /* Service worker du Grimoire de la Guilde.
    - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes ; le dictionnaire de la langue utilisée au passage) : mise en cache à l'installation,
      servie depuis le cache puis rafraîchie en arrière-plan.
-   - Données SRD (data/*.json) : cache d'abord, rafraîchies en arrière-plan.
+   - Données SRD (data/*.json) : cache d'abord tant que la version de l'appli ne change pas ; après une mise à jour, réseau d'abord
+     (les corrections de règles se voient tout de suite), l'ancienne copie restant le repli hors ligne.
    - Polices (fonts/*) hébergées par le Grimoire : cache d'abord (elles ne changent pas).
    - Notifications push : affichage (événement push) et ouverture de la bonne page au clic.
    - /api : toujours le réseau ; JAMAIS de mise en cache des réponses (elles sont authentifiées).
@@ -33,6 +34,23 @@ self.addEventListener('message', (event) => { if (event.data === 'skipWaiting') 
 
 const offline = () => new Response(JSON.stringify({ error: { code: 'offline', message: 'Hors ligne.' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+/** Données SRD : la copie en cache n'est servie d'emblée que si elle vient de cette version de l'appli ; après une mise à jour,
+ *  le réseau d'abord (revalidation, 304 si rien n'a changé), et l'ancienne copie seulement hors ligne. Ainsi les corrections
+ *  de règles d'une nouvelle version se voient dès le premier chargement, sans perdre le mode hors ligne. */
+async function data(request, event) {
+  const cache = await caches.open(DATA);
+  const hit = await cache.match(request);
+  const net = fetch(new Request(request, { cache: 'no-cache' })).then(async (res) => {
+    if (res.ok) {
+      const h = new Headers(res.headers); h.set('x-gdg-build', VERSION);
+      await cache.put(request, new Response(await res.clone().blob(), { status: res.status, statusText: res.statusText, headers: h }));
+    }
+    return res;
+  }).catch(() => null);
+  if (hit && hit.headers.get('x-gdg-build') === VERSION) { event.waitUntil(net); return hit; }
+  return (await net) || hit || new Response('', { status: 504 });
+}
+
 /** Cache d'abord, réseau en arrière-plan (stale-while-revalidate). */
 async function swr(cacheName, request, event) {
   const cache = await caches.open(cacheName);
@@ -63,7 +81,7 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(fetch(req).catch(async () => (await caches.match('index.html', { ignoreSearch: true })) || (await caches.match('./')) || offline()));
       return;
     }
-    if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(swr(DATA, req, event)); return; }
+    if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(data(req, event)); return; }
     if (url.pathname.startsWith('/fonts/')) { event.respondWith(swr(DATA, req, event)); return; }
     if (/\/(dist|icons)\/|manifest\.webmanifest$/.test(url.pathname)) event.respondWith(swr(SHELL, req, event));
   }

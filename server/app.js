@@ -112,7 +112,8 @@ export async function createApp(ctx) {
   // client assemblé : toujours revalidé (ETag → 304 sans corps) : jamais d'ancienne version servie après une mise à jour,
   // et le service worker peut le mettre en cache sans le retélécharger
   app.use('/dist', express.static(ctx.config.webDist, { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
-  app.use('/data', express.static(path.join(web, 'data'), { maxAge: '1d' }));
+  // données SRD : revalidées à chaque fois (ETag → 304) : une mise à jour des règles se voit tout de suite (le service worker garde le hors-ligne)
+  app.use('/data', express.static(path.join(web, 'data'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
   app.use(errorHandler(ctx));
   app.use((req, res) => res.status(404).type('text').send(tr('Introuvable.', langOf(req))));

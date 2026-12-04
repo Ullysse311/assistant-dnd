@@ -188,7 +188,7 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     const info = usefulInfo(res.msgs);
     const text = [[res.q, res.d].filter(Boolean).join(' · '), ...extra, ...info].filter(Boolean).join(' — ');
     if (!o.silent && (!o.quiet || extra.length)) toast(text || t('ui.saved'), { type: extra.length ? 'warn' : '', ms: extra.length || info.length ? 9000 : undefined });
-    announce(text);
+    else announce(text); // le toast s'annonce lui-même : pas de double lecture
     pushUndo(res.q || actionLabel(action, ctx.lang), async () => {
       dropOffers(cur.id, (x) => x.batch === batch); // les propositions de l'action annulée n'ont plus de sens
       const r = await api.post(ctx.path(`/characters/${cur.id}/undo`), {}, { queue: false });
