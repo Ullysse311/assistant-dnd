@@ -55,7 +55,7 @@ const FR = {
   published: (e) => `« ${e.title} » est maintenant ${({ private: 'privée (toi seul)', gm: 'visible par toi et le MJ', group: 'visible par le groupe', custom: 'visible par les membres choisis' })[e.visibility] || e.vis}${e.collab ? ' (page commune)' : ''} — id \`${e.id}\`.`,
   commentAdded: (id) => `Commentaire ajouté (id \`${id}\`).`,
   trashed: (id) => `Entrée \`${id}\` mise à la corbeille : son auteur peut la restaurer depuis la corbeille du Grimoire.`,
-  unknownMembers: (u, m) => `Membre(s) inconnu(s) : ${u}. Membres : ${m}.`,
+  unknownMembers: (u, m) => `${u.includes(', ') ? 'Membres inconnus' : 'Membre inconnu'} : ${u}. Membres : ${m}.`,
   // personnages
   charactersCount: (n) => `# Personnages (${n})`, noCharacter: 'Aucun personnage pour l’instant.',
   yourCharacter: 'ton personnage', playerOf: (n) => `joueur : ${n}`, level: (n) => `niveau ${n}`, health: (h) => `santé : ${h}`, conditions: (c) => `états : ${c}`, youSee: (a) => `tu vois : ${a}`,
@@ -128,7 +128,7 @@ const EN = {
   published: (e) => `"${e.title}" is now ${({ private: 'private (only you)', gm: 'visible to you and the GM', group: 'visible to the group', custom: 'visible to the chosen members' })[e.visibility] || e.vis}${e.collab ? ' (shared wiki page)' : ''} — id \`${e.id}\`.`,
   commentAdded: (id) => `Comment added (id \`${id}\`).`,
   trashed: (id) => `Entry \`${id}\` moved to the trash. Its author can restore it from the Grimoire trash.`,
-  unknownMembers: (u, m) => `Unknown member(s): ${u}. Members: ${m}.`,
+  unknownMembers: (u, m) => `${u.includes(', ') ? 'Unknown members' : 'Unknown member'}: ${u}. Members: ${m}.`,
   charactersCount: (n) => `# Characters (${n})`, noCharacter: 'No characters yet.',
   yourCharacter: 'your character', playerOf: (n) => `player: ${n}`, level: (n) => `level ${n}`, health: (h) => `health: ${h}`, conditions: (c) => `conditions: ${c}`, youSee: (a) => `you see: ${a}`,
   nameOnly: 'Its player shares only the name of this character with you.',

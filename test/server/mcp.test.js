@@ -212,7 +212,7 @@ test('visibilité custom : membres désignés par identifiant ou nom ; membre in
   const c = await okCall('julien', 'create_entry', { type: 'clue', title: 'Indice pour Rémy', visibility: 'custom', acl: ['remy'] });
   await okCall('remy', 'get_entry', { id: c.structuredContent.entry.id });
   await errCall('noah', 'get_entry', { id: c.structuredContent.entry.id }, /introuvable/);
-  await errCall('julien', 'create_entry', { type: 'clue', title: 'x', visibility: 'custom', acl: ['fantome'] }, /Membre\(s\) inconnu\(s\)/);
+  await errCall('julien', 'create_entry', { type: 'clue', title: 'x', visibility: 'custom', acl: ['fantome'] }, /Membre inconnu : fantome/);
   await errCall('julien', 'create_entry', { type: 'dragon', title: 'x' });
 });
 
