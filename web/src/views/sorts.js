@@ -12,7 +12,7 @@ import {
 import { useSrd, srdData, flowSheet, seg, spellCardHtml, spellTags, spellBrief, spellName, spellLevelText } from './_perso-ui.js';
 import { guidedLevelUp } from './_perso-niveau.js';
 import './_perso-creation.js';
-import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING } from '../../../shared/rules/index.js';
+import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING, FEATURE_SPELLS, castBlocked } from '../../../shared/rules/index.js';
 import { pips } from './_espace-logic.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
@@ -29,6 +29,11 @@ function switcher(ctx, list, c) {
   const mine = list.filter((x) => x.sheet);
   if (mine.length < 2) return '';
   return `<div class="esp-switch g2-switch" data-key="switch" role="group" aria-label="${ctx.th('espace.char.mine')}">${mine.map((x) => `<a class="chip${x.id === c.id ? ' on' : ''}" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'sorts', id: x.id }))}"${x.id === c.id ? ' aria-current="page"' : ''} data-key="sw-${ctx.esc(x.id)}">${ctx.icon('user')}<span>${ctx.esc(x.name)}</span></a>`).join('')}</div>`;
+}
+/** N5/N6 : état qui empêche de lancer un sort (Incapable d'agir, Rage, Forme sauvage, armure sans formation), en bandeau. */
+function blockedBanner(ctx, m) {
+  const b = castBlocked(m.n, m.d);
+  return b ? `<p class="banner warn small" role="status" data-key="cast-blocked">${ctx.icon('bolt')}<span>${ctx.th('g2.sp.blocked.' + b.code, { page: b.page })}</span></p>` : '';
 }
 function concBanner(ctx, c, own) {
   if (!c.sheet.concentration) return '';
@@ -80,7 +85,7 @@ function spellRow(ctx, v, { classId = '', own = false, mode = 'ready', full = nu
     const can = v.cast?.ok;
     const why = v.cast?.reason === 'not-prepared' ? ctx.t('g2.sp.whyNotPrepared') : v.cast?.reason === 'no-slot' ? ctx.t('g2.sp.whyNoSlot') : '';
     acts.push(`<button type="button" class="btn ${can ? 'primary' : ''} g2-cast" data-a="g2-cast" data-id="${esc(v.id)}" data-cls="${esc(classId)}"${v.ghost ? ' data-ghost="1"' : ''}${can ? '' : ` aria-disabled="true" title="${esc(why)}"`}>${icon('wand')}<span>${th('g2.sp.cast')}</span></button>`);
-    if (mode === 'all' && v.level > 0 && classId && !v.ghost && !v.entry?.always) {
+    if (mode === 'all' && v.level > 0 && classId && !v.ghost && !v.entry?.always && !v.entry?.feature) {
       const on = !!v.entry?.prepared;
       acts.push(`<button type="button" class="chip g2-prep${on ? ' on' : ''}" aria-pressed="${on}" data-a="g2-prep" data-id="${esc(v.id)}" data-cls="${esc(classId)}"${!on && full ? ` aria-disabled="true" title="${esc(ctx.t('g2.sp.fullHint'))}"` : ''}>${icon('check')}<span>${th('g2.sp.prepared')}</span></button>`);
     }
@@ -93,7 +98,8 @@ function spellRow(ctx, v, { classId = '', own = false, mode = 'ready', full = nu
       acts.push(`<button type="button" class="btn g2-add" data-a="g2-add" data-id="${esc(v.id)}" data-cls="${esc(classId)}"${!wizard && v.level > 0 && full ? ` aria-disabled="true" title="${esc(ctx.t('g2.sp.fullHint'))}"` : ''}>${icon('plus')}<span>${th(label)}</span></button>`);
     }
   }
-  const badges = [v.ghost || v.entry?.always ? `<span class="pill ok">${th('g2.sp.always')}</span>` : '', v.entry?.book && mode === 'all' && !v.entry?.prepared ? `<span class="pill line">${th('g2.sp.inBook')}</span>` : '',
+  const fs = FEATURE_SPELLS[v.entry?.feature]; // sort donné par une aptitude (Arcanum mystique, Découvertes magiques…)
+  const badges = [fs ? `<span class="pill line">${esc(ctx.termText(fs.en, fs.fr))}</span>` : '', v.ghost || v.entry?.always ? `<span class="pill ok">${th('g2.sp.always')}</span>` : '', v.entry?.book && mode === 'all' && !v.entry?.prepared ? `<span class="pill line">${th('g2.sp.inBook')}</span>` : '',
     v.entry?.source && !['class'].includes(v.entry.source) ? `<span class="pill line">${th('g2.sp.src.' + v.entry.source)}</span>` : '', v.rec ? `<span class="pill brand">${th('g2.recommended')}</span>` : ''].join('');
   return `<li class="g2-sp${open ? ' open' : ''}" data-key="sp-${esc(key)}">
     <div class="g2-sp-main"><button type="button" class="g2-sp-name" data-a="g2-open" data-key-id="${esc(key)}" aria-expanded="${open}" aria-controls="g2-spd-${esc(key)}"><span class="g2-sp-t">${spellName(v)}</span>${spellTags(v, { level })}${badges ? `<span class="g2-tags">${badges}</span>` : ''}<small class="muted g2-sp-brief">${esc(spellBrief(v))}</small></button>
@@ -186,7 +192,7 @@ function render(ctx) {
   }
   const classCards = m.classes.filter((x) => x.status.classId === cls || classIds.length === 1).map((x) => classCard(ctx, c, x, own)).join('');
   const intro = none ? `<section class="card empty" data-key="nocaster"><p>${icon('wand')}</p><p><b>${th('g2.sp.noneCasterTitle')}</b></p><p>${th('g2.sp.noneCaster')}</p></section>` : '';
-  return `${head}${concBanner(ctx, c, own)}${sync}${intro}<div class="g2-sp-grid" data-key="grid"><div class="g2-sp-side">${classCards}${slotsCard(ctx, c, d, own)}</div>
+  return `${head}${concBanner(ctx, c, own)}${blockedBanner(ctx, m)}${sync}${intro}<div class="g2-sp-grid" data-key="grid"><div class="g2-sp-side">${classCards}${slotsCard(ctx, c, d, own)}</div>
     <section class="card g2-sp-lists" data-key="lists" aria-label="${th('g2.sp.lists')}">${tabs}${clsChips}${filters(ctx)}<div class="g2-sp-body" data-key="body-${esc(tab)}-${esc(cls)}" aria-live="polite">${body}</div></section></div>
     <p class="xsmall muted g2-srd">${th('g2.srd')}</p>`;
 }
@@ -215,13 +221,14 @@ async function castFlow(ctx, c, id, classId, ghost) {
   // sort mineur : rien à dépenser, un geste suffit
   if (v.level === 0) { await act(ctx, c, 'cast', base, { sound: 'ok' }); return; }
   const ways = castWays(c.sheet, v);
-  const st = { way: (ways.find((w) => w.kind === 'slot') || ways.find((w) => w.kind === 'pact') || ways[0])?.key };
+  const st = { way: (ways.find((w) => w.kind === 'atwill') || ways.find((w) => w.kind === 'slot') || ways.find((w) => w.kind === 'pact') || ways[0])?.key };
   const n = normalizeSheet(c.sheet);
   const conc = v.conc && n.concentration ? (concentrationLabel(n, ctx.lang) || n.concentration.spell) : '';
   const wayLabel = (w) => {
     if (w.kind === 'slot') return ctx.t('g2.cast.slot', { n: w.level, left: w.left });
     if (w.kind === 'pact') return ctx.t('g2.cast.pact', { n: w.level, left: w.left });
     if (w.kind === 'ritual') return ctx.t('g2.cast.ritual');
+    if (w.kind === 'atwill') return ctx.t('g2.cast.atWill');
     const r = n.resources[w.resource];
     return ctx.t('g2.cast.free', { name: r ? (ctx.lang === 'en' ? r.nameEn || r.name : ctx.termText(r.nameEn || r.name, r.name)) : w.resource, left: w.left });
   };

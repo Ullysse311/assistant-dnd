@@ -125,10 +125,10 @@ export function spellBookModel(sheet, srd = []) {
   const lib = new Map((srd || []).map((r) => [r.id, r]));
   const entries = normSpells(n.spells);
   const status = spellStatus(n, { derived: d });
-  const always = alwaysPrepared(n);
+  const always = alwaysPrepared(n); // P1 (audit perf.) : une fois par rendu, passé à castOptions pour chaque sort
   const origin = n.build?.origin || {};
   const species = speciesSpells(n.species, origin, n.level).filter((x) => !entries.some((e) => e.id === x.id && !e.classId));
-  const vm = (e) => { const v = spellVm(lib.get(e.id), e); v.cast = castOptions(n, e); return v; };
+  const vm = (e) => { const v = spellVm(lib.get(e.id), e); v.cast = castOptions(n, e, { always }); return v; };
   const missing = [];
   const ghost = (id, classId, extra) => {
     const rec = lib.get(id);
@@ -136,7 +136,7 @@ export function spellBookModel(sheet, srd = []) {
     missing.push(rec);
     const e = spellEntry(rec, { classId, always: true, ...extra });
     const v = spellVm(rec, e);
-    v.cast = castOptions(n, e);
+    v.cast = castOptions(n, e, { always });
     v.ghost = true;
     return v;
   };
@@ -144,10 +144,12 @@ export function spellBookModel(sheet, srd = []) {
     const mine = entries.filter((e) => e.classId === st.classId);
     const alw = new Set(st.always);
     const cantrips = mine.filter((e) => e.level === 0).map(vm);
-    const prepared = mine.filter((e) => e.level > 0 && (e.prepared || e.always || alw.has(e.id))).map(vm);
+    // Arcanum mystique (N7) : prêt à lancer (une fois sans emplacement), sans être « préparé »
+    const ready = (e) => e.prepared || e.always || alw.has(e.id) || e.feature === 'mystic-arcanum';
+    const prepared = mine.filter((e) => e.level > 0 && ready(e)).map(vm);
     const ghosts = always.filter((a) => a.classId === st.classId && !mine.some((e) => e.id === a.id)).map((a) => ghost(a.id, st.classId, { source: a.source, free: a.free })).filter(Boolean);
-    const book = mine.filter((e) => e.level > 0 && !e.prepared && !e.always && !alw.has(e.id) && e.book).map(vm);
-    const known = mine.filter((e) => e.level > 0 && !e.prepared && !e.always && !alw.has(e.id) && !e.book).map(vm);
+    const book = mine.filter((e) => e.level > 0 && !ready(e) && e.book).map(vm);
+    const known = mine.filter((e) => e.level > 0 && !ready(e) && !e.book).map(vm);
     return { status: st, cantrips: [...cantrips, ...ghosts.filter((g) => g.level === 0)], prepared: [...prepared, ...ghosts.filter((g) => g.level > 0)], always: ghosts, book, known };
   });
   const other = entries.filter((e) => !e.classId || !status.some((st) => st.classId === e.classId)).map(vm);
@@ -188,6 +190,8 @@ export function castWays(sheet, v) {
   const out = [];
   // sort pas préparé (grimoire du magicien) : seulement en rituel, jamais avec un emplacement
   if (v.cast.reason === 'not-prepared') return v.cast.ritual ? [{ key: 'ritual', kind: 'ritual', level: v.level, args: { ritual: true } }] : [];
+  // Maîtrise des sorts (magicien 18) : à volonté au plus bas niveau
+  if (v.cast.atWill) out.push({ key: 'atwill', kind: 'atwill', level: v.level, args: { atWill: true } });
   for (const id of v.cast.free || []) out.push({ key: `free-${id}`, kind: 'free', resource: id, left: (n.resources[id]?.max || 0) - (n.resources[id]?.used || 0), args: { free: id } });
   for (const l of v.cast.levels || []) {
     const s = n.slots?.[l] || {};
@@ -215,7 +219,7 @@ export function needsMagicInitiate(st) {
 /** Étape où se corrige une erreur de validateCreation (code + where). */
 export function stepOfError(e) {
   const c = e?.code || '';
-  if (c === 'name-missing' || c === 'languages') return 'finish';
+  if (c === 'name-missing' || c === 'languages' || c === 'class-language') return 'finish';
   if (c.startsWith('species') || (c === 'skilled-choices' && e?.params?.where === 'versatile')) return 'species';
   if (c.startsWith('magic-initiate')) return 'spells';
   if (c === 'background-tool' || c === 'background-missing' || c === 'background-custom' || c === 'skilled-choices') return 'background';
@@ -239,6 +243,9 @@ export function choicesFromState(st) {
     ...(s.feat ? { feat: { ...s.feat } } : {}), ...(s.versatile ? { versatile: { ...s.versatile } } : {}),
     ...(s.options && Object.keys(s.options).length ? { options: { ...s.options } } : {}), ...(s.fightingStyle ? { fightingStyle: s.fightingStyle } : {}),
     languages: [...(s.languages || [])], ...(s.alignment ? { alignment: s.alignment } : {}),
+    // choix du niveau 1 des aptitudes de classe (N3) : Expertise et langue du roublard, bottes d'arme, invocation
+    ...(s.expertise?.length ? { expertise: [...s.expertise] } : {}), ...(s.classLanguages?.length ? { classLanguages: [...s.classLanguages] } : {}),
+    ...(s.masteries?.length ? { masteries: [...s.masteries] } : {}), ...(String(s.invocation || '').trim() ? { invocations: [String(s.invocation).trim()] } : {}),
   };
 }
 /** Achat de points : coût actuel (null si une valeur sort de 8 à 15), points restants, et si l'on peut monter/descendre une valeur. */
@@ -354,15 +361,29 @@ export function advanceArgs(st, { light = false, die = 8 } = {}) {
   if (st.feat === 'asi') { const asi = asiFromChoice(st.asiMode, st.asiA, st.asiB); if (asi) { a.feat = 'ability-score-improvement'; a.asi = asi; } } else if (st.feat && st.feat !== 'later' && !String(st.feat).startsWith('__')) {
     a.feat = st.feat;
     if (st.featAsi) a.asi = { [st.featAsi]: 1 };
+    // N21/N27 : dons d'origine pris à la montée de niveau (Doué : compétences ou outils ; Initié à la magie : liste et sorts)
+    if (st.feat === 'skilled' && st.featSkills?.length) a.featSkills = [...st.featSkills];
+    if (st.feat === 'magic-initiate') {
+      if (st.featList) a.featList = st.featList;
+      if (st.featAbility) a.featAbility = st.featAbility;
+      if (st.featCantrips?.length || st.featSpell) a.featSpells = { cantrips: [...(st.featCantrips || [])], spell: st.featSpell || null };
+    }
   }
   if (st.skills?.length) a.skills = [...st.skills];
   if (st.expertise?.length) a.expertise = [...st.expertise];
   if (st.languages?.length) a.languages = st.languages.map((x) => String(x).trim()).filter(Boolean);
+  if (st.tools?.length) a.tools = [...st.tools];
+  if (st.masteries?.length) a.masteries = [...st.masteries];
   const opts = Object.fromEntries(Object.entries(st.options || {}).filter(([, v]) => v));
   if (Object.keys(opts).length) a.options = opts;
   const add = [...(st.cantrips || []).map((id) => ({ id, rec: true })), ...(st.spells || []).map((id) => ({ id, prepared: true })), ...(st.spellbook || []).map((id) => ({ id, book: true }))];
+  // sorts d'aptitude (Découvertes magiques, Arcanum mystique, Évocateur érudit, Maîtrise des sorts, Sorts de prédilection) : après le grimoire
+  for (const [feature, ids] of Object.entries(st.fspells || {})) for (const id of ids || []) add.push({ id, feature });
   const remove = st.replaceFrom && st.replaceTo ? [st.replaceFrom] : [];
-  if (st.replaceFrom && st.replaceTo) add.push({ id: st.replaceTo, prepared: st.replaceKind !== 'cantrip' });
+  // J-21 : le type de remplacement suit la classe (un clerc ne remplace qu'un sort mineur à chaque niveau)
+  const rk = replaceKinds(st.classId);
+  const kind = !rk.length || rk.includes(st.replaceKind) ? st.replaceKind : rk[0];
+  if (st.replaceFrom && st.replaceTo) add.push({ id: st.replaceTo, prepared: kind !== 'cantrip' });
   if (add.length || remove.length) a.spells = { add, remove };
   if (String(st.note || '').trim()) a.note = String(st.note).trim().slice(0, 300);
   return { args: a };
@@ -372,17 +393,27 @@ export function advanceArgs(st, { light = false, die = 8 } = {}) {
  * Une amélioration de caractéristique ou un don peut être reporté (« plus tard ») ; les sorts peuvent se choisir ensuite
  * dans « Mes sorts » : ils ne bloquent pas.
  */
-export function choicesErrors(st, opts) {
+export function choicesErrors(st, opts, o = {}) {
   const out = [];
+  const step = o.step || 'choices';
   for (const ch of opts?.choices || []) {
+    // étape « Sorts » : sorts d'aptitude (seulement s'il y en a assez dans les données chargées)
+    if (step === 'spells') {
+      if (ch.kind === 'feature-spells' && (st.fspells?.[ch.feature] || []).length !== ch.n && (!o.pool || o.pool(ch) >= ch.n)) out.push({ key: 'g2.lvl.err.fspells', vars: { n: ch.n } });
+      continue;
+    }
     if ((ch.kind === 'feat' || ch.kind === 'epic-boon')) {
       if (!st.feat || String(st.feat).startsWith('__')) out.push({ key: ch.kind === 'feat' ? 'g2.lvl.err.feat' : 'g2.lvl.err.boon', vars: {} });
       else if (st.feat === 'asi' && !asiFromChoice(st.asiMode, st.asiA, st.asiB)) out.push({ key: 'g2.lvl.err.asi', vars: {} });
+      else if (st.feat === 'skilled' && (st.featSkills || []).length !== 3) out.push({ key: 'g2.lvl.err.skilled', vars: {} });
+      else if (st.feat === 'magic-initiate' && (!st.featList || !st.featAbility || (st.featCantrips || []).length !== 2 || !st.featSpell)) out.push({ key: 'g2.lvl.err.mi', vars: {} });
     }
     if (ch.kind === 'skill' && (st.skills || []).length !== ch.n) out.push({ key: 'g2.lvl.err.skills', vars: { n: ch.n } });
     if (ch.kind === 'expertise' && (st.expertise || []).length !== ch.n && !st.noProf) out.push({ key: 'g2.lvl.err.expertise', vars: { n: ch.n } });
     if (ch.kind === 'language' && (st.languages || []).length !== ch.n) out.push({ key: 'g2.lvl.err.languages', vars: { n: ch.n } });
-    if (ch.kind === 'option' && !st.options?.[ch.detail]) out.push({ key: 'g2.lvl.err.option', vars: {} });
+    if (ch.kind === 'option' && !ch.optional && !st.options?.[ch.detail]) out.push({ key: 'g2.lvl.err.option', vars: {} });
+    if (ch.kind === 'tool' && (st.tools || []).length !== ch.n) out.push({ key: 'g2.lvl.err.tools', vars: { n: ch.n } });
+    if (ch.kind === 'weapon-mastery' && (st.masteries || []).length !== ch.n && (ch.options || []).filter((x) => !x.owned).length >= ch.n) out.push({ key: 'g2.lvl.err.masteries', vars: { n: ch.n } });
     if (ch.kind === 'fighting-style' && !st.options?.['fighting-style'] && !(st.feat && !String(st.feat).startsWith('__') && st.feat !== 'asi' && st.feat !== 'later' && st.styleFeat !== false)) out.push({ key: 'g2.lvl.err.style', vars: {} });
   }
   return out;
@@ -394,27 +425,75 @@ export function choicesErrors(st, opts) {
  */
 export function pendingFeats(sheet) {
   const levels = Array.isArray(sheet?.build?.levels) ? sheet.build.levels : [];
-  let due = 0;
+  const gen = (id) => ['general', 'epic-boon'].includes(FEATS[id]?.cat);
+  // N21 : un niveau d'amélioration peut prendre un don de toute catégorie (enregistré dans build.levels[].feat) ;
+  // une prise reportée (featTake) laisse une ligne dans build.feats : ligne d'un don général ou faveur (fiches 2.0), ou { slot: true }
+  let due = 0, filledGeneral = 0;
   for (const e of levels) {
     const c = getClass(e.classId);
-    if (c && !e.created && (c.asi.includes(e.classLevel) || e.classLevel === 19)) due += 1;
+    if (!c || e.created || !(c.asi.includes(e.classLevel) || e.classLevel === 19)) continue;
+    if (!e.feat) due += 1;
+    else if (gen(e.feat)) filledGeneral += 1;
   }
   let taken = 0;
-  for (const [id, list] of Object.entries(sheet?.build?.feats || {})) if (['general', 'epic-boon'].includes(FEATS[id]?.cat) && Array.isArray(list)) taken += list.length;
-  return Math.max(0, due - taken);
+  for (const [id, list] of Object.entries(sheet?.build?.feats || {})) {
+    if (!Array.isArray(list)) continue;
+    const slots = list.filter((x) => x?.slot).length;
+    taken += slots + (gen(id) ? list.length - slots : 0);
+  }
+  return Math.max(0, due - Math.max(0, taken - filledGeneral));
+}
+/**
+ * Sorts proposés pour un choix « feature-spells » (Découvertes magiques, Arcanum mystique, Évocateur érudit, Maîtrise des sorts,
+ * Sorts de prédilection) : fiches SRD des listes et niveaux permis, pas déjà sur la fiche ; pour un sort « du grimoire »,
+ * seulement ceux du grimoire (y compris ceux écrits à cette montée de niveau).
+ */
+export function featureSpellPool(fc, sheet, srd = [], st = {}) {
+  const mine = normSpells(sheet?.spells);
+  const book = new Set([...mine.filter((e) => e.classId === 'wizard' && e.book).map((e) => e.id), ...(st.spellbook || [])]);
+  return (srd || []).filter((r) => Array.isArray(r.cls) && r.cls.some((x) => fc.lists.includes(x)) && fc.levels.includes(r.lvl)
+    && (!fc.school || r.sch === fc.school) && (!fc.ct || r.ct === fc.ct)
+    && (fc.inBook ? book.has(r.id) && !mine.some((e) => e.id === r.id && e.feature === fc.feature)
+      : !mine.some((e) => e.id === r.id && e.classId === fc.classId) && ![...(st.spellbook || []), ...(st.spells || []), ...(st.cantrips || [])].includes(r.id)))
+    .sort((a, b) => a.lvl - b.lvl || String(a.n).localeCompare(String(b.n)));
 }
 /** Remplace les identifiants de sorts de advance.spells.add par leurs fiches SRD (le moteur vérifie liste et niveau). */
 export function withSpellRecords(args, srd = [], classId) {
-  if (!args?.spells) return args;
   const lib = new Map((srd || []).map((r) => [r.id, r]));
+  const out = { ...args };
+  if (args?.featSpells) out.featSpells = { cantrips: (args.featSpells.cantrips || []).map((id) => lib.get(id)).filter(Boolean), spell: lib.get(args.featSpells.spell) || null };
+  if (!args?.spells) return out;
   const add = args.spells.add.map((x) => {
     const rec = lib.get(x.id);
     const o = { ...(rec ? { spell: rec } : { id: x.id, name: x.id }), classId };
     if (x.prepared && (rec?.lvl ?? 1) > 0) o.prepared = true;
     if (x.book) { o.book = true; o.prepared = false; }
+    if (x.feature) o.feature = x.feature;
     return o;
   });
-  return { ...args, spells: { add, remove: args.spells.remove } };
+  return { ...out, spells: { add, remove: args.spells.remove } };
+}
+/** Propriétés de botte d'arme (noms anglais gardés en français, comme les autres termes de jeu). */
+const MASTERY_NAMES = ['cleave', 'graze', 'nick', 'push', 'sap', 'slow', 'topple', 'vex'];
+/**
+ * Libellé d'une attaque dans le récapitulatif (J-06) : sans parenthèses imbriquées. « Dagger (Nick) » / « Dague (2e attaque) »
+ * → « Dague (2e attaque, Nick) » en français, « Dagger (Nick) » en anglais ; un nom sans précision garde le format du joueur
+ * (tt(en, fr)) ; une précision anglaise autre qu'une botte (« thrown ») est supposée traduite dans le nom français.
+ */
+export function attackLabel(en, fr, lang = 'fr', tt = (a, b) => (a && b && a !== b ? `${a} (${b})` : b || a || '')) {
+  const split = (s) => { const m = /^(.*?)\s*\((.*)\)\s*$/.exec(String(s || '').trim()); return m ? [m[1].trim(), m[2].split(/\s*,\s*/).filter(Boolean)] : [String(s || '').trim(), []]; };
+  const [eb, eq] = split(en), [fb, fq] = split(fr);
+  if (lang === 'en') return en || fr || '';
+  if (!eq.length && !fq.length) return tt(en, fr);
+  const extra = eq.filter((q) => MASTERY_NAMES.includes(q.toLowerCase()) && !fq.some((x) => x.toLowerCase() === q.toLowerCase()));
+  const quals = [...fq, ...extra];
+  return `${fb || eb}${quals.length ? ` (${quals.join(', ')})` : ''}`;
+}
+/** Remplacement d'un sort à la montée de niveau (J-21) : 'spell' si la classe change un sort préparé à chaque niveau, 'cantrip' si elle remplace un sort mineur. */
+export function replaceKinds(classId) {
+  const sc = SPELLCASTING[classId];
+  if (!sc) return [];
+  return [...(sc.change.when === 'level' ? ['spell'] : []), ...(sc.cantripSwap === 'level' ? ['cantrip'] : [])];
 }
 /** Libellé d'une compétence (identifiant long du SRD ou de la fiche) : { en, fr }. */
 export function skillTerm(id) {

@@ -144,3 +144,7 @@
 .g2-xpadd .form-err { flex-basis: 100%; margin: 0; }
 .g2-xpadd .form-err:empty { display: none; }
 .g2-xplog li { align-items: center; }
+
+/* R2 (F3) : l'attribution officielle du SRD 5.2.1 contient deux longues adresses ; elles se coupent au lieu de faire déborder
+   l'écran (390 px, texte XL). Petits textes d'aide et attributions seulement. */
+p.small.muted, p.xsmall.muted, .attrib, .mj-attrib, .esp-srd, .g2-srd, .ou-attrib { overflow-wrap: anywhere; }

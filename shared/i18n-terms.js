@@ -136,14 +136,10 @@ export const ALIGNMENTS = Object.freeze([
   { id: 'le', en: 'Lawful Evil', fr: 'Loyal Mauvais' }, { id: 'ne', en: 'Neutral Evil', fr: 'Neutre Mauvais' }, { id: 'ce', en: 'Chaotic Evil', fr: 'Chaotique Mauvais' },
   { id: 'unaligned', en: 'Unaligned', fr: 'Sans alignement' },
 ]);
-/** Historiques du PHB 2024 (VF d'AideDD, « Description des historiques » ; le SRD 5.2.1 en donne quatre). */
+/** Historiques du SRD 5.2.1 (VF 2024 d'AideDD) : les seuls que l'appli nomme ; un autre historique reste un texte libre. */
 export const BACKGROUNDS = Object.freeze([
-  { id: 'acolyte', en: 'Acolyte', fr: 'Acolyte' }, { id: 'artisan', en: 'Artisan', fr: 'Artisan' }, { id: 'charlatan', en: 'Charlatan', fr: 'Charlatan' },
-  { id: 'criminal', en: 'Criminal', fr: 'Criminel' }, { id: 'entertainer', en: 'Entertainer', fr: 'Artiste' }, { id: 'farmer', en: 'Farmer', fr: 'Fermier' },
-  { id: 'guard', en: 'Guard', fr: 'Garde' }, { id: 'guide', en: 'Guide', fr: 'Guide' }, { id: 'hermit', en: 'Hermit', fr: 'Ermite' },
-  { id: 'merchant', en: 'Merchant', fr: 'Marchand' }, { id: 'noble', en: 'Noble', fr: 'Noble' }, { id: 'sage', en: 'Sage', fr: 'Sage' },
-  { id: 'sailor', en: 'Sailor', fr: 'Marin' }, { id: 'scribe', en: 'Scribe', fr: 'Scribe' }, { id: 'soldier', en: 'Soldier', fr: 'Soldat' },
-  { id: 'wayfarer', en: 'Wayfarer', fr: 'Voyageur' },
+  { id: 'acolyte', en: 'Acolyte', fr: 'Acolyte' }, { id: 'criminal', en: 'Criminal', fr: 'Criminel' },
+  { id: 'sage', en: 'Sage', fr: 'Sage' }, { id: 'soldier', en: 'Soldier', fr: 'Soldat' },
 ]);
 /** Langues (VF 2024 d'AideDD, « Création de personnage » : langues courantes et rares). */
 export const LANGUAGES = Object.freeze([

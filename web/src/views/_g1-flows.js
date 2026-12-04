@@ -670,6 +670,11 @@ export async function featureFlow(ctx, c, id, o = {}) {
   if (id === 'divine-spark') fields.push({ id: 'mode', label: t('g1.feat.mode'), type: 'seg', value: 'heal', options: [['heal', t('g1.mode.heal')], ['harm', t('g1.mode.harm')]] }, { id: 'target', label: t('g1.feat.target'), type: 'seg', value: 'other', options: [['self', t('g1.target.self')], ['other', t('g1.target.other')]] });
   if (id === 'wild-shape') fields.push({ id: 'form', label: t('g1.feat.form'), maxlength: 60 });
   if (o.noFocus) args.focus = false;
+  // Sorcellerie incarnée (ensorceleur 7, chantier R2 / N28) : plus d'utilisation, coût de remplacement sur confirmation
+  if (f.alt && f.uses && f.uses.value < f.cost) {
+    if (!(await confirm(t('g2.feat.altQ', { name, alt: termText(f.alt.en, f.alt.fr), n: f.alt.cost }), { ok: t('g2.feat.altOk', { n: f.alt.cost }) }))) return null;
+    args.points = true;
+  }
   const dice = ROLLS.has(id) || (id === 'patient-defense' && !o.noFocus && (cur.sheet.classes || []).some((e) => e.id === 'monk' && e.level >= 10));
   if (dice && physical(ctx)) fields.push({ id: 'given', label: t('g1.feat.physical'), maxlength: 40, hint: t('g1.feat.physicalHint'), placeholder: '7' });
   let intro = '';

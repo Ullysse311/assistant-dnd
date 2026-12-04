@@ -25,7 +25,7 @@ The same goes for your character: in the sheet → Settings, choose what the gro
 
 ## 3. My space
 
-- **Sheet**: light tracking (HP, AC, conditions, Heroic Inspiration, resources) or a full sheet for the 12 classes of the 2024 SRD (abilities, skills, one-tap attacks, spell slots, Concentration, class resources, Hit Point Dice, Death Saving Throws, guided rests, leveling up). Keep a **photo of your paper sheet** at hand. Every change can be undone (↶ at the top or Ctrl+Z) and is logged in the history.
+- **Sheet**: light tracking (HP, AC, conditions, Heroic Inspiration, resources) or a full sheet for the 12 classes of the SRD 5.2.1 (abilities, skills, one-tap attacks, spell slots, Concentration, class resources, Hit Point Dice, Death Saving Throws, guided rests, leveling up). Keep a **photo of your paper sheet** at hand. Every change can be undone (↶ at the top or Ctrl+Z) and is logged in the history.
 - **Command bar** (Ctrl+K anywhere, or at the top of My space):
   - `-7 goblin` (damage), `+8` or `heal 8`, `temp 5`
   - `+12 gp`, `-3 sp`
@@ -84,4 +84,4 @@ Your phone's Back button closes the open window first; leaving a wiki page you a
 | Esc | Close the open window |
 
 ---
-Rules content: System Reference Document 5.2.1 (Wizards of the Coast LLC), CC-BY-4.0 license. The Grimoire uses no Dungeons & Dragons trademark.
+Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

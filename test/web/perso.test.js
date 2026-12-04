@@ -127,7 +127,9 @@ function stateFor(classId, over = {}) {
     feat: { cantrips: ['light', 'mage-hand'], spell: 'magic-missile', ability: 'int' }, languages: ['elvish', 'dwarvish'],
     options: classId === 'cleric' ? { 'divine-order': 'protector' } : classId === 'druid' ? { 'primal-order': 'warden' } : {}, fightingStyle: classId === 'fighter' ? 'defense' : '',
     cantrips: sc ? sc.recommended.cantrips.slice(0, co.class.cantrips) : [], spells: sc ? (sc.spellbook ? sc.recommended.spells.slice(0, co.class.prepared) : sc.recommended.spells) : [],
-    spellbook: sc?.spellbook ? sc.recommended.spells : [], ...over,
+    spellbook: sc?.spellbook ? sc.recommended.spells : [],
+    // N3 : roublard, Expertise dans deux compétences maîtrisées et une langue au choix
+    ...(classId === 'rogue' ? { expertise: co.class.skills.from.filter((x) => !['arcana', 'history', 'perception'].includes(x)).slice(0, 2), classLanguages: ['draconic'] } : {}), ...over,
   };
   if (classId === 'druid') st.cantrips = [...st.cantrips];
   return st;
@@ -248,9 +250,10 @@ test('montée de niveau : PV (B-08, B-09), arguments de advance, sorts, choix ob
   // choix obligatoires
   const f3 = newSheet({ classes: [{ id: 'fighter', level: 3 }] });
   const fo = levelUpOptions(f3, 'fighter');
-  assert.deepEqual(choicesErrors({}, fo).map((e) => e.key), ['g2.lvl.err.feat']);
-  assert.deepEqual(choicesErrors({ feat: 'asi', asiMode: 'two', asiA: 'str' }, fo).map((e) => e.key), ['g2.lvl.err.asi']);
-  assert.deepEqual(choicesErrors({ feat: 'later' }, fo), []);
+  // guerrier 4 : une botte d'arme de plus (Weapon Mastery 3 → 4, choix proposé : R2)
+  assert.deepEqual(choicesErrors({}, fo).map((e) => e.key), ['g2.lvl.err.feat', 'g2.lvl.err.masteries']);
+  assert.deepEqual(choicesErrors({ feat: 'asi', asiMode: 'two', asiA: 'str', masteries: ['longsword'] }, fo).map((e) => e.key), ['g2.lvl.err.asi']);
+  assert.deepEqual(choicesErrors({ feat: 'later', masteries: ['longsword'] }, fo), []);
   const b1 = newSheet({ classes: [{ id: 'bard', level: 1 }] });
   assert.deepEqual(choicesErrors({ expertise: ['performance'] }, levelUpOptions(b1, 'bard')).map((e) => e.key), ['g2.lvl.err.expertise']);
 });

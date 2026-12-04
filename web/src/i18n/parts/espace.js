@@ -12,7 +12,7 @@ const fr = {
   'espace.open': 'Ouvrir',
   'espace.untitled': 'Sans titre',
   'espace.undo.create': 'création de « {title} »',
-  'espace.srd': 'Textes des aptitudes : SRD 5.2.1 de Wizards of the Coast LLC, sous licence CC-BY-4.0 (en anglais).',
+  'espace.srd': 'Textes des aptitudes en anglais. This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
 
   // ---- visibilité
   'espace.vis.gm': 'Au MJ',
@@ -368,7 +368,7 @@ const fr = {
   'espace.wiz.next': 'Suivant',
   'espace.wiz.create': 'Créer',
   'espace.wiz.created': 'Fiche de {name} prête.',
-  'espace.wiz.nextSteps': 'Il reste à cocher tes compétences de classe (fiche → Skills (Compétences), crayon) et, dès le niveau 4, ton don.',
+  'espace.wiz.nextSteps': 'Il reste à cocher tes compétences de classe (fiche → Skills (Compétences), crayon) et à noter le don d’origine de ton historique (dès le niveau 1) ; d’autres dons viendront avec les améliorations de caractéristique.',
   'espace.mode.label': 'Niveau de suivi',
   'espace.mode.light': 'Suivi léger',
   'espace.mode.full': 'Fiche complète',
@@ -692,7 +692,7 @@ const en = {
   'espace.open': 'Open',
   'espace.untitled': 'Untitled',
   'espace.undo.create': 'creating "{title}"',
-  'espace.srd': 'Feature texts: SRD 5.2.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.',
+  'espace.srd': 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
 
   'espace.vis.gm': 'To the GM',
   'espace.vis.custom': 'Pick people…',
@@ -1040,7 +1040,7 @@ const en = {
   'espace.wiz.next': 'Next',
   'espace.wiz.create': 'Create',
   'espace.wiz.created': '{name}’s sheet is ready.',
-  'espace.wiz.nextSteps': 'Next, check your class skills (sheet → Skills, pencil icon) and, from level 4, your feat.',
+  'espace.wiz.nextSteps': 'Next, check your class skills (sheet → Skills, pencil icon) and note your background’s Origin feat (from level 1); more feats come with Ability Score Improvements.',
   'espace.mode.label': 'Tracking level',
   'espace.mode.light': 'Light tracking',
   'espace.mode.full': 'Full sheet',

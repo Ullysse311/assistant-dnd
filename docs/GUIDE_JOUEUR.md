@@ -24,7 +24,7 @@ Ton personnage aussi : dans sa fiche → Réglages, choisis ce que le groupe voi
 
 ## 3. Mon espace
 
-- **Fiche** : suivi léger (PV, CA, états, inspiration, ressources) ou fiche complète des 12 classes du SRD 2024 (caractéristiques, compétences, attaques en un geste, emplacements de sorts, concentration, ressources de classe, dés de vie, jets contre la mort, repos guidés, montée de niveau). Garde une **photo de ta fiche papier** à portée de doigt. Chaque changement s'annule (bouton ↶ en haut ou Ctrl+Z) et laisse une ligne dans l'historique.
+- **Fiche** : suivi léger (PV, CA, états, inspiration, ressources) ou fiche complète des 12 classes du SRD 5.2.1 (caractéristiques, compétences, attaques en un geste, emplacements de sorts, concentration, ressources de classe, dés de vie, jets contre la mort, repos guidés, montée de niveau). Garde une **photo de ta fiche papier** à portée de doigt. Chaque changement s'annule (bouton ↶ en haut ou Ctrl+Z) et laisse une ligne dans l'historique.
 - **Barre de commande** (Ctrl+K partout, ou en tête de Mon espace) :
   - `-7 gobelin` (dégâts), `+8` ou `soin 8`, `temp 5`
   - `+12 po`, `-3 pa`
@@ -84,4 +84,4 @@ Le bouton « retour » du téléphone ferme d'abord la fenêtre ouverte ; quitte
 | Échap | Fermer la fenêtre ouverte |
 
 ---
-Contenu de règles : System Reference Document 5.2.1 (Wizards of the Coast LLC), licence CC-BY-4.0. Le Grimoire n'utilise aucune marque Dungeons & Dragons.
+Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

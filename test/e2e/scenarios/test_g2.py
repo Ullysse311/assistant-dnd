@@ -150,6 +150,13 @@ def guided_create(p, name, species, bg, cls, shots=None):
     first_radio(p, 'ord')
     if p.locator(f'{S} input[name="fs"]').count():
         click(p, 'label:has(input[name="fs"][value="defense"])')
+    # R2 (N3) : choix du niveau 1 des aptitudes de classe (Expertise, bottes d'arme, invocation)
+    if p.locator(f'{S} [data-key="cl-exp"]').count():
+        pick_n(p, 'expertise', 2)
+    if p.locator(f'{S} [data-key="cl-wm"]').count():
+        pick_n(p, 'masteries', int(re.search(r'(\d+)', p.inner_text(f'{S} [data-key="cl-wm"] legend')).group(1)))
+    if p.locator(f'{S} #g2-inv').count():
+        p.fill(f'{S} #g2-inv', 'Pact of the Tome'); settle(p, 150)
     if shots:
         shot(p, f'{shots}_class')
     next_step(p)
@@ -183,6 +190,7 @@ def guided_create(p, name, species, bg, cls, shots=None):
         next_step(p)
     # 7. finitions : langues, aperçu, création
     pick_n(p, 'languages', 2)
+    pick_n(p, 'classLanguages', 1)
     assert p.locator(f'{S} [data-key="preview"]').count() == 1, p.inner_text(f'{S} .sheet-b')[:600]
     if shots:
         shot(p, f'{shots}_finish', full_page=False)
@@ -200,7 +208,7 @@ def level_up(p, choose=None, method='fixed'):
         if choose:
             choose(p, name)
         # choix restants pris d'office : compétences, expertise, langues, sous-classe, sorts (sinon « plus tard »)
-        for n in ('skills', 'expertise', 'languages', 'cantrips', 'spells', 'spellbook', 'prepare'):
+        for n in ('skills', 'expertise', 'languages', 'tools', 'masteries', 'cantrips', 'spells', 'spellbook', 'fspells', 'prepare'):
             pick_n(p, n, 9)
         first_radio(p, 'sub')
         if p.locator(f'{S} input[name="feat"]').count() and not p.locator(f'{S} input[name="feat"]:checked').count():
@@ -208,6 +216,9 @@ def level_up(p, choose=None, method='fixed'):
         if p.locator(f'{S} [data-sa="go"]').count():
             break
         next_step(p)
+        # A1 (audit accessibilité) : le focus suit l'étape (titre « Étape n sur m »)
+        assert p.evaluate("document.activeElement?.classList.contains('g2-steph')"), 'focus perdu après « Suivant »'
+        assert 'sur' in step_name(p) or 'of' in step_name(p), step_name(p)
     assert p.locator(f'{S} [data-sa="go"]:not([disabled])').count() == 1, p.inner_text(f'{S} .sheet-b')[:800]
     recap = p.inner_text(f'{S} .sheet-b')
     click(p, '[data-sa="go"]', 1500)
@@ -243,8 +254,17 @@ def t_g2_creation(b):
         assert 'defense' in f['sheet']['feats'] and f['sheet']['skills'], f['sheet']['feats']
         shot(p, 'g2_fiche_fighter_390', full_page=True)
         no_overflow(p, 'fiche guerrier 390')
+        assert len(f['sheet'].get('masteries') or {}) == 3, f['sheet'].get('masteries')
         view(p, 'sorts')
         assert p.locator('[data-key="nocaster"]').count() == 1, 'non-lanceur : message clair'
+        # R2 (N3) : roublard halfelin, Expertise (Discrétion +7 au niveau 1 si choisie), langue au choix, bottes d'arme
+        view(p, 'fiche')
+        r = guided_create(p, 'Pipo', 'halfling', 'criminal', 'rogue', shots='g2_create_rogue_390')
+        rs = r['sheet']
+        assert sum(1 for v in rs['skills'].values() if v == 2) == 2, rs['skills']
+        assert "Thieves' Cant" in rs['languages'] and len(rs['languages']) == 5, rs['languages']
+        assert len(rs.get('masteries') or {}) == 2, rs.get('masteries')
+        no_overflow(p, 'fiche roublard 390')
         # les 8 lanceurs : création, Mes sorts, un sort mineur et un sort de niveau 1 lancés
         for name, sp, bg, cls, spell in CASTERS:
             view(p, 'fiche')

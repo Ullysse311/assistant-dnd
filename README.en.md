@@ -5,7 +5,7 @@ A group platform for a tabletop role-playing campaign (2024 rules, West Marches 
 - **Private by default**, explicit sharing (private, GM only, group, chosen players).
 - Two native versions: English, and French (game terms kept in English with the French in parentheses, as at an English-speaking table); 18 themes; screens built from modules.
 - Works on phones (installable, entries kept while offline).
-- Rules content: SRD 5.2.1 (CC-BY-4.0). No Dungeons & Dragons trademarks.
+- Rules content: SRD 5.2.1 (CC-BY-4.0), with its official attribution. No publisher trademarks, logos or artwork.
 
 ## Run it locally
 

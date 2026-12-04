@@ -99,7 +99,9 @@ export const FEATURES = [
       X.addEffect({ feature: 'wild-shape', en: `Wild Shape${a.form ? ` (${a.form})` : ''}`, fr: `Forme sauvage${a.form ? ` (${a.form})` : ''}`, rounds: 0, endsOnIncap: true });
       return { d: X.t(`${lvl} PV temporaires · ${Math.floor(lvl / 2)} h au plus`, `${lvl} Temporary HP · up to ${Math.floor(lvl / 2)} hours`) };
     } },
+  // Sorcellerie incarnée (ensorceleur 7, p. 66) : sans utilisation restante, 2 points de sorcellerie (sur demande : a.points)
   { id: 'innate-sorcery', en: 'Innate Sorcery', fr: 'Sorcellerie innée', page: 65, req: (s) => (classLevel(s, 'sorcerer') >= 1 ? 1 : 0), resource: 'innate-sorcery', cost: 1, action: 'bonus',
+    alt: (s) => (classLevel(s, 'sorcerer') >= 7 ? { resource: 'sorcery-points', cost: 2, en: 'Sorcery Incarnate', fr: 'Sorcellerie incarnée', page: 66 } : null),
     run: (s, a, X) => { X.addEffect({ feature: 'innate-sorcery', en: 'Innate Sorcery', fr: 'Sorcellerie innée', rounds: 10 }); return { d: X.t('1 minute : DD des sorts d’ensorceleur +1, avantage à leurs attaques', '1 minute: Sorcerer spell save DC +1, Advantage on their attack rolls') }; } },
   { id: 'favored-enemy', en: 'Favored Enemy', fr: 'Ennemi juré', page: 58, req: (s) => (classLevel(s, 'ranger') >= 1 ? 1 : 0), resource: 'favored-enemy', cost: 1, action: 'bonus',
     run: (s, a, X) => { X.concentrate("Hunter's Mark"); return { d: X.t('Hunter’s Mark (Marque du chasseur) sans emplacement', "Hunter's Mark without a spell slot") }; } },
@@ -128,7 +130,11 @@ export function featureList(s) {
     if (f.resource && !r) continue;
     const cost = typeof f.cost === 'function' ? f.cost({}) : f.cost || 0;
     const left = r ? r.max - r.used : null;
-    out.push({ id: f.id, en: f.en, fr: f.fr, page: f.page, action: f.action, ...(f.trigger ? { trigger: f.trigger } : {}), resource: f.resource || null, cost, uses: r ? { value: left, max: r.max } : null, available: !r || left >= cost });
+    const alt = r && left < cost && f.alt ? f.alt(s) : null;
+    const altR = alt ? s.resources?.[alt.resource] : null;
+    const altOk = !!(altR && altR.max - altR.used >= alt.cost);
+    out.push({ id: f.id, en: f.en, fr: f.fr, page: f.page, action: f.action, ...(f.trigger ? { trigger: f.trigger } : {}), resource: f.resource || null, cost, uses: r ? { value: left, max: r.max } : null, available: !r || left >= cost || altOk,
+      ...(altOk ? { alt: { resource: alt.resource, cost: alt.cost, en: alt.en, fr: alt.fr } } : {}) });
   }
   return out;
 }
@@ -182,9 +188,16 @@ export function featureAction(K) {
     if (!def.req(s)) K.fail(t(`${def.en} (${def.fr}) : cette fiche n’a pas cette aptitude.`, `${def.en}: this sheet doesn't have this feature.`), 'no-feature');
     const md = K.mods(s), pb = profBonus(s.level);
     const msgs = [];
-    const cost = typeof def.cost === 'function' ? def.cost(a) : def.cost || 0;
-    const r = def.resource ? s.resources[def.resource] : null;
+    let cost = typeof def.cost === 'function' ? def.cost(a) : def.cost || 0;
+    let r = def.resource ? s.resources[def.resource] : null;
     if (def.resource && !r) K.fail(t(`${def.en} (${def.fr}) : ressource absente de la fiche.`, `${def.en}: resource missing from the sheet.`), 'no-feature');
+    // coût de remplacement quand les utilisations sont épuisées (R2, N28) : seulement si le joueur le demande (a.points)
+    const alt = r && cost > r.max - r.used && def.alt ? def.alt(s) : null;
+    if (alt && s.resources[alt.resource]) {
+      const ar = s.resources[alt.resource];
+      if (!a.points) K.fail(t(`${def.en} (${def.fr}) : plus d’utilisation ; ${alt.en} (${alt.fr}) permet de dépenser ${alt.cost} points de sorcellerie (${ar.max - ar.used} restants, SRD p. ${alt.page}).`, `${def.en}: no uses left; ${alt.en} lets you spend ${alt.cost} Sorcery Points (${ar.max - ar.used} left, SRD p. ${alt.page}).`), 'resource-empty-alt');
+      r = ar; cost = alt.cost;
+    }
     if (r && cost > r.max - r.used) K.fail(t(`${def.en} (${def.fr}) : il faut ${cost} (${r.max - r.used} restant).`, `${def.en}: needs ${cost} (${r.max - r.used} left).`), 'resource-empty');
     if (def.action === 'bonus' && s.combat.active && s.combat.turn.bonus) msgs.push(K.M('warn', t('Action bonus déjà utilisée ce tour.', 'Bonus Action already used this turn.'), 'bonus-used'));
     if (def.action === 'reaction' && s.combat.active && s.combat.turn.reaction) msgs.push(K.M('warn', t('Réaction déjà utilisée ce round.', 'Reaction already used this round.'), 'reaction-used'));
