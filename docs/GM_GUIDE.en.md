@@ -1,8 +1,8 @@
 # GM guide — Grimoire de la Guilde 2.0
 
-For whoever runs the game (ideally on a computer) and for the server administrator. Players have their own guide: [PLAYER_GUIDE.en.md](PLAYER_GUIDE.en.md); the Claude connector has its own too: [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md).
+For whoever runs the game (ideally on a computer) and for the server administrator. In the app: **More → Help → GM guide** (the button only shows for the GM). Players have their own guide (`PLAYER_GUIDE.en.md`); the Claude connector has its own too (`CONNECTOR_CLAUDE.en.md`).
 
-> *Version française : [GUIDE_MJ.md](GUIDE_MJ.md).*
+> *Version française : `GUIDE_MJ.md`.*
 
 **You stay in charge of the rules.** The app only automates what SRD 5.2.1 describes without conditions; anything that depends on you (XP, bonuses, homebrew items, reveals) is **entered by you** or **suggested** to the players, never applied silently. You write on a player's sheet in only two ways: the **GM bonus** and **XP**, both always signed and notified.
 
@@ -13,7 +13,7 @@ A sixth space, **GM**, appears for you: **GM screen**, **Prep**, **Encounters**,
 **The GM screen** brings together:
 
 - **Initiative**: the current combat, hidden creatures included (marked "Hidden").
-- **Characters**: **tonight's party**, grouped by player. In order, that is: the attendees of the game night in progress, otherwise the characters you chose (**Choose**, and back with **Automatic**), otherwise one character per player. The same party is used for the encounter budget. Other active characters are folded underneath. A character's **⋯** button opens its **GM view**: HP, AC, passive Perception and Insight, XP, and **GM bonuses** (§ 4). The **XP** and **XP log** buttons (or **Milestone** with milestones) are at the top.
+- **Characters**: **tonight's party**, grouped by player. In order, that is: the attendees of the game night in progress, otherwise the characters you chose (**Choose**, and back with **Automatic**), otherwise each player's active character. The same party is used for the encounter budget. Other active characters are folded underneath. A character's **⋯** button opens its **GM view**: HP, AC, passive Perception and Insight, XP, and **GM bonuses** (§ 4). The **XP** and **XP log** buttons (or **Milestone** with milestones) are at the top.
 - **To the GM** (the players' questions), **Ready to reveal** (**Reveal**), **Ready encounters**, **Prep** (next session, notes), **Table screen** (§ 6) and the compendium.
 
 **Settings → Campaign** (visible to the GM only):
@@ -35,7 +35,7 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 
 ## 3. Combat
 
-**Prepare**: **GM → Encounters → New encounter**. Search SRD monsters (CR, XP, HP, AC) or create a homebrew creature; tonight's party budget is shown (low, moderate, high, per the SRD). Tick "All creatures hidden from players at first", or **Hidden** on a single line. **Launch**: the creatures enter the shared combat, with initiative rolled automatically.
+**Prepare**: **GM → Encounters → New encounter** (a prepared encounter is private: only you can see it). Search SRD monsters (CR, XP, HP, AC) or create a homebrew creature; tonight's party budget is shown (low, moderate, high, per the SRD). Tick "All creatures hidden from players at first", or **Hidden** on a single line. **Launch**: the creatures enter the shared combat, with initiative rolled automatically.
 
 **Without preparation**: **Tonight → Combat → Start combat**, then **Add monsters** (SRD search, **Custom creature**, **How many**, the **Hidden from players** box) and, if needed, **Add a character**.
 
@@ -43,11 +43,14 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 
 - **Next** / **Previous** move through the turns; a defeated monster (0 HP) is skipped.
 - On each combatant: **Damage / healing**, **Conditions**, **Reveal** / **Hide**. A hidden creature appears to players neither in the order nor as the current turn.
+- **Condition duration** (creatures only): in **Conditions**, the **Durations** part gives each condition a **Duration…** button: a number of **Rounds**, then **Ends** "at the end of the turn of…" or "at the start of the turn of…" a given combatant (by default: 1 round, end of the creature's turn; 1 minute = 10 rounds). The condition's chip shows what is left ("⏳ 1 round"). When the duration is over, a **Duration over** banner offers **Remove the condition** or **Keep it**: the condition is never removed on its own (a saving throw can end it early, another effect can extend it). Going back with **Previous** does not upset the count. Players and the table screen only see the condition, not its duration. A character's effects live on their sheet.
 - Players only see a monster's HP as "Defeated", unless you tick **Show its HP to players**.
 - **Initiative ties**: you decide (SRD). Arrows next to tied combatants move one before or after the other.
 - Characters' HP and conditions come from their sheets: you see them change live, and each player keeps their own. The AC shown is the one the sheet computes (armor, bonuses, GM bonuses).
 
-**End the combat** opens the **Combat summary**: rounds, damage dealt (log), creatures defeated and **Total: N XP** (the XP from the SRD stat blocks, for information: you decide what to award). **Award XP** opens the sheet from § 4 with that total suggested. Each player also gets their own summary, where recovering ammunition is offered to them.
+**End the combat** opens the **Combat summary**: rounds, **Damage dealt (HP lost)** ("31 (40 rolled)": damage beyond a creature's remaining HP is shown in brackets), creatures defeated and **Total: N XP** (the XP from the SRD stat blocks, for information: you decide what to award). **Award XP** opens the sheet from § 4 with that total suggested. Each player also gets their own summary, where recovering ammunition is offered to them.
+
+The summary can be opened again later: **Last combat summary** on the GM screen, or the **Ended combats** card (the last 5, with a **Summary** button) in **Tonight → Combat** when no combat is running.
 
 ## 4. XP, milestones and GM bonuses
 
@@ -58,7 +61,7 @@ With **Character advancement: Experience Points**, each player sees their total,
 **XP** (GM screen, or **Award XP** in the combat summary) opens **Award XP**:
 
 1. **XP for each**: a shared amount, which you can then change character by character.
-2. **Characters**: tonight's party is ticked; the others are folded away.
+2. **Characters**: after a combat, those who fought in it are ticked; otherwise tonight's party. The others are folded away.
 3. After a combat, the line "Defeated creatures (…): N XP in total" offers **N each** or **Share N** (split between the ticked characters). The SRD sets no split: you choose. If that combat's XP was already awarded, an "Already awarded on …" warning says so.
 4. **Reason**, **Game night**, then **Award**.
 
@@ -82,9 +85,10 @@ On the GM screen, a character's **⋯** → **GM bonuses**: **Applies to** (shee
 
 - **Draw**: **Floor**, **Wall**, **Door**, **Water**, **Difficult Terrain**, **Stairs**, **Room** (drag it), **Label**, **Symbol** (with the **Secret (GM only)** option), **Eraser**; on hexes, the terrains (plains, forest, hills, mountains, water, marsh), **Road** and **Village**. Brush **Fine**, **Medium** or **Wide**. **Undo** / **Redo** (Ctrl+Z, Ctrl+Y). One finger or a click paints; two fingers, the mouse wheel or Space pan and zoom. Saving is automatic ("Saved").
 - **Fog**: **Reveal** and **Hide** with the brush, **Whole room** (on hexes: **Hex and neighbors**), **Reveal all**, **Hide all**, **Turn fog on** / **Remove fog**, **See as players**.
+- On a computer, the **Draw** and **Fog** tools sit in the right-hand column and the map fits on the screen (from 1280 × 800); on a phone they move under the map.
 - Tapping a square shows its name ("C7", hex "0712") and, for you, **Reveal this square** / **Hide this square** and a **Secret note (GM)**.
 
-**Showing the map**: set its visibility to Group (you confirm), reveal the squares the party has discovered, then **Notify the table (N squares)**: players get a notification that opens the map. The server sends them **only** the revealed squares: never the seed, the notes, the rooms or the secret labels and symbols. On an imported picture under fog, players receive a masked picture where only the revealed squares remain visible; the original picture is never sent to them.
+**Showing the map**: set its visibility to Group (you confirm), reveal the squares the party has discovered, then **Notify the table (N squares)** ("N hexes" on a hex map): players get a notification that opens the map. The count starts from the last notice (or from every revealed cell if the table was never told): a map shared after the fact can be announced too. The server sends them **only** the revealed squares: never the seed, the notes, the rooms or the secret labels and symbols. On an imported picture under fog, players receive a masked picture where only the revealed squares remain visible; the original picture is never sent to them.
 
 **Imported picture** (the map of the Marches): **Grid…** to fit the grid (shape, square size in picture pixels, offsets, **Apply grid**). Markers linked to wiki pages work as before. **Export as PNG** saves what you see (a player gets the players' view). With the keyboard: arrows to aim, Enter to apply, Esc to leave; **Enter the position** places a marker by its coordinates.
 
@@ -92,7 +96,7 @@ On the GM screen, a character's **⋯** → **GM bonuses**: **Applies to** (shee
 
 On the GM screen, **Table screen**: enter a **Screen name** ("Living room TV"), then **Create a link**. The link is shown **only once**: **Copy the link** or **Open**. Open it in the TV's or a tablet's browser: no account is needed.
 
-The screen shows, readable from 3 m: the round and "{name}'s turn" in very large type, the initiative order **without hidden creatures**, each combatant's health in words and their conditions, the handout or map revealed during the game night (the map framed on the discovered area), the quote of the night. **Night** and **Full screen** buttons; the screen stays on. It never shows exact HP, AC, notes or anything private or GM-only: it sees at most what the group sees.
+The screen shows, readable from 3 m: the round and "{name}'s turn" in very large type, the initiative order **without hidden creatures**, each combatant's health in words and their conditions, the handout or map revealed during the game night (the map framed on the discovered area), the quote of the night. When you call a **Break**, a large "Break" panel (with the time) comes first and the rest is dimmed. **Night** and **Full screen** buttons; the screen stays on. It never shows exact HP, AC, notes or anything private or GM-only: it sees at most what the group sees.
 
 **Revoke** (after confirming) turns off the screen opened with that link at once. A link also stops working on its own after 30 days without use, or if its creator is no longer GM of the campaign or has been blocked.
 
@@ -101,17 +105,18 @@ The screen shows, readable from 3 m: the round and "{name}'s turn" in very large
 In the **Campaign wiki**, an item page has an **Item details** form (everything is optional): **Bag category**, **Magic item type**, **Rarity**, **requires attunement** and its details ("by a Wizard"), **Weight (lb.)**, **Value (gp)**, **Charges (maximum)** and **Recharge** (by hand, on a Long Rest, or a written rule such as "1d6 + 1 at dawn"), a **Weapon** (category, die, damage type, range, properties, mastery, magic bonus) or **Armor or Shield**, and up to eight **Declared effects** (what it applies to, value, when: **always**, **if equipped**, **if attuned**). The page text is the description; a picture is credited with **Caption and credit**. The **English name** is for players who play in English.
 
 - **Give**: **Add to a loot** (an existing one, or a **New loot** shared with the group), or **Reveal the page**.
-- Players tap **Take** (on the page or the loot line): the item goes into their bag, linked to its page, with only the effects you declared. Nothing applies outside a character's bag.
+- Players tap **Take** (on the page or the loot line): the item goes into their bag, linked to its page, with only the effects you declared (in plain words: "Swim Speed +30 ft"). Nothing applies outside a character's bag. **Take** does not show for someone without an active character (usually you).
+- A loot line that was taken shows "Taken by Tobin (3), Mass Baf' (1)" and only offers what is left; your loot editor keeps those takes. The player who has just taken something can **Undo**: the item goes back to the loot.
 
 ## 8. Expeditions, chronicler and fair share
 
-**Marches → Upcoming expeditions → Expeditions**: players propose and sign up; you confirm a date (reminders the day before and 2 hours before). A Slack announcement always asks for confirmation.
+**Marches → Upcoming expeditions → Expeditions**: players propose and sign up; you confirm a date (reminders the day before and 2 hours before). Slack gestures (**Announce on Slack**) only show when Slack is set up for the campaign, and the announcement always asks for confirmation.
 
-**End the expedition**: link the **Game night** and choose the **Chronicler** (the app suggests the participant who has written the fewest reports; never the GM), then, if you like, "Then award XP to the participants" (or "Then announce a level up to the participants"). The chronicler is notified; **Write the report** opens a draft pre-filled with **what the group can read**: shared log lines, combats (without hidden creatures), shared loot, revealed handouts, map squares revealed. The draft stays private until **Share with the group**; the expedition card then offers **Read the report**.
+**End the expedition**: link the **Game night** and choose the **Chronicler** (the app suggests the participant who has written the fewest reports; never the GM), then, if you like, "Then award XP to the participants" (or "Then announce a level up to the participants"). The chronicler is notified; **Write the report** opens a draft pre-filled with **what the group can read**: shared log lines, combats (without hidden creatures; "Goblin Warrior (1 of 4)" for a partly defeated group), shared loot, revealed handouts, map squares revealed. The draft stays private until **Share with the group**; the expedition card then offers **Read the report**.
 
 **Fair share of outings**: finished outings per character, the date of the last one, and "priority" for those who have played least (display only).
 
-With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, expeditions, last session, map; scenes, secrets and SRD encounters within the XP budget) and **Expedition report** (a draft from what the table wrote; nothing is shared without your say-so). See [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md).
+With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, expeditions, last session, map; scenes, secrets and SRD encounters within the XP budget) and **Expedition report** (a draft from what the table wrote; nothing is shared without your say-so). See the connector guide (Settings → Claude connector → **Read the full guide**).
 
 ## 9. Managing accounts (administrator)
 
@@ -120,22 +125,36 @@ With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, 
 - **Accounts**: search by name, username or email. Each account shows its campaigns and roles, last activity, devices and connected Claude apps. Actions, all confirmed and written to the log:
   - **Password reset link**: a new-password link shown **only once**, valid for 72 hours, single use; send it through a private channel. It replaces any previous link and signs the person out everywhere (site and Claude) when used. **Cancel the pending link** withdraws it.
   - **Sign out everywhere** (site and Claude; for yourself, this device stays signed in).
-  - **Block** / **Unblock**: signing in becomes impossible, every connection is cut, data is kept. A blocked person reads "Wrong username or password." when signing in: tell them yourself.
-  - **Make administrator** / **Remove administrator rights**. The server refuses to block or demote the last active administrator; removing your own rights requires typing your username again.
+  - **Block** / **Unblock**: signing in becomes impossible, every connection is cut, data is kept. With the right password, a blocked person reads "This account is blocked: contact the administrator." on the site (and a similar message on Claude's sign-in page); a wrong password still reads "wrong".
+  - **Make administrator** / **Remove administrator rights**. For the last active administrator, **Remove administrator rights** and **Block** are greyed out, with the reason: make someone else an administrator first. Removing your own rights requires typing your username again.
   - **Campaigns and roles**: change the role in a campaign (a campaign always keeps a GM) or **Remove** the person from a campaign (their characters and notes are kept).
 - **Pending invitations**: every link that can still be used, in every campaign, with **Revoke**.
 - **Invite without a campaign**: a link that only creates an account (an administrator account if needed, with one more confirmation). Accounts are always created through an invitation link.
 - **New campaign**: name, language of shared content and **Campaign GM** (you or another account).
-- **Administration log**: every action on accounts, memberships, invitations and campaigns, most recent first ("Julien blocked Rémy"), with **Show more**.
+- **Administration log**: every action on accounts, memberships, invitations, campaigns and backups, most recent first ("Julien blocked Rémy", "Rémy created their account with an invitation from Noah (…)"), with **Show more**. It updates live when another administrator acts.
+- **Backups**: see below.
 - **Server health** → **Check**: the same report as `admin.sh doctor`, with what to do for each item.
 
 A reset link, an invitation or a table screen stops working if the person who created it loses their rights (administrator rights removed, no longer GM) or is blocked.
 
-**Backups** happen on the server (every night, and by hand before any big operation); the app has no backup button, but **Server health** says when the last one was made. On the command line (the scripts print their messages in French):
+### Backups from the app
+
+**Settings → Administration → Backups**:
+
+- **Back up now** makes a complete backup (database copied while the site is running, uploaded files, server secret), in the same format as the nightly automatic backup. The site stays usable while it is copied. The 5 latest ones made here are kept on the server (setting `KEEP_APP_BACKUPS`).
+- The list gives each one's date and size, and when the **server's automatic backup** (`backup.sh`) last ran; that one remains the real safety net: it also keeps the configuration and can copy off the server.
+- **Download**: the archive holds all the data of every campaign (private notes included) and the server secret; your password is asked again and every download is written to the log. Keep it somewhere safe, preferably encrypted.
+- **Restore a backup** is not done from the app (the app must be stopped and all the data replaced): the screen gives the exact command to run on the server (`restore.sh` followed by the archive's path, in `data/backups/`), with `--check` to check an archive without changing anything. A downloaded archive is restored the same way, once copied to the server.
+
+**Server health** takes both kinds of backup into account and still flags a nightly backup that has stopped running.
+
+### On the command line
+
+The scripts print their messages in French.
 
 | Task | Command (on the server) |
 | --- | --- |
-| Back up now | `sudo /opt/grimoire/deploy/backup.sh --manual` |
+| Back up now (configuration included) | `sudo /opt/grimoire/deploy/backup.sh --manual` |
 | Check the latest backup | `sudo /opt/grimoire/deploy/restore.sh --check --latest` |
 | Restore | `sudo /opt/grimoire/deploy/restore.sh` |
 | Password reset link | `sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME` |
@@ -143,7 +162,7 @@ A reset link, an invitation or a table screen stops working if the person who cr
 | Block / unblock | `sudo /opt/grimoire/deploy/admin.sh disable USERNAME` / `enable USERNAME` |
 | Health check | `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` |
 
-Everything else (installation, updates, restore, security) is in the [deployment guide](DEPLOYMENT_GUIDE.en.md).
+Everything else (installation, updates, restore, security) is in the deployment guide (`DEPLOYMENT_GUIDE.en.md`, § 9 and § 10).
 
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

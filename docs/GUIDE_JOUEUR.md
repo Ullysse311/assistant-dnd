@@ -9,6 +9,7 @@ Le Grimoire est la mémoire de la table : ta fiche et ton sac, ton carnet, ce qu
 1. Ouvre le lien d'invitation reçu du MJ (ou de l'administrateur). Choisis un identifiant et un mot de passe. La langue suit ton appareil et se change sous le formulaire : **français** (termes de jeu en anglais avec le français entre parenthèses, VF 2024) ou **anglais**.
 2. L'accueil tient en 4 étapes : ton personnage et ta visibilité par défaut, ton écran (bouton **« Ajouter à l'écran d'accueil »** pour installer l'appli), un thème, Claude (facultatif).
 3. Au premier lancement de la 2.0, une visite de trois écrans montre les nouveautés. Pour la revoir : menu **☰** → **Nouveautés de la 2.0**, ou **Plus → Aide**.
+4. Ensuite, le Grimoire (installé ou non) s'ouvre directement sur ta campagne : la seule, ou la dernière ouverte sur cet appareil. Pour en changer : menu **☰** → **Changer de campagne**.
 
 ## 2. Se repérer : cinq espaces
 
@@ -53,7 +54,8 @@ Publier ne vide pas ton carnet : tu peux publier un seul passage, et dépublier 
 
 La fiche commence par l'essentiel :
 
-- **Points de vie et états** : **Dégâts**, **Soins**, **PV temp.**, puis les états. Le choix **Prochain d20** (Normal, Avantage, Désavantage) vaut pour le prochain jet ; les états (Empoisonné, À terre…) sont comptés tout seuls.
+- **Points de vie et états** : **Dégâts**, **Soins**, **PV temp.**, puis les états. Le choix **Prochain d20** (Normal, Avantage, Désavantage) vaut pour le prochain jet ; les états (Empoisonné, À terre…) sont comptés tout seuls. Avant des dégâts qui tuent sur le coup, l'appli demande confirmation (« Mort instantanée de … ? », **Appliquer quand même**).
+- **Personnage mort** : à la place des PV, un encart propose **Annuler la dernière modification** (une erreur de saisie) ou **Retour à la vie** (un sort, ou le MJ : tu indiques les **Points de vie au retour**). Annulable aussi.
 - **Attaques** en un toucher (toucher puis dégâts), avec les options de ta fiche (Sneak Attack, Sauvagerie martiale…).
 - **Aptitudes en un geste** : **Utiliser** dépense la ressource et applique ce que décrit le SRD (Second Wind, Rage, Flurry of Blows, Lay On Hands…). Annulable.
 - **Bonus et calculs** → **Détail** : d'où vient chaque point de ta CA, de ta vitesse, de ton initiative, de tes sauvegardes. Touche aussi la CA, l'initiative ou la vitesse. Les bonus accordés par le MJ sont signés ; seul le MJ peut les changer.
@@ -69,11 +71,12 @@ La fiche commence par l'essentiel :
 
 ### Sac et objets
 
-- Tape un nom dans **Inventaire** puis **Ajouter** : un objet du SRD est reconnu (poids, prix, profil d'arme ou d'armure).
+- Tape un nom dans **Inventaire** puis **Ajouter** : un objet du SRD est reconnu (poids, prix, profil d'arme ou d'armure). Si ce nom est aussi celui d'un **objet magique** du SRD (« Pierre porte-bonheur »), l'appli te demande : **Objet magique du SRD** (rareté, harmonisation, description) ou **Mon objet** (ton objet à toi, sans rien de magique).
 - **Objet complet…** pour un objet maison : description, poids, valeur, rareté, harmonisation, charges, arme, armure ou bouclier, effets déclarés. L'objet ne fait que ce que toi ou ton MJ déclarez.
-- **Depuis la campagne** : prends un objet créé par le MJ ou une ligne de butin, avec **Prendre**.
+- **Depuis la campagne** : prends un objet créé par le MJ ou une ligne de butin, avec **Prendre**. Le butin garde la trace (« Pris par Tobin (3) ») et ne propose plus que ce qui reste ; **Annuler** rend l'objet au butin.
 - Sur chaque objet : **Équiper** / **Ôter**, **Harmoniser**, charges −/+. Une arme équipée apparaît dans tes attaques, une armure équipée fait ta CA.
-- En haut : la **Bourse** (**Gagner**, **Payer**, **Changer**) et le **Poids porté**.
+- En haut : la **Bourse** (**Gagner**, **Payer**, **Changer**) et le **Poids porté**. Un objet sans poids (fiche 1.x, import) est compté au poids du SRD quand son nom correspond (« estimé ») ; **Inscrire ces N poids** les enregistre.
+- Fiche venue de la 1.x : si ton armure est « réglée dans l'ancienne fiche », **Relier au sac** en fait un objet équipé du sac (la CA ne change pas).
 
 ### Expérience et montée de niveau
 
@@ -94,7 +97,7 @@ Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu pa
 | `pain +3`, `rage`, `second souffle`, `lance 2 dagues`, `équipe le bouclier` | réserve, aptitudes, armes lancées, équipement |
 | `xp +300 gobelins`, `note : le forgeron a menti`, `1d20+6 adv` | XP, note, jet |
 
-**?** affiche l'aide complète. Si l'IA est activée (voir § 7), une commande incomprise peut être confiée à Claude.
+Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dégâts tapés ici. **?** affiche l'aide complète. Si l'IA est activée (voir § 7), une commande incomprise peut être confiée à Claude.
 
 ## 5. Le soir de la partie
 
@@ -108,12 +111,13 @@ Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu pa
 
 ### Tes vrais dés
 
-**Ce soir → Dés → Mes dés : Mes vrais dés**. Chaque jet de la fiche et du combat demande alors **J'ai lancé…** : tape la valeur de ton d20 (deux valeurs en avantage ou désavantage) et, si tu veux, celles des autres dés ; l'appli ajoute les bonus de ta fiche et signale le 20 et le 1 naturels. **Lancer avec l'appli** reste possible à tout moment.
+**Ce soir → Dés → Mes dés : Mes vrais dés**. Chaque jet de la fiche et du combat demande alors **J'ai lancé…** : tape la valeur de ton d20 (deux valeurs en avantage ou désavantage) et, si tu veux, celles des autres dés ; l'appli ajoute les bonus de ta fiche et signale le 20 et le 1 naturels. Un halfelin qui saisit un 1 au d20 se voit proposer sa Chance : **Relancer le dé** (le nouveau résultat compte) ou **Garder le 1**. **Lancer avec l'appli** reste possible à tout moment.
 
 ## 6. La compagnie et les Marches
 
 - **Base commune** : PNJ, lieux, factions, objets, créatures rencontrées, indices. Chaque fiche a son historique, ses liens retour et ses commentaires. Les statistiques des monstres suivent le réglage du MJ (souvent « après révélation »).
-- **Collections** (Personnage) : tes registres, privés par défaut : chaussures gauches, **carnet des boulangeries** (notes en demi-étoiles, regroupement « Par adresse »), dons, trophées, cicatrices… Un registre peut être relié à une réserve : une visite propose d'ajouter les pains obtenus.
+- **Collections** (Personnage) : tes registres, privés par défaut : chaussures gauches, **carnet des boulangeries** (notes en demi-étoiles, regroupement « Par adresse »), dons, trophées, cicatrices… Un registre peut être relié à une réserve (**Réserve liée**, proposée à la création du carnet des boulangeries) : une visite propose d'ajouter les pains obtenus, sauf pour un **Repas sur place**.
+- **Butin** (Compagnie) : **Prendre** met un objet dans ton sac ; chaque ligne montre qui a pris quoi (« Pris par … ») et, quand tout est parti, « Pris ».
 - **Marches → Carte** : les cartes du MJ ; sous le brouillard, tu ne vois que les cases qu'il a révélées.
 - **Marches → Prochaines sorties** : **Proposer une expédition**, s'inscrire, donner ses **Disponibilités**. Après une expédition, le **chroniqueur** désigné reçoit un brouillon de rapport : **Écrire le rapport**, compléter, puis **Publier au groupe**.
 
@@ -125,10 +129,10 @@ Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu pa
 
 ## 8. Réglages utiles
 
-- **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), animations, ambiance de nuit, onglets visibles.
+- **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés.
 - **Notifications** : **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil).
-- **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…).
+- **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
 
 ## 9. Hors ligne et raccourcis
 

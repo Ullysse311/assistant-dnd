@@ -115,8 +115,8 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `list_features` / `use_feature` | the SRD features usable in one go (Second Wind, Rage, Flurry of Blows, Lay On Hands…) with their uses left; use one by its id or its name (physical dice accepted in `dice`) | no / yes |
 | `get_xp` | XP, level, next threshold, level up available (never forced), XP log; says whether the campaign uses XP or milestones | no |
 | `award_xp` | **GM only**: award XP to one or more characters (reason, session); each player is notified | yes |
-| `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…) | no / yes |
-| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server** | no |
+| `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…); a field the register does not have is refused (nothing is created) and the error lists the expected fields | no / yes |
+| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group | no |
 | `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
 
 The server offers 39 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
@@ -140,10 +140,11 @@ The server offers 39 tools and five ready-made prompts: **Session recap**, **Pre
 | GM bonus and XP (`gm_bonus`, `award_xp`) | no | yes, on the characters of their campaign | no |
 | Roll dice, add to the session log | yes | yes (also a roll for a player character) | no |
 | Add an entry to a register | your registers | their registers | no |
+| Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 
 **What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen tokens (no tool reads them, and a display token does not open the connector).
 
-**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
+**Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Numbers and speeds are written as in the app: "6,500 XP", and speeds in feet for an English account, in metres for a French one (the connector follows the account language, not the **Distances** setting). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
 
 Example requests:
 
@@ -188,6 +189,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | "Invalid authorization request" page | Unknown application (database reset, or a registration that was never used and got cleaned up after 24 hours) or a return address that is not allowed: remove the connector in Claude and add it again. |
 | "Sign-in session expired" page | The form is more than an hour old, or your browser blocks the Grimoire's cookies: start the connection again from Claude. |
 | "Wrong username or password" / "Too many attempts" | Check your Grimoire credentials; after too many tries, wait a minute. |
+| "This account is blocked: contact the Grimoire's administrator." | The administrator has blocked your account (this message only shows with the right password): ask them to unblock it. |
 | Claude says you are not a member of any campaign | Ask the GM for an invitation, then try again (no need to reconnect). |
 | Claude asks you to reconnect | The refresh token expired (60 days without use), was revoked, or was reused more than 60 seconds after being replaced: reconnect the connector. |
 | Pages or answers in the wrong language | Pages follow your account language once you are signed in (before that, your browser's); use the **English** / **Français** link. Tool answers follow **Settings → Language** in the Grimoire. |

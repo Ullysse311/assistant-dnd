@@ -281,7 +281,7 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien" --lang en
 3. **Send each link privately** (direct message, not a public channel): the first person to open it uses it to create their account.
 4. **If you are a player rather than the GM**: once the actual GM has joined (role `gm`), switch yourself to `player` in **Settings → Campaign → Members and roles**. A campaign must always have at least one GM.
 
-**Managing accounts in the app (2.0).** As an administrator, **Settings → Administration** brings together: **Accounts** (search; for each account, its campaigns and roles, last activity, Claude connections, and the actions **Password reset link**, **Sign out everywhere**, **Block** / **Unblock**, **Make administrator** / **Remove administrator rights**), **Pending invitations** (every campaign, with **Revoke**), **Invite without a campaign**, **New campaign** (with a choice of GM), the **Administration log** and **Server health**. Every action asks for confirmation and is written to the log; the server refuses to block or demote the last active administrator, and removing your own administrator rights requires typing your username again. Details are in the [GM guide](GM_GUIDE.en.md#9-managing-accounts-administrator).
+**Managing accounts in the app (2.0).** As an administrator, **Settings → Administration** brings together: **Accounts** (search; for each account, its campaigns and roles, last activity, Claude connections, and the actions **Password reset link**, **Sign out everywhere**, **Block** / **Unblock**, **Make administrator** / **Remove administrator rights**), **Pending invitations** (every campaign, with **Revoke**), **Invite without a campaign**, **New campaign** (with a choice of GM), the **Administration log** (updated live), **Backups** (§ 9.1) and **Server health**. Every action asks for confirmation and is written to the log; for the last active administrator, "Remove administrator rights" and "Block" are greyed out (the server refuses anyway), and removing your own administrator rights requires typing your username again. A blocked person who gives the right password reads "This account is blocked: contact the administrator." Details are in the [GM guide](GM_GUIDE.en.md#9-managing-accounts-administrator).
 
 A reminder about privacy: a **Private** note can be read only by its author, not by the GM and not by the administrator, even through the app. (Whoever has access to the database file on the server can technically read everything. That is you, so keep that access to yourself.)
 
@@ -571,23 +571,24 @@ In the report, look for `✓ Grimoire 2.0.0`, `✓ Schema up to date (migrations
 
 - sign in: the **"What's new in 2.0"** tour opens once (three screens);
 - open a sheet you know (same HP, AC and initiative as before) and the Bag;
-- **Settings → Administration**: the **Accounts** list and the **Administration log** are there; **Server health** → **Check** gives the same report as `admin.sh doctor`;
+- **Settings → Administration**: the **Accounts** list and the **Administration log** are there; **Backups** → **Back up now** makes a first archive from the app; **Server health** → **Check** gives the same report as `admin.sh doctor`;
 - the Claude connector does not need to be reconnected: the new tools show up in new conversations.
 
-**6. Tell the table.** Send the [player guide](PLAYER_GUIDE.en.md) (it is also in the app: **More → Help**) and the [GM guide](GM_GUIDE.en.md) to your GM. Two settings to make once:
+**6. Tell the table.** Send the [player guide](PLAYER_GUIDE.en.md) and the [GM guide](GM_GUIDE.en.md) to your GM; both are also in the app (**More → Help**; the **GM guide** button only shows for the GM). Two settings to make once:
 
 - the GM: **Settings → Campaign → Game settings**: **Character advancement** (Experience Points or Milestones) and **Monster stats for players**;
 - each player who rolls real dice: **Tonight → Dice → My dice: My real dice**.
 
 A sheet without XP now counts as the threshold of its level (2,700 XP at level 4): nothing to fix by hand.
 
-**7. New optional settings** (`deploy/.env`). Nothing is required; the defaults suit a gaming table. These lines are not in `.env.example`: add them by hand if you want to change them.
+**7. New optional settings** (`deploy/.env`). Nothing is required; the defaults suit a gaming table. The three `LOGIN_*` settings are listed, commented out, in the 2.0 `deploy/.env.example`; your `deploy/.env`, which the update keeps as it is, does not have them: add by hand the line you want to change.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `LOGIN_RATE_LIMIT` | 10 | **changed in 2.0**: now counts only **failed** sign-ins per minute and per IP address (a whole table behind the same router can sign in at once) |
 | `LOGIN_ACCOUNT_LIMIT` | 30 | new: failed sign-ins on one account within 15 minutes, from any address, beyond which **unknown** devices are slowed down (the account is never locked) |
 | `LOGIN_ACCOUNT_SPACING` | 30 | new: seconds between two attempts from an unknown device once that cap is reached; a device that has already signed in to the account is not slowed down |
+| `KEEP_APP_BACKUPS` | 5 | new: how many backups made from the app are kept in `data/backups/` (1 to 50); no effect on `backup.sh` backups |
 
 ```bash
 sudo nano /opt/grimoire/deploy/.env        # for example LOGIN_ACCOUNT_LIMIT=20
@@ -744,7 +745,8 @@ Best practices:
 - Protect your private SSH key with a passphrase. If you switch computers, add the new key to `/root/.ssh/authorized_keys` (or to your user's `~/.ssh/authorized_keys`) before removing the old one.
 - Use a long, unique password for your Grimoire administrator account.
 - Send invitations privately; an unused invitation expires on its own (14 days by default).
-- When a player leaves or a device is lost: **Settings → Administration → Accounts** (**Sign out everywhere**, **Block**), or on the command line `admin.sh revoke-sessions USERNAME` (signs the account out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account). Blocking an account also invalidates the links, invitations and table screens it had created.
+- When a player leaves or a device is lost: **Settings → Administration → Accounts** (**Sign out everywhere**, **Block**), or on the command line `admin.sh revoke-sessions USERNAME` (signs the account out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account). Blocking an account also invalidates the links, invitations and table screens it had created; if the person gives the right password, they are told their account is blocked.
+- An archive downloaded from **Settings → Administration → Backups** holds all the data and the server secret: keep it encrypted. Every backup and every download is written to the administration log.
 - Passwords: too many failures **slow down** unknown devices (a delay that doubles from the same address, then one attempt every 30 seconds on the account) without ever locking the real owner out of their usual devices (`LOGIN_RATE_LIMIT`, `LOGIN_ACCOUNT_LIMIT`, `LOGIN_ACCOUNT_SPACING`, § 10.1).
 - Never put `deploy/.env`, a backup archive or `data/` in a git repository or on a public share. Encrypt off-server copies (§ 9.3).
 - If you suspect the Anthropic key has leaked, revoke it in the Anthropic console and replace it.
@@ -812,6 +814,8 @@ Use your provider's **rescue console** (VNC/KVM console in the Hetzner or OVHclo
 ### A backup fails
 
 Check `sudo tail -n 30 /var/log/grimoire-backup.log`, then run `sudo /opt/grimoire/deploy/backup.sh --manual` by hand to see the full error message (disk space, application stopped, rclone misconfigured…).
+
+From the app (**Back up now**): "A backup is already running." or "A backup was just made" (one at a time, not two within 30 seconds): wait a little; "Not enough free space for a backup": at least twice the size of the data must be free, so make room (`df -h /`, old archives in `data/backups/`).
 
 ### The update failed
 
@@ -918,6 +922,7 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Back up now | `sudo /opt/grimoire/deploy/backup.sh --manual` |
 | Test the latest backup | `sudo /opt/grimoire/deploy/restore.sh --check --latest` |
 | Restore | `sudo /opt/grimoire/deploy/restore.sh` |
+| Restore an archive made from the app | `sudo /opt/grimoire/deploy/restore.sh /opt/grimoire/deploy/data/backups/grimoire-YYYYMMDD-HHMMSS.tar.gz` |
 | Update | `sudo /opt/grimoire/deploy/update.sh` |
 | Health check | `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` |
 | New administrator link | `sudo /opt/grimoire/deploy/admin.sh invite --admin` |

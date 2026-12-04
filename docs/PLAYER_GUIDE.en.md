@@ -9,6 +9,7 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 1. Open the invitation link from your GM (or the administrator). Choose a username and a password. The language follows your device and can be changed under the form: **English** or **French**.
 2. The welcome tour has 4 steps: your character and your default visibility, your screen (the **Add to home screen** button installs the app), a theme, Claude (optional).
 3. The first time you open 2.0, a three-screen tour shows what is new. To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help**.
+4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**.
 
 ## 2. Finding your way: five spaces
 
@@ -53,7 +54,8 @@ Publishing does not empty your notebook: you can publish a single passage and un
 
 The sheet starts with what matters most:
 
-- **Hit Points and conditions**: **Damage**, **Heal**, **Temp HP**, then conditions. The **Next d20** choice (Normal, Advantage, Disadvantage) applies to your next roll; conditions (Poisoned, Prone…) are counted automatically.
+- **Hit Points and conditions**: **Damage**, **Heal**, **Temp HP**, then conditions. The **Next d20** choice (Normal, Advantage, Disadvantage) applies to your next roll; conditions (Poisoned, Prone…) are counted automatically. Before damage that would kill outright, the app asks first ("Instant death for …?", **Apply anyway**).
+- **Dead character**: instead of the Hit Points, a panel offers **Undo the last change** (a typo) or **Back to life** (a spell, or the GM: you enter the **Hit Points on return**). This can be undone too.
 - **Attacks** in one tap (to hit, then damage), with your sheet's options (Sneak Attack, Savage Attacker…).
 - **Features in one tap**: **Use** spends the resource and applies what the SRD describes (Second Wind, Rage, Flurry of Blows, Lay On Hands…). You can undo it.
 - **Bonuses and math** → **Breakdown**: where every point of your AC, Speed, Initiative and saving throws comes from. You can also tap your AC, Initiative or Speed. Bonuses granted by the GM are signed; only the GM can change them.
@@ -69,11 +71,12 @@ The sheet starts with what matters most:
 
 ### Bag and items
 
-- Type a name under **Inventory**, then **Add**: SRD items are recognised (weight, price, weapon or armor details).
+- Type a name under **Inventory**, then **Add**: SRD items are recognised (weight, price, weapon or armor details). If the name is also an SRD **magic item** ("Stone of Good Luck"), the app asks: **SRD magic item** (rarity, attunement, description) or **My own item** (yours, with nothing magical).
 - **Full item…** for a homebrew item: description, weight, value, rarity, attunement, charges, weapon, armor or Shield, declared effects. The item does only what you or your GM declare.
-- **From the campaign**: take an item made by the GM, or a loot line, with **Take**.
+- **From the campaign**: take an item made by the GM, or a loot line, with **Take**. The loot keeps track ("Taken by Tobin (3)") and only offers what is left; **Undo** puts the item back in the loot.
 - On each item: **Equip** / **Take off**, **Attune**, charges −/+. An equipped weapon shows in your attacks; equipped armor sets your AC.
-- At the top: the **Purse** (**Gain**, **Pay**, **Exchange**) and **Weight carried**.
+- At the top: the **Purse** (**Gain**, **Pay**, **Exchange**) and **Weight carried**. An item with no weight (1.x sheet, import) is counted at its SRD weight when its name matches ("estimate"); **Save these N weights** records them.
+- Sheet from 1.x: if your armor is "set in the old sheet", **Link to bag** turns it into an equipped item in your bag (your AC does not change).
 
 ### Experience and levelling up
 
@@ -94,7 +97,7 @@ Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk
 | `bread +3`, `rage`, `throw a dagger`, `equip shield` | stock, features, thrown weapons, equipment |
 | `xp +300 goblins`, `1d20+6 adv` | XP, a roll |
 
-**?** shows the full help. If the in-app AI is on (see § 7), a command the bar does not understand can be handed to Claude.
+A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed here. **?** shows the full help. If the in-app AI is on (see § 7), a command the bar does not understand can be handed to Claude.
 
 ## 5. Game night
 
@@ -108,13 +111,14 @@ Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk
 
 ### Your real dice
 
-**Tonight → Dice → My dice: My real dice**. Every roll on the sheet and in combat then asks **I rolled…**: type your d20 (two numbers with Advantage or Disadvantage) and, if you like, the other dice; the app adds your sheet bonuses and flags natural 20s and 1s. **Let the app roll** is always available.
+**Tonight → Dice → My dice: My real dice**. Every roll on the sheet and in combat then asks **I rolled…**: type your d20 (two numbers with Advantage or Disadvantage) and, if you like, the other dice; the app adds your sheet bonuses and flags natural 20s and 1s. A halfling who enters a 1 on the d20 is offered Luck: **Reroll the die** (the new roll counts) or **Keep the 1**. **Let the app roll** is always available.
 
 ## 6. The company and the Marches
 
 - **Campaign wiki**: NPCs, places, factions, items, creatures met, clues. Every page has its history, backlinks and comments. Monster stats follow the GM's setting (often "once revealed").
-- **Collections** (Character): your logs, private by default: left shoes, **Bakery notebook** (half-star ratings, grouped **By bakery**), gifts, trophies, scars… A log can be linked to a stock: a visit offers to add the bread you got.
-- **Marches → Map**: the GM's maps; under fog of war you only see the squares the GM has revealed.
+- **Collections** (Character): your logs, private by default: left shoes, **Bakery notebook** (half-star ratings, grouped **By bakery**), gifts, trophies, scars… A log can be linked to a stock (**Linked supply**, offered when you create the Bakery notebook): a visit offers to add the bread you got, except for a **Meal on site**.
+- **Loot** (Company): **Take** puts an item in your bag; each line shows who took what ("Taken by …") and, once everything is gone, "Taken".
+- **Marches → Map**: the GM's maps; under fog of war you only see the cells the GM has revealed.
 - **Marches → Upcoming expeditions**: **Propose an expedition**, sign up, give your **Availability**. After an expedition, the chosen **chronicler** gets a draft report: **Write the report**, fill it in, then **Share with the group**.
 
 ## 7. Claude
@@ -125,10 +129,10 @@ Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk
 
 ## 8. Useful settings
 
-- **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, animations, night mode, visible tabs.
+- **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics.
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first).
-- **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…).
+- **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
 
 ## 9. Offline and shortcuts
 
