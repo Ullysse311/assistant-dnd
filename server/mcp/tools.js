@@ -22,7 +22,7 @@ await characters.loadRules().catch(() => null);
 import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN, srdKindOf, SRD_KIND_ALIASES, SRD_KIND_INPUTS } from './i18n.js';
 import { DESC } from './descriptions.js';
 import { computed } from '../services/sheetsummary.js';
-import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, explainParts } from './v2.js';
+import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distText, speedParts } from './v2.js';
 import { TITLES_V2 } from './v2-text.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
@@ -72,11 +72,12 @@ function derivedText(sheet, lang, T) {
   // 2.0 (R6) : vitesse (et son détail quand le moteur le donne), DD des sorts, emplacements, ressources restantes, bonus sourcés
   const c = computed(R, sheet) || {};
   const C = en ? ': ' : ' : ';
-  const other = Object.entries(c.speeds || {}).filter(([k]) => k !== 'walk').map(([k, v]) => `${k} ${v} ft`);
+  // distances en pieds pour un compte anglais, en mètres pour un compte français (comme sa fiche dans l'appli, QA MJ-24)
+  const other = Object.entries(c.speeds || {}).filter(([k]) => k !== 'walk').map(([k, v]) => `${k} ${distText(v, lang)}`);
   const detail = c.speedDetail || c.breakdown?.speed;
   // détail du calcul (chantier B1) : « 30 (Orc) + 10 (Déplacement sans armure) = 40 ft »
-  const detailTxt = Array.isArray(detail) ? explainParts(detail, lang, 'ft') : typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : '';
-  out.push(`- ${T ? T('Speed', 'Vitesse') : 'Speed'} ${c.speed ?? '?'} ft${other.length ? ` (${other.join(', ')})` : ''}${detailTxt ? ` — ${detailTxt}` : ''}`);
+  const detailTxt = Array.isArray(detail) ? speedParts(detail, lang) : typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : '';
+  out.push(`- ${T ? T('Speed', 'Vitesse') : 'Speed'} ${c.speed != null ? distText(c.speed, lang) : '?'}${other.length ? ` (${other.join(', ')})` : ''}${detailTxt ? ` — ${detailTxt}` : ''}`);
   if (c.spellSaveDc != null) out.push(`- ${en ? 'Spell save DC' : 'DD des sorts'} ${c.spellSaveDc} · ${en ? 'Spell attack' : 'Attaque des sorts'} ${sgn(c.spellAttack)}`);
   if (c.spellSlots?.length) out.push(`- ${en ? 'Spell slots' : 'Emplacements de sorts'}${C}${c.spellSlots.map((x) => `${x.level}: ${x.available}/${x.max}`).join(', ')}`);
   if (c.resources?.length) out.push(`- ${en ? 'Resources left' : 'Ressources restantes'}${C}${c.resources.map((r) => `${T ? T(r.name, r.nameFr) : r.name} ${r.left}/${r.max}`).join(', ')}`);
@@ -134,11 +135,15 @@ function formatters(t, T = (en, fr) => en || fr) {
     if (e.votes && (e.votes.up || e.votes.down)) out.push('', `${f.votes}${t.colon}+${e.votes.up} / -${e.votes.down}`);
     return out.join('\n');
   }
+  /** Identifiant de sous-classe hors SRD rendu lisible (même règle que l'appli, _espace-flows.js prettySlug). */
+  const prettySlug = (v) => (/[\s\p{Lu}]/u.test(String(v || '').trim()) ? String(v).trim() : String(v || '').replace(/[-_]+/g, ' ').replace(/\b\p{L}/gu, (m) => m.toUpperCase()).trim());
   // noms de classes, sous-classes, espèces et états dans la langue du compte (« Rogue (Roublard) » en français, selon termsStyle)
   const R = () => characters.rulesSync();
   const classText = (c) => (c.classes || []).map((x) => {
     const cl = R()?.getClass?.(x.id), sub = cl?.subclasses?.[x.subclass];
-    return `${cl ? T(cl.en, cl.fr) : x.id} ${x.level ?? ''}`.trim() + (x.subclass ? `, ${sub ? T(sub.en, sub.fr) : x.subclass}` : '');
+    // sous-classe hors SRD : le texte saisi, ou un identifiant rendu lisible (« circle-of-the-shepherd » → « Circle Of The Shepherd »,
+    // comme l'appli, QA B-23 / MJ-24)
+    return `${cl ? T(cl.en, cl.fr) : x.id} ${x.level ?? ''}`.trim() + (x.subclass ? `, ${sub ? T(sub.en, sub.fr) : prettySlug(x.subclass)}` : '');
   }).join(' / ');
   const speciesText = (id) => { const sp = R()?.getSpecies?.(id); return sp ? T(sp.en, sp.fr) : id; };
   const condText = (c) => (c.conditions || []).map((n, i) => { const ci = conditionInfo(c.conditionIds?.[i]); return ci ? T(ci.en, ci.fr) : n; });

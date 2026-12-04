@@ -1,12 +1,17 @@
 // Administration (Réglages → Administration) : comptes, adhésions, invitations en attente, campagnes, journal.
 // Toutes les routes sont réservées aux administrateurs (ctx.mw.admin) ; toute écriture exige { confirm: true }.
+import fs from 'node:fs';
 import * as admin from '../services/admin.js';
 import * as campaigns from '../services/campaigns.js';
+import * as backups from '../services/backups.js';
+import { checkLogin } from '../services/users.js';
 import { listAdmin, logAdmin } from '../lib/audit.js';
 import { COOKIE } from '../lib/auth.js';
 import { sha256 } from '../lib/ids.js';
-import { notFound } from '../lib/errors.js';
+import { AppError, notFound } from '../lib/errors.js';
 import { bool } from '../lib/validate.js';
+import { loginLimit, loginContext } from '../lib/login-limit.js';
+import { langOf, tr } from '../lib/i18n.js';
 
 export default function (router, ctx) {
   const A = ctx.mw.admin;
@@ -46,6 +51,24 @@ export default function (router, ctx) {
 
   // ---- journal d'administration
   router.get('/admin/audit', A, (req, res) => res.json(listAdmin(ctx, { limit: req.query.limit ?? 50, before: req.query.before, user: req.query.user })));
+
+  // ---- sauvegardes depuis l'appli (QA MJ-25) : lister, sauvegarder maintenant, télécharger (mot de passe redemandé)
+  router.get('/admin/backups', A, (req, res) => res.json(backups.overview(ctx)));
+  router.post('/admin/backups', A, async (req, res) => { confirmed(req); res.status(201).json(await backups.createBackup(ctx, req.user)); });
+  // l'archive contient TOUTES les données (notes privées comprises) et le secret du serveur : le mot de passe de
+  // l'administrateur est redemandé (limites de connexion habituelles : par adresse et par compte), et le geste est journalisé
+  const pwLimit = loginLimit(ctx, (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de tentatives. Réessaie dans une minute.', langOf(req)) } }));
+  router.post('/admin/backups/:name/download', A, pwLimit, (req, res) => {
+    confirmed(req);
+    const { file, bytes } = backups.archivePath(ctx.config, req.params.name);
+    try { checkLogin(ctx, req.user.username, String(req.body?.password ?? ''), loginContext(ctx, req)); } catch (e) {
+      if (e?.status === 429) throw e;
+      throw new AppError(403, 'bad_password', 'Mot de passe incorrect.');
+    }
+    logAdmin(ctx, req.user.id, 'backup_downloaded', { detail: { name: req.params.name, bytes } });
+    res.set({ 'Content-Type': 'application/gzip', 'Content-Length': String(bytes), 'Content-Disposition': `attachment; filename="${req.params.name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  });
 
   // ---- invitation sans campagne (compte seul ou nouvel administrateur), ou dans une campagne choisie : journalisée
   router.post('/admin/invites', A, (req, res) => {

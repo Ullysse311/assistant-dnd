@@ -8,6 +8,8 @@ import { parseJson } from '../db/index.js';
 export const AUDIT_ACTIONS = [
   'user_reset_link', 'user_reset_revoked', 'user_reset_used', 'user_disabled', 'user_enabled', 'user_signed_out', 'user_admin_granted', 'user_admin_revoked',
   'user_created', 'user_password_set', 'member_role', 'member_removed', 'invite_created', 'invite_revoked', 'campaign_created',
+  // QA 2.0 (chantier Q2) : compte créé avec une invitation, sauvegardes depuis l'appli
+  'user_joined_invite', 'backup_created', 'backup_downloaded',
 ];
 
 /**
@@ -19,6 +21,20 @@ export function logAdmin(ctx, actorId, action, { targetUserId = null, campaignId
     ctx.db.prepare('INSERT INTO admin_audit (actor_id, action, target_user_id, campaign_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(actorId || null, String(action), targetUserId || null, campaignId || null, detail ? JSON.stringify(detail) : null, now());
   } catch (e) { ctx.log?.warn?.('journal d’administration', e?.message); }
+  notifyAdmins(ctx);
+}
+
+/**
+ * Avis temps réel aux administrateurs actifs connectés (QA MJ-25 : la page d'administration se met à jour quand une
+ * action arrive d'ailleurs). L'événement ne porte aucune donnée : le client relit les listes d'administration, que
+ * le serveur ne sert qu'aux administrateurs.
+ */
+export function notifyAdmins(ctx) {
+  try {
+    if (!ctx.hub?.publishAll) return;
+    const ids = new Set(ctx.db.prepare('SELECT id FROM users WHERE is_admin = 1 AND disabled = 0').all().map((r) => r.id));
+    if (ids.size) ctx.hub.publishAll({ kind: 'admin' }, (a) => ids.has(a.userId));
+  } catch (e) { ctx.log?.warn?.('avis aux administrateurs', e?.message); }
 }
 
 /** Lignes du journal, les plus récentes d'abord ; filtre facultatif sur la personne visée. */

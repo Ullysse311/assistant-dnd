@@ -401,7 +401,9 @@ export function mountOAuth(app, ctx) {
       try { u = checkLogin(ctx, b.username, b.password, loginContext(ctx, req)); } catch (e) {
         // trop d'échecs sur ce compte : même page que la limite par adresse
         if (e?.status === 429) return res.status(429).type('html').send(pages.errorPage({ lang: loginCommon.lang, kind: 'rate', params: p }));
-        return res.status(401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'bad_login', username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
+        // compte bloqué (bon mot de passe seulement, users.checkLogin) : le dire clairement (QA MJ-25)
+        const error = e?.code === 'account_disabled' ? 'account_disabled' : 'bad_login';
+        return res.status(error === 'account_disabled' ? 403 : 401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error, username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
       }
       setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
       rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (audit 2.0, M-1)

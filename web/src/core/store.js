@@ -110,6 +110,9 @@ export function onEvent(evt) {
     case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); break;
     case 'dice': invalidate(`${base}/dice`); break;
     case 'notification': invalidate('/api/notifications'); break;
+    // administration (QA MJ-25) : une action arrivée d'ailleurs (autre administrateur, lien de réinitialisation utilisé,
+    // compte créé par invitation, sauvegarde) : comptes, invitations, journal et sauvegardes relus
+    case 'admin': invalidate('/api/admin'); break;
     case 'resync': invalidate(base); break;
     case 'replayed': invalidate(evt.url.split('?')[0]); break;
     default: break;

@@ -15,6 +15,7 @@ import { totalXp, indexMonsters } from './_mj-enc.js';
 import { useMonsters } from './_mj.js';
 import { useParty, openPartyPicker, openXpAward, openXpJournal } from './_mj-pj.js';
 import { tvPanelBody, tvActions, tvForms } from './_mj-tv.js';
+import { lastBilanButton } from './_mj-bilan.js';
 import { groupByPlayer, isLightSheet, progressionOf } from './_marches-logic.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
@@ -38,7 +39,8 @@ function initiativePanel(ctx) {
   else {
     const c = q.data?.current;
     if (!c) {
-      body = `<p class="muted">${th('mj.screen.noCombat')}</p>${link(ctx, 'rencontres', 'mj.screen.toEncounters')}`;
+      // bilan du dernier combat terminé, rouvrable (QA MJ-11)
+      body = `<p class="muted">${th('mj.screen.noCombat')}</p><div class="row">${lastBilanButton(ctx)}${link(ctx, 'rencontres', 'mj.screen.toEncounters')}</div>`;
     } else {
       const order = c.order || [];
       const cur = order.findIndex((x) => x.id === c.turnId);
@@ -67,7 +69,7 @@ function charCard(ctx, c) {
     : c.hpState ? `<span class="pill ${HP_TONE[c.hpState] || ''}">${th('mj.hpState.' + c.hpState)}</span>` : '';
   return `<li data-key="c-${esc(c.id)}"><div class="row between nowrap"><span class="grow"><b>${esc(c.name)}</b>${xp?.levelUpAvailable ? ` <span class="pill ok" title="${th('marches.xp.levelUpOne', { level: xp.xpLevel })}">${ctx.icon('star')}${th('marches.xp.levelUpShort')}</span>` : ''}</span>${c.access !== 'full' && c.access !== 'owner' ? `<span class="pill line" title="${th('mj.screen.partialHint')}">${ctx.icon('eyeoff')}${th('mj.screen.partial')}</span>` : ''}
       <button type="button" class="iconbtn sm bordered" data-a="mh-pj-open" data-id="${esc(c.id)}" aria-label="${th('marches.pj.open', { name: c.name })}" title="${th('marches.pj.open', { name: c.name })}">${ctx.icon('more')}</button></div>
-    <div class="small muted">${esc([classLine(c), c.level ? ctx.t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</div>${hpHtml}${stats}${conds.length ? `<div class="chips mj-conds">${conds.map((x) => `<span class="pill warn">${esc(x)}</span>`).join('')}</div>` : ''}</li>`;
+    <div class="small muted">${esc([classLine(c), c.level && (c.classes || []).length !== 1 ? ctx.t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</div>${hpHtml}${stats}${conds.length ? `<div class="chips mj-conds">${conds.map((x) => `<span class="pill warn">${esc(x)}</span>`).join('')}</div>` : ''}</li>`;
 }
 function partyPanel(ctx) {
   const { esc, th } = ctx;

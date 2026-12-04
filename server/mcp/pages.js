@@ -28,7 +28,7 @@ const T = {
     revoke: 'Tu peux retirer cet accès à tout moment depuis le Grimoire (Réglages, Connecteur Claude) ou depuis Claude.',
     allow: 'Autoriser', deny: 'Refuser', notYou: 'Ce n’est pas toi&nbsp;? Changer de compte',
     roles: { gm: 'MJ', player: 'joueur', guest: 'invité' },
-    loginErrors: { bad_login: 'Identifiant ou mot de passe incorrect.', session_expired: 'Ta session a expiré : reconnecte-toi.' },
+    loginErrors: { bad_login: 'Identifiant ou mot de passe incorrect.', session_expired: 'Ta session a expiré : reconnecte-toi.', account_disabled: 'Ce compte est bloqué : contacte l’administrateur du Grimoire.' },
     errTitle: 'Demande d’autorisation invalide',
     errHint: 'Retourne dans Claude et relance la connexion du connecteur. Si le problème persiste, préviens l’administrateur du Grimoire.',
     errors: {
@@ -63,7 +63,7 @@ const T = {
     revoke: 'You can withdraw this access at any time from the Grimoire (Settings, Claude connector) or from Claude.',
     allow: 'Allow', deny: 'Deny', notYou: 'Not you? Switch account',
     roles: { gm: 'GM', player: 'player', guest: 'guest' },
-    loginErrors: { bad_login: 'Wrong username or password.', session_expired: 'Your session has expired: please sign in again.' },
+    loginErrors: { bad_login: 'Wrong username or password.', session_expired: 'Your session has expired: please sign in again.', account_disabled: 'This account is blocked: contact the Grimoire’s administrator.' },
     errTitle: 'Invalid authorization request',
     errHint: 'Go back to Claude and start the connector sign-in again. If the problem persists, tell the Grimoire administrator.',
     errors: {

@@ -150,6 +150,14 @@ export async function confirmPublish(ctx, text) {
  * Slack : montre le texte EXACT (modifiable) et n'envoie qu'après le clic « Envoyer sur Slack ».
  * POST …/slack { text, confirm: true }. Résout true si envoyé.
  */
+/**
+ * Slack configuré pour la campagne (webhook enregistré) ? Sans lui, aucun geste « Annoncer sur Slack » n'est proposé
+ * ni ouvert d'office (QA MJ-15). use : lecture pour le rendu ; slackReady : vérification avant un geste.
+ */
+export const slackConfigured = (ctx) => !!ctx.use(ctx.path('/slack'), { ttl: 10 * 60 * 1000 }).data?.configured;
+export async function slackReady(ctx) {
+  try { return !!(await ctx.store.fetch(ctx.path('/slack')))?.configured; } catch (e) { return false; }
+}
 export function slackConfirm(ctx, text) {
   return new Promise((res) => {
     let sent = false;

@@ -20,10 +20,40 @@ const MAX = 60;
 /** Journal du combat : enregistré en codes, rédigé à la lecture dans la langue du lecteur. */
 const LOG = {
   fr: { start: () => 'Combat lancé', join: (p) => `${p.name} rejoint le combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combattants ajoutés` : `${p.n} combattant ajouté`), init: (p) => `${p.name} : initiative ${p.init}`,
-    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative', tie: (p) => `${p.name} : ordre des ex aequo (initiative ${p.init})` },
+    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative', tie: (p) => `${p.name} : ordre des ex aequo (initiative ${p.init})`,
+    expire: (p) => `${p.name} : ${condName(p.cond, 'fr')}, durée écoulée` },
   en: { start: () => 'Combat started', join: (p) => `${p.name} joins the combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combatants added` : `${p.n} combatant added`), init: (p) => `${p.name}: initiative ${p.init}`,
-    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative', tie: (p) => `${p.name}: tie order changed (initiative ${p.init})` },
+    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative', tie: (p) => `${p.name}: tie order changed (initiative ${p.init})`,
+    expire: (p) => `${p.name}: ${condName(p.cond, 'en')}, duration over` },
 };
+/** Nom d'un état pour le journal : terme du SRD (anglais, ou « anglais (français) » en français), sinon le nom libre. */
+function condName(id, lang) {
+  const c = findCondition(String(id || ''));
+  if (!c) return String(id || '?');
+  return lang === 'en' || c.fr === c.en ? c.en : `${c.en} (${c.fr})`;
+}
+
+// ------------------------------------------------------------ durée des états d'une créature (QA MJ-10)
+// Durée facultative, posée par le meneur sur l'état d'une créature qui n'est pas un personnage joueur (les effets d'un
+// personnage vivent sur sa fiche) : N rounds, jusqu'au début ou à la fin du tour d'un combattant (la créature elle-même
+// pour « jusqu'à la fin de son prochain tour », le lanceur pour « jusqu'au début de ton prochain tour »). Aucune règle
+// inventée : la durée est celle que le meneur lit dans le SRD ; le serveur la décompte au passage des tours et la
+// signale quand elle est écoulée (rappel), sans retirer l'état (le meneur décide : une sauvegarde peut y mettre fin
+// plus tôt, un autre effet le prolonger).
+// Une durée est une position d'expiration : round R, tour du combattant `ref`, bord `edge` (début ou fin de son tour).
+// Calculée sur la position (et non décomptée) : « Précédent » puis « Suivant » ne la raccourcissent pas.
+const TIMER_MAX_ROUNDS = 100;
+/** Round d'expiration d'une durée de n rounds posée maintenant (round r, tour i), réglée sur le tour du combattant j. */
+export function timerRound(r, i, j, n) { return j > i ? r + n - 1 : r + n; }
+/** Durée écoulée ? (position courante : round cr, tour ci ; j : place actuelle du combattant de référence, -1 s'il est parti). */
+export function timerExpired(t, cr, ci, j) {
+  if (cr !== t.R) return cr > t.R;
+  return t.edge === 'start' ? ci >= j : ci > j;
+}
+/** Occurrences restantes du bord de référence avant l'expiration (0 : elle tombe pendant ce tour). */
+export function timerLeft(t, cr, ci, j) { return Math.max(0, (t.R - cr) + (j > ci ? 1 : 0)); }
+const sameCond = (a, b) => String(a).toLowerCase() === String(b).toLowerCase() || (findCondition(String(a))?.id && findCondition(String(a))?.id === findCondition(String(b))?.id);
+
 export function logText(code, p, lang) { const f = LOG[lang === 'en' ? 'en' : 'fr'][code]; return f ? f(p || {}) : code; }
 
 function rowOf(ctx, actor, id) {
@@ -80,13 +110,29 @@ export function project(ctx, actor, row) {
       // PV d'un PNJ cachés aux joueurs (sauf « PV visibles ») : ils ne savent que s'il est vaincu
       if (c.hp?.max) { const st = hpState({ hp: c.hp }); if (mine || c.showHp || st === 'down' || st === 'dead') out.hpState = st; }
       if (mine) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; }
+      if (mine && Array.isArray(c.timers) && c.timers.length) {
+        out.timers = c.timers.map((t) => {
+          const j = (s.order || []).findIndex((x) => x.id === t.ref);
+          const ref = j >= 0 ? s.order[j] : null;
+          const st = { cond: t.cond, rounds: t.n, edge: t.edge, ref: t.ref, refName: ref && (!ref.hidden || sees(actor, ref)) ? ref.name : null, round: t.R };
+          return { ...st, left: timerLeft(t, s.round || 1, s.turn || 0, j), expired: timerExpired(t, s.round || 1, s.turn || 0, j) };
+        });
+      }
     }
     return out;
   });
   const cur = (s.order || [])[s.turn];
+  const readable = (s.log || []).filter((l) => !l.secret || actor.isGm || l.by === actor.userId);
+  // dégâts infligés lisibles par ce lecteur, sur TOUT le journal (bilan du MJ, QA MJ-11) : PV réellement perdus, et
+  // dégâts annoncés (plus grands quand les PV restants les ont plafonnés : 30 annoncés sur 21 PV)
+  const hpLines = readable.filter((l) => l.code === 'hp');
+  const dealt = {
+    real: hpLines.reduce((n, l) => { const v = Number(l.p?.delta); return n + (v < 0 ? -v : 0); }, 0),
+    asked: hpLines.reduce((n, l) => { const v = Number(l.p?.asked ?? l.p?.delta); return n + (v < 0 ? -v : 0); }, 0),
+  };
   return {
-    id: row.id, status: row.status, round: s.round || 1, turnId: cur && (!cur.hidden || sees(actor, cur)) ? cur.id : null,
-    order, isGm: !!actor.isGm, log: (s.log || []).filter((l) => !l.secret || actor.isGm || l.by === actor.userId).slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
+    id: row.id, status: row.status, round: s.round || 1, turnId: cur && (!cur.hidden || sees(actor, cur)) ? cur.id : null, dealt,
+    order, isGm: !!actor.isGm, log: readable.slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
     initCall: s.initCall ? { t: s.initCall.t, n: s.initCall.n || 1 } : null,
   };
 }
@@ -248,7 +294,28 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       if (args.note !== undefined) c.note = str(args.note, { max: 500 });
       break;
     }
-    case 'conditions': { const c = find(args.id); mineOrDriver(c); c.conditions = (Array.isArray(args.conditions) ? args.conditions : []).slice(0, 15).map((x) => str(String(x), { max: 40 })).filter(Boolean); break; }
+    case 'conditions': {
+      const c = find(args.id); mineOrDriver(c);
+      c.conditions = (Array.isArray(args.conditions) ? args.conditions : []).slice(0, 15).map((x) => str(String(x), { max: 40 })).filter(Boolean);
+      if (Array.isArray(c.timers)) { c.timers = c.timers.filter((t) => c.conditions.some((x) => sameCond(x, t.cond))); if (!c.timers.length) delete c.timers; }
+      break;
+    }
+    case 'condTimer': {
+      // durée d'un état d'une créature (QA MJ-10) : { id, cond, rounds, edge: 'start'|'end', ref } ou { id, cond, clear: true }
+      const c = find(args.id);
+      if (c.kind === 'pc') throw bad('Les effets d’un personnage joueur se suivent sur sa fiche (effets en cours).');
+      if (!(actor.isGm || (driver && c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
+      const cond = (c.conditions || []).find((x) => sameCond(x, args.cond));
+      if (!cond) throw bad('Cet état n’est pas sur ce combattant.');
+      const rest = (c.timers || []).filter((t) => !sameCond(t.cond, cond));
+      if (args.clear) { c.timers = rest; if (!c.timers.length) delete c.timers; break; }
+      const n = int(args.rounds, { min: 1, max: TIMER_MAX_ROUNDS, name: 'durée' });
+      const edge = oneOf(args.edge || 'end', ['start', 'end'], { name: 'type' });
+      const refId = args.ref && s.order.some((x) => x.id === args.ref) ? String(args.ref) : c.id;
+      const j = s.order.findIndex((x) => x.id === refId);
+      c.timers = [...rest, { cond, n, edge, ref: refId, R: timerRound(s.round || 1, s.turn || 0, j, n) }];
+      break;
+    }
     case 'remove': {
       const c = find(args.id);
       if (!(actor.isGm || c.ownerId === actor.userId || (driver && c.addedBy === actor.userId) || (driver && !c.hidden && c.kind !== 'pc'))) throw forbidden('Seul le meneur du combat peut faire ça.');
@@ -269,6 +336,15 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
         if (!out(s.order[s.turn])) break;
       }
       s.started = true;
+      // durées écoulées : une ligne au journal du meneur (rappel), une seule fois ; l'état reste (le meneur le retire)
+      for (const c of s.order) {
+        for (const tm of c.timers || []) {
+          if (tm.logged || !timerExpired(tm, s.round || 1, s.turn, s.order.findIndex((x) => x.id === tm.ref))) continue;
+          tm.logged = true;
+          // ligne secrète : lisible du MJ et de qui a ajouté la créature (pas du joueur qui a passé son tour)
+          s.log.push({ t: now(), code: 'expire', p: { name: c.name, cond: tm.cond }, by: c.addedBy || null, secret: true });
+        }
+      }
       log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden); break;
     }
     case 'prev': { onlyDriver(); if (!s.order.length) break; s.started = true; s.turn--; if (s.turn < 0) { s.turn = s.order.length - 1; s.round = Math.max(1, (s.round || 1) - 1); } break; }

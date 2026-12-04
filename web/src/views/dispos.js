@@ -2,7 +2,7 @@
    calendar), chacun répond oui / peut-être / non d'un seul geste (fusion des réponses si deux personnes répondent en
    même temps), tableau récapitulatif, choix du créneau → session planifiée (entrée session, status planned, date et
    heure), annonce Slack après confirmation montrant le texte exact, lien d'agenda (ICS). */
-import { isGm, canCreate, head, skel, errBox, emptyBox, byline, activeMembers, memberName, patchData, refreshEntries, confirmPublish, slackConfirm, icsLink, fmtSlot, todayIso, visPill } from './_mj.js';
+import { isGm, canCreate, head, skel, errBox, emptyBox, byline, activeMembers, memberName, patchData, refreshEntries, confirmPublish, slackConfirm, slackConfigured, slackReady, icsLink, fmtSlot, todayIso, visPill } from './_mj.js';
 import { esc } from '../core/util.js';
 import { sheet } from '../core/dom.js';
 
@@ -60,7 +60,7 @@ function poll(ctx, e) {
     ${e.mine && e.visibility !== 'group' ? `<p><button type="button" class="btn sm primary" data-a="dispo-publish" data-id="${esc(e.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button></p>` : ''}
     <ol class="mj-slots">${rows}</ol>
     <details class="mj-recap"${ctx.ui.recap ? ' open' : ''}><summary>${th('mj.dispo.recap')}</summary>${table}</details>
-    ${chosen != null ? `<div class="row">${icsLink(ctx)}${isGm(ctx) || e.mine ? `<button type="button" class="btn sm" data-a="dispo-slack" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.slack.announce')}</span></button>` : ''}</div>` : ''}
+    ${chosen != null ? `<div class="row">${icsLink(ctx)}${(isGm(ctx) || e.mine) && slackConfigured(ctx) ? `<button type="button" class="btn sm" data-a="dispo-slack" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.slack.announce')}</span></button>` : ''}</div>` : ''}
   </article>`;
 }
 
@@ -162,7 +162,7 @@ export default {
       ctx.toast(ctx.t('mj.dispo.planned', { when: fmtSlot(ctx, slot.date, slot.time) }), { type: 'ok' });
       ctx.set({ showClosed: true });
       const fresh = await ctx.api.get(ctx.path(`/entries/${e.id}`));
-      if (await ctx.confirm(ctx.t('mj.dispo.announceQ'), { title: ctx.t('mj.slack.announce'), ok: ctx.t('mj.exp.announceYes'), cancel: ctx.t('mj.later') })) await slackConfirm(ctx, slackText(ctx, fresh, v.title));
+      if (await slackReady(ctx) && await ctx.confirm(ctx.t('mj.dispo.announceQ'), { title: ctx.t('mj.slack.announce'), ok: ctx.t('mj.exp.announceYes'), cancel: ctx.t('mj.later') })) await slackConfirm(ctx, slackText(ctx, fresh, v.title));
     },
     'dispo-slack': async (el, ctx) => { const e = findPoll(ctx, el.dataset.id); if (e) await slackConfirm(ctx, slackText(ctx, e)); },
     'dispo-del': async (el, ctx) => {

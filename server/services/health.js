@@ -56,8 +56,13 @@ const T = {
     diskUnknown: 'Place disque inconnue',
     uploads: 'Fichiers envoyés : {n}, {size}',
     backupNone: 'Aucune sauvegarde connue',
-    'backupNone.fix': 'Lance sudo /opt/grimoire/deploy/backup.sh, et vérifie la tâche quotidienne (cat /etc/cron.d/grimoire).',
+    'backupNone.fix': 'Réglages → Administration → Sauvegardes → « Sauvegarder maintenant », ou sudo /opt/grimoire/deploy/backup.sh ; vérifie aussi la tâche quotidienne (cat /etc/cron.d/grimoire).',
     backup: 'Dernière sauvegarde : {date} (il y a {h} h){archive}',
+    backupFromApp: ' (faite depuis l’appli)',
+    backupAppCount: ' ; sauvegardes de l’appli gardées : {n}',
+    backupDaily: 'Sauvegarde quotidienne du serveur (deploy/backup.sh) : dernière le {date} (il y a {h} h)',
+    backupDailyNone: 'Sauvegarde quotidienne du serveur (deploy/backup.sh) : jamais passée',
+    'backupDailyNone.fix': 'Les sauvegardes de l’appli ne gardent ni deploy/.env ni de copie hors du serveur : vérifie la tâche quotidienne (cat /etc/cron.d/grimoire) et lance sudo /opt/grimoire/deploy/backup.sh.',
     backupOffsite: ' ; la copie hors serveur a échoué',
     'backupLate.fix': 'La sauvegarde quotidienne ne passe plus : sudo tail -n 30 /var/log/grimoire-backup.log',
     'backupOffsite.fix': 'Teste rclone : rclone lsd <remote>: (guide de déploiement, § 9.3).',
@@ -117,8 +122,13 @@ const T = {
     diskUnknown: 'Free space unknown',
     uploads: 'Uploaded files: {n}, {size}',
     backupNone: 'No known backup',
-    'backupNone.fix': 'Run sudo /opt/grimoire/deploy/backup.sh, and check the daily job (cat /etc/cron.d/grimoire).',
+    'backupNone.fix': 'Settings → Administration → Backups → “Back up now”, or sudo /opt/grimoire/deploy/backup.sh; also check the daily job (cat /etc/cron.d/grimoire).',
     backup: 'Latest backup: {date} ({h} h ago){archive}',
+    backupFromApp: ' (made from the app)',
+    backupAppCount: '; backups kept from the app: {n}',
+    backupDaily: 'Daily server backup (deploy/backup.sh): latest on {date} ({h} h ago)',
+    backupDailyNone: 'Daily server backup (deploy/backup.sh): never ran',
+    'backupDailyNone.fix': 'Backups made from the app keep neither deploy/.env nor an off-site copy: check the daily job (cat /etc/cron.d/grimoire) and run sudo /opt/grimoire/deploy/backup.sh.',
     backupOffsite: '; the off-site copy failed',
     'backupLate.fix': 'The daily backup is no longer running: sudo tail -n 30 /var/log/grimoire-backup.log',
     'backupOffsite.fix': 'Test rclone: rclone lsd <remote>: (deployment guide, § 9.3).',
@@ -151,16 +161,31 @@ export function dirSize(dir) {
 }
 const stamp = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—');
 
-/** Dernière sauvegarde : repère écrit par deploy/backup.sh (DATA_DIR/backups/last-backup.json), sinon copies .db locales. */
+/** Archives faites depuis l'appli (services/backups.js), dans DATA_DIR/backups. */
+const APP_ARCHIVE_RE = /^grimoire-\d{8}-\d{6}(?:-\d{1,3})?\.tar\.gz$/;
+
+/**
+ * Dernière sauvegarde, la plus récente de : repère de deploy/backup.sh (DATA_DIR/backups/last-backup.json), archives
+ * faites depuis l'appli (même dossier), sinon copies .db locales. Rend { date, archive, type, offsite, source
+ * ('server' | 'app' | 'copy'), server (repère de backup.sh ou null), appCount } ou null.
+ */
 export function lastBackup(cfg) {
+  let server = null;
   try {
     const m = JSON.parse(fs.readFileSync(path.join(cfg.backupsDir, 'last-backup.json'), 'utf8'));
-    if (m?.date && !Number.isNaN(Date.parse(m.date))) return { date: m.date, archive: m.archive || null, type: m.type || null, offsite: m.offsite ?? null };
+    if (m?.date && !Number.isNaN(Date.parse(m.date))) server = { date: m.date, archive: m.archive || null, type: m.type || null, offsite: m.offsite ?? null };
   } catch { /* pas de repère */ }
-  const files = fs.existsSync(cfg.backupsDir) ? fs.readdirSync(cfg.backupsDir).filter((f) => /^grimoire-.*\.db$/.test(f)).sort() : [];
-  if (!files.length) return null;
-  const f = files[files.length - 1];
-  return { date: fs.statSync(path.join(cfg.backupsDir, f)).mtime.toISOString(), archive: f, type: null, offsite: null };
+  const names = fs.existsSync(cfg.backupsDir) ? fs.readdirSync(cfg.backupsDir) : [];
+  const apps = names.filter((f) => APP_ARCHIVE_RE.test(f)).map((f) => { try { return { f, at: fs.statSync(path.join(cfg.backupsDir, f)).mtime.toISOString() }; } catch { return null; } }).filter(Boolean).sort((a, b) => b.at.localeCompare(a.at));
+  const app = apps[0] ? { date: apps[0].at, archive: apps[0].f, type: 'appli', offsite: null } : null;
+  let best = server && app ? (Date.parse(app.date) > Date.parse(server.date) ? { ...app, source: 'app' } : { ...server, source: 'server' }) : server ? { ...server, source: 'server' } : app ? { ...app, source: 'app' } : null;
+  if (!best) {
+    const files = names.filter((f) => /^grimoire-.*\.db$/.test(f)).sort();
+    if (!files.length) return null;
+    const f = files[files.length - 1];
+    best = { date: fs.statSync(path.join(cfg.backupsDir, f)).mtime.toISOString(), archive: f, type: null, offsite: null, source: 'copy' };
+  }
+  return { ...best, server, appCount: apps.length };
 }
 
 /**
@@ -255,12 +280,18 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
 
   // sauvegardes
   const lb = lastBackup(cfg);
+  const hoursAgo = (d) => Math.max(0, Math.round((Date.now() - Date.parse(d)) / 3600e3));
   if (!lb) add('backup', 'warn', 'backupNone', {}, 'backupNone.fix');
   else {
-    const h = Math.max(0, Math.round((Date.now() - Date.parse(lb.date)) / 3600e3));
+    const h = hoursAgo(lb.date);
     const late = h > 48;
-    const p = { date: stamp(lb.date), h, archive: (lb.archive ? ` — ${path.basename(lb.archive)}` : '') + (lb.offsite === false ? tx('backupOffsite') : '') };
+    const p = { date: stamp(lb.date), h, archive: (lb.archive ? ` — ${path.basename(lb.archive)}` : '') + (lb.source === 'app' ? tx('backupFromApp') : '') + (lb.offsite === false ? tx('backupOffsite') : '') + (lb.appCount ? tx('backupAppCount', { n: lb.appCount }) : '') };
     add('backup', late || lb.offsite === false ? 'warn' : 'ok', 'backup', p, late ? 'backupLate.fix' : lb.offsite === false ? 'backupOffsite.fix' : '');
+    // une sauvegarde récente faite depuis l'appli ne doit pas cacher une tâche quotidienne arrêtée (ou jamais lancée)
+    if (lb.source === 'app') {
+      if (!lb.server) add('backup-daily', 'warn', 'backupDailyNone', {}, 'backupDailyNone.fix');
+      else if (hoursAgo(lb.server.date) > 48) add('backup-daily', 'warn', 'backupDaily', { date: stamp(lb.server.date), h: hoursAgo(lb.server.date) }, 'backupLate.fix');
+    }
   }
 
   const errors = checks.filter((c) => c.level === 'error').length;

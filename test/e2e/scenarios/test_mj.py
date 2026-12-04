@@ -383,8 +383,8 @@ def t_expedition(b):
         if route.request.method == 'POST':
             slack.append(json.loads(route.request.post_data or '{}'))
             route.fulfill(status=200, body='{"ok":true}', headers={'Content-Type': 'application/json'})
-        else:
-            route.continue_()
+        else:   # Slack « configuré » pour ce scénario (QA MJ-15 : sans webhook, l'appli ne propose aucune annonce)
+            route.fulfill(status=200, body='{"configured":true}', headers={'Content-Type': 'application/json'})
     pn.route(re.compile(r'.*/api/campaigns/[^/]+/slack$'), on_slack)
     view(pn, 'expeditions')
     pn.wait_for_selector(card)
@@ -455,11 +455,12 @@ def t_dispos(b):
     pn.click(f'{poll} [data-a="dispo-choose"][data-i="0"]')
     click_ok(pn)
     settle(pn, 1000)
-    s = sheet_open(pn)                # « Announce on Slack? » → plus tard
-    top(pn).locator('button.ghost[data-close]').click(); settle(pn, 500)
+    # pas de webhook Slack dans ce serveur de test : aucune proposition d'annonce (QA MJ-15)
+    assert pn.locator(TOP).count() == 0, 'sans Slack configuré, « Announce on Slack? » ne doit pas s’ouvrir'
     ses = [x for x in api(pn, 'GET', f'/api/campaigns/{cid}/entries?type=session&full=1')['body']['items'] if x['title'].startswith('Session 3')]
     assert ses and ses[0]['data']['status'] == 'planned' and ses[0]['data']['date'] == e['data']['slots'][0]['date'], ses
     pn.wait_for_selector('.mj-poll .mj-slot.chosen', timeout=8000)
+    assert pn.locator('[data-a="dispo-slack"]').count() == 0, 'bouton Slack sans webhook (QA MJ-15)'
     for p in (pn, pj, pr):
         clean(p); assert_clean(p, 'disponibilités')
     cn.close(); cj.close(); cr.close()

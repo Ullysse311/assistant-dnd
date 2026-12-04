@@ -1,0 +1,38 @@
+/* Chantier Q2 (QA 2.0 du MJ et de l'administrateur) : durées des états, bilan de combat, sauvegardes, éditeur de carte. */
+
+/* MJ-10 : durée d'un état (puce) et rappel du meneur */
+.so-timer { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-size: .8em; font-weight: 600; }
+.so-timer .ic { width: 1em; height: 1em; }
+.so-expired { align-items: flex-start; }
+.so-expired ul.list { margin: 6px 0 0; }
+.so-expired li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.so-durs li { display: flex; gap: 8px; align-items: center; }
+
+/* MJ-17 : mention d'information dans un pied de feuille (pas un bouton) */
+.q2-footnote { display: inline-flex; gap: 6px; align-items: center; margin-right: auto; border: 0; background: none; padding: 0; }
+.q2-footnote .ic { width: 1em; height: 1em; flex: none; }
+
+/* MJ-25 : sauvegardes */
+.adm-backups li { display: flex; gap: 8px; align-items: center; }
+.adm-backups code, .adm-bk-restore code { font-size: .85em; overflow-wrap: anywhere; }
+.adm-bk-restore summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
+
+/* MJ-19 : éditeur de carte au PC — outils dans la colonne de droite, scène à la hauteur de l'écran */
+.mj-map-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.mj-map-col > .ct-bar { margin: 0; }
+@media (min-width: 1000px) {
+  /* hauteur de la scène : ce qui reste sous l'en-tête de la page (au moins 300 px), sans dépasser 72 % de l'écran au téléphone */
+  .mj-map .ct-pz { --ct-h: max(300px, calc(100vh - 320px)); }
+  .mj-map.ct-ed .ct-tools { flex-wrap: wrap; }
+  .mj-map.ct-ed .ct-tool { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  .mj-map.ct-ed .ct-opts { gap: 8px; }
+  .mj-map.ct-ed .mj-map-col { position: sticky; top: calc(var(--header-h, 64px) + 8px); max-height: calc(100vh - var(--header-h, 64px) - 16px); overflow: auto; }
+}
+
+/* MJ-18 : écran de table en pause */
+.tv-pause { text-align: center; margin-bottom: 1.2vw; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft, transparent), var(--elev-1, none); }
+.tv-pause .tv-big { justify-content: center; }
+.tv-paused .tv-grid { opacity: .55; }
+.so-condchips + .so-h3 { margin-top: 14px; }
+/* hors combat, la citation se met à côté de la carte ou du document révélé (au lieu de passer sous l'écran) */
+@media (min-width: 900px) { .tv:not(.tv-fight) .tv-rev + .tv-quote { grid-column: auto; align-self: start; } }

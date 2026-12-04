@@ -100,12 +100,15 @@ export default {
     const c = s.combat;
     const head = `<header class="tv-top" data-key="tv-top"><div><h1>${esc(s.campaign?.name || '')}</h1><p>${s.session ? esc(s.session.title) : th('soir.tv.noSession')}${s.label ? ` · ${esc(s.label)}` : ''}</p></div>${tools}</header>`;
     const turn = c ? `<section class="tv-panel tv-turn" aria-live="polite"><span class="tv-round">${th('soiree.combat.round', { n: c.round })}</span><p class="tv-big">${c.turn ? th('soir.tv.turnOf', { name: esc(c.turn.name) }) : th(c.started ? 'soiree.combat.waiting' : 'soir.tv.rollInit')}</p>${c.name ? `<p class="tv-muted">${esc(c.name)}</p>` : ''}</section>` : '';
-    const quote = s.quote ? `<section class="tv-panel tv-quote" aria-labelledby="tv-q-h"><h2 id="tv-q-h" class="sr">${th('soir.tv.quote')}</h2><blockquote><p>« ${esc(s.quote.text)} »</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote></section>` : '';
+    // guillemets de la langue de l'écran : « … » en français, “…” en anglais (QA MJ-18)
+    const quote = s.quote ? `<section class="tv-panel tv-quote" aria-labelledby="tv-q-h"><h2 id="tv-q-h" class="sr">${th('soir.tv.quote')}</h2><blockquote><p>${th('q2.tv.quote', { text: s.quote.text })}</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote></section>` : '';
+    // pause du MJ : un grand « Pause » en tête, comme le bandeau des téléphones (QA MJ-18)
+    const paused = s.session?.paused ? `<section class="tv-panel tv-pause" role="status" aria-live="polite"><p class="tv-big">${icon('clock')}${th('q2.tv.pause')}</p><p class="tv-muted">${th('q2.tv.pauseHint', { t: ctx.fmtDate(s.session.paused.at, 'time') })}</p></section>` : '';
     const rev = revealedHtml(ctx, s.revealed);
     const idle = !c && !rev ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
     const solo = c && !rev && !quote;
-    return `<div class="tv${c ? ' tv-fight' : ''}" data-key="tv">${head}<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${idle}${quote}</div>
+    return `<div class="tv${c ? ' tv-fight' : ''}${paused ? ' tv-paused' : ''}" data-key="tv">${head}${paused}<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
   onLeave() { disconnect(); holdWake(false); },

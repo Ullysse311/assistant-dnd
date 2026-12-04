@@ -10,6 +10,7 @@ import { icon } from '../core/icons.js';
 import * as W from './_wiki.js';
 import { toCp, magicItems } from './_wikilib.js';
 import { lootLeft, lootTakers } from './_g1-logic.js';
+import { hasOwnCharacter } from './_objet.js';
 
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
@@ -175,13 +176,15 @@ function lootCard(ctx, l, hl) {
   const can = l.canWrite && W.canCreate(ctx);
   const items = d.items || [];
   const coinsTxt = Object.values(d.coins || {}).some((v) => Number(v)) ? W.coins(ctx, totalCp({ coins: d.coins })) : '';
-  // « Prendre » (action de G1 : l'objet arrive dans le sac du personnage, avec entryId) ; jamais pour un invité
+  // « Prendre » (action de G1 : l'objet arrive dans le sac du personnage, avec entryId) ; jamais pour un invité, ni pour
+  // qui n'a pas de personnage actif (le MJ, QA MJ-27)
+  const canTake = ctx.role && ctx.role !== 'guest' && hasOwnCharacter(ctx);
   // QA joueur J-36 : ce qui est déjà pris (et par qui) se voit ; une ligne entièrement prise ne se reprend plus
   const take = (it, i) => {
     const left = lootLeft(it);
     // « porté par Tobin » dit déjà tout quand Tobin a tout pris
     const who = left === 0 && (it.taken || []).every((x) => x.characterId === it.carrier) ? '' : takenText(ctx, it);
-    const btn = ctx.role && ctx.role !== 'guest' ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
+    const btn = canTake ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
     return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}</span>${btn}`;
   };
   const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}

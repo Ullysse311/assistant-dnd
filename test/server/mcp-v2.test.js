@@ -172,8 +172,9 @@ test('bonus : lecture avec détail des calculs ; bonus du MJ par le MJ seulement
   const bid = add.structuredContent.bonus.id;
   assert.match(textOf(add), /Bonus du MJ accordé à Ilse/);
   const g = textOf(await okCall('julien', 'get_bonuses', { character_id: id }));
-  assert.match(g, /Speed \(Vitesse\) \+10 ft — « Bénédiction des Marches » — MJ \(Noah, \d{4}-\d\d-\d\d \d\d:\d\d UTC\) — actif — id `/);
-  assert.match(g, /Vitesse : 30 \(Orc\) \+ 10 \(Bénédiction des Marches\) = 40 ft/);
+  // compte français : les vitesses en mètres, comme sa fiche dans l'appli (QA MJ-24)
+  assert.match(g, /Speed \(Vitesse\) \+3 m — « Bénédiction des Marches » — MJ \(Noah, \d{4}-\d\d-\d\d \d\d:\d\d UTC\) — actif — id `/);
+  assert.match(g, /Vitesse : 9 \(Orc\) \+ 3 \(Bénédiction des Marches\) = 12 m/);
   assert.match(g, /CA : /);
   // le joueur ne retire ni ne modifie un bonus du MJ, ni par gm_bonus, ni par character_action
   await errCall('julien', 'gm_bonus', { character_id: id, op: 'remove', bonus_id: bid }, /Réservé au MJ/);
@@ -266,7 +267,7 @@ test('XP : lecture, attribution par le MJ seulement, notification, rien d’écr
   const a = await okCall('noah', 'award_xp', { character_ids: [ilse, brann], amount: 300, reason: 'Embuscade gobeline' });
   const at = textOf(a);
   assert.match(at, /XP accordée : 300 à chacun des 2 personnages \(Embuscade gobeline\)/);
-  assert.match(at, /\*\*Ilse\*\* \+300 XP → 1200 XP/, 'fiche partagée en entier avec le MJ : total montré (niveau 3 : part du seuil de 900 XP)');
+  assert.match(at, /\*\*Ilse\*\* \+300 XP → 1\u202f200 XP/, 'fiche partagée en entier avec le MJ : total montré (niveau 3 : part du seuil de 900 XP)');
   assert.match(at, /\*\*Brann\*\* \+300 XP$/m, 'fiche partagée en « état » : pas de total');
   assert.equal(a.structuredContent.items.find((x) => x.characterId === brann).xp, undefined);
   const s = await sheetOf(julien, cid, ilse);
@@ -274,7 +275,8 @@ test('XP : lecture, attribution par le MJ seulement, notification, rien d’écr
   assert.equal(s.xpLog.at(-1).by, 'Noah');
   // le joueur lit son XP ; la ligne est dans l'historique de sa fiche ; il est prévenu
   const x = textOf(await okCall('julien', 'get_xp', { character_id: ilse }));
-  assert.match(x, /Total : 1200 XP · niveau 3 · niveau suivant à 2700 XP \(encore 1500\)/);
+  // nombres comme dans l'appli (« 2 700 », espace fine insécable ; QA MJ-24)
+  assert.match(x, /Total : 1\u202f200 XP · niveau 3 · niveau suivant à 2\u202f700 XP \(encore 1\u202f500\)/);
   assert.match(x, /\+300 XP — Embuscade gobeline — par Noah/);
   const hist = (await julien.get(`${CH(cid)}/${ilse}/history`)).body;
   assert.ok(JSON.stringify(hist).includes('XP +300'), JSON.stringify(hist));
@@ -299,10 +301,11 @@ test('registres : lire, ajouter une entrée typée ; la réserve liée est seule
     { key: 'prix', type: 'money' }, { key: 'obtenu', type: 'choice', options: ['achat', 'repas', 'offert'] }, { key: 'date', type: 'date' }];
   const col = (await julien.post(E(cid), { type: 'collection', title: 'Carnet des boulangeries', visibility: 'private', data: { template: 'boulangeries', schema, fields: schema.map((f) => f.key), stock: { characterId: ilse, resource: 'pain', field: 'nb', sign: 1 } } })).body;
   const painBefore = (await sheetOf(julien, cid, ilse)).resources.pain.value;
-  const add = await okCall('julien', 'add_register_entry', { register_id: col.id, values: { adresse: 'Rue du Four', note: 4.5, nb: 2, prix: '1 po 5 pa', obtenu: 'Achat', date: '2026-12-01', parfum: 'vanille' } });
+  // un champ inconnu : refusé, rien n'est créé, l'erreur liste les champs (QA MJ-24)
+  await errCall('julien', 'add_register_entry', { register_id: col.id, values: { adresse: 'Rue du Four', parfum: 'vanille' } }, /Champs inconnus dans ce registre : parfum\. Rien n’a été ajouté\. Champs du registre : adresse \(text\), note \(rating\)/);
+  const add = await okCall('julien', 'add_register_entry', { register_id: col.id, values: { adresse: 'Rue du Four', note: 4.5, nb: 2, prix: '1 po 5 pa', obtenu: 'Achat', date: '2026-12-01' } });
   const at = textOf(add);
   assert.match(at, /Ajouté au registre « Carnet des boulangeries » : « Rue du Four » \(n° 1, privée\)/);
-  assert.match(at, /Champs inconnus, non enregistrés : parfum/);
   assert.match(at, /## Proposition \(rien n’est appliqué\)/);
   assert.match(at, /update_stock/);
   assert.deepEqual(add.structuredContent.offers[0].args, { id: 'pain', delta: 2 });
@@ -459,7 +462,8 @@ test('rapport d’expédition : matière filtrée (privé, MJ, combattant caché
   assert.match(g, /dragon observe en secret — MJ \(pas pour le groupe sans accord\)/);
   assert.ok(!g.includes('triché'), 'la note privée du joueur reste privée, même pour le MJ');
   assert.ok(!g.includes('Nécromancien'), 'matière destinée au groupe : combattant caché exclu');
-  assert.match(textOf(await okCall('invite', 'expedition_report_context', { expedition_id: exp.id })), /dague runique/);
+  // même règle que la route REST report-material : un invité ne prépare pas de rapport (QA MJ-21)
+  await errCall('invite', 'expedition_report_context', { expedition_id: exp.id }, /invité ne prépare pas de rapport/);
   await errCall('dehors', 'expedition_report_context', { expedition_id: exp.id }, /introuvable/);
   await errCall('julien', 'expedition_report_context', { expedition_id: s.id }, /pas une expédition/);
   // modèles
@@ -526,7 +530,8 @@ test('compte anglais : nouveaux outils, propositions et modèles en anglais, san
     await run('get_xp', { character_id: id });
     assert.match(textOf(await run('award_xp', { character_ids: [id], amount: 50 }, true)), /Only the campaign’s GM/);
     assert.match(textOf(await run('gm_bonus', { character_id: id, op: 'add', target: 'ac', value: 1 }, true)), /Only the campaign’s GM/);
-    await run('add_register_entry', { register_id: col.id, values: { name: 'Corner bakery', rating: 4, price: '2 sp', smell: 'good' } });
+    assert.match(textOf(await run('add_register_entry', { register_id: col.id, values: { name: 'Corner bakery', smell: 'good' } }, true)), /Unknown fields in this register: smell\. Nothing was added\. Register fields: name \(text\), rating \(rating\), price \(money\)/);
+    await run('add_register_entry', { register_id: col.id, values: { name: 'Corner bakery', rating: 4, price: '2 sp' } });
     assert.match(textOf(await run('list_registers', { register_id: col.id })), /price: 2 sp/);
     await run('list_registers', {});
     await run('get_map', {});

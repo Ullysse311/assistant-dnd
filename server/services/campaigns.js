@@ -1,4 +1,5 @@
 // Campagnes, membres et invitations
+import { logAdmin } from '../lib/audit.js';
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { bad, forbidden, notFound, conflict } from '../lib/errors.js';
 import { str, oneOf, obj, int } from '../lib/validate.js';
@@ -137,6 +138,7 @@ export function acceptInvite(ctx, token, { user = null, account = null }) {
   const i = ctx.db.prepare('SELECT * FROM invites WHERE token_hash = ?').get(sha256(token));
   if (!i || i.used_at || i.expires_at < now() || !inviteIssuerOk(ctx, i)) throw notFound('Invitation invalide ou expirée.');
   let u = user;
+  const created = !user;
   const tx = ctx.db.transaction(() => {
     if (!u) u = createUser(ctx, { ...account, isAdmin: !!i.make_admin });
     else if (i.make_admin) ctx.db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(u.id);
@@ -152,5 +154,12 @@ export function acceptInvite(ctx, token, { user = null, account = null }) {
   tx();
   invalidateNames(ctx);
   if (i.campaign_id) ctx.hub?.publish(i.campaign_id, { kind: 'member', id: u.id, action: 'created' });
+  // journal d'administration (QA MJ-25, audit 2.0 I-3) : compte créé avec une invitation, ou administration reçue par
+  // une invitation ; l'« acteur » est l'émetteur de l'invitation (NULL : ligne de commande ou démarrage)
+  if (created || i.make_admin) {
+    const camp = i.campaign_id ? ctx.db.prepare('SELECT name FROM campaigns WHERE id = ?').get(i.campaign_id) : null;
+    const detail = { targetName: u.displayName || u.display_name || null, targetUsername: u.username, role: i.campaign_id ? i.role : null, makeAdmin: !!i.make_admin, campaignName: camp?.name || null };
+    logAdmin(ctx, i.created_by || null, created ? 'user_joined_invite' : 'user_admin_granted', { targetUserId: u.id, campaignId: i.campaign_id || null, detail });
+  }
   return { user: u, campaignId: i.campaign_id };
 }

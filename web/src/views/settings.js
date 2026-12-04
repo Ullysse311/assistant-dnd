@@ -14,6 +14,7 @@ import { DEFAULT as CAL_DEFAULT, describe as calDescribe, weekday as calWeekday,
 import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, canDictate, richMd } from './_outils.js';
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
+import { backupsPanel, bytesText } from './_admin-backups.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -464,9 +465,11 @@ const PENDING = '/api/admin/invites';
 const auditKey = (ctx) => `/api/admin/audit?limit=${Math.min(200, Number(ctx.ui.admAuditLimit) || 30)}`;
 const fold = (x) => String(x || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-function adminUserRow(ctx, u) {
+function adminUserRow(ctx, u, { activeAdmins = 2 } = {}) {
   const { th, esc, icon } = ctx;
   const me = u.id === ctx.me?.id;
+  // dernier administrateur actif : ni retrait des droits ni blocage (le serveur refuse aussi) ; dit pourquoi (QA MJ-25)
+  const lastAdmin = u.isAdmin && !u.disabled && activeAdmins <= 1;
   const name = u.displayName || u.username;
   const pills = [u.isAdmin ? `<span class="pill">${icon('key')}${th('adm.u.admin')}</span>` : '', u.disabled ? `<span class="pill bad">${icon('lock')}${th('adm.u.blocked')}</span>` : '', u.resetPendingUntil ? `<span class="pill warn">${th('adm.u.resetPending')}</span>` : ''].join('');
   const camps = u.campaigns.length ? u.campaigns.map((c) => `${esc(c.name)} · ${th('role.' + c.role)}`).join(' — ') : th('adm.u.noCampaign');
@@ -474,13 +477,13 @@ function adminUserRow(ctx, u) {
   const claude = u.claude?.apps ? th('adm.u.claude', { n: u.claude.apps }) : th('adm.u.claudeNone');
   const reset = ctx.ui.admReset && ctx.ui.admReset.uid === u.id ? ctx.ui.admReset : null;
   const facts = [th('adm.u.created', { date: when(ctx, u.createdAt) }), th('adm.u.devices', { n: u.sessions || 0 }), u.claude?.lastUsedAt ? th('adm.u.claudeLast', { when: ctx.fmtRel(u.claude.lastUsedAt) }) : '', u.resetPendingUntil ? th('adm.u.resetUntil', { date: when(ctx, u.resetPendingUntil) }) : ''].filter(Boolean);
-  const btn = (a, ic, label, extra = '') => `<button type="button" class="btn sm${extra}" data-a="${a}" data-uid="${esc(u.id)}" data-name="${esc(name)}">${icon(ic)}<span>${th(label)}</span></button>`;
+  const btn = (a, ic, label, extra = '', off = false) => `<button type="button" class="btn sm${extra}" data-a="${a}" data-uid="${esc(u.id)}" data-name="${esc(name)}"${off ? ` disabled aria-describedby="adm-last-${esc(u.id)}"` : ''}>${icon(ic)}<span>${th(label)}</span></button>`;
   const actions = [
     btn('adm-reset', 'key', 'adm.act.reset'),
     u.resetPendingUntil ? btn('adm-reset-revoke', 'x', 'adm.act.resetRevoke', ' ghost') : '',
     btn('adm-signout', 'logout', 'adm.act.signout', ' ghost'),
-    me ? '' : u.disabled ? btn('adm-unblock', 'check', 'adm.act.unblock') : btn('adm-block', 'lock', 'adm.act.block', ' ghost danger'),
-    u.isAdmin ? btn('adm-unadmin', 'x', 'adm.act.revokeAdmin', ' ghost danger') : u.disabled ? '' : btn('adm-admin', 'key', 'adm.act.grant', ' ghost'),
+    me ? '' : u.disabled ? btn('adm-unblock', 'check', 'adm.act.unblock') : btn('adm-block', 'lock', 'adm.act.block', ' ghost danger', lastAdmin),
+    u.isAdmin ? btn('adm-unadmin', 'x', 'adm.act.revokeAdmin', ' ghost danger', lastAdmin) : u.disabled ? '' : btn('adm-admin', 'key', 'adm.act.grant', ' ghost'),
   ].join('');
   const memberships = u.campaigns.length ? `<ul class="list adm-camps">${u.campaigns.map((c) => `<li data-key="m-${esc(c.id)}"><span class="grow t">${esc(c.name)}</span>
       <label class="sr" for="adm-r-${esc(u.id)}-${esc(c.id)}">${th('adm.u.roleIn', { name, campaign: c.name })}</label>
@@ -496,7 +499,7 @@ function adminUserRow(ctx, u) {
         <div class="ou-copybox"><code class="grow">${esc(reset.url)}</code>${copyBtn(reset.url)}</div>
         <p class="hint">${th('adm.act.resetOnce', { date: when(ctx, reset.expiresAt), name })}</p>
         <button type="button" class="btn sm ghost" data-a="adm-reset-hide">${th('adm.act.resetHide')}</button></div></div>` : ''}
-      <h4 class="ou-h4">${th('adm.u.actions')}</h4><div class="row adm-acts">${actions}</div>
+      <h4 class="ou-h4">${th('adm.u.actions')}</h4><div class="row adm-acts">${actions}</div>${lastAdmin ? `<p class="hint small" id="adm-last-${esc(u.id)}">${icon('lock')} ${th('adm.u.lastAdmin')}</p>` : ''}
       <h4 class="ou-h4">${th('adm.u.campaigns')}</h4>${memberships}
     </div></details></li>`;
 }
@@ -514,7 +517,7 @@ function adminUsers(ctx) {
   return `<p class="hint">${th('adm.users.hint')}</p>
     <div class="field adm-search"><label for="adm-q">${th('adm.users.search')}</label><input id="adm-q" type="search" data-bind="admQ" value="${esc(ctx.ui.admQ || '')}" placeholder="${esc(t('adm.users.searchPh'))}" autocomplete="off" data-keep="1"></div>
     <p class="small muted" role="status" data-key="adm-count">${th('adm.users.count', { n: list.length })} · ${th('adm.users.admins', { n: admins })}${blocked ? ` · ${th('adm.users.blockedN', { n: blocked })}` : ''}</p>
-    ${list.length ? `<ul class="list adm-users">${list.map((u) => adminUserRow(ctx, u)).join('')}</ul>` : `<p class="muted">${th('adm.users.none')}</p>`}`;
+    ${list.length ? `<ul class="list adm-users">${list.map((u) => adminUserRow(ctx, u, { activeAdmins: admins })).join('')}</ul>` : `<p class="muted">${th('adm.users.none')}</p>`}`;
 }
 
 function adminPending(ctx) {
@@ -538,7 +541,9 @@ function auditLine(ctx, a) {
   const vars = {
     actor: a.cli ? t('adm.log.cli') : who(a.actorName, a.actorUsername), target: who(a.targetName, a.targetUsername), campaign: a.campaignName ? `« ${a.campaignName} »` : '?',
     from: a.detail?.from ? t('role.' + a.detail.from) : '?', to: a.detail?.to ? t('role.' + a.detail.to) : '?',
-    what: a.campaignName ? `${a.campaignName}${a.detail?.role ? ` · ${t('role.' + a.detail.role)}` : ''}` : `${t('adm.log.account')}${a.detail?.makeAdmin ? ` · ${t('adm.pending.admin')}` : ''}`, action: a.action,
+    what: a.campaignName ? `${a.campaignName}${a.detail?.role ? ` · ${t('role.' + a.detail.role)}` : ''}${a.detail?.makeAdmin ? ` · ${t('adm.pending.admin')}` : ''}` : `${t('adm.log.account')}${a.detail?.makeAdmin ? ` · ${t('adm.pending.admin')}` : ''}`, action: a.action,
+    // sauvegardes (QA MJ-25)
+    file: a.detail?.name || '?', size: a.detail?.bytes != null ? bytesText(a.detail.bytes, ctx.lang) : '?',
   };
   if (ctx.lang === 'en') vars.campaign = a.campaignName ? `“${a.campaignName}”` : '?';
   const key = `adm.log.${a.action}`;
@@ -578,6 +583,7 @@ function admin(ctx) {
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
       ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
+    ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
     ${sub(th('sante.title'), health(ctx), 'ad-health')}`;
 }
 

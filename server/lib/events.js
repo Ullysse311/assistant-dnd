@@ -27,6 +27,15 @@ export function createHub() {
       }
       return n;
     },
+    /** Envoie l'événement à toutes les connexions, toutes campagnes, pour lesquelles allow(actor) est vrai (refus par défaut). */
+    publishAll(payload, allow = () => false) {
+      let n = 0;
+      const data = `event: change\ndata: ${JSON.stringify(payload)}\n\n`;
+      for (const set of byCampaign.values()) {
+        for (const c of set) { try { if (allow(c.actor)) { c.res.write(data); n++; } } catch { /* connexion fermée */ } }
+      }
+      return n;
+    },
     /** Coupe les connexions d'un membre (rôle changé ou retiré) : son client se reconnecte avec ses nouveaux droits. */
     dropUser(campaignId, userId) {
       const set = byCampaign.get(campaignId);

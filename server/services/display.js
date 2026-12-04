@@ -98,7 +98,8 @@ function liveSession(ctx, cid) {
   const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type = 'session' AND json_extract(e.data, '$.status') = 'live' ORDER BY e.created_at DESC LIMIT 1`).get({ cid });
   if (!r) return null;
   const d = parseJson(r.data);
-  return { id: r.id, title: r.title, number: d.number ?? null, gameDate: d.gameDate ?? null, startedAt: d.startedAt || r.created_at };
+  // pause du MJ (QA MJ-18) : l'écran de table affiche « Pause », comme les téléphones (rien d'autre que l'heure)
+  return { id: r.id, title: r.title, number: d.number ?? null, gameDate: d.gameDate ?? null, startedAt: d.startedAt || r.created_at, paused: d.pause?.at ? { at: d.pause.at } : null };
 }
 
 /** Combat en cours vu par l'écran : la projection d'un non-MJ, réduite (pas de PV chiffrés, de CA, de note ni de journal). */

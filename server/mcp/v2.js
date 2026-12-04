@@ -25,18 +25,29 @@ const undef = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
  * Détail d'un calcul (derive().breakdown) : « 30 (Orc) + 10 (Déplacement sans armure) + 20 (Accordé par le MJ) = 60 ft ».
  * Libellés dans la langue du lecteur seulement, comme explain() du moteur (pas de parenthèses imbriquées).
  */
-export function explainParts(parts, lang, unit = '') {
+export function explainParts(parts, lang, unit = '', fmt = (n) => String(n)) {
   const nz = (Array.isArray(parts) ? parts : []).filter((p) => p && (p.value !== 0 || p.kind === 'base'));
   if (!nz.length) return '';
   const total = nz.reduce((t, p) => t + (Number(p.value) || 0), 0);
   const seg = nz.map((p, i) => {
     const v = Number(p.value) || 0;
     const lab = lang === 'en' ? p.en || p.fr : p.fr || p.en;
-    const nn = i === 0 ? String(v).replace('-', '−') : `${v < 0 ? '−' : '+'} ${Math.abs(v)}`;
+    const nn = i === 0 ? fmt(v).replace('-', '−') : `${v < 0 ? '−' : '+'} ${fmt(Math.abs(v))}`;
     return lab ? `${nn} (${lab})` : nn;
   });
-  return `${seg.join(' ')} = ${String(total).replace('-', '−')}${unit ? ` ${unit}` : ''}`;
+  return `${seg.join(' ')} = ${fmt(total).replace('-', '−')}${unit ? ` ${unit}` : ''}`;
 }
+
+/** Pieds → mètres comme l'appli (1 pied = 0,3 m, virgule décimale) : la fiche d'un joueur français parle en mètres (QA MJ-24). */
+export const meters = (ft) => String(Math.round(Number(ft) * 0.3 * 10) / 10).replace('.', ',');
+/** Distance dans la langue du lecteur : « 30 ft » en anglais, « 9 m » en français. */
+export const distText = (ft, lang) => (lang === 'en' ? `${ft} ft` : `${meters(ft)} m`);
+/** Bonus de vitesse signé : « +10 ft » / « +3 m ». */
+export const speedBonusText = (v, lang) => `${Number(v) >= 0 ? '+' : '−'}${distText(Math.abs(Number(v) || 0), lang)}`;
+/** Détail d'une vitesse : « 30 (Orc) + 10 (…) = 40 ft » ou « 9 (Orc) + 3 (…) = 12 m ». */
+export const speedParts = (parts, lang) => (lang === 'en' ? explainParts(parts, 'en', 'ft') : explainParts(parts, 'fr', 'm', meters));
+/** Nombre dans la langue du lecteur : « 6,500 » / « 6 500 » (comme l'appli, Intl). */
+export const numText = (n, lang) => new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'fr-FR').format(Number(n) || 0);
 
 /** Propositions du moteur dans les messages d'une action : [{ message, code, action, args }]. */
 export function offersOf(msgs) {
@@ -460,6 +471,8 @@ export function registerV2(K) {
   const targetText = (target) => { const n = bonusesSvc.targetName(target); if (n) return T(n[0], n[1]); return target; };
   const srcText = (b) => ({ gm: L('MJ', 'GM'), item: L('objet', 'item'), feat: L('don', 'feat'), other: L('autre', 'other') })[b.source] || L('autre', 'other');
   const partsText = (parts, unit = '') => explainParts(parts, lang, unit);
+  /** Valeur d'un bonus : « +2 », ou une vitesse « +10 ft » / « +3 m » (mètres pour un compte français, comme sa fiche). */
+  const bonusVal = (b) => (/^speed/.test(b.target) ? speedBonusText(b.value, lang) : sgn(b.value));
 
   tool('get_bonuses', { hints: RO, description: D.get_bonuses,
     input: { character_id: charArg, campaign: campaignArg } },
@@ -472,7 +485,7 @@ export function registerV2(K) {
       if (!actor.isGm) throw localError(403, 'forbidden', L('La fiche de ce personnage ne t’est pas partagée en entier.', 'This character’s full sheet is not shared with you.'));
       const gm = bonusesSvc.list(ctx, actor, character_id);
       out.push('', L('Son joueur ne te partage que le résumé de l’état : seuls tes bonus du MJ sont montrés.', 'Its player only shares a status summary with you: only your GM bonuses are shown.'), '', `## ${L('Bonus du MJ', 'GM bonuses')}`);
-      out.push(...(gm.length ? gm.map((b) => `- ${targetText(b.target)} ${sgn(b.value)}${/^speed/.test(b.target) ? ' ft' : ''} — « ${b.label} »${b.note ? ` (${b.note})` : ''} — ${L('par', 'by')} ${b.byName || '?'}${b.at ? `, ${when(b.at)}` : ''} — id \`${b.id}\``) : [L('Aucun.', 'None.')]));
+      out.push(...(gm.length ? gm.map((b) => `- ${targetText(b.target)} ${bonusVal(b)} — « ${b.label} »${b.note ? ` (${b.note})` : ''} — ${L('par', 'by')} ${b.byName || '?'}${b.at ? `, ${when(b.at)}` : ''} — id \`${b.id}\``) : [L('Aucun.', 'None.')]));
       return ok(out.join('\n'), { characterId: c.id, gmBonuses: gm, full: false });
     }
     const R = await rules();
@@ -481,7 +494,7 @@ export function registerV2(K) {
     out.push('', `## ${L('Bonus sourcés', 'Sourced bonuses')} (${list.length})`);
     if (!list.length) out.push(L('Aucun bonus saisi.', 'No bonus entered.'));
     for (const b of list) {
-      const v = typeof b.value === 'string' ? `+${b.value}` : /^resist\./.test(b.target) ? '' : `${sgn(b.value)}${/^speed/.test(b.target) ? ' ft' : ''}`;
+      const v = typeof b.value === 'string' ? `+${b.value}` : /^resist\./.test(b.target) ? '' : bonusVal(b);
       const cond = b.requires ? ` (${[b.requires.equipped ? L('équipé', 'equipped') : '', b.requires.attuned ? L('harmonisé', 'attuned') : ''].filter(Boolean).join(L(' et ', ' and '))})` : '';
       const by = b.source === 'gm' && (b.byName || b.at) ? ` (${[b.byName, b.at ? when(b.at) : ''].filter(Boolean).join(', ')})` : '';
       out.push(`- ${targetText(b.target)} ${v}${b.label ? ` — « ${b.label} »` : ''} — ${srcText(b)}${by}${cond} — ${b.active === false ? L('inactif', 'inactive') : L('actif', 'active')}${b.id && !b.legacy ? ` — id \`${b.id}\`` : ''}`);
@@ -489,7 +502,7 @@ export function registerV2(K) {
     const B = d.breakdown || {};
     out.push('', `## ${L('Détail des calculs', 'How the values are computed')}`);
     const line = (label, parts, unit) => { const x = partsText(parts, unit); if (x) out.push(`- ${label}${C}${x}`); };
-    line(L('CA', 'AC'), B.ac); line(L('Vitesse', 'Speed'), B.speed, 'ft'); line('Initiative', B.init); line(L('PV maximum', 'Hit Point maximum'), B.hpMax);
+    line(L('CA', 'AC'), B.ac); { const x = speedParts(B.speed, lang); if (x) out.push(`- ${L('Vitesse', 'Speed')}${C}${x}`); } line('Initiative', B.init); line(L('PV maximum', 'Hit Point maximum'), B.hpMax);
     for (const [ab, parts] of Object.entries(B.saves || {})) { const a = ABILITIES.find((x) => x.id === ab); line(a ? T(`${a.en} saving throw`, `sauvegarde de ${a.fr}`) : ab, parts); }
     if (Array.isArray(B.spellDc)) line(L('DD des sorts', 'Spell save DC'), B.spellDc);
     if (Array.isArray(B.spellAttack)) line(L('Attaque des sorts', 'Spell attack'), B.spellAttack);
@@ -520,10 +533,10 @@ export function registerV2(K) {
       r = bonusesSvc.remove(ctx, actor, character_id, bonus_id);
     }
     const c = characters.get(ctx, actor, character_id);
-    const head = op === 'add' ? L(`Bonus du MJ accordé à ${c.name} : ${targetText(r.bonus.target)} ${sgn(r.bonus.value)}${/^speed/.test(r.bonus.target) ? ' ft' : ''} (« ${r.bonus.label} ») — id \`${r.bonus.id}\`.`, `GM bonus granted to ${c.name}: ${targetText(r.bonus.target)} ${sgn(r.bonus.value)}${/^speed/.test(r.bonus.target) ? ' ft' : ''} ("${r.bonus.label}") — id \`${r.bonus.id}\`.`)
+    const head = op === 'add' ? L(`Bonus du MJ accordé à ${c.name} : ${targetText(r.bonus.target)} ${bonusVal(r.bonus)} (« ${r.bonus.label} ») — id \`${r.bonus.id}\`.`, `GM bonus granted to ${c.name}: ${targetText(r.bonus.target)} ${bonusVal(r.bonus)} ("${r.bonus.label}") — id \`${r.bonus.id}\`.`)
       : L(`Bonus du MJ retiré de la fiche de ${c.name}.`, `GM bonus removed from ${c.name}’s sheet.`);
     const lines = [head, L('Le joueur est prévenu ; la modification est dans l’historique de sa fiche.', 'The player is notified; the change is in their sheet history.'), '', `## ${L('Tes bonus du MJ sur cette fiche', 'Your GM bonuses on this sheet')}`,
-      ...(r.items.length ? r.items.map((b) => `- ${targetText(b.target)} ${sgn(b.value)}${/^speed/.test(b.target) ? ' ft' : ''} — « ${b.label} » — id \`${b.id}\``) : [L('Aucun.', 'None.')])];
+      ...(r.items.length ? r.items.map((b) => `- ${targetText(b.target)} ${bonusVal(b)} — « ${b.label} » — id \`${b.id}\``) : [L('Aucun.', 'None.')])];
     return ok(lines.join('\n'), { bonus: r.bonus || null, gmBonuses: r.items });
   });
 
@@ -583,8 +596,24 @@ export function registerV2(K) {
     } },
   async (a) => {
     const actor = actorForCharacter(a.character_id, a.campaign);
-    own(actor, a.character_id);
-    const res = await act(actor, a.character_id, 'feature', { id: a.feature, given: a.dice, n: a.n, target: a.target, mode: a.mode, focus: a.focus, cure: a.cure, form: a.form, atInitiative: a.at_initiative });
+    const c = own(actor, a.character_id);
+    // l'identifiant, ou le nom affiché par list_features (anglais, français, ou « Flurry of Blows (Déluge de coups) ») (QA MJ-23)
+    const R = await rules();
+    const sheet = R.normalizeSheet(c.sheet || {});
+    const list = R.featureList(sheet);
+    const q = norm(a.feature);
+    const named = (x) => [x.id, x.en, x.fr, `${x.en} (${x.fr})`, `${x.fr} (${x.en})`].some((v) => v && (norm(v) === q || slug(v) === slug(a.feature)));
+    // aptitude de la fiche, sinon aptitude connue du moteur (qui dira « cette fiche n'a pas cette aptitude »)
+    const f = list.find((x) => x.id === a.feature) || list.find(named) || (R.FEATURES || []).find(named);
+    // hors liste : une ressource de la fiche reste utilisable par son identifiant ou son nom (le moteur la dépense)
+    const res0 = f ? null : Object.entries(sheet.resources || {}).find(([id, r]) => id === a.feature || norm(id) === q || (r?.name && norm(r.name) === q));
+    if (!f && !res0) {
+      throw localError(404, 'unknown_feature', list.length
+        ? L(`Aptitude inconnue sur cette fiche : « ${clip(a.feature, 60)} ». Aptitudes utilisables (identifiant à donner) : ${list.map((x) => `\`${x.id}\` (${T(x.en, x.fr)})`).join(', ')}.`,
+          `Unknown feature on this sheet: "${clip(a.feature, 60)}". Features you can use (id to give): ${list.map((x) => `\`${x.id}\` (${x.en})`).join(', ')}.`)
+        : L(`Aptitude inconnue : « ${clip(a.feature, 60)} ». Cette fiche n’a aucune aptitude du SRD utilisable en un geste (list_features).`, `Unknown feature: "${clip(a.feature, 60)}". This sheet has no SRD feature that can be used in one go (list_features).`));
+    }
+    const res = await act(actor, a.character_id, 'feature', { id: f ? f.id : res0[0], given: a.dice, n: a.n, target: a.target, mode: a.mode, focus: a.focus, cure: a.cure, form: a.form, atInitiative: a.at_initiative });
     return ok(res.text, res.structured);
   });
 
@@ -606,12 +635,12 @@ export function registerV2(K) {
     const mode = progressionMode(actor);
     const log = (Array.isArray(c.sheet.xpLog) ? c.sheet.xpLog : []).slice(-limit).reverse();
     const out = [`# ${L('Points d’expérience', 'Experience Points')} — ${c.name}`, '',
-      `- ${L('Total', 'Total')}${C}${x.total} XP · ${L('niveau', 'level')} ${x.level}${x.next != null ? ` · ${L('niveau suivant à', 'next level at')} ${x.next} XP (${L('encore', 'still')} ${x.toNext})` : ''}`,
+      `- ${L('Total', 'Total')}${C}${numText(x.total, lang)} XP · ${L('niveau', 'level')} ${x.level}${x.next != null ? ` · ${L('niveau suivant à', 'next level at')} ${numText(x.next, lang)} XP (${L(`encore ${numText(x.toNext, lang)}`, `${numText(x.toNext, lang)} to go`)})` : ''}`,
       `- ${x.levelUpAvailable ? L(`Montée de niveau disponible (niveau ${x.xpLevel} atteint en XP) : le joueur la fait quand il veut.`, `Level up available (level ${x.xpLevel} reached in XP): the player takes it whenever they like.`) : L('Pas de montée de niveau disponible.', 'No level up available.')}`];
     if (mode === 'milestones') out.push(`- ${L('La campagne progresse aux jalons : le MJ décide des montées de niveau, l’XP n’est qu’indicative.', 'The campaign uses milestones: the GM decides when characters level up, XP is only for information.')}`);
     else if (mode === 'xp') out.push(`- ${L('La campagne progresse à l’XP.', 'The campaign levels up with XP.')}`);
     out.push('', `## ${L('Registre d’XP', 'XP log')} (${(c.sheet.xpLog || []).length})`);
-    out.push(...(log.length ? log.map((e) => `- ${e.at ? when(e.at) : '?'} · ${sgn(e.amount)} XP${e.reason ? ` — ${e.reason}` : ''}${e.by ? ` — ${L('par', 'by')} ${e.by}` : ''}${e.session ? ` — ${L('séance', 'session')} ${e.session}` : ''}`) : [L('Vide.', 'Empty.')]));
+    out.push(...(log.length ? log.map((e) => `- ${e.at ? when(e.at) : '?'} · ${Number(e.amount) >= 0 ? '+' : '−'}${numText(Math.abs(Number(e.amount) || 0), lang)} XP${e.reason ? ` — ${e.reason}` : ''}${e.by ? ` — ${L('par', 'by')} ${e.by}` : ''}${e.session ? ` — ${L('séance', 'session')} ${e.session}` : ''}`) : [L('Vide.', 'Empty.')]));
     return ok(out.join('\n'), { characterId: c.id, xp: x, progression: mode, log });
   });
 
@@ -632,8 +661,8 @@ export function registerV2(K) {
     const res = await xpAwards.award(ctx, actor, { awards: character_ids.map((characterId) => ({ characterId, amount })), reason: reason || '', sessionId: session_id });
     const r = { items: res.items.map((it) => ({ characterId: it.characterId, name: it.name, amount: it.amount, xp: it.total ?? null, levelUp: !!it.levelUpAvailable })) };
     const many = r.items.length > 1;
-    const lines = [L(`XP accordée : ${amount}${many ? ` à chacun des ${r.items.length} personnages` : ''}${reason ? ` (${reason})` : ''}.`, `XP awarded: ${amount}${many ? ` to each of the ${r.items.length} characters` : ''}${reason ? ` (${reason})` : ''}.`), ''];
-    for (const it of r.items) lines.push(`- **${it.name}** +${it.amount} XP${it.xp != null ? ` → ${it.xp} XP${it.levelUp ? L(' — montée de niveau disponible', ' — level up available') : ''}` : ''}`);
+    const lines = [L(`XP accordée : ${numText(amount, lang)}${many ? ` à chacun des ${r.items.length} personnages` : ''}${reason ? ` (${reason})` : ''}.`, `XP awarded: ${numText(amount, lang)}${many ? ` to each of the ${r.items.length} characters` : ''}${reason ? ` (${reason})` : ''}.`), ''];
+    for (const it of r.items) lines.push(`- **${it.name}** +${numText(it.amount, lang)} XP${it.xp != null ? ` → ${numText(it.xp, lang)} XP${it.levelUp ? L(' — montée de niveau disponible', ' — level up available') : ''}` : ''}`);
     lines.push('', L('Chaque joueur est prévenu ; la ligne est dans le registre d’XP et l’historique de sa fiche (il peut l’annuler).', 'Each player is notified; the line is in their XP log and sheet history (they can undo it).'));
     return ok(lines.join('\n'), { items: r.items.map(({ levelUp, ...it }) => (it.xp == null ? { characterId: it.characterId, name: it.name, amount: it.amount } : { ...it, levelUp })) });
   });
@@ -712,6 +741,10 @@ export function registerV2(K) {
       const r = fieldValue(f, v, lang);
       if (r.error) errors.push(r.error); else if (r.value !== undefined) data[f.key] = r.value;
     }
+    // champ inconnu : rien n'est créé (pas de pièce vide ni à moitié remplie), l'erreur liste les champs du registre (QA MJ-24)
+    if (ignored.length) {
+      throw localError(400, 'unknown_fields', `${L('Champs inconnus dans ce registre', 'Unknown fields in this register')}${C}${ignored.map((k) => clip(k, 40)).join(', ')}. ${L('Rien n’a été ajouté. Champs du registre', 'Nothing was added. Register fields')}${C}${fields.map((f) => `${f.key} (${f.type})`).join(', ')}.`);
+    }
     if (errors.length) throw localError(400, 'bad_value', errors.join(' '));
     const items = entries.list(ctx, actor, { parent: col.id, type: 'collection_item', limit: 500 }).items;
     data.n = items.reduce((m, x) => Math.max(m, Number(x.data?.n) || 0), 0) + 1;
@@ -720,7 +753,6 @@ export function registerV2(K) {
     const vis = visibility || (col.visibility === 'custom' ? 'private' : col.visibility) || 'private';
     const e = entries.create(ctx, actor, { type: 'collection_item', title, body: note || '', parentId: col.id, data, visibility: vis });
     const lines = [L(`Ajouté au registre « ${F.title(col.title)} » : « ${e.title} » (n° ${data.n}, ${F.visL(e.visibility)}) — id \`${e.id}\`.`, `Added to the register "${F.title(col.title)}": "${e.title}" (no. ${data.n}, ${F.visL(e.visibility)}) — id \`${e.id}\`.`)];
-    if (ignored.length) lines.push(`- ${L('Champs inconnus, non enregistrés', 'Unknown fields, not saved')}${C}${ignored.join(', ')}. ${L('Champs du registre', 'Register fields')}${C}${fields.map((f) => f.key).join(', ')}.`);
     // registre relié à une réserve d'un personnage du joueur (chantier E) : PROPOSITION, jamais appliquée ici
     const link = col.data?.stock;
     const offers = [];
@@ -736,7 +768,7 @@ export function registerV2(K) {
       for (const o of offers) lines.push(`- ${o.message} → update_stock \`${JSON.stringify({ character_id: o.characterId, stock: o.args.id, delta: o.args.delta })}\``);
       lines.push(L('Demande d’abord au joueur ; s’il accepte, applique-la avec update_stock.', 'Ask the player first; if they agree, apply it with update_stock.'));
     }
-    return ok(lines.join('\n'), { entry: { id: e.id, title: e.title, data: e.data, visibility: e.visibility, parentId: col.id }, ignored, offers });
+    return ok(lines.join('\n'), { entry: { id: e.id, title: e.title, data: e.data, visibility: e.visibility, parentId: col.id }, offers });
   });
 
   // ------------------------------------------------------------------------------------------------ cartes
@@ -812,10 +844,12 @@ export function registerV2(K) {
     if (e.type !== 'map') throw localError(400, 'bad_request', L('Cette entrée n’est pas une carte.', 'This entry is not a map.'));
     const data = as_players ? projectMapData(e.data || {}) : e.data || {};
     const s = mapSummary(e, data, { maxCells: max_cells, players: !!as_players });
-    // repères lisibles (filtrés par le service) ; l'entrée liée n'est nommée que si le lecteur peut la lire
-    const pins = (e.children || []).filter((x) => x.type === 'pin').map((p) => {
+    // repères lisibles (filtrés par le service) ; l'entrée liée n'est nommée que si le lecteur peut la lire.
+    // Vue des joueurs (as_players) : seulement les repères publiés au groupe, et l'entrée liée si le groupe la lit (QA MJ-22)
+    const pins = (e.children || []).filter((x) => x.type === 'pin' && (!as_players || x.visibility === 'group')).map((p) => {
       let link = null;
       if (p.data?.entryId) { try { link = entries.get(ctx, actor, String(p.data.entryId), { withContext: false }); } catch { link = null; } }
+      if (link && as_players && link.visibility !== 'group') link = null;
       return { id: p.id, title: p.title, visibility: p.visibility, x: Number.isFinite(Number(p.data?.x)) ? Number(p.data.x) : null, y: Number.isFinite(Number(p.data?.y)) ? Number(p.data.y) : null, link: link ? { id: link.id, title: link.title, type: link.type } : null };
     });
     const out = [`# ${F.title(e.title)}`, '', `- ${F.visL(e.visibility)} · ${e.mine ? L('à toi', 'yours') : `${L('par', 'by')} ${e.ownerName}`} · id \`${e.id}\``, ...s.text];
@@ -831,6 +865,14 @@ export function registerV2(K) {
   });
 
   // ------------------------------------------------------------------------------------------------ rapport d'expédition
+  const EXP_STATUS = { proposed: ['proposée', 'proposed'], scheduled: ['planifiée', 'scheduled'], done: ['terminée', 'done'], cancelled: ['annulée', 'canceled'] };
+  /** « Goblin Warrior (1 sur 4) » : un seul des quatre est tombé (QA MJ-16, même règle que l'appli). */
+  const defeatedText = (x) => `${x.name}${x.of > 1 ? L(` (${x.n} sur ${x.of})`, ` (${x.n} of ${x.of})`) : x.n > 1 ? ` ×${x.n}` : ''}`;
+  /** Dégâts infligés : PV réellement perdus, et ce que le meneur a annoncé s'il a demandé plus (QA MJ-11). */
+  const dealtText = (cb) => {
+    const real = Number.isFinite(Number(cb.dealtReal)) ? Number(cb.dealtReal) : cb.dealt;
+    return `${L('dégâts infligés', 'damage dealt')} ${real}${cb.dealt > real ? L(` (${cb.dealt} annoncés)`, ` (${cb.dealt} rolled)`) : ''}`;
+  };
   const FEED_KIND = { loot: ['butin', 'loot'], kill: ['ennemi vaincu', 'kill'], quote: ['citation', 'quote'], clue: ['indice', 'clue'], npc: ['PNJ', 'NPC'], place: ['lieu', 'place'], death: ['mort', 'death'], level: ['niveau', 'level up'], rest: ['repos', 'rest'], other: ['autre', 'other'] };
   const ids = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (x && typeof x === 'object' ? x.id : x)).filter((x) => typeof x === 'string' && x);
 
@@ -843,6 +885,8 @@ export function registerV2(K) {
     } },
   async ({ expedition_id, session_id, max_entries, campaign }) => {
     let actor = expedition_id ? actorForEntry(expedition_id, campaign) : actorIn(campaign);
+    // même règle que la route REST …/expeditions/:id/report-material (services/marches.js) : joueur ou MJ, pas d'invité
+    if (!['gm', 'player'].includes(actor.role)) throw localError(403, 'forbidden', L('Réservé aux joueurs et au MJ : un invité ne prépare pas de rapport d’expédition.', 'Players and the GM only: a guest cannot prepare an expedition report.'));
     let exp = null;
     if (expedition_id) {
       exp = entries.get(ctx, actor, expedition_id);
@@ -873,12 +917,18 @@ export function registerV2(K) {
       const members = new Map(campaigns.listMembers(ctx, actor.campaignId).map((m) => [m.id, m.displayName]));
       const party = (Array.isArray(d.signups) ? d.signups : []).map((s) => `${chars.find((c) => c.id === s.characterId)?.name || '?'} (${members.get(s.userId) || '?'})`);
       out.push(`# ${L('Rapport d’expédition : matière', 'Expedition report: material')} — ${F.title(exp.title)}`, '',
-        `- id \`${exp.id}\` · ${F.visL(exp.visibility)}${d.status ? ` · ${L('statut', 'status')} ${d.status}` : ''}${d.date ? ` · ${d.date}${d.time ? ` ${d.time}` : ''}` : ''}`);
+        `- id \`${exp.id}\` · ${F.visL(exp.visibility)}${d.status ? ` · ${L('statut', 'status')}${C}${EXP_STATUS[d.status] ? L(...EXP_STATUS[d.status]) : clip(d.status, 40)}` : ''}${d.date ? ` · ${d.date}${d.time ? ` ${d.time}` : ''}` : ''}`);
       if (d.goal) out.push(`- ${L('But', 'Goal')}${C}${clip(d.goal, 400)}`);
       if (d.place) out.push(`- ${L('Lieu', 'Place')}${C}${clip(d.place, 200)}`);
       if (party.length) out.push(`- ${L('Compagnie', 'Party')}${C}${party.join(', ')}`);
-      const chron = d.chronicler || d.chroniclerId;
-      if (chron) out.push(`- ${L('Chroniqueur', 'Chronicler')}${C}${members.get(chron) || chars.find((c) => c.id === chron)?.name || chron}`);
+      // chroniqueur : { userId, characterId, at, by } (chantier H), ou un identifiant seul (données plus anciennes)
+      const chron = d.chronicler && typeof d.chronicler === 'object' ? d.chronicler : (d.chronicler || d.chroniclerId) ? { userId: String(d.chronicler || d.chroniclerId) } : null;
+      if (chron) {
+        const who = members.get(chron.userId) || null;
+        const ch = chars.find((c) => c.id === chron.characterId || c.id === chron.userId)?.name || null;
+        const txt = ch && who ? `${ch} (${who})` : ch || who;
+        if (txt) out.push(`- ${L('Chroniqueur', 'Chronicler')}${C}${txt}`);
+      }
       if (d.reportId) out.push(`- ${L('Rapport existant', 'Existing report')}${C}\`${d.reportId}\``);
       if (exp.body) out.push('', `## ${L('Texte de l’expédition', 'Expedition text')}`, '', F.member(F.clip(exp.body, 3000), exp.ownerName));
     } else out.push(`# ${L('Rapport d’expédition : matière', 'Expedition report: material')}`, '', L('Aucune expédition lisible : matière tirée de la dernière séance.', 'No readable expedition: material taken from the latest session.'));
@@ -900,7 +950,7 @@ export function registerV2(K) {
       const dg = sessions.digest(ctx, actor, s.id, { audience: 'group' });
       if (dg.combats.length) {
         out.push('', `### ${L('Combats', 'Fights')}`);
-        for (const cb of dg.combats) out.push(`- ${cb.name || L('Combat', 'Fight')} — ${cb.rounds} round(s)${cb.defeated.length ? ` — ${L('vaincus', 'defeated')}${C}${cb.defeated.map((x) => `${x.name}${x.n > 1 ? ` ×${x.n}` : ''}`).join(', ')}` : ''}${cb.dealt ? ` — ${L('dégâts infligés', 'damage dealt')} ${cb.dealt}` : ''}`);
+        for (const cb of dg.combats) out.push(`- ${cb.name || L('Combat', 'Fight')} — ${cb.rounds} ${cb.rounds > 1 ? 'rounds' : 'round'}${cb.defeated.length ? ` — ${L('vaincus', 'defeated')}${C}${cb.defeated.map(defeatedText).join(', ')}` : ''}${cb.dealt ? ` — ${dealtText(cb)}` : ''}`);
       }
       if (dg.damage.length) out.push('', `### ${L('Dégâts subis', 'Damage taken')}`, ...dg.damage.map((x) => `- ${x.name}${C}${x.taken} ${L('PV', 'HP')}`));
       if (dg.loot.length) {

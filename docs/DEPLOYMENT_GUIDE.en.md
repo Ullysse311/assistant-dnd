@@ -368,6 +368,8 @@ sudo ls -lh /var/backups/grimoire/quotidienne /var/backups/grimoire/hebdomadaire
 
 The settings (folder, number of archives kept, external copy, monitoring) are in `deploy/.env`: `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL`.
 
+**From the app** (administrators): Settings → Administration → **Backups** → “Back up now”. The app makes the same consistent copy of the database and an archive in the same format (without `.env`, which it does not read) in `data/backups/` (`/opt/grimoire/deploy/data/backups/` with Docker); it keeps the `KEEP_APP_BACKUPS` latest ones (5 by default). The screen lists them with their date and size and lets you **download** them (your password is asked again: the archive holds all the data, private notes included, and the server secret; every download is written to the administration log). These archives do not replace the nightly backup: they stay on the server, with no external copy, and `backup.sh` does not copy them into its own archives. The health check recognizes them, and still reports a nightly backup that stopped running.
+
 If you ever need to recreate the cron entry by hand (`sudo nano /etc/cron.d/grimoire`), here it is:
 
 ```
@@ -456,6 +458,14 @@ To restore a specific archive (for example one fetched from external storage):
 sudo rclone copy grimoire-crypt:quotidienne/grimoire-20261201-033000.tar.gz /root/
 sudo /opt/grimoire/deploy/restore.sh /root/grimoire-20261201-033000.tar.gz
 ```
+
+An archive made from the app is restored the same way (restoring is always done from the command line, with the app stopped); the backups screen shows the exact command:
+
+```bash
+sudo /opt/grimoire/deploy/restore.sh /opt/grimoire/deploy/data/backups/grimoire-20261204-101500.tar.gz
+```
+
+(the current `.env` is kept: the archive has none). A downloaded archive is restored once copied back to the server.
 
 Anything written after the archive was made is lost, so warn your players.
 

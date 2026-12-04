@@ -178,7 +178,7 @@ function stage(ctx, map, pins, s) {
   const kc = aiming && ctx.ui.kc ? `<span class="ct-kcur" style="left:${pct(ctx.ui.kc[0])};top:${pct(ctx.ui.kc[1])}" aria-hidden="true"></span>` : '';
   const cls = tool ? ` tool-${tool.kind === 'tap' ? 'tap' : 'paint'}` : '';
   return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}">
-    <div class="ct-pz mj-pz-map${cls}" data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(72vh * ${(W / H).toFixed(4)}))">
+    <div class="ct-pz mj-pz-map${cls}" data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))">
       <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${legacy}${markers}${draftDots}${kc}</div>
     </div></div>`;
 }
@@ -188,7 +188,7 @@ function describe(ctx, map, s) {
   const m = s.m;
   if (!m) return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th('mj.map.stageLabel', { title: map.title })}</p>`;
   const st = mapStats(m, s.view);
-  return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th(m.kind === 'hex' ? 'cartes.desc.hex' : 'cartes.desc.sq', { cols: m.cols, rows: m.rows })}${m.fogOn ? ' ' + ctx.th('cartes.desc.fog', { shown: st.shown, total: st.total }) : ''}</p>`;
+  return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th(m.kind === 'hex' ? 'cartes.desc.hex' : 'cartes.desc.sq', { cols: m.cols, rows: m.rows })}${m.fogOn ? ' ' + ctx.th(m.kind === 'hex' ? 'q2.map.descFogHex' : 'cartes.desc.fog', { shown: st.shown, total: st.total }) : ''}</p>`;
 }
 
 // ------------------------------------------------------------ barres d'outils
@@ -244,7 +244,7 @@ function editorBar(ctx, map) {
     extra = m.fogOn ? `<button type="button" class="btn sm" data-a="ct-fog-all" data-on="1">${icon('eye')}<span>${th('cartes.fog.all')}</span></button>
       <button type="button" class="btn sm" data-a="ct-fog-all" data-on="0">${icon('eyeoff')}<span>${th('cartes.fog.none')}</span></button>
       <label><input type="checkbox" data-a="ct-asplayers"${ctx.ui.asPlayers ? ' checked' : ''}><span>${th('cartes.fog.asPlayers')}</span></label>
-      ${map.visibility === 'group' && isGm(ctx) ? `<button type="button" class="btn sm primary" data-a="ct-announce"${ed.revealedSince ? '' : ' disabled'}>${icon('mjBell')}<span>${th('cartes.fog.announce', { n: ed.revealedSince })}</span></button>` : ''}
+      ${map.visibility === 'group' && isGm(ctx) ? ((n) => `<button type="button" class="btn sm primary" data-a="ct-announce"${n ? '' : ' disabled'}>${icon('mjBell')}<span>${th(m.kind === 'hex' ? 'q2.map.announceHex' : 'cartes.fog.announce', { n })}</span></button>`)(ED.unannounced(ed)) : ''}
       <button type="button" class="btn sm ghost" data-a="ct-fog-toggle" data-on="0">${th('cartes.fog.off')}</button>`
       : `<button type="button" class="btn sm primary" data-a="ct-fog-toggle" data-on="1">${icon('ctFog')}<span>${th('cartes.fog.on')}</span></button>`;
   }
@@ -259,9 +259,9 @@ function calibPanel(ctx, map, ed) {
   const { th, icon } = ctx;
   const c = ctx.ui.calib || ED.defaultCalib('hex', Number(map.data?.width) || 1200, Number(map.data?.height) || 900, !map.data?.image);
   const seg = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" data-a="ct-calib-set" data-k="${name}"${String(v) === String(cur) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
-  const range = (k, min, max, step, val) => `<div class="field"><label for="ct-c-${k}">${th('cartes.calib.' + k)} <b>${Math.round(val)}</b></label><input id="ct-c-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-bind="calib-${k}"></div>`;
+  const range = (k, min, max, step, val) => `<div class="field"><label for="ct-c-${k}">${th(k === 'cell' && c.kind === 'hex' ? 'q2.map.calibCellHex' : 'cartes.calib.' + k)} <b>${Math.round(val)}</b></label><input id="ct-c-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-bind="calib-${k}"></div>`;
   return `<section class="card inner ct-bar" data-key="ctbar-calib" aria-label="${th('cartes.calib.title')}">
-    <h2 class="mj-h3">${icon('grid')} ${th('cartes.calib.title')}</h2><p class="hint small">${th('cartes.calib.hint')}</p>
+    <h2 class="mj-h3">${icon('grid')} ${th('cartes.calib.title')}</h2><p class="hint small">${th(c.kind === 'hex' ? 'q2.map.calibHintHex' : 'cartes.calib.hint')}</p>
     <div class="ct-calib">
       <fieldset class="field"><legend>${th('cartes.calib.kind')}</legend>${seg('kind', [['hex', th('cartes.grid.hex')], ['square', th('cartes.grid.square')]], c.kind)}</fieldset>
       ${c.kind === 'hex' ? `<fieldset class="field"><legend>${th('cartes.gen.orient')}</legend>${seg('orient', [['flat', th('cartes.orient.flat')], ['pointy', th('cartes.orient.pointy')]], c.orient)}</fieldset>` : '<div></div>'}
@@ -305,7 +305,7 @@ function cellPanel(ctx, map, s) {
   const syms = (m.symbols || []).filter((x) => x.i === i && (s.view === 'full' || !x.gm)).map((x) => th('cartes.sym.' + x.s));
   const ed = ED.peekEditor(map.id);
   const gmTools = s.view === 'full' && canDraw(ctx, map) && m.fogOn ? `<div class="row"><span class="pill line">${icon(m.rev[i] === 'r' ? 'eye' : 'eyeoff')}${th(m.rev[i] === 'r' ? 'cartes.cell.shown' : 'cartes.cell.hidden')}</span>
-      <button type="button" class="btn sm" data-a="ct-cell-rev" data-on="${m.rev[i] === 'r' ? 0 : 1}">${th(m.rev[i] === 'r' ? 'cartes.cell.hide' : 'cartes.cell.reveal')}</button></div>` : '';
+      <button type="button" class="btn sm" data-a="ct-cell-rev" data-on="${m.rev[i] === 'r' ? 0 : 1}">${th(m.kind === 'hex' ? (m.rev[i] === 'r' ? 'q2.map.hideHex' : 'q2.map.revealHex') : m.rev[i] === 'r' ? 'cartes.cell.hide' : 'cartes.cell.reveal')}</button></div>` : '';
   const note = s.view === 'full' && canDraw(ctx, map) ? `<form data-form="ct-note" class="form"><div class="field full"><label for="ct-note">${th('cartes.cell.note')}</label><textarea id="ct-note" name="note" rows="3" maxlength="2000">${esc((ed ? ed.m : m).notes?.[i] || '')}</textarea></div><div class="row end"><button type="submit" class="btn sm">${icon('check')}<span>${th('cartes.cell.noteSave')}</span></button></div></form>` : '';
   return `<div class="card inner ct-cell" data-key="cell-${i}" aria-live="polite"><div class="row between"><b>${th(m.kind === 'hex' ? 'cartes.cell.hex' : 'cartes.cell.sq', { name })}</b><button type="button" class="iconbtn sm" data-a="ct-cell-close" aria-label="${th('ui.close')}">${icon('x')}</button></div>
     <p class="small">${what}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}${syms.length ? ' · ' + esc(syms.join(', ')) : ''}</p>${gmTools}${note}</div>`;
@@ -441,7 +441,7 @@ async function labelForm(ctx, map, ed, pt) {
     fields: [
       { id: 'text', label: ctx.t('cartes.label.text'), required: true, maxlength: 120, value: cur?.text || '', autofocus: true, full: true },
       { id: 'size', label: ctx.t('cartes.label.size'), type: 'seg', value: String(cur?.size || 2), options: [['1', ctx.t('cartes.size.s')], ['2', ctx.t('cartes.size.m')], ['3', ctx.t('cartes.size.l')]], full: true },
-      { id: 'gm', label: ctx.t('cartes.secret'), type: 'checkbox', value: !!cur?.gm, hint: ctx.t('cartes.secretHint') },
+      { id: 'gm', label: ctx.t('cartes.secret'), type: 'checkbox', value: !!cur?.gm, hint: ctx.t(m.kind === 'hex' ? 'q2.map.secretHintHex' : 'cartes.secretHint') },
       ...(cur ? [{ id: 'remove', label: ctx.t('cartes.label.delete'), type: 'checkbox', value: false }] : []),
     ],
     ok: ctx.t(cur ? 'ui.save' : 'mj.add'),
@@ -668,11 +668,15 @@ function renderView(ctx) {
   const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';
   const offBanner = offline ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(offline.at) })}</span></div>` : '';
   const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>` : '';
-  const bar = ctx.ui.ct && !offline ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline);
+  const editing = !!ctx.ui.ct && !offline;
+  const bar = editing ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline);
+  // éditeur (Dessin, Brouillard) : les outils vont dans la colonne de droite, la carte reste en haut, visible sans
+  // défiler sur un PC 1280×800 (QA MJ-19) ; au téléphone, la colonne passe sous la carte (outils sous le pouce)
   return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
-    <div class="mj-map" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>${side(ctx, map, pins, places, s)}</div>`;
+    <div class="mj-map${editing ? ' ct-ed' : ''}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
+      <div class="mj-map-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s)}</div></div>`;
 }
 
 export default {
@@ -846,7 +850,7 @@ export default {
     'ct-fog-toggle': async (el, ctx) => {
       const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
       const on = el.dataset.on === '1';
-      if (!(await ctx.confirm(ctx.t(on ? 'cartes.fog.onQ' : 'cartes.fog.offQ'), { ok: ctx.t(on ? 'cartes.fog.on' : 'cartes.fog.off') }))) return;
+      if (!(await ctx.confirm(ctx.t(on ? (ed.m.kind === 'hex' ? 'q2.map.fogOnQHex' : 'cartes.fog.onQ') : 'cartes.fog.offQ'), { ok: ctx.t(on ? 'cartes.fog.on' : 'cartes.fog.off') }))) return;
       ED.setFog(ed, on); scheduleSave(ctx, map.id, 200);
     },
     'ct-announce': async (el, ctx) => {
@@ -869,7 +873,7 @@ export default {
       const ed = ED.peekEditor(map.id) || (hasGrid(map.data) ? ED.editorOf(map) : null);
       const base = ed?.m || null;
       const next = ED.calibModel(c, base);
-      if (base && base.fogOn && base.rev.includes('r') && next.rev !== base.rev && !(await ctx.confirm(ctx.t('cartes.calib.resetQ'), { ok: ctx.t('cartes.calib.apply') }))) return;
+      if (base && base.fogOn && base.rev.includes('r') && next.rev !== base.rev && !(await ctx.confirm(ctx.t(base.kind === 'hex' ? 'q2.map.calibResetHex' : 'cartes.calib.resetQ'), { ok: ctx.t('cartes.calib.apply') }))) return;
       next.image = map.data?.image || null;
       if (!base) next.fogOn = isFogged(map.data) || isGm(ctx);
       const e2 = ed || ED.editorFromModel(map, next);

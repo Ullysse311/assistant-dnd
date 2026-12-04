@@ -176,7 +176,8 @@ export function reportDraft(m, { t, fmtDate = (x) => x, fmtTime = () => '', chro
   if (combats.length) {
     out.push('', `## ${t('marches.rep.combats')}`);
     for (const c of combats) {
-      const def = (c.defeated || []).map((d) => (d.n > 1 ? `${d.name} ×${d.n}` : d.name)).join(', ');
+      // « Goblin Warrior (1 sur 4) » quand tous ne sont pas tombés (même règle que le résumé de soirée, B-17 ; QA MJ-16)
+      const def = (c.defeated || []).map((d) => (d.of > d.n ? `${d.name} (${t('soir.recap.of', { n: d.n, of: d.of })})` : d.n > 1 ? `${d.name} ×${d.n}` : d.name)).join(', ');
       out.push(`- ${t('marches.rep.line', { name: c.name || t('marches.rep.combat'), text: `${t('marches.rep.rounds', { n: c.rounds || 1 })}${def ? `${t('marches.rep.sep')}${t('marches.rep.defeated', { list: def })}` : ''}` })}`);
     }
   }
@@ -227,10 +228,25 @@ export function bonusTargets(kind = 'gm', { skills = [], damageTypes = [] } = {}
   if (kind === 'item') out.push(...damageTypes.map((d) => ({ id: `resist.${d.id}`, en: `Resistance (${d.en})`, fr: `Résistance (${d.fr})`, group: 'resist' })));
   return out;
 }
-/** Libellé d'une cible ({ en, fr }), même inconnue (texte brut). */
+/**
+ * Libellé d'une cible ({ en, fr }), même inconnue (texte brut). Une vitesse spéciale (speed.swim…) a son libellé du SRD
+ * même hors de la liste proposée (effet déclaré d'un objet par l'API ou Claude, QA MJ-27).
+ */
 export function targetName(id, list) {
   const x = (list || []).find((t) => t.id === id);
-  return x ? { en: x.en, fr: x.fr } : { en: String(id || ''), fr: String(id || '') };
+  if (x) return { en: x.en, fr: x.fr };
+  const mv = /^speed\.(\w+)$/.exec(String(id || ''));
+  const m = mv && MOVES.find(([k]) => k === mv[1]);
+  if (m) return { en: m[1], fr: m[2] };
+  return { en: String(id || ''), fr: String(id || '') };
+}
+/** Valeur d'un effet déclaré : « +1 », ou une vitesse « +30 ft » (anglais) / « +9 m » (français, 1 pied = 0,3 m). */
+export function effectValue(target, value, lang = 'fr') {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value ?? '');
+  const sign = n >= 0 ? '+' : '−';
+  if (/^speed(\.|$)/.test(String(target || ''))) return lang === 'en' ? `${sign}${Math.abs(n)} ft` : `${sign}${String(Math.round(Math.abs(n) * 0.3 * 10) / 10).replace('.', ',')} m`;
+  return `${sign}${Math.abs(n)}`;
 }
 
 // ------------------------------------------------------------ notifications (XP du MJ, jalons, chronique, bonus du MJ)

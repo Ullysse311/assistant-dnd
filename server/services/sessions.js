@@ -112,7 +112,7 @@ const UNDO_DAMAGE = /^(?:Annulé\s*:\s*|Undone:\s*)[−-]\s?(\d+)\s*(?:PV|HP)$/;
  * Ce qui s'est passé pendant la session, filtré par les droits du lecteur : combats lancés pendant la soirée
  * (monstres vaincus visibles, dégâts infligés visibles dans le journal), dégâts subis par les personnages dont
  * le lecteur voit la fiche complète (actions de personnage), butins liés à la session, documents révélés.
- * Renvoie { from, to, combats: [{ id, name, rounds, defeated: [{ name, n }], foes, dealt }],
+ * Renvoie { from, to, combats: [{ id, name, rounds, defeated: [{ name, n, of }], foes, dealt (annoncés), dealtReal (PV perdus) }],
  *           damage: [{ characterId, name, taken }], loot: [{ id, title, coins, items, visibility }], revealed: [{ id, title, type }] }.
  */
 /**
@@ -144,14 +144,16 @@ export function digest(ctx, actor, id, { audience } = {}) {
       counts.set(base, (counts.get(base) || 0) + 1);
     }
     // dégâts infligés : lignes du journal que le lecteur a le droit de lire (les secrets du meneur restent cachés)
-    const dealt = (state.log || []).filter((l) => l.code === 'hp' && (!l.secret || (!group && (actor.isGm || l.by === actor.userId))))
-      // dégâts annoncés par le meneur (p.asked : demande d'origine quand les PV ont été plafonnés, QA B-25)
-      .reduce((n, l) => { const v = Number(l.p?.asked ?? l.p?.delta); return n + (v < 0 ? -v : 0); }, 0);
+    const hpLines = (state.log || []).filter((l) => l.code === 'hp' && (!l.secret || (!group && (actor.isGm || l.by === actor.userId))));
+    // dégâts annoncés par le meneur (p.asked : demande d'origine quand les PV ont été plafonnés, QA B-25)
+    const dealt = hpLines.reduce((n, l) => { const v = Number(l.p?.asked ?? l.p?.delta); return n + (v < 0 ? -v : 0); }, 0);
+    // PV réellement perdus (plafonnés aux PV restants : 30 annoncés sur 21 PV comptent 21, QA MJ-11)
+    const dealtReal = hpLines.reduce((n, l) => { const v = Number(l.p?.delta); return n + (v < 0 ? -v : 0); }, 0);
     // effectif par nom de base (« Goblin Boss » 1 vaincu sur 3) : le résumé ne laisse pas croire que tous le sont
     const totals = new Map();
     for (const c of foes) { const base = String(c.name).replace(/\s+\d+$/, '').trim() || c.name; totals.set(base, (totals.get(base) || 0) + 1); }
     windows.push(...combatWindows(r, state));
-    return { id: v.id, name: v.name || '', rounds: v.round, status: v.status, foes: foes.length, defeated: [...counts].map(([name, n]) => ({ name, n, of: totals.get(name) || n })), dealt };
+    return { id: v.id, name: v.name || '', rounds: v.round, status: v.status, foes: foes.length, defeated: [...counts].map(([name, n]) => ({ name, n, of: totals.get(name) || n })), dealt, dealtReal };
   });
   const inCombat = (x) => windows.some(([a, b]) => x >= a && x <= b);
 

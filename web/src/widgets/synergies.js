@@ -25,7 +25,8 @@ const sheetOf = (c) => c.sheet || { classes: c.classes || [], species: c.species
 export function synergyBlock(ctx, list, { max = 6 } = {}) {
   const { th, esc, icon } = ctx;
   const me = ctx.character;
-  if (!me?.sheet) return `<p class="muted small">${th('soiree.syn.noChar')}</p>`;
+  // le MJ n'a pas de personnage : pas de « ton personnage actif » (QA MJ-17) ; la compagnie reste listée par le module
+  if (!me?.sheet) return S.isGm(ctx) ? '' : `<p class="muted small">${th('soiree.syn.noChar')}</p>`;
   if (!list.length) return '';
   const r = synergiesFor({ id: me.id, name: me.name, sheet: me.sheet }, list.map((c) => ({ id: c.id, name: c.name, sheet: sheetOf(c) })));
   const L = ctx.lang === 'en' ? 'en' : 'fr';

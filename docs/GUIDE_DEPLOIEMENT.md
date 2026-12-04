@@ -364,6 +364,8 @@ sudo ls -lh /var/backups/grimoire/quotidienne /var/backups/grimoire/hebdomadaire
 
 Les réglages (dossier, nombre d'archives, copie extérieure) sont dans `deploy/.env` : `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL`.
 
+**Depuis l'appli** (administrateur) : Réglages → Administration → **Sauvegardes** → « Sauvegarder maintenant ». L'appli fait la même copie cohérente de la base et une archive au même format (sans `.env`, qu'elle ne lit pas) dans `data/backups/` (`/opt/grimoire/deploy/data/backups/` avec Docker) ; elle garde les `KEEP_APP_BACKUPS` plus récentes (5 par défaut). L'écran les liste avec leur date et leur taille, et propose de les **télécharger** (ton mot de passe est redemandé : l'archive contient toutes les données, notes privées comprises, et le secret du serveur ; chaque téléchargement est inscrit au journal d'administration). Ces archives ne remplacent pas la sauvegarde de la nuit : elles restent sur le serveur, sans copie extérieure, et `backup.sh` ne les recopie pas dans ses propres archives. Le bilan de santé les reconnaît, et signale toujours une sauvegarde de la nuit qui ne passe plus.
+
 La ligne cron, si tu dois la recréer à la main (`sudo nano /etc/cron.d/grimoire`) :
 
 ```
@@ -452,6 +454,14 @@ Restaurer une archive précise (par exemple récupérée depuis le stockage ext�
 sudo rclone copy grimoire-chiffre:quotidienne/grimoire-20261201-033000.tar.gz /root/
 sudo /opt/grimoire/deploy/restore.sh /root/grimoire-20261201-033000.tar.gz
 ```
+
+Une archive faite depuis l'appli se restaure de la même façon (la restauration se fait toujours en ligne de commande, l'application arrêtée) ; l'écran des sauvegardes affiche la commande exacte :
+
+```bash
+sudo /opt/grimoire/deploy/restore.sh /opt/grimoire/deploy/data/backups/grimoire-20261204-101500.tar.gz
+```
+
+(le `.env` actuel est gardé : l'archive n'en contient pas). Une archive téléchargée se restaure après l'avoir copiée sur le serveur.
 
 Tout ce qui a été écrit après l'heure de l'archive est perdu : préviens tes joueurs.
 

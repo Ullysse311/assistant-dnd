@@ -40,6 +40,8 @@ export function loadConfig(env = process.env) {
     dataDir,
     uploadsDir: path.join(dataDir, 'uploads'),
     backupsDir: path.join(dataDir, 'backups'),
+    // sauvegardes faites depuis l'appli (Réglages → Administration) : nombre d'archives gardées dans DATA_DIR/backups
+    appBackupsKeep: Number.isInteger(Number(env.KEEP_APP_BACKUPS)) && Number(env.KEEP_APP_BACKUPS) >= 1 ? Math.min(50, Number(env.KEEP_APP_BACKUPS)) : 5,
     secret,
     anthropicKey: env.ANTHROPIC_API_KEY || '',
     aiModel: env.AI_MODEL || 'claude-sonnet-5-5',

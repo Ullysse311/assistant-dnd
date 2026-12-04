@@ -113,7 +113,11 @@ test('bloquer : jamais soi-même, jamais le dernier administrateur ; coupe tout 
   const r = await P.gm.post(`/api/admin/users/${t}/disable`, Y);
   assert.equal(r.status, 200); assert.equal(r.body.user.disabled, true);
   assert.equal((await P.julien.get('/api/me')).status, 401, 'session coupée');
-  assert.equal((await srv.client().post('/api/auth/login', { username: 'julien', password: 'motdepasse-solide' })).status, 401, 'connexion refusée');
+  // connexion refusée ; avec le bon mot de passe, le message dit que le compte est bloqué (QA MJ-25)
+  const refused = await srv.client().post('/api/auth/login', { username: 'julien', password: 'motdepasse-solide' });
+  assert.equal(refused.status, 403, 'connexion refusée');
+  assert.equal(refused.body.error.code, 'account_disabled');
+  assert.equal((await srv.client().post('/api/auth/login', { username: 'julien', password: 'mauvais' })).status, 401, 'mauvais mot de passe : rien n’est révélé');
   // un lien de réinitialisation ne contourne pas le blocage
   const link = (await P.gm.post(`/api/admin/users/${t}/reset-link`, Y)).body;
   assert.equal((await srv.client().get(`/api/reset/${link.token}`)).status, 404);
