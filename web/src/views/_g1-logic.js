@@ -52,6 +52,31 @@ export const fmtWeight = (lb, lang = 'fr') => `${String(Math.round((Number(lb) |
  * Port (SRD 5.2.1 p. 178, « Carrying Capacity ») : derive().carry → { weight, capacity, pct, tone } ; tone 'bad' au-delà
  * de la capacité, 'warn' à partir de 80 % (simple repère visuel : la règle ne parle que de la capacité).
  */
+/** Munitions vendues par lot (SRD 5.2.1, table « Adventuring Gear » : « Arrows (20) » 1 lb…) : poids d'une pièce. */
+export const AMMO_BUNDLE = Object.freeze({ arrows: 20, bolts: 20, 'sling-bullets': 20, 'firearm-bullets': 10, needles: 50 });
+export function srdUnitWeight(rec) {
+  const w = numOrNull(rec?.w);
+  return w === null ? null : Math.round((w / (AMMO_BUNDLE[rec.id] || 1)) * 1000) / 1000;
+}
+/** Nom simplifié pour rapprocher un objet saisi d'un objet du SRD : minuscules, sans accents, sans parenthèses. */
+export const plainName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)/g, '').replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+/**
+ * Objets du sac sans poids (fiches 1.x, imports) : ceux dont le nom correspond exactement à un équipement du SRD
+ * reçoivent son poids (proposé, jamais écrit d'office) ; les autres sont comptés comme « poids inconnu » (QA J-02).
+ * index : Map plainName → objet du SRD. Retour : { fill: [{ id, weight, qty }], extra (lb), unknown (nombre d'objets) }.
+ */
+export function missingWeights(inventory, index) {
+  const fill = []; let extra = 0, unknown = 0;
+  for (const it of inventory || []) {
+    if (!it || (it.weight !== undefined && it.weight !== null && it.weight !== '')) continue;
+    const rec = index && [it.nameEn, it.name].map(plainName).map((k) => index.get(k)).find(Boolean);
+    const w = rec ? srdUnitWeight(rec) : null;
+    if (w === null) { unknown++; continue; }
+    fill.push({ id: it.id, weight: w, qty: Number(it.qty) || 0 });
+    extra += w * (Number(it.qty) || 0);
+  }
+  return { fill, extra: Math.round(extra * 100) / 100, unknown };
+}
 export function carryInfo(carry) {
   const w = Number(carry?.weight) || 0, cap = Number(carry?.capacity) || 0;
   const pct = cap ? Math.round((100 * w) / cap) : 0;
@@ -253,7 +278,7 @@ export function srdItemArgs(rec, kind = 'equip', lang = 'fr') {
   } else {
     const cats = Array.isArray(rec.cat) ? rec.cat.join(' ') : String(rec.cat || '');
     out.cat = CONSUMABLE.has(rec.id) ? 'consumable' : (EQUIP_CAT.find(([re]) => re.test(cats)) || [null, 'gear'])[1];
-    const w = numOrNull(rec.w); if (w !== null) out.weight = w;
+    const w = srdUnitWeight(rec); if (w !== null) out.weight = w; // munitions : poids d'une pièce, pas du lot de 20
     const v = toGp(rec.q, rec.u || 'gp'); if (v !== null) out.value = v;
     const prof = srdGearProfile(en);
     if (prof && (out.cat === 'weapon' || out.cat === 'armor')) Object.assign(out, prof);

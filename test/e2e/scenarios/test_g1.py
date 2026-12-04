@@ -130,6 +130,12 @@ def t_g1_objets(b):
         p.fill('#sac-name', 'Grappin'); p.fill('#sac-qty', '1'); p.press('#sac-name', 'Enter'); settle(p, 1200)
         hook = next(x for x in sheet_of(p, tobin['id'])['inventory'] if x['name'] == 'Grappin')
         assert hook['weight'] == 4 and hook['value'] == 2 and hook['nameEn'] == 'Grappling Hook', hook
+        # --- 2.0 (QA J-04) : un nom qui est aussi celui d'un objet magique du SRD → question ; « Mon objet » garde l'objet maison
+        p.fill('#sac-name', 'Pierre porte-bonheur'); p.fill('#sac-qty', '1'); p.select_option('#sac-cat', 'personal'); p.press('#sac-name', 'Enter')
+        p.wait_for_function("[...document.querySelectorAll('dialog.sheet[open]')].some((d) => d.textContent.includes('Stone of Good Luck'))", timeout=5000)
+        p.click('dialog.sheet[open] [data-close]'); settle(p, 1200)
+        stone = next(x for x in sheet_of(p, tobin['id'])['inventory'] if x['name'] == 'Pierre porte-bonheur')
+        assert stone.get('cat') == 'personal' and not stone.get('attunement') and not stone.get('rarity'), stone
         # un objet déjà dans le sac (« Corde ») garde sa ligne : +1, pas de doublon
         n0 = sum(1 for x in sheet_of(p, tobin['id'])['inventory'] if x['name'] == 'Corde')
         p.fill('#sac-name', 'Corde'); p.press('#sac-name', 'Enter'); settle(p, 1000)

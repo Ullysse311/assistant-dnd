@@ -11,7 +11,7 @@ import { myChars, shownChar, act, espNav, commandBar, skel } from './_espace.js'
 import { moneyFlow } from './_espace-flows.js';
 import { normTitle } from './_espace-logic.js';
 import { itemEditor, srdItems, srdMatch, equippable, weaponLine, armorLine } from './_g1-flows.js';
-import { carryInfo, fmtWeight, bestUnit, srdItemArgs } from './_g1-logic.js';
+import { carryInfo, fmtWeight, bestUnit, srdItemArgs, missingWeights, plainName } from './_g1-logic.js';
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 const itemTerm = (ctx, it) => (it.nameEn && it.name && normTitle(it.nameEn) !== normTitle(it.name) ? ctx.term(it.nameEn, it.name) : ctx.esc(nameOf(ctx, it)));
@@ -28,14 +28,32 @@ function purse(ctx, c) {
     ${own ? `<div class="row"><button type="button" class="btn primary" data-a="sac-money" data-m="gain">${icon('plus')}<span>${th('espace.money.gain')}</span></button><button type="button" class="btn" data-a="sac-money" data-m="pay">${icon('minus')}<span>${th('espace.money.pay')}</span></button><button type="button" class="btn ghost" data-a="sac-money" data-m="convert">${icon('refresh')}<span>${th('espace.money.convert')}</span></button></div>` : ''}</section>`;
 }
 
-/** Poids porté et capacité de port (SRD 5.2.1 p. 178) : jauge, avec les pièces (50 pièces = 1 lb). */
-function carry(ctx, d) {
-  const k = carryInfo(d.carry);
+/** Index des équipements du SRD par nom simplifié (FR et EN), chargé une fois ; la vue se redessine quand il arrive. */
+let EQ = null, eqLoading = false;
+function eqIndex(ctx) {
+  if (EQ || eqLoading) return EQ;
+  eqLoading = true;
+  srdItems().then(({ equip }) => {
+    EQ = new Map();
+    for (const r of equip) for (const k of [r.n, r.fr]) if (k && !EQ.has(plainName(k))) EQ.set(plainName(k), r);
+    ctx.set({});
+  }).catch(() => { eqLoading = false; });
+  return null;
+}
+/** Poids porté et capacité de port (SRD 5.2.1 p. 178) : jauge, avec les pièces (50 pièces = 1 lb). Les objets sans poids
+ *  (fiches 1.x, imports) sont estimés au poids du SRD quand leur nom correspond, avec un geste pour l'inscrire (QA J-02). */
+function carry(ctx, d, c) {
+  const miss = missingWeights(c?.sheet?.inventory, eqIndex(ctx));
+  const k = carryInfo({ ...d.carry, weight: (Number(d.carry?.weight) || 0) + miss.extra });
   if (!k.capacity) return '';
   const lang = ctx.lang === 'en' ? 'en' : 'fr';
+  const est = miss.fill.length || miss.unknown ? `<p class="small g1-carry-est">${[
+    miss.fill.length ? ctx.th('g1.carry.estimated', { n: miss.fill.length }) : '',
+    miss.unknown ? ctx.th('g1.carry.unknown', { n: miss.unknown }) : '',
+  ].filter(Boolean).join(' · ')}${miss.fill.length && c.access === 'owner' ? ` <button type="button" class="btn sm" data-a="sac-fillw">${ctx.icon('check')}<span>${ctx.th('g1.carry.fill', { n: miss.fill.length })}</span></button>` : ''}</p>` : '';
   return `<section class="card g1-carry${k.tone ? ' ' + k.tone : ''}" data-key="carry" aria-labelledby="ca-h"><div class="card-h"><h2 id="ca-h">${ctx.icon('bag')}${ctx.th('g1.carry.title')}</h2><b class="num">${ctx.esc(fmtWeight(k.weight, lang))} / ${ctx.esc(fmtWeight(k.capacity, lang))}</b></div>
     <div class="bar ${k.tone}" role="meter" aria-label="${ctx.th('g1.carry.meter', { w: fmtWeight(k.weight, lang), cap: fmtWeight(k.capacity, lang) })}" aria-valuemin="0" aria-valuemax="${k.capacity}" aria-valuenow="${Math.min(k.weight, k.capacity)}"><i style="width:${Math.min(100, k.pct)}%"></i></div>
-    <p class="hint">${ctx.th(k.weight > k.capacity ? 'g1.carry.over' : 'g1.carry.hint', { drag: fmtWeight(k.drag, lang) })}</p></section>`;
+    <p class="hint">${ctx.th(k.weight > k.capacity ? 'g1.carry.over' : 'g1.carry.hint', { drag: fmtWeight(k.drag, lang) })}</p>${est}</section>`;
 }
 
 function tracked(ctx, c, inv) {
@@ -132,10 +150,21 @@ export default {
     }
     const inv = (c.sheet.inventory || []).filter(Boolean);
     const d = derive(c.sheet);
-    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${purse(ctx, c)}${carry(ctx, d)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
+    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${purse(ctx, c)}${carry(ctx, d, c)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
   },
   actions: {
     'sac-money': (el, ctx) => moneyFlow(ctx, shownChar(ctx), el.dataset.m),
+    // poids du SRD inscrits sur les objets qui n'en ont pas (fiches 1.x, imports) : un geste du joueur, chaque ligne annulable
+    'sac-fillw': async (el, ctx) => {
+      const c = shownChar(ctx); if (!c || c.access !== 'owner') return;
+      const miss = missingWeights(c.sheet?.inventory, EQ);
+      if (!miss.fill.length) return;
+      el.disabled = true;
+      try {
+        for (const f of miss.fill) await act(ctx, shownChar(ctx), 'itemUpdate', { id: f.id, weight: f.weight }, { silent: true });
+        ctx.toast(ctx.t('g1.carry.filled', { n: miss.fill.length }), { type: 'ok' });
+      } finally { el.disabled = false; }
+    },
     'sac-use': (el, ctx) => act(ctx, shownChar(ctx), 'itemUse', { id: el.dataset.id, n: 1 }),
     'sac-plus': (el, ctx) => {
       const c = shownChar(ctx);
@@ -163,10 +192,23 @@ export default {
       // (un objet du même nom déjà dans le sac garde sa ligne : la quantité s'ajoute, comme en 1.x)
       const c = shownChar(ctx);
       const same = (c?.sheet?.inventory || []).find((x) => [x.name, x.nameEn].some((n) => normTitle(n) && normTitle(n) === normTitle(name)));
-      const m = same ? null : await srdMatch(name);
+      let m = await srdMatch(name);
+      const done = (res) => { if (res) { const n = form.querySelector('[name="name"]'); n.value = ''; form.querySelector('[name="qty"]').value = '1'; n.focus(); } };
+      if (same) {
+        // même objet déjà dans le sac : un objet du SRD rejoint sa ligne (sa catégorie est celle du SRD, pas la catégorie
+        // restée sélectionnée, QA J-17) ; un objet libre dans une AUTRE catégorie fait une nouvelle ligne, et le message le dit (B-20)
+        const srdCat = m ? srdItemArgs(m.rec, m.kind, ctx.lang).cat : null;
+        if (same.cat === (v.cat || 'gear') || (srdCat && srdCat === same.cat)) return done(await act(ctx, c, 'itemSet', { id: same.id, qty: (Number(same.qty) || 0) + qty }));
+        return done(await act(ctx, c, 'itemAdd', { name, qty, cat: v.cat || 'gear' }));
+      }
+      // un nom qui est aussi celui d'un objet MAGIQUE du SRD : on demande (un objet maison ne devient pas magique en douce, QA J-04)
+      if (m?.kind === 'magic') {
+        const srdName = ctx.lang === 'en' ? m.rec.n : `${m.rec.n}${m.rec.fr ? ` (${m.rec.fr})` : ''}`;
+        const useSrd = await ctx.confirm(ctx.t('g1.quick.magicAsk', { name, srd: srdName }), { title: ctx.t('g1.quick.magicTitle'), ok: ctx.t('g1.quick.useSrd'), cancel: ctx.t('g1.quick.useMine') });
+        if (!useSrd) m = null;
+      }
       const args = m ? { ...srdItemArgs(m.rec, m.kind, ctx.lang), qty } : { name, qty, cat: v.cat || 'gear' };
-      const res = await act(ctx, c, 'itemAdd', args);
-      if (res) { const n = form.querySelector('[name="name"]'); n.value = ''; form.querySelector('[name="qty"]').value = '1'; n.focus(); }
+      done(await act(ctx, c, 'itemAdd', args));
     },
   },
 };
