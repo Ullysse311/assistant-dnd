@@ -127,7 +127,11 @@ def t_xp(b):
     settle(pn, 800)
     after = chars_of(pn, cid)
     tobin = next(n for n in after if n.startswith('Tobin'))
-    assert (after[tobin].get('sheet') or {}).get('xp', 0) == (before[tobin].get('sheet') or {}).get('xp', 0) + 300, 'Tobin +300 XP (partage complet avec le MJ)'
+    # une fiche sans XP part du seuil de son niveau (SRD p. 23 ; QA MJ-04) : niveau 4 → 2 700 ; puis +300
+    XP_AT = [0, 0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000]
+    bs = before[tobin].get('sheet') or {}
+    start = max(bs.get('xp') or 0, XP_AT[min(20, max(1, before[tobin].get('level') or bs.get('level') or 1))])
+    assert (after[tobin].get('sheet') or {}).get('xp', 0) == start + 300, ('Tobin +300 XP (partage complet avec le MJ)', start, (after[tobin].get('sheet') or {}).get('xp'))
     # julien est prévenu, en français, et sa fiche porte la ligne signée
     cj, pj, _ = open_as(b, 'julien', w=390, h=844)
     n = [x for x in api(pj, 'GET', '/api/notifications')['body']['items'] if x['kind'] == 'xp_award']

@@ -602,7 +602,7 @@ const en = {
   'g2.cr.bgCustomPh': 'e.g. Guild Artisan',
   'g2.cr.gamingSet': 'Gaming Set (dice, cards…)',
   'g2.cr.featText': 'The {name} feat (SRD text)',
-  'g2.cr.hd': 'Hit Die d{n}',
+  'g2.cr.hd': 'Hit Point Die d{n}',
   'g2.cr.primary': 'primary: {list}',
   'g2.cr.caster': 'casts spells',
   'g2.cr.noCaster': 'no spells',

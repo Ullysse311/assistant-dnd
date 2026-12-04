@@ -25,6 +25,7 @@ export default {
   'ui.cancel': 'Cancel',
   'ui.save': 'Save',
   'ui.saved': 'Saved.',
+  'ui.colon': ': ',
   'ui.ok': 'OK',
   'ui.entryLink': 'linked page',
   'ui.retry': 'Try again',

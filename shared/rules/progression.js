@@ -181,7 +181,7 @@ const COLUMNS = {
   cleric: [['channelDivinity', 'Channel Divinity', 'Conduit divin', (c, l) => dash(RES_COL('channel-divinity')(c, l))]],
   druid: [['wildShape', 'Wild Shape', 'Forme sauvage', (c, l) => dash(RES_COL('wild-shape')(c, l))]],
   fighter: [['secondWind', 'Second Wind', 'Second souffle', RES_COL('second-wind')], ['weaponMastery', 'Weapon Mastery', 'Bottes d’arme', (c, l) => classStats(c, l).weaponMastery]],
-  monk: [['martialArts', 'Martial Arts', 'Arts martiaux', (c, l) => `1d${classStats(c, l).martialArts}`], ['focusPoints', 'Focus Points', 'Points de crédo', (c, l) => dash(RES_COL('focus')(c, l))],
+  monk: [['martialArts', 'Martial Arts', 'Arts martiaux', (c, l) => `1d${classStats(c, l).martialArts}`], ['focusPoints', 'Focus Points', 'Points de Credo', (c, l) => dash(RES_COL('focus')(c, l))],
     ['unarmoredMovement', 'Unarmored Movement', 'Déplacement sans armure', (c, l) => { const v = classStats(c, l).unarmoredMovement; return v ? `+${v} ft.` : '—'; }]],
   paladin: [['channelDivinity', 'Channel Divinity', 'Conduit divin', (c, l) => dash(RES_COL('channel-divinity-paladin')(c, l))]],
   ranger: [['favoredEnemy', 'Favored Enemy', 'Ennemi juré', RES_COL('favored-enemy')]],

@@ -265,8 +265,9 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
     const why = (list) => list.map((w) => termText(w.en, w.fr)).join(', ');
     if (m.autoFail) label = `${label} · ${t('moteur.roll.autoFail')} (${why(m.failWhy)})`;
     if (m.cancelled && (m.advWhy.length || m.disWhy.length)) label = `${label} · ${termText('Advantage', 'Avantage')} + ${termText('Disadvantage', 'Désavantage')}${m.disWhy.length ? ` (${why(m.disWhy)})` : ''} → ${t('moteur.roll.cancel')}`;
-    else if (m.advWhy.length && m.adv) label = `${label} · ${termText('Advantage', 'Avantage')} (${why(m.advWhy)})`;
-    else if (m.disWhy.length && m.dis) label = `${label} · ${termText('Disadvantage', 'Désavantage')} (${why(m.disWhy)})`;
+    // « Désavantage : Poisoned (Empoisonné) » plutôt que des parenthèses imbriquées (QA J-24)
+    else if (m.advWhy.length && m.adv) label = `${label} · ${termText('Advantage', 'Avantage')}${t('ui.colon')}${why(m.advWhy)}`;
+    else if (m.disWhy.length && m.dis) label = `${label} · ${termText('Disadvantage', 'Désavantage')}${t('ui.colon')}${why(m.disWhy)}`;
   }
   // chantier F : dés physiques — « J'ai lancé : __ » ; le moteur ajoute les bonus (given, dice). Annulé : null.
   if (!o.given && !o.dice && physicalDice(ctx)) {

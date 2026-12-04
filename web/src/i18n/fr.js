@@ -29,6 +29,7 @@ export default {
   'ui.cancel': 'Annuler',
   'ui.save': 'Enregistrer',
   'ui.saved': 'Enregistré.',
+  'ui.colon': ' : ',
   'ui.ok': 'D’accord',
   'ui.entryLink': 'fiche liée',
   'ui.retry': 'Réessayer',
