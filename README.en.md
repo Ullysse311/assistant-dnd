@@ -4,7 +4,7 @@ A group platform for a tabletop role-playing campaign (SRD 5.2.1 rules, West Mar
 
 - **Five spaces**: **Tonight** (live game night, game night mode, "My turn", shared combat, real or app dice), **Character** (sheet with a character banner and full breakdowns, guided creation and level up, My spells, bag and homebrew items, stocks, logs), **Company** (wiki, quests, timeline, loot, credited bestiary), **Marches** (maps with fog of discovery, expeditions and reports) and **GM** (GM screen, encounters, XP and GM bonuses, map generator, table screen for the TV).
 - **Private by default**, explicit sharing (private, GM only, group, chosen people), always enforced by the server.
-- **Administration in the app**: accounts, password reset links, blocking, invitations, log, health check.
+- **Administration in the app**: accounts, password reset links, blocking, invitations, live log, **backups** (back up now, download), health check.
 - A **Claude connector** that each player links to their own account (39 tools, with exactly their rights); optional in-app AI.
 - Two native versions: English, and French (game terms kept in English with the French in parentheses, as at an English-speaking table); 20 themes including **Ledger** and **Night Ledger**, night mode.
 - Works on phones (installable, entries kept while offline).
@@ -15,7 +15,7 @@ A group platform for a tabletop role-playing campaign (SRD 5.2.1 rules, West Mar
 | For | Guide |
 | --- | --- |
 | Players | [docs/PLAYER_GUIDE.en.md](docs/PLAYER_GUIDE.en.md) (also in the app: More → Help) |
-| GM and administrator | [docs/GM_GUIDE.en.md](docs/GM_GUIDE.en.md) |
+| GM and administrator | [docs/GM_GUIDE.en.md](docs/GM_GUIDE.en.md) (also in the app, for the GM: More → Help) |
 | Install, update (including **1.3.x → 2.0**), back up | [docs/DEPLOYMENT_GUIDE.en.md](docs/DEPLOYMENT_GUIDE.en.md); health check: `deploy/admin.sh doctor --lang en` |
 | Link your Claude account | [docs/CONNECTOR_CLAUDE.en.md](docs/CONNECTOR_CLAUDE.en.md) |
 | What's new, versions | [docs/CHANGELOG.md](docs/CHANGELOG.md) (in French) |

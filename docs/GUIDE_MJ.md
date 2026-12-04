@@ -1,8 +1,8 @@
 # Guide du MJ — Grimoire de la Guilde 2.0
 
-Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du serveur. Les joueurs ont leur guide : [GUIDE_JOUEUR.md](GUIDE_JOUEUR.md) ; le connecteur Claude a le sien : [CONNECTEUR_CLAUDE.md](CONNECTEUR_CLAUDE.md).
+Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du serveur. Dans l'appli : **Plus → Aide → Guide du MJ** (le bouton n'apparaît qu'au MJ). Les joueurs ont leur guide (`GUIDE_JOUEUR.md`) ; le connecteur Claude a le sien (`CONNECTEUR_CLAUDE.md`).
 
-> *English version: [GM_GUIDE.en.md](GM_GUIDE.en.md).*
+> *English version: `GM_GUIDE.en.md`.*
 
 **Les règles du jeu ne changent pas de main.** L'appli n'automatise que ce que le SRD 5.2.1 décrit sans condition ; tout ce qui dépend de toi (XP, bonus, objets maison, révélations) est **saisi par toi** ou **proposé** aux joueurs, jamais appliqué en silence. Tu n'écris dans la fiche d'un joueur que de deux façons : le **bonus du MJ** et l'**XP**, toujours signés et notifiés.
 
@@ -13,7 +13,7 @@ Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Préparation
 **L'écran du MJ** réunit :
 
 - **Initiative** : le combat en cours, créatures cachées comprises (marquées « Caché »).
-- **Personnages** : le **groupe du soir**, regroupé par joueur. C'est, dans l'ordre : les présents de la soirée en cours, sinon les personnages que tu as choisis (**Choisir**, retour avec **Automatique**), sinon un personnage par joueur. Le même groupe sert au budget des rencontres. Les autres personnages actifs restent repliés en dessous. Le bouton **⋯** d'un personnage ouvre **sa fiche pour le MJ** : PV, CA, Perception et Intuition passives, XP, et les **bonus du MJ** (§ 4). Les boutons **XP** et **Journal de l'XP** (ou **Jalon** aux jalons) sont en tête.
+- **Personnages** : le **groupe du soir**, regroupé par joueur. C'est, dans l'ordre : les présents de la soirée en cours, sinon les personnages que tu as choisis (**Choisir**, retour avec **Automatique**), sinon le personnage actif de chaque joueur. Le même groupe sert au budget des rencontres. Les autres personnages actifs restent repliés en dessous. Le bouton **⋯** d'un personnage ouvre **sa fiche pour le MJ** : PV, CA, Perception et Intuition passives, XP, et les **bonus du MJ** (§ 4). Les boutons **XP** et **Journal de l'XP** (ou **Jalon** aux jalons) sont en tête.
 - **Au MJ** (les questions des joueurs), **Révélations prêtes** (**Révéler**), **Rencontres prêtes**, **Préparation** (prochaine session, notes), **Écran de table** (§ 6) et le compendium.
 
 **Réglages → Campagne** (visible du seul MJ) :
@@ -35,7 +35,7 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 
 ## 3. Le combat
 
-**Préparer** : **MJ → Rencontres → Nouvelle rencontre**. Cherche les monstres du SRD (FP, XP, PV, CA) ou crée une créature maison ; le budget du groupe du soir s'affiche (faible, modérée, élevée, selon le SRD). Coche « Toutes les créatures cachées aux joueurs au départ », ou **Cachée** sur une seule ligne. **Lancer** : les créatures entrent dans le combat partagé, initiative tirée automatiquement.
+**Préparer** : **MJ → Rencontres → Nouvelle rencontre** (une rencontre préparée est privée : toi seul la vois). Cherche les monstres du SRD (FP, XP, PV, CA) ou crée une créature maison ; le budget du groupe du soir s'affiche (faible, modérée, élevée, selon le SRD). Coche « Toutes les créatures cachées aux joueurs au départ », ou **Cachée** sur une seule ligne. **Lancer** : les créatures entrent dans le combat partagé, initiative tirée automatiquement.
 
 **Sans préparation** : **Ce soir → Combat → Lancer un combat**, puis **Ajouter des monstres** (recherche dans le SRD, **Créature personnalisée**, **Nombre**, case **Cachés aux joueurs**) et, si besoin, **Inscrire un personnage**.
 
@@ -43,11 +43,14 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 
 - **Suivant** / **Précédent** passent les tours ; un monstre vaincu (0 PV) est sauté.
 - Sur chaque combattant : **Dégâts / soins**, **États**, **Révéler** / **Cacher**. Une créature cachée n'apparaît chez les joueurs ni dans l'ordre ni au tour.
+- **Durée d'un état** (créatures seulement) : dans **États**, la partie **Durées** donne à chaque état un bouton **Durée…** : nombre de **Rounds**, puis **S'arrête** « à la fin du tour de… » ou « au début du tour de… » tel combattant (par défaut : 1 round, fin du tour de la créature ; 1 minute = 10 rounds). La puce de l'état montre ce qui reste (« ⏳ 1 round »). Quand la durée est écoulée, un bandeau **Durée écoulée** propose **Retirer l'état** ou **Le garder** : l'état n'est jamais retiré tout seul (une sauvegarde peut y mettre fin plus tôt, un autre effet le prolonger). Revenir en arrière avec **Précédent** ne fausse pas le décompte. Les joueurs et l'écran de table ne voient que l'état, pas sa durée. Les effets d'un personnage, eux, vivent sur sa fiche.
 - Les joueurs ne voient des PV d'un monstre que « Vaincu », sauf si tu coches **Montrer ses PV aux joueurs**.
 - **Égalités d'initiative** : c'est toi qui décides (SRD). Des flèches à côté des ex aequo font jouer un combattant avant ou après l'autre.
 - Les PV et états des personnages sont ceux de leurs fiches : tu les vois changer en direct, chaque joueur tient la sienne. La CA affichée est celle calculée par la fiche (armure, bonus, bonus du MJ).
 
-**Terminer le combat** ouvre le **Bilan du combat** : rounds, dégâts infligés (journal), créatures vaincues et **Total : N XP** (l'XP des blocs du SRD, à titre d'information : c'est toi qui l'attribues). **Attribuer l'XP** ouvre la feuille du § 4 avec ce total proposé. Chaque joueur a aussi son propre bilan, où la récupération des munitions lui est proposée.
+**Terminer le combat** ouvre le **Bilan du combat** : rounds, **Dégâts infligés (PV perdus)** (« 31 (40 annoncés) » : les dégâts au-delà des PV restants d'une créature sont entre parenthèses), créatures vaincues et **Total : N XP** (l'XP des blocs du SRD, à titre d'information : c'est toi qui l'attribues). **Attribuer l'XP** ouvre la feuille du § 4 avec ce total proposé. Chaque joueur a aussi son propre bilan, où la récupération des munitions lui est proposée.
+
+Le bilan se rouvre plus tard : **Bilan du dernier combat** sur l'écran du MJ, ou la carte **Combats terminés** (les 5 derniers, bouton **Bilan**) dans **Ce soir → Combat** quand aucun combat n'est en cours.
 
 ## 4. XP, jalons et bonus du MJ
 
@@ -58,7 +61,7 @@ Avec **Progression des personnages : Points d'expérience**, chaque joueur voit 
 **XP** (écran du MJ, ou **Attribuer l'XP** du bilan) ouvre **Attribuer de l'XP** :
 
 1. **XP pour chacun** : un montant commun, modifiable ensuite personnage par personnage.
-2. **Personnages** : le groupe du soir est coché, les autres sont repliés.
+2. **Personnages** : après un combat, ceux qui y ont combattu sont cochés ; sinon le groupe du soir. Les autres sont repliés.
 3. Après un combat, la ligne « Créatures vaincues (…) : N XP au total » propose **N pour chacun** ou **N à partager** (divisé entre les personnages cochés). Le SRD ne fixe pas de partage : tu choisis. Si l'XP de ce combat a déjà été attribuée, un avertissement « Déjà attribuée le … » l'indique.
 4. **Motif**, **Soirée**, puis **Attribuer**.
 
@@ -82,9 +85,10 @@ Sur l'écran du MJ, **⋯** d'un personnage → **Bonus du MJ** : **Sur quoi** (
 
 - **Dessiner** : **Sol**, **Mur**, **Porte**, **Eau**, **Terrain difficile**, **Escalier**, **Pièce** (à glisser), **Étiquette**, **Symbole** (option **Secret (MJ seulement)**), **Gomme** ; en hexagones, les terrains (plaine, forêt, collines, montagnes, eau, marais), **Route** et **Village**. Pinceau **Fin**, **Moyen** ou **Large**. **Annuler** / **Refaire** (Ctrl+Z, Ctrl+Y). Un doigt ou le clic peint ; deux doigts, la molette ou Espace déplacent et zooment. L'enregistrement est automatique (« Enregistré »).
 - **Brouillard** : **Révéler** et **Cacher** au pinceau, **Toute la salle** (en hexagones : **Hexagone et voisins**), **Tout révéler**, **Tout cacher**, **Activer le brouillard** / **Retirer le brouillard**, **Voir comme les joueurs**.
+- Au PC, les outils de **Dessiner** et de **Brouillard** sont dans la colonne de droite et la carte tient dans l'écran (dès 1280 × 800) ; au téléphone, ils passent sous la carte.
 - Toucher une case montre son nom (« C7 », hexagone « 0712 ») et, pour toi, **Révéler cette case** / **Cacher cette case** et une **Note secrète (MJ)**.
 
-**Montrer la carte** : passe sa visibilité à « Groupe » (confirmation), révèle les cases découvertes, puis **Prévenir la table (N cases)** : les joueurs reçoivent une notification qui ouvre la carte. Le serveur ne leur envoie **que** les cases révélées : ni la graine, ni les notes, ni les salles, ni les étiquettes ou symboles secrets. Sur une image importée sous brouillard, les joueurs reçoivent une image masquée où seules les cases révélées restent visibles ; l'image d'origine ne leur est jamais transmise.
+**Montrer la carte** : passe sa visibilité à « Groupe » (confirmation), révèle les cases découvertes, puis **Prévenir la table (N cases)** (« N hexagones » sur une carte en hexagones) : les joueurs reçoivent une notification qui ouvre la carte. Le compte part de la dernière annonce (ou de toutes les cases révélées si la table n'a jamais été prévenue) : une carte publiée après coup s'annonce aussi. Le serveur ne leur envoie **que** les cases révélées : ni la graine, ni les notes, ni les salles, ni les étiquettes ou symboles secrets. Sur une image importée sous brouillard, les joueurs reçoivent une image masquée où seules les cases révélées restent visibles ; l'image d'origine ne leur est jamais transmise.
 
 **Image importée** (la carte des Marches) : **Grille…** pour caler la grille (forme, taille d'une case en pixels de l'image, décalages, **Appliquer la grille**). Les repères liés aux fiches du wiki fonctionnent comme avant. **Exporter en PNG** enregistre ce que tu vois (la vue des joueurs pour un joueur). Au clavier : flèches pour viser, Entrée pour appliquer, Échap pour sortir ; **Saisir la position** pour poser un repère par ses coordonnées.
 
@@ -92,7 +96,7 @@ Sur l'écran du MJ, **⋯** d'un personnage → **Bonus du MJ** : **Sur quoi** (
 
 Sur l'écran du MJ, **Écran de table** : donne un **Nom de l'écran** (« Télé du salon »), puis **Créer un lien**. Le lien n'est affiché **qu'une fois** : **Copier le lien** ou **Ouvrir**. Ouvre-le dans le navigateur de la télévision ou d'une tablette : aucun compte n'est nécessaire.
 
-L'écran montre, lisible à 3 m : le round et « Au tour de … » en très grand, l'ordre d'initiative **sans les créatures cachées**, l'état de santé de chacun en mots et ses états, le document ou la carte révélés pendant la soirée (carte cadrée sur la zone découverte), la citation du soir. Boutons **Nuit** et **Plein écran** ; l'écran reste allumé. Il ne montre jamais de PV chiffrés, de CA, de notes ni rien de privé ou de « MJ » : il voit au plus ce que voit le groupe.
+L'écran montre, lisible à 3 m : le round et « Au tour de … » en très grand, l'ordre d'initiative **sans les créatures cachées**, l'état de santé de chacun en mots et ses états, le document ou la carte révélés pendant la soirée (carte cadrée sur la zone découverte), la citation du soir. Quand tu fais **Pause**, un grand panneau « Pause » (avec l'heure) passe en tête et le reste s'atténue. Boutons **Nuit** et **Plein écran** ; l'écran reste allumé. Il ne montre jamais de PV chiffrés, de CA, de notes ni rien de privé ou de « MJ » : il voit au plus ce que voit le groupe.
 
 **Révoquer** (confirmé) éteint aussitôt l'écran ouvert avec ce lien. Un lien s'éteint aussi tout seul après 30 jours sans usage, ou si son créateur n'est plus MJ de la campagne ou a été bloqué.
 
@@ -101,17 +105,18 @@ L'écran montre, lisible à 3 m : le round et « Au tour de … » en très gran
 Dans la **Base commune**, une fiche de type objet a un formulaire **Caractéristiques de l'objet** (tout est facultatif) : **Catégorie dans le sac**, **Type d'objet magique**, **Rareté**, **harmonisation requise** et sa précision (« par un magicien »), **Poids (lb)**, **Valeur (po)**, **Charges (maximum)** et **Recharge** (à la main, au repos long, ou une règle écrite comme « 1d6 + 1 à l'aube »), une **Arme** (catégorie, dé, type de dégâts, portée, propriétés, botte, bonus magique) ou une **Armure ou bouclier**, et jusqu'à huit **Effets déclarés** (sur quoi, valeur, quand : **toujours**, **si équipé**, **si harmonisé**). Le texte de la fiche sert de description ; une image se crédite avec **Légende et crédit**. Le **Nom anglais** sert aux joueurs qui jouent en anglais.
 
 - **Donner** : **Ajouter à un butin** (existant, ou **Nouveau butin** publié au groupe), ou **Révéler la fiche**.
-- Les joueurs touchent **Prendre** (sur la fiche ou la ligne de butin) : l'objet arrive dans leur sac, relié à sa fiche, avec seulement les effets que tu as déclarés. Rien ne s'applique hors du sac d'un personnage.
+- Les joueurs touchent **Prendre** (sur la fiche ou la ligne de butin) : l'objet arrive dans leur sac, relié à sa fiche, avec seulement les effets que tu as déclarés (lisibles : « Vitesse de nage +9 m »). Rien ne s'applique hors du sac d'un personnage. **Prendre** n'apparaît pas à qui n'a pas de personnage actif (toi, en général).
+- Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin.
 
 ## 8. Expéditions, chroniqueur et équité
 
-**Marches → Prochaines sorties → Expéditions** : les joueurs proposent, s'inscrivent ; tu valides une date (rappels la veille et 2 h avant). L'annonce Slack demande toujours confirmation.
+**Marches → Prochaines sorties → Expéditions** : les joueurs proposent, s'inscrivent ; tu valides une date (rappels la veille et 2 h avant). Les gestes Slack (**Annoncer sur Slack**) n'apparaissent que si Slack est configuré pour la campagne, et l'annonce demande toujours confirmation.
 
-**Terminer l'expédition** : relie la **Soirée jouée** et désigne le **Chroniqueur** (l'appli propose l'inscrit qui a écrit le moins de rapports ; jamais le MJ), puis, si tu veux, « Attribuer ensuite de l'XP aux participants » (ou « Annoncer ensuite une montée de niveau »). Le chroniqueur est prévenu ; **Écrire le rapport** lui ouvre un brouillon pré-rempli avec **ce que le groupe peut lire** : fil commun publié, combats (sans créature cachée), butin publié, documents révélés, cases de carte révélées. Le brouillon reste privé jusqu'à **Publier au groupe** ; la carte de l'expédition propose ensuite **Lire le rapport**.
+**Terminer l'expédition** : relie la **Soirée jouée** et désigne le **Chroniqueur** (l'appli propose l'inscrit qui a écrit le moins de rapports ; jamais le MJ), puis, si tu veux, « Attribuer ensuite de l'XP aux participants » (ou « Annoncer ensuite une montée de niveau »). Le chroniqueur est prévenu ; **Écrire le rapport** lui ouvre un brouillon pré-rempli avec **ce que le groupe peut lire** : fil commun publié, combats (sans créature cachée ; « Goblin Warrior (1 sur 4) » pour un groupe en partie vaincu), butin publié, documents révélés, cases de carte révélées. Le brouillon reste privé jusqu'à **Publier au groupe** ; la carte de l'expédition propose ensuite **Lire le rapport**.
 
 **Équité des sorties** : sorties terminées par personnage, date de la dernière, et « prioritaire » pour ceux qui ont le moins joué (affichage seulement).
 
-Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rumeurs, expéditions, dernière séance, carte ; scènes, secrets et rencontres du SRD avec le budget d'XP) et **Rapport d'expédition** (brouillon à partir de ce que la table a écrit, rien n'est publié sans accord). Voir [CONNECTEUR_CLAUDE.md](CONNECTEUR_CLAUDE.md).
+Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rumeurs, expéditions, dernière séance, carte ; scènes, secrets et rencontres du SRD avec le budget d'XP) et **Rapport d'expédition** (brouillon à partir de ce que la table a écrit, rien n'est publié sans accord). Voir le guide du connecteur (Réglages → Connecteur Claude → **Lire le guide complet**).
 
 ## 9. Administrer les comptes (administrateur)
 
@@ -120,22 +125,34 @@ Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rum
 - **Comptes** : recherche par nom, identifiant ou adresse. Chaque compte montre ses campagnes et rôles, sa dernière activité, ses appareils et ses applis Claude connectées. Actions, toutes confirmées et inscrites au journal :
   - **Lien de réinitialisation** : un lien de nouveau mot de passe, affiché **une seule fois**, valable 72 heures, à usage unique ; envoie-le par un canal privé. Il remplace le lien précédent et déconnecte la personne de partout (site et Claude) quand elle s'en sert. **Annuler le lien en attente** le retire.
   - **Déconnecter partout** (site et Claude ; pour toi-même, cet appareil reste connecté).
-  - **Bloquer** / **Débloquer** : connexion impossible, toutes les connexions coupées, données gardées. Une personne bloquée lit « Identifiant ou mot de passe incorrect » en se connectant : préviens-la toi-même.
-  - **Donner l'administration** / **Retirer l'administration**. Le serveur refuse de bloquer ou de rétrograder le dernier administrateur actif ; te retirer l'administration demande de retaper ton identifiant.
+  - **Bloquer** / **Débloquer** : connexion impossible, toutes les connexions coupées, données gardées. Avec son bon mot de passe, la personne bloquée lit « Ce compte est bloqué : contacte l'administrateur. » sur le site (et un message semblable sur la page de connexion de Claude) ; un mauvais mot de passe reste « incorrect ».
+  - **Donner l'administration** / **Retirer l'administration**. Pour le dernier administrateur actif, **Retirer l'administration** et **Bloquer** sont grisés, avec l'explication : nomme d'abord un autre administrateur. Te retirer l'administration demande de retaper ton identifiant.
   - **Campagnes et rôles** : changer le rôle dans une campagne (une campagne garde toujours un MJ) ou **Retirer** la personne d'une campagne (ses personnages et notes sont gardés).
 - **Invitations en attente** : tous les liens encore utilisables, de toutes les campagnes, avec **Révoquer**.
 - **Inviter sans campagne** : un lien qui crée seulement un compte (au besoin un compte administrateur, avec une confirmation de plus). Un compte se crée toujours par un lien d'invitation.
 - **Nouvelle campagne** : nom, langue du contenu partagé et **MJ de la campagne** (toi ou un autre compte).
-- **Journal d'administration** : chaque action sur les comptes, les adhésions, les invitations et les campagnes, la plus récente d'abord (« Julien a bloqué Rémy »), avec **Afficher plus**.
+- **Journal d'administration** : chaque action sur les comptes, les adhésions, les invitations, les campagnes et les sauvegardes, la plus récente d'abord (« Julien a bloqué Rémy », « Rémy a créé son compte avec une invitation de Noah (…) »), avec **Afficher plus**. Il se met à jour en direct quand un autre administrateur agit.
+- **Sauvegardes** : voir plus bas.
 - **Santé du serveur** → **Vérifier** : le même bilan que `admin.sh doctor`, avec la marche à suivre pour chaque point.
 
 Un lien de réinitialisation, une invitation ou un écran de table cesse de marcher si la personne qui l'a créé perd ses droits (administration retirée, plus MJ) ou est bloquée.
 
-**Sauvegardes** : elles se font sur le serveur (chaque nuit, et à la main avant une opération) ; l'appli n'a pas de bouton de sauvegarde, mais **Santé du serveur** dit quand date la dernière. En ligne de commande :
+### Sauvegardes depuis l'appli
+
+**Réglages → Administration → Sauvegardes** :
+
+- **Sauvegarder maintenant** fait une sauvegarde complète (base copiée pendant que le site tourne, fichiers envoyés, secret du serveur), au même format que la sauvegarde automatique de la nuit. Le site reste utilisable pendant la copie. Les 5 plus récentes faites ici sont gardées sur le serveur (réglage `KEEP_APP_BACKUPS`).
+- La liste donne la date et la taille de chacune, et la date du dernier passage de la **sauvegarde automatique du serveur** (`backup.sh`), qui reste la vraie protection : elle garde aussi la configuration et peut copier hors du serveur.
+- **Télécharger** : l'archive contient toutes les données de toutes les campagnes (notes privées comprises) et le secret du serveur ; ton mot de passe t'est redemandé et chaque téléchargement est inscrit au journal. Garde-la en lieu sûr, chiffrée de préférence.
+- **Restaurer une sauvegarde** ne se fait pas depuis l'appli (il faut arrêter l'application et remplacer toutes les données) : l'écran donne la commande exacte à lancer sur le serveur (`restore.sh` suivi du chemin de l'archive, dans `data/backups/`), avec `--check` pour vérifier une archive sans rien changer. Une archive téléchargée se restaure de la même façon une fois copiée sur le serveur.
+
+**Santé du serveur** tient compte des deux sortes de sauvegardes et signale toujours une sauvegarde de la nuit qui ne passe plus.
+
+### En ligne de commande
 
 | Besoin | Commande (sur le serveur) |
 | --- | --- |
-| Sauvegarde immédiate | `sudo /opt/grimoire/deploy/backup.sh --manual` |
+| Sauvegarde immédiate (avec la configuration) | `sudo /opt/grimoire/deploy/backup.sh --manual` |
 | Vérifier la dernière sauvegarde | `sudo /opt/grimoire/deploy/restore.sh --check --latest` |
 | Restaurer | `sudo /opt/grimoire/deploy/restore.sh` |
 | Lien de réinitialisation | `sudo /opt/grimoire/deploy/admin.sh reset-link IDENTIFIANT` |
@@ -143,7 +160,7 @@ Un lien de réinitialisation, une invitation ou un écran de table cesse de marc
 | Bloquer / débloquer | `sudo /opt/grimoire/deploy/admin.sh disable IDENTIFIANT` / `enable IDENTIFIANT` |
 | Bilan de santé | `sudo /opt/grimoire/deploy/admin.sh doctor` |
 
-Le reste (installation, mises à jour, restauration, sécurité) est dans le [guide de déploiement](GUIDE_DEPLOIEMENT.md).
+Le reste (installation, mises à jour, restauration, sécurité) est dans le guide de déploiement (`GUIDE_DEPLOIEMENT.md`, § 9 et § 10).
 
 ---
 Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

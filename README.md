@@ -4,7 +4,7 @@ Plateforme de groupe pour une campagne de jeu de rôle (règles SRD 5.2.1, forma
 
 - **Cinq espaces** : **Ce soir** (soirée en direct, mode Soirée, « Mon tour », combat partagé, dés physiques ou de l'appli), **Personnage** (fiche avec bandeau et détail des calculs, création et montée de niveau guidées, Mes sorts, sac et objets maison, réserves, registres), **Compagnie** (wiki, quêtes, chronologie, butin, bestiaire crédité), **Marches** (cartes avec brouillard de découverte, expéditions et rapports) et **MJ** (écran du MJ, rencontres, XP et bonus du MJ, générateur de cartes, écran de table pour la télévision).
 - **Privé par défaut**, partage explicite (privé, au MJ, au groupe, à des personnes choisies), toujours vérifié par le serveur.
-- **Administration dans l'appli** : comptes, liens de réinitialisation, blocage, invitations, journal, bilan de santé.
+- **Administration dans l'appli** : comptes, liens de réinitialisation, blocage, invitations, journal en direct, **sauvegardes** (sauvegarder maintenant, télécharger), bilan de santé.
 - **Connecteur Claude** que chaque joueur relie à son propre compte (39 outils, avec exactement ses droits) ; IA dans l'appli facultative.
 - Deux versions natives : française (termes de jeu en anglais, traduits entre parenthèses, comme à une table anglophone) et anglaise ; 20 thèmes dont **Registre** et **Registre de nuit**, ambiance de nuit.
 - Fonctionne sur téléphone (installable, saisies gardées hors ligne).
@@ -15,7 +15,7 @@ Plateforme de groupe pour une campagne de jeu de rôle (règles SRD 5.2.1, forma
 | Pour qui | Guide |
 | --- | --- |
 | Joueurs | [docs/GUIDE_JOUEUR.md](docs/GUIDE_JOUEUR.md) (aussi dans l'appli : Plus → Aide) |
-| MJ et administrateur | [docs/GUIDE_MJ.md](docs/GUIDE_MJ.md) |
+| MJ et administrateur | [docs/GUIDE_MJ.md](docs/GUIDE_MJ.md) (aussi dans l'appli, pour le MJ : Plus → Aide) |
 | Installer, mettre à jour (dont **1.3.x → 2.0**), sauvegarder | [docs/GUIDE_DEPLOIEMENT.md](docs/GUIDE_DEPLOIEMENT.md) ; bilan de santé : `deploy/admin.sh doctor` |
 | Relier son compte Claude | [docs/CONNECTEUR_CLAUDE.md](docs/CONNECTEUR_CLAUDE.md) |
 | Nouveautés et versions | [docs/CHANGELOG.md](docs/CHANGELOG.md) |

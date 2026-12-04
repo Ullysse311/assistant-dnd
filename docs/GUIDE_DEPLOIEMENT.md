@@ -277,7 +277,7 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien"
 3. **Envoie chaque lien en privé** (message direct, pas un salon public) : la première personne qui l'ouvre crée son compte avec.
 4. **Si tu es joueur et pas MJ** : une fois le vrai MJ arrivé (rôle `gm`), passe-toi en `player` dans Réglages → Campagne → « Membres et rôles ». Une campagne garde toujours au moins un MJ.
 
-**Gérer les comptes depuis l'application (2.0).** En administrateur, **Réglages → Administration** réunit : **Comptes** (recherche ; pour chaque compte, ses campagnes et rôles, sa dernière activité, ses connexions Claude, et les actions **Lien de réinitialisation**, **Déconnecter partout**, **Bloquer** / **Débloquer**, **Donner l'administration** / **Retirer l'administration**), **Invitations en attente** (toutes campagnes, avec **Révoquer**), **Inviter sans campagne**, **Nouvelle campagne** (avec le choix du MJ), **Journal d'administration** et **Santé du serveur**. Chaque action demande une confirmation et s'inscrit au journal ; le serveur refuse de bloquer ou de rétrograder le dernier administrateur actif, et se retirer soi-même l'administration demande de retaper son identifiant. Le détail est dans le [guide du MJ](GUIDE_MJ.md#9-administrer-les-comptes-administrateur).
+**Gérer les comptes depuis l'application (2.0).** En administrateur, **Réglages → Administration** réunit : **Comptes** (recherche ; pour chaque compte, ses campagnes et rôles, sa dernière activité, ses connexions Claude, et les actions **Lien de réinitialisation**, **Déconnecter partout**, **Bloquer** / **Débloquer**, **Donner l'administration** / **Retirer l'administration**), **Invitations en attente** (toutes campagnes, avec **Révoquer**), **Inviter sans campagne**, **Nouvelle campagne** (avec le choix du MJ), **Journal d'administration** (mis à jour en direct), **Sauvegardes** (§ 9.1) et **Santé du serveur**. Chaque action demande une confirmation et s'inscrit au journal ; pour le dernier administrateur actif, « Retirer l'administration » et « Bloquer » sont grisés (le serveur refuse de toute façon), et se retirer soi-même l'administration demande de retaper son identifiant. Une personne bloquée qui donne son bon mot de passe lit « Ce compte est bloqué : contacte l'administrateur. » Le détail est dans le [guide du MJ](GUIDE_MJ.md#9-administrer-les-comptes-administrateur).
 
 Rappel des règles de confidentialité : une note **privée** n'est lisible que par son auteur, ni par le MJ ni par l'administrateur, même en accédant au serveur par l'application. (L'administrateur système qui a accès au fichier de base de données peut techniquement tout lire : c'est toi, garde cet accès pour toi.)
 
@@ -567,23 +567,24 @@ Dans le bilan, cherche `✓ Grimoire 2.0.0`, `✓ Schéma à jour (migrations : 
 
 - connecte-toi : la visite **« Nouveautés de la 2.0 »** s'ouvre une fois (trois écrans) ;
 - ouvre une fiche connue (Tobin : mêmes PV, CA et initiative qu'avant) et le Sac ;
-- **Réglages → Administration** : la liste **Comptes** et le **Journal d'administration** sont là ; **Santé du serveur** → **Vérifier** donne le même bilan que `admin.sh doctor` ;
+- **Réglages → Administration** : la liste **Comptes** et le **Journal d'administration** sont là ; **Sauvegardes** → **Sauvegarder maintenant** fait une première archive dans l'appli ; **Santé du serveur** → **Vérifier** donne le même bilan que `admin.sh doctor` ;
 - le connecteur Claude n'a pas besoin d'être reconnecté : les nouveaux outils apparaissent dans les nouvelles conversations.
 
-**6. Prévenir la table.** Envoie le [guide du joueur](GUIDE_JOUEUR.md) (il est aussi dans l'appli : **Plus → Aide**) et le [guide du MJ](GUIDE_MJ.md) à Noah. Deux réglages à faire une fois :
+**6. Prévenir la table.** Envoie le [guide du joueur](GUIDE_JOUEUR.md) et le [guide du MJ](GUIDE_MJ.md) à Noah ; tous deux sont aussi dans l'appli (**Plus → Aide** ; le bouton **Guide du MJ** n'apparaît qu'au MJ). Deux réglages à faire une fois :
 
 - le MJ : **Réglages → Campagne → Réglages de jeu** : **Progression des personnages** (Points d'expérience ou Jalons) et **Statistiques des monstres pour les joueurs** ;
 - chaque joueur qui lance de vrais dés : **Ce soir → Dés → Mes dés : Mes vrais dés**.
 
 Une fiche sans XP compte désormais le seuil de son niveau (2 700 XP au niveau 4) : rien à corriger à la main.
 
-**7. Nouveaux réglages facultatifs** (`deploy/.env`). Rien n'est obligatoire ; les valeurs par défaut conviennent à une table. Ces lignes ne sont pas dans `.env.example` : ajoute-les à la main si tu veux les changer.
+**7. Nouveaux réglages facultatifs** (`deploy/.env`). Rien n'est obligatoire ; les valeurs par défaut conviennent à une table. Les trois réglages `LOGIN_*` figurent, en commentaire, dans le `deploy/.env.example` de la 2.0 ; ton `deploy/.env`, que la mise à jour garde tel quel, ne les contient pas : ajoute à la main la ligne que tu veux changer.
 
 | Variable | Défaut | Rôle |
 | --- | --- | --- |
 | `LOGIN_RATE_LIMIT` | 10 | **changé en 2.0** : ne compte plus que les connexions **ratées** par minute et par adresse IP (une table entière derrière la même box se connecte d'un coup) |
 | `LOGIN_ACCOUNT_LIMIT` | 30 | nouveau : échecs sur un même compte en 15 minutes, toutes adresses confondues, au-delà desquels les appareils **inconnus** sont ralentis (jamais de blocage du compte) |
 | `LOGIN_ACCOUNT_SPACING` | 30 | nouveau : secondes entre deux essais d'un appareil inconnu une fois ce plafond atteint ; un appareil déjà connecté à ce compte n'est pas ralenti |
+| `KEEP_APP_BACKUPS` | 5 | nouveau : nombre de sauvegardes faites depuis l'appli gardées dans `data/backups/` (de 1 à 50) ; n'a aucun effet sur les sauvegardes de `backup.sh` |
 
 ```bash
 sudo nano /opt/grimoire/deploy/.env        # par exemple LOGIN_ACCOUNT_LIMIT=20
@@ -738,7 +739,8 @@ Bonnes pratiques :
 - Garde ta clé SSH privée protégée par une phrase de passe ; si tu changes d'ordinateur, ajoute la nouvelle clé dans `/root/.ssh/authorized_keys` avant de retirer l'ancienne.
 - Utilise un mot de passe unique et long pour ton compte administrateur du Grimoire.
 - Envoie les invitations en privé ; une invitation non utilisée expire seule (14 jours par défaut).
-- Départ d'un joueur, appareil perdu : **Réglages → Administration → Comptes** (« Déconnecter partout », « Bloquer »), ou en ligne de commande `admin.sh revoke-sessions IDENTIFIANT` (déconnecte partout, Claude compris) ou `admin.sh disable IDENTIFIANT` (bloque le compte). Bloquer un compte invalide aussi les liens, invitations et écrans de table qu'il avait créés.
+- Départ d'un joueur, appareil perdu : **Réglages → Administration → Comptes** (« Déconnecter partout », « Bloquer »), ou en ligne de commande `admin.sh revoke-sessions IDENTIFIANT` (déconnecte partout, Claude compris) ou `admin.sh disable IDENTIFIANT` (bloque le compte). Bloquer un compte invalide aussi les liens, invitations et écrans de table qu'il avait créés ; la personne, si elle donne son bon mot de passe, lit que son compte est bloqué.
+- Une archive téléchargée depuis **Réglages → Administration → Sauvegardes** contient toutes les données et le secret du serveur : garde-la chiffrée. Chaque sauvegarde et chaque téléchargement sont inscrits au journal d'administration.
 - Mots de passe : trop d'échecs **ralentissent** les appareils inconnus (délai qui double depuis une même adresse, puis un essai toutes les 30 secondes sur le compte) sans jamais bloquer le vrai propriétaire sur ses appareils habituels (`LOGIN_RATE_LIMIT`, `LOGIN_ACCOUNT_LIMIT`, `LOGIN_ACCOUNT_SPACING`, § 10.1).
 - Ne mets jamais `deploy/.env`, une archive de sauvegarde ou `data/` dans un dépôt git ou un partage public. Chiffre les copies extérieures (§ 9.3).
 - Si tu soupçonnes une fuite de la clé Anthropic : révoque-la dans la console Anthropic et remplace-la.
@@ -806,6 +808,8 @@ Utilise la **console de secours** de l'hébergeur (console VNC/KVM dans l'interf
 ### Une sauvegarde échoue
 
 `sudo tail -n 30 /var/log/grimoire-backup.log`, puis relance à la main `sudo /opt/grimoire/deploy/backup.sh --manual` pour voir le message complet (place disque, application arrêtée, rclone mal configuré…).
+
+Depuis l'appli (**Sauvegarder maintenant**) : « Une sauvegarde est déjà en cours. » ou « Une sauvegarde vient d’être faite » (une à la fois, pas deux en 30 secondes) : attends un peu ; « Place insuffisante pour une sauvegarde » : il faut au moins deux fois la taille des données de libre, fais de la place (`df -h /`, anciennes archives de `data/backups/`).
 
 ### La mise à jour a échoué
 
@@ -912,6 +916,7 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Sauvegarde immédiate | `sudo /opt/grimoire/deploy/backup.sh --manual` |
 | Tester la dernière sauvegarde | `sudo /opt/grimoire/deploy/restore.sh --check --latest` |
 | Restaurer | `sudo /opt/grimoire/deploy/restore.sh` |
+| Restaurer une archive faite depuis l'appli | `sudo /opt/grimoire/deploy/restore.sh /opt/grimoire/deploy/data/backups/grimoire-AAAAMMJJ-HHMMSS.tar.gz` |
 | Mettre à jour | `sudo /opt/grimoire/deploy/update.sh` |
 | Lien administrateur | `sudo /opt/grimoire/deploy/admin.sh invite --admin` |
 | Inviter dans une campagne | `sudo /opt/grimoire/deploy/admin.sh invite --campaign ID --role player` |
