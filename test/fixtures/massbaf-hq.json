@@ -1,0 +1,380 @@
+{
+ "app": "Tobin HQ",
+ "date": "2026-12-03T09:00",
+ "source": "Mass Baf' HQ",
+ "docs": {
+  "tobin/fiche": {
+   "alignement": "",
+   "armes": [
+    {
+     "de": "1d8",
+     "en": "Unarmed Strike",
+     "fr": "Frappe à mains nues",
+     "id": "unarmed",
+     "mod": true,
+     "note": "Options : Damage, Grapple ou Shove.",
+     "portee": "",
+     "props": "",
+     "type": "Bludgeoning"
+    },
+    {
+     "de": "1d6",
+     "deux": "1d8",
+     "en": "Spear",
+     "fr": "Lance",
+     "id": "spear",
+     "mod": true,
+     "portee": "20/60",
+     "props": "Thrown, Versatile",
+     "type": "Piercing"
+    },
+    {
+     "de": "1d4",
+     "en": "Dagger",
+     "fr": "Dague",
+     "id": "dagger",
+     "mod": true,
+     "portee": "20/60",
+     "props": "Finesse, Light, Thrown",
+     "type": "Piercing"
+    }
+   ],
+   "armure": null,
+   "carac": {
+    "cha": 7,
+    "con": 12,
+    "dex": 18,
+    "int": 10,
+    "str": 12,
+    "wis": 12
+   },
+   "classe": "Monk",
+   "competences": {
+    "acrobatics": 1,
+    "athletics": 1,
+    "history": 1,
+    "intimidation": 1
+   },
+   "dons": [
+    "Savage Attacker"
+   ],
+   "escalade": 0,
+   "espece": "Orc",
+   "historique": "Soldier",
+   "joueur": "Rémy",
+   "langues": [
+    "Common",
+    "Orc",
+    "Common Sign Language"
+   ],
+   "nom": "Mass Baf'",
+   "notes": "Fonds du groupe (Party Funds) : 200 po.\nVitesse : 60 ft décidé avec Noah (30 Orc + 10 Unarmored Movement + 20 accordés par le MJ).\n\nHistoire : Mass Baf’ s’est engagé dans l’armée à un âge que lui seul connaît. Il a servi fidèlement jusqu’à une bataille catastrophique qui a décimé tout son régiment ; il a quitté le champ de bataille fumant sans jamais se retourner. Il a ensuite suivi un maître moine errant, qui lui a appris à transformer sa culpabilité de survivant en discipline et en précision, puis a repris la route seul. Reconnu en chemin, il a été arrêté comme déserteur et jeté dans une prison militaire. Il en est sorti, personne ne sait comment. Depuis, ceux qui le croisent remarquent une lourdeur dans son regard.",
+   "outils": [
+    {
+     "ab": "wis",
+     "en": "Dice Set",
+     "fr": "Jeu de dés",
+     "id": "dice",
+     "note": "",
+     "prof": 1
+    },
+    {
+     "ab": "wis",
+     "en": "Cook's Utensils",
+     "fr": "Ustensiles de cuisinier",
+     "id": "cook",
+     "note": "",
+     "prof": 1
+    }
+   ],
+   "pvMethode": "fixe",
+   "sauvegardes": [
+    "str",
+    "dex"
+   ],
+   "sousclasse": "Warrior of the Open Hand",
+   "taille": "Medium (6.3 ft)",
+   "v": 1,
+   "vision": "Darkvision 120 ft",
+   "vitesse": 50
+  },
+  "tobin/etat": {
+   "adrenaline": {
+    "utilises": 0
+   },
+   "argent": {
+    "pa": 9,
+    "pc": 3,
+    "pe": 0,
+    "po": 297,
+    "pp": 0
+   },
+   "combat": {
+    "actif": false,
+    "debut": null,
+    "journal": [],
+    "round": 0,
+    "stats": {},
+    "tirees": 0,
+    "tour": {}
+   },
+   "conditions": [],
+   "dv": {
+    "bonus": 1,
+    "de": "d8",
+    "depenses": 1,
+    "total": 5
+   },
+   "effets": [],
+   "endurance": false,
+   "epuisement": 0,
+   "harmonisation": [],
+   "insp": false,
+   "metabolisme": false,
+   "mort": {
+    "echecs": 0,
+    "succes": 0
+   },
+   "niveau": 5,
+   "pain": {
+    "max": 6,
+    "stock": 3
+   },
+   "pf": {
+    "actuels": 5,
+    "max": 5
+   },
+   "pv": {
+    "actuels": 31,
+    "max": 31,
+    "temp": 0
+   },
+   "session": {
+    "active": false,
+    "date": null,
+    "id": null,
+    "numero": null
+   },
+   "v": 1
+  },
+  "tobin/inventaire": {
+   "items": [
+    {
+     "cat": "arme",
+     "en": "Spear",
+     "id": "omx690yrtwl0ms",
+     "nom": "Lance",
+     "note": "Lancer 20/60 ft, 1d8 à deux mains",
+     "qte": 2
+    },
+    {
+     "cat": "arme",
+     "en": "Dagger",
+     "id": "omx690yrt2eenu",
+     "nom": "Dagues",
+     "note": "Lancer 20/60 ft",
+     "qte": 5,
+     "suivi": true
+    },
+    {
+     "cat": "equipement",
+     "en": "Backpack",
+     "id": "omx690yrtd4bf9",
+     "nom": "Sac à dos",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Bedroll",
+     "id": "omx690yrtuo1wa",
+     "nom": "Sac de couchage",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Rope",
+     "id": "omx690yrtuzfu5",
+     "nom": "Corde",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Tinderbox",
+     "id": "omx690yrteul0d",
+     "nom": "Boîte à briquet",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "equipement",
+     "en": "Waterskin",
+     "id": "omx690yrtwirui",
+     "nom": "Outre",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "consommable",
+     "en": "Oil",
+     "id": "omx690yrtb4o3n",
+     "nom": "Huile",
+     "note": "",
+     "qte": 2,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Rations",
+     "id": "omx690yrt72opg",
+     "nom": "Rations",
+     "note": "",
+     "qte": 9,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Torches",
+     "id": "omx690yrtspbpo",
+     "nom": "Torches",
+     "note": "",
+     "qte": 9,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Healer's Kit",
+     "id": "omx690yrt9lips",
+     "nom": "Trousse de soins",
+     "note": "10 utilisations : stabiliser une créature à 0 PV",
+     "qte": 10,
+     "suivi": true
+    },
+    {
+     "cat": "consommable",
+     "en": "Potion of Healing",
+     "id": "omx690yrtbplzg",
+     "nom": "Potion de guérison",
+     "note": "2d4+2, action bonus",
+     "qte": 1,
+     "suivi": true
+    },
+    {
+     "cat": "magique",
+     "en": "Big Gold Potion of advantage",
+     "id": "omx690yrtpl6oi",
+     "nom": "Grande potion dorée d’avantage",
+     "note": "2 doses",
+     "qte": 2,
+     "suivi": true
+    },
+    {
+     "cat": "magique",
+     "en": "Horn of Valhalla",
+     "id": "omx690yrt0faa7",
+     "nom": "Cor du Valhalla",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "quete",
+     "en": "Tanner's map",
+     "id": "omx690yrt7nny3",
+     "nom": "Carte du tanneur",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "personnel",
+     "en": "A doll that looks like me",
+     "id": "omx690yrtvrmj4",
+     "nom": "Une poupée qui me ressemble",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "outil",
+     "en": "Dice Set",
+     "id": "omx690yrtg2ii1",
+     "nom": "Jeu de dés",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "outil",
+     "en": "Cook's Utensils",
+     "id": "omx690yrtqggu8",
+     "nom": "Ustensiles de cuisinier",
+     "note": "",
+     "qte": 1
+    },
+    {
+     "cat": "consommable",
+     "en": "Warm bread",
+     "id": "omxpain",
+     "nom": "Pain chaud",
+     "note": "réserve max 6 (suivie dans Mass Baf' HQ)",
+     "qte": 3,
+     "suivi": true
+    }
+   ]
+  },
+  "journal/q-deserteur": {
+   "cree": "2026-12-02T17:00:00",
+   "maj": "2026-12-02T17:00:00",
+   "notes": "Recherché comme déserteur après la défaite qui a décimé son régiment ; arrêté puis évadé d’une prison militaire. Attention aux soldats et aux officiers qui pourraient le reconnaître.",
+   "source": "Histoire du personnage",
+   "statut": "personnelle",
+   "titre": "Le passé de déserteur de Mass Baf’",
+   "type": "quete",
+   "liens": []
+  },
+  "journal/qmx6ilschyw15s": {
+   "type": "question",
+   "titre": "Niveau 5 : choix à valider avec Noah (PV 31, Extra Attack, Stunning Strike).",
+   "reponse": "",
+   "resolue": false,
+   "liens": [],
+   "cree": "2026-12-02T20:24",
+   "maj": "2026-12-02T20:24"
+  },
+  "journal/qn-pv5": {
+   "type": "question",
+   "titre": "Niveau 5 : PV fixes (+6) ou lancer 1d8+1 ?",
+   "reponse": "",
+   "resolue": false,
+   "liens": [],
+   "cree": "2026-12-02T17:00:00",
+   "maj": "2026-12-02T17:00:00"
+  },
+  "journal/qn-vitesse": {
+   "type": "question",
+   "titre": "Vitesse 60 ft : le bonus de +20 ft s’ajoute-t-il à l’Unarmored Movement qui passe à +15 au niveau 6 (65 ft) ?",
+   "reponse": "",
+   "resolue": false,
+   "liens": [],
+   "cree": "2026-12-02T17:00:00",
+   "maj": "2026-12-02T17:00:00"
+  },
+  "journal/qn-grenades": {
+   "type": "question",
+   "titre": "Mes 3 grenades de poudre (qui s’allument toutes seules) : quelle portée de lancer, quels dégâts, quelle zone et quel jet de sauvegarde ?",
+   "reponse": "Plus besoin : Mass Baf’ a utilisé ses 3 grenades pour sceller la caverne aux mares.",
+   "resolue": true,
+   "liens": [],
+   "cree": "2026-12-02T19:00:00",
+   "maj": "2026-12-02T19:00:00"
+  },
+  "journal/qn-poupee": {
+   "type": "question",
+   "titre": "La poupée qui ressemble à Mass Baf’ : est-ce une poupée vaudou comme celle de Margo ?",
+   "reponse": "Oui en quelques sortes ! Elle sers a prendre le controle la nuit des personnes repésentées par les poupées. Elles sont confectionnées et utilisés par les Hagg",
+   "resolue": true,
+   "liens": [],
+   "cree": "2026-12-02T17:00:00",
+   "maj": "2026-12-02T17:00:00"
+  }
+ }
+}

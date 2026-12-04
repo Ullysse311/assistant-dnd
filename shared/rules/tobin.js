@@ -12,6 +12,7 @@ import { newSheet } from './character.js';
 import { getClass } from './classes.js';
 import { srdArmor } from './items.js';
 import { norm } from './util.js';
+import { speciesOrigin, speciesSpeed } from './species.js';
 
 const TOBIN_CAT = { arme: 'weapon', munition: 'ammo', armure: 'armor', outil: 'tool', consommable: 'consumable', equipement: 'gear', magique: 'magic', tresor: 'treasure', quete: 'quest', personnel: 'personal', divers: 'misc' };
 
@@ -43,6 +44,15 @@ export function migrateTobin(etat = {}, fiche = {}, inventaire = {}, extra = {})
   const bonuses = [];
   const gmSpeed = Number(f.vitesseMJ) || 0;
   if (gmSpeed) bonuses.push({ target: 'speed', value: gmSpeed, label: '', source: 'gm', note: `vitesseMJ (${String(extra?.app || '… HQ').slice(0, 40)})` });
+  // vitesse saisie au-dessus de celle de l'espèce du SRD (ex. Mass Baf' : 50 ft pour un orc à 30 ft) : la fiche garde la vitesse
+  // de l'espèce et l'écart devient un bonus sourcé, visible et modifiable dans le détail du calcul (QA J-03)
+  let baseSpeed = f.vitesse;
+  const sp = speciesOrigin(f.espece);
+  const typed = Number(f.vitesse) || 0, srdSpeed = sp ? speciesSpeed(sp.id) : 0;
+  if (sp && srdSpeed && typed > srdSpeed) {
+    baseSpeed = srdSpeed;
+    bonuses.push({ target: 'speed', value: typed - srdSpeed, label: `Vitesse saisie dans ${String(extra?.app || '… HQ').slice(0, 40)}`, source: 'other', note: `${typed} ft importés, ${sp.en || sp.id} : ${srdSpeed} ft (SRD)` });
+  }
   const sheet = newSheet({
     name: f.nom, player: f.joueur, species: f.espece, background: f.historique, alignment: f.alignement, size: f.taille,
     classes: [{ id: cls ? cls.id : 'rogue', level: e.niveau || 1, subclass: f.sousclasse }],
@@ -51,7 +61,7 @@ export function migrateTobin(etat = {}, fiche = {}, inventaire = {}, extra = {})
     tools: (f.outils || []).map((t) => ({ id: t.id, name: t.fr || t.en, nameEn: t.en || '', ability: t.ab || 'dex', prof: t.prof || 0, ...(t.note ? { note: t.note } : {}) })),
     armor: tobinArmor(f.armure),
     shield: f.armure?.bouclier || 0,
-    speed: f.vitesse, speeds: f.escalade ? { climb: f.escalade } : {},
+    speed: baseSpeed, speeds: f.escalade ? { climb: f.escalade } : {},
     feats: f.dons, languages: f.langues, vision: f.vision, weapons: (f.armes || []).map(weapon),
     hpMethod: f.pvMethode === 'de' || f.pvMethode === 'roll' ? 'roll' : 'fixed', notes: f.notes,
     hp: { current: pv.actuels, max: pv.max, temp: pv.temp },

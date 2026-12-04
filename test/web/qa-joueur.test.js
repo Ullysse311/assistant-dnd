@@ -24,3 +24,17 @@ test('J-02 : objets 1.x sans poids estimés au poids du SRD, munitions à la pi�
   assert.equal(srdUnitWeight(equip.find((r) => r.id === 'arrows')), 0.05);
   assert.equal(srdItemArgs(equip.find((r) => r.id === 'arrows'), 'equip', 'fr').weight, 0.05, 'ajout du SRD : poids d’une flèche');
 });
+
+test('J-03 : vitesse importée au-dessus de celle de l’espèce → vitesse du SRD + bonus sourcé (Mass Baf’ : 30 + 10 + 20 = 60 ft)', async () => {
+  const { migrateTobin } = await import('../../shared/rules/tobin.js');
+  const { derive } = await import('../../shared/rules/index.js');
+  const d = JSON.parse(fs.readFileSync(new URL('../fixtures/massbaf-hq.json', import.meta.url), 'utf8')).docs;
+  const s = migrateTobin(d['tobin/etat'], d['tobin/fiche'], d['tobin/inventaire'], { app: 'Mass Baf HQ' });
+  assert.equal(s.speed, 30);
+  const v = derive(s);
+  assert.equal(v.speed, 60);
+  assert.deepEqual(v.breakdown.speed.map((x) => [x.en, x.value]), [['Orc', 30], ['Unarmored Movement', 10], ['Vitesse saisie dans Mass Baf HQ', 20]]);
+  const t = JSON.parse(fs.readFileSync(new URL('../fixtures/tobinhq-backup.json', import.meta.url), 'utf8')).docs;
+  const tob = migrateTobin(t['tobin/etat'], t['tobin/fiche'], t['tobin/inventaire'], { app: 'Tobin HQ' });
+  assert.equal(derive(tob).speed, 30); assert.equal(tob.bonuses.length, 0, 'Tobin (halfelin à 30 ft) : rien ne change');
+});
