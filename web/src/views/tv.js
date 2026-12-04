@@ -45,7 +45,7 @@ function orderHtml(ctx, c) {
     const conds = (x.conditions || []).map((k) => `<span class="tv-cond">${icon(conditionIcon(k))}<span>${esc(condText(k, k === 'exhaustion' ? x.exhaustion : 0))}</span></span>`).join('');
     return `<li class="tv-row${x.current ? ' tv-now' : ''} tv-k-${esc(x.kind)}" data-key="o-${esc(x.id)}"${x.current ? ' aria-current="true"' : ''}><span class="tv-init num">${x.init ?? '—'}</span><span class="tv-name">${icon(x.kind === 'pc' ? 'user' : x.kind === 'ally' ? 'shield' : 'skull')}<b>${esc(x.name)}</b></span><span class="tv-meta">${st}${conds}</span></li>`;
   }).join('');
-  return `<section class="tv-panel tv-order" aria-labelledby="tv-ord-h"><h2 id="tv-ord-h">${icon('sword')}${th('soir.tv.order')}</h2>${c.order.length ? `<ol>${rows}</ol>` : `<p class="tv-muted">${th('soiree.combat.emptyOrder')}</p>`}</section>`;
+  return `<section class="tv-panel tv-order" aria-labelledby="tv-ord-h"><h2 id="tv-ord-h">${icon('sword')}${th('soir.tv.order')}</h2>${c.order.length ? `<ol style="--tv-rows:${Math.ceil(c.order.length / 2)}">${rows}</ol>` : `<p class="tv-muted">${th('soiree.combat.emptyOrder')}</p>`}</section>`;
 }
 /** Boîte englobante des cases révélées (unités de carte), une case de marge ; null si tout est visible ou rien n'est révélé. */
 function revealedBox(m) {

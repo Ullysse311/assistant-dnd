@@ -44,3 +44,16 @@
 .so-worder li.so-hid { opacity: .75; border: 1px dashed var(--line); border-radius: var(--radius); }
 /* hors combat, la carte ou le document révélé seul prend toute la largeur de l'écran de table */
 @media (min-width: 900px) { .tv:not(.tv-fight) .tv-grid > .tv-rev:only-child { grid-column: 1 / -1; } }
+
+/* écran de table en combat (≥ 900 px) : la 2e rangée (ordre d'initiative et carte révélée) prend exactement la hauteur
+   qui reste ; les lignes de l'ordre se partagent cette hauteur et la carte s'y ajuste, sans rien couper (QA doc 2.0) */
+@media (min-width: 900px) {
+  .tv.tv-fight .tv-grid { grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; }
+  .tv.tv-fight .tv-grid > .tv-panel:not(.tv-turn) { min-height: 0; display: flex; flex-direction: column; }
+  .tv.tv-fight .tv-order ol { flex: 1 1 auto; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: .2em; columns: auto; }
+  .tv.tv-fight .tv-order ol:has(> li:nth-child(9)) { grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--tv-rows, 8), minmax(0, 1fr)); }
+  .tv.tv-fight .tv-order li { min-height: 0; overflow: hidden; padding-block: .15em; font-size: clamp(1rem, 3.2vh, 2.4rem); }
+  .tv.tv-fight .tv-rev .tv-map { flex: 1 1 auto; min-height: 0; }
+  .tv.tv-fight .tv-rev .tv-map .ct-svg { height: 100%; max-height: none; }
+  .tv.tv-fight .tv-turn .tv-big { font-size: clamp(2rem, min(5vw, 8.5vh), 6.5rem); }
+}

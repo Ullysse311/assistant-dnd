@@ -239,8 +239,22 @@ def t_tv_map(b):
     box = tv.evaluate("(() => { const s = document.querySelector('.tv-map svg').getBoundingClientRect(); const f = document.querySelector('.tv-foot').getBoundingClientRect(); return { sb: s.bottom, ft: f.top, vh: innerHeight }; })()")
     assert box['sb'] <= box['ft'] + 1 and box['ft'] <= box['vh'], box
     snap(tv, 'tv_carte_720_en')
+    ctx.close()
+    # en combat (6 combattants) : l'ordre entier et la carte tiennent dans l'écran, en 1366×768 comme en 1920×1080
+    c = api(pn, 'POST', B + '/combats', {'name': 'TV fit', 'combatants': [{'kind': 'npc', 'name': f'Goblin {i}', 'init': 20 - i, 'hp': 7} for i in range(1, 7)]})['body']
+    for w, h in ((1366, 768), (1920, 1080)):
+        ctx, tv = new_page(b, w=w, h=h, real=True, lang='en', hash='#/tv/' + tok['token'])
+        tv.wait_for_selector('.tv-order li', timeout=10000); tv.wait_for_selector('.tv-map svg', timeout=10000); settle(tv, 800)
+        fit = tv.evaluate('''(() => { const g = document.querySelector('.tv-grid').getBoundingClientRect(); const o = document.querySelector('.tv-order').getBoundingClientRect();
+          const rows = [...document.querySelectorAll('.tv-order li')].map((x) => x.getBoundingClientRect().bottom);
+          const svg = document.querySelector('.tv-map svg').getBoundingClientRect(); const f = document.querySelector('.tv-foot').getBoundingClientRect();
+          return { rows: Math.max(...rows), order: o.bottom, svg: svg.bottom, grid: g.bottom, foot: f.top, vh: innerHeight, n: rows.length }; })()''')
+        snap(tv, f'tv_combat_carte_{w}_en')
+        assert fit['n'] == 6 and fit['rows'] <= fit['order'] + 1 and fit['svg'] <= fit['grid'] + 1 and fit['grid'] <= fit['foot'] + 1 and fit['foot'] <= fit['vh'], (w, fit)
+        ctx.close()
+    api(pn, 'POST', f"{B}/combats/{c['id']}/ops", {'action': 'end'})
     api(pn, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
-    ctx.close(); done(cn, pn)
+    done(cn, pn)
 
 
 @test('cartes : donjon — pinceaux, pièce, étiquette, symbole secret, annuler/refaire, export PNG ; vue joueur sans secrets', real=True)

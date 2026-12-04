@@ -146,7 +146,7 @@ def t_xp(b):
     s = top(pn)
     pn.wait_for_selector(f'{TOP} .mh-journal [data-rm]', timeout=8000)
     snap(pn, 'journal_en_1366_registre')
-    s.locator('[data-rm][data-name="Pip"]').click()
+    s.locator('[data-rm][data-name="Pip"]').first.click()  # la plus récente (un autre scénario peut avoir un « Pip »)
     confirm_top(pn)
     settle(pn, 600)
     assert pn.locator(f'{TOP} .mh-jl li.removed').count() == 1
