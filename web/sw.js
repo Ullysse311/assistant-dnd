@@ -78,7 +78,15 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.startsWith('/mcp') || url.pathname.startsWith('/.well-known') || ['/authorize', '/token', '/register', '/revoke'].includes(url.pathname)) return;
     if (req.mode === 'navigate') {
       // réseau d'abord pour la page (nouvelle version tout de suite), repli sur la coquille en cache
-      event.respondWith(fetch(req).catch(async () => (await caches.match('index.html', { ignoreSearch: true })) || (await caches.match('./')) || offline()));
+      // un Wi-Fi de salle qui ne répond pas : au bout de 3,5 s, la coquille en cache (si elle existe) plutôt qu'une attente sans fin
+      const shell = async () => (await caches.match('index.html', { ignoreSearch: true })) || (await caches.match('./'));
+      event.respondWith((async () => {
+        const net = fetch(req);
+        const late = new Promise((resolve) => setTimeout(() => resolve(null), 3500));
+        const first = await Promise.race([net.catch(() => null), late]);
+        if (first) return first;
+        return (await shell()) || (await net.catch(() => null)) || offline();
+      })());
       return;
     }
     if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(data(req, event)); return; }
