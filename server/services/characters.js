@@ -6,6 +6,8 @@ import { str, oneOf, obj } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { assertCanCreate, characterLevelFor } from '../lib/perms.js';
 import { logActivity } from './activity.js';
+import { assertSafe } from '../lib/safekeys.js';
+import { stripGmMarks, keepGmMarks, playerXpArgs, restoreKeepingGm } from './gmmarks.js';
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -57,9 +59,18 @@ export function list(ctx, actor, { owner, status } = {}) {
 export function get(ctx, actor, id) { const row = rowOf(ctx, id); mustRead(actor, row); return project(actor, row); }
 
 export async function create(ctx, actor, input) {
+  if (!input?.sheet) assertCanCreate(actor);
+  const sheet = input?.sheet ? null : (await loadRules()).newSheet({ ...(input.options || {}), name: str(input.name, { name: 'nom', min: 1, max: 80 }) });
+  return createSync(ctx, actor, input, sheet);
+}
+/**
+ * Création synchrone (fiche fournie, ou déjà construite) : utilisable dans une transaction (import « … HQ »).
+ * Une fiche fournie par le joueur perd les marques « du MJ » (bonus 'gm', XP signée : audit 2.0, M-4).
+ */
+export function createSync(ctx, actor, input, built = null) {
   assertCanCreate(actor);
   const name = str(input.name, { name: 'nom', min: 1, max: 80 });
-  const sheet = input.sheet ? obj(input.sheet, { name: 'fiche', maxBytes: 400000 }) : (await loadRules()).newSheet({ ...(input.options || {}), name });
+  const sheet = built || stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' });
   sheet.name = name;
   const id = newId(), t = now();
   ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
@@ -76,11 +87,12 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });
   const next = obj(sheet, { name: 'fiche', optional: false, maxBytes: 400000 });
-  // les bonus accordés par le MJ (source « gm ») ne se modifient que par l'endpoint du MJ : la fiche enregistrée par le
-  // joueur garde ceux de la version actuelle, et ceux qu'il enverrait lui-même sont ignorés
-  const prevGm = (Array.isArray(parseJson(row.sheet)?.bonuses) ? parseJson(row.sheet).bonuses : []).filter((b) => b && b.source === 'gm');
-  next.bonuses = [...(Array.isArray(next.bonuses) ? next.bonuses : []).filter((b) => b && b.source !== 'gm'), ...prevGm];
-  if (!next.bonuses.length && !Array.isArray(sheet.bonuses)) delete next.bonuses;
+  // les bonus accordés par le MJ (source « gm ») et l'XP qu'il attribue ne se modifient que par ses endpoints : la fiche
+  // enregistrée par le joueur garde ceux de la version actuelle, et ceux qu'il enverrait lui-même sont ignorés (M-4)
+  const hadBonuses = Array.isArray(next.bonuses), hadXp = Array.isArray(next.xpLog);
+  keepGmMarks(parseJson(row.sheet), next);
+  if (!hadBonuses && Array.isArray(next.bonuses) && !next.bonuses.length) delete next.bonuses;
+  if (!hadXp && Array.isArray(next.xpLog) && !next.xpLog.length) delete next.xpLog;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
   save(ctx, actor, row, next, { q, d: '', i18n: label ? undefined : { fr: { q: 'Fiche modifiée' }, en: { q: 'Sheet edited' } } });
   return get(ctx, actor, id);
@@ -111,10 +123,18 @@ export function updateMeta(ctx, actor, id, input) {
 export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0) {
   const R = await loadRules();
   const row = rowOf(ctx, id); mustOwn(actor, row);
+  // ni clé ni valeur « __proto__ », « constructor », « prototype » vers le moteur (audit 2.0, H-1)
+  assertSafe({ action, args });
   if (!(R.isAction ? R.isAction(action) : R.ACTIONS && Object.prototype.hasOwnProperty.call(R.ACTIONS, action))) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
   let res;
   const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
   const at = new Date().toISOString();
+  if (action === 'xp') {
+    // XP du joueur : jamais signée « MJ » ; une ligne attribuée par le MJ ne se retire que par le MJ (M-4)
+    const px = playerXpArgs(parseJson(row.sheet), args);
+    if (px.error) throw forbidden('Cette XP a été accordée par le MJ : seul le MJ peut la retirer.');
+    args = px.args;
+  }
   // les dés tirés sont mémorisés pour rédiger la même action dans l'autre langue (fil d'activité bilingue)
   const draws = [];
   const rng = (n) => { const r = 1 + randomInt(Math.max(1, n)); draws.push(r); return r; };
@@ -123,6 +143,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
     throw e;
   }
+  keepGmMarks(sheet0, res.sheet); // aucune action du joueur ne pose, ne modifie ni ne retire une marque du MJ (M-4)
   const i18n = { [lang]: { q: res.q, d: res.d } };
   try {
     let k = 0;
@@ -159,12 +180,16 @@ function save(ctx, actor, row, sheet, { q, d, i18n }) {
 /** Annule la dernière modification de la fiche (restaure la révision précédente). */
 export function undo(ctx, actor, id) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
-  const rev = ctx.db.prepare('SELECT * FROM character_revisions WHERE character_id = ? ORDER BY id DESC LIMIT 1').get(id);
+  // les gestes du MJ (bonus, XP) ne s'annulent pas depuis la fiche du joueur : on saute ses révisions et l'on annule
+  // la dernière modification du JOUEUR ; la version restaurée garde les marques du MJ ACTUELLES (ni un bonus qu'il a
+  // retiré, ni l'oubli d'un bonus ou d'une XP qu'il a accordés entre-temps) — audit 2.0, M-4 et QA MJ-01
+  const rev = ctx.db.prepare('SELECT * FROM character_revisions WHERE character_id = ? AND (actor_id IS NULL OR actor_id = ?) ORDER BY id DESC LIMIT 1').get(id, row.owner_id);
   if (!rev) throw bad('Rien à annuler.', 'nothing_to_undo');
   const t = now();
+  const restored = toJson(restoreKeepingGm(parseJson(row.sheet), parseJson(rev.sheet)));
   ctx.db.transaction(() => {
     ctx.db.prepare('DELETE FROM character_revisions WHERE id = ?').run(rev.id);
-    ctx.db.prepare('UPDATE characters SET sheet = ?, version = version + 1, updated_at = ? WHERE id = ?').run(rev.sheet, t, id);
+    ctx.db.prepare('UPDATE characters SET sheet = ?, version = version + 1, updated_at = ? WHERE id = ?').run(restored, t, id);
     logActivity(ctx, actor, 'character_action', { characterId: id, detail: { q: `Annulé : ${rev.label || 'modification'}`, i18n: { fr: { q: `Annulé : ${rev.label || 'modification'}` }, en: { q: `Undone: ${LABEL_EN[rev.label] || rev.label || 'change'}` } } } });
   })();
   publish(ctx, row.campaign_id, id, 'updated');

@@ -1,7 +1,7 @@
 // Comptes : création, profil, préférences, mot de passe
 import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, notFound, unauthorized } from '../lib/errors.js';
-import { accountLocked, noteLoginFailure, noteLoginSuccess } from '../lib/login-limit.js';
+import { loginGate, noteLoginFailure, noteLoginSuccess } from '../lib/login-limit.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { publicUser } from '../lib/auth.js';
 import { str, oneOf, obj } from '../lib/validate.js';
@@ -24,14 +24,21 @@ export function getUser(ctx, id) {
   if (!row) throw notFound('Utilisateur introuvable.');
   return publicUser(row);
 }
-export function checkLogin(ctx, username, password) {
-  // trop d'échecs récents sur cet identifiant (toutes adresses confondues) : on n'essaie même pas le mot de passe
-  if (accountLocked(ctx, username)) throw new AppError(429, 'rate_limited', 'Trop de tentatives sur ce compte. Réessaie dans quelques minutes.');
+/**
+ * Vérifie identifiant et mot de passe. lc (contexte de la requête, lib/login-limit.js loginContext) : { ip, device }.
+ * Pas de verrou dur par un tiers (audit 2.0, M-1) : ralentissement par couple (compte, adresse), et, sous bourrage
+ * réparti, un essai toutes les 30 s pour les appareils inconnus du compte ; un appareil connu n'est pas ralenti.
+ */
+export function checkLogin(ctx, username, password, lc = {}) {
   const row = ctx.db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
+  const known = !!(row && lc.device && lc.device.has?.(row.id));
+  // trop d'échecs récents : on n'essaie même pas le mot de passe (même réponse que le compte existe ou non)
+  const gate = loginGate(ctx, username, { ip: lc.ip, known });
+  if (!gate.ok) throw new AppError(429, 'rate_limited', 'Trop de tentatives sur ce compte. Réessaie dans quelques minutes.', { retryAfter: gate.retryAfter });
   // calcul systématique pour ne pas révéler l'existence du compte par le temps de réponse
   const ok = verifyPassword(password, row?.pass_hash || 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAA');
-  if (!row || !ok || row.disabled) { noteLoginFailure(ctx, username); throw unauthorized('Identifiant ou mot de passe incorrect.'); }
-  noteLoginSuccess(ctx, username);
+  if (!row || !ok || row.disabled) { noteLoginFailure(ctx, username, { ip: lc.ip }); throw unauthorized('Identifiant ou mot de passe incorrect.'); }
+  noteLoginSuccess(ctx, username, { ip: lc.ip });
   return publicUser(row);
 }
 export function updateProfile(ctx, userId, input) {

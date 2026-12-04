@@ -187,7 +187,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | `BASE_URL` | **Required in production**: the exact public address (`https://grimoire.example.com`). It is used for the OAuth issuer, the metadata and the token audience check; if it changes, players must reconnect the connector. |
 | `OAUTH_EXTRA_REDIRECT_URIS` | Optional. Extra return addresses allowed when clients register, comma-separated and compared exactly (for example another self-hosted MCP client over HTTPS). By default only `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` and the loopback addresses `http://localhost:<port>/…`, `http://127.0.0.1:<port>/…` (`[::1]` too) are accepted. |
 | `LOGIN_RATE_LIMIT` | Optional. **Failed** sign-in attempts per minute and per IP address (10 by default), for signing in to the app as well as on the connector's `/authorize` page; successful sign-ins are not counted (a whole table behind one router can sign in at once). |
-| `LOGIN_ACCOUNT_LIMIT` | Optional. Failed sign-ins allowed on one account within 15 minutes, from any address (30 by default); a successful sign-in resets it. |
+| `LOGIN_ACCOUNT_LIMIT` | Optional. Failed sign-ins on one account within 15 minutes, from any address (30 by default), beyond which unknown devices get one attempt every `LOGIN_ACCOUNT_SPACING` seconds (30); a device that already signed in to this account is not slowed down; a successful sign-in resets the count. |
 
 ### Network
 

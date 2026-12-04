@@ -1,5 +1,5 @@
 // Connexion, profil, invitations publiques
-import { loginLimit as sharedLoginLimit } from '../lib/login-limit.js';
+import { loginLimit as sharedLoginLimit, loginContext, rememberDevice } from '../lib/login-limit.js';
 import { createSession, destroySession, setSessionCookie, clearSessionCookie, COOKIE, userFromRequest } from '../lib/auth.js';
 import * as users from '../services/users.js';
 import * as campaigns from '../services/campaigns.js';
@@ -13,9 +13,10 @@ export default function (router, ctx) {
   const loginLimit = sharedLoginLimit(ctx, (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de tentatives. Réessaie dans une minute.', langOf(req)) } }));
 
   router.post('/auth/login', loginLimit, (req, res) => {
-    const u = users.checkLogin(ctx, req.body?.username, req.body?.password);
+    const u = users.checkLogin(ctx, req.body?.username, req.body?.password, loginContext(ctx, req));
     const token = createSession(ctx, u.id, req.get('user-agent'));
     setSessionCookie(ctx, res, token);
+    rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (M-1)
     res.json({ user: u });
   });
   router.post('/auth/logout', (req, res) => {
@@ -32,7 +33,7 @@ export default function (router, ctx) {
     const out = campaigns.acceptInvite(ctx, req.params.token, current ? { user: current } : {
       account: { username: req.body?.username, displayName: req.body?.displayName, password: req.body?.password, lang: req.body?.lang || 'fr' },
     });
-    if (!current) setSessionCookie(ctx, res, createSession(ctx, out.user.id, req.get('user-agent')));
+    if (!current) { setSessionCookie(ctx, res, createSession(ctx, out.user.id, req.get('user-agent'))); rememberDevice(ctx, req, res, out.user.id); }
     res.status(201).json({ user: users.getUser(ctx, out.user.id), campaignId: out.campaignId });
   });
 
@@ -43,6 +44,7 @@ export default function (router, ctx) {
     // ce navigateur passe sur le compte réinitialisé (l'ancienne session de l'appareil est fermée)
     destroySession(ctx, req.cookies?.[COOKIE]);
     setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
+    rememberDevice(ctx, req, res, u.id);
     res.json({ user: u });
   });
 

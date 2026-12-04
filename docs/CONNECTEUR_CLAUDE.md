@@ -189,7 +189,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | `BASE_URL` | **Obligatoire en production** : l'adresse publique exacte (`https://grimoire.example.fr`). Elle sert à l'émetteur OAuth, aux métadonnées et à la vérification de l'audience des jetons ; si elle change, les joueurs doivent reconnecter le connecteur. |
 | `OAUTH_EXTRA_REDIRECT_URIS` | Facultatif. Adresses de retour supplémentaires autorisées pour l'enregistrement des clients, séparées par des virgules, comparées exactement (ex. un autre client MCP auto-hébergé en HTTPS). Par défaut seules sont acceptées `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` et les boucles locales `http://localhost:<port>/…`, `http://127.0.0.1:<port>/…` (`[::1]` aussi). |
 | `LOGIN_RATE_LIMIT` | Facultatif. Tentatives de connexion **ratées** par minute et par adresse IP (10 par défaut), pour la connexion à l'appli comme pour la page `/authorize` du connecteur ; les connexions réussies ne comptent pas (une table entière derrière la même box se connecte d'un coup). |
-| `LOGIN_ACCOUNT_LIMIT` | Facultatif. Échecs permis sur un même compte en 15 minutes, toutes adresses confondues (30 par défaut) ; une connexion réussie remet le compteur à zéro. |
+| `LOGIN_ACCOUNT_LIMIT` | Facultatif. Échecs sur un même compte en 15 minutes, toutes adresses confondues (30 par défaut), au-delà desquels les appareils inconnus n'ont plus qu'un essai toutes les `LOGIN_ACCOUNT_SPACING` secondes (30) ; un appareil déjà connecté à ce compte n'est pas ralenti ; une connexion réussie remet le compteur à zéro. |
 
 ### Réseau
 

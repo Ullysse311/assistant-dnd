@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import { loginLimit as sharedLoginLimit } from '../lib/login-limit.js';
+import { loginLimit as sharedLoginLimit, loginContext, rememberDevice } from '../lib/login-limit.js';
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { userFromRequest, createSession, setSessionCookie, destroySession, clearSessionCookie, publicUser, COOKIE } from '../lib/auth.js';
 import { checkLogin } from '../services/users.js';
@@ -398,12 +398,13 @@ export function mountOAuth(app, ctx) {
     if (b.action === 'login') {
       if (!verifyCsrf(ctx, 'login', nonce, '', p, b.csrf)) return forbidden();
       let u;
-      try { u = checkLogin(ctx, b.username, b.password); } catch (e) {
+      try { u = checkLogin(ctx, b.username, b.password, loginContext(ctx, req)); } catch (e) {
         // trop d'échecs sur ce compte : même page que la limite par adresse
         if (e?.status === 429) return res.status(429).type('html').send(pages.errorPage({ lang: loginCommon.lang, kind: 'rate', params: p }));
         return res.status(401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error: 'bad_login', username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
       }
       setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
+      rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (audit 2.0, M-1)
       return res.redirect(303, authorizeUrl(p));
     }
 

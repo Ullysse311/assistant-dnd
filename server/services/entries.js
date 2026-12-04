@@ -280,11 +280,22 @@ function normalizeInput(ctx, actor, input, { creating, selfId = null }) {
   return out;
 }
 
+/**
+ * Une pièce de registre (collection_item) ne se range que dans un registre de son auteur, comme dans l'appli et le
+ * connecteur (audit 2.0, B-3) : personne n'ajoute de pièces au registre d'un autre.
+ */
+function guardRegisterParent(ctx, actor, type, parentId) {
+  if (type !== 'collection_item' || !parentId) return;
+  const pr = rowById(ctx, parentId);
+  if (pr && pr.type === 'collection' && pr.owner_id !== actor.userId) throw forbidden('Tu ne peux ajouter une entrée qu’à tes propres registres.');
+}
+
 /** Création. Visibilité par défaut : privée (ou la préférence de l'utilisateur, passée par l'appelant). */
 export function create(ctx, actor, input) {
   assertCanCreate(actor);
   const v = normalizeInput(ctx, actor, input, { creating: true });
   guardCreate(actor, v.type, v.data || {});
+  guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
   const t = now();
   const id = newId();
@@ -317,6 +328,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   assertWriteEntry(ctx, actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
   const v = normalizeInput(ctx, actor, input, { creating: false, selfId: id });
+  if (v.parent_id !== undefined && v.parent_id !== row.parent_id) guardRegisterParent(ctx, actor, v.type || row.type, v.parent_id);
   if (v.body) v.body = autoLink(ctx, actor, v.body, { selfId: id, groupOnly: (v.visibility || row.visibility) === 'group' });
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];

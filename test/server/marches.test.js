@@ -139,15 +139,15 @@ test('XP : retrait d’une attribution par le MJ (ligne retirée de la fiche, jo
   assert.equal((await P.gm.del(`${B}/xp-awards/${id}`)).status, 404, 'déjà retirée');
   const n = (await P.remy.get('/api/notifications')).body.items.find((x) => x.kind === 'xp_award' && x.payload.action === 'removed');
   assert.ok(n); assert.match(n.payload.title, /XP retirée par le MJ : −40 XP pour Mass Baf/);
-  // le joueur a déjà retiré la ligne lui-même : la fiche n'est pas touchée une deuxième fois
+  // audit de sécurité 2.0 (M-4) : le joueur ne retire plus lui-même une ligne d'XP du MJ ; le MJ la retire
   const r2 = (await P.gm.post(`${B}/xp-awards`, { awards: [{ characterId: mass, amount: 15 }] })).body;
   const sh2 = await sheetOf(P.remy, mass);
   const line = sh2.xpLog.at(-1);
-  await P.remy.post(`${B}/characters/${mass}/actions`, { action: 'xp', args: { remove: line.id } });
+  assert.equal((await P.remy.post(`${B}/characters/${mass}/actions`, { action: 'xp', args: { remove: line.id } })).status, 403);
   const xp0 = (await sheetOf(P.remy, mass)).xp;
   const d2 = await P.gm.del(`${B}/xp-awards/${r2.items[0].id}`);
-  assert.equal(d2.body.sheetChanged, false);
-  assert.equal((await sheetOf(P.remy, mass)).xp, xp0);
+  assert.equal(d2.body.sheetChanged, true);
+  assert.equal((await sheetOf(P.remy, mass)).xp, xp0 - 15);
 });
 
 test('progression aux jalons : pas d’attribution d’XP ; annonce de montée de niveau sans écrire dans la fiche', async () => {

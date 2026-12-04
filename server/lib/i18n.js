@@ -92,6 +92,11 @@ const EXACT = {
   'Attribution introuvable.': 'Award not found.', 'Expédition introuvable.': 'Expedition not found.', 'Cette expédition est annulée.': 'This expedition was cancelled.',
   'Chroniqueur introuvable.': 'Chronicler not found.', 'Seul le chroniqueur relie le rapport.': 'Only the chronicler can link the report.', 'Rapport introuvable.': 'Report not found.',
   'Publie d’abord le rapport au groupe.': 'Share the report with the group first.',
+  // audit de sécurité 2.0 (chantier S)
+  'Cette XP a été accordée par le MJ : seul le MJ peut la retirer.': 'This XP was awarded by the GM: only the GM can remove it.',
+  'Tu ne peux ajouter une entrée qu’à tes propres registres.': 'You can only add entries to your own registers.',
+  'Sauvegarde trop volumineuse pour un import.': 'This backup is too large to import.',
+  'Trop d’imports en peu de temps : réessaie plus tard.': 'Too many imports in a short time: try again later.',
   'Expression de dés invalide.': 'Invalid dice expression.', 'Guide introuvable.': 'Guide not found.', 'Seul le MJ peut trancher.': 'Only the GM can decide this.', 'Tu ne peux inscrire que toi-même.': 'You can only sign yourself up.', 'Tu ne peux modifier que ta propre réponse.': 'You can only change your own answer.', 'Seul l’un des deux joueurs concernés solde une dette.': 'Only one of the two players involved can settle a debt.', 'Un invité utilise seulement sa propre clé.': 'Guests can only use their own key.', 'Tu as beaucoup sollicité l’IA : réessaie dans un moment.': 'You have been using the AI a lot: try again later.', 'Service de notifications non reconnu.': 'Unrecognized push service.', 'Masqué par le MJ.': 'Hidden by the GM.', 'Aucune campagne.': 'No campaign.',
 };
 const PATTERNS = [
@@ -104,6 +109,7 @@ const PATTERNS = [
   [/^Champ « (.+) » : objet attendu\.$/, (m) => `The ${f(m[1])} must be an object.`],
   [/^Champ « (.+) » trop volumineux\.$/, (m) => `The ${f(m[1])} is too large.`],
   [/^Action inconnue : (.+)\.$/, (m) => `Unknown action: ${m[1]}.`],
+  [/^Valeur interdite : « (.+) »\.$/, (m) => `Forbidden value: "${m[1]}".`],
   [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
   [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],
 ];

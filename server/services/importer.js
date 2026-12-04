@@ -7,7 +7,7 @@
 // La fiche elle-même est convertie par le moteur de règles (migrateTobin, chantier B1).
 import fs from 'node:fs';
 import path from 'node:path';
-import { bad } from '../lib/errors.js';
+import { bad, AppError } from '../lib/errors.js';
 import * as entries from './entries.js';
 import * as characters from './characters.js';
 import * as assets from './assets.js';
@@ -93,9 +93,69 @@ function bakeryVisits(n) { return [...(Array.isArray(painDoc(n.singletons).avis)
 function breadGifts(n) { return [...(Array.isArray(painDoc(n.singletons).dons) ? painDoc(n.singletons).dons : []), ...(n.colls.dons || [])].filter(isObj); }
 const DATA_IMG = /^data:(image\/(?:png|jpeg|webp|gif|avif));base64,([A-Za-z0-9+/=\s]+)$/;
 
+// ------------------------------------------------------------ limites (audit de sécurité 2.0, M-2)
+// Une sauvegarde réelle (Tobin HQ, Mass Baf' HQ) compte quelques centaines d'éléments : ces plafonds laissent une large
+// marge tout en empêchant un fichier fabriqué de figer le serveur (tout l'import se fait dans une transaction).
+export const IMPORT_LIMITS = Object.freeze({
+  depth: 24, nodes: 200000, total: 6000,
+  journal: 2000, groupe: 300, bestiaire: 500, sessions: 500, sessionNotes: 5000, registre: 2000, boulangeries: 2000, dons: 2000,
+  historique: 5000, images: 60, liensPerItem: 100, liens: 10000,
+});
+const tooBig = (what, max, n) => new AppError(413, 'import_too_large', 'Sauvegarde trop volumineuse pour un import.', { what, max, n });
+/** Profondeur et nombre de nœuds du JSON reçu (parcours itératif, borné). */
+function checkShape(b) {
+  const L = IMPORT_LIMITS;
+  const stack = [[b, 1]];
+  let nodes = 0;
+  while (stack.length) {
+    const [x, d] = stack.pop();
+    if (++nodes > L.nodes) throw tooBig('nodes', L.nodes, nodes);
+    if (d > L.depth) throw tooBig('depth', L.depth, d);
+    if (x && typeof x === 'object') for (const v of Object.values(x)) if (v && typeof v === 'object') stack.push([v, d + 1]); else nodes++;
+  }
+}
+/** Nombre d'éléments qu'un import créerait, refusé AVANT toute écriture s'il dépasse un plafond. */
+function checkCounts(n) {
+  const L = IMPORT_LIMITS;
+  const c = n.colls;
+  const len = (k) => (c[k] || []).length;
+  const visits = bakeryVisits(n).length, gifts = breadGifts(n).length;
+  const notes = (c.sessions || []).reduce((t, x) => t + (Array.isArray(x.notes) ? x.notes.length : 0), 0);
+  const hist = (c.historique || []).reduce((t, h) => t + (Array.isArray(h.entries) ? h.entries.length : 0), 0);
+  const imgs = (c.bestiaire || []).filter((b) => typeof b.img === 'string' && DATA_IMG.test(b.img)).length;
+  let liens = 0;
+  for (const j of c.journal || []) {
+    const k = Array.isArray(j.liens) ? j.liens.length : 0;
+    if (k > L.liensPerItem) throw tooBig('liensPerItem', L.liensPerItem, k);
+    liens += k;
+  }
+  const checks = [['journal', len('journal')], ['groupe', len('groupe')], ['bestiaire', len('bestiaire')], ['sessions', len('sessions')], ['sessionNotes', notes],
+    ['registre', len('registre')], ['boulangeries', visits], ['dons', gifts], ['historique', hist], ['images', imgs], ['liens', liens]];
+  for (const [k, v] of checks) if (v > L[k]) throw tooBig(k, L[k], v);
+  const total = len('journal') + len('groupe') + len('bestiaire') + len('sessions') + notes + len('registre') + visits + gifts + 4;
+  if (total > L.total) throw tooBig('total', L.total, total);
+}
+/** Fréquence par utilisateur (mémoire) : 10 imports et 60 aperçus par heure. */
+const RATE = { import: 10, preview: 60 };
+export function rateCheck(ctx, userId, kind = 'import') {
+  if (!ctx.importRate) ctx.importRate = new Map();
+  const t = Date.now();
+  const k = `${kind}|${userId}`;
+  const list = (ctx.importRate.get(k) || []).filter((x) => t - x < 3600_000);
+  if (list.length >= (RATE[kind] || 10)) {
+    const retryAfter = Math.ceil((3600_000 - (t - list[0])) / 1000);
+    throw new AppError(429, 'rate_limited', 'Trop d’imports en peu de temps : réessaie plus tard.', { retryAfter });
+  }
+  list.push(t);
+  ctx.importRate.set(k, list);
+  if (ctx.importRate.size > 5000) for (const [kk, v] of ctx.importRate) if (!v.some((x) => t - x < 3600_000)) ctx.importRate.delete(kk);
+}
+
 /** Aperçu sans rien écrire. */
 export function preview(backup, ctx = null) {
+  checkShape(backup);
   const n = normalizeBackup(backup);
+  checkCounts(n);
   const { singletons, colls } = n;
   const count = (c, t) => (colls[c] || []).filter((x) => !t || x.type === t).length;
   const name = singletons.fiche?.nom || null;
@@ -130,7 +190,23 @@ const L = {
 const fill = (s, app) => s.replace('{app}', app);
 
 export async function importBackup(ctx, actor, backup, { character = true } = {}) {
+  // limites vérifiées AVANT toute écriture, puis tout l'import dans UNE transaction (audit 2.0, M-2) : un fichier
+  // refusé ou une erreur en cours de route ne laisse rien à moitié importé
+  checkShape(backup);
   const n = normalizeBackup(backup);
+  checkCounts(n);
+  const R = character && n.singletons.fiche ? await loadRules().catch(() => null) : null;
+  const files = [];
+  try {
+    return ctx.db.transaction(() => importSync(ctx, actor, n, { character, R, files }))();
+  } catch (e) {
+    for (const id of files) { try { fs.unlinkSync(path.join(ctx.config.uploadsDir, id)); } catch { /* déjà absent */ } }
+    throw e;
+  }
+}
+
+/** Écritures de l'import (synchrones, dans la transaction d'importBackup). */
+function importSync(ctx, actor, n, { character, R, files }) {
   const { singletons, colls, label, ns, prefix } = n;
   const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
   const T = L[lang];
@@ -150,7 +226,6 @@ export async function importBackup(ctx, actor, backup, { character = true } = {}
 
   // Personnage (conversion de la fiche par le moteur de règles)
   if (character && singletons.fiche) {
-    const R = await loadRules().catch(() => null);
     const etat = singletons.etat || {};
     const sheet = R?.migrateTobin ? R.migrateTobin(etat, singletons.fiche || {}, singletons.inventaire || {}, { app: label, prefix, pain: isObj(etat.pain) ? etat.pain : null }) : fallbackSheet(singletons);
     const name = sheet.name || singletons.fiche.nom || (lang === 'en' ? 'Imported character' : 'Personnage importé');
@@ -162,7 +237,7 @@ export async function importBackup(ctx, actor, backup, { character = true } = {}
     else {
       sheet.importedFrom = label;
       sheet.importKey = ns;
-      const c = await characters.create(ctx, actor, { name, sheet, shareGroup: 'status', shareGm: 'full', theme });
+      const c = characters.createSync(ctx, actor, { name, sheet, shareGroup: 'status', shareGm: 'full', theme });
       out.character = { id: c.id, name: c.name, theme };
     }
   }
@@ -206,7 +281,7 @@ export async function importBackup(ctx, actor, backup, { character = true } = {}
       if (m) {
         try {
           const a = assets.save(ctx, actor, { buffer: Buffer.from(m[2].replace(/\s+/g, ''), 'base64'), name: `${String(b.nom || 'portrait').slice(0, 60)}`, visibility: 'private' });
-          data.portrait = a.id; out.images++;
+          files.push(a.id); data.portrait = a.id; out.images++;
         } catch { data.imageMissing = true; }
       } else data.imageMissing = true; // image restée dans l'appli d'origine (/_blob/…) : à récupérer depuis la source
     }
@@ -256,7 +331,7 @@ export async function importBackup(ctx, actor, backup, { character = true } = {}
   }
   // Historique → une note privée
   const hist = (colls.historique || []).flatMap((h) => (Array.isArray(h.entries) ? h.entries : []));
-  if (hist.length) mk('historique', { type: 'note', title: fill(T.history, label), body: hist.map((h) => `- ${String(h.t).replace('T', ' ')} · ${h.q}${h.d ? ` — ${h.d}` : ''}`).join('\n'), data: { tags: ['historique'] } });
+  if (hist.length) mk('historique', { type: 'note', title: fill(T.history, label), body: hist.map((h) => `- ${String(h.t).replace('T', ' ')} · ${h.q}${h.d ? ` — ${h.d}` : ''}`).join('\n').slice(0, 190000), data: { tags: ['historique'] } });
   return out;
 }
 /** Nom historique (1.x). */

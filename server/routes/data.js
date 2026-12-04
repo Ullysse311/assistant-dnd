@@ -9,6 +9,7 @@ import * as importer from '../services/importer.js';
 import * as slack from '../services/slack.js';
 import * as sessions from '../services/sessions.js';
 import { oneOf } from '../lib/validate.js';
+import { forbidden } from '../lib/errors.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -63,7 +64,12 @@ export default function (router, ctx) {
   // ---- import d'une sauvegarde « … HQ » (Tobin HQ, Mass Baf' HQ…) ; corps JSON jusqu'à 2 Mo, voir app.js.
   // /import/hq (2.0) et /import/tobinhq (1.x) sont la même route.
   for (const name of ['hq', 'tobinhq']) {
-    router.post(`/campaigns/:cid/import/${name}/preview`, user, actor, (req, res) => res.json(importer.preview(req.body?.backup ?? req.body, ctx)));
-    router.post(`/campaigns/:cid/import/${name}`, user, actor, async (req, res) => res.json(await importer.importBackup(ctx, req.actor, req.body?.backup ?? req.body, { character: req.body?.character !== false })));
+    // fréquence limitée par utilisateur (audit 2.0, M-2) ; taille, profondeur et nombre d'éléments vérifiés par le service
+    router.post(`/campaigns/:cid/import/${name}/preview`, user, actor, (req, res) => { importer.rateCheck(ctx, req.user.id, 'preview'); res.json(importer.preview(req.body?.backup ?? req.body, ctx)); });
+    router.post(`/campaigns/:cid/import/${name}`, user, actor, async (req, res) => {
+      if (req.actor.role === 'guest') throw forbidden('Un invité ne peut rien créer.');
+      importer.rateCheck(ctx, req.user.id, 'import');
+      res.json(await importer.importBackup(ctx, req.actor, req.body?.backup ?? req.body, { character: req.body?.character !== false }));
+    });
   }
 }

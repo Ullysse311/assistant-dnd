@@ -19,6 +19,7 @@ import { parseJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
 import { loadRules, saveSheetAs } from './characters.js';
 import { notifyUser } from './notifications.js';
+import { isGmXp } from './gmmarks.js';
 
 export const PROGRESSIONS = ['xp', 'milestones'];
 const MAX_AWARD = 100000;
@@ -153,6 +154,24 @@ export function journal(ctx, actor, { limit = 50, characterId } = {}) {
   return ctx.db.prepare(`SELECT a.id, a.batch_id AS batchId, a.character_id AS characterId, COALESCE(c.name, a.character_name) AS characterName, a.owner_id AS ownerId,
       a.actor_id AS actorId, a.actor_name AS actorName, a.amount, a.reason, a.session_id AS sessionId, a.expedition_id AS expeditionId, a.created_at AS createdAt,
       a.removed_at AS removedAt FROM xp_awards a LEFT JOIN characters c ON c.id = a.character_id WHERE ${where.join(' AND ')} ORDER BY a.created_at DESC, a.id LIMIT ?`).all(...p, n);
+}
+
+/**
+ * XP inscrite par les JOUEURS eux-mêmes (action « xp » : ajout, total fixé), visible du MJ dans son journal (audit 2.0,
+ * M-4 / QA MJ-02) : les lignes non signées « MJ » des fiches que leur joueur lui montre en entier, les plus récentes
+ * d'abord. Les lignes du MJ restent dans le journal des attributions.
+ */
+export function playerChanges(ctx, actor, { limit = 30 } = {}) {
+  gmOnly(actor);
+  const out = [];
+  for (const r of ctx.db.prepare("SELECT id, name, owner_id, share_gm, sheet FROM characters WHERE campaign_id = ? AND status = 'active'").all(actor.campaignId)) {
+    if (r.owner_id === actor.userId || r.share_gm !== 'full') continue;
+    const log = parseJson(r.sheet)?.xpLog;
+    for (const e of Array.isArray(log) ? log : []) {
+      if (e && !isGmXp(e) && Number(e.amount)) out.push({ characterId: r.id, characterName: r.name, amount: Math.trunc(Number(e.amount)), reason: String(e.reason || '').slice(0, 200), at: e.at || null });
+    }
+  }
+  return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, Math.max(1, Math.min(200, Number(limit) || 30)));
 }
 
 /**

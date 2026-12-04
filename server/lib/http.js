@@ -39,6 +39,7 @@ export function errorHandler(ctx) {
   return (err, req, res, _next) => {
     const L = langOf(req);
     if (err instanceof AppError) {
+      if (err.status === 429 && err.extra?.retryAfter) res.set('Retry-After', String(err.extra.retryAfter));
       return res.status(err.status).json({ error: { code: err.code, message: tr(err.message, L), ...(err.extra || {}) } });
     }
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'too_large', message: tr('Requête trop volumineuse.', L) } });

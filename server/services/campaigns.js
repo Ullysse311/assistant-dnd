@@ -108,16 +108,30 @@ export function revokeInvite(ctx, actor, ref) {
   if (!r.changes) throw notFound('Invitation introuvable ou déjà utilisée.');
   return { ok: true };
 }
+/**
+ * Une invitation vaut-elle encore au regard de son émetteur ? (audit 2.0, M-3) Émise par la ligne de commande ou au
+ * démarrage (created_by NULL) : oui. Sinon l'émetteur doit exister et ne pas être bloqué ; une invitation
+ * « administrateur » ou sans campagne exige qu'il soit encore administrateur ; une invitation à une campagne, qu'il
+ * en soit encore MJ (ou administrateur).
+ */
+export function inviteIssuerOk(ctx, i) {
+  if (!i.created_by) return true;
+  const u = ctx.db.prepare('SELECT is_admin, disabled FROM users WHERE id = ?').get(i.created_by);
+  if (!u || u.disabled) return false;
+  if (i.make_admin || !i.campaign_id) return !!u.is_admin;
+  if (u.is_admin) return true;
+  return ctx.db.prepare("SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?").get(i.campaign_id, i.created_by)?.role === 'gm';
+}
 /** Infos publiques d'une invitation (avant inscription) : compte seul (sans campagne) et administrateur distingués. */
 export function peekInvite(ctx, token) {
   const i = ctx.db.prepare('SELECT i.*, c.name AS campaign_name FROM invites i LEFT JOIN campaigns c ON c.id = i.campaign_id WHERE i.token_hash = ?').get(sha256(token));
-  if (!i || i.used_at || i.expires_at < now()) throw notFound('Invitation invalide ou expirée.');
+  if (!i || i.used_at || i.expires_at < now() || !inviteIssuerOk(ctx, i)) throw notFound('Invitation invalide ou expirée.');
   return { campaignName: i.campaign_name, role: i.role, accountOnly: !i.campaign_id, admin: !!i.make_admin };
 }
 /** Utilise l'invitation : crée le compte (ou rattache l'utilisateur connecté) et l'ajoute à la campagne. */
 export function acceptInvite(ctx, token, { user = null, account = null }) {
   const i = ctx.db.prepare('SELECT * FROM invites WHERE token_hash = ?').get(sha256(token));
-  if (!i || i.used_at || i.expires_at < now()) throw notFound('Invitation invalide ou expirée.');
+  if (!i || i.used_at || i.expires_at < now() || !inviteIssuerOk(ctx, i)) throw notFound('Invitation invalide ou expirée.');
   let u = user;
   const tx = ctx.db.transaction(() => {
     if (!u) u = createUser(ctx, { ...account, isAdmin: !!i.make_admin });

@@ -17,7 +17,8 @@ import { createInvite } from '../server/services/campaigns.js';
 import { hashPassword } from '../server/lib/crypto.js';
 import { now } from '../server/lib/ids.js';
 import { healthReport, healthText, lastBackup, dirSize, human } from '../server/services/health.js';
-import { createResetLink, revokeEverywhere } from '../server/services/admin.js';
+import { createResetLink, revokeEverywhere, revokeIssued } from '../server/services/admin.js';
+import { revokeByCreator } from '../server/services/display.js';
 import { logAdmin, listAdmin } from '../server/lib/audit.js';
 
 const USAGE = `Administration du Grimoire de la Guilde
@@ -149,6 +150,10 @@ const who = (u) => ({ targetName: u.display_name, targetUsername: u.username });
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
 const day = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—');
 
+/** Retire les caractères de contrôle (séquences d'échappement ANSI, OSC…) d'un texte destiné au terminal (audit 2.0, B-2). */
+// eslint-disable-next-line no-control-regex
+export const safeText = (t) => String(t ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '\uFFFD');
+
 function table(rows, cols) {
   const w = cols.map((c) => Math.max(c.title.length, ...rows.map((r) => String(r[c.key] ?? '').length)));
   const line = (cells) => cells.map((s, i) => String(s ?? '').padEnd(w[i])).join('  ').trimEnd();
@@ -244,7 +249,8 @@ function cmdDisable(ctx, args, o) {
     if (others === 0) throw new CliError(`« ${u.username} » est le dernier administrateur actif : le désactiver bloquerait l’administration. Ajoute --force si c’est vraiment voulu.`);
   }
   ctx.db.prepare('UPDATE users SET disabled = 1 WHERE id = ?').run(u.id);
-  const r = revokeAll(ctx, u.id);
+  // ses liens de réinitialisation, invitations et écrans de table émis ne valent plus rien (audit 2.0, M-3 et B-1)
+  const r = { ...revokeAll(ctx, u.id), ...revokeIssued(ctx, u.id), ...revokeByCreator(ctx, u.id) };
   logAdmin(ctx, null, 'user_disabled', { targetUserId: u.id, detail: { ...who(u), ...r } });
   return { json: { ok: true, username: u.username, ...r }, text: `Compte « ${u.username} » désactivé. Sessions fermées : ${r.sessions}, jetons Claude révoqués : ${r.oauthTokens}.` };
 }
@@ -404,7 +410,8 @@ export async function main(argv = process.argv.slice(2)) {
   const ctx = { config, db, hub: null, version: pkg.version, log: { warn: () => {}, info: () => {}, error: () => {} } };
   try {
     const out = await fn(ctx, args, o);
-    process.stdout.write((o.json ? JSON.stringify(out.json) : out.text) + '\n');
+    // texte venu de la base (noms de campagne, notes…) : aucun caractère de contrôle ne part vers le terminal (B-2)
+    process.stdout.write((o.json ? JSON.stringify(out.json) : safeText(out.text)) + '\n');
     return out.exitCode || 0;
   } finally {
     db.close();

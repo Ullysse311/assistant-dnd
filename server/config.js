@@ -55,8 +55,10 @@ export function loadConfig(env = process.env) {
     extraRedirectUris: String(env.OAUTH_EXTRA_REDIRECT_URIS || '').split(',').map((x) => x.trim()).filter(Boolean),
     // ÉCHECS de connexion par minute et par adresse IP : connexion à l'appli ET page /authorize du connecteur Claude
     loginRateLimit: Number(env.LOGIN_RATE_LIMIT) > 0 ? Math.floor(Number(env.LOGIN_RATE_LIMIT)) : 10,
-    // échecs de connexion permis sur un même compte en 15 minutes, toutes adresses confondues
+    // échecs de connexion sur un même compte en 15 minutes (toutes adresses) avant le ralentissement des appareils inconnus
     loginAccountLimit: Number(env.LOGIN_ACCOUNT_LIMIT) > 0 ? Math.floor(Number(env.LOGIN_ACCOUNT_LIMIT)) : 30,
+    // au-delà : un essai toutes les N secondes pour les appareils INCONNUS du compte (un appareil connu n'est pas ralenti)
+    loginAccountSpacing: env.LOGIN_ACCOUNT_SPACING !== undefined && env.LOGIN_ACCOUNT_SPACING !== '' && Number(env.LOGIN_ACCOUNT_SPACING) >= 0 ? Number(env.LOGIN_ACCOUNT_SPACING) : 30,
     serveSourceMaps: env.SOURCE_MAPS === '1',
     root: ROOT,
     webDir: path.join(ROOT, 'web'),

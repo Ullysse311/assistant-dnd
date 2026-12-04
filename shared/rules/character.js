@@ -625,7 +625,8 @@ export function findItem(inventory, query, must = true, lang = 'fr') {
 }
 /** Identifiant de ressource de la fiche par id, nom FR/EN ou alias. */
 function resourceId(s, q, ctx) {
-  if (q && s.resources[q]) return q;
+  // propriété PROPRE seulement (audit 2.0, H-1) : « __proto__ », « constructor »… ne désignent jamais une ressource
+  if (q && q !== '__proto__' && Object.hasOwn(s.resources, q) && s.resources[q]) return q;
   const n = norm(q).replace(/-/g, ' ');
   const own = Object.entries(s.resources).find(([id, r]) => [id.replace(/-/g, ' '), norm(r.name), norm(r.nameEn)].includes(n));
   if (own) return own[0];
