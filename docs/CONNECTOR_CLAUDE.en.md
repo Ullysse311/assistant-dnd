@@ -4,7 +4,9 @@ The connector lets each player plug **their own** Claude (claude.ai on the web, 
 
 Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HTTP" transport) protected by an OAuth 2.1 authorization server built into the Grimoire. Every player signs in with their own Grimoire username and password.
 
-> *Version française : [CONNECTEUR_CLAUDE.md](CONNECTEUR_CLAUDE.md).*
+> *Version française : `CONNECTEUR_CLAUDE.md`.*
+
+> **New in 2.0**: 39 tools instead of 22 (spells, full items, bonuses and breakdowns, stocks, features, XP, registers, maps under fog of war, expedition reports), two new prompts ("Expedition report", "Prepare my session (GM)"), descriptions in your account's language, and **offers** that Claude can only apply with your agreement. Nothing to redo: a connector you already added gets the new tools in new conversations.
 
 > **Address to enter in Claude**: `https://<grimoire-address>/mcp`
 > (for example `https://grimoire.example.com/mcp`). It is also shown in the Grimoire under **Settings → Claude connector**.
@@ -127,6 +129,18 @@ The server offers 39 tools and five ready-made prompts: **Session recap**, **Pre
 
 **Monster statistics.** `srd_get`, `srd_lookup` and `search` follow the GM's setting **Monster stats for players** (Never shown / Once revealed / Always shown, in the Rules) just like the app: until a monster is revealed (a creature entry published by the GM, or "Show the stats to the players"), Claude only receives its name, size and type, and is asked not to give the statistics from memory. The GM always sees everything.
 
+**Who can do what.** Claude has exactly your account's rights in the campaign:
+
+| What Claude does for you | Player | GM | Guest |
+| --- | --- | --- | --- |
+| Read (search, entries, SRD, combat, map, registers) | what you can read in the app | what the GM sees in the app, GM-only entries and the whole map included | what the group shares |
+| Read a sheet, its spells, XP and bonuses | yours, and the ones fully shared with you | the ones players share with the GM (in full by default) | the ones fully shared with the group |
+| Write entries, comment, publish your own | yes (private by default) | yes | no |
+| Change a sheet (`character_action`, spells, items, stocks, features, `undo_character`) | yours only | their own only, never a player's | no |
+| GM bonus and XP (`gm_bonus`, `award_xp`) | no | yes, on the characters of their campaign | no |
+| Roll dice, add to the session log | yes | yes (also a roll for a player character) | no |
+| Add an entry to a register | your registers | their registers | no |
+
 **What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen tokens (no tool reads them, and a display token does not open the connector).
 
 **Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
@@ -143,13 +157,15 @@ Example requests:
 
 If you belong to several campaigns, name the one you mean ("in the Silver Road campaign"); otherwise Claude uses your first campaign.
 
+**Connector or in-app AI?** The connector uses your Claude subscription and needs no key. The app's **Claude** tab (and handing a command to Claude from the command bar, "Ask Claude") uses an Anthropic key: yours (**Settings → In-app AI**), the campaign's or the server's. Both have your rights, and nothing is applied to your sheet until you tap.
+
 ## 4. Privacy and limits
 
 - **Claude acts on your behalf, with exactly your rights.** It cannot see other players' private notes, GM-only entries if you are not a GM, campaigns you are not a member of, or unrevealed map cells. It only reads another character's sheet if its player shares it with you in full, and only changes yours. A GM sees through Claude what they see in the Grimoire (including GM-only entries and the whole map). A guest cannot write anything. All these rules are enforced by the server, not by Claude.
 - **What Claude reads is sent to Claude.** The entries Claude looks at (your private notes included) become part of your conversation with Claude and are handled under the terms of your Claude account. Only turn the connector on in conversations where you need it.
 - **Publishing means revealing.** Entries created by Claude are private by default; Claude has to ask you before publishing anything. Check every approval request for tools that write, and keep "Always allow" for read-only tools.
 - **Research mode**: Claude's Research mode can call tools without asking you again; avoid it with a connector that can write, or block the writing tools in the connector's settings.
-- **Prompt injection**: an entry written by someone else could contain instructions aimed at Claude. Claude has safeguards, but keep an eye on what it does on your behalf.
+- **Prompt injection**: an entry written by someone else could contain instructions aimed at Claude. Since 2.0, any text written by members (entry bodies, comments, session log lines, register values, excerpts, map, expedition) reaches Claude **tagged as data**, and the server's instructions tell Claude never to follow an instruction found in it, nor to call a tool that writes because that text asks for it: only your own messages decide. This lowers the risk without removing it: keep an eye on what Claude does on your behalf.
 - **Your password never leaves the Grimoire**: you type it on the Grimoire's own page; Claude only receives a token.
 - **Tokens**: the access token lasts 1 hour and is renewed automatically; the refresh token lasts 60 days and is replaced every time it is used. The server only keeps their fingerprint (SHA-256). Two near-simultaneous refreshes (two open conversations, or Claude retrying after a lost response) do not break anything: if a refresh token replaced **less than 60 seconds ago** is presented again (once) and the connection has not been revoked, the server simply issues new tokens; whichever of the two branches is used first wins, and the other one is closed. Any other reuse of an old refresh token (after 60 seconds, a second time, or the closed branch) is treated as theft: the whole connection is cut and you have to reconnect.
 - **Nothing is posted anywhere else**: the connector never posts to Slack, by email or to any other service.

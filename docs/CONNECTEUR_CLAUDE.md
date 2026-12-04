@@ -4,7 +4,9 @@ Le connecteur permet à chaque joueur de brancher **son** Claude (claude.ai sur 
 
 Techniquement, c'est un serveur MCP distant (Model Context Protocol, transport « Streamable HTTP ») protégé par un serveur d'autorisation OAuth 2.1 intégré au Grimoire. Chaque joueur se connecte avec son propre identifiant et son propre mot de passe du Grimoire.
 
-> *English version: [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUDE.en.md).*
+> *English version: `CONNECTOR_CLAUDE.en.md`.*
+
+> **Nouveau en 2.0** : 39 outils au lieu de 22 (sorts, objets complets, bonus et détail des calculs, réserves, aptitudes, XP, registres, cartes sous brouillard, rapport d'expédition), deux nouveaux modèles (« Rapport d'expédition », « Prépare ma séance (MJ) »), des descriptions dans la langue de ton compte, et des **propositions** que Claude ne peut appliquer qu'avec ton accord. Rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
 
 > **Adresse à saisir dans Claude** : `https://<adresse-du-grimoire>/mcp`
 > (par exemple `https://grimoire.example.fr/mcp`). Elle est aussi affichée dans le Grimoire, page **Réglages → Connecteur Claude**.
@@ -129,6 +131,18 @@ Le serveur propose 39 outils et cinq modèles de demande (« prompts ») : **Ré
 
 **Statistiques des monstres.** `srd_get`, `srd_lookup` et `search` suivent le réglage du MJ **Statistiques des monstres pour les joueurs** (Jamais visibles / Après révélation / Toujours visibles, dans les Règles) comme l'appli : tant qu'un monstre n'est pas révélé (fiche de créature publiée par le MJ, ou « Montrer les statistiques aux joueurs »), Claude ne reçoit que son nom, sa taille et son type, et il lui est demandé de ne pas les donner de mémoire. Le MJ voit toujours tout.
 
+**Qui peut faire quoi.** Claude a exactement les droits de ton compte dans la campagne :
+
+| Ce que Claude fait pour toi | Joueur | MJ | Invité |
+| --- | --- | --- | --- |
+| Lire (recherche, entrées, SRD, combat, carte, registres) | ce que tu lis dans l'appli | ce que le MJ voit dans l'appli, entrées « MJ » et carte entière comprises | ce que le groupe publie |
+| Lire une fiche, ses sorts, son XP, ses bonus | la tienne, et celles qu'on te partage en entier | celles que les joueurs partagent avec le MJ (en entier par défaut) | celles qu'on partage en entier avec le groupe |
+| Écrire des entrées, commenter, publier les tiennes | oui (privé par défaut) | oui | non |
+| Modifier une fiche (`character_action`, sorts, objets, réserves, aptitudes, `undo_character`) | la tienne seulement | la sienne seulement, jamais celle d'un joueur | non |
+| Bonus du MJ et XP (`gm_bonus`, `award_xp`) | non | oui, sur les personnages de sa campagne | non |
+| Lancer des dés, ajouter au fil de la séance | oui | oui (aussi un jet pour un personnage joueur) | non |
+| Ajouter une entrée à un registre | tes registres | ses registres | non |
+
 **Ce que Claude ne fait jamais** : modifier la fiche d'un autre joueur (les seules écritures du MJ sur une fiche de joueur sont `gm_bonus` et `award_xp`), écrire dans le registre d'un autre, voir une case de carte non révélée, les notes ou étiquettes secrètes du MJ, ou toucher aux jetons de l'écran de table (aucun outil ne les lit, et un jeton d'affichage n'ouvre pas le connecteur).
 
 **Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les termes de jeu suivent aussi cette langue et, en français, ton choix **Réglages → Apparence → Termes de jeu**. Depuis la 2.0, les **descriptions** des outils et des modèles (le texte que Claude lit pour choisir un outil, visible aussi dans le détail du connecteur) suivent elles aussi la langue du compte. L'outil `srd_get` accepte les types de fiches en français (`sort`, `monstre`…) comme en anglais (`spell`, `monster`…). Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
@@ -145,13 +159,15 @@ Exemples de demandes :
 
 Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages de Toulouse ») ; sinon Claude utilise ta première campagne.
 
+**Connecteur ou IA dans l'appli ?** Le connecteur utilise ton abonnement Claude et n'a besoin d'aucune clé. L'onglet **Claude** de l'appli (et la commande confiée à Claude depuis la barre de commande, « Demander à Claude ») utilise une clé Anthropic : la tienne (**Réglages → IA dans l'appli**), celle de la campagne ou celle du serveur. Les deux ont tes droits, et rien n'est appliqué à ta fiche sans ton geste.
+
 ## 4. Confidentialité et limites
 
 - **Claude agit en ton nom, avec exactement tes droits.** Il ne voit pas les notes privées des autres joueurs, ni les entrées réservées au MJ si tu n'es pas MJ, ni les campagnes dont tu n'es pas membre, ni les cases non révélées d'une carte. Il ne lit la fiche d'un autre personnage que si son joueur te la partage en entier, et ne modifie que la tienne. Un MJ voit via Claude ce qu'il voit dans le Grimoire (dont les entrées « MJ » et toute la carte). Un invité ne peut rien écrire. Toutes ces règles sont appliquées par le serveur, pas par Claude.
 - **Ce que Claude lit est envoyé à Claude.** Les entrées que Claude consulte (y compris tes notes privées) entrent dans ta conversation avec Claude et sont traitées selon les conditions de ton compte Claude. N'active le connecteur que dans les conversations où tu en as besoin.
 - **Publier, c'est révéler.** Les entrées créées par Claude sont privées par défaut ; Claude doit te demander avant de publier quoi que ce soit. Vérifie chaque demande d'approbation d'outil qui écrit, et réserve « Always allow » aux outils de lecture.
 - **Recherche approfondie** : le mode Research de Claude peut appeler les outils sans te redemander ; évite-le avec un connecteur capable d'écrire, ou bloque les outils d'écriture dans les réglages du connecteur.
-- **Injection de consignes** : une entrée écrite par quelqu'un d'autre pourrait contenir des instructions destinées à Claude. Claude a des protections, mais surveille ce qu'il fait en ton nom.
+- **Injection de consignes** : une entrée écrite par quelqu'un d'autre pourrait contenir des instructions destinées à Claude. Depuis la 2.0, tout texte écrit par les membres (corps des entrées, commentaires, lignes du fil, valeurs des registres, extraits, carte, expédition) arrive à Claude **balisé comme une donnée**, et les consignes du serveur lui disent de ne jamais suivre une instruction qui s'y trouve ni d'appeler un outil qui écrit parce que ce texte le demande : seuls tes messages décident. Cela réduit le risque sans le supprimer : surveille ce que Claude fait en ton nom.
 - **Ton mot de passe ne quitte jamais le Grimoire** : tu le saisis sur la page du Grimoire, Claude ne reçoit qu'un jeton.
 - **Jetons** : jeton d'accès valable 1 heure, renouvelé automatiquement ; jeton de renouvellement valable 60 jours, remplacé à chaque usage. Le serveur ne garde que leur empreinte (sha256). Deux renouvellements presque simultanés (deux conversations ouvertes, ou un nouvel essai de Claude après une réponse perdue) ne coupent rien : si un jeton de renouvellement remplacé **depuis moins de 60 secondes** est présenté à nouveau (une seule fois) et que la connexion n'a pas été révoquée, le serveur émet simplement de nouveaux jetons ; la première des deux branches qui sert ensuite l'emporte, l'autre est fermée. Toute autre réutilisation d'un ancien jeton (au-delà de 60 secondes, une deuxième fois, ou la branche fermée) est traitée comme un vol : toute la connexion est coupée et il faut se reconnecter.
 - **Rien ne part ailleurs** : le connecteur ne poste rien sur Slack, par e-mail ni sur un autre service.

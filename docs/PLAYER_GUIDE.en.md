@@ -1,87 +1,145 @@
-# Player guide — Grimoire de la Guilde
+# Player guide — Grimoire de la Guilde 2.0
 
-The Grimoire is the table's memory: your private space (sheet, notebook, bag, collections), a campaign wiki the group builds up session after session, the tools for the session itself (shared log, shared combat, dice) and the GM's lair. It works on phones and computers, even when the network drops.
+The Grimoire is the table's memory: your sheet and bag, your notebook, what the company knows, live game nights and the map of the Marches. It is built for phones (it works on a computer too) and keeps working when the network drops.
+
+> *Version française : `GUIDE_JOUEUR.md`.* The GM has a guide of their own: `GM_GUIDE.en.md` (in the `docs/` folder).
 
 ## 1. Getting started
 
-1. Open the invitation link from the GM (or Julien). Pick a username and a password; the language follows your device and can be switched below the form: **English** or **French**.
-2. The welcome flow has 4 steps: your character and your default visibility (Private, GM or Group); your screen, with an **Add to home screen** button to install the app; a theme; Claude (optional). It ends with "Previously…", the recap of the last session.
-3. **Install the app**: on a phone, browser menu → "Add to Home Screen"; on a computer, the install icon in the address bar.
+1. Open the invitation link from your GM (or the administrator). Choose a username and a password. The language follows your device and can be changed under the form: **English** or **French**.
+2. The welcome tour has 4 steps: your character and your default visibility, your screen (the **Add to home screen** button installs the app), a theme, Claude (optional).
+3. The first time you open 2.0, a three-screen tour shows what is new. To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help**.
 
-## 2. Who sees what
+## 2. Finding your way: five spaces
 
-Everything you create is **private by default**. Each item has a visibility chip you change in one tap:
+Five spaces sit at the bottom of the screen (on the left on a computer). Each one lays out its screens as tabs just under the header.
 
-| Visibility | Who can read it | Examples |
-| --- | --- | --- |
-| **Private** | Only you (not the GM, not the administrator, not Claude from someone else's account) | Notebook, suspicions |
-| **GM** | You and the GM | Rules question, secret backstory |
-| **Group** | Every member of the campaign | NPCs, places, quests, loot, recaps |
-| **Chosen…** | You and the players you choose | A two-person plan |
+| Space | What you find there |
+| --- | --- |
+| Tonight | Home, Session, Combat, Dice, Travel |
+| Character | Sheet, My spells, Bag, Notebook, Collections, Goals, Overview |
+| Company | Campaign wiki, What's new, Quests, Timeline, Loot, Rumors, Quotes, Relationships, Handouts, To the GM, Trophy room, Campaign book |
+| Marches | Map, Upcoming expeditions (Expeditions, Availability) |
+| More | Rules, Search, Claude, Help, Settings |
 
-Publishing doesn't empty your notebook: you can **publish an excerpt** of a note, **unpublish** at any time, and if a page already exists in the wiki, your publication is added as a **signed testimony**. Your private notes attached to a public page stay in the "What I know privately" box, visible only to you.
+- **At the top**: the magnifier (or the **/** key) searches everything; the bell shows your notifications; **↶** undoes your last action; **☰** opens the full map of the campaign, **Night mode** (softer colours for a dark room), "Switch campaign" and "Sign out".
+- **Your character banner**, at the top of Tonight and Character: HP, AC, conditions, Concentration, spell slots left, Heroic Inspiration. Tap the HP to record damage or healing.
+- Action messages offer **Undo** for a few seconds.
 
-The same goes for your character: in the sheet → Settings, choose what the group sees (full sheet, status only — "unhurt, hurt, bloodied, down" — or name only) and what the GM sees.
+## 3. Who sees what
 
-## 3. My space
+Everything you create is **private by default**. A visibility chip changes it in one tap:
 
-- **Sheet**: light tracking (HP, AC, conditions, Heroic Inspiration, resources) or a full sheet for the 12 classes of the SRD 5.2.1 (abilities, skills, one-tap attacks, spell slots, Concentration, class resources, Hit Point Dice, Death Saving Throws, guided rests, leveling up). Keep a **photo of your paper sheet** at hand. Every change can be undone (↶ at the top or Ctrl+Z) and is logged in the history.
-- **Command bar** (Ctrl+K anywhere, or at the top of My space):
-  - `-7 goblin` (damage), `+8` or `heal 8`, `temp 5`
-  - `+12 gp`, `-3 sp`
-  - `short rest`, `long rest`, `spend 2 hit dice`
-  - `poisoned` / `cond - poisoned`, `insp` (Heroic Inspiration gained; `insp off` when you use it), `death save success`
-  - a preview shows before you press Enter ("→ −7 HP · 35 → 28"), so you see what will happen
-  - `note: the smith lied`, `1d20+6 adv`
-- **Bag**: purse that makes change, tracked items with big −1/+1 buttons, attunement.
-- **Notebook**: one line + Enter, dictation if your device supports it, `#tags`, `@Name` or `#place` to link (or create on the fly) a wiki page: pick the first suggestion with Enter or Tab, or tap it. Anywhere else, writing `@Lionel Windwalker` or `[[Port-Brume]]` creates the link automatically when exactly one page has that name.
-- **Collections**: Lefty's Registry of Left Shoes, trophies, scars… or your own collection with your own fields.
-- **Goals**: personal quests and secret goals, reminders, counters.
+| Visibility | Who can read it |
+| --- | --- |
+| Private | only you (not the GM, not the administrator) |
+| GM | you and the GM |
+| Group | every member of the campaign |
+| Pick people… (or Selected) | you and the people you tick |
 
-## 4. The campaign wiki
+Publishing does not empty your notebook: you can publish a single passage and unpublish at any time. For your character: sheet → **⋯** menu → **Character settings** (full sheet, status only or name only for the group, and what the GM sees).
 
-NPCs, places, factions, items, creatures met (never with stats), clues. Each page has its history (who changed what and when; restore any version), backlinks ("mentioned in…") and comments. If two people edit the same page at the same time, the Grimoire lets you keep yours, take theirs or **merge**.
+## 4. Your character
 
-Around it: **Quests** (open, active, done, abandoned), the session **Timeline** ("Previously…"), **Loot** (the guild split with its 10% tithe, the party stash, debts between players), **Rumors and theories** (votes, GM verdict), the **Quote wall**, **Relationships**, **What's new** since your last visit, and **Search** (the "/" key).
+### Creating your character
 
-## 5. During the session
+**Character → Sheet → ⋯ → New character** (or from the welcome screen), then:
 
-- **Tonight**: start or join the session and pick your character. The **shared log** shows, live, what everyone posts ("the goblin boss is dead", "loot: 30 gp"); a line can stay private.
-- **End of session**: Claude drafts a recap from the log (or you get a pre-filled template without AI), a player reviews and approves it. Posting to Slack **always shows the exact text and asks for your confirmation**. The session note earns Heroic Inspiration: one button marks it on your sheet.
-- **Combat**: during a fight, the **Combat** tab replaces "Tonight". Initiative order is shared and your **My character** card has everything at hand: HP (keypad, 3 taps), conditions and Exhaustion in one tap, attacks and Sneak Attack in one tap, Bonus Actions. One turn before yours you get **"You're up next"**; on your turn the **"Your turn!"** banner stays under the header of every screen (sound and vibration if enabled), with HP, "Open combat" and "End my turn". Your HP and conditions come from your sheet: the GM sees them change live, but only you can change them.
-- **Loot**: a "loot" line in the log opens a pre-filled loot entry (coins, items) that you check before publishing it.
-- **Dice**: Advantage, Disadvantage, Halfling Luck, private, GM-only or public rolls. On the sheet, "Advantage" or "Disadvantage" above the rolls applies to your next d20; conditions (Poisoned, Prone…) and Halfling Luck are counted automatically. Other players' statistics only show if they opt in.
-- **Travel**: days on the road, rations, water, forced march (SRD rules).
+- **Guided creation** (recommended for beginners): species, background, class, ability scores (standard array, point buy or dice), starting equipment, spells, finishing touches, then a **preview** of the sheet before **Create my character**. Each step starts with a tip.
+- **Free entry**: copy a character that already exists (paper sheet, another app).
+- **Light tracking**: your paper sheet is the reference; the app only tracks what changes during play (HP, conditions, resources).
 
-## 6. The GM and organization
+### The sheet
 
-- **To the GM**: write to the GM (question, secret backstory, item request); the answer arrives as a notification.
-- **Handouts** revealed by the GM (letters, maps, pictures), the shared **Map**, **Expeditions** (propose an expedition, visible to the group with you signed up already; others sign up, the GM confirms a date; reminders the day before and 2 hours before), **Availability** (answer yes / maybe / no to time slots), the **Pantheon** and **Achievements**.
-- **For the GM**: a wiki page or a quest created by the GM is set to "GM" by default (no spoilers); switch it to the group once the table finds out. When launching an encounter, you can hide all creatures or a single line; players only learn that a monster is "Defeated", unless you check "Show its HP to players".
+The sheet starts with what matters most:
+
+- **Hit Points and conditions**: **Damage**, **Heal**, **Temp HP**, then conditions. The **Next d20** choice (Normal, Advantage, Disadvantage) applies to your next roll; conditions (Poisoned, Prone…) are counted automatically.
+- **Attacks** in one tap (to hit, then damage), with your sheet's options (Sneak Attack, Savage Attacker…).
+- **Features in one tap**: **Use** spends the resource and applies what the SRD describes (Second Wind, Rage, Flurry of Blows, Lay On Hands…). You can undo it.
+- **Bonuses and math** → **Breakdown**: where every point of your AC, Speed, Initiative and saving throws comes from. You can also tap your AC, Initiative or Speed. Bonuses granted by the GM are signed; only the GM can change them.
+- **Resources** and **stocks**: a stock is counted by hand (bread, rations, spare arrows); **Stock** creates one, then **−** / **+**.
+- **Things to say**: ready-made lines with your numbers, to **Listen** to or **Copy**.
+- The **⋯** menu: Light tracking or Full sheet, Photo of my sheet (paper), History, Character settings.
+
+**Suggestions.** When the SRD says you "can" do something (stay at 1 HP with Relentless Endurance, recover ammunition, reroll a 1 with Halfling Luck…), the app suggests it: **Yes** or **No thanks**. Nothing is applied until you tap.
+
+### My spells
+
+**Character → My spells**: your spell save DC and spell attack, your slots, and three tabs: **Ready**, **My list** (or **Spellbook** for a Wizard) and **Add** (your class list from the SRD, with **Suggested** spells). **Cast** asks how (which slot level, Pact Magic, as a Ritual); Concentration shows in the banner. The app tracks the slot and Concentration; the spell's effect is played at the table.
+
+### Bag and items
+
+- Type a name under **Inventory**, then **Add**: SRD items are recognised (weight, price, weapon or armor details).
+- **Full item…** for a homebrew item: description, weight, value, rarity, attunement, charges, weapon, armor or Shield, declared effects. The item does only what you or your GM declare.
+- **From the campaign**: take an item made by the GM, or a loot line, with **Take**.
+- On each item: **Equip** / **Take off**, **Attune**, charges −/+. An equipped weapon shows in your attacks; equipped armor sets your AC.
+- At the top: the **Purse** (**Gain**, **Pay**, **Exchange**) and **Weight carried**.
+
+### Experience and levelling up
+
+The **Experience** card on the sheet shows your total and the bar to the next level. XP from the GM arrives on its own; you can also record XP the GM announces at the table. When you reach the threshold: **Go to level n**. If your table uses milestones, the GM announces each level up.
+
+**Level up** (on the **Rests and level** card) guides you: class and Hit Points (**Fixed**, **Rolled** or **Entered**), choices (Ability Score Improvement or feat, subclass…), spells, then a before → after **Summary**. Unsure? **Ask the GM** sends your question in a GM-only note. **Progression over 20 levels** shows what every level brings.
+
+### The command bar
+
+Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk; a preview shows before you press Enter.
+
+| You type | What happens |
+| --- | --- |
+| `-7 goblin`, `heal 8`, `temp 5` | damage, healing, temporary HP |
+| `+12 gp`, `sell rope 5 gp` | purse, selling |
+| `short rest`, `long rest`, `spend 2 hit dice` | rests, Hit Point Dice |
+| `poisoned`, `insp`, `insp off` | conditions, Heroic Inspiration |
+| `bread +3`, `rage`, `throw a dagger`, `equip shield` | stock, features, thrown weapons, equipment |
+| `xp +300 goblins`, `1d20+6 adv` | XP, a roll |
+
+**?** shows the full help. If the in-app AI is on (see § 7), a command the bar does not understand can be handed to Claude.
+
+## 5. Game night
+
+- **Tonight → Session**: when a game night has started, tap **I'm here** (with your character). Tonight then switches to **game night mode**: the current combat, **My turn**, ongoing effects and the shared log on one screen. **Screen on** keeps your phone awake; **Dashboard** takes you back to the usual home screen.
+- **My turn**: Movement (your Speed), Action (Attack, Dash, Dodge, Help, Hide…), Bonus Action and Reaction taken from your sheet, each with a line to say, and reminders (Bonus Action still free, Reaction ready, low HP). Outside your turn, tap **Plan my turn**.
+- **Combat**: when the GM calls **Roll initiative!**, tap **Roll** (or **I rolled…** with your real dice). While the fight lasts, the **Tonight** tab in the bottom bar becomes **Combat** (with a red dot) and takes you straight there. One turn before yours: **You're up next**; on your turn: **Your turn!**, then **End my turn**. Your HP and conditions are your sheet's: the GM sees them change live.
+- **Ongoing effects** (Bless, Haste, Rage…): **Add an effect** with its duration in rounds; it ticks down at the start of your turn.
+- **End of combat**: **My summary** (rounds, HP lost and healed, resources spent, rolls); recovering half of your ammunition is offered (**Recover**).
+- **Break**: when the GM calls a break, a banner says so and the notifications held back during play are shown.
+- **Shared log**: one line for what just happened (note, loot, defeated, quote, clue, NPC); a "loot" line prepares a loot entry to check before sharing it.
+
+### Your real dice
+
+**Tonight → Dice → My dice: My real dice**. Every roll on the sheet and in combat then asks **I rolled…**: type your d20 (two numbers with Advantage or Disadvantage) and, if you like, the other dice; the app adds your sheet bonuses and flags natural 20s and 1s. **Let the app roll** is always available.
+
+## 6. The company and the Marches
+
+- **Campaign wiki**: NPCs, places, factions, items, creatures met, clues. Every page has its history, backlinks and comments. Monster stats follow the GM's setting (often "once revealed").
+- **Collections** (Character): your logs, private by default: left shoes, **Bakery notebook** (half-star ratings, grouped **By bakery**), gifts, trophies, scars… A log can be linked to a stock: a visit offers to add the bread you got.
+- **Marches → Map**: the GM's maps; under fog of war you only see the squares the GM has revealed.
+- **Marches → Upcoming expeditions**: **Propose an expedition**, sign up, give your **Availability**. After an expedition, the chosen **chronicler** gets a draft report: **Write the report**, fill it in, then **Share with the group**.
 
 ## 7. Claude
 
-- **Claude connector** (Settings → Claude connector): add the address shown there to Claude (claude.ai, mobile or desktop app, Claude Code). Claude can then search the wiki, read your notes, write in your notebook, apply an action to your sheet, roll dice… **never more than your own rights**. During a session, ask for example "Stealth check with Advantage" (it takes the bonus from your sheet, with Halfling Luck), "whose turn is it?" (it reads the combat in progress) or "add to the log: 12 gp and a left boot" (it asks before posting). The **End of session** prompt goes over the session with you and only changes your sheet once you agree. You can revoke access at any time. On a Team or Enterprise plan, an organization Owner must add the connector first.
-- **Claude in the app** (Claude tab): open questions, turn advice, rules, **Memory** (a question about the whole wiki, with sources) and tidying up a dictated note. It needs an Anthropic key (yours in Settings → AI, or the campaign's). By default Claude does not suggest roleplay lines (you can change that).
+- **Claude connector** (Settings → Claude connector): copy the address into your Claude (web, app, Claude Code); it reads and writes with **your** permissions, never more. Ask it "Stealth check with advantage", "prepare Bless and cast it", "add a +1 dagger that needs attunement". It asks before changing your sheet or sharing anything. Full guide: Settings → Claude connector → **Read the full guide**.
+- **Claude in the app** (More → Claude): questions, turn advice, rules, campaign memory. It needs an Anthropic key: yours (**Settings → In-app AI → My Anthropic key**) or the campaign's.
+- **Hand a command to Claude**: with the in-app AI on, when the command bar does not understand ("I didn't understand…"), tap **Ask Claude**. It suggests a command and shows what it would do; nothing changes until **Apply** (or **Keep as a note**, **Cancel**). Not available to guests.
 
 ## 8. Useful settings
 
-Language (no reload), theme (including one per character, and "follow the active character"), text size, density, sounds, notifications per type and push on this device, visible tabs, default visibility, exports (JSON, Obsidian vault, calendar), Tobin HQ import.
+- **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, animations, night mode, visible tabs.
+- **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics.
+- **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first).
+- **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…).
 
-## 9. Offline
+## 9. Offline and shortcuts
 
-Without a connection, your entries go into a queue (indicator at the top right) and are sent as soon as you're back online, with no duplicates; queued notes stay visible, grayed out, in your notebook. If your phone restarts the app with no network, it shows "No network" (you are not signed out) and picks up again on its own when the network is back. A notebook line or a question to the GM you are typing survives a reload.
+Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates. If the app restarts with no network, it shows "No network" (you are not signed out) and recovers on its own.
 
-Your phone's Back button closes the open window first; leaving a wiki page you are editing asks for confirmation.
-
-## 10. Shortcuts
-
-| Key | Action |
+| Key | What it does |
 | --- | --- |
-| Ctrl+K (⌘K) | Command bar |
-| / | Search (or the command bar in My space) |
-| Ctrl+Z (⌘Z) | Undo the last action |
-| Esc | Close the open window |
+| Ctrl+K (⌘K) | command bar |
+| / | search |
+| Ctrl+Z (⌘Z) | undo |
+| Esc | close the open window |
 
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

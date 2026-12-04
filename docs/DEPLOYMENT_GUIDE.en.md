@@ -4,6 +4,8 @@ This guide takes you from scratch to a Grimoire running online over HTTPS, backe
 
 > *Version française : [GUIDE_DEPLOIEMENT.md](GUIDE_DEPLOIEMENT.md).*
 
+> **Version 2.0.** Is your server already running 1.3? Go straight to [§ 10.1 "Updating from 1.3.x to 2.0"](#101-updating-from-13x-to-20-step-by-step): about half an hour, backup included, and your data is kept.
+
 You can copy every command as is. Just replace the values in `UPPERCASE` and the example values (`grimoire.example.com`, `you@example.com`, `203.0.113.10`, `2001:db8:1234::1`).
 
 > **About the language of the scripts.** The server scripts (`install.sh`, `update.sh`, `backup.sh`, `restore.sh`) and most `admin.sh` commands print their messages in French. This guide quotes them as they appear, with a short English gloss. The health check can report in English: `admin.sh doctor --lang en`. Yes/no questions end with `[O/n]` or `[o/N]`: `o` stands for *oui* (yes), and `y` works too. The uppercase letter is the default, which you get by just pressing Enter.
@@ -19,12 +21,12 @@ You can copy every command as is. Just replace the values in `UPPERCASE` and the
 7. [AI in the app (Anthropic key, optional)](#7-ai-in-the-app-anthropic-key-optional)
 8. [Push notifications](#8-push-notifications)
 9. [Backups and restore](#9-backups-and-restore)
-10. [Updates](#10-updates)
+10. [Updates (including 1.3.x → 2.0)](#10-updates)
 11. [Monitoring](#11-monitoring)
 12. [Security](#12-security)
 13. [Troubleshooting](#13-troubleshooting)
 14. [Alternative without Docker (systemd + native Caddy)](#14-alternative-without-docker-systemd--native-caddy)
-15. [Migrating from Tobin HQ](#15-migrating-from-tobin-hq)
+15. [Importing an HQ backup (Tobin HQ, Mass Baf' HQ)](#15-importing-an-hq-backup-tobin-hq-mass-baf-hq)
 16. [Command cheat sheet](#16-command-cheat-sheet)
 17. [Final checklist](#17-final-checklist)
 18. [Sources](#18-sources)
@@ -279,6 +281,8 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien" --lang en
 3. **Send each link privately** (direct message, not a public channel): the first person to open it uses it to create their account.
 4. **If you are a player rather than the GM**: once the actual GM has joined (role `gm`), switch yourself to `player` in **Settings → Campaign → Members and roles**. A campaign must always have at least one GM.
 
+**Managing accounts in the app (2.0).** As an administrator, **Settings → Administration** brings together: **Accounts** (search; for each account, its campaigns and roles, last activity, Claude connections, and the actions **Password reset link**, **Sign out everywhere**, **Block** / **Unblock**, **Make administrator** / **Remove administrator rights**), **Pending invitations** (every campaign, with **Revoke**), **Invite without a campaign**, **New campaign** (with a choice of GM), the **Administration log** and **Server health**. Every action asks for confirmation and is written to the log; the server refuses to block or demote the last active administrator, and removing your own administrator rights requires typing your username again. Details are in the [GM guide](GM_GUIDE.en.md#9-managing-accounts-administrator).
+
 A reminder about privacy: a **Private** note can be read only by its author, not by the GM and not by the administrator, even through the app. (Whoever has access to the database file on the server can technically read everything. That is you, so keep that access to yourself.)
 
 ---
@@ -485,7 +489,131 @@ An untested backup is just a hope. There are two levels:
 
 ## 10. Updates
 
-### 10.1 Update the Grimoire
+### 10.1 Updating from 1.3.x to 2.0 (step by step)
+
+Version 2.0 goes in like any other update, with `update.sh`. It keeps **all** your data: on first start-up the application adds three migrations (`005_admin_display`, `006_xp_awards`, `007_index_perf`) that only **create tables and indexes**; no existing data is changed or deleted. 1.3 character sheets open as they are (only the attacks change: an Unarmed Strike line is added, and the Monk's Martial Arts now apply; see the [changelog](CHANGELOG.md), in French). No setting is required.
+
+Allow about half an hour, including 3 to 5 minutes of building while the site stays online, then 5 to 10 seconds of downtime. Pick a time when no game is running and let the table know.
+
+You need the **`grimoire-v2.0.0.tar.gz`** archive from the release folder `plateforme/v2.0/` (in your project folder, on your computer). That is the format `update.sh --archive` takes; the `.zip` in the same folder is for reading the code.
+
+**1. Check the current state** (on the server):
+
+```bash
+curl -s https://grimoire.example.com/api/health          # {"ok":true,"version":"1.3.3"}
+sudo /opt/grimoire/deploy/admin.sh doctor --lang en       # no ✗ before you start
+df -h /                                                   # at least 2 GB free for the build
+```
+
+**2. Back up, and check the backup.** `update.sh` takes one itself, but a checked backup made just before, and copied to your computer, is the best insurance:
+
+```bash
+sudo /opt/grimoire/deploy/backup.sh --manual
+sudo /opt/grimoire/deploy/restore.sh --check --latest    # "Test de restauration réussi" (restore test passed): nothing is changed
+sudo ls -lh /var/backups/grimoire/manuelle                # note the name of the latest archive
+```
+
+Then, **on your computer**, download it (signed in as root; for another user, see § 9.2):
+
+```bash
+scp 'root@203.0.113.10:/var/backups/grimoire/manuelle/grimoire-*.tar.gz' .
+```
+
+**3. Upload the 2.0 archive to the server** (on your computer, in the folder that holds it):
+
+```bash
+scp grimoire-v2.0.0.tar.gz root@203.0.113.10:~/        # or debian@…
+```
+
+On the server, check that it is complete (the command prints the file's path, with no error):
+
+```bash
+tar -tzf ~/grimoire-v2.0.0.tar.gz grimoire-v2.0.0/package.json
+```
+
+**4. Run the update**:
+
+```bash
+sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-v2.0.0.tar.gz
+```
+
+The script asks no questions. In order, it prints (in French):
+
+1. `Sauvegarde avant mise à jour…` (backup before the update): one more archive in `/var/backups/grimoire/manuelle` (everything stops if it fails);
+2. `Déballage de …` then `Code mis à jour depuis l'archive.` (code updated from the archive): the code in `/opt/grimoire` is replaced; **`deploy/.env` and `deploy/data` are never touched**;
+3. `Construction de la nouvelle image (le site reste en ligne)…` (building the new image, the site stays online; 3 to 5 minutes);
+4. `Redémarrage…` (restarting): 2.0 starts and applies migrations 005, 006 and 007;
+5. `Contrôle de santé…` (health check, 3 minutes at most), then `Grimoire de la Guilde 2.0.0 en service.` and `Accessible en HTTPS : https://grimoire.example.com`;
+6. `Sauvegarde d'avant mise à jour : /var/backups/grimoire/manuelle/grimoire-YYYYMMDD-HHMMSS.tar.gz` (pre-update backup): **write this path down**, you need it to roll back;
+7. the health check report.
+
+If the health check fails, the script **puts the previous image (1.3.3) back on its own**, and prints the application's last messages and the restore command: see "Rolling back" below.
+
+**5. Verify**:
+
+```bash
+curl -s https://grimoire.example.com/api/health          # {"ok":true,"version":"2.0.0"}
+sudo /opt/grimoire/deploy/admin.sh doctor --lang en
+cd /opt/grimoire/deploy && sudo docker compose ps        # app "(healthy)", caddy "Up"
+```
+
+In the report, look for `✓ Grimoire 2.0.0`, `✓ Schema up to date (migrations: 7)` and no `✗`. Then, in the app:
+
+- sign in: the **"What's new in 2.0"** tour opens once (three screens);
+- open a sheet you know (same HP, AC and initiative as before) and the Bag;
+- **Settings → Administration**: the **Accounts** list and the **Administration log** are there; **Server health** → **Check** gives the same report as `admin.sh doctor`;
+- the Claude connector does not need to be reconnected: the new tools show up in new conversations.
+
+**6. Tell the table.** Send the [player guide](PLAYER_GUIDE.en.md) (it is also in the app: **More → Help**) and the [GM guide](GM_GUIDE.en.md) to your GM. Two settings to make once:
+
+- the GM: **Settings → Campaign → Game settings**: **Character advancement** (Experience Points or Milestones) and **Monster stats for players**;
+- each player who rolls real dice: **Tonight → Dice → My dice: My real dice**.
+
+A sheet without XP now counts as the threshold of its level (2,700 XP at level 4): nothing to fix by hand.
+
+**7. New optional settings** (`deploy/.env`). Nothing is required; the defaults suit a gaming table. These lines are not in `.env.example`: add them by hand if you want to change them.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `LOGIN_RATE_LIMIT` | 10 | **changed in 2.0**: now counts only **failed** sign-ins per minute and per IP address (a whole table behind the same router can sign in at once) |
+| `LOGIN_ACCOUNT_LIMIT` | 30 | new: failed sign-ins on one account within 15 minutes, from any address, beyond which **unknown** devices are slowed down (the account is never locked) |
+| `LOGIN_ACCOUNT_SPACING` | 30 | new: seconds between two attempts from an unknown device once that cap is reached; a device that has already signed in to the account is not slowed down |
+
+```bash
+sudo nano /opt/grimoire/deploy/.env        # for example LOGIN_ACCOUNT_LIMIT=20
+cd /opt/grimoire/deploy && sudo docker compose up -d
+```
+
+**Rolling back.** What the scripts actually allow:
+
+- **During the update**, if 2.0 does not respond: `update.sh` puts the 1.3.3 image back **on its own**. Migrations already applied stay in the database; they only added tables, and 1.3.3 starts normally on it (tested). If any data looks damaged, run the `restore.sh` command the script prints. Then pass its messages on to the developer.
+- **After a successful update**, if 2.0 causes trouble in use: first put the 1.3.3 **code** back, then the **data** from before the update, in that order.
+
+  1. Build the 1.3.3 archive from the `.zip` in the `plateforme/v1.3/` release folder (uploaded to the server with `scp`), then put that code back:
+
+     ```bash
+     sudo apt-get install -y unzip
+     cd ~ && unzip grimoire-v1.3.3-source.zip && tar -czf grimoire-v1.3.3.tar.gz grimoire-v1.3.3
+     sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-v1.3.3.tar.gz
+     ```
+
+     The script first backs up the 2.0 state (keep that archive), builds 1.3.3 and checks that it responds.
+
+  2. Restore the backup taken **before** the update to 2.0 (the path printed in step 4, or the one from step 2), then type `RESTAURER` (French for "restore"):
+
+     ```bash
+     sudo /opt/grimoire/deploy/restore.sh /var/backups/grimoire/manuelle/grimoire-YYYYMMDD-HHMMSS.tar.gz
+     ```
+
+     Everything written since the update is lost (the replaced data is set aside in `/var/backups/grimoire/avant-restauration-…`): tell the table.
+
+  3. Check: `curl -s https://grimoire.example.com/api/health` returns `"version":"1.3.3"`, and run `admin.sh doctor`.
+
+  To move to 2.0 again later: `sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-v2.0.0.tar.gz`.
+
+If you installed from a git repository (§ 3.4 A), `sudo /opt/grimoire/deploy/update.sh` (without `--archive`) fetches 2.0 with `git pull`; rolling the code back then works as in § 10.4.
+
+### 10.2 Updating the Grimoire (general case)
 
 ```bash
 sudo /opt/grimoire/deploy/update.sh
@@ -501,7 +629,7 @@ The script runs these steps in order:
 
 Finally, it prints the path of the pre-update backup and runs the health check (`admin.sh doctor`, which reports in French).
 
-If you installed from an archive (§ 3.4 B), upload a new archive:
+If you installed from an archive (§ 3.4 B), upload a new archive. For a stable release, use the `.tar.gz` from its release folder (`grimoire-vX.Y.Z.tar.gz`); otherwise build one from the repository:
 
 ```bash
 # on your computer
@@ -515,7 +643,7 @@ An update never overwrites your `deploy/.env` or your data.
 
 **Run `update.sh` once a month, even if there is no new release**: it rebuilds the image with the latest Node.js and Debian security fixes, and updates Caddy.
 
-### 10.2 Private repository: updates via git with a deploy key
+### 10.3 Private repository: updates via git with a deploy key
 
 If your repository is private on GitHub, give the server read-only access to it:
 
@@ -535,7 +663,7 @@ sudo -u grimoire git -C /opt/grimoire pull --ff-only
 
 (If you installed from an archive, `/opt/grimoire` is not a git repository: keep using `update.sh --archive`.)
 
-### 10.3 Roll back to a specific version
+### 10.4 Roll back to a specific version
 
 ```bash
 sudo -u grimoire git -C /opt/grimoire log --oneline | head -n 20    # find the version
@@ -543,9 +671,9 @@ sudo -u grimoire git -C /opt/grimoire checkout COMMIT
 cd /opt/grimoire/deploy && sudo docker compose up -d --build app
 ```
 
-To return to the latest version later, run `sudo -u grimoire git -C /opt/grimoire checkout main`, then `update.sh`. If the newer version had changed the database, also restore the backup taken before the update (§ 9.4).
+To return to the latest version later, run `sudo -u grimoire git -C /opt/grimoire checkout main`, then `update.sh`. If the newer version had changed the database, also restore the backup taken before the update (§ 9.4). If you installed from an archive: run `update.sh --archive` with the `.tar.gz` of the version you want, then `restore.sh` if needed (full example in § 10.1, "Rolling back").
 
-### 10.4 The operating system
+### 10.5 The operating system
 
 Debian/Ubuntu security updates are installed automatically every day (`unattended-upgrades`), with a reboot at 4:30 a.m. only when one is required (unless you installed with `--no-auto-reboot`); Docker then restarts the Grimoire automatically. Once a month, also install the remaining updates and clean up a little:
 
@@ -606,7 +734,8 @@ Best practices:
 - Protect your private SSH key with a passphrase. If you switch computers, add the new key to `/root/.ssh/authorized_keys` (or to your user's `~/.ssh/authorized_keys`) before removing the old one.
 - Use a long, unique password for your Grimoire administrator account.
 - Send invitations privately; an unused invitation expires on its own (14 days by default).
-- When a player leaves or a device is lost: `admin.sh revoke-sessions USERNAME` (signs the account out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account).
+- When a player leaves or a device is lost: **Settings → Administration → Accounts** (**Sign out everywhere**, **Block**), or on the command line `admin.sh revoke-sessions USERNAME` (signs the account out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account). Blocking an account also invalidates the links, invitations and table screens it had created.
+- Passwords: too many failures **slow down** unknown devices (a delay that doubles from the same address, then one attempt every 30 seconds on the account) without ever locking the real owner out of their usual devices (`LOGIN_RATE_LIMIT`, `LOGIN_ACCOUNT_LIMIT`, `LOGIN_ACCOUNT_SPACING`, § 10.1).
 - Never put `deploy/.env`, a backup archive or `data/` in a git repository or on a public share. Encrypt off-server copies (§ 9.3).
 - If you suspect the Anthropic key has leaked, revoke it in the Anthropic console and replace it.
 
@@ -657,9 +786,14 @@ Start with the troubleshooting table in [CONNECTOR_CLAUDE.en.md](CONNECTOR_CLAUD
 
 ### I cannot sign in to the site (forgotten password)
 
+For a player: **Settings → Administration → Accounts**, their account, **Password reset link**; the link is shown only once and works once: send it privately. On the command line, the same thing, or set the password directly:
+
 ```bash
-sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME
+sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME          # link to send (72 hours by default; --hours to change)
+sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME      # new password typed at the keyboard
 ```
+
+Either way, the account is signed out everywhere (site and Claude).
 
 ### I cannot connect to the server over SSH
 
@@ -671,7 +805,7 @@ Check `sudo tail -n 30 /var/log/grimoire-backup.log`, then run `sudo /opt/grimoi
 
 ### The update failed
 
-`update.sh` has automatically rolled back to the previous image, so the site is running the old version. The messages it printed explain why; pass them on to the developer. Nothing is lost: a backup was taken just before the update (its path is printed).
+`update.sh` has automatically rolled back to the previous image, so the site is running the old version. The messages it printed explain why; pass them on to the developer. Nothing is lost: a backup was taken just before the update (its path is printed). For 2.0, see also "Rolling back" in § 10.1.
 
 ---
 
@@ -752,9 +886,11 @@ For those who would rather not use Docker. The `backup.sh`, `restore.sh`, `updat
 
 ---
 
-## 15. Migrating from Tobin HQ
+## 15. Importing an HQ backup (Tobin HQ, Mass Baf' HQ)
 
-The Grimoire can import a Tobin HQ backup (character, notes, registry…). In the app, open the destination campaign, go to **Settings → Data → Import from Tobin HQ**, click **Choose the file** and select the JSON backup exported from Tobin HQ. A preview shows what will be created before anything is imported; confirm with **Import (as private)**. Everything lands in your private space, and you can then publish whatever you like. Take a manual server backup right before importing (`sudo /opt/grimoire/deploy/backup.sh --manual`): if anything goes wrong, restoring it (§ 9.4) takes you back to where you were.
+The Grimoire imports the JSON backup of any "… HQ" app (Tobin HQ, Mass Baf' HQ…): character, session summaries, notes, logs (left shoes, bakery notebook, bread gifts), party, bestiary and pictures. Open the destination campaign, go to **Settings → Data → Import a "… HQ" backup** and click **Choose the file**. A preview shows the source app, the character's theme and everything that will be created; it also warns you if you already have a character with the same name. Confirm with **Import (as private)**; afterwards, **Follow my character's theme** applies its theme. Everything lands in your private space, and you can then publish whatever you like.
+
+Take a manual server backup right before importing (`sudo /opt/grimoire/deploy/backup.sh --manual`): if anything goes wrong, restoring it (§ 9.4) takes you back to where you were. Limits: 2 MB per file, 10 imports and 60 previews per hour and per person; a "GM" bonus found in the backup becomes an ordinary bonus "to be confirmed by the GM".
 
 ---
 
@@ -777,7 +913,10 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | New administrator link | `sudo /opt/grimoire/deploy/admin.sh invite --admin` |
 | Invite to a campaign | `sudo /opt/grimoire/deploy/admin.sh invite --campaign CAMPAIGN_ID --role player` |
 | List accounts / campaigns | `sudo /opt/grimoire/deploy/admin.sh list-users` / `list-campaigns` |
+| Update from an archive | `sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-vX.Y.Z.tar.gz` |
 | Reset a forgotten password | `sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME` |
+| Reset link to send | `sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME` |
+| Administration log | `sudo /opt/grimoire/deploy/admin.sh audit` |
 | Sign out everywhere (site + Claude) | `sudo /opt/grimoire/deploy/admin.sh revoke-sessions USERNAME` |
 | Block / unblock an account | `sudo /opt/grimoire/deploy/admin.sh disable USERNAME` / `enable USERNAME` |
 | Key statistics | `sudo /opt/grimoire/deploy/admin.sh stats` |

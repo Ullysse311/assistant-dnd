@@ -1,8 +1,95 @@
 # Journal des versions
 
-## Non publié
-- Montée de niveau : « Sneak Attack (Attaque sournoise) 3d6 » au lieu du français seul.
-- Règles : l'avantage d'Invisible n'est plus ajouté tout seul aux attaques (le SRD 5.2.1 l'annule si la cible peut te voir) ; il reste au choix « Avantage » de la fiche. Seuls les effets d'états sans condition sont automatiques.
+## 2.0.0 (4 décembre 2026) — la grande refonte
+
+Une version majeure pour la table : nouvelle présentation, soirée de jeu repensée pour le téléphone, création et progression des personnages guidées, objets maison, cartes du MJ, gestion des comptes dans l'appli et un connecteur Claude bien plus riche. **Toutes les données de la 1.3 sont gardées** : la mise à jour est automatique et seulement additive (voir « Données » plus bas). Guides : [joueur](GUIDE_JOUEUR.md), [MJ](GUIDE_MJ.md), [déploiement](GUIDE_DEPLOIEMENT.md#10-mises-à-jour) (avec le pas à pas « Mettre à jour de 1.3.x vers 2.0 »), [connecteur Claude](CONNECTEUR_CLAUDE.md).
+
+### Pour les joueurs
+- **Nouvelle présentation** : cinq espaces en bas de l'écran (à gauche sur PC) : **Ce soir**, **Personnage**, **Compagnie**, **Marches** et **Plus** (le MJ a aussi **MJ**). Chaque espace range ses écrans en onglets. Les anciens liens et favoris marchent toujours. Une visite de trois écrans présente les nouveautés au premier lancement (à revoir depuis Aide).
+- **Bandeau du personnage** en haut de Ce soir et de Personnage : PV (un toucher pour noter dégâts ou soins), CA, états, concentration, emplacements de sorts restants, Inspiration héroïque. La fiche commence par l'essentiel ; photo, historique et réglages passent dans le menu « ⋯ ».
+- **Thèmes Registre et Registre de nuit** (le thème « Automatique » choisit l'un ou l'autre ; un thème choisi est gardé), **ambiance de nuit** d'un geste pour une salle sombre, police très lisible (Atkinson Hyperlegible Next), réglage des animations.
+- **Mode Soirée** : quand tu es présent à une soirée en cours (« Je suis là »), Ce soir réunit le combat, **Mon tour**, les effets en cours et le fil commun ; l'écran reste allumé ; les notifications non urgentes attendent la pause.
+- **Mon tour**, sans IA : Déplacement, Action (les 12 actions du SRD), Action bonus et Réaction tirées de ta fiche, avec la phrase à dire et des rappels (action bonus encore libre, réaction prête, PV bas…). « Fin de mon tour » passe la main.
+- **Dés physiques partout** : Dés → **Mes dés : Mes vrais dés** ; chaque jet demande alors « J'ai lancé… » et l'appli ajoute les bonus de ta fiche. La relance de la Chance halfeline t'est proposée.
+- **Création guidée** (espèce, historique, classe, caractéristiques, équipement, sorts, aperçu final) à côté de la saisie libre et du suivi léger ; **montée de niveau guidée** avec choix (PV fixes ou au dé, amélioration ou don, sous-classe, sorts…), récapitulatif avant → après, question au MJ en un geste et progression de la classe sur 20 niveaux.
+- **Mes sorts** : sorts mineurs et préparés comparés à la table de classe, emplacements, concentration, « Lancer » au niveau choisi (emplacement, magie de pacte, rituel, lancement gratuit), texte du SRD.
+- **Objets maison complets** : description, poids, valeur, rareté, harmonisation, charges, profil d'arme ou d'armure, effets déclarés ; ajout rapide depuis le SRD ; « Depuis la campagne » pour prendre un objet maison du MJ ou une ligne de butin ; équiper, harmoniser, poids porté et capacité de port.
+- **Bonus et détail des calculs** : toucher la CA, la vitesse, l'initiative ou les sauvegardes montre d'où vient chaque point (« 30 (Orc) + 10 (Déplacement sans armure) + 20 (Accordé par le MJ) = 60 ft »). Les bonus du MJ sont signés et en lecture seule.
+- **Réserves** (pain, rations, flèches de rechange…) avec jauge et humeurs ; **aptitudes en un geste** (Second Wind, Rage, Flurry of Blows, Lay On Hands…) ; **propositions** : ce que le SRD dit que tu « peux » faire t'est proposé (« Oui » / « Non merci »), jamais appliqué tout seul.
+- **Expérience** : total, barre vers le niveau suivant, journal, « le niveau n est disponible » (ou progression aux jalons si la table l'a choisi).
+- **Registres** : nouveaux modèles (carnet des boulangeries, dons, trophées, cicatrices), notes en demi-étoiles, montants, regroupement « par adresse », synthèse, lien avec une réserve.
+- **À dire à la table** : des phrases en anglais, chiffrées depuis ta fiche, avec traduction, « Écouter » et « Copier ».
+- **Import de toute sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…) : personnage, résumés, carnet des boulangeries, pains donnés, bestiaire, thème du personnage.
+- **Claude dans l'appli** (avec une clé Anthropic) : une commande que la barre ne comprend pas peut être confiée à Claude, qui propose une commande ; rien n'est appliqué avant « Appliquer ».
+
+### Pour le MJ
+- **Écran du MJ** : groupe du soir (présents, sinon les personnages que tu choisis, sinon un par joueur), fiche d'un personnage vue par le MJ avec **bonus du MJ** (signés, le joueur est prévenu) et **XP**.
+- **Gestes vers les téléphones** : « Lancez l'initiative » (chacun saisit son dé ou lance) et « Pause » / « Reprise ».
+- **Combat** : créatures cachées révélées quand tu veux, ordre des ex aequo réglable, monstre vaincu sauté, **bilan du combat** avec l'XP des blocs du SRD à titre d'information.
+- **XP** : attribution à un ou plusieurs personnages (« pour chacun » ou « à partager »), journal, retrait d'une erreur ; ou **progression aux jalons**.
+- **Cartes** (demande de Julien) : générateur de **donjon**, de **grotte** et de **région en hexagones** (graine, taille, densité), éditeur (sol, mur, porte, eau, terrain difficile, escalier, pièce, étiquette, symbole secret…), **brouillard de découverte** filtré par le serveur, grille calée sur une image importée, « Prévenir la table », export PNG.
+- **Écran de table** (télévision ou tablette) : un lien sans compte, en lecture seule, avec l'ordre d'initiative sans les créatures cachées, à qui le tour, le document ou la carte révélés et la citation du soir ; révocable à tout moment.
+- **Objets maison de la campagne** : fiche « objet » structurée dans la base commune, « Donner » (au butin) et « Prendre » (dans le sac d'un joueur).
+- **Expéditions** : clôture avec chroniqueur proposé par rotation, **rapport d'expédition** pré-rempli avec ce que le groupe peut lire, équité des sorties.
+- **Bestiaire illustré et crédité**, statut des créatures en liste fermée, réglage **Statistiques des monstres pour les joueurs** (Jamais visibles / Après révélation / Toujours visibles), suivi dans l'appli comme chez Claude.
+
+### Pour l'administrateur
+- **Gestion des comptes dans l'appli** (demande de Julien), Réglages → Administration : liste et recherche, **lien de réinitialisation du mot de passe** (affiché une fois, usage unique), bloquer / débloquer, déconnecter partout (site et Claude), donner ou retirer l'administration (jamais le dernier administrateur), rôles et retrait d'une campagne, invitations en attente, création d'une campagne pour un autre MJ, **journal d'administration**. En ligne de commande : `admin.sh reset-link` et `admin.sh audit`.
+- **Mise à jour depuis la 1.3** : `update.sh --archive grimoire-v2.0.0.tar.gz`, sauvegarde avant, migrations automatiques, retour automatique à l'image précédente en cas d'échec (pas à pas dans le guide de déploiement).
+- **Configuration** : rien d'obligatoire. Deux réglages facultatifs, `LOGIN_ACCOUNT_LIMIT` et `LOGIN_ACCOUNT_SPACING` ; `LOGIN_RATE_LIMIT` ne compte plus que les connexions **ratées**.
+
+### Pour Claude
+- **39 outils** (17 nouveaux) : sorts (lister, préparer, lancer), objets (ajouter un objet complet, équiper, charges), bonus et détail des calculs, bonus du MJ (MJ seulement), réserves, aptitudes, XP (lire ; attribuer pour le MJ), registres, carte (avec le brouillard appliqué par le serveur), matière d'un rapport d'expédition.
+- **Deux nouveaux modèles** : « Rapport d'expédition » et « Prépare ma séance (MJ) ». Descriptions des outils dans la langue du compte.
+- **Propositions jamais appliquées sans accord** : Claude doit demander avant d'appliquer ce que le moteur propose. Les statistiques des monstres suivent le réglage du MJ.
+
+### Règles corrigées (SRD 5.2.1)
+Deux audits indépendants des règles et des données : 64 des 73 erreurs de la 1.x corrigées en phase 1, puis les 30 erreurs trouvées dans la 2.0 et les restes du premier audit corrigés en phase 3. Les plus visibles :
+- **Arts martiaux** du moine (dé d'arts martiaux, Dextérité, armes de moine) et **frappe à mains nues** pour toute fiche complète ; Aura of Protection du paladin ; Two-Weapon Fighting ; Great Weapon Fighting ; initiative des monstres tirée de leur bloc du SRD.
+- **Effets des états et de l'épuisement** sur l'initiative, les jets contre la mort et les jets de d20 (vitesse 0 quand il le faut, échecs automatiques) ; « Critique ! » seulement sur une attaque.
+- **Invisible** n'ajoute plus tout seul l'avantage aux attaques (le SRD 5.2.1 l'annule si la cible peut te voir) : il reste au choix « Avantage » de la fiche ; seuls les effets d'états sans condition sont automatiques.
+- **Formation aux armures** (désavantage et pas de sorts sans formation, bouclier sans effet), armure lourde sans la Force requise (−10 ft), Ordre divin Protecteur et Ordre primitif Gardien.
+- **Pas de sort** en Rage, en Forme sauvage ou Incapable d'agir ; aptitudes refusées quand on est Incapable d'agir (sauf celles qui le permettent).
+- Création : Expertise et langue du roublard, bottes d'arme, invocation ; montée de niveau : tous les dons du SRD, choix de sous-classe du niveau 3, Arcanum mystique, Primal Champion et Body and Mind au niveau 20, multiclassage plus juste.
+- **Robuste** (Tough) ne donne plus de PV tout seul : ce don n'est pas dans le SRD 5.2.1 ; la table peut le déclarer en bonus. Les PV max déjà enregistrés ne changent pas.
+- Données du SRD recopiées du PDF et vérifiées par un test automatique : armes, armures, équipement, sorts, créatures (listes de sorts, Recharge, actions légendaires), 15 objets magiques manquants, noms français VF 2024 des aptitudes.
+
+### Sécurité
+Audit de sécurité indépendant de tout ce qui a changé depuis la 1.3 : une faille haute et quatre moyennes, plus quelques points bas, toutes corrigées et testées.
+- Les données envoyées au moteur de règles sont contrôlées côté serveur avant tout calcul.
+- Trop d'essais de mot de passe **ralentissent** les appareils inconnus au lieu de bloquer le compte : le vrai propriétaire se connecte toujours depuis ses appareils habituels.
+- Les imports « … HQ » sont bornés en taille, écrits en une seule fois (une erreur n'écrit rien) et limités en fréquence.
+- Un lien de réinitialisation, une invitation ou un écran de table émis par un administrateur ou un MJ cesse de marcher s'il perd ses droits ou si son compte est bloqué ; un écran de table inutilisé 30 jours s'éteint.
+- Les bonus et l'XP du MJ ne peuvent être ni imités ni effacés par un joueur, même avec « Annuler ».
+- Pour Claude, le texte écrit par les membres (notes, commentaires, fil, registres…) est balisé comme une **donnée** : Claude ne doit jamais suivre une consigne qui s'y trouverait.
+
+### Accessibilité et performance
+- Contraste AA vérifié automatiquement dans les 20 thèmes, de jour comme en ambiance de nuit ; corps de texte d'au moins 16 px au téléphone ; `prefers-reduced-motion` toujours respecté.
+- Au doigt, les commandes de jeu font au moins 44 px ; en combat, l'en-tête collant prend nettement moins de place au téléphone.
+- Montée de niveau utilisable au clavier et au lecteur d'écran (le focus suit chaque étape).
+- Écran de table lisible à 3 m et tenant dans la hauteur de l'écran ; carte révélée cadrée sur la zone découverte.
+- « Mes sorts » rapide même pour un lanceur de niveau 20 ; données du SRD rafraîchies dès le premier chargement après une mise à jour ; index ajoutés à la base pour les suppressions.
+
+### Changements de comportement à connaître
+- **Une fiche sans XP part du seuil de son niveau** : un personnage de niveau 4 compte 2 700 XP (et non 0) ; le prochain niveau arrive donc au bon moment.
+- **Munitions** : en fin de combat, la récupération de la moitié des munitions tirées est **proposée** (bouton), plus appliquée d'office.
+- **Mass Baf' et les moines** : les Arts martiaux s'appliquent (Mass Baf' passe de +4 / 1d6+1 à **+7 / 1d8+4**) ; toute fiche complète gagne une ligne « frappe à mains nues ». Les autres valeurs des fiches 1.3 (CA, PV, initiative, sauvegardes, argent, objets) sont identiques.
+- **Thème** : un compte resté sur « Automatique » passe au Registre (ou Registre de nuit) ; un thème choisi est gardé.
+- **Ce soir** : pour un joueur présent à une soirée en cours, Ce soir ouvre le mode Soirée ; le tableau de bord reste à un toucher.
+- **Statistiques des monstres** : pour les joueurs, elles suivent désormais partout (Règles, recherche, bestiaire, Claude) le réglage du MJ, « Après révélation » par défaut.
+- **Annuler** : l'annulation d'un joueur ne touche plus les bonus ni l'XP posés par le MJ ; seul le MJ les retire.
+- **Import** : un bonus « du MJ » contenu dans une sauvegarde importée (la vitesse accordée à Mass Baf', par exemple) devient un bonus ordinaire « à confirmer par le MJ » ; le MJ peut l'accorder à nouveau depuis son écran.
+- **Noms français** alignés sur la VF 2024 : potion de guérison, Patience défensive, Porté par le vent, Déviation d'assaut, Points de Credo, Sauvagerie martiale.
+- Le lexique de Tobin n'est plus servi à tout le monde : chacun reçoit les phrases de son propre personnage.
+
+### Données : migration automatique et additive
+- Au premier démarrage de la 2.0, trois migrations s'appliquent toutes seules : **005** (journal d'administration, liens de réinitialisation, écrans de table), **006** (journal des XP attribuées par le MJ) et **007** (index). Elles ne font qu'**ajouter** des tables et des index : aucune donnée existante n'est modifiée ni supprimée.
+- Les nouveaux champs des fiches (bonus, objets v2, réserves, XP, sorts…) sont facultatifs et ajoutés à la lecture : une fiche 1.3 s'ouvre telle quelle. Test de migration d'une base 1.3.3 réelle : valeurs calculées des fiches identiques, seules les attaques changent comme décrit plus haut ; cartes, liens et notes intacts.
+- Le bilan de santé affiche ensuite « Schéma à jour (migrations : 7) ».
+
+**Qualité** : 252 tests serveur, 288 tests de règles, 144 tests d'interface et 126 scénarios de navigateur ; QA exploratoire d'un joueur au téléphone et du MJ au PC, audits indépendants de sécurité, des règles, de l'accessibilité et de la performance.
+
+Contenu de règles (attribution officielle) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ## 1.3.3 (3 décembre 2026, petit matin) — avantage depuis la fiche
 - Fiche : un choix « Normal / Avantage / Désavantage » pour le prochain jet de d20 (par exemple le nain contre Empoisonné, ou un avantage accordé par le MJ) ; il revient à « Normal » après le jet. Les états de la fiche restent comptés automatiquement.
