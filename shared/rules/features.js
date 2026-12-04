@@ -7,6 +7,8 @@
    Module pur : character.js fournit ses outils par injection (featureActions(K)). */
 import { classStats, getSpecies, profBonus } from './classes.js';
 import { worn } from './items.js';
+import { incapacitated } from './effects.js';
+import { FEATURE_FR } from './progression.js';
 
 const classLevel = (s, id) => (s.classes || []).filter((e) => e.id === id).reduce((t, e) => t + e.level, 0);
 const subLevel = (s, id, sub) => (s.classes || []).filter((e) => e.id === id && e.subclass === sub).reduce((t, e) => t + e.level, 0);
@@ -21,7 +23,7 @@ export const FEATURES = [
   // ---------------- Moine (p. 50-53)
   { id: 'flurry-of-blows', en: 'Flurry of Blows', fr: 'Déluge de coups', page: 50, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'focus', cost: 1, action: 'bonus',
     run: (s, a, X) => ({ d: X.t(`${classLevel(s, 'monk') >= 10 ? 3 : 2} frappes à mains nues en action bonus`, `${classLevel(s, 'monk') >= 10 ? 3 : 2} Unarmed Strikes as a Bonus Action`) }) },
-  { id: 'patient-defense', en: 'Patient Defense', fr: 'Défense patiente', page: 50, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'focus', cost: (a) => (a.focus === false ? 0 : 1), action: 'bonus',
+  { id: 'patient-defense', en: 'Patient Defense', fr: 'Patience défensive', page: 50, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'focus', cost: (a) => (a.focus === false ? 0 : 1), action: 'bonus',
     run: (s, a, X) => {
       if (a.focus === false) return { d: X.t('Disengage (Désengagement) en action bonus', 'Disengage as a Bonus Action') };
       X.addEffect({ feature: 'dodge', en: 'Dodge', fr: 'Esquive', rounds: 1 });
@@ -29,15 +31,16 @@ export const FEATURES = [
       if (classLevel(s, 'monk') >= 10) { const r = X.roll(`2${maDie(s).slice(1)}`, a.given); X.tempHp(r.total); d += X.t(` · ${r.total} PV temporaires (${r.detail})`, ` · ${r.total} Temporary HP (${r.detail})`); }
       return { d };
     } },
-  { id: 'step-of-the-wind', en: 'Step of the Wind', fr: 'Pas du vent', page: 51, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'focus', cost: (a) => (a.focus === false ? 0 : 1), action: 'bonus',
+  { id: 'step-of-the-wind', en: 'Step of the Wind', fr: 'Porté par le vent', page: 51, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'focus', cost: (a) => (a.focus === false ? 0 : 1), action: 'bonus',
     run: (s, a, X) => ({ d: a.focus === false ? X.t('Dash (Pointe) en action bonus', 'Dash as a Bonus Action') : X.t('Disengage + Dash en action bonus, saut doublé', 'Disengage and Dash as a Bonus Action, jump distance doubled') }) },
   { id: 'stunning-strike', en: 'Stunning Strike', fr: 'Frappe étourdissante', page: 51, req: (s) => (classLevel(s, 'monk') >= 5 ? 1 : 0), resource: 'focus', cost: 1, action: 'free', trigger: 'hit',
     run: (s, a, X) => ({ d: X.t(`sauvegarde de Constitution DD ${8 + X.md.wis + X.pb} : Étourdi jusqu’au début de ton prochain tour (réussite : vitesse divisée par deux, prochaine attaque contre lui avec avantage)`, `Constitution save DC ${8 + X.md.wis + X.pb}: Stunned until the start of your next turn (success: Speed halved, next attack against it has Advantage)`) }) },
-  { id: 'deflect-redirect', en: 'Deflect Attacks: redirect', fr: 'Parade : renvoi', page: 51, req: (s) => (classLevel(s, 'monk') >= 3 ? 1 : 0), resource: 'focus', cost: 1, action: 'free',
+  { id: 'deflect-redirect', en: 'Deflect Attacks: redirect', fr: 'Déviation d’assaut : renvoi', page: 51, req: (s) => (classLevel(s, 'monk') >= 3 ? 1 : 0), resource: 'focus', cost: 1, action: 'free',
     run: (s, a, X) => { const r = X.roll(`2${maDie(s).slice(1)}${X.md.dex ? (X.md.dex > 0 ? '+' : '') + X.md.dex : ''}`, a.given); return { d: X.t(`sauvegarde de Dextérité DD ${8 + X.md.wis + X.pb} ou ${r.total} dégâts (${r.detail})`, `Dexterity save DC ${8 + X.md.wis + X.pb} or ${r.total} damage (${r.detail})`), data: { damage: r.total } }; } },
-  { id: 'uncanny-metabolism', en: 'Uncanny Metabolism', fr: 'Métabolisme surnaturel', page: 51, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'uncanny-metabolism', cost: 1, action: 'free', trigger: 'initiative',
+  { id: 'uncanny-metabolism', en: 'Uncanny Metabolism', fr: 'Métabolisme surnaturel', page: 51, req: (s) => (classLevel(s, 'monk') >= 2 ? 1 : 0), resource: 'uncanny-metabolism', cost: 1, action: 'free', trigger: 'initiative', whileIncap: true,
     run: (s, a, X) => {
-      if (!a.atInitiative && !(s.combat.active && s.combat.round === 1)) X.fail(X.t('Uncanny Metabolism (Métabolisme surnaturel) s’utilise quand tu lances l’initiative.', 'Uncanny Metabolism is used when you roll Initiative.'), 'trigger-initiative');
+      // « When you roll Initiative, you can regain… » (p. 51) : seulement au jet d'initiative (audit 2.0, N29)
+      if (!a.atInitiative) X.fail(X.t('Uncanny Metabolism (Métabolisme surnaturel) s’utilise quand tu lances l’initiative.', 'Uncanny Metabolism is used when you roll Initiative.'), 'trigger-initiative');
       const f = X.regain('focus', 'all');
       const r = X.roll(`${maDie(s)}+${classLevel(s, 'monk')}`, a.given);
       const h = X.heal(r.total);
@@ -54,17 +57,37 @@ export const FEATURES = [
     run: (s, a, X) => { const r = X.roll(`1d10+${classLevel(s, 'fighter')}`, a.given); const h = X.heal(r.total); return { d: X.t(`PV +${h} (${r.detail})`, `HP +${h} (${r.detail})`) }; } },
   { id: 'action-surge', en: 'Action Surge', fr: 'Fougue', page: 48, req: (s) => (classLevel(s, 'fighter') >= 2 ? 1 : 0), resource: 'action-surge', cost: 1, action: 'free',
     run: (s, a, X) => ({ d: X.t('une action de plus ce tour (pas l’action Magie)', 'one additional action this turn (not the Magic action)') }) },
-  { id: 'indomitable', en: 'Indomitable', fr: 'Inflexible', page: 48, req: (s) => (classLevel(s, 'fighter') >= 9 ? 1 : 0), resource: 'indomitable', cost: 1, action: 'free',
+  { id: 'indomitable', en: 'Indomitable', fr: 'Inflexible', page: 48, req: (s) => (classLevel(s, 'fighter') >= 9 ? 1 : 0), resource: 'indomitable', cost: 1, action: 'free', whileIncap: true,
     run: (s, a, X) => ({ d: X.t(`relance la sauvegarde ratée avec +${classLevel(s, 'fighter')}`, `reroll the failed save with +${classLevel(s, 'fighter')}`) }) },
   // ---------------- Barbare (p. 28-29)
   { id: 'rage', en: 'Rage', fr: 'Rage', page: 28, req: (s) => (classLevel(s, 'barbarian') >= 1 ? 1 : 0), resource: 'rage', cost: 1, action: 'bonus',
     run: (s, a, X) => {
       if (worn(s).armor?.type === 'heavy') X.fail(X.t('Pas de Rage en armure lourde (SRD p. 28).', "You can't enter your Rage while wearing Heavy armor (SRD p. 28)."), 'rage-heavy-armor');
       X.endConcentration([X.t('Rage', 'Rage'), 'Rage']);
-      X.addEffect({ feature: 'rage', en: 'Rage', fr: 'Rage', rounds: 0, endsOnIncap: true });
+      // Rage persistante (barbare 15, p. 30) : ne prend fin que sous Inconscient (pas seulement Incapable d'agir)
+      const persistent = classLevel(s, 'barbarian') >= 15;
+      X.addEffect({ feature: 'rage', en: 'Rage', fr: 'Rage', rounds: 0, ...(persistent ? { endsOn: 'unconscious' } : { endsOnIncap: true }) });
+      // Rage aveugle (Berserker 6, p. 30) : immunité à Charmé et Effrayé ; ces états prennent fin en entrant en Rage
+      if (subLevel(s, 'barbarian', 'path-of-the-berserker') >= 6) {
+        for (const cid of ['charmed', 'frightened']) {
+          if ((s.conditions || []).some((c) => c.id === cid)) {
+            X.removeCondition(cid);
+            X.msg('info', X.t(`Rage aveugle : fin de l’état ${cid === 'charmed' ? 'Charmé' : 'Effrayé'}.`, `Mindless Rage: the ${cid === 'charmed' ? 'Charmed' : 'Frightened'} condition ends.`), 'condition-immune', { condition: cid });
+          }
+        }
+      }
       const dmg = classStats('barbarian', classLevel(s, 'barbarian')).rageDamage;
       return { d: X.t(`résistance contondant/perforant/tranchant, +${dmg} aux dégâts avec la Force, avantage aux tests et sauvegardes de Force ; ni concentration ni sorts`,
         `Resistance to Bludgeoning, Piercing and Slashing, +${dmg} Strength damage, Advantage on Strength checks and saves; no Concentration or spells`) };
+    } },
+  { id: 'persistent-rage', en: 'Persistent Rage', fr: 'Rage persistante', page: 30, req: (s) => (classLevel(s, 'barbarian') >= 15 ? 1 : 0), action: 'free', trigger: 'initiative', whileIncap: true,
+    run: (s, a, X) => {
+      // « When you roll Initiative, you can regain all expended uses of Rage… you can't do so again until you finish a Long Rest »
+      if (!a.atInitiative) X.fail(X.t('Rage persistante s’utilise quand tu lances l’initiative.', 'Persistent Rage is used when you roll Initiative.'), 'trigger-initiative');
+      if (s.featureUses?.['persistent-rage']) X.fail(X.t('Rage persistante déjà utilisée : il faut un repos long.', 'Persistent Rage already used: you need a Long Rest.'), 'resource-empty');
+      const n = X.regain('rage', 'all');
+      s.featureUses = { ...(s.featureUses || {}), 'persistent-rage': true };
+      return { d: X.t(`Rage +${n}`, `Rage +${n}`) };
     } },
   // ---------------- Paladin (p. 53-55), Clerc (p. 37), Barde (p. 31), Druide (p. 42-43)
   { id: 'lay-on-hands', en: 'Lay On Hands', fr: 'Imposition des mains', page: 53, req: (s) => (classLevel(s, 'paladin') >= 1 ? 1 : 0), resource: 'lay-on-hands', cost: (a) => (a.cure ? 5 : Math.max(1, Math.trunc(Number(a.n ?? a.amount) || 0))), action: 'bonus',
@@ -82,9 +105,11 @@ export const FEATURES = [
     run: (s, a, X) => {
       const n = classStats('cleric', classLevel(s, 'cleric')).divineSparkDice || 1;
       const r = X.roll(`${n}d8${X.md.wis ? (X.md.wis > 0 ? '+' : '') + X.md.wis : ''}`, a.given);
-      if (a.mode === 'heal' && a.target === 'self') { const h = X.heal(Math.max(0, r.total)); return { d: X.t(`PV +${h} (${r.detail})`, `HP +${h} (${r.detail})`) }; }
+      // « you point your Holy Symbol at another creature you can see within 30 feet of yourself » (p. 37) : jamais sur soi
+      // (audit 2.0, N9) ; le soin vise une autre créature, il est seulement annoncé
+      if (a.target === 'self') X.fail(X.t('Étincelle divine vise une autre créature que toi (SRD p. 37).', 'Divine Spark targets another creature, not yourself (SRD p. 37).'), 'target-other-only');
       const dc = 8 + X.md.wis + X.pb;
-      return { d: a.mode === 'heal' ? X.t(`${r.total} PV rendus (${r.detail})`, `${r.total} HP restored (${r.detail})`) : X.t(`sauvegarde de Constitution DD ${dc} : ${r.total} dégâts nécrotiques ou radiants (moitié si réussite) (${r.detail})`, `Constitution save DC ${dc}: ${r.total} Necrotic or Radiant damage (half on a success) (${r.detail})`), data: { total: r.total } };
+      return { d: a.mode === 'heal' ? X.t(`${r.total} PV rendus à la créature visée (${r.detail})`, `${r.total} HP restored to the target (${r.detail})`) : X.t(`sauvegarde de Constitution DD ${dc} : ${r.total} dégâts nécrotiques ou radiants (moitié si réussite) (${r.detail})`, `Constitution save DC ${dc}: ${r.total} Necrotic or Radiant damage (half on a success) (${r.detail})`), data: { total: r.total } };
     } },
   { id: 'turn-undead', en: 'Turn Undead', fr: 'Renvoi des morts-vivants', page: 37, req: (s) => (classLevel(s, 'cleric') >= 2 ? 1 : 0), resource: 'channel-divinity', cost: 1, action: 'magic',
     run: (s, a, X) => ({ d: X.t(`morts-vivants à 9 m : sauvegarde de Sagesse DD ${8 + X.md.wis + X.pb}`, `Undead within 30 feet: Wisdom save DC ${8 + X.md.wis + X.pb}`) }) },
@@ -108,13 +133,18 @@ export const FEATURES = [
   // ---------------- Espèces (p. 84-86)
   { id: 'adrenaline-rush', en: 'Adrenaline Rush', fr: 'Poussée d’adrénaline', page: 86, req: (s) => (getSpecies(s.species)?.id === 'orc' ? 1 : 0), resource: 'adrenaline-rush', cost: 1, action: 'bonus',
     run: (s, a, X) => { X.tempHp(X.pb); return { d: X.t(`Dash (Pointe) en action bonus · ${X.pb} PV temporaires`, `Dash as a Bonus Action · ${X.pb} Temporary HP`) }; } },
-  { id: 'relentless-endurance', en: 'Relentless Endurance', fr: 'Acharnement', page: 86, req: (s) => (getSpecies(s.species)?.id === 'orc' ? 1 : 0), resource: 'relentless-endurance', cost: 1, action: 'free', trigger: 'zero-hp',
+  { id: 'relentless-endurance', en: 'Relentless Endurance', fr: 'Acharnement', page: 86, req: (s) => (getSpecies(s.species)?.id === 'orc' ? 1 : 0), resource: 'relentless-endurance', cost: 1, action: 'free', trigger: 'zero-hp', whileIncap: true,
     run: (s, a, X) => X.relentless() },
   { id: 'breath-weapon', en: 'Breath Weapon', fr: 'Souffle', page: 84, req: (s) => (getSpecies(s.species)?.id === 'dragonborn' ? 1 : 0), resource: 'breath-weapon', cost: 1, action: 'free',
     run: (s, a, X) => { const lv = s.level || 1; const n = lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1; return { d: X.t(`à la place d’une attaque : sauvegarde de Dextérité DD ${8 + X.md.con + X.pb}, ${n}d10 dégâts (moitié si réussite)`, `replaces one attack: Dexterity save DC ${8 + X.md.con + X.pb}, ${n}d10 damage (half on a success)`) }; } },
   { id: 'large-form', en: 'Large Form', fr: 'Forme de géant', page: 86, req: (s) => (getSpecies(s.species)?.id === 'goliath' && (s.level || 1) >= 5 ? 1 : 0), resource: 'large-form', cost: 1, action: 'bonus',
     run: (s, a, X) => { X.addEffect({ feature: 'large-form', en: 'Large Form', fr: 'Forme de géant', rounds: 100 }); return { d: X.t('10 minutes : taille G, avantage aux tests de Force, vitesse +3 m', '10 minutes: Large, Advantage on Strength checks, Speed +10 ft') }; } },
 ];
+// noms français : une seule source, la table VF 2024 de progression.js (FEATURE_FR, AideDD) — audit 2.0, N25
+for (const f of FEATURES) {
+  if (FEATURE_FR[f.en]) f.fr = FEATURE_FR[f.en];
+  else if (f.id === 'deflect-redirect') f.fr = `${FEATURE_FR['Deflect Attacks']} : renvoi`;
+}
 const BY_ID = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
 /** Définition d'aptitude par identifiant. */
 export const featureDef = (id) => BY_ID[id] || null;
@@ -128,25 +158,35 @@ export function featureList(s) {
     if (f.resource && !r) continue;
     const cost = typeof f.cost === 'function' ? f.cost({}) : f.cost || 0;
     const left = r ? r.max - r.used : null;
-    out.push({ id: f.id, en: f.en, fr: f.fr, page: f.page, action: f.action, ...(f.trigger ? { trigger: f.trigger } : {}), resource: f.resource || null, cost, uses: r ? { value: left, max: r.max } : null, available: !r || left >= cost });
+    // aptitude une fois par repos long sans ressource de classe (Rage persistante) : suivie dans sheet.featureUses
+    const once = !f.resource && f.id === 'persistent-rage';
+    const usedOnce = once && !!s.featureUses?.[f.id];
+    out.push({ id: f.id, en: f.en, fr: f.fr, page: f.page, action: f.action, ...(f.trigger ? { trigger: f.trigger } : {}), resource: f.resource || null, cost,
+      uses: r ? { value: left, max: r.max } : once ? { value: usedOnce ? 0 : 1, max: 1 } : null, available: once ? !usedOnce : !r || left >= cost });
   }
   return out;
 }
 
-/** Propositions (messages avec offer) au jet d'initiative (SRD : Uncanny Metabolism p. 51, « you can »). */
+/** Propositions (messages avec offer) au jet d'initiative (SRD : Uncanny Metabolism p. 51, Persistent Rage p. 30, « you can »). */
 export function initiativeOffers(s, K, ctx) {
   const out = [];
   const um = s.resources?.['uncanny-metabolism'];
   const focus = s.resources?.focus;
   if (classLevel(s, 'monk') >= 2 && um && um.used < um.max && ((focus && focus.used > 0) || s.hp.current < s.hp.max)) {
-    out.push(K.M('info', ctx.t('Uncanny Metabolism (Métabolisme surnaturel) : récupérer tous tes points de focalisation et des PV ?', 'Uncanny Metabolism: regain all your Focus Points and some Hit Points?'),
+    out.push(K.M('info', ctx.t('Uncanny Metabolism (Métabolisme surnaturel) : récupérer tous tes points de Credo et des PV ?', 'Uncanny Metabolism: regain all your Focus Points and some Hit Points?'),
       'offer-uncanny-metabolism', null, { action: 'feature', args: { id: 'uncanny-metabolism', atInitiative: true } }));
+  }
+  // Rage persistante (barbare 15, p. 30) : « When you roll Initiative, you can regain all expended uses of Rage » (1/repos long)
+  const rage = s.resources?.rage;
+  if (classLevel(s, 'barbarian') >= 15 && rage && rage.used > 0 && !s.featureUses?.['persistent-rage']) {
+    out.push(K.M('info', ctx.t('Rage persistante : récupérer toutes tes utilisations de Rage ?', 'Persistent Rage: regain all your expended uses of Rage?'),
+      'offer-persistent-rage', null, { action: 'feature', args: { id: 'persistent-rage', atInitiative: true } }));
   }
   return out;
 }
 /**
  * Règles automatiques du jet d'initiative (sans choix dans le SRD) : Perfect Focus (moine 15, p. 52 : si Uncanny Metabolism
- * n'est pas utilisé, remonte à 4 points de focalisation si tu en as 3 ou moins) ; Superior Inspiration (barde 18, p. 33 :
+ * n'est pas utilisé, remonte à 4 points de Credo si tu en as 3 ou moins) ; Superior Inspiration (barde 18, p. 33 :
  * remonte à 2 utilisations d'Inspiration bardique). Renvoie les textes ajoutés au détail.
  */
 export function initiativeRules(s, a, ctx) {
@@ -154,7 +194,7 @@ export function initiativeRules(s, a, ctx) {
   const f = s.resources?.focus;
   if (classLevel(s, 'monk') >= 15 && f && !a.uncannyMetabolism && f.max - f.used <= 3) {
     const before = f.max - f.used, target = Math.min(4, f.max);
-    if (before < target) { f.used = f.max - target; parts.push(ctx.t(`Perfect Focus : ${before} → ${target} points de focalisation`, `Perfect Focus: ${before} → ${target} Focus Points`)); }
+    if (before < target) { f.used = f.max - target; parts.push(ctx.t(`Perfect Focus : ${before} → ${target} points de Credo`, `Perfect Focus: ${before} → ${target} Focus Points`)); }
   }
   const bi = s.resources?.['bardic-inspiration'];
   if (classLevel(s, 'bard') >= 18 && bi && bi.max - bi.used < 2) {
@@ -180,6 +220,9 @@ export function featureAction(K) {
       return K.useResource(s, { id, n: a.n }, ctx);
     }
     if (!def.req(s)) K.fail(t(`${def.en} (${def.fr}) : cette fiche n’a pas cette aptitude.`, `${def.en}: this sheet doesn't have this feature.`), 'no-feature');
+    // Incapacitated (p. 184) : « You can't take any action, Bonus Action, or Reaction » ; seules les aptitudes sans action
+    // (Relentless Endurance, Uncanny Metabolism, Indomitable, Persistent Rage) restent possibles (audit 2.0, N6)
+    if (incapacitated(s) && !def.whileIncap) K.fail(t(`${def.en} (${def.fr}) : impossible en étant Incapable d’agir (ni action, ni action bonus, ni réaction).`, `${def.en}: not while Incapacitated (no action, Bonus Action or Reaction).`), 'incapacitated');
     const md = K.mods(s), pb = profBonus(s.level);
     const msgs = [];
     const cost = typeof def.cost === 'function' ? def.cost(a) : def.cost || 0;
@@ -195,12 +238,13 @@ export function featureAction(K) {
       heal: (n) => { const before = s.hp.current; if (n > 0) K.heal(s, { amount: n, reason: t(def.fr, def.en) }, ctx).msgs.forEach((m) => msgs.push(m)); return s.hp.current - before; },
       tempHp: (n) => { const before = s.hp.temp; s.hp.temp = Math.max(before, n); if (n < before) msgs.push(K.M('info', t(`Déjà ${before} PV temporaires : on garde le plus grand.`, `Already ${before} Temporary Hit Points: you keep the higher amount.`), 'temp-keep-highest', { before })); return s.hp.temp - before; },
       // nom stocké « EN (FR) » comme les états (la fiche ne dépend pas de la langue de l'action) ; un seul effet par aptitude
-      addEffect: (e) => { s.effects = (s.effects || []).filter((x) => x.feature !== e.feature); s.effects.push({ id: `fx-${e.feature}`, name: e.en === e.fr ? e.en : `${e.en} (${e.fr})`, nameEn: e.en, rounds: e.rounds || 0, note: '', feature: e.feature, ...(e.endsOnIncap ? { endsOnIncap: true } : {}) }); },
+      addEffect: (e) => { s.effects = (s.effects || []).filter((x) => x.feature !== e.feature); s.effects.push({ id: `fx-${e.feature}`, name: e.en === e.fr ? e.en : `${e.en} (${e.fr})`, nameEn: e.en, rounds: e.rounds || 0, note: '', feature: e.feature, ...(e.endsOnIncap ? { endsOnIncap: true } : {}), ...(e.endsOn ? { endsOn: e.endsOn } : {}) }); },
       regain: (rid, n) => { const x = s.resources[rid]; if (!x) return 0; const k = n === 'all' ? x.used : Math.min(x.used, n); x.used -= k; return k; },
       endConcentration: (why) => K.endConcentration(s, msgs, ctx, why),
       concentrate: (spell) => { if (s.concentration) msgs.push(K.M('info', t(`Fin de la concentration sur ${s.concentration.spell}.`, `Concentration on ${s.concentration.spell} ends.`), 'concentration-replaced')); s.concentration = { spell, since: ctx.now || new Date().toISOString() }; },
       removeCondition: (cid) => { s.conditions = s.conditions.filter((c) => c.id !== cid); },
       relentless: () => K.relentless(s, msgs, ctx),
+      msg: (tt, m, code, params) => msgs.push(K.M(tt, m, code, params)),
     };
     const out = def.run(s, a, X) || {};
     if (r && cost) r.used += cost;

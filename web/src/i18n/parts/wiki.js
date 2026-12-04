@@ -423,7 +423,7 @@ const K = {
   'wiki.debt.amount': ['Montant', 'Amount'],
   'wiki.debt.unit': ['Pièces', 'Coins'],
   'wiki.debt.reason': ['Pour quoi', 'What for'],
-  'wiki.debt.reasonPh': ['Potion de soins, chambre à l’auberge…', 'Healing potion, a room at the inn…'],
+  'wiki.debt.reasonPh': ['Potion de guérison, chambre à l’auberge…', 'Healing potion, a room at the inn…'],
   'wiki.debt.add': ['Noter', 'Log it'],
   'wiki.debt.added': ['Noté : {from} doit {amount} à {to}.', 'Logged: {from} owes {to} {amount}.'],
   'wiki.debt.list': ['Toutes les dettes', 'All debts'],

@@ -37,6 +37,8 @@ export function modsContext(s) {
     incap: incapacitated(s), armor, untrained: !!(armor && tr.known && !tr.armor.has(armor.type)),
     champ: subLevel(s, 'fighter', 'champion'), barb: classLevel(s, 'barbarian'), rogue: classLevel(s, 'rogue'),
     raging: hasEffect(s, 'rage'), large: hasEffect(s, 'large-form'), sp: getSpecies(s.species), conds: new Set((s.conditions || []).map((c) => c.id)),
+    // Dodge (p. 181, Patient Defense) : perdu sous Incapable d'agir ou à vitesse 0
+    dodging: hasEffect(s, 'dodge') && !incapacitated(s) && speedInfo(s).value > 0,
   };
 }
 export function rollMods(s, spec = {}, cx = modsContext(s)) {
@@ -62,7 +64,7 @@ export function rollMods(s, spec = {}, cx = modsContext(s)) {
   }
   if (kind === 'check') {
     if (spec.skill === 'stealth' && armor?.stealth) disWhy.push(R('armor-stealth', 'Armor (Stealth)', 'Armure (Discrétion)', 92));
-    if (champ >= 3 && spec.skill === 'athletics') advWhy.push(R('remarkable-athlete', 'Remarkable Athlete', 'Athlète remarquable', 49));
+    if (champ >= 3 && spec.skill === 'athletics') advWhy.push(R('remarkable-athlete', 'Remarkable Athlete', 'Athlète accompli', 49));
     if (raging && ab === 'str') advWhy.push(R('rage', 'Rage', 'Rage', 29));
     if (cx.large && ab === 'str') advWhy.push(R('large-form', 'Large Form', 'Forme de géant', 86));
     if (cx.rogue >= 7 && spec.proficient) minD20 = 10;
@@ -72,7 +74,7 @@ export function rollMods(s, spec = {}, cx = modsContext(s)) {
     if (has(s, 'invisible')) advWhy.push(R('invisible', 'Invisible', 'Invisible', 184));
     if (incap) disWhy.push(R('incapacitated', 'Incapacitated', 'Incapable d’agir', 184));
     if (barb >= 7) advWhy.push(R('feral-instinct', 'Feral Instinct', 'Instinct sauvage', 29));
-    if (champ >= 3) advWhy.push(R('remarkable-athlete', 'Remarkable Athlete', 'Athlète remarquable', 49));
+    if (champ >= 3) advWhy.push(R('remarkable-athlete', 'Remarkable Athlete', 'Athlète accompli', 49));
     if (spec.surprised) disWhy.push(R('surprised', 'Surprised', 'Surpris', 13));
   }
   if (kind === 'save') {
@@ -80,6 +82,7 @@ export function rollMods(s, spec = {}, cx = modsContext(s)) {
     if (physical) for (const id of AUTOFAIL_STR_DEX) if (has(s, id)) failWhy.push(COND(id));
     if (sp?.id === 'gnome' && ['int', 'wis', 'cha'].includes(ab)) advWhy.push(R('gnomish-cunning', 'Gnomish Cunning', 'Ruse gnome', 85));
     if (barb >= 2 && ab === 'dex' && !incap) advWhy.push(R('danger-sense', 'Danger Sense', 'Sens du danger', 29));
+    if (cx.dodging && ab === 'dex') advWhy.push(R('dodge', 'Dodge', 'Esquive', 181));
     if (raging && ab === 'str') advWhy.push(R('rage', 'Rage', 'Rage', 29));
     if (untrained && physical) disWhy.push(R('armor-untrained', 'Armor without training', 'Armure sans formation', 92));
     if (barb >= 18 && ab === 'str') floor = s.abilities?.str ?? null;
@@ -137,6 +140,8 @@ export function speedInfo(s, o = {}) {
   const pen = armorSpeedPenalty(s, armor);
   if (pen) P(`Heavy armor (Strength ${pen.need})`, `Armure lourde (Force ${pen.need})`, -pen.penalty, 'armor');
   for (const b of collect(s, 'speed', { level: o.level }).parts) P(b.en, b.fr, b.value, 'bonus', { source: b.source });
+  // Large Form (Goliath 5, p. 86) : « your Speed increases by 10 feet » pendant la transformation
+  if (hasEffect(s, 'large-form')) P('Large Form', 'Forme de géant', 10, 'species');
   const exh = s.exhaustion || 0;
   if (exh) P(`Exhaustion ${exh}`, `Épuisement ${exh}`, -5 * exh, 'exhaustion');
   const zero = SPEED0.filter((id) => has(s, id));

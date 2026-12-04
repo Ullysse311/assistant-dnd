@@ -319,7 +319,7 @@ test('objets : harmonisation (3 maximum, 4 pour un Voleur 13), potion de soins, 
   const r = withRolls([3, 4], () => g.do('drinkPotion'));
   assert.equal(g.s.hp.current, hp + 9); assert.equal(r.data.amount, 9);
   assert.equal(R.findItem(g.s.inventory, 'potion').qty, 1);
-  g.do('combatStart'); g.do('shoot', { n: 3, ammo: 'bolts' }); g.do('combatEnd');
+  g.do('combatStart'); g.do('shoot', { n: 3, ammo: 'bolts' }); g.do('combatEnd', { recover: true }); // récupération demandée (p. 89)
   assert.equal(R.findItem(g.s.inventory, 'carreaux').qty, 8);
   assert.throws(() => g.do('shoot', { ammo: 'arrows' }), /munition/);
 });

@@ -270,8 +270,11 @@ test('R9 autres classes : Second Wind (p. 48), Lay On Hands (p. 53), Divine Spar
   const c = game(mk({ class: 'cleric', level: 7, abilities: { wis: 16 } }));
   c.do('damage', { amount: 20 });
   const ch = c.s.hp.current;
-  c.do('feature', { id: 'divine-spark', mode: 'heal', target: 'self', given: [4, 5] });
-  assert.equal(c.s.hp.current, ch + 4 + 5 + 3, '2d8 + Sag au niveau 7');
+  // audit 2.0 (N9) : Divine Spark vise « another creature » (p. 37) : le soin est chiffré, la fiche du clerc ne change pas
+  assert.throws(() => c.do('feature', { id: 'divine-spark', mode: 'heal', target: 'self', given: [4, 5] }), (e) => e.code === 'target-other-only');
+  const sp = c.do('feature', { id: 'divine-spark', mode: 'heal', given: [4, 5] });
+  assert.equal(sp.data.total, 4 + 5 + 3, '2d8 + Sag au niveau 7');
+  assert.equal(c.s.hp.current, ch);
   const m = game(mk({ class: 'monk', level: 18 }));
   m.do('feature', { id: 'superior-defense' });
   const mh = m.s.hp.current;

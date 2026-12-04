@@ -550,7 +550,8 @@ export default {
       const label = ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : '');
       // Savage Attacker (R11) : deux jets des dés de l'arme, le meilleur proposé ; une fois par tour
       const savage = !!ctx.ui.svSavage && (w.options || []).includes('savage-attacker');
-      const r = savage ? await savageDamage(ctx, ch, expr, label) : await rollDice(ctx, expr, label, { characterId: ch.id });
+      const gwf = w.minDie ? { minDie: w.minDie } : {}; // Great Weapon Fighting (N12)
+      const r = savage ? await savageDamage(ctx, ch, expr, label, gwf) : await rollDice(ctx, expr, label, { characterId: ch.id, ...gwf });
       if (!r) return;
       if (savage) ctx.ui.svSavage = false;
       ctx.ui.critNext = false;

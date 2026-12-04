@@ -1077,7 +1077,7 @@ const en = {
   'outils.srd.yes': 'yes',
   'outils.srd.no': 'no',
   'outils.srd.classes': 'Classes',
-  'outils.srd.hitDie': 'Hit Die: d{d}',
+  'outils.srd.hitDie': 'Hit Point Die: d{d}',
   'outils.srd.attrib': 'Rules content: SRD 5.2.1, CC-BY-4.0 license.',
   'outils.srd.short': 'SRD 5.2.1 · CC-BY-4.0',
   'outils.lex.search': 'Filter the lexicon',

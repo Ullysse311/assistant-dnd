@@ -264,7 +264,9 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
     if (g === null) return null;
     if (g) o = { ...o, ...g };
   }
-  const phys = { given: o.given, dice: o.dice, kind: o.kind && o.kind !== 'd20' ? o.kind : undefined, critOn: o.critOn };
+  const phys = { given: o.given, dice: o.dice, kind: o.kind && o.kind !== 'd20' ? o.kind : undefined, critOn: o.critOn, ...(o.minDie ? { minDie: o.minDie } : {}) };
+  // Great Weapon Fighting (p. 88, audit 2.0 N12) : les 1 et 2 des dés de dégâts comptent pour 3
+  if (o.minDie) label = `${label} · ${termText('Great Weapon Fighting', 'Arme à deux mains')}`;
   try {
     const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck, ...phys }, { queue: false });
     r = { ...res.result, label, expr: res.result?.expr || expr, local: false };

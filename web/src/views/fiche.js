@@ -75,7 +75,7 @@ function reactionsRow(ctx, c) {
   const monk = (c.sheet.classes || []).filter((e) => e.id === 'monk').reduce((t, e) => t + (Number(e.level) || 0), 0);
   if (monk < 3) return '';
   const chip = (k, en, fr) => `<button type="button" class="chip esp-sm${ctx.ui[`g1r:${k}`] ? ' on' : ''}" aria-pressed="${!!ctx.ui[`g1r:${k}`]}" data-a="g1-react" data-k="${k}">${ctx.icon('shield')}<span>${ctx.esc(ctx.termText(en, fr))}</span></button>`;
-  return `<div class="row g1-react" data-key="g1-react">${chip('deflect', 'Deflect Attacks', 'Parade')}${monk >= 4 ? chip('slowFall', 'Slow Fall', 'Chute ralentie') : ''}<small class="muted">${ctx.th('g1.react.hint')}</small></div>`;
+  return `<div class="row g1-react" data-key="g1-react">${chip('deflect', 'Deflect Attacks', 'Déviation d’assaut')}${monk >= 4 ? chip('slowFall', 'Slow Fall', 'Chute ralentie') : ''}<small class="muted">${ctx.th('g1.react.hint')}</small></div>`;
 }
 
 function deathSaves(ctx, c, d) {
@@ -526,7 +526,8 @@ export default {
       const crit = !!ctx.ui.critNext;
       if (crit) expr = critExpr(expr);
       const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
-      const r = await doRoll(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''));
+      const minDie = el.dataset.v === '1' && w.dmgVersatile ? w.minDieVersatile : w.minDie; // Great Weapon Fighting (N12)
+      const r = await doRoll(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), minDie ? { minDie } : {});
       if (!r) return;
       ctx.ui.critNext = false;
       if (sneak) ctx.set({ sneak: false });

@@ -147,7 +147,10 @@ test('parseur → apply : une soirée de jeu tapée en français et en anglais',
   run('empoisonné');
   run('-9 crit orc');
   assert.deepEqual([g.s.hp.current, g.s.hp.temp], [35 - 7 - 4, 0]);
-  run('fin du combat');
+  const fin = run('fin du combat');
+  assert.equal(g.s.inventory.find((i) => i.nameEn === 'Arrows').qty, 17, 'récupération proposée, pas appliquée (p. 89, audit 2.0 N13)');
+  const o = fin.msgs.find((m) => m.code === 'offer-recover-ammo').offer;
+  g.do(o.action, o.args);
   assert.equal(g.s.inventory.find((i) => i.nameEn === 'Arrows').qty, 18);
   run('- poisoned');
   run('+12 gp loot');

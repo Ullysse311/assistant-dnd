@@ -110,6 +110,10 @@ export function buildAttacks(s, ctx) {
     const heavy = w.propIds.includes('heavy');
     const heavyDis = heavy && ((ranged ? s.abilities.dex : s.abilities.str) < 13); // Heavy (p. 89)
     const gwf = feats.has('great-weapon-fighting') && !ranged && (w.propIds.includes('two-handed') || w.propIds.includes('versatile')); // p. 88
+    // Great Weapon Fighting (p. 88) : un 1 ou un 2 sur un dé de dégâts compte pour 3 quand l'arme est tenue à deux mains :
+    // toujours pour Two-Handed, seulement les dégâts à deux mains (dmgVersatile) pour Versatile. À passer à roll({ minDie })
+    const gwfMin = gwf && w.propIds.includes('two-handed') ? 3 : null;
+    const gwfMinVersatile = gwf && dmgVersatile ? 3 : null;
     const kindName = (w.srdId ? srdWeapon(w.srdId)?.en : w.nameEn || w.name || '').toLowerCase();
     const masteryActive = w.unarmed || !w.mastery ? false : !wm ? false : chosen.length ? chosen.includes(kindName) : null;
     const options = [];
@@ -117,13 +121,14 @@ export function buildAttacks(s, ctx) {
     if (light) options.push('light-extra');
     if (sneak && !w.unarmed && (finesse || ranged)) options.push('sneak-attack'); // Sneak Attack : Finesse ou arme à distance (p. 62)
     if (monk && w.unarmed && maActive) options.push('martial-arts-bonus');
-    if (monk >= 5 && monkOk) options.push('stunning-strike');
+    // Stunning Strike (p. 51) : frappe à mains nues ou arme de moine, sans condition d'armure (audit 2.0, N14)
+    if (monk >= 5 && (w.unarmed || isMonkWeapon(w))) options.push('stunning-strike');
     const abn = ABILITIES.find((x) => x.id === ab);
     const parts = [{ en: abn.en, fr: abn.fr, value: m }, ...(prof ? [{ en: 'Proficiency', fr: 'Maîtrise', value: pb }] : []),
       ...(magic ? [{ en: 'Magic', fr: 'Magique', value: magic }] : []), ...(archery ? [{ en: 'Archery', fr: 'Archery (Archerie)', value: 2 }] : []), ...atkB.parts];
     return {
       ...w0, hit, dmg, ...(dmgVersatile ? { dmgVersatile } : {}), ...(dmgOffhand ? { dmgOffhand } : {}), abilityUsed: ab, dmgType: w.dmgType, ...(w.type === undefined ? { type: w.dmgType } : {}),
-      ranged, thrown, range: w.range, mastery: w.mastery, masteryActive, critOn, heavyDis, gwf, martialArts: monkOk, options, parts,
+      ranged, thrown, range: w.range, mastery: w.mastery, masteryActive, critOn, heavyDis, gwf, ...(gwfMin ? { minDie: gwfMin } : {}), ...(gwfMinVersatile ? { minDieVersatile: gwfMinVersatile } : {}), martialArts: monkOk, options, parts,
       ...(rage ? { rageDamage: rage } : {}), ...(dmgB.parts.length ? { dmgParts: dmgB.parts } : {}),
       en: w.nameEn || w.name || '', fr: w.name || w.nameEn || '',
     };
@@ -155,7 +160,7 @@ export function buildAttacks(s, ctx) {
   const grabAb = maActive && md.dex > md.str ? 'dex' : 'str';
   const grapple = { dc: 8 + md[grabAb] + pb, ability: grabAb };
   const options = [];
-  if (feats.has('savage-attacker')) options.push({ id: 'savage-attacker', en: 'Savage Attacker', fr: 'Savage Attacker (Sauvagerie)', once: 'turn', page: 87, desc: { en: 'Once per turn when you hit with a weapon: roll its damage dice twice and use either roll.', fr: 'Une fois par tour, quand tu touches avec une arme : lance deux fois ses dés de dégâts et garde l’un des deux jets.' } });
+  if (feats.has('savage-attacker')) options.push({ id: 'savage-attacker', en: 'Savage Attacker', fr: 'Savage Attacker (Sauvagerie martiale)', once: 'turn', page: 87, desc: { en: 'Once per turn when you hit with a weapon: roll its damage dice twice and use either roll.', fr: 'Une fois par tour, quand tu touches avec une arme : lance deux fois ses dés de dégâts et garde l’un des deux jets.' } });
   if (sneak) options.push({ id: 'sneak-attack', en: 'Sneak Attack', fr: 'Sneak Attack (Attaque sournoise)', dice: `${sneak}d6`, once: 'turn', page: 62, desc: { en: 'Once per turn, Finesse or Ranged weapon, with Advantage or an ally next to the target (and no Disadvantage).', fr: 'Une fois par tour, arme de finesse ou à distance, avec l’avantage ou un allié à côté de la cible (et sans désavantage).' } });
   if (monk && maActive) options.push({ id: 'martial-arts-bonus', en: 'Martial Arts: Bonus Unarmed Strike', fr: 'Martial Arts (Arts martiaux) : frappe à mains nues en action bonus', action: 'bonus', page: 50 });
   if (rageDmg) options.push({ id: 'rage', en: 'Rage Damage', fr: 'Rage Damage (dégâts de Rage)', value: rageDmg, page: 29 });

@@ -183,7 +183,7 @@ export default {
     'g1.feat.usesLong': '{n} sur {max} restant',
     'g1.feat.cost': 'coûte {n}',
     'g1.feat.noFocus': 'Sans point',
-    'g1.feat.noFocusLong': '{name}, version sans point de focalisation',
+    'g1.feat.noFocusLong': '{name}, version sans point de Credo',
     'g1.trig.initiative': 'Au jet d’initiative',
     'g1.trig.zero-hp': 'En tombant à 0 PV',
     'g1.trig.hit': 'Après un coup réussi',

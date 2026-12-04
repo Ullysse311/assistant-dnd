@@ -3,9 +3,17 @@ import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
-import { hpState, applyAction } from './characters.js';
+import { hpState, applyAction, loadRules, rulesSync } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
+
+await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
+/** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
+function sheetAc(sheet) {
+  const R = rulesSync();
+  if (R?.derive) { try { const ac = Number(R.derive(sheet).ac); if (Number.isFinite(ac)) return ac; } catch { /* fiche illisible : repli */ } }
+  return sheet.ac ?? null;
+}
 
 const MAX = 60;
 
@@ -62,7 +70,7 @@ export function project(ctx, actor, row) {
       const level = ch.owner_id === actor.userId ? 'owner' : actor.isGm ? ch.share_gm : ch.share_group;
       if (level === 'owner' || level === 'full') out.hp = { current: sheet.hp?.current ?? null, max: sheet.hp?.max ?? null, temp: sheet.hp?.temp ?? 0 };
       if (level !== 'name') out.hpState = hpState(sheet, ch.status);
-      if (level === 'owner' || level === 'full') out.ac = sheet.ac ?? null;
+      if (level === 'owner' || level === 'full') out.ac = sheetAc(sheet);
       // une seule vérité : les états d'un personnage joueur sont ceux de sa fiche (selon ce que son joueur partage)
       const st = level === 'name' ? { conditions: [], exhaustion: 0 } : sheetConditions(sheet);
       out.conditions = st.conditions;
