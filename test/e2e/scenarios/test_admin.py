@@ -127,6 +127,18 @@ def t_admin(b):
     me = '.adm-users > li:has-text("@julien")'
     p.click(f'{me} summary'); settle(p, 200)
     assert p.locator(f'{me} [data-a="adm-block"]').count() == 0
+    # dernier administrateur actif : le bouton est grisé, avec l'explication (QA MJ-25) ; on nomme un second
+    # administrateur (le compte du test) pour vérifier la confirmation forte, puis on le rétrograde
+    if p.locator(f'{me} [data-a="adm-unadmin"]').is_disabled():
+        assert 'dernier administrateur actif' in p.inner_text(me), p.inner_text(me)
+        tid = [u for u in api(p, 'GET', '/api/admin/users?q=testeur')['body']['items'] if u['username'] == 'testeur'][0]['id']
+        assert api(p, 'POST', f'/api/admin/users/{tid}/admin', {'confirm': True, 'isAdmin': True})['status'] == 200
+        admin_section(p); p.fill('#adm-q', 'julien'); settle(p, 600)
+        p.click(f'{me} summary'); settle(p, 200)
+        ST_TID = tid
+    else:
+        ST_TID = None
+    assert not p.locator(f'{me} [data-a="adm-unadmin"]').is_disabled()
     p.click(f'{me} [data-a="adm-unadmin"]')
     p.wait_for_selector(f'{TOP} #f-confirmUsername', timeout=6000)
     p.fill(f'{TOP} #f-confirmUsername', 'pas-moi')
@@ -134,6 +146,8 @@ def t_admin(b):
     assert 'ne correspond pas' in p.inner_text(f'{TOP} .form-err')
     p.locator(TOP).last.locator('[data-close]').first.click(); settle(p, 400)
     assert api(p, 'GET', '/api/admin/users')['status'] == 200, 'toujours administrateur'
+    if ST_TID:
+        assert api(p, 'POST', f'/api/admin/users/{ST_TID}/admin', {'confirm': True, 'isAdmin': False})['status'] == 200
 
     # journal d'administration
     p.fill('#adm-q', ''); settle(p, 400)

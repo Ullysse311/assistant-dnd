@@ -2,7 +2,7 @@
    brouillard (révéler, cacher, toute une salle), annuler / refaire, enregistrement automatique (avec fusion sur conflit),
    image masquée pour les joueurs quand le brouillard couvre une image importée, export PNG, générateur et calage de la
    grille sur une image. Tout le dessin vient de _carte-render.js ; la donnée de shared/mapdata.js. */
-import { decodeMap, encodeMap, cellAt, cellCorners, cellDistance, neighbors, gridInfo, gridCover, SQ, HEX, FEAT, featChar, featMask, isWalk, LIMITS } from '../../../shared/mapdata.js';
+import { decodeMap, encodeMap, cellAt, cellCorners, cellDistance, neighbors, gridInfo, gridCover, SQ, HEX, FEAT, featChar, featMask, isWalk, LIMITS, rleEncode, rleDecode } from '../../../shared/mapdata.js';
 import { generate, randomSeed, GEN_SIZES } from '../../../shared/mapgen.js';
 import { mapSvg, SVG_RULES, CT_VARS } from './_carte-render.js';
 import { esc } from '../core/util.js';
@@ -28,10 +28,32 @@ const EDS = new Map();
 export function editorOf(map) {
   let ed = EDS.get(map.id);
   if (!ed) {
-    ed = { id: map.id, m: decodeMap(map.data), version: map.version, data: map.data, undo: [], redo: [], dirty: false, saving: false, timer: null, err: '', revealedSince: 0, maskDirty: false, announce: false, oldMask: null, st: null, savedAt: null };
+    const m = decodeMap(map.data);
+    ed = { id: map.id, m, version: map.version, data: map.data, undo: [], redo: [], dirty: false, saving: false, timer: null, err: '', revealedSince: 0, maskDirty: false, announce: false, oldMask: null, st: null, savedAt: null, ann: annOf(map.data, m) };
     EDS.set(map.id, ed);
   }
   return ed;
+}
+/**
+ * Cases révélées au moment de la dernière annonce à la table (data.fog.ann, RLE de « r »/« h », réservé à l'auteur et au
+ * MJ : jamais transmis aux joueurs), ou null si la table n'a jamais été prévenue (QA MJ-14).
+ */
+function annOf(data, m) {
+  const a = data?.fog?.ann;
+  if (!a || !m?.n) return null;
+  try { const s = rleDecode(a, m.n, 'rh'); return s.length === m.n ? s : null; } catch (e) { return null; }
+}
+/**
+ * Cases révélées que la table n'a pas encore été prévenue de voir : depuis la dernière annonce, ou toutes celles qui
+ * sont révélées si elle n'a jamais été prévenue (carte publiée après coup, QA MJ-14).
+ */
+export function unannounced(ed) {
+  const m = ed?.m;
+  if (!m?.fogOn || !m.rev) return 0;
+  const ann = ed.ann && ed.ann.length === m.n ? ed.ann : null;
+  let n = 0;
+  for (let i = 0; i < m.n; i++) if (m.rev[i] === 'r' && (!ann || ann[i] !== 'r')) n++;
+  return n;
 }
 export const peekEditor = (id) => EDS.get(id) || null;
 /** Éditeur créé à partir d'un modèle neuf (première grille posée sur une carte). */
@@ -247,6 +269,8 @@ export function dataOf(ed) {
   const m = ed.m;
   const out = { ...(ed.data || {}), ...encodeMap(m), width: m.width, height: m.height };
   if (m.gen) out.gen = m.gen; else delete out.gen;
+  // dernière annonce à la table (même grille seulement : une nouvelle grille repart de zéro)
+  if (m.fogOn && out.fog && ed.ann && ed.ann.length === m.n) out.fog = { ...out.fog, ann: rleEncode(ed.ann) };
   return out;
 }
 /**
@@ -257,8 +281,10 @@ export async function saveEditor(ed, entry, hooks) {
   if (ed.saving) { ed.again = true; return null; }
   ed.saving = true; ed.err = '';
   const announce = ed.announce;
+  const annRev = announce ? ed.m.rev : null;
   try {
     let data = dataOf(ed);
+    if (announce && data.fog && ed.m.fogOn) data = { ...data, fog: { ...data.fog, ann: rleEncode(annRev) } };
     let newMask = null;
     if (ed.m.image && ed.m.fogOn && ed.maskDirty) {
       ed.maskDirty = false;
@@ -277,7 +303,7 @@ export async function saveEditor(ed, entry, hooks) {
     const old = ed.data?.playerImage;
     if (newMask && old && old !== newMask) hooks.del(old).catch(() => {});
     ed.version = res.version; ed.data = res.data; ed.dirty = false; ed.savedAt = Date.now();
-    if (announce) { ed.announce = false; ed.revealedSince = 0; }
+    if (announce) { ed.announce = false; ed.revealedSince = 0; ed.ann = annRev; }
     hooks.mapsKeyPatch(res);
     return res;
   } catch (e) {

@@ -9,6 +9,7 @@ import { t, th, fmtRel } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import * as W from './_wiki.js';
 import { toCp, magicItems } from './_wikilib.js';
+import { hasOwnCharacter } from './_objet.js';
 
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
@@ -169,8 +170,10 @@ function lootCard(ctx, l, hl) {
   const can = l.canWrite && W.canCreate(ctx);
   const items = d.items || [];
   const coinsTxt = Object.values(d.coins || {}).some((v) => Number(v)) ? W.coins(ctx, totalCp({ coins: d.coins })) : '';
-  // « Prendre » (action de G1 : l'objet arrive dans le sac du personnage, avec entryId) ; jamais pour un invité
-  const take = (it, i) => (ctx.role && ctx.role !== 'guest' ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : '');
+  // « Prendre » (action de G1 : l'objet arrive dans le sac du personnage, avec entryId) ; jamais pour un invité, ni pour
+  // qui n'a pas de personnage actif (le MJ, QA MJ-27)
+  const canTake = ctx.role && ctx.role !== 'guest' && hasOwnCharacter(ctx);
+  const take = (it, i) => (canTake ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : '');
   const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
       <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span></span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);

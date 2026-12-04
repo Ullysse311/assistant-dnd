@@ -268,7 +268,7 @@ const en = {
   'cartes.src.blank': 'Parchment',
   'cartes.new.grid': 'Grid over the picture',
   'cartes.new.fog': 'Fog of discovery',
-  'cartes.new.fogHint': 'Players only receive the squares you reveal.',
+  'cartes.new.fogHint': 'Players only receive the cells you reveal.',
   'cartes.grid.none': 'None',
   'cartes.grid.hex': 'Hexes',
   'cartes.grid.square': 'Squares',

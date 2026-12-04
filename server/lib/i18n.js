@@ -97,6 +97,14 @@ const EXACT = {
   'Tu ne peux ajouter une entrée qu’à tes propres registres.': 'You can only add entries to your own registers.',
   'Sauvegarde trop volumineuse pour un import.': 'This backup is too large to import.',
   'Trop d’imports en peu de temps : réessaie plus tard.': 'Too many imports in a short time: try again later.',
+  // QA 2.0 du MJ et de l'administrateur (chantier Q2) : compte bloqué, sauvegardes depuis l'appli
+  'Ce compte est bloqué : contacte l’administrateur.': 'This account is blocked: contact the administrator.',
+  'Une sauvegarde est déjà en cours.': 'A backup is already running.', 'Sauvegarde introuvable.': 'Backup not found.',
+  'Une sauvegarde vient d’être faite : réessaie dans quelques secondes.': 'A backup was just made: try again in a few seconds.',
+  'Place insuffisante pour une sauvegarde : libère de la place sur le serveur.': 'Not enough free space for a backup: free some space on the server.',
+  'Mot de passe incorrect.': 'Wrong password.',
+  'Les effets d’un personnage joueur se suivent sur sa fiche (effets en cours).': 'A player character’s effects are tracked on their sheet (ongoing effects).',
+  'Cet état n’est pas sur ce combattant.': 'This condition is not on this combatant.',
   'Expression de dés invalide.': 'Invalid dice expression.', 'Guide introuvable.': 'Guide not found.', 'Seul le MJ peut trancher.': 'Only the GM can decide this.', 'Tu ne peux inscrire que toi-même.': 'You can only sign yourself up.', 'Tu ne peux modifier que ta propre réponse.': 'You can only change your own answer.', 'Seul l’un des deux joueurs concernés solde une dette.': 'Only one of the two players involved can settle a debt.', 'Un invité utilise seulement sa propre clé.': 'Guests can only use their own key.', 'Tu as beaucoup sollicité l’IA : réessaie dans un moment.': 'You have been using the AI a lot: try again later.', 'Service de notifications non reconnu.': 'Unrecognized push service.', 'Masqué par le MJ.': 'Hidden by the GM.', 'Aucune campagne.': 'No campaign.',
 };
 const PATTERNS = [
@@ -112,6 +120,7 @@ const PATTERNS = [
   [/^Valeur interdite : « (.+) »\.$/, (m) => `Forbidden value: "${m[1]}".`],
   [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
   [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],
+  [/^La sauvegarde a échoué : (.+)$/s, (m) => `The backup failed: ${m[1]}`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

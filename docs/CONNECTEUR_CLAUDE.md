@@ -112,12 +112,12 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `get_bonuses` | les bonus sourcés (MJ, objet, don, autre) et le **détail des calculs** : « 30 (Orc) + 10 (Déplacement sans armure) + 20 (Accordé par le MJ) = 60 ft » pour la CA, la vitesse, l'initiative, les PV maximum, les sauvegardes, le DD et l'attaque des sorts | non |
 | `gm_bonus` | **MJ seulement** : accorder ou retirer un bonus du MJ sur un personnage de sa campagne ; le joueur est prévenu et le voit dans l'historique de sa fiche | oui |
 | `update_stock` | une réserve (pain, flèches de rechange…) : `delta` (+3, −1) ou `set` ; jamais sous 0 | oui |
-| `list_features` / `use_feature` | les aptitudes du SRD utilisables en un geste (Second Wind, Rage, Flurry of Blows, Lay On Hands…) avec leurs utilisations restantes ; les utiliser (dés physiques acceptés dans `dice`) | non / oui |
+| `list_features` / `use_feature` | les aptitudes du SRD utilisables en un geste (Second Wind, Rage, Flurry of Blows, Lay On Hands…) avec leurs utilisations restantes ; les utiliser par leur identifiant ou leur nom (dés physiques acceptés dans `dice`) | non / oui |
 | `get_xp` | XP, niveau, seuil suivant, montée de niveau disponible (jamais imposée), registre d'XP ; indique si la campagne progresse à l'XP ou aux jalons | non |
 | `award_xp` | **MJ seulement** : attribuer de l'XP à un ou plusieurs personnages (motif, séance) ; chaque joueur est prévenu | oui |
 | `list_registers` / `add_register_entry` | lire les registres (chaussures gauches, carnet des boulangeries…) et ajouter une entrée à **tes** registres, avec les types de champ (note, montant « 2 po 5 pa », quantité, choix, date…) | non / oui |
 | `get_map` | lire une carte telle que tu as le droit de la voir : grille, part révélée, terrains, étiquettes, symboles, repères ; le **brouillard est appliqué par le serveur** | non |
-| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses séances, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule) | non |
+| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses séances, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule ; joueur ou MJ, pas un invité, comme dans l'appli) | non |
 
 Le serveur propose 39 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**.
 

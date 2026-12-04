@@ -205,7 +205,8 @@ def t_hex(b):
     assert pj.locator('[data-a="ct-mode"]').count() == 0, 'pas d’éditeur pour un joueur'
     assert pj.locator('.ct-svg .ct-fog').count() == 1
     desc = pj.inner_text('#ct-desc')
-    assert f'{shown} cases révélées' in desc, desc
+    # région en hexagones : « hexagones », pas « cases » (QA MJ-13)
+    assert f'{shown} hexagones révélés' in desc, desc
     no_overflow(pj, 'hex julien mobile')
     issues = pj.evaluate(A11Y); assert not issues, issues
     snap(pj, 'hex_julien_mobile_clair', full=True)

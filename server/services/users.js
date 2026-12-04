@@ -37,7 +37,11 @@ export function checkLogin(ctx, username, password, lc = {}) {
   if (!gate.ok) throw new AppError(429, 'rate_limited', 'Trop de tentatives sur ce compte. Réessaie dans quelques minutes.', { retryAfter: gate.retryAfter });
   // calcul systématique pour ne pas révéler l'existence du compte par le temps de réponse
   const ok = verifyPassword(password, row?.pass_hash || 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAA');
-  if (!row || !ok || row.disabled) { noteLoginFailure(ctx, username, { ip: lc.ip }); throw unauthorized('Identifiant ou mot de passe incorrect.'); }
+  if (!row || !ok) { noteLoginFailure(ctx, username, { ip: lc.ip }); throw unauthorized('Identifiant ou mot de passe incorrect.'); }
+  // compte bloqué : dit seulement à qui a donné le BON mot de passe (les autres lisent « incorrect », QA MJ-25). Ce
+  // n'est ni un échec (le mot de passe est juste : rien n'a été deviné) ni une réussite (les compteurs ne repartent pas
+  // de zéro) ; le contrôle des limites, lui, a déjà eu lieu avant la vérification.
+  if (row.disabled) throw new AppError(403, 'account_disabled', 'Ce compte est bloqué : contacte l’administrateur.');
   noteLoginSuccess(ctx, username, { ip: lc.ip });
   return publicUser(row);
 }

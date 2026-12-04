@@ -100,7 +100,7 @@ function builder(ctx, e, monsters, table, party) {
   };
   const s = sheet({
     title: `${ctx.icon('mjSwords')} ${ctx.th(e ? 'mj.enc.editTitle' : 'mj.enc.new')}`, wide: true, body: body(),
-    foot: `<span class="pill line">${ctx.icon('lock')}${ctx.th('vis.private')}</span><button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${ctx.icon('check')}<span>${ctx.th('ui.save')}</span></button>`,
+    foot: `<span class="small muted q2-footnote">${ctx.icon('lock')}<span>${ctx.th('q2.enc.private')}</span></span><button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${ctx.icon('check')}<span>${ctx.th('ui.save')}</span></button>`,
   });
   const redraw = () => s.setBody(body());
   const val = (n) => s.el.querySelector(`[name="${n}"]`)?.value ?? '';

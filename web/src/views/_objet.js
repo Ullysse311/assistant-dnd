@@ -12,7 +12,7 @@
 import { esc, uid } from '../core/util.js';
 import { fieldHtml } from '../core/dom.js';
 import { DAMAGE_TYPES, WEAPON_PROPERTIES, SKILLS } from '../../../shared/i18n-terms.js';
-import { bonusTargets, targetName } from './_marches-logic.js';
+import { bonusTargets, targetName, effectValue } from './_marches-logic.js';
 import { confirmGroupPublish } from '../core/publish.js';
 
 export const RARITIES = [['common', 'Common', 'Courant'], ['uncommon', 'Uncommon', 'Peu courant'], ['rare', 'Rare', 'Rare'], ['very-rare', 'Very Rare', 'Très rare'], ['legendary', 'Legendary', 'Légendaire'], ['artifact', 'Artifact', 'Artefact'], ['varies', 'Varies', 'Variable']];
@@ -113,7 +113,7 @@ export function itemRows(ctx, entry) {
   }
   if (it.bonuses?.length) {
     const list = itemTargets();
-    add('marches.item.effects', it.bonuses.map((b) => { const n = targetName(b.target, list); return `${esc(tt(ctx, n.en, n.fr))} ${esc(/^resist\./.test(b.target) ? '' : sgn(b.value))}${b.requires ? ` <span class="muted">(${esc(ctx.t(b.requires.attuned ? 'marches.item.ifAttuned' : 'marches.item.ifEquipped'))})</span>` : ''}`.trim(); }).join(' · '));
+    add('marches.item.effects', it.bonuses.map((b) => { const n = targetName(b.target, list); return `${esc(tt(ctx, n.en, n.fr))} ${esc(/^resist\./.test(b.target) ? '' : typeof b.value === 'number' ? effectValue(b.target, b.value, ctx.lang) : sgn(b.value))}${b.requires ? ` <span class="muted">(${esc(ctx.t(b.requires.attuned ? 'marches.item.ifAttuned' : 'marches.item.ifEquipped'))})</span>` : ''}`.trim(); }).join(' · '));
   }
   if (it.weight != null) add('marches.item.weight', esc(ctx.t('marches.item.lb', { n: ctx.fmtNum(it.weight) })));
   if (it.value != null) add('marches.item.value', esc(ctx.t('marches.item.gp', { n: ctx.fmtNum(it.value) })));
@@ -198,9 +198,11 @@ export function readItemForm(form, data = {}) {
 
 // ------------------------------------------------------------ « Donner » (MJ) et « Prendre » (joueur)
 /** Boutons d'action de la fiche « objet » : « Prendre » (personnage du lecteur) et « Donner » (MJ). */
+/** Le lecteur a-t-il un personnage actif à qui donner l'objet ? (le MJ sans personnage : pas de « Prendre », QA MJ-27) */
+export const hasOwnCharacter = (ctx) => (ctx.use(ctx.path('/characters')).data?.items || []).some((c) => c.mine && c.status === 'active');
 export function itemActionsHtml(ctx, entry) {
   if (!entry || entry.type !== 'item' || entry.deletedAt || !ctx.role || ctx.role === 'guest') return '';
-  const take = ctx.role !== 'guest' ? `<button type="button" class="btn" data-a="item-take" data-entry="${esc(entry.id)}">${ctx.icon('bag')}<span>${ctx.th('marches.item.take')}</span></button>` : '';
+  const take = ctx.role !== 'guest' && hasOwnCharacter(ctx) ? `<button type="button" class="btn" data-a="item-take" data-entry="${esc(entry.id)}">${ctx.icon('bag')}<span>${ctx.th('marches.item.take')}</span></button>` : '';
   const give = ctx.role === 'gm' ? `<button type="button" class="btn" data-a="mh-item-give" data-id="${esc(entry.id)}">${ctx.icon('mjGem')}<span>${ctx.th('marches.item.give')}</span></button>` : '';
   return take + give;
 }

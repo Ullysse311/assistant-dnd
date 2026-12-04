@@ -3,7 +3,7 @@
    status scheduled), puis terminée ou annulée. Annonce Slack après confirmation montrant le texte exact ; ajout à
    l'agenda (export ICS). Une proposition est publiée au groupe (sinon le MJ ne la voit pas), après la confirmation
    de première publication ; celui qui propose y est inscrit d'office. Un brouillon privé reste possible. */
-import { isGm, canCreate, head, skel, errBox, emptyBox, byline, memberName, patchData, refreshEntries, slackConfirm, icsLink, fmtSlot, todayIso, datalist, findByTitle, entryHref, visPill } from './_mj.js';
+import { isGm, canCreate, head, skel, errBox, emptyBox, byline, memberName, patchData, refreshEntries, slackConfirm, slackConfigured, slackReady, icsLink, fmtSlot, todayIso, datalist, findByTitle, entryHref, visPill } from './_mj.js';
 import { esc } from '../core/util.js';
 import { confirmFirstGroup } from './_espace.js';
 import { mdEntry } from './_shared.js';
@@ -89,7 +89,7 @@ function card(ctx, e, chars, places, prio = new Set()) {
       ${owner && e.visibility !== 'group' ? `<button type="button" class="btn sm" data-a="exp-publish" data-id="${esc(e.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}
       ${gm && st === 'proposed' && e.visibility === 'group' ? `<button type="button" class="btn sm primary" data-a="exp-approve" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.exp.approve')}</span></button>` : ''}
       ${st === 'scheduled' ? icsLink(ctx) : ''}
-      ${(gm || owner) && st === 'scheduled' ? `<button type="button" class="btn sm" data-a="exp-slack" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.slack.announce')}</span></button><button type="button" class="btn sm" data-a="exp-done" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.exp.markDone')}</span></button>` : ''}
+      ${(gm || owner) && st === 'scheduled' ? `${slackConfigured(ctx) ? `<button type="button" class="btn sm" data-a="exp-slack" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.slack.announce')}</span></button>` : ''}<button type="button" class="btn sm" data-a="exp-done" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.exp.markDone')}</span></button>` : ''}
       ${(gm || owner) && (st === 'proposed' || st === 'scheduled') ? `<button type="button" class="btn sm ghost danger" data-a="exp-cancel" data-id="${esc(e.id)}">${th('mj.exp.cancel')}</button>` : ''}
       ${extra.buttons}
       ${gm && (st === 'done' || st === 'cancelled') ? `<button type="button" class="btn sm ghost" data-a="exp-reopen" data-id="${esc(e.id)}">${icon('undo')}<span>${th('mj.exp.reopen')}</span></button>` : ''}
@@ -184,7 +184,8 @@ export default {
       ctx.toast(ctx.t('mj.exp.approved', { title: e.title }), { type: 'ok' });
       const fresh = await ctx.api.get(ctx.path(`/entries/${e.id}`));
       const chars = ctx.store.get(ctx.path('/characters'))?.items || [];
-      if (await ctx.confirm(ctx.t('mj.exp.announceQ'), { title: ctx.t('mj.slack.announce'), ok: ctx.t('mj.exp.announceYes'), cancel: ctx.t('mj.later') })) await slackConfirm(ctx, slackText(ctx, fresh, chars));
+      // annonce Slack proposée seulement si Slack est configuré (QA MJ-15)
+      if (await slackReady(ctx) && await ctx.confirm(ctx.t('mj.exp.announceQ'), { title: ctx.t('mj.slack.announce'), ok: ctx.t('mj.exp.announceYes'), cancel: ctx.t('mj.later') })) await slackConfirm(ctx, slackText(ctx, fresh, chars));
     },
     'exp-slack': async (el, ctx) => {
       const e = findExp(ctx, el.dataset.id);

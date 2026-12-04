@@ -12,7 +12,8 @@ import { openHpPad } from '../core/hppad.js';
 import * as E from './_espace.js';
 import { act, rollDice, rollHtml, commandBar } from './_espace.js';
 import { sneakDice, critExpr } from './_espace-logic.js';
-import { myTurnHtml, effectsHtml, attackOptionsHtml, savageDamage, bilanPromptHtml, openGmBilan, rollInitiative, joinCombat, freshChar } from './_soiree-tour.js';
+import { myTurnHtml, effectsHtml, attackOptionsHtml, savageDamage, bilanPromptHtml, rollInitiative, joinCombat, freshChar } from './_soiree-tour.js';
+import { openGmBilan, endedCombatsHtml } from './_mj-bilan.js';
 import { physicalDice } from './_soiree-des.js';
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
@@ -38,8 +39,38 @@ function hpHtml(ctx, c, lead) {
   if (c.kind !== 'pc' && !lead && !['down', 'dead'].includes(c.hpState)) return '';
   return `<span class="pill ${S.hpTone(c.hpState)} so-state">${c.kind !== 'pc' && ['down', 'dead'].includes(c.hpState) ? ctx.th('soiree.combat.defeated') : S.hpWord(c.hpState)}</span>`;
 }
+/** Durée d'un état (meneur seulement, QA MJ-10) : la durée posée sur cet état, ou null. */
+const timerOf = (c, x) => (c.timers || []).find((t) => S.condText(t.cond) === S.condText(x)) || null;
+/** Texte court d'une durée : « 2 rounds », « fin de ce tour », « écoulée ». */
+function timerShort(ctx, t) {
+  if (!t) return '';
+  if (t.expired) return ctx.t('q2.cond.expired');
+  return t.left ? ctx.t('q2.cond.left', { n: t.left }) : ctx.t(t.edge === 'start' ? 'q2.cond.startNow' : 'q2.cond.endNow');
+}
+/** Texte complet : « 1 round : jusqu'à la fin du tour de Goblin (round 3) ». */
+function timerLong(ctx, t) {
+  if (!t) return '';
+  const who = t.refName || ctx.t('q2.cond.someone');
+  return ctx.t(t.edge === 'start' ? 'q2.cond.untilStart' : 'q2.cond.untilEnd', { name: who, round: t.round, n: t.rounds });
+}
 function condsHtml(ctx, c) {
-  return (c.conditions || []).length ? `<span class="so-conds">${c.conditions.map((x) => `<span class="pill line">${ctx.esc(condLabel(ctx, x, x === 'exhaustion' ? c.exhaustion : 0))}</span>`).join('')}</span>` : '';
+  return (c.conditions || []).length ? `<span class="so-conds">${c.conditions.map((x) => {
+    const tm = timerOf(c, x);
+    const label = condLabel(ctx, x, x === 'exhaustion' ? c.exhaustion : 0);
+    return `<span class="pill line${tm?.expired ? ' warn' : ''}"${tm ? ` title="${ctx.esc(timerLong(ctx, tm))}"` : ''}>${ctx.esc(label)}${tm ? ` <span class="so-timer">${ctx.icon('hourglass')}${ctx.esc(timerShort(ctx, tm))}</span>` : ''}</span>`;
+  }).join('')}</span>` : '';
+}
+/** Rappel du meneur : durées écoulées (l'état reste tant que le meneur ne le retire pas). */
+function expiredHtml(ctx, combat) {
+  if (!combat.canDrive) return '';
+  const list = [];
+  for (const c of combat.order || []) for (const t of c.timers || []) if (t.expired && (c.conditions || []).some((x) => S.condText(x) === S.condText(t.cond))) list.push({ c, t });
+  if (!list.length) return '';
+  const { th, esc, icon } = ctx;
+  return `<section class="banner warn so-expired" data-key="expired" role="status" aria-live="polite">${icon('hourglass')}<div class="grow"><b>${th('q2.cond.overTitle')}</b>
+    <ul class="list">${list.map(({ c, t }) => `<li data-key="ex-${esc(c.id)}-${esc(t.cond)}"><span class="grow">${th('q2.cond.overLine', { cond: condLabel(ctx, t.cond), name: c.name })}<br><span class="s">${esc(timerLong(ctx, t))}</span></span>
+      <span class="row nowrap"><button type="button" class="btn sm primary" data-a="cb-timer-drop" data-id="${esc(c.id)}" data-cond="${esc(t.cond)}">${icon('x')}<span>${th('q2.cond.drop')}</span></button>
+      <button type="button" class="btn sm ghost" data-a="cb-timer-keep" data-id="${esc(c.id)}" data-cond="${esc(t.cond)}">${th('q2.cond.keep')}</button></span></li>`).join('')}</ul></div></section>`;
 }
 function kindIcon(ctx, c) {
   const k = c.kind === 'pc' ? 'user' : c.kind === 'ally' ? 'shield' : c.kind === 'lair' ? 'castle' : 'skull';
@@ -82,7 +113,7 @@ function groupHtml(ctx, combat, g, o) {
   const chips = g.members.map((m) => {
     const hp = m.hp && m.hp.max != null ? `${m.hp.current}/${m.hp.max}` : ['down', 'dead'].includes(m.hpState) ? th('soiree.combat.defeated') : '';
     // états du membre (À terre…) : visibles de tous, sous forme courte dans la puce
-    const cond = (m.conditions || []).map((x) => condLabel(ctx, x, x === 'exhaustion' ? m.exhaustion : 0)).join(', ');
+    const cond = (m.conditions || []).map((x) => { const tm = o.lead ? timerOf(m, x) : null; return `${condLabel(ctx, x, x === 'exhaustion' ? m.exhaustion : 0)}${tm ? ` (${timerShort(ctx, tm)})` : ''}`; }).join(', ');
     const lab = `${m.name}${hp ? ' · ' + hp : ''}${cond ? ' · ' + cond : ''}`;
     return o.lead
       ? `<button type="button" class="chip so-mchip${m.id === o.curId ? ' on' : ''}${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}${m.hidden ? ' so-hidden' : ''}" data-a="cb-edit" data-id="${esc(m.id)}" data-key="m-${esc(m.id)}" aria-label="${th('soiree.combat.editOf', { name: lab })}">${m.hidden ? icon('eyeoff') : ''}${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` <span class="num">${esc(hp)}</span>` : ''}${cond ? ` <span class="small">${esc(cond)}</span>` : ''}</button>`
@@ -266,6 +297,7 @@ function renderCombat(ctx, combat) {
     ? `<ol class="so-order" aria-label="${th('soiree.combat.order')}">${groups.map((g) => groupHtml(ctx, combat, g, o)).join('')}</ol>`
     : `<div class="empty"><p>${th('soiree.combat.emptyOrder')}</p></div>`;
   return `${turn}
+    ${expiredHtml(ctx, combat)}
     ${meCard(ctx, combat)}
     <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}</div>${order}</section>
     ${joinHtml(ctx, combat)}
@@ -300,13 +332,33 @@ function condSheet(ctx, c) {
   const norm = (x) => (String(x).toLowerCase() === 'exhaustion' ? 'exhaustion' : CONDITIONS.find((y) => y.id === x || y.en.toLowerCase() === String(x).toLowerCase())?.id || x);
   const cur = () => (findC(ctx, c.id)?.conditions || c.conditions || []).map(norm);
   const list = [...CONDITIONS.map((x) => [x.id, ctx.term(x.en, x.fr)]), ['exhaustion', ctx.term('Exhaustion', 'Épuisement')]];
-  const body = () => { const on = new Set(cur()); return `<p class="hint">${ctx.th('soiree.combat.condsHint')}</p><div class="chips so-condchips">${list.map(([id, label]) => `<button type="button" class="chip" data-cond="${ctx.esc(id)}" aria-pressed="${on.has(id)}">${label}</button>`).join('')}</div>`; };
+  // durées (QA MJ-10) : le meneur, pour une créature qui n'est pas un personnage joueur
+  const lead = !!(S.useCombat(ctx).combat || ctx.store.get(ctx.path('/combat'))?.current)?.canDrive && c.kind !== 'pc';
+  const durations = () => {
+    const fresh = findC(ctx, c.id) || c;
+    const on = cur().filter((x) => x !== 'exhaustion');
+    if (!lead || !on.length) return '';
+    return `<h3 class="so-h3">${ctx.icon('hourglass')}${ctx.th('q2.cond.durations')}</h3><p class="hint">${ctx.th('q2.cond.durHint')}</p>
+      <ul class="list so-durs">${on.map((x) => { const tm = timerOf(fresh, x); return `<li data-key="d-${ctx.esc(x)}"><span class="grow"><span class="t">${ctx.esc(condLabel(ctx, x))}</span><br><span class="s">${tm ? ctx.esc(`${timerShort(ctx, tm)} · ${timerLong(ctx, tm)}`) : ctx.th('q2.cond.noDur')}</span></span>
+        <button type="button" class="btn sm" data-dur="${ctx.esc(x)}">${ctx.icon('hourglass')}<span>${ctx.th(tm ? 'q2.cond.change' : 'q2.cond.set')}</span></button>${tm ? `<button type="button" class="iconbtn sm" data-durclear="${ctx.esc(x)}" aria-label="${ctx.th('q2.cond.clearOf', { cond: condLabel(ctx, x) })}" title="${ctx.th('q2.cond.clearOf', { cond: condLabel(ctx, x) })}">${ctx.icon('x')}</button>` : ''}</li>`; }).join('')}</ul>`;
+  };
+  const body = () => { const on = new Set(cur()); return `<p class="hint">${ctx.th('soiree.combat.condsHint')}</p><div class="chips so-condchips">${list.map(([id, label]) => `<button type="button" class="chip" data-cond="${ctx.esc(id)}" aria-pressed="${on.has(id)}">${label}</button>`).join('')}</div>${durations()}`; };
   const s = ctx.sheet({
     title: `${ctx.icon('flame')} ${ctx.th('soiree.combat.condsOf', { name: c.name })}`,
     body: body(),
     foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>`,
   });
   s.el.addEventListener('click', async (e) => {
+    const d = e.target.closest('[data-dur], [data-durclear]');
+    if (d && !d.disabled) {
+      d.disabled = true;
+      try {
+        if (d.dataset.durclear) await S.combatOp(ctx, 'condTimer', { id: c.id, cond: d.dataset.durclear, clear: true });
+        else await timerForm(ctx, findC(ctx, c.id) || c, d.dataset.dur);
+      } catch (err) { ctx.toast(err.message, { type: 'error' }); }
+      s.setBody(body());
+      return;
+    }
     const b = e.target.closest('[data-cond]');
     if (!b || b.disabled) return;
     const prev = cur();
@@ -323,6 +375,30 @@ function condSheet(ctx, c) {
     b.disabled = false;
     s.setBody(body());
   });
+}
+
+/**
+ * Durée d'un état d'une créature (meneur) : N rounds, jusqu'au début ou à la fin du tour d'un combattant. Par défaut :
+ * 1 round, jusqu'à la fin du tour de la créature elle-même (« until the end of its next turn », formule fréquente du SRD).
+ */
+async function timerForm(ctx, c, cond) {
+  const combat = S.useCombat(ctx).combat || ctx.store.get(ctx.path('/combat'))?.current;
+  const tm = timerOf(c, cond);
+  const who = (combat?.order || []).map((x) => [x.id, x.id === c.id ? ctx.t('q2.cond.itself', { name: x.name }) : x.name]);
+  const v = await ctx.form({
+    title: ctx.t('q2.cond.formTitle', { cond: condLabel(ctx, cond), name: c.name }),
+    intro: `<p class="hint">${ctx.th('q2.cond.formHint')}</p>`,
+    fields: [
+      { id: 'rounds', label: ctx.t('q2.cond.rounds'), type: 'number', min: 1, max: 100, value: tm?.rounds ?? 1, required: true, autofocus: true, hint: ctx.t('q2.cond.roundsHint') },
+      { id: 'edge', label: ctx.t('q2.cond.edge'), type: 'seg', value: tm?.edge || 'end', options: [['end', ctx.t('q2.cond.edgeEnd')], ['start', ctx.t('q2.cond.edgeStart')]], full: true },
+      { id: 'ref', label: ctx.t('q2.cond.ref'), type: 'select', value: tm?.ref || c.id, options: who, full: true },
+    ],
+    ok: ctx.t('ui.save'),
+  });
+  if (!v) return;
+  const rounds = Math.max(1, Math.min(100, Math.trunc(Number(v.rounds)) || 1));
+  await S.combatOp(ctx, 'condTimer', { id: c.id, cond, rounds, edge: v.edge === 'start' ? 'start' : 'end', ref: v.ref || c.id });
+  ctx.announce(ctx.t('q2.cond.saved', { cond: condLabel(ctx, cond), name: c.name }));
 }
 
 /** États de MON personnage (sa fiche, la seule vérité) : un toucher ajoute ou retire par le moteur, annulable. */
@@ -442,7 +518,8 @@ export default {
       const mineOpen = S.myChars(ctx).find((c) => c.sheet?.combat?.active);
       return `${head}${mineOpen ? bilanPromptHtml(ctx, mineOpen) : ''}<section class="card empty so-none" data-key="none"><p class="so-big">${icon('sword')}</p><p>${th('soiree.combat.none')}</p>
         ${S.isGm(ctx) ? `<button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : ''}
-        ${S.isGuest(ctx) ? '' : `<button type="button" class="btn primary lg" data-a="cb-start">${icon('sword')}<span>${th('soiree.combat.start')}</span></button><p class="hint">${th('soiree.combat.startHint')}</p>`}</section>`;
+        ${S.isGuest(ctx) ? '' : `<button type="button" class="btn primary lg" data-a="cb-start">${icon('sword')}<span>${th('soiree.combat.start')}</span></button><p class="hint">${th('soiree.combat.startHint')}</p>`}</section>
+        ${endedCombatsHtml(ctx)}`;
     }
     return head + renderCombat(ctx, combat);
   },
@@ -467,8 +544,9 @@ export default {
     'cb-end': async (el, ctx) => {
       const combat = S.useCombat(ctx).combat; if (!combat) return;
       if (!(await ctx.confirm(ctx.t('soiree.combat.endQ'), { danger: true, ok: ctx.t('soiree.combat.end') }))) return;
-      await S.combatOp(ctx, 'end');
-      if (S.isGm(ctx)) openGmBilan(ctx, combat).catch(() => {});
+      const ended = await S.combatOp(ctx, 'end');
+      // bilan du MJ : combat relu tel qu'il est terminé (dégâts sur tout le journal) ; rouvrable ensuite (QA MJ-11)
+      if (S.isGm(ctx)) openGmBilan(ctx, ended && ended.order ? ended : combat).catch(() => {});
       const id = combat.id;
       const reopen = async () => {
         const r = await ctx.api.post(ctx.path(`/combats/${id}/ops`), { action: 'reopen', args: {} }, { queue: false });
@@ -489,6 +567,16 @@ export default {
       } finally { el.disabled = false; }
     },
     'cb-tie': (el, ctx) => S.combatOp(ctx, 'tieMove', { id: el.dataset.id, dir: el.dataset.dir }),
+    // durée écoulée (QA MJ-10) : retirer l'état, ou le garder sans durée
+    'cb-timer-drop': async (el, ctx) => {
+      const c = findC(ctx, el.dataset.id); if (!c) return;
+      const prev = c.conditions || [];
+      const next = prev.filter((x) => S.condText(x) !== S.condText(el.dataset.cond));
+      await S.combatOp(ctx, 'conditions', { id: c.id, conditions: next });
+      ctx.toast(ctx.t('q2.cond.dropped', { cond: condLabel(ctx, el.dataset.cond), name: c.name }), { type: 'ok' });
+      ctx.pushUndo(ctx.t('soiree.combat.undoConds', { name: c.name }), () => S.combatOp(ctx, 'conditions', { id: c.id, conditions: prev }));
+    },
+    'cb-timer-keep': async (el, ctx) => { await S.combatOp(ctx, 'condTimer', { id: el.dataset.id, cond: el.dataset.cond, clear: true }); },
     'cb-init': async (el, ctx) => {
       const c = findC(ctx, el.dataset.id); if (!c) return;
       const ids = el.dataset.group ? el.dataset.group.split(',') : [c.id];

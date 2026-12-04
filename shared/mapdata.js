@@ -244,6 +244,8 @@ export function projectMapData(data) {
   for (const k of GM_KEYS) delete out[k];
   const labels = Array.isArray(data.labels) ? data.labels.filter((l) => l && typeof l === 'object' && !l.gm) : [];
   const symbols = Array.isArray(data.symbols) ? data.symbols.filter((s) => s && typeof s === 'object' && !s.gm) : [];
+  // dernière annonce du MJ (fog.ann) : jamais transmise (la branche « brouillard » reconstruit fog sans elle)
+  if (out.fog && typeof out.fog === 'object' && 'ann' in out.fog) { const fog = { ...out.fog }; delete fog.ann; out.fog = fog; }
   if (!isFogged(data)) {
     delete out.playerImage;
     if (data.labels !== undefined) out.labels = labels;
@@ -256,7 +258,8 @@ export function projectMapData(data) {
   try {
     const g = gridInfo(data.grid);
     const rev = data.fog.rev ? rleDecode(data.fog.rev, g.n, REV_CODES) : 'h'.repeat(g.n);
-    const cells = rleDecode(data.grid.cells, g.n, alphabetOf(g));
+    // « ? » accepté : une carte déjà projetée se projette à l'identique (QA MJ-21 : double projection = grille perdue)
+    const cells = rleDecode(data.grid.cells, g.n, alphabetOf(g) + UNKNOWN);
     const feat = g.kind === 'hex' && data.grid.feat ? rleDecode(data.grid.feat, g.n, FEAT_CODES) : null;
     const c2 = new Array(g.n), f2 = feat ? new Array(g.n) : null;
     for (let i = 0; i < g.n; i++) {
@@ -298,6 +301,8 @@ export function validateMapData(d) {
     if (typeof d.fog !== 'object') throw new Error('brouillard invalide');
     if (d.fog.on && !g && !d.image) throw new Error('brouillard sans grille');
     if (d.fog.rev !== undefined) { if (!g) throw new Error('brouillard sans grille'); rleDecode(d.fog.rev, g.n, REV_CODES); }
+    // cases révélées lors de la dernière annonce à la table (éditeur du MJ, QA MJ-14) : même grille
+    if (d.fog.ann !== undefined) { if (!g) throw new Error('brouillard sans grille'); rleDecode(d.fog.ann, g.n, REV_CODES); }
   }
   if (d.labels !== undefined) {
     if (!Array.isArray(d.labels) || d.labels.length > LIMITS.labels) throw new Error('trop d’étiquettes');

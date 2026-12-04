@@ -74,6 +74,7 @@ docs/                 ARCHITECTURE.md, GUIDE_DEPLOIEMENT.md, CONNECTEUR_CLAUDE.m
 | `LOGIN_ACCOUNT_SPACING` | 30 | secondes entre deux essais d'un appareil inconnu sur un compte qui a dépassé `LOGIN_ACCOUNT_LIMIT` ; un appareil connu (cookie `gdg_dev`) n'est pas ralenti |
 | `MAX_UPLOAD_MB` | 8 | taille maximale d'un fichier envoyé |
 | `SESSION_DAYS` | 60 | durée d'une session de connexion |
+| `KEEP_APP_BACKUPS` | 5 | sauvegardes faites depuis l'appli (Réglages → Administration) gardées dans `DATA_DIR/backups` (1 à 50) |
 
 ## Modèle de données (SQLite)
 
@@ -117,6 +118,8 @@ Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` 
 - **Administration** (`server/services/admin.js`, `routes/admin.js`, `lib/audit.js`) : réservée aux administrateurs (`ctx.mw.admin`). Toute écriture exige `confirm: true` et écrit `admin_audit`. Invariants : jamais le dernier administrateur actif (ni bloqué, ni retiré) ; un administrateur ne se bloque pas ; se retirer l'administration exige son identifiant retapé ; une campagne garde au moins un MJ. Bloquer ou déconnecter coupe les sessions, les jetons et codes OAuth et les flux SSE (`revokeEverywhere`). La CLI (`scripts/admin.mjs`) passe par les mêmes services et journalise ses actions.
 - **Écran de table** (`services/display.js`, `routes/display.js`) : acteur fictif (`role: 'guest'`, `isGm: false`, identifiant `display:<ref>` qui n'est celui d'aucun compte) ; lectures limitées à `visibility = 'group'` ; combat projeté comme pour un non-MJ puis réduit (ni PV chiffrés, ni CA, ni notes, ni journal) ; aucune route d'écriture.
 - **Bonus du MJ** (`services/bonuses.js`) : seul chemin par lequel un MJ écrit dans la fiche d'un joueur (`sheet.bonuses`, `source: 'gm'`) : révision, activité, notification.
+- **Sauvegardes depuis l'appli** (`services/backups.js`, `lib/tar.js`, routes `/api/admin/backups`) : administrateurs seulement ; archive au format de `deploy/backup.sh` (copie cohérente à chaud de la base par `scripts/backup.mjs`, uploads, secret, clés push ; sans `deploy/.env`) dans `DATA_DIR/backups`, rotation (`KEEP_APP_BACKUPS`) ; téléchargement avec le mot de passe redemandé ; chaque geste au journal. La restauration reste en ligne de commande (`deploy/restore.sh <archive>`). Le bilan de santé (`services/health.js`) reconnaît ces archives sans masquer une sauvegarde quotidienne arrêtée.
+- **Journal d'administration en temps réel** : chaque ligne de `admin_audit` envoie `{ kind: 'admin' }` (sans donnée) aux administrateurs actifs connectés (`hub.publishAll`).
 - **Fiche calculée pour Claude** (`services/sheetsummary.js`) : `derive()` résumé pour l'IA dans l'appli et `get_character` du connecteur.
 
 ## Services (server/services/*) : la seule porte d'accès aux données
