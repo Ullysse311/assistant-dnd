@@ -280,7 +280,7 @@ export function attackOptionsHtml(ctx, char, d, w, i) {
   const cid = esc(char.id);
   if ((w.options || []).includes('savage-attacker')) {
     const on = !!ctx.ui.svSavage && !f.savage;
-    out.push(`<button type="button" class="chip sv-opt${on ? ' on' : ''}" data-a="sv-savage" aria-pressed="${on}"${f.savage ? ' disabled' : ''} title="${esc(t('soir.opt.savageHint'))}">${icon('d20')}<span>${term('Savage Attacker', 'Sauvagerie', { bold: false })}${f.savage ? ` · ${th('soir.opt.usedTurn')}` : ''}</span></button>`);
+    out.push(`<button type="button" class="chip sv-opt${on ? ' on' : ''}" data-a="sv-savage" aria-pressed="${on}"${f.savage ? ' disabled' : ''} title="${esc(t('soir.opt.savageHint'))}">${icon('d20')}<span>${term('Savage Attacker', 'Sauvagerie martiale', { bold: false })}${f.savage ? ` · ${th('soir.opt.usedTurn')}` : ''}</span></button>`);
   }
   if ((w.options || []).includes('light-extra') && w.dmgOffhand) {
     const nick = w.masteryActive && /^nick$/i.test(String(w.mastery || ''));
@@ -290,14 +290,14 @@ export function attackOptionsHtml(ctx, char, d, w, i) {
 }
 
 /** Dégâts avec Savage Attacker : deux jets des dés de l'arme, le meilleur est proposé (« use either roll », p. 87). */
-export async function savageDamage(ctx, char, expr, label) {
-  const a = await rollDice(ctx, expr, `${label} · ${termText('Savage Attacker', 'Sauvagerie')} 1`, { characterId: char.id });
+export async function savageDamage(ctx, char, expr, label, o = {}) {
+  const a = await rollDice(ctx, expr, `${label} · ${termText('Savage Attacker', 'Sauvagerie martiale')} 1`, { characterId: char.id, ...o });
   if (!a) return null;
-  const b = await rollDice(ctx, expr, `${label} · ${termText('Savage Attacker', 'Sauvagerie')} 2`, { characterId: char.id });
+  const b = await rollDice(ctx, expr, `${label} · ${termText('Savage Attacker', 'Sauvagerie martiale')} 2`, { characterId: char.id, ...o });
   if (!b) return a;
   const best = b.total > a.total ? b : a;
   await act(ctx, freshChar(ctx, char.id) || char, 'combatFlag', { key: 'savage', on: true }, { silent: true }).catch(() => null);
-  return { ...best, label: `${label} · ${termText('Savage Attacker', 'Sauvagerie')}`, detail: t('soir.opt.savageBoth', { a: a.total, b: b.total, keep: best.total }), savage: [a.total, b.total] };
+  return { ...best, label: `${label} · ${termText('Savage Attacker', 'Sauvagerie martiale')}`, detail: t('soir.opt.savageBoth', { a: a.total, b: b.total, keep: best.total }), savage: [a.total, b.total] };
 }
 
 // ------------------------------------------------------------ bilan de combat (R15)

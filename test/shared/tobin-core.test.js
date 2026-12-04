@@ -134,7 +134,7 @@ test('inventaire : recherche, ambiguïté, utilisation, objets suivis', () => {
   assert.ok(r.q.includes('+1'));
 });
 
-test('combat : flèches tirées, round, effets, fin avec récupération de la moitié', () => {
+test('combat : flèches tirées, round, effets, fin avec récupération de la moitié (proposée, p. 89)', () => {
   const g = game(tobin());
   g.do('combatStart', { init: 17 });
   g.do('effectAdd', { name: 'Bless', rounds: 2 });
@@ -148,8 +148,14 @@ test('combat : flèches tirées, round, effets, fin avec récupération de la mo
   g.do('damage', { amount: 6 });
   const r = g.do('combatEnd');
   const b = r.data.summary;
-  assert.equal(b.shots, 5); assert.equal(b.recovered, 2); assert.equal(b.taken, 6); assert.equal(b.flags.sa, 1);
+  assert.equal(b.shots, 5); assert.equal(b.recovered, 0); assert.equal(b.taken, 6); assert.equal(b.flags.sa, 1);
+  // audit 2.0 (N13) : « you can spend 1 minute to recover half the ammunition » → proposé, pas appliqué d'office
+  assert.equal(item(g, 'a').qty, 20 - 5);
+  const o = r.msgs.find((m) => m.code === 'offer-recover-ammo').offer;
+  assert.deepEqual(o, { action: 'pickUp', args: { id: item(g, 'a').id, n: 2 } });
+  g.do(o.action, o.args);
   assert.equal(item(g, 'a').qty, 20 - 5 + 2);
+  assert.throws(() => g.do('pickUp', { id: o.args.id }), (e) => e.code === 'nothing-to-recover', 'déjà récupérées');
   assert.equal(g.s.combat.active, false);
 });
 

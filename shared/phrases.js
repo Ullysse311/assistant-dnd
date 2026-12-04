@@ -90,7 +90,9 @@ export function commonPhrases({ termsStyle = 'bilingual' } = {}) {
     P('c-disengage', 'action', [T('Disengage', 'Désengagement'), 'Disengage'], 'I Disengage, then I move away.', `${T('Disengage', 'Désengagement')}, puis je m’éloigne : mon déplacement ne provoque pas d’${T('Opportunity Attack', 'attaque d’opportunité')} ce tour.`),
     P('c-dodge', 'action', [T('Dodge', 'Esquive'), 'Dodge'], 'I take the Dodge action: until my next turn, attackers I can see have Disadvantage against me, and I have Advantage on Dexterity saves.',
       `Je fais l’action ${T('Dodge', 'Esquive')} : jusqu’à mon prochain tour, les attaquants que je vois ont le ${dis} contre moi, et j’ai l’${adv} aux sauvegardes de Dextérité.`),
-    P('c-help', 'action', [T('Help', 'Soutien'), 'Help'], 'I take the Help action: [name] gets Advantage on their next [check / attack].', `Je fais l’action ${T('Help', 'Soutien')} : [nom] a l’${adv} à son prochain [test / attaque].`),
+    // Help (p. 182-183) : aider un test exige une maîtrise de compétence ou d'outil ; aider une attaque, un ennemi à 5 ft
+    P('c-help', 'action', [T('Help', 'Soutien'), 'Help'], 'I take the Help action: with my [skill or tool] proficiency, [name] gets Advantage on their next check with it.', `Je fais l’action ${T('Help', 'Soutien')} : grâce à ma maîtrise de [compétence ou outil], [nom] a l’${adv} à son prochain test avec.`),
+    P('c-help-attack', 'action', [`${T('Help', 'Soutien')} : attaque`, 'Help: attack'], 'I take the Help action: I distract [the enemy] within 5 feet of me, so [name]’s next attack against it has Advantage.', `Je fais l’action ${T('Help', 'Soutien')} : je distrais [l’ennemi] à 5 ft (1,5 m) de moi, la prochaine attaque de [nom] contre lui a l’${adv}.`),
     P('c-hide', 'action', [T('Hide', 'Furtivité'), 'Hide'], 'I try to Hide: Dexterity (Stealth) check… [total].', `${T('Hide', 'Furtivité')} : j’essaie de me cacher, test de Dextérité, ${T('Stealth', 'Discrétion')}… [total].`),
     P('c-ready', 'action', [T('Ready', 'Intention'), 'Ready'], 'I Ready an action: when [it comes through the door], I [attack it].', `${T('Ready', 'Intention')} : je me tiens prêt ; quand [il passe la porte], je [l’attaque].`),
     P('c-search', 'action', [T('Search', 'Observation'), 'Search'], 'I Search [the room]: Wisdom (Perception) check… [total].', `${T('Search', 'Observation')} : je fouille [la pièce], test de Sagesse, ${T('Perception', 'Perception')}… [total].`),
@@ -143,10 +145,17 @@ export function sheetPhrases(sheet, opts = {}) {
   const ba = T('Bonus Action', 'Action bonus'), rea = T('Reaction', 'Réaction');
   const pb = n0(d.pb) ?? 2;
   const mods = d.mods || {};
+  // Épuisement (p. 181) : « When you make a D20 Test, the roll is reduced by 2 times your Exhaustion level » : chaque
+  // modificateur de d20 cité le retire, comme la fiche (audit 2.0, N8)
+  const malus = n0(d.d20malus) || 0;
 
   // ---- combat
-  const init = n0(d.init?.total ?? d.init?.bonus ?? d.init);
-  if (init !== null) add(P('s-init', 'combat', ['Initiative', 'Initiative'], `Rolling initiative: [total] (d20 ${sgn(init)}).`, `Je lance l’initiative : [total] (d20 ${sgn(init)}).`));
+  const ini = d.initiative && typeof d.initiative === 'object' ? d.initiative : null;
+  const init = ini ? n0(ini.total) : (() => { const b = n0(d.init?.total ?? d.init?.bonus ?? d.init); return b === null ? null : b - malus; })();
+  const iniAdv = ini && ini.adv && !ini.dis ? 'adv' : ini && ini.dis && !ini.adv ? 'dis' : '';
+  const iniEn = iniAdv === 'adv' ? ' with Advantage' : iniAdv === 'dis' ? ' with Disadvantage' : '';
+  const iniFr = iniAdv === 'adv' ? ` avec ${T('Advantage', 'avantage')}` : iniAdv === 'dis' ? ` avec ${T('Disadvantage', 'désavantage')}` : '';
+  if (init !== null) add(P('s-init', 'combat', ['Initiative', 'Initiative'], `Rolling initiative${iniEn}: [total] (d20 ${sgn(init)}).`, `Je lance l’initiative${iniFr} : [total] (d20 ${sgn(init)}).`));
   const ac = n0(d.ac?.total ?? d.ac);
   if (ac !== null) add(P('s-ac', 'combat', ['Ma CA', 'My AC'], `My Armor Class is ${ac}.`, `${T('Armor Class', 'Classe d’armure')} : ${ac}.`));
   const hp = d.hp || {};
@@ -168,8 +177,8 @@ export function sheetPhrases(sheet, opts = {}) {
     const dmgEn = a.dmg ? ` On a hit: ${a.dmg}${a.dt ? ` ${a.dt.en}` : ''} damage.` : '';
     const dmgFr = a.dmg ? ` Si je touche : ${a.dmg} dégâts${a.dt ? ` de type ${T(a.dt.en, a.dt.fr)}` : ''}.` : '';
     add(P(`s-atk-${a.id}`, 'attack', [`Attaquer : ${T(a.en, a.fr)}`, `Attack: ${a.en || a.fr}`],
-      `I attack [the target] with my ${a.en || a.fr}: [total] to hit (d20 ${sgn(a.hit)}).${dmgEn}`,
-      `J’attaque [la cible] : ${T(a.en, a.fr)}, [total] pour toucher (d20 ${sgn(a.hit)}).${dmgFr}`));
+      `I attack [the target] with my ${a.en || a.fr}: [total] to hit (d20 ${sgn(a.hit - malus)}).${dmgEn}`,
+      `J’attaque [la cible] : ${T(a.en, a.fr)}, [total] pour toucher (d20 ${sgn(a.hit - malus)}).${dmgFr}`));
     if (i === 0 && a.dmg && /\d*d\d+/.test(a.dmg)) {
       add(P(`s-crit-${a.id}`, 'attack', [`Coup critique : ${T(a.en, a.fr)}`, `Critical hit: ${a.en || a.fr}`],
         `Critical hit with my ${a.en || a.fr}: ${crit(a.dmg)} damage.`, `Coup critique, ${T(a.en, a.fr)} : ${crit(a.dmg)} dégâts.`));
@@ -190,7 +199,7 @@ export function sheetPhrases(sheet, opts = {}) {
     const a = ab(s.ability);
     const suffix = sc.length > 1 ? ` · ${s.classId}` : '';
     if (dc !== null) add(P(`s-dc-${s.classId}`, 'magic', [`DD de mes sorts${suffix}`, `My spell save DC${suffix}`], `My spell save DC is ${dc}.`, `${T('Spell save DC', 'DD de sauvegarde de mes sorts')} : ${dc}.`));
-    if (atk !== null) add(P(`s-satk-${s.classId}`, 'magic', [`Attaque de sort${suffix}`, `Spell attack${suffix}`], `Spell attack: [total] to hit (d20 ${sgn(atk)}).`, `${T('Spell attack', 'Attaque de sort')} : [total] pour toucher (d20 ${sgn(atk)}), ${a.fr}.`));
+    if (atk !== null) add(P(`s-satk-${s.classId}`, 'magic', [`Attaque de sort${suffix}`, `Spell attack${suffix}`], `Spell attack: [total] to hit (d20 ${sgn(atk - malus)}).`, `${T('Spell attack', 'Attaque de sort')} : [total] pour toucher (d20 ${sgn(atk - malus)}), ${a.fr}.`));
   }
   const slots = (Array.isArray(d.slots) ? d.slots : []).filter((x) => n0(x.max) || n0(x.extra));
   const pact = d.pact && n0(d.pact.max) ? d.pact : null;
@@ -199,7 +208,7 @@ export function sheetPhrases(sheet, opts = {}) {
     const fr = [...slots.map((x) => `niveau ${x.level} : ${x.available} sur ${x.max + (x.extra || 0)}`), ...(pact ? [`${T('Pact Magic', 'magie de pacte')} niveau ${pact.level} : ${pact.available} sur ${pact.max}`] : [])].join(', ');
     add(P('s-slots', 'magic', ['Mes emplacements de sorts', 'My spell slots'], `Spell slots left: ${en}.`, `Emplacements de sorts restants : ${fr}.`));
     const con = n0(d.saves?.con?.bonus);
-    if (con !== null) add(P('s-conc', 'magic', [T('Concentration', 'Concentration'), 'Concentration'], `I took damage while concentrating: Constitution save, [total] (d20 ${sgn(con)}).`, `Je subis des dégâts en me concentrant : sauvegarde de Constitution, [total] (d20 ${sgn(con)}).`));
+    if (con !== null) add(P('s-conc', 'magic', [T('Concentration', 'Concentration'), 'Concentration'], `I took damage while concentrating: Constitution save, [total] (d20 ${sgn(con - malus)}).`, `Je subis des dégâts en me concentrant : sauvegarde de Constitution, [total] (d20 ${sgn(con - malus)}).`));
   }
   if (d.concentration?.spell) add(P('s-conc-now', 'magic', ['Ma concentration', 'My concentration'], `I’m concentrating on ${d.concentration.spell}.`, `Je me concentre sur ${d.concentration.spell}.`));
 
@@ -223,14 +232,15 @@ export function sheetPhrases(sheet, opts = {}) {
   const saves = d.saves || {};
   const saveIds = ['str', 'dex', 'con', 'int', 'wis', 'cha'].filter((x) => saves[x] && (saves[x].prof || ['dex', 'con', 'wis'].includes(x)));
   for (const x of saveIds) {
-    const b = n0(saves[x].bonus); if (b === null) continue;
+    const b0 = n0(saves[x].bonus); if (b0 === null) continue;
+    const b = b0 - malus;
     const a = ab(x);
     add(P(`s-save-${x}`, 'check', [`Sauvegarde ${de(a.fr)}`, `${a.en} saving throw`], `${a.en} saving throw: [total] (d20 ${sgn(b)}).`, `Sauvegarde ${de(a.fr)} : [total] (d20 ${sgn(b)}).`));
   }
   const skills = Object.entries(d.skills || {}).filter(([, v]) => v && v.prof).sort((a, b) => (n0(b[1].bonus) || 0) - (n0(a[1].bonus) || 0)).slice(0, 6);
   for (const [id, v] of skills) {
-    const s = sk(id), a = ab(v.ab || s.ab);
-    add(P(`s-skill-${id}`, 'check', [`Test : ${T(s.en, s.fr)}`, `${s.en} check`], `Can I make ${/^[AEIOU]/.test(s.en) ? 'an' : 'a'} ${s.en} check? [total] (d20 ${sgn(n0(v.bonus) || 0)}).`, `Je peux faire un test ${de(a.fr)}, ${T(s.en, s.fr)} ? [total] (d20 ${sgn(n0(v.bonus) || 0)}).`));
+    const s = sk(id), a = ab(v.ab || s.ab), b = (n0(v.bonus) || 0) - malus;
+    add(P(`s-skill-${id}`, 'check', [`Test : ${T(s.en, s.fr)}`, `${s.en} check`], `Can I make ${/^[AEIOU]/.test(s.en) ? 'an' : 'a'} ${s.en} check? [total] (d20 ${sgn(b)}).`, `Je peux faire un test ${de(a.fr)}, ${T(s.en, s.fr)} ? [total] (d20 ${sgn(b)}).`));
   }
   const pp = n0(d.passive?.perception);
   if (pp !== null) add(P('s-passive', 'check', ['Perception passive', 'Passive Perception'], `My Passive Perception is ${pp}.`, `${T('Passive Perception', 'Perception passive')} : ${pp}.`));
@@ -238,7 +248,7 @@ export function sheetPhrases(sheet, opts = {}) {
   // ---- repos : dés de vie
   const con = n0(mods.con) ?? 0;
   for (const h of (Array.isArray(d.hitDice) ? d.hitDice : []).slice(0, 2)) {
-    add(P(`s-hd-${h.die}`, 'rest', [T('Hit Dice', 'Dés de vie'), 'Hit Dice'], `Short Rest: I spend a Hit Die, ${h.die} ${sgn(con)} (${h.available} of ${h.max} left).`, `${T('Short Rest', 'Repos court')} : je dépense un ${T('Hit Die', 'dé de vie')}, ${h.die} ${sgn(con)} (il m’en reste ${h.available} sur ${h.max}).`));
+    add(P(`s-hd-${h.die}`, 'rest', [T('Hit Point Dice', 'Dés de vie'), 'Hit Point Dice'], `Short Rest: I spend a Hit Point Die, ${h.die} ${sgn(con)} (${h.available} of ${h.max} left).`, `${T('Short Rest', 'Repos court')} : je dépense un ${T('Hit Point Die', 'dé de vie')}, ${h.die} ${sgn(con)} (il m’en reste ${h.available} sur ${h.max}).`));
   }
   return out;
 }
@@ -264,17 +274,19 @@ function classFeaturePhrases(d, { T, add, ba, rea, adv, pb, mods }) {
     add(P('k-ma', 'bonus', [T('Martial Arts', 'Arts martiaux'), 'Martial Arts'], `Bonus Action: an Unarmed Strike (Martial Arts die: 1${die}).`, `${ba} : ${T('Unarmed Strike', 'frappe à mains nues')}, dé de ${T('Martial Arts', 'arts martiaux')} : 1${die}.`));
     if (monk >= 2) {
       const n = monk >= 10 ? ['three', 'trois'] : ['two', 'deux'];
-      add(P('k-flurry', 'bonus', [T('Flurry of Blows', 'Déluge de coups'), 'Flurry of Blows'], `I spend 1 Focus Point: Flurry of Blows, ${n[0]} Unarmed Strikes as a Bonus Action.`, `Je dépense 1 ${T('Focus Point', 'point de crédo')} : ${T('Flurry of Blows', 'Déluge de coups')}, ${n[1]} ${T('Unarmed Strikes', 'frappes à mains nues')} en ${ba}.`, { res: 'focus', cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de crédo')}` } }));
-      add(P('k-patient', 'bonus', [T('Patient Defense', 'Défense patiente'), 'Patient Defense'], 'Bonus Action: Patient Defense, I Disengage. For 1 Focus Point, I Disengage and Dodge.', `${ba} : ${T('Patient Defense', 'Défense patiente')}, je me désengage. Pour 1 ${T('Focus Point', 'point de crédo')} : ${T('Disengage', 'Désengagement')} et ${T('Dodge', 'Esquive')}.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'point de crédo')}` } }));
-      add(P('k-step', 'bonus', [T('Step of the Wind', 'Pas du vent'), 'Step of the Wind'], 'Bonus Action: Step of the Wind, I Dash. For 1 Focus Point, I Disengage and Dash, and my jump distance is doubled.', `${ba} : ${T('Step of the Wind', 'Pas du vent')}, je fais ${T('Dash', 'Pointe')}. Pour 1 ${T('Focus Point', 'point de crédo')} : ${T('Disengage', 'Désengagement')} et ${T('Dash', 'Pointe')}, et ma distance de saut est doublée.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'point de crédo')}` } }));
-      add(P('k-metabolism', 'combat', [T('Uncanny Metabolism', 'Métabolisme surnaturel'), 'Uncanny Metabolism'], `I roll Initiative: Uncanny Metabolism, I regain all my Focus Points and 1${die} + ${monk} Hit Points.`, `Je lance l’initiative : ${T('Uncanny Metabolism', 'Métabolisme surnaturel')}, je récupère tous mes ${T('Focus Points', 'points de crédo')} et 1${die} + ${monk} PV (une fois par repos long).`, { res: 'uncanny-metabolism' }));
+      add(P('k-flurry', 'bonus', [T('Flurry of Blows', 'Déluge de coups'), 'Flurry of Blows'], `I spend 1 Focus Point: Flurry of Blows, ${n[0]} Unarmed Strikes as a Bonus Action.`, `Je dépense 1 ${T('Focus Point', 'point de Credo')} : ${T('Flurry of Blows', 'Déluge de coups')}, ${n[1]} ${T('Unarmed Strikes', 'frappes à mains nues')} en ${ba}.`, { res: 'focus', cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de Credo')}` } }));
+      add(P('k-patient', 'bonus', [T('Patient Defense', 'Patience défensive'), 'Patient Defense'], 'Bonus Action: Patient Defense, I Disengage. For 1 Focus Point, I Disengage and Dodge.', `${ba} : ${T('Patient Defense', 'Patience défensive')}, je me désengage. Pour 1 ${T('Focus Point', 'point de Credo')} : ${T('Disengage', 'Désengagement')} et ${T('Dodge', 'Esquive')}.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'point de Credo')}` } }));
+      add(P('k-step', 'bonus', [T('Step of the Wind', 'Porté par le vent'), 'Step of the Wind'], 'Bonus Action: Step of the Wind, I Dash. For 1 Focus Point, I Disengage and Dash, and my jump distance is doubled.', `${ba} : ${T('Step of the Wind', 'Porté par le vent')}, je fais ${T('Dash', 'Pointe')}. Pour 1 ${T('Focus Point', 'point de Credo')} : ${T('Disengage', 'Désengagement')} et ${T('Dash', 'Pointe')}, et ma distance de saut est doublée.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'point de Credo')}` } }));
+      add(P('k-metabolism', 'combat', [T('Uncanny Metabolism', 'Métabolisme surnaturel'), 'Uncanny Metabolism'], `I roll Initiative: Uncanny Metabolism, I regain all my Focus Points and 1${die} + ${monk} Hit Points.`, `Je lance l’initiative : ${T('Uncanny Metabolism', 'Métabolisme surnaturel')}, je récupère tous mes ${T('Focus Points', 'points de Credo')} et 1${die} + ${monk} PV (une fois par repos long).`, { res: 'uncanny-metabolism' }));
     }
     if (monk >= 3) {
-      add(P('k-deflect', 'reaction', [T('Deflect Attacks', 'Parade de projectiles'), 'Deflect Attacks'], `Reaction: Deflect Attacks, I reduce the damage by 1d10 ${sgn(dex + monk)}.`, `${rea} : ${T('Deflect Attacks', 'Parade de projectiles')}, je réduis les dégâts de 1d10 ${sgn(dex + monk)} (contondants, perforants ou tranchants).`));
-      if (dc !== null) add(P('k-redirect', 'reaction', ['Renvoyer l’attaque', 'Redirect the attack'], `Down to 0: I spend 1 Focus Point to redirect it. Dexterity save, DC ${dc}, or 2${die} ${sgn(dex)} damage.`, `Dégâts réduits à 0 : je dépense 1 ${T('Focus Point', 'point de crédo')} pour renvoyer l’attaque. Sauvegarde de Dextérité DD ${dc}, sinon 2${die} ${sgn(dex)} dégâts.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de crédo')}` } }));
+      // Deflect Energy (moine 13, p. 52) : la Déviation d'assaut vaut alors contre tout type de dégâts (audit 2.0, N24)
+      const anyType = monk >= 13;
+      add(P('k-deflect', 'reaction', [T('Deflect Attacks', 'Déviation d’assaut'), 'Deflect Attacks'], `Reaction: Deflect Attacks, I reduce the damage by 1d10 ${sgn(dex + monk)}.`, `${rea} : ${T('Deflect Attacks', 'Déviation d’assaut')}, je réduis les dégâts de 1d10 ${sgn(dex + monk)}${anyType ? '' : ' (contondants, perforants ou tranchants)'}.`));
+      if (dc !== null) add(P('k-redirect', 'reaction', ['Renvoyer l’attaque', 'Redirect the attack'], `Down to 0: I spend 1 Focus Point to redirect it. Dexterity save, DC ${dc}, or 2${die} ${sgn(dex)} damage.`, `Dégâts réduits à 0 : je dépense 1 ${T('Focus Point', 'point de Credo')} pour renvoyer l’attaque. Sauvegarde de Dextérité DD ${dc}, sinon 2${die} ${sgn(dex)} dégâts.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de Credo')}` } }));
     }
     if (monk >= 4) add(P('k-slowfall', 'reaction', [T('Slow Fall', 'Chute ralentie'), 'Slow Fall'], `Reaction: Slow Fall, I reduce the falling damage by ${5 * monk}.`, `${rea} : ${T('Slow Fall', 'Chute ralentie')}, je réduis les dégâts de chute de ${5 * monk}.`));
-    if (monk >= 5 && dc !== null) add(P('k-stun', 'attack', [T('Stunning Strike', 'Frappe étourdissante'), 'Stunning Strike'], `I spend 1 Focus Point: Stunning Strike! Constitution save, DC ${dc}.`, `Je dépense 1 ${T('Focus Point', 'point de crédo')} : ${T('Stunning Strike', 'Frappe étourdissante')} ! Sauvegarde de Constitution DD ${dc}.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de crédo')}` } }));
+    if (monk >= 5 && dc !== null) add(P('k-stun', 'attack', [T('Stunning Strike', 'Frappe étourdissante'), 'Stunning Strike'], `I spend 1 Focus Point: Stunning Strike! Constitution save, DC ${dc}.`, `Je dépense 1 ${T('Focus Point', 'point de Credo')} : ${T('Stunning Strike', 'Frappe étourdissante')} ! Sauvegarde de Constitution DD ${dc}.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de Credo')}` } }));
   }
   // Guerrier
   const fighter = clsLevel(d, 'fighter');
@@ -286,7 +298,7 @@ function classFeaturePhrases(d, { T, add, ba, rea, adv, pb, mods }) {
     const rd = n0(cs.barbarian?.rageDamage) || 2;
     add(P('k-rage', 'bonus', [T('Rage', 'Rage'), 'Rage'], `Bonus Action: I Rage! +${rd} damage with Strength attacks, Resistance to Bludgeoning, Piercing and Slashing damage.`, `${ba} : j’entre en ${T('Rage', 'rage')} ! +${rd} aux dégâts des attaques de Force, résistance aux dégâts contondants, perforants et tranchants.`, { res: 'rage' }));
   }
-  if (barb >= 2) add(P('k-reckless', 'attack', [T('Reckless Attack', 'Attaque téméraire'), 'Reckless Attack'], 'Reckless Attack: Advantage on my Strength attacks until my next turn, and attacks against me have Advantage too.', `${T('Reckless Attack', 'Attaque téméraire')} : ${adv} à mes attaques de Force jusqu’à mon prochain tour, mais les attaques contre moi ont aussi l’${adv}.`));
+  if (barb >= 2) add(P('k-reckless', 'attack', [T('Reckless Attack', 'Témérité'), 'Reckless Attack'], 'Reckless Attack: Advantage on my Strength attacks until my next turn, and attacks against me have Advantage too.', `${T('Reckless Attack', 'Témérité')} : ${adv} à mes attaques de Force jusqu’à mon prochain tour, mais les attaques contre moi ont aussi l’${adv}.`));
   // Barde
   if (clsLevel(d, 'bard') >= 1 && cs.bard?.inspirationDie) add(P('k-inspi', 'bonus', [T('Bardic Inspiration', 'Inspiration bardique'), 'Bardic Inspiration'], `Bonus Action: Bardic Inspiration for [name]: a ${cs.bard.inspirationDie} to add to a failed D20 Test.`, `${ba} : ${T('Bardic Inspiration', 'Inspiration bardique')} pour [nom] : un ${cs.bard.inspirationDie} à ajouter à un test de d20 raté.`, { res: 'bardic-inspiration' }));
   // Paladin
@@ -364,9 +376,9 @@ function costOf(r, T) {
 }
 /** Coûts écrits dans le SRD 5.2.1 pour des aptitudes qui puisent dans une réserve de points (nom SRD → [en, fr]). */
 const FEATURE_COST = {
-  'stunning strike': ['1 Focus Point', ['Focus Point', 'point de crédo'], 1],
-  'deflect attacks': ['Redirect: 1 Focus Point', ['Focus Point', 'point de crédo'], 1, 'Renvoi : '],
-  'quivering palm': ['4 Focus Points', ['Focus Points', 'points de crédo'], 4],
+  'stunning strike': ['1 Focus Point', ['Focus Point', 'point de Credo'], 1],
+  'deflect attacks': ['Redirect: 1 Focus Point', ['Focus Point', 'point de Credo'], 1, 'Renvoi : '],
+  'quivering palm': ['4 Focus Points', ['Focus Points', 'points de Credo'], 4],
 };
 function fixedCost(name, T) {
   const c = FEATURE_COST[nrm(name)];
@@ -395,12 +407,12 @@ export function myFeatures(sheet, opts = {}) {
       // une réserve de points (Monk's Focus, Font of Magic) n'est pas une action : ses techniques le sont
       push({ id: f.id || `${e.id}-${slug(f.n)}`, src: 'class', cls: e.id, en: f.n, fr: f.fr || '', lv: f.lv, act: r && POINTS.has(r.id) ? null : actionKind(f.d), cost: fixedCost(f.n, T) || costOf(r, T), res: r?.id, sum: firstSentence(f.d), srd: f.id ? { kind: 'aptitude', id: f.id } : null });
     }
-    // Techniques du moine (Monk's Focus, SRD 5.2.1) : coût en points de crédo
+    // Techniques du moine (Monk's Focus, SRD 5.2.1) : coût en points de Credo
     if (e.id === 'monk' && e.level >= 2) {
-      const fp = (k) => ({ en: k === 1 ? '1 Focus Point' : '0 or 1 Focus Point', fr: k === 1 ? `1 ${T('Focus Point', 'point de crédo')}` : `0 ou 1 ${T('Focus Point', 'point de crédo')}` });
+      const fp = (k) => ({ en: k === 1 ? '1 Focus Point' : '0 or 1 Focus Point', fr: k === 1 ? `1 ${T('Focus Point', 'point de Credo')}` : `0 ou 1 ${T('Focus Point', 'point de Credo')}` });
       push({ id: 'monk-flurry-of-blows', src: 'technique', cls: 'monk', en: 'Flurry of Blows', fr: 'Déluge de coups', lv: 2, act: 'bonus', cost: fp(1) });
-      push({ id: 'monk-patient-defense', src: 'technique', cls: 'monk', en: 'Patient Defense', fr: 'Défense patiente', lv: 2, act: 'bonus', cost: fp(0) });
-      push({ id: 'monk-step-of-the-wind', src: 'technique', cls: 'monk', en: 'Step of the Wind', fr: 'Pas du vent', lv: 2, act: 'bonus', cost: fp(0) });
+      push({ id: 'monk-patient-defense', src: 'technique', cls: 'monk', en: 'Patient Defense', fr: 'Patience défensive', lv: 2, act: 'bonus', cost: fp(0) });
+      push({ id: 'monk-step-of-the-wind', src: 'technique', cls: 'monk', en: 'Step of the Wind', fr: 'Porté par le vent', lv: 2, act: 'bonus', cost: fp(0) });
     }
   }
   const sp = (srd.species || []).find((x) => x.id === d.species?.id);

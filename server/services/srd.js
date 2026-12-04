@@ -85,7 +85,7 @@ export function toText(kind, rec, lang = 'fr') {
     kv(L('Portée', 'Range'), rec.rg && rec.rg !== '5' ? rec.rg : ''); kv(L('CA', 'AC'), rec.ca);
   }
   if (kind === 'classe') {
-    kv(L('Dé de vie', 'Hit Die'), rec.hd ? `d${rec.hd}` : '');
+    kv(L('Dé de vie', 'Hit Point Die'), rec.hd ? `d${rec.hd}` : '');
     const byLv = new Map();
     for (const f of (rec.f || []).filter((x) => !x.sub)) { if (!byLv.has(f.lv)) byLv.set(f.lv, []); byLv.get(f.lv).push(!en && f.fr ? `${f.n} (${f.fr})` : f.n); }
     if (byLv.size) { lines.push('', `## ${L('Aptitudes par niveau', 'Features by level')}`); for (const [lv, names] of [...byLv].sort((a, b) => a[0] - b[0])) lines.push(`- ${L('Niveau', 'Level')} ${lv} : ${names.join(', ')}`.replace(' : ', en ? ': ' : ' : ')); }
@@ -99,7 +99,7 @@ export function toText(kind, rec, lang = 'fr') {
   section(L('Actions bonus', 'Bonus Actions'), rec.ba);
   section(L('Réactions', 'Reactions'), rec.re || rec.rea);
   section(L('Actions légendaires', 'Legendary Actions'), rec.la || rec.leg);
-  if (rec.hl) lines.push('', `${L('Aux niveaux supérieurs', 'At higher levels')}${en ? ':' : ' :'} ${rec.hl}`);
+  if (rec.hl) lines.push('', `${L('Emplacement de niveau supérieur', 'Using a Higher-Level Spell Slot')}${en ? ':' : ' :'} ${rec.hl}`);
   lines.push('', '_SRD 5.2.1, CC-BY-4.0_');
   return lines.join('\n');
 }

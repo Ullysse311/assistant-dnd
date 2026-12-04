@@ -176,12 +176,12 @@ test('B3 Weapon Mastery au repos long : seulement Barbarian, Fighter, Paladin, R
   assert.ok(codes(f).includes('weapon-mastery-swap'));
 });
 
-test('B5 Retour à la vie : l’épuisement n’est pas réduit (Raise Dead p. 157, Revivify p. 159)', () => {
+test('B5 Retour à la vie : un niveau d’épuisement en moins (glossaire « Dead », p. 180 ; audit 2.0 : règle corrigée)', () => {
   const g = game(mk({ class: 'fighter', level: 3, exhaustion: 3 }));
   g.do('damage', { amount: g.s.hp.current });
   g.do('deathSave', { result: 'nat1' }); g.do('deathSave', { result: 'failure' });
   g.do('revive', { hp: 1 });
-  assert.equal(g.s.exhaustion, 3);
+  assert.equal(g.s.exhaustion, 2);
 });
 
 test('B6 Wild Shape (p. 43) : PV temporaires en prenant une forme seulement', () => {

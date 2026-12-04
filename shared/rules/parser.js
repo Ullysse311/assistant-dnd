@@ -37,7 +37,7 @@ const C = (c, args = {}) => ({ c, args });
 
 /* 2.0 (R9) : aptitudes du SRD nommées → action feature. Noms EN/FR des définitions + alias de table. */
 const FEATURE_ALIASES = {
-  'flurry-of-blows': ['flurry', 'deluge'], 'patient-defense': ['defense patiente'], 'step-of-the-wind': ['pas du vent'],
+  'flurry-of-blows': ['flurry', 'deluge'], 'patient-defense': ['defense patiente', 'patience defensive'], 'step-of-the-wind': ['pas du vent', 'porte par le vent'],
   'stunning-strike': ['frappe etourdissante', 'stunning'], 'deflect-redirect': ['renvoi', 'renvoyer', 'redirect', 'deflect redirect'],
   'adrenaline-rush': ['adrenaline', 'poussee d adrenaline'], 'uncanny-metabolism': ['metabolisme', 'metabolism'], 'relentless-endurance': ['acharnement'],
   'wild-shape': ['wildshape', 'forme sauvage'], 'second-wind': ['secondwind'], 'action-surge': ['fougue', 'sursaut d activite'],
@@ -177,13 +177,13 @@ function parse0(raw, lang, opts) {
   }
   if ((m = DICE.exec(s))) return diceCmd(m);
 
-  // Potion de soins
+  // Potion de guérison (Potion of Healing)
   if (/^(?:j ai )?(?:bu|bois|boire|boit|drink|drank|quaff|quaffed)\s+(?:la |une |ma |a |the |my )?(?:healing )?potion(?: de (?:soins?|guerison)| of healing)?$/.test(s) || /^(?:healing )?potion( de (?:soins?|guerison)| of healing)?$/.test(s)) return C('potion');
   if (/^(?:use|used|utilise|utiliser)\s+(?:la |une |ma |a |the |my |one )?(?:healing potion|potion of healing|potion de (?:soins?|guerison))$/.test(s)) return C('potion');
 
   // Aptitudes du SRD en un geste (R9) : « flurry », « défense patiente », « renvoi », « rage », « second souffle »…
   { const fid = featureId(s); if (fid) return C('feature', { id: fid }); }
-  if ((m = /^(defense patiente|patient defense|pas du vent|step of the wind)\s+(?:sans (?:point|credo|focus)|free|no focus)$/.exec(s))) return C('feature', { id: featureId(m[1]), focus: false });
+  if ((m = /^(defense patiente|patience defensive|patient defense|pas du vent|porte par le vent|step of the wind)\s+(?:sans (?:point|credo|focus)|free|no focus)$/.exec(s))) return C('feature', { id: featureId(m[1]), focus: false });
   // Armes lancées (R22) : « lance 2 dagues », « throw a dagger »
   if ((m = new RegExp(`^(?:lance|lancer|throw|throws|threw)\\s+(?:(\\d+)\\s+)?${ART}(.+)$`).exec(s)) && srdWeapon(m[2])?.props.includes('thrown')) return C('throwWeapon', { query: m[2], n: num(m[1] || 1) });
   // Équiper : « équipe la cotte de mailles », « equip shield », « unequip the shield »
@@ -279,7 +279,7 @@ const HELP_BY_LANG = {
     ['-7 gobelin', 'Dégâts (PV temporaires d’abord)'], ['+8 / soin 8', 'Soins'], ['temp 5', 'PV temporaires'],
     ['+12 po / paye 3 pa', 'Argent (pc, pa, pe, po, pp)'], ['achète corde 1 po / vends dague 2 po', 'Achat et vente'],
     ['3 flèches', 'Munitions tirées (moitié récupérée en fin de combat)'], ['utilise trousse', 'Utiliser un objet'], ['trouve dague x2', 'Ajouter un objet'],
-    ['potion', 'Boire une potion de soins (2d4+2)'], ['empoisonné / + empoisonné / - empoisonné', 'Basculer, ajouter, retirer un état'],
+    ['potion', 'Boire une potion de guérison (2d4+2)'], ['empoisonné / + empoisonné / - empoisonné', 'Basculer, ajouter, retirer un état'],
     ['insp', 'Inspiration héroïque'], ['emplacement 2 / pacte', 'Dépenser un emplacement de sort'], ['concentration bénédiction / fin de concentration', 'Concentration'],
     ['rage / second souffle / flurry / renvoi', 'Utiliser une aptitude (effet compris)'], ['utilise rage / credo 2', 'Dépenser une ressource de classe'],
     ['pain +3 / pain -1', 'Réserve (pain, flèches de rechange…)'], ['lance 2 dagues / équipe bouclier', 'Arme lancée, objet équipé'], ['xp +300 gobelins', 'Points d’expérience'],
@@ -313,12 +313,12 @@ export const HELP = Object.freeze([
   ['achète corde 1 po / buy rope 1 gp', 'Achat : débite et ajoute', 'Buy: pay and add the item'],
   ['3 flèches / 3 arrows', 'Munitions tirées (moitié récupérée en fin de combat)', 'Ammunition shot (half recovered after combat)'],
   ['utilise trousse / use healer’s kit', 'Utiliser un objet', 'Use an item'], ['trouve dague x2 / found dagger x2', 'Ajouter un objet', 'Add an item'],
-  ['potion', 'Boire une potion de soins (2d4+2)', 'Drink a Potion of Healing (2d4+2)'],
+  ['potion', 'Boire une potion de guérison (2d4+2)', 'Drink a Potion of Healing (2d4+2)'],
   ['empoisonné / - empoisonné / poisoned', 'Ajouter / retirer un état', 'Add / remove a condition'], ['insp', 'Inspiration héroïque', 'Heroic Inspiration'],
   ['emplacement 2 / slot 2 / pacte', 'Dépenser un emplacement de sort', 'Expend a spell slot'],
   ['concentration bénédiction / conc off', 'Concentration', 'Concentration'], ['rage / second souffle / focus 2', 'Dépenser une ressource de classe', 'Spend a class resource'],
   ['combat 17 / round / fin combat', 'Suivi du combat', 'Combat tracking'], ['note : …', 'Note de session', 'Session note'], ['1d20+6 adv', 'Lancer des dés', 'Roll dice'],
-  ['mort succès / death save 20', 'Jets contre la mort', 'Death saves'], ['repos court / rest long', 'Repos', 'Rests'], ['dv 5 3 / hd 1d8', 'Dépenser des dés de vie', 'Spend Hit Dice'],
+  ['mort succès / death save 20', 'Jets contre la mort', 'Death saves'], ['repos court / rest long', 'Repos', 'Rests'], ['dv 5 3 / hd 1d8', 'Dépenser des dés de vie', 'Spend Hit Point Dice'],
   ['session 5 / fin de session', 'Sessions', 'Sessions'], ['niveau 5 / level 5', 'Montée de niveau', 'Level up'],
   ['mon tour : … / my turn: …', 'Conseil de l’assistant pour ton tour', 'Turn advice from the assistant'], ['annule / undo', 'Annuler la dernière modification', 'Undo the last change'],
 ]);

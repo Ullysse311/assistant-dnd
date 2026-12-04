@@ -148,6 +148,12 @@ export function training(s) {
     src.armor.forEach((x) => armor.add(x));
     src.weapons.forEach((x) => weapons.add(x));
   });
+  // Ordre divin « Protecteur » (clerc 1, p. 37 : armes de guerre et armures lourdes) et Ordre primitif « Gardien »
+  // (druide 1, p. 42 : armes de guerre et armures intermédiaires), choisis à la création ou au multiclassage (sheet.build.options)
+  const opt = (s.build && typeof s.build === 'object' && s.build.options) || {};
+  const hasClass = (id) => (s.classes || []).some((e) => getClass(e.id)?.id === id);
+  if (hasClass('cleric') && opt['divine-order'] === 'protector') { armor.add('heavy'); weapons.add('martial'); }
+  if (hasClass('druid') && opt['primal-order'] === 'warden') { armor.add('medium'); weapons.add('martial'); }
   for (const x of Array.isArray(s.armorTraining) ? s.armorTraining : []) if (ARMOR_KINDS.includes(x)) armor.add(x);
   return { known, armor, weapons };
 }
@@ -331,7 +337,7 @@ export function armorSpeedPenalty(s, armor = worn(s).armor) {
   return need && (s.abilities?.str ?? 10) < need ? { penalty: 10, need } : null;
 }
 
-// ------------------------------------------------------------ potions de soins (A10)
+// ------------------------------------------------------------ potions de guérison (A10)
 /** Potions of Healing (SRD 5.2.1 p. 236) : expression des PV rendus d'après le nom de l'objet, ou null si inconnu. */
 export function potionExpr(it) {
   const n = norm(`${it?.name || ''} ${it?.nameEn || ''}`);
@@ -372,6 +378,11 @@ export function itemActions(K) {
           if (!shieldSlot && it.armor.str && s.abilities.str < it.armor.str) {
             msgs.push(M('warn', t(`Force ${s.abilities.str} < ${it.armor.str} : vitesse −10 ft avec cette armure (SRD p. 92).`,
               `Strength ${s.abilities.str} < ${it.armor.str}: Speed −10 ft in this armor (SRD p. 92).`), 'armor-str', { need: it.armor.str }));
+          }
+          // Rage (p. 29) : « it ends early if you don Heavy armor » (Rage persistante comprise, p. 30)
+          if (it.armor.type === 'heavy' && (s.effects || []).some((e) => e.feature === 'rage')) {
+            s.effects = s.effects.filter((e) => e.feature !== 'rage');
+            msgs.push(M('warn', t('Armure lourde enfilée : la Rage prend fin.', 'Heavy armor donned: your Rage ends.'), 'rage-ended', { why: 'heavy-armor' }));
           }
         }
         it.equipped = true;
@@ -436,12 +447,19 @@ export function itemActions(K) {
       const { t, lang } = ctx;
       const it = findItem(s.inventory, a.id ?? a.query ?? a.name, true, lang);
       const lab = itemLabel(it, lang);
-      const pending = s.combat.active ? s.combat.thrown?.[it.id] || 0 : s.combat.last?.thrown?.[it.id] || 0;
+      // à ramasser : armes lancées (R22) et, après le combat, munitions récupérables (moitié des tirs, p. 89 — N13)
+      const bags = s.combat.active ? [s.combat.thrown] : [s.combat.last?.thrown, s.combat.last?.ammo];
+      const pending = bags.reduce((t0, b) => t0 + ((b && b[it.id]) || 0), 0);
       const n = a.n === undefined ? pending : num(ctx, a.n, 'nombre', 'number');
       if (n < 1) fail(t(`Rien à ramasser pour ${lab}.`, `Nothing to pick up for ${lab}.`), 'nothing-to-recover');
       it.qty += n;
-      const bag = s.combat.active ? s.combat.thrown : s.combat.last?.thrown;
-      if (bag && bag[it.id]) { bag[it.id] = Math.max(0, bag[it.id] - n); if (!bag[it.id]) delete bag[it.id]; }
+      let rest = n;
+      for (const bag of bags) {
+        if (!rest || !bag || !bag[it.id]) continue;
+        const k = Math.min(rest, bag[it.id]);
+        bag[it.id] -= k; rest -= k;
+        if (!bag[it.id]) delete bag[it.id];
+      }
       return { q: t(`Ramassé : ${n} × ${lab}`, `Picked up: ${n} × ${lab}`), d: `→ ${it.qty}`, msgs: [] };
     },
   };

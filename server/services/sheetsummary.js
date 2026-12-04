@@ -14,13 +14,19 @@ export function computed(R, sheet) {
   try { d = R.derive(sheet); } catch { return null; }
   const malus = num(d.d20malus) || 0;
   const out = {
-    level: d.level, proficiencyBonus: d.pb, ac: d.ac, initiative: d.init, speed: d.speed,
+    // initiative, sauvegardes, compétences, attaques : épuisement retiré (p. 181, « the roll is reduced by 2 times your
+    // Exhaustion level »), comme la fiche ; avantage / désavantage d'initiative indiqués (audit 2.0, N8)
+    level: d.level, proficiencyBonus: d.pb, ac: d.ac,
+    initiative: num(d.initiative?.total) ?? (num(d.init) != null ? d.init - malus : null),
+    ...(d.initiative?.adv && !d.initiative?.dis ? { initiativeAdvantage: true } : {}),
+    ...(d.initiative?.dis && !d.initiative?.adv ? { initiativeDisadvantage: true } : {}),
+    speed: d.speed,
     speeds: Object.fromEntries(Object.entries(d.speeds || {}).filter(([, v]) => num(v))),
     passive: d.passive,
     saves: Object.fromEntries(Object.entries(d.saves || {}).map(([k, v]) => [k, v.bonus - malus])),
     skills: Object.fromEntries(Object.entries(d.skills || {}).map(([k, v]) => [k, v.bonus - malus])),
     attacks: (d.attacks || []).map((w) => ({ name: w.nameEn || w.name || w.en, nameFr: w.name || undefined, toHit: num(w.hit) != null ? w.hit - malus : null, damage: w.dmg, type: w.type || undefined, properties: w.props || undefined, range: w.range || undefined, mastery: w.mastery || undefined })),
-    spellSaveDc: d.spellDc ?? null, spellAttack: d.spellAttack ?? null,
+    spellSaveDc: d.spellDc ?? null, spellAttack: num(d.spellAttack) != null ? d.spellAttack - malus : null,
     spellSlots: (d.slots || []).map((x) => ({ level: x.level, available: x.available, max: x.max + (x.extra || 0) })),
     pactSlots: d.pact?.max ? d.pact : undefined,
     resources: (d.resources || []).map((r) => ({ name: r.en || r.nameEn || r.name, nameFr: r.fr || undefined, left: r.value, max: r.max, recover: r.recover || undefined })),

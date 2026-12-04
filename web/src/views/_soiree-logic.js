@@ -469,7 +469,7 @@ export function turnFeatures(d, mine = [], { potion = false } = {}) {
   return out;
 }
 
-/** La fiche a-t-elle une potion de soins dans le sac ? (« As a Bonus Action, you can drink it », SRD 5.2.1 p. 99) */
+/** La fiche a-t-elle une potion de guérison dans le sac ? (« As a Bonus Action, you can drink it », SRD 5.2.1 p. 99) */
 export const hasHealingPotion = (sheet) => (Array.isArray(sheet?.inventory) ? sheet.inventory : []).some((i) => Number(i?.qty ?? 1) > 0 && /potion\s+(of\s+healing|de\s+(soins|gu[ée]rison))/i.test(`${i?.name || ''} ${i?.nameEn || ''}`));
 
 /**

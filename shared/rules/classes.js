@@ -85,7 +85,7 @@ export const CLASSES = {
   monk: {
     id: 'monk', en: 'Monk', fr: 'Moine', hd: 8, fixed: 5, saves: ['str', 'dex'], primary: ['dex', 'wis'], caster: null, asi: ASI,
     resources: [
-      R('focus', 'Focus Points', 'Points de credo', 'level', 'short', { from: 2, alias: ['focus', 'credo', 'ki', 'points de focus'] }),
+      R('focus', 'Focus Points', 'Points de Credo', 'level', 'short', { from: 2, alias: ['focus', 'credo', 'ki', 'points de focus'] }),
       R('uncanny-metabolism', 'Uncanny Metabolism', 'Métabolisme surnaturel', { 2: 1 }, 'long'),
     ],
     stats: { martialArts: { 1: 6, 5: 8, 11: 10, 17: 12 }, unarmoredMovement: { 2: 10, 6: 15, 10: 20, 14: 25, 18: 30 } },
