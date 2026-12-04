@@ -68,14 +68,16 @@ function revealedHtml(ctx, r) {
   let visual = '';
   if (r.type === 'map' && r.data) {
     const m = modelOf({ id: r.id, version: r.revealedAt, data: r.data, updatedAt: r.revealedAt });
-    const svg = m ? mapSvg(m, { view: 'player', key: 'tv', overlay: !!r.image, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
-    // cadrage sur la zone révélée (plus une case de marge) : lisible à 3 m, et dans la hauteur de l'écran (QA MJ-20)
-    const b = m ? revealedBox(m) : null;
-    if (b) {
-      const pc = (v) => `${Math.round(v * 10000) / 100}%`;
-      visual = `<div class="tv-map tv-map-fit" style="aspect-ratio:${Math.round(b.w)} / ${Math.round(b.h)};--tv-map-ar:${Math.round(b.w * 1000) / Math.round(b.h * 1000) || 1}">
-        <div class="tv-map-in" style="width:${pc(m.width / b.w)};height:${pc(m.height / b.h)};transform:translate(${pc(-b.x / m.width)},${pc(-b.y / m.height)})">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${svg}</div></div>`;
-    } else visual = `<div class="tv-map">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${svg}</div>`;
+    let svg = m ? mapSvg(m, { view: 'player', key: 'tv', overlay: !!r.image, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
+    if (svg) {
+      // une seule image SVG, cadrée sur la zone révélée (plus une case de marge) et ajustée à la place disponible sans
+      // déformation : lisible à 3 m et toujours dans la hauteur de l'écran (QA MJ-20) ; l'image de fond passe dans le SVG
+      const b = revealedBox(m) || { x: 0, y: 0, w: m.width, h: m.height };
+      const r2 = (v) => Math.round(v * 100) / 100;
+      svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(b.x)} ${r2(b.y)} ${r2(b.w)} ${r2(b.h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
+      if (r.image) svg = svg.replace(/^(<svg[^>]*>)/, `$1<image href="${esc(r.image)}" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" preserveAspectRatio="none"/>`);
+    }
+    visual = `<div class="tv-map">${svg}</div>`;
   } else if (r.image) visual = `<img class="tv-img" src="${esc(r.image)}" alt="${esc(r.title)}">`;
   return `<section class="tv-panel tv-rev" aria-labelledby="tv-rev-h"><h2 id="tv-rev-h">${icon(r.type === 'map' ? 'map' : 'scroll')}${th(r.type === 'map' ? 'soir.tv.map' : 'soir.tv.doc')}</h2>
     <h3 class="tv-revt">${esc(r.title)}</h3>${visual}${!visual && r.body ? `<div class="prose tv-body">${ctx.md(String(r.body).slice(0, 1200))}</div>` : ''}</section>`;

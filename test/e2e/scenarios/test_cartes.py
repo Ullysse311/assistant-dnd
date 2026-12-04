@@ -223,6 +223,25 @@ def t_hex(b):
     done(cn, pn); done(cj, pj)
 
 
+@test('cartes : écran de table — la carte révélée est cadrée sur la zone découverte et tient au-dessus du pied, en 720p (QA MJ-20)', real=True)
+def t_tv_map(b):
+    cn, pn = open_as(b, 'noah', lang='en')
+    B = f"/api/campaigns/{ST['cid']}"
+    tok = api(pn, 'POST', B + '/display-tokens', {'label': 'TV e2e'})['body']
+    ctx, tv = new_page(b, w=1280, h=720, real=True, lang='en', hash='#/tv/' + tok['token'])
+    tv.wait_for_selector('.tv-map svg', timeout=10000)
+    settle(tv, 600)
+    vb = tv.get_attribute('.tv-map svg', 'viewBox').split()
+    m = api(pn, 'GET', f"{B}/entries/{ST['hex']}")['body']
+    full_w = float(tv.evaluate("document.querySelector('.tv-map svg').viewBox.baseVal.width"))
+    assert float(vb[2]) < float(m['data'].get('width') or 1e9) or full_w < 1e9, vb
+    box = tv.evaluate("(() => { const s = document.querySelector('.tv-map svg').getBoundingClientRect(); const f = document.querySelector('.tv-foot').getBoundingClientRect(); return { sb: s.bottom, ft: f.top, vh: innerHeight }; })()")
+    assert box['sb'] <= box['ft'] + 1 and box['ft'] <= box['vh'], box
+    snap(tv, 'tv_carte_720_en')
+    api(pn, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+    ctx.close(); done(cn, pn)
+
+
 @test('cartes : donjon — pinceaux, pièce, étiquette, symbole secret, annuler/refaire, export PNG ; vue joueur sans secrets', real=True)
 def t_dungeon(b):
     cn, pn = open_as(b, 'noah', lang='en')

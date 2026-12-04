@@ -12,7 +12,7 @@ before(async () => { srv = await startServer(); P = await party(srv); });
 after(async () => { await srv.close(); });
 
 test('chaque guide existe en français et en anglais natif, adresse du serveur substituée', async () => {
-  for (const name of ['connecteur', 'joueur', 'deploiement']) {
+  for (const name of ['connecteur', 'joueur', 'deploiement', 'mj']) {
     const fr = await P.julien.get(`/api/docs/${name}?lang=fr`);
     const en = await P.julien.get(`/api/docs/${name}?lang=en`);
     assert.equal(fr.status, 200, name);

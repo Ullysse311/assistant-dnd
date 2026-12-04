@@ -26,7 +26,7 @@ export default {
       <div class="stack tight">${FAQ.map((f) => `<details class="ou-details" data-key="f-${f}"><summary>${th('outils.help.q.' + f)}</summary><div class="prose"><p>${th('outils.help.a.' + f)}</p>
         ${f === 'claude' ? `<p><a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'claude' }))}">${icon('spark')}<span>${th('outils.s.claude')}</span></a></p>` : ''}</div></details>`).join('')}</div></section>`;
     const guide = `<section class="card" aria-labelledby="ou-help-guide" data-key="guide"><div class="card-h"><h2 id="ou-help-guide">${icon('book')}${th('outils.help.guide')}</h2></div>
-      ${ctx.ui.guide ? guideBlock(ctx, 'joueur') : `<p class="hint">${th('outils.help.guideHint')}</p><button type="button" class="btn" data-a="ou-help-guide">${icon('book')}<span>${th('outils.help.guideOpen')}</span></button>`}</section>`;
+      ${ctx.ui.guide ? guideBlock(ctx, ctx.ui.guide === 'mj' ? 'mj' : 'joueur') : `<p class="hint">${th('outils.help.guideHint')}</p><div class="row wrap"><button type="button" class="btn" data-a="ou-help-guide" data-g="joueur">${icon('book')}<span>${th('outils.help.guideOpen')}</span></button>${ctx.role === 'gm' ? `<button type="button" class="btn" data-a="ou-help-guide" data-g="mj">${icon('book')}<span>${th('outils.help.guideGm')}</span></button>` : ''}</div>`}</section>`;
     const about = `<section class="card" aria-labelledby="ou-help-about" data-key="about"><div class="card-h"><h2 id="ou-help-about">${icon('star')}${th('outils.help.about')}</h2></div>
       <p>${th('settings.aboutText')}</p>
       <p><span class="pill">${th('settings.version', { v: ctx.features?.version || '—' })}</span></p>
@@ -40,6 +40,6 @@ export default {
       <div class="ou-help">${tour}${faq}${vis}${shortcuts}${commandsHtml(ctx)}${guide}${about}</div>`;
   },
   actions: {
-    'ou-help-guide': (el, ctx) => ctx.set({ guide: true }),
+    'ou-help-guide': (el, ctx) => ctx.set({ guide: el.dataset.g === 'mj' ? 'mj' : 'joueur' }),
   },
 };

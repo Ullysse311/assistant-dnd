@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const GUIDES = ['GUIDE_DEPLOIEMENT.md', 'DEPLOYMENT_GUIDE.en.md', 'CONNECTEUR_CLAUDE.md', 'CONNECTOR_CLAUDE.en.md', 'GUIDE_JOUEUR.md', 'PLAYER_GUIDE.en.md'];
+const GUIDES = ['GUIDE_DEPLOIEMENT.md', 'DEPLOYMENT_GUIDE.en.md', 'CONNECTEUR_CLAUDE.md', 'CONNECTOR_CLAUDE.en.md', 'GUIDE_JOUEUR.md', 'PLAYER_GUIDE.en.md', 'GUIDE_MJ.md', 'GM_GUIDE.en.md'];
 
 const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, notes: { type: 'string' } } });
 const tag = positionals[0];
@@ -37,7 +37,7 @@ if (o.notes) notes = fs.readFileSync(path.resolve(o.notes), 'utf8');
 else {
   const log = git('show', `${tag}:docs/CHANGELOG.md`);
   const m = new RegExp(`^## ${version.replace(/\./g, '\\.')}[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(log);
-  notes = `# Grimoire de la Guilde — v${version}\n\n${m ? m[1].trim() : '(voir docs/CHANGELOG.md)'}\n\n## Contenu du dossier\n- \`grimoire-v${version}-source.zip\` : le code de cette version.\n- \`grimoire-v${version}.tar.gz\` : le même code, pour la mise à jour du serveur (\`sudo deploy/update.sh --archive grimoire-v${version}.tar.gz\`).\n- \`grimoire-historique.bundle\` : tout l'historique git (\`git clone grimoire-historique.bundle grimoire\`).\n- \`guides/\` : déploiement, guide du joueur, connecteur Claude (FR et EN).\n\nContenu de règles : SRD 5.2.1, Wizards of the Coast LLC, CC-BY-4.0. Aucune marque Dungeons & Dragons.\n`;
+  notes = `# Grimoire de la Guilde — v${version}\n\n${m ? m[1].trim() : '(voir docs/CHANGELOG.md)'}\n\n## Contenu du dossier\n- \`grimoire-v${version}-source.zip\` : le code de cette version.\n- \`grimoire-v${version}.tar.gz\` : le même code, pour la mise à jour du serveur (\`sudo deploy/update.sh --archive grimoire-v${version}.tar.gz\`).\n- \`grimoire-historique.bundle\` : tout l'historique git (\`git clone grimoire-historique.bundle grimoire\`).\n- \`guides/\` : déploiement, guide du joueur, guide du MJ, connecteur Claude (FR et EN).\n\nContenu de règles : SRD 5.2.1, Wizards of the Coast LLC, CC-BY-4.0. Aucune marque, aucun logo ni illustration de l'éditeur.\n`;
 }
 fs.writeFileSync(path.join(dir, 'NOTES_DE_VERSION.md'), notes);
 const list = [];

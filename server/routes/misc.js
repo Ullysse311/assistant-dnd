@@ -49,7 +49,7 @@ export default function (router, ctx) {
 }
 
 // Guides servis à l'interface (Markdown) : connecteur Claude, déploiement, joueur — en français ou en anglais
-const DOCS = { connecteur: { fr: 'CONNECTEUR_CLAUDE.md', en: 'CONNECTOR_CLAUDE.en.md' }, joueur: { fr: 'GUIDE_JOUEUR.md', en: 'PLAYER_GUIDE.en.md' }, deploiement: { fr: 'GUIDE_DEPLOIEMENT.md', en: 'DEPLOYMENT_GUIDE.en.md' } };
+const DOCS = { connecteur: { fr: 'CONNECTEUR_CLAUDE.md', en: 'CONNECTOR_CLAUDE.en.md' }, joueur: { fr: 'GUIDE_JOUEUR.md', en: 'PLAYER_GUIDE.en.md' }, mj: { fr: 'GUIDE_MJ.md', en: 'GM_GUIDE.en.md' }, deploiement: { fr: 'GUIDE_DEPLOIEMENT.md', en: 'DEPLOYMENT_GUIDE.en.md' } };
 export function docsRoutes(router, ctx) {
   router.get('/docs/:name', ctx.mw.user, async (req, res) => {
     const d = Object.hasOwn(DOCS, req.params.name) ? DOCS[req.params.name] : null;
