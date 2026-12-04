@@ -146,7 +146,9 @@ def t_xp(b):
     s = top(pn)
     pn.wait_for_selector(f'{TOP} .mh-journal [data-rm]', timeout=8000)
     snap(pn, 'journal_en_1366_registre')
-    s.locator('[data-rm][data-name="Pip"]').first.click()  # la plus récente (un autre scénario peut avoir un « Pip »)
+    # la ligne de CE Pip (un autre scénario de la suite peut avoir un « Pip » qui a reçu la même XP) : par son identifiant
+    line = next(x for x in api(pn, 'GET', f'/api/campaigns/{cid}/xp-awards?limit=60')['body']['items'] if x.get('characterId') == ST['pip'] and not x.get('removedAt'))
+    s.locator(f'[data-rm="{line["id"]}"]').click()
     confirm_top(pn)
     settle(pn, 600)
     assert pn.locator(f'{TOP} .mh-jl li.removed').count() == 1

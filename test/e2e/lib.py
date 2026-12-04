@@ -52,6 +52,14 @@ def run_all(browser):
             RESULTS.append((t['name'], 'OK', round(time.time() - t0, 1), ''))
         except Exception as e:  # noqa: BLE001
             RESULTS.append((t['name'], 'ÉCHEC', round(time.time() - t0, 1), f'{e}\n{traceback.format_exc()[-1800:]}'))
+        finally:
+            # contextes laissés ouverts par un scénario (échec avant son nettoyage) : fermés, sinon leurs flux temps réel
+            # se reconnectent et prennent la place des pages des scénarios suivants (5 connexions au plus par compte)
+            for c in list(browser.contexts):
+                try:
+                    c.close()
+                except Exception:  # noqa: BLE001
+                    pass
         print(f"  {RESULTS[-1][1]:7} {t['name']} ({RESULTS[-1][2]} s)", flush=True)
 
 
