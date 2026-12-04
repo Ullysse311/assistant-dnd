@@ -97,7 +97,7 @@ Audit de sécurité indépendant de tout ce qui a changé depuis la 1.3 : une fa
 - Les nouveaux champs des fiches (bonus, objets v2, réserves, XP, sorts…) sont facultatifs et ajoutés à la lecture : une fiche 1.3 s'ouvre telle quelle. Test de migration d'une base 1.3.3 réelle : valeurs calculées des fiches identiques, seules les attaques changent comme décrit plus haut ; cartes, liens et notes intacts.
 - Le bilan de santé affiche ensuite « Schéma à jour (migrations : 7) ».
 
-**Qualité** : 268 tests serveur, 290 tests de règles, 159 tests d'interface et plus de 130 scénarios de navigateur ; QA exploratoire d'un joueur au téléphone et du MJ au PC, audits indépendants de sécurité, des règles, de l'accessibilité et de la performance.
+**Qualité** : 268 tests serveur, 290 tests de règles, 159 tests d'interface et 138 scénarios de navigateur ; QA exploratoire d'un joueur au téléphone et du MJ au PC, audits indépendants de sécurité, des règles, de l'accessibilité et de la performance.
 
 Contenu de règles (attribution officielle) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
