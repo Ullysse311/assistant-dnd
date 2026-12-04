@@ -12,9 +12,15 @@ export function levelForXp(xp) {
   for (let i = 2; i <= 20; i++) if ((Number(xp) || 0) >= XP_THRESHOLDS[i]) l = i;
   return l;
 }
+/** XP réelle d'une fiche : jamais sous le seuil de son niveau (p. 23). Une fiche créée avant le suivi de l'XP (1.x, import)
+ *  ou montée « aux jalons » vaut donc le seuil de son niveau, et non 0 (sinon la montée suivante arrive des milliers d'XP trop tard). */
+export function effectiveXp(s, level = s?.level) {
+  const lvl = clamp(Math.trunc(Number(level) || 1), 1, 20);
+  return Math.max(Math.max(0, Math.trunc(Number(s?.xp) || 0)), XP_THRESHOLDS[lvl]);
+}
 /** État de l'XP d'une fiche : { total, level (fiche), xpLevel, next (seuil du niveau suivant), toNext, levelUpAvailable }. */
 export function xpInfo(s, level) {
-  const total = Math.max(0, Math.trunc(Number(s.xp) || 0));
+  const total = effectiveXp(s, level);
   const xl = levelForXp(total);
   const next = level >= 20 ? null : XP_THRESHOLDS[level + 1];
   return { total, level, xpLevel: xl, next, toNext: next === null ? 0 : Math.max(0, next - total), levelUpAvailable: level < 20 && xl > level, log: (s.xpLog || []).length };
@@ -35,7 +41,7 @@ export function xpAction(K) {
   return function xp(s, a, ctx) {
     const { t } = ctx;
     s.xpLog = Array.isArray(s.xpLog) ? s.xpLog : [];
-    const before = s.xp || 0;
+    const before = effectiveXp(s); // une fiche sans XP part du seuil de son niveau
     if (a.remove) {
       const e = s.xpLog.find((x) => x.id === a.remove) || K.fail(t('Ligne d’XP introuvable.', 'XP entry not found.'), 'xp-not-found');
       s.xpLog = s.xpLog.filter((x) => x !== e);

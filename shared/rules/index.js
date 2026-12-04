@@ -11,7 +11,7 @@ export { BONUS_TARGETS, BONUS_SOURCES, isBonusTarget, normTarget, targetLabel, s
 export { WEAPONS, ARMOR_RULES, CLASS_TRAINING, srdWeapon, srdArmor, potionExpr, training } from './items.js';
 export { rollMods, modsLabel } from './effects.js';
 export { FEATURES, featureList } from './features.js';
-export { XP_THRESHOLDS, levelForXp } from './xp.js';
+export { XP_THRESHOLDS, levelForXp, effectiveXp } from './xp.js';
 export { MONSTER_INITIATIVE, monsterInitiative, monsterInitMod } from './monsters.js';
 export { tobinArmor } from './tobin.js';
 export { parseCommand, HELP, helpFor } from './parser.js';

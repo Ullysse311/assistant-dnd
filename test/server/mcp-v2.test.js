@@ -266,15 +266,15 @@ test('XP : lecture, attribution par le MJ seulement, notification, rien d’écr
   const a = await okCall('noah', 'award_xp', { character_ids: [ilse, brann], amount: 300, reason: 'Embuscade gobeline' });
   const at = textOf(a);
   assert.match(at, /XP accordée : 300 à chacun des 2 personnages \(Embuscade gobeline\)/);
-  assert.match(at, /\*\*Ilse\*\* \+300 XP → 300 XP/, 'fiche partagée en entier avec le MJ : total montré');
+  assert.match(at, /\*\*Ilse\*\* \+300 XP → 1200 XP/, 'fiche partagée en entier avec le MJ : total montré (niveau 3 : part du seuil de 900 XP)');
   assert.match(at, /\*\*Brann\*\* \+300 XP$/m, 'fiche partagée en « état » : pas de total');
   assert.equal(a.structuredContent.items.find((x) => x.characterId === brann).xp, undefined);
   const s = await sheetOf(julien, cid, ilse);
-  assert.equal(s.xp, 300);
+  assert.equal(s.xp, 1200);
   assert.equal(s.xpLog.at(-1).by, 'Noah');
   // le joueur lit son XP ; la ligne est dans l'historique de sa fiche ; il est prévenu
   const x = textOf(await okCall('julien', 'get_xp', { character_id: ilse }));
-  assert.match(x, /Total : 300 XP · niveau 3 · niveau suivant à 2700 XP \(encore 2400\)/);
+  assert.match(x, /Total : 1200 XP · niveau 3 · niveau suivant à 2700 XP \(encore 1500\)/);
   assert.match(x, /\+300 XP — Embuscade gobeline — par Noah/);
   const hist = (await julien.get(`${CH(cid)}/${ilse}/history`)).body;
   assert.ok(JSON.stringify(hist).includes('XP +300'), JSON.stringify(hist));

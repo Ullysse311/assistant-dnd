@@ -85,7 +85,7 @@ test('XP : attribuée par le moteur, signée, journalisée, notifiée dans la la
   assert.equal(r.status, 201, r.text);
   const [a, b] = r.body.items;
   assert.equal(a.amount, 300); assert.equal(a.total, undefined, 'Tobin montre seulement son état au MJ : pas de total');
-  assert.equal(b.total, 250, 'Mass Baf montre sa fiche entière');
+  assert.equal(b.total, 2950, 'Mass Baf montre sa fiche entière (niveau 4 : part du seuil de 2 700 XP, SRD p. 23)');
   assert.ok(!JSON.stringify(r.body).includes('abilities'), 'aucune fiche dans la réponse');
   // fiche : total, registre signé, révision (historique du joueur)
   const sh = await sheetOf(P.julien, tobin);

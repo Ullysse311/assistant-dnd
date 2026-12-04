@@ -336,18 +336,20 @@ test('Dés physiques : d20 fournis (avantage), dés de dégâts fournis, Chance 
 test('XP (p. 23) : seuils, registre, montée disponible sans être forcée', () => {
   assert.deepEqual([R.levelForXp(299), R.levelForXp(300), R.levelForXp(355000)], [1, 2, 20]);
   const g = game(mk({ class: 'fighter', level: 4 }));
-  const r = g.do('xp', { amount: 3800, reason: 'Gobelins', session: 3, by: 'Noah' }, { now: '2026-12-03T21:00:00Z' });
+  // une fiche de niveau 4 sans XP (créée en 1.x, ou importée) vaut le seuil de son niveau : 2 700 XP, pas 0 (QA MJ-04)
+  assert.equal(R.derive(g.s).xp.total, 2700);
+  const r = g.do('xp', { amount: 1000, reason: 'Gobelins', session: 3, by: 'Noah' }, { now: '2026-12-03T21:00:00Z' });
   assert.ok(!codes(r).includes('level-up-available'));
-  assert.deepEqual(R.derive(g.s).xp, { total: 3800, level: 4, xpLevel: 4, next: 6500, toNext: 2700, levelUpAvailable: false, log: 1 });
-  assert.ok(codes(g.do('xp', { amount: 2700 })).includes('level-up-available'));
+  assert.deepEqual(R.derive(g.s).xp, { total: 3700, level: 4, xpLevel: 4, next: 6500, toNext: 2800, levelUpAvailable: false, log: 1 });
+  assert.ok(codes(g.do('xp', { amount: 2800 })).includes('level-up-available'));
   assert.equal(R.derive(g.s).xp.levelUpAvailable, true);
   assert.equal(g.s.level, 4, 'pas de montée automatique (le jalon reste possible)');
   const id = g.s.xpLog[0].id;
   assert.deepEqual([g.s.xpLog[0].reason, g.s.xpLog[0].session, g.s.xpLog[0].by], ['Gobelins', '3', 'Noah']);
   g.do('xp', { remove: id });
-  assert.equal(g.s.xp, 2700);
-  g.do('xp', { set: 900 });
-  assert.equal(g.s.xp, 900); assert.equal(g.s.xpLog.at(-1).amount, -1800);
+  assert.equal(g.s.xp, 5500);
+  g.do('xp', { set: 3000 });
+  assert.equal(g.s.xp, 3000); assert.equal(g.s.xpLog.at(-1).amount, -2500);
   assert.deepEqual(R.parseCommand('xp +300 gobelins'), { c: 'xp', args: { amount: 300, reason: 'gobelins' } });
 });
 

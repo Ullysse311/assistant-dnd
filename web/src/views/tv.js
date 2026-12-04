@@ -37,7 +37,7 @@ function disconnect() {
 function orderHtml(ctx, c) {
   const { esc, th, icon } = ctx;
   const rows = c.order.map((x) => {
-    const st = x.hpState && (x.kind === 'pc' || ['down', 'dead'].includes(x.hpState)) ? `<span class="tv-st tone-${hpTone(x.hpState)}">${x.kind !== 'pc' ? th('soiree.combat.defeated') : esc(hpWord(x.hpState))}</span>` : '';
+    const st = x.hpState && (x.kind === 'pc' || ['down', 'dead'].includes(x.hpState)) ? `<span class="tv-st tone-${hpTone(x.hpState)}">${x.kind !== 'pc' ? th('soiree.combat.defeated') : hpWord(x.hpState)}</span>` : '';
     const conds = (x.conditions || []).map((k) => `<span class="tv-cond">${icon(conditionIcon(k))}<span>${esc(condText(k, k === 'exhaustion' ? x.exhaustion : 0))}</span></span>`).join('');
     return `<li class="tv-row${x.current ? ' tv-now' : ''} tv-k-${esc(x.kind)}" data-key="o-${esc(x.id)}"${x.current ? ' aria-current="true"' : ''}><span class="tv-init num">${x.init ?? '—'}</span><span class="tv-name">${icon(x.kind === 'pc' ? 'user' : x.kind === 'ally' ? 'shield' : 'skull')}<b>${esc(x.name)}</b></span><span class="tv-meta">${st}${conds}</span></li>`;
   }).join('');
