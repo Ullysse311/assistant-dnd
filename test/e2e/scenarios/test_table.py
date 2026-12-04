@@ -228,6 +228,9 @@ def t_truth(b):
     pN2.wait_for_function("Array.from(document.querySelectorAll('.mj-order li')).some((li) => li.textContent.includes('Tobin') && li.textContent.includes('23/35'))", timeout=8000)
 
     # « Empoisonné » posé dans le combat (un toucher, sans « Enregistrer ») → sur la fiche, chez noah (anglais)
+    # (QA joueur J-33 : sans état actif, les états sont repliés sous « États : aucun » ; un toucher les déplie)
+    if not pJ.locator('.tb-me [data-key="tb-conds"][open]').count():
+        pJ.click('.tb-me [data-key="tb-conds"] > summary'); settle(pJ, 300)
     pJ.click('.tb-me [data-a="cb-cond"][data-id="poisoned"]')
     pJ.wait_for_selector('.tb-me [data-a="cb-cond"][data-id="poisoned"][aria-pressed="true"]', timeout=8000)
     pN.wait_for_selector('.so-cb:has-text("Tobin") .so-conds >> text=Poisoned', timeout=8000)

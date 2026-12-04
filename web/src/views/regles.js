@@ -97,7 +97,7 @@ function genericBody(ctx, kind, x) {
   if (kind === 'aptitude') { const fr = Object.keys(CLASS_FR_EN).find((k) => CLASS_FR_EN[k] === x.cls) || ''; meta.push(`${ctx.term(x.cls, fr)} · ${th('outils.srd.level', { n: x.lv })}${x.sub ? ` · <span lang="en">${esc(x.sub)}</span>` : ''}`); }
   if (kind === 'sousclasse') meta.push(`<span lang="en">${esc(x.cls)}${x.sum ? ` · ${esc(x.sum)}` : ''}</span>`);
   if (kind === 'don' && x.ty) meta.push(`${L(ctx, 'Feat', 'Don')} · <span lang="en">${esc(x.ty)}</span>`);
-  if (kind === 'espece') meta.push(`<span lang="en">${esc(x.sz || '')}${x.spd ? ` · ${L(ctx, 'Speed', 'Vitesse')} ${esc(x.spd)} ft.` : ''}</span>`);
+  if (kind === 'espece') meta.push(`<span lang="en">${esc(x.sz || '')}${x.spd ? ` · ${L(ctx, 'Speed', 'Vitesse')} ${esc(ctx.dist(Number(x.spd) || 0))}` : ''}</span>`);
   if (kind === 'poison') meta.push(`<span lang="en">${esc(x.ty || '')}${x.cost ? ` · ${esc(x.cost)} gp` : ''}</span>`);
   if (x.tag || x.src) meta.push(`<span lang="en">${esc([x.tag, x.src].filter(Boolean).join(' · '))}</span>`);
   return `${meta.length ? `<p class="ou-sub">${meta.join(' · ')}</p>` : ''}<div class="prose" lang="en">${ctx.md(x.d || '')}</div>${blocks(ctx, x.tr)}

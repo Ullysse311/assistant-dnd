@@ -54,7 +54,15 @@ export function list(ctx, actor, { owner, status } = {}) {
   const where = ['c.campaign_id = ?']; const p = [actor.campaignId];
   if (owner === 'me') { where.push('c.owner_id = ?'); p.push(actor.userId); } else if (owner) { where.push('c.owner_id = ?'); p.push(owner); }
   if (status) { where.push('c.status = ?'); p.push(oneOf(status, ['active', 'retired', 'dead'], { name: 'statut' })); }
-  return ctx.db.prepare(`SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE ${where.join(' AND ')} ORDER BY c.status, c.name COLLATE NOCASE`).all(...p).map((r) => project(actor, r));
+  // QA joueur J-39 (B-13) : le personnage actif choisi par chaque joueur (préférence de campagne activeCharacter) est
+  // signalé à tous (active: true) : l'écran du MJ, l'XP et le groupe du soir prennent le même personnage que le joueur
+  const chosen = new Map();
+  for (const m of ctx.db.prepare('SELECT user_id, prefs FROM memberships WHERE campaign_id = ?').all(actor.campaignId)) {
+    const id = parseJson(m.prefs)?.activeCharacter;
+    if (id) chosen.set(m.user_id, String(id));
+  }
+  return ctx.db.prepare(`SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE ${where.join(' AND ')} ORDER BY c.status, c.name COLLATE NOCASE`).all(...p)
+    .map((r) => { const o = project(actor, r); return r.status === 'active' && chosen.get(r.owner_id) === r.id ? { ...o, active: true } : o; });
 }
 export function get(ctx, actor, id) { const row = rowOf(ctx, id); mustRead(actor, row); return project(actor, row); }
 

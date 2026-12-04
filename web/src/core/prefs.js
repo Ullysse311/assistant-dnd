@@ -3,14 +3,15 @@
      themeFollowsCharacter, textSize (s|m|l|xl), density (comfy|compact), sounds, defaultVisibility (private|group),
      tabs (1.x : onglets visibles, dans l'ordre ; relu tant que hiddenTabs n'existe pas), hiddenTabs (2.0 : écrans retirés
      de leur espace), termsStyle (bilingual|french|english : termes de jeu en français), motion (normal|reduced|none),
-     railWide (rail du PC déplié), tour20 (visite des nouveautés de la 2.0 vue) ;
+     railWide (rail du PC déplié), tour20 (visite des nouveautés de la 2.0 vue), units (auto|ft|m : distances selon la
+     langue, en pieds ou en mètres ; core/units.js) ;
    - du membre dans une campagne (GET/PATCH /api/campaigns/:cid/prefs) : dashboard, activeCharacter.
    Chaque écriture garde une copie locale (localStorage) : repli hors ligne, la version la plus récente (_at) gagne. */
 import { api } from './api.js';
 import { store } from './store.js';
 import { ls, debounce } from './util.js';
 
-export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false };
+export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false, units: 'auto' };
 export const CAMPAIGN_DEFAULTS = { dashboard: null, activeCharacter: null };
 
 let me = null;

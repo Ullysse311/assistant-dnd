@@ -31,7 +31,9 @@ const FIELDS = {
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
-  'Requête invalide.': 'Invalid request.', 'Connexion requise.': 'Please sign in.', 'Action non autorisée.': 'Not allowed.', 'Introuvable.': 'Not found.',
+  'Requête invalide.': 'Invalid request.', 'Butin introuvable.': 'Loot not found.', 'Objet du butin introuvable.': 'Loot item not found.',
+  'Un invité ne peut rien prendre.': 'A guest can’t take anything.', 'Choisis un de tes personnages.': 'Pick one of your characters.',
+  'Prise introuvable.': 'Take not found.', 'Quantité invalide.': 'Invalid quantity.', 'Seul celui qui l’a pris (ou le MJ) peut le rendre.': 'Only whoever took it (or the GM) can give it back.', 'Connexion requise.': 'Please sign in.', 'Action non autorisée.': 'Not allowed.', 'Introuvable.': 'Not found.',
   'Conflit : la donnée a changé entre-temps.': 'Conflict: the data changed in the meantime.', 'Trop volumineux.': 'Too large.',
   'Abonnement push invalide.': 'Invalid push subscription.',
   'Adresse de webhook Slack invalide (https://hooks.slack.com/services/…).': 'Invalid Slack webhook URL (https://hooks.slack.com/services/…).',
@@ -109,6 +111,10 @@ const PATTERNS = [
   [/^Champ « (.+) » : objet attendu\.$/, (m) => `The ${f(m[1])} must be an object.`],
   [/^Champ « (.+) » trop volumineux\.$/, (m) => `The ${f(m[1])} is too large.`],
   [/^Action inconnue : (.+)\.$/, (m) => `Unknown action: ${m[1]}.`],
+  // butin pris (QA joueur J-36)
+  [/^Il ne reste que (\d+) « (.+) » dans ce butin\.$/, (m) => `Only ${m[1]} “${m[2]}” left in this loot.`],
+  [/^« (.+) » a déjà été pris par (.+)\.$/, (m) => `“${m[1]}” has already been taken by ${m[2]}.`],
+  [/^« (.+) » a déjà été pris\.$/, (m) => `“${m[1]}” has already been taken.`],
   [/^Valeur interdite : « (.+) »\.$/, (m) => `Forbidden value: "${m[1]}".`],
   [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
   [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],

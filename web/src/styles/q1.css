@@ -1,0 +1,31 @@
+/* Chantier Q1 : corrections du test joueur au téléphone (qa2-joueur.md). */
+
+/* J-37 : une note importée (« +6 · 1d6+4 perforant… ») ne se confond pas avec les chiffres calculés */
+.q1-note { font-style: italic; }
+
+/* J-28 : la catégorie d'un objet (« Gear (Équipement) ») tient sur toute la largeur de l'éditeur, sans être tronquée */
+.g1-grid .q1-span { grid-column: 1 / -1; }
+
+/* J-38 : au téléphone, Dégâts / Soins / PV temp. du pavé de la fiche : comme la feuille du pavé (base.css, .hp-modes),
+   l'icône cède la place au mot, et un mot ne se coupe jamais (« Damag / e » en anglais à 390 px) */
+.esp-hpform .btn > span { overflow-wrap: normal; word-break: keep-all; hyphens: manual; }
+@media (max-width: 430px) {
+  .esp-hpform .btn { padding: 4px 6px; gap: 4px; }
+  .esp-hpform .btn > svg { display: none; }
+}
+
+/* J-40 : ambiance de nuit : « +5 » et « +10 » du pavé de PV étaient à 4,6:1 (couleur de marque grisée sur brun) ;
+   plus clairs (≈ 6,5:1 sur Registre de nuit), un peu en retrait des chiffres pour rester distincts */
+:root[data-ambient="night"] .hp-k.hp-add { color: color-mix(in srgb, var(--brand) 40%, var(--ink)); }
+
+/* J-31 : personnage mort : les issues (annuler, retour à la vie) dans la carte des PV */
+.q1-dead { align-items: flex-start; margin-top: 10px; }
+.q1-dead p { margin: 0 0 6px; }
+.q1-dead-acts { flex-wrap: wrap; gap: 8px; }
+
+/* J-33 : carte « Mon personnage » en combat : les états repliés sous une ligne « États : aucun » */
+.q1-conds > summary { cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center; }
+.q1-conds > summary::-webkit-details-marker { display: none; }
+.q1-conds > summary h3 { margin: 0; }
+.q1-conds-sum { font-weight: 400; color: var(--muted); font-family: var(--font-body); font-size: .95rem; }
+.q1-conds[open] > summary { margin-bottom: 6px; }

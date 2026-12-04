@@ -31,6 +31,14 @@ export async function undo() {
   await u.run();
   return u.label;
 }
+/** Complète la dernière action annulable : son annulation fera aussi fn() (ex. rendre au butin l'objet pris, J-36). */
+export function extendLastUndo(fn) {
+  const it = stack[stack.length - 1];
+  if (!it || typeof fn !== 'function') return false;
+  const prev = it.run;
+  it.run = async () => { await prev(); await fn(); };
+  return true;
+}
 export const canUndo = () => stack.length > 0;
 export const lastUndoLabel = () => stack[stack.length - 1]?.label || '';
 export const clearUndo = () => { stack.length = 0; emit(); };

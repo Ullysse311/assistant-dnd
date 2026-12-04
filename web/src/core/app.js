@@ -12,6 +12,7 @@ import { maybeTour } from './tour.js';
 import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPrefs, onPrefs } from './prefs.js';
 import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
+import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
@@ -95,6 +96,8 @@ function makeCtx(r) {
     setCampaignPrefs: (patch) => cid && setCampaignPrefs(cid, patch),
     // outils
     t, th, term, termText, srdTerm, esc, cls, icon, emblem, fmtDate, fmtNum, fmtRel,
+    /** Distances (J-08) selon la préférence du compte : ctx.dist(30) → « 30 ft » ou « 9 m » ; ctx.distText('80/320'). */
+    dist, distText,
     /** Markdown sûr ; les liens [[entry:ID]] mènent à la fiche dans la campagne courante. */
     md: (text, o = {}) => md(text, { entryHref: cid ? (id) => href({ cid, view: 'wiki', id }) : null, linkLabel: t('ui.entryLink'), ...o }),
     api, store, use: store.use, go, href,
@@ -154,6 +157,14 @@ function renderNow(noTransition = false) {
   const me = getMe();
   // déjà connecté : l'écran de connexion mène où l'on voulait aller (#/login?next=…)
   if (r.name === 'login' && me) { const next = r.params.get('next'); go(next && next.startsWith('#/') && !next.startsWith('#/login') ? next : '#/', { replace: true }); return; }
+  // QA joueur J-18 : l'appli installée s'ouvre sur #/ ; avec une seule campagne (ou la dernière ouverte), on va droit à
+  // « Ce soir » comme après la connexion ; le choix des campagnes reste à #/campaigns
+  if (r.name === 'home' && me) {
+    const list = store.get('/api/campaigns')?.items;
+    const last = ls.get('gdg.lastCampaign', null);
+    const pick = Array.isArray(list) ? (list.length === 1 ? list[0] : list.find((c) => c.id === last)) : null;
+    if (pick) { go(href({ cid: pick.id }), { replace: true }); return; }
+  }
   let view = resolveView(r);
   if (view?.auth !== false && !me) { go(`#/login${r.hash && r.name !== 'home' && r.name !== 'login' ? '?next=' + encodeURIComponent(r.hash) : ''}`, { replace: true }); return; }
   if (view?.scope === 'campaign' && r.name !== 'campaign') view = views.get('notfound');
@@ -291,7 +302,7 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   onLang(() => { ls.set('gdg.lang', getLang()); app.render(); });
   onPrefs(() => {
     const p = userPrefs();
-    applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle);
+    applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); setUnits(p.units);
     app.render();
   });
 
@@ -333,7 +344,7 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
     if (user?.lang !== getLang()) { user.lang = getLang(); api.patch('/api/me', { lang: getLang() }, { label: 'prefs' }).catch(() => {}); }
   } else if (user?.lang) setLang(user.lang);
   const p = userPrefs();
-  applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); applyTheme(p);
+  applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
   if (!navigate) return;
   if (next && next.startsWith('#/') && !next.startsWith('#/login')) { go(next, { replace: true }); return; }
   if (campaignId) { go(href({ cid: campaignId }), { replace: true }); return; }

@@ -117,7 +117,9 @@ export const COLLECTION_TEMPLATES = Object.freeze([
     { key: 'statut', type: 'select', options: ['bourse', 'portee', 'exposee', 'echangee', 'perdue', 'rendue'] },
   ] },
   // carnet des boulangeries de Rémy (Mass Baf' HQ) : une visite par ligne, regroupées par adresse
-  { id: 'boulangeries', icon: 'bread', groupBy: 'adresse', summary: { sum: 'nb', avg: 'note', best: 'note' }, stock: { field: 'nb', sign: 1 }, companion: 'dons', fields: [
+  // stockSkip (QA J-10) : un pain mangé sur place (« Obtenu = Repas sur place ») ne va pas dans la réserve ; stockMatch : nom
+  // de la réserve proposée à la création du carnet (« Pain » de Rémy)
+  { id: 'boulangeries', icon: 'bread', groupBy: 'adresse', summary: { sum: 'nb', avg: 'note', best: 'note' }, stock: { field: 'nb', sign: 1 }, stockSkip: { obtenu: 'repas' }, stockMatch: /\b(pains?|bread|loaf|loaves|baguettes?)\b/i, companion: 'dons', fields: [
     { key: 'adresse', type: 'text', main: true }, { key: 'lieuWiki', type: 'entry', kinds: ['place'] }, { key: 'ville', type: 'text' },
     { key: 'obtenu', type: 'choice', options: ['achat', 'repas', 'offert'] }, { key: 'offertPar', type: 'person' },
     { key: 'pain', type: 'text' }, { key: 'note', type: 'rating', max: 5, half: true }, { key: 'qualite', type: 'rating', max: 5 },
@@ -125,7 +127,7 @@ export const COLLECTION_TEMPLATES = Object.freeze([
     { key: 'prix', type: 'money' }, { key: 'date', type: 'date' },
   ] },
   // dons (pains donnés…) : à qui, combien ; regroupés par personne → « les plus gâtés »
-  { id: 'dons', icon: 'gift', groupBy: 'a', summary: { sum: 'qte' }, stock: { field: 'qte', sign: -1 }, fields: [
+  { id: 'dons', icon: 'gift', groupBy: 'a', summary: { sum: 'qte' }, stock: { field: 'qte', sign: -1 }, stockMatch: /\b(pains?|bread|loaf|loaves|baguettes?)\b/i, fields: [
     { key: 'a', type: 'person', main: true }, { key: 'quoi', type: 'text' }, { key: 'qte', type: 'qty' }, { key: 'date', type: 'date' },
     { key: 'lieuWiki', type: 'entry', kinds: ['place'] }, { key: 'occasion', type: 'text' },
   ] },

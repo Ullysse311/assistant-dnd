@@ -9,6 +9,7 @@ import { t, th, fmtRel } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import * as W from './_wiki.js';
 import { toCp, magicItems } from './_wikilib.js';
+import { lootLeft, lootTakers } from './_g1-logic.js';
 
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
@@ -89,6 +90,9 @@ function lootData(s) {
     if (it.magic) { o.magic = true; if (it.attuned) o.attuned = it.attuned; }
     if (it.keep) o.keep = true;
     if (it.entryId) o.entryId = it.entryId; // objet maison de la campagne (fiche « objet » du wiki, chantier H)
+    // QA joueur J-36 : les prises des joueurs (« Prendre ») restent notées quand le MJ modifie le butin
+    if (Array.isArray(it.taken) && it.taken.length) o.taken = it.taken;
+    if (it.prevCarrier !== undefined) o.prevCarrier = it.prevCarrier;
     return o;
   });
   return { coins, items, participants: [...s.participants], tithe: Math.round(s.tithePct * 10) / 1000 };
@@ -162,6 +166,8 @@ function lootSheet(ctx, loot) {
 }
 
 // ------------------------------------------------------------ rendus
+/** J-36 : « Pris par Tobin (2) » ; '' si rien n'est pris. */
+const takenText = (ctx, it) => { const w = lootTakers(it); return w ? ctx.t('q1.loot.takenBy', { who: w }) : ''; };
 function lootCard(ctx, l, hl) {
   const d = l.data || {};
   const sp = lootSplit(ctx, l);
@@ -170,9 +176,16 @@ function lootCard(ctx, l, hl) {
   const items = d.items || [];
   const coinsTxt = Object.values(d.coins || {}).some((v) => Number(v)) ? W.coins(ctx, totalCp({ coins: d.coins })) : '';
   // « Prendre » (action de G1 : l'objet arrive dans le sac du personnage, avec entryId) ; jamais pour un invité
-  const take = (it, i) => (ctx.role && ctx.role !== 'guest' ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : '');
+  // QA joueur J-36 : ce qui est déjà pris (et par qui) se voit ; une ligne entièrement prise ne se reprend plus
+  const take = (it, i) => {
+    const left = lootLeft(it);
+    // « porté par Tobin » dit déjà tout quand Tobin a tout pris
+    const who = left === 0 && (it.taken || []).every((x) => x.characterId === it.carrier) ? '' : takenText(ctx, it);
+    const btn = ctx.role && ctx.role !== 'guest' ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
+    return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}</span>${btn}`;
+  };
   const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
-      <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span></span>${take(it, i)}</li>`).join('');
+      <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);
   const shares = (d.participants || []).map((u) => `<span class="pill${u === me ? ' brand' : ''}">${esc(W.memberName(ctx, u))} · ${esc(W.coins(ctx, sp.shareCp))}</span>`).join('');
   return `<article class="card wk-loot${hl ? ' hl' : ''}" id="loot-${esc(l.id)}" data-key="l-${esc(l.id)}" aria-labelledby="lh-${esc(l.id)}">

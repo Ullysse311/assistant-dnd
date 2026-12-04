@@ -104,8 +104,10 @@ def french_words():
     words = lambda s: set(w for w in re.findall(r"[A-Za-zÀ-ÿœ’']+", re.sub(r'\{\w+\}', ' ', s)) if len(w) >= 5)  # noqa: E731
     out = subprocess.run(['node', '-e', "import('./web/src/i18n/parts/soir.js').then((m) => console.log(JSON.stringify(m.default)))"], cwd=ROOT, capture_output=True, text=True, check=True)
     d = json.loads(out.stdout)
-    en = set(w.lower() for v in d['en'].values() for w in words(v))
-    _WORDS.extend(sorted(w for w in set(w for v in d['fr'].values() for w in words(v)) if w.lower() not in en and w.lower() not in ('round', 'rounds', 'combat')))
+    # textes au pluriel ({ one, other }, QA joueur J-22) : tous leurs mots comptent
+    flat = lambda v: ' '.join(v.values()) if isinstance(v, dict) else str(v)  # noqa: E731
+    en = set(w.lower() for v in d['en'].values() for w in words(flat(v)))
+    _WORDS.extend(sorted(w for w in set(w for v in d['fr'].values() for w in words(flat(v))) if w.lower() not in en and w.lower() not in ('round', 'rounds', 'combat')))
     return _WORDS
 
 

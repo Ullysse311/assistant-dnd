@@ -79,6 +79,10 @@ export function setMemberPrefs(ctx, actor, prefs, { merge = true } = {}) {
   const cur = getMemberPrefs(ctx, actor);
   const next = merge ? { ...cur, ...obj(prefs, { name: 'préférences', maxBytes: 100000 }) } : obj(prefs, { name: 'préférences', maxBytes: 100000 });
   ctx.db.prepare('UPDATE memberships SET prefs = ? WHERE campaign_id = ? AND user_id = ?').run(toJson(next), actor.campaignId, actor.userId);
+  // QA joueur J-39 : un autre personnage actif → les listes de personnages (écran du MJ, groupe du soir) se rechargent
+  for (const id of new Set([cur.activeCharacter, next.activeCharacter].filter(Boolean))) {
+    if (cur.activeCharacter !== next.activeCharacter) ctx.hub?.publish(actor.campaignId, { kind: 'character', id: String(id), action: 'updated' });
+  }
   return next;
 }
 

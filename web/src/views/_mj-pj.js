@@ -229,7 +229,7 @@ export async function openXpJournal(ctx) {
 const gmTargets = () => bonusTargets('gm', { skills: SKILLS });
 function bonusesHtml(ctx, items) {
   if (!items.length) return `<p class="muted small">${ctx.th('marches.bonus.none')}</p>`;
-  return `<ul class="list mh-bonuses">${items.map((b) => { const n = targetName(b.target, gmTargets()); return `<li data-key="gb-${esc(b.id)}"><span class="grow"><span class="t">${esc(ctx.termText(n.en, n.fr))} <b class="num">${esc(sgn(Number(b.value)))}${/^speed/.test(b.target) ? ' ft' : ''}</b></span><br><span class="s">${esc([b.label, b.note, b.at ? ctx.fmtRel(b.at) : ''].filter(Boolean).join(' · '))}</span></span>
+  return `<ul class="list mh-bonuses">${items.map((b) => { const n = targetName(b.target, gmTargets()); return `<li data-key="gb-${esc(b.id)}"><span class="grow"><span class="t">${esc(ctx.termText(n.en, n.fr))} <b class="num">${esc(/^speed/.test(b.target) ? ctx.dist(Number(b.value) || 0, { sign: true }) : sgn(Number(b.value)))}</b></span><br><span class="s">${esc([b.label, b.note, b.at ? ctx.fmtRel(b.at) : ''].filter(Boolean).join(' · '))}</span></span>
     <button type="button" class="iconbtn sm" data-brm="${esc(b.id)}" aria-label="${ctx.th('marches.bonus.remove', { name: ctx.termText(n.en, n.fr) })}">${ctx.icon('trash')}</button></li>`; }).join('')}</ul>`;
 }
 function bonusFormHtml(ctx) {

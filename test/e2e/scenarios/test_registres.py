@@ -87,8 +87,9 @@ def t_registres_boulangeries(b):
         sheet0 = mb['sheet']
         created = []
         try:
-            # réserve « Pain » 3/6 sur la fiche de Mass Baf' (ressource saisie ; B1 en fera une réserve `stock`)
-            r = api(p, 'POST', f'/api/campaigns/{c}/characters/{mb["id"]}/actions', {'action': 'setResource', 'args': {'name': 'Pain', 'max': 6, 'value': 3}})
+            # réserve « Pain » 3/6 sur la fiche de Mass Baf' (réserve `stock`, comme à l'import ; QA joueur J-10 : seules les
+            # réserves sont proposées pour un registre)
+            r = api(p, 'POST', f'/api/campaigns/{c}/characters/{mb["id"]}/actions', {'action': 'setResource', 'args': {'name': 'Pain', 'max': 6, 'value': 3, 'kind': 'stock'}})
             assert r['status'] in (200, 201), r
             view(p, 'collections')
             p.click('.view-collections header [data-a="col-new"]'); sheet_open(p)

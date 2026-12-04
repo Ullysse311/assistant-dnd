@@ -116,6 +116,7 @@ function apparence(ctx) {
     ${sub(th('settings.textSize'), seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize'), 'a-text')}
     ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
     ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}
+    ${sub(th('q1.units'), `${seg(ctx, 'units', [['auto', 'q1.units.auto'], ['ft', 'q1.units.ft'], ['m', 'q1.units.m']], ['ft', 'm'].includes(p.units) ? p.units : 'auto', 'q1.units')}<p class="hint">${th('q1.unitsHint')} <span class="ou-example" data-key="units-ex">${ctx.esc(ctx.dist(30))}</span></p>`, 'a-units')}
     ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div>`, 'a-sounds')}
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
     ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')}</p>`, 'a-motion')}
@@ -273,9 +274,20 @@ function ia(ctx) {
 }
 
 // ------------------------------------------------------------ Données
+/** Nom comparable : casse, accents, apostrophes (’ ') et espaces ignorés (« Mass Baf’ » = « Mass Baf' »). */
+const nameKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`´]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+/** Mon personnage (non mort) du même nom qu'un personnage à importer, avec son niveau ; null sinon (QA J-20). */
+function sameNameChar(ctx, name) {
+  const mine = (ctx.store.get(ctx.path('/characters'))?.items || []).filter((c) => c.mine && c.status !== 'dead');
+  const c = mine.find((x) => nameKey(x.name) === nameKey(name));
+  if (!c) return null;
+  const level = (c.sheet?.classes || []).reduce((t, e) => t + (Number(e.level) || 0), 0) || c.sheet?.level || null;
+  return { id: c.id, name: c.name, level };
+}
 function donnees(ctx) {
   const { th, esc, icon, t } = ctx;
   if (!ctx.cid) return needCampaign(ctx);
+  if (ctx.role !== 'guest' && ctx.ui.imp?.preview) ctx.use(ctx.path('/characters')); // J-20 : homonyme à signaler
   const scope = ctx.ui.scope === 'readable' ? 'readable' : 'mine';
   const link = (format, ic, label) => `<a class="btn" data-key="ex-${format}" href="${esc(ctx.path(`/export?format=${format}&scope=${scope}`))}" download data-export="${format}">${icon(ic)}<span>${th(label)}</span></a>`;
   const imp = ctx.ui.imp || {};
@@ -285,7 +297,7 @@ function donnees(ctx) {
     const r = imp.result;
     importBody = `<div class="banner ok" role="status" data-key="imp-done">${icon('check')}<div><b>${th('outils.imp.done')}</b>
       <ul class="ou-ul">${r.character ? `<li>${r.character.skipped ? th('outils.imp.charSkipped') : th('outils.imp.charCreated', { name: r.character.name || '' })}</li>` : ''}
-      <li>${th('outils.imp.created', { n: r.created || 0 })}</li>${r.skipped ? `<li>${th('outils.imp.skipped', { n: r.skipped })}</li>` : ''}${r.linked ? `<li>${th('outils.imp.linked', { n: r.linked })}</li>` : ''}${r.images ? `<li>${th('adm.imp.images', { n: r.images })}</li>` : ''}</ul>
+      ${r.retired ? `<li data-key="imp-retired">${th('q1.imp.retired', { name: r.retired })}</li>` : ''}<li>${th('outils.imp.created', { n: r.created || 0 })}</li>${r.skipped ? `<li>${th('outils.imp.skipped', { n: r.skipped })}</li>` : ''}${r.linked ? `<li>${th('outils.imp.linked', { n: r.linked })}</li>` : ''}${r.images ? `<li>${th('adm.imp.images', { n: r.images })}</li>` : ''}</ul>
       <p>${th('outils.imp.private')}</p>
       ${r.character && !r.character.skipped && r.theme && !ctx.prefs.themeFollowsCharacter ? `<div class="row" data-key="imp-theme"><button type="button" class="btn sm" data-a="adm-follow-theme">${icon('brush')}<span>${th('adm.imp.followTheme')}</span></button><span class="hint grow">${th('adm.imp.theme', { theme: t('theme.' + r.theme) })} · ${th('adm.imp.followThemeHint')}</span></div>` : ''}</div></div>
       <button type="button" class="btn ghost" data-a="ou-imp-reset">${icon('upload')}<span>${th('outils.imp.again')}</span></button>`;
@@ -294,10 +306,14 @@ function donnees(ctx) {
     const rows = [['character', p.character ? 1 : 0], ['places', p.journal?.places], ['quests', p.journal?.quests], ['clues', p.journal?.clues], ['npcs', p.journal?.npcs], ['questions', p.journal?.questions], ['party', p.party], ['bestiary', p.bestiary], ['sessions', p.sessions], ['registry', p.registry], ['inventory', p.inventory]].filter(([, n]) => n);
     // 2.0 : résumés de session, carnet des boulangeries, pains donnés, illustrations du bestiaire
     const more = [['summaries', p.summaries], ['bakeries', p.bakeries], ['gifts', p.gifts], ['images', p.bestiaryImages]].filter(([, n]) => n);
+    // J-20 : un personnage du même nom existe déjà (apostrophes et casse ignorées) : on le dit avant d'importer
+    const dup = p.character ? sameNameChar(ctx, p.character) : null;
     importBody = `<div class="card inner" data-key="imp-prev"><p><b>${esc(imp.fileName || '')}</b>${p.app ? `<br><span class="small muted">${th('adm.imp.from', { app: p.app })}</span>` : ''}</p>
       ${p.character ? `<p>${th('outils.imp.char', { name: p.character })}${p.theme ? `<br><span class="small">${th('adm.imp.theme', { theme: t('theme.' + p.theme) })}</span>` : ''}</p>` : ''}
-      <ul class="ou-ul">${rows.filter(([k]) => k !== 'character').map(([k, n]) => `<li>${th('outils.imp.k.' + k, { n })}</li>`).join('')}${more.map(([k, n]) => `<li>${th('adm.imp.k.' + k, { n })}</li>`).join('')}${p.reserve ? `<li>${th('adm.imp.reserve', p.reserve)}</li>` : ''}</ul>
+      <ul class="ou-ul">${rows.filter(([k]) => k !== 'character').map(([k, n]) => `<li>${th('outils.imp.k.' + k, { n })}</li>`).join('')}${more.map(([k, n]) => `<li>${th('adm.imp.k.' + k, { n })}</li>`).join('')}${p.reserve ? `<li>${th('adm.imp.reserve', p.reserve)}</li>` : ''}${p.reserve?.merged?.length ? `<li data-key="imp-merged">${th('q1.imp.merged', { items: p.reserve.merged.join(', ') })}</li>` : ''}</ul>
       ${p.character ? `<label class="check"><input type="checkbox" id="ou-imp-char" checked><span>${th('outils.imp.withChar')}</span></label>` : ''}
+      ${dup ? `<div class="banner warn q1-imp-dup" role="status" data-key="imp-dup">${icon('g1Alert')}<div><p>${th('q1.imp.dup', { name: dup.name, level: dup.level || '?' })}</p>
+        <label class="check"><input type="checkbox" id="ou-imp-retire"><span>${th('q1.imp.retire', { name: dup.name })}<small>${th('q1.imp.retireHint')}</small></span></label></div></div>` : ''}
       <p class="hint">${th('outils.imp.private')}</p>
       <div class="row"><button type="button" class="btn primary" data-a="ou-imp-go"${imp.busy ? ' disabled aria-busy="true"' : ''}>${icon('upload')}<span>${th(imp.busy ? 'outils.imp.busy' : 'outils.imp.confirm')}</span></button>
       <button type="button" class="btn ghost" data-a="ou-imp-reset">${th('ui.cancel')}</button></div></div>`;
@@ -873,9 +889,16 @@ export default {
       const imp = ctx.ui.imp || {};
       if (!imp.backup) return;
       const withChar = document.getElementById('ou-imp-char')?.checked !== false;
+      // J-20 : « mettre l'ancien à la retraite » (statut Retiré : rien n'est effacé, il se réactive dans ses réglages)
+      const retire = withChar && document.getElementById('ou-imp-retire')?.checked ? sameNameChar(ctx, imp.preview?.character) : null;
       ctx.set({ imp: { ...imp, busy: true } });
       try {
         const result = await ctx.api.post(ctx.path('/import/hq'), { backup: imp.backup, character: withChar }, { queue: false });
+        if (retire && result.character?.id && !result.character.skipped && result.character.id !== retire.id) {
+          await ctx.api.patch(ctx.path(`/characters/${retire.id}`), { status: 'retired' }, { queue: false });
+          if (ctx.character?.id === retire.id || !ctx.character) ctx.setCampaignPrefs({ activeCharacter: result.character.id });
+          result.retired = retire.name;
+        }
         ctx.set({ imp: { result } });
         ctx.store.invalidate(ctx.path('/entries'));
         ctx.store.invalidate(ctx.path('/characters'));

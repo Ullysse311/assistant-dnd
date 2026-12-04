@@ -9,7 +9,7 @@ import { RuleError, fail, norm, uid, clone, clamp, sign, mod as abilityMod, toda
 import { roll as rollExpr } from './dice.js';
 // 2.0 (chantier B1) : bonus sourcés, objets v2, effets sur les jets, attaques, aptitudes en un geste, XP
 import { normBonuses, collect as collectBonuses, bonusAction, declaredResistances, explain as explainParts } from './bonuses.js';
-import { normItemV2, updateItemV2, itemActions, acInfo, longRestCharges, potionExpr, srdProfile, worn as wornGear } from './items.js';
+import { normItemV2, updateItemV2, itemActions, acInfo, longRestCharges, potionExpr, srdProfile, srdArmor, worn as wornGear } from './items.js';
 import { rollMods, modsContext, speedInfo, initiativeInfo, incapacitated as isIncap, hasEffect, d20Test } from './effects.js';
 import { buildAttacks } from './attacks.js';
 import { featureAction, featureList, initiativeOffers, initiativeRules } from './features.js';
@@ -301,6 +301,34 @@ function defaultMaxHp(s) {
 /** PV supplémentaires par niveau gagné (Ténacité naine). Le don Tough n'est pas dans le SRD 5.2.1 (audit B1) : à déclarer
  *  comme bonus de PV max (perLevel) si la table l'utilise. */
 const extraHp = (s, levels) => levels * (getSpecies(s.species)?.hpPerLevel || 0);
+/**
+ * Détail des PV maximum (QA joueur J-14) : la décomposition du SRD (« Hit Points » de chaque classe, p. 19 et pages de
+ * classe : dé de vie maximal au niveau 1, puis valeur fixe par niveau, + modificateur de Constitution par niveau,
+ * Dwarven Toughness, Draconic Resilience) quand elle donne bien le maximum de la fiche ; sinon (dés lancés, fiche importée
+ * ou saisie à la main) une seule part « valeur saisie ». Les bonus sourcés de PV max (bonusParts) s'ajoutent.
+ */
+function hpMaxParts(s, md, bonusParts) {
+  const entered = s.hp.max - s.hpMaxBonus;
+  const typed = [{ en: 'Entered value (rolled or imported sheet)', fr: 'Valeur saisie (dés lancés ou fiche importée)', value: entered, kind: 'base' }, ...bonusParts];
+  if (!s.classes.length || entered !== defaultMaxHp(s)) return typed;
+  const parts = [];
+  s.classes.forEach((e, i) => {
+    const c = getClass(e.id);
+    if (!c) return;
+    const lv = Number(e.level) || 0;
+    if (i === 0 && lv >= 1) parts.push({ en: `Level 1 ${c.en}: d${c.hd} maximum`, fr: `Niveau 1 ${c.fr} : d${c.hd} au maximum`, value: c.hd, ...(parts.length ? {} : { kind: 'base' }) });
+    const more = i === 0 ? lv - 1 : lv;
+    if (more > 0) parts.push({ en: `${more} × ${c.fixed} ${c.en}, fixed`, fr: `${more} × ${c.fixed} ${c.fr}, fixes`, value: more * c.fixed });
+  });
+  if (s.level) parts.push({ en: `${s.level} × Constitution ${sign(md.con)}`, fr: `${s.level} × Constitution ${sign(md.con)}`, value: s.level * md.con });
+  const tough = extraHp(s, s.level);
+  if (tough) parts.push({ en: 'Dwarven Toughness', fr: 'Ténacité naine', value: tough });
+  const draco = s.classes.filter((e) => e.id === 'sorcerer' && e.subclass === 'draconic-sorcery' && e.level >= 3).reduce((t, e) => t + e.level, 0);
+  if (draco) parts.push({ en: 'Draconic Resilience', fr: 'Résilience draconique', value: draco });
+  // un minimum de 1 PV par niveau (Constitution très basse) casse la décomposition : on garde alors la valeur
+  if (parts.reduce((t, p) => t + p.value, 0) !== entered) return typed;
+  return [...parts, ...bonusParts];
+}
 
 // ------------------------------------------------------------ création
 /**
@@ -451,7 +479,7 @@ export function derive(sheet) {
     auraOfProtection: aura && !incap ? aura : 0,
     // 2.0
     bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s) })),
-    breakdown: { ac: acParts, speed: sp0.parts, init: ini.parts, hpMax: hpParts, saves: Object.fromEntries(ABILITY_IDS.map((a) => [a, saves[a].parts])),
+    breakdown: { ac: acParts, speed: sp0.parts, init: ini.parts, hpMax: hpMaxParts(s, md, hpParts.slice(1)), saves: Object.fromEntries(ABILITY_IDS.map((a) => [a, saves[a].parts])),
       spellDc: dcB.parts, spellAttack: saB.parts },
     armor: { worn: wornArmor, shield: wornShield, trained: acD.trained },
     features: featureList(s), effects: s.effects, resistances: resist,
@@ -578,7 +606,7 @@ function relentless(s, msgs, ctx) {
   const back = (drop.effects || []).filter((e) => e && e.feature && !(s.effects || []).some((x) => x.feature === e.feature));
   if (back.length) {
     s.effects = [...(s.effects || []), ...back];
-    d += t(` · ${back.map((e) => e.name).join(', ')} rétabli(e)`, ` · ${back.map((e) => e.nameEn || e.name).join(', ')} restored`);
+    d += t(` · de retour : ${back.map((e) => e.name).join(', ')}`, ` · ${back.map((e) => e.nameEn || e.name).join(', ')} restored`);
   }
   if (drop.concentration && !s.concentration) {
     s.concentration = drop.concentration;
@@ -600,7 +628,10 @@ const cstat = (s, k, n) => { if (s.combat.active) s.combat.stats[k] = (s.combat.
 const itemLabel = (it, lang = 'fr') => (lang === 'en' ? it.nameEn || it.name : bi(it.nameEn, it.name));
 const itemName = (it, lang = 'fr') => (lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 // en français, « Wild Shape (Forme sauvage) » comme partout dans l'appli (anglais seul pour les ressources saisies sans traduction)
-const resName = (r, lang = 'fr') => (lang === 'en' ? r.nameEn || r.name : r.nameEn && r.name && r.nameEn !== r.name ? bi(r.nameEn, r.name) : r.name || r.nameEn);
+/** « restant » / « restants » (QA joueur J-22 : plus de « restant(s) »). */
+const restants = (n) => (Math.abs(n) > 1 ? 'restants' : 'restant');
+// une réserve (kind: 'stock') porte le nom choisi par le joueur : « Pain », jamais « Bread (Pain) » (QA joueur J-29)
+const resName = (r, lang = 'fr') => (lang === 'en' ? r.nameEn || r.name : r.kind !== 'stock' && r.nameEn && r.name && r.nameEn !== r.name ? bi(r.nameEn, r.name) : r.name || r.nameEn);
 const condLabel = (info, lang = 'fr') => (lang === 'en' ? info.en : bi(info.en, info.fr));
 /** Objet d'inventaire par id ou nom (FR/EN, partiel, pluriel toléré). Lève RuleError si absent ou ambigu (sauf must=false). */
 export function findItem(inventory, query, must = true, lang = 'fr') {
@@ -739,7 +770,8 @@ H.heal = (s, a, ctx) => {
   const { t } = ctx;
   const n = num(ctx, a.amount ?? a.n, 'nombre de PV', 'number of Hit Points');
   if (n <= 0) fail(t('Les soins doivent être positifs.', 'Healing must be positive.'), 'heal-positive');
-  if (isDead(s)) fail(t(`${s.name} est mort : il faut un retour à la vie (action revive).`, `${s.name} is dead: they must be brought back to life first (revive action).`), 'dead');
+  // QA joueur J-31 : pas de nom d'action interne dans le message ; la fiche propose « Annuler » et « Ramené à la vie »
+  if (isDead(s)) fail(t(`${s.name} est mort : seul un retour à la vie (un sort, ou le MJ) y remédie. Une erreur de saisie ? Annule la dernière modification.`, `${s.name} is dead: only a return to life (a spell, or the GM) can bring them back. A typo? Undo the last change.`), 'dead');
   const hp = s.hp, msgs = [];
   const before = hp.current;
   if (before === 0) wake(s, msgs, ctx);
@@ -844,7 +876,7 @@ H.revive = (s, a, ctx) => {
   const ex0 = s.exhaustion;
   if (ex0 > 0) s.exhaustion = ex0 - 1;
   if (s.attuned.length) {
-    msgs.push(M('info', t(`Plus aucune harmonisation (${s.attuned.length} objet(s)).`, `No longer attuned to any item (${s.attuned.length}).`), 'attunement-lost', { n: s.attuned.length }));
+    msgs.push(M('info', t(`Plus aucune harmonisation (${s.attuned.length} ${s.attuned.length > 1 ? 'objets' : 'objet'}).`, `No longer attuned to any item (${s.attuned.length}).`), 'attunement-lost', { n: s.attuned.length }));
     s.attuned = [];
   }
   delCond(s, 'unconscious');
@@ -1004,7 +1036,7 @@ H.useSlot = (s, a, ctx) => {
     if (lvl !== null && lvl > P.level) fail(t(`Tes emplacements de pacte sont de niveau ${P.level}.`, `Your Pact Magic slots are level ${P.level}.`), 'pact-level');
     if (P.used >= P.max) fail(t('Plus d’emplacement de pacte : repos court ou long.', 'No Pact Magic slots left: take a Short or Long Rest.'), 'no-slot-left');
     P.used += 1;
-    return { q: t(`Emplacement de pacte (niv. ${P.level})`, `Pact Magic slot (level ${P.level})`), d: t(`${P.max - P.used}/${P.max} restant(s)`, `${P.max - P.used}/${P.max} left`), msgs: [] };
+    return { q: t(`Emplacement de pacte (niv. ${P.level})`, `Pact Magic slot (level ${P.level})`), d: t(`${P.max - P.used}/${P.max} ${restants(P.max - P.used)}`, `${P.max - P.used}/${P.max} left`), msgs: [] };
   }
   if (lvl === null) fail(t('Quel niveau d’emplacement ?', 'Which spell slot level?'), 'slot-level');
   if (lvl < 1 || lvl > 9) fail(t('Niveau d’emplacement entre 1 et 9.', 'Spell slot level must be between 1 and 9.'), 'slot-level');
@@ -1014,7 +1046,7 @@ H.useSlot = (s, a, ctx) => {
   sl.used += 1;
   const left = sl.max + (sl.extra || 0) - sl.used;
   return {
-    q: t(`Emplacement de niveau ${lvl}`, `Level ${lvl} spell slot`), d: t(`${left}/${sl.max} restant(s)`, `${left}/${sl.max} left`),
+    q: t(`Emplacement de niveau ${lvl}`, `Level ${lvl} spell slot`), d: t(`${left}/${sl.max} ${restants(left)}`, `${left}/${sl.max} left`),
     msgs: left === 0 ? [M('warn', t(`Plus d’emplacement de niveau ${lvl}.`, `No level ${lvl} spell slots left.`), 'slot-empty', { level: lvl })] : [],
   };
 };
@@ -1069,7 +1101,7 @@ H.magicalCunning = (s, a, ctx) => {
   if (!P.used) fail(t('Aucun emplacement de pacte dépensé.', 'No expended Pact Magic slots.'), 'nothing-to-recover');
   const n = classLevel(s, 'warlock') >= 20 ? P.used : Math.min(P.used, Math.ceil(P.max / 2));
   P.used -= n; r.used += 1;
-  return { q: t(`Rouerie magique : +${n} emplacement(s) de pacte`, `Magical Cunning: +${n} Pact Magic slot(s)`), d: `${P.max - P.used}/${P.max}`, msgs: [] };
+  return { q: t(`Rouerie magique : +${n} ${n > 1 ? 'emplacements' : 'emplacement'} de pacte`, `Magical Cunning: +${n} Pact Magic ${n > 1 ? 'slots' : 'slot'}`), d: `${P.max - P.used}/${P.max}`, msgs: [] };
 };
 
 /** Réserve arcanique (ensorceleur) : mode 'slotToPoints' (emplacement → points) ou 'pointsToSlot' (points → emplacement, niv. 1 à 5). */
@@ -1390,17 +1422,19 @@ H.itemUse = (s, a, ctx) => {
   if (n <= 0) fail(t('Quantité invalide.', 'Invalid quantity.'), 'invalid-number');
   const lab = itemLabel(it, lang), name = itemName(it, lang);
   if (it.qty < n) fail(t(`Il ne reste que ${it.qty} × ${lab}.`, `Only ${it.qty} × ${lab} left.`), 'item-qty');
+  const before = it.qty;
   it.qty -= n;
   const msgs = [];
-  let q = `${lab} −${n}`;
+  // QA joueur J-25 : « Potion de mal de mer : 3 → 2 », puis « plus que 2 dans le sac » (sans accorder un nom saisi)
+  let q = `${lab}${t(' : ', ': ')}${before} → ${it.qty}`;
   if (it.qty === 0 && !it.tracked) {
     s.inventory = s.inventory.filter((x) => x !== it);
     dropItemRefs(s, it.id);
     q = t(`Retiré : ${lab}`, `Removed: ${lab}`);
-  } else if (it.qty === 0) msgs.push(M('warn', t(`Plus aucun(e) ${name} !`, `No ${name} left!`), 'item-empty'));
-  else if (it.tracked && it.qty <= 3) msgs.push(M('warn', t(`Attention : plus que ${it.qty} ${name}.`, `Careful: only ${it.qty} ${name} left.`), 'item-low', { qty: it.qty }));
+  } else if (it.qty === 0) msgs.push(M('warn', t('Plus aucun exemplaire dans le sac !', 'None left in the bag!'), 'item-empty'));
+  else if (it.tracked && it.qty <= 3) msgs.push(M('warn', t(`Plus que ${it.qty} dans le sac.`, `Only ${it.qty} left in the bag.`), 'item-low', { qty: it.qty }));
   combatLog(s, `${name} −${n}`);
-  return { q, d: `→ ${it.qty}` + (a.reason ? ` · ${a.reason}` : ''), msgs };
+  return { q, d: a.reason ? String(a.reason) : '', msgs };
 };
 H.itemSet = (s, a, ctx) => {
   const { t, lang } = ctx;
@@ -1431,6 +1465,50 @@ H.itemUpdate = (s, a, ctx) => {
     }
   }
   return { q: t(`Objet modifié : ${itemLabel(it)}`, `Item edited: ${itemLabel(it, 'en')}`), d: '', msgs: [] };
+};
+/**
+ * QA joueur J-15 : relier l'armure (et le bouclier) de l'ancienne fiche (sheet.armor / sheet.shield, réglés dans « Combat »
+ * en 1.x) au sac, en un geste annulable : l'objet du sac correspondant (même armure du SRD ou même nom) reçoit le profil
+ * d'armure et devient équipé ; sans objet correspondant, il est créé. L'ancien réglage est alors vidé : une seule source
+ * de vérité. La CA ne change pas (même base, même type). Aucune règle nouvelle.
+ */
+H.armorLink = (s, a, ctx) => {
+  const { t } = ctx;
+  if (!s.armor && !(s.shield > 0)) fail(t('Pas d’armure ni de bouclier réglés dans l’ancienne fiche.', 'No armor or Shield set in the old sheet.'), 'no-legacy-armor');
+  const before = derive(s).ac;
+  const done = [];
+  const nm = (x) => [norm(x.name), norm(x.nameEn)].filter(Boolean);
+  const freeId = (base) => { let id = slug(base) || 'armure', k = 1; while (s.inventory.some((x) => x.id === id)) id = `${slug(base) || 'armure'}-${++k}`; return id; };
+  const link = (profile, names, srdId, fallback) => {
+    const want = names.map(norm).filter(Boolean);
+    const it = s.inventory.find((x) => x.qty > 0 && !x.weapon && (!x.armor || x.armor.type === profile.type) && ((srdId && (x.armor?.srd === srdId || srdProfile({ ...x, cat: 'armor' })?.armor?.srd === srdId)) || nm(x).some((n) => want.includes(n))));
+    for (const x of s.inventory) if (x !== it && x.equipped && x.armor && (x.armor.type === 'shield') === (profile.type === 'shield')) delete x.equipped;
+    if (it) {
+      normItemV2(it, { armor: { ...(it.armor || {}), ...profile } });
+      it.equipped = true;
+      if (!it.cat || it.cat === 'misc' || it.cat === 'treasure' || it.cat === 'gear') it.cat = 'armor';
+      done.push(itemLabel(it, ctx.lang));
+      return;
+    }
+    const nu = normItem({ id: freeId(fallback.nameEn || fallback.name), name: fallback.name, nameEn: fallback.nameEn, qty: 1, cat: 'armor' });
+    normItemV2(nu, { armor: profile });
+    nu.equipped = true;
+    s.inventory.push(nu);
+    done.push(itemLabel(nu, ctx.lang));
+  };
+  if (s.armor) {
+    const k = srdArmor(s.armor.id) || srdArmor(s.armor.name) || srdArmor(s.armor.nameEn);
+    const type = ['light', 'medium', 'heavy'].includes(s.armor.type) ? s.armor.type : k?.type || 'light';
+    link({ type, base: int(s.armor.base, k?.base ?? 10), ...(k ? { srd: k.id } : {}) }, [s.armor.name, s.armor.nameEn, k?.en, k?.fr], k?.id, { name: str(s.armor.name) || k?.fr || 'Armure', nameEn: k?.en || '' });
+    s.armor = null;
+  }
+  if (s.shield > 0) {
+    link({ type: 'shield', base: int(s.shield, 2), srd: 'shield' }, ['Shield', 'Bouclier'], 'shield', { name: 'Bouclier', nameEn: 'Shield' });
+    s.shield = 0;
+  }
+  const after = derive(s).ac;
+  const msgs = after !== before ? [M('warn', t(`CA ${before} → ${after} : vérifie l’objet dans le sac.`, `AC ${before} → ${after}: check the item in your bag.`), 'armor-ac-changed', { before, after })] : [];
+  return { q: t(`Relié au sac et équipé : ${done.join(', ')}`, `Linked to the bag and equipped: ${done.join(', ')}`), d: t(`CA ${after}`, `AC ${after}`), msgs };
 };
 H.itemRemove = (s, a, ctx) => {
   const { t, lang } = ctx;
@@ -1561,7 +1639,7 @@ H.combatEnd = (s, a, ctx) => {
   const summary = { rounds: c.round, taken: st.taken || 0, healed: st.healed || 0, shots, recovered, turns: st.turns || 0, flags, log: c.log, hpStart: st.hpStart, hpEnd: s.hp.current, start: c.start, end: now(ctx), ...(Object.keys(thrown).length ? { thrown } : {}), ...(Object.keys(ammo).length ? { ammo } : {}) };
   s.combat = { ...DEF_COMBAT(), last: summary };
   s.effects = s.effects.filter((ef) => !ef.rounds);
-  const msgs = recovered ? [M('info', t(`${recovered} munition(s) récupérée(s) (la moitié des ${shots} tirées).`, `${recovered} piece(s) of ammunition recovered (half of the ${shots} shot).`), 'ammo-recovered', { recovered, shots })] : [];
+  const msgs = recovered ? [M('info', t(`${recovered} ${recovered > 1 ? 'munitions récupérées' : 'munition récupérée'} (la moitié des ${shots} tirées).`, `${recovered} ${recovered > 1 ? 'pieces' : 'piece'} of ammunition recovered (half of the ${shots} shot).`), 'ammo-recovered', { recovered, shots })] : [];
   for (const [it, k, n] of ammoOffers) {
     msgs.push(M('info', t(`1 minute pour récupérer ${k} × ${itemLabel(it)} (la moitié des ${n} tirées) ?`, `Spend 1 minute to recover ${k} × ${itemLabel(it, 'en')} (half of the ${n} shot)?`), 'offer-recover-ammo', { id: it.id, n: k, shots: n }, { action: 'pickUp', args: { id: it.id, n: k } }));
   }
@@ -1814,6 +1892,7 @@ export const ACTIONS = Object.freeze([
   // 2.0 (chantier B1)
   ['bonus', 'Bonus sourcé (ajout, modification, retrait ; bonus du MJ : option gm)', 'Sourced bonus (add, edit, remove; GM bonus: gm option)', 'op?: add|edit|remove, id?, target, value, label?, source?: gm|item|feat|other, note?, requires?: {equipped?, attuned?}, itemId?, perLevel?'],
   ['itemEquip', 'Équiper ou retirer un objet (armure, bouclier, arme)', 'Equip or unequip an item (armor, Shield, weapon)', 'id|query, on?'],
+  ['armorLink', 'Relier l’armure de l’ancienne fiche au sac (objet équipé)', 'Link the old sheet’s armor to the bag (equipped item)', ''],
   ['itemCharges', 'Charges d’un objet', 'Item charges', 'id|query, op?: use|recover|set|reset, n?, value?, max?, reset?: manual|long'],
   ['throwWeapon', 'Lancer une arme (suivie pour le ramassage)', 'Throw a weapon (tracked for pick-up)', 'id|query, n?'],
   ['pickUp', 'Ramasser des armes lancées', 'Pick up thrown weapons', 'id|query, n?'],

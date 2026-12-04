@@ -84,7 +84,8 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   if (cur <= 0 && max > 0) {
     const ds = c.sheet.deathSaves || {};
     const word = d.dead ? t('espace.hp.dead') : d.stable ? termText('Stable', 'Stabilisé') : t('fd.hud.zero');
-    states.push(`<a class="hud-chip hud-zero" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: c.id }))}">${icon('condUnconscious')}<span>${esc(word)}${d.dead || d.stable ? '' : ` · ${esc(t('fd.hud.saves', { ok: ds.success || 0, ko: ds.failure || 0 }))}`}</span></a>`);
+    // J-31 : un personnage mort a le crâne (pas l'icône du sommeil) et la puce mène aux issues (annuler, retour à la vie)
+    states.push(`<a class="hud-chip hud-zero${d.dead ? ' q1-hud-dead' : ''}" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: c.id, ...(d.dead ? { params: { at: 'mort' } } : {}) }))}">${icon(d.dead ? 'skull' : 'condUnconscious')}<span>${esc(word)}${d.dead || d.stable ? '' : ` · ${esc(t('fd.hud.saves', { ok: ds.success || 0, ko: ds.failure || 0 }))}`}</span></a>`);
   }
   return `<section class="hud" data-key="${esc(key)}" aria-label="${esc(t('fd.hud.label', { name }))}">
     <div class="hud-main">${hpEl}<div class="hud-stats">${ac}${inspEl}${slotsEl}${nightEl}</div></div>
