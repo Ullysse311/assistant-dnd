@@ -52,7 +52,7 @@ test/
   shared/*.test.js    tests du moteur de règles
   e2e/                Playwright (Python) : run.py + scénarios
 deploy/               Dockerfile, docker-compose.yml, Caddyfile, scripts de sauvegarde/mise à jour, .env.example
-docs/                 ARCHITECTURE.md, GUIDE_DEPLOIEMENT.md, CONNECTEUR_CLAUDE.md, CHANGELOG.md, GUIDE_JOUEUR.md
+docs/                 ARCHITECTURE.md, API.md, CHANGELOG.md, guides FR/EN : GUIDE_DEPLOIEMENT.md, GUIDE_JOUEUR.md, GUIDE_MJ.md, CONNECTEUR_CLAUDE.md (+ .en.md)
 ```
 
 ## Configuration (variables d'environnement)
