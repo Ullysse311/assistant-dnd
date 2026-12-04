@@ -88,8 +88,10 @@ export const URGENT = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_ca
 export function inPlay(ctx, userId, campaignId) {
   if (!campaignId) return false;
   try {
-    const rows = ctx.db.prepare("SELECT data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live'").all(campaignId);
-    return rows.some((r) => { const d = parseJson(r.data); return (d.present || []).includes(userId) && !d.pause; });
+    const rows = ctx.db.prepare("SELECT data, created_at FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live'").all(campaignId);
+    // une soirée « oubliée » (lancée il y a plus de 12 h, jamais terminée) ne retient plus rien (QA joueur J-39)
+    const fresh = (d, r) => { const t0 = Date.parse(d.startedAt || r.created_at || ''); return !Number.isFinite(t0) || Date.now() - t0 < 12 * 3600000; };
+    return rows.some((r) => { const d = parseJson(r.data); return (d.present || []).includes(userId) && !d.pause && fresh(d, r); });
   } catch { return false; }
 }
 

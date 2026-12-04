@@ -151,6 +151,20 @@ export function rateCheck(ctx, userId, kind = 'import') {
   if (ctx.importRate.size > 5000) for (const [kk, v] of ctx.importRate) if (!v.some((x) => t - x < 3600_000)) ctx.importRate.delete(kk);
 }
 
+/**
+ * QA joueur J-11 : quand la réserve de pain de la fiche vient de etat.pain (Mass Baf' HQ), l'objet « suivi » du même pain
+ * dans l'inventaire (« Pain chaud ×3, réserve max 6 (suivie dans … HQ) ») ferait compter le pain deux fois. On ne garde que
+ * la réserve. Renvoie les objets écartés (pour l'aperçu et le résultat). Ne touche que l'import (aucune fiche existante).
+ */
+const BREAD_RE = /\b(pains?|bread|loaf|loaves|baguettes?)\b/i;
+export function breadDuplicates(items, stock) {
+  if (!stock || !Array.isArray(items)) return [];
+  return items.filter((it) => isObj(it) && (it.suivi || it.tracked) && (BREAD_RE.test(String(it.nom || it.name || '')) || BREAD_RE.test(String(it.en || it.nameEn || ''))));
+}
+
+/** Réserve de pain de l'aperçu ; merged : noms des objets suivis fondus dans la réserve (J-11), seulement s'il y en a. */
+const reserveOf = (stock, dup) => ({ stock: Number(stock.stock) || 0, max: Number(stock.max) || 0, ...(dup.length ? { merged: dup.map((it) => String(it.nom || it.name || it.en || '').slice(0, 80)) } : {}) });
+
 /** Aperçu sans rien écrire. */
 export function preview(backup, ctx = null) {
   checkShape(backup);
@@ -167,7 +181,7 @@ export function preview(backup, ctx = null) {
     party: count('groupe'), bestiary: count('bestiaire'), bestiaryImages: (colls.bestiaire || []).filter((b) => typeof b.img === 'string' && DATA_IMG.test(b.img)).length,
     sessions: count('sessions'), summaries: (colls.sessions || []).filter((s) => String(s.resumeFR || s.resume || '').trim()).length,
     registry: count('registre'), bakeries: bakeryVisits(n).length, gifts: breadGifts(n).length,
-    reserve: stock ? { stock: Number(stock.stock) || 0, max: Number(stock.max) || 0 } : null,
+    reserve: stock ? reserveOf(stock, breadDuplicates(singletons.inventaire?.items, stock)) : null,
     inventory: (singletons.inventaire?.items || []).length,
   };
 }
@@ -228,6 +242,9 @@ function importSync(ctx, actor, n, { character, R, files }) {
   if (character && singletons.fiche) {
     const etat = singletons.etat || {};
     const sheet = R?.migrateTobin ? R.migrateTobin(etat, singletons.fiche || {}, singletons.inventaire || {}, { app: label, prefix, pain: isObj(etat.pain) ? etat.pain : null }) : fallbackSheet(singletons);
+    // J-11 : le pain suivi de l'inventaire est la réserve elle-même (une seule source)
+    const dup = sheet.resources?.pain?.kind === 'stock' ? new Set(breadDuplicates(singletons.inventaire?.items, etat.pain).map((it) => it.id).filter(Boolean)) : new Set();
+    if (dup.size && Array.isArray(sheet.inventory)) sheet.inventory = sheet.inventory.filter((it) => !dup.has(it.id));
     const name = sheet.name || singletons.fiche.nom || (lang === 'en' ? 'Imported character' : 'Personnage importé');
     const theme = pickTheme(ctx, prefix, name);
     out.theme = theme;

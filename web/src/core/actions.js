@@ -176,8 +176,16 @@ export function installActions() {
   // focus visible au clavier, sans cadre après un toucher ou un clic (titre focalisé par programme : CSS [data-input])
   const root = document.documentElement;
   root.dataset.input = 'pointer';
-  document.addEventListener('pointerdown', () => { if (root.dataset.input !== 'pointer') root.dataset.input = 'pointer'; }, true);
-  document.addEventListener('keydown', (ev) => { if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && /^(Tab|Arrow|Enter$|Escape$| $|Home$|End$|PageUp$|PageDown$)/.test(ev.key) && root.dataset.input !== 'key') root.dataset.input = 'key'; }, true);
+  // QA joueur J-35 : la touche « Entrée » du clavier virtuel d'un téléphone (connexion, barre de commande, pavé de PV) n'est
+  // pas une navigation au clavier : après un toucher, Entrée dans un champ de saisie garde le mode « doigt »
+  let lastPointer = 'mouse';
+  const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file', 'color'].includes(el.type)));
+  document.addEventListener('pointerdown', (ev) => { lastPointer = ev.pointerType || 'mouse'; if (root.dataset.input !== 'pointer') root.dataset.input = 'pointer'; }, true);
+  document.addEventListener('keydown', (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || root.dataset.input === 'key' || !/^(Tab|Arrow|Enter$|Escape$| $|Home$|End$|PageUp$|PageDown$)/.test(ev.key)) return;
+    if ((ev.key === 'Enter' || ev.key === ' ') && lastPointer !== 'mouse' && typing(ev.target)) return;
+    root.dataset.input = 'key';
+  }, true);
   onPush(undoToast);
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-a]');

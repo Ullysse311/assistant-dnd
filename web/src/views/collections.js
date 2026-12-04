@@ -14,6 +14,7 @@ import {
 } from './_espace-logic.js';
 import {
   parseMoney, moneyText, stars, entryValue, resolveEntry, summaryConfig, summarize, groupItems, knownValues, uniqNames, stockLink, stockQty, stockAction, stockCandidates, optionOf,
+  suggestStock,
 } from './_registres-logic.js';
 import { hash } from '../core/util.js';
 import { has } from '../core/i18n.js';
@@ -92,11 +93,12 @@ function renderList(ctx) {
   const cols = (mine.data?.items || []).map(remember);
   const others = (all.data?.items || []).filter((c) => !c.mine).map(remember);
   const card = (c, own) => `<li data-key="col-${esc(c.id)}"><a class="card esp-colcard" href="${esc(ctx.href({ cid: ctx.cid, view: 'collections', id: c.id }))}">
-      <span class="esp-colicon" aria-hidden="true">${icon(colIcon(c))}</span><span class="grow"><b>${esc(c.title)}</b><small>${own ? th('espace.col.count', { n: n.get(c.id) || 0 }) : th('espace.vis.by', { name: c.ownerName || '?' })}</small></span></a>
+      <span class="esp-colicon" aria-hidden="true">${icon(colIcon(c))}</span><span class="grow"><b>${esc(c.title)}</b><small>${own ? esc(countText(ctx, c, n.get(c.id) || 0)) : th('espace.vis.by', { name: c.ownerName || '?' })}</small></span></a>
       ${own ? `<span class="esp-colvis">${visChip(ctx, c)}</span>` : ''}</li>`;
   const list = mine.loading ? `<div class="card">${skel(3)}</div>` : mine.error ? `<p class="bad">${esc(mine.error.message)}</p>`
     : cols.length ? `<ul class="esp-cols">${cols.map((c) => card(c, true)).join('')}</ul>`
-    : `<div class="card empty" data-key="empty"><p>${icon('boot')}</p><p>${th('espace.col.none')}</p>${ctx.role === 'guest' ? '' : `<button type="button" class="btn primary" data-a="col-new" data-tpl="lefty">${icon('boot')}<span>${th('espace.col.startLefty')}</span></button>`}</div>`;
+    // J-12 : état vide neutre (le Registre des chaussures gauches est l'un des modèles proposés, pas le seul)
+    : `<div class="card empty" data-key="empty"><p>${icon('star')}</p><p>${th('espace.col.none')}</p>${ctx.role === 'guest' ? '' : `<button type="button" class="btn primary" data-a="col-new">${icon('plus')}<span>${th('espace.col.new')}</span></button>`}</div>`;
   return `<header class="view-h" data-key="head"><div><h1>${th('espace.nav.collections')}</h1><p>${th('reg.intro')}</p></div>
       ${ctx.role === 'guest' ? '' : `<button type="button" class="btn primary" data-a="col-new">${icon('plus')}<span>${th('espace.col.new')}</span></button>`}</header>
     ${espNav(ctx, 'collections')}
@@ -163,7 +165,7 @@ function linksHtml(ctx, col, defs) {
   const parts = [];
   if (rel.length) parts.push(`<span class="small muted">${th('reg.related')}</span>${rel.map((c) => `<a class="chip" href="${esc(ctx.href({ cid: ctx.cid, view: 'collections', id: c.id }))}">${icon(colIcon(c))}<span>${esc(c.title)}</span></a>`).join('')}`);
   if (link && ch && r) {
-    const left = Math.max(0, (Number(r.max) || 0) - (Number(r.used) || 0));
+    const left = r.kind === 'stock' ? Number(r.value) || 0 : Math.max(0, (Number(r.max) || 0) - (Number(r.used) || 0)); // une réserve peut dépasser son plafond (8/6)
     parts.push(`<span class="pill line reg-stockpill">${icon('bag')}<span>${th(link.sign > 0 ? 'reg.stock.pillAdd' : 'reg.stock.pillRemove', { res: r.name || r.nameEn || link.resource, name: ch.name, n: left, max: r.max })}</span></span>`);
   }
   return parts.length ? `<div class="row reg-links" data-key="links">${parts.join('')}</div>` : '';
@@ -212,7 +214,7 @@ function renderDetail(ctx, id) {
     grid = groups.length ? `<ul class="esp-pieces reg-groups" data-key="groups">${groups.map((g) => groupCard(ctx, col, defs, cfg, g)).join('')}</ul>` : `<div class="card empty" data-key="nogroups"><p>${th('espace.col.noMatch')}</p></div>`;
   } else {
     grid = items.length ? `<ul class="esp-pieces" data-key="pieces">${items.map((it) => itemCard(ctx, col, defs, it)).join('')}</ul>`
-      : `<div class="card empty" data-key="noitems"><p>${pieceArt(ctx, col, { title: '', data: {} }, true)}</p><p>${th(all.length ? 'espace.col.noMatch' : col.data?.template === 'lefty' || colIcon(col) === 'boot' ? 'espace.col.emptyLefty' : 'espace.col.empty')}</p></div>`;
+      : `<div class="card empty" data-key="noitems"><p>${pieceArt(ctx, col, { title: '', data: {} }, true)}</p><p>${all.length ? th('espace.col.noMatch') : col.data?.template === 'lefty' || colIcon(col) === 'boot' ? th('espace.col.emptyLefty') : !tplOf(col) || tplOf(col) === 'baguettes' ? th('espace.col.empty') : ctx.esc(tk(ctx, 'q1.col.empty', col))}</p></div>`;
   }
   return `${back}${head}${col.body ? `<div class="prose esp-coldesc">${ctx.md(col.body)}</div>` : ''}${linksHtml(ctx, col, defs)}${summaryHtml(ctx, col, defs, all, cfg)}${add}${viewSeg}${tools}${grid}`;
 }
@@ -330,19 +332,49 @@ async function newCollection(ctx, tplId) {
   const comp = tpl?.companion ? TPL(tpl.companion) : null;
   const fields = [{ id: 'title', label: ctx.t('espace.col.name'), value: ctx.t('espace.col.tpl.' + pick), required: true, autofocus: true, maxlength: 120 }];
   if (comp) fields.push({ id: 'companion', label: ctx.t('reg.companion.ask', { title: ctx.t(`reg.companion.${pick}`) }), type: 'checkbox', value: true, hint: ctx.t('reg.companion.hint') });
+  // J-10 : un modèle qui se relie à une réserve (boulangeries, dons) propose tout de suite les réserves de mes fiches,
+  // la réserve « Pain » présélectionnée si elle existe ; « Aucune » reste possible
+  let stockPairs = [];
+  if (tpl?.stock) {
+    let chars = store.get(ctx.path('/characters'))?.items;
+    if (!chars) { try { chars = (await ctx.api.get(ctx.path('/characters'))).items || []; } catch (e) { chars = []; } }
+    const mineC = (chars || []).filter((c) => c.mine && c.sheet && c.status !== 'dead');
+    stockPairs = stockOptions(mineC);
+    if (stockPairs.length) {
+      const sug = suggestStock(tpl, mineC, ctx.character?.id);
+      fields.push({ id: 'stock', label: ctx.t('reg.set.stock'), type: 'select', value: sug ? `${sug.characterId}|${sug.resource}` : '', options: [['', ctx.t('reg.noneF')], ...stockPairs], full: true, hint: ctx.t('q1.reg.stockAtCreate') });
+    }
+  }
   const v = await ctx.form({ title: ctx.t('espace.col.name'), fields, ok: ctx.t('espace.col.create') });
   if (!v) return;
-  const res = await createEntry(ctx, { type: 'collection', title: v.title, body: '', data: templateData(pick) }, { visibility: 'private', undoLabel: ctx.t('espace.col.undoCreate', { title: v.title }) });
+  const linkFor = (t) => { if (!v.stock || !t?.stock) return {}; const [characterId, resource] = v.stock.split('|'); return { stock: { characterId, resource, field: t.stock.field, sign: t.stock.sign } }; };
+  const res = await createEntry(ctx, { type: 'collection', title: v.title, body: '', data: { ...templateData(pick), ...linkFor(tpl) } }, { visibility: 'private', undoLabel: ctx.t('espace.col.undoCreate', { title: v.title }) });
   if (!res?.id) return;
   if (comp && v.companion) {
     const title2 = ctx.t(`reg.companion.${pick}`);
-    const res2 = await createEntry(ctx, { type: 'collection', title: title2, body: '', data: { ...templateData(comp.id), related: [res.id] } }, { visibility: 'private', undo: false });
+    const res2 = await createEntry(ctx, { type: 'collection', title: title2, body: '', data: { ...templateData(comp.id), ...linkFor(comp), related: [res.id] } }, { visibility: 'private', undo: false });
     if (res2?.id) await savePatch(ctx, res, { data: { ...(res.data || {}), related: [res2.id] } });
   }
   ctx.toast(ctx.t('espace.col.created', { title: res.title }), { type: 'ok' });
   ctx.go(ctx.href({ cid: ctx.cid, view: 'collections', id: res.id }));
 }
 
+/** J-10 : entrée qui ne va pas dans la réserve (modèle : stockSkip, ex. boulangeries « Obtenu = Repas sur place »). */
+const stockSkipped = (col, data) => Object.entries(TPL(tplOf(col))?.stockSkip || {}).some(([k, v]) => data?.[k] === v);
+/** Dans le formulaire d'ajout : la case « Ajouter à la réserve » se décoche quand l'entrée ne va pas dans la réserve
+    (repas sur place) et se recoche sinon ; le joueur peut toujours la changer à la main ensuite. */
+function mountStockSkip(col, s) {
+  const skip = TPL(tplOf(col))?.stockSkip;
+  const box = s.el.querySelector('input[name="f__stock"]');
+  if (!skip || !box) return;
+  s.el.addEventListener('change', (e) => {
+    const key = String(e.target?.name || '').replace(/^f_/, '');
+    if (!(key in skip)) return;
+    const data = {};
+    for (const k of Object.keys(skip)) data[k] = s.el.querySelector(`[name="f_${CSS.escape(k)}"]:checked, select[name="f_${CSS.escape(k)}"]`)?.value;
+    box.checked = !stockSkipped(col, data);
+  });
+}
 /** Report d'une nouvelle pièce sur la réserve liée (act : moteur, serveur, toast, « Annuler »). */
 async function applyStock(ctx, col, defs, data) {
   const link = stockLink(col, defs);
@@ -398,7 +430,8 @@ async function addFull(ctx, col, prefill = {}) {
   const sugg = await loadSuggestions(ctx, col, defs);
   const sf = stockField(ctx, col, defs);
   const fields = [...itemFields(ctx, defs, prefill, { sugg, isNew: true, cfg: summaryConfig(col, defs) }), { id: 'body', label: ctx.t('espace.col.notes'), type: 'textarea', rows: 3, full: true }, ...(sf ? [sf] : [])];
-  const v = await ctx.form({ title: ctx.t('espace.col.addFull'), wide: true, fields, ok: ctx.t('dash.add'), validate: validateMoney(ctx, defs), onMount: (s) => mountFields(ctx, s, fields) });
+  // J-12 : titre propre au modèle (« Nouvelle visite », « Nouveau don »…) ; J-10 : la case de report suit « Obtenu »
+  const v = await ctx.form({ title: tk(ctx, 'reg.group.add', col), wide: true, fields, ok: ctx.t('dash.add'), validate: validateMoney(ctx, defs), onMount: (s) => { mountFields(ctx, s, fields); if (sf) mountStockSkip(col, s); } });
   if (!v) return null;
   const data = readItem(defs, v, sugg);
   const main = mainField(defs);
@@ -492,6 +525,12 @@ async function fieldsEditor(ctx, col) {
   ctx.toast(ctx.t('espace.col.fieldsSaved'), { type: 'ok' });
 }
 
+/** Choix « personnage · réserve (valeur/max) » : les réserves seulement (J-10), plus la ressource déjà liée. */
+function stockOptions(chars, link = {}) {
+  return chars.flatMap((c) => stockCandidates(Object.entries(c.sheet?.resources || {}).map(([id, r]) => ({ id, ...r })), { keep: c.id === link.characterId ? link.resource : null })
+    .map((r) => [`${c.id}|${r.id}`, `${c.name} · ${r.name || r.nameEn || r.id} (${r.kind === 'stock' ? Number(r.value) || 0 : Math.max(0, (Number(r.max) || 0) - (Number(r.used) || 0))}/${r.max})`]));
+}
+
 /** Réglages du registre : regroupement, synthèse, réserve liée, registres liés. */
 async function settingsSheet(ctx, col) {
   const defs = fieldDefs(col);
@@ -501,7 +540,7 @@ async function settingsSheet(ctx, col) {
   let chars = [];
   try { chars = ((store.get(ctx.path('/characters')) || (await ctx.api.get(ctx.path('/characters'))))?.items || []).filter((c) => c.mine && c.sheet); } catch (e) { chars = []; }
   const link = stockLink(col, defs) || {};
-  const pairs = chars.flatMap((c) => stockCandidates(Object.entries(c.sheet.resources || {}).map(([id, r]) => ({ id, ...r }))).map((r) => [`${c.id}|${r.id}`, `${c.name} · ${r.name || r.nameEn || r.id} (${Math.max(0, (Number(r.max) || 0) - (Number(r.used) || 0))}/${r.max})`]));
+  const pairs = stockOptions(chars, link);
   const qtyFields = defs.filter((f) => ['qty', 'number'].includes(f.type));
   const mine = (store.get(listMine(ctx))?.items || []).filter((c) => c.id !== col.id);
   const related = new Set(Array.isArray(col.data?.related) ? col.data.related : []);

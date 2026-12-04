@@ -10,6 +10,7 @@
 import {
   ITEM_CATEGORIES, COINS, DAMAGE_TYPES, ABILITIES, SKILLS, WEAPONS, ARMOR_RULES, srdWeapon, srdArmor, explain,
 } from '../../../shared/rules/index.js';
+import { dist, distNum, usesFeet } from '../core/units.js'; // J-08 : distances selon la préférence du compte
 
 const CAT_IDS = new Set(ITEM_CATEGORIES.map((c) => c.id));
 const COIN_CP = Object.fromEntries(COINS.map((c) => [c.id, c.cp]));
@@ -307,31 +308,56 @@ export function bonusTargets() {
     { group: 'resist', items: DAMAGE_TYPES.map((d) => L(`resist.${d.id}`)) },
   ];
 }
-/** Valeur affichée d'un bonus (« +1 », « −2 », « +1d6 », « » pour une résistance). Unité de vitesse selon la langue. */
+/** Valeur affichée d'un bonus (« +1 », « −2 », « +1d6 », « » pour une résistance). Vitesse selon la préférence d'unités (J-08). */
 export function bonusValueText(b, lang = 'fr') {
   if (/^resist\./.test(String(b?.target))) return '';
   if (typeof b?.value === 'string') return `+${b.value}`;
   const v = Number(b?.value) || 0;
   const s = `${v >= 0 ? '+' : '−'}${Math.abs(v)}`;
-  if (b?.target === 'speed') return lang === 'en' ? `${s} ft` : `${v >= 0 ? '+' : '−'}${String(Math.round(Math.abs(v) * 0.3 * 10) / 10).replace('.', ',')} m`;
+  if (b?.target === 'speed') return dist(v, { lang, sign: true });
   return s;
 }
 
+// ------------------------------------------------------------ butin pris (QA joueur J-36)
+/** Quantité encore à prendre d'une ligne de butin (qty moins les prises notées par le serveur, server/services/loottake.js). */
+export const lootLeft = (it) => Math.max(0, Math.max(1, Math.trunc(Number(it?.qty ?? 1)) || 1) - (Array.isArray(it?.taken) ? it.taken : []).reduce((t, x) => t + (Number(x?.qty) || 0), 0));
+/** Qui a pris quoi : « Tobin (2), Mass Baf (1) » (quantités seulement si la ligne en a plusieurs) ; '' si rien. */
+export function lootTakers(it) {
+  const list = Array.isArray(it?.taken) ? it.taken : [];
+  if (!list.length) return '';
+  const by = new Map();
+  for (const x of list) by.set(x.name || '?', (by.get(x.name || '?') || 0) + (Number(x.qty) || 0));
+  return [...by].map(([n, q]) => (Number(it.qty) > 1 ? `${n} (${q})` : n)).join(', ');
+}
+
+// ------------------------------------------------------------ armure de l'ancienne fiche (QA joueur J-15)
+/** Objet du sac qui correspond à l'armure 1.x (sheet.armor, réglée dans « Combat ») : même armure du SRD ou même nom ;
+    null s'il n'y en a pas (l'action armorLink du moteur le créera alors). Ne regarde pas un objet qui a déjà un profil. */
+export function legacyArmorItem(sheet) {
+  const a = sheet?.armor;
+  if (!a) return null;
+  const k = srdArmor(a.id) || srdArmor(a.name) || srdArmor(a.nameEn);
+  const want = new Set([a.name, a.nameEn, k?.en, k?.fr].map(nrm).filter(Boolean));
+  return (sheet.inventory || []).find((x) => x && x.qty > 0 && !x.armor && !x.weapon && ([x.name, x.nameEn].some((n) => want.has(nrm(n))) || (k && [x.name, x.nameEn].some((n) => srdArmor(n)?.id === k.id)))) || null;
+}
+
 // ------------------------------------------------------------ détail des calculs
+/** Valeurs qui sont des modificateurs (toujours signées : « +4 ») et non des totaux à partir d'une base (CA 10, vitesse). */
+export const signedKey = (key) => key === 'init' || key === 'spellAttack' || /^save\./.test(String(key));
+const sgnTxt = (n) => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
 const NAMES = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));
-const toM = (ft) => String(Math.round((Number(ft) || 0) * 0.3 * 10) / 10).replace('.', ',');
 /**
  * Lignes du détail d'un calcul (derive().breakdown et valeurs associées) :
  * key : 'ac' | 'speed' | 'init' | 'hpMax' | 'save.<ab>' | 'spellDc' | 'spellAttack'.
  * Renvoie { total, parts: [{ en, fr, value, source? }], line (texte « 30 (Orc) + 10 (…) = 40 ft »), unit } ou null.
- * En français, la vitesse est en mètres comme ailleurs sur la fiche.
+ * La vitesse suit la préférence d'unités (J-08) : en mètres (« selon la langue » en français), sinon en pieds.
  */
 export function explainRows(d, key, lang = 'fr') {
   if (!d) return null;
   const en = lang === 'en';
   let parts, total, unit = '';
   if (key === 'ac') { parts = d.breakdown?.ac || []; total = d.ac; }
-  else if (key === 'speed') { parts = d.breakdown?.speed || []; total = d.speed; unit = en ? 'ft' : 'm'; }
+  else if (key === 'speed') { parts = d.breakdown?.speed || []; total = d.speed; unit = usesFeet(lang) ? 'ft' : 'm'; }
   else if (key === 'init') {
     parts = [...(d.initiative?.parts || d.breakdown?.init || [])];
     if (d.initiative?.malus) parts.push({ en: `Exhaustion ${d.exhaustion}`, fr: `Épuisement ${d.exhaustion}`, value: -d.initiative.malus });
@@ -353,9 +379,16 @@ export function explainRows(d, key, lang = 'fr') {
   if (Number.isFinite(total) && key !== 'speed' && sum !== total) parts.push({ en: 'Other effects', fr: 'Autres effets', value: total - sum });
   if (key === 'speed' && d.speedZero?.length) parts.push({ en: 'Speed 0 (condition)', fr: 'Vitesse 0 (état)', value: -Math.max(0, sum), kind: 'zero' });
   let line;
-  if (key === 'speed' && !en) {
+  if (key === 'speed' && unit === 'm') {
     const nz = parts.filter((p) => p.value !== 0 || p.kind === 'base');
-    line = `${nz.map((p, i) => `${i ? (p.value < 0 ? '− ' : '+ ') : ''}${toM(i ? Math.abs(p.value) : p.value)} (${p.fr || p.en})`).join(' ')} = ${toM(total)} m`;
+    const nm = (p) => (en ? p.en || p.fr : p.fr || p.en);
+    line = `${nz.map((p, i) => `${i ? (p.value < 0 ? '− ' : '+ ') : ''}${distNum(i ? Math.abs(p.value) : p.value, { lang })} (${nm(p)})`).join(' ')} = ${distNum(total, { lang })} m`;
+  } else if (signedKey(key)) {
+    // J-26 : un modificateur (initiative, sauvegarde, attaque de sort) est toujours signé, au début comme au total
+    const nz = parts.filter((p) => p.value !== 0 || p.kind === 'base');
+    const nm = (p) => (en ? p.en || p.fr : p.fr || p.en);
+    const sum = nz.reduce((t, p) => t + p.value, 0);
+    line = nz.length ? `${nz.map((p, i) => `${i ? `${p.value < 0 ? '−' : '+'} ${Math.abs(p.value)}` : sgnTxt(p.value)} (${nm(p)})`).join(' ')} = ${sgnTxt(sum)}` : '';
   } else line = explain(parts, lang, unit);
   return { total, parts, line, unit };
 }

@@ -68,14 +68,38 @@ export function setLang(l) {
 }
 export const onLang = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
+/**
+ * Écran tactile sans souris ni clavier (téléphone) : un texte qui cite des raccourcis clavier (« / », Ctrl+K) a une
+ * variante « <clé>.touch » sans eux (QA joueur J-27). Évalué à la demande (pas de fenêtre sous Node).
+ */
+let touchOnly = null;
+export const isTouchOnly = () => {
+  if (touchOnly === null) {
+    try { touchOnly = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch (e) { touchOnly = false; }
+  }
+  return touchOnly;
+};
 function lookup(key) {
   const d = DICTS[lang];
+  if (d && isTouchOnly() && `${key}.touch` in d) return d[`${key}.touch`];
   if (d && key in d) return d[key];
   if (key in fr) return fr[key];
   missing.add(key);
   return null;
 }
 
+/** Commence par une voyelle (élision française : « d’Elowen », « d’Épée courte » ; pas devant un h). */
+const VOWEL = /^[aeiouyàâäéèêëîïôöùûüœæ]/i;
+/**
+ * Élision française devant une variable (QA joueur J-23, J-24, J-34 ; B-22) : « de {name} » → « d’Elowen »,
+ * « que {name} » → « qu’Elowen », quand la valeur commence par une voyelle. Seulement pour un texte français.
+ */
+export function elide(text, vars) {
+  return String(text).replace(/(^|[^\p{L}])([Dd]e|[Qq]ue) \{(\w+)\}/gu, (m, pre, w, k) => {
+    const val = vars && k in vars ? String(vars[k] ?? '').trim() : '';
+    return VOWEL.test(val) ? `${pre}${w.slice(0, -1)}’{${k}}` : m;
+  });
+}
 /** Traduit une clé. vars : { nom: valeur } remplace {nom} ; vars.n choisit le pluriel. */
 export function t(key, vars) {
   let v = lookup(key);
@@ -85,6 +109,7 @@ export function t(key, vars) {
     const cat = new Intl.PluralRules(locale()).select(n);
     v = v[cat] ?? v.other ?? '';
   }
+  if (vars && lang === 'fr') v = elide(v, vars);
   if (vars) v = v.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (k === 'n' && typeof vars.n === 'number' ? fmtNum(vars.n) : String(vars[k] ?? '')) : m));
   return v;
 }
@@ -100,7 +125,8 @@ export const getTermsStyle = () => termsStyle;
 export function setTermsStyle(s) { termsStyle = TERMS_STYLES.includes(s) ? s : 'bilingual'; }
 /** Parties à afficher d'un terme : [principal, secondaire|null]. */
 function termParts(en, fr) {
-  const E = String(en ?? '').trim(), F = String(fr ?? '').trim();
+  // apostrophe typographique en français (QA joueur J-24 : « Poussée d'adrénaline » des données SRD = « Poussée d’adrénaline »)
+  const E = String(en ?? '').trim(), F = String(fr ?? '').trim().replace(/'/g, '’');
   if (!F || F.toLowerCase() === E.toLowerCase()) return [E || F, null];
   if (!E) return [F, null];
   if (lang === 'en' || termsStyle === 'english') return [E, null];
@@ -110,7 +136,7 @@ function termParts(en, fr) {
 /** Terme de jeu en HTML (échappé). o.bold : terme anglais en gras dans le style bilingue (vrai par défaut). */
 export function term(en, fr, { bold = true } = {}) {
   const [a, b] = termParts(en, fr);
-  if (b == null) return `<span class="term" lang="${a === String(fr ?? '').trim() ? 'fr' : 'en'}">${esc(a)}</span>`;
+  if (b == null) return `<span class="term" lang="${a === String(fr ?? '').trim().replace(/'/g, '’') ? 'fr' : 'en'}">${esc(a)}</span>`;
   return `<span class="term"><${bold ? 'b' : 'span'} lang="en">${esc(a)}</${bold ? 'b' : 'span'}> <span class="term-fr" lang="fr">(${esc(b)})</span></span>`;
 }
 /** Terme de jeu en texte (titres, attributs, toasts) : « Cunning Action (Ruse) ». */

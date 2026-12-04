@@ -418,7 +418,10 @@ export function itemActions(K) {
       } else if (op === 'reset') c.value = c.max;
       else c.value = clamp(a.value === undefined ? c.value : num(ctx, a.value, 'valeur', 'value'), 0, c.max);
       K.combatLog(s, `${itemLabel(it)} ${before} → ${c.value}`); // journal du combat : forme « EN (FR) », indépendante de la langue
-      return { q: t(`${lab} : charges ${before} → ${c.value}`, `${lab}: charges ${before} → ${c.value}`), d: `/${c.max}`, msgs: [] };
+      // QA joueur J-25 : « Anneau de Lefty : 2/3 charges · 3 → 2 » (et non « charges 3 → 2 · /3 ») ; le passage reste
+      // dans le détail (connecteur, historique)
+      const unit = c.max > 1 ? 'charges' : 'charge';
+      return { q: t(`${lab} : ${c.value}/${c.max} ${unit}`, `${lab}: ${c.value}/${c.max} ${unit}`), d: before !== c.value ? `${before} → ${c.value}` : '', msgs: [] };
     },
     /**
      * Arme lancée (R22) : retire n exemplaires du sac (l'objet reste, même à 0) et les compte dans le combat en cours.

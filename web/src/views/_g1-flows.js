@@ -25,8 +25,11 @@ import { WEAPON_PROPERTIES } from '../../../shared/i18n-terms.js';
 import { act, charsKey, shownChar, saveSheet, choose } from './_espace.js';
 import {
   itemArgs, itemFormValues, srdGearProfile, srdItemArgs, srdSearch, itemFromEntry, itemFromLoot, bonusTargets, bonusTargetLabel,
-  bonusValueText, bonusWhen, explainRows, stockGauge, fmtWeight, bestUnit, RARITIES, ARMOR_TYPES, PROP_IDS, MASTERY_IDS,
+  bonusValueText, bonusWhen, explainRows, stockGauge, fmtWeight, bestUnit, RARITIES, ARMOR_TYPES, PROP_IDS, MASTERY_IDS, signedKey,
+  lootLeft, lootTakers,
 } from './_g1-logic.js';
+import { extendLastUndo } from '../core/undo.js';
+import { dist, distNum, distText } from '../core/units.js';
 
 // icônes propres au chantier (dessins originaux 24×24)
 Object.assign(P, {
@@ -127,11 +130,11 @@ function itemFormHtml(v, { it, attuned, equipped, lang }) {
       <p class="small g1-srd-note" aria-live="polite"></p>
       ${lang === 'fr' ? field(`${P}-nameEn`, t('g1.item.nameEn'), inp(`${P}-nameEn`, 'nameEn', v.nameEn, ' maxlength="80" lang="en"')) : ''}
       <div class="g1-grid">
+        ${field(`${P}-cat`, t('espace.inv.cat'), `<select id="${P}-cat" name="cat">${ITEM_CATEGORIES.map((x) => opt(x.id, termText(x.en, x.fr), v.cat)).join('')}</select>`).replace('class="field"', 'class="field q1-span"')}
         ${field(`${P}-qty`, t('espace.inv.qty'), inp(`${P}-qty`, 'qty', v.qty, ' type="number" inputmode="numeric" min="0" max="9999"'))}
-        ${field(`${P}-cat`, t('espace.inv.cat'), `<select id="${P}-cat" name="cat">${ITEM_CATEGORIES.map((x) => opt(x.id, termText(x.en, x.fr), v.cat)).join('')}</select>`)}
+        ${field(`${P}-weight`, t('g1.item.weight'), inp(`${P}-weight`, 'weight', v.weight, ' type="number" inputmode="decimal" min="0" step="any"'))}
         ${field(`${P}-value`, t('g1.item.value'), inp(`${P}-value`, 'value', v.value, ' type="number" inputmode="decimal" min="0" step="any"'))}
         ${field(`${P}-unit`, t('g1.item.unit'), `<select id="${P}-unit" name="unit">${units.map(([u, l]) => opt(u, l, v.unit)).join('')}</select>`)}
-        ${field(`${P}-weight`, t('g1.item.weight'), inp(`${P}-weight`, 'weight', v.weight, ' type="number" inputmode="decimal" min="0" step="any"'))}
       </div>
       ${check('tracked', t('espace.inv.tracked'), v.tracked)}</fieldset>`;
   const text = `<fieldset class="g1-sec" data-key="sec-text"><legend>${th('g1.item.sec.text')}</legend>
@@ -346,7 +349,7 @@ export function weaponLine(w) {
     `${w.die || ''}${w.dmgType ? ` ${dmgLabel(w.dmgType)}` : ''}`.trim(),
     w.versatile ? `${propLabel('versatile')} (${w.versatile})` : '',
     t(w.category === 'martial' ? 'g1.wcat.martial' : 'g1.wcat.simple'), w.kind === 'ranged' ? t('g1.wkind.ranged') : '',
-    w.range ? `${t('g1.item.wRangeShort')} ${w.range}` : '', ...props, w.mastery ? propLabel(w.mastery) : '', w.magic ? `${w.magic > 0 ? '+' : '−'}${Math.abs(w.magic)}` : '',
+    w.range ? `${t('g1.item.wRangeShort')} ${distText(w.range)}` : '', ...props, w.mastery ? propLabel(w.mastery) : '', w.magic ? `${w.magic > 0 ? '+' : '−'}${Math.abs(w.magic)}` : '',
   ].filter(Boolean).join(' · ');
 }
 /** Résumé d'une armure d'objet (« CA 16 · lourde · Force 13 · Discrétion : désavantage »). */
@@ -444,7 +447,7 @@ async function pickCharacter(ctx) {
   return id ? list.find((x) => x.id === id) : null;
 }
 /** Confirme et ajoute au sac (quantité modifiable) ; args : arguments de itemAdd. */
-async function takeConfirm(ctx, args, { max } = {}) {
+async function takeConfirm(ctx, args, { max, loot = null } = {}) {
   const c = await pickCharacter(ctx);
   if (!c) return null;
   const summary = [catLabel(args.cat), args.rarity ? t('g1.rarity.' + args.rarity) : '', args.attunement ? t('g1.item.attunePill') : '', args.weapon ? weaponLine(args.weapon) : '', args.armor ? armorLine(args.armor) : '',
@@ -457,7 +460,18 @@ async function takeConfirm(ctx, args, { max } = {}) {
     validate: (x) => (Number.isInteger(x.qty) && x.qty >= 1 && (!max || x.qty <= max) ? '' : t('g1.err.qty')),
   });
   if (!v) return null;
-  return act(ctx, fresh(ctx, c), 'itemAdd', { id: newItemId(), ...args, qty: v.qty }, { sound: 'ok' });
+  if (!loot) return act(ctx, fresh(ctx, c), 'itemAdd', { id: newItemId(), ...args, qty: v.qty }, { sound: 'ok' });
+  // QA joueur J-36 : la prise est d'abord notée sur le butin (le serveur refuse si quelqu'un l'a déjà pris), puis l'objet
+  // arrive dans le sac ; « Annuler » rend l'objet au butin
+  let tk;
+  try { tk = await api.post(ctx.path(`/loot/${encodeURIComponent(loot.id)}/take`), { i: Number(loot.i), qty: v.qty, characterId: c.id }, { queue: false }); } catch (e) { toast(e.message, { type: 'warn' }); store.invalidate(ctx.path('/entries')); return null; }
+  const untake = () => api.post(ctx.path(`/loot/${encodeURIComponent(loot.id)}/untake`), { i: Number(loot.i), takeId: tk.take.id }, { queue: false }).finally(() => store.invalidate(ctx.path('/entries')));
+  store.invalidate(ctx.path('/entries'));
+  let res = null;
+  try { res = await act(ctx, fresh(ctx, c), 'itemAdd', { id: newItemId(), ...args, qty: v.qty }, { sound: 'ok' }); } catch (e) { res = null; }
+  if (!res) { await untake().catch(() => {}); return null; }
+  extendLastUndo(untake);
+  return res;
 }
 /** « Prendre » la fiche « objet » du wiki entryId (data-a="item-take" data-entry="…"). */
 export async function takeEntryFlow(ctx, entryId, { qty } = {}) {
@@ -469,20 +483,26 @@ export async function takeEntryFlow(ctx, entryId, { qty } = {}) {
 export async function takeLootFlow(ctx, lootId, i) {
   let loot;
   try { loot = await api.get(ctx.path(`/entries/${encodeURIComponent(lootId)}`)); } catch (e) { toast(e.message, { type: 'error' }); return null; }
-  const r = itemFromLoot(loot, i);
+  const row = loot?.data?.items?.[Number(i)];
+  // J-36 : ce qui reste à prendre (le reste est déjà dans le sac de quelqu'un)
+  const max = lootLeft(row);
+  if (row && !max) { toast(t('q1.loot.allTaken', { name: row.name, who: lootTakers(row) }), { type: 'warn' }); return null; }
+  const r = itemFromLoot(loot, i, { qty: Math.min(max, Math.max(1, Number(row?.qty) || 1)) });
   if (!r) { toast(t('g1.take.gone'), { type: 'warn' }); return null; }
-  const max = Math.max(1, Number(loot?.data?.items?.[Number(i)]?.qty) || 1);
+  const where = { id: loot.id, i };
   if (r.fromLoot) {
     let entry;
     try { entry = await api.get(ctx.path(`/entries/${encodeURIComponent(r.entryId)}`)); } catch (e) { entry = null; }
-    if (entry) return takeConfirm(ctx, itemFromEntry(entry, { qty: r.qty }), { max });
-    return takeConfirm(ctx, { name: loot.data.items[Number(i)].name, qty: r.qty, cat: loot.data.items[Number(i)].magic ? 'magic' : 'treasure', entryId: r.entryId }, { max });
+    if (entry) return takeConfirm(ctx, itemFromEntry(entry, { qty: r.qty }), { max, loot: where });
+    return takeConfirm(ctx, { name: row.name, qty: r.qty, cat: row.magic ? 'magic' : 'treasure', entryId: r.entryId }, { max, loot: where });
   }
-  return takeConfirm(ctx, r, { max });
+  return takeConfirm(ctx, r, { max, loot: where });
 }
 /** Feuille « Depuis la campagne » (sac) : fiches « objet » du wiki et lignes de butin lisibles, avec « Prendre ». */
-export async function campaignItemsFlow(ctx, c) {
-  const s = openSheet({ title: `${icon('book')} ${th('g1.take.fromCampaign')}`, wide: true, body: '<span class="skel"></span><span class="skel"></span><span class="skel"></span>' });
+let takeSheet = null; // feuille « Depuis la campagne » ouverte : redessinée après une prise (J-36)
+export async function campaignItemsFlow(ctx, c, s0 = null) {
+  const s = s0 || openSheet({ title: `${icon('book')} ${th('g1.take.fromCampaign')}`, wide: true, body: '<span class="skel"></span><span class="skel"></span><span class="skel"></span>' });
+  takeSheet = { s, c };
   let items = [], loots = [];
   try {
     const [a, b] = await Promise.all([api.get(ctx.path('/entries?type=item&limit=200&full=1')), api.get(ctx.path('/entries?type=loot&limit=100&full=1'))]);
@@ -491,8 +511,9 @@ export async function campaignItemsFlow(ctx, c) {
   const mine = new Set(((fresh(ctx, c)?.sheet?.inventory) || []).map((x) => x.entryId).filter(Boolean));
   const itemLi = (e) => { const a = itemFromEntry(e); return `<li data-key="ci-${esc(e.id)}"><span class="grow"><b>${esc(e.title)}</b>${a.rarity ? ` <span class="pill">${th('g1.rarity.' + a.rarity)}</span>` : ''}${a.attunement ? ` <span class="pill line">${th('g1.item.attunePill')}</span>` : ''}${mine.has(e.id) ? ` <span class="pill ok">${th('g1.take.inBag')}</span>` : ''}${e.excerpt ? `<br><span class="s">${esc(e.excerpt)}</span>` : ''}</span>
       <button type="button" class="btn sm primary" data-a="item-take" data-entry="${esc(e.id)}">${icon('plus')}<span>${th('g1.take.short')}</span></button></li>`; };
-  const lootLi = (l) => (l.data.items || []).map((x, i) => (x && x.name ? `<li data-key="cl-${esc(l.id)}-${i}"><span class="grow"><b>${esc(x.name)}</b> ×${esc(x.qty || 1)}<br><span class="s">${esc(l.title)}</span></span>
-      <button type="button" class="btn sm" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}">${icon('plus')}<span>${th('g1.take.short')}</span></button></li>` : '')).join('');
+  // J-36 : « déjà pris par Tobin » ; une ligne entièrement prise ne se reprend plus
+  const lootLi = (l) => (l.data.items || []).map((x, i) => (x && x.name ? `<li data-key="cl-${esc(l.id)}-${i}"><span class="grow"><b>${esc(x.name)}</b> ×${esc(x.qty || 1)}<br><span class="s">${esc(l.title)}</span>${lootTakers(x) ? `<br><span class="s q1-takenby">${th('q1.loot.takenBy', { who: lootTakers(x) })}</span>` : ''}</span>
+      ${lootLeft(x) > 0 ? `<button type="button" class="btn sm" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}">${icon('plus')}<span>${th('g1.take.short')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`}</li>` : '')).join('');
   s.setBody(`<p class="muted">${th('g1.take.pickIntro')}</p>
     <h3 class="g1-h3">${th('g1.take.wiki')}</h3>${items.length ? `<ul class="list g1-takelist">${items.map(itemLi).join('')}</ul>` : `<p class="muted small">${th('g1.take.noWiki')}</p>`}
     <h3 class="g1-h3">${th('g1.take.loot')}</h3>${loots.length ? `<ul class="list g1-takelist">${loots.map(lootLi).join('')}</ul>` : `<p class="muted small">${th('g1.take.noLoot')}</p>`}`);
@@ -569,15 +590,17 @@ export function explainLabel(key) {
   return targetText(key);
 }
 const shownTotal = (key, total) => {
-  if (key === 'speed') return LANG() === 'en' ? `${total} ft` : `${String(Math.round(total * 0.3 * 10) / 10).replace('.', ',')} m`;
-  if (/^save\.|init|spellAttack/.test(key)) return `${total >= 0 ? '+' : '−'}${Math.abs(total)}`;
+  if (key === 'speed') return dist(total); // J-08 : unités du compte
+  if (signedKey(key)) return `${total >= 0 ? '+' : '−'}${Math.abs(total)}`;
   return String(total);
 };
 /** HTML du détail d'un calcul (une valeur). */
 export function explainBlock(d, key, lang = LANG()) {
   const r = explainRows(d, key, lang);
   if (!r) return '';
-  const val = (p) => (key === 'speed' && lang !== 'en' ? `${p.value < 0 ? '−' : p.kind === 'base' ? '' : '+'}${String(Math.round(Math.abs(p.value) * 0.3 * 10) / 10).replace('.', ',')}` : `${p.value < 0 ? '−' : p.kind === 'base' && key !== 'init' ? '' : '+'}${Math.abs(p.value)}`);
+  // J-26 : une part de modificateur (initiative, sauvegarde, attaque de sort) est toujours signée ; la base d'un total
+  // (CA 10, vitesse, PV, DD 8) ne l'est pas. J-08 : la vitesse suit les unités du compte.
+  const val = (p) => `${p.value < 0 ? '−' : p.kind === 'base' && !signedKey(key) ? '' : '+'}${key === 'speed' ? distNum(Math.abs(p.value), { lang }) : Math.abs(p.value)}`;
   return `<section class="g1-ex" id="g1-ex-${esc(key.replace('.', '-'))}" data-key="ex-${esc(key)}"><h3><span>${esc(explainLabel(key))}</span> <b class="num">${esc(shownTotal(key, r.total))}</b></h3>
     <ul class="g1-ex-parts">${r.parts.filter((p) => p.value !== 0 || p.kind === 'base').map((p) => `<li><b class="num">${esc(val(p))}</b><span>${esc(lang === 'en' ? p.en || p.fr : p.fr || p.en)}</span>${p.source === 'gm' ? `<span class="pill line">${th('g1.src.gm')}</span>` : ''}</li>`).join('')}</ul>
     <p class="small muted g1-ex-line">${esc(r.line)}</p></section>`;
@@ -602,7 +625,8 @@ export function explainFlow(ctx, c, focus = 'ac') {
 export function stockRowHtml(ctx, c, r, { compact = false, key } = {}) {
   const own = c.access === 'owner' && ctx.role !== 'guest';
   const g = stockGauge(r);
-  const name = termText(r.en, r.fr);
+  // J-29 : une réserve porte le nom que le joueur lui a donné (« Pain »), pas un terme de jeu bilingue (« Bread (Pain) »)
+  const name = ctx.lang === 'en' ? r.en || r.fr : r.fr || r.en;
   return `<div class="g1-stock${compact ? ' compact' : ''}${g.empty ? ' empty' : ''}" data-key="${esc(key || `st-${r.id}`)}">
     <button type="button" class="g1-stock-n" data-a="g1-stock-edit" data-char="${esc(c.id)}" data-id="${esc(r.id)}"${own ? '' : ' disabled'} aria-label="${th('g1.stock.editTitle', { name })}">${r.icon ? `<span class="g1-stock-i" aria-hidden="true">${P[r.icon] ? icon(r.icon) : esc(r.icon)}</span>` : ''}<b>${esc(name)}</b></button>
     <span class="g1-gauge${g.over ? ' over' : ''}" role="meter" aria-label="${th('g1.stock.gauge', { name, n: r.value, max: r.max })}" aria-valuemin="0" aria-valuemax="${r.max}" aria-valuenow="${Math.min(r.value, r.max)}"><i style="width:${g.pct}%"></i></span>
@@ -691,7 +715,12 @@ export async function featureFlow(ctx, c, id, o = {}) {
 // ------------------------------------------------------------ branchements (actions globales : fiche, sac, Mon espace, modules)
 registerGlobalActions({
   /** « Prendre » : fiche « objet » du wiki (data-entry) ou ligne de butin (data-loot, data-i) → sac, avec entryId. */
-  'item-take': (el, ctx) => (el.dataset.loot ? takeLootFlow(ctx, el.dataset.loot, el.dataset.i) : el.dataset.entry ? takeEntryFlow(ctx, el.dataset.entry) : null),
+  'item-take': async (el, ctx) => {
+    const res = await (el.dataset.loot ? takeLootFlow(ctx, el.dataset.loot, el.dataset.i) : el.dataset.entry ? takeEntryFlow(ctx, el.dataset.entry) : null);
+    // J-36 : la liste « Depuis la campagne » restée ouverte montre tout de suite « Pris par … »
+    if (takeSheet && takeSheet.s.el?.isConnected && takeSheet.s.el.open && el.closest('dialog') === takeSheet.s.el) campaignItemsFlow(ctx, takeSheet.c, takeSheet.s);
+    return res;
+  },
   'g1-take-pick': (el, ctx) => campaignItemsFlow(ctx, charOfEl(ctx, el)),
   'g1-item-new': (el, ctx) => itemEditor(ctx, charOfEl(ctx, el)),
   'g1-item-open': (el, ctx) => itemSheet(ctx, charOfEl(ctx, el), el.dataset.id),
@@ -707,4 +736,6 @@ registerGlobalActions({
   'g1-stock-edit': (el, ctx) => stockFlow(ctx, charOfEl(ctx, el), el.dataset.id),
   'g1-feat': (el, ctx) => featureFlow(ctx, charOfEl(ctx, el), el.dataset.id, { noFocus: el.dataset.nofocus === '1' }),
   'g1-open-bag': (el, ctx) => { const c = charOfEl(ctx, el); go(href({ cid: ctx.cid, view: 'sac', id: c?.id })); },
+  // J-15 : l'armure de l'ancienne fiche devient un objet du sac équipé (un geste, annulable)
+  'q1-armor-link': (el, ctx) => act(ctx, charOfEl(ctx, el), 'armorLink', {}),
 });

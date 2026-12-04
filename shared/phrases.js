@@ -34,7 +34,7 @@ const slug = (s) => nrm(s).replace(/\s+/g, '-');
 /** Terme de jeu en texte, selon le style du joueur (comme termText côté client). */
 export function termWith(style = 'bilingual') {
   return (en, fr) => {
-    const E = String(en ?? '').trim(), F = String(fr ?? '').trim();
+    const E = String(en ?? '').trim(), F = String(fr ?? '').trim().replace(/'/g, '’'); // apostrophe typographique (J-24)
     if (!F || F.toLowerCase() === E.toLowerCase()) return E || F;
     if (!E) return F;
     if (style === 'english') return E;
@@ -271,22 +271,22 @@ function classFeaturePhrases(d, { T, add, ba, rea, adv, pb, mods }) {
     const die = cs.monk?.martialArts || `d${classStats('monk', monk).martialArts || 6}`;
     const dc = n0(cs.monk?.dc);
     const dex = n0(mods.dex) ?? 0;
-    add(P('k-ma', 'bonus', [T('Martial Arts', 'Arts martiaux'), 'Martial Arts'], `Bonus Action: an Unarmed Strike (Martial Arts die: 1${die}).`, `${ba} : ${T('Unarmed Strike', 'frappe à mains nues')}, dé de ${T('Martial Arts', 'arts martiaux')} : 1${die}.`));
+    add(P('k-ma', 'bonus', [T('Martial Arts', 'Arts martiaux'), 'Martial Arts'], `Bonus Action: an Unarmed Strike (Martial Arts die: 1${die}).`, `${ba} : ${T('Unarmed Strike', 'Frappe à mains nues')}, dé de ${T('Martial Arts', 'Arts martiaux')} : 1${die}.`));
     if (monk >= 2) {
       const n = monk >= 10 ? ['three', 'trois'] : ['two', 'deux'];
-      add(P('k-flurry', 'bonus', [T('Flurry of Blows', 'Déluge de coups'), 'Flurry of Blows'], `I spend 1 Focus Point: Flurry of Blows, ${n[0]} Unarmed Strikes as a Bonus Action.`, `Je dépense 1 ${T('Focus Point', 'point de Credo')} : ${T('Flurry of Blows', 'Déluge de coups')}, ${n[1]} ${T('Unarmed Strikes', 'frappes à mains nues')} en ${ba}.`, { res: 'focus', cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de Credo')}` } }));
-      add(P('k-patient', 'bonus', [T('Patient Defense', 'Patience défensive'), 'Patient Defense'], 'Bonus Action: Patient Defense, I Disengage. For 1 Focus Point, I Disengage and Dodge.', `${ba} : ${T('Patient Defense', 'Patience défensive')}, je me désengage. Pour 1 ${T('Focus Point', 'point de Credo')} : ${T('Disengage', 'Désengagement')} et ${T('Dodge', 'Esquive')}.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'point de Credo')}` } }));
-      add(P('k-step', 'bonus', [T('Step of the Wind', 'Porté par le vent'), 'Step of the Wind'], 'Bonus Action: Step of the Wind, I Dash. For 1 Focus Point, I Disengage and Dash, and my jump distance is doubled.', `${ba} : ${T('Step of the Wind', 'Porté par le vent')}, je fais ${T('Dash', 'Pointe')}. Pour 1 ${T('Focus Point', 'point de Credo')} : ${T('Disengage', 'Désengagement')} et ${T('Dash', 'Pointe')}, et ma distance de saut est doublée.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'point de Credo')}` } }));
-      add(P('k-metabolism', 'combat', [T('Uncanny Metabolism', 'Métabolisme surnaturel'), 'Uncanny Metabolism'], `I roll Initiative: Uncanny Metabolism, I regain all my Focus Points and 1${die} + ${monk} Hit Points.`, `Je lance l’initiative : ${T('Uncanny Metabolism', 'Métabolisme surnaturel')}, je récupère tous mes ${T('Focus Points', 'points de Credo')} et 1${die} + ${monk} PV (une fois par repos long).`, { res: 'uncanny-metabolism' }));
+      add(P('k-flurry', 'bonus', [T('Flurry of Blows', 'Déluge de coups'), 'Flurry of Blows'], `I spend 1 Focus Point: Flurry of Blows, ${n[0]} Unarmed Strikes as a Bonus Action.`, `Je dépense 1 ${T('Focus Point', 'Point de Credo')} : ${T('Flurry of Blows', 'Déluge de coups')}, ${n[1]} ${T('Unarmed Strikes', 'Frappes à mains nues')} en ${ba}.`, { res: 'focus', cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'Point de Credo')}` } }));
+      add(P('k-patient', 'bonus', [T('Patient Defense', 'Patience défensive'), 'Patient Defense'], 'Bonus Action: Patient Defense, I Disengage. For 1 Focus Point, I Disengage and Dodge.', `${ba} : ${T('Patient Defense', 'Patience défensive')}, je me désengage. Pour 1 ${T('Focus Point', 'Point de Credo')} : ${T('Disengage', 'Désengagement')} et ${T('Dodge', 'Esquive')}.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'Point de Credo')}` } }));
+      add(P('k-step', 'bonus', [T('Step of the Wind', 'Porté par le vent'), 'Step of the Wind'], 'Bonus Action: Step of the Wind, I Dash. For 1 Focus Point, I Disengage and Dash, and my jump distance is doubled.', `${ba} : ${T('Step of the Wind', 'Porté par le vent')}, je fais ${T('Dash', 'Pointe')}. Pour 1 ${T('Focus Point', 'Point de Credo')} : ${T('Disengage', 'Désengagement')} et ${T('Dash', 'Pointe')}, et ma distance de saut est doublée.`, { cost: { en: '0 or 1 Focus Point', fr: `0 ou 1 ${T('Focus Point', 'Point de Credo')}` } }));
+      add(P('k-metabolism', 'combat', [T('Uncanny Metabolism', 'Métabolisme surnaturel'), 'Uncanny Metabolism'], `I roll Initiative: Uncanny Metabolism, I regain all my Focus Points and 1${die} + ${monk} Hit Points.`, `Je lance l’initiative : ${T('Uncanny Metabolism', 'Métabolisme surnaturel')}, je récupère tous mes ${T('Focus Points', 'Points de Credo')} et 1${die} + ${monk} PV (une fois par repos long).`, { res: 'uncanny-metabolism' }));
     }
     if (monk >= 3) {
       // Deflect Energy (moine 13, p. 52) : la Déviation d'assaut vaut alors contre tout type de dégâts (audit 2.0, N24)
       const anyType = monk >= 13;
       add(P('k-deflect', 'reaction', [T('Deflect Attacks', 'Déviation d’assaut'), 'Deflect Attacks'], `Reaction: Deflect Attacks, I reduce the damage by 1d10 ${sgn(dex + monk)}.`, `${rea} : ${T('Deflect Attacks', 'Déviation d’assaut')}, je réduis les dégâts de 1d10 ${sgn(dex + monk)}${anyType ? '' : ' (contondants, perforants ou tranchants)'}.`));
-      if (dc !== null) add(P('k-redirect', 'reaction', ['Renvoyer l’attaque', 'Redirect the attack'], `Down to 0: I spend 1 Focus Point to redirect it. Dexterity save, DC ${dc}, or 2${die} ${sgn(dex)} damage.`, `Dégâts réduits à 0 : je dépense 1 ${T('Focus Point', 'point de Credo')} pour renvoyer l’attaque. Sauvegarde de Dextérité DD ${dc}, sinon 2${die} ${sgn(dex)} dégâts.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de Credo')}` } }));
+      if (dc !== null) add(P('k-redirect', 'reaction', ['Renvoyer l’attaque', 'Redirect the attack'], `Down to 0: I spend 1 Focus Point to redirect it. Dexterity save, DC ${dc}, or 2${die} ${sgn(dex)} damage.`, `Dégâts réduits à 0 : je dépense 1 ${T('Focus Point', 'Point de Credo')} pour renvoyer l’attaque. Sauvegarde de Dextérité DD ${dc}, sinon 2${die} ${sgn(dex)} dégâts.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'Point de Credo')}` } }));
     }
     if (monk >= 4) add(P('k-slowfall', 'reaction', [T('Slow Fall', 'Chute ralentie'), 'Slow Fall'], `Reaction: Slow Fall, I reduce the falling damage by ${5 * monk}.`, `${rea} : ${T('Slow Fall', 'Chute ralentie')}, je réduis les dégâts de chute de ${5 * monk}.`));
-    if (monk >= 5 && dc !== null) add(P('k-stun', 'attack', [T('Stunning Strike', 'Frappe étourdissante'), 'Stunning Strike'], `I spend 1 Focus Point: Stunning Strike! Constitution save, DC ${dc}.`, `Je dépense 1 ${T('Focus Point', 'point de Credo')} : ${T('Stunning Strike', 'Frappe étourdissante')} ! Sauvegarde de Constitution DD ${dc}.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'point de Credo')}` } }));
+    if (monk >= 5 && dc !== null) add(P('k-stun', 'attack', [T('Stunning Strike', 'Frappe étourdissante'), 'Stunning Strike'], `I spend 1 Focus Point: Stunning Strike! Constitution save, DC ${dc}.`, `Je dépense 1 ${T('Focus Point', 'Point de Credo')} : ${T('Stunning Strike', 'Frappe étourdissante')} ! Sauvegarde de Constitution DD ${dc}.`, { cost: { en: '1 Focus Point', fr: `1 ${T('Focus Point', 'Point de Credo')}` } }));
   }
   // Guerrier
   const fighter = clsLevel(d, 'fighter');
@@ -409,7 +409,7 @@ export function myFeatures(sheet, opts = {}) {
     }
     // Techniques du moine (Monk's Focus, SRD 5.2.1) : coût en points de Credo
     if (e.id === 'monk' && e.level >= 2) {
-      const fp = (k) => ({ en: k === 1 ? '1 Focus Point' : '0 or 1 Focus Point', fr: k === 1 ? `1 ${T('Focus Point', 'point de Credo')}` : `0 ou 1 ${T('Focus Point', 'point de Credo')}` });
+      const fp = (k) => ({ en: k === 1 ? '1 Focus Point' : '0 or 1 Focus Point', fr: k === 1 ? `1 ${T('Focus Point', 'Point de Credo')}` : `0 ou 1 ${T('Focus Point', 'Point de Credo')}` });
       push({ id: 'monk-flurry-of-blows', src: 'technique', cls: 'monk', en: 'Flurry of Blows', fr: 'Déluge de coups', lv: 2, act: 'bonus', cost: fp(1) });
       push({ id: 'monk-patient-defense', src: 'technique', cls: 'monk', en: 'Patient Defense', fr: 'Patience défensive', lv: 2, act: 'bonus', cost: fp(0) });
       push({ id: 'monk-step-of-the-wind', src: 'technique', cls: 'monk', en: 'Step of the Wind', fr: 'Porté par le vent', lv: 2, act: 'bonus', cost: fp(0) });

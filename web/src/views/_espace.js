@@ -148,6 +148,8 @@ export function offersHtml(ctx, c, { key = 'offers' } = {}) {
       <button type="button" class="btn sm primary" data-a="g1-offer-ok" data-char="${esc(c.id)}" data-id="${esc(o.id)}">${icon('check')}<span>${th('g1.offer.yes')}</span></button>
       <button type="button" class="btn sm ghost" data-a="g1-offer-no" data-char="${esc(c.id)}" data-id="${esc(o.id)}" aria-label="${th('g1.offer.noLong', { text: o.text })}">${th('g1.offer.no')}</button></span></li>`).join('')}</ul></section>`;
 }
+/** Messages du moteur qui annoncent une mort sur le coup (dégâts massifs) : à confirmer avant d'appliquer (J-31). */
+const DEATH_CODES = ['massive-damage', 'instant-death'];
 const usefulInfo = (msgs) => (msgs || []).filter((m) => m && m.t === 'info' && USEFUL_INFO.has(m.code)).map((m) => m.m).filter(Boolean);
 
 /**
@@ -167,6 +169,14 @@ export async function act(ctx, c, action, args = {}, o = {}) {
   let local = null;
   try {
     local = applyRule(cur.sheet, action, args, { lang: ctx.lang });
+    // QA joueur J-31 : des dégâts qui tuent sur le coup (dégâts massifs, SRD 5.2.1 p. 18) se confirment avant d'être
+    // appliqués : une faute de frappe (« -60 » pour « -6 ») ne tue plus personne sans un second geste
+    const fatal = action === 'damage' && !o.deathOk && o.confirm !== false ? (local.msgs || []).find((m) => DEATH_CODES.includes(m.code)) : null;
+    if (fatal) {
+      play('error');
+      if (!(await confirmSheet(t('q1.death.confirm', { name: cur.name, msg: fatal.m }), { ok: t('q1.death.ok'), careful: true }))) return null;
+      return act(ctx, cur, action, args, { ...o, deathOk: true });
+    }
     patchChar(ctx, cur.id, { sheet: local.sheet, hpState: hpState(local.sheet) });
   } catch (e) {
     if (e && e.name === 'RuleError') {
@@ -653,6 +663,9 @@ export function commandPreview(ctx, text) {
   if (!isAction(r.c)) return arrow(t('liens.cmd.prev.other'));
   if (!c?.sheet) return { text: t('espace.cmd.noChar'), warn: true };
   if (RANDOM_ACTIONS.has(r.c)) return arrow(actionLabel(r.c, ctx.lang));
+  // J-32 : une réaction cochée (Deflect Attacks, Slow Fall) lance un dé : l'aperçu la nomme sans la simuler
+  const react = r.c === 'damage' ? checkedReactions(ctx) : {};
+  if (Object.keys(react).length) return arrow(`−${r.args.amount} ${t('w.perso.hp')} · ${[react.deflect ? termText('Deflect Attacks', 'Déviation d’assaut') : '', react.slowFall ? termText('Slow Fall', 'Chute ralentie') : ''].filter(Boolean).join(', ')}`);
   try {
     const res = applyRule(c.sheet, r.c, r.args, { lang: ctx.lang });
     const hp = new RegExp(`^${ctx.lang === 'en' ? 'HP' : 'PV'} `);
@@ -734,9 +747,21 @@ export async function runCommand(ctx, text) {
     }
     default: break;
   }
-  if (isAction(r.c)) { if (!need()) return true; return !!(await act(ctx, c, r.c, r.args)); }
+  if (isAction(r.c)) {
+    if (!need()) return true;
+    // QA joueur J-32 : les réactions du moine cochées sur la fiche (Deflect Attacks, Slow Fall) valent aussi pour des
+    // dégâts tapés dans la barre de commande, puis se décochent, comme avec le pavé de PV
+    const react = r.c === 'damage' ? checkedReactions(ctx) : {};
+    const res = await act(ctx, c, r.c, { ...r.args, ...react });
+    if (res && Object.keys(react).length) ctx.set({ 'g1r:deflect': false, 'g1r:slowFall': false });
+    return !!res;
+  }
   toast(t('espace.cmd.unknown', { text: raw }), { type: 'warn' });
   return false;
+}
+/** Réactions cochées sur la fiche (état de la vue) : { deflect?, slowFall? }. */
+function checkedReactions(ctx) {
+  return { ...(ctx.ui?.['g1r:deflect'] ? { deflect: true } : {}), ...(ctx.ui?.['g1r:slowFall'] ? { slowFall: true } : {}) };
 }
 
 // ------------------------------------------------------------ formulaires autonomes (data-esp-form) et actions globales

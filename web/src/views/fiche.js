@@ -11,7 +11,7 @@
 import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import {
-  myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, assetUrl, saveSheet, offersHtml,
+  myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, assetUrl, saveSheet, offersHtml, patchChar,
 } from './_espace.js';
 import {
   newCharacterWizard, shortRestFlow, longRestFlow, levelUpFlow, historyFlow, settingsFlow, paperFlow, portraitFlow,
@@ -28,6 +28,7 @@ import { hooks as shellHooks } from '../core/shell.js';
 // 2.0 (chantier G1) : équipement porté, aptitudes en un geste, réserves, bonus et détail des calculs, propositions, phrases
 import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetText } from './_g1-flows.js';
 import { bonusValueText } from './_g1-logic.js';
+import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
@@ -59,7 +60,7 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
     <div class="hp"><div><span class="hp-n esp-hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
       ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : ''}</div>
     <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
-    ${own ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
+    ${own && d.dead ? deadBlock(ctx, c) : ''}${own && !d.dead ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
       <label class="sr" for="hp-amt">${th('w.perso.amount')}</label>
       <input id="hp-amt" name="amount" type="number" inputmode="numeric" min="0" max="999" placeholder="${th('espace.hp.amountPh')}" data-keep="1" data-hp-amount autocomplete="off"${big ? '' : ' class="sm"'}>
       <button type="submit" class="btn chipbtn esp-dmg" name="kind" value="damage">${icon('minus')}<span>${th('w.perso.damage')}</span></button>
@@ -67,6 +68,17 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
       <button type="submit" class="btn esp-tmp" name="kind" value="temp">${icon('shield')}<span>${th('espace.hp.temp')}</span></button>
       <div class="tb-padkeys">${keysHtml({ compact: true })}</div>
     </form>${reactionsRow(ctx, c)}` : ''}</div>`;
+}
+
+/** QA joueur J-31 : personnage mort (3 échecs, dégâts massifs, épuisement 6) : les deux issues à portée de doigt, au lieu
+    d'une « action revive » invisible : annuler la dernière modification (côté serveur : marche après un rechargement) ou
+    « Ramené à la vie » (un sort ou le MJ : action revive du moteur, PV choisis). */
+function deadBlock(ctx, c) {
+  const { th, icon, esc } = ctx;
+  return `<div class="banner bad q1-dead" id="q1-dead" data-key="q1-dead" role="group" aria-labelledby="q1-dead-h">${icon('skull')}<div class="grow">
+    <p id="q1-dead-h"><b>${th('q1.dead.title', { name: c.name })}</b></p><p class="small">${th('q1.dead.hint')}</p>
+    <div class="row q1-dead-acts"><button type="button" class="btn sm" data-a="q1-dead-undo" data-char="${esc(c.id)}">${icon('undo')}<span>${th('q1.dead.undo')}</span></button>
+    <button type="button" class="btn sm primary" data-a="q1-revive" data-char="${esc(c.id)}">${icon('heartplus')}<span>${th('q1.dead.revive')}</span></button></div></div></div>`;
 }
 
 /** Moine : Deflect Attacks (niveau 3) et Slow Fall (niveau 4), réactions que le joueur DÉCIDE d'utiliser (« you can ») ;
@@ -130,7 +142,7 @@ function statsRow(ctx, d) {
   const cell = (label, value, title) => `<div${title ? ` title="${ctx.esc(title)}"` : ''}><span>${label}</span><b>${ctx.esc(value)}</b></div>`;
   // G1 : CA, initiative et vitesse ouvrent le détail du calcul (derive().breakdown)
   const ex = (k, label, value) => `<button type="button" class="g1-kv" data-a="g1-explain" data-k="${k}" aria-label="${ctx.th('g1.ex.tap', { what: explainLabel(k), value })}"><span>${label}</span><b>${ctx.esc(value)}</b></button>`;
-  return `<div class="kv esp-kv" data-key="kv">${ex('ac', ctx.th('w.perso.ac'), d.ac)}${ex('init', ctx.esc(ctx.termText('Initiative', 'Initiative')), sign(d.init - d.d20malus))}${ex('speed', ctx.th('espace.speed'), ctx.lang === 'en' ? `${d.speed} ft` : `${String(Math.round(d.speed * 0.3 * 10) / 10).replace('.', ',')} m`)}
+  return `<div class="kv esp-kv" data-key="kv">${ex('ac', ctx.th('w.perso.ac'), d.ac)}${ex('init', ctx.esc(ctx.termText('Initiative', 'Initiative')), sign(d.init - d.d20malus))}${ex('speed', ctx.th('espace.speed'), ctx.dist(d.speed))}
     ${cell(ctx.th('espace.pb'), sign(d.pb), ctx.termText('Proficiency Bonus', 'Bonus de maîtrise'))}${cell(ctx.th('espace.passive'), d.passive.perception, ctx.termText('Passive Perception', 'Perception passive'))}${cell(ctx.th('w.perso.hitDice'), d.hitDice.map((h) => `${h.available}/${h.max} ${h.die}`).join(' · ') || '—')}</div>`;
 }
 
@@ -164,7 +176,9 @@ function attacksCard(ctx, c, d) {
   const sa = sneakDice(d);
   const sneakOn = !!ctx.ui.sneak;
   const name = (w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn);
-  const rows = d.attacks.map((w, i) => `<li data-key="atk-${i}" class="esp-atk"><span class="esp-atk-n"><b>${ctx.esc(name(w))}</b>${w.source === 'item' ? ` <span class="pill line g1-src">${ctx.th('g1.atk.fromBag')}</span>` : ''}<small class="muted">${ctx.esc([knownList(ctx, w.dmgType || w.type), w.range, known(ctx, w.mastery)].filter(Boolean).join(' · '))}</small></span>
+  // J-07 : la botte d'arme (Weapon Mastery) seulement si le personnage peut s'en servir (moteur : masteryActive false =
+  // classe sans Weapon Mastery, ou type d'arme non choisi) ; null = aptitude présente sans choix enregistré
+  const rows = d.attacks.map((w, i) => `<li data-key="atk-${i}" class="esp-atk"><span class="esp-atk-n"><b>${ctx.esc(name(w))}</b>${w.source === 'item' ? ` <span class="pill line g1-src">${ctx.th('g1.atk.fromBag')}</span>` : ''}<small class="muted">${ctx.esc([knownList(ctx, w.dmgType || w.type), rangeText(ctx, w.range), w.masteryActive === false ? '' : known(ctx, w.mastery), w.unarmed && d.grapple ? grappleText(ctx, d.grapple) : ''].filter(Boolean).join(' · '))}</small></span>
       <span class="row nowrap"><button type="button" class="btn sm" data-a="f-atk" data-i="${i}" aria-label="${ctx.th('espace.atk.rollHit', { name: name(w), bonus: sign(w.hit - d.d20malus) })}">${ctx.icon('target')}<span>${sign(w.hit - d.d20malus)}</span></button>
       <button type="button" class="btn sm primary" data-a="f-dmg" data-i="${i}" aria-label="${ctx.th('espace.atk.rollDmg', { name: name(w), dmg: w.dmg })}">${ctx.icon('sword')}<span>${ctx.esc(w.dmg)}</span></button>${w.dmgVersatile && w.dmgVersatile !== w.dmg ? `<button type="button" class="btn sm ghost g1-vers" data-a="f-dmg" data-i="${i}" data-v="1" aria-label="${ctx.th('g1.atk.versatileLong', { name: name(w), dmg: w.dmgVersatile })}" title="${ctx.th('g1.atk.versatile')}">${ctx.icon('sword')}<span>${ctx.esc(w.dmgVersatile)}</span></button>` : ''}</span></li>`).join('');
   return `<section class="card esp-card" data-key="atks" aria-labelledby="atk-h"><div class="card-h"><h2 id="atk-h">${ctx.icon('sword')}${ctx.th('espace.atk.title')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="weapons" aria-label="${ctx.th('espace.atk.edit')}">${ctx.icon('edit')}</button>` : ''}</div>
@@ -184,7 +198,13 @@ function resourcesCard(ctx, c, d) {
   const stats = Object.entries(d.classStats).flatMap(([cid, st]) => Object.entries(st).filter(([k]) => !['dc', 'sneakDice', 'divineSparkDice', 'weaponMastery'].includes(k)).map(([k, v]) => [cid, k, v]));
   // B-04 : « attacks » est le nombre d'attaques par action Attaque (1 avant Extra Attack), pas « Extra Attack 1 »
   const SHOWN = ['sneakAttack', 'rageDamage', 'attacks', 'martialArts', 'unarmoredMovement', 'inspirationDie', 'invocations', 'divineSpark'];
-  const statHtml = stats.filter(([, k]) => SHOWN.includes(k) && CLASS_STATS[k]).map(([, k, v]) => `<span class="pill line">${ctx.esc(ctx.termText(CLASS_STATS[k].en, CLASS_STATS[k].fr))} ${ctx.esc(v)}</span>`).join('');
+  // J-09 : DD des aptitudes (moine : Monk's Focus, Sag ; roublard : Cunning Strike, Dex), affiché dans les statistiques
+  // le DD du roublard ne sert qu'à Cunning Strike (niveau 5, p. 62) : pas avant
+  const dcs = Object.entries(d.classStats).filter(([cid, st]) => Number.isFinite(st.dc) && !(cid === 'rogue' && (d.classes.find((e) => e.id === 'rogue')?.level || 0) < 5));
+  const dcHtml = dcs.map(([cid, st]) => { const cl = d.classes.find((e) => e.id === cid); return `<span class="pill line q1-dc" data-key="dc-${ctx.esc(cid)}">${ctx.esc(ctx.termText('Feature save DC', 'DD des aptitudes'))}${dcs.length > 1 && cl ? ` (${ctx.esc(ctx.termText(cl.en, cl.fr))})` : ''} ${st.dc}</span>`; }).join('');
+  // J-08 : Unarmored Movement est une vitesse (en pieds dans le SRD) : unité du compte
+  const statVal = (k, v) => (k === 'unarmoredMovement' && Number.isFinite(Number(v)) ? ctx.dist(Number(v), { sign: true }) : v);
+  const statHtml = dcHtml + stats.filter(([, k]) => SHOWN.includes(k) && CLASS_STATS[k]).map(([, k, v]) => `<span class="pill line">${ctx.esc(ctx.termText(CLASS_STATS[k].en, CLASS_STATS[k].fr))} ${ctx.esc(statVal(k, v))}</span>`).join('');
   return `<section class="card esp-card" data-key="res" aria-labelledby="rs-h"><div class="card-h"><h2 id="rs-h">${ctx.icon('flame')}${ctx.th('espace.res.title')}</h2>${own ? `<span class="row nowrap"><button type="button" class="btn ghost sm" data-a="g1-stock-add" data-char="${ctx.esc(c.id)}">${ctx.icon('plus')}<span>${ctx.th('g1.stock.add')}</span></button><button type="button" class="btn ghost sm" data-a="f-res-add">${ctx.icon('plus')}<span>${ctx.th('espace.res.addShort')}</span></button></span>` : ''}</div>
     ${statHtml ? `<div class="chips esp-stats">${statHtml}</div>` : ''}
     ${resourcesBlock(ctx, c, d) || `<p class="muted small">${ctx.th('espace.res.none')}</p>`}</section>`;
@@ -210,7 +230,9 @@ function featuresCard(ctx, c, d) {
     const sp = (q.data.species || []).find((x) => x.id === d.species?.id);
     if (sp) {
       out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(d.species.en, d.species.fr))}</h3>`);
-      out.push((sp.tr || []).map((f, i) => `<details class="esp-feat" data-key="sp-${i}"><summary>${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
+      // J-24 : « Darkvision (Vision dans le noir) · 36 m » (distance à part, dans l'unité du compte), pas de parenthèses imbriquées
+      const trName = (f) => { const x = splitDistName(f.n, f.fr); return `${ctx.term(x.en, x.fr)}${x.ft ? ` <small class="muted">· ${ctx.esc(ctx.dist(x.ft))}</small>` : ''}`; };
+      out.push((sp.tr || []).map((f, i) => `<details class="esp-feat" data-key="sp-${i}"><summary>${trName(f)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
     }
     body = out.join('') || `<p class="muted small">${ctx.th('espace.feat.none')}</p>`;
   }
@@ -220,6 +242,10 @@ function featuresCard(ctx, c, d) {
 /** Terme connu (alignement, historique, langue, propriété ou botte d'arme, type de dégâts) au format de la langue :
     « Criminal (Criminel) » en français bilingue, « Criminal » en anglais ; texte libre inchangé. */
 const known = (ctx, v) => { const k = v ? knownTerm(v) : null; return k ? ctx.termText(k.en, k.fr) : String(v || ''); };
+/** J-09 : options Grapple et Shove de la frappe à mains nues (SRD p. 190 ; Dex permise par Martial Arts, p. 50). */
+const grappleText = (ctx, g) => `${ctx.termText('Grapple', 'Empoigner')} / ${ctx.termText('Shove', 'Pousser')} : ${ctx.t('q1.dc', { dc: g.dc })}`;
+/** Portée d'une arme (« 80/320 », en pieds) selon la préférence d'unités (J-08). */
+const rangeText = (ctx, r) => (r ? ctx.distText(r) : '');
 const knownList = (ctx, v) => String(v || '').split(/\s*,\s*/).filter(Boolean).map((x) => known(ctx, x)).join(', ');
 
 function detailsCard(ctx, c, d) {
@@ -260,11 +286,12 @@ function equipmentCard(ctx, c, d) {
   const w = d.armor?.worn, sh = d.armor?.shield;
   const armorItem = w?.itemId ? inv.find((x) => x.id === w.itemId) : null;
   if (armorItem) rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span>${open(armorItem, armorLine(armorItem.armor))}${off(armorItem)}</li>`);
-  else if (w) rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span><span class="g1-eq-n"><b>${ctx.esc(ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn)}</b><small class="muted">${ctx.th('g1.eq.legacy')}</small></span>${own ? `<button type="button" class="btn ghost sm" data-a="f-edit" data-s="combat">${ctx.icon('edit')}<span>${ctx.th('g1.item.editShort')}</span></button>` : ''}</li>`);
+  // J-15 : armure de l'ancienne fiche : « Relier au sac » (un geste) en fait un objet du sac équipé ; la CA ne change pas
+  else if (w) rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span><span class="g1-eq-n"><b>${ctx.esc(ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn)}</b><small class="muted">${ctx.th('g1.eq.legacy')}</small></span>${own ? `<button type="button" class="btn primary sm" data-a="q1-armor-link" data-char="${ctx.esc(c.id)}" aria-label="${ctx.th('q1.armor.linkLong')}">${ctx.icon('bag')}<span>${ctx.th('q1.armor.link')}</span></button>` : ''}</li>`);
   else rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span><span class="g1-eq-n muted">${ctx.th('g1.eq.noArmor')}</span></li>`);
   const shieldItem = sh?.itemId ? inv.find((x) => x.id === sh.itemId) : null;
   if (shieldItem) rows.push(`<li data-key="eq-shield"><span class="g1-eq-k">${ctx.th('g1.eq.shield')}</span>${open(shieldItem, armorLine(shieldItem.armor))}${off(shieldItem)}</li>`);
-  else if (sh) rows.push(`<li data-key="eq-shield"><span class="g1-eq-k">${ctx.th('g1.eq.shield')}</span><span class="g1-eq-n"><b>${ctx.esc(ctx.termText('Shield', 'Bouclier'))}</b><small class="muted">${ctx.th('g1.eq.legacy')}</small></span></li>`);
+  else if (sh) rows.push(`<li data-key="eq-shield"><span class="g1-eq-k">${ctx.th('g1.eq.shield')}</span><span class="g1-eq-n"><b>${ctx.esc(ctx.termText('Shield', 'Bouclier'))}</b><small class="muted">${ctx.th('g1.eq.legacy')}</small></span>${own && !(w && !armorItem) ? `<button type="button" class="btn primary sm" data-a="q1-armor-link" data-char="${ctx.esc(c.id)}" aria-label="${ctx.th('q1.armor.linkLong')}">${ctx.icon('bag')}<span>${ctx.th('q1.armor.link')}</span></button>` : ''}</li>`);
   for (const x of inv.filter((y) => y.weapon)) rows.push(`<li data-key="eq-${ctx.esc(x.id)}"><span class="g1-eq-k">${ctx.th('g1.eq.weapon')}</span>${open(x, weaponLine(x.weapon))}${off(x)}</li>`);
   for (const x of inv.filter((y) => !y.weapon && !y.armor)) rows.push(`<li data-key="eq-${ctx.esc(x.id)}"><span class="g1-eq-k">${ctx.th('g1.eq.other')}</span>${open(x, (c.sheet.attuned || []).includes(x.id) ? ctx.termText('Attuned', 'Harmonisé') : '')}${off(x)}</li>`);
   const warn = (d.warnings || []).map((x) => `<li data-key="wn-${ctx.esc(x.code)}${x.id ? '-' + ctx.esc(x.id) : ''}">${ctx.icon('g1Alert')}<span>${ctx.esc(ctx.lang === 'en' ? x.en : x.fr)}</span></li>`).join('');
@@ -363,7 +390,8 @@ function render(ctx) {
   const paper = c.sheet.paperPhoto;
   // lien « emplacements » du bandeau (?at=magie) : la carte de la magie à l'écran
   const at = ctx.route?.params?.get('at');
-  if (at && ctx.ui._at !== at + c.id) { ctx.ui._at = at + c.id; setTimeout(() => document.getElementById('fd-magie')?.scrollIntoView({ block: 'start' }), 60); }
+  // ?at=mort (puce « Mort » du bandeau, J-31) : les issues d'un personnage mort à l'écran
+  if (at && ctx.ui._at !== at + c.id) { ctx.ui._at = at + c.id; setTimeout(() => document.getElementById(at === 'mort' ? 'q1-dead' : 'fd-magie')?.scrollIntoView({ block: 'center' }), 60); }
   // en-tête compact : portrait, nom, classe et espèce ; les contrôles secondaires sont dans le menu « ⋯ »
   const head = `<header class="view-h esp-fiche-h fd-fiche-h" data-key="head">
       <div class="perso-h">${portraitHtml(ctx, c, 'esp-plg')}
@@ -497,6 +525,27 @@ export default {
       await act(ctx, cur(ctx), 'deathSave', { roll: r.nat ?? r.total });
     },
     'f-sneak': (el, ctx) => ctx.set({ sneak: !ctx.ui.sneak }),
+    // J-31 : personnage mort
+    'q1-dead-undo': async (el, ctx) => {
+      const c = cur(ctx); if (!c) return;
+      let last = null;
+      try { last = (await ctx.api.get(ctx.path(`/characters/${c.id}/history?limit=1`))).items?.[0] || null; } catch (e) { last = null; }
+      if (!last) { ctx.toast(ctx.t('q1.dead.undoNone'), { type: 'warn', action: { label: ctx.t('q1.dead.history'), run: () => historyFlow(ctx, c) } }); return; }
+      if (!(await ctx.confirm(ctx.t('espace.hist.undoConfirm', { what: last.q || '' }), { ok: ctx.t('espace.hist.undoLast'), careful: true }))) return;
+      const r = await ctx.api.post(ctx.path(`/characters/${c.id}/undo`), {}, { queue: false });
+      if (r?.character) patchChar(ctx, c.id, r.character, true);
+      ctx.toast(ctx.t('espace.hist.undone'), { type: 'ok' });
+    },
+    'q1-revive': async (el, ctx) => {
+      const c = cur(ctx); if (!c?.sheet) return;
+      const max = Number(c.sheet.hp?.max) || 1;
+      const v = await ctx.form({ title: ctx.t('q1.dead.reviveTitle', { name: c.name }), fields: [
+        { id: 'hp', label: ctx.t('q1.dead.reviveHp'), type: 'number', min: 1, max, value: 1, required: true, autofocus: true, hint: ctx.t('q1.dead.reviveHpHint') },
+        { id: 'reason', label: ctx.t('q1.dead.reviveWhy'), maxlength: 80, placeholder: ctx.t('q1.dead.reviveWhyPh') },
+      ], ok: ctx.t('q1.dead.revive') });
+      if (!v) return;
+      await act(ctx, c, 'revive', { hp: Math.max(1, Math.min(max, Number(v.hp) || 1)), ...(v.reason ? { reason: v.reason } : {}) }, { sound: 'ok' });
+    },
     'g1-react': (el, ctx) => ctx.set({ [`g1r:${el.dataset.k}`]: !ctx.ui[`g1r:${el.dataset.k}`] }),
     'g1-saycat': (el, ctx) => ctx.set({ g1SayCat: el.dataset.c }),
     'f-rollmode': (el, ctx) => ctx.set({ rollMode: el.value }),

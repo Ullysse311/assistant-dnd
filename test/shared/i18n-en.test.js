@@ -115,6 +115,7 @@ const SCENARIOS = [
   ['bonus', () => after(base(), ['bonus', { id: 'b2', target: 'ac', value: 1 }]), { id: 'b2', op: 'remove' }],
   ['bonus', () => base({ acBonus: 2 }), { id: 'legacy-acBonus', label: 'Ring' }],
   ['itemEquip', () => after(base(), ['itemAdd', { id: 'cm', name: 'Cotte de mailles', nameEn: 'Chain Mail', cat: 'armor', armor: { type: 'heavy', base: 16, str: 13 } }]), { id: 'cm' }],
+  ['armorLink', () => base({ armor: { name: 'Armure de cuir clouté', base: 12, type: 'light' }, shield: 2 }), {}],
   ['itemCharges', () => after(base(), ['itemAdd', { id: 'wand', name: 'Baguette', nameEn: 'Wand', cat: 'magic', charges: { max: 7, reset: 'long' } }]), { id: 'wand', op: 'use', n: 2 }],
   ['throwWeapon', () => after(base(), ['itemAdd', { id: 'dg', name: 'Dagues', nameEn: 'Daggers', qty: 3, cat: 'weapon' }], ['combatStart', {}]), { id: 'dg', n: 2 }],
   ['pickUp', () => after(base(), ['itemAdd', { id: 'dg', name: 'Dagues', nameEn: 'Daggers', qty: 3, cat: 'weapon' }], ['combatStart', {}], ['throwWeapon', { id: 'dg', n: 2 }], ['combatEnd', {}]), { id: 'dg' }],

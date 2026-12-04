@@ -247,7 +247,8 @@ test('N25 noms VF 2024 (AideDD) identiques dans le moteur, les phrases et la lis
   const monk = mk({ class: 'monk', level: 5 });
   const all = JSON.stringify([sheetPhrases(monk, { termsStyle: 'french' }), myFeatures(monk, { termsStyle: 'french' }), sheetPhrases(mk({ class: 'barbarian', level: 2 }), { termsStyle: 'french' }), R.derive(monk).features]);
   for (const bad of ['Défense patiente', 'Pas du vent', 'Parade de projectiles', 'crédo', 'focalisation', 'Attaque téméraire']) assert.ok(!all.includes(bad), bad);
-  for (const good of ['Patience défensive', 'Porté par le vent', 'Déviation d’assaut', 'point de Credo', 'Témérité']) assert.ok(all.includes(good), good);
+  // QA joueur J-24 : terme de jeu avec sa majuscule dans les phrases (« Focus Point (Point de Credo) », comme « Esquive »)
+  for (const good of ['Patience défensive', 'Porté par le vent', 'Déviation d’assaut', 'Point de Credo', 'Témérité']) assert.ok(all.includes(good), good);
   const g = game(mk({ class: 'monk', level: 3 }));
   assert.match(g.do('damage', { amount: 5, type: 'piercing', deflect: true, deflectRoll: 10 }).msgs[0].m, /Déviation d’assaut/);
   assert.equal(R.actionLabel('drinkPotion', 'fr'), 'Boire une potion de guérison');

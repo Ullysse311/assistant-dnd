@@ -11,7 +11,10 @@ export function allies(ctx) {
   const ids = new Set(s?.data?.characters || []);
   const users = new Set(s?.data?.present || []);
   const tonight = !!s && (ids.size > 0 || users.size > 1);
-  const list = tonight ? all.filter((c) => ids.has(c.id) || (users.has(c.ownerId) && !all.some((x) => x.ownerId === c.ownerId && ids.has(x.id)))) : all;
+  // un joueur présent sans personnage déclaré : son personnage actif (celui qu'il a choisi, QA joueur J-39), pas tous
+  const mainOf = new Map();
+  for (const c of all) { const b = mainOf.get(c.ownerId); if (!b || (c.active && !b.active) || (!!c.active === !!b.active && String(c.updatedAt || '') > String(b.updatedAt || ''))) mainOf.set(c.ownerId, c); }
+  const list = tonight ? all.filter((c) => ids.has(c.id) || (users.has(c.ownerId) && !all.some((x) => x.ownerId === c.ownerId && ids.has(x.id)) && mainOf.get(c.ownerId) === c)) : all;
   // seul ce soir : on montre toute la compagnie
   return list.length || !tonight ? { list, tonight } : { list: all, tonight: false };
 }

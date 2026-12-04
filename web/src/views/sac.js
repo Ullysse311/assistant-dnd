@@ -11,9 +11,13 @@ import { myChars, shownChar, act, espNav, commandBar, skel } from './_espace.js'
 import { moneyFlow } from './_espace-flows.js';
 import { normTitle } from './_espace-logic.js';
 import { itemEditor, srdItems, srdMatch, equippable, weaponLine, armorLine } from './_g1-flows.js';
-import { carryInfo, fmtWeight, bestUnit, srdItemArgs } from './_g1-logic.js';
+import { carryInfo, fmtWeight, bestUnit, srdItemArgs, legacyArmorItem } from './_g1-logic.js';
+import { knownTerm } from '../../../shared/i18n-terms.js';
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
+/** J-37 : attaque calculée par la fiche pour un objet du sac (arme équipée, ou arme de l'ancienne fiche du même nom). */
+const attackOf = (d, it) => (d.attacks || []).find((a) => (a.itemId && a.itemId === it.id) || (!a.itemId && !a.unarmed && [a.nameEn, a.name].some((n) => n && [it.nameEn, it.name].some((m) => m && normTitle(m) === normTitle(n))))) || null;
+const sgn = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const itemTerm = (ctx, it) => (it.nameEn && it.name && normTitle(it.nameEn) !== normTitle(it.name) ? ctx.term(it.nameEn, it.name) : ctx.esc(nameOf(ctx, it)));
 const coinLabel = (ctx, id) => COINS.find((x) => x.id === id)?.[ctx.lang === 'en' ? 'en' : 'fr'] || id;
 const valueText = (ctx, gp) => { const [n, u] = bestUnit(gp); return `${ctx.fmtNum(n)} ${coinLabel(ctx, u)}`; };
@@ -77,6 +81,7 @@ function inventory(ctx, c, inv, d) {
   const bonuses = c.sheet.bonuses || [];
   const lang = ctx.lang === 'en' ? 'en' : 'fr';
   const cats = ITEM_CATEGORIES.map((cat) => [cat, shown.filter((it) => (it.cat || 'misc') === cat.id)]).filter(([, l]) => l.length);
+  const legacyId = own ? legacyArmorItem(c.sheet)?.id : null;
   const row = (it) => {
     const nm = nameOf(ctx, it);
     const pills = [
@@ -85,7 +90,11 @@ function inventory(ctx, c, inv, d) {
       it.rarity ? `<span class="pill line">${th('g1.rarity.' + it.rarity)}</span>` : '',
       it.tracked ? `<span class="pill line">${th('espace.inv.trackedShort')}</span>` : '',
     ].join(' ');
+    // J-37 : chiffres calculés par la fiche (attaque à jour au niveau du personnage) ; la note importée reste une note
+    const atk = attackOf(d, it);
+    const dmgT = atk ? knownTerm(atk.dmgType || '') : null;
     const facts = [
+      atk ? ctx.t('q1.item.atk', { hit: sgn(atk.hit - (d.d20malus || 0)), dmg: `${atk.dmg}${atk.dmgType ? ` ${dmgT ? ctx.termText(dmgT.en, dmgT.fr) : atk.dmgType}` : ''}` }) : '',
       it.weapon ? weaponLine(it.weapon) : '', it.armor ? armorLine(it.armor) : '',
       it.weight !== undefined ? (it.qty > 1 ? th('g1.item.weightEach', { w: fmtWeight(it.weight, lang) }) : esc(fmtWeight(it.weight, lang))) : '',
       it.value ? th('g1.item.valueEach', { v: valueText(ctx, it.value) }) : '',
@@ -93,13 +102,16 @@ function inventory(ctx, c, inv, d) {
     const charges = it.charges ? `<span class="g1-ch">${th('g1.item.chargesShort', { n: it.charges.value, max: it.charges.max })}${own ? ` <button type="button" class="iconbtn sm bordered" data-a="g1-item-charge" data-char="${esc(c.id)}" data-id="${esc(it.id)}" data-op="use"${it.charges.value > 0 ? '' : ' disabled'} aria-label="${th('g1.item.chargeUse', { name: nm })}">${icon('minus')}</button><button type="button" class="iconbtn sm bordered" data-a="g1-item-charge" data-char="${esc(c.id)}" data-id="${esc(it.id)}" data-op="recover"${it.charges.value < it.charges.max ? '' : ' disabled'} aria-label="${th('g1.item.chargeRecover', { name: nm })}">${icon('plus')}</button>` : ''}</span>` : '';
     const nb = bonuses.filter((b) => b.itemId === it.id).length;
     const canEquip = own && equippable(it, bonuses);
+    // J-15 : l'objet qui correspond à l'armure de l'ancienne fiche se relie (et s'équipe) d'un geste
+    const legacy = own && legacyId === it.id;
     // l'harmonisation n'est proposée que si l'objet la demande (ou s'il l'est déjà, ou objet magique 1.x sans détails)
     const canAttune = own && (it.attunement || attuned.has(it.id) || (it.cat === 'magic' && !it.rarity && !it.attunement && !it.desc));
     return `<li class="esp-item" data-key="it-${esc(it.id)}"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}">${itemTerm(ctx, it)}</button> ${pills}
       ${facts.length || charges || nb ? `<br><span class="s g1-facts-line">${facts.map((x) => `<span>${x.startsWith('<') ? x : esc(x)}</span>`).join('')}${nb ? `<span>${th('g1.item.effectsN', { n: nb })}</span>` : ''}</span>${charges}` : ''}
-      ${it.note ? `<br><span class="s">${esc(it.note)}</span>` : ''}
+      ${it.note ? `<br><span class="s q1-note">${th('q1.item.note', { note: it.note })}</span>` : ''}
       ${it.desc ? `<details class="g1-desc-d"><summary>${th('g1.item.desc')}</summary><div class="prose g1-desc">${ctx.md(it.desc)}</div></details>` : ''}</div>
     <div class="row nowrap esp-item-c">${own ? `<button type="button" class="iconbtn bordered" data-a="sac-use" data-id="${esc(it.id)}"${it.qty > 0 ? '' : ' disabled'} aria-label="${th('espace.inv.useOne', { name: nm })}">${icon('minus')}</button>` : ''}<b class="num esp-qty">×${it.qty}</b>${own ? `<button type="button" class="iconbtn bordered" data-a="sac-plus" data-id="${esc(it.id)}" aria-label="${th('espace.inv.addOne', { name: nm })}">${icon('plus')}</button>
+      ${legacy ? `<button type="button" class="iconbtn bordered" data-a="q1-armor-link" data-char="${esc(c.id)}" aria-label="${th('q1.armor.linkItem', { name: nm })}" title="${th('q1.armor.linkItem', { name: nm })}">${icon('shield')}</button>` : ''}
       ${canEquip ? `<button type="button" class="iconbtn${it.equipped ? ' on' : ''}" data-a="g1-item-equip" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-pressed="${!!it.equipped}" aria-label="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nm })}" title="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nm })}">${icon('shield')}</button>` : ''}
       ${canAttune ? `<button type="button" class="iconbtn${attuned.has(it.id) ? ' on' : ''}" data-a="sac-attune" data-id="${esc(it.id)}" aria-pressed="${attuned.has(it.id)}" aria-label="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nm })}" title="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nm })}">${icon('spark')}</button>` : ''}
       <button type="button" class="iconbtn" data-a="sac-edit" data-id="${esc(it.id)}" aria-label="${th('espace.inv.editOne', { name: nm })}">${icon('edit')}</button>

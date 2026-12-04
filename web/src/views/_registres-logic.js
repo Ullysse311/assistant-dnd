@@ -207,8 +207,22 @@ export function stockAction(link, delta) {
 /** Remplace la traduction « lien de réserve → action du moteur » (voir ci-dessus). Renvoie l'ancienne. */
 export function setStockAction(fn) { const prev = stockResolver; if (typeof fn === 'function') stockResolver = fn; return prev; }
 
-/** Ressources d'une fiche proposables pour un lien (réserves `kind: 'stock'` d'abord, puis ressources saisies, puis les autres). */
-export function stockCandidates(resources = []) {
-  const rank = (r) => (r.kind === 'stock' ? 0 : r.auto ? 2 : 1);
-  return (resources || []).filter((r) => r && r.id).slice().sort((a, b) => rank(a) - rank(b) || String(a.name || a.id).localeCompare(String(b.name || b.id)));
+/** Ressources d'une fiche proposables pour un lien : les réserves (`kind: 'stock'`) seulement (QA J-10 : pas Focus Points
+    ni Relentless Endurance) ; `keep` : identifiant d'une ressource déjà liée, gardée même si ce n'est pas une réserve. */
+export function stockCandidates(resources = [], { keep = null } = {}) {
+  return (resources || []).filter((r) => r && r.id && (r.kind === 'stock' || r.id === keep)).slice()
+    .sort((a, b) => (a.kind === 'stock' ? 0 : 1) - (b.kind === 'stock' ? 0 : 1) || String(a.name || a.id).localeCompare(String(b.name || b.id)));
+}
+/** Réserve à proposer à la création d'un registre (QA J-10) : la première réserve dont le nom correspond au modèle
+    (`stockMatch`, ex. « Pain » pour le carnet des boulangeries), en commençant par le personnage actif. Renvoie
+    { characterId, resource } ou null. chars : [{ id, sheet }]. */
+export function suggestStock(tpl, chars = [], activeId = null) {
+  if (!tpl?.stock || !(tpl.stockMatch instanceof RegExp)) return null;
+  const list = [...chars].sort((a, b) => (b.id === activeId) - (a.id === activeId));
+  for (const c of list) {
+    for (const [id, r] of Object.entries(c?.sheet?.resources || {})) {
+      if (r?.kind === 'stock' && (tpl.stockMatch.test(String(r.name || '')) || tpl.stockMatch.test(String(r.nameEn || '')) || tpl.stockMatch.test(id))) return { characterId: c.id, resource: id };
+    }
+  }
+  return null;
 }

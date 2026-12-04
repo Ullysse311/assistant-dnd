@@ -463,7 +463,7 @@ export function turnFeatures(d, mine = [], { potion = false } = {}) {
   for (const o of d?.attackOptions || []) {
     if (o.action === 'bonus') add('bonus', { key: 'opt-' + o.id, en: o.en, fr: o.fr || '', option: o.id, kind: 'option', available: true });
   }
-  if ((d?.attacks || []).some((a) => (a.options || []).includes('light-extra'))) add('bonus', { key: 'opt-light-extra', en: 'Light: extra attack', fr: 'Light (Légère) : attaque supplémentaire', option: 'light-extra', kind: 'option', available: true });
+  if ((d?.attacks || []).some((a) => (a.options || []).includes('light-extra'))) add('bonus', { key: 'opt-light-extra', en: 'Light: extra attack', fr: 'Légère : attaque supplémentaire', option: 'light-extra', kind: 'option', available: true });
   if (potion) add('bonus', { key: 'potion', en: 'Drink a Potion of Healing', fr: 'Boire une potion de guérison', phrase: 'c-potion', kind: 'common', available: true });
   add('reaction', { key: 'opportunity-attack', en: 'Opportunity Attack', fr: 'Attaque d’opportunité', phrase: 'c-opportunity', kind: 'common', available: true });
   return out;
@@ -569,7 +569,11 @@ export function momentOf({ live = null, lastEnded = null, now = Date.now() } = {
 /** La soirée est-elle en pause ? { at, by } ou null. */
 export const pauseOf = (session) => (session?.data?.pause && session.data.status === 'live' ? session.data.pause : null);
 /** Suis-je présent à cette soirée (et hors pause : en jeu) ? */
-export const inPlay = (session, userId) => !!session && session.data?.status === 'live' && (session.data.present || []).includes(userId) && !session.data.pause;
+/** Soirée lancée il y a moins de 12 h (une soirée « oubliée », jamais terminée, ne compte plus : QA joueur J-39). Sans date
+    de début connue : vraie. */
+export const SESSION_FRESH_MS = 12 * 3600000;
+export const sessionFresh = (session, now = Date.now()) => { const t = Date.parse(session?.data?.startedAt || session?.createdAt || ''); return !Number.isFinite(t) || now - t < SESSION_FRESH_MS; };
+export const inPlay = (session, userId, now = Date.now()) => !!session && session.data?.status === 'live' && (session.data.present || []).includes(userId) && !session.data.pause && sessionFresh(session, now);
 
 // ------------------------------------------------------------ dés physiques (« J'ai lancé : __ »)
 /**

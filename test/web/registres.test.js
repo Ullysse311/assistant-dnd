@@ -131,7 +131,9 @@ test('réserve liée (R8) : lien validé, quantité, action du moteur par défau
   assert.equal(stockLink({ data: {} }, bdefs), null);
   const prev = setStockAction((l, delta) => ({ action: 'stock', args: { id: l.resource, delta } }));
   try { assert.deepEqual(stockAction(link, -2), { action: 'stock', args: { id: 'pain', delta: -2 } }); } finally { setStockAction(prev); }
-  assert.deepEqual(stockCandidates([{ id: 'ki', auto: true }, { id: 'pain', kind: 'stock' }, { id: 'torches' }]).map((r) => r.id), ['pain', 'torches', 'ki']);
+  // QA J-10 : seules les réserves sont proposées (pas Focus Points ni Relentless Endurance) ; une ressource déjà liée reste
+  assert.deepEqual(stockCandidates([{ id: 'ki', auto: true }, { id: 'pain', kind: 'stock' }, { id: 'torches' }]).map((r) => r.id), ['pain']);
+  assert.deepEqual(stockCandidates([{ id: 'ki', auto: true }, { id: 'pain', kind: 'stock' }, { id: 'torches' }], { keep: 'torches' }).map((r) => r.id), ['pain', 'torches']);
 });
 
 test('statistiques SRD des monstres : jamais / après révélation / toujours, le MJ voit tout', () => {

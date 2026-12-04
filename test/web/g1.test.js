@@ -145,8 +145,8 @@ test('bonus : toutes les cibles proposées sont acceptées par le moteur ; libel
   for (const id of ids) assert.ok(R.isBonusTarget(id), id);
   assert.deepEqual(bonusTargetLabel('save.int'), { en: 'Intelligence saving throw', fr: 'Sauvegarde d’Intelligence' });
   assert.equal(bonusTargetLabel('resist.acid').fr, 'Résistance aux dégâts d’acide');
-  assert.equal(bonusValueText({ target: 'speed', value: 10 }, 'fr'), '+3 m');
-  assert.equal(bonusValueText({ target: 'speed', value: 10 }, 'en'), '+10 ft');
+  assert.equal(bonusValueText({ target: 'speed', value: 10 }, 'fr'), '+3\u00a0m', 'espace insécable avant l’unité (J-08)');
+  assert.equal(bonusValueText({ target: 'speed', value: 10 }, 'en'), '+10\u00a0ft');
   assert.equal(bonusValueText({ target: 'ac', value: -1 }), '−1');
   assert.equal(bonusValueText({ target: 'damage', value: '1d6' }), '+1d6');
   assert.equal(bonusValueText({ target: 'resist.fire', value: 1 }), '');
@@ -165,7 +165,7 @@ test('détail des calculs : CA, vitesse (mètres en français), initiative avec 
   assert.equal(ini.total, 2, 'Dex +4, exhaustion 1: −2');
   assert.match(ini.line, /Exhaustion 1/);
   assert.equal(explainRows(d, 'save.dex', 'fr').total, d.saves.dex.bonus);
-  assert.equal(explainRows(R.derive(R.newSheet({ name: 'Z', class: 'wizard', abilities: { dex: 10 } })), 'init', 'fr').line, '0 (Dextérité) = 0', 'une valeur nulle reste expliquée');
+  assert.equal(explainRows(R.derive(R.newSheet({ name: 'Z', class: 'wizard', abilities: { dex: 10 } })), 'init', 'fr').line, '+0 (Dextérité) = +0', 'une valeur nulle reste expliquée (modificateur signé, J-26)');
   const wiz = R.derive(R.apply(R.newSheet({ name: 'W', class: 'wizard', level: 3, abilities: { int: 16 } }), 'bonus', { target: 'spellDc', value: 1, label: 'Pierre' }).sheet);
   const dc = explainRows(wiz, 'spellDc', 'fr');
   assert.equal(dc.total, 8 + 3 + 2 + 1);

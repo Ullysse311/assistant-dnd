@@ -24,6 +24,8 @@ import { icon } from '../core/icons.js';
 import { esc, ls } from '../core/util.js';
 import { toast, sheet, announce, confirm } from '../core/dom.js';
 import { physicalDice, askGiven } from './_soiree-des.js';
+import { dist } from '../core/units.js';
+import { durationText } from './_perso-logic.js'; // lecture seule (chantier R2) : durée d'un sort en français
 import { soirHooks } from './_soiree.js';
 
 const signA = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
@@ -82,7 +84,8 @@ export function myTurnHtml(ctx, char, { combat = null, key = 'sv-turn', inMe = f
   const speed = Number(d.speed) || 0;
   const dash = f.acts.includes('dash') && myTurn;
   const zero = (d.speedZero || []).length;
-  const moveDetail = zero ? `<b class="num">0 ft</b> · ${esc(d.speedZero.map(condName).join(', '))}` : `<b class="num">${speed} ft</b>${dash ? ` + <b class="num">${speed} ft</b> (${term('Dash', 'Pointe', { bold: false })})` : ''}${Object.entries(d.speeds || {}).filter(([, v]) => v).map(([k, v]) => ` · ${esc(has('soir.turn.speed.' + k) ? t('soir.turn.speed.' + k) : k)} ${esc(v)} ft`).join('')}`;
+  // J-08 / J-34 : vitesses dans l'unité du compte (comme sur la fiche)
+  const moveDetail = zero ? `<b class="num">${esc(dist(0))}</b> · ${esc(d.speedZero.map(condName).join(', '))}` : `<b class="num">${esc(dist(speed))}</b>${dash ? ` + <b class="num">${esc(dist(speed))}</b> (${term('Dash', 'Pointe', { bold: false })})` : ''}${Object.entries(d.speeds || {}).filter(([, v]) => v).map(([k, v]) => ` · ${esc(has('soir.turn.speed.' + k) ? t('soir.turn.speed.' + k) : k)} ${esc(dist(Number(v) || 0))}`).join('')}`;
   // Action : les 12 actions du SRD
   const chosen = new Set(f.acts);
   const say = ctx.ui.svSay && ctx.ui.svSay.char === char.id ? ctx.ui.svSay : null;
@@ -258,7 +261,8 @@ async function effectSheet(ctx, char) {
     const x = sugg.find((y) => y.id === b.dataset.sugg);
     f.name.value = termText(x.n, x.fr || x.n);
     f.rounds.value = roundsOf(x.dur) || '';
-    f.note.value = [x.conc ? termText('Concentration', 'Concentration') : '', x.dur].filter(Boolean).join(' · ');
+    // J-34 : la concentration est celle du lanceur (pas de la cible), durée dans la langue de l'interface
+    f.note.value = [x.conc ? t('q1.fx.casterConc', { conc: termText('Concentration', 'Concentration') }) : '', durationText(x.dur, ctx.lang)].filter(Boolean).join(' · ');
     f.rounds.focus();
   });
   const save = async (e) => {
@@ -284,7 +288,7 @@ export function attackOptionsHtml(ctx, char, d, w, i) {
   }
   if ((w.options || []).includes('light-extra') && w.dmgOffhand) {
     const nick = w.masteryActive && /^nick$/i.test(String(w.mastery || ''));
-    out.push(`<button type="button" class="chip sv-opt" data-a="sv-light" data-char="${cid}" data-i="${i}"${f.extra ? ' disabled' : ''}>${icon('sword')}<span>${th('soir.opt.light', { dmg: w.dmgOffhand })}${nick ? ` · ${term('Nick', 'Entaille', { bold: false })}` : ''}</span></button>`);
+    out.push(`<button type="button" class="chip sv-opt" data-a="sv-light" data-char="${cid}" data-i="${i}"${f.extra ? ' disabled' : ''}>${icon('sword')}<span>${th('soir.opt.light', { dmg: w.dmgOffhand })}${nick ? ` · ${term('Nick', 'Coup double', { bold: false })}` : ''}</span></button>`);
   }
   return out.length ? `<span class="sv-opts">${out.join('')}</span>` : '';
 }

@@ -38,9 +38,10 @@ export function partyFor({ chars = [], gmIds = new Set(), live = null, selection
   if (present.length) { list = present; source = 'present'; }
   else if (pick(selection).length) { list = pick(selection); source = 'selected'; }
   else if (active.length) {
-    // un personnage actif par joueur : le plus récemment modifié (en West Marches, chacun peut en avoir plusieurs)
+    // un personnage actif par joueur : celui que le joueur a choisi (active: true, QA joueur J-39), sinon le plus
+    // récemment modifié (en West Marches, chacun peut en avoir plusieurs)
     const best = new Map();
-    for (const c of active) { const b = best.get(c.ownerId); if (!b || ts(c.updatedAt) > ts(b.updatedAt)) best.set(c.ownerId, c); }
+    for (const c of active) { const b = best.get(c.ownerId); if (!b || (c.active && !b.active) || (!!c.active === !!b.active && ts(c.updatedAt) > ts(b.updatedAt))) best.set(c.ownerId, c); }
     list = active.filter((c) => best.get(c.ownerId) === c);
     source = 'default';
   }

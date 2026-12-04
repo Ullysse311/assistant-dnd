@@ -205,13 +205,15 @@ function meCard(ctx, combat) {
   const show = [...CONDITIONS.filter((k) => on.has(k.id)), ...CONDITIONS.filter((k) => !on.has(k.id) && COMMON_CONDS.includes(k.id))];
   const custom = d.conditions.filter((x) => !CONDITIONS.some((k) => k.id === x.id));
   const exh = d.exhaustion;
-  const conds = `<div class="tb-sec" data-key="tb-conds"><h3 class="so-h3">${icon('flame')}${th('table.me.conditions')}</h3>
+  // QA joueur J-33 : les états se replient sous une ligne « États : aucun » (dépliés s'il y en a un, ou un épuisement)
+  const condSum = [...d.conditions.map((x) => ctx.termText(x.en, x.fr)), ...(exh ? [`${ctx.termText('Exhaustion', 'Épuisement')} ${exh}`] : [])].join(', ') || ctx.t('q1.conds.none');
+  const conds = `<details class="tb-sec q1-conds" data-key="tb-conds"${d.conditions.length || exh ? ' open' : ''}><summary><h3 class="so-h3">${icon('flame')}${th('table.me.conditions')}<span class="q1-conds-sum"> : ${esc(condSum)}</span></h3></summary>
       <div class="chips tb-conds">${show.map((k) => `<button type="button" class="chip${on.has(k.id) ? ' on' : ''}" aria-pressed="${on.has(k.id)}" data-a="cb-cond" data-char="${cid}" data-id="${k.id}" title="${esc(k.brief[ctx.lang === 'en' ? 'en' : 'fr'])}">${ctx.term(k.en, k.fr, { bold: false })}</button>`).join('')}
         ${custom.map((x) => `<button type="button" class="chip on" aria-pressed="true" data-a="cb-cond" data-char="${cid}" data-name="${esc(x.name || x.id)}">${esc(x.name || x.id)}</button>`).join('')}
         <button type="button" class="chip tb-more" data-a="cb-conds-all" data-char="${cid}">${icon('plus')}<span>${th('table.me.allConds')}</span></button></div>
       <div class="row between tb-exh"><span><b>${ctx.term('Exhaustion', 'Épuisement', { bold: false })}</b> <span class="num">${exh}/6</span></span><span class="row nowrap"><button type="button" class="iconbtn bordered" data-a="cb-exh" data-d="-1" data-char="${cid}"${exh > 0 ? '' : ' disabled'} aria-label="${th('table.me.exhLess')}">${icon('minus')}</button><button type="button" class="iconbtn bordered" data-a="cb-exh" data-d="1" data-char="${cid}"${exh < 6 ? '' : ' disabled'} aria-label="${th('table.me.exhMore')}">${icon('plus')}</button></span></div>
       <div class="chips tb-toggles"><button type="button" class="chip${char.sheet.inspiration ? ' on' : ''}" aria-pressed="${!!char.sheet.inspiration}" data-a="cb-insp" data-char="${cid}">${icon('star')}<span>${ctx.term('Heroic Inspiration', 'Inspiration héroïque')}</span></button>
-        ${d.concentration ? `<button type="button" class="chip on" aria-pressed="true" data-a="cb-conc-off" data-char="${cid}" aria-label="${th('table.me.concEnd', { spell: d.concentration.spell })}">${icon('focus')}<span>${esc(ctx.termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${esc(d.concentration.spell)}</span>${icon('x')}</button>` : ''}</div></div>`;
+        ${d.concentration ? `<button type="button" class="chip on" aria-pressed="true" data-a="cb-conc-off" data-char="${cid}" aria-label="${th('table.me.concEnd', { spell: d.concentration.spell })}">${icon('focus')}<span>${esc(ctx.termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${esc(d.concentration.spell)}</span>${icon('x')}</button>` : ''}</div></details>`;
   // attaques en un toucher : jet pour toucher, puis dégâts (Sneak Attack proposée au roublard, critique doublé)
   const sa = sneakDice(d);
   const sneakOn = !!ctx.ui.sneak;
@@ -221,7 +223,7 @@ function meCard(ctx, combat) {
   const roll = ctx.ui.tbRoll && ctx.ui.tbRoll.cid === char.id ? rollHtml(ctx, ctx.ui.tbRoll, { key: 'tb-roll' }) + luckBtn : '';
   const atks = d.attacks.length ? `<div class="tb-sec" data-key="tb-atks"><h3 class="so-h3">${icon('sword')}${th('table.me.attacks')}</h3>
       ${sa ? `<button type="button" class="chip tb-sneak${sneakOn ? ' on' : ''}" aria-pressed="${sneakOn}" data-a="cb-sneak">${icon('target')}<span>${ctx.term('Sneak Attack', 'Attaque sournoise')} ${esc(sa)}</span></button>` : ''}
-      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range, w.mastery ? ((k) => (k ? ctx.termText(k.en, k.fr) : w.mastery))(knownTerm(w.mastery)) : ''].filter(Boolean).join(' · '))}</small>${attackOptionsHtml(ctx, char, d, w, i)}</span>
+      <ul class="list tb-atklist">${d.attacks.map((w, i) => `<li data-key="tb-atk-${i}"><span class="tb-atk-n"><b>${esc(wname(w))}</b><small class="muted">${esc([w.range ? ctx.distText(w.range) : '', w.mastery && w.masteryActive !== false ? ((k) => (k ? ctx.termText(k.en, k.fr) : w.mastery))(knownTerm(w.mastery)) : ''].filter(Boolean).join(' · '))}</small>${attackOptionsHtml(ctx, char, d, w, i)}</span>
         <span class="row nowrap"><button type="button" class="btn tb-hit" data-a="cb-atk" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollHit', { name: wname(w), bonus: signA(w.hit - d.d20malus) })}">${icon('target')}<span>${esc(signA(w.hit - d.d20malus))}</span></button>
         <button type="button" class="btn primary tb-wdmg${ctx.ui.tbHit === `${char.id}:${i}` ? ' tb-next' : ''}" data-a="cb-dmg" data-char="${cid}" data-i="${i}" aria-label="${th('table.me.rollDmg', { name: wname(w), dmg: w.dmg })}${ctx.ui.tbHit === `${char.id}:${i}` ? ` · ${th('table.me.dmgNow')}` : ''}">${icon('sword')}<span>${esc(w.dmg)}${sneakOn && sa ? ` + ${esc(sa)}` : ''}</span></button></span></li>`).join('')}</ul>
       <div data-key="tb-rollzone" class="tb-rollzone">${roll}</div></div>` : '';
@@ -231,10 +233,13 @@ function meCard(ctx, combat) {
   const offers = typeof E.offersHtml === 'function' ? E.offersHtml(ctx, char, { key: 'tb-offers' }) || '' : '';
   return `<section class="card tb-me${isTurn ? ' tb-myturn' : ''}" data-key="tb-me" aria-labelledby="tb-me-h">
     <div class="card-h"><h2 id="tb-me-h">${icon('user')}<span>${esc(char.name)}</span></h2><span class="pill${isTurn ? ' brand' : ' line'}">${th(isTurn ? 'table.me.yourTurn' : 'table.me.title')}</span></div>
-    ${hpRow}${death}${offers}${turn}${conds}${atks}${effectsHtml(ctx, char, { key: 'tb-fx' })}
+    ${hpRow}${death}${offers}${turn}${atks}${conds}${effectsHtml(ctx, char, { key: 'tb-fx' })}
     <div class="tb-sec tb-cmd" data-key="tb-cmd">${commandBar(ctx, { id: 'combat', hint: false })}<p class="hint">${th('table.me.cmdHint')}</p></div>
   </section>`;
 }
+
+/** QA joueur J-33 : le résultat d'un jet de la carte « Mon personnage » aussi en toast (dés physiques compris). */
+const rollToast = (ctx, r) => { if (r) ctx.toast(`${r.label || r.expr} → ${r.total}${r.crit ? ` · ${ctx.t('w.des.crit')}` : r.fumble ? ` · ${ctx.t('w.des.fumble')}` : ''}`, { ms: 6000 }); };
 
 function logHtml(ctx, combat) {
   const { th, esc, icon } = ctx;
@@ -534,6 +539,7 @@ export default {
       ctx.ui.tbReq = req;
       ctx.ui.critNext = !!r.crit;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: `${ch.id}:${i}` });
+      rollToast(ctx, r);
       // « Mon tour » : un jet d'attaque coche l'action Attaque (pendant mon tour, si elle ne l'est pas déjà)
       checkAttack(ctx, ch).catch(() => {});
     },
@@ -556,6 +562,7 @@ export default {
       if (savage) ctx.ui.svSavage = false;
       ctx.ui.critNext = false;
       ctx.set({ tbRoll: { ...r, cid: ch.id }, tbHit: null, ...(sneak ? { sneak: false } : {}) });
+      rollToast(ctx, r);
     },
     'cb-res-use': (el, ctx) => { const ch = charById(ctx, el.dataset.char); return ch ? act(ctx, ch, 'useResource', { id: el.dataset.id }) : null; },
     'cb-edit': (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) editSheet(ctx, c); },
