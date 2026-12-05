@@ -2,6 +2,7 @@
    d'un objet (Entrée) ; en grand, tout le sac en liste compacte. */
 import { act } from '../views/_espace.js';
 import { wChar, noChar, loading } from '../views/_espace-widgets.js';
+import { itemPeek } from '../views/sac.js';
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 
@@ -19,7 +20,7 @@ export default {
     if (!c) return noChar(ctx);
     const inv = (c.sheet.inventory || []).filter(Boolean);
     const tracked = inv.filter((it) => it.tracked || it.cat === 'consumable' || it.cat === 'ammo').slice(0, ctx.size === 's' ? 3 : 8);
-    const rows = (ctx.size === 'l' ? inv : tracked).map((it) => `<li class="esp-witem${it.tracked && it.qty <= 3 ? ' low' : ''}" data-key="wi-${esc(it.id)}"><span class="grow">${esc(nameOf(ctx, it))}</span>
+    const rows = (ctx.size === 'l' ? inv : tracked).map((it) => `<li class="esp-witem${it.tracked && it.qty <= 3 ? ' low' : ''}" data-key="wi-${esc(it.id)}"><span class="grow"${itemPeek(ctx, it)}>${esc(nameOf(ctx, it))}</span>
       <span class="row nowrap"><button type="button" class="btn sm chipbtn" data-a="wi-use" data-id="${esc(it.id)}"${it.qty > 0 ? '' : ' disabled'} aria-label="${th('espace.inv.useOne', { name: nameOf(ctx, it) })}">−1</button><b class="num esp-qty">${it.qty}</b><button type="button" class="btn sm primary" data-a="wi-plus" data-id="${esc(it.id)}" aria-label="${th('espace.inv.addOne', { name: nameOf(ctx, it) })}">+1</button></span></li>`).join('');
     const form = ctx.size === 's' ? '' : `<form class="esp-qadd" data-form="wi-add"><label class="sr" for="wi-${esc(ctx.wid)}">${th('espace.inv.name')}</label><input id="wi-${esc(ctx.wid)}" name="name" type="text" maxlength="80" placeholder="${th('espace.inv.addPh')}" autocomplete="off" data-keep="1"><button type="submit" class="btn sm primary">${icon('plus')}<span class="sr">${th('dash.add')}</span></button></form>`;
     return {

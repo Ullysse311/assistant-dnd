@@ -28,6 +28,7 @@ import { afterRoll } from './_des-fx.js';
 import { dist } from '../core/units.js';
 import { durationText } from './_perso-logic.js'; // lecture seule (chantier R2) : durée d'un sort en français
 import { soirHooks } from './_soiree.js';
+import { srdRef, peekName, condRule, ruleOf } from './_peek.js';
 
 const signA = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const actionTerm = (id) => ACTIONS_COMBAT.find((a) => a.id === id) || { en: id, fr: id };
@@ -40,6 +41,8 @@ const condName = (id) => { const c = CONDITIONS.find((x) => x.id === (id?.id || 
 
 // ------------------------------------------------------------ phrases à dire
 /** Phrase d'une aptitude (shared/phrases.js : socle commun, puis phrases de la fiche). */
+/** Genres cherchés pour l'aperçu d'une action bonus ou d'une réaction de « Mon tour » (aptitude, don, sort, objet…). */
+const FEAT_KINDS = ['aptitude', 'action', 'don', 'sort', 'objet', 'equipement', 'glossaire'];
 const FEATURE_PHRASE = { 'cunning action': 'k-cunning', 'uncanny dodge': 'k-uncanny', 'flurry of blows': 'k-flurry', 'patient defense': 'k-patient', 'step of the wind': 'k-step', 'deflect attacks': 'k-deflect', 'deflect attacks: redirect': 'k-redirect', 'second wind': 'k-secondwind', 'action surge': 'k-surge', rage: 'k-rage', 'reckless attack': 'k-reckless', 'bardic inspiration': 'k-inspi', 'lay on hands': 'k-loh', 'wild shape': 'k-wildshape', 'adrenaline rush': 't-adrenaline', 'relentless endurance': 't-relentless', 'martial arts: bonus unarmed strike': 'k-ma', 'slow fall': 'k-slowfall', 'steady aim': 'k-steady', 'breath weapon': 't-breath', 'stunning strike': 'k-stun', 'uncanny metabolism': 'k-metabolism' };
 function phraseFor(ph, key) {
   if (!key) return null;
@@ -100,12 +103,12 @@ export function myTurnHtml(ctx, char, { combat = null, key = 'sv-turn', inMe = f
   const acts = `<div class="chips sv-acts" role="group" aria-label="${th('soir.turn.actions')}">${actList.map((a) => {
     const x = actionTerm(a);
     const on = inCombat && myTurn && chosen.has(a);
-    return `<button type="button" class="chip sv-act${on ? ' on' : ''}${say?.id === 'act:' + a ? ' sel' : ''}" data-a="sv-act" data-char="${cid}" data-id="${a}" aria-pressed="${on}">${term(x.en, x.fr, { bold: false })}</button>`;
+    return `<button type="button" class="chip sv-act${on ? ' on' : ''}${say?.id === 'act:' + a ? ' sel' : ''}" data-a="sv-act" data-char="${cid}" data-id="${a}" aria-pressed="${on}"${peekName(ctx, [x.en], ['action', 'glossaire'])}>${term(x.en, x.fr, { bold: false })}</button>`;
   }).join('')}${folded('action') ? more('action', t(myTurn ? 'soir.turn.change' : 'soir.turn.plan')) : ''}</div>${d.attacksPerAction > 1 ? `<p class="hint">${th('soir.turn.extraAttack', { n: d.attacksPerAction })}</p>` : ''}`;
   const featChip = (slot, it) => {
     const usesLeft = it.uses && it.res ? `${it.uses.value}/${it.uses.max}` : '';
     const empty = it.uses && it.res && Number(it.uses.value) < (Number(it.cost) || 1);
-    return `<button type="button" class="chip sv-feat${say?.id === 'f:' + it.key ? ' sel' : ''}" data-a="sv-feat" data-char="${cid}" data-slot="${slot}" data-key2="${esc(it.key)}"${empty ? ' aria-disabled="true"' : ''}>${term(it.en, it.fr || it.en, { bold: false })}${usesLeft ? ` <span class="num sv-uses">${esc(usesLeft)}</span>` : ''}${it.feature ? `<span class="sr"> — ${th('soir.turn.oneGesture')}</span>` : ''}</button>`;
+    return `<button type="button" class="chip sv-feat${say?.id === 'f:' + it.key ? ' sel' : ''}" data-a="sv-feat" data-char="${cid}" data-slot="${slot}" data-key2="${esc(it.key)}"${empty ? ' aria-disabled="true"' : ''}${peekName(ctx, [it.en, it.fr], FEAT_KINDS)}>${term(it.en, it.fr || it.en, { bold: false })}${usesLeft ? ` <span class="num sv-uses">${esc(usesLeft)}</span>` : ''}${it.feature ? `<span class="sr"> — ${th('soir.turn.oneGesture')}</span>` : ''}</button>`;
   };
   const bonusList = folded('bonus') ? [] : feats.bonus;
   const bonus = feats.bonus.length ? `<div class="chips sv-feats tb-ba" role="group" aria-label="${esc(termText('Bonus Action', 'Action bonus'))}">${bonusList.map((it) => featChip('bonus', it)).join('')}${folded('bonus') ? `${myTurn ? '' : `<span class="sr">${esc(feats.bonus.map((x) => x.en).join(', '))}</span>`}${more('bonus', t(myTurn ? 'soir.turn.seeAll' : 'soir.turn.plan'))}` : ''}</div>` : `<p class="muted small">${th('soir.turn.noBonus')}</p>`;
@@ -146,10 +149,12 @@ function remText(ctx, r) {
     case 'bloodied': return `${icon('heart')}${term('Bloodied', 'En péril')} · ${th('soir.rem.hp', { cur: v.cur, max: v.max })}`;
     case 'down': return `${icon('skull')}${th('soir.rem.down')}`;
     case 'speedZero': return `${icon('boot')}${th('soir.rem.speedZero', { why: '' })}${esc((v.why || []).map(condName).join(', '))}`;
-    case 'concentration': return `${icon('focus')}${esc(termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${esc(v.spell)}`;
+    case 'concentration': { const sp = ruleOf(ctx, [v.spell], ['sort']); return `${icon('focus')}${esc(termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${sp ? srdRef(ctx, sp.kind, sp.id, esc(v.spell), { link: false }) : esc(v.spell)}`; }
     case 'cond': {
       const c = CONDITIONS.find((x) => x.id === v.cond.id);
-      return `${icon('flame')}<b>${esc(termText(v.cond.en || c?.en || v.cond.id, v.cond.fr || c?.fr || v.cond.id))}</b>${c ? ` — <span lang="${ctx.lang === 'en' ? 'en' : 'fr'}">${esc(c.brief[ctx.lang === 'en' ? 'en' : 'fr'])}</span>` : ''}`;
+      const cr = condRule(ctx, v.cond);
+      const word = esc(termText(v.cond.en || c?.en || v.cond.id, v.cond.fr || c?.fr || v.cond.id));
+      return `${icon('flame')}<b>${cr ? srdRef(ctx, cr.kind, cr.id, word, { link: false }) : word}</b>${c ? ` — <span lang="${ctx.lang === 'en' ? 'en' : 'fr'}">${esc(c.brief[ctx.lang === 'en' ? 'en' : 'fr'])}</span>` : ''}`;
     }
     default: return '';
   }

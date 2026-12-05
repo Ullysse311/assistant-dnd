@@ -18,6 +18,7 @@ import {
 import { act, saveSheet, patchCharMeta, patchChar, charsKey, hooks, uploadAsset, assetUrl, choose } from './_espace.js';
 import { STANDARD_ARRAY } from './_espace-logic.js';
 import { itemEditor } from './_g1-flows.js';
+import { peekCond } from './_peek.js';
 
 const LANG = () => (document.documentElement.lang === 'en' ? 'en' : 'fr');
 /** « circle-of-the-shepherd » → « Circle Of The Shepherd » (sous-classe hors SRD). */
@@ -540,7 +541,7 @@ export function conditionsFlow(ctx, c) {
     const cur = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === c.id) || c;
     const on = new Set((cur.sheet?.conditions || []).map((x) => x.id));
     const exh = cur.sheet?.exhaustion || 0;
-    return `<p class="muted">${th('espace.cond.intro')}</p><div class="chips esp-conds">${CONDITIONS.map((k) => `<button type="button" class="chip${on.has(k.id) ? ' on' : ''}" aria-pressed="${on.has(k.id)}" data-sa="cond" data-id="${k.id}" title="${esc(k.brief[LANG()])}">${esc(termText(k.en, k.fr))}</button>`).join('')}</div>
+    return `<p class="muted">${th('espace.cond.intro')}</p><div class="chips esp-conds">${CONDITIONS.map((k) => `<button type="button" class="chip${on.has(k.id) ? ' on' : ''}" aria-pressed="${on.has(k.id)}" data-sa="cond" data-id="${k.id}"${peekCond(ctx, k.id)}>${esc(termText(k.en, k.fr))}</button>`).join('')}</div>
       <div class="row between esp-exh"><span><b>${esc(termText('Exhaustion', 'Épuisement'))}</b> ${exh} / 6</span><span class="esp-stepper"><button type="button" class="iconbtn bordered" data-sa="exh" data-d="-1" aria-label="${th('espace.cond.exhLess')}"${exh <= 0 ? ' disabled' : ''}>${icon('minus')}</button><button type="button" class="iconbtn bordered" data-sa="exh" data-d="1" aria-label="${th('espace.cond.exhMore')}"${exh >= 6 ? ' disabled' : ''}>${icon('plus')}</button></span></div>`;
   };
   stepSheet({

@@ -92,11 +92,12 @@ test('extrait : Markdown retiré, coupé à un mot, « … » seulement si coup�
 });
 
 test('caractéristiques : sort, monstre (selon la visibilité), équipement', () => {
-  assert.deepEqual(factsOf('sort', { ct: 'Action', rng: '150 feet', dur: 'Up to 1 minute', conc: true }), [['time', 'Action'], ['range', '150 feet'], ['duration', 'Up to 1 minute · C']]);
-  assert.deepEqual(factsOf('sort', { ct: 'Action', rng: 'Self', dur: 'Instantaneous', conc: 'False' })[2], ['duration', 'Instantaneous']);
+  // depuis les aperçus partout : composantes en plus, concentration et rituel en étiquettes (tagsOf, test/web/apercus.test.js)
+  assert.deepEqual(factsOf('sort', { ct: 'Action', rng: '150 feet', dur: 'Up to 1 minute', conc: true }), [['time', 'Action'], ['range', '150 feet'], ['duration', 'Up to 1 minute']]);
+  assert.deepEqual(factsOf('sort', { ct: 'Action', rng: 'Self', cmp: 'V S', dur: 'Instantaneous', conc: 'False' })[3], ['duration', 'Instantaneous']);
   assert.deepEqual(factsOf('monstre', { ac: 15, hp: 7, spd: '30 ft.' }), [['ac', '15'], ['hp', '7'], ['speed', '30 ft.']]);
   assert.deepEqual(factsOf('monstre', { ac: 15, hp: 7 }, { stats: false }), []);
-  assert.deepEqual(factsOf('equipement', { q: 10, u: 'gp', dmg: '1d8 Slashing' }), [['cost', '10 gp'], ['damage', '1d8 Slashing']]);
+  assert.deepEqual(factsOf('equipement', { q: 10, u: 'gp', dmg: '1d8 Slashing' }), [['damage', '1d8 Slashing'], ['cost', '10 gp']]);
   assert.deepEqual(factsOf('etat', { d: 'x' }), []);
 });
 

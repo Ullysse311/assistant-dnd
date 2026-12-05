@@ -11,8 +11,14 @@ import * as W from './_wiki.js';
 import { toCp, magicItems } from './_wikilib.js';
 import { lootLeft, lootTakers } from './_g1-logic.js';
 import { hasOwnCharacter } from './_objet.js';
-import { srdRef } from './_peek.js';
+import { srdRef, ruleOf } from './_peek.js';
 import { shopsTab, shopActions } from './_marchand.js';
+
+/** Nom d'un objet du butin relié à sa règle (référence enregistrée, sinon objet magique ou équipement du même nom). */
+function lootRef(ctx, it) {
+  const r = it.srd?.kind && it.srd?.id ? it.srd : ruleOf(ctx, [it.nameEn, it.name], ['objet', 'equipement']);
+  return r ? srdRef(ctx, r.kind, r.id, ctx.esc(it.name)) : ctx.esc(it.name);
+}
 
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
@@ -190,7 +196,7 @@ function lootCard(ctx, l, hl) {
     const btn = canTake ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
     return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}</span>${btn}`;
   };
-  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${it.srd?.kind ? srdRef(ctx, it.srd.kind, it.srd.id, esc(it.name)) : esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
+  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${lootRef(ctx, it)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
       <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);
   const shares = (d.participants || []).map((u) => `<span class="pill${u === me ? ' brand' : ''}">${esc(W.memberName(ctx, u))} · ${esc(W.coins(ctx, sp.shareCp))}</span>`).join('');
@@ -291,7 +297,7 @@ function magicTab(ctx) {
   const list = magicItems(q.data?.items || []);
   if (!list.length) return W.emptyHtml(ctx, t('wiki.magic.empty'));
   return `<section class="card" aria-labelledby="wk-mg-h" data-key="magic"><div class="card-h"><h2 id="wk-mg-h">${icon('spark')}${th('wiki.magic.title')}</h2></div>
-    <ul class="list wk-magic">${list.map((m, i) => `<li data-key="m-${i}"><span class="grow"><b>${m.qty > 1 ? `${esc(m.qty)} × ` : ''}${m.srd ? srdRef(ctx, m.srd.kind, m.srd.id, esc(m.name)) : esc(m.name)}</b><br><span class="small">${m.carrier ? th('wiki.loot.carriedBy', { name: W.whoName(ctx, m.carrier) }) : th('wiki.magic.noCarrier')}${m.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, m.attuned) })}` : ''}</span></span>
+    <ul class="list wk-magic">${list.map((m, i) => `<li data-key="m-${i}"><span class="grow"><b>${m.qty > 1 ? `${esc(m.qty)} × ` : ''}${lootRef(ctx, m)}</b><br><span class="small">${m.carrier ? th('wiki.loot.carriedBy', { name: W.whoName(ctx, m.carrier) }) : th('wiki.magic.noCarrier')}${m.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, m.attuned) })}` : ''}</span></span>
       <a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'butin', { loot: m.lootId }))}">${esc(m.lootTitle)}</a></li>`).join('')}</ul></section>`;
 }
 

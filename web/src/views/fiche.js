@@ -23,6 +23,7 @@ import { knownTerm } from '../../../shared/i18n-terms.js';
 import { printHref } from './_imprimer-logic.js';
 import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
 import { CLASS_STATS } from '../../../shared/i18n-terms.js';
+import { srdRef, peekCond, peekName, peekKnown, peekLocal, knownRef, ruleOf } from './_peek.js';
 import { setHudHooks } from '../core/hud.js';
 import { xpCardHtml } from './_perso-niveau.js'; // G2 : XP (total, barre, montée disponible, journal)
 import { hooks as shellHooks } from '../core/shell.js';
@@ -104,8 +105,8 @@ function deathSaves(ctx, c, d) {
 
 function conditionsRow(ctx, c, d) {
   const own = c.access === 'owner';
-  const list = d.conditions.map((x) => `<button type="button" class="chip on esp-sm esp-cond" data-a="f-cond-off" data-id="${ctx.esc(x.id)}"${own ? '' : ' disabled'} title="${ctx.th('espace.cond.remove', { name: ctx.termText(x.en, x.fr) })}">${ctx.esc(ctx.termText(x.en, x.fr))}${own ? ctx.icon('x') : ''}</button>`).join('');
-  const exh = d.exhaustion ? `<span class="pill warn">${ctx.esc(ctx.termText('Exhaustion', 'Épuisement'))} ${d.exhaustion}</span>` : '';
+  const list = d.conditions.map((x) => `<button type="button" class="chip on esp-sm esp-cond" data-a="f-cond-off" data-id="${ctx.esc(x.id)}"${peekCond(ctx, x)}${own ? '' : ' disabled'} title="${ctx.th('espace.cond.remove', { name: ctx.termText(x.en, x.fr) })}">${ctx.esc(ctx.termText(x.en, x.fr))}${own ? ctx.icon('x') : ''}</button>`).join('');
+  const exh = d.exhaustion ? `<span class="pill warn"${peekCond(ctx, 'exhaustion')}>${ctx.esc(ctx.termText('Exhaustion', 'Épuisement'))} ${d.exhaustion}</span>` : '';
   return `<div class="chips esp-condrow" data-key="conds">${list}${exh}${own ? `<button type="button" class="chip esp-dashed esp-cond-add" data-a="f-conds">${ctx.icon('plus')}<span>${ctx.th('espace.cond.add')}</span></button>` : ''}${!list && !exh ? `<span class="muted small">${ctx.th('w.perso.noCondition')}</span>` : ''}</div>`;
 }
 
@@ -114,7 +115,7 @@ function toggles(ctx, c, d) {
   const conc = d.concentration;
   return `<div class="row esp-toggles" data-key="toggles">
     <button type="button" class="chip${c.sheet.inspiration ? ' on' : ''}" aria-pressed="${!!c.sheet.inspiration}" data-a="f-insp">${icon('star')}<span>${ctx.term('Heroic Inspiration', 'Inspiration héroïque')}</span></button>
-    ${conc ? `<button type="button" class="chip on esp-conc" aria-pressed="true" data-a="f-conc-off" title="${th('espace.conc.end')}">${icon('focus')}<span>${ctx.esc(ctx.termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${ctx.esc(conc.spell)}</span>${icon('x')}</button>`
+    ${conc ? `<button type="button" class="chip on esp-conc" aria-pressed="true" data-a="f-conc-off" title="${th('espace.conc.end')}"${peekName(ctx, [conc.spell], ['sort'])}>${icon('focus')}<span>${ctx.esc(ctx.termText('Concentration', 'Concentration'))}${ctx.lang === 'en' ? ': ' : ' : '}${ctx.esc(conc.spell)}</span>${icon('x')}</button>`
     : `<button type="button" class="chip" aria-pressed="false" data-a="f-conc">${icon('focus')}<span>${ctx.term('Concentration', 'Concentration')}</span></button>`}</div>`;
 }
 
@@ -172,6 +173,12 @@ function skillsCard(ctx, c, d) {
     ${list}${more}</section>`;
 }
 
+/** Nom d'une attaque relié à sa règle (arme du SRD ou objet magique ; frappe à mains nues : glossaire) : aperçu. */
+function atkRef(ctx, w, html) {
+  const r = ruleOf(ctx, [w.nameEn, w.name, w.unarmed ? 'Unarmed Strike' : ''], w.unarmed ? ['glossaire', 'action'] : ['equipement', 'objet']);
+  return r ? srdRef(ctx, r.kind, r.id, html) : html;
+}
+
 function attacksCard(ctx, c, d) {
   const own = c.access === 'owner';
   const sa = sneakDice(d);
@@ -179,7 +186,7 @@ function attacksCard(ctx, c, d) {
   const name = (w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn);
   // J-07 : la botte d'arme (Weapon Mastery) seulement si le personnage peut s'en servir (moteur : masteryActive false =
   // classe sans Weapon Mastery, ou type d'arme non choisi) ; null = aptitude présente sans choix enregistré
-  const rows = d.attacks.map((w, i) => `<li data-key="atk-${i}" class="esp-atk"><span class="esp-atk-n"><b>${ctx.esc(name(w))}</b>${w.source === 'item' ? ` <span class="pill line g1-src">${ctx.th('g1.atk.fromBag')}</span>` : ''}<small class="muted">${ctx.esc([knownList(ctx, w.dmgType || w.type), rangeText(ctx, w.range), w.masteryActive === false ? '' : known(ctx, w.mastery), w.unarmed && d.grapple ? grappleText(ctx, d.grapple) : ''].filter(Boolean).join(' · '))}</small></span>
+  const rows = d.attacks.map((w, i) => `<li data-key="atk-${i}" class="esp-atk"><span class="esp-atk-n"><b>${atkRef(ctx, w, ctx.esc(name(w)))}</b>${w.source === 'item' ? ` <span class="pill line g1-src">${ctx.th('g1.atk.fromBag')}</span>` : ''}<small class="muted">${ctx.esc([knownList(ctx, w.dmgType || w.type), rangeText(ctx, w.range), w.masteryActive === false ? '' : known(ctx, w.mastery), w.unarmed && d.grapple ? grappleText(ctx, d.grapple) : ''].filter(Boolean).join(' · '))}</small></span>
       <span class="row nowrap"><button type="button" class="btn sm" data-a="f-atk" data-i="${i}" aria-label="${ctx.th('espace.atk.rollHit', { name: name(w), bonus: sign(w.hit - d.d20malus) })}">${ctx.icon('target')}<span>${sign(w.hit - d.d20malus)}</span></button>
       <button type="button" class="btn sm primary" data-a="f-dmg" data-i="${i}" aria-label="${ctx.th('espace.atk.rollDmg', { name: name(w), dmg: w.dmg })}">${ctx.icon('sword')}<span>${ctx.esc(w.dmg)}</span></button>${w.dmgVersatile && w.dmgVersatile !== w.dmg ? `<button type="button" class="btn sm ghost g1-vers" data-a="f-dmg" data-i="${i}" data-v="1" aria-label="${ctx.th('g1.atk.versatileLong', { name: name(w), dmg: w.dmgVersatile })}" title="${ctx.th('g1.atk.versatile')}">${ctx.icon('sword')}<span>${ctx.esc(w.dmgVersatile)}</span></button>` : ''}</span></li>`).join('');
   return `<section class="card esp-card" data-key="atks" aria-labelledby="atk-h"><div class="card-h"><h2 id="atk-h">${ctx.icon('sword')}${ctx.th('espace.atk.title')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="weapons" aria-label="${ctx.th('espace.atk.edit')}">${ctx.icon('edit')}</button>` : ''}</div>
@@ -226,14 +233,15 @@ function featuresCard(ctx, c, d) {
       const feats = (cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement')
         .map((f, i) => [f, i]).sort((a, b) => (a[0].lv - b[0].lv) || (a[1] - b[1])).map(([f]) => f);
       out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(e.en, e.fr))} ${e.level}${e.subclass ? ` · ${ctx.esc(subEn ? ctx.termText(subEn, e.subclassFr) : prettySlug(e.subclass))}` : ''}</h3>`);
-      out.push(feats.map((f) => `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
+      out.push(feats.map((f) => `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary${peekKnown(ctx, 'aptitude', f.id)}>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
     }
     const sp = (q.data.species || []).find((x) => x.id === d.species?.id);
     if (sp) {
       out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(d.species.en, d.species.fr))}</h3>`);
       // J-24 : « Darkvision (Vision dans le noir) · 36 m » (distance à part, dans l'unité du compte), pas de parenthèses imbriquées
       const trName = (f) => { const x = splitDistName(f.n, f.fr); return `${ctx.term(x.en, x.fr)}${x.ft ? ` <small class="muted">· ${ctx.esc(ctx.dist(x.ft))}</small>` : ''}`; };
-      out.push((sp.tr || []).map((f, i) => `<details class="esp-feat" data-key="sp-${i}"><summary>${trName(f)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
+      const spRef = knownRef(ctx, 'espece', sp.id, [sp.n]);
+      out.push((sp.tr || []).map((f, i) => `<details class="esp-feat" data-key="sp-${i}"><summary${peekLocal({ kind: `${ctx.t('peek.trait')} · ${ctx.termText(sp.n, d.species.fr)}`, name: ctx.termText(f.n, f.fr), text: f.d || '', textEn: true, ref: spRef ? `${spRef.kind}:${spRef.id}` : '' })}>${trName(f)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
     }
     body = out.join('') || `<p class="muted small">${ctx.th('espace.feat.none')}</p>`;
   }
@@ -254,12 +262,20 @@ function detailsCard(ctx, c, d) {
   const s = c.sheet;
   // dons : nom anglais du SRD et VF 2024 (données de classes, déjà en cache pour la carte des aptitudes)
   const srd = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 }).data;
-  const featName = (id) => { const f = (srd?.feats || []).find((x) => x.id === id || x.n?.toLowerCase() === String(id).toLowerCase()); return f ? ctx.termText(f.n, f.fr) : prettySlug(id); };
+  // dons et historique reliés à leur règle (aperçu au survol, au focus ou à l'appui long)
+  const featName = (id) => {
+    const f = (srd?.feats || []).find((x) => x.id === id || x.n?.toLowerCase() === String(id).toLowerCase());
+    const label = ctx.esc(f ? ctx.termText(f.n, f.fr) : prettySlug(id));
+    const r = knownRef(ctx, 'don', f?.id || id, [f?.n || String(id)]);
+    return r ? srdRef(ctx, r.kind, r.id, label) : label;
+  };
   const line = (label, v) => (v ? `<div><dt>${label}</dt><dd>${ctx.esc(v)}</dd></div>` : '');
+  const lineH = (label, html) => (html ? `<div><dt>${label}</dt><dd>${html}</dd></div>` : '');
+  const bg = s.background ? ruleOf(ctx, [s.background, knownTerm(s.background)?.en || ''], ['historique']) : null;
   const tools = (d.tools || []).map((x) => `${ctx.lang === 'en' ? x.en : x.fr} ${sign(x.bonus)}`).join(', ');
   return `<section class="card esp-card" data-key="details" aria-labelledby="dt-h"><div class="card-h"><h2 id="dt-h">${ctx.icon('scroll')}${ctx.th('espace.details')}</h2>
     ${own ? `<span class="row nowrap"><button type="button" class="iconbtn sm" data-a="f-edit" data-s="identity" aria-label="${ctx.th('espace.edit.identity')}">${ctx.icon('edit')}</button><button type="button" class="iconbtn sm" data-a="f-edit" data-s="profs" aria-label="${ctx.th('espace.edit.profs')}">${ctx.icon('globe')}</button><button type="button" class="iconbtn sm" data-a="f-edit" data-s="notes" aria-label="${ctx.th('espace.edit.notes')}">${ctx.icon('note')}</button></span>` : ''}</div>
-    <dl class="esp-dl">${line(ctx.th('espace.background'), known(ctx, s.background))}${line(ctx.th('espace.alignment'), known(ctx, s.alignment))}${line(ctx.th('espace.languages'), (s.languages || []).map((x) => known(ctx, x)).join(', '))}${line(ctx.th('espace.tools'), tools)}${line(ctx.th('espace.feats'), (s.feats || []).map(featName).join(', '))}${line(ctx.th('espace.player'), s.player)}</dl>
+    <dl class="esp-dl">${lineH(ctx.th('espace.background'), s.background ? (bg ? srdRef(ctx, bg.kind, bg.id, ctx.esc(known(ctx, s.background))) : ctx.esc(known(ctx, s.background))) : '')}${line(ctx.th('espace.alignment'), known(ctx, s.alignment))}${line(ctx.th('espace.languages'), (s.languages || []).map((x) => known(ctx, x)).join(', '))}${line(ctx.th('espace.tools'), tools)}${lineH(ctx.th('espace.feats'), (s.feats || []).map(featName).join(', '))}${line(ctx.th('espace.player'), s.player)}</dl>
     ${s.notes ? `<div class="prose esp-sheetnotes">${ctx.md(s.notes)}</div>` : ''}</section>`;
 }
 
@@ -317,7 +333,8 @@ function featuresActCard(ctx, c, d) {
     const disabled = !own || !f.available || (f.trigger === 'zero-hp' && !down);
     const noFocus = ['patient-defense', 'step-of-the-wind'].includes(f.id) && own
       ? `<button type="button" class="btn sm ghost" data-a="g1-feat" data-char="${ctx.esc(c.id)}" data-id="${ctx.esc(f.id)}" data-nofocus="1" aria-label="${ctx.th('g1.feat.noFocusLong', { name })}">${ctx.th('g1.feat.noFocus')}</button>` : '';
-    return `<li data-key="fa-${ctx.esc(f.id)}" class="g1-feat"><span class="grow"><b>${ctx.term(f.en, f.fr)}</b> <span class="g1-feat-m">${act}${trig}${cost}</span></span>
+    const fr = ruleOf(ctx, [f.en], ['aptitude', 'don', 'action', 'glossaire']);
+    return `<li data-key="fa-${ctx.esc(f.id)}" class="g1-feat"><span class="grow"><b>${fr ? srdRef(ctx, fr.kind, fr.id, ctx.term(f.en, f.fr)) : ctx.term(f.en, f.fr)}</b> <span class="g1-feat-m">${act}${trig}${cost}</span></span>
       <span class="row nowrap">${uses}${noFocus}<button type="button" class="btn sm${disabled ? '' : ' primary'}" data-a="g1-feat" data-char="${ctx.esc(c.id)}" data-id="${ctx.esc(f.id)}"${disabled ? ' disabled' : ''} aria-label="${ctx.th('g1.feat.useLong', { name })}">${ctx.icon('bolt')}<span>${ctx.th('g1.feat.use')}</span></button></span></li>`;
   }).join('');
   return `<section class="card esp-card g1-feats" data-key="g1-feats" aria-labelledby="fa-h"><div class="card-h"><h2 id="fa-h">${ctx.icon('bolt')}${ctx.th('g1.feat.title')}</h2></div>

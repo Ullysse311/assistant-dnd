@@ -1,4 +1,5 @@
-/* Info-bulles de règles (views/_peek.js) : liens vers une règle, aperçu au survol (PC), fiche à l'appui. */
+/* Info-bulles et aperçus de règles (views/_peek.js) : liens vers une règle, aperçu au survol, au focus ou à l'appui long,
+   épinglable ; fiche complète à l'appui d'un lien au téléphone. */
 .elink.srd, .srdref { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a.elink.srd { color: var(--brand); }
 a.elink.srd:hover, .srdref:hover { text-decoration-style: solid; }
@@ -7,6 +8,16 @@ button.srdref { display: inline; border: 0; background: none; padding: 0; margin
   padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-size: .92rem; line-height: 1.4; }
 .peek[hidden] { display: none; }
 .peek p { margin: 0 0 6px; }
+.peek[role="dialog"] { box-shadow: var(--shadow), 0 0 0 2px var(--brand); }
+.peek-h { display: flex; align-items: flex-start; gap: 6px; }
+.peek-h .peek-kind { flex: 1; min-width: 0; padding-top: 4px; }
+.peek-h .iconbtn { flex: none; margin: -6px -8px 0 0; }
+.peek-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.peek-brief { font-weight: 600; }
+.peek-fx { margin: 4px 0 8px; padding-left: 1.1em; line-height: 1.4; }
+.peek-fx li { margin: 0 0 4px; }
+.peek-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.peek-f .peek-hint { margin: 0; }
 .peek-kind { font-size: .78rem; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
 .peek-kind .pill { text-transform: none; letter-spacing: 0; }
 .peek-name { font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 1.08rem; }
@@ -15,5 +26,11 @@ button.srdref { display: inline; border: 0; background: none; padding: 0; margin
 .peek-kv dt { color: var(--muted); }
 .peek-kv dd { margin: 0; }
 .peek-text { line-height: 1.45; }
-.peek .peek-hint { margin: 8px 0 0; }
+.peek .peek-hint { margin: 0; }
+/* téléphone : appui long sans menu du navigateur ni sélection du texte ; boutons de l'aperçu à 44 px */
+@media (pointer: coarse) {
+  [data-peek], [data-peek-local], .srdref, .elink.srd { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .peek .iconbtn { min-width: 44px; min-height: 44px; }
+  .peek .peek-open { min-height: 44px; }
+}
 .peek .skel { display: block; margin: 6px 0; }

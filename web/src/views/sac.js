@@ -13,6 +13,8 @@ import { normTitle } from './_espace-logic.js';
 import { itemEditor, srdItems, srdMatch, equippable, weaponLine, armorLine } from './_g1-flows.js';
 import { carryInfo, fmtWeight, bestUnit, srdItemArgs, missingWeights, plainName, legacyArmorItem } from './_g1-logic.js';
 import { knownTerm } from '../../../shared/i18n-terms.js';
+import { peekName } from './_peek.js';
+import { bareName } from './_peek-logic.js';
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 /** J-37 : attaque calculée par la fiche pour un objet du sac (arme équipée, ou arme de l'ancienne fiche du même nom). */
@@ -21,6 +23,28 @@ const sgn = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const itemTerm = (ctx, it) => (it.nameEn && it.name && normTitle(it.nameEn) !== normTitle(it.name) ? ctx.term(it.nameEn, it.name) : ctx.esc(nameOf(ctx, it)));
 const coinLabel = (ctx, id) => COINS.find((x) => x.id === id)?.[ctx.lang === 'en' ? 'en' : 'fr'] || id;
 const valueText = (ctx, gp) => { const [n, u] = bestUnit(gp); return `${ctx.fmtNum(n)} ${coinLabel(ctx, u)}`; };
+
+/**
+ * Aperçu d'un objet du sac (survol, focus, appui long) : la règle du même nom (objet magique ou équipement de la version
+ * de la campagne, contenu maison compris), sinon l'objet tel que le joueur l'a décrit (objet personnalisé).
+ */
+export function itemPeek(ctx, it, { attuned = false } = {}) {
+  const lang = ctx.lang === 'en' ? 'en' : 'fr';
+  const kinds = it.cat === 'magic' || it.rarity || it.attunement ? ['objet', 'equipement'] : ['equipement', 'objet'];
+  return peekName(ctx, [it.nameEn, it.name].map(bareName), kinds, () => {
+    const cat = ITEM_CATEGORIES.find((x) => x.id === (it.cat || 'misc'));
+    const facts = [
+      it.rarity ? [ctx.termText('Rarity', 'Rareté'), ctx.t('g1.rarity.' + it.rarity)] : null,
+      it.weapon ? [ctx.termText('Damage', 'Dégâts'), weaponLine(it.weapon)] : null,
+      it.armor ? [ctx.termText('Armor Class', 'Classe d’armure'), armorLine(it.armor)] : null,
+      it.weight !== undefined ? [ctx.termText('Weight', 'Poids'), fmtWeight(it.weight, lang)] : null,
+      it.value ? [ctx.termText('Cost', 'Prix'), valueText(ctx, it.value)] : null,
+    ].filter(Boolean);
+    const tags = [attuned ? ctx.termText('Attuned', 'Harmonisé') : it.attunement ? ctx.termText('Requires Attunement', 'Harmonisation requise') : '', it.equipped ? ctx.t('g1.item.equippedPill') : '',
+      it.charges ? ctx.t('g1.item.chargesShort', { n: it.charges.value, max: it.charges.max }) : ''].filter(Boolean);
+    return { kind: `${ctx.t('peek.custom')}${cat ? ` · ${cat[lang]}` : ''}`, name: nameOf(ctx, it), facts, tags, text: it.desc || it.note || '' };
+  });
+}
 
 function purse(ctx, c) {
   const { th, esc, icon } = ctx;
@@ -124,7 +148,7 @@ function inventory(ctx, c, inv, d) {
     const legacy = own && legacyId === it.id;
     // l'harmonisation n'est proposée que si l'objet la demande (ou s'il l'est déjà, ou objet magique 1.x sans détails)
     const canAttune = own && (it.attunement || attuned.has(it.id) || (it.cat === 'magic' && !it.rarity && !it.attunement && !it.desc));
-    return `<li class="esp-item" data-key="it-${esc(it.id)}"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}">${itemTerm(ctx, it)}</button> ${pills}
+    return `<li class="esp-item" data-key="it-${esc(it.id)}"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}"${itemPeek(ctx, it, { attuned: attuned.has(it.id) })}>${itemTerm(ctx, it)}</button> ${pills}
       ${facts.length || charges || nb ? `<br><span class="s g1-facts-line">${facts.map((x) => `<span>${x.startsWith('<') ? x : esc(x)}</span>`).join('')}${nb ? `<span>${th('g1.item.effectsN', { n: nb })}</span>` : ''}</span>${charges}` : ''}
       ${it.note ? `<br><span class="s q1-note">${th('q1.item.note', { note: it.note })}</span>` : ''}
       ${it.desc ? `<details class="g1-desc-d"><summary>${th('g1.item.desc')}</summary><div class="prose g1-desc">${ctx.md(it.desc)}</div></details>` : ''}</div>

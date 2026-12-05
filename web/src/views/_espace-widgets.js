@@ -4,6 +4,7 @@ import { derive, CONDITIONS } from '../../../shared/rules/index.js';
 import { act, rollDice, rollHtml, wcfg, setWcfg } from './_espace.js';
 import { pips } from './_espace-logic.js';
 import { hpFlow, conditionsFlow, shortRestFlow, longRestFlow, moneyFlow } from './_espace-flows.js';
+import { peekCond, peekName } from './_peek.js';
 
 /** Personnage actif avec fiche, sinon null. */
 export const wChar = (ctx) => (ctx.character?.sheet && ctx.character.access === 'owner' ? ctx.character : null);
@@ -34,11 +35,11 @@ export function resPips(ctx, d, { max = 99 } = {}) {
 export function condChips(ctx, c, { all = true } = {}) {
   const on = new Set((c.sheet.conditions || []).map((x) => x.id));
   const list = all ? CONDITIONS : CONDITIONS.filter((k) => on.has(k.id));
-  return `<div class="chips esp-wconds">${list.map((k) => `<button type="button" class="chip esp-sm${on.has(k.id) ? ' on' : ''}" aria-pressed="${on.has(k.id)}" data-a="ew-cond" data-id="${k.id}">${ctx.esc(ctx.termText(k.en, k.fr))}</button>`).join('')}${all ? '' : `<button type="button" class="chip esp-sm esp-dashed" data-a="ew-conds">${ctx.icon('plus')}<span>${ctx.th('espace.cond.add')}</span></button>`}</div>`;
+  return `<div class="chips esp-wconds">${list.map((k) => `<button type="button" class="chip esp-sm${on.has(k.id) ? ' on' : ''}" aria-pressed="${on.has(k.id)}" data-a="ew-cond" data-id="${k.id}"${peekCond(ctx, k.id)}>${ctx.esc(ctx.termText(k.en, k.fr))}</button>`).join('')}${all ? '' : `<button type="button" class="chip esp-sm esp-dashed" data-a="ew-conds">${ctx.icon('plus')}<span>${ctx.th('espace.cond.add')}</span></button>`}</div>`;
 }
 export function concChip(ctx, d) {
   return d.concentration
-    ? `<button type="button" class="chip on esp-sm esp-conc" aria-pressed="true" data-a="ew-conc-off">${ctx.icon('focus')}<span>${ctx.esc(d.concentration.spell)}</span>${ctx.icon('x')}</button>`
+    ? `<button type="button" class="chip on esp-sm esp-conc" aria-pressed="true" data-a="ew-conc-off"${peekName(ctx, [d.concentration.spell], ['sort'])}>${ctx.icon('focus')}<span>${ctx.esc(d.concentration.spell)}</span>${ctx.icon('x')}</button>`
     : `<button type="button" class="chip esp-sm" aria-pressed="false" data-a="ew-conc">${ctx.icon('focus')}<span>${ctx.term('Concentration', 'Concentration')}</span></button>`;
 }
 

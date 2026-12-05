@@ -24,6 +24,7 @@ import {
   skillTerm, spellVm, fold,
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
+import { peekKnown } from './_peek.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 import { isRefHidden } from '../core/ruleset.js';
 
@@ -77,7 +78,7 @@ export async function guidedCreation(ctx, o = {}) {
   const warnsFor = (step) => validate().warnings.filter((e) => stepOfError(e) === step);
   const msg = (e) => (ctx.lang === 'en' ? e.en : e.fr);
   const tip = (key, vars) => `<p class="g2-tip">${icon('spark')}<span><b>${th('g2.tip')}</b> ${th(key, vars)}</span></p>`;
-  const optRadio = (name, sc, value, cur, title, sub = '', extra = '') => `<label class="esp-visopt g2-opt" data-key="${esc(name)}-${esc(value)}"><input type="radio" name="${esc(name)}" value="${esc(value)}" data-sc="${esc(sc)}"${cur === value ? ' checked' : ''}${extra}><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+  const optRadio = (name, sc, value, cur, title, sub = '', extra = '', peek = '') => `<label class="esp-visopt g2-opt" data-key="${esc(name)}-${esc(value)}"${peek}><input type="radio" name="${esc(name)}" value="${esc(value)}" data-sc="${esc(sc)}"${cur === value ? ' checked' : ''}${extra}><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
 
   // ------------------------------------------------------------ étape : espèce
   const speciesStep = () => {
@@ -85,7 +86,7 @@ export async function guidedCreation(ctx, o = {}) {
     const cards = list.map((s) => {
       const o2 = SPECIES_ORIGINS[s.id] || {};
       const facts = [t('g2.cr.speed', { n: ctx.lang === 'en' ? `${s.speed} ft` : `${String(s.speed * 0.3).replace('.', ',')} m` }), o2.darkvision ? t('g2.cr.darkvision', { n: ctx.lang === 'en' ? `${o2.darkvision} ft` : `${String(o2.darkvision * 0.3).replace('.', ',')} m` }) : '', (o2.sizes || []).map((x) => t('g2.cr.size.' + x)).join(' / ')].filter(Boolean).join(' · ');
-      return optRadio('species', 'species', s.id, st.species, term(s.en, s.fr), `${esc(facts)}<br>${(o2.traits || []).map(([en, fr]) => esc(termText(en, fr))).join(', ')}`);
+      return optRadio('species', 'species', s.id, st.species, term(s.en, s.fr), `${esc(facts)}<br>${(o2.traits || []).map(([en, fr]) => esc(termText(en, fr))).join(', ')}`, '', peekKnown(ctx, 'espece', s.id, [s.en]));
     }).join('');
     let more = '';
     const sp = speciesOrigin(st.species);
@@ -259,7 +260,7 @@ export async function guidedCreation(ctx, o = {}) {
   const spellPicks = (name, list, chosen, n, rec = []) => {
     const q = fold(st.q);
     const shown = list.filter((r) => (offered('sort', r.id) || chosen.includes(r.id)) && (!q || fold(r.n).includes(q) || fold(r.fr).includes(q) || chosen.includes(r.id)));
-    return `<div class="g2-splpicks" role="group">${shown.map((r) => { const on = chosen.includes(r.id); const v = spellVm(r); const k = `${name}-${r.id}`; return `<div class="g2-splpick" data-key="${esc(k)}">${pick(name, r.id, `${term(v.en, v.fr)}`, on, { disabled: !on && chosen.length >= n, sc: name, badge: rec.includes(r.id) ? ` <span class="pill brand">${th('g2.recommended')}</span>` : '' })}<button type="button" class="iconbtn" data-sa="spinfo" data-id="${esc(k)}" aria-expanded="${st.open === k}" aria-label="${th('g2.cr.spellInfo', { name: termText(v.en, v.fr) })}">${icon(st.open === k ? 'chevu' : 'chevd')}</button>${st.open === k ? `<div class="g2-spmini">${spellTags(v)}<p class="small" lang="en">${esc(String(r.d || '').slice(0, 600))}${String(r.d || '').length > 600 ? '…' : ''}</p></div>` : ''}</div>`; }).join('')}</div>`;
+    return `<div class="g2-splpicks" role="group">${shown.map((r) => { const on = chosen.includes(r.id); const v = spellVm(r); const k = `${name}-${r.id}`; return `<div class="g2-splpick" data-key="${esc(k)}">${pick(name, r.id, `${term(v.en, v.fr)}`, on, { disabled: !on && chosen.length >= n, sc: name, badge: rec.includes(r.id) ? ` <span class="pill brand">${th('g2.recommended')}</span>` : '', peek: peekKnown(ctx, 'sort', r.id, [r.n]) })}<button type="button" class="iconbtn" data-sa="spinfo" data-id="${esc(k)}" aria-expanded="${st.open === k}" aria-label="${th('g2.cr.spellInfo', { name: termText(v.en, v.fr) })}">${icon(st.open === k ? 'chevu' : 'chevd')}</button>${st.open === k ? `<div class="g2-spmini">${spellTags(v)}<p class="small" lang="en">${esc(String(r.d || '').slice(0, 600))}${String(r.d || '').length > 600 ? '…' : ''}</p></div>` : ''}</div>`; }).join('')}</div>`;
   };
   const spellsStep = () => {
     const c = getClass(st.classId);

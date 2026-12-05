@@ -23,6 +23,7 @@ import { srdApi } from '../core/ruleset.js';
 import { outilsBody, outilsActions, outilsForms } from './_mj-outils.js';
 import { tempsCard, tempsActions } from './_temps.js';
 import { firstStepsMini } from './_aide.js';
+import { srdRef } from './_peek.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -147,7 +148,7 @@ function encountersPanel(ctx) {
   else if (q.error) body = errBox(ctx, q.error);
   else {
     const list = (q.data?.items || []).filter((e) => e.data?.status !== 'used');
-    body = list.length ? `<ul class="list">${list.slice(0, 6).map((e) => `<li data-key="e-${esc(e.id)}"><span class="grow"><span class="t">${esc(e.title)}</span><br><span class="s">${esc((e.data?.monsters || []).map((m) => `${m.count}× ${m.name}`).join(', '))}${mq.data ? ` · ${ctx.fmtNum(totalXp(e.data?.monsters, byId))} XP` : ''}</span></span><button type="button" class="btn sm primary" data-a="mj-launch" data-id="${esc(e.id)}">${ctx.icon('mjSwords')}<span>${th('mj.enc.launch')}</span></button></li>`).join('')}</ul>`
+    body = list.length ? `<ul class="list">${list.slice(0, 6).map((e) => `<li data-key="e-${esc(e.id)}"><span class="grow"><span class="t">${esc(e.title)}</span><br><span class="s">${(e.data?.monsters || []).map((m) => { const r = m.srd ? byId.get(m.srd) : null; return `${esc(m.count)}× ${r ? srdRef(ctx, 'monstre', r.id, esc(m.name), { link: false }) : esc(m.name)}`; }).join(', ')}${mq.data ? ` · ${ctx.fmtNum(totalXp(e.data?.monsters, byId))} XP` : ''}</span></span><button type="button" class="btn sm primary" data-a="mj-launch" data-id="${esc(e.id)}">${ctx.icon('mjSwords')}<span>${th('mj.enc.launch')}</span></button></li>`).join('')}</ul>`
       : `<p class="muted">${th('mj.screen.noEncounters')}</p>`;
   }
   return panel(ctx, 'enc', 'mjSwords', 'mj.screen.encounters', body, hlink(ctx, 'rencontres'));

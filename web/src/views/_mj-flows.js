@@ -9,6 +9,7 @@ import { indexMonsters, combatants } from './_mj-enc.js';
 // combat partagé : fourni par l'équipe « soirée » (crée le combat ou complète celui que je mène)
 import { startEncounter } from './_soiree.js';
 import { srdApi } from '../core/ruleset.js';
+import { peekAttr } from './_peek.js';
 
 // ------------------------------------------------------------ documents révélés
 /** Révèle un document préparé : le fichier passe au groupe, puis l'entrée (le serveur prévient tout le monde). */
@@ -180,7 +181,7 @@ const fmtMod = (s) => { const m = Math.floor(((Number(s) || 10) - 10) / 2); retu
 export const crText = (cr) => (cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr ?? '?'));
 /** Résultats de recherche SRD (liste de boutons). */
 export function srdResults(ctx, items) {
-  return `<ul class="list mj-srd-list">${items.map((r) => `<li data-key="srd-${esc(r.kind)}-${esc(r.id)}"><button type="button" class="mj-linkbtn" data-a="mj-srd-open" data-kind="${esc(r.kind)}" data-id="${esc(r.id)}"><span class="t">${ctx.term(r.en, r.fr)}</span><span class="s">${esc(srdKindLabel(ctx, r.kind))}</span></button></li>`).join('')}</ul>`;
+  return `<ul class="list mj-srd-list">${items.map((r) => `<li data-key="srd-${esc(r.kind)}-${esc(r.id)}"><button type="button" class="mj-linkbtn" data-a="mj-srd-open" data-kind="${esc(r.kind)}" data-id="${esc(r.id)}"${peekAttr(r.kind, r.id)}><span class="t">${ctx.term(r.en, r.fr)}</span><span class="s">${esc(srdKindLabel(ctx, r.kind))}</span></button></li>`).join('')}</ul>`;
 }
 export const langNow = () => getLang();
 export const cloneData = clone;

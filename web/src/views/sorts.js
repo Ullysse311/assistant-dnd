@@ -17,6 +17,7 @@ import { pips } from './_espace-logic.js';
 import { hiddenRefs } from '../core/ruleset.js';
 import { withoutHidden } from './_masquer-logic.js';
 import { printBtn } from './_imprimer-logic.js';
+import { peekKnown } from './_peek.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const LIMIT = 40;
@@ -105,7 +106,7 @@ function spellRow(ctx, v, { classId = '', own = false, mode = 'ready', full = nu
   const badges = [fs ? `<span class="pill line">${esc(ctx.termText(fs.en, fs.fr))}</span>` : '', v.ghost || v.entry?.always ? `<span class="pill ok">${th('g2.sp.always')}</span>` : '', v.entry?.book && mode === 'all' && !v.entry?.prepared ? `<span class="pill line">${th('g2.sp.inBook')}</span>` : '',
     v.entry?.source && !['class'].includes(v.entry.source) ? `<span class="pill line">${th('g2.sp.src.' + v.entry.source)}</span>` : '', v.rec ? `<span class="pill brand">${th('g2.recommended')}</span>` : ''].join('');
   return `<li class="g2-sp${open ? ' open' : ''}" data-key="sp-${esc(key)}">
-    <div class="g2-sp-main"><button type="button" class="g2-sp-name" data-a="g2-open" data-key-id="${esc(key)}" aria-expanded="${open}" aria-controls="g2-spd-${esc(key)}"><span class="g2-sp-t">${spellName(v)}</span>${spellTags(v, { level })}${badges ? `<span class="g2-tags">${badges}</span>` : ''}<small class="muted g2-sp-brief">${esc(spellBrief(v))}</small></button>
+    <div class="g2-sp-main"><button type="button" class="g2-sp-name" data-a="g2-open" data-key-id="${esc(key)}" aria-expanded="${open}" aria-controls="g2-spd-${esc(key)}"${open ? '' : peekKnown(ctx, 'sort', v.id, [v.en])}><span class="g2-sp-t">${spellName(v)}</span>${spellTags(v, { level })}${badges ? `<span class="g2-tags">${badges}</span>` : ''}<small class="muted g2-sp-brief">${esc(spellBrief(v))}</small></button>
     <span class="g2-sp-acts">${acts.join('')}</span></div>
     ${open ? `<div class="g2-sp-card" id="g2-spd-${esc(key)}">${spellCardHtml(v)}</div>` : ''}</li>`;
 }

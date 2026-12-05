@@ -17,7 +17,7 @@ import { mdEntry, rememberTitles } from './_shared.js';
 import { normTitle } from './_espace-logic.js';
 import { srdApi } from '../core/ruleset.js';
 import { listEntryHtml } from './_listes.js';
-import { srdRef } from './_peek.js';
+import { srdRef, peekAttr } from './_peek.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -80,7 +80,7 @@ function cardHtml(ctx, e, { q, showType }) {
   if (showType) meta.push(W.typePill(ctx, e.type));
   if (e.visibility && e.visibility !== 'group') meta.push(W.visChip(ctx, { ...e, mine: false }));
   if (e.type === 'creature' && d.status) { const st = W.creatureStatus(d.status); meta.push(`<span class="pill wk-cst-${esc(st || 'other')}">${st ? ctx.th('wiki.creature.st.' + st) : esc(d.status)}${d.count > 1 ? ` ×${esc(d.count)}` : ''}</span>`); }
-  if (e.type === 'creature' && srdMonsterId(d)) meta.push(`<span class="pill line">${ctx.icon('book')}<span>${ctx.th('reg.srd.linkedShort')}</span></span>`);
+  if (e.type === 'creature' && srdMonsterId(d)) meta.push(`<span class="pill line"${peekAttr('monstre', srdMonsterId(d))}>${ctx.icon('book')}<span>${ctx.th('reg.srd.linkedShort')}</span></span>`);
   if (e.type === 'npc' && isDead(d)) meta.push(`<span class="pill bad">${ctx.th('wiki.f.dead')}</span>`);
   else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line wk-att-${esc(npcAttitude(d.attitude) || 'other')}">${esc(attitudeLabel(ctx, d.attitude))}</span>`);
   if (e.type === 'place' && d.region) meta.push(`<span class="pill line">${esc(d.region)}</span>`);
@@ -334,7 +334,7 @@ function srdHtml(ctx, e, can) {
   if (!id) return `<section class="wk-srd" aria-labelledby="wk-srd-h" data-key="srd"><h2 class="wk-h3" id="wk-srd-h">${icon('book')} ${th('reg.srd.title')}</h2><p class="small muted">${th('reg.srd.none')}</p>${tools}</section>`;
   const idx = useIndex(ctx);
   const r = (idx.list || []).find((x) => x.kind === 'monstre' && x.id === id);
-  const name = r ? ctx.srdTerm({ n: r.en, fr: r.fr }) : esc(id);
+  const name = srdRef(ctx, 'monstre', id, r ? ctx.srdTerm({ n: r.en, fr: r.fr }) : esc(id));
   const see = rule.canSee(id);
   const open = ctx.ui.srdOpen === e.id;
   let stats = '';

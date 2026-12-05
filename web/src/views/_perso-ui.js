@@ -37,8 +37,8 @@ export function flowSheet({ title, wide = false, cls = '', render, handlers = {}
 }
 /** Groupe de boutons radio (segments du design v2). options : [[valeur, libellé]]. */
 export const seg = (name, options, value, label, { sm = false, full = false, sc = '', a = '' } = {}) => `<span class="seg${sm ? ' sm' : ''}${full ? ' full' : ''}" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, l]) => `<label><input type="radio" name="${esc(name)}" value="${esc(v)}"${String(v) === String(value) ? ' checked' : ''}${sc ? ` data-sc="${esc(sc)}"` : ''}${a ? ` data-a="${esc(a)}"` : ''}><span>${esc(l)}</span></label>`).join('')}</span>`;
-/** Case à cocher en puce (choix multiples : compétences, sorts, langues). */
-export const pick = (name, value, label, on, { disabled = false, sc = '', extra = '', badge = '' } = {}) => `<label class="g2-pick${on ? ' on' : ''}${disabled ? ' off' : ''}"><input type="checkbox" name="${esc(name)}" value="${esc(value)}"${on ? ' checked' : ''}${disabled && !on ? ' disabled' : ''}${sc ? ` data-sc="${esc(sc)}"` : ''}${extra}><span>${label}${badge}</span></label>`;
+/** Case à cocher en puce (choix multiples : compétences, sorts, langues) ; peek : attribut d'aperçu (_peek.js). */
+export const pick = (name, value, label, on, { disabled = false, sc = '', extra = '', badge = '', peek = '' } = {}) => `<label class="g2-pick${on ? ' on' : ''}${disabled ? ' off' : ''}"${peek}><input type="checkbox" name="${esc(name)}" value="${esc(value)}"${on ? ' checked' : ''}${disabled && !on ? ' disabled' : ''}${sc ? ` data-sc="${esc(sc)}"` : ''}${extra}><span>${label}${badge}</span></label>`;
 /** Points d'étapes (étape courante annoncée). */
 export const stepsHtml = (steps, cur, labels) => `<ol class="g2-steps" aria-label="${th('g2.steps')}">${steps.map((s, i) => `<li${s === cur ? ' aria-current="step" class="on"' : steps.indexOf(cur) > i ? ' class="done"' : ''}><span class="sr">${esc(labels[s] || s)}</span><span aria-hidden="true">${i + 1}</span></li>`).join('')}</ol>`;
 

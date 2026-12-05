@@ -10,7 +10,7 @@
      de règles (act(ctx, character, action, args, o) avec toast et annulation) et le choix des états ;
    - hudCharacter(ctx, pick) : personnage à montrer (pick(ctx) d'abord, sinon le personnage actif), s'il est à moi.
    Aucune règle ici : toutes les valeurs viennent de derive() (moteur partagé). */
-import { derive, concentrationLabel } from '../../../shared/rules/index.js';
+import { derive, concentrationLabel, CONDITIONS } from '../../../shared/rules/index.js';
 import { t, th, termText } from './i18n.js';
 import { icon, conditionIcon } from './icons.js';
 import { esc } from './util.js';
@@ -74,7 +74,9 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   const states = [];
   for (const x of d.conditions || []) {
     const word = termText(x.en, x.fr);
-    states.push(`<button type="button" class="hud-chip hud-cond" data-a="hud-conds" data-id="${esc(c.id)}" data-cond="${esc(x.id)}" aria-label="${esc(`${word} — ${t('fd.hud.condsEdit')}`)}"${own ? '' : ' disabled'}>${icon(conditionIcon(x.id))}<span>${esc(word)}</span></button>`);
+    // aperçu de l'état (views/_peek.js : survol, focus, appui long) : ces états ont le même identifiant dans les quatre versions de règles
+    const peek = CONDITIONS.some((k) => k.id === x.id) ? ` data-peek="etat:g-${esc(x.id)}-condition"` : '';
+    states.push(`<button type="button" class="hud-chip hud-cond" data-a="hud-conds" data-id="${esc(c.id)}" data-cond="${esc(x.id)}"${peek} aria-label="${esc(`${word} — ${t('fd.hud.condsEdit')}`)}"${own ? '' : ' disabled'}>${icon(conditionIcon(x.id))}<span>${esc(word)}</span></button>`);
   }
   if (d.exhaustion) states.push(`<button type="button" class="hud-chip hud-exh" data-a="hud-conds" data-id="${esc(c.id)}" aria-label="${esc(`${termText('Exhaustion', 'Épuisement')} ${d.exhaustion} — ${t('fd.hud.condsEdit')}`)}"${own ? '' : ' disabled'}>${icon('condExhaustion')}<span>${esc(termText('Exhaustion', 'Épuisement'))} <b class="num">${d.exhaustion}</b></span></button>`);
   if (d.concentration) {
