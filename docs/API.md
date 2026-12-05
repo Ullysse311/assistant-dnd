@@ -72,7 +72,7 @@ Temps réel : chaque nouvelle ligne du journal envoie aux administrateurs actifs
 
 ## Entrées (tout ce qui s'écrit : notes, wiki, quêtes, butin…)
 
-Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter`.
+Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table`.
 Visibilités : `private` (moi seul), `gm` (moi + MJ), `group` (tous), `custom` (moi + `acl: [userId]`).
 `collab` : page commune modifiable par tous les joueurs (par défaut à la publication pour `npc, place, faction, item, quest, creature, clue, rumor, theory, map, pin`).
 
@@ -117,6 +117,7 @@ Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des lie
 - `handout` : `assetId`, `revealAt` (date planifiée), contenu révélé en passant la visibilité à `group`.
 - `encounter` (MJ) : `monsters: [{ srd, name, count, hp, ac, init }]`, `notes`.
 - `achievement` : `icon`, `earnedAt`, `by: userId[]`. `counter` : `value`, `step`. `reminder` : `due`, `done`.
+- `table` (table aléatoire du MJ, privée par défaut) : `rows: [{ text, w }]` (`w` = poids, 1 par défaut ; le dé de la table est la somme des poids). Le texte d'une ligne peut contenir des dés (`2d6`) et des renvois `[[Titre d'une autre table]]`, résolus au tirage par le client.
 
 ## Personnages
 

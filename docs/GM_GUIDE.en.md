@@ -18,6 +18,8 @@ A sixth space, **GM**, appears for you: **GM screen**, **Prep**, **Encounters**,
 
 **Generators**: NPC names, taverns, rumors and trinkets (original tables, or **With Claude**), and **Treasure by CR**: pick the challenge rating (CR 0–4, 5–10, 11–16, 17+) and **Individual** (a purse) or **Hoard** (coins, gems, art objects and magic items), then **Roll treasure**. Magic items come from the campaign rules version and your published homebrew content; each one opens its compendium entry. **Add to loot** creates a loot visible to you only: share it from **Loot** when the party finds it.
 
+**My tables** (Generators): your own random tables, visible to you only. **New table**, then one line per result: "1-3 | A patrol of 2d4 guards" sets a range (without numbers, every line has the same chance), dice written in a result are rolled when you roll, and "[[Weather]]" also rolls on your "Weather" table. **Roll** shows the roll and the result; during a game night, **Post to the shared log** shows it to the table, and **Keep as a private page** saves it to your pages. **Export** and **Import** move your tables from one campaign to another (JSON file).
+
 **Settings → Campaign** (visible to the GM only):
 
 - **Game settings**: **Character advancement** (**Experience Points** or **Milestones**) and **Monster stats for players** (**Never shown**, **Once revealed** — the default —, **Always shown**). "Revealed" means: the monster is linked to a creature page you shared with the group, or marked "Show the stats to the players". The same rule applies in Rules, search, the bestiary and for Claude; you always see everything.

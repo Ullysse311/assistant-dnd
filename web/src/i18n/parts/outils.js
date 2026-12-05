@@ -6,7 +6,7 @@ const TYPES_FR = {
   quote: ['citation', 'citations'], handout: ['document', 'documents'], loot: ['butin', 'butins'], collection: ['collection', 'collections'], collection_item: ['élément de collection', 'éléments de collection'],
   map: ['carte', 'cartes'], pin: ['repère', 'repères'], expedition: ['expédition', 'expéditions'], question: ['question au MJ', 'questions au MJ'], relation: ['relation', 'relations'],
   stash: ['inventaire de groupe', 'inventaires de groupe'], theory: ['théorie', 'théories'], calendar: ['sondage de date', 'sondages de date'], debt: ['dette', 'dettes'],
-  achievement: ['succès', 'succès'], encounter: ['rencontre', 'rencontres'], reminder: ['rappel', 'rappels'], counter: ['compteur', 'compteurs'],
+  achievement: ['succès', 'succès'], encounter: ['rencontre', 'rencontres'], reminder: ['rappel', 'rappels'], counter: ['compteur', 'compteurs'], table: ['table aléatoire', 'tables aléatoires'],
 };
 const TYPES_EN = {
   note: ['note', 'notes'], npc: ['NPC', 'NPCs'], place: ['place', 'places'], faction: ['faction', 'factions'], item: ['item', 'items'], quest: ['quest', 'quests'],
@@ -14,7 +14,7 @@ const TYPES_EN = {
   quote: ['quote', 'quotes'], handout: ['handout', 'handouts'], loot: ['loot', 'loot'], collection: ['collection', 'collections'], collection_item: ['collection item', 'collection items'],
   map: ['map', 'maps'], pin: ['pin', 'pins'], expedition: ['expedition', 'expeditions'], question: ['question for the GM', 'questions for the GM'], relation: ['relationship', 'relationships'],
   stash: ['party stash', 'party stashes'], theory: ['theory', 'theories'], calendar: ['date poll', 'date polls'], debt: ['debt', 'debts'],
-  achievement: ['achievement', 'achievements'], encounter: ['encounter', 'encounters'], reminder: ['reminder', 'reminders'], counter: ['counter', 'counters'],
+  achievement: ['achievement', 'achievements'], encounter: ['encounter', 'encounters'], reminder: ['reminder', 'reminders'], counter: ['counter', 'counters'], table: ['random table', 'random tables'],
 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const types = (T) => Object.fromEntries(Object.entries(T).map(([k, [one, other]]) => [`outils.type.${k}`, { one: cap(one), other: cap(other) }]));

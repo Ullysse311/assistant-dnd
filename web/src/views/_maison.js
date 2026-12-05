@@ -67,8 +67,8 @@ export function maisonPanel(ctx) {
     <div class="chips">${HB_KINDS.map((k) => `<label class="chip check-chip"><input type="checkbox" data-a="hb-only" value="${k}"${only.has(k) ? ' checked' : ''}><span>${th('outils.srd.k.' + k)}</span></label>`).join('')}</div></fieldset>`;
   return `<p class="hint">${th('hb.intro')}</p>
     <div class="row wrap" data-key="hb-actions"><button type="button" class="btn primary" data-a="hb-new">${icon('plus')}<span>${th('hb.new')}</span></button>
-      <label class="btn"><input type="file" accept="application/json,.json" data-a="hb-import" class="sr">${icon('upload')}<span>${th('hb.import')}</span></label>
-      <a class="btn ghost" href="${esc(ctx.path('/homebrew/export'))}" download="contenu-maison.json">${icon('download')}<span>${th('hb.export')}</span></a></div>
+      <label class="btn"><input type="file" accept="application/json,.json" data-a="hb-import" class="sr">${icon('mjUpload')}<span>${th('hb.import')}</span></label>
+      <a class="btn ghost" href="${esc(ctx.path('/homebrew/export'))}" download="contenu-maison.json">${icon('mjDownload')}<span>${th('hb.export')}</span></a></div>
     ${listHtml}${onlyHtml}`;
 }
 

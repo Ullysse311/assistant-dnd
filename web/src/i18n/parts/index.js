@@ -21,8 +21,9 @@ import p17 from './sante.js';
 import p18 from './soir.js';
 import p19 from './soiree.js';
 import p20 from './table.js';
-import p21 from './tresor.js';
-import p22 from './versions.js';
-import p23 from './wiki.js';
+import p21 from './tables.js';
+import p22 from './tresor.js';
+import p23 from './versions.js';
+import p24 from './wiki.js';
 
-export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20, p21, p22, p23];
+export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20, p21, p22, p23, p24];

@@ -319,7 +319,7 @@ export default {
     'mj.enc.combatActive': 'Un combat est déjà en cours, mené par quelqu’un d’autre : termine-le d’abord.',
 
     // générateurs
-    'mj.gen.intro': 'Noms, tavernes, rumeurs, babioles et trésors selon le FP pour improviser. Tout est original et marche hors ligne.',
+    'mj.gen.intro': 'Noms, tavernes, rumeurs, babioles, trésors selon le FP et tes propres tables pour improviser. Tout marche hors ligne.',
     'mj.gen.kinds': 'Générateurs',
     'mj.gen.kind.npc': 'Noms de PNJ',
     'mj.gen.kind.tavern': 'Tavernes',
@@ -890,7 +890,7 @@ export default {
     'mj.enc.pcsHint': 'Otherwise each player joins the combat with their own Initiative roll.',
     'mj.enc.combatActive': 'Someone else is already running a combat: end it first.',
 
-    'mj.gen.intro': 'Names, taverns, rumors, trinkets and treasure by CR to improvise with. All original, and it works offline.',
+    'mj.gen.intro': 'Names, taverns, rumors, trinkets, treasure by CR and your own tables to improvise with. It all works offline.',
     'mj.gen.kinds': 'Generators',
     'mj.gen.kind.npc': 'NPC names',
     'mj.gen.kind.tavern': 'Taverns',

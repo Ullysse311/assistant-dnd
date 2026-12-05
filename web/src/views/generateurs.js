@@ -2,14 +2,16 @@
    français et en anglais (le contenu suit la langue de l'interface), et « Avec Claude » (POST …/ai, mode generator,
    cohérent avec le wiki de la campagne) quand l'IA est disponible. Un résultat s'enregistre comme fiche privée.
    Onglet « Trésor selon le FP » : _tresor.js (pièces, gemmes, objets d'art, objets magiques de la version de règles,
-   envoyé au butin). */
+   envoyé au butin) ; onglet « Mes tables » : _tables.js (tables aléatoires écrites par le MJ). */
 import { isGm, gmOnly, skel, head, refreshEntries } from './_mj.js';
 import { KINDS, ENTRY_TYPE, generateMany } from './_mj-tables.js';
 import { esc } from '../core/util.js';
 import { tresorPanel, tresorActions } from './_tresor.js';
+import { tablesPanel, tablesActions } from './_tables.js';
 
-const ICON = { npc: 'user', tavern: 'mjTavern', rumor: 'chat', treasure: 'mjGem', hoard: 'coin' };
-const TABS = [...KINDS, 'hoard'];
+const ICON = { npc: 'user', tavern: 'mjTavern', rumor: 'chat', treasure: 'mjGem', hoard: 'coin', tables: 'mjChecklist' };
+const TABS = [...KINDS, 'hoard', 'tables'];
+const TAB_LABEL = { hoard: 'tr.title', tables: 'tbl.title' };
 const results = new Map(); // cid:kind → résultats affichés (gardés pendant la session)
 const keyOf = (ctx, k) => `${ctx.cid}:${k}:${ctx.lang}`;
 
@@ -26,8 +28,9 @@ export default {
     if (!isGm(ctx)) return gmOnly(ctx);
     const { th, icon } = ctx;
     const kind = TABS.includes(ctx.ui.kind) ? ctx.ui.kind : 'npc';
-    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('mj.gen.kinds')}" data-key="tabs">${TABS.map((k) => `<button type="button" role="tab" class="ptab" aria-selected="${k === kind}" data-a="gen-kind" data-kind="${k}">${icon(ICON[k])} ${th(k === 'hoard' ? 'tr.title' : 'mj.gen.kind.' + k)}</button>`).join('')}</div>`;
+    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('mj.gen.kinds')}" data-key="tabs">${TABS.map((k) => `<button type="button" role="tab" class="ptab" aria-selected="${k === kind}" data-a="gen-kind" data-kind="${k}">${icon(ICON[k])} ${th(TAB_LABEL[k] || 'mj.gen.kind.' + k)}</button>`).join('')}</div>`;
     if (kind === 'hoard') return `${head(ctx, 'nav.generateurs', 'mj.gen.intro')}${tabs}${tresorPanel(ctx)}`;
+    if (kind === 'tables') return `${head(ctx, 'nav.generateurs', 'mj.gen.intro')}${tabs}${tablesPanel(ctx)}`;
     const ai = ctx.use(ctx.path('/ai'));
     const list = results.get(keyOf(ctx, kind)) || [];
     const claude = ctx.ui.claude?.[kind];
@@ -47,6 +50,7 @@ export default {
   },
   actions: {
     ...tresorActions,
+    ...tablesActions,
     'gen-kind': (el, ctx) => ctx.set({ kind: el.dataset.kind }),
     'gen-roll': (el, ctx) => {
       const kind = el.dataset.kind;

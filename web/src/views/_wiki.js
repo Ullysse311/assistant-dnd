@@ -36,7 +36,7 @@ export const BASE_TYPES = ['npc', 'place', 'faction', 'item', 'creature', 'clue'
 export const TYPE_ICON = {
   npc: 'user', place: 'pin', faction: 'wkFlag', item: 'bag', creature: 'wkPaw', clue: 'search', quest: 'quest', rumor: 'chat', theory: 'question',
   quote: 'wkQuote', session: 'calendar', loot: 'coin', note: 'note', event: 'clock', relation: 'wkGraph', stash: 'wkChest', debt: 'wkScale', handout: 'scroll',
-  map: 'map', pin: 'pin', expedition: 'map', question: 'question', calendar: 'calendar', achievement: 'star', encounter: 'sword', reminder: 'clock', counter: 'grid',
+  map: 'map', pin: 'pin', expedition: 'map', question: 'question', calendar: 'calendar', achievement: 'star', encounter: 'sword', reminder: 'clock', counter: 'grid', table: 'dice',
   collection: 'grid', collection_item: 'grid',
 };
 export const typeIcon = (type) => TYPE_ICON[type] || 'note';

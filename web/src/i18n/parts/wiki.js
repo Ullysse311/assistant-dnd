@@ -43,6 +43,7 @@ const K = {
   'wiki.type.encounter': ['Rencontre', 'Encounter'],
   'wiki.type.reminder': ['Rappel', 'Reminder'],
   'wiki.type.counter': ['Compteur', 'Counter'],
+  'wiki.type.table': ['Table aléatoire', 'Random table'],
   'wiki.type.collection': ['Collection', 'Collection'],
   'wiki.type.collection_item': ['Élément de collection', 'Collection item'],
   'wiki.types.npc': ['PNJ', 'NPCs'],

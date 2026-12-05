@@ -1,7 +1,7 @@
 /* Module « Journal de campagne » : les dernières publications du groupe et le fil de la dernière session. */
 import * as W from '../views/_wiki.js';
 
-const SKIP = new Set(['event', 'relation', 'debt', 'stash', 'collection_item', 'pin', 'reminder', 'counter']);
+const SKIP = new Set(['event', 'relation', 'debt', 'stash', 'collection_item', 'pin', 'reminder', 'counter', 'table']);
 
 export default {
   id: 'journal',

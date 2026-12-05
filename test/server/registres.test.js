@@ -52,3 +52,15 @@ test('bestiaire et registres : champs additionnels conservés (crédit, fiche SR
   assert.deepEqual(got.children.find((x) => x.id === it.id).data.lieuWiki, { id: c.id, title: 'Cerbère' });
   assert.equal((await julien.get(`${B()}/entries/${col.id}`)).status, 404, 'registre privé');
 });
+
+test('tables aléatoires du MJ : type « table », lignes conservées, privée invisible du joueur', async () => {
+  const { gm, remy } = P;
+  const rows = [{ text: 'Une patrouille de 2d4 gardes', w: 3 }, { text: '[[Météo]] toute la journée', w: 2 }, { text: 'Rien', w: 1 }];
+  const t = await gm.post(`${B()}/entries`, { type: 'table', title: 'Événements de route', visibility: 'private', body: '', data: { rows } });
+  assert.equal(t.status, 201, JSON.stringify(t.body));
+  const mine = (await gm.get(`${B()}/entries?type=table&owner=me&limit=200&full=1`)).body.items.find((x) => x.id === t.body.id);
+  assert.deepEqual(mine.data.rows, rows);
+  assert.ok(!(await remy.get(`${B()}/entries?type=table&limit=200`)).body.items.some((x) => x.id === t.body.id), 'table privée visible du joueur');
+  assert.equal((await remy.get(`${B()}/entries/${t.body.id}`)).status, 404);
+  assert.equal((await gm.del(`${B()}/entries/${t.body.id}`)).status, 200);
+});
