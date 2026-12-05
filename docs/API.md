@@ -171,7 +171,7 @@ Rapport : une entrée `note` du chroniqueur, `sessionId` = la soirée, `data: { 
 | Méthode | Chemin | Rôle |
 |---|---|---|
 | GET | `/campaigns/:cid/homebrew?kind=` | `{ items, only }` ; monstre dont le joueur ne voit pas les statistiques : `{ id, n, fr, sz, ty, hb, statsHidden }` |
-| GET | `/campaigns/:cid/homebrew/index` | lignes d'index du compendium (`hb: true`, `draft` pour le MJ) |
+| GET | `/campaigns/:cid/homebrew/index` | lignes d'index du compendium (`hb: true`, `draft` pour le MJ ; `f` : champs bruts des filtres pour les sorts, monstres et objets magiques) |
 | GET | `/campaigns/:cid/homebrew/export` | fichier `{ format: 'grimoire-homebrew', version: 1, exportedAt, items: [{ kind, published, data }] }` |
 | POST | `/campaigns/:cid/homebrew/import` | `{ items, mode?: add|replace }` (500 au plus ; tout ou rien) → `{ created, replaced }` |
 | POST · PATCH · DELETE | `/campaigns/:cid/homebrew[/:id]` | `{ kind, data, published?, slug? }` ; `PATCH { data?, published?, ifVersion? }` (409 si la fiche a changé) |

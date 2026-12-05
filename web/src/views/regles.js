@@ -13,6 +13,8 @@ import { srdItemArgs } from './_g1-logic.js';
 import { srdApi, currentRuleset, homebrewOnly } from '../core/ruleset.js';
 import { installPeek } from './_peek.js';
 import { scaleTools, scaleActions } from './_echelle.js';
+import { FACET_KINDS, FACET_FILE, FACETS, facetMap, facetOptions, facetLabel, cleanCriteria, applyFacets } from './_regles-filtres-logic.js';
+import { crText } from './_mj-scale.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -166,16 +168,67 @@ function detail(ctx, kind, id) {
     ${q.data?.homebrew ? `<p class="ou-attrib hb-src" data-key="hb-src">${th('hb.source')}${W.isGm(ctx) ? ` <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'campagne' }))}">${th('hb.manage')}</a>` : ''}</p>` : attributionHtml()}</article>`;
 }
 
+// ------------------------------------------------------------ filtres multicritères (sorts, monstres, objets magiques)
+const FLT_PAGE = 100;
+/** Critères de chaque fiche du genre (version de règles de la campagne + contenu maison) et valeurs proposées. */
+function useFacets(ctx, kind, idx) {
+  const q = useRefData(ctx, FACET_FILE[kind]);
+  const hb = ctx.cid && ctx.role ? ctx.use(ctx.path('/homebrew/index')).data?.items : null;
+  if (!q.data) return { loading: !q.error, error: q.error };
+  const map = facetMap(kind, q.data, hb || []);
+  // valeurs proposées : celles des fiches réellement listées (genres « maison seulement » compris)
+  const present = new Map();
+  for (const r of idx.list) if (r.kind === kind && map.has(r.id)) present.set(r.id, map.get(r.id));
+  return { map, options: facetOptions(kind, present) };
+}
+function facetBar(ctx, kind, fac, crit, raw) {
+  const { th, esc, t } = ctx;
+  if (fac.error) return '';
+  if (fac.loading) return `<div class="reg-flt" data-key="flt-${kind}" aria-busy="true"><p class="small muted">${th('flt.loading')}</p></div>`;
+  const o = fac.options;
+  const term = (f, v) => { const [en, fr] = facetLabel(f, v); return ctx.termText(en, fr); };
+  const sel = (f, opts, any) => {
+    const cur = raw?.[f] ?? '';
+    return `<label class="reg-flt-f" for="flt-${f}"><span>${th('flt.f.' + f)}</span><select id="flt-${f}" data-a="reg-flt" data-f="${f}">
+      <option value=""${String(cur) === '' ? ' selected' : ''}>${th(any)}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  };
+  const yn = (f) => sel(f, [['yes', t(`flt.${f}.yes`)], ['no', t(`flt.${f}.no`)]], 'flt.indiff');
+  const vals = (f, src = f) => (o[src] || []).map((v) => [v, term(f, v)]);
+  const fields = [];
+  for (const f of FACETS[kind]) {
+    if (f === 'lvl') fields.push(sel(f, (o.lvl || []).map((v) => [v, v === 0 ? t('outils.srd.cantrip') : t('flt.levelN', { n: v })]), 'flt.any.m'));
+    else if (f === 'crMin' || f === 'crMax') fields.push(sel(f, (o.cr || []).map((v) => [v, crText(v)]), f === 'crMin' ? 'flt.crFrom' : 'flt.crTo'));
+    else if (f === 'conc' || f === 'att') fields.push(yn(f));
+    else if (f === 'rit') fields.push(`<label class="reg-flt-f reg-flt-chk"><input type="checkbox" data-a="reg-flt" data-f="rit"${raw?.rit ? ' checked' : ''}><span>${th('flt.ritOnly')}</span></label>`);
+    else if (f === 'ty') fields.push(sel(f, vals(f), 'flt.any.m'));
+    else fields.push(sel(f, vals(f), 'flt.any.f'));
+  }
+  const n = Object.keys(crit).length;
+  return `<div class="reg-flt" role="group" aria-label="${th('flt.title.' + kind)}" data-key="flt-${kind}">${fields.join('')}
+    ${n ? `<button type="button" class="btn sm ghost reg-flt-reset" data-a="reg-flt-reset">${ctx.icon('x')}<span>${th('flt.reset', { n })}</span></button>` : ''}</div>`;
+}
+
 function results(ctx, idx) {
   const { th, esc, icon } = ctx;
   const filter = ctx.ui.filter || 'all';
   const q = String(ctx.ui.q || '');
   const favs = favorites(ctx);
-  let list;
+  const fk = FACET_KINDS.includes(filter) ? filter : null;
+  const fac = fk ? useFacets(ctx, fk, idx) : null;
+  const rawCrit = fk ? ctx.ui.flt?.[fk] || {} : {};
+  const crit = fk ? cleanCriteria(fk, rawCrit) : {};
+  let list, total = null;
   if (filter === 'favs') {
     const byKey = new Map(idx.list.map((r) => [favKey(r.kind, r.id), r]));
     list = favs.map((k) => byKey.get(k)).filter(Boolean);
     if (q) { const keep = new Set(searchIndex(list, q, { limit: 500 })); list = list.filter((r) => keep.has(r)); }
+  } else if (fk && fac?.map) {
+    // genre filtrable : toutes les fiches (ou celles de la recherche), critères appliqués ; sans recherche, rangées par
+    // niveau, FP ou rareté, puis par nom ; affichées par pages de 100
+    const rows = q ? searchIndex(idx.list, q, { kinds: [fk], limit: 5000 }) : idx.list.filter((r) => r.kind === fk);
+    const all = applyFacets(fk, rows, crit, fac.map, { sorted: !q, lang: ctx.lang });
+    total = all.length;
+    list = all.slice(0, Math.max(FLT_PAGE, Number(ctx.ui.fltLimit) || 0));
   } else {
     const kinds = SRD_FILTERS.find(([k]) => k === filter)?.[1] || null;
     list = searchIndex(idx.list, q, { kinds, limit: 60 });
@@ -188,12 +241,16 @@ function results(ctx, idx) {
     const ex = START_EXAMPLES.map((k) => byKey.get(k)).filter(Boolean).slice(0, 5);
     body = `<div class="ou-srd-start" data-key="start"><p class="muted">${th('outils.srd.start')}</p><div class="chips">${ex.map((r) => `<button type="button" class="chip" data-a="ou-srd-try" data-q="${esc(ctx.lang === 'fr' && r.fr ? r.fr : r.en)}">${icon('search')}${ctx.srdTerm({ n: r.en, fr: r.fr }, { bold: false })}</button>`).join('')}</div></div>`;
   }
+  else if (!list.length && total != null && !q) body = `<div class="empty" data-key="none"><p>${th('flt.none')}</p></div>`;
   else if (!list.length) body = `<div class="empty" data-key="none"><p>${th(filter === 'favs' && !(favs.length && q) ? 'outils.srd.noFavs' : 'outils.srd.none', { q })}</p></div>`;
   else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}${r.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}${r.draft ? ` <span class="pill warn">${th('hb.draft')}</span>` : ''}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
-    ${list.length >= 60 ? `<p class="small muted">${th('outils.srd.more')}</p>` : ''}`;
+    ${total != null ? (total > list.length ? `<button type="button" class="btn sm reg-flt-more" data-a="reg-flt-more" data-key="flt-more">${th('flt.more', { n: Math.min(FLT_PAGE, total - list.length) })}</button>` : '')
+    : list.length >= 60 ? `<p class="small muted">${th('outils.srd.more')}</p>` : ''}`;
+  const count = total != null && (q || Object.keys(crit).length) ? `<p class="small muted reg-flt-n" data-key="flt-n" role="status">${th('outils.srd.results', { n: total })}</p>` : '';
   // réglage du MJ : dans la liste (filtre Monstres) seulement si aucune fiche de monstre n'est ouverte (elle le porte déjà)
   const gmSet = W.isGm(ctx) && (filter === 'monstre' || ctx.route.params.get('srdset')) && ctx.route.id !== 'monstre' ? srdModeHtml(ctx, W.useSrdStats(ctx).mode, 'l') : '';
-  return `${chips}${gmSet}${body}`;
+  const bar = fk && fac ? facetBar(ctx, fk, fac, crit, rawCrit) : '';
+  return `${chips}${bar}${gmSet}${count || ''}${body}`;
 }
 
 function compendium(ctx) {
@@ -312,7 +369,23 @@ export default {
       ctx.ui.tab = el.dataset.t;
       if (ctx.route.id) ctx.go(ctx.href({ cid: ctx.cid, view: 'regles' })); else ctx.render();
     },
-    'ou-srd-filter': (el, ctx) => { ctx.set({ filter: el.dataset.f }); },
+    'ou-srd-filter': (el, ctx) => { ctx.set({ filter: el.dataset.f, fltLimit: 0 }); },
+    'reg-flt': (el, ctx) => {
+      const kind = ctx.ui.filter;
+      if (!FACET_KINDS.includes(kind)) return;
+      const cur = { ...(ctx.ui.flt?.[kind] || {}), [el.dataset.f]: el.type === 'checkbox' ? el.checked : el.value };
+      ctx.set({ flt: { ...(ctx.ui.flt || {}), [kind]: cur }, fltLimit: 0 });
+    },
+    'reg-flt-reset': (el, ctx) => {
+      const kind = ctx.ui.filter;
+      // le bouton disparaît : le focus passe au premier critère, déjà remis à zéro (un champ qui a le focus n'est pas
+      // réécrit par le rendu)
+      document.querySelectorAll('.reg-flt select').forEach((x) => { x.value = ''; });
+      document.querySelectorAll('.reg-flt input[type=checkbox]').forEach((x) => { x.checked = false; });
+      document.querySelector('.reg-flt select')?.focus();
+      ctx.set({ flt: { ...(ctx.ui.flt || {}), [kind]: {} }, fltLimit: 0 });
+    },
+    'reg-flt-more': (el, ctx) => { ctx.set({ fltLimit: Math.max(FLT_PAGE, Number(ctx.ui.fltLimit) || 0) + FLT_PAGE }); },
     'ou-srd-try': (el, ctx) => { ctx.set({ q: el.dataset.q }); const i = document.getElementById('ou-srd-q'); if (i) { i.value = el.dataset.q; i.focus(); } },
     'ou-fav': (el, ctx) => {
       const on = toggleFav(ctx, el.dataset.kind, el.dataset.id);

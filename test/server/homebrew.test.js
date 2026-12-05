@@ -112,3 +112,21 @@ test('monstres maison : statistiques selon le réglage du MJ ; connecteur Claude
     await P.gm.patch(`/api/campaigns/${P.cid}`, { settings: { srdStats: 'revealed' } });
   }
 });
+
+test('index du compendium : critères des filtres (« f »), sans FP pour un monstre aux statistiques cachées', async () => {
+  const gm = (await P.gm.get(H('/index'))).body.items;
+  const spell = gm.find((r) => r.id === 'hb-ember-lance');
+  assert.deepEqual(spell.f, { lvl: 3, sch: 'Evocation', schfr: 'Évocation', cls: ['Wizard'], rit: false, conc: false });
+  const wight = gm.find((r) => r.id === 'hb-mill-wight');
+  assert.deepEqual(wight.f, { cr: 3, ty: 'undead', sz: 'Medium' });
+  assert.equal(wight.sub, 'FP 3 · mort-vivant');
+  assert.equal(gm.find((r) => r.kind === 'don').f, undefined, 'pas de critères pour les autres genres');
+  // joueur, réglage « révélées » (créature non révélée) : ni FP dans le sous-titre ni dans les critères
+  await P.gm.patch(`/api/campaigns/${P.cid}`, { settings: { srdStats: 'revealed' } });
+  const pl = (await P.julien.get(H('/index'))).body.items.find((r) => r.id === 'hb-mill-wight');
+  assert.deepEqual(pl.f, { ty: 'undead', sz: 'Medium' });
+  assert.equal(pl.sub, 'mort-vivant');
+  await P.gm.patch(`/api/campaigns/${P.cid}`, { settings: { srdStats: 'always' } });
+  assert.equal((await P.julien.get(H('/index'))).body.items.find((r) => r.id === 'hb-mill-wight').f.cr, 3);
+  await P.gm.patch(`/api/campaigns/${P.cid}`, { settings: { srdStats: 'revealed' } });
+});

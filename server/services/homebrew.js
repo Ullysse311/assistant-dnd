@@ -246,9 +246,26 @@ export function onlyKinds(ctx, cid) {
   const v = settingsOf(ctx, cid).homebrewOnly;
   return Array.isArray(v) ? v.filter((k) => HB_KINDS.includes(k)) : [];
 }
-/** Lignes d'index du contenu maison lisible par l'acteur : { kind, id, en, fr, sub, hb, draft }. */
+/** Champs bruts utiles aux filtres du compendium (niveau, école… ; FP, type, taille ; rareté, catégorie, harmonisation). */
+const FACET_FIELDS = { sort: ['lvl', 'sch', 'schfr', 'cls', 'rit', 'conc'], monstre: ['cr', 'ty', 'sz'], objet: ['rar', 'rarfr', 'cat', 'att'] };
+export function facetFields(kind, d) {
+  const keys = FACET_FIELDS[kind];
+  if (!keys) return null;
+  return Object.fromEntries(keys.filter((k) => d?.[k] !== undefined).map((k) => [k, d[k]]));
+}
+/** Lignes d'index du contenu maison lisible par l'acteur : { kind, id, en, fr, sub, hb, draft, f? }. */
 export function indexRows(ctx, actor) {
-  return rows(ctx, actor).map((r) => { const d = parseJson(r.data) || {}; return { kind: r.kind, id: PREFIX + r.slug, en: d.n, fr: d.fr || '', sub: subOf(r.kind, d), hb: true, ...(r.published ? {} : { draft: true }) }; });
+  return rows(ctx, actor).map((r) => {
+    const d = parseJson(r.data) || {};
+    const f = facetFields(r.kind, d);
+    return { kind: r.kind, id: PREFIX + r.slug, en: d.n, fr: d.fr || '', sub: subOf(r.kind, d), hb: true, ...(r.published ? {} : { draft: true }), ...(f ? { f } : {}) };
+  });
+}
+/** Ligne d'index d'un monstre maison dont le joueur ne voit pas les statistiques : ni FP dans le sous-titre ni dans « f ». */
+export function hideStatsRow(r) {
+  const { cr: _cr, ...f } = r.f || {};
+  const ty = String(f.ty || '');
+  return { ...r, sub: MTYPE_FR[ty.toLowerCase()] || ty, f };
 }
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /**

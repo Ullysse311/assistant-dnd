@@ -24,7 +24,12 @@ export default function (router, ctx) {
     const g = gate(ctx, req.actor);
     res.json({ items: hb.list(ctx, req.actor, { kind: req.query.kind }).map((x) => ({ ...x, data: g(x.kind, x.data) })), only: hb.onlyKinds(ctx, req.actor.campaignId) });
   });
-  router.get(`${base}/homebrew/index`, user, actor, (req, res) => res.json({ items: hb.indexRows(ctx, req.actor), only: hb.onlyKinds(ctx, req.actor.campaignId) }));
+  router.get(`${base}/homebrew/index`, user, actor, (req, res) => {
+    // monstre maison dont le joueur ne voit pas les statistiques : pas de FP dans l'index (sous-titre, filtres)
+    const g = gate(ctx, req.actor);
+    const items = hb.indexRows(ctx, req.actor).map((r) => (r.kind === 'monstre' && g('monstre', { id: r.id }).statsHidden ? hb.hideStatsRow(r) : r));
+    res.json({ items, only: hb.onlyKinds(ctx, req.actor.campaignId) });
+  });
   router.get(`${base}/homebrew/export`, user, actor, (req, res) => {
     res.set('Content-Disposition', 'attachment; filename="contenu-maison.json"');
     res.json(hb.exportAll(ctx, req.actor));

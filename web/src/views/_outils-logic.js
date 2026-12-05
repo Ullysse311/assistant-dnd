@@ -26,7 +26,7 @@ export function srdSub(r, lang = 'fr') {
       return s;
     case 'monstre':
       if ((m = /^FP ([\d/]+) · (.+)$/.exec(s))) return `CR ${m[1]} · ${MTYPES[m[2]] || m[2]}`;
-      return s;
+      return MTYPES[s] || s; // monstre maison aux statistiques cachées : le type seul
     // raretés composées traduites depuis 2.0 (« Peu commun (+1), rare (+2) ou très rare (+3) », « Rareté variable »)
     case 'objet': return s.replace(/ · harmonisation$/, ' · attunement').replace(/^Rareté variable/, 'Rarity Varies').replace(/ ou /g, ', or ')
       .replace(/\b(peu commun|très rare|commun|rare|légendaire|artefact)\b/gi, (x) => RARITY[x[0].toUpperCase() + x.slice(1).toLowerCase()] || x)

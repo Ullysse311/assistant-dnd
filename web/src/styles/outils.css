@@ -259,3 +259,13 @@ kbd { white-space: nowrap; }
 .liens-guest { gap: 12px; }
 .liens-ro { display: inline-flex; align-items: center; gap: 4px; }
 .liens-g-combat p { margin: 0 0 6px; }
+
+/* Filtres multicritères du compendium (sorts, monstres, objets magiques) */
+.reg-flt { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px 10px; align-items: end; padding: 4px 2px 10px; }
+.reg-flt-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .82rem; color: var(--muted); font-weight: 600; }
+.reg-flt-f select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; color: var(--ink); font-weight: 400; font-size: 1rem; }
+.reg-flt-chk { flex-direction: row; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: .9rem; cursor: pointer; }
+.reg-flt-chk input { width: 20px; height: 20px; flex: none; }
+.reg-flt-reset { grid-column: 1 / -1; justify-self: start; }
+.reg-flt-n { margin: 0 0 6px; }
+.reg-flt-more { margin-top: 8px; }
