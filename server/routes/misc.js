@@ -2,6 +2,7 @@
 import * as search from '../services/search.js';
 import * as dice from '../services/dice.js';
 import * as srd from '../services/srd.js';
+import * as homebrew from '../services/homebrew.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { notFound } from '../lib/errors.js';
 import { oneOf } from '../lib/validate.js';
@@ -13,7 +14,7 @@ export default function (router, ctx) {
   const { user, actor } = ctx.mw;
   router.get('/campaigns/:cid/search', user, actor, (req, res) => {
     const out = search.search(ctx, req.actor, req.query.q, { limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30)), types: req.query.types });
-    if (req.query.srd !== '0') out.srd = srd.search(ctx, req.query.q, { limit: 8, ruleset: srd.rulesetFor(ctx, req.actor.campaignId) });
+    if (req.query.srd !== '0') out.srd = homebrew.search(ctx, req.actor, req.query.q, { limit: 8 });
     res.json(out);
   });
   router.post('/campaigns/:cid/dice', user, actor, async (req, res) => res.status(201).json(await dice.roll(ctx, req.actor, req.body || {})));

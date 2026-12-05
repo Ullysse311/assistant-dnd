@@ -8,7 +8,7 @@ import { esc, clone, rand, ls } from '../core/util.js';
 import { t, th, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
 import { store } from '../core/store.js';
-import { refUrl, currentRuleset, currentRulesetInfo } from '../core/ruleset.js';
+import { refUrl, currentRuleset, currentRulesetInfo, currentCampaignId, homebrewOnly } from '../core/ruleset.js';
 
 // ------------------------------------------------------------ icônes (24×24, trait, dessins originaux)
 Object.assign(P, {
@@ -214,9 +214,19 @@ export const MAX_MB = 8;
 
 // ------------------------------------------------------------ données SRD locales (servies sous /data, gardées en cache)
 const jsonLoader = (url) => () => fetch(url, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
-// monstres : ceux de la version de règles de la campagne (core/ruleset.js) ; règles : budget de rencontre du SRD 5.2.1
-export const monstersKey = () => refUrl('srd-monstres.json');
-export const useMonsters = (ctx) => ctx.use(monstersKey(), { loader: jsonLoader(monstersKey()), ttl: Infinity });
+// monstres : ceux de la version de règles de la campagne (core/ruleset.js) et ses monstres maison (sauf genre « maison
+// seulement » : alors les maison seuls) ; règles : budget de rencontre du SRD 5.2.1. Clé sous …/homebrew : rechargée
+// quand le contenu maison change (événement temps réel « homebrew »).
+export const monstersKey = () => (currentCampaignId() ? `/api/campaigns/${currentCampaignId()}/homebrew/monsters?src=${refUrl('srd-monstres.json')}` : refUrl('srd-monstres.json'));
+export async function loadMergedMonsters() {
+  const url = refUrl('srd-monstres.json');
+  const cid = currentCampaignId();
+  const base = homebrewOnly().includes('monstre') ? [] : await jsonLoader(url)();
+  if (!cid) return base;
+  const hb = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/homebrew?kind=monstre`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] }));
+  return [...(hb.items || []).map((x) => x.data).filter((m) => !m.statsHidden), ...base];
+}
+export const useMonsters = (ctx) => ctx.use(monstersKey(), { loader: loadMergedMonsters, ttl: Infinity });
 export const useRules = (ctx) => ctx.use('/data/srd-regles.json', { loader: jsonLoader('/data/srd-regles.json'), ttl: Infinity });
 export const SRD_ATTRIB_KEY = 'mj.srdAttrib';
 /** Attribution de la version de règles de la campagne (texte exigé par la licence, en anglais, échappé). */

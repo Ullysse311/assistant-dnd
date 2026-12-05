@@ -75,7 +75,7 @@ function makeCtx(r) {
   const me = getMe();
   const cid = r.name === 'campaign' ? r.cid : null;
   const camp = cid && me ? store.use(`/api/campaigns/${cid}`) : null;
-  setCampaignRuleset(camp?.data?.settings);
+  setCampaignRuleset(camp?.data?.settings, cid);
   const cp = cid && me ? useCampaignPrefs(cid) : null;
   const character = cid ? activeCharacter(cid, cp?.prefs) : null;
   const view = resolveView(r);

@@ -108,6 +108,12 @@ const EXACT = {
   'Les effets d’un personnage joueur se suivent sur sa fiche (effets en cours).': 'A player character’s effects are tracked on their sheet (ongoing effects).',
   'Cet état n’est pas sur ce combattant.': 'This condition is not on this combatant.',
   'Expression de dés invalide.': 'Invalid dice expression.', 'Guide introuvable.': 'Guide not found.', 'Seul le MJ peut trancher.': 'Only the GM can decide this.', 'Tu ne peux inscrire que toi-même.': 'You can only sign yourself up.', 'Tu ne peux modifier que ta propre réponse.': 'You can only change your own answer.', 'Seul l’un des deux joueurs concernés solde une dette.': 'Only one of the two players involved can settle a debt.', 'Un invité utilise seulement sa propre clé.': 'Guests can only use their own key.', 'Tu as beaucoup sollicité l’IA : réessaie dans un moment.': 'You have been using the AI a lot: try again later.', 'Service de notifications non reconnu.': 'Unrecognized push service.', 'Masqué par le MJ.': 'Hidden by the GM.', 'Aucune campagne.': 'No campaign.',
+  // contenu maison (versions de règles, lot 2)
+  'Fiche introuvable.': 'Entry not found.', 'Fiche maison introuvable.': 'Homebrew entry not found.',
+  'Réglage « contenu maison seulement » : liste attendue.': 'The “homebrew only” setting must be a list.',
+  'Caractéristiques : six valeurs attendues (FOR, DEX, CON, INT, SAG, CHA).': 'Ability scores: six values expected (STR, DEX, CON, INT, WIS, CHA).',
+  'Facteur de puissance : 0, 1/8, 1/4, 1/2 ou un entier de 1 à 30.': 'Challenge rating: 0, 1/8, 1/4, 1/2 or a whole number from 1 to 30.',
+  'Fichier de contenu maison : liste « items » attendue.': 'Homebrew file: an “items” list is expected.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
@@ -127,6 +133,12 @@ const PATTERNS = [
   [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
   [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],
   [/^La sauvegarde a échoué : (.+)$/s, (m) => `The backup failed: ${m[1]}`],
+  [/^Champ « (.+) » : nombre entre (-?[\d.e+]+) et (-?[\d.e+]+) attendu\.$/, (m) => `The ${f(m[1])} must be a number between ${m[2]} and ${m[3]}.`],
+  [/^Champ « (.+) » : (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} has at most ${m[2]} items.`],
+  [/^Champ « (.+) » : liste de (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} must be a list of at most ${m[2]} items.`],
+  [/^Contenu maison : (\d+) fiches au plus par campagne\.$/, (m) => `Homebrew: at most ${m[1]} entries per campaign.`],
+  [/^Import : (\d+) fiches au plus à la fois\.$/, (m) => `Import: at most ${m[1]} entries at a time.`],
+  [/^Fiche n° (\d+) : (.+)$/s, (m) => `Entry #${m[1]}: ${tr(m[2], 'en')}`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

@@ -8,6 +8,7 @@ import { createUser } from './users.js';
 import { ROLES } from '../lib/perms.js';
 import { invalidateNames } from './entries.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
+import { HB_KINDS } from './homebrew.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -16,6 +17,11 @@ import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 export function checkSettings(settings, { creating = false } = {}) {
   const s = { ...(settings || {}) };
   if (s.ruleset !== undefined || creating) s.ruleset = oneOf(s.ruleset ?? DEFAULT_RULESET, RULESET_IDS, { name: 'version de règles' });
+  // version personnalisée : genres pour lesquels seul le contenu maison est montré (services/homebrew.js)
+  if (s.homebrewOnly !== undefined) {
+    if (!Array.isArray(s.homebrewOnly)) throw bad('Réglage « contenu maison seulement » : liste attendue.', 'bad_request');
+    s.homebrewOnly = [...new Set(s.homebrewOnly.map((k) => oneOf(k, HB_KINDS, { name: 'genre' })))];
+  }
   return s;
 }
 

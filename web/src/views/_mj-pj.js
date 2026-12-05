@@ -13,7 +13,7 @@ import { sheet } from '../core/dom.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { derive } from '../../../shared/rules/character.js';
 import { SKILLS } from '../../../shared/i18n-terms.js';
-import { gmIds, memberName, monstersKey } from './_mj.js';
+import { gmIds, memberName, monstersKey, loadMergedMonsters } from './_mj.js';
 import { indexMonsters } from './_mj-enc.js';
 import { partyFor, groupByPlayer, progressionOf, defeatedXp, bonusTargets, targetName, isLightSheet } from './_marches-logic.js';
 
@@ -82,7 +82,7 @@ async function lastCombatProposal(ctx, combatId) {
     const combat = combatId ? await ctx.api.get(ctx.path(`/combats/${combatId}`)) : ((await ctx.api.get(ctx.path('/combats?limit=1'))).items || [])[0];
     if (!combat) return null;
     const key = monstersKey();
-    const mons = ctx.store.get(key) || await ctx.store.fetch(key, { loader: () => fetch(key, { credentials: 'same-origin' }).then((r) => r.json()) });
+    const mons = ctx.store.get(key) || await ctx.store.fetch(key, { loader: loadMergedMonsters });
     const encs = ctx.store.get(ctx.path('/entries?type=encounter&owner=me&limit=50&full=1'))?.items || [];
     const enc = encs.find((e) => e.data?.combatId === combat.id) || null;
     const p = defeatedXp(combat, indexMonsters(mons), enc);

@@ -121,6 +121,15 @@ Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` 
 - Ce qui suit la version de la campagne : compendium « Règles », monstres (rencontres, combat, bestiaire, écran du MJ), recherche de campagne, connecteur Claude (`srd_lookup`, `srd_get`, `search`) et IA. Serveur : `services/srd.js` (`rulesetFor(ctx, cid)`, option `{ ruleset }` de `search/get/all/available`, `attributionOf`), `GET /api/srd/*?ruleset=<id>`. Client : `web/src/core/ruleset.js` (`refUrl`, `refKey`, `srdApi`), réglé à chaque rendu d'après la campagne affichée.
 - Ce qui reste en SRD 5.2.1 : le moteur de règles (fiche, création guidée, montée de niveau, sorts de la fiche) et le budget de rencontre (`useRules`). Une version à moteur `reference` le dit au MJ dans ses réglages.
 
+## Contenu maison (version personnalisée)
+
+- Table `homebrew` (migration 008, additive) : une fiche par ligne, `kind` parmi `sort`, `monstre`, `objet`, `equipement`, `classe`, `sousclasse`, `don`, `espece`, `historique`, `regle`, `data` au format exact des fichiers SRD du genre, `slug` unique par campagne et genre (référence `hb-<slug>`), `published`, `version` (conflit 409 sur `ifVersion`).
+- Service unique `services/homebrew.js` : `normalize(kind, data)` valide et borne chaque champ (champs inconnus retirés ; monstre : PX, bonus de maîtrise et initiative calculés), `create/update/remove`, `importItems` (tout ou rien, message « Fiche n° N : … »), `exportAll` (format `grimoire-homebrew`), `search/getRef/indexRows` qui fusionnent contenu maison et version de règles de la campagne.
+- Permissions : lecture par les membres, fiches publiées seulement ; brouillons et écritures : MJ (ou administrateur). Les statistiques d'un monstre maison suivent la règle de visibilité des monstres du SRD (`srdStatsRule`) : sinon nom, taille et type.
+- `settings.homebrewOnly` : liste de genres pour lesquels la table ne voit que le contenu maison (validée par `campaigns.checkSettings`).
+- Points d'entrée : `/api/campaigns/:cid/homebrew*` (gestion) et `/api/campaigns/:cid/reference/*` (compendium fusionné, utilisé par le client dans une campagne via `srdApi`), recherche de campagne, connecteur (`srd_lookup`, `srd_get`, `search`), monstres de l'appli (`loadMergedMonsters`). Un contenu maison ne porte pas d'attribution CC : il est marqué « Contenu maison de la campagne ».
+- Client : panneau du MJ `web/src/views/_maison.js` (Réglages → Campagne), logique pure `_maison-logic.js` (formulaires ↔ format SRD, lecture d'un fichier d'import).
+
 ## Administration, écran de table, bonus du MJ (2.0)
 
 - **Administration** (`server/services/admin.js`, `routes/admin.js`, `lib/audit.js`) : réservée aux administrateurs (`ctx.mw.admin`). Toute écriture exige `confirm: true` et écrit `admin_audit`. Invariants : jamais le dernier administrateur actif (ni bloqué, ni retiré) ; un administrateur ne se bloque pas ; se retirer l'administration exige son identifiant retapé ; une campagne garde au moins un MJ. Bloquer ou déconnecter coupe les sessions, les jetons et codes OAuth et les flux SSE (`revokeEverywhere`). La CLI (`scripts/admin.mjs`) passe par les mêmes services et journalise ses actions.

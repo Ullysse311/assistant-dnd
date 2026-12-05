@@ -163,6 +163,19 @@ Rapport : une entrée `note` du chroniqueur, `sessionId` = la soirée, `data: { 
 
 **Fiche « objet » du wiki** (type `item`, 2.0, chantier H) : `data.item = { cat, type, rarity, attunement, attunementNote, weight, value, charges: { max, reset: 'manual'|'long', note }, weapon, armor, bonuses: [{ target, value, label?, requires? }] }` (mêmes formes que les objets v2 du sac) et `data.nameEn` ; tout est facultatif. Une ligne de butin peut porter `entryId` (objet maison donné par le MJ).
 
+**Contenu maison** (version personnalisée de la campagne, `services/homebrew.js`) : lecture par les membres (fiches publiées ; brouillons pour le MJ), écriture par le MJ ou l'administrateur. Une fiche : `{ id, kind, slug, ref: 'hb-<slug>', published, version, data }`, `data` au format du fichier SRD du genre (`sort`, `monstre`, `objet`, `equipement`, `classe`, `sousclasse`, `don`, `espece`, `historique`, `regle`).
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/campaigns/:cid/homebrew?kind=` | `{ items, only }` ; monstre dont le joueur ne voit pas les statistiques : `{ id, n, fr, sz, ty, hb, statsHidden }` |
+| GET | `/campaigns/:cid/homebrew/index` | lignes d'index du compendium (`hb: true`, `draft` pour le MJ) |
+| GET | `/campaigns/:cid/homebrew/export` | fichier `{ format: 'grimoire-homebrew', version: 1, exportedAt, items: [{ kind, published, data }] }` |
+| POST | `/campaigns/:cid/homebrew/import` | `{ items, mode?: add|replace }` (500 au plus ; tout ou rien) → `{ created, replaced }` |
+| POST · PATCH · DELETE | `/campaigns/:cid/homebrew[/:id]` | `{ kind, data, published?, slug? }` ; `PATCH { data?, published?, ifVersion? }` (409 si la fiche a changé) |
+| GET | `/campaigns/:cid/reference/search?q=&kind=` · `/reference/:kind/:id` | compendium de la campagne : contenu maison d'abord, puis la version de règles (moins les genres de `settings.homebrewOnly`) ; fiche maison : `homebrew: true`, `attribution: null` |
+
+`settings.homebrewOnly` : liste de genres (ci-dessus) pour lesquels la table ne voit que le contenu maison.
+
 ## Jouer
 
 | Méthode | Route | Notes |

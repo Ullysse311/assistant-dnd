@@ -107,8 +107,10 @@ export function onEvent(evt) {
     case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); break;
     case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
-    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); break;
+    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); break;
     case 'dice': invalidate(`${base}/dice`); break;
+    // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
+    case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); break;
     case 'notification': invalidate('/api/notifications'); break;
     // administration (QA MJ-25) : une action arrivée d'ailleurs (autre administrateur, lien de réinitialisation utilisé,
     // compte créé par invitation, sauvegarde) : comptes, invitations, journal et sauvegardes relus

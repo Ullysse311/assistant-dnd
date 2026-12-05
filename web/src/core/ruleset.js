@@ -6,17 +6,30 @@
 import { dataUrl, rulesetId, RULESETS } from '../../../shared/rulesets.js';
 
 let current = rulesetId(null);
+let campaignId = null;
+let onlyKinds = [];
 
 /** Appelé à chaque rendu avec les réglages de la campagne affichée (aucune campagne : SRD 5.2.1). */
-export function setCampaignRuleset(settings) { current = rulesetId(settings?.ruleset); }
+export function setCampaignRuleset(settings, cid = null) {
+  current = rulesetId(settings?.ruleset);
+  campaignId = cid || null;
+  onlyKinds = Array.isArray(settings?.homebrewOnly) ? settings.homebrewOnly : [];
+}
+/** Genres pour lesquels la campagne n'affiche que son contenu maison (version personnalisée). */
+export const homebrewOnly = () => onlyKinds;
+export const currentCampaignId = () => campaignId;
 export const currentRuleset = () => current;
 export const currentRulesetInfo = () => RULESETS[current];
 /** Adresse d'un fichier de référence pour la version de la campagne affichée. */
 export const refUrl = (file, rs = current) => dataUrl(rs, file);
 /** Clé de cache d'un fichier de référence (même forme que les autres données : data:/data/…). */
 export const refKey = (file, rs = current) => `data:${refUrl(file, rs)}`;
-/** Adresse de l'API de référence (/api/srd…) pour la version de la campagne : srdApi('/monstre/goblin'). */
+/**
+ * Adresse de l'API de référence pour la campagne affichée : srdApi('/monstre/goblin'). Dans une campagne, la référence
+ * de la campagne (version de règles + contenu maison : /api/campaigns/<cid>/reference…) ; sinon /api/srd….
+ */
 export function srdApi(p, rs = current) {
+  if (campaignId) return `/api/campaigns/${encodeURIComponent(campaignId)}/reference${p}`;
   const url = `/api/srd${p}`;
   return rs === 'srd52' ? url : `${url}${url.includes('?') ? '&' : '?'}ruleset=${encodeURIComponent(rs)}`;
 }

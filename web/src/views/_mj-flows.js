@@ -4,7 +4,7 @@
 import { esc, clone } from '../core/util.js';
 import { t, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
-import { refreshEntries, hasView, patchData, memberName, gmIds, srdAttribHtml, monstersKey } from './_mj.js';
+import { refreshEntries, hasView, patchData, memberName, gmIds, srdAttribHtml, monstersKey, loadMergedMonsters } from './_mj.js';
 import { indexMonsters, combatants } from './_mj-enc.js';
 // combat partagé : fourni par l'équipe « soirée » (crée le combat ou complète celui que je mène)
 import { startEncounter } from './_soiree.js';
@@ -44,7 +44,7 @@ async function loadMonsters(ctx) {
   const key = monstersKey();
   const cached = ctx.store.get(key);
   if (cached) return cached;
-  return ctx.store.fetch(key, { loader: () => fetch(key, { credentials: 'same-origin' }).then((r) => r.json()) });
+  return ctx.store.fetch(key, { loader: loadMergedMonsters });
 }
 /**
  * Lance une rencontre préparée : créatures cachées ou non, personnages ajoutés d'office (facultatif : sinon chaque

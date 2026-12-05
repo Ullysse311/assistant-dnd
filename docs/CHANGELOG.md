@@ -1,14 +1,15 @@
 # Journal des versions
 
-## Prochaine version (en préparation) — versions de règles
+## Prochaine version (en préparation) — versions de règles et contenu maison
 
-Le numéro sera fixé à la publication. Aucune migration de base : la version de règles est un réglage de campagne ; toutes les campagnes existantes restent en règles 2024 (SRD 5.2.1). Rien à faire côté administrateur.
+Le numéro sera fixé à la publication. **Une migration, seulement additive** (`008_homebrew.sql` : nouvelle table `homebrew`, appliquée automatiquement au démarrage ; aucune donnée existante n'est modifiée). La version de règles est un réglage de campagne ; toutes les campagnes existantes restent en règles 2024 (SRD 5.2.1). Rien à faire côté administrateur.
 
 - **Version de règles par campagne** : à la création d'une campagne (Réglages → Administration), le choix entre **Règles 2024 (SRD 5.2.1)** et **Règles 2014 (SRD 5.1)** ; le MJ peut changer ensuite dans Réglages → Campagne → Réglages de jeu (avec confirmation).
 - **SRD 5.1 complet** (CC-BY-4.0, attribution officielle affichée) : 319 sorts, 325 monstres, 308 objets magiques, 222 objets d'équipement, 12 classes et leurs sous-classes (avec les colonnes des tables de classe), 13 espèces et sous-espèces, l'historique et le don du SRD 5.1, états, glossaire et 282 pages de règles. Noms français repris de la VF quand la fiche existe aussi en 2024.
 - **Ce qui suit la version** : compendium Règles (pastille de version, attribution), monstres des rencontres, du combat, du bestiaire et de l'écran du MJ, recherche de campagne, connecteur Claude (`srd_lookup`, `srd_get`, `search` : résultat avec la version et son attribution) et IA. La fiche de personnage, la création guidée et la montée de niveau restent sur le moteur des règles 2024.
 - **Pour les développeurs** : registre `shared/rulesets.js`, données par version dans `web/data/rulesets/<id>/` (même format que le SRD 5.2.1, plus le genre `historique`), convertisseur `scripts/rulesets/open5e.mjs` depuis la base ouverte Open5e (refuse tout document hors licence ouverte), `GET /api/srd/*?ruleset=`.
-- Tests : registre et données de chaque version (format, index, licences), API et connecteur selon la version de la campagne, deux scénarios de navigateur (création en SRD 5.1 par l'administrateur en français ; changement de version par le MJ en anglais, puis retour).
+- **Contenu maison (version personnalisée)** : le MJ crée dans Réglages → Campagne ses sorts, monstres, objets magiques, équipement, classes, sous-classes, espèces, historiques, dons et règles (formulaire par genre, brouillon ou publié), les exporte et les importe en fichier JSON, et peut réserver un genre au seul contenu maison. La table les retrouve dans le compendium (pastille « Maison »), les rencontres, le combat, la recherche et le connecteur Claude ; les statistiques d'un monstre maison suivent la règle de visibilité des monstres.
+- Tests : registre et données de chaque version (format, index, licences), API et connecteur selon la version de la campagne, contenu maison (validation, droits, brouillons, import tout-ou-rien, export, « contenu maison seulement », statistiques masquées au joueur, connecteur), trois scénarios de navigateur (création en SRD 5.1 par l'administrateur en français ; changement de version par le MJ en anglais, puis retour ; contenu maison créé et importé par le MJ en anglais, vu par un joueur au téléphone).
 
 ## 2.0.1 (4 décembre 2026) — mise à jour en douceur
 

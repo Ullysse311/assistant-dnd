@@ -146,6 +146,17 @@ Each campaign has its own **rules version**, chosen when it is created (Settings
 
 Switching versions does not touch sheets or notes; a creature already linked to a monster that does not exist in the new version only loses its displayed stats.
 
+### Homebrew content (custom version)
+
+**Settings → Campaign → Homebrew content** (GM): your own spells, monsters, magic items, equipment, classes, subclasses, species, backgrounds, feats and rules, private to the campaign.
+
+- **New entry**: pick the kind, then fill in the form (English name, French name, the kind's fields, a Markdown description). A monster's abilities or a species' traits are written "Name. Text", separated by a blank line; class features "3 Name. Text" (level first).
+- **Draft** ("Published" unchecked): only you see it. **Published**: the table finds it in the **Rules** compendium (**Homebrew** pill), encounters and combat (monsters), search and the Claude connector. A homebrew monster's stats follow your "Monster stats for players" setting.
+- **Export** gives a JSON file of all the homebrew content; **Import** takes it back (into another campaign, for example): added, or replacing the entries with the same name. A rejected file imports nothing and says which entry is wrong.
+- **Homebrew only**: for the checked kinds, the table only sees your entries (for example your own species instead of those of the rules version).
+
+This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
+
 ### Backups from the app
 
 **Settings → Administration → Backups**:

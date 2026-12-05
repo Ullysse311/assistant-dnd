@@ -16,6 +16,7 @@ import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
+import { maisonPanel, maisonActions } from './_maison.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -439,6 +440,7 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'campTz', label: t('sante.tz'), type: 'select', value: st.timezone || 'Europe/Paris', options: timeZones(st.timezone), hint: t('sante.tzHint') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button></div></form>
     ${sub(th('marches.set.title'), jeu(ctx), 'k-jeu')}
+    ${sub(th('hb.title'), maisonPanel(ctx), 'k-maison')}
     ${sub(th('outils.camp.members'), `<p class="hint">${th('outils.camp.membersHint')}</p>${members}`, 'k-members')}
     ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
     ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
@@ -725,6 +727,7 @@ export default {
       <div class="ou-set" data-key="set">${nav}<div class="ou-set-b" data-key="body">${secs.map((s) => section(ctx, s, RENDER[s.id](ctx))).join('')}</div></div>`;
   },
   actions: {
+    ...maisonActions,
     'ou-sec': (el, ctx) => { ctx.ui.sec = el.dataset.id; ctx.ui.goto = null; ctx.render(); scrollToSection(el.dataset.id, true); },
     'settings-logout': () => signOut(),
     'sound-test': () => play('dice'),

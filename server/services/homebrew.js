@@ -1,0 +1,279 @@
+// Contenu maison de la campagne (versions de règles, lot 2 : version « personnalisée »).
+// Le MJ écrit ou importe des fiches de règles (sorts, monstres, objets, équipement, classes, sous-classes, dons,
+// espèces, historiques, règles) au format des données SRD (web/data/srd-*.json) : le compendium, les rencontres, le
+// combat, la recherche et le connecteur Claude les montrent à côté de celles de la version de règles de la campagne.
+// - Lecture : membres de la campagne, fiches publiées ; brouillons (published = 0) : MJ seulement.
+// - Écriture : MJ de la campagne ou administrateur. Tout est validé et borné ici (champ par champ, selon le genre) :
+//   le texte reste une donnée, échappé à l'affichage (esc/md) comme toute saisie.
+// - Réglage settings.homebrewOnly : genres pour lesquels la campagne n'affiche QUE le contenu maison (par ex. espèces
+//   maison seulement) ; le contenu de la version de règles de ces genres disparaît du compendium et de la recherche.
+import { newId, now } from '../lib/ids.js';
+import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
+import { str, int, bool, oneOf } from '../lib/validate.js';
+import { parseJson, toJson } from '../db/index.js';
+import { stripUnsafeKeys } from '../lib/safekeys.js';
+import * as srd from './srd.js';
+
+export const HB_KINDS = ['sort', 'monstre', 'objet', 'equipement', 'classe', 'sousclasse', 'don', 'espece', 'historique', 'regle'];
+export const MAX_ITEMS = 2000;
+const MAX_IMPORT = 500;
+const PREFIX = 'hb-';
+
+// ------------------------------------------------------------ validation par genre
+const S = (max) => ({ t: 'str', max });
+const TEXT = { t: 'str', max: 20000, multiline: true };
+const PAIRS = { t: 'pairs', max: 40 };
+const FEATS = { t: 'feats', max: 120 };
+const SPEC = {
+  sort: { lvl: { t: 'int', min: 0, max: 9 }, sch: S(40), schfr: S(40), ct: S(160), rng: S(80), cmp: S(20), mat: S(300), dur: S(80), conc: { t: 'bool' }, rit: { t: 'bool' }, cls: { t: 'list', max: 20, len: 60 }, hl: { t: 'str', max: 4000, multiline: true } },
+  monstre: {
+    sz: S(20), ty: S(60), al: S(60), ac: { t: 'int', min: 0, max: 50 }, hp: { t: 'int', min: 1, max: 10000 }, hd: S(40), spd: S(160), ab: { t: 'abil' }, sv: S(300), sk: S(300), sen: S(300), lng: S(300),
+    cr: { t: 'cr' }, xp: { t: 'int', min: 0, max: 1000000, opt: true }, vul: S(300), res: S(300), imm: S(300), ci: S(300), tr: PAIRS, ac_: PAIRS, ba: PAIRS, re: PAIRS, la: PAIRS,
+  },
+  objet: { cat: S(60), rar: S(80), rarfr: S(80), att: { t: 'bool' } },
+  equipement: { cat: { t: 'list', max: 6, len: 60 }, q: { t: 'num', min: 0, max: 1e7, opt: true }, u: { t: 'enum', of: ['cp', 'sp', 'ep', 'gp', 'pp'] }, w: { t: 'num', min: 0, max: 1e5, opt: true }, dmg: S(60), pr: { t: 'list', max: 12, len: 80 }, rg: S(20), ca: S(60) },
+  classe: { hd: { t: 'int', min: 4, max: 20 }, f: FEATS },
+  sousclasse: { cls: S(60), sum: S(200), f: FEATS },
+  don: { ty: S(40), pre: S(200) },
+  espece: { sz: S(20), spd: { t: 'int', min: 0, max: 200, opt: true }, tr: PAIRS },
+  historique: { tr: PAIRS },
+  regle: { tag: S(80) },
+};
+const XP = { 0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000, 22: 41000, 23: 50000, 24: 62000, 25: 75000, 26: 90000, 27: 105000, 28: 120000, 29: 135000, 30: 155000 };
+const CR_OK = new Set(Object.keys(XP).map(Number));
+const pairText = (v, name, max) => str(v, { name, max, trim: false }).replace(/\r\n/g, '\n');
+
+function field(spec, v, name) {
+  switch (spec.t) {
+    case 'str': return spec.multiline ? (v == null ? '' : pairText(v, name, spec.max)) : str(v ?? '', { name, max: spec.max });
+    case 'int': if (spec.opt && (v == null || v === '')) return undefined; return int(v ?? spec.min, { name, min: spec.min, max: spec.max });
+    case 'num': {
+      if (spec.opt && (v == null || v === '')) return undefined;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < spec.min || n > spec.max) throw bad(`Champ « ${name} » : nombre entre ${spec.min} et ${spec.max} attendu.`, 'bad_number', { field: name });
+      return n;
+    }
+    case 'bool': return bool(v, false);
+    case 'enum': return v == null || v === '' ? spec.of[3] || spec.of[0] : oneOf(String(v), spec.of, { name });
+    case 'list': {
+      const a = v == null ? [] : Array.isArray(v) ? v : String(v).split(',');
+      if (a.length > spec.max) throw bad(`Champ « ${name} » : ${spec.max} éléments au plus.`, 'too_long', { field: name });
+      return a.map((x) => str(x, { name, max: spec.len })).filter(Boolean);
+    }
+    case 'abil': {
+      const a = Array.isArray(v) ? v : [10, 10, 10, 10, 10, 10];
+      if (a.length !== 6) throw bad('Caractéristiques : six valeurs attendues (FOR, DEX, CON, INT, SAG, CHA).', 'bad_value', { field: name });
+      return a.map((x, i) => int(x, { name: `${name}[${i}]`, min: 1, max: 30 }));
+    }
+    case 'cr': {
+      const n = typeof v === 'string' && /^\d+\/\d+$/.test(v) ? Number(v.split('/')[0]) / Number(v.split('/')[1]) : Number(v ?? 0);
+      if (!CR_OK.has(n)) throw bad('Facteur de puissance : 0, 1/8, 1/4, 1/2 ou un entier de 1 à 30.', 'bad_value', { field: name });
+      return n;
+    }
+    case 'pairs': {
+      const a = v == null ? [] : v;
+      if (!Array.isArray(a) || a.length > spec.max) throw bad(`Champ « ${name} » : liste de ${spec.max} éléments au plus.`, 'bad_value', { field: name });
+      return a.map((x, i) => {
+        const p = Array.isArray(x) ? { n: x[0], d: x[1] } : x || {};
+        const out = { n: str(p.n ?? '', { name: `${name}[${i}].n`, max: 160 }), d: pairText(p.d ?? '', `${name}[${i}].d`, 6000) };
+        if (p.fr) out.fr = str(p.fr, { name: `${name}[${i}].fr`, max: 160 });
+        return out;
+      }).filter((p) => p.n || p.d);
+    }
+    case 'feats': {
+      const a = v == null ? [] : v;
+      if (!Array.isArray(a) || a.length > spec.max) throw bad(`Champ « ${name} » : liste de ${spec.max} éléments au plus.`, 'bad_value', { field: name });
+      return a.map((x, i) => ({
+        id: str(x?.id || '', { name: `${name}[${i}].id`, max: 80 }) || `f${i + 1}`,
+        n: str(x?.n ?? '', { name: `${name}[${i}].n`, min: 1, max: 160 }),
+        fr: str(x?.fr ?? '', { name: `${name}[${i}].fr`, max: 160 }),
+        lv: int(x?.lv ?? 1, { name: `${name}[${i}].lv`, min: 1, max: 20 }),
+        sub: str(x?.sub ?? '', { name: `${name}[${i}].sub`, max: 120 }),
+        d: pairText(x?.d ?? '', `${name}[${i}].d`, 8000),
+      }));
+    }
+    default: return undefined;
+  }
+}
+
+/** Fiche validée et bornée au format des données SRD du genre (champs inconnus retirés). */
+export function normalize(kind, data) {
+  const k = oneOf(kind, HB_KINDS, { name: 'genre' });
+  const d = stripUnsafeKeys(data && typeof data === 'object' && !Array.isArray(data) ? data : {});
+  const out = { n: str(d.n, { name: 'nom', min: 1, max: 120 }), fr: str(d.fr ?? '', { name: 'nom français', max: 120 }), d: field(TEXT, d.d, 'description') };
+  for (const [key, spec] of Object.entries(SPEC[k])) {
+    const v = field(spec, d[key], key);
+    if (v !== undefined) out[key] = v;
+  }
+  // monstre : blocs en paires [nom, texte] (srd-monstres.json) ; espèce, historique : objets { n, fr?, d } (srd-classes.json)
+  if (k === 'monstre') {
+    for (const key of ['tr', 'ac_', 'ba', 're', 'la']) out[key] = out[key].map((p) => [p.n, p.d]);
+    if (out.xp === undefined) out.xp = XP[out.cr] ?? 0;
+    out.pb = Math.max(2, Math.ceil(Math.max(out.cr, 1) / 4) + 1);
+    out.init = Math.floor((out.ab[1] - 10) / 2);
+    out.initScore = 10 + out.init;
+  }
+  if (k === 'equipement' && !out.cat.length) out.cat = ['Adventuring Gear'];
+  return out;
+}
+const slugOf = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'fiche';
+
+// ------------------------------------------------------------ lecture
+const canWrite = (actor) => actor.isGm || actor.user?.isAdmin;
+function rowOut(r) {
+  const data = parseJson(r.data) || {};
+  return { id: r.id, kind: r.kind, slug: r.slug, ref: PREFIX + r.slug, published: !!r.published, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, data: { ...data, id: PREFIX + r.slug, hb: true } };
+}
+function rows(ctx, actor, { kind } = {}) {
+  const pub = actor.isGm ? '' : 'AND published = 1';
+  const k = kind ? 'AND kind = @kind' : '';
+  return ctx.db.prepare(`SELECT * FROM homebrew WHERE campaign_id = @cid ${pub} ${k} ORDER BY kind, slug`).all({ cid: actor.campaignId, kind });
+}
+export function list(ctx, actor, { kind } = {}) {
+  if (kind !== undefined && kind !== '') oneOf(kind, HB_KINDS, { name: 'genre' });
+  return rows(ctx, actor, { kind: kind || undefined }).map(rowOut);
+}
+export function get(ctx, actor, id) {
+  const r = ctx.db.prepare('SELECT * FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
+  if (!r || (!r.published && !actor.isGm)) throw notFound('Fiche maison introuvable.');
+  return rowOut(r);
+}
+/** Fiche maison par genre et référence (« hb-<slug> »), ou null. */
+export function byRef(ctx, actor, kind, ref) {
+  if (!String(ref).startsWith(PREFIX)) return null;
+  const r = ctx.db.prepare('SELECT * FROM homebrew WHERE campaign_id = ? AND kind = ? AND slug = ?').get(actor.campaignId, kind, String(ref).slice(PREFIX.length));
+  return r && (r.published || actor.isGm) ? rowOut(r) : null;
+}
+
+// ------------------------------------------------------------ écriture (MJ, administrateur)
+function uniqueSlug(ctx, cid, kind, base, exceptId = null) {
+  let s = base; let i = 2;
+  while (ctx.db.prepare('SELECT id FROM homebrew WHERE campaign_id = ? AND kind = ? AND slug = ? AND id IS NOT ?').get(cid, kind, s, exceptId)) s = `${base}-${i++}`;
+  return s;
+}
+const publish = (ctx, actor, id, action) => ctx.hub?.publish(actor.campaignId, { kind: 'homebrew', id, action });
+
+export function create(ctx, actor, { kind, data, published = true, slug } = {}, { quiet = false } = {}) {
+  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  const n = ctx.db.prepare('SELECT COUNT(*) AS n FROM homebrew WHERE campaign_id = ?').get(actor.campaignId).n;
+  if (n >= MAX_ITEMS) throw bad(`Contenu maison : ${MAX_ITEMS} fiches au plus par campagne.`, 'too_many');
+  const rec = normalize(kind, data);
+  const id = newId();
+  const t = now();
+  const s = uniqueSlug(ctx, actor.campaignId, kind, slugOf(slug || rec.n));
+  ctx.db.prepare('INSERT INTO homebrew (id, campaign_id, kind, slug, data, published, version, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)')
+    .run(id, actor.campaignId, kind, s, toJson(rec), bool(published, true) ? 1 : 0, actor.userId, t, t);
+  if (!quiet) publish(ctx, actor, id, 'created');
+  return get(ctx, actor, id);
+}
+export function update(ctx, actor, id, { data, published, ifVersion } = {}) {
+  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  const r = ctx.db.prepare('SELECT * FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
+  if (!r) throw notFound('Fiche maison introuvable.');
+  if (ifVersion !== undefined && Number(ifVersion) !== r.version) throw conflict(undefined, { current: rowOut(r) });
+  const rec = data !== undefined ? normalize(r.kind, data) : parseJson(r.data);
+  const slug = data !== undefined && rec.n !== parseJson(r.data)?.n ? uniqueSlug(ctx, actor.campaignId, r.kind, slugOf(rec.n), r.id) : r.slug;
+  ctx.db.prepare('UPDATE homebrew SET data = ?, slug = ?, published = ?, version = version + 1, updated_at = ? WHERE id = ?')
+    .run(toJson(rec), slug, published === undefined ? r.published : (bool(published) ? 1 : 0), now(), r.id);
+  publish(ctx, actor, r.id, 'updated');
+  return get(ctx, actor, r.id);
+}
+export function remove(ctx, actor, id) {
+  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  const r = ctx.db.prepare('SELECT id FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
+  if (!r) throw notFound('Fiche maison introuvable.');
+  ctx.db.prepare('DELETE FROM homebrew WHERE id = ?').run(r.id);
+  publish(ctx, actor, r.id, 'deleted');
+  return { ok: true };
+}
+
+/**
+ * Import d'un fichier de contenu maison : { format: 'grimoire-homebrew', items: [{ kind, data, published? }] } ou
+ * directement la liste. Tout ou rien : la première fiche invalide annule l'import (message avec son numéro).
+ * mode 'add' (défaut) : ajoute (noms déjà pris : « -2 ») ; 'replace' : une fiche du même genre et du même nom est
+ * remplacée.
+ */
+export function importItems(ctx, actor, body = {}) {
+  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  const items = Array.isArray(body) ? body : Array.isArray(body.items) ? body.items : null;
+  if (!items) throw bad('Fichier de contenu maison : liste « items » attendue.', 'bad_request');
+  if (items.length > MAX_IMPORT) throw bad(`Import : ${MAX_IMPORT} fiches au plus à la fois.`, 'too_many');
+  const mode = body.mode === 'replace' ? 'replace' : 'add';
+  // validation complète d'abord (aucune écriture si une fiche est invalide)
+  const ready = items.map((it, i) => {
+    try { return { kind: oneOf(it?.kind, HB_KINDS, { name: 'genre' }), rec: normalize(it?.kind, it?.data ?? it), published: it?.published === undefined ? true : bool(it.published) }; } catch (e) {
+      e.message = `Fiche n° ${i + 1} : ${e.message}`; throw e;
+    }
+  });
+  const out = { created: 0, replaced: 0 };
+  ctx.db.transaction(() => {
+    for (const x of ready) {
+      const same = mode === 'replace' ? ctx.db.prepare('SELECT id FROM homebrew WHERE campaign_id = ? AND kind = ? AND slug = ?').get(actor.campaignId, x.kind, slugOf(x.rec.n)) : null;
+      if (same) { ctx.db.prepare('UPDATE homebrew SET data = ?, published = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(x.rec), x.published ? 1 : 0, now(), same.id); out.replaced++; }
+      else { create(ctx, actor, { kind: x.kind, data: x.rec, published: x.published }, { quiet: true }); out.created++; }
+    }
+  })();
+  publish(ctx, actor, null, 'imported');
+  return { ...out, total: list(ctx, actor).length };
+}
+/** Export de tout le contenu maison (MJ) au format d'import. */
+export function exportAll(ctx, actor) {
+  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  return { format: 'grimoire-homebrew', version: 1, exportedAt: now(), items: list(ctx, actor).map((x) => { const { id: _id, hb: _hb, ...data } = x.data; return { kind: x.kind, published: x.published, data }; }) };
+}
+
+// ------------------------------------------------------------ référence fusionnée (version de règles + contenu maison)
+const MTYPE_FR = { beast: 'bête', dragon: 'dragon', monstrosity: 'créature monstrueuse', fiend: 'fiélon', humanoid: 'humanoïde', undead: 'mort-vivant', celestial: 'céleste', elemental: 'élémentaire', construct: 'créature artificielle', giant: 'géant', fey: 'fée', aberration: 'aberration', plant: 'plante', ooze: 'vase' };
+const crText = (cr) => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[cr] || String(cr));
+/** Sous-titre d'index (français, comme srd-index.json ; l'interface le traduit). */
+export function subOf(kind, d) {
+  switch (kind) {
+    case 'sort': return `${d.lvl ? `Niveau ${d.lvl}` : 'Sort mineur'} · ${d.schfr || d.sch || ''}`.replace(/ · $/, '');
+    case 'monstre': return `FP ${crText(d.cr)} · ${MTYPE_FR[String(d.ty || '').toLowerCase()] || d.ty || ''}`;
+    case 'objet': return `${d.rarfr || d.rar || ''}${d.att ? ' · harmonisation' : ''}`;
+    case 'equipement': return d.q != null ? `${d.q} ${d.u || 'gp'}` : '';
+    case 'classe': return `Classe · d${d.hd || 8}`;
+    case 'sousclasse': return `Sous-classe · ${d.cls || ''}`;
+    case 'don': return `Don${d.ty ? ` · ${d.ty}` : ''}`;
+    case 'espece': return 'Espèce';
+    case 'historique': return 'Historique';
+    default: return `Règles${d.tag ? ` · ${d.tag}` : ''}`;
+  }
+}
+const settingsOf = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(cid)?.settings) || {};
+/** Genres pour lesquels la campagne n'affiche que son contenu maison (settings.homebrewOnly). */
+export function onlyKinds(ctx, cid) {
+  const v = settingsOf(ctx, cid).homebrewOnly;
+  return Array.isArray(v) ? v.filter((k) => HB_KINDS.includes(k)) : [];
+}
+/** Lignes d'index du contenu maison lisible par l'acteur : { kind, id, en, fr, sub, hb, draft }. */
+export function indexRows(ctx, actor) {
+  return rows(ctx, actor).map((r) => { const d = parseJson(r.data) || {}; return { kind: r.kind, id: PREFIX + r.slug, en: d.n, fr: d.fr || '', sub: subOf(r.kind, d), hb: true, ...(r.published ? {} : { draft: true }) }; });
+}
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/**
+ * Recherche dans la référence de la campagne : version de règles (sans les genres « maison seulement ») + contenu
+ * maison (d'abord, à score égal). Même forme que srd.search.
+ */
+export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
+  const ruleset = srd.rulesetFor(ctx, actor.campaignId);
+  const only = new Set(onlyKinds(ctx, actor.campaignId));
+  const max = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
+  const base = srd.available(ctx, { ruleset }) ? srd.search(ctx, q, { kind, limit: 100, ruleset }).filter((h) => !only.has(h.kind)) : [];
+  const n = norm(q).trim();
+  if (!n) return [];
+  const words = n.split(/\s+/);
+  const hb = indexRows(ctx, actor).filter((r) => (!kind || r.kind === kind) && words.every((w) => norm(`${r.en} ${r.fr}`).includes(w)))
+    .map((r) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub, hb: true }));
+  return [...hb, ...base].slice(0, max);
+}
+/** Fiche de la référence de la campagne (maison si « hb-… », sinon la version de règles), avec sa provenance. */
+export function getRef(ctx, actor, kind, id) {
+  const k = oneOf(kind, srd.KINDS, { name: 'type' });
+  const ruleset = srd.rulesetFor(ctx, actor.campaignId);
+  const hb = HB_KINDS.includes(k) ? byRef(ctx, actor, k, id) : null;
+  if (hb) return { kind: k, item: hb.data, homebrew: { id: hb.id, published: hb.published, version: hb.version }, ruleset, attribution: null };
+  if (onlyKinds(ctx, actor.campaignId).includes(k)) return null;
+  const rec = srd.get(ctx, k, String(id), { ruleset });
+  return rec ? { kind: k, item: rec, ruleset, attribution: srd.attributionOf(ruleset) } : null;
+}

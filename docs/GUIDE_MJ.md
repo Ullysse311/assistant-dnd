@@ -144,6 +144,17 @@ Chaque campagne a sa **version de règles**, choisie à la création (Réglages 
 
 Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà liée à un monstre qui n'existe pas dans la nouvelle version perd seulement ses statistiques affichées.
 
+### Contenu maison (version personnalisée)
+
+**Réglages → Campagne → Contenu maison** (MJ) : tes propres sorts, monstres, objets magiques, équipement, classes, sous-classes, espèces, historiques, dons et règles, propres à la campagne.
+
+- **Nouvelle fiche** : choisis le genre, puis remplis le formulaire (nom anglais, nom français, champs du genre, description en Markdown). Les capacités d'un monstre ou les traits d'une espèce s'écrivent « Nom. Texte », séparés par une ligne vide ; les aptitudes d'une classe « 3 Nom. Texte » (niveau en tête).
+- **Brouillon** (case « Publiée » décochée) : toi seul la vois. **Publiée** : la table la retrouve dans le compendium **Règles** (pastille **Maison**), les rencontres et le combat (monstres), la recherche et le connecteur Claude. Les statistiques d'un monstre maison suivent ton réglage « Statistiques des monstres pour les joueurs ».
+- **Exporter** donne un fichier JSON de tout le contenu maison ; **Importer** le reprend (dans une autre campagne, par exemple) : en ajout, ou en remplaçant les fiches de même nom. Un fichier refusé n'importe rien et dit quelle fiche pose problème.
+- **Contenu maison seulement** : pour les genres cochés, la table ne voit plus que tes fiches (par exemple tes propres espèces à la place de celles de la version de règles).
+
+Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
+
 Un lien de réinitialisation, une invitation ou un écran de table cesse de marcher si la personne qui l'a créé perd ses droits (administration retirée, plus MJ) ou est bloquée.
 
 ### Sauvegardes depuis l'appli

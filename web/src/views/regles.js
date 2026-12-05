@@ -10,7 +10,9 @@ import { usePhrases, phraseLi, phraseMatch, featureLi } from './_dire.js';
 import * as W from './_wiki.js';
 import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
-import { srdApi, currentRuleset } from '../core/ruleset.js';
+import { srdApi, currentRuleset, homebrewOnly } from '../core/ruleset.js';
+
+const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
 
 const TABS = ['srd', 'lexique', 'commandes'];
@@ -29,9 +31,13 @@ export function toggleFav(ctx, kind, id) {
 export function useIndex(ctx) {
   const raw = useRefData(ctx, 'srd-index.json');
   const cls = useRefData(ctx, 'srd-classes.json');
+  // contenu maison de la campagne (version personnalisée) : ajouté en tête ; genres « maison seulement » : SRD retiré
+  const hb = ctx.cid && ctx.role ? ctx.use(ctx.path('/homebrew/index')) : null;
   if (raw.error) return { error: raw.error };
   if (!raw.data) return { loading: true };
-  return { list: buildIndex(raw.data, cls.data) };
+  const only = new Set(hb?.data?.only || homebrewOnly());
+  const mine = (hb?.data?.items || []).map((r) => ({ ...r, key: normKey(`${r.en} ${r.fr || ''}`) }));
+  return { list: [...mine, ...buildIndex(raw.data, cls.data).filter((r) => !only.has(r.kind))] };
 }
 export const entryHref = (ctx, r) => ctx.href({ cid: ctx.cid, view: 'regles', id: r.kind, rest: [r.id] });
 
@@ -143,7 +149,7 @@ function detail(ctx, kind, id) {
     <p class="ou-kind">${th('outils.srd.k.' + kind)}</p>
     <h2 id="ou-det-h" tabindex="-1">${ctx.srdTerm(x)}</h2>
     ${body}
-    ${attributionHtml()}</article>`;
+    ${q.data?.homebrew ? `<p class="ou-attrib hb-src" data-key="hb-src">${th('hb.source')}${W.isGm(ctx) ? ` <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'campagne' }))}">${th('hb.manage')}</a>` : ''}</p>` : attributionHtml()}</article>`;
 }
 
 function results(ctx, idx) {
@@ -169,7 +175,7 @@ function results(ctx, idx) {
     body = `<div class="ou-srd-start" data-key="start"><p class="muted">${th('outils.srd.start')}</p><div class="chips">${ex.map((r) => `<button type="button" class="chip" data-a="ou-srd-try" data-q="${esc(ctx.lang === 'fr' && r.fr ? r.fr : r.en)}">${icon('search')}${ctx.srdTerm({ n: r.en, fr: r.fr }, { bold: false })}</button>`).join('')}</div></div>`;
   }
   else if (!list.length) body = `<div class="empty" data-key="none"><p>${th(filter === 'favs' && !(favs.length && q) ? 'outils.srd.noFavs' : 'outils.srd.none', { q })}</p></div>`;
-  else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
+  else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}${r.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}${r.draft ? ` <span class="pill warn">${th('hb.draft')}</span>` : ''}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
     ${list.length >= 60 ? `<p class="small muted">${th('outils.srd.more')}</p>` : ''}`;
   // réglage du MJ : dans la liste (filtre Monstres) seulement si aucune fiche de monstre n'est ouverte (elle le porte déjà)
   const gmSet = W.isGm(ctx) && (filter === 'monstre' || ctx.route.params.get('srdset')) && ctx.route.id !== 'monstre' ? srdModeHtml(ctx, W.useSrdStats(ctx).mode, 'l') : '';
