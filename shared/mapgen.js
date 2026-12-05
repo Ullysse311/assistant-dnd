@@ -1,8 +1,9 @@
 /* Cartes (chantier D) : générateurs DÉTERMINISTES (même graine, mêmes paramètres → même carte, sur tout moteur JS).
-   Donjon (salles, couloirs, portes, escaliers), grotte (automate cellulaire) et région en hexagones (terrains, villages,
-   routes). Seules opérations utilisées pour décider : + − × ÷, racine carrée, plancher (exactes en IEEE 754 sur tous
+   Donjon (salles, couloirs, portes, escaliers), grotte (automate cellulaire) et région (terrains, villages, routes),
+   chacun en cases carrées OU en hexagones (2.2) : le plan se trace en colonnes et lignes, que la géométrie relie (une
+   ligne ou une colonne de cases voisines l'est aussi en hexagones) ; même graine, autre forme : le même plan. Seules opérations utilisées pour décider : + − × ÷, racine carrée, plancher (exactes en IEEE 754 sur tous
    les moteurs) ; aucun sinus ni exponentielle. Rapide : une grande carte se génère en quelques millisecondes. */
-import { SQ, HEX, FEAT, featChar, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V } from './mapdata.js';
+import { SQ, HEX, FEAT, featChar, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V, LIMITS, cellAt } from './mapdata.js';
 
 // ------------------------------------------------------------ hasard reproductible
 /** Empreinte 32 bits d'une chaîne (xmur3). */
@@ -43,12 +44,16 @@ export const GEN_SIZES = {
   hex: { s: [16, 12], m: [24, 18], l: [36, 27] },
 };
 export const CELL = { square: 32, hex: 24 };
+/** Taille d'une case selon le type et la forme : un hexagone de souterrain est un peu plus petit (largeur proche d'une case). */
+export const cellFor = (type, kind) => (kind === 'hex' ? (type === 'hex' ? CELL.hex : 20) : CELL.square);
+/** Forme par défaut d'un type (cartes d'avant la 2.2) : région en hexagones, donjon et grotte en cases carrées. */
+export const defaultGrid = (type) => (type === 'hex' ? 'hex' : 'square');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let uid = 0;
 const mkId = (r, p) => `${p}${(++uid).toString(36)}${Math.floor(r() * 1e8).toString(36)}`.slice(0, 20);
 
 // ------------------------------------------------------------ donjon
-function dungeon(R, cols, rows, density) {
+function dungeon(R, cols, rows, density, geo) {
   const n = cols * rows;
   const c = new Array(n).fill(SQ.rock);
   const at = (x, y) => y * cols + x;
@@ -116,7 +121,9 @@ function dungeon(R, cols, rows, density) {
   const symbols = [], labels = [];
   const furniture = ['chest', 'statue', 'altar', 'pillar', 'fire', 'skull', 'well'];
   rooms.forEach((r, k) => {
-    labels.push({ id: mkId(R, 'l'), x: (r.x + 0.5) * CELL.square, y: (r.y + 0.6) * CELL.square, text: String(k + 1), size: 1, gm: true });
+    // numéro de salle (MJ) dans sa première case ; hexagones : au centre de cette case
+    const [lx, ly] = geo && geo.kind === 'hex' ? cellCenter(geo, at(r.x, r.y)) : [(r.x + 0.5) * CELL.square, (r.y + 0.6) * CELL.square];
+    labels.push({ id: mkId(R, 'l'), x: Math.round(lx * 10) / 10, y: Math.round(ly * 10) / 10, text: String(k + 1), size: 1, gm: true });
     if (R() < 0.35) {
       const x = r.x + R.int(r.w), y = r.y + R.int(r.h);
       if (c[at(x, y)] === SQ.floor) symbols.push({ id: mkId(R, 's'), i: at(x, y), s: furniture[R.int(furniture.length)] });
@@ -129,7 +136,7 @@ function dungeon(R, cols, rows, density) {
 }
 
 // ------------------------------------------------------------ grotte (automate cellulaire)
-function cave(R, cols, rows, density) {
+function cave(R, cols, rows, density, geo) {
   const n = cols * rows;
   const at = (x, y) => y * cols + x;
   let c = new Uint8Array(n); // 1 = roche
@@ -171,7 +178,7 @@ function cave(R, cols, rows, density) {
   for (let i = 0; i < n; i++) out[i] = !c[i] && region[i] === best ? SQ.floor : SQ.rock;
   const floors = []; for (let i = 0; i < n; i++) if (out[i] === SQ.floor) floors.push(i);
   // mares : quelques taches d'eau dans la poche
-  const g = { kind: 'square', cols, rows };
+  const g = geo || { kind: 'square', cols, rows };
   const pools = Math.round(1 + density * 3);
   for (let p = 0; p < pools; p++) {
     const start = floors[R.int(floors.length)];
@@ -238,8 +245,10 @@ class Heap {
   }
 }
 
-function hexRegion(R, cols, rows, density, orient) {
-  const g = gridInfo({ kind: 'hex', cols, rows, cell: 1, orient });
+function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
+  const g = gridInfo({ kind, cols, rows, cell: 1, orient });
+  // cases carrées : routes en diagonale aussi (huit voisins), sinon elles feraient des escaliers
+  const near = (i) => neighbors(g, i, kind === 'square');
   const n = g.n;
   const { w, h } = gridExtent(g);
   const e1 = valueNoise(R, w, h, 5), e2 = valueNoise(R, w, h, 2.5), m1 = valueNoise(R, w, h, 4), m2 = valueNoise(R, w, h, 2);
@@ -282,7 +291,7 @@ function hexRegion(R, cols, rows, density, orient) {
       if (cur === b) break;
       if (done[cur]) continue;
       done[cur] = 1;
-      for (const j of neighbors(g, cur)) {
+      for (const j of near(cur)) {
         const step = (feat[j] & FEAT.road ? 0.6 : COST[cells[j]] || 2);
         if (dist[cur] + step < dist[j]) { dist[j] = dist[cur] + step; prev[j] = cur; heap.push(dist[j] + cellDistance(g, j, b), j); }
       }
@@ -313,7 +322,8 @@ function hexRegion(R, cols, rows, density, orient) {
 }
 
 /**
- * Génère une carte. o : { type: 'dungeon'|'cave'|'hex', cols, rows, density (0..1), seed, orient ('flat'|'pointy') }.
+ * Génère une carte. o : { type: 'dungeon'|'cave'|'hex' (région), grid: 'square'|'hex' (défaut selon le type), cols, rows,
+ * density (0..1), seed, orient ('flat'|'pointy') }.
  * Renvoie le modèle de travail (couches en clair) : { kind, cols, rows, n, cell, orient, ox, oy, cells, feat, rev,
  * fogOn, labels, symbols, rooms, notes, width, height, gen }.
  */
@@ -325,22 +335,90 @@ export function generate(o = {}) {
   const density = clamp(Number.isFinite(Number(o.density)) ? Number(o.density) : 0.5, 0, 1);
   const seed = String(o.seed ?? '').slice(0, 64) || 'grimoire';
   const orient = o.orient === 'pointy' ? 'pointy' : 'flat';
+  const kind = o.grid === 'hex' || o.grid === 'square' ? o.grid : defaultGrid(type);
+  // même tirage quelle que soit la forme : le même plan en cases carrées ou en hexagones
+  const g = gridInfo({ kind, cols, rows, cell: cellFor(type, kind), orient });
   uid = 0;
   let res = null;
   for (let attempt = 0; !res && attempt < 8; attempt++) {
     const R = rng(`${type}|${cols}x${rows}|${density}|${seed}${attempt ? '#' + attempt : ''}`);
-    res = type === 'dungeon' ? dungeon(R, cols, rows, density) : type === 'cave' ? cave(R, cols, rows, density) : hexRegion(R, cols, rows, density, orient);
+    res = type === 'dungeon' ? dungeon(R, cols, rows, density, g) : type === 'cave' ? cave(R, cols, rows, density, kind === 'hex' ? g : null) : hexRegion(R, cols, rows, density, orient, kind);
   }
   if (!res) res = { cells: SQ.floor.repeat(cols * rows), rooms: [], symbols: [], labels: [] };
-  const kind = type === 'hex' ? 'hex' : 'square';
-  const g = gridInfo({ kind, cols, rows, cell: CELL[kind], orient });
   const ext = gridExtent(g);
+  const terrain = type === 'hex';
+  const pal = terrain ? 'terrain' : 'dungeon';
   return {
-    ...g, cells: res.cells, feat: kind === 'hex' ? res.feat : '', rev: 'h'.repeat(g.n), fogOn: true,
+    ...g, pal: pal === (kind === 'hex' ? 'terrain' : 'dungeon') ? null : pal,
+    cells: res.cells, feat: res.feat || (kind === 'hex' ? 'a'.repeat(g.n) : ''), rev: 'h'.repeat(g.n), fogOn: true,
     labels: res.labels, symbols: res.symbols, rooms: res.rooms, notes: {},
     width: Math.round(ext.w), height: Math.round(ext.h),
-    gen: { type, seed, density, cols, rows, orient, v: MAP_V },
+    gen: { type, seed, density, cols, rows, orient, v: MAP_V, ...(kind !== defaultGrid(type) ? { grid: kind } : {}) },
   };
+}
+
+/** Forme d'une carte générée : celle de ses paramètres (défaut du type pour une carte d'avant la 2.2). */
+export const genGrid = (gen) => (gen && (gen.grid === 'hex' || gen.grid === 'square') ? gen.grid : defaultGrid(gen?.type));
+
+/** La génération d'origine d'une carte (recalculée : même graine, mêmes réglages), ou null (carte dessinée, convertie…). */
+function previousGen(cur) {
+  if (!cur?.gen || cur.gen.conv) return null;
+  try {
+    const g0 = generate({ ...cur.gen, grid: genGrid(cur.gen) });
+    return g0.n === cur.n && g0.kind === cur.kind ? g0 : null;
+  } catch { return null; }
+}
+/** Ce que le MJ a ajouté à la main (ni généré, ni numéro de salle) : { labels, symbols, notes }, en nombre. */
+export function handmade(cur) {
+  const prev = previousGen(cur);
+  const ids = new Set(prev ? [...prev.labels, ...prev.symbols].map((x) => x.id) : []);
+  return {
+    labels: (cur.labels || []).filter((l) => !ids.has(l.id)).length,
+    symbols: (cur.symbols || []).filter((x) => !ids.has(x.id)).length,
+    notes: Object.keys(cur.notes || {}).length,
+  };
+}
+
+/**
+ * Générer à nouveau sans perdre ce que le MJ a ajouté à la main. cur : modèle actuel ; next : la nouvelle génération.
+ * keep : 'none' (tout remplacer), 'items' (garder étiquettes, symboles et notes ajoutés), 'cells' (garder aussi les cases
+ * peintes et les salles tracées à la main). Ce qui vient de l'ancienne génération est reconnu en la recalculant (même
+ * graine, mêmes réglages : mêmes identifiants et mêmes cases) ; une carte dessinée sans générateur : tout est « à la main ».
+ * Le brouillard repart caché (le nouveau plan n'a jamais été montré). Renvoie { m, kept: { labels, symbols, notes, cells } }.
+ */
+export function regenMerge(cur, next, keep = 'items') {
+  const out = { ...next, fogOn: cur.fogOn, rev: (cur.fogOn ? 'h' : 'r').repeat(next.n), image: null };
+  const kept = { labels: 0, symbols: 0, notes: 0, cells: 0 };
+  if (keep === 'none') return { m: out, kept };
+  const prev = previousGen(cur);
+  const genIds = new Set(prev ? [...prev.labels, ...prev.symbols].map((x) => x.id) : []);
+  const same = next.n === cur.n && next.kind === cur.kind && next.cols === cur.cols && next.cell === cur.cell && next.orient === cur.orient;
+  const remap = (i) => { if (same) return i; const [x, y] = cellCenter(cur, i); return cellAt(next, x, y); };
+  const labels = (cur.labels || []).filter((l) => !genIds.has(l.id) && l.x <= next.width && l.y <= next.height);
+  const symbols = [];
+  for (const s of cur.symbols || []) { if (genIds.has(s.id)) continue; const j = remap(s.i); if (j >= 0) symbols.push({ ...s, i: j }); }
+  const notes = { ...(next.notes || {}) };
+  for (const [k, v] of Object.entries(cur.notes || {})) { const j = remap(Number(k)); if (j >= 0) { notes[j] = v; kept.notes++; } }
+  out.labels = [...next.labels, ...labels].slice(0, LIMITS.labels);
+  out.symbols = [...next.symbols.filter((s) => !symbols.some((x) => x.i === s.i)), ...symbols].slice(0, LIMITS.symbols);
+  out.notes = notes;
+  kept.labels = labels.length; kept.symbols = symbols.length;
+  if (keep === 'cells' && same) {
+    const cells = out.cells.split(''), feat = out.feat ? out.feat.split('') : null;
+    for (let i = 0; i < cur.n; i++) {
+      const base = prev ? prev.cells[i] : null;
+      if (base !== null && cur.cells[i] === base) continue;
+      if (base === null && cur.cells[i] === SQ.rock) continue; // carte dessinée : la roche n'est pas un ajout
+      if (cells[i] !== cur.cells[i]) { cells[i] = cur.cells[i]; kept.cells++; }
+      if (feat && cur.feat && cur.feat.length === cur.n && (!prev || cur.feat[i] !== (prev.feat || '')[i])) feat[i] = cur.feat[i];
+    }
+    out.cells = cells.join('');
+    if (feat) out.feat = feat.join('');
+    const genRooms = new Set((prev?.rooms || []).map((r) => `${r.x},${r.y},${r.w},${r.h}`));
+    const manualRooms = (cur.rooms || []).filter((r) => !genRooms.has(`${r.x},${r.y},${r.w},${r.h}`));
+    out.rooms = [...next.rooms, ...manualRooms].slice(0, LIMITS.rooms);
+  }
+  return { m: out, kept };
 }
 
 /** Données d'entrée « map » prêtes à enregistrer pour un modèle (généré ou édité). */

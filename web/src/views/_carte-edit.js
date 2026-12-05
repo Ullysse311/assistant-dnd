@@ -1,38 +1,64 @@
 /* Cartes (chantier D) : éditeur de la carte quadrillée (MJ ou auteur) — pinceaux, pièces, étiquettes, symboles, gomme,
    brouillard (révéler, cacher, toute une salle), annuler / refaire, enregistrement automatique (avec fusion sur conflit),
+   2.2 : sélection d'un élément (étiquette, symbole, salle, zone peinte) pour le déplacer, le modifier ou le supprimer
+   seul, gomme des éléments ou des cases, historique unique (dessin et repères), générer à nouveau en gardant les ajouts,
+   conversion cases carrées ↔ hexagones, deux palettes (souterrain, extérieur) pour toute forme de case,
    image masquée pour les joueurs quand le brouillard couvre une image importée, export PNG, générateur et calage de la
    grille sur une image. Tout le dessin vient de _carte-render.js ; la donnée de shared/mapdata.js. */
-import { decodeMap, encodeMap, cellAt, cellCorners, cellDistance, neighbors, gridInfo, gridCover, SQ, HEX, FEAT, featChar, featMask, isWalk, LIMITS, rleEncode, rleDecode } from '../../../shared/mapdata.js';
-import { generate, randomSeed, GEN_SIZES } from '../../../shared/mapgen.js';
+import { decodeMap, encodeMap, cellAt, cellCenter, cellCorners, cellDistance, neighbors, gridInfo, gridCover, SQ, HEX, FEAT, featChar, featMask, isWalk, isTerrain, LIMITS, rleEncode, rleDecode, UNKNOWN,
+  PALS, palOf, blankCode, roomAt, roomCells, floodSame, fillAround, cellsBox, shiftCell, convertModel } from '../../../shared/mapdata.js';
+import { generate, randomSeed, GEN_SIZES, regenMerge, defaultGrid } from '../../../shared/mapgen.js';
 import { mapSvg, SVG_RULES, CT_VARS } from './_carte-render.js';
 import { esc } from '../core/util.js';
 
 // ------------------------------------------------------------ outils
-export const SQ_TOOLS = [
+// Palettes : souterrain (sol, murs…) et extérieur (terrains, routes, villages), proposées pour toute forme de case (2.2).
+export const DUNGEON_TOOLS = [
   { id: 'floor', code: SQ.floor, kind: 'paint' }, { id: 'wall', code: SQ.rock, kind: 'paint' }, { id: 'door', code: SQ.door, kind: 'paint' },
   { id: 'water', code: SQ.water, kind: 'paint' }, { id: 'rough', code: SQ.rough, kind: 'paint' }, { id: 'stairs', code: SQ.stairs, kind: 'paint' },
-  { id: 'room', kind: 'drag' }, { id: 'label', kind: 'tap' }, { id: 'symbol', kind: 'tap' }, { id: 'erase', kind: 'paint' },
+  { id: 'room', kind: 'drag' },
 ];
-export const HEX_TOOLS = [
+export const TERRAIN_TOOLS = [
   ...['plain', 'forest', 'hills', 'mountain', 'water', 'swamp'].map((t) => ({ id: `t-${HEX[t]}`, code: HEX[t], kind: 'paint', terrain: t })),
-  { id: 'road', kind: 'paint' }, { id: 'village', kind: 'tap' }, { id: 'label', kind: 'tap' }, { id: 'symbol', kind: 'tap' }, { id: 'erase', kind: 'paint' },
+  { id: 'road', kind: 'paint' }, { id: 'village', kind: 'tap' },
 ];
+export const SELECT_TOOL = { id: 'select', kind: 'select' };
+const COMMON_TOOLS = [{ id: 'label', kind: 'tap' }, { id: 'symbol', kind: 'tap' }, { id: 'erase', kind: 'paint' }];
+// anciens noms (2.0 – 2.1) : les deux listes de la forme de case
+export const SQ_TOOLS = [SELECT_TOOL, ...DUNGEON_TOOLS, ...COMMON_TOOLS];
+export const HEX_TOOLS = [SELECT_TOOL, ...TERRAIN_TOOLS, ...COMMON_TOOLS];
 export const FOG_TOOLS = [{ id: 'reveal', kind: 'paint' }, { id: 'hide', kind: 'paint' }, { id: 'area', kind: 'tap' }];
-export const toolsFor = (m, mode) => (mode === 'fog' ? FOG_TOOLS : m.kind === 'hex' ? HEX_TOOLS : SQ_TOOLS);
-export const toolDef = (m, mode, id) => toolsFor(m, mode).find((t) => t.id === id) || null;
-export const defaultTool = (m, mode) => (mode === 'fog' ? 'reveal' : m.kind === 'hex' ? 't-f' : 'floor');
+/** Palette affichée : choix de la personne (pal), sinon celle de la carte (grid.pal), sinon selon la forme des cases. */
+export const palette = (m, pal) => (PALS.includes(pal) ? pal : palOf(m));
+export const toolsFor = (m, mode, pal) => (mode === 'fog' ? FOG_TOOLS : [SELECT_TOOL, ...(palette(m, pal) === 'terrain' ? TERRAIN_TOOLS : DUNGEON_TOOLS), ...COMMON_TOOLS]);
+/** Outil par son identifiant (toutes palettes : un outil choisi reste valable si la palette change). */
+export const toolDef = (m, mode, id) => (mode === 'fog' ? FOG_TOOLS : [SELECT_TOOL, ...DUNGEON_TOOLS, ...TERRAIN_TOOLS, ...COMMON_TOOLS]).find((t) => t.id === id) || null;
+/** Outil de départ : « Sélectionner » (un doigt déplace la carte et choisit un élément : rien n'est peint par mégarde). */
+export const defaultTool = (m, mode) => (mode === 'fog' ? 'reveal' : 'select');
 
 // ------------------------------------------------------------ état de l'éditeur (par carte)
 const EDS = new Map();
+const newEd = (map, m, extra = {}) => ({ id: map.id, m, version: map.version, data: map.data, undo: [], redo: [], dirty: false, saving: false, timer: null, err: '', revealedSince: 0, maskDirty: false, announce: false, oldMask: null, st: null, savedAt: null, sel: null, ...extra });
 /** Éditeur d'une carte (créé depuis sa data complète). */
 export function editorOf(map) {
   let ed = EDS.get(map.id);
   if (!ed) {
     const m = decodeMap(map.data);
-    ed = { id: map.id, m, version: map.version, data: map.data, undo: [], redo: [], dirty: false, saving: false, timer: null, err: '', revealedSince: 0, maskDirty: false, announce: false, oldMask: null, st: null, savedAt: null, ann: annOf(map.data, m) };
+    ed = newEd(map, m, { ann: annOf(map.data, m) });
     EDS.set(map.id, ed);
   }
   return ed;
+}
+/**
+ * La carte a changé sur le serveur (autre MJ, autre appareil) pendant que l'éditeur dormait sans modification en
+ * attente : il reprend la version du serveur, en gardant son historique (annuler reste possible).
+ */
+export function syncEditor(ed, map) {
+  if (!ed || !map || ed.dirty || ed.saving || ed.st || !(map.version > ed.version) || !map.data?.grid) return false;
+  try { const m = decodeMap(map.data); Object.assign(ed.m, m); } catch (e) { return false; }
+  ed.version = map.version; ed.data = map.data; ed.ann = annOf(map.data, ed.m);
+  if (ed.sel && !selection(ed)) ed.sel = null;
+  return true;
 }
 /**
  * Cases révélées au moment de la dernière annonce à la table (data.fog.ann, RLE de « r »/« h », réservé à l'auteur et au
@@ -59,16 +85,41 @@ export const peekEditor = (id) => EDS.get(id) || null;
 /** Éditeur créé à partir d'un modèle neuf (première grille posée sur une carte). */
 export function editorFromModel(map, m) {
   dropEditor(map.id);
-  const ed = { id: map.id, m, version: map.version, data: map.data, undo: [], redo: [], dirty: true, saving: false, timer: null, err: '', revealedSince: 0, maskDirty: !!(m.image && m.fogOn), announce: false, st: null, savedAt: null };
+  const ed = newEd(map, m, { dirty: true, maskDirty: !!(m.image && m.fogOn) });
   EDS.set(map.id, ed);
   return ed;
 }
 export function dropEditor(id) { const ed = EDS.get(id); if (ed) clearTimeout(ed.timer); EDS.delete(id); }
-const snap = (m) => ({ kind: m.kind, cols: m.cols, rows: m.rows, n: m.n, cell: m.cell, orient: m.orient, ox: m.ox, oy: m.oy, width: m.width, height: m.height, cells: m.cells, feat: m.feat, rev: m.rev, fogOn: m.fogOn, labels: m.labels, symbols: m.symbols, rooms: m.rooms, notes: m.notes, gen: m.gen });
-/** Enregistre l'état actuel dans la pile « annuler » (avant une modification). */
-export function checkpoint(ed) { ed.undo.push(snap(ed.m)); if (ed.undo.length > 60) ed.undo.shift(); ed.redo = []; }
-export function undo(ed) { if (!ed.undo.length) return false; ed.redo.push(snap(ed.m)); Object.assign(ed.m, ed.undo.pop()); ed.maskDirty = true; return true; }
-export function redo(ed) { if (!ed.redo.length) return false; ed.undo.push(snap(ed.m)); Object.assign(ed.m, ed.redo.pop()); ed.maskDirty = true; return true; }
+const snap = (m) => ({ kind: m.kind, cols: m.cols, rows: m.rows, n: m.n, cell: m.cell, orient: m.orient, ox: m.ox, oy: m.oy, pal: m.pal, width: m.width, height: m.height, cells: m.cells, feat: m.feat, rev: m.rev, fogOn: m.fogOn, labels: m.labels, symbols: m.symbols, rooms: m.rooms, notes: m.notes, gen: m.gen });
+
+// ------------------------------------------------------------ historique : annuler / rétablir
+// Une seule pile par carte pour TOUT ce qu'on y fait : états du dessin (instantanés du modèle) et opérations sur le
+// serveur (repères, plus tard jetons) qui portent leurs propres fonctions undo() / redo() (asynchrones).
+const HMAX = 80;
+const pushUndo = (ed, item) => { ed.undo.push(item); if (ed.undo.length > HMAX) ed.undo.shift(); ed.redo = []; };
+/** Enregistre l'état actuel dans la pile « annuler » (avant une modification du dessin). */
+export function checkpoint(ed) { pushUndo(ed, snap(ed.m)); }
+/** Opération faite hors du dessin (repère déplacé, supprimé…) : annulable comme le reste. op : { label, undo(), redo() }. */
+export function pushOp(ed, op) { pushUndo(ed, { op: true, ...op }); }
+const restore = (ed, s) => { const rev0 = ed.m.rev; Object.assign(ed.m, s); if (ed.m.rev !== rev0) ed.maskDirty = true; else ed.maskDirty = ed.maskDirty || false; if (ed.sel && !selection(ed)) ed.sel = null; };
+/**
+ * Annule la dernière action. Renvoie true (dessin : à enregistrer), 'op' (opération du serveur lancée : ed.pending
+ * est sa promesse) ou false (rien à annuler).
+ */
+export function undo(ed) {
+  const it = ed.undo.pop();
+  if (!it) return false;
+  if (it.op) { ed.redo.push(it); ed.pending = Promise.resolve().then(() => it.undo()); return 'op'; }
+  ed.redo.push(snap(ed.m)); restore(ed, it); ed.maskDirty = true; return true;
+}
+export function redo(ed) {
+  const it = ed.redo.pop();
+  if (!it) return false;
+  if (it.op) { ed.undo.push(it); ed.pending = Promise.resolve().then(() => it.redo()); return 'op'; }
+  ed.undo.push(snap(ed.m)); restore(ed, it); ed.maskDirty = true; return true;
+}
+/** Libellés des prochaines actions annulable et rétablissable (bulles des boutons). */
+export const historyLabels = (ed) => ({ undo: ed?.undo.at(-1)?.label || '', redo: ed?.redo.at(-1)?.label || '' });
 
 // ------------------------------------------------------------ géométrie de l'outil
 /** Case sous un point relatif (0..1). */
@@ -89,42 +140,49 @@ function cellsAlong(m, a, b) {
   for (let k = 0; k <= steps; k++) { const i = cellAt(m, ax + ((bx - ax) * k) / steps, ay + ((by - ay) * k) / steps); if (i >= 0 && out[out.length - 1] !== i) out.push(i); }
   return out;
 }
-/** Zone « salle » autour d'une case : la salle enregistrée, sinon le passage jusqu'aux portes (et sa bordure). */
+const inRooms = (m, j) => roomAt(m, j) >= 0;
+/**
+ * Zone « toute la salle » autour d'une case : la salle enregistrée, sinon le passage jusqu'aux portes (et sa bordure) ;
+ * un terrain d'extérieur : la case et ses voisines (ce que la compagnie voit autour d'elle).
+ */
 export function areaCells(m, i) {
-  if (m.kind === 'hex') return [i, ...neighbors(m, i)];
-  const c = i % m.cols, r = (i - c) / m.cols;
-  const room = (m.rooms || []).find((o) => c >= o.x && c < o.x + o.w && r >= o.y && r < o.y + o.h);
+  const ch = m.cells[i];
+  if (isTerrain(ch) || (palOf(m) === 'terrain' && !isWalk(ch))) return [i, ...neighbors(m, i, true)];
   const out = new Set();
-  if (room) {
-    for (let y = room.y - 1; y <= room.y + room.h; y++) for (let x = room.x - 1; x <= room.x + room.w; x++) if (x >= 0 && y >= 0 && x < m.cols && y < m.rows) out.add(y * m.cols + x);
+  const k = roomAt(m, i);
+  if (k >= 0) {
+    const room = m.rooms[k];
+    for (const j of roomCells(m, room)) { out.add(j); for (const n2 of neighbors(m, j, true)) out.add(n2); }
     return [...out];
   }
-  if (!isWalk(m.cells[i])) return brushCells(m, i, 3);
+  if (!isWalk(ch)) return brushCells(m, i, 3);
   const q = [i]; const seen = new Set(q);
-  for (let k = 0; k < q.length && q.length < 600; k++) {
-    const cur = q[k];
+  for (let k2 = 0; k2 < q.length && q.length < 600; k2++) {
+    const cur = q[k2];
     if (m.cells[cur] === SQ.door && cur !== i) continue; // une porte ferme la zone
     for (const j of neighbors(m, cur)) {
       if (seen.has(j) || !isWalk(m.cells[j])) continue;
-      const jc = j % m.cols, jr = (j - jc) / m.cols;
-      if ((m.rooms || []).some((o) => jc >= o.x && jc < o.x + o.w && jr >= o.y && jr < o.y + o.h)) continue; // s'arrête au seuil d'une salle
+      if (inRooms(m, j)) continue; // s'arrête au seuil d'une salle
       seen.add(j); q.push(j);
     }
   }
-  for (const k of q) { out.add(k); for (const j of neighbors(m, k, true)) out.add(j); }
+  for (const c of q) { out.add(c); for (const j of neighbors(m, c, true)) out.add(j); }
   return [...out];
 }
 
 // ------------------------------------------------------------ application d'un outil
-const blankCode = (m) => (m.kind === 'hex' || m.image ? (m.kind === 'hex' ? HEX.none : SQ.empty) : SQ.rock);
 function setAt(arr, i, ch) { if (arr[i] === ch) return false; arr[i] = ch; return true; }
+const labelCell = (m, l) => cellAt(m, Number(l.x), Number(l.y));
 
-/** Début d'un trait (outil « pinceau » ou « glisser »). */
+/** Début d'un trait (outil « pinceau » ou « glisser »). o : { brush, erase: 'items'|'cells' }. */
 export function strokeStart(ed, tool, pt, o = {}) {
   const m = ed.m;
   const i = cellOfPoint(m, pt);
-  ed.st = { before: snap(m), cells: m.cells.split(''), feat: m.feat ? m.feat.split('') : null, rev: m.rev.split(''), last: pt, from: i, to: i, changed: false, road: null, labels: m.labels, symbols: m.symbols };
-  if (tool.id === 'road' && i >= 0) ed.st.road = !(featMask(m.feat[i]) & FEAT.road);
+  ed.st = { before: snap(m), cells: m.cells.split(''), feat: m.feat ? m.feat.split('') : null, rev: m.rev.split(''), last: pt, from: i, to: i, changed: false, road: null, labels: m.labels, symbols: m.symbols, erase: o.erase === 'cells' ? 'cells' : 'items' };
+  if (tool.id === 'road' && i >= 0) {
+    if (!ed.st.feat || ed.st.feat.length !== m.n) ed.st.feat = 'a'.repeat(m.n).split('');
+    ed.st.road = !(featMask(ed.st.feat[i]) & FEAT.road);
+  }
   if (tool.kind === 'paint' && i >= 0) paintCells(ed, tool, brushCells(m, i, o.brush));
   return i;
 }
@@ -146,7 +204,7 @@ export function strokeEnd(ed, tool) {
   if (tool.kind === 'drag' && tool.id === 'room' && st.from >= 0 && st.to >= 0) carveRoom(ed, st.from, st.to);
   ed.st = null;
   if (!st.changed) return false;
-  ed.undo.push(st.before); if (ed.undo.length > 60) ed.undo.shift(); ed.redo = [];
+  pushUndo(ed, st.before);
   return true;
 }
 export function strokeCancel(ed) { if (!ed.st) return; Object.assign(ed.m, ed.st.before); ed.st = null; }
@@ -154,17 +212,22 @@ export function strokeCancel(ed) { if (!ed.st) return; Object.assign(ed.m, ed.st
 function paintCells(ed, tool, list) {
   const m = ed.m, st = ed.st;
   let ch = false;
-  for (const i of list) {
-    if (i < 0 || i >= m.n) continue;
+  const set = new Set(list.filter((i) => i >= 0 && i < m.n));
+  if (tool.id === 'erase' && st.erase === 'items') {
+    // gomme des éléments : symboles et étiquettes sous le pinceau ; le dessin (sol, terrain) n'est jamais touché
+    const syms = m.symbols.filter((s) => !set.has(s.i));
+    if (syms.length !== m.symbols.length) { m.symbols = syms; ch = true; }
+    const labs = m.labels.filter((l) => !set.has(labelCell(m, l)));
+    if (labs.length !== m.labels.length) { m.labels = labs; ch = true; }
+    if (ch) st.changed = true;
+    return;
+  }
+  for (const i of set) {
     if (tool.id === 'reveal') { if (setAt(st.rev, i, 'r')) { ch = true; ed.revealedSince++; } } else if (tool.id === 'hide') ch = setAt(st.rev, i, 'h') || ch;
     else if (tool.id === 'road') { const cur = featMask(st.feat[i]); const nx = st.road ? cur | FEAT.road : cur & ~FEAT.road; ch = setAt(st.feat, i, featChar(nx)) || ch; } else if (tool.id === 'erase') {
+      // gomme des cases : le dessin redevient vide (roche d'un souterrain, sans terrain dehors), routes et villages compris
       ch = setAt(st.cells, i, blankCode(m)) || ch;
       if (st.feat) ch = setAt(st.feat, i, 'a') || ch;
-      const syms = m.symbols.filter((s) => s.i !== i);
-      if (syms.length !== m.symbols.length) { m.symbols = syms; ch = true; }
-      const labs = m.labels.filter((l) => cellAt(m, l.x, l.y) !== i);
-      if (labs.length !== m.labels.length) { m.labels = labs; ch = true; }
-      if (m.notes && m.notes[i] !== undefined) { const nn = { ...m.notes }; delete nn[i]; m.notes = nn; ch = true; }
     } else if (tool.code) ch = setAt(st.cells, i, tool.code) || ch;
   }
   if (ch) {
@@ -179,12 +242,10 @@ function carveRoom(ed, a, b) {
   const m = ed.m, st = ed.st;
   const c0 = a % m.cols, r0 = (a - c0) / m.cols, c1 = b % m.cols, r1 = (b - c1) / m.cols;
   const x = Math.min(c0, c1), y = Math.min(r0, r1), w = Math.abs(c1 - c0) + 1, h = Math.abs(r1 - r0) + 1;
-  for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) {
-    if (xx < 0 || yy < 0 || xx >= m.cols || yy >= m.rows) continue;
-    const i = yy * m.cols + xx;
-    const inside = xx >= x && xx < x + w && yy >= y && yy < y + h;
-    if (inside) { if (!isWalk(st.cells[i]) || st.cells[i] === SQ.rock) st.cells[i] = SQ.floor; } else if (!isWalk(st.cells[i])) st.cells[i] = SQ.rock;
-  }
+  const inside = new Set(roomCells(m, { x, y, w, h }));
+  for (const i of inside) if (!isWalk(st.cells[i])) st.cells[i] = SQ.floor;
+  // bordure : la roche autour (les passages qui y arrivent restent ouverts)
+  for (const i of inside) for (const j of neighbors(m, i, true)) if (!inside.has(j) && !isWalk(st.cells[j])) st.cells[j] = SQ.rock;
   m.cells = st.cells.join('');
   if ((m.rooms || []).length < LIMITS.rooms) m.rooms = [...(m.rooms || []), { x, y, w, h }];
   st.changed = true;
@@ -195,7 +256,7 @@ export function tapCell(ed, toolId, i) {
   if (i < 0 || i >= m.n) return false;
   checkpoint(ed);
   if (toolId === 'village') {
-    const f = m.feat.split('');
+    const f = (m.feat && m.feat.length === m.n ? m.feat : 'a'.repeat(m.n)).split('');
     f[i] = featChar(featMask(f[i]) ^ FEAT.village);
     m.feat = f.join('');
     return true;
@@ -239,7 +300,9 @@ export function labelNear(m, x, y) {
 export function putLabel(ed, label) {
   checkpoint(ed);
   const m = ed.m;
-  m.labels = label.remove ? m.labels.filter((l) => l.id !== label.id) : m.labels.some((l) => l.id === label.id) ? m.labels.map((l) => (l.id === label.id ? { ...l, ...label } : l)) : [...m.labels, label].slice(0, LIMITS.labels);
+  // une étiquette modifiée est remplacée entière (une étiquette rendue publique perd sa marque « secret »)
+  m.labels = label.remove ? m.labels.filter((l) => l.id !== label.id) : m.labels.some((l) => l.id === label.id) ? m.labels.map((l) => (l.id === label.id ? { ...label } : l)) : [...m.labels, label].slice(0, LIMITS.labels);
+  if (label.remove && ed.sel?.t === 'label' && ed.sel.id === label.id) ed.sel = null;
 }
 export function toggleSymbol(ed, i, s, gm) {
   checkpoint(ed);
@@ -259,6 +322,198 @@ export function setRevealed(ed, i, on) {
   const rev = ed.m.rev.split(''); rev[i] = on ? 'r' : 'h'; ed.m.rev = rev.join('');
   if (on) ed.revealedSince++;
   ed.maskDirty = true;
+}
+
+// ------------------------------------------------------------ sélection d'un élément (2.2)
+// ed.sel : { t: 'label'|'symbol', id } | { t: 'room', k } | { t: 'zone', i (une case de la zone), code }.
+const LABEL_SIZE = { 1: 0.55, 2: 0.85, 3: 1.25 };
+/** Boîte d'une étiquette (unités de carte), pour la toucher et l'encadrer. */
+export function labelBox(m, l) {
+  const fs = m.cell * (LABEL_SIZE[l.size] || LABEL_SIZE[2]);
+  const w = Math.max(fs, fs * 0.56 * String(l.text || '').length) + m.cell * 0.3, h = fs * 1.15 + m.cell * 0.2;
+  return { x: l.x - w / 2, y: l.y - h / 2, w, h };
+}
+/** Élément sous un point (unités de carte) : étiquette, symbole, salle (son sol), puis zone peinte ; null sur du vide. */
+export function pickAt(m, x, y, { gm = true } = {}) {
+  const i = cellAt(m, x, y);
+  const syms = i >= 0 ? m.symbols.filter((s) => s.i === i && (gm || !s.gm)) : [];
+  for (let k = m.labels.length - 1; k >= 0; k--) {
+    const l = m.labels[k];
+    if (l.gm && !gm) continue;
+    const b = labelBox(m, l);
+    // un texte long déborde sur les cases voisines : un symbole posé là reste choisissable
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h && !(syms.length && labelCell(m, l) !== i)) return { t: 'label', id: l.id };
+  }
+  if (i < 0) return null;
+  if (syms.length) return { t: 'symbol', id: syms[syms.length - 1].id };
+  const k = roomAt(m, i);
+  const ch = m.cells[i];
+  const blank = ch === blankCode(m) || ch === SQ.empty || ch === UNKNOWN;
+  // dans une salle : son sol choisit la salle ; ce qui y est peint (eau, éboulis…) choisit cette zone
+  if (k >= 0 && (ch === SQ.floor || blank)) return { t: 'room', k };
+  if (blank) return null;
+  return { t: 'zone', i, code: ch };
+}
+/** Cases d'une zone peinte : même lettre, reliées ; un sol de souterrain s'arrête au seuil des salles (un couloir). */
+export function zoneCells(m, i) {
+  if (i < 0 || i >= m.n) return [];
+  const ch = m.cells[i];
+  if (ch !== SQ.floor || !(m.rooms || []).length) return floodSame(m, i);
+  const out = [i]; const seen = new Set(out);
+  for (let k = 0; k < out.length && out.length < 6000; k++) for (const j of neighbors(m, out[k])) if (!seen.has(j) && m.cells[j] === ch && !inRooms(m, j)) { seen.add(j); out.push(j); }
+  return out;
+}
+/** La sélection encore valable, décrite : { t, item?, cells, cell (case de référence) } ; null si elle a disparu. */
+export function selection(ed) {
+  const m = ed?.m, s = ed?.sel;
+  if (!m || !s) return null;
+  if (s.t === 'label') { const l = m.labels.find((x) => x.id === s.id); return l ? { t: 'label', item: l, cells: [], cell: labelCell(m, l) } : null; }
+  if (s.t === 'symbol') { const x = m.symbols.find((y) => y.id === s.id); return x ? { t: 'symbol', item: x, cells: [x.i], cell: x.i } : null; }
+  if (s.t === 'room') { const r = (m.rooms || [])[s.k]; if (!r) return null; const cells = roomCells(m, r); return { t: 'room', item: r, cells, cell: cells[0] }; }
+  if (s.t === 'zone') { if (m.cells[s.i] !== s.code) return null; const cells = zoneCells(m, s.i); return { t: 'zone', code: s.code, cells, cell: s.i }; }
+  return null;
+}
+export function select(ed, sel) { ed.sel = sel || null; return selection(ed); }
+
+/** Déplace des cases (et ce qu'elles portent) du vecteur a → b ; les cases quittées prennent la lettre fill. */
+function moveCells(m, cells, a, b, fill) {
+  const dest = new Map();
+  for (const i of cells) { const j = shiftCell(m, i, a, b); if (j < 0) return null; dest.set(i, j); }
+  const C = m.cells.split(''), R = m.rev.split(''), F = m.feat && m.feat.length === m.n ? m.feat.split('') : null;
+  const from = cells.map((i) => [i, C[i], R[i], F ? F[i] : 'a']);
+  for (const i of cells) { C[i] = fill; if (F) F[i] = 'a'; }
+  for (const [i, ch, rv, ft] of from) { const j = dest.get(i); C[j] = ch; R[j] = rv; if (F) F[j] = ft; }
+  m.cells = C.join(''); m.rev = R.join(''); if (F) m.feat = F.join('');
+  const src = new Set(cells);
+  m.symbols = m.symbols.map((s) => (src.has(s.i) ? { ...s, i: dest.get(s.i) } : s));
+  m.labels = m.labels.map((l) => {
+    const i = labelCell(m, l);
+    if (!src.has(i)) return l;
+    const [x0, y0] = cellCenter(m, i), [x1, y1] = cellCenter(m, dest.get(i));
+    return { ...l, x: Math.round((l.x + x1 - x0) * 10) / 10, y: Math.round((l.y + y1 - y0) * 10) / 10 };
+  });
+  const notes = {};
+  for (const [k, v] of Object.entries(m.notes || {})) { const i = Number(k); notes[src.has(i) ? dest.get(i) : i] = v; }
+  m.notes = notes;
+  return dest;
+}
+/** Déplacement sans historique (le geste en cours pose une seule étape à la fin, voir beginDrag / endDrag). */
+function moveSel(ed, { a, b, dx = 0, dy = 0 } = {}) {
+  const sel = selection(ed);
+  if (!sel) return false;
+  const m = ed.m;
+  if (sel.t === 'label') {
+    if (!dx && !dy) return false;
+    const x = Math.max(0, Math.min(m.width, sel.item.x + dx)), y = Math.max(0, Math.min(m.height, sel.item.y + dy));
+    m.labels = m.labels.map((l) => (l.id === sel.item.id ? { ...l, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 } : l));
+    return true;
+  }
+  if (a == null || b == null || a === b || a < 0 || b < 0) return false;
+  if (sel.t === 'symbol') {
+    const j = shiftCell(m, sel.item.i, a, b);
+    if (j < 0 || j === sel.item.i) return false;
+    m.symbols = m.symbols.map((s) => (s.id === sel.item.id ? { ...s, i: j } : s));
+    return true;
+  }
+  const fill = sel.t === 'room' ? blankCode(m) : fillAround(m, sel.cells);
+  const dest = moveCells(m, sel.cells, a, b, fill);
+  if (!dest) return false;
+  ed.maskDirty = true;
+  if (sel.t === 'room') {
+    const moved = cellsBox(m, [...dest.values()]);
+    m.rooms = m.rooms.map((r, k) => (k === ed.sel.k ? moved : r));
+    // la bordure de roche suit la salle (sinon le sol touche le vide)
+    const C = m.cells.split(''); const inside = new Set(dest.values());
+    for (const i of inside) for (const j of neighbors(m, i, true)) if (!inside.has(j) && C[j] === SQ.empty && !m.image) C[j] = SQ.rock;
+    m.cells = C.join('');
+  } else ed.sel = { ...ed.sel, i: dest.get(ed.sel.i) ?? ed.sel.i };
+  return true;
+}
+/**
+ * Déplace l'élément sélectionné. Étiquette : de (dx, dy) unités de carte ; symbole, salle, zone : de la case a à la
+ * case b (forme gardée). Une étape d'annulation est posée ; renvoie vrai si quelque chose a bougé.
+ */
+export function moveSelection(ed, args) {
+  const before = snap(ed.m);
+  if (!moveSel(ed, args)) return false;
+  pushUndo(ed, before);
+  return true;
+}
+/** Geste de déplacement (doigt, souris) : une seule étape d'annulation pour tout le glissé. */
+export function beginDrag(ed) { ed.drag = { before: snap(ed.m), moved: false }; }
+export function dragTo(ed, args) { if (!ed.drag) beginDrag(ed); const ok = moveSel(ed, args); if (ok) ed.drag.moved = true; return ok; }
+export function endDrag(ed) { const d = ed.drag; ed.drag = null; if (!d?.moved) return false; pushUndo(ed, d.before); return true; }
+export function cancelDrag(ed) { const d = ed.drag; ed.drag = null; if (d?.moved) restore(ed, d.before); }
+/** Le point (unités de carte) est-il sur l'élément sélectionné ? */
+export function onSelection(ed, x, y) {
+  const sel = selection(ed);
+  if (!sel) return false;
+  if (sel.t === 'label') { const b = labelBox(ed.m, sel.item); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
+  const i = cellAt(ed.m, x, y);
+  return i >= 0 && sel.cells.includes(i);
+}
+/** Supprime l'élément sélectionné (une étape d'annulation). Salle : sol rendu à la roche ; zone : à ce qui l'entoure. */
+export function deleteSelection(ed) {
+  const sel = selection(ed);
+  if (!sel) return false;
+  const m = ed.m;
+  checkpoint(ed);
+  if (sel.t === 'label') m.labels = m.labels.filter((l) => l.id !== sel.item.id);
+  else if (sel.t === 'symbol') m.symbols = m.symbols.filter((s) => s.id !== sel.item.id);
+  else {
+    const set = new Set(sel.cells);
+    const fill = sel.t === 'room' ? blankCode(m) : fillAround(m, sel.cells);
+    const C = m.cells.split('');
+    const F = m.feat && m.feat.length === m.n ? m.feat.split('') : null;
+    for (const i of set) { C[i] = fill; if (F && sel.t === 'room') F[i] = 'a'; }
+    m.cells = C.join(''); if (F) m.feat = F.join('');
+    m.symbols = m.symbols.filter((s) => !set.has(s.i));
+    if (sel.t === 'room') {
+      m.rooms = m.rooms.filter((r, k) => k !== ed.sel.k);
+      m.labels = m.labels.filter((l) => !(l.gm && set.has(labelCell(m, l)))); // numéro de la salle
+    }
+  }
+  ed.sel = null;
+  return true;
+}
+/** Modifie un champ d'un symbole ou d'une étiquette (secret, type de symbole…) : une étape d'annulation. */
+export function patchItem(ed, t, id, patch) {
+  const m = ed.m;
+  const key = t === 'label' ? 'labels' : t === 'symbol' ? 'symbols' : null;
+  if (!key || !m[key].some((x) => x.id === id)) return false;
+  checkpoint(ed);
+  m[key] = m[key].map((x) => { if (x.id !== id) return x; const y = { ...x, ...patch }; if (!y.gm) delete y.gm; return y; });
+  return true;
+}
+/** Change la palette proposée (et retenue avec la carte). */
+export function setPalette(ed, pal) {
+  if (!PALS.includes(pal) || palOf(ed.m) === pal) return false;
+  ed.m.pal = pal;
+  return true;
+}
+
+// ------------------------------------------------------------ générer à nouveau, convertir
+/** Nouvelle génération qui garde (ou non) les ajouts à la main (voir regenMerge). Une étape d'annulation. */
+export function regenerate(ed, params, keep = 'items') {
+  const next = generate(params);
+  const { m, kept } = regenMerge(ed.m, next, keep);
+  checkpoint(ed);
+  Object.assign(ed.m, m);
+  ed.sel = null;
+  ed.maskDirty = true;
+  return kept;
+}
+/** Aperçu d'une conversion (rien n'est modifié). */
+export const convertPreview = (m, kind, orient = 'flat') => convertModel(m, kind, orient);
+/** Convertit la carte en cases carrées ou en hexagones (voir convertModel). Une étape d'annulation. */
+export function convert(ed, kind, orient = 'flat') {
+  if (kind === ed.m.kind && (kind !== 'hex' || orient === ed.m.orient)) return false;
+  const m = convertModel(ed.m, kind, orient);
+  checkpoint(ed);
+  Object.assign(ed.m, m);
+  ed.sel = null;
+  ed.maskDirty = true;
+  return true;
 }
 
 // ------------------------------------------------------------ enregistrement
@@ -396,14 +651,19 @@ export async function exportPng(m, o = {}) {
 
 // ------------------------------------------------------------ feuilles : générateur, calage, étiquette
 const DENSITY = [['0.25', 'low'], ['0.5', 'mid'], ['0.8', 'high']];
-/** Paramètres du générateur (formulaire) : HTML des champs. kinds : types proposés. */
+/**
+ * Paramètres du générateur (formulaire) : HTML des champs. kinds : types proposés. v.grid : forme des cases ('square' ou
+ * 'hex', défaut selon le type) : tous les types se génèrent dans les deux formes (2.2).
+ */
 export function genFieldsHtml(ctx, v, kinds) {
   const th = ctx.th;
   const seg = (name, opts, cur) => `<div class="seg">${opts.map(([val, label]) => `<label><input type="radio" name="${name}" value="${esc(val)}"${String(val) === String(cur) ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
+  const grid = v.grid === 'hex' || v.grid === 'square' ? v.grid : defaultGrid(v.type);
   return `${kinds.length > 1 ? `<fieldset class="field full"><legend>${th('cartes.gen.type')}</legend>${seg('gtype', kinds.map((k) => [k, th('cartes.gen.' + k)]), v.type)}</fieldset>` : `<input type="hidden" name="gtype" value="${esc(v.type)}">`}
+    <fieldset class="field"><legend>${th('cartes.gen.grid')}</legend>${seg('ggrid', [['square', th('cartes.grid.square')], ['hex', th('cartes.grid.hex')]], grid)}</fieldset>
+    <fieldset class="field" data-orient${grid === 'hex' ? '' : ' hidden'}><legend>${th('cartes.gen.orient')}</legend>${seg('gorient', [['flat', th('cartes.orient.flat')], ['pointy', th('cartes.orient.pointy')]], v.orient)}</fieldset>
     <fieldset class="field"><legend>${th('cartes.gen.size')}</legend>${seg('gsize', [['s', th('cartes.size.s')], ['m', th('cartes.size.m')], ['l', th('cartes.size.l')]], v.size)}</fieldset>
     <fieldset class="field"><legend>${th('cartes.gen.density')}</legend>${seg('gdens', DENSITY.map(([val, k]) => [val, th('cartes.dens.' + k)]), v.density)}</fieldset>
-    ${v.type === 'hex' ? `<fieldset class="field"><legend>${th('cartes.gen.orient')}</legend>${seg('gorient', [['flat', th('cartes.orient.flat')], ['pointy', th('cartes.orient.pointy')]], v.orient)}</fieldset>` : ''}
     <div class="ct-seedrow full"><div class="field"><label for="ct-seed">${th('cartes.gen.seed')}</label><input id="ct-seed" name="gseed" maxlength="40" value="${esc(v.seed)}" autocomplete="off" spellcheck="false"><span class="hint">${th('cartes.gen.seedHint')}</span></div>
       <button type="button" class="btn" data-ct-reseed>${ctx.icon('dice')}<span>${th('cartes.gen.reseed')}</span></button></div>
     <div class="field full"><div class="ct-gen-prev" data-ct-prev aria-hidden="true"></div><p class="hint" data-ct-prevtxt aria-live="polite"></p></div>`;
@@ -414,7 +674,9 @@ export function readGen(form) {
   const type = val('gtype') || 'dungeon';
   const size = val('gsize') || 'm';
   const [cols, rows] = GEN_SIZES[type]?.[size] || GEN_SIZES.dungeon.m;
-  return { type, size, density: Number(val('gdens') || 0.5), seed: String(val('gseed') || '').trim() || randomSeed(), orient: val('gorient') || 'flat', cols, rows };
+  const g = val('ggrid');
+  const grid = g === 'hex' || g === 'square' ? g : defaultGrid(type);
+  return { type, size, grid, density: Number(val('gdens') || 0.5), seed: String(val('gseed') || '').trim() || randomSeed(), orient: val('gorient') || 'flat', cols, rows };
 }
 /** Aperçu en direct dans la feuille (rendu réduit, sans brouillard). */
 export function bindGenPreview(ctx, root, onType) {
@@ -424,12 +686,14 @@ export function bindGenPreview(ctx, root, onType) {
     const p = readGen(form);
     const box = root.querySelector('[data-ct-prev]');
     if (!box) return;
+    const o = root.querySelector('[data-orient]');
+    if (o) o.hidden = p.grid !== 'hex';
     const m = generate(p);
     m.fogOn = false;
     box.style.aspectRatio = `${m.width} / ${m.height}`;
     box.innerHTML = mapSvg(m, { key: 'gen-prev', view: 'full', showGm: false });
     const txt = root.querySelector('[data-ct-prevtxt]');
-    if (txt) txt.textContent = ctx.t('cartes.gen.previewTxt', { cols: m.cols, rows: m.rows, seed: p.seed });
+    if (txt) txt.textContent = ctx.t(p.grid === 'hex' ? 'cartes.gen.previewHex' : 'cartes.gen.previewTxt', { cols: m.cols, rows: m.rows, seed: p.seed });
   };
   form.addEventListener('change', (e) => { if (e.target.name === 'gtype' && onType) onType(e.target.value); clearTimeout(timer); timer = setTimeout(draw, 60); });
   form.addEventListener('input', (e) => { if (e.target.name === 'gseed') { clearTimeout(timer); timer = setTimeout(draw, 250); } });
@@ -443,18 +707,19 @@ export function defaultCalib(kind, w, h, noImage = false) {
   const cell = kind === 'hex' ? Math.max(8, Math.round(w / 40)) : Math.max(8, Math.round(w / 30));
   return { kind, orient: 'flat', cell, ox: 0, oy: 0, w, h, ...(noImage ? { noImage: true } : {}) };
 }
-/** Modèle d'une grille vide calée sur une image (aperçu du calage ou nouvelle grille). */
+/** Modèle d'une grille vide calée sur une image (aperçu du calage ou nouvelle grille). c.pal : palette choisie. */
 export function calibModel(c, base = null) {
   const { cols, rows } = gridCover(c.kind, c.orient, c.cell, c.ox, c.oy, c.w, c.h);
-  const g = gridInfo({ kind: c.kind, cols, rows, cell: c.cell, orient: c.orient, ox: c.ox, oy: c.oy });
+  const pal = PALS.includes(c.pal) ? c.pal : base?.pal && PALS.includes(base.pal) ? base.pal : null;
+  const g = gridInfo({ kind: c.kind, cols, rows, cell: c.cell, orient: c.orient, ox: c.ox, oy: c.oy, pal });
   const same = base && base.kind === g.kind && base.cols === g.cols && base.rows === g.rows;
-  // grille carrée sur un parchemin (sans image) : de la roche à creuser ; sur une image : des cases transparentes
-  const blank = c.kind === 'hex' ? HEX.none : c.noImage ? SQ.rock : SQ.empty;
+  // parchemin (sans image) d'un souterrain : de la roche à creuser ; sur une image ou dehors : des cases vides
+  const blank = c.noImage && palOf(g) === 'dungeon' ? SQ.rock : SQ.empty;
   return {
     ...g, width: c.w, height: c.h, image: base?.image || null,
-    cells: same ? base.cells : blank.repeat(g.n), feat: c.kind === 'hex' ? (same && base.feat ? base.feat : 'a'.repeat(g.n)) : '',
+    cells: same ? base.cells : blank.repeat(g.n), feat: same && base.feat && base.feat.length === g.n ? base.feat : 'a'.repeat(g.n),
     rev: same ? base.rev : 'h'.repeat(g.n), fogOn: base ? base.fogOn : true,
-    labels: base?.labels || [], symbols: same ? base.symbols : [], rooms: [], notes: same ? base.notes : {}, gen: null,
+    labels: base?.labels || [], symbols: same ? base.symbols : [], rooms: same ? base.rooms || [] : [], notes: same ? base.notes : {}, gen: null,
   };
 }
 

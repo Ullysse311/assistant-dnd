@@ -82,12 +82,15 @@ test('éditeur : pinceaux, pièce, gomme, annuler / refaire', () => {
   assert.equal(ed.m.rooms.length, rooms0 + 1);
   assert.deepEqual(ed.m.rooms.at(-1), { x: 3, y: 12, w: 5, h: 4 });
   assert.equal(ed.m.cells[13 * 30 + 5], SQ.floor);
-  // gomme : la case et son symbole
+  // gomme des éléments (par défaut) : le symbole part, le sol de la salle reste (2.2 : plus de trou dans la salle)
   ED.toggleSymbol(ed, 13 * 30 + 5, 'chest', false);
   assert.ok(ed.m.symbols.some((s) => s.i === 13 * 30 + 5));
   const erase = ED.toolDef(ed.m, 'draw', 'erase');
   ED.strokeStart(ed, erase, pt(ed.m, 13 * 30 + 5)); ED.strokeEnd(ed, erase);
   assert.ok(!ed.m.symbols.some((s) => s.i === 13 * 30 + 5));
+  assert.equal(ed.m.cells[13 * 30 + 5], SQ.floor);
+  // gomme des cases : la case redevient de la roche
+  ED.strokeStart(ed, erase, pt(ed.m, 13 * 30 + 5), { erase: 'cells' }); ED.strokeEnd(ed, erase);
   assert.equal(ed.m.cells[13 * 30 + 5], SQ.rock);
   // annuler jusqu'au début, puis refaire
   const before = ed.m.cells;
@@ -175,4 +178,189 @@ test('calage sur image : la grille couvre l’image ; changer la taille repart d
   assert.equal(sq.cells[0], SQ.empty);
   const data = ED.dataOfModel({ ...sq, fogOn: true });
   assert.equal(data.fog.on, true);
+});
+
+// ------------------------------------------------------------ 2.2 : sélection, déplacement, suppression, historique
+const lab = (m, i, text, extra = {}) => { const [x, y] = cellCenter(m, i); return { id: `l${i}`, x, y, text, size: 2, ...extra }; };
+
+test('2.2 éditeur : choisir un élément (étiquette, symbole, salle, zone peinte), le déplacer, le supprimer seul', () => {
+  const m0 = generate({ type: 'dungeon', cols: 30, rows: 22, seed: 'sel' });
+  const map = { id: 's1', version: 1, data: modelToData(m0, { fog: true }) };
+  ED.dropEditor('s1');
+  const ed = ED.editorOf(map);
+  assert.equal(ED.defaultTool(ed.m, 'draw'), 'select', 'outil de départ : rien n’est peint par mégarde');
+  const m = ed.m;
+  const room = m.rooms[0];
+  const ri = (room.y + 1) * m.cols + room.x + 1;
+  ED.putLabel(ed, lab(m, ri, 'A'));
+  ED.toggleSymbol(ed, ri + 1, 'chest', false);
+  const at = (i) => cellCenter(m, i);
+  // étiquette d'abord, puis symbole, puis salle
+  assert.equal(ED.pickAt(m, ...at(ri)).t, 'label');
+  const sym = ED.pickAt(m, ...at(ri + 1));
+  assert.equal(sym.t, 'symbol');
+  const corner = (room.y + room.h - 1) * m.cols + room.x + room.w - 1;
+  assert.deepEqual(ED.pickAt(m, ...at(corner)), { t: 'room', k: 0 });
+  // secret ignoré pour la vue des joueurs
+  ED.patchItem(ed, 'symbol', sym.id, { gm: true });
+  assert.notEqual(ED.pickAt(m, ...at(ri + 1), { gm: false })?.t, 'symbol');
+  ED.patchItem(ed, 'symbol', sym.id, { gm: false });
+  assert.ok(!('gm' in m.symbols.find((s) => s.id === sym.id)), 'gm: false retiré de la donnée');
+  // déplacer le symbole d'une case vers la droite, puis annuler
+  ED.select(ed, sym);
+  const n0 = ed.undo.length;
+  assert.ok(ED.moveSelection(ed, { a: ri + 1, b: ri + 2 }));
+  assert.equal(m.symbols.find((s) => s.id === sym.id).i, ri + 2);
+  assert.equal(ed.undo.length, n0 + 1);
+  ED.undo(ed);
+  assert.equal(ed.m.symbols.find((s) => s.id === sym.id).i, ri + 1);
+  ED.redo(ed);
+  // étiquette : glissé continu = une seule étape d'annulation
+  ED.select(ed, { t: 'label', id: `l${ri}` });
+  const x0 = ed.m.labels.find((l) => l.id === `l${ri}`).x;
+  const u0 = ed.undo.length;
+  ED.beginDrag(ed);
+  for (let k = 0; k < 5; k++) ED.dragTo(ed, { dx: 4, dy: 0 });
+  assert.ok(ED.endDrag(ed));
+  assert.equal(ed.undo.length, u0 + 1);
+  assert.equal(ed.m.labels.find((l) => l.id === `l${ri}`).x, Math.round((x0 + 20) * 10) / 10);
+  // supprimer UNE étiquette : le reste ne bouge pas
+  const cells0 = ed.m.cells, syms0 = ed.m.symbols.length;
+  assert.ok(ED.deleteSelection(ed));
+  assert.ok(!ed.m.labels.some((l) => l.id === `l${ri}`));
+  assert.equal(ed.m.cells, cells0); assert.equal(ed.m.symbols.length, syms0);
+  assert.equal(ed.sel, null);
+  ED.undo(ed);
+  assert.ok(ed.m.labels.some((l) => l.id === `l${ri}`), 'annuler rend l’étiquette');
+  // déplacer toute la salle de deux cases vers le bas : sol, symboles et étiquettes suivent, la salle aussi
+  ED.select(ed, { t: 'room', k: 0 });
+  const before = ED.selection(ed).cells.length;
+  const dest = ri + 2 * m.cols;
+  assert.ok(ED.moveSelection(ed, { a: ri, b: dest }));
+  assert.deepEqual(ed.m.rooms[0], { ...room, y: room.y + 2 });
+  assert.equal(ED.selection(ed).cells.length, before);
+  assert.equal(ed.m.labels.find((l) => l.id === `l${ri}`).y, Math.round((cellCenter(m, dest)[1]) * 10) / 10);
+  for (const i of ED.selection(ed).cells) assert.ok(isWalkable(ed.m.cells[i]), 'sol de la salle déplacé');
+  ED.undo(ed);
+  assert.deepEqual(ed.m.rooms[0], room);
+  // supprimer la salle : sol rendu à la roche, numéro de salle et symboles de la salle partis
+  ED.select(ed, { t: 'room', k: 0 });
+  const rc = ED.selection(ed).cells;
+  assert.ok(ED.deleteSelection(ed));
+  assert.equal(ed.m.rooms.length, m0.rooms.length - 1);
+  for (const i of rc) assert.equal(ed.m.cells[i], SQ.rock);
+  ED.undo(ed);
+  assert.equal(ed.m.rooms.length, m0.rooms.length);
+  // zone peinte : une mare d'eau sélectionnée et supprimée prend la lettre qui l'entoure
+  const water = ED.toolDef(ed.m, 'draw', 'water');
+  ED.strokeStart(ed, water, pt(ed.m, ri)); ED.strokeMove(ed, water, pt(ed.m, ri + 1)); ED.strokeEnd(ed, water);
+  ED.putLabel(ed, { id: `l${ri}`, remove: true });
+  assert.equal(ED.pickAt(ed.m, ...cellCenter(ed.m, ri + 2)).t, 'symbol', 'le symbole passe avant la salle');
+  // dans une salle : l'eau peinte se choisit comme une zone (le sol, lui, choisit la salle)
+  assert.deepEqual(ED.pickAt(ed.m, ...cellCenter(ed.m, ri)), { t: 'zone', i: ri, code: SQ.water });
+  ED.select(ed, { t: 'zone', i: ri, code: SQ.water });
+  assert.equal(ED.selection(ed).cells.length, 2);
+  ED.deleteSelection(ed);
+  assert.equal(ed.m.cells[ri], SQ.floor);
+  ED.dropEditor('s1');
+});
+const isWalkable = (ch) => '.+~%>'.includes(ch);
+
+test('2.2 éditeur : historique unique — opérations du serveur (repères) annulables avec le dessin', async () => {
+  const m0 = generate({ type: 'cave', cols: 20, rows: 16, seed: 'hist' });
+  const map = { id: 's2', version: 1, data: modelToData(m0, { fog: true }) };
+  ED.dropEditor('s2');
+  const ed = ED.editorOf(map);
+  const log = [];
+  ED.pushOp(ed, { label: 'repère déplacé', undo: async () => log.push('undo'), redo: async () => log.push('redo') });
+  assert.deepEqual(ED.historyLabels(ed), { undo: 'repère déplacé', redo: '' });
+  const wall = ED.toolDef(ed.m, 'draw', 'floor');
+  ED.strokeStart(ed, wall, pt(ed.m, 0)); ED.strokeEnd(ed, wall);
+  assert.equal(ED.undo(ed), true, 'le dessin d’abord');
+  assert.equal(ED.undo(ed), 'op', 'puis le repère');
+  await ed.pending;
+  assert.deepEqual(log, ['undo']);
+  assert.equal(ED.redo(ed), 'op');
+  await ed.pending;
+  assert.deepEqual(log, ['undo', 'redo']);
+  assert.equal(ED.redo(ed), true);
+  assert.equal(ed.m.cells[0], SQ.floor);
+  // un nouveau geste vide « rétablir »
+  ED.undo(ed); ED.strokeStart(ed, wall, pt(ed.m, 1)); ED.strokeEnd(ed, wall);
+  assert.equal(ed.redo.length, 0);
+  // l'éditeur reprend la version du serveur s'il n'a rien en attente, sans perdre son historique
+  const n = ed.undo.length;
+  ed.dirty = false;
+  const m2 = { ...m0, cells: SQ.floor.repeat(m0.n) };
+  assert.ok(ED.syncEditor(ed, { id: 's2', version: 9, data: modelToData(m2, { fog: true }) }));
+  assert.equal(ed.m.cells, m2.cells);
+  assert.equal(ed.undo.length, n);
+  assert.ok(!ED.syncEditor(ed, { id: 's2', version: 5, data: modelToData(m0, { fog: true }) }), 'version plus ancienne ignorée');
+  ed.dirty = true;
+  assert.ok(!ED.syncEditor(ed, { id: 's2', version: 12, data: modelToData(m0, { fog: true }) }), 'modifications en attente : rien n’est écrasé');
+  ED.dropEditor('s2');
+});
+
+test('2.2 éditeur : générer à nouveau (ajouts gardés, annulable), convertir, palettes ; outils au clavier', () => {
+  const m0 = generate({ type: 'dungeon', cols: 30, rows: 22, seed: 'rg1' });
+  const map = { id: 's3', version: 1, data: modelToData(m0, { fog: true }) };
+  ED.dropEditor('s3');
+  const ed = ED.editorOf(map);
+  ED.putLabel(ed, lab(ed.m, 40, 'Entrée'));
+  const cells0 = ed.m.cells;
+  const kept = ED.regenerate(ed, { type: 'dungeon', cols: 30, rows: 22, seed: 'rg2' }, 'items');
+  assert.equal(kept.labels, 1);
+  assert.ok(ed.m.labels.some((l) => l.text === 'Entrée'));
+  assert.notEqual(ed.m.cells, cells0);
+  assert.equal(ed.m.gen.seed, 'rg2');
+  ED.undo(ed);
+  assert.equal(ed.m.cells, cells0, '« Annuler » rend l’ancien plan');
+  assert.equal(ed.m.gen.seed, 'rg1');
+  // conversion en hexagones puis annulation
+  assert.ok(ED.convert(ed, 'hex', 'pointy'));
+  assert.equal(ed.m.kind, 'hex'); assert.equal(ed.m.orient, 'pointy');
+  assert.ok(ed.m.labels.some((l) => l.text === 'Entrée'));
+  const data = ED.dataOf(ed);
+  assert.equal(data.grid.kind, 'hex');
+  assert.equal(data.grid.pal, 'dungeon', 'un donjon en hexagones garde la palette « souterrain »');
+  assert.ok(!ED.convert(ed, 'hex', 'pointy'), 'même forme : rien à faire');
+  ED.undo(ed);
+  assert.equal(ed.m.kind, 'square'); assert.equal(ed.m.cells, cells0);
+  // palettes : souterrain par défaut pour un donjon, extérieur au choix (retenue avec la carte)
+  assert.equal(ED.palette(ed.m), 'dungeon');
+  assert.ok(ED.toolsFor(ed.m, 'draw').some((t) => t.id === 'door'));
+  assert.ok(ED.setPalette(ed, 'terrain'));
+  assert.ok(ED.toolsFor(ed.m, 'draw').some((t) => t.id === 't-f') && ED.toolsFor(ed.m, 'draw').some((t) => t.id === 'road'));
+  assert.equal(ED.dataOf(ed).grid.pal, 'terrain');
+  assert.ok(ED.toolDef(ed.m, 'draw', 'door'), 'un outil de l’autre palette reste valable');
+  // forêt peinte dans le donjon : rendue (terrain) et nommée
+  const forest = ED.toolDef(ed.m, 'draw', 't-f');
+  ED.strokeStart(ed, forest, pt(ed.m, 0)); ED.strokeEnd(ed, forest);
+  assert.equal(ed.m.cells[0], HEX.forest);
+  assert.ok(mapSvg(ed.m, { key: 'mix', view: 'full' }).includes('ct-t-f'), 'terrain dessiné en cases carrées');
+  // route en cases carrées
+  const road = ED.toolDef(ed.m, 'draw', 'road');
+  ED.strokeStart(ed, road, pt(ed.m, 1)); ED.strokeMove(ed, road, pt(ed.m, 3)); ED.strokeEnd(ed, road);
+  assert.ok(featMask(ed.m.feat[2]) & FEAT.road);
+  assert.ok(ED.dataOf(ed).grid.feat, 'routes enregistrées pour une grille carrée');
+  assert.ok(mapSvg(ed.m, { key: 'mix2', view: 'full' }).includes('ct-road'));
+  ED.dropEditor('s3');
+});
+
+test('2.2 rendu : donjon en hexagones (murs, portes) et région en cases carrées, sans fuite pour les joueurs', () => {
+  const hx = generate({ type: 'dungeon', grid: 'hex', cols: 24, rows: 18, seed: 'rh' });
+  const svg = mapSvg(hx, { key: 'rh', view: 'full' });
+  assert.ok(svg.includes('ct-wall') && svg.includes('ct-floor') && svg.includes('ct-door'), 'murs, sol et portes en hexagones');
+  const sq = generate({ type: 'hex', grid: 'square', cols: 20, rows: 15, seed: 'rs' });
+  const s2 = mapSvg(sq, { key: 'rs', view: 'full' });
+  assert.ok(s2.includes('ct-t-p') || s2.includes('ct-t-f'), 'terrains en cases carrées');
+  // vue joueur d'une région carrée sous brouillard : rien de caché
+  const rev = sq.rev.split(''); rev[0] = 'r'; sq.rev = rev.join('');
+  const pm = decodeMap(projectMapData(modelToData(sq, { fog: true })));
+  const ps = mapSvg(pm, { key: 'rsp', view: 'player' });
+  assert.equal(mapStats(pm, 'player').shown, 1);
+  assert.ok(!ps.includes('ct-road') || featMask(sq.feat[0]) & FEAT.road, 'pas de route cachée dessinée');
+  // élément sélectionné encadré
+  const pick = mapSvg(hx, { key: 'rh2', view: 'full', pick: { cells: [0, 1, 2] } });
+  assert.ok(pick.includes('ct-pick') && pick.includes('ct-pickf'));
 });

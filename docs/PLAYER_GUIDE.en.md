@@ -134,7 +134,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 - **Collections** (Character): your logs, private by default: left shoes, **Bakery notebook** (half-star ratings, grouped **By bakery**), gifts, trophies, scars… A log can be linked to a stock (**Linked supply**, offered when you create the Bakery notebook): a visit offers to add the bread you got, except for a **Meal on site**.
 - **Loot** (Company): **Take** puts an item in your bag; each line shows who took what ("Taken by …") and, once everything is gone, "Taken".
 - **Loot → Merchants**: the shops the GM has opened. Your character's purse is at the top (with several characters, pick the buyer). **Buy** asks for the quantity, pays the shop's price with change and puts the item in your bag; **Undo**, in the message that follows, returns the item and the money. If the purse is short, nothing is bought. Stock goes down for everyone; "sold out" when none are left.
-- **Marches → Map**: the GM's maps; under fog of war you only see the cells the GM has revealed.
+- **Marches → Map**: the GM's maps; under fog of war you only see the cells the GM has revealed. **New map** also lets you draw your own (squares or hexes, generated layout or parchment) with the GM's editor: **Select** an item to move it or delete just that item, **Undo** / **Redo** (Ctrl+Z, Ctrl+Y), an eraser for items or for cells.
 - **Marches → Upcoming expeditions**: **Propose an expedition**, sign up, give your **Availability**. After an expedition, the chosen **chronicler** gets a draft report: **Write the report**, fill it in, then **Share with the group**.
 
 ## 7. Claude

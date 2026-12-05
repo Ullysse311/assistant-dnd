@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rleEncode, rleDecode, gridInfo, cellCenter, cellAt, neighbors, cellDistance, gridExtent, gridCover, cellName, decodeMap, encodeMap,
-  projectMapData, validateMapData, isWalk, featMask, FEAT, UNKNOWN, SQ, HEX, publicImageOf } from '../../shared/mapdata.js';
-import { generate, modelToData, hashSeed, rng, randomSeed, GEN_SIZES } from '../../shared/mapgen.js';
+  projectMapData, validateMapData, isWalk, featMask, FEAT, UNKNOWN, SQ, HEX, publicImageOf, palOf, isTerrain, shiftCell, stepCell, convertModel,
+  floodSame, fillAround, roomAt, cellsBox, blankCode, featChar } from '../../shared/mapdata.js';
+import { generate, modelToData, hashSeed, rng, randomSeed, GEN_SIZES, regenMerge, genGrid, defaultGrid, handmade } from '../../shared/mapgen.js';
 
 test('RLE : aller-retour exact, compression, erreurs détectées', () => {
   const r = rng('rle');
@@ -154,4 +155,172 @@ test('validation : données reçues refusées si illisibles ou hors limites', ()
     { ...ok, gen: { seed: 'x'.repeat(100) } },
   ];
   for (const b of bads) assert.throws(() => validateMapData(b), JSON.stringify(b).slice(0, 80));
+});
+
+// ------------------------------------------------------------ 2.2 : toute forme de case pour tout type de carte
+test('2.2 : les deux familles de lettres dans toute grille (donjon en hexagones, région en carrés), palette retenue', () => {
+  const sq = generate({ type: 'hex', grid: 'square', cols: 20, rows: 15, seed: 'mix' });
+  assert.equal(sq.kind, 'square');
+  assert.ok(/[pfhm]/.test(sq.cells) && !/[.#]/.test(sq.cells), 'région en cases carrées : des terrains');
+  assert.equal(palOf(sq), 'terrain');
+  const hx = generate({ type: 'dungeon', grid: 'hex', cols: 30, rows: 24, seed: 'mix' });
+  assert.equal(hx.kind, 'hex');
+  assert.ok(hx.cells.includes(SQ.floor) && hx.cells.includes(SQ.door), 'donjon en hexagones : sol et portes');
+  assert.equal(palOf(hx), 'dungeon');
+  assert.equal(hx.gen.grid, 'hex');
+  assert.equal(genGrid(hx.gen), 'hex');
+  assert.equal(genGrid({ type: 'hex' }), 'hex', 'carte d’avant la 2.2 : forme du type');
+  assert.equal(defaultGrid('cave'), 'square');
+  // entrée de donjon dans une région : terrain et sol côte à côte, dans les deux formes
+  for (const m of [sq, hx]) {
+    const cells = m.cells.split(''); cells[0] = 'f'; cells[1] = SQ.floor; cells[2] = SQ.stairs; m.cells = cells.join('');
+    const data = modelToData(m, { fog: true });
+    validateMapData(data);
+    const back = decodeMap(data);
+    assert.equal(back.cells, m.cells);
+    assert.equal(palOf(back), palOf(m));
+    assert.ok(isTerrain('f') && !isTerrain('.'));
+  }
+  // routes et villages en cases carrées : écrits seulement s'il y en a ; masqués pour les joueurs
+  assert.ok(sq.feat.includes('b') || sq.feat.includes('c') || sq.feat.includes('d'), 'des routes ou villages');
+  const d = modelToData(sq, { fog: true });
+  assert.ok(d.grid.feat);
+  const p = projectMapData(d);
+  assert.equal(p.grid.feat, `a${sq.n}`);
+  assert.equal(p.grid.pal, 'terrain', 'région en cases carrées : la palette « extérieur » est retenue (et transmise)');
+  assert.equal(modelToData(generate({ type: 'hex', cols: 8, rows: 6, seed: 'x' })).grid.pal, undefined, 'palette par défaut non écrite');
+  const blank = decodeMap({ grid: { kind: 'square', cols: 3, rows: 2, cell: 10 } });
+  assert.equal(encodeMap(blank).grid.feat, undefined, 'pas de routes : pas de champ');
+  // palette inconnue refusée ; palette retenue même pour une projection
+  assert.throws(() => validateMapData({ ...d, grid: { ...d.grid, pal: 'space' } }), /palette/);
+  const withPal = { ...d, grid: { ...d.grid, pal: 'dungeon' } };
+  assert.equal(projectMapData(withPal).grid.pal, 'dungeon');
+  assert.equal(blankCode(decodeMap(withPal)), SQ.rock);
+});
+
+test('2.2 : générateurs dans les deux formes — même graine, même plan ; reproductibles ; jouables', () => {
+  for (const type of ['dungeon', 'cave', 'hex']) {
+    for (const grid of ['square', 'hex']) {
+      const [cols, rows] = GEN_SIZES[type].m;
+      const a = generate({ type, grid, cols, rows, seed: 'forme' });
+      assert.deepEqual(a, generate({ type, grid, cols, rows, seed: 'forme' }), `${type}/${grid} reproductible`);
+      assert.equal(a.kind, grid);
+      validateMapData(modelToData(a, { fog: true }));
+      if (type !== 'hex') {
+        const walk = [...a.cells].map((c, i) => (isWalk(c) ? i : -1)).filter((i) => i >= 0);
+        const seen = new Set([walk[0]]); const q = [walk[0]];
+        for (let k = 0; k < q.length; k++) for (const j of neighbors(a, q[k])) if (!seen.has(j) && isWalk(a.cells[j])) { seen.add(j); q.push(j); }
+        // en hexagones, le plan tracé en lignes et colonnes reste d'un seul tenant (une case de bord peut s'isoler)
+        assert.ok(seen.size / walk.length > 0.9, `${type}/${grid} : ${seen.size}/${walk.length} cases reliées`);
+      }
+      // numéros de salle (MJ) au-dessus de leur salle, quelle que soit la forme
+      for (const l of a.labels.filter((x) => x.gm)) assert.ok(cellAt(a, l.x, l.y) >= 0, `${type}/${grid} : étiquette ${l.text} dans la grille`);
+    }
+    // le même plan : mêmes lettres case par case (la forme change seulement la géométrie)
+    const [cols, rows] = GEN_SIZES[type].s;
+    const s1 = generate({ type, grid: 'square', cols, rows, seed: 'plan' }), h1 = generate({ type, grid: 'hex', cols, rows, seed: 'plan' });
+    if (type === 'dungeon') assert.equal(s1.cells, h1.cells, 'donjon : même plan');
+  }
+});
+
+test('2.2 : déplacer un groupe de cases garde sa forme (hexagones compris) ; voisin au clavier ; zones', () => {
+  for (const g0 of [{ kind: 'square', cols: 12, rows: 10, cell: 10 }, { kind: 'hex', cols: 12, rows: 10, cell: 10, orient: 'flat' }, { kind: 'hex', cols: 12, rows: 10, cell: 10, orient: 'pointy' }]) {
+    const g = gridInfo(g0);
+    const shape = [g.cols * 3 + 3, g.cols * 3 + 4, g.cols * 4 + 3]; // trois cases voisines
+    for (const [a, b] of [[shape[0], g.cols * 3 + 4], [shape[0], g.cols * 6 + 5], [shape[0], g.cols * 2 + 7]]) {
+      const moved = shape.map((i) => shiftCell(g, i, a, b));
+      assert.ok(moved.every((j) => j >= 0));
+      // mêmes distances deux à deux : la forme est gardée
+      for (let x = 0; x < shape.length; x++) for (let y = x + 1; y < shape.length; y++) assert.equal(cellDistance(g, moved[x], moved[y]), cellDistance(g, shape[x], shape[y]), `${g.kind}/${g.orient} ${a}→${b}`);
+      assert.equal(moved[0], b);
+    }
+    assert.equal(shiftCell(g, 0, g.cols + 1, 0), -1, 'hors de la grille');
+    assert.equal(stepCell(g, 0, -1, 0), 0, 'bloqué au bord');
+    assert.equal(stepCell(g, 0, 1, 1, 2), g.cols * 2 + 2);
+  }
+  const m = decodeMap({ grid: { kind: 'square', cols: 6, rows: 4, cell: 10, cells: '#7.3#3.3#8' } });
+  // ##### ; #...## ; #...## ; ######
+  const zone = floodSame(m, 7);
+  assert.equal(zone.length, 6);
+  assert.equal(fillAround(m, zone), SQ.rock);
+  assert.deepEqual(cellsBox(m, zone), { x: 1, y: 1, w: 3, h: 2 });
+  m.rooms = [{ x: 1, y: 1, w: 3, h: 2 }];
+  assert.equal(roomAt(m, 8), 0);
+  assert.equal(roomAt(m, 0), -1);
+});
+
+test('2.2 : conversion cases carrées ↔ hexagones — même étendue, dessin, brouillard, repères suivent', () => {
+  const sq = generate({ type: 'dungeon', cols: 30, rows: 22, seed: 'conv' });
+  const rev = sq.rev.split(''); const room = sq.rooms[0];
+  for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) rev[y * sq.cols + x] = 'r';
+  sq.rev = rev.join('');
+  const ri = (room.y + 1) * sq.cols + room.x + 1;
+  sq.symbols = [{ id: 'sym1', i: ri, s: 'chest' }];
+  sq.notes = { [ri]: 'coffre piégé' };
+  const hx = convertModel(sq, 'hex', 'flat');
+  assert.equal(hx.kind, 'hex');
+  assert.equal(hx.width, sq.width); assert.equal(hx.height, sq.height);
+  const ext = gridExtent(hx);
+  assert.ok(ext.w >= sq.width - hx.cell * 2 && ext.h >= sq.height - hx.cell * 2, 'la nouvelle grille couvre la carte');
+  validateMapData(modelToData(hx, { fog: true }));
+  // chaque case reprend la lettre de l'ancienne case sous son centre
+  for (let j = 0; j < hx.n; j += 7) { const [x, y] = cellCenter(hx, j); const i = cellAt(sq, x, y); if (i >= 0) { assert.equal(hx.cells[j], sq.cells[i]); assert.equal(hx.rev[j], sq.rev[i]); } }
+  const s2 = hx.symbols.find((s) => s.id === 'sym1');
+  assert.ok(s2 && Math.hypot(cellCenter(hx, s2.i)[0] - cellCenter(sq, ri)[0], cellCenter(hx, s2.i)[1] - cellCenter(sq, ri)[1]) < sq.cell, 'le symbole suit');
+  assert.equal(Object.values(hx.notes)[0], 'coffre piégé');
+  assert.equal(hx.rooms.length, sq.rooms.length, 'les salles suivent');
+  assert.ok(hx.gen.conv && hx.gen.grid === 'hex');
+  assert.deepEqual(hx.labels.map((l) => [l.x, l.y]), sq.labels.map((l) => [l.x, l.y]), 'étiquettes à la même place');
+  assert.notEqual(sq.kind, 'hex', 'l’ancien modèle n’est pas touché');
+  // et retour : une carte en hexagones repasse en carrés
+  const back = convertModel(hx, 'square');
+  assert.equal(back.kind, 'square');
+  validateMapData(modelToData(back, { fog: true }));
+  const region = generate({ type: 'hex', cols: 16, rows: 12, seed: 'conv' });
+  const rsq = convertModel(region, 'square');
+  assert.ok(/[pfhm]/.test(rsq.cells) && rsq.feat.length === rsq.n);
+  validateMapData(modelToData(rsq, { fog: true }));
+});
+
+test('2.2 : générer à nouveau garde les ajouts à la main (étiquettes, symboles, notes, cases repeintes)', () => {
+  const p = { type: 'dungeon', cols: 30, rows: 22, seed: 'regen-a', density: 0.5 };
+  const cur = generate(p);
+  const genLabels = cur.labels.length, genSyms = cur.symbols.length;
+  const room = cur.rooms[0];
+  const ri = (room.y + 1) * cur.cols + room.x + 1;
+  cur.labels = [...cur.labels, { id: 'mine1', x: 40, y: 40, text: 'Camp', size: 2 }];
+  cur.symbols = [...cur.symbols, { id: 'mysym', i: ri, s: 'trap', gm: true }];
+  cur.notes = { [ri]: 'piège à fosse' };
+  const painted = cur.cells.split(''); const j0 = painted.findIndex((c) => c === SQ.rock); painted[j0] = SQ.water; cur.cells = painted.join('');
+  assert.deepEqual(handmade(cur), { labels: 1, symbols: 1, notes: 1 }, 'les éléments générés ne comptent pas');
+  const next = generate({ ...p, seed: 'regen-b' });
+  // « mes ajouts » : les éléments générés de l'ancien plan partent, les ajouts restent
+  const a = regenMerge(cur, next, 'items');
+  assert.ok(a.m.labels.some((l) => l.id === 'mine1'));
+  assert.ok(a.m.symbols.some((s) => s.id === 'mysym'));
+  assert.equal(a.m.labels.length, next.labels.length + 1, `${genLabels} étiquettes générées remplacées`);
+  assert.equal(a.m.symbols.filter((s) => s.id !== 'mysym').length, next.symbols.filter((s) => s.i !== ri).length, `${genSyms} symboles générés remplacés`);
+  assert.equal(a.m.notes[ri], 'piège à fosse');
+  assert.deepEqual(a.kept, { labels: 1, symbols: 1, notes: 1, cells: 0 });
+  assert.equal(a.m.cells, next.cells, 'les cases suivent le nouveau plan');
+  assert.ok(!a.m.rev.includes('r'), 'tout redevient caché');
+  // « ajouts et cases repeintes » : la case peinte à la main reste
+  const b = regenMerge(cur, next, 'cells');
+  assert.equal(b.m.cells[j0], SQ.water);
+  assert.equal(b.kept.cells, 1);
+  // « tout remplacer »
+  const c = regenMerge(cur, next, 'none');
+  assert.deepEqual(c.m.labels, next.labels);
+  assert.deepEqual(c.m.notes, {});
+  // autre taille : les ajouts suivent leur position (ou disparaissent hors de la carte)
+  const big = generate({ ...p, cols: 40, rows: 30, seed: 'regen-c' });
+  const d = regenMerge(cur, big, 'cells');
+  assert.ok(d.m.symbols.some((s) => s.id === 'mysym' && s.i === cellAt(big, ...cellCenter(cur, ri))));
+  assert.equal(d.kept.cells, 0, 'autre grille : les cases ne sont pas reportées');
+  // carte dessinée sans générateur : tout est « à la main »
+  const drawn = { ...cur, gen: null };
+  const e = regenMerge(drawn, next, 'items');
+  assert.equal(e.kept.labels, cur.labels.length);
+  validateMapData(modelToData(a.m, { fog: true }));
+  assert.equal(featChar(3), 'd');
 });

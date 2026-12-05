@@ -5,13 +5,16 @@
    map.data (champs nouveaux, tous facultatifs ; une carte 1.x { image, width, height } reste valable telle quelle) :
      grid    { kind: 'square'|'hex', cols, rows, cell (côté d'une case ou rayon d'un hexagone, en unités de carte),
                orient: 'flat'|'pointy' (hexagones), ox, oy (décalage de la grille, unités de carte = pixels de l'image),
-               cells: RLE (une lettre par case, ligne par ligne), feat: RLE (hexagones : route, village) }
+               cells: RLE (une lettre par case, ligne par ligne), feat: RLE (route, village ; toute grille),
+               pal: 'dungeon'|'terrain' (palette proposée par l'éditeur ; défaut : carrés → souterrain, hexagones →
+               extérieur) }. Depuis la 2.2, toute grille accepte les deux familles de lettres (souterrain « #.+~%>_ »
+               et extérieur « pfhmws ») : donjon en hexagones, région en cases carrées, entrée de donjon dans une région.
      fog     { on: bool, rev: RLE ('r' révélée, 'h' cachée) }
      labels  [{ id, x, y (unités de carte), text, size: 1|2|3, gm?: true }]
      symbols [{ id, i (indice de case), s (SYMBOLS), gm?: true }]
      rooms   [{ x, y, w, h }]               salles (cases) : « révéler la salle »            — MJ seulement
      notes   { [indice]: texte }            notes secrètes par case ou hexagone             — MJ seulement
-     gen     { type, seed, density, cols, rows, orient, v }   paramètres du générateur    — MJ seulement (la graine
+     gen     { type, seed, density, cols, rows, orient, grid, v, conv? }  paramètres du générateur — MJ seulement (la graine
              permettrait de recalculer toute la carte)
      playerImage  image masquée (seules les zones révélées) servie aux joueurs à la place de image quand le brouillard
              couvre une image importée
@@ -28,6 +31,13 @@ export const SQ_CODES = '#.+~%>_';
 export const HEX = { plain: 'p', forest: 'f', hills: 'h', mountain: 'm', water: 'w', swamp: 's', none: '_' };
 export const HEX_CODES = 'pfhmws_';
 export const HEX_TERRAINS = ['plain', 'forest', 'hills', 'mountain', 'water', 'swamp'];
+/** Lettres « extérieur » (terrains) et alphabet commun à toutes les grilles (les deux familles ne partagent que « _ »). */
+export const TERRAIN_LETTERS = 'pfhmws';
+export const CODES = SQ_CODES + TERRAIN_LETTERS;
+export const isTerrain = (ch) => !!ch && ch.length === 1 && TERRAIN_LETTERS.includes(ch);
+/** Palettes de l'éditeur : souterrain (sol, murs, portes…) ou extérieur (plaine, forêt…, routes et villages). */
+export const PALS = ['dungeon', 'terrain'];
+export const palOf = (m) => (m && PALS.includes(m.pal) ? m.pal : m?.kind === 'hex' ? 'terrain' : 'dungeon');
 /** Case inconnue : n'existe que dans une projection (jamais stockée). */
 export const UNKNOWN = '?';
 /** Éléments d'un hexagone (bits) : route 1, village 2 ; codés 'a' + masque. */
@@ -95,9 +105,10 @@ export function gridInfo(g) {
   if (!(cell > 0.5 && cell < 5000)) throw new Error('taille de case hors limites');
   const ox = num(g.ox), oy = num(g.oy);
   if (Math.abs(ox) > 100000 || Math.abs(oy) > 100000) throw new Error('décalage hors limites');
-  return { kind, cols, rows, n: cols * rows, cell, orient: g.orient === 'pointy' ? 'pointy' : 'flat', ox, oy };
+  return { kind, cols, rows, n: cols * rows, cell, orient: g.orient === 'pointy' ? 'pointy' : 'flat', ox, oy, pal: PALS.includes(g.pal) ? g.pal : null };
 }
-export const alphabetOf = (g) => (g.kind === 'hex' ? HEX_CODES : SQ_CODES);
+/** Lettres permises dans une grille : les deux familles, quelle que soit la forme des cases (2.2). */
+export const alphabetOf = () => CODES;
 
 /** Centre d'une case (unités de carte). Hexagones : « odd-q » (à plats) ou « odd-r » (à pointes). */
 export function cellCenter(g, i) {
@@ -193,6 +204,121 @@ export function cellName(g, i) {
   return `${col}${r + 1}`;
 }
 
+// ------------------------------------------------------------ éléments et transformations (éditeur 2.2)
+/** Colonne et ligne d'une case. */
+export const cellCR = (g, i) => { const c = i % g.cols; return [c, (i - c) / g.cols]; };
+// coordonnées axiales (hexagones) : un déplacement y garde la forme d'un groupe de cases, même d'une colonne impaire
+function toAxial(g, c, r) {
+  if (g.kind === 'square') return [c, r];
+  if (g.orient === 'flat') return [c, r - (c - (c & 1)) / 2];
+  return [c - (r - (r & 1)) / 2, r];
+}
+function fromAxial(g, q, a) {
+  if (g.kind === 'square') return [q, a];
+  if (g.orient === 'flat') return [q, a + (q - (q & 1)) / 2];
+  return [q + (a - (a & 1)) / 2, a];
+}
+/** Case i déplacée du vecteur qui mène de la case a à la case b (forme gardée, hexagones compris) ; -1 hors de la grille. */
+export function shiftCell(g, i, a, b) {
+  if (a === b) return i;
+  const [ca, ra] = cellCR(g, a), [cb, rb] = cellCR(g, b), [c, r] = cellCR(g, i);
+  const A = toAxial(g, ca, ra), B = toAxial(g, cb, rb), P = toAxial(g, c, r);
+  const [nc, nr] = fromAxial(g, P[0] + B[0] - A[0], P[1] + B[1] - A[1]);
+  if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) return -1;
+  return nr * g.cols + nc;
+}
+/** Case voisine dans une direction du clavier (dc, dr : -1, 0, 1), k fois ; hexagones : à gauche/droite d'une colonne. */
+export function stepCell(g, i, dc, dr, k = 1) {
+  const [c, r] = cellCR(g, i);
+  const nc = Math.max(0, Math.min(g.cols - 1, c + dc * k)), nr = Math.max(0, Math.min(g.rows - 1, r + dr * k));
+  return nr * g.cols + nc;
+}
+/** Lettre « vide » d'une carte : roche pour un souterrain dessiné, sans terrain pour l'extérieur ou une grille sur image. */
+export const blankCode = (m) => (m.image || palOf(m) === 'terrain' ? SQ.empty : SQ.rock);
+/** Cases d'une salle (rectangle en colonnes et lignes), dans la grille. */
+export function roomCells(g, room) {
+  const out = [];
+  for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) if (x >= 0 && y >= 0 && x < g.cols && y < g.rows) out.push(y * g.cols + x);
+  return out;
+}
+/** Indice de la salle qui contient la case i, ou -1. */
+export function roomAt(m, i) {
+  const [c, r] = cellCR(m, i);
+  const rooms = m.rooms || [];
+  for (let k = rooms.length - 1; k >= 0; k--) { const o = rooms[k]; if (o && c >= o.x && c < o.x + o.w && r >= o.y && r < o.y + o.h) return k; }
+  return -1;
+}
+/** Zone peinte : cases reliées qui portent la même lettre que la case i (au plus max cases). */
+export function floodSame(m, i, max = 6000) {
+  if (i < 0 || i >= m.n) return [];
+  const ch = m.cells[i];
+  const out = [i]; const seen = new Set(out);
+  for (let k = 0; k < out.length && out.length < max; k++) for (const j of neighbors(m, out[k])) if (!seen.has(j) && m.cells[j] === ch) { seen.add(j); out.push(j); }
+  return out;
+}
+/** Lettre qui remplace une zone qu'on efface ou qu'on déplace : la plus fréquente autour d'elle (sinon la lettre vide). */
+export function fillAround(m, cells) {
+  const set = new Set(cells), count = new Map();
+  const own = cells.length ? m.cells[cells[0]] : null;
+  for (const i of cells) for (const j of neighbors(m, i)) { if (set.has(j)) continue; const ch = m.cells[j]; if (ch === own || ch === UNKNOWN) continue; count.set(ch, (count.get(ch) || 0) + 1); }
+  let best = null, n = 0;
+  for (const [ch, k] of count) if (k > n || (k === n && ch < best)) { best = ch; n = k; }
+  return best || blankCode(m);
+}
+/** Boîte (colonnes et lignes) d'un ensemble de cases : { x, y, w, h }. */
+export function cellsBox(g, cells) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of cells) { const [c, r] = cellCR(g, i); x0 = Math.min(x0, c); y0 = Math.min(y0, r); x1 = Math.max(x1, c); y1 = Math.max(y1, r); }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
+}
+
+/**
+ * Conversion d'une carte en cases carrées ↔ hexagones : la nouvelle grille couvre la même étendue et chaque case reprend
+ * la lettre (et la route, le brouillard) de l'ancienne case sous son centre. Les cases sont un peu plus petites pour un
+ * souterrain (un couloir d'une case reste d'un seul tenant). Étiquettes à la même place (unités de carte) ; symboles,
+ * notes et salles suivent leur position. Renvoie un nouveau modèle (l'ancien n'est pas touché).
+ */
+export function convertModel(m, kind, orient = 'flat') {
+  const pal = palOf(m);
+  const k2 = kind === 'hex' ? 'hex' : 'square';
+  let cell;
+  if (k2 === m.kind) cell = m.cell;
+  else if (k2 === 'hex') cell = m.cell * (pal === 'dungeon' ? 0.55 : 0.62);
+  else cell = m.cell * (pal === 'dungeon' ? 1.3 : 1.6);
+  const W = m.width, H = m.height;
+  const cov = gridCover(k2, orient, cell, m.ox || 0, m.oy || 0, W, H);
+  const g = gridInfo({ kind: k2, cols: cov.cols, rows: cov.rows, cell, orient, ox: m.ox || 0, oy: m.oy || 0, pal: m.pal || pal });
+  const blank = blankCode({ ...m, kind: k2 });
+  const cells = new Array(g.n), feat = new Array(g.n), rev = new Array(g.n);
+  const srcOf = new Int32Array(g.n);
+  for (let j = 0; j < g.n; j++) {
+    const [x, y] = cellCenter(g, j);
+    const i = cellAt(m, x, y);
+    srcOf[j] = i;
+    cells[j] = i >= 0 ? m.cells[i] : blank;
+    feat[j] = i >= 0 && m.feat && m.feat.length === m.n ? m.feat[i] : 'a';
+    rev[j] = i >= 0 ? (m.rev ? m.rev[i] : 'h') : 'h';
+  }
+  const at = (i) => { if (!(i >= 0 && i < m.n)) return -1; const [x, y] = cellCenter(m, i); return cellAt(g, x, y); };
+  const symbols = [], seenSym = new Set();
+  for (const s of m.symbols || []) { const j = at(s.i); if (j < 0 || seenSym.has(`${j}|${s.s}`)) continue; seenSym.add(`${j}|${s.s}`); symbols.push({ ...s, i: j }); }
+  const notes = {};
+  for (const [k, v] of Object.entries(m.notes || {})) { const j = at(Number(k)); if (j >= 0) notes[j] = notes[j] ? `${notes[j]}\n${v}`.slice(0, LIMITS.noteLen) : v; }
+  const rooms = [];
+  for (const o of m.rooms || []) {
+    const inside = new Set(roomCells(m, o));
+    const list = [];
+    for (let j = 0; j < g.n; j++) if (inside.has(srcOf[j])) list.push(j);
+    const b = cellsBox(g, list);
+    if (b) rooms.push(b);
+  }
+  return {
+    ...m, ...g, cells: cells.join(''), feat: feat.join(''), rev: rev.join(''), symbols, notes, rooms,
+    labels: (m.labels || []).map((l) => ({ ...l })), width: W, height: H,
+    gen: m.gen ? { ...m.gen, grid: k2, orient, conv: true } : null,
+  };
+}
+
 // ------------------------------------------------------------ modèle décodé
 export const hasGrid = (d) => !!(d && typeof d === 'object' && d.grid && typeof d.grid === 'object');
 export const isFogged = (d) => !!(d && typeof d === 'object' && d.fog && d.fog.on);
@@ -206,7 +332,7 @@ export function publicImageOf(d) {
 export function decodeMap(d) {
   const g = gridInfo(d.grid);
   const cells = rleDecode(d.grid.cells ?? (g.kind === 'hex' ? '_' : '#') + g.n, g.n, alphabetOf(g) + UNKNOWN);
-  const feat = g.kind === 'hex' ? (d.grid.feat ? rleDecode(d.grid.feat, g.n, FEAT_CODES) : 'a'.repeat(g.n)) : '';
+  const feat = d.grid.feat ? rleDecode(d.grid.feat, g.n, FEAT_CODES) : 'a'.repeat(g.n);
   const fogOn = isFogged(d);
   const rev = fogOn ? (d.fog.rev ? rleDecode(d.fog.rev, g.n, REV_CODES) : 'h'.repeat(g.n)) : 'r'.repeat(g.n);
   const ext = gridExtent(g);
@@ -223,7 +349,10 @@ export function decodeMap(d) {
 /** Modèle → champs de data (RLE), à fusionner dans la data existante. */
 export function encodeMap(m) {
   const grid = { kind: m.kind, cols: m.cols, rows: m.rows, cell: m.cell, ox: m.ox || 0, oy: m.oy || 0, cells: rleEncode(m.cells) };
-  if (m.kind === 'hex') { grid.orient = m.orient; grid.feat = rleEncode(m.feat); }
+  if (m.kind === 'hex') grid.orient = m.orient;
+  // routes et villages : toujours écrits pour les hexagones (format 2.0), seulement s'il y en a pour les cases carrées
+  if (m.feat && m.feat.length === m.n && (m.kind === 'hex' || /[^a]/.test(m.feat))) grid.feat = rleEncode(m.feat);
+  if (PALS.includes(m.pal)) grid.pal = m.pal;
   const out = { grid, fog: { on: !!m.fogOn, rev: rleEncode(m.fogOn ? m.rev : 'r'.repeat(m.n)) }, labels: m.labels || [], symbols: m.symbols || [], rooms: m.rooms || [], notes: m.notes || {} };
   if (!m.fogOn) out.fog = { on: false };
   return out;
@@ -260,7 +389,7 @@ export function projectMapData(data) {
     const rev = data.fog.rev ? rleDecode(data.fog.rev, g.n, REV_CODES) : 'h'.repeat(g.n);
     // « ? » accepté : une carte déjà projetée se projette à l'identique (QA MJ-21 : double projection = grille perdue)
     const cells = rleDecode(data.grid.cells, g.n, alphabetOf(g) + UNKNOWN);
-    const feat = g.kind === 'hex' && data.grid.feat ? rleDecode(data.grid.feat, g.n, FEAT_CODES) : null;
+    const feat = data.grid.feat ? rleDecode(data.grid.feat, g.n, FEAT_CODES) : null;
     const c2 = new Array(g.n), f2 = feat ? new Array(g.n) : null;
     for (let i = 0; i < g.n; i++) {
       const shown = rev[i] === 'r';
@@ -268,7 +397,9 @@ export function projectMapData(data) {
       if (f2) f2[i] = shown ? feat[i] : 'a';
     }
     const grid = { kind: g.kind, cols: g.cols, rows: g.rows, cell: g.cell, ox: g.ox, oy: g.oy, cells: rleEncode(c2.join('')) };
-    if (g.kind === 'hex') { grid.orient = g.orient; if (f2) grid.feat = rleEncode(f2.join('')); }
+    if (g.kind === 'hex') grid.orient = g.orient;
+    if (f2) grid.feat = rleEncode(f2.join(''));
+    if (g.pal) grid.pal = g.pal;
     out.grid = grid;
     out.fog = { on: true, rev: rleEncode(rev) };
     const shownAt = (i) => i >= 0 && i < g.n && rev[i] === 'r';
@@ -295,7 +426,8 @@ export function validateMapData(d) {
   if (d.grid !== undefined && d.grid !== null) {
     g = gridInfo(d.grid);
     rleDecode(d.grid.cells ?? '', g.n, alphabetOf(g));
-    if (g.kind === 'hex' && d.grid.feat !== undefined) rleDecode(d.grid.feat, g.n, FEAT_CODES);
+    if (d.grid.feat !== undefined) rleDecode(d.grid.feat, g.n, FEAT_CODES);
+    if (d.grid.pal !== undefined && !PALS.includes(d.grid.pal)) throw new Error('palette inconnue');
   }
   if (d.fog !== undefined && d.fog !== null) {
     if (typeof d.fog !== 'object') throw new Error('brouillard invalide');

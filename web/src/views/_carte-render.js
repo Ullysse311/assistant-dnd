@@ -3,7 +3,7 @@
    UN chemin) : léger au téléphone. Couleurs : variables --ct-* (styles/cartes.css) dérivées du thème, donc justes dans
    les 18 thèmes, en sombre et sous l'ambiance de nuit. Les règles de classes vivent ici (une seule source) : injectées
    une fois dans la page, et recopiées avec les couleurs résolues dans l'export PNG. Dessins de symboles originaux. */
-import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cellAt, decodeMap, hasGrid } from '../../../shared/mapdata.js';
+import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cellAt, decodeMap, hasGrid, TERRAIN_LETTERS } from '../../../shared/mapdata.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -24,6 +24,7 @@ export const SVG_RULES = `
 .ct-rockt{fill:var(--ct-rock)}
 .ct-hatch{fill:none;stroke:var(--ct-hatch);stroke-linecap:round}
 .ct-gridl{fill:none;stroke:var(--ct-grid)}
+.ct-ovl .ct-gridt{stroke:var(--ct-ink);stroke-opacity:.45}
 .ct-wall{fill:none;stroke:var(--ct-ink);stroke-linecap:round;stroke-linejoin:round}
 .ct-wat{fill:var(--ct-water)}
 .ct-wave{fill:none;stroke:var(--ct-wave);stroke-linecap:round}
@@ -52,6 +53,8 @@ export const SVG_RULES = `
 .ct-sel{fill:none;stroke:var(--ct-sel);stroke-linejoin:round}
 .ct-cur{fill:none;stroke:var(--ct-sel);stroke-dasharray:4 3}
 .ct-prev{fill:var(--ct-sel);fill-opacity:.18;stroke:var(--ct-sel);stroke-dasharray:5 4}
+.ct-pick{fill:none;stroke:var(--ct-sel);stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:6 3}
+.ct-pickf{fill:var(--ct-sel);fill-opacity:.14}
 .ct-kc{fill:none;stroke:var(--ct-sel);stroke-linecap:round}
 `;
 
@@ -102,93 +105,152 @@ function wobbleLine(x0, y0, x1, y1, S, seed, out) {
   out.push(d);
 }
 
-/** Couches d'une bande de lignes [r0, r1) d'une carte carrée : chaînes de chemin par couche. */
+const HATCH_DIRS = [[1, 0], [0.71, 0.71], [0, 1], [0.71, -0.71]];
+const polyD = (pts) => { let d = `M${f(pts[0][0])} ${f(pts[0][1])}`; for (let k = 1; k < pts.length; k++) d += `l${f(pts[k][0] - pts[k - 1][0])} ${f(pts[k][1] - pts[k - 1][1])}`; return d + 'z'; };
+const isTer = (ch) => ch != null && TERRAIN_LETTERS.includes(ch);
+const isW = (ch) => ch != null && isWalk(ch);
+/**
+ * Nature d'un bord entre deux cases (a, b : lettres, null hors de la carte) : 1 mur (passage contre roche ou bord de la
+ * carte), 2 ligne de grille d'un souterrain, 3 ligne de grille de l'extérieur (terrain contre terrain ou passage), 0 rien.
+ */
+function edgeKind(a, b) {
+  const wa = isW(a), wb = isW(b);
+  if (wa && wb) return 2;
+  const ta = isTer(a), tb = isTer(b);
+  if (ta || tb) return (ta || wa) && (tb || wb) ? 3 : 0;
+  if (wa === wb) return 0;
+  const other = wa ? b : a;
+  if (other === UNKNOWN || other === SQ.empty) return 0;
+  return 1;
+}
+/** Couches communes aux deux formes : remplies case par case par cellDeco(). */
+const emptyLayers = () => ({ rockt: [], hatch: [], floor: [], grid: [], gridt: [], water: [], waves: [], rough: [], doors: [], stairs: [], walls: [], roads: [], houses: [], gl: { p: [], f: [], fc: [], h: [], m: [], w: [], s: [] }, t: {} });
+/** Décor d'une case d'un souterrain (eau, éboulis, escalier, hachures) ou glyphe d'un terrain, en son centre. */
+function cellDeco(m, i, ch, cx, cy, S, L, nearWalk) {
+  if (ch === SQ.water && (m.kind === 'hex' || ((i % m.cols) + Math.floor(i / m.cols)) % 2 === 0)) L.waves.push(`M${f(cx - S * 0.3)} ${f(cy + jit(i, 1) * S * 0.1)}q${f(S * 0.075)} ${f(-S * 0.1)} ${f(S * 0.15)} 0t${f(S * 0.15)} 0t${f(S * 0.15)} 0`);
+  else if (ch === SQ.rough) {
+    for (let k = 0; k < 3; k++) { const px = cx + jit(i, k) * S * 0.28, py = cy + jit(i, k + 5) * S * 0.28, rr = S * (0.05 + 0.03 * (jit(i, k + 9) + 1)); L.rough.push(`M${f(px - rr)} ${f(py)}a${f(rr)} ${f(rr)} 0 1 0 ${f(2 * rr)} 0a${f(rr)} ${f(rr)} 0 1 0 ${f(-2 * rr)} 0`); }
+  } else if (ch === SQ.stairs) {
+    for (let k = 0; k < 5; k++) { const y = cy - S / 2 + S * (0.18 + k * 0.16), half = S * (0.36 - k * 0.04); L.stairs.push(`M${f(cx - half)} ${f(y)}h${f(2 * half)}`); }
+  } else if (ch === SQ.rock && nearWalk) {
+    const dirs = HATCH_DIRS[Math.floor(hh(i * 31 + 7) * 4)];
+    const len = S * 0.36;
+    for (let k = -1; k <= 1; k++) {
+      const px = cx + -dirs[1] * k * S * 0.24 + jit(i, k + 20) * S * 0.04, py = cy + dirs[0] * k * S * 0.24 + jit(i, k + 30) * S * 0.04;
+      const l = len * (k ? 0.75 : 1);
+      L.hatch.push(`M${f(px - dirs[0] * l)} ${f(py - dirs[1] * l)}l${f(dirs[0] * 2 * l)} ${f(dirs[1] * 2 * l)}`);
+    }
+  } else if (isTer(ch)) glyph(ch, cx, cy, S * 0.5, i, L.gl);
+}
+/** Routes (vers les voisins routiers, un trait par paire) et villages d'une case. diag : voisins en diagonale (carrés). */
+function featDeco(m, i, mask, x, y, R, L) {
+  if (mask & FEAT.road) {
+    let linked = false;
+    const nb = neighborsOf(m, i, true);
+    for (const j of nb) {
+      if (!(featMask(m.feat[j]) & FEAT.road)) continue;
+      // carrés : une diagonale seulement si aucun voisin commun ne la relie déjà (pas de triangle)
+      if (m.kind === 'square') {
+        const ci = i % m.cols, cj = j % m.cols, ri = (i - ci) / m.cols, rj = (j - cj) / m.cols;
+        if (ci !== cj && ri !== rj && ((featMask(m.feat[ri * m.cols + cj]) & FEAT.road) || (featMask(m.feat[rj * m.cols + ci]) & FEAT.road))) continue;
+      }
+      linked = true;
+      if (j < i) continue;
+      const [x2, y2] = cellCenter(m, j);
+      const mx = (x + x2) / 2 + jit(i * 7 + j, 1) * R * 0.12, my = (y + y2) / 2 + jit(i * 7 + j, 2) * R * 0.12;
+      L.roads.push(`M${f(x)} ${f(y)}Q${f(mx)} ${f(my)} ${f(x2)} ${f(y2)}`);
+    }
+    if (!linked) L.roads.push(`M${f(x - R * 0.3)} ${f(y)}h${f(R * 0.6)}`);
+  }
+  if (mask & FEAT.village) {
+    const hs = R * 0.26;
+    for (const [dx, dy, sc] of [[-0.18, 0.05, 1], [0.2, -0.08, 0.8]]) {
+      const hx = x + dx * R, hy = y + dy * R, w = hs * sc;
+      L.houses.push(`M${f(hx - w)} ${f(hy + w)}v${f(-w * 1.1)}l${f(w)} ${f(-w)}l${f(w)} ${f(w)}v${f(w * 1.1)}z`);
+    }
+  }
+}
+/** Porte : barre en travers du passage. dir : angle du passage (radians). */
+function doorPath(cx, cy, S, dir) {
+  const w = S * 0.72, h = S * 0.26;
+  const ux = Math.cos(dir + Math.PI / 2), uy = Math.sin(dir + Math.PI / 2), vx = Math.cos(dir), vy = Math.sin(dir);
+  const p = (a, b) => [cx + ux * a + vx * b, cy + uy * a + vy * b];
+  return polyD([p(-w / 2, -h / 2), p(w / 2, -h / 2), p(w / 2, h / 2), p(-w / 2, h / 2)]);
+}
+const flatLayers = (L) => {
+  const out = {};
+  for (const k of ['rockt', 'hatch', 'floor', 'grid', 'gridt', 'water', 'waves', 'rough', 'doors', 'stairs', 'walls', 'roads', 'houses']) out[k] = L[k].join('');
+  for (const k of Object.keys(L.gl)) out['g' + k] = L.gl[k].join('');
+  for (const code of TER_CODES) out['t' + code] = (L.t[code] || []).join('');
+  return out;
+};
+const TER_CODES = ['_', 'p', 'f', 'h', 'm', 'w', 's'];
+
+/** Couches d'une bande de lignes [r0, r1) d'une carte en cases carrées (souterrain et extérieur). */
 function squareBand(m, r0, r1) {
   const { cols, rows, cell: S, ox, oy, cells } = m;
   const at = (c, r) => (c < 0 || r < 0 || c >= cols || r >= rows ? null : cells[r * cols + c]);
-  const walkAt = (c, r) => { const ch = at(c, r); return ch != null && isWalk(ch); };
+  const walkAt = (c, r) => isW(at(c, r));
   const solidAt = (c, r) => { const ch = at(c, r); return ch === null || ch === SQ.rock; };
   const X = (c) => ox + c * S, Y = (r) => oy + r * S;
-  const floor = [], water = [], waves = [], rough = [], doors = [], stairs = [], hatch = [], rockt = [], grid = [], walls = [];
-  // sols et eau : une bande par suite de cases d'une ligne
+  const L = emptyLayers();
+  const hasFeat = m.feat && m.feat.length === m.n;
+  // sols, eau, terrains : une bande par suite de cases d'une ligne
+  const runs = (r, test, arr) => {
+    for (let c = 0; c < cols;) {
+      if (!test(at(c, r))) { c++; continue; }
+      let e = c; while (e < cols && test(at(e, r))) e++;
+      arr.push(`M${f(X(c))} ${f(Y(r))}h${f((e - c) * S)}v${f(S)}h${f(-(e - c) * S)}z`);
+      c = e;
+    }
+  };
   for (let r = r0; r < r1; r++) {
-    for (let c = 0; c < cols;) {
-      if (!walkAt(c, r)) { c++; continue; }
-      let e = c; while (e < cols && walkAt(e, r)) e++;
-      floor.push(`M${f(X(c))} ${f(Y(r))}h${f((e - c) * S)}v${f(S)}h${f(-(e - c) * S)}z`);
-      c = e;
-    }
-    for (let c = 0; c < cols;) {
-      if (at(c, r) !== SQ.water) { c++; continue; }
-      let e = c; while (e < cols && at(e, r) === SQ.water) e++;
-      water.push(`M${f(X(c))} ${f(Y(r))}h${f((e - c) * S)}v${f(S)}h${f(-(e - c) * S)}z`);
-      c = e;
-    }
+    runs(r, isW, L.floor);
+    runs(r, (ch) => ch === SQ.water, L.water);
+    for (const code of TER_CODES.slice(1)) runs(r, (ch) => ch === code, (L.t[code] ||= []));
   }
   for (let r = r0; r < r1; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c, ch = cells[i];
     const cx = X(c) + S / 2, cy = Y(r) + S / 2;
-    if (ch === SQ.water && (c + r) % 2 === 0) waves.push(`M${f(cx - S * 0.3)} ${f(cy + jit(i, 1) * S * 0.1)}q${f(S * 0.075)} ${f(-S * 0.1)} ${f(S * 0.15)} 0t${f(S * 0.15)} 0t${f(S * 0.15)} 0`);
-    else if (ch === SQ.rough) {
-      for (let k = 0; k < 3; k++) { const px = cx + jit(i, k) * S * 0.28, py = cy + jit(i, k + 5) * S * 0.28, rr = S * (0.05 + 0.03 * (jit(i, k + 9) + 1)); rough.push(`M${f(px - rr)} ${f(py)}a${f(rr)} ${f(rr)} 0 1 0 ${f(2 * rr)} 0a${f(rr)} ${f(rr)} 0 1 0 ${f(-2 * rr)} 0`); }
-    } else if (ch === SQ.door) {
-      const horiz = solidAt(c - 1, r) && solidAt(c + 1, r);
-      const w = S * 0.72, h = S * 0.26;
-      doors.push(horiz ? `M${f(cx - w / 2)} ${f(cy - h / 2)}h${f(w)}v${f(h)}h${f(-w)}z` : `M${f(cx - h / 2)} ${f(cy - w / 2)}h${f(h)}v${f(w)}h${f(-h)}z`);
-    } else if (ch === SQ.stairs) {
-      for (let k = 0; k < 5; k++) { const y = Y(r) + S * (0.18 + k * 0.16), half = S * (0.36 - k * 0.04); stairs.push(`M${f(cx - half)} ${f(y)}h${f(2 * half)}`); }
-    } else if (ch === SQ.rock) {
+    // routes et villages : sur toute case (même de la roche)
+    const mask = hasFeat ? featMask(m.feat[i]) : 0;
+    if (mask && ch !== UNKNOWN) featDeco(m, i, mask, cx, cy, S * 0.55, L);
+    if (ch === SQ.door) { L.doors.push(doorPath(cx, cy, S, solidAt(c - 1, r) && solidAt(c + 1, r) ? Math.PI / 2 : 0)); continue; }
+    let near = false;
+    if (ch === SQ.rock) {
       // hachures : seulement la roche qui borde un passage (style « plan de donjon » dessiné)
-      let near = false;
       for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1 && !near; dx++) if ((dx || dy) && walkAt(c + dx, r + dy)) near = true;
       if (!near) continue;
-      rockt.push(`M${f(X(c))} ${f(Y(r))}h${f(S)}v${f(S)}h${f(-S)}z`);
-      const dirs = HATCH_DIRS[Math.floor(hh(i * 31 + 7) * 4)];
-      const L = S * 0.36;
-      for (let k = -1; k <= 1; k++) {
-        const px = cx + -dirs[1] * k * S * 0.24 + jit(i, k + 20) * S * 0.04, py = cy + dirs[0] * k * S * 0.24 + jit(i, k + 30) * S * 0.04;
-        const l = L * (k ? 0.75 : 1);
-        hatch.push(`M${f(px - dirs[0] * l)} ${f(py - dirs[1] * l)}l${f(dirs[0] * 2 * l)} ${f(dirs[1] * 2 * l)}`);
-      }
+      L.rockt.push(`M${f(X(c))} ${f(Y(r))}h${f(S)}v${f(S)}h${f(-S)}z`);
     }
+    cellDeco(m, i, ch, cx, cy, S, L, near);
   }
-  // murs (bord passage / roche) et lignes de la grille (entre deux passages), regroupés en traits continus
-  const wallKind = (a, b) => {
-    // a, b : caractères des deux côtés (null hors carte). 1 = mur, 2 = ligne de grille, 0 = rien
-    const wa = a != null && isWalk(a), wb = b != null && isWalk(b);
-    if (wa && wb) return 2;
-    if (wa === wb) return 0;
-    const other = wa ? b : a;
-    if (other === UNKNOWN || other === SQ.empty) return 0;
-    return 1;
-  };
+  // murs (bord passage / roche) et lignes de la grille, regroupés en traits continus
+  const push = (kind, d, seed, walls) => { if (kind === 1) wobbleLine(...d, S, seed, walls); else (kind === 2 ? L.grid : L.gridt).push(`M${f(d[0])} ${f(d[1])}L${f(d[2])} ${f(d[3])}`); };
   for (let r = r0; r < (r1 === rows ? rows + 1 : r1); r++) {
-    for (const kind of [1, 2]) {
+    for (const kind of [1, 2, 3]) {
       for (let c = 0; c < cols;) {
-        if (wallKind(at(c, r - 1), at(c, r)) !== kind) { c++; continue; }
-        let e = c; while (e < cols && wallKind(at(e, r - 1), at(e, r)) === kind) e++;
-        if (kind === 1) wobbleLine(X(c), Y(r), X(e), Y(r), S, r * 1000 + c, walls); else grid.push(`M${f(X(c))} ${f(Y(r))}H${f(X(e))}`);
+        if (edgeKind(at(c, r - 1), at(c, r)) !== kind) { c++; continue; }
+        let e = c; while (e < cols && edgeKind(at(e, r - 1), at(e, r)) === kind) e++;
+        push(kind, [X(c), Y(r), X(e), Y(r)], r * 1000 + c, L.walls);
         c = e;
       }
     }
   }
   for (let c = 0; c <= cols; c++) {
-    for (const kind of [1, 2]) {
+    for (const kind of [1, 2, 3]) {
       for (let r = r0; r < r1;) {
-        if (wallKind(at(c - 1, r), at(c, r)) !== kind) { r++; continue; }
-        let e = r; while (e < r1 && wallKind(at(c - 1, e), at(c, e)) === kind) e++;
-        if (kind === 1) wobbleLine(X(c), Y(r), X(c), Y(e), S, 7777777 + c * 1000 + r, walls); else grid.push(`M${f(X(c))} ${f(Y(r))}V${f(Y(e))}`);
+        if (edgeKind(at(c - 1, r), at(c, r)) !== kind) { r++; continue; }
+        let e = r; while (e < r1 && edgeKind(at(c - 1, e), at(c, e)) === kind) e++;
+        push(kind, [X(c), Y(r), X(c), Y(e)], 7777777 + c * 1000 + r, L.walls);
         r = e;
       }
     }
   }
-  return { rockt: rockt.join(''), hatch: hatch.join(''), floor: floor.join(''), grid: grid.join(''), water: water.join(''), waves: waves.join(''), rough: rough.join(''), stairs: stairs.join(''), walls: walls.join(''), doors: doors.join('') };
+  return flatLayers(L);
 }
-const HATCH_DIRS = [[1, 0], [0.71, 0.71], [0, 1], [0.71, -0.71]];
-const SQ_LAYERS = [['rockt', 'ct-rockt', 0], ['hatch', 'ct-hatch', 0.05], ['floor', 'ct-floor', 0], ['grid', 'ct-gridl', 0.03], ['water', 'ct-wat', 0], ['waves', 'ct-wave', 0.045], ['rough', 'ct-rough', 0], ['stairs', 'ct-stairs', 0.06], ['walls', 'ct-wall', 0.14], ['doors', 'ct-door', 0.06]];
 
 // ------------------------------------------------------------ couches : hexagones
-const polyD = (pts) => { let d = `M${f(pts[0][0])} ${f(pts[0][1])}`; for (let k = 1; k < pts.length; k++) d += `l${f(pts[k][0] - pts[k - 1][0])} ${f(pts[k][1] - pts[k - 1][1])}`; return d + 'z'; };
 function glyph(code, x, y, R, i, out) {
   const k = R; // unité
   const p = (dx, dy) => `${f(x + dx * k)} ${f(y + dy * k)}`;
@@ -220,52 +282,56 @@ function glyph(code, x, y, R, i, out) {
     default:
   }
 }
-/** Couches d'une bande de lignes [r0, r1) d'une carte en hexagones. */
+/** Couches d'une bande de lignes [r0, r1) d'une carte en hexagones (extérieur et souterrain). */
 function hexBand(m, r0, r1) {
   const { cols, n, cell: R, cells, feat } = m;
-  const fills = {};
-  const gl = { p: [], f: [], fc: [], h: [], m: [], w: [], s: [] };
-  const roads = [], houses = [];
+  const L = emptyLayers();
   const hasFeat = feat && feat.length === n;
+  const S = R * 1.55; // échelle des décors de souterrain (proche de la largeur utile d'un hexagone)
   for (let i = r0 * cols; i < r1 * cols; i++) {
     const ch = cells[i];
     if (ch === UNKNOWN) continue;
-    (fills[ch] ||= []).push(polyD(cellCorners(m, i)));
+    const pts = cellCorners(m, i);
     const [x, y] = cellCenter(m, i);
-    glyph(ch, x, y, R, i, gl);
-    // routes : du centre d'un hexagone au centre de chaque voisin routier (un seul trait par paire)
+    if (isTer(ch) || ch === HEX.none) {
+      (L.t[ch] ||= []).push(polyD(pts));
+      glyph(ch, x, y, R, i, L.gl);
+    } else {
+      // souterrain en hexagones : sol, eau, roche hachurée au bord des passages, murs sur les arêtes
+      const nb = neighborsOf(m, i);
+      let near = false;
+      if (isW(ch)) { L.floor.push(polyD(pts)); if (ch === SQ.water) L.water.push(polyD(pts)); } else if (ch === SQ.rock) {
+        near = nb.some((j) => isW(cells[j]));
+        if (near) L.rockt.push(polyD(pts));
+      }
+      if (ch === SQ.door) {
+        // la barre se met en travers : perpendiculaire à l'axe des deux passages voisins les plus opposés
+        const ws = nb.filter((j) => isW(cells[j])).map((j) => cellCenter(m, j));
+        let dir = 0;
+        if (ws.length >= 2) { let best = -1; for (let a = 0; a < ws.length; a++) for (let b = a + 1; b < ws.length; b++) { const d = Math.hypot(ws[a][0] - ws[b][0], ws[a][1] - ws[b][1]); if (d > best) { best = d; dir = Math.atan2(ws[b][1] - ws[a][1], ws[b][0] - ws[a][0]); } } } else if (ws.length === 1) dir = Math.atan2(ws[0][1] - y, ws[0][0] - x);
+        L.doors.push(doorPath(x, y, R * 1.25, dir));
+      } else cellDeco(m, i, ch, x, y, S, L, near);
+    }
+    // arêtes : chacune une fois (vers un voisin d'indice plus grand, ou le bord de la carte)
+    for (let k = 0; k < 6; k++) {
+      const a = pts[k], b = pts[(k + 1) % 6];
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      const j = cellAt(m, 2 * mx - x, 2 * my - y);
+      if (j >= 0 && j < i) continue;
+      const kind = edgeKind(ch, j >= 0 ? cells[j] : null);
+      if (kind === 1) wobbleLine(a[0], a[1], b[0], b[1], R * 1.2, i * 6 + k, L.walls);
+      else if (kind === 2) L.grid.push(`M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`);
+    }
     const mask = hasFeat ? featMask(feat[i]) : 0;
-    if (!mask) continue;
-    if (mask & FEAT.road) {
-      let linked = false;
-      for (const j of neighborsOf(m, i)) {
-        if (!(featMask(feat[j]) & FEAT.road)) continue;
-        linked = true;
-        if (j < i) continue;
-        const [x2, y2] = cellCenter(m, j);
-        const mx = (x + x2) / 2 + jit(i * 7 + j, 1) * R * 0.12, my = (y + y2) / 2 + jit(i * 7 + j, 2) * R * 0.12;
-        roads.push(`M${f(x)} ${f(y)}Q${f(mx)} ${f(my)} ${f(x2)} ${f(y2)}`);
-      }
-      if (!linked) roads.push(`M${f(x - R * 0.3)} ${f(y)}h${f(R * 0.6)}`);
-    }
-    if (mask & FEAT.village) {
-      const hs = R * 0.26;
-      for (const [dx, dy, sc] of [[-0.18, 0.05, 1], [0.2, -0.08, 0.8]]) {
-        const hx = x + dx * R, hy = y + dy * R, w = hs * sc;
-        houses.push(`M${f(hx - w)} ${f(hy + w)}v${f(-w * 1.1)}l${f(w)} ${f(-w)}l${f(w)} ${f(w)}v${f(w * 1.1)}z`);
-      }
-    }
+    if (mask) featDeco(m, i, mask, x, y, R, L);
   }
-  const out = { roads: roads.join(''), houses: houses.join('') };
-  for (const code of HEX_CODES_ALL) out['t' + code] = (fills[code] || []).join('');
-  for (const k of Object.keys(gl)) out['g' + k] = gl[k].join('');
-  return out;
+  return flatLayers(L);
 }
-const HEX_CODES_ALL = ['_', 'p', 'f', 'h', 'm', 'w', 's'];
-function neighborsOf(m, i) {
+function neighborsOf(m, i, diag = false) {
   const c = i % m.cols, r = (i - c) / m.cols;
-  const D = m.orient === 'flat' ? [[[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [0, 1]], [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]]][c & 1]
-    : [[[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]], [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]]][r & 1];
+  const D = m.kind === 'square' ? (diag ? [[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1]] : [[1, 0], [0, -1], [-1, 0], [0, 1]])
+    : m.orient === 'flat' ? [[[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [0, 1]], [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]]][c & 1]
+      : [[[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]], [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]]][r & 1];
   const out = [];
   for (const [dc, dr] of D) { const cc = c + dc, rr = r + dr; if (cc >= 0 && rr >= 0 && cc < m.cols && rr < m.rows) out.push(rr * m.cols + cc); }
   return out;
@@ -293,21 +359,29 @@ function baseLayers(m, o) {
   // le navigateur ne relit et ne redessine que ceux-là
   const parts = [];
   const emit = (name, attrs) => bands.forEach((x, b) => { const d = x.layers[name]; if (d) parts.push(`<path data-key="${name}${b}" ${attrs} d="${d}"/>`); });
-  if (m.kind === 'square') {
-    const S = m.cell;
-    for (const [name, cls, w] of SQ_LAYERS) emit(name, `class="${cls}"${w ? ` stroke-width="${f(S * w)}"` : ''}`);
-  } else {
-    const R = m.cell, overlay = !!o.overlay;
-    // contours portés par les chemins de terrain eux-mêmes (une seule géométrie par hexagone)
-    const outline = !overlay || o.gridLines !== false;
-    const lw = f(R * (overlay ? 0.035 : 0.045));
-    for (const code of HEX_CODES_ALL) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}`);
-    const gw = f(R * 0.06);
-    emit('gfc', `class="ct-g ct-g-fc" stroke-width="${gw}"`);
-    for (const g of ['p', 'f', 'h', 'm', 'w', 's']) emit('g' + g, `class="ct-g ct-g-${g}" stroke-width="${gw}"`);
-    emit('roads', `class="ct-road" stroke-width="${f(R * 0.13)}" stroke-dasharray="${f(R * 0.32)} ${f(R * 0.12)}"`);
-    emit('houses', `class="ct-house" stroke-width="${f(R * 0.05)}"`);
-  }
+  const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
+  const R = m.kind === 'square' ? m.cell * 0.55 : m.cell;
+  const overlay = !!o.overlay;
+  // terrains (extérieur) : contour de chaque hexagone porté par son chemin ; cases carrées : lignes de grille à part
+  const outline = m.kind === 'hex' && (!overlay || o.gridLines !== false);
+  const lw = f(m.cell * (overlay ? 0.035 : 0.045));
+  for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}`);
+  emit('rockt', 'class="ct-rockt"');
+  emit('hatch', `class="ct-hatch" stroke-width="${f(S * 0.05)}"`);
+  emit('floor', 'class="ct-floor"');
+  emit('grid', `class="ct-gridl" stroke-width="${f(S * 0.03)}"`);
+  emit('gridt', `class="ct-gridl ct-gridt" stroke-width="${f(m.cell * 0.04)}"`);
+  emit('water', 'class="ct-wat"');
+  emit('waves', `class="ct-wave" stroke-width="${f(S * 0.045)}"`);
+  emit('rough', 'class="ct-rough"');
+  emit('stairs', `class="ct-stairs" stroke-width="${f(S * 0.06)}"`);
+  const gw = f(R * 0.06);
+  emit('gfc', `class="ct-g ct-g-fc" stroke-width="${gw}"`);
+  for (const g of ['p', 'f', 'h', 'm', 'w', 's']) emit('g' + g, `class="ct-g ct-g-${g}" stroke-width="${gw}"`);
+  emit('roads', `class="ct-road" stroke-width="${f(R * 0.13)}" stroke-dasharray="${f(R * 0.32)} ${f(R * 0.12)}"`);
+  emit('houses', `class="ct-house" stroke-width="${f(R * 0.05)}"`);
+  emit('walls', `class="ct-wall" stroke-width="${f(S * 0.14)}"`);
+  emit('doors', `class="ct-door" stroke-width="${f(S * 0.06)}"`);
   c = { geo, bands, cells: m.cells, feat: m.feat, html: parts.join('') };
   LAYERS.delete(k);
   LAYERS.set(k, c);
@@ -405,6 +479,22 @@ export function mapSvg(m, o = {}) {
   if (o.preview) {
     const [c0, r0, c1, r1] = o.preview;
     if (m.kind === 'square') parts.push(`<rect class="ct-prev" stroke-width="${f(S * 0.08)}" x="${f(m.ox + Math.min(c0, c1) * S)}" y="${f(m.oy + Math.min(r0, r1) * S)}" width="${f((Math.abs(c1 - c0) + 1) * S)}" height="${f((Math.abs(r1 - r0) + 1) * S)}"/>`);
+    else {
+      // hexagones : les cases du rectangle (colonnes et lignes)
+      const xa = Math.min(c0, c1), xb = Math.max(c0, c1), ya = Math.min(r0, r1), yb = Math.max(r0, r1);
+      const d = cellsPath(m, (i) => { const c = i % m.cols, r = (i - c) / m.cols; return c >= xa && c <= xb && r >= ya && r <= yb; });
+      if (d) parts.push(`<path class="ct-prev" stroke-width="${f(S * 0.06)}" d="${d}"/>`);
+    }
+  }
+  // élément sélectionné (éditeur) : cases encadrées, ou boîte d'une étiquette
+  if (o.pick) {
+    if (o.pick.box) { const b = o.pick.box; parts.push(`<rect class="ct-pick" data-key="pick" stroke-width="${f(S * 0.09)}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" rx="${f(S * 0.15)}"/>`); }
+    if (o.pick.cells?.length) {
+      const set = new Set(o.pick.cells);
+      const d = o.pick.cells.length > 1 ? cellsBorder(m, (i) => set.has(i)) : polyD(cellCorners(m, o.pick.cells[0]));
+      if (o.pick.cells.length > 1) parts.push(`<path class="ct-pickf" d="${cellsPath(m, (i) => set.has(i))}"/>`);
+      if (d) parts.push(`<path class="ct-pick" data-key="pickc" stroke-width="${f(S * 0.11)}" d="${d}"/>`);
+    }
   }
   if (o.sel != null && o.sel >= 0 && o.sel < m.n) parts.push(`<path class="ct-sel" stroke-width="${f(S * 0.14)}" d="${polyD(cellCorners(m, o.sel))}"/>`);
   if (o.cursor != null && o.cursor >= 0 && o.cursor < m.n) parts.push(`<path class="ct-cur" stroke-width="${f(S * 0.1)}" d="${polyD(cellCorners(m, o.cursor))}"/>`);

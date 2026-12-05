@@ -83,8 +83,9 @@ let H = null;
 let ready = false;
 let space = false;
 /**
- * Branche les écouteurs (une fois). h : { kind(ctx, el) → 'paint'|'drag'|'tap'|null, start(ctx, el, pt), move(ctx, el, pt),
- * end(ctx, el, pt), cancel(ctx, el), tap(ctx, el, pt) } ; pt : point relatif { x, y }.
+ * Branche les écouteurs (une fois). h : { kind(ctx, el) → 'paint'|'drag'|'tap'|'select'|null, start(ctx, el, pt),
+ * move(ctx, el, pt), end(ctx, el, pt), cancel(ctx, el), tap(ctx, el, pt), grab(ctx, el, pt, pinEl) → vrai si un élément
+ * est saisi (outil « select » : il suit alors move/end/cancel, sinon le geste déplace la carte) } ; pt : point relatif.
  */
 export function installStage(h) {
   H = h;
@@ -98,7 +99,9 @@ export function installStage(h) {
   document.addEventListener('pointerdown', (ev) => {
     const el = ev.target.closest?.('.ct-pz');
     if (!el || ev.button === 2) return;
-    if (ev.target.closest('button, a, input, select, textarea, label')) return;
+    // un repère (bouton) se saisit avec l'outil « Sélectionner » ; sinon il garde son clic
+    const pin = ev.target.closest('.mj-pin, [data-grab]');
+    if (ev.target.closest('button, a, input, select, textarea, label') && !(pin && ptrs.size === 0 && H?.kind(ctx(), el) === 'select')) return;
     ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     const id = el.dataset.ct;
     const p = stState(id);
@@ -106,7 +109,13 @@ export function installStage(h) {
       const kind = H?.kind(ctx(), el) || null;
       const navOnly = ev.pointerType === 'mouse' && (ev.button === 1 || space);
       g = { el, id, mode: kind && !navOnly ? kind : 'pan', x0: ev.clientX, y0: ev.clientY, px: p.x, py: p.y, moved: false, pinch: null };
-      if (g.mode === 'paint' || g.mode === 'drag') {
+      if (g.mode === 'select') {
+        // « Sélectionner » : un élément saisi se déplace ; ailleurs, le doigt déplace la carte (un toucher choisit)
+        const grabbed = H.grab?.(ctx(), el, stPoint(el, ev), pin) || false;
+        g.mode = grabbed ? 'drag' : 'tap';
+        g.grab = grabbed;
+        if (grabbed) { try { el.setPointerCapture(ev.pointerId); } catch (e) { /* relâché */ } ev.preventDefault(); }
+      } else if (g.mode === 'paint' || g.mode === 'drag') {
         try { el.setPointerCapture(ev.pointerId); } catch (e) { /* relâché */ }
         H.start(ctx(), el, stPoint(el, ev));
         ev.preventDefault();

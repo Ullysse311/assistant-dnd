@@ -105,7 +105,7 @@
 .mj-wmap .mj-wpin { z-index: 1; }
 .ct-legend-box summary, .ct-labels-box summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
 .ct-modes .btn[aria-pressed="true"] { font-weight: 700; }
-.ct-newmap [hidden] { display: none !important; }
+.ct-newmap [hidden], .ct-genf [hidden] { display: none !important; }
 .ct-seg { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* téléphone : la carte d'abord, les outils sous le pouce (juste en dessous) */
 @media (max-width: 899px) {
@@ -117,3 +117,28 @@
 }
 .ct-pz:not(:focus-visible) .ct-kcur { display: none; }
 .ct-top { gap: 8px; }
+
+/* 2.2 : annuler / rétablir toujours à portée, élément sélectionné, palette, gomme */
+.ct-hist { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.ct-hist .ct-status { margin-left: auto; }
+.ct-selcard { display: flex; flex-direction: column; gap: 6px; border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+.ct-selhead { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.ct-selhead > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.ct-selhead .iconbtn { flex: none; }
+.ct-selcard .hint { margin: 0; }
+.ct-selacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-more { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ct-more:empty { display: none; }
+.ct-symrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.ct-seg .seg { flex-wrap: wrap; }
+.ct-pz.tool-select { cursor: default; }
+.ct-pz.tool-select .mj-pin { cursor: grab; touch-action: none; }
+.ct-keep + .hint.bad { color: var(--on-bad); }
+/* écran tactile sans souris : les raccourcis clavier n'encombrent pas l'aide */
+@media (hover: none) and (pointer: coarse) { .ct-keys { display: none; } }
+@media (max-width: 899px) {
+  /* au téléphone : la carte puis, juste dessous, annuler / rétablir et les outils sur une ligne qui défile */
+  .mj-map.ct-ed .ct-zhint { display: none; }
+  .mj-map.ct-ed .ct-bar { gap: 6px; }
+  .mj-map.ct-ed .ct-tool span { white-space: nowrap; }
+}
