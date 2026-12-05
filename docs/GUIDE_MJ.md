@@ -163,6 +163,8 @@ Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà l
 - **Brouillon** (case « Publiée » décochée) : toi seul la vois. **Publiée** : la table la retrouve dans le compendium **Règles** (pastille **Maison**), les rencontres et le combat (monstres), la recherche et le connecteur Claude. Les statistiques d'un monstre maison suivent ton réglage « Statistiques des monstres pour les joueurs ».
 - **Exporter** donne un fichier JSON de tout le contenu maison ; **Importer** le reprend (dans une autre campagne, par exemple) : en ajout, ou en remplaçant les fiches de même nom. Un fichier refusé n'importe rien et dit quelle fiche pose problème.
 - **Contenu maison seulement** : pour les genres cochés, la table ne voit plus que tes fiches (par exemple tes propres espèces à la place de celles de la version de règles).
+- **Adapter à un autre FP** (fiche d'un monstre dans **Règles**) : choisis le FP visé ; l'avant/après montre la CA, les points de vie, l'attaque, le DD, les dégâts par round et le bonus de maîtrise recalculés d'après les monstres de la version de règles de la campagne qui ont ce FP. **Créer le monstre maison** l'ajoute en brouillon à ton contenu maison et ouvre sa fiche : relis-le avant de le publier.
+- **FP estimé** : la fiche d'un monstre maison te montre le FP estimé par le Grimoire (défense d'après les points de vie et la CA, attaque d'après les dégâts par round et l'attaque ou le DD). C'est un repère, pas une règle : sur les monstres du SRD, il tombe à deux rangs près neuf fois sur dix.
 
 Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
 

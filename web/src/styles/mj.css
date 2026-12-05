@@ -285,3 +285,10 @@
 /* cibles tactiles d'au moins 40 px dans nos écrans et feuilles */
 :is(.view-ecran-mj, .view-boite, .view-documents, .view-preparation, .view-rencontres, .view-generateurs, .view-expeditions, .view-dispos, .view-carte, .view-pantheon, .view-succes, .view-armoiries) .iconbtn.sm,
 :is(.mj-stepper, .mj-lines, .mj-slot-edit, .mj-check, .mj-pin-detail) .iconbtn.sm { width: 40px; height: 40px; }
+/* mise à l'échelle d'un monstre (_echelle.js) */
+.sc-tools { gap: 8px 12px; align-items: center; margin: 12px 0 4px; }
+.sc-est { margin: 0; flex: 1 1 260px; }
+.sc-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
+.sc-table th, .sc-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.sc-table thead th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.sc-table tbody th { font-weight: 500; }

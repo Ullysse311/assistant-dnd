@@ -12,6 +12,7 @@ import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
 import { srdApi, currentRuleset, homebrewOnly } from '../core/ruleset.js';
 import { installPeek } from './_peek.js';
+import { scaleTools, scaleActions } from './_echelle.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -117,11 +118,12 @@ function genericBody(ctx, kind, x) {
  * Monstre : statistiques selon le réglage du MJ (jamais / après révélation / toujours), même règle que la recherche et
  * le bestiaire (useSrdStats). Le MJ voit tout et règle le mode ; chacun peut ajouter la créature à la base commune.
  */
-function monsterGate(ctx, id, x, { tools = true } = {}) {
+function monsterGate(ctx, id, x, { tools = true, homebrew = false } = {}) {
   const { th, icon } = ctx;
   const rule = W.useSrdStats(ctx);
   const add = tools && W.canCreate(ctx) ? `<p><button type="button" class="btn sm" data-a="reg-bestiary" data-id="${ctx.esc(id)}" data-en="${ctx.esc(x.n || '')}" data-fr="${ctx.esc(x.fr || '')}">${icon('plus')}<span>${th('reg.srd.toBestiary')}</span></button></p>` : '';
-  if (rule.canSee(id)) return `${tools && W.isGm(ctx) ? srdModeHtml(ctx, rule.mode) : ''}${monsterBody(ctx, x)}${add}`;
+  const scale = tools && W.isGm(ctx) ? scaleTools(ctx, id, x, { homebrew }) : '';
+  if (rule.canSee(id)) return `${tools && W.isGm(ctx) ? srdModeHtml(ctx, rule.mode) : ''}${monsterBody(ctx, x)}${scale}${add}`;
   return `<p class="ou-sub" lang="en">${ctx.esc(x.sz || '')} ${ctx.esc(x.ty || '')}</p><p class="muted wk-nostats">${icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>${add}`;
 }
 /** Réglage du MJ : statistiques des monstres pour les joueurs. */
@@ -151,7 +153,7 @@ function detail(ctx, kind, id) {
   const fav = favorites(ctx).includes(favKey(kind, id));
   let body;
   if (kind === 'sort') body = spellBody(ctx, x);
-  else if (kind === 'monstre') body = monsterGate(ctx, id, x);
+  else if (kind === 'monstre') body = monsterGate(ctx, id, x, { homebrew: !!q.data?.homebrew });
   else if (kind === 'objet') body = itemBody(ctx, x) + toBagHtml(ctx, kind, id, x);
   else if (kind === 'equipement') body = equipBody(ctx, x) + toBagHtml(ctx, kind, id, x);
   else if (kind === 'classe') body = classBody(ctx, x);
@@ -305,6 +307,7 @@ export default {
       ${tabs}<div id="ou-panel" role="tabpanel" aria-labelledby="ou-tab-${tab}" data-key="panel-${tab}">${panel}</div>`;
   },
   actions: {
+    ...scaleActions,
     'ou-rtab': (el, ctx) => {
       ctx.ui.tab = el.dataset.t;
       if (ctx.route.id) ctx.go(ctx.href({ cid: ctx.cid, view: 'regles' })); else ctx.render();

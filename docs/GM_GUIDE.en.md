@@ -165,6 +165,8 @@ Switching versions does not touch sheets or notes; a creature already linked to 
 - **Draft** ("Published" unchecked): only you see it. **Published**: the table finds it in the **Rules** compendium (**Homebrew** pill), encounters and combat (monsters), search and the Claude connector. A homebrew monster's stats follow your "Monster stats for players" setting.
 - **Export** gives a JSON file of all the homebrew content; **Import** takes it back (into another campaign, for example): added, or replacing the entries with the same name. A rejected file imports nothing and says which entry is wrong.
 - **Homebrew only**: for the checked kinds, the table only sees your entries (for example your own species instead of those of the rules version).
+- **Adapt to another CR** (a monster's entry in **Rules**): pick the target CR; the before/after shows AC, hit points, attack, DC, damage per round and proficiency bonus recalculated from the monsters of the campaign rules version that have this CR. **Create the homebrew monster** adds it as a draft to your homebrew content and opens its entry: read it over before publishing.
+- **Estimated CR**: a homebrew monster's entry shows you the CR estimated by the Grimoire (defense from hit points and AC, offense from damage per round and attack or DC). It is a guide, not a rule: on SRD monsters it lands within two steps nine times out of ten.
 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
 
