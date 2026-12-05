@@ -555,10 +555,10 @@ const COUNTER_LOCAL = new Map();
 const COUNTER_TIMERS = new Map();
 /** Valeur affichée d'un compteur (valeur locale en attente d'envoi, sinon celle du serveur). */
 export const counterValue = (e) => (COUNTER_LOCAL.has(e.id) ? COUNTER_LOCAL.get(e.id) : Number(e.data?.value) || 0);
-/** +/− sur un compteur : affichage immédiat, PATCH regroupé (dernière valeur gagne, file hors ligne). */
-export function counterStep(ctx, e, dir) {
+/** +/− sur un compteur : affichage immédiat, PATCH regroupé (dernière valeur gagne, file hors ligne) ; o.to : valeur imposée. */
+export function counterStep(ctx, e, dir, o = {}) {
   const step = Number(e.data?.step) || 1;
-  let v = counterValue(e) + dir * step;
+  let v = o.to !== undefined ? Number(o.to) || 0 : counterValue(e) + dir * step;
   if (e.data?.min !== undefined && e.data.min !== '' && v < Number(e.data.min)) v = Number(e.data.min);
   if (e.data?.max !== undefined && e.data.max !== '' && v > Number(e.data.max)) v = Number(e.data.max);
   COUNTER_LOCAL.set(e.id, v);

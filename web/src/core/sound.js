@@ -7,10 +7,11 @@ const NOTES = {
   ok: [[660, 0, .07], [880, .07, .1]],
   error: [[220, 0, .12], [180, .12, .14]],
   tap: [[520, 0, .04]],
+  bell: [[880, 0, .18], [660, .2, .18], [880, .4, .18], [660, .6, .3]],
 };
-/** Joue un son court : dice | ok | error | tap. */
-export function play(name) {
-  if (!enabled || !NOTES[name]) return;
+/** Joue un son court : dice | ok | error | tap | bell (fin du minuteur du MJ). o.force : même si les sons sont coupés. */
+export function play(name, o = {}) {
+  if ((!enabled && !o.force) || !NOTES[name]) return;
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = ctx.currentTime;

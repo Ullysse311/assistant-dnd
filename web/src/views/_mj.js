@@ -13,6 +13,8 @@ import { refUrl, currentRuleset, currentRulesetInfo, currentCampaignId, homebrew
 // ------------------------------------------------------------ icônes (24×24, trait, dessins originaux)
 Object.assign(P, {
   mjScreen: 'M3 5l5 2v13l-5-2zM8 7l5-2v13l-5 2zM13 5l5 2v13l-5-2zM18 7l3-1v13l-3 1',
+  play: 'M8 5.5v13l10.5-6.5z',
+  pause: 'M8.5 5v14M15.5 5v14',
   mjInbox: 'M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5',
   mjLetter: 'M4 6h16v12H4zM4 7l8 6 8-6M15 15.5a1.5 1.5 0 1 0 0-.01',
   mjSwords: 'M4 4l10 10M4 4v4M4 4h4M20 4L10 14M20 4v4M20 4h-4M7 17l-3 3M17 17l3 3M8 13l3 3M16 13l-3 3',

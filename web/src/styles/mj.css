@@ -310,3 +310,40 @@
 .shop-buyer { gap: 10px; align-items: center; margin-bottom: 10px; }
 .shop-buyer select { width: auto; min-width: 160px; }
 .shop-card h3 { margin: 0; display: flex; align-items: center; gap: 6px; }
+
+/* ------------------------------------------------------------ outils de table (minuteur, monnaie, compteurs) */
+.mjt-tabs { margin-bottom: 10px; }
+.mjt-tabs label > span { justify-content: center; }
+.mjt-face { display: grid; justify-items: center; gap: 4px; padding: 6px 0 10px; }
+.mjt-clock { font-family: var(--font-title); font-size: clamp(2.6rem, 6vw, 3.6rem); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.mjt-face.done .mjt-clock { color: var(--bad, #b3261e); }
+.mjt-face.done .mjt-bar i { background: var(--bad, #b3261e); }
+@media (prefers-reduced-motion: no-preference) { .mjt-face.done .mjt-clock { animation: mjt-blink 1s steps(2, start) 6; } }
+@keyframes mjt-blink { to { visibility: hidden; } }
+.mjt-bar { display: block; width: min(100%, 320px); height: 6px; border-radius: 99px; background: var(--line, rgba(0, 0, 0, .12)); overflow: hidden; }
+.mjt-bar i { display: block; height: 100%; background: var(--brand, #2b4a7a); }
+.mjt-btns, .mjt-presets { justify-content: center; gap: 6px; margin-bottom: 8px; }
+.mjt-custom { align-items: flex-end; gap: 8px; }
+.mjt-custom .field { margin: 0; }
+.mjt-custom #mjt-dur { width: 9em; }
+.mjt-coin-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.mjt-coin { margin: 0; }
+.mjt-coin label { text-align: center; font-weight: 700; }
+.mjt-coin input { text-align: right; font-variant-numeric: tabular-nums; }
+.mjt-coin-opts { align-items: flex-end; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.mjt-n { margin: 0; }
+.mjt-n input { width: 6em; }
+.mjt-res { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0 0 8px; align-items: baseline; }
+.mjt-res dt { color: var(--muted); font-size: .9em; }
+.mjt-res dd { margin: 0; font-variant-numeric: tabular-nums; }
+.mjt-res dd.row { gap: 4px; }
+.mjt-counters li { display: flex; align-items: center; gap: 8px; }
+.mjt-ct { min-width: 0; overflow-wrap: anywhere; }
+.mjt-cc { display: flex; align-items: center; gap: 6px; }
+.mjt-cv { min-width: 3ch; text-align: center; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.mjt-cadd { align-items: flex-end; gap: 8px; margin-top: 8px; }
+.mjt-cadd .field { margin: 0; }
+@media (max-width: 480px) {
+  .mjt-res { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .mjt-res dd { margin-bottom: 6px; }
+}
