@@ -1,6 +1,7 @@
 // Application Express : testable sans réseau (createContext + createApp)
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -75,7 +76,7 @@ export async function createApp(ctx) {
   // Connecteur Claude (MCP + OAuth) : monté avant l'API, s'il est présent
   const mcpDir = path.join(ctx.config.root, 'server', 'mcp', 'index.js');
   if (fs.existsSync(mcpDir)) {
-    const mod = await import(mcpDir);
+    const mod = await import(pathToFileURL(mcpDir).href);
     await mod.mountMcp(app, ctx);
   }
 
@@ -93,7 +94,7 @@ export async function createApp(ctx) {
   });
   const routesDir = path.join(ctx.config.root, 'server', 'routes');
   for (const f of fs.readdirSync(routesDir).filter((x) => x.endsWith('.js')).sort()) {
-    const mod = await import(path.join(routesDir, f));
+    const mod = await import(pathToFileURL(path.join(routesDir, f)).href);
     mod.default(api, ctx);
   }
   api.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: tr('Route inconnue.', langOf(req)) } }));

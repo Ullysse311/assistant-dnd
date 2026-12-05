@@ -3,12 +3,12 @@
 et un donjon sous brouillard, dessine, révèle et prévient la table ; julien (français, téléphone) ne reçoit que les cases
 révélées (API et écran) ; pose d'un repère au clavier et par formulaire (B-16) ; export PNG ; captures 390 / 1366 px,
 FR / EN, MJ / joueur, thèmes clair, sombre et de personnage (copiées dans /tmp/ws-d-shots)."""
-import os, re, shutil
+import os, re, shutil, tempfile
 from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean
 
 ST = {}
 TOP = 'dialog.sheet[open]:not(.out)'
-EXTRA = '/tmp/ws-d-shots'
+EXTRA = os.path.join(tempfile.gettempdir(), 'ws-d-shots')
 
 
 def clean(p):

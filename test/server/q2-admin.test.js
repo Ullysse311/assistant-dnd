@@ -135,7 +135,7 @@ test('sauvegardes : « Sauvegarder maintenant » (archive lisible par tar et dep
   assert.match(r.body.name, /^grimoire-\d{8}-\d{6}(-\d+)?\.tar\.gz$/);
   assert.equal(r.body.integrity, 'ok');
   const file = path.join(ctx.config.backupsDir, r.body.name);
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'archive lisible du seul propriétaire');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'archive lisible du seul propriétaire'); // pas de droits POSIX sous Windows
   // contenu : celui de deploy/backup.sh (sans .env, que l'appli ne lit pas)
   const names = listTarGz(file).map((e) => e.name);
   for (const n of ['MANIFEST.txt', 'grimoire.db', 'uploads/', 'uploads/AbCdEfGhIjKl', 'secret']) assert.ok(names.includes(n), `${n} dans ${names.join(', ')}`);

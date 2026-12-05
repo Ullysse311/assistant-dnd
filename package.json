@@ -10,7 +10,7 @@
     "test:shared": "node --test test/shared/*.test.js",
     "lint": "eslint server shared web/src scripts test --ext .js,.mjs",
     "seed:demo": "node scripts/dev-seed.mjs --reset",
-    "start:demo": "DATA_DIR=./data-demo node server/index.js",
+    "start:demo": "node scripts/start-demo.mjs",
     "build": "node scripts/build.mjs",
     "build:dev": "node scripts/build.mjs --dev",
     "watch": "node scripts/build.mjs --watch",

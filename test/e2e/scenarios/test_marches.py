@@ -4,12 +4,12 @@ suivi léger, B-18 ; journal ; jalons), bonus du MJ depuis son écran, écran de
 « Donner » au butin, expédition terminée avec chroniqueur et rapport publié, équité des sorties, réglages de jeu.
 noah (MJ) au PC en anglais sans un mot de français ; julien et remy en français au téléphone ; thèmes Registre,
 Registre de nuit et un thème de personnage ; aucun débordement ; console propre ; captures « marches_* »."""
-import os, shutil, datetime
+import os, shutil, datetime, tempfile
 from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, SHOTS
 
 ST = {}
 TOP = 'dialog.sheet[open]:not(.out)'
-OUT = '/tmp/ws-h-shots'
+OUT = os.path.join(tempfile.gettempdir(), 'ws-h-shots')
 
 
 def clean(p, expected=()):

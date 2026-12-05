@@ -3,6 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startServer, party } from './helpers.js';
 import { tr, KNOWN_MESSAGES } from '../../server/lib/i18n.js';
 import { render } from '../../server/services/notifications.js';
@@ -22,7 +23,7 @@ const FRENCH = /[éèêàùçôîœ]|\b(le|la|les|des|une|est|pas|introuvable|r�
 test('chaque message d’erreur du serveur a sa traduction anglaise', () => {
   const files = [];
   const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js') && !p.includes(`${path.sep}mcp${path.sep}`)) files.push(p); } };
-  walk(new URL('../../server', import.meta.url).pathname);
+  walk(fileURLToPath(new URL('../../server', import.meta.url)));
   const missing = [];
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8');

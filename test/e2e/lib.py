@@ -20,7 +20,8 @@ import json, os, re, time, traceback
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SHOTS = os.path.join(os.path.dirname(__file__), 'shots')
 os.makedirs(SHOTS, exist_ok=True)
-CHROME = '/usr/bin/google-chrome'
+# navigateur : GDG_CHROME s'il est donné, sinon Chrome du système sous Linux, sinon le Chromium de Playwright (Windows, macOS)
+CHROME = os.environ.get('GDG_CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
 PASSWORD = 'grimoire-demo'
 # 18 thèmes : 14 de la planche Claude Design, John, l'antre du MJ, clair et sombre
 THEMES = ['clair', 'sombre', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj', 'taverne', 'atelier-lefty', 'mimique',

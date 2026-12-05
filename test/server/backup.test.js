@@ -53,7 +53,7 @@ test('sauvegarde à chaud : fichier dans DATA_DIR/backups, intègre, autonome, y
   // fichier unique : pas de -wal/-shm à côté, mode 600, journal classique
   assert.ok(!fs.existsSync(`${r.json.file}-wal`));
   assert.ok(!fs.existsSync(`${r.json.file}-shm`));
-  assert.equal(fs.statSync(r.json.file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(r.json.file).mode & 0o777, 0o600); // pas de droits POSIX sous Windows
   const copy = new Database(r.json.file, { readonly: true });
   try {
     assert.equal(copy.pragma('journal_mode', { simple: true }), 'delete');

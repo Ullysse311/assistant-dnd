@@ -10,11 +10,11 @@ anglais : aucun mot français du chantier à l'écran), remy (joueur) pour les n
    bilan du joueur et du MJ (XP SRD des vaincus).
 4. Écran de table : jeton du MJ, sans créature cachée, temps réel, ambiance de nuit, lien invalide.
 5. Captures 390/1366, FR/EN, thèmes Registre, Registre de nuit et thème de personnage (/tmp/ws-f-shots aussi)."""
-import json, os, re, shutil, subprocess
+import json, os, re, shutil, subprocess, tempfile
 from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, ROOT, CFG, PASSWORD
 
 CID = {}
-OUT = '/tmp/ws-f-shots'
+OUT = os.path.join(tempfile.gettempdir(), 'ws-f-shots')
 os.makedirs(OUT, exist_ok=True)
 _WORDS = []
 
