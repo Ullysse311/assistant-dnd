@@ -47,6 +47,7 @@ Publishing does not empty your notebook: you can publish a single passage and un
 **Character → Sheet → ⋯ → New character** (or from the welcome screen), then:
 
 - **Guided creation** (recommended for beginners): species, background, class, ability scores (standard array, point buy or dice), starting equipment, spells, finishing touches, then a **preview** of the sheet before **Create my character**. Each step starts with a tip.
+- **Character backstory** (optional, in the finishing touches): **Roll everything** suggests a birth, a family, siblings, a childhood memory, a calling, life events, a bond and a reason to adventure, based on your species, class and background. Reroll a line with its die, rewrite it your way, add or remove events, write your own notes: it all goes into your **sheet’s notes**, which you can edit later. **Undo roll** brings back the backstory you had before a new “Roll everything”.
 - **Free entry**: copy a character that already exists (paper sheet, another app).
 - **Light tracking**: your paper sheet is the reference; the app only tracks what changes during play (HP, conditions, resources).
 

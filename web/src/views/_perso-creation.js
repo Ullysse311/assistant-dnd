@@ -2,13 +2,14 @@
    Étapes : espèce (et ses choix), historique (don d'origine, outil), classe (compétences, outils, Ordre divin ou primitif,
    style de combat), caractéristiques (tableau standard, achat de 27 points, tirage 4d6 ou saisie, augmentations de
    l'historique), équipement de départ (options du SRD → objets v2 du sac, armes et armure équipées), sorts de départ
-   (et Initié à la magie), puis langues, nom et aperçu final. Tout est contrôlé par le moteur (validateCreation) et construit
+   (et Initié à la magie), puis langues, nom, passé facultatif (tables originales de _passe-logic.js, versé dans les notes
+   de la fiche) et aperçu final. Tout est contrôlé par le moteur (validateCreation) et construit
    par buildCharacter ; les « conseils pour débuter » sont des textes d'aide ou les recommandations du SRD lui-même.
    La saisie libre (personnage existant) et le suivi léger restent dans l'assistant court de _espace-flows.js. */
 import { t, th, term, termText } from '../core/i18n.js';
 import { esc, rand } from '../core/util.js';
 import { icon } from '../core/icons.js';
-import { toast } from '../core/dom.js';
+import { toast, announce } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { href, go } from '../core/router.js';
@@ -23,6 +24,7 @@ import {
   skillTerm, spellVm, fold,
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
+import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -48,10 +50,15 @@ export async function guidedCreation(ctx, o = {}) {
     eqClass: 'A', eqBg: 'A', instrument: '', holySymbol: '', monkTool: '', cantrips: [], spells: [], spellbook: [],
     feat: { cantrips: [], spell: '', ability: '' }, versatile: { list: '', cantrips: [], spell: '', ability: '', skills: [] }, languages: [], alignment: '',
     expertise: [], classLanguages: [], masteries: [], invocation: '', // N3 : choix du niveau 1 des aptitudes de classe
+    story: emptyStory(), storyExtra: '', storyPrev: null, // passé du personnage (facultatif) → notes de la fiche
     q: '', busy: false, errors: [], open: '',
   };
+  // passé : idées tirées selon l'espèce, la classe et l'historique, mises en forme pour les notes de la fiche
+  const storyFrom = () => ({ species: st.species, classId: st.classId, background: st.background });
+  const storyRng = () => (rand(1e9) - 1) / 1e9; // rand(n) donne un entier de 1 à n ; les tables attendent [0, 1)
+  const storyNotes = () => storyMarkdown(st.story, { title: t('ps.title'), label: (p) => t('ps.part.' + p), extra: st.storyExtra });
   const choices = () => {
-    const ch = choicesFromState(st);
+    const ch = choicesFromState({ ...st, notes: storyNotes() });
     // Initié à la magie : historique (Acolyte → clerc, Sage → magicien) ou Polyvalent (humain)
     const mi = needsMagicInitiate(st);
     if (!mi.some((x) => x.where === 'background')) delete ch.feat;
@@ -304,8 +311,32 @@ export async function guidedCreation(ctx, o = {}) {
     return `<div class="field" data-key="f-name"><label for="g2-name">${th('g2.cr.name')}</label><input id="g2-name" maxlength="80" value="${esc(st.name)}" data-si="name" data-sc="nameDone" data-keep="1" required${st.name ? '' : ' data-autofocus'}></div>
       <fieldset class="field" data-key="f-lang"><legend>${th('g2.cr.languages', { n: st.languages.length })}</legend><p class="hint">${th('g2.cr.languagesHint', { list: [...known].map((id) => { const l = [...LANGUAGES.standard, ...LANGUAGES.rare].find((x) => x.id === id); return l ? termText(l.en, l.fr) : id; }).join(', ') })}</p><div class="g2-picks">${langs.map((l) => pick('languages', l.id, esc(termText(l.en, l.fr)), st.languages.includes(l.id), { disabled: !st.languages.includes(l.id) && st.languages.length >= 2, sc: 'languages' })).join('')}</div></fieldset>${clangHtml}
       <div class="field" data-key="f-al"><label for="g2-al">${th('g2.cr.alignment')}</label><select id="g2-al" data-sc="alignment"><option value="">${th('g2.cr.alignmentNone')}</option>${ALIGNMENTS.map(([en, fr]) => `<option value="${esc(en)}"${st.alignment === en ? ' selected' : ''}>${esc(termText(en, fr))}</option>`).join('')}</select></div>
+      ${storyHtml()}
       ${errs}${warns ? `<ul class="g2-msgs" data-key="warns">${warns}</ul>` : ''}${prev}`;
   };
+  // passé du personnage : une ligne modifiable par partie, un dé pour la relancer ; tout finit dans les notes de la fiche
+  const storyHtml = () => {
+    const open = hasStory(st.story) || st.storyExtra.trim() ? ' open' : '';
+    const dice = (part, label, i = null) => `<button type="button" class="iconbtn ps-roll" data-sa="psRoll" data-part="${part}"${i !== null ? ` data-i="${i}"` : ''} aria-label="${esc(t('ps.roll', { part: label }))}" title="${esc(t('ps.roll', { part: label }))}">${icon('dice')}</button>`;
+    const area = (id, part, value, i = null, aria = '') => `<textarea id="${id}" rows="2" maxlength="${MAX_LINE}" data-si="psEdit" data-part="${part}"${i !== null ? ` data-i="${i}"` : ''}${aria ? ` aria-label="${esc(aria)}"` : ''} placeholder="${th('ps.ph')}">${esc(value)}</textarea>`;
+    const rows = PARTS.map((p) => {
+      if (p === 'events') {
+        const ev = st.story.events;
+        return `<fieldset class="ps-line ps-events" data-key="ps-events"><legend>${th('ps.part.events')}</legend>
+          ${ev.length ? ev.map((x, i) => { const lab = t('ps.eventN', { n: i + 1 }); return `<div class="ps-row" data-key="ps-ev-${i}">${area(`ps-ev-${i}`, 'events', x, i, lab)}${dice('events', lab, i)}<button type="button" class="iconbtn ps-drop" data-sa="psDrop" data-i="${i}" aria-label="${esc(t('ps.drop', { part: lab }))}" title="${esc(t('ps.drop', { part: lab }))}">${icon('x')}</button></div>`; }).join('') : `<p class="muted small">${th('ps.noEvent')}</p>`}
+          ${ev.length < MAX_EVENTS ? `<button type="button" class="btn ghost sm ps-add" data-sa="psAdd">${icon('plus')}<span>${th('ps.addEvent')}</span></button>` : ''}</fieldset>`;
+      }
+      const label = t('ps.part.' + p);
+      return `<div class="ps-line" data-key="ps-${p}"><label for="ps-${p}">${esc(label)}</label><div class="ps-row">${area(`ps-${p}`, p, st.story[p])}${dice(p, label)}</div></div>`;
+    }).join('');
+    return `<details class="g2-det ps-story" data-key="f-story"${open}><summary>${icon('feather')}<span>${th('ps.title')}</span><small class="muted">${th('ps.optional')}</small></summary>
+      <p class="hint">${th('ps.hint')}</p>
+      <div class="row wrap ps-acts" data-key="ps-acts"><button type="button" class="btn sm" data-sa="psAll">${icon('dice')}<span>${th('ps.all')}</span></button>${st.storyPrev ? `<button type="button" class="btn ghost sm" data-sa="psUndo">${icon('undo')}<span>${th('ps.undo')}</span></button>` : ''}</div>
+      <div class="ps-lines">${rows}</div>
+      <div class="field" data-key="ps-extra"><label for="ps-extra">${th('ps.extra')}</label><textarea id="ps-extra" rows="3" maxlength="${MAX_EXTRA}" data-si="psExtra" placeholder="${th('ps.extraPh')}">${esc(st.storyExtra)}</textarea></div>
+    </details>`;
+  };
+  const storyRoll = (part, avoid) => rollPart(part, { from: storyFrom(), lang: ctx.lang, rng: storyRng, avoid });
   const previewHtml = (sheet) => {
     const d = derive(sheet);
     const sp = (sheet.spells || []);
@@ -435,6 +466,31 @@ export async function guidedCreation(ctx, o = {}) {
       nameDone: (el, s2) => { st.name = el.value; s2.redraw(); },
       languages: (el, s2) => { st.languages = toggle(st.languages, el.value, el.checked); s2.redraw(); },
       alignment: (el, s2) => { st.alignment = el.value; s2.redraw(); },
+      // passé du personnage
+      psAll: (b, s2) => {
+        // tout relancer remplace ce qui était écrit : « Annuler » le rend (dans la feuille, où le message bref n'est pas cliquable)
+        st.storyPrev = hasStory(st.story) ? { ...st.story, events: [...st.story.events] } : null;
+        st.story = rollStory({ from: storyFrom(), lang: ctx.lang, rng: storyRng });
+        s2.redraw(); announce(t('ps.rolledAll'));
+      },
+      psUndo: (b, s2) => { if (st.storyPrev) st.story = st.storyPrev; st.storyPrev = null; s2.redraw(); announce(t('ps.undone')); s2.el.querySelector('[data-sa="psAll"]')?.focus(); },
+      psRoll: (b, s2) => {
+        const part = b.dataset.part;
+        if (part === 'events') { const ev = [...st.story.events]; const i = Number(b.dataset.i); ev[i] = storyRoll('events', ev); st.story = { ...st.story, events: ev }; } else st.story = { ...st.story, [part]: storyRoll(part, [st.story[part]]) };
+        st.storyPrev = null; s2.redraw();
+      },
+      psAdd: (b, s2) => {
+        if (st.story.events.length >= MAX_EVENTS) return;
+        st.story = { ...st.story, events: [...st.story.events, storyRoll('events', st.story.events)] };
+        st.storyPrev = null; s2.redraw();
+        setTimeout(() => s2.el.querySelector(`#ps-ev-${st.story.events.length - 1}`)?.focus({ preventScroll: false }), 30);
+      },
+      psDrop: (b, s2) => { const i = Number(b.dataset.i); st.story = { ...st.story, events: st.story.events.filter((x, j) => j !== i) }; st.storyPrev = null; s2.redraw(); s2.el.querySelector('[data-sa="psAdd"]')?.focus(); },
+      psEdit: (el) => {
+        const part = el.dataset.part;
+        if (part === 'events') { const ev = [...st.story.events]; ev[Number(el.dataset.i)] = el.value; st.story = { ...st.story, events: ev }; } else if (PARTS.includes(part)) st.story = { ...st.story, [part]: el.value };
+      },
+      psExtra: (el) => { st.storyExtra = el.value; },
     },
   });
   // le nom est relu à la saisie : le bouton « Créer » suit (sans redessiner le champ en cours)

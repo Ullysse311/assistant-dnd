@@ -246,6 +246,8 @@ export function choicesFromState(st) {
     // choix du niveau 1 des aptitudes de classe (N3) : Expertise et langue du roublard, bottes d'arme, invocation
     ...(s.expertise?.length ? { expertise: [...s.expertise] } : {}), ...(s.classLanguages?.length ? { classLanguages: [...s.classLanguages] } : {}),
     ...(s.masteries?.length ? { masteries: [...s.masteries] } : {}), ...(String(s.invocation || '').trim() ? { invocations: [String(s.invocation).trim()] } : {}),
+    // notes de la fiche (passé du personnage mis en forme, texte libre)
+    ...(String(s.notes || '').trim() ? { notes: String(s.notes).trim() } : {}),
   };
 }
 /** Achat de points : coût actuel (null si une valeur sort de 8 à 15), points restants, et si l'on peut monter/descendre une valeur. */

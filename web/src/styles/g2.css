@@ -104,6 +104,22 @@
 .g2-det > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .g2-det[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 
+/* passé du personnage (étape finale de la création guidée) */
+.ps-story > summary { gap: 8px; }
+.ps-story > summary > .ic { color: var(--brand); flex: none; }
+.ps-story > summary small { font-weight: 400; }
+.ps-story > .hint { margin: 0 0 8px; }
+.ps-acts { gap: 8px; margin-bottom: 10px; }
+.ps-lines { display: grid; gap: 10px; margin-bottom: 10px; }
+.ps-line { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ps-line > label, .ps-line > legend { font-weight: 600; font-size: .92rem; padding: 0; }
+.ps-events { gap: 6px; }
+.ps-row { display: flex; gap: 6px; align-items: flex-start; }
+.ps-row textarea { flex: 1; min-width: 0; min-height: 3.2em; resize: vertical; field-sizing: content; max-height: 10em; }
+.ps-row .iconbtn { flex: none; min-width: 44px; min-height: 44px; }
+.ps-add { justify-self: start; }
+@media (min-width: 900px) { .ps-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; } .ps-events, .ps-line[data-key="ps-vocation"] { grid-column: 1 / -1; } }
+
 /* ------------------------------------------------------------ montée de niveau */
 .g2-hp .seg { margin-bottom: 6px; }
 .g2-hprow { gap: 8px; flex-wrap: wrap; }
