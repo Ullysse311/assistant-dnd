@@ -39,6 +39,8 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 
 **Prepare**: **GM → Encounters → New encounter** (a prepared encounter is private: only you can see it). Search SRD monsters (CR, XP, HP, AC) or create a homebrew creature; tonight's party budget is shown (low, moderate, high, per the SRD). Tick "All creatures hidden from players at first", or **Hidden** on a single line. **Launch**: the creatures enter the shared combat, with initiative rolled automatically.
 
+**Random encounter** (GM → Encounters): pick the **terrain** (forest, swamp, urban, dungeon…, or **Any terrain**) and the **difficulty**; the Grimoire rolls a lone creature, a pack or a leader and followers that fits the party budget, from the campaign rules version's monsters and your homebrew content. **Roll again** draws another; **Prepare this encounter** opens the encounter builder pre-filled, ready to adjust before saving. Terrains are worked out by the Grimoire from each creature's name, type and movement.
+
 **Without preparation**: **Tonight → Combat → Start combat**, then **Add monsters** (SRD search, **Custom creature**, **How many**, the **Hidden from players** box) and, if needed, **Add a character**.
 
 **During the combat**:

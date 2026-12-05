@@ -39,6 +39,8 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 
 **Préparer** : **MJ → Rencontres → Nouvelle rencontre** (une rencontre préparée est privée : toi seul la vois). Cherche les monstres du SRD (FP, XP, PV, CA) ou crée une créature maison ; le budget du groupe du soir s'affiche (faible, modérée, élevée, selon le SRD). Coche « Toutes les créatures cachées aux joueurs au départ », ou **Cachée** sur une seule ligne. **Lancer** : les créatures entrent dans le combat partagé, initiative tirée automatiquement.
 
+**Rencontre aléatoire** (MJ → Rencontres) : choisis le **milieu** (forêt, marais, ville, donjon…, ou **Tous milieux**) et la **difficulté** ; le Grimoire tire une créature seule, un groupe ou un chef et sa suite qui tient dans le budget du groupe, parmi les monstres de la version de règles de la campagne et ton contenu maison. **Relancer** en tire une autre ; **Préparer cette rencontre** ouvre le composeur pré-rempli, que tu ajustes avant d'enregistrer. Les milieux sont déduits par le Grimoire du nom, du type et des déplacements de chaque créature.
+
 **Sans préparation** : **Ce soir → Combat → Lancer un combat**, puis **Ajouter des monstres** (recherche dans le SRD, **Créature personnalisée**, **Nombre**, case **Cachés aux joueurs**) et, si besoin, **Inscrire un personnage**.
 
 **Pendant le combat** :

@@ -1,12 +1,15 @@
 /* Rencontres (MJ) : préparées à partir des créatures du SRD 5.2.1 (données locales /data/srd-monstres.json) ou de
    PNJ maison ; composition créature × nombre, total d'XP, difficulté indicative 2024 SEULEMENT si la table de budget
    figure dans les règles SRD locales (sinon le total d'XP seul : on n'invente pas de valeurs), notes, lancement dans le
-   combat partagé en un clic (initiative tirée, créatures cachées ou non). Jamais de statistiques côté joueurs. */
+   combat partagé en un clic (initiative tirée, créatures cachées ou non). Jamais de statistiques côté joueurs.
+   « Rencontre aléatoire » : tirage par milieu et difficulté dans le budget du groupe (_mj-random.js), puis ouverture
+   du composeur pré-rempli. */
 import { isGm, gmOnly, head, skel, errBox, emptyBox, refreshEntries, useMonsters, useRules, srdAttribHtml, monstersKey } from './_mj.js';
 import { useParty, openPartyPicker } from './_mj-pj.js';
 import { levelsOf } from './_marches-logic.js';
 import { launchEncounter, crText } from './_mj-flows.js';
 import { indexMonsters, totalXp, creatureCount, budgetTable, partyBudget, difficulty } from './_mj-enc.js';
+import { ENVIRONMENTS, DIFFICULTIES, generate } from './_mj-random.js';
 import { esc, norm } from '../core/util.js';
 import { sheet } from '../core/dom.js';
 
@@ -99,12 +102,12 @@ function builder(ctx, e, monsters, table, party) {
       <div class="form-err" role="alert"></div></form>`;
   };
   const s = sheet({
-    title: `${ctx.icon('mjSwords')} ${ctx.th(e ? 'mj.enc.editTitle' : 'mj.enc.new')}`, wide: true, body: body(),
+    title: `${ctx.icon('mjSwords')} ${ctx.th(e?.id ? 'mj.enc.editTitle' : 'mj.enc.new')}`, wide: true, body: body(),
     foot: `<span class="small muted q2-footnote">${ctx.icon('lock')}<span>${ctx.th('q2.enc.private')}</span></span><button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${ctx.icon('check')}<span>${ctx.th('ui.save')}</span></button>`,
   });
   const redraw = () => s.setBody(body());
   const val = (n) => s.el.querySelector(`[name="${n}"]`)?.value ?? '';
-  setTimeout(() => s.el.querySelector(e ? '#enc-q' : '#enc-title')?.focus(), 40);
+  setTimeout(() => s.el.querySelector(e?.id ? '#enc-q' : '#enc-title')?.focus(), 40);
   s.el.addEventListener('input', (ev) => {
     const n = ev.target.name;
     if (n === 'title') st.title = ev.target.value;
@@ -148,12 +151,63 @@ function builder(ctx, e, monsters, table, party) {
     const data = { ...(e?.data || {}), monsters: st.lines.map((l) => ({ srd: l.srd || null, name: l.name, count: l.count, hp: l.hp, ac: l.ac, ...(l.xp ? { xp: l.xp } : {}) })), notes: st.notes, party: { size: st.size, level: st.level, ...(st.levels && st.levels.length === st.size ? { levels: st.levels } : {}) }, status: e?.data?.status === 'used' ? 'used' : 'ready' };
     ok.disabled = true;
     try {
-      if (e) await ctx.api.patch(ctx.path(`/entries/${e.id}`), { title: st.title, data, ifVersion: e.version }, { queue: false, label: 'note' });
+      if (e?.id) await ctx.api.patch(ctx.path(`/entries/${e.id}`), { title: st.title, data, ifVersion: e.version }, { queue: false, label: 'note' });
       else await ctx.api.post(ctx.path('/entries'), { type: 'encounter', title: st.title, visibility: 'private', data }, { label: 'note' });
       refreshEntries(ctx);
       s.close(true);
       ctx.toast(ctx.t('mj.enc.saved', { title: st.title }), { type: 'ok' });
     } catch (x) { ok.disabled = false; err(x.status === 409 ? ctx.t('mj.err.conflict') : x.message); }
+  };
+}
+
+/** Rencontre aléatoire (feuille) : milieu, difficulté, groupe ; « Relancer » ; « Préparer cette rencontre » ouvre le composeur. */
+const lastRandom = new Map(); // cid → { env, diff }
+function randomSheet(ctx, monsters, table, party) {
+  const byId = indexMonsters(monsters);
+  const st = { ...(lastRandom.get(ctx.cid) || { env: 'any', diff: 'moderate' }), size: party.size || 4, level: party.level || 1, levels: party.levels, result: null };
+  const budget = () => (table ? partyBudget(table, Array.isArray(st.levels) && st.levels.length === st.size ? st.levels : Array.from({ length: st.size }, () => st.level)) : null);
+  const roll = () => { st.result = generate({ monsters, env: st.env, budget: budget(), level: st.level, difficulty: st.diff }); };
+  const body = () => {
+    const b = budget();
+    const r = st.result;
+    const res = !table ? `<p class="muted">${ctx.th('mj.enc.noBudget')}</p>`
+      : !r ? `<p class="muted" data-key="rnd-none">${ctx.th('rnd.none')}</p>`
+        : `<div class="card inner" data-key="rnd-result" aria-live="polite"><ul class="list mj-lines">${r.lines.map((l) => { const m = byId.get(l.srd); return `<li data-key="rl-${esc(l.srd)}"><span class="grow"><b>${l.count}×</b> ${m ? ctx.srdTerm(m) : esc(l.name)}</span><span class="small muted">${ctx.th('mj.cr')} ${esc(crText(m?.cr))} · ${ctx.fmtNum((m?.xp || 0) * l.count)} XP</span></li>`; }).join('')}</ul>
+          <div class="row between"><span class="small muted">${ctx.th('rnd.pattern.' + r.pattern)}</span><span class="row"><span class="pill brand">${ctx.fmtNum(r.xp)} XP</span>${diffHtml(ctx, { diff: difficulty(r.xp, b) })}</span></div></div>`;
+    return `<div class="stack" data-key="rndf">
+      <div class="form"><div class="field"><label for="rnd-env">${ctx.th('rnd.env')}</label><select id="rnd-env" name="env">${ENVIRONMENTS.map((x) => `<option value="${x}"${x === st.env ? ' selected' : ''}>${ctx.th('rnd.env.' + x)}</option>`).join('')}</select></div>
+        <fieldset class="field"><legend>${ctx.th('rnd.diff')}</legend><span class="seg" role="radiogroup" aria-label="${ctx.th('rnd.diff')}">${DIFFICULTIES.map((x) => `<label><input type="radio" name="diff" value="${x}"${x === st.diff ? ' checked' : ''}><span>${ctx.th('mj.enc.diff.' + x)}</span></label>`).join('')}</span></fieldset>
+        <div class="field"><label for="rnd-size">${ctx.th('mj.enc.partySize')}</label><input id="rnd-size" name="size" type="number" min="1" max="12" value="${st.size}" inputmode="numeric"></div>
+        <div class="field"><label for="rnd-level">${ctx.th('mj.enc.partyLevel')}</label><input id="rnd-level" name="level" type="number" min="1" max="20" value="${st.level}" inputmode="numeric"></div></div>
+      ${b ? `<p class="small muted">${ctx.th('mj.enc.budget', { low: ctx.fmtNum(b.low), moderate: ctx.fmtNum(b.moderate), high: ctx.fmtNum(b.high) })}</p>` : ''}
+      ${res}
+      <p class="xsmall muted">${ctx.th('rnd.habitats')}</p></div>`;
+  };
+  roll();
+  const s = sheet({
+    title: `${ctx.icon('dice')} ${ctx.th('rnd.title')}`, wide: true, body: body(),
+    foot: `<button type="button" class="btn ghost" data-close>${ctx.th('ui.cancel')}</button><button type="button" class="btn" data-roll>${ctx.icon('dice')}<span>${ctx.th('rnd.reroll')}</span></button><button type="button" class="btn primary" data-ok>${ctx.icon('check')}<span>${ctx.th('rnd.use')}</span></button>`,
+  });
+  const ok = s.el.querySelector('[data-ok]');
+  const redraw = () => { s.setBody(body()); ok.disabled = !st.result; };
+  ok.disabled = !st.result;
+  const reroll = () => { roll(); redraw(); ctx.play('dice'); ctx.announce(ctx.t(st.result ? 'rnd.rolled' : 'rnd.none')); };
+  s.el.addEventListener('change', (ev) => {
+    const n = ev.target.name;
+    if (n === 'env' && ENVIRONMENTS.includes(ev.target.value)) st.env = ev.target.value;
+    else if (n === 'diff' && DIFFICULTIES.includes(ev.target.value)) st.diff = ev.target.value;
+    else if (n === 'size') { st.size = Math.max(1, Math.min(12, Number(ev.target.value) || 1)); st.levels = null; }
+    else if (n === 'level') { st.level = Math.max(1, Math.min(20, Number(ev.target.value) || 1)); st.levels = null; }
+    else return;
+    lastRandom.set(ctx.cid, { env: st.env, diff: st.diff });
+    reroll();
+  });
+  s.el.querySelector('[data-roll]').onclick = reroll;
+  ok.onclick = () => {
+    if (!st.result) return;
+    const draft = { title: ctx.t('rnd.titleOf', { env: ctx.t('rnd.env.' + st.env).toLowerCase() }), data: { monsters: st.result.lines.map((l) => ({ ...l })), party: { size: st.size, level: st.level, ...(Array.isArray(st.levels) && st.levels.length === st.size ? { levels: st.levels } : {}) } } };
+    s.close(true);
+    setTimeout(() => builder(ctx, draft, monsters, table, party), 180);
   };
 }
 
@@ -171,7 +225,7 @@ export default {
     const party = partyOf(ctx);
     const table = budgetTable(rq.data);
     const byId = indexMonsters(mq.data);
-    const tools = `<button type="button" class="btn primary" data-a="enc-new"${mq.data ? '' : ' disabled'}>${icon('plus')}<span>${th('mj.enc.new')}</span></button>`;
+    const tools = `<button type="button" class="btn" data-a="enc-random"${mq.data ? '' : ' disabled'}>${icon('dice')}<span>${th('rnd.title')}</span></button><button type="button" class="btn primary" data-a="enc-new"${mq.data ? '' : ' disabled'}>${icon('plus')}<span>${th('mj.enc.new')}</span></button>`;
     let list;
     if (q.loading || mq.loading) list = skel(3);
     else if (q.error || mq.error) list = errBox(ctx, q.error || mq.error);
@@ -188,6 +242,10 @@ export default {
     'enc-new': (el, ctx) => {
       const mons = ctx.store.get(monstersKey()) || [];
       builder(ctx, null, mons, budgetTable(ctx.store.get('/data/srd-regles.json')), partyOf(ctx));
+    },
+    'enc-random': (el, ctx) => {
+      const mons = ctx.store.get(monstersKey()) || [];
+      randomSheet(ctx, mons, budgetTable(ctx.store.get('/data/srd-regles.json')), partyOf(ctx));
     },
     'enc-edit': (el, ctx) => {
       const e = findEnc(ctx, el.dataset.id);
