@@ -18,6 +18,7 @@ import { FACET_KINDS, FACET_FILE, FACETS, facetMap, facetOptions, facetLabel, cl
 import { crText } from './_mj-scale.js';
 import { listsPanel, addToListBtn, listActions, useLists } from './_listes.js';
 import { toggleHidden } from './_masquer.js';
+import { printBtn } from './_imprimer-logic.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -184,7 +185,7 @@ function detail(ctx, kind, id) {
   else body = genericBody(ctx, kind, x);
   const hid = hideTools(ctx, kind, id, x, q);
   return `<article class="card ou-entry" data-key="det-${esc(kind)}-${esc(id)}" aria-labelledby="ou-det-h">
-    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${hid.btn}${addToListBtn(ctx, kind, id, x)}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
+    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${hid.btn}${addToListBtn(ctx, kind, id, x)}${kind === 'sort' ? printBtn(ctx, 'sort', id, ctx.t('pr.btn.card')) : kind === 'monstre' && !x.statsHidden && W.useSrdStats(ctx).canSee(id) ? printBtn(ctx, 'monstre', id, ctx.t('pr.btn.block')) : ''}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
     <p class="ou-kind">${th('outils.srd.k.' + kind)}</p>
     <h2 id="ou-det-h" tabindex="-1">${ctx.srdTerm(x)}</h2>
     ${hid.banner}${body}

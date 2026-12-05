@@ -20,6 +20,7 @@ import {
 import { trackingMode, pips, sneakDice, critExpr } from './_espace-logic.js';
 import { initials } from '../core/util.js';
 import { knownTerm } from '../../../shared/i18n-terms.js';
+import { printHref } from './_imprimer-logic.js';
 import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
 import { CLASS_STATS } from '../../../shared/i18n-terms.js';
 import { setHudHooks } from '../core/hud.js';
@@ -437,6 +438,7 @@ function ficheMenu(ctx, c) {
     ${own ? item('f-paper', paper ? 'paper' : 'camera', th(paper ? 'espace.paper.open' : 'espace.paper.add')) : ''}
     ${own ? item('f-portrait', 'user', th('espace.portrait.change')) : ''}
     ${item('f-history', 'clock', th('espace.hist.open'))}
+    ${c.sheet ? item('pr-go', 'printer', th('pr.btn.aide'), ` data-href="${esc(printHref(ctx, 'aide', c.id))}"`) : ''}
     ${own ? item('f-settings', 'gear', th('espace.char.settingsShort')) : ''}
     ${own && !isActive && c.status === 'active' ? item('esp-set-active', 'check', th('espace.char.makeActive'), ` data-id="${esc(c.id)}"`) : ''}
     ${isActive ? `<p class="menu-user"><span class="pill ok">${icon('check')}${th('espace.char.active')}</span></p>` : ''}

@@ -47,6 +47,8 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 
 **Rencontre aléatoire** (MJ → Rencontres) : choisis le **milieu** (forêt, marais, ville, donjon…, ou **Tous milieux**) et la **difficulté** ; le Grimoire tire une créature seule, un groupe ou un chef et sa suite qui tient dans le budget du groupe, parmi les monstres de la version de règles de la campagne et ton contenu maison. **Relancer** en tire une autre ; **Préparer cette rencontre** ouvre le composeur pré-rempli, que tu ajustes avant d'enregistrer. Les milieux sont déduits par le Grimoire du nom, du type et des déplacements de chaque créature.
 
+**Blocs de stats à imprimer** : sur une rencontre, le bouton imprimante sort les blocs de stats de ses créatures sur A4 (« × 3 » pour un groupe ; une créature personnalisée a un mini-bloc CA, PV, XP). Sur la fiche d'un monstre des **Règles** (version de la campagne ou contenu maison), **Imprimer** sort son bloc seul. **Une colonne** ou **Deux colonnes** (deux par défaut pour un long bloc ou plusieurs créatures). Les joueurs n'impriment que les blocs que ton réglage « Statistiques des monstres pour les joueurs » leur laisse voir ; les rencontres restent à toi. Les joueurs ont aussi leurs cartes de sorts et leur aide-mémoire (guide du joueur, « Fiches à imprimer »).
+
 **Sans préparation** : **Ce soir → Combat → Lancer un combat**, puis **Ajouter des monstres** (recherche dans le SRD, **Créature personnalisée**, **Nombre**, case **Cachés aux joueurs**) et, si besoin, **Inscrire un personnage**.
 
 **Pendant le combat** :

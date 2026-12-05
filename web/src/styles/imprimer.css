@@ -1,0 +1,129 @@
+/* Fiches imprimables (views/imprimer.js) : aperçu à l'écran (feuilles A4 blanches, réduites sur téléphone) et
+   impression. Cartes 63 × 88 mm (3 × 3 par page), blocs de stats et aide-mémoire en flux A4. Noir sur blanc quel que
+   soit le thème ; les traits de coupe et les cases sont des bordures (imprimées même sans « graphismes d'arrière-plan »). */
+.pr-tools { display: flex; flex-direction: column; gap: 8px; }
+.pr-tools h1 { font-size: var(--fs-4); margin: 0; min-width: 12rem; }
+.pr-tools-r { align-items: center; gap: 10px; }
+.pr-opts { align-items: center; gap: 10px 16px; }
+.pr-tools .hint { margin: 0; }
+.pr-stage { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 4px 0 18px; overflow-x: auto; }
+
+/* ------------------------------------------------------------ feuille A4 (écran : aperçu à l'échelle) */
+.pr-sheet { position: relative; box-sizing: border-box; width: 210mm; padding: 10mm 8mm; background: #fff; color: #111; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  font-family: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif; font-size: 8.5pt; line-height: 1.25; zoom: var(--pr-zoom, 1); flex: none; text-align: left; }
+.pr-sheet * { color: inherit; }
+.pr-sheet h2, .pr-sheet h3, .pr-sheet h4 { font-family: "Bitter", Georgia, serif; font-weight: 600; color: #111; }
+.pr-sheet.pr-cards { height: 297mm; }
+.pr-sheet.pr-flow { min-height: 297mm; }
+.pr-sheet-f { margin-top: 3mm; }
+.pr-sheet-f .ou-attrib { margin: 0; font-size: 5.5pt; line-height: 1.2; color: #444; border: 0; padding: 0; background: none; }
+.pr-cards .pr-sheet-f { position: absolute; left: 8mm; right: 8mm; bottom: 10mm; margin: 0; }
+
+/* ------------------------------------------------------------ cartes de sorts */
+.pr-grid { position: relative; display: grid; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 88mm; width: 189mm; margin: 3.5mm auto 0; }
+.pr-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 1.2mm; padding: 3mm 3mm 2.4mm; overflow: hidden;
+  outline: 0.2mm solid #9a9a9a; outline-offset: -0.1mm; break-inside: avoid; }
+.pr-card-h h3 { margin: 0; font-size: 8.6pt; line-height: 1.15; letter-spacing: 0.01em; }
+.pr-card-h h3 small { font-weight: 400; font-size: 6.5pt; }
+.pr-card-fr { margin: 0.3mm 0 0; font-size: 6.4pt; font-style: italic; line-height: 1.15; }
+.pr-card-meta { margin: 0.6mm 0 0; font-size: 6.2pt; display: flex; flex-wrap: wrap; gap: 0.6mm 1.2mm; align-items: baseline; }
+.pr-tag { border: 0.2mm solid #111; border-radius: 0.8mm; padding: 0 0.8mm; font-size: 5.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.pr-card-st { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border: 0.2mm solid #111; border-radius: 1mm; }
+.pr-card-st > div { padding: 0.5mm 1mm; min-width: 0; }
+.pr-card-st > div:nth-child(odd) { border-right: 0.2mm solid #111; }
+.pr-card-st > div:nth-child(-n+2) { border-bottom: 0.2mm solid #111; }
+.pr-card-st dt { font-size: 4.9pt; text-transform: uppercase; letter-spacing: 0.04em; color: #444; }
+.pr-card-st dd { margin: 0; font-size: 6.2pt; line-height: 1.15; font-weight: 600; overflow-wrap: anywhere; }
+.pr-card-t { flex: 1 1 auto; min-height: 0; overflow: hidden; font-size: 7pt; line-height: 1.2; text-align: left; hyphens: auto; }
+.pr-card-t p, .pr-card-t li { margin: 0 0 0.3em; }
+.pr-card-t ul, .pr-card-t ol { margin: 0 0 0.3em; padding-left: 1.1em; }
+.pr-card-t h3, .pr-card-t h4 { font-size: inherit; margin: 0 0 0.2em; }
+.pr-card.t-s .pr-card-t { font-size: 6.2pt; }
+.pr-card.t-xs .pr-card-t { font-size: 5.5pt; }
+.pr-card-none { flex: 1; margin: 0; font-style: italic; font-size: 6.4pt; color: #444; }
+.pr-card-more { margin: 0; font-size: 5.6pt; font-style: italic; text-align: right; }
+.pr-card-f { display: flex; justify-content: space-between; gap: 2mm; border-top: 0.2mm solid #111; padding-top: 0.6mm; font-size: 5.2pt; color: #333; white-space: nowrap; overflow: hidden; }
+.pr-card-f span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.pr-card.cont .pr-card-h h3 { font-size: 7.6pt; }
+/* repères de coupe : petits traits dans la marge, dans le prolongement des lignes de coupe */
+.pr-tks { position: absolute; inset: 0; pointer-events: none; }
+.pr-tk { position: absolute; border: 0 solid #111; }
+.pr-tk.v { width: 0; height: 2.6mm; border-left-width: 0.2mm; }
+.pr-tk.h { height: 0; width: 2mm; border-top-width: 0.2mm; }
+
+/* ------------------------------------------------------------ blocs de stats */
+.pr-blocks .pr-cols { font-size: 8.4pt; }
+.pr-blocks.cols-2 .pr-cols { column-count: 2; column-gap: 7mm; column-rule: 0.2mm solid #bbb; }
+.pr-sb { margin: 0 0 5mm; }
+.pr-sb-mini { break-inside: avoid; }
+.pr-sb h3 { margin: 0; font-size: 13pt; line-height: 1.1; font-variant: small-caps; letter-spacing: 0.02em; break-after: avoid; }
+.pr-sb h3 small { font-size: 9pt; font-variant: normal; font-weight: 600; }
+.pr-sb-fr { margin: 0; font-style: italic; font-size: 8pt; }
+.pr-sb-sub { margin: 0.5mm 0 1.5mm; font-style: italic; }
+.pr-sb-kv { display: flex; flex-wrap: wrap; gap: 0.6mm 4mm; margin: 0 0 1.5mm; padding: 1.2mm 0 0; border-top: 0.4mm solid #111; }
+.pr-sb-kv > div { display: flex; gap: 1.2mm; break-inside: avoid; }
+.pr-sb-kv dt { font-weight: 700; }
+.pr-sb-kv dd { margin: 0; }
+.pr-sb-ab { width: 100%; border-collapse: collapse; margin: 0 0 1.5mm; font-size: 8pt; text-align: center; break-inside: avoid; }
+.pr-sb-ab th, .pr-sb-ab td { border: 0.15mm solid #999; padding: 0.4mm 0.6mm; }
+.pr-sb-ab thead td { border: 0; }
+.pr-sb-ab thead th { font-size: 6.4pt; text-transform: uppercase; font-weight: 600; color: #444; border-top: 0; }
+.pr-sb-ab tbody th { text-align: left; font-weight: 800; }
+.pr-sb-body h4 { margin: 2mm 0 0.8mm; font-size: 9.5pt; font-variant: small-caps; border-bottom: 0.3mm solid #111; break-after: avoid; }
+.pr-sb-tr p { margin: 0 0 1mm; }
+.pr-sb-tr ul { margin: 0 0 1mm; padding-left: 1.2em; }
+
+/* ------------------------------------------------------------ aide-mémoire */
+.pr-aide { font-size: 8.4pt; }
+.pr-aide h3 { margin: 0 0 1mm; font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 0.3mm solid #111; break-after: avoid; }
+.pr-aide-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; border-bottom: 0.6mm solid #111; padding-bottom: 1.5mm; margin-bottom: 2.5mm; }
+.pr-aide-h h2 { margin: 0; font-size: 16pt; line-height: 1.1; }
+.pr-aide-h p { margin: 0.5mm 0 0; }
+.pr-aide-src { font-size: 7pt; color: #444; white-space: nowrap; }
+.pr-vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(22mm, 1fr)); gap: 2mm; margin-bottom: 2.5mm; }
+.pr-box { border: 0.3mm solid #111; border-radius: 1.5mm; padding: 1mm 1.5mm; display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 13mm; justify-content: center; }
+.pr-box-l { font-size: 6.4pt; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.1; }
+.pr-box-v { font-size: 14pt; line-height: 1.15; }
+.pr-box-s { font-size: 6.4pt; align-self: stretch; text-align: left; border-top: 0.2mm dashed #777; margin-top: 0.8mm; padding-top: 0.5mm; min-height: 4mm; }
+.pr-abil { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2mm; margin-bottom: 2.5mm; }
+.pr-ab { border: 0.3mm solid #111; border-radius: 1.5mm; padding: 1mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pr-ab-n { font-size: 6.6pt; line-height: 1.1; min-height: 2.2em; display: flex; align-items: center; }
+.pr-ab b { font-size: 14pt; line-height: 1.1; }
+.pr-ab-sc { border: 0.2mm solid #111; border-radius: 1mm; padding: 0 1.5mm; font-size: 7.5pt; }
+.pr-ab-sv { font-size: 6.6pt; margin-top: 0.6mm; }
+.pr-aide-cols { display: grid; grid-template-columns: 62mm 1fr; gap: 5mm; margin-bottom: 2.5mm; }
+.pr-aide-sec { margin-bottom: 2.5mm; break-inside: avoid; }
+.pr-skills, .pr-res, .pr-slots { list-style: none; margin: 0; padding: 0; }
+.pr-skills li, .pr-res li { display: flex; gap: 1.5mm; align-items: baseline; border-bottom: 0.15mm dotted #999; padding: 0.35mm 0; }
+.pr-skills .grow, .pr-res .grow { flex: 1; min-width: 0; }
+.pr-dot { width: 3mm; text-align: center; }
+.pr-legend, .pr-ref { margin: 1mm 0 0; font-size: 6.6pt; color: #444; }
+.pr-atk { width: 100%; border-collapse: collapse; }
+.pr-atk th, .pr-atk td { border-bottom: 0.15mm solid #999; padding: 0.4mm 1mm; text-align: left; vertical-align: top; }
+.pr-atk th { font-size: 6.6pt; text-transform: uppercase; color: #444; font-weight: 600; }
+.pr-atk td:nth-child(2) { white-space: nowrap; font-weight: 700; }
+.pr-ticks { letter-spacing: 0.06em; font-size: 9pt; white-space: nowrap; }
+.pr-slots li { display: flex; justify-content: space-between; gap: 2mm; padding: 0.3mm 0; }
+.pr-splist { margin: 0.8mm 0 0; }
+.pr-aide-acts ul { margin: 0; padding: 0; list-style: none; column-count: 2; column-gap: 6mm; }
+.pr-aide-acts li { margin: 0 0 0.9mm; break-inside: avoid; font-size: 7.6pt; line-height: 1.2; }
+.pr-conds { margin: 0; }
+
+/* ------------------------------------------------------------ impression */
+@page grimoire-print { size: A4 portrait; margin: 10mm 8mm; }
+@media print {
+  html:has(.view-imprimer), body:has(.view-imprimer) { background: #fff !important; }
+  body:has(.view-imprimer) .rail, body:has(.view-imprimer) .top, body:has(.view-imprimer) .subnav, body:has(.view-imprimer) .tabs,
+  body:has(.view-imprimer) #toasts, body:has(.view-imprimer) .skip, .view-imprimer .pr-tools { display: none !important; }
+  .app:has(.view-imprimer) { display: block !important; }
+  .app:has(.view-imprimer) .main { display: block; min-height: 0; margin: 0 !important; padding: 0 !important; }
+  .app:has(.view-imprimer) #view { padding: 0 !important; }
+  .view-imprimer { max-width: none !important; margin: 0 !important; display: block !important; }
+  .view-imprimer .pr-stage { display: block; overflow: visible; padding: 0; }
+  .view-imprimer .pr-sheet { page: grimoire-print; width: auto; min-height: 0; padding: 0; margin: 0; box-shadow: none; zoom: 1; }
+  .view-imprimer .pr-sheet + .pr-sheet { break-before: page; }
+  .view-imprimer .pr-sheet.pr-cards { height: 276mm; overflow: hidden; break-inside: avoid; }
+  .view-imprimer .pr-cards .pr-sheet-f { left: 0; right: 0; bottom: 0; }
+  .view-imprimer .pr-grid { margin-top: 3mm; }
+  .view-imprimer a { color: inherit; text-decoration: none; }
+}

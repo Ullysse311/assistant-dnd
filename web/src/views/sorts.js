@@ -16,16 +16,17 @@ import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPE
 import { pips } from './_espace-logic.js';
 import { hiddenRefs } from '../core/ruleset.js';
 import { withoutHidden } from './_masquer-logic.js';
+import { printBtn } from './_imprimer-logic.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const LIMIT = 40;
 const abName = (ctx, id) => { const a = ABILITIES.find((x) => x.id === id); return a ? ctx.termText(a.en, a.fr) : id; };
 
 // ------------------------------------------------------------ morceaux
-function header(ctx, c, d) {
+function header(ctx, c, d, tools = '') {
   const { th, esc } = ctx;
   return `<header class="view-h g2-sp-head" data-key="head"><div><h1>${th('g2.nav.sorts')}</h1>
-    <p>${c ? `<b>${esc(c.name)}</b>${d ? ` · ${esc(classLine(d) || ctx.t('espace.mode.light'))}` : ''}` : th('g2.sp.intro')}</p></div></header>`;
+    <p>${c ? `<b>${esc(c.name)}</b>${d ? ` · ${esc(classLine(d) || ctx.t('espace.mode.light'))}` : ''}` : th('g2.sp.intro')}</p></div>${tools}</header>`;
 }
 function switcher(ctx, list, c) {
   const mine = list.filter((x) => x.sheet);
@@ -151,7 +152,7 @@ function render(ctx) {
   const srd = Array.isArray(data.data) ? data.data : [];
   const m = spellBookModel(c.sheet, srd);
   const d = m.d;
-  const head = `${header(ctx, c, d)}${switcher(ctx, list, c)}`;
+  const head = `${header(ctx, c, d, m.caster ? printBtn(ctx, 'sorts', c.id, ctx.t('pr.btn.cards')) : '')}${switcher(ctx, list, c)}`;
   if (!(c.sheet.classes || []).length) {
     return `${head}<section class="card empty" data-key="light"><p>${icon('wand')}</p><p>${th('g2.sp.light')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }))}">${icon('shield')}<span>${th('espace.nav.fiche')}</span></a></section>`;
   }

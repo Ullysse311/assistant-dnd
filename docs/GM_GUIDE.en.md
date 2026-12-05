@@ -47,6 +47,8 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 
 **Random encounter** (GM → Encounters): pick the **terrain** (forest, swamp, urban, dungeon…, or **Any terrain**) and the **difficulty**; the Grimoire rolls a lone creature, a pack or a leader and followers that fits the party budget, from the campaign rules version's monsters and your homebrew content. **Roll again** draws another; **Prepare this encounter** opens the encounter builder pre-filled, ready to adjust before saving. Terrains are worked out by the Grimoire from each creature's name, type and movement.
 
+**Printable stat blocks**: on an encounter, the printer button prints its creatures' stat blocks on A4 ("× 3" for a group; a custom creature gets a mini block with AC, HP, XP). On a monster's entry in **Rules** (campaign rules version or homebrew), **Print** prints its block alone. **One column** or **Two columns** (two by default for a long block or several creatures). Players only print the blocks your "Monster stats for players" setting lets them see; encounters stay yours. Players also have their spell cards and quick reference (player guide, "Printable sheets").
+
 **Without preparation**: **Tonight → Combat → Start combat**, then **Add monsters** (SRD search, **Custom creature**, **How many**, the **Hidden from players** box) and, if needed, **Add a character**.
 
 **During the combat**:

@@ -9,6 +9,7 @@ import { patchData } from './_mj.js';
 import { copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { isRefHidden } from '../core/ruleset.js';
+import { printBtn } from './_imprimer-logic.js';
 
 export const LISTS_KEY = (ctx) => ctx.path('/entries?type=list&limit=200&sort=title');
 export function useLists(ctx) {
@@ -74,7 +75,8 @@ function listDetail(ctx, idx, l) {
   const exp = items.length ? `<div class="row wrap ls-export" role="group" aria-label="${th('ls.export')}" data-key="ls-export"><span class="small muted">${th('ls.export')}</span>
       <button type="button" class="btn sm" data-a="ls-md" data-id="${esc(l.id)}">${icon('note')}<span>Markdown</span></button>
       <button type="button" class="btn sm" data-a="ls-csv" data-id="${esc(l.id)}">${icon('layout')}<span>CSV</span></button>
-      <button type="button" class="btn sm" data-a="ls-copy" data-id="${esc(l.id)}">${icon('copy')}<span>${th('ls.copy')}</span></button></div>` : '';
+      <button type="button" class="btn sm" data-a="ls-copy" data-id="${esc(l.id)}">${icon('copy')}<span>${th('ls.copy')}</span></button>
+      ${items.some((it) => it.k === 'sort' || it.k === 'monstre') ? printBtn(ctx, 'liste', l.id, ctx.t('pr.btn.list')) : ''}</div>` : '';
   const manage = l.mine ? `<div class="row wrap ls-manage" data-key="ls-manage"><button type="button" class="btn sm ghost" data-a="ls-rename" data-id="${esc(l.id)}">${icon('edit')}<span>${th('ls.rename')}</span></button><button type="button" class="btn sm ghost danger" data-a="ls-del" data-id="${esc(l.id)}">${icon('trash')}<span>${th('ls.delete')}</span></button></div>` : '';
   return `<div class="ls-panel ls-detail" data-key="lsd-${esc(l.id)}">
     <div class="row between ls-top"><button type="button" class="btn sm ghost" data-a="ls-back">${icon('chevl')}<span>${th('ls.all')}</span></button>${W.visChip(ctx, l)}</div>

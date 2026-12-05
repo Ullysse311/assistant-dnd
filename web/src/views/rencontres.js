@@ -15,6 +15,7 @@ import { sheet } from '../core/dom.js';
 import { srdRef } from './_peek.js';
 import { hiddenRefs } from '../core/ruleset.js';
 import { withoutHidden } from './_masquer-logic.js';
+import { printBtn } from './_imprimer-logic.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=encounter&owner=me&limit=100&full=1');
 
@@ -55,6 +56,7 @@ function card(ctx, e, byId, table) {
     ${e.data?.notes ? `<p class="small mj-clamp">${esc(e.data.notes)}</p>` : ''}
     <div class="row end"><button type="button" class="iconbtn sm" data-a="enc-del" data-id="${esc(e.id)}" aria-label="${th('mj.enc.delete', { title: e.title })}">${icon('trash')}</button>
       <button type="button" class="iconbtn sm" data-a="enc-dup" data-id="${esc(e.id)}" aria-label="${th('mj.enc.duplicate', { title: e.title })}">${icon('copy')}</button>
+      ${printBtn(ctx, 'rencontre', e.id, '', { cls: 'iconbtn sm', aria: ctx.t('pr.btn.enc', { title: e.title }) })}
       <button type="button" class="btn sm" data-a="enc-edit" data-id="${esc(e.id)}">${icon('edit')}<span>${th('mj.edit')}</span></button>
       <button type="button" class="btn sm primary" data-a="enc-launch" data-id="${esc(e.id)}">${icon('mjSwords')}<span>${th(used ? 'mj.enc.relaunch' : 'mj.enc.launch')}</span></button></div>
   </article>`;

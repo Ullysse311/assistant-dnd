@@ -62,13 +62,23 @@ The sheet starts with what matters most:
 - **Bonuses and math** → **Breakdown**: where every point of your AC, Speed, Initiative and saving throws comes from. You can also tap your AC, Initiative or Speed. Bonuses granted by the GM are signed; only the GM can change them.
 - **Resources** and **stocks**: a stock is counted by hand (bread, rations, spare arrows); **Stock** creates one, then **−** / **+**.
 - **Things to say**: ready-made lines with your numbers, to **Listen** to or **Copy**.
-- The **⋯** menu: Light tracking or Full sheet, Photo of my sheet (paper), History, Character settings.
+- The **⋯** menu: Light tracking or Full sheet, Photo of my sheet (paper), History, **Printable quick reference**, Character settings.
 
 **Suggestions.** When the SRD says you "can" do something (stay at 1 HP with Relentless Endurance, recover ammunition, reroll a 1 with Halfling Luck…), the app suggests it: **Yes** or **No thanks**. Nothing is applied until you tap.
 
 ### My spells
 
 **Character → My spells**: your spell save DC and spell attack, your slots, and three tabs: **Ready**, **My list** (or **Spellbook** for a Wizard) and **Add** (your class list from the SRD, with **Suggested** spells). **Cast** asks how (which slot level, Pact Magic, as a Ritual); Concentration shows in the banner. The app tracks the slot and Concentration; the spell's effect is played at the table.
+
+### Printable sheets
+
+To play with paper on the table, without a screen:
+
+- **Spell cards**: **My spells → Print cards**. One 63 × 88 mm card per spell, nine per A4 page, with crop marks at the corners. Each card gives the name, level and school, casting time, range, components, duration, Concentration and Ritual, then the spell's text. Choose **Ready spells** or **All spells on the sheet**. A long text carries on to a "(continued)" card; tick **One card per spell (text cut short)** to keep one card per spell, with "continued: see the spell's entry". On a spell's entry in **Rules**, **Print card** makes a single one.
+- **Quick reference**: sheet → **⋯** menu → **Printable quick reference**. One A4 page: HP (with a line for current HP), AC, Initiative, Speed, abilities and saving throws, skills, attacks, resources to tick, spell save DC and spell attack, slots to tick and ready spells, then the combat actions and conditions from the campaign's rules version.
+- **A list**: **Rules → Lists → Print** gives the cards of its spells and the stat blocks of its monsters. Other entries (items, feats…) are not printed, and neither is a monster whose statistics the GM hides: the preview says so.
+
+The preview shows the page as it will come out. **Print** opens the print dialog: A4 paper, 100% scale, default margins; "Save as PDF" works too. The rest of the app is not printed, and everything reads well in black and white. Rules text comes from the campaign's rules version, with the licence notice at the bottom of the page.
 
 ### Bag and items
 

@@ -62,13 +62,23 @@ La fiche commence par l'essentiel :
 - **Bonus et calculs** → **Détail** : d'où vient chaque point de ta CA, de ta vitesse, de ton initiative, de tes sauvegardes. Touche aussi la CA, l'initiative ou la vitesse. Les bonus accordés par le MJ sont signés ; seul le MJ peut les changer.
 - **Ressources** et **Réserves** : une réserve se compte à la main (pain, rations, flèches de rechange) ; **Réserve** pour en créer une, puis **−** / **+**.
 - **À dire à la table** : des phrases en anglais avec tes chiffres, à **Écouter** ou **Copier**.
-- Le menu **⋯** : Suivi léger ou Fiche complète, Photo de la fiche (papier), Historique, Réglages du personnage.
+- Le menu **⋯** : Suivi léger ou Fiche complète, Photo de la fiche (papier), Historique, **Aide-mémoire à imprimer**, Réglages du personnage.
 
 **Propositions.** Quand le SRD dit que tu « peux » faire quelque chose (rester à 1 PV avec Relentless Endurance, récupérer des munitions, relancer un 1 avec la Chance halfeline…), l'appli te le propose : **Oui** ou **Non merci**. Rien n'est appliqué sans ton geste.
 
 ### Mes sorts
 
 **Personnage → Mes sorts** : ta DD et ton attaque de sort, tes emplacements, et trois onglets : **Prêts**, **Ma liste** (ou **Grimoire** pour un magicien) et **Ajouter** (la liste de ta classe dans le SRD, avec les sorts « Conseillé »). **Lancer** te demande comment (emplacement de quel niveau, magie de pacte, rituel) ; une concentration s'affiche dans le bandeau. L'appli compte l'emplacement et la concentration ; l'effet du sort se joue à la table.
+
+### Fiches à imprimer
+
+Pour jouer avec du papier sur la table, sans écran :
+
+- **Cartes de sorts** : **Mes sorts → Imprimer les cartes**. Une carte de 63 × 88 mm par sort, neuf par page A4, avec des traits de coupe aux coins. Chaque carte donne le nom (et le nom français), le niveau et l'école, l'incantation, la portée, les composantes, la durée, la concentration et le rituel, puis le texte du sort. Choisis **Sorts prêts** ou **Tous les sorts de la fiche**. Un texte long continue sur une carte « (suite) » ; coche **Une seule carte par sort (texte coupé)** pour garder une carte par sort, avec « suite : voir la fiche du sort ». Sur une fiche de sort des **Règles**, **Imprimer la carte** en fait une seule.
+- **Aide-mémoire** : fiche → menu **⋯** → **Aide-mémoire à imprimer**. Une page A4 : PV (avec une ligne pour les PV actuels), CA, initiative, vitesse, caractéristiques et sauvegardes, compétences, attaques, ressources à cocher, DD et attaque de sort, emplacements à cocher et sorts prêts, puis les actions en combat et les états de la version de règles de la campagne.
+- **Une liste** : **Règles → Listes → Imprimer** sort les cartes de ses sorts et les blocs de ses monstres. Les autres fiches (objets, dons…) ne s'impriment pas, et un monstre dont le MJ cache les statistiques non plus : l'aperçu le signale.
+
+L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'impression : format A4, échelle 100 %, marges par défaut ; « Enregistrer au format PDF » marche aussi. Le reste de l'appli ne s'imprime pas, et tout reste lisible en noir et blanc. Les textes des règles sont ceux de la version de la campagne, avec la mention de licence en bas de page.
 
 ### Sac et objets
 
