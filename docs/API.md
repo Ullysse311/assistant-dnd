@@ -72,7 +72,7 @@ Temps réel : chaque nouvelle ligne du journal envoie aux administrateurs actifs
 
 ## Entrées (tout ce qui s'écrit : notes, wiki, quêtes, butin…)
 
-Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table`.
+Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table, list`.
 Visibilités : `private` (moi seul), `gm` (moi + MJ), `group` (tous), `custom` (moi + `acl: [userId]`).
 `collab` : page commune modifiable par tous les joueurs (par défaut à la publication pour `npc, place, faction, item, quest, creature, clue, rumor, theory, map, pin`).
 
@@ -120,6 +120,7 @@ Liens vers les règles (client, au rendu) : un `[[Nom]]` resté sans fiche devie
 - `encounter` (MJ) : `monsters: [{ srd, name, count, hp, ac, init }]`, `notes`.
 - `achievement` : `icon`, `earnedAt`, `by: userId[]`. `counter` : `value`, `step`. `reminder` : `due`, `done`.
 - `table` (table aléatoire du MJ, privée par défaut) : `rows: [{ text, w }]` (`w` = poids, 1 par défaut ; le dé de la table est la somme des poids). Le texte d'une ligne peut contenir des dés (`2d6`) et des renvois `[[Titre d'une autre table]]`, résolus au tirage par le client.
+- `list` (liste de fiches de règles, privée à la création ; Règles → Listes) : `items: [{ k, id, n, fr, note? }]` (genre et id de la référence de la campagne, noms anglais et français gardés pour l'export ; 300 éléments au plus côté client). Partage par la visibilité de l'entrée ; `collab` (auteur seulement) laisse la table ajouter et retirer des fiches. Export Markdown et CSV faits par le client.
 
 ## Personnages
 

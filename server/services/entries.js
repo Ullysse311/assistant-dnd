@@ -9,7 +9,7 @@ import { notifyUser, notifyMembers } from './notifications.js';
 import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 import { excerptOf } from '../../shared/excerpt.js';
 
-export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table'];
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;

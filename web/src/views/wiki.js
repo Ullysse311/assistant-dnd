@@ -16,6 +16,8 @@ import { itemRows, itemFormHtml, readItemForm, itemActionsHtml, giveItem } from 
 import { mdEntry, rememberTitles } from './_shared.js';
 import { normTitle } from './_espace-logic.js';
 import { srdApi } from '../core/ruleset.js';
+import { listEntryHtml } from './_listes.js';
+import { srdRef } from './_peek.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -435,8 +437,8 @@ function pageView(ctx, id) {
         <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1>${esc(e.title || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
-    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}<div class="prose wk-body">${e.body ? mdEntry(ctx, e) : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
-      ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}</article>`;
+    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}<div class="prose wk-body">${e.body ? mdEntry(ctx, e) : e.type === 'list' ? '' : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
+      ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}${e.type === 'list' ? listEntryHtml(ctx, e, srdRef) : ''}</article>`;
   const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
   const social = `<div class="wk-social">${testimoniesHtml(ctx, e)}${commentsHtml(ctx, e)}</div>`;
   return `<div class="wk-page" data-key="page-${esc(e.id)}">${head}<div class="wk-content">${content}</div>${aside}${social}</div>`;

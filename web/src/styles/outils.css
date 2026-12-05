@@ -269,3 +269,23 @@ kbd { white-space: nowrap; }
 .reg-flt-reset { grid-column: 1 / -1; justify-self: start; }
 .reg-flt-n { margin: 0 0 6px; }
 .reg-flt-more { margin-top: 8px; }
+
+/* Listes de fiches de règles (Règles → Listes) */
+.ou-det-tools { gap: 8px; }
+.ls-panel { padding-top: 4px; }
+.ls-tools { gap: 8px; margin: 4px 0 8px; }
+.ls-h { font-size: .95rem; margin: 14px 0 4px; color: var(--muted); }
+.ls-lists li, .ls-items li.ls-item { display: flex; align-items: center; gap: 8px; }
+.ls-lists li > .li-link, .ls-items li.ls-item > .li-link { flex: 1; min-width: 0; text-align: start; background: none; border: 0; padding: 8px 0; color: inherit; font: inherit; cursor: pointer; }
+.ls-top { margin-bottom: 6px; }
+.ls-title { margin: 4px 0 2px; }
+.ls-owner { margin: 0; }
+.ls-note { display: block; font-size: .88rem; color: var(--muted); font-style: italic; margin-top: 2px; }
+.ls-item-tools { display: flex; gap: 2px; flex: none; }
+.ls-export, .ls-manage { gap: 8px; align-items: center; margin: 8px 0; }
+.ls-collab { margin: 6px 0; }
+.ls-pick { border: 0; padding: 0; margin: 0 0 12px; }
+.ls-pick small { display: block; color: var(--muted); }
+.ls-entry { margin-top: 12px; }
+.ls-entry .ls-items li { padding: 6px 0; }
+.warn-t { color: var(--warn, var(--bad)); }

@@ -15,6 +15,7 @@ import { installPeek } from './_peek.js';
 import { scaleTools, scaleActions } from './_echelle.js';
 import { FACET_KINDS, FACET_FILE, FACETS, facetMap, facetOptions, facetLabel, cleanCriteria, applyFacets } from './_regles-filtres-logic.js';
 import { crText } from './_mj-scale.js';
+import { listsPanel, addToListBtn, listActions, useLists } from './_listes.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -161,7 +162,7 @@ function detail(ctx, kind, id) {
   else if (kind === 'classe') body = classBody(ctx, x);
   else body = genericBody(ctx, kind, x);
   return `<article class="card ou-entry" data-key="det-${esc(kind)}-${esc(id)}" aria-labelledby="ou-det-h">
-    <div class="row between">${back}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div>
+    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${addToListBtn(ctx, kind, id, x)}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
     <p class="ou-kind">${th('outils.srd.k.' + kind)}</p>
     <h2 id="ou-det-h" tabindex="-1">${ctx.srdTerm(x)}</h2>
     ${body}
@@ -218,7 +219,8 @@ function results(ctx, idx) {
   const rawCrit = fk ? ctx.ui.flt?.[fk] || {} : {};
   const crit = fk ? cleanCriteria(fk, rawCrit) : {};
   let list, total = null;
-  if (filter === 'favs') {
+  if (filter === 'lists') list = [];
+  else if (filter === 'favs') {
     const byKey = new Map(idx.list.map((r) => [favKey(r.kind, r.id), r]));
     list = favs.map((k) => byKey.get(k)).filter(Boolean);
     if (q) { const keep = new Set(searchIndex(list, q, { limit: 500 })); list = list.filter((r) => keep.has(r)); }
@@ -233,8 +235,9 @@ function results(ctx, idx) {
     const kinds = SRD_FILTERS.find(([k]) => k === filter)?.[1] || null;
     list = searchIndex(idx.list, q, { kinds, limit: 60 });
   }
-  const chips = `<div class="chips ou-filters" role="group" aria-label="${th('outils.srd.filters')}" data-key="filters">${[...SRD_FILTERS.map(([k]) => k), 'favs'].map((k) => `<button type="button" class="chip${k === filter ? ' on' : ''}" data-a="ou-srd-filter" data-f="${k}" aria-pressed="${k === filter}">${k === 'favs' ? icon('star') : ''}${th('outils.srd.f.' + k)}${k === 'favs' && favs.length ? ` <span class="ou-count">${ctx.fmtNum(favs.length)}</span>` : ''}</button>`).join('')}</div>`;
+  const chips = `<div class="chips ou-filters" role="group" aria-label="${th('outils.srd.filters')}" data-key="filters">${[...SRD_FILTERS.map(([k]) => k), 'favs', ...(ctx.cid && ctx.role ? ['lists'] : [])].map((k) => { const n = k === 'favs' ? favs.length : k === 'lists' ? useLists(ctx).items.length : 0; return `<button type="button" class="chip${k === filter ? ' on' : ''}" data-a="ou-srd-filter" data-f="${k}" aria-pressed="${k === filter}">${k === 'favs' ? icon('star') : k === 'lists' ? icon('note') : ''}${th('outils.srd.f.' + k)}${n ? ` <span class="ou-count">${ctx.fmtNum(n)}</span>` : ''}</button>`; }).join('')}</div>`;
   let body;
+  if (filter === 'lists') return `${chips}${listsPanel(ctx, idx)}`;
   if (!q && filter === 'all') {
     // exemples de recherche : vrais noms du SRD, dans la langue et le style de termes du joueur (QA B-29)
     const byKey = new Map(idx.list.map((r) => [favKey(r.kind, r.id), r]));
@@ -351,6 +354,8 @@ export default {
     if (tab === 'lexique' || tab === 'commandes') ctx.ui.tab = tab === 'lexique' ? 'lexique' : 'commandes';
     const q = ctx.route.params.get('q');
     if (q) { ctx.ui.q = q; ctx.ui.tab = 'srd'; }
+    const list = ctx.route.params.get('list');
+    if (list) { ctx.ui.filter = 'lists'; ctx.ui.list = list; ctx.ui.tab = 'srd'; ctx.ui.q = ''; }
   },
   render(ctx) {
     const { th, icon } = ctx;
@@ -364,12 +369,14 @@ export default {
       ${tabs}<div id="ou-panel" role="tabpanel" aria-labelledby="ou-tab-${tab}" data-key="panel-${tab}">${panel}</div>`;
   },
   actions: {
+    ...W.SHARED_ACTIONS,
     ...scaleActions,
+    ...listActions(useIndex),
     'ou-rtab': (el, ctx) => {
       ctx.ui.tab = el.dataset.t;
       if (ctx.route.id) ctx.go(ctx.href({ cid: ctx.cid, view: 'regles' })); else ctx.render();
     },
-    'ou-srd-filter': (el, ctx) => { ctx.set({ filter: el.dataset.f, fltLimit: 0 }); },
+    'ou-srd-filter': (el, ctx) => { ctx.set({ filter: el.dataset.f, fltLimit: 0, list: null }); },
     'reg-flt': (el, ctx) => {
       const kind = ctx.ui.filter;
       if (!FACET_KINDS.includes(kind)) return;

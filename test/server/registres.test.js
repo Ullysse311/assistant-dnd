@@ -64,3 +64,28 @@ test('tables aléatoires du MJ : type « table », lignes conservées, privée i
   assert.equal((await remy.get(`${B()}/entries/${t.body.id}`)).status, 404);
   assert.equal((await gm.del(`${B()}/entries/${t.body.id}`)).status, 200);
 });
+
+test('listes de règles : type « list », privée puis partagée, la table ne modifie qu’avec « collab »', async () => {
+  const { julien, remy, guest } = P;
+  const items = [{ k: 'sort', id: 'fireball', n: 'Fireball', fr: 'Boule de feu', note: 'Préparé' }, { k: 'equipement', id: 'rope', n: 'Rope', fr: 'Corde' }];
+  const l = (await julien.post(`${B()}/entries`, { type: 'list', title: 'Achats prévus', visibility: 'private', body: '', data: { items } })).body;
+  assert.equal(l.type, 'list');
+  assert.deepEqual(l.data.items, items);
+  const seen = async (c) => (await c.get(`${B()}/entries?type=list&limit=200&sort=title`)).body.items.find((x) => x.id === l.id);
+  assert.equal(await seen(remy), undefined, 'liste privée invisible des autres');
+  // partagée avec la table : lisible (invité compris), pas modifiable sans « collab »
+  await julien.post(`${B()}/entries/${l.id}/visibility`, { visibility: 'group' });
+  const r = await seen(remy);
+  assert.ok(r && !r.canWrite && !r.mine && r.ownerName, JSON.stringify(r));
+  assert.ok(await seen(guest), 'l’invité lit une liste partagée');
+  assert.equal((await remy.patch(`${B()}/entries/${l.id}`, { data: { items: [] }, ifVersion: r.version })).status, 403);
+  assert.equal((await remy.patch(`${B()}/entries/${l.id}`, { collab: true, ifVersion: r.version })).status, 403, 'seul l’auteur ouvre la liste à la table');
+  const open = await julien.patch(`${B()}/entries/${l.id}`, { collab: true, ifVersion: r.version });
+  assert.equal(open.status, 200, open.text);
+  const r2 = await seen(remy);
+  assert.ok(r2.canWrite && r2.collab);
+  const add = await remy.patch(`${B()}/entries/${l.id}`, { data: { items: [...items, { k: 'objet', id: 'bag-of-holding', n: 'Bag of Holding', fr: 'Sac sans fond' }] }, ifVersion: r2.version });
+  assert.equal(add.status, 200, add.text);
+  assert.equal((await seen(julien)).data.items.length, 3);
+  assert.equal((await remy.patch(`${B()}/entries/${l.id}`, { data: { items: [] }, ifVersion: r2.version })).status, 409, 'version périmée');
+});
