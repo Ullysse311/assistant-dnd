@@ -397,6 +397,8 @@ scp 'root@203.0.113.10:/var/backups/grimoire/hebdomadaire/grimoire-*.tar.gz' .
 
 If you log in as another user (`debian`…), first copy the archive you want into your home directory on the server: `sudo cp /var/backups/grimoire/hebdomadaire/grimoire-YYYYMMDD-HHMMSS.tar.gz ~/ && sudo chown "$USER" ~/grimoire-*.tar.gz`.
 
+From your computer, `node scripts/serveur.mjs sauvegarde` makes this copy in one command, with its fingerprint checked, whatever the user (§ 10.6).
+
 ### 9.3 Off-server copy with rclone (optional, recommended)
 
 [rclone](https://rclone.org) copies the archives to almost any storage service: Hetzner Storage Box (SFTP), S3 object storage (OVHcloud, Scaleway, Backblaze…), Google Drive, and so on. Here is an example with a **Hetzner Storage Box**, with **encryption** done on the server:
@@ -698,6 +700,55 @@ sudo docker builder prune -f --filter until=720h
 
 To check whether a reboot is pending: `ls /var/run/reboot-required` (if the file exists, run `sudo reboot` at a quiet time).
 
+### 10.6 Deploying from your computer (`scripts/serveur.mjs`)
+
+Instead of uploading the archive and then logging in to the server, you can run the whole update from your computer, in the repository folder. You need Node.js 22 or later and the OpenSSH client (included with Windows 10 and 11, macOS and Linux); nothing else to install.
+
+The script runs these steps and stops at the first error:
+
+1. **checks, without changing anything**: the archive (complete, really the Grimoire, which version), the server (version in service, free space, no other update running) and, if configured, OVHcloud;
+2. **a snapshot of the VPS** at OVHcloud (optional): a copy of the whole server, to restore as a last resort;
+3. **the archive upload**, with its SHA-256 fingerprint checked on arrival;
+4. **`update.sh --archive`, started as a detached job** on the server: its log is shown live, and losing your connection does not interrupt it (`suivre`, "follow", picks the display up again);
+5. **a check** of `https://grimoire.example.com/api/health`, which must report the new version;
+6. **a copy on your computer** of the backup `update.sh` made just before the update (even if the update failed, since that is when it matters), then a summary with the rollback commands.
+
+Nothing is changed until you type `OUI` ("yes") or pass `--oui`. No secret is ever displayed. Like the server scripts, `serveur.mjs` prints its messages in French.
+
+**On the server side**, you need an account that logs in with an SSH key and can use `sudo` without a password (or `root`). Log in once by hand (`ssh -i ~/.ssh/my_key user@203.0.113.10`) to accept the server's key: the script refuses an unknown server.
+
+**Configuration** is done once, in `~/.grimoire-deploy.json` (on Windows: `%USERPROFILE%\.grimoire-deploy.json`). The keys are French: `hote` (host), `utilisateur` (user), `cle` (key), `domaine` (domain), `sauvegardes` (backups folder):
+
+```json
+{
+  "hote": "203.0.113.10",
+  "utilisateur": "deploy",
+  "cle": "~/.ssh/grimoire_deploy",
+  "domaine": "grimoire.example.com",
+  "sauvegardes": "~/Backups/grimoire",
+  "ovh": { "vps": "vps-1a2b3c4d.vps.ovh.net", "conf": "~/.ovh.conf" }
+}
+```
+
+Optional keys: `port` (22), `racine` (install folder, `/opt/grimoire`), `ssh` (path of the client), `sauvegardes` (without it, no copy on your computer) and `ovh` (without it, no snapshot). The `~/.ovh.conf` file uses the format of the official python-ovh library: `endpoint=ovh-eu` under `[default]`, then `application_key`, `application_secret` and `consumer_key` under `[ovh-eu]`. Create the token at <https://eu.api.ovh.com/createToken/> with at least `GET /auth/currentCredential`, `GET /vps/*`, `POST /vps/*/createSnapshot` and `DELETE /vps/*/snapshot`. The VPS "Snapshot" option must be subscribed.
+
+**Commands** (`npm run serveur -- …` works too):
+
+```bash
+node scripts/serveur.mjs etat                                       # status of the server, backups and OVH; changes nothing
+node scripts/serveur.mjs deployer path/grimoire-vX.Y.Z.tar.gz --essai     # dry run: checks everything and shows the plan
+node scripts/serveur.mjs deployer path/grimoire-vX.Y.Z.tar.gz             # asks for OUI, then deploys
+node scripts/serveur.mjs suivre                                     # after a dropped connection: the rest of the log
+node scripts/serveur.mjs sauvegarde                                 # copies the server's latest backup here
+node scripts/serveur.mjs sauvegarde --nouvelle                      # makes a new one first, then copies it
+```
+
+`deployer` options: `--oui` (no question; required outside a terminal), `--sans-instantane` (no snapshot), `--remplacer-instantane` (replace the snapshot) and `--version-anterieure` (allow an older version). OVHcloud keeps **only one** snapshot per VPS: if one already exists, the script stops before changing anything, and deletes it only with `--remplacer-instantane` (this cannot be undone). An archive older than the version in service is refused without `--version-anterieure`, because going back to older code does not put the data back as it was (see `restore.sh`, § 9.4).
+
+**Rolling back.** `update.sh` puts the previous image back by itself if the new version does not respond. After a successful update, the summary lists the options, in the order to try them: deploy the previous archive again with `--version-anterieure`; restore the pre-update backup with `restore.sh`, which erases whatever was written since; as a last resort, restore the snapshot in the OVHcloud control panel (**VPS** → **Snapshot** → **Restore**), which puts the whole server back to the time of the snapshot.
+
+On the server, the uploaded archive stays in `~/grimoire-maj/` (handy to come back to that version) and each update's log in `/var/log/grimoire-maj-YYYYMMDD-HHMMSS.log`. The backups copied to your computer contain `.env` and the players' accounts: keep that folder private.
+
 ---
 
 ## 11. Monitoring
@@ -941,6 +992,8 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Reload Caddy without downtime | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
 
 `admin.sh` accepts `--json` for machine-readable output and `--help` for the full list of commands (the help text is in French).
+
+From your computer: `node scripts/serveur.mjs etat` (status), `deployer` (deploy), `sauvegarde` (backup copy) and `suivre` (follow) (§ 10.6).
 
 ---
 

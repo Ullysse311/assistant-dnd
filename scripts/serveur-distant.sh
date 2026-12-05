@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Partie « serveur » de scripts/serveur.mjs : envoyée par SSH sur l'entrée standard et lancée en root
+# (sudo -n bash -s -- MODE RACINE [ARGUMENTS]). Ne pas lancer à la main ; aucun secret n'est affiché.
+#   etat        RACINE                     état du Grimoire, des sauvegardes et du système (clé=valeur)
+#   lancer      RACINE ARCHIVE HORODATAGE  deploy/update.sh --archive ARCHIVE --yes en tâche détachée, puis suivre
+#   suivre      RACINE                     réaffiche le journal de la dernière mise à jour jusqu'à sa fin
+#   sauvegarde  RACINE derniere|nouvelle|CHEMIN   taille, empreinte SHA-256 et chemin d'une archive de sauvegarde
+#   lire        RACINE CHEMIN              contenu brut d'une archive de sauvegarde (rien d'autre n'est lisible)
+# Lignes repères pour serveur.mjs : @@ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu, @@SAUVEGARDE <octets> <sha256> <chemin>.
+set -uo pipefail
+
+mode=${1:-}
+R=${2:-/opt/grimoire}
+D=$R/deploy
+# dossier des journaux de mise à jour (réglable seulement pour les tests : sudo ne transmet pas l'environnement)
+J=${GRIMOIRE_JOURNAUX:-/var/log}
+
+# lit une variable non secrète de deploy/.env (DOMAIN, BACKUP_DIR, PORT, RCLONE_REMOTE)
+env_get() {
+  local v
+  v=$(grep -E "^$1=" "$D/.env" 2>/dev/null | tail -n 1 | cut -d= -f2-)
+  v=${v%$'\r'}
+  v=${v#\"}
+  v=${v%\"}
+  v=${v#\'}
+  v=${v%\'}
+  printf '%s' "${v:-${2:-}}"
+}
+backup_dir() { env_get BACKUP_DIR /var/backups/grimoire; }
+plus_recente() { find "$@" -maxdepth 1 -name 'grimoire-*.tar.gz' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-; }
+derniere() {
+  local b
+  b=$(backup_dir)
+  plus_recente "$b/quotidienne" "$b/hebdomadaire" "$b/manuelle"
+}
+# n'accepte qu'une archive .tar.gz rangée sous le dossier des sauvegardes (chemin réel, sans « .. »)
+sauvegarde_valide() {
+  local f b
+  f=$(realpath -e -- "$1" 2>/dev/null) || return 1
+  b=$(realpath -e -- "$(backup_dir)" 2>/dev/null) || return 1
+  case $f in "$b"/*.tar.gz) printf '%s' "$f" ;; *) return 1 ;; esac
+}
+update_en_cours() { pgrep -f '/deploy/update\.sh' >/dev/null 2>&1; }
+
+# affiche le journal au fur et à mesure (à partir du début), jusqu'au code de sortie écrit dans $L.rc
+suivre() {
+  local L=$1 off=0 n pid fini absent=0
+  while :; do
+    fini=0
+    [[ -s $L.rc ]] && fini=1
+    n=$(stat -c %s "$L" 2>/dev/null || echo 0)
+    if ((n > off)); then
+      tail -c +"$((off + 1))" "$L" | head -c "$((n - off))"
+      off=$n
+    fi
+    if ((fini)); then
+      [[ -n $(tail -c 1 "$L" 2>/dev/null) ]] && echo
+      echo "@@FIN $(tr -dc '0-9' <"$L.rc")"
+      return 0
+    fi
+    pid=$(cat "$L.pid" 2>/dev/null || true)
+    if [[ -n $pid ]] && ! kill -0 "$pid" 2>/dev/null; then
+      # la tâche n'existe plus et n'a pas écrit son code (serveur redémarré, tâche tuée)
+      absent=$((absent + 1))
+      if ((absent >= 3)); then
+        echo
+        echo "@@FIN perdu"
+        return 0
+      fi
+    fi
+    sleep 2
+  done
+}
+
+case $mode in
+  etat)
+    echo "@@ETAT"
+    echo "hote=$(hostname)"
+    echo "racine_ok=$([[ -x $D/update.sh ]] && echo 1 || echo 0)"
+    echo "version_code=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$R/package.json" 2>/dev/null | head -n 1)"
+    cid=$(docker ps -q --filter label=com.docker.compose.project=grimoire --filter label=com.docker.compose.service=app 2>/dev/null | head -n 1)
+    if [[ -n $cid ]]; then
+      echo "mode=docker"
+      echo "sante=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null)"
+      echo "version_service=$(docker exec "$cid" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(j=>console.log(j.version||''),()=>console.log(''))" 2>/dev/null)"
+    elif systemctl is-active --quiet grimoire.service 2>/dev/null; then
+      echo "mode=natif"
+      v=$(curl -fsS --max-time 5 "http://127.0.0.1:$(env_get PORT 3000)/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+      echo "sante=$([[ -n $v ]] && echo healthy || echo unhealthy)"
+      echo "version_service=$v"
+    else
+      echo "sante=absent"
+    fi
+    echo "domaine=$(env_get DOMAIN)"
+    echo "sauvegardes=$(backup_dir)"
+    d=$(derniere)
+    echo "derniere_sauvegarde=$d"
+    [[ -n $d ]] && echo "derniere_sauvegarde_date=$(date -u -r "$d" +%Y-%m-%dT%H:%M:%SZ)"
+    echo "hors_serveur=$([[ -n $(env_get RCLONE_REMOTE) ]] && echo 1 || echo 0)"
+    echo "disque_libre=$(df -PB1 "$R" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+    echo "maj_en_cours=$(update_en_cours && echo 1 || echo 0)"
+    echo "redemarrage_requis=$([[ -f /var/run/reboot-required ]] && echo 1 || echo 0)"
+    ;;
+
+  lancer)
+    A=${3:-}
+    T=${4:-}
+    [[ $T =~ ^[0-9]{8}-[0-9]{6}$ ]] || { echo "Horodatage invalide : $T" >&2; exit 2; }
+    [[ -f $A ]] || { echo "Archive introuvable sur le serveur : $A" >&2; exit 2; }
+    [[ -x $D/update.sh ]] || { echo "$D/update.sh introuvable." >&2; exit 2; }
+    if update_en_cours; then echo "Une mise à jour est déjà en cours sur le serveur." >&2; exit 3; fi
+    L=$J/grimoire-maj-$T.log
+    install -m 600 /dev/null "$L" || exit 4
+    rm -f -- "$L.rc" "$L.pid"
+    # tâche détachée : une coupure de la connexion SSH n'interrompt pas la mise à jour
+    # shellcheck disable=SC2016 # développé par le bash de la tâche, pas ici
+    tache='echo $$ >"$2.pid"; "$0" --archive "$1" --yes >>"$2" 2>&1; echo $? >"$2.rc"'
+    if command -v systemd-run >/dev/null 2>&1; then
+      systemd-run --quiet --collect --unit="grimoire-maj-$T" --description="Mise a jour du Grimoire de la Guilde" \
+        --setenv=HOME=/root /bin/bash -c "$tache" "$D/update.sh" "$A" "$L" </dev/null || exit 4
+    else
+      setsid nohup /bin/bash -c "$tache" "$D/update.sh" "$A" "$L" </dev/null >/dev/null 2>&1 &
+    fi
+    echo "@@JOURNAL $L"
+    suivre "$L"
+    ;;
+
+  suivre)
+    L=$(find "$J" -maxdepth 1 -name 'grimoire-maj-*.log' -printf '%f\n' 2>/dev/null | sort | tail -n 1)
+    [[ -n $L ]] || { echo "Aucune mise à jour lancée par serveur.mjs sur ce serveur." >&2; exit 2; }
+    echo "@@JOURNAL $J/$L"
+    suivre "$J/$L"
+    ;;
+
+  sauvegarde)
+    quoi=${3:-derniere}
+    case $quoi in
+      derniere) f=$(derniere) ;;
+      nouvelle)
+        "$D/backup.sh" --manual --no-offsite --quiet </dev/null || { echo "La sauvegarde a échoué (voir les messages ci-dessus)." >&2; exit 5; }
+        f=$(plus_recente "$(backup_dir)/manuelle")
+        ;;
+      *) f=$quoi ;;
+    esac
+    [[ -n $f ]] || { echo "Aucune sauvegarde dans $(backup_dir)." >&2; exit 2; }
+    f=$(sauvegarde_valide "$f") || { echo "Archive refusée (hors de $(backup_dir) ou absente) : $quoi" >&2; exit 2; }
+    echo "@@SAUVEGARDE $(stat -c %s "$f") $(sha256sum "$f" | cut -d' ' -f1) $f"
+    ;;
+
+  lire)
+    f=$(sauvegarde_valide "${3:-}") || { echo "Archive refusée (hors de $(backup_dir) ou absente) : ${3:-}" >&2; exit 2; }
+    exec cat -- "$f"
+    ;;
+
+  *)
+    echo "Mode inconnu : $mode" >&2
+    exit 2
+    ;;
+esac

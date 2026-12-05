@@ -393,6 +393,8 @@ scp 'root@203.0.113.10:/var/backups/grimoire/hebdomadaire/grimoire-*.tar.gz' .
 
 Si tu te connectes avec un autre utilisateur (`debian`…), copie d'abord l'archive voulue dans ton dossier sur le serveur : `sudo cp /var/backups/grimoire/hebdomadaire/grimoire-AAAAMMJJ-HHMMSS.tar.gz ~/ && sudo chown "$USER" ~/grimoire-*.tar.gz`.
 
+Depuis ton ordinateur, `node scripts/serveur.mjs sauvegarde` fait cette copie en une commande, empreinte vérifiée, quel que soit l'utilisateur (§ 10.6).
+
 ### 9.3 Copie hors serveur avec rclone (facultatif, conseillé)
 
 [rclone](https://rclone.org) copie les archives vers presque tout stockage : Hetzner Storage Box (SFTP), stockage objet S3 (OVHcloud, Scaleway, Backblaze…), Google Drive, etc. Exemple avec une **Hetzner Storage Box** et un **chiffrement** côté serveur :
@@ -694,6 +696,55 @@ sudo docker builder prune -f --filter until=720h
 
 Vérifie s'il reste un redémarrage en attente : `ls /var/run/reboot-required` (s'il existe, `sudo reboot` à un moment calme).
 
+### 10.6 Déployer depuis ton ordinateur (`scripts/serveur.mjs`)
+
+Plutôt que d'envoyer l'archive puis de te connecter au serveur, tu peux tout lancer depuis ton ordinateur, dans le dossier du dépôt. Il faut Node.js 22 ou plus et le client OpenSSH (fourni avec Windows 10 et 11, macOS et Linux) ; rien d'autre à installer.
+
+Le script enchaîne les étapes et s'arrête à la première erreur :
+
+1. **les vérifications, sans rien modifier** : l'archive (complète, c'est bien le Grimoire, quelle version), le serveur (version en service, place libre, pas d'autre mise à jour en cours) et, si tu l'as configuré, OVHcloud ;
+2. **un instantané du VPS** chez OVHcloud (facultatif) : une copie de tout le serveur, à restaurer en dernier recours ;
+3. **l'envoi de l'archive**, avec contrôle de son empreinte SHA-256 à l'arrivée ;
+4. **`update.sh --archive`, lancé en tâche détachée** sur le serveur : son journal s'affiche en direct, et une coupure de ta connexion ne l'interrompt pas (`suivre` reprend l'affichage) ;
+5. **le contrôle** de `https://grimoire.mondomaine.fr/api/health`, qui doit donner la nouvelle version ;
+6. **la copie sur ton ordinateur** de la sauvegarde faite par `update.sh` juste avant la mise à jour (même en cas d'échec, puisque c'est là qu'elle sert), puis un bilan avec les commandes de retour arrière.
+
+Rien n'est modifié avant que tu aies tapé `OUI` (ou passé `--oui`). Aucun secret n'est affiché.
+
+**Côté serveur**, il faut un compte qui se connecte par clé SSH et peut utiliser `sudo` sans mot de passe (ou `root`). Connecte-toi une fois à la main (`ssh -i ~/.ssh/ma_cle utilisateur@203.0.113.10`) pour accepter la clé du serveur : le script refuse un serveur inconnu.
+
+**La configuration** se fait une fois, dans `~/.grimoire-deploy.json` (sous Windows : `%USERPROFILE%\.grimoire-deploy.json`) :
+
+```json
+{
+  "hote": "203.0.113.10",
+  "utilisateur": "deploy",
+  "cle": "~/.ssh/grimoire_deploy",
+  "domaine": "grimoire.mondomaine.fr",
+  "sauvegardes": "~/Sauvegardes/grimoire",
+  "ovh": { "vps": "vps-1a2b3c4d.vps.ovh.net", "conf": "~/.ovh.conf" }
+}
+```
+
+Champs facultatifs : `port` (22), `racine` (`/opt/grimoire`), `ssh` (chemin du client), `sauvegardes` (sans lui, pas de copie chez toi) et `ovh` (sans lui, pas d'instantané). Le fichier `~/.ovh.conf` a le format de la bibliothèque officielle python-ovh : `endpoint=ovh-eu` dans `[default]`, puis `application_key`, `application_secret` et `consumer_key` dans `[ovh-eu]`. Crée le jeton sur <https://eu.api.ovh.com/createToken/> avec au moins `GET /auth/currentCredential`, `GET /vps/*`, `POST /vps/*/createSnapshot` et `DELETE /vps/*/snapshot`. L'option « Instantané » du VPS doit être souscrite.
+
+**Les commandes** (`npm run serveur -- …` marche aussi) :
+
+```bash
+node scripts/serveur.mjs etat                                       # état du serveur, des sauvegardes et d'OVH ; ne modifie rien
+node scripts/serveur.mjs deployer chemin/grimoire-vX.Y.Z.tar.gz --essai   # vérifie tout et montre le plan, sans rien modifier
+node scripts/serveur.mjs deployer chemin/grimoire-vX.Y.Z.tar.gz           # demande OUI, puis déploie
+node scripts/serveur.mjs suivre                                     # après une coupure : la suite du journal
+node scripts/serveur.mjs sauvegarde                                 # copie ici la dernière sauvegarde du serveur
+node scripts/serveur.mjs sauvegarde --nouvelle                      # en fait une d'abord, puis la copie
+```
+
+Options de `deployer` : `--oui` (pas de question ; indispensable hors d'un terminal), `--sans-instantane`, `--remplacer-instantane` et `--version-anterieure`. OVHcloud ne garde **qu'un seul** instantané par VPS : s'il en existe déjà un, le script s'arrête avant toute modification, et ne le supprime qu'avec `--remplacer-instantane` (irréversible). Une archive plus ancienne que la version en service est refusée sans `--version-anterieure`, car revenir au code d'avant ne remet pas les données dans leur état d'avant (voir `restore.sh`, § 9.4).
+
+**Retour arrière.** `update.sh` remet tout seul l'image précédente si la nouvelle version ne répond pas. Après une mise à jour réussie, le bilan donne les recours, dans l'ordre où les essayer : redéployer l'archive précédente avec `--version-anterieure` ; restaurer la sauvegarde d'avant mise à jour avec `restore.sh`, qui efface ce qui a été écrit depuis ; en dernier recours, restaurer l'instantané dans l'espace client OVHcloud (**VPS** → **Instantané** → **Restaurer**), qui remet tout le serveur à l'heure de l'instantané.
+
+Sur le serveur, l'archive envoyée reste dans `~/grimoire-maj/` (pratique pour revenir à cette version) et le journal de chaque mise à jour dans `/var/log/grimoire-maj-AAAAMMJJ-HHMMSS.log`. Les sauvegardes copiées chez toi contiennent `.env` et les comptes des joueurs : garde ce dossier pour toi.
+
 ---
 
 ## 11. Surveillance
@@ -935,6 +986,8 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Recharger Caddy sans coupure | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
 
 `admin.sh` accepte `--json` pour une sortie machine et `--help` pour la liste complète.
+
+Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde` et `suivre` (§ 10.6).
 
 ---
 

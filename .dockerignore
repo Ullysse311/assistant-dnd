@@ -28,3 +28,6 @@ test/e2e/shots
 scripts/dev-seed.mjs
 test
 docs/EQUIPE_ECRANS.md
+# pilotage du serveur depuis l'ordinateur de l'administrateur (scripts/serveur.mjs)
+scripts/serveur.mjs
+scripts/serveur-distant.sh
