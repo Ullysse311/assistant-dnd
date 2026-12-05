@@ -383,10 +383,11 @@ test('serveur-distant.sh : update.sh détaché, journal suivi jusqu’à son cod
     const journaux = path.join(t, 'journaux');
     const sauvegardes = path.join(t, 'sauvegardes');
     for (const d of [path.join(R, 'deploy'), bin, journaux, path.join(sauvegardes, 'manuelle')]) fs.mkdirSync(d, { recursive: true });
-    fs.writeFileSync(path.join(R, 'deploy', 'update.sh'), '#!/bin/bash\necho "==> Sauvegarde avant mise à jour…"\necho "args: $*"\nsleep 1\necho "Sauvegarde d\'avant mise à jour : /x/grimoire-1.tar.gz"\nexit "${FAUX_CODE:-0}"\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(R, 'deploy', 'update.sh'), '#!/bin/bash\necho "==> Sauvegarde avant mise à jour…"\necho "args: $*"\nsleep "${FAUX_DUREE:-1}"\necho "Sauvegarde d\'avant mise à jour : /x/grimoire-1.tar.gz"\nexit "${FAUX_CODE:-0}"\n', { mode: 0o755 });
     fs.writeFileSync(path.join(R, 'deploy', '.env'), `DOMAIN=grimoire.exemple.fr\nBACKUP_DIR="${p(sauvegardes)}"\nSECRET=ne-doit-pas-sortir\n`);
-    // faux systemd-run : lance la commande détachée (sans systemd) ; faux pgrep : aucune mise à jour en cours
-    fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/bash\nwhile [[ $1 == --* ]]; do shift; done\nnohup "$@" </dev/null >/dev/null 2>&1 &\n', { mode: 0o755 });
+    // faux systemd-run : lance la commande détachée (sans systemd), en imitant systemd qui remplace « $$ » par « $ »
+    // dans la ligne de commande d'un service ; faux pgrep : aucune mise à jour en cours
+    fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/bash\nwhile [[ $1 == --* ]]; do shift; done\nargs=()\nfor a in "$@"; do args+=("${a//\\$\\$/\\$}"); done\nnohup "${args[@]}" </dev/null >/dev/null 2>&1 &\n', { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'pgrep'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
     fs.writeFileSync(path.join(sauvegardes, 'manuelle', 'grimoire-20261205-120000.tar.gz'), 'abc');
     fs.writeFileSync(path.join(t, 'secret.tar.gz'), 'interdit');
@@ -406,6 +407,10 @@ test('serveur-distant.sh : update.sh détaché, journal suivi jusqu’à son cod
     assert.ok(lignes.includes(`args: --archive ${p(archive)} --yes`), ok.stdout);
     assert.ok(lignes.includes("Sauvegarde d'avant mise à jour : /x/grimoire-1.tar.gz"), 'tout le journal est rendu, jusqu’à la dernière ligne');
     assert.equal(lignes.at(-1), '@@FIN 0');
+    assert.match(fs.readFileSync(path.join(journaux, 'grimoire-maj-20261205-110000.log.pid'), 'utf8').trim(), /^\d+$/, 'numéro de processus réel');
+    // une mise à jour plus longue que le délai de garde n'est pas déclarée perdue (passage réel du 5 décembre)
+    const longue = run(['lancer', p(R), p(archive), '20261205-100000'], { FAUX_DUREE: '9' });
+    assert.equal(longue.stdout.trim().split('\n').at(-1), '@@FIN 0', longue.stdout);
 
     const ko = run(['lancer', p(R), p(archive), '20261205-110001'], { FAUX_CODE: '3' });
     assert.equal(ko.stdout.trim().split('\n').at(-1), '@@FIN 3');

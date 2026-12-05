@@ -59,7 +59,8 @@ suivre() {
       return 0
     fi
     pid=$(cat "$L.pid" 2>/dev/null || true)
-    if [[ -n $pid ]] && ! kill -0 "$pid" 2>/dev/null; then
+    # (un contenu qui n'est pas un numéro ne prouve rien : on attend alors simplement le code de sortie)
+    if [[ $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
       # la tâche n'existe plus et n'a pas écrit son code (serveur redémarré, tâche tuée)
       absent=$((absent + 1))
       if ((absent >= 3)); then
@@ -112,14 +113,24 @@ case $mode in
     L=$J/grimoire-maj-$T.log
     install -m 600 /dev/null "$L" || exit 4
     rm -f -- "$L.rc" "$L.pid"
+    # La tâche est écrite dans un petit script plutôt que passée à « bash -c » : systemd développe
+    # « $ » dans la ligne de commande d'un service (« $$ » y devient « $ »), ce qui cassait le numéro de processus.
+    W=$L.sh
+    {
+      echo '#!/bin/bash'
+      # shellcheck disable=SC2016 # développé par le bash de la tâche, pas ici
+      printf 'echo $$ >%q\n' "$L.pid"
+      printf '%q --archive %q --yes >>%q 2>&1\n' "$D/update.sh" "$A" "$L"
+      # shellcheck disable=SC2016
+      printf 'echo $? >%q\n' "$L.rc"
+    } >"$W" || exit 4
+    chmod 700 "$W"
     # tâche détachée : une coupure de la connexion SSH n'interrompt pas la mise à jour
-    # shellcheck disable=SC2016 # développé par le bash de la tâche, pas ici
-    tache='echo $$ >"$2.pid"; "$0" --archive "$1" --yes >>"$2" 2>&1; echo $? >"$2.rc"'
     if command -v systemd-run >/dev/null 2>&1; then
       systemd-run --quiet --collect --unit="grimoire-maj-$T" --description="Mise a jour du Grimoire de la Guilde" \
-        --setenv=HOME=/root /bin/bash -c "$tache" "$D/update.sh" "$A" "$L" </dev/null || exit 4
+        --setenv=HOME=/root /bin/bash "$W" </dev/null || exit 4
     else
-      setsid nohup /bin/bash -c "$tache" "$D/update.sh" "$A" "$L" </dev/null >/dev/null 2>&1 &
+      setsid nohup /bin/bash "$W" </dev/null >/dev/null 2>&1 &
     fi
     echo "@@JOURNAL $L"
     suivre "$L"
