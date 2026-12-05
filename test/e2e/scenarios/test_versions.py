@@ -65,7 +65,24 @@ def t_create(b):
     no_overflow(p, 'compendium 2014')
     shot(p, 'versions_compendium_fr_1366')
     clean(p); assert_clean(p, 'julien 2014')
+    leave(p, camp['id'])
     ctx.close()
+
+
+def leave(p, cid):
+    """Remet julien à une seule campagne (les scénarios suivants, sur le même serveur, en dépendent) : un autre compte
+    devient MJ de la campagne créée (invitation de l'administration), puis julien en est retiré."""
+    inv = api(p, 'POST', '/api/admin/invites', {'campaignId': cid, 'role': 'gm'})
+    assert inv['status'] == 201, inv
+    token = inv['body']['token']
+    acc = p.evaluate('''async (t) => { const r = await fetch(`/api/invites/${t}/accept`, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' },
+      body: JSON.stringify({ username: 'mj-2014', password: 'motdepasse-solide', displayName: 'MJ 2014' }) }); return r.status; }''', token)
+    assert acc in (200, 201), acc
+    me = api(p, 'GET', '/api/me')['body']
+    uid = (me.get('user') or me)['id']
+    out = api(p, 'POST', f'/api/admin/campaigns/{cid}/members/{uid}/remove', {'confirm': True})
+    assert out['status'] == 200, out
+    assert len(api(p, 'GET', '/api/campaigns')['body']['items']) == 1
 
 
 @test('versions : le MJ change la version de sa campagne (anglais), la table suit, retour au SRD 5.2.1', real=True)
@@ -97,7 +114,7 @@ def t_switch(b):
         # julien au téléphone : la version de la table
         cj, pj = new_page(b, w=390, h=844, real=True)
         login(pj, 'julien')
-        settle(pj, 1200)  # julien a deux campagnes (scénario précédent) : on va droit à celle de noah
+        settle(pj, 1200)
         tj = search_rules(pj, cid, 'gobelin')
         assert 'Règles 2014 (SRD 5.1)' in tj, tj
         no_overflow(pj, 'compendium 2014 au téléphone')
