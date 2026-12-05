@@ -10,11 +10,15 @@
      dont la licence n'est pas ouverte (CC-BY-4.0 ou ORC) dans le fichier Document.json d'Open5e.
    - Les noms français viennent des données SRD 5.2.1 du dépôt (même identifiant) quand la fiche existe des deux côtés
      (sorts, monstres, objets, équipement, états) ; sinon le nom reste en anglais (affiché tel quel en français).
+   - `open5eV1` : documents de l'ancien format « data/v1 » (dossier voisin) dont on reprend les objets magiques et les
+     listes de classes des sorts, quand le format v2 ne les a pas (Level Up A5E). Même contrôle de licence.
+   - `fill` : jeu de règles déjà converti qui complète les genres absents des documents (sorts, monstres, objets,
+     équipement, règles, espèces, historiques, dons, classes manquantes) ; son attribution est jointe dans le registre.
    - Le résultat est versionné dans le dépôt : le serveur et le client ne lisent que web/data. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RULESETS } from '../../shared/rulesets.js';
+import { RULESETS, dataDir } from '../../shared/rulesets.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => (a.startsWith('--') ? [...acc, [a.slice(2), arr[i + 1]]] : acc), []));
@@ -66,7 +70,7 @@ for (const [en, fr] of Object.entries(SPECIES_FR)) if (!frByName.has(en.toLowerC
 
 // ------------------------------------------------------------ outils
 const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const idOf = (pk) => String(pk).replace(/^[a-z0-9]+_/, '');
+const idOf = (pk) => String(pk).replace(/^[a-z0-9-]+_/, '');
 const cap = (s) => (s ? String(s)[0].toUpperCase() + String(s).slice(1) : '');
 const title = (s) => String(s || '').split(/([\s-])/).map((w) => (/^(of|the|and|or)$/.test(w) ? w : cap(w))).join('').replace(/^./, (c) => c.toUpperCase());
 const clean = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -86,6 +90,22 @@ const index = [];
 const counts = {};
 const add = (kind, rec, sub) => { index.push([kind, rec.id, rec.n, rec.fr || '', sub]); counts[kind] = (counts[kind] || 0) + 1; };
 
+// ------------------------------------------------------------ ancien format v1 (objets magiques, classes des sorts)
+const V1_OPEN = /Creative Commons Attribution 4\.0|ORC License/;
+const v1SpellClasses = new Map();
+for (const dir of rs.open5eV1 || []) {
+  const root = path.join(args.src, '..', 'v1', dir);
+  for (const d of JSON.parse(fs.readFileSync(path.join(root, 'Document.json'), 'utf8'))) {
+    if (!V1_OPEN.test(d.fields.license || '')) throw new Error(`${dir} : licence non ouverte (${d.fields.license}), refusé.`);
+  }
+  const read1 = (m) => { try { return JSON.parse(fs.readFileSync(path.join(root, `${m}.json`), 'utf8')); } catch { return []; } };
+  for (const m of read1('MagicItem')) {
+    const f = m.fields;
+    (DATA.MagicItem ||= []).push({ pk: `${dir}_${slug(f.name)}`, fields: { name: f.name, desc: f.desc, rarity: slug(f.rarity), category: slug(f.type), requires_attunement: !!f.requires_attunement } });
+  }
+  for (const sp of read1('Spell')) v1SpellClasses.set(String(sp.fields.name).toLowerCase(), String(sp.fields.dnd_class || '').split(/\s*,\s*/).filter(Boolean).map(title));
+}
+
 // ------------------------------------------------------------ classes (nécessaires aux listes de sorts)
 const classRows = rows('CharacterClass');
 const className = new Map(classRows.map((c) => [c.pk, c.name]));
@@ -100,7 +120,7 @@ const spells = rows('Spell').map((s) => {
   const rec = {
     id, n: s.name, fr: FR.sort.get(id) || '', lvl: s.level, sch, schfr: SCHOOL_FR[sch] || sch, ct, rng: s.range_text || (s.range ? `${s.range} ${s.range_unit || 'feet'}` : 'Self'),
     cmp, mat: s.material_specified || '', dur: cap(s.duration || ''), conc: !!s.concentration, rit: !!s.ritual,
-    cls: (s.classes || []).map((c) => className.get(c) || title(idOf(c))).sort(), d: clean(s.desc),
+    cls: ((s.classes || []).length ? s.classes.map((c) => className.get(c) || title(idOf(c))) : v1SpellClasses.get(s.name.toLowerCase()) || []).sort(), d: clean(s.desc),
   };
   if (s.higher_level) rec.hl = clean(s.higher_level);
   return rec;
@@ -140,6 +160,8 @@ const monsters = rows('Creature').map((c) => {
     init: c.initiative_bonus ?? dex, initScore: 10 + (c.initiative_bonus ?? dex),
   };
 }).sort((a, b) => a.n.localeCompare(b.n));
+// alignement identique pour toutes les créatures d'un document (Black Flag n'en a pas ; la base Open5e en met un par défaut) : retiré
+if (monsters.length > 50 && new Set(monsters.map((m) => m.al)).size === 1) for (const m of monsters) m.al = '';
 for (const m of monsters) add('monstre', m, `FP ${crText(m.cr)} · ${MTYPE_FR[m.ty] || m.ty}`);
 
 // ------------------------------------------------------------ objets magiques (variantes regroupées : « Adamantine Armor (Breastplate) »…)
@@ -220,7 +242,7 @@ for (const r of rows('Rule').sort((a, b) => String(a.ruleset).localeCompare(Stri
   rules.push({ id: uniq(`r-${slug(set?.name || 'rules')}-${slug(name)}`), n: name, fr: frOf(name), tag: set?.name || '', k: 'regle', d, src: set?.name || '' });
 }
 for (const c of rows('ConditionDescription')) {
-  const n = title(String(c.describes).replace(/-/g, ' '));
+  const n = title(idOf(c.describes).replace(/-/g, ' '));
   const fr = (baseRules.find((r) => r.k === 'etat' && r.n.toLowerCase() === n.toLowerCase()) || {}).fr || '';
   rules.push({ id: uniq(`g-${slug(n)}-condition`), n, fr, tag: 'Condition', k: 'etat', d: clean(c.desc), src: 'Conditions' });
 }
@@ -293,12 +315,57 @@ for (const p of props) add('propriete', p, "Propriété d'arme");
 for (const p of poisons) add('poison', p, `Poison · ${p.cost} po`);
 counts.classe = classes.length;
 
+// ------------------------------------------------------------ complément (genres absents des documents)
+const out = { spells, monsters, items, equipment, rules, classes, subclasses, feats, species, backgrounds, props, poisons };
+const filled = [];
+if (rs.fill) {
+  const dir = path.join(ROOT, 'web', 'data', dataDir(rs.fill));
+  const F = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  const fc = F('srd-classes.json');
+  const fidx = F('srd-index.json');
+  const takeIdx = (kind, keep = () => true) => { for (const r of fidx) if (r[0] === kind && keep(r)) { index.push(r); counts[kind] = (counts[kind] || 0) + 1; } };
+  const take = (key, kind, from) => { if (out[key].length) return; out[key] = from; filled.push(kind); takeIdx(kind); };
+  take('spells', 'sort', F('srd-sorts.json'));
+  take('monsters', 'monstre', F('srd-monstres.json'));
+  take('items', 'objet', F('srd-objets.json'));
+  take('equipment', 'equipement', F('srd-equipement.json'));
+  take('feats', 'don', fc.feats);
+  take('species', 'espece', fc.species);
+  take('backgrounds', 'historique', fc.backgrounds);
+  take('props', 'propriete', fc.wprops);
+  take('poisons', 'poison', fc.poisons);
+  // règles : par sorte (règles, états, glossaire) absente
+  const fr = F('srd-regles.json');
+  for (const k of ['regle', 'etat', 'glossaire']) {
+    if (out.rules.some((r) => r.k === k)) continue;
+    const add1 = fr.filter((r) => r.k === k && !out.rules.some((x) => x.id === r.id));
+    if (!add1.length) continue;
+    out.rules = [...out.rules, ...add1]; filled.push(k);
+    const ids = new Set(add1.map((r) => r.id)); takeIdx(k, (r) => ids.has(r[1]));
+  }
+  // classes : celles du complément qui manquent (même nom), avec leurs sous-classes et aptitudes
+  const have = new Set(out.classes.map((c) => c.n.toLowerCase()));
+  const more = fc.classes.filter((c) => !have.has(c.n.toLowerCase()));
+  if (more.length) {
+    const names = new Set(more.map((c) => c.n));
+    const subs = fc.subclasses.filter((x) => names.has(x.cls));
+    out.classes = [...out.classes, ...more].sort((a, b) => a.n.localeCompare(b.n));
+    out.subclasses = [...out.subclasses, ...subs].sort((a, b) => a.n.localeCompare(b.n));
+    const featIds = new Set(more.flatMap((c) => c.f.map((f) => f.id)));
+    const subIds = new Set(subs.map((x) => x.id));
+    takeIdx('aptitude', (r) => featIds.has(r[1]));
+    takeIdx('sousclasse', (r) => subIds.has(r[1]));
+    counts.classe = out.classes.length;
+    filled.push('classe');
+  }
+}
+
 // ------------------------------------------------------------ écriture
-write('srd-sorts.json', spells);
-write('srd-monstres.json', monsters);
-write('srd-objets.json', items);
-write('srd-equipement.json', equipment);
-write('srd-regles.json', rules);
-write('srd-classes.json', { classes, subclasses, feats, species, backgrounds, masteries: [], wprops: props, poisons });
+write('srd-sorts.json', out.spells);
+write('srd-monstres.json', out.monsters);
+write('srd-objets.json', out.items);
+write('srd-equipement.json', out.equipment);
+write('srd-regles.json', out.rules);
+write('srd-classes.json', { classes: out.classes, subclasses: out.subclasses, feats: out.feats, species: out.species, backgrounds: out.backgrounds, masteries: [], wprops: out.props, poisons: out.poisons });
 write('srd-index.json', index);
-console.log(`${rs.id} → ${path.relative(ROOT, OUT)} :`, JSON.stringify(counts));
+console.log(`${rs.id} → ${path.relative(ROOT, OUT)} :`, JSON.stringify(counts), filled.length ? `complété par ${rs.fill} : ${filled.join(', ')}` : '');

@@ -94,3 +94,31 @@ test('SRD 5.1 : contenu propre à 2014 et noms français repris du SRD 5.2.1', (
   const items = read('srd51', 'srd-objets.json');
   assert.equal(items.filter((o) => /^Adamantine Armor/.test(o.n)).length, 1);
 });
+
+test('versions ouvertes : contenu propre (A5E, Black Flag) et complément du SRD 5.1, attributions jointes', () => {
+  const a5e = RULESETS.a5e; const bf = RULESETS.bfrd;
+  assert.equal(a5e.fill, 'srd51'); assert.equal(bf.fill, 'srd51');
+  for (const r of [a5e, bf]) {
+    assert.ok(r.attribution.includes(RULESETS.srd51.attribution), `${r.id} : attribution du SRD 5.1 (complément)`);
+    assert.equal(hasEngine(r.id), false);
+  }
+  assert.match(a5e.attribution, /A5E System Reference Document .*Creative Commons Attribution 4\.0/);
+  assert.match(bf.attribution, /^ORC NOTICE: .*Black Flag Roleplaying Reference Document v0\.2/);
+  // A5E : ses sorts (listes de classes reprises), ses objets magiques, ses dons et historiques, le Maréchal
+  const sp = read('a5e', 'srd-sorts.json');
+  assert.ok(sp.length >= 370 && sp.some((s) => s.id === 'accelerando'), 'sorts A5E');
+  assert.ok(sp.filter((s) => s.cls.length).length > 350, 'listes de classes des sorts A5E');
+  assert.ok(read('a5e', 'srd-objets.json').length >= 500, 'objets magiques A5E');
+  const ac = read('a5e', 'srd-classes.json');
+  assert.ok(ac.classes.some((c) => c.n === 'Marshal') && ac.classes.some((c) => c.n === 'Wizard'), 'Maréchal + classes du SRD 5.1');
+  assert.ok(ac.feats.length >= 50 && ac.backgrounds.length >= 20, 'dons et historiques A5E');
+  const ar = read('a5e', 'srd-regles.json');
+  assert.ok(ar.some((r) => r.k === 'etat' && r.n === 'Rattled') && ar.every((r) => !/_/.test(r.n)), 'états A5E nommés proprement');
+  // Black Flag : 16 classes et leurs sous-classes, ses créatures (sans alignement imposé)
+  const bc = read('bfrd', 'srd-classes.json');
+  assert.equal(bc.classes.length, 16);
+  for (const n of ['Mechanist', 'Witch', 'Vanguard', 'Theurge']) assert.ok(bc.classes.some((c) => c.n === n), n);
+  const bm = read('bfrd', 'srd-monstres.json');
+  assert.ok(bm.length >= 350 && bm.every((m) => m.al === ''), 'créatures Black Flag');
+  assert.ok(read('bfrd', 'srd-sorts.json').some((s) => s.id === 'fireball'), 'sorts du SRD 5.1 en complément');
+});

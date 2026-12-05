@@ -113,3 +113,37 @@ def t_switch(b):
     assert 'Goblin Warrior' in txt and 'Campaign rules version' not in txt, txt
     clean(pn); assert_clean(pn, 'noah')
     cn.close()
+
+
+@test('versions : jeux ouverts — le MJ choisit Level Up A5E, compendium et attributions jointes, puis Black Flag', real=True)
+def t_open(b):
+    cn, pn = new_page(b, w=1366, h=900, real=True, lang='en')
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    go(pn, f'#/c/{cid}/settings/campagne'); pn.wait_for_selector('[data-key="mh-rules"]', timeout=8000); settle(pn, 500)
+    picker = pn.locator('[data-key="mh-rules"]')
+    picker.scroll_into_view_if_needed()
+    for name in ['Level Up A5E', 'Black Flag BFRD 0.2']:
+        assert name in picker.inner_text(), name
+    try:
+        pn.click('[data-key="mh-rules"] label:has(input[value="a5e"])'); ok(pn)
+        assert api(pn, 'GET', f'/api/campaigns/{cid}')['body']['settings']['ruleset'] == 'a5e'
+        txt = search_rules(pn, cid, 'accelerando')
+        assert 'Accelerando' in txt, txt
+        attrib = pn.inner_text('.ou-srd')
+        assert 'A5E System Reference Document' in attrib and 'System Reference Document 5.1' in attrib, attrib
+        no_french(pn, 'compendium A5E')
+        no_overflow(pn, 'compendium A5E')
+        shot(pn, 'versions_a5e_en_1366')
+        go(pn, f'#/c/{cid}/settings/campagne'); pn.wait_for_selector('[data-key="mh-rules"]', timeout=8000); settle(pn, 500)
+        pn.click('[data-key="mh-rules"] label:has(input[value="bfrd"])'); ok(pn)
+        txt = search_rules(pn, cid, 'mechanist')
+        assert 'Mechanist' in txt, txt
+        assert 'ORC NOTICE' in pn.inner_text('.ou-srd')
+    finally:
+        go(pn, f'#/c/{cid}/settings/campagne'); pn.wait_for_selector('[data-key="mh-rules"]', timeout=8000); settle(pn, 500)
+        pn.click('[data-key="mh-rules"] label:has(input[value="srd52"])'); ok(pn)
+    assert api(pn, 'GET', f'/api/campaigns/{cid}')['body']['settings']['ruleset'] == 'srd52'
+    clean(pn); assert_clean(pn, 'noah')
+    cn.close()

@@ -230,7 +230,7 @@ export const useMonsters = (ctx) => ctx.use(monstersKey(), { loader: loadMergedM
 export const useRules = (ctx) => ctx.use('/data/srd-regles.json', { loader: jsonLoader('/data/srd-regles.json'), ttl: Infinity });
 export const SRD_ATTRIB_KEY = 'mj.srdAttrib';
 /** Attribution de la version de règles de la campagne (texte exigé par la licence, en anglais, échappé). */
-export const srdAttribHtml = (ctx) => (currentRuleset() === 'srd52' ? ctx.th(SRD_ATTRIB_KEY) : ctx.esc(currentRulesetInfo().attribution));
+export const srdAttribHtml = (ctx) => (currentRuleset() === 'srd52' ? ctx.th(SRD_ATTRIB_KEY) : currentRulesetInfo().attribution.split('\n\n').map(ctx.esc).join('<br>'));
 /** Modificateur de caractéristique. */
 export const abMod = (score) => Math.floor(((Number(score) || 10) - 10) / 2);
 /** Jet d'initiative d'une créature (d20 + modificateur de DEX). */

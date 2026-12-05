@@ -80,3 +80,28 @@ test('recherche de campagne et connecteur Claude : la version de la campagne', a
     await P.gm.patch(`/api/campaigns/${old}`, { settings: { ruleset: 'srd52' } });
   }
 });
+
+test('versions ouvertes : A5E et Black Flag dans l’API, la recherche de campagne et le connecteur', async () => {
+  const a = (await P.julien.get('/api/srd/sort/accelerando?ruleset=a5e')).body;
+  assert.equal(a.ruleset, 'a5e');
+  assert.equal(a.attribution, RULESETS.a5e.attribution);
+  assert.ok((await P.julien.get('/api/srd/search?q=mechanist&ruleset=bfrd')).body.items.some((h) => h.kind === 'aptitude' || h.kind === 'sousclasse'));
+  assert.equal((await P.julien.get('/api/srd/sort/accelerando?ruleset=srd51')).status, 404);
+  await P.gm.patch(`/api/campaigns/${old}`, { settings: { ruleset: 'a5e' } });
+  try {
+    const r = (await P.julien.get(`/api/campaigns/${old}/reference/search?q=accelerando`)).body;
+    assert.ok(r.items.some((h) => h.kind === 'sort' && h.id === 'accelerando'), JSON.stringify(r));
+    const { tokens } = await connectAs(srv, 'julien');
+    const m = await mcpClient(srv.base, tokens.access_token);
+    try {
+      const get = await m.callTool({ name: 'srd_get', arguments: { kind: 'sort', id: 'accelerando', campaign: old } });
+      assert.ok(!get.isError, textOf(get));
+      assert.match(textOf(get), /A5E System Reference Document/);
+    } finally { await m.close().catch(() => {}); }
+    await P.gm.patch(`/api/campaigns/${old}`, { settings: { ruleset: 'bfrd' } });
+    const b = (await P.julien.get(`/api/campaigns/${old}/reference/search?q=twilight&kind=sousclasse`)).body;
+    assert.ok(b.items.length, JSON.stringify(b));
+  } finally {
+    await P.gm.patch(`/api/campaigns/${old}`, { settings: { ruleset: 'srd52' } });
+  }
+});

@@ -144,6 +144,11 @@ Each campaign has its own **rules version**, chosen when it is created (Settings
 - **2024 rules (SRD 5.2.1)**, the default and the version of every campaign created before: the whole Grimoire follows these rules.
 - **2014 rules (SRD 5.1)**: the **Rules** compendium, monsters (encounters, combat, bestiary, GM screen), search and the Claude connector switch to the spells, monsters, items, classes, backgrounds and rules of SRD 5.1. Character sheets keep their guided creation and automatic calculations **from the 2024 rules**: in a 2014 campaign, keep the sheet by hand where the rules differ.
 
+- **Level Up A5E**: the spells, magic items, feats, backgrounds and conditions of Advanced 5th Edition and its **Marshal** class; monsters, equipment, species, other classes and rules from SRD 5.1.
+- **Black Flag BFRD 0.2**: the classes and subclasses of the Black Flag reference document (playtest: Mechanist, Witch, Vanguard, Theurge…) and its creatures; spells, items, equipment, species and rules from SRD 5.1.
+
+For these two versions as well, keep the sheet by hand where the rules differ from 2024. Each source's license notice is shown under the compendium.
+
 Switching versions does not touch sheets or notes; a creature already linked to a monster that does not exist in the new version only loses its displayed stats.
 
 ### Homebrew content (custom version)

@@ -142,6 +142,11 @@ Chaque campagne a sa **version de règles**, choisie à la création (Réglages 
 - **Règles 2024 (SRD 5.2.1)**, par défaut et pour toutes les campagnes créées avant : tout le Grimoire suit ces règles.
 - **Règles 2014 (SRD 5.1)** : le compendium **Règles**, les monstres (rencontres, combat, bestiaire, écran du MJ), la recherche et le connecteur Claude passent aux sorts, monstres, objets, classes, historiques et règles du SRD 5.1. Les noms français sont ceux de la VF quand la fiche existe aussi en 2024 ; sinon le nom anglais. La fiche de personnage garde sa création guidée et ses calculs automatiques **des règles 2024** : en 2014, tiens la fiche à la main là où les règles diffèrent.
 
+- **Level Up A5E** : les sorts, objets magiques, dons, historiques et états d'Advanced 5th Edition et sa classe de **Maréchal** ; monstres, équipement, espèces, autres classes et règles du SRD 5.1.
+- **Black Flag BFRD 0.2** : les classes et sous-classes du document de référence Black Flag (version d'essai : Mécaniste, Sorcière, Avant-garde, Théurge…) et ses créatures ; sorts, objets, équipement, espèces et règles du SRD 5.1.
+
+Pour ces deux versions aussi, la fiche se tient à la main là où les règles diffèrent de 2024. Les mentions de licence de chaque source sont affichées sous le compendium.
+
 Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà liée à un monstre qui n'existe pas dans la nouvelle version perd seulement ses statistiques affichées.
 
 ### Contenu maison (version personnalisée)

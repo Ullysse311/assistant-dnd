@@ -60,7 +60,7 @@ export const useRefData = (ctx, file) => ctx.use(refKey(file), { loader: () => l
 /** Attribution CC-BY-4.0 du SRD 5.2.1 (texte officiel, en anglais, tel que demandé par la licence). */
 export const SRD_ATTRIBUTION = RULESETS.srd52.attribution;
 /** Attribution de la version de règles de la campagne affichée (texte exigé par sa licence, en anglais). */
-export const attributionHtml = () => `<p class="ou-attrib" data-key="srd-attrib-${esc(currentRuleset())}">${th(currentRuleset() === 'srd52' ? 'outils.srd.attrib' : 'outils.srd.attribOther', { name: currentRulesetInfo().short })} <span lang="en">${esc(currentRulesetInfo().attribution)}</span></p>`;
+export const attributionHtml = () => `<p class="ou-attrib" data-key="srd-attrib-${esc(currentRuleset())}">${th(currentRuleset() === 'srd52' ? 'outils.srd.attrib' : 'outils.srd.attribOther', { name: currentRulesetInfo().short })} <span lang="en">${currentRulesetInfo().attribution.split('\n\n').map(esc).join('<br>')}</span></p>`;
 /** Pastille « version de règles » en tête du compendium (rien pour le SRD 5.2.1, la version historique). */
 export const rulesetBadge = (ctx) => (currentRuleset() === 'srd52' ? '' : `<p class="pill line ou-ruleset" data-key="ruleset">${ctx.icon('book')}${ctx.th('outils.srd.ruleset', { name: rulesetName(currentRuleset(), ctx.lang) })}</p>`);
 

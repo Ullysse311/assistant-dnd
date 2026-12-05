@@ -15,6 +15,9 @@ export const DEFAULT_RULESET = 'srd52';
 const SRD52_ATTRIBUTION = 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.';
 const SRD51_ATTRIBUTION = 'This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.';
 
+const A5E_ATTRIBUTION = 'This work includes material taken from the A5E System Reference Document (A5ESRD) by EN Publishing and available at A5ESRD.com, based on Level Up: Advanced 5th Edition, available at www.levelup5e.com. The A5ESRD is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.';
+const BFRD_ATTRIBUTION = 'ORC NOTICE: This product is licensed under the ORC License, located at the Library of Congress at TX 9-307-067, and available online at various locations including koboldpress.com/orclicense and others. All warranties are disclaimed as set forth therein. This product includes material from the Black Flag Roleplaying Reference Document v0.2, © Open Design LLC d/b/a Kobold Press, available at https://koboldpress.com/black-flag-reference-document/.';
+
 export const RULESETS = Object.freeze({
   srd52: Object.freeze({
     id: 'srd52', edition: '2024', engine: 'srd52', data: '', license: 'CC-BY-4.0', short: 'SRD 5.2.1',
@@ -33,6 +36,26 @@ export const RULESETS = Object.freeze({
       en: 'The 2014 rules: spells, monsters, items, classes and rules from SRD 5.1. Sheets are kept by hand (automatic calculations follow the 2024 rules).',
     },
     attribution: SRD51_ATTRIBUTION, open5e: Object.freeze(['wizards-of-the-coast/srd-2014']),
+  }),
+  a5e: Object.freeze({
+    id: 'a5e', edition: '2014', engine: 'reference', data: 'rulesets/a5e', license: 'CC-BY-4.0', short: 'A5E',
+    name: { fr: 'Level Up A5E', en: 'Level Up A5E' },
+    summary: {
+      fr: 'Les sorts, objets magiques, dons, historiques, états et la classe de Maréchal d’A5E ; monstres, équipement, espèces, autres classes et règles du SRD 5.1. La fiche se tient à la main.',
+      en: 'A5E spells, magic items, feats, backgrounds, conditions and the Marshal class; monsters, equipment, species, other classes and rules from SRD 5.1. Sheets are kept by hand.',
+    },
+    attribution: `${A5E_ATTRIBUTION}\n\n${SRD51_ATTRIBUTION}`,
+    open5e: Object.freeze(['en-publishing/a5e-ag', 'en-publishing/a5e-ddg', 'en-publishing/a5e-gpg']), open5eV1: Object.freeze(['a5e']), fill: 'srd51',
+  }),
+  bfrd: Object.freeze({
+    id: 'bfrd', edition: '2014', engine: 'reference', data: 'rulesets/bfrd', license: 'ORC', short: 'BFRD',
+    name: { fr: 'Black Flag BFRD 0.2', en: 'Black Flag BFRD 0.2' },
+    summary: {
+      fr: 'Les classes et sous-classes du document de référence Black Flag (version d’essai 0.2 : Mécaniste, Sorcière, Avant-garde, Théurge…) et ses créatures ; sorts, objets, équipement, espèces et règles du SRD 5.1. La fiche se tient à la main.',
+      en: 'The classes and subclasses of the Black Flag reference document (playtest 0.2: Mechanist, Witch, Vanguard, Theurge…) and its creatures; spells, items, equipment, species and rules from SRD 5.1. Sheets are kept by hand.',
+    },
+    attribution: `${BFRD_ATTRIBUTION}\n\n${SRD51_ATTRIBUTION}`,
+    open5e: Object.freeze(['kobold-press/bfrd']), fill: 'srd51',
   }),
 });
 
