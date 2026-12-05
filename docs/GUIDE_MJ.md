@@ -38,7 +38,8 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
    - **Pause** / **Reprise** : les téléphones affichent « Pause » ; les notifications non urgentes retenues pendant le jeu sont alors montrées aux joueurs.
    - **Mode Soirée** : ta vue de soirée, avec les présents et leurs personnages (état de santé en mots, états).
 3. Le **fil commun** reçoit ce que chacun publie ; une ligne peut rester « MJ » ou privée.
-4. **Terminer la session** : résumé (par Claude ou à partir d'un modèle), relu avant publication ; l'envoi Slack montre toujours le texte exact et demande confirmation.
+4. **Heure et météo** (**Ce soir → Voyage**, et sur l'écran du MJ) : **Mettre l'horloge en route** (heure, climat de la région), puis fais passer le temps : **+10 min**, **+1 h**, **Repos court**, **Repos long**, **Avancer de…** ou **Régler l'heure**. La lumière dehors suit l'heure (lumière vive le jour, faible à l'aube et au crépuscule, ténèbres la nuit). Choisis un **climat** (polaire, froid, tempéré, montagne, aride, tropical) : la météo du jour (température, ciel, précipitations, vent) est tirée à chaque nouveau jour, avec une suite d'un jour à l'autre, et renvoie aux règles concernées (Froid extrême, Vent violent…) ; la **saison** suit la date du calendrier, ou celle que tu imposes. **Durées en cours** : **Torche**, **Bougie** (1 h), **Lampe**, **Lanterne** (6 h d'huile), **Sort** (choisi dans la version de règles, avec sa durée et sa concentration) ou **Autre** ; quand le temps passe, ce qui se termine est annoncé et retiré, et une flamme nue exposée à la pluie battante ou au vent violent est signalée. Avancer le calendrier d'un jour fait aussi passer l'horloge. Toute la table voit la carte (et un joueur y trouve **Manger une ration**).
+5. **Terminer la session** : résumé (par Claude ou à partir d'un modèle), relu avant publication ; l'envoi Slack montre toujours le texte exact et demande confirmation.
 
 ## 3. Le combat
 

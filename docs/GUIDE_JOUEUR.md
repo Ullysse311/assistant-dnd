@@ -107,6 +107,7 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 - **Effets en cours** (Bless, Haste, Rage…) : **Ajouter un effet** avec sa durée en rounds ; elle diminue au début de ton tour.
 - **Fin du combat** : **Mon bilan** (rounds, PV perdus et soignés, ressources dépensées, jets) ; la récupération de la moitié de tes munitions t'est proposée (**Récupérer**).
 - **Pause** : quand le MJ fait une pause, un bandeau l'indique et les notifications retenues pendant le jeu s'affichent.
+- **Ce soir → Voyage → Heure et météo** : l'heure en jeu, la lumière dehors, la météo du jour et les durées que suit le MJ (torches, sorts…), avec ce qui reste ; **Manger une ration** retire une ration de ton sac (annulable). Le calendrier et le module « Calendrier » montrent aussi l'heure et la météo.
 - **Fil commun** : une ligne pour ce qui vient de se passer (note, butin, vaincu, citation, indice, PNJ) ; une ligne « butin » prépare un butin à vérifier avant de le publier.
 
 ### Tes vrais dés

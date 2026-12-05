@@ -1,11 +1,13 @@
 /* Vue « Voyage » (id voyage) : préparer un trajet (distance, rythme et ses effets, heures de marche par jour,
    voyageurs et montures → jours, rations, eau, marche forcée ; règles de voyage du SRD 5.2.1 via shared/travel.js),
-   manger ses rations en un geste (action itemUse sur la fiche, annulable), et le calendrier en jeu (date de la
-   campagne, fêtes ; le MJ avance les jours : PATCH /api/campaigns/:cid { settings: { gameDate } }). */
+   manger ses rations en un geste (action itemUse sur la fiche, annulable), le calendrier en jeu (date de la
+   campagne, fêtes ; le MJ avance les jours : PATCH /api/campaigns/:cid { settings: { gameDate } }) et le temps qui
+   passe (heure, lumière, météo, torches et sorts : _temps.js ; avancer le calendrier fait aussi passer l'horloge). */
 import * as S from './_soiree.js';
 import { plan, PACES } from '../../../shared/travel.js';
 import { findRations, gameDate, describeDate, addDays, upcomingFestivals, campaignCalendar } from './_soiree-logic.js';
 import { fromMonthDay } from '../../../shared/calendar.js';
+import { tempsCard, tempsActions, clockLine, daysPatch } from './_temps.js';
 
 const SIZES = ['small', 'medium', 'large', 'huge'];
 const SIZE_TERMS = { small: ['Small', 'Petite'], medium: ['Medium', 'Moyenne'], large: ['Large', 'Grande'], huge: ['Huge', 'Très grande'] };
@@ -56,15 +58,20 @@ export async function advanceDays(ctx, n) {
   const cur = gameDate(st);
   if (!cur) return;
   const next = addDays(cur, n, st);
+  // horloge de la campagne : les jours passent aussi pour elle (météo des nouveaux jours, torches et sorts terminés)
+  const clk = daysPatch(st, n);
+  const patch = clk ? { gameDate: clk.gameDate, clock: clk.clock } : { gameDate: next };
+  const before = clk ? { gameDate: cur, clock: st.clock } : { gameDate: cur };
   const key = ctx.path('');
   const prev = ctx.store.get(key);
-  if (prev) ctx.store.set(key, { ...prev, settings: { ...prev.settings, gameDate: next } });
+  if (prev) ctx.store.set(key, { ...prev, settings: { ...prev.settings, ...patch } });
   try {
-    const res = await ctx.api.patch(key, { settings: { gameDate: next } }, { queue: false });
+    const res = await ctx.api.patch(key, { settings: patch }, { queue: false });
     if (res?.settings) ctx.store.set(key, res);
   } catch (e) { if (prev) ctx.store.set(key, prev); throw e; }
-  ctx.toast(ctx.t('soiree.cal.moved', { n: Math.abs(n), date: describeDate(next, st, ctx.t).text, sign: n >= 0 ? '+' : '−' }), { type: 'ok' });
-  ctx.pushUndo(ctx.t('soiree.cal.undo'), async () => { const r = await ctx.api.patch(key, { settings: { gameDate: cur } }, { queue: false }); if (r?.settings) ctx.store.set(key, r); });
+  const ended = clk?.ended?.length ? ` ${ctx.t('tm.endedN', { n: clk.ended.length })}` : '';
+  ctx.toast(ctx.t('soiree.cal.moved', { n: Math.abs(n), date: describeDate(next, st, ctx.t).text, sign: n >= 0 ? '+' : '−' }) + ended, { type: 'ok' });
+  ctx.pushUndo(ctx.t('soiree.cal.undo'), async () => { const r = await ctx.api.patch(key, { settings: before }, { queue: false }); if (r?.settings) ctx.store.set(key, r); });
 }
 
 /** Carte du calendrier (aussi utilisée par le module « calendrier »). */
@@ -80,6 +87,7 @@ export function calendarHtml(ctx, { compact = false } = {}) {
   const fests = upcomingFestivals(date, st, compact ? 1 : 3);
   return `<div class="so-cal" data-key="cal">
     <p class="so-caldate"><span class="so-wd">${esc(x.weekday)}</span><b>${esc(x.text)}</b></p>
+    ${clockLine(ctx)}
     ${x.festival ? `<p><span class="pill brand">${icon('star')}${th('soiree.cal.festivalToday', { name: x.festival })}</span></p>` : ''}
     ${fests.length ? `<ul class="so-fests">${fests.map((f) => `<li data-key="f-${esc(f.name)}">${icon('star')}${th('soiree.cal.festivalIn', { name: f.name, n: f.inDays })}</li>`).join('')}</ul>` : ''}
     ${gm ? `<div class="row so-calbtns"><button type="button" class="btn sm" data-a="cal-add" data-n="-1" aria-label="${th('soiree.cal.back1')}">${icon('chevl')}<span>${th('soiree.cal.minus1')}</span></button><button type="button" class="btn sm primary" data-a="cal-add" data-n="1">${icon('chev')}<span>${th('soiree.cal.plus1')}</span></button>${compact ? '' : `<button type="button" class="btn sm" data-a="cal-addn">${icon('plus')}<span>${th('soiree.cal.plusN')}</span></button><button type="button" class="btn sm ghost" data-a="cal-set">${icon('edit')}<span>${th('soiree.cal.change')}</span></button>`}</div>` : ''}
@@ -141,6 +149,7 @@ export default {
       <div class="so-grid2">
         <section class="card" data-key="calcard" aria-labelledby="so-cal-h"><div class="card-h"><h2 id="so-cal-h">${icon('calendar')}<span>${th('soiree.cal.title')}</span></h2>${custom && cal.name ? `<span class="pill line">${ctx.esc(cal.name)}</span>` : ''}</div>
           ${calendarHtml(ctx)}${S.isGm(ctx) ? '' : `<p class="hint">${th('soiree.cal.gmOnly')}</p>`}</section>
+        <section class="card" data-key="tmcard" aria-labelledby="tm-h"><div class="card-h"><h2 id="tm-h">${icon('clock')}<span>${th('tm.title')}</span></h2></div>${tempsCard(ctx, { eat: true })}</section>
         ${plannerHtml(ctx)}
       </div>`;
   },
@@ -153,6 +162,7 @@ export default {
   },
 
   actions: {
+    ...tempsActions,
     'tr-pace': (el, ctx) => { saveTravel(ctx, { pace: el.value }); ctx.render(); },
     'tr-msize': (el, ctx) => { saveTravel(ctx, { mountSize: el.value }); ctx.render(); },
     'tr-eat': (el, ctx) => eatRations(ctx, Number(el.dataset.n) || 1),

@@ -5,7 +5,8 @@
    2.0 (chantier H) : personnages du groupe du soir seulement (présents de la soirée ou du combat, sinon choisis par le
    MJ, sinon un par joueur ; QA B-13), regroupés par joueur ; suivi léger sans Perception ni Intuition inventées (B-18) ;
    XP (attribution, journal) ou jalons ; fiche d'un PJ vue par le MJ avec ses bonus du MJ ; écran de table (jetons).
-   Outils de table (_mj-outils.js) : minuteur, monnaie (conversion, partage, poids), compteurs du MJ. */
+   Outils de table (_mj-outils.js) : minuteur, monnaie (conversion, partage, poids), compteurs du MJ.
+   Temps qui passe (_temps.js) : heure, lumière, météo, torches et sorts à durée. */
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -20,6 +21,7 @@ import { lastBilanButton } from './_mj-bilan.js';
 import { groupByPlayer, isLightSheet, progressionOf } from './_marches-logic.js';
 import { srdApi } from '../core/ruleset.js';
 import { outilsBody, outilsActions, outilsForms } from './_mj-outils.js';
+import { tempsCard, tempsActions } from './_temps.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -167,6 +169,8 @@ function prepPanel(ctx) {
 
 // ------------------------------------------------------------ outils de table (minuteur, monnaie, compteurs)
 const toolsPanel = (ctx) => panel(ctx, 'tools', 'hourglass', 'mjt.title', outilsBody(ctx));
+// temps qui passe et météo (_temps.js)
+const timePanel = (ctx) => panel(ctx, 'time', 'clock', 'tm.title', tempsCard(ctx), hlink(ctx, 'voyage'));
 
 // ------------------------------------------------------------ compendium
 function compendiumPanel(ctx) {
@@ -187,7 +191,7 @@ export default {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);
     return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', '', '')}
-      <div class="mj-screen" data-key="screen">${initiativePanel(ctx)}${partyPanel(ctx)}${toolsPanel(ctx)}${inboxPanel(ctx)}${revealsPanel(ctx)}${encountersPanel(ctx)}${prepPanel(ctx)}${tvPanel(ctx)}${compendiumPanel(ctx)}</div>`;
+      <div class="mj-screen" data-key="screen">${initiativePanel(ctx)}${partyPanel(ctx)}${toolsPanel(ctx)}${timePanel(ctx)}${inboxPanel(ctx)}${revealsPanel(ctx)}${encountersPanel(ctx)}${prepPanel(ctx)}${tvPanel(ctx)}${compendiumPanel(ctx)}</div>`;
   },
   actions: {
     'mj-turn': async (el, ctx) => {
@@ -217,6 +221,7 @@ export default {
     'mh-xp-journal': (el, ctx) => openXpJournal(ctx),
     ...tvActions,
     ...outilsActions,
+    ...tempsActions,
   },
   forms: {
     ...tvForms,

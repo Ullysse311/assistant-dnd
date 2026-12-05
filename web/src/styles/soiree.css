@@ -267,3 +267,27 @@
   .seg.so-vis span { min-height: 44px; }
   .view-session .btn.sm { min-height: 44px; }
 }
+
+/* ------------------------------------------------------------ heure et météo (_temps.js) */
+.tm-line { margin: 4px 0 0; }
+.tm-line .ic { width: 18px; height: 18px; vertical-align: -4px; margin-right: 4px; }
+.tm-card { display: grid; gap: 10px; }
+.tm-card.empty { justify-items: start; }
+.tm-now { display: flex; align-items: center; gap: 12px; }
+.tm-ic .ic { width: 34px; height: 34px; color: var(--accent); }
+.tm-time { font-family: var(--font-title); font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.tm-phase { color: var(--muted); }
+.tm-now p { margin: 2px 0 0; }
+.tm-btns, .tm-adds, .tm-wopts { gap: 6px; }
+.tm-wopts { align-items: flex-end; }
+.tm-wopts .field { margin: 0; }
+.tm-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 1rem; margin: 0 0 4px; }
+.tm-weather p, .tm-trackers p { margin: 0 0 4px; }
+.tm-tk { display: flex; align-items: center; gap: 8px; }
+.tm-tk .grow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.tm-tk .ic { width: 16px; height: 16px; flex: none; }
+.tm-tk.low .tm-left { color: var(--warn); font-weight: 700; }
+.tm-tk.ended { opacity: .6; }
+.tm-tk.ended .tm-left { color: var(--bad); font-weight: 700; }
+.tm-left { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tm-exposed { flex-basis: 100%; }

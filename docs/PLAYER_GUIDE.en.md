@@ -107,6 +107,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 - **Ongoing effects** (Bless, Haste, Rage…): **Add an effect** with its duration in rounds; it ticks down at the start of your turn.
 - **End of combat**: **My summary** (rounds, HP lost and healed, resources spent, rolls); recovering half of your ammunition is offered (**Recover**).
 - **Break**: when the GM calls a break, a banner says so and the notifications held back during play are shown.
+- **Tonight → Travel → Time and weather**: the in-game time, light outdoors, the day's weather and the durations the GM is tracking (torches, spells…), with what's left; **Eat a ration** takes one ration from your bag (undoable). The calendar and the "Calendar" module also show the time and weather.
 - **Shared log**: one line for what just happened (note, loot, defeated, quote, clue, NPC); a "loot" line prepares a loot entry to check before sharing it.
 
 ### Your real dice

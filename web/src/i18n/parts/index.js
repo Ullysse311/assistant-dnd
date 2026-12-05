@@ -28,8 +28,9 @@ import p24 from './soir.js';
 import p25 from './soiree.js';
 import p26 from './table.js';
 import p27 from './tables.js';
-import p28 from './tresor.js';
-import p29 from './versions.js';
-import p30 from './wiki.js';
+import p28 from './temps.js';
+import p29 from './tresor.js';
+import p30 from './versions.js';
+import p31 from './wiki.js';
 
-export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20, p21, p22, p23, p24, p25, p26, p27, p28, p29, p30];
+export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20, p21, p22, p23, p24, p25, p26, p27, p28, p29, p30, p31];

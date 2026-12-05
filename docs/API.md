@@ -41,6 +41,8 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | GET / PATCH / PUT | `/campaigns/:cid/prefs` | mes réglages pour cette campagne (tableau de bord, thème…) ; PATCH fusionne, PUT remplace |
 | GET | `/campaigns/:cid/activity?limit&before` | fil d'activité filtré par mes droits : `[{ id, verb, actorName, entryId, entryType, entryTitle, characterId, characterName, detail, createdAt }]` |
 
+Réglages de jeu lus par tous les membres, écrits par le MJ : `gameDate: { year, dayOfYear }` (date en jeu), `calendar` (mois, jours, fêtes), `clock` (temps qui passe, client `_temps.js`) : `{ minute (0..1439), day (compteur de jours sans date en jeu), climate: polar|cold|temperate|mountain|arid|tropical|'', season: auto|winter|spring|summer|autumn, weather: { day (jour absolu = année × longueur de l'année + jour), temp (0..6), sky: clear|cloudy|overcast|fog, precip: { kind: rain|storm|snow|sleet, level: light|moderate|heavy } \| null, wind: calm|breeze|windy|strong }, trackers: [{ id, kind: torch|candle|lamp|lantern|spell|custom, label, who, ref? (id du sort), conc?, end (minute absolue) }] }` (30 suivis au plus).
+
 ### Administration (2.0) : administrateurs seulement
 
 Toutes ces routes répondent 401 sans session et 403 à tout compte non administrateur (MJ compris). **Toute écriture exige `{ confirm: true }`** dans le corps (400 `confirm_required` sinon) et laisse une ligne au journal d'administration.

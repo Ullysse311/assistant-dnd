@@ -38,7 +38,8 @@ A wiki page or quest you create starts with GM visibility by default: share it w
    - **Break** / **Resume**: phones show "Break"; non-urgent notifications held back during play are then shown to the players.
    - **Game night mode**: your game night view, with the attendees and their characters (health in words, conditions).
 3. The **shared log** receives what everyone posts; a line can stay GM-only or private.
-4. **End the session**: a summary (by Claude or from a template), checked before it is shared; posting to Slack always shows the exact text and asks for confirmation.
+4. **Time and weather** (**Tonight → Travel**, and on the GM screen): **Start the clock** (time of day, the region's climate), then let time pass: **+10 min**, **+1 h**, **Short rest**, **Long rest**, **Advance by…** or **Set the time**. Light outdoors follows the hour (bright light by day, dim at dawn and dusk, darkness at night). Pick a **climate** (polar, cold, temperate, mountain, arid, tropical): the day's weather (temperature, sky, precipitation, wind) is rolled on each new day, following on from the day before, and points to the rules involved (Extreme Cold, Strong Wind…); the **season** follows the calendar date, or the one you set. **Running durations**: **Torch**, **Candle** (1 h), **Lamp**, **Lantern** (6 h of oil), **Spell** (picked from the rules version, with its duration and concentration) or **Other**; as time passes, whatever ends is announced and removed, and an open flame exposed to pouring rain or strong wind is flagged. Advancing the calendar by a day also moves the clock. The whole table sees the card (and a player finds **Eat a ration** there).
+5. **End the session**: a summary (by Claude or from a template), checked before it is shared; posting to Slack always shows the exact text and asks for confirmation.
 
 ## 3. Combat
 
