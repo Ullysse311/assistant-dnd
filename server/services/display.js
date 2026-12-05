@@ -10,6 +10,8 @@ import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
 import { project as projectCombat } from './combat.js';
 import { boardFor } from './board.js';
+import { publicRolls, memberLooks, lookOf } from './dice.js';
+import { tvDiceSettings, natureOf, facesOf, critOf } from '../../shared/dicelook.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -175,6 +177,50 @@ export function state(ctx, token) {
     quote: quoteView(ctx, actor, session),
     at: now(),
   };
+}
+
+// ------------------------------------------------------------ dés (chantier « dés animés sur l'écran de table »)
+const DICE_WINDOW_H = 3;  // historique : les jets publics des trois dernières heures
+const DICE_LIMIT = 10;    // au plus dix jets (cartes animées et historique sur le côté)
+/**
+ * Jets publics vus par l'écran : { settings: { show, combatOnly, duration, size }, items, combat, at }.
+ * Filtrage côté serveur : seulement les jets publiés au groupe (visibilité « group ») ; jamais un jet privé ni un jet
+ * « au MJ » (le jet caché du MJ) ; rien si le MJ a coupé l'affichage ; seulement les jets du combat en cours si le MJ
+ * l'a demandé. Ni identifiant de compte ni de personnage : `who.key` est un repère opaque propre à la campagne (les
+ * cartes d'un même joueur se suivent), l'apparence est celle des dés du joueur.
+ */
+export function dice(ctx, token) {
+  const row = resolve(ctx, token);
+  const actor = actorOf(row);
+  const settings = tvDiceSettings(parseJson(row.campaign_settings).tvDice);
+  const at = now();
+  if (!settings.show) return { settings, items: [], combat: false, at };
+  let since = addSeconds(at, -DICE_WINDOW_H * 3600);
+  const fight = ctx.db.prepare("SELECT created_at FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(actor.campaignId);
+  if (settings.combatOnly) {
+    if (!fight) return { settings, items: [], combat: false, at };
+    if (fight.created_at > since) since = fight.created_at;
+  }
+  const rows = publicRolls(ctx, actor.campaignId, { since, limit: DICE_LIMIT });
+  const looks = rows.length ? memberLooks(ctx, actor.campaignId) : null;
+  const items = rows.map((r) => {
+    const res = parseJson(r.result, {});
+    const { list, more } = facesOf(res, 20);
+    const gm = r.role === 'gm';
+    const nature = natureOf({ label: r.label, result: res });
+    return {
+      id: r.id, at: r.created_at,
+      who: { key: sha256(`${actor.campaignId}:${r.user_id}`).slice(0, 10), name: r.user_name || '', character: r.character_name || null, gm },
+      look: lookOf(ctx, actor.campaignId, r.user_id, looks),
+      nature, label: String(r.label || '').slice(0, 120), expr: r.expr,
+      total: Number.isFinite(Number(res.total)) ? Number(res.total) : null, nat: res.nat ?? null,
+      ...critOf(nature, res), nat20: !!res.nat20, nat1: !!res.nat1,
+      // avantage ET désavantage s'annulent (SRD 5.2.1 p. 7) : rien à montrer
+      adv: !!res.adv && !res.dis, dis: !!res.dis && !res.adv, physical: !!res.physical,
+      faces: list, more,
+    };
+  });
+  return { settings, items, combat: !!fight, at };
 }
 
 /** Fichier du document ou de la carte révélés : seulement celui-là, et seulement s'il est publié au groupe. */

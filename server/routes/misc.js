@@ -20,6 +20,8 @@ export default function (router, ctx) {
   });
   router.post('/campaigns/:cid/dice', user, actor, async (req, res) => res.status(201).json(await dice.roll(ctx, req.actor, req.body || {})));
   router.get('/campaigns/:cid/dice/stats', user, actor, (req, res) => res.json(dice.stats(ctx, req.actor, req.query)));
+  // apparence des dés de chaque membre (« Mes dés », sinon une couleur libre de la palette)
+  router.get('/campaigns/:cid/dice/looks', user, actor, (req, res) => res.json(dice.looks(ctx, req.actor)));
   router.get('/campaigns/:cid/dice', user, actor, (req, res) => res.json({ items: dice.recent(ctx, req.actor, { limit: req.query.limit ?? 30, mine: req.query.mine === '1' }) }));
 
   // ?ruleset=<id> (shared/rulesets.js) : données d'une autre version de règles ; SRD 5.2.1 par défaut

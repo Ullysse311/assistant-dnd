@@ -138,6 +138,10 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 
 **Tonight → Dice → My dice: My real dice**. Every roll on the sheet and in combat then asks **I rolled…**: type your d20 (two numbers with Advantage or Disadvantage) and, if you like, the other dice; the app adds your sheet bonuses and flags natural 20s and 1s. A halfling who enters a 1 on the d20 is offered Luck: **Reroll the die** (the new roll counts) or **Keep the 1**. **Let the app roll** is always available.
 
+### Your dice on screen
+
+When you roll in the app, a small card shows your dice tumbling, then the total, without getting in the way (**Animate my rolls** turns it off). A **public** roll (**Group** chip) also appears on the GM's table screen, in large type, with your character's name, the kind of roll and the total; a private or GM-only roll never appears there. So that people recognise your dice, pick their look in **Settings → Dice look** (or the **Dice look** button on the Dice screen): **Color** (the star follows "My color" from your Profile, or a color nobody else has in the campaign), **Finish** (solid, marble, pearl, metal, glass, starry sky), **Numbers** (auto, light, dark, gold), with a preview and **Roll to see**. **Dice sound** adds a rattle (and a chord on a natural 20). The others see these dice on the table screen and in the roll history.
+
 ## 6. The company and the Marches
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos -->
 
@@ -162,6 +166,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 <!-- aide: settings -->
 
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
+- **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics.
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first).
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).

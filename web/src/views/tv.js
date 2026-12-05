@@ -4,7 +4,10 @@
    3 m (tailles en vw), ambiance de nuit d'un geste, écran maintenu allumé. Données : GET /api/display/:jeton (le serveur
    ne renvoie que ce qui est publié au groupe : jamais de PV chiffrés) ; temps réel : /api/display/:jeton/events.
    2.2 : carte de combat choisie par le MJ (« Sur l'écran de table ») avec ses jetons visibles (jamais les cachés : le
-   serveur les retire), cadrée sur les jetons et la zone révélée, tour en cours et états en badge. */
+   serveur les retire), cadrée sur les jetons et la zone révélée, tour en cours et états en badge.
+   Dés animés : chaque jet public arrive en carte animée aux couleurs des dés du joueur (calque _des-fx.js, posé hors
+   du rendu), plusieurs cartes côte à côte, historique récent sur le côté ; GET /api/display/:jeton/dice (le serveur ne
+   donne que les jets publiés au groupe, selon les réglages du MJ : afficher, combat seulement, durée, taille). */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
@@ -13,8 +16,10 @@ import { cellCorners, UNKNOWN } from '../../../shared/mapdata.js';
 import { conditionIcon, P } from '../core/icons.js';
 import { ambient } from '../core/theme.js';
 import { store } from '../core/store.js';
+import { createTvLayer, tvHistoryHtml } from './_des-fx.js';
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
+const diceKeyOf = (token) => `${keyOf(token)}/dice`;
 let es = null;
 let esToken = '';
 let poll = null;
@@ -23,23 +28,46 @@ function connect(token) {
   if (esToken === token && es) return;
   disconnect();
   esToken = token;
-  let tm = null;
+  let tm = null, td = null;
   // plusieurs avis d'affilée (un tour qui passe, des PV qui changent) : une seule relecture
   const refresh = () => { if (tm) return; tm = setTimeout(() => { tm = null; store.invalidate(keyOf(token), { exact: true }); }, 300); };
+  // un jet de dés : seulement la liste des jets, vite (la carte doit arriver avec le jet)
+  const refreshDice = () => { if (td) return; td = setTimeout(() => { td = null; store.invalidate(diceKeyOf(token), { exact: true }); }, 80); };
+  const onChange = (e) => {
+    let kind = '';
+    try { kind = JSON.parse(e.data || '{}').kind || ''; } catch (err) { kind = ''; }
+    if (kind === 'dice') { refreshDice(); return; }
+    refresh();
+    // réglages du MJ (campagne) et combat (« seulement pendant un combat ») changent aussi les jets montrés
+    if (kind === 'campaign' || kind === 'combat' || !kind) refreshDice();
+  };
+  const both = () => { refresh(); refreshDice(); };
   try {
     es = new EventSource(`${keyOf(token)}/events`);
-    es.addEventListener('change', refresh);
+    es.addEventListener('change', onChange);
     // flux coupé (lien révoqué par le MJ, serveur redémarré) : relecture tout de suite ; un lien révoqué affiche alors
     // « lien plus valable » au lieu de garder la partie à l'écran jusqu'à la relecture de secours (QA MJ-06)
-    es.addEventListener('error', refresh);
+    es.addEventListener('error', both);
   } catch (e) { es = null; }
-  poll = setInterval(refresh, 30000);
+  poll = setInterval(both, 30000);
 }
 function disconnect() {
   try { es?.close(); } catch (e) { /* déjà fermé */ }
   es = null; esToken = '';
   if (poll) { clearInterval(poll); poll = null; }
 }
+
+// ------------------------------------------------------------ dés animés
+let layer = null;
+let layerToken = '';
+/** Donne les jets reçus au calque des cartes (créé au premier usage, hors du rendu de la vue). */
+function syncDice(token, d) {
+  if (!d || !d.settings) return;
+  if (!layer || layerToken !== token || !layer.root.isConnected) { layer?.destroy(); layer = createTvLayer(); layerToken = token; }
+  layer.configure(d.settings);
+  if (d.settings.show) layer.push(d.items || [], d.at);
+}
+function dropLayer() { layer?.destroy(); layer = null; layerToken = ''; }
 
 function orderHtml(ctx, c) {
   const { esc, th, icon } = ctx;
@@ -135,7 +163,10 @@ export default {
     const { th, esc, icon } = ctx;
     const token = ctx.route.id || '';
     const q = ctx.use(keyOf(token), { ttl: 15000 });
+    const dq = ctx.use(diceKeyOf(token), { ttl: 15000 });
     if (token && !q.error) connect(token);
+    if (token && !q.error && dq.data) setTimeout(() => syncDice(token, dq.data), 0);
+    else if (q.error) dropLayer();
     setTimeout(() => holdWake(true), 0);
     const night = ambient();
     const tools = `<div class="tv-tools"><button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
@@ -156,10 +187,13 @@ export default {
     const idle = !c && !rev ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
     const solo = c && !rev && !quote;
-    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${paused ? ' tv-paused' : ''}" data-key="tv">${head}${paused}<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>
+    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>`;
+    // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
+    const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
+    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
-  onLeave() { disconnect(); holdWake(false); },
+  onLeave() { disconnect(); dropLayer(); holdWake(false); },
   actions: {
     'tv-full': () => {
       const el = document.documentElement;

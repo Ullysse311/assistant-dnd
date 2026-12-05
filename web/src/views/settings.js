@@ -18,6 +18,7 @@ import { backupsPanel, bytesText } from './_admin-backups.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
 import { hiddenActions } from './_masquer.js';
+import { desSection, desActions } from './_des-reglages.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -29,6 +30,7 @@ const MAX_IMPORT = 2 * 1024 * 1024;
 const SECTIONS = [
   { id: 'profil', icon: 'user' },
   { id: 'apparence', icon: 'brush' },
+  { id: 'des', icon: 'dice' },
   { id: 'confidentialite', icon: 'lock' },
   { id: 'notifications', icon: 'bell' },
   { id: 'claude', icon: 'spark' },
@@ -625,7 +627,7 @@ function apropos(ctx) {
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }
 
-const RENDER = { profil, apparence, confidentialite, notifications, claude: claudeSection, ia, donnees, campagne, admin, apropos };
+const RENDER = { profil, apparence, des: desSection, confidentialite, notifications, claude: claudeSection, ia, donnees, campagne, admin, apropos };
 
 /** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
 let spying = false;
@@ -730,6 +732,7 @@ export default {
   actions: {
     ...maisonActions,
     ...hiddenActions,
+    ...desActions,
     'ou-sec': (el, ctx) => { ctx.ui.sec = el.dataset.id; ctx.ui.goto = null; ctx.render(); scrollToSection(el.dataset.id, true); },
     'settings-logout': () => signOut(),
     'sound-test': () => play('dice'),

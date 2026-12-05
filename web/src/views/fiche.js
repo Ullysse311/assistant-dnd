@@ -464,7 +464,9 @@ async function doRoll(ctx, expr, label, o = {}) {
   const r = await rollDice(ctx, expr, label, { characterId: c?.id, ...o });
   if (!r) return null; // jet annulé (dés physiques : « J'ai lancé » refermé)
   ctx.set({ lastRoll: { ...r, cid: c?.id } });
-  // sur téléphone, la zone du jet (en haut de la fiche) peut être hors de l'écran : le résultat en toast
+  // sur téléphone, la zone du jet (en haut de la fiche) peut être hors de l'écran : le résultat en toast (sauf si la
+  // petite carte animée du jet, « Animer mes jets », le montre déjà)
+  if (ctx.prefs?.diceAnim !== false) return r;
   setTimeout(() => {
     const z = document.querySelector('.esp-rollzone');
     const rc = z?.getBoundingClientRect();
@@ -578,7 +580,7 @@ export default {
       if (crit) expr = critExpr(expr);
       const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
       const minDie = el.dataset.v === '1' && w.dmgVersatile ? w.minDieVersatile : w.minDie; // Great Weapon Fighting (N12)
-      const r = await doRoll(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), minDie ? { minDie } : {});
+      const r = await doRoll(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), { nature: 'damage', ...(minDie ? { minDie } : {}) });
       if (!r) return;
       ctx.ui.critNext = false;
       if (sneak) ctx.set({ sneak: false });

@@ -8,8 +8,11 @@ const NOTES = {
   error: [[220, 0, .12], [180, .12, .14]],
   tap: [[520, 0, .04]],
   bell: [[880, 0, .18], [660, .2, .18], [880, .4, .18], [660, .6, .3]],
+  // dés animés : 20 naturel (accord qui monte) et 1 naturel (deux notes qui tombent)
+  crit: [[220, 0, .05], [330, .05, .05], [523, .12, .1], [659, .2, .1], [784, .28, .22]],
+  fumble: [[220, 0, .05], [330, .05, .05], [262, .14, .14], [175, .3, .28]],
 };
-/** Joue un son court : dice | ok | error | tap | bell (fin du minuteur du MJ). o.force : même si les sons sont coupés. */
+/** Joue un son court : dice | crit | fumble | ok | error | tap | bell (fin du minuteur du MJ). o.force : même si les sons sont coupés. */
 export function play(name, o = {}) {
   if ((!enabled && !o.force) || !NOTES[name]) return;
   try {

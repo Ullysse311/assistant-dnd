@@ -27,6 +27,7 @@ const FIELDS = {
   'portée': 'scope', 'préférences': 'preferences', 'recherche': 'search', 'réglages': 'settings', 'rôle': 'role', 'statut': 'status', 'texte': 'text', 'titre': 'title',
   'type de secret': 'secret type', 'type': 'type', 'valeur': 'value', 'visibilité': 'visibility', 'vote': 'vote', 'champ': 'field', 'nombre': 'number', 'objet': 'object',
   'cible': 'target', 'libellé': 'label', 'note': 'note', 'motif': 'reason', // motif : XP du MJ (chantier H)
+  'taille': 'size', // dés sur l'écran de table
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -128,6 +129,7 @@ const EXACT = {
   'Boutique introuvable.': 'Shop not found.', 'Cette boutique n’est pas tenue par le MJ.': 'This shop is not run by the GM.',
   'Article introuvable.': 'Item not found in this shop.', 'Un invité ne peut rien acheter.': 'Guests cannot buy anything.',
   'Achat introuvable.': 'Purchase not found.', 'Seul l’acheteur peut annuler son achat.': 'Only the buyer can cancel a purchase.',
+  'Réglages des dés de l’écran de table invalides.': 'Invalid dice settings for the table screen.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],

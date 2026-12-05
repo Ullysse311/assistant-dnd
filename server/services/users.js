@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { publicUser } from '../lib/auth.js';
 import { str, oneOf, obj } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
+import { cleanLook, validColor } from '../../shared/dicelook.js';
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 
@@ -45,6 +46,16 @@ export function checkLogin(ctx, username, password, lc = {}) {
   noteLoginSuccess(ctx, username, { ip: lc.ip });
   return publicUser(row);
 }
+/**
+ * Préférences lues par les autres (écran de table, historique des dés) : vérifiées à l'écriture. « Mes dés »
+ * (diceLook) ne garde que des valeurs connues (couleur #rrggbb, matière, couleur des chiffres) ; « Ma couleur » est
+ * une couleur #rrggbb.
+ */
+function cleanPrefs(p) {
+  if (p.diceLook !== undefined) p.diceLook = cleanLook(p.diceLook);
+  if (p.color !== undefined && p.color !== null && p.color !== '') p.color = validColor(p.color);
+  return p;
+}
 export function updateProfile(ctx, userId, input) {
   const row = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!row) throw notFound();
@@ -52,7 +63,7 @@ export function updateProfile(ctx, userId, input) {
     display_name: input.displayName !== undefined ? str(input.displayName, { name: 'nom affiché', min: 1, max: 60 }) : row.display_name,
     email: input.email !== undefined ? (input.email ? str(input.email, { max: 200 }) : null) : row.email,
     lang: input.lang !== undefined ? oneOf(input.lang, ['fr', 'en'], { name: 'langue' }) : row.lang,
-    prefs: input.prefs !== undefined ? toJson({ ...parseJson(row.prefs), ...obj(input.prefs, { name: 'préférences', maxBytes: 50000 }) }) : row.prefs,
+    prefs: input.prefs !== undefined ? toJson(cleanPrefs({ ...parseJson(row.prefs), ...obj(input.prefs, { name: 'préférences', maxBytes: 50000 }) })) : row.prefs,
   };
   ctx.db.prepare('UPDATE users SET display_name = @display_name, email = @email, lang = @lang, prefs = @prefs WHERE id = @id').run({ ...next, id: userId });
   return getUser(ctx, userId);

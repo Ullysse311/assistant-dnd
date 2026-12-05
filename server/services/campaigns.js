@@ -9,6 +9,7 @@ import { ROLES } from '../lib/perms.js';
 import { invalidateNames } from './entries.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { HB_KINDS, checkHidden } from './homebrew.js';
+import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -24,7 +25,20 @@ export function checkSettings(settings, { creating = false } = {}) {
   }
   // fiches précises de la version de règles masquées par le MJ (services/homebrew.js)
   if (s.hiddenRefs !== undefined) s.hiddenRefs = checkHidden(s.hiddenRefs);
+  // dés sur l'écran de table (MJ) : afficher ou non, seulement pendant un combat, durée d'une carte, taille
+  if (s.tvDice !== undefined) s.tvDice = checkTvDice(s.tvDice);
   return s;
+}
+/** Réglage « dés sur l'écran de table » : { show, combatOnly, duration (3 à 15 s), size: s|m|l } (remplace tout l'objet). */
+export function checkTvDice(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad('Réglages des dés de l’écran de table invalides.', 'bad_request');
+  const d = { ...TV_DICE_DEFAULTS };
+  return {
+    show: v.show === undefined ? d.show : v.show === true,
+    combatOnly: v.combatOnly === true,
+    duration: v.duration === undefined ? d.duration : int(v.duration, { name: 'durée', min: 3, max: 15 }),
+    size: v.size === undefined ? d.size : oneOf(v.size, TV_SIZES, { name: 'taille' }),
+  };
 }
 
 export function createCampaign(ctx, user, { name, settings = {} }) {

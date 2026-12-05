@@ -14,6 +14,11 @@ export default function (router, ctx) {
     res.set({ 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
     res.json(display.state(ctx, req.params.token));
   });
+  // jets de dés publics (cartes animées et historique de l'écran) ; jamais un jet privé ou « au MJ »
+  router.get('/display/:token/dice', (req, res) => {
+    res.set({ 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' });
+    res.json(display.dice(ctx, req.params.token));
+  });
   router.get('/display/:token/assets/:id', (req, res) => {
     const f = display.asset(ctx, req.params.token, req.params.id);
     res.set({ 'Content-Type': f.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Referrer-Policy': 'no-referrer' });

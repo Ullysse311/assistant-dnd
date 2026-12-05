@@ -40,6 +40,8 @@ export function parse(expr, lang = 'fr') {
  *   (Halfling Luck, p. 85 : « you can reroll the die » → proposé).
  * minD20 : un d20 de 1 à minD20−1 compte comme minD20 (Reliable Talent, p. 63). minDie : un dé de dégâts sous minDie
  *   compte comme minDie (Great Weapon Fighting, p. 88). floor : total minimal (Indomitable Might, p. 30).
+ * faces (affichage des dés, écran de table) : [{ f, v, x?, n? }] dans l'ordre du détail ; x = dé écarté (avantage,
+ *   désavantage, 1 relancé par la Chance, dés non gardés de « kh/kl ») ; n = dé soustrait.
  */
 export function roll(expr, o = {}) {
   const terms = parse(expr, o.lang);
@@ -53,31 +55,41 @@ export function roll(expr, o = {}) {
     }
   }
   let total = 0, nat = null, d20Used = false, di = 0;
-  const parts = [], notes = [], offers = [];
+  const parts = [], notes = [], offers = [], faces = [];
   for (const t of terms) {
     if (t.k === 'c') { total += t.v; parts.push(String(t.v)); continue; }
     if (t.f === 20 && t.n === 1 && !t.keep && !d20Used) {
       d20Used = true;
       const advMode = (o.adv && !o.dis) || (o.dis && !o.adv);
       let r, shown;
+      const d20 = []; // faces du dé de test (deux en avantage ou désavantage, plus un 1 relancé par la Chance)
       if (given) {
         const [a, b] = given;
-        if (advMode && b !== undefined) { r = o.adv ? Math.max(a, b) : Math.min(a, b); shown = `${a}|${b}→${r}`; } else { r = a; shown = String(a); }
+        if (advMode && b !== undefined) {
+          r = o.adv ? Math.max(a, b) : Math.min(a, b); shown = `${a}|${b}→${r}`;
+          const drop = a === r ? 1 : 0;
+          d20.push({ f: 20, v: a, ...(drop === 0 ? { x: true } : {}) }, { f: 20, v: b, ...(drop === 1 ? { x: true } : {}) });
+        } else { r = a; shown = String(a); d20.push({ f: 20, v: a }); }
         if (o.luck && given.includes(1)) offers.push('luck-reroll');
       } else {
         const one = () => {
           let x = R(20);
-          if (o.luck && x === 1) { const x2 = R(20); notes.push(en ? `Luck: rerolled a 1 → ${x2}` : `Luck (Chance) : 1 relancé → ${x2}`); x = x2; }
-          return x;
+          if (o.luck && x === 1) { const x2 = R(20); notes.push(en ? `Luck: rerolled a 1 → ${x2}` : `Luck (Chance) : 1 relancé → ${x2}`); d20.push({ f: 20, v: 1, x: true }); x = x2; }
+          const face = { f: 20, v: x };
+          d20.push(face);
+          return [x, face];
         };
-        r = one(); shown = String(r);
+        const [r1, f1] = one();
+        r = r1; shown = String(r);
         if (advMode) {
-          const r2 = one();
-          const keep = o.adv ? Math.max(r, r2) : Math.min(r, r2);
-          shown = `${r}|${r2}→${keep}`;
+          const [r2, f2] = one();
+          const keep = o.adv ? Math.max(r1, r2) : Math.min(r1, r2);
+          shown = `${r1}|${r2}→${keep}`;
           r = keep;
+          (r1 === keep ? f2 : f1).x = true;
         }
       }
+      faces.push(...d20);
       nat = r;
       let used = r;
       if (o.minD20 && r < o.minD20) { used = o.minD20; notes.push(en ? `Reliable Talent: ${r} counts as ${used}` : `Reliable Talent (Savoir-faire) : ${r} compte pour ${used}`); }
@@ -92,7 +104,12 @@ export function roll(expr, o = {}) {
       return v;
     });
     let kept = rs;
-    if (t.keep) kept = [...rs].sort((a, b) => (t.keep.hi ? b - a : a - b)).slice(0, t.keep.n);
+    let keptIx = null;
+    if (t.keep) {
+      kept = [...rs].sort((a, b) => (t.keep.hi ? b - a : a - b)).slice(0, t.keep.n);
+      keptIx = new Set(rs.map((v, i) => [v, i]).sort((a, b) => (t.keep.hi ? b[0] - a[0] : a[0] - b[0])).slice(0, t.keep.n).map(([, i]) => i));
+    }
+    rs.forEach((v, i) => faces.push({ f: t.f, v, ...(keptIx && !keptIx.has(i) ? { x: true } : {}), ...(t.s < 0 ? { n: true } : {}) }));
     const sum = kept.reduce((a, b) => a + b, 0);
     total += t.s * sum;
     parts.push(`${t.s < 0 ? '−' : ''}${n}d${t.f}${t.keep ? (t.keep.hi ? 'kh' : 'kl') + t.keep.n : ''}(${rs.join('+')}${t.keep ? ' → ' + sum : ''})`);
@@ -106,7 +123,7 @@ export function roll(expr, o = {}) {
   return {
     expr: String(expr), total, nat, crit: attackish && nat !== null && nat >= critOn, fumble: attackish && nat === 1,
     nat20: nat === 20, nat1: nat === 1, ...(o.kind ? { kind: o.kind } : {}), ...(offers.length ? { offers } : {}),
-    detail: parts.join(' + '), notes,
+    detail: parts.join(' + '), notes, faces,
     adv: !!o.adv, dis: !!o.dis, critDmg: !!o.crit, label: o.label || '', t: o.now || new Date().toISOString(),
   };
 }

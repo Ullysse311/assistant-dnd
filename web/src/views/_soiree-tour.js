@@ -24,6 +24,7 @@ import { icon } from '../core/icons.js';
 import { esc, ls } from '../core/util.js';
 import { toast, sheet, announce, confirm } from '../core/dom.js';
 import { physicalDice, askGiven } from './_soiree-des.js';
+import { afterRoll } from './_des-fx.js';
 import { dist } from '../core/units.js';
 import { durationText } from './_perso-logic.js'; // lecture seule (chantier R2) : durée d'un sort en français
 import { soirHooks } from './_soiree.js';
@@ -193,14 +194,17 @@ export async function rollInitiative(ctx, char, { given, luck: luckOk = true } =
   }
   const luck = luckOk && !!d?.luck;
   try {
-    const res = await ctx.api.post(ctx.path('/dice'), { expr, label: t('soiree.combat.initLabel'), visibility: 'group', characterId: char.id, luck, adv: !!m.adv, dis: !!m.dis, kind: 'init', ...(g ? { given: g } : {}) }, { queue: false });
+    const res = await ctx.api.post(ctx.path('/dice'), { expr, label: t('soiree.combat.initLabel'), visibility: 'group', characterId: char.id, luck, adv: !!m.adv, dis: !!m.dis, kind: 'init', nature: 'init', ...(g ? { given: g } : {}) }, { queue: false });
     ctx.store.invalidate(ctx.path('/dice'));
     // un 1 saisi avec la Chance halfeline : relance proposée, pas imposée (QA J-30)
     if ((res.result?.offers || []).includes('luck-reroll') && await E.offerLuck(ctx)) return rollInitiative(ctx, char, { luck: false });
+    afterRoll(ctx, { ...res.result, id: res.id, label: t('soiree.combat.initLabel') }, { look: res.look, nature: 'init' });
     return res.result;
   } catch (e) {
     if (!e.offline) throw e;
-    return roll(expr, { luck, lang: ctx.lang, adv: !!m.adv, dis: !!m.dis, kind: 'init', ...(g ? { given: g } : {}) });
+    const r = roll(expr, { luck, lang: ctx.lang, adv: !!m.adv, dis: !!m.dis, kind: 'init', ...(g ? { given: g } : {}) });
+    afterRoll(ctx, { ...r, label: t('soiree.combat.initLabel') }, { nature: 'init' });
+    return r;
   }
 }
 /** Inscrit mon personnage dans le combat partagé avec son initiative, puis suit le combat sur sa fiche. */
@@ -464,7 +468,7 @@ registerGlobalActions({
     const name = ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn;
     const hit = await rollDice(ctx, `1d20${signA(w.hit - d.d20malus).replace('−', '-')}`, t('soir.opt.lightHit', { name }), { characterId: ch.id, kind: 'attack', sheet: ch.sheet, weapon: { ability: w.abilityUsed, heavyDis: w.heavyDis }, critOn: w.critOn });
     if (!hit) return;
-    const dmg = await rollDice(ctx, hit.crit ? String(w.dmgOffhand).replace(/(\d*)d(\d+)/g, (x, n, f) => `${(Number(n) || 1) * 2}d${f}`) : w.dmgOffhand, t('soir.opt.lightDmg', { name }), { characterId: ch.id });
+    const dmg = await rollDice(ctx, hit.crit ? String(w.dmgOffhand).replace(/(\d*)d(\d+)/g, (x, n, f) => `${(Number(n) || 1) * 2}d${f}`) : w.dmgOffhand, t('soir.opt.lightDmg', { name }), { characterId: ch.id, nature: 'damage' });
     ctx.set({ tbRoll: { ...(dmg || hit), label: `${hit.label} → ${hit.total}${dmg ? ` · ${dmg.label}` : ''}`, cid: ch.id } });
     const nick = w.masteryActive && /^nick$/i.test(String(w.mastery || ''));
     const c = await ensureSheetCombat(ctx, ch);
@@ -479,7 +483,7 @@ registerGlobalActions({
   'sv-init-roll': async (el, ctx) => {
     const ch = charFor(ctx, el); if (!ch) return;
     el.disabled = true;
-    try { const r = await rollInitiative(ctx, ch); if (r) { ctx.play('dice'); await joinCombat(ctx, ch, r.total); } } finally { el.disabled = false; }
+    try { const r = await rollInitiative(ctx, ch); if (r) await joinCombat(ctx, ch, r.total); } finally { el.disabled = false; }
   },
 });
 

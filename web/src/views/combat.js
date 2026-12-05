@@ -567,8 +567,7 @@ export default {
       el.disabled = true;
       try {
         const r = await rollInitiative(ctx, char);
-        if (!r) return;
-        ctx.play('dice');
+        if (!r) return; // son et petite carte du jet : afterRoll (_des-fx.js), dans rollInitiative
         await joinCombat(ctx, char, r.total);
       } finally { el.disabled = false; }
     },
@@ -645,7 +644,7 @@ export default {
       const label = ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : '');
       // Savage Attacker (R11) : deux jets des dés de l'arme, le meilleur proposé ; une fois par tour
       const savage = !!ctx.ui.svSavage && (w.options || []).includes('savage-attacker');
-      const gwf = w.minDie ? { minDie: w.minDie } : {}; // Great Weapon Fighting (N12)
+      const gwf = { nature: 'damage', ...(w.minDie ? { minDie: w.minDie } : {}) }; // Great Weapon Fighting (N12) ; dégâts pour l'écran de table
       const r = savage ? await savageDamage(ctx, ch, expr, label, gwf) : await rollDice(ctx, expr, label, { characterId: ch.id, ...gwf });
       if (!r) return;
       if (savage) ctx.ui.svSavage = false;

@@ -26,6 +26,7 @@ export { d20Mods };
 import { mdEntry } from './_shared.js';
 import { offersOf, CONFIRM_CODES } from './_g1-logic.js';
 import { physicalDice, askGiven } from './_soiree-des.js'; // chantier F : dés physiques (« J'ai lancé : __ »)
+import { afterRoll } from './_des-fx.js'; // dés animés : petite carte du lanceur et son des dés
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -276,15 +277,17 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
     if (g) o = { ...o, ...g };
   }
   const phys = { given: o.given, dice: o.dice, kind: o.kind && o.kind !== 'd20' ? o.kind : undefined, critOn: o.critOn, ...(o.minDie ? { minDie: o.minDie } : {}) };
+  // nature du jet pour l'écran de table (attaque, dégâts, sauvegarde, compétence…) : sans effet sur le calcul
+  const nature = o.nature || (o.skill ? 'skill' : o.kind && o.kind !== 'd20' ? o.kind : undefined);
   // Great Weapon Fighting (p. 88, audit 2.0 N12) : les 1 et 2 des dés de dégâts comptent pour 3
   if (o.minDie) label = `${label} · ${termText('Great Weapon Fighting', 'Arme à deux mains')}`;
   try {
-    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck, ...phys }, { queue: false });
-    r = { ...res.result, label, expr: res.result?.expr || expr, local: false };
+    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck, ...phys, ...(nature ? { nature } : {}) }, { queue: false });
+    r = { ...res.result, label, expr: res.result?.expr || expr, local: false, look: res.look };
     store.invalidate(ctx.path('/dice'));
   } catch (e) {
     if (!e.offline) throw e;
-    r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang, ...phys }), label, local: true };
+    r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang, ...phys }), label, local: true, ...(nature ? { nature } : {}) };
   }
   // 20 et 1 naturels : coup critique et échec automatique seulement pour une attaque (SRD 5.2.1 p. 7, audit B2)
   if (o.kind && o.kind !== 'attack') r = { ...r, crit: false, fumble: false };
@@ -295,7 +298,7 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
     if (await offerLuck(ctx)) return rollDice(ctx, expr, `${label} · ${termText('Luck', 'Chance')}`, { ...o, sheet: undefined, given: undefined, dice: undefined, luck: false });
     r = { ...r, offers: r.offers.filter((x) => x !== 'luck-reroll') }; // le 1 est gardé : la proposition ne revient pas
   }
-  play('dice');
+  afterRoll(ctx, r, { look: r.look, nature });
   announce(t('espace.roll.announce', { label: label || expr, total: r.total }));
   return r;
 }

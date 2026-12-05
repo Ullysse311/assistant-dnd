@@ -44,7 +44,7 @@ export default {
       if (sneak) expr += '+' + sneak;
       const crit = !!ctx.ui[`crit:${ctx.wid}`];
       if (crit) expr = critExpr(expr);
-      await wRoll(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name: nameOf(ctx, w) }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), w.minDie ? { minDie: w.minDie } : {});
+      await wRoll(ctx, expr, ctx.t(crit ? 'espace.atk.dmgCritLabel' : 'espace.atk.dmgLabel', { name: nameOf(ctx, w) }) + (sneak ? ` + ${ctx.termText('Sneak Attack', 'Attaque sournoise')}` : ''), { nature: 'damage', ...(w.minDie ? { minDie: w.minDie } : {}) });
       ctx.ui[`crit:${ctx.wid}`] = false;
       if (sneak) { ctx.ui[`sneak:${ctx.wid}`] = false; ctx.render(); }
     },

@@ -6,6 +6,7 @@ import { esc } from '../core/util.js';
 import { t } from '../core/i18n.js';
 import { copyBtn } from './_outils.js';
 import { skelLines, errBox } from './_mj.js';
+import { tvDiceSettings, TV_DURATIONS, TV_SIZES } from '../../../shared/dicelook.js';
 
 export const tvKey = (ctx) => ctx.path('/display-tokens');
 
@@ -27,11 +28,34 @@ export function tvPanelBody(ctx) {
       : `<p class="muted small">${th('marches.tv.none')}</p>`;
   }
   return `<p class="hint">${th('marches.tv.intro')}</p>${freshHtml}${list}
-    <form class="row nowrap mj-add" data-form="mh-tv-new" data-key="tv-form"><label class="sr" for="mh-tv-label">${th('marches.tv.label')}</label><input id="mh-tv-label" name="label" maxlength="60" placeholder="${th('marches.tv.labelPh')}" data-keep="1" autocomplete="off"><button type="submit" class="btn">${ctx.icon('plus')}<span>${th('marches.tv.create')}</span></button></form>`;
+    <form class="row nowrap mj-add" data-form="mh-tv-new" data-key="tv-form"><label class="sr" for="mh-tv-label">${th('marches.tv.label')}</label><input id="mh-tv-label" name="label" maxlength="60" placeholder="${th('marches.tv.labelPh')}" data-keep="1" autocomplete="off"><button type="submit" class="btn">${ctx.icon('plus')}<span>${th('marches.tv.create')}</span></button></form>
+    ${tvDiceBlock(ctx)}`;
+}
+
+/** Réglages des dés sur l'écran de table (settings.tvDice) : montrer les jets publics, combat seulement, durée, taille. */
+function tvDiceBlock(ctx) {
+  const { th, esc } = ctx;
+  const s = tvDiceSettings(ctx.campaign?.settings?.tvDice);
+  const radios = (name, values, cur, label, text) => `<span class="seg sm" role="radiogroup" aria-label="${esc(label)}">${values.map((v) => `<label><input type="radio" name="${name}" value="${v}" data-a="mh-tvd" data-k="${name === 'tvd-size' ? 'size' : 'duration'}"${String(v) === String(cur) ? ' checked' : ''}${s.show ? '' : ' disabled'}><span>${esc(text(v))}</span></label>`).join('')}</span>`;
+  return `<details class="mh-sub dz-tvset" data-key="tv-dice"${s.show ? ' open' : ''}><summary>${ctx.icon('dice')}<span>${th('dz.tv.title')}</span>${s.show ? '' : ` <span class="pill line">${th('dz.tv.off')}</span>`}</summary>
+    <label class="check"><input type="checkbox" data-a="mh-tvd" data-k="show"${s.show ? ' checked' : ''}><span>${th('dz.tv.show')}<small>${th('dz.tv.showHint')}</small></span></label>
+    <label class="check"><input type="checkbox" data-a="mh-tvd" data-k="combatOnly"${s.combatOnly ? ' checked' : ''}${s.show ? '' : ' disabled'}><span>${th('dz.tv.combatOnly')}<small>${th('dz.tv.combatOnlyHint')}</small></span></label>
+    <div class="field"><span class="lbl">${th('dz.tv.duration')}</span>${radios('tvd-dur', TV_DURATIONS, s.duration, ctx.t('dz.tv.duration'), (v) => ctx.t('dz.tv.sec', { n: v }))}</div>
+    <div class="field"><span class="lbl">${th('dz.tv.size')}</span>${radios('tvd-size', TV_SIZES, s.size, ctx.t('dz.tv.size'), (v) => ctx.t('dz.tv.size.' + v))}<p class="hint">${th('dz.tv.sizeHint')}</p></div></details>`;
 }
 
 export const tvActions = {
   'mh-tv-hide': (el, ctx) => ctx.set({ tvNew: null }),
+  'mh-tvd': async (el, ctx) => {
+    const cur = tvDiceSettings(ctx.campaign?.settings?.tvDice);
+    const k = el.dataset.k;
+    const v = el.type === 'checkbox' ? el.checked : k === 'duration' ? Number(el.value) : el.value;
+    const next = { ...cur, [k]: v };
+    const res = await ctx.api.patch(ctx.path(''), { settings: { tvDice: next } }, { queue: false });
+    ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
+    ctx.store.invalidate('/api/campaigns', { exact: true });
+    ctx.toast(t('dz.tv.saved'), { type: 'ok' });
+  },
   'mh-tv-revoke': async (el, ctx) => {
     const label = el.dataset.label || t('marches.tv.noLabel');
     if (!(await ctx.confirm(t('marches.tv.revokeQ', { label }), { danger: true, ok: t('marches.tv.revoke') }))) return;

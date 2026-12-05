@@ -6,6 +6,7 @@ import { diceBadges } from './_soiree-logic.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { derive } from '../../../shared/rules/character.js';
 import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
+import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey } from './_des-fx.js';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const MODES = ['normal', 'adv', 'dis'];
@@ -26,7 +27,7 @@ const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
  * Lance une expression (jet enregistré par le serveur, avec mon personnage actif) ; hors ligne, jet local signalé.
  * o : { label, adv, dis, vis }. Demande confirmation avant le premier jet public. Renvoie le résultat (ou null).
  */
-export async function rollDice(ctx, expr, { label = '', adv = false, dis = false, vis = 'private' } = {}) {
+export async function rollDice(ctx, expr, { label = '', adv = false, dis = false, vis = 'private', float = true } = {}) {
   const info = sheetInfo(ctx);
   const a = !!adv, d = !!dis;
   const visibility = S.VIS.includes(vis) ? vis : 'private';
@@ -42,20 +43,21 @@ export async function rollDice(ctx, expr, { label = '', adv = false, dis = false
   let r;
   try {
     const res = await ctx.api.post(ctx.path('/dice'), { expr, label, visibility, characterId: info?.id || null, adv: a, dis: d, luck: luckOn(ctx, info), ...phys }, { queue: false });
-    r = { ...res.result, id: res.id, label, visibility, local: false, req: { expr, label, adv: a, dis: d, visibility } };
+    r = { ...res.result, id: res.id, label, visibility, local: false, look: res.look, req: { expr, label, adv: a, dis: d, visibility } };
     ctx.store.invalidate(ctx.path('/dice'));
   } catch (e) {
     if (!e.offline) throw e;
     r = { ...roll(expr, { label, adv: a, dis: d, luck: luckOn(ctx, info), lang: ctx.lang, ...phys }), label, visibility, local: true, req: { expr, label, adv: a, dis: d, visibility } };
   }
-  ctx.play('dice');
+  // son des dés et petite carte animée (l'écran Dés anime le jet dans son propre résultat : float = false)
+  afterRoll(ctx, r, { look: r.look, float });
   ctx.announce(ctx.t('w.des.result', { expr, total: r.total }));
   return r;
 }
 
 async function viewRoll(ctx, expr, label) {
   const mode = modeOf(ctx);
-  const r = await rollDice(ctx, expr, { label, adv: mode === 'adv', dis: mode === 'dis', vis: visOf(ctx) });
+  const r = await rollDice(ctx, expr, { label, adv: mode === 'adv', dis: mode === 'dis', vis: visOf(ctx), float: false });
   if (r) {
     const lab = document.getElementById('ds-label');
     if (lab && label && lab.value.trim() === label) lab.value = '';
@@ -70,8 +72,11 @@ function resultHtml(ctx, r, info) {
   const notes = (r.notes || []).filter(Boolean);
   const luckDone = notes.some((n) => /luck/i.test(n));
   const canLuck = info?.luck && r.nat === 1 && !luckDone && !r.luckReroll; // dé physique : la relance est proposée (offers)
-  return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="res">
-    <span class="so-total num">${esc(r.total)}</span>
+  // dés du jet, à mes couleurs (animation en CSS jouée une fois à l'arrivée du jet ; figés si les animations sont
+  // réduites ou si « Animer mes jets » est coupé)
+  const dz = inlineDiceHtml(r, myLook(ctx, r.look), { key: 'dzres', still: ctx.prefs?.diceAnim === false });
+  return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}" data-key="res">
+    ${dz}<span class="so-total num" data-key="tot-${esc(r.id || r.t || '')}">${esc(r.total)}</span>
     <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
       <br><span class="muted">${esc(r.detail || '')}</span>${r.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : r.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>` : ''}
       ${notes.length ? `<br><span class="small">${esc(notes.join(' · '))}</span>` : ''}
@@ -90,7 +95,7 @@ function rollerHtml(ctx) {
       <button type="button" class="btn sm" data-a="ds-roll" data-e="1d20${signed(info.init)}" data-l="${esc(ctx.t('soiree.combat.initLabel'))}">${icon('bolt')}<span>${th('soiree.dice.init', { mod: signed(info.init) })}</span></button>
       <button type="button" class="btn sm" data-a="ds-roll" data-e="1d20" data-l="${esc(ctx.termText('Death Saving Throw', 'Jet de sauvegarde contre la mort'))}">${icon('heart')}<span>${ctx.term('Death Saving Throw', 'Jet de sauvegarde contre la mort')}</span></button></div>` : '';
   return `<section class="card so-roller" data-key="roller" aria-labelledby="so-roll-h">
-    <div class="card-h"><h2 id="so-roll-h">${icon('d20')}<span>${th('soiree.dice.roller')}</span></h2>${info?.luck ? `<label class="check so-luck"><input type="checkbox" data-a="ds-luckon"${luckOn(ctx, info) ? ' checked' : ''}><span>${ctx.term('Luck', 'Chance')}<small>${th('soiree.dice.luckHint')}</small></span></label>` : ''}</div>
+    <div class="card-h"><h2 id="so-roll-h">${icon('d20')}<span>${th('soiree.dice.roller')}</span></h2><a class="btn sm ghost dz-looklink" data-key="dzlink" href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'des' }))}"><span class="dz-chip" style="${lookStyle(myLook(ctx))}">${dieSvg({ f: 20, v: '' }, myLook(ctx), { id: 'dzlinkdie' })}</span><span>${th('dz.link')}</span></a>${info?.luck ? `<label class="check so-luck"><input type="checkbox" data-a="ds-luckon"${luckOn(ctx, info) ? ' checked' : ''}><span>${ctx.term('Luck', 'Chance')}<small>${th('soiree.dice.luckHint')}</small></span></label>` : ''}</div>
     <div class="row sv-dicepref" data-key="dicepref"><span class="small"><b>${th('soir.dice.pref')}</b></span><span class="seg sm" role="radiogroup" aria-label="${th('soir.dice.pref')}">${['app', 'physical'].map((v) => `<label><input type="radio" name="ds-dice" value="${v}" data-a="ds-dice"${(physicalDice(ctx) ? 'physical' : 'app') === v ? ' checked' : ''}><span>${th('soir.dice.pref.' + v)}</span></label>`).join('')}</span></div>
     ${resultHtml(ctx, ctx.ui.last, info)}${ctx.ui.last?.physical ? `<p class="hint" data-key="physhint">${th('soir.dice.physResult')}</p>` : ''}
     <div class="so-dice" role="group" aria-label="${th('soiree.dice.dice')}">${DICE.map((d) => `<button type="button" class="btn so-die" data-a="ds-roll" data-e="1${d}" aria-label="${th('w.des.rollOne', { die: d })}">${d}</button>`).join('')}</div>
@@ -112,7 +117,7 @@ function histHtml(ctx) {
   const q = ctx.use(histKey(ctx, mine));
   const items = q.data?.items || [];
   const body = q.loading ? S.skel(4) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : items.length
-    ? `<ul class="list so-hist">${items.map((x) => `<li data-key="h-${esc(x.id)}" class="${x.userId === ctx.me?.id ? 'so-me' : ''}"><span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}${x.label ? ` (${esc(x.expr)})` : ''}</span><br><span class="s">${esc(x.result?.detail || '')}${(x.result?.notes || []).length ? ' · ' + esc(x.result.notes.join(' · ')) : ''}</span></span>
+    ? `<ul class="list so-hist">${items.map((x) => `<li data-key="h-${esc(x.id)}" class="${x.userId === ctx.me?.id ? 'so-me' : ''}">${x.look ? `<span class="dz-chip" style="${lookStyle(x.look)}">${dieSvg({ f: 20, v: '' }, x.look, { id: `hc${esc(x.id)}` })}</span>` : ''}<span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}${x.label ? ` (${esc(x.expr)})` : ''}</span><br><span class="s">${esc(x.result?.detail || '')}${(x.result?.notes || []).length ? ' · ' + esc(x.result.notes.join(' · ')) : ''}</span></span>
         <span class="so-hr"><b class="num so-htotal${x.result?.crit ? ' ok' : x.result?.fumble ? ' bad' : ''}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span></span></li>`).join('')}</ul>`
     : `<div class="empty"><p>${th('soiree.dice.noHist')}</p></div>`;
   return `<section class="card so-histcard" data-key="hist" aria-labelledby="so-hist-h"><div class="card-h"><h2 id="so-hist-h">${icon('clock')}<span>${th('soiree.dice.history')}</span></h2>
@@ -147,6 +152,7 @@ export default {
 
   render(ctx) {
     const { th } = ctx;
+    if (ctx.cid) ctx.use(looksKey(ctx.cid)); // apparence attribuée par la campagne (mes dés par défaut)
     return `<header class="view-h" data-key="head"><div><h1>${th('soiree.dice.title')}</h1><p>${th('soiree.dice.sub')}</p></div>${S.headTools(ctx)}</header>
       <div class="so-grid2">${rollerHtml(ctx)}${histHtml(ctx)}</div>${statsHtml(ctx)}`;
   },

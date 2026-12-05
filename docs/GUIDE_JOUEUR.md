@@ -138,6 +138,10 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 
 **Ce soir → Dés → Mes dés : Mes vrais dés**. Chaque jet de la fiche et du combat demande alors **J'ai lancé…** : tape la valeur de ton d20 (deux valeurs en avantage ou désavantage) et, si tu veux, celles des autres dés ; l'appli ajoute les bonus de ta fiche et signale le 20 et le 1 naturels. Un halfelin qui saisit un 1 au d20 se voit proposer sa Chance : **Relancer le dé** (le nouveau résultat compte) ou **Garder le 1**. **Lancer avec l'appli** reste possible à tout moment.
 
+### Tes dés à l'écran
+
+Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le total, sans rien bloquer (**Animer mes jets** pour la couper). Un jet **public** (pastille **Groupe**) apparaît aussi sur l'écran de table du MJ, en grand, avec le nom de ton personnage, la nature du jet et le total ; un jet privé ou « au MJ » n'y apparaît jamais. Pour qu'on reconnaisse tes dés, choisis leur apparence dans **Réglages → Apparence des dés** (ou le bouton **Apparence des dés** de l'écran Dés) : **Couleur** (l'étoile reprend « Ma couleur » du Profil, ou une couleur que personne d'autre n'a dans la campagne), **Matière** (uni, marbre, nacre, métal, verre, ciel étoilé), **Chiffres** (auto, clairs, sombres, dorés), avec un aperçu et **Lancer pour voir**. **Son des dés** ajoute un bruit de dés (et un accord sur un 20 naturel). Les autres voient ces dés sur l'écran de table et dans l'historique des jets.
+
 ## 6. La compagnie et les Marches
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos -->
 
@@ -162,6 +166,7 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 <!-- aide: settings -->
 
 - **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
+- **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés.
 - **Notifications** : **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil).
 - **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
