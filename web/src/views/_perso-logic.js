@@ -270,6 +270,15 @@ export function assignStandard(base, ab, value) {
   next[ab] = v;
   return next;
 }
+/**
+ * Six valeurs (un tirage 4d6) réparties comme un modèle, par exemple le tableau standard conseillé pour la classe :
+ * la plus haute va à la caractéristique la plus haute du modèle, et ainsi de suite (à égalité, dans l'ordre FOR → CHA).
+ */
+export function arrangeLike(values, template = {}) {
+  const vals = [...(values || [])].map(Number).sort((a, b) => b - a);
+  const order = [...ABS].sort((a, b) => (Number(template[b]) || 0) - (Number(template[a]) || 0) || ABS.indexOf(a) - ABS.indexOf(b));
+  return Object.fromEntries(order.map((ab, i) => [ab, vals[i]]));
+}
 /** Valeurs de départ selon la méthode. */
 export const startBase = (method) => {
   if (method === 'pointbuy') return Object.fromEntries(ABS.map((ab) => [ab, 8]));

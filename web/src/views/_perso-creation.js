@@ -20,7 +20,7 @@ import {
 } from '../../../shared/rules/index.js';
 import { charsKey, hooks } from './_espace.js';
 import {
-  creationSteps, choicesFromState, stepOfError, pointBuyState, assignStandard, startBase, roll4d6, finalSheet, needsMagicInitiate,
+  creationSteps, choicesFromState, stepOfError, pointBuyState, assignStandard, arrangeLike, startBase, roll4d6, finalSheet, needsMagicInitiate,
   skillTerm, spellVm, fold,
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
@@ -206,6 +206,8 @@ export async function guidedCreation(ctx, o = {}) {
       const v = Number(st.base[ab]) || 0;
       let ctl = '';
       if (st.method === 'standard') ctl = `<select data-sc="std" data-ab="${ab}" aria-label="${esc(abTerm(ab))}">${STANDARD_ARRAY.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+      // tirage fait : les six résultats se répartissent comme le tableau standard (choisir une valeur échange)
+      else if (st.method === 'random' && st.rolls) ctl = `<select data-sc="std" data-ab="${ab}" aria-label="${esc(abTerm(ab))}">${[...new Set(st.rolls.map((r) => r.value))].sort((a, b) => b - a).map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
       else if (st.method === 'pointbuy') ctl = `<span class="esp-stepper"><button type="button" class="iconbtn bordered" data-sa="pbdown" data-ab="${ab}"${pbs.can[ab].down ? '' : ' disabled'} aria-label="${th('g2.cr.less', { name: abTerm(ab) })}">${icon('minus')}</button><b class="num" aria-live="polite">${v}</b><button type="button" class="iconbtn bordered" data-sa="pbup" data-ab="${ab}"${pbs.can[ab].up ? '' : ' disabled'} aria-label="${th('g2.cr.more', { name: abTerm(ab) })}">${icon('plus')}</button></span>`;
       else ctl = `<input type="number" inputmode="numeric" min="3" max="18" value="${v || ''}" data-si="abil" data-ab="${ab}" data-keep="1" aria-label="${esc(abTerm(ab))}">`;
       const b = Number(st.bonus[ab]) || 0;
@@ -222,7 +224,7 @@ export async function guidedCreation(ctx, o = {}) {
       <p class="hint">${th('g2.cr.mh.' + st.method)}</p></fieldset>
       ${st.method === 'standard' && c ? `<p><button type="button" class="btn ghost sm" data-sa="byclass">${icon('check')}<span>${th('g2.cr.byClass', { name: termText(c.en, c.fr) })}</span></button></p>` : ''}
       ${st.method === 'pointbuy' ? `<p class="g2-points${pbs.left === 0 ? ' ok' : ''}" aria-live="polite">${th('g2.cr.pointsLeft', { n: pbs.left ?? '—', max: POINT_BUY.budget })}</p>` : ''}
-      ${st.method === 'random' ? `<p class="row"><button type="button" class="btn" data-sa="roll">${icon('dice')}<span>${th('g2.cr.rollAll')}</span></button>${st.rolls ? `<small class="muted">${esc(st.rolls.map((r) => `${r.value} (${r.dice.join(', ')})`).join(' · '))}</small>` : ''}</p>` : ''}
+      ${st.method === 'random' ? `<p class="row wrap"><button type="button" class="btn" data-sa="roll">${icon('dice')}<span>${th(st.rolls ? 'g2.cr.reroll' : 'g2.cr.rollAll')}</span></button>${st.rolls && c && STANDARD_ARRAY_BY_CLASS[c.id] ? `<button type="button" class="btn ghost sm" data-sa="rollbyclass">${icon('check')}<span>${th('g2.cr.rollByClass', { name: termText(c.en, c.fr) })}</span></button>` : ''}${st.rolls ? `<small class="muted g2-rolls">${esc(st.rolls.map((r) => `${r.value} (${r.dice.join(', ')})`).join(' · '))}</small>` : ''}</p>` : ''}
       <ul class="g2-abs" aria-label="${th('g2.cr.step.abilities')}">${ABS.map(row).join('')}</ul>${bonus}`;
   };
 
@@ -433,6 +435,7 @@ export async function guidedCreation(ctx, o = {}) {
       pbup: (b, s2) => { st.base = { ...st.base, [b.dataset.ab]: Math.min(POINT_BUY.max, Number(st.base[b.dataset.ab]) + 1) }; s2.redraw(); },
       pbdown: (b, s2) => { st.base = { ...st.base, [b.dataset.ab]: Math.max(POINT_BUY.min, Number(st.base[b.dataset.ab]) - 1) }; s2.redraw(); },
       roll: (b, s2) => { st.rolls = ABS.map(() => roll4d6(rand)); st.base = Object.fromEntries(ABS.map((ab, i) => [ab, st.rolls[i].value])); s2.redraw(); },
+      rollbyclass: (b, s2) => { if (st.rolls && STANDARD_ARRAY_BY_CLASS[st.classId]) st.base = arrangeLike(st.rolls.map((r) => r.value), STANDARD_ARRAY_BY_CLASS[st.classId]); s2.redraw(); },
       abil: (el) => { st.base = { ...st.base, [el.dataset.ab]: el.value === '' ? '' : Number(el.value) }; },
       bonusMode: (el, s2) => { st.bonusMode = el.value; st.bonus = el.value === '111' && bgAbilities().length === 3 ? Object.fromEntries(bgAbilities().map((ab) => [ab, 1])) : {}; s2.redraw(); },
       b2: (el, s2) => { const b = Object.fromEntries(Object.entries(st.bonus).filter(([k, v]) => v === 1 && k !== el.value)); if (el.value) b[el.value] = 2; st.bonus = b; s2.redraw(); },

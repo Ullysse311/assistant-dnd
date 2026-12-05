@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   progressionMode, xpView, castTimeText, rangeText, durationText, componentsText, distanceFr, spellVm, filterSpells, sortSpells, spellBookModel,
-  syncExtract, classAddList, castWays, creationSteps, needsMagicInitiate, stepOfError, choicesFromState, pointBuyState, assignStandard, startBase, roll4d6,
+  syncExtract, classAddList, castWays, creationSteps, needsMagicInitiate, stepOfError, choicesFromState, pointBuyState, assignStandard, arrangeLike, startBase, roll4d6,
   equipStartingGear, finalSheet, hpChoiceError, asiFromChoice, advanceArgs, withSpellRecords, choicesErrors, pendingFeats, skillTerm, onSheet,
 } from '../../web/src/views/_perso-logic.js';
 import {
@@ -172,6 +172,17 @@ test('création guidée : achat de points, tableau standard sans doublon, tirage
   let i = 0;
   const r = roll4d6(() => seq[i++]);
   assert.deepEqual(r, { value: 14, dice: [6, 1, 3, 5] });
+  // tirage réparti comme le tableau standard conseillé pour la classe ; un échange garde les six résultats
+  const rolls = [9, 17, 12, 12, 14, 7];
+  const barb = arrangeLike(rolls, STANDARD_ARRAY_BY_CLASS.barbarian);
+  assert.deepEqual(Object.values(barb).sort((a, b) => a - b), [...rolls].sort((a, b) => a - b));
+  assert.equal(barb.str, 17, 'barbare : la plus haute en Force');
+  const wiz = arrangeLike(rolls, STANDARD_ARRAY_BY_CLASS.wizard);
+  assert.equal(wiz.int, 17, 'magicien : la plus haute en Intelligence');
+  assert.deepEqual(arrangeLike([10, 10, 10, 10, 10, 10], {}), { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
+  const sw = assignStandard(barb, 'cha', 17);
+  assert.equal(sw.cha, 17); assert.equal(sw.str, barb.cha, 'échange avec un tirage');
+  assert.deepEqual(Object.values(sw).sort((a, b) => a - b), [...rolls].sort((a, b) => a - b));
 });
 
 test('création guidée : équipement de départ en objets v2 équipés, sans attaque en double, sorts toujours préparés inscrits', () => {

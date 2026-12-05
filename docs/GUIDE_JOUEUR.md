@@ -46,7 +46,7 @@ Publier ne vide pas ton carnet : tu peux publier un seul passage, et dépublier 
 
 **Personnage → Fiche → ⋯ → Nouveau personnage** (ou depuis l'accueil), puis :
 
-- **Création guidée** (conseillé pour débuter) : espèce, historique, classe, caractéristiques (tableau standard, achat de points ou dés), équipement de départ, sorts, finitions, puis un **aperçu** de la fiche avant **Créer mon personnage**. Chaque étape commence par un conseil.
+- **Création guidée** (conseillé pour débuter) : espèce, historique, classe, caractéristiques (tableau standard, achat de points, ou six fois 4d6 dont on répartit ensuite les résultats, au choix ou selon la classe), équipement de départ, sorts, finitions, puis un **aperçu** de la fiche avant **Créer mon personnage**. Chaque étape commence par un conseil.
 - **Passé du personnage** (facultatif, à l'étape des finitions) : **Tout tirer** propose une naissance, une famille, une fratrie, un souvenir d'enfance, une vocation, des événements marquants, une attache et une raison de partir à l'aventure, selon ton espèce, ta classe et ton historique. Relance une ligne avec son dé, réécris-la à ta façon, ajoute ou retire des événements, écris tes propres notes : tout arrive dans les **notes de ta fiche**, que tu peux modifier ensuite. **Annuler le tirage** rend le passé d'avant un nouveau « Tout tirer ».
 - **Saisie libre** : tu recopies un personnage qui existe déjà (fiche papier, autre appli).
 - **Suivi léger** : la fiche papier fait foi ; l'appli ne suit que ce qui bouge pendant la partie (PV, états, ressources).

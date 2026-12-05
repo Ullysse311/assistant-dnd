@@ -57,7 +57,28 @@ def next_step(p):
     assert not err.count(), err.inner_text()
 
 
-def to_finish(p, name, species, bg, cls):
+def roll_abilities(p):
+    """Méthode « Tirage » : six fois 4d6, puis répartition des résultats (échange, puis selon la classe)."""
+    click(p, 'label:has(input[name="method"][value="random"])', 300)
+    assert not p.locator(f'{S} .g2-abs select').count(), 'pas de liste avant le tirage'
+    click(p, '[data-sa="roll"]', 300)
+    sels = p.locator(f'{S} .g2-abs select[data-sc="std"]')
+    assert sels.count() == 6, sels.count()
+    rolls = [int(x.split(' ')[0]) for x in p.inner_text(f'{S} .g2-rolls').split(' · ')]
+    assert len(rolls) == 6 and all(3 <= r <= 18 for r in rolls), rolls
+    cur = lambda: [int(sels.nth(i).input_value()) for i in range(6)]
+    assert sorted(cur()) == sorted(rolls), (cur(), rolls)
+    # choisir pour CHA la valeur de FOR : les deux s'échangent, le total des six résultats ne change pas
+    before = cur()
+    sels.nth(5).select_option(str(before[0])); settle(p, 200)
+    after = cur()
+    assert sorted(after) == sorted(rolls) and after[5] == before[0], (before, after)
+    click(p, '[data-sa="rollbyclass"]', 300)
+    final = cur()
+    assert sorted(final) == sorted(rolls) and final[0] == max(rolls), ('FOR en premier pour un barbare', final, rolls)
+
+
+def to_finish(p, name, species, bg, cls, method=None):
     """Nouveau personnage → création guidée, jusqu'à l'étape finale (non-lanceur, choix valables)."""
     go(p, f'#/c/{cid(p)}/fiche')
     p.wait_for_selector('.view-fiche', timeout=8000); settle(p, 500)
@@ -80,6 +101,8 @@ def to_finish(p, name, species, bg, cls):
     if p.locator(f'{S} [data-key="cl-wm"]').count():
         pick_n(p, 'masteries', int(re.search(r'(\d+)', p.inner_text(f'{S} [data-key="cl-wm"] legend')).group(1)))
     next_step(p)
+    if method == 'random':
+        roll_abilities(p)
     vals = p.locator(f'{S} select[data-sc="b2"]').first.evaluate("(s) => Array.from(s.options).filter((o) => o.value).map((o) => o.value)")
     p.locator(f'{S} select[data-sc="b2"]').select_option(vals[0]); settle(p, 150)
     p.locator(f'{S} select[data-sc="b1"]').select_option(vals[1]); settle(p, 150)
@@ -197,7 +220,7 @@ def t_passe_en(b):
     p.wait_for_function("location.hash.startsWith('#/c/')", timeout=8000)
     keep = {c['id'] for c in chars(p)}
     try:
-        to_finish(p, 'Wren', 'orc', 'criminal', 'barbarian')
+        to_finish(p, 'Wren', 'orc', 'criminal', 'barbarian', method='random')
         p.click(f'{ST} > summary'); settle(p, 250)
         click(p, '[data-sa="psAll"]', 300)
         txt = p.inner_text(ST) + ' ' + ' '.join(values(p).values()) + ' ' + ' '.join(events(p))
