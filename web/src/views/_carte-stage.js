@@ -7,7 +7,15 @@ const PZ = new Map(); // id de scène → { x, y, s }
 const MIN_S = 1, MAX_S = 12;
 export const stState = (id) => { if (!PZ.has(id)) PZ.set(id, { x: 0, y: 0, s: 1 }); return PZ.get(id); };
 export const stGet = (id) => ({ ...stState(id) });
-export const stStyle = (id) => { const p = stState(id); return `transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)});--pz-s:${p.s.toFixed(3)}`; };
+// calque « vivant » (geste en cours) : will-change seulement pendant le geste (fluide) ; au repos, le navigateur redessine
+// la carte et les jetons à l'échelle du zoom (net au lieu d'une image agrandie floue, 2.2)
+const LIVE = new Set();
+export const stStyle = (id) => { const p = stState(id); return `transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)});--pz-s:${p.s.toFixed(3)};will-change:${LIVE.has(id) ? 'transform' : 'auto'}`; };
+function setLive(el, id, on) {
+  if (on) LIVE.add(id); else LIVE.delete(id);
+  const layer = el?.querySelector(':scope > .mj-pz-layer');
+  if (layer) layer.style.willChange = on ? 'transform' : 'auto';
+}
 const stEl = (id) => document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]`);
 function clampP(el, p) {
   p.s = Math.min(MAX_S, Math.max(MIN_S, p.s));
@@ -81,9 +89,10 @@ export const stJustHandled = () => Date.now() - lastGesture < 320;
 
 let H = null;
 let ready = false;
+let wheelT = null;
 let space = false;
 /**
- * Branche les écouteurs (une fois). h : { kind(ctx, el) → 'paint'|'drag'|'tap'|'select'|null, start(ctx, el, pt),
+ * Branche les écouteurs (une fois). h : { kind(ctx, el, ev) → 'paint'|'drag'|'tap'|'select'|null (ev : appui en cours), start(ctx, el, pt),
  * move(ctx, el, pt), end(ctx, el, pt), cancel(ctx, el), tap(ctx, el, pt), grab(ctx, el, pt, pinEl) → vrai si un élément
  * est saisi (outil « select » : il suit alors move/end/cancel, sinon le geste déplace la carte) } ; pt : point relatif.
  */
@@ -101,12 +110,16 @@ export function installStage(h) {
     if (!el || ev.button === 2) return;
     // un repère (bouton) se saisit avec l'outil « Sélectionner » ; sinon il garde son clic
     const pin = ev.target.closest('.mj-pin, [data-grab]');
-    if (ev.target.closest('button, a, input, select, textarea, label') && !(pin && ptrs.size === 0 && H?.kind(ctx(), el) === 'select')) return;
+    // genre du geste au point visé (2.2 : un jeton saisissable, la règle ou un gabarit partent aussi d'un jeton)
+    const kind0 = ptrs.size === 0 ? H?.kind(ctx(), el, ev) || null : null;
+    const tok = ev.target.closest('[data-tok]');
+    if (ev.target.closest('button, a, input, select, textarea, label') && !((pin && kind0 === 'select') || (tok && (kind0 === 'select' || kind0 === 'drag')))) return;
     ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     const id = el.dataset.ct;
     const p = stState(id);
+    setLive(el, id, true);
     if (ptrs.size === 1) {
-      const kind = H?.kind(ctx(), el) || null;
+      const kind = kind0;
       const navOnly = ev.pointerType === 'mouse' && (ev.button === 1 || space);
       g = { el, id, mode: kind && !navOnly ? kind : 'pan', x0: ev.clientX, y0: ev.clientY, px: p.x, py: p.y, moved: false, pinch: null };
       if (g.mode === 'select') {
@@ -156,7 +169,7 @@ export function installStage(h) {
     if (g) {
       if (g.mode === 'paint' || g.mode === 'drag') { if (cancelled) H.cancel(ctx(), g.el); else H.end(ctx(), g.el, stPoint(g.el, ev)); lastGesture = Date.now(); } else if (g.mode === 'tap' && !g.moved && !cancelled) { H.tap(ctx(), g.el, stPoint(g.el, ev)); lastGesture = Date.now(); } else if (g.moved) lastGesture = Date.now();
     }
-    if (!ptrs.size) g = null;
+    if (!ptrs.size) { const el = g?.el || ev.target.closest?.('.ct-pz'); if (el) setLive(el, el.dataset.ct, false); g = null; }
     else if (g) { const [a] = Array.from(ptrs.values()); const p = stState(g.id); g = { ...g, mode: 'pan', x0: a.x, y0: a.y, px: p.x, py: p.y, pinch: null }; }
   };
   document.addEventListener('pointerup', (ev) => end(ev, false));
@@ -166,6 +179,9 @@ export function installStage(h) {
     if (!el) return;
     ev.preventDefault();
     const r = el.getBoundingClientRect();
+    setLive(el, el.dataset.ct, true);
+    clearTimeout(wheelT);
+    wheelT = setTimeout(() => setLive(el, el.dataset.ct, false), 250);
     stZoom(el.dataset.ct, ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top);
   }, { passive: false });
   window.addEventListener('resize', () => { for (const id of PZ.keys()) { const el = stEl(id); if (el) apply(el, id); } });

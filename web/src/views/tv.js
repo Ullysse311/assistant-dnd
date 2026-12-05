@@ -2,12 +2,15 @@
    seule, ouverte sans compte par l'adresse à jeton du MJ (#/tv/<jeton>, jeton « affichage » du chantier C, géré par H) :
    ordre d'initiative sans créature cachée, round, à qui le tour, document ou carte révélés, citation du soir. Lisible à
    3 m (tailles en vw), ambiance de nuit d'un geste, écran maintenu allumé. Données : GET /api/display/:jeton (le serveur
-   ne renvoie que ce qui est publié au groupe : jamais de PV chiffrés) ; temps réel : /api/display/:jeton/events. */
+   ne renvoie que ce qui est publié au groupe : jamais de PV chiffrés) ; temps réel : /api/display/:jeton/events.
+   2.2 : carte de combat choisie par le MJ (« Sur l'écran de table ») avec ses jetons visibles (jamais les cachés : le
+   serveur les retire), cadrée sur les jetons et la zone révélée, tour en cours et états en badge. */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
+import { tokensSvg, templatesSvg, tokensBox, hpRing } from './_carte-tokens.js';
 import { cellCorners, UNKNOWN } from '../../../shared/mapdata.js';
-import { conditionIcon } from '../core/icons.js';
+import { conditionIcon, P } from '../core/icons.js';
 import { ambient } from '../core/theme.js';
 import { store } from '../core/store.js';
 
@@ -83,6 +86,49 @@ function revealedHtml(ctx, r) {
     <h3 class="tv-revt">${esc(r.title)}</h3>${visual}${!visual && r.body ? `<div class="prose tv-body">${ctx.md(String(r.body).slice(0, 1200))}</div>` : ''}</section>`;
 }
 
+/**
+ * Carte de combat (plateau) : jetons visibles posés sur la carte, cadrée sur les jetons et la zone révélée (au moins
+ * 12 × 7 cases, pour rester lisible à 3 m), noms sous les jetons, tour en cours cerclé d'or, PV et états en badge.
+ */
+function boardHtml(ctx, bv, combat) {
+  if (!bv?.data) return '';
+  const { esc, th, icon } = ctx;
+  const m = modelOf({ id: bv.id, version: bv.board?.tvAt || '', data: bv.data, updatedAt: '' });
+  if (!m) return '';
+  const toks = bv.board?.tokens || [];
+  const byId = new Map((combat?.order || []).map((c) => [c.id, c]));
+  const r2 = (v) => Math.round(v * 100) / 100;
+  // cadre : jetons (deux cases de marge) et cases révélées ; au moins 12 × 7 cases, jamais plus que la carte
+  const rb = revealedBox(m);
+  const tb = tokensBox(m, toks);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  if (tb) { const pad = m.cell * 2; x0 = tb.x0 - pad; y0 = tb.y0 - pad; x1 = tb.x1 + pad; y1 = tb.y1 + pad; }
+  if (rb) { x0 = Math.min(x0, rb.x); y0 = Math.min(y0, rb.y); x1 = Math.max(x1, rb.x + rb.w); y1 = Math.max(y1, rb.y + rb.h); }
+  if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = m.width; y1 = m.height; }
+  const minW = Math.min(m.width, m.cell * 12), minH = Math.min(m.height, m.cell * 7);
+  if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
+  if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
+  const w = Math.min(m.width, x1 - x0), h = Math.min(m.height, y1 - y0);
+  x0 = Math.max(0, Math.min(m.width - w, x0)); y0 = Math.max(0, Math.min(m.height - h, y0));
+  let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, attrs: `role="img" aria-label="${esc(bv.title)}"` });
+  if (!svg) return '';
+  svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
+  if (bv.image) svg = svg.replace(/^(<svg[^>]*>)/, `$1<image href="${esc(bv.image)}" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" preserveAspectRatio="none"/>`);
+  const face = (t) => {
+    const c = t.combatantId ? byId.get(t.combatantId) : null;
+    const conds = c ? (c.conditions || []).length : 0;
+    // noms sous les personnages des joueurs et sous la créature dont c'est le tour (les autres : initiales et numéro,
+    // le nom complet est dans l'ordre d'initiative) : rien ne se chevauche, lisible à 3 m
+    return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 ? P[conditionIcon(c.conditions[0])] || '' : '', turn: !!c?.current, name: t.k === 'pc' || !!c?.current, nameSize: 26 };
+  };
+  const order = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
+  const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));
+  const layer = `${templatesSvg(m, bv.board?.templates || [], { board: bv.board })}${tokensSvg(m, sorted, face)}`;
+  svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);
+  return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>
+    <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}</div></section>`;
+}
+
 export default {
   id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title',
   render(ctx) {
@@ -104,11 +150,13 @@ export default {
     const quote = s.quote ? `<section class="tv-panel tv-quote" aria-labelledby="tv-q-h"><h2 id="tv-q-h" class="sr">${th('soir.tv.quote')}</h2><blockquote><p>${th('q2.tv.quote', { text: s.quote.text })}</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote></section>` : '';
     // pause du MJ : un grand « Pause » en tête, comme le bandeau des téléphones (QA MJ-18)
     const paused = s.session?.paused ? `<section class="tv-panel tv-pause" role="status" aria-live="polite"><p class="tv-big">${icon('clock')}${th('q2.tv.pause')}</p><p class="tv-muted">${th('q2.tv.pauseHint', { t: ctx.fmtDate(s.session.paused.at, 'time') })}</p></section>` : '';
-    const rev = revealedHtml(ctx, s.revealed);
+    // carte de combat mise à l'écran par le MJ : elle prend la place du document révélé (le plus utile en combat)
+    const board = boardHtml(ctx, s.board, c);
+    const rev = board || revealedHtml(ctx, s.revealed);
     const idle = !c && !rev ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
     const solo = c && !rev && !quote;
-    return `<div class="tv${c ? ' tv-fight' : ''}${paused ? ' tv-paused' : ''}" data-key="tv">${head}${paused}<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>
+    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${paused ? ' tv-paused' : ''}" data-key="tv">${head}${paused}<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
   onLeave() { disconnect(); holdWake(false); },

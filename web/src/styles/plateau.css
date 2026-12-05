@@ -1,0 +1,74 @@
+/* Plateau de jeu des cartes (2.2, chantier « combat ») : jetons, gabarits, règle de mesure, panneau, écran de table.
+   Les jetons suivent le zoom de la carte (ils ont la taille de leurs cases) ; leur zone de toucher garde au moins
+   44 px à l'écran, quel que soit le zoom. Couleurs des jetons écrites dans leur SVG (lisibles dans les 20 thèmes). */
+.ct-pz .ct-board-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1; }
+.ct-pz .ct-toks { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ct-tok { position: absolute; display: block; aspect-ratio: 1; height: auto; padding: 0; margin: 0; border: 0; border-radius: 50%; background: none; color: inherit;
+  transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; touch-action: none; min-width: 0; min-height: 0; -webkit-tap-highlight-color: transparent; }
+.ct-tok::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, calc(44px / var(--pz-s, 1))); height: max(100%, calc(44px / var(--pz-s, 1))); transform: translate(-50%, -50%); border-radius: 50%; }
+.ct-tok > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }
+.ct-tok:not(.dragging) { transition: left .2s ease, top .2s ease; }
+.ct-tok.grab { cursor: grab; }
+.ct-tok.dragging { cursor: grabbing; z-index: 4; }
+.ct-tok.dragging > svg { filter: drop-shadow(0 8px 10px rgb(0 0 0 / .45)); transform: scale(1.08); }
+.ct-tok.sel, .ct-tok.turn { z-index: 3; }
+.ct-tok:focus-visible { outline: calc(3px / var(--pz-s, 1)) solid var(--focus, var(--brand)); outline-offset: calc(3px / var(--pz-s, 1)); }
+:root[data-motion="none"] .ct-tok, :root[data-motion="reduced"] .ct-tok { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ct-tok { transition: none; } }
+.ct-tok-turn { animation: ct-turn 1.6s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes ct-turn { 50% { opacity: .45; } }
+:root[data-motion="none"] .ct-tok-turn, :root[data-motion="reduced"] .ct-tok-turn { animation: none; }
+
+/* outils du plateau (dans la barre au-dessus de la carte, à côté du zoom) et panneau (colonne ; sous la carte au
+   téléphone). Au téléphone, Déplacer / Règle / Gabarit / Cadrer en icônes (nom en infobulle et pour les lecteurs
+   d'écran) : la carte reste haute dans l'écran */
+.ct-btools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ct-btools .btn { min-height: 44px; min-width: 44px; }
+@media (max-width: 600px) {
+  .ct-btools .ct-ico > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ct-btools .ct-ico { padding-inline: 10px; }
+}
+.ct-board { display: flex; flex-direction: column; gap: 8px; }
+.ct-board > h2 { margin: 0; display: flex; align-items: center; gap: 6px; }
+.ct-tokcard .ct-tokpills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-tokcard .pill .ic { width: 1em; height: 1em; margin-right: 3px; vertical-align: -2px; }
+.ct-fightbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ct-fightbox.on { flex-direction: column; align-items: stretch; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--brand); background: var(--brand-soft, var(--surface2)); }
+.ct-fightline { margin: 0; display: flex; align-items: center; gap: 8px; }
+.ct-fightline .ic { flex: none; }
+.ct-fightbox .btn { min-height: 44px; }
+.ct-rulerout { margin: 0; padding: 8px 10px; border-radius: var(--radius); background: var(--brand-soft, var(--surface2)); font-size: 1.05rem; }
+.ct-tplbox { display: flex; flex-direction: column; gap: 8px; }
+.ct-tplbox .seg { flex-wrap: wrap; }
+.ct-tplsize input { max-width: 8rem; }
+.ct-tpllist li { display: flex; align-items: center; gap: 6px; }
+.ct-toklist ul { max-height: 16rem; overflow: auto; }
+.ct-toklist li.on { background: var(--brand-soft, var(--surface2)); border-radius: 6px; }
+.ct-toklist summary, .ct-bset summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; }
+.ct-bset { display: flex; flex-direction: column; gap: 8px; }
+.ct-bset[open] { padding-bottom: 4px; }
+.ct-bset > * + * { margin-top: 8px; }
+.ct-ftfield input { max-width: 7rem; }
+
+/* feuille « Ajouter un jeton » */
+.ct-addpcs, .ct-addthings { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ct-addpcs .btn, .ct-addthings .btn { min-height: 48px; }
+.ct-addpcs .btn small { font-weight: 400; opacity: .85; }
+.ct-addf { margin-bottom: 12px; }
+
+/* écran de table : la carte de combat prend la plus grande place, le tour et l'ordre à côté */
+.tv .tv-board .tv-map { display: flex; justify-content: center; }
+@media (min-width: 900px) {
+  .tv.tv-hasboard .tv-grid { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .tv.tv-hasboard.tv-fight .tv-grid { grid-template-rows: auto minmax(0, 1fr); }
+  .tv.tv-hasboard .tv-board { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: 0; }
+  .tv.tv-hasboard:not(.tv-fight) .tv-board { grid-column: 1 / -1; grid-row: 1; }
+  .tv.tv-hasboard .tv-turn { grid-column: 2; grid-row: 1; }
+  .tv.tv-hasboard .tv-order { grid-column: 2; grid-row: 2; }
+  .tv.tv-hasboard .tv-quote { display: none; }
+  .tv.tv-hasboard .tv-board .tv-revt { margin-bottom: .2em; }
+  .tv.tv-hasboard .tv-board .tv-map { flex: 1 1 auto; min-height: 0; }
+  .tv.tv-hasboard .tv-board .tv-map .ct-svg { width: 100%; height: 100%; max-height: none; }
+  .tv.tv-hasboard.tv-fight .tv-turn .tv-big { font-size: clamp(1.4rem, min(2.6vw, 5vh), 3.4rem); }
+  .tv.tv-hasboard .tv-turn .tv-muted { display: none; }
+}

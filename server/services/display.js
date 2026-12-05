@@ -9,6 +9,7 @@ import { str } from '../lib/validate.js';
 import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
 import { project as projectCombat } from './combat.js';
+import { boardFor } from './board.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -131,6 +132,19 @@ function revealedView(ctx, actor, token, session) {
   if (e.type === 'map') { const { assetId: _a, image: _i, ...rest } = d; out.data = rest; }
   return out;
 }
+/**
+ * Carte de combat choisie par le MJ pour l'écran (« Sur l'écran de table ») : publiée au groupe, avec son plateau projeté
+ * comme pour le groupe (jetons cachés, de combattants cachés ou sous le brouillard retirés) ; null sinon.
+ */
+function boardView(ctx, actor, token) {
+  const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type = 'map' AND json_extract(e.data, '$.board.tv') = 1
+    ORDER BY json_extract(e.data, '$.board.tvAt') DESC LIMIT 1`).get({ cid: actor.campaignId });
+  if (!r) return null;
+  const e = entries.get(ctx, actor, r.id, { withContext: false });
+  const { assetId: _a, image: _i, ...rest } = e.data || {};
+  const assetId = (e.data || {}).assetId || (e.data || {}).image || null;
+  return { id: e.id, type: 'map', title: e.title, data: rest, board: boardFor(ctx, actor, r), image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null };
+}
 function visibleAsset(ctx, cid, id) {
   return !!ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(String(id), cid);
 }
@@ -157,6 +171,7 @@ export function state(ctx, token) {
     session,
     combat: combatView(ctx, actor),
     revealed: revealedView(ctx, actor, token, session),
+    board: boardView(ctx, actor, token),
     quote: quoteView(ctx, actor, session),
     at: now(),
   };
@@ -168,8 +183,9 @@ export function asset(ctx, token, assetId) {
   const actor = actorOf(row);
   const session = liveSession(ctx, actor.campaignId);
   const rev = revealedView(ctx, actor, token, session);
+  const brd = boardView(ctx, actor, token);
   const want = String(assetId || '');
-  const allowed = rev?.image && rev.image.endsWith(`/assets/${encodeURIComponent(want)}`);
+  const allowed = [rev?.image, brd?.image].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
   const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
   if (!a) throw notFound('Fichier introuvable.');
   return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };

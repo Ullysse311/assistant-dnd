@@ -1,5 +1,6 @@
 // Entrées : notes, base commune, quêtes, PNJ, lieux, butin…
 import * as entries from '../services/entries.js';
+import * as board from '../services/board.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -22,4 +23,7 @@ export default function (router, ctx) {
   router.delete('/campaigns/:cid/comments/:commentId', user, actor, (req, res) => res.json(entries.deleteComment(ctx, req.actor, req.params.commentId)));
   router.post(`${base}/:id/resolve`, user, actor, (req, res) => res.json(entries.gmResolve(ctx, req.actor, req.params.id, req.body || {})));
   router.post(`${base}/:id/vote`, user, actor, (req, res) => res.json(entries.vote(ctx, req.actor, req.params.id, req.body?.value)));
+  // plateau de jeu d'une carte (2.2) : jetons, gabarits, réglages ; projeté pour chacun par le serveur
+  router.get(`${base}/:id/board`, user, actor, (req, res) => res.json(board.get(ctx, req.actor, req.params.id)));
+  router.post(`${base}/:id/board`, user, actor, (req, res) => res.json(board.op(ctx, req.actor, req.params.id, req.body || {})));
 }

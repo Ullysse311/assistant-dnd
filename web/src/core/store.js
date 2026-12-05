@@ -98,6 +98,12 @@ export function track(fn) {
   try { return { result: fn(), deps: tracking }; } finally { tracking = prev; }
 }
 
+/** Plateaux de jeu des cartes (…/entries/<id>/board) : projetés selon le combat en cours. */
+function invalidateBoards(base) {
+  const p = `${base}/entries/`;
+  for (const [k, e] of cache) if (k.startsWith(p) && k.endsWith('/board')) { cache.set(k, { ...e, stale: true, inval: ++seq }); emit(k); }
+}
+
 /** Correspondance événement temps réel → clés à recharger. */
 export function onEvent(evt) {
   const base = `/api/campaigns/${evt.cid}`;
@@ -105,7 +111,9 @@ export function onEvent(evt) {
     case 'entry': invalidateEntries(base, evt.type); invalidate(`${base}/search`); invalidate(`${base}/activity`); break;
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés
     case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); break;
-    case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); break;
+    // un combattant qui apparaît (ou se cache) change aussi les jetons que voit chacun (plateau de jeu, 2.2)
+    case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidateBoards(base); break;
+    case 'board': invalidate(`${base}/entries/${evt.id}/board`, { exact: true }); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
     case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); break;
     case 'dice': invalidate(`${base}/dice`); break;
