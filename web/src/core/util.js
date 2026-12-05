@@ -3,6 +3,9 @@
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
 /** Échappe une valeur pour l'insérer dans du HTML (texte ou valeur d'attribut entre guillemets). */
 export const esc = (s) => String(s ?? '').replace(/[&<>"'`]/g, (c) => ESC[c]);
+const UNESC = Object.fromEntries(Object.entries(ESC).map(([k, v]) => [v, k]));
+/** Inverse de esc() (texte déjà échappé → texte brut). */
+export const unesc = (s) => String(s ?? '').replace(/&(?:amp|lt|gt|quot|#39|#96);/g, (c) => UNESC[c]);
 
 /** Normalise pour la recherche : minuscules, sans accents ni ponctuation. */
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -78,7 +81,9 @@ export const ls = {
  * Mini-Markdown sûr : on échappe d'abord, puis titres (### ou ####), gras, italique, code, listes
  * (puces et numérotées), liens http(s) ou internes (#/…), liens d'entrée [[entry:ID|libellé]] et paragraphes.
  * Aucun HTML brut n'est accepté. o : { entryHref(id) → URL, linkLabel (libellé d'un [[entry:ID]] sans libellé),
- * titleOf(id) → titre réel de la fiche (texte brut, échappé ici) pour un [[entry:ID]] sans libellé, sinon linkLabel }
+ * titleOf(id) → titre réel de la fiche (texte brut, échappé ici) pour un [[entry:ID]] sans libellé, sinon linkLabel,
+ * srdHref(genre, id) → URL d'une règle « [[srd:genre:id|libellé]] », refOf(nom) → { href, kind, id } | null : règle
+ * du même nom pour un « [[Nom]] » resté sans fiche (lien avec data-srd « genre:id », aperçu au survol) }
  */
 export function md(text, o = {}) {
   // lignes bornées : un texte piégé ne doit pas figer l'onglet de tous les membres
@@ -95,8 +100,18 @@ export function md(text, o = {}) {
       if (!text) { let real = ''; try { real = o.titleOf ? String(o.titleOf(id) || '') : ''; } catch (e) { real = ''; } text = real ? esc(real.slice(0, 200)) : ''; }
       return o.entryHref ? `<a class="elink" href="${esc(o.entryHref(id))}">${text || esc(o.linkLabel || '↗')}</a>` : text;
     })
-    // [[Nom]] sans fiche correspondante (le serveur n'a pas pu le lier) : le nom seul, souligné en pointillés
-    .replace(/\[\[([^[\]\n|:]{1,120})\]\]/g, '<span class="elink missing">$1</span>')
+    // [[srd:genre:id|libellé]] : une règle précise (version de la campagne ou contenu maison)
+    .replace(/\[\[srd:([a-z]{2,20}):([A-Za-z0-9_.-]{1,80})(?:\|([^\]\n]{1,200}))?\]\]/g, (m, kind, id, label) => {
+      let url = null; try { url = o.srdHref ? o.srdHref(kind, id) : null; } catch (e) { url = null; }
+      const text = label || id;
+      return url ? `<a class="elink srd" href="${esc(url)}" data-srd="${kind}:${id}">${text}</a>` : `<span class="elink srd">${text}</span>`;
+    })
+    // [[Nom]] sans fiche correspondante (le serveur n'a pas pu le lier) : la règle du même nom s'il y en a une,
+    // sinon le nom seul, souligné en pointillés
+    .replace(/\[\[([^[\]\n|:]{1,120})\]\]/g, (m, label) => {
+      let r = null; try { r = o.refOf ? o.refOf(unesc(label)) : null; } catch (e) { r = null; }
+      return r?.href ? `<a class="elink srd" href="${esc(r.href)}" data-srd="${esc(`${r.kind}:${r.id}`)}">${label}</a>` : `<span class="elink missing">${label}</span>`;
+    })
     .replace(/\[([^\]\n]{1,300})\]\(((?:https?:\/\/|#\/)[^\s)]{1,2000})\)/g, (m, label, url) => `<a href="${url}"${url[0] === '#' ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`);
   const flush = () => { if (list) { out.push(`<${kind}>${list.join('')}</${kind}>`); list = null; } };
   for (const raw of lines) {

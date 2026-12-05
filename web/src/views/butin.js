@@ -11,6 +11,7 @@ import * as W from './_wiki.js';
 import { toCp, magicItems } from './_wikilib.js';
 import { lootLeft, lootTakers } from './_g1-logic.js';
 import { hasOwnCharacter } from './_objet.js';
+import { srdRef } from './_peek.js';
 
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
@@ -91,6 +92,7 @@ function lootData(s) {
     if (it.magic) { o.magic = true; if (it.attuned) o.attuned = it.attuned; }
     if (it.keep) o.keep = true;
     if (it.entryId) o.entryId = it.entryId; // objet maison de la campagne (fiche « objet » du wiki, chantier H)
+    if (it.srd?.kind && it.srd?.id && it.name === it.srdName) o.srd = { kind: it.srd.kind, id: it.srd.id }; // règle liée (trésor selon le FP), gardée tant que le nom ne change pas
     // QA joueur J-36 : les prises des joueurs (« Prendre ») restent notées quand le MJ modifie le butin
     if (Array.isArray(it.taken) && it.taken.length) o.taken = it.taken;
     if (it.prevCarrier !== undefined) o.prevCarrier = it.prevCarrier;
@@ -119,7 +121,7 @@ function lootSheet(ctx, loot) {
     title: loot?.title || (live ? t('wiki.loot.defaultTitle', { session: live.title }) : ''),
     sessionId: loot ? (loot.sessionId || d.sessionId || '') : (live?.id || ''),
     coins: { ...Object.fromEntries(COINS.map((c) => [c, 0])), ...(d.coins || {}) },
-    items: (d.items || []).map((x) => ({ ...x, id: x.id || uid('i') })),
+    items: (d.items || []).map((x) => ({ ...x, id: x.id || uid('i'), ...(x.srd ? { srdName: x.name } : {}) })),
     participants: new Set(loot ? (d.participants || []) : (live?.data?.present || []).filter((id) => W.players(ctx).some((m) => m.id === id)).concat(ctx.me?.id ? [ctx.me.id] : [])),
     tithePct: Math.round(W.titheRate(ctx, loot ? d : null) * 1000) / 10,
     visibility: 'group',
@@ -187,7 +189,7 @@ function lootCard(ctx, l, hl) {
     const btn = canTake ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
     return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}</span>${btn}`;
   };
-  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
+  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${it.srd?.kind ? srdRef(ctx, it.srd.kind, it.srd.id, esc(it.name)) : esc(it.name)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
       <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);
   const shares = (d.participants || []).map((u) => `<span class="pill${u === me ? ' brand' : ''}">${esc(W.memberName(ctx, u))} · ${esc(W.coins(ctx, sp.shareCp))}</span>`).join('');
@@ -288,7 +290,7 @@ function magicTab(ctx) {
   const list = magicItems(q.data?.items || []);
   if (!list.length) return W.emptyHtml(ctx, t('wiki.magic.empty'));
   return `<section class="card" aria-labelledby="wk-mg-h" data-key="magic"><div class="card-h"><h2 id="wk-mg-h">${icon('spark')}${th('wiki.magic.title')}</h2></div>
-    <ul class="list wk-magic">${list.map((m, i) => `<li data-key="m-${i}"><span class="grow"><b>${m.qty > 1 ? `${esc(m.qty)} × ` : ''}${esc(m.name)}</b><br><span class="small">${m.carrier ? th('wiki.loot.carriedBy', { name: W.whoName(ctx, m.carrier) }) : th('wiki.magic.noCarrier')}${m.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, m.attuned) })}` : ''}</span></span>
+    <ul class="list wk-magic">${list.map((m, i) => `<li data-key="m-${i}"><span class="grow"><b>${m.qty > 1 ? `${esc(m.qty)} × ` : ''}${m.srd ? srdRef(ctx, m.srd.kind, m.srd.id, esc(m.name)) : esc(m.name)}</b><br><span class="small">${m.carrier ? th('wiki.loot.carriedBy', { name: W.whoName(ctx, m.carrier) }) : th('wiki.magic.noCarrier')}${m.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, m.attuned) })}` : ''}</span></span>
       <a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'butin', { loot: m.lootId }))}">${esc(m.lootTitle)}</a></li>`).join('')}</ul></section>`;
 }
 

@@ -172,7 +172,7 @@ const K = {
   'wiki.edit.insertLink': ['Lier une fiche', 'Link a page'],
   'wiki.edit.preview': ['Aperçu', 'Preview'],
   'wiki.edit.emptyPreview': ['Rien à prévisualiser.', 'Nothing to preview.'],
-  'wiki.edit.mdHint': ['Markdown simple : **gras**, _italique_, listes « - ». Lien vers une fiche : @Nom ou [[Nom]] (ou le bouton « Lier une fiche »). Ctrl+Entrée enregistre, Échap annule.', 'Simple Markdown: **bold**, _italics_, “- ” lists. Link to a page: @Name or [[Name]] (or the “Link a page” button). Ctrl+Enter saves, Esc cancels.'],
+  'wiki.edit.mdHint': ['Markdown simple : **gras**, _italique_, listes « - ». Lien vers une fiche : @Nom ou [[Nom]] (ou le bouton « Lier une fiche ») ; [[Boule de feu]] mène aussi à une règle. Ctrl+Entrée enregistre, Échap annule.', 'Simple Markdown: **bold**, _italics_, “- ” lists. Link to a page: @Name or [[Name]] (or the “Link a page” button); [[Fireball]] also links to a rule. Ctrl+Enter saves, Esc cancels.'],
   'wiki.edit.discardQ': ['Abandonner tes modifications ?', 'Discard your changes?'],
   'wiki.edit.discard': ['Abandonner', 'Discard'],
   'wiki.edit.offline': ['Pas de réseau : ton texte est toujours là, réessaie dans un instant.', 'No network: your text is still here, try again in a moment.'],

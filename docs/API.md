@@ -94,6 +94,8 @@ Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdo
 
 Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des liens et rétroliens) ; `@identifiant` notifie la personne si elle peut lire l'entrée. Le serveur transforme aussi `@Nom` (jusqu'à 6 mots) et `[[Nom]]` en `[[entry:ID|Nom]]`, à la création et à la modification, quand **une seule** fiche lisible par l'auteur porte ce titre (types `npc, place, faction, item, quest, creature, clue` ; accents et casse ignorés) ; un texte publié au groupe ne pointe que vers des fiches publiées. Sinon le texte reste tel quel ; le code, les adresses e-mail et les liens existants ne sont pas touchés.
 
+Liens vers les règles (client, au rendu) : un `[[Nom]]` resté sans fiche devient un lien vers la règle du même nom dans la référence de la campagne (version de règles + contenu maison ; nom anglais ou français, accents et casse ignorés ; à nom égal : état, sort, monstre, objet magique, équipement, puis le reste). `[[srd:<genre>:<id>|libellé]]` désigne une règle précise (genres de `GET /api/srd`). Rien n'est stocké : le texte garde `[[Nom]]`.
+
 ### Conventions de `data` par type (le serveur stocke librement ; respecter ces clés)
 
 - Commun : `tags: string[]`, `portrait: assetId`, `summary: string`. Crédit du portrait (2.0) : `portraitAlt` (texte alternatif), `portraitCredit`, `portraitSource` (adresse https seulement), `portraitLicense` (`pd | cc0 | cc-by | cc-by-sa | own | permission | other`) ; une source exige un crédit. Jamais de lien « officiel » vers un site tiers.

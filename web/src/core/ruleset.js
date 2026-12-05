@@ -33,3 +33,11 @@ export function srdApi(p, rs = current) {
   const url = `/api/srd${p}`;
   return rs === 'srd52' ? url : `${url}${url.includes('?') ? '&' : '?'}ruleset=${encodeURIComponent(rs)}`;
 }
+
+let resolver = null;
+/**
+ * Résolution d'un « [[Nom]] » resté sans fiche vers la règle du même nom : fournie par views/_peek.js (index de la
+ * version de la campagne et contenu maison). resolver(ctx, nom) → { kind, id } | null.
+ */
+export function setRefResolver(fn) { resolver = typeof fn === 'function' ? fn : null; }
+export const refResolver = () => resolver;

@@ -8,6 +8,7 @@ import { homebrewOnly } from '../core/ruleset.js';
 import { refreshEntries } from './_mj.js';
 import { viewHref } from './_wiki.js';
 import { esc } from '../core/util.js';
+import { srdRef } from './_peek.js';
 
 const last = new Map(); // cid → { band, kind, result, lootId }
 const pools = new Map(); // cid → objets candidats lus au dernier rendu
@@ -31,7 +32,7 @@ function resultHtml(ctx, s) {
   const r = s.result;
   const coins = COINS.filter((c) => r.coins[c]);
   const vals = (list, key) => (list.length ? `<h4 class="ou-h4">${th(key)}</h4><ul class="list tight">${group(list).map((g) => `<li><span class="grow">${g.qty > 1 ? `${ctx.fmtNum(g.qty)} × ` : ''}${esc(g.name)}</span><span class="muted">${th('tr.each', { v: ctx.fmtNum(g.value) })}</span></li>`).join('')}</ul>` : '');
-  const magic = r.magic.length ? `<h4 class="ou-h4">${th('tr.magic')}</h4><ul class="list tight">${r.magic.map((x) => `<li data-key="tm-${esc(x.id)}"><a class="grow" href="${esc(ctx.href({ cid: ctx.cid, view: 'regles', id: 'objet', rest: [x.id] }))}">${ctx.srdTerm({ n: x.n, fr: x.fr }, { bold: false })}</a>${x.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}<span class="muted small">${esc(ctx.lang === 'en' ? x.rar : x.rarfr || x.rar)}</span></li>`).join('')}</ul>`
+  const magic = r.magic.length ? `<h4 class="ou-h4">${th('tr.magic')}</h4><ul class="list tight">${r.magic.map((x) => `<li data-key="tm-${esc(x.id)}"><span class="grow">${srdRef(ctx, 'objet', x.id, ctx.srdTerm({ n: x.n, fr: x.fr }, { bold: false }))}</span>${x.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}<span class="muted small">${esc(ctx.lang === 'en' ? x.rar : x.rarfr || x.rar)}</span></li>`).join('')}</ul>`
     : (r.kind === 'hoard' ? `<p class="small muted">${th('tr.noMagic')}</p>` : '');
   return `<div class="card inner tr-result" data-key="tr-result" aria-live="polite">
     <div class="row between wrap"><b>${th('tr.b.' + r.band)} · ${th('tr.kind.' + r.kind)}</b><span class="pill line" data-key="tr-total">${th('tr.total', { v: ctx.fmtNum(r.total) })}</span></div>

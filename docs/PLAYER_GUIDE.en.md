@@ -116,6 +116,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 ## 6. The company and the Marches
 
 - **Campaign wiki**: NPCs, places, factions, items, creatures met, clues. Every page has its history, backlinks and comments. Monster stats follow the GM's setting (often "once revealed").
+- **Links to the rules**: in a page, a note or the log, write `[[Fireball]]`, `[[Prone]]` or `[[Bag of Holding]]`: the name becomes a link to the rule, in the campaign rules version. On a computer, hover it for a preview (Esc closes it) and click for the full entry in **Rules**; on a phone, tap it to open the entry without leaving the page. A campaign page with the same name comes before the rule.
 - **Collections** (Character): your logs, private by default: left shoes, **Bakery notebook** (half-star ratings, grouped **By bakery**), gifts, trophies, scars… A log can be linked to a stock (**Linked supply**, offered when you create the Bakery notebook): a visit offers to add the bread you got, except for a **Meal on site**.
 - **Loot** (Company): **Take** puts an item in your bag; each line shows who took what ("Taken by …") and, once everything is gone, "Taken".
 - **Marches → Map**: the GM's maps; under fog of war you only see the cells the GM has revealed.

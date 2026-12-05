@@ -11,6 +11,7 @@ import * as W from './_wiki.js';
 import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
 import { srdApi, currentRuleset, homebrewOnly } from '../core/ruleset.js';
+import { installPeek } from './_peek.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -116,11 +117,11 @@ function genericBody(ctx, kind, x) {
  * Monstre : statistiques selon le réglage du MJ (jamais / après révélation / toujours), même règle que la recherche et
  * le bestiaire (useSrdStats). Le MJ voit tout et règle le mode ; chacun peut ajouter la créature à la base commune.
  */
-function monsterGate(ctx, id, x) {
+function monsterGate(ctx, id, x, { tools = true } = {}) {
   const { th, icon } = ctx;
   const rule = W.useSrdStats(ctx);
-  const add = W.canCreate(ctx) ? `<p><button type="button" class="btn sm" data-a="reg-bestiary" data-id="${ctx.esc(id)}" data-en="${ctx.esc(x.n || '')}" data-fr="${ctx.esc(x.fr || '')}">${icon('plus')}<span>${th('reg.srd.toBestiary')}</span></button></p>` : '';
-  if (rule.canSee(id)) return `${W.isGm(ctx) ? srdModeHtml(ctx, rule.mode) : ''}${monsterBody(ctx, x)}${add}`;
+  const add = tools && W.canCreate(ctx) ? `<p><button type="button" class="btn sm" data-a="reg-bestiary" data-id="${ctx.esc(id)}" data-en="${ctx.esc(x.n || '')}" data-fr="${ctx.esc(x.fr || '')}">${icon('plus')}<span>${th('reg.srd.toBestiary')}</span></button></p>` : '';
+  if (rule.canSee(id)) return `${tools && W.isGm(ctx) ? srdModeHtml(ctx, rule.mode) : ''}${monsterBody(ctx, x)}${add}`;
   return `<p class="ou-sub" lang="en">${ctx.esc(x.sz || '')} ${ctx.esc(x.ty || '')}</p><p class="muted wk-nostats">${icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>${add}`;
 }
 /** Réglage du MJ : statistiques des monstres pour les joueurs. */
@@ -128,6 +129,17 @@ export function srdModeHtml(ctx, mode, where = 'd') {
   const { th, esc } = ctx;
   return `<fieldset class="card inner reg-srdmode" data-key="srdmode-${where}"><legend>${th('reg.srd.modeTitle')}</legend><div class="seg sm">${W.SRD_MODES.map((m) => `<label><input type="radio" name="srdStats-${where}" value="${m}" data-a="reg-srdmode"${m === mode ? ' checked' : ''}><span>${th('reg.srd.mode.' + m)}</span></label>`).join('')}</div><p class="hint small">${esc(ctx.t('reg.srd.modeHint.' + mode))}</p></fieldset>`;
 }
+
+/** Corps d'une fiche hors des Règles (info-bulles, _peek.js) : même mise en forme, sans les boutons propres à l'écran. */
+export function peekBody(ctx, kind, id, x) {
+  if (kind === 'sort') return spellBody(ctx, x);
+  if (kind === 'monstre') return monsterGate(ctx, id, x, { tools: false });
+  if (kind === 'objet') return itemBody(ctx, x);
+  if (kind === 'equipement') return equipBody(ctx, x);
+  if (kind === 'classe') return classBody(ctx, x);
+  return genericBody(ctx, kind, x);
+}
+installPeek({ body: peekBody });
 
 function detail(ctx, kind, id) {
   const { th, esc, icon } = ctx;

@@ -14,7 +14,7 @@ import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
 import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
-import { setCampaignRuleset } from './ruleset.js';
+import { setCampaignRuleset, refResolver } from './ruleset.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -80,7 +80,7 @@ function makeCtx(r) {
   const character = cid ? activeCharacter(cid, cp?.prefs) : null;
   const view = resolveView(r);
   const ui = uiFor(`${cid || '-'}:${view?.id || '-'}`);
-  return {
+  const ctx = {
     route: r, cid, me, view,
     campaign: camp?.data || null,
     role: camp?.data?.role || null,
@@ -101,12 +101,21 @@ function makeCtx(r) {
     /** Distances (J-08) selon la préférence du compte : ctx.dist(30) → « 30 ft » ou « 9 m » ; ctx.distText('80/320'). */
     dist, distText,
     /** Markdown sûr ; les liens [[entry:ID]] mènent à la fiche dans la campagne courante. */
-    md: (text, o = {}) => md(text, { entryHref: cid ? (id) => href({ cid, view: 'wiki', id }) : null, linkLabel: t('ui.entryLink'), ...o }),
+    md: (text, o = {}) => md(text, { entryHref: cid ? (id) => href({ cid, view: 'wiki', id }) : null, linkLabel: t('ui.entryLink'), ...(cid ? mdRules(ctx) : {}), ...o }),
     api, store, use: store.use, go, href,
     toast, sheet, form, confirm, announce, pushUndo, play,
     render: app.render,
     /** Chemin d'API de la campagne courante : ctx.path('/entries?type=quest'). */
     path: (p = '') => `/api/campaigns/${cid}${p}`,
+  };
+  return ctx;
+}
+/** Liens vers les règles dans le Markdown : « [[srd:genre:id|libellé]] » et « [[Nom]] » d'une règle (views/_peek.js). */
+function mdRules(ctx) {
+  const resolve = refResolver();
+  return {
+    srdHref: (kind, id) => href({ cid: ctx.cid, view: 'regles', id: kind, rest: [id] }),
+    refOf: resolve ? (label) => { const r = resolve(ctx, label); return r ? { ...r, href: href({ cid: ctx.cid, view: 'regles', id: r.kind, rest: [r.id] }) } : null; } : null,
   };
 }
 

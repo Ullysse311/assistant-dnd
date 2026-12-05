@@ -116,6 +116,7 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 ## 6. La compagnie et les Marches
 
 - **Base commune** : PNJ, lieux, factions, objets, créatures rencontrées, indices. Chaque fiche a son historique, ses liens retour et ses commentaires. Les statistiques des monstres suivent le réglage du MJ (souvent « après révélation »).
+- **Liens vers les règles** : dans une fiche, une note ou le fil, écris `[[Boule de feu]]`, `[[À terre]]` ou `[[Sac sans fond]]` (en français ou en anglais) : le nom devient un lien vers la règle, dans la version de règles de la campagne. Au PC, survole-le pour un aperçu (Échap le ferme) et clique pour la fiche complète des **Règles** ; au téléphone, touche-le pour ouvrir la fiche sans quitter la page. Une fiche de la campagne qui porte le même nom passe avant la règle.
 - **Collections** (Personnage) : tes registres, privés par défaut : chaussures gauches, **carnet des boulangeries** (notes en demi-étoiles, regroupement « Par adresse »), dons, trophées, cicatrices… Un registre peut être relié à une réserve (**Réserve liée**, proposée à la création du carnet des boulangeries) : une visite propose d'ajouter les pains obtenus, sauf pour un **Repas sur place**.
 - **Butin** (Compagnie) : **Prendre** met un objet dans ton sac ; chaque ligne montre qui a pris quoi (« Pris par … ») et, quand tout est parti, « Pris ».
 - **Marches → Carte** : les cartes du MJ ; sous le brouillard, tu ne vois que les cases qu'il a révélées.

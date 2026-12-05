@@ -282,7 +282,7 @@ export function magicItems(loots) {
   const out = [];
   for (const l of loots || []) {
     for (const it of l?.data?.items || []) {
-      if (it && it.magic) out.push({ name: it.name || '', carrier: it.carrier || null, attuned: it.attuned || null, qty: Number(it.qty ?? 1) || 1, lootId: l.id, lootTitle: l.title });
+      if (it && it.magic) out.push({ name: it.name || '', carrier: it.carrier || null, attuned: it.attuned || null, qty: Number(it.qty ?? 1) || 1, lootId: l.id, lootTitle: l.title, ...(it.srd?.kind && it.srd?.id ? { srd: { kind: it.srd.kind, id: it.srd.id } } : {}) });
     }
   }
   return out;
