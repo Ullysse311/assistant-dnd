@@ -235,6 +235,7 @@ sudo /opt/grimoire/deploy/admin.sh doctor
 ---
 
 ## 4. Premier démarrage : ton compte administrateur
+<!-- aide: premier-demarrage -->
 
 Au tout premier démarrage, quand aucun compte n'existe, le serveur écrit dans son journal un **lien d'invitation administrateur valable 7 jours**. `install.sh` l'affiche à la fin :
 
@@ -259,6 +260,7 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien"
 ---
 
 ## 5. Campagne, MJ et joueurs
+<!-- aide: deploiement-campagne -->
 
 1. **Crée la campagne** dans l'application avec ton compte administrateur : **Réglages → Administration → « Nouvelle campagne »** (l'écran des campagnes, vide au début, y mène par le bouton « Créer une campagne »). Seul un administrateur peut créer une campagne ; son créateur en devient automatiquement **MJ**.
 2. **Invite les membres**, chacun avec un lien à usage unique (valable 14 jours par défaut) et un rôle :
@@ -344,6 +346,7 @@ sudo docker compose up -d
 ---
 
 ## 9. Sauvegardes et restauration
+<!-- aide: restauration -->
 
 ### 9.1 Ce qui est sauvegardé, et quand
 
@@ -496,6 +499,7 @@ Une sauvegarde jamais testée n'est qu'un espoir. Deux niveaux :
 ---
 
 ## 10. Mises à jour
+<!-- aide: mises-a-jour -->
 
 ### 10.1 Mettre à jour de 1.3.x vers 2.0 (pas à pas)
 
@@ -801,6 +805,7 @@ Bonnes pratiques :
 ---
 
 ## 13. Dépannage
+<!-- aide: depannage -->
 
 **Premier réflexe** : `cd /opt/grimoire/deploy && sudo docker compose ps && sudo docker compose logs --tail 50 app caddy`.
 

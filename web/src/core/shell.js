@@ -20,10 +20,11 @@ let lastCtx = null;
  * - bell(ctx) → HTML de la cloche ;
  * - banner(ctx) → HTML d'un bandeau fixe sous l'en-tête (« C'est à toi », « Tu es le prochain »), '' sinon ;
  * - liveCombat(ctx) → vrai pendant un combat actif : l'espace « Ce soir » devient « Combat » (pastille) ;
- * - hudCharacter(ctx) → personnage montré par le bandeau (la fiche affichée), sinon le personnage actif.
+ * - hudCharacter(ctx) → personnage montré par le bandeau (la fiche affichée), sinon le personnage actif ;
+ * - afterRender(ctx, { bare }) → appelé après chaque rendu d'écran (bulle des tutoriels, views/_aide.js).
  * Les données lues par ces fonctions sont suivies : la coquille se redessine quand elles changent.
  */
-export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null };
+export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null, afterRender: null };
 let shellDeps = new Set();
 store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
@@ -130,10 +131,13 @@ export function render(ctx) {
   const main = ctx.campaign?.name || t('app.name');
   const undoLabel = canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('undo.none');
   const search = ctx.cid && appViews().some((v) => v.id === 'recherche');
+  // « ? » à côté du nom de l'écran : aide de l'écran affiché (action globale help-here, views/_aide.js ; touche ?)
+  const helpBtn = ctx.cid && ctx.me && ctx.view && ctx.view.id !== 'aide' && appViews().some((v) => v.id === 'aide')
+    ? `<button type="button" class="top-help" data-key="help" data-a="help-here" aria-label="${esc(t('aide.here.btn', { view: viewTitle }))} (?)" title="${esc(t('aide.here.btn', { view: viewTitle }))} (?)">${icon('question')}</button>` : '';
   morph(topEl, `
     <div class="top-row" data-key="top-row">
       ${syncHtml()}
-      <div class="top-t"><b>${esc(main)}</b><small>${esc(viewTitle)}</small></div>
+      <div class="top-t"><b>${esc(main)}</b><span class="top-sub"><small>${esc(viewTitle)}</small>${helpBtn}</span></div>
       <div class="top-r">
         ${ctx.bellHtml || ''}
         ${search ? `<a class="iconbtn" data-key="find" href="${esc(href({ cid: ctx.cid, view: 'recherche' }))}" aria-label="${th('fd.top.search')} (/)" title="${th('fd.top.search')} (/)">${icon('search')}</a>` : ''}

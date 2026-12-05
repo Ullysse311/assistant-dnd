@@ -22,6 +22,7 @@ import { groupByPlayer, isLightSheet, progressionOf } from './_marches-logic.js'
 import { srdApi } from '../core/ruleset.js';
 import { outilsBody, outilsActions, outilsForms } from './_mj-outils.js';
 import { tempsCard, tempsActions } from './_temps.js';
+import { firstStepsMini } from './_aide.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -190,7 +191,7 @@ export default {
   render(ctx) {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);
-    return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', '', '')}
+    return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', '', '')}${firstStepsMini(ctx)}
       <div class="mj-screen" data-key="screen">${initiativePanel(ctx)}${partyPanel(ctx)}${toolsPanel(ctx)}${timePanel(ctx)}${inboxPanel(ctx)}${revealsPanel(ctx)}${encountersPanel(ctx)}${prepPanel(ctx)}${tvPanel(ctx)}${compendiumPanel(ctx)}</div>`;
   },
   actions: {

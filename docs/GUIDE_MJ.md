@@ -1,12 +1,13 @@
 # Guide du MJ — Grimoire de la Guilde 2.0
 
-Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du serveur. Dans l'appli : **Plus → Aide → Guide du MJ** (le bouton n'apparaît qu'au MJ). Les joueurs ont leur guide (`GUIDE_JOUEUR.md`) ; le connecteur Claude a le sien (`CONNECTEUR_CLAUDE.md`).
+Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du serveur. Dans l'appli : **Plus → Aide** (ce guide n'y apparaît qu'au MJ et à l'administrateur ; voir § 10). Les joueurs ont leur guide (`GUIDE_JOUEUR.md`) ; le connecteur Claude a le sien (`CONNECTEUR_CLAUDE.md`).
 
 > *English version: `GM_GUIDE.en.md`.*
 
 **Les règles du jeu ne changent pas de main.** L'appli n'automatise que ce que le SRD 5.2.1 décrit sans condition ; tout ce qui dépend de toi (XP, bonus, objets maison, révélations) est **saisi par toi** ou **proposé** aux joueurs, jamais appliqué en silence. Tu n'écris dans la fiche d'un joueur que de deux façons : le **bonus du MJ** et l'**XP**, toujours signés et notifiés.
 
 ## 1. Ton espace MJ
+<!-- aide: ecran-mj preparation generateurs settings/campagne -->
 
 Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Préparation**, **Rencontres**, **Générateurs**. Au téléphone, il prend la place de **Plus** dans la barre du bas (Plus passe dans le menu **☰**).
 
@@ -31,6 +32,7 @@ Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Préparation
 Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par défaut : tu la publies au groupe quand la table la découvre.
 
 ## 2. La soirée et les gestes vers les téléphones
+<!-- aide: session voyage -->
 
 1. **Ce soir → Séance → Lancer la session** : toute la table est prévenue. Les joueurs touchent **Je suis là** et passent en mode Soirée sur leur téléphone.
 2. Ton tableau de bord commence par une carte **Gestes du MJ** (**Pause** et **Lancez l'initiative** sont aussi sur **Séance**, et **Lancez l'initiative** sur **Combat**) :
@@ -42,6 +44,7 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 5. **Terminer la session** : résumé (par Claude ou à partir d'un modèle), relu avant publication ; l'envoi Slack montre toujours le texte exact et demande confirmation.
 
 ## 3. Le combat
+<!-- aide: combat rencontres -->
 
 **Préparer** : **MJ → Rencontres → Nouvelle rencontre** (une rencontre préparée est privée : toi seul la vois). Cherche les monstres du SRD (FP, XP, PV, CA) ou crée une créature maison ; le budget du groupe du soir s'affiche (faible, modérée, élevée, selon le SRD). Coche « Toutes les créatures cachées aux joueurs au départ », ou **Cachée** sur une seule ligne. **Lancer** : les créatures entrent dans le combat partagé, initiative tirée automatiquement.
 
@@ -65,6 +68,7 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 Le bilan se rouvre plus tard : **Bilan du dernier combat** sur l'écran du MJ, ou la carte **Combats terminés** (les 5 derniers, bouton **Bilan**) dans **Ce soir → Combat** quand aucun combat n'est en cours.
 
 ## 4. XP, jalons et bonus du MJ
+<!-- aide: xp -->
 
 ### Attribuer de l'XP
 
@@ -80,14 +84,17 @@ Avec **Progression des personnages : Points d'expérience**, chaque joueur voit 
 Chaque joueur est prévenu dans sa langue (« montée de niveau possible » quand le seuil est atteint) ; la ligne apparaît dans son journal d'XP, signée. **Annuler** reste possible dans le message. **Journal de l'XP** liste les attributions par lot, avec **Retirer** pour une erreur (le joueur est prévenu), et la partie « XP inscrite par les joueurs eux-mêmes ». Un joueur ne peut ni retirer ni imiter une XP que tu as donnée.
 
 ### Jalons
+<!-- aide: jalons -->
 
 Avec **Jalons**, pas de barre d'XP chez les joueurs. **Jalon** → **Annoncer une montée de niveau** : coche les joueurs, ajoute un pourquoi, **Prévenir les joueurs**. Rien n'est écrit dans les fiches : chacun fait sa montée de niveau guidée.
 
 ### Bonus du MJ
+<!-- aide: bonus -->
 
 Sur l'écran du MJ, **⋯** d'un personnage → **Bonus du MJ** : **Sur quoi** (valeurs de la fiche, vitesses, sauvegardes, compétences, valeurs passives), **Valeur**, **Libellé**, **Note**, puis **Accorder**. Le joueur est prévenu et voit le bonus signé (« Accordé par … ») dans le détail de ses calculs ; il ne peut ni le modifier ni l'effacer, même avec « Annuler ». Toi seul le retires (bouton de retrait, confirmé). Cela marche aussi pour une fiche partagée « état seulement » : tu gères tes bonus sans voir la fiche.
 
 ## 5. Les cartes
+<!-- aide: carte -->
 
 **Marches → Carte → Nouvelle carte** : **Titre**, **Fond de la carte** (**Image**, **Parchemin**, **Donjon**, **Grotte**, **Région**), **Grille** (Aucune, Cases carrées, Hexagones ; pour une image ou un parchemin), **Palette** (Souterrain ou Extérieur, pour un parchemin quadrillé), **Brouillard de découverte** (coché par défaut), **Visibilité**, puis **Créer la carte**. **Tous les types de carte existent en cases carrées comme en hexagones** : un donjon en hexagones, une région en cases carrées, un parchemin quadrillé de l'une ou l'autre forme.
 
@@ -124,6 +131,7 @@ Sur toute carte quadrillée, en mode **Voir**, la barre au-dessus de la carte po
 - **Réglages du plateau** : **Les joueurs déplacent leur jeton** (chacun le sien seulement), **Pieds par case**, **Sur l'écran de table** (carte publiée au groupe), **Montrer les jetons cachés**, **Retirer tous les jetons** (annulable).
 
 ## 6. L'écran de table (télévision ou tablette)
+<!-- aide: tv -->
 
 Sur l'écran du MJ, **Écran de table** : donne un **Nom de l'écran** (« Télé du salon »), puis **Créer un lien**. Le lien n'est affiché **qu'une fois** : **Copier le lien** ou **Ouvrir**. Ouvre-le dans le navigateur de la télévision ou d'une tablette : aucun compte n'est nécessaire.
 
@@ -132,6 +140,7 @@ L'écran montre, lisible à 3 m : le round et « Au tour de … » en très gran
 **Révoquer** (confirmé) éteint aussitôt l'écran ouvert avec ce lien. Un lien s'éteint aussi tout seul après 30 jours sans usage, ou si son créateur n'est plus MJ de la campagne ou a été bloqué.
 
 ## 7. Objets maison de la campagne
+<!-- aide: butin objets-maison -->
 
 Dans la **Base commune**, une fiche de type objet a un formulaire **Caractéristiques de l'objet** (tout est facultatif) : **Catégorie dans le sac**, **Type d'objet magique**, **Rareté**, **harmonisation requise** et sa précision (« par un magicien »), **Poids (lb)**, **Valeur (po)**, **Charges (maximum)** et **Recharge** (à la main, au repos long, ou une règle écrite comme « 1d6 + 1 à l'aube »), une **Arme** (catégorie, dé, type de dégâts, portée, propriétés, botte, bonus magique) ou une **Armure ou bouclier**, et jusqu'à huit **Effets déclarés** (sur quoi, valeur, quand : **toujours**, **si équipé**, **si harmonisé**). Le texte de la fiche sert de description ; une image se crédite avec **Légende et crédit**. Le **Nom anglais** sert aux joueurs qui jouent en anglais.
 
@@ -140,6 +149,7 @@ Dans la **Base commune**, une fiche de type objet a un formulaire **Caractérist
 - Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin.
 
 ## 8. Expéditions, chroniqueur et équité
+<!-- aide: expeditions dispos -->
 
 **Marches → Prochaines sorties → Expéditions** : les joueurs proposent, s'inscrivent ; tu valides une date (rappels la veille et 2 h avant). Les gestes Slack (**Annoncer sur Slack**) n'apparaissent que si Slack est configuré pour la campagne, et l'annonce demande toujours confirmation.
 
@@ -150,6 +160,7 @@ Dans la **Base commune**, une fiche de type objet a un formulaire **Caractérist
 Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rumeurs, expéditions, dernière séance, carte ; scènes, secrets et rencontres du SRD avec le budget d'XP) et **Rapport d'expédition** (brouillon à partir de ce que la table a écrit, rien n'est publié sans accord). Voir le guide du connecteur (Réglages → Connecteur Claude → **Lire le guide complet**).
 
 ## 9. Administrer les comptes (administrateur)
+<!-- aide: settings/admin -->
 
 **Réglages → Administration** (administrateurs du serveur seulement) :
 
@@ -167,6 +178,7 @@ Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rum
 - **Santé du serveur** → **Vérifier** : le même bilan que `admin.sh doctor`, avec la marche à suivre pour chaque point.
 
 ### Versions de règles
+<!-- aide: versions -->
 
 Chaque campagne a sa **version de règles**, choisie à la création (Réglages → Administration → Nouvelle campagne) et modifiable par le MJ dans **Réglages → Campagne → Réglages de jeu** (avec une confirmation) :
 
@@ -181,6 +193,7 @@ Pour ces deux versions aussi, la fiche se tient à la main là où les règles d
 Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà liée à un monstre qui n'existe pas dans la nouvelle version perd seulement ses statistiques affichées.
 
 ### Contenu maison (version personnalisée)
+<!-- aide: maison regles -->
 
 **Réglages → Campagne → Contenu maison** (MJ) : tes propres sorts, monstres, objets magiques, équipement, classes, sous-classes, espèces, historiques, dons et règles, propres à la campagne.
 
@@ -198,6 +211,7 @@ Ce contenu est différent des **objets maison** du wiki (section 7), qui restent
 Un lien de réinitialisation, une invitation ou un écran de table cesse de marcher si la personne qui l'a créé perd ses droits (administration retirée, plus MJ) ou est bloquée.
 
 ### Sauvegardes depuis l'appli
+<!-- aide: sauvegardes -->
 
 **Réglages → Administration → Sauvegardes** :
 
@@ -209,6 +223,7 @@ Un lien de réinitialisation, une invitation ou un écran de table cesse de marc
 **Santé du serveur** tient compte des deux sortes de sauvegardes et signale toujours une sauvegarde de la nuit qui ne passe plus.
 
 ### En ligne de commande
+<!-- aide: cli -->
 
 | Besoin | Commande (sur le serveur) |
 | --- | --- |
@@ -221,6 +236,16 @@ Un lien de réinitialisation, une invitation ou un écran de table cesse de marc
 | Bilan de santé | `sudo /opt/grimoire/deploy/admin.sh doctor` |
 
 Le reste (installation, mises à jour, restauration, sécurité) est dans le guide de déploiement (`GUIDE_DEPLOIEMENT.md`, § 9 et § 10).
+
+
+## 10. Aide, tutoriels et premiers pas du MJ
+<!-- aide: aide -->
+
+- **Plus → Aide** : ton guide, celui des joueurs et celui du connecteur Claude ; un administrateur y trouve aussi le guide de déploiement (un joueur ne voit ni ce guide, ni celui du MJ). Sommaire, recherche dans tout le texte, liens vers une section (le bouton de lien d'un titre) et **Ouvrir l'écran**.
+- **Le « ? » de l'en-tête** (ou la touche **?**) ouvre l'aide de l'écran affiché : sur l'écran du MJ, Rencontres, Combat ou la Carte, la partie de ce guide qui en parle, et son tutoriel.
+- **Tutoriels du MJ** : créer ta campagne et inviter, choisir la version de règles, créer du contenu maison, préparer une rencontre, l'écran de table (y afficher la carte, le combat et les infos), lancer la soirée, butin et XP. La bulle du tutoriel reste en bas de l'écran pendant que tu fais, d'écran en écran.
+- **Premiers pas du MJ**, en tête de l'écran du MJ : campagne créée, joueurs invités, contenu maison, rencontre préparée, écran de table, soirée lancée, butin ou XP donné. Chaque case se coche toute seule quand c'est fait ; **Ranger** retire la liste de l'écran du MJ (elle reste dans l'aide).
+- **Nouveautés** : après une mise à jour, chacun se voit proposer une fois les nouveautés de la version (tirées du journal des versions) ; elles restent dans **Aide → Nouveautés**.
 
 ---
 Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Campagnes en règles 2014 : This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

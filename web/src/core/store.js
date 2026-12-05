@@ -107,6 +107,8 @@ function invalidateBoards(base) {
 /** Correspondance événement temps réel → clés à recharger. */
 export function onEvent(evt) {
   const base = `/api/campaigns/${evt.cid}`;
+  // « Premiers pas » (views/_aide.js) : cochés d'après ce qui vient d'être fait (requête légère, relue si affichée)
+  if (['entry', 'character', 'dice', 'homebrew', 'member'].includes(evt.kind)) invalidate(`${base}/first-steps`, { exact: true });
   switch (evt.kind) {
     case 'entry': invalidateEntries(base, evt.type); invalidate(`${base}/search`); invalidate(`${base}/activity`); break;
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés

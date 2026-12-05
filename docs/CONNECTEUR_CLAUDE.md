@@ -23,6 +23,7 @@ Techniquement, c'est un serveur MCP distant (Model Context Protocol, transport �
   - **Team, Enterprise** : seul un **Owner** (propriétaire) de l'organisation peut ajouter un connecteur personnalisé pour l'organisation (sur Enterprise, aussi un rôle personnalisé autorisé à gérer les bibliothèques) ; ensuite **chaque membre se connecte avec son propre compte Grimoire**.
 
 ## 2. Ajouter le connecteur
+<!-- aide: connecteur settings/claude -->
 
 Les libellés ci-dessous sont ceux de l'interface anglaise de Claude ; ils peuvent apparaître traduits.
 
@@ -79,6 +80,7 @@ Puis, dans Claude Code, tape `/mcp`, choisis **grimoire** et lance l'authentific
 Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>/callback`) dont le port change à chaque fois : le Grimoire l'accepte quel que soit le port. L'écran d'autorisation affiche alors un **avertissement « adresse locale »** : n'autorise que si c'est toi qui viens de lancer la connexion.
 
 ## 3. Ce que Claude peut faire
+<!-- aide: connecteur-outils -->
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
@@ -163,6 +165,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 **Connecteur ou IA dans l'appli ?** Le connecteur utilise ton abonnement Claude et n'a besoin d'aucune clé. L'onglet **Claude** de l'appli (et la commande confiée à Claude depuis la barre de commande, « Demander à Claude ») utilise une clé Anthropic : la tienne (**Réglages → IA dans l'appli**), celle de la campagne ou celle du serveur. Les deux ont tes droits, et rien n'est appliqué à ta fiche sans ton geste.
 
 ## 4. Confidentialité et limites
+<!-- aide: connecteur-confidentialite -->
 
 - **Claude agit en ton nom, avec exactement tes droits.** Il ne voit pas les notes privées des autres joueurs, ni les entrées réservées au MJ si tu n'es pas MJ, ni les campagnes dont tu n'es pas membre, ni les cases non révélées d'une carte. Il ne lit la fiche d'un autre personnage que si son joueur te la partage en entier, et ne modifie que la tienne. Un MJ voit via Claude ce qu'il voit dans le Grimoire (dont les entrées « MJ » et toute la carte). Un invité ne peut rien écrire. Toutes ces règles sont appliquées par le serveur, pas par Claude.
 - **Ce que Claude lit est envoyé à Claude.** Les entrées que Claude consulte (y compris tes notes privées) entrent dans ta conversation avec Claude et sont traitées selon les conditions de ton compte Claude. N'active le connecteur que dans les conversations où tu en as besoin.
@@ -175,6 +178,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 - Les textes du SRD 5.2.1 sont sous licence CC-BY-4.0 ; Claude reçoit l'attribution avec chaque fiche.
 
 ## 5. Révoquer l'accès
+<!-- aide: connecteur-revoquer -->
 
 - **Dans le Grimoire** : **Réglages → Connecteur Claude** liste les applications autorisées : nom, origine (« Claude (web, desktop, mobile) » pour un retour vers claude.ai ou claude.com, « Claude Code » pour une adresse locale, sinon l'hôte de retour), date, dernière utilisation, active ou non. Chaque reconnexion depuis Claude enregistre une nouvelle application : celles qui n'ont plus d'accès actif depuis plus de 24 heures sont regroupées sous **anciennes connexions**. **Révoquer** coupe l'accès immédiatement (tous les jetons de cette application pour ton compte).
 - **Dans Claude** : **Customize → Connectors**, puis **Disconnect** ou **Remove** sur le connecteur, ou le menu **⋯** à côté de lui (Owners Team/Enterprise : **Organization settings → Connectors** pour le retirer de l'organisation).
@@ -183,6 +187,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 - Si l'administrateur désactive ton compte, tous tes jetons sont refusés immédiatement.
 
 ## 6. Dépannage
+<!-- aide: connecteur-depannage -->
 
 | Symptôme | Cause probable et solution |
 | --- | --- |

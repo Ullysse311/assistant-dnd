@@ -263,6 +263,8 @@ function renderView(r, view) {
     try { app.onRendered?.(main); } catch (e) { console.error(e); }
     // première ouverture de la 2.0 : visite des nouveautés (trois écrans), une fois par compte
     if (!bare && ctx.cid && ctx.me) maybeTour(ctx);
+    // bulle du tutoriel en cours (views/_aide.js) : suit l'écran affiché
+    try { shell.hooks.afterRender?.(ctx, { bare }); } catch (e) { console.error(e); }
   };
   commit();
 }

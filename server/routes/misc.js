@@ -9,6 +9,7 @@ import { oneOf } from '../lib/validate.js';
 import { userFromRequest } from '../lib/auth.js';
 import { healthReport } from '../services/health.js';
 import { langOf } from '../lib/i18n.js';
+import { rawGuide, langFor } from '../services/help.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -53,19 +54,8 @@ export default function (router, ctx) {
   });
 }
 
-// Guides servis à l'interface (Markdown) : connecteur Claude, déploiement, joueur — en français ou en anglais
-const DOCS = { connecteur: { fr: 'CONNECTEUR_CLAUDE.md', en: 'CONNECTOR_CLAUDE.en.md' }, joueur: { fr: 'GUIDE_JOUEUR.md', en: 'PLAYER_GUIDE.en.md' }, mj: { fr: 'GUIDE_MJ.md', en: 'GM_GUIDE.en.md' }, deploiement: { fr: 'GUIDE_DEPLOIEMENT.md', en: 'DEPLOYMENT_GUIDE.en.md' } };
+// Guides servis à l'interface (Markdown) : connecteur Claude, joueur, MJ (MJ ou administrateur), déploiement
+// (administrateur) — en français ou en anglais. Liste, droits et lecture : services/help.js (shared/help.js).
 export function docsRoutes(router, ctx) {
-  router.get('/docs/:name', ctx.mw.user, async (req, res) => {
-    const d = Object.hasOwn(DOCS, req.params.name) ? DOCS[req.params.name] : null;
-    if (!d) throw notFound('Guide introuvable.');
-    const lang = req.query.lang === 'en' || (req.query.lang !== 'fr' && req.user.lang === 'en') ? 'en' : 'fr';
-    const fsm = await import('node:fs');
-    const pathm = await import('node:path');
-    for (const f of [d[lang], d.fr]) {
-      const p = pathm.join(ctx.config.root, 'docs', f);
-      if (fsm.existsSync(p)) return res.json({ name: req.params.name, lang: f === d[lang] ? lang : 'fr', markdown: fsm.readFileSync(p, 'utf8').replace(/https:\/\/<(?:adresse-du-grimoire|grimoire-address|your-grimoire[a-z-]*)>/g, ctx.config.baseUrl) });
-    }
-    throw notFound('Guide introuvable.');
-  });
+  router.get('/docs/:name', ctx.mw.user, (req, res) => res.json(rawGuide(ctx, req.user, req.params.name, langFor(req.user, req.query.lang))));
 }

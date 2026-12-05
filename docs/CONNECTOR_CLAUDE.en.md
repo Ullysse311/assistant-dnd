@@ -23,6 +23,7 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
   - **Team, Enterprise**: only an organization **Owner** can add a custom connector for the organization (on Enterprise, also a custom role allowed to manage libraries); **each member then connects with their own Grimoire account**.
 
 ## 2. Adding the connector
+<!-- aide: connecteur settings/claude -->
 
 ### 2.1 claude.ai (web) and Claude Desktop: Free, Pro, Max and Ultra plans
 
@@ -77,6 +78,7 @@ Then, in Claude Code, type `/mcp`, pick **grimoire** and start authentication: y
 Claude Code receives the answer on a local address (`http://localhost:<port>/callback`) whose port changes every time; the Grimoire accepts it whatever the port. The authorization screen then shows a **"local address" warning**: only allow it if you have just started the connection yourself.
 
 ## 3. What Claude can do
+<!-- aide: connecteur-outils -->
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
@@ -161,6 +163,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 **Connector or in-app AI?** The connector uses your Claude subscription and needs no key. The app's **Claude** tab (and handing a command to Claude from the command bar, "Ask Claude") uses an Anthropic key: yours (**Settings → In-app AI**), the campaign's or the server's. Both have your rights, and nothing is applied to your sheet until you tap.
 
 ## 4. Privacy and limits
+<!-- aide: connecteur-confidentialite -->
 
 - **Claude acts on your behalf, with exactly your rights.** It cannot see other players' private notes, GM-only entries if you are not a GM, campaigns you are not a member of, or unrevealed map cells. It only reads another character's sheet if its player shares it with you in full, and only changes yours. A GM sees through Claude what they see in the Grimoire (including GM-only entries and the whole map). A guest cannot write anything. All these rules are enforced by the server, not by Claude.
 - **What Claude reads is sent to Claude.** The entries Claude looks at (your private notes included) become part of your conversation with Claude and are handled under the terms of your Claude account. Only turn the connector on in conversations where you need it.
@@ -173,6 +176,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 - SRD 5.2.1 texts are licensed CC-BY-4.0; Claude receives the attribution with every entry.
 
 ## 5. Revoking access
+<!-- aide: connecteur-revoquer -->
 
 - **In the Grimoire**: **Settings → Claude connector** lists the authorized applications: name, origin ("Claude (web, desktop, mobile)" for a return to claude.ai or claude.com, "Claude Code" for a local address, otherwise the return host), date, last use, active or not. Every reconnection from Claude registers a new application: those with no active access for more than 24 hours are grouped under **older connections**. **Revoke** cuts access immediately (every token of that application for your account).
 - **In Claude**: **Customize → Connectors**, then **Disconnect** or **Remove** on the connector, or the **⋯** menu next to it (Team/Enterprise Owners: **Organization settings → Connectors** to remove it from the organization).
@@ -181,6 +185,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 - If the administrator disables your account, all your tokens are refused immediately.
 
 ## 6. Troubleshooting
+<!-- aide: connecteur-depannage -->
 
 | Symptom | Likely cause and fix |
 | --- | --- |

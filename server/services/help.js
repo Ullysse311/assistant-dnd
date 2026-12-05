@@ -1,0 +1,109 @@
+// Aide intégrée : les guides de docs/*.md (source unique, lus tels quels et découpés au premier appel, relus s'ils
+// changent), filtrés selon le compte (guide du MJ : MJ ou administrateur ; déploiement : administrateur), les
+// nouveautés de la version en service (journal des versions) et les « Premiers pas » comptés en SQL.
+// Logique pure partagée avec le client : shared/help.js.
+import fs from 'node:fs';
+import path from 'node:path';
+import { GUIDES, CHANGELOG_FILES, canReadGuide, parseGuide, releaseNotes, firstSteps, guideById } from '../../shared/help.js';
+import { forbidden, notFound } from '../lib/errors.js';
+
+const cache = new Map(); // chemin → { mtimeMs, size, value }
+
+/** Lit un fichier de docs/ et le transforme (mis en cache tant que le fichier ne change pas). null s'il n'existe pas. */
+function readDoc(ctx, file, transform) {
+  const p = path.join(ctx.config.root, 'docs', file);
+  let st;
+  try { st = fs.statSync(p); } catch { return null; }
+  const key = `${p}|${transform.name}`;
+  const hit = cache.get(key);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.value;
+  const value = transform(fs.readFileSync(p, 'utf8'));
+  cache.set(key, { mtimeMs: st.mtimeMs, size: st.size, value });
+  return value;
+}
+const raw = (s) => s;
+const parsed = (s) => parseGuide(s);
+
+/** Adresse publique du serveur substituée dans les guides (« https://<adresse-du-grimoire> »). */
+export const withBaseUrl = (ctx, s) => String(s).replace(/https:\/\/<(?:adresse-du-grimoire|grimoire-address|your-grimoire[a-z-]*)>/g, ctx.config.baseUrl);
+
+/** Le compte mène-t-il au moins une campagne ? */
+export function isGmAnywhere(ctx, userId) {
+  return !!ctx.db.prepare("SELECT 1 FROM memberships WHERE user_id = ? AND role = 'gm' LIMIT 1").get(userId);
+}
+/** Ce que le compte peut lire : { isAdmin, isGm }. */
+export const whoOf = (ctx, user) => ({ isAdmin: !!user?.isAdmin, isGm: !!user && isGmAnywhere(ctx, user.id) });
+/** Langue demandée (?lang=fr|en), sinon celle du compte. */
+export const langFor = (user, q) => (q === 'en' || (q !== 'fr' && user?.lang === 'en') ? 'en' : 'fr');
+
+/** Guide brut (GET /api/docs/:name) : { name, lang, markdown } ; refuse un guide que le compte ne peut pas lire. */
+export function rawGuide(ctx, user, name, lang) {
+  const g = guideById(name);
+  if (!g) throw notFound('Guide introuvable.');
+  if (!canReadGuide(name, whoOf(ctx, user))) throw forbidden(g.audience === 'admin' ? 'Réservé à l’administrateur.' : 'Réservé au MJ.');
+  for (const l of [lang, 'fr']) {
+    const md = readDoc(ctx, g.files[l], raw);
+    if (md != null) return { name, lang: l, markdown: withBaseUrl(ctx, md) };
+  }
+  throw notFound('Guide introuvable.');
+}
+
+/**
+ * Index du centre d'aide pour ce compte (GET /api/help) : guides lisibles découpés en sections, dans la langue
+ * demandée (version française si la traduction manque, signalée par lang), et nouveautés de la version en service.
+ */
+export function helpIndex(ctx, user, lang) {
+  const who = whoOf(ctx, user);
+  const guides = [];
+  for (const g of GUIDES) {
+    if (!canReadGuide(g.id, who)) continue;
+    let doc = null; let l = lang;
+    for (const cand of [lang, 'fr']) { doc = readDoc(ctx, g.files[cand], parsed); if (doc) { l = cand; break; } }
+    if (!doc) continue;
+    guides.push({ id: g.id, lang: l, title: doc.title, intro: withBaseUrl(ctx, doc.intro), sections: doc.sections.map((s) => ({ ...s, md: withBaseUrl(ctx, s.md) })) });
+  }
+  let news = null;
+  for (const cand of [lang, 'fr']) {
+    const md = readDoc(ctx, CHANGELOG_FILES[cand], raw);
+    if (md == null) continue;
+    const rel = releaseNotes(md, ctx.version);
+    if (rel) { news = { ...rel, lang: cand }; break; }
+  }
+  return { lang, version: ctx.version, who, guides, news };
+}
+
+/**
+ * Faits des « Premiers pas » de l'acteur dans sa campagne, comptés en SQL (aucune donnée lue au-delà de ce que
+ * l'acteur a lui-même fait ou peut savoir : membres, ses fiches, ses jets…). Renvoie { role, steps: [{ id, done }] }.
+ */
+export function firstStepsOf(ctx, actor) {
+  const db = ctx.db;
+  const cid = actor.campaignId;
+  const uid = actor.userId;
+  const one = (sql, ...args) => (db.prepare(sql).get(...args)?.n || 0);
+  let facts = {};
+  if (actor.role === 'gm') {
+    facts = {
+      campaign: true,
+      players: one("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role IN ('player','guest')", cid),
+      invites: one('SELECT COUNT(*) n FROM invites WHERE campaign_id = ?', cid),
+      homebrew: one('SELECT COUNT(*) n FROM homebrew WHERE campaign_id = ?', cid),
+      encounters: one("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND owner_id = ? AND type = 'encounter' AND deleted_at IS NULL", cid, uid),
+      displays: one('SELECT COUNT(*) n FROM display_tokens WHERE campaign_id = ?', cid),
+      sessions: one("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL", cid),
+      loot: one("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND owner_id = ? AND type = 'loot' AND deleted_at IS NULL", cid, uid),
+      xp: one('SELECT COUNT(*) n FROM xp_awards WHERE campaign_id = ? AND actor_id = ?', cid, uid),
+    };
+  } else if (actor.role === 'player') {
+    facts = {
+      characters: one('SELECT COUNT(*) n FROM characters WHERE campaign_id = ? AND owner_id = ?', cid, uid),
+      rolls: one('SELECT COUNT(*) n FROM dice_rolls WHERE campaign_id = ? AND user_id = ?', cid, uid),
+      items: one("SELECT COUNT(*) n FROM characters WHERE campaign_id = ? AND owner_id = ? AND json_array_length(CASE WHEN json_valid(sheet) THEN sheet ELSE '{}' END, '$.inventory') > 0", cid, uid),
+      notes: one("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND owner_id = ? AND type = 'note' AND deleted_at IS NULL", cid, uid),
+      shared: one("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND owner_id = ? AND visibility = 'group' AND deleted_at IS NULL", cid, uid),
+      comments: one('SELECT COUNT(*) n FROM comments c JOIN entries e ON e.id = c.entry_id WHERE e.campaign_id = ? AND c.author_id = ? AND c.deleted_at IS NULL', cid, uid),
+      attended: one("SELECT COUNT(*) n FROM entries e, json_each(CASE WHEN json_valid(e.data) THEN e.data ELSE '{}' END, '$.present') p WHERE e.campaign_id = ? AND e.type = 'session' AND e.deleted_at IS NULL AND p.value = ?", cid, uid),
+    };
+  }
+  return { role: actor.role, steps: firstSteps(actor.role, facts) };
+}

@@ -34,6 +34,7 @@ function menuSheet(ctx) {
     ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
     <section class="menu-sec">
       ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${icon('spark')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
+      ${ctx.cid && views.has('aide') ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'aide' }))}">${icon('question')}<span>${esc(t('aide.menu'))}</span></a>`) : ''}
       ${row(`<button type="button" class="btn block ghost menu-i" data-a="tour-open">${icon('tour')}<span>${esc(t('fd.menu.tour'))}</span></button>`)}
       ${ctx.cid ? row(`<a class="btn block ghost menu-i" href="#/campaigns">${icon('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a>`) : ''}
       ${me ? row(`<button type="button" class="btn block ghost menu-i" data-a="logout">${icon('logout')}<span>${esc(t('auth.logout'))}</span></button>`) : ''}</section></div>`;

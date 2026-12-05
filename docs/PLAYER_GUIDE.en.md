@@ -5,13 +5,15 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 > *Version française : `GUIDE_JOUEUR.md`.* The GM has a guide of their own: `GM_GUIDE.en.md` (in the `docs/` folder).
 
 ## 1. Getting started
+<!-- aide: accueil -->
 
 1. Open the invitation link from your GM (or the administrator). Choose a username and a password. The language follows your device and can be changed under the form: **English** or **French**.
 2. The welcome tour has 4 steps: your character and your default visibility, your screen (the **Add to home screen** button installs the app), a theme, Claude (optional).
-3. The first time you open 2.0, a three-screen tour shows what is new. To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help**.
+3. The first time you open 2.0, a three-screen tour shows what is new. To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help**. The built-in help (help centre, tutorials, first steps) is described in § 10.
 4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**.
 
 ## 2. Finding your way: five spaces
+<!-- aide: dashboard recherche -->
 
 Five spaces sit at the bottom of the screen (on the left on a computer). Each one lays out its screens as tabs just under the header.
 
@@ -28,6 +30,7 @@ Five spaces sit at the bottom of the screen (on the left on a computer). Each on
 - Action messages offer **Undo** for a few seconds.
 
 ## 3. Who sees what
+<!-- aide: visibilite carnet settings/confidentialite -->
 
 Everything you create is **private by default**. A visibility chip changes it in one tap:
 
@@ -41,8 +44,10 @@ Everything you create is **private by default**. A visibility chip changes it in
 Publishing does not empty your notebook: you can publish a single passage and unpublish at any time. For your character: sheet → **⋯** menu → **Character settings** (full sheet, status only or name only for the group, and what the GM sees).
 
 ## 4. Your character
+<!-- aide: moi -->
 
 ### Creating your character
+<!-- aide: creation -->
 
 **Character → Sheet → ⋯ → New character** (or from the welcome screen), then:
 
@@ -52,6 +57,7 @@ Publishing does not empty your notebook: you can publish a single passage and un
 - **Light tracking**: your paper sheet is the reference; the app only tracks what changes during play (HP, conditions, resources).
 
 ### The sheet
+<!-- aide: fiche -->
 
 The sheet starts with what matters most:
 
@@ -67,10 +73,12 @@ The sheet starts with what matters most:
 **Suggestions.** When the SRD says you "can" do something (stay at 1 HP with Relentless Endurance, recover ammunition, reroll a 1 with Halfling Luck…), the app suggests it: **Yes** or **No thanks**. Nothing is applied until you tap.
 
 ### My spells
+<!-- aide: sorts -->
 
 **Character → My spells**: your spell save DC and spell attack, your slots, and three tabs: **Ready**, **My list** (or **Spellbook** for a Wizard) and **Add** (your class list from the SRD, with **Suggested** spells). **Cast** asks how (which slot level, Pact Magic, as a Ritual); Concentration shows in the banner. The app tracks the slot and Concentration; the spell's effect is played at the table.
 
 ### Printable sheets
+<!-- aide: imprimer -->
 
 To play with paper on the table, without a screen:
 
@@ -81,6 +89,7 @@ To play with paper on the table, without a screen:
 The preview shows the page as it will come out. **Print** opens the print dialog: A4 paper, 100% scale, default margins; "Save as PDF" works too. The rest of the app is not printed, and everything reads well in black and white. Rules text comes from the campaign's rules version, with the licence notice at the bottom of the page.
 
 ### Bag and items
+<!-- aide: sac -->
 
 - Type a name under **Inventory**, then **Add**: SRD items are recognised (weight, price, weapon or armor details). If the name is also an SRD **magic item** ("Stone of Good Luck"), the app asks: **SRD magic item** (rarity, attunement, description) or **My own item** (yours, with nothing magical).
 - **Full item…** for a homebrew item: description, weight, value, rarity, attunement, charges, weapon, armor or Shield, declared effects. The item does only what you or your GM declare.
@@ -90,12 +99,14 @@ The preview shows the page as it will come out. **Print** opens the print dialog
 - Sheet from 1.x: if your armor is "set in the old sheet", **Link to bag** turns it into an equipped item in your bag (your AC does not change).
 
 ### Experience and levelling up
+<!-- aide: niveau -->
 
 The **Experience** card on the sheet shows your total and the bar to the next level. XP from the GM arrives on its own; you can also record XP the GM announces at the table. When you reach the threshold: **Go to level n**. If your table uses milestones, the GM announces each level up.
 
 **Level up** (on the **Rests and level** card) guides you: class and Hit Points (**Fixed**, **Rolled** or **Entered**), choices (Ability Score Improvement or feat, subclass…), spells, then a before → after **Summary**. Unsure? **Ask the GM** sends your question in a GM-only note. **Progression over 20 levels** shows what every level brings.
 
 ### The command bar
+<!-- aide: commande -->
 
 Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk; a preview shows before you press Enter.
 
@@ -111,6 +122,7 @@ Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk
 A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed here. **?** shows the full help. If the in-app AI is on (see § 7), a command the bar does not understand can be handed to Claude.
 
 ## 5. Game night
+<!-- aide: session combat voyage -->
 
 - **Tonight → Session**: when a game night has started, tap **I'm here** (with your character). Tonight then switches to **game night mode**: the current combat, **My turn**, ongoing effects and the shared log on one screen. **Screen on** keeps your phone awake; **Dashboard** takes you back to the usual home screen.
 - **My turn**: Movement (your Speed), Action (Attack, Dash, Dodge, Help, Hide…), Bonus Action and Reaction taken from your sheet, each with a line to say, and reminders (Bonus Action still free, Reaction ready, low HP). Outside your turn, tap **Plan my turn**.
@@ -122,10 +134,12 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 - **Shared log**: one line for what just happened (note, loot, defeated, quote, clue, NPC); a "loot" line prepares a loot entry to check before sharing it.
 
 ### Your real dice
+<!-- aide: des -->
 
 **Tonight → Dice → My dice: My real dice**. Every roll on the sheet and in combat then asks **I rolled…**: type your d20 (two numbers with Advantage or Disadvantage) and, if you like, the other dice; the app adds your sheet bonuses and flags natural 20s and 1s. A halfling who enters a 1 on the d20 is offered Luck: **Reroll the die** (the new roll counts) or **Keep the 1**. **Let the app roll** is always available.
 
 ## 6. The company and the Marches
+<!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos -->
 
 - **Campaign wiki**: NPCs, places, factions, items, creatures met, clues. Every page has its history, backlinks and comments. Monster stats follow the GM's setting (often "once revealed").
 - **Links to the rules**: in a page, a note or the log, write `[[Fireball]]`, `[[Prone]]` or `[[Bag of Holding]]`: the name becomes a link to the rule, in the campaign rules version. On a computer, hover it for a preview (Esc closes it) and click for the full entry in **Rules**; on a phone, tap it to open the entry without leaving the page. A campaign page with the same name comes before the rule.
@@ -138,12 +152,14 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 - **Marches → Upcoming expeditions**: **Propose an expedition**, sign up, give your **Availability**. After an expedition, the chosen **chronicler** gets a draft report: **Write the report**, fill it in, then **Share with the group**.
 
 ## 7. Claude
+<!-- aide: claude settings/ia -->
 
 - **Claude connector** (Settings → Claude connector): copy the address into your Claude (web, app, Claude Code); it reads and writes with **your** permissions, never more. Ask it "Stealth check with advantage", "prepare Bless and cast it", "add a +1 dagger that needs attunement". It asks before changing your sheet or sharing anything. Full guide: Settings → Claude connector → **Read the full guide**.
 - **Claude in the app** (More → Claude): questions, turn advice, rules, campaign memory. It needs an Anthropic key: yours (**Settings → In-app AI → My Anthropic key**) or the campaign's.
 - **Hand a command to Claude**: with the in-app AI on, when the command bar does not understand ("I didn't understand…"), tap **Ask Claude**. It suggests a command and shows what it would do; nothing changes until **Apply** (or **Keep as a note**, **Cancel**). Not available to guests.
 
 ## 8. Useful settings
+<!-- aide: settings -->
 
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics.
@@ -151,6 +167,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
 
 ## 9. Offline and shortcuts
+<!-- aide: raccourcis -->
 
 Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates. If the app restarts with no network, it shows "No network" (you are not signed out) and recovers on its own.
 
@@ -160,6 +177,18 @@ Without a network, what you enter waits in a queue and is sent when the connecti
 | / | search |
 | Ctrl+Z (⌘Z) | undo |
 | Esc | close the open window |
+| ? | help for the current screen |
+
+
+## 10. Help, tutorials and first steps
+<!-- aide: aide -->
+
+- **More → Help** opens the help centre: this guide and the Claude connector guide (the GM also finds theirs there), split into sections with a table of contents. **Search** looks through all the text, ignoring accents ("initiative", "real dice", "attune"…); a result opens its section. **Open the screen**, under a section, takes you to the screen it is about.
+- **The "?" in the header**, next to the name of the screen (or the **?** key on a keyboard), opens the help for the screen you are on, and its tutorial if there is one.
+- **Tutorials**: step-by-step guides to create your character, game night and "My turn", rolling dice, your bag and spells, the notebook and the wiki. A bubble stays at the bottom of the screen while you do it: **Open: …** takes you to the right screen and what to tap is circled (**Show me where** brings it back into view); **Next**, **Previous**, **Done**, and the cross to stop. The tutorial carries on when you change screens.
+- **First steps**: a list that ticks itself when each thing is done (character created, first dice roll, an item in your bag, a note in your notebook, a page shared with the group, your first game night). It shows on the Tonight home screen, with the next step and **Show me**; **Put away** removes it from the home screen (it stays in Help, with **Show it again**).
+- **Link to a section**: the link button of a heading copies its address, to send to another member; the link works in English and in French alike.
+- **What's new**: after an update, the Grimoire offers the new version's highlights once; they stay in **Help → What's new**.
 
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

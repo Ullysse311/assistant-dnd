@@ -1,12 +1,13 @@
 # GM guide — Grimoire de la Guilde 2.0
 
-For whoever runs the game (ideally on a computer) and for the server administrator. In the app: **More → Help → GM guide** (the button only shows for the GM). Players have their own guide (`PLAYER_GUIDE.en.md`); the Claude connector has its own too (`CONNECTOR_CLAUDE.en.md`).
+For whoever runs the game (ideally on a computer) and for the server administrator. In the app: **More → Help** (this guide only shows there for the GM and the administrator; see § 10). Players have their own guide (`PLAYER_GUIDE.en.md`); the Claude connector has its own too (`CONNECTOR_CLAUDE.en.md`).
 
 > *Version française : `GUIDE_MJ.md`.*
 
 **You stay in charge of the rules.** The app only automates what SRD 5.2.1 describes without conditions; anything that depends on you (XP, bonuses, homebrew items, reveals) is **entered by you** or **suggested** to the players, never applied silently. You write on a player's sheet in only two ways: the **GM bonus** and **XP**, both always signed and notified.
 
 ## 1. Your GM space
+<!-- aide: ecran-mj preparation generateurs settings/campagne -->
 
 A sixth space, **GM**, appears for you: **GM screen**, **Prep**, **Encounters**, **Generators**. On a phone it takes the place of **More** in the bottom bar (More moves to the **☰** menu).
 
@@ -31,6 +32,7 @@ A sixth space, **GM**, appears for you: **GM screen**, **Prep**, **Encounters**,
 A wiki page or quest you create starts with GM visibility by default: share it with the group when the table discovers it.
 
 ## 2. Game night and gestures to the phones
+<!-- aide: session voyage -->
 
 1. **Tonight → Session → Start the session**: the whole table is notified. Players tap **I'm here** and switch to game night mode on their phones.
 2. Your dashboard starts with a **GM gestures** card (**Break** and **Roll initiative** are also on **Session**, and **Roll initiative** on **Combat**):
@@ -42,6 +44,7 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 5. **End the session**: a summary (by Claude or from a template), checked before it is shared; posting to Slack always shows the exact text and asks for confirmation.
 
 ## 3. Combat
+<!-- aide: combat rencontres -->
 
 **Prepare**: **GM → Encounters → New encounter** (a prepared encounter is private: only you can see it). Search SRD monsters (CR, XP, HP, AC) or create a homebrew creature; tonight's party budget is shown (low, moderate, high, per the SRD). Tick "All creatures hidden from players at first", or **Hidden** on a single line. **Launch**: the creatures enter the shared combat, with initiative rolled automatically.
 
@@ -65,6 +68,7 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 The summary can be opened again later: **Last combat summary** on the GM screen, or the **Ended combats** card (the last 5, with a **Summary** button) in **Tonight → Combat** when no combat is running.
 
 ## 4. XP, milestones and GM bonuses
+<!-- aide: xp -->
 
 ### Awarding XP
 
@@ -80,14 +84,17 @@ With **Character advancement: Experience Points**, each player sees their total,
 Each player is notified in their own language ("level up available" once they reach the threshold); the line appears, signed, in their XP log. The message offers **Undo**. **XP log** lists awards by batch, with **Remove** for a mistake (the player is told), plus the section "XP entered by the players themselves". A player can neither remove nor imitate XP you awarded.
 
 ### Milestones
+<!-- aide: jalons -->
 
 With **Milestones**, players have no XP bar. **Milestone** → **Announce a level up**: tick the players, add a reason, **Tell the players**. Nothing is written on the sheets: each player runs their own guided level up.
 
 ### GM bonuses
+<!-- aide: bonus -->
 
 On the GM screen, a character's **⋯** → **GM bonuses**: **Applies to** (sheet values, speeds, saving throws, skills, passive scores), **Value**, **Label**, **Note**, then **Grant**. The player is notified and sees the bonus, signed ("Granted by …"), in their breakdown; they can neither change nor erase it, not even with Undo. Only you remove it (with the remove button, after confirming). This also works on a sheet shared as "status only": you manage your bonuses without seeing the sheet.
 
 ## 5. Maps
+<!-- aide: carte -->
 
 **Marches → Map → New map**: a title, **Map background** (**Picture**, **Parchment**, **Dungeon**, **Cave**, **Region**), **Grid** (None, Squares, Hexes; for a picture or a parchment), **Palette** (Underground or Outdoors, for a gridded parchment), **Fog of discovery** (ticked by default), **Visibility**, then **Create map**. **Every kind of map comes in squares or hexes**: a dungeon on hexes, a region on squares, a gridded parchment of either shape.
 
@@ -125,6 +132,7 @@ On any gridded map, in **View** mode, the bar above the map holds the board tool
 - **Board settings**: **Players move their own token** (only their own), **Feet per square**, **On the table screen** (map shared with the group), **Show the hidden tokens**, **Remove all tokens** (can be undone).
 
 ## 6. The table screen (TV or tablet)
+<!-- aide: tv -->
 
 On the GM screen, **Table screen**: enter a **Screen name** ("Living room TV"), then **Create a link**. The link is shown **only once**: **Copy the link** or **Open**. Open it in the TV's or a tablet's browser: no account is needed.
 
@@ -133,6 +141,7 @@ The screen shows, readable from 3 m: the round and "{name}'s turn" in very large
 **Revoke** (after confirming) turns off the screen opened with that link at once. A link also stops working on its own after 30 days without use, or if its creator is no longer GM of the campaign or has been blocked.
 
 ## 7. Homebrew items of the campaign
+<!-- aide: butin objets-maison -->
 
 In the **Campaign wiki**, an item page has an **Item details** form (everything is optional): **Bag category**, **Magic item type**, **Rarity**, **requires attunement** and its details ("by a Wizard"), **Weight (lb.)**, **Value (gp)**, **Charges (maximum)** and **Recharge** (by hand, on a Long Rest, or a written rule such as "1d6 + 1 at dawn"), a **Weapon** (category, die, damage type, range, properties, mastery, magic bonus) or **Armor or Shield**, and up to eight **Declared effects** (what it applies to, value, when: **always**, **if equipped**, **if attuned**). The page text is the description; a picture is credited with **Caption and credit**. The **English name** is for players who play in English.
 
@@ -141,6 +150,7 @@ In the **Campaign wiki**, an item page has an **Item details** form (everything 
 - A loot line that was taken shows "Taken by Tobin (3), Mass Baf' (1)" and only offers what is left; your loot editor keeps those takes. The player who has just taken something can **Undo**: the item goes back to the loot.
 
 ## 8. Expeditions, chronicler and fair share
+<!-- aide: expeditions dispos -->
 
 **Marches → Upcoming expeditions → Expeditions**: players propose and sign up; you confirm a date (reminders the day before and 2 hours before). Slack gestures (**Announce on Slack**) only show when Slack is set up for the campaign, and the announcement always asks for confirmation.
 
@@ -151,6 +161,7 @@ In the **Campaign wiki**, an item page has an **Item details** form (everything 
 With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, expeditions, last session, map; scenes, secrets and SRD encounters within the XP budget) and **Expedition report** (a draft from what the table wrote; nothing is shared without your say-so). See the connector guide (Settings → Claude connector → **Read the full guide**).
 
 ## 9. Managing accounts (administrator)
+<!-- aide: settings/admin -->
 
 **Settings → Administration** (server administrators only):
 
@@ -170,6 +181,7 @@ With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, 
 A reset link, an invitation or a table screen stops working if the person who created it loses their rights (administrator rights removed, no longer GM) or is blocked.
 
 ### Rules versions
+<!-- aide: versions -->
 
 Each campaign has its own **rules version**, chosen when it is created (Settings → Administration → New campaign) and changeable by the GM in **Settings → Campaign → Game settings** (with a confirmation):
 
@@ -184,6 +196,7 @@ For these two versions as well, keep the sheet by hand where the rules differ fr
 Switching versions does not touch sheets or notes; a creature already linked to a monster that does not exist in the new version only loses its displayed stats.
 
 ### Homebrew content (custom version)
+<!-- aide: maison regles -->
 
 **Settings → Campaign → Homebrew content** (GM): your own spells, monsters, magic items, equipment, classes, subclasses, species, backgrounds, feats and rules, private to the campaign.
 
@@ -199,6 +212,7 @@ Switching versions does not touch sheets or notes; a creature already linked to 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
 
 ### Backups from the app
+<!-- aide: sauvegardes -->
 
 **Settings → Administration → Backups**:
 
@@ -210,6 +224,7 @@ This content is separate from the wiki's **homebrew items** (section 7), which r
 **Server health** takes both kinds of backup into account and still flags a nightly backup that has stopped running.
 
 ### On the command line
+<!-- aide: cli -->
 
 The scripts print their messages in French.
 
@@ -224,6 +239,16 @@ The scripts print their messages in French.
 | Health check | `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` |
 
 Everything else (installation, updates, restore, security) is in the deployment guide (`DEPLOYMENT_GUIDE.en.md`, § 9 and § 10).
+
+
+## 10. Help, tutorials and first steps for the GM
+<!-- aide: aide -->
+
+- **More → Help**: your guide, the players' guide and the Claude connector guide; an administrator also finds the deployment guide there (a player sees neither that guide nor the GM's). Table of contents, search through all the text, links to a section (the link button of a heading) and **Open the screen**.
+- **The "?" in the header** (or the **?** key) opens the help for the screen you are on: on the GM screen, Encounters, Combat or the Map, the part of this guide about it, and its tutorial.
+- **GM tutorials**: create your campaign and invite, choose the rules version, create homebrew content, prepare an encounter, the table screen (showing the map, combat and information on it), start game night, loot and XP. The tutorial bubble stays at the bottom of the screen while you work, from screen to screen.
+- **GM first steps**, at the top of the GM screen: campaign created, players invited, homebrew content, encounter prepared, table screen, game night started, loot or XP given. Each box ticks itself when it is done; **Put away** removes the list from the GM screen (it stays in Help).
+- **What's new**: after an update, everyone is offered the new version's highlights once (taken from the release notes); they stay in **Help → What's new**.
 
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Campaigns using the 2014 rules: This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

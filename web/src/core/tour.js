@@ -1,7 +1,10 @@
 /* Visite des nouveautés de la 2.0 : trois écrans (navigation, bandeau du personnage, le reste), FR/EN, au premier
    lancement de la 2.0 sur un compte (préférence tour20), rejouable depuis le menu de l'en-tête et depuis Aide
    (action globale « tour-open »). Pas d'ouverture automatique en mode démo ni pendant les tests (?mock, ?e2e),
-   sauf avec ?tour=1. */
+   sauf avec ?tour=1.
+   Après une mise à jour : point d'extension setNewsHook (views/_aide.js), appelé une fois par session quand le compte
+   a déjà vu la visite et que la version en service n'est pas sa préférence seenVersion (« Nouveautés » une fois).
+   Un compte neuf ne reçoit pas les nouveautés d'une version qu'il n'a jamais connue : la visite marque la version vue. */
 import { th, termText } from './i18n.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
@@ -10,12 +13,17 @@ import { setUserPrefs, userPrefs } from './prefs.js';
 
 const N = 3;
 let shownThisSession = false;
+let newsThisSession = false;
 let open = null;
+let newsHook = null;
+let curVersion = null; // version en service (GET /api/me → features), relevée à chaque rendu
+/** Branché par views/_aide.js : newsHook(ctx) propose les nouveautés de la version en service. */
+export function setNewsHook(fn) { newsHook = fn; }
 
 const auto = () => {
   if (typeof location === 'undefined') return false;
   const p = new URLSearchParams(location.search);
-  if (p.has('tour')) return true;
+  if (p.has('tour') || p.has('news')) return true;
   return !p.has('mock') && !p.has('e2e');
 };
 
@@ -32,7 +40,7 @@ function figure(i) {
       <span class="hud-stats"><span class="hud-stat hud-ac">${icon('shield')}<span><small>${th('fd.hud.ac')}</small><b class="num">16</b></span></span><span class="hud-stat hud-insp on">${icon('star')}</span></span></div>
       <div class="hud-states"><span class="hud-chip">${icon('condPoisoned')}<span>${esc(termText('Poisoned', 'Empoisonné'))}</span></span></div></div></div>`;
   }
-  return `<ul class="tour-list">${['a', 'b', 'c', 'd'].map((k, j) => `<li>${icon(['search', 'undo', 'night', 'brush'][j])}<span>${th('fd.tour.3.' + k)}</span></li>`).join('')}</ul>`;
+  return `<ul class="tour-list">${['a', 'b', 'c', 'd'].map((k, j) => `<li>${icon(['search', 'undo', 'night', 'brush'][j])}<span>${th('fd.tour.3.' + k)}</span></li>`).join('')}<li>${icon('question')}<span>${th('aide.tour.e')}</span></li></ul>`;
 }
 
 function body(i) {
@@ -55,7 +63,11 @@ export function openTour() {
   let i = 0;
   const s = sheet({
     title: `${icon('tour')} ${th('fd.tour.title')}`, cls: 'tour-sheet', body: body(0), foot: foot(0),
-    onClose: () => { open = null; if (!userPrefs().tour20) setUserPrefs({ tour20: true }); },
+    onClose: () => {
+      open = null;
+      const p = userPrefs();
+      if (!p.tour20) setUserPrefs({ tour20: true, ...(curVersion && !p.seenVersion ? { seenVersion: curVersion } : {}) });
+    },
   });
   open = s;
   const f = s.el.querySelector('.sheet-f');
@@ -82,9 +94,22 @@ export function openTour() {
   return s;
 }
 
-/** Après un rendu : ouvre la visite une fois si le compte ne l'a jamais vue (jamais pendant l'accueil d'un nouveau joueur). */
+/**
+ * Après un rendu : ouvre la visite une fois si le compte ne l'a jamais vue (jamais pendant l'accueil d'un nouveau
+ * joueur) ; sinon, après une mise à jour, les nouveautés de la version (une fois par session, jusqu'à ce qu'elles
+ * soient vues).
+ */
 export function maybeTour(ctx) {
-  if (shownThisSession || !auto() || ctx.prefs?.tour20 || ctx.view?.id === 'accueil') return;
+  curVersion = ctx.features?.version || curVersion;
+  if (!auto() || ctx.view?.id === 'accueil') return;
+  if (ctx.prefs?.tour20) {
+    const v = ctx.features?.version;
+    if (newsThisSession || !newsHook || !v || ctx.prefs.seenVersion === v) return;
+    newsThisSession = true;
+    setTimeout(() => { try { Promise.resolve(newsHook(ctx)).catch(() => {}); } catch (e) { /* nouveautés facultatives */ } }, 900);
+    return;
+  }
+  if (shownThisSession) return;
   shownThisSession = true;
   setTimeout(() => {
     if (topSheet() || document.querySelector('dialog[open]')) { shownThisSession = false; return; }

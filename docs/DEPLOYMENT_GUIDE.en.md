@@ -238,6 +238,7 @@ sudo /opt/grimoire/deploy/admin.sh doctor --lang en
 ---
 
 ## 4. First start: your administrator account
+<!-- aide: premier-demarrage -->
 
 On the very first start, when no account exists yet, the server writes an **administrator invitation link, valid for 7 days**, to its log. `install.sh` prints it at the end ("Next step: open this link to create YOUR administrator account (valid for 7 days)"):
 
@@ -263,6 +264,7 @@ sudo /opt/grimoire/deploy/admin.sh create-admin julien --name "Julien" --lang en
 ---
 
 ## 5. Campaign, GM and players
+<!-- aide: deploiement-campagne -->
 
 1. **Create the campaign** in the app, signed in with your administrator account: **Settings → Administration → New campaign** (or the **Create a campaign** button on the campaigns screen, which is empty at first). Enter the **Campaign name**, choose the **Language of shared content** (English or Français), then click **Create the campaign**. Only an administrator can create a campaign; its creator automatically becomes its **GM**.
 2. **Invite the members**, each with their own single-use link (valid for 14 days by default) and a role:
@@ -348,6 +350,7 @@ sudo docker compose up -d
 ---
 
 ## 9. Backups and restore
+<!-- aide: restauration -->
 
 ### 9.1 What is backed up, and when
 
@@ -500,6 +503,7 @@ An untested backup is just a hope. There are two levels:
 ---
 
 ## 10. Updates
+<!-- aide: mises-a-jour -->
 
 ### 10.1 Updating from 1.3.x to 2.0 (step by step)
 
@@ -807,6 +811,7 @@ Best practices:
 ---
 
 ## 13. Troubleshooting
+<!-- aide: depannage -->
 
 **Start here**: `cd /opt/grimoire/deploy && sudo docker compose ps && sudo docker compose logs --tail 50 app caddy`.
 

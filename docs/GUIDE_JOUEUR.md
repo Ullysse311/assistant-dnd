@@ -5,13 +5,15 @@ Le Grimoire est la mémoire de la table : ta fiche et ton sac, ton carnet, ce qu
 > *English version: `PLAYER_GUIDE.en.md`.* Le MJ a son propre guide : `GUIDE_MJ.md` (dossier `docs/`).
 
 ## 1. Premiers pas
+<!-- aide: accueil -->
 
 1. Ouvre le lien d'invitation reçu du MJ (ou de l'administrateur). Choisis un identifiant et un mot de passe. La langue suit ton appareil et se change sous le formulaire : **français** (termes de jeu en anglais avec le français entre parenthèses, VF 2024) ou **anglais**.
 2. L'accueil tient en 4 étapes : ton personnage et ta visibilité par défaut, ton écran (bouton **« Ajouter à l'écran d'accueil »** pour installer l'appli), un thème, Claude (facultatif).
-3. Au premier lancement de la 2.0, une visite de trois écrans montre les nouveautés. Pour la revoir : menu **☰** → **Nouveautés de la 2.0**, ou **Plus → Aide**.
+3. Au premier lancement de la 2.0, une visite de trois écrans montre les nouveautés. Pour la revoir : menu **☰** → **Nouveautés de la 2.0**, ou **Plus → Aide**. L'aide intégrée (centre d'aide, tutoriels, premiers pas) est décrite au § 10.
 4. Ensuite, le Grimoire (installé ou non) s'ouvre directement sur ta campagne : la seule, ou la dernière ouverte sur cet appareil. Pour en changer : menu **☰** → **Changer de campagne**.
 
 ## 2. Se repérer : cinq espaces
+<!-- aide: dashboard recherche -->
 
 En bas de l'écran (à gauche sur PC), cinq espaces. Chacun range ses écrans en onglets, juste sous l'en-tête.
 
@@ -28,6 +30,7 @@ En bas de l'écran (à gauche sur PC), cinq espaces. Chacun range ses écrans en
 - Les messages des actions proposent **« Annuler »** pendant quelques secondes.
 
 ## 3. Qui voit quoi
+<!-- aide: visibilite carnet settings/confidentialite -->
 
 Tout ce que tu crées est **privé par défaut**. Une puce de visibilité se change d'un geste :
 
@@ -41,8 +44,10 @@ Tout ce que tu crées est **privé par défaut**. Une puce de visibilité se cha
 Publier ne vide pas ton carnet : tu peux publier un seul passage, et dépublier à tout moment. Pour ton personnage : fiche → menu **⋯** → **Réglages du personnage** (fiche complète, état seulement ou nom seul pour le groupe, et ce que voit le MJ).
 
 ## 4. Ton personnage
+<!-- aide: moi -->
 
 ### Créer ton personnage
+<!-- aide: creation -->
 
 **Personnage → Fiche → ⋯ → Nouveau personnage** (ou depuis l'accueil), puis :
 
@@ -52,6 +57,7 @@ Publier ne vide pas ton carnet : tu peux publier un seul passage, et dépublier 
 - **Suivi léger** : la fiche papier fait foi ; l'appli ne suit que ce qui bouge pendant la partie (PV, états, ressources).
 
 ### La fiche
+<!-- aide: fiche -->
 
 La fiche commence par l'essentiel :
 
@@ -67,10 +73,12 @@ La fiche commence par l'essentiel :
 **Propositions.** Quand le SRD dit que tu « peux » faire quelque chose (rester à 1 PV avec Relentless Endurance, récupérer des munitions, relancer un 1 avec la Chance halfeline…), l'appli te le propose : **Oui** ou **Non merci**. Rien n'est appliqué sans ton geste.
 
 ### Mes sorts
+<!-- aide: sorts -->
 
 **Personnage → Mes sorts** : ta DD et ton attaque de sort, tes emplacements, et trois onglets : **Prêts**, **Ma liste** (ou **Grimoire** pour un magicien) et **Ajouter** (la liste de ta classe dans le SRD, avec les sorts « Conseillé »). **Lancer** te demande comment (emplacement de quel niveau, magie de pacte, rituel) ; une concentration s'affiche dans le bandeau. L'appli compte l'emplacement et la concentration ; l'effet du sort se joue à la table.
 
 ### Fiches à imprimer
+<!-- aide: imprimer -->
 
 Pour jouer avec du papier sur la table, sans écran :
 
@@ -81,6 +89,7 @@ Pour jouer avec du papier sur la table, sans écran :
 L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'impression : format A4, échelle 100 %, marges par défaut ; « Enregistrer au format PDF » marche aussi. Le reste de l'appli ne s'imprime pas, et tout reste lisible en noir et blanc. Les textes des règles sont ceux de la version de la campagne, avec la mention de licence en bas de page.
 
 ### Sac et objets
+<!-- aide: sac -->
 
 - Tape un nom dans **Inventaire** puis **Ajouter** : un objet du SRD est reconnu (poids, prix, profil d'arme ou d'armure). Si ce nom est aussi celui d'un **objet magique** du SRD (« Pierre porte-bonheur »), l'appli te demande : **Objet magique du SRD** (rareté, harmonisation, description) ou **Mon objet** (ton objet à toi, sans rien de magique).
 - **Objet complet…** pour un objet maison : description, poids, valeur, rareté, harmonisation, charges, arme, armure ou bouclier, effets déclarés. L'objet ne fait que ce que toi ou ton MJ déclarez.
@@ -90,12 +99,14 @@ L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'i
 - Fiche venue de la 1.x : si ton armure est « réglée dans l'ancienne fiche », **Relier au sac** en fait un objet équipé du sac (la CA ne change pas).
 
 ### Expérience et montée de niveau
+<!-- aide: niveau -->
 
 La carte **Expérience** de la fiche montre ton total et la barre vers le niveau suivant. L'XP donnée par le MJ arrive toute seule ; tu peux aussi noter celle qu'il annonce à la table. Quand le seuil est atteint : **Passer au niveau n**. Si ta table progresse « aux jalons », le MJ annonce les montées de niveau.
 
 **Monter de niveau** (carte **Repos et niveau**) te guide : classe et points de vie (**Fixes**, **Au dé** ou **Saisis**), choix (amélioration de caractéristique ou don, sous-classe…), sorts, puis un **Récapitulatif** avant → après. Un doute ? **Demander au MJ** envoie ta question dans une note « Au MJ ». **Progression sur 20 niveaux** montre ce que chaque niveau apporte.
 
 ### La barre de commande
+<!-- aide: commande -->
 
 Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu parles, l'aperçu s'affiche avant Entrée.
 
@@ -111,6 +122,7 @@ Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu pa
 Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dégâts tapés ici. **?** affiche l'aide complète. Si l'IA est activée (voir § 7), une commande incomprise peut être confiée à Claude.
 
 ## 5. Le soir de la partie
+<!-- aide: session combat voyage -->
 
 - **Ce soir → Séance** : quand une soirée est lancée, touche **Je suis là** (avec ton personnage). Ce soir passe alors en **mode Soirée** : le combat en cours, **Mon tour**, les effets en cours et le fil commun sur un seul écran. **Écran allumé** garde ton téléphone éveillé ; **Tableau de bord** te ramène à l'accueil habituel.
 - **Mon tour** : Déplacement (ta vitesse), Action (Attack, Dash, Dodge, Help, Hide… avec leur nom français), Action bonus et Réaction tirées de ta fiche, chacune avec sa phrase à dire, et des rappels (action bonus encore libre, réaction prête, PV bas). Hors de ton tour, touche **Préparer mon tour**.
@@ -122,10 +134,12 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 - **Fil commun** : une ligne pour ce qui vient de se passer (note, butin, vaincu, citation, indice, PNJ) ; une ligne « butin » prépare un butin à vérifier avant de le publier.
 
 ### Tes vrais dés
+<!-- aide: des -->
 
 **Ce soir → Dés → Mes dés : Mes vrais dés**. Chaque jet de la fiche et du combat demande alors **J'ai lancé…** : tape la valeur de ton d20 (deux valeurs en avantage ou désavantage) et, si tu veux, celles des autres dés ; l'appli ajoute les bonus de ta fiche et signale le 20 et le 1 naturels. Un halfelin qui saisit un 1 au d20 se voit proposer sa Chance : **Relancer le dé** (le nouveau résultat compte) ou **Garder le 1**. **Lancer avec l'appli** reste possible à tout moment.
 
 ## 6. La compagnie et les Marches
+<!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos -->
 
 - **Base commune** : PNJ, lieux, factions, objets, créatures rencontrées, indices. Chaque fiche a son historique, ses liens retour et ses commentaires. Les statistiques des monstres suivent le réglage du MJ (souvent « après révélation »).
 - **Liens vers les règles** : dans une fiche, une note ou le fil, écris `[[Boule de feu]]`, `[[À terre]]` ou `[[Sac sans fond]]` (en français ou en anglais) : le nom devient un lien vers la règle, dans la version de règles de la campagne. Au PC, survole-le pour un aperçu (Échap le ferme) et clique pour la fiche complète des **Règles** ; au téléphone, touche-le pour ouvrir la fiche sans quitter la page. Une fiche de la campagne qui porte le même nom passe avant la règle.
@@ -138,12 +152,14 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 - **Marches → Prochaines sorties** : **Proposer une expédition**, s'inscrire, donner ses **Disponibilités**. Après une expédition, le **chroniqueur** désigné reçoit un brouillon de rapport : **Écrire le rapport**, compléter, puis **Publier au groupe**.
 
 ## 7. Claude
+<!-- aide: claude settings/ia -->
 
 - **Connecteur Claude** (Réglages → Connecteur Claude) : copie l'adresse dans ton Claude (web, appli, Claude Code) ; il lit et écrit avec **tes** droits, jamais plus. Demande-lui « jet de Discrétion avec avantage », « prépare Bénédiction et lance-la », « ajoute une dague +1 à harmoniser ». Il te demande avant de changer ta fiche ou de publier. Guide complet : Réglages → Connecteur Claude → **Lire le guide complet**.
 - **Claude dans l'appli** (Plus → Claude) : questions, conseil de tour, règles, mémoire de la campagne. Il faut une clé Anthropic : la tienne (**Réglages → IA dans l'appli → Ma clé Anthropic**) ou celle de la campagne.
 - **Commande confiée à Claude** : avec l'IA activée, quand la barre de commande ne comprend pas (« Je n'ai pas compris… »), touche **Demander à Claude**. Il propose une commande et montre ce qu'elle ferait ; rien ne change avant **Appliquer** (ou **Garder en note**, **Annuler**). Pas pour un invité.
 
 ## 8. Réglages utiles
+<!-- aide: settings -->
 
 - **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés.
@@ -151,6 +167,7 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 - **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
 
 ## 9. Hors ligne et raccourcis
+<!-- aide: raccourcis -->
 
 Sans réseau, tes saisies attendent dans une file et partent au retour de la connexion, sans doublon. Si l'appli redémarre sans réseau, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart seule.
 
@@ -160,6 +177,18 @@ Sans réseau, tes saisies attendent dans une file et partent au retour de la con
 | / | recherche |
 | Ctrl+Z (⌘Z) | annuler |
 | Échap | fermer la fenêtre ouverte |
+| ? | aide de l'écran affiché |
+
+
+## 10. Aide, tutoriels et premiers pas
+<!-- aide: aide -->
+
+- **Plus → Aide** ouvre le centre d'aide : ce guide et celui du connecteur Claude (le MJ y trouve aussi le sien), découpés en sections avec un sommaire. La **recherche** parcourt tout le texte, sans tenir compte des accents (« initiative », « vrais dés », « harmoniser »…) ; un résultat ouvre la section. **Ouvrir l'écran**, sous une section, te mène à l'écran dont elle parle.
+- **Le « ? » de l'en-tête**, à côté du nom de l'écran (ou la touche **?** au clavier), ouvre l'aide de l'écran affiché, et son tutoriel s'il y en a un.
+- **Tutoriels** : des pas à pas pour créer ton personnage, la soirée et « Mon tour », lancer des dés, le sac et les sorts, le carnet et le wiki. Une bulle reste en bas de l'écran pendant que tu fais : **Ouvrir : …** te mène au bon écran, l'élément à toucher est entouré (**Montrer où** le ramène en vue) ; **Suivant**, **Précédent**, **Terminé**, et la croix pour arrêter. Le tutoriel continue si tu changes d'écran.
+- **Premiers pas** : une liste qui se coche toute seule quand c'est fait (personnage créé, premier jet de dés, objet dans le sac, note dans le carnet, fiche partagée au groupe, première soirée). Elle s'affiche sur l'accueil de Ce soir, avec la prochaine étape et **Montre-moi** ; **Ranger** la retire de l'accueil (elle reste dans l'aide, avec **Remettre en vue**).
+- **Lien vers une section** : le bouton de lien d'un titre copie son adresse, à envoyer à un autre membre ; le lien marche en français comme en anglais.
+- **Nouveautés** : après une mise à jour, le Grimoire propose une fois les nouveautés de la version ; elles restent dans **Aide → Nouveautés**.
 
 ---
 Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

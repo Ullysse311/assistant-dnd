@@ -14,6 +14,7 @@ import { closeAllSheets } from '../core/dom.js';
 import { flushPrefs } from '../core/prefs.js';
 import { useMoment, momentHtml, soireeModeHtml, holdWake } from './_soiree-mode.js';
 import { postFeed } from './session.js';
+import { firstStepsMini } from './_aide.js';
 
 let dragReady = false;
 const current = (ctx) => normalize(ctx.cprefs?.dashboard);
@@ -112,7 +113,7 @@ export default {
     const greet = greeting(ctx);
     const back = m.moment === 'live' && m.here && ctx.role !== 'gm' ? `<button type="button" class="btn primary" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>` : '';
     const head = `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}</div>
-      <div class="row">${back}${d ? `<button type="button" class="btn ${editing ? 'primary' : ''}" data-a="dash-edit" aria-pressed="${editing}">${icon(editing ? 'check' : 'edit')}<span>${th(editing ? 'dash.done' : 'dash.edit')}</span></button>` : ''}</div></header>${editing ? '' : momentHtml(ctx, m)}`;
+      <div class="row">${back}${d ? `<button type="button" class="btn ${editing ? 'primary' : ''}" data-a="dash-edit" aria-pressed="${editing}">${icon(editing ? 'check' : 'edit')}<span>${th(editing ? 'dash.done' : 'dash.edit')}</span></button>` : ''}</div></header>${editing ? '' : momentHtml(ctx, m) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
 
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>
