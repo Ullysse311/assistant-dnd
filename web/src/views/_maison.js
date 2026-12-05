@@ -1,8 +1,10 @@
 /* Contenu maison de la campagne (version de règles personnalisée) : panneau du MJ dans Réglages → Campagne.
    Liste par genre, création et modification par formulaire (champs du genre), brouillon ou publié, suppression,
-   import et export d'un fichier JSON, et « contenu maison seulement » par genre (settings.homebrewOnly).
+   import et export d'un fichier JSON, « contenu maison seulement » par genre (settings.homebrewOnly), et collage d'un
+   bloc de texte (monstre ou sort, _coller-logic.js) qui remplit le formulaire à vérifier.
    Le serveur valide tout (services/homebrew.js) ; ici, seulement la saisie. */
 import { HB_KINDS, SCHOOLS, RARITIES, SIZES, CRS, ITEM_CATS, toForm, fromForm, readImport } from './_maison-logic.js';
+import { parseBlock, formKeys, IMPORTANT, MAX_PASTE } from './_coller-logic.js';
 
 const KEY = (ctx) => ctx.path('/homebrew');
 const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -33,10 +35,70 @@ function kindFields(ctx, kind, v) {
   }
 }
 
-/** Formulaire complet d'une fiche ; résout la fiche au format SRD et la publication, ou null. */
-async function editForm(ctx, kind, rec = null) {
+// ------------------------------------------------------------ collage d'un bloc de texte
+const PASTABLE = ['monstre', 'sort'];
+const fieldLabel = (ctx, k) => (k === 'ab' ? ctx.t('hbp.abilities') : ctx.t(`hb.f.${k}`));
+/** Résumé d'une lecture : genre, langue, champs remplis, champs importants absents, lignes non reconnues. */
+function reportHtml(ctx, r) {
+  const { t, esc, icon } = ctx;
+  const keys = r.found;
+  const list = (ks) => ks.map((k) => fieldLabel(ctx, k)).join(', ');
+  const parts = [`<p><b>${esc(t('hbp.read', { kind: t('outils.srd.k.' + r.kind), lang: t('hbp.lang.' + r.lang) }))}</b> ${esc(keys.length ? t('hbp.found', { n: keys.length, list: list(keys) }) : t('hbp.nothing'))}</p>`];
+  if (r.missing.length) parts.push(`<p data-hbp="missing">${esc(t('hbp.missing', { list: list(r.missing) }))}</p>`);
+  if (r.unknown?.length) parts.push(`<p class="small">${esc(t('hbp.unread', { n: r.unknown.length, line: r.unknown[0].slice(0, 80) }))}</p>`);
+  if (r.lang === 'fr') parts.push(`<p class="small">${esc(t('hbp.frNote.' + r.kind))}</p>`);
+  parts.push(`<p class="small">${esc(t('hbp.check.' + r.kind))}</p>`);
+  return `<div class="banner ${r.missing.length ? 'warn' : 'ok'} hbp-report" role="status" data-key="hbp-report">${icon(r.missing.length ? 'question' : 'check')}<div>${parts.join('')}</div></div>`;
+}
+/** Zone repliée « Coller un bloc de texte » en tête du formulaire d'un monstre ou d'un sort. */
+function pasteBox(ctx) {
+  const { th } = ctx;
+  return `<details class="hbp-box" data-key="hbp-box"><summary>${th('hbp.box')}</summary>
+    <label class="sr" for="hbp-text">${th('hbp.text')}</label><textarea id="hbp-text" rows="8" maxlength="${MAX_PASTE}" placeholder="${th('hbp.ph')}" spellcheck="false"></textarea>
+    <div class="row wrap"><button type="button" class="btn" data-hbp="fill">${ctx.icon('copy')}<span>${th('hbp.fill')}</span></button></div>
+    <div class="hbp-out" data-hbp="out" aria-live="polite"></div></details>`;
+}
+/** Marque les champs remplis (et les importants absents) ; la marque s'efface à la première saisie. */
+function markFields(root, kind, r) {
+  root.querySelectorAll('.hbp-filled, .hbp-missing').forEach((x) => x.classList.remove('hbp-filled', 'hbp-missing'));
+  const wrap = (id) => root.querySelector(`[name="${id}"]`)?.closest('.field, .check');
+  for (const id of formKeys(kind, r.found)) wrap(id)?.classList.add('hbp-filled');
+  for (const id of formKeys(kind, r.missing.filter((k) => IMPORTANT[kind].includes(k)))) wrap(id)?.classList.add('hbp-missing');
+}
+/** Remplit les champs du formulaire avec ce qui a été lu (les autres champs gardent leur valeur). */
+function fillForm(root, kind, r) {
+  const v = toForm(kind, r.data);
+  for (const id of formKeys(kind, r.found)) {
+    const el = root.querySelector(`[name="${id}"]`);
+    if (!el || v[id] === undefined) continue;
+    if (el.type === 'checkbox') el.checked = !!v[id];
+    else if (el.tagName === 'SELECT') { if ([...el.options].some((o) => o.value === String(v[id]))) el.value = String(v[id]); }
+    else el.value = String(v[id] ?? '');
+  }
+}
+function wirePaste(ctx, kind, sh, first) {
+  const root = sh?.el || sh;
+  if (!root) return;
+  if (first) markFields(root, kind, first);
+  root.addEventListener('input', (e) => { e.target.closest?.('.hbp-filled, .hbp-missing')?.classList.remove('hbp-filled', 'hbp-missing'); });
+  root.querySelector('[data-hbp="fill"]')?.addEventListener('click', () => {
+    const out = root.querySelector('[data-hbp="out"]');
+    const text = root.querySelector('#hbp-text')?.value || '';
+    const auto = parseBlock(text);
+    if (auto.kind && auto.kind !== kind) { out.innerHTML = `<p class="banner warn" role="alert">${ctx.esc(ctx.t('hbp.mismatch', { kind: ctx.t('outils.srd.k.' + auto.kind) }))}</p>`; return; }
+    const r = parseBlock(text, { kind });
+    if (!r.kind || !r.found.length) { out.innerHTML = `<p class="banner warn" role="alert">${ctx.esc(ctx.t(r.error === 'empty' ? 'hbp.empty' : 'hbp.unknown'))}</p>`; return; }
+    fillForm(root, kind, r);
+    markFields(root, kind, r);
+    out.innerHTML = reportHtml(ctx, r);
+    ctx.announce?.(ctx.t('hbp.filled', { n: r.found.length }));
+  });
+}
+
+/** Formulaire complet d'une fiche ; résout la fiche au format SRD et la publication, ou null. o.prefill : lecture d'un bloc collé. */
+async function editForm(ctx, kind, rec = null, { prefill = null } = {}) {
   const { t } = ctx;
-  const v = { ...toForm(kind, rec?.data || {}), published: rec ? rec.published : true };
+  const v = { ...toForm(kind, prefill ? prefill.data : rec?.data || {}), published: rec ? rec.published : true };
   const fields = [
     { id: 'n', label: t('hb.f.n'), value: v.n, required: true, maxlength: 120, autofocus: true },
     { id: 'fr', label: t('hb.f.fr'), value: v.fr, maxlength: 120 },
@@ -44,7 +106,9 @@ async function editForm(ctx, kind, rec = null) {
     { id: 'd', label: t('hb.f.d'), value: v.d, type: 'textarea', rows: 6, full: true, hint: t('hb.mdHint') },
     { id: 'published', label: t('hb.f.published'), value: v.published, type: 'checkbox', full: true, hint: t('hb.publishedHint') },
   ];
-  const out = await ctx.form({ title: t(rec ? 'hb.editT' : 'hb.newT', { kind: t('outils.srd.k.' + kind) }), fields, ok: t('ui.save'), wide: true });
+  const pastable = PASTABLE.includes(kind);
+  const intro = `${prefill ? reportHtml(ctx, prefill) : ''}${pastable ? pasteBox(ctx) : ''}`;
+  const out = await ctx.form({ title: t(rec ? 'hb.editT' : 'hb.newT', { kind: t('outils.srd.k.' + kind) }), fields, ok: t('ui.save'), wide: true, intro, onMount: pastable ? (sh) => wirePaste(ctx, kind, sh, prefill) : undefined });
   return out ? { data: fromForm(kind, out), published: !!out.published } : null;
 }
 
@@ -67,6 +131,7 @@ export function maisonPanel(ctx) {
     <div class="chips">${HB_KINDS.map((k) => `<label class="chip check-chip"><input type="checkbox" data-a="hb-only" value="${k}"${only.has(k) ? ' checked' : ''}><span>${th('outils.srd.k.' + k)}</span></label>`).join('')}</div></fieldset>`;
   return `<p class="hint">${th('hb.intro')}</p>
     <div class="row wrap" data-key="hb-actions"><button type="button" class="btn primary" data-a="hb-new">${icon('plus')}<span>${th('hb.new')}</span></button>
+      <button type="button" class="btn" data-a="hb-paste">${icon('copy')}<span>${th('hbp.paste')}</span></button>
       <label class="btn"><input type="file" accept="application/json,.json" data-a="hb-import" class="sr">${icon('mjUpload')}<span>${th('hb.import')}</span></label>
       <a class="btn ghost" href="${esc(ctx.path('/homebrew/export'))}" download="contenu-maison.json">${icon('mjDownload')}<span>${th('hb.export')}</span></a></div>
     ${listHtml}${onlyHtml}`;
@@ -82,6 +147,26 @@ export const maisonActions = {
     const r = await editForm(ctx, pick.kind);
     if (!r) return;
     const res = await ctx.api.post(KEY(ctx), { kind: pick.kind, ...r }, { queue: false });
+    refresh(ctx);
+    ctx.toast(t('hb.created', { name: res.data.n }), { type: 'ok' });
+  },
+  'hb-paste': async (el, ctx) => {
+    const { t } = ctx;
+    const v = await ctx.form({
+      title: t('hbp.title'), wide: true, ok: t('hbp.fill'),
+      intro: `<p class="hint">${ctx.esc(t('hbp.intro'))}</p>`,
+      fields: [
+        { id: 'text', label: t('hbp.text'), type: 'textarea', rows: 12, full: true, maxlength: MAX_PASTE, required: true, autofocus: true, placeholder: t('hbp.ph') },
+        { id: 'kind', label: t('hbp.kind'), type: 'seg', value: 'auto', full: true, options: [['auto', t('hbp.auto')], ['monstre', t('outils.srd.k.monstre')], ['sort', t('outils.srd.k.sort')]] },
+      ],
+      validate: (x) => { const r = parseBlock(x.text, { kind: x.kind }); return r.kind && r.found.length ? '' : t(r.error === 'empty' ? 'hbp.empty' : 'hbp.unknown'); },
+    });
+    if (!v) return;
+    const r = parseBlock(v.text, { kind: v.kind });
+    if (!r.kind) return;
+    const out = await editForm(ctx, r.kind, null, { prefill: r });
+    if (!out) return;
+    const res = await ctx.api.post(KEY(ctx), { kind: r.kind, ...out }, { queue: false });
     refresh(ctx);
     ctx.toast(t('hb.created', { name: res.data.n }), { type: 'ok' });
   },
