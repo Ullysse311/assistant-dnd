@@ -292,3 +292,21 @@
 .sc-table th, .sc-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .sc-table thead th { font-size: .85rem; color: var(--muted); font-weight: 600; }
 .sc-table tbody th { font-weight: 500; }
+
+/* Marchand (Générateurs → Marchand, Butin → Marchands) */
+/* article : nom | prix | stock | boutons ; au téléphone, le nom sur sa ligne puis prix, stock et boutons alignés */
+.shop-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto 7.5em auto; align-items: center; gap: 4px 12px; }
+.shop-price { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.shop-stock { white-space: nowrap; }
+.shop-acts { display: flex; gap: 4px; justify-content: flex-end; }
+.shop-acts:empty { display: none; }
+@media (max-width: 560px) {
+  .shop-lines li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .shop-lines li > .grow { grid-column: 1 / -1; }
+  .shop-price { text-align: left; }
+}
+.shop-sold { display: block; }
+.shop-line.out { opacity: .6; }
+.shop-buyer { gap: 10px; align-items: center; margin-bottom: 10px; }
+.shop-buyer select { width: auto; min-width: 160px; }
+.shop-card h3 { margin: 0; display: flex; align-items: center; gap: 6px; }

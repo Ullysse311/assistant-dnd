@@ -241,7 +241,9 @@ button.wk-vis:hover { background: var(--surface2); }
 .seg.full.wk-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wk-tabs span { justify-content: center; }
 .wk-tabs label > span { white-space: normal; text-align: center; line-height: 1.15; padding: 4px 8px; }
-@media (min-width: 720px) { .seg.full.wk-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* nombre d'onglets impair sur deux colonnes : le dernier prend toute la ligne */
+.seg.full.wk-tabs label:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 720px) { .seg.full.wk-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); } .seg.full.wk-tabs label:last-child:nth-child(odd) { grid-column: auto; } }
 .wk-tabs label { display: flex; }
 .wk-tabs label > span { flex: 1; }
 .wk-tabbody { gap: var(--gap); }

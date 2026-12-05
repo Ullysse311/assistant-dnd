@@ -9,7 +9,7 @@ import { notifyUser, notifyMembers } from './notifications.js';
 import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 import { excerptOf } from '../../shared/excerpt.js';
 
-export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list'];
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;
@@ -333,6 +333,8 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
+  // boutique du marchand : tenue et modifiée par le MJ seul (prix et stock ; les achats passent par services/shops.js)
+  if (!actor.isGm && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
   if (v.data !== undefined) v.data = guardMapWrite(actor, row, parseJson(row.data), v.data);
   if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);
   const t = now();
@@ -399,6 +401,7 @@ function guardCreate(actor, type, data) {
     if ((Array.isArray(data.signups) ? data.signups : []).some((x) => x && x.userId !== actor.userId)) throw forbidden('Tu ne peux inscrire que toi-même.');
   }
   if ((type === 'rumor' || type === 'theory') && data.status !== undefined && data.status !== null && data.status !== 'open') gmOnly();
+  if (type === 'shop') throw forbidden('Seul le MJ ouvre une boutique.');
 }
 
 function guardData(actor, row, before, after) {

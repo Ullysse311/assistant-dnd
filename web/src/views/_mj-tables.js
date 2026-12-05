@@ -99,6 +99,8 @@ export function seeded(seed = 1) {
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length) % arr.length];
 
 function npcName(L, rng) { return `${pick(FIRST, rng)} ${pick(L.surname, rng)}`; }
+/** Nom de PNJ seul (marchand, aubergiste…), dans la langue voulue. */
+export const personName = (lang = 'fr', rng = Math.random) => npcName(T[lang === 'en' ? 'en' : 'fr'], rng);
 
 function frTavernName(L, rng) {
   const [n, g, el] = pick(L.tavernNounFr, rng);

@@ -72,7 +72,7 @@ Temps réel : chaque nouvelle ligne du journal envoie aux administrateurs actifs
 
 ## Entrées (tout ce qui s'écrit : notes, wiki, quêtes, butin…)
 
-Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table, list`.
+Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table, list, shop`.
 Visibilités : `private` (moi seul), `gm` (moi + MJ), `group` (tous), `custom` (moi + `acl: [userId]`).
 `collab` : page commune modifiable par tous les joueurs (par défaut à la publication pour `npc, place, faction, item, quest, creature, clue, rumor, theory, map, pin`).
 
@@ -91,6 +91,8 @@ Objet entrée : `{ id, campaignId, ownerId, ownerName, type, title, body (Markdo
 | POST | `…/entries/:id/comments` ; DELETE `/campaigns/:cid/comments/:commentId` | `{ body }` |
 | POST | `…/entries/:id/vote` | `{ value: -1|0|1 }` → `{ up, down, mine }` |
 | POST | `…/entries/:id/resolve` | MJ : classe une question « Au MJ » `{ resolved, answer? }` (notifie le joueur) |
+| POST | `/campaigns/:cid/shops/:id/buy` | `{ i, qty, characterId }` : achète `qty` exemplaires de la ligne `i` d'une boutique lisible, tenue par un MJ, pour un de mes personnages (pas un invité). Prix de la boutique (jamais celui du client), stock réservé puis action `buy` du moteur ; si elle échoue (pas assez d'argent), rien n'est vendu. 409 si le stock manque → `{ shop, sale, character, q, d, msgs }` |
+| POST | `/campaigns/:cid/shops/:id/refund` | `{ i, saleId }` : l'acheteur annule : l'objet quitte la ligne du sac qui l'a reçu, l'argent revient, le stock est remis → `{ shop, character }` |
 
 Liens dans le texte : `[[entry:ID]]` ou `[[entry:ID|libellé]]` (créent des liens et rétroliens) ; `@identifiant` notifie la personne si elle peut lire l'entrée. Le serveur transforme aussi `@Nom` (jusqu'à 6 mots) et `[[Nom]]` en `[[entry:ID|Nom]]`, à la création et à la modification, quand **une seule** fiche lisible par l'auteur porte ce titre (types `npc, place, faction, item, quest, creature, clue` ; accents et casse ignorés) ; un texte publié au groupe ne pointe que vers des fiches publiées. Sinon le texte reste tel quel ; le code, les adresses e-mail et les liens existants ne sont pas touchés.
 
@@ -121,6 +123,7 @@ Liens vers les règles (client, au rendu) : un `[[Nom]]` resté sans fiche devie
 - `achievement` : `icon`, `earnedAt`, `by: userId[]`. `counter` : `value`, `step`. `reminder` : `due`, `done`.
 - `table` (table aléatoire du MJ, privée par défaut) : `rows: [{ text, w }]` (`w` = poids, 1 par défaut ; le dé de la table est la somme des poids). Le texte d'une ligne peut contenir des dés (`2d6`) et des renvois `[[Titre d'une autre table]]`, résolus au tirage par le client.
 - `list` (liste de fiches de règles, privée à la création ; Règles → Listes) : `items: [{ k, id, n, fr, note? }]` (genre et id de la référence de la campagne, noms anglais et français gardés pour l'export ; 300 éléments au plus côté client). Partage par la visibilité de l'entrée ; `collab` (auteur seulement) laisse la table ajouter et retirer des fiches. Export Markdown et CSV faits par le client.
+- `shop` (boutique du marchand ; création et modification par le MJ seul, privée à l'enregistrement, ouverte à la table par sa visibilité) : `size: hamlet|village|town|city|metropolis`, `kind: general|smith|alchemist|arcane`, `markup: cheap|fair|dear`, `keeper` (nom du marchand), `lines: [{ k: equipement|objet|scroll, id, n, fr, cp (prix unitaire en pc), qty (stock, null = illimité), rar?, ref?: { k, id } (fiche liée : objet d'origine d'une variante, sort d'un parchemin), args (champs d'objet remis au sac : name, nameEn, cat, weight, value, rarity, attunement, desc, weapon, armor, charges ; aucun bonus), sold?: [{ id, characterId, name, qty, cp, by, at, itemId }] }]`. Tirage par le client (`_marchand-logic.js`) ; achats par les routes `shops`, jamais par PATCH d'un joueur.
 
 ## Personnages
 

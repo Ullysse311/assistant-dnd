@@ -114,6 +114,11 @@ const EXACT = {
   'Caractéristiques : six valeurs attendues (FOR, DEX, CON, INT, SAG, CHA).': 'Ability scores: six values expected (STR, DEX, CON, INT, WIS, CHA).',
   'Facteur de puissance : 0, 1/8, 1/4, 1/2 ou un entier de 1 à 30.': 'Challenge rating: 0, 1/8, 1/4, 1/2 or a whole number from 1 to 30.',
   'Fichier de contenu maison : liste « items » attendue.': 'Homebrew file: an “items” list is expected.',
+  // marchand
+  'Seul le MJ tient une boutique.': 'Only the GM runs a shop.', 'Seul le MJ ouvre une boutique.': 'Only the GM can open a shop.',
+  'Boutique introuvable.': 'Shop not found.', 'Cette boutique n’est pas tenue par le MJ.': 'This shop is not run by the GM.',
+  'Article introuvable.': 'Item not found in this shop.', 'Un invité ne peut rien acheter.': 'Guests cannot buy anything.',
+  'Achat introuvable.': 'Purchase not found.', 'Seul l’acheteur peut annuler son achat.': 'Only the buyer can cancel a purchase.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
@@ -129,6 +134,9 @@ const PATTERNS = [
   [/^Il ne reste que (\d+) « (.+) » dans ce butin\.$/, (m) => `Only ${m[1]} “${m[2]}” left in this loot.`],
   [/^« (.+) » a déjà été pris par (.+)\.$/, (m) => `“${m[1]}” has already been taken by ${m[2]}.`],
   [/^« (.+) » a déjà été pris\.$/, (m) => `“${m[1]}” has already been taken.`],
+  // marchand
+  [/^Il ne reste que (\d+) « (.+) »\.$/, (m) => `Only ${m[1]} “${m[2]}” left.`],
+  [/^« (.+) » est épuisé\.$/, (m) => `“${m[1]}” is sold out.`],
   [/^Valeur interdite : « (.+) »\.$/, (m) => `Forbidden value: "${m[1]}".`],
   [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
   [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],

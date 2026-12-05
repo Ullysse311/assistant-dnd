@@ -170,7 +170,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
     if (attempt >= 3) throw conflict('La fiche change trop vite : réessaie.');
     return applyAction(ctx, actor, id, action, args, attempt + 1); // nouvelle tentative sur la version fraîche
   }
-  return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [] };
+  return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [], ...(res.data ? { data: res.data } : {}) };
 }
 
 /** Enregistrement d'une fiche par un autre service (bonus du MJ) : révision, activité et temps réel, comme une action. */

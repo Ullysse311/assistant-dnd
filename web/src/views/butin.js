@@ -12,13 +12,14 @@ import { toCp, magicItems } from './_wikilib.js';
 import { lootLeft, lootTakers } from './_g1-logic.js';
 import { hasOwnCharacter } from './_objet.js';
 import { srdRef } from './_peek.js';
+import { shopsTab, shopActions } from './_marchand.js';
 
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
 const debtKey = (ctx) => ctx.path('/entries?type=debt&limit=500&full=1');
 const sessKey = (ctx) => ctx.path('/entries?type=session&limit=300');
-const TABS = ['loot', 'stash', 'debts', 'magic'];
-const TAB_ICON = { loot: 'coin', stash: 'wkChest', debts: 'wkScale', magic: 'spark' };
+const TABS = ['loot', 'shops', 'stash', 'debts', 'magic'];
+const TAB_ICON = { loot: 'coin', shops: 'bag', stash: 'wkChest', debts: 'wkScale', magic: 'spark' };
 const COINS = ['pp', 'gp', 'ep', 'sp', 'cp'];
 
 /** Partage d'un butin (dîme de la campagne si le butin n'en fixe pas). */
@@ -301,14 +302,17 @@ export default {
     ctx.use(sessKey(ctx)); // pour proposer la session dans le formulaire
     const hlLoot = ctx.route.params.get('loot');
     if (hlLoot && ctx.ui._hl !== hlLoot) { ctx.ui._hl = hlLoot; ctx.ui.tab = 'loot'; setTimeout(() => document.getElementById('loot-' + hlLoot)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
+    const hlShop = ctx.route.params.get('shop');
+    if (hlShop && ctx.ui._hlShop !== hlShop) { ctx.ui._hlShop = hlShop; ctx.ui.tab = 'shops'; setTimeout(() => document.getElementById('shop-' + hlShop)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
     const tab = TABS.includes(ctx.ui.tab) ? ctx.ui.tab : 'loot';
     const head = `<header class="view-h" data-key="head"><div><h1>${th('nav.butin')}</h1><p>${th('wiki.loot.intro', { guild: W.guildName(ctx), pct: pct(W.titheRate(ctx)) })}</p></div></header>`;
     const seg = `<div class="seg full wk-tabs" role="radiogroup" aria-label="${th('wiki.loot.tabs')}" data-key="tabs">${TABS.map((x) => `<label><input type="radio" name="wktab" value="${x}" data-a="wk-tab"${x === tab ? ' checked' : ''}><span>${icon(TAB_ICON[x])}${th('wiki.loot.tab.' + x)}</span></label>`).join('')}</div>`;
-    const body = tab === 'stash' ? stashTab(ctx) : tab === 'debts' ? debtsTab(ctx) : tab === 'magic' ? magicTab(ctx) : lootTab(ctx);
+    const body = tab === 'stash' ? stashTab(ctx) : tab === 'debts' ? debtsTab(ctx) : tab === 'magic' ? magicTab(ctx) : tab === 'shops' ? shopsTab(ctx) : lootTab(ctx);
     return `${head}${W.subnav(ctx, 'butin')}${seg}<div class="wk-tabbody stack" data-key="tab-${tab}">${body}</div>`;
   },
   actions: {
     ...W.SHARED_ACTIONS,
+    ...shopActions,
     'wk-tab': (el, ctx) => ctx.set({ tab: el.value }),
     'wk-loot-new': async (el, ctx) => {
       const v = await lootSheet(ctx, null);

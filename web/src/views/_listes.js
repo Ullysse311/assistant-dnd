@@ -222,7 +222,7 @@ export function listActions(useIdx) {
 /** Éléments d'une liste sur sa page générique (recherche, liens) : liens vers les règles et lien vers le compendium. */
 export function listEntryHtml(ctx, e, srdRef) {
   const items = listItems(e);
-  const href = ctx.href({ cid: ctx.cid, view: 'regles' }) + `?list=${encodeURIComponent(e.id)}`;
+  const href = ctx.href({ cid: ctx.cid, view: 'regles', params: { list: e.id } });
   return `<section class="ls-entry" data-key="ls-entry"><p class="small muted">${ctx.th('ls.count', { n: items.length })}</p>
     <ul class="list ls-items">${items.map((it) => `<li data-key="lse-${ctx.esc(it.k)}-${ctx.esc(it.id)}">${srdRef(ctx, it.k, it.id, name(ctx, it))}${it.note ? ` <span class="ls-note">${ctx.esc(it.note)}</span>` : ''}</li>`).join('')}</ul>
     <a class="btn sm" href="${ctx.esc(href)}">${ctx.icon('book')}<span>${ctx.th('ls.openRules')}</span></a></section>`;
