@@ -2,7 +2,7 @@
    PNJ maison ; composition créature × nombre, total d'XP, difficulté indicative 2024 SEULEMENT si la table de budget
    figure dans les règles SRD locales (sinon le total d'XP seul : on n'invente pas de valeurs), notes, lancement dans le
    combat partagé en un clic (initiative tirée, créatures cachées ou non). Jamais de statistiques côté joueurs. */
-import { isGm, gmOnly, head, skel, errBox, emptyBox, refreshEntries, useMonsters, useRules, SRD_ATTRIB_KEY } from './_mj.js';
+import { isGm, gmOnly, head, skel, errBox, emptyBox, refreshEntries, useMonsters, useRules, srdAttribHtml, monstersKey } from './_mj.js';
 import { useParty, openPartyPicker } from './_mj-pj.js';
 import { levelsOf } from './_marches-logic.js';
 import { launchEncounter, crText } from './_mj-flows.js';
@@ -95,7 +95,7 @@ function builder(ctx, e, monsters, table, party) {
         <p class="small">${ctx.th('mj.enc.totalLine', { n: s.count, per: ctx.fmtNum(s.perChar || 0), size: st.size })}</p>
         ${s.budget ? `<p class="small">${ctx.th('mj.enc.budget', { low: ctx.fmtNum(s.budget.low), moderate: ctx.fmtNum(s.budget.moderate), high: ctx.fmtNum(s.budget.high) })}</p>` : `<p class="small muted">${ctx.th('mj.enc.noBudget')}</p>`}</div>
       <div class="field"><label for="enc-notes">${ctx.th('mj.enc.notes')}</label><textarea id="enc-notes" name="notes" rows="3" maxlength="4000" data-keep="1">${esc(st.notes)}</textarea></div>
-      <p class="xsmall muted">${ctx.th(SRD_ATTRIB_KEY)}</p>
+      <p class="xsmall muted">${srdAttribHtml(ctx)}</p>
       <div class="form-err" role="alert"></div></form>`;
   };
   const s = sheet({
@@ -182,16 +182,16 @@ export default {
     }
     return `${head(ctx, 'nav.rencontres', 'mj.enc.intro', tools)}
       <p class="banner small" data-key="party">${icon('users')}<span class="grow">${th('mj.enc.party', { n: party.size, level: party.level })} ${party.source !== 'none' ? `<span class="muted">${th('marches.party.srcShort.' + party.source)}</span>` : ''}${table ? '' : ` ${th('mj.enc.noBudgetShort')}`}</span><button type="button" class="btn sm ghost" data-a="mh-party-pick">${icon('users')}<span>${th('marches.party.pickShort')}</span></button></p>
-      ${list}<p class="xsmall muted mj-attrib" data-key="attrib">${th(SRD_ATTRIB_KEY)}</p>`;
+      ${list}<p class="xsmall muted mj-attrib" data-key="attrib">${srdAttribHtml(ctx)}</p>`;
   },
   actions: {
     'enc-new': (el, ctx) => {
-      const mons = ctx.store.get('/data/srd-monstres.json') || [];
+      const mons = ctx.store.get(monstersKey()) || [];
       builder(ctx, null, mons, budgetTable(ctx.store.get('/data/srd-regles.json')), partyOf(ctx));
     },
     'enc-edit': (el, ctx) => {
       const e = findEnc(ctx, el.dataset.id);
-      if (e) builder(ctx, e, ctx.store.get('/data/srd-monstres.json') || [], budgetTable(ctx.store.get('/data/srd-regles.json')), partyOf(ctx));
+      if (e) builder(ctx, e, ctx.store.get(monstersKey()) || [], budgetTable(ctx.store.get('/data/srd-regles.json')), partyOf(ctx));
     },
     'enc-dup': async (el, ctx) => {
       const e = findEnc(ctx, el.dataset.id);

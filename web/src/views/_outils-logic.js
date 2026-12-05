@@ -7,7 +7,7 @@ import { norm } from '../core/util.js';
 export const SRD_FILTERS = [
   ['all', null], ['sort', ['sort']], ['monstre', ['monstre']], ['objet', ['objet']], ['equipement', ['equipement']],
   ['regle', ['regle', 'glossaire', 'action', 'outil']], ['etat', ['etat']], ['classe', ['classe', 'sousclasse']],
-  ['aptitude', ['aptitude']], ['don', ['don']], ['espece', ['espece']], ['autre', ['maitrise', 'propriete', 'poison']],
+  ['aptitude', ['aptitude']], ['don', ['don']], ['espece', ['espece', 'historique']], ['autre', ['maitrise', 'propriete', 'poison']],
 ];
 const SCHOOLS = { Abjuration: 'Abjuration', Divination: 'Divination', Enchantement: 'Enchantment', Évocation: 'Evocation', Illusion: 'Illusion', Invocation: 'Conjuration', Nécromancie: 'Necromancy', Transmutation: 'Transmutation' };
 const RARITY = { Commun: 'Common', 'Peu commun': 'Uncommon', Rare: 'Rare', 'Très rare': 'Very Rare', Légendaire: 'Legendary', Artefact: 'Artifact' };
@@ -40,6 +40,7 @@ export function srdSub(r, lang = 'fr') {
     case 'sousclasse': return s.replace(/^Sous-classe · (.+)$/, (x, c) => `Subclass · ${CLASS_FR_EN[c] || c}`);
     case 'don': return s.replace(/^Don/, 'Feat').replace(/-/g, ' ');
     case 'espece': return 'Species';
+    case 'historique': return 'Background';
     case 'maitrise': return 'Weapon Mastery property';
     case 'propriete': return 'Weapon property';
     case 'poison': return s.replace(/ po$/, ' gp');

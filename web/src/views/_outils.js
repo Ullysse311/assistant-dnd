@@ -14,6 +14,8 @@ import { t, th } from '../core/i18n.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { copy } from '../core/dom.js';
 import { store } from '../core/store.js';
+import { refKey, refUrl, currentRuleset, currentRulesetInfo } from '../core/ruleset.js';
+import { RULESETS, rulesetName } from '../../../shared/rulesets.js';
 
 // actions communes à mes vues et modules (préfixe ou-)
 registerGlobalActions({
@@ -52,9 +54,15 @@ export async function loadJson(url) {
 /** Lecture réactive d'un fichier de web/data (mis en cache par le magasin et le service worker). */
 export const useData = (ctx, file) => ctx.use(`data:/data/${file}`, { loader: () => loadJson(`/data/${file}`), ttl: 24 * 3600 * 1000 });
 
+/** Lecture réactive d'un fichier de référence de la version de règles de la campagne (core/ruleset.js). */
+export const useRefData = (ctx, file) => ctx.use(refKey(file), { loader: () => loadJson(refUrl(file)), ttl: 24 * 3600 * 1000 });
+
 /** Attribution CC-BY-4.0 du SRD 5.2.1 (texte officiel, en anglais, tel que demandé par la licence). */
-export const SRD_ATTRIBUTION = 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.';
-export const attributionHtml = () => `<p class="ou-attrib" data-key="srd-attrib">${th('outils.srd.attrib')} <span lang="en">${esc(SRD_ATTRIBUTION)}</span></p>`;
+export const SRD_ATTRIBUTION = RULESETS.srd52.attribution;
+/** Attribution de la version de règles de la campagne affichée (texte exigé par sa licence, en anglais). */
+export const attributionHtml = () => `<p class="ou-attrib" data-key="srd-attrib-${esc(currentRuleset())}">${th(currentRuleset() === 'srd52' ? 'outils.srd.attrib' : 'outils.srd.attribOther', { name: currentRulesetInfo().short })} <span lang="en">${esc(currentRulesetInfo().attribution)}</span></p>`;
+/** Pastille « version de règles » en tête du compendium (rien pour le SRD 5.2.1, la version historique). */
+export const rulesetBadge = (ctx) => (currentRuleset() === 'srd52' ? '' : `<p class="pill line ou-ruleset" data-key="ruleset">${ctx.icon('book')}${ctx.th('outils.srd.ruleset', { name: rulesetName(currentRuleset(), ctx.lang) })}</p>`);
 
 // ------------------------------------------------------------ flux SSE de l'IA
 /**

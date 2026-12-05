@@ -11,6 +11,7 @@ import { logAdmin } from '../lib/audit.js';
 import { parseJson, toJson } from '../db/index.js';
 import { getUser } from './users.js';
 import { invalidateNames } from './entries.js';
+import { checkSettings } from './campaigns.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
@@ -285,7 +286,7 @@ export function createCampaign(ctx, admin, { name, settings = {}, gmUserId } = {
   const t = now();
   const nm = str(name, { name: 'nom', min: 1, max: 120 });
   ctx.db.transaction(() => {
-    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, nm, toJson(obj(settings, { name: 'réglages', maxBytes: 50000 }) || {}), t);
+    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, nm, toJson(checkSettings(obj(settings, { name: 'réglages', maxBytes: 50000 }) || {}, { creating: true })), t);
     ctx.db.prepare("INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, 'gm', ?)").run(id, gm.id, t);
   })();
   invalidateNames(ctx);

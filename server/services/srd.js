@@ -1,15 +1,32 @@
-// Référence SRD 5.2.1 (CC-BY-4.0) : index de recherche et fiches détaillées, chargés à la demande depuis web/data
+// Référence de règles : index de recherche et fiches détaillées, chargés à la demande depuis web/data.
+// Un jeu de données par jeu de règles (shared/rulesets.js) : SRD 5.2.1 à la racine de web/data, les autres dans
+// web/data/rulesets/<id>/ (mêmes fichiers, mêmes champs). Chaque fonction prend le jeu de règles en option
+// (`ruleset`, celui de la campagne : rulesetFor) ; sans lui, SRD 5.2.1.
 import fs from 'node:fs';
 import path from 'node:path';
+import { RULESETS, rulesetId, dataDir } from '../../shared/rulesets.js';
 
-export const ATTRIBUTION = 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.';
-export const KINDS = ['sort', 'monstre', 'objet', 'equipement', 'glossaire', 'action', 'etat', 'regle', 'outil', 'aptitude', 'sousclasse', 'don', 'espece', 'maitrise', 'propriete', 'poison', 'classe'];
+/** Attribution du SRD 5.2.1 (jeu par défaut) ; celle d'un autre jeu : attributionOf(ruleset). */
+export const ATTRIBUTION = RULESETS.srd52.attribution;
+export const attributionOf = (ruleset) => RULESETS[rulesetId(ruleset)].attribution;
+export const KINDS = ['sort', 'monstre', 'objet', 'equipement', 'glossaire', 'action', 'etat', 'regle', 'outil', 'aptitude', 'sousclasse', 'don', 'espece', 'historique', 'maitrise', 'propriete', 'poison', 'classe'];
 
-let cache = null;
+/** Jeu de règles d'une campagne (réglage settings.ruleset), SRD 5.2.1 par défaut ou si la campagne est inconnue. */
+export function rulesetFor(ctx, campaignId) {
+  if (!campaignId) return rulesetId(null);
+  try {
+    const row = ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(campaignId);
+    return rulesetId(row ? JSON.parse(row.settings || '{}').ruleset : null);
+  } catch { return rulesetId(null); }
+}
+
+const caches = new Map();
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+const dirOf = (ctx, ruleset) => (dataDir(ruleset) ? path.join(ctx.config.srdDir, dataDir(ruleset)) : ctx.config.srdDir);
 function load(dir) {
-  if (cache && cache.dir === dir) return cache;
+  const cache = caches.get(dir);
+  if (cache) return cache;
   const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; } };
   const byKind = new Map();
   const put = (kind, arr) => { const m = byKind.get(kind) || new Map(); for (const x of arr || []) m.set(x.id, x); byKind.set(kind, m); };
@@ -20,19 +37,20 @@ function load(dir) {
   for (const r of read('srd-regles.json') || []) put(r.k || 'regle', [r]);
   const c = read('srd-classes.json') || {};
   put('classe', c.classes); put('sousclasse', c.subclasses); put('don', c.feats); put('espece', c.species);
-  put('maitrise', c.masteries); put('propriete', c.wprops); put('poison', c.poisons);
+  put('maitrise', c.masteries); put('propriete', c.wprops); put('poison', c.poisons); put('historique', c.backgrounds);
   for (const cl of c.classes || []) put('aptitude', (cl.f || []).map((f) => ({ ...f, cls: cl.n })));
   const index = (read('srd-index.json') || []).map(([kind, id, en, fr, sub]) => ({ kind, id, en, fr, sub, key: norm(`${en} ${fr}`) }));
   for (const cl of c.classes || []) index.push({ kind: 'classe', id: cl.id, en: cl.n, fr: cl.fr || '', sub: `Classe · d${cl.hd}`, key: norm(`${cl.n} ${cl.fr}`) });
-  cache = { dir, byKind, index, ok: index.length > 0 };
-  return cache;
+  const out = { dir, byKind, index, ok: index.length > 0 };
+  caches.set(dir, out);
+  return out;
 }
 
-export function available(ctx) { return load(ctx.config.srdDir).ok; }
+export function available(ctx, { ruleset } = {}) { return load(dirOf(ctx, ruleset)).ok; }
 
 /** Recherche : correspondance sur les noms anglais et français, les débuts de mot d'abord. */
-export function search(ctx, q, { kind, limit = 20 } = {}) {
-  const { index } = load(ctx.config.srdDir);
+export function search(ctx, q, { kind, limit = 20, ruleset } = {}) {
+  const { index } = load(dirOf(ctx, ruleset));
   const n = norm(q).trim();
   if (!n) return [];
   const words = n.split(/\s+/);
@@ -51,16 +69,16 @@ export function search(ctx, q, { kind, limit = 20 } = {}) {
   return scored.slice(0, Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20))).map(([, r]) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub }));
 }
 /** Toutes les fiches d'un type (listes de sorts d'une classe pour le connecteur Claude, 2.0). */
-export function all(ctx, kind) {
-  const m = load(ctx.config.srdDir).byKind.get(kind);
+export function all(ctx, kind, { ruleset } = {}) {
+  const m = load(dirOf(ctx, ruleset)).byKind.get(kind);
   return m ? [...m.values()] : [];
 }
-export function get(ctx, kind, id) {
-  const m = load(ctx.config.srdDir).byKind.get(kind);
+export function get(ctx, kind, id, { ruleset } = {}) {
+  const m = load(dirOf(ctx, ruleset)).byKind.get(kind);
   return m?.get(id) || null;
 }
 /** Texte lisible d'une fiche SRD (pour le connecteur Claude et l'IA), en français (en : version anglaise). */
-export function toText(kind, rec, lang = 'fr') {
+export function toText(kind, rec, lang = 'fr', { ruleset } = {}) {
   if (!rec) return '';
   const en = lang === 'en';
   const L = (fr, e) => (en ? e : fr);
@@ -92,6 +110,7 @@ export function toText(kind, rec, lang = 'fr') {
     const subs = [...new Set((rec.f || []).map((x) => x.sub).filter(Boolean))];
     if (subs.length) kv(L('Sous-classe du SRD', 'SRD subclass'), subs.join(', '));
   }
+  if (kind === 'don' && rec.pre) kv(L('Prérequis', 'Prerequisite'), rec.pre);
   if (rec.d) lines.push('', rec.d);
   section(L('Traits', 'Traits'), rec.tr);
   section(L('Traits', 'Traits'), rec.tr2);
@@ -100,6 +119,6 @@ export function toText(kind, rec, lang = 'fr') {
   section(L('Réactions', 'Reactions'), rec.re || rec.rea);
   section(L('Actions légendaires', 'Legendary Actions'), rec.la || rec.leg);
   if (rec.hl) lines.push('', `${L('Emplacement de niveau supérieur', 'Using a Higher-Level Spell Slot')}${en ? ':' : ' :'} ${rec.hl}`);
-  lines.push('', '_SRD 5.2.1, CC-BY-4.0_');
+  lines.push('', `_${RULESETS[rulesetId(ruleset)].short}, ${RULESETS[rulesetId(ruleset)].license}_`);
   return lines.join('\n');
 }

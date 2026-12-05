@@ -11,6 +11,7 @@ import * as characters from '../services/characters.js';
 import * as campaigns from '../services/campaigns.js';
 import * as searchSvc from '../services/search.js';
 import * as srd from '../services/srd.js';
+import { rulesetId } from '../../shared/rulesets.js';
 import * as dice from '../services/dice.js';
 import { listActivity } from '../services/activity.js';
 import * as combatSvc from '../services/combat.js';
@@ -238,7 +239,8 @@ export function buildServer(ctx, user) {
     let actor = null;
     try { actor = actorIn(campaign); } catch (e) { if (campaign) throw e; }
     const settings = actor ? myCampaigns().find((c) => c.id === actor.campaignId)?.settings || {} : {};
-    return srdStatsRule(ctx, actor, settings);
+    // jeu de règles de la campagne (versions de règles) : recherche et fiches dans ses données, avec son attribution
+    return { ...srdStatsRule(ctx, actor, settings), ruleset: rulesetId(settings.ruleset) };
   }
   /** Ligne de recherche SRD : un monstre dont les statistiques sont cachées perd son facteur de puissance. */
   const srdShown = (h, rule) => (h.kind === 'monstre' && !rule.canSee(h.id) ? hideMonsterSub(h) : h);
@@ -312,7 +314,7 @@ export function buildServer(ctx, user) {
     const actor = actorIn(campaign);
     const r = searchSvc.search(ctx, actor, q, { limit, types: types?.length ? types.join(',') : undefined });
     const rule = srdRuleIn(campaign);
-    const srdHits = include_srd && srd.available(ctx) ? srd.search(ctx, q, { limit: 8 }).map((h) => srdShown(h, rule)) : [];
+    const srdHits = include_srd && srd.available(ctx, rule) ? srd.search(ctx, q, { limit: 8, ruleset: rule.ruleset }).map((h) => srdShown(h, rule)) : [];
     const lines = [t.searchH(q), '', `## ${t.entriesH(r.entries.length)}`, ...(r.entries.length ? r.entries.map(F.entryLine) : [t.noEntryMatch])];
     if (r.characters.length) lines.push('', `## ${t.charactersH}`, ...r.characters.map(F.charLine));
     if (srdHits.length) lines.push('', `## ${t.srdH}`, ...srdHits.map((h) => srdHitLine(h, lang)));
@@ -634,31 +636,33 @@ export function buildServer(ctx, user) {
     description: D.srd_lookup(srdKindsHelp),
     input: { q: z.string().min(1).max(100), kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)).optional(), limit: z.number().int().min(1).max(50).default(10), campaign: campaignArg } },
   async ({ q, kind, limit, campaign }) => {
-    if (!srd.available(ctx)) return fail(t.srdMissing);
     const rule = srdRuleIn(campaign);
-    const items = srd.search(ctx, q, { kind: srdKindOf(kind), limit }).map((h) => srdShown(h, rule));
-    const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${srd.ATTRIBUTION}_`].join('\n');
-    return ok(text, { items, attribution: srd.ATTRIBUTION });
+    if (!srd.available(ctx, rule)) return fail(t.srdMissing);
+    const attribution = srd.attributionOf(rule.ruleset);
+    const items = srd.search(ctx, q, { kind: srdKindOf(kind), limit, ruleset: rule.ruleset }).map((h) => srdShown(h, rule));
+    const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${attribution}_`].join('\n');
+    return ok(text, { items, ruleset: rule.ruleset, attribution });
   });
 
   tool('srd_get', { hints: RO,
     description: D.srd_get,
     input: { kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)), id: z.string().min(1).max(120), campaign: campaignArg } },
   async ({ kind: kindIn, id, campaign }) => {
-    if (!srd.available(ctx)) return fail(t.srdMissing);
+    const rule = srdRuleIn(campaign);
+    if (!srd.available(ctx, rule)) return fail(t.srdMissing);
+    const attribution = srd.attributionOf(rule.ruleset);
     const kind = srdKindOf(kindIn);
-    const rec = srd.get(ctx, kind, id);
+    const rec = srd.get(ctx, kind, id, rule);
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);
     // 2.0 : statistiques des monstres selon le réglage du MJ (settings.srdStats), comme dans l'appli
     if (kind === 'monstre') {
-      const rule = srdRuleIn(campaign);
       if (!rule.canSee(rec.id)) {
         const name = lang === 'en' ? rec.n : rec.fr && rec.fr !== rec.n ? `${rec.n} (${rec.fr})` : rec.n;
         const why = rule.mode === 'never' ? t.srdStatsNever : t.srdStatsHidden;
-        return ok(`# ${name}\n${[rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}\n\n${srd.ATTRIBUTION}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, attribution: srd.ATTRIBUTION });
+        return ok(`# ${name}\n${[rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}\n\n${attribution}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, ruleset: rule.ruleset, attribution });
       }
     }
-    return ok(`${srdText(kind, rec, lang)}\n\n${srd.ATTRIBUTION}`, { kind, id, item: rec, attribution: srd.ATTRIBUTION });
+    return ok(`${srdText(kind, rec, lang, rule.ruleset)}\n\n${attribution}`, { kind, id, item: rec, ruleset: rule.ruleset, attribution });
   });
 
   // ============================================================ activité et récapitulatifs

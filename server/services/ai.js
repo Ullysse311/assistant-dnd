@@ -84,7 +84,8 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
   let maxTokens = 1500;
   const q = user.slice(0, 300);
   const related = () => { try { return searchAll(ctx, actor, q, { limit: 10 }).entries.map((e) => e.id); } catch { return []; } };
-  const srdBits = () => srd.search(ctx, q, { limit: 4 }).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id), L === 'en' ? 'en' : 'fr').slice(0, 2500)).join('\n\n');
+  const ruleset = srd.rulesetFor(ctx, actor.campaignId);
+  const srdBits = () => srd.search(ctx, q, { limit: 4, ruleset }).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id, { ruleset }), L === 'en' ? 'en' : 'fr', { ruleset }).slice(0, 2500)).join('\n\n');
 
   switch (mode) {
     case 'turn':

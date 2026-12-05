@@ -15,6 +15,7 @@ import * as W from './_wiki.js';
 import { itemRows, itemFormHtml, readItemForm, itemActionsHtml, giveItem } from './_objet.js'; // fiche « objet » structurée (chantier H)
 import { mdEntry, rememberTitles } from './_shared.js';
 import { normTitle } from './_espace-logic.js';
+import { srdApi } from '../core/ruleset.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -336,7 +337,7 @@ function srdHtml(ctx, e, can) {
   const open = ctx.ui.srdOpen === e.id;
   let stats = '';
   if (see && open) {
-    const q = ctx.use(`/api/srd/monstre/${encodeURIComponent(id)}`, { ttl: 24 * 3600 * 1000 });
+    const q = ctx.use(srdApi(`/monstre/${encodeURIComponent(id)}`), { ttl: 24 * 3600 * 1000 });
     stats = q.loading ? W.skel(4) : q.error ? `<p class="bad">${th('outils.loadError')}</p>` : `<div class="wk-srd-stats" data-key="srd-stats">${monsterBody(ctx, q.data?.item || {})}${attributionHtml()}</div>`;
   }
   const reveal = gm && rule.mode === 'revealed' && can ? `<label class="check wk-srd-reveal"><input type="checkbox" data-a="wk-srd-reveal"${e.data?.srdShown ? ' checked' : ''}><span>${th('reg.srd.reveal')}<small>${th('reg.srd.revealHint')}</small></span></label>` : '';

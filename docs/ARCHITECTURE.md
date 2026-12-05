@@ -10,7 +10,7 @@ Plateforme de groupe pour une campagne de jeu de rôle en SRD 5.2.1 (format West
 4. **Échapper toute donnée** insérée dans du HTML : `esc()` de `web/src/core/util.js`. Le Markdown passe par `md()` (sous-ensemble sûr).
 5. **Chaque module a ses tests.** Serveur : `node --test test/server`. Règles : `node --test test/shared`. Interface : `python3 test/e2e/run.py`.
 6. **Ne pas lancer `git`** si tu es un agent : l'orchestrateur committe. Ne modifie que les fichiers de ton périmètre ; si tu as besoin d'un changement ailleurs, écris-le dans ton rapport.
-7. **Pas de marque de l'éditeur** (nom de la gamme, logo, illustrations officielles). Seul le SRD 5.2.1 (CC-BY-4.0) est utilisé, avec son attribution officielle (texte anglais exact, sans autre mention de l'éditeur).
+7. **Pas de marque de l'éditeur** (nom de la gamme, logo, illustrations officielles). Seuls des documents sous licence ouverte sont utilisés (SRD 5.2.1 par défaut, SRD 5.1, tous CC-BY-4.0 ; voir « Versions de règles »), chacun avec son attribution officielle (texte anglais exact, sans autre mention de l'éditeur).
 
 ## Pile technique
 
@@ -112,6 +112,14 @@ Lecture d'une entrée par l'utilisateur `u` membre de la campagne (rôle `r`) :
 Écriture : l'auteur ; pour une entrée `group` avec `collab = 1` (page de wiki commune), tout membre `player` ou `gm` ; le MJ peut modérer (modifier/masquer) toute entrée `group`. Un invité (`guest`) n'écrit jamais. Une entrée supprimée (`deleted_at`) n'est visible que de son auteur (corbeille). Le filtre SQL unique est `perms.entryReadableSql()`.
 
 Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` (`full` = fiche, `status` = nom, classe, niveau, état de santé en mot, `name` = nom seul). Les MJ selon `share_gm` (défaut `full`). `perms.projectCharacter(char, viewer, role)` produit la vue autorisée.
+
+## Versions de règles (settings.ruleset)
+
+- Registre : `shared/rulesets.js` (module pur). Chaque version a un identifiant (`srd52`, `srd51`), sa licence, son attribution, son dossier de données (`data` : `''` pour le SRD 5.2.1 à la racine de `web/data`, `rulesets/<id>` sinon) et son moteur (`engine`).
+- Données : mêmes fichiers et mêmes champs que le SRD 5.2.1 (`srd-sorts.json`, `srd-monstres.json`, `srd-objets.json`, `srd-equipement.json`, `srd-regles.json`, `srd-classes.json`, `srd-index.json`), plus le genre `historique` (`srd-classes.json` → `backgrounds`) et les colonnes des tables de classe (`classes[].cols`). Les versions tirées de la base ouverte Open5e sont produites par `node scripts/rulesets/open5e.mjs --src <open5e-api/data/v2> --ruleset <id>` (refuse un document dont la licence n'est pas ouverte) et versionnées dans le dépôt.
+- Campagne : `settings.ruleset` est validé par `campaigns.checkSettings` (création et modification ; valeur inconnue = 400) ; une campagne créée sans choix, et toute campagne antérieure, est en `srd52`. Seul le MJ (ou l'administrateur) le change.
+- Ce qui suit la version de la campagne : compendium « Règles », monstres (rencontres, combat, bestiaire, écran du MJ), recherche de campagne, connecteur Claude (`srd_lookup`, `srd_get`, `search`) et IA. Serveur : `services/srd.js` (`rulesetFor(ctx, cid)`, option `{ ruleset }` de `search/get/all/available`, `attributionOf`), `GET /api/srd/*?ruleset=<id>`. Client : `web/src/core/ruleset.js` (`refUrl`, `refKey`, `srdApi`), réglé à chaque rendu d'après la campagne affichée.
+- Ce qui reste en SRD 5.2.1 : le moteur de règles (fiche, création guidée, montée de niveau, sorts de la fiche) et le budget de rencontre (`useRules`). Une version à moteur `reference` le dit au MJ dans ses réglages.
 
 ## Administration, écran de table, bonus du MJ (2.0)
 

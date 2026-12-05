@@ -15,6 +15,7 @@ import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, ca
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
+import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -52,6 +53,8 @@ function timeZones(current) {
 const seg = (ctx, key, options, value, labelKey) => `<span class="seg" role="radiogroup" aria-label="${ctx.th(labelKey)}">${options.map(([v, l]) => `<label><input type="radio" name="${key}" value="${v}" data-a="set-pref" data-k="${key}"${v === value ? ' checked' : ''}><span>${ctx.th(l)}</span></label>`).join('')}</span>`;
 const radios = (ctx, name, options, value, label, action = '', cls = '') => `<span class="seg${cls ? ' ' + cls : ''}" role="radiogroup" aria-label="${ctx.esc(label)}">${options.map(([v, l]) => `<label><input type="radio" name="${name}" value="${ctx.esc(v)}"${action ? ` data-a="${action}"` : ''}${String(v) === String(value) ? ' checked' : ''}><span>${ctx.esc(l)}</span></label>`).join('')}</span>`;
 const check = (ctx, key, on, label, hint = '') => `<label class="check"><input type="checkbox" data-a="set-pref" data-k="${key}"${on ? ' checked' : ''}><span>${ctx.esc(label)}${hint ? `<small>${ctx.esc(hint)}</small>` : ''}</span></label>`;
+/** Choix de la version de règles (création de campagne, réglages du MJ) : une case par version, avec son résumé. */
+const rulesetPicker = (ctx, name, value, action = '') => `<div class="stack tight set-rules" role="radiogroup" aria-label="${ctx.th('rules.choose')}">${RULESET_IDS.map((id) => `<label class="check set-rule" data-key="rs-${id}"><input type="radio" name="${name}" value="${id}"${action ? ` data-a="${action}"` : ''}${id === value ? ' checked' : ''}><span>${ctx.esc(rulesetName(id, ctx.lang))}<small>${ctx.esc(RULESETS[id].summary[ctx.lang === 'en' ? 'en' : 'fr'])}</small></span></label>`).join('')}</div>`;
 const sub = (title, body, key) => `<div class="sec" data-key="${key}"><h3>${title}</h3>${body}</div>`;
 const needCampaign = (ctx) => `<p class="hint">${ctx.th('outils.set.needCampaign')} <a href="#/campaigns">${ctx.th('nav.campaigns')}</a></p>`;
 const when = (ctx, d) => (d ? ctx.fmtDate(d, 'medium') : '—');
@@ -452,7 +455,9 @@ function jeu(ctx) {
   const prog = progressionOf(st);
   const srd = srdStatsMode(st);
   const seg = (name, value, opts, action) => `<div class="seg" role="radiogroup" aria-label="${th(name === 'mhProg' ? 'marches.set.progression' : 'reg.srd.modeTitle')}">${opts.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}" data-a="${action}"${v === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
-  return `<fieldset class="field mh-set" data-key="mh-prog"><legend>${th('marches.set.progression')}</legend>${seg('mhProg', prog, PROGRESSIONS.map((p) => [p, th('marches.set.prog.' + p)]), 'mh-set-prog')}<p class="hint">${th('marches.set.progHint.' + prog)}</p></fieldset>
+  const rs = rulesetId(st.ruleset);
+  return `<fieldset class="field mh-set" data-key="mh-rules"><legend>${th('rules.title')}</legend>${rulesetPicker(ctx, 'mhRules', rs, 'mh-set-rules')}<p class="hint">${th('rules.changeHint')}</p></fieldset>
+    <fieldset class="field mh-set" data-key="mh-prog"><legend>${th('marches.set.progression')}</legend>${seg('mhProg', prog, PROGRESSIONS.map((p) => [p, th('marches.set.prog.' + p)]), 'mh-set-prog')}<p class="hint">${th('marches.set.progHint.' + prog)}</p></fieldset>
     <fieldset class="field mh-set" data-key="mh-srd"><legend>${th('reg.srd.modeTitle')}</legend>${seg('mhSrd', srd, SRD_STATS_MODES.map((m) => [m, th('reg.srd.mode.' + m)]), 'mh-set-srd')}<p class="hint">${th('reg.srd.modeHint.' + srd)}</p></fieldset>`;
 }
 
@@ -580,6 +585,7 @@ function admin(ctx) {
         ${fieldHtml({ id: 'admCampName', label: t('outils.camp.name'), required: true, maxlength: 120 })}
         ${fieldHtml({ id: 'admCampGm', label: t('adm.camp.gm'), type: 'select', value: '', options: [['', t('adm.camp.gmMe', { name: ctx.me?.displayName || '' })], ...gms.map((u) => [u.id, `${u.displayName} (@${u.username})`])] })}
         <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'admCampLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], ctx.lang, t('outils.camp.lang'))}</fieldset>
+        <fieldset class="field full"><legend>${th('rules.choose')}</legend>${rulesetPicker(ctx, 'admCampRules', 'srd52')}<p class="hint">${th('rules.chooseHint')}</p></fieldset>
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
       ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
@@ -962,6 +968,16 @@ export default {
       if (!PROGRESSIONS.includes(el.value) || progressionOf(ctx.campaign?.settings) === el.value) return;
       await saveSettings(ctx, { progression: el.value }, 'marches.set.progSaved');
     },
+    'mh-set-rules': async (el, ctx) => {
+      const cur = rulesetId(ctx.campaign?.settings?.ruleset);
+      if (!RULESET_IDS.includes(el.value) || cur === el.value) return;
+      if (!(await ctx.confirm(ctx.t('rules.changeQ', { name: rulesetName(el.value, ctx.lang) }), { ok: ctx.t('rules.changeOk') }))) {
+        const back = document.querySelector(`input[name="mhRules"][value="${cur}"]`);
+        if (back) back.checked = true;
+        return;
+      }
+      await saveSettings(ctx, { ruleset: el.value }, 'rules.saved');
+    },
     'mh-set-srd': async (el, ctx) => {
       if (!SRD_STATS_MODES.includes(el.value) || srdStatsMode(ctx.campaign?.settings) === el.value) return;
       await saveSettings(ctx, { srdStats: el.value }, 'marches.set.srdSaved');
@@ -1061,7 +1077,7 @@ export default {
       const gmUser = v.admCampGm ? (ctx.store.get(USERS)?.items || []).find((u) => u.id === v.admCampGm) : null;
       const gmName = gmUser ? gmUser.displayName : ctx.me?.displayName || '';
       if (!(await ctx.confirm(ctx.t('adm.camp.createQ', { name, gm: gmName }), { careful: true, ok: ctx.t('outils.adm.createCamp') }))) return;
-      const res = await admPost(ctx, '/api/admin/campaigns', { name, gmUserId: gmUser?.id || null, settings: { lang: v.admCampLang === 'en' ? 'en' : 'fr', tithe: 0.1 } });
+      const res = await admPost(ctx, '/api/admin/campaigns', { name, gmUserId: gmUser?.id || null, settings: { lang: v.admCampLang === 'en' ? 'en' : 'fr', tithe: 0.1, ruleset: rulesetId(v.admCampRules) } });
       form.reset();
       ctx.store.invalidate('/api/campaigns', { exact: true });
       ctx.set({ newCampaign: { ...res, mine: !gmUser, gmName: gmUser ? gmName : null } });

@@ -17,6 +17,7 @@ import { useParty, openPartyPicker, openXpAward, openXpJournal } from './_mj-pj.
 import { tvPanelBody, tvActions, tvForms } from './_mj-tv.js';
 import { lastBilanButton } from './_mj-bilan.js';
 import { groupByPlayer, isLightSheet, progressionOf } from './_marches-logic.js';
+import { srdApi } from '../core/ruleset.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -168,7 +169,7 @@ function compendiumPanel(ctx) {
   const qv = String(ctx.ui.srdq || '').trim();
   let res = '';
   if (qv.length >= 2) {
-    const q = ctx.use(`/api/srd/search?q=${encodeURIComponent(qv)}&limit=8`);
+    const q = ctx.use(srdApi(`/search?q=${encodeURIComponent(qv)}&limit=8`));
     res = q.loading ? skelLines(2) : q.error ? errBox(ctx, q.error) : (q.data?.items || []).length ? srdResults(ctx, q.data.items) : `<p class="muted small">${th('mj.srd.none')}</p>`;
   }
   const body = `<label class="sr" for="mj-srdq">${th('mj.srd.search')}</label><input id="mj-srdq" type="search" data-bind="srdq" value="${esc(ctx.ui.srdq || '')}" placeholder="${th('mj.srd.placeholder')}" autocomplete="off">${res}<p class="xsmall muted mj-attrib">${th('mj.srdAttribShort')}</p>`;

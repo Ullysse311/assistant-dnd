@@ -15,6 +15,7 @@ import { sneakDice, critExpr } from './_espace-logic.js';
 import { myTurnHtml, effectsHtml, attackOptionsHtml, savageDamage, bilanPromptHtml, rollInitiative, joinCombat, freshChar } from './_soiree-tour.js';
 import { openGmBilan, endedCombatsHtml } from './_mj-bilan.js';
 import { physicalDice } from './_soiree-des.js';
+import { srdApi } from '../core/ruleset.js';
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -153,7 +154,7 @@ function addHtml(ctx) {
   const { th, esc, icon } = ctx;
   const q = String(ctx.ui.q || '').trim();
   const mons = S.useMonsters(ctx).data;
-  const res = q.length >= 2 ? ctx.use(`/api/srd/search?kind=monstre&limit=8&q=${encodeURIComponent(q)}`) : null;
+  const res = q.length >= 2 ? ctx.use(srdApi(`/search?kind=monstre&limit=8&q=${encodeURIComponent(q)}`)) : null;
   const sub = (r) => {
     if (ctx.lang === 'fr') return r.sub || '';
     const m = mons?.get?.(r.id);

@@ -244,10 +244,10 @@ export function detailText(q, lang) {
 
 // ---------------------------------------------------------------- SRD
 
-export const SRD_KINDS_EN = { sort: 'spell', monstre: 'monster', objet: 'magic item', equipement: 'equipment', glossaire: 'glossary', action: 'action', etat: 'condition', regle: 'rule', outil: 'tool', aptitude: 'class feature', sousclasse: 'subclass', don: 'feat', espece: 'species', maitrise: 'weapon mastery', propriete: 'weapon property', poison: 'poison', classe: 'class' };
+export const SRD_KINDS_EN = { sort: 'spell', monstre: 'monster', objet: 'magic item', equipement: 'equipment', glossaire: 'glossary', action: 'action', etat: 'condition', regle: 'rule', outil: 'tool', aptitude: 'class feature', sousclasse: 'subclass', don: 'feat', espece: 'species', historique: 'background', maitrise: 'weapon mastery', propriete: 'weapon property', poison: 'poison', classe: 'class' };
 
 /** Alias anglais des types de fiches SRD (QA B-27) : un compte anglais n'a pas à connaître les identifiants français. */
-export const SRD_KIND_ALIASES = { en: { sort: 'spell', monstre: 'monster', objet: 'magic-item', equipement: 'equipment', glossaire: 'glossary', action: 'action', etat: 'condition', regle: 'rule', outil: 'tool', aptitude: 'class-feature', sousclasse: 'subclass', don: 'feat', espece: 'species', maitrise: 'weapon-mastery', propriete: 'weapon-property', poison: 'poison', classe: 'class' } };
+export const SRD_KIND_ALIASES = { en: { sort: 'spell', monstre: 'monster', objet: 'magic-item', equipement: 'equipment', glossaire: 'glossary', action: 'action', etat: 'condition', regle: 'rule', outil: 'tool', aptitude: 'class-feature', sousclasse: 'subclass', don: 'feat', espece: 'species', historique: 'background', maitrise: 'weapon-mastery', propriete: 'weapon-property', poison: 'poison', classe: 'class' } };
 const KIND_FROM_EN = Object.fromEntries(Object.entries(SRD_KIND_ALIASES.en).map(([fr, en]) => [en, fr]));
 /** Type de fiche SRD (identifiant français) depuis un identifiant français ou son alias anglais. */
 export const srdKindOf = (k) => (k == null ? k : KIND_FROM_EN[k] || k);
@@ -261,6 +261,6 @@ export function srdHitLine(h, lang) {
 }
 
 /** Texte d'une fiche SRD dans la langue du compte (services/srd.js toText, versions française et anglaise). */
-export function srdText(kind, rec, lang) {
-  return srd.toText(kind, rec, lang === 'en' ? 'en' : 'fr');
+export function srdText(kind, rec, lang, ruleset) {
+  return srd.toText(kind, rec, lang === 'en' ? 'en' : 'fr', { ruleset });
 }

@@ -7,13 +7,24 @@ import { parseJson, toJson } from '../db/index.js';
 import { createUser } from './users.js';
 import { ROLES } from '../lib/perms.js';
 import { invalidateNames } from './entries.js';
+import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
+
+/**
+ * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
+ * (shared/rulesets.js). À la création, une campagne sans choix est en SRD 5.2.1 (comme toutes les anciennes).
+ */
+export function checkSettings(settings, { creating = false } = {}) {
+  const s = { ...(settings || {}) };
+  if (s.ruleset !== undefined || creating) s.ruleset = oneOf(s.ruleset ?? DEFAULT_RULESET, RULESET_IDS, { name: 'version de règles' });
+  return s;
+}
 
 export function createCampaign(ctx, user, { name, settings = {} }) {
   if (!user.isAdmin) throw forbidden('Seul l’administrateur crée une campagne.');
   const id = newId();
   const t = now();
   ctx.db.transaction(() => {
-    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, str(name, { name: 'nom', min: 1, max: 120 }), toJson(obj(settings) || {}), t);
+    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, str(name, { name: 'nom', min: 1, max: 120 }), toJson(checkSettings(obj(settings) || {}, { creating: true })), t);
     ctx.db.prepare("INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, 'gm', ?)").run(id, user.id, t);
   })();
   return getCampaign(ctx, user, id);
@@ -37,7 +48,7 @@ export function getCampaign(ctx, user, id) {
 export function updateCampaign(ctx, actor, { name, settings }) {
   if (!actor.isGm && !actor.user.isAdmin) throw forbidden('Réservé au MJ.');
   const c = ctx.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(actor.campaignId);
-  const nextSettings = settings ? { ...parseJson(c.settings), ...obj(settings, { name: 'réglages', maxBytes: 50000 }) } : parseJson(c.settings);
+  const nextSettings = settings ? { ...parseJson(c.settings), ...checkSettings(obj(settings, { name: 'réglages', maxBytes: 50000 })) } : parseJson(c.settings);
   ctx.db.prepare('UPDATE campaigns SET name = ?, settings = ? WHERE id = ?').run(name !== undefined ? str(name, { name: 'nom', min: 1, max: 120 }) : c.name, toJson(nextSettings), actor.campaignId);
   ctx.hub?.publish(actor.campaignId, { kind: 'campaign', id: actor.campaignId, action: 'updated' });
   return getCampaign(ctx, actor.user, actor.campaignId);

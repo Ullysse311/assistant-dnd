@@ -4,10 +4,11 @@
 import { esc, clone } from '../core/util.js';
 import { t, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
-import { refreshEntries, hasView, patchData, memberName, gmIds, SRD_ATTRIB_KEY } from './_mj.js';
+import { refreshEntries, hasView, patchData, memberName, gmIds, srdAttribHtml, monstersKey } from './_mj.js';
 import { indexMonsters, combatants } from './_mj-enc.js';
 // combat partagé : fourni par l'équipe « soirée » (crée le combat ou complète celui que je mène)
 import { startEncounter } from './_soiree.js';
+import { srdApi } from '../core/ruleset.js';
 
 // ------------------------------------------------------------ documents révélés
 /** Révèle un document préparé : le fichier passe au groupe, puis l'entrée (le serveur prévient tout le monde). */
@@ -40,7 +41,7 @@ export async function hideHandout(ctx, e) {
 
 // ------------------------------------------------------------ rencontres → combat partagé
 async function loadMonsters(ctx) {
-  const key = '/data/srd-monstres.json';
+  const key = monstersKey();
   const cached = ctx.store.get(key);
   if (cached) return cached;
   return ctx.store.fetch(key, { loader: () => fetch(key, { credentials: 'same-origin' }).then((r) => r.json()) });
@@ -150,7 +151,7 @@ export const srdKindLabel = (ctx, k) => ctx.t(KIND_KEYS.includes(k) ? `mj.srdKin
 export async function srdSheet(ctx, kind, id) {
   const s = sheet({ title: `${ctx.icon('book')} …`, wide: true, body: '<span class="skel"></span><span class="skel"></span><span class="skel" style="width:60%"></span>', foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>` });
   try {
-    const r = await ctx.api.get(`/api/srd/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
+    const r = await ctx.api.get(srdApi(`/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`));
     const it = r.item || {};
     s.setTitle(`${ctx.icon('book')} ${ctx.srdTerm(it)}`);
     s.setBody(srdBody(ctx, kind, it));
@@ -173,7 +174,7 @@ export function srdBody(ctx, kind, it) {
     if (list.length) blocks.push(`<h3>${ctx.th(label)}</h3><div class="prose small" lang="en">${list.map((x) => `<p><b>${esc(x.n)}.</b> ${esc(x.d)}</p>`).join('')}</div>`);
   }
   if (it.hl) blocks.push(`<p class="small" lang="en"><b>${ctx.th('mj.spell.higher')}</b> ${esc(it.hl)}</p>`);
-  return `${kv.length ? `<div class="kv mj-kv">${kv.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v ?? '—')}</b></div>`).join('')}</div>` : ''}${abil}${blocks.join('')}<p class="xsmall muted mj-attrib">${ctx.th(SRD_ATTRIB_KEY)}</p>`;
+  return `${kv.length ? `<div class="kv mj-kv">${kv.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v ?? '—')}</b></div>`).join('')}</div>` : ''}${abil}${blocks.join('')}<p class="xsmall muted mj-attrib">${srdAttribHtml(ctx)}</p>`;
 }
 const fmtMod = (s) => { const m = Math.floor(((Number(s) || 10) - 10) / 2); return (m >= 0 ? '+' : '−') + Math.abs(m); };
 export const crText = (cr) => (cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr ?? '?'));

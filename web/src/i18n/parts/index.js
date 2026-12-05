@@ -19,6 +19,7 @@ import p15 from './sante.js';
 import p16 from './soir.js';
 import p17 from './soiree.js';
 import p18 from './table.js';
-import p19 from './wiki.js';
+import p19 from './versions.js';
+import p20 from './wiki.js';
 
-export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19];
+export default [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20];

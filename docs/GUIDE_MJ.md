@@ -130,10 +130,19 @@ Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rum
   - **Campagnes et rôles** : changer le rôle dans une campagne (une campagne garde toujours un MJ) ou **Retirer** la personne d'une campagne (ses personnages et notes sont gardés).
 - **Invitations en attente** : tous les liens encore utilisables, de toutes les campagnes, avec **Révoquer**.
 - **Inviter sans campagne** : un lien qui crée seulement un compte (au besoin un compte administrateur, avec une confirmation de plus). Un compte se crée toujours par un lien d'invitation.
-- **Nouvelle campagne** : nom, langue du contenu partagé et **MJ de la campagne** (toi ou un autre compte).
+- **Nouvelle campagne** : nom, langue du contenu partagé, **MJ de la campagne** (toi ou un autre compte) et **version de règles** (voir plus bas).
 - **Journal d'administration** : chaque action sur les comptes, les adhésions, les invitations, les campagnes et les sauvegardes, la plus récente d'abord (« Julien a bloqué Rémy », « Rémy a créé son compte avec une invitation de Noah (…) »), avec **Afficher plus**. Il se met à jour en direct quand un autre administrateur agit.
 - **Sauvegardes** : voir plus bas.
 - **Santé du serveur** → **Vérifier** : le même bilan que `admin.sh doctor`, avec la marche à suivre pour chaque point.
+
+### Versions de règles
+
+Chaque campagne a sa **version de règles**, choisie à la création (Réglages → Administration → Nouvelle campagne) et modifiable par le MJ dans **Réglages → Campagne → Réglages de jeu** (avec une confirmation) :
+
+- **Règles 2024 (SRD 5.2.1)**, par défaut et pour toutes les campagnes créées avant : tout le Grimoire suit ces règles.
+- **Règles 2014 (SRD 5.1)** : le compendium **Règles**, les monstres (rencontres, combat, bestiaire, écran du MJ), la recherche et le connecteur Claude passent aux sorts, monstres, objets, classes, historiques et règles du SRD 5.1. Les noms français sont ceux de la VF quand la fiche existe aussi en 2024 ; sinon le nom anglais. La fiche de personnage garde sa création guidée et ses calculs automatiques **des règles 2024** : en 2014, tiens la fiche à la main là où les règles diffèrent.
+
+Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà liée à un monstre qui n'existe pas dans la nouvelle version perd seulement ses statistiques affichées.
 
 Un lien de réinitialisation, une invitation ou un écran de table cesse de marcher si la personne qui l'a créé perd ses droits (administration retirée, plus MJ) ou est bloquée.
 
@@ -163,4 +172,4 @@ Un lien de réinitialisation, une invitation ou un écran de table cesse de marc
 Le reste (installation, mises à jour, restauration, sécurité) est dans le guide de déploiement (`GUIDE_DEPLOIEMENT.md`, § 9 et § 10).
 
 ---
-Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.
+Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Campagnes en règles 2014 : This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

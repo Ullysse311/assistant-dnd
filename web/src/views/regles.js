@@ -5,15 +5,17 @@
 import { helpFor } from '../../../shared/rules/parser.js';
 import { SKILLS, ABILITIES } from '../../../shared/i18n-terms.js';
 import { setUserPrefs } from '../core/prefs.js';
-import { useData, buildIndex, searchIndex, srdSub, SRD_FILTERS, attributionHtml, skel, speakEn, canSpeak, CLASS_FR_EN } from './_outils.js';
+import { useData, useRefData, rulesetBadge, buildIndex, searchIndex, srdSub, SRD_FILTERS, attributionHtml, skel, speakEn, canSpeak, CLASS_FR_EN } from './_outils.js';
 import { usePhrases, phraseLi, phraseMatch, featureLi } from './_dire.js';
 import * as W from './_wiki.js';
 import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
+import { srdApi, currentRuleset } from '../core/ruleset.js';
+import { rulesetName } from '../../../shared/rulesets.js';
 
 const TABS = ['srd', 'lexique', 'commandes'];
 /** Exemples de recherche proposés sur l'écran d'accueil du compendium (genre:id de l'index SRD). */
-const START_EXAMPLES = ['aptitude:rogue-sneak-attack', 'sort:fireball', 'etat:g-grappled-condition', 'monstre:goblin-warrior', 'equipement:potion-of-healing'];
+const START_EXAMPLES = ['aptitude:rogue-sneak-attack', 'aptitude:rogue_sneak-attack', 'sort:fireball', 'etat:g-grappled-condition', 'monstre:goblin-warrior', 'monstre:goblin', 'equipement:potion-of-healing'];
 const favKey = (kind, id) => `${kind}:${id}`;
 export const favorites = (ctx) => (Array.isArray(ctx.prefs.srdFavs) ? ctx.prefs.srdFavs : []);
 export function toggleFav(ctx, kind, id) {
@@ -25,8 +27,8 @@ export function toggleFav(ctx, kind, id) {
 }
 /** Index SRD (srd-index.json + classes) prêt pour la recherche, ou null pendant le chargement. */
 export function useIndex(ctx) {
-  const raw = useData(ctx, 'srd-index.json');
-  const cls = useData(ctx, 'srd-classes.json');
+  const raw = useRefData(ctx, 'srd-index.json');
+  const cls = useRefData(ctx, 'srd-classes.json');
   if (raw.error) return { error: raw.error };
   if (!raw.data) return { loading: true };
   return { list: buildIndex(raw.data, cls.data) };
@@ -123,7 +125,7 @@ export function srdModeHtml(ctx, mode, where = 'd') {
 
 function detail(ctx, kind, id) {
   const { th, esc, icon } = ctx;
-  const q = ctx.use(`/api/srd/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`, { ttl: 24 * 3600 * 1000 });
+  const q = ctx.use(srdApi(`/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`), { ttl: 24 * 3600 * 1000 });
   const back = `<a class="btn ghost sm ou-back" href="${esc(ctx.href({ cid: ctx.cid, view: 'regles' }))}">${icon('chevl')}<span>${th('outils.srd.back')}</span></a>`;
   if (q.loading) return `<article class="card ou-entry" data-key="det">${back}${skel(5)}</article>`;
   if (q.error) return `<article class="card ou-entry" data-key="det">${back}<p class="bad">${th(q.error.status === 404 ? 'outils.srd.notFound' : 'outils.loadError')}</p></article>`;
@@ -163,7 +165,7 @@ function results(ctx, idx) {
   if (!q && filter === 'all') {
     // exemples de recherche : vrais noms du SRD, dans la langue et le style de termes du joueur (QA B-29)
     const byKey = new Map(idx.list.map((r) => [favKey(r.kind, r.id), r]));
-    const ex = START_EXAMPLES.map((k) => byKey.get(k)).filter(Boolean);
+    const ex = START_EXAMPLES.map((k) => byKey.get(k)).filter(Boolean).slice(0, 5);
     body = `<div class="ou-srd-start" data-key="start"><p class="muted">${th('outils.srd.start')}</p><div class="chips">${ex.map((r) => `<button type="button" class="chip" data-a="ou-srd-try" data-q="${esc(ctx.lang === 'fr' && r.fr ? r.fr : r.en)}">${icon('search')}${ctx.srdTerm({ n: r.en, fr: r.fr }, { bold: false })}</button>`).join('')}</div></div>`;
   }
   else if (!list.length) body = `<div class="empty" data-key="none"><p>${th(filter === 'favs' && !(favs.length && q) ? 'outils.srd.noFavs' : 'outils.srd.none', { q })}</p></div>`;
@@ -185,7 +187,7 @@ function compendium(ctx) {
   if (idx.loading) left = `${search}${skel(5)}`;
   else if (idx.error) left = `${search}<p class="bad">${th('outils.loadError')}</p>`;
   else left = `${search}${results(ctx, idx)}`;
-  return `<div class="ou-srd${kind ? ' has-detail' : ''}" data-key="srd"><section class="card ou-srd-list" aria-label="${th('outils.srd.title')}" data-key="list">${left}${kind ? '' : attributionHtml()}</section>
+  return `<div class="ou-srd${kind ? ' has-detail' : ''}" data-key="srd"><section class="card ou-srd-list" aria-label="${th('outils.srd.title')}" data-key="list">${rulesetBadge(ctx)}${left}${kind ? '' : attributionHtml()}</section>
     ${kind ? detail(ctx, kind, id) : ''}</div>`;
 }
 
@@ -281,7 +283,7 @@ export default {
     if (detailOpen && ctx.ui.focused !== ctx.route.hash) { ctx.ui.focused = ctx.route.hash; setTimeout(() => document.getElementById('ou-det-h')?.focus({ preventScroll: matchMedia('(min-width: 1100px)').matches }), 120); }
     const tabs = `<div class="ptabs" role="tablist" aria-label="${th('outils.rules.tabs')}" data-key="tabs">${TABS.map((x) => `<button type="button" role="tab" class="ptab" id="ou-tab-${x}" aria-controls="ou-panel" data-a="ou-rtab" data-t="${x}" aria-selected="${x === tab}" data-key="t-${x}">${icon(x === 'srd' ? 'book' : x === 'lexique' ? 'chat' : 'bolt')} ${th('outils.rules.tab.' + x)}</button>`).join('')}</div>`;
     const panel = tab === 'srd' ? compendium(ctx) : tab === 'lexique' ? lexique(ctx) : commandsHtml(ctx);
-    return `<header class="view-h" data-key="head"><div><h1>${th('outils.rules.title')}</h1><p>${th('outils.rules.intro')}</p></div></header>
+    return `<header class="view-h" data-key="head"><div><h1>${th('outils.rules.title')}</h1><p>${currentRuleset() === 'srd52' ? th('outils.rules.intro') : th('outils.rules.introOther', { name: rulesetName(currentRuleset(), ctx.lang) })}</p></div></header>
       ${tabs}<div id="ou-panel" role="tabpanel" aria-labelledby="ou-tab-${tab}" data-key="panel-${tab}">${panel}</div>`;
   },
   actions: {
@@ -309,7 +311,7 @@ export default {
     'reg-lexcat': (el, ctx) => ctx.set({ lexCat: el.dataset.c }),
     'reg-tobag': async (el, ctx) => {
       const c = myChars(ctx).list.find((x) => x.id === el.dataset.char);
-      const rec = ctx.store.get(`/api/srd/${encodeURIComponent(el.dataset.kind)}/${encodeURIComponent(el.dataset.id)}`)?.item;
+      const rec = ctx.store.get(srdApi(`/${encodeURIComponent(el.dataset.kind)}/${encodeURIComponent(el.dataset.id)}`))?.item;
       if (!c || !rec) return;
       const args = srdItemArgs(rec, el.dataset.kind === 'objet' ? 'magic' : 'equip', ctx.lang);
       if (!args) return;

@@ -130,12 +130,21 @@ With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, 
   - **Campaigns and roles**: change the role in a campaign (a campaign always keeps a GM) or **Remove** the person from a campaign (their characters and notes are kept).
 - **Pending invitations**: every link that can still be used, in every campaign, with **Revoke**.
 - **Invite without a campaign**: a link that only creates an account (an administrator account if needed, with one more confirmation). Accounts are always created through an invitation link.
-- **New campaign**: name, language of shared content and **Campaign GM** (you or another account).
+- **New campaign**: name, language of shared content, **Campaign GM** (you or another account) and **rules version** (see below).
 - **Administration log**: every action on accounts, memberships, invitations, campaigns and backups, most recent first ("Julien blocked Rémy", "Rémy created their account with an invitation from Noah (…)"), with **Show more**. It updates live when another administrator acts.
 - **Backups**: see below.
 - **Server health** → **Check**: the same report as `admin.sh doctor`, with what to do for each item.
 
 A reset link, an invitation or a table screen stops working if the person who created it loses their rights (administrator rights removed, no longer GM) or is blocked.
+
+### Rules versions
+
+Each campaign has its own **rules version**, chosen when it is created (Settings → Administration → New campaign) and changeable by the GM in **Settings → Campaign → Game settings** (with a confirmation):
+
+- **2024 rules (SRD 5.2.1)**, the default and the version of every campaign created before: the whole Grimoire follows these rules.
+- **2014 rules (SRD 5.1)**: the **Rules** compendium, monsters (encounters, combat, bestiary, GM screen), search and the Claude connector switch to the spells, monsters, items, classes, backgrounds and rules of SRD 5.1. Character sheets keep their guided creation and automatic calculations **from the 2024 rules**: in a 2014 campaign, keep the sheet by hand where the rules differ.
+
+Switching versions does not touch sheets or notes; a creature already linked to a monster that does not exist in the new version only loses its displayed stats.
 
 ### Backups from the app
 
@@ -165,4 +174,4 @@ The scripts print their messages in French.
 Everything else (installation, updates, restore, security) is in the deployment guide (`DEPLOYMENT_GUIDE.en.md`, § 9 and § 10).
 
 ---
-Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.
+Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Campaigns using the 2014 rules: This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

@@ -2,6 +2,7 @@
 import * as search from '../services/search.js';
 import * as dice from '../services/dice.js';
 import * as srd from '../services/srd.js';
+import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { notFound } from '../lib/errors.js';
 import { oneOf } from '../lib/validate.js';
 import { userFromRequest } from '../lib/auth.js';
@@ -12,19 +13,22 @@ export default function (router, ctx) {
   const { user, actor } = ctx.mw;
   router.get('/campaigns/:cid/search', user, actor, (req, res) => {
     const out = search.search(ctx, req.actor, req.query.q, { limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30)), types: req.query.types });
-    if (req.query.srd !== '0') out.srd = srd.search(ctx, req.query.q, { limit: 8 });
+    if (req.query.srd !== '0') out.srd = srd.search(ctx, req.query.q, { limit: 8, ruleset: srd.rulesetFor(ctx, req.actor.campaignId) });
     res.json(out);
   });
   router.post('/campaigns/:cid/dice', user, actor, async (req, res) => res.status(201).json(await dice.roll(ctx, req.actor, req.body || {})));
   router.get('/campaigns/:cid/dice/stats', user, actor, (req, res) => res.json(dice.stats(ctx, req.actor, req.query)));
   router.get('/campaigns/:cid/dice', user, actor, (req, res) => res.json({ items: dice.recent(ctx, req.actor, { limit: req.query.limit ?? 30, mine: req.query.mine === '1' }) }));
 
-  router.get('/srd/search', user, (req, res) => res.json({ items: srd.search(ctx, req.query.q || '', { kind: req.query.kind, limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20)) }) }));
+  // ?ruleset=<id> (shared/rulesets.js) : données d'une autre version de règles ; SRD 5.2.1 par défaut
+  const rsOf = (req) => (req.query.ruleset === undefined ? DEFAULT_RULESET : oneOf(String(req.query.ruleset), RULESET_IDS, { name: 'ruleset' }));
+  router.get('/srd/search', user, (req, res) => res.json({ items: srd.search(ctx, req.query.q || '', { kind: req.query.kind, ruleset: rsOf(req), limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20)) }) }));
   router.get('/srd/:kind/:id', user, (req, res) => {
     const kind = oneOf(req.params.kind, srd.KINDS, { name: 'type' });
-    const rec = srd.get(ctx, kind, req.params.id);
+    const ruleset = rsOf(req);
+    const rec = srd.get(ctx, kind, req.params.id, { ruleset });
     if (!rec) throw notFound('Fiche SRD introuvable.');
-    res.json({ kind, item: rec, attribution: srd.ATTRIBUTION });
+    res.json({ kind, item: rec, ruleset, attribution: srd.attributionOf(ruleset) });
   });
 
   docsRoutes(router, ctx);

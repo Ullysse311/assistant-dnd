@@ -14,6 +14,7 @@ import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
 import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
+import { setCampaignRuleset } from './ruleset.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -74,6 +75,7 @@ function makeCtx(r) {
   const me = getMe();
   const cid = r.name === 'campaign' ? r.cid : null;
   const camp = cid && me ? store.use(`/api/campaigns/${cid}`) : null;
+  setCampaignRuleset(camp?.data?.settings);
   const cp = cid && me ? useCampaignPrefs(cid) : null;
   const character = cid ? activeCharacter(cid, cp?.prefs) : null;
   const view = resolveView(r);

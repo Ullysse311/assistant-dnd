@@ -21,6 +21,7 @@ import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
 import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES, isUrgent, pauseOf, inPlay } from './_soiree-logic.js';
 import { act } from './_espace.js';
+import { refUrl } from '../core/ruleset.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
 Object.assign(P, {
@@ -164,18 +165,19 @@ export function useSlack(ctx) {
 }
 
 // ------------------------------------------------------------ monstres du SRD (fiches complètes, réservées au meneur)
-let monstersP = null;
-/** Fiches de monstres SRD (web/data/srd-monstres.json) en Map id → fiche ; chargées une fois, à la demande. */
+const monstersP = new Map(); // adresse → promesse
+/** Fiches de monstres (version de règles de la campagne, core/ruleset.js) en Map id → fiche ; chargées une fois, à la demande. */
 export function loadMonsters() {
-  if (!monstersP) {
-    monstersP = fetch(new URL('data/srd-monstres.json', document.baseURI), { credentials: 'same-origin' })
+  const url = refUrl('srd-monstres.json');
+  if (!monstersP.has(url)) {
+    monstersP.set(url, fetch(new URL(url.slice(1), document.baseURI), { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : []))
       .then((arr) => new Map((Array.isArray(arr) ? arr : []).map((m) => [m.id, m])))
-      .catch(() => { monstersP = null; return new Map(); });
+      .catch(() => { monstersP.delete(url); return new Map(); }));
   }
-  return monstersP;
+  return monstersP.get(url);
 }
-export const useMonsters = (ctx) => ctx.use('soiree:srd-monstres', { loader: loadMonsters, ttl: Infinity });
+export const useMonsters = (ctx) => ctx.use(`soiree:${refUrl('srd-monstres.json')}`, { loader: loadMonsters, ttl: Infinity });
 
 // ------------------------------------------------------------ combat
 /**

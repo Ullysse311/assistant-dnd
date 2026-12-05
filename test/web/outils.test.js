@@ -39,7 +39,8 @@ test('recherche SRD : sans accents, français et anglais, filtres, classes ajout
   assert.ok(ids('rogue', { kinds: ['classe'] }).includes('classe:rogue'), 'classes de srd-classes.json');
   assert.equal(searchIndex(index, '', {}).length, 0, 'rien sans requête ni filtre');
   assert.ok(searchIndex(index, '', { kinds: ['etat'] }).length >= 14, 'filtre seul : liste du genre');
-  for (const [, kinds] of SRD_FILTERS) if (kinds) assert.ok(kinds.every((k) => index.some((r) => r.kind === k)), `genre présent : ${kinds}`);
+  // chaque filtre trouve au moins un genre (« historique » n’existe que dans les versions de règles qui en ont, SRD 5.1)
+  for (const [, kinds] of SRD_FILTERS) if (kinds) assert.ok(kinds.some((k) => index.some((r) => r.kind === k)), `genre présent : ${kinds}`);
 });
 
 test('sous-titres SRD en anglais : aucun mot français', () => {

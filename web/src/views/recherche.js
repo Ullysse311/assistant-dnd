@@ -9,6 +9,7 @@ import { has, t } from '../core/i18n.js';
 import * as W from './_wiki.js';
 import { markHtml, plainText } from './_wikilib.js';
 import { monsterBody } from './regles.js';
+import { srdApi } from '../core/ruleset.js';
 
 const ORDER = ['npc', 'place', 'faction', 'item', 'creature', 'clue', 'quest', 'rumor', 'theory', 'quote', 'session', 'loot', 'stash', 'debt', 'relation', 'note', 'event', 'handout', 'map', 'pin', 'question'];
 const CHAR_VIEWS = ['personnage', 'perso', 'personnages', 'fiche', 'groupe'];
@@ -70,7 +71,7 @@ async function openSrd(ctx, r, rule0 = null) {
   const kindLabel = has('wiki.srd.kind.' + r.kind) ? t('wiki.srd.kind.' + r.kind) : r.kind;
   const s = ctx.sheet({ title: `${ctx.icon('book')} ${ctx.srdTerm(r)}`, body: W.skel(4), wide: true });
   try {
-    const rec = (await ctx.api.get(`/api/srd/${encodeURIComponent(r.kind)}/${encodeURIComponent(r.id)}`))?.item || {};
+    const rec = (await ctx.api.get(srdApi(`/${encodeURIComponent(r.kind)}/${encodeURIComponent(r.id)}`)))?.item || {};
     // statistiques de monstre : même règle que les Règles et le bestiaire (réglage du MJ : jamais / après révélation / toujours)
     const rule = r.kind === 'monstre' ? (rule0 || { mode: 'revealed', canSee: () => W.isGm(ctx) }) : null;
     const desc = rule ? (rule.canSee(r.id) ? monsterBody(ctx, rec) : `<p class="muted wk-nostats">${ctx.icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>`)

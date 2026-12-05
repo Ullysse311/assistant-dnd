@@ -8,6 +8,7 @@ import { esc, clone, rand, ls } from '../core/util.js';
 import { t, th, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
 import { store } from '../core/store.js';
+import { refUrl, currentRuleset, currentRulesetInfo } from '../core/ruleset.js';
 
 // ------------------------------------------------------------ icônes (24×24, trait, dessins originaux)
 Object.assign(P, {
@@ -213,9 +214,13 @@ export const MAX_MB = 8;
 
 // ------------------------------------------------------------ données SRD locales (servies sous /data, gardées en cache)
 const jsonLoader = (url) => () => fetch(url, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
-export const useMonsters = (ctx) => ctx.use('/data/srd-monstres.json', { loader: jsonLoader('/data/srd-monstres.json'), ttl: Infinity });
+// monstres : ceux de la version de règles de la campagne (core/ruleset.js) ; règles : budget de rencontre du SRD 5.2.1
+export const monstersKey = () => refUrl('srd-monstres.json');
+export const useMonsters = (ctx) => ctx.use(monstersKey(), { loader: jsonLoader(monstersKey()), ttl: Infinity });
 export const useRules = (ctx) => ctx.use('/data/srd-regles.json', { loader: jsonLoader('/data/srd-regles.json'), ttl: Infinity });
 export const SRD_ATTRIB_KEY = 'mj.srdAttrib';
+/** Attribution de la version de règles de la campagne (texte exigé par la licence, en anglais, échappé). */
+export const srdAttribHtml = (ctx) => (currentRuleset() === 'srd52' ? ctx.th(SRD_ATTRIB_KEY) : ctx.esc(currentRulesetInfo().attribution));
 /** Modificateur de caractéristique. */
 export const abMod = (score) => Math.floor(((Number(score) || 10) - 10) / 2);
 /** Jet d'initiative d'une créature (d20 + modificateur de DEX). */
