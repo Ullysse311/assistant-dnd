@@ -7,8 +7,13 @@
 //   le texte reste une donnée, échappé à l'affichage (esc/md) comme toute saisie.
 // - Réglage settings.homebrewOnly : genres pour lesquels la campagne n'affiche QUE le contenu maison (par ex. espèces
 //   maison seulement) ; le contenu de la version de règles de ces genres disparaît du compendium et de la recherche.
+// - Réglage settings.hiddenRefs ({ genre: [ids] }) : fiches PRÉCISES de la version de règles masquées par le MJ (un sort
+//   interdit, un monstre réservé…). Un joueur ne les voit plus (recherche, fiche : 404 « ref_hidden », connecteur
+//   Claude) ; le MJ les voit, marquées hidden: true, et peut les ré-afficher. Le masquage restreint ce que la campagne
+//   propose, ce n'est pas un secret : la liste est lisible des membres (le client en a besoin pour ses listes) et les
+//   données de la version restent publiques (licence ouverte). Les fiches des personnages ne changent pas.
 import { newId, now } from '../lib/ids.js';
-import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
+import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, bool, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { stripUnsafeKeys } from '../lib/safekeys.js';
@@ -246,6 +251,73 @@ export function onlyKinds(ctx, cid) {
   const v = settingsOf(ctx, cid).homebrewOnly;
   return Array.isArray(v) ? v.filter((k) => HB_KINDS.includes(k)) : [];
 }
+// ------------------------------------------------------------ fiches masquées (settings.hiddenRefs)
+export const MAX_HIDDEN = 1000;
+const REF_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$/;
+/**
+ * Validation du réglage hiddenRefs (écrit par le MJ) : { genre: [ids] } ; genres de la référence (srd.KINDS), ids de
+ * la version de règles (pas de fiche maison « hb-… » : elle se met en brouillon), sans doublon, MAX_HIDDEN au plus.
+ */
+export function checkHidden(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad('Réglage « fiches masquées » : objet attendu.', 'bad_request');
+  const out = {};
+  let n = 0;
+  for (const [k, ids] of Object.entries(v)) {
+    const kind = oneOf(k, srd.KINDS, { name: 'genre' });
+    if (!Array.isArray(ids)) throw bad('Réglage « fiches masquées » : liste d’identifiants attendue par genre.', 'bad_request');
+    const list = [...new Set(ids.map((x) => String(x ?? '').trim()))];
+    for (const id of list) if (!REF_ID.test(id) || id.startsWith(PREFIX)) throw bad('Réglage « fiches masquées » : identifiant de fiche invalide.', 'bad_request');
+    n += list.length;
+    if (list.length) out[kind] = list;
+  }
+  if (n > MAX_HIDDEN) throw bad(`Réglage « fiches masquées » : ${MAX_HIDDEN} fiches au plus.`, 'too_long');
+  return out;
+}
+/** Fiches masquées de la campagne : Map genre → Set(ids) (réglage illisible : aucune). */
+export function hiddenRefs(ctx, cid) {
+  const v = settingsOf(ctx, cid).hiddenRefs;
+  const m = new Map();
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return m;
+  for (const [k, ids] of Object.entries(v)) if (srd.KINDS.includes(k) && Array.isArray(ids)) m.set(k, new Set(ids.map(String)));
+  return m;
+}
+const isHiddenIn = (m, kind, id) => !!m.get(kind)?.has(String(id));
+/** La fiche (version de règles) est-elle masquée dans la campagne ? */
+export const isHiddenRef = (ctx, cid, kind, id) => isHiddenIn(hiddenRefs(ctx, cid), kind, id);
+/** Filtre des résultats de la version de règles pour un acteur : le MJ garde tout (marqué hidden), un joueur perd les fiches masquées. */
+export function hiddenFilter(ctx, actor) {
+  const m = hiddenRefs(ctx, actor.campaignId);
+  if (!m.size) return (list) => list;
+  return (list) => (actor.isGm ? list.map((h) => (isHiddenIn(m, h.kind, h.id) ? { ...h, hidden: true } : h)) : list.filter((h) => !isHiddenIn(m, h.kind, h.id)));
+}
+/** Erreur d'une fiche masquée demandée par un joueur (404, code ref_hidden). */
+export const hiddenError = () => new AppError(404, 'ref_hidden', 'Fiche masquée par le MJ pour cette campagne.');
+/**
+ * Masquer ou ré-afficher une fiche de la version de règles (MJ ou administrateur). Masquer une fiche inconnue de la
+ * version de la campagne : 404 ; ré-afficher : toujours possible (fiche d'une ancienne version comprise). → { hiddenRefs }.
+ */
+export function setHidden(ctx, actor, kind, id, hidden) {
+  if (!actor.isGm && !actor.user?.isAdmin) throw forbidden('Seul le MJ masque une fiche.');
+  const k = oneOf(kind, srd.KINDS, { name: 'genre' });
+  const ref = String(id ?? '').trim();
+  if (!REF_ID.test(ref) || ref.startsWith(PREFIX)) throw bad('Réglage « fiches masquées » : identifiant de fiche invalide.', 'bad_request');
+  const on = bool(hidden, true);
+  const ruleset = srd.rulesetFor(ctx, actor.campaignId);
+  if (on && !srd.get(ctx, k, ref, { ruleset })) throw notFound('Fiche introuvable.');
+  return ctx.db.transaction(() => {
+    const c = ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(actor.campaignId);
+    const settings = parseJson(c?.settings) || {};
+    const cur = Object.fromEntries([...hiddenRefs(ctx, actor.campaignId)].map(([kk, set]) => [kk, [...set]]));
+    const list = new Set(cur[k] || []);
+    if (on) list.add(ref); else list.delete(ref);
+    if (list.size) cur[k] = [...list]; else delete cur[k];
+    const next = checkHidden(cur);
+    ctx.db.prepare('UPDATE campaigns SET settings = ? WHERE id = ?').run(toJson({ ...settings, hiddenRefs: next }), actor.campaignId);
+    ctx.hub?.publish(actor.campaignId, { kind: 'campaign', id: actor.campaignId, action: 'updated' });
+    return { kind: k, id: ref, hidden: on, hiddenRefs: next };
+  })();
+}
+
 /** Champs bruts utiles aux filtres du compendium (niveau, école… ; FP, type, taille ; rareté, catégorie, harmonisation). */
 const FACET_FIELDS = { sort: ['lvl', 'sch', 'schfr', 'cls', 'rit', 'conc'], monstre: ['cr', 'ty', 'sz'], objet: ['rar', 'rarfr', 'cat', 'att'] };
 export function facetFields(kind, d) {
@@ -276,7 +348,7 @@ export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   const only = new Set(onlyKinds(ctx, actor.campaignId));
   const max = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
-  const base = srd.available(ctx, { ruleset }) ? srd.search(ctx, q, { kind, limit: 100, ruleset }).filter((h) => !only.has(h.kind)) : [];
+  const base = srd.available(ctx, { ruleset }) ? hiddenFilter(ctx, actor)(srd.search(ctx, q, { kind, limit: 100, ruleset }).filter((h) => !only.has(h.kind))) : [];
   const n = norm(q).trim();
   if (!n) return [];
   const words = n.split(/\s+/);
@@ -284,13 +356,19 @@ export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
     .map((r) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub, hb: true }));
   return [...hb, ...base].slice(0, max);
 }
-/** Fiche de la référence de la campagne (maison si « hb-… », sinon la version de règles), avec sa provenance. */
-export function getRef(ctx, actor, kind, id) {
+/**
+ * Fiche de la référence de la campagne (maison si « hb-… », sinon la version de règles), avec sa provenance. Fiche
+ * masquée par le MJ : null pour un joueur (o.throwHidden : erreur ref_hidden), marquée hidden: true pour le MJ.
+ */
+export function getRef(ctx, actor, kind, id, o = {}) {
   const k = oneOf(kind, srd.KINDS, { name: 'type' });
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   const hb = HB_KINDS.includes(k) ? byRef(ctx, actor, k, id) : null;
   if (hb) return { kind: k, item: hb.data, homebrew: { id: hb.id, published: hb.published, version: hb.version }, ruleset, attribution: null };
   if (onlyKinds(ctx, actor.campaignId).includes(k)) return null;
   const rec = srd.get(ctx, k, String(id), { ruleset });
-  return rec ? { kind: k, item: rec, ruleset, attribution: srd.attributionOf(ruleset) } : null;
+  if (!rec) return null;
+  const hidden = isHiddenRef(ctx, actor.campaignId, k, rec.id ?? id);
+  if (hidden && !actor.isGm) { if (o.throwHidden) throw hiddenError(); return null; }
+  return { kind: k, item: rec, ruleset, attribution: srd.attributionOf(ruleset), ...(hidden ? { hidden: true } : {}) };
 }

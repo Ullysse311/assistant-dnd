@@ -14,6 +14,8 @@ import { guidedLevelUp } from './_perso-niveau.js';
 import './_perso-creation.js';
 import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING, FEATURE_SPELLS, castBlocked } from '../../../shared/rules/index.js';
 import { pips } from './_espace-logic.js';
+import { hiddenRefs } from '../core/ruleset.js';
+import { withoutHidden } from './_masquer-logic.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const LIMIT = 40;
@@ -168,7 +170,7 @@ function render(ctx) {
     // sorts hors classe : objets, dons, espèce (Initié à la magie, lignages…), parchemins
     const items = sortSpells(filterSpells(m.other, flt(ctx)), ctx.lang);
     if (tab === 'add') {
-      const all = sortSpells(filterSpells(srd.map((r) => ({ ...spellVm(r), owned: m.other.some((x) => x.id === r.id) })), flt(ctx)), ctx.lang);
+      const all = sortSpells(filterSpells(addable(ctx, srd).map((r) => ({ ...spellVm(r), owned: m.other.some((x) => x.id === r.id) })), flt(ctx)), ctx.lang);
       body = `<p class="hint">${th('g2.sp.addOtherHint')}</p>${listHtml(ctx, all, { classId: '', own, mode: 'add' }, 'g2.sp.noMatch')}`;
     } else body = grouped(ctx, items, { classId: '', own, mode: tab }, 'g2.sp.noOther');
     body = `${otherDc(ctx, c, m)}${body}`;
@@ -186,7 +188,7 @@ function render(ctx) {
       body = grouped(ctx, sortSpells(filterSpells(all, flt(ctx)), ctx.lang), { classId: st.classId, own, mode: 'all', full, wizard }, 'g2.sp.noneMine');
     } else {
       const rec = new Set([...(classIdRec(st.classId).cantrips || []), ...(classIdRec(st.classId).spells || [])]);
-      const add = classAddList(c.sheet, st.classId, srd).map((v) => (rec.has(v.id) ? { ...v, rec: true } : v));
+      const add = classAddList(c.sheet, st.classId, addable(ctx, srd)).map((v) => (rec.has(v.id) ? { ...v, rec: true } : v));
       body = `<p class="hint">${th(wizard ? 'g2.sp.addHintBook' : 'g2.sp.addHint', { max: st.maxSpellLevel })}</p>${listHtml(ctx, sortSpells(filterSpells(add, flt(ctx)), ctx.lang), { classId: st.classId, own, mode: 'add', full, wizard }, 'g2.sp.noMatch')}`;
     }
   }
@@ -197,6 +199,8 @@ function render(ctx) {
     <p class="xsmall muted g2-srd">${th('g2.srd')}</p>`;
 }
 const classIdRec = (id) => ({ ...(SPELL_REC[id] || {}) });
+/** Sorts proposés à l'ajout : sans les fiches masquées par le MJ pour un joueur (settings.hiddenRefs) ; les sorts déjà sur la fiche ne changent pas. */
+const addable = (ctx, srd) => (ctx.role === 'gm' ? srd : withoutHidden(srd, hiddenRefs(), 'sort'));
 const SPELL_REC = Object.fromEntries(Object.entries(SPELLCASTING).map(([k, v]) => [k, v.recommended || {}]));
 
 /** DD des sorts hors classe (espèce, Initié à la magie) : 8 + modificateur + maîtrise, par caractéristique choisie. */

@@ -669,7 +669,8 @@ export function buildServer(ctx, user) {
       }
     }
     if (ref.homebrew) return ok(`${srdText(kind, rec, lang, rule.ruleset).replace(/\n_[^\n]*_$/, '')}\n\n${source}`, { kind, id, item: rec, homebrew: true, ruleset: rule.ruleset });
-    return ok(`${srdText(kind, rec, lang, rule.ruleset)}\n\n${attribution}`, { kind, id, item: rec, ruleset: rule.ruleset, attribution });
+    const hid = ref.hidden ? `\n\n_${lang === 'en' ? 'Hidden from players by the GM for this campaign.' : 'Masquée pour les joueurs par le MJ dans cette campagne.'}_` : '';
+    return ok(`${srdText(kind, rec, lang, rule.ruleset)}${hid}\n\n${attribution}`, { kind, id, item: rec, ruleset: rule.ruleset, attribution, ...(ref.hidden ? { hidden: true } : {}) });
   });
 
   // ============================================================ activité et récapitulatifs

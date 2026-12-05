@@ -111,6 +111,12 @@ const EXACT = {
   // contenu maison (versions de règles, lot 2)
   'Fiche introuvable.': 'Entry not found.', 'Fiche maison introuvable.': 'Homebrew entry not found.',
   'Réglage « contenu maison seulement » : liste attendue.': 'The “homebrew only” setting must be a list.',
+  // fiches masquées (settings.hiddenRefs)
+  'Réglage « fiches masquées » : objet attendu.': 'The “hidden entries” setting must be an object.',
+  'Réglage « fiches masquées » : liste d’identifiants attendue par genre.': 'The “hidden entries” setting needs a list of ids for each kind.',
+  'Réglage « fiches masquées » : identifiant de fiche invalide.': 'The “hidden entries” setting contains an invalid entry id.',
+  'Fiche masquée par le MJ pour cette campagne.': 'The GM has hidden this entry for this campaign.',
+  'Seul le MJ masque une fiche.': 'Only the GM can hide an entry.',
   'Caractéristiques : six valeurs attendues (FOR, DEX, CON, INT, SAG, CHA).': 'Ability scores: six values expected (STR, DEX, CON, INT, WIS, CHA).',
   'Facteur de puissance : 0, 1/8, 1/4, 1/2 ou un entier de 1 à 30.': 'Challenge rating: 0, 1/8, 1/4, 1/2 or a whole number from 1 to 30.',
   'Fichier de contenu maison : liste « items » attendue.': 'Homebrew file: an “items” list is expected.',
@@ -144,6 +150,7 @@ const PATTERNS = [
   [/^Champ « (.+) » : nombre entre (-?[\d.e+]+) et (-?[\d.e+]+) attendu\.$/, (m) => `The ${f(m[1])} must be a number between ${m[2]} and ${m[3]}.`],
   [/^Champ « (.+) » : (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} has at most ${m[2]} items.`],
   [/^Champ « (.+) » : liste de (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} must be a list of at most ${m[2]} items.`],
+  [/^Réglage « fiches masquées » : (\d+) fiches au plus\.$/, (m) => `The “hidden entries” setting holds at most ${m[1]} entries.`],
   [/^Contenu maison : (\d+) fiches au plus par campagne\.$/, (m) => `Homebrew: at most ${m[1]} entries per campaign.`],
   [/^Import : (\d+) fiches au plus à la fois\.$/, (m) => `Import: at most ${m[1]} entries at a time.`],
   [/^Fiche n° (\d+) : (.+)$/s, (m) => `Entry #${m[1]}: ${tr(m[2], 'en')}`],

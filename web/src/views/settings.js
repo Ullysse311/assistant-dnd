@@ -17,6 +17,7 @@ import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
+import { hiddenActions } from './_masquer.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -728,6 +729,7 @@ export default {
   },
   actions: {
     ...maisonActions,
+    ...hiddenActions,
     'ou-sec': (el, ctx) => { ctx.ui.sec = el.dataset.id; ctx.ui.goto = null; ctx.render(); scrollToSection(el.dataset.id, true); },
     'settings-logout': () => signOut(),
     'sound-test': () => play('dice'),

@@ -3,7 +3,8 @@
      règles de la campagne et contenu maison), écrite en anglais ou en français, sans tenir compte des majuscules, des
      accents ni de la ponctuation. « [[srd:genre:id|libellé]] » désigne une règle précise.
    - Un nom porté par plusieurs genres suit l'ordre PRIORITY (états, sorts, monstres, objets…) ; le contenu maison passe
-     avant la version de règles, et un genre « contenu maison seulement » n'est pas cherché dans la version de règles.
+     avant la version de règles, et un genre « contenu maison seulement » n'est pas cherché dans la version de règles,
+     ni (pour un joueur) une fiche masquée par le MJ (settings.hiddenRefs).
    - Aperçu : extrait court du texte (Markdown retiré) et quelques caractéristiques selon le genre. */
 
 export const PRIORITY = ['etat', 'sort', 'monstre', 'objet', 'equipement', 'action', 'glossaire', 'regle', 'don', 'espece', 'historique', 'classe', 'sousclasse', 'maitrise', 'propriete', 'poison', 'outil', 'aptitude'];
@@ -27,12 +28,14 @@ const NONE = Object.freeze([]);
  * Table nom → { kind, id, hb } pour la version de règles (rows) et le contenu maison (hb). Mémorisée par tableau de
  * lignes : à appeler à chaque rendu sans coût.
  */
-export function nameMap(rows, hb = NONE, only = NONE) {
+export function nameMap(rows, hb = NONE, only = NONE, hidden = null) {
   const list = Array.isArray(rows) ? rows : NONE;
   const hbList = Array.isArray(hb) && hb.length ? hb : NONE;
   const onlyKey = (Array.isArray(only) ? only : []).join(',');
+  // fiches masquées par le MJ (Map genre → Set(ids), joueurs seulement) : un « [[Nom]] » n'y mène pas
+  const hid = hidden?.size ? hidden : null;
   const m = memo.get(list);
-  if (m && m.hb === hbList && m.only === onlyKey) return m.map;
+  if (m && m.hb === hbList && m.only === onlyKey && m.hid === hid) return m.map;
   const skip = new Set(onlyKey ? onlyKey.split(',') : []);
   const map = new Map();
   const add = (name, r, isHb) => {
@@ -42,8 +45,8 @@ export function nameMap(rows, hb = NONE, only = NONE) {
     if (!cur || (isHb && !cur.hb) || (isHb === cur.hb && rank(r.kind) < rank(cur.kind))) map.set(k, { kind: r.kind, id: String(r.id), hb: isHb });
   };
   for (const raw of hbList) { const r = rowOf(raw); for (const n of namesOf(r)) add(n, r, true); }
-  for (const raw of list) { const r = rowOf(raw); if (skip.has(r.kind)) continue; for (const n of namesOf(r)) add(n, r, false); }
-  memo.set(list, { hb: hbList, only: onlyKey, map });
+  for (const raw of list) { const r = rowOf(raw); if (skip.has(r.kind) || hid?.get(r.kind)?.has(String(r.id))) continue; for (const n of namesOf(r)) add(n, r, false); }
+  memo.set(list, { hb: hbList, only: onlyKey, hid, map });
   return map;
 }
 

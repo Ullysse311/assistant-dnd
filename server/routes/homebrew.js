@@ -41,8 +41,10 @@ export default function (router, ctx) {
   router.delete(`${base}/homebrew/:id`, user, actor, (req, res) => res.json(hb.remove(ctx, req.actor, req.params.id)));
   // référence de la campagne : recherche et fiche (version de règles de la campagne + contenu maison)
   router.get(`${base}/reference/search`, user, actor, (req, res) => res.json({ items: hb.search(ctx, req.actor, req.query.q || '', { kind: req.query.kind, limit: req.query.limit }) }));
+  // fiche masquée par le MJ (settings.hiddenRefs) : un joueur reçoit 404 « ref_hidden », le MJ la fiche marquée hidden
+  router.put(`${base}/reference/:kind/:id/hidden`, user, actor, (req, res) => res.json(hb.setHidden(ctx, req.actor, req.params.kind, req.params.id, req.body?.hidden ?? true)));
   router.get(`${base}/reference/:kind/:id`, user, actor, (req, res) => {
-    const r = hb.getRef(ctx, req.actor, req.params.kind, req.params.id);
+    const r = hb.getRef(ctx, req.actor, req.params.kind, req.params.id, { throwHidden: true });
     if (!r) throw notFound('Fiche introuvable.');
     res.json(r.homebrew ? { ...r, item: gate(ctx, req.actor)(r.kind, r.item) } : r);
   });

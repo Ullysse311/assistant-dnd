@@ -13,6 +13,8 @@ import { ENVIRONMENTS, DIFFICULTIES, generate } from './_mj-random.js';
 import { esc, norm } from '../core/util.js';
 import { sheet } from '../core/dom.js';
 import { srdRef } from './_peek.js';
+import { hiddenRefs } from '../core/ruleset.js';
+import { withoutHidden } from './_masquer-logic.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=encounter&owner=me&limit=100&full=1');
 
@@ -167,7 +169,8 @@ function randomSheet(ctx, monsters, table, party) {
   const byId = indexMonsters(monsters);
   const st = { ...(lastRandom.get(ctx.cid) || { env: 'any', diff: 'moderate' }), size: party.size || 4, level: party.level || 1, levels: party.levels, result: null };
   const budget = () => (table ? partyBudget(table, Array.isArray(st.levels) && st.levels.length === st.size ? st.levels : Array.from({ length: st.size }, () => st.level)) : null);
-  const roll = () => { st.result = generate({ monsters, env: st.env, budget: budget(), level: st.level, difficulty: st.diff }); };
+  // fiches masquées par le MJ (settings.hiddenRefs) : jamais tirées
+  const roll = () => { st.result = generate({ monsters: withoutHidden(monsters, hiddenRefs(), 'monstre'), env: st.env, budget: budget(), level: st.level, difficulty: st.diff }); };
   const body = () => {
     const b = budget();
     const r = st.result;

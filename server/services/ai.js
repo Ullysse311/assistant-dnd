@@ -8,6 +8,7 @@ import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
 import * as characters from './characters.js';
 import * as srd from './srd.js';
+import * as homebrew from './homebrew.js';
 import { search as searchAll } from './search.js';
 import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 import { findUnsafe } from '../lib/safekeys.js';
@@ -85,7 +86,8 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
   const q = user.slice(0, 300);
   const related = () => { try { return searchAll(ctx, actor, q, { limit: 10 }).entries.map((e) => e.id); } catch { return []; } };
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
-  const srdBits = () => srd.search(ctx, q, { limit: 4, ruleset }).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id, { ruleset }), L === 'en' ? 'en' : 'fr', { ruleset }).slice(0, 2500)).join('\n\n');
+  // fiches masquées par le MJ (settings.hiddenRefs) : jamais dans le contexte d'un joueur
+  const srdBits = () => homebrew.hiddenFilter(ctx, actor)(srd.search(ctx, q, { limit: 6, ruleset })).slice(0, 4).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id, { ruleset }), L === 'en' ? 'en' : 'fr', { ruleset }).slice(0, 2500)).join('\n\n');
 
   switch (mode) {
     case 'turn':

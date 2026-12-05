@@ -185,6 +185,14 @@ Rapport : une entrée `note` du chroniqueur, `sessionId` = la soirée, `data: { 
 
 `settings.homebrewOnly` : liste de genres (ci-dessus) pour lesquels la table ne voit que le contenu maison.
 
+`settings.hiddenRefs` : fiches **précises** de la version de règles masquées par le MJ, `{ <genre>: [ids] }` (genres de la référence : `sort`, `monstre`, `objet`, `equipement`, `espece`, `classe`, `don`, `etat`…), 1000 fiches au plus, ids de la version (pas de fiche maison `hb-…`), validé à l'écriture (`PATCH /campaigns/:cid { settings: { hiddenRefs } }` remplace tout l'objet). Lisible des membres (le client filtre ses listes) : c'est une restriction de ce que la campagne propose, pas un secret.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| PUT | `/campaigns/:cid/reference/:kind/:id/hidden` | MJ (ou administrateur) : `{ hidden: true\|false }` masque ou ré-affiche une fiche → `{ kind, id, hidden, hiddenRefs }` ; masquer une fiche absente de la version de la campagne : 404 ; ré-afficher : toujours possible ; événement temps réel `campaign` |
+
+Effet d'une fiche masquée pour un **joueur** ou un **invité** : absente de `/reference/search` et de la recherche de campagne (`srd`), `/reference/:kind/:id` répond **404 `ref_hidden`** (« Fiche masquée par le MJ pour cette campagne. »), absente du connecteur (`srd_lookup`, `srd_get`, `search`) et du contexte de l'IA intégrée. Le **MJ** la reçoit partout, marquée `hidden: true` (connecteur : « masquée pour les joueurs »). Les routes hors campagne (`/api/srd/…`) ne sont pas concernées. Les fiches des personnages ne sont jamais modifiées.
+
 ## Jouer
 
 | Méthode | Route | Notes |

@@ -1,10 +1,12 @@
 /* Contenu maison de la campagne (version de règles personnalisée) : panneau du MJ dans Réglages → Campagne.
    Liste par genre, création et modification par formulaire (champs du genre), brouillon ou publié, suppression,
-   import et export d'un fichier JSON, « contenu maison seulement » par genre (settings.homebrewOnly), et collage d'un
-   bloc de texte (monstre ou sort, _coller-logic.js) qui remplit le formulaire à vérifier.
+   import et export d'un fichier JSON, « contenu maison seulement » par genre (settings.homebrewOnly), fiches précises
+   de la version masquées (settings.hiddenRefs, _masquer.js), et collage d'un bloc de texte (monstre ou sort,
+   _coller-logic.js) qui remplit le formulaire à vérifier.
    Le serveur valide tout (services/homebrew.js) ; ici, seulement la saisie. */
 import { HB_KINDS, SCHOOLS, RARITIES, SIZES, CRS, ITEM_CATS, toForm, fromForm, readImport } from './_maison-logic.js';
 import { parseBlock, formKeys, IMPORTANT, MAX_PASTE } from './_coller-logic.js';
+import { hiddenPanel } from './_masquer.js';
 
 const KEY = (ctx) => ctx.path('/homebrew');
 const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -134,7 +136,7 @@ export function maisonPanel(ctx) {
       <button type="button" class="btn" data-a="hb-paste">${icon('copy')}<span>${th('hbp.paste')}</span></button>
       <label class="btn"><input type="file" accept="application/json,.json" data-a="hb-import" class="sr">${icon('mjUpload')}<span>${th('hb.import')}</span></label>
       <a class="btn ghost" href="${esc(ctx.path('/homebrew/export'))}" download="contenu-maison.json">${icon('mjDownload')}<span>${th('hb.export')}</span></a></div>
-    ${listHtml}${onlyHtml}`;
+    ${listHtml}${onlyHtml}${hiddenPanel(ctx)}`;
 }
 
 const refresh = (ctx) => { ctx.store.invalidate(KEY(ctx)); ctx.store.invalidate(ctx.path('/reference')); };

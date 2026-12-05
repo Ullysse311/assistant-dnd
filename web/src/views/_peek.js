@@ -13,7 +13,7 @@ import { sheet } from '../core/dom.js';
 import { th, term, srdTerm } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { icon } from '../core/icons.js';
-import { setRefResolver, srdApi, homebrewOnly } from '../core/ruleset.js';
+import { setRefResolver, srdApi, homebrewOnly, hiddenRefs, isRefHidden } from '../core/ruleset.js';
 import { useRefData, srdSub, skel, attributionHtml } from './_outils.js';
 import { KINDS, nameMap, resolveName, parseRef, excerpt, factsOf } from './_peek-logic.js';
 import * as W from './_wiki.js';
@@ -33,14 +33,16 @@ const FACT_TERMS = {
 function refIndex(ctx) {
   const raw = useRefData(ctx, 'srd-index.json');
   const hb = ctx.cid && ctx.role ? ctx.use(ctx.path('/homebrew/index')) : null;
-  return { rows: raw.data || EMPTY, hb: hb?.data?.items || EMPTY, only: hb?.data?.only || homebrewOnly(), ready: !!raw.data };
+  return { rows: raw.data || EMPTY, hb: hb?.data?.items || EMPTY, only: hb?.data?.only || homebrewOnly(), ready: !!raw.data, hidden: ctx.role === 'gm' ? null : hiddenRefs() };
 }
+/** Fiche de la version masquée par le MJ, vue par un joueur : pas d'aperçu, pas de requête (le serveur répondrait 404). */
+const hiddenFor = (ctx, ref) => ctx?.role !== 'gm' && !String(ref.id).startsWith('hb-') && isRefHidden(ref.kind, ref.id);
 /** « [[Nom]] » → { kind, id } de la règle du même nom, ou null (index pas encore chargé : null, rendu suivant). */
 export function resolveRule(ctx, label) {
   if (!ctx?.cid) return null;
   const ix = refIndex(ctx);
   if (!ix.ready && !ix.hb.length) return null;
-  const r = resolveName(nameMap(ix.rows, ix.hb, ix.only), label);
+  const r = resolveName(nameMap(ix.rows, ix.hb, ix.only, ix.hidden), label);
   return r ? { kind: r.kind, id: r.id } : null;
 }
 /** Ligne d'index d'une règle (nom anglais et français, sous-titre), ou null. */
@@ -84,7 +86,8 @@ function cardHtml(ctx, ref, row, res, link = true) {
   let stats = true;
   let body = '';
   if (ref.kind === 'monstre') stats = W.useSrdStats(ctx).canSee(ref.id);
-  if (res === null) body = `<span class="skel"></span><span class="skel" style="width:70%"></span>`;
+  if (hiddenFor(ctx, ref)) body = `<p class="small muted">${icon('eyeoff')} ${th('hid.peek')}</p>`;
+  else if (res === null) body = `<span class="skel"></span><span class="skel" style="width:70%"></span>`;
   else if (!it) body = `<p class="small muted">${th('outils.srd.notFound')}</p>`;
   else {
     const facts = factsOf(ref.kind, it, { stats });
@@ -95,7 +98,7 @@ function cardHtml(ctx, ref, row, res, link = true) {
     const text = ref.kind === 'monstre' ? '' : excerpt(it.d || '');
     if (text) body += `<p class="peek-text"${lang}>${esc(text)}</p>`;
   }
-  return `<p class="peek-kind">${th('outils.srd.k.' + ref.kind)}${sub ? ` · <span>${esc(sub)}</span>` : ''}${res?.homebrew ? ` · <span class="pill sm line">${th('hb.pill')}</span>` : ''}</p>
+  return `<p class="peek-kind">${th('outils.srd.k.' + ref.kind)}${sub ? ` · <span>${esc(sub)}</span>` : ''}${res?.homebrew ? ` · <span class="pill sm line">${th('hb.pill')}</span>` : ''}${res?.hidden ? ` · <span class="pill sm warn">${th('hid.pill')}</span>` : ''}</p>
     <p class="peek-name">${name}</p>${body}<p class="peek-hint xsmall muted">${th(link ? 'peek.hint' : 'peek.hintSheet')}</p>`;
 }
 
@@ -158,6 +161,7 @@ async function show(el) {
   openPop();
   el.setAttribute('aria-describedby', POP_ID);
   place();
+  if (hiddenFor(ctx, ref)) return;
   const res = await fetchRef(ref.kind, ref.id);
   if (my !== seq || anchor !== el) return;
   p.innerHTML = cardHtml(ctx, ref, row, res || { item: null }, link);
@@ -188,6 +192,7 @@ async function openSheet(el) {
     foot: `<a class="btn" href="${esc(url)}" data-close data-key="peek-open">${icon('book')}<span>${th('peek.open')}</span></a><button type="button" class="btn primary" data-close>${th('ui.close')}</button>`,
   });
   s.el?.classList?.add('peek-sheet');
+  if (hiddenFor(ctx, ref)) { s.setBody(`<p class="ou-hidden-msg">${icon('eyeoff')} ${th('hid.forPlayer')}</p>`); return; }
   const res = await fetchRef(ref.kind, ref.id);
   if (!res?.item) { s.setBody(`<p class="bad">${th('outils.srd.notFound')}</p>`); return; }
   s.setTitle(`${icon('book')} ${srdTerm(res.item)}`);

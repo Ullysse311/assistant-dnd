@@ -7,7 +7,8 @@
 import { SIZES, SHOPS, MARKUPS, SIZE_INFO, generateShop, remaining, stockValue } from './_marchand-logic.js';
 import { cpStr, moneyStr } from '../../../shared/rules/index.js';
 import { useRefData } from './_outils.js';
-import { homebrewOnly } from '../core/ruleset.js';
+import { homebrewOnly, hiddenRefs } from '../core/ruleset.js';
+import { withoutHidden } from './_masquer-logic.js';
 import { refreshEntries } from './_mj.js';
 import * as W from './_wiki.js';
 import { myChars, patchChar } from './_espace.js';
@@ -37,7 +38,9 @@ function usePools(ctx) {
   const hb = ctx.use(ctx.path('/homebrew'));
   if (!eq.data || !it.data || !sp.data || hb.loading) return null;
   const mine = (kind) => (hb.data?.items || []).filter((x) => x.kind === kind && x.published).map((x) => ({ ...x.data, hb: true }));
-  return { equipment: [...mine('equipement'), ...eq.data], items: [...mine('objet'), ...it.data], spells: [...mine('sort'), ...sp.data] };
+  // fiches masquées par le MJ (settings.hiddenRefs) : jamais en boutique
+  const h = hiddenRefs();
+  return { equipment: [...mine('equipement'), ...withoutHidden(eq.data, h, 'equipement')], items: [...mine('objet'), ...withoutHidden(it.data, h, 'objet')], spells: [...mine('sort'), ...withoutHidden(sp.data, h, 'sort')] };
 }
 
 // ------------------------------------------------------------ Générateurs → Marchand

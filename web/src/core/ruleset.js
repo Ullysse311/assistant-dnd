@@ -8,15 +8,33 @@ import { dataUrl, rulesetId, RULESETS } from '../../../shared/rulesets.js';
 let current = rulesetId(null);
 let campaignId = null;
 let onlyKinds = [];
+let hidden = new Map();
+let hiddenSrc = null;
 
+/**
+ * Fiches de la version de règles masquées par le MJ (settings.hiddenRefs = { genre: [ids] }) → Map genre → Set(ids).
+ * Réglage absent ou illisible : aucune.
+ */
+export function hiddenMapOf(v) {
+  const m = new Map();
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return m;
+  for (const [k, ids] of Object.entries(v)) if (Array.isArray(ids) && ids.length) m.set(k, new Set(ids.map(String)));
+  return m;
+}
 /** Appelé à chaque rendu avec les réglages de la campagne affichée (aucune campagne : SRD 5.2.1). */
 export function setCampaignRuleset(settings, cid = null) {
   current = rulesetId(settings?.ruleset);
   campaignId = cid || null;
   onlyKinds = Array.isArray(settings?.homebrewOnly) ? settings.homebrewOnly : [];
+  // même objet de réglage : même Map (les mémos des listes et des info-bulles restent valables)
+  if (settings?.hiddenRefs !== hiddenSrc) { hiddenSrc = settings?.hiddenRefs; hidden = hiddenMapOf(hiddenSrc); }
 }
 /** Genres pour lesquels la campagne n'affiche que son contenu maison (version personnalisée). */
 export const homebrewOnly = () => onlyKinds;
+/** Fiches masquées par le MJ dans la campagne affichée : Map genre → Set(ids). */
+export const hiddenRefs = () => hidden;
+/** Cette fiche de la version de règles est-elle masquée par le MJ (settings.hiddenRefs) ? */
+export const isRefHidden = (kind, id) => !!hidden.get(kind)?.has(String(id));
 export const currentCampaignId = () => campaignId;
 export const currentRuleset = () => current;
 export const currentRulesetInfo = () => RULESETS[current];

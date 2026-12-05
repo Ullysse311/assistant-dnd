@@ -21,6 +21,7 @@ import { act, charsKey, hooks, createEntry } from './_espace.js';
 import { advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncExtract, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
 import './_perso-creation.js'; // la création guidée s'enregistre (hooks.guidedCreation) dès que la fiche est chargée
+import { isRefHidden } from '../core/ruleset.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -203,7 +204,9 @@ export async function guidedLevelUp(ctx, c0) {
     out.push(`<div class="field" data-key="ch-note"><label for="g2-note">${th('g2.lvl.note')}</label><textarea id="g2-note" rows="2" maxlength="300" data-si="note" data-keep="1" placeholder="${th('g2.lvl.notePh')}">${esc(st.note)}</textarea></div>`);
     return out.join('');
   };
-  const spellPicks = (name, list, chosen, n, rec = new Set()) => (list.length ? `<div class="g2-splpicks">${list.map((r) => { const on = chosen.includes(r.id); const v = spellVm(r); return pick(name, r.id, `${term(v.en, v.fr)} <small class="muted">${esc(spellLevelText(v.level))}</small>`, on, { disabled: !on && chosen.length >= n, sc: name, badge: rec.has(r.id) ? ` <span class="pill brand">${th('g2.recommended')}</span>` : '' }); }).join('')}</div>` : `<p class="muted small">${th('g2.lvl.noSpell')}</p>`);
+  // fiches masquées par le MJ (settings.hiddenRefs) : pas proposées à un joueur (un sort déjà choisi reste affiché)
+  const offered = (r, chosen) => ctx.role === 'gm' || chosen.includes(r.id) || !isRefHidden('sort', r.id);
+  const spellPicks = (name, all, chosen, n, rec = new Set(), list = all.filter((r) => offered(r, chosen))) => (list.length ? `<div class="g2-splpicks">${list.map((r) => { const on = chosen.includes(r.id); const v = spellVm(r); return pick(name, r.id, `${term(v.en, v.fr)} <small class="muted">${esc(spellLevelText(v.level))}</small>`, on, { disabled: !on && chosen.length >= n, sc: name, badge: rec.has(r.id) ? ` <span class="pill brand">${th('g2.recommended')}</span>` : '' }); }).join('')}</div>` : `<p class="muted small">${th('g2.lvl.noSpell')}</p>`);
   const renderSpells = () => {
     const o = opts();
     const mine = normSpells(c.sheet.spells).filter((e) => e.classId === o.classId);

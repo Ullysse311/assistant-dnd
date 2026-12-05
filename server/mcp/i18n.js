@@ -256,8 +256,10 @@ export const SRD_KIND_INPUTS = (kinds) => [...new Set([...kinds, ...kinds.map((k
 
 /** Ligne de résultat SRD : noms anglais et français en français, anglais seul en anglais. */
 export function srdHitLine(h, lang) {
-  if (lang === 'en') return `- ${h.en} — ${SRD_KINDS_EN[h.kind] || h.kind} — kind \`${SRD_KIND_ALIASES.en[h.kind] || h.kind}\`, id \`${h.id}\``;
-  return `- ${h.en}${h.fr && h.fr !== h.en ? ` (${h.fr})` : ''} — ${h.sub || h.kind} — kind \`${h.kind}\`, id \`${h.id}\``;
+  // fiche masquée par le MJ (settings.hiddenRefs) : seul le MJ la reçoit, signalée comme telle
+  const hid = h.hidden ? (lang === 'en' ? ' — hidden from players' : ' — masquée pour les joueurs') : '';
+  if (lang === 'en') return `- ${h.en} — ${SRD_KINDS_EN[h.kind] || h.kind} — kind \`${SRD_KIND_ALIASES.en[h.kind] || h.kind}\`, id \`${h.id}\`${hid}`;
+  return `- ${h.en}${h.fr && h.fr !== h.en ? ` (${h.fr})` : ''} — ${h.sub || h.kind} — kind \`${h.kind}\`, id \`${h.id}\`${hid}`;
 }
 
 /** Texte d'une fiche SRD dans la langue du compte (services/srd.js toText, versions française et anglaise). */

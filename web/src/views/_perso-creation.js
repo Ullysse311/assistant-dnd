@@ -25,6 +25,7 @@ import {
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
+import { isRefHidden } from '../core/ruleset.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -57,6 +58,8 @@ export async function guidedCreation(ctx, o = {}) {
   const storyFrom = () => ({ species: st.species, classId: st.classId, background: st.background });
   const storyRng = () => (rand(1e9) - 1) / 1e9; // rand(n) donne un entier de 1 à n ; les tables attendent [0, 1)
   const storyNotes = () => storyMarkdown(st.story, { title: t('ps.title'), label: (p) => t('ps.part.' + p), extra: st.storyExtra });
+  // fiches masquées par le MJ (settings.hiddenRefs) : ni proposées ni conseillées à un joueur
+  const offered = (kind, id) => ctx.role === 'gm' || !isRefHidden(kind, id);
   const choices = () => {
     const ch = choicesFromState({ ...st, notes: storyNotes() });
     // Initié à la magie : historique (Acolyte → clerc, Sage → magicien) ou Polyvalent (humain)
@@ -78,7 +81,7 @@ export async function guidedCreation(ctx, o = {}) {
 
   // ------------------------------------------------------------ étape : espèce
   const speciesStep = () => {
-    const list = Object.values(SPECIES).sort((a, b) => termText(a.en, a.fr).localeCompare(termText(b.en, b.fr), ctx.lang));
+    const list = Object.values(SPECIES).filter((s) => offered('espece', s.id) || st.species === s.id).sort((a, b) => termText(a.en, a.fr).localeCompare(termText(b.en, b.fr), ctx.lang));
     const cards = list.map((s) => {
       const o2 = SPECIES_ORIGINS[s.id] || {};
       const facts = [t('g2.cr.speed', { n: ctx.lang === 'en' ? `${s.speed} ft` : `${String(s.speed * 0.3).replace('.', ',')} m` }), o2.darkvision ? t('g2.cr.darkvision', { n: ctx.lang === 'en' ? `${o2.darkvision} ft` : `${String(o2.darkvision * 0.3).replace('.', ',')} m` }) : '', (o2.sizes || []).map((x) => t('g2.cr.size.' + x)).join(' / ')].filter(Boolean).join(' · ');
@@ -130,7 +133,7 @@ export async function guidedCreation(ctx, o = {}) {
 
   // ------------------------------------------------------------ étape : historique
   const backgroundStep = () => {
-    const cards = Object.values(BACKGROUNDS).map((b) => {
+    const cards = Object.values(BACKGROUNDS).filter((b) => offered('historique', b.id) || st.background === b.id).map((b) => {
       const f = FEATS[b.feat];
       return optRadio('bg', 'background', b.id, st.background, term(b.en, b.fr), esc([
         t('g2.cr.bgAbilities', { list: b.abilities.map((x) => abShort(x, ctx.lang)).join(', ') }),
@@ -154,7 +157,7 @@ export async function guidedCreation(ctx, o = {}) {
   // ------------------------------------------------------------ étape : classe
   const grantedSkills = () => new Set([...(BACKGROUNDS[st.background]?.skills || []), st.origin.keenSenses, st.origin.skillful, ...(st.origin.versatileFeat === 'skilled' ? st.versatile.skills : [])].filter(Boolean));
   const classStep = () => {
-    const list = Object.values(CLASSES).sort((a, b) => termText(a.en, a.fr).localeCompare(termText(b.en, b.fr), ctx.lang));
+    const list = Object.values(CLASSES).filter((c) => offered('classe', c.id) || st.classId === c.id).sort((a, b) => termText(a.en, a.fr).localeCompare(termText(b.en, b.fr), ctx.lang));
     const cards = list.map((c) => optRadio('cls', 'classId', c.id, st.classId, term(c.en, c.fr), esc([t('g2.cr.hd', { n: c.hd }), t('g2.cr.primary', { list: c.primary.map((x) => abTerm(x)).join(c.id === 'fighter' ? t('g2.or') : ', ') }), t(SPELLCASTING[c.id] ? 'g2.cr.caster' : 'g2.cr.noCaster')].join(' · ')) + `<br>${th('g2.cls.' + c.id)}`)).join('');
     let more = '';
     const c = getClass(st.classId);
@@ -253,7 +256,7 @@ export async function guidedCreation(ctx, o = {}) {
   // ------------------------------------------------------------ étape : sorts
   const spellPicks = (name, list, chosen, n, rec = []) => {
     const q = fold(st.q);
-    const shown = list.filter((r) => !q || fold(r.n).includes(q) || fold(r.fr).includes(q) || chosen.includes(r.id));
+    const shown = list.filter((r) => (offered('sort', r.id) || chosen.includes(r.id)) && (!q || fold(r.n).includes(q) || fold(r.fr).includes(q) || chosen.includes(r.id)));
     return `<div class="g2-splpicks" role="group">${shown.map((r) => { const on = chosen.includes(r.id); const v = spellVm(r); const k = `${name}-${r.id}`; return `<div class="g2-splpick" data-key="${esc(k)}">${pick(name, r.id, `${term(v.en, v.fr)}`, on, { disabled: !on && chosen.length >= n, sc: name, badge: rec.includes(r.id) ? ` <span class="pill brand">${th('g2.recommended')}</span>` : '' })}<button type="button" class="iconbtn" data-sa="spinfo" data-id="${esc(k)}" aria-expanded="${st.open === k}" aria-label="${th('g2.cr.spellInfo', { name: termText(v.en, v.fr) })}">${icon(st.open === k ? 'chevu' : 'chevd')}</button>${st.open === k ? `<div class="g2-spmini">${spellTags(v)}<p class="small" lang="en">${esc(String(r.d || '').slice(0, 600))}${String(r.d || '').length > 600 ? '…' : ''}</p></div>` : ''}</div>`; }).join('')}</div>`;
   };
   const spellsStep = () => {
@@ -448,8 +451,9 @@ export async function guidedCreation(ctx, o = {}) {
         const sc = SPELLCASTING[st.classId];
         if (!sc) return;
         const cmax = cantripsMax(st.classId, 1, st.options), pmax = preparedMax(st.classId, 1);
-        st.cantrips = sc.recommended.cantrips.filter((id) => lib.has(id)).slice(0, cmax);
-        if (sc.spellbook) { st.spellbook = sc.recommended.spells.filter((id) => lib.has(id)).slice(0, sc.spellbook.start); st.spells = st.spellbook.slice(0, pmax); } else st.spells = sc.recommended.spells.filter((id) => lib.has(id)).slice(0, pmax);
+        const ok = (id) => lib.has(id) && offered('sort', id);
+        st.cantrips = sc.recommended.cantrips.filter(ok).slice(0, cmax);
+        if (sc.spellbook) { st.spellbook = sc.recommended.spells.filter(ok).slice(0, sc.spellbook.start); st.spells = st.spellbook.slice(0, pmax); } else st.spells = sc.recommended.spells.filter(ok).slice(0, pmax);
         s2.redraw();
       },
       cantrips: (el, s2) => { st.cantrips = toggle(st.cantrips, el.value, el.checked); s2.redraw(); },

@@ -10,12 +10,14 @@ import { usePhrases, phraseLi, phraseMatch, featureLi } from './_dire.js';
 import * as W from './_wiki.js';
 import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
-import { srdApi, currentRuleset, homebrewOnly } from '../core/ruleset.js';
+import { srdApi, currentRuleset, homebrewOnly, hiddenRefs, isRefHidden } from '../core/ruleset.js';
+import { applyHidden } from './_masquer-logic.js';
 import { installPeek } from './_peek.js';
 import { scaleTools, scaleActions } from './_echelle.js';
 import { FACET_KINDS, FACET_FILE, FACETS, facetMap, facetOptions, facetLabel, cleanCriteria, applyFacets } from './_regles-filtres-logic.js';
 import { crText } from './_mj-scale.js';
 import { listsPanel, addToListBtn, listActions, useLists } from './_listes.js';
+import { toggleHidden } from './_masquer.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -42,7 +44,9 @@ export function useIndex(ctx) {
   if (!raw.data) return { loading: true };
   const only = new Set(hb?.data?.only || homebrewOnly());
   const mine = (hb?.data?.items || []).map((r) => ({ ...r, key: normKey(`${r.en} ${r.fr || ''}`) }));
-  return { list: [...mine, ...buildIndex(raw.data, cls.data).filter((r) => !only.has(r.kind))] };
+  // fiches masquées par le MJ (settings.hiddenRefs) : retirées pour les joueurs, marquées pour le MJ
+  const base = applyHidden(buildIndex(raw.data, cls.data).filter((r) => !only.has(r.kind)), hiddenRefs(), { gm: ctx.role === 'gm' });
+  return { list: [...mine, ...base] };
 }
 export const entryHref = (ctx, r) => ctx.href({ cid: ctx.cid, view: 'regles', id: r.kind, rest: [r.id] });
 
@@ -146,10 +150,27 @@ export function peekBody(ctx, kind, id, x) {
 }
 installPeek({ body: peekBody });
 
+/** Fiche masquée par le MJ, ouverte par un joueur (lien d'un texte, favori, liste) : explication, sans requête. */
+function hiddenDetail(ctx, back) {
+  const { th, icon } = ctx;
+  return `<article class="card ou-entry" data-key="det-hidden">${back}<p class="ou-hidden-msg" role="status">${icon('eyeoff')} ${th('hid.forPlayer')}</p></article>`;
+}
+/** MJ : la fiche est-elle masquée, et bouton pour la masquer ou la ré-afficher (fiches de la version seulement). */
+function hideTools(ctx, kind, id, x, q) {
+  const { th, esc, icon } = ctx;
+  if (!ctx.cid || ctx.role !== 'gm' || q.data?.homebrew || !x?.n) return { btn: '', banner: '' };
+  const on = isRefHidden(kind, id);
+  const btn = `<button type="button" class="btn sm${on ? ' primary' : ''}" data-a="hid-toggle" data-kind="${esc(kind)}" data-id="${esc(id)}" data-name="${esc(ctx.lang === 'fr' && x.fr ? x.fr : x.n)}" data-on="${on ? '0' : '1'}" aria-pressed="${on}">${icon(on ? 'eye' : 'eyeoff')}<span>${th(on ? 'hid.show' : 'hid.hide')}</span></button>`;
+  const banner = on ? `<p class="banner warn hid-banner" data-key="hid-banner">${icon('eyeoff')}<span>${th('hid.banner')}</span></p>` : '';
+  return { btn, banner };
+}
 function detail(ctx, kind, id) {
   const { th, esc, icon } = ctx;
-  const q = ctx.use(srdApi(`/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`), { ttl: 24 * 3600 * 1000 });
   const back = `<a class="btn ghost sm ou-back" href="${esc(ctx.href({ cid: ctx.cid, view: 'regles' }))}">${icon('chevl')}<span>${th('outils.srd.back')}</span></a>`;
+  // fiche de la version masquée par le MJ : un joueur ne la demande même pas au serveur (qui répondrait 404 ref_hidden)
+  if (ctx.cid && ctx.role !== 'gm' && !String(id).startsWith('hb-') && isRefHidden(kind, id)) return hiddenDetail(ctx, back);
+  const q = ctx.use(srdApi(`/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`), { ttl: 24 * 3600 * 1000 });
+  if (q.error?.code === 'ref_hidden') return hiddenDetail(ctx, back);
   if (q.loading) return `<article class="card ou-entry" data-key="det">${back}${skel(5)}</article>`;
   if (q.error) return `<article class="card ou-entry" data-key="det">${back}<p class="bad">${th(q.error.status === 404 ? 'outils.srd.notFound' : 'outils.loadError')}</p></article>`;
   const x = q.data?.item || {};
@@ -161,11 +182,12 @@ function detail(ctx, kind, id) {
   else if (kind === 'equipement') body = equipBody(ctx, x) + toBagHtml(ctx, kind, id, x);
   else if (kind === 'classe') body = classBody(ctx, x);
   else body = genericBody(ctx, kind, x);
+  const hid = hideTools(ctx, kind, id, x, q);
   return `<article class="card ou-entry" data-key="det-${esc(kind)}-${esc(id)}" aria-labelledby="ou-det-h">
-    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${addToListBtn(ctx, kind, id, x)}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
+    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${hid.btn}${addToListBtn(ctx, kind, id, x)}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
     <p class="ou-kind">${th('outils.srd.k.' + kind)}</p>
     <h2 id="ou-det-h" tabindex="-1">${ctx.srdTerm(x)}</h2>
-    ${body}
+    ${hid.banner}${body}
     ${q.data?.homebrew ? `<p class="ou-attrib hb-src" data-key="hb-src">${th('hb.source')}${W.isGm(ctx) ? ` <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'campagne' }))}">${th('hb.manage')}</a>` : ''}</p>` : attributionHtml()}</article>`;
 }
 
@@ -246,7 +268,7 @@ function results(ctx, idx) {
   }
   else if (!list.length && total != null && !q) body = `<div class="empty" data-key="none"><p>${th('flt.none')}</p></div>`;
   else if (!list.length) body = `<div class="empty" data-key="none"><p>${th(filter === 'favs' && !(favs.length && q) ? 'outils.srd.noFavs' : 'outils.srd.none', { q })}</p></div>`;
-  else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}${r.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}${r.draft ? ` <span class="pill warn">${th('hb.draft')}</span>` : ''}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
+  else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}${r.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}${r.draft ? ` <span class="pill warn">${th('hb.draft')}</span>` : ''}${r.hidden ? ` <span class="pill warn hid-pill">${icon('eyeoff')}${th('hid.pill')}</span>` : ''}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
     ${total != null ? (total > list.length ? `<button type="button" class="btn sm reg-flt-more" data-a="reg-flt-more" data-key="flt-more">${th('flt.more', { n: Math.min(FLT_PAGE, total - list.length) })}</button>` : '')
     : list.length >= 60 ? `<p class="small muted">${th('outils.srd.more')}</p>` : ''}`;
   const count = total != null && (q || Object.keys(crit).length) ? `<p class="small muted reg-flt-n" data-key="flt-n" role="status">${th('outils.srd.results', { n: total })}</p>` : '';
@@ -410,6 +432,7 @@ export default {
       if (res?.id) { ctx.toast(ctx.t('reg.srd.added', { title }), { type: 'ok' }); ctx.go(W.entryHref(ctx, res.id)); }
     },
     'reg-lexcat': (el, ctx) => ctx.set({ lexCat: el.dataset.c }),
+    'hid-toggle': (el, ctx) => toggleHidden(ctx, el.dataset.kind, el.dataset.id, el.dataset.on === '1', el.dataset.name),
     'reg-tobag': async (el, ctx) => {
       const c = myChars(ctx).list.find((x) => x.id === el.dataset.char);
       const rec = ctx.store.get(srdApi(`/${encodeURIComponent(el.dataset.kind)}/${encodeURIComponent(el.dataset.id)}`))?.item;

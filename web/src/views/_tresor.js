@@ -4,7 +4,8 @@
    trouve. Le dernier tirage est gardé pendant la session (par campagne). */
 import { BANDS, KINDS, COINS, roll, group, toLoot } from './_tresor-logic.js';
 import { useRefData } from './_outils.js';
-import { homebrewOnly } from '../core/ruleset.js';
+import { homebrewOnly, hiddenRefs } from '../core/ruleset.js';
+import { withoutHidden } from './_masquer-logic.js';
 import { refreshEntries } from './_mj.js';
 import { viewHref } from './_wiki.js';
 import { esc } from '../core/util.js';
@@ -22,7 +23,8 @@ function useItems(ctx) {
   const hb = ctx.use(ctx.path('/homebrew'));
   if (ref.loading || hb.loading) return null;
   const mine = (hb.data?.items || []).filter((x) => x.kind === 'objet' && x.published).map((x) => ({ ...x.data, hb: true }));
-  return [...mine, ...(ref.data || [])];
+  // fiches masquées par le MJ (settings.hiddenRefs) : jamais tirées
+  return [...mine, ...withoutHidden(ref.data || [], hiddenRefs(), 'objet')];
 }
 
 const coinLabel = (ctx, c) => ctx.t('wiki.coin.' + c);

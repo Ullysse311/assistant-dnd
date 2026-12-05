@@ -303,3 +303,11 @@ kbd { white-space: nowrap; }
 .field.hbp-filled :is(input, select, textarea) { box-shadow: inset 3px 0 0 var(--ok); }
 .field.hbp-missing :is(input, select, textarea) { box-shadow: inset 3px 0 0 var(--warn); }
 .field.hbp-missing > label::after { content: ' ?'; color: var(--warn); font-weight: 700; }
+/* Fiches masquées par le MJ (settings.hiddenRefs) : pastille, bandeau de la fiche, message au joueur, liste des réglages */
+.hid-pill .ic { width: 14px; height: 14px; }
+.hid-banner { margin: 8px 0 12px; }
+.ou-hidden-msg { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 4px; color: var(--on-muted); }
+.ou-hidden-msg .ic { flex: none; margin-top: 2px; }
+.hid-set { margin-top: 18px; }
+.hid-list li { gap: 10px; align-items: center; }
+.hid-list .s { display: block; }
