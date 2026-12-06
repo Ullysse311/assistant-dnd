@@ -40,3 +40,16 @@ export const hasGameTime = (settings) => !!(settingsClock(settings) || settingsD
 export const gameNow = (settings) => nowAbs(settingsClock(settings), settingsDate(settings), settingsCal(settings));
 /** Avec une date en jeu, les événements se datent dans le calendrier ; sinon par le compteur de jours (« jour 45 »). */
 export const usesCalendar = (settings) => !!settingsDate(settings);
+
+// ------------------------------------------------------------ heure du jour, lumière du dehors
+// (Temps qui passe, puis la vision du plateau : lot 4, M9 ; ré-exportés par web/src/views/_temps-logic.js)
+/** Moments de la journée (heures de début). */
+export const PHASES = [['night', 0], ['dawn', 5 * 60], ['morning', 7 * 60], ['midday', 12 * 60], ['afternoon', 14 * 60], ['dusk', 18 * 60], ['evening', 20 * 60], ['night', 22 * 60]];
+export function phaseOf(minute) {
+  const m = mod(int(minute), DAY);
+  let p = 'night';
+  for (const [k, start] of PHASES) if (m >= start) p = k;
+  return p;
+}
+/** Lumière dehors : vive le jour, faible à l'aube et au crépuscule, ténèbres la nuit (ciel couvert : rien de plus). */
+export const lightOf = (minute) => ({ night: 'darkness', evening: 'darkness', dawn: 'dim', dusk: 'dim' }[phaseOf(minute)] || 'bright');

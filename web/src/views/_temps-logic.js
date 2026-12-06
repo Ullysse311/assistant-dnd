@@ -7,7 +7,7 @@
    une suite d'un jour à l'autre). Les règles liées (Froid extrême, Vent violent…) sont celles de la version de règles.
    Durées : torche et bougie 1 heure, flasque d'huile 6 heures dans une lampe ou une lanterne (SRD 5.2.1). */
 import { addDays as calAddDays, yearLength } from '../../../shared/calendar.js';
-import { absDay, currentDay, nowAbs } from '../../../shared/gametime.js';
+import { absDay, currentDay, nowAbs, PHASES, phaseOf, lightOf } from '../../../shared/gametime.js';
 
 export const DAY = 1440;
 export const CLIMATES = ['polar', 'cold', 'temperate', 'mountain', 'arid', 'tropical'];
@@ -66,16 +66,8 @@ export function advance({ clock, date, cal, minutes, rng = Math.random }) {
 export const setMinute = (clock, minute) => ({ ...clock, minute: mod(int(minute), DAY) });
 
 // ------------------------------------------------------------ heure du jour, lumière
-/** Moments de la journée (heures de début). */
-export const PHASES = [['night', 0], ['dawn', 5 * 60], ['morning', 7 * 60], ['midday', 12 * 60], ['afternoon', 14 * 60], ['dusk', 18 * 60], ['evening', 20 * 60], ['night', 22 * 60]];
-export function phaseOf(minute) {
-  const m = mod(int(minute), DAY);
-  let p = 'night';
-  for (const [k, start] of PHASES) if (m >= start) p = k;
-  return p;
-}
-/** Lumière dehors : vive le jour, faible à l'aube et au crépuscule, ténèbres la nuit (ciel couvert : rien de plus). */
-export const lightOf = (minute) => ({ night: 'darkness', evening: 'darkness', dawn: 'dim', dusk: 'dim' }[phaseOf(minute)] || 'bright');
+// moments de la journée et lumière du dehors : partagés avec le plateau (vision, lot 4) dans shared/gametime.js
+export { PHASES, phaseOf, lightOf };
 /** « 14 h 05 » (fr) ou « 2:05 pm » (en). */
 export function fmtTime(minute, lang = 'fr') {
   const m = mod(int(minute), DAY);
