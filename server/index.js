@@ -5,6 +5,8 @@ import { purgeIdempotency } from './lib/http.js';
 import { runReminders } from './services/reminders.js';
 import { startAlerts } from './services/alerts.js';
 import { trim as trimErrors } from './services/errorlog.js';
+import { runMailJobs } from './services/maildigest.js';
+import { stopMail } from './services/mail.js';
 
 const config = loadConfig();
 const ctx = createContext(config);
@@ -23,13 +25,17 @@ const daily = setInterval(() => {
 // alertes automatiques aux administrateurs (bilan de santé chaque heure, premier passage 2 minutes après le démarrage)
 const stopAlerts = startAlerts(ctx);
 // rappels d'expédition (la veille, puis 2 h avant) : toutes les 5 minutes, et peu après le démarrage
-const remind = () => { try { runReminders(ctx); } catch (e) { ctx.log.warn('rappels', e?.message); } };
+// 2.7 (A6) : résumé de la semaine et rappels par courriel, au même rythme (rien sans SMTP_URL)
+const remind = () => {
+  try { runReminders(ctx); } catch (e) { ctx.log.warn('rappels', e?.message); }
+  try { runMailJobs(ctx); } catch (e) { ctx.log.warn('courriels', e?.message); }
+};
 const reminders = setInterval(remind, 5 * 60_000);
 const firstRemind = setTimeout(remind, 30_000);
 
 function stop(sig) {
   ctx.log.info(`Arrêt (${sig})…`);
-  clearInterval(ping); clearInterval(daily); clearInterval(reminders); clearTimeout(firstRemind); stopAlerts();
+  clearInterval(ping); clearInterval(daily); clearInterval(reminders); clearTimeout(firstRemind); stopAlerts(); stopMail(ctx);
   ctx.hub.closeAll();
   server.close(() => { try { ctx.db.pragma('wal_checkpoint(TRUNCATE)'); ctx.db.close(); } catch { /* */ } process.exit(0); });
   setTimeout(() => process.exit(0), 5000).unref();

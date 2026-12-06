@@ -35,6 +35,7 @@ const FIELDS = {
   'sauvegarde': 'saving throw', // dégâts de zone
   'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
   'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
+  'niveau': 'level', // message à tous (2.7, A7)
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -239,7 +240,32 @@ const EXACT = {
   'Écris un titre ou un texte.': 'Write a title or some text.', 'La passation s’écrit une fois la sortie terminée.': 'The handover is written once the outing is over.', 'La passation est vide.': 'The handover is empty.',
   'Une passation existe déjà pour cette sortie : seul son auteur la complète.': 'This outing already has a handover: only its author can add to it.', 'Valide d’abord la date de la sortie.': 'Confirm the outing’s date first.',
   'La soirée de cette sortie est déjà lancée.': 'This outing’s session has already started.',
+  // 2.7 (A6) : courriels facultatifs
+  'Adresse de courriel invalide.': 'Invalid email address.', 'Trop de courriels demandés : réessaie dans une heure.': 'Too many emails requested: try again in an hour.',
+  'Vérifie d’abord ton adresse de courriel.': 'Verify your email address first.', 'Aucune adresse à vérifier.': 'No address to verify.',
+  'Lien de vérification invalide ou expiré.': 'Invalid or expired verification link.', 'Trop de demandes. Réessaie dans quelques minutes.': 'Too many requests. Try again in a few minutes.',
+  'Écris ton identifiant ou ton adresse de courriel.': 'Enter your username or your email address.', 'Trop d’invitations envoyées : réessaie demain.': 'Too many invitations sent: try again tomorrow.',
+  'Envoi impossible pour le moment : réessaie plus tard.': 'Cannot send right now: try again later.', 'Lien de désinscription invalide.': 'Invalid unsubscribe link.',
+  'Ajoute d’abord ton adresse de courriel dans Réglages → Profil.': 'First add your email address in Settings → Profile.',
+  'Trop de courriels d’essai : réessaie dans quelques minutes.': 'Too many test emails: try again in a few minutes.',
+  // 2.7 (A7) : message à tous
+  'Écris le message.': 'Write the message.', 'Date de fin invalide.': 'Invalid end date.', 'La date de fin est déjà passée.': 'The end date has already passed.',
+  'Message introuvable.': 'Message not found.',
 };
+/** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
+const SMTP_EN = [
+  [/^Connexion impossible au serveur de courriel \((.+)\)\.$/, (m) => `Cannot connect to the mail server (${m[1]}).`],
+  [/^Le serveur de courriel ne répond pas \(délai dépassé\)\.$/, () => 'The mail server does not answer (timed out).'],
+  [/^Envoi trop long : abandonné\.$/, () => 'Sending took too long: given up.'],
+  [/^Connexion fermée par le serveur de courriel\.$/, () => 'The mail server closed the connection.'],
+  [/^Chiffrement refusé \((.+)\)\.$/, (m) => `Encryption refused (${m[1]}).`],
+  [/^Le serveur de courriel ne propose pas STARTTLS : .+$/s, () => 'The mail server does not offer STARTTLS: use smtps:// (port 465), or add ?tls=off for a local relay without encryption.'],
+  [/^Adresse d’expéditeur invalide \(MAIL_FROM\)\.$/, () => 'Invalid sender address (MAIL_FROM).'],
+  [/^Adresse invalide\.$/, () => 'Invalid address.'],
+  [/^SMTP_URL .+$/s, (m) => m[0].replace('illisible', 'cannot be read').replace('doit commencer par', 'must start with').replace('hôte manquant', 'missing host').replace('attendu', 'expected').replace('utilisateur', 'user').replace('motdepasse', 'password').replace('hôte', 'host')],
+  [/^(Accueil du serveur|EHLO|STARTTLS|Authentification|Expéditeur refusé|Destinataire refusé|DATA|Message refusé) : (.+)$/s, (m) => `${{ 'Accueil du serveur': 'Server greeting', Authentification: 'Authentication', 'Expéditeur refusé': 'Sender refused', 'Destinataire refusé': 'Recipient refused', 'Message refusé': 'Message refused' }[m[1]] || m[1]}: ${m[2]}`],
+];
+const smtpEn = (s) => { for (const [re, fn] of SMTP_EN) { const m = String(s).match(re); if (m) return fn(m); } return s; };
 const PATTERNS = [
   // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)
   [/^Module « (.+) » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules\.$/, (m) => offMessageEn(m[1])],
@@ -308,6 +334,10 @@ const PATTERNS = [
   [/^Fiche maison n° (\d+) : (.+)$/s, (m) => `Homebrew entry #${m[1]}: ${tr(m[2], 'en')}`],
   [/^Import impossible : (.+)$/s, (m) => `Import failed: ${tr(m[1], 'en')}`],
   [/^Nom trop long pour l'archive : (.+)$/s, (m) => `Name too long for the archive: ${m[1]}`],
+  // courriels et message à tous (2.7, A6 + A7)
+  [/^Le courriel n’est pas parti : (.+)$/s, (m) => `The email was not sent: ${smtpEn(m[1])}`],
+  [/^Message trop long : (\d+) caractères au plus\.$/, (m) => `Message too long: at most ${m[1]} characters.`],
+  [/^Date de fin : (\d+) jours au plus\.$/, (m) => `End date: at most ${m[1]} days ahead.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

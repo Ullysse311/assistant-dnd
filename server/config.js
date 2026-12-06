@@ -67,6 +67,11 @@ export function loadConfig(env = process.env) {
     loginAccountLimit: Number(env.LOGIN_ACCOUNT_LIMIT) > 0 ? Math.floor(Number(env.LOGIN_ACCOUNT_LIMIT)) : 30,
     // au-delà : un essai toutes les N secondes pour les appareils INCONNUS du compte (un appareil connu n'est pas ralenti)
     loginAccountSpacing: env.LOGIN_ACCOUNT_SPACING !== undefined && env.LOGIN_ACCOUNT_SPACING !== '' && Number(env.LOGIN_ACCOUNT_SPACING) >= 0 ? Number(env.LOGIN_ACCOUNT_SPACING) : 30,
+    // courriels facultatifs (2.7, A6) : sans SMTP_URL, aucune fonction de courriel n'apparaît et rien n'est envoyé.
+    // SMTP_URL = smtp://utilisateur:motdepasse@hôte:587 (STARTTLS) ou smtps://…:465 ; MAIL_FROM = « Nom <adresse> »
+    // (par défaut : l'utilisateur SMTP s'il a la forme d'une adresse, sinon grimoire@<hôte de BASE_URL>)
+    smtpUrl: String(env.SMTP_URL || '').trim(),
+    mailFrom: String(env.MAIL_FROM || '').trim(),
     serveSourceMaps: env.SOURCE_MAPS === '1',
     root: ROOT,
     webDir: path.join(ROOT, 'web'),

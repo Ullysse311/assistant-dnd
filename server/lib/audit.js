@@ -13,6 +13,8 @@ export const AUDIT_ACTIONS = [
   // 2.6 (lot 5, A13 + A8) : MJ autonomes, quotas et cycle de vie des campagnes
   'campaign_right_granted', 'campaign_right_changed', 'campaign_right_revoked', 'campaign_quota', 'campaign_archived', 'campaign_unarchived',
   'campaign_cloned', 'campaign_transferred', 'campaign_exported', 'campaign_imported',
+  // 2.7 (lot 6, A6 + A7) : mot de passe oublié (demandé par le membre), courriel d'essai, message à tous
+  'user_reset_requested', 'mail_test', 'announcement_posted', 'announcement_removed',
 ];
 
 /**
