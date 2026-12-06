@@ -293,6 +293,13 @@ function logHtml(ctx, combat) {
 }
 
 // ------------------------------------------------------------ rendu
+/** Retour vers la carte (2.2) : plateaux reliés à ce combat que le lecteur peut voir (liste donnée par le serveur). */
+function mapLinks(ctx, combat) {
+  const { th, icon, esc } = ctx;
+  const maps = (combat.maps || []).slice(0, 3);
+  return maps.map((m) => `<a class="btn sm so-tomap" data-key="tomap-${esc(m.id)}" href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: m.id }))}" title="${th('plateau.fight.toMapTitle', { name: m.title })}">${icon('map')}<span>${th('plateau.fight.toMap')}${maps.length > 1 ? ` · ${esc(m.title)}` : ''}</span></a>`).join('');
+}
+
 function renderCombat(ctx, combat) {
   const { th, icon, esc } = ctx;
   const lead = combat.canDrive;
@@ -312,7 +319,7 @@ function renderCombat(ctx, combat) {
   return `${turn}
     ${expiredHtml(ctx, combat)}
     ${meCard(ctx, combat)}
-    <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}</div>${order}</section>
+    <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}${mapLinks(ctx, combat)}</div>${order}</section>
     ${joinHtml(ctx, combat)}
     ${lead ? addHtml(ctx) : ''}
     ${alliesHtml(ctx, combat)}

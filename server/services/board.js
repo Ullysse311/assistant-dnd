@@ -35,6 +35,26 @@ export function boardFor(ctx, actor, row, data = parseJson(row.data)) {
   const full = fullMapView(actor, row);
   return projectBoard(data.board, { full, mapData: data, hiddenCombatants: full ? null : hiddenCombatants(ctx, row.campaign_id) });
 }
+/**
+ * Cartes dont le plateau est relié au combat `order` (jetons liés à ses combattants) et que l'acteur peut lire :
+ * [{ id, title }], la plus récemment modifiée d'abord. Pour qui ne voit pas toute la carte, le lien ne compte que si un
+ * jeton relié lui reste visible après projection : un jeton caché ou sous le brouillard ne trahit pas la carte.
+ */
+export function mapsOfCombat(ctx, actor, order = []) {
+  const ids = new Set((order || []).map((c) => c && c.id).filter(Boolean));
+  if (!ids.size || !actor?.campaignId) return [];
+  const rows = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND instr(data, '"combatantId"') > 0
+    ORDER BY updated_at DESC LIMIT 50`).all(actor.campaignId);
+  const out = [];
+  for (const row of rows) {
+    if (!canReadEntry(ctx, actor, row)) continue;
+    const data = parseJson(row.data);
+    if (!(data.board?.tokens || []).some((t) => t && ids.has(t.combatantId))) continue;
+    if (!boardFor(ctx, actor, row, data).tokens.some((t) => ids.has(t.combatantId))) continue;
+    out.push({ id: row.id, title: row.title || '' });
+  }
+  return out;
+}
 function present(ctx, actor, row) {
   const full = fullMapView(actor, row);
   const board = boardFor(ctx, actor, row);
@@ -75,5 +95,11 @@ export function op(ctx, actor, mapId, body = {}) {
   const after = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(row.id);
   // temps réel : seuls ceux qui lisent la carte l'apprennent (ils relisent le plateau, projeté pour eux)
   ctx.hub?.publish(row.campaign_id, { kind: 'board', id: row.id, action: 'updated' }, (a) => canReadEntry(ctx, a, after));
+  // jetons reliés ou déliés : le retour « carte du combat » de la vue Combat change (relue par chacun, projetée pour lui)
+  const linked = (b) => (b?.tokens || []).map((t) => t && t.combatantId).filter(Boolean).sort().join(',');
+  if (linked(data.board) !== linked(next)) {
+    const fight = ctx.db.prepare("SELECT id FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(row.campaign_id);
+    if (fight) ctx.hub?.publish(row.campaign_id, { kind: 'combat', id: fight.id, action: 'linked' });
+  }
   return present(ctx, actor, after);
 }

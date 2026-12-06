@@ -226,34 +226,56 @@ def t_hex(b):
 
 @test('cartes : écran de table — la carte révélée est cadrée sur la zone découverte et tient au-dessus du pied, en 720p (QA MJ-20)', real=True)
 def t_tv_map(b):
+    # autonome : sa propre région en hexagones, publiée et en partie révélée (la dernière carte révélée au groupe)
     cn, pn = open_as(b, 'noah', lang='en')
     B = f"/api/campaigns/{ST['cid']}"
+    carte(pn)
+    m = new_map(pn, 'TV framing marches', 'hex')
+    pn.wait_for_selector('[data-a="ct-tool"][data-t="area"][aria-pressed="true"]', timeout=6000)
+    for fx, fy in ((.3, .35), (.36, .42)):
+        stage_click(pn, fx, fy)
+    wait_saved(pn)
+    full_w = float(pn.evaluate("document.querySelector('.ct-pz .ct-svg').viewBox.baseVal.width"))
     tok = api(pn, 'POST', B + '/display-tokens', {'label': 'TV e2e'})['body']
+    # une carte de plateau laissée sur l'écran par un autre scénario passerait devant : on la retire
+    st = api(pn, 'GET', f"/api/display/{tok['token']}")['body']
+    if st.get('board'):
+        api(pn, 'POST', f"{B}/entries/{st['board']['id']}/board", {'op': 'settings', 'tv': False})
+        st = api(pn, 'GET', f"/api/display/{tok['token']}")['body']
+    assert not st.get('board') and st['revealed'] and st['revealed']['id'] == m['id'], (st.get('board'), st.get('revealed', {}).get('title'))
     ctx, tv = new_page(b, w=1280, h=720, real=True, lang='en', hash='#/tv/' + tok['token'])
     tv.wait_for_selector('.tv-map svg', timeout=10000)
     settle(tv, 600)
-    vb = tv.get_attribute('.tv-map svg', 'viewBox').split()
-    m = api(pn, 'GET', f"{B}/entries/{ST['hex']}")['body']
-    full_w = float(tv.evaluate("document.querySelector('.tv-map svg').viewBox.baseVal.width"))
-    assert float(vb[2]) < float(m['data'].get('width') or 1e9) or full_w < 1e9, vb
+    assert 'TV framing marches' in tv.inner_text('.tv-rev')
+    # cadrée sur les hexagones révélés (plus un de marge) : bien moins large que la carte entière
+    vb_w = float(tv.evaluate("document.querySelector('.tv-map svg').viewBox.baseVal.width"))
+    assert 0 < vb_w < full_w * 0.8, (vb_w, full_w)
     box = tv.evaluate("(() => { const s = document.querySelector('.tv-map svg').getBoundingClientRect(); const f = document.querySelector('.tv-foot').getBoundingClientRect(); return { sb: s.bottom, ft: f.top, vh: innerHeight }; })()")
     assert box['sb'] <= box['ft'] + 1 and box['ft'] <= box['vh'], box
     snap(tv, 'tv_carte_720_en')
     ctx.close()
     # en combat (6 combattants) : l'ordre entier et la carte tiennent dans l'écran, en 1366×768 comme en 1920×1080
-    c = api(pn, 'POST', B + '/combats', {'name': 'TV fit', 'combatants': [{'kind': 'npc', 'name': f'Goblin {i}', 'init': 20 - i, 'hp': 7} for i in range(1, 7)]})['body']
-    for w, h in ((1366, 768), (1920, 1080)):
-        ctx, tv = new_page(b, w=w, h=h, real=True, lang='en', hash='#/tv/' + tok['token'])
-        tv.wait_for_selector('.tv-order li', timeout=10000); tv.wait_for_selector('.tv-map svg', timeout=10000); settle(tv, 800)
-        fit = tv.evaluate('''(() => { const g = document.querySelector('.tv-grid').getBoundingClientRect(); const o = document.querySelector('.tv-order').getBoundingClientRect();
-          const rows = [...document.querySelectorAll('.tv-order li')].map((x) => x.getBoundingClientRect().bottom);
-          const svg = document.querySelector('.tv-map svg').getBoundingClientRect(); const f = document.querySelector('.tv-foot').getBoundingClientRect();
-          return { rows: Math.max(...rows), order: o.bottom, svg: svg.bottom, grid: g.bottom, foot: f.top, vh: innerHeight, n: rows.length }; })()''')
-        snap(tv, f'tv_combat_carte_{w}_en')
-        assert fit['n'] == 6 and fit['rows'] <= fit['order'] + 1 and fit['svg'] <= fit['grid'] + 1 and fit['grid'] <= fit['foot'] + 1 and fit['foot'] <= fit['vh'], (w, fit)
-        ctx.close()
-    api(pn, 'POST', f"{B}/combats/{c['id']}/ops", {'action': 'end'})
-    api(pn, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+    c = api(pn, 'POST', B + '/combats', {'name': 'TV fit', 'combatants': [{'kind': 'npc', 'name': f'Goblin {i}', 'init': 20 - i, 'hp': 7} for i in range(1, 7)]})
+    if c['status'] == 409:  # un combat laissé ouvert par un autre scénario : on le termine
+        cur = api(pn, 'GET', B + '/combat')['body']['current']
+        api(pn, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end'})
+        c = api(pn, 'POST', B + '/combats', {'name': 'TV fit', 'combatants': [{'kind': 'npc', 'name': f'Goblin {i}', 'init': 20 - i, 'hp': 7} for i in range(1, 7)]})
+    c = c['body']
+    try:
+        for w, h in ((1366, 768), (1920, 1080)):
+            ctx, tv = new_page(b, w=w, h=h, real=True, lang='en', hash='#/tv/' + tok['token'])
+            tv.wait_for_selector('.tv-order li', timeout=10000); tv.wait_for_selector('.tv-map svg', timeout=10000); settle(tv, 800)
+            fit = tv.evaluate('''(() => { const g = document.querySelector('.tv-grid').getBoundingClientRect(); const o = document.querySelector('.tv-order').getBoundingClientRect();
+              const rows = [...document.querySelectorAll('.tv-order li')].map((x) => x.getBoundingClientRect().bottom);
+              const svg = document.querySelector('.tv-map svg').getBoundingClientRect(); const f = document.querySelector('.tv-foot').getBoundingClientRect();
+              return { rows: Math.max(...rows), order: o.bottom, svg: svg.bottom, grid: g.bottom, foot: f.top, vh: innerHeight, n: rows.length }; })()''')
+            snap(tv, f'tv_combat_carte_{w}_en')
+            assert fit['n'] == 6 and fit['rows'] <= fit['order'] + 1 and fit['svg'] <= fit['grid'] + 1 and fit['grid'] <= fit['foot'] + 1 and fit['foot'] <= fit['vh'], (w, fit)
+            ctx.close()
+    finally:
+        api(pn, 'POST', f"{B}/combats/{c['id']}/ops", {'action': 'end'})
+        api(pn, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+    clean(pn); assert_clean(pn, 'tv carte')
     done(cn, pn)
 
 

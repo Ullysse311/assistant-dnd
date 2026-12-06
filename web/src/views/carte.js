@@ -970,7 +970,7 @@ function renderView(ctx) {
   if (bd?.b && !ctx.ui.ct) BD.autoFit(map, s.m, bd);
   const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';
   const offBanner = offline ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(offline.at) })}</span></div>` : '';
-  const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>` : '';
+  const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>${s.view === 'full' && fullView(ctx, map) && !offline ? `<button type="button" class="btn sm ghost" data-a="ct-png" data-for="players" title="${th('plateau.export.playersHint')}">${icon('users')}<span>${th('plateau.export.players')}</span></button>` : ''}` : '';
   const editing = !!ctx.ui.ct && !offline;
   const bar = editing ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline, !ctx.ui.ct && bd ? BD.toolsRow(ctx, map, bd) : '');
   // éditeur (Dessin, Brouillard) : les outils vont dans la colonne de droite, la carte reste en haut, visible sans
@@ -1241,19 +1241,29 @@ export default {
     },
     'ct-png': async (el, ctx) => {
       const map = curMap(ctx); if (!map) return;
-      const s = shown(ctx, map);
+      let s = shown(ctx, map);
+      // « PNG pour les joueurs » (MJ ou auteur) : la carte projetée comme pour le groupe (brouillard, secrets, image
+      // masquée), sans repère caché ni jeton caché
+      if (el.dataset.for === 'players' && fullView(ctx, map)) {
+        const pd = projectMapData(map.data || {});
+        let pm = null; try { pm = hasGrid(pd) ? decodeMap(pd) : null; } catch (e) { pm = null; }
+        s = { m: pm, view: 'player', editing: false, image: pd.image || null };
+      }
       const pins = (ctx.store.get(pinsKey(ctx, map.id))?.items || []).filter((p) => kindOf(p) !== 'path' && (s.view === 'full' || !hiddenPin(p))).map((p) => ({ x: p.data.x, y: p.data.y, title: p.title }));
       el.disabled = true;
       try {
         const m = s.m || { kind: 'square', cols: 1, rows: 1, n: 1, cell: 32, ox: 0, oy: 0, cells: SQ.empty, feat: '', rev: 'r', fogOn: false, labels: [], symbols: [], width: Number(map.data?.width) || 1200, height: Number(map.data?.height) || 900 };
-        const blob = await ED.exportPng(m, { imageUrl: s.image ? assetUrl(ctx, s.image) : '', pins, view: s.view });
+        // plateau de jeu (2.2) : jetons et gabarits ; un export « comme les joueurs » n'a jamais un jeton caché
+        const layer = s.m && !(s.editing && s.view === 'full') ? BD.exportLayer(ctx, map, s.m, { full: s.view === 'full' }) : '';
+        const blob = await ED.exportPng(m, { imageUrl: s.image ? assetUrl(ctx, s.image) : '', pins, view: s.view, layer });
         if (!blob) throw new Error('PNG');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `${String(map.title || 'carte').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80)}.png`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        ctx.toast(ctx.t('cartes.exported'), { type: 'ok' });
+        const hid = layer && s.view === 'full' ? (ctx.store.get(BD.boardKey(ctx, map.id))?.board?.tokens || []).filter((t) => t.hidden).length : 0;
+        ctx.toast(hid ? ctx.t('plateau.export.gm', { n: hid }) : ctx.t('cartes.exported'), { type: 'ok', ...(hid ? { ms: 7000 } : {}) });
       } finally { el.disabled = false; }
     },
   },

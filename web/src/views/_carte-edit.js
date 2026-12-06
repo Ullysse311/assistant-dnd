@@ -628,7 +628,8 @@ export function resolvedStyle(scope = document.body) {
 
 /**
  * Export PNG de ce que la personne voit (le MJ : sa vue ; un joueur : sa projection), repères visibles compris.
- * o : { title, imageUrl, pins: [{ x, y, title }], view } . Renvoie le Blob.
+ * o : { title, imageUrl, pins: [{ x, y, title }], view, layer (SVG en unités de carte : jetons et gabarits du plateau) }.
+ * Renvoie le Blob.
  */
 export async function exportPng(m, o = {}) {
   const longest = Math.max(m.width, m.height);
@@ -643,7 +644,7 @@ export async function exportPng(m, o = {}) {
     return `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--ct-gm)" stroke="var(--ct-paper)" stroke-width="${r * 0.35}"/><text class="ct-label" x="${x}" y="${y - r * 2.1}" font-size="${r * 1.6}" stroke-width="${r * 0.35}">${esc(p.title)}</text>`;
   }).join('');
   let svg = mapSvg(m, { key: 'png', view: o.view || 'full', overlay: !!o.imageUrl, style, attrs: `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"`, showGm: o.view !== 'player' });
-  svg = svg.replace(/<\/svg>$/, `${pinMarks}</svg>`);
+  svg = svg.replace(/<\/svg>\s*$/, `${o.layer || ''}${pinMarks}</svg>`);
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try { c2.drawImage(await loadImage(url), 0, 0, W, H); } finally { URL.revokeObjectURL(url); }
   return toBlob(cv, 'image/png');

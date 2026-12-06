@@ -2,8 +2,8 @@
 // table), sans navigateur
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gridInfo } from '../../shared/mapdata.js';
-import { tokenFace, tokensSvg, templatesSvg, rulerSvg, tokensBox, hpRing, shortName } from '../../web/src/views/_carte-tokens.js';
+import { gridInfo, rleEncode } from '../../shared/mapdata.js';
+import { tokenFace, tokensSvg, templatesSvg, rulerSvg, tokensBox, hpRing, shortName, exportBoardSvg } from '../../web/src/views/_carte-tokens.js';
 
 const sq = gridInfo({ kind: 'square', cols: 20, rows: 20, cell: 10 });
 const m = { ...sq, width: 200, height: 200 };
@@ -57,4 +57,35 @@ test('gabarits et règle : cases touchées teintées, étiquette, brouillon en p
   assert.match(r, /ct-ruler/);
   assert.match(r, />4 sq · 20 ft</);
   assert.equal(rulerSvg(m, -1, 3, 'x'), '');
+});
+
+test('export PNG du plateau : le MJ a tout (cachés marqués, PV) ; un export pour les joueurs jamais un jeton caché', () => {
+  // brouillard : seule la première rangée de cases est révélée
+  const mapData = { grid: { kind: 'square', cols: 20, rows: 20, cell: 10, cells: rleEncode('.'.repeat(400)) }, fog: { on: true, rev: rleEncode('r'.repeat(20) + 'h'.repeat(380)) } };
+  const board = {
+    tokens: [
+      { id: 'pc', k: 'pc', name: 'Tobin', x: 105, y: 105, size: 'S', color: 'green' }, // personnage sous le brouillard : montré
+      { id: 'gob', k: 'monster', name: 'Gobelin', x: 15, y: 5, size: 'S', combatantId: 'c1' },
+      { id: 'amb', k: 'monster', name: 'Embuscade', x: 25, y: 5, hidden: true },
+      { id: 'boss', k: 'monster', name: 'Assassin', x: 35, y: 5, combatantId: 'c2' }, // combattant caché
+      { id: 'chest', k: 'treasure', name: 'Coffre', x: 155, y: 155 }, // sous le brouillard
+    ],
+    templates: [{ id: 'tp', shape: 'sphere', x: 50, y: 5, size: 10 }],
+  };
+  const count = (svg) => (svg.match(/viewBox="0 0 100 100"/g) || []).length;
+  const EYE_OFF = 'M5 86q9-9 18 0q-9 9-18 0zM6 78l16 16';
+  const face = (t) => (t.id === 'gob' ? { hp: hpRing({ hp: { current: 2, max: 7 } }), conds: 1 } : {});
+  const gm = exportBoardSvg(m, board, { full: true, mapData, hiddenCombatants: ['c2'], face, label: () => 'Sphère 10 ft' });
+  assert.equal(count(gm), 5, 'le MJ : tous les jetons');
+  assert.ok(gm.includes(EYE_OFF), 'jeton caché marqué comme à l’écran');
+  assert.match(gm, /rotate\(-90 50 50\)/, 'PV du gobelin en anneau');
+  assert.match(gm, /class="ct-tpl/, 'gabarit');
+  assert.match(gm, />Tobin</, 'nom du personnage');
+  assert.ok(gm.indexOf('>TO<') > gm.indexOf('>GO<'), 'personnages dessinés au-dessus des créatures');
+  const players = exportBoardSvg(m, board, { full: false, mapData, hiddenCombatants: ['c2'], face, label: () => 'Sphère 10 ft' });
+  assert.equal(count(players), 2, 'pour les joueurs : le personnage et le gobelin révélé seulement');
+  assert.ok(!players.includes(EYE_OFF) && !/>EM<|>AS<|Coffre/.test(players), 'ni caché, ni combattant caché, ni jeton sous le brouillard');
+  assert.ok(!/rotate\(-90 50 50\)/.test(players) && !players.includes('cx="86" cy="14"'), 'ni PV ni états des créatures');
+  assert.match(players, /class="ct-tpl/, 'les gabarits montrés à la table restent');
+  assert.equal(exportBoardSvg(m, null, { full: true }), '');
 });

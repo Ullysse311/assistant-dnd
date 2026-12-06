@@ -17,7 +17,7 @@ import { indexMonsters, combatants as encCombatants } from './_mj-enc.js';
 import { monsterName } from './_soiree-logic.js';
 import { condText, hpWord } from './_soiree.js';
 import { stState, stFocus, stFit, stKeepVisible } from './_carte-stage.js';
-import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox } from './_carte-tokens.js';
+import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } from './_carte-tokens.js';
 import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, BOARD_LIMITS } from '../../../shared/board.js';
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 
@@ -110,6 +110,27 @@ export function rulerText(ctx, m, b, a, z, long = false) {
 const tplLabel = (ctx, tpl) => ctx.t('plateau.tpl.label', { shape: shapeName(ctx, tpl.shape), ft: num(ctx, tpl.size), m: num(ctx, Math.round(tpl.size * 0.3 * 10) / 10) });
 /** Étiquette sur la carte (place comptée) : la forme dans la langue de l'interface seule ; le panneau garde le terme de jeu. */
 const tplMapLabel = (ctx, tpl) => ctx.t('plateau.tpl.label', { shape: ctx.t('plateau.shape.' + tpl.shape), ft: num(ctx, tpl.size), m: num(ctx, Math.round(tpl.size * 0.3 * 10) / 10) });
+
+/**
+ * Jetons et gabarits pour l'export PNG de la carte (unités de carte). full : la vue complète du MJ (cachés marqués, PV et
+ * états) ; sinon l'export est destiné aux joueurs : le MJ qui « voit comme les joueurs » reçoit le plateau projeté comme
+ * pour le groupe (le plateau d'un joueur l'est déjà par le serveur). '' sans plateau.
+ */
+export function exportLayer(ctx, map, m, { full = false } = {}) {
+  if (!m || !map || !hasGrid(map.data)) return '';
+  const d = ctx.store.get(boardKey(ctx, map.id));
+  const b = d?.board;
+  if (!b || (!(b.tokens || []).length && !(b.templates || []).length)) return '';
+  const combat = ctx.store.get(combatKey(ctx))?.current || null;
+  return exportBoardSvg(m, b, {
+    full: full && !!d.canEdit,
+    // plateau complet (MJ, auteur) : projeté ici avec la vraie carte ; celui d'un joueur l'a déjà été par le serveur
+    mapData: d.canEdit ? map.data : null,
+    hiddenCombatants: (combat?.order || []).filter((c) => c.hidden).map((c) => c.id),
+    face: (t) => faceOpts(ctx, t, combat),
+    label: (tpl) => tplMapLabel(ctx, tpl),
+  });
+}
 
 /**
  * Calque du plateau dans la scène (mêmes unités que la carte) : gabarits, règle, jetons (boutons, saisissables quand on

@@ -255,7 +255,13 @@ def t_editor_pc(b):
         pn.click('[data-a="ct-mode"][data-m="draw"]'); settle(pn, 300)
     tool(pn, 'select')
     pn.wait_for_selector(f'.mj-pin[data-id="{pin["id"]}"]', timeout=5000)
-    drag_frac(pn, (.5, .5), (.62, .4))
+    # saisi par son corps : la pointe (le point posé) est au bord du repère tourné de 45°, le toucher y est incertain
+    box = stage_box(pn)
+    pb = pn.locator(f'.mj-pin[data-id="{pin["id"]}"]').bounding_box()
+    sx, sy = pb['x'] + pb['width'] / 2, pb['y'] + pb['height'] / 2
+    pn.mouse.move(sx, sy); pn.mouse.down()
+    pn.mouse.move(sx + box['width'] * .12, sy - box['height'] * .1, steps=8)
+    pn.mouse.up()
     settle(pn, 1200)
     pd = entry(pn, pin['id'])['data']
     assert abs(pd['x'] - .62) < .02 and abs(pd['y'] - .4) < .02, pd

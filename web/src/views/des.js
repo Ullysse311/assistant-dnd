@@ -7,6 +7,7 @@ import { roll } from '../../../shared/rules/dice.js';
 import { derive } from '../../../shared/rules/character.js';
 import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
 import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey } from './_des-fx.js';
+import { rollMarks } from '../../../shared/dicelook.js';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const MODES = ['normal', 'adv', 'dis'];
@@ -75,10 +76,14 @@ function resultHtml(ctx, r, info) {
   // dés du jet, à mes couleurs (animation en CSS jouée une fois à l'arrivée du jet ; figés si les animations sont
   // réduites ou si « Animer mes jets » est coupé)
   const dz = inlineDiceHtml(r, myLook(ctx, r.look), { key: 'dzres', still: ctx.prefs?.diceAnim === false });
-  return `<div class="so-result${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}" data-key="res">
+  // coup critique et échec automatique : attaques seulement, comme l'écran de table ; sinon 20 ou 1 naturel
+  const mk = rollMarks(r);
+  const mark = mk.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : mk.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>`
+    : mk.nat20 ? ` <span class="pill">${th('dz.nat20')}</span>` : mk.nat1 ? ` <span class="pill">${th('dz.nat1')}</span>` : '';
+  return `<div class="so-result${mk.crit ? ' crit' : mk.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}" data-key="res">
     ${dz}<span class="so-total num" data-key="tot-${esc(r.id || r.t || '')}">${esc(r.total)}</span>
     <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
-      <br><span class="muted">${esc(r.detail || '')}</span>${r.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : r.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>` : ''}
+      <br><span class="muted">${esc(r.detail || '')}</span>${mark}
       ${notes.length ? `<br><span class="small">${esc(notes.join(' · '))}</span>` : ''}
       <br><span class="small muted">${icon(r.visibility === 'private' ? 'lock' : r.visibility === 'gm' ? 'eye' : 'users')} ${th('vis.long.' + (r.visibility || 'private'))}${r.local ? ' · ' + th('w.des.local') : ''}</span>
       ${canLuck ? `<br><button type="button" class="btn sm primary" data-a="ds-luck">${icon('star')}<span>${th('soiree.dice.luckReroll')}</span></button>` : ''}</div>
@@ -118,7 +123,7 @@ function histHtml(ctx) {
   const items = q.data?.items || [];
   const body = q.loading ? S.skel(4) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : items.length
     ? `<ul class="list so-hist">${items.map((x) => `<li data-key="h-${esc(x.id)}" class="${x.userId === ctx.me?.id ? 'so-me' : ''}">${x.look ? `<span class="dz-chip" style="${lookStyle(x.look)}">${dieSvg({ f: 20, v: '' }, x.look, { id: `hc${esc(x.id)}` })}</span>` : ''}<span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}${x.label ? ` (${esc(x.expr)})` : ''}</span><br><span class="s">${esc(x.result?.detail || '')}${(x.result?.notes || []).length ? ' · ' + esc(x.result.notes.join(' · ')) : ''}</span></span>
-        <span class="so-hr"><b class="num so-htotal${x.result?.crit ? ' ok' : x.result?.fumble ? ' bad' : ''}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span></span></li>`).join('')}</ul>`
+        <span class="so-hr"><b class="num so-htotal${((m) => (m.crit ? ' ok' : m.fumble ? ' bad' : ''))(rollMarks(x))}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span></span></li>`).join('')}</ul>`
     : `<div class="empty"><p>${th('soiree.dice.noHist')}</p></div>`;
   return `<section class="card so-histcard" data-key="hist" aria-labelledby="so-hist-h"><div class="card-h"><h2 id="so-hist-h">${icon('clock')}<span>${th('soiree.dice.history')}</span></h2>
     <span class="seg sm" role="radiogroup" aria-label="${th('soiree.dice.history')}"><label><input type="radio" name="ds-hist" value="all" data-a="ds-hist"${mine ? '' : ' checked'}><span>${th('soiree.dice.histAll')}</span></label><label><input type="radio" name="ds-hist" value="mine" data-a="ds-hist"${mine ? ' checked' : ''}><span>${th('soiree.dice.histMine')}</span></label></span></div>

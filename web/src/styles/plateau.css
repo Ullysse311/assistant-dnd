@@ -69,6 +69,7 @@
   .tv.tv-hasboard .tv-board .tv-revt { margin-bottom: .2em; }
   .tv.tv-hasboard .tv-board .tv-map { flex: 1 1 auto; min-height: 0; }
   .tv.tv-hasboard .tv-board .tv-map .ct-svg { width: 100%; height: 100%; max-height: none; }
-  .tv.tv-hasboard.tv-fight .tv-turn .tv-big { font-size: clamp(1.4rem, min(2.6vw, 5vh), 3.4rem); }
+  /* lisible à 3 m même à côté du plateau : jamais sous 40 px (2.5rem), comme le reste de l'écran de table */
+  .tv.tv-hasboard.tv-fight .tv-turn .tv-big { font-size: clamp(2.5rem, min(3vw, 5.5vh), 3.6rem); }
   .tv.tv-hasboard .tv-turn .tv-muted { display: none; }
 }

@@ -355,3 +355,43 @@ def t_mine(b):
         for c, p, label in ((cJ, pJ, 'julien'), (cS, pS, 'sarah')):
             clean(p); assert_clean(p, label)
             c.close()
+
+
+# ------------------------------------------------------------------------------------------------ 5
+@test('dés · écran Dés : « Critique ! » pour une attaque seulement, « 20 naturel » pour un jet de sauvegarde contre la mort (julien, 390 FR, vrais dés)', real=True)
+def t_des_crit(b):
+    cJ, pJ = open_as(b, 'julien')
+    before = pJ.evaluate('window.__GDG.prefs.userPrefs().dice') or 'app'
+    try:
+        pJ.evaluate("(p) => window.__GDG.prefs.setUserPrefs(p)", {'dice': 'physical'})
+        view(pJ, 'des')
+        pJ.wait_for_selector('.so-roller', timeout=8000)
+        pJ.click('.so-roller label:has(input[name="ds-vis"][value="private"])'); settle(pJ, 200)
+
+        def given(n, wait_text):
+            pJ.wait_for_selector('dialog.sheet[open].sv-given input[name="g0"]', timeout=5000)
+            pJ.fill('dialog.sheet[open] input[name="g0"]', str(n))
+            pJ.click('dialog.sheet[open] [data-ok]')
+            pJ.wait_for_function("(t) => document.querySelector('.so-result')?.textContent.includes(t)", arg=wait_text, timeout=8000)
+            settle(pJ, 300)
+            return pJ.inner_text('.so-result'), pJ.get_attribute('.so-result', 'class')
+
+        # 20 naturel d'un jet de sauvegarde contre la mort (bouton rapide de la fiche) : pas un coup critique
+        pJ.click('.so-quickrolls [data-a="ds-roll"][data-l*="contre la mort"]')
+        txt, cls = given(20, '20 naturel')
+        assert 'Critique' not in txt and ' crit' not in cls, (txt, cls)
+        snap(pJ, 'des_nat20_save_390_fr')
+        hist = pJ.locator('.so-hist li').first
+        assert 'contre la mort' in hist.inner_text() and 'ok' not in (hist.locator('.so-htotal').get_attribute('class') or '').split(), hist.inner_text()
+        # 20 naturel d'une attaque : coup critique, mis en valeur dans le résultat et l'historique
+        pJ.fill('#ds-label', 'Attaque à la rapière')
+        pJ.click('.so-roller [data-a="ds-roll"][data-e="1d20"]')
+        txt, cls = given(20, 'Critique')
+        assert 'Critique !' in txt and ' crit' in cls and '20 naturel' not in txt, (txt, cls)
+        pJ.wait_for_function("document.querySelector('.so-hist li')?.textContent.includes('rapière')", timeout=8000)
+        assert 'ok' in pJ.locator('.so-hist li').first.locator('.so-htotal').get_attribute('class').split()
+        no_overflow(pJ, 'Dés 390 critique')
+    finally:
+        pJ.evaluate("(p) => window.__GDG.prefs.setUserPrefs(p)", {'dice': before})
+        clean(pJ); assert_clean(pJ, 'julien')
+        cJ.close()

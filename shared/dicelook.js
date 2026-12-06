@@ -138,6 +138,17 @@ export function critOf(nature, res = {}) {
   return { crit: attackish && !!res.crit, fumble: attackish && !!res.fumble };
 }
 
+/**
+ * Mentions d'un jet tel que l'écran Dés le montre ({ label, result } de l'historique, ou résultat à plat du moteur) :
+ * `crit` / `fumble` selon critOf (attaques seulement, comme l'écran de table), sinon `nat20` / `nat1`.
+ */
+export function rollMarks(roll = {}) {
+  const r = roll || {};
+  const res = r.result && typeof r.result === 'object' ? r.result : r;
+  const { crit, fumble } = critOf(natureOf(r), res);
+  return { crit, fumble, nat20: !crit && !!res.nat20, nat1: !fumble && !!res.nat1 };
+}
+
 /** Lit le détail d'un ancien jet (« d20(12|7→12) + 2d6(3+4) + 4d6kh3(5+3+2+6 → 14) + 3 ») en faces. */
 function facesFromDetail(detail) {
   const out = [];

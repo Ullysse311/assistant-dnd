@@ -6,6 +6,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { hpState, applyAction, loadRules, rulesSync } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
+import { mapsOfCombat } from './board.js';
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
@@ -134,6 +135,8 @@ export function project(ctx, actor, row) {
     id: row.id, status: row.status, round: s.round || 1, turnId: cur && (!cur.hidden || sees(actor, cur)) ? cur.id : null, dealt,
     order, isGm: !!actor.isGm, log: readable.slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
     initCall: s.initCall ? { t: s.initCall.t, n: s.initCall.n || 1 } : null,
+    // cartes 2.2 : plateaux reliés à ce combat (retour du combat vers la carte), seulement pour le combat en cours
+    maps: row.status === 'active' ? mapsOfCombat(ctx, actor, s.order) : [],
   };
 }
 

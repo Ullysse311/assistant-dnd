@@ -8,6 +8,7 @@ julien (français, téléphone 390) : ni l'Ogre ni le piège (ni dans la page, n
 jeton (le MJ le voit bouger en temps réel), ne peut pas saisir un gobelin ; l'Ogre montré par le MJ apparaît (le
 combattant suit). Écran de table 1280 × 720 : carte cadrée avec jetons, sans les cachés. Captures plateau_* dans
 test/e2e/shots."""
+import os
 from lib import test, new_page, login, settle, go, shot, no_overflow
 
 ST = {}
@@ -75,6 +76,22 @@ def drag_xy(p, a, b, steps=10):
     p.mouse.move(*b, steps=steps)
     p.mouse.up()
     settle(p, 500)
+
+
+CAPTURE_SVG = """() => { window.__svgs = window.__svgs || []; if (window.__capSvg) return; window.__capSvg = true;
+  const orig = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (b) => { if (b && b.type === 'image/svg+xml') b.text().then((t) => window.__svgs.push(t)); return orig(b); }; }"""
+
+
+def export_svg(p, sel):
+    """Exporte la carte en PNG (téléchargement vérifié) et renvoie le SVG composé pour l'image (carte, jetons, repères)."""
+    p.evaluate(CAPTURE_SVG)
+    n0 = p.evaluate('window.__svgs.length')
+    with p.expect_download() as dl:
+        p.click(sel)
+    assert dl.value.suggested_filename.endswith('.png') and os.path.getsize(dl.value.path()) > 5000, dl.value.suggested_filename
+    p.wait_for_function('(n) => window.__svgs.length > n', arg=n0, timeout=5000)
+    return p.evaluate('window.__svgs[window.__svgs.length - 1]')
 
 
 def board(p, mid):
@@ -301,8 +318,39 @@ def t_board(b):
     clean(pj)
     assert not pj.errors, pj.errors
 
+    # ---- export PNG avec les jetons : le MJ a le piège caché (marqué) ; « PNG for players » et julien, jamais
+    eye_off = 'M5 86q9-9 18 0q-9 9-18 0zM6 78l16 16'
+    n_toks = lambda svg: svg.count('viewBox="0 0 100 100" overflow="visible"')
+    n_j = len(board(pj, mid)['board']['tokens'])
+    gm_svg = export_svg(pn, '[data-a="ct-png"]:not([data-for])')
+    assert n_toks(gm_svg) == 5 and eye_off in gm_svg, n_toks(gm_svg)
+    pn.wait_for_function("document.querySelector('#toasts')?.textContent.includes('1 hidden token included')", timeout=5000)
+    for_players = export_svg(pn, '[data-a="ct-png"][data-for="players"]')
+    assert n_toks(for_players) == n_j and eye_off not in for_players and 'Trap' not in for_players, (n_toks(for_players), n_j)
+    assert pj.locator('[data-a="ct-png"][data-for="players"]').count() == 0, 'pas de « PNG pour les joueurs » pour un joueur'
+    mine = export_svg(pj, '[data-a="ct-png"]')
+    assert n_toks(mine) == n_j and eye_off not in mine, (n_toks(mine), n_j)
+
+    # ---- retour du combat vers la carte : « Battle map » (noah) et « Carte du combat » (julien) dans la vue Combat
+    go(pn, f'#/c/{cid}/combat')
+    pn.wait_for_selector('.view-combat .so-tomap', timeout=8000)
+    assert pn.locator('.so-tomap').count() == 1 and 'Battle map' in pn.inner_text('.so-tomap'), pn.inner_text('.so-ordercard .card-h')
+    assert pn.get_attribute('.so-tomap', 'href').endswith('/carte/' + mid) and 'Crypt of Ash' in pn.get_attribute('.so-tomap', 'title')
+    no_overflow(pn, 'combat MJ EN avec lien vers la carte')
+    pn.click('.so-tomap')
+    pn.wait_for_selector('.view-carte .ct-tok', timeout=8000)
+    assert pn.evaluate('location.hash').endswith('/carte/' + mid)
+    go(pj, f'#/c/{cid}/combat')
+    pj.wait_for_selector('.view-combat .so-tomap', timeout=8000)
+    assert 'Carte du combat' in pj.inner_text('.so-tomap')
+    no_overflow(pj, 'combat joueur FR avec lien vers la carte')
+    shot(pj, 'plateau_combat_lien_carte_fr_390')
+    clean(pn); clean(pj)
+    assert not pn.errors and not pj.errors, (pn.errors, pj.errors)
+
     # ---- écran de table : la carte cadrée, ses jetons visibles, jamais le piège caché
-    tok = api(pn, 'POST', f'/api/campaigns/{cid}/display-tokens', {'label': 'TV'})['body']['token']
+    dt = api(pn, 'POST', f'/api/campaigns/{cid}/display-tokens', {'label': 'TV'})['body']
+    tok = dt['token']
     ct, pt = new_page(b, w=1280, h=720, real=True, lang='en', hash=f'#/tv/{tok}')
     pt.wait_for_selector('.tv-board .tv-map svg', timeout=10000)
     settle(pt, 800)
@@ -314,8 +362,18 @@ def t_board(b):
     txt = pt.locator('.tv-board').inner_text()
     assert 'Crypt of Ash' in txt
     assert pt.locator('.tv-turn').count() == 1 and pt.locator('.tv-order').count() == 1
+    # le tour reste lisible à 3 m à côté du plateau
+    fs = pt.evaluate("parseFloat(getComputedStyle(document.querySelector('.tv-turn .tv-big')).fontSize)")
+    assert fs >= 40, f'lisible à 3 m : {fs}px'
     shot(pt, 'plateau_tv_1280')
     clean(pt)
     assert not pt.errors, pt.errors
+    # ménage : combat terminé, carte retirée de l'écran de table, lien de la TV supprimé (les scénarios suivants partent
+    # d'un écran de table sans plateau)
+    cur = api(pn, 'GET', f'/api/campaigns/{cid}/combat')['body']['current']
+    if cur:
+        api(pn, 'POST', f"/api/campaigns/{cid}/combats/{cur['id']}/ops", {'action': 'end'})
+    api(pn, 'POST', f'/api/campaigns/{cid}/entries/{mid}/board', {'op': 'settings', 'tv': False})
+    api(pn, 'DELETE', f"/api/campaigns/{cid}/display-tokens/{dt['ref']}")
     for c in (ct, cj, cn):
         c.close()

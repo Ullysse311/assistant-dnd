@@ -3,7 +3,7 @@
    zone (cases touchées et contour), règle de mesure. Sans état ni contexte de vue : servi à la carte (jetons en boutons,
    gabarits et règle dans le SVG), à l'écran de table et à l'export PNG (couleurs écrites en attributs : aucun CSS requis).
    Dessins originaux. */
-import { tokenColor, initials, tokenDiameter, templateCells, stepOf, ftOf, SIZES } from '../../../shared/board.js';
+import { tokenColor, initials, tokenDiameter, templateCells, stepOf, ftOf, SIZES, projectBoard } from '../../../shared/board.js';
 import { cellCorners, cellCenter } from '../../../shared/mapdata.js';
 import { SYM_PATHS } from './_carte-render.js';
 
@@ -84,6 +84,24 @@ export function tokensSvg(m, tokens, faceOf = () => ({})) {
     const d = tokenDiameter(m, t);
     return `<svg x="${f(t.x - d / 2)}" y="${f(t.y - d / 2)}" width="${f(d)}" height="${f(d)}" viewBox="0 0 100 100" overflow="visible">${tokenFace(t, faceOf(t))}</svg>`;
   }).join('');
+}
+
+/** Ordre de dessin : objets et marqueurs dessous, créatures ensuite, personnages des joueurs dessus. */
+const DRAW_ORDER = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
+/**
+ * Plateau pour l'export PNG (unités de carte : à poser dans le SVG de mapSvg) : gabarits puis jetons.
+ * o.full : export du MJ (ou de l'auteur) sur sa vue complète → tous les jetons, les cachés marqués comme à l'écran, et
+ *   o.face(t) (PV, états, tour en cours). Sinon export destiné aux joueurs → plateau projeté comme pour le groupe
+ *   (shared/board.js projectBoard : jamais un jeton caché, d'un combattant caché ou, sauf personnage, sous le
+ *   brouillard), sans PV ni états, noms des personnages seulement. o.mapData : data complète de la carte (brouillard) ;
+ *   o.hiddenCombatants : identifiants des combattants cachés ; o.label(tpl) : étiquette d'un gabarit.
+ */
+export function exportBoardSvg(m, board, o = {}) {
+  if (!m || !board) return '';
+  const b = o.full ? board : projectBoard(board, { full: false, mapData: o.mapData || null, hiddenCombatants: o.hiddenCombatants || null });
+  const toks = [...(b.tokens || [])].sort((x, y) => (DRAW_ORDER[x.k] ?? 2) - (DRAW_ORDER[y.k] ?? 2));
+  const face = o.full ? (t) => ({ name: t.k === 'pc', ...(o.face ? o.face(t) : {}), hidden: !!t.hidden, sel: false }) : (t) => ({ name: t.k === 'pc' });
+  return `${templatesSvg(m, b.templates || [], { board: b, label: o.label })}${tokensSvg(m, toks, face)}`;
 }
 
 /** Contour d'un gabarit (unités de carte) : { circle: [x, y, r] } ou { d } (chemin). */

@@ -107,6 +107,15 @@ def sheet_open(p):
     p.wait_for_selector('dialog.sheet[open]', timeout=5000)
 
 
+def esc_sheet(p):
+    """Échap jusqu'à fermer la feuille : un aperçu ouvert au survol (état, sort…) se ferme d'abord (WCAG 1.4.13)."""
+    for _ in range(3):
+        if not p.locator('dialog.sheet[open]:not(.out)').count():
+            return
+        p.keyboard.press('Escape'); settle(p, 300)
+    assert not p.locator('dialog.sheet[open]:not(.out)').count(), 'feuille restée ouverte'
+
+
 def close_toasts(p):
     p.evaluate("document.querySelectorAll('#toasts .toast').forEach((e) => e.remove())")
 
@@ -259,7 +268,7 @@ def t_espace_fiche(b):
         # état, inspiration, ressource suivie
         p.click('[data-a="f-conds"]'); sheet_open(p)
         p.click('dialog.sheet[open] [data-sa="cond"][data-id="poisoned"]'); settle(p, 900)
-        p.keyboard.press('Escape'); settle(p, 300)
+        esc_sheet(p)
         assert 'Poisoned' in p.inner_text('.esp-condrow')
         p.click('[data-a="f-insp"]'); settle(p, 800)
         assert p.get_attribute('[data-a="f-insp"]', 'aria-pressed') == 'true'
@@ -607,7 +616,7 @@ def t_espace_widgets(b):
         # états : une condition en un geste
         p.click('.wd[data-w-type="etats"] [data-a="ew-conds"]'); sheet_open(p)
         p.click('dialog.sheet[open] [data-sa="cond"][data-id="prone"]'); settle(p, 1000)
-        p.keyboard.press('Escape'); settle(p, 400)
+        esc_sheet(p)
         assert p.get_attribute('.wd[data-w-type="etats"] [data-a="ew-cond"][data-id="prone"]', 'aria-pressed') == 'true'
         # attaques : jet pour toucher
         p.click('.wd[data-w-type="attaques"] [data-a="wa-hit"] >> nth=0'); settle(p, 1000)
@@ -668,7 +677,7 @@ def t_espace_english(b):
             p.click('[data-a="f-conds"]'); sheet_open(p)
             left = french_left(p); assert not left, f'états : {left}'
             p.click('dialog.sheet[open] [data-sa="cond"][data-id="frightened"]'); settle(p, 900)
-            p.keyboard.press('Escape'); settle(p, 300)
+            esc_sheet(p)
             assert 'Frightened' in p.inner_text('.esp-condrow')
             for a in ['f-short', 'f-long', 'f-lvl', 'f-settings', 'f-history']:
                 if a in ('f-settings', 'f-history'):

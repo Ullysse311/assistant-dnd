@@ -150,3 +150,32 @@ test('plateau : un jeton lié à un combattant caché n’est jamais envoyé ava
   assert.equal((await srv.client().get(`/api/display/${tok.token}`)).body.board, null);
   await gm.post(`/api/campaigns/${cid}/combats/${c.id}/ops`, { action: 'end' });
 });
+
+test('plateau : la vue Combat connaît les cartes reliées au combat (retour vers la carte), sans trahir un jeton caché', async () => {
+  const { gm, julien, cid } = P;
+  const { m, data, shown } = fogMap();
+  const open = { ...data, fog: { on: false } };
+  const a = (await gm.post(E(cid), { type: 'map', title: 'Pont de pierre', visibility: 'group', data: open })).body;
+  const secret = (await gm.post(E(cid), { type: 'map', title: 'Plan du MJ', visibility: 'gm', data: open })).body;
+  const c = (await gm.post(`/api/campaigns/${cid}/combats`, { name: 'Pont', combatants: [{ kind: 'npc', name: 'Assassin', init: 18, hp: 30, hidden: true }, { kind: 'npc', name: 'Garde', init: 9, hp: 11 }] })).body;
+  assert.deepEqual(c.maps, [], 'aucun plateau relié au départ');
+  const assassin = c.order.find((x) => x.name === 'Assassin'), garde = c.order.find((x) => x.name === 'Garde');
+  const ids = async (who) => ((await who.get(`/api/campaigns/${cid}/combat`)).body.current.maps || []).map((x) => x.id).sort();
+  // seul jeton relié : celui du combattant caché → le MJ a le lien, le joueur non (rien ne trahit la carte)
+  await gm.post(`${E(cid)}/${a.id}/board`, { op: 'add', tokens: [{ id: 'ka', k: 'monster', name: 'Assassin', ...at(m, shown), combatantId: assassin.id }] });
+  assert.deepEqual(await ids(gm), [a.id]);
+  assert.deepEqual(await ids(julien), []);
+  // un jeton relié visible : le joueur a le lien (titre compris) ; une carte « MJ » reliée reste au MJ
+  await gm.post(`${E(cid)}/${a.id}/board`, { op: 'link', links: [{ id: 'ka', combatantId: garde.id }] });
+  await gm.post(`${E(cid)}/${secret.id}/board`, { op: 'add', tokens: [{ id: 'ks', k: 'monster', name: 'Garde', ...at(m, shown), combatantId: garde.id }] });
+  assert.deepEqual(await ids(gm), [a.id, secret.id].sort());
+  const seen = (await julien.get(`/api/campaigns/${cid}/combat`)).body.current.maps;
+  assert.deepEqual(seen, [{ id: a.id, title: 'Pont de pierre' }]);
+  // la réponse d'une opération de combat porte aussi le lien (la vue ne le perd pas en jouant)
+  const nx = await gm.post(`/api/campaigns/${cid}/combats/${c.id}/ops`, { action: 'next' });
+  assert.equal(nx.status, 200, nx.text);
+  assert.deepEqual(nx.body.maps.map((x) => x.id).sort(), [a.id, secret.id].sort());
+  // combat terminé : plus de lien
+  const end = await gm.post(`/api/campaigns/${cid}/combats/${c.id}/ops`, { action: 'end' });
+  assert.deepEqual(end.body.maps, []);
+});

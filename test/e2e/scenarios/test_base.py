@@ -330,8 +330,15 @@ A11Y = r'''() => {
     if (!ok) bad.push('champ sans étiquette : ' + e.outerHTML.slice(0, 90));
   }
   for (const e of document.querySelectorAll('[id]')) if (document.querySelectorAll('#' + CSS.escape(e.id)).length > 1) bad.push('id en double : ' + e.id);
+  // zone de toucher élargie par un pseudo-élément (::before en position absolue, comme le « ? » de l'en-tête) : comptée
+  const hit = (e) => {
+    const r = e.getBoundingClientRect(), b = getComputedStyle(e, '::before');
+    if (b.content === 'none' || b.position !== 'absolute') return r;
+    const out = (v) => Math.max(0, -(parseFloat(v) || 0));
+    return { width: r.width + out(b.left) + out(b.right), height: r.height + out(b.top) + out(b.bottom) };
+  };
   const small = Array.from(document.querySelectorAll('button, a.btn, .tab, .rail-i, .chip, .seg label')).filter((e) => e.offsetParent !== null && !e.closest('.tcard, .toast'))
-    .map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.height < 35.5 || r.width < 35.5).map(([e, r]) => `cible ${Math.round(r.width)}×${Math.round(r.height)} : ${e.outerHTML.slice(0, 70)}`);
+    .map((e) => [e, hit(e)]).filter(([e, r]) => r.height < 35.5 || r.width < 35.5).map(([e, r]) => `cible ${Math.round(r.width)}×${Math.round(r.height)} : ${e.outerHTML.slice(0, 70)}`);
   return Array.from(new Set(bad.concat(small)));
 }'''
 

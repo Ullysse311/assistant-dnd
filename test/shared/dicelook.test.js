@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { roll } from '../../shared/rules/dice.js';
 import {
   DICE_PALETTE, DICE_STYLES, normalizeLook, cleanLook, assignLooks, validColor, contrast, readableOn, faceColor,
-  tvDiceSettings, TV_DICE_DEFAULTS, TV_DURATIONS, natureOf, facesOf, NATURES, critOf,
+  tvDiceSettings, TV_DICE_DEFAULTS, TV_DURATIONS, natureOf, facesOf, NATURES, critOf, rollMarks,
 } from '../../shared/dicelook.js';
 
 /** Générateur déterministe : renvoie les valeurs dans l'ordre. */
@@ -149,6 +149,23 @@ test('critOf : coup critique et échec automatique pour une attaque seulement ; 
     assert.deepEqual(critOf(n, r20), { crit: false, fumble: false }, n);
     assert.deepEqual(critOf(n, r1), { crit: false, fumble: false }, n);
   }
+});
+
+test('rollMarks (écran Dés) : « critique » pour une attaque seulement, sinon 20 ou 1 naturel ; historique ou résultat à plat', () => {
+  const r20 = roll('1d20+5', { rng: seq(20) });
+  const r1 = roll('1d20+5', { rng: seq(1) });
+  const r12 = roll('1d20+5', { rng: seq(12) });
+  // résultat à plat du moteur (dernier jet de l'écran Dés), libellé à l'intérieur
+  assert.deepEqual(rollMarks({ ...r20, label: 'Jet de sauvegarde contre la mort' }), { crit: false, fumble: false, nat20: true, nat1: false });
+  assert.deepEqual(rollMarks({ ...r20, label: 'Attaque à la rapière' }), { crit: true, fumble: false, nat20: false, nat1: false });
+  assert.deepEqual(rollMarks({ ...r1, label: 'Jet de sauvegarde de Dextérité' }), { crit: false, fumble: false, nat20: false, nat1: true });
+  assert.deepEqual(rollMarks({ ...r1, label: '' }), { crit: false, fumble: true, nat20: false, nat1: false }, 'sans libellé : ce que dit le moteur');
+  assert.deepEqual(rollMarks({ ...roll('1d20', { rng: seq(20), kind: 'check' }), label: 'Stealth' }), { crit: false, fumble: false, nat20: true, nat1: false }, 'type du moteur');
+  // ligne d'historique ({ label, result }) et nature donnée au lancer
+  assert.deepEqual(rollMarks({ label: 'Death Saving Throw', result: r20 }), { crit: false, fumble: false, nat20: true, nat1: false });
+  assert.deepEqual(rollMarks({ label: 'x', result: { ...r20, nature: 'skill' } }), { crit: false, fumble: false, nat20: true, nat1: false });
+  assert.deepEqual(rollMarks({ label: 'Initiative', result: r12 }), { crit: false, fumble: false, nat20: false, nat1: false });
+  assert.deepEqual(rollMarks(null), { crit: false, fumble: false, nat20: false, nat1: false });
 });
 
 test('réglages de l’écran de table : lecture tolérante, valeurs par défaut', () => {
