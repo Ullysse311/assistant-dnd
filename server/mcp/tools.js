@@ -27,6 +27,10 @@ import { DESC } from './descriptions.js';
 import { computed } from '../services/sheetsummary.js';
 import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distText, speedParts } from './v2.js';
 import { TITLES_V2 } from './v2-text.js';
+import { registerV3 } from './v3.js';
+import { TITLES_V3 } from './v3-text.js';
+import { resolveExpr } from '../../shared/savedrolls.js';
+import * as rollrequests from '../services/rollrequests.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -251,7 +255,7 @@ export function buildServer(ctx, user) {
 
   // --- enregistrement avec gestion d'erreur homogène (erreurs des services traduites pour l'anglais) ---
   function tool(name, { description, input = {}, hints }, fn) {
-    const title = (TITLES[name] || TITLES_V2[name])[lang];
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       try { return await fn(args || {}); } catch (e) {
         if (e instanceof AppError) {
@@ -537,12 +541,51 @@ export function buildServer(ctx, user) {
       advantage: z.boolean().optional(),
       disadvantage: z.boolean().optional(),
       character_id: z.string().max(64).optional().describe(D.rd_char),
+      saved: z.string().max(80).optional().describe(D.rd_saved),
+      request_id: z.string().max(64).optional().describe(D.rd_request),
       campaign: campaignArg,
     } },
   async (a) => {
     const actor = a.character_id ? actorForCharacter(a.character_id, a.campaign) : actorIn(a.campaign);
-    let expr = a.expr, label = a.label || '', luck = a.luck;
-    if (a.character_id) {
+    let expr = a.expr, label = a.label || '', luck = a.luck, nature;
+    const en = lang === 'en';
+    // 2.3 (M1) : réponse à une demande de jet du MJ ; le serveur calcule le jet d'après la fiche (jamais expr)
+    if (a.request_id) {
+      if (!a.character_id) throw localError(400, 'bad_request', en ? 'Give character_id with request_id.' : 'Donne character_id avec request_id.');
+      const req = rollrequests.list(ctx, actor).find((x) => x.id === a.request_id);
+      const what = req?.term ? T(req.term.en, req.term.fr) : '';
+      const r = await dice.roll(ctx, actor, { expr: '1d20', label: (label || what).slice(0, 120), characterId: a.character_id, adv: a.advantage, dis: a.disadvantage, requestId: a.request_id });
+      const res = r.result || {};
+      const total = res.total ?? res.value;
+      const verdict = r.answer?.success === true ? (en ? ' — success' : ' — réussi') : r.answer?.success === false ? (en ? ' — failure' : ' — raté') : '';
+      const detail = typeof res.text === 'string' ? res.text : typeof res.detail === 'string' ? res.detail : F.json(res, 2000);
+      return ok(`**${r.label || r.expr}**: ${r.expr}${total != null ? ` → **${total}**` : ''}${verdict} (${F.visL(r.visibility)})\n${detail}`, { roll: r });
+    }
+    // 2.3 (J6) : jet enregistré du personnage, références résolues d'après la fiche au moment du jet
+    if (a.saved) {
+      if (!a.character_id) throw localError(400, 'bad_request', en ? 'Give character_id with saved.' : 'Donne character_id avec saved.');
+      const c = characters.get(ctx, actor, a.character_id);
+      if (!c.mine && !actor.isGm) throw localError(403, 'forbidden', t.ownCharactersOnly);
+      if (!c.sheet) throw localError(403, 'forbidden', en ? 'This character’s sheet is not shared with you.' : 'La fiche de ce personnage ne t’est pas partagée.');
+      const rolls = Array.isArray(c.sheet.rolls) ? c.sheet.rolls : [];
+      const q = String(a.saved).trim().toLowerCase();
+      const sr = rolls.find((x) => x.id === a.saved) || rolls.find((x) => String(x.name || '').trim().toLowerCase() === q);
+      if (!sr) throw localError(404, 'not_found', en ? `No saved roll "${a.saved}". Saved rolls: ${rolls.map((x) => x.name).join(', ') || '—'}.` : `Aucun jet enregistré « ${a.saved} ». Jets enregistrés : ${rolls.map((x) => x.name).join(', ') || '—'}.`);
+      const R = await characters.loadRules();
+      const dv = R.derive(c.sheet);
+      let x;
+      try { x = resolveExpr(sr.expr, dv, lang); } catch (err) { throw localError(400, 'bad_request', err.message); }
+      expr = x.expr;
+      if (!label) label = sr.name;
+      if ((sr.kind === 'check' || sr.kind === 'attack') && /d20(?!\d)/i.test(expr)) {
+        const m = R.rollMods(R.normalizeSheet(c.sheet), { kind: sr.kind, adv: !!a.advantage, dis: !!a.disadvantage });
+        a.advantage = m.adv; a.disadvantage = m.dis;
+        if (luck === undefined) luck = !!dv.luck;
+        const ml = R.modsLabel(m, lang);
+        if (ml) label += ` · ${ml}`;
+      }
+      nature = sr.kind === 'other' ? undefined : sr.kind;
+    } else if (a.character_id) {
       const c = characters.get(ctx, actor, a.character_id);
       // le joueur pour ses personnages ; le MJ peut lancer pour un personnage joueur (comme dans l'appli)
       if (!c.mine && !actor.isGm) throw localError(403, 'forbidden', t.ownCharactersOnly);
@@ -578,7 +621,7 @@ export function buildServer(ctx, user) {
       }
     }
     if (!expr) throw localError(400, 'bad_request', lang === 'en' ? 'Give expr, or character_id with check.' : 'Donne expr, ou character_id avec check.');
-    const r = await dice.roll(ctx, actor, { expr, label, visibility: a.visibility, characterId: a.character_id || null, adv: a.advantage, dis: a.disadvantage, luck: !!luck, crit: !!a.crit });
+    const r = await dice.roll(ctx, actor, { expr, label, visibility: a.visibility, characterId: a.character_id || null, adv: a.advantage, dis: a.disadvantage, luck: !!luck, crit: !!a.crit, nature });
     const res = r.result || {};
     const total = res.total ?? res.value;
     const detail = typeof res.text === 'string' ? res.text : typeof res.detail === 'string' ? res.detail : F.json(res, 2000);
@@ -744,6 +787,9 @@ export function buildServer(ctx, user) {
 
   // ============================================================ 2.0 (chantier J) : sorts, objets, bonus, réserves, aptitudes, XP, registres, cartes
   registerV2({ ctx, server, lang, t, T, F, D, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, when, slimChar, TITLES_ALL: { ...TITLES, ...TITLES_V2 } });
+
+  // ============================================================ 2.3 (lot « Soirée de jeu », T1) : marchand, tables, monstres maison, rencontres, plateau, demandes de jet
+  registerV3({ ctx, server, lang, t, T, F, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, myCampaigns });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

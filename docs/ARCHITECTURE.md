@@ -35,7 +35,7 @@ server/
   services/           logique métier réutilisée par l'API REST, le MCP et l'IA
                       (entries, characters, campaigns, sessions, loot, combat, dice, srd, search…)
   routes/*.js         chaque fichier exporte `export default function (router, ctx) {}` ; chargés automatiquement
-  mcp/                index.js (mountMcp, transport /mcp), oauth.js (serveur d'autorisation), tools.js (outils et prompts MCP), pages.js (connexion, consentement)
+  mcp/                index.js (mountMcp, transport /mcp), oauth.js (serveur d'autorisation), tools.js (outils et prompts MCP), v2.js et v3.js (outils de la 2.0 et de la 2.3, textes dans v2-text.js et v3-text.js), board-text.js (plateau lu par Claude), pages.js (connexion, consentement)
                       + routes/connector.js (GET/DELETE /api/me/connector) et db/migrations/002_oauth.sql
 shared/
   rules/              moteur de règles SRD 5.2.1 (pur, sans DOM ni Node) utilisé par le client ET le serveur
@@ -156,6 +156,7 @@ Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` 
 - **Journal des erreurs** (`services/errorlog.js`, 2.2.1) : `record()` est appelé par le gestionnaire d'erreurs de l'API (réponses 500), le connecteur (outil en erreur interne, `/mcp`, `/token`, `/revoke`) et `POST /api/client-errors` (navigateur : `web/src/core/errors.js`, erreurs inattendues seulement, une fois par message, 10 par page) ; regroupement par empreinte (source, message sans chiffres, endroit, première ligne de pile), endroit sans identifiant (`normalizePlace`), pile sans adresse du site ni chemin du serveur. Le point « errors » du bilan de santé passe « à regarder » tant qu'une erreur apparue depuis 24 h n'est pas vue.
 - **Journal d'administration en temps réel** : chaque ligne de `admin_audit` envoie `{ kind: 'admin' }` (sans donnée) aux administrateurs actifs connectés (`hub.publishAll`).
 - **Fiche calculée pour Claude** (`services/sheetsummary.js`) : `derive()` résumé pour l'IA dans l'appli et `get_character` du connecteur.
+- **Connecteur 2.3** (`mcp/v3.js`) : marchand (`list_shops`, `buy_from_shop` → `services/shops.js buy`), tables du MJ (`list_tables`, `roll_table`), monstres maison (`create_monster` → `homebrew.create/update`, MJ), rencontres (`list_encounters`, `prepare_encounter`, `start_encounter` → `combat.start` ou `op('add')` seulement avec `merge`), plateau (`place_on_board` → `board.op`, tout vérifié avant la première écriture ; cases nommées comme `get_map`, `board-text.js`), demandes de jet (`request_roll`, `list_roll_requests`, `close_roll_request` → `services/rollrequests.js`) ; `roll_dice` gagne `saved` (jet enregistré, `resolveExpr`) et `request_id` (réponse calculée par `dice.roll`). La logique de l'appli est partagée, jamais recopiée : `shared/gmtables.js` (tirage des tables, ré-exporté par `views/_tables-logic.js`) et `shared/encounters.js` (XP, budget 2024, difficulté, combattants d'une rencontre ; ré-exportés par `views/_mj-enc.js` et `views/_soiree-logic.js`). La table de budget d'XP est rangée avec les outils du MJ (`srd-regles.json`, `k: 'outil'`).
 
 ## Aide intégrée
 

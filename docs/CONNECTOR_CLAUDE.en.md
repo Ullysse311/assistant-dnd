@@ -6,6 +6,8 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
 
 > *Version française : `CONNECTEUR_CLAUDE.md`.*
 
+> **New in 2.3**: 51 tools instead of 39. Claude can now buy from a shop, roll on a random table, roll a saved roll, answer a roll request and place or move pieces on a map; the GM can also create a homebrew monster from a plain description, prepare and start an encounter, and ask for a roll. Nothing to redo: a connector you already added gets the new tools in new conversations.
+>
 > **New in 2.0**: 39 tools instead of 22 (spells, full items, bonuses and breakdowns, stocks, features, XP, registers, maps under fog of war, expedition reports), two new prompts ("Expedition report", "Prepare my session (GM)"), descriptions in your account's language, and **offers** that Claude can only apply with your agreement. Nothing to redo: a connector you already added gets the new tools in new conversations.
 
 > **Address to enter in Claude**: `https://<grimoire-address>/mcp`
@@ -94,7 +96,7 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only); a full sheet starts with its **computed values** (AC, initiative, passive Perception, saving throws, skills, attacks) | no |
 | `list_character_actions` / `character_action` | game actions on **your** character through the rules engine (damage, healing, rests, spell slots, conditions, money, items…) | yes |
 | `undo_character` | undo the last change to your sheet | yes |
-| `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character | yes |
+| `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character. 2.3: `saved` rolls one of the character's **saved rolls** (its `@dex`, `@pb`, `@rogue`… references worked out when you roll); `request_id` **answers a GM roll request** (the server computes the roll from the sheet, and the request decides who sees it) | yes |
 | `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
 | `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
 | `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…); **monster statistics** follow the GM's setting (see below) | no |
@@ -121,7 +123,18 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group | no |
 | `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
 
-The server offers 39 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
+### New in 2.3
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `list_shops` / `buy_from_shop` | the shops run by the GM (numbered items, prices set by the GM, stock left, rarity); buy an item for **your** character: the purse pays (with change), the item goes into the bag, the stock goes down; short of money or sold out, nothing is sold | no / yes |
+| `list_tables` / `roll_table` | the random tables you can read; roll like the app (weighted rows, dice in the result, nested `[[Other table]]` tables); `post` adds the result to the live session log (group, GM or private) | no / yes with `post` |
+| `create_monster` | **GM only**: create (or replace) a homebrew monster from a plain description: size, type, AC, HP, Speed, ability scores, CR (XP from CR), traits, actions, bonus actions, reactions, legendary actions; **not published** by default (players do not see it in the compendium) | yes |
+| `list_encounters` / `prepare_encounter` / `start_encounter` | **GM only**: prepared encounters (creatures from the rules version or homebrew content, custom creatures), total XP and indicative difficulty for the party; start one in the shared combat like the app (initiative per group, HP and AC from stat blocks, hidden creatures); a combat already running only gets them with `merge` | no / yes / yes |
+| `place_on_board` | place, move, reveal or remove pieces on a map's board, by cell (`C4`, or `0304` on hexes); a piece can stand for a combatant of the running combat, a character or a monster (size from its stat block). `get_map` also lists the pieces you can see | yes |
+| `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
+
+The server offers 51 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
 
 - **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
@@ -141,10 +154,14 @@ The server offers 39 tools and five ready-made prompts: **Session recap**, **Pre
 | Change a sheet (`character_action`, spells, items, stocks, features, `undo_character`) | yours only | their own only, never a player's | no |
 | GM bonus and XP (`gm_bonus`, `award_xp`) | no | yes, on the characters of their campaign | no |
 | Roll dice, add to the session log | yes | yes (also a roll for a player character) | no |
+| Buy from a shop (`buy_from_shop`) | for your characters | for their characters | no |
+| Roll on a table (`roll_table`) | tables shared with you | all of their own | the group's, without `post` |
+| Pieces on a map (`place_on_board`) | move your own piece, if the GM allows it | everything | no |
+| Homebrew monsters, encounters, roll requests (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | no (answering a request: yes) | yes | no |
 | Add an entry to a register | your registers | their registers | no |
 | Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 
-**What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen tokens (no tool reads them, and a display token does not open the connector).
+**What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen's access tokens (no tool reads them, and a display token does not open the connector). **Pieces on a map** are something else: a player never receives a hidden piece or a hidden monster of the combat.
 
 **Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Numbers and speeds are written as in the app: "6,500 XP", and speeds in feet for an English account, in metres for a French one (the connector follows the account language, not the **Distances** setting). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
 
@@ -156,6 +173,8 @@ Example requests:
 - "Which quests are still open?" / "What does the SRD say about the Grappled condition?"
 - "Prepare Bless and cast it at level 2." / "I found a +1 dagger that requires attunement: add it and equip it."
 - "Add the Corner bakery to my log: 4.5 stars, two loaves, 1 gp 5 sp." / "What have we discovered on the map of the Marches?"
+- "Buy two torches at the bazaar for Pip." / "Roll on the tavern rumors table." / "Roll my Sneak Attack."
+- (GM) "Create a CR 2 swamp bear that swims and rends, not published." / "Prepare an ambush with two Goblin Bosses and that bear, then start it with the bear hidden." / "Put the goblins on B2 and C2." / "Ask everyone present for a DC 14 Perception check, DC hidden."
 - (GM) "Give 300 XP to Pip and Wren for the ambush." / "Grant Pip +10 ft of Speed until the end of the expedition."
 
 If you belong to several campaigns, name the one you mean ("in the Silver Road campaign"); otherwise Claude uses your first campaign.

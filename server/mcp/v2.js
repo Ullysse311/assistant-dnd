@@ -14,6 +14,10 @@ import * as xpAwards from '../services/xp.js';
 import { projectMapData, decodeMap, cellName, isFogged, hasGrid, SQ, HEX } from '../../shared/mapdata.js';
 import { ABILITIES, ITEM_CATEGORIES } from '../../shared/i18n-terms.js';
 import { DESC_V2 } from './v2-text.js';
+import * as boardSvc from '../services/board.js';
+import { projectBoard } from '../../shared/board.js';
+import { gridInfo } from '../../shared/mapdata.js';
+import { piecesLines } from './board-text.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -860,8 +864,21 @@ export function registerV2(K) {
         out.push(`- **${F.title(p.title)}**${pos}${p.link ? ` → ${F.title(p.link.title)} (${F.typeL(p.link.type)}, \`${p.link.id}\`)` : ''}${p.visibility !== 'group' ? ` — ${F.visL(p.visibility)}` : ''}`);
       }
     }
+    // 2.3 : jetons du plateau tels que le lecteur les voit (vue des joueurs : la projection des joueurs, jetons cachés retirés)
+    let pieces = [];
+    if (hasGrid(e.data)) {
+      try {
+        let b = boardSvc.get(ctx, actor, map_id).board;
+        if (as_players) b = projectBoard(b, { full: false, mapData: e.data, hiddenCombatants: boardSvc.hiddenCombatants(ctx, actor.campaignId) });
+        pieces = (b.tokens || []).map((x) => ({ id: x.id, name: x.name, kind: x.k, size: x.size, hidden: !!x.hidden }));
+        if (pieces.length) {
+          const names = new Map(campaigns.listMembers(ctx, actor.campaignId).map((m) => [m.id, m.displayName]));
+          out.push('', ...piecesLines(b, gridInfo(e.data.grid), { lang, memberName: (id) => names.get(id) || '', title: F.title }));
+        }
+      } catch { /* plateau illisible : la carte reste lisible */ }
+    }
     if (e.body) out.push('', `## ${L('Texte', 'Text')}`, '', F.member(F.clip(e.body, 4000), e.ownerName));
-    return ok(out.join('\n'), { map: s.info, pins });
+    return ok(out.join('\n'), { map: s.info, pins, pieces });
   });
 
   // ------------------------------------------------------------------------------------------------ rapport d'expédition

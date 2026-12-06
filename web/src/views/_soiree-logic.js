@@ -193,36 +193,7 @@ export function groupCombatants(order = []) {
 /** Modificateur d'initiative d'une fiche de monstre SRD : valeur du bloc du SRD 5.2.1 (« Initiative +X », p. 254 ;
  *  106 créatures ont plus que leur Dextérité, audit A2), sinon Dextérité. Voir shared/rules/monsters.js. */
 export { monsterInitMod };
-/** Nom d'un monstre SRD dans la langue de la table (paramètre lang de la campagne). */
-export const monsterName = (rec, lang = 'en') => (lang === 'fr' ? rec?.fr || rec?.n : rec?.n || rec?.fr) || '';
-
-/**
- * Combattants d'une rencontre préparée (entrée « encounter » : data.monsters = [{ srd, name, count, hp, ac, init, hidden }]).
- * o : { srd: Map|obj id → fiche monstre, lang, rng(n) → 1..n }. Une initiative par groupe (règle 2024 : les monstres
- * identiques agissent ensemble) ; les PV et la CA viennent de la fiche si la rencontre ne les donne pas.
- */
-export function encounterCombatants(monsters = [], { srd = {}, lang = 'en', rng = (n) => 1 + Math.floor(Math.random() * n) } = {}) {
-  const get = (id) => (srd instanceof Map ? srd.get(id) : srd[id]) || null;
-  const out = [];
-  for (const m of Array.isArray(monsters) ? monsters : []) {
-    const srdId = typeof m?.srd === 'object' ? m.srd?.id : m?.srd;
-    const rec = srdId ? get(srdId) : null;
-    const name = String(m?.name || monsterName(rec, lang) || '').trim().slice(0, 70);
-    if (!name) continue;
-    const count = Math.max(1, Math.min(20, Math.trunc(Number(m.count) || 1)));
-    const hp = Number.isFinite(Number(m.hp)) && m.hp !== '' && m.hp != null ? Math.trunc(Number(m.hp)) : rec?.hp != null ? Number(rec.hp) : null;
-    const ac = Number.isFinite(Number(m.ac)) && m.ac !== '' && m.ac != null ? Math.trunc(Number(m.ac)) : rec?.ac != null ? Number(rec.ac) : null;
-    const init = Number.isFinite(Number(m.init)) && m.init !== '' && m.init != null ? Math.trunc(Number(m.init)) : rng(20) + monsterInitMod(rec);
-    for (let i = 1; i <= count; i++) {
-      const c = { kind: 'npc', name: count > 1 ? `${name} ${i}` : name, init: Math.max(-20, Math.min(60, init)), hidden: !!m.hidden };
-      if (hp != null) c.hp = { current: Math.max(0, hp), max: Math.max(0, hp) };
-      if (ac != null) c.ac = Math.max(0, Math.min(40, ac));
-      if (srdId) c.srd = { kind: 'monstre', id: String(srdId) };
-      out.push(c);
-    }
-  }
-  return out.slice(0, 60);
-}
+export { monsterName, encounterCombatants } from '../../../shared/encounters.js';
 
 /**
  * Journal du combat : le serveur écrit des lignes en français ; on les reconnaît pour les traduire.
