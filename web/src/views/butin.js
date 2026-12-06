@@ -22,7 +22,8 @@ function lootRef(ctx, it) {
   return r ? srdRef(ctx, r.kind, r.id, ctx.esc(it.name)) : ctx.esc(it.name);
 }
 
-export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
+const { lootKey, lootSplit } = W;
+export { lootKey, lootSplit };
 const stashKey = (ctx) => ctx.path('/entries?type=stash&limit=50&full=1');
 const debtKey = (ctx) => ctx.path('/entries?type=debt&limit=500&full=1');
 const sessKey = (ctx) => ctx.path('/entries?type=session&limit=300');
@@ -30,11 +31,6 @@ const TABS = ['loot', 'shops', 'stash', 'debts', 'magic'];
 const TAB_ICON = { loot: 'coin', shops: 'bag', stash: 'wkChest', debts: 'wkScale', magic: 'spark' };
 const COINS = ['pp', 'gp', 'ep', 'sp', 'cp'];
 
-/** Partage d'un butin (dîme de la campagne si le butin n'en fixe pas). */
-export function lootSplit(ctx, l) {
-  const d = l.data || {};
-  return split({ coins: d.coins || {}, items: d.items || [] }, d.participants || [], { tithe: W.titheRate(ctx, d) });
-}
 const pct = (x) => `${Math.round(x * 1000) / 10}`;
 
 // ------------------------------------------------------------ formulaire de butin (feuille)
@@ -310,8 +306,10 @@ function magicTab(ctx) {
 }
 
 // ------------------------------------------------------------ vue
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'butin', title: 'nav.butin', icon: 'coin', nav: true, order: 26 };
 export default {
-  id: 'butin', title: 'nav.butin', icon: 'coin', nav: true, order: 26,
+  ...lazy,
   render(ctx) {
     ctx.use(sessKey(ctx)); // pour proposer la session dans le formulaire
     const hlLoot = ctx.route.params.get('loot');

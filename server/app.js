@@ -13,6 +13,8 @@ import { requireUser, requireAdmin, csrfGuard } from './lib/auth.js';
 import { withActor, idempotency, errorHandler, purgeIdempotency } from './lib/http.js';
 import { newToken, sha256, now, addSeconds } from './lib/ids.js';
 import { langOf, tr } from './lib/i18n.js';
+import { serveDist, sendClientFile, REVALIDATE } from './lib/precompressed.js';
+import { estEssai, metaEssai, pageEssai } from './lib/essai.js';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -72,6 +74,8 @@ export async function createApp(ctx) {
     strictTransportSecurity: ctx.config.secure ? { maxAge: 31536000 } : false,
   }));
   app.use(cookieParser());
+  // environnement d'essai (2.7, A5) : jamais indexé par un moteur de recherche (copie des données)
+  if (estEssai(ctx)) app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 
   // Connecteur Claude (MCP + OAuth) : monté avant l'API, s'il est présent
   const mcpDir = path.join(ctx.config.root, 'server', 'mcp', 'index.js');
@@ -108,19 +112,31 @@ export async function createApp(ctx) {
     if (p.startsWith('/src/') || p.includes('/../')) return res.status(404).end();
     // cartes des sources : seulement si SOURCE_MAPS=1 (débogage)
     if (p.endsWith('.map') && !ctx.config.serveSourceMaps) return res.status(404).end();
+    // variantes précompressées du client (2.7) : servies seulement à la place du fichier, jamais telles quelles
+    if (/\.(br|gz)$/.test(p)) return res.status(404).end();
     next();
   });
-  // client assemblé : toujours revalidé (ETag → 304 sans corps) : jamais d'ancienne version servie après une mise à jour,
-  // et le service worker peut le mettre en cache sans le retélécharger
-  app.use('/dist', express.static(ctx.config.webDist, { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+  // client assemblé (2.7) : versions précompressées (Brotli, gzip) selon le navigateur ; app.js, app.css et index.html
+  // toujours revalidés (ETag → 304 sans corps : jamais d'ancienne version après une mise à jour), morceaux à empreinte
+  // (dist/chunks) gardés un an sans revalidation (lib/precompressed.js)
+  app.use('/dist', serveDist(ctx.config.webDist));
+  // page d'accueil : dist/index.html (préchargement des morceaux du socle, écrit par scripts/build.mjs), sinon web/index.html.
+  // Environnement d'essai (2.7, A5) : la page porte la balise du bandeau « Environnement d'essai » (lib/essai.js)
+  if (estEssai(ctx)) {
+    app.get(['/', '/index.html'], (req, res, next) => {
+      const f = [path.join(ctx.config.webDist, 'index.html'), path.join(ctx.config.webDir, 'index.html')].find((x) => fs.existsSync(x));
+      if (!f) return next();
+      res.set('Cache-Control', REVALIDATE).type('html').send(pageEssai(fs.readFileSync(f, 'utf8'), metaEssai(ctx)));
+    });
+  }
+  app.get(['/', '/index.html'], (req, res, next) => sendClientFile(req, res, next, path.join(ctx.config.webDist, 'index.html'), REVALIDATE));
   // dictionnaires d'interface : /lang/fr.json et /lang/en.json (copie de dist/i18n-<langue>.json). Chemin hors de /dist :
   // les service workers des versions 1.x et 2.0.0 ne l'interceptent pas, et ne peuvent donc pas servir l'ancien dictionnaire
   // à la nouvelle appli juste après une mise à jour (libellés bruts « fd.tab.dashboard »)
   app.get('/lang/:file', (req, res, next) => {
     const m = /^(fr|en)\.json$/.exec(req.params.file);
     if (!m) return next();
-    res.set('Cache-Control', 'no-cache');
-    res.sendFile(path.join(ctx.config.webDist, `i18n-${m[1]}.json`), (err) => { if (err) next(); });
+    sendClientFile(req, res, next, path.join(ctx.config.webDist, `i18n-${m[1]}.json`), REVALIDATE);
   });
   // données SRD : revalidées à chaque fois (ETag → 304) : une mise à jour des règles se voit tout de suite (le service worker garde le hors-ligne)
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));

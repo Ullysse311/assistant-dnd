@@ -95,8 +95,10 @@ function reminders(ctx) {
     <ul class="list">${rems.map((e) => { const s = dueState(e.data); return `<li data-key="r-${esc(e.id)}"><span><span class="t">${esc(e.title)}</span>${e.data?.due ? `<br><span class="s ${s === 'late' ? 'bad' : ''}">${esc(ctx.fmtDate(e.data.due, e.data.due.length > 10 ? 'datetime' : 'medium'))}</span>` : ''}</span><span class="pill ${s === 'late' ? 'bad' : s === 'today' ? 'warn' : 'line'}">${th('espace.due.' + s)}</span></li>`; }).join('')}</ul></section>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10, roles: ['gm', 'player'] };
 export default {
-  id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10, roles: ['gm', 'player'],
+  ...lazy,
   render(ctx) {
     const { th, esc } = ctx;
     const { q, list } = myChars(ctx);

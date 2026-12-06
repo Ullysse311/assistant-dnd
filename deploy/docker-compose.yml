@@ -54,6 +54,8 @@ services:
       MAX_REQUEST_BODY: ${MAX_REQUEST_BODY:-25MB}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # site de l'environnement d'essai (2.7 ; écrit par scripts/serveur.mjs essai, importé par le Caddyfile)
+      - /var/lib/grimoire-essai/caddy:/etc/caddy/essai.d:ro
       - caddy_data:/data
       - caddy_config:/config
     # recommandé par Caddy pour HTTP/3 (taille des tampons UDP)

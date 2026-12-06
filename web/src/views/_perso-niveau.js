@@ -3,24 +3,22 @@
      levelUpOptions() du moteur demande (sous-classe SRD ou libre, amélioration de caractéristique ou don, compétences,
      expertise, langues, style de combat, options, sorts), récapitulatif avant → après (action advance simulée sur une
      copie), puis advance. « Demander au MJ » crée en un geste une note « Au MJ ». Progression de la classe sur 20 niveaux.
-   - xpCardHtml(ctx, c, d) : carte XP de la fiche (total, barre vers le prochain seuil, « montée disponible » ; en jalons,
-     pas de barre), journal xpLog, ajout déclaré par le joueur (l'XP du MJ arrive par son propre écran, chantier H).
+   - journal xpLog, ajout déclaré par le joueur (l'XP du MJ arrive par son propre écran, chantier H) ; la carte XP de la
+     fiche (xpCardHtml) est dans _perso-acces.js, qui charge ce fichier à la demande (2.7).
    Rien n'est décidé à la place du joueur : un choix non fait reste « à faire » (rappel du moteur). */
 import { t, th, term, termText } from '../core/i18n.js';
 import { esc, rand } from '../core/util.js';
 import { icon } from '../core/icons.js';
 import { toast } from '../core/dom.js';
 import { store } from '../core/store.js';
-import { registerGlobalActions } from '../core/actions.js';
 import { href, go } from '../core/router.js';
 import {
   derive, apply as applyRule, levelUpOptions, availableFeats, classProgression, classSpellList, getClass, CLASSES, FEATS,
   ABILITIES, CLASS_START, LANGUAGES, SPELLCASTING, normSpells, sheetSkillId, XP_THRESHOLDS, CLASS_OPTIONS, TOOLS,
 } from '../../../shared/rules/index.js';
-import { act, charsKey, hooks, createEntry } from './_espace.js';
+import { act, charsKey, createEntry } from './_espace.js';
 import { advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncExtract, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
-import './_perso-creation.js'; // la création guidée s'enregistre (hooks.guidedCreation) dès que la fiche est chargée
 import { isRefHidden } from '../core/ruleset.js';
 import { peekKnown } from './_peek.js';
 
@@ -436,25 +434,7 @@ export function progressionFlow(ctx, c, classId) {
 }
 
 // ------------------------------------------------------------ XP côté joueur
-/** Carte XP de la fiche : total, barre vers le prochain seuil, montée disponible ; en jalons, une phrase sans barre. */
-export function xpCardHtml(ctx, c, d) {
-  if (!c?.sheet || !(c.sheet.classes || []).length) return '';
-  const mode = progressionMode(ctx.campaign);
-  const x = xpView(d, mode);
-  const own = c.access === 'owner' && ctx.role !== 'guest';
-  const log = (c.sheet.xpLog || []).length;
-  const pend = pendingFeats(c.sheet);
-  const bar = mode === 'xp' && !x.max ? `<div class="bar g2-xpbar" role="meter" aria-label="${th('g2.xp.bar', { n: d.level + 1 })}" aria-valuemin="${x.from}" aria-valuemax="${x.next}" aria-valuenow="${Math.min(x.total, x.next)}" aria-valuetext="${th('g2.xp.of', { n: ctx.fmtNum(x.total), next: ctx.fmtNum(x.next) })}"><i style="width:${x.pct}%"></i></div>` : '';
-  const line = mode === 'milestones' ? th('g2.xp.milestones') : x.max ? th('g2.xp.max', { n: ctx.fmtNum(x.total) })
-    : x.available ? th('g2.xp.ready', { n: ctx.fmtNum(x.total), lv: d.level + 1 }) : th('g2.xp.toNext', { n: ctx.fmtNum(x.total), next: ctx.fmtNum(x.next), left: ctx.fmtNum(x.toNext), lv: d.level + 1 });
-  return `<section class="card esp-card g2-xp${x.available ? ' ready' : ''}" data-key="g2-xp" aria-labelledby="g2-xp-h">
-    <div class="card-h"><h2 id="g2-xp-h">${icon('star')}${th(mode === 'milestones' ? 'g2.xp.titleMilestones' : 'g2.xp.title')}</h2><span class="pill">${th('g2.xp.level', { n: d.level })}</span></div>
-    <p class="g2-xpline${x.available ? ' ok' : ''}">${line}</p>${bar}
-    <div class="row g2-xpacts">${own && x.available ? `<button type="button" class="btn primary" data-a="g2-lvl-open" data-id="${esc(c.id)}">${icon('levelup')}<span>${th('g2.xp.levelUp', { n: d.level + 1 })}</span></button>` : ''}
-      ${own && pend ? `<button type="button" class="btn sm" data-a="g2-feat" data-id="${esc(c.id)}">${icon('star')}<span>${th('g2.feat.pending', { n: pend })}</span></button>` : ''}
-      <button type="button" class="btn ghost sm" data-a="g2-xp-log" data-id="${esc(c.id)}">${icon('clock')}<span>${th('g2.xp.log', { n: log })}</span></button>
-      <button type="button" class="btn ghost sm" data-a="g2-prog" data-id="${esc(c.id)}">${icon('scroll')}<span>${th('g2.prog.open')}</span></button></div></section>`;
-}
+// (la carte XP de la fiche, xpCardHtml, est dans _perso-acces.js : premier paquet ; 2.7)
 /** Journal d'XP (xpLog) : lignes (montant, motif, séance, auteur), ajout déclaré par le joueur, retrait d'une ligne. */
 export function xpLogFlow(ctx, c0) {
   const render = () => {
@@ -541,10 +521,5 @@ export async function featTakeFlow(ctx, c0) {
 }
 
 // ------------------------------------------------------------ branchements
-hooks.guidedLevelUp = guidedLevelUp;
-registerGlobalActions({
-  'g2-lvl-open': (el, ctx) => { const c = charOf(ctx, el.dataset.id); if (c) guidedLevelUp(ctx, c); },
-  'g2-xp-log': (el, ctx) => { const c = charOf(ctx, el.dataset.id); if (c) xpLogFlow(ctx, c); },
-  'g2-feat': (el, ctx) => { const c = charOf(ctx, el.dataset.id); if (c) featTakeFlow(ctx, c); },
-  'g2-prog': (el, ctx) => { const c = charOf(ctx, el.dataset.id); if (c) progressionFlow(ctx, c, c.sheet?.classes?.[0]?.id); },
-});
+// hooks.guidedLevelUp et les actions g2-lvl-open, g2-xp-log, g2-feat, g2-prog : posés par _perso-acces.js (premier paquet),
+// qui charge ce fichier au premier geste (2.7, chantier T2)

@@ -39,11 +39,8 @@ const HOME = { quest: 'quetes', rumor: 'rumeurs', theory: 'rumeurs', quote: 'cit
 
 const entryKey = (ctx, id) => ctx.path(`/entries/${id}`);
 /** Attitude d'un PNJ lisible dans la langue de l'interface (liste fermée ; un ancien texte libre inconnu reste tel quel). */
-export function attitudeLabel(ctx, v) {
-  const id = npcAttitude(v);
-  if (id === 'dead') return ctx.t('wiki.f.dead');
-  return id ? ctx.t('liens.att.' + id) : String(v ?? '');
-}
+const { attitudeLabel } = W;
+export { attitudeLabel };
 const isDead = (d) => d?.alive === false || npcAttitude(d?.attitude) === 'dead';
 const pickBase = (e) => ({ id: e.id, version: e.version, title: e.title, body: e.body || '', data: e.data || {}, type: e.type });
 
@@ -790,8 +787,10 @@ export const wikiActions = actions;
 export const wikiForms = forms;
 export const wikiKeys = keys;
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 };
 export default {
-  id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20,
+  ...lazy,
   render: renderWiki,
   actions, forms, keys,
 };

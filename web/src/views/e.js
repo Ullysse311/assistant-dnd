@@ -2,8 +2,10 @@
    (#/c/<cid>/wiki/<id>), pour tous les types (note, quête, rumeur, session, butin…), selon les droits de lecture. */
 import { renderWiki, wikiActions, wikiForms, wikiKeys } from './wiki.js';
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'e', title: 'nav.wiki', icon: 'book', nav: false };
 export default {
-  id: 'e', title: 'nav.wiki', icon: 'book', nav: false,
+  ...lazy,
   render: renderWiki,
   actions: wikiActions, forms: wikiForms, keys: wikiKeys,
 };

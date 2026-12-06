@@ -86,8 +86,10 @@ function cardHtml(ctx, e, npcs) {
   </li>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'quetes', title: 'nav.quetes', icon: 'quest', nav: true, order: 22 };
 export default {
-  id: 'quetes', title: 'nav.quetes', icon: 'quest', nav: true, order: 22,
+  ...lazy,
   onEnter() { installDnd(); },
   render(ctx) {
     const { th, esc, icon, t } = ctx;

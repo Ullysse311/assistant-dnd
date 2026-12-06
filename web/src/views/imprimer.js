@@ -9,7 +9,6 @@
      #/c/<cid>/imprimer/aide/<perso>             aide-mémoire du joueur (une page A4)
    Les données viennent des mêmes routes que les écrans (permissions du serveur) ; les statistiques des monstres suivent
    le réglage du MJ comme dans le compendium. Mise en page pure dans _imprimer-logic.js. */
-import { registerGlobalActions } from '../core/actions.js';
 import { go } from '../core/router.js';
 import { srdApi, currentRulesetInfo } from '../core/ruleset.js';
 import { derive, ABILITIES } from '../../../shared/rules/index.js';
@@ -26,11 +25,6 @@ const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const AB_EN = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 const EN_FR_CLASS = Object.fromEntries(Object.entries(CLASS_FR_EN).map(([fr, en]) => [en, fr]));
 
-
-registerGlobalActions({
-  // entrée d'un menu (feuille) : la feuille se ferme d'abord, puis on change d'écran
-  'pr-go': (el) => { if (el.dataset.href) go(el.dataset.href); },
-});
 
 /** Terme court : anglais seul en anglais ; une seule forme si les deux ne diffèrent que par les accents. */
 const short = (ctx, en, fr) => (ctx.lang === 'en' || !fr ? en || fr || '' : fold(en) === fold(fr) ? fr : ctx.termText(en, fr));
@@ -343,8 +337,10 @@ const onResize = (entries) => {
   raf = requestAnimationFrame(fit);
 };
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'imprimer', scope: 'campaign', title: 'pr.title', icon: 'printer', nav: false, roles: ['gm', 'player'] };
 export default {
-  id: 'imprimer', scope: 'campaign', title: 'pr.title', icon: 'printer', nav: false, roles: ['gm', 'player'],
+  ...lazy,
   render,
   onEnter() {
     fit();

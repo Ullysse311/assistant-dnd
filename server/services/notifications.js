@@ -6,6 +6,7 @@ import { missingText } from '../../shared/packing.js';
 import { isArchived } from '../lib/archived.js';
 import { moduleOfNotif } from '../../shared/modules.js';
 import { moduleOn } from '../lib/modules.js';
+import { sortieCoupee } from '../lib/essai.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -168,7 +169,8 @@ export function notifyMembers(ctx, campaignId, kind, payload, { except = [], fil
 }
 
 async function sendPush(ctx, userId, kind, payload, campaignId) {
-  const wp = await pushLib(ctx);
+  if (sortieCoupee(ctx, 'push')) return; // 2.7 (A5) : environnement d'essai, rien ne part vers les téléphones
+  const wp = ctx.webpush || await pushLib(ctx); // ctx.webpush : injectable pour les tests
   if (!wp) return;
   const urow = ctx.db.prepare('SELECT prefs, lang FROM users WHERE id = ?').get(userId);
   const prefs = parseJson(urow?.prefs);

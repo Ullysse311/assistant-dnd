@@ -54,7 +54,7 @@ export default {
     const hd = d.hitDice.map((x) => `${x.available} / ${x.max}`).join(' · ') || '—';
     const conds = (c.sheet.conditions || []).map((x) => condName(x));
     const small = ctx.size === 's';
-    const portrait = c.portrait ? `<img class="portrait esp-portrait" src="${esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy">` : `<span class="portrait" aria-hidden="true">${esc(initials(c.name))}</span>`;
+    const portrait = c.portrait ? `<img class="portrait esp-portrait" src="${esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">` : `<span class="portrait" aria-hidden="true">${esc(initials(c.name))}</span>`;
     const head = `<div class="perso-h">${portrait}<div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(characterLine(ctx, c, d))}</div></div>
       ${!small ? `<a class="iconbtn" href="${esc(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }))}" aria-label="${th('espace.moi.openSheet')}" title="${th('espace.moi.openSheet')}">${icon('chev')}</a>` : ''}</div>`;
     const hpRow = `<div class="hp"><div><span class="hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · +${hp.temp} ${th('w.perso.temp')}` : ''}</span></div>

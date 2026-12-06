@@ -1,6 +1,10 @@
 /* Service worker du Grimoire de la Guilde.
-   - Coquille (index.html, dist/app.js, dist/app.css, manifeste, icônes) : mise en cache à l'installation,
-     servie depuis le cache puis rafraîchie en arrière-plan.
+   - Coquille (index.html, manifeste, icônes) et client de CETTE version (dist/app.js, dist/app.css et tous les morceaux
+     dist/chunks/*, liste lue dans dist/build.json) : mis en cache à l'installation, puis servis depuis le cache. Un écran
+     chargé à la demande (2.7) est donc disponible hors ligne dès la première visite. Un morceau à empreinte (même nom =
+     même contenu) déjà en cache pour une version précédente est repris au lieu d'être retéléchargé.
+     La nouvelle version est repérée par la page (dist/build.json, jamais mis en cache) : elle enregistre alors
+     sw.js?v=<nouvelle version>, qui s'installe et attend « Recharger ».
    - Dictionnaires (/lang/<langue>.json?v=<version>) : mis en cache au passage, à l'adresse exacte (version comprise) :
      jamais le dictionnaire d'une autre version de l'appli.
    - Données SRD (data/*.json) : cache d'abord tant que la version de l'appli ne change pas ; après une mise à jour, réseau d'abord
@@ -14,13 +18,35 @@ const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = `gdg-shell-${VERSION}`;
 const DATA = 'gdg-data-v1';
 // (les dictionnaires /lang/*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
-const SHELL_FILES = ['./', 'index.html', 'dist/app.js', 'dist/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const HASHED = /^dist\/chunks\//;
+
+/** Fichiers du client de la version servie (dist/build.json, 2.7) ; sans liste (client plus ancien) : app.js et app.css. */
+async function clientFiles() {
+  try {
+    const r = await fetch('dist/build.json', { cache: 'no-store' });
+    const b = r.ok ? await r.json() : null;
+    if (Array.isArray(b?.files) && b.files.length) return b.files.filter((f) => typeof f === 'string' && /^[\w./-]+$/.test(f) && !f.includes('..')).map((f) => `dist/${f}`);
+  } catch (e) { /* hors ligne ou ancien serveur */ }
+  return ['dist/app.js', 'dist/app.css'];
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    // 'no-cache' : revalidation auprès du serveur (304 si la page vient de les charger) au lieu d'un second téléchargement
-    await cache.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'no-cache' })));
+    const files = await clientFiles();
+    // morceaux à empreinte déjà en cache (version précédente, ou chargés par la page avant l'installation) : repris tels quels
+    const fetchList = [];
+    for (const f of files) {
+      if (HASHED.test(f)) {
+        const hit = await caches.match(f);
+        if (hit) { await cache.put(f, hit); continue; }
+      }
+      fetchList.push(f);
+    }
+    // 'no-cache' : revalidation auprès du serveur (304 si la page vient de les charger) au lieu d'un second téléchargement ;
+    // un fichier à empreinte ne change jamais : le cache HTTP du navigateur suffit
+    await cache.addAll([...SHELL_FILES, ...fetchList].map((u) => new Request(u, { cache: HASHED.test(u) ? 'default' : 'no-cache' })));
   })());
 });
 
@@ -60,6 +86,26 @@ async function exact(cacheName, request) {
   if (hit) return hit;
   const res = await fetch(request).catch(() => null);
   if (res && res.ok) await cache.put(request, res.clone());
+  return res || new Response('', { status: 504 });
+}
+
+/** Client de cette version (dist/app.js, dist/app.css) : la copie de la coquille, sinon le réseau. Jamais remplacé en
+ *  arrière-plan : app.js et ses morceaux restent de la même version (une nouvelle version passe par un nouveau service worker). */
+async function shellFirst(request) {
+  const cache = await caches.open(SHELL);
+  const hit = await cache.match(request, { ignoreSearch: true });
+  if (hit) return hit;
+  const res = await fetch(request).catch(() => null);
+  if (res && res.ok) await cache.put(request, res.clone());
+  return res || new Response('', { status: 504 });
+}
+
+/** Morceau à empreinte (dist/chunks) : n'importe quelle copie en cache (même nom = même contenu), sinon le réseau. */
+async function immutable(request) {
+  const hit = await caches.match(request, { ignoreSearch: true });
+  if (hit) return hit;
+  const res = await fetch(request).catch(() => null);
+  if (res && res.ok) await (await caches.open(SHELL)).put(request, res.clone());
   return res || new Response('', { status: 504 });
 }
 
@@ -104,7 +150,15 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.startsWith('/lang/')) { event.respondWith(exact(SHELL, req)); return; }
     if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) { event.respondWith(data(req, event)); return; }
     if (url.pathname.startsWith('/fonts/')) { event.respondWith(swr(DATA, req, event)); return; }
-    if (/\/(dist|icons)\/|manifest\.webmanifest$/.test(url.pathname)) event.respondWith(swr(SHELL, req, event));
+    if (url.pathname.startsWith('/dist/')) {
+      // dist/build.json : réseau seulement (c'est par lui que la page repère une nouvelle version)
+      if (url.pathname === '/dist/build.json' || url.pathname.endsWith('.map')) return;
+      if (url.pathname.startsWith('/dist/chunks/')) { event.respondWith(immutable(req)); return; }
+      if (url.pathname.startsWith('/dist/i18n-')) { event.respondWith(exact(SHELL, req)); return; }
+      event.respondWith(shellFirst(req));
+      return;
+    }
+    if (/\/icons\/|manifest\.webmanifest$/.test(url.pathname)) event.respondWith(swr(SHELL, req, event));
   }
 });
 

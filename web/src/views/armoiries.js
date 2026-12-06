@@ -66,8 +66,10 @@ function download(name, blob) {
 }
 const fileName = (s) => String(s || 'arms').normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'arms';
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'armoiries', title: 'nav.armoiries', icon: 'mjArms', nav: true, order: 76 };
 export default {
-  id: 'armoiries', title: 'nav.armoiries', icon: 'mjArms', nav: true, order: 76,
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(charsKey(ctx));

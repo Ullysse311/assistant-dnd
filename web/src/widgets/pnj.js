@@ -1,6 +1,6 @@
 /* Module « PNJ récents » : les personnages non joueurs publiés ou complétés dernièrement dans la base commune. */
 import * as W from '../views/_wiki.js';
-import { attitudeLabel } from '../views/wiki.js';
+const { attitudeLabel } = W;
 
 export default {
   id: 'pnj',

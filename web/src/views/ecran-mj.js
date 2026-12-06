@@ -233,8 +233,10 @@ const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${gmRequests
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
 const PANELS = { init: initiativePanel, party: partyPanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] };
 export default {
-  id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'],
+  ...lazy,
   onEnter() { installLayoutDrag(MJ); },
   render(ctx) {
     if (!ctx.campaign) return skel(3);

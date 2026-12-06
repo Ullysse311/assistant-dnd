@@ -165,8 +165,10 @@ function boardHtml(ctx, bv, combat) {
     <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}</div></section>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' };
 export default {
-  id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const token = ctx.route.id || '';

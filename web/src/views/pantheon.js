@@ -18,8 +18,10 @@ function stele(ctx, c, mine) {
   </article>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72 };
 export default {
-  id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72,
+  ...lazy,
   render(ctx) {
     const q = ctx.use(key(ctx));
     const mine = new Set((ctx.use(ctx.path('/characters?owner=me')).data?.items || []).map((c) => c.id));

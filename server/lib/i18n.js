@@ -116,6 +116,7 @@ const EXACT = {
   'Le service IA est surchargé : réessaie dans un instant.': 'The AI service is overloaded: try again in a moment.',
   'L’IA dans l’appli n’est pas activée : ajoute ta clé Anthropic dans tes réglages (ou utilise le connecteur Claude).': 'In-app AI is not enabled: add your Anthropic key in your settings (or use the Claude connector).',
   'L’IA est très sollicitée : réessaie dans un instant.': 'The AI is very busy: try again in a moment.', 'L’IA n’a pas pu répondre.': 'The AI could not answer.',
+  'Environnement d’essai : rien n’est envoyé sur Slack.': 'Trial environment: nothing is sent to Slack.',
   'Slack ne répond pas.': 'Slack is not responding.', 'Slack n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Slack is not set up for this campaign (the GM adds a webhook in the settings).',
   'Erreur interne du serveur.': 'Internal server error.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
   'Route inconnue.': 'Unknown route.', 'Trop de requêtes. Patiente un instant.': 'Too many requests. Please wait a moment.', 'Trop de tentatives. Réessaie dans une minute.': 'Too many attempts. Try again in a minute.',

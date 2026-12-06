@@ -27,7 +27,7 @@ import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js'
 import { CLASS_STATS } from '../../../shared/i18n-terms.js';
 import { srdRef, peekCond, peekName, peekKnown, peekLocal, knownRef, ruleOf } from './_peek.js';
 import { setHudHooks } from '../core/hud.js';
-import { xpCardHtml } from './_perso-niveau.js'; // G2 : XP (total, barre, montée disponible, journal)
+import { xpCardHtml } from './_perso-acces.js'; // G2 : XP (total, barre, montée disponible, journal) ; parcours chargés à la demande (2.7)
 import { hooks as shellHooks } from '../core/shell.js';
 // 2.0 (chantier G1) : équipement porté, aptitudes en un geste, réserves, bonus et détail des calculs, propositions, phrases
 import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetText } from './_g1-flows.js';
@@ -35,6 +35,8 @@ import { bonusValueText } from './_g1-logic.js';
 import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
+import { registerGlobalActions } from '../core/actions.js';
+import { go } from '../core/router.js';
 import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
 import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : créatures du personnage
 
@@ -42,6 +44,9 @@ import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : 
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
 setHudHooks({ act, conditions: conditionsFlow });
 shellHooks.hudCharacter = (ctx) => (['fiche', 'sac', 'sorts'].includes(ctx.view?.id) ? shownChar(ctx) : null);
+// menu ⋯ : « Imprimer… » mène à l'écran d'impression (chargé à la demande depuis la 2.7, d'où l'action ici) ;
+// la feuille se ferme d'abord, puis on change d'écran
+registerGlobalActions({ 'pr-go': (el) => { if (el.dataset.href) go(el.dataset.href); } });
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
@@ -51,7 +56,7 @@ const loadSrd = () => fetch('/data/srd-classes.json', { credentials: 'same-origi
 /** Portrait (image envoyée) ou initiales. */
 export function portraitHtml(ctx, c, cls = '') {
   return c?.portrait
-    ? `<img class="portrait esp-portrait ${cls}" src="${ctx.esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy">`
+    ? `<img class="portrait esp-portrait ${cls}" src="${ctx.esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">`
     : `<span class="portrait ${cls}" aria-hidden="true">${ctx.esc(initials(c?.name || '?'))}</span>`;
 }
 const statusPill = (ctx, c) => (c.status === 'active' ? '' : `<span class="pill ${c.status === 'dead' ? 'bad' : 'line'}">${ctx.icon(c.status === 'dead' ? 'skull' : 'moon')}${ctx.th('espace.status.' + c.status)}</span>`);

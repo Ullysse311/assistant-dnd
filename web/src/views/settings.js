@@ -720,8 +720,10 @@ async function saveSettings(ctx, patch, okKey = 'ui.saved') {
   return res;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true };
 export default {
-  id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true,
+  ...lazy,
   onEnter(ctx) {
     installSpy();
     // invitations utilisées entre-temps (autre appareil, page restée ouverte) : relues à chaque arrivée sur la page

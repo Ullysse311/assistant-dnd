@@ -6,3 +6,6 @@ test/e2e/shots/
 .env
 /data-demo/
 __pycache__/
+
+# mesures de travail (chantier T2 : chiffres retenus dans docs/ARCHITECTURE.md)
+/.mesure/

@@ -18,8 +18,10 @@ function sessionMeta(ctx, s) {
   return bits.join(' · ');
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'livre', scope: 'campaign', title: 'nav.livre', icon: 'printer', nav: false };
 export default {
-  id: 'livre', scope: 'campaign', title: 'nav.livre', icon: 'printer', nav: false,
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const q = ctx.use(ctx.path('/book'));

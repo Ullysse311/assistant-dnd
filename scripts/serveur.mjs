@@ -14,6 +14,15 @@
 //        --tester                 teste la restauration maintenant
 //        --installer [--heure HH:MM] [--visible]   tâche planifiée Windows (chaque jour, rattrapée quand l'ordinateur s'allume)
 //        --desinstaller           retire la tâche planifiée
+//   node scripts/serveur.mjs essai <archive.tar.gz>      environnement d'essai : cette version sur une COPIE des données, à
+//        une adresse à part (https://essai.<domaine>, ou tunnel SSH), sans rien envoyer (GRIMOIRE_ESSAI=1) ; la production
+//        (base, conteneur, deploy/.env, instantané OVH) n'est pas touchée
+//        --dry-run                à blanc : plan et fichiers qui seraient écrits sur le serveur, sans s'y connecter
+//        --nouvelle               copie une sauvegarde neuve (backup.sh) plutôt que la dernière sauvegarde du serveur
+//        --adresse <nom>          autre adresse que essai.<domaine> (enregistrement DNS vers ce serveur)
+//        --oui                    lance sans poser la question
+//   node scripts/serveur.mjs essai --etat                où en est l'environnement d'essai ; ne modifie rien
+//   node scripts/serveur.mjs essai --effacer [--oui]     arrête l'essai et efface sa copie des données, son image et son adresse
 //   option commune : --config <fichier>  (défaut : ~/.grimoire-deploy.json ; modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6)
 //
 // Déroulement de « deployer » : vérifications (archive, serveur, OVH) → instantané du VPS → envoi de l'archive (empreinte
@@ -28,6 +37,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import readline from 'node:readline/promises';
 import net from 'node:net';
+import dns from 'node:dns';
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { parseArgs } from 'node:util';
@@ -231,7 +241,8 @@ export function lireArchive(tampon) {
   let pkg;
   try { pkg = JSON.parse(paquets.get(pj).toString('utf8')); } catch { throw new Arret('package.json illisible dans l’archive.'); }
   if (typeof pkg.version !== 'string' || !/^\d+\.\d+\.\d+/.test(pkg.version)) throw new Arret('Version absente ou invalide dans le package.json de l’archive.');
-  return { racine: racine.replace(/\/$/, ''), version: pkg.version, fichiers: noms.size };
+  // 2.7 (A5) : la version sait-elle tourner en environnement d'essai (GRIMOIRE_ESSAI : aucune sortie) ?
+  return { racine: racine.replace(/\/$/, ''), version: pkg.version, fichiers: noms.size, essai: noms.has(`${racine}server/lib/essai.js`) };
 }
 
 // ---------------------------------------------------------------- SSH
@@ -325,6 +336,7 @@ export function creerContexte(config, surcharges = {}) {
     attendre: (ms) => new Promise((r) => setTimeout(r, ms)),
     confirmer: confirmerTerminal,
     script: lireScriptDistant,
+    resoudre: async (nom) => (await dns.promises.lookup(nom, { all: true })).map((a) => a.address),
     ...surcharges,
   };
   if (!('ovh' in surcharges) && config.ovh && fs.existsSync(config.ovh.conf)) {
@@ -385,6 +397,7 @@ function avertissementsGeneraux(ctx, etat, ovh) {
   const a = [];
   if (ovh?.jeton.jours != null && ovh.jeton.jours < 7) a.push(`Le jeton de l’API OVH expire dans ${Math.max(0, ovh.jeton.jours)} jour(s) (${ovh.jeton.expiration}) : renouvelle-le sur eu.api.ovh.com/createToken.`);
   if (etat.redemarrage_requis === '1') a.push('Le système du serveur attend un redémarrage (mises à jour de sécurité) : à faire à un moment calme.');
+  if (etat.essai === '1') a.push(`Un environnement d’essai est en place (Grimoire ${etat.essai_version || '?'}, ${etat.essai_sante || '?'}) : node scripts/serveur.mjs essai --effacer une fois l’essai fini.`);
   if (etat.derniere_sauvegarde_date) {
     const h = (ctx.maintenant() - Date.parse(etat.derniere_sauvegarde_date)) / 3_600_000;
     if (h > 36) a.push(`Dernière sauvegarde du serveur il y a ${Math.round(h)} h : la sauvegarde nocturne ne tourne plus ?`);
@@ -495,16 +508,21 @@ export async function prendreInstantane(ctx, version, existant) {
 }
 
 export async function envoyerArchive(ctx, fichier, archive) {
-  const nom = archive.fichier;
+  ctx.log.info(`Envoi de ${archive.fichier} (${formatOctets(archive.octets)})…`);
+  const distant = await envoyerFichier(ctx, { nom: archive.fichier, entree: fs.createReadStream(fichier), sha256: archive.sha256, quoi: 'l’archive' });
+  ctx.log.ok(`Archive reçue par le serveur, empreinte vérifiée : ${distant}`);
+  return distant;
+}
+/** Dépose un fichier dans ~/grimoire-maj du compte SSH ; empreinte SHA-256 contrôlée ; renvoie son chemin sur le serveur. */
+export async function envoyerFichier(ctx, { nom, entree, sha256: attendue, quoi = 'le fichier' }) {
+  if (!/^[\w.+-]+$/.test(nom) || nom.startsWith('.')) throw new Arret(`Nom de fichier inattendu : ${nom}`);
   const cmd = `mkdir -p grimoire-maj && cat > grimoire-maj/${nom}.part && mv -f grimoire-maj/${nom}.part grimoire-maj/${nom} && sha256sum grimoire-maj/${nom} && readlink -f grimoire-maj/${nom}`;
-  ctx.log.info(`Envoi de ${nom} (${formatOctets(archive.octets)})…`);
-  const r = await ctx.ssh.lancer(cmd, { entree: fs.createReadStream(fichier) });
+  const r = await ctx.ssh.lancer(cmd, { entree });
   const [ligneHash, distant] = r.stdout.trim().split(/\r?\n/);
   const empreinte = /^([0-9a-f]{64})\s/.exec(ligneHash || '')?.[1];
-  if (r.code !== 0 || !empreinte) throw new Arret(`Envoi de l’archive impossible : ${erreurSsh(r)}`);
-  if (empreinte !== archive.sha256) throw new Arret('L’archive reçue par le serveur ne correspond pas à celle envoyée (empreinte différente) : rien n’a été lancé. Relance la commande.');
+  if (r.code !== 0 || !empreinte) throw new Arret(`Envoi de ${quoi} impossible : ${erreurSsh(r)}`);
+  if (empreinte !== attendue) throw new Arret(`Envoi de ${quoi} : ce que le serveur a reçu ne correspond pas à ce qui a été envoyé (empreinte différente) : rien n’a été lancé. Relance la commande.`);
   if (!CHEMIN_DISTANT.test(distant || '')) throw new Arret(`Chemin inattendu sur le serveur : ${distant}`);
-  ctx.log.ok(`Archive reçue par le serveur, empreinte vérifiée : ${distant}`);
   return distant;
 }
 
@@ -514,18 +532,22 @@ export async function executerMiseAJour(ctx, mode, ...args) {
   let fin = null;
   let journal = null;
   let sauvegarde = null;
+  const reperes = {};
   const r = await ctx.ssh.lancer(commandeDistante(ctx.config, mode, ...args), {
     entree: ctx.script(),
     surLigne: (brute) => {
       const l = brute.replace(ANSI, '');
       if (l.startsWith('@@FIN ')) { fin = l.slice(6).trim(); return; }
       if (l.startsWith('@@JOURNAL ')) { journal = l.slice(10).trim(); log.info(`Journal sur le serveur : ${journal}`); return; }
+      // repères de l'environnement d'essai (@@ESSAI_ADRESSE https://…, @@ESSAI_TUNNEL 3100)
+      const m2 = /^@@(ESSAI_[A-Z_]+) (.*)$/.exec(l);
+      if (m2) { reperes[m2[1]] = m2[2].trim(); return; }
       const m = /Sauvegarde d'avant mise à jour : (\S+\.tar\.gz)/.exec(l) || /restore\.sh (\S+\.tar\.gz)/.exec(l);
       if (m) sauvegarde = m[1];
       log.brut(`   │ ${l}`);
     },
   });
-  return { fin, journal, sauvegarde, code: r.code, stderr: r.stderr };
+  return { fin, journal, sauvegarde, reperes, code: r.code, stderr: r.stderr };
 }
 
 export async function copierSauvegarde(ctx, quoi = 'derniere') {
@@ -823,13 +845,8 @@ async function attendreVersionPublique(ctx, version) {
 export async function deployer(ctx, fichier, options = {}) {
   const { log, config } = ctx;
   // 1. vérifications, sans rien modifier
-  if (!fichier) throw new Arret('Indique l’archive à déployer : node scripts/serveur.mjs deployer chemin/grimoire-vX.Y.Z.tar.gz', 2);
-  if (!fs.existsSync(fichier)) throw new Arret(`Archive introuvable : ${fichier}`, 2);
-  const nom = path.basename(fichier);
-  if (!ARCHIVE_SURE.test(nom)) throw new Arret(`Nom d’archive inattendu : ${nom} (lettres, chiffres, « . », « - », « _ », se terminant par .tar.gz).`, 2);
-  const tampon = fs.readFileSync(fichier);
-  const archive = { ...lireArchive(tampon), fichier: nom, octets: tampon.length, sha256: sha256(tampon) };
-  log.ok(`Archive ${nom} : Grimoire ${archive.version} (${formatOctets(archive.octets)}, ${archive.fichiers} fichiers).`);
+  const archive = lireFichierArchive(fichier, 'deployer');
+  log.ok(`Archive ${archive.fichier} : Grimoire ${archive.version} (${formatOctets(archive.octets)}, ${archive.fichiers} fichiers).`);
   const etat = await etatServeur(ctx);
   log.ok(`Serveur joint : ${etat.hote || config.hote}, Grimoire ${etat.version_service || etat.version_code || '?'} (${etat.sante || '?'}).`);
   const avecInstantane = Boolean(config.ovh) && !options['sans-instantane'];
@@ -910,6 +927,409 @@ export async function suivre(ctx) {
   return maj;
 }
 
+// ---------------------------------------------------------------- environnement d'essai (2.7, chantier A5)
+/* Une version tourne sur une COPIE des données, à côté de la production, avant le vrai déploiement :
+   - même machine (rien à louer) : projet Docker Compose à part « grimoire-essai », image grimoire-app:essai, conteneur
+     grimoire-essai, données dans /var/lib/grimoire-essai/data (copie d'une sauvegarde : la base en service n'est jamais
+     ouverte) ; GRIMOIRE_ESSAI=1 : aucune sortie (push, Slack, courriels, Claude payé par d'autres, alertes, rappels) ;
+   - adresse : un sous-domaine (essai.<domaine>) servi par le Caddy en service (fichier importé par deploy/Caddyfile, Caddy
+     rechargé sans coupure ; certificat HTTPS automatique) ; à défaut (Caddy d'une version d'avant la 2.7), tunnel SSH vers
+     127.0.0.1:3100. Un sous-domaine plutôt qu'un autre port : les cookies ne distinguent pas les ports (la session de
+     l'essai écraserait celle du vrai Grimoire dans le navigateur) et aucun port de plus à ouvrir dans le pare-feu.
+   Le travail sur le serveur est un script bash écrit ici (scriptEssai, scriptEffacerEssai : fonctions pures, testées),
+   déposé avec son empreinte et lancé en tâche détachée par serveur-distant.sh (essai-tache). */
+export const ESSAI = Object.freeze({
+  dossier: '/var/lib/grimoire-essai', projet: 'grimoire-essai', service: 'essai', conteneur: 'grimoire-essai',
+  image: 'grimoire-app:essai', reseau: 'grimoire_default', port: 3100,
+});
+const NOM_HOTE = /^(?=.{4,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const DISQUE_ESSAI = 3 * 1024 ** 3;
+
+/** Adresse de l'essai : essai.<domaine> par défaut ; jamais celle de la production. */
+export function adresseEssai(config, adresse) {
+  const a = String(adresse || `essai.${config.domaine}`).trim().toLowerCase().replace(/\.$/, '');
+  if (!NOM_HOTE.test(a)) throw new Arret(`Adresse d’essai invalide : « ${a} » (un nom de domaine, sans https:// ni /).`, 2);
+  if (a === config.domaine.toLowerCase()) throw new Arret('L’adresse de l’essai doit être différente de celle du vrai Grimoire.', 2);
+  return a;
+}
+
+/** docker-compose.yml de l'essai (projet à part ; service « essai », jamais « app »). */
+export function composeEssai({ racine, adresse, dossier = ESSAI.dossier }) {
+  return `# Environnement d'essai du Grimoire (écrit par scripts/serveur.mjs essai ; « essai --effacer » le retire).
+# Projet séparé de la production (« grimoire ») : son conteneur, son image, sa copie des données. Le service s'appelle
+# « essai » et pas « app » : sur le réseau partagé avec Caddy, « app » désigne la production, et le réutiliser enverrait
+# une partie du vrai trafic vers l'essai. Réglages : ceux de la production (lus seulement), puis ceux de l'essai.
+name: ${ESSAI.projet}
+
+services:
+  ${ESSAI.service}:
+    image: ${ESSAI.image}
+    container_name: ${ESSAI.conteneur}
+    restart: "no"
+    env_file:
+      - ${racine}/deploy/.env
+      - ${dossier}/essai.env
+    environment:
+      NODE_ENV: production
+      DATA_DIR: /data
+      PORT: "3000"
+      TRUST_PROXY: "1"
+      # aucune sortie : push, Slack, courriels, Claude avec la clé du serveur ou d'une campagne, alertes, rappels
+      GRIMOIRE_ESSAI: "1"
+      BASE_URL: https://${adresse}
+      ANTHROPIC_API_KEY: ""
+      VAPID_PUBLIC_KEY: ""
+      VAPID_PRIVATE_KEY: ""
+      VAPID_AUTO: "0"
+      ALERTS: "0"
+      HEALTHCHECK_PING_URL: ""
+      RCLONE_REMOTE: ""
+    user: "\${APP_UID:-1000}:\${APP_GID:-1000}"
+    volumes:
+      - ${dossier}/data:/data
+    # joignable seulement depuis le serveur lui-même (tunnel SSH) ; Caddy passe par le réseau partagé
+    ports:
+      - "127.0.0.1:${ESSAI.port}:3000"
+    stop_grace_period: 20s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    name: ${ESSAI.reseau}
+    external: true
+`;
+}
+
+/** Site Caddy de l'essai (importé par deploy/Caddyfile depuis /etc/caddy/essai.d/). */
+export function caddyEssai({ adresse }) {
+  return `# Environnement d'essai du Grimoire (écrit par scripts/serveur.mjs essai ; importé par deploy/Caddyfile).
+${adresse} {
+	request_body {
+		max_size {$MAX_REQUEST_BODY:25MB}
+	}
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow"
+	}
+	reverse_proxy ${ESSAI.conteneur}:3000 {
+		flush_interval -1
+	}
+}
+`;
+}
+
+const ENTETE_ESSAI = '# grimoire-essai';
+// commun aux deux scripts : réglages de la production lus par deploy/lib.sh (jamais écrits), projet Compose de l'essai,
+// Caddy en service prêt à servir l'essai (deploy/Caddyfile l'importe et le dossier est monté) ?
+const debutScript = ({ racine, dossier, titre }) => `#!/bin/bash
+${ENTETE_ESSAI} : ${titre} (écrit par scripts/serveur.mjs ; lancé en root par serveur-distant.sh essai-tache).
+# Ne modifie rien de la production : deploy/.env et deploy/lib.sh sont seulement lus, son conteneur n'est ni arrêté ni
+# reconstruit, sa base n'est jamais ouverte (copie depuis une sauvegarde). Seul geste vers elle : « caddy reload ».
+set -euo pipefail
+R=${shq(racine)}
+E=${shq(dossier)}
+# shellcheck source=/dev/null
+. "$R/deploy/lib.sh"
+detect_mode
+[[ $MODE == docker ]] || die "L'environnement d'essai demande l'installation Docker (deploy/docker-compose.yml)."
+take_lock essai
+essai_compose() { docker compose --project-name ${ESSAI.projet} --project-directory "$E" -f "$E/docker-compose.yml" --env-file "$R/deploy/.env" "$@"; }
+caddy_pret() { grep -q '/etc/caddy/essai.d/' "$R/deploy/Caddyfile" 2>/dev/null && compose exec -T caddy test -d /etc/caddy/essai.d >/dev/null 2>&1; }
+caddy_recharger() { compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null; }
+`;
+
+/** Script qui prépare l'essai sur le serveur (copie des données, image, conteneur, adresse). */
+export function scriptEssai({ racine, archive, profondeur, adresse, version, nouvelle = false, dossier = ESSAI.dossier }) {
+  if (!CHEMIN_DISTANT.test(archive)) throw new Arret(`Chemin inattendu sur le serveur : ${archive}`);
+  if (!Number.isInteger(profondeur) || profondeur < 0 || profondeur > 5) throw new Arret('Archive : profondeur de dossier inattendue.');
+  if (!/^\d+\.\d+\.\d+[\w.+-]*$/.test(version)) throw new Arret(`Version inattendue : ${version}`);
+  return `${debutScript({ racine, dossier, titre: `environnement d'essai du Grimoire ${version}` })}A=${shq(archive)}
+ADRESSE=${shq(adresse)}
+VERSION=${shq(version)}
+
+# 1. données : une sauvegarde de la production (${nouvelle ? 'neuve' : 'la plus récente'}), jamais la base en service
+B=$(env_get BACKUP_DIR /var/backups/grimoire)
+${nouvelle ? `info "Sauvegarde neuve de la production (backup.sh --manual : la base est seulement lue)…"
+"$R/deploy/backup.sh" --manual --no-offsite --quiet </dev/null || die "La sauvegarde a échoué : rien n'a été lancé."
+` : ''}# (find échoue sur un dossier absent, hebdomadaire par exemple : sans « || true », pipefail arrêterait le script)
+S=$({ find "$B/quotidienne" "$B/hebdomadaire" "$B/manuelle" -maxdepth 1 -name 'grimoire-*.tar.gz' -printf '%T@ %p\\n' 2>/dev/null || true; } | sort -n | tail -n 1 | cut -d' ' -f2-)
+[[ -n $S ]] || die "Aucune sauvegarde dans $B : relance avec --nouvelle."
+COPIE=$(date -u -r "$S" +%Y-%m-%dT%H:%M:%SZ)
+ok "Données de l'essai : copie de $S ($COPIE)"
+[[ -f $A ]] || die "Archive introuvable sur le serveur : $A"
+
+# 2. essai précédent arrêté (le conteneur de la production n'est pas concerné : autre projet)
+if [[ -f $E/docker-compose.yml ]]; then
+  info "Arrêt de l'essai précédent…"
+  essai_compose down --remove-orphans || true
+fi
+mkdir -p "$E" "$E/caddy"
+chmod 755 "$E"
+
+# 3. code de la version essayée
+info "Déballage de $(basename "$A")…"
+rm -rf -- "$E/code"
+mkdir -p "$E/code"
+tar --extract --gzip --file "$A" --directory "$E/code" --strip-components=${profondeur} --no-same-owner || die "Archive illisible."
+[[ -f $E/code/deploy/Dockerfile && -f $E/code/server/lib/essai.js ]] || die "Cette version ne sait pas couper ses sorties (server/lib/essai.js absent) : rien n'a été lancé."
+
+# 4. copie des données (base, fichiers, clé de chiffrement ; ni vapid.json ni .env : pas de push depuis l'essai)
+info "Copie des données…"
+rm -rf -- "$E/data"
+W=$(mktemp -d /var/tmp/grimoire-essai.XXXXXX)
+tar --extract --gzip --file "$S" --directory "$W" --no-same-owner || { rm -rf -- "$W"; die "Sauvegarde illisible : $S"; }
+[[ -f $W/grimoire.db ]] || { rm -rf -- "$W"; die "La sauvegarde ne contient pas grimoire.db : $S"; }
+mkdir -p "$E/data/backups"
+mv -- "$W/grimoire.db" "$E/data/grimoire.db"
+if [[ -d $W/uploads ]]; then mv -- "$W/uploads" "$E/data/uploads"; else mkdir -p "$E/data/uploads"; fi
+if [[ -f $W/secret ]]; then mv -- "$W/secret" "$E/data/secret"; fi
+rm -rf -- "$W"
+chown -R "$(env_get APP_UID 1000):$(env_get APP_GID 1000)" "$E/data"
+chmod 750 "$E/data"
+chmod 600 "$E/data/grimoire.db"
+if [[ -f $E/data/secret ]]; then chmod 600 "$E/data/secret"; fi
+
+# 5. image de l'essai (la production continue de tourner pendant la construction)
+info "Construction de l'image ${ESSAI.image} (3 à 5 min ; le vrai Grimoire reste en ligne)…"
+docker build --pull --build-arg NODE_VERSION="$(env_get NODE_VERSION 24)" -f "$E/code/deploy/Dockerfile" -t ${ESSAI.image} "$E/code" ||
+  die "La construction a échoué : l'essai n'a pas été démarré."
+
+# 6. réglages et docker-compose.yml de l'essai
+{
+  echo "GRIMOIRE_ESSAI_COPIE=$COPIE"
+  echo "GRIMOIRE_ESSAI_VERSION=$VERSION"
+  echo "GRIMOIRE_ESSAI_ADRESSE=$ADRESSE"
+  echo "GRIMOIRE_ESSAI_SAUVEGARDE=$(basename "$S")"
+  echo "GRIMOIRE_ESSAI_DEPUIS=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} >"$E/essai.env"
+chmod 644 "$E/essai.env"
+cat >"$E/docker-compose.yml" <<'GRIMOIRE_ESSAI_FIN'
+${composeEssai({ racine, adresse, dossier })}GRIMOIRE_ESSAI_FIN
+
+# 7. démarrage et contrôle de santé
+info "Démarrage de l'essai…"
+essai_compose up -d --force-recreate || die "L'essai n'a pas démarré."
+etat=''
+for _ in $(seq 1 60); do
+  etat=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' ${ESSAI.conteneur} 2>/dev/null || true)
+  [[ $etat == healthy ]] && break
+  sleep 3
+done
+if [[ $etat != healthy ]]; then
+  essai_compose logs --tail 30 || true
+  die "L'essai ne répond pas (état : \${etat:-absent}) : « node scripts/serveur.mjs essai --effacer » le retire."
+fi
+ok "Grimoire $VERSION en service dans l'essai (GRIMOIRE_ESSAI=1 : rien ne part)."
+
+# 8. adresse publique par le Caddy en service (rechargé sans coupure), sinon tunnel SSH
+cat >"$E/caddy/essai.caddy" <<'GRIMOIRE_ESSAI_FIN'
+${caddyEssai({ adresse })}GRIMOIRE_ESSAI_FIN
+if caddy_pret; then
+  if caddy_recharger; then
+    ok "Adresse de l'essai : https://$ADRESSE (certificat HTTPS demandé par Caddy si le DNS pointe ici)"
+    echo "@@ESSAI_ADRESSE https://$ADRESSE"
+  else
+    warn "Caddy a refusé la configuration de l'essai (le vrai Grimoire garde la sienne) : passe par le tunnel SSH."
+  fi
+else
+  warn "Le Caddy en service ne sert pas encore d'adresse d'essai (prévu par deploy/Caddyfile à partir de la 2.7) : passe par le tunnel SSH."
+fi
+echo "@@ESSAI_TUNNEL ${ESSAI.port}"
+echo "@@ESSAI_COPIE $COPIE"
+`;
+}
+
+/** Script qui efface l'essai (conteneur, image, copie des données, adresse) sans toucher à la production. */
+export function scriptEffacerEssai({ racine, dossier = ESSAI.dossier }) {
+  return `${debutScript({ racine, dossier, titre: 'effacement de l\'environnement d\'essai' })}
+if [[ -f $E/docker-compose.yml ]]; then
+  info "Arrêt de l'essai…"
+  essai_compose down --remove-orphans || true
+fi
+docker rm -f ${ESSAI.conteneur} >/dev/null 2>&1 || true
+docker image rm ${ESSAI.image} >/dev/null 2>&1 || true
+if [[ -f $E/caddy/essai.caddy ]]; then
+  rm -f -- "$E/caddy/essai.caddy"
+  if caddy_pret; then caddy_recharger || warn "Caddy n'a pas pu être rechargé : l'adresse de l'essai répondra en erreur jusqu'au prochain rechargement."; fi
+fi
+rm -rf -- "$E/code" "$E/data" "$E/essai.env" "$E/docker-compose.yml"
+ok "Environnement d'essai effacé (copie des données comprise). Le vrai Grimoire n'a pas été touché."
+`;
+}
+
+/** Plan de l'essai : erreurs (rien n'est lancé), avertissements, étapes. etat = null : à blanc (serveur pas joint). */
+export function planEssai({ config, etat, archive, adresse, dns: d = null, options = {} }) {
+  const erreurs = [];
+  const avertissements = [];
+  if (!archive.essai) {
+    erreurs.push(`Grimoire ${archive.version} ne sait pas couper ses sorties (server/lib/essai.js absent : il faut la 2.7 ou plus). Un essai enverrait de vraies notifications aux joueurs : rien n’est lancé.`);
+  }
+  const caddy = etat ? etat.essai_caddy === '1' : null;
+  if (etat) {
+    if (etat.mode && etat.mode !== 'docker') erreurs.push('L’environnement d’essai demande l’installation Docker ; le serveur tourne sans Docker (grimoire.service).');
+    if (etat.racine_ok !== '1') erreurs.push(`deploy/ introuvable dans ${config.racine} sur le serveur.`);
+    if (etat.maj_en_cours === '1') erreurs.push('Une mise à jour est en cours sur le serveur : relance l’essai une fois finie.');
+    if (etat.essai_en_cours === '1') erreurs.push('Un essai est déjà en préparation sur le serveur (node scripts/serveur.mjs essai --etat).');
+    const libre = Number(etat.disque_libre);
+    if (etat.disque_libre && Number.isFinite(libre) && libre < DISQUE_ESSAI) erreurs.push(`Moins de 3 Go libres sur le serveur (${formatOctets(libre)}) : pas assez pour une deuxième image et une copie des données.`);
+    if (!options.nouvelle && !etat.derniere_sauvegarde) erreurs.push('Aucune sauvegarde sur le serveur : --nouvelle en fait une avant la copie.');
+    if (!options.nouvelle && etat.derniere_sauvegarde_date && Date.parse(etat.derniere_sauvegarde_date) < Date.now() - 36 * 3_600_000) {
+      avertissements.push(`La copie partira de la sauvegarde du ${etat.derniere_sauvegarde_date} : --nouvelle en fait une neuve d’abord.`);
+    }
+    const enService = etat.version_service || etat.version_code || '';
+    if (enService && comparerVersions(archive.version, enService) < 0) avertissements.push(`L’archive (${archive.version}) est plus ancienne que la version en service (${enService}) : la copie des données vient d’une version plus récente.`);
+    if (etat.essai === '1') avertissements.push(`L’essai en place (Grimoire ${etat.essai_version || '?'}) sera remplacé, avec sa copie des données.`);
+    if (!caddy) avertissements.push(`Le Caddy en service ne sert pas encore d’adresse d’essai (deploy/Caddyfile de la 2.7 ou plus) : l’essai sera joignable par un tunnel SSH (127.0.0.1:${ESSAI.port}).`);
+  }
+  if (d && caddy !== false) {
+    if (!d.essai?.length) avertissements.push(`${adresse} n’a pas d’enregistrement DNS : ajoute-le chez ton registraire (A/AAAA vers le serveur, ou CNAME vers ${config.domaine}) ; en attendant, tunnel SSH.`);
+    else if (d.domaine?.length && !d.essai.some((ip) => d.domaine.includes(ip))) avertissements.push(`${adresse} pointe vers ${d.essai.join(', ')}, pas vers le serveur du Grimoire (${d.domaine.join(', ')}).`);
+  }
+  const etapes = [
+    options.nouvelle
+      ? 'Sauvegarde neuve de la production (backup.sh --manual : la base est seulement lue), copiée pour l’essai'
+      : `Copie de la dernière sauvegarde du serveur${etat?.derniere_sauvegarde ? ` (${etat.derniere_sauvegarde})` : ''} pour l’essai`,
+    `Envoi de ${archive.fichier} et du script de l’essai (empreintes SHA-256 vérifiées)`,
+    `Construction de l’image ${ESSAI.image} (3 à 5 min, le vrai Grimoire reste en ligne)`,
+    `Démarrage du conteneur ${ESSAI.conteneur} (projet ${ESSAI.projet}, GRIMOIRE_ESSAI=1 : rien ne part), contrôle de santé`,
+    caddy === false
+      ? `Accès par tunnel SSH vers 127.0.0.1:${ESSAI.port} sur le serveur`
+      : `Adresse https://${adresse} servie par le Caddy en service (rechargé sans coupure)${caddy == null ? ', sinon tunnel SSH' : ''}`,
+  ];
+  return { erreurs, avertissements, etapes };
+}
+
+/** Commande du tunnel SSH vers l'essai (127.0.0.1:3100 du serveur → http://localhost:3100). */
+export function commandeTunnel(config) {
+  const cle = /\s/.test(config.cle) ? `"${config.cle}"` : config.cle;
+  return `ssh -i ${cle} -p ${config.port} -N -L ${ESSAI.port}:127.0.0.1:${ESSAI.port} ${config.utilisateur}@${config.hote}`;
+}
+
+function lireFichierArchive(fichier, commande) {
+  if (!fichier) throw new Arret(`Indique l’archive : node scripts/serveur.mjs ${commande} chemin/grimoire-vX.Y.Z.tar.gz`, 2);
+  if (!fs.existsSync(fichier)) throw new Arret(`Archive introuvable : ${fichier}`, 2);
+  const nom = path.basename(fichier);
+  if (!ARCHIVE_SURE.test(nom)) throw new Arret(`Nom d’archive inattendu : ${nom} (lettres, chiffres, « . », « - », « _ », se terminant par .tar.gz).`, 2);
+  const tampon = fs.readFileSync(fichier);
+  return { ...lireArchive(tampon), fichier: nom, octets: tampon.length, sha256: sha256(tampon) };
+}
+
+async function resoudreDns(ctx, adresse) {
+  const un = async (nom) => { try { return await ctx.resoudre(nom); } catch { return []; } };
+  const [essai, domaine] = await Promise.all([un(adresse), un(ctx.config.domaine)]);
+  return { essai, domaine };
+}
+
+/** Dépose un script de l'essai et le lance en tâche détachée (journal suivi en direct). */
+async function lancerScriptEssai(ctx, texte) {
+  const t = horodatage(ctx.maintenant());
+  const tampon = Buffer.from(texte, 'utf8');
+  const empreinte = sha256(tampon);
+  const distant = await envoyerFichier(ctx, { nom: `essai-${t}.sh`, entree: tampon, sha256: empreinte, quoi: 'le script de l’essai' });
+  return executerMiseAJour(ctx, 'essai-tache', distant, empreinte, t);
+}
+
+function echecTache(maj, quoi) {
+  if (maj.fin == null) return maj.journal ? `La connexion s’est interrompue ; ${quoi} continue sur le serveur : « node scripts/serveur.mjs essai --etat » pour voir où il en est.` : `${quoi} n’a pas pu être lancé : ${erreurSsh(maj)}`;
+  if (maj.fin === 'perdu') return `${quoi} s’est arrêté sans code de sortie (serveur redémarré ?).`;
+  if (maj.fin !== '0') return `${quoi} a échoué (code ${maj.fin}) : voir son journal ci-dessus.`;
+  return null;
+}
+
+/** État de l'essai sur le serveur (lecture seule). */
+export async function etatEssai(ctx) {
+  const r = await ctx.ssh.lancer(commandeDistante(ctx.config, 'essai-etat'), { entree: ctx.script() });
+  const etat = lireEtat(r.stdout.replace('@@ESSAI_ETAT', '@@ETAT'));
+  if (r.code !== 0 || !etat) throw new Arret(`Connexion au serveur impossible (${ctx.config.utilisateur}@${ctx.config.hote}) : ${erreurSsh(r)}`);
+  const { log } = ctx;
+  if (etat.present !== '1') {
+    log.brut(etat.en_cours === '1' ? 'Environnement d’essai : en préparation.' : 'Aucun environnement d’essai sur le serveur.');
+  } else {
+    log.brut(`Environnement d’essai : Grimoire ${etat.version || '?'} (${etat.sante || 'arrêté'})${etat.en_cours === '1' ? ' ; préparation en cours' : ''}`);
+    log.brut(`  Données : copie du ${etat.copie || '?'} (${etat.sauvegarde || '?'}) ; en place depuis le ${etat.depuis || '?'}`);
+    log.brut(`  Adresse : ${etat.caddy === '1' && etat.adresse ? `https://${etat.adresse}` : 'pas d’adresse publique'} ; tunnel : ${commandeTunnel(ctx.config)} puis http://localhost:${ESSAI.port}`);
+  }
+  const journal = r.stdout.split(/\r?\n/).filter((l) => l.startsWith('@@LIGNE ')).map((l) => l.slice(8));
+  if (journal.length) { log.brut(`  Fin du journal (${etat.journal || '?'}) :`); for (const l of journal) log.brut(`   │ ${l.replace(ANSI, '')}`); }
+  return etat;
+}
+
+export async function effacerEssai(ctx, options = {}) {
+  const { log, config } = ctx;
+  const texte = scriptEffacerEssai({ racine: config.racine });
+  if (options['dry-run']) {
+    log.brut(`À blanc : script qui serait lancé en root sur ${config.utilisateur}@${config.hote} (rien n’est envoyé) :`);
+    log.brut(texte);
+    return { aBlanc: true, script: texte };
+  }
+  const etat = await etatServeur(ctx);
+  if (etat.essai !== '1' && etat.essai_en_cours !== '1') log.warn('Aucun environnement d’essai en place : le nettoyage passe quand même (image, adresse, restes).');
+  log.brut(`Effacement de l’environnement d’essai sur ${config.utilisateur}@${config.hote} : conteneur ${ESSAI.conteneur}, image ${ESSAI.image}, ${ESSAI.dossier} (copie des données), adresse de l’essai. Le vrai Grimoire n’est pas touché.`);
+  if (!options.oui && !(await ctx.confirmer('Tape OUI pour effacer l’essai : '))) throw new Arret('Annulé : rien n’a été modifié.', 3);
+  const maj = await lancerScriptEssai(ctx, texte);
+  const echec = echecTache(maj, 'L’effacement');
+  if (echec) throw new Arret(echec);
+  log.ok('Environnement d’essai effacé.');
+  return maj;
+}
+
+export async function essai(ctx, fichier, options = {}) {
+  const { log, config } = ctx;
+  const archive = lireFichierArchive(fichier, 'essai');
+  const adresse = adresseEssai(config, options.adresse);
+  log.ok(`Archive ${archive.fichier} : Grimoire ${archive.version} (${formatOctets(archive.octets)}, ${archive.fichiers} fichiers).`);
+  const aBlanc = Boolean(options['dry-run']);
+  const etat = aBlanc ? null : await etatServeur(ctx);
+  if (etat) log.ok(`Serveur joint : ${etat.hote || config.hote}, Grimoire ${etat.version_service || etat.version_code || '?'} (${etat.sante || '?'}).`);
+  const d = aBlanc ? null : await resoudreDns(ctx, adresse);
+  const plan = planEssai({ config, etat, archive, adresse, dns: d, options });
+  const fabriquer = (chemin) => scriptEssai({ racine: config.racine, archive: chemin, profondeur: archive.racine ? archive.racine.split('/').length : 0, adresse, version: archive.version, nouvelle: !!options.nouvelle });
+  const texte = fabriquer(`${config.utilisateur === 'root' ? '/root' : `/home/${config.utilisateur}`}/grimoire-maj/${archive.fichier}`);
+
+  log.brut('');
+  log.brut(`Environnement d’essai prévu sur ${config.utilisateur}@${config.hote} : Grimoire ${archive.version} sur une copie des données`);
+  plan.etapes.forEach((e, i) => log.brut(`  ${i + 1}. ${e}`));
+  log.brut('  Ni la base, ni le conteneur, ni deploy/.env du vrai Grimoire ne sont modifiés ; pas d’instantané OVH.');
+  log.brut('');
+  for (const a of plan.avertissements) log.warn(a);
+  if (plan.erreurs.length) {
+    for (const e of plan.erreurs) log.warn(e);
+    throw new Arret('Essai impossible en l’état : rien n’a été modifié.');
+  }
+  if (aBlanc) {
+    log.brut(`À blanc : script qui serait lancé en root sur le serveur (chemin de l’archive à titre d’exemple ; état du serveur, DNS et Caddy vérifiés au vrai lancement) :`);
+    log.brut(texte);
+    log.ok('À blanc terminé : rien n’a été envoyé ni modifié.');
+    return { aBlanc: true, plan, archive, script: texte };
+  }
+  if (!options.oui && !(await ctx.confirmer('Tape OUI pour préparer l’essai : '))) throw new Arret('Annulé : rien n’a été modifié.', 3);
+  const distant = await envoyerArchive(ctx, fichier, archive);
+  log.info('Préparation de l’essai sur le serveur…');
+  const maj = await lancerScriptEssai(ctx, fabriquer(distant));
+  const echec = echecTache(maj, 'L’essai');
+  log.brut('');
+  log.brut('Bilan');
+  if (!echec) {
+    log.brut(`  Grimoire ${archive.version} en essai, données copiées le ${maj.reperes.ESSAI_COPIE || '?'} ; rien ne part (notifications, Slack, courriels).`);
+    if (maj.reperes.ESSAI_ADRESSE) log.brut(`  Adresse : ${maj.reperes.ESSAI_ADRESSE}`);
+    log.brut(`  ${maj.reperes.ESSAI_ADRESSE ? 'Sinon, tunnel' : 'Tunnel'} SSH : ${commandeTunnel(config)}  puis http://localhost:${ESSAI.port}`);
+    log.brut('  Une fois l’essai fini : node scripts/serveur.mjs essai --effacer');
+  }
+  if (echec) throw new Arret(echec);
+  log.ok('Environnement d’essai prêt.');
+  return { archive, plan, adresse: maj.reperes.ESSAI_ADRESSE || null, tunnel: commandeTunnel(config), journal: maj.journal };
+}
+
 // ---------------------------------------------------------------- ligne de commande
 function aide() {
   const lignes = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/).slice(1);
@@ -936,6 +1356,10 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
         desinstaller: { type: 'boolean' },
         heure: { type: 'string' },
         visible: { type: 'boolean' },
+        'dry-run': { type: 'boolean' },
+        etat: { type: 'boolean' },
+        effacer: { type: 'boolean' },
+        adresse: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -945,7 +1369,7 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
   const { values: o, positionals } = parsed;
   const [commande, ...reste] = positionals;
   if (o.help || !commande) { console.log(aide()); return o.help ? 0 : 2; }
-  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
+  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie', 'essai'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
   const fichierConfig = o.config ? path.resolve(o.config) : CONFIG_DEFAUT;
   if (!fs.existsSync(fichierConfig)) throw new Arret(`Configuration introuvable : ${fichierConfig} (modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6).`, 2);
   const config = lireConfig(fs.readFileSync(fichierConfig, 'utf8'), fichierConfig);
@@ -953,9 +1377,16 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
     await installerTache(creerContexte(config, surcharges), { heure: o.heure || '12:30', visible: !!o.visible, fichierConfig: o.config ? fichierConfig : null, desinstaller: !!o.desinstaller });
     return 0;
   }
-  if (!fs.existsSync(config.cle)) throw new Arret(`Clé SSH introuvable : ${config.cle}`, 2);
+  if (commande === 'essai' && o.etat && o.effacer) throw new Arret('--etat ou --effacer, pas les deux.', 2);
+  // essai à blanc : rien n'est envoyé, le serveur n'est pas joint (pas besoin de la clé SSH)
+  const aBlanc = commande === 'essai' && o['dry-run'];
+  if (!aBlanc && !fs.existsSync(config.cle)) throw new Arret(`Clé SSH introuvable : ${config.cle}`, 2);
   const ctx = creerContexte(config, surcharges);
-  if (commande === 'etat') await afficherEtat(ctx);
+  if (commande === 'essai') {
+    if (o.etat) await etatEssai(ctx);
+    else if (o.effacer) await effacerEssai(ctx, o);
+    else await essai(ctx, reste[0] && path.resolve(reste[0]), o);
+  } else if (commande === 'etat') await afficherEtat(ctx);
   else if (commande === 'deployer') await deployer(ctx, reste[0] && path.resolve(reste[0]), o);
   else if (commande === 'sauvegarde') await copierSauvegarde(ctx, o.nouvelle ? 'nouvelle' : 'derniere');
   else if (commande === 'copie') await copieQuotidienne(ctx, { tester: !!o.tester });

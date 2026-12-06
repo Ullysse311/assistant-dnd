@@ -342,9 +342,10 @@ async function approveFlow(ctx, e) {
 }
 
 // ------------------------------------------------------------ vue
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'intermedes', scope: 'campaign', title: 'dt.title', navTitle: 'dt.nav', icon: 'hammer', nav: true, order: 33, roles: ['gm', 'player'], space: 'marches', spaceAfter: 'expeditions' };
 export default {
-  id: 'intermedes', scope: 'campaign', title: 'dt.title', navTitle: 'dt.nav', icon: 'hammer', nav: true, order: 33, roles: ['gm', 'player'],
-  space: 'marches', spaceAfter: 'expeditions',
+  ...lazy,
   render(ctx) {
     const gm = isGm(ctx);
     const canDeclare = myChars(ctx).length > 0;

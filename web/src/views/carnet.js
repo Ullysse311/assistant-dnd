@@ -316,8 +316,10 @@ async function bigEditor(ctx) {
   if (res) { if (input) input.value = ''; ctx.ui.draft = ''; ctx.ui.links = {}; }
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'carnet', scope: 'campaign', title: 'espace.nav.carnet', navTitle: 'espace.nav.carnet', icon: 'feather', nav: true, order: 12, roles: ['gm', 'player'] };
 export default {
-  id: 'carnet', scope: 'campaign', title: 'espace.nav.carnet', navTitle: 'espace.nav.carnet', icon: 'feather', nav: true, order: 12, roles: ['gm', 'player'],
+  ...lazy,
   render,
   onLeave() { if (rec) { try { rec.abort(); } catch (e) { /* */ } rec = null; } },
   binds: {

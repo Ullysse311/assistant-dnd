@@ -54,9 +54,10 @@ async function putCard(ctx, sid, body) {
 }
 const currentSid = (ctx) => pickSession(ctx.store.get(recapsKey(ctx))?.items, ctx.route.id)?.sessionId || null;
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'bilan', scope: 'campaign', title: 'nav.bilan', icon: 'rcLaurel', nav: true, order: 43, space: 'compagnie', spaceAfter: 'citations' };
 export default {
-  id: 'bilan', scope: 'campaign', title: 'nav.bilan', icon: 'rcLaurel', nav: true, order: 43,
-  space: 'compagnie', spaceAfter: 'citations',
+  ...lazy,
   render(ctx) {
     const { th } = ctx;
     const stats = ctx.route.id === 'stats';

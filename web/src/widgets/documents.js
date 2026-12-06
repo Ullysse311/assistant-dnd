@@ -15,7 +15,7 @@ export default {
     const items = (q.data?.items || []).slice(0, max);
     const link = `<a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'documents' }))}">${th('mj.open')}${icon('chev')}</a>`;
     return { tools: link, body: `${ready ? `<p class="small"><span class="pill warn">${th('mj.doc.readyN', { n: ready })}</span></p>` : ''}
-      ${items.length ? `<ul class="mj-wdocs">${items.map((e) => `<li data-key="${esc(e.id)}"><button type="button" class="mj-wdoc" data-a="wdoc-open" data-id="${esc(e.id)}">${e.data?.assetId && /^image\//.test(e.data?.mime || '') ? `<img src="${esc(assetUrl(ctx, e.data.assetId))}" alt="" loading="lazy">` : `<span class="mj-thumb-ic">${icon(e.data?.mime === 'application/pdf' ? 'mjFile' : 'mjLetter')}</span>`}<span><b>${esc(e.title)}</b><small>${esc(ctx.fmtRel(e.revealedAt || e.createdAt))}</small></span></button></li>`).join('')}</ul>` : `<p class="muted small">${th(isGm(ctx) ? 'mj.doc.noneRevealedGm' : 'mj.doc.noneRevealed')}</p>`}` };
+      ${items.length ? `<ul class="mj-wdocs">${items.map((e) => `<li data-key="${esc(e.id)}"><button type="button" class="mj-wdoc" data-a="wdoc-open" data-id="${esc(e.id)}">${e.data?.assetId && /^image\//.test(e.data?.mime || '') ? `<img src="${esc(assetUrl(ctx, e.data.assetId))}" alt="" loading="lazy" decoding="async">` : `<span class="mj-thumb-ic">${icon(e.data?.mime === 'application/pdf' ? 'mjFile' : 'mjLetter')}</span>`}<span><b>${esc(e.title)}</b><small>${esc(ctx.fmtRel(e.revealedAt || e.createdAt))}</small></span></button></li>`).join('')}</ul>` : `<p class="muted small">${th(isGm(ctx) ? 'mj.doc.noneRevealedGm' : 'mj.doc.noneRevealed')}</p>`}` };
   },
   actions: {
     'wdoc-open': (el, ctx) => {

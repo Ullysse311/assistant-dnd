@@ -21,7 +21,7 @@ export default {
     const full = map.mine || isGm(ctx);
     const grid = m ? mapSvg(m, { key: `w-${ctx.wid || 'x'}-${map.id}`, view: full ? 'full' : 'player', overlay: !!map.data?.image, showGm: full, cls: 'ct-wsvg' }) : '';
     return { tools: link, body: `<a class="mj-wmap" href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: map.id }))}" style="aspect-ratio:${W} / ${H}" aria-label="${th('mj.map.stageLabel', { title: map.title })}">
-      ${map.data?.image ? `<img src="${esc(assetUrl(ctx, map.data.image))}" alt="" loading="lazy">` : ''}${grid}${shown.map((p) => `<i class="mj-wpin" style="left:${(p.data.x * 100).toFixed(2)}%;top:${(p.data.y * 100).toFixed(2)}%" aria-hidden="true"></i>`).join('')}</a>
+      ${map.data?.image ? `<img src="${esc(assetUrl(ctx, map.data.image))}" alt="" loading="lazy" decoding="async">` : ''}${grid}${shown.map((p) => `<i class="mj-wpin" style="left:${(p.data.x * 100).toFixed(2)}%;top:${(p.data.y * 100).toFixed(2)}%" aria-hidden="true"></i>`).join('')}</a>
       <p class="small"><b>${esc(map.title)}</b> · ${th('mj.map.pinsShown', { n: shown.length })}</p>` };
   },
 };

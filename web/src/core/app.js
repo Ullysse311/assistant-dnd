@@ -16,6 +16,7 @@ import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
 import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
+import { titrePrefixe } from './essai.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -26,9 +27,64 @@ export const widgets = new Map();
  * title (clé i18n), icon, nav (onglet), order, roles, render(ctx), actions, forms, binds, onEnter(ctx), onLeave(ctx) }
  */
 export function registerView(v) {
+  // vue chargée à la demande (2.7) : { ...meta, load } ; sa définition complète remplace celle-ci une fois chargée
+  if (v?.id && typeof v.load === 'function' && typeof v.render !== 'function') {
+    views.set(v.id, { scope: 'campaign', auth: true, nav: false, order: 50, forms: {}, ...v, lazy: true, loaded: false, render: (ctx) => lazyRender(ctx, v.id), actions: LAZY_ACTIONS });
+    return;
+  }
   if (!v?.id || typeof v.render !== 'function') throw new Error('Vue invalide : ' + (v?.id || '?'));
   views.set(v.id, { scope: 'campaign', auth: true, nav: false, order: 50, actions: {}, forms: {}, ...v });
 }
+
+/* ------------------------------------------------------------ vues chargées à la demande (2.7, chantier T2)
+   L'index des vues (généré par scripts/build.mjs) donne pour ces écrans ce que la navigation doit savoir (titre, icône,
+   rôles, espace) et load() : import() du morceau de l'écran (dist/chunks). Au premier affichage, un squelette, puis la
+   définition complète prend la place de l'entrée ; son onEnter passe alors (le changement d'écran a déjà eu lieu).
+   Hors ligne, le service worker sert le morceau s'il l'a mis en cache (tous les morceaux le sont après la première
+   visite) ; sinon un message clair, avec « Réessayer ». */
+const lazyLoads = new Map(); // id → { promise, error }
+let lazyEnter = null; // écran chargé pendant qu'il était affiché : onEnter au prochain rendu
+
+/** Charge une vue à la demande (une seule fois) ; rend sa définition complète (ou celle déjà là). */
+export function loadView(id) {
+  const v = views.get(id);
+  if (!v?.lazy || v.loaded) return Promise.resolve(v || null);
+  const st = lazyLoads.get(id);
+  if (st?.promise) return st.promise;
+  const promise = v.load().then((mod) => {
+    const def = mod?.default;
+    if (!def || def.id !== id || typeof def.render !== 'function') throw new Error('Vue invalide : ' + id);
+    const full = { scope: 'campaign', auth: true, nav: false, order: 50, actions: {}, forms: {}, ...def, lazy: true, loaded: true, load: v.load };
+    views.set(id, full);
+    lazyLoads.delete(id);
+    if (lastViewId === id) lazyEnter = id;
+    app.render();
+    return full;
+  }, (error) => {
+    lazyLoads.set(id, { promise: null, error });
+    app.render();
+    throw error;
+  });
+  lazyLoads.set(id, { promise, error: null });
+  return promise;
+}
+
+function lazyRender(ctx, id) {
+  const st = lazyLoads.get(id);
+  if (st?.error) {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return `<div class="card lazy-fail" role="alert" data-key="lazy-fail"><h1>${th(offline ? 'app.lazy.offlineTitle' : 'app.lazy.failTitle')}</h1>
+      <p>${th(offline ? 'app.lazy.offline' : 'app.lazy.fail')}</p>
+      <div class="row"><button type="button" class="btn primary" data-a="lazy-retry" data-id="${esc(id)}">${icon('refresh')}<span>${th('app.lazy.retry')}</span></button>
+      <button type="button" class="btn ghost" data-a="lazy-reload">${th('app.reload')}</button></div></div>`;
+  }
+  if (!st) loadView(id).catch(() => {});
+  return `<div class="card lazy-wait" role="status" aria-busy="true" data-key="lazy-wait"><span class="sr">${th('app.lazy.loading')}</span><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div>`;
+}
+const LAZY_ACTIONS = {
+  'lazy-retry': (el) => { lazyLoads.delete(el.dataset.id); loadView(el.dataset.id).catch(() => {}); app.render(); },
+  'lazy-reload': () => location.reload(),
+};
 /** Enregistre un module : { id, title (clé i18n), desc, icon, sizes: ['s','m','l'], size, roles, render(ctx), actions } */
 export function registerWidget(w) {
   if (!w?.id || typeof w.render !== 'function') throw new Error('Module invalide : ' + (w?.id || '?'));
@@ -248,11 +304,11 @@ function renderView(r, view) {
     if (!bare) shell.render(ctx);
     const main = document.getElementById('view');
     morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
-    document.title = `${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
+    document.title = `${titrePrefixe()}${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
     if (r.hash !== lastHash) {
       const first = lastHash === null;
       lastHash = r.hash;
-      if (view.id !== lastViewId) { try { view.onEnter?.(ctx); } catch (e) { console.error(e); } }
+      if (view.id !== lastViewId) { lazyEnter = null; try { view.onEnter?.(ctx); } catch (e) { console.error(e); } }
       // nouvel écran : le focus va sur son titre (le lecteur d'écran dit quelle page s'ouvre), sinon sur la zone principale.
       // Posé par programme : aucun cadre après une navigation au doigt (CSS [data-input]), visible au clavier.
       if (!first) {
@@ -262,6 +318,13 @@ function renderView(r, view) {
         focusAfter = h1 || main;
       }
       if (!bare && ctx.cid) shell.rememberView(ctx);
+    } else if (lazyEnter === view.id && view.loaded) {
+      // écran chargé à la demande pendant qu'il était affiché : son arrivée (onEnter), et le focus sur son titre
+      lazyEnter = null;
+      try { view.onEnter?.(ctx); } catch (e) { console.error(e); }
+      const h1 = main.querySelector('h1');
+      const a = document.activeElement;
+      if (h1 && (!a || a === document.body || a === main)) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     }
     lastViewId = view.id;
     // après chaque rendu (brouillons remis dans les champs vides, etc.) : branché par core/actions.js
@@ -313,6 +376,14 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   api.sync.on(() => shell.renderSync());
 
   store.onChange((key) => { if (key === '*' || deps.has(key)) app.render(); });
+  // écran chargé à la demande : le morceau part dès que le doigt (ou la souris) se pose sur un lien qui y mène
+  document.addEventListener('pointerdown', (ev) => {
+    const a = ev.target.closest?.('a[href^="#/"]');
+    if (!a) return;
+    const m = /^#\/c\/[^/?]+\/([^/?]+)/.exec(a.getAttribute('href'));
+    const v = m && views.get(m[1]);
+    if (v?.lazy && !v.loaded) loadView(v.id).catch(() => {});
+  }, { passive: true, capture: true });
   onRoute((r) => {
     if (r.name === 'campaign' && getMe()) { api.events.connect(r.cid); ls.set('gdg.lastCampaign', r.cid); }
     app.render();

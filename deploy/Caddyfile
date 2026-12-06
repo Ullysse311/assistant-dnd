@@ -71,3 +71,8 @@
 	# 	format console
 	# }
 }
+
+# Environnement d'essai (2.7) : « node scripts/serveur.mjs essai <archive> » dépose ici le site essai.<domaine>
+# (/var/lib/grimoire-essai/caddy sur l'hôte, monté par docker-compose.yml) et recharge Caddy sans coupure ;
+# « essai --effacer » le retire. Aucun fichier : rien n'est importé (simple avertissement dans le journal de Caddy).
+import /etc/caddy/essai.d/*.caddy

@@ -780,6 +780,45 @@ Options de `deployer` : `--oui` (pas de question ; indispensable hors d'un termi
 
 Sur le serveur, l'archive envoyée reste dans `~/grimoire-maj/` (pratique pour revenir à cette version) et le journal de chaque mise à jour dans `/var/log/grimoire-maj-AAAAMMJJ-HHMMSS.log`. Les sauvegardes copiées chez toi contiennent `.env` et les comptes des joueurs : garde ce dossier pour toi.
 
+### 10.7 Essayer une version avant de la déployer
+
+Depuis la 2.7, `scripts/serveur.mjs essai` fait tourner une nouvelle version **à côté** du vrai Grimoire, sur une **copie** des données, à sa propre adresse : tu l'essaies avec tes vrais comptes, tes campagnes et tes fiches, puis tu déploies (§ 10.6) ou tu jettes l'essai. Les joueurs ne voient rien : le vrai Grimoire continue de tourner.
+
+```bash
+node scripts/serveur.mjs essai chemin/grimoire-vX.Y.Z.tar.gz --dry-run   # à blanc : le plan et le script, sans se connecter
+node scripts/serveur.mjs essai chemin/grimoire-vX.Y.Z.tar.gz             # demande OUI, puis prépare l'essai (5 min environ)
+node scripts/serveur.mjs essai --etat                                     # où en est l'essai ; ne modifie rien
+node scripts/serveur.mjs essai --effacer                                  # arrête l'essai et efface sa copie des données
+```
+
+**Ce que fait l'essai.** Sur le même serveur (rien à louer), le script :
+
+1. copie la dernière sauvegarde du serveur (ou, avec `--nouvelle`, en fait une neuve d'abord avec `backup.sh`) dans `/var/lib/grimoire-essai/data`. La base en service n'est jamais ouverte, et ni les clés des notifications push (`vapid.json`) ni `.env` ne sont copiés ;
+2. construit l'image `grimoire-app:essai` (3 à 5 minutes ; le vrai Grimoire reste en ligne) ;
+3. la démarre dans un projet Docker à part, `grimoire-essai` (conteneur `grimoire-essai`), avec les réglages de `deploy/.env` (seulement lus) et la variable **`GRIMOIRE_ESSAI=1`** ;
+4. la rend joignable à `https://essai.grimoire.mondomaine.fr` par le Caddy en service, rechargé sans coupure.
+
+**Rien ne sort d'un essai.** Avec `GRIMOIRE_ESSAI=1`, l'application n'envoie aucune notification push, aucun message Slack et aucun courriel. Elle ne lance ni les rappels d'expédition ni les alertes aux administrateurs, et n'utilise pas la clé Anthropic du serveur ni celle d'une campagne (Claude dans l'appli marche seulement avec la clé personnelle de qui s'en sert). Un bandeau « Environnement d'essai » s'affiche en haut de chaque écran, avec la date de la copie, et l'onglet du navigateur s'appelle « Essai · … ». Une archive d'avant la 2.7 ne sait pas couper ses sorties : le script la refuse.
+
+**Ce qui n'est pas touché** : la base, le conteneur et `deploy/.env` du vrai Grimoire, ses sauvegardes et l'instantané OVHcloud. Le seul geste vers la production est le rechargement de Caddy (`caddy reload`, sans coupure ; si la configuration était refusée, Caddy garde l'ancienne). Ce qui est fait dans l'essai n'est jamais reporté dans le vrai Grimoire.
+
+**L'adresse de l'essai.** Ajoute une fois, chez ton registraire, un enregistrement DNS `essai.grimoire.mondomaine.fr` vers le serveur : un `CNAME` vers `grimoire.mondomaine.fr`, ou les mêmes `A`/`AAAA` que lui (gratuit). Caddy demande le certificat HTTPS tout seul. Une autre adresse se choisit avec `--adresse essai-grimoire.mondomaine.fr`. Pourquoi un sous-domaine plutôt qu'un autre port ? Les navigateurs ne distinguent pas les cookies par port : sur `grimoire.mondomaine.fr:8443`, la session de l'essai remplacerait celle du vrai Grimoire. Et il n'y a aucun port de plus à ouvrir dans le pare-feu.
+
+**Sans adresse publique (tunnel SSH).** L'essai écoute aussi sur `127.0.0.1:3100` du serveur, invisible depuis Internet. C'est le chemin à prendre tant que le DNS n'est pas prêt, et pour essayer **la 2.7 elle-même** : le Caddy en service ne sert les adresses d'essai qu'à partir de la 2.7 (ligne `import /etc/caddy/essai.d/*.caddy` du `Caddyfile`). Le bilan du script donne la commande :
+
+```bash
+ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.10
+# puis, dans le navigateur de ton ordinateur : http://localhost:3100
+```
+
+**Bon à savoir.**
+
+- On se connecte à l'essai avec ses identifiants habituels (c'est une copie des comptes) ; la session du vrai Grimoire n'est pas partagée.
+- Un seul essai à la fois : en relancer un remplace le précédent, copie des données comprise. Après un redémarrage du serveur, l'essai reste arrêté (relance `essai`).
+- L'essai prend environ 1 Go de disque (image et copie) : le script demande 3 Go libres. Efface-le une fois l'essai fini (`essai --effacer`) ; `etat` et `deployer` te le rappellent tant qu'il existe.
+- Installation sans Docker (§ 14) : pas d'environnement d'essai.
+- Sur le serveur : le journal de chaque essai est dans `/var/log/grimoire-essai-AAAAMMJJ-HHMMSS.log` ; ses fichiers sont dans `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
+
 ---
 
 ## 11. Surveillance
@@ -1026,10 +1065,11 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Chiffres clés | `sudo /opt/grimoire/deploy/admin.sh stats` |
 | Vérifier le Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
 | Recharger Caddy sans coupure | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
+| Journal de l'environnement d'essai | `sudo docker logs -f grimoire-essai` |
 
 `admin.sh` accepte `--json` pour une sortie machine et `--help` pour la liste complète.
 
-Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde` et `suivre` (§ 10.6).
+Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde` et `suivre` (§ 10.6), `essai` (§ 10.7).
 
 ---
 
