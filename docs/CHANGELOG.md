@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 2.2.1 (6 décembre 2026) — serveur serein : alertes, journal des erreurs, copie des sauvegardes sur ton ordinateur
+
+**Migration 009, automatique et additive** : deux tables neuves (`alert_state`, l'état des alertes envoyées ; `error_log`, le journal des erreurs), créées au démarrage. Rien n'est modifié ni supprimé. À faire par l'administrateur, une fois : installer la copie quotidienne des sauvegardes sur son ordinateur (ci-dessous).
+
+En bref :
+
+- **Alertes automatiques aux administrateurs** : sauvegarde manquée, disque presque plein, base en mauvais état, erreurs à répétition, copie hors serveur en retard… arrivent dans la cloche (dans toutes les campagnes) et en notification push, une fois, puis un rappel par jour tant que rien n'est réglé, et un mot quand c'est réparé.
+- **Journal des erreurs** dans les réglages d'administration : erreurs du serveur, du connecteur Claude et des navigateurs, regroupées, sans aucune donnée de jeu.
+- **Copie quotidienne des sauvegardes sur ton ordinateur**, gratuite, avec **test de restauration** automatique tous les 30 jours.
+- **Recette de la 2.2** : citation du soir à côté de la carte sur l'écran de table, boutons du mode Personnaliser lisibles dans tous les thèmes, import de vues vérifié, et un correctif de sécurité.
+
+En détail :
+
+- **Alertes** (administrateurs) : chaque heure (réglable : `ALERTS_EVERY_MIN`, de 5 à 1440 ; `ALERTS=0` les coupe), le serveur refait son bilan de santé. Un point qui passe en avertissement ou en erreur prévient chaque administrateur actif : cloche, toast (pas en pleine partie, sauf l'essai), notification push qui ouvre **Réglages → Administration**. Points suivis : secret de session, base et journal WAL, migrations, client assemblé, données SRD, compte administrateur, disque, sauvegardes (présence et fraîcheur), erreurs récentes, copie hors serveur et test de restauration. L'état est gardé en base : un redémarrage ne renvoie pas les mêmes alertes. Panneau **Alertes** : état de chaque point, **Vérifier maintenant**, **Envoyer une alerte d'essai**.
+- **Journal des erreurs** (administrateurs) : chaque erreur inattendue du serveur (route, outil du connecteur, échange OAuth) et des navigateurs des membres (10 au plus par page, jamais les erreurs réseau ou de saisie) est enregistrée une fois, puis comptée : message, lieu (adresse sans identifiant), version, nombre, première et dernière fois. **Marquer comme vu** ; le bilan de santé signale les erreurs non vues des dernières 24 heures. Les plus anciennes sont élaguées toutes seules.
+- **Copie quotidienne vers ton ordinateur** : `node scripts/serveur.mjs copie --installer` (une fois, dans le dossier du dépôt, après avoir renseigné `"sauvegardes"` dans `~/.grimoire-deploy.json` : le dossier de ton ordinateur où arrivent les copies). Sous Windows, une tâche planifiée copie chaque jour la sauvegarde de la nuit (empreinte vérifiée), garde les 14 dernières et une par mois sur 12 mois, et **teste la restauration** au premier passage puis tous les 30 jours : l'archive est ouverte, la base vérifiée, puis le Grimoire démarré sur ces données, en local, sans rien envoyer. Le serveur note la copie : bilan de santé et alertes si elle n'arrive plus depuis 3 jours ou si le test échoue. Rattrapée dès que l'ordinateur s'allume. Guide de déploiement § 9.2.
+- **Écran de table** : avec une carte de plateau affichée hors combat, la citation du soir reste visible à côté de la carte.
+- **Bilan de la soirée** : retirer une citation recompte la distinction « Voix de la soirée ».
+- **Vues** : « Par défaut » est la disposition d'origine, la **vue de départ** celle qui s'ouvre à l'arrivée (libellés et guides plus clairs).
+- **Thèmes** : dans L’antre du MJ, L’atelier de Lefty, Le Mimique et John, les boutons du mode Personnaliser étaient presque invisibles ; corrigé. Titre « Épinglés » du rail lisible, écran épinglé ouvert signalé.
+- **Aide → Nouveautés** : seuls les points de premier niveau sont repris en tête.
+- **Sécurité** : un joueur pouvait créer une « soirée » désignant un faux bilan, affiché sur l'écran de table et lu comme publié par les autres, ou y faire passer sa propre carte (choix réservé au MJ) en changeant le type d'une note. Corrigé ; à la création comme au changement de type, ces données ne s'écrivent plus que par le MJ.
+- **Pour les développeurs** : chaque fichier de scénarios navigateur repart de données de démonstration neuves (`--shared` pour l'ancien mode) ; contraste mesuré à l'écran dans les 20 thèmes ; fins de ligne LF imposées (`.gitattributes`) ; présentation générique (plusieurs MJ, plusieurs campagnes) ; chemins de l'ancien espace de travail retirés.
+
 ## 2.2.0 (6 décembre 2026) — cartes de combat, aide intégrée, dés à l'écran de table et interface personnalisable
 
 **Aucune migration** : les plateaux vivent dans les données de chaque carte, l'apparence des dés et les vues dans les préférences de chaque membre, le bilan dans les données de la séance. Rien à faire pour l'administrateur, sinon déployer l'archive.

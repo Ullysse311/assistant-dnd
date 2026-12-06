@@ -2,6 +2,30 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.2.1 (6 December 2026) — a calmer server: alerts, error log, daily backup copy to your computer
+
+**Migration 009, automatic and additive**: two new tables (`alert_state`, which alerts were sent; `error_log`, the error log), created at startup. Nothing is changed or deleted. For the administrator, once: install the daily backup copy on your computer (below).
+
+In short:
+
+- **Automatic alerts for administrators**: a missed backup, a nearly full disk, a database problem, repeated errors, an overdue off-server copy… reach the bell (in every campaign) and push notifications, once, then one reminder a day until it is fixed, and a note when it is.
+- **Error log** in the administration settings: server, Claude connector and browser errors, grouped, without any game data.
+- **Daily copy of the backups to your computer**, free, with an automatic **restore test** every 30 days.
+- **2.2 acceptance pass**: tonight's quote next to the map on the table screen, Customize buttons readable in every theme, view import checked, and a security fix.
+
+In detail:
+
+- **Alerts** (administrators): every hour (`ALERTS_EVERY_MIN`, 5 to 1440; `ALERTS=0` turns them off) the server runs its health check again. A point that turns into a warning or an error notifies each active administrator: bell, toast (not in the middle of a game, except the test), push notification opening **Settings → Administration**. Watched: session secret, database and WAL, migrations, built client, SRD data, administrator account, disk, backups (present and recent), recent errors, off-server copy and restore test. The state is kept in the database: a restart does not resend the same alerts. **Alerts** panel: each point's state, **Check now**, **Send a test alert**.
+- **Error log** (administrators): each unexpected error of the server (route, connector tool, OAuth exchange) and of members' browsers (at most 10 per page, never network or input errors) is recorded once, then counted: message, place (address without identifiers), version, count, first and last time. **Mark as seen**; the health check reports unseen errors from the last 24 hours. Old entries are pruned automatically.
+- **Daily copy to your computer**: `node scripts/serveur.mjs copie --installer` (once, in the repository folder, after setting `"sauvegardes"` in `~/.grimoire-deploy.json`: the folder on your computer where copies land). On Windows, a scheduled task copies last night's backup every day (checksum verified), keeps the last 14 and one per month for 12 months, and **tests the restore** on the first run and then every 30 days: the archive is opened, the database checked, then the Grimoire started on that data, locally, sending nothing. The server records the copy: health check and alerts if it stops arriving for 3 days or if the test fails. Caught up as soon as the computer is on. Deployment guide § 9.2.
+- **Table screen**: with a board map shown outside combat, tonight's quote stays visible next to the map.
+- **Session recap**: removing a quote recounts the "Voice of the Night" distinction.
+- **Views**: "Default" is the original layout, the **starting view** the one that opens when you arrive (clearer labels and guides).
+- **Themes**: in The GM’s lair, Lefty’s workshop, The Mimic and John, the Customize buttons were nearly invisible; fixed. The rail's "Pinned" title is readable and the open pinned screen is marked.
+- **Help → What's new**: only top-level points are picked for the summary.
+- **Security**: a player could create a "session" pointing to a fake recap, shown on the table screen and read as published by others, or put their own map on it (a GM-only choice) by changing a note's type. Fixed: on creation and on a type change, this data is now written by the GM only.
+- **For developers**: each browser scenario file starts from fresh demo data (`--shared` for the old mode); contrast measured on screen in all 20 themes; LF line endings enforced (`.gitattributes`); generic presentation (several GMs, several campaigns); old workspace paths removed.
+
 ## 2.2.0 (6 December 2026) — battle maps, built-in help, dice on the table screen and a customizable interface
 
 **No migration**: boards are stored with each map, dice appearance and views in each member's preferences, the recap in the session's data. Nothing to do for the administrator but deploy the archive.
