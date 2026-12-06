@@ -281,7 +281,8 @@ def t_onboarding(b):
     login(gm, 'noah'); open_campaign(gm)
     c = cid(gm)
     # une session terminée (résumé) et une session prévue : le précédemment montre la terminée
-    api(gm, 'POST', f'/api/campaigns/{c}/entries', {'type': 'session', 'title': f'Session 1 — Le départ {UNIQ}', 'body': f'Les crabes ont fui la plage. {UNIQ}', 'visibility': 'group', 'data': {'status': 'ended', 'number': 1, 'date': '2026-11-25', 'endedAt': '2026-11-25T23:00:00.000Z'}})
+    # (terminée « maintenant » : une soirée finie plus tôt par un autre scénario ne passe pas devant)
+    api(gm, 'POST', f'/api/campaigns/{c}/entries', {'type': 'session', 'title': f'Session 1 — Le départ {UNIQ}', 'body': f'Les crabes ont fui la plage. {UNIQ}', 'visibility': 'group', 'data': {'status': 'ended', 'number': 1, 'date': time.strftime('%Y-%m-%d', time.gmtime()), 'endedAt': time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())}})
     api(gm, 'POST', f'/api/campaigns/{c}/entries', {'type': 'session', 'title': f'Session 9 — Plus tard {UNIQ}', 'visibility': 'group', 'data': {'status': 'planned', 'number': 9}})
     inv = api(gm, 'POST', f'/api/campaigns/{c}/invites', {'role': 'player', 'note': 'Lucie'})['body']
     gm_ctx.close()

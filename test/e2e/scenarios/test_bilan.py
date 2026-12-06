@@ -155,6 +155,10 @@ def cleanup(pN, pJ, S, extra=()):
         if S.get('share0'):
             api(pJ, 'PATCH', f"{B()}/characters/{S['tobin']}", {'shareGroup': S['share0']})
         api(pJ, 'PATCH', '/api/me', {'prefs': {'diceStats': False}})
+        # la soirée jouée par le scénario s'efface aussi : sinon elle devient « la dernière soirée terminée »
+        # des scénarios suivants (Précédemment… de l'accueil des nouveaux comptes)
+        if S.get('sid'):
+            api(pN, 'DELETE', f"{B()}/entries/{S['sid']}")
     finally:
         reset(pN)
 

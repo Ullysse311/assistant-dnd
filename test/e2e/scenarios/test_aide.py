@@ -230,7 +230,7 @@ def t_noah(b):
         assert p.locator('.aide-chapter .aide-chips a[href$="/ecran-mj"]').count() == 1, 'Open: GM screen'
         shot(p, 'aide_en_1366_chapitre')
         go(p, f'#/c/{cid}/aide/nouveautes'); settle(p, 700)
-        assert 'Rules version per campaign' in p.inner_text('.aide-news')
+        assert 'Game board' in p.inner_text('.aide-news')
         assert not p.evaluate('Array.from(window.__GDG.i18n.missing)')
         clean(p); assert_clean(p, 'aide noah')
     finally:
@@ -273,7 +273,7 @@ def t_news(b):
         p.goto(p.url.split('?')[0] + '?e2e=1&news=1' + '#' + p.url.split('#', 1)[1]); p.wait_for_selector('body.ready')
         p.wait_for_selector('dialog.sheet[open].aide-news-sheet', timeout=8000); settle(p, 300)
         sh = p.inner_text('dialog.sheet[open]')
-        assert f'version {version}' in sh and f'new in {version}' in sh and 'Rules version per campaign' in sh, sh[:300]
+        assert f'version {version}' in sh and f'new in {version}' in sh and 'Game board' in sh, sh[:300]
         left = french_left(p, 'dialog.sheet[open]'); assert not left, f'news : {left}'
         shot(p, 'aide_en_390_nouveautes')
         p.click('dialog.sheet[open] [data-close]:not(.iconbtn)'); settle(p, 700)
@@ -281,7 +281,7 @@ def t_news(b):
         p.reload(); p.wait_for_selector('body.ready'); settle(p, 2200)
         assert p.locator('dialog.sheet[open].aide-news-sheet').count() == 0, 'une seule fois'
         go(p, f'#/c/{cid}/aide/nouveautes'); settle(p, 700)
-        assert 'Rules version per campaign' in p.inner_text('.aide-news')
+        assert 'Game board' in p.inner_text('.aide-news')
         # un compte neuf ne reçoit pas les nouveautés d'une version qu'il n'a jamais connue : la visite marque la version
         p.evaluate("window.__GDG.prefs.setUserPrefs({ tour20: false, seenVersion: null })"); settle(p, 900)
         p.reload(); p.wait_for_selector('body.ready')
