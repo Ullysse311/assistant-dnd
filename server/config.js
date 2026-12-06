@@ -33,6 +33,8 @@ export function loadConfig(env = process.env) {
     } catch { vapidPublic = ''; vapidPrivate = ''; }
   }
   const baseUrl = (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
+  // environnement d'essai (2.7, A5) : copie des données, aucune sortie (push, Slack, IA payée par d'autres, rappels, alertes)
+  const essai = ['1', 'true', 'oui', 'yes'].includes(String(env.GRIMOIRE_ESSAI || '').trim().toLowerCase());
   return {
     port: Number(env.PORT || 3000),
     baseUrl,
@@ -44,10 +46,14 @@ export function loadConfig(env = process.env) {
     appBackupsKeep: Number.isInteger(Number(env.KEEP_APP_BACKUPS)) && Number(env.KEEP_APP_BACKUPS) >= 1 ? Math.min(50, Number(env.KEEP_APP_BACKUPS)) : 5,
     // alertes automatiques aux administrateurs (2.2.1) : bilan de santé toutes les ALERTS_EVERY_MIN minutes (60 par défaut,
     // 5 au moins) ; ALERTS=0 les coupe
-    alerts: env.ALERTS !== '0',
+    alerts: env.ALERTS !== '0' && !essai,
     alertsEveryMin: Number.isInteger(Number(env.ALERTS_EVERY_MIN)) && Number(env.ALERTS_EVERY_MIN) >= 5 ? Math.min(1440, Number(env.ALERTS_EVERY_MIN)) : 60,
+    // environnement d'essai (2.7, A5 ; server/lib/essai.js) et date de la copie des données (bandeau de l'appli)
+    essai,
+    essaiCopie: essai && env.GRIMOIRE_ESSAI_COPIE && !Number.isNaN(Date.parse(env.GRIMOIRE_ESSAI_COPIE)) ? env.GRIMOIRE_ESSAI_COPIE : null,
     secret,
-    anthropicKey: env.ANTHROPIC_API_KEY || '',
+    // 2.7 (A5) : pas de clé du serveur dans un environnement d'essai (ses requêtes seraient payées pour une copie de test)
+    anthropicKey: essai ? '' : env.ANTHROPIC_API_KEY || '',
     aiModel: env.AI_MODEL || 'claude-sonnet-5-5',
     aiModelFast: env.AI_MODEL_FAST || 'claude-haiku-5-5',
     vapidPublic,

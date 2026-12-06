@@ -14,6 +14,7 @@ import { withActor, idempotency, errorHandler, purgeIdempotency } from './lib/ht
 import { newToken, sha256, now, addSeconds } from './lib/ids.js';
 import { langOf, tr } from './lib/i18n.js';
 import { serveDist, sendClientFile, REVALIDATE } from './lib/precompressed.js';
+import { estEssai, metaEssai, pageEssai } from './lib/essai.js';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -73,6 +74,8 @@ export async function createApp(ctx) {
     strictTransportSecurity: ctx.config.secure ? { maxAge: 31536000 } : false,
   }));
   app.use(cookieParser());
+  // environnement d'essai (2.7, A5) : jamais indexé par un moteur de recherche (copie des données)
+  if (estEssai(ctx)) app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 
   // Connecteur Claude (MCP + OAuth) : monté avant l'API, s'il est présent
   const mcpDir = path.join(ctx.config.root, 'server', 'mcp', 'index.js');
@@ -117,7 +120,15 @@ export async function createApp(ctx) {
   // toujours revalidés (ETag → 304 sans corps : jamais d'ancienne version après une mise à jour), morceaux à empreinte
   // (dist/chunks) gardés un an sans revalidation (lib/precompressed.js)
   app.use('/dist', serveDist(ctx.config.webDist));
-  // page d'accueil : dist/index.html (préchargement des morceaux du socle, écrit par scripts/build.mjs), sinon web/index.html
+  // page d'accueil : dist/index.html (préchargement des morceaux du socle, écrit par scripts/build.mjs), sinon web/index.html.
+  // Environnement d'essai (2.7, A5) : la page porte la balise du bandeau « Environnement d'essai » (lib/essai.js)
+  if (estEssai(ctx)) {
+    app.get(['/', '/index.html'], (req, res, next) => {
+      const f = [path.join(ctx.config.webDist, 'index.html'), path.join(ctx.config.webDir, 'index.html')].find((x) => fs.existsSync(x));
+      if (!f) return next();
+      res.set('Cache-Control', REVALIDATE).type('html').send(pageEssai(fs.readFileSync(f, 'utf8'), metaEssai(ctx)));
+    });
+  }
   app.get(['/', '/index.html'], (req, res, next) => sendClientFile(req, res, next, path.join(ctx.config.webDist, 'index.html'), REVALIDATE));
   // dictionnaires d'interface : /lang/fr.json et /lang/en.json (copie de dist/i18n-<langue>.json). Chemin hors de /dist :
   // les service workers des versions 1.x et 2.0.0 ne l'interceptent pas, et ne peuvent donc pas servir l'ancien dictionnaire

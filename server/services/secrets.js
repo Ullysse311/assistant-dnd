@@ -3,6 +3,7 @@ import { encrypt, decrypt } from '../lib/crypto.js';
 import { now } from '../lib/ids.js';
 import { bad, forbidden } from '../lib/errors.js';
 import { str, oneOf } from '../lib/validate.js';
+import { sortieCoupee } from '../lib/essai.js';
 
 export const KINDS = ['anthropic', 'slack_webhook'];
 
@@ -35,5 +36,9 @@ export function assertCampaignAdmin(actor) { if (!actor.isGm && !actor.user.isAd
 
 /** Clé IA à utiliser : celle du joueur, sinon celle de la campagne, sinon celle du serveur. */
 export function resolveAnthropicKey(ctx, actor) {
-  return getSecret(ctx, 'user', actor.userId, 'anthropic') || getSecret(ctx, 'campaign', actor.campaignId, 'anthropic') || ctx.config.anthropicKey || null;
+  const own = getSecret(ctx, 'user', actor.userId, 'anthropic');
+  // 2.7 (A5) : environnement d'essai : seulement la clé personnelle de qui s'en sert (ni celle de la campagne ni celle du
+  // serveur : leurs requêtes seraient payées par d'autres pour une copie de test)
+  if (own || sortieCoupee(ctx, 'ia')) return own || null;
+  return getSecret(ctx, 'campaign', actor.campaignId, 'anthropic') || ctx.config.anthropicKey || null;
 }

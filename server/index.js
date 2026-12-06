@@ -11,7 +11,7 @@ const ctx = createContext(config);
 const app = await createApp(ctx);
 ensureBootstrap(ctx);
 
-const server = app.listen(config.port, () => ctx.log.info(`Grimoire de la Guilde ${ctx.version} : ${config.baseUrl} (port ${config.port})`));
+const server = app.listen(config.port, () => ctx.log.info(`Grimoire de la Guilde ${ctx.version}${config.essai ? ' (ENVIRONNEMENT D’ESSAI : aucune sortie)' : ''} : ${config.baseUrl} (port ${config.port})`));
 server.keepAliveTimeout = 65_000;
 const ping = setInterval(() => ctx.hub.pingAll(), 25_000);
 const daily = setInterval(() => {
@@ -24,8 +24,9 @@ const daily = setInterval(() => {
 const stopAlerts = startAlerts(ctx);
 // rappels d'expédition (la veille, puis 2 h avant) : toutes les 5 minutes, et peu après le démarrage
 const remind = () => { try { runReminders(ctx); } catch (e) { ctx.log.warn('rappels', e?.message); } };
-const reminders = setInterval(remind, 5 * 60_000);
-const firstRemind = setTimeout(remind, 30_000);
+// 2.7 (A5) : pas de rappels dans un environnement d'essai (copie des données : les vrais joueurs seraient prévenus deux fois)
+const reminders = config.essai ? null : setInterval(remind, 5 * 60_000);
+const firstRemind = config.essai ? null : setTimeout(remind, 30_000);
 
 function stop(sig) {
   ctx.log.info(`Arrêt (${sig})…`);
