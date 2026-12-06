@@ -177,6 +177,12 @@ const EXACT = {
   'Seul le MJ valide un intermède.': 'Only the GM can approve downtime.', 'Décision inconnue.': 'Unknown decision.', 'Le personnage de cet intermède n’appartient plus à ce joueur.': 'The character of this downtime activity no longer belongs to that player.',
   'Réglages des intermèdes invalides.': 'Invalid downtime settings.',
   // 2.4 (J2) : préparer l'expédition
+  // 2.4 (M5) : carte de région vivante
+  'Seuls le MJ et l’auteur de la carte la font vivre.': 'Only the GM and the map’s author can bring it to life.', 'Cette carte n’a pas de grille : dessine-la ou cale une grille sur l’image d’abord.': 'This map has no grid: draw it or fit a grid on the image first.',
+  'Case hors de la carte.': 'Cell outside the map.', 'Rythme inconnu.': 'Unknown pace.', 'Active d’abord la carte de région.': 'Turn on the region map first.', 'Place d’abord le groupe sur la carte.': 'Place the party on the map first.',
+  'Le groupe avance d’une case à la fois.': 'The party moves one cell at a time.', 'Aucun jet de rencontre en attente.': 'No encounter roll pending.', 'Le jet de rencontre de cette case est déjà fait.': 'The encounter roll for this cell has already been made.',
+  'Aucune route en cours.': 'No route in progress.', 'Danger : de 0 à 3.': 'Danger: from 0 to 3.', 'Écris ce qui s’est passé.': 'Write what happened.', 'Trop de cases notées sur cette carte.': 'Too many cells noted on this map.',
+  'Événement introuvable.': 'Event not found.', 'Opération inconnue.': 'Unknown operation.', 'Réglage du jet de rencontre inconnu.': 'Unknown encounter roll setting.',
   'Inscris d’abord ton personnage à cette expédition.': 'Sign your character up for this expedition first.', 'Seuls l’organisateur et le MJ changent la liste.': 'Only the organiser and the GM can change the list.', 'Liste invalide.': 'Invalid list.',
 };
 const PATTERNS = [
@@ -218,6 +224,9 @@ const PATTERNS = [
   [/^Montant invalide : prix de l’objet\.$/, () => 'Invalid amount: item price.'],
   [/^Montant invalide : coût\.$/, () => 'Invalid amount: cost.'],
   [/^Montant invalide : gain\.$/, () => 'Invalid amount: earnings.'],
+  [/^Taille de case invalide : de 1 à (\d+) milles\.$/, (m) => `Invalid cell size: from 1 to ${m[1]} miles.`],
+  [/^Route trop longue : (\d+) cases au plus\.$/, (m) => `Route too long: ${m[1]} cells at most.`],
+  [/^Texte trop long : (\d+) caractères au plus\.$/, (m) => `Text too long: ${m[1]} characters at most.`],
   [/^Liste invalide : (\d+) lignes au plus\.$/, (m) => `Invalid list: ${m[1]} lines at most.`],
 ];
 

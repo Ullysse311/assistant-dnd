@@ -3,7 +3,7 @@
 // reçoit la projection de shared/mapdata.js (cases non révélées remplacées par « ? », graine, notes et salles du MJ
 // retirées, étiquettes et symboles cachés retirés, image d'origine remplacée par l'image masquée).
 // Toute nouvelle route qui renvoie la data d'une entrée « map » doit passer par projectEntryData (qui retire aussi le
-// plateau de jeu, servi à part et projeté par services/board.js).
+// plateau de jeu et la carte de région, servis à part et projetés par services/board.js et services/region.js).
 import { bad } from '../lib/errors.js';
 import { projectMapData, validateMapData, PROTECTED_KEYS, isFogged, publicImageOf } from '../../shared/mapdata.js';
 import { notifyMembers } from './notifications.js';
@@ -16,8 +16,9 @@ import { notifyMembers } from './notifications.js';
 export const fullMapView = (actor, row) => !!row && !!actor && !actor.display && !actor.readOnly
   && (actor.isGm === true || (row.owner_id === actor.userId && (actor.role === 'gm' || actor.role === 'player')));
 
-/** data sans le plateau de jeu (jetons, gabarits : servis par services/board.js, projetés pour chacun). */
-const withoutBoard = (data) => (data && typeof data === 'object' && 'board' in data ? (({ board: _b, ...rest }) => rest)(data) : data);
+/** data sans le plateau de jeu (jetons, gabarits : servis par services/board.js, projetés pour chacun) ni la carte de
+    région (2.4 : routes, dangers, événements des cases : servis par services/region.js, projetés pour chacun). */
+const withoutBoard = (data) => (data && typeof data === 'object' && ('board' in data || 'region' in data) ? (({ board: _b, region: _r, ...rest }) => rest)(data) : data);
 /** data telle qu'un lecteur doit la recevoir (seules les entrées « map » sont concernées). */
 export function projectEntryData(actor, row, data) {
   if (!row || row.type !== 'map') return data;
@@ -32,8 +33,12 @@ export function projectEntryData(actor, row, data) {
  */
 export function guardMapWrite(actor, row, before, after) {
   if (!row || row.type !== 'map' || !after || typeof after !== 'object') return after;
-  // plateau de jeu (2.2) : jamais écrit par ici, quel que soit l'auteur (seulement par services/board.js)
-  const keepBoard = (out) => { if (before && before.board !== undefined) out.board = before.board; else delete out.board; return out; };
+  // plateau de jeu (2.2) et carte de région (2.4) : jamais écrits par ici, quel que soit l'auteur (seulement par
+  // services/board.js et services/region.js)
+  const keepBoard = (out) => {
+    for (const k of ['board', 'region']) { if (before && before[k] !== undefined) out[k] = before[k]; else delete out[k]; }
+    return out;
+  };
   if (!fullMapView(actor, row)) {
     const out = { ...after };
     for (const k of PROTECTED_KEYS) { if (before && before[k] !== undefined) out[k] = before[k]; else delete out[k]; }

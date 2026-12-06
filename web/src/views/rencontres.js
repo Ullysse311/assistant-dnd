@@ -217,6 +217,12 @@ function randomSheet(ctx, monsters, table, party) {
   };
 }
 
+/** Tirage aléatoire ouvert depuis ailleurs (carte de région, 2.4) : milieu et difficulté proposés. */
+export function randomEncounter(ctx, { env, diff } = {}) {
+  if (ENVIRONMENTS.includes(env)) lastRandom.set(ctx.cid, { env, diff: DIFFICULTIES.includes(diff) ? diff : 'moderate' });
+  randomSheet(ctx, ctx.store.get(monstersKey()) || [], budgetTable(ctx.store.get('/data/srd-regles.json')), partyOf(ctx));
+}
+
 const findEnc = (ctx, id) => (ctx.store.get(listKey(ctx))?.items || []).find((x) => x.id === id);
 
 export default {

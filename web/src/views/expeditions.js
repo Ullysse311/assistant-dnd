@@ -12,6 +12,7 @@ import { closeExpedition, openReport, expeditionExtras, equityHtml } from './_ma
 import { equity, priorityIds } from './_marches-logic.js';
 import { gmIds } from './_mj.js';
 import { packingHtml, packingActions } from './_preparer.js';
+import { fmtSpan } from './_temps-logic.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
 const placesKey = (ctx) => ctx.path('/entries?type=place&limit=300&sort=title');
@@ -84,6 +85,7 @@ function card(ctx, e, chars, places, prio = new Set()) {
     ${e.body ? `<div class="prose small">${mdEntry(ctx, e)}</div>` : ''}
     ${signups.length ? `<ul class="chips mj-signups" aria-label="${th('mj.exp.party')}">${signups.map((s) => `<li class="pill${s.userId === ctx.me?.id ? ' brand' : ''}">${esc(chars.find((c) => c.id === s.characterId)?.name || '?')} <span class="small">· ${esc(memberName(ctx, s.userId))}</span>${open && prio.has(s.characterId) ? ` <span class="mh-prio" title="${th('marches.eq.priorityHint')}">${th('marches.eq.priority')}</span>` : ''}</li>`).join('')}</ul>` : `<p class="small muted">${th('mj.exp.noSignups')}</p>`}
     ${extra.info}
+    ${d.route?.mapId ? `<p class="small mj-exp-route" data-key="xr-${esc(e.id)}">${icon('mjRoute')} ${th(d.route.end ? 'rg.expRouteDone' : 'rg.expRoute', { n: d.route.n, time: fmtSpan(d.route.min, ctx.lang === 'en' ? 'en' : 'fr') })} · <a href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: d.route.mapId }))}">${th('rg.seeMap')}</a></p>` : ''}
     ${st === 'scheduled' && e.visibility === 'group' ? packingHtml(ctx, e) : ''}
     ${e.visibility === 'group' ? byline(ctx, e) : `<span class="small muted mj-by">${ctx.icon('lock')} ${ctx.th(e.visibility === 'gm' ? 'liens.exp.toGm' : 'liens.exp.draft')}</span>`}
     <div class="row end">
