@@ -236,6 +236,10 @@ def _vision(b, st):
     pj.locator('.ct-pz').scroll_into_view_if_needed(); settle(pj, 200)
     shot(pj, 'vision_joueur_porte_fr_390')
     no_overflow(pj, 'vision joueur 390, porte ouverte')
+    # thème sombre : le voile reste lisible (carte explorée devinable, zone vue en clair)
+    pj.emulate_media(color_scheme='dark'); settle(pj, 400)
+    shot(pj, 'vision_joueur_porte_sombre_fr_390')
+    pj.emulate_media(color_scheme='light'); settle(pj, 300)
 
     # ---- une heure passe : la torche est finie (grisée côté MJ) ; Tobin voit encore dans le noir
     cs = api(pn, 'GET', B)['body']['settings']['clock']
