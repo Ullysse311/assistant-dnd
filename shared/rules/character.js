@@ -1519,6 +1519,41 @@ H.itemRemove = (s, a, ctx) => {
   dropItemRefs(s, it.id);
   return { q: t(`Retiré : ${itemLabel(it)}`, `Removed: ${itemLabel(it, 'en')}`), d: `×${it.qty}`, msgs: [] };
 };
+// 2.4 (lot 3, J4) : « Donner à… ». L'objet quitte le sac avec ses effets déclarés (bonus liés à l'objet, sauf ceux du MJ) ;
+// le serveur garde ce qui part (data) et le remet par itemReceive chez celui qui accepte, ou chez le donneur s'il est refusé.
+// Ni « équipé » ni l'harmonisation ne suivent : celui qui reçoit équipe ou s'harmonise lui-même.
+const GIFT_KEYS = ['name', 'nameEn', 'cat', 'note', 'tracked', 'value', 'desc', 'weight', 'rarity', 'attunement', 'charges', 'weapon', 'armor', 'entryId'];
+const BONUS_GIFT_KEYS = ['target', 'value', 'label', 'note', 'requires', 'perLevel'];
+H.itemGive = (s, a, ctx) => {
+  const { t, lang } = ctx;
+  const it = a.id ? s.inventory.find((x) => x.id === a.id) || fail(t('Objet introuvable.', 'Item not found.'), 'item-not-found') : findItem(s.inventory, a.query ?? a.name, true, lang);
+  const n = a.n === undefined && a.qty === undefined ? 1 : num(ctx, a.n ?? a.qty, 'quantité', 'quantity');
+  if (n <= 0 || !Number.isInteger(n)) fail(t('Quantité invalide.', 'Invalid quantity.'), 'invalid-number');
+  const lab = itemLabel(it, lang);
+  if (it.qty < n) fail(t(`Il ne reste que ${it.qty} × ${lab}.`, `Only ${it.qty} × ${lab} left.`), 'item-qty');
+  const item = { qty: n };
+  for (const k of GIFT_KEYS) if (it[k] !== undefined && it[k] !== null && it[k] !== '' && it[k] !== false) item[k] = clone(it[k]);
+  const bonuses = s.bonuses.filter((b) => b.itemId === it.id && b.source !== 'gm').map((b) => Object.fromEntries(BONUS_GIFT_KEYS.filter((k) => b[k] !== undefined).map((k) => [k, clone(b[k])])));
+  it.qty -= n;
+  if (it.qty === 0 && !it.tracked) { s.inventory = s.inventory.filter((x) => x !== it); dropItemRefs(s, it.id); }
+  combatLog(s, `${itemName(it, lang)} −${n}`);
+  const to = str(a.to).slice(0, 80);
+  return { q: to ? t(`Donné à ${to} : ${lab} ×${n}`, `Given to ${to}: ${lab} ×${n}`) : t(`Donné : ${lab} ×${n}`, `Given away: ${lab} ×${n}`), d: a.reason ? str(a.reason).slice(0, 200) : '', msgs: [], data: { item, bonuses } };
+};
+H.itemReceive = (s, a, ctx) => {
+  const { t, lang } = ctx;
+  const src = a.item && typeof a.item === 'object' ? a.item : fail(t('Objet manquant.', 'The item is missing.'), 'item-name');
+  const args = {};
+  for (const k of GIFT_KEYS) if (src[k] !== undefined && src[k] !== null && src[k] !== '') args[k] = src[k];
+  args.qty = a.qty ?? src.qty ?? 1;
+  const bon = (Array.isArray(a.bonuses) ? a.bonuses : []).filter((b) => b && typeof b === 'object').map((b) => Object.fromEntries(BONUS_GIFT_KEYS.filter((k) => b[k] !== undefined).map((k) => [k, b[k]])));
+  if (bon.length) args.bonuses = bon;
+  const r = H.itemAdd(s, args, ctx);
+  const it = s.inventory.find((x) => x.id === r.data?.id);
+  const lab = it ? itemLabel(it, lang) : str(args.name);
+  const from = str(a.from).slice(0, 80);
+  return { q: from ? t(`Reçu de ${from} : ${lab} ×${args.qty}`, `Received from ${from}: ${lab} ×${args.qty}`) : t(`Reçu : ${lab} ×${args.qty}`, `Received: ${lab} ×${args.qty}`), d: a.reason ? str(a.reason).slice(0, 200) : '', msgs: r.msgs, data: r.data };
+};
 H.attune = (s, a, ctx) => {
   const { t, lang } = ctx;
   const it = findItem(s.inventory, a.id ?? a.query ?? a.name, true, lang);
@@ -1899,6 +1934,9 @@ export const ACTIONS = Object.freeze([
   ['itemSet', 'Fixer une quantité', 'Set an item quantity', 'id|query, qty'],
   ['itemUpdate', 'Modifier un objet', 'Edit an item', 'id, fields'],
   ['itemRemove', 'Retirer un objet', 'Remove an item', 'id|query'],
+  // 2.4 (J4) : donner un objet à un autre personnage (services/gifts.js)
+  ['itemGive', 'Donner un objet (il quitte le sac avec ses effets)', 'Give an item away (it leaves the bag with its effects)', 'id|query, n?, to?, reason?'],
+  ['itemReceive', 'Recevoir un objet donné', 'Receive a given item', 'item, bonuses?, qty?, from?, reason?'],
   ['attune', 'Harmonisation', 'Attunement', 'id|query, on?'],
   ['drinkPotion', 'Boire une potion de guérison', 'Drink a Potion of Healing', 'query?, amount?, expr?'],
   ['shoot', 'Tirer des munitions', 'Shoot ammunition', 'n?, ammo?'],

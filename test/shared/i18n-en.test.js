@@ -127,6 +127,9 @@ const SCENARIOS = [
   // 2.3 (J6) : jets enregistrés
   ['rollSave', () => base(), { id: 'r1', name: 'Sneak Attack', expr: '((@rogue+1)/2)d6', kind: 'damage' }],
   ['rollRemove', () => after(base(), ['rollSave', { id: 'r2', name: 'Wild Magic', expr: '1d100' }]), { id: 'r2' }],
+  // 2.4 (J4) : donner un objet à un autre personnage
+  ['itemGive', () => after(base(), ['itemAdd', { id: 'gp1', name: 'Grappin', nameEn: 'Grappling Hook', qty: 2, cat: 'gear', weight: 4 }]), { id: 'gp1', n: 1, to: 'Lyra' }],
+  ['itemReceive', () => base(), { item: { name: 'Corde', nameEn: 'Rope', qty: 1, cat: 'gear' }, from: 'Tobin' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {

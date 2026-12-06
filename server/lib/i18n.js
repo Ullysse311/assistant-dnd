@@ -36,6 +36,13 @@ const FIELDS = {
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 2.4 (J4) : « Donner à… »
+  'Seuls les joueurs donnent à leurs personnages.': 'Only players give things to their characters.', 'Choisis le personnage actif d’un joueur.': 'Pick a player’s active character.',
+  'Somme invalide.': 'Invalid amount.', 'Dette introuvable.': 'Debt not found.', 'Cette dette n’est pas la tienne envers ce joueur.': 'This is not your debt to that player.',
+  'Cette dette est déjà réglée.': 'This debt is already settled.', 'Seule une somme règle une dette.': 'Only money can settle a debt.', 'Objet introuvable.': 'Item not found.',
+  'Don introuvable.': 'Gift not found.', 'Ce don a déjà reçu une réponse.': 'This gift has already been answered.', 'Seul celui qui reçoit le don peut répondre.': 'Only the recipient can answer this gift.',
+  'Seul le donneur peut annuler son don.': 'Only the giver can cancel their gift.', 'Seul celui qui a reçu le don peut le rendre.': 'Only the recipient can give this gift back.',
+  'Ce don n’a pas été accepté.': 'This gift was not accepted.', 'Entre tes personnages, donne-le simplement dans l’autre sens.': 'Between your own characters, just give it the other way.',
   'Requête invalide.': 'Invalid request.', 'Butin introuvable.': 'Loot not found.', 'Objet du butin introuvable.': 'Loot item not found.',
   'Un invité ne peut rien prendre.': 'A guest can’t take anything.', 'Choisis un de tes personnages.': 'Pick one of your characters.',
   'Prise introuvable.': 'Take not found.', 'Quantité invalide.': 'Invalid quantity.', 'Seul celui qui l’a pris (ou le MJ) peut le rendre.': 'Only whoever took it (or the GM) can give it back.', 'Connexion requise.': 'Please sign in.', 'Action non autorisée.': 'Not allowed.', 'Introuvable.': 'Not found.',
@@ -194,6 +201,8 @@ const PATTERNS = [
   [/^Vue trop volumineuse \((\d+) Ko au plus\)\.$/, (m) => `View too large (at most ${m[1]} KB).`],
   [/^Vue : (\d+) panneaux au plus\.$/, (m) => `View: at most ${m[1]} panels.`],
   [/^Vues proposées : (\d+) au plus, retire-en une d’abord\.$/, (m) => `Suggested views: at most ${m[1]}; remove one first.`],
+  // dons (2.4, J4)
+  [/^Déjà (\d+) dons en attente : attends leurs réponses\.$/, (m) => `Already ${m[1]} gifts waiting: wait for their answers.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */
