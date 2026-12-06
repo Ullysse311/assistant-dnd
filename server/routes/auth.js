@@ -6,6 +6,7 @@ import * as campaigns from '../services/campaigns.js';
 import * as admin from '../services/admin.js';
 import { str } from '../lib/validate.js';
 import { langOf, tr } from '../lib/i18n.js';
+import { startStep, withMfa } from '../services/mfa.js';
 
 export default function (router, ctx) {
   const { user } = ctx.mw;
@@ -14,10 +15,13 @@ export default function (router, ctx) {
 
   router.post('/auth/login', loginLimit, (req, res) => {
     const u = users.checkLogin(ctx, req.body?.username, req.body?.password, loginContext(ctx, req));
+    // 2.7 (A4) : double authentification active → « code demandé » (étape courte, sans session), puis /auth/login/2fa
+    const step = startStep(ctx, u, { via: 'app' });
+    if (step) return res.json({ mfa: step });
     const token = createSession(ctx, u.id, req.get('user-agent'));
     setSessionCookie(ctx, res, token);
     rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (M-1)
-    res.json({ user: u });
+    res.json({ user: withMfa(ctx, u) });
   });
   router.post('/auth/logout', (req, res) => {
     const u = userFromRequest(ctx, req);
@@ -43,13 +47,16 @@ export default function (router, ctx) {
     const u = admin.useReset(ctx, req.params.token, req.body?.password);
     // ce navigateur passe sur le compte réinitialisé (l'ancienne session de l'appareil est fermée)
     destroySession(ctx, req.cookies?.[COOKIE]);
+    // 2.7 (A4) : le nouveau mot de passe est enregistré, mais un compte protégé demande encore son code pour se connecter
+    const step = startStep(ctx, u, { via: 'reset' });
+    if (step) { clearSessionCookie(ctx, res); return res.json({ mfa: step }); }
     setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
     rememberDevice(ctx, req, res, u.id);
-    res.json({ user: u });
+    res.json({ user: withMfa(ctx, u) });
   });
 
-  router.get('/me', user, (req, res) => res.json({ user: req.user, campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
-  router.patch('/me', user, (req, res) => res.json({ user: users.updateProfile(ctx, req.user.id, req.body || {}) }));
+  router.get('/me', user, (req, res) => res.json({ user: withMfa(ctx, req.user), campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
+  router.patch('/me', user, (req, res) => res.json({ user: withMfa(ctx, users.updateProfile(ctx, req.user.id, req.body || {})) }));
   router.post('/me/password', loginLimit, user, (req, res) => {
     users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);
     // déconnecte les autres appareils

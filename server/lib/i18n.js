@@ -39,6 +39,29 @@ const FIELDS = {
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 2.7 (lot 6, A4) : double authentification et clés d'accès
+  'Clés d’accès indisponibles sur ce serveur : il faut une adresse en HTTPS avec un nom de domaine.': 'Passkeys are unavailable on this server: it needs an HTTPS address with a domain name.',
+  'La double authentification est obligatoire pour ton compte : active-la pour continuer.': 'Two-step verification is required for your account: turn it on to continue.',
+  'Trop d’essais. Réessaie dans quelques minutes.': 'Too many attempts. Try again in a few minutes.',
+  'L’appli d’authentification est déjà activée.': 'The authenticator app is already turned on.',
+  'Aucune activation en cours (ou commencée il y a trop longtemps) : recommence avec « Activer ».': 'No setup in progress (or it was started too long ago): start again with “Turn on”.',
+  'Code incorrect : vérifie que l’heure du téléphone est juste, puis recommence.': 'Wrong code: check that the time on your phone is right, then try again.',
+  'L’appli d’authentification n’est pas activée.': 'The authenticator app is not turned on.',
+  'La double authentification est obligatoire pour ton compte : ajoute d’abord une clé d’accès, ou garde l’appli.': 'Two-step verification is required for your account: add a passkey first, or keep the app.',
+  'Code incorrect.': 'Wrong code.',
+  'Active d’abord la double authentification.': 'Turn on two-step verification first.',
+  'Clés d’accès : 20 au plus par compte. Retire-en une d’abord.': 'Passkeys: at most 20 per account. Remove one first.',
+  'Clé d’accès refusée : recommence.': 'Passkey rejected: try again.',
+  'Cette clé d’accès est déjà enregistrée.': 'This passkey is already registered.',
+  'Clé d’accès introuvable.': 'Passkey not found.',
+  'La double authentification est obligatoire pour ton compte : active d’abord l’appli d’authentification ou ajoute une autre clé.': 'Two-step verification is required for your account: turn on the authenticator app or add another passkey first.',
+  'Aucune clé d’accès sur ce compte : saisis un code.': 'No passkey on this account: enter a code.',
+  'Clé d’accès refusée : réessaie, ou connecte-toi avec ton mot de passe.': 'Passkey rejected: try again, or sign in with your password.',
+  'Étape de connexion expirée : reconnecte-toi avec ton mot de passe.': 'Sign-in step expired: sign in again with your password.',
+  'Clé d’accès refusée. Trop d’essais : reconnecte-toi avec ton mot de passe.': 'Passkey rejected. Too many attempts: sign in again with your password.',
+  'Clé d’accès refusée : réessaie, ou saisis un code.': 'Passkey rejected: try again, or enter a code.',
+  'Code incorrect. Trop d’essais : reconnecte-toi avec ton mot de passe.': 'Wrong code. Too many attempts: sign in again with your password.',
+  'Pour ton propre compte, passe par Réglages → Connexion et sécurité (ou par la ligne de commande du serveur).': 'For your own account, use Settings → Sign-in security (or the server command line).',
   // 2.6 (A13 + A8) : MJ autonomes, quotas et cycle de vie des campagnes
   'Campagne archivée : lecture seule. Le MJ ou l’administrateur peut la désarchiver.': 'Archived campaign: read-only. The GM or the administrator can unarchive it.',
   'L’IA payée par la campagne ou le serveur n’est pas ouverte à cette campagne : ajoute ta propre clé Anthropic dans tes réglages.': 'AI paid for by the campaign or the server is not open to this campaign: add your own Anthropic key in your settings.',

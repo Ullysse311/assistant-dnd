@@ -28,7 +28,13 @@ const T = {
     revoke: 'Tu peux retirer cet accès à tout moment depuis le Grimoire (Réglages, Connecteur Claude) ou depuis Claude.',
     allow: 'Autoriser', deny: 'Refuser', notYou: 'Ce n’est pas toi&nbsp;? Changer de compte',
     roles: { gm: 'MJ', player: 'joueur', guest: 'invité' },
-    loginErrors: { bad_login: 'Identifiant ou mot de passe incorrect.', session_expired: 'Ta session a expiré : reconnecte-toi.', account_disabled: 'Ce compte est bloqué : contacte l’administrateur du Grimoire.' },
+    loginErrors: { bad_login: 'Identifiant ou mot de passe incorrect.', session_expired: 'Ta session a expiré : reconnecte-toi.', account_disabled: 'Ce compte est bloqué : contacte l’administrateur du Grimoire.', bad_code: 'Code incorrect.', mfa_expired: 'Étape de connexion expirée ou trop d’essais : redonne ton mot de passe.' },
+    // 2.7 (A4) : double authentification
+    codeTitle: 'Code de connexion', codeH1: 'Saisis ton code de connexion',
+    codeIntro: 'Ton compte est protégé par la double authentification. Ouvre ton appli d’authentification et saisis le code à six chiffres affiché pour le Grimoire.',
+    codeLabel: 'Code à six chiffres, ou code de secours', codeHint: 'Un code de secours s’écrit comme ceci : abcde-12345. Chacun ne sert qu’une fois.',
+    codeSubmit: 'Valider', restart: 'Recommencer avec le mot de passe',
+    passkeyLink: 'Se connecter avec une clé d’accès', passkeyNote: 'S’ouvre dans le Grimoire (empreinte, visage ou code de l’appareil), puis revient ici.',
     errTitle: 'Demande d’autorisation invalide',
     errHint: 'Retourne dans Claude et relance la connexion du connecteur. Si le problème persiste, préviens l’administrateur du Grimoire.',
     errors: {
@@ -43,6 +49,7 @@ const T = {
     special: {
       csrf: { title: 'Session de connexion expirée', message: 'Le jeton de sécurité du formulaire est absent, expiré ou invalide.', hint: 'Relance la connexion depuis Claude. Si cela se reproduit, vérifie que ton navigateur accepte les cookies de ce site.' },
       rate: { title: 'Trop de tentatives', message: 'Trop de tentatives de connexion.', hint: 'Patiente une minute puis relance la connexion depuis Claude.' },
+      mfa_required: { title: 'Double authentification à activer', message: 'La double authentification est obligatoire pour ton compte, et elle n’est pas encore activée.', hint: 'Active-la dans le Grimoire (l’appli te guide), puis relance la connexion depuis Claude.', link: 'Ouvrir le Grimoire' },
     },
   },
   en: {
@@ -63,7 +70,13 @@ const T = {
     revoke: 'You can withdraw this access at any time from the Grimoire (Settings, Claude connector) or from Claude.',
     allow: 'Allow', deny: 'Deny', notYou: 'Not you? Switch account',
     roles: { gm: 'GM', player: 'player', guest: 'guest' },
-    loginErrors: { bad_login: 'Wrong username or password.', session_expired: 'Your session has expired: please sign in again.', account_disabled: 'This account is blocked: contact the Grimoire’s administrator.' },
+    loginErrors: { bad_login: 'Wrong username or password.', session_expired: 'Your session has expired: please sign in again.', account_disabled: 'This account is blocked: contact the Grimoire’s administrator.', bad_code: 'Wrong code.', mfa_expired: 'Sign-in step expired or too many attempts: enter your password again.' },
+    // 2.7 (A4): two-step verification
+    codeTitle: 'Sign-in code', codeH1: 'Enter your sign-in code',
+    codeIntro: 'Your account is protected by two-step verification. Open your authenticator app and enter the six-digit code shown for the Grimoire.',
+    codeLabel: 'Six-digit code, or backup code', codeHint: 'A backup code looks like this: abcde-12345. Each one works only once.',
+    codeSubmit: 'Confirm', restart: 'Start again with the password',
+    passkeyLink: 'Sign in with a passkey', passkeyNote: 'Opens in the Grimoire (fingerprint, face or device code), then comes back here.',
     errTitle: 'Invalid authorization request',
     errHint: 'Go back to Claude and start the connector sign-in again. If the problem persists, tell the Grimoire administrator.',
     errors: {
@@ -78,6 +91,7 @@ const T = {
     special: {
       csrf: { title: 'Sign-in session expired', message: 'The security token of the form is missing, expired or invalid.', hint: 'Start the sign-in again from Claude. If it happens again, check that your browser accepts cookies from this site.' },
       rate: { title: 'Too many attempts', message: 'Too many sign-in attempts.', hint: 'Wait a minute, then start the sign-in again from Claude.' },
+      mfa_required: { title: 'Two-step verification required', message: 'Two-step verification is required for your account, and it is not turned on yet.', hint: 'Turn it on in the Grimoire (the app guides you), then start the sign-in again from Claude.', link: 'Open the Grimoire' },
     },
   },
 };
@@ -112,6 +126,9 @@ li{margin:.25rem 0}
 .error{border-color:var(--bad)}
 .error strong{color:var(--bad)}
 label{display:block;font-weight:600;margin:.9rem 0 .3rem}
+.alt{margin-top:1rem}
+.alt a{color:var(--brand);text-underline-offset:2px;display:inline-block;min-height:44px;padding:.6rem 0}
+input.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;letter-spacing:.12em}
 input[type=text],input[type=password]{width:100%;font:inherit;padding:.6rem .75rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.25rem}
 button{font:inherit;font-weight:700;padding:.65rem 1.2rem;border-radius:10px;border:1px solid var(--brand);cursor:pointer;min-height:44px}
@@ -169,7 +186,10 @@ function clientBlock(t, client, redirect) {
 }
 
 /** Formulaire de connexion (aucune session). `error` : clé de T[lang].loginErrors. */
-export function loginPage({ lang = 'fr', params, csrf, client, redirect, error, username }) {
+/** Lien vers la connexion par clé d'accès dans l'appli (le navigateur gère la clé ; retour à /authorize ensuite). */
+const passkeyAlt = (t, href) => (href ? `<p class="alt"><a href="${esc(href)}">${t.passkeyLink}</a><br><span class="muted">${t.passkeyNote}</span></p>` : '');
+
+export function loginPage({ lang = 'fr', params, csrf, client, redirect, error, username, passkeyHref }) {
   const t = tr(lang);
   const err = error ? `<div class="card error" role="alert"><strong>${esc(t.loginErrors[error] || error)}</strong></div>` : '';
   return layout(lang, t.loginTitle, `
@@ -186,7 +206,34 @@ ${hidden(params, csrf)}
 <input type="password" id="password" name="password" autocomplete="current-password" required maxlength="200">
 <div class="actions"><button type="submit" class="primary">${t.signIn}</button></div>
 </form>
+${passkeyAlt(t, passkeyHref)}
 <footer>${t.pwNote}</footer>`, params);
+}
+
+/**
+ * 2.7 (A4) : 2e temps de la connexion (double authentification active) : code de l'appli ou code de secours. token :
+ * jeton de l'étape (courte, en mémoire côté serveur) ; passkeyHref : connexion par clé d'accès dans l'appli.
+ */
+export function codePage({ lang = 'fr', params, csrf, client, redirect, token, error, passkeyHref }) {
+  const t = tr(lang);
+  const err = error ? `<div class="card error" role="alert"><strong>${esc(t.loginErrors[error] || error)}</strong></div>` : '';
+  const q = new URLSearchParams(PARAM_KEYS.filter((k) => params?.[k] != null && params[k] !== '').map((k) => [k, String(params[k])]));
+  return layout(lang, t.codeTitle, `
+<h1>${t.codeH1}</h1>
+<p>${t.codeIntro}</p>
+${clientBlock(t, client, redirect)}
+${err}
+<form method="post" action="/authorize" autocomplete="off">
+${hidden(params, csrf)}
+<input type="hidden" name="action" value="mfa">
+<input type="hidden" name="mfa_token" value="${esc(token)}">
+<label for="code">${t.codeLabel}</label>
+<input type="text" class="code" id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="16" autofocus aria-describedby="code-hint">
+<p class="muted" id="code-hint">${t.codeHint}</p>
+<div class="actions"><button type="submit" class="primary">${t.codeSubmit}</button></div>
+</form>
+${passkeyAlt(t, passkeyHref)}
+<p class="alt"><a href="/authorize?${esc(q.toString())}">${t.restart}</a></p>`, params);
 }
 
 /** Écran de consentement. */
@@ -225,11 +272,11 @@ ${hidden(params, csrf)}
  * Erreur affichée sans redirection. `kind` : clé de T[lang].errors (demande invalide) ou de T[lang].special (csrf, rate).
  * `params` (facultatif) : paramètres de la demande, pour le lien de bascule de langue.
  */
-export function errorPage({ lang = 'fr', kind, params }) {
+export function errorPage({ lang = 'fr', kind, params, href }) {
   const t = tr(lang);
   const s = t.special[kind] || { title: t.errTitle, message: t.errors[kind] || t.errors.bad_form, hint: t.errHint };
   return layout(lang, s.title, `
 <h1>${esc(s.title)}</h1>
 <div class="card error" role="alert"><strong>${esc(s.message)}</strong></div>
-<p class="muted">${esc(s.hint)}</p>`, params);
+<p class="muted">${esc(s.hint)}</p>${href && s.link ? `\n<p class="alt"><a href="${esc(href)}">${esc(s.link)}</a></p>` : ''}`, params);
 }

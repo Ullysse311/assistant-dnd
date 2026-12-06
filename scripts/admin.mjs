@@ -20,6 +20,7 @@ import { healthReport, healthText, lastBackup, dirSize, human } from '../server/
 import { createResetLink, revokeEverywhere, revokeIssued } from '../server/services/admin.js';
 import { revokeByCreator } from '../server/services/display.js';
 import { logAdmin, listAdmin } from '../server/lib/audit.js';
+import { adminReset as resetMfa, policy as mfaPolicy, setPolicy as setMfaPolicy } from '../server/services/mfa.js';
 
 const USAGE = `Administration du Grimoire de la Guilde
 
@@ -46,6 +47,11 @@ Commandes :
   reset-link <identifiant> [--hours 72]
         Crée un lien de réinitialisation du mot de passe (usage unique, affiché une seule fois), comme
         Réglages → Administration. Il remplace le lien précédent encore valable.
+  2fa-reset <identifiant>
+        Retire la double authentification d'un compte (appli, codes de secours, clés d'accès) : secours d'un
+        membre ou d'un administrateur qui a perdu son téléphone et ses codes. Journalisé, le compte est prévenu.
+  2fa-obligation [--admins oui|non] [--gms oui|non]
+        Affiche ou change l'obligation de la double authentification pour les administrateurs et pour les MJ.
   audit [--limit 30]
         Journal d'administration : dernières actions sur les comptes, adhésions, invitations et campagnes.
   stats
@@ -331,6 +337,29 @@ function cmdResetLink(ctx, args, o) {
   };
 }
 
+/** 2.7 (A4) : double authentification retirée (même service que Réglages → Administration, acteur « ligne de commande »). */
+function cmdMfaReset(ctx, args) {
+  const u = findUser(ctx, args[0]);
+  const r = resetMfa(ctx, null, u.id);
+  const what = r.totp || r.passkeys || r.backupCodes ? `appli : ${r.totp ? 'retirée' : 'aucune'}, clés d'accès retirées : ${r.passkeys}, codes de secours retirés : ${r.backupCodes}` : 'aucune double authentification n’était active';
+  return { json: { ok: true, username: u.username, ...r }, text: `Double authentification de « ${u.username} » réinitialisée (${what}). Le compte se connecte avec son mot de passe ; s'il est tenu d'avoir la double authentification, l'appli lui demandera de la réactiver.` };
+}
+const YES = ['oui', 'on', '1', 'true', 'yes'], NO = ['non', 'off', '0', 'false', 'no'];
+function onOff(v, name) {
+  if (v === undefined) return undefined;
+  const x = String(v).trim().toLowerCase();
+  if (YES.includes(x)) return true;
+  if (NO.includes(x)) return false;
+  throw new CliError(`--${name} : oui ou non.`, 2);
+}
+/** 2.7 (A4) : obligation de la double authentification (administrateurs, MJ), lue ou changée. */
+function cmdMfaPolicy(ctx, _args, o) {
+  const admins = onOff(o.admins, 'admins'), gms = onOff(o.gms, 'gms');
+  const p = admins === undefined && gms === undefined ? mfaPolicy(ctx) : setMfaPolicy(ctx, null, { admins, gms });
+  const yn = (b) => (b ? 'obligatoire' : 'facultative');
+  return { json: { ok: true, policy: p }, text: `Double authentification : ${yn(p.admins)} pour les administrateurs, ${yn(p.gms)} pour les MJ (toujours facultative pour les joueurs).` };
+}
+
 /** Journal d'administration (les actions de la ligne de commande y figurent aussi). */
 function cmdAudit(ctx, _args, o) {
   const limit = o.limit === undefined ? 30 : Number(o.limit);
@@ -360,6 +389,8 @@ const COMMANDS = {
   enable: cmdEnable,
   'revoke-sessions': cmdRevokeSessions,
   'reset-link': cmdResetLink,
+  '2fa-reset': cmdMfaReset,
+  '2fa-obligation': cmdMfaPolicy,
   audit: cmdAudit,
   stats: cmdStats,
   doctor: cmdDoctor,
@@ -387,6 +418,8 @@ export async function main(argv = process.argv.slice(2)) {
         force: { type: 'boolean' },
         hours: { type: 'string' },
         limit: { type: 'string' },
+        admins: { type: 'string' },
+        gms: { type: 'string' },
         json: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },

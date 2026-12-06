@@ -71,6 +71,8 @@ const TEXT = {
     // 2.6 (M13) : MJ d'une sortie, passation après la sortie (aux autres MJ)
     exp_gm: EXP_GM.fr,
     handover: (p) => ({ title: `Passation de ${p.by || 'un MJ'}`, body: p.title || '' }),
+    // 2.7 (A4) : un administrateur a réinitialisé la double authentification du compte (hors campagne)
+    mfa_reset: (p) => ({ title: 'Double authentification réinitialisée', body: `${p.by ? `${p.by} a retiré` : 'L’administrateur a retiré'} ton appli d’authentification, tes codes de secours et tes clés d’accès. Réactive-les dans Réglages → Connexion et sécurité.` }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -97,6 +99,7 @@ const TEXT = {
     campaign_transferred: (p) => ({ title: `You now run “${p.campaign || ''}”`, body: p.by ? `${p.by} handed the campaign over to you: you are its GM.` : 'The campaign was handed over to you: you are its GM.' }),
     exp_gm: EXP_GM.en,
     handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
+    mfa_reset: (p) => ({ title: 'Two-step verification reset', body: `${p.by || 'The administrator'} removed your authenticator app, backup codes and passkeys. Set them up again in Settings → Sign-in security.` }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
@@ -175,7 +178,7 @@ async function sendPush(ctx, userId, kind, payload, campaignId) {
   if (prefs.push === false || (prefs.pushKinds && prefs.pushKinds[kind] === false)) return;
   const subs = ctx.db.prepare('SELECT endpoint, keys FROM push_subscriptions WHERE user_id = ?').all(userId);
   const msg = render(kind, payload, urow?.lang);
-  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : '/#/';
+  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : kind === 'mfa_reset' ? '/#/settings/connexion' : '/#/';
   const body = JSON.stringify({ ...msg, kind, campaignId, payload, url });
   for (const s of subs) {
     try { await wp.sendNotification({ endpoint: s.endpoint, keys: JSON.parse(s.keys) }, body, { TTL: 3600 }); } catch (e) {
