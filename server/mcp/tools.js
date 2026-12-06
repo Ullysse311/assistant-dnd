@@ -28,6 +28,7 @@ import { computed } from '../services/sheetsummary.js';
 import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distText, speedParts } from './v2.js';
 import { TITLES_V2 } from './v2-text.js';
 import { registerV3 } from './v3.js';
+import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.4 (J3) : créatures du personnage
 import { TITLES_V3 } from './v3-text.js';
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
@@ -255,7 +256,7 @@ export function buildServer(ctx, user) {
 
   // --- enregistrement avec gestion d'erreur homogène (erreurs des services traduites pour l'anglais) ---
   function tool(name, { description, input = {}, hints }, fn) {
-    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name])[lang];
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       try { return await fn(args || {}); } catch (e) {
         if (e instanceof AppError) {
@@ -790,6 +791,7 @@ export function buildServer(ctx, user) {
 
   // ============================================================ 2.3 (lot « Soirée de jeu », T1) : marchand, tables, monstres maison, rencontres, plateau, demandes de jet
   registerV3({ ctx, server, lang, t, T, F, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, myCampaigns });
+  registerCreatures({ ctx, lang, T, tool, ok, actorIn, actorForCharacter, campaignArg, RO });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {
