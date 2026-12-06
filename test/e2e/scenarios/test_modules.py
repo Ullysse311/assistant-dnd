@@ -26,7 +26,8 @@ def api(p, method, path, body=None):
 
 
 def no_french(p, sel, allow=('Français',)):
-    txt = p.inner_text(sel)
+    """Texte visible, et aussi indications, infobulles et noms accessibles des champs."""
+    txt = p.evaluate("(s) => { const r = document.querySelector(s); return r.innerText + ' ' + Array.from(r.querySelectorAll('[aria-label],[title],[placeholder]')).map((e) => [e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('placeholder')].filter(Boolean).join(' ')).join(' '); }", sel)
     for a in allow:
         txt = txt.replace(a, '')
     left = sorted(set(txt[max(0, m.start() - 20):m.end() + 20] for m in FRENCH.finditer(txt)))

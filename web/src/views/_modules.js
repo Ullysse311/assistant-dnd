@@ -53,8 +53,11 @@ function vocabForm(ctx) {
   const rows = VOCAB_KEYS.map((k) => {
     const cells = VOCAB_LANGS.map((L) => {
       const id = `mod-v-${k}-${L}`;
-      const def = k === 'guild' ? cleanWord(st.guildName) || VOCAB_DEFAULTS[L].guild : VOCAB_DEFAULTS[L][k];
-      return `<div class="field"><label for="${id}">${esc(langName[L])}</label><input id="${id}" name="${L}-${k}" value="${esc(voc[L]?.[k] || '')}" maxlength="${VOCAB_MAX}" placeholder="${esc(def)}" lang="${L}" autocomplete="off"></div>`;
+      // indication : le mot de l'appli dans la langue de l'interface seulement (pas de français chez qui joue en
+      // anglais) ; la guilde se replie sur son nom, commun aux deux langues
+      const own = cleanWord(k === 'guild' ? st.guildName : '');
+      const def = own || (L === (ctx.lang === 'en' ? 'en' : 'fr') ? VOCAB_DEFAULTS[L][k] : '');
+      return `<div class="field"><label for="${id}">${esc(langName[L])}</label><input id="${id}" name="${L}-${k}" value="${esc(voc[L]?.[k] || '')}" maxlength="${VOCAB_MAX}" ${def ? ` placeholder="${esc(def)}"` : ''} lang="${L}" autocomplete="off"></div>`;
     }).join('');
     return `<fieldset class="field mod-voc-row" data-key="voc-${k}"><legend>${th('mod.voc.' + k)}</legend><div class="mod-voc-pair">${cells}</div><p class="hint">${th('mod.voc.' + k + '.h')}</p></fieldset>`;
   }).join('');
