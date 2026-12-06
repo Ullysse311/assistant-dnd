@@ -148,6 +148,8 @@ test('journal des versions : sections, notes de la version en service, points fo
   assert.equal(releaseNotes('# Vide', '1.0.0'), null);
   assert.deepEqual(highlights('- **Aide** : x\n* **Butin.** y\n- **Pour les développeurs** : z'), ['Aide', 'Butin']);
   assert.deepEqual(highlights('- **Vues** : x\n  - **Glisser** : détail\n    * **Clavier** : détail\n- **Bilan** : y'), ['Vues', 'Bilan'], 'sous-puces ignorées');
+  assert.deepEqual(highlights('En bref :\n\n- **Alertes** : a\n- **Journal** : b\n\nEn détail :\n\n- **Alertes** (admin) : x\n- **Écran de table** : y'), ['Alertes', 'Journal'], 'le résumé seulement');
+  assert.deepEqual(highlights('- **Aide** : x\n- **Aide** : y\n- **Butin** : z'), ['Aide', 'Butin'], 'sans doublon');
   assert.equal(newerVersion('2.10.0', '2.9.1'), true);
   assert.equal(newerVersion('2.1.0', '2.1.0'), false);
   assert.equal(newerVersion('', '1.0.0'), false);

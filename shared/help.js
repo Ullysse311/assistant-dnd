@@ -273,9 +273,12 @@ export function releaseNotes(markdown, version) {
 export function highlights(md, max = 8) {
   const out = [];
   for (const l of String(md ?? '').split('\n')) {
+    // « En bref » puis « En détail » : les points forts sont ceux du résumé
+    if (out.length && /^(?:\*\*)?(?:en détail|in detail)\b/i.test(l.trim())) break;
     // premier niveau seulement : une sous-puce (indentée) détaille un point, ce n'en est pas un nouveau
     const m = /^[-*]\s+\*\*([^*\n]{2,120}?)\*\*/.exec(l.trimEnd());
-    if (m && !/^(tests?|pour les développeurs|for developers)\b/i.test(m[1])) out.push(m[1].replace(/\s*[:.]$/, ''));
+    const h = m && m[1].replace(/\s*[:.]$/, '');
+    if (h && !/^(tests?|pour les développeurs|for developers)\b/i.test(h) && !out.includes(h)) out.push(h);
     if (out.length >= max) break;
   }
   return out;
