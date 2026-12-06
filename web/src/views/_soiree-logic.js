@@ -429,7 +429,7 @@ export const TURN_ACTIONS = Object.freeze(['attack', 'dash', 'disengage', 'dodge
 /** Cases du tour : clés des indicateurs du moteur (sheet.combat.turn, action combatFlag). */
 export const TURN_BOXES = Object.freeze(['move', 'action', 'bonus', 'reaction']);
 /** Notifications urgentes pendant le jeu (les autres sont retenues jusqu'à la pause ; serveur : notifications.URGENT). */
-export const URGENT_NOTIFS = Object.freeze(['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_call', 'pause']);
+export const URGENT_NOTIFS = Object.freeze(['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_call', 'pause', 'roll_request']);
 export const isUrgent = (n) => URGENT_NOTIFS.includes(n?.kind);
 
 const nrmName = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();

@@ -153,6 +153,8 @@ const ROUTES = [
   ['GET', /^\/api\/campaigns\/([^/]+)\/members$/, ({ c }) => ok({ items: members(c.id) })],
   ['GET', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms }) => ok(ms.prefs || {})],
   ['PATCH', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms, body }) => { ms.prefs = { ...(ms.prefs || {}), ...sanitizeLayoutPrefs(body || {}) }; save(); return ok(ms.prefs); }],
+  // demander un jet (2.3) : la démo n'a pas de demande en cours (le bandeau des joueurs reste vide)
+  ['GET', /^\/api\/campaigns\/([^/]+)\/roll-requests$/, () => ok({ items: [] })],
   // vues personnalisées (2.2) : vues proposées par le MJ et vérification d'un import (comme services/layouts.js)
   ['GET', /^\/api\/campaigns\/([^/]+)\/layouts\/templates$/, ({ c, role }) => ok({ items: (c.layoutTemplates || []).filter((x) => role === 'gm' || x.surface === 'dashboard') })],
   ['POST', /^\/api\/campaigns\/([^/]+)\/layouts\/templates$/, ({ c, role, me, body }) => {

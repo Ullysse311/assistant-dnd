@@ -29,6 +29,7 @@ const FIELDS = {
   'cible': 'target', 'libellé': 'label', 'note': 'note', 'motif': 'reason', // motif : XP du MJ (chantier H)
   'taille': 'size', // dés sur l'écran de table
   'écran': 'screen', // vues personnalisées
+  'type de jet': 'roll type', 'DD': 'DC', // demander un jet
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -139,6 +140,12 @@ const EXACT = {
   // bilan de la soirée
   'Le bilan de cette soirée n’est pas encore publié.': 'This session’s recap hasn’t been published yet.',
   'Cette soirée n’a pas encore commencé.': 'This session hasn’t started yet.', 'Liste de lignes invalide.': 'Invalid list of lines.',
+  // demander un jet (2.3)
+  'Seul le MJ demande un jet.': 'Only the GM can ask for a roll.', 'Jet demandé inconnu.': 'Unknown roll requested.',
+  'Liste de personnages invalide.': 'Invalid list of characters.', 'Aucun personnage à qui demander ce jet.': 'No character to ask for this roll.',
+  'Demande de jet introuvable.': 'Roll request not found.', 'Le MJ a clos cette demande de jet.': 'The GM has closed this roll request.',
+  'Personnage manquant pour répondre à la demande.': 'Character missing to answer the request.', 'Ce jet n’est pas demandé à ce personnage.': 'This roll isn’t asked of this character.',
+  'Ce personnage a déjà répondu à cette demande.': 'This character has already answered this request.', 'Fiche illisible : impossible de calculer ce jet.': 'Unreadable sheet: this roll can’t be worked out.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],

@@ -281,12 +281,15 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
   const nature = o.nature || (o.skill ? 'skill' : o.kind && o.kind !== 'd20' ? o.kind : undefined);
   // Great Weapon Fighting (p. 88, audit 2.0 N12) : les 1 et 2 des dés de dégâts comptent pour 3
   if (o.minDie) label = `${label} · ${termText('Great Weapon Fighting', 'Arme à deux mains')}`;
+  // réponse à une demande du MJ (2.3) : le serveur refait le jet d'après la fiche ; jamais de jet local hors ligne
+  const req = o.requestId ? { requestId: o.requestId, ...(o.luckReroll ? { luckReroll: true } : {}) } : {};
   try {
-    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck, ...phys, ...(nature ? { nature } : {}) }, { queue: false });
-    r = { ...res.result, label, expr: res.result?.expr || expr, local: false, look: res.look };
+    const res = await api.post(ctx.path('/dice'), { expr, label, visibility: o.visibility || rollVis(ctx), characterId: o.characterId || null, adv: !!o.adv, dis: !!o.dis, luck: !!o.luck, ...phys, ...(nature ? { nature } : {}), ...req }, { queue: false });
+    r = { ...res.result, label, expr: res.expr || res.result?.expr || expr, local: false, look: res.look, ...(res.answer ? { answer: res.answer } : {}) };
     store.invalidate(ctx.path('/dice'));
   } catch (e) {
     if (!e.offline) throw e;
+    if (o.requestId) throw new Error(t('rq.offline'));
     r = { ...rollLocal(expr, { label, adv: o.adv, dis: o.dis, luck: !!o.luck, lang: ctx.lang, ...phys }), label, local: true, ...(nature ? { nature } : {}) };
   }
   // 20 et 1 naturels : coup critique et échec automatique seulement pour une attaque (SRD 5.2.1 p. 7, audit B2)
@@ -295,7 +298,7 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
   // Chance halfeline (SRD 5.2.1 p. 85, « you can reroll the die ») : un 1 saisi aux dés physiques n'est pas relancé d'office ;
   // la relance est proposée ici, pour tous les jets (fiche, Mon tour, Dés…), et le nouveau résultat est gardé (QA J-01)
   if (!o.noLuckOffer && (r.offers || []).includes('luck-reroll')) {
-    if (await offerLuck(ctx)) return rollDice(ctx, expr, `${label} · ${termText('Luck', 'Chance')}`, { ...o, sheet: undefined, given: undefined, dice: undefined, luck: false });
+    if (await offerLuck(ctx)) return rollDice(ctx, expr, `${label} · ${termText('Luck', 'Chance')}`, { ...o, sheet: undefined, given: undefined, dice: undefined, luck: false, ...(o.requestId ? { luckReroll: true } : {}) });
     r = { ...r, offers: r.offers.filter((x) => x !== 'luck-reroll') }; // le 1 est gardé : la proposition ne revient pas
   }
   afterRoll(ctx, r, { look: r.look, nature });

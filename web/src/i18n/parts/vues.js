@@ -126,6 +126,7 @@ const fr = {
   'lay.mj.prep': 'Liste de la prochaine session et notes de préparation.',
   'lay.mj.tv': 'Ce que montre l’écran de table.',
   'lay.mj.srd': 'Recherche rapide dans les règles.',
+  'lay.mj.rolls': 'Demander un jet aux joueurs, suivre leurs résultats, « Qui remarque ? ».',
   // fiche
   'fd.secs.menu': 'Réorganiser la fiche',
   'fd.secs.title': 'Réorganiser la fiche',
@@ -280,6 +281,7 @@ const en = {
   'lay.mj.prep': 'Next session checklist and prep notes.',
   'lay.mj.tv': 'What the table screen shows.',
   'lay.mj.srd': 'Quick rules search.',
+  'lay.mj.rolls': 'Ask players for a roll, follow their results, “Who notices?”.',
   // fiche
   'fd.secs.menu': 'Rearrange the sheet',
   'fd.secs.title': 'Rearrange the sheet',

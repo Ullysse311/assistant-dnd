@@ -21,6 +21,7 @@ import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
 import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES, isUrgent, pauseOf, inPlay } from './_soiree-logic.js';
 import { act } from './_espace.js';
+import { requestBanner } from './_jets.js'; // « Le MJ demande un jet » (2.3)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
@@ -482,7 +483,7 @@ export function charOfCombatant(ctx, c) {
  */
 export function turnBanner(ctx) {
   if (isGuest(ctx)) return '';
-  return pauseBanner(ctx) || initCallBanner(ctx) + combatBanner(ctx);
+  return pauseBanner(ctx) || requestBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx);
 }
 /** « Pause » (geste du MJ) : bandeau pour les présents et le MJ, avec les notifications retenues ; « Reprise » pour le MJ. */
 function pauseBanner(ctx) {

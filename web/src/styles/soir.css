@@ -147,3 +147,34 @@
 /* ambiance de nuit (salle sombre) : pas de grand aplat clair, le liseré porte la couleur */
 [data-ambient="night"] .tv-turn { background: var(--surface); color: var(--ink); border: 3px solid var(--brand); }
 [data-ambient="night"] .tv-row.tv-now { background: color-mix(in srgb, var(--brand) 22%, var(--surface)); color: var(--ink); box-shadow: inset 4px 0 0 var(--brand); }
+
+/* ---------------------------------------------------------------- demander un jet (2.3, lot « Soirée de jeu ») */
+/* bandeau du joueur : surface et liseré (les termes de jeu gardent leurs encres), bouton principal à la couleur du thème */
+.rq-bar { background: var(--surface); color: var(--ink); border-left: 6px solid var(--brand); }
+.rq-bar .tb-txt .ic { color: var(--brand); }
+.rq-bar .tb-main { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 800; }
+.rq-bar + .tb-turn { margin-top: 6px; }
+/* MJ : demandes et réponses */
+.rq-gm { display: grid; gap: 8px; }
+.rq-gmh { gap: 8px; }
+.rq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rq-item { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.rq-item.closed { border-style: dashed; }
+.rq-ih { gap: 8px; align-items: flex-start; }
+.rq-ih .pill { margin-left: 4px; }
+.rq-note { margin: 4px 0 0; overflow-wrap: anywhere; }
+.rq-item > .xsmall { margin: 4px 0 0; }
+.rq-ans { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.rq-ans > li { display: flex; align-items: center; gap: 8px; min-height: 40px; overflow-wrap: anywhere; }
+.rq-total { font-size: 1.15rem; }
+.rq-notice > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.rq-noticef { gap: 8px; align-items: center; }
+.rq-noticef input { width: 5.5em; }
+.rq-form .rq-quick { margin-top: -4px; }
+.rq-who { border: 0; margin: 0; padding: 0; min-width: 0; }
+.rq-who legend { font-weight: 700; margin-bottom: 4px; }
+.rq-targets { margin: 0; }
+.rq-targets .check { min-height: 44px; }
+.rq-showdc { align-self: end; min-height: 44px; }
+.sv-rq { display: grid; gap: 6px; margin-top: 12px; }
+.sv-rqh { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }

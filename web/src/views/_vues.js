@@ -17,7 +17,7 @@ import { ECRAN_MJ_PANELS } from '../../../shared/layouts.js';
 // ------------------------------------------------------------ surfaces
 /** Panneaux de l'écran du MJ : icône et titre (clés existantes des panneaux). */
 const MJ_PANELS = {
-  init: ['mjSwords', 'mj.screen.initiative'], party: ['users', 'mj.screen.party'], tools: ['hourglass', 'mjt.title'],
+  init: ['mjSwords', 'mj.screen.initiative'], party: ['users', 'mj.screen.party'], rolls: ['d20', 'rq.title'], tools: ['hourglass', 'mjt.title'],
   time: ['clock', 'tm.title'], inbox: ['mjInbox', 'mj.screen.inbox'], reveals: ['mjLetter', 'mj.screen.reveals'],
   enc: ['mjSwords', 'mj.screen.encounters'], prep: ['scroll', 'mj.screen.prep'], tv: ['mjScreen', 'marches.tv.title'],
   srd: ['book', 'mj.screen.compendium'],

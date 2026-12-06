@@ -3,6 +3,7 @@ import * as combat from '../services/combat.js';
 import * as notifications from '../services/notifications.js';
 import * as sessions from '../services/sessions.js';
 import * as achievements from '../services/achievements.js';
+import * as rollrequests from '../services/rollrequests.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -25,6 +26,11 @@ export default function (router, ctx) {
   router.post('/campaigns/:cid/sessions/:id/pause', user, actor, (req, res) => res.json(sessions.pause(ctx, req.actor, req.params.id, { on: req.body?.on !== false })));
   // bilan de la soirée (combats, dégâts subis visibles, butins de la session, documents révélés) pour le résumé sans IA
   router.get('/campaigns/:cid/sessions/:id/digest', user, actor, (req, res) => res.json(sessions.digest(ctx, req.actor, req.params.id, { audience: req.query.audience === 'group' ? 'group' : undefined })));
+
+  // « Demander un jet » (2.3) : le MJ demande, chacun voit ce qui le concerne ; la réponse passe par POST …/dice (requestId)
+  router.get('/campaigns/:cid/roll-requests', user, actor, (req, res) => res.json({ items: rollrequests.list(ctx, req.actor) }));
+  router.post('/campaigns/:cid/roll-requests', user, actor, (req, res) => res.status(201).json(rollrequests.create(ctx, req.actor, req.body || {})));
+  router.post('/campaigns/:cid/roll-requests/:id/close', user, actor, (req, res) => res.json(rollrequests.close(ctx, req.actor, req.params.id)));
 
   router.get('/campaigns/:cid/achievements', user, actor, (req, res) => res.json({ items: achievements.compute(ctx, req.actor, { lang: req.query.lang }) }));
   router.get('/campaigns/:cid/pantheon', user, actor, (req, res) => res.json({ items: achievements.pantheon(ctx, req.actor) }));

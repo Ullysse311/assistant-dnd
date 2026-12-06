@@ -8,7 +8,9 @@
    Outils de table (_mj-outils.js) : minuteur, monnaie (conversion, partage, poids), compteurs du MJ.
    Temps qui passe (_temps.js) : heure, lumière, météo, torches et sorts à durée.
    2.2 (vues personnalisées, _vues.js) : le MJ range ses panneaux comme il veut (ordre, taille, masqués, grille ou
-   colonnes) dans plusieurs vues ; sans réglage, l'écran par défaut (tous les panneaux, trois colonnes au PC). */
+   colonnes) dans plusieurs vues ; sans réglage, l'écran par défaut (tous les panneaux, trois colonnes au PC).
+   2.3 (lot « Soirée de jeu ») : panneau « Demandes de jet » (_jets.js) : demander un jet, suivre les réponses, « Qui
+   remarque ? ». */
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -27,6 +29,7 @@ import { tempsCard, tempsActions } from './_temps.js';
 import { firstStepsMini } from './_aide.js';
 import { srdRef } from './_peek.js';
 import { activePage, slotFrame, gridAttrs, isFolded } from '../core/dashboard.js';
+import { gmRequestsHtml, noticeHtml, jetsForms } from './_jets.js';
 import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
@@ -191,8 +194,11 @@ function compendiumPanel(ctx) {
   return panel(ctx, 'srd', 'book', 'mj.screen.compendium', body);
 }
 
+// ------------------------------------------------------------ demander un jet (2.3) et « Qui remarque ? »
+const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${gmRequestsHtml(ctx)}${noticeHtml(ctx)}`);
+
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
-const PANELS = { init: initiativePanel, party: partyPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
+const PANELS = { init: initiativePanel, party: partyPanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
 
 export default {
   id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'],
@@ -247,6 +253,7 @@ export default {
   forms: {
     ...tvForms,
     ...outilsForms,
+    ...jetsForms,
     'mj-check-add': async (form, ctx, v) => {
       const text = String(v.text || '').trim();
       if (!text) return;

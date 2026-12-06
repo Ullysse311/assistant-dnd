@@ -6,14 +6,25 @@ import { loadRules } from './characters.js';
 import { assertCanCreate } from '../lib/perms.js';
 import { parseJson } from '../db/index.js';
 import { NATURES, assignLooks, normalizeLook } from '../../shared/dicelook.js';
+import * as rollrequests from './rollrequests.js';
 
 const KINDS = ['attack', 'check', 'save', 'death', 'init', 'damage', 'd20'];
 /** Dés physiques (2.0, chantier F) : valeurs lues sur les vrais dés ; le moteur les vérifie (1 à 20, faces du dé). */
 const natList = (v, max) => (Array.isArray(v) ? v.slice(0, max).map((n) => Number(n)) : undefined);
 
-export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false, crit = false, given, dice, kind, critOn, minDie, nature }) {
+export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false, crit = false, given, dice, kind, critOn, minDie, nature, requestId, luckReroll }) {
   assertCanCreate(actor); // un invité n'écrit jamais, pas même un jet de dés dans l'historique de la table
   const R = await loadRules();
+  // réponse à une demande du MJ (« Demander un jet », 2.3) : demande ouverte, personnage visé et à soi ; le jet est
+  // calculé d'après la fiche, sa visibilité imposée (secrète : au MJ ; sinon publique). Rien d'asynchrone d'ici à
+  // l'enregistrement de la réponse : deux réponses du même personnage ne peuvent pas se croiser.
+  let req = null, spec = null;
+  if (requestId) {
+    req = rollrequests.forAnswer(ctx, actor, requestId, characterId, { luckReroll: !!luckReroll });
+    spec = rollrequests.answerSpec(ctx, R, req, { adv, dis });
+    ({ expr, kind, nature, adv, dis, luck } = spec);
+    visibility = req.visibility; characterId = req.characterId; crit = false; critOn = undefined; minDie = undefined; dice = undefined;
+  }
   const e = str(expr, { name: 'expression', min: 1, max: 80 });
   // dés physiques : given = [n] ou [n1, n2] (d20 naturels), dice = autres dés dans l'ordre ; kind : critique d'attaque seulement
   const phys = { given: natList(given, 2), dice: natList(dice, 100), kind: KINDS.includes(kind) && kind !== 'd20' ? kind : undefined, critOn: Number.isInteger(Number(critOn)) && Number(critOn) >= 2 && Number(critOn) <= 20 ? Number(critOn) : undefined,
@@ -30,12 +41,16 @@ export async function roll(ctx, actor, { expr, label = '', visibility = 'private
     if (!ch || ch.campaign_id !== actor.campaignId || (ch.owner_id !== actor.userId && !actor.isGm)) throw bad('Personnage introuvable.');
   }
   const id = newId();
-  ctx.db.prepare('INSERT INTO dice_rolls (id, campaign_id, user_id, character_id, label, expr, result, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, actor.campaignId, actor.userId, characterId, str(label, { max: 120 }), e, JSON.stringify(result), vis, now());
+  // le jet et la réponse à la demande ensemble, ou rien
+  const answer = ctx.db.transaction(() => {
+    ctx.db.prepare('INSERT INTO dice_rolls (id, campaign_id, user_id, character_id, label, expr, result, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, actor.campaignId, actor.userId, characterId, str(label, { max: 120 }), e, JSON.stringify(result), vis, now());
+    return req ? rollrequests.record(ctx, actor, req, id, result, { autoFail: spec.autoFail }) : null;
+  })();
   // l'avis ne part qu'aux connexions qui peuvent lire le jet : public → tous (écran de table compris) ; « au MJ » → le
   // lanceur et les MJ (jamais l'écran de table, qui n'est pas MJ) ; privé → personne
   if (vis !== 'private') ctx.hub?.publish(actor.campaignId, { kind: 'dice', id, action: 'created' }, (a) => vis === 'group' || a.isGm || a.userId === actor.userId);
-  return { id, expr: e, label, visibility: vis, result, userId: actor.userId, look: lookOf(ctx, actor.campaignId, actor.userId), createdAt: now() };
+  return { id, expr: e, label, visibility: vis, result, userId: actor.userId, look: lookOf(ctx, actor.campaignId, actor.userId), createdAt: now(), ...(answer ? { answer } : {}) };
 }
 
 /**

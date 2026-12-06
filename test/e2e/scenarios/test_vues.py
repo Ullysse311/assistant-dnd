@@ -245,16 +245,16 @@ def t_vues_mj(b):
         api(p, 'PATCH', prefs_url(), {'ecranMj': None, 'gmLanded': True})
         go(p, f"#/c/{ST['cid']}/ecran-mj"); p.wait_for_selector('.view-ecran-mj #mj-screen', timeout=8000); settle(p, 900)
         reload(p, '.view-ecran-mj #mj-screen')
-        # vue par défaut : les dix panneaux, trois colonnes au PC, comme avant la 2.2
+        # vue par défaut : les onze panneaux (demandes de jet depuis la 2.3), trois colonnes au PC
         slots = order(p, '#mj-screen > [data-w]', 'layType')
-        assert slots == ['init', 'party', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'srd'], slots
+        assert slots == ['init', 'party', 'rolls', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'srd'], slots
         lefts = p.evaluate("Array.from(document.querySelectorAll('#mj-screen > [data-w]')).slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().left))")
         assert len(set(lefts[:3])) == 3 and lefts[3] == lefts[0], lefts
         assert p.locator('[data-key="p-tv"]').count() == 1
         assert p.locator('[data-a="dash-edit"]').inner_text().strip() == 'Customize'
 
         p.click('[data-a="dash-edit"]'); settle(p, 500)
-        assert p.locator('.lay.editing[data-lay-edit] .wd-tools').count() == 10
+        assert p.locator('.lay.editing[data-lay-edit] .wd-tools').count() == 11
         # clavier : Personnages en tête ; masquer le compendium ; Initiative en large
         p.focus('#mj-screen [data-lay-type="party"] .wd-grip'); p.keyboard.press('Home'); settle(p, 400)
         assert order(p, '#mj-screen > [data-w]', 'layType')[0] == 'party'

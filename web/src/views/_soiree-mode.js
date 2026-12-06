@@ -11,6 +11,7 @@ import { myTurnHtml, effectsHtml, bilanPromptHtml } from './_soiree-tour.js';
 import { momentOf, pauseOf, FEED_KINDS, FEED_ICONS, myCombatant, currentTurn } from './_soiree-logic.js';
 import { lastEndedSession } from './_shared.js';
 import { recapsKey } from './_bilan.js';
+import { gmRequestsHtml } from './_jets.js';
 import { derive } from '../../../shared/rules/character.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th } from '../core/i18n.js';
@@ -133,6 +134,7 @@ function gmHtml(ctx, s, combat) {
       <button type="button" class="btn lg" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>
       <a class="btn lg" href="${esc(ctx.href({ cid: ctx.cid, view: 'combat' }))}">${icon('sword')}<span>${th(combat ? 'soir.mode.toCombat' : 'soiree.session.toCombat')}</span></a></div>
     <p class="hint">${th('soir.gm.hint')}</p>
+    <section class="sv-rq" data-key="sv-rq" aria-labelledby="sv-rq-h"><h3 id="sv-rq-h" class="sv-rqh">${icon('d20')}<span>${th('rq.title')}</span></h3>${gmRequestsHtml(ctx, { limitClosed: 1 })}</section>
     <p class="small">${present.length ? th('soir.gm.present', { list: present.join(', ') }) : th('soiree.session.nobody')}</p>${partyHtml(ctx, s)}`);
 }
 

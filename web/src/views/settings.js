@@ -22,7 +22,7 @@ import { hiddenActions } from './_masquer.js';
 import { desSection, desActions } from './_des-reglages.js';
 
 const ROLES = ['player', 'gm', 'guest'];
-const PUSH_KINDS = ['your_turn', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
+const PUSH_KINDS = ['your_turn', 'roll_request', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
 const COLORS = [['red', '#b5473a'], ['amber', '#b8731f'], ['gold', '#9c8424'], ['green', '#3f7f35'], ['teal', '#257a70'], ['blue', '#3565a8'], ['violet', '#6a4fb0'], ['rose', '#a8467e'], ['slate', '#5f6672']];
 const DAYS = [1, 3, 7, 14, 30, 90];
 const MAX_IMPORT = 2 * 1024 * 1024;
