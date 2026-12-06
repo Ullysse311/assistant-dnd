@@ -4,7 +4,7 @@
 // Logique pure partagée avec le client : shared/help.js.
 import fs from 'node:fs';
 import path from 'node:path';
-import { GUIDES, CHANGELOG_FILES, canReadGuide, parseGuide, releaseNotes, firstSteps, guideById } from '../../shared/help.js';
+import { GUIDES, CHANGELOG_FILES, canReadGuide, parseGuide, releaseNotes, firstSteps, guideById, newsFor, newsRolesOf, parseChangelog } from '../../shared/help.js';
 import { forbidden, notFound } from '../lib/errors.js';
 
 const cache = new Map(); // chemin → { mtimeMs, size, value }
@@ -70,6 +70,30 @@ export function helpIndex(ctx, user, lang) {
     if (rel) { news = { ...rel, lang: cand }; break; }
   }
   return { lang, version: ctx.version, who, guides, news };
+}
+
+const VERSION_RE = /^\d+\.\d+\.\d+$/;
+/** Rôles du compte pour les nouveautés (2.7, A7) : MJ ou joueur dans une campagne non archivée, administrateur. */
+export function newsRoles(ctx, user) {
+  const roles = ctx.db.prepare('SELECT DISTINCT m.role FROM memberships m JOIN campaigns c ON c.id = m.campaign_id WHERE m.user_id = ? AND c.archived_at IS NULL').all(user.id).map((r) => r.role);
+  return newsRolesOf({ isAdmin: !!user.isAdmin, isGm: roles.includes('gm'), isPlayer: roles.includes('player') });
+}
+/**
+ * Nouveautés pour ce compte depuis la dernière version vue (GET /api/help/news, 2.7, A7) : since (?since=) sinon la
+ * préférence seenVersion du compte ; puces du journal gardées pour ses rôles (shared/help.js newsFor). Le journal
+ * anglais qui n'a pas la version en service cède la place au français (comme l'index de l'aide).
+ * Rend { version, roles, news } (news null : rien de neuf, ou version absente du journal).
+ */
+export function roleNews(ctx, user, lang, { since = null } = {}) {
+  const seen = VERSION_RE.test(String(since || '')) ? String(since) : VERSION_RE.test(String(user?.prefs?.seenVersion || '')) ? user.prefs.seenVersion : null;
+  const roles = newsRoles(ctx, user);
+  for (const cand of [lang, 'fr']) {
+    const md = readDoc(ctx, CHANGELOG_FILES[cand], raw);
+    if (md == null || !parseChangelog(md).some((r) => r.version === ctx.version)) continue;
+    const news = newsFor(md, { version: ctx.version, since: seen, roles });
+    return { version: ctx.version, roles, news: news ? { ...news, lang: cand } : null };
+  }
+  return { version: ctx.version, roles, news: null };
 }
 
 /**

@@ -291,6 +291,125 @@ export function newerVersion(a, b) {
   return false;
 }
 
+// ------------------------------------------------------------ nouveautés par rôle (2.7)
+/*
+ * Ce qui change pour un rôle, d'après le journal des versions. Deux façons de marquer une puce :
+ *  - une sous-section « ### Pour les joueurs » / « ### Pour le MJ » / « ### Pour l'administrateur »
+ *    (« ### For players » / « ### For the GM » / « ### For the administrator ») : ses puces vont à ce rôle ;
+ *  - une étiquette entre crochets juste après le titre en gras (ou après une courte parenthèse, « **Titre** (A6) [MJ] ») :
+ *    « - **Mot de passe oublié** [joueurs, MJ] : … »
+ *    (« [players, GM] », « [admin] », « [tous] » / « [all] ») ; un titre « **Pour l'administrateur** » vaut [admin].
+ * Une puce sans marque est pour tout le monde (un journal sans aucune marque montre donc les mêmes points forts à
+ * tous). Les autres sous-sections (« Pour Claude », « Sécurité »…) et « Pour les développeurs » ne sont pas reprises.
+ */
+export const NEWS_ROLES = ['player', 'gm', 'admin'];
+const ROLE_WORDS = [
+  [/^(?:tous|tout le monde|toutes et tous|all|everyone|everybody)$/, '*'],
+  [/^(?:joueurs?|joueuses?|players?)$/, 'player'],
+  [/^(?:mjs?|gms?|meneurs?|maitres? du jeu|game masters?)$/, 'gm'],
+  [/^(?:admins?|administrat(?:eur|rice)s?|administrators?)$/, 'admin'],
+];
+/** Rôle d'un mot (« MJ » → gm, « players » → player, « tous » → *), null s'il n'en désigne aucun. */
+export function roleOfWord(w) {
+  const f = fold(stripMd(w)).replace(/\s+/g, ' ').trim();
+  for (const [re, r] of ROLE_WORDS) if (re.test(f)) return r;
+  return null;
+}
+/** Rôles d'une liste « joueurs, MJ » ([] : tout le monde) ; null si un mot n'est pas un rôle (ce n'est pas une étiquette). */
+export function rolesOfTag(tag) {
+  const words = String(tag ?? '').split(/\s*(?:,|\/|&|\bet\b|\band\b|\+)\s*/i).filter(Boolean);
+  if (!words.length) return null;
+  const out = [];
+  for (const w of words) {
+    const r = roleOfWord(w);
+    if (!r) return null;
+    if (r === '*') return [];
+    if (!out.includes(r)) out.push(r);
+  }
+  return out;
+}
+/** « Pour le MJ », « For the administrator » → ['gm'] / ['admin'] ; null pour toute autre phrase. */
+function rolesOfFor(title) {
+  const m = /^(?:pour|for)\s+(?:les\s+|le\s+|la\s+|l'|the\s+)?(.+?)(?:\s*\(.*\))?\s*$/.exec(fold(stripMd(title)).trim());
+  if (!m) return null;
+  const r = rolesOfTag(m[1]);
+  return r && r.length ? r : null;
+}
+/**
+ * Puces d'une version, avec leurs rôles : [{ text, roles }] (roles [] : tout le monde). Comme highlights() : premier
+ * niveau seulement, titre en gras, le résumé (« En bref ») plutôt que le détail, sans « Tests » ni « Pour les
+ * développeurs » ; dans une sous-section de rôle, toutes ses puces (le titre en gras, sinon le début du texte).
+ */
+export function roleItems(md, max = 24) {
+  const out = [];
+  let section = null; // null : corps de la version ; [] / ['gm']… : sous-section de rôle ; false : autre sous-section
+  let detail = false;
+  for (const raw of String(md ?? '').split('\n')) {
+    const l = raw.trimEnd();
+    const h = /^###\s+(.+)$/.exec(l);
+    if (h) { section = rolesOfFor(h[1]) || false; continue; }
+    if (section === null && /^(?:\*\*)?(?:en détail|in detail)\b/i.test(l.trim())) { detail = true; continue; }
+    if (section === false || (section === null && detail)) continue;
+    const b = /^[-*]\s+(.+)$/.exec(l);
+    if (!b) continue;
+    const m = /^\*\*([^*\n]{2,120}?)\*\*\s*(?:\([^)\n]{1,40}\)\s*)?(?:\[([^\]\n]{1,60})\])?/.exec(b[1]);
+    let text; let roles = section || [];
+    if (m) {
+      text = m[1].replace(/\s*[:.]$/, '');
+      const tag = m[2] != null ? rolesOfTag(m[2]) : null;
+      const forRole = !tag && !section ? rolesOfFor(text) : null;
+      if (tag) roles = tag;
+      else if (forRole) { roles = forRole; text = tidy(cut(b[1].slice(m[0].length).replace(/^\s*[:.—–-]\s*/, ''))) || text; } // « **Pour l'administrateur** : … » : la suite dit quoi
+    } else if (section) text = tidy(cut(b[1]));
+    else continue;
+    if (!text || /^(tests?|pour les développeurs|for developers)\b/i.test(text)) continue;
+    if (out.some((x) => x.text === text)) continue;
+    out.push({ text, roles });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+/** Début de phrase en capitale, sans point final (« la ligne du bilan. » → « La ligne du bilan »). */
+const tidy = (s) => { const v = String(s || '').replace(/\s*[.;:]$/, ''); return v ? v[0].toLocaleUpperCase() + v.slice(1) : v; };
+const cut = (md, n = 110) => { const p = stripMd(md).trim(); return p.length > n ? `${p.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : p; };
+/** Rôles d'un compte pour les nouveautés : joueur s'il joue quelque part (ou ne mène rien), MJ s'il mène, administrateur. */
+export function newsRolesOf({ isAdmin = false, isGm = false, isPlayer = false } = {}) {
+  const r = [];
+  if (isPlayer || !isGm) r.push('player');
+  if (isGm) r.push('gm');
+  if (isAdmin) r.push('admin');
+  return r;
+}
+/**
+ * Nouveautés pour ce compte depuis la dernière version vue : versions publiées v telles que since < v ≤ version (la
+ * seule version en service si since est vide ou invalide ; 6 versions au plus), puces gardées pour ses rôles, rangées
+ * par groupe : [{ role: 'all' | 'player' | 'gm' | 'admin', items: [texte] }] (8 puces au plus par groupe).
+ * null si le journal n'a pas de section pour la version en service ou si rien n'est nouveau.
+ */
+export function newsFor(markdown, { version, since = null, roles = ['player'], max = 8 } = {}) {
+  const all = parseChangelog(markdown).filter((r) => r.version);
+  const cur = all.find((r) => r.version === version);
+  if (!cur) return null;
+  const ok = /^\d+\.\d+\.\d+$/.test(String(since || '')) && newerVersion(version, since);
+  if (since && /^\d+\.\d+\.\d+$/.test(String(since)) && !ok) return null; // déjà vue (ou plus récente)
+  const versions = (ok ? all.filter((r) => newerVersion(r.version, since) && !newerVersion(r.version, version)) : [cur])
+    .sort((a, b) => (newerVersion(a.version, b.version) ? -1 : 1)).slice(0, 6);
+  const order = ['all', ...NEWS_ROLES];
+  const groups = new Map(order.map((k) => [k, []]));
+  for (const rel of versions) {
+    for (const it of roleItems(rel.md)) {
+      const g = !it.roles.length ? 'all' : NEWS_ROLES.find((r) => roles.includes(r) && it.roles.includes(r));
+      if (!g) continue;
+      const list = groups.get(g);
+      if (list.length < max && !list.includes(it.text)) list.push(it.text);
+    }
+  }
+  const out = order.map((role) => ({ role, items: groups.get(role) })).filter((g) => g.items.length);
+  if (!out.length) return null;
+  const [maj, min] = version.split('.');
+  return { version, short: `${maj}.${min}`, since: ok ? since : null, versions: versions.map((r) => r.version), title: cur.title, groups: out };
+}
+
 // ------------------------------------------------------------ premiers pas
 /** Étapes, dans l'ordre, par rôle de campagne (un invité n'écrit rien : pas d'étapes). */
 export const FIRST_STEPS = {
