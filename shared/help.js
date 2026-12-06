@@ -273,7 +273,8 @@ export function releaseNotes(markdown, version) {
 export function highlights(md, max = 8) {
   const out = [];
   for (const l of String(md ?? '').split('\n')) {
-    const m = /^[-*]\s+\*\*([^*\n]{2,120}?)\*\*/.exec(l.trim());
+    // premier niveau seulement : une sous-puce (indentée) détaille un point, ce n'en est pas un nouveau
+    const m = /^[-*]\s+\*\*([^*\n]{2,120}?)\*\*/.exec(l.trimEnd());
     if (m && !/^(tests?|pour les développeurs|for developers)\b/i.test(m[1])) out.push(m[1].replace(/\s*[:.]$/, ''));
     if (out.length >= max) break;
   }

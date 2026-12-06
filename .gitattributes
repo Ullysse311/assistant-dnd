@@ -1,0 +1,10 @@
+# Fins de ligne : LF dans le dépôt et dans les copies de travail, Windows compris. Sans cela, git pour Windows
+# (core.autocrlf) extrait en CRLF et des fichiers paraissent « modifiés » alors que seules leurs fins de ligne changent.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+*.gz binary
+*.pdf binary
+*.bundle binary
