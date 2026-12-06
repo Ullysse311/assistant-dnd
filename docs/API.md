@@ -38,8 +38,19 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | GET / POST / DELETE | `/campaigns/:cid/invites[/:ref]` | MJ : POST `{ role, days?, note? }` → `{ token, ref, url, role, makeAdmin, expiresAt }` (`ref` = référence de la liste) |
 | POST | `/admin/invites` | admin : invitation sans campagne `{ makeAdmin?, days? }`, ou dans une campagne choisie `{ campaignId, role }` (journalisée) |
 | GET | `/admin/health` | admin : bilan de santé du serveur (le même que `admin.sh doctor`), dans la langue du compte : `{ ok, errors, warnings, checks: [{ id, level: ok\|warn\|error, text, fix? }], summary, checkedAt }` |
-| GET / PATCH / PUT | `/campaigns/:cid/prefs` | mes réglages pour cette campagne (tableau de bord, thème…) ; PATCH fusionne, PUT remplace |
+| GET / PATCH / PUT | `/campaigns/:cid/prefs` | mes réglages pour cette campagne (vues, thème…) ; PATCH fusionne, PUT remplace ; clés de disposition nettoyées et bornées à l'écriture (voir « Vues personnalisées » ci-dessous) |
+| GET | `/campaigns/:cid/layouts/templates` | vues proposées par le MJ : `{ items: [{ id, surface: 'dashboard'\|'ecranMj', name, note, view: { layout, cols, widgets }, by, byName, at }] }` ; un joueur ne reçoit que celles du tableau de bord |
+| POST | `/campaigns/:cid/layouts/templates` | MJ (403 sinon) : `{ surface?, name, note? (≤ 200), view }` (`view` : une vue exportée, validée comme un import) → 201 la proposition ; 8 au plus (400 `too_many`) ; prévient les écrans ouverts (événement `campaign`) |
+| DELETE | `/campaigns/:cid/layouts/templates/:tid` | MJ : retire une proposition (les copies faites par les joueurs restent) |
+| POST | `/campaigns/:cid/layouts/import` | vérifie une vue à importer : `{ surface?, json }` (texte JSON) ou `{ surface?, view }` → `{ view: { surface, name, layout, cols, widgets } }`, ou 400 `bad_view` / `too_large` (message traduit) ; `surface: 'ecranMj'` réservé au MJ. Rien n'est enregistré : le client ajoute la vue à ses préférences |
 | GET | `/campaigns/:cid/activity?limit&before` | fil d'activité filtré par mes droits : `[{ id, verb, actorName, entryId, entryType, entryTitle, characterId, characterName, detail, createdAt }]` |
+
+**Vues personnalisées (2.2)** : préférences de campagne du membre, modèle `shared/layouts.js` (le serveur nettoie et borne ces clés à chaque PATCH ou PUT ; les autres clés restent libres) :
+
+- `dashboard` (Accueil) et `ecranMj` (écran du MJ) : `{ v: 2, active, start?, pages: [{ id, name, def?, from?, layout: 'grid'|'columns', cols: 1|2|3, widgets: [{ id, type, size: 's'|'m'|'l', hidden?, collapsed? }] }] }` ou `null` (jamais personnalisé : vue par défaut). La première vue est « Par défaut » (`def: true`, jamais supprimée) ; `active` la vue affichée, `start` la vue ouverte à l'arrivée ; `from` : `tpl:<modèle>`, `gm:<proposition>`, `import` ou `default`. 12 vues, 40 panneaux par vue, noms de 40 caractères. L'ancien format (`v: 1`, 2.0 et 2.1) est relu tel quel.
+- `ficheSections` : `{ order: [ids], collapsed: [ids], hidden: [ids] }` (sections de la fiche complète) ; `navPins` : `[idÉcran]` (8 au plus).
+- Vue exportée (fichier `.json`) : `{ kind: 'grimoire-view', v: 2, surface, name, layout, cols, widgets: [{ type, size, hidden?, collapsed? }] }`, 16 Ko au plus.
+- Les propositions du MJ sont rangées dans `settings.layoutTemplates` : jamais renvoyées avec les réglages de la campagne, ni écrites par PATCH `/campaigns/:cid`.
 
 Réglages de jeu lus par tous les membres, écrits par le MJ : `gameDate: { year, dayOfYear }` (date en jeu), `calendar` (mois, jours, fêtes), `clock` (temps qui passe, client `_temps.js`) : `{ minute (0..1439), day (compteur de jours sans date en jeu), climate: polar|cold|temperate|mountain|arid|tropical|'', season: auto|winter|spring|summer|autumn, weather: { day (jour absolu = année × longueur de l'année + jour), temp (0..6), sky: clear|cloudy|overcast|fog, precip: { kind: rain|storm|snow|sleet, level: light|moderate|heavy } \| null, wind: calm|breeze|windy|strong }, trackers: [{ id, kind: torch|candle|lamp|lantern|spell|custom, label, who, ref? (id du sort), conc?, end (minute absolue) }] }` (30 suivis au plus).
 

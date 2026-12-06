@@ -29,6 +29,20 @@ En bas de l'écran (à gauche sur PC), cinq espaces. Chacun range ses écrans en
 - **Le bandeau de ton personnage**, en haut de Ce soir et de Personnage : PV, CA, états, concentration, emplacements de sorts restants, Inspiration héroïque. Touche les PV pour noter des dégâts ou des soins.
 - Les messages des actions proposent **« Annuler »** pendant quelques secondes.
 
+### Personnaliser son interface
+<!-- aide: vues -->
+
+Ton **Accueil** (le tableau de bord de Ce soir) se range comme tu veux, et tu peux t'en faire plusieurs **vues** : une pour le combat, une pour la soirée d'enquête, une avec seulement tes notes… Personne d'autre ne les voit ; elles te suivent d'un appareil à l'autre, pour chaque campagne.
+
+- **La vue « Par défaut »** est celle que tu as aujourd'hui : elle ne bouge pas tant que tu ne la changes pas, ne se supprime pas et se remet comme à l'origine d'un geste (**Réinitialiser**).
+- **Personnaliser** (en haut de l'Accueil) passe en mode réglage. Chaque module a sa barre : la **poignée** (glisse-la, ou flèches du clavier, Début et Fin), **↑ / ↓** pour monter ou descendre, la **taille** (P : un tiers de la largeur, M : la moitié, L : toute la largeur ; au téléphone tout est sur une colonne, dans le même ordre), **Replier** (seul le titre reste ; une touche l'ouvre le temps de la visite), l'**œil** pour masquer (il ne s'affiche plus, rien n'est chargé pour lui) et la corbeille. **Grille** ou **Colonnes** (1 à 3) choisit la disposition. Tout s'applique tout de suite et s'annule (**↶**). **Terminé** quitte le mode.
+- **Tes vues** : **Nouvelle vue** (vide, puis **Ajouter un module**), **Dupliquer**, **Renommer**, **Supprimer**. Dès deux vues, des onglets sous le titre passent de l'une à l'autre d'une touche ; le bouton **Mes vues** les liste toutes. Dans **Mes vues**, **À l'arrivée sur cet écran** choisit la vue qui s'ouvre quand tu arrives (ou la dernière ouverte).
+- **Vues proposées par le MJ** : le MJ peut préparer une vue pour la table. Elle apparaît dans **Mes vues** (avec une pastille) et parmi les modèles ; **Copier dans mes vues** en fait ta vue, que tu changes ensuite comme tu veux. Rien ne t'est imposé.
+- **Exporter / Importer** : une vue s'enregistre en fichier `.json` (ou se copie) et se réimporte, chez toi ou chez un autre joueur. Le fichier est vérifié avant d'être accepté.
+- **Rétablir par défaut** (dans **Mes vues**) efface toutes tes vues de l'écran et revient à l'affichage d'origine ; **↶** le rattrape tout de suite.
+- **Ta fiche** : menu **⋯** → **Réorganiser la fiche** change l'ordre des sections sous les PV, et pour chacune **Affichée** (décoche pour la masquer) et **Repliée** (titre seul, une touche l'ouvre). **Rétablir par défaut** remet la fiche d'origine.
+- **Écrans épinglés** : menu **☰** → **Épinglés** → **Épingler des écrans** (8 au plus) ; ils apparaissent en tête du menu et dans le rail du PC, dans l'ordre que tu choisis.
+
 ## 3. Qui voit quoi
 <!-- aide: visibilite carnet settings/confidentialite -->
 
@@ -191,7 +205,7 @@ Sans réseau, tes saisies attendent dans une file et partent au retour de la con
 
 - **Plus → Aide** ouvre le centre d'aide : ce guide et celui du connecteur Claude (le MJ y trouve aussi le sien), découpés en sections avec un sommaire. La **recherche** parcourt tout le texte, sans tenir compte des accents (« initiative », « vrais dés », « harmoniser »…) ; un résultat ouvre la section. **Ouvrir l'écran**, sous une section, te mène à l'écran dont elle parle.
 - **Le « ? » de l'en-tête**, à côté du nom de l'écran (ou la touche **?** au clavier), ouvre l'aide de l'écran affiché, et son tutoriel s'il y en a un.
-- **Tutoriels** : des pas à pas pour créer ton personnage, la soirée et « Mon tour », lancer des dés, le sac et les sorts, le carnet et le wiki. Une bulle reste en bas de l'écran pendant que tu fais : **Ouvrir : …** te mène au bon écran, l'élément à toucher est entouré (**Montrer où** le ramène en vue) ; **Suivant**, **Précédent**, **Terminé**, et la croix pour arrêter. Le tutoriel continue si tu changes d'écran.
+- **Tutoriels** : des pas à pas pour créer ton personnage, la soirée et « Mon tour », lancer des dés, le sac et les sorts, le carnet et le wiki, personnaliser son interface. Une bulle reste en bas de l'écran pendant que tu fais : **Ouvrir : …** te mène au bon écran, l'élément à toucher est entouré (**Montrer où** le ramène en vue) ; **Suivant**, **Précédent**, **Terminé**, et la croix pour arrêter. Le tutoriel continue si tu changes d'écran.
 - **Premiers pas** : une liste qui se coche toute seule quand c'est fait (personnage créé, premier jet de dés, objet dans le sac, note dans le carnet, fiche partagée au groupe, première soirée). Elle s'affiche sur l'accueil de Ce soir, avec la prochaine étape et **Montre-moi** ; **Ranger** la retire de l'accueil (elle reste dans l'aide, avec **Remettre en vue**).
 - **Lien vers une section** : le bouton de lien d'un titre copie son adresse, à envoyer à un autre membre ; le lien marche en français comme en anglais.
 - **Nouveautés** : après une mise à jour, le Grimoire propose une fois les nouveautés de la version ; elles restent dans **Aide → Nouveautés**.

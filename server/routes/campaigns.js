@@ -2,6 +2,7 @@
 import * as campaigns from '../services/campaigns.js';
 import { listActivity } from '../services/activity.js';
 import { logAdmin } from '../lib/audit.js';
+import * as layouts from '../services/layouts.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -22,6 +23,11 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/prefs', user, actor, (req, res) => res.json(campaigns.getMemberPrefs(ctx, req.actor)));
   router.patch('/campaigns/:cid/prefs', user, actor, (req, res) => res.json(campaigns.setMemberPrefs(ctx, req.actor, req.body || {})));
   router.put('/campaigns/:cid/prefs', user, actor, (req, res) => res.json(campaigns.setMemberPrefs(ctx, req.actor, req.body || {}, { merge: false })));
+  // vues personnalisées (2.2) : vues proposées par le MJ, vérification d'une vue importée
+  router.get('/campaigns/:cid/layouts/templates', user, actor, (req, res) => res.json({ items: layouts.listTemplates(ctx, req.actor) }));
+  router.post('/campaigns/:cid/layouts/templates', user, actor, (req, res) => res.status(201).json(layouts.proposeTemplate(ctx, req.actor, req.body || {})));
+  router.delete('/campaigns/:cid/layouts/templates/:tid', user, actor, (req, res) => res.json(layouts.removeTemplate(ctx, req.actor, req.params.tid)));
+  router.post('/campaigns/:cid/layouts/import', user, actor, (req, res) => res.json(layouts.checkImport(ctx, req.actor, req.body || {})));
   router.get('/campaigns/:cid/activity', user, actor, (req, res) => res.json({ items: listActivity(ctx, req.actor, { limit: req.query.limit ?? 50, before: req.query.before }) }));
   // invitation sans campagne (administrateur) : POST /admin/invites, dans routes/admin.js (journalisée)
 }

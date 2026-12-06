@@ -69,6 +69,12 @@ test('tutoriels proposés selon le rôle ; étape « administrateur » à la pla
   assert.equal(tutoForView('combat', 'player').id, 'j-soiree');
   assert.equal(tutoForView('des', 'guest'), null);
   assert.equal(tutoForView('ecran-mj', 'player'), null, 'pas de tutoriel du MJ pour un joueur');
+  // 2.2 : « Personnaliser son interface » — l'aide de l'Accueil le propose au joueur ; le MJ garde l'écran de table d'abord
+  assert.equal(tutoForView('dashboard', 'player').id, 'j-vues');
+  assert.equal(tutoById('mj-vues').role, 'gm');
+  assert.equal(tutoById('mj-vues').steps[0].view, 'ecran-mj');
+  assert.deepEqual(searchTutos(TUTOS, 'personnaliser', (k) => parts.fr[k]).map((x) => x.id), ['j-vues']);
+  assert.deepEqual(searchTutos(TUTOS, 'customizing interface', (k) => parts.en[k]).map((x) => x.id), ['j-vues']);
   const tr = (k) => parts.fr[k] || k;
   assert.deepEqual(searchTutos(tutoGroups('player')[0].list, 'initiative', tr).map((x) => x.id), ['j-soiree']);
   assert.deepEqual(searchTutos(TUTOS, 'écran de table', (k) => parts.fr[k]).map((x) => x.id), ['mj-ecran']);

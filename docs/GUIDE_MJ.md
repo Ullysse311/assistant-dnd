@@ -32,6 +32,13 @@ Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Préparation
 
 Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par défaut : tu la publies au groupe quand la table la découvre.
 
+### Personnaliser l'écran du MJ et proposer des vues
+<!-- aide: vues-mj -->
+
+L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interface » dans le guide du joueur) : **Personnaliser** en haut de l'écran, puis pour chaque panneau la poignée (glisser, ou flèches du clavier), **↑ / ↓**, la taille (P, M, L), **Replier** et l'**œil** pour le masquer (un panneau masqué n'est ni affiché ni chargé ; **Ajouter un panneau** le remet). **Grille** ou **Colonnes**, plusieurs vues (« Combat » avec l'initiative et les personnages en grand, « Préparation » avec les rencontres et les notes…), onglets pour passer de l'une à l'autre, vue de départ, **Exporter / Importer**, **Rétablir par défaut**. La vue **« Par défaut »** est l'écran que tu connais : tous les panneaux, trois colonnes au PC, une au téléphone.
+
+**Proposer une vue aux joueurs** : sur ton **Accueil**, range une vue comme tu la conseilles (par exemple « Combat » : personnage, dés, initiative, états), puis **Personnaliser → Proposer au groupe**, un nom et une note facultative. Chaque joueur la voit dans **Mes vues** et parmi les modèles, et la copie s'il le veut : c'est alors sa vue, il la change librement. Tu ne lis ni ne modifies jamais les vues des joueurs. **Mes vues → Mes vues proposées au groupe** liste tes propositions (8 au plus) ; **Retirer** l'enlève de la liste, sans toucher aux copies déjà faites.
+
 ## 2. La soirée et les gestes vers les téléphones
 <!-- aide: session voyage -->
 
@@ -251,7 +258,7 @@ Le reste (installation, mises à jour, restauration, sécurité) est dans le gui
 
 - **Plus → Aide** : ton guide, celui des joueurs et celui du connecteur Claude ; un administrateur y trouve aussi le guide de déploiement (un joueur ne voit ni ce guide, ni celui du MJ). Sommaire, recherche dans tout le texte, liens vers une section (le bouton de lien d'un titre) et **Ouvrir l'écran**.
 - **Le « ? » de l'en-tête** (ou la touche **?**) ouvre l'aide de l'écran affiché : sur l'écran du MJ, Rencontres, Combat ou la Carte, la partie de ce guide qui en parle, et son tutoriel.
-- **Tutoriels du MJ** : créer ta campagne et inviter, choisir la version de règles, créer du contenu maison, préparer une rencontre, l'écran de table (y afficher la carte, le combat et les infos), lancer la soirée, butin et XP. La bulle du tutoriel reste en bas de l'écran pendant que tu fais, d'écran en écran.
+- **Tutoriels du MJ** : créer ta campagne et inviter, choisir la version de règles, créer du contenu maison, préparer une rencontre, l'écran de table (y afficher la carte, le combat et les infos), lancer la soirée, butin et XP, ton écran du MJ à ta façon (et les vues proposées aux joueurs). La bulle du tutoriel reste en bas de l'écran pendant que tu fais, d'écran en écran.
 - **Premiers pas du MJ**, en tête de l'écran du MJ : campagne créée, joueurs invités, contenu maison, rencontre préparée, écran de table, soirée lancée, butin ou XP donné. Chaque case se coche toute seule quand c'est fait ; **Ranger** retire la liste de l'écran du MJ (elle reste dans l'aide).
 - **Nouveautés** : après une mise à jour, chacun se voit proposer une fois les nouveautés de la version (tirées du journal des versions) ; elles restent dans **Aide → Nouveautés**.
 

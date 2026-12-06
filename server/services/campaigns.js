@@ -10,6 +10,7 @@ import { invalidateNames } from './entries.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { HB_KINDS, checkHidden } from './homebrew.js';
 import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
+import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -27,6 +28,8 @@ export function checkSettings(settings, { creating = false } = {}) {
   if (s.hiddenRefs !== undefined) s.hiddenRefs = checkHidden(s.hiddenRefs);
   // dés sur l'écran de table (MJ) : afficher ou non, seulement pendant un combat, durée d'une carte, taille
   if (s.tvDice !== undefined) s.tvDice = checkTvDice(s.tvDice);
+  // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
+  delete s.layoutTemplates;
   return s;
 }
 /** Réglage « dés sur l'écran de table » : { show, combatOnly, duration (3 à 15 s), size: s|m|l } (remplace tout l'objet). */
@@ -59,7 +62,7 @@ export function listCampaigns(ctx, user) {
     .map((r) => ({ id: r.id, name: r.name, role: r.role, members: r.members, settings: publicSettings(parseJson(r.settings)), createdAt: r.created_at }));
 }
 /** Réglages lisibles par tous les membres (jamais de secret ici). */
-function publicSettings(s) { const { ...rest } = s || {}; delete rest.secret; return rest; }
+function publicSettings(s) { const { ...rest } = s || {}; delete rest.secret; delete rest.layoutTemplates; return rest; }
 
 export function getCampaign(ctx, user, id) {
   const c = ctx.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(id);
@@ -111,7 +114,9 @@ export function getMemberPrefs(ctx, actor) {
 }
 export function setMemberPrefs(ctx, actor, prefs, { merge = true } = {}) {
   const cur = getMemberPrefs(ctx, actor);
-  const next = merge ? { ...cur, ...obj(prefs, { name: 'préférences', maxBytes: 100000 }) } : obj(prefs, { name: 'préférences', maxBytes: 100000 });
+  // vues personnalisées (2.2) : dispositions, sections de la fiche et écrans épinglés nettoyés et bornés (shared/layouts.js)
+  const clean = sanitizeLayoutPrefs(obj(prefs, { name: 'préférences', maxBytes: 100000 }) || {});
+  const next = merge ? { ...cur, ...clean } : clean;
   ctx.db.prepare('UPDATE memberships SET prefs = ? WHERE campaign_id = ? AND user_id = ?').run(toJson(next), actor.campaignId, actor.userId);
   // QA joueur J-39 : un autre personnage actif → les listes de personnages (écran du MJ, groupe du soir) se rechargent
   for (const id of new Set([cur.activeCharacter, next.activeCharacter].filter(Boolean))) {

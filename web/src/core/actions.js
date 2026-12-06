@@ -10,7 +10,8 @@ import { app, views, widgets, signOut } from './app.js';
 import { route, href, go } from './router.js';
 import { undo, canUndo, lastUndoLabel, undoItem, onPush } from './undo.js';
 import { api } from './api.js';
-import { syncDetails, renderSync, siteMapHtml } from './shell.js';
+import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews } from './shell.js';
+import { moveInList, LIMITS } from '../../../shared/layouts.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { setLang } from './i18n.js';
@@ -20,6 +21,7 @@ import { ambient, setAmbient } from './theme.js';
 import { hudActions } from './hud.js';
 import { openTour } from './tour.js';
 import { lastToast } from './dom.js';
+import { store } from './store.js';
 
 /** Menu de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude. */
 function menuSheet(ctx) {
@@ -31,6 +33,7 @@ function menuSheet(ctx) {
     <section class="menu-sec" aria-labelledby="menu-d"><h3 class="nav-more-h" id="menu-d">${esc(t('fd.menu.display'))}</h3>
       ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
       ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${icon('undo')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}</section>
+    ${ctx.cid && ctx.role !== 'guest' ? `<section class="menu-sec" aria-labelledby="menu-p"><h3 class="nav-more-h" id="menu-p">${icon('pin')}<span>${esc(t('pin.title'))}</span></h3>${pinsMenuHtml(ctx)}</section>` : ''}
     ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
     <section class="menu-sec">
       ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${icon('spark')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
@@ -117,6 +120,26 @@ const GLOBAL = {
     app.render();
   },
   'tour-open': () => openTour(),
+  // écrans épinglés (2.2) : préférence de campagne navPins
+  'pins-edit': (el, ctx) => {
+    const s = sheet({ title: `${icon('pin')} ${esc(t('pin.title'))}`, body: pinsSheetBody(ctx), cls: 'pin-sheet' });
+    const off = store.onChange(() => { if (s.el.isConnected) s.setBody(pinsSheetBody(app.ctx())); else off?.(); });
+  },
+  'pin-toggle': (el, ctx) => {
+    const ids = pinnedViews(ctx).map((v) => v.id);
+    const next = el.checked ? [...ids.filter((x) => x !== el.value), el.value].slice(0, LIMITS.pins) : ids.filter((x) => x !== el.value);
+    ctx.setCampaignPrefs({ navPins: next });
+    toast(t(el.checked ? 'pin.added' : 'pin.removed'));
+    app.render();
+  },
+  'pin-move': (el, ctx) => {
+    const ids = pinnedViews(ctx).map((v) => v.id);
+    const to = ids.indexOf(el.dataset.id) + Number(el.dataset.d);
+    if (to < 0 || to >= ids.length) return;
+    ctx.setCampaignPrefs({ navPins: moveInList(ids, el.dataset.id, to) });
+    app.render();
+    setTimeout(() => { const b = document.querySelector(`.pin-sheet [data-a="pin-move"][data-id="${el.dataset.id}"][data-d="${el.dataset.d}"]`); (b && !b.disabled ? b : document.querySelector(`.pin-sheet [data-a="pin-move"][data-id="${el.dataset.id}"]:not([disabled])`))?.focus(); }, 40);
+  },
   ...hudActions,
 };
 export function registerGlobalActions(obj) { Object.assign(GLOBAL, obj); }

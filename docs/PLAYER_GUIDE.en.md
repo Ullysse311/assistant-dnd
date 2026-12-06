@@ -29,6 +29,20 @@ Five spaces sit at the bottom of the screen (on the left on a computer). Each on
 - **Your character banner**, at the top of Tonight and Character: HP, AC, conditions, Concentration, spell slots left, Heroic Inspiration. Tap the HP to record damage or healing.
 - Action messages offer **Undo** for a few seconds.
 
+### Customizing your interface
+<!-- aide: vues -->
+
+Your **Home** (the Tonight dashboard) is arranged the way you like, and you can make several **views** of it: one for combat, one for an investigation night, one with only your notes… Nobody else sees them; they follow you from one device to another, for each campaign.
+
+- **The "Default" view** is the one you have today: it does not change until you change it, cannot be deleted and goes back to the original in one gesture (**Reset**).
+- **Customize** (at the top of Home) switches to arrange mode. Each module has its bar: the **handle** (drag it, or use the arrow keys, Home and End), **↑ / ↓** to move it up or down, the **size** (S: a third of the width, M: half, L: the full width; on a phone everything is in one column, in the same order), **Fold** (only the title stays; one tap opens it for the visit), the **eye** to hide it (it no longer shows, nothing is loaded for it) and the bin. **Grid** or **Columns** (1 to 3) picks the layout. Every change applies at once and can be undone (**↶**). **Done** leaves the mode.
+- **Your views**: **New view** (empty, then **Add a module**), **Duplicate**, **Rename**, **Delete view**. From two views on, tabs under the title switch from one to another in one tap; the **My views** button lists them all. In **My views**, **When you arrive on this screen** picks the view that opens when you arrive (or the last one opened).
+- **Views suggested by the GM**: the GM can prepare a view for the table. It shows up in **My views** (with a badge) and among the templates; **Copy to my views** makes it yours, to change as you like. Nothing is forced on you.
+- **Export / Import**: a view saves as a `.json` file (or is copied) and imports again, for you or another player. The file is checked before it is accepted.
+- **Restore default** (in **My views**) deletes all your views of the screen and goes back to the original display; **↶** brings them back right away.
+- **Your sheet**: **⋯** menu → **Rearrange the sheet** changes the order of the sections under your HP, and for each one **Shown** (untick to hide it) and **Folded** (title only, one tap opens it). **Restore default** brings back the original sheet.
+- **Pinned screens**: **☰** menu → **Pinned** → **Pin screens** (at most 8); they show at the top of the menu and in the PC rail, in the order you choose.
+
 ## 3. Who sees what
 <!-- aide: visibilite carnet settings/confidentialite -->
 
@@ -191,7 +205,7 @@ Without a network, what you enter waits in a queue and is sent when the connecti
 
 - **More → Help** opens the help centre: this guide and the Claude connector guide (the GM also finds theirs there), split into sections with a table of contents. **Search** looks through all the text, ignoring accents ("initiative", "real dice", "attune"…); a result opens its section. **Open the screen**, under a section, takes you to the screen it is about.
 - **The "?" in the header**, next to the name of the screen (or the **?** key on a keyboard), opens the help for the screen you are on, and its tutorial if there is one.
-- **Tutorials**: step-by-step guides to create your character, game night and "My turn", rolling dice, your bag and spells, the notebook and the wiki. A bubble stays at the bottom of the screen while you do it: **Open: …** takes you to the right screen and what to tap is circled (**Show me where** brings it back into view); **Next**, **Previous**, **Done**, and the cross to stop. The tutorial carries on when you change screens.
+- **Tutorials**: step-by-step guides to create your character, game night and "My turn", rolling dice, your bag and spells, the notebook and the wiki, customizing your interface. A bubble stays at the bottom of the screen while you do it: **Open: …** takes you to the right screen and what to tap is circled (**Show me where** brings it back into view); **Next**, **Previous**, **Done**, and the cross to stop. The tutorial carries on when you change screens.
 - **First steps**: a list that ticks itself when each thing is done (character created, first dice roll, an item in your bag, a note in your notebook, a page shared with the group, your first game night). It shows on the Tonight home screen, with the next step and **Show me**; **Put away** removes it from the home screen (it stays in Help, with **Show it again**).
 - **Link to a section**: the link button of a heading copies its address, to send to another member; the link works in English and in French alike.
 - **What's new**: after an update, the Grimoire offers the new version's highlights once; they stay in **Help → What's new**.

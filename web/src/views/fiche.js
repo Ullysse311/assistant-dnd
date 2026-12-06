@@ -7,7 +7,9 @@
    2.0 « l'essentiel d'abord » : PV, CA, états sont dans le bandeau du personnage (core/hud.js) en haut de l'écran ;
    l'en-tête de la fiche est compact, les contrôles secondaires (photo, portrait, historique, réglages, suivi
    léger/complet, personnage actif, nouveau personnage) passent dans le menu « ⋯ » ; les compétences maîtrisées
-   d'abord, les autres repliées. Cette vue fournit au bandeau l'écriture de la fiche (setHudHooks). */
+   d'abord, les autres repliées. Cette vue fournit au bandeau l'écriture de la fiche (setHudHooks).
+   2.2 (vues personnalisées) : en fiche complète, les sections sous les PV se réordonnent et se replient (« ⋯ » →
+   Réorganiser la fiche, ou le chevron de chaque section) ; mémorisé par campagne (préférence `ficheSections`). */
 import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import {
@@ -32,6 +34,8 @@ import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetT
 import { bonusValueText } from './_g1-logic.js';
 import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
+import { app } from '../core/app.js';
+import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
@@ -394,6 +398,76 @@ function switcher(ctx, list, c) {
     <button type="button" class="chip esp-dashed" data-a="esp-new-char">${ctx.icon('plus')}<span>${ctx.th('espace.char.new')}</span></button></div>`;
 }
 
+// ------------------------------------------------------------ sections de la fiche complète (2.2 : ordre et repli)
+const restSection = (ctx, c, d) => `<section class="card esp-card" data-key="rest" aria-labelledby="rt-h"><div class="card-h"><h2 id="rt-h">${ctx.icon('campfire')}${ctx.th('espace.rest.title')}</h2></div>${restsCard(ctx, c, d)}</section>`;
+/** Sections sous les PV, dans l'ordre d'origine : [id, icône, titre(ctx), rendu]. */
+export const FICHE_SECTIONS = [
+  ['atks', 'sword', (ctx) => ctx.t('espace.atk.title'), attacksCard],
+  ['equip', 'shield', (ctx) => ctx.t('g1.eq.title'), equipmentCard],
+  ['magic', 'wand', (ctx) => ctx.t('espace.magic.title'), magicCard],
+  ['actfeats', 'bolt', (ctx) => ctx.t('g1.feat.title'), featuresActCard],
+  ['res', 'flame', (ctx) => ctx.t('espace.res.title'), resourcesCard],
+  ['rest', 'campfire', (ctx) => ctx.t('espace.rest.title'), restSection],
+  ['xp', 'star', (ctx) => ctx.t('g2.xp.title'), xpCardHtml],
+  ['abil', 'user', (ctx) => ctx.t('espace.abilities'), abilitiesCard],
+  ['skills', 'star', (ctx) => ctx.termText('Skills', 'Compétences'), skillsCard],
+  ['bonuses', 'sliders', (ctx) => ctx.t('g1.bon.title'), bonusesCard],
+  ['say', 'speak', (ctx) => ctx.t('g1.say.title'), phrasesCard],
+  ['details', 'scroll', (ctx) => ctx.t('espace.details'), detailsCard],
+  ['feats', 'book', (ctx) => ctx.t('espace.feat.title'), featuresCard],
+];
+const SEC_IDS = FICHE_SECTIONS.map((x) => x[0]);
+const secPrefs = (ctx) => cleanFicheSections(ctx.cprefs?.ficheSections) || { order: [], collapsed: [], hidden: [] };
+const secName = (ctx, id) => (FICHE_SECTIONS.find((x) => x[0] === id)?.[2] || (() => id))(ctx);
+/** Sections repliées ouvertes pour un coup d'œil, le temps de la visite (la préférence ne change pas). */
+const secPeek = new Set();
+/**
+ * Sections dans l'ordre du joueur. Une section masquée n'est pas affichée ; une section repliée n'est qu'une ligne
+ * (titre et chevron) qui s'ouvre d'une touche. open : section forcée ouverte (lien direct vers la magie).
+ */
+function sectionsHtml(ctx, c, d, { open } = {}) {
+  const pref = secPrefs(ctx);
+  const byId = new Map(FICHE_SECTIONS.map((x) => [x[0], x]));
+  const html = orderSections(SEC_IDS, pref.order).map((id) => {
+    if (pref.hidden.includes(id) && id !== open) return '';
+    const [, ic, title, fn] = byId.get(id);
+    const out = fn(ctx, c, d);
+    if (!out) return '';
+    if (!pref.collapsed.includes(id) || id === open) return out;
+    const name = title(ctx);
+    if (!secPeek.has(id)) {
+      return `<section class="card esp-card fd-folded" data-key="fold-${id}" aria-labelledby="fdh-${id}"><h2 id="fdh-${id}"><button type="button" class="fd-fold" data-a="fd-sec-peek" data-sec="${id}" aria-expanded="false">${ctx.icon(ic)}<span>${ctx.esc(name)}</span><span class="sr"> · ${ctx.th('fd.secs.folded')}</span>${ctx.icon('chevd', 'fd-fold-chev')}</button></h2></section>`;
+    }
+    return out.replace('</h2>', `</h2><button type="button" class="iconbtn sm fd-fold-x" data-a="fd-sec-peek" data-sec="${id}" aria-expanded="true" aria-label="${ctx.th('fd.secs.fold', { name })}" title="${ctx.th('fd.secs.foldShort')}">${ctx.icon('chevu')}</button>`);
+  }).join('');
+  const nHidden = pref.hidden.filter((id) => SEC_IDS.includes(id) && id !== open).length;
+  const note = nHidden ? `<section class="card esp-card fd-secs-note" data-key="fd-hidden"><p>${ctx.icon('eyeoff')}<span>${ctx.th('fd.secs.hiddenNote', { n: nHidden })}</span></p><button type="button" class="btn ghost sm" data-a="fd-secs-open">${ctx.icon('layout')}<span>${ctx.th('fd.secs.menu')}</span></button></section>` : '';
+  return html + note;
+}
+/** Feuille « Réorganiser la fiche » : monter, descendre, replier, masquer chaque section ; rétablir l'ordre d'origine. */
+function sectionsSheetBody(ctx) {
+  const { th, esc, icon } = ctx;
+  const pref = secPrefs(ctx);
+  const ids = orderSections(SEC_IDS, pref.order);
+  const byId = new Map(FICHE_SECTIONS.map((x) => [x[0], x]));
+  const changed = pref.order.length || pref.collapsed.length || pref.hidden.length;
+  return `<p class="muted small">${th('fd.secs.intro')}</p><ul class="list fd-secs">${ids.map((id, i) => {
+    const [, ic, title] = byId.get(id);
+    const name = title(ctx);
+    const hidden = pref.hidden.includes(id);
+    return `<li data-key="fs-${id}"${hidden ? ' class="off"' : ''}><span class="grow fd-secs-name">${icon(ic)}<b>${esc(name)}</b></span>
+      <span class="row nowrap fd-secs-ctl"><label class="check"><input type="checkbox" data-a="fd-sec-show" data-sec="${id}"${hidden ? '' : ' checked'}><span>${th('fd.secs.shown')}<span class="sr"> ${esc(name)}</span></span></label>
+      <label class="check"><input type="checkbox" data-a="fd-sec-col" data-sec="${id}"${pref.collapsed.includes(id) ? ' checked' : ''}${hidden ? ' disabled' : ''}><span>${th('fd.secs.foldedShort')}<span class="sr"> ${esc(name)}</span></span></label>
+      <button type="button" class="iconbtn sm" data-a="fd-sec-move" data-sec="${id}" data-d="-1" aria-label="${th('dash.moveUp', { title: name })}"${i === 0 ? ' disabled' : ''}>${icon('up')}</button>
+      <button type="button" class="iconbtn sm" data-a="fd-sec-move" data-sec="${id}" data-d="1" aria-label="${th('dash.moveDown', { title: name })}"${i === ids.length - 1 ? ' disabled' : ''}>${icon('down')}</button></span></li>`;
+  }).join('')}</ul><div class="row"><button type="button" class="btn ghost sm" data-a="fd-secs-reset"${changed ? '' : ' disabled'}>${icon('refresh')}<span>${th('fd.secs.reset')}</span></button></div>`;
+}
+function saveSections(ctx, next, label) {
+  const prev = ctx.cprefs?.ficheSections ?? null;
+  ctx.setCampaignPrefs({ ficheSections: next });
+  if (label) ctx.pushUndo(label, () => ctx.setCampaignPrefs({ ficheSections: prev }));
+}
+
 function render(ctx) {
   const { th, esc, icon } = ctx;
   const { q, list } = myChars(ctx);
@@ -431,11 +505,10 @@ function render(ctx) {
         ${res || `<p class="muted small">${th('espace.res.lightNone')}</p>`}${slotsBlock(ctx, c, d)}</section>
       <section class="card esp-card" data-key="lrest">${restsCard(ctx, c, d)}<p class="hint">${th('espace.mode.lightHint')}</p></section></div>`;
   } else {
-    // l'essentiel d'abord : PV et états (bandeau + carte), attaques, magie, ressources, repos ; puis jets et détails
+    // l'essentiel d'abord : PV et états (bandeau + carte) ; puis les sections dans l'ordre du joueur (2.2), par défaut
+    // attaques, magie, ressources, repos, puis jets et détails
     main = `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
-      ${attacksCard(ctx, c, d)}${equipmentCard(ctx, c, d)}${magicCard(ctx, c, d)}${featuresActCard(ctx, c, d)}${resourcesCard(ctx, c, d)}
-      <section class="card esp-card" data-key="rest" aria-labelledby="rt-h"><div class="card-h"><h2 id="rt-h">${icon('campfire')}${th('espace.rest.title')}</h2></div>${restsCard(ctx, c, d)}</section>${xpCardHtml(ctx, c, d)}
-      ${abilitiesCard(ctx, c, d)}${skillsCard(ctx, c, d)}${bonusesCard(ctx, c, d)}${phrasesCard(ctx, c)}${detailsCard(ctx, c, d)}${featuresCard(ctx, c, d)}</div>`;
+      ${sectionsHtml(ctx, c, d, { open: at === 'magie' ? 'magic' : null })}</div>`;
   }
   const fab = paper ? `<button type="button" class="esp-fab" data-a="f-paper-view" aria-label="${th('espace.paper.open')}" title="${th('espace.paper.open')}" data-key="fab">${icon('paper')}</button>` : '';
   return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;
@@ -455,6 +528,7 @@ function ficheMenu(ctx, c) {
     ${own ? item('f-paper', paper ? 'paper' : 'camera', th(paper ? 'espace.paper.open' : 'espace.paper.add')) : ''}
     ${own ? item('f-portrait', 'user', th('espace.portrait.change')) : ''}
     ${item('f-history', 'clock', th('espace.hist.open'))}
+    ${mode === 'full' ? item('fd-secs-open', 'layout', th('fd.secs.menu')) : ''}
     ${c.sheet ? item('pr-go', 'printer', th('pr.btn.aide'), ` data-href="${esc(printHref(ctx, 'aide', c.id))}"`) : ''}
     ${own ? item('f-settings', 'gear', th('espace.char.settingsShort')) : ''}
     ${own && !isActive && c.status === 'active' ? item('esp-set-active', 'check', th('espace.char.makeActive'), ` data-id="${esc(c.id)}"`) : ''}
@@ -504,6 +578,40 @@ export default {
   },
   render,
   actions: {
+    // sections de la fiche (2.2) : replier / déplier, réorganiser, rétablir
+    'fd-sec-peek': (el, ctx) => {
+      const id = el.dataset.sec;
+      if (secPeek.has(id)) secPeek.delete(id); else secPeek.add(id);
+      ctx.announce(ctx.t(secPeek.has(id) ? 'fd.secs.openedSay' : 'fd.secs.foldedSay', { name: secName(ctx, id) }));
+      app.renderNow();
+      document.querySelector(`[data-a="fd-sec-peek"][data-sec="${id}"]`)?.focus();
+    },
+    'fd-secs-open': (el, ctx) => {
+      const s = ctx.sheet({ title: `${ctx.icon('layout')} ${ctx.th('fd.secs.title')}`, body: sectionsSheetBody(ctx), cls: 'fd-secs-sheet' });
+      const off = ctx.store.onChange(() => { if (s.el.isConnected) s.setBody(sectionsSheetBody(app.ctx())); else off?.(); });
+    },
+    'fd-sec-move': (el, ctx) => {
+      const pref = secPrefs(ctx);
+      const ids = orderSections(SEC_IDS, pref.order);
+      const id = el.dataset.sec;
+      const to = ids.indexOf(id) + Number(el.dataset.d);
+      if (to < 0 || to >= ids.length) return;
+      saveSections(ctx, { ...pref, order: moveInList(ids, id, to) }, ctx.t('fd.secs.undo'));
+      ctx.announce(ctx.t('dash.moved', { pos: to + 1, n: ids.length }));
+      setTimeout(() => { const b = document.querySelector(`.fd-secs [data-a="fd-sec-move"][data-sec="${id}"][data-d="${el.dataset.d}"]`); (b && !b.disabled ? b : document.querySelector(`.fd-secs [data-sec="${id}"]`))?.focus(); }, 30);
+    },
+    'fd-sec-col': (el, ctx) => {
+      const pref = secPrefs(ctx);
+      const id = el.dataset.sec;
+      saveSections(ctx, { ...pref, collapsed: el.checked ? [...new Set([...pref.collapsed, id])] : pref.collapsed.filter((x) => x !== id) }, ctx.t('fd.secs.undo'));
+    },
+    'fd-sec-show': (el, ctx) => {
+      const pref = secPrefs(ctx);
+      const id = el.dataset.sec;
+      saveSections(ctx, { ...pref, hidden: el.checked ? pref.hidden.filter((x) => x !== id) : [...new Set([...pref.hidden, id])] }, ctx.t('fd.secs.undo'));
+      ctx.announce(ctx.t(el.checked ? 'fd.secs.shownSay' : 'fd.secs.hiddenSay', { name: secName(ctx, id) }));
+    },
+    'fd-secs-reset': (el, ctx) => { saveSections(ctx, { order: [], collapsed: [], hidden: [] }, ctx.t('fd.secs.undo')); ctx.toast(ctx.t('fd.secs.resetDone'), { type: 'ok' }); },
     'f-menu': (el, ctx) => { const c = cur(ctx); if (c) ficheMenu(ctx, c); },
     'f-mode': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;

@@ -32,6 +32,13 @@ A sixth space, **GM**, appears for you: **GM screen**, **Prep**, **Encounters**,
 
 A wiki page or quest you create starts with GM visibility by default: share it with the group when the table discovers it.
 
+### Customizing the GM screen and suggesting views
+<!-- aide: vues-mj -->
+
+The **GM screen** is arranged like your Home (see "Customizing your interface" in the player guide): **Customize** at the top of the screen, then for each panel the handle (drag, or arrow keys), **↑ / ↓**, the size (S, M, L), **Fold** and the **eye** to hide it (a hidden panel is neither shown nor loaded; **Add a panel** brings it back). **Grid** or **Columns**, several views ("Combat" with initiative and characters in large, "Prep" with encounters and notes…), tabs to switch between them, a starting view, **Export / Import**, **Restore default**. The **"Default"** view is the screen you know: every panel, three columns on a computer, one on a phone.
+
+**Suggesting a view to the players**: on your **Home**, arrange a view the way you recommend it (for instance "Combat": character, dice, initiative, conditions), then **Customize → Suggest to the group**, a name and an optional note. Each player sees it in **My views** and among the templates, and copies it if they want: it is then their view, to change freely. You never read or change the players' views. **My views → My views suggested to the group** lists your suggestions (at most 8); **Remove** takes one off the list without touching copies already made.
+
 ## 2. Game night and gestures to the phones
 <!-- aide: session voyage -->
 
@@ -254,7 +261,7 @@ Everything else (installation, updates, restore, security) is in the deployment 
 
 - **More → Help**: your guide, the players' guide and the Claude connector guide; an administrator also finds the deployment guide there (a player sees neither that guide nor the GM's). Table of contents, search through all the text, links to a section (the link button of a heading) and **Open the screen**.
 - **The "?" in the header** (or the **?** key) opens the help for the screen you are on: on the GM screen, Encounters, Combat or the Map, the part of this guide about it, and its tutorial.
-- **GM tutorials**: create your campaign and invite, choose the rules version, create homebrew content, prepare an encounter, the table screen (showing the map, combat and information on it), start game night, loot and XP. The tutorial bubble stays at the bottom of the screen while you work, from screen to screen.
+- **GM tutorials**: create your campaign and invite, choose the rules version, create homebrew content, prepare an encounter, the table screen (showing the map, combat and information on it), start game night, loot and XP, your GM screen your way (and views suggested to the players). The tutorial bubble stays at the bottom of the screen while you work, from screen to screen.
 - **GM first steps**, at the top of the GM screen: campaign created, players invited, homebrew content, encounter prepared, table screen, game night started, loot or XP given. Each box ticks itself when it is done; **Put away** removes the list from the GM screen (it stays in Help).
 - **What's new**: after an update, everyone is offered the new version's highlights once (taken from the release notes); they stay in **Help → What's new**.
 

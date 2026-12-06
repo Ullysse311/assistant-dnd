@@ -28,6 +28,7 @@ const FIELDS = {
   'type de secret': 'secret type', 'type': 'type', 'valeur': 'value', 'visibilité': 'visibility', 'vote': 'vote', 'champ': 'field', 'nombre': 'number', 'objet': 'object',
   'cible': 'target', 'libellé': 'label', 'note': 'note', 'motif': 'reason', // motif : XP du MJ (chantier H)
   'taille': 'size', // dés sur l'écran de table
+  'écran': 'screen', // vues personnalisées
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -130,6 +131,11 @@ const EXACT = {
   'Article introuvable.': 'Item not found in this shop.', 'Un invité ne peut rien acheter.': 'Guests cannot buy anything.',
   'Achat introuvable.': 'Purchase not found.', 'Seul l’acheteur peut annuler son achat.': 'Only the buyer can cancel a purchase.',
   'Réglages des dés de l’écran de table invalides.': 'Invalid dice settings for the table screen.',
+  // vues personnalisées
+  'Vue : JSON illisible.': 'View: unreadable JSON.', 'Cette vue est faite pour un autre écran.': 'This view is made for another screen.',
+  'Vue vide : aucun panneau.': 'Empty view: no panels.', 'Vue : panneau inconnu ou mal formé.': 'View: unknown or malformed panel.',
+  'Ce fichier n’est pas une vue du Grimoire.': 'This file is not a Grimoire view.', 'Seul le MJ propose une vue au groupe.': 'Only the GM can suggest a view to the group.',
+  'Vue proposée introuvable.': 'Suggested view not found.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
@@ -159,6 +165,10 @@ const PATTERNS = [
   [/^Contenu maison : (\d+) fiches au plus par campagne\.$/, (m) => `Homebrew: at most ${m[1]} entries per campaign.`],
   [/^Import : (\d+) fiches au plus à la fois\.$/, (m) => `Import: at most ${m[1]} entries at a time.`],
   [/^Fiche n° (\d+) : (.+)$/s, (m) => `Entry #${m[1]}: ${tr(m[2], 'en')}`],
+  // vues personnalisées
+  [/^Vue trop volumineuse \((\d+) Ko au plus\)\.$/, (m) => `View too large (at most ${m[1]} KB).`],
+  [/^Vue : (\d+) panneaux au plus\.$/, (m) => `View: at most ${m[1]} panels.`],
+  [/^Vues proposées : (\d+) au plus, retire-en une d’abord\.$/, (m) => `Suggested views: at most ${m[1]}; remove one first.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

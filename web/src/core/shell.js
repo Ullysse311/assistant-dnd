@@ -13,6 +13,7 @@ import { canUndo, lastUndoLabel, onUndo } from './undo.js';
 import { store } from './store.js';
 import { visibleSpaces, locate, landingView, tabLanding, barSpaces, isSpace, SPACES } from './spaces.js';
 import { hudHtml, hudCharacter, hudSpaces } from './hud.js';
+import { cleanIdList, LIMITS } from '../../../shared/layouts.js';
 
 let lastCtx = null;
 /**
@@ -75,6 +76,37 @@ export { isSpace };
 const viewHref = (ctx, id) => href({ cid: ctx.cid, view: id === 'dashboard' ? '' : id });
 /** Libellé d'un écran dans son espace (« Ce soir » est l'espace : l'écran de séance s'y appelle « Séance »). */
 export const viewLabel = (v) => (['dashboard', 'session', 'moi'].includes(v.id) ? t('fd.tab.' + v.id) : t(v.navTitle || v.title));
+/**
+ * Écrans épinglés (2.2, préférence de campagne `navPins`) : raccourcis dans le rail du PC et en tête du menu ☰.
+ * Seuls les écrans encore permis au rôle sont gardés, dans l'ordre choisi.
+ */
+export function pinnedViews(ctx) {
+  const pins = cleanIdList(ctx?.cprefs?.navPins, LIMITS.pins);
+  if (!pins.length || !ctx.cid) return [];
+  const all = new Map(navViews(ctx).map((v) => [v.id, v]));
+  return pins.map((id) => all.get(id)).filter(Boolean);
+}
+/** Feuille « Écrans épinglés » : tous les écrans du rôle par espace, case « Épinglé », ordre des épinglés. */
+export function pinsSheetBody(ctx) {
+  const pins = pinnedViews(ctx);
+  const ids = pins.map((v) => v.id);
+  const full = ids.length >= LIMITS.pins;
+  const order = pins.length ? `<h3 class="nav-more-h">${th('pin.order')}</h3><ul class="list pin-list" data-key="pin-order">${pins.map((v, i) => `<li data-key="po-${esc(v.id)}">${icon(v.icon || 'grid')}<span class="grow">${esc(viewLabel(v))}</span>
+      <button type="button" class="iconbtn sm" data-a="pin-move" data-id="${esc(v.id)}" data-d="-1" aria-label="${th('dash.moveUp', { title: viewLabel(v) })}"${i === 0 ? ' disabled' : ''}>${icon('up')}</button>
+      <button type="button" class="iconbtn sm" data-a="pin-move" data-id="${esc(v.id)}" data-d="1" aria-label="${th('dash.moveDown', { title: viewLabel(v) })}"${i === pins.length - 1 ? ' disabled' : ''}>${icon('down')}</button></li>`).join('')}</ul>` : '';
+  const groups = visibleSpaces({ views: appViews(), role: ctx.role, prefs: {} }).map((s) => `<section data-key="pg-${s.id}"><h3 class="nav-more-h">${icon(s.icon)}<span>${esc(spaceLabel(s.id))}</span></h3><ul class="list pin-list">${s.tabs.flatMap((tab) => tab.views).map((v) => {
+    const on = ids.includes(v.id);
+    return `<li data-key="pv-${esc(v.id)}"><label class="check"><input type="checkbox" data-a="pin-toggle" value="${esc(v.id)}"${on ? ' checked' : ''}${!on && full ? ' disabled' : ''}><span>${icon(v.icon || 'grid')} ${esc(viewLabel(v))}</span></label></li>`;
+  }).join('')}</ul></section>`).join('');
+  return `<p class="muted small">${th('pin.intro', { n: LIMITS.pins })}</p>${full ? `<p class="hint small">${th('pin.full', { n: LIMITS.pins })}</p>` : ''}${order}${groups}`;
+}
+/** Raccourcis épinglés du menu ☰ (pastilles), avec « Épingler… ». */
+export function pinsMenuHtml(ctx) {
+  const pins = pinnedViews(ctx);
+  const cur = ctx.view?.id;
+  return `<div class="nav-pins" data-key="nav-pins">${pins.map((v) => `<a href="${esc(viewHref(ctx, v.id))}"${v.id === cur ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${esc(viewLabel(v))}</span></a>`).join('')}
+    <button type="button" class="btn ghost sm" data-a="pins-edit">${icon('pin')}<span>${th(pins.length ? 'pin.edit' : 'pin.add')}</span></button></div>`;
+}
 const tabLabel = (ctx, tab) => (tab.views.length > 1 || tab.id !== tab.views[0].id ? t('fd.tab.' + tab.id) : viewLabel(tab.views[0]));
 const spaceLabel = (id) => t('fd.space.' + id);
 
@@ -197,12 +229,20 @@ export function render(ctx) {
     ? `<div class="rail-sub" data-key="rs-${s.id}">${s.tabs.map((tab) => { const on = here.tab && tab.id === here.tab.id; return `<a class="rail-s${on ? ' on' : ''}" data-key="rst-${esc(tab.id)}" href="${esc(viewHref(ctx, on ? tab.views[0].id : tabLanding(tab, mem)))}"${on ? ' aria-current="true"' : ''}>${esc(tabLabel(ctx, tab))}</a>`; }).join('')}</div>` : '');
   morph(document.getElementById('rail'), `
     <a class="rail-brand" href="${ctx.cid ? esc(href({ cid: ctx.cid })) : '#/campaigns'}" data-key="brand" aria-label="${esc(ctx.campaign?.name || t('app.name'))}">${emblem(info.motif)}<span><b>${th('app.name')}</b>${ctx.campaign ? `<small>${esc(ctx.campaign.name)}</small>` : ''}</span></a>
-    <nav class="rail-nav" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? spaces.map((s) => spaceItem(s, 'rail-i') + railSub(s)).join('')
+    <nav class="rail-nav" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? spaces.map((s) => spaceItem(s, 'rail-i') + railSub(s)).join('') + railPins(ctx)
       : `<a class="rail-i" href="#/campaigns"${ctx.view?.id === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="rail-i" href="#/settings"${ctx.view?.id === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`}</nav>
     <div class="rail-sep" data-key="sep"></div>
     <button type="button" class="rail-i rail-toggle" data-key="rtog" data-a="rail-toggle" aria-expanded="${wide}" aria-label="${th(wide ? 'fd.rail.collapse' : 'fd.rail.expand')}" title="${th(wide ? 'fd.rail.collapse' : 'fd.rail.expand')}">${icon(wide ? 'chevl' : 'chev')}<span>${th(wide ? 'fd.rail.collapse' : 'fd.rail.expand')}</span></button>
     ${ctx.cid ? `<a class="rail-i" data-key="camps" href="#/campaigns" title="${th('nav.switchCampaign')}">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a>` : ''}
     ${me ? `<div class="rail-user" data-key="user">${icon('user')}<span class="grow">${esc(me.displayName || me.username)}</span><button type="button" class="iconbtn sm" data-a="logout" aria-label="${th('auth.logout')}" title="${th('auth.logout')}">${icon('logout')}</button></div>` : ''}`);
+}
+
+/** Écrans épinglés dans le rail du PC (sous les espaces). */
+function railPins(ctx) {
+  const pins = pinnedViews(ctx);
+  if (!pins.length) return '';
+  const wide = !!ctx.prefs?.railWide;
+  return `<div class="rail-pins" data-key="rail-pins" role="group" aria-label="${th('pin.title')}"><span class="rail-pins-h" aria-hidden="true">${th(wide ? 'pin.title' : 'pin.short')}</span>${pins.map((v) => `<a class="rail-i rail-pin${ctx.view?.id === v.id ? ' on' : ''}" data-key="rp-${esc(v.id)}" href="${esc(viewHref(ctx, v.id))}" title="${esc(viewLabel(v))}">${icon(v.icon || 'grid')}<span>${esc(viewLabel(v))}</span></a>`).join('')}</div>`;
 }
 
 /** Écrans « en trop » (1.x) : sans objet en 2.0, gardé pour compatibilité. */

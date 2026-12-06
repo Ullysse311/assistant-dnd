@@ -202,7 +202,7 @@ test('préférences par campagne (tableau de bord) et profil', async () => {
   await julien.patch(`/api/campaigns/${cid}/prefs`, { theme: 'tobin' });
   const p = (await julien.get(`/api/campaigns/${cid}/prefs`)).body;
   assert.equal(p.theme, 'tobin');
-  assert.equal(p.dashboard.pages[0].widgets[0], 'hp');
+  assert.equal(p.dashboard.pages[0].widgets[0].type, 'hp', 'un nom de module seul devient un panneau (vues 2.2)');
   assert.deepEqual((await remy.get(`/api/campaigns/${cid}/prefs`)).body, {}, 'chacun ses réglages');
   const u = (await julien.patch('/api/me', { displayName: 'Julien B', lang: 'en', prefs: { textSize: 'l' } })).body.user;
   assert.equal(u.lang, 'en'); assert.equal(u.prefs.textSize, 'l');

@@ -6,7 +6,9 @@
    MJ, sinon un par joueur ; QA B-13), regroupés par joueur ; suivi léger sans Perception ni Intuition inventées (B-18) ;
    XP (attribution, journal) ou jalons ; fiche d'un PJ vue par le MJ avec ses bonus du MJ ; écran de table (jetons).
    Outils de table (_mj-outils.js) : minuteur, monnaie (conversion, partage, poids), compteurs du MJ.
-   Temps qui passe (_temps.js) : heure, lumière, météo, torches et sorts à durée. */
+   Temps qui passe (_temps.js) : heure, lumière, météo, torches et sorts à durée.
+   2.2 (vues personnalisées, _vues.js) : le MJ range ses panneaux comme il veut (ordre, taille, masqués, grille ou
+   colonnes) dans plusieurs vues ; sans réglage, l'écran par défaut (tous les panneaux, trois colonnes au PC). */
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -24,6 +26,8 @@ import { outilsBody, outilsActions, outilsForms } from './_mj-outils.js';
 import { tempsCard, tempsActions } from './_temps.js';
 import { firstStepsMini } from './_aide.js';
 import { srdRef } from './_peek.js';
+import { activePage, slotFrame, gridAttrs, isFolded } from '../core/dashboard.js';
+import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -187,15 +191,30 @@ function compendiumPanel(ctx) {
   return panel(ctx, 'srd', 'book', 'mj.screen.compendium', body);
 }
 
+/** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
+const PANELS = { init: initiativePanel, party: partyPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
+
 export default {
   id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'],
+  onEnter() { installLayoutDrag(MJ); },
   render(ctx) {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);
-    return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', '', '')}${firstStepsMini(ctx)}
-      <div class="mj-screen" data-key="screen">${initiativePanel(ctx)}${partyPanel(ctx)}${toolsPanel(ctx)}${timePanel(ctx)}${inboxPanel(ctx)}${revealsPanel(ctx)}${encountersPanel(ctx)}${prepPanel(ctx)}${tvPanel(ctx)}${compendiumPanel(ctx)}</div>`;
+    const editing = !!ctx.ui.editing;
+    const d = layoutOf(ctx, MJ);
+    const page = activePage(d);
+    // un panneau masqué n'est ni dessiné ni chargé (sauf en mode « Personnaliser », sans son contenu)
+    const n = page.widgets.length;
+    const slots = page.widgets.map((w, i) => (PANELS[w.type] && (editing || !w.hidden)
+      ? slotFrame({ w, title: MJ.item(ctx, w.type).title, iconName: MJ.item(ctx, w.type).icon, inner: w.hidden || isFolded(w, editing) ? '' : PANELS[w.type](ctx), editing, index: i, count: n }) : '')).join('');
+    const empty = !page.widgets.some((w) => PANELS[w.type] && !w.hidden) && !editing
+      ? `<div class="card empty" data-key="mj-empty"><p>${ctx.th('lay.allHidden')}</p><button type="button" class="btn primary" data-a="dash-edit">${ctx.icon('sliders')}<span>${ctx.th('lay.customize')}</span></button></div>` : '';
+    return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', headButtons(ctx, MJ, d, { editing }), '')}${editing ? editingLine(ctx, d) : firstStepsMini(ctx)}${viewTabs(ctx, MJ, d, { editing })}${editing ? editBar(ctx, MJ, d) : ''}
+      ${empty}<div class="lay${editing ? ' editing' : ''}" data-key="screen-wrap"${editing ? ' data-lay-edit="1"' : ''}><div class="mj-screen${gridAttrs(page)}" id="mj-screen" data-key="screen-${ctx.esc(page.id)}">${slots}</div></div>${gripHelp(ctx)}`;
   },
+  keys: layoutKeys(MJ),
   actions: {
+    ...layoutActions(MJ),
     'mj-turn': async (el, ctx) => {
       el.disabled = true;
       try {

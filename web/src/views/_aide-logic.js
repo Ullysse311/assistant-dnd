@@ -55,6 +55,14 @@ export const TUTOS = [
     { k: 'xp', view: 'ecran-mj' },
     { k: 'milestones', view: 'settings', id: 'campagne', target: '[data-key="mh-rules"]' },
   ] },
+  // interface personnalisable (2.2) : écran du MJ rangé à sa façon, vues proposées aux joueurs
+  { id: 'mj-vues', role: 'gm', steps: [
+    { k: 'customize', view: 'ecran-mj', target: '[data-a="dash-edit"]' },
+    { k: 'arrange', view: 'ecran-mj' },
+    { k: 'views', view: 'ecran-mj' },
+    { k: 'propose', view: 'dashboard', target: '[data-a="dash-edit"]' },
+    { k: 'players', view: 'dashboard' },
+  ] },
   { id: 'j-perso', role: 'player', steps: [
     { k: 'new', view: 'fiche', target: '[data-a="esp-new-char"], [data-a="f-menu"]' },
     { k: 'guided', view: 'fiche' },
@@ -81,6 +89,14 @@ export const TUTOS = [
     { k: 'base', view: 'wiki', target: '[data-a="wk-new"]' },
     { k: 'share', view: 'wiki' },
     { k: 'links', view: 'wiki' },
+  ] },
+  // interface personnalisable (2.2) : Accueil en vues, fiche réorganisée
+  { id: 'j-vues', role: 'player', steps: [
+    { k: 'customize', view: 'dashboard', target: '[data-a="dash-edit"]' },
+    { k: 'arrange', view: 'dashboard' },
+    { k: 'views', view: 'dashboard' },
+    { k: 'share', view: 'dashboard' },
+    { k: 'sheet', view: 'fiche', target: '[data-a="f-menu"]' },
   ] },
 ];
 

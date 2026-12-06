@@ -1,0 +1,111 @@
+/* Vues personnalisées (2.2) : grille ou colonnes, emplacements de l'écran du MJ, mode « Personnaliser », panneaux
+   masqués, repères du glisser-déposer, sélecteur de vues, sections repliables de la fiche, écrans épinglés. */
+
+/* ------------------------------------------------------------ dispositions */
+.lay { container-type: inline-size; }
+/* écran du MJ en grille : six colonnes, aux mêmes seuils que l'écran d'avant la 2.2 (vue « Par défaut » identique :
+   une colonne au téléphone, deux dès 760 px, trois dès 1200 px) */
+.mj-screen.lay-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.lay-slot { grid-column: span 6; position: relative; min-width: 0; display: flex; flex-direction: column; }
+.mj-screen.lay-grid > .lay-slot { grid-column: span 6; }
+.lay-slot > .card { flex: 1 1 auto; }
+@media (min-width: 760px) { .mj-screen.lay-grid > .lay-slot.wd-s, .mj-screen.lay-grid > .lay-slot.wd-m { grid-column: span 3; } }
+@media (min-width: 1200px) { .mj-screen.lay-grid > .lay-slot.wd-s { grid-column: span 2; } }
+/* colonnes : remplies de haut en bas dans l'ordre choisi ; un panneau large prend toute la largeur ; une colonne au téléphone */
+.dash-grid.lay-cols, .mj-screen.lay-cols { display: block; columns: 1; column-gap: var(--gap); }
+.lay-cols > * { break-inside: avoid; margin-bottom: var(--gap); width: 100%; }
+.lay-cols > .wd-l { column-span: all; }
+@container (min-width: 560px) { .lay-cols.lay-c2, .lay-cols.lay-c3 { columns: 2; } }
+@container (min-width: 980px) { .lay-cols.lay-c3 { columns: 3; } }
+
+/* ------------------------------------------------------------ mode « Personnaliser » */
+.lay.editing .wd-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: space-between; margin: 0 0 8px; padding: 4px; border-radius: var(--radius); background: var(--surface2); border: 1px dashed color-mix(in srgb, var(--brand) 55%, transparent); }
+.lay.editing .wd-tools .seg { padding: 2px; }
+.lay.editing .wd-tools .seg span, .dash.editing .wd-tools .seg span { min-height: 44px; min-width: 44px; justify-content: center; padding: 0 10px; }
+.lay.editing .wd-tools .iconbtn.sm, .dash.editing .wd-tools .iconbtn.sm { width: 44px; height: 44px; }
+.lay.editing .lay-slot > .card { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 3px; }
+.wd-tools .iconbtn.on { background: var(--chip); color: var(--chip-ink); }
+.lay-slot.dragging { opacity: .9; z-index: 40; transition: none; pointer-events: none; }
+.lay-slot.dragging > .card { box-shadow: 0 18px 40px rgb(0 0 0 / .3); }
+.lay-slot.drop-before::before, .lay-slot.drop-after::after { content: ""; position: absolute; z-index: 5; background: var(--brand); border-radius: 3px; }
+.lay-slot.drop-before::before { left: -9px; top: 8px; bottom: 8px; width: 5px; }
+.lay-slot.drop-after::after { right: -9px; top: 8px; bottom: 8px; width: 5px; }
+/* panneau sur toute la largeur ou en colonnes : le repère est une barre horizontale au-dessus ou en dessous */
+[data-w].drop-y.drop-before::before { left: 8px; right: 8px; top: -9px; bottom: auto; width: auto; height: 5px; }
+[data-w].drop-y.drop-after::after { left: 8px; right: 8px; bottom: -9px; top: auto; width: auto; height: 5px; }
+/* panneaux repliés : le titre seul, une touche l'ouvre le temps de la visite */
+.wd.wd-folded { min-height: 0; }
+.wd.wd-folded .wd-h { margin-bottom: 0; }
+.dash.editing .wd.wd-folded .wd-h, .lay-folded .wd-fold-h { margin-bottom: 4px; }
+.wd-fold-h { display: flex; align-items: center; gap: 8px; font-size: 1.15rem; margin: 0; width: 100%; }
+.wd-fold-h > .ic { color: var(--brand); }
+.wd-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; text-align: left; }
+.wd-fold > .ic:first-child { color: var(--brand); }
+.wd-fold .wd-fold-chev { margin-left: auto; color: var(--muted); }
+.lay-folded { padding-top: 6px; padding-bottom: 6px; }
+.wd-peek, .fd-fold-x { min-width: 44px; min-height: 44px; }
+/* panneaux masqués (visibles seulement ici) */
+.wd.wd-hidden, .lay-hidden-card { border-style: dashed; box-shadow: none; background: var(--surface2); min-height: 0; }
+.lay-hidden-h { font-size: 1.05rem; margin-bottom: 4px; }
+.lay-hidden-note { display: flex; align-items: center; gap: 8px; color: var(--muted); margin: 0; }
+.lay-hidden-note .ic { flex: none; }
+
+/* ------------------------------------------------------------ barre et sélecteur de vues */
+.lay-bar { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; margin-bottom: var(--gap); border-radius: var(--radius); background: var(--surface2); border: var(--border); }
+.lay-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lay-bar .btn.sm, .lay-sheet .btn.sm, .lay-vfoot .btn.sm { min-height: 44px; }
+.lay-bar .seg span { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.lay-bar .lay-ib { padding: 3px 10px; }
+.lay-editing { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+.lay-editing .ic { color: var(--brand); flex: none; }
+.lay-bar .lay-ib .pill { margin-left: 2px; }
+/* au téléphone : les gestes de la vue en icônes (44 px), le nom reste dans aria-label et l'infobulle */
+@media (max-width: 699px) { .lay-bar .lay-ib { min-width: 44px; padding: 0; } .lay-bar .lay-ib .lay-lbl { display: none; } .lay-bar .lay-row { gap: 4px; } }
+.ptab { display: inline-flex; align-items: center; gap: 6px; }
+.ptab.def .ic { width: 16px; height: 16px; }
+.lay-views-btn { max-width: 60vw; }
+.lay-views-btn .lay-vname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22ch; }
+.lay-views-btn .pill { margin-left: 2px; }
+.lay-vlist li { display: flex; align-items: center; gap: 6px; }
+.lay-vlist li.on { background: color-mix(in srgb, var(--brand) 10%, transparent); border-radius: var(--radius); }
+.lay-vopen { flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; min-height: 44px; }
+.lay-vopen .t { display: inline-flex; align-items: center; gap: 6px; }
+.lay-vlist .iconbtn.sm, .lay-tpls .btn.sm { min-width: 44px; min-height: 44px; }
+.lay-tpls { margin-top: var(--gap); }
+.lay-vfoot { margin-top: var(--gap); justify-content: space-between; }
+.lay-json { font-family: var(--font-mono, ui-monospace, monospace); font-size: .85rem; width: 100%; }
+.tpl-gm { border-style: dashed; }
+.tpl-gm .pill { align-self: flex-start; }
+
+/* ------------------------------------------------------------ fiche : sections repliables et masquées */
+.card-h > h2 + .fd-fold-x { margin-left: auto; }
+.fd-folded { padding-top: 6px; padding-bottom: 6px; }
+.fd-folded h2 { margin: 0; }
+.fd-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; padding: 0; }
+.fd-fold .ic:first-child { color: var(--brand); }
+.fd-fold .fd-fold-chev { margin-left: auto; color: var(--muted); }
+.fd-secs li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fd-secs li.off .fd-secs-name { color: var(--muted); }
+.fd-secs-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 12ch; }
+.fd-secs-name .ic { color: var(--brand); flex: none; }
+.fd-secs-ctl { gap: 4px; margin-left: auto; }
+.fd-secs .iconbtn.sm { width: 44px; height: 44px; }
+.fd-secs .check { min-height: 44px; padding: 0 4px; }
+.fd-secs-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-style: dashed; box-shadow: none; }
+.fd-secs-note p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); }
+.fd-secs-note .btn.sm { min-height: 44px; }
+/* vue de départ (feuille « Mes vues ») */
+.lay-start { border: 0; padding: 0; margin: var(--gap) 0 0; display: flex; flex-direction: column; gap: 2px; }
+.lay-start legend { display: flex; align-items: center; gap: 6px; padding: 0; margin-bottom: 4px; }
+.lay-start .check { min-height: 44px; }
+
+/* ------------------------------------------------------------ écrans épinglés */
+.rail-pins { display: flex; flex-direction: column; gap: 2px; }
+.rail-pins-h { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 12px 2px; }
+#app:not(.rail-wide) .rail-pins-h { text-align: center; padding: 6px 2px 2px; }
+.nav-pins { display: flex; flex-wrap: wrap; gap: 6px; }
+.nav-pins a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: var(--border); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; }
+.nav-pins a[aria-current="page"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.pin-list li { display: flex; align-items: center; gap: 6px; }
+.pin-list .check { flex: 1 1 auto; min-height: 44px; }
+.pin-list .iconbtn.sm { width: 44px; height: 44px; }

@@ -10,7 +10,7 @@
    Accessible ensuite depuis les réglages (« Revoir l'accueil ») : #/c/<cid>/accueil. */
 import { themePicker } from './_shared.js';
 import { app, views } from '../core/app.js';
-import { TEMPLATES, normalize, applyTemplate, activePage, templatePreview } from '../core/dashboard.js';
+import { TEMPLATES, normalize, applyTemplate, activePage, templatePreview, pageLabel } from '../core/dashboard.js';
 import { CLASSES, SPECIES } from '../../../shared/rules/classes.js';
 import { onRoute, route as currentRoute, go, href } from '../core/router.js';
 import { api } from '../core/api.js';
@@ -124,7 +124,7 @@ function stepDashboard(ctx) {
   return `<p>${th('outils.wel.dash.text')}</p>
     <div class="ou-tpls" role="radiogroup" aria-label="${th('outils.wel.dash.label')}">${list.map((x) => `<label class="card ou-tpl" data-key="wt-${x.id}"><input type="radio" name="ou-tpl" value="${x.id}" data-a="ou-wel-tpl"${chosen === x.id ? ' checked' : ''}>
       <b>${icon(x.icon)}${th('dash.tpl.' + x.id)}</b><span>${th('dash.tpl.' + x.id + '.desc')}</span>${templatePreview(x)}</label>`).join('')}</div>
-    <p class="hint">${d ? th('outils.wel.dash.has', { name: activePage(d)?.name || '' }) : th('outils.wel.dash.hint')}</p>
+    <p class="hint">${d ? th('outils.wel.dash.has', { name: pageLabel(activePage(d)) }) : th('outils.wel.dash.hint')}</p>
     ${installCard(ctx)}`;
 }
 

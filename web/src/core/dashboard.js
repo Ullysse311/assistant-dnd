@@ -1,14 +1,22 @@
-/* Moteur du tableau de bord : modèle (pages de modules), modèles de départ, rendu de la grille,
-   glisser-déposer (pointeur : souris, doigt, stylet) et déplacement au clavier.
-   Disposition enregistrée dans les préférences de campagne (cprefs.dashboard) :
-   { v: 1, active: '<idPage>', pages: [{ id, name, widgets: [{ id, type, size: 's'|'m'|'l' }] }] } */
-import { uid, clone, esc } from './util.js';
+/* Moteur des écrans disposables (tableau de bord, écran du MJ) : modèles de départ, cadre d'un panneau en mode
+   « Personnaliser » (poignée, monter, descendre, taille, masquer, retirer), glisser-déposer au pointeur (souris, doigt,
+   stylet ; aucune bibliothèque) et déplacement au clavier.
+   Le modèle des vues (une disposition = plusieurs vues, dont « Par défaut ») est dans shared/layouts.js, commun au
+   serveur qui le valide : préférence de campagne `dashboard` (et `ecranMj` pour l'écran du MJ). */
+import { esc } from './util.js';
 import { t, th } from './i18n.js';
 import { icon } from './icons.js';
+import { SIZES, normalizeLayout, activePage, addPage, replaceWidgets, newLayout, mkWidgets } from '../../../shared/layouts.js';
 
-export const SIZES = ['s', 'm', 'l'];
+export { SIZES, activePage, addPage };
+export {
+  addWidget, removeWidget, resizeWidget, moveWidget, toggleWidget, collapseWidget, renamePage, removePage, setActive, duplicatePage,
+  setPageLayout, replaceWidgets, exportView, parseView, defaultPage, canAddPage, setStart, startPageId, LIMITS,
+} from '../../../shared/layouts.js';
+/** Copie normalisée (v2) d'une disposition, ou null : tolère les données anciennes (v1) ou partielles. */
+export const normalize = (d) => normalizeLayout(d);
 
-/** Modèles de départ. Un type de module encore absent du registre est gardé mais n'apparaît qu'en mode édition. */
+/** Modèles de départ. Un type de module encore absent du registre est gardé mais n'apparaît qu'en mode « Personnaliser ». */
 export const TEMPLATES = [
   { id: 'papier', icon: 'feather', widgets: [['notes', 'l'], ['quetes', 'm'], ['des', 's'], ['session', 's']] },
   { id: 'combat', icon: 'sword', widgets: [['perso', 'l'], ['des', 'm'], ['initiative', 'm'], ['etats', 's']] },
@@ -16,79 +24,108 @@ export const TEMPLATES = [
   { id: 'chroniqueur', icon: 'scroll', widgets: [['journal', 'l'], ['notes', 'm'], ['quetes', 'm'], ['pnj', 'm'], ['chronologie', 'm']] },
   { id: 'mj', icon: 'castle', roles: ['gm'], widgets: [['initiative', 'l'], ['groupe', 'm'], ['pnj', 'm'], ['notes', 'm'], ['butin', 's'], ['des', 's']] },
 ];
-
-const mkWidget = (type, size = 'm') => ({ id: uid('w'), type, size: SIZES.includes(size) ? size : 'm' });
-const mkPage = (name, widgets = []) => ({ id: uid('p'), name, widgets });
-
-/** Copie normalisée (tolère les données anciennes ou partielles). */
-export function normalize(d) {
-  if (!d || !Array.isArray(d.pages) || !d.pages.length) return null;
-  const pages = d.pages.filter((p) => p && p.id).map((p) => ({ id: String(p.id), name: String(p.name || ''), widgets: (Array.isArray(p.widgets) ? p.widgets : []).filter((w) => w && w.id && w.type).map((w) => ({ id: String(w.id), type: String(w.type), size: SIZES.includes(w.size) ? w.size : 'm' })) }));
-  if (!pages.length) return null;
-  return { v: 1, active: pages.some((p) => p.id === d.active) ? d.active : pages[0].id, pages };
+/** Modèle de la vue « Par défaut » quand on ne sait pas d'où elle vient (dispositions de la 2.1) : selon le rôle. */
+export const roleTemplate = (role) => (role === 'gm' ? 'mj' : 'complet');
+/** Panneaux d'origine d'une vue (Réinitialiser) : son modèle, la vue proposée par le MJ copiée, sinon le modèle du rôle. */
+export function originWidgets(page, { role, gmTemplates = [] } = {}) {
+  const m = /^(tpl|gm):(.+)$/.exec(page?.from || '');
+  if (m?.[1] === 'gm') { const g = gmTemplates.find((x) => x.id === m[2]); if (g) return g.view.widgets; }
+  const tpl = TEMPLATES.find((x) => x.id === (m?.[1] === 'tpl' ? m[2] : null)) || (page?.def ? TEMPLATES.find((x) => x.id === roleTemplate(role)) : null);
+  return tpl ? tpl.widgets : null;
 }
-export const activePage = (d) => d?.pages.find((p) => p.id === d.active) || d?.pages[0] || null;
+/** Nom affiché d'une vue : « Par défaut » pour la première (traduit, jamais renommée), sinon son nom. */
+export const pageLabel = (p) => (p?.def ? t('lay.default') : p?.name || t('dash.untitled'));
 
-/** Tableau neuf à partir d'un modèle (mode 'new' : ajoute une page ; 'replace' : remplace la page active). */
+/** Tableau neuf à partir d'un modèle (mode 'new' : ajoute une vue ; 'replace' : remplace la vue active). */
 export function applyTemplate(d, tplId, mode = 'new') {
   const tpl = TEMPLATES.find((x) => x.id === tplId);
   if (!tpl) return d;
-  const page = mkPage(t(`dash.tpl.${tpl.id}`), tpl.widgets.map(([type, size]) => mkWidget(type, size)));
-  if (!d) return { v: 1, active: page.id, pages: [page] };
-  const n = clone(d);
-  if (mode === 'replace') {
-    const i = n.pages.findIndex((p) => p.id === n.active);
-    page.id = n.pages[i].id;
-    n.pages[i] = page;
-  } else { n.pages.push(page); n.active = page.id; }
-  return n;
+  if (!d) return newLayout(mkWidgets(tpl.widgets), { from: `tpl:${tpl.id}` });
+  if (mode === 'replace') return replaceWidgets(d, d.active, tpl.widgets, { from: `tpl:${tpl.id}` });
+  return addPage(d, t(`dash.tpl.${tpl.id}`), tpl.widgets, { from: `tpl:${tpl.id}` });
 }
-function onPage(d, fn) { const n = clone(d); const p = activePage(n); fn(p, n); return n; }
-export const addWidget = (d, type, size) => onPage(d, (p) => p.widgets.push(mkWidget(type, size)));
-export const removeWidget = (d, wid) => onPage(d, (p) => { p.widgets = p.widgets.filter((w) => w.id !== wid); });
-export const resizeWidget = (d, wid, size) => onPage(d, (p) => { const w = p.widgets.find((x) => x.id === wid); if (w && SIZES.includes(size)) w.size = size; });
-/** Déplace un module à l'index to (borné). */
-export const moveWidget = (d, wid, to) => onPage(d, (p) => {
-  const i = p.widgets.findIndex((w) => w.id === wid);
-  if (i < 0) return;
-  const [w] = p.widgets.splice(i, 1);
-  p.widgets.splice(Math.max(0, Math.min(p.widgets.length, to)), 0, w);
-});
-export const addPage = (d, name) => { const n = clone(d) || { v: 1, pages: [] }; const p = mkPage(name); n.pages.push(p); n.active = p.id; return n; };
-export const renamePage = (d, pid, name) => { const n = clone(d); const p = n.pages.find((x) => x.id === pid); if (p) p.name = name; return n; };
-export const removePage = (d, pid) => { const n = clone(d); n.pages = n.pages.filter((p) => p.id !== pid); if (!n.pages.length) return null; if (n.active === pid) n.active = n.pages[0].id; return n; };
-export const setActive = (d, pid) => ({ ...clone(d), active: pid });
 
 /** Mini-aperçu d'un modèle (pavés aux tailles des modules). */
-export const templatePreview = (tpl) => `<span class="tpl-mini" aria-hidden="true">${tpl.widgets.map(([, s]) => `<i class="${s}"></i>`).join('')}</span>`;
+export const templatePreview = (tpl) => `<span class="tpl-mini" aria-hidden="true">${(tpl.widgets || []).map((x) => `<i class="${Array.isArray(x) ? x[1] : x.size || 'm'}"></i>`).join('')}</span>`;
+
+// ------------------------------------------------------------ panneaux repliés
+/** Panneaux repliés ouverts pour un coup d'œil (le temps de la visite, sans toucher à la vue enregistrée). */
+const peeks = new Set();
+export const togglePeek = (wid) => { if (peeks.has(wid)) peeks.delete(wid); else peeks.add(wid); return peeks.has(wid); };
+/** Panneau montré replié : réglé replié, pas masqué, et pas ouvert pour un coup d'œil (toujours replié en mode « Personnaliser »). */
+export const isFolded = (w, editing) => !!w?.collapsed && !w.hidden && (editing || !peeks.has(w.id));
+/** Panneau replié ouvert pour un coup d'œil : bouton « Replier » à glisser dans son en-tête. */
+export const peekButton = (w, title) => (w?.collapsed && peeks.has(w.id) ? `<button type="button" class="iconbtn sm wd-peek" data-a="w-peek" aria-expanded="true" aria-label="${th('lay.foldOf', { title })}" title="${th('lay.fold')}">${icon('chevu')}</button>` : '');
+/** En-tête d'un panneau replié : son titre, et un bouton pour l'ouvrir (hors mode « Personnaliser »). */
+function foldedHead({ title, iconName, editing, hid }) {
+  const inner = `${icon(iconName || 'grid')}<span>${esc(title)}</span>`;
+  return editing
+    ? `<h2 id="${hid}" class="wd-fold-h">${inner}</h2>`
+    : `<h2 id="${hid}" class="wd-fold-h"><button type="button" class="wd-fold" data-a="w-peek" aria-expanded="false">${inner}<span class="sr"> · ${th('lay.foldedSay')}</span>${icon('chevd', 'wd-fold-chev')}</button></h2>`;
+}
+const foldedNote = (title) => `<p class="lay-hidden-note">${icon('chevd')}<span>${th('lay.foldedNote', { title })}</span></p>`;
 
 /**
- * HTML d'un module dans la grille.
- * w : { id, type, size }, def : module du registre (ou undefined), body : { title, tools, body } déjà calculé
- * editing : affiche la barre d'outils (poignée, ↑ ↓, tailles, retirer), index / count : position.
+ * Outils d'un panneau en mode « Personnaliser » : poignée (glisser, ou flèches au clavier), monter, descendre, tailles,
+ * replier, masquer ou afficher, retirer (removable). w : { id, size, hidden, collapsed }.
  */
-export function widgetFrame({ w, def, out, editing, index, count }) {
-  const title = out?.title || (def ? t(def.title) : t('dash.unknown', { id: w.id }));
-  const tools = editing ? `<div class="wd-tools" role="group" aria-label="${th('dash.toolsFor', { title })}">
+export function toolsHtml({ w, title, index, count, sizes = SIZES, removable = true }) {
+  return `<div class="wd-tools" role="group" aria-label="${th('dash.toolsFor', { title })}">
       <span class="row nowrap">
         <button type="button" class="iconbtn sm wd-grip" data-a="w-noop" data-keys="grip" aria-label="${th('dash.grip', { title, pos: index + 1, n: count })}" aria-describedby="dash-help">${icon('grip')}</button>
         <button type="button" class="iconbtn sm" data-a="w-move" data-d="-1" aria-label="${th('dash.moveUp', { title })}"${index === 0 ? ' disabled' : ''}>${icon('up')}</button>
         <button type="button" class="iconbtn sm" data-a="w-move" data-d="1" aria-label="${th('dash.moveDown', { title })}"${index === count - 1 ? ' disabled' : ''}>${icon('down')}</button>
       </span>
-      <span class="seg sm" role="radiogroup" aria-label="${th('dash.size', { title })}">${(def?.sizes || SIZES).map((s) => `<label><input type="radio" name="sz-${esc(w.id)}" value="${s}" data-a="w-size"${w.size === s ? ' checked' : ''}><span title="${th('dash.size.' + s)}">${th('dash.sizeShort.' + s)}<span class="sr"> ${th('dash.size.' + s)}</span></span></label>`).join('')}</span>
-      <button type="button" class="iconbtn sm" data-a="w-remove" aria-label="${th('dash.remove', { title })}">${icon('trash')}</button>
-    </div>` : '';
-  if (!def) {
-    return `<section class="wd wd-${w.size} wd-ghost wd-placeholder" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-label="${esc(title)}">${tools}<p>${icon('hourglass')}</p><p>${th('dash.comingSoon', { id: w.type })}</p></section>`;
-  }
-  return `<section class="wd wd-${w.size}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-labelledby="wt-${esc(w.id)}">${tools}
-    <div class="wd-h"><h2 id="wt-${esc(w.id)}">${icon(def.icon || 'grid')}<span>${esc(title)}</span></h2>${out?.tools || ''}</div>
-    <div class="wd-b">${out?.body ?? ''}</div></section>`;
+      <span class="seg sm" role="radiogroup" aria-label="${th('dash.size', { title })}">${sizes.map((s) => `<label><input type="radio" name="sz-${esc(w.id)}" value="${s}" data-a="w-size"${w.size === s ? ' checked' : ''}><span title="${th('dash.size.' + s)}">${th('dash.sizeShort.' + s)}<span class="sr"> ${th('dash.size.' + s)}</span></span></label>`).join('')}</span>
+      <span class="row nowrap">
+        <button type="button" class="iconbtn sm${w.collapsed ? ' on' : ''}" data-a="w-fold" aria-pressed="${!!w.collapsed}" aria-label="${th('lay.foldOf', { title })}" title="${th(w.collapsed ? 'lay.folded' : 'lay.fold')}"${w.hidden ? ' disabled' : ''}>${icon(w.collapsed ? 'chevd' : 'chevu')}</button>
+        <button type="button" class="iconbtn sm${w.hidden ? ' on' : ''}" data-a="w-hide" aria-pressed="${!!w.hidden}" aria-label="${th('lay.hideOf', { title })}" title="${th(w.hidden ? 'lay.hidden' : 'lay.hide')}">${icon(w.hidden ? 'eyeoff' : 'eye')}</button>
+        ${removable ? `<button type="button" class="iconbtn sm" data-a="w-remove" aria-label="${th('dash.remove', { title })}">${icon('trash')}</button>` : ''}
+      </span>
+    </div>`;
 }
+/** Panneau masqué, montré seulement en mode « Personnaliser » (sans son contenu : rien n'est chargé pour lui). */
+const hiddenBody = (title) => `<p class="lay-hidden-note">${icon('eyeoff')}<span>${th('lay.hiddenNote', { title })}</span></p>`;
+
+/**
+ * HTML d'un module dans la grille du tableau de bord.
+ * w : { id, type, size, hidden }, def : module du registre (ou undefined), out : { title, tools, body } déjà calculé
+ * editing : affiche la barre d'outils, index / count : position.
+ */
+export function widgetFrame({ w, def, out, editing, index, count }) {
+  const title = out?.title || (def ? t(def.title) : t('dash.unknown', { id: w.id }));
+  const tools = editing ? toolsHtml({ w, title, index, count, sizes: def?.sizes || SIZES }) : '';
+  const hid = w.hidden ? ' wd-hidden' : '';
+  if (!def) {
+    return `<section class="wd wd-${w.size} wd-ghost wd-placeholder${hid}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-label="${esc(title)}">${tools}<p>${icon('hourglass')}</p><p>${th('dash.comingSoon', { id: w.type })}</p></section>`;
+  }
+  if (isFolded(w, editing)) {
+    return `<section class="wd wd-${w.size} wd-folded" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-labelledby="wt-${esc(w.id)}">${tools}
+    <div class="wd-h">${foldedHead({ w, title, iconName: def.icon, editing, hid: `wt-${esc(w.id)}` })}</div>${editing ? `<div class="wd-b">${foldedNote(title)}</div>` : ''}</section>`;
+  }
+  return `<section class="wd wd-${w.size}${hid}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-labelledby="wt-${esc(w.id)}">${tools}
+    <div class="wd-h"><h2 id="wt-${esc(w.id)}">${icon(def.icon || 'grid')}<span>${esc(title)}</span></h2>${w.hidden ? '' : out?.tools || ''}${w.hidden || editing ? '' : peekButton(w, title)}</div>
+    <div class="wd-b">${w.hidden ? hiddenBody(title) : out?.body ?? ''}</div></section>`;
+}
+/**
+ * Emplacement d'un panneau d'écran (écran du MJ) : le panneau garde son propre HTML (carte), l'emplacement porte la
+ * taille, la position et, en mode « Personnaliser », la barre d'outils.
+ */
+export function slotFrame({ w, title, iconName, inner, editing, index, count, sizes = SIZES }) {
+  const tools = editing ? toolsHtml({ w, title, index, count, sizes, removable: false }) : '';
+  let body = inner;
+  if (w.hidden) body = `<section class="card lay-hidden-card" aria-label="${esc(title)}"><h2 class="lay-hidden-h">${esc(title)}</h2>${hiddenBody(title)}</section>`;
+  else if (isFolded(w, editing)) body = `<section class="card lay-folded" aria-labelledby="lf-${esc(w.id)}">${foldedHead({ w, title, iconName, editing, hid: `lf-${esc(w.id)}` })}${editing ? foldedNote(title) : ''}</section>`;
+  else if (!editing && w.collapsed) body = inner.replace('</h2>', `</h2>${peekButton(w, title)}`);
+  return `<div class="lay-slot wd-${w.size}${w.hidden ? ' wd-hidden' : ''}${editing ? ' lay-slot-edit' : ''}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-lay-type="${esc(w.type)}" data-size="${w.size}">${tools}${body}</div>`;
+}
+/** Classes et attributs du conteneur d'une vue : grille de six colonnes, ou 1 à 3 colonnes remplies de haut en bas. */
+export const gridAttrs = (page) => (page?.layout === 'columns' ? ` lay-cols lay-c${page.cols || 2}" data-flow="col` : ' lay-grid" data-flow="grid');
 
 // ------------------------------------------------------------ glisser-déposer au pointeur
 let drag = null;
 let scrollTimer = null;
+const drops = [];
 /** Défilement automatique quand on glisse près du haut ou du bas de l'écran. */
 function autoScroll() {
   cancelAnimationFrame(scrollTimer);
@@ -98,15 +135,20 @@ function autoScroll() {
   if (dy) { window.scrollBy(0, dy); drag.y0 -= dy; drag.card.style.transform = `translate(${drag.x - drag.x0}px, ${drag.y - drag.y0}px) rotate(.6deg)`; }
   scrollTimer = requestAnimationFrame(autoScroll);
 }
+const clearMarks = (grid) => { for (const el of grid.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after', 'drop-y'); };
 /**
- * Installe le glisser-déposer sur les poignées .wd-grip d'une grille .dash.editing.
- * onDrop(wid, toIndex) est appelé à la fin d'un déplacement.
+ * Glisser-déposer sur les poignées .wd-grip d'une liste en mode « Personnaliser » ([data-lay-edit]) : les éléments
+ * déplaçables sont les enfants [data-w] du même parent. onDrop(wid, toIndex, grid) est appelé à la fin d'un
+ * déplacement ; plusieurs écrans peuvent s'inscrire (chacun reconnaît sa liste : test(grid)).
  */
-export function installDrag(onDrop) {
+export function installDrag(onDrop, test = (grid) => !!grid.closest('.dash')) {
+  drops.push({ onDrop, test });
+  if (drops.length > 1) return;
   document.addEventListener('pointerdown', (ev) => {
-    const grip = ev.target.closest('.dash.editing .wd-grip');
+    const grip = ev.target.closest('[data-lay-edit] .wd-grip');
     if (!grip || ev.button > 0) return;
-    const card = grip.closest('.wd');
+    const card = grip.closest('[data-w]');
+    if (!card) return;
     const grid = card.parentElement;
     drag = { card, grid, wid: card.dataset.w, x0: ev.clientX, y0: ev.clientY, started: false, target: null, before: false, pid: ev.pointerId };
     try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* pointeur déjà relâché */ }
@@ -123,14 +165,18 @@ export function installDrag(onDrop) {
     }
     ev.preventDefault();
     drag.card.style.transform = `translate(${dx}px, ${dy}px) rotate(.6deg)`;
-    const under = document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.classList?.contains('wd') && el !== drag.card && el.parentElement === drag.grid);
-    for (const el of drag.grid.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
+    const under = document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.dataset?.w && el !== drag.card && el.parentElement === drag.grid);
+    clearMarks(drag.grid);
     drag.target = under || null;
     if (under) {
       const r = under.getBoundingClientRect();
-      const sameRow = ev.clientY > r.top + r.height * 0.2 && ev.clientY < r.bottom - r.height * 0.2;
+      const g = drag.grid.getBoundingClientRect();
+      // colonnes, ou panneau sur toute la largeur (téléphone) : avant / après selon la hauteur ; sinon selon le côté
+      const vertical = drag.grid.dataset.flow === 'col' || r.width >= g.width * 0.9;
+      const sameRow = !vertical && ev.clientY > r.top + r.height * 0.2 && ev.clientY < r.bottom - r.height * 0.2;
       drag.before = sameRow ? ev.clientX < r.left + r.width / 2 : ev.clientY < r.top + r.height / 2;
       under.classList.add(drag.before ? 'drop-before' : 'drop-after');
+      if (!sameRow) under.classList.add('drop-y');
     }
   }, { passive: false });
   const end = (ev, cancel) => {
@@ -139,13 +185,15 @@ export function installDrag(onDrop) {
     cancelAnimationFrame(scrollTimer);
     d.card.classList.remove('dragging');
     d.card.style.transform = '';
-    for (const el of d.grid.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
+    clearMarks(d.grid);
     if (cancel || !d.started || !d.target) return;
-    const cards = Array.from(d.grid.querySelectorAll(':scope > .wd'));
+    const cards = Array.from(d.grid.querySelectorAll(':scope > [data-w]'));
     const from = cards.indexOf(d.card);
     let to = cards.indexOf(d.target) + (d.before ? 0 : 1);
     if (from < to) to -= 1;
-    if (to !== from) onDrop(d.wid, to);
+    if (to === from) return;
+    const h = drops.find((x) => x.test(d.grid));
+    h?.onDrop(d.wid, to, d.grid);
   };
   document.addEventListener('pointerup', (ev) => end(ev, false));
   document.addEventListener('pointercancel', (ev) => end(ev, true));

@@ -176,9 +176,20 @@ test('vrais guides : chaque guide en français et en anglais, mêmes clés d’a
   }
   // sections que l'appli ouvre par leur clé (aide de l'écran, premiers pas, guides)
   const mj = parseGuide(read('GUIDE_MJ.md'));
-  for (const k of ['ecran-mj', 'tv', 'rencontres', 'xp', 'versions', 'maison', 'aide']) assert.ok(findSection(mj, k), `guide du MJ : clé ${k}`);
+  for (const k of ['ecran-mj', 'tv', 'rencontres', 'xp', 'versions', 'maison', 'aide', 'vues-mj']) assert.ok(findSection(mj, k), `guide du MJ : clé ${k}`);
   const joueur = parseGuide(read('PLAYER_GUIDE.en.md'));
   for (const k of ['accueil', 'fiche', 'sac', 'sorts', 'session', 'des', 'wiki', 'aide']) assert.ok(findSection(joueur, k), `guide du joueur : clé ${k}`);
+  // 2.2 : « Personnaliser son interface », pour le joueur et pour le MJ, en français et en anglais
+  for (const [file, key, title, q] of [
+    ['GUIDE_JOUEUR.md', 'vues', /Personnaliser son interface/, 'rétablir par défaut'], ['PLAYER_GUIDE.en.md', 'vues', /Customizing your interface/, 'restore default'],
+    ['GUIDE_MJ.md', 'vues-mj', /Personnaliser l'écran du MJ/, 'proposer au groupe'], ['GM_GUIDE.en.md', 'vues-mj', /Customizing the GM screen/, 'suggest to the group'],
+  ]) {
+    const doc = parseGuide(read(file));
+    const sec = findSection(doc, key);
+    assert.ok(sec, `${file} : clé ${key}`);
+    assert.match(sec.title, title, file);
+    assert.equal(searchHelp([{ id: key, ...doc }], q)[0]?.section, sec.id, `${file} : « ${q} » mène à la section`);
+  }
   assert.ok(findSection(parseGuide(read('CONNECTOR_CLAUDE.en.md')), 'settings/claude'));
 });
 

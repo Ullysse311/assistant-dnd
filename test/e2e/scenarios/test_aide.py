@@ -64,7 +64,7 @@ def t_julien(b):
         for needle in ('Premiers pas', 'Tutoriels pas à pas', 'Guide du joueur', 'Connecteur Claude', 'Nouveautés', 'Qui peut lire quoi', 'SRD 5.2.1'):
             assert needle in txt, needle
         assert p.locator('.aide-steps .aide-step').count() == 6, 'premiers pas du joueur'
-        assert p.locator('.aide-tutos [data-a="tuto-start"]').count() == 5, 'les cinq tutoriels des joueurs (julien est joueur dans cette campagne)'
+        assert p.locator('.aide-tutos [data-a="tuto-start"]').count() == 6, 'les six tutoriels des joueurs (julien est joueur dans cette campagne ; 2.2 : « Personnaliser son interface »)'
         no_overflow(p, 'aide 390')
         shot(p, 'aide_fr_390_accueil')
         # recherche plein texte, sans accents
@@ -207,7 +207,7 @@ def t_noah(b):
         assert p.locator('.aide-steps .aide-step').count() == 7, 'les sept étapes du MJ'
         p.click('.aide-steps [data-a="steps-unhide"]'); settle(p, 500)
         # centre d'aide en anglais : le MJ voit d'abord ses tutoriels et son guide
-        assert p.locator('.aide-tutos [data-a="tuto-start"]').count() == 12
+        assert p.locator('.aide-tutos [data-a="tuto-start"]').count() == 14  # 8 du MJ, 6 des joueurs (2.2 : vues)
         assert p.inner_text('.aide-guide-l li:first-child').startswith('GM guide')
         assert [x.strip() for x in p.locator('.aide-guide .t').all_inner_texts()] == ['GM guide', 'Player guide', 'Claude connector'], 'noah n’est pas administrateur : pas de déploiement'
         left = french_left(p); assert not left, f'help centre : {left}'
@@ -243,7 +243,7 @@ def t_sarah(b):
     try:
         go(p, f'#/c/{cid}/aide'); p.wait_for_selector('.aide-guides .aide-guide'); settle(p, 400)
         assert [x.strip() for x in p.locator('.aide-guide .t').all_inner_texts()] == ['Player guide', 'Claude connector']
-        assert p.locator('.aide-tutos [data-a="tuto-start"]').count() == 5
+        assert p.locator('.aide-tutos [data-a="tuto-start"]').count() == 6
         left = french_left(p); assert not left, f'help : {left}'
         no_overflow(p, 'help 390 en')
         shot(p, 'aide_en_390_accueil')

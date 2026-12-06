@@ -8,6 +8,7 @@ import { uid, clone, ls } from './util.js';
 import { newSheet, apply as applyAction, hpState } from '../../../shared/rules/character.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { excerptOf } from '../../../shared/excerpt.js';
+import { parseView, sanitizeLayoutPrefs, LIMITS as LAY } from '../../../shared/layouts.js';
 
 const DB_KEY = 'gdg.mock.db';
 export const MOCK_PASSWORD = 'grimoire-demo';
@@ -151,7 +152,28 @@ const ROUTES = [
   ['GET', /^\/api\/campaigns\/([^/]+)$/, ({ c, ms }) => ok({ id: c.id, name: c.name, settings: c.settings, createdAt: c.createdAt, role: ms.role, prefs: ms.prefs || {}, members: members(c.id) })],
   ['GET', /^\/api\/campaigns\/([^/]+)\/members$/, ({ c }) => ok({ items: members(c.id) })],
   ['GET', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms }) => ok(ms.prefs || {})],
-  ['PATCH', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms, body }) => { ms.prefs = { ...(ms.prefs || {}), ...(body || {}) }; save(); return ok(ms.prefs); }],
+  ['PATCH', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms, body }) => { ms.prefs = { ...(ms.prefs || {}), ...sanitizeLayoutPrefs(body || {}) }; save(); return ok(ms.prefs); }],
+  // vues personnalisées (2.2) : vues proposées par le MJ et vérification d'un import (comme services/layouts.js)
+  ['GET', /^\/api\/campaigns\/([^/]+)\/layouts\/templates$/, ({ c, role }) => ok({ items: (c.layoutTemplates || []).filter((x) => role === 'gm' || x.surface === 'dashboard') })],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/layouts\/templates$/, ({ c, role, me, body }) => {
+    if (role !== 'gm') return err(403, 'forbidden', L('Seul le MJ propose une vue au groupe.', 'Only the GM can suggest a view to the group.'));
+    const r = parseView(body?.view, { surface: body?.surface || 'dashboard' });
+    if (r.error) return err(400, 'bad_view', L('Ce fichier n’est pas une vue du Grimoire.', 'This file is not a Grimoire view.'));
+    c.layoutTemplates = c.layoutTemplates || [];
+    if (c.layoutTemplates.length >= LAY.templates) return err(400, 'too_many', L(`Vues proposées : ${LAY.templates} au plus, retire-en une d’abord.`, `Suggested views: at most ${LAY.templates}; remove one first.`));
+    const t = { id: ID(), surface: r.view.surface, name: String(body.name || r.view.name || '').slice(0, LAY.name), note: String(body.note || '').slice(0, 200), view: { layout: r.view.layout, cols: r.view.cols, widgets: r.view.widgets }, by: me.id, byName: me.displayName, at: now() };
+    c.layoutTemplates.push(t); save(); emit(c.id, { kind: 'campaign', id: c.id, action: 'updated' });
+    return ok(t, 201);
+  }],
+  ['DELETE', /^\/api\/campaigns\/([^/]+)\/layouts\/templates\/([^/]+)$/, ({ c, role, m }) => {
+    if (role !== 'gm') return err(403, 'forbidden', L('Seul le MJ propose une vue au groupe.', 'Only the GM can suggest a view to the group.'));
+    c.layoutTemplates = (c.layoutTemplates || []).filter((x) => x.id !== m[2]); save(); emit(c.id, { kind: 'campaign', id: c.id, action: 'updated' });
+    return ok({ ok: true });
+  }],
+  ['POST', /^\/api\/campaigns\/([^/]+)\/layouts\/import$/, ({ body }) => {
+    const r = parseView(body?.json ?? body?.view, { surface: body?.surface || 'dashboard' });
+    return r.error ? err(400, 'bad_view', L('Ce fichier n’est pas une vue du Grimoire.', 'This file is not a Grimoire view.')) : ok({ view: r.view });
+  }],
   ['PUT', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms, body }) => { ms.prefs = body && typeof body === 'object' ? body : {}; save(); return ok(ms.prefs); }],
   ['GET', /^\/api\/campaigns\/([^/]+)\/characters$/, ({ c, a, q }) => {
     let list = db.characters.filter((x) => x.campaignId === c.id);

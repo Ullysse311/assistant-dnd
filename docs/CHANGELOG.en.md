@@ -10,6 +10,11 @@ English release notes for the players, the GM and the administrator, shown in th
 - **Help for each screen**: the "?" next to the screen name in the header, or the **?** key, opens the help for the screen you are on and its tutorial.
 - **What's new**: after an update, the new version's highlights are offered once; they stay under **Help → What's new**.
 
+- **Customizable interface**: everyone arranges their screens their own way. The **Default** view is today's interface, unchanged until you touch it; add your own **named views** to Home (New view, Duplicate, Rename, Delete, tabs to switch in one tap, a starting view), and in **Customize** mode drag modules by their handle or move them with ↑ / ↓ and the arrow keys, pick their size, fold or hide them, in a grid or in columns. Every change applies at once and can be undone.
+- **The GM screen, your way**: the same tools for the GM screen panels, with several views (combat, prep…). The GM can **suggest views to the players**, who copy them if they want; nothing is forced on anyone, and the GM never sees the players' views.
+- **Export and import a view** (a `.json` file), **Restore default** in one gesture, **Rearrange the sheet** (section order, folded or hidden sections) and **pinned screens** in the ☰ menu and the computer rail.
+- For the administrator: nothing to do, no migration; views are stored in each member's campaign preferences.
+
 ## 2.1.0 (5 December 2026) — rules versions, homebrew content and table tools
 
 **One migration, additive only** (`008_homebrew.sql`: a new `homebrew` table, applied automatically at start-up; no existing data is changed). The rules version is a campaign setting; every existing campaign stays on the 2024 rules (SRD 5.2.1). Nothing to do for the administrator apart from running the update (from your computer: `node scripts/serveur.mjs deployer ..\versions\grimoire-v2.1.0.tar.gz`, or on the server: `sudo /opt/grimoire/deploy/update.sh --archive grimoire-v2.1.0.tar.gz`).
