@@ -59,7 +59,9 @@ def run_all(browser):
             t['fn'](browser)
             RESULTS.append((t['name'], 'OK', round(time.time() - t0, 1), ''))
         except Exception as e:  # noqa: BLE001
-            RESULTS.append((t['name'], 'ÉCHEC', round(time.time() - t0, 1), f'{e}\n{traceback.format_exc()[-1800:]}'))
+            # la ligne du scénario d'abord (la fin de la pile, gardée tronquée, est souvent dans Playwright)
+            where = ''.join(traceback.format_list([f for f in traceback.extract_tb(e.__traceback__) if '/scenarios/' in f.filename.replace('\\', '/')]))
+            RESULTS.append((t['name'], 'ÉCHEC', round(time.time() - t0, 1), f'{e}\n{where}{traceback.format_exc()[-1800:]}'))
         finally:
             # contextes laissés ouverts par un scénario (échec avant son nettoyage) : fermés, sinon leurs flux temps réel
             # se reconnectent et prennent la place des pages des scénarios suivants (5 connexions au plus par compte)

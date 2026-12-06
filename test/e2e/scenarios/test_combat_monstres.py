@@ -4,7 +4,7 @@ noah (MJ, anglais, PC 1366) lance un combat avec un dragon rouge adulte, un mage
 dragon, le suivi lu dans son bloc de stats (actions légendaires avec leur coût, résistances légendaires, Recharge du
 souffle, Boule de feu 1/jour, repaire) ; il dépense, rend, passe en repaire (4 au lieu de 3), lance une concentration
 et la voit tomber aux dégâts ; le bandit n'a rien à suivre. julien (joueur, français, téléphone 390) ne voit rien du
-suivi ni du journal secret. noah au téléphone en français : rien ne déborde. Aucun mot français chez noah en anglais,
+suivi ni du journal secret. noah au téléphone : rien ne déborde. Aucun mot français chez noah en anglais,
 contraste AA mesuré."""
 import re
 from lib import test, new_page, settle, go, shot, no_overflow, low_contrast, PASSWORD
@@ -113,16 +113,16 @@ def t_monstres(b):
         clean(pJ); assert not pJ.errors, pJ.errors
     finally:
         cN.close(); cJ.close()
-    # noah au téléphone, en français : le suivi tient dans 390 px
+    # noah au téléphone : le suivi tient dans 390 px
     cP, pP, cid = open_as(b, 'noah')
     try:
         go(pP, f'#/c/{cid}/combat')
         pP.wait_for_selector('.so-mon', timeout=8000); settle(pP, 500)
         box = pP.inner_text('.so-mon')
-        assert 'Actions légendaires' in box and 'Dans son repaire' in box, box
-        no_overflow(pP, 'suivi MJ 390 FR')
+        assert 'Legendary actions' in box and 'In its lair' in box, box  # compte de noah en anglais
+        no_overflow(pP, 'suivi MJ 390')
         assert not low_contrast(pP, '.so-mon'), low_contrast(pP, '.so-mon')
-        shot(pP, 'combat_monstres_suivi_390_fr')
+        shot(pP, 'combat_monstres_suivi_390')
         clean(pP); assert not pP.errors, pP.errors
     finally:
         cP.close()

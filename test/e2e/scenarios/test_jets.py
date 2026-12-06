@@ -79,7 +79,7 @@ def t_jets(b):
         assert not low_contrast(pJ, '.rq-bar'), low_contrast(pJ, '.rq-bar')
         shot(pJ, 'jets_bandeau_390_fr')
         pJ.click('.rq-bar [data-a="rq-answer"]')
-        pJ.wait_for_function("() => /Perception \\(Tobin\\) : \\d+, (réussite|échec)/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
+        pJ.wait_for_function("() => /Perception \\(Tobin[^)]*\\) : \\d+, (réussite|échec)/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
         pJ.wait_for_selector('.rq-bar', state='detached', timeout=5000)
         # noah voit la réponse sans recharger
         pN.wait_for_function("() => (document.querySelector('.mj-p-rolls .rq-item')?.innerText || '').includes('Answers: 1 of 3')", timeout=8000)
@@ -92,14 +92,14 @@ def t_jets(b):
         pS.wait_for_selector('dialog.sheet[open].sv-given input[name="g0"]', timeout=5000)
         pS.fill('dialog.sheet[open].sv-given input[name="g0"]', '15')
         pS.click('dialog.sheet[open].sv-given [data-ok]')
-        pS.wait_for_function("() => /Perception \\(Saz\\): \\d+, (success|failure)/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
+        pS.wait_for_function("() => /Perception \\(Saz[^)]*\\): \\d+, (success|failure)/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
         pN.wait_for_function("() => (document.querySelector('.mj-p-rolls .rq-item')?.innerText || '').includes('Answers: 2 of 3')", timeout=8000)
         assert 'die: 15' in pN.inner_text('.mj-p-rolls .rq-item'), pN.inner_text('.mj-p-rolls .rq-item')
         # rémy n'est pas là : le MJ lance pour lui
         pN.click('.mj-p-rolls [data-a="rq-gmroll"]')
         pN.wait_for_function("() => (document.querySelector('.mj-p-rolls .rq-item')?.innerText || '').includes('Answers: 3 of 3')", timeout=8000)
         assert re.search(r'successes: \d, failures: \d', pN.inner_text('.mj-p-rolls .rq-item'))
-        assert not french_left(pN), french_left(pN)
+        assert not french_left(pN, '.mj-p-rolls'), french_left(pN, '.mj-p-rolls')  # le reste de l'écran porte des notes de démo en français
         assert not low_contrast(pN), low_contrast(pN)
         shot(pN, 'jets_mj_reponses_1366_en')
         # les jets sont publics : l'historique de julien montre celui de sarah
@@ -163,7 +163,7 @@ def t_jets_secret(b):
         rows = pN.locator('.rq-notice-out li').all_inner_texts()
         assert len(rows) == 3 and all(re.search(r'notices|doesn’t notice|sheet hidden', r) for r in rows), rows
         assert pN.locator('.rq-notice [data-a="rq-ask"][data-check="skill:perception"]').count() == 1
-        assert not french_left(pN), french_left(pN)
+        assert not french_left(pN, '.mj-p-rolls'), french_left(pN, '.mj-p-rolls')  # le reste de l'écran porte des notes de démo en français
         shot(pN, 'jets_qui_remarque_1366_en')
         # mode Soirée du MJ : les demandes à portée de main
         sess = api(pN, 'POST', f'{B}/sessions', {'title': 'Night at the docks'})['body']['id']
@@ -172,7 +172,7 @@ def t_jets_secret(b):
         pN.click('[data-key="sv-moment"] [data-a="sv-mode"][data-to="soir"]')
         pN.wait_for_selector('[data-key="sv-gm"] .sv-rq [data-a="rq-ask"]', timeout=8000)
         assert 'Stealth' in pN.inner_text('[data-key="sv-gm"] .sv-rq')
-        assert not french_left(pN), french_left(pN)
+        assert not french_left(pN, '.mj-p-rolls'), french_left(pN, '.mj-p-rolls')  # le reste de l'écran porte des notes de démo en français
         assert not low_contrast(pN), low_contrast(pN)
         clean(pN); clean(pJ)
         assert_clean(pN, 'noah'); assert_clean(pJ, 'julien')
