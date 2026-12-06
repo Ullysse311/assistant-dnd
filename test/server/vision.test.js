@@ -5,6 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, party } from './helpers.js';
+import { connectAs, mcpClient, textOf, frenchLeaks } from './mcp-helpers.js';
 import { rleEncode, rleDecode } from '../../shared/mapdata.js';
 import { decodeSight } from '../../shared/vision.js';
 
@@ -188,4 +189,44 @@ test('vision : carte sans grille refusée, lumière invalide refusée, invité s
   assert.equal((await gm.post(map.url, { op: 'light', light: { id: 'x', tok: 'nobody', kind: 'torch' } })).status, 400, 'jeton inconnu');
   assert.equal((await gm.post(map.url, { op: 'light', light: { id: 'x', kind: 'torch', x: 9999, y: 5 } })).status, 400, 'hors de la carte');
   assert.equal((await guest.post(map.url, { op: 'door', cell: DOOR, open: true })).status, 403);
+});
+
+test('vision : le connecteur Claude décrit la lumière (MJ : tout ; « comme les joueurs » : seulement ce que voit le groupe)', async () => {
+  const { gm, julien } = P;
+  const map = await newMap('Crypte');
+  await gm.post(map.url, { op: 'add', tokens: [
+    { id: 'tpc', k: 'pc', name: 'Tobin', ...at(2, 3), ctrl: julien.user.id, charId: tobin },
+    { id: 'gob', k: 'monster', name: 'Gobelin caché', ...at(15, 3) },
+  ] });
+  await gm.post(map.url, { op: 'vision', on: true, ambient: 'dark', reveal: false });
+  await gm.post(map.url, { op: 'light', light: { id: 'tor', tok: 'tpc', kind: 'torch' } });
+  await gm.post(map.url, { op: 'light', light: { id: 'fl', kind: 'continual', ...at(16, 2) } });
+  const clients = [];
+  try {
+    for (const u of ['noah', 'julien']) { const { tokens } = await connectAs(srv, u); clients.push(await mcpClient(srv.base, tokens.access_token)); }
+    const [mgm, mj] = clients;
+    const full = textOf(await mgm.callTool({ name: 'get_map', arguments: { map_id: map.id } }));
+    assert.match(full, /## Vision et lumière/);
+    assert.match(full, /lumière ambiante : ténèbres/);
+    assert.match(full, /Le groupe voit par : Tobin \(vision dans le noir 60 ft\)/);
+    assert.match(full, /Torche — portée par Tobin — vive 20 ft, faible \+20 ft/);
+    assert.match(full, /Flamme éternelle — posée en /);
+    assert.match(full, /Cases vues par le groupe : \d+/);
+    // comme les joueurs : ni le gobelin derrière le mur, ni la flamme posée dans la salle qu'ils ne voient pas
+    const players = textOf(await mgm.callTool({ name: 'get_map', arguments: { map_id: map.id, as_players: true } }));
+    assert.ok(!players.includes('Gobelin caché') && !players.includes('Flamme éternelle') && !players.includes('voit par'), players);
+    assert.match(players, /Torche — portée par Tobin/);
+    const mine = textOf(await mj.callTool({ name: 'get_map', arguments: { map_id: map.id } }));
+    assert.ok(!mine.includes('Gobelin caché') && !mine.includes('Flamme éternelle'), mine);
+    assert.match(mine, /Vision et lumière/);
+    // en anglais : termes du SRD, aucun mot français
+    await julien.patch('/api/me', { lang: 'en' });
+    try {
+      const en = textOf(await mj.callTool({ name: 'get_map', arguments: { map_id: map.id } }));
+      assert.match(en, /## Vision and light/);
+      assert.match(en, /Torch — carried by Tobin — bright 20 ft, dim \+20 ft/);
+      const vis = en.slice(en.indexOf('## Vision and light'));
+      assert.deepEqual(frenchLeaks(vis), []);
+    } finally { await julien.patch('/api/me', { lang: 'fr' }); }
+  } finally { for (const c of clients) await c.close().catch(() => {}); }
 });

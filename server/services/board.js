@@ -66,6 +66,12 @@ function present(ctx, actor, row, extra = {}) {
 }
 
 export function get(ctx, actor, mapId) { return present(ctx, actor, mapRow(ctx, actor, mapId)); }
+/** Plateau tel que le groupe le voit (connecteur Claude, « comme les joueurs ») : projection des joueurs, vision comprise. */
+export function forPlayers(ctx, actor, mapId) {
+  const row = mapRow(ctx, actor, mapId);
+  const data = parseJson(row.data);
+  return projectBoard(data.board, { full: false, mapData: data, hiddenCombatants: hiddenCombatants(ctx, row.campaign_id), sight: sightOf(ctx, row, data) });
+}
 
 /** Une opération sur le plateau (voir applyBoardOp) ; renvoie le plateau vu par l'acteur. */
 export function op(ctx, actor, mapId, body = {}) {

@@ -120,7 +120,7 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `get_xp` | XP, level, next threshold, level up available (never forced), XP log; says whether the campaign uses XP or milestones | no |
 | `award_xp` | **GM only**: award XP to one or more characters (reason, session); each player is notified | yes |
 | `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…); a field the register does not have is refused (nothing is created) and the error lists the expected fields | no / yes |
-| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group | no |
+| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group. A board with vision on: ambient light, lights, open doors and what the party sees (a player only learns what their party sees) | no |
 | `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
 
 ### New in 2.3
