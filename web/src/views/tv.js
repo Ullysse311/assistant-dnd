@@ -195,7 +195,7 @@ export default {
     const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>`;
     // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
     const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
-    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
+    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
   onLeave() { disconnect(); dropLayer(); holdWake(false); },

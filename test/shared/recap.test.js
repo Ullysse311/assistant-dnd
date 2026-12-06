@@ -103,6 +103,28 @@ test('lignes retirées : clés, copie sans les lignes, totaux recalculés', () =
   assert.equal(r.loot.length, 1, 'l’original n’est pas touché');
 });
 
+test('citation retirée : la « Voix de la soirée » est recomptée sur les citations gardées', () => {
+  const r = sample();
+  r.quotes = [
+    { key: 'quote:a', id: 'a', text: 'Un', author: 'Tobin' },
+    { key: 'quote:b', id: 'b', text: 'Deux', author: 'Tobin' },
+    { key: 'quote:c', id: 'c', text: 'Trois', author: 'Saz' },
+  ];
+  r.distinctions = [...r.distinctions, ...distinctionsOf({ quotes: r.quotes })];
+  const voice = (x) => x.distinctions.find((d) => d.id === 'voice');
+  assert.deepEqual(voice(r).who.map((w) => w.name), ['Tobin']); assert.equal(voice(r).n, 2);
+  const one = applyHidden(r, ['quote:a']);
+  assert.deepEqual(voice(one).who.map((w) => w.name).sort(), ['Saz', 'Tobin'], 'égalité après retrait : les deux');
+  assert.equal(voice(one).n, 1);
+  assert.equal(one.distinctions.find((d) => d.id === 'stars').n, 2, 'les autres distinctions ne bougent pas');
+  const solo = applyHidden(r, ['quote:a', 'quote:b']);
+  assert.deepEqual(voice(solo).who.map((w) => w.name), ['Saz']); assert.equal(voice(solo).n, 1);
+  const none = applyHidden(r, ['quote:a', 'quote:b', 'quote:c']);
+  assert.equal(voice(none), undefined, 'plus de citation, plus de distinction');
+  assert.ok(!applyHidden(r, ['quote:c', 'dist:voice']).distinctions.some((d) => d.id === 'voice'), 'retirée à la main, elle ne revient pas');
+  assert.equal(voice(applyHidden(r, ['dice'])).n, 2, 'sans citation retirée, rien ne change');
+});
+
 test('texte du journal : français (termes de jeu bilingues), anglais sans français, liens, échappement', () => {
   const fr = recapMarkdown(sample(), 'fr', { date: 'jeudi 3 décembre 2026' });
   assert.match(fr, /^## Bilan de la soirée — Soirée du pont/);

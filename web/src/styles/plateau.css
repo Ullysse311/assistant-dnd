@@ -65,7 +65,11 @@
   .tv.tv-hasboard:not(.tv-fight) .tv-board { grid-column: 1 / -1; grid-row: 1; }
   .tv.tv-hasboard .tv-turn { grid-column: 2; grid-row: 1; }
   .tv.tv-hasboard .tv-order { grid-column: 2; grid-row: 2; }
-  .tv.tv-hasboard .tv-quote { display: none; }
+  /* en combat, le tour et l'ordre passent avant la citation du soir ; hors combat, elle se met à côté de la carte (2.2.1) */
+  .tv.tv-hasboard.tv-fight .tv-quote { display: none; }
+  .tv.tv-hasboard.tv-hasquote:not(.tv-fight) .tv-board { grid-column: 1; }
+  .tv.tv-hasboard:not(.tv-fight) .tv-quote { grid-column: 2; grid-row: 1; align-self: center; }
+  .tv.tv-hasboard:not(.tv-fight) .tv-quote blockquote { font-size: clamp(2.5rem, 2.2vw, 3rem); }
   .tv.tv-hasboard .tv-board .tv-revt { margin-bottom: .2em; }
   .tv.tv-hasboard .tv-board .tv-map { flex: 1 1 auto; min-height: 0; }
   .tv.tv-hasboard .tv-board .tv-map .ct-svg { width: 100%; height: 100%; max-height: none; }

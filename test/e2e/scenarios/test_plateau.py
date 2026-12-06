@@ -182,6 +182,8 @@ def t_board(b):
                 api(pn, 'POST', f"/api/campaigns/{cid}/entries/{st['mid']}/board", {'op': 'settings', 'tv': False})
             if st.get('dt'):
                 api(pn, 'DELETE', f"/api/campaigns/{cid}/display-tokens/{st['dt']['ref']}")
+            if st.get('quote'):
+                api(pn, 'DELETE', f"/api/campaigns/{cid}/entries/{st['quote']}")
         for c in st.get('ctxs', []):
             c.close()
 
@@ -391,5 +393,22 @@ def _board(b, st):
     fs = pt.evaluate("parseFloat(getComputedStyle(document.querySelector('.tv-turn .tv-big')).fontSize)")
     assert fs >= 40, f'lisible à 3 m : {fs}px'
     shot(pt, 'plateau_tv_1280')
+    # ---- hors combat, la carte reste à l'écran et la citation du soir se met à côté (2.2.1, recette de la 2.2)
+    cur = api(pn, 'GET', f'/api/campaigns/{cid}/combat')['body'].get('current')
+    if cur:
+        api(pn, 'POST', f"/api/campaigns/{cid}/combats/{cur['id']}/ops", {'action': 'end'})
+    q = api(pn, 'POST', f'/api/campaigns/{cid}/entries', {'type': 'quote', 'title': 'Board quote', 'body': 'Nobody touches the ogre.', 'visibility': 'group', 'data': {'author': 'Noah'}})['body']
+    st['quote'] = q['id']
+    pt.wait_for_function("!document.querySelector('.tv-turn') && !!document.querySelector('.tv-board .tv-map svg')", timeout=10000)
+    settle(pt, 500)
+    if q.get('id'):
+        pt.wait_for_selector('.tv.tv-hasquote .tv-quote blockquote', timeout=8000)
+        assert 'Nobody touches the ogre.' in pt.inner_text('.tv-quote')
+        bb, bq = pt.locator('.tv-board').bounding_box(), pt.locator('.tv-quote').bounding_box()
+        assert bq['x'] >= bb['x'] + bb['width'] - 2, f'citation à droite de la carte : {bb} {bq}'
+        fq = pt.evaluate("parseFloat(getComputedStyle(document.querySelector('.tv-quote blockquote')).fontSize)")
+        assert fq >= 40, f'citation lisible à 3 m : {fq}px'
+        no_overflow(pt, 'écran de table : carte et citation')
+        shot(pt, 'plateau_tv_citation_1280')
     clean(pt)
     assert not pt.errors, pt.errors

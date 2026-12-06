@@ -261,7 +261,13 @@ export function applyHidden(r, hidden = []) {
   const time = { ...(r.time || {}) };
   if (h.has('time')) Object.assign(time, { played: null, paused: null });
   if (h.has('world')) time.world = null;
-  return { ...r, rolls, time, combats: keep(r.combats), party: keep(r.party), loot: keep(r.loot), xp: keep(r.xp), quests: keep(r.quests), quotes: keep(r.quotes), distinctions: keep(r.distinctions) };
+  // la « Voix de la soirée » suit les citations gardées : en retirer une la recompte, retirer les dernières la retire (2.2.1)
+  let distinctions = keep(r.distinctions);
+  if ((r.quotes || []).some((q) => h.has(q?.key))) {
+    const v = distinctionsOf({ quotes: keep(r.quotes) }).find((d) => d.id === 'voice');
+    distinctions = distinctions.flatMap((d) => (d.id !== 'voice' ? [d] : v ? [{ ...d, who: v.who, n: v.n }] : []));
+  }
+  return { ...r, rolls, time, combats: keep(r.combats), party: keep(r.party), loot: keep(r.loot), xp: keep(r.xp), quests: keep(r.quests), quotes: keep(r.quotes), distinctions };
 }
 
 /** Grands nombres du bilan (tuiles) : null quand la donnée est absente ou retirée. */
