@@ -124,6 +124,9 @@ const SCENARIOS = [
   ['feature', () => down(base({ species: 'orc' })), { id: 'relentless-endurance' }],
   ['stock', () => after(base(), ['setResource', { id: 'bread', name: 'Pain', nameEn: 'Bread', max: 6, value: 3, kind: 'stock' }]), { id: 'bread', delta: 5 }],
   ['xp', () => base(), { id: 'x1', amount: 7000, reason: 'goblins' }],
+  // 2.3 (J6) : jets enregistrés
+  ['rollSave', () => base(), { id: 'r1', name: 'Sneak Attack', expr: '((@rogue+1)/2)d6', kind: 'damage' }],
+  ['rollRemove', () => after(base(), ['rollSave', { id: 'r2', name: 'Wild Magic', expr: '1d100' }]), { id: 'r2' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {

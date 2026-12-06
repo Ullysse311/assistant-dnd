@@ -8,6 +8,7 @@ import { derive } from '../../../shared/rules/character.js';
 import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
 import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey } from './_des-fx.js';
 import { rollMarks } from '../../../shared/dicelook.js';
+import { savedRollsHtml, savedRollFor } from './_jets-enreg.js';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const MODES = ['normal', 'adv', 'dis'];
@@ -152,6 +153,13 @@ function statsHtml(ctx) {
   </section>`;
 }
 
+/** Mes jets enregistrés (2.3, J6) : ceux du personnage actif, lancés avec le mode et la visibilité de cet écran. */
+function savedHtml(ctx) {
+  const c = ctx.character;
+  if (S.isGuest(ctx) || !c?.sheet || !(c.mine || c.access === 'owner')) return '';
+  return savedRollsHtml(ctx, c, { key: 'ds-saved' });
+}
+
 export default {
   id: 'des', scope: 'campaign', title: 'nav.des', icon: 'dice', nav: true, order: 30,
 
@@ -159,10 +167,17 @@ export default {
     const { th } = ctx;
     if (ctx.cid) ctx.use(looksKey(ctx.cid)); // apparence attribuée par la campagne (mes dés par défaut)
     return `<header class="view-h" data-key="head"><div><h1>${th('soiree.dice.title')}</h1><p>${th('soiree.dice.sub')}</p></div>${S.headTools(ctx)}</header>
-      <div class="so-grid2">${rollerHtml(ctx)}${histHtml(ctx)}</div>${statsHtml(ctx)}`;
+      <div class="so-grid2">${rollerHtml(ctx)}${histHtml(ctx)}</div>${savedHtml(ctx)}${statsHtml(ctx)}`;
   },
 
   actions: {
+    // jets enregistrés (2.3, J6) : sur cet écran, le mode (avantage…) et la visibilité choisis ici ; résultat en grand
+    'sr-roll': async (el, ctx) => {
+      const x = savedRollFor(ctx, el.dataset.char, el.dataset.id);
+      if (!x) return;
+      el.disabled = true;
+      try { await viewRoll(ctx, x.expr, x.label.slice(0, 60)); } finally { el.disabled = false; }
+    },
     'ds-retry': (el, ctx) => { ctx.store.invalidate(ctx.path('/dice')); ctx.render(); },
     'ds-roll': (el, ctx) => viewRoll(ctx, el.dataset.e, el.dataset.l || String(document.getElementById('ds-label')?.value || '').trim()),
     'ds-mode': (el, ctx) => ctx.set({ mode: el.value }),

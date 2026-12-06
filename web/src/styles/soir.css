@@ -239,3 +239,15 @@
 /* 2.3 (J5) : « Prêt pour ce soir ? » (_pret.js) */
 .pret-ok { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
 .pret-ok .ic { color: var(--ok); }
+
+/* 2.3 (J6) : jets enregistrés (_jets-enreg.js) */
+.sr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.sr-roll.lg { min-height: 44px; padding: 6px 12px; font-weight: 700; }
+.sr-roll .sr-expr { font-weight: 400; color: var(--muted); }
+.sr-row { margin-top: 10px; }
+.sr-row .sr-chips { margin-bottom: 0; }
+.sr-refs { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 6px; }
+.sr-preview { min-height: 1.3em; font-variant-numeric: tabular-nums; }
+.sr-preview.warn { color: var(--warn); font-weight: 700; }
+.sr-presets { margin-bottom: 10px; }
+.sr-presets .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

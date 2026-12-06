@@ -22,6 +22,7 @@ import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamag
 import { SPELL_ACTIONS } from './spells.js';
 import { PROGRESSION_ACTIONS } from './progression.js';
 import { speciesSpells, speciesResistance } from './species.js';
+import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls.js';
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -198,6 +199,7 @@ function normalize(s, defaultName = 'Sans nom') {
   s.conditions = (Array.isArray(s.conditions) ? s.conditions : []).filter((c) => c && c.id).map((c) => ({ id: String(c.id), name: str(c.name ?? c.nom) || condName(c.id) }));
   s.exhaustion = clamp(int(s.exhaustion), 0, 6);
   s.inspiration = !!s.inspiration;
+  s.rolls = cleanRolls(s.rolls); // jets enregistrés (2.3, J6)
   s.concentration = s.concentration && typeof s.concentration === 'object' ? { spell: str(s.concentration.spell) || 'sort', ...(s.concentration.since ? { since: s.concentration.since } : {}) } : null;
   s.slots = Object.fromEntries(Object.entries(s.slots || {}).filter(([l]) => int(l) >= 1 && int(l) <= 9)
     .map(([l, v]) => { const mx = Math.max(0, int(v?.max)); const o = { max: mx, used: Math.max(0, int(v?.used)) }; if (int(v?.extra) > 0) o.extra = int(v.extra); return [String(int(l)), o]; }));
@@ -1671,6 +1673,27 @@ H.effectRemove = (s, a, ctx) => {
   return { q: t(`Fin d’effet : ${ef.name}`, `Effect ended: ${ef.name}`), d: '', msgs: [] };
 };
 
+// ------------------------------------------------------------ jets enregistrés (2.3, J6 ; shared/savedrolls.js)
+H.rollSave = (s, a, ctx) => {
+  const { t } = ctx;
+  const name = str(a.name).replace(/\s+/g, ' ').slice(0, ROLL_LIMITS.name);
+  if (!name) fail(t('Nom du jet manquant.', 'The roll needs a name.'), 'roll-name');
+  const expr = str(a.expr).slice(0, ROLL_LIMITS.expr);
+  if (!expr || !validFormula(expr)) fail(t(`Formule illisible : ${expr || '—'} (ex. 1d20+@dex+@maitrise).`, `Unreadable formula: ${expr || '—'} (e.g. 1d20+@dex+@pb).`), 'roll-formula');
+  const kind = ROLL_KINDS.includes(a.kind) ? a.kind : 'other';
+  const cur = a.id ? s.rolls.find((x) => x.id === a.id) : null;
+  if (!cur && s.rolls.length >= ROLL_LIMITS.items) fail(t(`Au plus ${ROLL_LIMITS.items} jets enregistrés.`, `At most ${ROLL_LIMITS.items} saved rolls.`), 'roll-many');
+  const r = { id: cur?.id || str(a.id) || uid('r'), name, expr, kind };
+  s.rolls = cur ? s.rolls.map((x) => (x === cur ? r : x)) : [...s.rolls, r];
+  return { q: t(`Jet enregistré : ${name}`, `Saved roll: ${name}`), d: expr, msgs: [], data: { id: r.id } };
+};
+H.rollRemove = (s, a, ctx) => {
+  const { t } = ctx;
+  const r = s.rolls.find((x) => x.id === a.id) || fail(t('Jet enregistré introuvable.', 'Saved roll not found.'), 'roll-not-found');
+  s.rolls = s.rolls.filter((x) => x !== r);
+  return { q: t(`Jet retiré : ${r.name}`, `Saved roll removed: ${r.name}`), d: '', msgs: [] };
+};
+
 // ------------------------------------------------------------ session, niveau, champs
 H.sessionStart = (s, a, ctx) => {
   const { t } = ctx;
@@ -1885,6 +1908,9 @@ export const ACTIONS = Object.freeze([
   ['combatEnd', 'Fin du combat', 'End combat', 'recover?'],
   ['effectAdd', 'Ajouter un effet', 'Add an effect', 'name, rounds?, note?'],
   ['effectRemove', 'Retirer un effet', 'Remove an effect', 'id'],
+  // 2.3 (J6) : jets enregistrés, formules avec références à la fiche (shared/savedrolls.js)
+  ['rollSave', 'Enregistrer un jet (formule avec @dex, @maitrise…)', 'Save a roll (formula with @dex, @pb…)', 'name, expr, kind?: check|attack|damage|other, id?'],
+  ['rollRemove', 'Retirer un jet enregistré', 'Remove a saved roll', 'id'],
   ['sessionStart', 'Début de session', 'Start a session', 'number, date?'],
   ['sessionEnd', 'Fin de session', 'End the session', ''],
   ['levelUp', 'Monter de niveau (PV fixes ou dé)', 'Level up (fixed or rolled HP)', 'classId?, subclass?, hp?: fixed|roll|number, roll?, hpMax?, level?'],

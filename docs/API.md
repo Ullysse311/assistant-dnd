@@ -155,6 +155,7 @@ Liens vers les règles (client, au rendu) : un `[[Nom]]` resté sans fiche devie
 | GET / PATCH / DELETE | `/campaigns/:cid/characters/:id` | PATCH : `{ name?, status?: active|retired|dead, shareGroup?: full|status|name, shareGm?: full|status, theme? }` |
 | PUT | `…/characters/:id/sheet` | `{ sheet, ifVersion?, label? }` (édition libre) |
 | POST | `…/characters/:id/actions` | `{ action, args }` → `{ character, q, d, msgs }` (moteur `shared/rules`, liste dans `ACTIONS`) |
+| POST | `…/characters/:id/actions` | jets enregistrés (2.3) : `rollSave { name, expr, kind?: check|attack|damage|other, id? }` (ajoute, ou remplace celui de même `id` ; 30 au plus) et `rollRemove { id }` ; la formule garde ses références `@…`, résolues au jet (`shared/savedrolls.js resolveExpr`) |
 | POST | `…/characters/:id/undo` | annule la dernière modification **du joueur** : les révisions posées par le MJ (bonus, XP) sont sautées et la version restaurée garde les bonus `source: 'gm'` et les lignes d'XP du MJ actuels (total d'XP compris) ; 400 `nothing_to_undo` s'il ne reste que des gestes du MJ |
 | GET | `…/characters/:id/history` | journal des actions |
 

@@ -29,6 +29,7 @@ import { dist } from '../core/units.js';
 import { durationText } from './_perso-logic.js'; // lecture seule (chantier R2) : durée d'un sort en français
 import { soirHooks } from './_soiree.js';
 import { srdRef, peekName, condRule, ruleOf } from './_peek.js';
+import { savedRollsHtml } from './_jets-enreg.js'; // jets enregistrés (2.3, J6)
 
 const signA = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const actionTerm = (id) => ACTIONS_COMBAT.find((a) => a.id === id) || { en: id, fr: id };
@@ -130,6 +131,7 @@ export function myTurnHtml(ctx, char, { combat = null, key = 'sv-turn', inMe = f
     ${box('bonus', esc(termText('Bonus Action', 'Action bonus')), myTurn && f.bonus ? `<span class="pill line">${th('soir.turn.used')}</span>` : '', bonus + cunning)}
     ${box('reaction', esc(termText('Reaction', 'Réaction')), inCombat && f.reaction ? `<span class="pill warn">${th('soir.turn.reactionUsed')}</span>` : '', reaction)}
     ${sayHtml(ctx, sayP)}
+    ${savedRollsHtml(ctx, char, { compact: true, key: `${key}-sr` })}
     ${!inCombat ? `<p class="hint">${th('soir.turn.outsideHint')}</p>` : !myTurn ? `<p class="hint">${th('soir.turn.waitHint')}</p>` : ''}
     ${end}`;
   if (inMe) return `<div class="tb-sec sv-turn sv-in${myTurn ? ' sv-mine' : ''}" data-key="${esc(key)}" aria-labelledby="${esc(key)}-h">${head.replace('<div class="card-h">', '<div class="card-h sv-sub">').replace('<h2 ', '<h3 class="so-h3" ').replace('</h2>', '</h3>')}${inner}</div>`;
