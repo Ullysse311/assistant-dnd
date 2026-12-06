@@ -94,11 +94,12 @@ const DRAW_ORDER = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster
  *   o.face(t) (PV, états, tour en cours). Sinon export destiné aux joueurs → plateau projeté comme pour le groupe
  *   (shared/board.js projectBoard : jamais un jeton caché, d'un combattant caché ou, sauf personnage, sous le
  *   brouillard), sans PV ni états, noms des personnages seulement. o.mapData : data complète de la carte (brouillard) ;
- *   o.hiddenCombatants : identifiants des combattants cachés ; o.label(tpl) : étiquette d'un gabarit.
+ *   o.hiddenCombatants : identifiants des combattants cachés ; o.label(tpl) : étiquette d'un gabarit ; o.sight : vue du
+ *   groupe (vision et lumière, lot 4 : { level, clock }).
  */
 export function exportBoardSvg(m, board, o = {}) {
   if (!m || !board) return '';
-  const b = o.full ? board : projectBoard(board, { full: false, mapData: o.mapData || null, hiddenCombatants: o.hiddenCombatants || null });
+  const b = o.full ? board : projectBoard(board, { full: false, mapData: o.mapData || null, hiddenCombatants: o.hiddenCombatants || null, sight: o.sight || null });
   const toks = [...(b.tokens || [])].sort((x, y) => (DRAW_ORDER[x.k] ?? 2) - (DRAW_ORDER[y.k] ?? 2));
   const face = o.full ? (t) => ({ name: t.k === 'pc', ...(o.face ? o.face(t) : {}), hidden: !!t.hidden, sel: false }) : (t) => ({ name: t.k === 'pc' });
   return `${templatesSvg(m, b.templates || [], { board: b, label: o.label })}${tokensSvg(m, toks, face)}`;

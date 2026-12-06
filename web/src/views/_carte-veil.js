@@ -1,0 +1,122 @@
+/* Lot 4 (M9) « Plateau : vision et lumière » : voile de ténèbres et de lumière faible dessiné sur la carte, sans DOM
+   (testé sous Node ; servi à la vue Carte, à l'écran de table et à l'export PNG). Rien n'est dessiné tant que la vision
+   du plateau n'est pas activée.
+   - Joueurs (et MJ qui « voit comme les joueurs ») : la vue du groupe reçue du serveur (board.sight, déjà masquée par
+     le brouillard) ; case explorée mais hors de vue : voile sombre (la carte reste devinable, comme un souvenir) ; case
+     vue en lumière faible : voile léger ; case vue en lumière vive : rien. Les cases « ? » ont déjà leur brouillard.
+   - MJ : la lumière par case (board.lit) en ombre légère (ténèbres, lumière faible, ténèbres magiques) et le contour de
+     ce que voit le groupe en pointillés ; il voit tout le reste.
+   - Lumières : halo autour du jeton qui porte une lumière (sous le jeton), flamme sur une lumière posée ; côté MJ, une
+     lumière éteinte ou dont le suivi est fini est grisée.
+   Couleurs fixes, choisies exprès : les ténèbres sont le même noir sous les 18 thèmes, en sombre comme en clair, et
+   dans l'export PNG comme sur l'écran de table (où les variables de thème ne suivent pas). Un voile = UN chemin dans un
+   groupe translucide (les bords communs des cases ne se doublent pas) ; chemins gardés en mémoire selon la vue reçue. */
+import { decodeSight, decodeLit, lightLit } from '../../../shared/vision.js';
+import { UNKNOWN } from '../../../shared/mapdata.js';
+import { tokenDiameter } from '../../../shared/board.js';
+import { cellsPath, cellsBorder } from './_carte-render.js';
+
+const NIGHT = '#05060c'; // ténèbres
+const MAGIC = '#2a0f45'; // ténèbres magiques (sort Darkness)
+const GLOW = '#ffc94d'; // flamme, halo d'une lumière
+const EDGE = '#ffd166'; // contour de la vue du groupe (MJ)
+const INK = '#3a2600';
+/** Opacités : joueurs (la carte explorée reste lisible au téléphone comme à 3 m de la télé) ; MJ (ombre légère). */
+export const VEIL_OPACITY = Object.freeze({ dark: 0.62, dim: 0.3, gmDark: 0.32, gmDim: 0.15, gmMagic: 0.55 });
+const FLAME = 'M12 2.5c1.2 3.4 4.8 5.6 4.8 10a4.8 4.8 0 0 1-9.6 0c0-2.3 1.1-3.7 2.3-4.8.1 2 1 3.3 2.3 3.6-.4-3.2-.9-5.7.2-8.8z';
+const f = (v) => String(Math.round(v * 10) / 10);
+
+const MEMO = new Map();
+function memo(key, make) {
+  if (MEMO.has(key)) { const v = MEMO.get(key); MEMO.delete(key); MEMO.set(key, v); return v; }
+  const v = make();
+  MEMO.set(key, v);
+  if (MEMO.size > 24) MEMO.delete(MEMO.keys().next().value);
+  return v;
+}
+const mkey = (m) => `${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.ox}|${m.oy}`;
+/** Un voile : chemin plein dans un groupe translucide ; le trait de la même couleur referme les joints entre cases. */
+const layer = (m, d, color, op, eo = false) => (d ? `<g opacity="${op}"><path d="${d}"${eo ? ' fill-rule="evenodd"' : ''} fill="${color}" stroke="${color}" stroke-width="${f(m.cell * 0.05)}" stroke-linejoin="round"/></g>` : '');
+/**
+ * Voile des cases test(i) : quand elles sont la majorité (une grande carte dans le noir), toute la carte moins les autres
+ * cases (règle evenodd) — un chemin bien plus court, surtout en hexagones (un polygone par case).
+ */
+function veilLayer(m, test, color, op) {
+  let k = 0;
+  for (let i = 0; i < m.n; i++) if (test(i)) k++;
+  if (!k) return '';
+  if (k * 2 <= m.n) return layer(m, cellsPath(m, test), color, op);
+  return layer(m, `M0 0H${f(m.width)}V${f(m.height)}H0Z${cellsPath(m, (i) => !test(i))}`, color, op, true);
+}
+
+/** Voile des joueurs : level (Uint8Array, 0 non vue, 1 faible, 2 vive) ; null = rien de vu (on ne montre jamais plus). */
+function playerPaths(m, sight) {
+  const cellsKey = typeof m.cells === 'string' ? m.cells.length + ':' + hashStr(m.cells) : m.n;
+  return memo(`p|${mkey(m)}|${sight || ''}|${cellsKey}`, () => {
+    const level = (sight && decodeSight(sight, m.n)) || new Uint8Array(m.n);
+    const known = (i) => m.cells?.[i] !== UNKNOWN;
+    // cases « ? » : leur brouillard les couvre déjà, il garde son aspect (parchemin hachuré)
+    return veilLayer(m, (i) => level[i] === 0 && known(i), NIGHT, VEIL_OPACITY.dark)
+      + layer(m, cellsPath(m, (i) => level[i] === 1 && known(i)), NIGHT, VEIL_OPACITY.dim);
+  });
+}
+/** Ombre du MJ : lumière par case et contour de la vue du groupe. */
+function gmPaths(m, lit, sight) {
+  return memo(`g|${mkey(m)}|${lit || ''}|${sight || ''}`, () => {
+    const L = lit && decodeLit(lit, m.n);
+    const level = sight && decodeSight(sight, m.n);
+    let out = '';
+    if (L) {
+      out += veilLayer(m, (i) => L[i] === 0, NIGHT, VEIL_OPACITY.gmDark);
+      out += layer(m, cellsPath(m, (i) => L[i] === 1), NIGHT, VEIL_OPACITY.gmDim);
+      out += layer(m, cellsPath(m, (i) => L[i] === 3), MAGIC, VEIL_OPACITY.gmMagic);
+    }
+    if (level) {
+      const d = cellsBorder(m, (i) => level[i] > 0);
+      if (d) out += `<path class="ct-vis-edge" d="${d}" fill="none" stroke="${EDGE}" stroke-width="${f(m.cell * 0.07)}" stroke-dasharray="${f(m.cell * 0.22)} ${f(m.cell * 0.14)}" stroke-linecap="round"/>`;
+    }
+    return out;
+  });
+}
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+/** Halo d'un jeton qui porte une lumière (sous le jeton : il dépasse tout autour) et flamme d'une lumière posée. */
+function lightMarks(m, board, { gm = false, clock = {}, at = null } = {}) {
+  const v = board?.vision;
+  if (!v?.lights?.length) return '';
+  const byId = new Map((board.tokens || []).map((t) => [t.id, t]));
+  const S = m.cell;
+  const out = [];
+  for (const l of v.lights) {
+    const on = gm ? lightLit(l, clock.trackers, clock.now) : true;
+    const col = l.dark ? MAGIC : GLOW;
+    if (l.tok) {
+      const t = byId.get(l.tok);
+      if (!t || (!gm && t.hidden)) continue;
+      const p = at ? at(t) : t;
+      const r = tokenDiameter(m, t) / 2 + S * 0.07;
+      out.push(`<circle class="ct-vis-halo${on ? '' : ' off'}" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r)}" fill="none" stroke="${on ? col : '#8a8f98'}" stroke-width="${f(S * 0.1)}"${on ? ` stroke-opacity=".9"` : ` stroke-dasharray="${f(S * 0.12)} ${f(S * 0.1)}" stroke-opacity=".8"`}/>`);
+    } else if (Number.isFinite(l.x) && Number.isFinite(l.y)) {
+      const r = S * 0.26, sc = (r * 1.5) / 24;
+      out.push(`<g class="ct-vis-lamp${on ? '' : ' off'}"${on ? '' : ' opacity=".55"'}><circle cx="${f(l.x)}" cy="${f(l.y)}" r="${f(r)}" fill="${on ? col : '#8a8f98'}" stroke="${l.dark ? '#d9c8f0' : INK}" stroke-width="${f(S * 0.04)}"/><path transform="translate(${f(l.x - 12 * sc)} ${f(l.y - 12 * sc)}) scale(${Math.round(sc * 1000) / 1000})" d="${FLAME}" fill="${l.dark ? '#d9c8f0' : INK}"/></g>`);
+    }
+  }
+  return out.join('');
+}
+
+/**
+ * Voile de vision à poser dans le SVG de la carte (unités de carte). m : modèle affiché ; board : plateau reçu (vision,
+ * sight, lit) ; o : { gm (vue complète du MJ), clock (clockInfo : suivis, instant ; lumières éteintes du MJ), at(t) →
+ * { x, y } (position affichée d'un jeton : glisser en cours) }. '' quand la vision est coupée.
+ */
+export function veilSvg(m, board, o = {}) {
+  if (!m || !board?.vision?.on || !(m.n > 0)) return '';
+  const paths = o.gm ? gmPaths(m, board.lit, board.sight) : playerPaths(m, board.sight);
+  return `<g class="ct-veil" pointer-events="none">${paths}${lightMarks(m, board, o)}</g>`;
+}
+/** Vide la mémoire des chemins (tests). */
+export const clearVeil = () => MEMO.clear();
