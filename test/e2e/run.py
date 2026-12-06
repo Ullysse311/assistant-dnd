@@ -8,9 +8,12 @@ Usage : python3 test/e2e/run.py [filtre] [--no-build] [--real] [--headed]
               et les tests marqués real=True ; chaque fichier de scénarios repart d'une copie neuve de ces données
   --shared    avec --real : un seul serveur et les mêmes données pour toute la suite (plus rapide, mais les
               scénarios peuvent alors dépendre de l'ordre)
+  --jobs[=N]  répartit les fichiers de scénarios sur N navigateurs en parallèle (sans N : selon les processeurs, 4 au
+              plus) ; chacun a son serveur statique et, avec --real, son vrai serveur ; les fichiers les plus longs partent
+              d'abord (durées de la dernière suite, gardées dans test/e2e/shots/.durees.json)
 Captures : test/e2e/shots/. Code de sortie 1 si un test échoue.
 """
-import glob, importlib.util, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
+import glob, importlib.util, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from functools import partial
 import re
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -23,8 +26,12 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 # --isolated : assemble dans un dossier temporaire (GDG_DIST) pour ne pas gêner d'autres développeurs
 DIST = os.environ.get('GDG_DIST') or (tempfile.mkdtemp(prefix='gdg-dist-') if '--isolated' in sys.argv else '')
-FLAGS = {a for a in sys.argv[1:] if a.startswith('--')}
+FLAGS = {a.split('=', 1)[0] for a in sys.argv[1:] if a.startswith('--')}
+OPTS = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--') and '=' in a)
 lib.CFG['filter'] = args[0] if args else ''
+# T3 : un processus « ouvrier » ne lance que les fichiers reçus (--files) et écrit ses résultats (--results)
+ONLY = [f for f in OPTS.get('files', '').split(',') if f]
+DURATIONS = os.path.join(lib.SHOTS, '.durees.json')
 
 
 def free_port():
@@ -74,7 +81,9 @@ class RealServer:
     """Vrai serveur des scénarios : données semées une fois (modèle), puis une copie neuve par fichier de scénarios."""
 
     def __init__(self):
-        self.template = tempfile.mkdtemp(prefix='gdg-e2e-seed-')
+        # --jobs : les données sont semées une fois par le processus principal (GDG_E2E_SEED), chaque ouvrier en fait ses copies
+        self.shared = os.environ.get('GDG_E2E_SEED') or None
+        self.template = self.shared or tempfile.mkdtemp(prefix='gdg-e2e-seed-')
         self.env = {**os.environ, 'DATA_DIR': self.template, 'LOG_LEVEL': 'warn'}
         # B-21 : toute la suite se connecte depuis 127.0.0.1 ; la limite de connexion par minute ne doit pas la ralentir
         self.env.setdefault('LOGIN_RATE_LIMIT', '1000')
@@ -83,7 +92,8 @@ class RealServer:
         self.env.setdefault('ALERTS', '0')
         if DIST:
             self.env['WEB_DIST'] = DIST
-        subprocess.run(['node', 'scripts/dev-seed.mjs', '--reset'], cwd=lib.ROOT, env=self.env, check=True, capture_output=True)
+        if not self.shared:
+            seed(self.template, self.env)
         self.port = free_port()
         self.url = f'http://127.0.0.1:{self.port}'
         # toutes les connexions des scénarios viennent de 127.0.0.1 : la limite des échecs de connexion ne doit pas
@@ -126,7 +136,106 @@ class RealServer:
 
     def close(self):
         self.stop()
-        shutil.rmtree(self.template, ignore_errors=True)
+        if not self.shared:
+            shutil.rmtree(self.template, ignore_errors=True)
+
+
+def seed(folder, env):
+    """Données de démonstration semées dans folder (modèle copié pour chaque fichier de scénarios)."""
+    subprocess.run(['node', 'scripts/dev-seed.mjs', '--reset'], cwd=lib.ROOT, env={**env, 'DATA_DIR': folder}, check=True, capture_output=True)
+
+
+def load_scenarios(names=None):
+    """Importe les fichiers de scénarios (tous, ou seulement ceux nommés, sans .py) ; leurs @test remplissent lib.TESTS."""
+    for f in sorted(glob.glob(os.path.join(HERE, 'scenarios', '*.py'))):
+        name = os.path.basename(f)[:-3]
+        if names is not None and name not in names:
+            continue
+        spec = importlib.util.spec_from_file_location(name, f)
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+
+
+def jobs_count():
+    v = OPTS.get('jobs')
+    if v:
+        return max(1, int(v))
+    return max(1, min(4, (os.cpu_count() or 2) - 1))
+
+
+def run_parallel():
+    """--jobs : répartit les fichiers de scénarios sur plusieurs processus ouvriers (run.py --files=…), un navigateur et
+    des serveurs chacun ; les plus longs d'abord, chacun au processus le moins chargé (durées de la dernière suite)."""
+    load_scenarios()
+    flt = lib.CFG['filter']
+    count = {}
+    for t in lib.TESTS:
+        if flt and not any(f in t['name'] for f in flt.split('||')):
+            continue
+        count[t['mod']] = count.get(t['mod'], 0) + 1
+    if not count:
+        print('Aucun scénario ne correspond.'); return 0
+    try:
+        with open(DURATIONS, encoding='utf-8') as fh:
+            known = json.load(fh)
+    except Exception:  # noqa: BLE001
+        known = {}
+    weight = {m: (known.get(m) if not flt and isinstance(known.get(m), (int, float)) else n * 12.0) for m, n in count.items()}
+    n = min(jobs_count(), len(count))
+    buckets = [[] for _ in range(n)]
+    load = [0.0] * n
+    for m in sorted(count, key=lambda k: -weight[k]):
+        k = load.index(min(load))
+        buckets[k].append(m); load[k] += weight[m]
+    tmp = tempfile.mkdtemp(prefix='gdg-e2e-jobs-')
+    env = {**os.environ, **({'GDG_DIST': DIST} if DIST else {})}
+    if '--real' in FLAGS:
+        env['GDG_E2E_SEED'] = os.path.join(tmp, 'seed')
+        os.makedirs(env['GDG_E2E_SEED'])
+        seed(env['GDG_E2E_SEED'], {**os.environ, 'LOG_LEVEL': 'warn', **({'WEB_DIST': DIST} if DIST else {})})
+    keep = [a for a in sys.argv[1:] if a.startswith('--') and a.split('=', 1)[0] not in ('--jobs', '--isolated', '--files', '--results')]
+    print(f'{n} navigateurs en parallèle, {sum(count.values())} scénarios dans {len(count)} fichiers', flush=True)
+    t0 = time.time()
+    procs, lock = [], threading.Lock()
+
+    def pump(k, proc):
+        for line in proc.stdout:
+            with lock:
+                print(f'[{k + 1}] {line.rstrip()}', flush=True)
+
+    for k, b in enumerate(buckets):
+        out = os.path.join(tmp, f'res-{k}.json')
+        cmd = [sys.executable, os.path.abspath(__file__), *([flt] if flt else []), '--no-build', *keep, '--files=' + ','.join(b), '--results=' + out]
+        proc = subprocess.Popen(cmd, cwd=lib.ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
+        th = threading.Thread(target=pump, args=(k, proc), daemon=True); th.start()
+        procs.append((proc, th, out))
+    results, crashed = [], []
+    for k, (proc, th, out) in enumerate(procs):
+        proc.wait(); th.join()
+        try:
+            with open(out, encoding='utf-8') as fh:
+                results += json.load(fh)
+        except Exception:  # noqa: BLE001
+            crashed.append(k + 1)
+    shutil.rmtree(tmp, ignore_errors=True)
+    if not flt:
+        spent = dict(known)
+        for r in results:
+            spent[r['mod']] = 0
+        for r in results:
+            spent[r['mod']] += r['s']
+        try:
+            with open(DURATIONS, 'w', encoding='utf-8') as fh:
+                json.dump(spent, fh, indent=0, sort_keys=True)
+        except OSError:
+            pass
+    ok = sum(1 for r in results if r['st'] == 'OK')
+    bad = [r for r in results if r['st'] == 'ÉCHEC']
+    print(f'\n{ok} réussi(s), {len(bad)} échec(s), {sum(1 for r in results if r["st"] == "IGNORÉ")} ignoré(s) en {round(time.time() - t0)} s ({n} navigateurs)')
+    for r in bad:
+        print(f'\n--- ÉCHEC : {r["name"]}\n{r["detail"]}')
+    for k in crashed:
+        print(f'\n--- ÉCHEC : le processus {k} s\'est arrêté sans rendre ses résultats (voir ses lignes [{k}] plus haut)')
+    return 1 if bad or crashed else 0
 
 
 def main():
@@ -136,6 +245,8 @@ def main():
         print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else '', r.stderr.strip())
         if r.returncode:
             raise SystemExit('Assemblage en échec.')
+    if '--jobs' in FLAGS and not ONLY and jobs_count() > 1:
+        sys.exit(run_parallel())
     srv, lib.CFG['base'] = start_static()
     real = None
     if '--real' in FLAGS:
@@ -151,9 +262,7 @@ def main():
                 real.fresh()
             lib.CFG['fresh'] = fresh
         print('vrai serveur :', lib.CFG['real'], '(données partagées par toute la suite)' if '--shared' in FLAGS else '(données neuves pour chaque fichier de scénarios)')
-    for f in sorted(glob.glob(os.path.join(HERE, 'scenarios', '*.py'))):
-        spec = importlib.util.spec_from_file_location(os.path.basename(f)[:-3], f)
-        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    load_scenarios(set(ONLY) if ONLY else None)
     t0 = time.time()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=lib.CHROME, headless='--headed' not in FLAGS, args=['--no-sandbox'])
@@ -164,6 +273,10 @@ def main():
             srv.shutdown()
             if real:
                 real.close()
+    if OPTS.get('results'):
+        mods = {t['name']: t['mod'] for t in lib.TESTS}
+        with open(OPTS['results'], 'w', encoding='utf-8') as fh:
+            json.dump([{'name': r[0], 'st': r[1], 's': r[2], 'detail': r[3], 'mod': mods.get(r[0], '')} for r in lib.RESULTS], fh, ensure_ascii=False)
     ok = sum(1 for r in lib.RESULTS if r[1] == 'OK')
     bad = [r for r in lib.RESULTS if r[1] == 'ÉCHEC']
     print(f'\n{ok} réussi(s), {len(bad)} échec(s), {sum(1 for r in lib.RESULTS if r[1] == "IGNORÉ")} ignoré(s) en {round(time.time() - t0)} s')

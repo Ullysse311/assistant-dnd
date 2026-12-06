@@ -41,6 +41,7 @@ Sans données de démo : `npm start`, puis ouvrir le lien d'administrateur affic
 npm test               # serveur, moteur de règles, interface (Node)
 npm run lint
 python3 test/e2e/run.py --real   # scénarios de navigateur (Playwright), y compris contre le vrai serveur (données neuves par fichier)
+python3 test/e2e/run.py --real --jobs   # les mêmes, répartis sur plusieurs navigateurs en parallèle
 ```
 
 ## Licence et attributions

@@ -41,6 +41,7 @@ Without demo data: `npm start`, then open the administrator link printed in the 
 npm test               # server, rules engine, interface (Node)
 npm run lint
 python3 test/e2e/run.py --real   # browser scenarios (Playwright), including against the real server
+python3 test/e2e/run.py --real --jobs   # the same, spread over several browsers in parallel
 ```
 
 ## License and attributions
