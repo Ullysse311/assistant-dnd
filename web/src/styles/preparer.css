@@ -1,0 +1,15 @@
+/* 2.4 (lot 3, J2) : préparatifs d'une expédition validée (carte de l'écran Expéditions). */
+.pk { margin: 8px 0 4px; }
+.pk > .btn .pill { margin-left: 6px; }
+.pk-panel { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r, 10px); background: var(--surface2); }
+.pk-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.pk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; row-gap: 2px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.pk-row:last-child { border-bottom: 0; }
+.pk-l { overflow-wrap: anywhere; }
+.pk-n { font-variant-numeric: tabular-nums; }
+.pk-miss .pk-l { font-weight: 600; }
+.pk-who { grid-column: 1 / -1; color: var(--muted); overflow-wrap: anywhere; }
+.pk-gaps { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.pk-gaps p { margin: 0; }
+.pk-gaps ul { margin: 4px 0; padding-left: 1.2em; }
+.pk-btns { margin-top: 10px; gap: 8px; }

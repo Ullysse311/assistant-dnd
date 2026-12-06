@@ -4,6 +4,7 @@
 import { parseJson } from '../db/index.js';
 import { notifyUser } from './notifications.js';
 import { canReadEntry } from '../lib/perms.js';
+import { packingStarted, packMissing } from '../../shared/packing.js';
 
 export const DAY_BEFORE_H = 24;
 export const SOON_H = 2;
@@ -97,7 +98,9 @@ export function runReminders(ctx, now = Date.now()) {
         if (d.silent) continue; // « la veille » dépassée : on ne l'envoie plus, seulement « bientôt »
         try {
           const when = d.kind === 'soon' ? 'soon' : data.date === localDate(now, tz) ? 'today' : 'tomorrow';
-          notifyUser(ctx, uid, r.campaign_id, 'expedition', { entryId: r.id, title: r.title, reminder: when, date: data.date, time: data.time || null });
+          // 2.4 (J2) : la veille (et le jour même), ce qui reste à apporter, si le groupe prépare l'expédition
+          const missing = when !== 'soon' && packingStarted(data) ? packMissing(data, data.signups) : [];
+          notifyUser(ctx, uid, r.campaign_id, 'expedition', { entryId: r.id, title: r.title, reminder: when, date: data.date, time: data.time || null, ...(missing.length ? { missing } : {}) });
           n++;
         } catch (e) { ctx.log?.warn?.('rappel', e?.message); }
       }

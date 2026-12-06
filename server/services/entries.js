@@ -296,6 +296,8 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   const v = normalizeInput(ctx, actor, input, { creating: true });
   // intermède (2.4, J1) : seulement par services/downtime.js (statut, coûts et journal tenus par le serveur)
   if (v.type === 'downtime' && !trusted) throw forbidden('Un intermède se déclare depuis l’écran Intermèdes.');
+  // préparatifs d'une expédition (2.4, J2) : seulement par services/packing.js
+  if (v.type === 'expedition' && v.data && typeof v.data === 'object') delete v.data.packing;
   guardCreate(actor, v.type, v.data || {});
   guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
@@ -340,6 +342,13 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   // boutique du marchand : tenue et modifiée par le MJ seul (prix et stock ; les achats passent par services/shops.js)
   if (!actor.isGm && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
   // intermède (2.4, J1) : données, nature et visibilité tenues par services/downtime.js ; le texte reste modifiable
+  // préparatifs d'une expédition (2.4, J2) : tenus par services/packing.js. Les données envoyées gardent toujours ceux
+  // du serveur (une copie client un peu ancienne, à l'inscription par exemple, ne les écrase pas)
+  if (row.type === 'expedition' && v.data && typeof v.data === 'object') {
+    const prev = parseJson(row.data)?.packing;
+    v.data = { ...v.data };
+    if (prev === undefined) delete v.data.packing; else v.data.packing = prev;
+  }
   if ((v.type !== undefined && (v.type === 'downtime') !== (row.type === 'downtime')) || (row.type === 'downtime' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un intermède se modifie depuis l’écran Intermèdes.');
   // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
   // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)

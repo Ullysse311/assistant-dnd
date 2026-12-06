@@ -178,7 +178,7 @@ In the **Campaign wiki**, an item page has an **Item details** form (everything 
 ## 8. Expeditions, chronicler and fair share
 <!-- aide: expeditions dispos intermedes -->
 
-**Marches → Upcoming expeditions → Expeditions**: players propose and sign up; you confirm a date (reminders the day before and 2 hours before). Slack gestures (**Announce on Slack**) only show when Slack is set up for the campaign, and the announcement always asks for confirmation.
+**Marches → Upcoming expeditions → Expeditions**: players propose and sign up; you confirm a date (reminders the day before and 2 hours before). On a confirmed expedition, **Preparations** shows the party's shared list (needs for the planned length, what each person brings, what is missing, and what the party lacks according to the sheets); you and the organiser can **Edit the list**: planned length, base needs to drop, other needs ("Antitoxin ×2"). The day-before reminder tells the party what is still missing. Slack gestures (**Announce on Slack**) only show when Slack is set up for the campaign, and the announcement always asks for confirmation.
 
 **End the expedition**: link the **Game night** and choose the **Chronicler** (the app suggests the participant who has written the fewest reports; never the GM), then, if you like, "Then award XP to the participants" (or "Then announce a level up to the participants"). The chronicler is notified; **Write the report** opens a draft pre-filled with **what the group can read**: shared log lines, combats (without hidden creatures; "Goblin Warrior (1 of 4)" for a partly defeated group), shared loot, revealed handouts, map squares revealed. The draft stays private until **Share with the group**; the expedition card then offers **Read the report**.
 

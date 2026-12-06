@@ -176,6 +176,8 @@ const EXACT = {
   'Seul le joueur qui l’a déclaré retire cette demande.': 'Only the player who declared it can withdraw this request.', 'Cet intermède a déjà reçu une réponse.': 'This downtime activity has already been answered.',
   'Seul le MJ valide un intermède.': 'Only the GM can approve downtime.', 'Décision inconnue.': 'Unknown decision.', 'Le personnage de cet intermède n’appartient plus à ce joueur.': 'The character of this downtime activity no longer belongs to that player.',
   'Réglages des intermèdes invalides.': 'Invalid downtime settings.',
+  // 2.4 (J2) : préparer l'expédition
+  'Inscris d’abord ton personnage à cette expédition.': 'Sign your character up for this expedition first.', 'Seuls l’organisateur et le MJ changent la liste.': 'Only the organiser and the GM can change the list.', 'Liste invalide.': 'Invalid list.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
@@ -216,6 +218,7 @@ const PATTERNS = [
   [/^Montant invalide : prix de l’objet\.$/, () => 'Invalid amount: item price.'],
   [/^Montant invalide : coût\.$/, () => 'Invalid amount: cost.'],
   [/^Montant invalide : gain\.$/, () => 'Invalid amount: earnings.'],
+  [/^Liste invalide : (\d+) lignes au plus\.$/, (m) => `Invalid list: ${m[1]} lines at most.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

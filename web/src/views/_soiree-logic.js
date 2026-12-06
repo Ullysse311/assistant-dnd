@@ -4,6 +4,7 @@ import { MARCHES_NOTIFS, marchesNotif, marchesTarget } from './_marches-logic.js
 import { monsterInitMod } from '../../../shared/rules/monsters.js';
 import { parse as parseDice } from '../../../shared/rules/dice.js';
 import { describe as calDescribe, addDays as calAddDays, yearLength, weekday as calWeekday, DEFAULT as CAL_DEFAULT } from '../../../shared/calendar.js';
+import { missingText } from '../../../shared/packing.js';
 
 /** Types rapides d'une ligne du fil commun (ordre des puces) et leur icône. */
 export const FEED_KINDS = ['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest'];
@@ -306,7 +307,7 @@ export function notifText(n, t) {
   const vars = { name: p.name || '', round: p.round ?? '', by: p.by || '', title };
   if (kind === 'on_deck') return { title: t('table.notif.onDeck'), body: t('table.notif.onDeckBody', vars) };
   // rappel d'expédition (la veille, le jour même, peu avant le départ)
-  if (kind === 'expedition' && ['tomorrow', 'today', 'soon'].includes(p.reminder)) return { title: t(`sante.remind.${p.reminder}${p.time ? '' : '.noTime'}`, { time: p.time || '' }), body: title };
+  if (kind === 'expedition' && ['tomorrow', 'today', 'soon'].includes(p.reminder)) return { title: t(`sante.remind.${p.reminder}${p.time ? '' : '.noTime'}`, { time: p.time || '' }), body: p.missing?.length ? t('pack.remindBody', { title, list: missingText(p.missing, t('dt.lang')) }) : title }; // 2.4 (J2) : ce qui reste à apporter
   if (kind === 'gm_answer' && p.answer) return { title: t('soiree.notif.gm_answer', vars), body: t('table.notif.answer', { title, text: String(p.answer) }) };
   return { title: t(`soiree.notif.${kind}`, vars), body: kind === 'your_turn' ? t('soiree.notif.your_turn.body', vars) : title };
 }

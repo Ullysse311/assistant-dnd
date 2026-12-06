@@ -2,6 +2,7 @@
 import { newId, now } from '../lib/ids.js';
 import { parseJson } from '../db/index.js';
 import { bad } from '../lib/errors.js';
+import { missingText } from '../../shared/packing.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -33,7 +34,7 @@ const TEXT = {
     gm_answer: (p) => ({ title: p.title ? `Réponse du MJ : ${p.title}` : 'Réponse du MJ', body: p.answer ? `« ${p.answer} »` : p.title || '' }),
     comment: (p) => ({ title: `${p.by} a commenté`, body: p.title || '' }),
     mention: (p) => ({ title: `${p.by} t'a mentionné`, body: p.title || '' }),
-    expedition: (p) => ({ title: p.reminder ? REMIND.fr(p) : 'Expédition', body: p.title || '' }),
+    expedition: (p) => ({ title: p.reminder ? REMIND.fr(p) : 'Expédition', body: `${p.title || ''}${p.missing?.length ? ` · Il manque encore : ${missingText(p.missing, 'fr')}` : ''}` }),
     session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'Bonus du MJ retiré' : 'Bonus accordé par le MJ', body: [p.name, p.title].filter(Boolean).join(' — ') }),
     // 2.0 (chantier H) : XP du MJ, montée de niveau aux jalons, chronique d'expédition
@@ -63,7 +64,7 @@ const TEXT = {
     gm_answer: (p) => ({ title: p.title ? `The GM answered: ${p.title}` : 'The GM answered', body: p.answer ? `“${p.answer}”` : p.title || '' }),
     comment: (p) => ({ title: `${p.by} commented`, body: p.title || '' }),
     mention: (p) => ({ title: `${p.by} mentioned you`, body: p.title || '' }),
-    expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: p.title || '' }),
+    expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: `${p.title || ''}${p.missing?.length ? ` · Still missing: ${missingText(p.missing, 'en')}` : ''}` }),
     session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'GM bonus removed' : 'Bonus granted by the GM', body: [p.name, p.title].filter(Boolean).join(' — ') }),
     xp_award: (p) => ({ title: p.action === 'removed' ? 'XP removed by the GM' : p.levelUpAvailable ? 'XP from the GM: you can level up' : 'XP granted by the GM', body: p.title || '' }),
