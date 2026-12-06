@@ -21,6 +21,13 @@ const REMIND = {
   en: (p) => ({ tomorrow: p.time ? `Expedition tomorrow at ${p.time}` : 'Expedition tomorrow', today: p.time ? `Expedition today at ${p.time}` : 'Expedition today', soon: p.time ? `Setting off at ${p.time}: coming up soon` : 'Setting off soon' })[p.reminder] || 'Expedition',
 };
 
+// 2.6 (M13) : MJ d'une sortie (services/gmteam.js, entries.js) ; date de fin d'un MJ invité (AAAA-MM-JJ) lisible
+const dayOf = (d, lang) => { try { return new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }); } catch { return String(d || ''); } };
+const EXP_GM = {
+  fr: (p) => ({ title: { assigned: p.guest ? 'Tu es MJ invité d’une sortie' : 'Tu mènes une sortie', removed: 'Tu ne mènes plus cette sortie', signup: `Inscription : ${p.by || ''}`, signoff: `Désinscription : ${p.by || ''}` }[p.action] || 'Sortie', body: `${p.title || ''}${p.action === 'assigned' && p.guest && p.until ? ` · jusqu’au ${dayOf(p.until, 'fr')}` : ''}` }),
+  en: (p) => ({ title: { assigned: p.guest ? 'You are the guest GM of an outing' : 'You are running an outing', removed: 'You are no longer running this outing', signup: `Sign-up: ${p.by || ''}`, signoff: `Dropped out: ${p.by || ''}` }[p.action] || 'Outing', body: `${p.title || ''}${p.action === 'assigned' && p.guest && p.until ? ` · until ${dayOf(p.until, 'en')}` : ''}` }),
+};
+
 const ALERT_TITLE = {
   fr: { raised: 'Alerte', worse: 'Alerte aggravée', ongoing: 'Toujours en défaut', resolved: 'Réglé', test: 'Essai' },
   en: { raised: 'Alert', worse: 'Alert worsened', ongoing: 'Still failing', resolved: 'Resolved', test: 'Test' },
@@ -56,6 +63,9 @@ const TEXT = {
     downtime: (p) => ({ title: { declared: `Intermède à valider : ${p.by} · ${p.title?.fr || ''}`, resumed: `Intermède à valider : ${p.by} · ${p.title?.fr || ''}`, done: `Intermède validé : ${p.title?.fr || ''}`, progress: `Intermède validé (en cours) : ${p.title?.fr || ''}`, rejected: `Intermède refusé : ${p.title?.fr || ''}` }[p.action] || 'Intermède', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} jour(s) de jeu.` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} te donne : ${p.what?.fr || ''}`, accepted: `${p.by} a accepté : ${p.what?.fr || ''}`, declined: `${p.by} a refusé : ${p.what?.fr || ''}`, returned: `${p.by} t’a rendu : ${p.what?.fr || ''}` }[p.action] || 'Don', body: p.action === 'offered' ? `Pour ${p.name || ''} : accepte ou refuse dans le Grimoire.` : '' }),
     safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La soirée est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
+    // 2.6 (M13) : MJ d'une sortie, passation après la sortie (aux autres MJ)
+    exp_gm: EXP_GM.fr,
+    handover: (p) => ({ title: `Passation de ${p.by || 'un MJ'}`, body: p.title || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -79,6 +89,8 @@ const TEXT = {
     downtime: (p) => ({ title: { declared: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, resumed: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, done: `Downtime approved: ${p.title?.en || ''}`, progress: `Downtime approved (in progress): ${p.title?.en || ''}`, rejected: `Downtime declined: ${p.title?.en || ''}` }[p.action] || 'Downtime', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} game day(s).` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} gives you: ${p.what?.en || ''}`, accepted: `${p.by} accepted: ${p.what?.en || ''}`, declined: `${p.by} declined: ${p.what?.en || ''}`, returned: `${p.by} gave back: ${p.what?.en || ''}` }[p.action] || 'Gift', body: p.action === 'offered' ? `For ${p.name || ''}: accept or decline in the Grimoire.` : '' }),
     safety_x: (p) => ({ title: 'X-card at the table', body: p.paused ? 'Someone needs the story to change direction. The session is on a break.' : 'Someone needs the story to change direction, no questions asked.' }),
+    exp_gm: EXP_GM.en,
+    handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */

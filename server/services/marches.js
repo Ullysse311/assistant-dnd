@@ -14,7 +14,7 @@
 import { now } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { parseJson } from '../db/index.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, leadsExpedition } from '../lib/perms.js';
 import * as entries from './entries.js';
 import * as sessions from './sessions.js';
 import { notifyUser, notifyMembers } from './notifications.js';
@@ -37,22 +37,24 @@ const signupsOf = (d) => (Array.isArray(d?.signups) ? d.signups.filter((s) => s 
 function writeData(ctx, actor, row, data) {
   // le contrôle propre à chaque geste est fait par l'appelant (guardData du PATCH générique ne connaît que le MJ) ;
   // l'écriture reste signée par l'acteur réel (révision, activité)
-  if (!(row.owner_id === actor.userId || (row.visibility === 'group' && (row.collab || actor.isGm)))) throw forbidden('Tu peux lire cet élément, mais pas le modifier.');
+  if (!(row.owner_id === actor.userId || leadsExpedition(actor, row.id) || (row.visibility === 'group' && (row.collab || actor.isGm)))) throw forbidden('Tu peux lire cet élément, mais pas le modifier.');
   return entries.update(ctx, { ...actor, isGm: true }, row.id, { data }, { ifVersion: row.version });
 }
 
 /**
- * Clôture (ou mise à jour de la clôture) : { sessionId?, chroniclerId? }. MJ ou auteur de l'expédition.
+ * Clôture (ou mise à jour de la clôture) : { sessionId?, chroniclerId? }. MJ, MJ invité de la sortie (2.6, M13, même
+ * avec le rôle « invité ») ou auteur de l'expédition.
  * Le chroniqueur doit être un membre joueur ou MJ (en pratique un inscrit). Il est prévenu.
  */
 export function close(ctx, actor, id, input = {}) {
-  noGuest(actor);
+  if (!leadsExpedition(actor, String(id || ''))) noGuest(actor);
   const row = expeditionRow(ctx, actor, id);
-  if (!actor.isGm && row.owner_id !== actor.userId) throw forbidden('Réservé au MJ.');
+  const outingGm = actor.isGm || leadsExpedition(actor, row.id);
+  if (!outingGm && row.owner_id !== actor.userId) throw forbidden('Réservé au MJ.');
   const d = parseJson(row.data);
   const st = d.status || 'proposed';
   if (st === 'cancelled') throw bad('Cette expédition est annulée.');
-  if (!actor.isGm && !['scheduled', 'done'].includes(st)) throw forbidden('Seul le MJ peut trancher.');
+  if (!outingGm && !['scheduled', 'done'].includes(st)) throw forbidden('Seul le MJ peut trancher.');
   const sess = input.sessionId !== undefined ? sessionRow(ctx, actor, input.sessionId) : undefined;
   let chronicler;
   if (input.chroniclerId !== undefined && input.chroniclerId !== null && input.chroniclerId !== '') {

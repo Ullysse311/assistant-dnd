@@ -5,7 +5,7 @@ import { now } from '../lib/ids.js';
 import { str } from '../lib/validate.js';
 import * as entries from './entries.js';
 import { notifyMembers, notifyUser } from './notifications.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, leadsExpedition } from '../lib/perms.js';
 import { project as projectCombat } from './combat.js';
 import { listActivity } from './activity.js';
 import { DEFAULT as CAL_DEFAULT, yearLength } from '../../shared/calendar.js';
@@ -33,16 +33,30 @@ export function worldNow(settings) {
   return day * 1440 + minute;
 }
 const campaignSettings = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(cid)?.settings);
+/**
+ * 2.6 (M13) : soirée d'une sortie (data.expeditionId) menée par le MJ invité de cette expédition : il la met en pause,
+ * la reprend et la termine comme un MJ, et y entre même avec le rôle « invité ». Rien d'autre (les lignes « au MJ »
+ * du fil restent aux MJ de la campagne).
+ */
+const leadsSession = (actor, row) => leadsExpedition(actor, parseJson(row?.data).expeditionId);
 
-export function start(ctx, actor, { title, number, gameDate, present, characterIds } = {}) {
+export function start(ctx, actor, { title, number, gameDate, present, characterIds, expeditionId } = {}) {
   if (actor.role === 'guest') throw forbidden('Un invité ne lance pas de session.');
+  // 2.6 (M13) : soirée reliée à une expédition, par un MJ de la campagne ou le MJ invité de cette expédition
+  let expId = null;
+  if (expeditionId) {
+    const x = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(expeditionId));
+    if (!x || x.type !== 'expedition' || x.deleted_at || !canReadEntry(ctx, actor, x)) throw notFound('Expédition introuvable.');
+    if (!actor.isGm && !leadsExpedition(actor, x.id)) throw forbidden('Réservé aux MJ de la sortie.');
+    expId = x.id;
+  }
   const n = number ?? (ctx.db.prepare("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL").get(actor.campaignId).n + 1);
   const e = entries.create(ctx, actor, {
     type: 'session', visibility: 'group', collab: true,
     title: str(title || `Session ${n}`, { max: 200 }),
     data: { status: 'live', number: n, date: now().slice(0, 10), startedAt: now(), gameDate: gameDate || null, present: Array.isArray(present) && present.length ? present.slice(0, 30) : [actor.userId], characters: Array.isArray(characterIds) ? characterIds.slice(0, 30) : [],
-      world0: worldNow(campaignSettings(ctx, actor.campaignId)) },
-  });
+      world0: worldNow(campaignSettings(ctx, actor.campaignId)), ...(expId ? { expeditionId: expId } : {}) },
+  }, { trusted: !!expId });
   notifyMembers(ctx, actor.campaignId, 'session', { entryId: e.id, title: e.title, action: 'started' }, { except: [actor.userId] });
   return e;
 }
@@ -51,7 +65,7 @@ export function start(ctx, actor, { title, number, gameDate, present, characterI
 function mergeData(ctx, actor, id, fn) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
   if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
-  if (actor.role === 'guest') throw forbidden('Un invité ne modifie pas la session.');
+  if (actor.role === 'guest' && !leadsSession(actor, row)) throw forbidden('Un invité ne modifie pas la session.');
   const d = parseJson(row.data);
   const next = fn(d, row) || d;
   ctx.db.prepare('UPDATE entries SET data = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(next), now(), id);
@@ -85,7 +99,7 @@ export function feed(ctx, actor, sessionId) {
 export function end(ctx, actor, id, { summary } = {}) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
   if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
-  if (!actor.isGm && row.owner_id !== actor.userId && !parseJson(row.data).present?.includes(actor.userId)) throw forbidden('Seuls les présents ou le MJ terminent la session.');
+  if (!actor.isGm && !leadsSession(actor, row) && row.owner_id !== actor.userId && !parseJson(row.data).present?.includes(actor.userId)) throw forbidden('Seuls les présents ou le MJ terminent la session.');
   const out = mergeData(ctx, actor, id, (d) => { if (d.status !== 'live') throw bad('Cette session n’est pas en cours.'); d.status = 'ended'; d.endedAt = now(); d.world1 = worldNow(campaignSettings(ctx, actor.campaignId)); return d; });
   if (summary !== undefined) {
     const text = str(summary, { max: 100000, trim: false });
@@ -103,7 +117,8 @@ export function end(ctx, actor, id, { summary } = {}) {
  * montrées (client) et les avis push retenus reprennent (services/notifications.js).
  */
 export function pause(ctx, actor, id, { on = true } = {}) {
-  if (!actor.isGm) throw forbidden('Seul le MJ met la soirée en pause.');
+  const prow = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
+  if (!actor.isGm && !(prow && prow.campaign_id === actor.campaignId && leadsSession(actor, prow))) throw forbidden('Seul le MJ met la soirée en pause.');
   let paused = null;
   const out = mergeData(ctx, actor, id, (d) => {
     if (d.status !== 'live') throw bad('Cette session n’est pas en cours.');
