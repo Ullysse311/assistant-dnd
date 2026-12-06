@@ -1,6 +1,7 @@
 /* Équipe « Soirée et combat » : logique pure (sans DOM ni réseau), partagée par les vues et les modules,
    testée par test/web/soiree.test.js. Les textes passent par une fonction t(clé, vars) fournie par l'appelant. */
 import { MARCHES_NOTIFS, marchesNotif, marchesTarget } from './_marches-logic.js';
+import { GMT_NOTIFS, gmtNotif, gmtTarget } from './_equipe-mj-logic.js'; // 2.6 (M13)
 import { monsterInitMod } from '../../../shared/rules/monsters.js';
 import { parse as parseDice } from '../../../shared/rules/dice.js';
 import { describe as calDescribe, addDays as calAddDays, yearLength, weekday as calWeekday, DEFAULT as CAL_DEFAULT } from '../../../shared/calendar.js';
@@ -285,6 +286,7 @@ export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'co
  */
 export function notifText(n, t) {
   if (MARCHES_NOTIFS.includes(n?.kind)) return marchesNotif(n, t); // XP du MJ, jalons, chronique, bonus du MJ (chantier H)
+  if (GMT_NOTIFS.includes(n?.kind)) return gmtNotif(n, t); // 2.6 (M13) : MJ d'une sortie, passation
   const p = n?.payload || {};
   // 2.2.1 : alerte automatique aux administrateurs (libellé et texte déjà dans la langue du destinataire)
   if (n?.kind === 'admin_alert') return { title: t(`alert.notif.${ALERT_ACTIONS.includes(p.action) ? p.action : 'raised'}`, { label: p.label || '' }), body: String(p.text || '') };
@@ -314,6 +316,7 @@ export function notifText(n, t) {
 /** Où mène une notification : { view, id } (le cœur construit l'adresse). */
 export function notifTarget(n) {
   if (MARCHES_NOTIFS.includes(n?.kind)) return marchesTarget(n); // chantier H
+  if (GMT_NOTIFS.includes(n?.kind)) return gmtTarget(n); // 2.6 (M13)
   const p = n?.payload || {};
   if (n?.kind === 'admin_alert') return { view: 'settings', id: 'admin', global: true }; // Réglages → Administration
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };

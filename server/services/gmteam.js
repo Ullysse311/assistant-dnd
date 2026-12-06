@@ -112,7 +112,7 @@ export function view(ctx, actor, id) {
   let session = null;
   if (d.sessionId) {
     const s = rowOf(ctx, d.sessionId);
-    if (s && s.type === 'session' && !s.deleted_at && canReadEntry(ctx, actor, s)) session = { id: s.id, title: s.title, status: parseJson(s.data).status || null };
+    if (s && s.type === 'session' && !s.deleted_at && canReadEntry(ctx, actor, s)) { const sd = parseJson(s.data); session = { id: s.id, title: s.title, status: sd.status || null, paused: !!(sd.status === 'live' && sd.pause) }; }
   }
   return {
     id: row.id,
