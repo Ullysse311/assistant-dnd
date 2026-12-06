@@ -7,7 +7,11 @@
 #   sauvegarde  RACINE derniere|nouvelle|CHEMIN   taille, empreinte SHA-256 et chemin d'une archive de sauvegarde
 #   lire        RACINE CHEMIN              contenu brut d'une archive de sauvegarde (rien d'autre n'est lisible)
 #   copie-faite RACINE JSON                note la copie rapatriée sur l'ordinateur (repère lu par le bilan de santé)
-# Lignes repères pour serveur.mjs : @@ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu, @@SAUVEGARDE <octets> <sha256> <chemin>.
+#   essai-tache RACINE SCRIPT SHA256 HORODATAGE   environnement d'essai (2.7) : script écrit par serveur.mjs (essai ou
+#                                          effacement), contrôlé par son empreinte, lancé en tâche détachée, puis suivi
+#   essai-etat  RACINE                     où en est l'environnement d'essai (clé=valeur, fin de son dernier journal)
+# Lignes repères pour serveur.mjs : @@ETAT, @@ESSAI_ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu,
+# @@SAUVEGARDE <octets> <sha256> <chemin>, @@LIGNE <texte>.
 set -uo pipefail
 
 mode=${1:-}
@@ -15,6 +19,8 @@ R=${2:-/opt/grimoire}
 D=$R/deploy
 # dossier des journaux de mise à jour (réglable seulement pour les tests : sudo ne transmet pas l'environnement)
 J=${GRIMOIRE_JOURNAUX:-/var/log}
+# dossier de l'environnement d'essai (2.7, A5 ; réglable seulement pour les tests)
+E=${GRIMOIRE_ESSAI_DIR:-/var/lib/grimoire-essai}
 
 # lit une variable non secrète de deploy/.env (DOMAIN, BACKUP_DIR, PORT, RCLONE_REMOTE)
 env_get() {
@@ -42,6 +48,46 @@ sauvegarde_valide() {
   case $f in "$b"/*.tar.gz) printf '%s' "$f" ;; *) return 1 ;; esac
 }
 update_en_cours() { pgrep -f '/deploy/update\.sh' >/dev/null 2>&1; }
+# préparation ou effacement d'un essai en cours (verrou pris par le script de l'essai, deploy/lib.sh take_lock essai)
+essai_en_cours() { [[ -e /run/lock/grimoire-essai.lock ]] && ! flock -n /run/lock/grimoire-essai.lock true 2>/dev/null; }
+essai_var() { grep -E "^$1=" "$E/essai.env" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -cd '[:alnum:]._:+-'; }
+essai_sante() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' grimoire-essai 2>/dev/null || true; }
+# le Caddy en service sert-il les adresses d'essai ? (deploy/Caddyfile les importe et le dossier est monté)
+essai_caddy() {
+  local c
+  grep -q '/etc/caddy/essai.d/' "$D/Caddyfile" 2>/dev/null || return 1
+  c=$(docker ps -q --filter label=com.docker.compose.project=grimoire --filter label=com.docker.compose.service=caddy 2>/dev/null | head -n 1)
+  [[ -n $c ]] && docker exec "$c" test -d /etc/caddy/essai.d >/dev/null 2>&1
+}
+
+# lance une commande en tâche détachée (une coupure de la connexion SSH ne l'interrompt pas), avec son journal $1,
+# son numéro de processus ($1.pid) et son code de sortie ($1.rc), puis suit le journal : detacher JOURNAL UNITE DESCRIPTION CMD…
+detacher() {
+  local L=$1 unite=$2 desc=$3 W
+  shift 3
+  install -m 600 /dev/null "$L" || exit 4
+  rm -f -- "$L.rc" "$L.pid"
+  # La tâche est écrite dans un petit script plutôt que passée à « bash -c » : systemd développe
+  # « $ » dans la ligne de commande d'un service (« $$ » y devient « $ »), ce qui cassait le numéro de processus.
+  W=$L.sh
+  {
+    echo '#!/bin/bash'
+    # shellcheck disable=SC2016 # développé par le bash de la tâche, pas ici
+    printf 'echo $$ >%q\n' "$L.pid"
+    printf '%q ' "$@"
+    printf '>>%q 2>&1\n' "$L"
+    # shellcheck disable=SC2016
+    printf 'echo $? >%q\n' "$L.rc"
+  } >"$W" || exit 4
+  chmod 700 "$W"
+  if command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --quiet --collect --unit="$unite" --description="$desc" --setenv=HOME=/root /bin/bash "$W" </dev/null || exit 4
+  else
+    setsid nohup /bin/bash "$W" </dev/null >/dev/null 2>&1 &
+  fi
+  echo "@@JOURNAL $L"
+  suivre "$L"
+}
 
 # affiche le journal au fur et à mesure (à partir du début), jusqu'au code de sortie écrit dans $L.rc
 suivre() {
@@ -102,6 +148,51 @@ case $mode in
     echo "disque_libre=$(df -PB1 "$R" 2>/dev/null | awk 'NR == 2 { print $4 }')"
     echo "maj_en_cours=$(update_en_cours && echo 1 || echo 0)"
     echo "redemarrage_requis=$([[ -f /var/run/reboot-required ]] && echo 1 || echo 0)"
+    echo "essai=$([[ -f $E/docker-compose.yml ]] && echo 1 || echo 0)"
+    echo "essai_version=$(essai_var GRIMOIRE_ESSAI_VERSION)"
+    echo "essai_sante=$(essai_sante)"
+    echo "essai_en_cours=$(essai_en_cours && echo 1 || echo 0)"
+    echo "essai_caddy=$(essai_caddy && echo 1 || echo 0)"
+    ;;
+
+  essai-tache)
+    S=${3:-}
+    H=${4:-}
+    T=${5:-}
+    [[ $T =~ ^[0-9]{8}-[0-9]{6}$ ]] || { echo "Horodatage invalide : $T" >&2; exit 2; }
+    [[ $H =~ ^[0-9a-f]{64}$ ]] || { echo "Empreinte invalide." >&2; exit 2; }
+    [[ -f $S ]] || { echo "Script de l'essai introuvable sur le serveur : $S" >&2; exit 2; }
+    [[ -f $D/lib.sh ]] || { echo "$D/lib.sh introuvable." >&2; exit 2; }
+    if update_en_cours; then echo "Une mise à jour est en cours sur le serveur : relance l'essai une fois finie." >&2; exit 3; fi
+    if essai_en_cours; then echo "Un essai est déjà en préparation (ou en effacement) sur le serveur." >&2; exit 3; fi
+    # copie à root, contrôlée par son empreinte (calculée sur l'ordinateur) et par sa première ligne de commentaire
+    X=$J/grimoire-essai-$T.script
+    install -m 700 -- "$S" "$X" || exit 4
+    if [[ $(sha256sum "$X" | cut -d' ' -f1) != "$H" || $(sed -n 2p "$X") != '# grimoire-essai'* ]]; then
+      rm -f -- "$X"
+      echo "Script de l'essai refusé (empreinte ou en-tête inattendus) : rien n'a été lancé." >&2
+      exit 2
+    fi
+    rm -f -- "$S"
+    detacher "$J/grimoire-essai-$T.log" "grimoire-essai-$T" "Environnement d'essai du Grimoire de la Guilde" /bin/bash "$X"
+    ;;
+
+  essai-etat)
+    echo "@@ESSAI_ETAT"
+    echo "present=$([[ -f $E/docker-compose.yml ]] && echo 1 || echo 0)"
+    echo "en_cours=$(essai_en_cours && echo 1 || echo 0)"
+    echo "version=$(essai_var GRIMOIRE_ESSAI_VERSION)"
+    echo "adresse=$(essai_var GRIMOIRE_ESSAI_ADRESSE)"
+    echo "copie=$(essai_var GRIMOIRE_ESSAI_COPIE)"
+    echo "sauvegarde=$(essai_var GRIMOIRE_ESSAI_SAUVEGARDE)"
+    echo "depuis=$(essai_var GRIMOIRE_ESSAI_DEPUIS)"
+    echo "sante=$(essai_sante)"
+    echo "caddy=$(essai_caddy && echo 1 || echo 0)"
+    L=$(find "$J" -maxdepth 1 -name 'grimoire-essai-*.log' -printf '%f\n' 2>/dev/null | sort | tail -n 1)
+    if [[ -n $L ]]; then
+      echo "journal=$J/$L"
+      tail -n 15 "$J/$L" | sed 's/^/@@LIGNE /'
+    fi
     ;;
 
   lancer)
@@ -111,30 +202,7 @@ case $mode in
     [[ -f $A ]] || { echo "Archive introuvable sur le serveur : $A" >&2; exit 2; }
     [[ -x $D/update.sh ]] || { echo "$D/update.sh introuvable." >&2; exit 2; }
     if update_en_cours; then echo "Une mise à jour est déjà en cours sur le serveur." >&2; exit 3; fi
-    L=$J/grimoire-maj-$T.log
-    install -m 600 /dev/null "$L" || exit 4
-    rm -f -- "$L.rc" "$L.pid"
-    # La tâche est écrite dans un petit script plutôt que passée à « bash -c » : systemd développe
-    # « $ » dans la ligne de commande d'un service (« $$ » y devient « $ »), ce qui cassait le numéro de processus.
-    W=$L.sh
-    {
-      echo '#!/bin/bash'
-      # shellcheck disable=SC2016 # développé par le bash de la tâche, pas ici
-      printf 'echo $$ >%q\n' "$L.pid"
-      printf '%q --archive %q --yes >>%q 2>&1\n' "$D/update.sh" "$A" "$L"
-      # shellcheck disable=SC2016
-      printf 'echo $? >%q\n' "$L.rc"
-    } >"$W" || exit 4
-    chmod 700 "$W"
-    # tâche détachée : une coupure de la connexion SSH n'interrompt pas la mise à jour
-    if command -v systemd-run >/dev/null 2>&1; then
-      systemd-run --quiet --collect --unit="grimoire-maj-$T" --description="Mise a jour du Grimoire de la Guilde" \
-        --setenv=HOME=/root /bin/bash "$W" </dev/null || exit 4
-    else
-      setsid nohup /bin/bash "$W" </dev/null >/dev/null 2>&1 &
-    fi
-    echo "@@JOURNAL $L"
-    suivre "$L"
+    detacher "$J/grimoire-maj-$T.log" "grimoire-maj-$T" "Mise a jour du Grimoire de la Guilde" "$D/update.sh" --archive "$A" --yes
     ;;
 
   suivre)

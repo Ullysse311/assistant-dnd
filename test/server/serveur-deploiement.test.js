@@ -10,7 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   Arret, lireConfig, identifiantsOvh, signatureOvh, clientOvh, comparerVersions, lireArchive, planDeploiement,
-  creerContexte, deployer, copierSauvegarde, commandeDistante, horodatage, sha256, lireEtat, afficherEtat,
+  creerContexte, deployer, copierSauvegarde, commandeDistante, horodatage, sha256, shq, lireEtat, afficherEtat,
+  ESSAI, adresseEssai, composeEssai, caddyEssai, scriptEssai, scriptEffacerEssai, planEssai, commandeTunnel, essai, effacerEssai, etatEssai, main,
 } from '../../scripts/serveur.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -51,12 +52,13 @@ function tarGz(entrees) {
   blocs.push(Buffer.alloc(1024));
   return zlib.gzipSync(Buffer.concat(blocs));
 }
-const archiveGrimoire = (version = '2.0.2', racine = `grimoire-v${version}`) => tarGz([
+const archiveGrimoire = (version = '2.0.2', racine = `grimoire-v${version}`, { essai: avecEssai = false } = {}) => tarGz([
   { nom: '', contenu: enregistrementPax('comment', 'commit factice'), type: 'g' },
   { nom: `${racine}/`, type: '5' },
   { nom: `${racine}/package.json`, contenu: JSON.stringify({ name: 'grimoire-de-la-guilde', version }) },
   { nom: `${racine}/deploy/update.sh`, contenu: '#!/usr/bin/env bash\n' },
   { nom: `${racine}/deploy/docker-compose.yml`, contenu: 'name: grimoire\n' },
+  ...(avecEssai ? [{ nom: `${racine}/server/lib/essai.js`, contenu: 'export {};\n' }] : []),
   { nom: `${racine}/node_modules/x/package.json`, contenu: '{"version":"9.9.9"}' },
 ]);
 
@@ -77,12 +79,14 @@ function fauxSsh(ordre, scenario = {}) {
       if (commande.startsWith('mkdir -p grimoire-maj')) {
         ordre.push('ssh envoi');
         const morceaux = [];
-        for await (const m of opts.entree) morceaux.push(m);
+        if (Buffer.isBuffer(opts.entree)) morceaux.push(opts.entree);
+        else for await (const m of opts.entree) morceaux.push(m);
         scenario.recu = Buffer.concat(morceaux);
-        const nom = /grimoire-maj\/([\w.+-]+\.tar\.gz) &&/.exec(commande)[1];
+        const nom = /grimoire-maj\/([\w.+-]+)\.part &&/.exec(commande)[1];
+        (scenario.envois ||= []).push({ nom, contenu: scenario.recu });
         return { code: 0, stdout: `${scenario.empreinteRecue ?? sha256(scenario.recu)}  grimoire-maj/${nom}\n/home/claude/grimoire-maj/${nom}\n`, stderr: '' };
       }
-      const mode = /bash -s -- (\w+)/.exec(commande)?.[1];
+      const mode = /bash -s -- ([\w-]+)/.exec(commande)?.[1];
       ordre.push(`ssh ${mode}`);
       assert.equal(opts.entree, 'SCRIPT', 'la partie serveur est envoyée sur l’entrée standard');
       const r = (scenario[mode] ?? (() => ({ code: 2, stderr: `mode ${mode} non prévu` })))(commande);
@@ -213,7 +217,7 @@ test('versions, horodatage, commande distante (sudo, guillemets)', () => {
 });
 
 test('archive : version lue sans dépendance (en-têtes pax, nom long), archive tronquée ou étrangère refusée', () => {
-  assert.deepEqual(lireArchive(archiveGrimoire('2.0.2')), { racine: 'grimoire-v2.0.2', version: '2.0.2', fichiers: 4 });
+  assert.deepEqual(lireArchive(archiveGrimoire('2.0.2')), { racine: 'grimoire-v2.0.2', version: '2.0.2', fichiers: 4, essai: false });
   const long = `grimoire-${'x'.repeat(120)}`;
   const avecPax = tarGz([
     { nom: 'PaxHeaders/package.json', contenu: enregistrementPax('path', `${long}/package.json`), type: 'x' },
@@ -223,7 +227,7 @@ test('archive : version lue sans dépendance (en-têtes pax, nom long), archive 
     { nom: 'PaxHeaders/docker-compose.yml', contenu: enregistrementPax('path', `${long}/deploy/docker-compose.yml`), type: 'x' },
     { nom: 'tronque/docker-compose.yml', contenu: '' },
   ]);
-  assert.deepEqual(lireArchive(avecPax), { racine: long, version: '3.1.4', fichiers: 3 });
+  assert.deepEqual(lireArchive(avecPax), { racine: long, version: '3.1.4', fichiers: 3, essai: false });
   const complete = archiveGrimoire();
   assert.throws(() => lireArchive(complete.subarray(0, complete.length - 40)), /illisible ou incomplète/);
   assert.throws(() => lireArchive(Buffer.from('PK\u0003\u0004 un zip')), /illisible ou incomplète/);
@@ -429,4 +433,328 @@ test('serveur-distant.sh : update.sh détaché, journal suivi jusqu’à son cod
     assert.equal(interdit.stdout, '');
     assert.equal(run(['lire', p(R), p(path.join(R, 'deploy', '.env'))]).status, 2);
     assert.equal(run(['inconnu', p(R)]).status, 2);
+  });
+
+// ---------------------------------------------------------------- environnement d'essai (2.7, A5)
+const BASH_OK = BASH && spawnSync(BASH, ['-c', 'true']).status === 0;
+const syntaxeBash = (texte) => spawnSync(BASH, ['-n'], { input: texte, encoding: 'utf8' });
+/** Lignes du script qui appellent la production (fonction compose de deploy/lib.sh) : seulement « exec -T caddy ». */
+const appelsProduction = (texte) => texte.split('\n').filter((l) => !l.trim().startsWith('#'))
+  .flatMap((l) => [...l.matchAll(/(^|[\s;&|(])compose (.*)/g)].filter((m) => !l.slice(0, m.index + m[1].length).endsWith('docker ')).map((m) => m[2]));
+const archiveEssai = (dossier, version = '2.7.0', o = { essai: true }) => {
+  const f = path.join(dossier, `grimoire-v${version}.tar.gz`);
+  fs.writeFileSync(f, archiveGrimoire(version, undefined, o));
+  return f;
+};
+
+test('essai : adresse, docker-compose.yml (service « essai », aucune sortie, port local) et site Caddy', () => {
+  const c = lireConfig(JSON.stringify(CONFIG));
+  assert.equal(adresseEssai(c), 'essai.grimoire.exemple.fr');
+  assert.equal(adresseEssai(c, 'Essai-Grimoire.Exemple.fr.'), 'essai-grimoire.exemple.fr');
+  assert.throws(() => adresseEssai(c, 'grimoire.exemple.fr'), /différente/);
+  for (const a of ['https://essai.exemple.fr', 'essai', 'a b.fr', 'x;rm -rf /.fr']) assert.throws(() => adresseEssai(c, a), /invalide/, a);
+  const y = composeEssai({ racine: '/opt/grimoire', adresse: 'essai.grimoire.exemple.fr' });
+  assert.match(y, /^name: grimoire-essai$/m);
+  assert.match(y, /^ {2}essai:$/m);
+  assert.doesNotMatch(y, /^ {2}app:$/m, 'jamais le nom de service de la production (alias « app » sur le réseau de Caddy)');
+  assert.match(y, /container_name: grimoire-essai/);
+  assert.match(y, /image: grimoire-app:essai/);
+  for (const l of ['GRIMOIRE_ESSAI: "1"', 'ANTHROPIC_API_KEY: ""', 'VAPID_PRIVATE_KEY: ""', 'VAPID_AUTO: "0"', 'ALERTS: "0"', 'HEALTHCHECK_PING_URL: ""', 'BASE_URL: https://essai.grimoire.exemple.fr']) assert.ok(y.includes(l), l);
+  assert.match(y, /- \/opt\/grimoire\/deploy\/\.env\n {6}- \/var\/lib\/grimoire-essai\/essai\.env/, 'réglages de la production lus, puis ceux de l’essai');
+  assert.match(y, /- \/var\/lib\/grimoire-essai\/data:\/data/);
+  assert.doesNotMatch(y, /deploy\/data/, 'jamais les données de la production');
+  assert.match(y, /- "127\.0\.0\.1:3100:3000"/);
+  assert.match(y, /name: grimoire_default\n {4}external: true/);
+  const k = caddyEssai({ adresse: 'essai.grimoire.exemple.fr' });
+  assert.match(k, /^essai\.grimoire\.exemple\.fr \{$/m);
+  assert.match(k, /reverse_proxy grimoire-essai:3000/);
+  assert.match(k, /X-Robots-Tag "noindex, nofollow"/);
+  assert.doesNotMatch(k, /\bapp:3000/);
+  assert.equal(commandeTunnel(c), `ssh -i ${c.cle} -p 22 -N -L 3100:127.0.0.1:3100 claude@203.0.113.10`);
+});
+
+test('essai : scripts du serveur — bash valide, la production seulement lue (sauf « caddy reload »), en-tête contrôlé', { skip: !BASH_OK && 'bash indisponible' }, () => {
+  const base = { racine: '/opt/grimoire', archive: '/home/claude/grimoire-maj/grimoire-v2.7.0.tar.gz', profondeur: 1, adresse: 'essai.grimoire.exemple.fr', version: '2.7.0' };
+  const s = scriptEssai(base);
+  assert.equal(s.split('\n')[1].startsWith('# grimoire-essai'), true);
+  const syn = syntaxeBash(s);
+  assert.equal(syn.status, 0, syn.stderr);
+  assert.deepEqual([...new Set(appelsProduction(s).map((a) => a.split(' ').slice(0, 3).join(' ')))], ['exec -T caddy'], 'production : seulement Caddy, et sans le redémarrer');
+  for (const interdit of ['deploy/data', 'restore.sh', 'update.sh', 'compose down', 'compose up', 'compose build', 'compose stop', 'compose restart', 'createSnapshot']) {
+    assert.ok(!s.split('\n').some((l) => !/^\s*#/.test(l) && new RegExp(`(^|[\\s;&|(])${interdit.replace('.', '\\.')}`).test(l)), interdit);
+  }
+  assert.ok(!s.includes('$W/vapid.json'), 'clés push de la production pas copiées');
+  assert.match(s, /essai_compose down --remove-orphans/);
+  assert.match(s, /essai_compose up -d --force-recreate/);
+  assert.match(s, /--strip-components=1 /);
+  assert.match(s, /-t grimoire-app:essai "\$E\/code"/);
+  assert.ok(s.includes(composeEssai(base)), 'docker-compose.yml de l’essai écrit tel quel');
+  assert.ok(s.includes(caddyEssai(base)));
+  assert.match(s, /<<'GRIMOIRE_ESSAI_FIN'/, 'heredoc entre apostrophes : rien n’est développé par bash');
+  assert.match(s, /server\/lib\/essai\.js/, 'refus d’une version qui ne coupe pas ses sorties, aussi sur le serveur');
+  assert.doesNotMatch(s, /backup\.sh --manual/);
+  assert.match(scriptEssai({ ...base, nouvelle: true }), /"\$R\/deploy\/backup\.sh" --manual --no-offsite --quiet/);
+  assert.match(s, /^A='\/home\/claude\/grimoire-maj\/grimoire-v2\.7\.0\.tar\.gz'$/m);
+  for (const a of ['relatif.tar.gz', "/home/o'k/a.tar.gz", '/tmp/$(reboot).tar.gz']) assert.throws(() => scriptEssai({ ...base, archive: a }), /Chemin inattendu/, a);
+  assert.throws(() => scriptEssai({ ...base, version: '2.7.0; rm -rf /' }), /Version inattendue/);
+  assert.throws(() => scriptEssai({ ...base, profondeur: -1 }), /profondeur/);
+  const e = scriptEffacerEssai({ racine: '/opt/grimoire' });
+  assert.equal(syntaxeBash(e).status, 0, syntaxeBash(e).stderr);
+  assert.equal(e.split('\n')[1].startsWith('# grimoire-essai'), true);
+  assert.deepEqual([...new Set(appelsProduction(e).map((a) => a.split(' ').slice(0, 3).join(' ')))], ['exec -T caddy']);
+  assert.match(e, /docker image rm grimoire-app:essai/);
+  assert.match(e, /rm -rf -- "\$E\/code" "\$E\/data" "\$E\/essai\.env" "\$E\/docker-compose\.yml"/);
+  assert.ok(!/deploy\/data|grimoire-app:latest|docker rm -f (?!grimoire-essai)/.test(e));
+});
+
+test('essai : plan — version sans coupure des sorties, sans Docker, disque, sauvegarde, Caddy, DNS', () => {
+  const config = lireConfig(JSON.stringify(CONFIG));
+  const archive = { version: '2.7.0', fichier: 'grimoire-v2.7.0.tar.gz', essai: true };
+  const adresse = 'essai.grimoire.exemple.fr';
+  const e = (o) => lireEtat(ETAT({ version_service: '2.6.0', essai_caddy: '1', ...o }));
+  const okDns = { essai: ['203.0.113.10'], domaine: ['203.0.113.10'] };
+  const ok = planEssai({ config, etat: e(), archive, adresse, dns: okDns });
+  assert.deepEqual([ok.erreurs, ok.avertissements.filter((a) => !/sauvegarde du/.test(a))], [[], []]);
+  assert.match(ok.etapes.at(-1), /https:\/\/essai\.grimoire\.exemple\.fr servie par le Caddy en service/);
+  assert.match(planEssai({ config, etat: e(), archive: { ...archive, essai: false, version: '2.6.0' }, adresse }).erreurs[0], /ne sait pas couper ses sorties.*rien n’est lancé/);
+  assert.match(planEssai({ config, etat: e({ mode: 'natif' }), archive, adresse }).erreurs.join(), /Docker/);
+  assert.match(planEssai({ config, etat: e({ maj_en_cours: '1' }), archive, adresse }).erreurs.join(), /mise à jour est en cours/);
+  assert.match(planEssai({ config, etat: e({ essai_en_cours: '1' }), archive, adresse }).erreurs.join(), /déjà en préparation/);
+  assert.match(planEssai({ config, etat: e({ disque_libre: String(2 * 1024 ** 3) }), archive, adresse }).erreurs.join(), /Moins de 3 Go/);
+  const sansBk = e({ derniere_sauvegarde: '', derniere_sauvegarde_date: '' });
+  assert.match(planEssai({ config, etat: sansBk, archive, adresse }).erreurs.join(), /--nouvelle/);
+  assert.deepEqual(planEssai({ config, etat: sansBk, archive, adresse, options: { nouvelle: true } }).erreurs, []);
+  assert.match(planEssai({ config, etat: sansBk, archive, adresse, options: { nouvelle: true } }).etapes[0], /Sauvegarde neuve/);
+  const tunnel = planEssai({ config, etat: e({ essai_caddy: '0' }), archive, adresse, dns: { essai: [], domaine: [] } });
+  assert.match(tunnel.avertissements.join(), /tunnel SSH \(127\.0\.0\.1:3100\)/);
+  assert.ok(!tunnel.avertissements.some((a) => /DNS/.test(a)), 'DNS sans objet tant que Caddy ne sert pas l’essai');
+  assert.match(tunnel.etapes.at(-1), /tunnel SSH/);
+  assert.match(planEssai({ config, etat: e(), archive, adresse, dns: { essai: [], domaine: ['203.0.113.10'] } }).avertissements.join(), /pas d’enregistrement DNS.*CNAME vers grimoire\.exemple\.fr/);
+  assert.match(planEssai({ config, etat: e(), archive, adresse, dns: { essai: ['198.51.100.7'], domaine: ['203.0.113.10'] } }).avertissements.join(), /pointe vers 198\.51\.100\.7/);
+  assert.match(planEssai({ config, etat: e({ essai: '1', essai_version: '2.6.9' }), archive, adresse, dns: okDns }).avertissements.join(), /L’essai en place \(Grimoire 2\.6\.9\) sera remplacé/);
+  assert.match(planEssai({ config, etat: e({ version_service: '2.8.0' }), archive, adresse, dns: okDns }).avertissements.join(), /plus ancienne/);
+  // à blanc : serveur pas joint, pas d'erreur de serveur
+  const blanc = planEssai({ config, etat: null, archive, adresse });
+  assert.deepEqual([blanc.erreurs, blanc.avertissements], [[], []]);
+  assert.match(blanc.etapes.at(-1), /sinon tunnel SSH/);
+});
+
+const scenarioEssai = (o = {}) => ({
+  etat: () => ({ stdout: ETAT({ version_service: '2.6.0', essai_caddy: '1' }) }),
+  'essai-tache': () => ({ lignes: ['@@JOURNAL /var/log/grimoire-essai-20261205-110000.log', '==> Construction de l’image…', 'OK   Grimoire 2.7.0 en service dans l’essai', '@@ESSAI_ADRESSE https://essai.grimoire.exemple.fr', '@@ESSAI_TUNNEL 3100', '@@ESSAI_COPIE 2026-12-05T02:30:02Z', '@@FIN 0'] }),
+  ...o,
+});
+const dnsOk = async () => ['203.0.113.10'];
+
+test('essai : à blanc sans connexion ; puis copie, envoi vérifié, script lancé et suivi ; refus hors terminal', async () => {
+  const blanc = banc({ scenario: scenarioEssai() });
+  const f = archiveEssai(blanc.dossier);
+  const r = await essai(blanc.ctx, f, { 'dry-run': true });
+  assert.equal(r.aBlanc, true);
+  assert.deepEqual(blanc.ordre, [], 'à blanc : aucune connexion');
+  assert.ok(blanc.journal.some((l) => l.includes('#!/bin/bash')), 'le script est affiché');
+  assert.ok(blanc.journal.some((l) => /Ni la base, ni le conteneur, ni deploy\/\.env du vrai Grimoire/.test(l)));
+
+  const b = banc({ scenario: scenarioEssai() });
+  b.ctx.resoudre = dnsOk;
+  const fichier = archiveEssai(b.dossier);
+  const fait = await essai(b.ctx, fichier, { oui: true });
+  assert.deepEqual(b.ordre, ['ssh etat', 'ssh envoi', 'ssh envoi', 'ssh essai-tache']);
+  assert.equal(fait.adresse, 'https://essai.grimoire.exemple.fr');
+  const [envArchive, envScript] = b.scenario.envois;
+  assert.equal(envArchive.nom, 'grimoire-v2.7.0.tar.gz');
+  assert.deepEqual(envArchive.contenu, fs.readFileSync(fichier));
+  assert.match(envScript.nom, /^essai-\d{8}-\d{6}\.sh$/);
+  const script = envScript.contenu.toString('utf8');
+  assert.match(script, /^A='\/home\/claude\/grimoire-maj\/grimoire-v2\.7\.0\.tar\.gz'$/m, 'chemin réel de l’archive reçue');
+  const tache = b.ssh.commandes.at(-1);
+  assert.match(tache, new RegExp(`^sudo -n bash -s -- essai-tache '/opt/grimoire' '/home/claude/grimoire-maj/${envScript.nom}' '${sha256(envScript.contenu)}' '\\d{8}-\\d{6}'$`));
+  assert.ok(b.journal.some((l) => l.includes('Adresse : https://essai.grimoire.exemple.fr')));
+  assert.ok(b.journal.some((l) => l.includes('ssh -i') && l.includes('-L 3100:127.0.0.1:3100')));
+  assert.ok(b.journal.some((l) => l.includes('essai --effacer')));
+  assert.ok(!b.ordre.some((o) => /POST|DELETE|lancer/.test(o)), 'ni instantané OVH ni update.sh');
+
+  const refus = banc({ scenario: scenarioEssai() });
+  refus.ctx.resoudre = dnsOk;
+  await assert.rejects(essai(refus.ctx, archiveEssai(refus.dossier), {}), /hors terminal/);
+  assert.deepEqual(refus.ordre, ['ssh etat'], 'rien n’est envoyé sans OUI');
+  const vieille = banc({ scenario: scenarioEssai() });
+  vieille.ctx.resoudre = dnsOk;
+  await assert.rejects(essai(vieille.ctx, archiveEssai(vieille.dossier, '2.6.0', { essai: false }), { oui: true }), /Essai impossible/);
+  assert.deepEqual(vieille.ordre, ['ssh etat']);
+  assert.ok(vieille.journal.some((l) => /ne sait pas couper ses sorties/.test(l)));
+  const ko = banc({ scenario: scenarioEssai({ 'essai-tache': () => ({ lignes: ['@@JOURNAL /var/log/x.log', 'ERREUR La construction a échoué', '@@FIN 1'] }) }) });
+  ko.ctx.resoudre = dnsOk;
+  await assert.rejects(essai(ko.ctx, archiveEssai(ko.dossier), { oui: true }), /L’essai a échoué \(code 1\)/);
+});
+
+test('essai --effacer et --etat ; la ligne de commande à blanc se passe de la clé SSH', async () => {
+  const blanc = banc();
+  const r = await effacerEssai(blanc.ctx, { 'dry-run': true });
+  assert.deepEqual(blanc.ordre, []);
+  assert.match(r.script, /docker image rm grimoire-app:essai/);
+  const b = banc({ scenario: scenarioEssai({ etat: () => ({ stdout: ETAT({ essai: '1', essai_version: '2.7.0', essai_sante: 'healthy' }) }), 'essai-tache': () => ({ lignes: ['@@JOURNAL /var/log/grimoire-essai-1.log', 'OK   Environnement d’essai effacé', '@@FIN 0'] }) }) });
+  await effacerEssai(b.ctx, { oui: true });
+  assert.deepEqual(b.ordre, ['ssh etat', 'ssh envoi', 'ssh essai-tache']);
+  assert.match(b.scenario.envois[0].contenu.toString(), /effacement de l'environnement d'essai/);
+  const n = banc({ scenario: scenarioEssai() });
+  await assert.rejects(effacerEssai(n.ctx, {}), /hors terminal/);
+  assert.deepEqual(n.ordre, ['ssh etat']);
+
+  const e = banc({ scenario: { 'essai-etat': () => ({ stdout: '@@ESSAI_ETAT\npresent=1\nen_cours=0\nversion=2.7.0\nadresse=essai.grimoire.exemple.fr\ncopie=2026-12-05T02:30:02Z\nsauvegarde=grimoire-20261205-033002.tar.gz\ndepuis=2026-12-05T11:05:00Z\nsante=healthy\ncaddy=1\njournal=/var/log/grimoire-essai-1.log\n@@LIGNE OK   prêt\n' }) } });
+  const etat = await etatEssai(e.ctx);
+  assert.equal(etat.version, '2.7.0');
+  assert.ok(e.journal.some((l) => l === 'Environnement d’essai : Grimoire 2.7.0 (healthy)'), e.journal.join('\n'));
+  assert.ok(e.journal.some((l) => l.includes('https://essai.grimoire.exemple.fr')));
+  assert.ok(e.journal.some((l) => l.includes('│ OK   prêt')));
+  assert.equal(etat.present, '1');
+
+  // ligne de commande : essai --dry-run sans clé SSH sur cet ordinateur, aucune connexion
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-essai-cli-'));
+  const conf = path.join(d, 'deploy.json');
+  fs.writeFileSync(conf, JSON.stringify({ ...CONFIG, cle: path.join(d, 'absente'), ovh: undefined }));
+  const lignes = [];
+  const ssh = { async lancer() { throw new Error('aucune connexion attendue'); } };
+  const log = { info: (m) => lignes.push(m), ok: (m) => lignes.push(m), warn: (m) => lignes.push(m), brut: (m) => lignes.push(m) };
+  assert.equal(await main(['essai', archiveEssai(d), '--dry-run', '--config', conf], { ssh, log }), 0);
+  assert.ok(lignes.some((l) => /À blanc terminé/.test(l)));
+  await assert.rejects(main(['essai', archiveEssai(d), '--config', conf], { ssh, log }), /Clé SSH introuvable/);
+  await assert.rejects(main(['essai', '--etat', '--effacer', '--config', conf], { ssh, log }), /pas les deux/);
+  assert.equal(ESSAI.port, 3100);
+});
+
+test('serveur-distant.sh : essai-tache (empreinte et en-tête contrôlés, tâche détachée suivie) et essai-etat',
+  { skip: !BASH_OK && 'bash indisponible', timeout: 60_000 }, () => {
+    const t = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-essai-distant-'));
+    const R = path.join(t, 'racine');
+    const bin = path.join(t, 'bin');
+    const journaux = path.join(t, 'journaux');
+    const E = path.join(t, 'essai');
+    for (const d of [path.join(R, 'deploy'), bin, journaux, E]) fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(R, 'deploy', 'lib.sh'), '# faux lib.sh\n');
+    fs.writeFileSync(path.join(R, 'deploy', '.env'), 'DOMAIN=grimoire.exemple.fr\nSECRET=ne-doit-pas-sortir\n');
+    fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/bash\nwhile [[ $1 == --* ]]; do shift; done\nnohup "$@" </dev/null >/dev/null 2>&1 &\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'pgrep'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'docker'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+    const distant = fs.readFileSync(path.join(ROOT, 'scripts', 'serveur-distant.sh'), 'utf8');
+    const run = (args) => spawnSync(BASH, ['-s', '--', ...args], {
+      input: distant, encoding: 'utf8', timeout: 30_000,
+      env: { ...process.env, PATH: [bin, process.env.PATH].join(path.delimiter), GRIMOIRE_JOURNAUX: journaux, GRIMOIRE_ESSAI_DIR: E },
+    });
+    const depose = (texte) => { const f = path.join(t, 'essai-20261205-110000.sh'); fs.writeFileSync(f, texte); return f; };
+    const bon = '#!/bin/bash\n# grimoire-essai : test\necho "OK   prêt"\necho "@@ESSAI_TUNNEL 3100"\n';
+    let f = depose(bon);
+    const ok = run(['essai-tache', R, f, sha256(Buffer.from(bon)), '20261205-110000']);
+    assert.equal(ok.status, 0, ok.stderr);
+    const lignes = ok.stdout.trim().split('\n');
+    assert.match(lignes[0], /^@@JOURNAL .*grimoire-essai-20261205-110000\.log$/);
+    assert.ok(lignes.includes('@@ESSAI_TUNNEL 3100'), ok.stdout);
+    assert.equal(lignes.at(-1), '@@FIN 0');
+    assert.equal(fs.existsSync(f), false, 'script déposé retiré une fois copié');
+    f = depose(bon);
+    assert.equal(run(['essai-tache', R, f, '0'.repeat(64), '20261205-110001']).status, 2, 'empreinte différente');
+    const etranger = '#!/bin/bash\necho pas un script de l’essai\n';
+    f = depose(etranger);
+    const refus = run(['essai-tache', R, f, sha256(Buffer.from(etranger)), '20261205-110002']);
+    assert.equal(refus.status, 2);
+    assert.match(refus.stderr, /refusé/);
+    assert.equal(run(['essai-tache', R, f, sha256(Buffer.from(etranger)), '2026; reboot']).status, 2);
+
+    fs.writeFileSync(path.join(E, 'docker-compose.yml'), 'name: grimoire-essai\n');
+    fs.writeFileSync(path.join(E, 'essai.env'), 'GRIMOIRE_ESSAI_COPIE=2026-12-05T02:30:02Z\nGRIMOIRE_ESSAI_VERSION=2.7.0\nGRIMOIRE_ESSAI_ADRESSE=essai.grimoire.exemple.fr\n');
+    const etat = run(['essai-etat', R]);
+    assert.equal(etat.status, 0, etat.stderr);
+    const v = lireEtat(etat.stdout.replace('@@ESSAI_ETAT', '@@ETAT'));
+    assert.deepEqual([v.present, v.version, v.adresse, v.copie, v.caddy], ['1', '2.7.0', 'essai.grimoire.exemple.fr', '2026-12-05T02:30:02Z', '0']);
+    assert.match(etat.stdout, /^@@LIGNE OK {3}prêt$/m, 'fin du dernier journal de l’essai');
+    assert.ok(!etat.stdout.includes('ne-doit-pas-sortir'));
+    const general = lireEtat(run(['etat', R]).stdout);
+    assert.deepEqual([general.essai, general.essai_version, general.essai_caddy, general.essai_en_cours], ['1', '2.7.0', '0', '0']);
+  });
+
+test('essai : scripts du serveur joués dans un bac à sable (faux docker) — copie sans clés push, production intacte, effacement',
+  { skip: (!BASH_OK || process.platform === 'win32') && 'bash (Linux) indisponible', timeout: 60_000 }, () => {
+    // les fonctions de deploy/lib.sh appelées par les scripts existent bien
+    const lib = fs.readFileSync(path.join(ROOT, 'deploy', 'lib.sh'), 'utf8');
+    for (const f of ['detect_mode', 'take_lock', 'env_get', 'compose', 'info', 'ok', 'warn', 'die']) assert.match(lib, new RegExp(`^${f}\\(\\) \\{`, 'm'), f);
+    const t = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-essai-bac-'));
+    const R = path.join(t, 'racine');
+    const E = path.join(t, 'essai');
+    const B = path.join(t, 'sauvegardes');
+    const bin = path.join(t, 'bin');
+    const trace = path.join(t, 'trace');
+    for (const d of [path.join(R, 'deploy', 'data'), path.join(B, 'quotidienne'), bin]) fs.mkdirSync(d, { recursive: true });
+    const uid = process.getuid?.() ?? 1000;
+    const gid = process.getgid?.() ?? 1000;
+    fs.writeFileSync(path.join(R, 'deploy', '.env'), `DOMAIN=grimoire.exemple.fr\nBACKUP_DIR=${B}\nAPP_UID=${uid}\nAPP_GID=${gid}\nNODE_VERSION=24\n`);
+    fs.writeFileSync(path.join(R, 'deploy', 'data', 'grimoire.db'), 'BASE DE LA PRODUCTION');
+    const caddyfile = (avec) => fs.writeFileSync(path.join(R, 'deploy', 'Caddyfile'), avec ? 'import /etc/caddy/essai.d/*.caddy\n' : '{$DOMAIN} {\n}\n');
+    caddyfile(true);
+    // faux deploy/lib.sh (mêmes noms que le vrai) et faux docker : chaque appel est noté
+    fs.writeFileSync(path.join(R, 'deploy', 'lib.sh'), [
+      'info() { echo "==> $*"; }', 'ok() { echo "OK   $*"; }', 'warn() { echo "ATTENTION $*" >&2; }', 'die() { echo "ERREUR $*" >&2; exit 1; }',
+      'detect_mode() { MODE=docker; }', 'take_lock() { :; }',
+      'env_get() { local v; v=$(sed -n "s/^$1=//p" "$R/deploy/.env" | tail -n 1); printf \'%s\' "${v:-${2-}}"; }',
+      `compose() { echo "compose $*" >>${shq(trace)}; return 0; }`, '',
+    ].join('\n'));
+    fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/bash\necho "docker $*" >>${shq(trace)}\n[[ $1 == inspect ]] && echo healthy\nexit 0\n`, { mode: 0o755 });
+    const archive = path.join(t, 'grimoire-v2.7.0.tar.gz');
+    fs.writeFileSync(archive, tarGz([
+      { nom: 'grimoire-v2.7.0/', type: '5' }, { nom: 'grimoire-v2.7.0/deploy/', type: '5' }, { nom: 'grimoire-v2.7.0/server/', type: '5' }, { nom: 'grimoire-v2.7.0/server/lib/', type: '5' },
+      { nom: 'grimoire-v2.7.0/deploy/Dockerfile', contenu: 'FROM node\n' }, { nom: 'grimoire-v2.7.0/server/lib/essai.js', contenu: 'export {};\n' },
+    ]));
+    const sauvegarde = path.join(B, 'quotidienne', 'grimoire-20261205-033002.tar.gz');
+    fs.writeFileSync(sauvegarde, tarGz([
+      { nom: 'grimoire.db', contenu: 'COPIE DE LA BASE' }, { nom: 'uploads/', type: '5' }, { nom: 'uploads/carte.png', contenu: 'PNG' },
+      { nom: 'secret', contenu: 'cle-de-chiffrement' }, { nom: 'vapid.json', contenu: '{"privateKey":"x"}' }, { nom: '.env', contenu: 'SECRET=x\n' },
+    ]));
+    fs.utimesSync(sauvegarde, new Date('2026-12-05T02:30:02Z'), new Date('2026-12-05T02:30:02Z'));
+    const opts = { racine: R, archive, profondeur: 1, adresse: 'essai.grimoire.exemple.fr', version: '2.7.0', dossier: E };
+    const jouer = (texte) => { fs.writeFileSync(trace, ''); return spawnSync(BASH, ['-s'], { input: texte, encoding: 'utf8', timeout: 30_000, env: { ...process.env, PATH: [bin, process.env.PATH].join(path.delimiter) } }); };
+    const appels = () => fs.readFileSync(trace, 'utf8').trim().split('\n');
+
+    const r = jouer(scriptEssai(opts));
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /^@@ESSAI_ADRESSE https:\/\/essai\.grimoire\.exemple\.fr$/m);
+    assert.match(r.stdout, /^@@ESSAI_TUNNEL 3100$/m);
+    assert.match(r.stdout, /^@@ESSAI_COPIE 2026-12-05T02:30:02Z$/m);
+    assert.equal(fs.readFileSync(path.join(E, 'data', 'grimoire.db'), 'utf8'), 'COPIE DE LA BASE');
+    assert.equal(fs.readFileSync(path.join(E, 'data', 'uploads', 'carte.png'), 'utf8'), 'PNG');
+    assert.equal(fs.readFileSync(path.join(E, 'data', 'secret'), 'utf8'), 'cle-de-chiffrement');
+    assert.equal(fs.existsSync(path.join(E, 'data', 'vapid.json')), false, 'pas de clés push');
+    assert.equal(fs.existsSync(path.join(E, 'data', '.env')), false);
+    assert.equal(fs.statSync(path.join(E, 'data', 'grimoire.db')).mode & 0o777, 0o600);
+    assert.ok(fs.existsSync(path.join(E, 'code', 'server', 'lib', 'essai.js')), 'code déballé sans son dossier racine');
+    assert.equal(fs.readFileSync(path.join(E, 'docker-compose.yml'), 'utf8'), composeEssai(opts));
+    assert.equal(fs.readFileSync(path.join(E, 'caddy', 'essai.caddy'), 'utf8'), caddyEssai(opts));
+    assert.match(fs.readFileSync(path.join(E, 'essai.env'), 'utf8'), /^GRIMOIRE_ESSAI_COPIE=2026-12-05T02:30:02Z\nGRIMOIRE_ESSAI_VERSION=2\.7\.0\nGRIMOIRE_ESSAI_ADRESSE=essai\.grimoire\.exemple\.fr\nGRIMOIRE_ESSAI_SAUVEGARDE=grimoire-20261205-033002\.tar\.gz\n/);
+    const a = appels();
+    assert.ok(a.includes(`docker build --pull --build-arg NODE_VERSION=24 -f ${E}/code/deploy/Dockerfile -t grimoire-app:essai ${E}/code`), a.join('\n'));
+    assert.ok(a.some((l) => l.startsWith('docker compose --project-name grimoire-essai') && l.endsWith('up -d --force-recreate')));
+    assert.ok(a.includes('compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile'));
+    assert.deepEqual([...new Set(a.filter((l) => l.startsWith('compose ')).map((l) => l.split(' ').slice(1, 4).join(' ')))], ['exec -T caddy'], 'production : Caddy seulement');
+    assert.equal(fs.readFileSync(path.join(R, 'deploy', 'data', 'grimoire.db'), 'utf8'), 'BASE DE LA PRODUCTION');
+
+    // un Caddy d'avant la 2.7 : pas d'adresse publique, tunnel SSH ; et le premier essai remplacé proprement
+    caddyfile(false);
+    const sansCaddy = jouer(scriptEssai(opts));
+    assert.equal(sansCaddy.status, 0, sansCaddy.stderr);
+    assert.doesNotMatch(sansCaddy.stdout, /@@ESSAI_ADRESSE/);
+    assert.match(sansCaddy.stderr, /tunnel SSH/);
+    assert.ok(appels().some((l) => l.startsWith('docker compose --project-name grimoire-essai') && l.endsWith('down --remove-orphans')), 'essai précédent arrêté');
+    assert.ok(!appels().some((l) => /caddy reload/.test(l)));
+
+    caddyfile(true);
+    const efface = jouer(scriptEffacerEssai({ racine: R, dossier: E }));
+    assert.equal(efface.status, 0, efface.stderr);
+    for (const x of ['code', 'data', 'essai.env', 'docker-compose.yml', path.join('caddy', 'essai.caddy')]) assert.equal(fs.existsSync(path.join(E, x)), false, x);
+    assert.ok(appels().includes('docker image rm grimoire-app:essai'));
+    assert.ok(appels().includes('compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile'));
+    assert.equal(fs.readFileSync(path.join(R, 'deploy', 'data', 'grimoire.db'), 'utf8'), 'BASE DE LA PRODUCTION');
+
+    fs.rmSync(sauvegarde);
+    const vide = jouer(scriptEssai(opts));
+    assert.equal(vide.status, 1);
+    assert.match(vide.stderr, /Aucune sauvegarde .*--nouvelle/);
+    fs.rmSync(t, { recursive: true, force: true });
   });
