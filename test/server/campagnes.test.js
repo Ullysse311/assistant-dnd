@@ -449,3 +449,27 @@ test('anglais : messages des refus traduits', async () => {
     assert.equal((await sarah.post(C(P.cid, '/lifecycle/archive'))).body.error.message, 'Campaign not found.');
   } finally { setLang(sarah, 'fr'); }
 });
+
+test('documentation : chaque route du cycle de vie est dans API.md ; guides du MJ et des joueurs en français et en anglais', () => {
+  const read = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  const api = read('docs/API.md');
+  const routes = [...read('server/routes/lifecycle.js').matchAll(/router\.(?:get|post|put|delete)\('([^']+)'/g)].map((m) => m[1]);
+  assert.ok(routes.length >= 20, `${routes.length} routes`);
+  for (const r of routes) {
+    // « /campaigns/:cid/lifecycle/unarchive » peut être écrit « …/unarchive » après sa route sœur
+    const tail = r.split('/').slice(-1)[0];
+    assert.ok(api.includes(`\`${r}`) || api.includes(`\`…/${tail}\``), `API.md : ${r}`);
+  }
+  assert.match(read('docs/ARCHITECTURE.md'), /migration 013/);
+  assert.match(read('docs/ARCHITECTURE.md'), /MAX_CAMPAIGN_IMPORT_MB/);
+  for (const [f, key, title] of [['docs/GUIDE_MJ.md', 'cycle-campagne', /Ta campagne de bout en bout/], ['docs/GM_GUIDE.en.md', 'cycle-campagne', /Your campaign from start to finish/],
+    ['docs/GUIDE_MJ.md', 'campagnes-serveur', /MJ autonomes, quotas/], ['docs/GM_GUIDE.en.md', 'campagnes-serveur', /Self-service GMs, quotas/]]) {
+    const md = read(f);
+    const at = md.indexOf(`<!-- aide: ${key} -->`);
+    assert.ok(at > 0, `${f} : section ${key}`);
+    assert.match(md.slice(Math.max(0, at - 200), at), title, f);
+  }
+  assert.match(read('docs/GUIDE_JOUEUR.md'), /\*\*Export de la campagne\*\* \(2\.6\)/);
+  assert.match(read('docs/PLAYER_GUIDE.en.md'), /\*\*Campaign export\*\* \(2\.6\)/);
+  for (const f of ['docs/GUIDE_DEPLOIEMENT.md', 'docs/DEPLOYMENT_GUIDE.en.md']) assert.match(read(f), /MAX_CAMPAIGN_IMPORT_MB/, f);
+});

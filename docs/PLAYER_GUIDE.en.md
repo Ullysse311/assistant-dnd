@@ -10,7 +10,7 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 1. Open the invitation link from your GM (or the administrator). Choose a username and a password. The language follows your device and can be changed under the form: **English** or **French**.
 2. The welcome tour has 4 steps: your character and your default visibility, your screen (the **Add to home screen** button installs the app), a theme, Claude (optional).
 3. The first time you open 2.0, a three-screen tour shows what is new. To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help**. The built-in help (help centre, tutorials, first steps) is described in § 10.
-4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**.
+4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**. A finished campaign the GM has **archived** is filed there under **Archived campaigns**: it stays readable ("Archived campaign" banner), but nothing can be written to it any more and it sends no notifications. If the administrator gave you the right to create campaigns, the **Create my campaign** button appears on that screen: you become the GM of the new campaign.
 
 ## 2. Finding your way: five spaces
 <!-- aide: dashboard recherche -->
@@ -56,6 +56,8 @@ Everything you create is **private by default**. A visibility chip changes it in
 | Pick people… (or Selected) | you and the people you tick |
 
 Publishing does not empty your notebook: you can publish a single passage and unpublish at any time. For your character: sheet → **⋯** menu → **Character settings** (full sheet, status only or name only for the group, and what the GM sees).
+
+**Campaign export** (2.6): the GM or the administrator can export the whole campaign to another Grimoire (another server), for instance when the table moves. What the table or the GM can already see always goes. What is **private to you** (private notes or notes shared with a few people, characters, private rolls, private files, lines and veils, display settings) only goes with **your consent**: **Settings → Privacy and sharing → Campaign export**, the "My private data may go into an export of this campaign" box. Without consent, your private data stays on this server. You can change your mind at any time; the GM only sees whether you consented, never the content. Your email address and password never leave: on the other server, the administrator links you to your account there, or creates one and gives you a link to choose your password.
 
 ## 4. Your character
 <!-- aide: moi -->
@@ -212,7 +214,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
-- **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics.
+- **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3).
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first).
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
 

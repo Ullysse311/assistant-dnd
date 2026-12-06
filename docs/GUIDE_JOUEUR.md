@@ -10,7 +10,7 @@ Le Grimoire est la mémoire de la table : ta fiche et ton sac, ton carnet, ce qu
 1. Ouvre le lien d'invitation reçu du MJ (ou de l'administrateur). Choisis un identifiant et un mot de passe. La langue suit ton appareil et se change sous le formulaire : **français** (termes de jeu en anglais avec le français entre parenthèses, VF 2024) ou **anglais**.
 2. L'accueil tient en 4 étapes : ton personnage et ta visibilité par défaut, ton écran (bouton **« Ajouter à l'écran d'accueil »** pour installer l'appli), un thème, Claude (facultatif).
 3. Au premier lancement de la 2.0, une visite de trois écrans montre les nouveautés. Pour la revoir : menu **☰** → **Nouveautés de la 2.0**, ou **Plus → Aide**. L'aide intégrée (centre d'aide, tutoriels, premiers pas) est décrite au § 10.
-4. Ensuite, le Grimoire (installé ou non) s'ouvre directement sur ta campagne : la seule, ou la dernière ouverte sur cet appareil. Pour en changer : menu **☰** → **Changer de campagne**.
+4. Ensuite, le Grimoire (installé ou non) s'ouvre directement sur ta campagne : la seule, ou la dernière ouverte sur cet appareil. Pour en changer : menu **☰** → **Changer de campagne**. Une campagne terminée que le MJ a **archivée** y est rangée sous **Campagnes archivées** : elle reste lisible (bandeau « Campagne archivée »), mais plus rien ne s'y écrit et elle n'envoie plus de notifications. Si l'administrateur t'a donné le droit de créer des campagnes, le bouton **Créer ma campagne** apparaît sur cet écran : tu deviens le MJ de la nouvelle campagne.
 
 ## 2. Se repérer : cinq espaces
 <!-- aide: dashboard recherche -->
@@ -56,6 +56,8 @@ Tout ce que tu crées est **privé par défaut**. Une puce de visibilité se cha
 | Choisis… | toi et les personnes que tu coches |
 
 Publier ne vide pas ton carnet : tu peux publier un seul passage, et dépublier à tout moment. Pour ton personnage : fiche → menu **⋯** → **Réglages du personnage** (fiche complète, état seulement ou nom seul pour le groupe, et ce que voit le MJ).
+
+**Export de la campagne** (2.6) : le MJ ou l'administrateur peut exporter la campagne entière vers un autre Grimoire (un autre serveur), par exemple quand la table déménage. Ce que la table ou le MJ voient déjà part toujours. Ce qui est **privé à toi** (notes privées ou partagées à quelques personnes, personnages, jets privés, fichiers privés, lignes et voiles, réglages d'affichage) ne part qu'avec **ton accord** : **Réglages → Confidentialité et partage → Export de la campagne**, case « Mes données privées peuvent partir dans un export de cette campagne ». Sans accord, ton privé reste sur ce serveur. Tu changes d'avis quand tu veux ; le MJ voit seulement si tu as donné ton accord, jamais le contenu. Ton adresse électronique et ton mot de passe ne partent jamais : sur l'autre serveur, l'administrateur te rattache à ton compte, ou t'en crée un et te donne un lien pour choisir ton mot de passe.
 
 ## 4. Ton personnage
 <!-- aide: moi -->
@@ -212,7 +214,7 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 
 - **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
-- **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés.
+- **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3).
 - **Notifications** : **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil).
 - **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
 

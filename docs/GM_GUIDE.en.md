@@ -29,6 +29,7 @@ A sixth space, **GM**, appears for you: **GM screen**, **Prep**, **Encounters**,
 
 - **Game settings**: **Character advancement** (**Experience Points** or **Milestones**) and **Monster stats for players** (**Never shown**, **Once revealed** — the default —, **Always shown**). "Revealed" means: the monster is linked to a creature page you shared with the group, or marked "Show the stats to the players". The same rule applies in Rules, search, the bestiary and for Claude; you always see everything.
 - **Members and roles**, **Invitations** (role, duration, **Create the link**), **Campaign Slack and AI**, **In-game date**, **In-game calendar**.
+- **Campaign storage and AI** and **Campaign lifecycle** (at the bottom): see "Your campaign from start to finish" below.
 
 A wiki page or quest you create starts with GM visibility by default: share it with the group when the table discovers it.
 
@@ -38,6 +39,24 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 The **GM screen** is arranged like your Home (see "Customizing your interface" in the player guide): **Customize** at the top of the screen, then for each panel the handle (drag, or arrow keys), **↑ / ↓**, the size (S, M, L), **Fold** and the **eye** to hide it (a hidden panel is neither shown nor loaded; **Add a panel** brings it back). **Grid** or **Columns**, several views ("Combat" with initiative and characters in large, "Prep" with encounters and notes…), tabs to switch between them, a starting view, **Export / Import**, **Restore default**. The **"Default"** view is the screen you know: every panel, three columns on a computer, one on a phone.
 
 **Suggesting a view to the players**: on your **Home**, arrange a view the way you recommend it (for instance "Combat": character, dice, initiative, conditions), then **Customize → Suggest to the group**, a name and an optional note. Each player sees it in **My views** and among the templates, and copies it if they want: it is then their view, to change freely. You never read or change the players' views. **My views → My views suggested to the group** lists your suggestions (at most 8); **Remove** takes one off the list without touching copies already made.
+
+### Your campaign from start to finish: create, archive, clone, hand over, export
+<!-- aide: cycle-campagne -->
+
+**Creating your campaign** (2.6): if the administrator gave you the right to create campaigns (§ 9, "Self-service GMs, quotas and campaigns on this server"), the **Create my campaign** button appears on the campaigns screen (the **☰** menu → **Switch campaign**). A name, the language of shared content, and the campaign opens on **Settings → Campaign**: you are its GM. Then pick the rules version (**Game settings**) and invite your table (**Invitations**). The right sets how many **active** campaigns you can run at once: an archived campaign no longer counts. At the limit, the button is replaced by the reason ("Limit reached: 1 active campaign(s) out of 1…").
+
+**Campaign storage and AI** (Settings → Campaign, at the bottom): what the campaign uses, with the limits set by the administrator.
+
+- **Uploaded files**: the space taken by the maps, portraits and documents uploaded to the campaign.
+- **AI requests**: requests to Claude paid for by the campaign's key or the server's, per day or per month (campaign date). Requests a player makes with their own Anthropic key don't count. "Closed" means AI paid for by the campaign or the server is not open: everyone uses their own key.
+- The bar turns to **Almost full** at 80% and **Full** at the limit. Beyond it, the server refuses with the figures: "Campaign storage full: 198.4 MB used out of 200 MB. Delete files or ask the administrator for more storage.", or "Campaign AI quota reached: 300 requests out of 300 this month…". Nothing that already exists is touched.
+
+**Campaign lifecycle** (Settings → Campaign, at the very bottom). Every action is written to the administration log.
+
+- **Clone as a template**: a new campaign that copies the settings, the rules version, the homebrew content, your GM tools (random tables, lists, traps, shops, prepared encounters) and the **skeleton of the wiki** (NPCs, places, factions, items, creatures, quests and maps published or prepared by a GM), with the files they refer to. It copies no characters, sessions, combats, rolls or private notes, and none of the game's progress (in-game date, passing time, board tokens, region routes, dungeon state). You are its GM and nobody else is invited. It takes the right to create campaigns, and the clone counts towards your limit; it gets your right's quotas. Handy to replay a scenario with another table.
+- **Hand the campaign over**: pick another member, who becomes GM and gets a notification. Leave **I stay GM** ticked to run it together; unticked, you become a player and no longer see what is reserved for the GM (a confirmation reminds you). Your open table screens are then cut off.
+- **Export to another server**: a `.tar.gz` archive of the whole campaign (data and files) that the administrator of another Grimoire imports (§ 9). Your password is asked again. What the table or the GMs can see always goes (published pages, GM-only pages, public or "to the GM" rolls, combats, homebrew content, XP). What is **private to a member** (private notes or notes shared with a few people, characters, private rolls, private files, lines and veils, display preferences) only goes with **their consent**, given in **Settings → Privacy and sharing → Campaign export**. The block lists who has consented and who hasn't; you only see names, never content. Exporting counts as your own consent. Never included: email addresses, passwords, the campaign's keys and webhook, invitations, table screens, notifications, the activity feed, version history. The archive holds the players' content: keep it somewhere safe.
+- **Archive the campaign**: for a finished campaign. It becomes **read-only for everyone**: nothing can be written any more (pages, sheets, dice, combats, files, AI, invitations), no notifications or reminders, and it leaves the list of active campaigns (filed under **Archived campaigns**). Everything stays readable, and it can still be exported and cloned. An **Archived campaign** banner shows on every screen, with **Unarchive…** for the GM. The campaign settings can't be saved while it is archived; each member keeps their display settings and can leave the campaign. The Claude connector reads it but no longer writes to it. **Unarchive** (GM or administrator) makes it active again, within the active-campaign limit of the person who created it.
 
 ## 2. Game night and gestures to the phones
 <!-- aide: session voyage -->
@@ -239,7 +258,8 @@ With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, 
 - **Pending invitations**: every link that can still be used, in every campaign, with **Revoke**.
 - **Invite without a campaign**: a link that only creates an account (an administrator account if needed, with one more confirmation). Accounts are always created through an invitation link.
 - **New campaign**: name, language of shared content, **Campaign GM** (you or another account) and **rules version** (see below).
-- **Administration log**: every action on accounts, memberships, invitations, campaigns and backups, most recent first ("Julien blocked Rémy", "Rémy created their account with an invitation from Noah (…)"), with **Show more**. It updates live when another administrator acts.
+- **Campaigns on this server**, **Self-service GMs** and **Import a campaign** (2.6): see "Self-service GMs, quotas and campaigns on this server" below.
+- **Administration log**: every action on accounts, memberships, invitations, campaigns (right to create, quotas, archiving, cloning, handover, export, import) and backups, most recent first ("Julien blocked Rémy", "Rémy created their account with an invitation from Noah (…)"), with **Show more**. It updates live when another administrator acts.
 - **Backups**: see below.
 - **Server health** → **Check**: the same report as `admin.sh doctor`, with what to do for each item.
 - **Automatic alerts**: the report reruns by itself every hour. A problem (missing or late backup, disk nearly full, database or app failing, new errors) reaches you in the bell, and by push if you allowed it (Settings → Notifications → “Server alerts”), with a daily reminder while it lasts, then “Resolved”. **Check now** reruns the report; **Send me a test alert** checks that alerts reach this device.
@@ -277,6 +297,25 @@ Switching versions does not touch sheets or notes; a creature already linked to 
 - **Estimated CR**: a homebrew monster's entry shows you the CR estimated by the Grimoire (defense from hit points and AC, offense from damage per round and attack or DC). It is a guide, not a rule: on SRD monsters it lands within two steps nine times out of ten.
 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
+
+### Self-service GMs, quotas and campaigns on this server
+<!-- aide: campagnes-serveur -->
+
+**Settings → Administration → Self-service GMs** (2.6): give an account the right to create its own campaigns without going through you. **Grant the right…** asks for the account, the number of **active campaigns at most** (created by them and not archived) and the quotas each campaign they create will get: file storage (MB) and AI requests on a shared key, per day or per month. Suggested values: 1 campaign, 200 MB, 300 requests a month. An empty field means "no limit"; 0 requests closes AI paid for by the campaign or the server (everyone uses their own key). **Edit** changes the right for future campaigns (those already created keep their quotas); **Revoke** takes it back without touching existing campaigns. The person then sees **Create my campaign** (§ 1, "Your campaign from start to finish") and can clone their campaigns as templates. An administrator always creates and clones without limit; a campaign you create for someone (**New campaign** with another GM) doesn't count towards their limit.
+
+**Settings → Administration → Campaigns on this server**: every campaign, active ones first, including those you are not a member of. Each one shows its GMs, who created it, the number of players, guests and characters, and its usage (an **Almost full** or **Full** pill). Open a campaign to use:
+
+- **Quotas…**: file storage and AI requests for this campaign (empty: no limit). The server checks these limits on every file upload and every AI request paid for by the campaign's or the server's key, and refuses with a message that gives the figures; the GM sees the same usage in their settings. Campaigns from before 2.6 stay unlimited until you set limits.
+- **Archive…** / **Unarchive**, **Hand over…** and **Export…**: the GM's actions (§ 1), without being a member. When handing over, you also get **The other GMs become players**, useful when the GM has left the table. Your password is asked again to export. You unarchive without limit.
+
+**Settings → Administration → Import a campaign**: takes a `.tar.gz` archive exported from another Grimoire (version 2.6 or later).
+
+1. **Choose the archive…**: it is uploaded in 4 MB chunks (nothing to change in the HTTP proxy), up to `MAX_CAMPAIGN_IMPORT_MB` (2048 MB by default; see the deployment guide).
+2. The preview shows the campaign's name, the date and author of the export, the counts (pages, characters, homebrew items, files, members), the members **without consent** (their private data isn't in the archive) and any missing or damaged files, which won't be imported. Nothing is written yet; **Cancel** deletes the uploaded archive.
+3. Each **person** in the archive is linked to an account here (the one with the same username is suggested) or to a **new account**, created without a usable password: then give them a reset link (**Accounts**). Email addresses never travel.
+4. **Import**: everything is checked before the first write, then the campaign is created in one go, with new identifiers. You don't become a member; its GMs are those in the archive. An archive uploaded and then abandoned is deleted after 6 hours (at the next import).
+
+Every action is written to the **administration log**: right granted, changed or revoked, quotas changed, campaign archived, unarchived, cloned, handed over, exported (with its size) or imported (with the number of accounts created).
 
 ### Backups from the app
 <!-- aide: sauvegardes -->

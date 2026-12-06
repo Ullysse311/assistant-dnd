@@ -29,6 +29,7 @@ Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Préparation
 
 - **Réglages de jeu** : **Progression des personnages** (**Points d'expérience** ou **Jalons**) et **Statistiques des monstres pour les joueurs** (**Jamais visibles**, **Après révélation** — par défaut —, **Toujours visibles**). « Révélé » veut dire : monstre lié à une fiche de créature que tu as publiée au groupe, ou marquée « Montrer les statistiques aux joueurs ». La même règle vaut dans les Règles, la recherche, le bestiaire et pour Claude ; toi, tu vois tout.
 - **Membres et rôles**, **Invitations** (rôle, durée, **Créer le lien**), **Slack et IA de la campagne**, **Date en jeu**, **Calendrier en jeu**.
+- **Place et IA de la campagne** et **Cycle de vie de la campagne** (en bas) : voir « Ta campagne de bout en bout » ci-dessous.
 
 Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par défaut : tu la publies au groupe quand la table la découvre.
 
@@ -38,6 +39,24 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interface » dans le guide du joueur) : **Personnaliser** en haut de l'écran, puis pour chaque panneau la poignée (glisser, ou flèches du clavier), **↑ / ↓**, la taille (P, M, L), **Replier** et l'**œil** pour le masquer (un panneau masqué n'est ni affiché ni chargé ; **Ajouter un panneau** le remet). **Grille** ou **Colonnes**, plusieurs vues (« Combat » avec l'initiative et les personnages en grand, « Préparation » avec les rencontres et les notes…), onglets pour passer de l'une à l'autre, vue de départ, **Exporter / Importer**, **Rétablir par défaut**. La vue **« Par défaut »** est l'écran que tu connais : tous les panneaux, trois colonnes au PC, une au téléphone.
 
 **Proposer une vue aux joueurs** : sur ton **Accueil**, range une vue comme tu la conseilles (par exemple « Combat » : personnage, dés, initiative, états), puis **Personnaliser → Proposer au groupe**, un nom et une note facultative. Chaque joueur la voit dans **Mes vues** et parmi les modèles, et la copie s'il le veut : c'est alors sa vue, il la change librement. Tu ne lis ni ne modifies jamais les vues des joueurs. **Mes vues → Mes vues proposées au groupe** liste tes propositions (8 au plus) ; **Retirer** l'enlève de la liste, sans toucher aux copies déjà faites.
+
+### Ta campagne de bout en bout : créer, archiver, cloner, transmettre, exporter
+<!-- aide: cycle-campagne -->
+
+**Créer ta campagne** (2.6) : si l'administrateur t'a donné le droit de créer des campagnes (§ 9, « MJ autonomes, quotas et campagnes du serveur »), le bouton **Créer ma campagne** apparaît sur l'écran des campagnes (menu **☰** → **Changer de campagne**). Un nom, la langue du contenu partagé, et la campagne s'ouvre sur **Réglages → Campagne** : tu en es le MJ. Choisis ensuite la version de règles (**Réglages de jeu**) et invite ta table (**Invitations**). Le droit fixe combien de campagnes **actives** tu peux mener à la fois : une campagne archivée ne compte plus. À la limite, le bouton est remplacé par l'explication (« Limite atteinte : 1 campagne(s) active(s) sur 1… »).
+
+**Place et IA de la campagne** (Réglages → Campagne, en bas) : ce que la campagne consomme, avec les plafonds fixés par l'administrateur.
+
+- **Fichiers envoyés** : la place prise par les cartes, portraits et documents envoyés dans la campagne.
+- **Requêtes IA** : les requêtes à Claude payées par la clé de la campagne ou celle du serveur, par jour ou par mois (date de la campagne). Celles qu'un joueur fait avec sa propre clé Anthropic ne comptent pas. « Fermée » veut dire que l'IA payée par la campagne ou le serveur n'est pas ouverte : chacun utilise sa propre clé.
+- La barre passe à **Bientôt plein** à 80 % et à **Plein** à la limite. Au-delà, le serveur refuse avec les chiffres : « Place de la campagne épuisée : 198,4 Mo utilisés sur 200 Mo. Supprime des fichiers ou demande plus de place à l'administrateur. », ou « Quota d'IA de la campagne atteint : 300 requêtes sur 300 ce mois-ci… ». Rien de ce qui existe n'est touché.
+
+**Cycle de vie de la campagne** (Réglages → Campagne, tout en bas). Chaque geste est inscrit au journal d'administration.
+
+- **Cloner comme modèle** : une nouvelle campagne qui reprend les réglages, la version de règles, le contenu maison, tes outils de MJ (tables aléatoires, listes, pièges, boutiques, rencontres préparées) et le **squelette du wiki** (PNJ, lieux, factions, objets, créatures, quêtes et cartes publiés ou préparés par un MJ), avec les fichiers qu'ils citent. Elle ne reprend ni personnages, ni soirées, ni combats, ni jets, ni notes privées, ni l'avancement du jeu (date en jeu, temps qui passe, jetons du plateau, routes de la région, état des donjons). Tu en es le MJ et personne d'autre n'y est invité. Il faut le droit de créer des campagnes, et le clone compte dans ta limite ; il reçoit les quotas de ton droit. Pratique pour rejouer un scénario avec une autre table.
+- **Transmettre la campagne** : choisis un autre membre, qui devient MJ et reçoit une notification. Laisse **Je reste MJ** coché pour mener à deux ; décoché, tu deviens joueur et ne vois plus ce qui est réservé au MJ (une confirmation le rappelle). Tes écrans de table ouverts sont alors coupés.
+- **Exporter vers un autre serveur** : une archive `.tar.gz` de la campagne entière (données et fichiers), que l'administrateur d'un autre Grimoire importe (§ 9). Ton mot de passe est redemandé. Ce que la table ou les MJ voient part toujours (pages publiées, fiches réservées au MJ, jets publics ou « au MJ », combats, contenu maison, XP). Ce qui est **privé à un membre** (notes privées ou partagées à quelques personnes, personnages, jets privés, fichiers privés, lignes et voiles, préférences d'affichage) ne part qu'avec **son accord**, qu'il donne dans **Réglages → Confidentialité et partage → Export de la campagne**. Le bloc liste qui a donné son accord et qui ne l'a pas fait ; tu vois seulement les noms, jamais le contenu. En exportant, tu donnes ton propre accord. Ne partent jamais : adresses électroniques, mots de passe, clés et webhook de la campagne, invitations, écrans de table, notifications, journal d'activité, historique des versions. L'archive contient du contenu des joueurs : garde-la en lieu sûr.
+- **Archiver la campagne** : pour une campagne terminée. Elle passe en **lecture seule pour tous** : plus rien ne s'écrit (pages, fiches, dés, combats, fichiers, IA, invitations), ni notifications ni rappels, et elle sort de la liste des campagnes actives (rangée sous **Campagnes archivées**). Tout reste lisible, et elle reste exportable et clonable. Un bandeau **Campagne archivée** s'affiche sur chaque écran, avec **Désarchiver…** pour le MJ. Les réglages de la campagne ne s'enregistrent plus tant qu'elle est archivée ; chaque membre garde ses réglages d'affichage et peut quitter la campagne. Le connecteur Claude la lit mais n'y écrit plus. **Désarchiver** (MJ ou administrateur) la rend active, dans la limite de campagnes actives de la personne qui l'a créée.
 
 ## 2. La soirée et les gestes vers les téléphones
 <!-- aide: session voyage -->
@@ -238,7 +257,8 @@ Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rum
 - **Invitations en attente** : tous les liens encore utilisables, de toutes les campagnes, avec **Révoquer**.
 - **Inviter sans campagne** : un lien qui crée seulement un compte (au besoin un compte administrateur, avec une confirmation de plus). Un compte se crée toujours par un lien d'invitation.
 - **Nouvelle campagne** : nom, langue du contenu partagé, **MJ de la campagne** (toi ou un autre compte) et **version de règles** (voir plus bas).
-- **Journal d'administration** : chaque action sur les comptes, les adhésions, les invitations, les campagnes et les sauvegardes, la plus récente d'abord (« Julien a bloqué Rémy », « Rémy a créé son compte avec une invitation de Noah (…) »), avec **Afficher plus**. Il se met à jour en direct quand un autre administrateur agit.
+- **Campagnes du serveur**, **MJ autonomes** et **Importer une campagne** (2.6) : voir « MJ autonomes, quotas et campagnes du serveur » plus bas.
+- **Journal d'administration** : chaque action sur les comptes, les adhésions, les invitations, les campagnes (droit de créer, quotas, archivage, clone, transmission, export, import) et les sauvegardes, la plus récente d'abord (« Julien a bloqué Rémy », « Rémy a créé son compte avec une invitation de Noah (…) »), avec **Afficher plus**. Il se met à jour en direct quand un autre administrateur agit.
 - **Sauvegardes** : voir plus bas.
 - **Santé du serveur** → **Vérifier** : le même bilan que `admin.sh doctor`, avec la marche à suivre pour chaque point.
 - **Alertes automatiques** : le bilan repasse tout seul toutes les heures. Un problème (sauvegarde manquante ou en retard, disque presque plein, base ou appli en défaut, nouvelles erreurs) t'arrive dans la cloche, et en push si tu l'as accepté (Réglages → Notifications → « Alertes du serveur »), avec un rappel par jour tant qu'il dure, puis « Réglé ». **Vérifier maintenant** relance le bilan ; **M'envoyer une alerte d'essai** vérifie que les alertes arrivent bien sur cet appareil.
@@ -276,6 +296,25 @@ Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà l
 Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
 
 Un lien de réinitialisation, une invitation ou un écran de table cesse de marcher si la personne qui l'a créé perd ses droits (administration retirée, plus MJ) ou est bloquée.
+
+### MJ autonomes, quotas et campagnes du serveur
+<!-- aide: campagnes-serveur -->
+
+**Réglages → Administration → MJ autonomes** (2.6) : donne à un compte le droit de créer lui-même ses campagnes, sans passer par toi. **Donner le droit…** demande le compte, le nombre de **campagnes actives au plus** (créées par lui et non archivées) et les quotas que recevra chaque campagne qu'il crée : place des fichiers (Mo) et requêtes IA sur une clé partagée, par jour ou par mois. Valeurs proposées : 1 campagne, 200 Mo, 300 requêtes par mois. Un champ vide veut dire « sans limite » ; 0 requête ferme l'IA payée par la campagne ou le serveur (chacun utilise sa propre clé). **Modifier** change le droit pour les prochaines campagnes (celles déjà créées gardent leurs quotas) ; **Retirer** le reprend sans toucher aux campagnes existantes. La personne voit alors **Créer ma campagne** (§ 1, « Ta campagne de bout en bout ») et peut cloner ses campagnes comme modèles. Un administrateur crée et clone toujours sans limite ; une campagne que tu crées pour quelqu'un (**Nouvelle campagne** avec un autre MJ) ne compte pas dans sa limite.
+
+**Réglages → Administration → Campagnes du serveur** : toutes les campagnes, actives d'abord, même celles dont tu n'es pas membre. Chacune montre ses MJ, qui l'a créée, le nombre de joueurs, d'invités et de personnages, et sa consommation (pastille **Bientôt plein** ou **Plein**). Ouvre une campagne pour :
+
+- **Quotas…** : place des fichiers et requêtes IA de cette campagne (vide : sans limite). Le serveur vérifie ces limites à chaque envoi de fichier et à chaque requête IA payée par la clé de la campagne ou du serveur, et refuse avec un message qui donne les chiffres ; le MJ voit la même consommation dans ses réglages. Les campagnes d'avant la 2.6 restent sans limite tant que tu n'en fixes pas.
+- **Archiver…** / **Désarchiver**, **Transmettre…** et **Exporter…** : les gestes du MJ (§ 1), sans être membre. Pour transmettre, tu as en plus **Les autres MJ deviennent joueurs**, utile quand le MJ a quitté la table. Ton mot de passe est redemandé pour exporter. Tu désarchives sans limite.
+
+**Réglages → Administration → Importer une campagne** : reprend une archive `.tar.gz` exportée d'un autre Grimoire (version 2.6 ou plus récente).
+
+1. **Choisir l'archive…** : elle est envoyée par morceaux de 4 Mo (rien à régler dans le mandataire HTTP), dans la limite de `MAX_CAMPAIGN_IMPORT_MB` (2048 Mo par défaut ; guide de déploiement).
+2. L'aperçu montre le nom de la campagne, la date et l'auteur de l'export, les nombres (pages, personnages, fiches maison, fichiers, membres), les membres **sans accord** (leur privé n'est pas dans l'archive) et les fichiers manquants ou abîmés, qui ne seront pas repris. Rien n'est encore écrit ; **Annuler** efface l'archive envoyée.
+3. Chaque **personne** de l'archive est rattachée à un compte d'ici (celui qui a le même identifiant est proposé) ou à un **nouveau compte**, créé sans mot de passe utilisable : donne-lui ensuite un lien de réinitialisation (**Comptes**). Les adresses électroniques ne voyagent jamais.
+4. **Importer** : tout est vérifié avant la première écriture, puis la campagne est créée d'un bloc, avec de nouveaux identifiants. Tu n'en deviens pas membre ; ses MJ sont ceux de l'archive. Une archive envoyée puis abandonnée est effacée au bout de 6 heures (au prochain import).
+
+Chaque geste est inscrit au **journal d'administration** : droit donné, modifié ou retiré, quotas changés, campagne archivée, désarchivée, clonée, transmise, exportée (avec la taille) ou importée (avec le nombre de comptes créés).
 
 ### Sauvegardes depuis l'appli
 <!-- aide: sauvegardes -->
