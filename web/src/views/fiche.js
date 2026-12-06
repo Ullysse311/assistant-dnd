@@ -27,7 +27,7 @@ import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js'
 import { CLASS_STATS } from '../../../shared/i18n-terms.js';
 import { srdRef, peekCond, peekName, peekKnown, peekLocal, knownRef, ruleOf } from './_peek.js';
 import { setHudHooks } from '../core/hud.js';
-import { xpCardHtml } from './_perso-niveau.js'; // G2 : XP (total, barre, montée disponible, journal)
+import { xpCardHtml } from './_perso-acces.js'; // G2 : XP (total, barre, montée disponible, journal) ; parcours chargés à la demande (2.7)
 import { hooks as shellHooks } from '../core/shell.js';
 // 2.0 (chantier G1) : équipement porté, aptitudes en un geste, réserves, bonus et détail des calculs, propositions, phrases
 import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetText } from './_g1-flows.js';
@@ -56,7 +56,7 @@ const loadSrd = () => fetch('/data/srd-classes.json', { credentials: 'same-origi
 /** Portrait (image envoyée) ou initiales. */
 export function portraitHtml(ctx, c, cls = '') {
   return c?.portrait
-    ? `<img class="portrait esp-portrait ${cls}" src="${ctx.esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy">`
+    ? `<img class="portrait esp-portrait ${cls}" src="${ctx.esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">`
     : `<span class="portrait ${cls}" aria-hidden="true">${ctx.esc(initials(c?.name || '?'))}</span>`;
 }
 const statusPill = (ctx, c) => (c.status === 'active' ? '' : `<span class="pill ${c.status === 'dead' ? 'bad' : 'line'}">${ctx.icon(c.status === 'dead' ? 'skull' : 'moon')}${ctx.th('espace.status.' + c.status)}</span>`);

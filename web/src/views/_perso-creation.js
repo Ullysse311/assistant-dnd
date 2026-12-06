@@ -18,7 +18,7 @@ import {
   ITEMS, PACKS, TOOLS, LANGUAGES, FEATS, SPELLCASTING, cantripsMax, preparedMax, validateCreation, ABILITIES, BONUS_CANTRIPS,
   DRACONIC_ANCESTRIES, ELVEN_LINEAGES, GNOMISH_LINEAGES, GIANT_ANCESTRIES, FIENDISH_LEGACIES, CLASS_OPTIONS, level1Choices,
 } from '../../../shared/rules/index.js';
-import { charsKey, hooks } from './_espace.js';
+import { charsKey } from './_espace.js';
 import {
   creationSteps, choicesFromState, stepOfError, pointBuyState, assignStandard, arrangeLike, startBase, roll4d6, finalSheet, needsMagicInitiate,
   skillTerm, spellVm, fold,
@@ -506,4 +506,4 @@ export async function guidedCreation(ctx, o = {}) {
   return s;
 }
 
-hooks.guidedCreation = guidedCreation;
+// hooks.guidedCreation : posé par _perso-acces.js (premier paquet), qui charge ce fichier au premier geste (2.7, chantier T2)

@@ -100,7 +100,28 @@ export function registryCode(dir, items) {
     + `\nexport default [${items.map((_, i) => name(i)).join(', ')}];\n`;
 }
 
-/** Greffon esbuild : chaque vue à la demande importe main.js, pour que tout le code commun reste dans le socle. */
+/**
+ * Modules chargés par un import('./…') écrit dans les sources (hors index généré des vues) : parcours lourds ouverts
+ * depuis un écran du socle (montée de niveau, création guidée…). Relevés d'avance, pour un découpage stable.
+ */
+export function dynamicTargets(srcDir) {
+  const out = new Set();
+  const walk = (dir) => {
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, d.name);
+      if (d.isDirectory()) { if (!d.name.startsWith('.')) walk(p); continue; }
+      if (!d.name.endsWith('.js') || (d.name === 'index.js' && path.basename(dir) === 'views')) continue;
+      for (const m of fs.readFileSync(p, 'utf8').matchAll(/\bimport\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g)) out.add(path.resolve(dir, m[2]));
+    }
+  };
+  walk(srcDir);
+  return [...out].sort();
+}
+
+/**
+ * Greffon esbuild : chaque vue à la demande (et chaque module chargé par import()) importe main.js, pour que tout le
+ * code commun reste dans le socle.
+ */
 export function socleImport(mainFile, lazyFiles) {
   const set = new Set([...lazyFiles].map((f) => path.resolve(f)));
   return {
