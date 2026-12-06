@@ -238,6 +238,10 @@ def t_tv(b):
     api(p, 'POST', f'/api/campaigns/{cid}/entries', {'type': 'quote', 'title': 'I cast Thunderwave on the wolf!', 'body': 'I cast Thunderwave on the wolf!', 'visibility': 'group'})
     tok = api(p, 'POST', f'/api/campaigns/{cid}/display-tokens', {'label': 'Q2 TV'})['body']
     token = tok['url'].split('#/tv/')[1]
+    # une carte de plateau laissée sur l'écran par un autre scénario passe devant la citation : on la retire
+    board = api(p, 'GET', f'/api/display/{token}')['body'].get('board')
+    if board:
+        api(p, 'POST', f"/api/campaigns/{cid}/entries/{board['id']}/board", {'op': 'settings', 'tv': False})
     ct, pt = new_page(b, w=1920, h=1080, real=True, lang='en', hash=f'#/tv/{token}')
     pt.wait_for_selector('.tv', timeout=8000); settle(pt, 800)
     assert '“I cast Thunderwave on the wolf!”' in pt.inner_text('.tv'), pt.inner_text('.tv')[:500]

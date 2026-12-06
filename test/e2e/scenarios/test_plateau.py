@@ -167,15 +167,36 @@ def tok_frac(m, t):
 # ---------------------------------------------------------------------------------------------------------------
 @test('plateau : le MJ pose des jetons et lance le combat ; julien voit et déplace son jeton ; la TV sans les cachés', real=True)
 def t_board(b):
+    st = {}
+    try:
+        _board(b, st)
+    finally:
+        # ménage, même après un échec : combat terminé, carte retirée de l'écran de table, lien de la TV supprimé (les
+        # scénarios suivants partent d'un écran de table sans plateau)
+        pn, cid = st.get('pn'), st.get('cid')
+        if pn and cid:
+            cur = api(pn, 'GET', f'/api/campaigns/{cid}/combat')['body'].get('current')
+            if cur:
+                api(pn, 'POST', f"/api/campaigns/{cid}/combats/{cur['id']}/ops", {'action': 'end'})
+            if st.get('mid'):
+                api(pn, 'POST', f"/api/campaigns/{cid}/entries/{st['mid']}/board", {'op': 'settings', 'tv': False})
+            if st.get('dt'):
+                api(pn, 'DELETE', f"/api/campaigns/{cid}/display-tokens/{st['dt']['ref']}")
+        for c in st.get('ctxs', []):
+            c.close()
+
+
+def _board(b, st):
     cn, pn = new_page(b, w=1366, h=900, real=True, lang='en')
+    st['ctxs'] = [cn]; st['pn'] = pn
     login(pn, 'noah')
     pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000)
     settle(pn, 400)
     ST['cid'] = pn.evaluate("location.hash.split('/')[2]")
-    cid = ST['cid']
+    cid = st['cid'] = ST['cid']
     carte(pn)
     m = new_map(pn, 'Crypt of Ash')
-    mid = m['id']
+    mid = st['mid'] = m['id']
     carte(pn, mid)
     pn.wait_for_selector('.ct-btools [data-a="bt-tool"][data-t="ruler"]', timeout=8000)
     room = max(m['data']['rooms'], key=lambda r: r['w'] * r['h'])
@@ -185,11 +206,13 @@ def t_board(b):
     click_frac(pn, *frac(m, a))
     pn.click('[data-a="ct-cell-tok"]')
     sh = top(pn)
-    sh.locator('[data-pc]', has_text='Tobin').first.click()
+    # le Tobin de julien (un autre compte a pu importer son propre Tobin dans la campagne)
+    tob = next(c for c in api(pn, 'GET', f'/api/campaigns/{cid}/characters')['body']['items'] if c['name'].startswith('Tobin') and c.get('ownerName') == 'Julien')
+    sh.locator(f'[data-pc="{tob["id"]}"]').click()
     settle(pn, 800)
     bd = board(pn, mid)['board']
     tobin = [t for t in bd['tokens'] if t['k'] == 'pc'][0]
-    assert tobin['ctrl'] and tobin['charId'] and tobin['color'], tobin
+    assert tobin['ctrl'] and tobin['charId'] == tob['id'] and tobin['color'], tobin
     # deux Goblin Warrior visibles (taille du SRD : Petite), un Ogre caché (Grand), un piège caché
     pn.click('[data-a="tok-add"]')
     sh = top(pn)
@@ -256,6 +279,7 @@ def t_board(b):
 
     # ---- julien, téléphone, français : ni l'Ogre ni le piège ; il glisse son jeton, pas un gobelin
     cj, pj = new_page(b, w=390, h=844, real=True)
+    st['ctxs'].append(cj)
     login(pj, 'julien')
     settle(pj, 400)
     seen = board(pj, mid)
@@ -349,9 +373,10 @@ def t_board(b):
     assert not pn.errors and not pj.errors, (pn.errors, pj.errors)
 
     # ---- écran de table : la carte cadrée, ses jetons visibles, jamais le piège caché
-    dt = api(pn, 'POST', f'/api/campaigns/{cid}/display-tokens', {'label': 'TV'})['body']
+    dt = st['dt'] = api(pn, 'POST', f'/api/campaigns/{cid}/display-tokens', {'label': 'TV'})['body']
     tok = dt['token']
     ct, pt = new_page(b, w=1280, h=720, real=True, lang='en', hash=f'#/tv/{tok}')
+    st['ctxs'].append(ct)
     pt.wait_for_selector('.tv-board .tv-map svg', timeout=10000)
     settle(pt, 800)
     state = api(pt, 'GET', f'/api/display/{tok}')['body']
@@ -368,12 +393,3 @@ def t_board(b):
     shot(pt, 'plateau_tv_1280')
     clean(pt)
     assert not pt.errors, pt.errors
-    # ménage : combat terminé, carte retirée de l'écran de table, lien de la TV supprimé (les scénarios suivants partent
-    # d'un écran de table sans plateau)
-    cur = api(pn, 'GET', f'/api/campaigns/{cid}/combat')['body']['current']
-    if cur:
-        api(pn, 'POST', f"/api/campaigns/{cid}/combats/{cur['id']}/ops", {'action': 'end'})
-    api(pn, 'POST', f'/api/campaigns/{cid}/entries/{mid}/board', {'op': 'settings', 'tv': False})
-    api(pn, 'DELETE', f"/api/campaigns/{cid}/display-tokens/{dt['ref']}")
-    for c in (ct, cj, cn):
-        c.close()
