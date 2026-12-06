@@ -8,6 +8,8 @@ import { assertCanCreate, characterLevelFor } from '../lib/perms.js';
 import { logActivity } from './activity.js';
 import { assertSafe } from '../lib/safekeys.js';
 import { stripGmMarks, keepGmMarks, playerXpArgs, restoreKeepingGm } from './gmmarks.js';
+import { prepareAdd, gmMayAct, summaries as creatureSummaries } from './creatures.js';
+import { undoCreatures } from '../../shared/creatures.js';
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -41,6 +43,8 @@ export function project(actor, row) {
   const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
   if (level === 'name') return base;
   const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
+  // 2.4 (J3) : créatures du personnage, en résumé (nom, santé en mot, états) pour qui ne voit que l'état de la fiche
+  if (level === 'status' && Array.isArray(sheet.creatures) && sheet.creatures.length) summary.creatures = creatureSummaries(sheet, actor.user?.lang === 'en' ? 'en' : 'fr');
   if (level === 'status') return summary;
   return { ...summary, sheet, version: row.version, shareGroup: row.share_group, shareGm: row.share_gm };
 }
@@ -130,10 +134,15 @@ export function updateMeta(ctx, actor, id, input) {
 /** Action de jeu (dégâts, soins, repos…) appliquée par le moteur partagé. Atomique : relit, applique, enregistre. */
 export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0) {
   const R = await loadRules();
-  const row = rowOf(ctx, id); mustOwn(actor, row);
+  const row = rowOf(ctx, id);
+  // 2.4 (J3) : le MJ agit aussi sur les créatures d'un personnage de sa campagne (il garde la main en combat)
+  const gm = gmMayAct(actor, row, action);
+  if (gm) mustRead(actor, row); else mustOwn(actor, row);
   // ni clé ni valeur « __proto__ », « constructor », « prototype » vers le moteur (audit 2.0, H-1)
   assertSafe({ action, args });
   if (!(R.isAction ? R.isAction(action) : R.ACTIONS && Object.prototype.hasOwnProperty.call(R.ACTIONS, action))) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
+  // bloc de stats d'une créature : lu par le serveur dans la référence de la campagne, jamais celui du client
+  if (action === 'creatureAdd') args = prepareAdd(ctx, actor, args);
   let res;
   const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
   const at = new Date().toISOString();
@@ -170,6 +179,10 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
     if (attempt >= 3) throw conflict('La fiche change trop vite : réessaie.');
     return applyAction(ctx, actor, id, action, args, attempt + 1); // nouvelle tentative sur la version fraîche
   }
+  if (gm && !['full', 'owner'].includes(characterLevelFor(actor, row))) {
+    // MJ à qui le joueur ne montre pas toute sa fiche : le geste est fait, sans détail chiffré en retour
+    return { character: get(ctx, actor, id), q: res.q, d: '', msgs: (res.msgs || []).filter((m) => !m.offer), ...(res.data?.id ? { data: { id: res.data.id } } : {}) };
+  }
   return { character: get(ctx, actor, id), q: res.q, d: res.d, msgs: res.msgs || [], ...(res.data ? { data: res.data } : {}) };
 }
 
@@ -194,7 +207,15 @@ export function undo(ctx, actor, id) {
   const rev = ctx.db.prepare('SELECT * FROM character_revisions WHERE character_id = ? AND (actor_id IS NULL OR actor_id = ?) ORDER BY id DESC LIMIT 1').get(id, row.owner_id);
   if (!rev) throw bad('Rien à annuler.', 'nothing_to_undo');
   const t = now();
-  const restored = toJson(restoreKeepingGm(parseJson(row.sheet), parseJson(rev.sheet)));
+  const cur = parseJson(row.sheet), back = restoreKeepingGm(parseJson(row.sheet), parseJson(rev.sheet));
+  // 2.4 (J3) : le MJ a pu écrire les créatures depuis (dégâts en combat) : seules celles que le geste annulé a changées
+  // reprennent leur état d'avant (état juste après ce geste : la révision suivante, sinon la fiche actuelle)
+  const next = ctx.db.prepare('SELECT sheet FROM character_revisions WHERE character_id = ? AND id > ? ORDER BY id ASC LIMIT 1').get(id, rev.id);
+  if (next && (cur.creatures !== undefined || back.creatures !== undefined)) {
+    const merged = undoCreatures(back.creatures, parseJson(next.sheet).creatures, cur.creatures);
+    if (merged !== undefined) back.creatures = merged;
+  }
+  const restored = toJson(back);
   ctx.db.transaction(() => {
     ctx.db.prepare('DELETE FROM character_revisions WHERE id = ?').run(rev.id);
     ctx.db.prepare('UPDATE characters SET sheet = ?, version = version + 1, updated_at = ? WHERE id = ?').run(restored, t, id);

@@ -209,3 +209,36 @@ test('moteur : Forme sauvage — formes connues sans PV, la forme prise est lié
   // sans forme choisie : comme avant
   assert.equal(wildFormOf(apply(s, 'feature', { id: 'wild-shape' }).sheet).creature, null);
 });
+
+test('plateau : jeton d’une créature (cr) gardé, déplacé par son joueur, visible sous le brouillard comme son personnage', async () => {
+  const { projectBoard, applyBoardOp, tokenFromCombatant, combatantsInTemplate, playerColor } = await import('../../shared/board.js');
+  const { generate, modelToData } = await import('../../shared/mapgen.js');
+  const { cellCenter, gridInfo } = await import('../../shared/mapdata.js');
+  const ally = { id: 'cmbA', kind: 'ally', name: 'Chat', ownerId: 'u1', creature: { charId: 'ch1', id: 'cr9' } };
+  const t = tokenFromCombatant(ally, { id: 'tk1', x: 5, y: 5, size: 'T' });
+  assert.deepEqual([t.k, t.cr, t.ctrl, t.color, t.combatantId, t.size], ['npc', 'ch1:cr9', 'u1', playerColor('u1'), 'cmbA', 'T']);
+  const m = generate({ type: 'dungeon', cols: 20, rows: 16, seed: 'cr' });
+  const data = modelToData(m, { fog: true });
+  const [x9, y9] = cellCenter(m, 99);
+  const board = { tokens: [{ ...t, x: x9, y: y9 }, { id: 'tk2', k: 'npc', name: 'PNJ', x: x9, y: y9 }], playersMove: true };
+  assert.deepEqual(projectBoard(board, { mapData: data }).tokens.map((x) => x.id), ['tk1'], 'la créature d’un joueur reste visible sous le brouillard');
+  const moved = applyBoardOp(board, { op: 'move', id: 'tk1', x: x9 + 10, y: y9 }, { full: false, userId: 'u1', canWrite: true });
+  assert.equal(moved.tokens[0].cr, 'ch1:cr9');
+  assert.throws(() => applyBoardOp(board, { op: 'move', id: 'tk1', x: x9 + 10, y: y9 }, { full: false, userId: 'u2', canWrite: true }));
+  const up = applyBoardOp(board, { op: 'update', id: 'tk2', patch: { cr: 'ch1:cr9' } }, { full: true });
+  assert.equal(up.tokens[1].cr, 'ch1:cr9');
+  const g = gridInfo(data.grid);
+  assert.deepEqual(combatantsInTemplate(g, { shape: 'sphere', x: x9, y: y9, size: 5 }, [{ id: 'tk3', k: 'npc', name: 'x', x: x9, y: y9, size: 'M', cr: 'ch1:cr9' }], [ally]), ['cmbA']);
+});
+
+test('annulation : seules les créatures changées par le geste annulé reviennent en arrière', async () => {
+  const { undoCreatures } = await import('../../shared/creatures.js');
+  const a = { id: 'a', hp: { current: 5 } }, b = { id: 'b', hp: { current: 9 } };
+  // le joueur a ajouté c ; le MJ a ensuite blessé b : annuler retire c, garde la blessure de b
+  const before = [a, b], after = [a, b, { id: 'c' }], current = [a, { id: 'b', hp: { current: 2 } }, { id: 'c' }];
+  assert.deepEqual(undoCreatures(before, after, current), [a, { id: 'b', hp: { current: 2 } }]);
+  // le joueur a retiré a : il revient à sa place
+  assert.deepEqual(undoCreatures([a, b], [b], [{ id: 'b', hp: { current: 1 } }]).map((x) => x.id), ['a', 'b']);
+  // le geste annulé ne touchait pas aux créatures : l'état actuel reste
+  assert.equal(undoCreatures([a], [a], current), current);
+});

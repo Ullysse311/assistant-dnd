@@ -177,6 +177,12 @@ const EXACT = {
   'Seul le MJ valide un intermède.': 'Only the GM can approve downtime.', 'Décision inconnue.': 'Unknown decision.', 'Le personnage de cet intermède n’appartient plus à ce joueur.': 'The character of this downtime activity no longer belongs to that player.',
   'Réglages des intermèdes invalides.': 'Invalid downtime settings.',
   // 2.4 (J2) : préparer l'expédition
+  // 2.4 (J3) : créatures du personnage
+  'Créature introuvable dans la référence de la campagne.': 'Creature not found in the campaign’s reference.',
+  'Le MJ n’a pas révélé les statistiques de cette créature : demande-lui de l’ajouter.': 'The GM hasn’t revealed this creature’s statistics: ask the GM to add it.',
+  'Seul le joueur de ce personnage ou le MJ peut modifier cette créature.': 'Only this character’s player or the GM can change this creature.',
+  'Tu ne peux inscrire que tes créatures.': 'You can only add your own creatures.', 'Cette créature n’est plus sur la fiche du personnage.': 'This creature is no longer on the character sheet.',
+  'Cette créature est déjà dans le combat.': 'This creature is already in the combat.', 'Cette créature est hors de combat (0 PV ou absente).': 'This creature is out of the fight (0 HP or gone).',
   // 2.4 (M5) : carte de région vivante
   'Seuls le MJ et l’auteur de la carte la font vivre.': 'Only the GM and the map’s author can bring it to life.', 'Cette carte n’a pas de grille : dessine-la ou cale une grille sur l’image d’abord.': 'This map has no grid: draw it or fit a grid on the image first.',
   'Case hors de la carte.': 'Cell outside the map.', 'Rythme inconnu.': 'Unknown pace.', 'Active d’abord la carte de région.': 'Turn on the region map first.', 'Place d’abord le groupe sur la carte.': 'Place the party on the map first.',

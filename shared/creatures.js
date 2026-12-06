@@ -376,3 +376,25 @@ export function parseCreatureKey(k) {
 }
 /** Résumé d'une créature pour qui ne voit que l'état d'une fiche (partage « état ») : nom, genre, santé en mot. */
 export const creatureSummary = (c, lang = 'fr') => ({ id: c.id, kind: c.kind, name: creatureName(c, lang), active: c.active !== false, hpState: creatureHpState(c), conditions: [...(c.conditions || [])] });
+/**
+ * Créatures après l'annulation d'une action du joueur quand d'autres (le MJ) ont écrit la fiche depuis : seules les
+ * créatures que l'action annulée a changées reprennent leur état d'avant ; les autres gardent l'état actuel (des
+ * dégâts infligés par le MJ en combat ne s'effacent pas parce que le joueur annule son dernier geste).
+ * before : avant l'action annulée ; after : juste après ; current : maintenant. Renvoie la liste ou undefined.
+ */
+export function undoCreatures(before, after, current) {
+  const B = new Map((Array.isArray(before) ? before : []).map((c) => [c?.id, c]));
+  const A = new Map((Array.isArray(after) ? after : []).map((c) => [c?.id, c]));
+  const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+  const changed = new Set([...B.keys(), ...A.keys()].filter((id) => !same(B.get(id), A.get(id))));
+  if (!changed.size) return Array.isArray(current) ? current : before;
+  const out = [];
+  for (const c of Array.isArray(current) ? current : []) {
+    if (!changed.has(c?.id)) out.push(c);
+    else if (B.has(c.id)) out.push(B.get(c.id));
+  }
+  // créature retirée par l'action annulée : elle revient (à sa place d'avant quand c'est possible)
+  const list = Array.isArray(before) ? before : [];
+  list.forEach((c, i) => { if (changed.has(c?.id) && !out.some((x) => x?.id === c.id)) out.splice(Math.min(i, out.length), 0, c); });
+  return out;
+}

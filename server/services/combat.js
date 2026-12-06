@@ -14,10 +14,14 @@ import { damageMods, zoneDamage, pcDue, ZONE_LIMITS, SAVE_ABILITIES } from '../.
 import { DAMAGE_TYPES } from '../../shared/i18n-terms.js';
 import { roll as rollDice } from '../../shared/rules/dice.js';
 import * as rollrequests from './rollrequests.js';
+import { creatureName, creatureHpState, wildFormOf } from '../../shared/creatures.js';
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
 function sheetAc(sheet) {
+  // 2.4 (J3) : en Forme sauvage, la CA est celle du bloc de la bête (SRD 5.2.1 : le bloc remplace les statistiques)
+  const wf = wildFormOf(sheet);
+  if (wf?.creature && Number.isFinite(Number(wf.creature.ac))) return Number(wf.creature.ac);
   const R = rulesSync();
   if (R?.derive) { try { const ac = Number(R.derive(sheet).ac); if (Number.isFinite(ac)) return ac; } catch { /* fiche illisible : repli */ } }
   return sheet.ac ?? null;
@@ -114,6 +118,53 @@ function canDrive(actor, row) { return actor.isGm || row.created_by === actor.us
  */
 const sees = (actor, c) => actor.isGm || (c.addedBy && c.addedBy === actor.userId);
 
+// ------------------------------------------------------------ créatures du personnage (2.4, J3)
+// Un familier, un destrier, un mort-vivant animé… entre dans l'ordre comme allié (kind « ally ») qui porte
+// creature: { charId, id } : son joueur le contrôle (ownerId : « c'est à toi », tour suivant, initiative), le MJ garde
+// la main. Une seule vérité pour ses PV, sa CA et ses états : la fiche du personnage (sheet.creatures), lue à chaque
+// projection selon ce que le joueur partage ; les changements faits depuis le combat passent par le moteur de la fiche.
+/** Créature d'un combattant allié lue sur la fiche : { ch, sheet, cr } (cr null si elle n'y est plus). */
+function creatureOfRow(ch, c) {
+  if (!ch || !c?.creature) return { ch: ch || null, sheet: null, cr: null };
+  const sheet = parseJson(ch.sheet);
+  const cr = (Array.isArray(sheet.creatures) ? sheet.creatures : []).find((x) => x && x.id === c.creature.id) || null;
+  return { ch, sheet, cr };
+}
+function creatureOf(ctx, campaignId, c) {
+  if (!c?.creature) return { ch: null, sheet: null, cr: null };
+  return creatureOfRow(ctx.db.prepare('SELECT id, owner_id, name, sheet, share_group, share_gm, status FROM characters WHERE id = ? AND campaign_id = ?').get(c.creature.charId, campaignId), c);
+}
+/** Une créature du personnage hors de combat (0 PV, partie, renvoyée) : son tour est sauté. */
+const creatureOut = (cr) => !cr || cr.active === false || (cr.hp && cr.hp.max > 0 && cr.hp.current <= 0);
+/** Seul le joueur de la fiche ou le MJ change une créature du personnage depuis le combat. */
+function mustControlCreature(actor, c) {
+  if (!(actor.isGm || c.ownerId === actor.userId)) throw new AppError(403, 'creature_owner_only', 'Seul le joueur de ce personnage ou le MJ peut modifier cette créature.');
+}
+/**
+ * Gestes du combat sur une créature du personnage, appliqués à SA FICHE : dégâts ou soins (damage, négatif = soins),
+ * PV (hp: { current, max }), CA (ac), états (conditions : liste complète voulue).
+ */
+async function creatureFromCombat(ctx, actor, c, args) {
+  mustControlCreature(actor, c);
+  const { cr } = creatureOf(ctx, actor.campaignId, c);
+  if (!cr) throw notFound('Cette créature n’est plus sur la fiche du personnage.');
+  const act = (action, a) => applyAction(ctx, actor, c.creature.charId, action, { id: cr.id, ...a });
+  if (args.damage !== undefined) {
+    const n = int(args.damage, { min: -9999, max: 9999, name: 'dégâts' });
+    if (n) await act('creatureHp', { op: n > 0 ? 'damage' : 'heal', amount: Math.abs(n) });
+  }
+  if (args.hp !== undefined && cr.hp) {
+    const max = args.hp?.max !== undefined ? int(args.hp.max, { min: 1, max: 9999, name: 'PV max' }) : cr.hp.max;
+    if (max !== cr.hp.max) await act('creatureSet', { hpMax: max });
+    if (args.hp?.current !== undefined) {
+      const cur = int(args.hp.current, { min: 0, max: 9999, name: 'PV' });
+      if (cur !== Math.min(cr.hp.current, max)) await act('creatureHp', { op: 'set', amount: cur });
+    }
+  }
+  if (args.ac !== undefined) { const ac = int(args.ac, { min: 0, max: 40, name: 'CA' }); if (ac !== cr.ac) await act('creatureSet', { ac }); }
+  if (Array.isArray(args.conditions)) await act('creatureCond', { conditions: args.conditions.slice(0, 15).map((x) => str(String(x ?? ''), { max: 40 })).filter(Boolean) });
+}
+
 /** États lus sur une fiche : identifiants SRD (ou nom libre), plus « exhaustion » quand le niveau d'épuisement est > 0. */
 export function sheetConditions(sheet) {
   const list = (Array.isArray(sheet?.conditions) ? sheet.conditions : []).filter((x) => x && (x.id || x.name))
@@ -178,6 +229,16 @@ export function project(ctx, actor, row) {
       const st = level === 'name' ? { conditions: [], exhaustion: 0 } : sheetConditions(sheet);
       out.conditions = st.conditions;
       if (st.exhaustion) out.exhaustion = st.exhaustion;
+    } else if (c.creature) {
+      // créature du personnage (2.4, J3) : PV, CA et états lus sur la fiche, selon ce que son joueur partage
+      const { ch, cr } = creatureOfRow(chars.get(c.creature.charId), c);
+      const level = !ch ? 'name' : ch.owner_id === actor.userId ? 'owner' : actor.isGm ? ch.share_gm : ch.share_group;
+      out.canEdit = c.ownerId === actor.userId || !!actor.isGm;
+      out.creature = { charId: c.creature.charId, id: c.creature.id, kind: cr?.kind || null, gone: !cr || cr.active === false };
+      out.conditions = [];
+      if (cr && (level === 'owner' || level === 'full')) { out.hp = cr.hp ? { ...cr.hp } : null; out.ac = cr.ac ?? null; out.size = cr.stats?.sz || null; }
+      if (cr && level !== 'name') { out.hpState = creatureHpState(cr); out.conditions = [...(cr.conditions || [])]; }
+      if (mine) out.note = c.note || '';
     } else if (c.kind !== 'pc') {
       if (mine || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
       // PV d'un PNJ cachés aux joueurs (sauf « PV visibles ») : ils ne savent que s'il est vaincu
@@ -238,6 +299,7 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
 
 function normalizeCombatant(ctx, actor, input) {
   const { _byDriver, ...c } = input;
+  if (c.creature) return creatureCombatant(ctx, actor, c, _byDriver);
   const kind = oneOf(c.kind || (c.characterId ? 'pc' : 'npc'), ['pc', 'npc', 'ally', 'lair'], { name: 'type' });
   const out = { id: newId(8), kind, addedBy: actor.userId, name: str(c.name || '', { name: 'nom', max: 80 }), init: c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' }), conditions: [] };
   if (kind === 'pc') {
@@ -257,6 +319,19 @@ function normalizeCombatant(ctx, actor, input) {
     out.hidden = !!c.hidden && actor.isGm; out.showHp = !!c.showHp || !actor.isGm;
   }
   return out;
+}
+/** Combattant allié tiré d'une créature du personnage : { creature: { charId, id }, init?, name? }. */
+function creatureCombatant(ctx, actor, c, byDriver) {
+  const charId = str(String(c.creature?.charId ?? ''), { max: 40 }), crId = str(String(c.creature?.id ?? ''), { max: 40 });
+  const ch = ctx.db.prepare('SELECT id, owner_id, name, sheet FROM characters WHERE id = ? AND campaign_id = ?').get(charId, actor.campaignId);
+  if (!ch) throw bad('Personnage introuvable.');
+  // un joueur n'inscrit que ses créatures ; le MJ (et le meneur qui lance le combat) inscrit tout le monde
+  if (!actor.isGm && ch.owner_id !== actor.userId && !byDriver) throw forbidden('Tu ne peux inscrire que tes créatures.');
+  const cr = (parseJson(ch.sheet).creatures || []).find((x) => x && x.id === crId);
+  if (!cr || cr.kind === 'wildshape') throw notFound('Cette créature n’est plus sur la fiche du personnage.');
+  const name = str(c.name || '', { name: 'nom', max: 80 }) || creatureName(cr, actor.user?.lang === 'en' ? 'en' : 'fr');
+  const init = c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' });
+  return { id: newId(8), kind: 'ally', addedBy: actor.userId, name: name.slice(0, 80), init, conditions: [], creature: { charId: ch.id, id: cr.id }, ownerId: ch.owner_id };
 }
 /** Suivi d'une créature d'après son bloc de stats (version de règles de la campagne ou contenu maison), ou null. */
 function trackerFor(ctx, actor, id, o = {}) {
@@ -348,13 +423,30 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       publish(ctx, actor.campaignId, id, 'updated');
       return get(ctx, actor, id);
     }
+    if (c.creature) {
+      await creatureFromCombat(ctx, actor, c, { conditions: Array.isArray(args?.conditions) ? args.conditions : [] });
+      publish(ctx, actor.campaignId, id, 'updated');
+      return get(ctx, actor, id);
+    }
   }
+  if (action === 'update' && args?.id) {
+    // créature du personnage : PV, dégâts et CA vont à la fiche ; nom, note (et caché, MJ) restent dans le combat
+    const c = find(args.id);
+    if (c.creature && (args.hp !== undefined || args.damage !== undefined || args.ac !== undefined)) {
+      await creatureFromCombat(ctx, actor, c, args);
+      const { hp: _h, damage: _d, ac: _a, log: _l, ...rest } = args;
+      if (Object.keys(rest).length <= 1) { publish(ctx, actor.campaignId, id, 'updated'); return get(ctx, actor, id); }
+      return op(ctx, actor, id, 'update', rest, {});
+    }
+  }
+  if (action === 'creatureJoin') return creatureJoin(ctx, actor, row, s, args || {});
   if (action === 'zoneTake') return zoneTake(ctx, actor, row, s, args || {});
   const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let entry = null; // { code, p, secret }
   const extra = []; // lignes secrètes du meneur en plus (recharges, concentration…), après la ligne principale
   const zoneLines = []; // lignes « hp » d'une zone appliquée (secrètes selon la créature, comme un « update »)
+  const sheetHits = []; // dégâts d'une zone sur des créatures de personnages (2.4, J3) : écrits sur leur fiche ensuite
   let callPush = false;
   const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
   const before = s.order[s.turn]?.id;
@@ -378,7 +470,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       if (!(actor.isGm || (c.kind !== 'pc' && c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
       if (args.hidden !== undefined && !actor.isGm) throw forbidden('Seul le meneur du combat peut faire ça.');
       if (args.name !== undefined) c.name = str(args.name, { min: 1, max: 80, name: 'nom' });
-      if (args.hp !== undefined && c.kind !== 'pc') {
+      if (args.hp !== undefined && c.kind !== 'pc' && !c.creature) {
         const before = c.hp ? { ...c.hp } : null;
         c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
         // soins ou dégâts saisis en PV (pavé du meneur, annulation) : le changement réel, jamais pour une correction du maximum
@@ -388,7 +480,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
           if (cl) extra.push({ code: cl[0], p: cl[1], secret: true });
         }
       }
-      if (args.damage !== undefined && c.kind !== 'pc' && c.hp) {
+      if (args.damage !== undefined && c.kind !== 'pc' && !c.creature && c.hp) {
         const dmg = int(args.damage, { min: -9999, max: 9999, name: 'dégâts' });
         // soins (dégâts négatifs) plafonnés aux PV max ; le journal dit le changement réel (QA B-25 : « +100 PV » à 52/52)
         const before = c.hp.current;
@@ -397,7 +489,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
         const cl = concAfterDamage(c, dmg);
         if (cl) extra.push({ code: cl[0], p: cl[1], secret: true });
       }
-      if (args.ac !== undefined) c.ac = int(args.ac, { min: 0, max: 40, name: 'CA' });
+      if (args.ac !== undefined && !c.creature) c.ac = int(args.ac, { min: 0, max: 40, name: 'CA' });
       if (args.hidden !== undefined) { const was = !!c.hidden; c.hidden = !!args.hidden; if (was && !c.hidden) log('appear', { name: c.name }); }
       if (args.showHp !== undefined) c.showHp = !!args.showHp;
       if (args.note !== undefined) c.note = str(args.note, { max: 500 });
@@ -439,7 +531,9 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       // un combattant caché joue aussi son tour (les joueurs voient « En attente… ») : on ne le saute jamais,
       // quel que soit celui qui avance le tour
       // une créature vaincue (0 PV, hors personnages : eux font leurs jets contre la mort) ne joue plus : on la saute (QA MJ-08)
-      const out = (x) => x && x.kind !== 'pc' && x.hp && x.hp.max > 0 && x.hp.current <= 0;
+      const crCache = new Map();
+      const crGone = (x) => { if (!crCache.has(x.id)) crCache.set(x.id, creatureOut(creatureOf(ctx, actor.campaignId, x).cr)); return crCache.get(x.id); };
+      const out = (x) => x && x.kind !== 'pc' && (x.creature ? crGone(x) : x.hp && x.hp.max > 0 && x.hp.current <= 0);
       const fromInit = cur?.init ?? null, fromRound = s.round || 1;
       for (let k = 0; k < s.order.length; k++) {
         s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; }
@@ -473,7 +567,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const ids = Array.isArray(args.targets) ? [...new Set(args.targets.map(String))] : [];
       if (!ids.length || ids.length > ZONE_LIMITS.targets) throw bad('Choisis entre 1 et 40 cibles.');
       const targets = ids.map(find);
-      for (const c of targets) if (c.kind !== 'pc' && !(actor.isGm || c.addedBy === actor.userId)) throw forbidden('Seul le meneur du combat peut faire ça.');
+      for (const c of targets) if (c.kind !== 'pc' && !(actor.isGm || (c.creature ? c.ownerId === actor.userId : c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
       const name = str(args.name ?? '', { max: ZONE_LIMITS.name, name: 'nom' }) || (actor.user?.lang === 'en' ? 'Area' : 'Zone');
       const ab = args.ab ? oneOf(args.ab, SAVE_ABILITIES, { name: 'sauvegarde' }) : null;
       const dc = ab ? int(args.dc, { min: 1, max: 40, name: 'DD' }) : null;
@@ -489,7 +583,8 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const rows = [], pcs = [];
       for (const c of targets) {
         if (c.kind === 'pc') { if (c.characterId) pcs.push({ characterId: c.characterId, name: c.name, ownerId: c.ownerId || null, taken: null }); continue; }
-        const block = c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
+        // créature du personnage (2.4, J3) : son bloc figé sur la fiche (résistances, sauvegardes)
+        const block = c.creature ? creatureOf(ctx, actor.campaignId, c).cr?.stats || null : c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
         const mods = damageMods(block, type);
         const row = { id: c.id, name: c.name, hidden: !!c.hidden, ...mods, lrLeft: c.mon?.lr?.left || 0, useLr: false };
         if (ab) { row.bonus = block ? saveBonus(block, ab) : 0; row.guess = !block; row.d20 = d20(); row.roll = row.d20 + row.bonus; row.ok = row.roll >= dc; }
@@ -533,6 +628,12 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const lines = [];
       for (const r of z.rows) {
         const c = s.order.find((x) => x.id === r.id);
+        if (c?.creature) {
+          // créature du personnage : les dégâts vont à sa fiche, après l'enregistrement du combat
+          if (r.dmg > 0) sheetHits.push({ c, dmg: r.dmg });
+          lines.push({ code: 'hp', p: { name: c.name, delta: -r.dmg, what: z.name, ...(z.ab ? { ok: r.ok, roll: r.roll, dc: z.dc } : {}) }, secret: false });
+          continue;
+        }
         if (!c || !c.hp) continue;
         if (r.useLr && c.mon?.lr?.left > 0) c.mon.lr.left -= 1;
         const before = c.hp.current;
@@ -644,6 +745,10 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   const status = action === 'end' ? 'ended' : action === 'reopen' ? 'active' : row.status;
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);
   if (!r.changes) throw conflict('Le combat a changé entre-temps.');
+  for (const h of sheetHits) {
+    // une créature retirée de la fiche entre-temps : la ligne du journal reste, la fiche n'a rien à subir
+    try { await applyAction(ctx, actor, h.c.creature.charId, 'creatureHp', { id: h.c.creature.id, op: 'damage', amount: h.dmg }); } catch { /* fiche refusée : rien à écrire */ }
+  }
   publish(ctx, actor.campaignId, id, 'updated');
   if (action === 'callInit' && callPush) callInitNotify(ctx, actor, id, s);
   // « c'est à toi » : notifie le joueur dont c'est le tour ; « tu es le prochain » : celui qui suit (temps réel seulement)
@@ -656,6 +761,30 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
     }
   }
   return get(ctx, actor, id);
+}
+
+/**
+ * Une créature du personnage rejoint le combat (2.4, J3) : { characterId, creatureId, init? }. Son joueur ou le MJ
+ * (ou le meneur du combat) l'inscrit ; le destrier (Find Steed) partage l'initiative de son cavalier s'il est déjà
+ * dans l'ordre (il joue juste après lui : les personnages passent d'abord à égalité) ; les autres ont leur propre jet.
+ */
+async function creatureJoin(ctx, actor, row, s, args) {
+  const driver = canDrive(actor, row);
+  const charId = String(args.characterId ?? ''), crId = String(args.creatureId ?? '');
+  const c = creatureCombatant(ctx, actor, { creature: { charId, id: crId }, init: args.init, name: args.name }, driver);
+  if (s.order.some((x) => x.creature && x.creature.charId === charId && x.creature.id === crId)) throw conflict('Cette créature est déjà dans le combat.');
+  if (s.order.length >= MAX) throw bad('Trop de combattants.');
+  const { cr } = creatureOf(ctx, actor.campaignId, c);
+  if (creatureOut(cr)) throw bad('Cette créature est hors de combat (0 PV ou absente).');
+  if (cr.kind === 'steed' && c.init === null) { const rider = s.order.find((x) => x.characterId === charId); if (rider && rider.init != null) c.init = rider.init; }
+  s.order.push(c); sortOrder(s);
+  const t = now();
+  s.log.push({ t, code: 'join', p: { name: c.name, init: c.init }, by: actor.userId });
+  if (s.log.length > 200) s.log = s.log.slice(-200);
+  const r = ctx.db.prepare('UPDATE combats SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), t, row.id, row.version);
+  if (!r.changes) throw conflict('Le combat a changé entre-temps.');
+  publish(ctx, actor.campaignId, row.id, 'updated');
+  return get(ctx, actor, row.id);
 }
 
 /** Réponses aux demandes de jet des zones : Map « demande:personnage » → success (1, 0 ou null). */
