@@ -360,3 +360,130 @@ def t_vues_mj(b):
             api(p, 'DELETE', f"/api/campaigns/{ST['cid']}/layouts/templates/{ST['tpl']}")
         api(p, 'PUT', prefs_url(), saved)
         ctx.close()
+
+
+@test('vues : julien (FR puis EN, PC) — exporter en .json, importer le fichier et un texte collé (erreurs lisibles, module MJ laissé de côté), écrans épinglés (menu ☰, ordre, rail, limite de 8)', real=True)
+def t_vues_import_epingles(b):
+    import os, tempfile
+    ctx, p = open_as(b, 'julien', w=1366, h=900)
+    saved = api(p, 'GET', prefs_url())['body'] or {}
+    tmp = tempfile.mkdtemp(prefix='gdg-vues-')
+    try:
+        api(p, 'PATCH', prefs_url(), {'dashboard': V1, 'welcomed': True, 'navPins': None})
+        dash(p)
+        reload(p, '.view-dashboard')
+        assert order(p) == ['perso', 'des', 'notes', 'quetes'], order(p)
+
+        # exporter la vue « Par défaut » : texte JSON lisible et fichier .json téléchargé
+        p.click('[data-a="dash-edit"]'); settle(p, 400)
+        p.click('.lay-bar [data-a="view-export"]')
+        t = top(p)
+        exported = json.loads(t.locator('textarea.lay-json').input_value())
+        assert exported['kind'] == 'grimoire-view' and [w['type'] for w in exported['widgets']] == ['perso', 'des', 'notes', 'quetes'], exported
+        with p.expect_download() as dl:
+            t.locator('[data-lay-dl]').click()
+        name = dl.value.suggested_filename
+        assert name == 'par-defaut.json', name
+        path = os.path.join(tmp, name)
+        dl.value.save_as(path)
+        p.keyboard.press('Escape'); settle(p, 300)
+
+        # importer le fichier : le nom se remplit depuis le fichier s'il en a un ; ici on le donne
+        p.click('.lay-bar [data-a="view-import"]')
+        t = top(p)
+        t.locator('[data-lay-file]').set_input_files(path); settle(p, 300)
+        assert '"grimoire-view"' in t.locator('textarea.lay-json').input_value()
+        t.locator('input[name="name"]').fill('Copie du fichier')
+        t.locator('[data-ok]').click(); settle(p, 700)
+        assert p.locator(TOP).count() == 0, 'feuille fermée après l’import'
+        assert p.locator('.ptabs [aria-selected="true"]').inner_text().strip() == 'Copie du fichier'
+        assert order(p) == ['perso', 'des', 'notes', 'quetes'], order(p)
+
+        # texte collé : erreurs lisibles, la feuille reste ouverte
+        p.click('.lay-bar [data-a="view-import"]')
+        t = top(p)
+        for bad, msg in (('{pas du json', 'JSON illisible'), ('{"kind":"autre","widgets":[]}', 'pas une vue du Grimoire'),
+                         ('{"kind":"grimoire-view","surface":"ecranMj","widgets":[{"type":"init"}]}', 'autre écran'),
+                         ('{"kind":"grimoire-view","widgets":[{"type":"prep"}]}', 'Aucun module')):
+            t.locator('textarea.lay-json').fill(bad)
+            t.locator('[data-ok]').click(); settle(p, 500)
+            err = t.locator('.form-err').inner_text()
+            assert msg in err, (bad, err)
+            assert p.locator(TOP).count() == 1
+        # une vue avec un module réservé au MJ : importée sans lui, et on le dit
+        t.locator('textarea.lay-json').fill(json.dumps({'kind': 'grimoire-view', 'name': 'Collée', 'layout': 'columns', 'cols': 2,
+                                                         'widgets': [{'type': 'des', 'size': 'l'}, {'type': 'prep'}, {'type': 'notes', 'collapsed': True}]}))
+        t.locator('[data-ok]').click(); settle(p, 700)
+        toasts = ' '.join(p.locator('.toast').all_inner_texts())
+        assert 'Vue « Collée » importée (1 module indisponible ici laissé de côté)' in toasts, toasts
+        assert p.locator('.ptabs [aria-selected="true"]').inner_text().strip() == 'Collée'
+        assert p.locator('#dash-grid.lay-cols.lay-c2').count() == 1
+        assert order(p) == ['des', 'notes'], order(p)
+        no_overflow(p, 'vue importée 1366')
+        p.click('[data-a="dash-edit"]'); settle(p, 400)
+        p.wait_for_timeout(1500)
+        reload(p, '.view-dashboard')
+        a = active_page(p)
+        assert a['names'][1:] == ['Copie du fichier', 'Collée'] and a['active']['name'] == 'Collée', a
+        assert [(w['type'], w.get('collapsed', False)) for w in a['active']['widgets']] == [('des', False), ('notes', True)], a
+        # les trois refus du serveur (400) sont attendus : la console du navigateur les note
+        assert len([e for e in p.errors if 'status of 400' in e]) == 3, p.errors
+        p.errors[:] = [e for e in p.errors if 'status of 400' not in e]
+        clean(p); assert_clean(p, 'vues import')
+
+        # écrans épinglés : menu ☰ → Épingler des écrans
+        p.click('[data-a="menu-open"]')
+        t = top(p)
+        assert t.locator('.nav-pins a').count() == 0
+        t.locator('[data-a="pins-edit"]').click(); settle(p, 400)
+        p.wait_for_selector('dialog.sheet[open].pin-sheet', timeout=5000)
+        boxes = p.locator('dialog.sheet[open].pin-sheet input[data-a="pin-toggle"]')
+        ids = boxes.evaluate_all('(els) => els.map((e) => e.value)')
+        assert len(ids) >= 9, ids
+        assert 'ecran-mj' not in ids and 'preparation' not in ids, 'écrans du MJ absents pour un joueur'
+        first, second = ids[1], ids[2]
+        p.locator(f'dialog.sheet[open].pin-sheet input[value="{first}"]').check(); settle(p, 300)
+        p.locator(f'dialog.sheet[open].pin-sheet input[value="{second}"]').check(); settle(p, 300)
+        assert p.locator('dialog.sheet[open].pin-sheet .pin-list[data-key="pin-order"] li').count() == 2
+        # ordre : le second monte en tête (le focus reste sur le bouton)
+        p.click(f'dialog.sheet[open].pin-sheet [data-a="pin-move"][data-id="{second}"][data-d="-1"]'); settle(p, 400)
+        lis = p.locator('dialog.sheet[open].pin-sheet [data-key="pin-order"] li').evaluate_all('(els) => els.map((e) => e.dataset.key)')
+        assert lis == [f'po-{second}', f'po-{first}'], lis
+        no_overflow(p, 'écrans épinglés 1366')
+        shot(p, 'vues_epingles_1366')
+        p.keyboard.press('Escape'); settle(p, 300)
+        # rail du PC : les deux raccourcis, dans l'ordre ; un clic ouvre l'écran
+        rail = p.locator('.rail-pins .rail-pin').evaluate_all('(els) => els.map((e) => e.dataset.key)')
+        assert rail == [f'rp-{second}', f'rp-{first}'], rail
+        p.click(f'.rail-pins [data-key="rp-{first}"]'); settle(p, 900)
+        assert p.locator(f'.rail-pins [data-key="rp-{first}"].on').count() == 1, p.evaluate('location.hash')
+        p.wait_for_timeout(1300)
+        assert api(p, 'GET', prefs_url())['body']['navPins'] == [second, first]
+        # limite : 8 épinglés, les autres cases grisées et un mot pour le dire
+        p.click('[data-a="menu-open"]')
+        t = top(p)
+        assert t.locator('.nav-pins a').count() == 2
+        t.locator('[data-a="pins-edit"]').click(); settle(p, 400)
+        for v in [x for x in ids if x not in (first, second)][:6]:
+            p.locator(f'dialog.sheet[open].pin-sheet input[value="{v}"]').check(); settle(p, 200)
+        sheet = p.locator('dialog.sheet[open].pin-sheet')
+        assert sheet.locator('[data-key="pin-order"] li').count() == 8
+        assert sheet.locator('input[data-a="pin-toggle"]:not(:checked):not([disabled])').count() == 0, 'plus de case libre au-delà de 8'
+        assert '8 écrans épinglés' in sheet.inner_text()
+        # en anglais (feuille rouverte) : rien de français dans la feuille ni le rail
+        p.keyboard.press('Escape'); settle(p, 300)
+        p.evaluate("window.__GDG.i18n.setLang('en')"); settle(p, 500)
+        p.click('[data-a="menu-open"]')
+        top(p).locator('[data-a="pins-edit"]').click(); settle(p, 400)
+        p.wait_for_selector('dialog.sheet[open].pin-sheet', timeout=5000)
+        assert '8 pinned screens' in p.locator('dialog.sheet[open].pin-sheet').inner_text()
+        assert not french_left(p), french_left(p)
+        p.keyboard.press('Escape'); settle(p, 300)
+        assert p.locator('.rail-pins .rail-pin').count() == 8
+        no_overflow(p, 'rail avec 8 épinglés 1366')
+        assert not french_left(p), french_left(p)
+        p.evaluate("window.__GDG.i18n.setLang('fr')"); settle(p, 300)
+        clean(p); assert_clean(p, 'vues épingles')
+    finally:
+        api(p, 'PUT', prefs_url(), saved)
+        ctx.close()
