@@ -165,6 +165,10 @@ def t_modules(b):
         pn.fill('#mod-v-tithe-en', 'tax')
         pn.click('form[data-form="mod-vocab"] button[type="submit"]')
         pn.wait_for_function("!!document.querySelector('[data-a=\"mod-vocab-reset\"]')", timeout=8000); settle(pn, 300)
+        pn.locator('form[data-form="mod-vocab"]').scroll_into_view_if_needed(); settle(pn, 200)
+        no_overflow(pn, 'vocabulaire 390')
+        no_french(pn, '#ou-s-modules')
+        shot(pn, 'modules_vocabulaire_390_en')
         v = api(pn, 'GET', B)['body']['settings']['vocab']
         assert v == {'fr': {'tithe': 'impôt', 'expeditions': 'Sorties', 'space': 'Royaume'}, 'en': {'tithe': 'tax', 'expeditions': 'Outings'}}, v
         go(pn, f'#/c/{cid}/expeditions')
