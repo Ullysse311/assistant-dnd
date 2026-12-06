@@ -874,7 +874,7 @@ Best practices:
 - **Never publish the application's port** (no `ports:` under `app`): Docker bypasses ufw for published ports.
 - Membership in the `docker` group is equivalent to root access: do not add anyone to it.
 - Protect your private SSH key with a passphrase. If you switch computers, add the new key to `/root/.ssh/authorized_keys` (or to your user's `~/.ssh/authorized_keys`) before removing the old one.
-- Use a long, unique password for your Grimoire administrator account.
+- Use a long, unique password for your Grimoire administrator account, and turn on **two-step verification** (2.7: **Settings → Sign-in security**, authenticator app or passkey). **Settings → Administration → Two-step verification** can require it for administrators and GMs (or `admin.sh 2fa-obligation --admins yes --gms yes`). Passkeys only work when `BASE_URL` is the site's HTTPS address with its domain name (not an IP address): browsers tie them to that name. If you change domains, passkeys created earlier stop working (the authenticator app keeps working). Lost phone and no backup codes left: `admin.sh 2fa-reset USERNAME` (for your own account too).
 - Send invitations privately; an unused invitation expires on its own (14 days by default).
 - When a player leaves or a device is lost: **Settings → Administration → Accounts** (**Sign out everywhere**, **Block**), or on the command line `admin.sh revoke-sessions USERNAME` (signs the account out everywhere, Claude included) or `admin.sh disable USERNAME` (blocks the account). Blocking an account also invalidates the links, invitations and table screens it had created; if the person gives the right password, they are told their account is blocked.
 - An archive downloaded from **Settings → Administration → Backups** holds all the data and the server secret: keep it encrypted. Every backup and every download is written to the administration log.
@@ -937,7 +937,7 @@ sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME          # link to send (
 sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME      # new password typed at the keyboard
 ```
 
-Either way, the account is signed out everywhere (site and Claude).
+Either way, the account is signed out everywhere (site and Claude). Two-step verification stays on: if the person has also lost their phone and backup codes, use **Settings → Administration → Two-step verification → Reset**, or `sudo /opt/grimoire/deploy/admin.sh 2fa-reset USERNAME`.
 
 ### I cannot connect to the server over SSH
 
@@ -1066,6 +1066,8 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Administration log | `sudo /opt/grimoire/deploy/admin.sh audit` |
 | Sign out everywhere (site + Claude) | `sudo /opt/grimoire/deploy/admin.sh revoke-sessions USERNAME` |
 | Block / unblock an account | `sudo /opt/grimoire/deploy/admin.sh disable USERNAME` / `enable USERNAME` |
+| Reset two-step verification | `sudo /opt/grimoire/deploy/admin.sh 2fa-reset USERNAME` |
+| Require two-step verification | `sudo /opt/grimoire/deploy/admin.sh 2fa-obligation --admins yes --gms yes` (no option: current state) |
 | Key statistics | `sudo /opt/grimoire/deploy/admin.sh stats` |
 | Validate the Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
 | Reload Caddy without downtime | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |

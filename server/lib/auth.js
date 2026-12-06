@@ -39,6 +39,9 @@ export function requireUser(ctx) {
     const u = req.user || userFromRequest(ctx, req);
     if (!u) return next(unauthorized());
     req.user = u;
+    // 2.7 (A4) : double authentification obligatoire et pas encore activée → seulement l'activer (services/mfa.js gate)
+    const blocked = ctx.authGate?.(req, u);
+    if (blocked) return next(blocked);
     // dernière activité, au plus une écriture par minute
     const t = now();
     if (!req._seenTouched) { ctx.db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < ?)").run(t, u.id, addSeconds(t, -60)); req._seenTouched = true; }

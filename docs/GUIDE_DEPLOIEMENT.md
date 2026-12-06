@@ -870,7 +870,7 @@ Bonnes pratiques :
 - **Ne publie jamais le port de l'application** (pas de `ports:` sous `app`) : Docker ouvre les ports publiés en contournant ufw.
 - Le groupe `docker` équivaut à root : n'y ajoute personne.
 - Garde ta clé SSH privée protégée par une phrase de passe ; si tu changes d'ordinateur, ajoute la nouvelle clé dans `/root/.ssh/authorized_keys` avant de retirer l'ancienne.
-- Utilise un mot de passe unique et long pour ton compte administrateur du Grimoire.
+- Utilise un mot de passe unique et long pour ton compte administrateur du Grimoire, et active la **double authentification** (2.7 : **Réglages → Connexion et sécurité**, appli d'authentification ou clé d'accès). **Réglages → Administration → Double authentification** peut la rendre obligatoire pour les administrateurs et pour les MJ (ou `admin.sh 2fa-obligation --admins oui --gms oui`). Les clés d'accès ne marchent que si `BASE_URL` est l'adresse HTTPS du site avec son nom de domaine (pas une adresse IP) : les navigateurs les lient à ce nom. Si tu changes de domaine, les clés d'accès déjà créées ne marchent plus (l'appli d'authentification, si). Téléphone perdu et plus de codes de secours : `admin.sh 2fa-reset IDENTIFIANT` (aussi pour ton propre compte).
 - Envoie les invitations en privé ; une invitation non utilisée expire seule (14 jours par défaut).
 - Départ d'un joueur, appareil perdu : **Réglages → Administration → Comptes** (« Déconnecter partout », « Bloquer »), ou en ligne de commande `admin.sh revoke-sessions IDENTIFIANT` (déconnecte partout, Claude compris) ou `admin.sh disable IDENTIFIANT` (bloque le compte). Bloquer un compte invalide aussi les liens, invitations et écrans de table qu'il avait créés ; la personne, si elle donne son bon mot de passe, lit que son compte est bloqué.
 - Une archive téléchargée depuis **Réglages → Administration → Sauvegardes** contient toutes les données et le secret du serveur : garde-la chiffrée. Chaque sauvegarde et chaque téléchargement sont inscrits au journal d'administration.
@@ -933,7 +933,7 @@ sudo /opt/grimoire/deploy/admin.sh reset-link IDENTIFIANT          # lien à env
 sudo /opt/grimoire/deploy/admin.sh reset-password IDENTIFIANT      # nouveau mot de passe saisi au clavier
 ```
 
-Dans les deux cas, le compte est déconnecté de partout (site et Claude).
+Dans les deux cas, le compte est déconnecté de partout (site et Claude). La double authentification reste active : si la personne a aussi perdu son téléphone et ses codes de secours, **Réglages → Administration → Double authentification → Réinitialiser**, ou `sudo /opt/grimoire/deploy/admin.sh 2fa-reset IDENTIFIANT`.
 
 ### Je ne peux plus me connecter au serveur en SSH
 
@@ -1062,6 +1062,8 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Journal d'administration | `sudo /opt/grimoire/deploy/admin.sh audit` |
 | Déconnecter partout (site + Claude) | `sudo /opt/grimoire/deploy/admin.sh revoke-sessions IDENTIFIANT` |
 | Bloquer / débloquer un compte | `sudo /opt/grimoire/deploy/admin.sh disable IDENTIFIANT` / `enable IDENTIFIANT` |
+| Réinitialiser la double authentification | `sudo /opt/grimoire/deploy/admin.sh 2fa-reset IDENTIFIANT` |
+| Double authentification obligatoire | `sudo /opt/grimoire/deploy/admin.sh 2fa-obligation --admins oui --gms oui` (sans option : l'état actuel) |
 | Chiffres clés | `sudo /opt/grimoire/deploy/admin.sh stats` |
 | Vérifier le Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
 | Recharger Caddy sans coupure | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |

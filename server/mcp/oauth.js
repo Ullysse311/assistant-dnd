@@ -7,6 +7,7 @@ import { loginLimit as sharedLoginLimit, loginContext, rememberDevice } from '..
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { userFromRequest, createSession, setSessionCookie, destroySession, clearSessionCookie, publicUser, COOKIE } from '../lib/auth.js';
 import { checkLogin } from '../services/users.js';
+import { startStep, completeStep, mustEnroll, relyingParty } from '../services/mfa.js';
 import { record as recordError } from '../services/errorlog.js';
 import { listCampaigns } from '../services/campaigns.js';
 import { parseJson } from '../db/index.js';
@@ -162,6 +163,9 @@ export function bearerAuth(ctx) {
       res.set('WWW-Authenticate', `Bearer ${meta}, error="invalid_token", error_description="The access token is invalid, expired or revoked"`);
       return res.status(401).json({ error: 'invalid_token', error_description: 'The access token is invalid, expired or revoked' });
     }
+    // 2.7 (A4) : compte tenu d'activer la double authentification (réglage de l'administrateur) et qui ne l'a pas encore
+    // fait : le connecteur attend, comme l'appli (jeton gardé : il resservira une fois la double authentification active)
+    if (mfaMissing(ctx, user)) return res.status(403).json({ error: 'mfa_required', error_description: 'Two-step verification is required for this account: turn it on in the Grimoire (Settings, Sign-in security), then try again.' });
     // dernière utilisation : au plus une écriture par minute
     ctx.db.prepare('UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ? AND (last_used_at IS NULL OR last_used_at < ?)').run(t, row.token_hash, addSeconds(t, -60));
     req.mcpUser = publicUser(user);
@@ -238,6 +242,13 @@ function redirectInfo(uri) {
   return { host: u.host, loopback: !!loopback(uri) };
 }
 const authorizeUrl = (p) => `/authorize?${new URLSearchParams(Object.entries(p).filter(([, v]) => v != null && v !== '')).toString()}`;
+/**
+ * 2.7 (A4) : connexion par clé d'accès dans l'appli (la page /authorize n'a pas de script), qui revient ensuite à
+ * /authorize avec les mêmes paramètres (views/login.js) ; null si le serveur n'offre pas les clés d'accès.
+ */
+const passkeyHref = (ctx, p) => (relyingParty(ctx) ? `/#/login?authorize=${encodeURIComponent(authorizeUrl(p).slice('/authorize?'.length))}` : null);
+/** Compte tenu d'activer la double authentification et qui ne l'a pas encore fait : pas d'accès pour Claude. */
+const mfaMissing = (ctx, user) => mustEnroll(ctx, user);
 
 // ---------------------------------------------------------------- authentification du client au point /token et /revoke
 
@@ -368,14 +379,15 @@ export function mountOAuth(app, ctx) {
     if (v.redirectError) return res.redirect(302, authResponse(ctx, v.redirectUri, { ...v.redirectError, state: rp.p.state }));
     const nonce = ensureNonce(ctx, req, res);
     const common = { lang, params: rp.p, client: v.client, redirect: redirectInfo(v.redirectUri) };
-    if (!user) return res.type('html').send(pages.loginPage({ ...common, csrf: signCsrf(ctx, 'login', nonce, '', rp.p) }));
+    if (!user) return res.type('html').send(pages.loginPage({ ...common, csrf: signCsrf(ctx, 'login', nonce, '', rp.p), passkeyHref: passkeyHref(ctx, rp.p) }));
+    if (mfaMissing(ctx, user)) return res.status(403).type('html').send(pages.errorPage({ lang, kind: 'mfa_required', params: rp.p, href: '/#/double-auth' }));
     res.type('html').send(pages.consentPage({ ...common, csrf: signCsrf(ctx, 'consent', nonce, user.id, rp.p), user, campaigns: listCampaigns(ctx, user) }));
   });
 
   // même compteur que la connexion à l'appli (server/lib/login-limit.js) : LOGIN_RATE_LIMIT essais par minute et par IP au total
   const loginLimit = sharedLoginLimit(ctx,
     (req, res) => { const rp = readParams(req.body); res.status(429).type('html').send(pages.errorPage({ lang: pageLang(req, rp.p, null), kind: 'rate', params: rp.p })); },
-    (req) => req.body?.action !== 'login');
+    (req) => req.body?.action !== 'login' && req.body?.action !== 'mfa'); // 2.7 (A4) : les codes faux comptent aussi
 
   app.post('/authorize', urlencoded, (err, req, res, next) => {
     if (!err) return next();
@@ -394,7 +406,12 @@ export function mountOAuth(app, ctx) {
     const nonce = req.cookies?.[NONCE_COOKIE];
     const forbidden = () => res.status(403).type('html').send(pages.errorPage({ lang, kind: 'csrf', params: p }));
     // la page de connexion suit la bascule ou le navigateur (pas de compte connecté à ce stade)
-    const loginCommon = { lang: pageLang(req, p, null), params: p, client: v.client, redirect: redirectInfo(v.redirectUri) };
+    const loginCommon = { lang: pageLang(req, p, null), params: p, client: v.client, redirect: redirectInfo(v.redirectUri), passkeyHref: passkeyHref(ctx, p) };
+    const signedIn = (u) => {
+      setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
+      rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (audit 2.0, M-1)
+      return res.redirect(303, authorizeUrl(p));
+    };
 
     if (b.action === 'login') {
       if (!verifyCsrf(ctx, 'login', nonce, '', p, b.csrf)) return forbidden();
@@ -406,9 +423,23 @@ export function mountOAuth(app, ctx) {
         const error = e?.code === 'account_disabled' ? 'account_disabled' : 'bad_login';
         return res.status(error === 'account_disabled' ? 403 : 401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error, username: typeof b.username === 'string' ? b.username.slice(0, 64) : '' }));
       }
-      setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
-      rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (audit 2.0, M-1)
-      return res.redirect(303, authorizeUrl(p));
+      // 2.7 (A4) : double authentification active → page du code (aucune session avant le 2e temps)
+      const step = startStep(ctx, u, { via: 'authorize' });
+      if (step) return res.type('html').send(pages.codePage({ ...loginCommon, csrf: signCsrf(ctx, 'mfa', nonce, '', p), token: step.token, passkeyHref: step.methods.includes('passkey') ? loginCommon.passkeyHref : null }));
+      return signedIn(u);
+    }
+
+    // 2.7 (A4) : 2e temps (code de l'appli ou code de secours) ; 5 essais par étape, puis retour au mot de passe
+    if (b.action === 'mfa') {
+      if (!verifyCsrf(ctx, 'mfa', nonce, '', p, b.csrf)) return forbidden();
+      let u;
+      try { u = completeStep(ctx, typeof b.mfa_token === 'string' ? b.mfa_token : '', { code: typeof b.code === 'string' ? b.code : '' }, loginContext(ctx, req)); } catch (e) {
+        if (e?.status === 429) return res.status(429).type('html').send(pages.errorPage({ lang: loginCommon.lang, kind: 'rate', params: p }));
+        if (e?.code === 'bad_code' && e.extra?.triesLeft > 0) return res.status(401).type('html').send(pages.codePage({ ...loginCommon, csrf: signCsrf(ctx, 'mfa', nonce, '', p), token: b.mfa_token, error: 'bad_code' }));
+        const error = e?.code === 'account_disabled' ? 'account_disabled' : 'mfa_expired';
+        return res.status(error === 'account_disabled' ? 403 : 401).type('html').send(pages.loginPage({ ...loginCommon, csrf: signCsrf(ctx, 'login', nonce, '', p), error }));
+      }
+      return signedIn(u);
     }
 
     const user = sessionUser;
@@ -424,6 +455,7 @@ export function mountOAuth(app, ctx) {
     }
     if (b.action === 'deny') return res.redirect(302, authResponse(ctx, v.redirectUri, { error: 'access_denied', error_description: 'The user denied the request', state: p.state }));
     if (b.action !== 'allow') return res.status(400).type('html').send(pages.errorPage({ lang, kind: 'unknown_action', params: p }));
+    if (mfaMissing(ctx, user)) return res.status(403).type('html').send(pages.errorPage({ lang, kind: 'mfa_required', params: p, href: '/#/double-auth' }));
     const code = newToken(32);
     const t = now();
     ctx.db.prepare('INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, scope, resource, expires_at, family, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')

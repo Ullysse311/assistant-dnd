@@ -40,7 +40,7 @@ Les libellés ci-dessous sont ceux de l'interface anglaise de Claude ; ils peuve
 7. **OAuth client** : Claude propose d'abord **Use Claude's published identity (Recommended)**. Tu peux la laisser ou choisir **Register automatically** (enregistrement automatique) : le Grimoire ne prend pas en charge cette « identité publiée » (Client ID Metadata Document, CIMD), Claude se rabat alors tout seul sur l'enregistrement automatique (DCR), que le Grimoire accepte. Le résultat est le même. **Ne choisis pas** « Use your own OAuth client » et ne remplis ni Client ID ni Client Secret. Si ta boîte de dialogue n'a qu'un écran avec des **Advanced settings**, laisse ces champs vides.
 8. Pas d'en-tête (**Request headers**) à ajouter ; cette section est en bêta et peut ne pas apparaître. Clique sur **Add**.
 9. Une page du Grimoire s'ouvre, dans la langue de ton compte (avant connexion : celle de ton navigateur) ; le petit lien **English** / **Français** en haut à droite change de langue :
-   - connecte-toi avec ton **identifiant et ton mot de passe du Grimoire** (si tu es déjà connecté dans ce navigateur, cette étape est sautée) ;
+   - connecte-toi avec ton **identifiant et ton mot de passe du Grimoire** (si tu es déjà connecté dans ce navigateur, cette étape est sautée) ; avec la double authentification (2.7), la page demande ensuite ton **code de connexion** (appli d'authentification ou code de secours), ou propose **Se connecter avec une clé d'accès**, qui passe par le Grimoire puis revient ici ;
    - vérifie l'écran d'autorisation : nom de l'application, **adresse de retour `claude.ai`**, ce que Claude pourra faire, tes campagnes ;
    - clique sur **Autoriser**. Tu reviens dans Claude, le connecteur est prêt.
 
@@ -226,6 +226,8 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | Page « Session de connexion expirée » | Le formulaire a plus d'une heure, ou ton navigateur bloque les cookies du Grimoire : relance la connexion depuis Claude. |
 | « Identifiant ou mot de passe incorrect » / « Trop de tentatives » | Vérifie tes identifiants du Grimoire ; après trop d'essais, patiente une minute. |
 | « Ce compte est bloqué : contacte l'administrateur du Grimoire. » | L'administrateur a bloqué ton compte (ce message ne s'affiche qu'avec le bon mot de passe) : demande-lui de le débloquer. |
+| « Code incorrect » / « Étape de connexion expirée ou trop d'essais » | Vérifie l'heure de ton téléphone et saisis le code affiché à l'instant (ou un code de secours) ; après 5 essais ou 5 minutes, redonne ton mot de passe. |
+| Page « Double authentification à activer » | L'administrateur l'a rendue obligatoire pour ton compte : active-la dans le Grimoire (**Réglages → Connexion et sécurité**), puis relance la connexion depuis Claude. Un connecteur déjà connecté reprend tout seul une fois que c'est fait. |
 | Claude dit que tu n'es membre d'aucune campagne | Demande une invitation au MJ, puis réessaie (pas besoin de reconnecter). |
 | Claude demande de se reconnecter | Jeton de renouvellement expiré (60 jours sans usage), révoqué, ou réutilisé plus de 60 secondes après son remplacement : reconnecte le connecteur. |
 | Pages ou réponses dans la mauvaise langue | Les pages suivent la langue de ton compte une fois connecté (avant : celle du navigateur) ; utilise le lien **English** / **Français**. Les réponses des outils suivent **Réglages → Langue** dans le Grimoire. |

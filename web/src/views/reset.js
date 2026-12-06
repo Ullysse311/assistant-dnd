@@ -1,9 +1,21 @@
 /* Lien de réinitialisation du mot de passe créé par un administrateur : #/reset/<jeton>.
    Un champ « nouveau mot de passe » (et sa confirmation) ; à l'envoi, toutes les connexions du compte sont coupées
-   (site et connecteur Claude) et cet appareil est connecté. Lien à usage unique. */
+   (site et connecteur Claude) et cet appareil est connecté. Lien à usage unique. 2.7 (A4) : un compte protégé par la
+   double authentification la garde ; après le nouveau mot de passe, le code (ou la clé d'accès) est demandé. */
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
 import { langSeg, authHead } from './_shared.js';
+import { stepHtml, stepHandlers, METHODS } from './_double-auth.js';
+
+/** Session ouverte (directement, ou après le code de la double authentification). */
+async function done(ctx, res) {
+  ctx.ui.step = null; ctx.ui.busy = false; ctx.ui.error = '';
+  try { acceptMe(await ctx.api.get('/api/me', { noAuthRedirect: true })); } catch (e) { /* plus tard */ }
+  await signedIn(res.user);
+  ctx.toast(ctx.t('adm.reset.done'), { type: 'ok' });
+}
+// « Recommencer » : le lien a déjà servi (mot de passe changé) ; la connexion normale prend le relais
+const step = stepHandlers({ done, restart: (ctx) => { ctx.ui.step = null; ctx.ui.error = ''; ctx.go('#/login', { replace: true }); } });
 
 export default {
   id: 'reset', scope: 'global', auth: false, layout: 'bare', title: 'adm.reset.title',
@@ -12,6 +24,11 @@ export default {
     const token = ctx.route.id || '';
     const q = ctx.use(`/api/reset/${encodeURIComponent(token)}`, { ttl: 60000 });
     const ui = ctx.ui;
+    // 2.7 (A4) : mot de passe changé, code de la double authentification demandé (le lien n'est plus valable)
+    if (ui.step) {
+      const m = ctx.api.mock.enabled ? {} : ctx.use(METHODS, { ttl: 600000 }).data || {};
+      return `<div class="auth">${authHead(ctx.theme, t('adm.reset.title'), t('mfa.resetStep'))}${stepHtml(ctx, ui.step, { rpId: m.rpId, busy: ui.busy, error: ui.error })}<div class="auth-f">${langSeg()}</div></div>`;
+    }
     if (q.loading) return `<div class="auth">${authHead(ctx.theme, t('adm.reset.title'), '')}<div class="card"><span class="skel"></span><span class="skel" style="width:60%"></span></div></div>`;
     if (q.error) {
       return `<div class="auth">${authHead(ctx.theme, t('adm.reset.title'), '')}<div class="card empty" data-key="reset-bad"><p>${th('adm.reset.invalid')}</p><a class="btn primary" href="#/login">${th('auth.signIn')}</a></div></div>`;
@@ -29,7 +46,9 @@ export default {
       </form>
       <div class="auth-f">${langSeg()}</div></div>`;
   },
+  actions: { ...step.actions },
   forms: {
+    ...step.forms,
     async 'reset-pw'(form, ctx, v) {
       const err = (msg, field) => { ctx.set({ error: msg }); if (field) document.getElementById('f-' + field)?.focus(); };
       const pw = String(v.resetPw || '');
@@ -38,10 +57,9 @@ export default {
       ctx.set({ busy: true, error: '' });
       try {
         const res = await ctx.api.post(`/api/reset/${encodeURIComponent(ctx.route.id || '')}`, { password: pw }, { queue: false, noAuthRedirect: true });
-        try { acceptMe(await ctx.api.get('/api/me', { noAuthRedirect: true })); } catch (e) { /* plus tard */ }
         ctx.ui.busy = false;
-        await signedIn(res.user);
-        ctx.toast(ctx.t('adm.reset.done'), { type: 'ok' });
+        if (res.mfa) { ctx.toast(ctx.t('mfa.resetSaved'), { type: 'ok' }); ctx.set({ step: { ...res.mfa, backup: false }, error: '' }); setTimeout(() => document.getElementById('f-mfaCode')?.focus(), 30); return; }
+        await done(ctx, res);
       } catch (e) {
         err(e.offline ? ctx.t('api.err.offline') : e.message);
         ctx.ui.busy = false; ctx.render();

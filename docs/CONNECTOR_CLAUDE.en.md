@@ -38,7 +38,7 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
 7. **OAuth client**: Claude first offers **Use Claude's published identity (Recommended)**. You can keep it or pick **Register automatically**: the Grimoire does not support this "published identity" (Client ID Metadata Document, CIMD), so Claude falls back on its own to automatic registration (DCR), which the Grimoire accepts. Either way the result is the same. **Do not** choose "Use your own OAuth client", and leave Client ID and Client Secret empty. If your dialog shows a single screen with **Advanced settings**, leave those fields blank.
 8. No **Request headers** are needed; that section is in beta and may not appear. Click **Add**.
 9. A Grimoire page opens, in your account's language (before you sign in: your browser's language); the small **Français** / **English** link in the top right corner switches language:
-   - sign in with your **Grimoire username and password** (if you are already signed in to the Grimoire in this browser, this step is skipped);
+   - sign in with your **Grimoire username and password** (if you are already signed in to the Grimoire in this browser, this step is skipped); with two-step verification (2.7), the page then asks for your **sign-in code** (authenticator app or backup code), or offers **Sign in with a passkey**, which goes through the Grimoire and comes back here;
    - check the authorization screen: the application name, the **return address `claude.ai`**, what Claude will be able to do, and your campaigns;
    - click **Allow**. You are taken back to Claude and the connector is ready.
 
@@ -224,6 +224,8 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | "Sign-in session expired" page | The form is more than an hour old, or your browser blocks the Grimoire's cookies: start the connection again from Claude. |
 | "Wrong username or password" / "Too many attempts" | Check your Grimoire credentials; after too many tries, wait a minute. |
 | "This account is blocked: contact the Grimoire's administrator." | The administrator has blocked your account (this message only shows with the right password): ask them to unblock it. |
+| "Wrong code" / "Sign-in step expired or too many attempts" | Check your phone's clock and enter the code shown right now (or a backup code); after 5 tries or 5 minutes, enter your password again. |
+| "Two-step verification required" page | The administrator made it required for your account: turn it on in the Grimoire (**Settings → Sign-in security**), then start the sign-in again from Claude. A connector that was already connected resumes on its own once it's done. |
 | Claude says you are not a member of any campaign | Ask the GM for an invitation, then try again (no need to reconnect). |
 | Claude asks you to reconnect | The refresh token expired (60 days without use), was revoked, or was reused more than 60 seconds after being replaced: reconnect the connector. |
 | Pages or answers in the wrong language | Pages follow your account language once you are signed in (before that, your browser's); use the **English** / **Français** link. Tool answers follow **Settings → Language** in the Grimoire. |

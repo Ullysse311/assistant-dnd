@@ -25,6 +25,7 @@ if (!Array.isArray(queue)) queue = [];
 let flushing = false;
 let netDown = false;
 let unauthorizedHandler = null;
+let mfaRequiredHandler = null; // 2.7 (A4) : double authentification obligatoire et pas encore activée (403 mfa_required)
 let queueErrorHandler = null;
 /** Propriétaire de la file : chaque saisie hors ligne n'est rejouée que pour la personne qui l'a faite (appareil partagé). */
 let ownerOf = () => null;
@@ -88,6 +89,7 @@ async function request(method, path, body, o = {}) {
   }
   if (netDown) { netDown = false; emitSync(); if (queue.length) flush(); }
   if (res.status === 401 && !o.noAuthRedirect && unauthorizedHandler) unauthorizedHandler();
+  if (res.status === 403 && res.body?.error?.code === 'mfa_required' && mfaRequiredHandler) mfaRequiredHandler();
   if (res.status < 200 || res.status >= 300) throw normalizeError(res.status, res.body);
   return res.body ?? {};
 }
@@ -206,6 +208,7 @@ export const api = {
   },
   sync: { get: syncState, on(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); } },
   onUnauthorized(fn) { unauthorizedHandler = fn; },
+  onMfaRequired(fn) { mfaRequiredHandler = fn; },
   onQueueError(fn) { queueErrorHandler = fn; },
   mock,
 };
