@@ -2,6 +2,26 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.4.0 (6 December 2026) — the expedition loop: giving, clocks, downtime, preparations, living region map
+
+**Migration 012, automatic and additive**: one new table for gifts between characters (`gifts`), created at startup. Nothing is changed or deleted. Nothing to do for the administrator but deploy the archive.
+
+In short:
+
+- **Give to…**: an item from your bag or some money goes to another player's character, who accepts or declines; a sum can repay a debt.
+- **Clocks and scheduled events**: 4, 6 or 8-segment clocks, private or shown to the table, and events dated in game time that alert the GM when time reaches them.
+- **Downtime between outings**: craft, learn a tool or a language, work, gather rumours, go shopping; the GM approves (adjusting as needed) and everything lands on the sheet.
+- **Prepare the expedition**: on a confirmed expedition, the party's shared list (what the group needs, who brings what, what is missing, and what the party lacks according to the sheets); the day-before reminder says what is still missing.
+- **Living region map**: each expedition traces its route cell by cell, discovered cells clear for everyone, a step computes travel time, makes game time pass and offers an encounter roll based on the terrain; each cell keeps its danger, its events, its markers and the expeditions that passed by.
+
+In detail:
+
+- **Give to…** (J4): "Give to…" on an item in the bag or its sheet, "Give money" in the purse, "Repay" on a debt. The item or sum leaves the giver's sheet at once; the other player gets a banner and a notification, accepts (the item arrives in their bag with its declared effects) or declines (it comes back). "Give back" undoes an accepted gift. Only the two players involved see the gift.
+- **Clocks and events** (M7): **Clocks** tab in the GM tools; a shown clock appears on everyone's home screen and in Game night mode. A scheduled event is a reminder in game time (day and hour): when the GM makes time pass up to it, they get a notification; moving time back puts it on hold again.
+- **Downtime** (J1): **Marches → Downtime**; days, raw materials and tools follow the campaign's rules version (2024 rules: crafting, potion of healing, spell scrolls; 2014 rules: downtime activities), with values the GM can adjust (**Downtime rules**). Crafting and training projects advance in steps. On approval: money, item, proficiency, purchases from a merchant, rumours written by the GM, and a "Downtime" line in the sheet's history.
+- **Prepare the expedition** (J2): **Preparations** on a confirmed expedition's card, with the number of things missing; **I'm bringing…** is prefilled from your bag (a promise, nothing leaves the sheet); the organiser and the GM set the planned length and the needs (**Edit the list**). The day-before reminder (push and bell) adds "Still missing: …".
+- **Living region map** (M5): on an outdoor map, **Region** panel in **View** mode: **Start here** linked to an expedition, **Move towards** the neighbouring cells (direction, terrain, travel time, danger), pace, undo, end of route, past routes. A cell's time: cell size ÷ the pace's speed (SRD travel rules), × 2 in forest, hills, swamp or water, × 3 in mountains, × 1 on a road. Encounter roll made by the server (d20, threshold by danger), which opens the random draw set to the terrain. Danger set by the GM or by distance from the starting point; events noted on cells (secret if needed). Players see the route, the party, dangers and events on revealed cells, never the GM's rolls; the expedition's card shows its journey.
+
 ## 2.3.0 (6 December 2026) — game night: roll requests, full monster combat, area damage, table safety
 
 **Migrations 010 and 011, automatic and additive**: four new tables for roll requests (`roll_requests`, `roll_answers`) and safety tools (`safety_limits`, `safety_voters`, `safety_feedback`), created at startup. Nothing is changed or deleted. Nothing to do for the administrator but deploy the archive.

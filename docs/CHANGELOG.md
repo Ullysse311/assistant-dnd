@@ -1,5 +1,26 @@
 # Journal des versions
 
+## 2.4.0 (6 décembre 2026) — la boucle des expéditions : donner, horloges, intermèdes, préparatifs, carte de région vivante
+
+**Migration 012, automatique et additive** : une table neuve pour les dons entre personnages (`gifts`), créée au démarrage. Rien n'est modifié ni supprimé. Rien à faire pour l'administrateur, sinon déployer l'archive.
+
+En bref :
+
+- **Donner à…** : un objet du sac ou de l'argent passe au personnage d'un autre joueur, qui accepte ou refuse ; une somme peut rembourser une dette.
+- **Horloges et événements programmés** : des horloges de 4, 6 ou 8 segments, privées ou montrées à la table, et des événements datés au temps de jeu qui préviennent le MJ quand le temps les atteint.
+- **Intermèdes entre les sorties** : fabriquer, apprendre un outil ou une langue, travailler, chercher des rumeurs, faire des achats ; le MJ valide en ajustant, et tout arrive sur la fiche.
+- **Préparer l'expédition** : sur une expédition validée, la liste commune des inscrits (ce dont le groupe a besoin, qui apporte quoi, ce qui manque, ce qui manque au groupe d'après les fiches) ; le rappel de la veille dit ce qui reste à apporter.
+- **Carte de région vivante** : chaque expédition trace sa route case par case, les cases découvertes se dégagent pour tout le monde, un pas calcule le temps de marche, fait passer le temps de jeu et propose un jet de rencontre selon le terrain ; chaque case garde son danger, ses événements, ses repères et les expéditions passées par là.
+
+En détail :
+
+- **Donner à…** (J4) : « Donner à… » sur un objet du sac ou sa fiche, « Donner de l'argent » dans la bourse, « Rembourser » sur une dette. L'objet ou la somme quitte aussitôt la fiche du donneur ; l'autre joueur reçoit un bandeau et une notification, accepte (l'objet arrive dans son sac avec ses effets déclarés) ou refuse (il revient). « Rendre » défait un don accepté. Seuls les deux joueurs concernés voient le don.
+- **Horloges et événements** (M7) : onglet **Horloges** des outils du MJ ; une horloge montrée apparaît sur l'accueil et dans le mode Soirée de chacun. Un événement programmé est un rappel au temps de jeu (jour et heure) : quand le MJ fait passer le temps jusque-là, il reçoit une notification ; reculer le temps le remet en attente.
+- **Intermèdes** (J1) : **Marches → Intermèdes** ; jours, matières premières et outils selon la version de règles de la campagne (règles 2024 : fabrication, potion de guérison, parchemins de sort ; règles 2014 : activités d'intermède), valeurs réglables par le MJ (**Règles des intermèdes**). Les projets de fabrication et de formation avancent par étapes. À la validation : argent, objet, maîtrise, achats chez un marchand, rumeurs écrites par le MJ, ligne « Intermède » dans l'historique de la fiche.
+- **Préparer l'expédition** (J2) : **Préparatifs** sur la carte d'une expédition validée, avec le nombre de manques ; **J'apporte…** se préremplit depuis le sac (une promesse, rien ne quitte la fiche) ; l'organisateur et le MJ règlent la durée prévue et les besoins (**Modifier la liste**). Le rappel de la veille (push et cloche) ajoute « Il manque encore : … ».
+- **Carte de région vivante** (M5) : sur une carte d'extérieur, panneau **Région** en mode **Voir** : **Partir d'ici** relié à une expédition, **Avancer vers** les cases voisines (direction, terrain, temps de marche, danger), rythme, retour en arrière, fin de route, routes passées. Temps d'une case : taille de la case ÷ vitesse du rythme (règles de voyage du SRD), × 2 en forêt, collines, marais ou eau, × 3 en montagne, × 1 sur une route. Jet de rencontre tiré par le serveur (d20, seuil selon le danger), qui ouvre le tirage aléatoire réglé sur le terrain. Danger posé par le MJ ou selon la distance au point de départ ; événements notés (secrets possibles). Les joueurs voient la route, le groupe, les dangers et les événements des cases révélées, jamais les jets du MJ ; la carte de l'expédition montre son trajet.
+- **Pour les développeurs** : `shared/downtime.js`, `shared/packing.js`, `shared/region.js`, `shared/clocks.js`, `shared/gametime.js` (logique commune au client et au serveur) ; nouvelles données protégées des écritures ordinaires (`downtime`, `data.packing` et `data.route` des expéditions, `data.region` des cartes, servie à part).
+
 ## 2.3.0 (6 décembre 2026) — soirée de jeu : demandes de jet, combat des monstres complet, dégâts de zone, sécurité de la table
 
 **Migrations 010 et 011, automatiques et additives** : quatre tables neuves pour les demandes de jet (`roll_requests`, `roll_answers`) et les outils de sécurité (`safety_limits`, `safety_voters`, `safety_feedback`), créées au démarrage. Rien n'est modifié ni supprimé. Rien à faire pour l'administrateur, sinon déployer l'archive.
