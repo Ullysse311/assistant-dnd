@@ -218,7 +218,21 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3).
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first).
+- **Sign-in security**: two-step verification and passkeys (below).
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
+
+### Sign-in security: two-step verification and passkeys
+<!-- aide: settings/connexion -->
+
+**Settings → Sign-in security** (2.7) protects your account even if someone knows your password. Every change asks for your password again.
+
+- **Authenticator app**: **Turn on the authenticator app**, then scan the QR code with an app on your phone (Aegis, Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden…). No QR code reader? Type the key shown into the app; on the phone itself, **Open in this phone’s app**. Then type the six-digit code the app shows: you're done.
+- **Backup codes**: ten codes, shown **only once** (**Copy the codes**, **Save (.txt)**). Each one works once, instead of the app code, if your phone is lost, broken or replaced. Keep them somewhere other than your phone. **New backup codes** creates ten more and cancels the old ones; the screen warns you when you are running low.
+- **Passkeys**: **Add a passkey**, give it a name ("Phone", "Office PC"), then your device asks for your fingerprint, face or PIN (a USB security key works too). A passkey signs you in **without a password** (**Sign in with a passkey** on the sign-in page) and counts as two-step verification on its own. You can have several, rename them and remove them. They need the Grimoire opened at its usual HTTPS address; otherwise the screen says so, and the authenticator app works everywhere.
+- **When you sign in**: after your password, the Grimoire asks for the app's **Sign-in code**; **Use a backup code** or **Use my passkey** if you prefer, **Start again** to go back to the password. The same goes for the Claude connector's sign-in page and after a password reset link. Changing your password does not remove two-step verification.
+- **Turn off the app** asks for your password and a code (from the app or a backup code). Without a passkey, your backup codes go with it.
+- **Required**: the administrator can require it for GMs or administrators. You can then switch methods, but not go without. If you don't have it yet, the Grimoire opens the setup screen (your only other option is to sign out), and the Claude connector waits until it's done.
+- **Lost your phone and out of backup codes?** Ask the administrator to reset your two-step verification. You then sign in with your password alone, and the bell tells you: turn it back on right away.
 
 ## 9. Offline and shortcuts
 <!-- aide: raccourcis -->

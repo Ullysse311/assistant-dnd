@@ -218,7 +218,21 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 - **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3).
 - **Notifications** : **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil).
+- **Connexion et sécurité** : double authentification et clés d'accès (ci-dessous).
 - **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
+
+### Connexion et sécurité : double authentification et clés d'accès
+<!-- aide: settings/connexion -->
+
+**Réglages → Connexion et sécurité** (2.7) protège ton compte même si quelqu'un connaît ton mot de passe. Chaque changement redemande ton mot de passe.
+
+- **Appli d'authentification** : **Activer l'appli d'authentification**, puis scanne le QR code avec une appli de ton téléphone (Aegis, Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden…). Sans lecteur de QR code, saisis la clé affichée dans l'appli ; sur le téléphone même, **Ouvrir dans l'appli de ce téléphone**. Saisis ensuite le code à six chiffres que l'appli affiche : c'est activé.
+- **Codes de secours** : dix codes, montrés **une seule fois** (**Copier les codes**, **Enregistrer (.txt)**). Chacun sert une fois, à la place du code de l'appli, si ton téléphone est perdu, en panne ou changé. Range-les ailleurs que sur ton téléphone. **Nouveaux codes de secours** en crée dix autres et annule les anciens ; l'écran te prévient quand il t'en reste peu.
+- **Clés d'accès** : **Ajouter une clé d'accès**, donne-lui un nom (« Téléphone », « PC du bureau »), puis ton appareil te demande ton empreinte, ton visage ou son code (une clé de sécurité USB marche aussi). Une clé d'accès te connecte **sans mot de passe** (**Se connecter avec une clé d'accès** sur la page de connexion) et vaut double authentification à elle seule. Tu peux en avoir plusieurs, les renommer et les retirer. Elles demandent un Grimoire ouvert à son adresse habituelle en HTTPS ; sinon l'écran le dit, et l'appli d'authentification marche partout.
+- **À la connexion** : après ton mot de passe, le Grimoire demande le **Code de connexion** de l'appli ; **Utiliser un code de secours** ou **Utiliser ma clé d'accès** si tu préfères, **Recommencer** pour revenir au mot de passe. Même chose sur la page de connexion du connecteur Claude et après un lien de réinitialisation du mot de passe. Changer ton mot de passe ne retire pas la double authentification.
+- **Désactiver l'appli** demande ton mot de passe et un code (de l'appli ou de secours). Sans clé d'accès, tes codes de secours partent avec elle.
+- **Obligatoire** : l'administrateur peut l'exiger des MJ ou des administrateurs. Tu peux alors changer de moyen, pas t'en passer. Si tu ne l'as pas encore, le Grimoire t'ouvre l'écran d'activation (seule autre possibilité : te déconnecter), et le connecteur Claude attend que ce soit fait.
+- **Téléphone perdu et plus de codes de secours ?** Demande à l'administrateur de réinitialiser ta double authentification. Tu te reconnectes alors avec ton seul mot de passe, et la cloche te prévient : réactive-la tout de suite.
 
 ## 9. Hors ligne et raccourcis
 <!-- aide: raccourcis -->

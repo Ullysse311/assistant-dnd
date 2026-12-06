@@ -285,6 +285,7 @@ With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, 
 - **New campaign**: name, language of shared content, **Campaign GM** (you or another account) and **rules version** (see below).
 - **Campaigns on this server**, **Self-service GMs** and **Import a campaign** (2.6): see "Self-service GMs, quotas and campaigns on this server" below.
 - **Administration log**: every action on accounts, memberships, invitations, campaigns (right to create, quotas, archiving, cloning, handover, export, import) and backups, most recent first ("Julien blocked Rémy", "Rémy created their account with an invitation from Noah (…)"), with **Show more**. It updates live when another administrator acts.
+- **Two-step verification** (2.7): how many accounts are protected and, for each one, its app, passkeys and remaining backup codes (never the codes themselves). **Required for**: **Administrators** (you included) and **GMs** (any account that is GM of at least one campaign), each with **Require** / **Make optional**; it stays optional for players. An account concerned that does not have it yet is taken to set it up at its next action (it can do nothing else except sign out), and its Claude connector waits. **Reset** (lost phone and no backup codes left) removes a member's app, codes and passkeys: they sign in with their password alone, and the bell tells them. First check, through another channel, that the request really comes from them. For your own account: **Settings → Sign-in security**; if you can no longer get in, `admin.sh 2fa-reset` (below). Every action is written to the log. Changing or resetting a password does not remove two-step verification. Passkeys need `BASE_URL` to be the Grimoire's HTTPS address (deployment guide, § 12); the authenticator app works everywhere.
 - **Backups**: see below.
 - **Server health** → **Check**: the same report as `admin.sh doctor`, with what to do for each item.
 - **Automatic alerts**: the report reruns by itself every hour. A problem (missing or late backup, disk nearly full, database or app failing, new errors) reaches you in the bell, and by push if you allowed it (Settings → Notifications → “Server alerts”), with a daily reminder while it lasts, then “Resolved”. **Check now** reruns the report; **Send me a test alert** checks that alerts reach this device.
@@ -369,6 +370,8 @@ The scripts print their messages in French.
 | Password reset link | `sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME` |
 | Administration log | `sudo /opt/grimoire/deploy/admin.sh audit` |
 | Block / unblock | `sudo /opt/grimoire/deploy/admin.sh disable USERNAME` / `enable USERNAME` |
+| Reset two-step verification (lost phone, yours included) | `sudo /opt/grimoire/deploy/admin.sh 2fa-reset USERNAME` |
+| Require two-step verification | `sudo /opt/grimoire/deploy/admin.sh 2fa-obligation --admins yes --gms no` (no option: current state) |
 | Health check | `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` |
 
 Everything else (installation, updates, restore, security) is in the deployment guide (`DEPLOYMENT_GUIDE.en.md`, § 9 and § 10).
