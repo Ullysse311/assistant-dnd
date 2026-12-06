@@ -162,13 +162,22 @@ export function daysPatch(settings, n) {
   return { clock: r.clock, gameDate: r.date, ended: r.ended };
 }
 const withClock = (ctx, f) => { const s = timeState(ctx); return s.clock ? f(s) : null; };
-async function addTracker(ctx, t) {
+/**
+ * Nouveau suivi (torche, sort…) : son identifiant, ou null (pas d'horloge, trop de suivis). Aussi appelé par le plateau
+ * (vision et lumière, lot 4) : une lumière reliée à ce suivi s'éteint quand il se termine.
+ */
+export async function startTracker(ctx, t) {
+  let id = null;
   await withClock(ctx, async (s) => {
     if (s.clock.trackers.length >= MAX_TRACKERS) { ctx.toast(ctx.t('tm.tooMany', { n: MAX_TRACKERS }), { type: 'warn' }); return; }
-    await save(ctx, { clock: { ...s.clock, trackers: [...s.clock.trackers, newTracker({ ...t, now: s.now })] } }, { undo: ctx.t('tm.undoAdd') });
+    const x = newTracker({ ...t, now: s.now });
+    await save(ctx, { clock: { ...s.clock, trackers: [...s.clock.trackers, x] } }, { undo: ctx.t('tm.undoAdd') });
     ctx.play('tap');
+    id = x.id;
   });
+  return id;
 }
+const addTracker = (ctx, t) => startTracker(ctx, t);
 const whoField = (ctx) => ({ id: 'who', label: ctx.t('tm.who'), type: 'text', maxlength: 60, placeholder: ctx.t('tm.whoPh') });
 
 export const tempsActions = {

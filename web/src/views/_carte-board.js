@@ -21,6 +21,7 @@ import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } 
 import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, combatantsInTemplate, BOARD_LIMITS } from '../../../shared/board.js';
 import { creatureName } from '../../../shared/creatures.js'; // 2.4 (J3) : jetons des créatures des personnages
 import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
+import * as VIS from './_carte-vision.js'; // vision et lumière (lot 4, M9)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
@@ -122,13 +123,18 @@ export function exportLayer(ctx, map, m, { full = false } = {}) {
   if (!m || !map || !hasGrid(map.data)) return '';
   const d = ctx.store.get(boardKey(ctx, map.id));
   const b = d?.board;
-  if (!b || (!(b.tokens || []).length && !(b.templates || []).length)) return '';
+  if (!b || (!(b.tokens || []).length && !(b.templates || []).length && !b.vision?.on)) return '';
   const combat = ctx.store.get(combatKey(ctx))?.current || null;
-  return exportBoardSvg(m, b, {
+  const hidden = (combat?.order || []).filter((c) => c.hidden).map((c) => c.id);
+  // vision activée (lot 4) : l'export des joueurs a leur voile et seulement les jetons que voit le groupe
+  const veil = full && d.canEdit ? '' : VIS.exportVeil(ctx, map, m, d, hidden);
+  return veil + exportBoardSvg(m, b, {
     full: full && !!d.canEdit,
     // plateau complet (MJ, auteur) : projeté ici avec la vraie carte ; celui d'un joueur l'a déjà été par le serveur
-    mapData: d.canEdit ? map.data : null,
-    hiddenCombatants: (combat?.order || []).filter((c) => c.hidden).map((c) => c.id),
+    // (avec la vision, sa carte, déjà projetée, sert à relire la vue du groupe : projection à l'identique)
+    mapData: d.canEdit || b.vision?.on ? map.data : null,
+    hiddenCombatants: hidden,
+    sight: VIS.exportSight(ctx, map, b),
     face: (t) => faceOpts(ctx, t, combat),
     label: (tpl) => tplMapLabel(ctx, tpl),
   });
@@ -140,8 +146,10 @@ export function exportLayer(ctx, map, m, { full = false } = {}) {
  */
 export function layerHtml(ctx, map, m, bd) {
   if (!m || !bd?.b) return '';
-  const b = bd.b;
-  const combat = b.tokens.some((t) => t.combatantId) ? useCombat(ctx) : null;
+  const combat = bd.b.tokens.some((t) => t.combatantId) ? useCombat(ctx) : null;
+  // MJ qui « voit comme les joueurs » (vision et lumière, lot 4) : le plateau projeté comme pour le groupe
+  const sb = VIS.previewBoard(ctx, map, bd, (combat?.order || []).filter((c) => c.hidden).map((c) => c.id));
+  const b = sb.b;
   const W = m.width, H = m.height;
   const drag = TD.t === 'tok' && TD.map === map.id ? TD : null;
   const draft = ctx.ui.tplDraft && ctx.ui.tplDraft.map === map.id ? ctx.ui.tplDraft : null;
@@ -153,17 +161,20 @@ export function layerHtml(ctx, map, m, bd) {
     if (drag.cell0 >= 0 && z >= 0 && z !== drag.cell0) rulerPart = rulerSvg(m, drag.cell0, z, rulerText(ctx, m, b, drag.cell0, z));
   }
   const tpls = templatesSvg(m, b.templates, { board: b, label: (tpl) => tplMapLabel(ctx, tpl), draft: draft ? { ...draft, id: 'draft' } : null });
-  const svg = tpls || rulerPart ? `<svg class="ct-board-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${tpls}${rulerPart}</svg>` : '';
+  const veil = VIS.layerVeil(ctx, m, sb, drag ? (t) => (t.id === drag.id ? { x: drag.x, y: drag.y } : t) : null);
+  const svg = veil || tpls || rulerPart ? `<svg class="ct-board-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${veil}${tpls}${rulerPart}</svg>` : '';
+  const unseen = VIS.unseenIds(m, sb);
   const sel = ctx.ui.tok;
   const list = [...b.tokens].sort((x, y) => (LAYER[x.k] ?? 2) - (LAYER[y.k] ?? 2) || (SIZES[y.size] || 1) - (SIZES[x.size] || 1) || (x.id === sel) - (y.id === sel));
   const toks = list.map((t) => {
     const at = drag && drag.id === t.id ? { x: drag.x, y: drag.y } : t;
     const d = tokenDiameter(m, t);
-    const grab = canDrag(ctx, bd, t);
+    const grab = canDrag(ctx, sb, t);
     const o = faceOpts(ctx, t, combat, { sel: t.id === sel });
     o.name = t.id === sel || o.turn;
-    const label = tokenLabel(ctx, t, combat);
-    return `<button type="button" data-key="tk-${esc(t.id)}" class="ct-tok k-${esc(t.k)}${t.id === sel ? ' sel' : ''}${t.hidden ? ' hid' : ''}${o.turn ? ' turn' : ''}${grab ? ' grab' : ''}${drag && drag.id === t.id ? ' dragging' : ''}" data-a="tok-sel" data-tok="${esc(t.id)}"${grab ? ' data-grab="1"' : ''} style="left:${pct(at.x / W)};top:${pct(at.y / H)};width:${pct(d / W)}" aria-label="${esc(label)}" aria-pressed="${t.id === sel}" title="${esc(label)}"><svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true" focusable="false">${tokenFace(t, { ...o, nameSize: 22 })}</svg></button>`;
+    const out = !!unseen?.has(t.id);
+    const label = tokenLabel(ctx, t, combat) + (out ? ` · ${ctx.t('vis.unseen')}` : '');
+    return `<button type="button" data-key="tk-${esc(t.id)}" class="ct-tok k-${esc(t.k)}${t.id === sel ? ' sel' : ''}${t.hidden ? ' hid' : ''}${out ? ' unseen' : ''}${o.turn ? ' turn' : ''}${grab ? ' grab' : ''}${drag && drag.id === t.id ? ' dragging' : ''}" data-a="tok-sel" data-tok="${esc(t.id)}"${grab ? ' data-grab="1"' : ''} style="left:${pct(at.x / W)};top:${pct(at.y / H)};width:${pct(d / W)}" aria-label="${esc(label)}" aria-pressed="${t.id === sel}" title="${esc(label)}"><svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true" focusable="false">${tokenFace(t, { ...o, nameSize: 22 })}</svg></button>`;
   }).join('');
   return `${svg}<div class="ct-toks" data-key="toks">${toks}</div>`;
 }
@@ -219,14 +230,15 @@ function tokenCard(ctx, map, m, bd, t, combat) {
   const mine = t.ctrl && t.ctrl === ctx.me?.id;
   const may = canDrag(ctx, bd, t);
   const hint = may ? th('plateau.card.hintMove') : mine && !bd.b.playersMove ? th('plateau.card.hintAsk') : '';
+  const vb = VIS.tokenBits(ctx, map, m, bd, t); // lumière portée, vision dans le noir (lot 4)
   const gm = bd.canEdit ? `<div class="row ct-selacts">
       <button type="button" class="btn sm" data-a="tok-edit">${icon('edit')}<span>${th('plateau.card.edit')}</span></button>
       <button type="button" class="btn sm${t.hidden ? ' primary' : ''}" data-a="tok-hide" aria-pressed="${!!t.hidden}">${icon(t.hidden ? 'eye' : 'eyeoff')}<span>${th(t.hidden ? 'plateau.card.reveal' : 'plateau.card.hide')}</span></button>
       <button type="button" class="btn sm danger" data-a="tok-del" aria-keyshortcuts="Delete">${icon('trash')}<span>${th('plateau.card.delete')}</span></button></div>` : '';
   return `<div class="card inner ct-selcard ct-tokcard" data-key="tokcard-${esc(t.id)}" role="region" aria-label="${th('plateau.card.title')}" aria-live="polite">
     <div class="ct-selhead"><span><b>${esc(t.name || th('plateau.k.' + t.k))}</b>${i >= 0 ? `<span class="small muted"> · ${th(m.kind === 'hex' ? 'cartes.cell.hex' : 'cartes.cell.sq', { name: cellName(m, i) })}</span>` : ''}</span><button type="button" class="iconbtn sm" data-a="tok-close" aria-label="${th('cartes.sel.close')}" title="${th('cartes.sel.close')} (Esc)">${icon('x')}</button></div>
-    <div class="row ct-tokpills">${pills.join('')}${hp ? `<span class="pill line">${icon('heart')}${hp}</span>` : ''}${conds}</div>
-    ${t.note && bd.canEdit ? `<p class="small">${esc(t.note)}</p>` : ''}${gm}${hint ? `<p class="hint small">${hint}</p>` : ''}</div>`;
+    <div class="row ct-tokpills">${pills.join('')}${hp ? `<span class="pill line">${icon('heart')}${hp}</span>` : ''}${conds}${vb.pills}</div>
+    ${t.note && bd.canEdit ? `<p class="small">${esc(t.note)}</p>` : ''}${gm}${vb.acts}${hint ? `<p class="hint small">${hint}</p>` : ''}</div>`;
 }
 
 /** Bouton « Dégâts de zone » d'un gabarit partagé : le meneur du combat en cours, cibles = combattants dessous. */
@@ -308,6 +320,7 @@ export function panel(ctx, map, m, bd) {
     ${combatBox(ctx, map, bd, combat)}
     ${rulerBox}${tool === 'tpl' ? tplPanel(ctx, map, bd, m) : ''}
     ${list}
+    ${VIS.panelBox(ctx, map, m, bd)}
     ${bd.canEdit ? settingsBox(ctx, map, bd) : b.playersMove && b.tokens.some((t) => t.ctrl === ctx.me?.id) ? `<p class="hint small">${th('plateau.youMove')}</p>` : ''}</section>`;
 }
 
@@ -397,7 +410,10 @@ function liveSend(ctx, map, m, bd) {
   if (!at) return;
   TD.lastCell = c; TD.lastSent = Date.now(); TD.inflight = true;
   const id = TD.id;
-  send(ctx, map, { op: 'move', id, x: at[0], y: at[1] }, { quiet: true }).catch(() => {}).finally(() => { if (TD.id === id) TD.inflight = false; });
+  send(ctx, map, { op: 'move', id, x: at[0], y: at[1] }, { quiet: true })
+    // vision activée (lot 4) : la vue du groupe (et ce qu'elle montre) suit le jeton pendant le glisser
+    .then((res) => { if (TD.t === 'tok' && TD.id === id && res?.board?.vision?.on) ctx.store.patch(boardKey(ctx, map.id), (d) => (d ? { ...d, board: res.board } : d)); })
+    .catch(() => {}).finally(() => { if (TD.id === id) TD.inflight = false; });
 }
 export function end(ctx, map, m, bd) {
   if (TD.t === 'tok') {
@@ -751,8 +767,11 @@ export function boardActions(env) {
       ctx.toast(ctx.t('plateau.set.cleared'), { action: { label: ctx.t('mj.undo'), run: () => send(ctx, c.map, { op: 'add', tokens: before }) } });
     },
     'ct-cell-tok': (el, ctx) => { const c = cur(ctx); if (c?.bd.canEdit) addSheet(ctx, c.map, c.m, c.bd); },
+    ...VIS.visionActions({ cur, send: (ctx, map, body) => send(ctx, map, body) }),
   };
 }
+/** Case choisie (vue Carte) : porte ouverte ou fermée, lumière posée ici (vision et lumière, lot 4). */
+export const cellVision = (ctx, map, m, bd, i) => VIS.cellBits(ctx, map, m, bd, i);
 export const boardBinds = {
   'bt-size': (v, ctx) => {
     const n = Math.max(5, Math.min(BOARD_LIMITS.tplFt, Math.round(Number(v) || 0)));

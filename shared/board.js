@@ -11,10 +11,13 @@
      playersMove  bool : un joueur déplace son propre jeton (ctrl === lui)
      ft        pieds par case (5 par défaut)
      tv, tvAt  carte montrée sur l'écran de table (la plus récente l'emporte)
+     vision    (lot 4, M9) vision et lumière : format et calcul dans shared/vision.js
    Projection (lecteur qui n'est ni l'auteur ni MJ, écran de table) : jetons cachés retirés, jetons liés à un
    combattant caché retirés, jetons qui ne sont pas des personnages de joueurs (ni leurs créatures) posés sur une case sous le brouillard
-   retirés, notes du MJ et monstre du SRD retirés (un jeton « Silhouette » ne trahit pas le vampire). */
+   retirés, notes du MJ et monstre du SRD retirés (un jeton « Silhouette » ne trahit pas le vampire) ; vision activée :
+   jetons (sauf personnages des joueurs et leurs créatures) hors de la vue du groupe retirés aussi. */
 import { cellAt, cellCenter, cellDistance, gridInfo, rleDecode, REV_CODES, LIMITS } from './mapdata.js';
+import { normalizeVision, applyVisionOp, projectVision, sightRle, litRle } from './vision.js';
 
 export const KINDS = ['pc', 'npc', 'monster', 'treasure', 'trap', 'object', 'marker'];
 /** Taille d'une créature (SRD : Tiny … Gargantuan) → cases couvertes de côté (Très petite : un demi-jeton). */
@@ -228,6 +231,8 @@ export function normalizeBoard(b, ext = {}) {
   if (templates.length > BOARD_LIMITS.templates) throw new Error('trop de gabarits');
   const out = { tokens: tokens.map((t) => normalizeToken(t, ext)), templates: templates.map((t) => normalizeTemplate(t, ext)), playersMove: !!src.playersMove, ft: ftOf(src) };
   if (src.tv) { out.tv = true; if (typeof src.tvAt === 'string') out.tvAt = src.tvAt.slice(0, 40); }
+  const vision = normalizeVision(src.vision, ext, out.tokens);
+  if (vision) out.vision = vision;
   const ids = new Set();
   for (const t of out.tokens) { if (ids.has(t.id)) throw new Error('jeton en double'); ids.add(t.id); }
   return out;
@@ -240,24 +245,40 @@ export function normalizeBoard(b, ext = {}) {
  * mapData : data de la carte (pour le brouillard) ; hiddenCombatants : identifiants des combattants cachés du combat en
  * cours. Toute donnée illisible est retirée.
  */
-export function projectBoard(board, { full = false, mapData = null, hiddenCombatants = null } = {}) {
+export function projectBoard(board, { full = false, mapData = null, hiddenCombatants = null, sight = null } = {}) {
   let b;
   try { b = normalizeBoard(board); } catch { b = normalizeBoard(null); }
-  if (full) return b;
+  // vision (lot 4) : sight = vue du groupe calculée avec toute la carte (services/vision.js) ; { level, lit, eyes, ambient, clock }
+  if (full) return b.vision && sight?.level ? { ...b, sight: sightRle(sight.level), lit: litRle(sight.lit), eyes: sight.eyes, amb: sight.ambient } : b;
   let shownAt = () => true;
+  let rev = null;
   if (mapData && mapData.fog && mapData.fog.on) {
     try {
       const g = gridInfo(mapData.grid);
-      const rev = mapData.fog.rev ? rleDecode(mapData.fog.rev, g.n, REV_CODES) : 'h'.repeat(g.n);
-      shownAt = (t) => { const i = cellAt(g, t.x, t.y); return i >= 0 && rev[i] === 'r'; };
+      const r = mapData.fog.rev ? rleDecode(mapData.fog.rev, g.n, REV_CODES) : 'h'.repeat(g.n);
+      rev = r;
+      shownAt = (t) => { const i = cellAt(g, t.x, t.y); return i >= 0 && r[i] === 'r'; };
     } catch { shownAt = () => false; }
+  }
+  // vision activée : un jeton (autre qu'un personnage) n'est envoyé que si une case de son emprise est vue par le
+  // groupe (et révélée) ; sans vue calculable, aucun (on n'envoie jamais plus que ce que voit le groupe)
+  let seen = () => true;
+  let level = null, vg = null;
+  if (b.vision?.on) {
+    try { vg = gridInfo(mapData?.grid); if (sight?.level?.length === vg.n) level = rev ? sight.level.map((x, i) => (rev[i] === 'r' ? x : 0)) : sight.level; } catch { level = null; }
+    seen = level ? (t) => tokenCells(vg, t).some((i) => level[i] > 0) : () => false;
   }
   const hc = hiddenCombatants instanceof Set ? hiddenCombatants : new Set(hiddenCombatants || []);
   const tokens = b.tokens
-    .filter((t) => !t.hidden && !(t.combatantId && hc.has(t.combatantId)) && (t.k === 'pc' || t.cr || shownAt(t)))
+    .filter((t) => !t.hidden && !(t.combatantId && hc.has(t.combatantId)) && (t.k === 'pc' || t.cr || (shownAt(t) && seen(t))))
     .map(({ note: _n, srd: _s, ...t }) => t);
   const out = { tokens, templates: b.templates, playersMove: b.playersMove, ft: b.ft };
   if (b.tv) out.tv = true;
+  if (b.vision?.on) {
+    const shownIds = new Set(tokens.map((t) => t.id));
+    out.vision = projectVision(b.vision, { level, g: vg, shownIds, tokensById: new Map(tokens.map((t) => [t.id, t])), clock: sight?.clock });
+    if (level) out.sight = sightRle(level);
+  }
   return out;
 }
 
@@ -274,7 +295,7 @@ const badInput = (e) => { throw new BoardError('bad_board', e?.message || 'Plate
  * Ops : add { tokens }, move { id, x, y }, update { id, patch }, remove { ids }, settings { playersMove, ft, tv },
  * tplAdd { tpl }, tplRemove { ids }, clear { what: 'tokens'|'templates' }, link { links: [{ id, combatantId }] } (jetons
  * reliés aux combattants d'un combat lancé depuis la carte), reveal { ids } (jetons cachés montrés d'un geste ; sans ids :
- * tous, sauf les pièges).
+ * tous, sauf les pièges) ; vision, light, unlight, door, eye : vision et lumière (shared/vision.js applyVisionOp).
  */
 export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOString()) {
   const b = normalizeBoard(board, ext);
@@ -365,6 +386,11 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         if (!full) deny();
         if (o.what === 'templates') b.templates = []; else b.tokens = [];
         return b;
+      }
+      // vision et lumière (lot 4) : shared/vision.js
+      case 'vision': case 'light': case 'unlight': case 'door': case 'eye': {
+        if (!full) deny();
+        return applyVisionOp(b, o, ext);
       }
       default: throw new Error('opération inconnue');
     }

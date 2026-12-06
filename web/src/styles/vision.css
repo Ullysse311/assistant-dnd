@@ -1,0 +1,31 @@
+/* Plateau : vision et lumière (lot 4, M9). Le voile lui-même est dessiné en SVG (couleurs fixes : la nuit est la même
+   sous tous les thèmes, voir views/_carte-veil.js) ; ici, l'encadré du MJ, les boutons des sources et les jetons hors
+   de vue du groupe (vue du MJ). */
+.ct-tok.unseen > svg { opacity: .62; filter: grayscale(.55) drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }
+.ct-tok.unseen.sel > svg { opacity: .85; }
+
+.ct-vis { display: flex; flex-direction: column; gap: 8px; }
+.ct-vis > summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; }
+.ct-vis > summary .pill { font-weight: 600; }
+.ct-vis > * + * { margin-top: 8px; }
+.ct-vis p { margin: 0; }
+/* lumière ambiante : quatre choix en deux colonnes (la colonne du panneau est étroite, au PC comme au téléphone) */
+.ct-vis .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: var(--radius); width: 100%; }
+.ct-vis .seg label { display: flex; }
+.ct-vis .seg label > span { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; line-height: 1.15; border-radius: calc(var(--radius) - 2px); }
+.ct-vis .btn { min-height: 44px; }
+.ct-vis-lights li { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.ct-vis-lights li.off .grow { opacity: .65; }
+.ct-vis-lights .iconbtn { min-width: 44px; min-height: 44px; flex: none; }
+.ct-vis-pl { margin: 0; display: flex; align-items: center; gap: 6px; }
+.ct-visacts { gap: 6px; }
+.ct-visacts .btn { min-height: 44px; }
+.ct-vis-pill .ic { width: 1em; height: 1em; margin-right: 3px; vertical-align: -2px; }
+
+/* feuille « Lumière » : une source = un bouton (nom, rayons, durée), deux colonnes dès que la place le permet */
+.ct-vis-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 8px; margin-bottom: 12px; }
+.ct-vis-preset { min-height: 52px; justify-content: flex-start; text-align: left; gap: 8px; }
+.ct-vis-preset > span { display: flex; flex-direction: column; min-width: 0; }
+.ct-vis-preset small { font-weight: 400; opacity: .85; overflow-wrap: anywhere; }
+.ct-vis-sheet .field select { max-width: 100%; }
+.ct-vis-custom { margin-bottom: 8px; }

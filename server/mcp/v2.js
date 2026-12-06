@@ -15,7 +15,6 @@ import { projectMapData, decodeMap, cellName, isFogged, hasGrid, SQ, HEX } from 
 import { ABILITIES, ITEM_CATEGORIES } from '../../shared/i18n-terms.js';
 import { DESC_V2 } from './v2-text.js';
 import * as boardSvc from '../services/board.js';
-import { projectBoard } from '../../shared/board.js';
 import { gridInfo } from '../../shared/mapdata.js';
 import { piecesLines } from './board-text.js';
 
@@ -868,8 +867,8 @@ export function registerV2(K) {
     let pieces = [];
     if (hasGrid(e.data)) {
       try {
-        let b = boardSvc.get(ctx, actor, map_id).board;
-        if (as_players) b = projectBoard(b, { full: false, mapData: e.data, hiddenCombatants: boardSvc.hiddenCombatants(ctx, actor.campaignId) });
+        // vue des joueurs : la projection du serveur, vue du groupe comprise (vision et lumière, lot 4)
+        const b = as_players ? boardSvc.forPlayers(ctx, actor, map_id) : boardSvc.get(ctx, actor, map_id).board;
         pieces = (b.tokens || []).map((x) => ({ id: x.id, name: x.name, kind: x.k, size: x.size, hidden: !!x.hidden }));
         if (pieces.length) {
           const names = new Map(campaigns.listMembers(ctx, actor.campaignId).map((m) => [m.id, m.displayName]));

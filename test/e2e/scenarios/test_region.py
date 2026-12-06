@@ -37,6 +37,8 @@ def tap_cell(p, i, w, h):
     for _ in range(4):
         if p.locator(sel).count():
             return
+        # la scène d'abord à l'écran (après un pas, la page a pu défiler jusqu'aux boutons du panneau)
+        p.locator('.ct-pz').scroll_into_view_if_needed(); settle(p, 120)
         box = p.locator('.mj-pz-layer').bounding_box()
         x, y = center(i)
         p.mouse.click(box['x'] + x / w * box['width'], box['y'] + y / h * box['height'])

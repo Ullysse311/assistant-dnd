@@ -4,6 +4,8 @@
 // « move » : un joueur déplace le jeton qu'il contrôle si le MJ l'a permis. Le plateau vit dans map.data.board mais
 // n'est jamais écrit par PATCH de l'entrée (services/cartes.js guardMapWrite le garde) ni servi avec elle
 // (projectEntryData le retire) : une écriture ici ne change pas la version de la carte (l'éditeur n'est pas dérangé).
+// Lot 4 (M9) : vision et lumière (services/vision.js) — vue du groupe calculée ici, projection des jetons selon elle,
+// brouillard levé au passage (seule écriture du plateau qui change la version de la carte, quand une case s'ouvre).
 import { notFound, forbidden, bad } from '../lib/errors.js';
 import { assertReadEntry, canReadEntry } from '../lib/perms.js';
 import { parseJson, toJson } from '../db/index.js';
@@ -11,6 +13,8 @@ import { now } from '../lib/ids.js';
 import { projectBoard, applyBoardOp, BoardError } from '../../shared/board.js';
 import { gridInfo, gridExtent } from '../../shared/mapdata.js';
 import { fullMapView } from './cartes.js';
+import { sightOf, revealAfter, gridOf } from './vision.js';
+import * as entries from './entries.js';
 
 function mapRow(ctx, actor, id) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL').get(String(id || ''));
@@ -33,7 +37,7 @@ function extentOf(d) {
 /** Plateau vu par un acteur (écran de table compris : jamais plus que ce que voit le groupe). */
 export function boardFor(ctx, actor, row, data = parseJson(row.data)) {
   const full = fullMapView(actor, row);
-  return projectBoard(data.board, { full, mapData: data, hiddenCombatants: full ? null : hiddenCombatants(ctx, row.campaign_id) });
+  return projectBoard(data.board, { full, mapData: data, hiddenCombatants: full ? null : hiddenCombatants(ctx, row.campaign_id), sight: sightOf(ctx, row, data) });
 }
 /**
  * Cartes dont le plateau est relié au combat `order` (jetons liés à ses combattants) et que l'acteur peut lire :
@@ -55,13 +59,19 @@ export function mapsOfCombat(ctx, actor, order = []) {
   }
   return out;
 }
-function present(ctx, actor, row) {
+function present(ctx, actor, row, extra = {}) {
   const full = fullMapView(actor, row);
   const board = boardFor(ctx, actor, row);
-  return { id: row.id, board, canEdit: full && !actor.readOnly, canMove: !actor.readOnly && actor.role !== 'guest' && (full || board.playersMove) };
+  return { id: row.id, board, canEdit: full && !actor.readOnly, canMove: !actor.readOnly && actor.role !== 'guest' && (full || board.playersMove), ...extra };
 }
 
 export function get(ctx, actor, mapId) { return present(ctx, actor, mapRow(ctx, actor, mapId)); }
+/** Plateau tel que le groupe le voit (connecteur Claude, « comme les joueurs ») : projection des joueurs, vision comprise. */
+export function forPlayers(ctx, actor, mapId) {
+  const row = mapRow(ctx, actor, mapId);
+  const data = parseJson(row.data);
+  return projectBoard(data.board, { full: false, mapData: data, hiddenCombatants: hiddenCombatants(ctx, row.campaign_id), sight: sightOf(ctx, row, data) });
+}
 
 /** Une opération sur le plateau (voir applyBoardOp) ; renvoie le plateau vu par l'acteur. */
 export function op(ctx, actor, mapId, body = {}) {
@@ -69,6 +79,7 @@ export function op(ctx, actor, mapId, body = {}) {
   if (actor.readOnly || actor.display || actor.role === 'guest') throw forbidden('Un invité ne touche pas au plateau.');
   if (body?.op === 'settings' && 'tv' in body && !actor.isGm) throw forbidden('Seul le MJ choisit la carte de l’écran de table.');
   const data = parseJson(row.data);
+  if (body?.op === 'vision' && body.on && !gridOf(data)) throw bad('Cette carte n’a pas de grille : dessine-la ou cale une grille sur l’image d’abord.');
   const who = { full: fullMapView(actor, row), userId: actor.userId, canWrite: true };
   let next;
   try { next = applyBoardOp(data.board, body, who, extentOf(data), now()); } catch (e) {
@@ -79,6 +90,8 @@ export function op(ctx, actor, mapId, body = {}) {
     }
     throw e;
   }
+  // brouillard levé au passage (vision) : les cases que voient les jetons concernés se dégagent pour tout le monde
+  const rv = revealAfter(ctx, row, data, next, body);
   const t = now();
   ctx.db.transaction(() => {
     // une seule carte sur l'écran de table : les autres cartes de la campagne la lui cèdent
@@ -90,9 +103,10 @@ export function op(ctx, actor, mapId, body = {}) {
         ctx.db.prepare('UPDATE entries SET data = ? WHERE id = ?').run(toJson(d), o.id);
       }
     }
-    ctx.db.prepare('UPDATE entries SET data = ?, updated_at = ? WHERE id = ?').run(toJson({ ...data, board: next }), t, row.id);
+    ctx.db.prepare('UPDATE entries SET data = ?, updated_at = ?, version = version + ? WHERE id = ?').run(toJson({ ...data, ...(rv ? { fog: rv.fog } : {}), board: next }), t, rv ? 1 : 0, row.id);
   })();
   const after = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(row.id);
+  if (rv) entries.notify(ctx, after, 'updated');
   // temps réel : seuls ceux qui lisent la carte l'apprennent (ils relisent le plateau, projeté pour eux)
   ctx.hub?.publish(row.campaign_id, { kind: 'board', id: row.id, action: 'updated' }, (a) => canReadEntry(ctx, a, after));
   // jetons reliés ou déliés : le retour « carte du combat » de la vue Combat change (relue par chacun, projetée pour lui)
@@ -101,5 +115,5 @@ export function op(ctx, actor, mapId, body = {}) {
     const fight = ctx.db.prepare("SELECT id FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(row.campaign_id);
     if (fight) ctx.hub?.publish(row.campaign_id, { kind: 'combat', id: fight.id, action: 'linked' });
   }
-  return present(ctx, actor, after);
+  return present(ctx, actor, after, rv ? { opened: rv.opened } : {});
 }

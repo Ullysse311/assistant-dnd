@@ -13,6 +13,7 @@ import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
 import { tokensSvg, templatesSvg, tokensBox, hpRing } from './_carte-tokens.js';
+import { veilSvg } from './_carte-veil.js';
 import { cellCorners, UNKNOWN } from '../../../shared/mapdata.js';
 import { conditionIcon, P } from '../core/icons.js';
 import { ambient } from '../core/theme.js';
@@ -157,7 +158,8 @@ function boardHtml(ctx, bv, combat) {
   };
   const order = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
   const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));
-  const layer = `${templatesSvg(m, bv.board?.templates || [], { board: bv.board })}${tokensSvg(m, sorted, face)}`;
+  // vision et lumière (lot 4) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
+  const layer = `${veilSvg(m, bv.board)}${templatesSvg(m, bv.board?.templates || [], { board: bv.board })}${tokensSvg(m, sorted, face)}`;
   svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);
   return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>
     <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}</div></section>`;

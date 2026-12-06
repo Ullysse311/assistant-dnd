@@ -117,7 +117,8 @@ export function onEvent(evt) {
     case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidateBoards(base); break;
     case 'board': invalidate(`${base}/entries/${evt.id}/board`, { exact: true }); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
-    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); break;
+    // réglages : le temps qui passe éteint les torches et change la lumière du dehors (vision du plateau, lot 4)
+    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); break;
     case 'dice': invalidate(`${base}/dice`); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
     case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); break;
