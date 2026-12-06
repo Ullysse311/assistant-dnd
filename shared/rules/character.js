@@ -20,6 +20,7 @@ import {
 } from './classes.js';
 import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
 import { SPELL_ACTIONS } from './spells.js';
+import { TOOLS, toolEntry } from './tools.js';
 import { PROGRESSION_ACTIONS } from './progression.js';
 import { speciesSpells, speciesResistance } from './species.js';
 import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls.js';
@@ -1554,6 +1555,42 @@ H.itemReceive = (s, a, ctx) => {
   const from = str(a.from).slice(0, 80);
   return { q: from ? t(`Reçu de ${from} : ${lab} ×${args.qty}`, `Received from ${from}: ${lab} ×${args.qty}`) : t(`Reçu : ${lab} ×${args.qty}`, `Received: ${lab} ×${args.qty}`), d: a.reason ? str(a.reason).slice(0, 200) : '', msgs: r.msgs, data: r.data };
 };
+// ------------------------------------------------------------ 2.4 (J1) : intermèdes entre les sorties (services/downtime.js)
+/** Apprendre un outil (maîtrise) ou une langue au terme d'une formation. a : { kind: tool|language, id?, name, nameEn?, reason? }. */
+H.learn = (s, a, ctx) => {
+  const { t } = ctx;
+  const kind = a.kind === 'language' || a.kind === 'tool' ? a.kind : fail(t('Apprendre : un outil ou une langue.', 'Learn: a tool or a language.'), 'invalid-value');
+  const reason = str(a.reason).slice(0, 200);
+  if (kind === 'tool') {
+    const known = a.id && Object.prototype.hasOwnProperty.call(TOOLS, a.id) ? toolEntry(a.id) : null;
+    const name = known?.name || str(a.name).slice(0, 80);
+    const en = known?.nameEn || str(a.nameEn).slice(0, 80) || name;
+    if (!name) fail(t('Nom de l’outil manquant.', 'The tool needs a name.'), 'invalid-value');
+    const keys = new Set([known?.id, name, en].filter(Boolean).map(norm));
+    const same = s.tools.find((x) => [x.id, x.name, x.nameEn, x.fr, x.en].some((n) => n && keys.has(norm(n))));
+    if (same && (Number(same.prof) || 0) >= 1) fail(t(`${name} : outil déjà maîtrisé.`, `${en}: already proficient.`), 'already-known');
+    if (same) same.prof = 1;
+    else s.tools.push(known || { name, nameEn: en, ability: ['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(a.ability) ? a.ability : 'int', prof: 1 });
+    return { q: t(`Maîtrise d’outil : ${name}`, `Tool proficiency: ${en}`), d: reason, msgs: [] };
+  }
+  const name = str(a.name).slice(0, 80);
+  const en = str(a.nameEn).slice(0, 80) || name;
+  if (!name) fail(t('Nom de la langue manquant.', 'The language needs a name.'), 'invalid-value');
+  const keys = new Set([name, en].map(norm));
+  if (s.languages.some((x) => keys.has(norm(typeof x === 'object' ? x?.name || x?.en : x)))) fail(t(`${name} : langue déjà connue.`, `${en}: language already known.`), 'already-known');
+  s.languages.push(en); // nom anglais, comme à la création (affiché en français par le glossaire)
+  return { q: t(`Langue apprise : ${name}`, `Language learned: ${en}`), d: reason, msgs: [] };
+};
+/** Ligne d'historique d'un intermède validé (la fiche ne change pas ; les effets passent par leurs propres actions). */
+H.downtime = (s, a, ctx) => {
+  const { t } = ctx;
+  const title = a.title && typeof a.title === 'object' ? a.title : { fr: str(a.title), en: str(a.title) };
+  const fr = str(title.fr || title.en).slice(0, 120), en = str(title.en || title.fr).slice(0, 120);
+  if (!fr) fail(t('Intermède sans titre.', 'The downtime activity needs a title.'), 'invalid-value');
+  const days = Math.max(0, Math.min(999, Math.trunc(Number(a.days)) || 0));
+  const st = a.status === 'progress' ? t(' · en cours', ' · in progress') : '';
+  return { q: t(`Intermède : ${fr} (${days} j)${st}`, `Downtime: ${en} (${days} d)${st}`), d: str(a.note).slice(0, 200), msgs: [] };
+};
 H.attune = (s, a, ctx) => {
   const { t, lang } = ctx;
   const it = findItem(s.inventory, a.id ?? a.query ?? a.name, true, lang);
@@ -1937,6 +1974,9 @@ export const ACTIONS = Object.freeze([
   // 2.4 (J4) : donner un objet à un autre personnage (services/gifts.js)
   ['itemGive', 'Donner un objet (il quitte le sac avec ses effets)', 'Give an item away (it leaves the bag with its effects)', 'id|query, n?, to?, reason?'],
   ['itemReceive', 'Recevoir un objet donné', 'Receive a given item', 'item, bonuses?, qty?, from?, reason?'],
+  // 2.4 (J1) : intermèdes entre les sorties (services/downtime.js)
+  ['learn', 'Apprendre un outil ou une langue (fin de formation)', 'Learn a tool or a language (end of training)', 'kind: tool|language, id?, name, nameEn?, ability?, reason?'],
+  ['downtime', 'Noter un intermède validé dans l’historique', 'Record an approved downtime activity in the history', 'title, days, status?, note?'],
   ['attune', 'Harmonisation', 'Attunement', 'id|query, on?'],
   ['drinkPotion', 'Boire une potion de guérison', 'Drink a Potion of Healing', 'query?, amount?, expr?'],
   ['shoot', 'Tirer des munitions', 'Shoot ammunition', 'n?, ammo?'],

@@ -130,6 +130,10 @@ const SCENARIOS = [
   // 2.4 (J4) : donner un objet à un autre personnage
   ['itemGive', () => after(base(), ['itemAdd', { id: 'gp1', name: 'Grappin', nameEn: 'Grappling Hook', qty: 2, cat: 'gear', weight: 4 }]), { id: 'gp1', n: 1, to: 'Lyra' }],
   ['itemReceive', () => base(), { item: { name: 'Corde', nameEn: 'Rope', qty: 1, cat: 'gear' }, from: 'Tobin' }],
+  // 2.4 (J1) : intermèdes
+  ['learn', () => base(), { kind: 'tool', id: 'smiths-tools', reason: 'Downtime' }],
+  ['learn', () => base(), { kind: 'language', name: 'Elfique', nameEn: 'Elvish' }],
+  ['downtime', () => base(), { title: { fr: 'Fabriquer : Épée longue', en: 'Craft: Longsword' }, days: 3, status: 'progress' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {

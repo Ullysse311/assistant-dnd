@@ -9,7 +9,7 @@ import { notifyUser, notifyMembers } from './notifications.js';
 import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 import { excerptOf } from '../../shared/excerpt.js';
 
-export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock'];
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;
@@ -291,9 +291,11 @@ function guardRegisterParent(ctx, actor, type, parentId) {
 }
 
 /** Création. Visibilité par défaut : privée (ou la préférence de l'utilisateur, passée par l'appelant). */
-export function create(ctx, actor, input) {
+export function create(ctx, actor, input, { trusted = false } = {}) {
   assertCanCreate(actor);
   const v = normalizeInput(ctx, actor, input, { creating: true });
+  // intermède (2.4, J1) : seulement par services/downtime.js (statut, coûts et journal tenus par le serveur)
+  if (v.type === 'downtime' && !trusted) throw forbidden('Un intermède se déclare depuis l’écran Intermèdes.');
   guardCreate(actor, v.type, v.data || {});
   guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
@@ -337,6 +339,8 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
   // boutique du marchand : tenue et modifiée par le MJ seul (prix et stock ; les achats passent par services/shops.js)
   if (!actor.isGm && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
+  // intermède (2.4, J1) : données, nature et visibilité tenues par services/downtime.js ; le texte reste modifiable
+  if ((v.type !== undefined && (v.type === 'downtime') !== (row.type === 'downtime')) || (row.type === 'downtime' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un intermède se modifie depuis l’écran Intermèdes.');
   // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
   // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)
   const type = v.type || row.type;

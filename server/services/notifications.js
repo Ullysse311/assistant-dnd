@@ -51,6 +51,8 @@ const TEXT = {
     // 2.4 (M7) : événement programmé atteint par le temps de jeu (services/gameevents.js)
     game_event: (p) => ({ title: `Événement : ${p.title || ''}`, body: 'Le temps de jeu l’a atteint.' }),
     // 2.4 (J4) : « Donner à… » (services/gifts.js)
+    // 2.4 (J1) : intermèdes entre les sorties (services/downtime.js)
+    downtime: (p) => ({ title: { declared: `Intermède à valider : ${p.by} · ${p.title?.fr || ''}`, resumed: `Intermède à valider : ${p.by} · ${p.title?.fr || ''}`, done: `Intermède validé : ${p.title?.fr || ''}`, progress: `Intermède validé (en cours) : ${p.title?.fr || ''}`, rejected: `Intermède refusé : ${p.title?.fr || ''}` }[p.action] || 'Intermède', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} jour(s) de jeu.` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} te donne : ${p.what?.fr || ''}`, accepted: `${p.by} a accepté : ${p.what?.fr || ''}`, declined: `${p.by} a refusé : ${p.what?.fr || ''}`, returned: `${p.by} t’a rendu : ${p.what?.fr || ''}` }[p.action] || 'Don', body: p.action === 'offered' ? `Pour ${p.name || ''} : accepte ou refuse dans le Grimoire.` : '' }),
     safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La soirée est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
   },
@@ -73,6 +75,7 @@ const TEXT = {
     admin_alert: (p) => ({ title: `${ALERT_TITLE.en[p.action] || 'Alert'}: ${p.label || ''}`, body: p.text || '' }),
     roll_request: (p) => ({ title: 'The GM asks for a roll', body: [p.name, [p.check?.en, p.check?.en && p.dc ? `DC ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(': ') }),
     game_event: (p) => ({ title: `Event: ${p.title || ''}`, body: 'Game time has reached it.' }),
+    downtime: (p) => ({ title: { declared: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, resumed: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, done: `Downtime approved: ${p.title?.en || ''}`, progress: `Downtime approved (in progress): ${p.title?.en || ''}`, rejected: `Downtime declined: ${p.title?.en || ''}` }[p.action] || 'Downtime', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} game day(s).` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} gives you: ${p.what?.en || ''}`, accepted: `${p.by} accepted: ${p.what?.en || ''}`, declined: `${p.by} declined: ${p.what?.en || ''}`, returned: `${p.by} gave back: ${p.what?.en || ''}` }[p.action] || 'Gift', body: p.action === 'offered' ? `For ${p.name || ''}: accept or decline in the Grimoire.` : '' }),
     safety_x: (p) => ({ title: 'X-card at the table', body: p.paused ? 'Someone needs the story to change direction. The session is on a break.' : 'Someone needs the story to change direction, no questions asked.' }),
   },

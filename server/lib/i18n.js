@@ -167,6 +167,15 @@ const EXACT = {
   'Carte X déjà envoyée : le MJ est prévenu.': 'X-card already sent: the GM knows.', 'Seul le MJ peut faire ça.': 'Only the GM can do that.',
   'Séance introuvable ou trop ancienne.': 'Session not found or too old.', 'Tu n’étais pas à cette séance.': 'You weren’t at this session.',
   'Tu as déjà répondu pour cette séance.': 'You’ve already answered for this session.',
+  // 2.4 (J1) : intermèdes entre les sorties
+  'Un intermède se déclare depuis l’écran Intermèdes.': 'Downtime activities are declared from the Downtime screen.', 'Un intermède se modifie depuis l’écran Intermèdes.': 'Downtime activities are changed from the Downtime screen.',
+  'Intermède introuvable.': 'Downtime activity not found.', 'Un invité ne déclare pas d’intermède.': 'Guests cannot declare downtime.', 'Activité inconnue.': 'Unknown activity.',
+  'Objet à fabriquer manquant.': 'The item to craft is missing.', 'Objet à fabriquer trop long.': 'The item to craft is too long.', 'Cette recette n’existe pas dans la version de règles de la campagne.': 'This recipe does not exist in the campaign’s rules version.',
+  'Choisis un outil ou une langue à apprendre.': 'Pick a tool or a language to learn.', 'Choisis au moins un article.': 'Pick at least one item.', 'Décris l’activité.': 'Describe the activity.',
+  'Seul le joueur qui l’a déclaré continue cet intermède.': 'Only the player who declared it can continue this downtime activity.', 'Cet intermède n’est pas en cours.': 'This downtime activity is not in progress.',
+  'Seul le joueur qui l’a déclaré retire cette demande.': 'Only the player who declared it can withdraw this request.', 'Cet intermède a déjà reçu une réponse.': 'This downtime activity has already been answered.',
+  'Seul le MJ valide un intermède.': 'Only the GM can approve downtime.', 'Décision inconnue.': 'Unknown decision.', 'Le personnage de cet intermède n’appartient plus à ce joueur.': 'The character of this downtime activity no longer belongs to that player.',
+  'Réglages des intermèdes invalides.': 'Invalid downtime settings.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
@@ -203,6 +212,10 @@ const PATTERNS = [
   [/^Vues proposées : (\d+) au plus, retire-en une d’abord\.$/, (m) => `Suggested views: at most ${m[1]}; remove one first.`],
   // dons (2.4, J4)
   [/^Déjà (\d+) dons en attente : attends leurs réponses\.$/, (m) => `Already ${m[1]} gifts waiting: wait for their answers.`],
+  [/^Durée invalide : de (\d+) à (\d+) jours\.$/, (m) => `Invalid duration: from ${m[1]} to ${m[2]} days.`],
+  [/^Montant invalide : prix de l’objet\.$/, () => 'Invalid amount: item price.'],
+  [/^Montant invalide : coût\.$/, () => 'Invalid amount: cost.'],
+  [/^Montant invalide : gain\.$/, () => 'Invalid amount: earnings.'],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

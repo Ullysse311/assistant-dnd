@@ -176,13 +176,15 @@ In the **Campaign wiki**, an item page has an **Item details** form (everything 
 - A loot line that was taken shows "Taken by Tobin (3), Mass Baf' (1)" and only offers what is left; your loot editor keeps those takes. The player who has just taken something can **Undo**: the item goes back to the loot.
 
 ## 8. Expeditions, chronicler and fair share
-<!-- aide: expeditions dispos -->
+<!-- aide: expeditions dispos intermedes -->
 
 **Marches → Upcoming expeditions → Expeditions**: players propose and sign up; you confirm a date (reminders the day before and 2 hours before). Slack gestures (**Announce on Slack**) only show when Slack is set up for the campaign, and the announcement always asks for confirmation.
 
 **End the expedition**: link the **Game night** and choose the **Chronicler** (the app suggests the participant who has written the fewest reports; never the GM), then, if you like, "Then award XP to the participants" (or "Then announce a level up to the participants"). The chronicler is notified; **Write the report** opens a draft pre-filled with **what the group can read**: shared log lines, combats (without hidden creatures; "Goblin Warrior (1 of 4)" for a partly defeated group), shared loot, revealed handouts, map squares revealed. The draft stays private until **Share with the group**; the expedition card then offers **Read the report**.
 
 **Fair share of outings**: finished outings per character, the date of the last one, and "priority" for those who have played least (display only).
+
+**Marches → Downtime**: between two expeditions, players declare what their character does (craft, learn a tool or a language, work, look for rumours, go shopping at one of your merchants, other activity) and for how many game days; the bell warns you (with a notification outside game night). Requests land in **To review**, with the character, the days requested and the estimated cost or earnings. **Approve** suggests these values, which you adjust: days approved, total days needed for crafting or training, cost paid, earnings paid, and a note to the player; for rumours, write up to three: they join the player's rumours (seen by that player and the GMs). **Finish now** grants the item or proficiency without waiting for the remaining days. Once approved, everything goes onto the player's sheet: money (if the purse isn't enough, nothing happens), item in the bag, tool or language learned, purchases at the shop's price and within its stock, and a "Downtime" line in the history. **Decline** asks for an optional note. **Downtime rules** (at the bottom) shows the campaign's values and where they come from: 2024 rules (SRD 5.2.1: price ÷ 10 gp per crafting day, one helper, hireling pay), 2014 rules (SRD 5.1: 5 gp of progress per day, training of 250 days at 1 gp, research at 1 gp per day), or taken from the 2014 rules when the 2024 rules set nothing. **Edit** replaces them with your house rules, **Back to the version's rules** restores them.
 
 With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, expeditions, last session, map; scenes, secrets and SRD encounters within the XP budget) and **Expedition report** (a draft from what the table wrote; nothing is shared without your say-so). See the connector guide (Settings → Claude connector → **Read the full guide**).
 

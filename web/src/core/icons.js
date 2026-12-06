@@ -58,6 +58,7 @@ export const P = {
   refresh: 'M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4',
   quest: 'M5 3h10l4 4v14H5zM15 3v4h4M9 12l2 2 4-4',
   hourglass: 'M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9',
+  hammer: 'M10 5l3-3 9 9-3 3zM14.5 9.5L4 20', // 2.4 (J1) : intermèdes
   // 2.0 : les cinq espaces (dessins originaux, trait de 2 px), le menu de l'en-tête et l'ambiance de nuit
   spCandle: 'M12 2.8c1.7 1.9 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.8-2.7 2.5-4.6zM12 10v1.5M9 11.5h6V21H9zM6 21h12',
   spQuill: 'M12 2.8c3.9 0 6.6 4.1 6.6 9.2S15.9 21.2 12 21.2 5.4 17.1 5.4 12 8.1 2.8 12 2.8zM12 7.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM8.4 17.4c.8-1.9 2-2.8 3.6-2.8s2.8.9 3.6 2.8',

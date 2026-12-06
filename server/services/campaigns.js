@@ -12,6 +12,7 @@ import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { HB_KINDS, checkHidden } from './homebrew.js';
 import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
 import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
+import { cleanDtRules } from '../../shared/downtime.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -29,6 +30,11 @@ export function checkSettings(settings, { creating = false } = {}) {
   if (s.hiddenRefs !== undefined) s.hiddenRefs = checkHidden(s.hiddenRefs);
   // dés sur l'écran de table (MJ) : afficher ou non, seulement pendant un combat, durée d'une carte, taille
   if (s.tvDice !== undefined) s.tvDice = checkTvDice(s.tvDice);
+  // intermèdes (2.4, J1) : valeurs du MJ (coûts, durées) ; null revient aux valeurs de la version de règles
+  if (s.downtime !== undefined) {
+    if (s.downtime !== null && (typeof s.downtime !== 'object' || Array.isArray(s.downtime))) throw bad('Réglages des intermèdes invalides.', 'bad_request');
+    s.downtime = s.downtime === null ? null : cleanDtRules(s.downtime);
+  }
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;
   return s;
