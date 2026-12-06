@@ -24,6 +24,7 @@ import { securiteSection } from './_securite.js';
 import { campagneVie, consentBlock, adminCampaignsPanel, adminCreatorsPanel, adminImportPanel } from './_campagnes.js'; // 2.6 (A13 + A8)
 import { viewOn, offViewIds, moduleOn } from '../core/modules.js';
 import { modulesSection, modulesActions, modulesForms } from './_modules.js';
+import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -34,6 +35,7 @@ const MAX_IMPORT = 2 * 1024 * 1024;
 /** Sections, dans l'ordre ; when(ctx) : visible ou non. */
 const SECTIONS = [
   { id: 'profil', icon: 'user' },
+  { id: 'connexion', icon: 'fingerprint' }, // connexion et sécurité : double authentification, clés d'accès (2.7, A4)
   { id: 'apparence', icon: 'brush' },
   { id: 'des', icon: 'dice' },
   { id: 'confidentialite', icon: 'lock' },
@@ -571,6 +573,8 @@ function auditLine(ctx, a) {
     file: a.detail?.name || '?', size: a.detail?.bytes != null ? bytesText(a.detail.bytes, ctx.lang) : '?',
     // campagnes (2.6, A13 + A8) : limite d'un MJ autonome, comptes créés à l'import, modèle d'un clone
     n: a.detail?.maxCampaigns ?? a.detail?.accounts ?? '?', source: a.detail?.sourceName ? (ctx.lang === 'en' ? `“${a.detail.sourceName}”` : `« ${a.detail.sourceName} »`) : '?',
+    // double authentification (2.7, A4) : obligation pour les administrateurs et pour les MJ
+    mfa: a.action === 'mfa_policy' ? t('mfa.adm.logPolicy', { admins: t(a.detail?.admins ? 'mfa.adm.yes' : 'mfa.adm.no'), gms: t(a.detail?.gms ? 'mfa.adm.yes' : 'mfa.adm.no') }) : '',
   };
   if (ctx.lang === 'en') vars.campaign = a.campaignName ? `“${a.campaignName}”` : '?';
   const key = `adm.log.${a.action}`;
@@ -613,6 +617,7 @@ function admin(ctx) {
     ${sub(th('cv.adm.camps.title'), adminCampaignsPanel(ctx), 'ad-camps')}
     ${sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators')}
     ${sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport')}
+    ${sub(th('mfa.adm.title'), adminMfaPanel(ctx), 'ad-mfa')}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
     ${sub(th('sante.title'), health(ctx), 'ad-health')}
@@ -649,7 +654,7 @@ function apropos(ctx) {
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }
 
-const RENDER = { profil, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
+const RENDER = { profil, connexion: mfaSection, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
 
 /** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
 let spying = false;
@@ -1023,6 +1028,7 @@ export default {
   },
   forms: {
     ...modulesForms,
+    ...mfaForms,
     async profile(form, ctx, v) {
       const displayName = String(v.displayName || '').trim();
       if (!displayName) { ctx.toast(ctx.t('ui.required', { label: ctx.t('invite.displayName') }), { type: 'warn' }); return; }

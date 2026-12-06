@@ -462,18 +462,22 @@ export function completeStep(ctx, token, { code, credential } = {}, lc = {}) {
 }
 
 // ------------------------------------------------------------ administration
-/** État de chaque compte (Réglages → Administration) : appli, clés, codes de secours restants, obligation. */
+/**
+ * État de chaque compte (Réglages → Administration) : appli, clés, codes de secours restants, obligation. Aucun secret :
+ * seulement des nombres et des dates, triés par nom affiché.
+ */
 export function adminOverview(ctx) {
   const p = policy(ctx);
   const gms = new Set(ctx.db.prepare("SELECT DISTINCT user_id FROM memberships WHERE role = 'gm'").all().map((r) => r.user_id));
-  const users = {};
-  for (const r of ctx.db.prepare(`SELECT u.id, u.is_admin, (SELECT enabled_at FROM user_totp t WHERE t.user_id = u.id) AS totpAt,
+  const items = ctx.db.prepare(`SELECT u.id, u.username, u.display_name, u.is_admin, u.disabled, (SELECT enabled_at FROM user_totp t WHERE t.user_id = u.id) AS totpAt,
       (SELECT COUNT(*) FROM user_passkeys k WHERE k.user_id = u.id) AS passkeys,
-      (SELECT COUNT(*) FROM user_backup_codes b WHERE b.user_id = u.id AND b.used_at IS NULL) AS backupLeft FROM users u`).all()) {
-    const required = !!((p.admins && r.is_admin) || (p.gms && gms.has(r.id)));
-    users[r.id] = { totp: !!r.totpAt, passkeys: r.passkeys, backupLeft: r.backupLeft, enabled: !!r.totpAt || r.passkeys > 0, required };
-  }
-  return { policy: p, users };
+      (SELECT COUNT(*) FROM user_backup_codes b WHERE b.user_id = u.id AND b.used_at IS NULL) AS backupLeft FROM users u ORDER BY u.display_name COLLATE NOCASE, u.username`).all()
+    .map((r) => ({
+      id: r.id, username: r.username, displayName: r.display_name, isAdmin: !!r.is_admin, isGm: gms.has(r.id), disabled: !!r.disabled,
+      totp: !!r.totpAt, totpSince: r.totpAt || null, passkeys: r.passkeys, backupLeft: r.backupLeft, enabled: !!r.totpAt || r.passkeys > 0,
+      required: !!((p.admins && r.is_admin) || (p.gms && gms.has(r.id))),
+    }));
+  return { policy: p, items };
 }
 /**
  * Réinitialiser la double authentification d'un membre (téléphone perdu, plus de codes de secours) : appli, codes de

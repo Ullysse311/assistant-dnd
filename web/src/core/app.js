@@ -169,6 +169,8 @@ function renderNow(noTransition = false) {
     return;
   }
   const me = getMe();
+  // 2.7 (A4) : l'écran de connexion peut reprendre la main (page d'autorisation du connecteur Claude : retour à /authorize)
+  if (r.name === 'login' && me && views.get('login')?.whenSignedIn?.(r)) return;
   // déjà connecté : l'écran de connexion mène où l'on voulait aller (#/login?next=…)
   if (r.name === 'login' && me) { const next = r.params.get('next'); go(next && next.startsWith('#/') && !next.startsWith('#/login') ? next : '#/', { replace: true }); return; }
   // QA joueur J-18 : l'appli installée s'ouvre sur #/ ; avec une seule campagne (ou la dernière ouverte), on va droit à
@@ -181,6 +183,8 @@ function renderNow(noTransition = false) {
   }
   let view = resolveView(r);
   if (view?.auth !== false && !me) { go(`#/login${r.hash && r.name !== 'home' && r.name !== 'login' ? '?next=' + encodeURIComponent(r.hash) : ''}`, { replace: true }); return; }
+  // 2.7 (A4) : double authentification obligatoire pour ce compte et pas encore activée → seulement l'écran d'activation
+  if (me?.mfa?.mustEnroll && view?.auth !== false && view?.id !== 'double-auth' && views.has('double-auth')) { go('#/double-auth', { replace: true }); return; }
   if (view?.scope === 'campaign' && r.name !== 'campaign') view = views.get('notfound');
   // adresse d'un espace (#/c/<cid>/compagnie) : le dernier écran ouvert de cet espace (2.0) ; attend le rôle
   if (r.name === 'campaign' && !views.has(r.view) && shell.isSpace(r.view)) {
@@ -307,6 +311,14 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
     const r = currentRoute();
     if (r.name !== 'login' && r.name !== 'invite') go(`#/login?next=${encodeURIComponent(r.hash)}`, { replace: true });
     toast(t('auth.expired'), { type: 'warn' });
+  });
+  // 2.7 (A4) : l'administrateur a rendu la double authentification obligatoire pendant que la session était ouverte
+  api.onMfaRequired(() => {
+    const me = getMe();
+    if (!me || me.mfa?.mustEnroll) return;
+    setMe({ ...me, mfa: { ...(me.mfa || {}), mustEnroll: true, required: true } });
+    api.events.disconnect();
+    go('#/double-auth', { replace: true });
   });
   api.onQueueError((q, e) => toast(t('sync.replayFailed', { msg: e.message }), { type: 'error' }));
   api.events.on((evt) => store.onEvent(evt));

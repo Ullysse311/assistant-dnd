@@ -290,6 +290,8 @@ export function notifText(n, t) {
   const p = n?.payload || {};
   // 2.2.1 : alerte automatique aux administrateurs (libellé et texte déjà dans la langue du destinataire)
   if (n?.kind === 'admin_alert') return { title: t(`alert.notif.${ALERT_ACTIONS.includes(p.action) ? p.action : 'raised'}`, { label: p.label || '' }), body: String(p.text || '') };
+  // 2.7 (A4) : un administrateur a réinitialisé la double authentification du compte
+  if (n?.kind === 'mfa_reset') return { title: t('mfa.notif.title'), body: p.by ? t('mfa.notif.by', { by: p.by }) : t('mfa.notif.body') };
   // 2.6 (A8) : campagne transmise, le destinataire en devient MJ
   if (n?.kind === 'campaign_transferred') return { title: t('cv.notif.title', { campaign: p.campaign || '' }), body: p.by ? t('cv.notif.by', { by: p.by }) : t('cv.notif.body') };
   // 2.4 (M7) : événement programmé atteint par le temps de jeu
@@ -321,6 +323,7 @@ export function notifTarget(n) {
   if (GMT_NOTIFS.includes(n?.kind)) return gmtTarget(n); // 2.6 (M13)
   const p = n?.payload || {};
   if (n?.kind === 'admin_alert') return { view: 'settings', id: 'admin', global: true }; // Réglages → Administration
+  if (n?.kind === 'mfa_reset') return { view: 'settings', id: 'connexion', global: true }; // 2.7 (A4) : Réglages → Connexion et sécurité
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'gift') return { view: 'sac', id: null }; // 2.4 (J4) : la carte « Dons » du sac
   if (n?.kind === 'game_event') return { view: 'ecran-mj', id: null }; // 2.4 (M7) : Outils → Horloges

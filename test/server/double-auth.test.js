@@ -216,8 +216,12 @@ test('obligation : administrateurs, MJ ; compte sans double authentification lim
     // le panneau d'administration voit l'état de chacun (sans secret)
     const ov = await admin.get('/api/admin/mfa');
     assert.equal(ov.status, 200);
-    assert.deepEqual(ov.body.users[gm.user.id], { totp: false, passkeys: 1, backupLeft: 10, enabled: true, required: true });
-    assert.equal(ov.body.users[player.user.id].required, false);
+    const row = (id) => ov.body.items.find((x) => x.id === id);
+    const g = row(gm.user.id);
+    assert.deepEqual({ totp: g.totp, passkeys: g.passkeys, backupLeft: g.backupLeft, enabled: g.enabled, required: g.required, isGm: g.isGm }, { totp: false, passkeys: 1, backupLeft: 10, enabled: true, required: true, isGm: true });
+    assert.equal(g.username, gm.user.username);
+    assert.equal(row(player.user.id).required, false);
+    assert.ok(!JSON.stringify(ov.body).match(/secret|hash|credential/i), 'aucun secret dans l’état');
     assert.equal((await gm.get('/api/admin/mfa')).status, 403);
   } finally {
     await admin.put('/api/admin/mfa/policy', { gms: false, admins: false, confirm: true });
