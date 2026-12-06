@@ -29,6 +29,7 @@ import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distTex
 import { TITLES_V2 } from './v2-text.js';
 import { registerV3 } from './v3.js';
 import { TITLES_V3 } from './v3-text.js';
+import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 
@@ -255,7 +256,7 @@ export function buildServer(ctx, user) {
 
   // --- enregistrement avec gestion d'erreur homogène (erreurs des services traduites pour l'anglais) ---
   function tool(name, { description, input = {}, hints }, fn) {
-    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name])[lang];
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_DJ[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       try { return await fn(args || {}); } catch (e) {
         if (e instanceof AppError) {
@@ -790,6 +791,8 @@ export function buildServer(ctx, user) {
 
   // ============================================================ 2.3 (lot « Soirée de jeu », T1) : marchand, tables, monstres maison, rencontres, plateau, demandes de jet
   registerV3({ ctx, server, lang, t, T, F, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, myCampaigns });
+  // 2.4 (lot 4, M6 + M8) : salles de donjon et pièges (MJ)
+  registerDungeon({ ctx, lang, T, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

@@ -15,6 +15,7 @@ import * as sessions from '../services/sessions.js';
 import * as combatSvc from '../services/combat.js';
 import * as boardSvc from '../services/board.js';
 import * as rollrequests from '../services/rollrequests.js';
+import * as encounters from '../services/encounters.js';
 import { newId } from '../lib/ids.js';
 import { rollTable, findTable, dieOf } from '../../shared/gmtables.js';
 import { totalXp, creatureCount, budgetTable, partyBudget, difficulty, crLabel, encounterCombatants, monsterName } from '../../shared/encounters.js';
@@ -27,9 +28,8 @@ import { DESC_V3 } from './v3-text.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const undef = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-/** Hasard du serveur (comme les dés) : rng() dans [0, 1[, d(n) de 1 à n. */
+/** Hasard du serveur (comme les dés) : rng() dans [0, 1[. */
 const rng = () => randomInt(0, 2 ** 31) / 2 ** 31;
-const d = (n) => randomInt(1, Math.max(1, Math.trunc(n)) + 1);
 const RARITY = { common: ['Common', 'commun'], uncommon: ['Uncommon', 'peu commun'], rare: ['Rare', 'rare'], veryrare: ['Very Rare', 'très rare'], legendary: ['Legendary', 'légendaire'], artifact: ['Artifact', 'artefact'] };
 const UNIT = { gp: ['po', 'gp'], sp: ['pa', 'sp'], cp: ['pc', 'cp'] };
 const DIFF = { low: ['faible', 'Low'], moderate: ['modérée', 'Moderate'], high: ['élevée', 'High'], beyond: ['au-delà du budget « élevée »', 'beyond High'] };
@@ -365,20 +365,15 @@ export function registerV3(K) {
     gmOnly(actor);
     const e = entries.get(ctx, actor, encounter_id);
     if (e.type !== 'encounter') throw localError(400, 'bad_request', L('Cette entrée n’est pas une rencontre.', 'This entry is not an encounter.'));
-    const lines = (Array.isArray(e.data?.monsters) ? e.data.monsters : []).map((l) => ({ ...l, hidden: hidden === undefined ? !!l.hidden : hidden }));
-    const list2 = encounterCombatants(lines, { srd: recsOf(actor, lines), lang: tableLang(actor), rng: d });
+    // vérifications du connecteur (messages pour Claude) ; le lancement lui-même : services/encounters.js (commun avec
+    // « Lancer la rencontre » d'une salle de donjon)
+    const lines = Array.isArray(e.data?.monsters) ? e.data.monsters : [];
+    const list2 = encounterCombatants(lines, { srd: recsOf(actor, lines), lang: tableLang(actor), rng: () => 10 });
     if (!list2.length) throw localError(400, 'bad_request', L('Cette rencontre n’a aucune créature.', 'This encounter has no creature.'));
     const pcIds = playerCharIds(actor, chars);
     const cur = combatSvc.current(ctx, actor);
-    let combat;
-    if (cur) {
-      if (!merge) throw localError(409, 'conflict', L(`Un combat est déjà en cours (« ${cur.name || '—'} », round ${cur.round || 1}) : rien n’a été lancé. Avec l’accord du MJ, rappelle start_encounter avec merge à true pour y ajouter les ${list2.length} créatures.`, `A combat is already running ("${cur.name || '—'}", round ${cur.round || 1}): nothing was launched. If the GM agrees, call start_encounter again with merge set to true to add the ${list2.length} creatures to it.`));
-      const have = new Set((cur.order || []).map((c) => c.characterId).filter(Boolean));
-      combat = await combatSvc.op(ctx, actor, cur.id, 'add', { combatants: [...list2, ...pcIds.filter((id) => !have.has(id)).map((id) => ({ kind: 'pc', characterId: id, init: null }))] });
-    } else {
-      combat = combatSvc.start(ctx, actor, { name: String(e.title || '').slice(0, 120), combatants: [...list2, ...pcIds.map((id) => ({ kind: 'pc', characterId: id, init: null }))] });
-    }
-    try { entries.update(ctx, actor, e.id, { data: { ...(e.data || {}), status: 'used', launchedAt: new Date().toISOString(), combatId: combat?.id || null } }); } catch { /* la rencontre reste « prête » : le combat est lancé */ }
+    if (cur && !merge) throw localError(409, 'conflict', L(`Un combat est déjà en cours (« ${cur.name || '—'} », round ${cur.round || 1}) : rien n’a été lancé. Avec l’accord du MJ, rappelle start_encounter avec merge à true pour y ajouter les ${list2.length} créatures.`, `A combat is already running ("${cur.name || '—'}", round ${cur.round || 1}): nothing was launched. If the GM agrees, call start_encounter again with merge set to true to add the ${list2.length} creatures to it.`));
+    const { combat } = await encounters.launch(ctx, actor, e.id, { hidden, merge, characterIds: pcIds });
     const out = [`**${F.title(e.title)}** — ${cur ? L(`${list2.length} créature(s) ajoutée(s) au combat en cours`, `${list2.length} creature(s) added to the running combat`) : L(`combat lancé avec ${list2.length} créature(s)`, `combat started with ${list2.length} creature(s)`)} (id \`${combat.id}\`)`, '', ...combatLines(combat)];
     if (pcIds.length) out.push('', L('Les joueurs lancent leur initiative dans l’appli.', 'Players roll their own initiative in the app.'));
     out.push('', L('Ensuite : get_combat pour suivre le combat, place_on_board (combatant) pour poser les jetons.', 'Next: get_combat to follow the combat, place_on_board (combatant) to place the pieces.'));

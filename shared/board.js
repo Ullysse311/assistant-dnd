@@ -271,7 +271,8 @@ const badInput = (e) => { throw new BoardError('bad_board', e?.message || 'Plate
  * userId, canWrite (rôle joueur ou MJ : un invité ne déplace rien) } ; ext : { w, h } étendue de la carte ; at : date ISO.
  * Ops : add { tokens }, move { id, x, y }, update { id, patch }, remove { ids }, settings { playersMove, ft, tv },
  * tplAdd { tpl }, tplRemove { ids }, clear { what: 'tokens'|'templates' }, link { links: [{ id, combatantId }] } (jetons
- * reliés aux combattants d'un combat lancé depuis la carte), reveal { ids } (jetons cachés montrés d'un geste).
+ * reliés aux combattants d'un combat lancé depuis la carte), reveal { ids } (jetons cachés montrés d'un geste ; sans ids :
+ * tous, sauf les pièges).
  */
 export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOString()) {
   const b = normalizeBoard(board, ext);
@@ -354,7 +355,8 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
       case 'reveal': {
         if (!full) deny();
         const ids = Array.isArray(o.ids) ? new Set(o.ids) : null;
-        for (const t of b.tokens) if (!ids || ids.has(t.id)) delete t.hidden;
+        // « tout montrer » laisse les pièges cachés (2.4, M8) : un piège se montre seul, en le désignant
+        for (const t of b.tokens) if (ids ? ids.has(t.id) : t.k !== 'trap') delete t.hidden;
         return b;
       }
       case 'clear': {

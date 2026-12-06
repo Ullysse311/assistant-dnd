@@ -12,7 +12,9 @@
      fog     { on: bool, rev: RLE ('r' révélée, 'h' cachée) }
      labels  [{ id, x, y (unités de carte), text, size: 1|2|3, gm?: true }]
      symbols [{ id, i (indice de case), s (SYMBOLS), gm?: true }]
-     rooms   [{ x, y, w, h }]               salles (cases) : « révéler la salle »            — MJ seulement
+     rooms   [{ x, y, w, h, id?, name?, note?, read?, enc?, loot? }]  salles (cases) : « révéler la salle » ; fiche de
+             la salle (2.4, M6 : identifiant, nom, description, texte à lire, rencontre liée, trésor ; shared/rooms.js)
+                                                                                            — MJ seulement
      notes   { [indice]: texte }            notes secrètes par case ou hexagone             — MJ seulement
      gen     { type, seed, density, cols, rows, orient, grid, v, conv? }  paramètres du générateur — MJ seulement (la graine
              permettrait de recalculer toute la carte)
@@ -22,7 +24,7 @@
    RLE : suite de « lettre[nombre] » (nombre omis s'il vaut 1) ; les alphabets ne contiennent aucun chiffre. */
 
 export const MAP_V = 1;
-export const LIMITS = { maxCells: 20000, maxSide: 200, labels: 400, symbols: 1500, rooms: 300, notes: 1500, labelLen: 120, noteLen: 2000, idLen: 24 };
+export const LIMITS = { maxCells: 20000, maxSide: 200, labels: 400, symbols: 1500, rooms: 300, notes: 1500, labelLen: 120, noteLen: 2000, idLen: 24, roomName: 80, roomText: 2000, roomLoot: 600 };
 
 /** Cases carrées : roche, sol, porte, eau, terrain difficile, escalier, vide (transparent : grille posée sur une image). */
 export const SQ = { rock: '#', floor: '.', door: '+', water: '~', rough: '%', stairs: '>', empty: '_' };
@@ -310,7 +312,7 @@ export function convertModel(m, kind, orient = 'flat') {
     const list = [];
     for (let j = 0; j < g.n; j++) if (inside.has(srcOf[j])) list.push(j);
     const b = cellsBox(g, list);
-    if (b) rooms.push(b);
+    if (b) rooms.push({ ...o, ...b }); // la fiche de la salle (nom, textes…) suit sa nouvelle géométrie
   }
   return {
     ...m, ...g, cells: cells.join(''), feat: feat.join(''), rev: rev.join(''), symbols, notes, rooms,
@@ -449,7 +451,17 @@ export function validateMapData(d) {
   }
   if (d.rooms !== undefined) {
     if (!Array.isArray(d.rooms) || d.rooms.length > LIMITS.rooms) throw new Error('trop de salles');
-    for (const r of d.rooms) if (!r || ![r.x, r.y, r.w, r.h].every(Number.isInteger) || r.w < 1 || r.h < 1) throw new Error('salle invalide');
+    const ids = new Set();
+    for (const r of d.rooms) {
+      if (!r || ![r.x, r.y, r.w, r.h].every(Number.isInteger) || r.w < 1 || r.h < 1) throw new Error('salle invalide');
+      // fiche de la salle (2.4, M6) : champs facultatifs bornés ; identifiant unique
+      if (r.id !== undefined && (!isId(r.id) || ids.has(r.id))) throw new Error('salle invalide');
+      if (r.id !== undefined) ids.add(r.id);
+      for (const [k, max] of [['name', LIMITS.roomName], ['note', LIMITS.roomText], ['read', LIMITS.roomText], ['loot', LIMITS.roomLoot]]) {
+        if (r[k] !== undefined && (typeof r[k] !== 'string' || r[k].length > max)) throw new Error('fiche de salle trop longue');
+      }
+      if (r.enc !== undefined && r.enc !== '' && !isId(r.enc)) throw new Error('salle invalide');
+    }
   }
   if (d.notes !== undefined) {
     if (!d.notes || typeof d.notes !== 'object' || Array.isArray(d.notes)) throw new Error('notes invalides');

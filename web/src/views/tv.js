@@ -19,6 +19,7 @@ import { ambient } from '../core/theme.js';
 import { store } from '../core/store.js';
 import { createTvLayer, tvHistoryHtml } from './_des-fx.js';
 import { tvRecapHtml } from './_bilan.js';
+import { focusFrame, readHtml } from './_tv-donjon.js';
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
 const diceKeyOf = (token) => `${keyOf(token)}/dice`;
@@ -134,6 +135,9 @@ function boardHtml(ctx, bv, combat) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   if (tb) { const pad = m.cell * 2; x0 = tb.x0 - pad; y0 = tb.y0 - pad; x1 = tb.x1 + pad; y1 = tb.y1 + pad; }
   if (rb) { x0 = Math.min(x0, rb.x); y0 = Math.min(y0, rb.y); x1 = Math.max(x1, rb.x + rb.w); y1 = Math.max(y1, rb.y + rb.h); }
+  // salle montrée par le MJ (2.4, M6) : le cadre se pose sur elle
+  const fb = focusFrame(m, bv);
+  if (fb) ({ x0, y0, x1, y1 } = fb);
   if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = m.width; y1 = m.height; }
   const minW = Math.min(m.width, m.cell * 12), minH = Math.min(m.height, m.cell * 7);
   if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
@@ -189,13 +193,14 @@ export default {
     // carte de combat mise à l'écran par le MJ : elle prend la place du document révélé (le plus utile en combat)
     const board = boardHtml(ctx, s.board, c);
     const rev = board || revealedHtml(ctx, s.revealed);
+    const read = board ? readHtml(ctx, s.board) : '';
     const idle = !c && !rev ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
     const solo = c && !rev && !quote;
-    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${paused ? '' : idle}${quote}</div>`;
+    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${read}${paused ? '' : idle}${quote}</div>`;
     // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
     const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
-    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
+    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
   onLeave() { disconnect(); dropLayer(); holdWake(false); },

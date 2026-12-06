@@ -1,0 +1,67 @@
+/* 2.4 (lot 4, M6 + M8) : salles de donjon et pièges (carte « Salles et pièges » de la vue Carte, case choisie, écran
+   de table : texte à lire). Téléphone d'abord : lignes et boutons de 44 px, rien ne déborde à 390 px. */
+.dj-card { display: grid; gap: 8px; }
+.dj-card > h2 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.dj-card p { margin: 0; }
+.dj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dj-row { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.dj-row:hover { border-color: var(--brand); }
+.dj-row:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.dj-row-t { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.dj-row-t b { font-weight: 600; }
+.dj-badges { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.dj-badge { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 999px; background: var(--surface2); color: var(--ink); font-size: var(--fs-1, .85rem); }
+.dj-badge.muted { color: var(--muted); }
+.dj-badge-trap { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.dj-badge svg, .dj-row-t svg { width: 18px; height: 18px; flex: none; }
+.dj-btns { gap: 6px; }
+.dj-btns .btn.sm { min-height: 44px; }
+.dj-back { padding-inline: 6px; }
+.dj-room, .dj-trap { display: grid; gap: 8px; min-width: 0; }
+.dj-room-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.dj-read { margin: 0; padding: 8px 12px; border-left: 4px solid var(--brand); border-radius: 0 var(--radius, 8px) var(--radius, 8px) 0; background: var(--brand-soft); }
+.dj-read figcaption { display: flex; align-items: center; gap: 4px; color: var(--muted); margin-bottom: 4px; }
+.dj-read blockquote { margin: 0; font-family: var(--font-title); font-size: 1.05rem; line-height: 1.45; overflow-wrap: anywhere; }
+.dj-note { padding: 6px 10px; border: 1px dashed var(--line); border-radius: var(--radius, 8px); background: var(--surface2); overflow-wrap: anywhere; }
+.dj-launch, .dj-tvline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.dj-launch > span, .dj-tvline > span { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
+.dj-tvline > svg { width: 18px; height: 18px; flex: none; }
+.dj-st { display: inline-flex; align-items: center; gap: 4px; }
+.dj-st svg { width: 16px; height: 16px; }
+.dj-st-armed { background: var(--bad-soft); color: var(--bad); }
+.dj-st-found { background: var(--warn-soft); color: var(--warn); }
+.dj-st-disarmed { background: var(--ok-soft); color: var(--ok); }
+.dj-st-spent { background: var(--surface2); color: var(--muted); }
+.dj-sev-deadly { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+.dj-sev-nuisance { background: var(--warn-soft); color: var(--warn); }
+.dj-tiers { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dj-tiers .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.dj-tiers .seg label { flex: 1 1 auto; min-height: 44px; }
+.dj-facts { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.dj-fx, .dj-pnote { overflow-wrap: anywhere; }
+.dj-kind { margin-top: 4px !important; color: var(--muted); }
+.dj-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dj-check { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.dj-check:last-child { border-bottom: 0; }
+.dj-check .grow { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.dj-check small { display: block; color: var(--muted); }
+.dj-check .btn.sm { flex: none; min-height: 44px; }
+.dj-log ul, .dj-srd .prose { margin-top: 4px; }
+.dj-log li { overflow-wrap: anywhere; }
+.dj-srd .prose { max-height: 50vh; overflow: auto; padding: 6px 8px; border-radius: var(--radius, 8px); background: var(--surface2); }
+.dj-cell { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.dj-cell p { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; overflow-wrap: anywhere; }
+
+/* écran de table : texte à lire de la salle montrée par le MJ (lisible à 3 m) */
+.tv-read h2 { display: flex; align-items: center; gap: .3em; }
+.tv-read .tv-readtext { font-family: var(--font-title); font-size: clamp(1.5rem, 2.4vw, 3rem); line-height: 1.35; overflow-wrap: anywhere; }
+.tv-read.tv-read-long .tv-readtext { font-size: clamp(1.3rem, 1.8vw, 2.2rem); }
+.tv-read .tv-readtext p { margin: 0 0 .5em; }
+@media (min-width: 900px) {
+  .tv.tv-hasboard.tv-hasread:not(.tv-fight) .tv-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .tv.tv-hasboard.tv-hasread:not(.tv-fight) .tv-board { grid-column: 1; }
+  .tv.tv-hasboard.tv-hasread:not(.tv-fight) .tv-read { grid-column: 2; grid-row: 1; align-self: center; min-height: 0; max-height: 100%; overflow: hidden; }
+  .tv.tv-hasread .tv-quote { display: none; }
+  .tv.tv-hasboard.tv-fight .tv-read { display: none; }
+}
