@@ -103,7 +103,7 @@ test('F3 : attribution CC-BY-4.0 officielle partout, aucune autre mention de l�
   // « Wizards » n'apparaît que dans la phrase officielle (textes de l'appli, READMEs, guides)
   const texts = [...[mj, espace, g2, outils].flatMap((p) => [...Object.values(p.fr), ...Object.values(p.en)]), ...Object.values(fr), ...Object.values(en)].map((v) => (typeof v === 'object' ? JSON.stringify(v) : String(v)));
   for (const v of texts) assert.ok(!v.replaceAll(OFFICIAL, '').includes('Wizards'), v.slice(0, 120));
-  for (const f of ['README.md', 'README.en.md', 'docs/GUIDE_JOUEUR.md', 'docs/PLAYER_GUIDE.en.md', 'docs/ARCHITECTURE.md', 'docs/EQUIPE_ECRANS.md']) {
+  for (const f of ['README.md', 'README.en.md', 'docs/GUIDE_JOUEUR.md', 'docs/PLAYER_GUIDE.en.md', 'docs/ARCHITECTURE.md', 'CLAUDE.md']) {
     const t = read(f);
     assert.doesNotMatch(t, /Dungeons & Dragons|\bD&D\b|SRD 2024|2024 SRD/, f);
     assert.ok(!t.replaceAll(OFFICIAL, '').includes('Wizards'), `${f} : Wizards hors de la phrase officielle`);

@@ -4,7 +4,7 @@
 //     ou dossier contenant index.js ; les noms commençant par « _ » sont ignorés) ;
 //   - web/src/main.js → web/dist/app.js (esbuild : bundle ESM minifié + carte des sources) ;
 //   - web/src/themes/base.css + thèmes → web/dist/app.css (concaténés puis minifiés) ;
-//   - copie les données SRD (SRD_SRC, par défaut /home/claude/tobinhq/data) vers web/data/ si elles ont changé.
+//   - copie les données SRD (dossier SRD_SRC, facultatif) vers web/data/ si elles ont changé.
 // Usage : node scripts/build.mjs [--watch] [--dev (sans minification)]
 import fs from 'node:fs';
 import path from 'node:path';

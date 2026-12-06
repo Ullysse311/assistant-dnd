@@ -1,4 +1,4 @@
-# Guide du MJ — Grimoire de la Guilde 2.0
+# Guide du MJ — Grimoire de la Guilde
 
 Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du serveur. Dans l'appli : **Plus → Aide** (ce guide n'y apparaît qu'au MJ et à l'administrateur ; voir § 10). Les joueurs ont leur guide (`GUIDE_JOUEUR.md`) ; le connecteur Claude a le sien (`CONNECTEUR_CLAUDE.md`).
 

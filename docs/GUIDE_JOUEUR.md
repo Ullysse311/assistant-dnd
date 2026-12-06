@@ -1,4 +1,4 @@
-# Guide du joueur — Grimoire de la Guilde 2.0
+# Guide du joueur — Grimoire de la Guilde
 
 Le Grimoire est la mémoire de la table : ta fiche et ton sac, ton carnet, ce que la compagnie sait, la soirée de jeu en direct et la carte des Marches. Il est fait pour le téléphone (il marche aussi sur PC) et continue de fonctionner quand le réseau flanche.
 

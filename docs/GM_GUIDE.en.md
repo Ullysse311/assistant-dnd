@@ -1,4 +1,4 @@
-# GM guide — Grimoire de la Guilde 2.0
+# GM guide — Grimoire de la Guilde
 
 For whoever runs the game (ideally on a computer) and for the server administrator. In the app: **More → Help** (this guide only shows there for the GM and the administrator; see § 10). Players have their own guide (`PLAYER_GUIDE.en.md`); the Claude connector has its own too (`CONNECTOR_CLAUDE.en.md`).
 

@@ -1,4 +1,4 @@
-/* Chantier R1 (ré-audit des règles 2.0, /home/claude/v2/audit-regles-2.0.md) : partie moteur.
+/* Chantier R1 (ré-audit des règles 2.0, rapport hors dépôt) : partie moteur.
    Un test par constat corrigé, avec la page du SRD 5.2.1. Règle d'or : ce que le SRD applique sans condition est
    automatisé ; ce qui dépend d'un choix (« can ») est proposé (msgs[].offer), jamais appliqué d'office. */
 import test from 'node:test';

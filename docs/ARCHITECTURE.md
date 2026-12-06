@@ -1,6 +1,6 @@
 # Grimoire de la Guilde : architecture (contrat pour tous les développeurs)
 
-Plateforme de groupe pour une campagne de jeu de rôle en SRD 5.2.1 (format West Marches) : un espace privé par joueur, une base commune, un antre du MJ, et un connecteur Claude (MCP + OAuth) par joueur. Successeur multi-joueurs de Tobin HQ (`/home/claude/tobinhq`, dont on réutilise le moteur de règles, l'UI et les données SRD).
+Plateforme de groupe pour le jeu de rôle en SRD 5.2.1 (autres versions de règles par campagne) : un espace privé par joueur, une base commune, un antre du MJ, et un connecteur Claude (MCP + OAuth) par joueur. Générique : un serveur accueille plusieurs MJ et plusieurs campagnes, de tout format (le West Marches n'est qu'un cas, avec ses outils dédiés). Successeur multi-joueurs de Tobin HQ, dont il reprend le moteur de règles, l'interface et les données SRD.
 
 ## Règles d'or
 
@@ -9,7 +9,7 @@ Plateforme de groupe pour une campagne de jeu de rôle en SRD 5.2.1 (format West
 3. **Aucune dépendance front.** Le client est en JavaScript natif (modules ES) assemblé par esbuild. Pas de framework.
 4. **Échapper toute donnée** insérée dans du HTML : `esc()` de `web/src/core/util.js`. Le Markdown passe par `md()` (sous-ensemble sûr).
 5. **Chaque module a ses tests.** Serveur : `node --test test/server`. Règles : `node --test test/shared`. Interface : `python3 test/e2e/run.py`.
-6. **Ne pas lancer `git`** si tu es un agent : l'orchestrateur committe. Ne modifie que les fichiers de ton périmètre ; si tu as besoin d'un changement ailleurs, écris-le dans ton rapport.
+6. **Un chantier = une branche**, commits en français ; fusion dans `main` une fois `npm test`, `npm run lint` et les scénarios du sujet verts. Plusieurs développeurs en parallèle : chacun sa branche, et `GDG_DIST` / `--isolated` pour assembler le client ailleurs que dans `web/dist`.
 7. **Pas de marque de l'éditeur** (nom de la gamme, logo, illustrations officielles). Seuls des documents sous licence ouverte sont utilisés (SRD 5.2.1 par défaut, SRD 5.1, tous CC-BY-4.0 ; voir « Versions de règles »), chacun avec son attribution officielle (texte anglais exact, sans autre mention de l'éditeur).
 
 ## Pile technique

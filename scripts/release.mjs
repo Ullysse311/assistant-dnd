@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Prépare le dossier d'une version stable (pour « Assistant DnD/plateforme/vX.Y/ ») à partir d'une étiquette git :
-//   node scripts/release.mjs v1.2.0 [--out /mnt/user-data/outputs/plateforme] [--notes NOTES.md]
+// Prépare le dossier d'une version stable (<dossier>/vX.Y/) à partir d'une étiquette git :
+//   node scripts/release.mjs v1.2.0 [--out dossier] [--notes NOTES.md]   (dossier par défaut : grimoire-versions dans le dossier temporaire)
 // Contenu : grimoire-vX.Y.Z-source.zip et grimoire-vX.Y.Z.tar.gz (git archive ; le .tar.gz pour update.sh --archive), grimoire-historique.bundle (tout l'historique),
 // guides/ (déploiement, joueur, connecteur Claude, FR et EN) et NOTES_DE_VERSION.md (fourni, sinon la section
 // correspondante de docs/CHANGELOG.md). N'écrit rien dans le dépôt.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -20,7 +21,7 @@ const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).tr
 try { git('rev-parse', '--verify', `${tag}^{commit}`); } catch { console.error(`Étiquette ${tag} introuvable (git tag ${tag}).`); process.exit(1); }
 const version = tag.slice(1);
 const short = tag.replace(/\.\d+$/, '');
-const dir = path.join(path.resolve(o.out || '/mnt/user-data/outputs/plateforme'), short);
+const dir = path.join(path.resolve(o.out || path.join(os.tmpdir(), 'grimoire-versions')), short);
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(path.join(dir, 'guides'), { recursive: true });
 

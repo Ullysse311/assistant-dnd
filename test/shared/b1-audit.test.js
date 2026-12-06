@@ -1,5 +1,5 @@
 /* Chantier B1 : corrections de l'audit des règles (audit-regles.md) côté moteur, une mécanique par test,
-   avec la page du SRD 5.2.1 (/home/claude/srd/srd.pdf) qui la fonde. */
+   avec la page du SRD 5.2.1 (PDF : SRD_PDF) qui la fonde. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../../shared/rules/index.js';

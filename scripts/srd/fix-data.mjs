@@ -2,7 +2,7 @@
 /* Corrige les données SRD de web/data d'après le PDF officiel du SRD 5.2.1 (anglais) et les tables de traduction
    de scripts/srd/patches.mjs. Idempotent : relancer le script ne change plus rien.
    Usage : node scripts/srd/fix-data.mjs [--pdf chemin/srd.pdf] [--only equipement,sorts,monstres,objets,classes,regles] [--dry]
-   Voir docs : rapport du chantier B2 (/home/claude/v2/ws-B2-rapport.md). */
+   Voir le rapport du chantier B2 (hors dépôt) et docs/CHANGELOG.md. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

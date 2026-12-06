@@ -11,9 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** Chemin du PDF du SRD 5.2.1 anglais : $SRD_PDF, ./srd/srd.pdf du dépôt, ou /home/claude/srd/srd.pdf. null s'il manque. */
+/** Chemin du PDF du SRD 5.2.1 anglais : $SRD_PDF, ./srd/srd.pdf du dépôt, ou ../references/SRD_CC_v5.2.1.pdf à côté du dépôt. null s'il manque. */
 export function srdPdfPath() {
-  const c = [process.env.SRD_PDF, path.join(HERE, '../../srd/srd.pdf'), '/home/claude/srd/srd.pdf'].filter(Boolean);
+  const c = [process.env.SRD_PDF, path.join(HERE, '../../srd/srd.pdf'), path.join(HERE, '../../../references/SRD_CC_v5.2.1.pdf')].filter(Boolean);
   return c.find((p) => existsSync(p)) || null;
 }
 /** Vrai si pdftotext est disponible. */

@@ -601,7 +601,7 @@ In the report, look for `✓ Grimoire 2.0.0`, `✓ Schema up to date (migrations
 - **Settings → Administration**: the **Accounts** list and the **Administration log** are there; **Backups** → **Back up now** makes a first archive from the app; **Server health** → **Check** gives the same report as `admin.sh doctor`;
 - the Claude connector does not need to be reconnected: the new tools show up in new conversations.
 
-**6. Tell the table.** Send the [player guide](PLAYER_GUIDE.en.md) and the [GM guide](GM_GUIDE.en.md) to your GM; both are also in the app (**More → Help**; the **GM guide** button only shows for the GM). Two settings to make once:
+**6. Tell the table.** Send the [player guide](PLAYER_GUIDE.en.md) and the [GM guide](GM_GUIDE.en.md) to the GMs of your campaigns; both are also in the app (**More → Help**; the **GM guide** button only shows for the GM). Two settings to make once:
 
 - the GM: **Settings → Campaign → Game settings**: **Character advancement** (Experience Points or Milestones) and **Monster stats for players**;
 - each player who rolls real dice: **Tonight → Dice → My dice: My real dice**.

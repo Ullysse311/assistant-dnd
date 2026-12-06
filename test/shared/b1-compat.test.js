@@ -1,5 +1,5 @@
 /* Chantier B1 : compatibilité. Une fiche 1.3.3 se lit et se calcule à l'identique (sauf corrections de règle documentées
-   dans /home/claude/v2/ws-B1-rapport.md) ; reprise des sauvegardes « … HQ » (R2) sur les vraies données de Tobin et de
+   dans le rapport du chantier B1, hors dépôt) ; reprise des sauvegardes « … HQ » (R2) sur les vraies données de Tobin et de
    Mass Baf' (fixtures). Valeurs de référence : moteur 1.3.3 (commit 33c05d9) sur les mêmes fiches. */
 import test from 'node:test';
 import assert from 'node:assert/strict';

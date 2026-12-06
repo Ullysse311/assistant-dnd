@@ -1,4 +1,4 @@
-# Player guide — Grimoire de la Guilde 2.0
+# Player guide — Grimoire de la Guilde
 
 The Grimoire is the table's memory: your sheet and bag, your notebook, what the company knows, live game nights and the map of the Marches. It is built for phones (it works on a computer too) and keeps working when the network drops.
 

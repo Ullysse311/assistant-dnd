@@ -597,7 +597,7 @@ Dans le bilan, cherche `✓ Grimoire 2.0.0`, `✓ Schéma à jour (migrations : 
 - **Réglages → Administration** : la liste **Comptes** et le **Journal d'administration** sont là ; **Sauvegardes** → **Sauvegarder maintenant** fait une première archive dans l'appli ; **Santé du serveur** → **Vérifier** donne le même bilan que `admin.sh doctor` ;
 - le connecteur Claude n'a pas besoin d'être reconnecté : les nouveaux outils apparaissent dans les nouvelles conversations.
 
-**6. Prévenir la table.** Envoie le [guide du joueur](GUIDE_JOUEUR.md) et le [guide du MJ](GUIDE_MJ.md) à Noah ; tous deux sont aussi dans l'appli (**Plus → Aide** ; le bouton **Guide du MJ** n'apparaît qu'au MJ). Deux réglages à faire une fois :
+**6. Prévenir la table.** Envoie le [guide du joueur](GUIDE_JOUEUR.md) et le [guide du MJ](GUIDE_MJ.md) aux MJ de tes campagnes ; tous deux sont aussi dans l'appli (**Plus → Aide** ; le bouton **Guide du MJ** n'apparaît qu'au MJ). Deux réglages à faire une fois :
 
 - le MJ : **Réglages → Campagne → Réglages de jeu** : **Progression des personnages** (Points d'expérience ou Jalons) et **Statistiques des monstres pour les joueurs** ;
 - chaque joueur qui lance de vrais dés : **Ce soir → Dés → Mes dés : Mes vrais dés**.
