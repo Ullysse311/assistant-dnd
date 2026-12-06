@@ -1,4 +1,4 @@
-// 2.4 (lot 4, M8) pièges : chaque valeur des tables est vérifiée contre le texte du SRD de son édition (SRD 5.2.1
+// 2.5 (M8) pièges : chaque valeur des tables est vérifiée contre le texte du SRD de son édition (SRD 5.2.1
 // « Example Traps », SRD 5.1 « Sample Traps »), dans les deux sens (le texte ne cite aucun DD ni dégât absent des tables).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -419,7 +419,7 @@ export function regenMerge(cur, next, keep = 'items') {
     const manualRooms = (cur.rooms || []).filter((r) => !genRooms.has(`${r.x},${r.y},${r.w},${r.h}`));
     out.rooms = [...next.rooms, ...manualRooms].slice(0, LIMITS.rooms);
   }
-  // fiches des salles (2.4, M6) : une salle recalculée à l'identique garde son nom, ses textes, sa rencontre, son trésor
+  // fiches des salles (2.5, M6) : une salle recalculée à l'identique garde son nom, ses textes, sa rencontre, son trésor
   if (same) out.rooms = carryDetails(cur.rooms, out.rooms);
   return { m: out, kept };
 }

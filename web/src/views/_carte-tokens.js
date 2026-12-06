@@ -95,7 +95,7 @@ const DRAW_ORDER = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster
  *   (shared/board.js projectBoard : jamais un jeton caché, d'un combattant caché ou, sauf personnage, sous le
  *   brouillard), sans PV ni états, noms des personnages seulement. o.mapData : data complète de la carte (brouillard) ;
  *   o.hiddenCombatants : identifiants des combattants cachés ; o.label(tpl) : étiquette d'un gabarit ; o.sight : vue du
- *   groupe (vision et lumière, lot 4 : { level, clock }).
+ *   groupe (vision et lumière, 2.5 : { level, clock }).
  */
 export function exportBoardSvg(m, board, o = {}) {
   if (!m || !board) return '';

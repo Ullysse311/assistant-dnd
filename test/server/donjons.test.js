@@ -1,4 +1,4 @@
-// 2.4 (lot 4, M6 + M8) salles de donjon et pièges : catalogue selon la version de règles, pièges maison gardés,
+// 2.5 (M6 + M8) salles de donjon et pièges : catalogue selon la version de règles, pièges maison gardés,
 // fiches de salle jamais servies aux joueurs, donjon d'une carte (MJ et auteur seulement, jamais écrit par PATCH ni
 // servi avec la carte), jeton de piège caché, déclenchement hors combat (demande de jet, dégâts dans le mot), écran de
 // table (texte à lire, cadre de la salle), « Lancer la rencontre » (jetons dans la salle) et son annulation.

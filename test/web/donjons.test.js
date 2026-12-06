@@ -1,4 +1,4 @@
-// 2.4 (lot 4, M6) salles de donjon côté client et logique partagée : fiche d'une salle dans l'éditeur (bornée,
+// 2.5 (M6) salles de donjon côté client et logique partagée : fiche d'une salle dans l'éditeur (bornée,
 // identifiant stable même après « annuler »), révéler une salle, détails gardés quand la carte change (déplacement,
 // conversion, nouvelle génération), cases libres pour poser des jetons, validation des fiches, écran de table (cadre
 // de la salle, texte à lire échappé). Sans navigateur.

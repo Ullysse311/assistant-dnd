@@ -296,7 +296,7 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   const v = normalizeInput(ctx, actor, input, { creating: true });
   // intermède (2.4, J1) : seulement par services/downtime.js (statut, coûts et journal tenus par le serveur)
   if (v.type === 'downtime' && !trusted) throw forbidden('Un intermède se déclare depuis l’écran Intermèdes.');
-  // piège maison (2.4, M8) : seulement par services/dungeon.js (données validées par shared/traps.js, visibilité MJ)
+  // piège maison (2.5, M8) : seulement par services/dungeon.js (données validées par shared/traps.js, visibilité MJ)
   if (v.type === 'trap' && !trusted) throw forbidden('Un piège maison se crée depuis la carte (Salles et pièges).');
   // préparatifs (2.4, J2) et trajet sur la carte de région (M5) d'une expédition : seulement par services/packing.js et
   // services/region.js

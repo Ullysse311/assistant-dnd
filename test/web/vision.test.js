@@ -1,4 +1,4 @@
-// Plateau : vision et lumière (lot 4, M9) : voile de ténèbres et de lumière faible (SVG sans DOM, servi à la carte, à
+// Plateau : vision et lumière (2.5, M9) : voile de ténèbres et de lumière faible (SVG sans DOM, servi à la carte, à
 // l'écran de table et à l'export PNG), export des joueurs avec la vue du groupe, sans navigateur
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

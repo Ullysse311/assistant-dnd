@@ -319,7 +319,7 @@ export function setNote(ed, i, text) {
   ed.m.notes = notes;
 }
 /**
- * Fiche d'une salle (2.4, M6) : nom, description, texte à lire, rencontre liée, trésor (shared/rooms.js), bornés comme
+ * Fiche d'une salle (2.5, M6) : nom, description, texte à lire, rencontre liée, trésor (shared/rooms.js), bornés comme
  * le vérifie le serveur. Un identifiant stable est posé à la première fiche (pièges et écran de table le désignent).
  * Annulable comme le reste. Renvoie l'identifiant de la salle (null si elle n'existe pas).
  */
@@ -464,7 +464,7 @@ function moveSel(ed, { a, b, dx = 0, dy = 0 } = {}) {
   ed.maskDirty = true;
   if (sel.t === 'room') {
     const moved = cellsBox(m, [...dest.values()]);
-    m.rooms = m.rooms.map((r, k) => (k === ed.sel.k ? { ...r, ...moved } : r)); // la fiche de la salle suit (2.4, M6)
+    m.rooms = m.rooms.map((r, k) => (k === ed.sel.k ? { ...r, ...moved } : r)); // la fiche de la salle suit (2.5, M6)
     // la bordure de roche suit la salle (sinon le sol touche le vide)
     const C = m.cells.split(''); const inside = new Set(dest.values());
     for (const i of inside) for (const j of neighbors(m, i, true)) if (!inside.has(j) && C[j] === SQ.empty && !m.image) C[j] = SQ.rock;

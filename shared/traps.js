@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, M8) : pièges prêts à poser. Module pur, partagé par le serveur (services/dungeon.js, connecteur Claude) et
+/* 2.5 (M8) : pièges prêts à poser. Module pur, partagé par le serveur (services/dungeon.js, connecteur Claude) et
    le client (views/_carte-donjon.js).
 
    Deux tables, une par édition, construites à partir du texte du SRD de la version de règles de la campagne et

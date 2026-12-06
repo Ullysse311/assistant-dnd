@@ -177,7 +177,7 @@ const EXACT = {
   'Seul le MJ valide un intermède.': 'Only the GM can approve downtime.', 'Décision inconnue.': 'Unknown decision.', 'Le personnage de cet intermède n’appartient plus à ce joueur.': 'The character of this downtime activity no longer belongs to that player.',
   'Réglages des intermèdes invalides.': 'Invalid downtime settings.',
   // 2.4 (J2) : préparer l'expédition
-  // 2.4 (J3) : créatures du personnage
+  // 2.5 (J3) : créatures du personnage
   'Créature introuvable dans la référence de la campagne.': 'Creature not found in the campaign’s reference.',
   'Le MJ n’a pas révélé les statistiques de cette créature : demande-lui de l’ajouter.': 'The GM hasn’t revealed this creature’s statistics: ask the GM to add it.',
   'Seul le joueur de ce personnage ou le MJ peut modifier cette créature.': 'Only this character’s player or the GM can change this creature.',
@@ -190,7 +190,7 @@ const EXACT = {
   'Aucune route en cours.': 'No route in progress.', 'Danger : de 0 à 3.': 'Danger: from 0 to 3.', 'Écris ce qui s’est passé.': 'Write what happened.', 'Trop de cases notées sur cette carte.': 'Too many cells noted on this map.',
   'Événement introuvable.': 'Event not found.', 'Opération inconnue.': 'Unknown operation.', 'Réglage du jet de rencontre inconnu.': 'Unknown encounter roll setting.',
   'Inscris d’abord ton personnage à cette expédition.': 'Sign your character up for this expedition first.', 'Seuls l’organisateur et le MJ changent la liste.': 'Only the organiser and the GM can change the list.', 'Liste invalide.': 'Invalid list.',
-  // 2.4 (M6, M8) : salles de donjon et pièges
+  // 2.5 (M6, M8) : salles de donjon et pièges
   'Un piège maison se crée depuis la carte (Salles et pièges).': 'Homebrew traps are created from the map (Rooms and traps).', 'Un piège maison se modifie depuis la carte (Salles et pièges).': 'Homebrew traps are changed from the map (Rooms and traps).',
   'Seul le MJ lance une rencontre.': 'Only the GM can launch an encounter.', 'Cette entrée n’est pas une rencontre.': 'This entry is not an encounter.', 'Cette rencontre n’a aucune créature.': 'This encounter has no creature.',
   'Seul le MJ crée un piège maison.': 'Only the GM can create a homebrew trap.', 'Seul le MJ modifie un piège maison.': 'Only the GM can change a homebrew trap.', 'Seul le MJ supprime un piège maison.': 'Only the GM can delete a homebrew trap.',
@@ -206,7 +206,7 @@ const EXACT = {
   'Sauvegarde du piège : caractéristique inconnue.': 'Trap save: unknown ability.', 'Test du piège : DD entre 1 et 40.': 'Trap check: DC between 1 and 40.', 'Sauvegarde du piège : DD entre 1 et 40.': 'Trap save: DC between 1 and 40.',
 };
 const PATTERNS = [
-  // pièges (2.4, M8)
+  // pièges (2.5, M8)
   [/^Pièges maison : (\d+) au plus par campagne\.$/, (m) => `Homebrew traps: at most ${m[1]} per campaign.`],
   [/^Pièges posés : (\d+) au plus par carte\.$/, (m) => `Placed traps: at most ${m[1]} per map.`],
   [/^Piège maison : (\d+) (tests|tranches|états) au plus\.$/, (m) => `Homebrew trap: at most ${m[1]} ${{ tests: 'checks', tranches: 'level bands', états: 'conditions' }[m[2]]}.`],

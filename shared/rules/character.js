@@ -203,7 +203,7 @@ function normalize(s, defaultName = 'Sans nom') {
   s.exhaustion = clamp(int(s.exhaustion), 0, 6);
   s.inspiration = !!s.inspiration;
   s.rolls = cleanRolls(s.rolls); // jets enregistrés (2.3, J6)
-  if (s.creatures !== undefined) s.creatures = normalizeCreatures(s.creatures); // créatures du personnage (2.4, J3)
+  if (s.creatures !== undefined) s.creatures = normalizeCreatures(s.creatures); // créatures du personnage (2.5, J3)
   s.concentration = s.concentration && typeof s.concentration === 'object' ? { spell: str(s.concentration.spell) || 'sort', ...(s.concentration.since ? { since: s.concentration.since } : {}) } : null;
   s.slots = Object.fromEntries(Object.entries(s.slots || {}).filter(([l]) => int(l) >= 1 && int(l) <= 9)
     .map(([l, v]) => { const mx = Math.max(0, int(v?.max)); const o = { max: mx, used: Math.max(0, int(v?.used)) }; if (int(v?.extra) > 0) o.extra = int(v.extra); return [String(int(l)), o]; }));
@@ -1937,7 +1937,7 @@ H.feature = featureAction(featureTools);
 H.xp = xpAction({ M, fail, num });
 // ------------------------------------------------------------ actions des modules sorts et progression (spells.js, progression.js)
 // Chaque module décrit ses actions { name, fr, en, args, run(s, a, ctx, api) } ; elles passent par apply() comme les autres.
-const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS]; // 2.4 (J3) : créatures du personnage
+const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS]; // 2.5 (J3) : créatures du personnage
 const EXT_API = Object.freeze({ H, M, num, derive, sync, log: combatLog, speciesSpells });
 for (const x of EXT_ACTIONS) H[x.name] = (s, a, ctx) => x.run(s, a, ctx, EXT_API);
 

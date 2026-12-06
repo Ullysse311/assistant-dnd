@@ -164,7 +164,7 @@ export function daysPatch(settings, n) {
 const withClock = (ctx, f) => { const s = timeState(ctx); return s.clock ? f(s) : null; };
 /**
  * Nouveau suivi (torche, sort…) : son identifiant, ou null (pas d'horloge, trop de suivis). Aussi appelé par le plateau
- * (vision et lumière, lot 4) : une lumière reliée à ce suivi s'éteint quand il se termine.
+ * (vision et lumière, 2.5) : une lumière reliée à ce suivi s'éteint quand il se termine.
  */
 export async function startTracker(ctx, t) {
   let id = null;

@@ -867,7 +867,7 @@ export function registerV2(K) {
     let pieces = [];
     if (hasGrid(e.data)) {
       try {
-        // vue des joueurs : la projection du serveur, vue du groupe comprise (vision et lumière, lot 4)
+        // vue des joueurs : la projection du serveur, vue du groupe comprise (vision et lumière, 2.5)
         const b = as_players ? boardSvc.forPlayers(ctx, actor, map_id) : boardSvc.get(ctx, actor, map_id).board;
         pieces = (b.tokens || []).map((x) => ({ id: x.id, name: x.name, kind: x.k, size: x.size, hidden: !!x.hidden }));
         if (pieces.length) {

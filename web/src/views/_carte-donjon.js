@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, M6 + M8) : salles de donjon et pièges (vue Carte, mode « Voir », MJ). Données : fiches des salles dans
+/* 2.5 (M6 + M8) : salles de donjon et pièges (vue Carte, mode « Voir », MJ). Données : fiches des salles dans
    map.data.rooms (clé du MJ, écrite par l'éditeur : ED.setRoom, annulable), pièges posés, écran de table et dernier
    lancement dans le donjon de la carte (GET/POST …/entries/:id/dungeon, services/dungeon.js), catalogue des pièges
    (GET …/traps : SRD de la version de règles de la campagne et pièges maison). Logique dans shared/rooms.js et

@@ -66,7 +66,7 @@ export function advance({ clock, date, cal, minutes, rng = Math.random }) {
 export const setMinute = (clock, minute) => ({ ...clock, minute: mod(int(minute), DAY) });
 
 // ------------------------------------------------------------ heure du jour, lumière
-// moments de la journée et lumière du dehors : partagés avec le plateau (vision, lot 4) dans shared/gametime.js
+// moments de la journée et lumière du dehors : partagés avec le plateau (vision, 2.5) dans shared/gametime.js
 export { PHASES, phaseOf, lightOf };
 /** « 14 h 05 » (fr) ou « 2:05 pm » (en). */
 export function fmtTime(minute, lang = 'fr') {

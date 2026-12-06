@@ -1,4 +1,4 @@
-/* Créatures d'un personnage (2.4, J3) : familier (Find Familiar), destrier (Find Steed), formes de la Forme sauvage
+/* Créatures d'un personnage (2.5, J3) : familier (Find Familiar), destrier (Find Steed), formes de la Forme sauvage
    (Wild Shape), morts-vivants animés (Animate Dead) et toute autre créature tirée d'un bloc de stats de la campagne.
    Logique pure partagée par le moteur de fiche (shared/rules/creatures.js), le serveur (services/creatures.js,
    combat) et le client ; écrite pour resservir aux suivants et mercenaires d'une expédition (fiche de créature

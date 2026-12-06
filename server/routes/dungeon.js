@@ -1,4 +1,4 @@
-// Salles de donjon et pièges (2.4, M6 + M8) : catalogue des pièges et pièges maison (MJ), donjon d'une carte (pièges
+// Salles de donjon et pièges (2.5, M6 + M8) : catalogue des pièges et pièges maison (MJ), donjon d'une carte (pièges
 // posés, écran de table, lancement d'une rencontre) — services/dungeon.js, logique dans shared/traps.js et shared/rooms.js
 import * as dungeon from '../services/dungeon.js';
 

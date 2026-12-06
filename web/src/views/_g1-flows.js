@@ -30,7 +30,7 @@ import {
 } from './_g1-logic.js';
 import { extendLastUndo } from '../core/undo.js';
 import { giveItemFlow } from './_dons.js'; // 2.4 (J4) : « Donner à… »
-import { wildShapeArgs } from './_creatures.js'; // 2.4 (J3) : formes connues de la Forme sauvage
+import { wildShapeArgs } from './_creatures.js'; // 2.5 (J3) : formes connues de la Forme sauvage
 import { dist, distNum, distText } from '../core/units.js';
 
 // icônes propres au chantier (dessins originaux 24×24)
@@ -696,7 +696,7 @@ export async function featureFlow(ctx, c, id, o = {}) {
       { id: 'target', label: t('g1.feat.target'), type: 'seg', value: 'self', options: [['self', t('g1.target.self')], ['other', t('g1.target.other')]] });
   }
   if (id === 'divine-spark') fields.push({ id: 'mode', label: t('g1.feat.mode'), type: 'seg', value: 'heal', options: [['heal', t('g1.mode.heal')], ['harm', t('g1.mode.harm')]] }, { id: 'target', label: t('g1.feat.target'), type: 'seg', value: 'other', options: [['self', t('g1.target.self')], ['other', t('g1.target.other')]] });
-  // Forme sauvage (2.4, J3) : avec des formes connues sur la fiche, la forme se choisit dans la liste (sa carte suit l'effet)
+  // Forme sauvage (2.5, J3) : avec des formes connues sur la fiche, la forme se choisit dans la liste (sa carte suit l'effet)
   const knownForms = id === 'wild-shape' && (cur.sheet.creatures || []).some((x) => x.kind === 'wildshape');
   if (knownForms) { const extra = await wildShapeArgs(ctx, cur); if (extra === null) return null; Object.assign(args, extra); }
   if (id === 'wild-shape' && !knownForms) fields.push({ id: 'form', label: t('g1.feat.form'), maxlength: 60 });

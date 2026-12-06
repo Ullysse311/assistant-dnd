@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, J3) : créatures du personnage (views/_creatures.js : fiche, Mon tour, combat) */
+/* 2.5 (J3) : créatures du personnage (views/_creatures.js : fiche, Mon tour, combat) */
 .cr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 /* .list > li (thème de base) est en flex : les lignes de créature sont des grilles d'une colonne */
 .list > li.cr-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 0; min-width: 0; }

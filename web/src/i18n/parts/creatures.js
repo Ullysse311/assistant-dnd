@@ -1,4 +1,4 @@
-// 2.4 (lot 4, J3) : créatures du personnage (familier, destrier, Forme sauvage, morts-vivants animés). Mêmes clés en
+// 2.5 (J3) : créatures du personnage (familier, destrier, Forme sauvage, morts-vivants animés). Mêmes clés en
 // français et en anglais. Les termes de jeu (noms de sorts, d'aptitudes, d'états) passent par term()/termText().
 const fr = {
   'cr.title': 'Créatures',

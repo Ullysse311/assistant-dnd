@@ -1,4 +1,4 @@
-// 2.4 (lot 4, M6 + M8) : salles de donjon (fiche, texte à lire, rencontre, trésor) et pièges du SRD, vue Carte et écran
+// 2.5 (M6 + M8) : salles de donjon (fiche, texte à lire, rencontre, trésor) et pièges du SRD, vue Carte et écran
 // de table. Mêmes clés en français et en anglais. Termes de jeu (tests, sauvegardes, dégâts, états) : ctx.termText.
 const fr = {
   'dj.title': 'Salles et pièges',

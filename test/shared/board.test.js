@@ -121,7 +121,7 @@ test('opérations : ajout, déplacement, modification, suppression, réglages ; 
   b = applyBoardOp(b, { op: 'reveal', ids: ['m1'] }, full, ext);
   assert.deepEqual(b.tokens.filter((t) => t.hidden).map((t) => t.id), ['m2']);
   b = applyBoardOp(b, { op: 'reveal' }, full, ext);
-  // 2.4 (M8) : « Montrer les jetons cachés » laisse les pièges cachés ; un piège se montre en le nommant
+  // 2.5 (M8) : « Montrer les jetons cachés » laisse les pièges cachés ; un piège se montre en le nommant
   assert.deepEqual(b.tokens.filter((t) => t.hidden).map((t) => t.id), ['m2']);
   b = applyBoardOp(b, { op: 'reveal', ids: ['m2'] }, full, ext);
   assert.equal(b.tokens.filter((t) => t.hidden).length, 0);

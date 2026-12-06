@@ -1,4 +1,4 @@
-/* Actions de fiche des créatures du personnage (2.4, J3) : ajouter, retirer, PV, états, réglages. Elles passent par
+/* Actions de fiche des créatures du personnage (2.5, J3) : ajouter, retirer, PV, états, réglages. Elles passent par
    apply() comme les autres (révision, historique, annulation) ; le modèle et les règles sont dans shared/creatures.js.
    Le serveur résout le bloc de stats d'une référence (services/creatures.js) et le passe en `block` ; sans référence,
    le client peut fournir un bloc déjà figé (`stats`), ou rien (créature libre : nom, PV, CA). */

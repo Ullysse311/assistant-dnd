@@ -121,7 +121,7 @@ export const FEATURES = [
   { id: 'wild-shape', en: 'Wild Shape', fr: 'Forme sauvage', page: 42, req: (s) => (classLevel(s, 'druid') >= 2 ? 1 : 0), resource: 'wild-shape', cost: 1, action: 'bonus',
     run: (s, a, X) => {
       const lvl = classLevel(s, 'druid');
-      // 2.4 (J3) : forme connue de la fiche (créature « wildshape ») ; sa carte (CA, vitesses, attaques) suit l'effet
+      // 2.5 (J3) : forme connue de la fiche (créature « wildshape ») ; sa carte (CA, vitesses, attaques) suit l'effet
       const known = a.creature ? (Array.isArray(s.creatures) ? s.creatures : []).find((c) => c && c.kind === 'wildshape' && c.id === a.creature) : null;
       if (a.creature && !known) X.fail(X.t('Forme inconnue : ajoute-la d’abord à tes formes connues.', 'Unknown form: add it to your known forms first.'), 'wild-form-unknown');
       const formEn = known ? creatureName(known, 'en') : a.form, formFr = known ? creatureName(known, 'fr') : a.form;

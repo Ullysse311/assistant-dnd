@@ -36,7 +36,7 @@ import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
 import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
-import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.4 (J3) : créatures du personnage
+import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : créatures du personnage
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)

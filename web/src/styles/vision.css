@@ -1,4 +1,4 @@
-/* Plateau : vision et lumière (lot 4, M9). Le voile lui-même est dessiné en SVG (couleurs fixes : la nuit est la même
+/* Plateau : vision et lumière (2.5, M9). Le voile lui-même est dessiné en SVG (couleurs fixes : la nuit est la même
    sous tous les thèmes, voir views/_carte-veil.js) ; ici, l'encadré du MJ, les boutons des sources et les jetons hors
    de vue du groupe (vue du MJ). */
 .ct-tok.unseen > svg { opacity: .62; filter: grayscale(.55) drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }

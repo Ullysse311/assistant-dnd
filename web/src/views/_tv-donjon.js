@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, M6) : salle montrée sur l'écran de table par le MJ (services/dungeon.js, tvExtra : le serveur ne l'envoie
+/* 2.5 (M6) : salle montrée sur l'écran de table par le MJ (services/dungeon.js, tvExtra : le serveur ne l'envoie
    que si la salle est au moins en partie révélée et que la carte est à l'écran). La carte se cadre sur la salle (une
    case de marge) et son texte à lire s'affiche en grand à côté, si le MJ l'a choisi. */
 

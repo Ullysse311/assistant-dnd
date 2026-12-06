@@ -1,4 +1,4 @@
-// 2.4 (J3) « Créatures du personnage » : bloc résolu par le serveur, droits (joueur, MJ, autres), partage, annulation,
+// 2.5 (J3) « Créatures du personnage » : bloc résolu par le serveur, droits (joueur, MJ, autres), partage, annulation,
 // combat (allié contrôlé par son joueur, une seule vérité pour les PV : la fiche), zone, Forme sauvage
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

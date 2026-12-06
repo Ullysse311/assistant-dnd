@@ -19,7 +19,7 @@ import { creatureName, creatureHpState, wildFormOf } from '../../shared/creature
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
 function sheetAc(sheet) {
-  // 2.4 (J3) : en Forme sauvage, la CA est celle du bloc de la bête (SRD 5.2.1 : le bloc remplace les statistiques)
+  // 2.5 (J3) : en Forme sauvage, la CA est celle du bloc de la bête (SRD 5.2.1 : le bloc remplace les statistiques)
   const wf = wildFormOf(sheet);
   if (wf?.creature && Number.isFinite(Number(wf.creature.ac))) return Number(wf.creature.ac);
   const R = rulesSync();
@@ -118,7 +118,7 @@ function canDrive(actor, row) { return actor.isGm || row.created_by === actor.us
  */
 const sees = (actor, c) => actor.isGm || (c.addedBy && c.addedBy === actor.userId);
 
-// ------------------------------------------------------------ créatures du personnage (2.4, J3)
+// ------------------------------------------------------------ créatures du personnage (2.5, J3)
 // Un familier, un destrier, un mort-vivant animé… entre dans l'ordre comme allié (kind « ally ») qui porte
 // creature: { charId, id } : son joueur le contrôle (ownerId : « c'est à toi », tour suivant, initiative), le MJ garde
 // la main. Une seule vérité pour ses PV, sa CA et ses états : la fiche du personnage (sheet.creatures), lue à chaque
@@ -230,7 +230,7 @@ export function project(ctx, actor, row) {
       out.conditions = st.conditions;
       if (st.exhaustion) out.exhaustion = st.exhaustion;
     } else if (c.creature) {
-      // créature du personnage (2.4, J3) : PV, CA et états lus sur la fiche, selon ce que son joueur partage
+      // créature du personnage (2.5, J3) : PV, CA et états lus sur la fiche, selon ce que son joueur partage
       const { ch, cr } = creatureOfRow(chars.get(c.creature.charId), c);
       const level = !ch ? 'name' : ch.owner_id === actor.userId ? 'owner' : actor.isGm ? ch.share_gm : ch.share_group;
       out.canEdit = c.ownerId === actor.userId || !!actor.isGm;
@@ -446,7 +446,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   let entry = null; // { code, p, secret }
   const extra = []; // lignes secrètes du meneur en plus (recharges, concentration…), après la ligne principale
   const zoneLines = []; // lignes « hp » d'une zone appliquée (secrètes selon la créature, comme un « update »)
-  const sheetHits = []; // dégâts d'une zone sur des créatures de personnages (2.4, J3) : écrits sur leur fiche ensuite
+  const sheetHits = []; // dégâts d'une zone sur des créatures de personnages (2.5, J3) : écrits sur leur fiche ensuite
   let callPush = false;
   const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
   const before = s.order[s.turn]?.id;
@@ -583,7 +583,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const rows = [], pcs = [];
       for (const c of targets) {
         if (c.kind === 'pc') { if (c.characterId) pcs.push({ characterId: c.characterId, name: c.name, ownerId: c.ownerId || null, taken: null }); continue; }
-        // créature du personnage (2.4, J3) : son bloc figé sur la fiche (résistances, sauvegardes)
+        // créature du personnage (2.5, J3) : son bloc figé sur la fiche (résistances, sauvegardes)
         const block = c.creature ? creatureOf(ctx, actor.campaignId, c).cr?.stats || null : c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
         const mods = damageMods(block, type);
         const row = { id: c.id, name: c.name, hidden: !!c.hidden, ...mods, lrLeft: c.mon?.lr?.left || 0, useLr: false };
@@ -764,7 +764,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
 }
 
 /**
- * Une créature du personnage rejoint le combat (2.4, J3) : { characterId, creatureId, init? }. Son joueur ou le MJ
+ * Une créature du personnage rejoint le combat (2.5, J3) : { characterId, creatureId, init? }. Son joueur ou le MJ
  * (ou le meneur du combat) l'inscrit ; le destrier (Find Steed) partage l'initiative de son cavalier s'il est déjà
  * dans l'ordre (il joue juste après lui : les personnages passent d'abord à égalité) ; les autres ont leur propre jet.
  */

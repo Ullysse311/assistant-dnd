@@ -30,7 +30,7 @@ import { durationText } from './_perso-logic.js'; // lecture seule (chantier R2)
 import { soirHooks } from './_soiree.js';
 import { srdRef, peekName, condRule, ruleOf } from './_peek.js';
 import { savedRollsHtml } from './_jets-enreg.js'; // jets enregistrés (2.3, J6)
-import { creaturesTurnHtml, wildShapeArgs } from './_creatures.js'; // créatures du personnage (2.4, J3)
+import { creaturesTurnHtml, wildShapeArgs } from './_creatures.js'; // créatures du personnage (2.5, J3)
 
 const signA = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const actionTerm = (id) => ACTIONS_COMBAT.find((a) => a.id === id) || { en: id, fr: id };
@@ -448,7 +448,7 @@ registerGlobalActions({
     const inCombat = !!me || !!ch.sheet.combat?.active;
     if (it.feature) {
       // aptitude en un geste (moteur) : ressource, effet SRD, case cochée ; propositions en boutons (gestionnaire commun)
-      // Forme sauvage (2.4, J3) : la forme connue à prendre se choisit ici (sa carte apparaît avec l'effet)
+      // Forme sauvage (2.5, J3) : la forme connue à prendre se choisit ici (sa carte apparaît avec l'effet)
       const known = it.feature === 'wild-shape' && (ch.sheet.creatures || []).some((x) => x.kind === 'wildshape');
       const extra = known ? await wildShapeArgs(ctx, ch) : {};
       if (extra === null) return;

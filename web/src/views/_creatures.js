@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, J3) « Créatures du personnage » : interface. Fichier « _ » : pas une vue.
+/* 2.5 (J3) « Créatures du personnage » : interface. Fichier « _ » : pas une vue.
    - fiche : section « Créatures » (familier, destrier, morts-vivants, autres ; formes connues de la Forme sauvage),
      carte de la forme sauvage prise (elle apparaît avec l'effet et disparaît avec lui) ;
    - Mon tour (combat et mode Soirée) : mes créatures, leur tour, leurs attaques, « Faire entrer » dans le combat ;

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""2.4 (lot 4, M6 + M8) salles de donjon et pièges du SRD, contre le VRAI serveur (run.py --real).
+"""2.5 (M6 + M8) salles de donjon et pièges du SRD, contre le VRAI serveur (run.py --real).
 Noah (MJ) en français au téléphone (390 px) : carte « Salles et pièges » d'un donjon sous brouillard, fiche d'une
 salle (nom, texte à lire, description, rencontre liée, trésor), jamais servie à julien ; « Poser un piège » (Collapsing Roof
 du SRD 5.2.1, tranche selon le niveau du groupe, jeton caché), « Demander » (demande de jet M1, notée au journal

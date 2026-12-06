@@ -1,4 +1,4 @@
-// Créatures du personnage (2.4, J3) : bloc de stats résolu côté serveur, droits, résumé pour qui ne voit que l'état.
+// Créatures du personnage (2.5, J3) : bloc de stats résolu côté serveur, droits, résumé pour qui ne voit que l'état.
 // Les créatures vivent dans la fiche (sheet.creatures) et changent par les actions du moteur (creatureAdd…) : révision,
 // historique, annulation. Une seule vérité pour leurs PV : la fiche (le combat et le plateau les lisent).
 // Droits : le joueur de la fiche ; le MJ de la campagne aussi pour ces seules actions (il garde la main en combat).

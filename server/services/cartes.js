@@ -18,7 +18,7 @@ export const fullMapView = (actor, row) => !!row && !!actor && !actor.display &&
 
 /** data sans le plateau de jeu (jetons, gabarits : servis par services/board.js, projetés pour chacun) ni la carte de
     région (2.4 : routes, dangers, événements des cases : servis par services/region.js, projetés pour chacun) ni les
-    pièges posés et l'écran de table du donjon (2.4, M6-M8 : services/dungeon.js, MJ et auteur seulement). */
+    pièges posés et l'écran de table du donjon (2.5, M6-M8 : services/dungeon.js, MJ et auteur seulement). */
 const SIDE_KEYS = ['board', 'region', 'dungeon'];
 const withoutBoard = (data) => (data && typeof data === 'object' && SIDE_KEYS.some((k) => k in data) ? (({ board: _b, region: _r, dungeon: _d, ...rest }) => rest)(data) : data);
 /** data telle qu'un lecteur doit la recevoir (seules les entrées « map » sont concernées). */
@@ -35,7 +35,7 @@ export function projectEntryData(actor, row, data) {
  */
 export function guardMapWrite(actor, row, before, after) {
   if (!row || row.type !== 'map' || !after || typeof after !== 'object') return after;
-  // plateau de jeu (2.2), carte de région (2.4) et donjon (2.4, M6-M8) : jamais écrits par ici, quel que soit l'auteur
+  // plateau de jeu (2.2), carte de région (2.4) et donjon (2.5, M6-M8) : jamais écrits par ici, quel que soit l'auteur
   // (seulement par services/board.js, services/region.js et services/dungeon.js)
   const keepBoard = (out) => {
     for (const k of SIDE_KEYS) { if (before && before[k] !== undefined) out[k] = before[k]; else delete out[k]; }

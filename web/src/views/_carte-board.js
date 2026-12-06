@@ -19,9 +19,9 @@ import { condText, hpWord } from './_soiree.js';
 import { stState, stFocus, stFit, stKeepVisible } from './_carte-stage.js';
 import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } from './_carte-tokens.js';
 import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, combatantsInTemplate, BOARD_LIMITS } from '../../../shared/board.js';
-import { creatureName } from '../../../shared/creatures.js'; // 2.4 (J3) : jetons des créatures des personnages
+import { creatureName } from '../../../shared/creatures.js'; // 2.5 (J3) : jetons des créatures des personnages
 import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
-import * as VIS from './_carte-vision.js'; // vision et lumière (lot 4, M9)
+import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
@@ -126,7 +126,7 @@ export function exportLayer(ctx, map, m, { full = false } = {}) {
   if (!b || (!(b.tokens || []).length && !(b.templates || []).length && !b.vision?.on)) return '';
   const combat = ctx.store.get(combatKey(ctx))?.current || null;
   const hidden = (combat?.order || []).filter((c) => c.hidden).map((c) => c.id);
-  // vision activée (lot 4) : l'export des joueurs a leur voile et seulement les jetons que voit le groupe
+  // vision activée (2.5) : l'export des joueurs a leur voile et seulement les jetons que voit le groupe
   const veil = full && d.canEdit ? '' : VIS.exportVeil(ctx, map, m, d, hidden);
   return veil + exportBoardSvg(m, b, {
     full: full && !!d.canEdit,
@@ -147,7 +147,7 @@ export function exportLayer(ctx, map, m, { full = false } = {}) {
 export function layerHtml(ctx, map, m, bd) {
   if (!m || !bd?.b) return '';
   const combat = bd.b.tokens.some((t) => t.combatantId) ? useCombat(ctx) : null;
-  // MJ qui « voit comme les joueurs » (vision et lumière, lot 4) : le plateau projeté comme pour le groupe
+  // MJ qui « voit comme les joueurs » (vision et lumière, 2.5) : le plateau projeté comme pour le groupe
   const sb = VIS.previewBoard(ctx, map, bd, (combat?.order || []).filter((c) => c.hidden).map((c) => c.id));
   const b = sb.b;
   const W = m.width, H = m.height;
@@ -230,7 +230,7 @@ function tokenCard(ctx, map, m, bd, t, combat) {
   const mine = t.ctrl && t.ctrl === ctx.me?.id;
   const may = canDrag(ctx, bd, t);
   const hint = may ? th('plateau.card.hintMove') : mine && !bd.b.playersMove ? th('plateau.card.hintAsk') : '';
-  const vb = VIS.tokenBits(ctx, map, m, bd, t); // lumière portée, vision dans le noir (lot 4)
+  const vb = VIS.tokenBits(ctx, map, m, bd, t); // lumière portée, vision dans le noir (2.5)
   const gm = bd.canEdit ? `<div class="row ct-selacts">
       <button type="button" class="btn sm" data-a="tok-edit">${icon('edit')}<span>${th('plateau.card.edit')}</span></button>
       <button type="button" class="btn sm${t.hidden ? ' primary' : ''}" data-a="tok-hide" aria-pressed="${!!t.hidden}">${icon(t.hidden ? 'eye' : 'eyeoff')}<span>${th(t.hidden ? 'plateau.card.reveal' : 'plateau.card.hide')}</span></button>
@@ -289,7 +289,7 @@ function settingsBox(ctx, map, bd) {
   const { th, icon } = ctx;
   const b = bd.b;
   const gm = isGm(ctx);
-  const hidden = b.tokens.filter((t) => t.hidden && t.k !== 'trap').length; // les pièges restent cachés (2.4, M8)
+  const hidden = b.tokens.filter((t) => t.hidden && t.k !== 'trap').length; // les pièges restent cachés (2.5, M8)
   const group = map.visibility === 'group';
   return `<details class="ct-bset" data-key="bset"><summary>${icon('gear')} ${th('plateau.settings')}</summary>
     <label class="check"><input type="checkbox" data-a="bt-pmove"${b.playersMove ? ' checked' : ''}><span>${th('plateau.set.playersMove')}<small>${th('plateau.set.playersMoveHint')}</small></span></label>
@@ -411,7 +411,7 @@ function liveSend(ctx, map, m, bd) {
   TD.lastCell = c; TD.lastSent = Date.now(); TD.inflight = true;
   const id = TD.id;
   send(ctx, map, { op: 'move', id, x: at[0], y: at[1] }, { quiet: true })
-    // vision activée (lot 4) : la vue du groupe (et ce qu'elle montre) suit le jeton pendant le glisser
+    // vision activée (2.5) : la vue du groupe (et ce qu'elle montre) suit le jeton pendant le glisser
     .then((res) => { if (TD.t === 'tok' && TD.id === id && res?.board?.vision?.on) ctx.store.patch(boardKey(ctx, map.id), (d) => (d ? { ...d, board: res.board } : d)); })
     .catch(() => {}).finally(() => { if (TD.id === id) TD.inflight = false; });
 }
@@ -519,7 +519,7 @@ export function addSheet(ctx, map, m, bd) {
   const monsters = useMonsters(ctx).data || [];
   const lang = getLang() === 'en' ? 'en' : 'fr';
   const onBoard = new Set(bd.b.tokens.map((t) => t.charId).filter(Boolean));
-  // 2.4 (J3) : créatures des personnages (familier, destrier, morts-vivants…) : jeton relié (cr), déplacé par son joueur
+  // 2.5 (J3) : créatures des personnages (familier, destrier, morts-vivants…) : jeton relié (cr), déplacé par son joueur
   const crKey = (c, x) => `${c.id}:${x.id}`;
   const onBoardCr = new Set(bd.b.tokens.map((t) => t.cr).filter(Boolean));
   const crs = chars.flatMap((c) => (c.sheet?.creatures || c.creatures || []).filter((x) => x.kind !== 'wildshape' && x.active !== false).map((x) => ({ c, x })));
@@ -752,7 +752,7 @@ export function boardActions(env) {
     },
     'bt-reveal-all': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;
-      const hid = c.bd.b.tokens.filter((t) => t.hidden && t.k !== 'trap'); // les pièges restent cachés (2.4, M8)
+      const hid = c.bd.b.tokens.filter((t) => t.hidden && t.k !== 'trap'); // les pièges restent cachés (2.5, M8)
       const n = hid.length;
       if (!(await ctx.confirm(ctx.t('plateau.set.revealAllQ', { n }), { ok: ctx.t('plateau.card.reveal') }))) return;
       await send(ctx, c.map, { op: 'reveal' });
@@ -770,7 +770,7 @@ export function boardActions(env) {
     ...VIS.visionActions({ cur, send: (ctx, map, body) => send(ctx, map, body) }),
   };
 }
-/** Case choisie (vue Carte) : porte ouverte ou fermée, lumière posée ici (vision et lumière, lot 4). */
+/** Case choisie (vue Carte) : porte ouverte ou fermée, lumière posée ici (vision et lumière, 2.5). */
 export const cellVision = (ctx, map, m, bd, i) => VIS.cellBits(ctx, map, m, bd, i);
 export const boardBinds = {
   'bt-size': (v, ctx) => {

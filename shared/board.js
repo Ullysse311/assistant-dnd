@@ -6,12 +6,12 @@
    map.data.board (facultatif ; jamais écrit par PATCH de l'entrée, jamais servi avec elle : routes /board) :
      tokens    [{ id, k (KINDS), name, x, y (centre, unités de carte), size (SIZES), color?, hidden?: true,
                   ctrl? (userId du joueur qui peut le déplacer), charId?, combatantId?, srd? (monstre du SRD : MJ
-                  seulement), note? (MJ seulement), cr? (créature d'un personnage « idPerso:idCréature », 2.4 J3) }]
+                  seulement), note? (MJ seulement), cr? (créature d'un personnage « idPerso:idCréature », 2.5 J3) }]
      templates [{ id, shape (SHAPES), x, y (point d'origine), dir (degrés), size (pieds), color? }]
      playersMove  bool : un joueur déplace son propre jeton (ctrl === lui)
      ft        pieds par case (5 par défaut)
      tv, tvAt  carte montrée sur l'écran de table (la plus récente l'emporte)
-     vision    (lot 4, M9) vision et lumière : format et calcul dans shared/vision.js
+     vision    (2.5, M9) vision et lumière : format et calcul dans shared/vision.js
    Projection (lecteur qui n'est ni l'auteur ni MJ, écran de table) : jetons cachés retirés, jetons liés à un
    combattant caché retirés, jetons qui ne sont pas des personnages de joueurs (ni leurs créatures) posés sur une case sous le brouillard
    retirés, notes du MJ et monstre du SRD retirés (un jeton « Silhouette » ne trahit pas le vampire) ; vision activée :
@@ -93,7 +93,7 @@ export function tokenFromCombatant(c, { id, x, y, size = 'M' }) {
   const t = { id, k, name: String(c.name || '').slice(0, BOARD_LIMITS.name), x, y, size: SIZE_IDS.includes(size) ? size : 'M', combatantId: c.id };
   if (c.kind === 'pc' && c.ownerId) { t.ctrl = c.ownerId; t.color = playerColor(c.ownerId); }
   if (c.kind === 'pc' && c.characterId) t.charId = c.characterId;
-  // créature d'un personnage (2.4, J3) : son joueur la déplace, à sa couleur
+  // créature d'un personnage (2.5, J3) : son joueur la déplace, à sa couleur
   if (c.creature?.charId && c.creature?.id) { t.cr = `${c.creature.charId}:${c.creature.id}`; if (c.ownerId) { t.ctrl = c.ownerId; t.color = playerColor(c.ownerId); } }
   if (c.srd?.id && isRef(c.srd.id)) t.srd = c.srd.id;
   if (c.hidden) t.hidden = true;
@@ -248,7 +248,7 @@ export function normalizeBoard(b, ext = {}) {
 export function projectBoard(board, { full = false, mapData = null, hiddenCombatants = null, sight = null } = {}) {
   let b;
   try { b = normalizeBoard(board); } catch { b = normalizeBoard(null); }
-  // vision (lot 4) : sight = vue du groupe calculée avec toute la carte (services/vision.js) ; { level, lit, eyes, ambient, clock }
+  // vision (2.5) : sight = vue du groupe calculée avec toute la carte (services/vision.js) ; { level, lit, eyes, ambient, clock }
   if (full) return b.vision && sight?.level ? { ...b, sight: sightRle(sight.level), lit: litRle(sight.lit), eyes: sight.eyes, amb: sight.ambient } : b;
   let shownAt = () => true;
   let rev = null;
@@ -378,7 +378,7 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
       case 'reveal': {
         if (!full) deny();
         const ids = Array.isArray(o.ids) ? new Set(o.ids) : null;
-        // « tout montrer » laisse les pièges cachés (2.4, M8) : un piège se montre seul, en le désignant
+        // « tout montrer » laisse les pièges cachés (2.5, M8) : un piège se montre seul, en le désignant
         for (const t of b.tokens) if (ids ? ids.has(t.id) : t.k !== 'trap') delete t.hidden;
         return b;
       }
@@ -387,7 +387,7 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         if (o.what === 'templates') b.templates = []; else b.tokens = [];
         return b;
       }
-      // vision et lumière (lot 4) : shared/vision.js
+      // vision et lumière (2.5) : shared/vision.js
       case 'vision': case 'light': case 'unlight': case 'door': case 'eye': {
         if (!full) deny();
         return applyVisionOp(b, o, ext);

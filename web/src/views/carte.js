@@ -976,7 +976,7 @@ function renderView(ctx) {
   if (bd?.b && !ctx.ui.ct) BD.autoFit(map, s.m, bd);
   // carte de région vivante (2.4) : en mode « Voir », sur une carte quadrillée, en ligne
   const rg = !offline && s.m && !ctx.ui.ct ? RG.useRegion(ctx, map, s.m) : null;
-  // salles de donjon et pièges (2.4, M6 + M8) : en mode « Voir », MJ, carte quadrillée, en ligne
+  // salles de donjon et pièges (2.5, M6 + M8) : en mode « Voir », MJ, carte quadrillée, en ligne
   const dj = !offline && s.m && !ctx.ui.ct && s.view === 'full' ? DJ.useDungeon(ctx, map, s.m) : null;
   const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';
   const offBanner = offline ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(offline.at) })}</span></div>` : '';

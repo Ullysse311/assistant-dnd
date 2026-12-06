@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""2.4 (lot 4, J3) créatures du personnage, contre le VRAI serveur (run.py --real).
+"""2.5 (J3) créatures du personnage, contre le VRAI serveur (run.py --real).
 julien (Tobin, français, téléphone 390) ajoute un familier depuis la section « Créatures » de sa fiche (forme Chat,
 Fée, nommé « Moustache ») : la carte montre ses PV, sa CA et ses attaques ; un dégât au pavé est porté sur la fiche.
 En combat, julien fait entrer Moustache depuis « Mes créatures » (initiative lancée) ; noah (MJ, anglais, PC 1366)

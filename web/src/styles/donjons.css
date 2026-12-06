@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, M6 + M8) : salles de donjon et pièges (carte « Salles et pièges » de la vue Carte, case choisie, écran
+/* 2.5 (M6 + M8) : salles de donjon et pièges (carte « Salles et pièges » de la vue Carte, case choisie, écran
    de table : texte à lire). Téléphone d'abord : lignes et boutons de 44 px, rien ne déborde à 390 px. */
 .dj-card { display: grid; gap: 8px; }
 .dj-card > h2 { display: flex; align-items: center; gap: 6px; margin: 0; }

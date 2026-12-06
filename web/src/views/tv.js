@@ -136,7 +136,7 @@ function boardHtml(ctx, bv, combat) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   if (tb) { const pad = m.cell * 2; x0 = tb.x0 - pad; y0 = tb.y0 - pad; x1 = tb.x1 + pad; y1 = tb.y1 + pad; }
   if (rb) { x0 = Math.min(x0, rb.x); y0 = Math.min(y0, rb.y); x1 = Math.max(x1, rb.x + rb.w); y1 = Math.max(y1, rb.y + rb.h); }
-  // salle montrée par le MJ (2.4, M6) : le cadre se pose sur elle
+  // salle montrée par le MJ (2.5, M6) : le cadre se pose sur elle
   const fb = focusFrame(m, bv);
   if (fb) ({ x0, y0, x1, y1 } = fb);
   if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = m.width; y1 = m.height; }
@@ -158,7 +158,7 @@ function boardHtml(ctx, bv, combat) {
   };
   const order = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
   const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));
-  // vision et lumière (lot 4) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
+  // vision et lumière (2.5) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
   const layer = `${veilSvg(m, bv.board)}${templatesSvg(m, bv.board?.templates || [], { board: bv.board })}${tokensSvg(m, sorted, face)}`;
   svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);
   return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>

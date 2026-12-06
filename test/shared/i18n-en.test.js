@@ -29,7 +29,7 @@ const down = (s) => after(s, ['damage', { amount: s.hp.current }]);
 const dead = (s) => after(down(s), ['deathSave', { result: 'nat1' }], ['deathSave', { result: 'failure' }]);
 const fighter = (lvl = 5, o = {}) => base({ species: 'halfling', classes: [{ id: 'fighter', level: lvl }], abilities: { str: 16, con: 14, int: 8 }, ...o });
 
-// 2.4 (J3) : blocs de stats au format des données SRD (extraits)
+// 2.5 (J3) : blocs de stats au format des données SRD (extraits)
 const CAT = { id: 'cat', n: 'Cat', fr: 'Chat', sz: 'Tiny', ty: 'beast', ac: 12, hp: 2, spd: '40 ft., Climb 40 ft.', ab: [3, 15, 10, 3, 12, 7], cr: 0, ac_: [['Scratch', 'Melee Attack Roll: +4, reach 5 ft. Hit: 1 Slashing damage.']] };
 const WOLF = { id: 'wolf', n: 'Wolf', fr: 'Loup', sz: 'Medium', ty: 'beast', ac: 12, hp: 11, spd: '40 ft.', ab: [14, 15, 12, 3, 12, 6], cr: 0.25, ac_: [['Bite', 'Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage. If the target is a Large or smaller creature, it has the Prone condition.']] };
 const ZOMBIE = { id: 'zombie', n: 'Zombie', fr: 'Zombi', sz: 'Medium', ty: 'undead', ac: 8, hp: 15, spd: '20 ft.', ab: [13, 6, 16, 3, 6, 5], cr: 0.25, tr: [['Undead Fortitude', 'If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead.']], ac_: [['Slam', 'Melee Attack Roll: +3, reach 5 ft. Hit: 4 (1d6 + 1) Bludgeoning damage.']] };
@@ -141,7 +141,7 @@ const SCENARIOS = [
   ['learn', () => base(), { kind: 'tool', id: 'smiths-tools', reason: 'Downtime' }],
   ['learn', () => base(), { kind: 'language', name: 'Elfique', nameEn: 'Elvish' }],
   ['downtime', () => base(), { title: { fr: 'Fabriquer : Épée longue', en: 'Craft: Longsword' }, days: 3, status: 'progress' }],
-  // 2.4 (J3) : créatures du personnage (bloc résolu par le serveur, passé en `block`)
+  // 2.5 (J3) : créatures du personnage (bloc résolu par le serveur, passé en `block`)
   ['creatureAdd', () => base(), { kind: 'familiar', ref: 'cat', block: CAT, type: 'fey' }],
   ['creatureAdd', () => withCat(), { kind: 'familiar', ref: 'wolf', block: WOLF }],
   ['creatureAdd', () => base({ classes: [{ id: 'paladin', level: 5 }] }), { kind: 'steed', level: 3, type: 'fiend', name: 'Dawn' }],

@@ -55,7 +55,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
     ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}" aria-label="${esc(hpLabel)}">${hpInner}</button>`
     : `<div class="hud-hp tone-${tone(cur, max)}" role="group" aria-label="${esc(hpLabel)}">${hpInner}</div>`;
   // 2.0 : la CA ouvre le détail du calcul (même feuille que la pastille « CA » de la fiche, action globale g1-explain)
-  // 2.4 (J3) : en Forme sauvage, la CA est celle de la bête (SRD 5.2.1 p. 43) ; la fiche, elle, ne change pas
+  // 2.5 (J3) : en Forme sauvage, la CA est celle de la bête (SRD 5.2.1 p. 43) ; la fiche, elle, ne change pas
   const wild = wildFormOf(c.sheet)?.creature;
   const acN = wild ? wild.ac : d.ac;
   const acWhy = wild ? ` · ${termText('Wild Shape', 'Forme sauvage')}${t('ui.colon')}${creatureName(wild, ctx.lang)}` : '';

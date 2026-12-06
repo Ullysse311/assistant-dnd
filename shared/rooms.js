@@ -1,8 +1,8 @@
-/* 2.4 (lot 4, M6) : salles de donjon. Module pur, partagé par le serveur (services/dungeon.js, services/display.js) et
+/* 2.5 (M6) : salles de donjon. Module pur, partagé par le serveur (services/dungeon.js, services/display.js) et
    le client (views/_carte-donjon.js).
 
    Une salle est un rectangle de cases de la carte (map.data.rooms, clé réservée au MJ : jamais projetée aux joueurs).
-   Depuis la 2.4, chaque salle porte en plus, toutes facultatives (bornes : shared/mapdata.js LIMITS, vérifiées par
+   Depuis la 2.5, chaque salle porte en plus, toutes facultatives (bornes : shared/mapdata.js LIMITS, vérifiées par
    validateMapData) :
      id    identifiant stable (posé par l'éditeur à la première fiche remplie) : les pièges posés et l'écran de table
            désignent une salle par lui, pas par sa place dans la liste

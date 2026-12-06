@@ -1,4 +1,4 @@
-// 2.4 (lot 4, M6 + M8) : salles de donjon et pièges (logique dans shared/rooms.js et shared/traps.js).
+// 2.5 (M6 + M8) : salles de donjon et pièges (logique dans shared/rooms.js et shared/traps.js).
 //
 // - Catalogue des pièges (MJ) : les pièges du SRD de la version de règles de la campagne (2024 : SRD 5.2.1 ; 2014 :
 //   SRD 5.1), avec le passage du texte anglais de chacun, et les pièges maison du MJ (entrées « trap », visibilité MJ,

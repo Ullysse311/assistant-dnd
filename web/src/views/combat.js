@@ -40,7 +40,7 @@ function hpHtml(ctx, c, lead) {
     return `<span class="so-hp ${tone}"><b class="num">${esc(c.hp.current)}</b><span class="muted">/${esc(c.hp.max)} ${th('w.perso.hp')}</span>${c.hp.temp ? ` <span class="muted">+${esc(c.hp.temp)}</span>` : ''}</span>`;
   }
   if (!c.hpState) return '';
-  // créature d'un personnage (2.4, J3) : sa santé se lit comme celle d'un personnage (selon ce que son joueur partage)
+  // créature d'un personnage (2.5, J3) : sa santé se lit comme celle d'un personnage (selon ce que son joueur partage)
   if (c.kind !== 'pc' && !c.creature && !lead && !['down', 'dead'].includes(c.hpState)) return '';
   return `<span class="pill ${S.hpTone(c.hpState)} so-state">${c.kind !== 'pc' && ['down', 'dead'].includes(c.hpState) ? ctx.th('soiree.combat.defeated') : S.hpWord(c.hpState)}</span>`;
 }
@@ -116,7 +116,7 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
   }
   if (lead) tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.editOf', { name: c.name })}" title="${th('soiree.combat.editOf', { name: c.name })}">${icon('more')}</button>`);
   else if (mine && c.creature) {
-    // ma créature (2.4, J3) : PV et états écrits sur ma fiche (le serveur les y porte)
+    // ma créature (2.5, J3) : PV et états écrits sur ma fiche (le serveur les y porte)
     tools.push(`<button type="button" class="btn sm so-hpbtn" data-a="cb-dmg" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.hpOf', { name: c.name })}">${icon('heart')}<span>±</span></button>`);
     tools.push(`<button type="button" class="btn sm" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
   } else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-conds-all" data-char="${esc(c.characterId || '')}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);

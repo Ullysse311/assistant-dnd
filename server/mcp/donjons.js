@@ -1,4 +1,4 @@
-/* 2.4 (lot 4, M6 + M8) : connecteur Claude, salles de donjon et pièges (MJ). La logique est celle de l'appli :
+/* 2.5 (M6 + M8) : connecteur Claude, salles de donjon et pièges (MJ). La logique est celle de l'appli :
    services/dungeon.js (catalogue, pièges posés, jeton caché) et shared/traps.js, shared/rooms.js ; rien n'est recopié.
    - list_traps : pièges du SRD de la version de règles de la campagne et pièges maison ; un piège en détail (tranches,
      DD de détection et de désamorçage) ; ceux posés sur une carte.

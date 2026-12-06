@@ -1,4 +1,4 @@
-// Connecteur Claude 2.4 (lot 4, J3) : les créatures du personnage (familier, destrier, formes de la Forme sauvage,
+// Connecteur Claude 2.5 (2.5, J3) : les créatures du personnage (familier, destrier, formes de la Forme sauvage,
 // morts-vivants animés, autre créature). Lecture seule : les gestes passent par character_action (creatureAdd,
 // creatureHp, creatureCond, creatureSet, creatureRemove), avec les mêmes droits que l'appli (le joueur, et le MJ pour
 // ces seules actions) ; les jets d'attaque par roll_dice. Même règle que server/mcp/tools.js : services seulement,

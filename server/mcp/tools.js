@@ -28,7 +28,7 @@ import { computed } from '../services/sheetsummary.js';
 import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distText, speedParts } from './v2.js';
 import { TITLES_V2 } from './v2-text.js';
 import { registerV3 } from './v3.js';
-import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.4 (J3) : créatures du personnage
+import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.5 (J3) : créatures du personnage
 import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { resolveExpr } from '../../shared/savedrolls.js';
@@ -793,7 +793,7 @@ export function buildServer(ctx, user) {
   // ============================================================ 2.3 (lot « Soirée de jeu », T1) : marchand, tables, monstres maison, rencontres, plateau, demandes de jet
   registerV3({ ctx, server, lang, t, T, F, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, myCampaigns });
   registerCreatures({ ctx, lang, T, tool, ok, actorIn, actorForCharacter, campaignArg, RO });
-  // 2.5 (lot 4, M6 + M8) : salles de donjon et pièges (MJ)
+  // 2.5 (2.5, M6 + M8) : salles de donjon et pièges (MJ)
   registerDungeon({ ctx, lang, T, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)

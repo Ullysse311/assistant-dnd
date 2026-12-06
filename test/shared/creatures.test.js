@@ -1,4 +1,4 @@
-// 2.4 (J3) « Créatures du personnage » : modèle pur (shared/creatures.js) et actions de fiche (shared/rules/creatures.js)
+// 2.5 (J3) « Créatures du personnage » : modèle pur (shared/creatures.js) et actions de fiche (shared/rules/creatures.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

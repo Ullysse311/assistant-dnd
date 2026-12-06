@@ -13,7 +13,7 @@
      labels  [{ id, x, y (unités de carte), text, size: 1|2|3, gm?: true }]
      symbols [{ id, i (indice de case), s (SYMBOLS), gm?: true }]
      rooms   [{ x, y, w, h, id?, name?, note?, read?, enc?, loot? }]  salles (cases) : « révéler la salle » ; fiche de
-             la salle (2.4, M6 : identifiant, nom, description, texte à lire, rencontre liée, trésor ; shared/rooms.js)
+             la salle (2.5, M6 : identifiant, nom, description, texte à lire, rencontre liée, trésor ; shared/rooms.js)
                                                                                             — MJ seulement
      notes   { [indice]: texte }            notes secrètes par case ou hexagone             — MJ seulement
      gen     { type, seed, density, cols, rows, orient, grid, v, conv? }  paramètres du générateur — MJ seulement (la graine
@@ -454,7 +454,7 @@ export function validateMapData(d) {
     const ids = new Set();
     for (const r of d.rooms) {
       if (!r || ![r.x, r.y, r.w, r.h].every(Number.isInteger) || r.w < 1 || r.h < 1) throw new Error('salle invalide');
-      // fiche de la salle (2.4, M6) : champs facultatifs bornés ; identifiant unique
+      // fiche de la salle (2.5, M6) : champs facultatifs bornés ; identifiant unique
       if (r.id !== undefined && (!isId(r.id) || ids.has(r.id))) throw new Error('salle invalide');
       if (r.id !== undefined) ids.add(r.id);
       for (const [k, max] of [['name', LIMITS.roomName], ['note', LIMITS.roomText], ['read', LIMITS.roomText], ['loot', LIMITS.roomLoot]]) {

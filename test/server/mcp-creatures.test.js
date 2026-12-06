@@ -1,4 +1,4 @@
-// 2.4 (J3) connecteur Claude : list_creatures (créatures du personnage) et les gestes par character_action, avec les
+// 2.5 (J3) connecteur Claude : list_creatures (créatures du personnage) et les gestes par character_action, avec les
 // droits de l'appli (le joueur ; le MJ pour les seules actions de créature ; un autre joueur voit ce qui est partagé).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

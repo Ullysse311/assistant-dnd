@@ -1,4 +1,4 @@
-/* Plateau : vision et lumière (lot 4, M9). Mêmes clés en français et en anglais (anglais 100 % anglais). Les termes de
+/* Plateau : vision et lumière (2.5, M9). Mêmes clés en français et en anglais (anglais 100 % anglais). Les termes de
    jeu (Bright Light, Dim Light, Darkness, Darkvision, noms des sources de lumière) passent par termText dans la vue. */
 const fr = {
   'vis.title': 'Vision et lumière',

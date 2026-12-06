@@ -1,4 +1,4 @@
-// Lancer une rencontre préparée (2.4, lot 4) : extrait de l'outil start_encounter du connecteur Claude (server/mcp/v3.js)
+// Lancer une rencontre préparée (2.5) : extrait de l'outil start_encounter du connecteur Claude (server/mcp/v3.js)
 // pour servir aussi « Lancer la rencontre » d'une salle de donjon (services/dungeon.js). Les créatures de la rencontre
 // (blocs de stats de la référence de la campagne ou contenu maison, initiative tirée par le serveur) entrent dans un
 // nouveau combat, ou dans le combat en cours si merge ; des personnages joueurs peuvent y être inscrits. La rencontre
