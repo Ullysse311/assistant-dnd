@@ -1,5 +1,26 @@
 # Journal des versions
 
+## 2.5.0 (6 décembre 2026) — donjons et plateau : créatures du personnage, salles de donjon, pièges du SRD, vision et lumière
+
+**Aucune migration** : tout tient dans les fiches et les données des cartes déjà en place. Rien à faire pour l'administrateur, sinon déployer l'archive.
+
+En bref :
+
+- **Créatures du personnage** : familier, destrier, formes de la Forme sauvage et morts-vivants animés ont leur fiche (PV, états, bloc de stats de la version de règles), leurs attaques jouables depuis la fiche et Mon tour, leur tour au combat comme alliés du joueur et leur jeton sur le plateau.
+- **Salles de donjon** : chaque salle d'une carte porte son nom, son texte à lire, sa description pour le MJ, sa rencontre et son trésor ; **Révéler** dégage la salle et, au choix, la montre sur l'écran de table avec son texte en grand ; **Lancer la rencontre** pose les jetons dans la salle, et s'annule.
+- **Pièges du SRD** : les 8 pièges du SRD 5.2.1 (11 en règles 2014) prêts à poser, avec leur tranche de niveaux, leurs DD de détection et de désamorçage ; pièges maison du MJ ; chercher, désamorcer et déclencher passent par les demandes de jet et les dégâts de zone.
+- **Vision et lumière sur le plateau** : murs et portes qui cachent, torches et lanternes reliées au temps qui passe, vision dans le noir, lumière du jour selon l'heure du jeu ; les joueurs et l'écran de table ne voient que ce que voit le groupe, et le brouillard peut se lever au passage des jetons.
+- **Connecteur Claude** : 4 outils de plus (55) : créatures d'un personnage, pièges, poser un piège, fiche d'une salle ; `get_map` « comme les joueurs » tient compte de la vision.
+
+En détail :
+
+- **Créatures du personnage** (J3) : section **Créatures** de la fiche, ajout guidé par genre d'après le texte des règles : familier (une bête de FP 0), destrier (CA et PV selon le niveau, vol à partir du niveau 4), Forme sauvage (nombre de formes, FP maximal et vol selon le niveau de druide ; une forme hors règle est signalée, pas refusée), morts-vivants (squelette ou zombi, nombre selon l'emplacement), ou toute créature de la référence de la campagne. Le bloc de stats est toujours relu par le serveur dans la référence de la campagne, selon ce que le MJ montre aux joueurs. PV, états et attaques (jet d'attaque et dégâts avec les dés de l'appli, critique compris) ; en Forme sauvage, la carte de la bête apparaît et sa CA s'affiche dans le bandeau. Au combat, **Faire entrer** inscrit la créature comme alliée contrôlée par son joueur (le destrier prend l'initiative de son cavalier) ; ses PV restent ceux de la fiche, même quand le MJ inflige des dégâts ou une zone. Le MJ peut agir sur les créatures d'un joueur, et sur rien d'autre de sa fiche. Les autres joueurs voient un résumé selon le partage de la fiche.
+- **Salles de donjon** (M6) : en mode **Voir**, carte **Salles et pièges** du MJ ; une salle garde sa fiche quand on la déplace, qu'on convertit la carte en hexagones ou qu'on la régénère à la même taille. Le texte à lire envoyé à l'écran de table est une copie faite à l'envoi ; le cadre de la salle n'y apparaît que si elle est révélée. La logique de lancement est la même que celle du connecteur Claude.
+- **Pièges** (M8) : la tranche suit le niveau moyen du groupe (ou se choisit) ; un jeton caché va sur le plateau. **Demander** ouvre la demande de jet préremplie (Perception, Investigation, outils), et le journal du piège note les réponses ; **Déclencher** ouvre la feuille des dégâts de zone en combat, ou, hors combat, tire les dégâts côté serveur et demande la sauvegarde aux personnages (chacun reporte ses dégâts : aucune fiche n'est touchée par le MJ). Changement : **Montrer les jetons cachés** du plateau ne montre plus les pièges ; un piège se montre seul depuis sa fiche.
+- **Vision et lumière** (M9) : panneau **Vision** du plateau (MJ) : marche/arrêt, ambiance (vive, faible, noir, ou selon l'heure du jeu), brouillard levé au passage, aperçu « ce que voient les joueurs ». Lumières posées sur une case ou portées par un jeton (torche, lanterne, bougie, sorts de lumière, ténèbres magiques…), reliées à un suivi du temps qui passe : la torche s'éteint sur le plateau quand son temps est fini. Vision dans le noir lue sur la fiche ou le bloc, réglable par jeton ; portes ouvertes ou fermées case par case. Calcul côté serveur, en carrés comme en hexagones (moins de 25 ms sur une carte de 200 × 200). Limites : pas de perception aveugle ni de vision lucide, pas de lumière en cône.
+- **Tests navigateur** : `python3 test/e2e/run.py --real --jobs` répartit la suite sur plusieurs navigateurs en parallèle.
+- **Pour les développeurs** : `shared/creatures.js`, `shared/rooms.js`, `shared/traps.js`, `shared/vision.js` (logique commune au client et au serveur) ; `map.data.dungeon` et `map.data.board.vision` suivent la règle du plateau (jamais écrits par `PATCH` de la carte ni servis avec elle) ; pièges maison = entrées `trap` (visibles du seul MJ), écrites seulement par `/traps`.
+
 ## 2.4.0 (6 décembre 2026) — la boucle des expéditions : donner, horloges, intermèdes, préparatifs, carte de région vivante
 
 **Migration 012, automatique et additive** : une table neuve pour les dons entre personnages (`gifts`), créée au démarrage. Rien n'est modifié ni supprimé. Rien à faire pour l'administrateur, sinon déployer l'archive.

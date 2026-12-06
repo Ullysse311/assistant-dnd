@@ -2,6 +2,27 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.5.0 (6 December 2026) — dungeons and the board: character creatures, dungeon rooms, SRD traps, vision and light
+
+**No migration**: everything fits in the existing character sheets and map data. Nothing for the administrator to do but deploy the archive.
+
+In short:
+
+- **Character creatures**: familiars, steeds, Wild Shape forms and animated undead get their own sheet (HP, conditions, stat block from the rules version), attacks you can roll from the sheet and My turn, their own turn in combat as the player's allies, and a token on the board.
+- **Dungeon rooms**: each room of a map carries its name, read-aloud text, GM description, encounter and treasure; **Reveal** clears the room and, if you like, shows it on the table screen with its text in large type; **Start the encounter** places the tokens in the room, and can be undone.
+- **SRD traps**: the 8 traps of SRD 5.2.1 (11 on the 2014 rules) ready to place, with their level tier and detection and disarm DCs; GM homebrew traps; searching, disarming and triggering go through roll requests and area damage.
+- **Vision and light on the board**: walls and doors that block sight, torches and lanterns tied to the passing of time, darkvision, daylight following the in-game hour; players and the table screen only see what the party sees, and the fog can lift as tokens move.
+- **Claude connector**: 4 more tools (55): a character's creatures, traps, placing a trap, a room's sheet; `get_map` "as the players" takes vision into account.
+
+In detail:
+
+- **Character creatures** (J3): **Creatures** section of the sheet, with guided adding by kind following the rules text: familiar (a CR 0 beast), steed (AC and HP by level, flying from level 4), Wild Shape (number of forms, maximum CR and flying by Druid level; a form outside the rules is flagged, not refused), undead (skeleton or zombie, number by slot level), or any creature of the campaign's reference. The stat block is always read again by the server from the campaign's reference, according to what the GM shows players. HP, conditions and attacks (attack roll and damage with the app's dice, critical hits included); in Wild Shape, the beast's card appears and its AC shows in the header. In combat, **Bring in** adds the creature as an ally controlled by its player (the steed takes its rider's initiative); its HP stay those of the sheet, even when the GM deals damage or an area. The GM can act on a player's creatures, and on nothing else of the sheet. Other players see a summary, following the sheet's sharing.
+- **Dungeon rooms** (M6): in **View** mode, the GM's **Rooms and traps** card; a room keeps its sheet when moved, when the map is converted to hexes or regenerated at the same size. The read-aloud text sent to the table screen is a copy made when sent; the room's frame only appears there once it is revealed. Starting an encounter uses the same logic as the Claude connector.
+- **Traps** (M8): the tier follows the party's average level (or is chosen); a hidden token goes on the board. **Ask** opens a prefilled roll request (Perception, Investigation, tools) and the trap's log records the answers; **Trigger** opens the area damage sheet in combat or, out of combat, rolls the damage on the server and asks the characters for a saving throw (each player applies their own damage: the GM touches no sheet). Change: the board's **Show hidden tokens** no longer reveals traps; a trap is shown on its own from its sheet.
+- **Vision and light** (M9): the board's **Vision** panel (GM): on/off, ambient light (bright, dim, dark, or following the in-game hour), fog lifting as tokens move, a "what the players see" preview. Lights placed on a cell or carried by a token (torch, lantern, candle, light spells, magical darkness…), tied to a tracker of the passing of time: the torch goes out on the board when its time is up. Darkvision read from the sheet or stat block, adjustable per token; doors opened or closed cell by cell. Computed on the server, on squares and hexes alike (under 25 ms on a 200 × 200 map). Limits: no blindsight or truesight, no cone-shaped light.
+- **Browser tests**: `python3 test/e2e/run.py --real --jobs` spreads the suite over several browsers in parallel.
+- **For developers**: `shared/creatures.js`, `shared/rooms.js`, `shared/traps.js`, `shared/vision.js` (logic shared by client and server); `map.data.dungeon` and `map.data.board.vision` follow the board's rule (never written by the map's `PATCH` nor served with it); homebrew traps are `trap` entries (visible to the GM only), written only through `/traps`.
+
 ## 2.4.0 (6 December 2026) — the expedition loop: giving, clocks, downtime, preparations, living region map
 
 **Migration 012, automatic and additive**: one new table for gifts between characters (`gifts`), created at startup. Nothing is changed or deleted. Nothing to do for the administrator but deploy the archive.
