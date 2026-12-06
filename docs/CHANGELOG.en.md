@@ -2,6 +2,30 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.3.0 (6 December 2026) — game night: roll requests, full monster combat, area damage, table safety
+
+**Migrations 010 and 011, automatic and additive**: four new tables for roll requests (`roll_requests`, `roll_answers`) and safety tools (`safety_limits`, `safety_voters`, `safety_feedback`), created at startup. Nothing is changed or deleted. Nothing to do for the administrator but deploy the archive.
+
+In short:
+
+- **Ask for a roll**: the GM asks characters for a skill check, a saving throw or an ability check (DC shown or hidden, Advantage, secret); each player answers in one tap, with the app's dice or their own, and the server computes the roll from the sheet.
+- **Full monster combat**: legendary actions and resistances, Recharge, uses per day, Concentration and lair tracked under each creature's line, from its stat block.
+- **Area damage in one go**: one damage roll, each creature's saving throw, half on a success, resistances and immunities, and a roll request for the characters caught in it.
+- **Table safety**: private lines and veils (the table only reads an anonymous summary), an anonymous X-card during game night, an anonymous end-of-session check-in.
+- **Ready for tonight?**: before a session, the home screen lists what is left to sort out on your character (level up, spells, rest, effects, load, GM answers).
+- **Saved rolls**: your own formulas ("Sneak Attack", "Wild Magic table"), with sheet references worked out when you roll, in Dice and in My turn.
+- **Claude connector**: 12 more tools (51): buy from a shop, roll on a table, create a homebrew monster from a plain description, prepare and start an encounter, place pieces on a map, ask for and answer a roll, roll a saved roll.
+
+In detail:
+
+- **Ask for a roll**: common rolls in one tap, tonight's party ticked by default, an optional note. Each player asked gets an urgent banner (live and push notification). The server recomputes the roll from the sheet (bonus, exhaustion, conditions, Halfling Luck, automatic failure), sets who sees it (secret: the GM only) and records success when the DC is known. The GM follows the answers live (GM screen, game night mode), rolls for an absent player, closes the request. **Who notices?** compares tonight's party's Passive Perception to a DC.
+- **Monster combat**: the GM (or whoever added the creature) sees under its line what its stat block says, from the rules version or homebrew content: legendary actions and their cost (reset at the start of its turn), legendary resistances, Recharge rolled by the server at the start of its turn, "N/Day" uses, 2014 spell slots, Concentration with the Constitution save rolled on damage, lair and a reminder of lair actions on initiative 20, new day. Players see none of it.
+- **Area damage**: targets from the combat, from a template on the board or from a creature's breath; save, DC, dice (or your real dice's total) and damage type. Before **Apply**, the GM corrects a save, uses a legendary resistance or removes a target. Characters get their save as a roll request, then **Take N damage**, worked out by the server and applied once with the sheet's resistances.
+- **Table safety**: **Settings → Table safety**: lines (never in play) and veils (off screen) from 18 suggestions or in your own words; nobody sees them, the table (GM included) reads an anonymous summary. **X-card** in game night mode: the GM is told without knowing who, with an optional pause; nothing is kept. **End-of-session check-in** on the home screen of those present (good, mixed, uneasy, a word): answers and voters in two unlinked tables, and the GM only sees results from two answers.
+- **Ready for tonight?**: within 7 days of a dated session where you are expected, or an approved expedition you signed up for; each line takes you to the screen that sorts it out; "All set" when nothing is missing.
+- **Saved rolls**: **Dice → Saved rolls** (30 per character); references `@dex`, `@str`… (modifier), `@pb`, `@level`, `@spell` and `@rogue`, `@fighter`… (class level), worked out at each roll; a calculation in parentheses before "d" gives the number of dice (`((@rogue+1)/2)d6`); suggestions from the class; a "Right now" preview; a check or an attack counts conditions, Advantage and Luck like the sheet's rolls.
+- **Claude connector**: `list_shops` and `buy_from_shop`, `list_tables` and `roll_table`, `create_monster` (GM, not published by default), `list_encounters`, `prepare_encounter` and `start_encounter` (GM; never merged into a running combat without agreement), `place_on_board` (pieces by cell; `get_map` lists the visible pieces), `request_roll`, `list_roll_requests` and `close_roll_request`; `roll_dice` rolls a saved roll (`saved`) and answers a roll request (`request_id`). The connector's instructions now speak of groups and GMs in general, not only West Marches.
+
 ## 2.2.1 (6 December 2026) — a calmer server: alerts, error log, daily backup copy to your computer
 
 **Migration 009, automatic and additive**: two new tables (`alert_state`, which alerts were sent; `error_log`, the error log), created at startup. Nothing is changed or deleted. For the administrator, once: install the daily backup copy on your computer (below).

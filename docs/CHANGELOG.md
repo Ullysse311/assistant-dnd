@@ -1,5 +1,30 @@
 # Journal des versions
 
+## 2.3.0 (6 décembre 2026) — soirée de jeu : demandes de jet, combat des monstres complet, dégâts de zone, sécurité de la table
+
+**Migrations 010 et 011, automatiques et additives** : quatre tables neuves pour les demandes de jet (`roll_requests`, `roll_answers`) et les outils de sécurité (`safety_limits`, `safety_voters`, `safety_feedback`), créées au démarrage. Rien n'est modifié ni supprimé. Rien à faire pour l'administrateur, sinon déployer l'archive.
+
+En bref :
+
+- **Demander un jet** : le MJ demande un test, une sauvegarde ou un test de caractéristique à des personnages (DD montré ou caché, avantage, secret) ; chaque joueur répond d'un toucher, avec les dés de l'appli ou ses vrais dés, et le serveur calcule le jet d'après la fiche.
+- **Combat des monstres complet** : actions et résistances légendaires, Recharge, usages par jour, concentration et repaire suivis sous la ligne de chaque créature, d'après son bloc de stats.
+- **Dégâts de zone en un geste** : un seul jet de dégâts, la sauvegarde de chaque créature, la moitié si elle réussit, résistances et immunités, et une demande de jet aux personnages pris dedans.
+- **Sécurité de la table** : lignes et voiles privés (la table ne lit qu'une synthèse sans nom), carte X anonyme pendant la soirée, bilan anonyme de fin de séance.
+- **Prêt pour ce soir ?** : avant une séance, l'accueil liste ce qui reste à régler sur ton personnage (montée de niveau, sorts, repos, effets, charge, réponses du MJ).
+- **Jets enregistrés** : tes formules à toi (« Attaque sournoise », « Table de magie sauvage »), avec des références à la fiche calculées au moment du jet, dans Dés et dans Mon tour.
+- **Connecteur Claude** : 12 outils de plus (51) : acheter chez le marchand, tirer sur une table, créer un monstre maison décrit en clair, préparer et lancer une rencontre, poser des jetons, demander un jet et y répondre, lancer un jet enregistré.
+
+En détail :
+
+- **Demander un jet** (M1) : jets courants d'un geste, personnages du groupe du soir cochés par défaut, une précision facultative. Chaque joueur visé reçoit un bandeau urgent (temps réel et notification push). Le serveur recalcule le jet d'après la fiche (bonus, épuisement, états, Chance halfeline, échec automatique), impose la visibilité (secrète : au MJ seulement) et note la réussite si le DD est connu. Le MJ suit les réponses en direct (écran du MJ, mode Soirée), lance pour un absent, clôt la demande. **Qui remarque ?** compare la Perception passive du groupe du soir à un DD.
+- **Combat des monstres** (M2) : le MJ (ou le meneur qui a ajouté la créature) voit sous sa ligne ce que son bloc de stats annonce, dans la version de règles ou le contenu maison : actions légendaires et leur coût (remises au début de son tour), résistances légendaires, Recharge relancée par le serveur au début de son tour, usages « N/Day », emplacements des blocs 2014, concentration avec la sauvegarde de Constitution lancée aux dégâts, repaire et rappel des actions de repaire au rang 20, nouveau jour. Les joueurs n'en voient rien.
+- **Dégâts de zone** (M3) : cibles prises dans le combat, dans un gabarit du plateau ou d'après le souffle d'une créature ; sauvegarde, DD, dés (ou total des vrais dés) et type de dégâts. Avant **Appliquer**, le meneur corrige une sauvegarde, utilise une résistance légendaire ou retire une cible. Les personnages reçoivent leur sauvegarde comme une demande de jet, puis **Subir N dégâts**, montant calculé au serveur et appliqué une fois avec les résistances de la fiche.
+- **Sécurité de la table** (M4) : **Réglages → Sécurité de la table** : lignes (jamais en jeu) et voiles (hors champ) parmi 18 suggestions ou avec tes mots ; personne ne les voit, la table (MJ compris) lit une synthèse sans nom. **Carte X** dans le mode Soirée : le MJ est prévenu sans savoir qui, avec une pause facultative ; rien n'est gardé. **Bilan de fin de séance** sur l'accueil des présents (bien, mitigé, mal à l'aise, un mot) : réponses et votants dans deux tables sans lien, et le MJ ne voit les résultats qu'à partir de deux réponses.
+- **Prêt pour ce soir ?** (J5) : dans les 7 jours avant une séance datée où tu es attendu, ou une expédition validée où tu es inscrit ; chaque ligne mène à l'écran qui règle le point ; « Tout est prêt » quand rien ne manque.
+- **Jets enregistrés** (J6) : **Dés → Jets enregistrés** (30 par personnage) ; références `@dex`, `@for`… (modificateur), `@maitrise`, `@niveau`, `@sort` et `@roublard`, `@guerrier`… (niveau dans la classe), recalculées à chaque jet ; un calcul entre parenthèses avant « d » donne le nombre de dés (`((@roublard+1)/2)d6`) ; suggestions selon la classe ; aperçu « Aujourd'hui » ; un test ou une attaque compte états, avantage et Chance comme les jets de la fiche.
+- **Connecteur Claude** (T1) : `list_shops` et `buy_from_shop`, `list_tables` et `roll_table`, `create_monster` (MJ, non publié par défaut), `list_encounters`, `prepare_encounter` et `start_encounter` (MJ ; jamais de fusion avec un combat en cours sans accord), `place_on_board` (jetons par case ; `get_map` liste les jetons visibles), `request_roll`, `list_roll_requests` et `close_roll_request` ; `roll_dice` lance un jet enregistré (`saved`) et répond à une demande de jet (`request_id`). Les consignes du connecteur parlent de groupes et de MJ en général, plus seulement de West Marches.
+- **Pour les développeurs** : tirage des tables et calculs de rencontre partagés entre l'appli et le connecteur (`shared/gmtables.js`, `shared/encounters.js`).
+
 ## 2.2.1 (6 décembre 2026) — serveur serein : alertes, journal des erreurs, copie des sauvegardes sur ton ordinateur
 
 **Migration 009, automatique et additive** : deux tables neuves (`alert_state`, l'état des alertes envoyées ; `error_log`, le journal des erreurs), créées au démarrage. Rien n'est modifié ni supprimé. À faire par l'administrateur, une fois : installer la copie quotidienne des sauvegardes sur son ordinateur (ci-dessous).
