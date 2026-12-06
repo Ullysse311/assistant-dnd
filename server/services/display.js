@@ -10,6 +10,7 @@ import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
 import { project as projectCombat } from './combat.js';
 import { boardFor } from './board.js';
+import { tvExtra } from './dungeon.js';
 import { publicRolls, memberLooks, lookOf } from './dice.js';
 import { tvDiceSettings, natureOf, facesOf, critOf } from '../../shared/dicelook.js';
 import { forDisplay as recapForDisplay } from './recap.js';
@@ -146,7 +147,9 @@ function boardView(ctx, actor, token) {
   const e = entries.get(ctx, actor, r.id, { withContext: false });
   const { assetId: _a, image: _i, ...rest } = e.data || {};
   const assetId = (e.data || {}).assetId || (e.data || {}).image || null;
-  return { id: e.id, type: 'map', title: e.title, data: rest, board: boardFor(ctx, actor, r), image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null };
+  const board = boardFor(ctx, actor, r);
+  // salle de donjon révélée par le MJ (2.4, M6) : texte à lire et cadre de la salle, s'il les a envoyés à l'écran
+  return { id: e.id, type: 'map', title: e.title, data: rest, board, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null, ...tvExtra(parseJson(r.data), board) };
 }
 function visibleAsset(ctx, cid, id) {
   return !!ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(String(id), cid);

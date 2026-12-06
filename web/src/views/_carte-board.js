@@ -277,7 +277,7 @@ function settingsBox(ctx, map, bd) {
   const { th, icon } = ctx;
   const b = bd.b;
   const gm = isGm(ctx);
-  const hidden = b.tokens.filter((t) => t.hidden).length;
+  const hidden = b.tokens.filter((t) => t.hidden && t.k !== 'trap').length; // les pièges restent cachés (2.4, M8)
   const group = map.visibility === 'group';
   return `<details class="ct-bset" data-key="bset"><summary>${icon('gear')} ${th('plateau.settings')}</summary>
     <label class="check"><input type="checkbox" data-a="bt-pmove"${b.playersMove ? ' checked' : ''}><span>${th('plateau.set.playersMove')}<small>${th('plateau.set.playersMoveHint')}</small></span></label>
@@ -736,9 +736,9 @@ export function boardActions(env) {
     },
     'bt-reveal-all': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;
-      const n = c.bd.b.tokens.filter((t) => t.hidden).length;
+      const hid = c.bd.b.tokens.filter((t) => t.hidden && t.k !== 'trap'); // les pièges restent cachés (2.4, M8)
+      const n = hid.length;
       if (!(await ctx.confirm(ctx.t('plateau.set.revealAllQ', { n }), { ok: ctx.t('plateau.card.reveal') }))) return;
-      const hid = c.bd.b.tokens.filter((t) => t.hidden);
       await send(ctx, c.map, { op: 'reveal' });
       await syncCombatHidden(ctx, hid, false);
     },

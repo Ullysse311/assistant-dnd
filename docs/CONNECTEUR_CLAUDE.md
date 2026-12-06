@@ -136,13 +136,16 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `place_on_board` | poser, déplacer, révéler ou retirer des jetons sur le plateau d'une carte, par case (`C4`, ou `0304` en hexagones) ; un jeton peut représenter un combattant du combat en cours, un personnage ou un monstre (taille de son bloc de stats). `get_map` liste aussi les jetons que tu peux voir | oui |
 | `request_roll` / `list_roll_requests` / `close_roll_request` | **MJ** : demander un test, une sauvegarde ou un test de caractéristique (DD montré ou caché, avantage, secret), lire les réponses, clore ; **joueur** : voir les demandes qui visent tes personnages et y répondre avec `roll_dice` (`request_id`) | oui / non / oui |
 
-### Nouveauté de la 2.4
+### Nouveautés de la 2.5 : créatures du personnage, salles de donjon et pièges
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
 | `list_creatures` | les créatures rattachées à un personnage (familier, destrier, formes de la Forme sauvage, morts-vivants animés) : genre, PV, CA, vitesses, états, forme prise, attaques avec le jet d'attaque et les dés de dégâts prêts pour `roll_dice` ; un autre joueur n'en voit que ce que le personnage partage. Les gestes passent par `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), que le MJ peut aussi faire sur la fiche d'un joueur | non |
+| `list_traps` | **MJ seulement** : les pièges de la version de règles de la campagne (les 8 pièges du SRD 5.2.1 avec leurs tranches de niveaux ; SRD 5.1 en règles 2014) et les pièges maison ; un piège en détail (déclencheur, effet, DD de détection et de désamorçage, sauvegarde et dégâts par tranche) ; ceux posés sur une carte | non |
+| `place_trap` | **MJ seulement** : poser un piège dans une salle (nom, numéro ou identifiant) ou sur une case, comme « Poser un piège » de l'appli : tranche d'après le niveau du groupe, jeton caché ; rien n'est lancé, aucune fiche ne change | oui |
+| `get_room` | **MJ seulement** : les salles d'une carte de donjon, ou la fiche d'une salle (texte à lire, description, rencontre liée, trésor, pièges, part révélée) | non |
 
-Le serveur propose 52 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**.
+Le serveur propose 55 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**.
 
 - **Fin de séance** recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
 - **Rapport d'expédition** part de ce que la table a écrit (fil commun, combats, butin, cartes), en français, en anglais ou dans les deux langues ; il te montre le brouillon, propose ensuite de l'enregistrer en note privée et ne publie rien sans ton accord. Les éléments privés, « MJ » ou « personnalisés » sont signalés et laissés de côté sans ton accord.
@@ -166,6 +169,7 @@ Le serveur propose 52 outils et cinq modèles de demande (« prompts ») : **Ré
 | Tirer sur une table (`roll_table`) | les tables qu'on te partage | toutes les siennes | celles du groupe, sans `post` |
 | Jetons sur une carte (`place_on_board`) | déplacer ton jeton, si le MJ le permet | tout | non |
 | Monstres maison, rencontres, demandes de jet (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | non (répondre à une demande : oui) | oui | non |
+| Salles et pièges (`list_traps`, `place_trap`, `get_room`) | non | oui | non |
 | Ajouter une entrée à un registre | tes registres | ses registres | non |
 | Matière d'un rapport d'expédition (`expedition_report_context`) | oui | oui | non |
 

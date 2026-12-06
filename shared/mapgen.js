@@ -4,6 +4,7 @@
    ligne ou une colonne de cases voisines l'est aussi en hexagones) ; même graine, autre forme : le même plan. Seules opérations utilisées pour décider : + − × ÷, racine carrée, plancher (exactes en IEEE 754 sur tous
    les moteurs) ; aucun sinus ni exponentielle. Rapide : une grande carte se génère en quelques millisecondes. */
 import { SQ, HEX, FEAT, featChar, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V, LIMITS, cellAt } from './mapdata.js';
+import { carryDetails } from './rooms.js';
 
 // ------------------------------------------------------------ hasard reproductible
 /** Empreinte 32 bits d'une chaîne (xmur3). */
@@ -418,6 +419,8 @@ export function regenMerge(cur, next, keep = 'items') {
     const manualRooms = (cur.rooms || []).filter((r) => !genRooms.has(`${r.x},${r.y},${r.w},${r.h}`));
     out.rooms = [...next.rooms, ...manualRooms].slice(0, LIMITS.rooms);
   }
+  // fiches des salles (2.4, M6) : une salle recalculée à l'identique garde son nom, ses textes, sa rencontre, son trésor
+  if (same) out.rooms = carryDetails(cur.rooms, out.rooms);
   return { m: out, kept };
 }
 

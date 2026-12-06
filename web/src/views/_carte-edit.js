@@ -8,6 +8,7 @@
 import { decodeMap, encodeMap, cellAt, cellCenter, cellCorners, cellDistance, neighbors, gridInfo, gridCover, SQ, HEX, FEAT, featChar, featMask, isWalk, isTerrain, LIMITS, rleEncode, rleDecode, UNKNOWN,
   PALS, palOf, blankCode, roomAt, roomCells, floodSame, fillAround, cellsBox, shiftCell, convertModel } from '../../../shared/mapdata.js';
 import { generate, randomSeed, GEN_SIZES, regenMerge, defaultGrid } from '../../../shared/mapgen.js';
+import { newRoomId } from '../../../shared/rooms.js';
 import { mapSvg, SVG_RULES, CT_VARS } from './_carte-render.js';
 import { esc } from '../core/util.js';
 
@@ -317,6 +318,48 @@ export function setNote(ed, i, text) {
   if (text && text.trim()) notes[i] = text.slice(0, LIMITS.noteLen); else delete notes[i];
   ed.m.notes = notes;
 }
+/**
+ * Fiche d'une salle (2.4, M6) : nom, description, texte à lire, rencontre liée, trésor (shared/rooms.js), bornés comme
+ * le vérifie le serveur. Un identifiant stable est posé à la première fiche (pièges et écran de table le désignent).
+ * Annulable comme le reste. Renvoie l'identifiant de la salle (null si elle n'existe pas).
+ */
+export function setRoom(ed, k, patch = {}) {
+  const r = (ed.m.rooms || [])[k];
+  if (!r) return null;
+  roomIdOf(ed, k); // avant l'instantané : « annuler » la fiche garde l'identifiant (les pièges posés y restent)
+  checkpoint(ed);
+  const max = { name: LIMITS.roomName, note: LIMITS.roomText, read: LIMITS.roomText, loot: LIMITS.roomLoot, enc: LIMITS.idLen };
+  const next = { ...r };
+  for (const key of Object.keys(max)) {
+    if (!(key in patch)) continue;
+    const v = String(patch[key] ?? '').replace(/\r\n/g, '\n').slice(0, max[key]);
+    if (v.trim()) next[key] = key === 'name' ? v.trim() : v; else delete next[key];
+  }
+  ed.m.rooms = ed.m.rooms.map((x, j) => (j === k ? next : x));
+  return next.id;
+}
+/** Identifiant stable d'une salle, posé au besoin (sans entrée d'historique : un piège ou l'écran la désigne par lui). */
+export function roomIdOf(ed, k) {
+  const r = (ed.m.rooms || [])[k];
+  if (!r) return null;
+  if (!r.id) r.id = newRoomId(ed.m.rooms); // en place : les instantanés « annuler » gardent le même identifiant
+  return r.id;
+}
+/** Révèle une salle (ses cases et leur bordure, comme l'outil « toute la salle »). Annulable. Renvoie le nombre de cases. */
+export function revealRoom(ed, k) {
+  const m = ed.m;
+  const room = (m.rooms || [])[k];
+  if (!room || !m.fogOn) return 0;
+  const rev = m.rev.split('');
+  let n = 0;
+  for (const j of roomCells(m, room)) for (const c of [j, ...neighbors(m, j, true)]) if (rev[c] !== 'r') { rev[c] = 'r'; n++; }
+  if (!n) return 0;
+  checkpoint(ed);
+  m.rev = rev.join('');
+  ed.revealedSince += n;
+  ed.maskDirty = true;
+  return n;
+}
 export function setRevealed(ed, i, on) {
   checkpoint(ed);
   const rev = ed.m.rev.split(''); rev[i] = on ? 'r' : 'h'; ed.m.rev = rev.join('');
@@ -421,7 +464,7 @@ function moveSel(ed, { a, b, dx = 0, dy = 0 } = {}) {
   ed.maskDirty = true;
   if (sel.t === 'room') {
     const moved = cellsBox(m, [...dest.values()]);
-    m.rooms = m.rooms.map((r, k) => (k === ed.sel.k ? moved : r));
+    m.rooms = m.rooms.map((r, k) => (k === ed.sel.k ? { ...r, ...moved } : r)); // la fiche de la salle suit (2.4, M6)
     // la bordure de roche suit la salle (sinon le sol touche le vide)
     const C = m.cells.split(''); const inside = new Set(dest.values());
     for (const i of inside) for (const j of neighbors(m, i, true)) if (!inside.has(j) && C[j] === SQ.empty && !m.image) C[j] = SQ.rock;

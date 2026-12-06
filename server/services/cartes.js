@@ -3,7 +3,7 @@
 // reçoit la projection de shared/mapdata.js (cases non révélées remplacées par « ? », graine, notes et salles du MJ
 // retirées, étiquettes et symboles cachés retirés, image d'origine remplacée par l'image masquée).
 // Toute nouvelle route qui renvoie la data d'une entrée « map » doit passer par projectEntryData (qui retire aussi le
-// plateau de jeu et la carte de région, servis à part et projetés par services/board.js et services/region.js).
+// plateau de jeu, la carte de région et le donjon, servis à part par services/board.js, region.js et dungeon.js).
 import { bad } from '../lib/errors.js';
 import { projectMapData, validateMapData, PROTECTED_KEYS, isFogged, publicImageOf } from '../../shared/mapdata.js';
 import { notifyMembers } from './notifications.js';
@@ -17,8 +17,10 @@ export const fullMapView = (actor, row) => !!row && !!actor && !actor.display &&
   && (actor.isGm === true || (row.owner_id === actor.userId && (actor.role === 'gm' || actor.role === 'player')));
 
 /** data sans le plateau de jeu (jetons, gabarits : servis par services/board.js, projetés pour chacun) ni la carte de
-    région (2.4 : routes, dangers, événements des cases : servis par services/region.js, projetés pour chacun). */
-const withoutBoard = (data) => (data && typeof data === 'object' && ('board' in data || 'region' in data) ? (({ board: _b, region: _r, ...rest }) => rest)(data) : data);
+    région (2.4 : routes, dangers, événements des cases : servis par services/region.js, projetés pour chacun) ni les
+    pièges posés et l'écran de table du donjon (2.4, M6-M8 : services/dungeon.js, MJ et auteur seulement). */
+const SIDE_KEYS = ['board', 'region', 'dungeon'];
+const withoutBoard = (data) => (data && typeof data === 'object' && SIDE_KEYS.some((k) => k in data) ? (({ board: _b, region: _r, dungeon: _d, ...rest }) => rest)(data) : data);
 /** data telle qu'un lecteur doit la recevoir (seules les entrées « map » sont concernées). */
 export function projectEntryData(actor, row, data) {
   if (!row || row.type !== 'map') return data;
@@ -33,10 +35,10 @@ export function projectEntryData(actor, row, data) {
  */
 export function guardMapWrite(actor, row, before, after) {
   if (!row || row.type !== 'map' || !after || typeof after !== 'object') return after;
-  // plateau de jeu (2.2) et carte de région (2.4) : jamais écrits par ici, quel que soit l'auteur (seulement par
-  // services/board.js et services/region.js)
+  // plateau de jeu (2.2), carte de région (2.4) et donjon (2.4, M6-M8) : jamais écrits par ici, quel que soit l'auteur
+  // (seulement par services/board.js, services/region.js et services/dungeon.js)
   const keepBoard = (out) => {
-    for (const k of ['board', 'region']) { if (before && before[k] !== undefined) out[k] = before[k]; else delete out[k]; }
+    for (const k of SIDE_KEYS) { if (before && before[k] !== undefined) out[k] = before[k]; else delete out[k]; }
     return out;
   };
   if (!fullMapView(actor, row)) {

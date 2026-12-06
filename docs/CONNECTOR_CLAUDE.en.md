@@ -134,13 +134,16 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `place_on_board` | place, move, reveal or remove pieces on a map's board, by cell (`C4`, or `0304` on hexes); a piece can stand for a combatant of the running combat, a character or a monster (size from its stat block). `get_map` also lists the pieces you can see | yes |
 | `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
 
-### New in 2.4
+### New in 2.5: character creatures, dungeon rooms and traps
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
 | `list_creatures` | the creatures attached to a character (familiar, steed, Wild Shape forms, animated undead): kind, HP, AC, speeds, conditions, form assumed, attacks with the attack roll and damage dice ready for `roll_dice`; another player only sees what the character shares. Changes go through `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), which the GM may also run on a player's character | no |
+| `list_traps` | **GM only**: the traps of the campaign's rules version (the 8 traps of SRD 5.2.1 with their level tiers; SRD 5.1 on the 2014 rules) and the homebrew traps; one trap in detail (trigger, effect, detection and disarm DCs, saving throw and damage per tier); those placed on a map | no |
+| `place_trap` | **GM only**: place a trap in a room (name, number or id) or on a cell, like "Place a trap" in the app: tier from the party level, hidden token; nothing is rolled, no sheet changes | yes |
+| `get_room` | **GM only**: the rooms of a dungeon map, or one room's sheet (read-aloud text, description, linked encounter, treasure, traps, how much is revealed) | no |
 
-The server offers 52 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
+The server offers 55 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
 
 - **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
@@ -164,6 +167,7 @@ The server offers 52 tools and five ready-made prompts: **Session recap**, **Pre
 | Roll on a table (`roll_table`) | tables shared with you | all of their own | the group's, without `post` |
 | Pieces on a map (`place_on_board`) | move your own piece, if the GM allows it | everything | no |
 | Homebrew monsters, encounters, roll requests (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | no (answering a request: yes) | yes | no |
+| Rooms and traps (`list_traps`, `place_trap`, `get_room`) | no | yes | no |
 | Add an entry to a register | your registers | their registers | no |
 | Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 
