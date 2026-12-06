@@ -83,6 +83,9 @@ def t_spaces_phone(b):
         assert not any(t.startswith('Rumeurs') for t in stabs(p)), stabs(p)
         set_prefs(p, hiddenTabs=None, tabs=['dashboard', 'fiche', 'wiki', 'settings'])
         assert not any(t.startswith('Quêtes') for t in stabs(p)), stabs(p)
+        # un écran arrivé après la 1.x (Intermèdes, 2.4) reste visible avec l'ancien réglage : Marches demeure
+        assert 'marches' in bar(p)
+        set_prefs(p, tabs=None, hiddenTabs=['carte', 'expeditions', 'dispos', 'intermedes'])
         assert 'marches' not in bar(p), 'un espace sans écran visible disparaît'
         set_prefs(p, tabs=None, hiddenTabs=[])
         assert 'marches' in bar(p)
