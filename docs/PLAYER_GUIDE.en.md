@@ -111,6 +111,8 @@ The preview shows the page as it will come out. **Print** opens the print dialog
 - On each item: **Equip** / **Take off**, **Attune**, charges −/+. An equipped weapon shows in your attacks; equipped armor sets your AC.
 - At the top: the **Purse** (**Gain**, **Pay**, **Exchange**) and **Weight carried**. An item with no weight (1.x sheet, import) is counted at its SRD weight when its name matches ("estimate"); **Save these N weights** records them.
 - Sheet from 1.x: if your armor is "set in the old sheet", **Link to bag** turns it into an equipped item in your bag (your AC does not change).
+- **Give to…** (the gift button on an item, or **Give money** in the purse): pick another player's character, the quantity and a note. The item leaves your bag right away, with its declared effects; the other player sees "Tobin gives you: …" and **Accepts** or **Declines** (if declined, it comes back to you). Until they answer, **Cancel** it in the **Gifts** card of your bag. Afterwards, whoever received it can **Give back**. Between two of your own characters, the gift moves at once.
+- A debt to another player (**Loot → Debts**): **Pay back** sends the money; once they accept it, the debt is settled (or reduced by that much).
 
 ### Experience and levelling up
 <!-- aide: niveau -->

@@ -13,6 +13,7 @@ import { lootLeft, lootTakers } from './_g1-logic.js';
 import { hasOwnCharacter } from './_objet.js';
 import { srdRef, ruleOf } from './_peek.js';
 import { shopsTab, shopActions } from './_marchand.js';
+import { giveMoneyFlow } from './_dons.js'; // 2.4 (J4) : rembourser une dette d'un geste
 
 /** Nom d'un objet du butin relié à sa règle (référence enregistrée, sinon objet magique ou équipement du même nom). */
 function lootRef(ctx, it) {
@@ -284,6 +285,7 @@ function debtsTab(ctx) {
     const x = d.data || {};
     return `<li data-key="d-${esc(d.id)}" class="${x.settled ? 'wk-settled' : ''}"><span class="grow"><b>${esc(W.memberName(ctx, x.from))} → ${esc(W.memberName(ctx, x.to))}</b> · <span class="num">${esc(W.coins(ctx, Number(x.cp) || 0))}</span>${x.reason ? `<br><span class="small muted">${esc(x.reason)}</span>` : ''}
       <br><span class="small muted">${th('wiki.by', { name: d.ownerName || '?' })} · ${esc(fmtRel(d.createdAt))}${x.settled && x.settledAt ? ` · ${th('wiki.debt.settledWhen', { when: fmtRel(x.settledAt) })}` : ''}</span></span>
+      ${!x.settled && x.from === me && ctx.role === 'player' ? `<button type="button" class="btn sm" data-a="wk-debt-pay" data-id="${esc(d.id)}">${icon('coin')}<span>${th('gift.repay')}</span></button>` : ''}
       ${x.settled ? `<span class="pill ok">${icon('check')}${th('wiki.debt.repaid')}</span>` : d.canWrite && can ? `<button type="button" class="btn sm okb" data-a="wk-debt-settle" data-id="${esc(d.id)}">${icon('check')}<span>${th('wiki.debt.markRepaid')}</span></button>` : `<span class="pill warn">${th('wiki.debt.open')}</span>`}</li>`;
   }).join('')}</ul>` : `<p class="small muted">${th('wiki.debt.none')}</p>`;
   return `<section class="card" aria-labelledby="wk-bal-h" data-key="bal"><div class="card-h"><h2 id="wk-bal-h">${icon('wkScale')}${th('wiki.debt.balances')}</h2></div><p class="hint">${th('wiki.debt.balHint')}</p>${balHtml}</section>
@@ -369,6 +371,12 @@ export default {
       const item = (st.data?.items || []).find((x) => x.id === id);
       const res = await W.mutateData(ctx, st, (d) => ({ ...d, items: (d.items || []).filter((it) => it.id !== id) }));
       ctx.toast(t('wiki.stash.removed', { name: item?.name || '' }), { action: { label: t('undo.short'), run: () => W.mutateData(ctx, res, (d) => ({ ...d, items: [...(d.items || []), item] })) } });
+    },
+    'wk-debt-pay': async (el, ctx) => {
+      const dbt = (ctx.store.get(debtKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
+      if (!dbt) return;
+      const res = await giveMoneyFlow(ctx, null, { debt: dbt });
+      if (res) ctx.store.invalidate(debtKey(ctx), { exact: true });
     },
     'wk-debt-settle': async (el, ctx) => {
       const dbt = (ctx.store.get(debtKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);

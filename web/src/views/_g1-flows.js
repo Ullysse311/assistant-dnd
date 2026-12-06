@@ -29,6 +29,7 @@ import {
   lootLeft, lootTakers,
 } from './_g1-logic.js';
 import { extendLastUndo } from '../core/undo.js';
+import { giveItemFlow } from './_dons.js'; // 2.4 (J4) : « Donner à… »
 import { dist, distNum, distText } from '../core/units.js';
 
 // icônes propres au chantier (dessins originaux 24×24)
@@ -396,6 +397,7 @@ function itemSheetBody(ctx, c, id) {
   const acts = own ? `<div class="row g1-item-acts">
       ${equippable(it, s.bonuses || []) ? `<button type="button" class="btn${it.equipped ? '' : ' primary'}" data-g1i="equip" aria-pressed="${!!it.equipped}">${icon(it.equipped ? 'x' : 'check')}<span>${th(it.equipped ? 'g1.item.unequip' : 'g1.item.equip')}</span></button>` : ''}
       ${it.attunement || attuned || (it.cat === 'magic' && !it.rarity) ? `<button type="button" class="btn" data-g1i="attune" aria-pressed="${attuned}">${icon('spark')}<span>${esc(attuned ? t('g1.item.unattune') : t('g1.item.attune'))}</span></button>` : ''}
+      ${ctx.role === 'player' && it.qty > 0 ? `<button type="button" class="btn" data-g1i="give">${icon('gift')}<span>${th('gift.giveShort')}</span></button>` : ''}
       <button type="button" class="btn" data-g1i="edit">${icon('edit')}<span>${th('g1.item.editShort')}</span></button>
       <button type="button" class="btn ghost danger" data-g1i="rm">${icon('trash')}<span>${th('espace.inv.remove')}</span></button></div>` : '';
   return `<div class="g1-itemview" data-key="iv-${esc(it.id)}"><p class="chips">${pills}</p>${it.note ? `<p class="small">${esc(it.note)}</p>` : ''}<dl class="esp-dl g1-facts">${facts}</dl>${ch}${eff}${desc}${entry}${acts}</div>`;
@@ -415,6 +417,7 @@ export function itemSheet(ctx, c, id) {
     if (!it) return;
     if (k === 'link') { s.close(null); return; }
     if (k === 'edit') { s.close(null); itemEditor(ctx, cur, it); return; }
+    if (k === 'give') { s.close(null); giveItemFlow(ctx, cur, it); return; } // 2.4 (J4)
     if (k === 'rm') {
       if (!(await confirm(t('espace.inv.removeQ', { name: nameOf(it), n: it.qty }), { danger: true, ok: t('espace.inv.remove') }))) return;
       s.close(null);

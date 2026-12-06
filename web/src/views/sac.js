@@ -15,6 +15,7 @@ import { carryInfo, fmtWeight, bestUnit, srdItemArgs, missingWeights, plainName,
 import { knownTerm } from '../../../shared/i18n-terms.js';
 import { peekName } from './_peek.js';
 import { bareName } from './_peek-logic.js';
+import { giftsCard } from './_dons.js'; // 2.4 (J4) : « Donner à… »
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 /** J-37 : attaque calculée par la fiche pour un objet du sac (arme équipée, ou arme de l'ancienne fiche du même nom). */
@@ -53,7 +54,7 @@ function purse(ctx, c) {
   const own = c.access === 'owner';
   return `<section class="card esp-purse" data-key="purse" aria-labelledby="pu-h"><div class="card-h"><h2 id="pu-h">${icon('coins')}${th('espace.money.title')}</h2><span class="pill" title="${th('espace.money.total')}">≈ ${esc(cpStr(totalCp(m), lang))}</span></div>
     <div class="esp-coins">${COINS.map((x) => `<div class="esp-coin esp-coin-${x.id}" data-key="co-${x.id}"><b class="num">${ctx.fmtNum(m[x.id] || 0)}</b><span>${esc(x[lang])}</span></div>`).join('')}</div>
-    ${own ? `<div class="row"><button type="button" class="btn primary" data-a="sac-money" data-m="gain">${icon('plus')}<span>${th('espace.money.gain')}</span></button><button type="button" class="btn" data-a="sac-money" data-m="pay">${icon('minus')}<span>${th('espace.money.pay')}</span></button><button type="button" class="btn ghost" data-a="sac-money" data-m="convert">${icon('refresh')}<span>${th('espace.money.convert')}</span></button></div>` : ''}</section>`;
+    ${own ? `<div class="row"><button type="button" class="btn primary" data-a="sac-money" data-m="gain">${icon('plus')}<span>${th('espace.money.gain')}</span></button><button type="button" class="btn" data-a="sac-money" data-m="pay">${icon('minus')}<span>${th('espace.money.pay')}</span></button><button type="button" class="btn ghost" data-a="sac-money" data-m="convert">${icon('refresh')}<span>${th('espace.money.convert')}</span></button>${ctx.role === 'player' ? `<button type="button" class="btn ghost" data-a="gift-money" data-char="${esc(c.id)}">${icon('gift')}<span>${th('gift.giveMoney')}</span></button>` : ''}</div>` : ''}</section>`;
 }
 
 /** Index des équipements du SRD par nom simplifié (FR et EN), chargé une fois ; la vue se redessine quand il arrive. */
@@ -156,6 +157,7 @@ function inventory(ctx, c, inv, d) {
       ${legacy ? `<button type="button" class="iconbtn bordered" data-a="q1-armor-link" data-char="${esc(c.id)}" aria-label="${th('q1.armor.linkItem', { name: nm })}" title="${th('q1.armor.linkItem', { name: nm })}">${icon('shield')}</button>` : ''}
       ${canEquip ? `<button type="button" class="iconbtn${it.equipped ? ' on' : ''}" data-a="g1-item-equip" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-pressed="${!!it.equipped}" aria-label="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nm })}" title="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nm })}">${icon('shield')}</button>` : ''}
       ${canAttune ? `<button type="button" class="iconbtn${attuned.has(it.id) ? ' on' : ''}" data-a="sac-attune" data-id="${esc(it.id)}" aria-pressed="${attuned.has(it.id)}" aria-label="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nm })}" title="${th(attuned.has(it.id) ? 'espace.inv.unattune' : 'espace.inv.attune', { name: nm })}">${icon('spark')}</button>` : ''}
+      ${ctx.role === 'player' && it.qty > 0 ? `<button type="button" class="iconbtn" data-a="gift-item" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('gift.giveOne', { name: nm })}" title="${th('gift.giveOne', { name: nm })}">${icon('gift')}</button>` : ''}
       <button type="button" class="iconbtn" data-a="sac-edit" data-id="${esc(it.id)}" aria-label="${th('espace.inv.editOne', { name: nm })}">${icon('edit')}</button>
       <button type="button" class="iconbtn" data-a="sac-rm" data-id="${esc(it.id)}" aria-label="${th('espace.inv.removeOne', { name: nm })}">${icon('trash')}</button>` : ''}</div></li>`;
   };
@@ -186,7 +188,7 @@ export default {
     }
     const inv = (c.sheet.inventory || []).filter(Boolean);
     const d = derive(c.sheet);
-    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${purse(ctx, c)}${carry(ctx, d, c)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
+    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${c.access === 'owner' ? giftsCard(ctx) : ''}${purse(ctx, c)}${carry(ctx, d, c)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
   },
   actions: {
     'sac-money': (el, ctx) => moneyFlow(ctx, shownChar(ctx), el.dataset.m),

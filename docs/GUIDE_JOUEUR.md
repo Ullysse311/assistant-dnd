@@ -111,6 +111,8 @@ L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'i
 - Sur chaque objet : **Équiper** / **Ôter**, **Harmoniser**, charges −/+. Une arme équipée apparaît dans tes attaques, une armure équipée fait ta CA.
 - En haut : la **Bourse** (**Gagner**, **Payer**, **Changer**) et le **Poids porté**. Un objet sans poids (fiche 1.x, import) est compté au poids du SRD quand son nom correspond (« estimé ») ; **Inscrire ces N poids** les enregistre.
 - Fiche venue de la 1.x : si ton armure est « réglée dans l'ancienne fiche », **Relier au sac** en fait un objet équipé du sac (la CA ne change pas).
+- **Donner à…** (le cadeau sur un objet, ou **Donner de l'argent** dans la bourse) : choisis le personnage d'un autre joueur, la quantité et un mot. L'objet quitte ton sac tout de suite, avec ses effets déclarés ; l'autre joueur voit « Tobin te donne : … » et **Accepte** ou **Refuse** (refusé, il te revient). Tant qu'il n'a pas répondu, **Annuler** dans la carte **Dons** du sac. Après coup, celui qui l'a reçu peut le **Rendre**. Entre deux de tes personnages, le don passe aussitôt.
+- Une dette envers un autre joueur (**Butin → Dettes**) : **Rembourser** envoie la somme ; quand il l'accepte, la dette est réglée (ou réduite d'autant).
 
 ### Expérience et montée de niveau
 <!-- aide: niveau -->
