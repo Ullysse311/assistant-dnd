@@ -1,6 +1,7 @@
 // Campagnes, membres et invitations
 import * as gameevents from './gameevents.js';
 import { logAdmin } from '../lib/audit.js';
+import { isArchived, archivedError } from '../lib/archived.js';
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { bad, forbidden, notFound, conflict } from '../lib/errors.js';
 import { str, oneOf, obj, int } from '../lib/validate.js';
@@ -13,6 +14,7 @@ import { HB_KINDS, checkHidden } from './homebrew.js';
 import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
 import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
 import { cleanDtRules } from '../../shared/downtime.js';
+import { assertMayCreate, applyQuota } from './quotas.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -51,22 +53,28 @@ export function checkTvDice(v) {
   };
 }
 
+/**
+ * Nouvelle campagne, dont le créateur devient le MJ. L'administrateur crée sans limite ; un compte qui a reçu le droit
+ * de créer des campagnes (2.6, A13 : services/quotas.js) dans la limite de ses campagnes actives, et la campagne reçoit
+ * les quotas de place et d'IA attachés à ce droit.
+ */
 export function createCampaign(ctx, user, { name, settings = {} }) {
-  if (!user.isAdmin) throw forbidden('Seul l’administrateur crée une campagne.');
+  const grant = assertMayCreate(ctx, user);
   const id = newId();
   const t = now();
   ctx.db.transaction(() => {
-    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, str(name, { name: 'nom', min: 1, max: 120 }), toJson(checkSettings(obj(settings) || {}, { creating: true })), t);
+    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at, created_by) VALUES (?, ?, ?, ?, ?)').run(id, str(name, { name: 'nom', min: 1, max: 120 }), toJson(checkSettings(obj(settings) || {}, { creating: true })), t, user.id);
     ctx.db.prepare("INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, 'gm', ?)").run(id, user.id, t);
+    if (grant) applyQuota(ctx, id, grant, user.id);
   })();
   return getCampaign(ctx, user, id);
 }
 
 export function listCampaigns(ctx, user) {
-  return ctx.db.prepare(`SELECT c.id, c.name, c.settings, c.created_at, m.role,
+  return ctx.db.prepare(`SELECT c.id, c.name, c.settings, c.created_at, c.archived_at, m.role,
       (SELECT COUNT(*) FROM memberships mm WHERE mm.campaign_id = c.id) AS members
     FROM campaigns c JOIN memberships m ON m.campaign_id = c.id AND m.user_id = ? ORDER BY c.created_at`).all(user.id)
-    .map((r) => ({ id: r.id, name: r.name, role: r.role, members: r.members, settings: publicSettings(parseJson(r.settings)), createdAt: r.created_at }));
+    .map((r) => ({ id: r.id, name: r.name, role: r.role, members: r.members, settings: publicSettings(parseJson(r.settings)), createdAt: r.created_at, archivedAt: r.archived_at || null }));
 }
 /** Réglages lisibles par tous les membres (jamais de secret ici). */
 function publicSettings(s) { const { ...rest } = s || {}; delete rest.secret; delete rest.layoutTemplates; return rest; }
@@ -75,7 +83,9 @@ export function getCampaign(ctx, user, id) {
   const c = ctx.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(id);
   const m = ctx.db.prepare('SELECT role, prefs FROM memberships WHERE campaign_id = ? AND user_id = ?').get(id, user.id);
   if (!c || !m) throw notFound('Campagne introuvable.');
-  return { id: c.id, name: c.name, settings: publicSettings(parseJson(c.settings)), createdAt: c.created_at, role: m.role, prefs: parseJson(m.prefs), members: listMembers(ctx, id) };
+  // 2.6 (A8) : campagne archivée (lecture seule), avec qui l'a archivée
+  const by = c.archived_by ? ctx.db.prepare('SELECT display_name FROM users WHERE id = ?').get(c.archived_by)?.display_name || null : null;
+  return { id: c.id, name: c.name, settings: publicSettings(parseJson(c.settings)), createdAt: c.created_at, archivedAt: c.archived_at || null, archivedByName: c.archived_at ? by : null, role: m.role, prefs: parseJson(m.prefs), members: listMembers(ctx, id) };
 }
 export function updateCampaign(ctx, actor, { name, settings }) {
   if (!actor.isGm && !actor.user.isAdmin) throw forbidden('Réservé au MJ.');
@@ -144,6 +154,7 @@ export function createInvite(ctx, user, { campaignId = null, role = 'player', da
     if (!user.isAdmin && m?.role !== 'gm') throw forbidden('Seul le MJ ou l’administrateur invite dans cette campagne.');
   } else if (!user.isAdmin) throw forbidden('Réservé à l’administrateur.');
   if (makeAdmin && !user.isAdmin) throw forbidden('Réservé à l’administrateur.');
+  if (campaignId && isArchived(ctx, campaignId)) throw archivedError();
   const token = newToken(24);
   const t = now();
   ctx.db.prepare('INSERT INTO invites (token_hash, campaign_id, role, make_admin, note, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -180,12 +191,14 @@ export function inviteIssuerOk(ctx, i) {
 export function peekInvite(ctx, token) {
   const i = ctx.db.prepare('SELECT i.*, c.name AS campaign_name FROM invites i LEFT JOIN campaigns c ON c.id = i.campaign_id WHERE i.token_hash = ?').get(sha256(token));
   if (!i || i.used_at || i.expires_at < now() || !inviteIssuerOk(ctx, i)) throw notFound('Invitation invalide ou expirée.');
+  if (isArchived(ctx, i.campaign_id)) throw archivedError(); // 2.6 (A8) : on ne rejoint pas une campagne archivée
   return { campaignName: i.campaign_name, role: i.role, accountOnly: !i.campaign_id, admin: !!i.make_admin };
 }
 /** Utilise l'invitation : crée le compte (ou rattache l'utilisateur connecté) et l'ajoute à la campagne. */
 export function acceptInvite(ctx, token, { user = null, account = null }) {
   const i = ctx.db.prepare('SELECT * FROM invites WHERE token_hash = ?').get(sha256(token));
   if (!i || i.used_at || i.expires_at < now() || !inviteIssuerOk(ctx, i)) throw notFound('Invitation invalide ou expirée.');
+  if (isArchived(ctx, i.campaign_id)) throw archivedError();
   let u = user;
   const created = !user;
   const tx = ctx.db.transaction(() => {

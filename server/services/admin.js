@@ -13,6 +13,7 @@ import { getUser } from './users.js';
 import { invalidateNames } from './entries.js';
 import { checkSettings } from './campaigns.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
+import { usage } from './quotas.js';
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
 export function needConfirm(body) {
@@ -123,14 +124,20 @@ export function listPendingInvites(ctx) {
     WHERE i.used_at IS NULL AND i.expires_at > ? ORDER BY i.created_at DESC LIMIT 200`).all(now()).map((x) => ({ ...x, makeAdmin: !!x.makeAdmin }));
 }
 
-/** Toutes les campagnes du serveur (l'administrateur n'en est pas forcément membre). */
+/**
+ * Toutes les campagnes du serveur (l'administrateur n'en est pas forcément membre). 2.6 (A13, A8) : archivée ou non,
+ * créateur, MJ, membres, et consommation (place des fichiers, requêtes IA de la période) avec les quotas.
+ */
 export function listAllCampaigns(ctx) {
-  return ctx.db.prepare(`SELECT c.id, c.name, c.created_at AS createdAt,
+  const rows = ctx.db.prepare(`SELECT c.id, c.name, c.created_at AS createdAt, c.archived_at AS archivedAt, c.created_by AS createdBy, uc.display_name AS createdByName,
       (SELECT COUNT(*) FROM memberships m WHERE m.campaign_id = c.id AND m.role = 'gm') AS gms,
       (SELECT COUNT(*) FROM memberships m WHERE m.campaign_id = c.id AND m.role = 'player') AS players,
       (SELECT COUNT(*) FROM memberships m WHERE m.campaign_id = c.id AND m.role = 'guest') AS guests,
       (SELECT COUNT(*) FROM characters h WHERE h.campaign_id = c.id) AS characters
-    FROM campaigns c ORDER BY c.created_at`).all();
+    FROM campaigns c LEFT JOIN users uc ON uc.id = c.created_by ORDER BY c.archived_at IS NOT NULL, c.created_at`).all();
+  const members = ctx.db.prepare(`SELECT u.id, u.username, u.display_name AS displayName, u.disabled, m.role FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.campaign_id = ? ORDER BY CASE m.role WHEN 'gm' THEN 0 WHEN 'player' THEN 1 ELSE 2 END, u.display_name COLLATE NOCASE`);
+  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt || null, createdByName: r.createdByName || null, members: members.all(r.id).map((m) => ({ ...m, disabled: !!m.disabled })), usage: usage(ctx, r.id) }));
 }
 
 // ------------------------------------------------------------ écritures (admin = req.user, déjà vérifié administrateur)
@@ -286,7 +293,8 @@ export function createCampaign(ctx, admin, { name, settings = {}, gmUserId } = {
   const t = now();
   const nm = str(name, { name: 'nom', min: 1, max: 120 });
   ctx.db.transaction(() => {
-    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at) VALUES (?, ?, ?, ?)').run(id, nm, toJson(checkSettings(obj(settings, { name: 'réglages', maxBytes: 50000 }) || {}, { creating: true })), t);
+    // créée par l'administrateur (created_by) : elle ne compte pas dans la limite du MJ désigné (2.6, A13)
+    ctx.db.prepare('INSERT INTO campaigns (id, name, settings, created_at, created_by) VALUES (?, ?, ?, ?, ?)').run(id, nm, toJson(checkSettings(obj(settings, { name: 'réglages', maxBytes: 50000 }) || {}, { creating: true })), t, admin?.id || null);
     ctx.db.prepare("INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, 'gm', ?)").run(id, gm.id, t);
   })();
   invalidateNames(ctx);

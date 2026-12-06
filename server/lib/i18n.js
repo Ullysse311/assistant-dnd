@@ -32,10 +32,33 @@ const FIELDS = {
   'type de jet': 'roll type', 'DD': 'DC', // demander un jet
   'sauvegarde': 'saving throw', // dégâts de zone
   'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
+  'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
 };
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 2.6 (A13 + A8) : MJ autonomes, quotas et cycle de vie des campagnes
+  'Campagne archivée : lecture seule. Le MJ ou l’administrateur peut la désarchiver.': 'Archived campaign: read-only. The GM or the administrator can unarchive it.',
+  'L’IA payée par la campagne ou le serveur n’est pas ouverte à cette campagne : ajoute ta propre clé Anthropic dans tes réglages.': 'AI paid for by the campaign or the server is not open to this campaign: add your own Anthropic key in your settings.',
+  'Choisis un autre membre que toi.': 'Pick a member other than yourself.',
+  'Import introuvable ou expiré.': 'Import not found or expired.',
+  'Taille de l’archive invalide.': 'Invalid archive size.',
+  'Morceau vide.': 'Empty chunk.', 'Morceau trop gros.': 'Chunk too large.', 'Morceau inattendu : reprends l’envoi.': 'Unexpected chunk: resume the upload.',
+  'L’archive dépasse la taille annoncée.': 'The archive is larger than announced.',
+  'Archive incomplète : l’envoi n’est pas terminé.': 'Incomplete archive: the upload has not finished.',
+  'Archive de campagne trop volumineuse.': 'Campaign archive too large.',
+  'Fichier trop volumineux dans l’archive.': 'A file in the archive is too large.',
+  'Ce fichier n’est pas une archive de campagne du Grimoire.': 'This file is not a Grimoire campaign archive.',
+  'Archive de campagne illisible (campaign.json).': 'Unreadable campaign archive (campaign.json).',
+  'Archive faite par une version plus récente du Grimoire : mets d’abord ce serveur à jour.': 'Archive made by a newer version of the Grimoire: update this server first.',
+  'Archive de campagne abîmée : aucun MJ.': 'Damaged campaign archive: no GM.',
+  'Fais d’abord l’aperçu de l’archive.': 'Preview the archive first.',
+  'Archive illisible.': 'Unreadable archive.',
+  'Archive trop volumineuse une fois décompressée.': 'Archive too large once unpacked.',
+  'Archive illisible (en-tête abîmé).': 'Unreadable archive (damaged header).',
+  'Archive illisible (taille).': 'Unreadable archive (size).',
+  'Archive illisible (ce n’est pas un fichier .tar.gz).': 'Unreadable archive (not a .tar.gz file).',
+  'Archive incomplète (téléversement interrompu ?).': 'Incomplete archive (interrupted upload?).',
   // 2.4 (J4) : « Donner à… »
   'Seuls les joueurs donnent à leurs personnages.': 'Only players give things to their characters.', 'Choisis le personnage actif d’un joueur.': 'Pick a player’s active character.',
   'Somme invalide.': 'Invalid amount.', 'Dette introuvable.': 'Debt not found.', 'Cette dette n’est pas la tienne envers ce joueur.': 'This is not your debt to that player.',
@@ -255,6 +278,22 @@ const PATTERNS = [
   [/^Route trop longue : (\d+) cases au plus\.$/, (m) => `Route too long: ${m[1]} cells at most.`],
   [/^Texte trop long : (\d+) caractères au plus\.$/, (m) => `Text too long: ${m[1]} characters at most.`],
   [/^Liste invalide : (\d+) lignes au plus\.$/, (m) => `Invalid list: ${m[1]} lines at most.`],
+  // MJ autonomes, quotas et cycle de vie des campagnes (2.6, A13 + A8)
+  [/^Limite atteinte : (\d+) campagne\(s\) active\(s\) au plus\. Archive une campagne terminée ou demande à l’administrateur\.$/, (m) => `Limit reached: at most ${m[1]} active campaign(s). Archive a finished campaign or ask the administrator.`],
+  [/^Limite de campagnes actives atteinte pour (.+) : archive une autre campagne ou demande à l’administrateur\.$/s, (m) => `Active campaign limit reached for ${m[1]}: archive another campaign or ask the administrator.`],
+  [/^Place de la campagne épuisée : ([\d,]+) Mo utilisés sur (\d+) Mo\. Supprime des fichiers ou demande plus de place à l’administrateur\.$/, (m) => `Campaign storage full: ${m[1].replace(',', '.')} MB used out of ${m[2]} MB. Delete files or ask the administrator for more storage.`],
+  [/^Les fichiers du modèle \(([\d,]+) Mo\) dépassent la place de la nouvelle campagne \((\d+) Mo\)\.$/, (m) => `The template's files (${m[1].replace(',', '.')} MB) exceed the new campaign's storage (${m[2]} MB).`],
+  [/^Quota d’IA de la campagne atteint : (\d+) requêtes sur (\d+) aujourd’hui\. Réessaie demain, ajoute ta propre clé Anthropic ou demande à l’administrateur\.$/, (m) => `Campaign AI quota reached: ${m[1]} requests out of ${m[2]} today. Try again tomorrow, add your own Anthropic key or ask the administrator.`],
+  [/^Quota d’IA de la campagne atteint : (\d+) requêtes sur (\d+) ce mois-ci\. Réessaie le mois prochain, ajoute ta propre clé Anthropic ou demande à l’administrateur\.$/, (m) => `Campaign AI quota reached: ${m[1]} requests out of ${m[2]} this month. Try again next month, add your own Anthropic key or ask the administrator.`],
+  [/^(.+) est déjà MJ de cette campagne\.$/s, (m) => `${m[1]} is already a GM of this campaign.`],
+  [/^Archive trop grosse : (\d+) Mo au plus \(réglage MAX_CAMPAIGN_IMPORT_MB du serveur\)\.$/, (m) => `Archive too large: ${m[1]} MB at most (server setting MAX_CAMPAIGN_IMPORT_MB).`],
+  [/^Archive de campagne abîmée \(([a-z]+) : compte inconnu\)\.$/, (m) => `Damaged campaign archive (${m[1]}: unknown account).`],
+  [/^Archive de campagne abîmée \(donnée trop volumineuse\)\.$/, () => 'Damaged campaign archive (value too large).'],
+  [/^Archive de campagne abîmée \(([a-z]+)\)\.$/, (m) => `Damaged campaign archive (${m[1]}).`],
+  [/^Archive de campagne trop volumineuse \(([a-z]+)\)\.$/, (m) => `Campaign archive too large (${m[1]}).`],
+  [/^Fiche maison n° (\d+) : (.+)$/s, (m) => `Homebrew entry #${m[1]}: ${tr(m[2], 'en')}`],
+  [/^Import impossible : (.+)$/s, (m) => `Import failed: ${tr(m[1], 'en')}`],
+  [/^Nom trop long pour l'archive : (.+)$/s, (m) => `Name too long for the archive: ${m[1]}`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

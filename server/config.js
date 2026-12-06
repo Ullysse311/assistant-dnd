@@ -57,6 +57,8 @@ export function loadConfig(env = process.env) {
     trustProxy: env.TRUST_PROXY ?? 'false',
     logLevel: env.LOG_LEVEL || 'info',
     maxUploadMb: Number(env.MAX_UPLOAD_MB || 8),
+    // import d'une campagne venue d'un autre Grimoire (2.6, A8) : taille maximale de l'archive (envoyée par morceaux de 4 Mo)
+    campaignImportMaxMb: Number(env.MAX_CAMPAIGN_IMPORT_MB) > 0 ? Math.floor(Number(env.MAX_CAMPAIGN_IMPORT_MB)) : 2048,
     sessionDays: Number(env.SESSION_DAYS || 60),
     extraRedirectUris: String(env.OAUTH_EXTRA_REDIRECT_URIS || '').split(',').map((x) => x.trim()).filter(Boolean),
     // ÉCHECS de connexion par minute et par adresse IP : connexion à l'appli ET page /authorize du connecteur Claude

@@ -106,3 +106,66 @@ export function listTarGz(file) {
   }
   return out;
 }
+
+/**
+ * Lecture en flux d'un .tar.gz (2.6, A8 : import d'une archive de campagne), sans jamais charger l'archive en mémoire.
+ * onEntry({ name, size, type }) rend null (entrée sautée) ou un récepteur { push(buffer), done() } qui reçoit le
+ * contenu par morceaux. maxBytes : taille décompressée au plus (archive piégée). Lève une erreur (message en français)
+ * si l'archive est tronquée, mal formée ou trop grosse. Seuls les fichiers ordinaires sont remis (dossiers, liens et
+ * autres types sautés).
+ */
+export async function readTarGz(file, onEntry, { maxBytes = Infinity } = {}) {
+  const gz = fs.createReadStream(file).pipe(zlib.createGunzip());
+  let buf = Buffer.alloc(0);
+  let cur = null; // entrée en cours : { left, pad, sink }
+  let total = 0, entries = 0, ended = false;
+  const field = (h, a, b) => h.subarray(a, b).toString('utf8').replace(/\0.*$/s, '');
+  try {
+    for await (const chunk of gz) {
+      total += chunk.length;
+      if (total > maxBytes) throw new Error('Archive trop volumineuse une fois décompressée.');
+      if (ended) continue;
+      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+      let off = 0;
+      while (!ended) {
+        if (cur) {
+          if (cur.left > 0) {
+            const n = Math.min(cur.left, buf.length - off);
+            if (n <= 0) break;
+            cur.sink?.push(buf.subarray(off, off + n));
+            cur.left -= n; off += n;
+            if (cur.left > 0) break;
+          }
+          if (cur.pad > 0) {
+            const n = Math.min(cur.pad, buf.length - off);
+            cur.pad -= n; off += n;
+            if (cur.pad > 0) break;
+          }
+          cur.sink?.done?.();
+          cur = null;
+        }
+        if (buf.length - off < BLOCK) break;
+        const h = buf.subarray(off, off + BLOCK);
+        off += BLOCK;
+        if (h.every((b) => b === 0)) { ended = true; break; }
+        // somme de contrôle de l'en-tête (champ compté comme des espaces)
+        let sum = 0;
+        for (let i = 0; i < BLOCK; i++) sum += i >= 148 && i < 156 ? 32 : h[i];
+        if (parseInt(field(h, 148, 156).trim() || '-1', 8) !== sum) throw new Error('Archive illisible (en-tête abîmé).');
+        const name = field(h, 0, 100), prefix = field(h, 345, 500);
+        const size = parseInt(field(h, 124, 136).trim() || '0', 8);
+        if (!Number.isFinite(size) || size < 0) throw new Error('Archive illisible (taille).');
+        const type = field(h, 156, 157) || '0';
+        entries++;
+        const sink = type === '0' ? onEntry({ name: prefix ? `${prefix}/${name}` : name, size, type }) : null;
+        cur = { left: size, pad: (BLOCK - (size % BLOCK)) % BLOCK, sink };
+      }
+      buf = Buffer.from(buf.subarray(off));
+    }
+  } catch (e) {
+    if (e?.code === 'Z_DATA_ERROR' || e?.code === 'Z_BUF_ERROR' || e?.errno === -3) throw new Error('Archive illisible (ce n’est pas un fichier .tar.gz).');
+    throw e;
+  }
+  if (!ended || cur) throw new Error('Archive incomplète (téléversement interrompu ?).');
+  return { entries };
+}

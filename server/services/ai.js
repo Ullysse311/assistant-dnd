@@ -12,6 +12,7 @@ import * as homebrew from './homebrew.js';
 import { search as searchAll } from './search.js';
 import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 import { findUnsafe } from '../lib/safekeys.js';
+import { aiReserve } from './quotas.js';
 
 export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator', 'command'];
 const FAST = new Set(['cleanup', 'translate', 'command']);
@@ -178,7 +179,10 @@ function checkAccess(ctx, actor, mode) {
     if (!settings.aiGuests) throw forbidden('Un invité utilise seulement sa propre clé.');
   }
   rateLimit(ctx, actor.userId, own ? ctx.config.aiPerHourOwn ?? 300 : ctx.config.aiPerHour ?? (Number(process.env.AI_PER_HOUR) || 60));
-  return key;
+  // 2.6 (A13) : quota de la campagne (requêtes par jour ou par mois), seulement sur une clé partagée ; release() rend
+  // la requête si l'appel échoue
+  const release = own ? () => {} : aiReserve(ctx, actor.campaignId);
+  return { key, release };
 }
 
 /** Quota glissant sur une heure, par utilisateur (en mémoire : suffisant pour un seul serveur). */
@@ -202,12 +206,14 @@ function aiError(e) {
 /** Réponse complète (JSON). */
 export async function run(ctx, actor, opts) {
   const mode = opts.mode || 'ask';
-  const key = checkAccess(ctx, actor, mode);
-  await characters.loadRules().catch(() => null);
-  const p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
-  const c = await client(ctx, key);
-  let msg;
-  try { msg = await c.messages.create({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages }); } catch (e) { ctx.log.warn('IA', e?.status, e?.message); throw aiError(e); }
+  const { key, release } = checkAccess(ctx, actor, mode);
+  let msg, p;
+  try {
+    await characters.loadRules().catch(() => null);
+    p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
+    const c = await client(ctx, key);
+    try { msg = await c.messages.create({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages }); } catch (e) { ctx.log.warn('IA', e?.status, e?.message); throw aiError(e); }
+  } catch (e) { release(); throw e; }
   const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   const out = { mode, text, model: msg.model, usage: msg.usage || null, stop: msg.stop_reason };
   if (mode === 'cleanup') out.json = parseJsonLoose(text);
@@ -247,10 +253,13 @@ export function commandSuggestion(ctx, actor, json, { characterId, lang } = {}) 
 /** Réponse en flux (Server-Sent Events) : event: text (delta), event: done, event: error. */
 export async function stream(ctx, actor, opts, res) {
   const mode = opts.mode || 'ask';
-  const key = checkAccess(ctx, actor, mode);
-  await characters.loadRules().catch(() => null);
-  const p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
-  const c = await client(ctx, key);
+  const { key, release } = checkAccess(ctx, actor, mode);
+  let p, c;
+  try {
+    await characters.loadRules().catch(() => null);
+    p = buildPrompt(ctx, actor, { ...opts, mode, input: str(opts.input ?? '', { max: 20000, trim: false }) });
+    c = await client(ctx, key);
+  } catch (e) { release(); throw e; }
   res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
   res.flushHeaders?.();
   const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -262,6 +271,7 @@ export async function stream(ctx, actor, opts, res) {
     const msg = await s.finalMessage();
     send('done', { mode, text: full, usage: msg.usage || null, stop: msg.stop_reason, json: mode === 'cleanup' ? parseJsonLoose(full) : mode === 'command' ? commandSuggestion(ctx, actor, parseJsonLoose(full), opts) : undefined });
   } catch (e) {
+    release();
     const err = e instanceof AppError ? e : aiError(e);
     send('error', { code: err.code, message: err.message });
   }

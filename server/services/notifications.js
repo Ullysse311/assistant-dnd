@@ -3,6 +3,7 @@ import { newId, now } from '../lib/ids.js';
 import { parseJson } from '../db/index.js';
 import { bad } from '../lib/errors.js';
 import { missingText } from '../../shared/packing.js';
+import { isArchived } from '../lib/archived.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -56,6 +57,8 @@ const TEXT = {
     downtime: (p) => ({ title: { declared: `Intermède à valider : ${p.by} · ${p.title?.fr || ''}`, resumed: `Intermède à valider : ${p.by} · ${p.title?.fr || ''}`, done: `Intermède validé : ${p.title?.fr || ''}`, progress: `Intermède validé (en cours) : ${p.title?.fr || ''}`, rejected: `Intermède refusé : ${p.title?.fr || ''}` }[p.action] || 'Intermède', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} jour(s) de jeu.` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} te donne : ${p.what?.fr || ''}`, accepted: `${p.by} a accepté : ${p.what?.fr || ''}`, declined: `${p.by} a refusé : ${p.what?.fr || ''}`, returned: `${p.by} t’a rendu : ${p.what?.fr || ''}` }[p.action] || 'Don', body: p.action === 'offered' ? `Pour ${p.name || ''} : accepte ou refuse dans le Grimoire.` : '' }),
     safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La soirée est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
+    // 2.6 (A8) : campagne transmise à un nouveau MJ (services/lifecycle.js)
+    campaign_transferred: (p) => ({ title: `Tu mènes maintenant « ${p.campaign || ''} »`, body: p.by ? `${p.by} t’a transmis la campagne : tu en es le MJ.` : 'La campagne t’a été transmise : tu en es le MJ.' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -79,6 +82,7 @@ const TEXT = {
     downtime: (p) => ({ title: { declared: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, resumed: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, done: `Downtime approved: ${p.title?.en || ''}`, progress: `Downtime approved (in progress): ${p.title?.en || ''}`, rejected: `Downtime declined: ${p.title?.en || ''}` }[p.action] || 'Downtime', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} game day(s).` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} gives you: ${p.what?.en || ''}`, accepted: `${p.by} accepted: ${p.what?.en || ''}`, declined: `${p.by} declined: ${p.what?.en || ''}`, returned: `${p.by} gave back: ${p.what?.en || ''}` }[p.action] || 'Gift', body: p.action === 'offered' ? `For ${p.name || ''}: accept or decline in the Grimoire.` : '' }),
     safety_x: (p) => ({ title: 'X-card at the table', body: p.paused ? 'Someone needs the story to change direction. The session is on a break.' : 'Someone needs the story to change direction, no questions asked.' }),
+    campaign_transferred: (p) => ({ title: `You now run “${p.campaign || ''}”`, body: p.by ? `${p.by} handed the campaign over to you: you are its GM.` : 'The campaign was handed over to you: you are its GM.' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
@@ -123,6 +127,8 @@ export function inPlay(ctx, userId, campaignId) {
 
 /** Notifie un utilisateur. store=false : seulement temps réel + push (ex. « c'est ton tour »). */
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
+  // 2.6 (A8) : une campagne archivée ne notifie plus personne (sauf le geste qui la transmet à un nouveau MJ)
+  if (campaignId && kind !== 'campaign_transferred' && isArchived(ctx, campaignId)) return null;
   const id = newId();
   if (push && !URGENT.includes(kind) && inPlay(ctx, userId, campaignId)) push = false; // retenu jusqu'à la pause
   const t = now();

@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AppError } from '../lib/errors.js';
 import { record as recordError } from '../services/errorlog.js';
 import { actorFor } from '../lib/perms.js';
+import { assertNotArchived } from '../lib/archived.js';
 import * as entries from '../services/entries.js';
 import * as characters from '../services/characters.js';
 import * as campaigns from '../services/campaigns.js';
@@ -202,11 +203,15 @@ export function buildServer(ctx, user) {
 
   // --- campagne et acteur ---
   const myCampaigns = () => campaigns.listCampaigns(ctx, user);
+  // outil en cours qui écrit (annotation readOnlyHint absente) : une campagne archivée le refuse (2.6, A8) ; une
+  // instance de serveur par requête, donc un seul outil à la fois
+  let writing = false;
+  const guard = (a) => { if (writing) assertNotArchived(ctx, a.campaignId); return a; };
   function actorIn(campaign) {
     const list = myCampaigns();
     if (!list.length) throw localError(404, 'no_campaign', t.noCampaign);
     let c = null;
-    if (!campaign) c = list[0];
+    if (!campaign) c = list.find((x) => !x.archivedAt) || list[0]; // par défaut : une campagne active
     else {
       const q = String(campaign).trim().toLowerCase();
       c = list.find((x) => x.id === campaign) || list.find((x) => x.name.toLowerCase() === q);
@@ -217,7 +222,7 @@ export function buildServer(ctx, user) {
       }
     }
     if (!c) throw localError(404, 'not_found', t.campaignNotFound(list.map((x) => `${x.name} (id ${x.id})`).join(', ')));
-    return actorFor(ctx, user, c.id);
+    return guard(actorFor(ctx, user, c.id));
   }
   /** Acteur pour un objet identifié (entrée ou personnage) : même erreur qu'il soit absent, ailleurs ou illisible. */
   function actorForObject(table, id, campaign, message) {
@@ -225,7 +230,9 @@ export function buildServer(ctx, user) {
     const row = typeof id === 'string' ? ctx.db.prepare(`SELECT campaign_id FROM ${table} WHERE id = ?`).get(id) : null;
     if (!row) throw nf();
     if (campaign) { const a = actorIn(campaign); if (a.campaignId !== row.campaign_id) throw nf(); return a; }
-    try { return actorFor(ctx, user, row.campaign_id); } catch { throw nf(); }
+    let a;
+    try { a = actorFor(ctx, user, row.campaign_id); } catch { throw nf(); }
+    return guard(a);
   }
   const actorForEntry = (id, campaign) => actorForObject('entries', id, campaign, t.entryNotFound);
   const actorForCharacter = (id, campaign) => actorForObject('characters', id, campaign, t.characterNotFound);
@@ -259,6 +266,7 @@ export function buildServer(ctx, user) {
   function tool(name, { description, input = {}, hints }, fn) {
     const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
+      writing = !hints?.readOnlyHint;
       try { return await fn(args || {}); } catch (e) {
         if (e instanceof AppError) {
           const cur = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';

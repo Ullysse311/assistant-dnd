@@ -4,11 +4,19 @@ import { AppError } from './errors.js';
 import { now, addSeconds } from './ids.js';
 import { langOf, tr } from './i18n.js';
 import { record as recordError } from '../services/errorlog.js';
+import { isArchived, archivedError, archivedWriteAllowed } from './archived.js';
 
-/** Middleware : résout l'acteur (utilisateur + campagne :cid + rôle). Exige requireUser avant. */
+/**
+ * Middleware : résout l'acteur (utilisateur + campagne :cid + rôle). Exige requireUser avant. Campagne archivée
+ * (2.6, A8) : lecture seule, toute écriture est refusée ici, sauf les quelques gestes de lib/archived.js.
+ */
 export function withActor(ctx) {
   return (req, _res, next) => {
-    try { req.actor = actorFor(ctx, req.user, req.params.cid); next(); } catch (e) { next(e); }
+    try {
+      req.actor = actorFor(ctx, req.user, req.params.cid);
+      if (!archivedWriteAllowed(req) && isArchived(ctx, req.actor.campaignId)) throw archivedError();
+      next();
+    } catch (e) { next(e); }
   };
 }
 

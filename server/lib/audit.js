@@ -10,6 +10,9 @@ export const AUDIT_ACTIONS = [
   'user_created', 'user_password_set', 'member_role', 'member_removed', 'invite_created', 'invite_revoked', 'campaign_created',
   // QA 2.0 (chantier Q2) : compte créé avec une invitation, sauvegardes depuis l'appli
   'user_joined_invite', 'backup_created', 'backup_downloaded',
+  // 2.6 (lot 5, A13 + A8) : MJ autonomes, quotas et cycle de vie des campagnes
+  'campaign_right_granted', 'campaign_right_changed', 'campaign_right_revoked', 'campaign_quota', 'campaign_archived', 'campaign_unarchived',
+  'campaign_cloned', 'campaign_transferred', 'campaign_exported', 'campaign_imported',
 ];
 
 /**

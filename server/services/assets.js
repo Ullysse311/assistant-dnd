@@ -6,6 +6,7 @@ import { newId, now } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { oneOf, str } from '../lib/validate.js';
 import { assertCanCreate } from '../lib/perms.js';
+import { checkStorage } from './quotas.js';
 
 export const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf' };
 // Signatures de fichiers : on ne fait pas confiance au type annoncé
@@ -25,6 +26,7 @@ export function save(ctx, actor, { buffer, name = '', visibility = 'private' }) 
   if (buffer.length > ctx.config.maxUploadMb * 1024 * 1024) throw bad(`Fichier trop gros (${ctx.config.maxUploadMb} Mo maximum).`);
   const mime = sniff(buffer);
   if (!mime) throw bad('Format non pris en charge (PNG, JPEG, WebP, GIF, AVIF ou PDF).');
+  checkStorage(ctx, actor.campaignId, buffer.length); // 2.6 (A13) : place de la campagne réglée par l'administrateur
   const id = newId();
   fs.writeFileSync(path.join(ctx.config.uploadsDir, id), buffer, { mode: 0o640 });
   ctx.db.prepare('INSERT INTO assets (id, campaign_id, owner_id, mime, size, sha256, name, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
