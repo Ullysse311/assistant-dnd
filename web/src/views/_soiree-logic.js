@@ -240,7 +240,7 @@ export function logEntry(l) {
     case 'add': return { code: 'added', n: p.n };
     case 'turn': return { code: 'turn', name: p.name };
     case 'init': return { code: 'init', name: p.name, n: p.init };
-    case 'hp': return { code: p.delta < 0 ? 'damage' : 'heal', name: p.name, n: Math.abs(p.delta) };
+    case 'hp': return p.what && l.q ? { code: 'raw', text: l.q } : { code: p.delta < 0 ? 'damage' : 'heal', name: p.name, n: Math.abs(p.delta) };
     case 'appear': return { code: 'revealed', name: p.name };
     case 'leave': return { code: 'left', name: p.name };
     case 'call': return { code: 'initCall' };

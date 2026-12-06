@@ -13,7 +13,7 @@ import { CHECK_TYPES, MODES, REQ_LIMITS, validCheck, checkTerm, checkRoll, d20Ex
 const mustGm = (actor) => { if (!actor?.isGm) throw forbidden('Seul le MJ demande un jet.'); };
 
 /** Personnages actifs des joueurs de la campagne : id → { id, name, ownerId }. */
-function playerChars(ctx, cid) {
+export function playerChars(ctx, cid) {
   const rows = ctx.db.prepare(`SELECT c.id, c.name, c.owner_id FROM characters c JOIN memberships m ON m.campaign_id = c.campaign_id AND m.user_id = c.owner_id
     WHERE c.campaign_id = ? AND c.status = 'active' AND m.role = 'player'`).all(cid);
   return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name, ownerId: r.owner_id }]));

@@ -18,7 +18,8 @@ import { monsterName } from './_soiree-logic.js';
 import { condText, hpWord } from './_soiree.js';
 import { stState, stFocus, stFit, stKeepVisible } from './_carte-stage.js';
 import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } from './_carte-tokens.js';
-import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, BOARD_LIMITS } from '../../../shared/board.js';
+import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, combatantsInTemplate, BOARD_LIMITS } from '../../../shared/board.js';
+import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
@@ -227,14 +228,23 @@ function tokenCard(ctx, map, m, bd, t, combat) {
     ${t.note && bd.canEdit ? `<p class="small">${esc(t.note)}</p>` : ''}${gm}${hint ? `<p class="hint small">${hint}</p>` : ''}</div>`;
 }
 
-function tplPanel(ctx, map, bd) {
+/** Bouton « Dégâts de zone » d'un gabarit partagé : le meneur du combat en cours, cibles = combattants dessous. */
+function tplZoneBtn(ctx, m, bd, tp) {
+  const combat = useCombat(ctx);
+  if (!combat || !combat.canDrive || !m) return '';
+  const ids = combatantsInTemplate(m, tp, bd.b.tokens, combat.order, bd.b);
+  const lab = ctx.th('zone.fromTpl', { n: ids.length });
+  return `<button type="button" class="btn sm" data-a="zone-open" data-targets="${esc(ids.join(','))}" aria-label="${lab}" title="${lab}">${ctx.icon('flame')}<span>${ctx.th('zone.short')}</span><span class="pill line">${ids.length}</span></button>`;
+}
+
+function tplPanel(ctx, map, bd, m) {
   const { th, icon } = ctx;
   const shape = SHAPES.includes(ctx.ui.tplShape) ? ctx.ui.tplShape : 'sphere';
   const size = Number(ctx.ui.tplSize) || TPL_FT[shape];
   const draft = ctx.ui.tplDraft && ctx.ui.tplDraft.map === map.id ? ctx.ui.tplDraft : null;
   const seg = `<fieldset class="ct-seg"><legend class="sr">${th('plateau.tpl.shape')}</legend><div class="seg" role="radiogroup" aria-label="${th('plateau.tpl.shape')}">${SHAPES.map((s) => `<label><input type="radio" name="bt-shape" value="${s}" data-a="bt-shape"${s === shape ? ' checked' : ''}><span>${esc(shapeName(ctx, s))}</span></label>`).join('')}</div></fieldset>`;
   const sizeF = `<div class="field ct-tplsize"><label for="bt-size">${th(shape === 'sphere' ? 'plateau.tpl.radius' : 'plateau.tpl.size')}</label><input id="bt-size" type="number" min="5" max="${BOARD_LIMITS.tplFt}" step="5" value="${size}" inputmode="numeric" data-bind="bt-size"></div>`;
-  const shared = (bd.b.templates || []).length ? `<ul class="list ct-tpllist">${bd.b.templates.map((tp) => `<li data-key="tp-${esc(tp.id)}"><span class="grow">${icon('ctTpl')} ${esc(tplLabel(ctx, tp))}</span>${bd.canEdit ? `<button type="button" class="iconbtn sm" data-a="tpl-del" data-id="${esc(tp.id)}" aria-label="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}" title="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>` : '';
+  const shared = (bd.b.templates || []).length ? `<ul class="list ct-tpllist">${bd.b.templates.map((tp) => `<li data-key="tp-${esc(tp.id)}"><span class="grow">${icon('ctTpl')} ${esc(tplLabel(ctx, tp))}</span>${tplZoneBtn(ctx, m, bd, tp)}${bd.canEdit ? `<button type="button" class="iconbtn sm" data-a="tpl-del" data-id="${esc(tp.id)}" aria-label="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}" title="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>` : '';
   const acts = draft ? `<div class="row">${bd.canEdit ? `<button type="button" class="btn sm primary" data-a="tpl-share">${icon('users')}<span>${th('plateau.tpl.share')}</span></button>` : ''}<button type="button" class="btn sm ghost" data-a="tpl-clear">${icon('x')}<span>${th('plateau.tpl.clear')}</span></button></div>` : '';
   return `<div class="ct-tplbox" data-key="tplbox">${seg}${sizeF}<p class="hint small">${th(shape === 'sphere' ? 'plateau.tpl.hintSphere' : 'plateau.tpl.hint')}${bd.canEdit ? '' : ' ' + th('plateau.tpl.hintMine')}</p>${acts}${shared ? `<h3 class="mj-h4">${th('plateau.tpl.sharedList')}</h3>${shared}` : ''}</div>`;
 }
@@ -295,7 +305,7 @@ export function panel(ctx, map, m, bd) {
   return `<section class="card inner ct-board" data-key="board" aria-labelledby="ct-board-h"><h2 id="ct-board-h" class="mj-h3">${icon('ctToken')} ${th('plateau.title')}</h2>
     ${sel ? tokenCard(ctx, map, m, bd, sel, combat) : ''}
     ${combatBox(ctx, map, bd, combat)}
-    ${rulerBox}${tool === 'tpl' ? tplPanel(ctx, map, bd) : ''}
+    ${rulerBox}${tool === 'tpl' ? tplPanel(ctx, map, bd, m) : ''}
     ${list}
     ${bd.canEdit ? settingsBox(ctx, map, bd) : b.playersMove && b.tokens.some((t) => t.ctrl === ctx.me?.id) ? `<p class="hint small">${th('plateau.youMove')}</p>` : ''}</section>`;
 }

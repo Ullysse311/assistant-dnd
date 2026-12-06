@@ -169,6 +169,24 @@ export function templateCells(g, tpl, board = null) {
   return out;
 }
 
+/** Jetons touchés par un gabarit : au moins une case de leur emprise dans la zone (dégâts de zone, 2.3). */
+export function tokensInTemplate(g, tpl, tokens, board = null) {
+  const cells = new Set(templateCells(g, tpl, board));
+  return (tokens || []).filter((t) => tokenCells(g, t).some((i) => cells.has(i)));
+}
+/**
+ * Combattants du combat en cours sous un gabarit : jeton lié à un combattant, ou jeton d'un personnage dont le
+ * combattant porte le même personnage.
+ */
+export function combatantsInTemplate(g, tpl, tokens, order, board = null) {
+  const ids = new Set();
+  for (const t of tokensInTemplate(g, tpl, tokens, board)) {
+    const c = (order || []).find((x) => (t.combatantId && x.id === t.combatantId) || (t.charId && x.characterId === t.charId));
+    if (c && c.kind !== 'lair') ids.add(c.id);
+  }
+  return [...ids];
+}
+
 // ------------------------------------------------------------ validation
 function cleanColor(v) {
   if (v === undefined || v === null || v === '') return undefined;

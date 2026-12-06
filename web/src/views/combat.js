@@ -18,6 +18,7 @@ import { physicalDice } from './_soiree-des.js';
 import { srdApi } from '../core/ruleset.js';
 import { srdRef, peekAttr, peekCond, peekName, condRule, ruleOf } from './_peek.js';
 import { monHtml, monActions } from './_combat-monstres.js';
+import { zoneCardHtml } from './_combat-zone.js';
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -320,7 +321,7 @@ function renderCombat(ctx, combat) {
   const turnLine = cur ? th('soiree.combat.turnOf', { name: cur.name }) : th('soiree.combat.waiting');
   const turn = `<section class="card so-turn" data-key="turn" aria-live="polite">
       <div class="so-turn-l"><span class="pill brand so-round">${th('soiree.combat.round', { n: combat.round })}</span><b class="so-turnname">${esc(turnLine)}</b></div>
-      ${lead ? `<div class="row nowrap so-turnbtns">${S.isGm(ctx) ? `<button type="button" class="btn sv-callbtn" data-a="sv-callinit" title="${th('soir.gm.callInitHint')}">${icon('d20')}<span class="so-hide-sm">${th('soir.gm.callInit')}</span><span class="sr">${th('soir.gm.callInit')}</span></button>` : ''}<button type="button" class="btn" data-a="cb-prev" aria-label="${th('soiree.combat.prev')}">${icon('chevl')}<span class="so-hide-sm">${th('soiree.combat.prev')}</span></button>
+      ${lead ? `<div class="row nowrap so-turnbtns">${S.isGm(ctx) ? `<button type="button" class="btn sv-callbtn" data-a="sv-callinit" title="${th('soir.gm.callInitHint')}">${icon('d20')}<span class="so-hide-sm">${th('soir.gm.callInit')}</span><span class="sr">${th('soir.gm.callInit')}</span></button>` : ''}<button type="button" class="btn" data-a="zone-open" title="${th('zone.title')}">${icon('flame')}<span class="so-hide-sm">${th('zone.short')}</span><span class="sr">${th('zone.title')}</span></button><button type="button" class="btn" data-a="cb-prev" aria-label="${th('soiree.combat.prev')}">${icon('chevl')}<span class="so-hide-sm">${th('soiree.combat.prev')}</span></button>
         <button type="button" class="btn primary lg" data-a="cb-next">${th('soiree.combat.next')}${icon('chev')}</button></div>` : ''}
     </section>`;
   const order = combat.order.length
@@ -329,6 +330,7 @@ function renderCombat(ctx, combat) {
   return `${turn}
     ${expiredHtml(ctx, combat)}
     ${meCard(ctx, combat)}
+    ${lead ? zoneCardHtml(ctx, combat) : ''}
     <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}${mapLinks(ctx, combat)}</div>${order}</section>
     ${joinHtml(ctx, combat)}
     ${lead ? addHtml(ctx) : ''}

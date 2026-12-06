@@ -244,7 +244,11 @@ registerGlobalActions({
 api.events.on((evt) => {
   if (!evt || !evt.cid) return;
   const key = `/api/campaigns/${evt.cid}/roll-requests`;
-  if (evt.kind === 'rollreq') store.invalidate(key, { exact: true });
+  if (evt.kind === 'rollreq') {
+    store.invalidate(key, { exact: true });
+    // une réponse peut débloquer des dégâts de zone (2.3, M3) : la vue du combat les recalcule
+    if (evt.action === 'answered') store.invalidate(`/api/campaigns/${evt.cid}/combat`, { exact: true });
+  }
   const n = evt.kind === 'notification' ? evt.notification : null;
   if (n?.kind === 'roll_request') {
     store.invalidate(key, { exact: true });

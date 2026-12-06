@@ -9,7 +9,11 @@ import { findCondition } from '../../shared/i18n-terms.js';
 import { mapsOfCombat } from './board.js';
 import { randomInt } from 'node:crypto';
 import { getRef as monsterRef } from './homebrew.js';
-import { monsterTracker, setLair, startTurn, resetTracker, concDc, legendaryCost } from '../../shared/monsteruses.js';
+import { monsterTracker, setLair, startTurn, resetTracker, concDc, legendaryCost, saveBonus } from '../../shared/monsteruses.js';
+import { damageMods, zoneDamage, pcDue, ZONE_LIMITS, SAVE_ABILITIES } from '../../shared/zone.js';
+import { DAMAGE_TYPES } from '../../shared/i18n-terms.js';
+import { roll as rollDice } from '../../shared/rules/dice.js';
+import * as rollrequests from './rollrequests.js';
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
@@ -24,7 +28,7 @@ const MAX = 60;
 /** Journal du combat : enregistré en codes, rédigé à la lecture dans la langue du lecteur. */
 const LOG = {
   fr: { start: () => 'Combat lancé', join: (p) => `${p.name} rejoint le combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combattants ajoutés` : `${p.n} combattant ajouté`), init: (p) => `${p.name} : initiative ${p.init}`,
-    hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative', tie: (p) => `${p.name} : ordre des ex aequo (initiative ${p.init})`,
+    hp: (p) => (p.what ? zoneHitText(p, 'fr') : `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`), appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative', tie: (p) => `${p.name} : ordre des ex aequo (initiative ${p.init})`,
     expire: (p) => `${p.name} : ${condName(p.cond, 'fr')}, durée écoulée`,
     // 2.3 (M2) : combat des monstres complet (lignes du meneur)
     recharge: (p) => `${p.name} : ${p.what}, recharge (d6 = ${p.roll}) ${p.ready ? 'prête' : 'pas encore'}`, used: (p) => `${p.name} : ${p.what} utilisée`,
@@ -33,9 +37,11 @@ const LOG = {
     concOk: (p) => `${p.name} : concentration maintenue (Constitution ${p.roll} contre DD ${p.dc})`, concLost: (p) => `${p.name} : concentration rompue${p.roll != null ? ` (Constitution ${p.roll} contre DD ${p.dc})` : ''}${p.spell ? `, ${p.spell} prend fin` : ''}`,
     concFail: (p) => `${p.name} : sauvegarde de concentration ratée (Constitution ${p.roll} contre DD ${p.dc}) : résistance légendaire ?`,
     lair: (p) => (p.on ? `${p.name} est dans son repaire` : `${p.name} n’est plus dans son repaire`), rest: (p) => `${p.name} : usages remis (nouveau jour)`,
-    lairTurn: (p) => `Rang 20 : actions de repaire de ${p.name}` },
+    lairTurn: (p) => `Rang 20 : actions de repaire de ${p.name}`,
+    zone: (p) => `${p.what} : ${p.total}${p.type ? ` ${dmgName(p.type, 'fr')}` : ''}${p.ab ? `, sauvegarde de ${abName(p.ab, 'fr')} DD ${p.dc}` : ''}`,
+    zoneTake: (p) => `${p.name} subit ${p.n} dégâts (${p.what})`, zoneCancel: (p) => `${p.what} : annulé` },
   en: { start: () => 'Combat started', join: (p) => `${p.name} joins the combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combatants added` : `${p.n} combatant added`), init: (p) => `${p.name}: initiative ${p.init}`,
-    hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative', tie: (p) => `${p.name}: tie order changed (initiative ${p.init})`,
+    hp: (p) => (p.what ? zoneHitText(p, 'en') : `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`), appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative', tie: (p) => `${p.name}: tie order changed (initiative ${p.init})`,
     expire: (p) => `${p.name}: ${condName(p.cond, 'en')}, duration over`,
     recharge: (p) => `${p.name}: ${p.what}, recharge (d6 = ${p.roll}) ${p.ready ? 'ready' : 'not yet'}`, used: (p) => `${p.name}: ${p.what} used`,
     legendary: (p) => `${p.name}: legendary action${p.what ? ` (${p.what})` : ''}, ${p.left}/${p.max} left`, lres: (p) => `${p.name}: Legendary Resistance, ${p.left}/${p.max} left`,
@@ -43,8 +49,22 @@ const LOG = {
     concOk: (p) => `${p.name}: concentration kept (Constitution ${p.roll} vs DC ${p.dc})`, concLost: (p) => `${p.name}: concentration broken${p.roll != null ? ` (Constitution ${p.roll} vs DC ${p.dc})` : ''}${p.spell ? `, ${p.spell} ends` : ''}`,
     concFail: (p) => `${p.name}: failed concentration save (Constitution ${p.roll} vs DC ${p.dc}): Legendary Resistance?`,
     lair: (p) => (p.on ? `${p.name} is in its lair` : `${p.name} is no longer in its lair`), rest: (p) => `${p.name}: uses restored (new day)`,
-    lairTurn: (p) => `Initiative count 20: ${p.name}’s lair actions` },
+    lairTurn: (p) => `Initiative count 20: ${p.name}’s lair actions`,
+    zone: (p) => `${p.what}: ${p.total}${p.type ? ` ${dmgName(p.type, 'en')}` : ''}${p.ab ? `, ${abName(p.ab, 'en')} save DC ${p.dc}` : ''}`,
+    zoneTake: (p) => `${p.name} takes ${p.n} damage (${p.what})`, zoneCancel: (p) => `${p.what}: cancelled` },
 };
+const ABN = { str: ['Force', 'Strength'], dex: ['Dextérité', 'Dexterity'], con: ['Constitution', 'Constitution'], int: ['Intelligence', 'Intelligence'], wis: ['Sagesse', 'Wisdom'], cha: ['Charisme', 'Charisma'] };
+const abName = (ab, lang) => (ABN[ab] ? ABN[ab][lang === 'en' ? 1 : 0] : ab);
+const dmgName = (id, lang) => { const d = DAMAGE_TYPES.find((x) => x.id === id); return d ? (lang === 'en' ? d.en : d.fr.toLowerCase()) : id; };
+/** Ligne « hp » d'une zone : « Boule de feu : Gobelin rate (9 contre DD 15), −28 PV (résistance) ». */
+function zoneHitText(p, lang) {
+  const en = lang === 'en';
+  const save = p.roll != null ? ` ${p.ok ? (en ? 'succeeds' : 'réussit') : (en ? 'fails' : 'rate')} (${p.roll} ${en ? 'vs DC' : 'contre DD'} ${p.dc})` : '';
+  const lr = p.lr ? (en ? ', Legendary Resistance' : ', résistance légendaire') : '';
+  return `${p.what}${en ? ':' : ' :'} ${p.name}${save}${lr}, −${Math.abs(p.delta)} ${en ? 'HP' : 'PV'}${p.mod ? ` (${modName(p.mod, lang)})` : ''}`;
+}
+const MODN = { imm: ['immunité', 'immune'], res: ['résistance', 'resistance'], vul: ['vulnérabilité', 'vulnerable'] };
+const modName = (k, lang) => (MODN[k] ? MODN[k][lang === 'en' ? 1 : 0] : k);
 /** Usage d'une créature pour le journal : « slot:3 » = emplacement de sort de niveau 3, sinon le nom du bloc de stats. */
 function useName(what, lang) {
   const m = /^slot:(\d)$/.exec(String(what || ''));
@@ -117,6 +137,28 @@ function nextVisible(order, i) {
   return null;
 }
 
+/**
+ * Zones (2.3, M3) : le meneur qui l'a lancée (ou un MJ) voit tout (sauvegardes, dégâts, qui a subi) ; un joueur ne voit
+ * que les lignes de ses personnages, avec les dégâts dus (null : sauvegarde pas encore faite) tant qu'il ne les a pas subis.
+ */
+function zonesView(ctx, actor, s) {
+  const zones = s.zones || [];
+  if (!zones.length) return [];
+  const ans = zoneAnswers(ctx, zones);
+  const pcOut = (z, p) => { const success = z.req ? ans.get(`${z.req}:${p.characterId}`) ?? null : null; return { characterId: p.characterId, name: p.name, ownerId: p.ownerId, taken: p.taken, success, due: p.manual ? null : pcDue(z, success), ...(p.manual ? { manual: true } : {}) }; };
+  const head = (z) => ({ id: z.id, name: z.name, total: z.total, type: z.type, ab: z.ab, dc: z.dc, half: z.half, req: z.req || null, t: z.t, applied: !!z.applied });
+  const out = [];
+  for (const z of zones) {
+    if (actor.isGm || z.by === actor.userId) {
+      out.push({ ...head(z), lead: true, expr: z.expr, detail: z.detail, rows: z.rows.map((r) => ({ ...r })), pcs: z.pcs.map((p) => pcOut(z, p)) });
+    } else {
+      const mine = z.pcs.filter((p) => p.ownerId === actor.userId && p.taken == null);
+      if (mine.length) out.push({ ...head(z), mine: mine.map((p) => pcOut(z, p)) });
+    }
+  }
+  return out;
+}
+
 /** Vue d'un combat pour un acteur : combattants cachés et PV des PNJ réservés au MJ (ou à qui les a ajoutés). */
 export function project(ctx, actor, row) {
   const s = parseJson(row.state, {});
@@ -165,6 +207,7 @@ export function project(ctx, actor, row) {
     id: row.id, status: row.status, round: s.round || 1, turnId: cur && (!cur.hidden || sees(actor, cur)) ? cur.id : null, dealt,
     order, isGm: !!actor.isGm, log: readable.slice(-30).map((l) => (l.code ? { t: l.t, by: l.by, code: l.code, p: l.p || {}, q: logText(l.code, l.p || {}, actor.user?.lang) } : l)), canDrive: driver, version: row.version, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at, name: s.name || '',
     initCall: s.initCall ? { t: s.initCall.t, n: s.initCall.n || 1 } : null,
+    zones: zonesView(ctx, actor, s),
     // cartes 2.2 : plateaux reliés à ce combat (retour du combat vers la carte), seulement pour le combat en cours
     maps: row.status === 'active' ? mapsOfCombat(ctx, actor, s.order) : [],
   };
@@ -306,10 +349,12 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       return get(ctx, actor, id);
     }
   }
+  if (action === 'zoneTake') return zoneTake(ctx, actor, row, s, args || {});
   const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let entry = null; // { code, p, secret }
   const extra = []; // lignes secrètes du meneur en plus (recharges, concentration…), après la ligne principale
+  const zoneLines = []; // lignes « hp » d'une zone appliquée (secrètes selon la créature, comme un « update »)
   let callPush = false;
   const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
   const before = s.order[s.turn]?.id;
@@ -421,6 +466,95 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       }
       break;
     }
+    case 'zone': {
+      // dégâts de zone en un geste (2.3, M3) : un jet de dégâts, les sauvegardes des créatures, une demande de jet aux
+      // personnages ; rien n'est appliqué aux créatures avant « zoneApply » (le meneur peut corriger une sauvegarde)
+      onlyDriver();
+      const ids = Array.isArray(args.targets) ? [...new Set(args.targets.map(String))] : [];
+      if (!ids.length || ids.length > ZONE_LIMITS.targets) throw bad('Choisis entre 1 et 40 cibles.');
+      const targets = ids.map(find);
+      for (const c of targets) if (c.kind !== 'pc' && !(actor.isGm || c.addedBy === actor.userId)) throw forbidden('Seul le meneur du combat peut faire ça.');
+      const name = str(args.name ?? '', { max: ZONE_LIMITS.name, name: 'nom' }) || (actor.user?.lang === 'en' ? 'Area' : 'Zone');
+      const ab = args.ab ? oneOf(args.ab, SAVE_ABILITIES, { name: 'sauvegarde' }) : null;
+      const dc = ab ? int(args.dc, { min: 1, max: 40, name: 'DD' }) : null;
+      const type = args.type ? oneOf(args.type, DAMAGE_TYPES.map((d) => d.id), { name: 'type' }) : null;
+      const half = ab ? args.half !== false : false;
+      let total, detail, expr = '';
+      if (args.given !== undefined && args.given !== null && args.given !== '') { total = int(args.given, { min: 0, max: 999, name: 'dégâts' }); detail = String(total); }
+      else {
+        expr = str(args.expr ?? '', { min: 1, max: ZONE_LIMITS.expr, name: 'dégâts' });
+        let r; try { r = rollDice(expr, { rng: (n) => randomInt(1, Math.max(1, n) + 1), lang: actor.user?.lang }); } catch (e) { throw bad(e.message || 'Expression de dés invalide.'); }
+        total = Math.max(0, Math.min(999, r.total)); detail = String(r.detail || r.total);
+      }
+      const rows = [], pcs = [];
+      for (const c of targets) {
+        if (c.kind === 'pc') { if (c.characterId) pcs.push({ characterId: c.characterId, name: c.name, ownerId: c.ownerId || null, taken: null }); continue; }
+        const block = c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
+        const mods = damageMods(block, type);
+        const row = { id: c.id, name: c.name, hidden: !!c.hidden, ...mods, lrLeft: c.mon?.lr?.left || 0, useLr: false };
+        if (ab) { row.bonus = block ? saveBonus(block, ab) : 0; row.guess = !block; row.d20 = d20(); row.roll = row.d20 + row.bonus; row.ok = row.roll >= dc; }
+        else row.ok = false;
+        row.dmg = zoneDamage(total, { ok: row.ok, half, ...mods });
+        rows.push(row);
+      }
+      // personnages : la sauvegarde part comme une demande de jet (MJ seulement), les dégâts se subissent sur la fiche
+      let req = null;
+      const pchars = pcs.length && ab && actor.isGm ? rollrequests.playerChars(ctx, actor.campaignId) : new Map();
+      const askable = pcs.filter((x) => pchars.has(x.characterId));
+      if (ab) for (const x of pcs) if (!pchars.has(x.characterId)) x.manual = true; // sauvegarde à faire à la main (personnage du MJ, meneur qui n'est pas MJ)
+      if (askable.length) {
+        const note = `${name} : ${total}${type ? ` ${dmgName(type, actor.user?.lang)}` : ''}${half ? (actor.user?.lang === 'en' ? ', half on a success' : ', moitié si réussite') : ''}`.slice(0, 120);
+        req = rollrequests.create(ctx, actor, { check: { type: 'save', id: ab }, targets: askable.map((x) => x.characterId), dc, showDc: true, note }).id;
+      }
+      const z = { id: newId(), name, expr, total, detail, type, ab, dc, half, by: actor.userId, t: now(), req, applied: !rows.length, rows, pcs };
+      s.zones = [...(s.zones || []).filter((x) => x.applied), z].slice(-ZONE_LIMITS.keep);
+      log('zone', { what: name, total, type, ab, dc, ...(expr ? { expr } : {}) }, targets.every((c) => c.hidden));
+      break;
+    }
+    case 'zoneSet': {
+      // { zone, id, ok?, useLr?, skip? } : corriger une sauvegarde, utiliser une résistance légendaire, retirer une cible
+      onlyDriver();
+      const z = (s.zones || []).find((x) => x.id === args.zone && !x.applied);
+      if (!z) throw notFound('Zone introuvable ou déjà appliquée.');
+      const r = z.rows.find((x) => x.id === args.id);
+      if (!r) throw notFound('Combattant introuvable.');
+      if (args.skip) z.rows = z.rows.filter((x) => x !== r);
+      else {
+        if (args.useLr !== undefined) { if (args.useLr && !(r.lrLeft > 0)) throw bad('Plus de résistance légendaire aujourd’hui.'); r.useLr = !!args.useLr; if (r.useLr) r.ok = true; }
+        if (args.ok !== undefined) { r.ok = !!args.ok; if (!r.ok) r.useLr = false; }
+        r.dmg = zoneDamage(z.total, { ok: r.ok, half: z.half, imm: r.imm, res: r.res, vul: r.vul });
+      }
+      break;
+    }
+    case 'zoneApply': {
+      onlyDriver();
+      const z = (s.zones || []).find((x) => x.id === args.zone && !x.applied);
+      if (!z) throw notFound('Zone introuvable ou déjà appliquée.');
+      const lines = [];
+      for (const r of z.rows) {
+        const c = s.order.find((x) => x.id === r.id);
+        if (!c || !c.hp) continue;
+        if (r.useLr && c.mon?.lr?.left > 0) c.mon.lr.left -= 1;
+        const before = c.hp.current;
+        c.hp.current = Math.max(0, c.hp.current - r.dmg);
+        const mod = r.imm ? 'imm' : r.res && !r.vul ? 'res' : r.vul && !r.res ? 'vul' : null;
+        lines.push({ code: 'hp', p: { name: c.name, delta: c.hp.current - before, ...(c.hp.current - before !== -r.dmg ? { asked: -r.dmg } : {}), what: z.name, ...(z.ab ? { ok: r.ok, roll: r.roll, dc: z.dc } : {}), ...(mod ? { mod } : {}), ...(r.useLr ? { lr: true } : {}) }, secret: !!c.hidden || !c.showHp });
+        const cl = concAfterDamage(c, r.dmg);
+        if (cl) extra.push({ code: cl[0], p: cl[1], secret: true });
+      }
+      z.applied = true; z.rows = z.rows.map((r) => ({ id: r.id, name: r.name, ok: r.ok, dmg: r.dmg, hidden: r.hidden }));
+      zoneLines.push(...lines);
+      break;
+    }
+    case 'zoneCancel': {
+      onlyDriver();
+      const z = (s.zones || []).find((x) => x.id === args.zone);
+      if (!z) throw notFound('Zone introuvable ou déjà appliquée.');
+      s.zones = s.zones.filter((x) => x !== z);
+      if (z.req && actor.isGm) { try { rollrequests.close(ctx, actor, z.req); } catch { /* déjà close */ } }
+      log('zoneCancel', { what: z.name });
+      break;
+    }
     case 'monster': {
       // suivi d'une créature par son meneur (2.3, M2) : { id, act, … }
       const c = find(args.id);
@@ -503,6 +637,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
     const by = entry.secret && entry.code === 'turn' && !actor.isGm ? null : actor.userId;
     s.log.push({ t, code: entry.code, p: entry.p, by, ...(entry.secret ? { secret: true } : {}) });
   }
+  for (const x of zoneLines) s.log.push({ t, code: x.code, p: x.p, by: actor.userId, ...(x.secret ? { secret: true } : {}) });
   // lignes du meneur (recharge au début du tour d'une créature, concentration) : lisibles du MJ et de qui l'a ajoutée
   for (const x of extra) s.log.push({ t, code: x.code, p: x.p, by: x.by !== undefined ? x.by : actor.userId, secret: true });
   if (s.log.length > 200) s.log = s.log.slice(-200);
@@ -521,6 +656,48 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
     }
   }
   return get(ctx, actor, id);
+}
+
+/** Réponses aux demandes de jet des zones : Map « demande:personnage » → success (1, 0 ou null). */
+function zoneAnswers(ctx, zones) {
+  const reqs = [...new Set((zones || []).map((z) => z.req).filter(Boolean))];
+  const out = new Map();
+  for (const r of reqs) for (const a of ctx.db.prepare('SELECT character_id, success FROM roll_answers WHERE request_id = ?').all(r)) out.set(`${r}:${a.character_id}`, a.success);
+  return out;
+}
+
+/**
+ * Un joueur subit les dégâts d'une zone sur la fiche de son personnage (2.3, M3) : montant calculé ici (sa réponse à
+ * la demande de jet), marqué « subi » dans le combat AVANT d'écrire la fiche (pas de double peine si deux appels se
+ * croisent), puis action « damage » du moteur, qui applique les résistances de la fiche.
+ */
+async function zoneTake(ctx, actor, row, s, args) {
+  const z = (s.zones || []).find((x) => x.id === args.zone);
+  if (!z) throw notFound('Zone introuvable ou déjà appliquée.');
+  const pc = z.pcs.find((x) => x.characterId === args.characterId);
+  if (!pc) throw notFound('Ce personnage n’est pas dans cette zone.');
+  if (pc.ownerId !== actor.userId) throw forbidden('Seul le joueur de ce personnage peut le modifier.');
+  if (pc.taken != null) throw conflict('Dégâts déjà subis.');
+  const success = z.req ? zoneAnswers(ctx, [z]).get(`${z.req}:${pc.characterId}`) : null;
+  const due = pcDue(z, success);
+  if (due == null) throw bad('Fais d’abord ta sauvegarde (demande de jet).');
+  pc.taken = due;
+  s.log.push({ t: now(), code: 'zoneTake', p: { name: pc.name, n: due, what: z.name }, by: actor.userId });
+  const r = ctx.db.prepare('UPDATE combats SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), now(), row.id, row.version);
+  if (!r.changes) throw conflict('Le combat a changé entre-temps.');
+  try {
+    if (due > 0) await applyAction(ctx, actor, pc.characterId, 'damage', { amount: due, ...(z.type ? { type: z.type } : {}), reason: z.name });
+  } catch (e) {
+    // la fiche a refusé : on rend la ligne de la zone (sur la version fraîche du combat)
+    const fresh = ctx.db.prepare('SELECT * FROM combats WHERE id = ?').get(row.id);
+    const fs = parseJson(fresh.state, {});
+    const fz = (fs.zones || []).find((x) => x.id === z.id); const fp = fz?.pcs.find((x) => x.characterId === pc.characterId);
+    if (fp) { fp.taken = null; ctx.db.prepare('UPDATE combats SET state = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(fs), now(), row.id); }
+    publish(ctx, actor.campaignId, row.id, 'updated');
+    throw e;
+  }
+  publish(ctx, actor.campaignId, row.id, 'updated');
+  return get(ctx, actor, row.id);
 }
 
 function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { kind: 'combat', id, action }); }

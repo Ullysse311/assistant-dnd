@@ -191,3 +191,21 @@
 .so-mon-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: var(--radius); background: var(--warn-soft); }
 .so-mon-ask > .ic { color: var(--warn); }
 .so-mon-who { margin: 8px 0 0; }
+
+/* 2.3 (M3) : dégâts de zone — feuille, carte du meneur, bandeau du joueur */
+.zn-targets { margin: 0; }
+.zn-targets .check { min-height: 44px; }
+.zn-targets .check small { margin-left: 6px; color: var(--on-muted); font-weight: 400; }
+.zn-half { align-self: end; min-height: 44px; }
+.zn-quick { margin-bottom: 4px; }
+.so-zone { border: 2px solid var(--warn); }
+.so-zone.so-zdone { border-width: 1px; border-color: var(--line); }
+.so-zhead { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.so-zrows, .so-zpcs { margin: 0 0 8px; }
+.so-zrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; }
+.so-zname { flex: 1 1 140px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.so-zdmg { font-weight: 700; min-width: 4.5em; text-align: right; }
+.so-zdmg small { font-weight: 400; color: var(--on-muted); }
+.so-zrow .chip .num { font-variant-numeric: tabular-nums; }
+.so-zpcs li { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.so-zacts { gap: 8px; }
