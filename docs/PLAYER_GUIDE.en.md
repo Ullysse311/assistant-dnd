@@ -138,6 +138,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 ## 5. Game night
 <!-- aide: session combat voyage -->
 
+- **Ready for tonight?**: in the 7 days before a planned session (a dated session where you're expected, or an approved expedition you signed up for), the home page lists what's left to sort out on your character: a level up waiting, spells to prepare, a long rest to take (HP, slots, Hit Dice, abilities), effects still active, too much weight, GM answers to read. Each line opens the screen that fixes it; when everything is in order, the card says so.
 - **Tonight → Session**: when a game night has started, tap **I'm here** (with your character). Tonight then switches to **game night mode**: the current combat, **My turn**, ongoing effects and the shared log on one screen. **Screen on** keeps your phone awake; **Dashboard** takes you back to the usual home screen.
 - **My turn**: Movement (your Speed), Action (Attack, Dash, Dodge, Help, Hide…), Bonus Action and Reaction taken from your sheet, each with a line to say, and reminders (Bonus Action still free, Reaction ready, low HP). Outside your turn, tap **Plan my turn**.
 - **Combat**: when the GM calls **Roll initiative!**, tap **Roll** (or **I rolled…** with your real dice). While the fight lasts, the **Tonight** tab in the bottom bar becomes **Combat** (with a red dot) and takes you straight there. One turn before yours: **You're up next**; on your turn: **Your turn!**, then **End my turn**. Your HP and conditions are your sheet's: the GM sees them change live.

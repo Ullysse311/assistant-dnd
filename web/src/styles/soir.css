@@ -235,3 +235,7 @@
 .safe-mood span { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface2); text-align: center; }
 .safe-mood input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 .safe-mood input:focus-visible + span { outline: 3px solid var(--focus, var(--brand)); outline-offset: 1px; }
+
+/* 2.3 (J5) : « Prêt pour ce soir ? » (_pret.js) */
+.pret-ok { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.pret-ok .ic { color: var(--ok); }
