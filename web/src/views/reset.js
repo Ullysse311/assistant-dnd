@@ -58,7 +58,7 @@ export default {
       try {
         const res = await ctx.api.post(`/api/reset/${encodeURIComponent(ctx.route.id || '')}`, { password: pw }, { queue: false, noAuthRedirect: true });
         ctx.ui.busy = false;
-        if (res.mfa) { ctx.toast(ctx.t('mfa.resetSaved'), { type: 'ok' }); ctx.set({ step: { ...res.mfa, backup: false }, error: '' }); return; }
+        if (res.mfa) { ctx.toast(ctx.t('mfa.resetSaved'), { type: 'ok' }); ctx.set({ step: { ...res.mfa, backup: false }, error: '' }); setTimeout(() => document.getElementById('f-mfaCode')?.focus(), 30); return; }
         await done(ctx, res);
       } catch (e) {
         err(e.offline ? ctx.t('api.err.offline') : e.message);

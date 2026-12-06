@@ -74,7 +74,7 @@ export default {
         const res = await ctx.api.post('/api/auth/login', { username, password }, { queue: false, noAuthRedirect: true });
         ctx.ui.busy = false;
         // 2.7 (A4) : double authentification active → 2e temps (aucune session encore)
-        if (res.mfa) { ctx.set({ step: { ...res.mfa, backup: false }, error: '' }); return; }
+        if (res.mfa) { ctx.set({ step: { ...res.mfa, backup: false }, error: '' }); setTimeout(() => document.getElementById('f-mfaCode')?.focus(), 30); return; }
         await done(ctx, res);
       } catch (e) {
         ctx.set({ busy: false, error: e.offline ? ctx.t('api.err.offline') : e.status === 401 ? ctx.t('auth.badCredentials') : e.message });

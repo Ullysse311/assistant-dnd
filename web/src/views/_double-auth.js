@@ -60,6 +60,8 @@ const SECRET_TTL = 15 * 60_000;
 let shown = null; // { owner, setup: { secret, uri }, codes: [..], at }
 const mine = () => (shown && shown.owner === getMe()?.id && Date.now() - shown.at < SECRET_TTL ? shown : null);
 const keep = (patch) => { shown = { ...(mine() || { owner: getMe()?.id }), ...patch, at: Date.now() }; app.render(); };
+/** Fait venir les codes de secours à l'écran (la page a raccourci : le formulaire d'activation est parti). */
+const showCodes = () => setTimeout(() => document.querySelector('[data-key="mfa-codes"]')?.scrollIntoView({ block: 'start', behavior: 'auto' }), 120);
 /** Des codes de secours sont à l'écran (pas encore notés). */
 export const codesShown = () => !!mine()?.codes;
 const forget = (what) => { if (!shown) return; if (what) delete shown[what]; if (!what || (!shown.setup && !shown.codes)) shown = null; app.render(); };
@@ -72,29 +74,46 @@ async function refresh() {
 
 // ------------------------------------------------------------ petite feuille de saisie (mot de passe non rogné)
 /**
- * Feuille avec des champs (fieldHtml) ; résout les valeurs brutes (un mot de passe n'est jamais rogné) ou null.
- * o : { title, intro, ok, danger, fields }
+ * Feuille avec des champs (fieldHtml). o : { title, intro, ok, danger, fields, onSubmit }. Sans onSubmit : résout les
+ * valeurs brutes (un mot de passe n'est jamais rogné) ou null. Avec onSubmit(v) (asynchrone) : la feuille reste ouverte
+ * pendant l'envoi ; une erreur (mot de passe faux, code faux) s'affiche dans la feuille, qui attend une correction ;
+ * résout le résultat de onSubmit, ou null si l'on ferme.
  */
-export function askForm({ title, intro = '', ok, danger = false, fields }) {
+export function askForm({ title, intro = '', ok, danger = false, fields, onSubmit }) {
   return new Promise((res) => {
     const body = `${intro ? `<div class="intro">${intro}</div>` : ''}<form class="form" novalidate>${fields.map((f) => (f.html ? f.html : fieldHtml(f))).join('')}<div class="form-err" role="alert"></div><button type="submit" hidden></button></form>`;
+    let result = null;
     const s = sheet({
       title: esc(title), body, cls: 'mfa-sheet',
       foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok || t('ui.ok'))}</button>`,
-      onClose: (v) => res(v && typeof v === 'object' ? v : null),
+      onClose: () => res(result),
     });
     const f = s.el.querySelector('form');
-    const submit = (e) => {
+    const err = f.querySelector('.form-err');
+    const btn = s.el.querySelector('[data-ok]');
+    let busy = false;
+    const submit = async (e) => {
       e?.preventDefault();
+      if (busy) return;
       const v = {};
       for (const fl of fields) { const el = f.querySelector(`[name="${fl.id}"]`); v[fl.id] = el ? (fl.type === 'password' ? el.value : el.value.trim()) : ''; }
       const miss = fields.find((fl) => fl.required && !v[fl.id]);
-      if (miss) { f.querySelector('.form-err').textContent = t('ui.required', { label: miss.label }); f.querySelector(`[name="${miss.id}"]`)?.focus(); return; }
-      s.close(v);
+      if (miss) { err.textContent = t('ui.required', { label: miss.label }); f.querySelector(`[name="${miss.id}"]`)?.focus(); return; }
+      if (!onSubmit) { result = v; s.close(v); return; }
+      busy = true; btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+      try {
+        result = (await onSubmit(v)) ?? v;
+        s.close(result);
+      } catch (x) {
+        err.textContent = x?.offline ? t('api.err.offline') : x?.message || t('api.err.error');
+        const pw = f.querySelector('[name="password"]');
+        const bad = x?.code === 'bad_password' ? pw : x?.code === 'bad_code' ? f.querySelector('[name="code"]') : null;
+        if (bad) { bad.value = ''; bad.focus(); }
+      } finally { busy = false; btn.disabled = false; btn.removeAttribute('aria-busy'); }
     };
     f.addEventListener('submit', submit);
-    s.el.querySelector('[data-ok]').onclick = submit;
-    f.addEventListener('input', () => { f.querySelector('.form-err').textContent = ''; });
+    btn.onclick = submit;
+    f.addEventListener('input', () => { err.textContent = ''; });
   });
 }
 const pwField = (autofocus = true) => ({ id: 'password', label: t('mfa.pw'), type: 'password', required: true, autofocus, autocomplete: 'current-password', maxlength: 200, full: true });
@@ -158,7 +177,7 @@ function passkeysBlock(ctx, s) {
       <button type="button" class="btn sm ghost danger" data-a="mfa-pk-remove" data-id="${esc(k.id)}" data-name="${esc(k.name)}">${icon('trash')}<span>${th('mfa.pk.remove')}<span class="sr"> ${esc(k.name)}</span></span></button></span></li>`).join('')}</ul>` : '';
   let add;
   if (!s.passkeysAvailable) add = `<p class="hint" data-key="pk-off">${icon('lock')} ${th('mfa.pk.serverOff')}</p>`;
-  else if (!ready) add = `<p class="hint" data-key="pk-here">${icon('lock')} ${th(hasWebAuthn() ? 'mfa.pk.otherAddress' : 'mfa.pk.browserOff')}</p>`;
+  else if (!ready) add = `<p class="hint" data-key="pk-here">${icon('lock')} ${th(hasWebAuthn() ? 'mfa.pk.otherAddress' : 'mfa.pk.browserOff', { site: s.rpId })}</p>`;
   else add = list.length >= (s.limits?.passkeys || 20) ? `<p class="hint">${th('mfa.pk.max', { n: s.limits?.passkeys || 20 })}</p>` : `<div class="row wrap"><button type="button" class="btn${list.length || s.totp.enabled ? '' : ' primary'}" data-a="mfa-pk-add">${icon('plus')}<span>${th('mfa.pk.add')}</span></button></div>`;
   return `<p class="hint">${th('mfa.pk.intro')}</p>${rows}${add}`;
 }
@@ -196,9 +215,9 @@ export const mfaSection = (ctx) => `<p class="hint">${th('mfa.intro')}</p>${mfaB
 const status = () => store.get(MFA) || {};
 registerGlobalActions({
   'mfa-totp-start': async (el, ctx) => {
-    const v = await askForm({ title: t('mfa.totp.start'), intro: `<p>${th('mfa.pwWhy')}</p>`, ok: t('mfa.continue'), fields: [pwField()] });
-    if (!v) return;
-    const r = await api.post(`${MFA}/totp/start`, { password: v.password }, { queue: false });
+    const r = await askForm({ title: t('mfa.totp.start'), intro: `<p>${th('mfa.pwWhy')}</p>`, ok: t('mfa.continue'), fields: [pwField()],
+      onSubmit: (v) => api.post(`${MFA}/totp/start`, { password: v.password }, { queue: false }) });
+    if (!r) return;
     ctx.ui.mfaErr = '';
     keep({ setup: { secret: r.secret, uri: r.uri } });
     setTimeout(() => document.querySelector('[data-key="mfa-setup"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
@@ -216,44 +235,49 @@ registerGlobalActions({
   'mfa-totp-off': async (el, ctx) => {
     const s = status();
     const intro = `<p>${th('mfa.totp.disableWhy')}</p>${s.passkeys?.length ? `<p class="hint">${th('mfa.totp.disableKeys')}</p>` : `<p class="hint">${th('mfa.totp.disableCodes')}</p>`}`;
-    const v = await askForm({ title: t('mfa.totp.disable'), intro, ok: t('mfa.totp.disableGo'), danger: true, fields: [pwField(), { id: 'code', html: codeInput({ id: 'code', label: t('mfa.codeAny'), backup: true }), label: t('mfa.codeAny'), required: true }] });
-    if (!v) return;
-    await api.post(`${MFA}/totp/disable`, { password: v.password, code: v.code }, { queue: false });
+    const r = await askForm({ title: t('mfa.totp.disable'), intro, ok: t('mfa.totp.disableGo'), danger: true, fields: [pwField(), { id: 'code', html: codeInput({ id: 'code', label: t('mfa.codeAny'), backup: true }), label: t('mfa.codeAny'), required: true }],
+      onSubmit: (v) => api.post(`${MFA}/totp/disable`, { password: v.password, code: v.code }, { queue: false }) });
+    if (!r) return;
     await refresh();
     ctx.toast(t('mfa.totp.disabled'), { type: 'ok' });
   },
   'mfa-backup-new': async (el, ctx) => {
-    const v = await askForm({ title: t('mfa.backup.new'), intro: `<p>${th('mfa.backup.newWhy')}</p>`, ok: t('mfa.backup.newGo'), fields: [pwField()] });
-    if (!v) return;
-    const r = await api.post(`${MFA}/backup-codes`, { password: v.password }, { queue: false });
+    const r = await askForm({ title: t('mfa.backup.new'), intro: `<p>${th('mfa.backup.newWhy')}</p>`, ok: t('mfa.backup.newGo'), fields: [pwField()],
+      onSubmit: (v) => api.post(`${MFA}/backup-codes`, { password: v.password }, { queue: false }) });
+    if (!r) return;
     keep({ codes: r.backupCodes });
+    showCodes();
     await refresh();
     ctx.toast(t('mfa.backup.made'), { type: 'ok' });
   },
   'mfa-pk-add': async (el, ctx) => {
-    const v = await askForm({ title: t('mfa.pk.add'), intro: `<p>${th('mfa.pk.addWhy')}</p>`, ok: t('mfa.continue'), fields: [
+    // mot de passe vérifié par le serveur, puis l'appareil crée la clé (empreinte, visage, code), puis le serveur la vérifie
+    const r = await askForm({ title: t('mfa.pk.add'), intro: `<p>${th('mfa.pk.addWhy')}</p>`, ok: t('mfa.continue'), fields: [
       { id: 'name', label: t('mfa.pk.name'), value: deviceName(navigator.userAgent), maxlength: 60, required: true, hint: t('mfa.pk.nameHint'), full: true, autocomplete: 'off' },
-      pwField(false)] });
-    if (!v) return;
-    const o = await api.post(`${MFA}/passkeys/options`, { password: v.password }, { queue: false });
-    const credential = await createPasskey(o);
-    if (!credential) { ctx.toast(t('mfa.pk.cancelled')); return; }
-    const r = await api.post(`${MFA}/passkeys`, { credential, name: v.name }, { queue: false });
-    if (r.backupCodes) keep({ codes: r.backupCodes });
+      pwField(false)],
+    onSubmit: async (v) => {
+      const o = await api.post(`${MFA}/passkeys/options`, { password: v.password }, { queue: false });
+      const credential = await createPasskey(o);
+      if (!credential) return { cancelled: true };
+      return api.post(`${MFA}/passkeys`, { credential, name: v.name }, { queue: false });
+    } });
+    if (!r) return;
+    if (r.cancelled) { ctx.toast(t('mfa.pk.cancelled')); return; }
+    if (r.backupCodes) { keep({ codes: r.backupCodes }); showCodes(); }
     await refresh();
-    ctx.toast(t('mfa.pk.added.toast', { name: r.passkey?.name || v.name }), { type: 'ok' });
+    ctx.toast(t('mfa.pk.added.toast', { name: r.passkey?.name || '' }), { type: 'ok' });
   },
   'mfa-pk-rename': async (el, ctx) => {
-    const v = await askForm({ title: t('mfa.pk.rename'), ok: t('ui.save'), fields: [{ id: 'name', label: t('mfa.pk.name'), value: el.dataset.name || '', maxlength: 60, required: true, autofocus: true, full: true }] });
-    if (!v) return;
-    await api.patch(`${MFA}/passkeys/${encodeURIComponent(el.dataset.id)}`, { name: v.name }, { queue: false });
+    const r = await askForm({ title: t('mfa.pk.rename'), ok: t('ui.save'), fields: [{ id: 'name', label: t('mfa.pk.name'), value: el.dataset.name || '', maxlength: 60, required: true, autofocus: true, full: true }],
+      onSubmit: (v) => api.patch(`${MFA}/passkeys/${encodeURIComponent(el.dataset.id)}`, { name: v.name }, { queue: false }) });
+    if (!r) return;
     store.invalidate(MFA, { exact: true });
     ctx.toast(t('ui.saved'), { type: 'ok' });
   },
   'mfa-pk-remove': async (el, ctx) => {
-    const v = await askForm({ title: t('mfa.pk.removeQ', { name: el.dataset.name || '' }), intro: `<p>${th('mfa.pk.removeWhy')}</p>`, ok: t('mfa.pk.remove'), danger: true, fields: [pwField()] });
-    if (!v) return;
-    await api.post(`${MFA}/passkeys/${encodeURIComponent(el.dataset.id)}/remove`, { password: v.password }, { queue: false });
+    const r = await askForm({ title: t('mfa.pk.removeQ', { name: el.dataset.name || '' }), intro: `<p>${th('mfa.pk.removeWhy')}</p>`, ok: t('mfa.pk.remove'), danger: true, fields: [pwField()],
+      onSubmit: (v) => api.post(`${MFA}/passkeys/${encodeURIComponent(el.dataset.id)}/remove`, { password: v.password }, { queue: false }) });
+    if (!r) return;
     await refresh();
     ctx.toast(t('mfa.pk.removed', { name: el.dataset.name || '' }), { type: 'ok' });
   },
@@ -289,6 +313,7 @@ export const mfaForms = {
       const r = await api.post(`${MFA}/totp/confirm`, { code }, { queue: false });
       ctx.ui.mfaErr = '';
       keep({ setup: null, codes: r.backupCodes });
+      showCodes();
       await refresh();
       ctx.toast(t('mfa.totp.enabled'), { type: 'ok' });
     } catch (e) {
