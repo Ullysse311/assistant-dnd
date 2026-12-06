@@ -1,0 +1,28 @@
+/* 2.4 (lot 3, M7) : horloges à segments (outils du MJ, carte « Horloges » de la table) et événements programmés. */
+.clk { flex: none; display: block; }
+.clk .clk-on { fill: var(--brand); stroke: var(--surface); stroke-width: 2; }
+.clk .clk-off { fill: var(--surface2); stroke: var(--line); stroke-width: 2; }
+.clk .clk-line { fill: none; stroke: var(--ink); stroke-width: 3; }
+.clk-full .clk .clk-on { fill: var(--bad); }
+.clk-list { display: grid; gap: 6px; }
+.clk-li { display: flex; align-items: center; gap: 10px; }
+.clk-t { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.clk-t small { font-weight: 400; }
+.clk-done { color: var(--bad); font-weight: 700; }
+.clk-c { display: flex; align-items: center; gap: 6px; }
+.clk-c .num { min-width: 2.6em; text-align: center; }
+.clk-table { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.clk-table .clk-li { gap: 8px; }
+.clk-sec + .clk-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.clk-add { align-items: flex-end; gap: 8px; margin-top: 8px; }
+.clk-add fieldset { border: 0; padding: 0; margin: 0; }
+.clk-add legend { font-size: var(--fs-1, .85rem); font-weight: 600; margin-bottom: 4px; }
+.ev-list li { display: flex; align-items: center; gap: 8px; }
+.ev-list li.done b { text-decoration: line-through; color: var(--muted); }
+.ev-past { margin: 6px 0; }
+.ev-past summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+/* outils du MJ (panneau souvent étroit) : nom sur la première ligne, boutons dessous, à droite */
+.clk-tab .clk-li { flex-wrap: wrap; row-gap: 4px; }
+.clk-tab .clk-t { flex: 1 1 calc(100% - 64px); }
+.clk-tab .clk-c { margin-left: auto; }
+.clk-tab .clk-li > .row { flex: none; }

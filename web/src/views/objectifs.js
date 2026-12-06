@@ -1,6 +1,7 @@
 /* Vue « Objectifs » (id objectifs) : mes quêtes personnelles et buts secrets (quest, data.personal, privées par
    défaut), mes rappels (reminder : due, done) et mes compteurs personnalisés (counter : value, step).
    ?tab=quetes|rappels|compteurs */
+import { gameWhenText } from './_horloges.js'; // 2.4 (M7) : rappels datés dans le temps de jeu
 import {
   espNav, skel, visChip, remember, entryById, createEntry, savePatch, refreshEntries, counterValue,
 } from './_espace.js';
@@ -33,7 +34,7 @@ function reminders(ctx, items) {
       <label class="sr" for="o-rd">${th('espace.goal.due')}</label><input id="o-rd" name="due" type="date" class="esp-date" aria-label="${th('espace.goal.due')}">
       <button type="submit" class="btn primary">${icon('plus')}<span>${th('dash.add')}</span></button></form>
     ${list.length ? `<ul class="list card esp-rems">${list.map((e) => { const s = dueState(e.data); return `<li data-key="r-${esc(e.id)}" class="${e.data?.done ? 'done' : ''}">
-      <label class="check grow"><input type="checkbox" data-a="o-done" data-id="${esc(e.id)}"${e.data?.done ? ' checked' : ''}><span>${esc(e.title)}${e.data?.due ? `<small class="${s === 'late' ? 'bad' : ''}">${esc(ctx.fmtDate(e.data.due, String(e.data.due).length > 10 ? 'datetime' : 'long'))}</small>` : ''}</span></label>
+      <label class="check grow"><input type="checkbox" data-a="o-done" data-id="${esc(e.id)}"${e.data?.done ? ' checked' : ''}><span>${esc(e.title)}${e.data?.due ? `<small class="${s === 'late' ? 'bad' : ''}">${esc(ctx.fmtDate(e.data.due, String(e.data.due).length > 10 ? 'datetime' : 'long'))}</small>` : ''}${e.data?.gameAt != null ? `<small>${icon('clock')} ${esc(gameWhenText(ctx, e.data.gameAt))}${e.data.firedAt ? ` · ${th('clk.ev.reachedTag')}` : ''}</small>` : ''}</span></label>
       ${s !== 'none' && s !== 'done' ? `<span class="pill ${s === 'late' ? 'bad' : s === 'today' ? 'warn' : 'line'}">${th('espace.due.' + s)}</span>` : ''}
       <button type="button" class="iconbtn sm" data-a="o-del" data-id="${esc(e.id)}" aria-label="${th('espace.note.trash')}">${icon('trash')}</button></li>`; }).join('')}</ul>`
     : `<div class="card empty" data-key="rnone"><p>${icon('bell')}</p><p>${th('espace.goal.remNone')}</p></div>`}`;

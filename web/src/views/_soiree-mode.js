@@ -12,6 +12,7 @@ import { momentOf, pauseOf, FEED_KINDS, FEED_ICONS, myCombatant, currentTurn } f
 import { lastEndedSession } from './_shared.js';
 import { recapsKey } from './_bilan.js';
 import { gmRequestsHtml } from './_jets.js';
+import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7)
 import { xCardButton } from './_securite.js';
 import { derive } from '../../../shared/rules/character.js';
 import { registerGlobalActions } from '../core/actions.js';
@@ -180,7 +181,8 @@ export function soireeModeHtml(ctx, s) {
   // en combat : mon tour d'abord ; sinon le fil commun d'abord, « Mon tour » replié en aide-mémoire
   // deux colonnes sur PC (une seule au téléphone, dans cet ordre)
   const col1 = fighting ? `${join}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
-  const col2 = fighting ? feedHtml(ctx, s) : `${turn}${fx}`;
+  const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' });
+  const col2 = fighting ? `${feedHtml(ctx, s)}${clocks}` : `${turn}${fx}${clocks}`;
   return `${headHtml(ctx, s)}<div class="sv-mode${fighting ? ' sv-fighting' : ''}" data-key="sv-mode"><div class="sv-col" data-key="sv-col1">${col1}</div><div class="sv-col" data-key="sv-col2">${col2}</div></div>`;
 }
 

@@ -7,6 +7,7 @@
    une suite d'un jour à l'autre). Les règles liées (Froid extrême, Vent violent…) sont celles de la version de règles.
    Durées : torche et bougie 1 heure, flasque d'huile 6 heures dans une lampe ou une lanterne (SRD 5.2.1). */
 import { addDays as calAddDays, yearLength } from '../../../shared/calendar.js';
+import { absDay, currentDay, nowAbs } from '../../../shared/gametime.js';
 
 export const DAY = 1440;
 export const CLIMATES = ['polar', 'cold', 'temperate', 'mountain', 'arid', 'tropical'];
@@ -28,8 +29,8 @@ export const MAX_TRACKERS = 30;
 // ------------------------------------------------------------ instant et jours
 const int = (v, d = 0) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : d);
 const mod = (a, n) => ((a % n) + n) % n;
-/** Jour absolu d'une date en jeu { year, dayOfYear }. */
-export const absDay = (date, cal) => int(date?.year, 1) * yearLength(cal) + int(date?.dayOfYear, 1);
+// jour et instant absolus : partagés avec le serveur (événements programmés, 2.4) dans shared/gametime.js
+export { absDay, currentDay, nowAbs };
 /** Horloge nettoyée (valeurs par défaut). */
 export function clockOf(settings) {
   const c = settings?.clock && typeof settings.clock === 'object' ? settings.clock : null;
@@ -43,10 +44,6 @@ export function clockOf(settings) {
     trackers: (Array.isArray(c.trackers) ? c.trackers : []).filter((x) => x && x.id && Number.isFinite(Number(x.end))).slice(0, MAX_TRACKERS),
   };
 }
-/** Jour absolu courant : celui de la date en jeu, sinon le compteur de l'horloge. */
-export const currentDay = (clock, date, cal) => (date ? absDay(date, cal) : int(clock?.day, 0));
-/** Instant absolu courant (minutes). */
-export const nowAbs = (clock, date, cal) => currentDay(clock, date, cal) * DAY + (clock ? clock.minute : 0);
 
 /**
  * Fait passer m minutes (m ≥ 0) : nouvelle horloge (minute, compteur de jours), nouvelle date en jeu, jours écoulés,

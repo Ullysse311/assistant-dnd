@@ -1,4 +1,5 @@
 // Campagnes, membres et invitations
+import * as gameevents from './gameevents.js';
 import { logAdmin } from '../lib/audit.js';
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { bad, forbidden, notFound, conflict } from '../lib/errors.js';
@@ -76,6 +77,8 @@ export function updateCampaign(ctx, actor, { name, settings }) {
   const nextSettings = settings ? { ...parseJson(c.settings), ...checkSettings(obj(settings, { name: 'réglages', maxBytes: 50000 })) } : parseJson(c.settings);
   ctx.db.prepare('UPDATE campaigns SET name = ?, settings = ? WHERE id = ?').run(name !== undefined ? str(name, { name: 'nom', min: 1, max: 120 }) : c.name, toJson(nextSettings), actor.campaignId);
   ctx.hub?.publish(actor.campaignId, { kind: 'campaign', id: actor.campaignId, action: 'updated' });
+  // 2.4 (M7) : le temps de jeu a pu atteindre (ou, en reculant, repasser avant) un événement programmé
+  if (settings) gameevents.onSettingsChange(ctx, actor.campaignId, parseJson(c.settings), nextSettings);
   return getCampaign(ctx, actor.user, actor.campaignId);
 }
 

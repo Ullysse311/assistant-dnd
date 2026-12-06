@@ -4,6 +4,7 @@
      de l'appli sont coupés, vibration). L'horloge se met à jour seule, sans redessiner l'écran.
    - Monnaie : total d'un tas de pièces, valeur dans chaque pièce, le moins de pièces, partage entre les joueurs du soir,
      poids. Rien n'est enregistré.
+   - Horloges (2.4, M7) : horloges à segments et événements programmés dans le temps de jeu (_horloges.js).
    - Compteurs : les compteurs du MJ (entrées « counter » privées, les mêmes que Objectifs → Compteurs) : − / +, remise à
      la valeur de départ, suppression annulable.
    Logique pure dans _mj-outils-logic.js. */
@@ -21,9 +22,10 @@ import { toast } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { play } from '../core/sound.js';
 import { esc } from '../core/util.js';
+import { clocksTab, clocksActions, clocksForms } from './_horloges.js'; // 2.4 (M7) : horloges et événements programmés
 
-const TABS = ['timer', 'coins', 'counters'];
-const TAB_ICON = { timer: 'hourglass', coins: 'coin', counters: 'tally' };
+const TABS = ['timer', 'coins', 'counters', 'clocks'];
+const TAB_ICON = { timer: 'hourglass', coins: 'coin', counters: 'tally', clocks: 'clock' };
 
 // ------------------------------------------------------------ minuteur (état local, sonnerie planifiée)
 const PREFIX = 'gdg.mjTimer.';
@@ -186,14 +188,15 @@ function countersHtml(ctx) {
 export function outilsBody(ctx) {
   const { th, icon } = ctx;
   const tab = TABS.includes(ctx.ui.mjtTab) ? ctx.ui.mjtTab : 'timer';
-  const seg = `<div class="seg full mjt-tabs" role="radiogroup" aria-label="${th('mjt.title')}" data-key="mjt-tabs">${TABS.map((x) => `<label><input type="radio" name="mjt-tab" value="${x}" data-a="mjt-tab"${x === tab ? ' checked' : ''}><span>${icon(TAB_ICON[x])}${th('mjt.tab.' + x)}</span></label>`).join('')}</div>`;
-  return `${seg}${tab === 'coins' ? coinsHtml(ctx) : tab === 'counters' ? countersHtml(ctx) : timerHtml(ctx)}`;
+  const seg = `<div class="mjt-tabs-w"><div class="seg full mjt-tabs" role="radiogroup" aria-label="${th('mjt.title')}" data-key="mjt-tabs">${TABS.map((x) => `<label><input type="radio" name="mjt-tab" value="${x}" data-a="mjt-tab"${x === tab ? ' checked' : ''}><span>${icon(TAB_ICON[x])}${th('mjt.tab.' + x)}</span></label>`).join('')}</div></div>`;
+  return `${seg}${tab === 'coins' ? coinsHtml(ctx) : tab === 'counters' ? countersHtml(ctx) : tab === 'clocks' ? clocksTab(ctx) : timerHtml(ctx)}`;
 }
 
 const setTimer = (ctx, f) => { const tm = f(load(ctx.cid)); save(ctx.cid, tm); ctx.render(); };
 /** Sonnerie voulue : réglage du minuteur en cours, sinon la case cochée (cochée par défaut). */
 const soundOn = (ctx) => (load(ctx.cid)?.sound ?? ctx.ui.mjtSound) !== false;
 export const outilsActions = {
+  ...clocksActions,
   'mjt-tab': (el, ctx) => ctx.set({ mjtTab: el.value }),
   'mjt-set': (el, ctx) => {
     const sound = soundOn(ctx);
@@ -233,6 +236,7 @@ export const outilsActions = {
   },
 };
 export const outilsForms = {
+  ...clocksForms,
   'mjt-custom': (form, ctx, v) => {
     const ms = parseDuration(v.dur);
     if (!ms) { ctx.toast(ctx.t('mjt.durBad'), { type: 'warn' }); form.querySelector('#mjt-dur')?.focus(); return; }
