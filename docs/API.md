@@ -14,9 +14,9 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | POST | `/auth/login` | `{ username, password }` | `{ user }` + cookie. 429 `rate_limited` : trop d'**échecs** depuis cette adresse (`LOGIN_RATE_LIMIT`/min) ou ralentissement : après 5 échecs d'un même couple (compte, adresse), délai qui double ; au-delà de `LOGIN_ACCOUNT_LIMIT` échecs en 15 min sur un compte, un essai toutes les `LOGIN_ACCOUNT_SPACING` s pour les appareils **inconnus** (cookie signé `gdg_dev` posé à chaque connexion réussie : un appareil connu n'est jamais ralenti par ce plafond). Réponse avec `retryAfter` et l'en-tête `Retry-After`. Les connexions réussies ne comptent pas. Compte bloqué : 403 `account_disabled` (« Ce compte est bloqué : contacte l'administrateur. ») **seulement avec le bon mot de passe** ; un mauvais mot de passe répond toujours 401 (même page `/authorize` pour le connecteur) |
 | POST | `/auth/logout` | | `{ ok }` |
 | GET | `/invites/:token` | | `{ campaignName, role, accountOnly, admin }` (404 si invalide/expirée) ; `accountOnly` : compte seul, sans campagne |
-| GET / POST | `/reset/:token` | POST `{ password }` | lien de réinitialisation créé par un administrateur (`#/reset/<jeton>`) : GET `{ username, displayName, lang, expiresAt }` ; POST : nouveau mot de passe, toutes les sessions et jetons Claude du compte coupés, cet appareil connecté → `{ user }` + cookie. Usage unique ; 404 si invalide, expiré, utilisé ou compte bloqué. Limité comme la connexion |
+| GET / POST | `/reset/:token` | POST `{ password }` | lien de réinitialisation créé par un administrateur ou demandé par courriel (2.7, « mot de passe oublié ») (`#/reset/<jeton>`) : GET `{ username, displayName, lang, expiresAt }` ; POST : nouveau mot de passe, toutes les sessions et jetons Claude du compte coupés, cet appareil connecté → `{ user }` + cookie. Usage unique ; 404 si invalide, expiré, utilisé ou compte bloqué. Limité comme la connexion |
 | POST | `/invites/:token/accept` | connecté : `{}` ; sinon `{ username, password, displayName, lang }` | 201 `{ user, campaignId }` + cookie |
-| GET | `/me` | | `{ user, campaigns: [{id,name,role,members,settings}], features: {mcp, ai, push, vapidPublicKey, srd, baseUrl, version} }` |
+| GET | `/me` | | `{ user, campaigns: [{id,name,role,members,settings}], features: {mcp, ai, push, vapidPublicKey, srd, baseUrl, version, mail} }` (`mail` : courriels réglés, 2.7) |
 | PATCH | `/me` | `{ displayName?, email?, lang?: 'fr'|'en', prefs?: {...fusion} }` (préférences lues par les autres, vérifiées à l'écriture : `prefs.color` « Ma couleur » `#rrggbb` sinon effacée ; `prefs.diceLook` apparence des dés `{ color?: '#rrggbb', style?: solid|marble|pearl|metal|glass|starry, ink?: auto|light|dark|gold }`, valeurs inconnues retirées, `null` si rien ne reste) | `{ user }` |
 | POST | `/me/password` | `{ current, next }` | `{ ok }` (déconnecte les autres appareils) |
 | GET / DELETE | `/me/sessions`, `/me/sessions/:ref` | | appareils connectés |
@@ -25,6 +25,42 @@ Concurrence : `PATCH` d'entrée et `PUT` de fiche acceptent `ifVersion` (corps) 
 | GET | `/health` | | `{ ok, version }` |
 
 `user.prefs` (libre, conseillé) : `theme` (`auto` ou id), `themeFollowsCharacter` (bool), `textSize` (`s|m|l|xl`), `density` (`compact|comfy`), `sounds`, `dictation`, `push` (bool), `pushKinds` ({kind: bool}), `defaultVisibility` (`private|group`), `aiRpLines` (bool, défaut false), `vibrate` (bool : vibration pour « à toi » et les gestes du MJ), `tabs` (liste ordonnée d'onglets).
+
+`user.prefs` (2.7) : `seenVersion` (dernière version dont les nouveautés ont été vues), `hiddenNotices` (identifiants des messages à tous fermés, 20 derniers).
+
+### Courriels facultatifs (2.7)
+
+Sans `SMTP_URL` sur le serveur, seule `GET /mail/status` existe (`{ enabled: false }`) : les autres routes ci-dessous répondent 404. Aucune ne dit si un compte ou une adresse existe ; aucune ne renvoie un jeton.
+
+| Méthode | Route | Corps / requête | Réponse |
+| --- | --- | --- | --- |
+| GET | `/mail/status` | public | `{ enabled }` |
+| GET | `/me/mail` | | `{ email, verified, verifiedAt, pending: { email, expiresAt } \| null, digest, reminders, push }` (`push` : un abonnement push actif, les rappels passent alors par lui) |
+| POST | `/me/mail/address` | `{ email, password }` (mot de passe actuel) | envoie un lien de vérification (48 h, usage unique) à cette adresse ; l'adresse du compte ne change qu'à l'ouverture du lien → `/me/mail`. 400 `bad_email`, `bad_password` ; 429 (5 par heure et par compte, 20 par adresse IP) |
+| POST | `/me/mail/resend` | | renvoie le lien en attente → `/me/mail` |
+| DELETE | `/me/mail/address` | | retire l'adresse (et le lien en attente, et les préférences) → `/me/mail` |
+| PATCH | `/me/mail/prefs` | `{ digest?, reminders? }` | → `/me/mail` ; 400 `email_unverified` sans adresse vérifiée |
+| POST | `/mail/verify` | public : `{ token }` | `{ ok, email, username, displayName }` ; 404 lien invalide, déjà servi ou expiré (le client l'envoie au clic, pas à l'ouverture du lien) |
+| GET | `/mail/unsubscribe/:token` | public | `{ what: 'digest'\|'reminders'\|'all' }` (lien signé, sans date) ; 404 sinon |
+| POST | `/mail/unsubscribe` | public : `{ token }` | `{ ok, what }` : coupe le résumé, les rappels ou les deux |
+| POST | `/auth/forgot` | public : `{ login }` (identifiant ou adresse vérifiée) | `{ ok: true }` que le compte existe ou non (400 si `login` est vide) ; un lien `#/reset/<jeton>` (60 min) part seulement vers une adresse vérifiée d'un compte actif ; 429 (5 par 15 min et par adresse IP ; 3 liens par heure et par compte, sans le dire) ; journal `user_reset_requested` |
+| POST | `/campaigns/:cid/invites/send` | MJ : `{ token, email, message? (≤ 300) }` (`token` : celui que `POST /campaigns/:cid/invites` vient de rendre) | `{ ok, to }` ; l'adresse n'est pas gardée ; 404 invitation invalide ou expirée ; 429 (30 par jour et par MJ, 3 par adresse) |
+| POST | `/admin/mail/test` | admin : `{ confirm: true }` | envoie (et attend) un courriel d'essai à sa propre adresse → `{ ok, to, reply }` ; 400 `email_missing` ; 502 `mail_failed` avec la réponse du serveur d'envoi ; journal `mail_test` |
+
+Le bilan de santé (`GET /admin/health`) gagne les points `mail` (réglé ou non, envoyés, dernier échec) et `mail-tls` (envoi sans chiffrement). Les comptes de `GET /admin/users` portent `emailVerified`. Chaque courriel adressé à un membre porte un lien de désinscription `#/desinscription/<jeton>` et l'en-tête `List-Unsubscribe`.
+
+### Message à tous et nouveautés par rôle (2.7)
+
+| Méthode | Route | Corps / requête | Réponse |
+| --- | --- | --- | --- |
+| GET | `/announcements?campaign=` | | `{ items: [{ id, scope: 'all'\|'campaign', campaignId, level: 'info'\|'warn', text, endsAt, createdAt, byName }] }` : le message du serveur et, avec `campaign`, celui de cette campagne si l'on en est membre et qu'elle n'est pas archivée (messages expirés ou retirés exclus) |
+| POST | `/admin/announcements` | admin : `{ text (une ligne, ≤ 280), level?, endsAt? (≤ 30 jours), confirm: true }` | 201 le message ; remplace le message actif du serveur ; journal `announcement_posted` |
+| POST | `/admin/announcements/:id/remove` | admin : `{ confirm: true }` | `{ ok }` ; journal `announcement_removed` |
+| POST | `/campaigns/:cid/announcements` | MJ : `{ text, level?, endsAt? }` | 201 le message de la campagne (remplace le précédent) |
+| DELETE | `/campaigns/:cid/announcements/:id` | MJ | `{ ok }` |
+| GET | `/help/news?lang=&since=` | | « Quoi de neuf » : `{ version, roles: ['player'\|'gm'\|'admin'], news: { version, short, since, versions, title, lang, groups: [{ role: 'all'\|'player'\|'gm'\|'admin', items: [texte] }] } \| null }` ; sans `since` : depuis la préférence `seenVersion` ; `since=` vide : la version en service seule. Puces du journal gardées pour les rôles du compte (convention d'étiquettes : `docs/ARCHITECTURE.md`, « Aide intégrée ») |
+
+Chaque publication ou retrait envoie l'événement SSE `{ kind: 'announcement' }` (à tous les comptes connectés pour le serveur, aux membres pour une campagne).
 
 ## Campagnes et membres
 
@@ -350,7 +386,7 @@ Bilan : `{ v, session: { id, title, number, status, startedAt, endedAt, date, ga
 
 | Méthode | Route | Notes |
 | --- | --- | --- |
-| GET | `/campaigns/:cid/events` | **SSE** : `event: hello`, `event: change` `{kind: entry|character|combat|member|campaign|dice|rollreq|notification, id, action, type?, notification?}`, `event: ping` |
+| GET | `/campaigns/:cid/events` | **SSE** : `event: hello`, `event: change` `{kind: entry|character|combat|member|campaign|dice|rollreq|notification|announcement, id, action, type?, notification?}`, `event: ping` |
 | GET | `/notifications?campaign=&unread=1` | `{ items, unread }` ; types : `your_turn, revealed, gm_answer` (`payload.answer` : début de la réponse), `comment, mention, session, expedition` (rappels : `payload.reminder` = `tomorrow|today|soon`, `payload.time`, et `payload.missing: [{ id, label: { fr, en }, n }]` la veille et le jour même quand le groupe a commencé ses préparatifs (2.4, J2) : ce qui reste à apporter, repris dans le texte de la notification), `gm_bonus` (`payload` : `characterId, name, action: added|removed, target, value, label, by, title` — `title` déjà rédigé dans la langue du joueur), `recap` (bilan de la soirée publié : `payload` `entryId, sessionId, title`), `admin_alert` (2.2.1, administrateurs, **hors campagne** : `campaignId` null, `payload` `check, level, action: raised|worse|ongoing|resolved|test, label, text, fix`, textes dans la langue du destinataire ; avec `campaign=`, la liste et le compteur comprennent les notifications hors campagne) ; `on_deck` (« tu es le prochain ») arrive seulement en temps réel, sans cloche ni push ; `roll_request` (2.3, le MJ demande un jet : `payload` `requestId, name, check: { en, fr }, dc` — `dc` seulement s'il est montré) : temps réel et push urgent, sans cloche ; `gift` (2.4 : `payload` `giftId, action: offered|accepted|declined|returned, by` (personnage qui donne ou répond), `name?`, `what: { fr, en }`) ; `game_event` (2.4, un rappel programmé au temps de jeu est atteint : `payload` `entryId, title, gameAt`, à son auteur et aux MJ qui le voient) ; `downtime` (2.4 : `payload` `entryId, action: declared|resumed|done|progress|rejected, title: { fr, en }, by?, days?, note?`) ; `exp_gm` (2.6, M13 : `payload` `entryId` (l'expédition), `title`, `action: assigned|removed|signup|signoff`, `by`, et pour `assigned` : `guest, from, until`) ; `handover` (2.6 : `payload` `entryId` (la passation), `expeditionId, title, by`) |
 | POST | `/notifications/read` | `{ ids: [...] | 'all' }` |
 | POST | `/client-errors` | (2.2.1) tout compte connecté, en-tête `X-Grimoire` : `{ message, stack?, place?, version? }` → 202 `{ ok, kept }` ; erreur inattendue du navigateur inscrite au journal des erreurs (endroit sans identifiant, `version` = version du serveur · empreinte du client) ; au plus 30 par compte et par 10 minutes, 300 par heure pour tout le serveur (au-delà : 202 `kept: false`) |

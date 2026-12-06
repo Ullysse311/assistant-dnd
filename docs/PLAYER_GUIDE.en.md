@@ -217,7 +217,8 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3).
-- **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first).
+- **Profile → Email address** (only if the administrator has set up email on the server): type your address and your current password, then open the link you receive (valid for 48 h) and tap **Confirm your address**. Only a verified address receives emails; it is never shown to other members (the administrator can see it). It is used by the **Forgot your password?** link on the sign-in screen (a link valid for one hour, single use).
+- **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first). **By email** (verified address): the **Weekly summary** (on Monday morning, what happened in your campaigns and what is coming up, only what you can read) and **Session and expedition reminders** (the day before, only if no notification is active on your devices). Every email has a link to stop receiving it.
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
 
 ## 9. Offline and shortcuts
@@ -242,7 +243,8 @@ Without a network, what you enter waits in a queue and is sent when the connecti
 - **Tutorials**: step-by-step guides to create your character, game night and "My turn", rolling dice, your bag and spells, the notebook and the wiki, customizing your interface. A bubble stays at the bottom of the screen while you do it: **Open: …** takes you to the right screen and what to tap is circled (**Show me where** brings it back into view); **Next**, **Previous**, **Done**, and the cross to stop. The tutorial carries on when you change screens.
 - **First steps**: a list that ticks itself when each thing is done (character created, first dice roll, an item in your bag, a note in your notebook, a page shared with the group, your first game night). It shows on the Tonight home screen, with the next step and **Show me**; **Put away** removes it from the home screen (it stays in Help, with **Show it again**).
 - **Link to a section**: the link button of a heading copies its address, to send to another member; the link works in English and in French alike.
-- **What's new**: after an update, the Grimoire offers the new version's highlights once; they stay in **Help → What's new**.
+- **What's new**: after an update, the Grimoire shows "What's new in X.Y" once: what changes for you (player, GM or administrator, depending on your roles) since the last version you saw. **Later** or **Read it all**: it does not come back; the full changelog stays in **Help → What's new**.
+- **Message to everyone**: a banner at the top of the app, posted by the administrator ("Downtime tonight at 11 pm") or by the GM for their table. The cross closes it for you only; a new message comes back.
 
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

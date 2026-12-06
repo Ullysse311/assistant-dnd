@@ -19,7 +19,7 @@ You can copy every command as is. Just replace the values in `UPPERCASE` and the
 5. [Campaign, GM and players](#5-campaign-gm-and-players)
 6. [Claude connector](#6-claude-connector)
 7. [AI in the app (Anthropic key, optional)](#7-ai-in-the-app-anthropic-key-optional)
-8. [Push notifications](#8-push-notifications)
+8. [Push notifications and email](#8-push-notifications-and-email)
 9. [Backups and restore](#9-backups-and-restore)
 10. [Updates (including 1.3.x → 2.0)](#10-updates)
 11. [Monitoring](#11-monitoring)
@@ -339,7 +339,9 @@ cd /opt/grimoire/deploy && sudo docker compose up -d
 
 ---
 
-## 8. Push notifications
+## 8. Push notifications and email
+
+### 8.1 Push notifications
 
 `install.sh` generates the VAPID keys and writes them to `deploy/.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:your-address`). Each player then turns on notifications on each of their devices, in **Settings → Notifications → Notifications on this device → Turn on for this device**. On iPhone and iPad, the Grimoire must first be added to the Home Screen (Share → **Add to Home Screen**).
 
@@ -354,6 +356,32 @@ sudo docker compose up -d
 ```
 
 **Never change these keys afterwards**: all existing subscriptions would become invalid, and everyone would have to turn notifications back on. The keys are included in the backups (in the `.env` file, or in `data/vapid.json` if the app generated them itself).
+
+### 8.2 Email (optional)
+
+Without any setting, the Grimoire sends **no** email and no email feature appears: everything works as before (you pass on invitation and reset links yourself). With a sending (SMTP) server, you add:
+
+- **Forgot your password?** on the sign-in screen: a link valid for one hour, sent to the account's **verified** address (the same answer whether the account exists or not, rate-limited per IP address and per account);
+- each member's **email address** (Settings → Profile), verified by a link valid for 48 h; never shown to other members;
+- **invitation by email** (the GM sends the link they have just created);
+- the **weekly summary** (Monday around 8 am, in the campaign’s time zone) and **session and expedition reminders** by email for people with no active push notification, as each person chooses (Settings → Notifications). Every email carries an unsubscribe link (and the `List-Unsubscribe` header).
+
+You need an account with an email sending service (your host's, your domain registrar's or a transactional email service): its SMTP address, a username and a password. Many hosts block outgoing port 25: use port **587** (STARTTLS) or **465** (TLS). So that your emails do not land in spam, declare the sender with that service (SPF and DKIM records for your domain, following its instructions).
+
+```bash
+sudo nano /opt/grimoire/deploy/.env
+# SMTP_URL=smtp://USERNAME:PASSWORD@smtp.example.com:587
+# MAIL_FROM=Grimoire de la Guilde <grimoire@mydomain.com>
+cd /opt/grimoire/deploy && sudo docker compose up -d
+```
+
+- `smtp://…:587` switches to **STARTTLS** (encrypted); `smtps://…:465` encrypts from the start. The sending server's certificate is always checked. If STARTTLS is not offered, the Grimoire refuses to send in clear text, except to the machine itself (`127.0.0.1`) or with `?tls=off` at the end of the address (a relay on the same private network, not to be used across the Internet).
+- A special character in the username or password is written as in a web address: `@` → `%40`, `:` → `%3A`, `/` → `%2F`, `#` → `%23` (example: `smtp://grimoire%40mydomain.com:PASSWORD@smtp.example.com:587`).
+- `MAIL_FROM`: the sender shown, `Name <address>` or just the address. Empty: the SMTP username if it looks like an address, otherwise `grimoire@` followed by the domain of `BASE_URL`. Links in emails start from `BASE_URL`: make sure it is right.
+- Check: **Settings → Administration → Server health** → the **Email** line (set up, number sent, last failure), then **Send a test email** (to your own address, which you verify first in Settings → Profile). `admin.sh doctor` shows the same line.
+- Emails leave from an in-memory queue, never making a page wait; a failure is retried a few times, then noted in the health report. The SMTP password stays in `deploy/.env` (mode 600): it is never written to the database or the logs.
+
+To turn email off: empty `SMTP_URL` and restart (`docker compose up -d`). Addresses stay recorded, nothing is sent.
 
 ---
 
@@ -898,7 +926,7 @@ sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME          # link to send (
 sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME      # new password typed at the keyboard
 ```
 
-Either way, the account is signed out everywhere (site and Claude).
+Either way, the account is signed out everywhere (site and Claude). If email is set up (§ 8.2) and their address is verified, the player can also use **Forgot your password?** on the sign-in screen.
 
 ### I cannot connect to the server over SSH
 
@@ -1050,6 +1078,7 @@ From your computer: `node scripts/serveur.mjs etat` (status), `deployer` (deploy
 - [ ] The nightly backup has run (`/var/log/grimoire-backup.log`), and `restore.sh --check` passes on the latest archive.
 - [ ] Off-server copy set up (encrypted rclone, or at the very least the provider's backup); the passphrase is stored somewhere else.
 - [ ] `sudo /opt/grimoire/deploy/admin.sh doctor --lang en` shows no `✗`.
+- [ ] (Optional) Email set up (§ 8.2): the **Email** line of the health report is green and the test email has arrived (not in spam).
 - [ ] (Optional) healthchecks.io and monitoring of `/api/health` alert you by email.
 - [ ] A monthly reminder is in your calendar: `update.sh`, system updates, `restore.sh --check`.
 
