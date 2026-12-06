@@ -32,13 +32,14 @@ def t_surveillance(b):
     p.click('.so-notifs button:has-text("Essai")')
     p.wait_for_function("location.hash.endsWith('/settings/admin')", timeout=8000)
     admin_page(p, cid)
-    # vérification manuelle : la démo n'a aucune sauvegarde, le problème est listé
+    # vérification manuelle : la démo n'a pas de sauvegarde de la nuit (aucune sauvegarde, ou seulement celles faites
+    # depuis l'appli par un autre scénario) : le problème est listé, quel que soit l'ordre des scénarios
     p.click('[data-key="ad-alerts"] [data-a="adm-al-run"]')
-    p.wait_for_selector('[data-key="ad-alerts"] [data-key="al-backup"]', timeout=8000)
-    assert 'Sauvegardes' in p.inner_text('[data-key="al-backup"]')
+    p.wait_for_selector('[data-key="ad-alerts"] [data-key^="al-backup"]', timeout=8000)
+    assert 'auvegarde' in p.inner_text('[data-key="ad-alerts"] [data-key^="al-backup"]')
     assert 'Dernière vérification' in p.inner_text('[data-key="ad-alerts"]')
     # en jeu : pas de toast pour une vraie alerte (elle attend dans la cloche) ; la cloche l'a bien reçue
-    p.wait_for_function("window.__GDG.api.get('/api/notifications?limit=30').then(d => d.items.some(n => n.kind === 'admin_alert' && n.payload.check === 'backup'))", timeout=8000)
+    p.wait_for_function("window.__GDG.api.get('/api/notifications?limit=30').then(d => d.items.some(n => n.kind === 'admin_alert' && String(n.payload.check).startsWith('backup')))", timeout=8000)
     # erreur inattendue du navigateur : signalée au journal, sans identifiant de campagne
     p.evaluate("setTimeout(() => { throw new Error('Erreur de test e2e 2.2.1') }, 0)")
     p.wait_for_function("window.__GDG.api.get('/api/admin/errors').then(d => d.items.some(e => e.message.includes('Erreur de test e2e')))", timeout=8000)
