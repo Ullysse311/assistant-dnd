@@ -223,7 +223,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 ## 9. Offline and shortcuts
 <!-- aide: raccourcis -->
 
-Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates. If the app restarts with no network, it shows "No network" (you are not signed out) and recovers on its own.
+Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates. If the app restarts with no network, it shows "No network" (you are not signed out) and recovers on its own. Less common screens (map, settings, campaign wiki…) download the first time you open them; after a first visit with a network, the app keeps them all on your device. A screen not saved yet says so: open it again with a network.
 
 | Key | What it does |
 | --- | --- |

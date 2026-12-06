@@ -784,6 +784,45 @@ node scripts/serveur.mjs copie --installer                          # schedules 
 
 On the server, the uploaded archive stays in `~/grimoire-maj/` (handy to come back to that version) and each update's log in `/var/log/grimoire-maj-YYYYMMDD-HHMMSS.log`. The backups copied to your computer contain `.env` and the players' accounts: keep that folder private.
 
+### 10.7 Try a version before deploying it
+
+Since 2.7, `scripts/serveur.mjs essai` ("trial") runs a new version **next to** the real Grimoire, on a **copy** of the data, at its own address: you try it with your real accounts, campaigns and sheets, then you deploy (§ 10.6) or throw the trial away. Players see nothing: the real Grimoire keeps running.
+
+```bash
+node scripts/serveur.mjs essai path/grimoire-vX.Y.Z.tar.gz --dry-run   # dry run: the plan and the script, without connecting
+node scripts/serveur.mjs essai path/grimoire-vX.Y.Z.tar.gz             # asks for OUI, then prepares the trial (about 5 min)
+node scripts/serveur.mjs essai --etat                                   # trial status; changes nothing
+node scripts/serveur.mjs essai --effacer                                # stops the trial and erases its copy of the data
+```
+
+**What the trial does.** On the same server (nothing to rent), the script:
+
+1. copies the server's latest backup (or, with `--nouvelle`, makes a fresh one first with `backup.sh`) into `/var/lib/grimoire-essai/data`. The live database is never opened, and neither the push notification keys (`vapid.json`) nor `.env` are copied;
+2. builds the `grimoire-app:essai` image (3 to 5 minutes; the real Grimoire stays online);
+3. starts it in a separate Docker project, `grimoire-essai` (container `grimoire-essai`), with the settings of `deploy/.env` (read only) and the **`GRIMOIRE_ESSAI=1`** variable;
+4. makes it reachable at `https://essai.grimoire.example.com` through the running Caddy, reloaded without downtime.
+
+**Nothing leaves a trial.** With `GRIMOIRE_ESSAI=1`, the application sends no push notification, no Slack message and no email. It runs neither expedition reminders nor administrator alerts, and does not use the server's or a campaign's Anthropic key (in-app Claude only works with the personal key of whoever uses it). A "Trial environment" banner shows at the top of every screen, with the date of the copy, and the browser tab is called "Trial · …". An archive older than 2.7 cannot cut its outputs: the script refuses it.
+
+**What is not touched**: the real Grimoire's database, container and `deploy/.env`, its backups and the OVHcloud snapshot. The only action on production is reloading Caddy (`caddy reload`, no downtime; if the configuration were refused, Caddy keeps the old one). Whatever is done in the trial is never carried over to the real Grimoire.
+
+**The trial's address.** Add once, at your registrar, a DNS record `essai.grimoire.example.com` pointing to the server: a `CNAME` to `grimoire.example.com`, or the same `A`/`AAAA` records (free). Caddy gets the HTTPS certificate by itself. Choose another address with `--adresse trial-grimoire.example.com`. Why a subdomain rather than another port? Browsers do not separate cookies by port: on `grimoire.example.com:8443`, the trial's session would replace the real Grimoire's. And there is no extra port to open in the firewall.
+
+**Without a public address (SSH tunnel).** The trial also listens on the server's `127.0.0.1:3100`, invisible from the Internet. Use this while the DNS is not ready, and to try **2.7 itself**: the running Caddy only serves trial addresses from 2.7 on (line `import /etc/caddy/essai.d/*.caddy` of the `Caddyfile`). The script's summary gives the command:
+
+```bash
+ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.10
+# then, in your computer's browser: http://localhost:3100
+```
+
+**Good to know.**
+
+- You sign in to the trial with your usual credentials (it is a copy of the accounts); the real Grimoire's session is not shared.
+- One trial at a time: starting another one replaces the previous one, copy of the data included. After a server reboot, the trial stays stopped (run `essai` again).
+- The trial takes about 1 GB of disk (image and copy): the script asks for 3 GB free. Erase it when you are done (`essai --effacer`); `etat` and `deployer` remind you as long as it exists.
+- Installation without Docker (§ 14): no trial environment.
+- On the server: each trial's log is in `/var/log/grimoire-essai-YYYYMMDD-HHMMSS.log`; its files are in `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
+
 ---
 
 ## 11. Monitoring
@@ -1030,10 +1069,11 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Key statistics | `sudo /opt/grimoire/deploy/admin.sh stats` |
 | Validate the Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
 | Reload Caddy without downtime | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
+| Trial environment log | `sudo docker logs -f grimoire-essai` |
 
 `admin.sh` accepts `--json` for machine-readable output and `--help` for the full list of commands (the help text is in French).
 
-From your computer: `node scripts/serveur.mjs etat` (status), `deployer` (deploy), `sauvegarde` (backup copy) and `suivre` (follow) (§ 10.6).
+From your computer: `node scripts/serveur.mjs etat` (status), `deployer` (deploy), `sauvegarde` (backup copy) and `suivre` (follow) (§ 10.6), `essai` (trial, § 10.7).
 
 ---
 

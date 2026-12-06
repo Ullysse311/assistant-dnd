@@ -223,7 +223,7 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 ## 9. Hors ligne et raccourcis
 <!-- aide: raccourcis -->
 
-Sans réseau, tes saisies attendent dans une file et partent au retour de la connexion, sans doublon. Si l'appli redémarre sans réseau, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart seule.
+Sans réseau, tes saisies attendent dans une file et partent au retour de la connexion, sans doublon. Si l'appli redémarre sans réseau, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart seule. Les écrans moins courants (carte, réglages, base commune…) se téléchargent à leur première ouverture ; après une première visite avec du réseau, l'appli les garde tous sur ton appareil. Un écran pas encore mis de côté le dit : rouvre-le avec du réseau.
 
 | Touche | Effet |
 | --- | --- |
