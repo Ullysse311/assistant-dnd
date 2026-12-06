@@ -10,6 +10,7 @@ import { esc } from '../core/util.js';
 import { tresorPanel, tresorActions } from './_tresor.js';
 import { tablesPanel, tablesActions } from './_tables.js';
 import { marchandPanel, marchandActions } from './_marchand.js';
+import { moduleOn } from '../core/modules.js';
 
 const ICON = { npc: 'user', tavern: 'mjTavern', rumor: 'chat', treasure: 'mjGem', hoard: 'coin', shop: 'bag', tables: 'mjChecklist' };
 const TABS = [...KINDS, 'hoard', 'shop', 'tables'];
@@ -17,10 +18,12 @@ const TAB_LABEL = { hoard: 'tr.title', shop: 'shop.tab', tables: 'tbl.title' };
 const results = new Map(); // cid:kind → résultats affichés (gardés pendant la session)
 const keyOf = (ctx, k) => `${ctx.cid}:${k}:${ctx.lang}`;
 
+/** Rumeur tirée au sort : notée comme rumeur seulement si le MJ garde le module (2.6, A14). */
+const canSave = (kind) => ENTRY_TYPE[kind] !== 'rumor' || moduleOn('rumeurs');
 function resultCard(ctx, r, i, kind) {
   const { th, icon } = ctx;
   return `<li class="card mj-gen-r" data-key="g-${i}-${esc(r.title)}"><div class="grow"><b>${esc(r.title)}</b><div class="prose small">${ctx.md(r.body)}</div></div>
-    ${r.saved ? `<span class="pill ok">${icon('check')}${th('mj.gen.saved')}</span>` : `<button type="button" class="btn sm" data-a="gen-save" data-kind="${kind}" data-i="${i}">${icon('lock')}<span>${th('mj.gen.save')}</span></button>`}</li>`;
+    ${r.saved ? `<span class="pill ok">${icon('check')}${th('mj.gen.saved')}</span>` : canSave(kind) ? `<button type="button" class="btn sm" data-a="gen-save" data-kind="${kind}" data-i="${i}">${icon('lock')}<span>${th('mj.gen.save')}</span></button>` : ''}</li>`;
 }
 
 export default {
@@ -30,8 +33,10 @@ export default {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);
     const { th, icon } = ctx;
-    const kind = TABS.includes(ctx.ui.kind) ? ctx.ui.kind : 'npc';
-    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('mj.gen.kinds')}" data-key="tabs">${TABS.map((k) => `<button type="button" role="tab" class="ptab" aria-selected="${k === kind}" data-a="gen-kind" data-kind="${k}">${icon(ICON[k])} ${th(TAB_LABEL[k] || 'mj.gen.kind.' + k)}</button>`).join('')}</div>`;
+    // onglet « Marchand » : seulement si le MJ garde le module (2.6, A14)
+    const shown = TABS.filter((k) => k !== 'shop' || moduleOn('marchand'));
+    const kind = shown.includes(ctx.ui.kind) ? ctx.ui.kind : 'npc';
+    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('mj.gen.kinds')}" data-key="tabs">${shown.map((k) => `<button type="button" role="tab" class="ptab" aria-selected="${k === kind}" data-a="gen-kind" data-kind="${k}">${icon(ICON[k])} ${th(TAB_LABEL[k] || 'mj.gen.kind.' + k)}</button>`).join('')}</div>`;
     if (kind === 'hoard') return `${head(ctx, 'nav.generateurs', 'mj.gen.intro')}${tabs}${tresorPanel(ctx)}`;
     if (kind === 'tables') return `${head(ctx, 'nav.generateurs', 'mj.gen.intro')}${tabs}${tablesPanel(ctx)}`;
     if (kind === 'shop') return `${head(ctx, 'nav.generateurs', 'mj.gen.intro')}${tabs}${marchandPanel(ctx)}`;
@@ -47,7 +52,7 @@ export default {
           ${aiOk ? `<button type="button" class="btn" data-a="gen-ai" data-kind="${kind}"${claude?.loading ? ' disabled' : ''}>${icon('spark')}<span>${th('mj.gen.claude')}</span></button>` : ''}</div></div>
         <p class="hint">${th('mj.gen.hint.' + kind)}</p>
         ${list.length ? `<ul class="mj-gen-list" aria-live="polite">${list.map((r, i) => resultCard(ctx, r, i, kind)).join('')}</ul>` : `<p class="muted">${th('mj.gen.empty')}</p>`}
-        ${claude ? `<div class="card inner mj-ai" data-key="ai" aria-live="polite"><div class="row between"><b>${icon('spark')} ${th('mj.gen.claudeResult')}</b>${claude.text && !claude.loading ? `<button type="button" class="btn sm" data-a="gen-ai-save" data-kind="${kind}"${claude.saved ? ' disabled' : ''}>${icon(claude.saved ? 'check' : 'lock')}<span>${th(claude.saved ? 'mj.gen.saved' : 'mj.gen.save')}</span></button>` : ''}</div>
+        ${claude ? `<div class="card inner mj-ai" data-key="ai" aria-live="polite"><div class="row between"><b>${icon('spark')} ${th('mj.gen.claudeResult')}</b>${claude.text && !claude.loading && canSave(kind) ? `<button type="button" class="btn sm" data-a="gen-ai-save" data-kind="${kind}"${claude.saved ? ' disabled' : ''}>${icon(claude.saved ? 'check' : 'lock')}<span>${th(claude.saved ? 'mj.gen.saved' : 'mj.gen.save')}</span></button>` : ''}</div>
           ${claude.loading ? '<span class="skel"></span><span class="skel" style="width:70%"></span>' : claude.error ? `<p class="bad">${esc(claude.error)}</p>` : `<div class="prose small">${ctx.md(claude.text || '')}</div>`}</div>` : ''}
         ${!aiOk && !ai.loading ? `<p class="small muted">${th('mj.gen.noAi')}</p>` : ''}
       </section>`;

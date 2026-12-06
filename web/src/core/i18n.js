@@ -92,7 +92,16 @@ export const isTouchOnly = () => {
   }
   return touchOnly;
 };
+/**
+ * Vocabulaire de la campagne affichée (2.6, A14 ; branché par core/modules.js) : key(clé, langue) → texte qui remplace la
+ * traduction (titre des expéditions, nom de l'espace « Marches »), vars(langue) → variables par défaut des textes
+ * ({guild}, {tithe}, {Tithe}). null hors campagne.
+ */
+let vocab = null;
+export function setVocab(v) { vocab = v && typeof v === 'object' ? v : null; }
 function lookup(key) {
+  const o = vocab?.key?.(key, lang);
+  if (o != null) return o;
   const d = DICTS[lang];
   if (d && isTouchOnly() && `${key}.touch` in d) return d[`${key}.touch`];
   if (d && key in d) return d[key];
@@ -122,6 +131,9 @@ export function t(key, vars) {
     const cat = new Intl.PluralRules(locale()).select(n);
     v = v[cat] ?? v.other ?? '';
   }
+  // variables du vocabulaire de la campagne ({tithe}…), sous celles passées par l'appelant
+  const extra = vocab && v.includes('{') ? vocab.vars?.(lang) : null;
+  if (extra) vars = { ...extra, ...vars };
   if (vars && lang === 'fr') v = elide(v, vars);
   if (vars) v = v.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (k === 'n' && typeof vars.n === 'number' ? fmtNum(vars.n) : String(vars[k] ?? '')) : m));
   return v;

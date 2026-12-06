@@ -16,6 +16,7 @@ import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7) : horloges montré
 import { postFeed } from './session.js';
 import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
+import { widgetOn } from '../core/modules.js';
 
 const current = (ctx) => layoutOf(ctx, DASH);
 const save = (ctx, next, label) => saveLayout(ctx, DASH, next, label);
@@ -61,8 +62,10 @@ function guestHome(ctx) {
 function renderWidget(ctx, w, i, count, editing) {
   const def = widgets.get(w.type);
   let out = null;
-  // module réservé à un autre rôle (vue copiée ou importée) : montré comme indisponible en mode « Personnaliser »
-  const allowed = def && (!def.roles || def.roles.includes(ctx.role)) ? def : undefined;
+  // module réservé à un autre rôle (vue copiée ou importée) ou d'un module éteint par le MJ (2.6) : montré comme
+  // indisponible en mode « Personnaliser », absent sinon
+  const off = !widgetOn(w.type);
+  const allowed = def && !off && (!def.roles || def.roles.includes(ctx.role)) ? def : undefined;
   // masqué ou replié : rien n'est calculé pour lui (seul son titre s'affiche quand il est replié)
   if (allowed && !w.hidden && !isFolded(w, editing)) {
     const wctx = { ...ctx, wid: w.id, size: w.size, widget: def, editing };
@@ -74,7 +77,7 @@ function renderWidget(ctx, w, i, count, editing) {
       out = { body: `<p class="wd-err">${ctx.th('dash.widgetError')}</p>` };
     }
   }
-  return widgetFrame({ w, def: allowed, out, editing, index: i, count });
+  return widgetFrame({ w, def: allowed, out, editing, index: i, count, note: off ? ctx.t('mod.off.widget') : '' });
 }
 
 export default {
@@ -113,9 +116,9 @@ export default {
     const tabs = viewTabs(ctx, DASH, d, { editing });
     const bar = editing ? editBar(ctx, DASH, d, { templates: true }) : '';
     // masqués : seulement en mode « Personnaliser » (rien n'est chargé pour eux sinon)
-    const shown = page.widgets.filter((w) => editing || (!w.hidden && widgets.has(w.type)));
+    const shown = page.widgets.filter((w) => editing || (!w.hidden && widgets.has(w.type) && widgetOn(w.type)));
     const body = shown.length
-      ? `<div class="dash-grid${gridAttrs(page)}" id="dash-grid" data-key="grid-${esc(page.id)}">${page.widgets.map((w, i) => (editing || !w.hidden ? renderWidget(ctx, w, i, page.widgets.length, editing) : '')).join('')}</div>`
+      ? `<div class="dash-grid${gridAttrs(page)}" id="dash-grid" data-key="grid-${esc(page.id)}">${page.widgets.map((w, i) => (editing || (!w.hidden && widgetOn(w.type)) ? renderWidget(ctx, w, i, page.widgets.length, editing) : '')).join('')}</div>`
       : `<div class="card empty" data-key="empty-${esc(page.id)}"><p>${th(page.widgets.length ? 'lay.allHidden' : 'dash.emptyPage')}</p><button type="button" class="btn primary" data-a="${page.widgets.length ? 'dash-edit' : 'w-add-open'}">${icon(page.widgets.length ? 'sliders' : 'plus')}<span>${th(page.widgets.length ? 'lay.customize' : 'dash.addWidget')}</span></button></div>`;
     return `${head}${tabs}${bar}<div class="dash${editing ? ' editing' : ''}" data-key="dash"${editing ? ' data-lay-edit="1"' : ''}>${body}</div>${gripHelp(ctx)}`;
   },

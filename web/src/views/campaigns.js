@@ -1,6 +1,7 @@
 /* Choix de la campagne (le « hall de la guilde »). */
 import { authHead } from './_shared.js';
 import { signOut } from '../core/app.js';
+import { vocabWord } from '../../../shared/modules.js';
 
 export default {
   id: 'campaigns', scope: 'global', layout: 'bare', title: 'nav.campaigns',
@@ -15,7 +16,7 @@ export default {
       const list = q.data?.items || [];
       body = list.length ? `<div class="clist">${list.map((c) => `<a class="card ccard" data-key="${esc(c.id)}" href="${esc(ctx.href({ cid: c.id }))}">
           <span class="emblem lg" aria-hidden="true">${icon(c.role === 'gm' ? 'castle' : c.role === 'guest' ? 'eye' : 'shield')}</span>
-          <span class="grow"><b>${esc(c.name)}</b><span>${th('role.' + c.role)} · ${th('camp.members', { n: c.members || 0 })}</span>${c.settings?.guildName ? `<span>${th('camp.guild', { name: c.settings.guildName })}</span>` : ''}</span>${icon('chev')}</a>`).join('')}</div>`
+          <span class="grow"><b>${esc(c.name)}</b><span>${th('role.' + c.role)} · ${th('camp.members', { n: c.members || 0 })}</span>${vocabWord(c.settings, 'guild', ctx.lang) ? `<span>${th('camp.guild', { name: vocabWord(c.settings, 'guild', ctx.lang) })}</span>` : ''}</span>${icon('chev')}</a>`).join('')}</div>`
         : `<div class="card empty"><p>${th(ctx.me?.isAdmin ? 'camp.noneAdmin' : 'camp.none')}</p>${ctx.me?.isAdmin ? `<a class="btn primary" href="#/settings/admin?new=campaign">${icon('castle')}<span>${th('camp.create')}</span></a>` : ''}</div>`;
     }
     return `<div class="auth wide-auth">${authHead(ctx.theme, t('camp.hello', { name }), t('camp.choose'))}${body}

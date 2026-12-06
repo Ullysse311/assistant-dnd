@@ -13,6 +13,7 @@ import { equity, priorityIds } from './_marches-logic.js';
 import { gmIds } from './_mj.js';
 import { packingHtml, packingActions } from './_preparer.js';
 import { fmtSpan } from './_temps-logic.js';
+import { moduleOn } from '../core/modules.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
 const placesKey = (ctx) => ctx.path('/entries?type=place&limit=300&sort=title');
@@ -148,7 +149,9 @@ export default {
     if (q.loading) return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${skel(3)}`;
     if (q.error) return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${errBox(ctx, q.error)}`;
     const items = q.data?.items || [];
-    const prio = priorityIds(equity(items, chars, gmIds(ctx)));
+    // équité des sorties (affichage) : seulement si le MJ la garde (2.6, A14)
+    const fair = moduleOn('equite');
+    const prio = fair ? priorityIds(equity(items, chars, gmIds(ctx))) : new Set();
     if (items.some((e) => e.data?.sessionId)) ctx.use(ctx.path('/entries?type=session&limit=300')); // soirée reliée (chantier H)
     const by = (s) => items.filter((e) => (STATUS.includes(e.data?.status) ? e.data.status : 'proposed') === s).sort((a, b) => String(a.data?.date || '9999').localeCompare(String(b.data?.date || '9999')));
     const col = (s, open = true) => {
@@ -159,7 +162,7 @@ export default {
     };
     const old = [...by('done'), ...by('cancelled')];
     return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}
-      ${items.length ? `${equityHtml(ctx, items, chars)}<div class="mj-board" data-key="board">${col('proposed')}${col('scheduled')}</div>
+      ${items.length ? `${fair ? equityHtml(ctx, items, chars) : ''}<div class="mj-board" data-key="board">${col('proposed')}${col('scheduled')}</div>
         ${old.length ? `<details class="card mj-archive" data-key="archive"><summary><b>${th('mj.exp.archive', { n: old.length })}</b></summary><div class="stack tight">${old.map((e) => card(ctx, e, chars, places, prio)).join('')}</div></details>` : ''}`
         : emptyBox(ctx, 'mj.exp.empty', canCreate(ctx) ? `<button type="button" class="btn primary" data-a="exp-new">${icon('mjFlag')}<span>${th('mj.exp.propose')}</span></button>` : '')}`;
   },

@@ -20,6 +20,7 @@ import { t, th } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import { esc, ls } from '../core/util.js';
 import { app } from '../core/app.js';
+import { viewOn } from '../core/modules.js';
 
 // ------------------------------------------------------------ écran allumé (Screen Wake Lock)
 const WAKE_KEY = 'gdg.soir.wake';
@@ -95,15 +96,15 @@ export function momentHtml(ctx, m) {
       if (gained || up) items.push(`<li data-key="mo-xp"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }))}"><span class="t">${icon('star')} ${gained ? th('soir.mo.xp', { n: gained, name: c.name }) : th('soir.mo.levelUp', { name: c.name })}</span>${gained && up ? `<span class="s">${th('soir.mo.levelUp', { name: c.name })}</span>` : ''}</a></li>`);
     }
   }
-  if (m.moment === 'before') {
+  if (m.moment === 'before' && viewOn('expeditions')) { // expéditions éteintes par le MJ (2.6, A14) : rien à proposer
     const ex = (ctx.use(ctx.path('/entries?type=expedition&limit=100&full=1')).data?.items || [])
       .filter((x) => ['proposed', 'scheduled'].includes(x.data?.status || 'proposed') && x.visibility === 'group' && (!x.data?.date || x.data.date >= new Date().toISOString().slice(0, 10)))
       .sort((a, b) => String(a.data?.date || '9999').localeCompare(String(b.data?.date || '9999')))[0];
     items.push(ex
       ? `<li data-key="mo-exp"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'expeditions' }))}"><span class="t">${icon('spCompass')} ${th('soir.mo.next', { title: ex.title })}</span><span class="s">${ex.data?.date ? e(ctx.fmtDate(ex.data.date + 'T12:00:00', 'long')) : th('soir.mo.noDate')}${ex.data?.status === 'scheduled' ? ` · ${th('mj.exp.confirmed')}` : ''}</span></a></li>`
       : `<li data-key="mo-exp"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'expeditions' }))}"><span class="t">${icon('spCompass')} ${th('soir.mo.noNext')}</span><span class="s">${th('soir.mo.propose')}</span></a></li>`);
-    items.push(`<li data-key="mo-news"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'activite' }))}"><span class="t">${icon('bell')} ${th('soir.mo.news')}</span><span class="s">${th('soir.mo.newsHint')}</span></a></li>`);
   }
+  if (m.moment === 'before') items.push(`<li data-key="mo-news"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'activite' }))}"><span class="t">${icon('bell')} ${th('soir.mo.news')}</span><span class="s">${th('soir.mo.newsHint')}</span></a></li>`);
   if (loots.length) items.push(`<li data-key="mo-loot"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'butin' }))}"><span class="t">${icon('coin')} ${th('soir.mo.loot', { n: loots.length })}</span><span class="s">${e(loots.slice(0, 3).map((l) => l.title).join(' · '))}</span></a></li>`);
   if (!items.length) return '';
   return card('sv-moment', th(m.moment === 'after' ? 'soir.mo.after' : 'soir.mo.before'), m.moment === 'after' ? 'scroll' : 'spCompass', `<ul class="list sv-molist">${items.join('')}</ul>`);

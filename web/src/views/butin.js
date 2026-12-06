@@ -14,6 +14,7 @@ import { hasOwnCharacter } from './_objet.js';
 import { srdRef, ruleOf } from './_peek.js';
 import { shopsTab, shopActions } from './_marchand.js';
 import { giveMoneyFlow } from './_dons.js'; // 2.4 (J4) : rembourser une dette d'un geste
+import { moduleOn } from '../core/modules.js';
 
 /** Nom d'un objet du butin relié à sa règle (référence enregistrée, sinon objet magique ou équipement du même nom). */
 function lootRef(ctx, it) {
@@ -69,7 +70,7 @@ function lootFormHtml(ctx, s) {
       <button type="button" class="btn sm" data-wk="add-item">${icon('plus')}<span>${th('wiki.loot.addItem')}</span></button>
     </fieldset>
     <fieldset class="field"><legend>${th('wiki.loot.participants')}</legend><div class="wk-checks">${W.players(ctx).map((m) => `<label class="check"><input type="checkbox" name="part" value="${esc(m.id)}"${s.participants.has(m.id) ? ' checked' : ''}><span>${esc(m.displayName || m.username)}</span></label>`).join('')}</div></fieldset>
-    <div class="field"><label for="wl-tithe">${th('wiki.loot.tithePct', { guild: W.guildName(ctx) })}</label><input id="wl-tithe" name="tithe" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${esc(s.tithePct)}" data-keep="1"></div>
+    ${s.dime ? `<div class="field"><label for="wl-tithe">${th('wiki.loot.tithePct', { guild: W.guildName(ctx) })}</label><input id="wl-tithe" name="tithe" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${esc(s.tithePct)}" data-keep="1"></div>` : ''}
     ${s.creating ? W.visSeg(ctx, s.visibility, { options: ['group', 'private'] }) : ''}
     <div class="wk-lootprev card inner" aria-live="polite">${preview}</div>
     <div class="form-err" role="alert"></div>
@@ -87,8 +88,9 @@ function readLootForm(f, s) {
     return { ...s.items[i], name: g('it-name').value.trim(), qty: Number.isFinite(qty) && qty >= 0 ? Math.floor(qty) : 1, value: Number.isFinite(value) && value >= 0 ? value : 0, carrier: g('it-carrier').value || null, magic: g('it-magic').checked, keep: g('it-keep').checked, attuned: g('it-magic').checked ? (g('it-attuned').value || null) : null };
   });
   s.participants = new Set(Array.from(f.querySelectorAll('[name="part"]:checked')).map((x) => x.value));
-  const tp = Number(String(f.querySelector('[name="tithe"]').value).replace(',', '.'));
-  s.tithePct = Number.isFinite(tp) ? Math.max(0, Math.min(100, tp)) : 10;
+  const tf = f.querySelector('[name="tithe"]'); // absent quand la dîme est éteinte (2.6, A14)
+  const tp = tf ? Number(String(tf.value).replace(',', '.')) : 0;
+  s.tithePct = tf ? (Number.isFinite(tp) ? Math.max(0, Math.min(100, tp)) : 10) : 0;
   const vis = f.querySelector('[name="visibility"]:checked');
   if (vis) s.visibility = vis.value;
 }
@@ -106,14 +108,16 @@ function lootData(s) {
     if (it.prevCarrier !== undefined) o.prevCarrier = it.prevCarrier;
     return o;
   });
+  // dîme éteinte : le taux déjà noté sur ce butin est gardé tel quel (il revient avec la dîme), rien pour un nouveau
+  if (!s.dime) return { coins, items, participants: [...s.participants], ...(s.titheRaw != null ? { tithe: s.titheRaw } : {}) };
   return { coins, items, participants: [...s.participants], tithe: Math.round(s.tithePct * 10) / 1000 };
 }
 function lootPreview(ctx, s) {
   const d = lootData(s);
-  const sp = split(d, d.participants, { tithe: d.tithe });
+  const sp = split(d, d.participants, { tithe: s.dime ? d.tithe : 0 });
   const kept = d.items.filter((x) => x.keep).length;
   return `<p><b>${th('wiki.loot.total')}</b> ${esc(W.coins(ctx, sp.totalCp))}</p>
-    <p>${th('wiki.loot.tithe', { guild: W.guildName(ctx), pct: pct(d.tithe) })} <b>${esc(W.coins(ctx, sp.titheCp))}</b></p>
+    ${s.dime ? `<p>${th('wiki.loot.tithe', { guild: W.guildName(ctx), pct: pct(d.tithe) })} <b>${esc(W.coins(ctx, sp.titheCp))}</b></p>` : ''}
     <p>${d.participants.length ? th('wiki.loot.each', { n: d.participants.length, amount: W.coins(ctx, sp.shareCp) }) : th('wiki.loot.noParticipants')}</p>
     ${kept ? `<p class="small muted">${th('wiki.loot.keptHint', { n: kept })}</p>` : ''}`;
 }
@@ -132,6 +136,8 @@ function lootSheet(ctx, loot) {
     items: (d.items || []).map((x) => ({ ...x, id: x.id || uid('i'), ...(x.srd ? { srdName: x.name } : {}) })),
     participants: new Set(loot ? (d.participants || []) : (live?.data?.present || []).filter((id) => W.players(ctx).some((m) => m.id === id)).concat(ctx.me?.id ? [ctx.me.id] : [])),
     tithePct: Math.round(W.titheRate(ctx, loot ? d : null) * 1000) / 10,
+    dime: moduleOn('dime'), // dîme de la guilde gardée par le MJ (2.6, A14)
+    titheRaw: loot && d.tithe != null && Number.isFinite(Number(d.tithe)) ? Number(d.tithe) : null,
     visibility: 'group',
   };
   return new Promise((res) => {
@@ -209,7 +215,7 @@ function lootCard(ctx, l, hl) {
     ${items.length ? `<ul class="list wk-itlist">${itemRows}</ul>` : ''}
     <div class="wk-split card inner">
       <div class="wk-splitrow"><span>${th('wiki.loot.total')}</span><b class="num">${esc(W.coins(ctx, sp.totalCp))}</b></div>
-      <div class="wk-splitrow"><span>${th('wiki.loot.tithe', { guild: W.guildName(ctx), pct: pct(W.titheRate(ctx, d)) })}</span><b class="num wk-tithe">${esc(W.coins(ctx, sp.titheCp))}</b></div>
+      ${moduleOn('dime') ? `<div class="wk-splitrow"><span>${th('wiki.loot.tithe', { guild: W.guildName(ctx), pct: pct(W.titheRate(ctx, d)) })}</span><b class="num wk-tithe">${esc(W.coins(ctx, sp.titheCp))}</b></div>` : ''}
       <div class="wk-splitrow"><span>${(d.participants || []).length ? th('wiki.loot.eachN', { n: (d.participants || []).length }) : th('wiki.loot.noParticipants')}</span><b class="num wk-share">${esc(W.coins(ctx, sp.shareCp))}</b></div>
       ${shares ? `<div class="chips wk-shares">${shares}</div>` : ''}
       ${mine && !d.settled ? `<p class="wk-myshare">${icon('user')} ${th('wiki.loot.myShare', { amount: W.coins(ctx, sp.shareCp) })}</p>` : ''}
@@ -312,9 +318,11 @@ export default {
     if (hlLoot && ctx.ui._hl !== hlLoot) { ctx.ui._hl = hlLoot; ctx.ui.tab = 'loot'; setTimeout(() => document.getElementById('loot-' + hlLoot)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
     const hlShop = ctx.route.params.get('shop');
     if (hlShop && ctx.ui._hlShop !== hlShop) { ctx.ui._hlShop = hlShop; ctx.ui.tab = 'shops'; setTimeout(() => document.getElementById('shop-' + hlShop)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
-    const tab = TABS.includes(ctx.ui.tab) ? ctx.ui.tab : 'loot';
-    const head = `<header class="view-h" data-key="head"><div><h1>${th('nav.butin')}</h1><p>${th('wiki.loot.intro', { guild: W.guildName(ctx), pct: pct(W.titheRate(ctx)) })}</p></div></header>`;
-    const seg = `<div class="seg full wk-tabs" role="radiogroup" aria-label="${th('wiki.loot.tabs')}" data-key="tabs">${TABS.map((x) => `<label><input type="radio" name="wktab" value="${x}" data-a="wk-tab"${x === tab ? ' checked' : ''}><span>${icon(TAB_ICON[x])}${th('wiki.loot.tab.' + x)}</span></label>`).join('')}</div>`;
+    // onglet « Marchand » : seulement si le MJ garde le module (2.6, A14)
+    const tabs = TABS.filter((x) => x !== 'shops' || moduleOn('marchand'));
+    const tab = tabs.includes(ctx.ui.tab) ? ctx.ui.tab : 'loot';
+    const head = `<header class="view-h" data-key="head"><div><h1>${th('nav.butin')}</h1><p>${moduleOn('dime') ? th('wiki.loot.intro', { guild: W.guildName(ctx), pct: pct(W.titheRate(ctx)) }) : th('mod.loot.intro')}</p></div></header>`;
+    const seg = `<div class="seg full wk-tabs" role="radiogroup" aria-label="${th('wiki.loot.tabs')}" data-key="tabs">${tabs.map((x) => `<label><input type="radio" name="wktab" value="${x}" data-a="wk-tab"${x === tab ? ' checked' : ''}><span>${icon(TAB_ICON[x])}${th('wiki.loot.tab.' + x)}</span></label>`).join('')}</div>`;
     const body = tab === 'stash' ? stashTab(ctx) : tab === 'debts' ? debtsTab(ctx) : tab === 'magic' ? magicTab(ctx) : tab === 'shops' ? shopsTab(ctx) : lootTab(ctx);
     return `${head}${W.subnav(ctx, 'butin')}${seg}<div class="wk-tabbody stack" data-key="tab-${tab}">${body}</div>`;
   },

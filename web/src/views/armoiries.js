@@ -4,13 +4,14 @@
 import { isGm, canCreate, head, skel, errBox } from './_mj.js';
 import { armsSvg, normalize, tinctureClash, blazon, TINCTURES, SHAPE_IDS, DIVISION_IDS, CHARGE_IDS, TINCTURE_IDS, DEFAULT_ARMS } from './_mj-arms.js';
 import { esc } from '../core/util.js';
+import { vocabWord } from '../../../shared/modules.js';
 
 const campKey = (ctx) => `/api/campaigns/${ctx.cid}`;
 const charsKey = (ctx) => ctx.path('/characters');
 
 function targets(ctx) {
   const chars = ctx.use(charsKey(ctx)).data?.items || [];
-  const guildName = ctx.campaign?.settings?.guildName || ctx.campaign?.name || ctx.t('mj.arms.guild');
+  const guildName = vocabWord(ctx.campaign?.settings, 'guild', ctx.lang) || ctx.campaign?.name || ctx.t('mj.arms.guild');
   const list = [{ id: 'guild', name: guildName, arms: ctx.campaign?.settings?.arms || null, canEdit: isGm(ctx), guild: true }];
   for (const c of chars) {
     if (!c.sheet && !c.mine) continue;

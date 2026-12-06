@@ -211,7 +211,7 @@ const EXACT = {
 };
 const PATTERNS = [
   // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)
-  [/^Module « (.+) » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Campagne\.$/, (m) => offMessageEn(m[1])],
+  [/^Module « (.+) » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules\.$/, (m) => offMessageEn(m[1])],
   // pièges (2.5, M8)
   [/^Pièges maison : (\d+) au plus par campagne\.$/, (m) => `Homebrew traps: at most ${m[1]} per campaign.`],
   [/^Pièges posés : (\d+) au plus par carte\.$/, (m) => `Placed traps: at most ${m[1]} per map.`],

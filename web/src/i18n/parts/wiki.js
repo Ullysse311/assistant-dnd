@@ -335,7 +335,7 @@ const K = {
   'wiki.cal.festival': ['{name} (jour {day}), an {year}', '{name} (day {day}), year {year}'],
 
   // ---- butin
-  'wiki.loot.intro': ['Butin, trésor et comptes de la compagnie. Dîme de la guilde {guild} : {pct} %.', 'The party’s loot, treasure and accounts. {guild} guild tithe: {pct}%.'],
+  'wiki.loot.intro': ['Butin, trésor et comptes de la compagnie. {Tithe} de {guild} : {pct} %.', 'The party’s loot, treasure and accounts. {Tithe} for {guild}: {pct}%.'],
   'wiki.loot.tabs': ['Rubriques', 'Sections'],
   'wiki.loot.tab.loot': ['Gains', 'Hauls'],
   'wiki.loot.tab.stash': ['Coffre', 'Stash'],
@@ -379,9 +379,9 @@ const K = {
   'wiki.loot.attuned': ['Harmonisé à', 'Attuned to'],
   'wiki.loot.removeItem': ['Retirer {name}', 'Remove {name}'],
   'wiki.loot.participants': ['Qui partage', 'Who shares'],
-  'wiki.loot.tithePct': ['Dîme de {guild} (%)', '{guild} tithe (%)'],
+  'wiki.loot.tithePct': ['{Tithe} de {guild} (%)', '{Tithe} for {guild} (%)'],
   'wiki.loot.total': ['Total', 'Total'],
-  'wiki.loot.tithe': ['Dîme {guild} ({pct} %)', '{guild} tithe ({pct}%)'],
+  'wiki.loot.tithe': ['{Tithe} de {guild} ({pct} %)', '{Tithe} for {guild} ({pct}%)'],
   'wiki.loot.each': [P('Part (1 personne) : {amount}', 'Part de chacun ({n}) : {amount}'), P('Share (1 person): {amount}', 'Share each ({n}): {amount}')],
   'wiki.loot.eachN': [P('Part (1 personne)', 'Part de chacun ({n})'), P('Share (1 person)', 'Share each ({n})')],
   'wiki.loot.eachShort': ['{amount} chacun', '{amount} each'],

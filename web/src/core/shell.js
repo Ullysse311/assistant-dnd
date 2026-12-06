@@ -14,6 +14,7 @@ import { store } from './store.js';
 import { visibleSpaces, locate, landingView, tabLanding, barSpaces, isSpace, SPACES } from './spaces.js';
 import { hudHtml, hudCharacter, hudSpaces } from './hud.js';
 import { cleanIdList, LIMITS } from '../../../shared/layouts.js';
+import { offViewIds } from './modules.js';
 
 let lastCtx = null;
 /**
@@ -22,10 +23,11 @@ let lastCtx = null;
  * - banner(ctx) → HTML d'un bandeau fixe sous l'en-tête (« C'est à toi », « Tu es le prochain »), '' sinon ;
  * - liveCombat(ctx) → vrai pendant un combat actif : l'espace « Ce soir » devient « Combat » (pastille) ;
  * - hudCharacter(ctx) → personnage montré par le bandeau (la fiche affichée), sinon le personnage actif ;
- * - afterRender(ctx, { bare }) → appelé après chaque rendu d'écran (bulle des tutoriels, views/_aide.js).
+ * - afterRender(ctx, { bare }) → appelé après chaque rendu d'écran (bulle des tutoriels, views/_aide.js) ;
+ * - moduleOff(ctx, view) → HTML de l'écran d'un module éteint par le MJ (2.6, views/_modules.js).
  * Les données lues par ces fonctions sont suivies : la coquille se redessine quand elles changent.
  */
-export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null, afterRender: null };
+export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null };
 let shellDeps = new Set();
 store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
@@ -38,12 +40,12 @@ export const lastShellCtx = () => lastCtx;
 /** Vues de navigation de la campagne (toutes celles qu'un rôle peut ouvrir), dans l'ordre des espaces. */
 export function navViews(ctx) {
   const out = [];
-  for (const s of visibleSpaces({ views: appViews(), role: ctx.role, prefs: {} })) for (const tab of s.tabs) out.push(...tab.views);
+  for (const s of visibleSpaces({ views: appViews(), role: ctx.role, prefs: {}, off: offViewIds() })) for (const tab of s.tabs) out.push(...tab.views);
   return out;
 }
 /** Espaces visibles de la campagne courante (rôle + écrans masqués). */
 export function spacesOf(ctx) {
-  return ctx?.cid ? visibleSpaces({ views: appViews(), role: ctx.role, prefs: ctx.prefs || {} }) : [];
+  return ctx?.cid ? visibleSpaces({ views: appViews(), role: ctx.role, prefs: ctx.prefs || {}, off: offViewIds() }) : [];
 }
 /** Compatibilité 1.x : groupes de navigation = espaces ({ id, views }). */
 export function groupedViews(ctx) {
@@ -94,7 +96,7 @@ export function pinsSheetBody(ctx) {
   const order = pins.length ? `<h3 class="nav-more-h">${th('pin.order')}</h3><ul class="list pin-list" data-key="pin-order">${pins.map((v, i) => `<li data-key="po-${esc(v.id)}">${icon(v.icon || 'grid')}<span class="grow">${esc(viewLabel(v))}</span>
       <button type="button" class="iconbtn sm" data-a="pin-move" data-id="${esc(v.id)}" data-d="-1" aria-label="${th('dash.moveUp', { title: viewLabel(v) })}"${i === 0 ? ' disabled' : ''}>${icon('up')}</button>
       <button type="button" class="iconbtn sm" data-a="pin-move" data-id="${esc(v.id)}" data-d="1" aria-label="${th('dash.moveDown', { title: viewLabel(v) })}"${i === pins.length - 1 ? ' disabled' : ''}>${icon('down')}</button></li>`).join('')}</ul>` : '';
-  const groups = visibleSpaces({ views: appViews(), role: ctx.role, prefs: {} }).map((s) => `<section data-key="pg-${s.id}"><h3 class="nav-more-h">${icon(s.icon)}<span>${esc(spaceLabel(s.id))}</span></h3><ul class="list pin-list">${s.tabs.flatMap((tab) => tab.views).map((v) => {
+  const groups = visibleSpaces({ views: appViews(), role: ctx.role, prefs: {}, off: offViewIds() }).map((s) => `<section data-key="pg-${s.id}"><h3 class="nav-more-h">${icon(s.icon)}<span>${esc(spaceLabel(s.id))}</span></h3><ul class="list pin-list">${s.tabs.flatMap((tab) => tab.views).map((v) => {
     const on = ids.includes(v.id);
     return `<li data-key="pv-${esc(v.id)}"><label class="check"><input type="checkbox" data-a="pin-toggle" value="${esc(v.id)}"${on ? ' checked' : ''}${!on && full ? ' disabled' : ''}><span>${icon(v.icon || 'grid')} ${esc(viewLabel(v))}</span></label></li>`;
   }).join('')}</ul></section>`).join('');

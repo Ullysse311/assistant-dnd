@@ -160,6 +160,12 @@ export function toggleOff(off, id, on) {
 export const VOCAB_KEYS = Object.freeze(['guild', 'tithe', 'expeditions', 'space']);
 export const VOCAB_LANGS = Object.freeze(['fr', 'en']);
 export const VOCAB_MAX = 40;
+/** Mots de l'appli quand le MJ n'a rien choisi (indications des champs, repli de {guild} et {tithe}) ; mêmes mots que
+ *  les traductions de l'interface (vérifié par test/web/modules.test.js). */
+export const VOCAB_DEFAULTS = Object.freeze({
+  fr: Object.freeze({ guild: 'la guilde', tithe: 'dîme', expeditions: 'Expéditions', space: 'Marches' }),
+  en: Object.freeze({ guild: 'the guild', tithe: 'tithe', expeditions: 'Expeditions', space: 'Marches' }),
+});
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 /** Un mot propre : texte sans caractère de contrôle ni espaces en trop, VOCAB_MAX caractères au plus ('' si vide). */
@@ -190,9 +196,9 @@ export const capFirst = (s) => (s ? s.charAt(0).toLocaleUpperCase() + s.slice(1)
 
 // ------------------------------------------------------------ messages (serveur, connecteur)
 /** Message du serveur (français, traduit à la sortie par server/lib/i18n.js) quand un module éteint est sollicité. */
-export const offMessage = (id) => `Module « ${BY_ID.get(id)?.name.fr || id} » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Campagne.`;
+export const offMessage = (id) => `Module « ${BY_ID.get(id)?.name.fr || id} » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules.`;
 /** Traduction anglaise de offMessage, retrouvée d'après le nom français du module. */
 export function offMessageEn(frName) {
   const m = MODULES.find((x) => x.name.fr === frName);
-  return `The “${m ? m.name.en : frName}” module is turned off in this campaign: the GM can turn it back on in Settings → Campaign.`;
+  return `The “${m ? m.name.en : frName}” module is turned off in this campaign: the GM can turn it back on in Settings → Modules.`;
 }

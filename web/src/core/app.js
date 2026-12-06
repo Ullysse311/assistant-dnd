@@ -15,6 +15,7 @@ import { setSoundEnabled, play } from './sound.js';
 import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
 import { setCampaignRuleset, refResolver } from './ruleset.js';
+import { setCampaignModules, viewOn } from './modules.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -76,6 +77,8 @@ function makeCtx(r) {
   const cid = r.name === 'campaign' ? r.cid : null;
   const camp = cid && me ? store.use(`/api/campaigns/${cid}`) : null;
   setCampaignRuleset(camp?.data?.settings, cid);
+  // 2.6 (A14) : modules éteints et vocabulaire de la campagne ; s'ils changent, les données de la campagne sont relues
+  if (setCampaignModules(camp?.data?.settings, cid)) setTimeout(() => store.invalidate(`/api/campaigns/${cid}/`), 0);
   const cp = cid && me ? useCampaignPrefs(cid) : null;
   const character = cid ? activeCharacter(cid, cp?.prefs) : null;
   const view = resolveView(r);
@@ -227,6 +230,8 @@ function renderView(r, view) {
     try { ctx.bellHtml = ctx.cid && ctx.me && shell.hooks.bell ? shell.hooks.bell(ctx) : ''; } catch (e) { ctx.bellHtml = ''; }
     let html;
     if (ctx.campaignError && r.name === 'campaign') html = campaignErrorHtml(ctx);
+    // écran d'un module éteint par le MJ (adresse gardée, lien ancien) : « module désactivé », et de quoi le rallumer pour le MJ
+    else if (r.name === 'campaign' && ctx.campaign && !viewOn(view.id)) html = shell.hooks.moduleOff ? shell.hooks.moduleOff(ctx, view) : `<div class="card empty"><p>${th('mod.off.title')}</p></div>`;
     else {
       try { html = view.render(ctx); } catch (e) { console.error(e); html = `<div class="card"><p class="bad">${th('app.renderError')}</p><p class="small muted">${esc(e.message)}</p></div>`; }
     }

@@ -7,6 +7,7 @@ import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, tidyRecap, splitBiling
 import { registerGlobalActions } from '../core/actions.js';
 import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions globales du chantier F
 import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
+import { viewOn } from '../core/modules.js';
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -60,7 +61,7 @@ function feedItem(ctx, e, { tools = true, loots = null } = {}) {
   const real = !e.pending && !String(e.id).startsWith('tmp-');
   // une ligne « Butin » propose d'ouvrir un butin pré-rempli (entrée « loot » liée à la session, privée puis publiable)
   const linked = k === 'loot' && loots ? loots.find((l) => l.data?.fromEvent === e.id) : null;
-  const loot = k === 'loot' && real && !S.isGuest(ctx)
+  const loot = k === 'loot' && real && !S.isGuest(ctx) && viewOn('butin') // butin éteint par le MJ (2.6) : pas de bouton
     ? (linked ? `<a class="btn sm so-lootbtn" href="${esc(lootHref(ctx, linked.id))}">${icon('coin')}<span>${th('table.loot.see')}</span></a>`
       : `<button type="button" class="btn sm so-lootbtn" data-a="tb-loot" data-id="${esc(e.id)}" data-session="${esc(e.sessionId || '')}">${icon('coin')}<span>${th('table.loot.open')}</span></button>`)
     : '';
@@ -73,7 +74,7 @@ function feedItem(ctx, e, { tools = true, loots = null } = {}) {
   </li>`;
 }
 /** Adresse d'un butin : l'écran Butin (carte mise en avant) s'il existe, sinon la page de l'entrée. */
-const lootHref = (ctx, id) => (S.app.views.has('butin') ? ctx.href({ cid: ctx.cid, view: 'butin', params: { loot: id } }) : ctx.href({ cid: ctx.cid, view: 'wiki', id }));
+const lootHref = (ctx, id) => (S.app.views.has('butin') && viewOn('butin') ? ctx.href({ cid: ctx.cid, view: 'butin', params: { loot: id } }) : ctx.href({ cid: ctx.cid, view: 'wiki', id }));
 
 /**
  * Crée un butin pré-rempli à partir d'une ligne « Butin » du fil (pièces et objets reconnus, présents comme

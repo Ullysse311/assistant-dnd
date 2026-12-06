@@ -4,6 +4,7 @@
    visionneuse plein écran, chargement des données SRD locales. */
 import { P } from '../core/icons.js';
 import { views } from '../core/app.js';
+import { viewOn } from '../core/modules.js';
 import { esc, clone, rand, ls } from '../core/util.js';
 import { t, th, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
@@ -411,7 +412,8 @@ export function viewer(ctx, doc) {
 }
 
 // ------------------------------------------------------------ divers
-export const hasView = (id) => views.has(id);
+/** L'écran existe et n'est pas celui d'un module éteint par le MJ (2.6, A14). */
+export const hasView = (id) => views.has(id) && viewOn(id);
 /** Ouvre une fiche (vue wiki de l'équipe wiki si elle existe). */
 export const entryHref = (ctx, id) => ctx.href({ cid: ctx.cid, view: views.has('wiki') ? 'wiki' : 'dashboard', id: views.has('wiki') ? id : undefined });
 /** Liste des fiches de la base commune pour un champ « lien vers une fiche ». */
