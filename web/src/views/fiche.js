@@ -36,6 +36,7 @@ import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
 import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
+import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.4 (J3) : créatures du personnage
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
@@ -407,6 +408,7 @@ export const FICHE_SECTIONS = [
   ['magic', 'wand', (ctx) => ctx.t('espace.magic.title'), magicCard],
   ['actfeats', 'bolt', (ctx) => ctx.t('g1.feat.title'), featuresActCard],
   ['res', 'flame', (ctx) => ctx.t('espace.res.title'), resourcesCard],
+  ['creatures', 'crPaw', (ctx) => ctx.t('cr.title'), (ctx, c) => creaturesSection(ctx, c)],
   ['rest', 'campfire', (ctx) => ctx.t('espace.rest.title'), restSection],
   ['xp', 'star', (ctx) => ctx.t('g2.xp.title'), xpCardHtml],
   ['abil', 'user', (ctx) => ctx.t('espace.abilities'), abilitiesCard],
@@ -491,7 +493,7 @@ function render(ctx) {
       <button type="button" class="iconbtn bordered" data-a="f-menu" aria-haspopup="dialog" aria-label="${th('fd.fiche.menu')}" title="${th('fd.fiche.menu')}">${icon('more')}</button></header>`;
   const roll = ctx.ui.lastRoll && ctx.ui.lastRoll.cid === c.id ? rollHtml(ctx, ctx.ui.lastRoll, { key: 'lastroll' }) : '';
   const vitals = `<section class="card esp-card esp-vitals" data-key="vitals" aria-labelledby="vt-h"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><button type="button" class="pill g1-acpill" data-a="g1-explain" data-k="ac" aria-label="${th('g1.ex.tap', { what: explainLabel('ac'), value: d.ac })}">${th('w.perso.ac')} ${d.ac}</button></div>
-      ${hpBlock(ctx, c, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${mode === 'full' ? statsRow(ctx, d) : ''}</section>${offersHtml(ctx, c, { key: 'g1-offers' })}`;
+      ${hpBlock(ctx, c, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${mode === 'full' ? statsRow(ctx, d) : ''}</section>${offersHtml(ctx, c, { key: 'g1-offers' })}${wildFormHtml(ctx, c)}`;
   const cmd = own ? `<div class="fd-cmd" data-key="fd-cmd">${commandBar(ctx, { id: 'fiche', hint: false })}</div>` : '';
   // avantage / désavantage pour le prochain d20 de la fiche (ex. le nain contre Empoisonné), remis à « normal » après le jet
   const rm = ['normal', 'adv', 'dis'].includes(ctx.ui.rollMode) ? ctx.ui.rollMode : 'normal';

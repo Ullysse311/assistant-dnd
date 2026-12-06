@@ -30,6 +30,7 @@ import { durationText } from './_perso-logic.js'; // lecture seule (chantier R2)
 import { soirHooks } from './_soiree.js';
 import { srdRef, peekName, condRule, ruleOf } from './_peek.js';
 import { savedRollsHtml } from './_jets-enreg.js'; // jets enregistrés (2.3, J6)
+import { creaturesTurnHtml, wildShapeArgs } from './_creatures.js'; // créatures du personnage (2.4, J3)
 
 const signA = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const actionTerm = (id) => ACTIONS_COMBAT.find((a) => a.id === id) || { en: id, fr: id };
@@ -132,6 +133,7 @@ export function myTurnHtml(ctx, char, { combat = null, key = 'sv-turn', inMe = f
     ${box('reaction', esc(termText('Reaction', 'Réaction')), inCombat && f.reaction ? `<span class="pill warn">${th('soir.turn.reactionUsed')}</span>` : '', reaction)}
     ${sayHtml(ctx, sayP)}
     ${savedRollsHtml(ctx, char, { compact: true, key: `${key}-sr` })}
+    ${creaturesTurnHtml(ctx, char, combat, { key: `${key}-cr` })}
     ${!inCombat ? `<p class="hint">${th('soir.turn.outsideHint')}</p>` : !myTurn ? `<p class="hint">${th('soir.turn.waitHint')}</p>` : ''}
     ${end}`;
   if (inMe) return `<div class="tb-sec sv-turn sv-in${myTurn ? ' sv-mine' : ''}" data-key="${esc(key)}" aria-labelledby="${esc(key)}-h">${head.replace('<div class="card-h">', '<div class="card-h sv-sub">').replace('<h2 ', '<h3 class="so-h3" ').replace('</h2>', '</h3>')}${inner}</div>`;
@@ -446,9 +448,13 @@ registerGlobalActions({
     const inCombat = !!me || !!ch.sheet.combat?.active;
     if (it.feature) {
       // aptitude en un geste (moteur) : ressource, effet SRD, case cochée ; propositions en boutons (gestionnaire commun)
-      if (!(await confirm(t('soir.turn.useQ', { name: termText(it.en, it.fr || it.en) }), { ok: t('soir.turn.use') }))) return;
+      // Forme sauvage (2.4, J3) : la forme connue à prendre se choisit ici (sa carte apparaît avec l'effet)
+      const known = it.feature === 'wild-shape' && (ch.sheet.creatures || []).some((x) => x.kind === 'wildshape');
+      const extra = known ? await wildShapeArgs(ctx, ch) : {};
+      if (extra === null) return;
+      if (!known && !(await confirm(t('soir.turn.useQ', { name: termText(it.en, it.fr || it.en) }), { ok: t('soir.turn.use') }))) return;
       const c = inCombat ? await ensureSheetCombat(ctx, ch) : ch;
-      await act(ctx, c, 'feature', { id: it.feature });
+      await act(ctx, c, 'feature', { id: it.feature, ...extra });
       return;
     }
     if (!inCombat) return; // hors combat : la phrase et le texte seulement

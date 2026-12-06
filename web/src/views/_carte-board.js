@@ -19,6 +19,7 @@ import { condText, hpWord } from './_soiree.js';
 import { stState, stFocus, stFit, stKeepVisible } from './_carte-stage.js';
 import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } from './_carte-tokens.js';
 import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, combatantsInTemplate, BOARD_LIMITS } from '../../../shared/board.js';
+import { creatureName } from '../../../shared/creatures.js'; // 2.4 (J3) : jetons des créatures des personnages
 import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 
@@ -502,13 +503,18 @@ export function addSheet(ctx, map, m, bd) {
   const monsters = useMonsters(ctx).data || [];
   const lang = getLang() === 'en' ? 'en' : 'fr';
   const onBoard = new Set(bd.b.tokens.map((t) => t.charId).filter(Boolean));
+  // 2.4 (J3) : créatures des personnages (familier, destrier, morts-vivants…) : jeton relié (cr), déplacé par son joueur
+  const crKey = (c, x) => `${c.id}:${x.id}`;
+  const onBoardCr = new Set(bd.b.tokens.map((t) => t.cr).filter(Boolean));
+  const crs = chars.flatMap((c) => (c.sheet?.creatures || c.creatures || []).filter((x) => x.kind !== 'wildshape' && x.active !== false).map((x) => ({ c, x })));
+  const crHtml = crs.length ? `<h3 class="mj-h4">${th('cr.board.title')}</h3><div class="ct-addpcs">${crs.map(({ c, x }) => { const k = crKey(c, x); const on = onBoardCr.has(k); return `<button type="button" class="btn" data-cr="${esc(k)}"${on ? ' disabled' : ''}><span class="ct-sw" style="background:var(--c, #1f5fbf)" aria-hidden="true"></span><span>${esc(creatureName(x, lang))} <small>(${esc(c.name)})</small>${on ? ` <small>· ${th('plateau.addS.placed')}</small>` : ''}</span></button>`; }).join('')}</div>` : '';
   const pcs = chars.length ? `<div class="ct-addpcs">${chars.map((c) => `<button type="button" class="btn${onBoard.has(c.id) ? '' : ' primary'}" data-pc="${esc(c.id)}"${onBoard.has(c.id) ? ' disabled' : ''}><span class="ct-sw" style="background:var(--c, #1f5fbf)" aria-hidden="true"></span><span>${esc(c.name)}${c.ownerName ? ` <small>(${esc(c.ownerName)})</small>` : ''}${onBoard.has(c.id) ? ` <small>· ${th('plateau.addS.placed')}</small>` : ''}</span></button>`).join('')}</div>` : `<p class="muted small">${th('plateau.addS.noPc')}</p>`;
   const sizeOpts = [['auto', th('plateau.addS.sizeAuto')], ...SIZE_IDS.map((s) => [s, sizeName(ctx, s)])];
   const things = ['treasure', 'trap', 'object', 'marker'].map((k) => `<button type="button" class="btn" data-thing="${k}">${icon(KIND_ICON[k])}<span>${th('plateau.k.' + k)}</span></button>`).join('');
   const s = sheet({
     title: `${icon('ctToken')} ${th('plateau.addS.title')}`, wide: true, cls: 'ct-addtok',
     body: `<p class="hint">${th(ctx.ui.cell != null ? 'plateau.addS.whereCell' : 'plateau.addS.where')}</p>
-      <h3 class="mj-h4">${th('plateau.addS.pcs')}</h3>${pcs}
+      <h3 class="mj-h4">${th('plateau.addS.pcs')}</h3>${pcs}${crHtml}
       <form class="form ct-addf" novalidate><h3 class="mj-h4 full">${th('plateau.addS.creature')}</h3>
         <div class="field full"><label for="tok-name">${th('plateau.addS.name')}</label><input id="tok-name" name="name" maxlength="${BOARD_LIMITS.name}" list="tok-mon" autocomplete="off" placeholder="${th('plateau.addS.namePh')}"><datalist id="tok-mon">${monsters.slice(0, 600).map((x) => `<option value="${esc(monsterName(x, lang))}"></option>`).join('')}</datalist></div>
         <fieldset class="field"><legend>${th('plateau.addS.kind')}</legend><div class="seg"><label><input type="radio" name="k" value="monster" checked><span>${th('plateau.k.monster')}</span></label><label><input type="radio" name="k" value="npc"><span>${th('plateau.k.npc')}</span></label></div></fieldset>
@@ -527,6 +533,11 @@ export function addSheet(ctx, map, m, bd) {
     const c = chars.find((x) => x.id === btn.dataset.pc);
     if (!c) return;
     done([{ id: newTokId(), k: 'pc', name: c.name, size: 'M', ctrl: c.ownerId, charId: c.id, color: playerColor(c.ownerId) }]);
+  }));
+  s.el.querySelectorAll('[data-cr]').forEach((btn) => btn.addEventListener('click', () => {
+    const hit = crs.find(({ c, x }) => crKey(c, x) === btn.dataset.cr);
+    if (!hit) return;
+    done([{ id: newTokId(), k: 'npc', name: creatureName(hit.x, lang).slice(0, BOARD_LIMITS.name), size: hit.x.stats?.sz ? sizeFromSrd(hit.x.stats.sz) : 'M', ctrl: hit.c.ownerId, cr: btn.dataset.cr, color: playerColor(hit.c.ownerId) }]);
   }));
   s.el.querySelectorAll('[data-thing]').forEach((btn) => btn.addEventListener('click', () => {
     const k = btn.dataset.thing;
@@ -597,10 +608,11 @@ async function placeCombatants(ctx, map, m, bd) {
   const links = [], list = [];
   for (const c of todo.sort((a, b) => (a.kind === 'pc' ? 0 : 1) - (b.kind === 'pc' ? 0 : 1))) {
     // personnage déjà posé (sans lien) : il est relié plutôt que posé une seconde fois
-    const same = c.kind === 'pc' && c.characterId ? bd.b.tokens.find((t) => t.charId === c.characterId && !t.combatantId) : null;
+    const same = c.kind === 'pc' && c.characterId ? bd.b.tokens.find((t) => t.charId === c.characterId && !t.combatantId)
+      : c.creature ? bd.b.tokens.find((t) => t.cr === `${c.creature.charId}:${c.creature.id}` && !t.combatantId) : null;
     if (same) { links.push({ id: same.id, combatantId: c.id }); continue; }
     const mon = c.srd?.id ? byId.get(c.srd.id) : null;
-    const t = tokenFromCombatant(c, { id: newTokId(), x: 0, y: 0, size: mon ? sizeFromSrd(mon.sz) : 'M' });
+    const t = tokenFromCombatant(c, { id: newTokId(), x: 0, y: 0, size: mon ? sizeFromSrd(mon.sz) : c.size ? sizeFromSrd(c.size) : 'M' });
     if (t) list.push(t);
   }
   if (links.length) await send(ctx, map, { op: 'link', links });
@@ -616,6 +628,7 @@ async function startFight(ctx, map, bd) {
   const roll = (n) => 1 + Math.floor(Math.random() * n);
   const list = toks.map((t) => {
     if (t.k === 'pc') return { kind: 'pc', characterId: t.charId, init: null };
+    if (t.cr) { const [charId, id] = t.cr.split(':'); return { creature: { charId, id }, init: null }; } // son joueur lance son initiative
     const kind = t.k === 'npc' ? 'ally' : 'npc';
     if (t.srd && byId.get(t.srd)) {
       const c = encCombatants([{ srd: t.srd, count: 1, name: t.name, hidden: !!t.hidden }], byId, roll)[0];
@@ -633,7 +646,7 @@ async function startFight(ctx, map, bd) {
   const pool = [...(res.order || [])];
   const links = [];
   for (const t of toks) {
-    const i = pool.findIndex((c) => (t.k === 'pc' ? c.characterId === t.charId : c.kind !== 'pc' && c.name === (t.name || ctx.t('plateau.k.' + t.k))));
+    const i = pool.findIndex((c) => (t.k === 'pc' ? c.characterId === t.charId : t.cr ? c.creature && `${c.creature.charId}:${c.creature.id}` === t.cr : c.kind !== 'pc' && !c.creature && c.name === (t.name || ctx.t('plateau.k.' + t.k))));
     if (i >= 0) { links.push({ id: t.id, combatantId: pool[i].id }); pool.splice(i, 1); }
   }
   if (links.length) await send(ctx, map, { op: 'link', links });

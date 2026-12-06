@@ -40,7 +40,8 @@ function hpHtml(ctx, c, lead) {
     return `<span class="so-hp ${tone}"><b class="num">${esc(c.hp.current)}</b><span class="muted">/${esc(c.hp.max)} ${th('w.perso.hp')}</span>${c.hp.temp ? ` <span class="muted">+${esc(c.hp.temp)}</span>` : ''}</span>`;
   }
   if (!c.hpState) return '';
-  if (c.kind !== 'pc' && !lead && !['down', 'dead'].includes(c.hpState)) return '';
+  // créature d'un personnage (2.4, J3) : sa santé se lit comme celle d'un personnage (selon ce que son joueur partage)
+  if (c.kind !== 'pc' && !c.creature && !lead && !['down', 'dead'].includes(c.hpState)) return '';
   return `<span class="pill ${S.hpTone(c.hpState)} so-state">${c.kind !== 'pc' && ['down', 'dead'].includes(c.hpState) ? ctx.th('soiree.combat.defeated') : S.hpWord(c.hpState)}</span>`;
 }
 /** Durée d'un état (meneur seulement, QA MJ-10) : la durée posée sur cet état, ou null. */
@@ -104,7 +105,7 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
   const tools = [];
   if (lead && c.kind !== 'pc') {
     tools.push(`<button type="button" class="btn sm so-hpbtn" data-a="cb-dmg" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.hpOf', { name: c.name })}">${icon('heart')}<span>±</span></button>`);
-    tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-hide" data-id="${esc(c.id)}" aria-pressed="${!!c.hidden}" aria-label="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}" title="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}">${icon(c.hidden ? 'eyeoff' : 'eye')}</button>`);
+    if (!c.creature) tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-hide" data-id="${esc(c.id)}" aria-pressed="${!!c.hidden}" aria-label="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}" title="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}">${icon(c.hidden ? 'eyeoff' : 'eye')}</button>`);
   }
   // égalité d'initiative (SRD p. 13) : le meneur choisit l'ordre des ex aequo
   if (lead && c.init != null) {
@@ -114,7 +115,11 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
     if (tie(i + 1)) tools.push(`<button type="button" class="iconbtn sm" data-a="cb-tie" data-id="${esc(c.id)}" data-dir="down" aria-label="${th('soiree.combat.tieDown', { name: c.name })}" title="${th('soiree.combat.tieDown', { name: c.name })}">${icon('down')}</button>`);
   }
   if (lead) tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.editOf', { name: c.name })}" title="${th('soiree.combat.editOf', { name: c.name })}">${icon('more')}</button>`);
-  else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-conds-all" data-char="${esc(c.characterId || '')}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
+  else if (mine && c.creature) {
+    // ma créature (2.4, J3) : PV et états écrits sur ma fiche (le serveur les y porte)
+    tools.push(`<button type="button" class="btn sm so-hpbtn" data-a="cb-dmg" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.hpOf', { name: c.name })}">${icon('heart')}<span>±</span></button>`);
+    tools.push(`<button type="button" class="btn sm" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
+  } else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-conds-all" data-char="${esc(c.characterId || '')}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
   return `<li class="so-cb${isCur ? ' so-cur' : ''}${c.hidden ? ' so-hidden' : ''}${mine ? ' so-mine' : ''}" data-key="c-${esc(c.id)}"${isCur ? ' aria-current="true"' : ''}>
     <button type="button" class="so-init" data-a="cb-init" data-id="${esc(c.id)}"${canInit ? '' : ' disabled'} aria-label="${th('soiree.combat.initOf', { name: c.name, n: c.init ?? '—' })}">${c.init ?? '—'}</button>
     <div class="grow so-cb-main"><div class="so-cb-n">${kindIcon(ctx, c)}<b>${c.srd?.id ? srdRef(ctx, 'monstre', c.srd.id, esc(c.name), { link: false }) : esc(c.name)}</b>${isCur ? `<span class="pill brand">${icon('hourglassTurn')}${th('soiree.combat.now')}</span>` : ''}${c.hidden ? `<span class="pill warn">${icon('eyeoff')}${th('soiree.combat.hidden')}</span>` : ''}${lead && c.ac != null ? `<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span>` : ''}</div>
@@ -474,7 +479,7 @@ function editSheet(ctx, c) {
     title: `${icon('more')} ${esc(c.name)}`,
     body: `${npc || mine ? `<div class="row so-editq">${npc ? `<button type="button" class="btn" data-x="hp">${icon('heart')}<span>${th('soiree.combat.hpBtn')}</span></button>` : ''}
         <button type="button" class="btn" data-x="cond">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>
-        ${npc ? `<button type="button" class="btn" data-x="hide">${icon(c.hidden ? 'eye' : 'eyeoff')}<span>${th(c.hidden ? 'soiree.combat.revealShort' : 'soiree.combat.hideShort')}</span></button>` : ''}</div>`
+        ${npc && !c.creature ? `<button type="button" class="btn" data-x="hide">${icon(c.hidden ? 'eye' : 'eyeoff')}<span>${th(c.hidden ? 'soiree.combat.revealShort' : 'soiree.combat.hideShort')}</span></button>` : ''}</div>`
       : `<p class="hint tb-pchint">${icon('flame')} ${th('table.combat.pcCondsHint', { name: c.name })}</p>`}
       <form class="form" data-edit-form>
         <div class="field"><label for="cbe-name">${th('soiree.combat.name')}</label><input id="cbe-name" name="name" type="text" maxlength="80" value="${esc(c.name)}"></div>
