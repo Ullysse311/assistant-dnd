@@ -6,6 +6,7 @@ import * as S from './_soiree.js';
 import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, tidyRecap, splitBilingual, slackText, pickLastEnded, lootFromLine, pauseOf } from './_soiree-logic.js';
 import { registerGlobalActions } from '../core/actions.js';
 import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions globales du chantier F
+import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -137,7 +138,7 @@ function liveHtml(ctx, s) {
   return `<section class="card so-live" data-key="live" aria-labelledby="so-live-h">
       <div class="card-h"><h2 id="so-live-h">${icon('campfire')}<span>${esc(s.title)}</span></h2>${pauseOf(s) ? `<span class="pill warn so-livepill">${th('soir.mode.paused', { t: ctx.fmtDate(pauseOf(s).at, 'time') })}</span>` : `<span class="pill ok so-livepill">${th('soiree.session.liveSince', { t: ctx.fmtDate(since, 'time') })}</span>`}</div>
       ${presentHtml(ctx, s)}${joinHtml(ctx, s)}
-      ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button></div>` : ''}
+      ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div>` : ''}
     </section>
     ${ctx.ui.ending === s.id ? endHtml(ctx) : `<section class="card" data-key="feed" aria-labelledby="so-feed-h">
       <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span></div>
@@ -206,6 +207,7 @@ function doneHtml(ctx) {
     <p class="hint">${th('soiree.done.by', { title: s.title, name: s.ownerName || '' })}</p>
     <div class="prose so-recap">${s.body ? ctx.md(s.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>
     <div class="row">${share}${ctx.ui.slackSent ? `<span class="pill ok">${icon('check')}${th('soiree.slack.sentPill')}</span>` : ''}</div>
+    ${S.isGm(ctx) ? `<div class="banner ok rc-donebar" data-key="rc-done">${icon('rcLaurel')}<div class="grow"><p><b>${th('recap.mo.gm')}</b></p><p class="hint">${th('recap.mo.gmHint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div></div>` : ''}
     ${inspiReminder(ctx, true)}
     <div class="row end"><a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'session', id: 'brief' }))}">${icon('book')}<span>${th('soiree.brief.title')}</span></a><button type="button" class="btn ghost" data-a="so-done-close">${th('ui.close')}</button></div>
   </section>`;
@@ -223,7 +225,7 @@ function briefHtml(ctx) {
   const npcs = nq.data?.items || [];
   const link = (e) => esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: e.id }));
   const lastHtml = sq.loading ? S.skel(4) : sq.error ? S.errBox(ctx, sq.error) : last
-    ? `<h3>${esc(last.title)}</h3><p class="hint">${th('soiree.brief.endedOn', { date: ctx.fmtDate(last.data?.endedAt || last.updatedAt, 'medium') })}</p><div class="prose">${last.body ? ctx.md(last.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>`
+    ? `<h3>${esc(last.title)}</h3><p class="hint">${th('soiree.brief.endedOn', { date: ctx.fmtDate(last.data?.endedAt || last.updatedAt, 'medium') })}</p><div class="prose">${last.body ? ctx.md(last.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>${recapLink(ctx, last.id)}`
     : `<div class="empty"><p>${th('soiree.brief.noSession')}</p></div>`;
   const busy = !!ctx.ui.briefBusy;
   const aiCard = ai.available ? `<section class="card so-briefai" data-key="bai" aria-labelledby="so-bai-h"><div class="card-h"><h2 id="so-bai-h">${icon('spark')}<span>${th('soiree.brief.ai')}</span></h2>

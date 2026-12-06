@@ -107,7 +107,7 @@ api.events.on((evt) => {
     onDeckAlert({ key: turnKey(p.combatId, p.round, p.name) });
     store.invalidate(cpath(evt.cid, '/combat'));
   }
-  if (n && (n.kind === 'revealed' || n.kind === 'gm_answer')) gmGestureToast(evt.cid, n);
+  if (n && (n.kind === 'revealed' || n.kind === 'gm_answer' || n.kind === 'recap')) gmGestureToast(evt.cid, n);
   // 2.0 (chantier F) : gestes du MJ vers les téléphones
   if (n?.kind === 'init_call') {
     store.invalidate(cpath(evt.cid, '/combat'));

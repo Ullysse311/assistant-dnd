@@ -136,6 +136,9 @@ const EXACT = {
   'Vue vide : aucun panneau.': 'Empty view: no panels.', 'Vue : panneau inconnu ou mal formé.': 'View: unknown or malformed panel.',
   'Ce fichier n’est pas une vue du Grimoire.': 'This file is not a Grimoire view.', 'Seul le MJ propose une vue au groupe.': 'Only the GM can suggest a view to the group.',
   'Vue proposée introuvable.': 'Suggested view not found.',
+  // bilan de la soirée
+  'Le bilan de cette soirée n’est pas encore publié.': 'This session’s recap hasn’t been published yet.',
+  'Cette soirée n’a pas encore commencé.': 'This session hasn’t started yet.', 'Liste de lignes invalide.': 'Invalid list of lines.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],

@@ -304,7 +304,7 @@ export function bonusActionFeatures(data, classes = []) {
 export const turnKey = (combatId, round, name) => `${combatId}:${round}:${name}`;
 
 // ------------------------------------------------------------ notifications
-export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
+export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition', 'recap'];
 /**
  * Texte d'une notification (titre, détail) dans la langue de l'interface ; le serveur ajoute « commence » au titre de session.
  * La réponse du MJ montre le début de sa réponse (payload.answer) quand le serveur la fournit.
@@ -327,6 +327,7 @@ export function notifTarget(n) {
   const p = n?.payload || {};
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'session') return { view: 'session', id: null };
+  if (n?.kind === 'recap') return { view: 'bilan', id: p.sessionId || null }; // bilan de la soirée publié par le MJ
   if (p.entryId && p.type === 'map') return { view: 'carte', id: p.entryId }; // carte révélée (chantier D)
   if (p.entryId) return { view: 'wiki', id: p.entryId };
   return { view: 'dashboard', id: null };

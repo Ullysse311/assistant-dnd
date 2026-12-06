@@ -12,6 +12,7 @@ import { project as projectCombat } from './combat.js';
 import { boardFor } from './board.js';
 import { publicRolls, memberLooks, lookOf } from './dice.js';
 import { tvDiceSettings, natureOf, facesOf, critOf } from '../../shared/dicelook.js';
+import { forDisplay as recapForDisplay } from './recap.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -175,6 +176,8 @@ export function state(ctx, token) {
     revealed: revealedView(ctx, actor, token, session),
     board: boardView(ctx, actor, token),
     quote: quoteView(ctx, actor, session),
+    // bilan de la soirée envoyé par le MJ (déjà réduit à ce que voit le groupe, sans les lignes retirées)
+    recap: recapForDisplay(ctx, actor.campaignId),
     at: now(),
   };
 }

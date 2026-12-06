@@ -146,6 +146,7 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 - **Pause** : quand le MJ fait une pause, un bandeau l'indique et les notifications retenues pendant le jeu s'affichent.
 - **Ce soir → Voyage → Heure et météo** : l'heure en jeu, la lumière dehors, la météo du jour et les durées que suit le MJ (torches, sorts…), avec ce qui reste ; **Manger une ration** retire une ration de ton sac (annulable). Le calendrier et le module « Calendrier » montrent aussi l'heure et la météo.
 - **Fil commun** : une ligne pour ce qui vient de se passer (note, butin, vaincu, citation, indice, PNJ) ; une ligne « butin » prépare un butin à vérifier avant de le publier.
+- **Bilan de la soirée** : une fois que le MJ l'a publié (tu es prévenu), relis-le depuis **Séance → Précédemment… → Lire le bilan de la soirée**, l'accueil d'après soirée ou **Compagnie → Bilans de soirée** : temps de jeu, dés, combats, dégâts, soins, butin, XP, quêtes, citations et les **distinctions** de la soirée. Il ne contient que ce que toute la table a vu : jamais un jet privé ni rien de privé. Tes jets n'y sont détaillés (et ne comptent pour les distinctions de dés) que si tu **partages tes statistiques de dés** (case dans **Bilans de soirée → Statistiques**, dans l'écran **Dés** ou dans les réglages) ; sinon ils comptent seulement dans les totaux de la table. L'onglet **Statistiques** montre toute la campagne en graphiques, et ta carte de joueur (tes statistiques de dés restent visibles de toi seul tant que tu ne les partages pas).
 
 ### Tes vrais dés
 <!-- aide: des -->

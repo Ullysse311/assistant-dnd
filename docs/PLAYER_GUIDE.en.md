@@ -146,6 +146,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 - **Break**: when the GM calls a break, a banner says so and the notifications held back during play are shown.
 - **Tonight → Travel → Time and weather**: the in-game time, light outdoors, the day's weather and the durations the GM is tracking (torches, spells…), with what's left; **Eat a ration** takes one ration from your bag (undoable). The calendar and the "Calendar" module also show the time and weather.
 - **Shared log**: one line for what just happened (note, loot, defeated, quote, clue, NPC); a "loot" line prepares a loot entry to check before sharing it.
+- **Session recap**: once the GM has published it (you get notified), read it from **Session → Previously… → Read the session recap**, the after-session home screen or **Company → Session recaps**: play time, dice, fights, damage, healing, loot, XP, quests, quotes and the night's **awards**. It only contains what the whole table saw: never a private roll or anything private. Your rolls are only detailed there (and only count for dice awards) if you **share your dice statistics** (checkbox in **Session recaps → Statistics**, on the **Dice** screen or in the settings); otherwise they only count in the table totals. The **Statistics** tab shows the whole campaign as charts, and your player card (your dice statistics stay visible to you alone until you share them).
 
 ### Your real dice
 <!-- aide: des -->

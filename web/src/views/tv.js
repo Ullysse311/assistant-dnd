@@ -1,6 +1,7 @@
 /* Chantier F (2.0) « Soirée » : écran de table (télévision, vidéoprojecteur), vision A6. Vue plein écran, en lecture
    seule, ouverte sans compte par l'adresse à jeton du MJ (#/tv/<jeton>, jeton « affichage » du chantier C, géré par H) :
-   ordre d'initiative sans créature cachée, round, à qui le tour, document ou carte révélés, citation du soir. Lisible à
+   ordre d'initiative sans créature cachée, round, à qui le tour, document ou carte révélés, citation du soir, bilan de la
+   soirée quand le MJ l'y envoie (views/_bilan.js). Lisible à
    3 m (tailles en vw), ambiance de nuit d'un geste, écran maintenu allumé. Données : GET /api/display/:jeton (le serveur
    ne renvoie que ce qui est publié au groupe : jamais de PV chiffrés) ; temps réel : /api/display/:jeton/events.
    2.2 : carte de combat choisie par le MJ (« Sur l'écran de table ») avec ses jetons visibles (jamais les cachés : le
@@ -17,6 +18,7 @@ import { conditionIcon, P } from '../core/icons.js';
 import { ambient } from '../core/theme.js';
 import { store } from '../core/store.js';
 import { createTvLayer, tvHistoryHtml } from './_des-fx.js';
+import { tvRecapHtml } from './_bilan.js';
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
 const diceKeyOf = (token) => `${keyOf(token)}/dice`;
@@ -176,6 +178,9 @@ export default {
     const s = q.data;
     const c = s.combat;
     const head = `<header class="tv-top" data-key="tv-top"><div><h1>${esc(s.campaign?.name || '')}</h1><p>${s.session ? esc(s.session.title) : th('soir.tv.noSession')}${s.label ? ` · ${esc(s.label)}` : ''}</p></div>${tools}</header>`;
+    // bilan de la soirée envoyé par le MJ : la page « Bilan de la soirée » prend tout l'écran (jusqu'à ce qu'il la retire
+    // ou qu'une nouvelle soirée commence) ; le serveur l'a déjà réduit à ce que voit le groupe, sans les lignes retirées
+    if (s.recap) return `<div class="tv tv-recap" data-key="tv">${head}<div class="tv-grid tv-solo rc-tvgrid">${tvRecapHtml(ctx, s.recap)}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
     const turn = c ? `<section class="tv-panel tv-turn" aria-live="polite"><span class="tv-round">${th('soiree.combat.round', { n: c.round })}</span><p class="tv-big">${c.turn ? th('soir.tv.turnOf', { name: esc(c.turn.name) }) : th(c.started ? 'soiree.combat.waiting' : 'soir.tv.rollInit')}</p>${c.name ? `<p class="tv-muted">${esc(c.name)}</p>` : ''}</section>` : '';
     // guillemets de la langue de l'écran : « … » en français, “…” en anglais (QA MJ-18)
     const quote = s.quote ? `<section class="tv-panel tv-quote" aria-labelledby="tv-q-h"><h2 id="tv-q-h" class="sr">${th('soir.tv.quote')}</h2><blockquote><p>${th('q2.tv.quote', { text: s.quote.text })}</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote></section>` : '';

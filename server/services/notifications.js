@@ -37,6 +37,7 @@ const TEXT = {
     chronicle: (p) => ({ title: p.action === 'published' ? 'Rapport d’expédition publié' : 'Tu es chroniqueur', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
     init_call: (p) => ({ title: 'Lancez l’initiative !', body: p.name ? `${p.name} : saisis ton dé ou lance` : '' }),
     pause: (p) => ({ title: p.action === 'resumed' ? 'Reprise de la soirée' : 'Pause', body: p.title || '' }),
+    recap: (p) => ({ title: 'Bilan de la soirée publié', body: p.title || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -53,6 +54,7 @@ const TEXT = {
     chronicle: (p) => ({ title: p.action === 'published' ? 'Expedition report published' : 'You are the chronicler', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
     init_call: (p) => ({ title: 'Roll initiative!', body: p.name ? `${p.name}: enter your die or roll` : '' }),
     pause: (p) => ({ title: p.action === 'resumed' ? 'Back to the game' : 'Break', body: p.title || '' }),
+    recap: (p) => ({ title: 'Session recap published', body: p.title || '' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */

@@ -8,6 +8,7 @@ import { notifyMembers, notifyUser } from './notifications.js';
 import { canReadEntry } from '../lib/perms.js';
 import { project as projectCombat } from './combat.js';
 import { listActivity } from './activity.js';
+import { DEFAULT as CAL_DEFAULT, yearLength } from '../../shared/calendar.js';
 
 const FEED_KINDS = ['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest', 'other'];
 
@@ -15,13 +16,32 @@ export function live(ctx, actor) {
   return entries.list(ctx, actor, { type: 'session', status: 'live', limit: 10, full: true }).items;
 }
 
+/**
+ * Instant absolu du monde (minutes) d'après les réglages de la campagne : jour de la date en jeu (sinon compteur de
+ * jours de l'horloge) × 1440 + minute de l'horloge, comme le client (_temps-logic.js, nowAbs). null sans horloge ni date.
+ * Relevé au début et à la fin d'une soirée (data.world0 / world1) : le bilan dit le temps passé dans le monde.
+ */
+export function worldNow(settings) {
+  const s = settings && typeof settings === 'object' ? settings : {};
+  const c = s.clock && typeof s.clock === 'object' ? s.clock : null;
+  const g = s.gameDate && typeof s.gameDate === 'object' ? s.gameDate : null;
+  if (!c && !g) return null;
+  const n = (v, d) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : d);
+  const cal = s.calendar && Array.isArray(s.calendar.months) && s.calendar.months.length ? { ...CAL_DEFAULT, ...s.calendar } : CAL_DEFAULT;
+  const day = g ? n(g.year, 1) * yearLength(cal) + n(g.dayOfYear, 1) : n(c?.day, 0);
+  const minute = c ? ((n(c.minute, 480) % 1440) + 1440) % 1440 : 0;
+  return day * 1440 + minute;
+}
+const campaignSettings = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(cid)?.settings);
+
 export function start(ctx, actor, { title, number, gameDate, present, characterIds } = {}) {
   if (actor.role === 'guest') throw forbidden('Un invité ne lance pas de session.');
   const n = number ?? (ctx.db.prepare("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL").get(actor.campaignId).n + 1);
   const e = entries.create(ctx, actor, {
     type: 'session', visibility: 'group', collab: true,
     title: str(title || `Session ${n}`, { max: 200 }),
-    data: { status: 'live', number: n, date: now().slice(0, 10), startedAt: now(), gameDate: gameDate || null, present: Array.isArray(present) && present.length ? present.slice(0, 30) : [actor.userId], characters: Array.isArray(characterIds) ? characterIds.slice(0, 30) : [] },
+    data: { status: 'live', number: n, date: now().slice(0, 10), startedAt: now(), gameDate: gameDate || null, present: Array.isArray(present) && present.length ? present.slice(0, 30) : [actor.userId], characters: Array.isArray(characterIds) ? characterIds.slice(0, 30) : [],
+      world0: worldNow(campaignSettings(ctx, actor.campaignId)) },
   });
   notifyMembers(ctx, actor.campaignId, 'session', { entryId: e.id, title: e.title, action: 'started' }, { except: [actor.userId] });
   return e;
@@ -66,7 +86,7 @@ export function end(ctx, actor, id, { summary } = {}) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
   if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
   if (!actor.isGm && row.owner_id !== actor.userId && !parseJson(row.data).present?.includes(actor.userId)) throw forbidden('Seuls les présents ou le MJ terminent la session.');
-  const out = mergeData(ctx, actor, id, (d) => { if (d.status !== 'live') throw bad('Cette session n’est pas en cours.'); d.status = 'ended'; d.endedAt = now(); return d; });
+  const out = mergeData(ctx, actor, id, (d) => { if (d.status !== 'live') throw bad('Cette session n’est pas en cours.'); d.status = 'ended'; d.endedAt = now(); d.world1 = worldNow(campaignSettings(ctx, actor.campaignId)); return d; });
   if (summary !== undefined) {
     const text = str(summary, { max: 100000, trim: false });
     mergeData(ctx, actor, id, (d) => { d.recap = text; return d; });

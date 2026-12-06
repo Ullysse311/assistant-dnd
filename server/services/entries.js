@@ -336,6 +336,11 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   // boutique du marchand : tenue et modifiée par le MJ seul (prix et stock ; les achats passent par services/shops.js)
   if (!actor.isGm && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
   if (v.data !== undefined) v.data = guardMapWrite(actor, row, parseJson(row.data), v.data);
+  // bilan de la soirée : data.recapCard (lignes retirées, écran de table, publication) ne s'écrit que par services/recap.js
+  if (v.data !== undefined && row.type === 'session') {
+    const keep = parseJson(row.data).recapCard;
+    if (keep === undefined) delete v.data.recapCard; else v.data.recapCard = keep;
+  }
   if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
