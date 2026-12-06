@@ -14,6 +14,7 @@ import { confirmGroupPublish } from '../core/publish.js';
 import { gmIds, memberName, refreshEntries } from './_mj.js';
 import { equity, proposeChronicler, reportDraft, signupsOf, progressionOf } from './_marches-logic.js';
 import { openXpAward } from './_mj-pj.js';
+import { outingGm } from './_equipe-mj.js';
 
 const draftsKey = (ctx) => ctx.path('/entries?type=note&owner=me&tag=rapport&limit=50&full=1&withChildren=1');
 const COIN_ORDER = ['pp', 'gp', 'ep', 'sp', 'cp'];
@@ -152,6 +153,7 @@ export function expeditionExtras(ctx, e) {
   const d = e.data || {};
   if (d.status !== 'done') return { info: '', buttons: '' };
   const gm = ctx.role === 'gm';
+  const outing = outingGm(ctx, e); // 2.6 (M13) : MJ de la campagne ou MJ invité de cette sortie (les XP restent au MJ)
   const mineChron = d.chronicler?.userId === ctx.me?.id;
   const sessions = ctx.store.get(ctx.path('/entries?type=session&limit=300'))?.items || [];
   const sess = d.sessionId ? sessions.find((s) => s.id === d.sessionId) : null;
@@ -159,11 +161,13 @@ export function expeditionExtras(ctx, e) {
     d.sessionId ? `<span>${ctx.icon('calendar')} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: d.sessionId }))}">${esc(sess?.title || t('marches.exp.sessionLink'))}</a></span>` : '',
     d.chronicler ? `<span>${ctx.icon('feather')} ${ctx.th('marches.exp.chroniclerIs', { name: memberName(ctx, d.chronicler.userId) })}</span>` : '',
     d.reportId ? `<span>${ctx.icon('scroll')} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: d.reportId }))}">${ctx.th('marches.rep.read')}</a></span>` : d.chronicler ? `<span class="muted">${ctx.th('marches.rep.waiting')}</span>` : '',
+    // passation (note « MJ » : le serveur ne la montre qu'aux MJ de la campagne et au MJ invité de la sortie)
+    outing && d.handover?.id ? `<span>${ctx.icon('feather')} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: d.handover.id }))}">${ctx.th('gmt.handover')}</a></span>` : '',
   ].filter(Boolean).join('');
   const ids = signupsOf(e).map((s) => s.characterId).filter(Boolean);
   const buttons = [
     mineChron && !d.reportId ? `<button type="button" class="btn sm primary" data-a="mh-exp-report" data-id="${esc(e.id)}">${ctx.icon('feather')}<span>${ctx.th('marches.rep.write')}</span></button>` : '',
-    gm || e.mine ? `<button type="button" class="btn sm" data-a="mh-exp-close" data-id="${esc(e.id)}">${ctx.icon('feather')}<span>${ctx.th(d.chronicler ? 'marches.exp.changeChronicler' : 'marches.exp.pickChronicler')}</span></button>` : '',
+    outing || e.mine ? `<button type="button" class="btn sm" data-a="mh-exp-close" data-id="${esc(e.id)}">${ctx.icon('feather')}<span>${ctx.th(d.chronicler ? 'marches.exp.changeChronicler' : 'marches.exp.pickChronicler')}</span></button>` : '',
     gm && ids.length ? `<button type="button" class="btn sm" data-a="mh-xp-award" data-ids="${esc(ids.join(','))}" data-reason="${esc(e.title)}" data-expedition="${esc(e.id)}"${d.sessionId ? ` data-session="${esc(d.sessionId)}"` : ''}>${ctx.icon('star')}<span>${ctx.th(progressionOf(ctx.campaign?.settings) === 'milestones' ? 'marches.ms.short' : 'marches.xp.short')}</span></button>` : '',
   ].filter(Boolean).join('');
   return { info: info ? `<div class="mj-exp-meta small mh-exp-done">${info}</div>` : '', buttons };

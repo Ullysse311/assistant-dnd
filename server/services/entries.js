@@ -2,13 +2,14 @@
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, notFound, forbidden } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
-import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES } from '../lib/perms.js';
+import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES, leadsExpedition, inGuestScope } from '../lib/perms.js';
 import { str, oneOf, obj, int } from '../lib/validate.js';
 import { logActivity } from './activity.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 import { excerptOf } from '../../shared/excerpt.js';
 import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
+import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
@@ -251,7 +252,7 @@ export function get(ctx, actor, id, { withContext = true } = {}) {
   out.lastCommentAt = out.comments.at(-1)?.createdAt || null;
   out.votes = voteSummary(ctx, actor, id);
   out.revisionCount = row.owner_id === actor.userId ? ctx.db.prepare('SELECT COUNT(*) n FROM entry_revisions WHERE entry_id = ?').get(id).n
-    : ctx.db.prepare('SELECT visibility, acl FROM entry_revisions WHERE entry_id = ?').all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id)).length;
+    : ctx.db.prepare('SELECT visibility, acl FROM entry_revisions WHERE entry_id = ?').all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id, row)).length;
   return out;
 }
 
@@ -304,14 +305,15 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   // piège maison (2.5, M8) : seulement par services/dungeon.js (données validées par shared/traps.js, visibilité MJ)
   if (v.type === 'trap' && !trusted) throw forbidden('Un piège maison se crée depuis la carte (Salles et pièges).');
   // préparatifs (2.4, J2) et trajet sur la carte de région (M5) d'une expédition : seulement par services/packing.js et
-  // services/region.js
-  if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; }
+  // services/region.js ; MJ de la sortie et passation (2.6, M13) : seulement par services/gmteam.js
+  if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; for (const k of GM_KEYS) delete v.data[k]; }
   guardCreate(actor, v.type, v.data || {});
   guardTithe(ctx, actor, v.type, v.data, null);
   guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
-  // bilan de la soirée : data.recapCard ne s'écrit que par services/recap.js (MJ), jamais à la création d'une entrée
-  if (v.type === 'session' && v.data && typeof v.data === 'object') delete v.data.recapCard;
+  // bilan de la soirée : data.recapCard ne s'écrit que par services/recap.js (MJ), jamais à la création d'une entrée ;
+  // soirée d'une sortie (2.6, M13) : data.expeditionId seulement par services/sessions.js start (vérifié là)
+  if (v.type === 'session' && v.data && typeof v.data === 'object') { delete v.data.recapCard; if (!trusted) delete v.data.expeditionId; }
   const t = now();
   const id = newId();
   const visibility = v.visibility || 'private';
@@ -357,7 +359,8 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if (row.type === 'expedition' && v.data && typeof v.data === 'object') {
     const prevData = parseJson(row.data) || {};
     v.data = { ...v.data };
-    for (const k of ['packing', 'route']) { if (prevData[k] === undefined) delete v.data[k]; else v.data[k] = prevData[k]; } // trajet (M5) : services/region.js
+    // trajet (M5) : services/region.js ; MJ de la sortie et passation (2.6, M13) : services/gmteam.js
+    for (const k of ['packing', 'route', ...GM_KEYS]) { if (prevData[k] === undefined) delete v.data[k]; else v.data[k] = prevData[k]; }
   }
   if ((v.type !== undefined && (v.type === 'downtime') !== (row.type === 'downtime')) || (row.type === 'downtime' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un intermède se modifie depuis l’écran Intermèdes.');
   if ((v.type !== undefined && (v.type === 'trap') !== (row.type === 'trap')) || (row.type === 'trap' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un piège maison se modifie depuis la carte (Salles et pièges).');
@@ -367,12 +370,16 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   const retyped = type !== row.type;
   if (retyped && v.data === undefined && (type === 'map' || type === 'session')) v.data = parseJson(row.data);
   if (v.data !== undefined) v.data = retyped ? guardMapWrite(actor, { ...row, type }, {}, v.data) : guardMapWrite(actor, row, parseJson(row.data), v.data);
-  // bilan de la soirée : data.recapCard (lignes retirées, écran de table, publication) ne s'écrit que par services/recap.js
+  // bilan de la soirée : data.recapCard (lignes retirées, écran de table, publication) ne s'écrit que par services/recap.js ;
+  // expédition de la soirée (2.6, M13) : data.expeditionId, posé au lancement seulement (droits du MJ invité)
   if (v.data !== undefined && type === 'session' && v.data && typeof v.data === 'object') {
-    const keep = row.type === 'session' ? parseJson(row.data).recapCard : undefined;
-    if (keep === undefined) delete v.data.recapCard; else v.data.recapCard = keep;
+    for (const k of ['recapCard', 'expeditionId']) {
+      const keep = row.type === 'session' ? parseJson(row.data)[k] : undefined;
+      if (keep === undefined) delete v.data[k]; else v.data[k] = keep;
+    }
   }
-  if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);
+  // 2.6 (M13) : le MJ invité tranche sur l'expédition qu'il mène comme un MJ (ses clés réservées restent gardées ci-dessus)
+  if (v.data !== undefined && !actor.isGm && !(row.type === 'expedition' && leadsExpedition(actor, row.id))) guardData(actor, row, parseJson(row.data), v.data);
   if (v.data !== undefined) guardTithe(ctx, actor, type, v.data, parseJson(row.data));
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
@@ -402,7 +409,26 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     const ids = new Set([row.owner_id, ...(v.data.signups || []).map((x) => x.userId)].filter(Boolean));
     for (const uid of ids) if (uid !== actor.userId) notifyUser(ctx, uid, actor.campaignId, 'expedition', { entryId: id, title: after.title });
   }
+  if (row.type === 'expedition' && v.data) notifySignupsToLead(ctx, actor, row, after);
   return present(ctx, actor, after);
+}
+
+/**
+ * 2.6 (M13) : le MJ qui mène la sortie (data.gm actif : MJ de la campagne, ou MJ invité dans sa période) est prévenu
+ * des inscriptions et désinscriptions faites par les autres (avis « exp_gm »). Sans MJ désigné : rien de neuf.
+ */
+function notifySignupsToLead(ctx, actor, row, after) {
+  const d = parseJson(after.data);
+  if (after.visibility !== 'group' || !['proposed', 'scheduled'].includes(d.status || 'proposed')) return;
+  const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(after.campaign_id)?.settings);
+  const roleOf = (uid) => ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(after.campaign_id, uid)?.role || null;
+  const lead = activeLead(d, localToday(tzOf(settings)), roleOf);
+  if (!lead) return;
+  const { added, removed } = signupDiff(parseJson(row.data).signups, d.signups);
+  const name = (uid) => ctx.db.prepare('SELECT display_name FROM users WHERE id = ?').get(uid)?.display_name || '?';
+  for (const [list, action] of [[added, 'signup'], [removed, 'signoff']]) {
+    for (const uid of list) if (uid !== lead) notifyUser(ctx, lead, after.campaign_id, 'exp_gm', { entryId: after.id, title: after.title, action, by: name(uid) });
+  }
 }
 
 /** @identifiant dans le texte : prévient la personne mentionnée si elle peut lire l'élément (une seule fois). */
@@ -526,11 +552,12 @@ export function gmResolve(ctx, actor, id, { resolved = true, answer } = {}) {
 
 /** Lecteurs « custom » d'une entrée au moment présent (instantané pour révisions et commentaires). */
 function aclOf(ctx, id) { return ctx.db.prepare('SELECT user_id FROM entry_acl WHERE entry_id = ?').all(id).map((r) => r.user_id); }
-/** Un lecteur pouvait-il lire l'élément avec cette visibilité et cette liste de lecteurs ? */
-function couldRead(actor, vis, aclJson, ownerId) {
+/** Un lecteur pouvait-il lire l'élément avec cette visibilité et cette liste de lecteurs ? (row : l'entrée, pour la
+ * portée d'un MJ invité, 2.6 M13 : une entrée « gm » rattachée à l'expédition qu'il mène) */
+function couldRead(actor, vis, aclJson, ownerId, row = null) {
   if (ownerId === actor.userId) return true;
   if (vis === 'group') return true;
-  if (vis === 'gm') return actor.isGm;
+  if (vis === 'gm') return !!actor.isGm || inGuestScope(actor, row);
   if (vis === 'custom') { try { return (JSON.parse(aclJson || '[]') || []).includes(actor.userId); } catch { return false; } }
   return false;
 }
@@ -608,16 +635,17 @@ export function revisions(ctx, actor, id) {
   assertReadEntry(ctx, actor, row);
   // une ancienne version n'est montrée qu'à qui pouvait la lire à l'époque (visibilité et lecteurs d'alors)
   return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.acl, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
-    .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id))
+    .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id, row))
     .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, parseJson(r.data)) }));
 }
 
 // ---- commentaires et votes ----
 export function listComments(ctx, actor, entryId) {
-  const owner = ctx.db.prepare('SELECT owner_id FROM entries WHERE id = ?').get(entryId)?.owner_id;
+  const er = ctx.db.prepare('SELECT id, owner_id, parent_id FROM entries WHERE id = ?').get(entryId);
+  const owner = er?.owner_id;
   // un commentaire n'est montré qu'à qui pouvait lire l'élément quand il a été écrit (élargir les lecteurs ne dévoile pas le passé)
   return ctx.db.prepare('SELECT c.id, c.author_id AS authorId, u.display_name AS authorName, c.body, c.created_at AS createdAt, c.updated_at AS updatedAt, c.vis, c.acl FROM comments c JOIN users u ON u.id = c.author_id WHERE c.entry_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at').all(entryId)
-    .filter((c) => !c.vis || c.authorId === actor.userId || couldRead(actor, c.vis, c.acl, owner))
+    .filter((c) => !c.vis || c.authorId === actor.userId || couldRead(actor, c.vis, c.acl, owner, er))
     .map(({ vis: _v, acl: _a, ...c }) => ({ ...c, mine: c.authorId === actor.userId }));
 }
 export function addComment(ctx, actor, entryId, body) {

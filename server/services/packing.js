@@ -6,7 +6,7 @@
 import { now } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, leadsExpedition } from '../lib/perms.js';
 import { assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
 import { capabilities, CAPS } from '../../shared/synergies.js';
@@ -57,7 +57,7 @@ export function view(ctx, actor, id) {
     items: packStatus(d, party).map((x) => ({ ...x, who: x.who.map((w) => ({ ...w, name: names[w.characterId] || '?' })) })),
     gaps: gapsOf(ctx, row, d),
     mine: party.filter((s) => s.userId === actor.userId).map((s) => ({ characterId: s.characterId, name: names[s.characterId], items: p.pledges[s.characterId]?.items || {} })),
-    canEdit: actor.isGm || row.owner_id === actor.userId,
+    canEdit: actor.isGm || leadsExpedition(actor, row.id) || row.owner_id === actor.userId, // 2.6 (M13) : MJ invité de la sortie
     status: d.status || 'proposed',
   };
 }
@@ -80,7 +80,7 @@ export function pledge(ctx, actor, id, b = {}) {
 /** Durée prévue et liste des besoins : l'organisateur ou un MJ. */
 export function setup(ctx, actor, id, b = {}) {
   const row = loadExp(ctx, actor, id);
-  if (!actor.isGm && row.owner_id !== actor.userId) throw forbidden('Seuls l’organisateur et le MJ changent la liste.');
+  if (!actor.isGm && !leadsExpedition(actor, row.id) && row.owner_id !== actor.userId) throw forbidden('Seuls l’organisateur et le MJ changent la liste.');
   const d = parseJson(row.data) || {};
   const p = packingOf(d);
   const next = { ...(d.packing || {}), days: p.days, off: p.off, custom: p.custom, pledges: keepParty(p, d) };

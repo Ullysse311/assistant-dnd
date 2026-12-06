@@ -32,6 +32,11 @@ import { activePage, slotFrame, gridAttrs, isFolded } from '../core/dashboard.js
 import { gmRequestsHtml, noticeHtml, jetsForms } from './_jets.js';
 import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { panelOn } from '../core/modules.js';
+// 2.6 (M13, plusieurs MJ) : notes partagées entre MJ et sorties à venir (« Mes sorties » / « Toutes ») dans le panneau
+// « Préparation »
+import { upcomingOutings, campaignToday, leadNow } from './_equipe-mj-logic.js';
+import { leadOf } from '../../../shared/gmteam.js';
+import { gmIds, fmtSlot } from './_mj.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -166,15 +171,42 @@ function encountersPanel(ctx) {
 function prepPanel(ctx) {
   const { esc, th } = ctx;
   const notes = ctx.use(ctx.path('/entries?type=note&owner=me&tag=prep&withChildren=1&limit=6'));
+  // 2.6 (M13) : notes de préparation « Tous les MJ » des autres MJ, avec leur auteur
+  const shared = ctx.use(ctx.path('/entries?type=note&visibility=gm&tag=prep&withChildren=1&limit=12'));
   const ck = ctx.use(checklistKey(ctx));
   const entry = ck.data?.items?.[0] || null;
-  const list = notes.loading ? skelLines(2) : notes.error ? errBox(ctx, notes.error) : (notes.data?.items || []).length
-    ? `<ul class="list">${notes.data.items.slice(0, 4).map((e) => `<li data-key="n-${esc(e.id)}"><a class="li-link" href="${esc(ctx.href({ cid: ctx.cid, view: 'preparation', params: { n: e.id } }))}"><span class="t">${esc(e.title)}</span><span class="s">${esc(e.excerpt || '')}</span></a></li>`).join('')}</ul>`
+  const gms = gmIds(ctx);
+  const others = (shared.data?.items || []).filter((e) => e.ownerId !== ctx.me?.id && gms.has(e.ownerId));
+  const all = [...(notes.data?.items || []), ...others].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 5);
+  const list = notes.loading ? skelLines(2) : notes.error ? errBox(ctx, notes.error) : all.length
+    ? `<ul class="list">${all.map((e) => `<li data-key="n-${esc(e.id)}"><a class="li-link" href="${esc(ctx.href({ cid: ctx.cid, view: 'preparation', params: { n: e.id } }))}"><span class="t">${esc(e.title)}</span><span class="s">${e.ownerId !== ctx.me?.id ? `${th('gmt.by', { name: e.ownerName || memberName(ctx, e.ownerId) })} · ` : e.visibility === 'gm' ? `${th('gmt.vis.gm')} · ` : ''}${esc(e.excerpt || '')}</span></a></li>`).join('')}</ul>`
     : `<p class="muted small">${th('mj.prep.none')}</p>`;
   const body = `<h3 class="mj-sub">${th('mj.prep.checklist')}</h3>${ck.loading ? skelLines(1) : checklistHtml(ctx, entry, { compact: true })}
     <form class="row nowrap mj-add" data-form="mj-check-add"><label class="sr" for="mj-ck-new">${th('mj.prep.checkAdd')}</label><input id="mj-ck-new" name="text" maxlength="300" placeholder="${th('mj.prep.checkPh')}" data-keep="1" required><button type="submit" class="iconbtn bordered" aria-label="${th('mj.prep.checkAdd')}">${ctx.icon('plus')}</button></form>
-    <h3 class="mj-sub">${th('mj.prep.notes')}</h3>${list}`;
+    <h3 class="mj-sub">${th('mj.prep.notes')}</h3>${list}${outingsHtml(ctx)}`;
   return panel(ctx, 'prep', 'scroll', 'mj.screen.prep', body, hlink(ctx, 'preparation'));
+}
+/** 2.6 (M13) : sorties à venir et qui les mène ; « Mes sorties » ne garde que celles que je mène. */
+function outingsHtml(ctx) {
+  const { esc, th } = ctx;
+  if (!hasView('expeditions')) return '';
+  const q = ctx.use(ctx.path('/entries?type=expedition&limit=100&full=1'));
+  const mine = ctx.ui.gtMine === true;
+  const today = campaignToday(ctx.campaign?.settings);
+  const members = ctx.campaign?.members || [];
+  const list = upcomingOutings(q.data?.items || [], { today, mine, userId: ctx.me?.id });
+  const who = (e) => {
+    const lead = leadOf(e.data);
+    if (!lead) return th('gmt.noLeadShort');
+    const active = leadNow(e, { members, today });
+    const name = memberName(ctx, lead.userId);
+    return lead.guest ? `${th('gmt.guestShort', { name })}${active ? '' : ` (${th('gmt.outOfPeriod')})`}` : th('gmt.leadShort', { name });
+  };
+  const filter = `<div class="seg sm gt-filter" role="radiogroup" aria-label="${th('gmt.filter')}"><label><input type="radio" name="gt-mf" value="all" data-a="gt-filter"${mine ? '' : ' checked'}><span>${th('gmt.filter.all')}</span></label><label><input type="radio" name="gt-mf" value="mine" data-a="gt-filter"${mine ? ' checked' : ''}><span>${th('gmt.filter.mine')}</span></label></div>`;
+  const items = q.loading ? skelLines(2) : q.error ? errBox(ctx, q.error) : list.length
+    ? `<ul class="list gt-upcoming">${list.map((e) => `<li data-key="o-${esc(e.id)}"><a class="li-link" href="${esc(ctx.href({ cid: ctx.cid, view: 'expeditions' }))}"><span class="t">${esc(e.title)}</span><span class="s">${e.data?.date ? `${esc(fmtSlot(ctx, e.data.date, e.data.time))} · ` : ''}${esc(who(e))}</span></a></li>`).join('')}</ul>`
+    : `<p class="muted small">${th(mine ? 'gmt.mineNone' : 'gmt.upcomingNone')}</p>`;
+  return `<div class="row between wrap gt-sub"><h3 class="mj-sub">${th('gmt.upcoming')}</h3>${filter}</div>${items}`;
 }
 
 // ------------------------------------------------------------ outils de table (minuteur, monnaie, compteurs)
@@ -223,6 +255,7 @@ export default {
   keys: layoutKeys(MJ),
   actions: {
     ...layoutActions(MJ),
+    'gt-filter': (el, ctx) => ctx.set({ gtMine: el.value === 'mine' }), // 2.6 (M13) : « Mes sorties » / « Toutes »
     'mj-turn': async (el, ctx) => {
       el.disabled = true;
       try {

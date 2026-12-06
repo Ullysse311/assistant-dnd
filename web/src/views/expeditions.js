@@ -14,6 +14,9 @@ import { gmIds } from './_mj.js';
 import { packingHtml, packingActions } from './_preparer.js';
 import { fmtSpan } from './_temps-logic.js';
 import { moduleOn } from '../core/modules.js';
+// 2.6 (M13) : MJ de la sortie (MJ de la campagne ou MJ invité le temps d'une sortie), espace MJ, filtre « mes sorties »
+import { leadLineHtml, gmSpaceHtml, gmActions, guestBannerHtml, outingGm, guestHere, openGmSpace } from './_equipe-mj.js';
+import { outingFilter } from './_equipe-mj-logic.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
 const placesKey = (ctx) => ctx.path('/entries?type=place&limit=300&sort=title');
@@ -70,16 +73,19 @@ function card(ctx, e, chars, places, prio = new Set()) {
   const st = STATUS.includes(d.status) ? d.status : 'proposed';
   const signed = isSigned(ctx, e);
   const full = isFull(e);
-  const gm = isGm(ctx);
+  // gm : gestes de MJ sur CETTE sortie (MJ de la campagne, ou MJ invité dans sa période ; 2.6, M13) ; le MJ invité
+  // ne s'y inscrit pas comme joueur. Les XP et la réouverture d'une sortie annulée restent aux MJ de la campagne.
+  const gm = outingGm(ctx, e);
   const owner = e.mine;
   const place = d.placeId ? places.find((p) => p.id === d.placeId) : null;
-  const playing = canCreate(ctx) && !gm && e.visibility === 'group' && (st === 'proposed' || st === 'scheduled');
+  const playing = canCreate(ctx) && !isGm(ctx) && !guestHere(ctx, e) && e.visibility === 'group' && (st === 'proposed' || st === 'scheduled');
   const signups = signupsOf(e);
   const extra = expeditionExtras(ctx, e);
   const open = st === 'proposed' || st === 'scheduled';
   return `<article class="card mj-exp mj-exp-${st}" data-key="x-${esc(e.id)}" aria-labelledby="xt-${esc(e.id)}">
     <div class="row between"><h3 id="xt-${esc(e.id)}">${icon('mjCompass')} ${esc(e.title)}</h3><span class="row">${e.visibility !== 'group' ? visPill(ctx, e) : ''}<span class="pill ${st === 'scheduled' ? 'ok' : st === 'cancelled' ? 'bad' : st === 'done' ? '' : 'line'}">${th('mj.exp.status.' + st)}</span></span></div>
     ${d.goal ? `<p><b>${th('mj.exp.goal')}</b> ${esc(d.goal)}</p>` : ''}
+    ${leadLineHtml(ctx, e)}
     <div class="mj-exp-meta small">${d.place ? `<span>${icon('pin')} ${place ? `<a href="${esc(entryHref(ctx, place.id))}">${esc(d.place)}</a>` : esc(d.place)}</span>` : ''}
       ${d.date ? `<span>${icon('calendar')} ${esc(fmtSlot(ctx, d.date, d.time))}${d.gmApproved ? ` <b class="ok">${th('mj.exp.confirmed')}</b>` : ` <span class="muted">${th('mj.exp.wished')}</span>`}</span>` : ''}
       <span>${icon('users')} ${th('mj.exp.places', { n: signups.length, max: d.max || '∞' })}</span></div>
@@ -88,6 +94,7 @@ function card(ctx, e, chars, places, prio = new Set()) {
     ${extra.info}
     ${d.route?.mapId ? `<p class="small mj-exp-route" data-key="xr-${esc(e.id)}">${icon('mjRoute')} ${th(d.route.end ? 'rg.expRouteDone' : 'rg.expRoute', { n: d.route.n, time: fmtSpan(d.route.min, ctx.lang === 'en' ? 'en' : 'fr') })} · <a href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: d.route.mapId }))}">${th('rg.seeMap')}</a></p>` : ''}
     ${st === 'scheduled' && e.visibility === 'group' ? packingHtml(ctx, e) : ''}
+    ${gmSpaceHtml(ctx, e)}
     ${e.visibility === 'group' ? byline(ctx, e) : `<span class="small muted mj-by">${ctx.icon('lock')} ${ctx.th(e.visibility === 'gm' ? 'liens.exp.toGm' : 'liens.exp.draft')}</span>`}
     <div class="row end">
       ${playing ? (signed ? `<button type="button" class="btn sm ghost" data-a="exp-off" data-id="${esc(e.id)}">${icon('x')}<span>${th('mj.exp.signoff')}</span></button>` : `<button type="button" class="btn sm primary" data-a="exp-on" data-id="${esc(e.id)}"${full ? ' disabled' : ''}>${icon('mjHand')}<span>${th(full ? 'mj.exp.full' : 'mj.exp.signup')}</span></button>`) : ''}
@@ -97,7 +104,7 @@ function card(ctx, e, chars, places, prio = new Set()) {
       ${(gm || owner) && st === 'scheduled' ? `${slackConfigured(ctx) ? `<button type="button" class="btn sm" data-a="exp-slack" data-id="${esc(e.id)}">${icon('send')}<span>${th('mj.slack.announce')}</span></button>` : ''}<button type="button" class="btn sm" data-a="exp-done" data-id="${esc(e.id)}">${icon('check')}<span>${th('mj.exp.markDone')}</span></button>` : ''}
       ${(gm || owner) && (st === 'proposed' || st === 'scheduled') ? `<button type="button" class="btn sm ghost danger" data-a="exp-cancel" data-id="${esc(e.id)}">${th('mj.exp.cancel')}</button>` : ''}
       ${extra.buttons}
-      ${gm && (st === 'done' || st === 'cancelled') ? `<button type="button" class="btn sm ghost" data-a="exp-reopen" data-id="${esc(e.id)}">${icon('undo')}<span>${th('mj.exp.reopen')}</span></button>` : ''}
+      ${(st === 'done' ? gm : isGm(ctx) && st === 'cancelled') ? `<button type="button" class="btn sm ghost" data-a="exp-reopen" data-id="${esc(e.id)}">${icon('undo')}<span>${th('mj.exp.reopen')}</span></button>` : ''}
     </div></article>`;
 }
 
@@ -146,13 +153,17 @@ export default {
     const places = ctx.use(placesKey(ctx)).data?.items || [];
     myChars(ctx);
     const tools = `${canCreate(ctx) ? `<button type="button" class="btn primary" data-a="exp-new">${icon('mjFlag')}<span>${th('mj.exp.propose')}</span></button>` : ''}${icsLink(ctx, 'btn ghost onbg')}`;
+    // 2.6 (M13) : « Mes sorties » (celles que je mène) pour les MJ de la campagne
+    const mine = isGm(ctx) && ctx.ui.gtMine === true;
+    const filter = isGm(ctx) ? `<div class="seg sm gt-filter" role="radiogroup" aria-label="${th('gmt.filter')}" data-key="gt-filter"><label><input type="radio" name="gt-f" value="all" data-a="gt-filter"${mine ? '' : ' checked'}><span>${th('gmt.filter.all')}</span></label><label><input type="radio" name="gt-f" value="mine" data-a="gt-filter"${mine ? ' checked' : ''}><span>${th('gmt.filter.mine')}</span></label></div>` : '';
     if (q.loading) return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${skel(3)}`;
     if (q.error) return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${errBox(ctx, q.error)}`;
-    const items = q.data?.items || [];
+    const all = q.data?.items || [];
+    const items = outingFilter(all, { mine, userId: ctx.me?.id });
     // équité des sorties (affichage) : seulement si le MJ la garde (2.6, A14)
     const fair = moduleOn('equite');
-    const prio = fair ? priorityIds(equity(items, chars, gmIds(ctx))) : new Set();
-    if (items.some((e) => e.data?.sessionId)) ctx.use(ctx.path('/entries?type=session&limit=300')); // soirée reliée (chantier H)
+    const prio = fair ? priorityIds(equity(all, chars, gmIds(ctx))) : new Set();
+    if (all.some((e) => e.data?.sessionId)) ctx.use(ctx.path('/entries?type=session&limit=300')); // soirée reliée (chantier H)
     const by = (s) => items.filter((e) => (STATUS.includes(e.data?.status) ? e.data.status : 'proposed') === s).sort((a, b) => String(a.data?.date || '9999').localeCompare(String(b.data?.date || '9999')));
     const col = (s, open = true) => {
       const list = by(s);
@@ -161,13 +172,16 @@ export default {
         : `<details class="mj-col mj-col-closed" data-key="col-${s}"><summary class="mj-h2">${th('mj.exp.col.' + s)} <span class="pill line">${list.length}</span></summary>${inner}</details>`;
     };
     const old = [...by('done'), ...by('cancelled')];
-    return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}
-      ${items.length ? `${fair ? equityHtml(ctx, items, chars) : ''}<div class="mj-board" data-key="board">${col('proposed')}${col('scheduled')}</div>
+    return `${head(ctx, 'nav.expeditions', 'mj.exp.intro', tools)}${guestBannerHtml(ctx, all)}${filter}
+      ${mine && !items.length ? `<p class="muted gt-none" data-key="gt-none">${th('gmt.mineNone')}</p>` : ''}
+      ${items.length ? `${fair ? equityHtml(ctx, all, chars) : ''}<div class="mj-board" data-key="board">${col('proposed')}${col('scheduled')}</div>
         ${old.length ? `<details class="card mj-archive" data-key="archive"><summary><b>${th('mj.exp.archive', { n: old.length })}</b></summary><div class="stack tight">${old.map((e) => card(ctx, e, chars, places, prio)).join('')}</div></details>` : ''}`
-        : emptyBox(ctx, 'mj.exp.empty', canCreate(ctx) ? `<button type="button" class="btn primary" data-a="exp-new">${icon('mjFlag')}<span>${th('mj.exp.propose')}</span></button>` : '')}`;
+        : mine ? '' : emptyBox(ctx, 'mj.exp.empty', canCreate(ctx) ? `<button type="button" class="btn primary" data-a="exp-new">${icon('mjFlag')}<span>${th('mj.exp.propose')}</span></button>` : '')}`;
   },
   actions: {
     ...packingActions,
+    ...gmActions(findExp),
+    'gt-filter': (el, ctx) => ctx.set({ gtMine: el.value === 'mine' }),
     'exp-new': (el, ctx) => proposeForm(ctx),
     'exp-on': async (el, ctx) => { const e = findExp(ctx, el.dataset.id); if (e) await signUp(ctx, e); },
     'exp-off': async (el, ctx) => { const e = findExp(ctx, el.dataset.id); if (e) await signOff(ctx, e); },
@@ -204,6 +218,7 @@ export default {
       const e = findExp(ctx, el.dataset.id);
       if (!e) return;
       const r = await closeExpedition(ctx, e, ctx.store.get(listKey(ctx))?.items || []);
+      if (r && outingGm(ctx, e)) { openGmSpace(e.id); ctx.set({}); } // 2.6 (M13) : la passation s'écrit dans l'espace MJ
       if (r && isGm(ctx)) ctx.pushUndo(ctx.t('mj.exp.markDone'), async () => { const cur = await ctx.api.get(ctx.path(`/entries/${e.id}`)); await patchData(ctx, cur, (d) => ({ ...d, status: 'scheduled' })); });
     },
     'mh-exp-close': async (el, ctx) => { const e = findExp(ctx, el.dataset.id); if (e) await closeExpedition(ctx, e, ctx.store.get(listKey(ctx))?.items || []); },

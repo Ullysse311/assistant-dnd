@@ -1,0 +1,27 @@
+/* 2.6 (M13) Plusieurs MJ par campagne : MJ de la sortie, espace MJ d'une expédition, filtre « mes sorties ». */
+.gt-lead { margin: 4px 0; overflow-wrap: anywhere; }
+.gt-you { margin: 2px 0 6px; padding: 6px 10px; border-left: 3px solid var(--brand); background: var(--surface2); border-radius: var(--r, 10px); overflow-wrap: anywhere; }
+.gt { margin: 8px 0 4px; }
+.gt > .btn .pill { margin-left: 6px; }
+.gt-panel { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r, 10px); background: var(--surface2); display: grid; gap: 10px; min-width: 0; }
+.gt-sec { min-width: 0; }
+.gt-sec + .gt-sec { padding-top: 8px; border-top: 1px dashed var(--line); }
+.gt-sec h4 { margin: 0 0 4px; font-size: .95rem; color: var(--muted); }
+.gt-sec p { margin: 2px 0; overflow-wrap: anywhere; }
+.gt-btns { margin-top: 6px; gap: 8px; }
+.gt-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gt-note { padding: 6px 0; border-bottom: 1px dashed var(--line); min-width: 0; }
+.gt-note:last-child { border-bottom: 0; }
+.gt-note .row.between { gap: 6px; flex-wrap: wrap; }
+.gt-note .t { font-weight: 600; overflow-wrap: anywhere; min-height: 44px; display: inline-flex; align-items: center; }
+.gt-vis { white-space: nowrap; }
+.gt-banner { margin: 0 0 12px; }
+.gt-banner p { margin: 0; overflow-wrap: anywhere; }
+.gt-filter { margin: 0 0 10px; max-width: 100%; width: fit-content; align-self: flex-start; }
+.gt-none { margin: 0 0 12px; }
+.gt-sub { gap: 6px; margin-top: 4px; }
+.gt-sub .mj-sub { margin-bottom: 4px; }
+.gt-sub .gt-filter { margin: 0; }
+.gt-author { margin: 2px 0; color: var(--muted); }
+.mj-note-other { border-style: dashed; }
+.mj-prep-filter { flex-wrap: wrap; max-width: 100%; }

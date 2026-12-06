@@ -6,6 +6,7 @@ import { notifyUser } from './notifications.js';
 import { canReadEntry } from '../lib/perms.js';
 import { packingStarted, packMissing } from '../../shared/packing.js';
 import { isOn } from '../../shared/modules.js';
+import { activeLead, leadOf } from '../../shared/gmteam.js';
 
 export const DAY_BEFORE_H = 24;
 export const SOON_H = 2;
@@ -88,13 +89,18 @@ export function runReminders(ctx, now = Date.now()) {
     const tz = campaignTz(settings);
     const due = dueReminders(data, tz, now);
     if (!due.length) continue;
-    // les inscrits, l'organisateur et le ou les MJ (qui mènent l'expédition)
-    const people = new Set([r.owner_id, ...(Array.isArray(data.signups) ? data.signups.map((s) => s?.userId) : []), ...gmsOf.all(r.campaign_id).map((g) => g.user_id)].filter(Boolean));
+    // les inscrits, l'organisateur et le ou les MJ (qui mènent l'expédition) ; 2.6 (M13) : le MJ désigné de la sortie
+    // (MJ de la campagne, ou MJ invité dans sa période) à la place de tous les MJ
+    const lead = activeLead(data, localDate(now, tz), (uid) => roleOf.get(r.campaign_id, uid)?.role || null);
+    const gms = lead ? [lead] : gmsOf.all(r.campaign_id).map((g) => g.user_id);
+    const people = new Set([r.owner_id, ...(Array.isArray(data.signups) ? data.signups.map((s) => s?.userId) : []), ...gms].filter(Boolean));
     for (const uid of people) {
-      // seulement aux membres qui peuvent LIRE l'expédition (une expédition privée ne prévient personne d'autre)
+      // seulement aux membres qui peuvent LIRE l'expédition (une expédition privée ne prévient personne d'autre) ; le
+      // MJ invité de la sortie la lit dans sa portée, même avec le rôle « invité »
       const m = roleOf.get(r.campaign_id, uid);
-      if (!m || m.role === 'guest') continue;
-      if (!canReadEntry(ctx, { userId: uid, campaignId: r.campaign_id, isGm: m.role === 'gm', role: m.role }, r)) continue;
+      const guestLead = uid === lead && leadOf(data)?.guest && m?.role !== 'gm';
+      if (!m || (m.role === 'guest' && !guestLead)) continue;
+      if (!canReadEntry(ctx, { userId: uid, campaignId: r.campaign_id, isGm: m.role === 'gm', role: m.role, ...(guestLead ? { expGm: [r.id] } : {}) }, r)) continue;
       for (const d of due) {
         if (sent.get(r.id, uid, d.kind, d.slot)) continue;
         mark.run(r.id, uid, d.kind, d.slot, new Date(now).toISOString());

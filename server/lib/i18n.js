@@ -231,6 +231,14 @@ const EXACT = {
   'Piège maison : nom obligatoire.': 'Homebrew trap: a name is required.', 'Dégâts du piège : dés au format 2d10 (ou un nombre).': 'Trap damage: dice like 2d10 (or a number).',
   'Dégâts du piège : type de dégâts inconnu.': 'Trap damage: unknown damage type.', 'Test du piège : compétence inconnue.': 'Trap check: unknown skill.', 'Test du piège : caractéristique inconnue.': 'Trap check: unknown ability.',
   'Sauvegarde du piège : caractéristique inconnue.': 'Trap save: unknown ability.', 'Test du piège : DD entre 1 et 40.': 'Trap check: DC between 1 and 40.', 'Sauvegarde du piège : DD entre 1 et 40.': 'Trap save: DC between 1 and 40.',
+  // 2.6 (M13) : plusieurs MJ par campagne (MJ d'une sortie, MJ invité, notes de sortie, passation)
+  'Seul un MJ de la campagne désigne le MJ d’une sortie.': 'Only a GM of the campaign can pick an outing’s GM.', 'Réservé aux MJ de la sortie.': 'Only the outing’s GMs can do this.',
+  'Publie d’abord l’expédition (au groupe ou aux MJ) pour lui confier un MJ invité.': 'Publish the expedition first (to the group or the GMs) to give it a guest GM.',
+  'Période du MJ invité : dates invalides (jusqu’au… obligatoire).': 'Guest GM period: invalid dates (an end date is required).', 'Période du MJ invité : la fin précède le début.': 'Guest GM period: the end comes before the start.',
+  'Période du MJ invité : la fin est déjà passée.': 'Guest GM period: the end date has already passed.', 'Période du MJ invité : 90 jours au plus.': 'Guest GM period: 90 days at most.',
+  'Écris un titre ou un texte.': 'Write a title or some text.', 'La passation s’écrit une fois la sortie terminée.': 'The handover is written once the outing is over.', 'La passation est vide.': 'The handover is empty.',
+  'Une passation existe déjà pour cette sortie : seul son auteur la complète.': 'This outing already has a handover: only its author can add to it.', 'Valide d’abord la date de la sortie.': 'Confirm the outing’s date first.',
+  'La soirée de cette sortie est déjà lancée.': 'This outing’s session has already started.',
 };
 const PATTERNS = [
   // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)

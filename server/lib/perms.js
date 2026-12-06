@@ -1,6 +1,8 @@
 // Permissions : LA référence pour qui lit et modifie quoi (voir docs/ARCHITECTURE.md)
 import { forbidden, notFound } from './errors.js';
 import { assertTypeOn } from './modules.js';
+import { parseJson } from '../db/index.js';
+import { guestActive, localToday, tzOf } from '../../shared/gmteam.js';
 
 export const VISIBILITIES = ['private', 'gm', 'group', 'custom'];
 export const ROLES = ['gm', 'player', 'guest'];
@@ -14,12 +16,38 @@ export function roleIn(ctx, userId, campaignId) {
 export function actorFor(ctx, user, campaignId) {
   const role = roleIn(ctx, user.id, campaignId);
   if (!role) throw notFound('Campagne introuvable.');
-  return { user, userId: user.id, campaignId, role, isGm: role === 'gm' };
+  const actor = { user, userId: user.id, campaignId, role, isGm: role === 'gm' };
+  // 2.6 (M13) : MJ invité le temps d'une sortie (voir guestGmScope) ; isGm reste faux, rien d'autre n'est élargi
+  if (role !== 'gm') { const ids = guestGmScope(ctx, user.id, campaignId); if (ids.length) actor.expGm = ids; }
+  return actor;
 }
 
 /**
+ * 2.6 (M13) « MJ de l'expédition X » : identifiants des expéditions dont ce membre (joueur ou invité, jamais MJ de la
+ * campagne) est le MJ invité aujourd'hui : data.gm = { userId: lui, guest: true }, dans sa période (fuseau de la
+ * campagne), expédition ni annulée ni supprimée (shared/gmteam.js guestActive). Recalculé à chaque requête : une
+ * désignation retirée ou une période échue ne laisse rien derrière. Cette portée (actor.expGm) ouvre seulement :
+ * - la lecture de l'expédition et des entrées « gm » qui lui sont rattachées (parent_id), ci-dessous ;
+ * - l'écriture de l'expédition et de ses propres entrées rattachées (canWriteEntry) ;
+ * - les gestes de MJ propres à la sortie, vérifiés un à un par leurs services (gmteam, marches, packing, sessions).
+ * Ni les fiches des personnages, ni les autres entrées « gm », ni les réglages, ni l'administration.
+ */
+export function guestGmScope(ctx, userId, campaignId, now = Date.now()) {
+  const rows = ctx.db.prepare(`SELECT id, data, deleted_at FROM entries WHERE campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL
+    AND json_extract(data, '$.gm.userId') = ? AND json_extract(data, '$.gm.guest') = 1`).all(campaignId, userId);
+  if (!rows.length) return [];
+  const today = localToday(tzOf(parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings)), now);
+  return rows.filter((r) => guestActive(parseJson(r.data), today, { deleted: !!r.deleted_at })).map((r) => r.id);
+}
+/** L'acteur est-il MJ invité de cette expédition, aujourd'hui ? (un MJ de la campagne n'a pas besoin de cette portée) */
+export const leadsExpedition = (actor, expeditionId) => !!expeditionId && Array.isArray(actor?.expGm) && actor.expGm.includes(expeditionId);
+/** Entrée rattachée à une expédition de la portée de l'acteur : l'expédition elle-même ou une entrée dont elle est le parent. */
+export const inGuestScope = (actor, row) => !!row && Array.isArray(actor?.expGm) && actor.expGm.length > 0 && (actor.expGm.includes(row.id) || (!!row.parent_id && actor.expGm.includes(row.parent_id)));
+
+/**
  * Fragment SQL de lecture des entrées pour un acteur. Alias de table : e.
- * Paramètres nommés : @uid, @isgm (0|1). La campagne est filtrée à part.
+ * Paramètres nommés : @uid, @isgm (0|1), @expgm (liste JSON des expéditions du MJ invité, '[]' sinon : 2.6, M13).
+ * La campagne est filtrée à part. Toujours passer sqlParams(actor).
  */
 export function entryReadableSql(alias = 'e') {
   const e = alias;
@@ -27,10 +55,11 @@ export function entryReadableSql(alias = 'e') {
     ${e}.owner_id = @uid
     OR ${e}.visibility = 'group'
     OR (${e}.visibility = 'gm' AND @isgm = 1)
+    OR (${e}.visibility = 'gm' AND @expgm <> '[]' AND (${e}.id IN (SELECT value FROM json_each(@expgm)) OR ${e}.parent_id IN (SELECT value FROM json_each(@expgm))))
     OR (${e}.visibility = 'custom' AND EXISTS (SELECT 1 FROM entry_acl a WHERE a.entry_id = ${e}.id AND a.user_id = @uid))
   ))`;
 }
-export const sqlParams = (actor) => ({ uid: actor.userId, isgm: actor.isGm ? 1 : 0 });
+export const sqlParams = (actor) => ({ uid: actor.userId, isgm: actor.isGm ? 1 : 0, expgm: JSON.stringify(Array.isArray(actor.expGm) ? actor.expGm : []) });
 
 /** Vérification en JS (même règle que le SQL) — entrée brute de la base. */
 export function canReadEntry(ctx, actor, row) {
@@ -38,13 +67,20 @@ export function canReadEntry(ctx, actor, row) {
   if (row.deleted_at) return row.owner_id === actor.userId;
   if (row.owner_id === actor.userId) return true;
   if (row.visibility === 'group') return true;
-  if (row.visibility === 'gm') return actor.isGm;
+  if (row.visibility === 'gm') return !!actor.isGm || inGuestScope(actor, row); // 2.6 (M13) : MJ invité de la sortie
   if (row.visibility === 'custom') return !!ctx.db.prepare('SELECT 1 FROM entry_acl WHERE entry_id = ? AND user_id = ?').get(row.id, actor.userId);
   return false;
 }
-/** Écriture : auteur ; page commune (group + collab) pour joueurs et MJ ; MJ modère tout ce qui est « group ». Invité : jamais. */
+/**
+ * Écriture : auteur ; page commune (group + collab) pour joueurs et MJ ; MJ modère tout ce qui est « group ». Invité :
+ * jamais, sauf dans la portée d'un MJ invité (2.6, M13) : il modifie l'expédition qu'il mène (comme un MJ la modère ;
+ * ses clés réservées restent gardées par services/entries.js) et ses propres entrées qui lui sont rattachées.
+ */
 export function canWriteEntry(actor, row) {
-  if (!row || row.campaign_id !== actor.campaignId || actor.role === 'guest') return false;
+  if (!row || row.campaign_id !== actor.campaignId) return false;
+  if (!row.deleted_at && row.type === 'expedition' && leadsExpedition(actor, row.id)) return true;
+  if (!row.deleted_at && row.owner_id === actor.userId && inGuestScope(actor, row)) return true;
+  if (actor.role === 'guest') return false;
   if (row.deleted_at) return row.owner_id === actor.userId;
   if (row.owner_id === actor.userId) return true;
   if (row.visibility === 'group' && (row.collab || actor.isGm)) return true;
