@@ -7,7 +7,7 @@
   l'espace, barre ou rail), avec captures et planches de contact."""
 import json
 import re
-from lib import test, new_page, login, settle, set_prefs, shot, no_overflow, assert_clean, first_campaign_dashboard, contact_sheet, THEMES, go
+from lib import test, new_page, login, settle, set_prefs, shot, no_overflow, assert_clean, first_campaign_dashboard, contact_sheet, THEMES, go, low_contrast
 
 TEXT = 4.5
 UI = 3.0
@@ -29,6 +29,8 @@ PAIRS = [
     # composants 2.0 : bandeau du personnage (cartes --hud-bg, tuiles --surface2), PV temporaires, états, onglets d'espace
     ('--hud-ink', '--hud-bg', TEXT), ('--hud-muted', '--hud-bg', TEXT), ('--hud-ink', '--surface2', TEXT), ('--hud-muted', '--surface2', TEXT),
     ('--hud-hp', '--surface2', UI),
+    # 2.2 : pastilles d'icône du bilan (icône --brand sur --brand-soft)
+    ('--brand', '--brand-soft', UI),
 ]
 
 RESOLVE = r'''([id, night]) => {
@@ -163,6 +165,66 @@ def t_themes(b):
     contact_sheet(files[390], 'planche_themes_390', cols=6, width=260)
     contact_sheet(files[1366], 'planche_themes_1366', cols=4, width=420)
     contact_sheet(files['n390'] + files['n1366'], 'planche_nuit', cols=3, width=300)
+
+
+@test('thèmes : bilan, vues (mode Personnaliser, Mes vues), aide, fiche et rail dans les 20 thèmes, à 390 et 1366 px : aucun débordement, contraste AA mesuré à l’écran (captures)', real=True)
+def t_themes_22(b):
+    files = {}
+    lows = []
+    for w, h in [(390, 844), (1366, 900)]:
+        ctx, p = new_page(b, w=w, h=h, real=True)
+        login(p)
+        cid = p.evaluate("location.hash.split('/')[2]")
+        saved = p.evaluate("(u) => fetch(u, { credentials: 'same-origin' }).then((r) => r.json())", f'/api/campaigns/{cid}/prefs')
+        try:
+            go(p, f'#/c/{cid}/bilan/stats'); settle(p, 900)
+            p.wait_for_selector('.view-bilan', timeout=8000)
+            for th in ALL:
+                set_prefs(p, theme=th); settle(p, 150)
+                no_overflow(p, f'bilan {th} {w}px')
+                lows.extend(f'bilan {th} {w} : {x}' for x in low_contrast(p))
+                p.evaluate('scrollTo(0, 0)')
+                files.setdefault(f'b{w}', []).append(shot(p, f'theme22_bilan_{th}_{w}'))
+            # tableau de bord en mode Personnaliser, puis « Mes vues »
+            go(p, f'#/c/{cid}'); settle(p, 900)
+            if p.locator('[data-a="sv-mode"][data-to="dash"]').count():
+                p.click('[data-a="sv-mode"][data-to="dash"]'); settle(p, 600)
+            if not p.locator('[data-a="dash-edit"]').count():
+                p.click('[data-a="tpl-apply"]'); settle(p, 600)
+            p.click('[data-a="dash-edit"]'); settle(p, 500)
+            p.wait_for_selector('.lay-bar', timeout=6000)
+            for th in ALL:
+                set_prefs(p, theme=th); settle(p, 150)
+                no_overflow(p, f'Personnaliser {th} {w}px')
+                lows.extend(f'Personnaliser {th} {w} : {x}' for x in low_contrast(p))
+                p.evaluate('scrollTo(0, 0)')
+                files.setdefault(f'v{w}', []).append(shot(p, f'theme22_vues_{th}_{w}'))
+            p.click('[data-a="views-open"]'); settle(p, 400)
+            for th in ('registre', 'registre-nuit', 'grimoire', 'tobin'):
+                set_prefs(p, theme=th); settle(p, 150)
+                no_overflow(p, f'Mes vues {th} {w}px')
+                lows.extend(f'Mes vues {th} {w} : {x}' for x in low_contrast(p))
+            p.keyboard.press('Escape'); settle(p, 300)
+            p.click('[data-a="dash-edit"]'); settle(p, 300)
+            if w == 1366:
+                # autres écrans de la 2.2 (aide, fiche, rail avec épingles) : contraste mesuré dans chaque thème
+                p.evaluate("([u]) => fetch(u, { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: JSON.stringify({ navPins: ['journal', 'des'] }) })", [f'/api/campaigns/{cid}/prefs'])
+                for path in ('aide', 'fiche', 'bilan'):
+                    go(p, f'#/c/{cid}/{path}'); settle(p, 900)
+                    for th in ALL:
+                        set_prefs(p, theme=th); settle(p, 120)
+                        lows.extend(f'{path} {th} {w} : {x}' for x in low_contrast(p, '#view, dialog.sheet[open], #rail'))
+            set_prefs(p, theme='auto')
+            p.errors[:] = [e for e in p.errors if 'status of 401' not in e]
+            assert_clean(p, f'thèmes 2.2 {w}px')
+        finally:
+            p.evaluate("([u, b]) => fetch(u, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: JSON.stringify(b) })", [f'/api/campaigns/{cid}/prefs', saved])
+            ctx.close()
+    assert not lows, '\n'.join(lows[:40]) + f'\n({len(lows)} au total)'
+    contact_sheet(files['b390'], 'planche_bilan_390', cols=6, width=260)
+    contact_sheet(files['b1366'], 'planche_bilan_1366', cols=4, width=420)
+    contact_sheet(files['v390'], 'planche_vues_390', cols=6, width=260)
+    contact_sheet(files['v1366'], 'planche_vues_1366', cols=4, width=420)
 
 
 @test('thème automatique : Registre ou Registre de nuit selon l’appareil ; un thème choisi est gardé')

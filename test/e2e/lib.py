@@ -148,6 +148,57 @@ def no_overflow(page, label):
         raise AssertionError(f'{label} : débordement horizontal {sw} > {iw} : {wide}')
 
 
+LOW_CONTRAST = r"""([sel, min]) => {
+  // couleurs calculées (rgb/rgba ; color-mix est déjà résolu par le navigateur)
+  const rgba = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  // fond effectif : on remonte jusqu'à un fond opaque ; un dégradé ou une image rend la mesure impossible (null)
+  const backOf = (el) => {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      const c = rgba(cs.backgroundColor);
+      if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; }
+    }
+    if (!layers.length || layers[layers.length - 1][3] < 1) return null;
+    return layers.reduceRight((acc, c) => (acc ? over(c, acc) : c), null);
+  };
+  const out = [];
+  const roots = Array.from(document.querySelectorAll(sel));
+  for (const root of roots) {
+    for (const el of root.querySelectorAll('*')) {
+      if (el.closest(':disabled, [aria-disabled="true"], [inert], .sr, [hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility !== 'visible' || Number(cs.opacity) < 0.95) continue;
+      const isIcon = el.tagName.toLowerCase() === 'svg';
+      const hasText = !isIcon && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!isIcon && !hasText) continue;
+      let faded = false;
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 0.95) { faded = true; break; }
+      if (faded) continue;
+      const fg = rgba(cs.color); const bg = backOf(el);
+      if (!fg || !bg) continue;
+      const k = ratio(over(fg, bg), bg);
+      const px = parseFloat(cs.fontSize) || 16; const big = px >= 24 || (px >= 18.66 && Number(cs.fontWeight) >= 700);
+      const need = isIcon || big ? 3 : min;
+      if (k < need) out.push(`${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.')} « ${(el.textContent || '').trim().slice(0, 30)} » ${k.toFixed(2)}:1 (dans ${el.parentElement?.className || el.parentElement?.tagName})`);
+    }
+  }
+  return Array.from(new Set(out)).slice(0, 12);
+}"""
+
+
+def low_contrast(page, sel='#view, dialog.sheet[open]', min=4.5):
+    """Textes et icônes visibles dont le contraste avec leur fond (opaque, uni) est sous le seuil WCAG AA (4,5:1 pour le
+    texte, 3:1 pour les icônes). Les éléments désactivés, estompés ou posés sur un dégradé/une image ne sont pas mesurés."""
+    return page.evaluate(LOW_CONTRAST, [sel, min])
+
+
 def shot(page, name, full_page=False):
     path = os.path.join(SHOTS, name + '.png')
     page.screenshot(path=path, full_page=full_page)

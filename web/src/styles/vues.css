@@ -57,7 +57,7 @@
 .lay-bar .seg span { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .lay-bar .lay-ib { padding: 3px 10px; }
 .lay-editing { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
-.lay-editing .ic { color: var(--brand); flex: none; }
+.lay-editing .ic { color: var(--on-brand); flex: none; }
 .lay-bar .lay-ib .pill { margin-left: 2px; }
 /* au téléphone : les gestes de la vue en icônes (44 px), le nom reste dans aria-label et l'infobulle */
 @media (max-width: 699px) { .lay-bar .lay-ib { min-width: 44px; padding: 0; } .lay-bar .lay-ib .lay-lbl { display: none; } .lay-bar .lay-row { gap: 4px; } }
@@ -101,7 +101,8 @@
 
 /* ------------------------------------------------------------ écrans épinglés */
 .rail-pins { display: flex; flex-direction: column; gap: 2px; }
-.rail-pins-h { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 12px 2px; }
+.rail-pins-h { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--nav-ink); padding: 6px 12px 2px; }
+.rail-pin.on { box-shadow: inset 3px 0 0 var(--brand); background: color-mix(in srgb, var(--nav-ink) 7%, transparent); }
 #app:not(.rail-wide) .rail-pins-h { text-align: center; padding: 6px 2px 2px; }
 .nav-pins { display: flex; flex-wrap: wrap; gap: 6px; }
 .nav-pins a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: var(--border); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; }

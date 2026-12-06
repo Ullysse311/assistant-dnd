@@ -359,7 +359,8 @@ html:has(#top.has-banner.has-hud) { scroll-padding-top: max(calc(var(--top-h) + 
   .esp-vis, .esp-conflict > div, .esp-cmd, .esp-pn-list li, .esp-photo, .esp-abil-b, .esp-save, .esp-tile, .esp-level, .esp-sugg, .esp-tagchip, .esp-coin, .esp-track, .esp-piece, .esp-cmd-prev.warn,
   .ou-copybox, .ou-details, .ou-navi, .ou-stepdot, .ou-bubble, .ou-picked, .ou-kv > div, .ou-abil > div, .ou-book, .ou-wans,
   .wk-vis, .wk-card, .wk-toolbar .wk-votes, .wk-tlist li, .wk-edit-actions, .wk-diff, .wk-hitem, .wk-sr, .wk-quote, .wk-att:not(.wk-att-none), .wk-matrix-wrap, .wk-wprev,
-  .so-pre, .so-kind span, .so-fi, .so-recap, .so-cb, .so-init, .so-result, .tb-wdeck) {
+  .so-pre, .so-kind span, .so-fi, .so-recap, .so-cb, .so-init, .so-result, .tb-wdeck,
+  .lay-bar) {
   color: var(--ink); --on-ink: var(--ink); --on-muted: var(--muted); --on-brand: var(--brand); --on-bad: var(--bad); }
 .card.inner { background: var(--surface2); border-color: transparent; box-shadow: none; }
 .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
