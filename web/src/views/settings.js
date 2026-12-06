@@ -24,6 +24,8 @@ import { securiteSection } from './_securite.js';
 import { campagneVie, consentBlock, adminCampaignsPanel, adminCreatorsPanel, adminImportPanel } from './_campagnes.js'; // 2.6 (A13 + A8)
 import { viewOn, offViewIds, moduleOn } from '../core/modules.js';
 import { modulesSection, modulesActions, modulesForms } from './_modules.js';
+import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
+import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -98,6 +100,7 @@ function profil(ctx) {
     </form></div>
     ${sub(th('outils.color'), `<p class="hint">${th('outils.colorHint')}</p><div class="ou-swatches" role="radiogroup" aria-label="${th('outils.color')}">${COLORS.map(([n, hex]) => `<label class="ou-sw" style="--sw:${hex}"><input type="radio" name="ou-color" value="${hex}" data-a="ou-color"${color === hex ? ' checked' : ''}><span aria-hidden="true"></span><span class="sr">${th('outils.color.' + n)}</span></label>`).join('')}</div>`, 'p-color')}
     ${sub(th('settings.lang'), `${langSeg()}<p class="hint">${th('outils.langHint')}</p>`, 'p-lang')}
+    ${mailAddressBlock(ctx)}
     ${sub(th('outils.pw.title'), `<form class="form" data-form="ou-password" data-key="f-pw" novalidate>
       ${fieldHtml({ id: 'pwCurrent', label: t('outils.pw.current'), type: 'password', autocomplete: 'current-password', required: true })}
       ${fieldHtml({ id: 'pwNext', label: t('outils.pw.next'), type: 'password', autocomplete: 'new-password', minlength: 8, required: true, hint: t('invite.passwordHint') })}
@@ -200,7 +203,8 @@ function notifications(ctx) {
   const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
   return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
-    ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}`;
+    ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}
+    ${mailPrefsBlock(ctx)}`;
 }
 
 // ------------------------------------------------------------ Connecteur Claude
@@ -399,7 +403,7 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'invDays', label: t('outils.inv.days'), type: 'select', value: '14', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
       ${fieldHtml({ id: 'invNote', label: t('outils.inv.note'), maxlength: 200, placeholder: t('outils.inv.notePh') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('plus')}<span>${th('outils.inv.create')}</span></button></div></form>
-    ${fresh ? `<div class="banner ok ou-newlink" data-key="inv-new" role="status">${icon('link')}<div class="grow"><b>${th('outils.inv.ready', { role: t('role.' + fresh.role) })}</b><div class="ou-copybox"><code id="ou-inv-url" class="grow">${esc(fresh.url)}</code>${copyBtn(fresh.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, fresh.expiresAt) })}</p></div></div>` : ''}`;
+    ${fresh ? `<div class="banner ok ou-newlink" data-key="inv-new" role="status">${icon('link')}<div class="grow"><b>${th('outils.inv.ready', { role: t('role.' + fresh.role) })}</b><div class="ou-copybox"><code id="ou-inv-url" class="grow">${esc(fresh.url)}</code>${copyBtn(fresh.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, fresh.expiresAt) })}</p>${inviteMailForm(ctx, fresh)}</div></div>` : ''}`;
   // secrets de campagne
   const sq = ctx.use(ctx.path('/secrets'));
   let secrets;
@@ -460,6 +464,7 @@ function campagne(ctx) {
     ${sub(th('hb.title'), maisonPanel(ctx), 'k-maison')}
     ${sub(th('outils.camp.members'), `<p class="hint">${th('outils.camp.membersHint')}</p>${members}`, 'k-members')}
     ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
+    ${annoncesCampaignPanel(ctx)}
     ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
     ${sub(th('outils.gd.title'), dateForm, 'k-date')}
     ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}
@@ -501,7 +506,7 @@ function adminUserRow(ctx, u, { activeAdmins = 2 } = {}) {
   const seen = u.lastActiveAt ? th('adm.u.seen', { when: ctx.fmtRel(u.lastActiveAt) }) : th('adm.u.never');
   const claude = u.claude?.apps ? th('adm.u.claude', { n: u.claude.apps }) : th('adm.u.claudeNone');
   const reset = ctx.ui.admReset && ctx.ui.admReset.uid === u.id ? ctx.ui.admReset : null;
-  const facts = [th('adm.u.created', { date: when(ctx, u.createdAt) }), th('adm.u.devices', { n: u.sessions || 0 }), u.claude?.lastUsedAt ? th('adm.u.claudeLast', { when: ctx.fmtRel(u.claude.lastUsedAt) }) : '', u.resetPendingUntil ? th('adm.u.resetUntil', { date: when(ctx, u.resetPendingUntil) }) : ''].filter(Boolean);
+  const facts = [th('adm.u.created', { date: when(ctx, u.createdAt) }), esc(adminEmailFact(ctx, u)), th('adm.u.devices', { n: u.sessions || 0 }), u.claude?.lastUsedAt ? th('adm.u.claudeLast', { when: ctx.fmtRel(u.claude.lastUsedAt) }) : '', u.resetPendingUntil ? th('adm.u.resetUntil', { date: when(ctx, u.resetPendingUntil) }) : ''].filter(Boolean);
   const btn = (a, ic, label, extra = '', off = false) => `<button type="button" class="btn sm${extra}" data-a="${a}" data-uid="${esc(u.id)}" data-name="${esc(name)}"${off ? ` disabled aria-describedby="adm-last-${esc(u.id)}"` : ''}>${icon(ic)}<span>${th(label)}</span></button>`;
   const actions = [
     btn('adm-reset', 'key', 'adm.act.reset'),
@@ -613,9 +618,10 @@ function admin(ctx) {
     ${sub(th('cv.adm.camps.title'), adminCampaignsPanel(ctx), 'ad-camps')}
     ${sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators')}
     ${sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport')}
+    ${annoncesAdminPanel(ctx)}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
-    ${sub(th('sante.title'), health(ctx), 'ad-health')}
+    ${sub(th('sante.title'), health(ctx) + mailTestBlock(ctx), 'ad-health')}
     ${sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts')}
     ${sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors')}`;
 }
@@ -1023,6 +1029,8 @@ export default {
   },
   forms: {
     ...modulesForms,
+    ...mailForms,
+    ...annoncesForms,
     async profile(form, ctx, v) {
       const displayName = String(v.displayName || '').trim();
       if (!displayName) { ctx.toast(ctx.t('ui.required', { label: ctx.t('invite.displayName') }), { type: 'warn' }); return; }

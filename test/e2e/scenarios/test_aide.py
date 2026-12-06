@@ -276,7 +276,8 @@ def t_news(b):
         p.goto(p.url.split('?')[0] + '?e2e=1&news=1' + '#' + p.url.split('#', 1)[1]); p.wait_for_selector('body.ready')
         p.wait_for_selector('dialog.sheet[open].aide-news-sheet', timeout=8000); settle(p, 300)
         sh = p.inner_text('dialog.sheet[open]')
-        assert f'version {version}' in sh and f'new in {version}' in sh, sh[:300]
+        short = '.'.join(version.split('.')[:2])  # 2.7 (A7) : « What’s new in 2.6 », puis la version complète dans le texte
+        assert f'version {version}' in sh and f'new in {short}' in sh, sh[:300]
         assert p.locator('dialog.sheet[open] li').count() >= 1, 'les points forts de la version'
         left = french_left(p, 'dialog.sheet[open]'); assert not left, f'news : {left}'
         shot(p, 'aide_en_390_nouveautes')

@@ -338,19 +338,32 @@ function onCoachClick(e) {
 }
 
 // ------------------------------------------------------------ nouveautés (une fois après une mise à jour)
+/*
+ * 2.7 (A7) : « Quoi de neuf dans la X.Y », ce qui change pour les rôles du compte (joueur, MJ, administrateur) depuis
+ * la dernière version vue (GET /api/help/news : puces du journal des versions, étiquetées par rôle). Fermée (ou
+ * « Tout lire »), la fenêtre ne revient plus : la version est mémorisée par compte (préférence seenVersion).
+ */
+export function newsBody(n, { again = true, lead = false } = {}) {
+  const intro = (lead ? th('news.lead', { v: n.version }) + ' ' : '') + (n.since && n.versions?.length > 1 ? th('news.introSince', { since: n.since }) : th('news.intro'));
+  const solo = n.groups.length === 1 && n.groups[0].role === 'all';
+  const groups = n.groups.map((g) => `<section class="aide-news-g" data-role="${esc(g.role)}" data-key="ng-${esc(g.role)}">${solo ? '' : `<h3>${th('news.group.' + g.role)}</h3>`}
+    <ul class="aide-news-l">${g.items.map((h) => `<li>${icon('check')}<span>${esc(h)}</span></li>`).join('')}</ul></section>`).join('');
+  return `<p>${intro}</p>${groups}${again ? `<p class="hint">${th('aide.news.again')}</p>` : ''}`;
+}
 async function maybeNews() {
   const ctx = app.ctx(); // contexte du moment (l'écran a pu changer depuis le rendu qui a demandé les nouveautés)
   const v = ctx.features?.version;
   if (!v || !ctx.cid || !ctx.me) return;
   const mark = () => setUserPrefs({ seenVersion: v });
-  let index;
-  try { index = await loadHelp(ctx.lang); } catch (e) { return; }
-  const n = index?.news;
-  if (!n || !n.current || !n.highlights?.length) { mark(); return; }
+  const since = ctx.prefs?.seenVersion;
+  let res;
+  try { res = await store.fetch(`/api/help/news?lang=${ctx.lang === 'en' ? 'en' : 'fr'}${since ? `&since=${encodeURIComponent(since)}` : ''}`); } catch (e) { return; }
+  const n = res?.news;
+  if (!n || !n.groups?.length) { mark(); return; }
   if (topSheet() || document.querySelector('dialog[open]')) return;
   const s = sheet({
-    title: `${icon('star')} ${esc(t('aide.news.sheetTitle', { v: n.version }))}`, cls: 'aide-news-sheet',
-    body: `<p>${th('aide.news.sheetIntro', { v: n.version })}</p><ul class="aide-news-l">${n.highlights.map((h) => `<li>${icon('check')}<span>${esc(h)}</span></li>`).join('')}</ul><p class="hint">${th('aide.news.again')}</p>`,
+    title: `${icon('star')} ${esc(t('news.title', { v: n.short }))}`, cls: 'aide-news-sheet',
+    body: newsBody(n, { lead: true }),
     foot: `<button type="button" class="btn ghost" data-close>${th('aide.news.later')}</button><a class="btn primary" href="${esc(helpHash(ctx.cid, NEWS_ID))}" data-news-all>${icon('book')}<span>${th('aide.news.readAll')}</span></a>`,
     onClose: mark,
   });

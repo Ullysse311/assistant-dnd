@@ -9,9 +9,10 @@ export default function (router, ctx) {
     res.json(help.helpIndex(ctx, req.user, help.langFor(req.user, req.query.lang)));
   });
   // nouveautés pour ce compte depuis la dernière version vue, selon ses rôles (2.7, A7) : ?since=<version> facultatif
+  // (?since= vide : la version en service seule, pour Aide → Quoi de neuf)
   router.get('/help/news', user, (req, res) => {
     res.set('Cache-Control', 'private, no-cache');
-    res.json(help.roleNews(ctx, req.user, help.langFor(req.user, req.query.lang), { since: req.query.since ? String(req.query.since) : null }));
+    res.json(help.roleNews(ctx, req.user, help.langFor(req.user, req.query.lang), { since: req.query.since === undefined ? undefined : String(req.query.since) }));
   });
   // « Premiers pas » de l'acteur dans la campagne : cases cochées d'après ce qui a été fait
   router.get('/campaigns/:cid/first-steps', user, actor, (req, res) => res.json(help.firstStepsOf(ctx, req.actor)));

@@ -2,6 +2,7 @@
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
 import { langSeg, authHead } from './_shared.js';
+import { forgotLink } from './_courriels.js';
 
 export default {
   id: 'login', scope: 'global', auth: false, layout: 'bare', title: 'auth.login',
@@ -17,6 +18,7 @@ export default {
         <button type="submit" class="btn primary lg block"${ui.busy ? ' disabled aria-busy="true"' : ''}>${th(ui.busy ? 'auth.signingIn' : 'auth.signIn')}</button>
         ${ctx.api.mock.enabled ? `<p class="hint">${th('auth.demoHint', { password: ctx.api.mock.password })}</p>` : ''}
       </form>
+      ${forgotLink(ctx)}
       <p class="center small" style="color:var(--bg-muted)">${th('auth.noAccount')}</p>
       <div class="auth-f">${langSeg()}</div></div>`;
   },

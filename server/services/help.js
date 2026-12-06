@@ -80,12 +80,14 @@ export function newsRoles(ctx, user) {
 }
 /**
  * Nouveautés pour ce compte depuis la dernière version vue (GET /api/help/news, 2.7, A7) : since (?since=) sinon la
- * préférence seenVersion du compte ; puces du journal gardées pour ses rôles (shared/help.js newsFor). Le journal
+ * préférence seenVersion du compte (?since= vide : la version en service seule) ; puces du journal gardées pour ses rôles (shared/help.js newsFor). Le journal
  * anglais qui n'a pas la version en service cède la place au français (comme l'index de l'aide).
  * Rend { version, roles, news } (news null : rien de neuf, ou version absente du journal).
  */
-export function roleNews(ctx, user, lang, { since = null } = {}) {
-  const seen = VERSION_RE.test(String(since || '')) ? String(since) : VERSION_RE.test(String(user?.prefs?.seenVersion || '')) ? user.prefs.seenVersion : null;
+export function roleNews(ctx, user, lang, { since } = {}) {
+  // since absent : préférence du compte ; vide (ou illisible) : la version en service seule (Aide → Quoi de neuf)
+  const pref = String(user?.prefs?.seenVersion || '');
+  const seen = since === undefined || since === null ? (VERSION_RE.test(pref) ? pref : null) : VERSION_RE.test(String(since)) ? String(since) : null;
   const roles = newsRoles(ctx, user);
   for (const cand of [lang, 'fr']) {
     const md = readDoc(ctx, CHANGELOG_FILES[cand], raw);

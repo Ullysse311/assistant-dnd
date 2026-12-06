@@ -23,6 +23,7 @@ import { openTour } from './tour.js';
 import { lastToast } from './dom.js';
 import { store } from './store.js';
 import { viewOn } from './modules.js';
+import { noticeActions } from './notices.js';
 
 /** Menu de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude. */
 function menuSheet(ctx) {
@@ -110,6 +111,7 @@ const GLOBAL = {
     });
   },
   'menu-open': (el, ctx) => menuSheet(ctx),
+  ...noticeActions, // message à tous : fermer chez soi (2.7, A7)
   /** 1.x : « Plus » ouvrait la liste des écrans ; c'est maintenant le menu de l'en-tête. */
   'nav-more': (el, ctx) => menuSheet(ctx),
   'rail-toggle': () => { setUserPrefs({ railWide: !userPrefs().railWide }); },

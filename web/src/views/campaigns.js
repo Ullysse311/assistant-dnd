@@ -4,6 +4,7 @@ import { authHead } from './_shared.js';
 import { createButton } from './_campagnes.js';
 import { signOut } from '../core/app.js';
 import { vocabWord } from '../../../shared/modules.js';
+import { noticeHtml } from '../core/notices.js';
 
 export default {
   id: 'campaigns', scope: 'global', layout: 'bare', title: 'nav.campaigns',
@@ -24,7 +25,9 @@ export default {
       body = list.length ? `${active.length ? `<div class="clist">${active.map(card).join('')}</div>` : ''}${archived.length ? `<details class="cv-archlist" data-key="cv-arch"${active.length ? '' : ' open'}><summary>${th('cv.list.archived', { n: archived.length })}</summary><div class="clist">${archived.map(card).join('')}</div></details>` : ''}`
         : `<div class="card empty"><p>${th(ctx.me?.isAdmin ? 'camp.noneAdmin' : 'camp.none')}</p>${ctx.me?.isAdmin ? `<a class="btn primary" href="#/settings/admin?new=campaign">${icon('castle')}<span>${th('camp.create')}</span></a>` : createButton(ctx)}</div>`;
     }
-    return `<div class="auth wide-auth">${authHead(ctx.theme, t('camp.hello', { name }), t('camp.choose'))}${body}
+    // message à tous (2.7, A7) : cet écran sans en-tête le montre lui-même
+    const notice = noticeHtml(ctx);
+    return `<div class="auth wide-auth">${notice ? `<div class="gdg-notices" data-key="notices">${notice}</div>` : ''}${authHead(ctx.theme, t('camp.hello', { name }), t('camp.choose'))}${body}
       <div class="row" style="justify-content:center">${ctx.me?.isAdmin && (q.data?.items || []).length ? `<a class="btn ghost onbg" href="#/settings/admin?new=campaign">${icon('castle')}<span>${th('camp.create')}</span></a>` : (q.data?.items || []).length ? createButton(ctx, 'btn ghost onbg') : ''}<a class="btn ghost onbg" href="#/settings">${icon('gear')}<span>${th('nav.settings')}</span></a>
       <button type="button" class="btn ghost onbg" data-a="camp-logout">${icon('logout')}<span>${th('auth.logout')}</span></button></div></div>`;
   },

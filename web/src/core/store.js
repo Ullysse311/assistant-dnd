@@ -126,6 +126,8 @@ export function onEvent(evt) {
     // administration (QA MJ-25) : une action arrivée d'ailleurs (autre administrateur, lien de réinitialisation utilisé,
     // compte créé par invitation, sauvegarde) : comptes, invitations, journal et sauvegardes relus
     case 'admin': invalidate('/api/admin'); break;
+    // message à tous posé, remplacé ou retiré (2.7, A7) : le bandeau se relit
+    case 'announcement': invalidate('/api/announcements'); break;
     case 'resync': invalidate(base); break;
     case 'replayed': invalidate(evt.url.split('?')[0]); break;
     default: break;

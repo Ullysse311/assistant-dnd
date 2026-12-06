@@ -121,6 +121,9 @@ test('nouveautés par rôle : version en service depuis la dernière vue, rôles
   assert.equal((await julien.get('/api/help/news')).body.news, null);
   await julien.patch('/api/me', { prefs: { seenVersion: '0.1.0' } });
   assert.ok((await julien.get('/api/help/news')).body.news);
+  // ?since= vide : la version en service seule, même déjà vue (Aide → Quoi de neuf)
+  await julien.patch('/api/me', { prefs: { seenVersion: v } });
+  assert.deepEqual((await julien.get('/api/help/news?since=')).body.news.versions, [v]);
   // en anglais : le journal anglais, sans mot français dans les titres de groupes (les textes viennent du journal)
   const en = (await julien.get('/api/help/news?since=0.1.0&lang=en')).body;
   assert.equal(en.news.lang, 'en');
