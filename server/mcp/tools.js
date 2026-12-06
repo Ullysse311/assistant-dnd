@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AppError } from '../lib/errors.js';
+import { record as recordError } from '../services/errorlog.js';
 import { actorFor } from '../lib/perms.js';
 import * as entries from '../services/entries.js';
 import * as characters from '../services/characters.js';
@@ -260,6 +261,7 @@ export function buildServer(ctx, user) {
         }
         if (e?.code === 'ERR_MODULE_NOT_FOUND') return fail(t.rulesUnavailable);
         ctx.log.error(`MCP ${name}`, e?.stack || e);
+        recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: `MCP ${name}`, userId: user?.id });
         return fail(t.internal);
       }
     });

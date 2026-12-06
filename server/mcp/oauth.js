@@ -7,6 +7,7 @@ import { loginLimit as sharedLoginLimit, loginContext, rememberDevice } from '..
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { userFromRequest, createSession, setSessionCookie, destroySession, clearSessionCookie, publicUser, COOKIE } from '../lib/auth.js';
 import { checkLogin } from '../services/users.js';
+import { record as recordError } from '../services/errorlog.js';
 import { listCampaigns } from '../services/campaigns.js';
 import { parseJson } from '../db/index.js';
 import * as pages from './pages.js';
@@ -455,6 +456,7 @@ export function mountOAuth(app, ctx) {
     } catch (e) {
       if (e instanceof OAuthFail) return oauthError(res, e.status, e.error, e.message, e.headers);
       ctx.log.error('OAuth /token', e?.stack || e);
+      recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: 'POST /token' });
       return oauthError(res, 500, 'server_error', 'Internal error');
     }
   });
@@ -485,6 +487,7 @@ export function mountOAuth(app, ctx) {
     } catch (e) {
       if (e instanceof OAuthFail) return oauthError(res, e.status, e.error, e.message, e.headers);
       ctx.log.error('OAuth /revoke', e?.stack || e);
+      recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: 'POST /revoke' });
       return oauthError(res, 500, 'server_error', 'Internal error');
     }
   });

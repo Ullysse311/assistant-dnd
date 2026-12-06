@@ -766,9 +766,15 @@ df -h /                                     # place disque
 sudo tail -n 20 /var/log/grimoire-backup.log
 ```
 
+Les administrateurs ont le même bilan dans l'appli : **Réglages → Administration → Santé du serveur → Vérifier**.
+
 Les journaux Docker sont limités à 5 fichiers de 10 Mo par service : ils ne rempliront pas le disque.
 
-**Être prévenu automatiquement** (facultatif, gratuit) :
+**Alertes dans l'appli** (2.2.1, rien à installer) : le Grimoire refait le bilan de santé toutes les heures. Si une sauvegarde manque ou prend du retard, si le disque se remplit, si la base, le schéma ou le client web ont un problème, ou si des erreurs apparaissent, chaque administrateur reçoit une notification dans la cloche (et en push sur les appareils où il l'a acceptée), un rappel par jour tant que ça dure, puis « Réglé ». **Réglages → Administration → Alertes automatiques** montre les problèmes en cours, propose « Vérifier maintenant » et « M'envoyer une alerte d'essai » (pratique pour vérifier le push de ton téléphone). Les réglages `ALERTS=0` (couper le passage automatique) et `ALERTS_EVERY_MIN` (minutes entre deux passages, 60 par défaut) vont dans `deploy/.env`. Rien ne part hors du serveur.
+
+**Journal des erreurs** : **Réglages → Administration → Journal des erreurs** regroupe les erreurs internes du serveur et celles que les navigateurs des membres rencontrent (combien de fois, où, quand, avec quelle version). « Copier le rapport » donne un texte à coller à Claude ou à qui maintient l'appli ; « Marquer comme vue » calme l'alerte. Aucune donnée de jeu n'y entre (ni texte des notes, ni identifiant dans les adresses), et les erreurs sont gardées 30 jours.
+
+**Être prévenu hors de l'appli** (facultatif, gratuit) : utile si le serveur entier tombe, puisque l'appli ne peut alors plus rien envoyer.
 
 - **healthchecks.io** (offre gratuite : 20 contrôles) : crée un contrôle « quotidien, tolérance 2 h », copie son URL de ping (`https://hc-ping.com/…`) dans `HEALTHCHECK_PING_URL` de `deploy/.env`. `backup.sh` signale le début, la réussite ou l'échec de chaque sauvegarde ; tu reçois un e-mail si elle échoue ou ne passe pas.
 - **Uptime Kuma** (logiciel libre, à installer **sur une autre machine** que le serveur surveillé, par exemple un Raspberry Pi) ou tout service de surveillance HTTP : surveille `https://grimoire.mondomaine.fr/api/health` (réponse attendue : `"ok":true`) et l'expiration du certificat.

@@ -73,6 +73,9 @@ def start_real():
     env = {**os.environ, 'DATA_DIR': data, 'LOG_LEVEL': 'warn'}
     # B-21 : toute la suite se connecte depuis 127.0.0.1 ; la limite de connexion par minute ne doit pas la ralentir
     env.setdefault('LOGIN_RATE_LIMIT', '1000')
+    # 2.2.1 : pas de passage automatique des alertes pendant la suite (une alerte inattendue dans la cloche de julien
+    # gênerait les autres scénarios) ; test_surveillance.py les déclenche à la main
+    env.setdefault('ALERTS', '0')
     if DIST:
         env['WEB_DIST'] = DIST
     subprocess.run(['node', 'scripts/dev-seed.mjs', '--reset'], cwd=lib.ROOT, env=env, check=True, capture_output=True)

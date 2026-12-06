@@ -67,6 +67,9 @@ const T = {
     'backupLate.fix': 'La sauvegarde quotidienne ne passe plus : sudo tail -n 30 /var/log/grimoire-backup.log',
     'backupOffsite.fix': 'Teste rclone : rclone lsd <remote>: (guide de déploiement, § 9.3).',
     process: 'Application lancée depuis {h} h, mémoire {mem}, connexions en temps réel : {sse}',
+    errorsNone: 'Journal des erreurs : rien de nouveau depuis 24 h',
+    errorsNew: 'Journal des erreurs : {n} erreur(s) nouvelle(s) depuis 24 h ({c} fois en tout)',
+    'errorsNew.fix': 'Réglages → Administration → Journal des erreurs : copie le rapport pour Claude ou pour qui maintient l’appli, puis marque-les comme vues.',
     title: 'Bilan de santé du Grimoire de la Guilde — {url}',
     sumErr: 'Problèmes à corriger : {e} ; points à regarder : {w}.',
     sumWarn: 'Rien de bloquant ; points à regarder : {w}.',
@@ -133,6 +136,9 @@ const T = {
     'backupLate.fix': 'The daily backup is no longer running: sudo tail -n 30 /var/log/grimoire-backup.log',
     'backupOffsite.fix': 'Test rclone: rclone lsd <remote>: (deployment guide, § 9.3).',
     process: 'App running for {h} h, memory {mem}, live connections: {sse}',
+    errorsNone: 'Error log: nothing new in the last 24 h',
+    errorsNew: 'Error log: {n} new error(s) in the last 24 h ({c} times in all)',
+    'errorsNew.fix': 'Settings → Administration → Error log: copy the report for Claude or whoever maintains the app, then mark them as seen.',
     title: 'Grimoire de la Guilde health check — {url}',
     sumErr: 'Number of problems to fix: {e}; items to look at: {w}.',
     sumWarn: 'Nothing blocking; items to look at: {w}.',
@@ -293,6 +299,14 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
       else if (hoursAgo(lb.server.date) > 48) add('backup-daily', 'warn', 'backupDaily', { date: stamp(lb.server.date), h: hoursAgo(lb.server.date) }, 'backupLate.fix');
     }
   }
+
+  // journal des erreurs (2.2.1) : erreurs du serveur ou du navigateur apparues ou revenues depuis 24 h, pas encore vues
+  try {
+    const since = new Date(Date.now() - 86400e3).toISOString();
+    const e = ctx.db.prepare('SELECT COUNT(*) n, COALESCE(SUM(count), 0) c FROM error_log WHERE seen_at IS NULL AND last_at > ?').get(since);
+    if (e.n) add('errors', 'warn', 'errorsNew', { n: e.n, c: e.c }, 'errorsNew.fix');
+    else add('errors', 'ok', 'errorsNone');
+  } catch { /* table absente : migration non appliquée (signalée plus haut) */ }
 
   const errors = checks.filter((c) => c.level === 'error').length;
   const warnings = checks.filter((c) => c.level === 'warn').length;

@@ -42,6 +42,10 @@ export function loadConfig(env = process.env) {
     backupsDir: path.join(dataDir, 'backups'),
     // sauvegardes faites depuis l'appli (Réglages → Administration) : nombre d'archives gardées dans DATA_DIR/backups
     appBackupsKeep: Number.isInteger(Number(env.KEEP_APP_BACKUPS)) && Number(env.KEEP_APP_BACKUPS) >= 1 ? Math.min(50, Number(env.KEEP_APP_BACKUPS)) : 5,
+    // alertes automatiques aux administrateurs (2.2.1) : bilan de santé toutes les ALERTS_EVERY_MIN minutes (60 par défaut,
+    // 5 au moins) ; ALERTS=0 les coupe
+    alerts: env.ALERTS !== '0',
+    alertsEveryMin: Number.isInteger(Number(env.ALERTS_EVERY_MIN)) && Number(env.ALERTS_EVERY_MIN) >= 5 ? Math.min(1440, Number(env.ALERTS_EVERY_MIN)) : 60,
     secret,
     anthropicKey: env.ANTHROPIC_API_KEY || '',
     aiModel: env.AI_MODEL || 'claude-sonnet-5-5',

@@ -3,6 +3,7 @@ import { actorFor } from './perms.js';
 import { AppError } from './errors.js';
 import { now, addSeconds } from './ids.js';
 import { langOf, tr } from './i18n.js';
+import { record as recordError } from '../services/errorlog.js';
 
 /** Middleware : résout l'acteur (utilisateur + campagne :cid + rôle). Exige requireUser avant. */
 export function withActor(ctx) {
@@ -46,6 +47,8 @@ export function errorHandler(ctx) {
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: { code: 'bad_json', message: tr('JSON invalide.', L) } });
     if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: { code: 'too_large', message: tr('Fichier trop volumineux.', L) } });
     ctx.log.error('Erreur interne', req.method, req.originalUrl, err?.stack || err);
+    // journal des erreurs (Réglages → Administration) : route sans identifiant, pas de corps de requête
+    recordError(ctx, { source: 'server', message: err?.message || String(err), stack: err?.stack, place: `${req.method} ${req.baseUrl || ''}${req.route?.path || req.path || ''}`, userId: req.user?.id, ua: req.get?.('user-agent') });
     res.status(500).json({ error: { code: 'internal', message: tr('Erreur interne du serveur.', L) } });
   };
 }

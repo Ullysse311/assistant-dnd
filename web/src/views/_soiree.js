@@ -108,6 +108,18 @@ api.events.on((evt) => {
     store.invalidate(cpath(evt.cid, '/combat'));
   }
   if (n && (n.kind === 'revealed' || n.kind === 'gm_answer' || n.kind === 'recap')) gmGestureToast(evt.cid, n);
+  // 2.2.1 : alerte d'administration (la cloche la garde ; « Voir » ouvre Réglages → Administration)
+  // pendant le jeu (présent à la soirée, hors pause), l'alerte attend dans la cloche comme les autres avis non urgents ;
+  // l'alerte d'essai, demandée à l'instant, s'affiche toujours
+  const playingHere = () => !!app.me && inPlay(pickLive(store.get(cpath(evt.cid, '/sessions/live'))?.items), app.me.id);
+  if (n?.kind === 'admin_alert' && (n.payload?.action === 'test' || !playingHere())) {
+    const x = notifText(n, t);
+    play(n.payload?.action === 'resolved' || n.payload?.action === 'test' ? 'tap' : 'ok');
+    toast(x.body ? `${x.title} — ${x.body}` : x.title, {
+      type: n.payload?.action === 'resolved' || n.payload?.action === 'test' ? 'ok' : 'warn', ms: 12000,
+      action: { label: t('alert.see'), run: () => go(href({ cid: evt.cid, view: 'settings', id: 'admin' })) },
+    });
+  }
   // 2.0 (chantier F) : gestes du MJ vers les téléphones
   if (n?.kind === 'init_call') {
     store.invalidate(cpath(evt.cid, '/combat'));
@@ -447,7 +459,9 @@ registerGlobalActions({
     if (!n.readAt) markRead([n.id]);
     notifSheet?.close(null);
     const tg = notifTarget(n);
+    // hors campagne (alertes d'administration) : dans la campagne ouverte s'il y en a une, sinon les réglages généraux
     if (cid) go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id }));
+    else if (tg.global) go(href({ view: tg.view, id: tg.id }));
   },
 });
 

@@ -196,6 +196,8 @@ Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rum
 - **Journal d'administration** : chaque action sur les comptes, les adhésions, les invitations, les campagnes et les sauvegardes, la plus récente d'abord (« Julien a bloqué Rémy », « Rémy a créé son compte avec une invitation de Noah (…) »), avec **Afficher plus**. Il se met à jour en direct quand un autre administrateur agit.
 - **Sauvegardes** : voir plus bas.
 - **Santé du serveur** → **Vérifier** : le même bilan que `admin.sh doctor`, avec la marche à suivre pour chaque point.
+- **Alertes automatiques** : le bilan repasse tout seul toutes les heures. Un problème (sauvegarde manquante ou en retard, disque presque plein, base ou appli en défaut, nouvelles erreurs) t'arrive dans la cloche, et en push si tu l'as accepté (Réglages → Notifications → « Alertes du serveur »), avec un rappel par jour tant qu'il dure, puis « Réglé ». **Vérifier maintenant** relance le bilan ; **M'envoyer une alerte d'essai** vérifie que les alertes arrivent bien sur cet appareil.
+- **Journal des erreurs** : les erreurs du serveur et celles que les navigateurs des membres rencontrent, regroupées (combien de fois, où, quand, quelle version). **Copier le rapport** donne un texte à coller à Claude ou à qui maintient l'appli ; **Marquer comme vue** (ou **Tout marquer comme vu**) calme l'alerte. Aucune donnée de jeu n'y est enregistrée.
 
 ### Versions de règles
 <!-- aide: versions -->

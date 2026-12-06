@@ -11,6 +11,7 @@ import { toast } from './core/dom.js';
 import * as i18n from './core/i18n.js';
 import { t, missing, DICTS, setLang } from './core/i18n.js';
 import * as theme from './core/theme.js';
+import { reportError } from './core/errors.js';
 
 /* global __BUILD__ */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
@@ -24,8 +25,9 @@ if (params.has('mock') && LOCAL) api.mock.enable({ reset: params.get('mock') ===
 setViewsGetter(() => Array.from(views.values()));
 installActions();
 window.addEventListener('pagehide', flushPrefs);
-window.addEventListener('error', (e) => console.error('Erreur', e.error || e.message));
-window.addEventListener('unhandledrejection', (e) => console.error('Promesse rejetée', e.reason));
+// erreurs inattendues : console, et journal des erreurs du serveur (Réglages → Administration), sans données de jeu
+window.addEventListener('error', (e) => { console.error('Erreur', e.error || e.message); reportError(e.error || e.message, { version: BUILD, mock: api.mock.enabled }); });
+window.addEventListener('unhandledrejection', (e) => { console.error('Promesse rejetée', e.reason); reportError(e.reason, { version: BUILD, mock: api.mock.enabled }); });
 
 // service worker : coquille et données SRD hors ligne (jamais les réponses /api authentifiées)
 const SW_OK = 'serviceWorker' in navigator && !params.has('nosw') && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');

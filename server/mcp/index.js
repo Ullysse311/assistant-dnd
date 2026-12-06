@@ -4,6 +4,7 @@ import express from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { mountOAuth, bearerAuth, openCors } from './oauth.js';
 import { buildServer } from './tools.js';
+import { record as recordError } from '../services/errorlog.js';
 import { loadRules } from '../services/characters.js';
 
 const rpcError = (res, status, code, message) => res.status(status).json({ jsonrpc: '2.0', error: { code, message }, id: null });
@@ -34,6 +35,7 @@ export async function mountMcp(app, ctx) {
       await transport.handleRequest(req, res, req.body);
     } catch (e) {
       ctx.log.error('MCP', e?.stack || e);
+      recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: 'POST /mcp', userId: req.mcpUser?.id });
       if (!res.headersSent) rpcError(res, 500, -32603, 'Internal server error');
     }
   });

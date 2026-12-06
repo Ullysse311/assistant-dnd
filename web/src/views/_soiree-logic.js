@@ -304,6 +304,8 @@ export function bonusActionFeatures(data, classes = []) {
 export const turnKey = (combatId, round, name) => `${combatId}:${round}:${name}`;
 
 // ------------------------------------------------------------ notifications
+/** Alertes d'administration (2.2.1) : nouveau problème, aggravé, rappel après 24 h, réglé, essai. */
+export const ALERT_ACTIONS = ['raised', 'worse', 'ongoing', 'resolved', 'test'];
 export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition', 'recap'];
 /**
  * Texte d'une notification (titre, détail) dans la langue de l'interface ; le serveur ajoute « commence » au titre de session.
@@ -312,6 +314,8 @@ export const NOTIF_KINDS = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'co
 export function notifText(n, t) {
   if (MARCHES_NOTIFS.includes(n?.kind)) return marchesNotif(n, t); // XP du MJ, jalons, chronique, bonus du MJ (chantier H)
   const p = n?.payload || {};
+  // 2.2.1 : alerte automatique aux administrateurs (libellé et texte déjà dans la langue du destinataire)
+  if (n?.kind === 'admin_alert') return { title: t(`alert.notif.${ALERT_ACTIONS.includes(p.action) ? p.action : 'raised'}`, { label: p.label || '' }), body: String(p.text || '') };
   const kind = NOTIF_KINDS.includes(n?.kind) ? n.kind : 'other';
   const title = String(p.title || '').replace(/ commence$/, '');
   const vars = { name: p.name || '', round: p.round ?? '', by: p.by || '', title };
@@ -325,6 +329,7 @@ export function notifText(n, t) {
 export function notifTarget(n) {
   if (MARCHES_NOTIFS.includes(n?.kind)) return marchesTarget(n); // chantier H
   const p = n?.payload || {};
+  if (n?.kind === 'admin_alert') return { view: 'settings', id: 'admin', global: true }; // Réglages → Administration
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'session') return { view: 'session', id: null };
   if (n?.kind === 'recap') return { view: 'bilan', id: p.sessionId || null }; // bilan de la soirée publié par le MJ

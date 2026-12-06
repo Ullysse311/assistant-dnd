@@ -20,6 +20,11 @@ const REMIND = {
   en: (p) => ({ tomorrow: p.time ? `Expedition tomorrow at ${p.time}` : 'Expedition tomorrow', today: p.time ? `Expedition today at ${p.time}` : 'Expedition today', soon: p.time ? `Setting off at ${p.time}: coming up soon` : 'Setting off soon' })[p.reminder] || 'Expedition',
 };
 
+const ALERT_TITLE = {
+  fr: { raised: 'Alerte', worse: 'Alerte aggravée', ongoing: 'Toujours en défaut', resolved: 'Réglé', test: 'Essai' },
+  en: { raised: 'Alert', worse: 'Alert worsened', ongoing: 'Still failing', resolved: 'Resolved', test: 'Test' },
+};
+
 const TEXT = {
   fr: {
     your_turn: (p) => ({ title: 'À toi de jouer !', body: `${p.name} — round ${p.round}` }),
@@ -38,6 +43,8 @@ const TEXT = {
     init_call: (p) => ({ title: 'Lancez l’initiative !', body: p.name ? `${p.name} : saisis ton dé ou lance` : '' }),
     pause: (p) => ({ title: p.action === 'resumed' ? 'Reprise de la soirée' : 'Pause', body: p.title || '' }),
     recap: (p) => ({ title: 'Bilan de la soirée publié', body: p.title || '' }),
+    // 2.2.1 (lot « Serveur serein ») : alertes automatiques aux administrateurs (services/alerts.js), hors campagne
+    admin_alert: (p) => ({ title: `${ALERT_TITLE.fr[p.action] || 'Alerte'} : ${p.label || ''}`, body: p.text || '' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -55,6 +62,7 @@ const TEXT = {
     init_call: (p) => ({ title: 'Roll initiative!', body: p.name ? `${p.name}: enter your die or roll` : '' }),
     pause: (p) => ({ title: p.action === 'resumed' ? 'Back to the game' : 'Break', body: p.title || '' }),
     recap: (p) => ({ title: 'Session recap published', body: p.title || '' }),
+    admin_alert: (p) => ({ title: `${ALERT_TITLE.en[p.action] || 'Alert'}: ${p.label || ''}`, body: p.text || '' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
@@ -107,7 +115,10 @@ export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push =
     if (answer) payload = { ...payload, answer };
   }
   if (store) ctx.db.prepare('INSERT INTO notifications (id, user_id, campaign_id, kind, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, userId, campaignId, kind, JSON.stringify(payload), t);
-  ctx.hub?.publish(campaignId, { kind: 'notification', id, action: 'created', notification: { id, kind, payload, createdAt: t } }, (a) => a.userId === userId);
+  const evt = { kind: 'notification', id, action: 'created', notification: { id, kind, payload, createdAt: t, campaignId: campaignId || null } };
+  // hors campagne (alertes aux administrateurs) : à toutes les connexions du destinataire, quelle que soit la campagne ouverte
+  if (campaignId) ctx.hub?.publish(campaignId, evt, (a) => a.userId === userId);
+  else ctx.hub?.publishAll(evt, (a) => a.userId === userId);
   if (push) sendPush(ctx, userId, kind, payload, campaignId).catch((e) => ctx.log.warn('push', e?.message));
   return id;
 }
@@ -125,7 +136,8 @@ async function sendPush(ctx, userId, kind, payload, campaignId) {
   if (prefs.push === false || (prefs.pushKinds && prefs.pushKinds[kind] === false)) return;
   const subs = ctx.db.prepare('SELECT endpoint, keys FROM push_subscriptions WHERE user_id = ?').all(userId);
   const msg = render(kind, payload, urow?.lang);
-  const body = JSON.stringify({ ...msg, kind, campaignId, payload, url: `/#/c/${campaignId}` });
+  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : '/#/';
+  const body = JSON.stringify({ ...msg, kind, campaignId, payload, url });
   for (const s of subs) {
     try { await wp.sendNotification({ endpoint: s.endpoint, keys: JSON.parse(s.keys) }, body, { TTL: 3600 }); } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) ctx.db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(s.endpoint);
@@ -133,15 +145,16 @@ async function sendPush(ctx, userId, kind, payload, campaignId) {
   }
 }
 
+/** Notifications d'un compte : d'une campagne (et celles hors campagne, comme les alertes d'administration), ou toutes. */
 export function list(ctx, userId, { campaignId, unread = false, limit = 50 } = {}) {
   const where = ['user_id = ?']; const p = [userId];
-  if (campaignId) { where.push('campaign_id = ?'); p.push(campaignId); }
+  if (campaignId) { where.push('(campaign_id = ? OR campaign_id IS NULL)'); p.push(campaignId); }
   if (unread) where.push('read_at IS NULL');
   return ctx.db.prepare(`SELECT id, campaign_id AS campaignId, kind, payload, read_at AS readAt, created_at AS createdAt FROM notifications WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`).all(...p, Math.min(200, Number(limit) || 50))
     .map((n) => ({ ...n, payload: parseJson(n.payload) }));
 }
 export function unreadCount(ctx, userId, campaignId) {
-  return ctx.db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read_at IS NULL AND (? IS NULL OR campaign_id = ?)').get(userId, campaignId || null, campaignId || null).n;
+  return ctx.db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read_at IS NULL AND (? IS NULL OR campaign_id = ? OR campaign_id IS NULL)').get(userId, campaignId || null, campaignId || null).n;
 }
 export function markRead(ctx, userId, ids) {
   const t = now();

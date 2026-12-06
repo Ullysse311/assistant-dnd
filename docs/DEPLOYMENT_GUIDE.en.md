@@ -774,7 +774,11 @@ Administrators can run the same health check in the app: **Settings → Administ
 
 Docker logs are capped at 5 files of 10 MB per service, so they will not fill up the disk.
 
-**Get alerted automatically** (optional, free):
+**Alerts in the app** (2.2.1, nothing to install): the Grimoire reruns the health check every hour. If a backup is missing or late, the disk is filling up, the database, schema or web client has a problem, or errors show up, every administrator gets a notification in the bell (plus push on devices where they allowed it), a daily reminder while it lasts, then “Resolved”. **Settings → Administration → Automatic alerts** shows ongoing problems and offers “Check now” and “Send me a test alert” (handy to check push on your phone). The settings `ALERTS=0` (turn off the automatic checks) and `ALERTS_EVERY_MIN` (minutes between two checks, 60 by default) go in `deploy/.env`. Nothing leaves the server.
+
+**Error log**: **Settings → Administration → Error log** groups the server's internal errors and those members' browsers run into (how many times, where, when, with which version). “Copy report” gives you text to paste to Claude or whoever maintains the app; “Mark as seen” calms the alert. No game data goes in (no note text, no identifiers in addresses), and errors are kept for 30 days.
+
+**Get alerted outside the app** (optional, free): useful if the whole server goes down, since the app can then send nothing.
 
 - **healthchecks.io** (free plan: 20 checks): create a check with a period of 1 day and a grace time of 2 hours, and copy its ping URL (`https://hc-ping.com/…`) into `HEALTHCHECK_PING_URL` in `deploy/.env`. `backup.sh` reports the start, success or failure of every backup, and you get an email if a backup fails or does not run.
 - **Uptime Kuma** (open source; install it **on a different machine** from the server it monitors, such as a Raspberry Pi) or any HTTP monitoring service: monitor `https://grimoire.example.com/api/health` (expected response: `"ok":true`) and the certificate's expiry date.

@@ -15,6 +15,7 @@ import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, ca
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
+import { alertsPanel, errorsPanel } from './_admin-surveillance.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
 import { hiddenActions } from './_masquer.js';
@@ -188,7 +189,8 @@ function notifications(ctx) {
       : st === 'off' ? `<button type="button" class="btn primary" data-a="ou-push-on"${ctx.ui.pushBusy ? ' disabled aria-busy="true"' : ''}>${icon('bell')}<span>${th('outils.push.enable')}</span></button>` : '';
     device = sub(th('outils.push.device'), `<p class="hint">${th('outils.push.hint')}</p><p data-key="push-st"><span class="pill${st === 'on' ? ' ok' : st === 'denied' ? ' bad' : ''}">${th('outils.push.state.' + st)}</span></p>${btn}`, 'n-dev');
   }
-  return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${PUSH_KINDS.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
+  const pushKinds = ctx.me?.isAdmin ? [...PUSH_KINDS, 'admin_alert'] : PUSH_KINDS; // alertes d'administration (2.2.1)
+  return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
     ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}`;
 }
@@ -595,7 +597,9 @@ function admin(ctx) {
       ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
-    ${sub(th('sante.title'), health(ctx), 'ad-health')}`;
+    ${sub(th('sante.title'), health(ctx), 'ad-health')}
+    ${sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts')}
+    ${sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors')}`;
 }
 
 /** Santé du serveur : bilan à la demande (GET /api/admin/health, textes déjà dans la langue du compte). */

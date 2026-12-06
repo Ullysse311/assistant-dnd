@@ -197,6 +197,8 @@ With Claude, two prompts help you: **Prepare my session (GM)** (quests, rumors, 
 - **Administration log**: every action on accounts, memberships, invitations, campaigns and backups, most recent first ("Julien blocked Rémy", "Rémy created their account with an invitation from Noah (…)"), with **Show more**. It updates live when another administrator acts.
 - **Backups**: see below.
 - **Server health** → **Check**: the same report as `admin.sh doctor`, with what to do for each item.
+- **Automatic alerts**: the report reruns by itself every hour. A problem (missing or late backup, disk nearly full, database or app failing, new errors) reaches you in the bell, and by push if you allowed it (Settings → Notifications → “Server alerts”), with a daily reminder while it lasts, then “Resolved”. **Check now** reruns the report; **Send me a test alert** checks that alerts reach this device.
+- **Error log**: errors from the server and those members’ browsers run into, grouped (how many times, where, when, which version). **Copy report** gives you text to paste to Claude or whoever maintains the app; **Mark as seen** (or **Mark all as seen**) calms the alert. No game data is recorded.
 
 A reset link, an invitation or a table screen stops working if the person who created it loses their rights (administrator rights removed, no longer GM) or is blocked.
 
