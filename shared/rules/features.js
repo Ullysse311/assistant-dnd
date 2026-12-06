@@ -9,6 +9,7 @@ import { classStats, getSpecies, profBonus } from './classes.js';
 import { worn } from './items.js';
 import { incapacitated } from './effects.js';
 import { FEATURE_FR } from './progression.js';
+import { creatureName } from '../creatures.js';
 
 const classLevel = (s, id) => (s.classes || []).filter((e) => e.id === id).reduce((t, e) => t + e.level, 0);
 const subLevel = (s, id, sub) => (s.classes || []).filter((e) => e.id === id && e.subclass === sub).reduce((t, e) => t + e.level, 0);
@@ -120,9 +121,14 @@ export const FEATURES = [
   { id: 'wild-shape', en: 'Wild Shape', fr: 'Forme sauvage', page: 42, req: (s) => (classLevel(s, 'druid') >= 2 ? 1 : 0), resource: 'wild-shape', cost: 1, action: 'bonus',
     run: (s, a, X) => {
       const lvl = classLevel(s, 'druid');
+      // 2.4 (J3) : forme connue de la fiche (créature « wildshape ») ; sa carte (CA, vitesses, attaques) suit l'effet
+      const known = a.creature ? (Array.isArray(s.creatures) ? s.creatures : []).find((c) => c && c.kind === 'wildshape' && c.id === a.creature) : null;
+      if (a.creature && !known) X.fail(X.t('Forme inconnue : ajoute-la d’abord à tes formes connues.', 'Unknown form: add it to your known forms first.'), 'wild-form-unknown');
+      const formEn = known ? creatureName(known, 'en') : a.form, formFr = known ? creatureName(known, 'fr') : a.form;
       X.tempHp(lvl); // « When you assume a Wild Shape form, you gain a number of Temporary Hit Points equal to your Druid level » (p. 43)
-      X.addEffect({ feature: 'wild-shape', en: `Wild Shape${a.form ? ` (${a.form})` : ''}`, fr: `Forme sauvage${a.form ? ` (${a.form})` : ''}`, rounds: 0, endsOnIncap: true });
-      return { d: X.t(`${lvl} PV temporaires · ${Math.floor(lvl / 2)} h au plus`, `${lvl} Temporary HP · up to ${Math.floor(lvl / 2)} hours`) };
+      X.addEffect({ feature: 'wild-shape', en: `Wild Shape${formEn ? ` (${formEn})` : ''}`, fr: `Forme sauvage${formFr ? ` (${formFr})` : ''}`, rounds: 0, endsOnIncap: true, ...(known ? { creature: known.id } : {}) });
+      const st = known ? X.t(` · ${formFr} : CA ${known.ac}`, ` · ${formEn}: AC ${known.ac}`) : '';
+      return { d: X.t(`${lvl} PV temporaires · ${Math.floor(lvl / 2)} h au plus`, `${lvl} Temporary HP · up to ${Math.floor(lvl / 2)} hours`) + st };
     } },
   // Sorcellerie incarnée (ensorceleur 7, p. 66) : sans utilisation restante, 2 points de sorcellerie (sur demande : a.points)
   { id: 'innate-sorcery', en: 'Innate Sorcery', fr: 'Sorcellerie innée', page: 65, req: (s) => (classLevel(s, 'sorcerer') >= 1 ? 1 : 0), resource: 'innate-sorcery', cost: 1, action: 'bonus',
@@ -252,7 +258,7 @@ export function featureAction(K) {
       heal: (n) => { const before = s.hp.current; if (n > 0) K.heal(s, { amount: n, reason: t(def.fr, def.en) }, ctx).msgs.forEach((m) => msgs.push(m)); return s.hp.current - before; },
       tempHp: (n) => { const before = s.hp.temp; s.hp.temp = Math.max(before, n); if (n < before) msgs.push(K.M('info', t(`Déjà ${before} PV temporaires : on garde le plus grand.`, `Already ${before} Temporary Hit Points: you keep the higher amount.`), 'temp-keep-highest', { before })); return s.hp.temp - before; },
       // nom stocké « EN (FR) » comme les états (la fiche ne dépend pas de la langue de l'action) ; un seul effet par aptitude
-      addEffect: (e) => { s.effects = (s.effects || []).filter((x) => x.feature !== e.feature); s.effects.push({ id: `fx-${e.feature}`, name: e.en === e.fr ? e.en : `${e.en} (${e.fr})`, nameEn: e.en, rounds: e.rounds || 0, note: '', feature: e.feature, ...(e.endsOnIncap ? { endsOnIncap: true } : {}), ...(e.endsOn ? { endsOn: e.endsOn } : {}) }); },
+      addEffect: (e) => { s.effects = (s.effects || []).filter((x) => x.feature !== e.feature); s.effects.push({ id: `fx-${e.feature}`, name: e.en === e.fr ? e.en : `${e.en} (${e.fr})`, nameEn: e.en, rounds: e.rounds || 0, note: '', feature: e.feature, ...(e.endsOnIncap ? { endsOnIncap: true } : {}), ...(e.endsOn ? { endsOn: e.endsOn } : {}), ...(e.creature ? { creature: e.creature } : {}) }); },
       regain: (rid, n) => { const x = s.resources[rid]; if (!x) return 0; const k = n === 'all' ? x.used : Math.min(x.used, n); x.used -= k; return k; },
       endConcentration: (why) => K.endConcentration(s, msgs, ctx, why),
       concentrate: (spell) => { if (s.concentration) msgs.push(K.M('info', t(`Fin de la concentration sur ${s.concentration.spell}.`, `Concentration on ${s.concentration.spell} ends.`), 'concentration-replaced')); s.concentration = { spell, since: ctx.now || new Date().toISOString() }; },

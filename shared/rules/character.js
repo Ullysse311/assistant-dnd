@@ -24,6 +24,8 @@ import { TOOLS, toolEntry } from './tools.js';
 import { PROGRESSION_ACTIONS } from './progression.js';
 import { speciesSpells, speciesResistance } from './species.js';
 import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls.js';
+import { normalizeCreatures } from '../creatures.js';
+import { CREATURE_ACTIONS } from './creatures.js';
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -201,6 +203,7 @@ function normalize(s, defaultName = 'Sans nom') {
   s.exhaustion = clamp(int(s.exhaustion), 0, 6);
   s.inspiration = !!s.inspiration;
   s.rolls = cleanRolls(s.rolls); // jets enregistrés (2.3, J6)
+  if (s.creatures !== undefined) s.creatures = normalizeCreatures(s.creatures); // créatures du personnage (2.4, J3)
   s.concentration = s.concentration && typeof s.concentration === 'object' ? { spell: str(s.concentration.spell) || 'sort', ...(s.concentration.since ? { since: s.concentration.since } : {}) } : null;
   s.slots = Object.fromEntries(Object.entries(s.slots || {}).filter(([l]) => int(l) >= 1 && int(l) <= 9)
     .map(([l, v]) => { const mx = Math.max(0, int(v?.max)); const o = { max: mx, used: Math.max(0, int(v?.used)) }; if (int(v?.extra) > 0) o.extra = int(v.extra); return [String(int(l)), o]; }));
@@ -1934,7 +1937,7 @@ H.feature = featureAction(featureTools);
 H.xp = xpAction({ M, fail, num });
 // ------------------------------------------------------------ actions des modules sorts et progression (spells.js, progression.js)
 // Chaque module décrit ses actions { name, fr, en, args, run(s, a, ctx, api) } ; elles passent par apply() comme les autres.
-const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS];
+const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS]; // 2.4 (J3) : créatures du personnage
 const EXT_API = Object.freeze({ H, M, num, derive, sync, log: combatLog, speciesSpells });
 for (const x of EXT_ACTIONS) H[x.name] = (s, a, ctx) => x.run(s, a, ctx, EXT_API);
 
@@ -2000,7 +2003,7 @@ export const ACTIONS = Object.freeze([
   ['itemCharges', 'Charges d’un objet', 'Item charges', 'id|query, op?: use|recover|set|reset, n?, value?, max?, reset?: manual|long'],
   ['throwWeapon', 'Lancer une arme (suivie pour le ramassage)', 'Throw a weapon (tracked for pick-up)', 'id|query, n?'],
   ['pickUp', 'Ramasser des armes lancées', 'Pick up thrown weapons', 'id|query, n?'],
-  ['feature', 'Utiliser une aptitude du SRD (dépense, soins, PV temporaires, effet)', 'Use an SRD feature (spend, heal, Temporary HP, effect)', 'id, given?: number[], focus?, n?, cure?, target?: self|other, mode?: heal|harm, atInitiative?, form?'],
+  ['feature', 'Utiliser une aptitude du SRD (dépense, soins, PV temporaires, effet)', 'Use an SRD feature (spend, heal, Temporary HP, effect)', 'id, given?: number[], focus?, n?, cure?, target?: self|other, mode?: heal|harm, atInitiative?, form?, creature?'],
   ['stock', 'Réserve : ajouter ou retirer (pain +3)', 'Stock: add or remove (bread +3)', 'id|name, delta | set'],
   ['xp', 'Points d’expérience (ajout, correction, retrait d’une ligne)', 'Experience Points (add, correct, remove an entry)', 'amount, reason?, session?, by? | set | remove'],
   ...EXT_ACTIONS.map((x) => [x.name, x.fr, x.en, x.args]),
