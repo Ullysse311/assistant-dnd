@@ -297,6 +297,8 @@ export function create(ctx, actor, input) {
   guardCreate(actor, v.type, v.data || {});
   guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
+  // bilan de la soirée : data.recapCard ne s'écrit que par services/recap.js (MJ), jamais à la création d'une entrée
+  if (v.type === 'session' && v.data && typeof v.data === 'object') delete v.data.recapCard;
   const t = now();
   const id = newId();
   const visibility = v.visibility || 'private';
@@ -335,10 +337,15 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
   // boutique du marchand : tenue et modifiée par le MJ seul (prix et stock ; les achats passent par services/shops.js)
   if (!actor.isGm && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
-  if (v.data !== undefined) v.data = guardMapWrite(actor, row, parseJson(row.data), v.data);
+  // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
+  // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)
+  const type = v.type || row.type;
+  const retyped = type !== row.type;
+  if (retyped && v.data === undefined && (type === 'map' || type === 'session')) v.data = parseJson(row.data);
+  if (v.data !== undefined) v.data = retyped ? guardMapWrite(actor, { ...row, type }, {}, v.data) : guardMapWrite(actor, row, parseJson(row.data), v.data);
   // bilan de la soirée : data.recapCard (lignes retirées, écran de table, publication) ne s'écrit que par services/recap.js
-  if (v.data !== undefined && row.type === 'session') {
-    const keep = parseJson(row.data).recapCard;
+  if (v.data !== undefined && type === 'session' && v.data && typeof v.data === 'object') {
+    const keep = row.type === 'session' ? parseJson(row.data).recapCard : undefined;
     if (keep === undefined) delete v.data.recapCard; else v.data.recapCard = keep;
   }
   if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);

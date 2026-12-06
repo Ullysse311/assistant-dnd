@@ -209,6 +209,29 @@ test('une nouvelle soirée fait quitter le bilan de l’écran de table', async 
   await P.gm.put(`${B}/sessions/${sid}/recap`, { tv: false });
 });
 
+test('audit 2.2 : un joueur ne glisse pas de faux bilan (recapCard) ni de plateau sur l’écran de table, ni à la création ni par un changement de type', async () => {
+  // une note « bilan » fabriquée et une soirée qui la désigne, affichée sur l'écran de table
+  const fake = (await P.julien.post(`${B}/entries`, { type: 'note', title: 'Faux bilan', visibility: 'group', data: { kind: 'session-recap', snapshot: { session: { title: 'SECRET-FAUX' }, distinctions: [] } } })).body;
+  const card = { tv: true, tvAt: '9999-12-31T00:00:00.000Z', entryId: fake.id, publishedAt: '2026-01-01T00:00:00.000Z' };
+  const s1 = await P.julien.post(`${B}/entries`, { type: 'session', title: 'Fausse soirée', visibility: 'group', data: { status: 'ended', startedAt: '2026-01-01T20:00:00.000Z', endedAt: '2026-01-01T23:00:00.000Z', recapCard: card } });
+  assert.equal(s1.status, 201, JSON.stringify(s1.body));
+  const g1 = await P.gm.get(`${B}/entries/${s1.body.id}`);
+  assert.equal(g1.body.data.recapCard, undefined, 'recapCard retiré à la création');
+  // par changement de type : une note portant recapCard devient une soirée
+  const n2 = (await P.julien.post(`${B}/entries`, { type: 'note', title: 'Note', visibility: 'group', data: { status: 'ended', startedAt: '2026-01-01T20:00:00.000Z', recapCard: card } })).body;
+  const r2 = await P.julien.patch(`${B}/entries/${n2.id}`, { type: 'session' });
+  assert.equal(r2.status, 200, JSON.stringify(r2.body));
+  assert.equal((await P.gm.get(`${B}/entries/${n2.id}`)).body.data.recapCard, undefined, 'recapCard retiré au changement de type');
+  const tv = (await srv.client().get(`/api/display/${tok}`)).body;
+  assert.ok(!tv.recap || !SECRETS.test(JSON.stringify(tv.recap)), 'rien du faux bilan sur l’écran');
+  assert.equal((await P.remy.get(`${B}/sessions/${s1.body.id}/recap`)).status, 404, 'pas de « bilan publié » fabriqué');
+  // une note portant un plateau « sur l'écran de table » devenue carte : le plateau ne passe pas
+  const n3 = (await P.julien.post(`${B}/entries`, { type: 'note', title: 'SECRET-CARTE', visibility: 'group', data: { board: { tv: true, tvAt: '9999-12-31T00:00:00.000Z', tokens: [] } } })).body;
+  assert.equal((await P.julien.patch(`${B}/entries/${n3.id}`, { type: 'map' })).status, 200);
+  assert.ok(!SECRETS.test(JSON.stringify((await srv.client().get(`/api/display/${tok}`)).body.board || {})), 'la carte du joueur ne s’impose pas sur l’écran');
+  for (const id of [fake.id, s1.body.id, n2.id, n3.id]) await P.julien.del(`${B}/entries/${id}`);
+});
+
 test('statistiques de la compagnie : toutes les soirées, dés selon le partage, rien de privé', async () => {
   const j = await P.julien.get(`${B}/party-stats`);
   assert.equal(j.status, 200, j.text);
