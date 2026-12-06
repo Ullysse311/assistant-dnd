@@ -21,6 +21,7 @@ import { maisonPanel, maisonActions } from './_maison.js';
 import { hiddenActions } from './_masquer.js';
 import { desSection, desActions } from './_des-reglages.js';
 import { securiteSection } from './_securite.js';
+import { campagneVie, consentBlock, adminCampaignsPanel, adminCreatorsPanel, adminImportPanel } from './_campagnes.js'; // 2.6 (A13 + A8)
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -157,7 +158,8 @@ function confidentialite(ctx) {
   return `${sub(th('settings.notes'), `${seg(ctx, 'defaultVisibility', [['private', 'vis.private'], ['gm', 'liens.vis.gm'], ['group', 'vis.group']], ['gm', 'group'].includes(p.defaultVisibility) ? p.defaultVisibility : 'private', 'settings.notes')}<p class="hint">${th('outils.visHint')}</p>`, 'c-vis')}
     ${sub(th('outils.share.title'), `<p class="hint">${th('outils.share.hint')}</p>${chars}`, 'c-chars')}
     ${sub(th('outils.dice.title'), check(ctx, 'diceStats', p.diceStats === true, t('outils.dice.on'), t('outils.dice.hint')), 'c-dice')}
-    ${sub(th('outils.rp.title'), check(ctx, 'aiRpLines', p.aiRpLines === true, t('outils.rp.on'), t('outils.rp.hint')), 'c-rp')}`;
+    ${sub(th('outils.rp.title'), check(ctx, 'aiRpLines', p.aiRpLines === true, t('outils.rp.on'), t('outils.rp.hint')), 'c-rp')}
+    ${consentBlock(ctx)}`;
 }
 
 // ------------------------------------------------------------ Notifications
@@ -440,7 +442,8 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'gdYear', label: t('outils.gd.year'), type: 'number', min: -99999, max: 99999, value: gd?.year ?? 1, keep: false })}
       <div class="row full"><button type="submit" class="btn">${icon('check')}<span>${th('outils.gd.set')}</span></button></div></form>`;
 
-  return `<form class="form" data-form="ou-camp" data-key="f-camp" novalidate>
+  const vie = campagneVie(ctx); // 2.6 (A13 + A8) : place et IA, cycle de vie (archivée : bandeau en tête)
+  return `${vie.top}<form class="form" data-form="ou-camp" data-key="f-camp" novalidate>
       ${fieldHtml({ id: 'campName', label: t('outils.camp.name'), value: c.name || '', required: true, maxlength: 120 })}
       ${fieldHtml({ id: 'campGuild', label: t('outils.camp.guild'), value: st.guildName || '', maxlength: 60 })}
       <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'campLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], st.lang === 'fr' ? 'fr' : 'en', t('outils.camp.lang'))}<span class="hint">${th('outils.camp.langHint')}</span></fieldset>
@@ -453,7 +456,8 @@ function campagne(ctx) {
     ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
     ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
     ${sub(th('outils.gd.title'), dateForm, 'k-date')}
-    ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}`;
+    ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}
+    ${vie.subs}`;
 }
 
 // ------------------------------------------------------------ Campagne : réglages de jeu (2.0, chantier H)
@@ -559,6 +563,8 @@ function auditLine(ctx, a) {
     what: a.campaignName ? `${a.campaignName}${a.detail?.role ? ` · ${t('role.' + a.detail.role)}` : ''}${a.detail?.makeAdmin ? ` · ${t('adm.pending.admin')}` : ''}` : `${t('adm.log.account')}${a.detail?.makeAdmin ? ` · ${t('adm.pending.admin')}` : ''}`, action: a.action,
     // sauvegardes (QA MJ-25)
     file: a.detail?.name || '?', size: a.detail?.bytes != null ? bytesText(a.detail.bytes, ctx.lang) : '?',
+    // campagnes (2.6, A13 + A8) : limite d'un MJ autonome, comptes créés à l'import, modèle d'un clone
+    n: a.detail?.maxCampaigns ?? a.detail?.accounts ?? '?', source: a.detail?.sourceName ? (ctx.lang === 'en' ? `“${a.detail.sourceName}”` : `« ${a.detail.sourceName} »`) : '?',
   };
   if (ctx.lang === 'en') vars.campaign = a.campaignName ? `“${a.campaignName}”` : '?';
   const key = `adm.log.${a.action}`;
@@ -598,6 +604,9 @@ function admin(ctx) {
         <fieldset class="field full"><legend>${th('rules.choose')}</legend>${rulesetPicker(ctx, 'admCampRules', 'srd52')}<p class="hint">${th('rules.chooseHint')}</p></fieldset>
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
       ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
+    ${sub(th('cv.adm.camps.title'), adminCampaignsPanel(ctx), 'ad-camps')}
+    ${sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators')}
+    ${sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport')}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
     ${sub(th('sante.title'), health(ctx), 'ad-health')}

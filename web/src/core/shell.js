@@ -129,6 +129,14 @@ export function renderSync() {
   el.replaceWith(tpl.content.firstChild);
 }
 
+// ------------------------------------------------------------ campagne archivée (2.6, A8)
+/** Lecture seule pour tous : bandeau permanent, avant ceux des écrans ; le MJ la désarchive dans Réglages → Campagne. */
+function archivedBanner(ctx) {
+  if (!ctx.cid || !ctx.campaign?.archivedAt) return '';
+  const manage = ctx.role === 'gm' && ctx.view?.id !== 'settings' ? `<div class="tb-acts"><a class="btn tb-btn" data-key="cv-arch-go" href="${esc(href({ cid: ctx.cid, view: 'settings', id: 'campagne' }))}">${th('cv.archived.manage')}</a></div>` : '';
+  return `<section class="tb-turn cv-archbar" data-key="cv-archbar" aria-labelledby="cv-archbar-t"><div class="tb-txt">${icon('lock')}<b id="cv-archbar-t">${th('cv.archived.banner')}</b><span>${th('cv.archived.sub')}</span></div>${manage}</section>`;
+}
+
 // ------------------------------------------------------------ rendu
 /** Dessine l'en-tête, le bandeau, les onglets de l'espace, la barre et le rail pour le contexte courant. */
 export function render(ctx) {
@@ -150,7 +158,8 @@ export function render(ctx) {
     return { banner, live, hud };
   });
   shellDeps = ext.deps;
-  const { banner, live, hud } = ext.result;
+  const { live, hud } = ext.result;
+  const banner = archivedBanner(ctx) + ext.result.banner;
   const root = document.getElementById('app');
   root?.classList.toggle('rail-wide', !!ctx.prefs?.railWide);
   if (root) root.dataset.space = here?.space.id || '';

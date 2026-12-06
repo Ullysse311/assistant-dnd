@@ -288,6 +288,8 @@ export function notifText(n, t) {
   const p = n?.payload || {};
   // 2.2.1 : alerte automatique aux administrateurs (libellé et texte déjà dans la langue du destinataire)
   if (n?.kind === 'admin_alert') return { title: t(`alert.notif.${ALERT_ACTIONS.includes(p.action) ? p.action : 'raised'}`, { label: p.label || '' }), body: String(p.text || '') };
+  // 2.6 (A8) : campagne transmise, le destinataire en devient MJ
+  if (n?.kind === 'campaign_transferred') return { title: t('cv.notif.title', { campaign: p.campaign || '' }), body: p.by ? t('cv.notif.by', { by: p.by }) : t('cv.notif.body') };
   // 2.4 (M7) : événement programmé atteint par le temps de jeu
   if (n?.kind === 'game_event') return { title: t('ge.notif', { title: p.title || '' }), body: t('ge.notifBody') };
   // 2.4 (J4) : « Donner à… » (ce qui est donné, déjà écrit dans les deux langues par le serveur)
@@ -319,6 +321,7 @@ export function notifTarget(n) {
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'gift') return { view: 'sac', id: null }; // 2.4 (J4) : la carte « Dons » du sac
   if (n?.kind === 'game_event') return { view: 'ecran-mj', id: null }; // 2.4 (M7) : Outils → Horloges
+  if (n?.kind === 'campaign_transferred') return { view: 'settings', id: 'campagne' }; // 2.6 (A8) : Réglages → Campagne
   if (n?.kind === 'downtime') return { view: 'intermedes', id: null }; // 2.4 (J1)
   if (n?.kind === 'session') return { view: 'session', id: null };
   if (n?.kind === 'recap') return { view: 'bilan', id: p.sessionId || null }; // bilan de la soirée publié par le MJ

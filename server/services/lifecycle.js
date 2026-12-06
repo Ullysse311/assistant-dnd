@@ -150,7 +150,10 @@ export function cloneCampaign(ctx, user, cid, { name } = {}) {
   const plan = clonePlan(ctx, user, cid);
   const src = plan.c;
   const nm = str(name || `${src.name} (2)`, { name: 'nom', min: 1, max: 120 });
-  const settings = checkSettings(cloneSettings(parseJson(src.settings)), { creating: true });
+  const srcSettings = parseJson(src.settings);
+  const settings = checkSettings(cloneSettings(srcSettings), { creating: true });
+  // vues proposées par le MJ : écrites seulement par leurs routes (checkSettings les retire), reprises telles quelles
+  if (srcSettings.layoutTemplates !== undefined) settings.layoutTemplates = srcSettings.layoutTemplates;
   // quotas du nouveau : ceux du droit du MJ autonome ; pour un administrateur, ceux de la campagne d'origine
   const quota = grant ? { storageMb: grant.storageMb, aiCalls: grant.aiCalls, aiPeriod: grant.aiPeriod } : quotaOf(ctx, src.id);
   if (quota.storageMb != null && plan.bytes > quota.storageMb * MB) {
