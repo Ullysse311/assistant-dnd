@@ -1,5 +1,26 @@
 # Journal des versions
 
+## 2.6.0 (6 décembre 2026) — plusieurs MJ, plusieurs campagnes : MJ autonomes, quotas, archiver et transmettre, modules au choix, MJ d'une sortie
+
+**Migration 013, automatique et additive** : trois colonnes neuves sur les campagnes (`archived_at`, `archived_by`, `created_by`) et quatre tables neuves (`campaign_creators`, `campaign_quotas`, `ai_usage`, `export_consents`), créées au démarrage. Rien n'est modifié ni supprimé ; une campagne sans réglage ne voit rien changer. Pour l'administrateur : déployer l'archive ; un réglage facultatif, `MAX_CAMPAIGN_IMPORT_MB` (2048 par défaut), borne la taille d'une campagne importée depuis un autre Grimoire.
+
+En bref :
+
+- **MJ autonomes** : l'administrateur donne à un compte le droit de créer ses campagnes, avec un nombre de campagnes actives et des quotas (place des fichiers, requêtes IA sur la clé partagée) ; le MJ suit ses jauges dans Réglages → Campagne.
+- **Cycle de vie d'une campagne** : archiver (lecture seule pour tous, sans notifications ni rappels) et désarchiver, cloner comme modèle (réglages, contenu maison, outils du MJ, squelette du wiki ; rien de privé ni de la partie), transmettre à un autre membre.
+- **Exporter et importer une campagne** : archive `.tar.gz` (données et fichiers) ; le privé d'un membre ne part qu'avec son accord ; l'administrateur d'un autre Grimoire l'importe, avec un aperçu et le rattachement des personnes.
+- **Modules au choix du MJ** : expéditions, équité, disponibilités, carte de région, intermèdes, butin, dîme, marchand, registres, succès, livre, citations, rumeurs, Claude, Slack s'éteignent un à un (préréglages « Campagne classique », « West Marches », « Tout ») ; un module éteint est refusé par le serveur, ses données restent et reviennent quand on le rallume. Vocabulaire de la campagne réglable (guilde, dîme, expéditions, nom de l'espace), en français et en anglais.
+- **Plusieurs MJ par campagne** : notes de préparation « moi seul » ou « tous les MJ » ; un MJ désigné pour chaque sortie, ou un joueur MJ invité le temps d'une sortie (il ne voit rien d'autre de la campagne qu'un joueur) ; espace MJ de la sortie, soirée de la sortie, passation écrite aux autres MJ.
+
+En détail :
+
+- **MJ autonomes et quotas** (A13) : Réglages → Administration → **MJ autonomes** ; « Créer ma campagne » apparaît sur l'écran des campagnes d'un compte qui en a le droit. La place des fichiers est vérifiée à l'envoi (413 `quota_storage`, chiffres dans le message) ; une requête IA n'est comptée que sur la clé de la campagne ou du serveur, jamais sur celle d'un joueur, et elle est rendue si l'appel échoue (429 `quota_ai`). Tout geste de l'administrateur va au journal d'administration.
+- **Archiver, cloner, transmettre** (A8) : une campagne archivée affiche un bandeau, refuse toute écriture (API et connecteur, 403 `campaign_archived`) sauf les préférences de chacun et le départ ; ses écrans de table restent lisibles. Transmettre : l'ancien MJ reste MJ ou devient joueur, le nouveau reçoit « Tu mènes maintenant… ». Le clone obtient de nouveaux identifiants et une copie des fichiers cités.
+- **Export et import** (A8) : mot de passe redemandé à l'export ; Réglages → Confidentialité : chacun donne ou retire son accord pour ses données privées. Import par l'administrateur : envoi par morceaux de 4 Mo (rien à régler dans Caddy), aperçu, chaque personne rattachée à un compte existant ou à un compte neuf sans mot de passe utilisable (lui envoyer un lien de réinitialisation). Prévoir sur le disque environ trois fois la taille de l'archive pendant l'import.
+- **Modules** (A14) : Réglages → **Modules** (MJ). Un module éteint quitte la navigation, les menus, le tableau de bord, le tutoriel et l'écran du MJ pour tout le monde ; son adresse affiche « module désactivé » (avec **Rallumer « … »** pour le MJ) ; le serveur le refuse partout (403 `module_off`, nom du module dans la réponse), connecteur Claude compris ; ses notifications et rappels se taisent. Dîme éteinte : plus de nouvelle dîme sur un butin. Éteindre les expéditions éteint aussi les MJ invités et l'espace MJ des sorties.
+- **Plusieurs MJ** (M13) : sur une expédition, ligne **MJ de la sortie** et **Je la mène** ; un MJ invité a une période (début et fin, 90 jours au plus) et une portée qui s'éteint avec elle, avec l'annulation de la sortie ou le retrait de la désignation. Il lit l'expédition et ses notes « MJ », écrit ses propres notes de sortie, valide, clôt et rouvre sa sortie, lance sa soirée ; les XP restent au MJ de la campagne. Les rappels d'une sortie vont à son MJ plutôt qu'à tous les MJ. Filtre **Mes sorties** dans les expéditions et sur l'écran du MJ.
+- **Pour les développeurs** : `shared/campagnes.js`, `shared/modules.js`, `shared/gmteam.js` (logique commune) ; `settings.modules = { off: [...] }` et `settings.vocab` validés par `checkSettings` ; acteur « MJ de l'expédition X » (`actor.expGm`, recalculé à chaque requête, `isGm` reste faux) ; `data.gm` et `data.handover` des expéditions jamais écrits par les routes communes.
+
 ## 2.5.0 (6 décembre 2026) — donjons et plateau : créatures du personnage, salles de donjon, pièges du SRD, vision et lumière
 
 **Aucune migration** : tout tient dans les fiches et les données des cartes déjà en place. Rien à faire pour l'administrateur, sinon déployer l'archive.

@@ -2,6 +2,27 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.6.0 (6 December 2026) — several GMs, several campaigns: self-service GMs, quotas, archive and hand over, optional modules, GM of an outing
+
+**Migration 013, automatic and additive**: three new columns on campaigns (`archived_at`, `archived_by`, `created_by`) and four new tables (`campaign_creators`, `campaign_quotas`, `ai_usage`, `export_consents`), created at startup. Nothing is changed or deleted; a campaign with no new settings sees no change. For the administrator: deploy the archive; one optional setting, `MAX_CAMPAIGN_IMPORT_MB` (2048 by default), caps the size of a campaign imported from another Grimoire.
+
+In short:
+
+- **Self-service GMs**: the administrator lets an account create its own campaigns, with a number of active campaigns and quotas (file storage, AI requests on the shared key); the GM sees the gauges in Settings → Campaign.
+- **Campaign life cycle**: archive (read-only for everyone, no notifications or reminders) and unarchive, clone as a template (settings, homebrew, GM tools, wiki skeleton; nothing private and nothing from play), hand over to another member.
+- **Export and import a campaign**: a `.tar.gz` archive (data and files); a member's private data leaves only with their consent; the administrator of another Grimoire imports it, with a preview and people matched to accounts.
+- **Modules chosen by the GM**: expeditions, fairness, availability, region map, downtime, loot, tithe, merchant, registers, achievements, book, quotes, rumors, Claude and Slack can each be turned off (presets “Classic campaign”, “West Marches”, “Everything”); the server refuses a module that is off, and its data stays and comes back when it is turned on again. Campaign wording can be changed (guild, tithe, expeditions, name of the space), in French and English.
+- **Several GMs per campaign**: prep notes "Only me" or "Every GM"; a GM assigned to each outing, or a player made guest GM for one outing (they see nothing else of the campaign beyond what a player sees); the outing's GM space, the outing's session, a written handover for the other GMs.
+
+In detail:
+
+- **Self-service GMs and quotas** (A13): Settings → Administration → **Self-service GMs**; "Create my campaign" appears on the campaigns screen for an account with the right. File storage is checked on upload (413 `quota_storage`, with figures in the message); an AI request counts only against the campaign's or the server's key, never a player's, and is given back if the call fails (429 `quota_ai`). Every administrator action goes to the admin log.
+- **Archive, clone, hand over** (A8): an archived campaign shows a banner and refuses all writes (API and connector, 403 `campaign_archived`) except each person's preferences and leaving; its table screens stay readable. Hand over: the former GM stays GM or becomes a player, and the new one gets "You now run…". A clone gets new identifiers and a copy of the files it cites.
+- **Export and import** (A8): password asked again on export; Settings → Privacy: everyone gives or withdraws consent for their private data. Import by the administrator: uploaded in 4 MB chunks (nothing to change in Caddy), preview, each person matched to an existing account or to a new account with no usable password (send them a reset link). Allow about three times the archive's size of free disk space during the import.
+- **Modules** (A14): Settings → **Modules** (GM). A module that is off leaves the navigation, menus, dashboard, tutorial and GM screen for everyone; its address says the module is turned off in this campaign (with **Turn “…” back on** for the GM); the server refuses it everywhere (403 `module_off`, with the module's name), the Claude connector included; its notifications and reminders go quiet. Tithe off: no new tithe on loot. Turning expeditions off also ends guest GMs and the outings' GM space.
+- **Several GMs** (M13): on an expedition, an **Outing GM** line and **I'll run it**; a guest GM has a period (start and end, 90 days at most) and their rights end with it, when the outing is cancelled, or when the assignment is removed. They read the expedition and its "GM" notes, write their own outing notes, approve, close and reopen their outing, start its session; XP stays with the campaign's GM. An outing's reminders go to its GM rather than to every GM. **My outings** filter in expeditions and on the GM screen.
+- **For developers**: `shared/campagnes.js`, `shared/modules.js`, `shared/gmteam.js` (shared logic); `settings.modules = { off: [...] }` and `settings.vocab` validated by `checkSettings`; "GM of expedition X" actor (`actor.expGm`, recomputed on each request, `isGm` stays false); an expedition's `data.gm` and `data.handover` are never written by the common routes.
+
 ## 2.5.0 (6 December 2026) — dungeons and the board: character creatures, dungeon rooms, SRD traps, vision and light
 
 **No migration**: everything fits in the existing character sheets and map data. Nothing for the administrator to do but deploy the archive.
