@@ -3,6 +3,7 @@ import { forbidden, notFound } from './errors.js';
 import { assertTypeOn } from './modules.js';
 import { parseJson } from '../db/index.js';
 import { guestActive, localToday, tzOf } from '../../shared/gmteam.js';
+import { isOn } from '../../shared/modules.js';
 
 export const VISIBILITIES = ['private', 'gm', 'group', 'custom'];
 export const ROLES = ['gm', 'player', 'guest'];
@@ -36,7 +37,10 @@ export function guestGmScope(ctx, userId, campaignId, now = Date.now()) {
   const rows = ctx.db.prepare(`SELECT id, data, deleted_at FROM entries WHERE campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL
     AND json_extract(data, '$.gm.userId') = ? AND json_extract(data, '$.gm.guest') = 1`).all(campaignId, userId);
   if (!rows.length) return [];
-  const today = localToday(tzOf(parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings)), now);
+  const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings);
+  // 2.6 (A14 × M13) : expéditions éteintes par le MJ (modules) : plus de MJ invité, comme plus de sorties
+  if (!isOn(settings, 'expeditions')) return [];
+  const today = localToday(tzOf(settings), now);
   return rows.filter((r) => guestActive(parseJson(r.data), today, { deleted: !!r.deleted_at })).map((r) => r.id);
 }
 /** L'acteur est-il MJ invité de cette expédition, aujourd'hui ? (un MJ de la campagne n'a pas besoin de cette portée) */

@@ -14,6 +14,7 @@ import { now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry, leadsExpedition } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import { str, oneOf } from '../lib/validate.js';
 import * as entries from './entries.js';
 import * as sessions from './sessions.js';
@@ -29,6 +30,7 @@ const PERIOD_MSG = {
 
 const rowOf = (ctx, id) => ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
 function loadExp(ctx, actor, id) {
+  assertModule(ctx, actor, 'expeditions'); // 2.6 (A14) : sorties éteintes par le MJ, leurs gestes de MJ aussi
   const row = rowOf(ctx, id);
   if (!row || row.type !== 'expedition' || row.deleted_at || !canReadEntry(ctx, actor, row)) throw notFound('Expédition introuvable.');
   return row;

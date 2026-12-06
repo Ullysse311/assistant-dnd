@@ -182,6 +182,26 @@ test('MJ invité : notes de sortie (pour les MJ ou pour lui seul), décisions de
   assert.equal((await P.remy.get(`${B}/expeditions/${X}/packing`)).body.canEdit, true);
 });
 
+test('module « expéditions » éteint : plus de MJ invité ni d’espace MJ de sortie ; rallumé, tout revient', async () => {
+  const off = (list) => P.gm.patch(B, { settings: { modules: { off: list } } });
+  assert.equal((await off(['expeditions'])).status, 200);
+  try {
+    assert.equal((await P.remy.get(`${B}/entries/${xNoteGm}`)).status, 404, 'la portée du MJ invité s’éteint avec le module');
+    for (const c of [P.remy, sarah, P.gm]) {
+      const r = await c.get(`${B}/expeditions/${X}/gm`);
+      assert.equal(r.status, 403, `${c.user.username} : espace MJ de sortie`);
+      assert.equal(r.body.error.code, 'module_off');
+    }
+    assert.equal((await P.remy.post(`${B}/expeditions/${X}/notes`, { title: 'x', visibility: 'gm' })).body.error?.code, 'module_off');
+    assert.equal((await P.remy.post(`${B}/expeditions/${X}/handover`, { text: 'x' })).status, 403);
+    assert.equal((await setGm(P.gm, X, { userId: sarah.user.id })).body.error?.code, 'module_off');
+  } finally {
+    assert.equal((await off([])).status, 200);
+  }
+  assert.equal((await P.remy.get(`${B}/entries/${xNoteGm}`)).status, 200);
+  assert.equal((await P.remy.get(`${B}/expeditions/${X}/gm`)).body.isLead, true);
+});
+
 test('inscriptions : le MJ de la sortie est prévenu', async () => {
   const cur = (await P.julien.get(`${B}/entries/${X}`)).body;
   const before = (await notifs(P.remy, 'exp_gm')).length;
