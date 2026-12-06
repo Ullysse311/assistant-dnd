@@ -3,6 +3,8 @@ import { newId, now } from '../lib/ids.js';
 import { parseJson } from '../db/index.js';
 import { bad } from '../lib/errors.js';
 import { missingText } from '../../shared/packing.js';
+import { moduleOfNotif } from '../../shared/modules.js';
+import { moduleOn } from '../lib/modules.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -123,6 +125,9 @@ export function inPlay(ctx, userId, campaignId) {
 
 /** Notifie un utilisateur. store=false : seulement temps réel + push (ex. « c'est ton tour »). */
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
+  // 2.6 (A14) : notification d'un module éteint par le MJ (rappel d'expédition, intermède…) : rien n'est envoyé
+  const mod = moduleOfNotif(kind);
+  if (mod && campaignId && !moduleOn(ctx, campaignId, mod)) return null;
   const id = newId();
   if (push && !URGENT.includes(kind) && inPlay(ctx, userId, campaignId)) push = false; // retenu jusqu'à la pause
   const t = now();

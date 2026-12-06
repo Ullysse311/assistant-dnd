@@ -96,6 +96,13 @@ export function offModules(settings) {
   for (const m of MODULES) if (m.parent && off.has(m.parent)) off.add(m.id);
   return off;
 }
+/** Module éteint par le MJ qui éteint celui-ci : lui-même, ou son parent (le marchand éteint avec le butin → butin). */
+export function offCause(settings, id) {
+  const off = new Set(offList(settings));
+  if (off.has(id)) return id;
+  const p = BY_ID.get(id)?.parent;
+  return p && off.has(p) ? p : id;
+}
 /** Le module est-il allumé dans cette campagne ? (identifiant inconnu ou null : oui, rien ne s'éteint par erreur) */
 export const isOn = (settings, id) => !id || !offModules(settings).has(id);
 

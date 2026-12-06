@@ -10,6 +10,7 @@ import { now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
 import { actorFor, canReadEntry } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import { notifyUser } from './notifications.js';
 import * as entries from './entries.js';
 import * as characters from './characters.js';
@@ -31,6 +32,7 @@ const dayOf = (settings) => (settings?.clock || settingsDate(settings) ? current
 const gmsOf = (ctx, cid) => ctx.db.prepare("SELECT user_id FROM memberships WHERE campaign_id = ? AND role = 'gm'").all(cid).map((m) => m.user_id);
 
 function loadRow(ctx, actor, id) {
+  assertModule(ctx, actor, 'intermedes'); // 2.6 (A14)
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
   if (!row || row.type !== 'downtime' || row.deleted_at || row.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, row)) throw notFound('Intermède introuvable.');
   return row;
@@ -119,6 +121,7 @@ function activityData(ctx, actor, b, rules) {
 
 /** Déclarer un intermède (joueur, pour un de ses personnages). */
 export function declare(ctx, actor, b = {}) {
+  assertModule(ctx, actor, 'intermedes');
   if (actor.role === 'guest') throw forbidden('Un invité ne déclare pas d’intermède.');
   const ch = ownChar(ctx, actor, b.characterId);
   if (!DT_ACTIVITIES.includes(b.activity)) throw bad('Activité inconnue.');
@@ -244,5 +247,6 @@ export async function review(ctx, actor, id, b = {}) {
 
 /** Réglages de l'intermède pour la campagne (lecture par tous les membres : les joueurs voient les coûts). */
 export function rules(ctx, actor) {
+  assertModule(ctx, actor, 'intermedes');
   return dtRules(settingsOf(ctx, actor.campaignId));
 }

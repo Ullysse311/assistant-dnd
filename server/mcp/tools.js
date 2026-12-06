@@ -13,6 +13,7 @@ import * as campaigns from '../services/campaigns.js';
 import * as searchSvc from '../services/search.js';
 import * as srd from '../services/srd.js';
 import { rulesetId } from '../../shared/rulesets.js';
+import { moduleOfTool, isOn } from '../../shared/modules.js';
 import * as homebrew from '../services/homebrew.js';
 import * as dice from '../services/dice.js';
 import { listActivity } from '../services/activity.js';
@@ -256,7 +257,17 @@ export function buildServer(ctx, user) {
   const srdShown = (h, rule) => (h.kind === 'monstre' && !rule.canSee(h.id) ? hideMonsterSub(h) : h);
 
   // --- enregistrement avec gestion d'erreur homogène (erreurs des services traduites pour l'anglais) ---
+  // 2.6 (A14) : un outil d'un module éteint dans TOUTES les campagnes de l'utilisateur n'est pas offert ; s'il reste allumé
+  // dans une autre, l'outil est offert et refusé proprement pour la campagne où il est éteint (services, module_off)
+  let campaignsForTools = null;
+  const toolOffered = (name) => {
+    const mod = moduleOfTool(name);
+    if (!mod) return true;
+    campaignsForTools ??= myCampaigns();
+    return !campaignsForTools.length || campaignsForTools.some((c) => isOn(c.settings, mod));
+  };
   function tool(name, { description, input = {}, hints }, fn) {
+    if (!toolOffered(name)) return;
     const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       try { return await fn(args || {}); } catch (e) {

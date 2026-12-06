@@ -17,6 +17,7 @@ import { DESC_V2 } from './v2-text.js';
 import * as boardSvc from '../services/board.js';
 import { gridInfo } from '../../shared/mapdata.js';
 import { piecesLines } from './board-text.js';
+import { assertModule } from '../lib/modules.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -692,6 +693,7 @@ export function registerV2(K) {
   async ({ register_id, limit, campaign }) => {
     if (!register_id) {
       const actor = actorIn(campaign);
+      assertModule(ctx, actor, 'registres'); // 2.6 (A14) : registres éteints par le MJ de cette campagne
       const cols = entries.list(ctx, actor, { type: 'collection', limit: 200 }).items;
       cols.sort((a, b) => Number(b.mine) - Number(a.mine));
       const out = [`# ${L('Registres', 'Registers')} (${cols.length})`, ''];
@@ -901,6 +903,7 @@ export function registerV2(K) {
     } },
   async ({ expedition_id, session_id, max_entries, campaign }) => {
     let actor = expedition_id ? actorForEntry(expedition_id, campaign) : actorIn(campaign);
+    assertModule(ctx, actor, 'expeditions'); // 2.6 (A14)
     // même règle que la route REST …/expeditions/:id/report-material (services/marches.js) : joueur ou MJ, pas d'invité
     if (!['gm', 'player'].includes(actor.role)) throw localError(403, 'forbidden', L('Réservé aux joueurs et au MJ : un invité ne prépare pas de rapport d’expédition.', 'Players and the GM only: a guest cannot prepare an expedition report.'));
     let exp = null;

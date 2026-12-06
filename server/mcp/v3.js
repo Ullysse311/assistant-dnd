@@ -25,6 +25,7 @@ import { SKILLS, ABILITIES } from '../../shared/i18n-terms.js';
 import { actionText, numText } from './v2.js';
 import { cellIndexer, piecesLines } from './board-text.js';
 import { DESC_V3 } from './v3-text.js';
+import { assertModule } from '../lib/modules.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const undef = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -84,6 +85,7 @@ export function registerV3(K) {
   async ({ shop_id, campaign }) => {
     if (!shop_id) {
       const actor = actorIn(campaign);
+      assertModule(ctx, actor, 'marchand'); // 2.6 (A14) : marchand éteint par le MJ de cette campagne
       const items = shopsOf(actor).map((e) => { const lines = Array.isArray(e.data?.lines) ? e.data.lines : []; return { id: e.id, title: e.title, items: lines.length, inStock: lines.filter((l) => shops.remainingQty(l) !== 0).length }; });
       const out = [`# ${L('Boutiques', 'Shops')} (${items.length})`, ''];
       for (const s of items) out.push(`- **${F.title(s.title)}** — ${L(`${s.items} articles, ${s.inStock} en vente`, `${s.items} items, ${s.inStock} for sale`)} — id \`${s.id}\``);

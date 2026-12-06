@@ -118,3 +118,10 @@ test('message du serveur : français, traduisible en anglais d’après le nom d
   assert.match(offMessageEn('Rumeurs'), /^The “Rumours” module is turned off in this campaign/);
   assert.match(offMessageEn('Claude dans l’appli'), /“Claude in the app”/);
 });
+
+test('cause d’un module éteint : lui-même, ou le parent éteint par le MJ', async () => {
+  const { offCause } = await import('../../shared/modules.js');
+  assert.equal(offCause({ modules: { off: ['butin'] } }, 'marchand'), 'butin');
+  assert.equal(offCause({ modules: { off: ['butin', 'marchand'] } }, 'marchand'), 'marchand');
+  assert.equal(offCause({ modules: { off: ['rumeurs'] } }, 'rumeurs'), 'rumeurs');
+});

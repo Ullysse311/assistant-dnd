@@ -17,6 +17,7 @@ import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int } from '../lib/validate.js';
 import { parseJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import { loadRules, saveSheetAs } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { isGmXp } from './gmmarks.js';
@@ -55,6 +56,7 @@ function expeditionOf(ctx, actor, id) {
   if (!id) return null;
   const e = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id));
   if (!canReadEntry(ctx, actor, e) || e.type !== 'expedition' || e.deleted_at) throw bad('Expédition introuvable.');
+  assertModule(ctx, actor, 'expeditions'); // 2.6 (A14)
   return { id: e.id, title: e.title };
 }
 

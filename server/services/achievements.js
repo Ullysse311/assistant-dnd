@@ -1,5 +1,6 @@
 // Succès du groupe : calculés à partir de ce qui est public (sessions, quêtes, bestiaire, butin, citations, panthéon)
 import { parseJson } from '../db/index.js';
+import { assertModule } from '../lib/modules.js';
 import { totalCp } from '../../shared/loot.js';
 
 const MILESTONES = [1, 5, 10, 25, 50, 100];
@@ -13,6 +14,7 @@ const EN = {
 };
 
 export function compute(ctx, actor, { lang } = {}) {
+  assertModule(ctx, actor, 'trophees'); // 2.6 (A14)
   const cid = actor.campaignId;
   const pub = (type) => ctx.db.prepare("SELECT id, title, data, created_at FROM entries WHERE campaign_id = ? AND type = ? AND visibility = 'group' AND deleted_at IS NULL ORDER BY created_at").all(cid, type).map((r) => ({ ...r, data: parseJson(r.data) }));
   const out = [];
@@ -52,6 +54,7 @@ export function compute(ctx, actor, { lang } = {}) {
 
 /** Panthéon : personnages tombés (ou retirés), avec leur épitaphe — détails selon le partage choisi par leur joueur. */
 export function pantheon(ctx, actor) {
+  assertModule(ctx, actor, 'trophees');
   return ctx.db.prepare(`SELECT c.id, c.name, c.status, c.sheet, c.updated_at, c.owner_id, c.share_group, c.share_gm, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status IN ('dead','retired') ORDER BY c.updated_at DESC`).all(actor.campaignId)
     .map((c) => {
       const s = parseJson(c.sheet);

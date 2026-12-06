@@ -3,8 +3,10 @@ import { getSecret } from './secrets.js';
 import { AppError, bad, forbidden } from '../lib/errors.js';
 import { str } from '../lib/validate.js';
 import { logActivity } from './activity.js';
+import { assertModule } from '../lib/modules.js';
 
 export async function post(ctx, actor, { text, confirm }) {
+  assertModule(ctx, actor, 'slack'); // 2.6 (A14)
   if (confirm !== true) throw bad('Confirmation requise avant l’envoi sur Slack.', 'confirm_required');
   if (actor.role === 'guest') throw forbidden('Un invité ne publie pas sur Slack.');
   const url = getSecret(ctx, 'campaign', actor.campaignId, 'slack_webhook');
