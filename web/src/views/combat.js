@@ -542,8 +542,10 @@ async function checkAttack(ctx, ch) {
   await act(ctx, c, 'combatFlag', { key: 'act.attack', on: true }, { quiet: true });
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'combat', scope: 'campaign', title: 'nav.combat', icon: 'sword', nav: true, order: 12 };
 export default {
-  id: 'combat', scope: 'campaign', title: 'nav.combat', icon: 'sword', nav: true, order: 12,
+  ...lazy,
 
   render(ctx) {
     const { th, icon } = ctx;

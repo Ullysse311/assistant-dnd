@@ -18,12 +18,8 @@ import {
 } from './_registres-logic.js';
 import { hash } from '../core/util.js';
 import { has } from '../core/i18n.js';
-import { P } from '../core/icons.js';
 import { store } from '../core/store.js';
 
-Object.assign(P, {
-  gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zM12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z',
-});
 
 const TPL_ICON = Object.fromEntries(COLLECTION_TEMPLATES.map((x) => [x.id, x.icon]));
 const TPL = (id) => COLLECTION_TEMPLATES.find((x) => x.id === id) || null;
@@ -580,8 +576,10 @@ async function collectionVisibility(ctx, col) {
   refreshEntries(ctx);
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'collections', scope: 'campaign', title: 'espace.nav.collections', navTitle: 'espace.nav.collections', icon: 'boot', nav: false, order: 14, roles: ['gm', 'player'] };
 export default {
-  id: 'collections', scope: 'campaign', title: 'espace.nav.collections', navTitle: 'espace.nav.collections', icon: 'boot', nav: false, order: 14, roles: ['gm', 'player'],
+  ...lazy,
   render(ctx) { return ctx.route?.id ? renderDetail(ctx, ctx.route.id) : renderList(ctx); },
   onEnter(ctx) { ctx.ui.q = ''; ctx.ui.filterKey = null; ctx.ui.filterVal = null; },
   actions: {

@@ -994,8 +994,10 @@ function renderView(ctx) {
       <div class="mj-map-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'carte', title: 'nav.carte', icon: 'map', nav: true, order: 34 };
 export default {
-  id: 'carte', title: 'nav.carte', icon: 'map', nav: true, order: 34,
+  ...lazy,
   onLeave(ctx) {
     const map = curMap(ctx);
     if (map && ED.peekEditor(map.id)) flushEditor(ctx, map.id);

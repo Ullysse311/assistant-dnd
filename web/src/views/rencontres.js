@@ -225,8 +225,10 @@ export function randomEncounter(ctx, { env, diff } = {}) {
 
 const findEnc = (ctx, id) => (ctx.store.get(listKey(ctx))?.items || []).find((x) => x.id === id);
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'rencontres', title: 'nav.rencontres', icon: 'mjSwords', nav: true, order: 62, roles: ['gm'] };
 export default {
-  id: 'rencontres', title: 'nav.rencontres', icon: 'mjSwords', nav: true, order: 62, roles: ['gm'],
+  ...lazy,
   render(ctx) {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);

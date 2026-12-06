@@ -12,6 +12,8 @@ import * as i18n from './core/i18n.js';
 import { t, missing, DICTS, setLang } from './core/i18n.js';
 import * as theme from './core/theme.js';
 import { reportError } from './core/errors.js';
+// page « module désactivé » (hooks.moduleOff, action mod-on) : dans le socle, les Réglages étant chargés à la demande (2.7)
+import './views/_modules.js';
 
 /* global __BUILD__ */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
@@ -29,13 +31,28 @@ window.addEventListener('pagehide', flushPrefs);
 window.addEventListener('error', (e) => { console.error('Erreur', e.error || e.message); reportError(e.error || e.message, { version: BUILD, mock: api.mock.enabled }); });
 window.addEventListener('unhandledrejection', (e) => { console.error('Promesse rejetée', e.reason); reportError(e.reason, { version: BUILD, mock: api.mock.enabled }); });
 
-// service worker : coquille et données SRD hors ligne (jamais les réponses /api authentifiées)
-const SW_OK = 'serviceWorker' in navigator && !params.has('nosw') && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
-const swReg = SW_OK ? navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(BUILD)}`).catch(() => null) : Promise.resolve(null); // navigation privée ou HTTP : l'appli marche sans
-
 // tests de bout en bout : les deux langues chargées (parité vérifiée dans le navigateur)
 if (api.mock.enabled || params.has('e2e')) Promise.all([i18n.loadLang('fr'), i18n.loadLang('en')]).catch(() => {});
 const booted = boot({ viewsList, widgetsList });
+
+// service worker : coquille, client complet (tous les morceaux) et données SRD hors ligne (jamais les réponses /api
+// authentifiées). 2.7 : enregistré après le premier affichage, quand la page est au calme : son installation télécharge
+// les écrans chargés à la demande, qui ne doivent pas retarder la première visite.
+const SW_OK = 'serviceWorker' in navigator && !params.has('nosw') && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+const calm = () => new Promise((ok) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => ok(), { timeout: 3000 }) : setTimeout(ok, 1200)));
+const register = (v) => navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(v)}`);
+const swReg = SW_OK ? booted.catch(() => {}).then(calm).then(() => register(BUILD)).catch(() => null) : Promise.resolve(null); // navigation privée ou HTTP : l'appli marche sans
+/* Version servie (dist/build.json, jamais mis en cache) : si le serveur a changé de version alors que le service worker
+   sert encore celle-ci, le service worker de la nouvelle version est enregistré ; il s'installe (client complet) puis
+   attend « Recharger » (message ci-dessous). */
+swReg.then(async (reg) => {
+  if (!reg || BUILD === 'dev') return;
+  try {
+    const r = await fetch('dist/build.json', { cache: 'no-store' });
+    const b = r.ok ? await r.json() : null;
+    if (typeof b?.version === 'string' && /^[\w.-]{1,40}$/.test(b.version) && b.version !== BUILD) await register(b.version);
+  } catch (e) { /* hors ligne */ }
+});
 
 /* Mise à jour de l'appli. La nouvelle version du service worker attend que l'utilisateur touche « Recharger »
    (sinon, que tous les onglets de l'appli soient fermés). Le message s'affiche :
@@ -66,7 +83,9 @@ const ready = booted.catch(() => {});
 // suivi de l'installation dès l'enregistrement (elle peut finir avant le premier affichage) ; le message attend l'affichage
 const track = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed') ready.then(() => offer(w)); });
 swReg.then((reg) => { if (!reg) return; track(reg.installing); reg.addEventListener('updatefound', () => track(reg.installing)); });
-Promise.all([swReg, ready]).then(([reg]) => {
+// version téléchargée lors d'une visite précédente (en attente) : lue tout de suite, sans attendre l'enregistrement
+const known = SW_OK ? navigator.serviceWorker.getRegistration().catch(() => null) : Promise.resolve(null);
+Promise.all([known, ready]).then(([reg]) => {
   if (i18n.staleDict() && reloadOnce()) { activate(reg?.waiting); return; }
   offer(reg?.waiting);
 });

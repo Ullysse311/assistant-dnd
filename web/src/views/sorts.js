@@ -259,9 +259,10 @@ async function castFlow(ctx, c, id, classId, ghost) {
 
 // ------------------------------------------------------------ définition de la vue
 const curChar = (ctx) => shownChar(ctx);
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'sorts', scope: 'campaign', title: 'g2.nav.sorts', navTitle: 'g2.nav.sorts', icon: 'wand', nav: true, order: 12, roles: ['gm', 'player'], space: 'perso', spaceAfter: 'fiche' };
 export default {
-  id: 'sorts', scope: 'campaign', title: 'g2.nav.sorts', navTitle: 'g2.nav.sorts', icon: 'wand', nav: true, order: 12, roles: ['gm', 'player'],
-  space: 'perso', spaceAfter: 'fiche',
+  ...lazy,
   render,
   actions: {
     'g2-tab': (el, ctx) => ctx.set({ tab: el.dataset.tab, ...(el.dataset.cls ? { cls: el.dataset.cls } : {}), more: false }),

@@ -107,8 +107,10 @@ function docSheet(ctx, e = null) {
 
 function findDoc(ctx, id) { return [...(ctx.store.get(prepKey(ctx))?.items || []), ...(ctx.store.get(pubKey(ctx))?.items || [])].find((x) => x.id === id); }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'documents', title: 'nav.documents', icon: 'mjLetter', nav: true, order: 35 };
 export default {
-  id: 'documents', title: 'nav.documents', icon: 'mjLetter', nav: true, order: 35,
+  ...lazy,
   onEnter() { installPanZoom(); },
   render(ctx) {
     const gm = isGm(ctx);

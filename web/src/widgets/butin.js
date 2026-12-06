@@ -1,7 +1,7 @@
 /* Module « Butin » : les derniers gains, la part de chacun (dîme de la guilde déduite) et mes comptes. */
 import { balances, totalCp } from '../../../shared/loot.js';
 import * as W from '../views/_wiki.js';
-import { lootKey, lootSplit } from '../views/butin.js';
+import { lootKey, lootSplit } from '../views/_wiki.js';
 
 const debtKey = (ctx) => ctx.path('/entries?type=debt&limit=500&full=1');
 

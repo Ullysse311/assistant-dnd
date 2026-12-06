@@ -35,6 +35,8 @@ import { bonusValueText } from './_g1-logic.js';
 import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
+import { registerGlobalActions } from '../core/actions.js';
+import { go } from '../core/router.js';
 import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
 import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : créatures du personnage
 
@@ -42,6 +44,9 @@ import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : 
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
 setHudHooks({ act, conditions: conditionsFlow });
 shellHooks.hudCharacter = (ctx) => (['fiche', 'sac', 'sorts'].includes(ctx.view?.id) ? shownChar(ctx) : null);
+// menu ⋯ : « Imprimer… » mène à l'écran d'impression (chargé à la demande depuis la 2.7, d'où l'action ici) ;
+// la feuille se ferme d'abord, puis on change d'écran
+registerGlobalActions({ 'pr-go': (el) => { if (el.dataset.href) go(el.dataset.href); } });
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);

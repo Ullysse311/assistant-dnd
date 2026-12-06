@@ -26,8 +26,10 @@ function resultCard(ctx, r, i, kind) {
     ${r.saved ? `<span class="pill ok">${icon('check')}${th('mj.gen.saved')}</span>` : canSave(kind) ? `<button type="button" class="btn sm" data-a="gen-save" data-kind="${kind}" data-i="${i}">${icon('lock')}<span>${th('mj.gen.save')}</span></button>` : ''}</li>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'generateurs', title: 'nav.generateurs', icon: 'mjWand', nav: true, order: 64, roles: ['gm'] };
 export default {
-  id: 'generateurs', title: 'nav.generateurs', icon: 'mjWand', nav: true, order: 64, roles: ['gm'],
+  ...lazy,
   onEnter(ctx) { const k = ctx.route.params.get('kind'); if (TABS.includes(k)) ctx.ui.kind = k; },
   render(ctx) {
     if (!ctx.campaign) return skel(3);

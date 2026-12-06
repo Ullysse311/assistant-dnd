@@ -173,8 +173,10 @@ function findQ(ctx, id) {
   return (ctx.store.get(listAll(ctx))?.items || []).concat(ctx.store.get(listMine(ctx))?.items || []).find((x) => x.id === id);
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'boite', title: 'nav.boite', icon: 'mjInbox', nav: true, order: 30, roles: ['gm', 'player'] };
 export default {
-  id: 'boite', title: 'nav.boite', icon: 'mjInbox', nav: true, order: 30, roles: ['gm', 'player'],
+  ...lazy,
   onEnter(ctx) {
     if (ctx.route.params.get('new') === '1') setTimeout(() => document.getElementById('mj-q-title')?.focus(), 80);
     const q = ctx.route.params.get('q');

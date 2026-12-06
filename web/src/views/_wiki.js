@@ -10,8 +10,8 @@ import { has, t, th, fmtRel, fmtDate } from '../core/i18n.js';
 import { views } from '../core/app.js';
 import { viewOn } from '../core/modules.js';
 import { vocabWord, isOn } from '../../../shared/modules.js';
-import { formatCoins, cpToCoins } from '../../../shared/loot.js';
-import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES } from './_wikilib.js';
+import { formatCoins, cpToCoins, split } from '../../../shared/loot.js';
+import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux, 24×24, trait)
@@ -112,6 +112,21 @@ export function titheRate(ctx, data) {
   if (!isOn(ctx.campaign?.settings, 'dime')) return 0;
   const v = Number(data?.tithe ?? ctx.campaign?.settings?.tithe ?? 0.1);
   return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.1;
+}
+
+// 2.7 (T2) : partagés avec les modules de l'accueil (PNJ récents, butin) sans charger les écrans Base commune et Butin
+/** Attitude d'un PNJ en mots (« amical », « mort »…). */
+export function attitudeLabel(ctx, v) {
+  const id = npcAttitude(v);
+  if (id === 'dead') return ctx.t('wiki.f.dead');
+  return id ? ctx.t('liens.att.' + id) : String(v ?? '');
+}
+/** Butins de la campagne (liste complète). */
+export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
+/** Partage d'un butin (dîme de la campagne si le butin n'en fixe pas). */
+export function lootSplit(ctx, l) {
+  const d = l.data || {};
+  return split({ coins: d.coins || {}, items: d.items || [] }, d.participants || [], { tithe: titheRate(ctx, d) });
 }
 /** Somme en pièces de cuivre → « 3 po 6 pa » / « 3 gp 6 sp ». */
 export const coins = (ctx, cp) => formatCoins(cpToCoins(cp), ctx.lang);

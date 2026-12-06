@@ -227,8 +227,10 @@ function loadingHtml(ctx, q) {
   return `${crumbs(ctx)}<div class="card" aria-busy="true"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:80%"></span></div>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'aide', scope: 'campaign', title: 'nav.aide', icon: 'question', nav: true, order: 95 };
 export default {
-  id: 'aide', scope: 'campaign', title: 'nav.aide', icon: 'question', nav: true, order: 95,
+  ...lazy,
   onLeave(ctx) { if (ctx?.ui) ctx.ui.q = ''; scrolledFor = ''; },
   render(ctx) {
     const q = useHelp(ctx);

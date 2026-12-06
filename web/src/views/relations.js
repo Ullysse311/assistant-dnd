@@ -54,8 +54,10 @@ function graphSvg(ctx, chars, npcs, rels) {
     <figcaption class="small muted">${ctx.th('wiki.rel.graphCaption')}</figcaption></figure>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'relations', title: 'nav.relations', icon: 'wkGraph', nav: true, order: 44 };
 export default {
-  id: 'relations', title: 'nav.relations', icon: 'wkGraph', nav: true, order: 44,
+  ...lazy,
   render(ctx) {
     const { th, esc, icon, t } = ctx;
     const rq = ctx.use(relKey(ctx));

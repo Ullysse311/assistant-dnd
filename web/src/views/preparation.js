@@ -122,8 +122,10 @@ function revealsSection(ctx) {
     <p class="small">${icon('pin')} ${th('mj.prep.hiddenPins', { n: hidden })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'carte' }))}">${th('nav.carte')}</a></p></section>`;
 }
 
+// 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
+export const lazy = { id: 'preparation', title: 'nav.preparation', icon: 'scroll', nav: true, order: 60, roles: ['gm'] };
 export default {
-  id: 'preparation', title: 'nav.preparation', icon: 'scroll', nav: true, order: 60, roles: ['gm'],
+  ...lazy,
   onEnter(ctx) {
     const n = ctx.route.params.get('n');
     if (n) setTimeout(() => document.getElementById('n-' + n)?.scrollIntoView({ block: 'center' }), 300);
