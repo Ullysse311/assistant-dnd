@@ -134,7 +134,13 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `place_on_board` | place, move, reveal or remove pieces on a map's board, by cell (`C4`, or `0304` on hexes); a piece can stand for a combatant of the running combat, a character or a monster (size from its stat block). `get_map` also lists the pieces you can see | yes |
 | `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
 
-The server offers 51 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
+### New in 2.4
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `list_creatures` | the creatures attached to a character (familiar, steed, Wild Shape forms, animated undead): kind, HP, AC, speeds, conditions, form assumed, attacks with the attack roll and damage dice ready for `roll_dice`; another player only sees what the character shares. Changes go through `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), which the GM may also run on a player's character | no |
+
+The server offers 52 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**.
 
 - **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.

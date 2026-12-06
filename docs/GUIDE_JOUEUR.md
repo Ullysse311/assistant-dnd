@@ -86,6 +86,24 @@ La fiche commence par l'essentiel :
 
 **Propositions.** Quand le SRD dit que tu « peux » faire quelque chose (rester à 1 PV avec Relentless Endurance, récupérer des munitions, relancer un 1 avec la Chance halfeline…), l'appli te le propose : **Oui** ou **Non merci**. Rien n'est appliqué sans ton geste.
 
+### Tes créatures
+
+La section **Créatures** de la fiche tient les créatures rattachées à ton personnage, tirées de la version de règles de la campagne. **Ajouter** te demande laquelle :
+
+- **Familier** (Find Familiar) : une bête de FP 0 (Chat, Chouette, Corbeau…), céleste, fée ou fiélon, avec un nom si tu veux. Un seul familier : en ajouter un autre lui donne une nouvelle forme. Il ne peut pas attaquer ; ses attaques restent pour mémoire.
+- **Destrier** (Find Steed) : le destrier du sort selon le niveau de l'emplacement (ton plus haut emplacement est proposé) et son type ; sa CA, ses PV et son vol suivent le niveau. Un seul destrier.
+- **Forme sauvage** : les bêtes que ton druide connaît. L'appli rappelle la règle de ton niveau (nombre de formes, FP maximal, vol ou non) et ne propose que les bêtes permises.
+- **Mort-vivant** (Animate Dead) : un squelette ou un zombi, plusieurs d'un coup avec un emplacement plus haut (numérotés : « Squelette 1, 2… »).
+- **Créature** : un autre monstre de la référence de la campagne (si le MJ en a révélé les statistiques), ou une créature libre (nom, PV, CA, notes).
+
+Chaque créature a ses **PV** (**Dégâts**, **Soins**, **PV temp.** au même pavé que les tiens), ses **États**, sa CA et ses vitesses, et son **Bloc de stats** : caractéristiques, traits et attaques en deux touchers (toucher, puis dégâts ; un critique double les dés), avec l'appli ou tes vrais dés. Le menu **⋯** : **Réglages** (nom, type, niveau du sort, PV max, CA, notes), **Renvoyée ou disparue** / **La rappeler**, pour un mort-vivant **Animate Dead relancé : contrôle repris pour 24 heures** (la fiche note depuis quand), **Retirer de la fiche**. À 0 PV, l'appli te propose de marquer un familier ou un destrier absent, sans le faire d'elle-même. Tout s'annule (**Annuler**, Historique).
+
+**Forme sauvage.** Une fois tes formes ajoutées, **Prendre cette forme** (ou l'aptitude Wild Shape, sur la fiche et dans **Mon tour**, qui te demande quelle forme) dépense l'utilisation, te donne tes PV temporaires et affiche en haut de la fiche la carte de la forme : sa CA (reprise dans le bandeau), ses vitesses et ses attaques. Tu gardes tes PV. **Quitter la forme** la fait disparaître.
+
+**En combat.** Dans **Mon tour**, le bloc **Mes créatures** montre leurs PV, leurs états et leurs attaques. **Faire entrer** lance l'initiative de la créature et l'inscrit au combat (le destrier prend celle de son cavalier). À son tour, tu la joues depuis ce bloc, puis **Fin du tour de …**. Ses PV restent ceux de ta fiche : quand le MJ lui inflige des dégâts depuis le combat, ta fiche suit. Une créature à 0 PV ou renvoyée est sautée. Sur le plateau, le MJ pose son jeton (à ta couleur) ; tu le déplaces comme le tien quand le MJ laisse les joueurs déplacer leur jeton.
+
+Qui voit quoi : le MJ voit tes créatures comme ta fiche et peut changer leurs PV et leurs états (rien d'autre sur ta fiche) ; les autres joueurs ne voient que ce que tu partages de ton personnage (nom et santé en « statut »).
+
 ### Mes sorts
 <!-- aide: sorts -->
 

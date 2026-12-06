@@ -86,6 +86,24 @@ The sheet starts with what matters most:
 
 **Suggestions.** When the SRD says you "can" do something (stay at 1 HP with Relentless Endurance, recover ammunition, reroll a 1 with Halfling Luck…), the app suggests it: **Yes** or **No thanks**. Nothing is applied until you tap.
 
+### Your creatures
+
+The **Creatures** section of the sheet holds the creatures attached to your character, taken from the campaign's rules version. **Add** asks which one:
+
+- **Familiar** (Find Familiar): a CR 0 beast (Cat, Owl, Raven…), celestial, fey or fiend, with a name if you like. One familiar only: adding another gives it a new form. It can't attack; its attacks are listed for reference.
+- **Steed** (Find Steed): the spell's steed for the slot level (your highest slot is suggested) and its type; its AC, Hit Points and flight follow the level. One steed only.
+- **Wild Shape form**: the beasts your druid knows. The app shows the rule for your level (number of forms, maximum CR, flying or not) and only offers the beasts allowed.
+- **Undead** (Animate Dead): a skeleton or a zombie, several at once with a higher slot (numbered: "Skeleton 1, 2…").
+- **Creature**: another monster from the campaign's reference (if the GM has revealed its statistics), or a free creature (name, HP, AC, notes).
+
+Each creature has its **Hit Points** (**Damage**, **Heal**, **Temp HP** on the same pad as yours), its **Conditions**, AC and speeds, and its **Stat block**: ability scores, traits and attacks in two taps (to hit, then damage; a critical hit doubles the dice), with the app or your real dice. The **⋯** menu: **Settings** (name, type, spell level, max HP, AC, notes), **Dismissed or gone** / **Bring it back**, for an undead **Animate Dead cast again: control reasserted for 24 hours** (the sheet notes since when), **Remove from the sheet**. At 0 HP the app offers to mark a familiar or a steed as gone, without doing it for you. Everything can be undone (**Undo**, History).
+
+**Wild Shape.** Once your forms are added, **Assume this form** (or the Wild Shape feature, on the sheet and in **My turn**, which asks which form) spends the use, gives you your Temporary Hit Points and shows the form's card at the top of the sheet: its AC (also in the header bar), speeds and attacks. You keep your Hit Points. **Leave the form** removes it.
+
+**In combat.** In **My turn**, the **My creatures** block shows their HP, conditions and attacks. **Bring in** rolls the creature's initiative and adds it to the combat (the steed takes its rider's). On its turn, play it from this block, then **End …’s turn**. Its HP stay those of your sheet: when the GM damages it from the combat, your sheet follows. A creature at 0 HP or dismissed is skipped. On the map, the GM places its piece (in your colour); you move it like your own when the GM lets players move their piece.
+
+Who sees what: the GM sees your creatures as they see your sheet and can change their HP and conditions (nothing else on your sheet); other players only see what you share of your character (name and health with "status").
+
 ### My spells
 <!-- aide: sorts -->
 
