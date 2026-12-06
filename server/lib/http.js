@@ -12,11 +12,16 @@ export function withActor(ctx) {
   };
 }
 
+/** Écritures anonymes : jamais gardées pour le rejeu (elles relieraient un compte à une carte X ou à un bilan). */
+const ANON_WRITES = /^\/campaigns\/[^/]+\/safety\/(?:x|feedback)$/;
+
 /** Rejeu sûr : une écriture répétée avec la même Idempotency-Key renvoie la réponse initiale. */
 export function idempotency(ctx) {
   return (req, res, next) => {
     const key = req.get('idempotency-key');
     if (!key || req.method === 'GET' || !req.user) return next();
+    // carte X et bilan anonyme (2.3, M4) : aucune trace qui relierait le compte à l'écriture
+    if (ANON_WRITES.test(req.path)) return next();
     if (key.length > 100) return next(new AppError(400, 'bad_request', 'Idempotency-Key trop longue.'));
     const hit = ctx.db.prepare('SELECT status, body FROM idempotency WHERE user_id = ? AND key = ?').get(req.user.id, key);
     if (hit) { res.set('Idempotent-Replay', 'true'); return res.status(hit.status).type('json').send(hit.body); }

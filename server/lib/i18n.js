@@ -31,6 +31,7 @@ const FIELDS = {
   'écran': 'screen', // vues personnalisées
   'type de jet': 'roll type', 'DD': 'DC', // demander un jet
   'sauvegarde': 'saving throw', // dégâts de zone
+  'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -154,6 +155,11 @@ const EXACT = {
   'Demande de jet introuvable.': 'Roll request not found.', 'Le MJ a clos cette demande de jet.': 'The GM has closed this roll request.',
   'Personnage manquant pour répondre à la demande.': 'Character missing to answer the request.', 'Ce jet n’est pas demandé à ce personnage.': 'This roll isn’t asked of this character.',
   'Ce personnage a déjà répondu à cette demande.': 'This character has already answered this request.', 'Fiche illisible : impossible de calculer ce jet.': 'Unreadable sheet: this roll can’t be worked out.',
+  // outils de sécurité à la table (2.3)
+  'Un invité ne participe pas à la sécurité de la table.': 'A guest doesn’t take part in the table’s safety tools.',
+  'Carte X déjà envoyée : le MJ est prévenu.': 'X-card already sent: the GM knows.', 'Seul le MJ peut faire ça.': 'Only the GM can do that.',
+  'Séance introuvable ou trop ancienne.': 'Session not found or too old.', 'Tu n’étais pas à cette séance.': 'You weren’t at this session.',
+  'Tu as déjà répondu pour cette séance.': 'You’ve already answered for this session.',
 };
 const PATTERNS = [
   [/^Champ « (.+) » obligatoire\.$/, (m) => `The ${f(m[1])} is required.`],
@@ -165,6 +171,7 @@ const PATTERNS = [
   [/^Champ « (.+) » : objet attendu\.$/, (m) => `The ${f(m[1])} must be an object.`],
   [/^Champ « (.+) » trop volumineux\.$/, (m) => `The ${f(m[1])} is too large.`],
   [/^Action inconnue : (.+)\.$/, (m) => `Unknown action: ${m[1]}.`],
+  [/^Au plus (\d+) sujets de (\d+) caractères par liste\.$/, (m) => `At most ${m[1]} topics of ${m[2]} characters per list.`],
   // butin pris (QA joueur J-36)
   [/^Il ne reste que (\d+) « (.+) » dans ce butin\.$/, (m) => `Only ${m[1]} “${m[2]}” left in this loot.`],
   [/^« (.+) » a déjà été pris par (.+)\.$/, (m) => `“${m[1]}” has already been taken by ${m[2]}.`],

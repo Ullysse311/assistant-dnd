@@ -23,6 +23,7 @@ import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKe
 import { act } from './_espace.js';
 import { requestBanner } from './_jets.js'; // « Le MJ demande un jet » (2.3)
 import { zoneBanner } from './_combat-zone.js'; // dégâts de zone à subir (2.3)
+import { xBanner } from './_securite.js'; // carte X, pour le MJ (2.3)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
@@ -484,7 +485,7 @@ export function charOfCombatant(ctx, c) {
  */
 export function turnBanner(ctx) {
   if (isGuest(ctx)) return '';
-  return pauseBanner(ctx) || requestBanner(ctx) + zoneBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx);
+  return xBanner(ctx) + (pauseBanner(ctx) || requestBanner(ctx) + zoneBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx));
 }
 /** « Pause » (geste du MJ) : bandeau pour les présents et le MJ, avec les notifications retenues ; « Reprise » pour le MJ. */
 function pauseBanner(ctx) {

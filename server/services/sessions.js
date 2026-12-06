@@ -119,6 +119,25 @@ export function pause(ctx, actor, id, { on = true } = {}) {
   return out;
 }
 
+/**
+ * Pause demandée par la carte X d'un membre (2.3, M4, services/safety.js) : même pause que le geste du MJ, mais sans
+ * auteur (data.pause = { at, by: null, x: true }), pour que personne ne sache qui l'a demandée. Le MJ reprend comme
+ * d'habitude. Tous les présents reçoivent l'avis, demandeur compris. Renvoie true si la soirée est (déjà) en pause.
+ */
+export function pauseAnonymous(ctx, actor, id) {
+  let changed = false;
+  mergeData(ctx, actor, id, (d) => {
+    if (d.status !== 'live') throw bad('Cette session n’est pas en cours.');
+    if (!d.pause) { d.pause = { at: now(), by: null, x: true }; changed = true; }
+    return d;
+  });
+  if (changed) {
+    const row = ctx.db.prepare('SELECT data, title FROM entries WHERE id = ?').get(id);
+    for (const u of parseJson(row.data).present || []) notifyUser(ctx, u, actor.campaignId, 'pause', { entryId: id, title: row.title, action: 'paused' }, { push: false, store: false });
+  }
+  return true;
+}
+
 /** Marque la session comme annoncée sur Slack (après envoi réussi). */
 export function markSlackPosted(ctx, actor, id) {
   return mergeData(ctx, actor, id, (d) => { d.slackPostedAt = now(); return d; });

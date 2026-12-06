@@ -20,6 +20,7 @@ import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/r
 import { maisonPanel, maisonActions } from './_maison.js';
 import { hiddenActions } from './_masquer.js';
 import { desSection, desActions } from './_des-reglages.js';
+import { securiteSection } from './_securite.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -34,6 +35,7 @@ const SECTIONS = [
   { id: 'des', icon: 'dice' },
   { id: 'confidentialite', icon: 'lock' },
   { id: 'notifications', icon: 'bell' },
+  { id: 'securite', icon: 'shield', when: (ctx) => !!ctx.cid && ctx.role !== 'guest' }, // sécurité de la table (2.3)
   { id: 'claude', icon: 'spark' },
   { id: 'ia', icon: 'sparkle' },
   { id: 'donnees', icon: 'database' },
@@ -189,7 +191,8 @@ function notifications(ctx) {
       : st === 'off' ? `<button type="button" class="btn primary" data-a="ou-push-on"${ctx.ui.pushBusy ? ' disabled aria-busy="true"' : ''}>${icon('bell')}<span>${th('outils.push.enable')}</span></button>` : '';
     device = sub(th('outils.push.device'), `<p class="hint">${th('outils.push.hint')}</p><p data-key="push-st"><span class="pill${st === 'on' ? ' ok' : st === 'denied' ? ' bad' : ''}">${th('outils.push.state.' + st)}</span></p>${btn}`, 'n-dev');
   }
-  const pushKinds = ctx.me?.isAdmin ? [...PUSH_KINDS, 'admin_alert'] : PUSH_KINDS; // alertes d'administration (2.2.1)
+  // carte X (2.3, pour qui mène une table) ; alertes d'administration (2.2.1)
+  const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
   return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
     ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}`;
@@ -631,7 +634,7 @@ function apropos(ctx) {
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }
 
-const RENDER = { profil, apparence, des: desSection, confidentialite, notifications, claude: claudeSection, ia, donnees, campagne, admin, apropos };
+const RENDER = { profil, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, ia, donnees, campagne, admin, apropos };
 
 /** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
 let spying = false;

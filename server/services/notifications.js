@@ -47,6 +47,8 @@ const TEXT = {
     admin_alert: (p) => ({ title: `${ALERT_TITLE.fr[p.action] || 'Alerte'} : ${p.label || ''}`, body: p.text || '' }),
     // 2.3 (lot « Soirée de jeu ») : le MJ demande un jet (services/rollrequests.js)
     roll_request: (p) => ({ title: 'Le MJ demande un jet', body: [p.name, [p.check?.en && p.check?.fr && p.check.en !== p.check.fr ? `${p.check.en} (${p.check.fr})` : p.check?.en || p.check?.fr, p.dc ? `DD ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' : ') }),
+    // 2.3 (M4) : carte X d'un membre, sans dire qui (services/safety.js)
+    safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La soirée est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
   },
   en: {
     your_turn: (p) => ({ title: 'Your turn!', body: `${p.name} — round ${p.round}` }),
@@ -66,6 +68,7 @@ const TEXT = {
     recap: (p) => ({ title: 'Session recap published', body: p.title || '' }),
     admin_alert: (p) => ({ title: `${ALERT_TITLE.en[p.action] || 'Alert'}: ${p.label || ''}`, body: p.text || '' }),
     roll_request: (p) => ({ title: 'The GM asks for a roll', body: [p.name, [p.check?.en, p.check?.en && p.dc ? `DC ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(': ') }),
+    safety_x: (p) => ({ title: 'X-card at the table', body: p.paused ? 'Someone needs the story to change direction. The session is on a break.' : 'Someone needs the story to change direction, no questions asked.' }),
   },
 };
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
@@ -96,7 +99,7 @@ function gmAnswerText(ctx, entryId) {
 }
 
 /** Avis urgents pendant le jeu (2.0) : les autres attendent la pause pour le push (ils restent dans la cloche). */
-export const URGENT = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_call', 'pause', 'roll_request'];
+export const URGENT = ['your_turn', 'on_deck', 'revealed', 'gm_answer', 'init_call', 'pause', 'roll_request', 'safety_x'];
 /** Le destinataire est-il présent à une soirée en cours, hors pause ? (les avis non urgents ne le dérangent pas) */
 export function inPlay(ctx, userId, campaignId) {
   if (!campaignId) return false;

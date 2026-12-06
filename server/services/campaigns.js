@@ -104,6 +104,8 @@ export function removeMember(ctx, actor, userId) {
   if (!m) throw notFound('Membre introuvable.');
   if (m.role === 'gm' && ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(actor.campaignId).n <= 1) throw bad('La campagne doit garder au moins un MJ.');
   ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
+  // ses lignes et voiles (sécurité de la table, 2.3) partent avec lui ; les réponses anonymes aux bilans restent
+  ctx.db.prepare('DELETE FROM safety_limits WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
   ctx.hub?.dropUser(actor.campaignId, userId);
   ctx.hub?.publish(actor.campaignId, { kind: 'member', id: userId, action: 'deleted' });
   return { ok: true };

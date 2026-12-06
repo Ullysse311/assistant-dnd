@@ -12,6 +12,7 @@ import { momentOf, pauseOf, FEED_KINDS, FEED_ICONS, myCombatant, currentTurn } f
 import { lastEndedSession } from './_shared.js';
 import { recapsKey } from './_bilan.js';
 import { gmRequestsHtml } from './_jets.js';
+import { xCardButton } from './_securite.js';
 import { derive } from '../../../shared/rules/character.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th } from '../core/i18n.js';
@@ -115,7 +116,7 @@ function headHtml(ctx, s) {
   const wake = wakeWanted();
   const wakeBtn = wakeSupported() ? `<button type="button" class="chip sv-wake${wake ? ' on' : ''}" data-a="sv-wake" aria-pressed="${wake}" title="${h('soir.mode.wakeHint')}">${icon('sun')}<span>${h('soir.mode.wake')}</span></button>` : '';
   return `<header class="view-h sv-head" data-key="head"><div><h1>${h('soir.mode.title')}</h1><p>${esc(s.title)} · ${h(p ? 'soir.mode.paused' : 'soir.mode.since', { t: ctx.fmtDate(p ? p.at : since, 'time') })}</p></div>
-    <div class="row sv-headtools">${wakeBtn}<button type="button" class="btn sm ghost" data-a="sv-mode" data-to="dash">${icon('layout')}<span>${h('soir.mode.toDash')}</span></button></div></header>`;
+    <div class="row sv-headtools">${xCardButton(ctx)}${wakeBtn}<button type="button" class="btn sm ghost" data-a="sv-mode" data-to="dash">${icon('layout')}<span>${h('soir.mode.toDash')}</span></button></div></header>`;
 }
 
 function partyHtml(ctx, s) {
