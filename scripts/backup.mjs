@@ -4,6 +4,8 @@
 //   node scripts/backup.mjs                      copie DATA_DIR/grimoire.db vers DATA_DIR/backups/grimoire-AAAAMMJJ-HHMMSS.db
 //   node scripts/backup.mjs --dest /chemin       écrit la copie dans un autre dossier
 //   node scripts/backup.mjs --verify fichier.db  vérifie une copie (PRAGMA integrity_check) sans rien écrire
+//   node scripts/backup.mjs --mark-offsite '<json>'  note la dernière copie rapatriée sur l'ordinateur de l'administrateur
+//                                                (DATA_DIR/backups/offsite-copy.json ; écrit par scripts/serveur-distant.sh)
 //
 // Sortie : une ligne JSON sur la sortie standard, par exemple
 //   {"ok":true,"file":"/data/backups/grimoire-20261202-031500.db","bytes":1234567,"integrity":"ok",...}
@@ -14,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import { loadConfig } from '../server/config.js';
+import { writeOffsite } from '../server/services/offsite.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 /** Horodatage local (fuseau TZ du serveur) : AAAAMMJJ-HHMMSS */
@@ -75,6 +78,7 @@ async function main() {
       dest: { type: 'string' },
       verify: { type: 'string' },
       mark: { type: 'string' },
+      'mark-offsite': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
     strict: true,
@@ -84,6 +88,7 @@ async function main() {
   node scripts/backup.mjs [--dest <dossier>]   sauvegarde la base (par défaut dans DATA_DIR/backups)
   node scripts/backup.mjs --verify <fichier>   vérifie l'intégrité d'une copie
   node scripts/backup.mjs --mark '<json>'      note la dernière sauvegarde (DATA_DIR/backups/last-backup.json)
+  node scripts/backup.mjs --mark-offsite '<json>'  note la dernière copie hors serveur (DATA_DIR/backups/offsite-copy.json)
 `);
     return;
   }
@@ -111,6 +116,14 @@ async function main() {
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(safe) + '\n', { mode: 0o644, flag: 'wx' });
     fs.renameSync(tmp, file);
+    process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
+    return;
+  }
+  if (values['mark-offsite'] !== undefined) {
+    // repère de la copie rapatriée sur l'ordinateur (scripts/serveur.mjs copie), écrit par l'application elle-même
+    let m;
+    try { m = JSON.parse(values['mark-offsite']); } catch { throw new Error('Repère illisible (JSON attendu).'); }
+    const { file } = writeOffsite(loadConfig(), m);
     process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
     return;
   }

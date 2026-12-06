@@ -28,6 +28,12 @@ export function backupsPanel(ctx) {
   const daily = srv
     ? th('adm.bk.daily', { date: fmtDate(srv.date, 'medium'), when: fmtRel(srv.date) }) + (srv.offsite === false ? ` ${th('adm.bk.offsiteFailed')}` : '')
     : th('adm.bk.dailyNone');
+  // copie quotidienne vers l'ordinateur de l'administrateur (2.2.1) et dernier test de restauration
+  const off = d.offsite;
+  const rt = off?.restoreTest;
+  const offsite = off
+    ? `<p class="small muted" data-key="bk-offsite">${icon('mjDownload')} ${th('adm.bk.offsite', { date: fmtDate(off.date, 'medium'), when: fmtRel(off.date) })}${rt ? ` ${rt.ok ? th('adm.bk.restoreOk', { when: fmtRel(rt.date) }) : `<span class="pill bad">${th('adm.bk.restoreFailed', { when: fmtRel(rt.date) })}</span>`}` : ''}</p>`
+    : `<p class="small muted" data-key="bk-offsite">${icon('question')} ${th('adm.bk.offsiteNone')}</p>`;
   const list = items.length
     ? `<ul class="list adm-backups">${items.map((x, i) => `<li data-key="bk-${esc(x.name)}"><span class="grow"><span class="t">${esc(fmtDate(x.createdAt, 'medium'))}${i === 0 ? ` <span class="pill ok">${th('adm.bk.latest')}</span>` : ''}</span><br><span class="s"><code>${esc(x.name)}</code> · ${esc(bytesText(x.bytes, lg))} · ${esc(fmtRel(x.createdAt))}</span></span>
         <button type="button" class="btn sm" data-a="adm-bk-dl" data-name="${esc(x.name)}" aria-label="${th('adm.bk.downloadOf', { name: x.name })}">${icon('mjDownload')}<span>${th('adm.bk.download')}</span></button></li>`).join('')}</ul>`
@@ -36,6 +42,7 @@ export function backupsPanel(ctx) {
   return `<p class="hint">${th('adm.bk.hint', { n: d.keep || 5 })}</p>
     <div class="row"><button type="button" class="btn primary" data-a="adm-bk-now"${busy ? ' disabled aria-busy="true"' : ''}>${icon('mjDownload')}<span>${th(busy ? 'adm.bk.running' : 'adm.bk.now')}</span></button></div>
     <p class="small muted" data-key="bk-daily">${icon('clock')} ${daily}</p>
+    ${srv?.offsite === true && !off ? '' : offsite}
     ${list}
     <details class="adm-bk-restore" data-key="bk-restore"><summary>${th('adm.bk.restoreTitle')}</summary>
       <p class="small">${th('adm.bk.restoreText')}</p>

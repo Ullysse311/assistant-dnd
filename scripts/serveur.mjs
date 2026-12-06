@@ -9,6 +9,11 @@
 //        --version-anterieure     accepte une archive plus ancienne que la version en service
 //   node scripts/serveur.mjs sauvegarde [--nouvelle]     copie ici la dernière sauvegarde du serveur (--nouvelle : en fait une avant)
 //   node scripts/serveur.mjs suivre                      réaffiche le journal de la dernière mise à jour (après une coupure)
+//   node scripts/serveur.mjs copie                       copie quotidienne : rapatrie ici la dernière sauvegarde, range les
+//        anciennes (14 dernières + 1 par mois sur 12 mois), teste la restauration tous les 30 jours, le note sur le serveur
+//        --tester                 teste la restauration maintenant
+//        --installer [--heure HH:MM] [--visible]   tâche planifiée Windows (chaque jour, rattrapée quand l'ordinateur s'allume)
+//        --desinstaller           retire la tâche planifiée
 //   option commune : --config <fichier>  (défaut : ~/.grimoire-deploy.json ; modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6)
 //
 // Déroulement de « deployer » : vérifications (archive, serveur, OVH) → instantané du VPS → envoi de l'archive (empreinte
@@ -22,6 +27,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import readline from 'node:readline/promises';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { parseArgs } from 'node:util';
@@ -104,9 +110,21 @@ export function lireConfig(texte, source = 'configuration') {
     port,
     racine,
     sauvegardes: typeof c.sauvegardes === 'string' && c.sauvegardes.trim() ? developperChemin(c.sauvegardes) : null,
+    garder: lireGarder(c.garder, source),
     ssh: typeof c.ssh === 'string' && c.ssh.trim() ? c.ssh : 'ssh',
     ovh,
   };
+}
+
+/** Rangement des copies : { jours, mois } (défaut 14 et 12), false pour tout garder. */
+function lireGarder(g, source) {
+  if (g === false) return false;
+  if (g == null) return { jours: 14, mois: 12 };
+  const ok = (n, min) => Number.isInteger(n) && n >= min && n <= 1000;
+  if (typeof g !== 'object' || (g.jours != null && !ok(g.jours, 1)) || (g.mois != null && !ok(g.mois, 0))) {
+    throw new Arret(`${source} : « garder » attend { "jours": 14, "mois": 12 } ou false.`, 2);
+  }
+  return { jours: g.jours ?? 14, mois: g.mois ?? 12 };
 }
 
 // ---------------------------------------------------------------- API OVH (signature maison, sans dépendance)
@@ -371,7 +389,13 @@ function avertissementsGeneraux(ctx, etat, ovh) {
     const h = (ctx.maintenant() - Date.parse(etat.derniere_sauvegarde_date)) / 3_600_000;
     if (h > 36) a.push(`Dernière sauvegarde du serveur il y a ${Math.round(h)} h : la sauvegarde nocturne ne tourne plus ?`);
   } else a.push('Aucune sauvegarde sur le serveur.');
-  if (etat.hors_serveur !== '1' && !ctx.config.sauvegardes) a.push('Aucune copie des sauvegardes hors du serveur : renseigne « sauvegardes » dans la configuration et lance « sauvegarde » de temps en temps.');
+  if (etat.hors_serveur !== '1' && !ctx.config.sauvegardes) a.push('Aucune copie des sauvegardes hors du serveur : renseigne « sauvegardes » dans la configuration, puis installe la copie quotidienne (node scripts/serveur.mjs copie --installer).');
+  if (ctx.config.sauvegardes) {
+    const c = lireJson(path.join(ctx.config.sauvegardes, ETAT_COPIE));
+    if (!c?.derniereCopie) a.push('Aucune copie quotidienne faite sur cet ordinateur : node scripts/serveur.mjs copie (puis --installer pour la planifier).');
+    else if (ctx.maintenant() - Date.parse(c.derniereCopie.date) > 3 * JOUR_MS) a.push(`Dernière copie quotidienne sur cet ordinateur le ${c.derniereCopie.date.slice(0, 10)} : la tâche planifiée tourne-t-elle ?`);
+    if (c?.dernierTest && !c.dernierTest.ok) a.push(`Dernier test de restauration en échec : ${c.dernierTest.error}`);
+  }
   return a;
 }
 
@@ -516,7 +540,7 @@ export async function copierSauvegarde(ctx, quoi = 'derniere') {
   const dest = path.join(config.sauvegardes, path.posix.basename(chemin));
   if (fs.existsSync(dest) && sha256(fs.readFileSync(dest)) === empreinte) {
     log.ok(`Sauvegarde déjà copiée : ${dest}`);
-    return { chemin, local: dest, deja: true };
+    return { chemin, local: dest, deja: true, octets: Number(taille), sha256: empreinte };
   }
   fs.mkdirSync(config.sauvegardes, { recursive: true });
   const part = `${dest}.part`;
@@ -528,7 +552,261 @@ export async function copierSauvegarde(ctx, quoi = 'derniere') {
   }
   fs.renameSync(part, dest);
   log.ok(`Sauvegarde copiée, empreinte vérifiée : ${dest} (${formatOctets(d.octets)})`);
-  return { chemin, local: dest, deja: false };
+  return { chemin, local: dest, deja: false, octets: d.octets, sha256: empreinte };
+}
+
+// ---------------------------------------------------------------- copie quotidienne vers cet ordinateur (2.2.1)
+export const ETAT_COPIE = '.grimoire-copie.json';
+export const JOURNAL_COPIE = 'copie.log';
+export const TACHE = 'Grimoire - copie des sauvegardes';
+const NOM_COPIE = /^grimoire-(\d{8})-(\d{6})(?:-\d{1,3})?\.tar\.gz$/;
+const JOUR_MS = 86_400_000;
+export const TEST_TOUS_LES_JOURS = 30;
+
+/**
+ * Copies à retirer du dossier : on garde les `jours` plus récentes, et la plus récente de chacun des `mois` derniers
+ * mois qui en ont une. Seuls les noms des sauvegardes du Grimoire sont considérés (rien d'autre n'est jamais retiré).
+ */
+export function aRetirer(noms, { jours = 14, mois = 12 } = {}) {
+  const arch = noms.filter((n) => NOM_COPIE.test(n)).sort().reverse(); // le nom porte l'horodatage : plus récentes d'abord
+  const garder = new Set(arch.slice(0, Math.max(1, jours)));
+  const vus = new Set();
+  for (const n of arch) {
+    const m = NOM_COPIE.exec(n)[1].slice(0, 6);
+    if (vus.has(m)) continue;
+    vus.add(m);
+    if (vus.size <= mois) garder.add(n);
+  }
+  return arch.filter((n) => !garder.has(n));
+}
+
+/** Nom d'entrée d'archive sûr (relatif, sans « .. » ni lecteur), ou null. */
+function nomSur(nom) {
+  const n = String(nom).replace(/^\.\//, '').replace(/\/+$/, '');
+  if (!n || n.startsWith('/') || n.includes('\\') || /^[A-Za-z]:/.test(n) || n.split('/').some((p) => p === '..' || p === '')) return null;
+  return n;
+}
+/** Extrait une archive .tar.gz (format de deploy/backup.sh : GNU ou POSIX) dans un dossier : fichiers et dossiers seulement. */
+export function extraireTarGz(tampon, dossier) {
+  let tar;
+  try { tar = zlib.gunzipSync(tampon); } catch { throw new Arret('Archive illisible ou incomplète (gzip).'); }
+  const cstr = (b, d, n) => { const x = b.subarray(d, d + n); const z = x.indexOf(0); return (z < 0 ? x : x.subarray(0, z)).toString('utf8'); };
+  let pos = 0, nomPax = null, nomLong = null, fichiers = 0, octets = 0;
+  while (pos + 512 <= tar.length) {
+    const h = tar.subarray(pos, pos + 512);
+    if (h.every((o) => o === 0)) break;
+    const taille = Number.parseInt(cstr(h, 124, 12).trim() || '0', 8);
+    if (!Number.isFinite(taille) || taille < 0) throw new Arret('Archive abîmée (en-tête tar invalide).');
+    const type = String.fromCharCode(h[156] || 48);
+    const donnees = tar.subarray(pos + 512, pos + 512 + taille);
+    pos += 512 + Math.ceil(taille / 512) * 512;
+    if (type === 'x') { nomPax = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(donnees.toString('utf8'))?.[1] ?? null; continue; }
+    if (type === 'g') continue;
+    if (type === 'L') { nomLong = cstr(donnees, 0, donnees.length); continue; }
+    const prefixe = h.subarray(257, 263).toString('latin1') === 'ustar\0' ? cstr(h, 345, 155) : '';
+    const brut = nomPax || nomLong || (prefixe ? `${prefixe}/${cstr(h, 0, 100)}` : cstr(h, 0, 100));
+    nomPax = nomLong = null;
+    const nom = nomSur(brut);
+    if (!nom) { if (brut.replace(/^\.\/?/, '')) throw new Arret(`Archive refusée (chemin inattendu : ${brut.slice(0, 80)}).`); continue; }
+    const cible = path.join(dossier, ...nom.split('/'));
+    if (type === '5') { fs.mkdirSync(cible, { recursive: true }); continue; }
+    if (type !== '0' && type !== '7') continue; // liens et fichiers spéciaux : ignorés
+    if (donnees.length !== taille) throw new Arret('Archive incomplète (fichier tronqué).');
+    fs.mkdirSync(path.dirname(cible), { recursive: true });
+    fs.writeFileSync(cible, donnees, { mode: 0o600 });
+    fichiers++; octets += taille;
+  }
+  return { fichiers, octets };
+}
+
+function compterFichiers(d) {
+  if (!fs.existsSync(d)) return 0;
+  let n = 0;
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) n += e.isDirectory() ? compterFichiers(path.join(d, e.name)) : e.isFile() ? 1 : 0;
+  return n;
+}
+function portLibre() {
+  return new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.unref();
+    s.on('error', reject);
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+  });
+}
+
+/**
+ * Démarre le Grimoire de cet ordinateur sur les données restaurées (dossier temporaire, port local au hasard) et
+ * attend /api/health. Rien ne peut partir vers les joueurs : ni clés de notification (vapid.json n'est pas recopié,
+ * VAPID_AUTO=0), ni clé IA, ni alertes ; le processus est arrêté dès la réponse. Rend { version }.
+ */
+export async function demarrerCopie(ctx, donnees, { delaiMs = 60_000 } = {}) {
+  const port = await portLibre();
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (/^(SECRET|VAPID_|ANTHROPIC_|SLACK|DB_FILE|WEB_DIST|SRD_DIR|BASE_URL|PORT|DATA_DIR)/.test(k)) delete env[k];
+  Object.assign(env, { DATA_DIR: donnees, PORT: String(port), BASE_URL: `http://127.0.0.1:${port}`, ALERTS: '0', VAPID_AUTO: '0', LOG_LEVEL: 'error', TRUST_PROXY: '0' });
+  const p = spawn(process.execPath, [path.join(ICI, '..', 'server', 'index.js')], { env, cwd: path.join(ICI, '..'), stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  const err = [];
+  p.stderr.on('data', (b) => { if (err.length < 50) err.push(b); });
+  let fin = false;
+  p.on('exit', () => { fin = true; });
+  try {
+    const limite = Date.now() + delaiMs;
+    while (Date.now() < limite) {
+      if (fin) throw new Arret(`Le Grimoire ne démarre pas sur la copie : ${Buffer.concat(err).toString('utf8').trim().split(/\r?\n/).slice(-2).join(' / ') || 'arrêt immédiat'}`);
+      try {
+        const r = await ctx.fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) });
+        if (r.ok) { const j = await r.json(); if (j?.ok) return { version: j.version || null }; }
+      } catch { /* pas encore prêt */ }
+      await ctx.attendre(300);
+    }
+    throw new Arret('Le Grimoire démarré sur la copie ne répond pas (délai dépassé).');
+  } finally {
+    if (!fin) {
+      const parti = new Promise((r) => p.once('exit', r));
+      p.kill();
+      await Promise.race([parti, new Promise((r) => setTimeout(r, 5000))]);
+    }
+  }
+}
+
+/**
+ * Test de restauration d'une copie, sur cet ordinateur, sans toucher au serveur : extraction dans un dossier temporaire,
+ * contenu attendu (MANIFEST, base, secret, configuration), intégrité de la base (scripts/backup.mjs --verify), puis le
+ * Grimoire démarré sur ces données (demarrer : true). Le dossier temporaire est toujours effacé. Ne lève pas : rend
+ * { date, ok, archive, version, counts, migrations, uploads, secret, env, app, error, dureeMs }.
+ */
+export async function testerRestauration(ctx, fichier, { demarrer = true } = {}) {
+  const debut = Date.now();
+  const res = { date: new Date(ctx.maintenant()).toISOString(), ok: false, archive: path.basename(fichier), version: null, counts: {}, migrations: null, uploads: null, secret: false, env: false, app: null, error: null };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-test-restauration-'));
+  try {
+    extraireTarGz(fs.readFileSync(fichier), tmp);
+    const manifeste = fs.existsSync(path.join(tmp, 'MANIFEST.txt')) ? fs.readFileSync(path.join(tmp, 'MANIFEST.txt'), 'utf8') : '';
+    res.version = /^version=(.*)$/m.exec(manifeste)?.[1]?.trim() || null;
+    const db = path.join(tmp, 'grimoire.db');
+    if (!fs.existsSync(db)) throw new Arret('grimoire.db absent : ce n’est pas une sauvegarde du Grimoire.');
+    res.secret = fs.existsSync(path.join(tmp, 'secret'));
+    res.env = fs.existsSync(path.join(tmp, '.env')); // présence seulement : son contenu n'est jamais lu
+    res.uploads = compterFichiers(path.join(tmp, 'uploads'));
+    const { verify } = await import(pathToFileURL(path.join(ICI, 'backup.mjs')).href);
+    const v = verify(db);
+    if (v.integrity !== 'ok') throw new Arret(`Base abîmée (integrity_check : ${v.integrity}).`);
+    res.counts = v.counts;
+    res.migrations = v.migrations.length;
+    if (demarrer) {
+      // données de l'appli seules : la base, les fichiers envoyés, le secret (pas les clés de notification)
+      const donnees = path.join(tmp, 'donnees');
+      fs.mkdirSync(donnees);
+      fs.renameSync(db, path.join(donnees, 'grimoire.db'));
+      if (fs.existsSync(path.join(tmp, 'uploads'))) fs.renameSync(path.join(tmp, 'uploads'), path.join(donnees, 'uploads'));
+      if (res.secret) fs.copyFileSync(path.join(tmp, 'secret'), path.join(donnees, 'secret'));
+      const app = await demarrerCopie(ctx, donnees);
+      res.app = `ok${app.version ? ` (${app.version})` : ''}`;
+    }
+    res.ok = true;
+  } catch (e) {
+    res.error = e instanceof Arret ? e.message : `${e?.code === 'ERR_MODULE_NOT_FOUND' ? 'dépendances absentes (lance npm ci dans le dossier du Grimoire) : ' : ''}${e?.message || e}`;
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* fichier encore ouvert : effacé au prochain nettoyage du système */ }
+    res.dureeMs = Date.now() - debut;
+  }
+  return res;
+}
+
+const lireJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const resumeTest = (t) => (t.ok
+  ? `réussi : base intègre (${Object.entries(t.counts || {}).filter(([, n]) => n != null).map(([k, n]) => `${k} ${n}`).join(', ')}), fichiers envoyés ${t.uploads ?? 0}, secret ${t.secret ? 'présent' : 'absent'}${t.app ? `, Grimoire démarré ${t.app}` : ''}`
+  : `ÉCHEC : ${t.error}`);
+
+/**
+ * Copie quotidienne (tâche planifiée) : rapatrie la dernière sauvegarde du serveur (empreinte vérifiée), range les
+ * anciennes copies, teste la restauration au premier passage puis tous les 30 jours (ou avec tester), et note le
+ * tout sur le serveur (repère lu par le bilan de santé et les alertes). Une ligne par passage dans copie.log.
+ */
+export async function copieQuotidienne(ctx, { tester = false } = {}) {
+  const { log, config } = ctx;
+  if (!config.sauvegardes) throw new Arret('Indique le dossier « sauvegardes » dans la configuration (là où les copies arrivent).', 2);
+  const journal = (m) => { try { fs.appendFileSync(path.join(config.sauvegardes, JOURNAL_COPIE), `${new Date(ctx.maintenant()).toISOString()} ${m}\n`); } catch { /* dossier absent */ } };
+  let copie;
+  try { copie = await copierSauvegarde(ctx, 'derniere'); } catch (e) { journal(`ÉCHEC copie : ${e.message}`); throw e; }
+  const fichierEtat = path.join(config.sauvegardes, ETAT_COPIE);
+  const etat = lireJson(fichierEtat) || {};
+  // rangement
+  const retirees = [];
+  if (config.garder !== false) {
+    for (const n of aRetirer(fs.readdirSync(config.sauvegardes), config.garder || {})) {
+      if (n === path.basename(copie.local)) continue;
+      try { fs.rmSync(path.join(config.sauvegardes, n)); retirees.push(n); } catch (e) { log.warn(`Ancienne copie non retirée (${n}) : ${e.message}`); }
+    }
+    if (retirees.length) log.ok(`Anciennes copies retirées : ${retirees.length}`);
+  }
+  // test de restauration
+  let test = null;
+  const dernier = etat.dernierTest;
+  if (tester || !dernier?.ok || ctx.maintenant() - Date.parse(dernier.date) > TEST_TOUS_LES_JOURS * JOUR_MS) {
+    log.info('Test de restauration de la copie (sur cet ordinateur, le serveur n’est pas touché)…');
+    test = await (ctx.testerRestauration || testerRestauration)(ctx, copie.local);
+    if (test.ok) log.ok(`Test de restauration ${resumeTest(test)}`); else log.warn(`Test de restauration ${resumeTest(test)}`);
+    etat.dernierTest = test;
+  }
+  const date = new Date(ctx.maintenant()).toISOString();
+  etat.derniereCopie = { date, archive: path.basename(copie.local), octets: copie.octets, sha256: copie.sha256 };
+  try { fs.writeFileSync(fichierEtat, `${JSON.stringify(etat, null, 2)}\n`); } catch (e) { log.warn(`État de la copie non enregistré : ${e.message}`); }
+  // repère sur le serveur (sans gravité s'il échoue : la copie, elle, est faite)
+  const repere = { date, archive: path.basename(copie.local), bytes: copie.octets, sha256: copie.sha256, dest: 'ordinateur', restoreTest: test };
+  let note = false;
+  try {
+    const r = await ctx.ssh.lancer(commandeDistante(config, 'copie-faite', JSON.stringify(repere)), { entree: ctx.script() });
+    note = r.code === 0 && /@@COPIE ok/.test(r.stdout);
+    if (!note) log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${erreurSsh(r)}`);
+  } catch (e) { log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${e.message}`); }
+  journal(`copie ${path.basename(copie.local)}${copie.deja ? ' (déjà là)' : ''}${retirees.length ? ` ; retirées ${retirees.length}` : ''}${test ? ` ; test de restauration ${resumeTest(test)}` : ''}${note ? '' : ' ; repère non noté sur le serveur'}`);
+  if (test && !test.ok) throw new Arret(`Test de restauration en échec : ${test.error}`);
+  return { copie, retirees, test, note };
+}
+
+/** Texte PowerShell qui (ré)installe la tâche planifiée Windows de la copie quotidienne (pur : testé). */
+export function scriptTache({ node, script, dossier, config = null, heure = '12:30', visible = false }) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(heure)) throw new Arret('--heure attend HH:MM (par exemple 12:30).', 2);
+  const q = (x) => `'${String(x).replace(/'/g, "''")}'`;
+  const args = [`"${script}"`, 'copie', ...(config ? ['--config', `"${config}"`] : [])].join(' ');
+  // conhost --headless : pas de fenêtre à chaque passage (Windows 10 1903 et plus) ; --visible pour la voir
+  const action = visible
+    ? `New-ScheduledTaskAction -Execute ${q(node)} -Argument ${q(args)} -WorkingDirectory ${q(dossier)}`
+    : `New-ScheduledTaskAction -Execute 'conhost.exe' -Argument ${q(`--headless "${node}" ${args}`)} -WorkingDirectory ${q(dossier)}`;
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    `$a = ${action}`,
+    `$t = New-ScheduledTaskTrigger -Daily -At ${q(heure)}`,
+    // rattrapée dès que l'ordinateur est allumé s'il était éteint à l'heure prévue ; seulement avec le réseau
+    '$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)',
+    `Register-ScheduledTask -TaskName ${q(TACHE)} -Description ${q('Copie quotidienne des sauvegardes du Grimoire de la Guilde sur cet ordinateur (node scripts/serveur.mjs copie).')} -Action $a -Trigger $t -Settings $s -Force | Out-Null`,
+    `Write-Output ${q(`Tâche « ${TACHE} » installée : chaque jour à ${heure}, rattrapée au démarrage de l'ordinateur.`)}`,
+  ].join('\n');
+}
+export const scriptRetraitTache = () => `Unregister-ScheduledTask -TaskName '${TACHE.replace(/'/g, "''")}' -Confirm:$false\nWrite-Output 'Tâche retirée.'`;
+
+async function powershell(texte) {
+  return new Promise((resolve, reject) => {
+    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', texte], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const out = [];
+    const err = [];
+    p.stdout.on('data', (b) => out.push(b));
+    p.stderr.on('data', (b) => err.push(b));
+    p.on('error', (e) => reject(new Arret(`PowerShell : ${e.message}`)));
+    p.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out).toString('utf8').trim()) : reject(new Arret(`PowerShell (code ${code}) : ${Buffer.concat(err).toString('utf8').trim().split(/\r?\n/).slice(-3).join(' / ')}`))));
+  });
+}
+export async function installerTache(ctx, { heure, visible, fichierConfig, desinstaller = false } = {}) {
+  if (process.platform !== 'win32') {
+    const ligne = `30 12 * * * cd ${shq(path.resolve(ICI, '..'))} && ${shq(process.execPath)} scripts/serveur.mjs copie${fichierConfig ? ` --config ${shq(fichierConfig)}` : ''} >/dev/null 2>&1`;
+    ctx.log.brut(`Hors de Windows, ajoute cette ligne à ta table cron (crontab -e) :\n  ${ligne}`);
+    return { cron: ligne };
+  }
+  const texte = desinstaller ? scriptRetraitTache() : scriptTache({ node: process.execPath, script: path.join(ICI, 'serveur.mjs'), dossier: path.resolve(ICI, '..'), config: fichierConfig, heure, visible });
+  const out = await powershell(texte);
+  ctx.log.ok(out);
+  return { ok: true };
 }
 
 async function attendreVersionPublique(ctx, version) {
@@ -653,6 +931,11 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
         'remplacer-instantane': { type: 'boolean' },
         'version-anterieure': { type: 'boolean' },
         nouvelle: { type: 'boolean' },
+        tester: { type: 'boolean' },
+        installer: { type: 'boolean' },
+        desinstaller: { type: 'boolean' },
+        heure: { type: 'string' },
+        visible: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -662,15 +945,20 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
   const { values: o, positionals } = parsed;
   const [commande, ...reste] = positionals;
   if (o.help || !commande) { console.log(aide()); return o.help ? 0 : 2; }
-  if (!['etat', 'deployer', 'sauvegarde', 'suivre'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
+  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
   const fichierConfig = o.config ? path.resolve(o.config) : CONFIG_DEFAUT;
   if (!fs.existsSync(fichierConfig)) throw new Arret(`Configuration introuvable : ${fichierConfig} (modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6).`, 2);
   const config = lireConfig(fs.readFileSync(fichierConfig, 'utf8'), fichierConfig);
+  if (commande === 'copie' && (o.installer || o.desinstaller)) {
+    await installerTache(creerContexte(config, surcharges), { heure: o.heure || '12:30', visible: !!o.visible, fichierConfig: o.config ? fichierConfig : null, desinstaller: !!o.desinstaller });
+    return 0;
+  }
   if (!fs.existsSync(config.cle)) throw new Arret(`Clé SSH introuvable : ${config.cle}`, 2);
   const ctx = creerContexte(config, surcharges);
   if (commande === 'etat') await afficherEtat(ctx);
   else if (commande === 'deployer') await deployer(ctx, reste[0] && path.resolve(reste[0]), o);
   else if (commande === 'sauvegarde') await copierSauvegarde(ctx, o.nouvelle ? 'nouvelle' : 'derniere');
+  else if (commande === 'copie') await copieQuotidienne(ctx, { tester: !!o.tester });
   else await suivre(ctx);
   return 0;
 }

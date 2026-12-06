@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { now } from '../lib/ids.js';
+import { readOffsite, OFFSITE_LATE_H, RESTORE_LATE_D } from './offsite.js';
 
 const T = {
   fr: {
@@ -67,6 +68,19 @@ const T = {
     'backupLate.fix': 'La sauvegarde quotidienne ne passe plus : sudo tail -n 30 /var/log/grimoire-backup.log',
     'backupOffsite.fix': 'Teste rclone : rclone lsd <remote>: (guide de déploiement, § 9.3).',
     process: 'Application lancée depuis {h} h, mémoire {mem}, connexions en temps réel : {sse}',
+    offsiteOk: 'Copie hors serveur : {date} vers l’ordinateur (il y a {h} h){archive}',
+    offsiteLate: 'Copie hors serveur : la dernière date du {date} (il y a {d} jours)',
+    'offsiteLate.fix': 'Allume l’ordinateur qui reçoit la copie (la tâche « Grimoire - copie des sauvegardes » la rattrape toute seule), ou lance sur lui : node scripts/serveur.mjs copie (guide de déploiement, § 9.2).',
+    offsiteRclone: 'Copie hors serveur : envoyée par rclone avec la sauvegarde de la nuit',
+    offsiteNone: 'Aucune copie des sauvegardes hors du serveur',
+    'offsiteNone.fix': 'Si le serveur disparaît, ses sauvegardes disparaissent avec lui : installe la copie quotidienne vers ton ordinateur (node scripts/serveur.mjs copie --installer) ou rclone (guide de déploiement, § 9.2 et 9.3).',
+    restoreOk: 'Test de restauration réussi le {date} ({what})',
+    restoreLate: 'Dernier test de restauration réussi le {date} (il y a {d} jours)',
+    'restoreLate.fix': 'La copie quotidienne le refait tous les 30 jours ; pour le lancer maintenant, sur l’ordinateur : node scripts/serveur.mjs copie --tester',
+    restoreFailed: 'Test de restauration en échec le {date} : {error}',
+    'restoreFailed.fix': 'La copie de cette nuit-là n’est pas utilisable : vérifie la sauvegarde du serveur (sudo /opt/grimoire/deploy/restore.sh --check <archive>), puis relance sur l’ordinateur : node scripts/serveur.mjs copie --tester',
+    restoreNone: 'Aucun test de restauration noté',
+    'restoreNone.fix': 'Sur l’ordinateur qui reçoit la copie : node scripts/serveur.mjs copie --tester',
     errorsNone: 'Journal des erreurs : rien de nouveau depuis 24 h',
     errorsNew: 'Journal des erreurs : {n} erreur(s) nouvelle(s) depuis 24 h ({c} fois en tout)',
     'errorsNew.fix': 'Réglages → Administration → Journal des erreurs : copie le rapport pour Claude ou pour qui maintient l’appli, puis marque-les comme vues.',
@@ -136,6 +150,19 @@ const T = {
     'backupLate.fix': 'The daily backup is no longer running: sudo tail -n 30 /var/log/grimoire-backup.log',
     'backupOffsite.fix': 'Test rclone: rclone lsd <remote>: (deployment guide, § 9.3).',
     process: 'App running for {h} h, memory {mem}, live connections: {sse}',
+    offsiteOk: 'Off-site copy: {date} to the computer ({h} h ago){archive}',
+    offsiteLate: 'Off-site copy: the latest one is from {date} ({d} days ago)',
+    'offsiteLate.fix': 'Turn on the computer that receives the copy (the “Grimoire - copie des sauvegardes” task catches up by itself), or run on it: node scripts/serveur.mjs copie (deployment guide, § 9.2).',
+    offsiteRclone: 'Off-site copy: sent by rclone with the nightly backup',
+    offsiteNone: 'No copy of the backups off the server',
+    'offsiteNone.fix': 'If the server disappears, its backups disappear with it: set up the daily copy to your computer (node scripts/serveur.mjs copie --installer) or rclone (deployment guide, § 9.2 and 9.3).',
+    restoreOk: 'Restore test passed on {date} ({what})',
+    restoreLate: 'Latest successful restore test on {date} ({d} days ago)',
+    'restoreLate.fix': 'The daily copy reruns it every 30 days; to run it now, on the computer: node scripts/serveur.mjs copie --tester',
+    restoreFailed: 'Restore test failed on {date}: {error}',
+    'restoreFailed.fix': 'That night’s copy is not usable: check the server backup (sudo /opt/grimoire/deploy/restore.sh --check <archive>), then rerun on the computer: node scripts/serveur.mjs copie --tester',
+    restoreNone: 'No restore test recorded',
+    'restoreNone.fix': 'On the computer that receives the copy: node scripts/serveur.mjs copie --tester',
     errorsNone: 'Error log: nothing new in the last 24 h',
     errorsNew: 'Error log: {n} new error(s) in the last 24 h ({c} times in all)',
     'errorsNew.fix': 'Settings → Administration → Error log: copy the report for Claude or whoever maintains the app, then mark them as seen.',
@@ -299,6 +326,25 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
       else if (hoursAgo(lb.server.date) > 48) add('backup-daily', 'warn', 'backupDaily', { date: stamp(lb.server.date), h: hoursAgo(lb.server.date) }, 'backupLate.fix');
     }
   }
+
+  // copie hors serveur (2.2.1) : copie rapatriée sur l'ordinateur de l'administrateur (scripts/serveur.mjs copie) ou rclone.
+  // « offsite » (surveillé par les alertes) n'existe qu'une fois la copie mise en place ; sinon « offsite-none », un conseil.
+  const off = readOffsite(cfg);
+  if (off) {
+    const h = hoursAgo(off.date);
+    if (h > OFFSITE_LATE_H) add('offsite', 'warn', 'offsiteLate', { date: stamp(off.date), d: Math.floor(h / 24) }, 'offsiteLate.fix');
+    else add('offsite', 'ok', 'offsiteOk', { date: stamp(off.date), h, archive: off.archive ? ` — ${off.archive}` : '' });
+    const rt = off.restoreTest;
+    if (!rt) add('restore-test', 'warn', 'restoreNone', {}, 'restoreNone.fix');
+    else if (!rt.ok) add('restore-test', 'error', 'restoreFailed', { date: stamp(rt.date), error: rt.error || '?' }, 'restoreFailed.fix');
+    else {
+      const d = Math.floor(hoursAgo(rt.date) / 24);
+      const what = [rt.version ? `v${rt.version}` : '', ...Object.entries(rt.counts || {}).map(([k, n]) => `${k} ${n}`)].filter(Boolean).join(', ');
+      if (d > RESTORE_LATE_D) add('restore-test', 'warn', 'restoreLate', { date: stamp(rt.date), d }, 'restoreLate.fix');
+      else add('restore-test', 'ok', 'restoreOk', { date: stamp(rt.date), what: what || '—' });
+    }
+  } else if (lb?.server?.offsite === true || (lb?.source === 'server' && lb.offsite === true)) add('offsite', 'ok', 'offsiteRclone');
+  else add('offsite-none', 'warn', 'offsiteNone', {}, 'offsiteNone.fix');
 
   // journal des erreurs (2.2.1) : erreurs du serveur ou du navigateur apparues ou revenues depuis 24 h, pas encore vues
   try {

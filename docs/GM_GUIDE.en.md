@@ -245,6 +245,8 @@ This content is separate from the wiki's **homebrew items** (section 7), which r
 
 **Server health** takes both kinds of backup into account and still flags a nightly backup that has stopped running.
 
+If the administrator has set up the **daily copy to their computer** (deployment guide, § 9.2), the Backups screen also shows the date of the latest copy and of the latest **restore test** (run by itself every 30 days); a copy that stops arriving or a failed test triggers an alert.
+
 ### On the command line
 <!-- aide: cli -->
 

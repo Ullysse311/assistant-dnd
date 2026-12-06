@@ -6,6 +6,7 @@
 #   suivre      RACINE                     réaffiche le journal de la dernière mise à jour jusqu'à sa fin
 #   sauvegarde  RACINE derniere|nouvelle|CHEMIN   taille, empreinte SHA-256 et chemin d'une archive de sauvegarde
 #   lire        RACINE CHEMIN              contenu brut d'une archive de sauvegarde (rien d'autre n'est lisible)
+#   copie-faite RACINE JSON                note la copie rapatriée sur l'ordinateur (repère lu par le bilan de santé)
 # Lignes repères pour serveur.mjs : @@ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu, @@SAUVEGARDE <octets> <sha256> <chemin>.
 set -uo pipefail
 
@@ -161,6 +162,17 @@ case $mode in
   lire)
     f=$(sauvegarde_valide "${3:-}") || { echo "Archive refusée (hors de $(backup_dir) ou absente) : ${3:-}" >&2; exit 2; }
     exec cat -- "$f"
+    ;;
+
+  copie-faite)
+    M=${3:-}
+    [[ $M == '{'* && ${#M} -lt 4000 ]] || { echo "Repère de copie invalide." >&2; exit 2; }
+    # écrit par l'application elle-même (son compte, son dossier de données), comme le repère de backup.sh
+    # shellcheck source=/dev/null
+    . "$D/lib.sh" || exit 4
+    detect_mode
+    run_app_node scripts/backup.mjs --mark-offsite "$M" >/dev/null || { echo "Repère de copie non écrit." >&2; exit 5; }
+    echo "@@COPIE ok"
     ;;
 
   *)

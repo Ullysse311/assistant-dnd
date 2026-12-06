@@ -14,6 +14,7 @@ import { AppError, bad, conflict, notFound } from '../lib/errors.js';
 import { logAdmin } from '../lib/audit.js';
 import { writeTarGz } from '../lib/tar.js';
 import { backup as copyDatabase, stamp } from '../../scripts/backup.mjs';
+import { readOffsite } from './offsite.js';
 
 /** Nom d'une archive de l'appli (aucun chemin, aucun autre fichier du dossier n'est jamais servi ni effacé). */
 export const ARCHIVE_RE = /^grimoire-\d{8}-\d{6}(?:-\d{1,3})?\.tar\.gz$/;
@@ -71,7 +72,8 @@ export function overview(ctx) {
     const m = JSON.parse(fs.readFileSync(path.join(cfg.backupsDir, 'last-backup.json'), 'utf8'));
     if (m?.date && !Number.isNaN(Date.parse(m.date))) marker = { date: m.date, type: m.type || null, archive: m.archive ? path.basename(String(m.archive)) : null, bytes: Number(m.bytes) || null, offsite: m.offsite ?? null };
   } catch { /* deploy/backup.sh n'est jamais passé (ou installation de développement) */ }
-  return { items: listArchives(cfg), keep: keepOf(cfg), running: !!running, server: marker };
+  // copie rapatriée sur l'ordinateur de l'administrateur (scripts/serveur.mjs copie) et dernier test de restauration
+  return { items: listArchives(cfg), keep: keepOf(cfg), running: !!running, server: marker, offsite: readOffsite(cfg) };
 }
 
 /**

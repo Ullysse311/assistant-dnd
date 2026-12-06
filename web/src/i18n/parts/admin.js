@@ -133,6 +133,10 @@ const fr = {
   'adm.imp.followed': 'L’appli suit maintenant le thème de ton personnage.',
   // QA 2.0 (chantier Q2, MJ-25) : sauvegardes depuis l'appli, dernier administrateur, journal
   'adm.bk.title': 'Sauvegardes',
+  'adm.bk.offsite': 'Copie sur l’ordinateur de l’administrateur : {date} ({when}).',
+  'adm.bk.offsiteNone': 'Pas de copie quotidienne hors du serveur : voir le guide de déploiement (§ 9.2, « node scripts/serveur.mjs copie --installer »).',
+  'adm.bk.restoreOk': 'Test de restauration réussi {when}.',
+  'adm.bk.restoreFailed': 'Test de restauration en échec {when}',
   'adm.bk.hint': { one: 'Une sauvegarde est une archive complète du Grimoire (base de données copiée pendant que le site tourne, fichiers envoyés, secret du serveur), au même format que la sauvegarde automatique du serveur. La plus récente faite ici est gardée sur le serveur.', other: 'Une sauvegarde est une archive complète du Grimoire (base de données copiée pendant que le site tourne, fichiers envoyés, secret du serveur), au même format que la sauvegarde automatique du serveur. Les {n} plus récentes faites ici sont gardées sur le serveur.' },
   'adm.bk.now': 'Sauvegarder maintenant',
   'adm.bk.running': 'Sauvegarde en cours…',
@@ -287,6 +291,10 @@ const en = {
   'adm.imp.followed': 'The app now follows your character’s theme.',
   // QA 2.0 (Q2 workstream, MJ-25): backups from the app, last administrator, log
   'adm.bk.title': 'Backups',
+  'adm.bk.offsite': 'Copy on the administrator’s computer: {date} ({when}).',
+  'adm.bk.offsiteNone': 'No daily copy off the server: see the deployment guide (§ 9.2, “node scripts/serveur.mjs copie --installer”).',
+  'adm.bk.restoreOk': 'Restore test passed {when}.',
+  'adm.bk.restoreFailed': 'Restore test failed {when}',
   'adm.bk.hint': { one: 'A backup is a complete archive of the Grimoire (database copied while the site is running, uploaded files, server secret), in the same format as the server’s automatic backup. The latest one made here is kept on the server.', other: 'A backup is a complete archive of the Grimoire (database copied while the site is running, uploaded files, server secret), in the same format as the server’s automatic backup. The {n} latest ones made here are kept on the server.' },
   'adm.bk.now': 'Back up now',
   'adm.bk.running': 'Backing up…',

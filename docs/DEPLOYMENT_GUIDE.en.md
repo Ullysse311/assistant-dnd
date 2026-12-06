@@ -389,7 +389,7 @@ Keep **3 copies** of your data, on **2 different media**, with **1 copy off the 
 | --- | --- | --- |
 | 1 | the live data, `/opt/grimoire/deploy/data` | automatic |
 | 2 | the local archives, `/var/backups/grimoire` | automatic (cron) |
-| 3 | off the server: object storage or Storage Box (§ 9.3), plus the provider's backup | one-time setup |
+| 3 | off the server: your computer (daily copy, below) or object storage / Storage Box (§ 9.3), plus the provider's backup | one-time setup |
 
 The provider's backup (included with OVHcloud, optional with Hetzner) protects you if the server is lost, but not against a mistake you only notice several days later, so keep the archives too. From time to time, download an archive to your computer:
 
@@ -401,6 +401,25 @@ scp 'root@203.0.113.10:/var/backups/grimoire/hebdomadaire/grimoire-*.tar.gz' .
 If you log in as another user (`debian`…), first copy the archive you want into your home directory on the server: `sudo cp /var/backups/grimoire/hebdomadaire/grimoire-YYYYMMDD-HHMMSS.tar.gz ~/ && sudo chown "$USER" ~/grimoire-*.tar.gz`.
 
 From your computer, `node scripts/serveur.mjs sauvegarde` makes this copy in one command, with its fingerprint checked, whatever the user (§ 10.6).
+
+**Daily copy to your computer** (2.2.1, free, recommended if you have no external storage). Once `scripts/serveur.mjs` is set up (§ 10.6, with the `sauvegardes` field: the folder on your computer where copies land), install the scheduled task, once, in the repository folder:
+
+```bash
+node scripts/serveur.mjs copie --installer        # Windows: “Grimoire - copie des sauvegardes” task, every day at 12:30
+node scripts/serveur.mjs copie --installer --heure 19:00   # at another time
+node scripts/serveur.mjs copie                    # one run right now (what the task runs)
+node scripts/serveur.mjs copie --tester           # a run with a restore test
+node scripts/serveur.mjs copie --desinstaller     # removes the task
+```
+
+Each run:
+
+1. copies the latest nightly backup here (SHA-256 fingerprint checked; nothing is downloaded again if it is already there);
+2. tidies old copies: it keeps the 14 latest and the most recent one of each of the last 12 months (adjustable: `"garder": { "jours": 14, "mois": 12 }`, or `"garder": false` to keep everything); only the folder's `grimoire-YYYYMMDD-HHMMSS.tar.gz` files are affected;
+3. **tests the restore** on the first run, then every 30 days (and after a failure): the archive is extracted into a temporary folder on your computer, the database is checked (integrity, number of accounts, campaigns, characters, entries), then your repository's Grimoire is started on that data, locally, just long enough to answer `/api/health`. Nothing can reach the players during this test (no notifications, no AI) and the temporary folder is deleted afterwards. `npm ci` must have been run in the repository folder;
+4. **records it on the server**: the health check shows the date of the latest copy and test, and administrators get an alert if no copy has arrived for 3 days, if the test fails, or if it has not passed for 45 days.
+
+The task runs under your Windows account, with no window, only when the network is available, and **catches up as soon as the computer starts** if it was off at the scheduled time. Each run adds a line to `copie.log` in the copies folder. Outside Windows, `--installer` prints the line to add to your crontab. These copies hold `.env` and the players' accounts: pick a folder that stays yours (not a shared one).
 
 ### 9.3 Off-server copy with rclone (optional, recommended)
 
@@ -478,7 +497,9 @@ Anything written after the archive was made is lost, so warn your players.
 
 An untested backup is just a hope. There are two levels:
 
-- **Every month (2 minutes)**: check the latest archive without changing anything:
+- **Automatically**: with the daily copy to your computer (§ 9.2), the restore test runs by itself every 30 days, on your computer, and its result shows in the health check (alert if it fails).
+
+- **Every month (2 minutes)**, on the server: check the latest archive without changing anything:
 
   ```bash
   sudo /opt/grimoire/deploy/restore.sh --check --latest
@@ -734,7 +755,7 @@ Nothing is changed until you type `OUI` ("yes") or pass `--oui`. No secret is ev
 }
 ```
 
-Optional keys: `port` (22), `racine` (install folder, `/opt/grimoire`), `ssh` (path of the client), `sauvegardes` (without it, no copy on your computer) and `ovh` (without it, no snapshot). The `~/.ovh.conf` file uses the format of the official python-ovh library: `endpoint=ovh-eu` under `[default]`, then `application_key`, `application_secret` and `consumer_key` under `[ovh-eu]`. Create the token at <https://eu.api.ovh.com/createToken/> with at least `GET /auth/currentCredential`, `GET /vps/*`, `POST /vps/*/createSnapshot` and `DELETE /vps/*/snapshot`. The VPS "Snapshot" option must be subscribed.
+Optional keys: `port` (22), `racine` (install folder, `/opt/grimoire`), `ssh` (path of the client), `sauvegardes` (without it, no copy on your computer), `garder` (tidy-up of the daily copies, § 9.2) and `ovh` (without it, no snapshot). The `~/.ovh.conf` file uses the format of the official python-ovh library: `endpoint=ovh-eu` under `[default]`, then `application_key`, `application_secret` and `consumer_key` under `[ovh-eu]`. Create the token at <https://eu.api.ovh.com/createToken/> with at least `GET /auth/currentCredential`, `GET /vps/*`, `POST /vps/*/createSnapshot` and `DELETE /vps/*/snapshot`. The VPS "Snapshot" option must be subscribed.
 
 **Commands** (`npm run serveur -- …` works too):
 
@@ -745,6 +766,8 @@ node scripts/serveur.mjs deployer path/grimoire-vX.Y.Z.tar.gz             # asks
 node scripts/serveur.mjs suivre                                     # after a dropped connection: the rest of the log
 node scripts/serveur.mjs sauvegarde                                 # copies the server's latest backup here
 node scripts/serveur.mjs sauvegarde --nouvelle                      # makes a new one first, then copies it
+node scripts/serveur.mjs copie                                      # daily copy: copy, tidy-up, restore test (§ 9.2)
+node scripts/serveur.mjs copie --installer                          # schedules it every day (Windows task; elsewhere, a cron line)
 ```
 
 `deployer` options: `--oui` (no question; required outside a terminal), `--sans-instantane` (no snapshot), `--remplacer-instantane` (replace the snapshot) and `--version-anterieure` (allow an older version). OVHcloud keeps **only one** snapshot per VPS: if one already exists, the script stops before changing anything, and deletes it only with `--remplacer-instantane` (this cannot be undone). An archive older than the version in service is refused without `--version-anterieure`, because going back to older code does not put the data back as it was (see `restore.sh`, § 9.4).

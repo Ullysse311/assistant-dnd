@@ -244,6 +244,8 @@ Un lien de réinitialisation, une invitation ou un écran de table cesse de marc
 
 **Santé du serveur** tient compte des deux sortes de sauvegardes et signale toujours une sauvegarde de la nuit qui ne passe plus.
 
+Si l'administrateur a mis en place la **copie quotidienne vers son ordinateur** (guide de déploiement, § 9.2), l'écran Sauvegardes donne aussi la date de la dernière copie et du dernier **test de restauration** (fait tout seul tous les 30 jours) ; une copie qui n'arrive plus ou un test en échec déclenche une alerte.
+
 ### En ligne de commande
 <!-- aide: cli -->
 
