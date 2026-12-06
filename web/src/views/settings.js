@@ -22,6 +22,8 @@ import { hiddenActions } from './_masquer.js';
 import { desSection, desActions } from './_des-reglages.js';
 import { securiteSection } from './_securite.js';
 import { campagneVie, consentBlock, adminCampaignsPanel, adminCreatorsPanel, adminImportPanel } from './_campagnes.js'; // 2.6 (A13 + A8)
+import { viewOn, offViewIds, moduleOn } from '../core/modules.js';
+import { modulesSection, modulesActions, modulesForms } from './_modules.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -41,6 +43,7 @@ const SECTIONS = [
   { id: 'ia', icon: 'sparkle' },
   { id: 'donnees', icon: 'database' },
   { id: 'campagne', icon: 'castle', when: (ctx) => !!ctx.cid && ctx.role === 'gm' },
+  { id: 'modules', icon: 'sliders', when: (ctx) => !!ctx.cid && ctx.role === 'gm' }, // modules et vocabulaire (2.6, A14)
   { id: 'admin', icon: 'key', when: (ctx) => !!ctx.me?.isAdmin },
   { id: 'apropos', icon: 'book' },
 ];
@@ -111,7 +114,7 @@ function profil(ctx) {
 // L'ancien réglage 1.x (prefs.tabs : écrans visibles) est relu tant que hiddenTabs n'existe pas.
 function tabsBlock(ctx) {
   const hidden = hiddenSet(ctx.prefs);
-  const spaces = visibleSpaces({ views: Array.from(views.values()), role: ctx.role, prefs: {} });
+  const spaces = visibleSpaces({ views: Array.from(views.values()), role: ctx.role, prefs: {}, off: offViewIds() });
   return `<p class="hint">${ctx.th('fd.set.tabsHint')}</p>${spaces.map((s) => `<fieldset class="field" data-key="tsp-${s.id}"><legend>${ctx.icon(s.icon)} ${ctx.th('fd.space.' + s.id)}</legend>
     <ul class="tabsel">${s.tabs.flatMap((tab) => tab.views).map((v) => {
       const name = viewLabel(v);
@@ -267,7 +270,7 @@ function ia(ctx) {
     else if (st.error) status = loadError(st.error, ctx.path('/ai'));
     else {
       const d = st.data || {};
-      status = `<p data-key="ai-st"><span class="pill${d.available ? ' ok' : ' line'}">${th(d.available ? 'outils.ia.on' : 'outils.ia.off')}</span>${d.available && d.source ? ` <span class="small muted">${th('outils.ia.source.' + d.source)}</span>` : ''}</p>`;
+      status = `<p data-key="ai-st"><span class="pill${d.available ? ' ok' : ' line'}">${th(d.available ? 'outils.ia.on' : 'outils.ia.off')}</span>${d.available && d.source ? ` <span class="small muted">${th('outils.ia.source.' + d.source)}</span>` : ''}${d.off ? ` <span class="small muted" data-key="ai-off">${th('mod.iaOff')}</span>` : ''}</p>`;
     }
   }
   const s = ctx.use('/api/me/secrets');
@@ -341,7 +344,7 @@ function donnees(ctx) {
       ${radios(ctx, 'ou-scope', [['mine', t('outils.ex.mine')], ['readable', t('outils.ex.readable')]], scope, t('outils.ex.scope'), 'ou-scope', 'ou-seg-stack')}
       <div class="row ou-exports">${link('json', 'download', 'outils.ex.json')}${link('md', 'book', 'outils.ex.md')}${link('ics', 'calendar', 'outils.ex.ics')}</div>`, 'd-ex')}
     ${sub(th('adm.imp.title'), importBody, 'd-imp')}
-    ${views.has('livre') ? sub(th('outils.book.title'), `<p class="hint">${th('outils.book.hint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('printer')}<span>${th('outils.book.open')}</span></a>`, 'd-book') : ''}`;
+    ${views.has('livre') && viewOn('livre') ? sub(th('outils.book.title'), `<p class="hint">${th('outils.book.hint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('printer')}<span>${th('outils.book.open')}</span></a>`, 'd-book') : ''}`;
 }
 
 // ------------------------------------------------------------ Campagne (MJ)
@@ -411,7 +414,10 @@ function campagne(ctx) {
         <div class="row full"><button type="submit" class="btn">${icon('check')}<span>${th('ui.save')}</span></button>
         ${d.set ? `<button type="button" class="btn ghost danger" data-a="ou-csecret-del" data-kind="${kind}">${icon('trash')}<span>${th('outils.key.remove')}</span></button>` : ''}</div></form>`;
     };
-    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…')}${one('anthropic', 'key', 'password', 'sk-ant-…')}`;
+    // Slack et Claude dans l'appli éteints par le MJ (2.6, A14) : leur secret n'est plus proposé (il reste enregistré)
+    const offNote = ['slack', 'claude'].filter((m) => !moduleOn(m)).map((m) => t('mod.' + m)).join(', ');
+    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${moduleOn('slack') ? one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…') : ''}${moduleOn('claude') ? one('anthropic', 'key', 'password', 'sk-ant-…') : ''}
+      ${offNote ? `<p class="hint" data-key="cs-off">${icon('eyeoff')} ${th('mod.secretsOff', { list: offNote })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'modules' }))}">${th('outils.s.modules')}</a></p>` : ''}`;
   }
   // calendrier et date en jeu
   const cal = ctx.ui.calDraft || calOf(ctx);
@@ -447,7 +453,7 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'campName', label: t('outils.camp.name'), value: c.name || '', required: true, maxlength: 120 })}
       ${fieldHtml({ id: 'campGuild', label: t('outils.camp.guild'), value: st.guildName || '', maxlength: 60 })}
       <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'campLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], st.lang === 'fr' ? 'fr' : 'en', t('outils.camp.lang'))}<span class="hint">${th('outils.camp.langHint')}</span></fieldset>
-      ${fieldHtml({ id: 'campTithe', label: t('outils.camp.tithe'), type: 'number', min: 0, max: 50, step: 1, value: titheP, hint: t('outils.camp.titheHint') })}
+      ${moduleOn('dime') ? fieldHtml({ id: 'campTithe', label: t('outils.camp.tithe'), type: 'number', min: 0, max: 50, step: 1, value: titheP, hint: t('outils.camp.titheHint') }) : ''}
       ${fieldHtml({ id: 'campTz', label: t('sante.tz'), type: 'select', value: st.timezone || 'Europe/Paris', options: timeZones(st.timezone), hint: t('sante.tzHint') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button></div></form>
     ${sub(th('marches.set.title'), jeu(ctx), 'k-jeu')}
@@ -643,7 +649,7 @@ function apropos(ctx) {
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }
 
-const RENDER = { profil, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, ia, donnees, campagne, admin, apropos };
+const RENDER = { profil, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
 
 /** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
 let spying = false;
@@ -749,6 +755,7 @@ export default {
     ...maisonActions,
     ...hiddenActions,
     ...desActions,
+    ...modulesActions,
     'ou-sec': (el, ctx) => { ctx.ui.sec = el.dataset.id; ctx.ui.goto = null; ctx.render(); scrollToSection(el.dataset.id, true); },
     'settings-logout': () => signOut(),
     'sound-test': () => play('dice'),
@@ -1015,6 +1022,7 @@ export default {
     },
   },
   forms: {
+    ...modulesForms,
     async profile(form, ctx, v) {
       const displayName = String(v.displayName || '').trim();
       if (!displayName) { ctx.toast(ctx.t('ui.required', { label: ctx.t('invite.displayName') }), { type: 'warn' }); return; }
@@ -1050,9 +1058,11 @@ export default {
     async 'ou-camp'(form, ctx, v) {
       const name = String(v.campName || '').trim();
       if (!name) { ctx.toast(ctx.t('ui.required', { label: ctx.t('outils.camp.name') }), { type: 'warn' }); return; }
-      const tithe = Math.min(50, Math.max(0, Number(v.campTithe) || 0)) / 100;
       const timezone = timeZones().some(([z]) => z === v.campTz) ? v.campTz : 'Europe/Paris';
-      const res = await ctx.api.patch(ctx.path(''), { name, settings: { lang: v.campLang === 'fr' ? 'fr' : 'en', tithe, guildName: String(v.campGuild || '').trim(), timezone } }, { queue: false });
+      const settings = { lang: v.campLang === 'fr' ? 'fr' : 'en', guildName: String(v.campGuild || '').trim(), timezone };
+      // dîme éteinte (2.6, A14) : champ absent, le taux enregistré n'est pas touché
+      if (v.campTithe !== undefined) settings.tithe = Math.min(50, Math.max(0, Number(v.campTithe) || 0)) / 100;
+      const res = await ctx.api.patch(ctx.path(''), { name, settings }, { queue: false });
       ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
       ctx.store.invalidate('/api/campaigns', { exact: true });
       ctx.toast(ctx.t('ui.saved'), { type: 'ok' });

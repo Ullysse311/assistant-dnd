@@ -22,6 +22,7 @@ import { t } from '../core/i18n.js';
 import { copyBtn, skel } from './_outils.js';
 import { lastEndedSession, sessionRecapHtml } from './_shared.js';
 import { newCharacterWizard } from './_espace-flows.js';
+import { viewOn } from '../core/modules.js';
 
 const STEPS = ['character', 'dashboard', 'theme', 'claude'];
 const VIS = ['private', 'gm', 'group'];
@@ -135,7 +136,7 @@ function stepTheme(ctx) {
 function briefing(ctx) {
   const { th, esc, icon } = ctx;
   const ai = ctx.use(ctx.path('/ai'));
-  const aiBtn = ai.data?.available && views.has('claude') && ctx.role !== 'guest'
+  const aiBtn = ai.data?.available && views.has('claude') && viewOn('claude') && ctx.role !== 'guest'
     ? `<p>${th('outils.wel.brief.ai')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'claude', params: { mode: 'briefing', run: '1' } }))}">${icon('sparkle')}<span>${th('outils.wel.brief.go')}</span></a>` : '';
   const last = lastEndedSession(ctx);
   const body = last.loading ? skel(3) : last.entry ? sessionRecapHtml(ctx, last.entry) : `<p class="muted">${th('liens.prev.none')}</p>`;

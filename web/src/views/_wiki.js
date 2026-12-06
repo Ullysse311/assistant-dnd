@@ -8,6 +8,8 @@ import { P } from '../core/icons.js';
 import { ls, clone, esc, debounce } from '../core/util.js';
 import { has, t, th, fmtRel, fmtDate } from '../core/i18n.js';
 import { views } from '../core/app.js';
+import { viewOn } from '../core/modules.js';
+import { vocabWord, isOn } from '../../../shared/modules.js';
 import { formatCoins, cpToCoins } from '../../../shared/loot.js';
 import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
@@ -84,7 +86,8 @@ export async function resolveNewVis(ctx, vis, title = '') {
   return { visibility: ['group', 'gm', 'private'].includes(vis) ? vis : 'private' };
 }
 export { creatureStatus, CREATURE_STATUSES } from './_wikilib.js';
-export const hasView = (id) => views.has(id);
+/** L'écran existe et n'est pas celui d'un module éteint par le MJ (2.6, A14). */
+export const hasView = (id) => views.has(id) && viewOn(id);
 export const members = (ctx) => ctx.campaign?.members || [];
 /** Joueurs et MJ (ceux qui prennent part au butin, aux dettes…). */
 export const players = (ctx) => members(ctx).filter((m) => m.role !== 'guest');
@@ -96,14 +99,17 @@ export function memberName(ctx, id) {
 /** Personnages de la campagne (lecture réactive). */
 export function useChars(ctx) { return ctx.use(ctx.path('/characters')).data?.items || []; }
 export function charName(ctx, id) { return useChars(ctx).find((c) => c.id === id)?.name || ''; }
-export const guildName = (ctx) => ctx.campaign?.settings?.guildName || t('wiki.loot.guild');
+/** Nom de la guilde : vocabulaire de la campagne dans la langue affichée (2.6), sinon settings.guildName, sinon « la guilde ». */
+export const guildName = (ctx) => vocabWord(ctx.campaign?.settings, 'guild', ctx.lang) || t('wiki.loot.guild');
 /** Nom d'un porteur : 'guild', personnage, membre, ou le texte tel quel (données importées). */
 export function whoName(ctx, id) {
   if (!id) return '';
   if (id === 'guild') return guildName(ctx);
   return charName(ctx, id) || memberName(ctx, id);
 }
+/** Taux de la dîme (0 à 1) ; 0 quand le MJ a éteint la dîme de la guilde (2.6, A14). */
 export function titheRate(ctx, data) {
+  if (!isOn(ctx.campaign?.settings, 'dime')) return 0;
   const v = Number(data?.tithe ?? ctx.campaign?.settings?.tithe ?? 0.1);
   return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.1;
 }

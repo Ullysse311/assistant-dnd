@@ -10,6 +10,7 @@ import { refreshEntries } from './_mj.js';
 import { viewHref } from './_wiki.js';
 import { esc } from '../core/util.js';
 import { srdRef } from './_peek.js';
+import { moduleOn } from '../core/modules.js'; // butin éteint par le MJ (2.6, A14) : pas de « Créer le butin »
 
 const last = new Map(); // cid → { band, kind, result, lootId }
 const pools = new Map(); // cid → objets candidats lus au dernier rendu
@@ -40,8 +41,8 @@ function resultHtml(ctx, s) {
     <div class="row between wrap"><b>${th('tr.b.' + r.band)} · ${th('tr.kind.' + r.kind)}</b><span class="pill line" data-key="tr-total">${th('tr.total', { v: ctx.fmtNum(r.total) })}</span></div>
     <h4 class="ou-h4">${th('tr.coins')}</h4><p data-key="tr-coins">${coins.length ? coins.map((c) => `<span class="pill">${ctx.fmtNum(r.coins[c])} ${esc(coinLabel(ctx, c))}</span>`).join(' ') : th('tr.noCoins')}</p>
     ${vals(r.gems, 'tr.gems')}${vals(r.art, 'tr.art')}${magic}
-    <div class="row wrap">${s.lootId ? `<a class="btn" href="${esc(viewHref(ctx, 'butin', { loot: s.lootId }))}" data-key="tr-open">${icon('coin')}<span>${th('tr.openLoot')}</span></a>`
-      : `<button type="button" class="btn primary" data-a="hoard-loot">${icon('coin')}<span>${th('tr.toLoot')}</span></button>`}</div></div>`;
+    ${moduleOn('butin') ? `<div class="row wrap">${s.lootId ? `<a class="btn" href="${esc(viewHref(ctx, 'butin', { loot: s.lootId }))}" data-key="tr-open">${icon('coin')}<span>${th('tr.openLoot')}</span></a>`
+      : `<button type="button" class="btn primary" data-a="hoard-loot">${icon('coin')}<span>${th('tr.toLoot')}</span></button>`}</div>` : ''}</div>`;
 }
 
 export function tresorPanel(ctx) {

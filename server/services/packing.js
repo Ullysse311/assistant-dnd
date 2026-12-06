@@ -7,6 +7,7 @@ import { now } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
 import { capabilities, CAPS } from '../../shared/synergies.js';
 import { PACK_BASE, PACK_GAPS, PACK_LIMITS, packingOf, packNeeds, packStatus, cleanPledge } from '../../shared/packing.js';
@@ -15,6 +16,7 @@ const int = (v) => (v === '' || v === null || v === undefined || !Number.isFinit
 const signupsOf = (d) => (Array.isArray(d?.signups) ? d.signups.filter((s) => s && s.userId && s.characterId) : []);
 
 function loadExp(ctx, actor, id) {
+  assertModule(ctx, actor, 'expeditions'); // 2.6 (A14)
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
   if (!row || row.type !== 'expedition' || row.deleted_at || row.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, row)) throw notFound('Expédition introuvable.');
   return row;

@@ -2,6 +2,7 @@
 import { now } from '../lib/ids.js';
 import { entryReadableSql, sqlParams } from '../lib/perms.js';
 import { int } from '../lib/validate.js';
+import { offTypesSql } from '../lib/modules.js';
 
 export function logActivity(ctx, actor, verb, { entryId = null, characterId = null, detail = null } = {}) {
   ctx.db.prepare('INSERT INTO activity (campaign_id, actor_id, verb, entry_id, character_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -21,7 +22,7 @@ export function listActivity(ctx, actor, { limit = 50, before } = {}) {
     LEFT JOIN characters c ON c.id = a.character_id
     WHERE a.campaign_id = @cid AND a.id < @before
       AND (
-        (a.entry_id IS NOT NULL AND ${entryReadableSql('e')})
+        (a.entry_id IS NOT NULL AND ${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)})
         OR (a.entry_id IS NULL AND a.character_id IS NOT NULL AND (c.owner_id = @uid OR @isgm = 1 OR c.share_group <> 'name'))
         OR (a.entry_id IS NULL AND a.character_id IS NULL)
       )

@@ -10,6 +10,7 @@ import { useHelp, sectionBody, introBody, chipsHtml, firstStepsCard, tutosDone }
 import {
   NEWS_ID, searchHelp, findSection, helpHash, sectionRef, guideOrder, tutoGroups, searchTutos, tutoSteps, snippetParts,
 } from './_aide-logic.js';
+import { viewOn } from '../core/modules.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const FAQ = ['read', 'claude', 'offline', 'chars', 'gm', 'ai', 'publish', 'delete'];
@@ -87,7 +88,7 @@ function tutosCard(ctx) {
   const done = tutosDone();
   const isAdmin = !!ctx.me?.isAdmin;
   const item = (x) => {
-    const n = tutoSteps(x, { isAdmin }).length;
+    const n = tutoSteps(x, { isAdmin }).filter((s) => viewOn(s.view)).length;
     const ok = done.has(x.id);
     const title = t(`aide.tuto.${x.id}.title`);
     return `<li class="aide-tuto${ok ? ' done' : ''}" data-key="tu-${esc(x.id)}"><span class="grow"><span class="t">${esc(title)}${ok ? ` <span class="pill ok">${icon('check')}${th('aide.tutos.done')}</span>` : ''}</span>

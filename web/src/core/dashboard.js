@@ -92,12 +92,12 @@ const hiddenBody = (title) => `<p class="lay-hidden-note">${icon('eyeoff')}<span
  * w : { id, type, size, hidden }, def : module du registre (ou undefined), out : { title, tools, body } déjà calculé
  * editing : affiche la barre d'outils, index / count : position.
  */
-export function widgetFrame({ w, def, out, editing, index, count }) {
+export function widgetFrame({ w, def, out, editing, index, count, note = '' }) {
   const title = out?.title || (def ? t(def.title) : t('dash.unknown', { id: w.id }));
   const tools = editing ? toolsHtml({ w, title, index, count, sizes: def?.sizes || SIZES }) : '';
   const hid = w.hidden ? ' wd-hidden' : '';
   if (!def) {
-    return `<section class="wd wd-${w.size} wd-ghost wd-placeholder${hid}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-label="${esc(title)}">${tools}<p>${icon('hourglass')}</p><p>${th('dash.comingSoon', { id: w.type })}</p></section>`;
+    return `<section class="wd wd-${w.size} wd-ghost wd-placeholder${hid}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-label="${esc(title)}">${tools}<p>${icon(note ? 'eyeoff' : 'hourglass')}</p><p>${note ? esc(note) : th('dash.comingSoon', { id: w.type })}</p></section>`;
   }
   if (isFolded(w, editing)) {
     return `<section class="wd wd-${w.size} wd-folded" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-w-type="${esc(w.type)}" data-size="${w.size}" aria-labelledby="wt-${esc(w.id)}">${tools}

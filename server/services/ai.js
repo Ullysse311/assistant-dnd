@@ -13,6 +13,7 @@ import { search as searchAll } from './search.js';
 import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 import { findUnsafe } from '../lib/safekeys.js';
 import { aiReserve } from './quotas.js';
+import { assertModule, moduleOn } from '../lib/modules.js';
 
 export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator', 'command'];
 const FAST = new Set(['cleanup', 'translate', 'command']);
@@ -26,6 +27,8 @@ async function client(ctx, apiKey) {
 }
 
 export function status(ctx, actor) {
+  // 2.6 (A14) : « Claude dans l'appli » éteint par le MJ : l'IA est indisponible pour cette campagne (le client la masque)
+  if (!moduleOn(ctx, actor.campaignId, 'claude')) return { available: false, source: null, model: ctx.config.aiModel, off: true };
   const key = resolveAnthropicKey(ctx, actor);
   return { available: !!key, source: key ? (ctx.db.prepare("SELECT 1 FROM secrets WHERE scope='user' AND scope_id=? AND kind='anthropic'").get(actor.userId) ? 'user' : ctx.db.prepare("SELECT 1 FROM secrets WHERE scope='campaign' AND scope_id=? AND kind='anthropic'").get(actor.campaignId) ? 'campaign' : 'server') : null, model: ctx.config.aiModel };
 }
@@ -168,6 +171,7 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
 
 function checkAccess(ctx, actor, mode) {
   oneOf(mode, MODES, { name: 'mode' });
+  assertModule(ctx, actor, 'claude');
   if (GM_ONLY.has(mode) && !actor.isGm) throw forbidden('Réservé au MJ.');
   if (actor.role === 'guest' && !['ask', 'rules', 'memory', 'translate', 'briefing'].includes(mode)) throw forbidden('Un invité ne peut utiliser que les questions.');
   const own = getSecret(ctx, 'user', actor.userId, 'anthropic');

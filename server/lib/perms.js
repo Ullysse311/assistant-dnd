@@ -1,5 +1,6 @@
 // Permissions : LA référence pour qui lit et modifie quoi (voir docs/ARCHITECTURE.md)
 import { forbidden, notFound } from './errors.js';
+import { assertTypeOn } from './modules.js';
 
 export const VISIBILITIES = ['private', 'gm', 'group', 'custom'];
 export const ROLES = ['gm', 'player', 'guest'];
@@ -49,7 +50,11 @@ export function canWriteEntry(actor, row) {
   if (row.visibility === 'group' && (row.collab || actor.isGm)) return true;
   return false;
 }
-export function assertReadEntry(ctx, actor, row) { if (!canReadEntry(ctx, actor, row)) throw notFound('Élément introuvable.'); }
+export function assertReadEntry(ctx, actor, row) {
+  if (!canReadEntry(ctx, actor, row)) throw notFound('Élément introuvable.');
+  // 2.6 (A14) : entrée d'un module éteint par le MJ (rumeur, expédition…) : ni lue ni écrite tant qu'il reste éteint
+  assertTypeOn(ctx, row.campaign_id, row.type);
+}
 export function assertWriteEntry(ctx, actor, row) {
   assertReadEntry(ctx, actor, row);
   if (!canWriteEntry(actor, row)) throw forbidden('Tu peux lire cet élément, mais pas le modifier.');

@@ -3,6 +3,7 @@
 import { authHead } from './_shared.js';
 import { createButton } from './_campagnes.js';
 import { signOut } from '../core/app.js';
+import { vocabWord } from '../../../shared/modules.js';
 
 export default {
   id: 'campaigns', scope: 'global', layout: 'bare', title: 'nav.campaigns',
@@ -17,7 +18,7 @@ export default {
       const list = q.data?.items || [];
       const card = (c) => `<a class="card ccard${c.archivedAt ? ' cv-off' : ''}" data-key="${esc(c.id)}" href="${esc(ctx.href({ cid: c.id }))}">
           <span class="emblem lg" aria-hidden="true">${icon(c.archivedAt ? 'lock' : c.role === 'gm' ? 'castle' : c.role === 'guest' ? 'eye' : 'shield')}</span>
-          <span class="grow"><b>${esc(c.name)}</b><span>${th('role.' + c.role)} · ${th('camp.members', { n: c.members || 0 })}${c.archivedAt ? ` · ${th('cv.list.archivedPill')}` : ''}</span>${c.settings?.guildName ? `<span>${th('camp.guild', { name: c.settings.guildName })}</span>` : ''}</span>${icon('chev')}</a>`;
+          <span class="grow"><b>${esc(c.name)}</b><span>${th('role.' + c.role)} · ${th('camp.members', { n: c.members || 0 })}${c.archivedAt ? ` · ${th('cv.list.archivedPill')}` : ''}</span>${vocabWord(c.settings, 'guild', ctx.lang) ? `<span>${th('camp.guild', { name: vocabWord(c.settings, 'guild', ctx.lang) })}</span>` : ''}</span>${icon('chev')}</a>`;
       const active = list.filter((c) => !c.archivedAt);
       const archived = list.filter((c) => c.archivedAt);
       body = list.length ? `${active.length ? `<div class="clist">${active.map(card).join('')}</div>` : ''}${archived.length ? `<details class="cv-archlist" data-key="cv-arch"${active.length ? '' : ' open'}><summary>${th('cv.list.archived', { n: archived.length })}</summary><div class="clist">${archived.map(card).join('')}</div></details>` : ''}`

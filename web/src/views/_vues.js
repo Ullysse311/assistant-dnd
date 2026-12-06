@@ -13,6 +13,7 @@ import {
 import { canUndo, undo } from '../core/undo.js';
 import { closeAllSheets, copy } from '../core/dom.js';
 import { ECRAN_MJ_PANELS } from '../../../shared/layouts.js';
+import { widgetOn, panelOn } from '../core/modules.js';
 
 // ------------------------------------------------------------ surfaces
 /** Panneaux de l'écran du MJ : icône et titre (clés existantes des panneaux). */
@@ -34,7 +35,8 @@ export const DASH = {
   key: 'dashboard', unique: false, removable: true, proposable: true, root: '#dash-grid', virtual: null,
   item(ctx, type) {
     const w = widgets.get(type);
-    if (!w || (w.roles && !w.roles.includes(ctx.role))) return null;
+    // module d'un outil éteint par le MJ (2.6) : hors du catalogue
+    if (!w || (w.roles && !w.roles.includes(ctx.role)) || !widgetOn(type)) return null;
     return { id: w.id, title: ctx.t(w.title), desc: ctx.t(w.desc || w.title), icon: w.icon || 'grid', sizes: w.sizes, size: w.size || 'm' };
   },
   catalog: (ctx) => Array.from(widgets.keys()).map((id) => DASH.item(ctx, id)).filter(Boolean),
@@ -43,9 +45,9 @@ export const MJ = {
   key: 'ecranMj', unique: true, removable: false, proposable: false, root: '#mj-screen', virtual: mjDefault,
   item(ctx, type) {
     const p = MJ_PANELS[type];
-    return p ? { id: type, title: ctx.t(p[1]), desc: ctx.t('lay.mj.' + type), icon: p[0], sizes: ['s', 'm', 'l'], size: 's' } : null;
+    return p && panelOn(type) ? { id: type, title: ctx.t(p[1]), desc: ctx.t('lay.mj.' + type), icon: p[0], sizes: ['s', 'm', 'l'], size: 's' } : null;
   },
-  catalog: (ctx) => ECRAN_MJ_PANELS.map((id) => MJ.item(ctx, id)),
+  catalog: (ctx) => ECRAN_MJ_PANELS.map((id) => MJ.item(ctx, id)).filter(Boolean),
 };
 
 /** Surfaces où le membre a déjà ouvert ou réglé une vue pendant cette visite (la vue de départ ne s'impose plus). */

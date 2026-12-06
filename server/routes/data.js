@@ -10,6 +10,7 @@ import * as slack from '../services/slack.js';
 import * as sessions from '../services/sessions.js';
 import { oneOf } from '../lib/validate.js';
 import { forbidden } from '../lib/errors.js';
+import { moduleOn } from '../lib/modules.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -35,7 +36,8 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/secrets', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json({ anthropic: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'anthropic'), slack_webhook: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook') }); });
   router.put('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.setSecret(ctx, 'campaign', req.actor.campaignId, req.params.kind, req.body?.value)); });
   router.delete('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.deleteSecret(ctx, 'campaign', req.actor.campaignId, oneOf(req.params.kind, secrets.KINDS, { name: 'type' }))); });
-  router.get('/campaigns/:cid/slack', user, actor, (req, res) => res.json({ configured: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook').set }));
+  // 2.6 (A14) : Slack éteint par le MJ : « non configuré » pour l'interface (aucun bouton d'envoi), l'envoi est refusé
+  router.get('/campaigns/:cid/slack', user, actor, (req, res) => res.json(moduleOn(ctx, req.actor.campaignId, 'slack') ? { configured: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook').set } : { configured: false, off: true }));
   router.post('/campaigns/:cid/slack', user, actor, async (req, res) => {
     const out = await slack.post(ctx, req.actor, req.body || {});
     if (req.body?.sessionId) { try { sessions.markSlackPosted(ctx, req.actor, String(req.body.sessionId)); } catch { /* session inconnue : l'envoi a quand même eu lieu */ } }

@@ -57,12 +57,15 @@ export function hiddenSet(prefs = {}) {
  * Espaces visibles pour un rôle, avec leurs onglets. views : Map ou tableau des définitions de vues enregistrées
  * ({ id, roles, pinned, space, spaceAfter, scope }). Renvoie [{ id, icon, tabs: [{ id, views: [def…] }] }] ; un espace
  * sans onglet visible disparaît. Les vues « pinned » (réglages) restent visibles même masquées.
+ * off (2.6) : écrans des modules éteints par le MJ de la campagne (Set ou liste d'ids) : retirés pour tous, MJ compris ;
+ * un onglet qui réunit plusieurs écrans et n'en garde qu'un prend le nom de cet écran.
  */
-export function visibleSpaces({ views, role, prefs } = {}) {
+export function visibleSpaces({ views, role, prefs, off } = {}) {
   const list = views instanceof Map ? Array.from(views.values()) : Array.from(views || []);
   const byId = new Map(list.map((v) => [v.id, v]));
   const hidden = hiddenSet(prefs);
-  const allowed = (v) => v && v.scope !== 'global' && (!v.roles || v.roles.includes(role)) && (v.pinned || !hidden.has(v.id));
+  const offSet = off instanceof Set ? off : new Set(Array.isArray(off) ? off : []);
+  const allowed = (v) => v && v.scope !== 'global' && !offSet.has(v.id) && (!v.roles || v.roles.includes(role)) && (v.pinned || !hidden.has(v.id));
   // vues qui déclarent leur espace (chantiers suivants) : ajoutées à la fin, ou après spaceAfter
   const extra = new Map();
   for (const v of list) {
@@ -76,7 +79,9 @@ export function visibleSpaces({ views, role, prefs } = {}) {
     const tabs = [];
     for (const tab of s.tabs) {
       const vs = tabViews(tab).map((id) => byId.get(id)).filter(allowed);
-      if (vs.length) tabs.push({ id: tabId(tab), views: vs });
+      // onglet réuni (« Prochaines sorties ») réduit à un écran par un module éteint : l'onglet porte cet écran
+      const single = vs.length === 1 && tabViews(tab).length > 1 && tabViews(tab).some((id) => offSet.has(id));
+      if (vs.length) tabs.push({ id: single ? vs[0].id : tabId(tab), views: vs });
     }
     for (const v of extra.get(s.id) || []) {
       if (!allowed(v)) continue;

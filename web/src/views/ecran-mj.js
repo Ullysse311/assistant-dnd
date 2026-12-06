@@ -31,6 +31,7 @@ import { srdRef } from './_peek.js';
 import { activePage, slotFrame, gridAttrs, isFolded } from '../core/dashboard.js';
 import { gmRequestsHtml, noticeHtml, jetsForms } from './_jets.js';
 import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
+import { panelOn } from '../core/modules.js';
 
 const HP_TONE = { unhurt: 'ok', hurt: '', bloodied: 'warn', down: 'bad', dead: 'bad' };
 const condName = (c) => { const id = typeof c === 'string' ? c : c?.id || c?.name; const x = CONDITIONS.find((y) => y.id === id || y.en === id || y.fr === id); return x ? termText(x.en, x.fr) : String(c?.name || id || ''); };
@@ -211,9 +212,10 @@ export default {
     const page = activePage(d);
     // un panneau masqué n'est ni dessiné ni chargé (sauf en mode « Personnaliser », sans son contenu)
     const n = page.widgets.length;
-    const slots = page.widgets.map((w, i) => (PANELS[w.type] && (editing || !w.hidden)
+    // panneau d'un module éteint par le MJ (2.6) : ni dessiné ni chargé
+    const slots = page.widgets.map((w, i) => (PANELS[w.type] && panelOn(w.type) && (editing || !w.hidden)
       ? slotFrame({ w, title: MJ.item(ctx, w.type).title, iconName: MJ.item(ctx, w.type).icon, inner: w.hidden || isFolded(w, editing) ? '' : PANELS[w.type](ctx), editing, index: i, count: n }) : '')).join('');
-    const empty = !page.widgets.some((w) => PANELS[w.type] && !w.hidden) && !editing
+    const empty = !page.widgets.some((w) => PANELS[w.type] && panelOn(w.type) && !w.hidden) && !editing
       ? `<div class="card empty" data-key="mj-empty"><p>${ctx.th('lay.allHidden')}</p><button type="button" class="btn primary" data-a="dash-edit">${ctx.icon('sliders')}<span>${ctx.th('lay.customize')}</span></button></div>` : '';
     return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', headButtons(ctx, MJ, d, { editing }), '')}${editing ? editingLine(ctx, d) : firstStepsMini(ctx)}${viewTabs(ctx, MJ, d, { editing })}${editing ? editBar(ctx, MJ, d) : ''}
       ${empty}<div class="lay${editing ? ' editing' : ''}" data-key="screen-wrap"${editing ? ' data-lay-edit="1"' : ''}><div class="mj-screen${gridAttrs(page)}" id="mj-screen" data-key="screen-${ctx.esc(page.id)}">${slots}</div></div>${gripHelp(ctx)}`;

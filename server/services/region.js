@@ -8,6 +8,7 @@ import { randomInt } from 'node:crypto';
 import { newId, now } from '../lib/ids.js';
 import { notFound, forbidden, bad, conflict } from '../lib/errors.js';
 import { assertReadEntry, canReadEntry } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import { parseJson, toJson } from '../db/index.js';
 import { gridInfo, rleDecode, rleEncode, alphabetOf, FEAT_CODES, REV_CODES, UNKNOWN, isFogged } from '../../shared/mapdata.js';
 import { regionOf, projectRegion, applyRegionOp, RegionError, currentRoute, routeSummary } from '../../shared/region.js';
@@ -16,6 +17,7 @@ import { fullMapView } from './cartes.js';
 import * as entries from './entries.js';
 
 function mapRow(ctx, actor, id) {
+  assertModule(ctx, actor, 'region'); // 2.6 (A14)
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL').get(String(id || ''));
   assertReadEntry(ctx, actor, row);
   if (row.type !== 'map') throw notFound('Élément introuvable.');
@@ -66,6 +68,7 @@ export function op(ctx, actor, mapId, body = {}) {
   if (body.op === 'start' && body.exp) {
     const e = ctx.db.prepare("SELECT * FROM entries WHERE id = ? AND campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL").get(String(body.exp), row.campaign_id);
     if (!e || !canReadEntry(ctx, actor, e)) throw notFound('Expédition introuvable.');
+    assertModule(ctx, actor, 'expeditions');
     if (!String(body.title || '').trim()) body = { ...body, title: e.title };
   }
   const campaign = ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(row.campaign_id);

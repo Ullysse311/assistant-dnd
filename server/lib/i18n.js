@@ -1,6 +1,8 @@
 // Langue des messages du serveur : français par défaut, anglais natif pour les utilisateurs `lang: 'en'`.
 // Les services écrivent en français ; la traduction se fait à la sortie (erreurs, notifications, exports).
 
+import { offMessageEn } from '../../shared/modules.js';
+
 /** Langue préférée d'un en-tête Accept-Language (valeurs q respectées, « * » ignoré) : fr par défaut. */
 export function fromAcceptLanguage(header) {
   if (!header || !String(header).trim()) return 'fr';
@@ -59,6 +61,8 @@ const EXACT = {
   'Archive illisible (taille).': 'Unreadable archive (size).',
   'Archive illisible (ce n’est pas un fichier .tar.gz).': 'Unreadable archive (not a .tar.gz file).',
   'Archive incomplète (téléversement interrompu ?).': 'Incomplete archive (interrupted upload?).',
+  // 2.6 (A14) : modules activables et vocabulaire
+  'Réglage des modules invalide.': 'Invalid modules setting.', 'Vocabulaire de la campagne invalide.': 'Invalid campaign vocabulary.',
   // 2.4 (J4) : « Donner à… »
   'Seuls les joueurs donnent à leurs personnages.': 'Only players give things to their characters.', 'Choisis le personnage actif d’un joueur.': 'Pick a player’s active character.',
   'Somme invalide.': 'Invalid amount.', 'Dette introuvable.': 'Debt not found.', 'Cette dette n’est pas la tienne envers ce joueur.': 'This is not your debt to that player.',
@@ -229,6 +233,8 @@ const EXACT = {
   'Sauvegarde du piège : caractéristique inconnue.': 'Trap save: unknown ability.', 'Test du piège : DD entre 1 et 40.': 'Trap check: DC between 1 and 40.', 'Sauvegarde du piège : DD entre 1 et 40.': 'Trap save: DC between 1 and 40.',
 };
 const PATTERNS = [
+  // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)
+  [/^Module « (.+) » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules\.$/, (m) => offMessageEn(m[1])],
   // pièges (2.5, M8)
   [/^Pièges maison : (\d+) au plus par campagne\.$/, (m) => `Homebrew traps: at most ${m[1]} per campaign.`],
   [/^Pièges posés : (\d+) au plus par carte\.$/, (m) => `Placed traps: at most ${m[1]} per map.`],

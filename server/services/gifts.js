@@ -17,6 +17,7 @@ import { notifyUser } from './notifications.js';
 import { present, notify } from './entries.js';
 import * as characters from './characters.js';
 import { GIFT_LIMITS, moneyCp, giftWhat } from '../../shared/gifts.js';
+import { assertTypeOn } from '../lib/modules.js';
 
 const L = (actor, fr, en) => (actor?.user?.lang === 'en' ? en : fr);
 
@@ -77,6 +78,7 @@ export function get(ctx, actor, id) {
 function debtFor(ctx, actor, debtId, toUser) {
   const row = ctx.db.prepare("SELECT * FROM entries WHERE id = ? AND campaign_id = ? AND type = 'debt' AND deleted_at IS NULL").get(String(debtId || ''), actor.campaignId);
   if (!row) throw notFound('Dette introuvable.');
+  assertTypeOn(ctx, actor.campaignId, 'debt'); // 2.6 (A14) : dettes du butin, module éteint
   const d = parseJson(row.data, {});
   if (d.from !== actor.userId || d.to !== toUser) throw bad('Cette dette n’est pas la tienne envers ce joueur.', 'bad_debt');
   if (d.settled) throw conflict('Cette dette est déjà réglée.');

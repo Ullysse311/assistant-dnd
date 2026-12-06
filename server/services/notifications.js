@@ -4,6 +4,8 @@ import { parseJson } from '../db/index.js';
 import { bad } from '../lib/errors.js';
 import { missingText } from '../../shared/packing.js';
 import { isArchived } from '../lib/archived.js';
+import { moduleOfNotif } from '../../shared/modules.js';
+import { moduleOn } from '../lib/modules.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -129,6 +131,9 @@ export function inPlay(ctx, userId, campaignId) {
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
   // 2.6 (A8) : une campagne archivée ne notifie plus personne (sauf le geste qui la transmet à un nouveau MJ)
   if (campaignId && kind !== 'campaign_transferred' && isArchived(ctx, campaignId)) return null;
+  // 2.6 (A14) : notification d'un module éteint par le MJ (rappel d'expédition, intermède…) : rien n'est envoyé
+  const mod = moduleOfNotif(kind);
+  if (mod && campaignId && !moduleOn(ctx, campaignId, mod)) return null;
   const id = newId();
   if (push && !URGENT.includes(kind) && inPlay(ctx, userId, campaignId)) push = false; // retenu jusqu'à la pause
   const t = now();

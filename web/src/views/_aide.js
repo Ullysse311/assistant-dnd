@@ -21,6 +21,7 @@ import {
   NEWS_ID, TUTOS, tutoById, tutoSteps, tutoForView, stepKey, stepInfo, stepLabelKey, stepsProgress, chipsFor,
   helpHash, sectionRef, guideOrder, helpKeysOf, sectionForKeys, rewriteDocLinks,
 } from './_aide-logic.js';
+import { viewOn } from '../core/modules.js';
 
 // ------------------------------------------------------------ index des guides
 export const helpKey = (lang) => `/api/help?lang=${lang === 'en' ? 'en' : 'fr'}`;
@@ -200,7 +201,8 @@ export function startTuto(ctx, id) {
 }
 function stepsOf(ctx, st) {
   const tuto = tutoById(st?.id);
-  return tuto ? tutoSteps(tuto, { isAdmin: !!ctx.me?.isAdmin }) : [];
+  // étapes d'un écran éteint par le MJ (2.6, A14) sautées
+  return tuto ? tutoSteps(tuto, { isAdmin: !!ctx.me?.isAdmin }).filter((s) => viewOn(s.view)) : [];
 }
 function stepHref(ctx, step) {
   return viewHref(ctx, step.view === 'dashboard' ? '' : step.view, step.id || null, step.params || null);

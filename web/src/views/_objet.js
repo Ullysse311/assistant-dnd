@@ -14,6 +14,7 @@ import { fieldHtml } from '../core/dom.js';
 import { DAMAGE_TYPES, WEAPON_PROPERTIES, SKILLS } from '../../../shared/i18n-terms.js';
 import { bonusTargets, targetName, effectValue } from './_marches-logic.js';
 import { confirmGroupPublish } from '../core/publish.js';
+import { moduleOn } from '../core/modules.js';
 
 export const RARITIES = [['common', 'Common', 'Courant'], ['uncommon', 'Uncommon', 'Peu courant'], ['rare', 'Rare', 'Rare'], ['very-rare', 'Very Rare', 'Très rare'], ['legendary', 'Legendary', 'Légendaire'], ['artifact', 'Artifact', 'Artefact'], ['varies', 'Varies', 'Variable']];
 /** Catégories d'objets magiques du SRD 5.2.1 (« Magic Items », p. 204). */
@@ -203,7 +204,8 @@ export const hasOwnCharacter = (ctx) => (ctx.use(ctx.path('/characters')).data?.
 export function itemActionsHtml(ctx, entry) {
   if (!entry || entry.type !== 'item' || entry.deletedAt || !ctx.role || ctx.role === 'guest') return '';
   const take = ctx.role !== 'guest' && hasOwnCharacter(ctx) ? `<button type="button" class="btn" data-a="item-take" data-entry="${esc(entry.id)}">${ctx.icon('bag')}<span>${ctx.th('marches.item.take')}</span></button>` : '';
-  const give = ctx.role === 'gm' ? `<button type="button" class="btn" data-a="mh-item-give" data-id="${esc(entry.id)}">${ctx.icon('mjGem')}<span>${ctx.th('marches.item.give')}</span></button>` : '';
+  // butin éteint par le MJ (2.6, A14) : « Donner » ne sert plus qu'à révéler une fiche à lui
+  const give = ctx.role === 'gm' && (moduleOn('butin') || (entry.visibility !== 'group' && entry.mine)) ? `<button type="button" class="btn" data-a="mh-item-give" data-id="${esc(entry.id)}">${ctx.icon('mjGem')}<span>${ctx.th('marches.item.give')}</span></button>` : '';
   return take + give;
 }
 
@@ -215,27 +217,30 @@ const lootListKey = (ctx) => ctx.path('/entries?type=loot&limit=60&full=1');
  */
 export async function giveItem(ctx, entry) {
   const { t } = ctx;
+  const lootOn = moduleOn('butin');
   let loots = [];
-  try { loots = (await ctx.api.get(lootListKey(ctx))).items || []; } catch (e) { loots = []; }
+  if (lootOn) { try { loots = (await ctx.api.get(lootListKey(ctx))).items || []; } catch (e) { loots = []; } }
   loots = loots.filter((l) => l.canWrite && !l.deletedAt).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 30);
   let live = null;
   try { live = ((await ctx.api.get(ctx.path('/sessions/live'))).items || [])[0] || null; } catch (e) { live = null; }
   const it = itemOf(entry);
   const hidden = entry.visibility !== 'group';
   const canReveal = hidden && entry.mine;
+  if (!lootOn && !canReveal) return false;
   const v = await ctx.form({
     title: t('marches.item.giveTitle', { name: entry.title }),
     intro: `<p class="hint">${ctx.th('marches.item.giveIntro')}</p>${hidden && !canReveal ? `<p class="banner warn small">${ctx.th('marches.item.giveNotMine')}</p>` : ''}`,
     fields: [
-      { id: 'how', label: t('marches.item.giveHow'), type: 'seg', full: true, value: 'loot', options: [['loot', t('marches.item.giveLoot')], ...(canReveal ? [['reveal', t('marches.item.giveReveal')]] : [])] },
-      { id: 'loot', label: t('marches.item.giveWhich'), type: 'select', full: true, value: '', options: [['', t('marches.item.giveNewLoot')], ...loots.map((l) => [l.id, `${l.title}${l.visibility !== 'group' ? ` (${t('vis.' + (l.visibility === 'custom' ? 'private' : l.visibility))})` : ''}`])] },
+      { id: 'how', label: t('marches.item.giveHow'), type: 'seg', full: true, value: lootOn ? 'loot' : 'reveal', options: [...(lootOn ? [['loot', t('marches.item.giveLoot')]] : []), ...(canReveal ? [['reveal', t('marches.item.giveReveal')]] : [])] },
+      ...(lootOn ? [{ id: 'loot', label: t('marches.item.giveWhich'), type: 'select', full: true, value: '', options: [['', t('marches.item.giveNewLoot')], ...loots.map((l) => [l.id, `${l.title}${l.visibility !== 'group' ? ` (${t('vis.' + (l.visibility === 'custom' ? 'private' : l.visibility))})` : ''}`])] },
       { id: 'title', label: t('marches.item.giveLootTitle'), maxlength: 200, value: live ? t('marches.item.lootOf', { title: live.title }) : t('marches.item.lootOf', { title: entry.title }), hint: t('marches.item.giveLootTitleHint') },
-      { id: 'qty', label: t('marches.item.qty'), type: 'number', min: 1, max: 999, value: 1 },
-      ...(canReveal ? [{ id: 'reveal', label: t('marches.item.giveAlsoReveal'), type: 'checkbox', value: true, full: true }] : []),
+      { id: 'qty', label: t('marches.item.qty'), type: 'number', min: 1, max: 999, value: 1 }] : []),
+      ...(canReveal && lootOn ? [{ id: 'reveal', label: t('marches.item.giveAlsoReveal'), type: 'checkbox', value: true, full: true }] : []),
     ],
     ok: t('marches.item.give'),
   });
   if (!v) return false;
+  if (!lootOn) v.how = 'reveal';
   const reveal = canReveal && (v.how === 'reveal' || v.reveal);
   if (reveal && !(await confirmGroupPublish({ title: entry.title }))) return false;
   if (reveal) await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), { visibility: 'group' }, { queue: false, label: 'reveal' });

@@ -9,6 +9,7 @@ import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
 import { present, notify } from './entries.js';
+import { assertModule } from '../lib/modules.js';
 
 const int = (v) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : NaN);
 /** Quantité déjà prise d'une ligne de butin. */
@@ -40,6 +41,7 @@ function save(ctx, actor, row, data) {
 
 /** Prend qty exemplaires de la ligne i du butin id pour le personnage characterId (à moi). Renvoie { loot, take }. */
 export function take(ctx, actor, id, { i, qty = 1, characterId } = {}) {
+  assertModule(ctx, actor, 'butin'); // 2.6 (A14) : butin éteint par le MJ
   if (actor.role === 'guest') throw forbidden('Un invité ne peut rien prendre.');
   const ch = ctx.db.prepare('SELECT id, name, owner_id FROM characters WHERE id = ? AND campaign_id = ?').get(String(characterId || ''), actor.campaignId);
   if (!ch || ch.owner_id !== actor.userId) throw bad('Choisis un de tes personnages.');
@@ -68,6 +70,7 @@ export function take(ctx, actor, id, { i, qty = 1, characterId } = {}) {
 
 /** Rend une prise (annulation de « Prendre ») : par celui qui l'a faite, ou par le MJ. Renvoie { loot }. */
 export function untake(ctx, actor, id, { i, takeId } = {}) {
+  assertModule(ctx, actor, 'butin');
   return ctx.db.transaction(() => {
     const { row, data, items, k } = loadLoot(ctx, actor, id, i);
     const it = items[k];

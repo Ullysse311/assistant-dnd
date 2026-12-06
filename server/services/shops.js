@@ -7,6 +7,7 @@ import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import { present, notify } from './entries.js';
 import * as characters from './characters.js';
 
@@ -25,6 +26,7 @@ export function costOf(cp) {
 }
 
 function loadShop(ctx, actor, id, i) {
+  assertModule(ctx, actor, 'marchand'); // 2.6 (A14)
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
   if (!row || row.type !== 'shop' || row.deleted_at || row.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, row)) throw notFound('Boutique introuvable.');
   // seule une boutique tenue par un MJ de la campagne vend (un joueur ne fabrique pas de marchand pour les autres)

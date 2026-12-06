@@ -15,6 +15,7 @@ import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
 import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
 import { cleanDtRules } from '../../shared/downtime.js';
 import { assertMayCreate, applyQuota } from './quotas.js';
+import { cleanModules, cleanVocab } from '../../shared/modules.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -36,6 +37,18 @@ export function checkSettings(settings, { creating = false } = {}) {
   if (s.downtime !== undefined) {
     if (s.downtime !== null && (typeof s.downtime !== 'object' || Array.isArray(s.downtime))) throw bad('Réglages des intermèdes invalides.', 'bad_request');
     s.downtime = s.downtime === null ? null : cleanDtRules(s.downtime);
+  }
+  // modules activables et vocabulaire (2.6, A14 ; shared/modules.js) : { off: [...] } (identifiants inconnus écartés) et
+  // { fr: {…}, en: {…} } (mots bornés, vides retirés) ; null remet tout par défaut
+  if (s.modules !== undefined) {
+    const m = s.modules === null ? { off: [] } : cleanModules(s.modules);
+    if (!m) throw bad('Réglage des modules invalide.', 'bad_request');
+    s.modules = m;
+  }
+  if (s.vocab !== undefined) {
+    const v = cleanVocab(s.vocab);
+    if (!v) throw bad('Vocabulaire de la campagne invalide.', 'bad_request');
+    s.vocab = v;
   }
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;

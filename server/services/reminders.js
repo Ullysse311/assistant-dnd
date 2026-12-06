@@ -5,6 +5,7 @@ import { parseJson } from '../db/index.js';
 import { notifyUser } from './notifications.js';
 import { canReadEntry } from '../lib/perms.js';
 import { packingStarted, packMissing } from '../../shared/packing.js';
+import { isOn } from '../../shared/modules.js';
 
 export const DAY_BEFORE_H = 24;
 export const SOON_H = 2;
@@ -82,7 +83,9 @@ export function runReminders(ctx, now = Date.now()) {
   let n = 0;
   for (const r of rows) {
     const data = parseJson(r.data);
-    const tz = campaignTz(parseJson(r.settings));
+    const settings = parseJson(r.settings);
+    if (!isOn(settings, 'expeditions')) continue; // 2.6 (A14) : expéditions éteintes par le MJ, plus de rappels
+    const tz = campaignTz(settings);
     const due = dueReminders(data, tz, now);
     if (!due.length) continue;
     // les inscrits, l'organisateur et le ou les MJ (qui mènent l'expédition)

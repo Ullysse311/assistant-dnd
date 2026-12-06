@@ -5,6 +5,7 @@ import { entryReadableSql, sqlParams } from '../lib/perms.js';
 import { list as listChars } from './characters.js';
 import { listComments } from './entries.js';
 import { projectEntryData } from './cartes.js';
+import { assertModule, offTypesSql } from '../lib/modules.js';
 
 const FOLDERS_FR = { note: 'Carnet', npc: 'PNJ', place: 'Lieux', faction: 'Factions', item: 'Objets', quest: 'Quêtes', clue: 'Indices', creature: 'Bestiaire', session: 'Sessions', event: 'Sessions/Fil', rumor: 'Rumeurs', quote: 'Citations', handout: 'Documents', loot: 'Butin', collection: 'Collections', collection_item: 'Collections/Éléments', map: 'Cartes', pin: 'Cartes/Repères', expedition: 'Expéditions', question: 'Questions au MJ', relation: 'Relations', stash: 'Inventaire de groupe', theory: 'Théories', calendar: 'Calendrier', debt: 'Dettes', achievement: 'Succès', encounter: 'Rencontres', reminder: 'Rappels', counter: 'Compteurs', clock: 'Horloges', downtime: 'Intermèdes', trap: 'Pièges maison' };
 
@@ -67,9 +68,10 @@ export function markdownZip(ctx, actor, { scope = 'mine' } = {}) {
 
 /** Livre de campagne : sessions publiées (dans l'ordre) + pages communes, prêtes à imprimer côté client. */
 export function book(ctx, actor) {
+  assertModule(ctx, actor, 'livre'); // 2.6 (A14)
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
   const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id }));
-  const base = `FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND e.visibility = 'group' AND ${entryReadableSql('e')}`;
+  const base = `FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND e.visibility = 'group' AND ${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}`;
   const sessions = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type = 'session' ORDER BY COALESCE(json_extract(e.data,'$.date'), e.created_at)`);
   const feed = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.session_id IS NOT NULL AND e.type <> 'session' ORDER BY e.created_at`);
   const wiki = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type IN ('npc','place','faction','item','quest','creature','quote') ORDER BY e.type, e.title COLLATE NOCASE`);
@@ -84,7 +86,7 @@ const CTRL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
 /** Agenda ICS des sessions et expéditions datées (lisibles par l'utilisateur). */
 export function ics(ctx, actor, baseUrl) {
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
-  const items = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.data FROM entries e WHERE e.campaign_id = @cid AND e.type IN ('session','expedition') AND ${entryReadableSql('e')}`).all(p);
+  const items = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.data FROM entries e WHERE e.campaign_id = @cid AND e.type IN ('session','expedition') AND ${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}`).all(p);
   const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n').replace(CTRL, '');
   const dt = (iso) => String(iso).replace(/[-:]/g, '').replace(/\.\d+/, '').replace(/Z?$/, 'Z');
   const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(actor.campaignId)?.settings);

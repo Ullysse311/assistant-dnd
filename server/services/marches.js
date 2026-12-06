@@ -15,12 +15,14 @@ import { now } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { parseJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
+import { assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
 import * as sessions from './sessions.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { decodeMap, cellName, isFogged, hasGrid } from '../../shared/mapdata.js';
 
 function expeditionRow(ctx, actor, id) {
+  assertModule(ctx, actor, 'expeditions'); // 2.6 (A14)
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
   if (!canReadEntry(ctx, actor, row) || row.type !== 'expedition' || row.deleted_at) throw notFound('Expédition introuvable.');
   return row;

@@ -8,6 +8,7 @@ import { logActivity } from './activity.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 import { excerptOf } from '../../shared/excerpt.js';
+import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
@@ -172,6 +173,9 @@ function rowById(ctx, id) { return ctx.db.prepare('SELECT * FROM entries WHERE i
 export function list(ctx, actor, f = {}) {
   const where = ['e.campaign_id = @cid', entryReadableSql('e')];
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
+  // 2.6 (A14) : entrées des modules éteints par le MJ écartées des listes (gardées dans la base, elles reviennent avec le module)
+  const offSql = offTypesSql(ctx, actor.campaignId);
+  if (offSql) where.push(offSql.replace(/^ AND /, ''));
   if (f.type) {
     const types = String(f.type).split(',').filter((t) => TYPES.includes(t));
     if (!types.length) throw bad('Type inconnu.');
@@ -294,6 +298,7 @@ function guardRegisterParent(ctx, actor, type, parentId) {
 export function create(ctx, actor, input, { trusted = false } = {}) {
   assertCanCreate(actor);
   const v = normalizeInput(ctx, actor, input, { creating: true });
+  assertTypeOn(ctx, actor.campaignId, v.type); // 2.6 (A14) : type d'un module éteint par le MJ
   // intermède (2.4, J1) : seulement par services/downtime.js (statut, coûts et journal tenus par le serveur)
   if (v.type === 'downtime' && !trusted) throw forbidden('Un intermède se déclare depuis l’écran Intermèdes.');
   // piège maison (2.5, M8) : seulement par services/dungeon.js (données validées par shared/traps.js, visibilité MJ)
@@ -302,6 +307,7 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   // services/region.js
   if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; }
   guardCreate(actor, v.type, v.data || {});
+  guardTithe(ctx, actor, v.type, v.data, null);
   guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
   // bilan de la soirée : data.recapCard ne s'écrit que par services/recap.js (MJ), jamais à la création d'une entrée
@@ -337,6 +343,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   assertWriteEntry(ctx, actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
   const v = normalizeInput(ctx, actor, input, { creating: false, selfId: id });
+  if (v.type && v.type !== row.type) assertTypeOn(ctx, actor.campaignId, v.type);
   if (v.parent_id !== undefined && v.parent_id !== row.parent_id) guardRegisterParent(ctx, actor, v.type || row.type, v.parent_id);
   if (v.body) v.body = autoLink(ctx, actor, v.body, { selfId: id, groupOnly: (v.visibility || row.visibility) === 'group' });
   // seul l'auteur change la visibilité, le type, le parent ou le statut collaboratif
@@ -366,6 +373,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     if (keep === undefined) delete v.data.recapCard; else v.data.recapCard = keep;
   }
   if (v.data !== undefined && !actor.isGm) guardData(actor, row, parseJson(row.data), v.data);
+  if (v.data !== undefined) guardTithe(ctx, actor, type, v.data, parseJson(row.data));
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
   ctx.db.transaction(() => {
@@ -421,6 +429,16 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
  * À la création, les mêmes décisions réservées au MJ qu'à la modification : un joueur ne crée pas une expédition
  * déjà « prévue » ou validée (ni avec d'autres inscrits que lui), ni une rumeur ou théorie déjà tranchée.
  */
+/**
+ * 2.6 (A14) : dîme de la guilde éteinte par le MJ : pas de NOUVELLE dîme sur un butin (celle d'un butin plus ancien,
+ * déjà enregistrée, reste telle quelle et revient avec le module).
+ */
+function guardTithe(ctx, actor, type, data, prev) {
+  if (type !== 'loot' || !data || typeof data !== 'object') return;
+  const t = Number(data.tithe);
+  if (!(t > 0) || (prev && Number(prev.tithe) === t)) return;
+  assertModule(ctx, actor, 'dime');
+}
 function guardCreate(actor, type, data) {
   if (actor.isGm) return;
   const gmOnly = () => { throw forbidden('Seul le MJ peut trancher.'); };

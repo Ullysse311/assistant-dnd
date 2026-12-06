@@ -4,6 +4,7 @@
 import { themeInfo } from '../core/theme.js';
 import { emblem } from '../core/icons.js';
 import { attributionHtml, skel, typeName } from './_outils.js';
+import { vocabWord } from '../../../shared/modules.js';
 
 const WIKI_ORDER = ['npc', 'place', 'faction', 'item', 'quest', 'creature', 'quote'];
 const EVENT_ICON = { loot: 'coin', kill: 'sword', quote: 'chat', clue: 'search', npc: 'user', place: 'map', death: 'x', level: 'star', rest: 'moon' };
@@ -32,7 +33,7 @@ export default {
     const wiki = b.wiki || [];
     const byType = WIKI_ORDER.map((t) => [t, wiki.filter((e) => e.type === t)]).filter(([, l]) => l.length);
     const camp = ctx.campaign || {};
-    const guild = camp.settings?.guildName;
+    const guild = vocabWord(camp.settings, 'guild', ctx.lang); // vocabulaire de la campagne (2.6), sinon guildName
     const cover = `<section class="ou-cover" data-key="cover" aria-labelledby="ou-book-title">
         ${emblem(themeInfo(ctx.theme).motif, 'xl')}
         <p class="ou-cover-k">${th('outils.book.kicker')}</p>

@@ -22,6 +22,7 @@ import { hudActions } from './hud.js';
 import { openTour } from './tour.js';
 import { lastToast } from './dom.js';
 import { store } from './store.js';
+import { viewOn } from './modules.js';
 
 /** Menu de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude. */
 function menuSheet(ctx) {
@@ -101,7 +102,7 @@ const GLOBAL = {
     s.el.querySelector('[data-sync-now]').onclick = async () => { await api.queue.flush(); s.setBody(syncDetails()); renderSync(); };
   },
   claude: (el, ctx) => {
-    if (views.has('claude') && ctx.cid) { go(href({ cid: ctx.cid, view: 'claude' })); return; }
+    if (views.has('claude') && viewOn('claude') && ctx.cid) { go(href({ cid: ctx.cid, view: 'claude' })); return; }
     sheet({
       title: `${icon('spark')} ${esc(t('claude.name'))}`,
       body: `<p>${esc(t('claude.intro'))}</p><ul class="prose"><li>${esc(t('claude.connector'))}</li><li>${esc(t('claude.inapp'))}</li></ul>`,

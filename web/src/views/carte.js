@@ -22,6 +22,7 @@ import * as RG from './_carte-region.js';
 import * as DJ from './_carte-donjon.js';
 import { generate, modelToData, genGrid, handmade } from '../../../shared/mapgen.js';
 import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf, palOf, stepCell } from '../../../shared/mapdata.js';
+import { moduleOn } from '../core/modules.js';
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -975,7 +976,8 @@ function renderView(ctx) {
   const bd = !offline && s.m ? BD.useBoard(ctx, map) : null;
   if (bd?.b && !ctx.ui.ct) BD.autoFit(map, s.m, bd);
   // carte de région vivante (2.4) : en mode « Voir », sur une carte quadrillée, en ligne
-  const rg = !offline && s.m && !ctx.ui.ct ? RG.useRegion(ctx, map, s.m) : null;
+  // carte de région vivante : seulement si le MJ garde le module (2.6, A14 ; le serveur la refuse sinon)
+  const rg = !offline && s.m && !ctx.ui.ct && moduleOn('region') ? RG.useRegion(ctx, map, s.m) : null;
   // salles de donjon et pièges (2.5, M6 + M8) : en mode « Voir », MJ, carte quadrillée, en ligne
   const dj = !offline && s.m && !ctx.ui.ct && s.view === 'full' ? DJ.useDungeon(ctx, map, s.m) : null;
   const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';

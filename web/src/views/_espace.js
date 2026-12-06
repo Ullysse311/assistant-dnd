@@ -27,6 +27,7 @@ import { mdEntry } from './_shared.js';
 import { offersOf, CONFIRM_CODES } from './_g1-logic.js';
 import { physicalDice, askGiven } from './_soiree-des.js'; // chantier F : dés physiques (« J'ai lancé : __ »)
 import { afterRoll } from './_des-fx.js'; // dés animés : petite carte du lanceur et son des dés
+import { viewOn } from '../core/modules.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -666,7 +667,7 @@ export function commandPreview(ctx, text) {
     case 'roll': { const w = advWord(r.args); return arrow(t('liens.cmd.prev.roll', { expr: r.args.expr }) + (w ? ` · ${w}` : '') + (r.args.crit ? ` · ${t('w.des.crit')}` : '')); }
     case 'note': return arrow(t('liens.cmd.prev.note', { text: noteTitle(r.args.text) }));
     case 'nav': {
-      const to = NAV_TO[r.args.to] || (NAV_OTHER[r.args.to] || []).find((v) => views.has(v));
+      const to = NAV_TO[r.args.to] || (NAV_OTHER[r.args.to] || []).find((v) => views.has(v) && viewOn(v));
       const v = to ? views.get(to) : null;
       return arrow(v ? t('liens.cmd.prev.open', { name: t(v.navTitle || v.title) }) : t('liens.cmd.prev.nav'));
     }
@@ -736,7 +737,7 @@ export async function runCommand(ctx, text) {
     case 'nav': {
       const to = NAV_TO[r.args.to];
       if (to) { go(href({ cid: ctx.cid, view: to })); if (r.args.to === 'history' && hooks.history && c) setTimeout(() => hooks.history(app.ctx(), c), 80); return true; }
-      const other = (NAV_OTHER[r.args.to] || []).find((v) => views.has(v));
+      const other = (NAV_OTHER[r.args.to] || []).find((v) => views.has(v) && viewOn(v));
       if (other) { go(href({ cid: ctx.cid, view: other === 'dashboard' ? '' : other })); return true; }
       toast(t('espace.cmd.noView'), { type: 'warn' });
       return true;
@@ -753,7 +754,7 @@ export async function runCommand(ctx, text) {
     case 'levelUp': if (!need()) return true; if (hooks.levelUp) hooks.levelUp(ctx, c); else go(href({ cid: ctx.cid, view: 'fiche', id: c.id })); return true;
     case 'shortRest': if (!need()) return true; if (hooks.shortRest) { hooks.shortRest(ctx, c); return true; } break;
     case 'aiTurn': case 'ai':
-      if (views.has('claude')) { go(href({ cid: ctx.cid, view: 'claude' })); return true; }
+      if (views.has('claude') && viewOn('claude')) { go(href({ cid: ctx.cid, view: 'claude' })); return true; }
       toast(t('espace.cmd.noAi'), { type: 'warn' });
       return true;
     case 'unknown': {
