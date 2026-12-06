@@ -1745,7 +1745,7 @@ H.effectRemove = (s, a, ctx) => {
   const { t } = ctx;
   const ef = s.effects.find((x) => x.id === a.id) || fail(t('Effet introuvable.', 'Effect not found.'), 'effect-not-found');
   s.effects = s.effects.filter((x) => x !== ef);
-  return { q: t(`Fin d’effet : ${ef.name}`, `Effect ended: ${ef.name}`), d: '', msgs: [] };
+  return { q: t(`Fin d’effet : ${ef.name}`, `Effect ended: ${ef.nameEn || ef.name}`), d: '', msgs: [] };
 };
 
 // ------------------------------------------------------------ jets enregistrés (2.3, J6 ; shared/savedrolls.js)

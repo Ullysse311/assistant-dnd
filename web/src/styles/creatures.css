@@ -1,15 +1,17 @@
 /* 2.4 (lot 4, J3) : créatures du personnage (views/_creatures.js : fiche, Mon tour, combat) */
 .cr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.cr-item { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); min-width: 0; }
-.cr-item:first-child { border-top: 0; padding-top: 4px; }
+/* .list > li (thème de base) est en flex : les lignes de créature sont des grilles d'une colonne */
+.list > li.cr-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 0; min-width: 0; }
+.list > li.cr-item:first-child { border-top: 0; padding-top: 4px; }
 .cr-item.cr-gone { opacity: .72; }
-.cr-item.cr-turn { border: 2px solid var(--brand); border-radius: 12px; padding: 10px; background: var(--surface2); }
-.cr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.list > li.cr-item.cr-turn { border: 2px solid var(--brand); border-radius: 12px; padding: 10px; background: var(--surface2); }
+.cr-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 8px; min-width: 0; }
 .cr-name { display: inline-flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .cr-name > span { display: grid; min-width: 0; }
 .cr-name b, .cr-name small { overflow-wrap: anywhere; }
 .cr-name .ic { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 2px; color: var(--brand); }
-.cr-pills { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.cr-pills { flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.cr-pills .pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .cr-line { margin: 0; overflow-wrap: anywhere; }
 .cr-hp { display: grid; gap: 4px; }
 .cr-hpn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
@@ -28,8 +30,8 @@
 .cr-abl small { font-size: .7rem; letter-spacing: .02em; color: var(--muted); }
 .cr-h4 { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: .95rem; }
 .cr-h4 .ic { width: 1rem; height: 1rem; color: var(--brand); }
-.cr-atks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; }
-.cr-atk-n { display: grid; min-width: 9rem; }
+.list.cr-atks > li { display: flex; justify-content: flex-start; border-bottom: 0; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; }
+.cr-atk-n { display: grid; min-width: min(9rem, 100%); }
 .cr-atk-n small { overflow-wrap: anywhere; }
 .cr-atkbtns { gap: 6px; margin-left: auto; }
 .cr-pairs { margin: 0; display: grid; gap: 2px; }
@@ -40,16 +42,16 @@
 .cr-rollzone .roll { margin: 6px 0; }
 .cr-forms { margin-top: 10px; }
 .cr-formlist { list-style: none; margin: 0; padding: 0; }
-.cr-form { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
-.cr-form.on { border-left: 3px solid var(--brand); padding-left: 8px; }
+.list > li.cr-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 0; }
+.list > li.cr-form.on { border-left: 3px solid var(--brand); padding-left: 8px; }
 .cr-wild .card-h h2, .cr-wild .so-h3 { overflow-wrap: anywhere; }
 .cr-wild.cr-in { border: 2px solid var(--brand); border-radius: 12px; padding: 10px; }
 .cr-kinds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list.cr-kinds > li { display: block; padding: 0; border-bottom: 0; }
 .cr-kind { display: flex; align-items: flex-start; gap: 10px; text-align: left; white-space: normal; padding: 10px 12px; height: auto; }
 .cr-kind > span { display: grid; gap: 2px; }
 .cr-kind small { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
 .cr-kind .ic { flex: none; margin-top: 2px; }
 @media (min-width: 900px) {
-  .cr-item { grid-template-columns: minmax(0, 1fr); }
-  .cr-atk-n { min-width: 12rem; }
+  .cr-atk-n { min-width: min(12rem, 100%); }
 }

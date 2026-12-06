@@ -126,7 +126,8 @@ export const FEATURES = [
       if (a.creature && !known) X.fail(X.t('Forme inconnue : ajoute-la d’abord à tes formes connues.', 'Unknown form: add it to your known forms first.'), 'wild-form-unknown');
       const formEn = known ? creatureName(known, 'en') : a.form, formFr = known ? creatureName(known, 'fr') : a.form;
       X.tempHp(lvl); // « When you assume a Wild Shape form, you gain a number of Temporary Hit Points equal to your Druid level » (p. 43)
-      X.addEffect({ feature: 'wild-shape', en: `Wild Shape${formEn ? ` (${formEn})` : ''}`, fr: `Forme sauvage${formFr ? ` (${formFr})` : ''}`, rounds: 0, endsOnIncap: true, ...(known ? { creature: known.id } : {}) });
+      // forme connue : « Wild Shape: Wolf (Forme sauvage : Loup) » plutôt que des parenthèses imbriquées
+      X.addEffect({ feature: 'wild-shape', en: known ? `Wild Shape: ${formEn}` : `Wild Shape${formEn ? ` (${formEn})` : ''}`, fr: known ? `Forme sauvage : ${formFr}` : `Forme sauvage${formFr ? ` (${formFr})` : ''}`, rounds: 0, endsOnIncap: true, ...(known ? { creature: known.id } : {}) });
       const st = known ? X.t(` · ${formFr} : CA ${known.ac}`, ` · ${formEn}: AC ${known.ac}`) : '';
       return { d: X.t(`${lvl} PV temporaires · ${Math.floor(lvl / 2)} h au plus`, `${lvl} Temporary HP · up to ${Math.floor(lvl / 2)} hours`) + st };
     } },

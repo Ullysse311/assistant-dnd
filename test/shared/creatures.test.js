@@ -202,7 +202,7 @@ test('moteur : Forme sauvage — formes connues sans PV, la forme prise est lié
   const w = apply(s, 'feature', { id: 'wild-shape', creature: wolf.id });
   assert.equal(w.sheet.hp.temp, 2, 'PV temporaires = niveau de druide (inchangé)');
   const f = wildFormOf(w.sheet);
-  assert.equal(f.creature.id, wolf.id); assert.match(f.effect.name, /Forme sauvage \(Loup\)/); assert.equal(f.effect.nameEn, 'Wild Shape (Wolf)');
+  assert.equal(f.creature.id, wolf.id); assert.equal(f.effect.name, 'Wild Shape: Wolf (Forme sauvage : Loup)'); assert.equal(f.effect.nameEn, 'Wild Shape: Wolf');
   assert.match(w.d, /Loup : CA 12/);
   const out = apply(w.sheet, 'effectRemove', { id: f.effect.id });
   assert.equal(wildFormOf(out.sheet), null);

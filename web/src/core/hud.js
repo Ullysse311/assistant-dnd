@@ -17,6 +17,7 @@ import { esc } from './util.js';
 import { href, go } from './router.js';
 import { openHpPad, hpAction } from './hppad.js';
 import { form } from './dom.js';
+import { wildFormOf, creatureName } from '../../../shared/creatures.js';
 
 /** Espaces où le bandeau s'affiche (Combat fait partie de « Ce soir »). */
 export const hudSpaces = ['soir', 'perso'];
@@ -54,10 +55,14 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
     ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}" aria-label="${esc(hpLabel)}">${hpInner}</button>`
     : `<div class="hud-hp tone-${tone(cur, max)}" role="group" aria-label="${esc(hpLabel)}">${hpInner}</div>`;
   // 2.0 : la CA ouvre le détail du calcul (même feuille que la pastille « CA » de la fiche, action globale g1-explain)
-  const acInner = `${icon('shield')}<span><small>${th('fd.hud.ac')}</small><b class="num">${esc(d.ac)}</b></span>`;
+  // 2.4 (J3) : en Forme sauvage, la CA est celle de la bête (SRD 5.2.1 p. 43) ; la fiche, elle, ne change pas
+  const wild = wildFormOf(c.sheet)?.creature;
+  const acN = wild ? wild.ac : d.ac;
+  const acWhy = wild ? ` · ${termText('Wild Shape', 'Forme sauvage')}${t('ui.colon')}${creatureName(wild, ctx.lang)}` : '';
+  const acInner = `${icon(wild ? 'crPaw' : 'shield')}<span><small>${th('fd.hud.ac')}</small><b class="num">${esc(acN)}</b></span>`;
   const ac = ctx.role !== 'guest'
-    ? `<button type="button" class="hud-stat hud-ac" data-a="g1-explain" data-k="ac" data-char="${esc(c.id)}" aria-label="${esc(`${t('fd.hud.acLong', { n: d.ac })} — ${t('fd.hud.acTap')}`)}">${acInner}</button>`
-    : `<span class="hud-stat hud-ac" role="img" aria-label="${esc(t('fd.hud.acLong', { n: d.ac }))}">${acInner}</span>`;
+    ? `<button type="button" class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" data-a="g1-explain" data-k="ac" data-char="${esc(c.id)}" aria-label="${esc(`${t('fd.hud.acLong', { n: acN })}${acWhy} — ${t('fd.hud.acTap')}`)}">${acInner}</button>`
+    : `<span class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" role="img" aria-label="${esc(t('fd.hud.acLong', { n: acN }) + acWhy)}">${acInner}</span>`;
   const insp = !!c.sheet.inspiration;
   const inspEl = `<button type="button" class="hud-stat hud-insp${insp ? ' on' : ''}" data-a="hud-insp" data-id="${esc(c.id)}" aria-pressed="${insp}" aria-label="${esc(t(insp ? 'fd.hud.inspOn' : 'fd.hud.inspOff'))}" title="${esc(termText('Heroic Inspiration', 'Inspiration héroïque'))}"${own ? '' : ' disabled'}>${icon('star')}</button>`;
   // emplacements : total disponible (sorts) et magie de pacte, détail dans le nom accessible

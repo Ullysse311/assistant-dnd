@@ -113,7 +113,7 @@ function creatureItem(ctx, char, c, combat) {
       <button type="button" class="iconbtn sm bordered" data-a="cr-menu" data-char="${cid}" data-cr="${id}" aria-label="${esc(t('cr.btn.more', { name: nm(ctx, c) }))}" title="${esc(t('cr.btn.more', { name: nm(ctx, c) }))}">${icon('more')}</button></div>` : '';
   return `<li class="cr-item${gone ? ' cr-gone' : ''}" data-key="cr-${id}">
     <div class="cr-top"><span class="cr-name">${icon(c.kind === 'undead' ? 'skull' : 'crPaw')}<span><b>${esc(nm(ctx, c))}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}</span></span>
-      <span class="row nowrap cr-pills">${gone ? `<span class="pill line">${th('cr.gone')}</span>` : ''}${inFight ? `<span class="pill brand">${icon('sword')}${th('cr.combat.in')}</span>` : ''}<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span></span></div>
+      <span class="row cr-pills">${gone ? `<span class="pill line">${th('cr.gone')}</span>` : ''}${inFight ? `<span class="pill brand">${icon('sword')}${th('cr.combat.in')}</span>` : ''}<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span></span></div>
     ${sp ? `<p class="cr-line small"><span class="muted">${th('cr.speed')}</span> ${esc(sp)}</p>` : ''}
     ${hpLine(ctx, c)}${condChips(ctx, char, c, mine)}${btns}
     ${c.kind === 'undead' && c.since ? `<p class="hint small">${esc(t('cr.since', { date: new Date(c.since).toLocaleDateString(LANG(ctx), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }))}</p>` : ''}
@@ -179,7 +179,7 @@ export function creaturesTurnHtml(ctx, char, combat, { key = 'cr-turn' } = {}) {
     const e = crCombatant(combat, char.id, c.id);
     const turn = !!(e && combat?.turnId === e.id);
     const head = `<div class="cr-top"><span class="cr-name">${icon(c.kind === 'undead' ? 'skull' : 'crPaw')}<span><b>${esc(nm(ctx, c))}</b><small class="muted">${esc([kindName(c.kind), e ? (e.init != null ? t('cr.init', { n: e.init }) : '') : ''].filter(Boolean).join(' · '))}</small></span></span>
-      <span class="row nowrap cr-pills">${turn ? `<span class="pill brand">${icon('hourglassTurn')}${esc(t('cr.combat.turn', { name: nm(ctx, c) }))}</span>` : e ? `<span class="pill line">${th('cr.combat.in')}</span>` : ''}<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span></span></div>`;
+      <span class="row cr-pills">${turn ? `<span class="pill brand">${icon('hourglassTurn')}${esc(t('cr.combat.turn', { name: nm(ctx, c) }))}</span>` : e ? `<span class="pill line">${th('cr.combat.in')}</span>` : ''}<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span></span></div>`;
     const join = !e && combat ? `<button type="button" class="btn sm" data-a="cr-join" data-char="${cid}" data-cr="${esc(c.id)}">${icon('sword')}<span>${esc(t('cr.combat.joinOf', { name: nm(ctx, c) }))}</span></button>` : '';
     const init = e && e.init == null ? `<button type="button" class="btn sm primary" data-a="cr-init" data-char="${cid}" data-cr="${esc(c.id)}" data-id="${esc(e.id)}">${icon('d20')}<span>${th('cr.combat.initRoll')}</span></button>` : '';
     const hpBtns = c.hp ? `<button type="button" class="btn sm" data-a="cr-hp" data-k="damage" data-char="${cid}" data-cr="${esc(c.id)}">${icon('minus')}<span>${th('w.perso.damage')}</span></button><button type="button" class="btn sm" data-a="cr-hp" data-k="heal" data-char="${cid}" data-cr="${esc(c.id)}">${icon('plus')}<span>${th('w.perso.heal')}</span></button>` : '';
