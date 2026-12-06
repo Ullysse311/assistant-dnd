@@ -131,8 +131,9 @@ export function panelBox(ctx, map, m, bd) {
     const lit = lightLit(l, clock.trackers, clock.now);
     const state = stateText(ctx, l, clock);
     const name = lightName(ctx, l);
+    const tip = th(lit ? 'vis.douse' : 'vis.relight', { name });
     return `<li data-key="vl-${esc(l.id)}" class="${lit ? '' : 'off'}"><span class="grow">${icon(l.dark ? 'moon' : 'flame')} <b>${esc(name)}</b> <span class="small">· ${esc(holder)}</span><br><span class="small muted">${esc(radiiText(ctx, l))}${state ? ` · ${esc(state)}` : ''}</span></span>
-      <button type="button" class="iconbtn sm" data-a="vis-ltoggle" data-id="${esc(l.id)}" aria-pressed="${!l.off}" aria-label="${th(l.off ? 'vis.relight' : 'vis.douse', { name })}" title="${th(l.off ? 'vis.relight' : 'vis.douse', { name })}">${icon(l.off ? 'flame' : 'eyeoff')}</button>
+      <button type="button" class="iconbtn sm" data-a="vis-ltoggle" data-id="${esc(l.id)}" aria-pressed="${lit}" aria-label="${tip}" title="${tip}">${icon(lit ? 'eyeoff' : 'flame')}</button>
       <button type="button" class="iconbtn sm" data-a="vis-lrm" data-id="${esc(l.id)}" aria-label="${th('vis.remove', { name })}" title="${th('vis.remove', { name })}">${icon('trash')}</button></li>`;
   }).join('')}</ul>` : '';
   const cell = ctx.ui.cell != null && ctx.ui.cell >= 0 && ctx.ui.cell < m.n ? ctx.ui.cell : null;
@@ -304,10 +305,14 @@ export function visionActions(env) {
       if (el.checked) ctx.toast(res?.opened ? ctx.t('vis.revealedN', { n: res.opened }) : ctx.t('vis.revealOn'), { type: 'ok' });
     },
     'vis-preview': (el, ctx) => ctx.set({ asPlayers: !!el.checked, tok: null, cell: null }),
+    // allumée → éteinte ; éteinte → rallumée ; finie (suivi terminé ou retiré) → rallumée sans suivi
     'vis-ltoggle': async (el, ctx) => {
       const c = env.cur(ctx); const l = c && lightOf(c, el.dataset.id); if (!l) return;
-      const { off: _o, ...rest } = l;
-      await env.send(ctx, c.map, { op: 'light', light: l.off ? rest : { ...rest, off: true } });
+      const clock = clockOf(ctx);
+      const { off: _o, track: _t, ...rest } = l;
+      const burnt = !!l.track && lightLeft(l, clock.trackers, clock.now) === 0;
+      const light = lightLit(l, clock.trackers, clock.now) ? { ...l, off: true } : { ...rest, ...(l.track && !burnt ? { track: l.track } : {}) };
+      await env.send(ctx, c.map, { op: 'light', light });
     },
     'vis-lrm': async (el, ctx) => {
       const c = env.cur(ctx); const l = c && lightOf(c, el.dataset.id); if (!l) return;

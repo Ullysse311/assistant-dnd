@@ -255,6 +255,11 @@ def _vision(b, st):
     shot(pn, 'vision_mj_en_1366')
     pn.locator('.ct-vis').scroll_into_view_if_needed(); settle(pn, 200)
     shot(pn, 'vision_mj_panneau_en_1366')
+    # torche finie : « Light again » la rallume sans suivi
+    pn.click('.ct-vis-lights [data-a="vis-ltoggle"]'); settle(pn, 800)
+    l2 = api(pn, 'GET', f'{B}/entries/{mid}/board')['body']['board']['vision']['lights'][0]
+    assert l2['kind'] == 'torch' and 'track' not in l2 and 'off' not in l2, l2
+    pn.wait_for_selector('.ct-board-svg .ct-vis-halo:not(.off)', timeout=5000)
 
     # ---- « See as players » : l'aperçu sans le piège, voile des joueurs
     pn.click('label:has([data-a="vis-preview"])'); settle(pn, 800)

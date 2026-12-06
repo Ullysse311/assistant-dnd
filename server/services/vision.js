@@ -59,6 +59,13 @@ function settingsOf(ctx, campaignId) {
 }
 
 // ------------------------------------------------------------ vue du groupe (en cache)
+/** Empreinte rapide d'un texte (FNV-1a) : quelques dixièmes de milliseconde pour une grande carte. */
+function hashOf(s) {
+  const str = typeof s === 'string' ? s : '';
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `${str.length}:${(h >>> 0).toString(36)}`;
+}
 const CACHE = new Map();
 const CACHE_MAX = 40, CACHE_MS = 60000;
 
@@ -75,7 +82,8 @@ export function sightOf(ctx, row, data = parseJson(row.data), o = {}) {
   const grid = gridOf(data);
   if (!grid) return { level: null };
   const clock = clockInfo(o.settings || settingsOf(ctx, row.campaign_id));
-  const key = o.only || o.board ? null : `${row.id}|${row.version}|${row.updated_at}|${clock.now}|${clock.minute}|${clock.trackers.map((t) => `${t?.id}:${t?.end}`).join(',')}`;
+  // clé : la carte telle qu'écrite (deux écritures dans la même milliseconde ne se confondent pas) et l'horloge
+  const key = o.only || o.board ? null : `${row.id}|${row.version}|${row.updated_at}|${hashOf(row.data)}|${clock.now}|${clock.minute}|${clock.trackers.map((t) => `${t?.id}:${t?.end}`).join(',')}`;
   const hit = key && CACHE.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.sight;
   const dvOf = darkvisionResolver(ctx, row.campaign_id, board.tokens);
