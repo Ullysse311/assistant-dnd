@@ -147,7 +147,7 @@ const en = {
   'mod.livre.d': 'The campaign laid out for printing.',
   'mod.citations': 'Quotes',
   'mod.citations.d': 'The best lines from the table.',
-  'mod.rumeurs': 'Rumours',
+  'mod.rumeurs': 'Rumors',
   'mod.rumeurs.d': 'Word on the street, true or false.',
   'mod.claude': 'Claude in the app',
   'mod.claude.d': 'AI assistant inside the app (each member’s Claude connector is not affected).',

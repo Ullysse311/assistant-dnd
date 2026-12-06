@@ -28,6 +28,7 @@ En bas de l'écran (à gauche sur PC), cinq espaces. Chacun range ses écrans en
 - **En haut** : la loupe (ou la touche **/**) cherche partout ; la cloche montre tes notifications ; **↶** annule ta dernière action ; **☰** ouvre le plan complet, l'**ambiance de nuit** (couleurs adoucies pour une salle sombre), « Changer de campagne » et « Se déconnecter ».
 - **Le bandeau de ton personnage**, en haut de Ce soir et de Personnage : PV, CA, états, concentration, emplacements de sorts restants, Inspiration héroïque. Touche les PV pour noter des dégâts ou des soins.
 - Les messages des actions proposent **« Annuler »** pendant quelques secondes.
+- **Selon la campagne** (2.6), ton MJ peut ranger les outils dont la table ne se sert pas (expéditions, dîme, citations…) : leurs écrans disparaissent pour tout le monde, et une ancienne adresse dit « Module désactivé dans cette campagne ». Rien n'est effacé : tout revient quand le MJ le rallume. Sans expéditions, l'espace **Marches** s'appelle **Monde** ; le MJ peut aussi choisir les mots de la campagne (« Sorties » au lieu d'« Expéditions », « impôt » au lieu de « dîme »…).
 
 ### Personnaliser son interface
 <!-- aide: vues -->

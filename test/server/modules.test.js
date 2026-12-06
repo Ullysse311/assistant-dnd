@@ -82,7 +82,7 @@ test('type d’un module éteint : ni créé, ni lu, ni modifié, ni supprimé ;
   // message clair, en anglais pour un compte anglophone
   await P.remy.patch('/api/me', { lang: 'en' });
   const en = await P.remy.get(`${E}/${data.rumor.id}`);
-  assert.equal(en.body.error.message, 'The “Rumours” module is turned off in this campaign: the GM can turn it back on in Settings → Modules.');
+  assert.equal(en.body.error.message, 'The “Rumors” module is turned off in this campaign: the GM can turn it back on in Settings → Modules.');
   await P.remy.patch('/api/me', { lang: 'fr' });
   assert.match((await P.julien.get(`${E}/${data.rumor.id}`)).body.error.message, /^Module « Rumeurs » désactivé dans cette campagne/);
 });

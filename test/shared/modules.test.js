@@ -115,7 +115,7 @@ test('vocabulaire : une valeur par langue, nettoyée et bornée, repli sur le no
 test('message du serveur : français, traduisible en anglais d’après le nom du module', () => {
   const m = offMessage('rumeurs');
   assert.equal(m, 'Module « Rumeurs » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules.');
-  assert.match(offMessageEn('Rumeurs'), /^The “Rumours” module is turned off in this campaign/);
+  assert.match(offMessageEn('Rumeurs'), /^The “Rumors” module is turned off in this campaign/);
   assert.match(offMessageEn('Claude dans l’appli'), /“Claude in the app”/);
 });
 

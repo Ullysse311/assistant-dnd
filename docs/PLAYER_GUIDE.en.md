@@ -28,6 +28,7 @@ Five spaces sit at the bottom of the screen (on the left on a computer). Each on
 - **At the top**: the magnifier (or the **/** key) searches everything; the bell shows your notifications; **↶** undoes your last action; **☰** opens the full map of the campaign, **Night mode** (softer colours for a dark room), "Switch campaign" and "Sign out".
 - **Your character banner**, at the top of Tonight and Character: HP, AC, conditions, Concentration, spell slots left, Heroic Inspiration. Tap the HP to record damage or healing.
 - Action messages offer **Undo** for a few seconds.
+- **Depending on the campaign** (2.6), your GM may put away the tools the table does not use (expeditions, tithe, quotes…): their screens disappear for everyone, and an old address says "Module turned off in this campaign". Nothing is deleted: everything comes back when the GM turns it on again. Without expeditions, the **Marches** space is called **World**; the GM may also choose the campaign's words ("Outings" instead of "Expeditions", "tax" instead of "tithe"…).
 
 ### Customizing your interface
 <!-- aide: vues -->

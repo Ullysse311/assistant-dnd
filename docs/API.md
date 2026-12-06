@@ -88,6 +88,17 @@ Temps réel : chaque nouvelle ligne du journal envoie aux administrateurs actifs
 
 `settings` de campagne (libre, conseillé) : `lang` du contenu partagé, `tithe` (0.1), `guildName`, `calendar` (calendrier en jeu), `slackChannelName`, `timezone` (fuseau IANA, défaut `Europe/Paris` : heures des expéditions, rappels, export ICS).
 
+`settings.modules` (2.6, A14 ; catalogue dans `shared/modules.js`) : `{ off: [ids] }`, les modules **éteints** par le MJ parmi `expeditions`, `equite`, `dispos`, `region`, `intermedes`, `dime`, `butin`, `marchand`, `registres`, `trophees`, `livre`, `citations`, `rumeurs`, `claude`, `slack`. Absent : tout est allumé (une campagne existante ne voit rien changer). Écrit par `PATCH /campaigns/:cid` (MJ ou administrateur) : identifiants inconnus et doublons écartés, `null` = `{ off: [] }`, autre chose qu'une liste ou un objet `{ off }` = 400. Un module enfant (`equite` ← `expeditions` ; `dime`, `marchand` ← `butin`) s'éteint avec son parent et garde son propre choix. Lisible de tous les membres (le client range ses écrans). Quand un module est éteint, le serveur :
+- refuse les entrées de ses types (`expedition`, `calendar`, `downtime`, `loot`, `stash`, `debt`, `shop`, `collection`, `collection_item`, `achievement`, `quote`, `rumor`) à la création, à la lecture, à la modification (y compris un changement de type vers lui), à la suppression et aux commentaires, et les retire des listes, de la recherche, de « Quoi de neuf », du livre de campagne et de l'export ICS ;
+- refuse ses routes (prendre au butin et rendre, marchand, préparatifs et rapport d'expédition, carte de région, XP d'une expédition, intermèdes et leurs règles, succès et panthéon, livre, publication Slack, IA dans l'appli) ;
+- refuse une nouvelle dîme non nulle sur un butin quand `dime` est éteint (une dîme déjà notée reste telle quelle) ;
+- coupe les rappels d'expédition et les notifications du module (`expedition`, `chronicle`, `downtime`) ;
+- répond `GET /slack` → `{ configured: false, off: true }` et `GET /ai` → `{ available: false, source: null, off: true }`.
+
+Refus : 403 `{ error: { code: 'module_off', message, module } }`, `module` étant le module en cause (le parent éteint pour un enfant) ; message « Module « Expéditions » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules. » (anglais pour un compte en anglais). Les données restent dans la base et reviennent telles quelles à la réactivation.
+
+`settings.vocab` (2.6) : `{ fr?: { guild?, tithe?, expeditions?, space? }, en?: { … } }`, les mots de la campagne par langue (40 caractères au plus, caractères de contrôle retirés, valeurs vides et clés inconnues écartées) ; `null` = `{}` ; autre chose qu'un objet = 400. `guild` se replie sur `settings.guildName`. Le client les utilise pour les titres (expéditions, espace « Marches ») et les variables `{guild}`, `{tithe}`, `{Tithe}` des textes.
+
 ## Entrées (tout ce qui s'écrit : notes, wiki, quêtes, butin…)
 
 Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table, list, shop, clock, downtime`.
@@ -325,3 +336,5 @@ Un jeton « affichage » par écran (télévision, tablette posée sur la table)
 ## Connecteur Claude (MCP)
 
 `/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` (avec `authorization_response_iss_parameter_supported`), points `/authorize` (redirection avec `iss`, RFC 9207), `/token`, `/register`, `/revoke` (avec le `client_id`, un jeton d'accès ou de renouvellement révoque toute la connexion). Voir `docs/CONNECTEUR_CLAUDE.md`.
+
+Modules (2.6) : un outil propre à un module (`expedition_report_context` ; `list_shops`, `buy_from_shop` ; `list_registers`, `add_register_entry`) n'est plus proposé quand ce module est éteint dans toutes les campagnes de l'utilisateur, et il est refusé (`module_off`) dans une campagne où il l'est ; les outils génériques (recherche, entrées, commentaires…) passent par les mêmes services et ne lisent ni n'écrivent les types d'un module éteint.

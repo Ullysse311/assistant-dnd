@@ -39,7 +39,7 @@ export const MODULES = Object.freeze([
     views: ['pantheon', 'succes', 'armoiries'], widgets: ['pantheon', 'succes'], types: ['achievement'] },
   { id: 'livre', name: { fr: 'Livre de campagne', en: 'Campaign book' }, views: ['livre'] },
   { id: 'citations', name: { fr: 'Citations', en: 'Quotes' }, views: ['citations'], widgets: ['citations'], types: ['quote'] },
-  { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumours' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
+  { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumors' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
   { id: 'claude', name: { fr: 'Claude dans l’appli', en: 'Claude in the app' }, views: ['claude'], widgets: ['claude'] },
   { id: 'slack', name: { fr: 'Slack', en: 'Slack' } },
 ].map((m) => Object.freeze({ views: [], widgets: [], panels: [], types: [], tools: [], notifs: [], ...m })));
