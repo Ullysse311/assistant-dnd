@@ -6,7 +6,8 @@
 //   - Claude dans l'appli (services/secrets.js) : seulement avec la clé personnelle de qui s'en sert (jamais celle du
 //     serveur ni celle d'une campagne, payées par d'autres) ;
 //   - rappels d'expédition et alertes automatiques aux administrateurs (server/index.js, config.alerts) : pas lancés ;
-//   - courriels (à venir) : le service d'envoi appelle sortieCoupee(ctx, 'courriel') et n'envoie rien.
+//   - courriels (services/mail.js) : file et courriel d'essai appellent sortieCoupee(ctx, 'courriel') et n'envoient rien ;
+//     le résumé de la semaine et les rappels par courriel ne sont pas lancés (server/index.js).
 // Le client affiche un bandeau « Environnement d'essai » (balise <meta name="grimoire-essai"> de la page, server/app.js).
 
 /** L'instance est-elle un environnement d'essai ? */

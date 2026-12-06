@@ -1,0 +1,48 @@
+/* Courriels facultatifs, message à tous et nouveautés par rôle (2.7, lot 6, A6 + A7) */
+
+/* ---- message à tous : bandeau en haut de l'appli (core/notices.js), sur la surface du thème, liseré selon le niveau */
+.gdg-notice { background: var(--surface); color: var(--ink); border-left: 6px solid var(--brand); }
+.gdg-notice.warn { border-left-color: var(--warn); }
+.gdg-notice .tb-txt { flex: 1 1 200px; }
+.gdg-notice .tb-txt b { font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; flex: 1 1 100%; }
+.gdg-notice .tb-txt span { font-weight: 600; font-size: var(--fs-1, .875rem); color: var(--muted); opacity: 1; }
+.gdg-notice .tb-txt > .ic { color: var(--brand); flex: none; }
+.gdg-notice.warn .tb-txt > .ic { color: var(--warn); }
+.gdg-notice .tb-txt { align-items: flex-start; }
+.gdg-notice .tb-acts { margin-left: auto; width: auto; flex: none; align-self: flex-start; }
+.gdg-notice .tb-close, .top .gdg-notice .tb-close { min-width: 44px; min-height: 44px; color: var(--ink); }
+.top .gdg-notice .tb-close:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.gdg-notice + .tb-turn { margin-top: 6px; }
+/* écran des campagnes (sans en-tête) : le bandeau au-dessus du titre */
+.gdg-notices { width: 100%; margin: 0 0 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+@media (max-width: 599px) {
+  .gdg-notice { flex-wrap: nowrap; align-items: flex-start; }
+  .gdg-notice .tb-acts { width: auto; }
+}
+
+/* ---- réglages : adresse de courriel, préférences, invitation, courriel d'essai */
+.ml-addr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; overflow-wrap: anywhere; }
+.ml-addr b { overflow-wrap: anywhere; min-width: 0; }
+.ml-addr > .ic { color: var(--brand); flex: none; }
+.ou-sec .banner .btn, .ml-test .btn, .ml-inv .btn, [data-key="p-mail"] .btn { min-height: 44px; }
+.ml-inv { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.ml-inv b .ic { vertical-align: -3px; }
+.ml-test { margin-top: 14px; }
+.ml-forgot { margin: 4px 0 8px; }
+.ml-done p { overflow-wrap: anywhere; }
+.ml-done .ic { color: var(--ok); vertical-align: -3px; }
+
+/* ---- message à tous : panneau de l'administrateur et du MJ */
+.ann-cur { border-left: 4px solid var(--brand); padding: 6px 10px; margin: 6px 0 12px; background: color-mix(in srgb, var(--brand) 6%, transparent); border-radius: 6px; }
+.ann-cur.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.ann-cur p { margin: 2px 0 6px; }
+.ann-cur-t { overflow-wrap: anywhere; }
+.ann-cur-t .ic { vertical-align: -3px; color: var(--brand); }
+.ann-cur .btn { min-height: 44px; }
+[data-form="ann-post"] input[type="datetime-local"] { min-height: 44px; max-width: 100%; }
+
+/* ---- nouveautés par rôle (fenêtre après une mise à jour, Aide → Quoi de neuf) */
+.aide-news-g h3 { font-size: var(--fs-2, 1rem); margin: 12px 0 2px; }
+.aide-news-g:first-of-type h3 { margin-top: 4px; }
+.aide-newsme h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.aide-newsme h2 .ic { color: var(--brand); }

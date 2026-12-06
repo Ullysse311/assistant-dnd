@@ -84,6 +84,7 @@ export function features(ctx) {
     mcp: true,
     ai: !!ctx.config.anthropicKey || 'byok',
     push: !!(ctx.config.vapidPublic && ctx.config.vapidPrivate),
+    mail: !!ctx.config.smtpUrl, // courriels facultatifs (2.7, A6)
     vapidPublicKey: ctx.config.vapidPublic || null,
     srd: true,
     baseUrl: ctx.config.baseUrl,

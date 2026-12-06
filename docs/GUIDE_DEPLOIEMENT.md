@@ -17,7 +17,7 @@ Toutes les commandes se copient telles quelles. Remplace seulement les valeurs e
 5. [Campagne, MJ et joueurs](#5-campagne-mj-et-joueurs)
 6. [Connecteur Claude](#6-connecteur-claude)
 7. [IA dans l'application (clé Anthropic, facultative)](#7-ia-dans-lapplication-clé-anthropic-facultative)
-8. [Notifications push](#8-notifications-push)
+8. [Notifications push et courriels](#8-notifications-push-et-courriels)
 9. [Sauvegardes et restauration](#9-sauvegardes-et-restauration)
 10. [Mises à jour (dont 1.3.x → 2.0)](#10-mises-à-jour)
 11. [Surveillance](#11-surveillance)
@@ -335,7 +335,9 @@ cd /opt/grimoire/deploy && sudo docker compose up -d
 
 ---
 
-## 8. Notifications push
+## 8. Notifications push et courriels
+
+### 8.1 Notifications push
 
 `install.sh` génère les clés VAPID et les écrit dans `deploy/.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:ton-adresse`). Chaque joueur active ensuite les notifications dans ses réglages, sur chacun de ses appareils. Sur iPhone et iPad, il faut d'abord ajouter le Grimoire à l'écran d'accueil (Partager → Sur l'écran d'accueil).
 
@@ -350,6 +352,32 @@ sudo docker compose up -d
 ```
 
 **Ne change plus ces clés ensuite** : tous les abonnements existants deviendraient invalides (chacun devrait réactiver les notifications). Elles sont incluses dans les sauvegardes (fichier `.env`, ou `data/vapid.json` si l'appli les a créées elle-même).
+
+### 8.2 Courriels (facultatif)
+
+Sans réglage, le Grimoire n'envoie **aucun** courriel et aucune fonction de courriel n'apparaît : tout marche comme avant (liens d'invitation et de réinitialisation à transmettre toi-même). Avec un serveur d'envoi (SMTP), tu ajoutes :
+
+- **Mot de passe oublié ?** sur l'écran de connexion : un lien valable une heure, envoyé à l'adresse **vérifiée** du compte (réponse identique que le compte existe ou non, fréquence limitée par adresse IP et par compte) ;
+- l'**adresse de courriel** de chaque membre (Réglages → Profil), vérifiée par un lien valable 48 h ; jamais montrée aux autres membres ;
+- l'**invitation par courriel** (le MJ envoie le lien qu'il vient de créer) ;
+- le **résumé de la semaine** (lundi vers 8 h, à l’heure du fuseau de la campagne) et les **rappels de séance et d'expédition** par courriel pour qui n'a pas de notification push active, au choix de chacun (Réglages → Notifications). Chaque courriel porte un lien de désinscription (et l'en-tête `List-Unsubscribe`).
+
+Il te faut un compte chez un service d'envoi de courriels (celui de ton hébergeur, de ton nom de domaine ou un service d'envoi transactionnel) : son adresse SMTP, un identifiant et un mot de passe. Beaucoup d'hébergeurs bloquent le port 25 sortant : utilise le port **587** (STARTTLS) ou **465** (TLS). Pour que tes courriels n'arrivent pas dans les indésirables, déclare l'expéditeur chez ce service (enregistrements SPF et DKIM de ton domaine, selon ses instructions).
+
+```bash
+sudo nano /opt/grimoire/deploy/.env
+# SMTP_URL=smtp://UTILISATEUR:MOT_DE_PASSE@smtp.exemple.fr:587
+# MAIL_FROM=Grimoire de la Guilde <grimoire@mondomaine.fr>
+cd /opt/grimoire/deploy && sudo docker compose up -d
+```
+
+- `smtp://…:587` passe en **STARTTLS** (chiffré) ; `smtps://…:465` chiffre dès la connexion. Le certificat du serveur d'envoi est toujours vérifié. Sans STARTTLS proposé, le Grimoire refuse d'envoyer en clair, sauf vers la machine elle-même (`127.0.0.1`) ou avec `?tls=off` au bout de l'adresse (un relais sur le même réseau privé, à ne pas utiliser à travers Internet).
+- Un caractère spécial dans l'identifiant ou le mot de passe s'écrit comme dans une adresse web : `@` → `%40`, `:` → `%3A`, `/` → `%2F`, `#` → `%23` (exemple : `smtp://grimoire%40mondomaine.fr:MOT_DE_PASSE@smtp.exemple.fr:587`).
+- `MAIL_FROM` : l'expéditeur affiché, `Nom <adresse>` ou l'adresse seule. Vide : l'identifiant SMTP s'il a la forme d'une adresse, sinon `grimoire@` suivi du domaine de `BASE_URL`. Les liens des courriels partent de `BASE_URL` : vérifie qu'elle est juste.
+- Vérifie : **Réglages → Administration → Santé du serveur** → ligne **Courriels** (réglés, nombre envoyés, dernier échec), puis **Envoyer un courriel d'essai** (vers ta propre adresse, à vérifier d'abord dans Réglages → Profil). `admin.sh doctor` montre la même ligne.
+- Les courriels partent d'une file en mémoire, sans jamais faire attendre la page ; un échec est réessayé quelques fois, puis noté dans le bilan de santé. Le mot de passe SMTP reste dans `deploy/.env` (droits 600) : il n'est jamais écrit dans la base ni dans les journaux.
+
+Pour couper les courriels : vide `SMTP_URL` et relance (`docker compose up -d`). Les adresses restent enregistrées, rien ne part.
 
 ---
 
@@ -933,7 +961,7 @@ sudo /opt/grimoire/deploy/admin.sh reset-link IDENTIFIANT          # lien à env
 sudo /opt/grimoire/deploy/admin.sh reset-password IDENTIFIANT      # nouveau mot de passe saisi au clavier
 ```
 
-Dans les deux cas, le compte est déconnecté de partout (site et Claude). La double authentification reste active : si la personne a aussi perdu son téléphone et ses codes de secours, **Réglages → Administration → Double authentification → Réinitialiser**, ou `sudo /opt/grimoire/deploy/admin.sh 2fa-reset IDENTIFIANT`.
+Dans les deux cas, le compte est déconnecté de partout (site et Claude). Si les courriels sont réglés (§ 8.2) et que son adresse est vérifiée, le joueur peut aussi passer par **Mot de passe oublié ?** sur l'écran de connexion. La double authentification reste active : si la personne a aussi perdu son téléphone et ses codes de secours, **Réglages → Administration → Double authentification → Réinitialiser**, ou `sudo /opt/grimoire/deploy/admin.sh 2fa-reset IDENTIFIANT`.
 
 ### Je ne peux plus me connecter au serveur en SSH
 
@@ -1088,6 +1116,7 @@ Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde
 - [ ] `sudo fail2ban-client status sshd` répond.
 - [ ] La sauvegarde de la nuit est passée (`/var/log/grimoire-backup.log`), et `restore.sh --check` sur la dernière archive est vert.
 - [ ] Copie hors serveur configurée (rclone chiffré, ou au minimum la sauvegarde de l'hébergeur) ; la phrase secrète est notée ailleurs.
+- [ ] (Facultatif) Courriels réglés (§ 8.2) : la ligne **Courriels** du bilan de santé est verte et le courriel d'essai est arrivé (pas dans les indésirables).
 - [ ] (Facultatif) healthchecks.io et une surveillance de `/api/health` te préviennent par e-mail.
 - [ ] Rappel mensuel noté dans ton agenda : `update.sh`, mises à jour système, `restore.sh --check`.
 

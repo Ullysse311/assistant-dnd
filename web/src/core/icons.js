@@ -89,6 +89,9 @@ export const P = {
   condRestrained: 'M9.5 14.5l5-5M8 11l-2 2a3.5 3.5 0 0 0 5 5l2-2M16 13l2-2a3.5 3.5 0 0 0-5-5l-2 2',
   condStunned: 'M12 13a1.6 1.6 0 1 0 1.6 1.6 3.4 3.4 0 1 0-3.4-3.4 5.3 5.3 0 1 0 5.3 5.3M5 4.5l.8 1.8 1.8.8-1.8.8L5 9.7l-.8-1.8-1.8-.8 1.8-.8zM19 3l.6 1.4 1.4.6-1.4.6L19 7l-.6-1.4-1.4-.6 1.4-.6z',
   condUnconscious: 'M4 7h5l-5 6h5M12 11h4l-4 5h4M18 4h3l-3 3.6h3',
+  // 2.7 (A6 + A7) : courriels, message à tous
+  mail: 'M3.5 6h17v12h-17zM3.5 6.5l8.5 6.5 8.5-6.5',
+  megaphone: 'M3.5 10v4h3l8 4.5v-13l-8 4.5zM18 9a3.5 3.5 0 0 1 0 6M6.5 14l1.5 5.5h2.5L9.5 14',
 };
 /** Icône d'un état du SRD (id du moteur : blinded, charmed… ; « exhaustion » compris), sinon une icône neutre. */
 export const conditionIcon = (id) => {

@@ -66,6 +66,8 @@ export function updateProfile(ctx, userId, input) {
     prefs: input.prefs !== undefined ? toJson(cleanPrefs({ ...parseJson(row.prefs), ...obj(input.prefs, { name: 'préférences', maxBytes: 50000 }) })) : row.prefs,
   };
   ctx.db.prepare('UPDATE users SET display_name = @display_name, email = @email, lang = @lang, prefs = @prefs WHERE id = @id').run({ ...next, id: userId });
+  // 2.7 (A6) : une adresse changée sans passer par le lien de vérification n'est plus vérifiée (aucun courriel)
+  if ((next.email || '') !== (row.email || '')) ctx.db.prepare('UPDATE users SET email_verified_at = NULL WHERE id = ?').run(userId);
   return getUser(ctx, userId);
 }
 export function changePassword(ctx, userId, current, next) {

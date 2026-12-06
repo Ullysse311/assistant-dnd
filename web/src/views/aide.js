@@ -6,7 +6,7 @@
    Logique pure : _aide-logic.js et shared/help.js ; bulle des tutoriels, aide de l'écran et premiers pas : _aide.js. */
 import { commandsHtml } from './regles.js';
 import { attributionHtml } from './_outils.js';
-import { useHelp, sectionBody, introBody, chipsHtml, firstStepsCard, tutosDone } from './_aide.js';
+import { useHelp, sectionBody, introBody, chipsHtml, firstStepsCard, tutosDone, newsBody } from './_aide.js';
 import {
   NEWS_ID, searchHelp, findSection, helpHash, sectionRef, guideOrder, tutoGroups, searchTutos, tutoSteps, snippetParts,
 } from './_aide-logic.js';
@@ -219,7 +219,15 @@ function newsHtml(ctx, index) {
   return `${head}
     ${!n.current && ctx.features?.version ? `<p class="banner small" role="note" data-key="older">${th('aide.news.older', { v: n.version, cur: ctx.features.version })}</p>` : ''}
     ${langNote(ctx, n.lang)}
+    ${n.current ? newsForMe(ctx) : ''}
     <article class="card prose aide-prose aide-news" data-key="news-body">${introBody(ctx, index, n.md)}</article>`;
+}
+/** « Pour toi dans la X.Y » (2.7, A7) : les puces de la version en service gardées pour les rôles du compte. */
+function newsForMe(ctx) {
+  const q = ctx.use(`/api/help/news?lang=${ctx.lang === 'en' ? 'en' : 'fr'}&since=`, { ttl: 30 * 60 * 1000 });
+  const n = q.data?.news;
+  if (!n?.groups?.length || (n.groups.length === 1 && n.groups[0].role === 'all')) return '';
+  return `<section class="card aide-newsme" aria-labelledby="aide-newsme-h" data-key="news-me"><h2 id="aide-newsme-h">${ctx.icon('star')}${ctx.th('news.title', { v: n.short })}</h2>${newsBody(n, { again: false })}</section>`;
 }
 
 function loadingHtml(ctx, q) {

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { now } from '../lib/ids.js';
 import { readOffsite, OFFSITE_LATE_H, RESTORE_LATE_D } from './offsite.js';
+import { parseSmtpUrl, isLoopback } from '../lib/smtp.js';
+import { mailState } from './mail.js';
 
 const T = {
   fr: {
@@ -52,6 +54,15 @@ const T = {
     'pushOff.fix': 'Retire VAPID_AUTO=0, ou renseigne VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY (deploy/.env).',
     ai: 'Clé Anthropic du serveur configurée (modèles {m1} / {m2})',
     aiNone: 'Pas de clé Anthropic sur le serveur : chacun peut mettre la sienne, ou le MJ celle de la campagne (facultatif)',
+    mailNone: 'Courriels non réglés (facultatif) : ni mot de passe oublié, ni invitation, ni résumé par courriel',
+    'mailNone.fix': 'Pour les activer : SMTP_URL et MAIL_FROM dans deploy/.env (voir le guide de déploiement), puis redémarre.',
+    mailOk: 'Courriels réglés : {server}, expéditeur {from} ({sent} envoyé(s) depuis le démarrage)',
+    mailBad: 'Réglage SMTP_URL illisible : {error}',
+    'mailBad.fix': 'Corrige SMTP_URL dans deploy/.env (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465 ; @ du nom d’utilisateur écrit %40), puis redémarre.',
+    mailFail: 'Dernier envoi de courriel en échec ({at}) : {error}',
+    'mailFail.fix': 'Vérifie SMTP_URL et MAIL_FROM (deploy/.env), puis « Envoyer un courriel d’essai » plus bas.',
+    mailPlain: 'Courriels envoyés sans chiffrement (?tls=off) vers {server}',
+    'mailPlain.fix': 'Garde ?tls=off pour un relais sur la même machine ou le même réseau privé ; sinon, retire-le (STARTTLS) ou passe en smtps://.',
     disk: 'Place libre : {free} sur {total} ({pct} %)',
     'disk.fix': 'Libère de la place : sudo docker system prune, anciennes archives dans /var/backups/grimoire.',
     diskUnknown: 'Place disque inconnue',
@@ -134,6 +145,15 @@ const T = {
     'pushOff.fix': 'Remove VAPID_AUTO=0, or set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (deploy/.env).',
     ai: 'Server Anthropic key configured (models {m1} / {m2})',
     aiNone: 'No Anthropic key on the server: everyone can add their own, or the GM one for the campaign (optional)',
+    mailNone: 'Email not set up (optional): no forgotten password, invitations or summaries by email',
+    'mailNone.fix': 'To turn it on: SMTP_URL and MAIL_FROM in deploy/.env (see the deployment guide), then restart.',
+    mailOk: 'Email set up: {server}, sender {from} ({sent} sent since startup)',
+    mailBad: 'SMTP_URL cannot be read: {error}',
+    'mailBad.fix': 'Fix SMTP_URL in deploy/.env (smtp://user:password@host:587 or smtps://…:465; write an @ in the user name as %40), then restart.',
+    mailFail: 'Last email failed ({at}): {error}',
+    'mailFail.fix': 'Check SMTP_URL and MAIL_FROM (deploy/.env), then “Send a test email” below.',
+    mailPlain: 'Emails sent without encryption (?tls=off) to {server}',
+    'mailPlain.fix': 'Keep ?tls=off for a relay on the same machine or private network; otherwise remove it (STARTTLS) or switch to smtps://.',
     disk: 'Free space: {free} of {total} ({pct}%)',
     'disk.fix': 'Free some space: sudo docker system prune, old archives in /var/backups/grimoire.',
     diskUnknown: 'Free space unknown',
@@ -299,6 +319,20 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
   // IA (facultative)
   if (cfg.anthropicKey) add('ai', 'ok', 'ai', { m1: cfg.aiModel, m2: cfg.aiModelFast });
   else add('ai', 'ok', 'aiNone');
+
+  // courriels (facultatifs, 2.7) : réglés ou non, réglage lisible, dernier échec depuis le dernier envoi réussi
+  if (!cfg.smtpUrl) add('mail', 'ok', 'mailNone', {}, 'mailNone.fix');
+  else {
+    let smtp = null;
+    try { smtp = parseSmtpUrl(cfg.smtpUrl); } catch (e) { add('mail', 'error', 'mailBad', { error: e.message }, 'mailBad.fix'); }
+    if (smtp) {
+      const st = mailState(ctx);
+      const failed = st.lastError && (!st.lastOkAt || st.lastError.at > st.lastOkAt);
+      if (failed) add('mail', 'warn', 'mailFail', { at: stamp(st.lastError.at), error: st.lastError.message }, 'mailFail.fix');
+      else add('mail', 'ok', 'mailOk', { server: st.server, from: st.from, sent: st.sent });
+      if (smtp.tlsOff && !isLoopback(smtp.host)) add('mail-tls', 'warn', 'mailPlain', { server: st.server }, 'mailPlain.fix');
+    }
+  }
 
   // place disque
   try {

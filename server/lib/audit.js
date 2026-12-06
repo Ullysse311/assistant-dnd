@@ -15,6 +15,8 @@ export const AUDIT_ACTIONS = [
   'campaign_cloned', 'campaign_transferred', 'campaign_exported', 'campaign_imported',
   // 2.7 (lot 6, A4) : double authentification d'un membre réinitialisée, obligation changée
   'user_2fa_reset', 'mfa_policy',
+  // 2.7 (lot 6, A6 + A7) : mot de passe oublié (demandé par le membre), courriel d'essai, message à tous
+  'user_reset_requested', 'mail_test', 'announcement_posted', 'announcement_removed',
 ];
 
 /**

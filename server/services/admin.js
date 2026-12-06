@@ -65,7 +65,7 @@ export function issuerStillAdmin(ctx, createdBy) {
 
 // ------------------------------------------------------------ lecture
 
-const USER_COLS = `u.id, u.username, u.display_name AS displayName, u.email, u.is_admin AS isAdmin, u.disabled, u.lang, u.created_at AS createdAt, u.last_seen_at AS lastSeenAt,
+const USER_COLS = `u.id, u.username, u.display_name AS displayName, u.email, u.email_verified_at AS emailVerifiedAt, u.is_admin AS isAdmin, u.disabled, u.lang, u.created_at AS createdAt, u.last_seen_at AS lastSeenAt,
   (SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.expires_at > @t) AS sessions,
   (SELECT COUNT(DISTINCT k.client_id) FROM oauth_tokens k WHERE k.user_id = u.id AND k.revoked_at IS NULL AND k.expires_at > @t) AS claudeApps,
   (SELECT MAX(COALESCE(k.last_used_at, k.created_at)) FROM oauth_tokens k WHERE k.user_id = u.id) AS claudeLastUsedAt,
@@ -73,7 +73,7 @@ const USER_COLS = `u.id, u.username, u.display_name AS displayName, u.email, u.i
 
 function shapeUser(r, memberships) {
   return {
-    id: r.id, username: r.username, displayName: r.displayName, email: r.email || null, isAdmin: !!r.isAdmin, disabled: !!r.disabled, lang: r.lang,
+    id: r.id, username: r.username, displayName: r.displayName, email: r.email || null, emailVerified: !!(r.email && r.emailVerifiedAt), isAdmin: !!r.isAdmin, disabled: !!r.disabled, lang: r.lang,
     createdAt: r.createdAt, lastSeenAt: r.lastSeenAt || null,
     // dernière activité : sur le site, ou par le connecteur Claude
     lastActiveAt: [r.lastSeenAt, r.claudeLastUsedAt].filter(Boolean).sort().at(-1) || null,

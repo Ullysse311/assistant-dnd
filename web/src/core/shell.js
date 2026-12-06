@@ -15,6 +15,7 @@ import { visibleSpaces, locate, landingView, tabLanding, barSpaces, isSpace, SPA
 import { hudHtml, hudCharacter, hudSpaces } from './hud.js';
 import { cleanIdList, LIMITS } from '../../../shared/layouts.js';
 import { offViewIds } from './modules.js';
+import { noticeHtml } from './notices.js';
 
 let lastCtx = null;
 /**
@@ -149,7 +150,9 @@ export function render(ctx) {
   const mem = spaceMemory(ctx.cid);
   // points d'extension des écrans : bandeau de tour, combat en cours, bandeau du personnage (lectures suivies)
   const ext = store.track(() => {
-    let banner = '', live = false, hud = '';
+    let banner = '', live = false, hud = '', notice = '';
+    // message à tous (2.7, A7) : partout, dans une campagne ou non
+    if (ctx.me) { try { notice = noticeHtml(ctx); } catch (e) { console.error(e); notice = ''; } }
     if (ctx.cid && ctx.me) {
       try { banner = hooks.banner ? hooks.banner(ctx) || '' : ''; } catch (e) { console.error(e); banner = ''; }
       try { live = !!(hooks.liveCombat && hooks.liveCombat(ctx)); } catch (e) { console.error(e); live = false; }
@@ -157,11 +160,11 @@ export function render(ctx) {
         try { const c = hudCharacter(ctx, hooks.hudCharacter); hud = c ? hudHtml(ctx, c) : ''; } catch (e) { console.error(e); hud = ''; }
       }
     }
-    return { banner, live, hud };
+    return { banner, live, hud, notice };
   });
   shellDeps = ext.deps;
   const { live, hud } = ext.result;
-  const banner = archivedBanner(ctx) + ext.result.banner;
+  const banner = ext.result.notice + archivedBanner(ctx) + ext.result.banner;
   const root = document.getElementById('app');
   root?.classList.toggle('rail-wide', !!ctx.prefs?.railWide);
   if (root) root.dataset.space = here?.space.id || '';

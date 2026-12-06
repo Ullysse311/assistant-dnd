@@ -10,6 +10,7 @@ import {
   GUIDES, CHANGELOG_FILES, NEWS_ID, canReadGuide, guidesFor, orderGuides, fold, stripMd, slug, plainText, parseGuide,
   findSection, sectionForKeys, helpKeysOf, guideOfFile, rewriteDocLinks, tokens, snippet, searchHelp, parseChangelog,
   releaseNotes, highlights, newerVersion, FIRST_STEPS, firstSteps, stepsProgress,
+  roleOfWord, rolesOfTag, roleItems, newsRolesOf, newsFor,
 } from '../../shared/help.js';
 
 const DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs');
@@ -153,6 +154,113 @@ test('journal des versions : sections, notes de la version en service, points fo
   assert.equal(newerVersion('2.10.0', '2.9.1'), true);
   assert.equal(newerVersion('2.1.0', '2.1.0'), false);
   assert.equal(newerVersion('', '1.0.0'), false);
+});
+
+// ------------------------------------------------------------ nouveautés par rôle (2.7, A7)
+const TAGGED = `# Journal des versions
+
+## 2.8.0 (1er janvier 2027) — plus tard
+
+En bref :
+
+- **Fiches plus rapides** : tout le monde en profite.
+
+## 2.7.0 (20 décembre 2026) — courriels et nouveautés
+
+**Migration 015, automatique et additive** : rien à faire.
+
+En bref :
+
+- **Mot de passe oublié** [joueurs, MJ] : un lien par courriel.
+- **Invitation par courriel** (A6) [MJ] : le lien part à une adresse.
+- **Courriels du serveur** [admin] : SMTP_URL et MAIL_FROM.
+- **Message à tous** [tous] : un bandeau en haut de l’appli.
+- **Pour l'administrateur** : la ligne « courriels » du bilan de santé.
+- **Tests** : faux serveur SMTP.
+
+En détail :
+
+- **Mot de passe oublié** (A6) [joueurs] : détail qui ne compte pas.
+
+## 2.6.0 (6 décembre 2026) — campagnes
+
+En bref :
+
+- **Modules au choix** : pour toute la table.
+
+### Pour le MJ
+
+- **Archiver une campagne** : lecture seule.
+- Transmettre à un autre membre, sans titre en gras.
+
+### Pour Claude
+
+- **Outils** : rien pour les rôles.
+
+### Pour les joueurs
+
+- **Consentement** à l'export.
+
+## 2.5.0 (1er décembre 2026) — donjons
+
+- **Salles de donjon** : texte à lire.
+`;
+
+test('nouveautés par rôle : mots et étiquettes de rôle, sous-sections « Pour le MJ », puces sans marque pour tous', () => {
+  assert.equal(roleOfWord('MJ'), 'gm');
+  assert.equal(roleOfWord('Joueuses'), 'player');
+  assert.equal(roleOfWord('administrateur'), 'admin');
+  assert.equal(roleOfWord('GMs'), 'gm');
+  assert.equal(roleOfWord('tous'), '*');
+  assert.equal(roleOfWord('Claude'), null);
+  assert.deepEqual(rolesOfTag('joueurs, MJ'), ['player', 'gm']);
+  assert.deepEqual(rolesOfTag('players and GM'), ['player', 'gm']);
+  assert.deepEqual(rolesOfTag('all'), []);
+  assert.equal(rolesOfTag('voir plus bas'), null, 'une parenthèse ordinaire n’est pas une étiquette');
+  const v27 = parseChangelog(TAGGED).find((r) => r.version === '2.7.0');
+  assert.deepEqual(roleItems(v27.md), [
+    { text: 'Mot de passe oublié', roles: ['player', 'gm'] },
+    { text: 'Invitation par courriel', roles: ['gm'] },
+    { text: 'Courriels du serveur', roles: ['admin'] },
+    { text: 'Message à tous', roles: [] },
+    { text: 'La ligne « courriels » du bilan de santé', roles: ['admin'] },
+  ]);
+  const v26 = parseChangelog(TAGGED).find((r) => r.version === '2.6.0');
+  assert.deepEqual(roleItems(v26.md), [
+    { text: 'Modules au choix', roles: [] },
+    { text: 'Archiver une campagne', roles: ['gm'] },
+    { text: 'Transmettre à un autre membre, sans titre en gras', roles: ['gm'] },
+    { text: 'Consentement', roles: ['player'] },
+  ]);
+  assert.deepEqual(newsRolesOf({}), ['player']);
+  assert.deepEqual(newsRolesOf({ isGm: true }), ['gm']);
+  assert.deepEqual(newsRolesOf({ isGm: true, isPlayer: true, isAdmin: true }), ['player', 'gm', 'admin']);
+});
+
+test('nouveautés par rôle : versions depuis la dernière vue, groupes par rôle, rien de neuf, journal sans la version', () => {
+  const player = newsFor(TAGGED, { version: '2.7.0', since: '2.6.0', roles: ['player'] });
+  assert.equal(player.short, '2.7');
+  assert.deepEqual(player.versions, ['2.7.0']);
+  assert.deepEqual(player.groups, [{ role: 'all', items: ['Message à tous'] }, { role: 'player', items: ['Mot de passe oublié'] }]);
+  const gm = newsFor(TAGGED, { version: '2.7.0', since: '2.6.0', roles: ['gm'] });
+  assert.deepEqual(gm.groups, [{ role: 'all', items: ['Message à tous'] }, { role: 'gm', items: ['Mot de passe oublié', 'Invitation par courriel'] }]);
+  const admin = newsFor(TAGGED, { version: '2.7.0', since: '2.6.0', roles: ['player', 'admin'] });
+  assert.deepEqual(admin.groups.map((g) => g.role), ['all', 'player', 'admin']);
+  assert.deepEqual(admin.groups.at(-1).items, ['Courriels du serveur', 'La ligne « courriels » du bilan de santé']);
+  // plusieurs versions manquées : de la plus récente à la plus ancienne, jamais au-delà de la version en service
+  const back = newsFor(TAGGED, { version: '2.7.0', since: '2.5.0', roles: ['gm'] });
+  assert.deepEqual(back.versions, ['2.7.0', '2.6.0']);
+  assert.deepEqual(back.groups[0], { role: 'all', items: ['Message à tous', 'Modules au choix'] });
+  assert.ok(back.groups[1].items.includes('Archiver une campagne'));
+  assert.ok(!JSON.stringify(back).includes('Fiches plus rapides'), 'une version plus récente que celle en service n’est pas montrée');
+  // déjà vue, ou plus récente : rien ; jamais vue (compte neuf) : la version en service seule
+  assert.equal(newsFor(TAGGED, { version: '2.7.0', since: '2.7.0', roles: ['gm'] }), null);
+  assert.equal(newsFor(TAGGED, { version: '2.7.0', since: '2.8.0', roles: ['gm'] }), null);
+  assert.deepEqual(newsFor(TAGGED, { version: '2.7.0', since: null, roles: ['gm'] }).versions, ['2.7.0']);
+  assert.deepEqual(newsFor(TAGGED, { version: '2.7.0', since: 'n’importe quoi', roles: ['gm'] }).versions, ['2.7.0']);
+  // version absente du journal ; rien pour ce rôle
+  assert.equal(newsFor(TAGGED, { version: '2.9.0', since: '2.6.0', roles: ['gm'] }), null);
+  assert.equal(newsFor('## 2.7.0 (x) — y\n\n- **Outils** [admin] : rien\n', { version: '2.7.0', roles: ['player'] }), null);
 });
 
 test('premiers pas : cases cochées d’après les faits, par rôle ; avancement', () => {

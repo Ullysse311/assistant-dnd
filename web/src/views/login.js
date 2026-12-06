@@ -22,6 +22,7 @@ const step = stepHandlers({
   done,
   restart: (ctx) => { ctx.set({ step: null, error: '', busy: false }); setTimeout(() => document.getElementById('f-username')?.focus(), 30); },
 });
+import { forgotLink } from './_courriels.js';
 
 export default {
   id: 'login', scope: 'global', auth: false, layout: 'bare', title: 'auth.login',
@@ -49,6 +50,7 @@ export default {
         ${pk ? `<p class="mfa-or" aria-hidden="true"><span>${th('mfa.or')}</span></p><button type="button" class="btn lg block" data-a="login-passkey" data-key="login-pk">${icon('key')}<span>${th('mfa.pk.signIn')}</span></button>` : ''}
         ${ctx.api.mock.enabled ? `<p class="hint">${th('auth.demoHint', { password: ctx.api.mock.password })}</p>` : ''}
       </form>
+      ${forgotLink(ctx)}
       <p class="center small" style="color:var(--bg-muted)">${th('auth.noAccount')}</p>
       <div class="auth-f">${langSeg()}</div></div>`;
   },

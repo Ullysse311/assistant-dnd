@@ -6,6 +6,7 @@ import { loadConfig } from '../../server/config.js';
 import { estEssai, sortieCoupee, metaEssai, pageEssai } from '../../server/lib/essai.js';
 import { notifyUser, subscribe } from '../../server/services/notifications.js';
 import { startServer, party } from './helpers.js';
+import { queueMail, sendNow } from '../../server/services/mail.js';
 
 const CLE_SERVEUR = 'sk-ant-api03-SERVEUR00000000000000';
 const COPIE = '2026-12-05T21:30:00.000Z';
@@ -119,4 +120,12 @@ test('Claude dans l’appli : en essai, seulement la clé personnelle (ni celle 
   delete essai.ctx.aiFactory;
   assert.equal((await PE.remy.get('/api/me')).body.features.ai, 'byok', 'l’appli annonce « avec ta clé »');
   assert.equal((await PN.remy.get('/api/me')).body.features.ai, true);
+});
+
+test('courriels : en essai, la file n’accepte rien et le courriel d’essai est refusé (aucune connexion SMTP)', async () => {
+  const lignes = [];
+  const ctx = { config: { essai: true, smtpUrl: 'smtp://u:p@127.0.0.1:9' }, log: { info: (m) => lignes.push(m), warn: () => {} } };
+  assert.equal(queueMail(ctx, { to: 'joueur@exemple.fr', subject: 'Rappel', text: 'x', kind: 'reminder' }), false);
+  await assert.rejects(sendNow(ctx, { to: 'admin@exemple.fr', subject: 'Essai', text: 'x', kind: 'test' }), (e) => e.status === 409 && e.code === 'essai');
+  assert.equal(lignes.length, 1, 'une seule ligne au journal pour le genre « courriel »');
 });
