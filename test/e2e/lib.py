@@ -27,7 +27,8 @@ PASSWORD = 'grimoire-demo'
 THEMES = ['clair', 'sombre', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj', 'taverne', 'atelier-lefty', 'mimique',
           'tobin', 'mass-baf', 'aldwyn', 'saz', 'alyiosha', 'joe', 'buttercup', 'john']
 
-CFG = {'base': None, 'real': None, 'filter': '', 'verbose': False}
+# fresh : appelé avant le premier scénario « vrai serveur » de chaque fichier (run.py repart alors de données neuves)
+CFG = {'base': None, 'real': None, 'filter': '', 'verbose': False, 'fresh': None}
 TESTS = []
 RESULTS = []
 
@@ -35,12 +36,13 @@ RESULTS = []
 def test(name, real=False):
     """Déclare un test. real=True : ne tourne que si le vrai serveur est lancé (run.py --real)."""
     def deco(fn):
-        TESTS.append({'name': name, 'fn': fn, 'real': real})
+        TESTS.append({'name': name, 'fn': fn, 'real': real, 'mod': fn.__module__})
         return fn
     return deco
 
 
 def run_all(browser):
+    last_mod = None
     for t in TESTS:
         if CFG['filter'] and not any(f in t['name'] for f in CFG['filter'].split('||')):
             continue
@@ -49,6 +51,11 @@ def run_all(browser):
             continue
         t0 = time.time()
         try:
+            # chaque fichier de scénarios part des données de démonstration telles que semées (aucune dépendance à
+            # l'ordre des fichiers) ; les scénarios d'un même fichier se suivent sur les mêmes données
+            if t['real'] and CFG['fresh'] and t['mod'] != last_mod:
+                CFG['fresh']()
+                last_mod = t['mod']
             t['fn'](browser)
             RESULTS.append((t['name'], 'OK', round(time.time() - t0, 1), ''))
         except Exception as e:  # noqa: BLE001
