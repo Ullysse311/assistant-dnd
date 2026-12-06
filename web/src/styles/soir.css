@@ -222,7 +222,7 @@
 @media (min-width: 1100px) { .safe-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .safe-rows li.safe-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; }
 .safe-row.on .grow { font-weight: 700; }
-.safe-seg span { min-height: 34px; padding: 2px 10px; font-size: .9rem; }
+.safe-seg span { min-height: 40px; padding: 2px 10px; font-size: .9rem; }
 .safe-add { gap: 8px; margin-top: 8px; }
 .safe-add input { flex: 1 1 14em; min-width: 0; }
 .safe-h4 { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: .95rem; }
