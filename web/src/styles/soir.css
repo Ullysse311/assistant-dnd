@@ -178,3 +178,16 @@
 .rq-showdc { align-self: end; min-height: 44px; }
 .sv-rq { display: grid; gap: 6px; margin-top: 12px; }
 .sv-rqh { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }
+
+/* 2.3 (M2) : suivi d'une créature en combat, sous sa ligne (meneur seulement) */
+.so-mon { display: grid; gap: 6px; margin-top: 8px; padding: 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+.so-mon-g { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.so-mon-l { font-weight: 700; font-size: var(--fs-1); color: var(--on-muted); }
+.so-mon .so-pips { font-size: 1.05rem; letter-spacing: .08em; color: var(--brand); line-height: 1; }
+.so-mon .chip small { font-weight: 700; }
+.so-mon .chip .num { font-variant-numeric: tabular-nums; }
+.so-mon .chip:disabled { opacity: 1; cursor: default; color: var(--on-muted); border-style: dashed; background: transparent; }
+.so-mon .chip.so-spent { border-style: dashed; color: var(--on-muted); background: transparent; }
+.so-mon-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: var(--radius); background: var(--warn-soft); }
+.so-mon-ask > .ic { color: var(--warn); }
+.so-mon-who { margin: 8px 0 0; }

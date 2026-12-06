@@ -7,6 +7,9 @@ import { hpState, applyAction, loadRules, rulesSync } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
 import { mapsOfCombat } from './board.js';
+import { randomInt } from 'node:crypto';
+import { getRef as monsterRef } from './homebrew.js';
+import { monsterTracker, setLair, startTurn, resetTracker, concDc, legendaryCost } from '../../shared/monsteruses.js';
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
@@ -22,11 +25,32 @@ const MAX = 60;
 const LOG = {
   fr: { start: () => 'Combat lancé', join: (p) => `${p.name} rejoint le combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combattants ajoutés` : `${p.n} combattant ajouté`), init: (p) => `${p.name} : initiative ${p.init}`,
     hp: (p) => `${p.name} : ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} PV`, appear: (p) => `${p.name} apparaît`, leave: (p) => `${p.name} quitte le combat`, turn: (p) => `Tour de ${p.name}`, end: () => 'Combat terminé', reopen: () => 'Combat rouvert', call: () => 'Le MJ demande l’initiative', tie: (p) => `${p.name} : ordre des ex aequo (initiative ${p.init})`,
-    expire: (p) => `${p.name} : ${condName(p.cond, 'fr')}, durée écoulée` },
+    expire: (p) => `${p.name} : ${condName(p.cond, 'fr')}, durée écoulée`,
+    // 2.3 (M2) : combat des monstres complet (lignes du meneur)
+    recharge: (p) => `${p.name} : ${p.what}, recharge (d6 = ${p.roll}) ${p.ready ? 'prête' : 'pas encore'}`, used: (p) => `${p.name} : ${p.what} utilisée`,
+    legendary: (p) => `${p.name} : action légendaire${p.what ? ` (${p.what})` : ''}, reste ${p.left}/${p.max}`, lres: (p) => `${p.name} : résistance légendaire, reste ${p.left}/${p.max}`,
+    use: (p) => `${p.name} : ${useName(p.what, 'fr')}, reste ${p.left}/${p.max}`, conc: (p) => `${p.name} se concentre sur ${p.spell}`, concEnd: (p) => `${p.name} : fin de la concentration${p.spell ? ` (${p.spell})` : ''}`,
+    concOk: (p) => `${p.name} : concentration maintenue (Constitution ${p.roll} contre DD ${p.dc})`, concLost: (p) => `${p.name} : concentration rompue${p.roll != null ? ` (Constitution ${p.roll} contre DD ${p.dc})` : ''}${p.spell ? `, ${p.spell} prend fin` : ''}`,
+    concFail: (p) => `${p.name} : sauvegarde de concentration ratée (Constitution ${p.roll} contre DD ${p.dc}) : résistance légendaire ?`,
+    lair: (p) => (p.on ? `${p.name} est dans son repaire` : `${p.name} n’est plus dans son repaire`), rest: (p) => `${p.name} : usages remis (nouveau jour)`,
+    lairTurn: (p) => `Rang 20 : actions de repaire de ${p.name}` },
   en: { start: () => 'Combat started', join: (p) => `${p.name} joins the combat${p.init != null ? ` (init ${p.init})` : ''}`, add: (p) => (p.n > 1 ? `${p.n} combatants added` : `${p.n} combatant added`), init: (p) => `${p.name}: initiative ${p.init}`,
     hp: (p) => `${p.name}: ${p.delta < 0 ? '−' : '+'}${Math.abs(p.delta)} HP`, appear: (p) => `${p.name} appears`, leave: (p) => `${p.name} leaves the combat`, turn: (p) => `${p.name}’s turn`, end: () => 'Combat ended', reopen: () => 'Combat reopened', call: () => 'The GM calls for initiative', tie: (p) => `${p.name}: tie order changed (initiative ${p.init})`,
-    expire: (p) => `${p.name}: ${condName(p.cond, 'en')}, duration over` },
+    expire: (p) => `${p.name}: ${condName(p.cond, 'en')}, duration over`,
+    recharge: (p) => `${p.name}: ${p.what}, recharge (d6 = ${p.roll}) ${p.ready ? 'ready' : 'not yet'}`, used: (p) => `${p.name}: ${p.what} used`,
+    legendary: (p) => `${p.name}: legendary action${p.what ? ` (${p.what})` : ''}, ${p.left}/${p.max} left`, lres: (p) => `${p.name}: Legendary Resistance, ${p.left}/${p.max} left`,
+    use: (p) => `${p.name}: ${useName(p.what, 'en')}, ${p.left}/${p.max} left`, conc: (p) => `${p.name} concentrates on ${p.spell}`, concEnd: (p) => `${p.name}: concentration ends${p.spell ? ` (${p.spell})` : ''}`,
+    concOk: (p) => `${p.name}: concentration kept (Constitution ${p.roll} vs DC ${p.dc})`, concLost: (p) => `${p.name}: concentration broken${p.roll != null ? ` (Constitution ${p.roll} vs DC ${p.dc})` : ''}${p.spell ? `, ${p.spell} ends` : ''}`,
+    concFail: (p) => `${p.name}: failed concentration save (Constitution ${p.roll} vs DC ${p.dc}): Legendary Resistance?`,
+    lair: (p) => (p.on ? `${p.name} is in its lair` : `${p.name} is no longer in its lair`), rest: (p) => `${p.name}: uses restored (new day)`,
+    lairTurn: (p) => `Initiative count 20: ${p.name}’s lair actions` },
 };
+/** Usage d'une créature pour le journal : « slot:3 » = emplacement de sort de niveau 3, sinon le nom du bloc de stats. */
+function useName(what, lang) {
+  const m = /^slot:(\d)$/.exec(String(what || ''));
+  if (m) return lang === 'en' ? `level ${m[1]} spell slot` : `emplacement de sort de niveau ${m[1]}`;
+  return String(what || '?');
+}
 /** Nom d'un état pour le journal : terme du SRD (anglais, ou « anglais (français) » en français), sinon le nom libre. */
 function condName(id, lang) {
   const c = findCondition(String(id || ''));
@@ -78,6 +102,12 @@ export function sheetConditions(sheet) {
   if (exhaustion) list.push('exhaustion');
   return { conditions: list, exhaustion };
 }
+/** Le tour est passé par le rang 20 (actions de repaire, en perdant les égalités) : de a à b, nouveau round ou non. */
+export function lairCrossed(a, b, wrapped) {
+  const hi = (x) => x != null && Number(x) >= 20;
+  return wrapped ? !hi(b) || hi(a) : hi(a) && !hi(b);
+}
+
 /** Combattant suivant (non caché) après l'indice i, dans l'ordre circulaire. */
 function nextVisible(order, i) {
   for (let k = 1; k < order.length; k++) {
@@ -110,7 +140,7 @@ export function project(ctx, actor, row) {
       if (mine || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
       // PV d'un PNJ cachés aux joueurs (sauf « PV visibles ») : ils ne savent que s'il est vaincu
       if (c.hp?.max) { const st = hpState({ hp: c.hp }); if (mine || c.showHp || st === 'down' || st === 'dead') out.hpState = st; }
-      if (mine) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; }
+      if (mine) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; if (c.mon) out.mon = c.mon; }
       if (mine && Array.isArray(c.timers) && c.timers.length) {
         out.timers = c.timers.map((t) => {
           const j = (s.order || []).findIndex((x) => x.id === t.ref);
@@ -178,10 +208,34 @@ function normalizeCombatant(ctx, actor, input) {
     if (c.hp !== undefined) out.hp = { current: int(c.hp?.current ?? c.hp, { min: -999, max: 9999, name: 'PV' }), max: int(c.hp?.max ?? c.hp, { min: 0, max: 9999, name: 'PV max' }) };
     if (c.ac !== undefined) out.ac = int(c.ac, { min: 0, max: 40, name: 'CA' });
     if (c.srd) out.srd = { kind: 'monstre', id: str(c.srd.id || c.srd, { max: 80 }) };
+    // 2.3 (M2) : actions et résistances légendaires, Recharge, usages par jour, lus dans le bloc de stats
+    if (out.srd) { const mon = trackerFor(ctx, actor, out.srd.id, { lair: !!c.lair }); if (mon) out.mon = mon; }
     // seul le MJ cache des combattants (un joueur qui mène le combat n'a pas de secrets à garder)
     out.hidden = !!c.hidden && actor.isGm; out.showHp = !!c.showHp || !actor.isGm;
   }
   return out;
+}
+/** Suivi d'une créature d'après son bloc de stats (version de règles de la campagne ou contenu maison), ou null. */
+function trackerFor(ctx, actor, id, o = {}) {
+  try { const ref = monsterRef(ctx, { ...actor, isGm: true }, 'monstre', id); return ref?.item ? monsterTracker(ref.item, o) : null; } catch { return null; }
+}
+const d6 = () => randomInt(1, 7);
+const d20 = () => randomInt(1, 21);
+/**
+ * Concentration d'une créature après des dégâts (SRD 5.2.1) : sauvegarde de Constitution lancée par le serveur, DD
+ * max(10, moitié des dégâts), 30 au plus ; à 0 PV elle prend fin. Ratée avec une résistance légendaire en réserve :
+ * le meneur choisit (concAsk). Renvoie la ligne du journal, ou null.
+ */
+function concAfterDamage(c, dmg) {
+  const m = c.mon;
+  if (!m?.conc || !(dmg > 0)) return null;
+  const spell = m.conc.spell;
+  if (c.hp && c.hp.current <= 0) { m.conc = null; delete m.concAsk; return ['concLost', { name: c.name, spell }]; }
+  const dc = concDc(dmg), nat = d20(), roll = nat + (Number(m.con) || 0);
+  if (roll >= dc) return ['concOk', { name: c.name, roll, dc }];
+  if (m.lr?.left > 0) { m.concAsk = { roll, dc }; return ['concFail', { name: c.name, roll, dc }]; }
+  m.conc = null; delete m.concAsk;
+  return ['concLost', { name: c.name, roll, dc, spell }];
 }
 function sortOrder(s) {
   const curId = s.order[s.turn]?.id;
@@ -255,6 +309,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   let entry = null; // { code, p, secret }
+  const extra = []; // lignes secrètes du meneur en plus (recharges, concentration…), après la ligne principale
   let callPush = false;
   const log = (code, p = {}, secret = false) => { entry = { code, p, secret }; };
   const before = s.order[s.turn]?.id;
@@ -282,7 +337,11 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
         const before = c.hp ? { ...c.hp } : null;
         c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
         // soins ou dégâts saisis en PV (pavé du meneur, annulation) : le changement réel, jamais pour une correction du maximum
-        if (args.log && before && before.max === c.hp.max && c.hp.current !== before.current) log('hp', { name: c.name, delta: c.hp.current - before.current }, !!c.hidden || !c.showHp);
+        if (args.log && before && before.max === c.hp.max && c.hp.current !== before.current) {
+          log('hp', { name: c.name, delta: c.hp.current - before.current }, !!c.hidden || !c.showHp);
+          const cl = concAfterDamage(c, before.current - c.hp.current);
+          if (cl) extra.push({ code: cl[0], p: cl[1], secret: true });
+        }
       }
       if (args.damage !== undefined && c.kind !== 'pc' && c.hp) {
         const dmg = int(args.damage, { min: -9999, max: 9999, name: 'dégâts' });
@@ -290,6 +349,8 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
         const before = c.hp.current;
         c.hp.current = Math.max(0, Math.min(c.hp.max || Infinity, c.hp.current - dmg));
         log('hp', { name: c.name, delta: c.hp.current - before, ...(c.hp.current - before !== -dmg ? { asked: -dmg } : {}) }, !!c.hidden || !c.showHp);
+        const cl = concAfterDamage(c, dmg);
+        if (cl) extra.push({ code: cl[0], p: cl[1], secret: true });
       }
       if (args.ac !== undefined) c.ac = int(args.ac, { min: 0, max: 40, name: 'CA' });
       if (args.hidden !== undefined) { const was = !!c.hidden; c.hidden = !!args.hidden; if (was && !c.hidden) log('appear', { name: c.name }); }
@@ -334,6 +395,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       // quel que soit celui qui avance le tour
       // une créature vaincue (0 PV, hors personnages : eux font leurs jets contre la mort) ne joue plus : on la saute (QA MJ-08)
       const out = (x) => x && x.kind !== 'pc' && x.hp && x.hp.max > 0 && x.hp.current <= 0;
+      const fromInit = cur?.init ?? null, fromRound = s.round || 1;
       for (let k = 0; k < s.order.length; k++) {
         s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; }
         if (!out(s.order[s.turn])) break;
@@ -348,7 +410,65 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
           s.log.push({ t: now(), code: 'expire', p: { name: c.name, cond: tm.cond }, by: c.addedBy || null, secret: true });
         }
       }
-      log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden); break;
+      log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden);
+      // début du tour d'une créature (2.3, M2) : actions légendaires remises, Recharge relancée (lignes du meneur)
+      const curC = s.order[s.turn];
+      if (curC?.mon) for (const r of startTurn(curC.mon, d6)) extra.push({ code: 'recharge', p: { name: curC.name, what: r.name, roll: r.roll, ready: r.ready }, secret: true, by: curC.addedBy || null });
+      // rang 20 (en perdant les égalités) franchi : rappel des actions de repaire des créatures dans leur repaire,
+      // sauf si le meneur a mis un combattant « Antre » dans l'ordre
+      if (lairCrossed(fromInit, curC?.init ?? null, (s.round || 1) > fromRound) && !s.order.some((x) => x.kind === 'lair')) {
+        for (const c of s.order) if (c.mon?.lairActs && c.mon.lair && !out(c)) extra.unshift({ code: 'lairTurn', p: { name: c.name }, secret: true, by: c.addedBy || null });
+      }
+      break;
+    }
+    case 'monster': {
+      // suivi d'une créature par son meneur (2.3, M2) : { id, act, … }
+      const c = find(args.id);
+      if (c.kind === 'pc') throw bad('Ce combattant n’est pas une créature.');
+      if (!(actor.isGm || (driver && c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
+      if (!c.mon && c.srd) c.mon = trackerFor(ctx, actor, c.srd.id) || undefined; // combats commencés avant la 2.3
+      const m = c.mon;
+      if (!m) throw bad('Rien à suivre pour cette créature.');
+      const sec = (code, p) => log(code, { name: c.name, ...p }, true);
+      const delta = (x, d) => { const before = x.left; x.left = Math.max(0, Math.min(x.max, x.left + d)); return x.left - before; };
+      const act = oneOf(args.act, ['la', 'lr', 'use', 'rech', 'conc', 'concAsk', 'lair', 'rest'], { name: 'action' });
+      if (act === 'la') {
+        if (!m.la) throw bad('Rien à suivre pour cette créature.');
+        const what = args.what ? str(args.what, { max: 80 }) : '';
+        const d = args.d !== undefined ? int(args.d, { min: -3, max: 9, name: 'nombre' }) : -legendaryCost(what);
+        if (d < 0 && m.la.left + d < 0) throw bad('Plus d’action légendaire avant son prochain tour.');
+        if (delta(m.la, d) < 0) sec('legendary', { what, left: m.la.left, max: m.la.max });
+      } else if (act === 'lr') {
+        if (!m.lr) throw bad('Rien à suivre pour cette créature.');
+        const d = int(args.d ?? -1, { min: -1, max: 9, name: 'nombre' });
+        if (d < 0 && !m.lr.left) throw bad('Plus de résistance légendaire aujourd’hui.');
+        if (delta(m.lr, d) < 0) sec('lres', { left: m.lr.left, max: m.lr.max });
+      } else if (act === 'use') {
+        const u = (m.uses || []).find((x) => x.k === args.k);
+        if (!u) throw bad('Usage inconnu.');
+        const d = int(args.d ?? -1, { min: -9, max: 9, name: 'nombre' });
+        if (d < 0 && !u.left) throw bad('Plus d’usage aujourd’hui.');
+        if (delta(u, d) < 0) sec('use', { what: u.name, left: u.left, max: u.max });
+      } else if (act === 'rech') {
+        const r = (m.rech || []).find((x) => x.k === args.k);
+        if (!r) throw bad('Usage inconnu.');
+        const ready = !!args.ready;
+        if (r.ready && !ready) sec('used', { what: r.name });
+        r.ready = ready;
+      } else if (act === 'conc') {
+        const spell = args.spell ? str(args.spell, { max: 80 }) : '';
+        const was = m.conc?.spell || '';
+        m.conc = spell ? { spell } : null; delete m.concAsk;
+        if (spell) sec('conc', { spell }); else if (was) sec('concEnd', { spell: was });
+      } else if (act === 'concAsk') {
+        if (!m.concAsk) break;
+        const ask = m.concAsk; delete m.concAsk;
+        if (args.useLr && m.lr?.left > 0) { m.lr.left--; sec('lres', { left: m.lr.left, max: m.lr.max }); } else { const spell = m.conc?.spell; m.conc = null; sec('concLost', { roll: ask.roll, dc: ask.dc, spell }); }
+      } else if (act === 'lair') {
+        if (!m.hasLair) throw bad('Cette créature n’a pas de repaire dans son bloc de stats.');
+        setLair(m, !!args.on); sec('lair', { on: m.lair });
+      } else if (act === 'rest') { resetTracker(m); sec('rest', {}); }
+      break;
     }
     case 'prev': { onlyDriver(); if (!s.order.length) break; s.started = true; s.turn--; if (s.turn < 0) { s.turn = s.order.length - 1; s.round = Math.max(1, (s.round || 1) - 1); } break; }
     case 'callInit': {
@@ -383,6 +503,8 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
     const by = entry.secret && entry.code === 'turn' && !actor.isGm ? null : actor.userId;
     s.log.push({ t, code: entry.code, p: entry.p, by, ...(entry.secret ? { secret: true } : {}) });
   }
+  // lignes du meneur (recharge au début du tour d'une créature, concentration) : lisibles du MJ et de qui l'a ajoutée
+  for (const x of extra) s.log.push({ t, code: x.code, p: x.p, by: x.by !== undefined ? x.by : actor.userId, secret: true });
   if (s.log.length > 200) s.log = s.log.slice(-200);
   const status = action === 'end' ? 'ended' : action === 'reopen' ? 'active' : row.status;
   const r = ctx.db.prepare('UPDATE combats SET state = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), status, t, id, row.version);

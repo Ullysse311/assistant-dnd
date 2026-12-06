@@ -17,6 +17,7 @@ import { openGmBilan, endedCombatsHtml } from './_mj-bilan.js';
 import { physicalDice } from './_soiree-des.js';
 import { srdApi } from '../core/ruleset.js';
 import { srdRef, peekAttr, peekCond, peekName, condRule, ruleOf } from './_peek.js';
+import { monHtml, monActions } from './_combat-monstres.js';
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -85,6 +86,15 @@ function kindIcon(ctx, c) {
   return `<span class="so-kindic" title="${ctx.th('soiree.combat.kind.' + c.kind)}">${ctx.icon(k)}<span class="sr">${ctx.th('soiree.combat.kind.' + c.kind)}</span></span>`;
 }
 
+/** Bloc de stats d'une créature (pour les puces d'actions légendaires du suivi), s'il est chargé. */
+const monRec = (ctx, c) => (c.srd?.id ? S.useMonsters(ctx).data?.get?.(c.srd.id) : null);
+/** Groupe : suivi du membre dont c'est le tour, sinon du premier membre qui a quelque chose à suivre. */
+function groupMon(ctx, g, o) {
+  if (!o.lead) return '';
+  const m = g.members.find((x) => x.id === o.curId && x.mon) || g.members.find((x) => x.mon && x.mon.concAsk) || null;
+  return m ? `<p class="so-mon-who small muted">${ctx.th('mon.of', { name: m.name })}</p>${monHtml(ctx, m, monRec(ctx, m))}` : '';
+}
+
 function rowHtml(ctx, combat, c, { lead, curId }) {
   const { esc, th, icon } = ctx;
   const mine = c.ownerId === ctx.me?.id;
@@ -107,7 +117,7 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
   return `<li class="so-cb${isCur ? ' so-cur' : ''}${c.hidden ? ' so-hidden' : ''}${mine ? ' so-mine' : ''}" data-key="c-${esc(c.id)}"${isCur ? ' aria-current="true"' : ''}>
     <button type="button" class="so-init" data-a="cb-init" data-id="${esc(c.id)}"${canInit ? '' : ' disabled'} aria-label="${th('soiree.combat.initOf', { name: c.name, n: c.init ?? '—' })}">${c.init ?? '—'}</button>
     <div class="grow so-cb-main"><div class="so-cb-n">${kindIcon(ctx, c)}<b>${c.srd?.id ? srdRef(ctx, 'monstre', c.srd.id, esc(c.name), { link: false }) : esc(c.name)}</b>${isCur ? `<span class="pill brand">${icon('hourglassTurn')}${th('soiree.combat.now')}</span>` : ''}${c.hidden ? `<span class="pill warn">${icon('eyeoff')}${th('soiree.combat.hidden')}</span>` : ''}${lead && c.ac != null ? `<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span>` : ''}</div>
-      <div class="so-cb-s">${hpHtml(ctx, c, lead)}${condsHtml(ctx, c)}${lead && c.note ? `<span class="small muted">${esc(c.note)}</span>` : ''}</div></div>
+      <div class="so-cb-s">${hpHtml(ctx, c, lead)}${condsHtml(ctx, c)}${lead && c.note ? `<span class="small muted">${esc(c.note)}</span>` : ''}</div>${lead && c.mon ? monHtml(ctx, c, monRec(ctx, c)) : ''}</div>
     ${tools.length ? `<div class="so-cb-a">${tools.join('')}</div>` : ''}
   </li>`;
 }
@@ -131,7 +141,7 @@ function groupHtml(ctx, combat, g, o) {
   return `<li class="so-cb so-group${isCur ? ' so-cur' : ''}${anyHidden ? ' so-hidden' : ''}" data-key="g-${esc(g.key)}"${isCur ? ' aria-current="true"' : ''}>
     <button type="button" class="so-init" data-a="cb-init" data-id="${esc(g.members[0].id)}" data-group="${esc(g.members.map((m) => m.id).join(','))}"${o.lead ? '' : ' disabled'} aria-label="${th('soiree.combat.initOf', { name: g.name, n: g.init ?? '—' })}">${g.init ?? '—'}</button>
     <div class="grow so-cb-main"><div class="so-cb-n">${kindIcon(ctx, g.members[0])}<b>${g.members[0].srd?.id ? srdRef(ctx, 'monstre', g.members[0].srd.id, esc(g.name), { link: false }) : esc(g.name)} ×${g.members.length}</b>${isCur ? `<span class="pill brand">${icon('hourglassTurn')}${th('soiree.combat.now')}</span>` : ''}${down ? `<span class="pill bad">${th('soiree.combat.groupDown', { n: down })}</span>` : ''}${ac}</div>
-      <div class="so-mchips">${chips}</div></div>
+      <div class="so-mchips">${chips}</div>${groupMon(ctx, g, o)}</div>
     ${o.lead ? `<div class="so-cb-a"><button type="button" class="iconbtn sm bordered" data-a="cb-hide-group" data-ids="${esc(g.members.map((m) => m.id).join(','))}" aria-pressed="${anyHidden}" aria-label="${th(anyHidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: g.name })}" title="${th(anyHidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: g.name })}">${icon(anyHidden ? 'eyeoff' : 'eye')}</button></div>` : ''}
   </li>`;
 }
@@ -545,6 +555,7 @@ export default {
   },
 
   actions: {
+    ...monActions,
     'cb-retry': (el, ctx) => { ctx.store.invalidate(ctx.path('/combat')); ctx.render(); },
     'cb-start': async (el, ctx) => {
       el.disabled = true;

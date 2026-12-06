@@ -140,6 +140,10 @@ const EXACT = {
   // bilan de la soirée
   'Le bilan de cette soirée n’est pas encore publié.': 'This session’s recap hasn’t been published yet.',
   'Cette soirée n’a pas encore commencé.': 'This session hasn’t started yet.', 'Liste de lignes invalide.': 'Invalid list of lines.',
+  // combat des monstres (2.3)
+  'Ce combattant n’est pas une créature.': 'This combatant is not a creature.', 'Rien à suivre pour cette créature.': 'Nothing to track for this creature.',
+  'Plus d’action légendaire avant son prochain tour.': 'No legendary action left before its next turn.', 'Plus de résistance légendaire aujourd’hui.': 'No legendary resistance left today.',
+  'Usage inconnu.': 'Unknown use.', 'Plus d’usage aujourd’hui.': 'No use left today.', 'Cette créature n’a pas de repaire dans son bloc de stats.': 'This creature has no lair in its stat block.',
   // demander un jet (2.3)
   'Seul le MJ demande un jet.': 'Only the GM can ask for a roll.', 'Jet demandé inconnu.': 'Unknown roll requested.',
   'Liste de personnages invalide.': 'Invalid list of characters.', 'Aucun personnage à qui demander ce jet.': 'No character to ask for this roll.',
