@@ -12,6 +12,7 @@ import * as i18n from './core/i18n.js';
 import { t, missing, DICTS, setLang } from './core/i18n.js';
 import * as theme from './core/theme.js';
 import { reportError } from './core/errors.js';
+import { installEssai } from './core/essai.js';
 // page « module désactivé » (hooks.moduleOff, action mod-on) : dans le socle, les Réglages étant chargés à la demande (2.7)
 import './views/_modules.js';
 
@@ -34,6 +35,8 @@ window.addEventListener('unhandledrejection', (e) => { console.error('Promesse r
 // tests de bout en bout : les deux langues chargées (parité vérifiée dans le navigateur)
 if (api.mock.enabled || params.has('e2e')) Promise.all([i18n.loadLang('fr'), i18n.loadLang('en')]).catch(() => {});
 const booted = boot({ viewsList, widgetsList });
+// environnement d'essai (2.7, A5) : bandeau en haut de chaque écran (balise posée par le serveur, core/essai.js)
+booted.catch(() => {}).then(installEssai);
 
 // service worker : coquille, client complet (tous les morceaux) et données SRD hors ligne (jamais les réponses /api
 // authentifiées). 2.7 : enregistré après le premier affichage, quand la page est au calme : son installation télécharge

@@ -16,6 +16,7 @@ import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
 import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
+import { titrePrefixe } from './essai.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -303,7 +304,7 @@ function renderView(r, view) {
     if (!bare) shell.render(ctx);
     const main = document.getElementById('view');
     morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
-    document.title = `${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
+    document.title = `${titrePrefixe()}${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
     if (r.hash !== lastHash) {
       const first = lastHash === null;
       lastHash = r.hash;
