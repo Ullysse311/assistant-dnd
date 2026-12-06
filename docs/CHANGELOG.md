@@ -1,6 +1,21 @@
 # Journal des versions
 
-## Prochaine version (en préparation)
+## 2.2.0 (6 décembre 2026) — cartes de combat, aide intégrée, dés à l'écran de table et interface personnalisable
+
+**Aucune migration** : les plateaux vivent dans les données de chaque carte, l'apparence des dés et les vues dans les préférences de chaque membre, le bilan dans les données de la séance. Rien à faire pour l'administrateur, sinon déployer l'archive.
+
+En bref :
+
+- **Éditeur de cartes sans « tout recommencer »** : sélectionner, déplacer ou supprimer un seul élément, gommes, annuler et rétablir, régénérer en gardant ses ajouts.
+- **Toutes les cartes en carrés ou en hexagones** : donjon, grotte et région dans l'une ou l'autre forme, conversion d'une carte existante.
+- **Plateau de jeu** : le MJ place personnages, monstres, PNJ, trésors et pièges (cachés aux joueurs tant qu'il ne les révèle pas), règle de mesure, gabarits de zone, lien avec le combat et carte sur l'écran de table.
+- **Dés animés sur l'écran de table** : chaque jet public de la table, plusieurs joueurs à la fois, chacun reconnaissable à la couleur et à la matière de ses dés.
+- **Aperçus au survol** : objets, sorts, états, monstres et butin, sans passer par l'encyclopédie (appui long au téléphone).
+- **Aide intégrée** : centre d'aide tiré des guides, tutoriels pas à pas pour le MJ et les joueurs, premiers pas, « ? » sur chaque écran, nouveautés après une mise à jour.
+- **Interface personnalisable** : vues nommées par joueur et par MJ (panneaux, ordre, taille, repli), fiche réorganisée, écrans épinglés, vues proposées par le MJ.
+- **Bilan de la soirée et statistiques de la compagnie** : chiffres de la soirée, distinctions par personnage, écran de table, journal, graphiques sur toute la campagne.
+
+En détail :
 
 - **Éditeur de cartes : plus jamais « tout recommencer »** (MJ, et tout auteur d'une carte) :
   - **Sélectionner** est l'outil de départ (touche V) : toucher une étiquette, un symbole, une salle, une zone peinte (eau, forêt, éboulis… : les cases reliées de même nature) ou un repère l'encadre et ouvre sa fiche (**Modifier**, **Secret**, **Supprimer**, **Désélectionner**). Un glissé le déplace (une salle emporte son sol, ses symboles et ses étiquettes ; un groupe de cases garde sa forme, en hexagones aussi), les flèches le poussent d'une case (Maj : cinq). Ailleurs, le doigt déplace la carte : rien n'est peint par mégarde.
@@ -64,6 +79,7 @@
 - **Pour les développeurs (bilan)** : `shared/recap.js` (distinctions, retrait de lignes, totaux, texte du journal en français et en anglais), `server/services/recap.js` et `server/routes/recap.js` (`GET /recaps`, `GET|PUT /sessions/:id/recap`, `POST /sessions/:id/recap/publish`, `GET /party-stats`, voir `docs/API.md`), champ `recap` de `GET /display/:token`, avis `recap` ; client `views/bilan.js`, `_bilan.js`, `_bilan-logic.js` (graphiques SVG sans bibliothèque), `styles/bilan.css`, `i18n/parts/recap.js`.
 - Tests (bilan) : calculs (jets de dégâts, Savage Attacker, soins vraiment rendus, pauses, horloge du monde), visibilité stricte (jets privés, créature cachée, note privée, partages), retrait de lignes, écran de table, publication et lecture des joueurs, statistiques selon le partage ; distinctions (seuils, égalités, jamais blessantes), textes français et anglais à parité ; graphiques et tuiles ; scénario navigateur `test_bilan.py` (noah en anglais sur PC, julien en français sur téléphone, écran de table 1280 × 720 et 1920 × 1080, clair et sombre).
 - Données (bilan de la soirée) : **Aucune migration** : le bilan vit dans les données de la session (`data.recapCard`, `data.world0`, `data.world1`) et dans une note publiée ; rien à faire pour l'administrateur.
+- Au total : 330 tests serveur, 335 de règles (8 sautés sans le PDF du SRD), 319 d'interface et 186 scénarios de navigateur réussis.
 
 ## 2.1.0 (5 décembre 2026) — versions de règles, contenu maison et outils de table
 

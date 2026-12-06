@@ -2,7 +2,22 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
-## Next version (in preparation)
+## 2.2.0 (6 December 2026) — battle maps, built-in help, dice on the table screen and a customizable interface
+
+**No migration**: boards are stored with each map, dice appearance and views in each member's preferences, the recap in the session's data. Nothing to do for the administrator but deploy the archive.
+
+In short:
+
+- **Map editor without "start over"**: select, move or delete a single element, erasers, undo and redo, generate again while keeping your additions.
+- **Every map in squares or hexagons**: dungeon, cave and region in either shape, and conversion of an existing map.
+- **Game board**: the GM places characters, monsters, NPCs, treasure and traps (hidden from players until revealed), measuring ruler, area templates, link with combat and map on the table screen.
+- **Animated dice on the table screen**: every public roll at the table, several players at once, each recognisable by the colour and material of their dice.
+- **Hover previews**: items, spells, conditions, monsters and loot without a trip to the compendium (long press on a phone).
+- **Built-in help**: a help centre made from the guides, step-by-step tutorials for the GM and the players, first steps, "?" on every screen, what's new after an update.
+- **Customizable interface**: named views for each player and the GM (panels, order, size, folding), rearranged sheet, pinned screens, views suggested by the GM.
+- **Session recap and party statistics**: the session's numbers, distinctions for each character, table screen, journal, charts across the whole campaign.
+
+In detail:
 
 - **Map editor, no more "start over"**: **Select** is the starting tool (V key): tap a label, a symbol, a room or a painted area to move it, change it or **delete just that one** (Del key) while the rest of the map stays put. Two erasers (**Elements** or **Cells**), **Undo / Redo** always at hand (Ctrl+Z, Ctrl+Y), and **Generate again while keeping your additions** (your labels, symbols, notes and repainted cells).
 - **Every map type in square cells or hexagons**: dungeons, caves and regions are generated in either shape, and an existing map can be converted from one to the other.
