@@ -17,6 +17,7 @@
     "test:web": "node --test test/web/*.test.js",
     "test:e2e": "python3 test/e2e/run.py",
     "test:e2e:real": "python3 test/e2e/run.py --real",
+    "forge": "node scripts/forge.mjs",
     "admin": "node scripts/admin.mjs",
     "backup": "node scripts/backup.mjs",
     "release": "node scripts/release.mjs",

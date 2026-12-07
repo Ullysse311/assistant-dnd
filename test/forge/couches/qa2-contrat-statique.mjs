@@ -108,6 +108,7 @@ export async function lancer({ racine, journal = () => {}, donnees = path.join(r
     sous.push({ id, nom, ok: r.ok, ignore: r.ignore || null, problemes: r.problemes.length, duree: Date.now() - t0 });
     journal(`${r.ok ? (r.ignore ? '–' : '✓') : '✗'} ${nom}${r.ignore ? ` (ignoré : ${r.ignore})` : ''} (${r.problemes.length} problème(s), ${Date.now() - t0} ms)`);
   }
+  Object.assign(chiffres, { controles: sous.length, controles_ok: sous.filter((s) => s.ok && !s.ignore).length, problemes: problemes.length });
   return { ok: sous.every((s) => s.ok), chiffres, problemes, couvre: [], details: { sousControles: sous } };
 }
 

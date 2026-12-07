@@ -34,7 +34,7 @@ export async function lancer({ racine, journal = () => {}, rapport = path.join(r
   const catalogue = await chargerCatalogue(racine, dossierCatalogue);
   const execution = tracesExecution(path.join(rapport, 'traces-unitaires.json'));
   const traces = reunir(tracesStatiques(racine, inv), execution.traces);
-  journal(execution.info ? `traces d’exécution des tests unitaires : ${execution.info.fichiers} fichiers (${execution.info.date})` : 'pas de traces d’exécution (forge-rapport/traces-unitaires.json) : routes comptées d’après le texte des tests seulement');
+  journal(execution.info ? `traces d’exécution des tests unitaires : ${execution.info.fichiers} fichiers (npm test du ${execution.info.date || '?'}${execution.info.maj ? `, mis à jour le ${execution.info.maj}` : ''})` : 'pas de traces d’exécution (forge-rapport/traces-unitaires.json) : routes comptées d’après le texte des tests seulement');
   const dc = dossierCouches || path.join(racine, 'test', 'forge', 'couches');
   const couchesPresentes = new Set(fs.existsSync(dc) ? fs.readdirSync(dc).map(codeDeFichier).filter(Boolean) : []);
   const r = verifierCatalogue({ catalogue, inventaire: inv, existe: (ref) => referenceExiste(racine, ref), couchesPresentes, traces, couvertures: couverturesConnues(rapport, couvertures) });

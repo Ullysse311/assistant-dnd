@@ -114,12 +114,13 @@ export function tracesExecution(fichierJson) {
   if (!fichierJson || !fs.existsSync(fichierJson)) return { traces: out, info: null };
   const j = JSON.parse(fs.readFileSync(fichierJson, 'utf8'));
   for (const [f, routes] of Object.entries(j.fichiers || {})) out.set(`unit:${f}`, new Set(routes.map((r) => `route:${r}`)));
-  return { traces: out, info: { date: j.date || null, commit: j.commit || null, fichiers: Object.keys(j.fichiers || {}).length } };
+  return { traces: out, info: { date: j.date || null, commit: j.commit || null, maj: j.maj || null, fichiers: Object.keys(j.fichiers || {}).length } };
 }
 
 /** Réunit les relevés bruts d'un passage (routes-<pid>.json) dans le fichier gardé, fichier de test par fichier de test. */
-export function consignerTracesExecution(dossierBrut, fichierJson, { date = new Date().toISOString(), commit = null } = {}) {
-  const prec = fs.existsSync(fichierJson) ? JSON.parse(fs.readFileSync(fichierJson, 'utf8')) : { fichiers: {} };
+export function consignerTracesExecution(dossierBrut, fichierJson, { date = new Date().toISOString(), commit = null, complet = false } = {}) {
+  // passage complet (npm test) : les relevés remplacent tout ; partiel (fichiers touchés) : ils remplacent ceux de ces fichiers
+  const prec = !complet && fs.existsSync(fichierJson) ? JSON.parse(fs.readFileSync(fichierJson, 'utf8')) : { fichiers: {} };
   const neuf = {};
   if (fs.existsSync(dossierBrut)) {
     for (const f of fs.readdirSync(dossierBrut).filter((x) => /^routes-\d+\.json$/.test(x))) {
@@ -131,7 +132,8 @@ export function consignerTracesExecution(dossierBrut, fichierJson, { date = new 
   }
   const fichiers = { ...prec.fichiers, ...neuf };
   fs.mkdirSync(path.dirname(fichierJson), { recursive: true });
-  fs.writeFileSync(fichierJson, JSON.stringify({ date, commit, fichiers }, null, 1));
+  const entete = complet ? { date, commit } : { date: prec.date || null, commit: prec.commit || null, maj: date };
+  fs.writeFileSync(fichierJson, JSON.stringify({ ...entete, fichiers }, null, 1));
   return Object.keys(neuf).length;
 }
 
