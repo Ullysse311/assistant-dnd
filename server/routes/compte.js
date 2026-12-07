@@ -1,11 +1,13 @@
 // Compte et données personnelles (2.8, lot 7, A10) — services/account.js.
 //  - tout compte : « Tes données » (GET /me/data), suppression de son compte (identité confirmée de nouveau) ;
-//  - administrateur : suppression du compte d'un autre (son mot de passe et sa double authentification, { confirm: true }).
+//  - administrateur : suppression du compte d'un autre (son mot de passe et sa double authentification, { confirm: true }) ;
+//    tableau de bord du serveur (A12, lecture seule : services/dashboard.js).
 // Toute route qui vérifie un mot de passe ou un code passe par le compteur d'échecs de la connexion ; les options
 // WebAuthn (cérémonie en mémoire) ont leur propre plafond.
 import rateLimit from 'express-rate-limit';
 import * as account from '../services/account.js';
 import * as mfa from '../services/mfa.js';
+import { dashboard } from '../services/dashboard.js';
 import { needConfirm } from '../services/admin.js';
 import { loginLimit, loginContext } from '../lib/login-limit.js';
 import { clearSessionCookie } from '../lib/auth.js';
@@ -27,6 +29,9 @@ export default function (router, ctx) {
     clearSessionCookie(ctx, res);
     res.json({ ok: true });
   });
+
+  // ---- administrateur : tableau de bord (A12)
+  router.get('/admin/dashboard', A, (req, res) => res.json(dashboard(ctx)));
 
   // ---- administrateur : supprimer le compte d'un autre
   router.get('/admin/users/:uid/deletion', A, (req, res) => res.json(account.adminDeletionInfo(ctx, req.user, req.params.uid)));

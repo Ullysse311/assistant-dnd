@@ -14,6 +14,7 @@ import { invalidateNames } from './entries.js';
 import { checkSettings } from './campaigns.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
 import { usage } from './quotas.js';
+import { campaignFacts } from './dashboard.js';
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
 export function needConfirm(body) {
@@ -128,7 +129,8 @@ export function listPendingInvites(ctx) {
 
 /**
  * Toutes les campagnes du serveur (l'administrateur n'en est pas forcément membre). 2.6 (A13, A8) : archivée ou non,
- * créateur, MJ, membres, et consommation (place des fichiers, requêtes IA de la période) avec les quotas.
+ * créateur, MJ, membres, et consommation (place des fichiers, requêtes IA de la période) avec les quotas. 2.8 (A12) :
+ * dernière soirée, dernière activité, campagne en sommeil, IA du mois (services/dashboard.js campaignFacts).
  */
 export function listAllCampaigns(ctx) {
   const rows = ctx.db.prepare(`SELECT c.id, c.name, c.created_at AS createdAt, c.archived_at AS archivedAt, c.created_by AS createdBy, uc.display_name AS createdByName,
@@ -139,7 +141,9 @@ export function listAllCampaigns(ctx) {
     FROM campaigns c LEFT JOIN users uc ON uc.id = c.created_by ORDER BY c.archived_at IS NOT NULL, c.created_at`).all();
   const members = ctx.db.prepare(`SELECT u.id, u.username, u.display_name AS displayName, u.disabled, m.role FROM memberships m JOIN users u ON u.id = m.user_id
     WHERE m.campaign_id = ? ORDER BY CASE m.role WHEN 'gm' THEN 0 WHEN 'player' THEN 1 ELSE 2 END, u.display_name COLLATE NOCASE`);
-  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt || null, createdByName: r.createdByName || null, members: members.all(r.id).map((m) => ({ ...m, disabled: !!m.disabled })), usage: usage(ctx, r.id) }));
+  // 2.8 (A12) : dernière soirée, dernière activité, en sommeil, IA du mois (clés partagées, coût estimé)
+  const facts = campaignFacts(ctx);
+  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt || null, createdByName: r.createdByName || null, members: members.all(r.id).map((m) => ({ ...m, disabled: !!m.disabled })), usage: usage(ctx, r.id), ...facts[r.id] }));
 }
 
 // ------------------------------------------------------------ écritures (admin = req.user, déjà vérifié administrateur)
