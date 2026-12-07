@@ -57,7 +57,7 @@ function mustOwn(actor, row) { mustRead(actor, row); if (row.owner_id !== actor.
 
 export function list(ctx, actor, { owner, status } = {}) {
   const where = ['c.campaign_id = ?']; const p = [actor.campaignId];
-  if (owner === 'me') { where.push('c.owner_id = ?'); p.push(actor.userId); } else if (owner) { where.push('c.owner_id = ?'); p.push(owner); }
+  if (owner === 'me') { where.push('c.owner_id = ?'); p.push(actor.userId); } else if (owner) { where.push('c.owner_id = ?'); p.push(String(owner)); } // texte : « ?owner=a&owner=b » (revue serveur 2.10)
   if (status) { where.push('c.status = ?'); p.push(oneOf(status, ['active', 'retired', 'dead'], { name: 'statut' })); }
   // QA joueur J-39 (B-13) : le personnage actif choisi par chaque joueur (préférence de campagne activeCharacter) est
   // signalé à tous (active: true) : l'écran du MJ, l'XP et le groupe du soir prennent le même personnage que le joueur

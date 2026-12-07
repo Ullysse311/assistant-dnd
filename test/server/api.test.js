@@ -198,6 +198,8 @@ test('notifications : révélation du MJ, réponse à une question, mention', as
   const twice = await remy.get(`/api/notifications?campaign=${cid}&campaign=${cid}`);
   assert.equal(twice.status, 200);
   assert.ok(Array.isArray(twice.body.items));
+  for (const k of ['owner', 'character', 'session', 'parent']) assert.equal((await remy.get(`${E(cid)}?${k}=a&${k}=b`)).status, 200, `entrées ?${k}= répété`);
+  assert.equal((await remy.get(`/api/campaigns/${cid}/characters?owner=a&owner=b`)).status, 200, 'personnages ?owner= répété');
 });
 
 test('préférences par campagne (tableau de bord) et profil', async () => {

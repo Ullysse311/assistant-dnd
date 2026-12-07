@@ -175,6 +175,8 @@ function rowById(ctx, id) { return ctx.db.prepare('SELECT * FROM entries WHERE i
 
 /** Liste filtrée et paginée des entrées lisibles. */
 export function list(ctx, actor, f = {}) {
+  // revue serveur (2.10) : un paramètre répété (« ?owner=a&owner=b ») arrive en liste ; chaque filtre est lu en texte
+  // (une liste liée telle quelle à SQLite donnait une erreur 500)
   const where = ['e.campaign_id = @cid', entryReadableSql('e')];
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
   // 2.6 (A14) : entrées des modules éteints par le MJ écartées des listes (gardées dans la base, elles reviennent avec le module)
@@ -186,13 +188,13 @@ export function list(ctx, actor, f = {}) {
     where.push(`e.type IN (${types.map((_, i) => '@t' + i).join(',')})`); types.forEach((t, i) => { p['t' + i] = t; });
   }
   if (f.owner === 'me') where.push('e.owner_id = @uid');
-  else if (f.owner) { where.push('e.owner_id = @owner'); p.owner = f.owner; }
+  else if (f.owner) { where.push('e.owner_id = @owner'); p.owner = String(f.owner); }
   if (f.visibility === 'shared') where.push("e.visibility <> 'private'");
   else if (f.visibility) { where.push('e.visibility = @vis'); p.vis = oneOf(f.visibility, VISIBILITIES, { name: 'visibilité' }); }
   if (f.sharedWithMe) where.push("e.owner_id <> @uid AND e.visibility IN ('custom', 'gm')");
-  if (f.session) { where.push('e.session_id = @sess'); p.sess = f.session; }
-  if (f.parent) { where.push('e.parent_id = @parent'); p.parent = f.parent; } else if (!f.withChildren) where.push('e.parent_id IS NULL');
-  if (f.character) { where.push('e.character_id = @char'); p.char = f.character; }
+  if (f.session) { where.push('e.session_id = @sess'); p.sess = String(f.session); }
+  if (f.parent) { where.push('e.parent_id = @parent'); p.parent = String(f.parent); } else if (!f.withChildren) where.push('e.parent_id IS NULL');
+  if (f.character) { where.push('e.character_id = @char'); p.char = String(f.character); }
   if (f.pinned) where.push('e.pinned = 1');
   if (f.status) { where.push("json_extract(e.data, '$.status') = @status"); p.status = String(f.status); }
   if (f.tag) { where.push("EXISTS (SELECT 1 FROM json_each(e.data, '$.tags') j WHERE j.value = @tag)"); p.tag = String(f.tag); }
