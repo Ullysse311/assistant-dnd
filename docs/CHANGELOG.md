@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 2.12.0 (7 décembre 2026) — la Forge de qualité
+
+**Pas de migration.** Rien à faire pour l'administrateur, sinon déployer l'archive. Rien ne change dans l'installation : la Forge ne tourne que sur la machine de développement.
+
+En bref :
+
+- **Une Forge de qualité derrière chaque version** [tous] : avant de partir en production, chaque version passe maintenant par une seule porte qui vérifie tout le Grimoire : chaque route de l'API pour chaque type de compte, chaque outil du connecteur Claude pour chaque rôle, la fuite de données privées, le contrat du code et toute la suite de tests ; une version ne se publie que porte verte.
+- **Plus d'erreur interne sur une requête abîmée** [tous] : une adresse mal encodée, un corps illisible ou un envoi de fichier mal formé recevait « Erreur interne du serveur » et remplissait le journal des erreurs de l'administrateur ; le serveur répond maintenant « Requête invalide » ou « Requête trop volumineuse », sans rien journaliser.
+- **Connecteur Claude : le texte des membres toujours balisé** [joueurs, MJ] : lignes du fil, question d'un sondage, citations et rumeurs, but et lieu d'une expédition et fiche brute d'un personnage arrivent maintenant à Claude comme des données, jamais comme des consignes.
+- **Connecteur Claude en anglais** [joueurs, MJ] : pour un compte anglais, la fiche brute d'un personnage ne contient plus de noms français, et les bonus du MJ s'affichent entre guillemets anglais.
+- **Aucune fuite trouvée** [joueurs, MJ] : 27 textes uniques semés dans les lieux privés (notes privées, antre du MJ, plan de séance, fiches « nom seul », combattant caché, demande de jet secrète, don pas ouvert, autre campagne…) n'apparaissent que chez qui a le droit, par toutes les voies de lecture.
+
+En détail :
+
+- **La Forge** (`npm run forge -- --niveau=eclair|chantier|version|nuit`, guide `docs/FORGE.md`) : quatre niveaux (Éclair en moins d'une minute, Chantier, Version, Nuit), un rapport d'une page (`forge-rapport/rapport.html`) avec ce qui a reculé depuis le passage précédent, et la porte de version.
+- **Catalogue des cas d'usage** (QA1) : les 661 éléments du code (330 routes, 59 outils et 5 invites du connecteur, 56 écrans, 71 actions de fiche, 39 types d'entrée, 19 modules, 82 sections d'aide) sont rattachés à 118 cas d'usage ; un élément ajouté sans cas fait échouer la Forge. Les 11 questions encore ouvertes depuis la revue de la 2.10 y sont inscrites « en attente ».
+- **Contrat statique** (QA2) : aucun paquet ni fichier d'un autre site dans le client, parité FR/EN, aucun nom de la gamme de l'éditeur, migrations additives, données échappées avant d'entrer dans la page, aucun secret dans le dépôt, lint et typage vérifiés à chaque passage.
+- **Contrat d'API** (QA4) : chaque route a sa déclaration d'accès pour 11 acteurs (anonyme, invité, joueur, autre joueur, MJ, second MJ, MJ invité d'une sortie, administrateur, écran de table, compte bloqué, ancien membre), essayée dans 5 états de campagne (14 003 requêtes, toutes conformes) ; 12 012 requêtes hostiles (types faux, tailles limites, Unicode piégé, dates impossibles) sans aucune erreur 500 ; écritures rejouées sans double effet.
+- **Fuite zéro par canaris** (QA5) : pages, recherche, exports, Livre, agenda, connecteur Claude, temps réel, contexte de l'IA, résumé du lundi et écran de table moissonnés pour chaque acteur.
+- **Banc du connecteur** (QA6) : protocole MCP (14 vérifications), connexion OAuth 2.1 de bout en bout (11), et chaque outil pour 6 rôles, 3 états de campagne et 2 langues (2 616 appels, même verdict que la route équivalente).
+- **Typage vérifié** (BK12) : le code du serveur, du moteur de règles et des scripts est vérifié par TypeScript en vérification seule (`npm run typecheck`, outil de développement, rien n'est compilé ni livré).
+- **Corrections** : une transition d'écran abandonnée sur un appareil chargé n'écrit plus d'erreur dans la console ; erreurs 500 sur un paramètre de chemin mal encodé, un jeu de caractères ou une compression inconnus, un corps compressé illisible et un envoi de fichier mal formé (portraits, ambiance) ; erreur 500 en engageant un suivant avec une expédition mal donnée (maintenant « Expédition introuvable ») ; en environnement d'essai, l'invitation par courriel dit maintenant « aucun courriel n'est envoyé » au lieu de « réessaie plus tard » ; les notes de version citent l'attribution officielle de chaque version de règles ; un test de l'export de campagne qui échouait parfois sous charge.
+- **Pour les développeurs** : `scripts/forge.mjs`, `test/forge/` (couches, catalogue, déclarations d'accès, bancs), `tsconfig.json` ; un nouvel écran, une nouvelle route, un nouvel outil ou un nouveau type a son cas d'usage dans `test/forge/catalogue/`, et chaque route sa déclaration dans `test/forge/acces/`.
+
 ## 2.11.0 (7 décembre 2026) — notes de séance modifiables
 
 **Pas de migration.** Rien à faire pour l'administrateur, sinon déployer l'archive.

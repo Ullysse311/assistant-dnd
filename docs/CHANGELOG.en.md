@@ -2,6 +2,30 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.12.0 (7 December 2026) — the quality Forge
+
+**No migration.** Nothing to do for the administrator except deploy the archive. Nothing changes in the installation: the Forge only runs on the development machine.
+
+In short:
+
+- **A quality Forge behind every release** [all]: before going to production, every release now goes through a single gate that checks the whole Grimoire: every API route for every kind of account, every Claude connector tool for every role, private data leaks, the code contract and the full test suite; a release ships only with a green gate.
+- **No more internal error on a damaged request** [all]: a badly encoded address, an unreadable body or a malformed file upload got "Internal server error" and filled the administrator's error log; the server now answers "Invalid request" or "Request too large", and logs nothing.
+- **Claude connector: member text always fenced** [players, GM]: log lines, poll questions, quotes and rumours, an expedition's goal and place, and a character's raw sheet now reach Claude as data, never as instructions.
+- **Claude connector in English** [players, GM]: for an English account, a character's raw sheet no longer contains French names, and GM bonuses are shown in English quotation marks.
+- **No leak found** [players, GM]: 27 unique strings planted in private places (private notes, GM lair, session plan, "name only" sheets, hidden combatant, secret roll request, unopened gift, another campaign…) only show up for whoever may see them, through every reading path.
+
+In detail:
+
+- **The Forge** (`npm run forge -- --niveau=eclair|chantier|version|nuit`, guide `docs/FORGE.md`): four levels (Flash in under a minute, Work site, Release, Night), a one-page report (`forge-rapport/rapport.html`) showing what went backwards since the previous run, and the release gate.
+- **Use-case catalogue** (QA1): the 661 code elements (330 routes, 59 connector tools and 5 prompts, 56 screens, 71 sheet actions, 39 entry types, 19 modules, 82 help sections) belong to 118 use cases; an element added without a use case makes the Forge fail. The 11 questions still open since the 2.10 review are listed there as "pending".
+- **Static contract** (QA2): no package or file from another site in the client, FR/EN parity, no name from the publisher's product line, additive migrations, data escaped before entering the page, no secret in the repository, lint and type checks on every run.
+- **API contract** (QA4): every route has its access declaration for 11 actors (anonymous, guest, player, other player, GM, second GM, guest GM of an expedition, administrator, table screen, blocked account, former member), tried in 5 campaign states (14,003 requests, all as declared); 12,012 hostile requests (wrong types, limit sizes, tricky Unicode, impossible dates) without a single 500 error; replayed writes without double effect.
+- **Zero leak by canaries** (QA5): pages, search, exports, Campaign book, calendar, Claude connector, live updates, AI context, Monday digest and table screen harvested for every actor.
+- **Connector bench** (QA6): MCP protocol (14 checks), OAuth 2.1 sign-in end to end (11), and every tool for 6 roles, 3 campaign states and 2 languages (2,616 calls, same verdict as the equivalent route).
+- **Type checking** (BK12): the server, rules engine and scripts are checked by TypeScript in check-only mode (`npm run typecheck`, a development tool; nothing is compiled or shipped).
+- **Fixes**: a screen transition aborted on a busy device no longer writes an error in the console; 500 errors on a badly encoded path parameter, an unknown charset or compression, an unreadable compressed body and a malformed file upload (portraits, ambiance); a 500 error when hiring a follower with a badly given expedition (now "Expedition not found"); in a trial environment, the email invitation now says "no email is sent" instead of "try again later"; release notes quote the official attribution of each rules version; a campaign export test that sometimes failed under load.
+- **For developers**: `scripts/forge.mjs`, `test/forge/` (layers, catalogue, access declarations, benches), `tsconfig.json`; a new screen, route, tool or entry type has its use case in `test/forge/catalogue/`, and each route its declaration in `test/forge/acces/`.
+
 ## 2.11.0 (7 December 2026) — editable session notes
 
 **No migration.** Nothing to do for the administrator except deploy the archive.
