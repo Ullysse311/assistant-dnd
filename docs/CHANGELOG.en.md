@@ -1,6 +1,6 @@
 # Release notes
 
-English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service and under **Help → Release history** for every version. The full development log, in French, is `CHANGELOG.md`.
+English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
 ## 2.9.0 (7 December 2026) — running the session: scene-by-scene session plan, ambient sound on the table screen, hirelings and followers
 
