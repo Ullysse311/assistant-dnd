@@ -20,7 +20,7 @@
 export const MODULES = Object.freeze([
   // ---- famille West Marches
   { id: 'expeditions', wm: true, name: { fr: 'Expéditions', en: 'Expeditions' },
-    views: ['expeditions'], widgets: ['expeditions'], types: ['expedition'], tools: ['expedition_report_context'], notifs: ['expedition', 'chronicle'] },
+    views: ['expeditions'], widgets: ['expeditions'], types: ['expedition'], tools: ['expedition_report_context'], notifs: ['expedition', 'chronicle', 'exp_gm', 'handover'] },
   { id: 'equite', wm: true, parent: 'expeditions', name: { fr: 'Équité des sorties', en: 'Expedition fairness' } },
   { id: 'dispos', wm: true, name: { fr: 'Disponibilités', en: 'Availability' },
     views: ['dispos'], widgets: ['dispos'], types: ['calendar'] },

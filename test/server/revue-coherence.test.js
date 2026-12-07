@@ -17,3 +17,17 @@ test('chaque type d’entrée a son dossier dans l’export Markdown (fr, en) et
     for (const k of Object.keys(m)) assert.ok(TYPES.includes(k), `type inconnu : ${k}`);
   }
 });
+
+test('chaque avis envoyé par le serveur a son titre en français et en anglais ; ceux des modules existent', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { render } = await import('../../server/services/notifications.js');
+  const { MODULES } = await import('../../shared/modules.js');
+  const root = path.resolve(import.meta.dirname, '../../server');
+  const kinds = new Set();
+  const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.name.endsWith('.js')) for (const m of fs.readFileSync(p, 'utf8').matchAll(/notify(?:User|Members)\([^;]*?'([a-z_]+)'/g)) kinds.add(m[1]); } };
+  walk(root);
+  assert.ok(kinds.size > 20, `${kinds.size} avis trouvés`);
+  for (const m of MODULES) for (const k of m.notifs) kinds.add(k);
+  for (const k of kinds) for (const lang of ['fr', 'en']) assert.notEqual(render(k, {}, lang).title, 'Grimoire', `${k} (${lang})`);
+});
