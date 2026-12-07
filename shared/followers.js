@@ -239,6 +239,9 @@ export function coinsFor(cp) {
 /**
  * Solde proposé d'un suivant à la fin d'une sortie : { id, days, wageCp (reste dû pour ces jours), share } ; un mort ou
  * un parti n'est payé que jusqu'à son départ (jours réglés par le MJ dans la feuille de solde).
+ * @param {string} id
+ * @param {any} f
+ * @param {{ days?: any }} [options]
  */
 export function settleLine(id, f, { days } = {}) {
   const served = clamp(int(days, f?.days ?? 1), 0, FOLLOWER_LIMITS.days);

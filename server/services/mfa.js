@@ -83,7 +83,12 @@ export function policy(ctx) {
   const v = new Map(rows.map((r) => [r.key, r.value === '1']));
   return { admins: !!v.get(KEYS.admins), gms: !!v.get(KEYS.gms) };
 }
-/** Change l'obligation (administrateur, ou ligne de commande avec admin = null) ; journalisé s'il y a un changement. */
+/**
+ * Change l'obligation (administrateur, ou ligne de commande avec admin = null) ; journalisé s'il y a un changement.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {{ admins?: boolean, gms?: boolean }} [options]
+ */
 export function setPolicy(ctx, admin, { admins, gms } = {}) {
   const before = policy(ctx);
   const next = { admins: admins === undefined ? before.admins : !!admins, gms: gms === undefined ? before.gms : !!gms };
@@ -234,7 +239,12 @@ function newBackupCodes(ctx, userId) {
   return codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`);
 }
 
-/** Activer l'appli, 1er temps : mot de passe → nouveau secret (pas encore actif), montré en QR code et en texte. */
+/**
+ * Activer l'appli, 1er temps : mot de passe → nouveau secret (pas encore actif), montré en QR code et en texte.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ password?: string }} [options]
+ */
 export function startTotp(ctx, user, { password } = {}, lc = {}) {
   checkPassword(ctx, user.id, password, lc);
   if (factors(ctx, user.id).totp) throw conflict('L’appli d’authentification est déjà activée.');
@@ -244,7 +254,12 @@ export function startTotp(ctx, user, { password } = {}, lc = {}) {
     .run(user.id, encrypt(ctx.config.secret, secret), now());
   return { secret, uri: T.otpauthUri({ secret, account: user.username, issuer: ISSUER }), issuer: ISSUER, account: user.username, digits: T.DIGITS, period: T.STEP };
 }
-/** Activer l'appli, 2e temps : le premier code confirme ; 10 codes de secours neufs, montrés une seule fois. */
+/**
+ * Activer l'appli, 2e temps : le premier code confirme ; 10 codes de secours neufs, montrés une seule fois.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ code?: string }} [options]
+ */
 export function confirmTotp(ctx, user, { code } = {}, lc = {}) {
   const row = ctx.db.prepare('SELECT enc_secret, created_at FROM user_totp WHERE user_id = ? AND enabled_at IS NULL').get(user.id);
   if (!row || Date.now() - Date.parse(row.created_at) > PENDING_TTL * 1000) throw bad('Aucune activation en cours (ou commencée il y a trop longtemps) : recommence avec « Activer ».', 'mfa_no_pending');
@@ -257,7 +272,12 @@ export function confirmTotp(ctx, user, { code } = {}, lc = {}) {
   forgetSteps(ctx, user.id);
   return { ok: true, backupCodes: newBackupCodes(ctx, user.id) };
 }
-/** Désactiver l'appli : mot de passe + code (de l'appli ou de secours). Refusé s'il ne resterait rien alors que c'est obligatoire. */
+/**
+ * Désactiver l'appli : mot de passe + code (de l'appli ou de secours). Refusé s'il ne resterait rien alors que c'est obligatoire.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ password?: string, code?: string }} [options]
+ */
 export function disableTotp(ctx, user, { password, code } = {}, lc = {}) {
   checkPassword(ctx, user.id, password, lc);
   const f = factors(ctx, user.id);
@@ -273,7 +293,12 @@ export function disableTotp(ctx, user, { password, code } = {}, lc = {}) {
   forgetSteps(ctx, user.id);
   return { ok: true };
 }
-/** Nouveaux codes de secours (les anciens ne valent plus rien) : mot de passe redemandé. */
+/**
+ * Nouveaux codes de secours (les anciens ne valent plus rien) : mot de passe redemandé.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ password?: string }} [options]
+ */
 export function regenerateBackup(ctx, user, { password } = {}, lc = {}) {
   checkPassword(ctx, user.id, password, lc);
   if (!active(factors(ctx, user.id))) throw bad('Active d’abord la double authentification.');
@@ -298,7 +323,12 @@ function takeChallenge(ctx, clientDataJSON, purpose) {
 const descriptor = (k) => ({ type: 'public-key', id: k.credential_id, ...(k.transports ? { transports: JSON.parse(k.transports) } : {}) });
 const shapeKey = (k) => ({ id: k.id, name: k.name, createdAt: k.created_at, lastUsedAt: k.last_used_at || null, backedUp: !!k.backed_up });
 
-/** Ajouter une clé, 1er temps : mot de passe → options de navigator.credentials.create(). */
+/**
+ * Ajouter une clé, 1er temps : mot de passe → options de navigator.credentials.create().
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ password?: string }} [options]
+ */
 export function passkeyOptions(ctx, user, { password } = {}, lc = {}) {
   const rp = needRp(ctx);
   checkPassword(ctx, user.id, password, lc);
@@ -316,7 +346,12 @@ export function passkeyOptions(ctx, user, { password } = {}, lc = {}) {
     },
   };
 }
-/** Ajouter une clé, 2e temps : réponse du navigateur vérifiée, clé publique gardée. Premiers codes de secours si besoin. */
+/**
+ * Ajouter une clé, 2e temps : réponse du navigateur vérifiée, clé publique gardée. Premiers codes de secours si besoin.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ credential?: any, name?: string }} [options]
+ */
 export function passkeyRegister(ctx, user, { credential, name } = {}) {
   const rp = needRp(ctx);
   const nm = str(name || 'Clé d’accès', { name: 'nom', min: 1, max: 60 });
@@ -346,12 +381,24 @@ function ownKey(ctx, user, id) {
   if (!k) throw notFound('Clé d’accès introuvable.');
   return k;
 }
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {string} id
+ * @param {{ name?: string }} [options]
+ */
 export function renamePasskey(ctx, user, id, { name } = {}) {
   const k = ownKey(ctx, user, id);
   ctx.db.prepare('UPDATE user_passkeys SET name = ? WHERE id = ?').run(str(name, { name: 'nom', min: 1, max: 60 }), k.id);
   return { ok: true, passkey: shapeKey(ctx.db.prepare('SELECT * FROM user_passkeys WHERE id = ?').get(k.id)) };
 }
-/** Retirer une clé : mot de passe redemandé ; refusé si c'était la dernière protection d'un compte qui doit en avoir une. */
+/**
+ * Retirer une clé : mot de passe redemandé ; refusé si c'était la dernière protection d'un compte qui doit en avoir une.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {string} id
+ * @param {{ password?: string }} [options]
+ */
 export function removePasskey(ctx, user, id, { password } = {}, lc = {}) {
   checkPassword(ctx, user.id, password, lc);
   const k = ownKey(ctx, user, id);
@@ -368,6 +415,8 @@ export function removePasskey(ctx, user, id, { password } = {}, lc = {}) {
 /**
  * Options de navigator.credentials.get(). Avec le jeton d'une étape : clés de ce compte (second facteur après le mot
  * de passe). Sans : clé résidente choisie par le navigateur, sans identifiant (connexion avec une clé d'accès).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ token?: string }} [options]
  */
 export function loginOptions(ctx, { token } = {}) {
   const rp = needRp(ctx);
@@ -380,7 +429,13 @@ export function loginOptions(ctx, { token } = {}) {
   }
   return { publicKey: { ...base, challenge: newChallenge(ctx, { purpose: 'login' }), allowCredentials: [] } };
 }
-/** Vérifie une réponse de navigator.credentials.get() ; renvoie l'identifiant du compte, ou null (refus, sans détail). */
+/**
+ * Vérifie une réponse de navigator.credentials.get() ; renvoie l'identifiant du compte, ou null (refus, sans détail).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} credential
+ * @param {any} purpose
+ * @param {{ stepHash?: string, userId?: string }} [options]
+ */
 function assertPasskey(ctx, credential, purpose, { stepHash, userId } = {}) {
   const rp = needRp(ctx);
   try {
@@ -436,6 +491,9 @@ function forgetSteps(ctx, userId) {
 /**
  * 2e temps de la connexion : { code } (appli ou secours) ou { credential } (clé d'accès de ce compte). Renvoie le compte
  * (la route ouvre la session). 5 essais par étape, puis il faut redonner le mot de passe.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} token
+ * @param {{ code?: string, credential?: any }} [options]
  */
 export function completeStep(ctx, token, { code, credential } = {}, lc = {}) {
   const { h, s } = getStep(ctx, token);
@@ -473,6 +531,9 @@ export function reauthOptions(ctx, user) {
  * Confirme l'identité du compte connecté avant un geste sans retour (suppression d'un compte) : mot de passe, puis, si
  * la double authentification est active, un code (appli ou secours) ou une clé d'accès de ce compte. Mêmes limites
  * d'essais que la connexion (par compte et par adresse). Rend le facteur utilisé : 'password', 'totp', 'backup' ou 'passkey'.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ password?: string, code?: string, credential?: any }} [options]
  */
 export function reauth(ctx, user, { password, code, credential } = {}, lc = {}) {
   checkPassword(ctx, user.id, password, lc);

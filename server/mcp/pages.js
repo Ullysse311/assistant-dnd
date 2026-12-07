@@ -146,7 +146,7 @@ const LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 /** Lien discret vers la même page dans l'autre langue (GET /authorize avec ui_lang ; le formulaire suivant reçoit un nouveau jeton CSRF). */
 function langSwitch(lang, params) {
   const t = tr(lang);
-  const q = new URLSearchParams(PARAM_KEYS.filter((k) => k !== 'ui_lang' && params?.[k] != null && params[k] !== '').map((k) => [k, String(params[k])]));
+  const q = new URLSearchParams(PARAM_KEYS.filter((k) => k !== 'ui_lang' && params?.[k] != null && params[k] !== '').map((k) => /** @type {[string, string]} */ ([k, String(params[k])])));
   q.set('ui_lang', t.other);
   return `<nav class="lang" aria-label="${t.langNav}"><a href="/authorize?${esc(q.toString())}" lang="${t.other}" hreflang="${t.other}">${t.switchTo}</a></nav>`;
 }
@@ -189,6 +189,9 @@ function clientBlock(t, client, redirect) {
 /** Lien vers la connexion par clé d'accès dans l'appli (le navigateur gère la clé ; retour à /authorize ensuite). */
 const passkeyAlt = (t, href) => (href ? `<p class="alt"><a href="${esc(href)}">${t.passkeyLink}</a><br><span class="muted">${t.passkeyNote}</span></p>` : '');
 
+/**
+ * @param {{ lang?: string, params?: any, csrf?: string, client?: any, redirect?: any, error?: string, username?: string, passkeyHref?: string }} o
+ */
 export function loginPage({ lang = 'fr', params, csrf, client, redirect, error, username, passkeyHref }) {
   const t = tr(lang);
   const err = error ? `<div class="card error" role="alert"><strong>${esc(t.loginErrors[error] || error)}</strong></div>` : '';
@@ -213,11 +216,12 @@ ${passkeyAlt(t, passkeyHref)}
 /**
  * 2.7 (A4) : 2e temps de la connexion (double authentification active) : code de l'appli ou code de secours. token :
  * jeton de l'étape (courte, en mémoire côté serveur) ; passkeyHref : connexion par clé d'accès dans l'appli.
+ * @param {{ lang?: string, params?: any, csrf?: string, client?: any, redirect?: any, token?: string, error?: string, passkeyHref?: string }} o
  */
 export function codePage({ lang = 'fr', params, csrf, client, redirect, token, error, passkeyHref }) {
   const t = tr(lang);
   const err = error ? `<div class="card error" role="alert"><strong>${esc(t.loginErrors[error] || error)}</strong></div>` : '';
-  const q = new URLSearchParams(PARAM_KEYS.filter((k) => params?.[k] != null && params[k] !== '').map((k) => [k, String(params[k])]));
+  const q = new URLSearchParams(PARAM_KEYS.filter((k) => params?.[k] != null && params[k] !== '').map((k) => /** @type {[string, string]} */ ([k, String(params[k])])));
   return layout(lang, t.codeTitle, `
 <h1>${t.codeH1}</h1>
 <p>${t.codeIntro}</p>
@@ -236,7 +240,10 @@ ${passkeyAlt(t, passkeyHref)}
 <p class="alt"><a href="/authorize?${esc(q.toString())}">${t.restart}</a></p>`, params);
 }
 
-/** Écran de consentement. */
+/**
+ * Écran de consentement.
+ * @param {{ lang?: string, params?: any, csrf?: string, client?: any, redirect?: any, user?: any, campaigns?: any[] }} o
+ */
 export function consentPage({ lang = 'fr', params, csrf, client, redirect, user, campaigns }) {
   const t = tr(lang);
   const camps = campaigns.length
@@ -271,6 +278,7 @@ ${hidden(params, csrf)}
 /**
  * Erreur affichée sans redirection. `kind` : clé de T[lang].errors (demande invalide) ou de T[lang].special (csrf, rate).
  * `params` (facultatif) : paramètres de la demande, pour le lien de bascule de langue.
+ * @param {{ lang?: string, kind: string, params?: any, href?: string }} o
  */
 export function errorPage({ lang = 'fr', kind, params, href }) {
   const t = tr(lang);

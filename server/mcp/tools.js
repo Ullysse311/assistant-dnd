@@ -52,9 +52,13 @@ const ok = (text, structuredContent) => ({ content: [{ type: 'text', text }], ..
 const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] });
 const tagsOf = (e) => (Array.isArray(e.data?.tags) ? e.data.tags : []);
 /** Erreur déjà rédigée dans la langue de l'utilisateur (non retraduite). */
-function localError(status, code, message) { const e = new AppError(status, code, message); e.localized = true; return e; }
+function localError(status, code, message) { const e = /** @type {AppError & { localized?: boolean }} */ (new AppError(status, code, message)); e.localized = true; return e; }
 
-/** Actions du moteur de règles, qu'il les expose en tableau [{name, fr, en, args}] ou en objet { nom: {…} }. */
+/**
+ * Actions du moteur de règles, qu'il les expose en tableau [{name, fr, en, args}] ou en objet { nom: {…} }.
+ * @param {any} R
+ * @returns {{ name: string, fr?: string, en?: string, args?: string, description?: string }[]}
+ */
 function actionList(R) {
   const A = R?.ACTIONS;
   if (!A) return [];
@@ -84,6 +88,7 @@ function derivedText(sheet, lang, T) {
   const atk = (d.attacks || []).map((w) => `${en ? w.nameEn || w.name : w.name || w.nameEn} ${sgn(w.hit - (d.d20malus || 0))} → ${w.dmg}${w.mastery ? ` (${w.mastery})` : ''}`);
   if (atk.length) out.push(`- ${en ? 'Attacks' : 'Attaques'} : ${atk.join(' ; ')}`.replace(' : ', en ? ': ' : ' : '));
   // 2.0 (R6) : vitesse (et son détail quand le moteur le donne), DD des sorts, emplacements, ressources restantes, bonus sourcés
+  /** @type {Record<string, any>} */
   const c = computed(R, sheet) || {};
   const C = en ? ': ' : ' : ';
   // distances en pieds pour un compte anglais, en mètres pour un compte français (comme sa fiche dans l'appli, QA MJ-24)
@@ -118,6 +123,28 @@ export const neutralFence = (s) => String(s ?? '').replace(FENCE_RE, '‹$1$2');
 const attr = (v) => String(v ?? '').replace(/["<>\n\r]/g, ' ').slice(0, 80);
 export function memberBlock(text, author) { return `<member_content${author ? ` author="${attr(author)}"` : ''}>\n${neutralFence(text)}\n</member_content>`; }
 export const memberInline = (text) => `<member_content>${neutralFence(text)}</member_content>`;
+/**
+ * Types dont le titre est un morceau du texte libre d'un membre (ligne du fil, question d'un sondage, citation,
+ * rumeur) : ce titre est balisé comme le texte lui-même (Forge QA6 : la ligne du fil sortait en clair dans les listes).
+ */
+export const FREE_TEXT_TITLES = new Set(['event', 'poll', 'quote', 'rumor']);
+
+/**
+ * Fiche brute pour un compte anglais (Forge QA6) : le moteur garde le nom français (`name`) et le nom anglais (`nameEn`)
+ * des sorts, ressources et objets du SRD, et quelques champs français (`fr`, `schoolFr`…) ; en anglais, le nom anglais
+ * remplace le nom français et les champs français sont retirés. Les textes saisis par le joueur restent tels quels.
+ */
+export function englishSheet(v) {
+  if (Array.isArray(v)) return v.map(englishSheet);
+  if (!v || typeof v !== 'object') return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (k === 'fr' || k === 'nameEn' || /^[a-z]+Fr$/.test(k)) continue;
+    out[k] = englishSheet(x);
+  }
+  if (typeof v.nameEn === 'string' && v.nameEn) out.name = v.nameEn;
+  return out;
+}
 
 function formatters(t, T = (en, fr) => en || fr) {
   const clip = (s, n) => { const x = String(s ?? ''); return x.length > n ? `${x.slice(0, n)}\n${t.truncated(x.length - n)}` : x; };
@@ -125,19 +152,21 @@ function formatters(t, T = (en, fr) => en || fr) {
   const typeL = (ty) => t.types[ty] || ty;
   const visL = (v) => t.vis[v] || v;
   const title = (x) => x || t.untitled;
+  /** Titre d'une entrée ; balisé quand il reprend le texte libre d'un membre (FREE_TEXT_TITLES). */
+  const titleOf = (e) => (FREE_TEXT_TITLES.has(e?.type) ? memberInline(title(e.title)) : title(e?.title));
   function entryLine(e) {
     const bits = [typeL(e.type), visL(e.visibility) + (e.collab ? ` (${t.sharedWiki})` : ''), t.by(e.mine ? t.you : e.ownerName), t.updatedOn(when(e.updatedAt))];
     if (e.data?.status) bits.push(t.status(e.data.status));
     if (tagsOf(e).length) bits.push(t.tags(tagsOf(e).join(', ')));
     if (e.deletedAt) bits.push(t.inTrash);
-    let s = `- **${title(e.title)}** — ${bits.join(' · ')} — id \`${e.id}\``;
+    let s = `- ${FREE_TEXT_TITLES.has(e.type) ? titleOf(e) : `**${title(e.title)}**`} — ${bits.join(' · ')} — id \`${e.id}\``;
     const ex = (e.excerpt ?? '').replace(/\s+/g, ' ').trim();
     if (ex) s += `\n  ${memberInline(ex)}`;
     return s;
   }
   function entryFull(e, { maxBody = 60000 } = {}) {
     const f = t.f;
-    const out = [`# ${title(e.title)}`, '',
+    const out = [`# ${titleOf(e)}`, '',
       `- ${f.type}${t.colon}${typeL(e.type)} · ${f.visibility}${t.colon}${visL(e.visibility)}${e.collab ? ` (${f.sharedWikiLong})` : ''} · ${f.author}${t.colon}${e.mine ? t.you : e.ownerName}`,
       `- Id${t.colon}\`${e.id}\` · ${f.version}${t.colon}${e.version} · ${f.created}${t.colon}${when(e.createdAt)} · ${f.updated}${t.colon}${when(e.updatedAt)}${e.revealedAt ? ` · ${f.revealed}${t.colon}${when(e.revealedAt)}` : ''}`,
       `- ${f.canEdit}${t.colon}${e.canWrite ? t.yes : t.no}`];
@@ -190,12 +219,14 @@ function formatters(t, T = (en, fr) => en || fr) {
       if (s.ac != null) out.push(`- ${t.acL}${t.colon}${typeof s.ac === 'object' ? json(s.ac, 500) : s.ac}`);
       const dv = derivedText(s, t === TEXT.en ? 'en' : 'fr', T);
       if (dv) out.push('', dv);
-      out.push('', t.fullSheet(c.version), '```json', json(s, 30000), '```');
+      // la fiche brute est la donnée du joueur (notes, descriptions d'objets…) : balisée comme le texte des membres ;
+      // en anglais, sans les noms français gardés par le moteur (Forge QA6)
+      out.push('', t.fullSheet(c.version), memberBlock(['```json', json(t === TEXT.en ? englishSheet(s) : s, 30000), '```'].join('\n'), c.ownerName));
     }
     return out.join('\n');
   }
   const member = (text, author) => (String(text ?? '').trim() ? memberBlock(text, author) : '');
-  return { clip, json, typeL, visL, title, entryLine, entryFull, charLine, charFull, member, memberInline, neutral: neutralFence };
+  return { clip, json, typeL, visL, title, titleOf, entryLine, entryFull, charLine, charFull, member, memberInline, neutral: neutralFence };
 }
 
 // ---------------------------------------------------------------- serveur par requête
@@ -732,6 +763,7 @@ export function buildServer(ctx, user) {
     if (!srd.available(ctx, rule)) return fail(t.srdMissing);
     const attribution = srd.attributionOf(rule.ruleset);
     const kind = srdKindOf(kindIn);
+    /** @type {{ item: any, homebrew?: any, hidden?: boolean } | null} */
     const ref = rule.actor ? homebrew.getRef(ctx, rule.actor, kind, id) : (srd.get(ctx, kind, id, rule) ? { item: srd.get(ctx, kind, id, rule) } : null);
     const rec = ref?.item;
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);
@@ -753,7 +785,7 @@ export function buildServer(ctx, user) {
   // ============================================================ activité et récapitulatifs
   const activityLine = (a) => {
     // « Sarah a créé « Le moulin » (lieu, `id`) », « Sarah a mis à jour la fiche de Saz (`id`) — Dégâts : … » (QA B-27)
-    const what = a.entryId ? `${t.q(F.title(a.entryTitle))} (${F.typeL(a.entryType)}, \`${a.entryId}\`)` : a.characterId ? `${a.characterName} (\`${a.characterId}\`)` : '';
+    const what = a.entryId ? `${FREE_TEXT_TITLES.has(a.entryType) ? F.titleOf({ type: a.entryType, title: a.entryTitle }) : t.q(F.title(a.entryTitle))} (${F.typeL(a.entryType)}, \`${a.entryId}\`)` : a.characterId ? `${a.characterName} (\`${a.characterId}\`)` : '';
     const det = a.detail?.q ? ` — ${detailText(a.detail.q, lang)}${a.detail.d ? `${t.colon}${a.detail.d}` : ''}` : '';
     return `- ${when(a.createdAt)} · ${a.actorName || '?'} ${t.verbs[a.verb] || a.verb} ${what}${det}`;
   };
@@ -808,7 +840,7 @@ export function buildServer(ctx, user) {
       t.recapVis(t.visHelp)];
     if (session) out.push('', `## ${t.sessionEntryH}`, '', session.body ? F.member(F.clip(session.body, 6000), session.ownerName) : t.empty);
     out.push('', `## ${t.entriesH(items.length)}`);
-    for (const e of items) out.push('', `### ${F.title(e.title)} — ${F.typeL(e.type)}, ${F.visL(e.visibility)}, ${t.by(e.mine ? t.you : e.ownerName)}, ${t.updatedOn(when(e.updatedAt))} (\`${e.id}\`)`, F.member(F.clip(e.body || '', 2000), e.ownerName));
+    for (const e of items) out.push('', `### ${F.titleOf(e)} — ${F.typeL(e.type)}, ${F.visL(e.visibility)}, ${t.by(e.mine ? t.you : e.ownerName)}, ${t.updatedOn(when(e.updatedAt))} (\`${e.id}\`)`, F.member(F.clip(e.body || '', 2000), e.ownerName));
     if (activity.length) out.push('', `## ${t.activityH2}`, ...activity.map(activityLine));
     if (rolls.length) out.push('', `## ${t.rollsH}`, ...rolls.map((r) => `- ${when(r.createdAt)} · ${r.userName}${t.colon}${r.label || r.expr} → ${r.result?.total ?? '?'} (${F.visL(r.visibility)})`));
     out.push('', t.recapFoot);

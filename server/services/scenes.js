@@ -192,7 +192,7 @@ function editedData(ctx, actor, prev, input) {
   if (input.clues !== undefined && (!Array.isArray(input.clues) || input.clues.length > LIMITS.planClues)) throw bad('Un plan de séance garde 40 indices à placer au plus.');
   for (const s of Array.isArray(input.scenes) ? input.scenes : []) {
     if (s && typeof s === 'object') {
-      for (const [k, max] of [['npcs', LIMITS.npcs], ['encounters', LIMITS.encounters], ['handouts', LIMITS.handouts], ['clues', LIMITS.clues]]) {
+      for (const [k, max] of /** @type {[string, number][]} */ ([['npcs', LIMITS.npcs], ['encounters', LIMITS.encounters], ['handouts', LIMITS.handouts], ['clues', LIMITS.clues]])) {
         if (Array.isArray(s[k]) && s[k].length > max) throw bad('Trop de fiches reliées à une scène : 12 PNJ, 4 rencontres, 8 documents et 12 indices au plus.');
       }
     }
@@ -384,7 +384,13 @@ function attachLive(ctx, actor, d) {
   return { ...d, sessionId: live.id, planned: cur && !cur.deleted_at ? cur.id : d.planned };
 }
 
-/** Geste de conduite (scène suivante, commencer, jouée, passée, remise, indice trouvé, ordre, clore, rouvrir). */
+/**
+ * Geste de conduite (scène suivante, commencer, jouée, passée, remise, indice trouvé, ordre, clore, rouvrir).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ op?: string, args?: any }} [options]
+ */
 export function op(ctx, actor, id, { op: name, args } = {}) {
   assertAccess(ctx, actor);
   const row = planRow(ctx, actor, id);
@@ -431,6 +437,10 @@ export function slip(ctx, actor, id, input = {}) {
 /**
  * Place un indice dans des scènes (plusieurs possibles) et/ou parmi les indices à placer d'un plan, pour tous les plans
  * ouverts de l'acteur : places = [{ plan, scene }] (scene null : indice du plan). Il est retiré des autres places.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} clueId
+ * @param {{ places?: any }} [options]
  */
 export function placeClueIn(ctx, actor, clueId, { places } = {}) {
   assertAccess(ctx, actor);
@@ -454,6 +464,10 @@ export function placeClueIn(ctx, actor, clueId, { places } = {}) {
 /**
  * Montrer un lieu ou un PNJ de la scène sur l'écran de table (MJ de la campagne) : la fiche doit déjà être publiée au
  * groupe (l'écran ne montre que ce que la table peut lire). entryId vide : retirer. Un seul envoi à la fois.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ entryId?: string }} [options]
  */
 export function showOnTv(ctx, actor, id, { entryId } = {}) {
   assertAccess(ctx, actor);

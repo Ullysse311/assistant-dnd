@@ -56,7 +56,13 @@ export function buyArgs(line, qty) {
   return { ...a, qty, cost, unit, value: (Math.max(0, int(line.cp) || 0)) / 100 };
 }
 
-/** Achète qty exemplaires de la ligne i de la boutique id pour le personnage characterId (à moi). */
+/**
+ * Achète qty exemplaires de la ligne i de la boutique id pour le personnage characterId (à moi).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ i?: number, qty?: number, characterId?: string }} [options]
+ */
 export async function buy(ctx, actor, id, { i, qty = 1, characterId } = {}) {
   if (actor.role === 'guest') throw forbidden('Un invité ne peut rien acheter.');
   const ch = ctx.db.prepare('SELECT id, name, owner_id FROM characters WHERE id = ? AND campaign_id = ?').get(String(characterId || ''), actor.campaignId);
@@ -100,7 +106,13 @@ export async function buy(ctx, actor, id, { i, qty = 1, characterId } = {}) {
   return { shop: present(ctx, actor, after), sale, character: res.character, q: res.q, d: res.d, msgs: res.msgs };
 }
 
-/** Annule un achat (par l'acheteur) : l'objet quitte le sac, l'argent revient, le stock est remis. */
+/**
+ * Annule un achat (par l'acheteur) : l'objet quitte le sac, l'argent revient, le stock est remis.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ i?: number, saleId?: string }} [options]
+ */
 export async function refund(ctx, actor, id, { i, saleId } = {}) {
   const { lines, k } = loadShop(ctx, actor, id, i);
   const line = lines[k];

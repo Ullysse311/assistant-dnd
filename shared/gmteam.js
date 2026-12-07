@@ -79,6 +79,8 @@ export function defaultPeriod(expDate, today) {
 /**
  * Période saisie pour un MJ invité → { from, until } ou { error } (code) : dates valides, until ≥ from, until ≥
  * aujourd'hui, au plus GUEST_MAX_DAYS jours après aujourd'hui.
+ * @param {{ from?: string|null, until?: string }} period
+ * @param {string} today
  */
 export function checkPeriod({ from, until } = {}, today) {
   const f = from === undefined || from === null || from === '' ? today : from;

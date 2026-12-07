@@ -304,6 +304,7 @@ export function newerVersion(a, b) {
  * tous). Les autres sous-sections (« Pour Claude », « Sécurité »…) et « Pour les développeurs » ne sont pas reprises.
  */
 export const NEWS_ROLES = ['player', 'gm', 'admin'];
+/** @type {[RegExp, string][]} */
 const ROLE_WORDS = [
   [/^(?:tous|tout le monde|toutes et tous|all|everyone|everybody)$/, '*'],
   [/^(?:joueurs?|joueuses?|players?)$/, 'player'],
@@ -386,6 +387,8 @@ export function newsRolesOf({ isAdmin = false, isGm = false, isPlayer = false } 
  * seule version en service si since est vide ou invalide ; 6 versions au plus), puces gardées pour ses rôles, rangées
  * par groupe : [{ role: 'all' | 'player' | 'gm' | 'admin', items: [texte] }] (8 puces au plus par groupe).
  * null si le journal n'a pas de section pour la version en service ou si rien n'est nouveau.
+ * @param {any} markdown
+ * @param {{ version?: string, since?: string|null, roles?: string[], max?: number }} [options]
  */
 export function newsFor(markdown, { version, since = null, roles = ['player'], max = 8 } = {}) {
   const all = parseChangelog(markdown).filter((r) => r.version);
@@ -527,9 +530,13 @@ export function mergeChangelogs(main, other, lang = 'fr', otherLang = 'en') {
   const have = new Set((main || []).map((r) => r.version));
   return [...(main || []).map((r) => ({ ...r, lang })), ...(other || []).filter((r) => !have.has(r.version)).map((r) => ({ ...r, lang: otherLang, fallback: true }))].sort(byVersionDesc);
 }
-/** Une page : les versions plus anciennes que before (toutes si before est vide), limit au plus ; next : before de la page suivante. */
+/**
+ * Une page : les versions plus anciennes que before (toutes si before est vide), limit au plus ; next : before de la page suivante.
+ * @param {any[]} list
+ * @param {{ before?: string|null, limit?: number|string }} [options]
+ */
 export function pageVersions(list, { before = null, limit = JOURNAL_PAGE } = {}) {
-  const n = Math.max(1, Math.min(JOURNAL_MAX, parseInt(limit, 10) || JOURNAL_PAGE));
+  const n = Math.max(1, Math.min(JOURNAL_MAX, parseInt(String(limit), 10) || JOURNAL_PAGE));
   const all = list || [];
   const start = isVersion(before) ? all.findIndex((r) => newerVersion(before, r.version)) : 0;
   if (start < 0) return { items: [], next: null, total: all.length };

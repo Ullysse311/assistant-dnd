@@ -120,7 +120,10 @@ export function dtTitle(d = {}, lang = 'fr') {
 }
 
 // ------------------------------------------------------------ outils de fabrication (SRD 5.2.1, section « Tools »)
-/** Ce que fabrique chaque outil : noms anglais des objets, et familles (armes de mêlée ou à distance, armures). */
+/**
+ * Ce que fabrique chaque outil : noms anglais des objets, et familles (armes de mêlée ou à distance, armures).
+ * @type {Readonly<Record<string, { items?: string[], melee?: { except?: string[] }, ranged?: { except?: string[] }, armor?: { kinds: string[], except?: string[] } }>>}
+ */
 export const CRAFT = Object.freeze({
   'alchemists-supplies': { items: ['Acid', "Alchemist's Fire", 'Component Pouch', 'Oil', 'Paper', 'Perfume'] },
   'brewers-supplies': { items: ['Antitoxin'] },

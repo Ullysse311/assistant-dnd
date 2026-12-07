@@ -10,6 +10,10 @@ import { cleanLook, validColor } from '../../shared/dicelook.js';
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ username: string, displayName?: string, password: string, email?: string|null, lang?: string, isAdmin?: boolean }} o
+ */
 export function createUser(ctx, { username, displayName, password, email, lang = 'fr', isAdmin = false }) {
   const u = str(username, { name: 'identifiant', min: 3, max: 32 });
   if (!USERNAME_RE.test(u)) throw bad('Identifiant : 3 à 32 caractères parmi lettres, chiffres, point, tiret et souligné.');

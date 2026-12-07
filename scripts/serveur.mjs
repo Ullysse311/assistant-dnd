@@ -261,6 +261,10 @@ export function commandeDistante(config, mode, ...args) {
 }
 
 export function clientSsh(config) {
+  /**
+   * @param {any} commande
+   * @param {{ entree?: any, versFichier?: any, surLigne?: any }} [options] entree : texte ou flux lisible
+   */
   function lancer(commande, { entree, versFichier, surLigne } = {}) {
     return new Promise((resolve, reject) => {
       let p;
@@ -652,7 +656,7 @@ function portLibre() {
     const s = net.createServer();
     s.unref();
     s.on('error', reject);
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+    s.listen(0, '127.0.0.1', () => { const { port } = /** @type {import('node:net').AddressInfo} */ (s.address()); s.close(() => resolve(port)); });
   });
 }
 
@@ -819,6 +823,10 @@ async function powershell(texte) {
     p.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out).toString('utf8').trim()) : reject(new Arret(`PowerShell (code ${code}) : ${Buffer.concat(err).toString('utf8').trim().split(/\r?\n/).slice(-3).join(' / ')}`))));
   });
 }
+/**
+ * @param {any} ctx
+ * @param {{ heure?: string, visible?: boolean, fichierConfig?: string, desinstaller?: boolean }} [options]
+ */
 export async function installerTache(ctx, { heure, visible, fichierConfig, desinstaller = false } = {}) {
   if (process.platform !== 'win32') {
     const ligne = `30 12 * * * cd ${shq(path.resolve(ICI, '..'))} && ${shq(process.execPath)} scripts/serveur.mjs copie${fichierConfig ? ` --config ${shq(fichierConfig)}` : ''} >/dev/null 2>&1`;
@@ -1167,7 +1175,10 @@ ok "Environnement d'essai effacé (copie des données comprise). Le vrai Grimoir
 `;
 }
 
-/** Plan de l'essai : erreurs (rien n'est lancé), avertissements, étapes. etat = null : à blanc (serveur pas joint). */
+/**
+ * Plan de l'essai : erreurs (rien n'est lancé), avertissements, étapes. etat = null : à blanc (serveur pas joint).
+ * @param {{ config: any, etat: any, archive: any, adresse?: string, dns?: any, options?: { nouvelle?: boolean } }} o
+ */
 export function planEssai({ config, etat, archive, adresse, dns: d = null, options = {} }) {
   const erreurs = [];
   const avertissements = [];

@@ -194,6 +194,8 @@ export function registerV2(K) {
   const D = DESC_V2[lang];
   const L = (fr, en) => (lang === 'en' ? en : fr);
   const C = L(' : ', ': ');
+  /** Citation dans la langue du lecteur : « … » en français, "…" en anglais (Forge QA6 : guillemets français en anglais). */
+  const Q = (x) => L(`« ${x} »`, `"${x}"`);
   const charArg = idArg('Character');
   const abName = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? T(a.en, a.fr) : id || '?'; };
 
@@ -489,7 +491,7 @@ export function registerV2(K) {
       if (!actor.isGm) throw localError(403, 'forbidden', L('La fiche de ce personnage ne t’est pas partagée en entier.', 'This character’s full sheet is not shared with you.'));
       const gm = bonusesSvc.list(ctx, actor, character_id);
       out.push('', L('Son joueur ne te partage que le résumé de l’état : seuls tes bonus du MJ sont montrés.', 'Its player only shares a status summary with you: only your GM bonuses are shown.'), '', `## ${L('Bonus du MJ', 'GM bonuses')}`);
-      out.push(...(gm.length ? gm.map((b) => `- ${targetText(b.target)} ${bonusVal(b)} — « ${b.label} »${b.note ? ` (${b.note})` : ''} — ${L('par', 'by')} ${b.byName || '?'}${b.at ? `, ${when(b.at)}` : ''} — id \`${b.id}\``) : [L('Aucun.', 'None.')]));
+      out.push(...(gm.length ? gm.map((b) => `- ${targetText(b.target)} ${bonusVal(b)} — ${Q(b.label)}${b.note ? ` (${b.note})` : ''} — ${L('par', 'by')} ${b.byName || '?'}${b.at ? `, ${when(b.at)}` : ''} — id \`${b.id}\``) : [L('Aucun.', 'None.')]));
       return ok(out.join('\n'), { characterId: c.id, gmBonuses: gm, full: false });
     }
     const R = await rules();
@@ -501,7 +503,7 @@ export function registerV2(K) {
       const v = typeof b.value === 'string' ? `+${b.value}` : /^resist\./.test(b.target) ? '' : bonusVal(b);
       const cond = b.requires ? ` (${[b.requires.equipped ? L('équipé', 'equipped') : '', b.requires.attuned ? L('harmonisé', 'attuned') : ''].filter(Boolean).join(L(' et ', ' and '))})` : '';
       const by = b.source === 'gm' && (b.byName || b.at) ? ` (${[b.byName, b.at ? when(b.at) : ''].filter(Boolean).join(', ')})` : '';
-      out.push(`- ${targetText(b.target)} ${v}${b.label ? ` — « ${b.label} »` : ''} — ${srcText(b)}${by}${cond} — ${b.active === false ? L('inactif', 'inactive') : L('actif', 'active')}${b.id && !b.legacy ? ` — id \`${b.id}\`` : ''}`);
+      out.push(`- ${targetText(b.target)} ${v}${b.label ? ` — ${Q(b.label)}` : ''} — ${srcText(b)}${by}${cond} — ${b.active === false ? L('inactif', 'inactive') : L('actif', 'active')}${b.id && !b.legacy ? ` — id \`${b.id}\`` : ''}`);
     }
     const B = d.breakdown || {};
     out.push('', `## ${L('Détail des calculs', 'How the values are computed')}`);
@@ -540,7 +542,7 @@ export function registerV2(K) {
     const head = op === 'add' ? L(`Bonus du MJ accordé à ${c.name} : ${targetText(r.bonus.target)} ${bonusVal(r.bonus)} (« ${r.bonus.label} ») — id \`${r.bonus.id}\`.`, `GM bonus granted to ${c.name}: ${targetText(r.bonus.target)} ${bonusVal(r.bonus)} ("${r.bonus.label}") — id \`${r.bonus.id}\`.`)
       : L(`Bonus du MJ retiré de la fiche de ${c.name}.`, `GM bonus removed from ${c.name}’s sheet.`);
     const lines = [head, L('Le joueur est prévenu ; la modification est dans l’historique de sa fiche.', 'The player is notified; the change is in their sheet history.'), '', `## ${L('Tes bonus du MJ sur cette fiche', 'Your GM bonuses on this sheet')}`,
-      ...(r.items.length ? r.items.map((b) => `- ${targetText(b.target)} ${bonusVal(b)} — « ${b.label} » — id \`${b.id}\``) : [L('Aucun.', 'None.')])];
+      ...(r.items.length ? r.items.map((b) => `- ${targetText(b.target)} ${bonusVal(b)} — ${Q(b.label)} — id \`${b.id}\``) : [L('Aucun.', 'None.')])];
     return ok(lines.join('\n'), { bonus: r.bonus || null, gmBonuses: r.items });
   });
 
@@ -937,8 +939,9 @@ export function registerV2(K) {
       const party = (Array.isArray(d.signups) ? d.signups : []).map((s) => `${chars.find((c) => c.id === s.characterId)?.name || '?'} (${members.get(s.userId) || '?'})`);
       out.push(`# ${L('Rapport d’expédition : matière', 'Expedition report: material')} — ${F.title(exp.title)}`, '',
         `- id \`${exp.id}\` · ${F.visL(exp.visibility)}${d.status ? ` · ${L('statut', 'status')}${C}${EXP_STATUS[d.status] ? L(...EXP_STATUS[d.status]) : clip(d.status, 40)}` : ''}${d.date ? ` · ${d.date}${d.time ? ` ${d.time}` : ''}` : ''}`);
-      if (d.goal) out.push(`- ${L('But', 'Goal')}${C}${clip(d.goal, 400)}`);
-      if (d.place) out.push(`- ${L('Lieu', 'Place')}${C}${clip(d.place, 200)}`);
+      // but et lieu : texte libre des membres, balisé (Forge QA6)
+      if (d.goal) out.push(`- ${L('But', 'Goal')}${C}${F.memberInline(clip(d.goal, 400))}`);
+      if (d.place) out.push(`- ${L('Lieu', 'Place')}${C}${F.memberInline(clip(d.place, 200))}`);
       if (party.length) out.push(`- ${L('Compagnie', 'Party')}${C}${party.join(', ')}`);
       // chroniqueur : { userId, characterId, at, by } (chantier H), ou un identifiant seul (données plus anciennes)
       const chron = d.chronicler && typeof d.chronicler === 'object' ? d.chronicler : (d.chronicler || d.chroniclerId) ? { userId: String(d.chronicler || d.chroniclerId) } : null;

@@ -89,13 +89,13 @@ export const exportTables = (tables) => ({ format: FORMAT, version: 1, tables: (
 /** Lecture d'un fichier d'import (JSON au format ci-dessus, ou liste de tables) ; erreur code 'json' | 'format'. */
 export function readTables(text) {
   let raw;
-  try { raw = JSON.parse(text); } catch { const e = new Error('json'); e.code = 'json'; throw e; }
+  try { raw = JSON.parse(text); } catch { const e = /** @type {Error & { code?: string }} */ (new Error('json')); e.code = 'json'; throw e; }
   const list = Array.isArray(raw) ? raw : raw?.tables;
-  if (!Array.isArray(list) || !list.length) { const e = new Error('format'); e.code = 'format'; throw e; }
+  if (!Array.isArray(list) || !list.length) { const e = /** @type {Error & { code?: string }} */ (new Error('format')); e.code = 'format'; throw e; }
   const out = list.slice(0, 100).map((t) => ({
     title: String(t?.title || '').trim().slice(0, 200),
     rows: (Array.isArray(t?.rows) ? t.rows : []).slice(0, MAX_ROWS).map((r) => (typeof r === 'string' ? { text: r.trim(), w: 1 } : { text: String(r?.text || '').trim(), w: Math.max(1, Math.min(1000, Number(r?.w) || 1)) })).filter((r) => r.text),
   })).filter((t) => t.title && t.rows.length);
-  if (!out.length) { const e = new Error('format'); e.code = 'format'; throw e; }
+  if (!out.length) { const e = /** @type {Error & { code?: string }} */ (new Error('format')); e.code = 'format'; throw e; }
   return out;
 }

@@ -32,7 +32,10 @@ export function activeFor(ctx, user, campaignId = null) {
   return out;
 }
 
-/** Texte, niveau et date de fin vérifiés (texte sur une ligne, 280 caractères au plus). */
+/**
+ * Texte, niveau et date de fin vérifiés (texte sur une ligne, 280 caractères au plus).
+ * @param {{ text?: string, level?: string, endsAt?: string }} [options]
+ */
 export function checkAnnouncement({ text, level, endsAt } = {}, nowMs = Date.now()) {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!t) throw bad('Écris le message.');

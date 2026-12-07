@@ -13,6 +13,11 @@ const EN = {
   'expedition-1': ['First expedition', 'A West Marches expedition completed'],
 };
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ campaignId: string, user?: any }} actor acteur de la campagne (seuls campaignId et user servent)
+ * @param {{ lang?: string }} [options]
+ */
 export function compute(ctx, actor, { lang } = {}) {
   assertModule(ctx, actor, 'trophees'); // 2.6 (A14)
   const cid = actor.campaignId;

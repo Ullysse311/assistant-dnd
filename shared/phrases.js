@@ -61,6 +61,7 @@ const termFor = (style, srd) => { const T = termWith(style), FR = frNames(srd); 
 const ab = (id) => ABILITIES.find((a) => a.id === id) || { en: id, fr: id };
 /** « de Force », « d’Intelligence » (élision devant une voyelle). */
 const de = (w) => (/^[aeiouyéèêh]/i.test(String(w)) ? `d’${w}` : `de ${w}`);
+/** @type {(id: string) => { id?: string, en: string, fr: string, ab?: string }} */
 const sk = (id) => SKILLS.find((s) => s.id === id) || { en: id, fr: id };
 const clsLevel = (d, id) => (d?.classes || []).filter((c) => c.id === id).reduce((t, c) => t + (Number(c.level) || 0), 0);
 const hasFeat = (sheet, id) => (Array.isArray(sheet?.feats) ? sheet.feats : []).some((f) => slug(typeof f === 'string' ? f : f?.id || f?.name) === id);
@@ -339,6 +340,7 @@ function speciesPhrases(d, { T, add, ba, rea, adv, pb, mods }) {
 }
 
 // ------------------------------------------------------------ « Mes aptitudes »
+/** @type {[string, RegExp][]} */
 const ACT_RE = [['reaction', /\b(take|use) (a|your) Reaction\b|\bas a Reaction\b/i], ['bonus', /\bBonus Action\b/], ['magic', /\bMagic action\b/i]];
 /** Type d'action d'une aptitude d'après son texte SRD : le premier cité l'emporte. */
 export function actionKind(text) {

@@ -146,6 +146,7 @@ export function applyRegionOp(reg, body, env) {
   const op = String(body?.op || '');
   const next = { ...reg, routes: reg.routes.map((r) => ({ ...r, steps: [...r.steps] })), cells: { ...reg.cells } };
   const cellArg = (v) => { const i = int(v, -1); if (!isIdx(g.n, i)) bad('Case hors de la carte.'); return i; };
+  /** @type {(i: number, min: number) => Record<string, any>} */
   const step = (i, min) => {
     const f = feat ? featMask(feat[i]) : 0;
     return { i, at: Number.isFinite(env.now) ? env.now : null, min, t: cells[i] || '_', ...(f & FEAT.road ? { road: true } : {}) };

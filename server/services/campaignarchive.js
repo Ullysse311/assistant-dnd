@@ -183,7 +183,12 @@ function slot(ctx, admin, token) {
 }
 const saveMeta = (s) => fs.writeFileSync(path.join(s.dir, 'meta.json'), JSON.stringify(s.meta));
 
-/** Commence un import : taille annoncée (bornée par MAX_CAMPAIGN_IMPORT_MB), jeton de l'envoi. */
+/**
+ * Commence un import : taille annoncée (bornée par MAX_CAMPAIGN_IMPORT_MB), jeton de l'envoi.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {{ size?: number }} [options]
+ */
 export function startImport(ctx, admin, { size } = {}) {
   purgeImports(ctx.config);
   const n = Number(size);
@@ -334,6 +339,10 @@ const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) 
 /**
  * Importe la campagne lue à l'aperçu. people : { ref: identifiant d'un compte existant | 'new' } (sans choix : le
  * compte du même identifiant, sinon un nouveau compte). Rend la campagne créée et les comptes créés.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {string} token
+ * @param {{ people?: Record<string, any>, name?: string }} [options]
  */
 export function applyImport(ctx, admin, token, { people: choice = {}, name } = {}) {
   const s = slot(ctx, admin, token);

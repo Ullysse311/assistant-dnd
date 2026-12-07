@@ -12,6 +12,11 @@ const KINDS = ['attack', 'check', 'save', 'death', 'init', 'damage', 'd20'];
 /** Dés physiques (2.0, chantier F) : valeurs lues sur les vrais dés ; le moteur les vérifie (1 à 20, faces du dé). */
 const natList = (v, max) => (Array.isArray(v) ? v.slice(0, max).map((n) => Number(n)) : undefined);
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ expr: string, label?: string, visibility?: string, characterId?: string|null, adv?: boolean, dis?: boolean, luck?: boolean, crit?: boolean, given?: any, dice?: any, kind?: string, critOn?: number, minDie?: number, nature?: any, requestId?: string, luckReroll?: any }} o
+ */
 export async function roll(ctx, actor, { expr, label = '', visibility = 'private', characterId = null, adv = false, dis = false, luck = false, crit = false, given, dice, kind, critOn, minDie, nature, requestId, luckReroll }) {
   assertCanCreate(actor); // un invité n'écrit jamais, pas même un jet de dés dans l'historique de la table
   const R = await loadRules();

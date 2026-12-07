@@ -114,10 +114,10 @@ export async function sendNow(ctx, msg) {
 export function flushMail(ctx, { timeoutMs = 5000 } = {}) {
   const s = state(ctx);
   if (!s.queue.length && !s.busy && !s.retries.size) return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('file d’envoi toujours occupée')), timeoutMs);
     s.waiters.push(() => { clearTimeout(t); resolve(); });
-  });
+  }));
 }
 /** Arrêt du serveur : nouveaux essais abandonnés. */
 export function stopMail(ctx) { const s = state(ctx); for (const t of s.retries) clearTimeout(t); s.retries.clear(); }

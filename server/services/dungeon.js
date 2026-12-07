@@ -134,6 +134,14 @@ export function dungeonOf(data) {
   const launch = d.launch && typeof d.launch === 'object' && typeof d.launch.combat === 'string' ? d.launch : null;
   return { traps, tv: cleanTv(d.tv), launch };
 }
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} row
+ * @param {any} [dz]
+ * @param {Record<string, any>} [extra]
+ * @returns {Record<string, any>}
+ */
 function present(ctx, actor, row, dz = dungeonOf(parseJson(row.data)), extra = {}) {
   const { edition } = editionOf(ctx, row.campaign_id);
   const launch = dz.launch ? { room: dz.launch.room, enc: dz.launch.enc, combat: dz.launch.combat, created: !!dz.launch.created, tokens: (dz.launch.tokens || []).length, at: dz.launch.at } : null;

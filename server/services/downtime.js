@@ -63,6 +63,9 @@ function cleanItem(v) {
   if (JSON.stringify(out).length > 4000) throw bad('Objet à fabriquer trop long.');
   return out;
 }
+/**
+ * @type {(v: any, o?: { min?: number, max?: number }) => number}
+ */
 const days = (v, { min = 1, max = DT_LIMITS.days } = {}) => {
   const n = int(v);
   if (n === null || n < min || n > max) throw bad(`Durée invalide : de ${min} à ${max} jours.`);

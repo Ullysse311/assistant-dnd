@@ -36,6 +36,10 @@ export function recsOf(ctx, actor, lines) {
  * ligne), merge (ajouter au combat en cours plutôt que refuser), characterIds (personnages joueurs à inscrire) }.
  * Renvoie { combat, created, added: [ids des combattants ajoutés], encounter: { id, title, before } (before : statut,
  * date et combat de la rencontre avant le lancement, pour annuler), recs }.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} encounterId
+ * @param {{ hidden?: boolean, merge?: boolean, characterIds?: any[] }} [options]
  */
 export async function launch(ctx, actor, encounterId, { hidden, merge = false, characterIds = [] } = {}) {
   if (!actor.isGm) throw forbidden('Seul le MJ lance une rencontre.');

@@ -129,11 +129,21 @@ function rowOut(r) {
   const data = parseJson(r.data) || {};
   return { id: r.id, kind: r.kind, slug: r.slug, ref: PREFIX + r.slug, published: !!r.published, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, data: { ...data, id: PREFIX + r.slug, hb: true } };
 }
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ kind?: string }} [options]
+ */
 function rows(ctx, actor, { kind } = {}) {
   const pub = actor.isGm ? '' : 'AND published = 1';
   const k = kind ? 'AND kind = @kind' : '';
   return ctx.db.prepare(`SELECT * FROM homebrew WHERE campaign_id = @cid ${pub} ${k} ORDER BY kind, slug`).all({ cid: actor.campaignId, kind });
 }
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ kind?: string }} [options]
+ */
 export function list(ctx, actor, { kind } = {}) {
   if (kind !== undefined && kind !== '') oneOf(kind, HB_KINDS, { name: 'genre' });
   return rows(ctx, actor, { kind: kind || undefined }).map(rowOut);
@@ -158,6 +168,12 @@ function uniqueSlug(ctx, cid, kind, base, exceptId = null) {
 }
 const publish = (ctx, actor, id, action) => ctx.hub?.publish(actor.campaignId, { kind: 'homebrew', id, action });
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ kind?: string, data?: any, published?: boolean, slug?: string }} [options]
+ * @param {{ quiet?: boolean }} [more]
+ */
 export function create(ctx, actor, { kind, data, published = true, slug } = {}, { quiet = false } = {}) {
   if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
   const n = ctx.db.prepare('SELECT COUNT(*) AS n FROM homebrew WHERE campaign_id = ?').get(actor.campaignId).n;
@@ -171,6 +187,12 @@ export function create(ctx, actor, { kind, data, published = true, slug } = {}, 
   if (!quiet) publish(ctx, actor, id, 'created');
   return get(ctx, actor, id);
 }
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ data?: any, published?: boolean, ifVersion?: number }} [options]
+ */
 export function update(ctx, actor, id, { data, published, ifVersion } = {}) {
   if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
   const r = ctx.db.prepare('SELECT * FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
@@ -343,11 +365,15 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 /**
  * Recherche dans la référence de la campagne : version de règles (sans les genres « maison seulement ») + contenu
  * maison (d'abord, à score égal). Même forme que srd.search.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} q
+ * @param {{ kind?: string, limit?: number|string }} [options]
  */
 export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   const only = new Set(onlyKinds(ctx, actor.campaignId));
-  const max = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
+  const max = Math.min(100, Math.max(1, Number.parseInt(String(limit), 10) || 20));
   const base = srd.available(ctx, { ruleset }) ? hiddenFilter(ctx, actor)(srd.search(ctx, q, { kind, limit: 100, ruleset }).filter((h) => !only.has(h.kind))) : [];
   const n = norm(q).trim();
   if (!n) return [];
@@ -359,6 +385,12 @@ export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
 /**
  * Fiche de la référence de la campagne (maison si « hb-… », sinon la version de règles), avec sa provenance. Fiche
  * masquée par le MJ : null pour un joueur (o.throwHidden : erreur ref_hidden), marquée hidden: true pour le MJ.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} kind
+ * @param {string} id
+ * @param {{ throwHidden?: boolean }} [o]
+ * @returns {{ kind: string, item: any, homebrew?: { id: string, published: boolean, version: number }, ruleset: string, attribution: string|null, hidden?: boolean } | null}
  */
 export function getRef(ctx, actor, kind, id, o = {}) {
   const k = oneOf(kind, srd.KINDS, { name: 'type' });

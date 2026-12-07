@@ -115,6 +115,10 @@ function limitSends(ctx, userId, ip) {
 /**
  * Nouvelle adresse (ou première) : mot de passe redemandé, lien de vérification envoyé à cette adresse. L'adresse du
  * compte ne change qu'à l'ouverture du lien (jusque-là, l'ancienne adresse vérifiée continue de servir).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} userId
+ * @param {{ email?: string, password?: string }} [options]
+ * @param {{ ip?: string }} [more]
  */
 export function requestAddress(ctx, userId, { email, password } = {}, { ip } = {}) {
   const u = userRow(ctx, userId);
@@ -130,7 +134,12 @@ export function requestAddress(ctx, userId, { email, password } = {}, { ip } = {
   sendVerification(ctx, u, addr);
   return mailInfo(ctx, u.id);
 }
-/** Renvoie le lien de vérification de l'adresse en attente (nouveau jeton, l'ancien ne sert plus). */
+/**
+ * Renvoie le lien de vérification de l'adresse en attente (nouveau jeton, l'ancien ne sert plus).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} userId
+ * @param {{ ip?: string }} [options]
+ */
 export function resendVerification(ctx, userId, { ip } = {}) {
   const u = userRow(ctx, userId);
   const pend = ctx.db.prepare('SELECT email FROM email_verifications WHERE user_id = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1').get(userId);
@@ -167,6 +176,9 @@ export function verifyAddress(ctx, token) {
 /**
  * Demande d'un lien par identifiant ou par adresse vérifiée. Rend toujours { ok: true } (le compte existe ou non,
  * son adresse est vérifiée ou non) ; seule la limite par adresse IP répond autrement (429), pour tout le monde.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} login
+ * @param {{ ip?: string }} [options]
  */
 export function forgotPassword(ctx, login, { ip } = {}) {
   if (!rateOk(ctx, `forgot-ip|${ip || 'local'}`, 5, 15 * 60e3)) throw tooMany('Trop de demandes. Réessaie dans quelques minutes.');
@@ -197,6 +209,9 @@ export function forgotPassword(ctx, login, { ip } = {}) {
 /**
  * Le MJ envoie un lien d'invitation qu'il vient de créer (il a le jeton) à une adresse. L'adresse n'est pas gardée.
  * Limites : 30 envois par jour et par MJ, 3 par jour vers une même adresse.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ token?: string, email?: string, message?: string }} [options]
  */
 export function sendInvite(ctx, actor, { token, email, message } = {}) {
   if (!actor.user.isAdmin && !actor.isGm) throw forbidden('Seul le MJ ou l’administrateur invite dans cette campagne.');

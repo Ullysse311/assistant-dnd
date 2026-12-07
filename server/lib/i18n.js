@@ -345,6 +345,7 @@ const EXACT = {
   'Réglage « dons de la version » : oui ou non attendu.': 'The “feats of the rules version” setting must be yes or no.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
+/** @type {[RegExp, (m: RegExpMatchArray) => string][]} */
 const SMTP_EN = [
   [/^Connexion impossible au serveur de courriel \((.+)\)\.$/, (m) => `Cannot connect to the mail server (${m[1]}).`],
   [/^Le serveur de courriel ne répond pas \(délai dépassé\)\.$/, () => 'The mail server does not answer (timed out).'],

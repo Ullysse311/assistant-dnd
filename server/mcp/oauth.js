@@ -176,7 +176,15 @@ export function bearerAuth(ctx) {
 
 // ---------------------------------------------------------------- CSRF de la page /authorize
 
-/** Jeton = horodatage + HMAC-SHA256(SECRET) lié au cookie du navigateur, à l'étape, à l'utilisateur et aux paramètres. */
+/**
+ * Jeton = horodatage + HMAC-SHA256(SECRET) lié au cookie du navigateur, à l'étape, à l'utilisateur et aux paramètres.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} step
+ * @param {string} nonce
+ * @param {string} uid
+ * @param {any} p
+ * @param {number|string} [ts]
+ */
 function signCsrf(ctx, step, nonce, uid, p, ts = Date.now()) {
   const payload = ['grimoire-oauth-csrf', step, nonce, uid || '', String(ts), JSON.stringify(pages.PARAM_KEYS.map((k) => p[k] ?? ''))].join('\n');
   return `${ts}.${crypto.createHmac('sha256', ctx.config.secret).update(payload).digest('base64url')}`;

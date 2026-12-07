@@ -42,6 +42,6 @@ if (only.includes('classes')) write('srd-classes.json', fixClasses(read('srd-cla
 if (only.includes('regles')) write('srd-regles.json', fixRules(read('srd-regles.json'), ctx));
 if (only.includes('index')) {
   const files = { sorts: read('srd-sorts.json'), monstres: read('srd-monstres.json'), objets: read('srd-objets.json'), equipement: read('srd-equipement.json'), classes: read('srd-classes.json'), regles: read('srd-regles.json') };
-  write('srd-index.json', fixIndex(read('srd-index.json'), files, ctx));
+  write('srd-index.json', fixIndex(read('srd-index.json'), files));
 }
 for (const m of log) console.log('·', m);

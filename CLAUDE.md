@@ -33,6 +33,7 @@ Plateforme web de groupe pour le jeu de rôle (règles 2024, SRD 5.2.1 par défa
 npm ci                      # Node ≥ 22.12
 npm test                    # serveur, moteur de règles, interface (~45 s)
 npm run lint
+npm run typecheck           # TypeScript en vérification seule (JSDoc) : server, shared, scripts ; zéro erreur
 npm run build               # client → web/dist (GDG_DIST=<dossier> pour assembler ailleurs)
 npm run seed:demo && npm run start:demo   # http://localhost:3000, mot de passe grimoire-demo
 python3 test/e2e/run.py [filtre] --isolated --real   # scénarios navigateur (Playwright Python + Chromium) ; données neuves par fichier (--shared : une seule fois)
@@ -41,7 +42,7 @@ npm run forge -- --niveau=eclair   # la Forge (docs/FORGE.md) : contrat statique
 ```
 - Comptes de démo : `julien` (admin, joueur, Tobin, FR), `noah` (MJ, EN), `remy` (joueur, FR), `sarah` (joueuse, EN), `visiteur` (invité).
 - Les tests qui comparent les données au PDF du SRD sont sautés sans `SRD_PDF=<chemin du PDF>` et `pdftotext`.
-- Chaque changement de comportement arrive avec ses tests (unitaires et, pour l'interface, un scénario e2e). `npm test` et `npm run lint` restent verts.
+- Chaque changement de comportement arrive avec ses tests (unitaires et, pour l'interface, un scénario e2e). `npm test`, `npm run lint` et `npm run typecheck` restent verts (types : annotations JSDoc, types communs dans `server/lib/types.js` et `shared/rules/types.js` ; pas de `@ts-ignore` ni de `@ts-nocheck`).
 - Un nouvel écran, une nouvelle route, un nouvel outil du connecteur ou un nouveau type d'entrée a son cas d'usage dans `test/forge/catalogue/<domaine>.mjs` (sinon la couche QA1 de la Forge est rouge).
 
 ## Versions

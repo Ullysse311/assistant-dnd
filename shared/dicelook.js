@@ -50,6 +50,8 @@ const paletteFor = (seed) => PALETTE_HEX[hashOf(seed) % PALETTE_HEX.length];
  * Apparence complète d'un joueur : { color, style, ink, inkHex, face }. raw : user.prefs.diceLook (ou rien) ;
  * o.color : couleur de repli (« Ma couleur » ou couleur attribuée dans la campagne) ; o.seed : identifiant (repli
  * stable) ; o.gm : le MJ a par défaut le ciel étoilé.
+ * @param {any} raw
+ * @param {{ color?: string, seed?: string, gm?: boolean }} [options]
  */
 export function normalizeLook(raw, { color, seed = '', gm = false } = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};

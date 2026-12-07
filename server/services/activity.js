@@ -9,6 +9,11 @@ export function logActivity(ctx, actor, verb, { entryId = null, characterId = nu
     .run(actor.campaignId, actor.userId, verb, entryId, characterId, detail ? JSON.stringify(detail) : null, now());
 }
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ limit?: number|string, before?: number|string }} [options]
+ */
 export function listActivity(ctx, actor, { limit = 50, before } = {}) {
   const n = int(limit, { min: 1, max: 200, name: 'limite' });
   const p = { cid: actor.campaignId, ...sqlParams(actor), before: before ? Number(before) : 1e15 };

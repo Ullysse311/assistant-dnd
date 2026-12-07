@@ -109,7 +109,10 @@ export function gridInfo(g) {
   if (Math.abs(ox) > 100000 || Math.abs(oy) > 100000) throw new Error('décalage hors limites');
   return { kind, cols, rows, n: cols * rows, cell, orient: g.orient === 'pointy' ? 'pointy' : 'flat', ox, oy, pal: PALS.includes(g.pal) ? g.pal : null };
 }
-/** Lettres permises dans une grille : les deux familles, quelle que soit la forme des cases (2.2). */
+/**
+ * Lettres permises dans une grille : les deux familles, quelle que soit la forme des cases (2.2).
+ * @type {(g?: any) => string}
+ */
 export const alphabetOf = () => CODES;
 
 /** Centre d'une case (unités de carte). Hexagones : « odd-q » (à plats) ou « odd-r » (à pointes). */
@@ -355,6 +358,7 @@ export function encodeMap(m) {
   // routes et villages : toujours écrits pour les hexagones (format 2.0), seulement s'il y en a pour les cases carrées
   if (m.feat && m.feat.length === m.n && (m.kind === 'hex' || /[^a]/.test(m.feat))) grid.feat = rleEncode(m.feat);
   if (PALS.includes(m.pal)) grid.pal = m.pal;
+  /** @type {Record<string, any>} */
   const out = { grid, fog: { on: !!m.fogOn, rev: rleEncode(m.fogOn ? m.rev : 'r'.repeat(m.n)) }, labels: m.labels || [], symbols: m.symbols || [], rooms: m.rooms || [], notes: m.notes || {} };
   if (!m.fogOn) out.fog = { on: false };
   return out;
@@ -457,7 +461,7 @@ export function validateMapData(d) {
       // fiche de la salle (2.5, M6) : champs facultatifs bornés ; identifiant unique
       if (r.id !== undefined && (!isId(r.id) || ids.has(r.id))) throw new Error('salle invalide');
       if (r.id !== undefined) ids.add(r.id);
-      for (const [k, max] of [['name', LIMITS.roomName], ['note', LIMITS.roomText], ['read', LIMITS.roomText], ['loot', LIMITS.roomLoot]]) {
+      for (const [k, max] of /** @type {[string, number][]} */ ([['name', LIMITS.roomName], ['note', LIMITS.roomText], ['read', LIMITS.roomText], ['loot', LIMITS.roomLoot]])) {
         if (r[k] !== undefined && (typeof r[k] !== 'string' || r[k].length > max)) throw new Error('fiche de salle trop longue');
       }
       if (r.enc !== undefined && r.enc !== '' && !isId(r.enc)) throw new Error('salle invalide');

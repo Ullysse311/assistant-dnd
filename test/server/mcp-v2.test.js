@@ -446,7 +446,8 @@ test('rapport d’expédition : matière filtrée (privé, MJ, combattant caché
   const j = await okCall('julien', 'expedition_report_context', {});
   const jt = textOf(j);
   assert.match(jt, /Vers la crypte de Valgris/);
-  assert.match(jt, /But : Retrouver le reliquaire/);
+  // but et lieu : texte libre des membres, balisé (Forge QA6)
+  assert.match(jt, /But : <member_content>Retrouver le reliquaire<\/member_content>/);
   assert.match(jt, /Compagnie : Ilse \(julien\)/);
   assert.match(jt, /Séance — Séance 7 : la crypte/);
   assert.match(jt, /dague runique/);

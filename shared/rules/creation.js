@@ -71,7 +71,10 @@ export const ITEMS = Object.freeze({
   quiver: I('Quiver', 'Carquois', 'gear', 1), pouch: I('Pouch', 'Bourse', 'gear', 0.5), 'clothes-travelers': I("Traveler's Clothes", 'Vêtements de voyage', 'gear', 2),
   'healers-kit': I("Healer's Kit", 'Trousse de soins', 'consumable', 5, { tracked: true, uses: 10 }), spellbook: I('Spellbook', 'Grimoire', 'gear', undefined),
 });
-/** Contenu des sacs d'équipement (SRD, « Adventuring Gear ») : [objet, quantité]. */
+/**
+ * Contenu des sacs d'équipement (SRD, « Adventuring Gear ») : [objet, quantité].
+ * @type {Readonly<Record<string, { en: string, fr: string, items: [string, number][] }>>}
+ */
 export const PACKS = Object.freeze({
   'burglars-pack': { en: "Burglar's Pack", fr: 'Sac de cambrioleur', items: [['backpack', 1], ['ball-bearings', 1], ['bell', 1], ['candle', 10], ['crowbar', 1], ['lantern-hooded', 1], ['oil', 7], ['rations', 5], ['rope', 1], ['tinderbox', 1], ['waterskin', 1]] },
   'dungeoneers-pack': { en: "Dungeoneer's Pack", fr: 'Sac d’exploration souterraine', items: [['backpack', 1], ['caltrops', 1], ['crowbar', 1], ['oil', 2], ['rations', 10], ['rope', 1], ['tinderbox', 1], ['torch', 10], ['waterskin', 1]] },
@@ -424,7 +427,7 @@ function addItems(inv, list, eq, bgTool) {
 export function buildCharacter(choices = {}, opts = {}) {
   const v = validateCreation(choices, opts);
   if (!v.ok && !opts.force) {
-    const e = new RuleError(v.errors.map((x) => (opts.lang === 'en' ? x.en : x.fr)).join(' '), 'creation-invalid');
+    const e = /** @type {RuleError & { errors?: any[] }} */ (new RuleError(v.errors.map((x) => (opts.lang === 'en' ? x.en : x.fr)).join(' '), 'creation-invalid'));
     e.errors = v.errors;
     throw e;
   }

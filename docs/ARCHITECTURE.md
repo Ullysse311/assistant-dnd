@@ -15,6 +15,7 @@ Plateforme de groupe pour le jeu de rôle en SRD 5.2.1 (autres versions de règl
 ## Pile technique
 
 - Node.js ≥ 22.12, modules ES (`"type": "module"`), JavaScript + JSDoc.
+- Typage vérifié (2.12) : `npm run typecheck` = TypeScript 7 en vérification seule (`tsconfig.json` : `server/`, `shared/`, `scripts/`, rien n'est compilé ni livré ; outil de développement absent de l'image) ; types communs en JSDoc dans `server/lib/types.js` (`Ctx`, `Actor`) et `shared/rules/types.js` ; le client a sa seconde configuration `tsconfig.web.json`, pas encore à zéro erreur.
 - Serveur : Express 5, better-sqlite3 (WAL), helmet, express-rate-limit, cookie-parser, multer (fichiers).
 - Temps réel : Server-Sent Events (`GET /api/campaigns/:cid/events`).
 - Connecteur Claude : `@modelcontextprotocol/sdk` (Streamable HTTP) + serveur OAuth 2.1 maison (DCR, PKCE S256, refresh tournant).

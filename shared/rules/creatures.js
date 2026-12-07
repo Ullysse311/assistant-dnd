@@ -207,13 +207,16 @@ function runSet(s, a, ctx) {
   return { q: t(`${nm} : réglages`, `${nm}: settings`), d: parts.join(', '), msgs: [], data: { id: c.id } };
 }
 
-/** Actions des créatures (même forme que SPELL_ACTIONS : run(s, a, ctx, api)). */
+/**
+ * Actions des créatures (même forme que SPELL_ACTIONS : run(s, a, ctx, api)).
+ * @type {ReadonlyArray<import('./types.js').RuleAction>}
+ */
 export const CREATURE_ACTIONS = Object.freeze([
   { name: 'creatureAdd', fr: 'Ajouter une créature (familier, destrier, forme sauvage, mort-vivant, autre)', en: 'Add a creature (familiar, steed, Wild Shape form, undead, other)', args: 'kind, ref?, name?, hp?, ac?, type?: celestial|fey|fiend, level?, count?, notes?, active?', run: runAdd },
   { name: 'creatureRemove', fr: 'Retirer une créature', en: 'Remove a creature', args: 'id', run: runRemove },
   { name: 'creatureHp', fr: 'PV d’une créature (dégâts, soins, PV temporaires, valeur)', en: 'Creature Hit Points (damage, healing, Temporary HP, value)', args: 'id, op: damage|heal|temp|set, amount', run: runHp },
   { name: 'creatureCond', fr: 'États d’une créature', en: 'Creature conditions', args: 'id, conditions? | cond, on?', run: runCond },
   { name: 'creatureSet', fr: 'Réglages d’une créature (nom, présente, PV max, CA, type, niveau)', en: 'Creature settings (name, present, HP max, AC, type, level)', args: 'id, name?, notes?, active?, hpMax?, ac?, type?, level?', run: runSet },
-].map(Object.freeze));
+].map((x) => Object.freeze(x)));
 /** Actions qu'un MJ peut faire sur les créatures d'un joueur de sa campagne (services/characters.js). */
 export const CREATURE_ACTION_NAMES = Object.freeze(CREATURE_ACTIONS.map((x) => x.name));

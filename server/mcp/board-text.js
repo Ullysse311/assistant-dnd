@@ -27,7 +27,12 @@ export function pieceCell(g, t) {
   return i >= 0 ? cellName(g, i) : '?';
 }
 
-/** Lignes Markdown des jetons d'un plateau (déjà projeté pour le lecteur). */
+/**
+ * Lignes Markdown des jetons d'un plateau (déjà projeté pour le lecteur).
+ * @param {any} board
+ * @param {any} g
+ * @param {{ lang?: string, memberName?: (id: string) => string, title?: (s: any) => string }} [options]
+ */
 export function piecesLines(board, g, { lang = 'fr', memberName = () => '', title = (s) => s } = {}) {
   const L = (fr, en) => (lang === 'en' ? en : fr);
   const tokens = Array.isArray(board?.tokens) ? board.tokens : [];

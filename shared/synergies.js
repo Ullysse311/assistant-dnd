@@ -53,7 +53,7 @@ export function capabilities(sheet = {}) {
 
 /**
  * Pour mon personnage et des alliés ({ id, name, sheet }), liste « qui m'apporte quoi », les apports pertinents pour ma classe d'abord.
- * @returns {{cap, fr, en, allies: string[], relevant: boolean}[]}
+ * @returns {{ list: { cap: any, fr: any, en: any, allies: string[], relevant: boolean }[], missing: any[] }}
  */
 export function synergiesFor(me, allies) {
   const myClasses = (me?.sheet?.classes || []).map((c) => slug(c.id));

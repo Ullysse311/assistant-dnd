@@ -14,11 +14,20 @@ export function str(v, { name = 'champ', min = 0, max = 10000, optional = false,
   if (s.length > max) throw bad(`Champ « ${name} » trop long (${max} caractères maximum).`, 'too_long', { field: name, max });
   return s;
 }
+/**
+ * @param {any} v
+ * @param {any} list
+ * @param {{ name?: string, optional?: boolean, def?: any }} [options]
+ */
 export function oneOf(v, list, { name = 'champ', optional = false, def } = {}) {
   if (v == null || v === '') { if (optional) return def; throw bad(`Champ « ${name} » obligatoire.`, 'missing_field', { field: name }); }
   if (!list.includes(v)) throw bad(`Valeur invalide pour « ${name} ».`, 'bad_value', { field: name });
   return v;
 }
+/**
+ * @param {any} v
+ * @param {{ name?: string, min?: number, max?: number, optional?: boolean, def?: any }} [options]
+ */
 export function int(v, { name = 'nombre', min = -1e9, max = 1e9, optional = false, def } = {}) {
   if (v == null || v === '') { if (optional) return def; throw bad(`Champ « ${name} » obligatoire.`, 'missing_field', { field: name }); }
   const n = Number(v);

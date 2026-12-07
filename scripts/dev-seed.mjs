@@ -37,7 +37,7 @@ ctx.db.prepare("UPDATE memberships SET role = 'player' WHERE campaign_id = ? AND
 const A = (u) => actorFor(ctx, u, cid);
 
 // Tobin et son journal (import Tobin HQ)
-const backup = JSON.parse(fs.readFileSync(new URL('../test/fixtures/tobinhq-backup.json', import.meta.url)));
+const backup = JSON.parse(fs.readFileSync(new URL('../test/fixtures/tobinhq-backup.json', import.meta.url), 'utf8'));
 const imp = await importer.importTobin(ctx, A(julien), backup);
 
 // Personnages des autres

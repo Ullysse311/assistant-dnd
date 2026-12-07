@@ -59,7 +59,10 @@ const num = (v, min, max, def) => { const n = Number(v); return v === null || v 
 export const cleanFade = (v, def = 0) => Math.round(num(v, 0, AMB.fade, def) * 2) / 2;
 /** Volume propre : entier de 0 à 100. */
 export const cleanVol = (v, def = 80) => Math.round(num(v, 0, 100, def));
-/** Nom propre (ambiance, fichier) : sans caractère de contrôle, espaces resserrés, borné. */
+/**
+ * Nom propre (ambiance, fichier) : sans caractère de contrôle, espaces resserrés, borné.
+ * @type {(v: any, max?: number) => string}
+ */
 export const cleanName = (v, max = AMB.name) => (typeof v === 'string' ? v.replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** Nom d'un fichier envoyé, sans son extension (« taverne_01.mp3 » → « taverne_01 »). */
 export const fileLabel = (name) => cleanName(String(name || '').replace(/\.[A-Za-z0-9]{1,5}$/, ''), AMB.fileName);
@@ -119,11 +122,19 @@ export function trackCounts(tracks) {
 /** État vide : rien ne joue, volume général à 80. */
 export const emptyLive = () => ({ seq: 0, at: null, by: null, master: 80, paused: false, bed: null, current: null, pool: [], fx: [], stop: null });
 
-/** Couche de fond d'une ambiance (pistes « bed » dont le fichier existe) ; exists(asset) dit si le fichier est là. */
+/**
+ * Couche de fond d'une ambiance (pistes « bed » dont le fichier existe) ; exists(asset) dit si le fichier est là.
+ * @param {any[]} tracks
+ * @param {(asset: string) => boolean} [exists]
+ */
 export function bedTracks(tracks, exists = () => true) {
   return (Array.isArray(tracks) ? tracks : []).filter((t) => t && t.role !== 'fx' && exists(t.asset)).map((t) => ({ id: t.id, asset: t.asset, vol: t.vol, loop: !!t.loop, fadeIn: t.fadeIn, fadeOut: t.fadeOut }));
 }
-/** Fichiers des bruitages d'une ambiance (préchargés par l'écran pour partir sans attendre). */
+/**
+ * Fichiers des bruitages d'une ambiance (préchargés par l'écran pour partir sans attendre).
+ * @param {any[]} tracks
+ * @param {(asset: string) => boolean} [exists]
+ */
 export function fxAssets(tracks, exists = () => true) {
   return [...new Set((Array.isArray(tracks) ? tracks : []).filter((t) => t && t.role === 'fx' && exists(t.asset)).map((t) => t.asset))];
 }

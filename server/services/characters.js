@@ -40,12 +40,18 @@ function classSummary(sheet) {
   return cl.map((c) => ({ id: c.id, level: c.level, subclass: c.subclass || null, ...(def(c.id) ? { en: def(c.id).en, fr: def(c.id).fr || def(c.id).en, ruleset: sheet.rules.ruleset } : {}) }));
 }
 
-/** Vue d'un personnage selon ce que son joueur partage avec l'acteur. */
+/**
+ * Vue d'un personnage selon ce que son joueur partage avec l'acteur.
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} row
+ * @returns {Record<string, any>}
+ */
 export function project(actor, row) {
   const level = characterLevelFor(actor, row);
   const sheet = parseJson(row.sheet);
   const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
   if (level === 'name') return base;
+  /** @type {Record<string, any>} */
   const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
   // 2.5 (J3) : créatures du personnage, en résumé (nom, santé en mot, états) pour qui ne voit que l'état de la fiche
   if (level === 'status' && Array.isArray(sheet.creatures) && sheet.creatures.length) summary.creatures = creatureSummaries(sheet, actor.user?.lang === 'en' ? 'en' : 'fr');
@@ -58,6 +64,11 @@ function rowOf(ctx, id) {
 function mustRead(actor, row) { if (!row || row.campaign_id !== actor.campaignId) throw notFound('Personnage introuvable.'); }
 function mustOwn(actor, row) { mustRead(actor, row); if (row.owner_id !== actor.userId) throw forbidden('Seul le joueur de ce personnage peut le modifier.'); }
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ owner?: string, status?: string }} [options]
+ */
 export function list(ctx, actor, { owner, status } = {}) {
   const where = ['c.campaign_id = ?']; const p = [actor.campaignId];
   if (owner === 'me') { where.push('c.owner_id = ?'); p.push(actor.userId); } else if (owner) { where.push('c.owner_id = ?'); p.push(String(owner)); } // texte : « ?owner=a&owner=b » (revue serveur 2.10)
@@ -106,6 +117,13 @@ export function createSync(ctx, actor, input, built = null) {
 
 /** Remplace la fiche (édition libre) avec contrôle de version. */
 const LABEL_EN = { 'Fiche modifiée': 'Sheet edited', modification: 'change' };
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {any} sheet
+ * @param {{ ifVersion?: number, label?: string }} [options]
+ */
 export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });

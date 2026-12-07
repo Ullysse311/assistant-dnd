@@ -1,5 +1,8 @@
 /* Outils du SRD 5.2.1 (tables « Tools ») : caractéristique associée, catégorie (artisan, jeu, instrument) et prix.
    Module à part pour que la création (creation.js) et la montée de niveau (progression.js) les partagent sans import circulaire. */
+/**
+ * @type {(en: string, fr: string, cat: string, gp?: number, extra?: { ab?: string, kind?: string }) => Readonly<{ en: string, fr: string, cat: string, gp?: number, ab?: string, kind?: string }>}
+ */
 const I = (en, fr, cat, gp, extra = {}) => Object.freeze({ en, fr, cat, ...(gp !== undefined ? { gp } : {}), ...extra });
 /** Outils du SRD : caractéristique associée (tables Tools). */
 export const TOOLS = Object.freeze({

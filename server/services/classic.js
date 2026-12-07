@@ -68,7 +68,13 @@ export function sheetsByRuleset(ctx, cid) {
   return out;
 }
 
-/** Création guidée classique : fiche construite et validée par le serveur ({ sheet, warnings }) ; choix impossibles : 400. */
+/**
+ * Création guidée classique : fiche construite et validée par le serveur ({ sheet, warnings }) ; choix impossibles : 400.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} choices
+ * @param {{ lang?: string }} [options]
+ */
 export async function build(ctx, actor, choices, { lang } = {}) {
   const r = await rules();
   const c = catalogSync(ctx, actor, srd.rulesetFor(ctx, actor.campaignId), r);
