@@ -56,6 +56,8 @@ export async function lancer({ racine, niveau, journal }) { … }
 Étapes intégrées : `UNIT` (`npm test`, ou les fichiers touchés en Éclair ; les routes servies sont relevées au passage, voir plus bas), `LINT` (`npm run lint`, lancé par QA2 quand elle est là), `BUILD` (`npm run build` dans `forge-rapport/dist`, sans toucher à `web/dist`), `E2E` (`python3 test/e2e/run.py [filtre] --real --no-build --jobs=3` sur ce client assemblé).
 Les couches attendues à chaque niveau sont listées dans `test/forge/lib/couches-prevues.mjs` (`ATTENDUES`) : un lot qui livre une couche l'y ajoute, pour que son absence se voie ensuite.
 
+La Forge a ses propres tests, lancés par `npm test` : `test/server/forge-inventaire.test.js` (chiffres connus de l'inventaire), `forge-catalogue.test.js` (un élément sans cas, une référence cassée font échouer ; couverture honnête ; paires), `forge-qa2.test.js` (chaque contrôle trouve un faux fichier fautif, et le dépôt les respecte) et `forge-lanceur.test.js` (couche absente, codes de sortie, régressions, porte, rapport). Un nouvel écran, une nouvelle route ou un nouvel outil sans cas d'usage fait donc aussi échouer `npm test`.
+
 ## Catalogue des cas d'usage (QA1)
 
 L'inventaire (`test/forge/lib/inventaire.mjs`) lit le code à chaque passage : routes (comme `test/server/api-doc.test.js`), outils et prompts du vrai serveur MCP (en mémoire), écrans (index des vues, vues à la demande comprises), actions du moteur (`ACTIONS`, celles de `character_action`), types d'entrée (`TYPES`), modules (`shared/modules.js`) et clés d'aide des guides. Chaque élément a une clé :

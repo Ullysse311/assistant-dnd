@@ -118,7 +118,7 @@ export function analyserMigration(sql) {
   const out = [];
   const noter = (regle, message, i) => out.push({ regle, message, ligne: ligneDe(nu, i) });
   for (const m of nu.matchAll(/\bDROP\s+(TABLE|INDEX|VIEW|TRIGGER|COLUMN)\b/gi)) noter('drop', `suppression : ${m[0]}`, m.index);
-  for (const m of nu.matchAll(/\bALTER\s+TABLE\s+[\w"]+\s+DROP\b/gi)) if (!/\bDROP\s+COLUMN\b/i.test(m[0])) noter('drop', `suppression : ${m[0]}`, m.index);
+  for (const m of nu.matchAll(/\bALTER\s+TABLE\s+[\w"]+\s+DROP\b(?!\s+COLUMN\b)/gi)) noter('drop', `suppression : ${m[0]}`, m.index); // DROP COLUMN : relevé ci-dessus
   for (const m of nu.matchAll(/\bRENAME\b/gi)) noter('rename', 'renommage (RENAME)', m.index);
   for (const m of nu.matchAll(/\bCREATE\s+(?:UNIQUE\s+)?(?:TEMP(?:ORARY)?\s+)?(TABLE|INDEX|VIEW|TRIGGER)\s+(?!IF\s+NOT\s+EXISTS\b)/gi)) noter('if-not-exists', `${m[0].trim()} sans IF NOT EXISTS`, m.index);
   for (const m of nu.matchAll(/\bALTER\s+TABLE\s+[\w"]+\s+ADD\s+(?:COLUMN\s+)?([^;]*)/gi)) {
