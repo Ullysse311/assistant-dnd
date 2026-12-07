@@ -2,6 +2,23 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.11.0 (7 December 2026) — editable session notes
+
+**No migration.** Nothing to do for the administrator except deploy the archive.
+
+In short:
+
+- **Correct a past session's summary** [all]: **Correct the summary** under each session in the Timeline, or from Session → Previously…; the corrected summary shows everywhere (Timeline, Campaign book, Previously…) and the old text stays in the session's history.
+- **Correct your log lines** [players, GM]: the pencil at the end of one of your lines corrects it in place, during the game night as well as afterwards; it is marked "edited". The GM can also correct the lines players shared with the group.
+- **Earlier corrections now visible** [all]: a summary corrected before 2.11 on the session's page now shows in the Timeline, the Campaign book and "Previously…".
+
+In detail:
+
+- **Summary**: before, a correction made on the session's page did not show in the Timeline, the Campaign book or "Previously…", which kept the summary validated at the end of the night; the server now keeps that summary in step, and the app shows the corrected text first (sessions corrected before 2.11 now show correctly). Who can correct it: any member of the campaign (as for writing it), not a guest, not in an archived campaign.
+- **Log lines**: in **Tonight** during the game night and in **Timeline → Show the session log** afterwards; the line's kind and visibility don't change; an empty line is refused (to remove it, delete it); a player's private line stays invisible to everyone, the GM included.
+- **Edits at the same time**: if someone corrected the same note while you were writing, the app says so and keeps your text: **Save** again replaces their version (kept in the history), **Cancel** keeps theirs.
+- **For developers**: `web/src/views/_notes-seance.js` (in-place editor shared by the Timeline and "Tonight"); `entries.update` keeps `data.recap` in step with a `session`'s body; `#/c/<cid>/chronologie?corriger=<id>` opens the summary editor; scenario `test_notes_seance.py`.
+
 ## 2.10.0 (7 December 2026) — sheets follow the rules version, full release history, complete review
 
 **No migration.** Nothing to do for the administrator except deploy the archive. After the update, every server setting is described in the deployment guide (§ 16) and in `deploy/.env.example`.

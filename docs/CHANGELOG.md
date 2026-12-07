@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 2.11.0 (7 décembre 2026) — notes de séance modifiables
+
+**Pas de migration.** Rien à faire pour l'administrateur, sinon déployer l'archive.
+
+En bref :
+
+- **Corriger le résumé d'une soirée passée** [tous] : **Corriger le résumé** sous chaque soirée de la Chronologie, ou depuis Séance → Précédemment… ; le résumé corrigé s'affiche partout (Chronologie, Livre de campagne, Précédemment…) et l'ancien texte reste dans l'historique de la soirée.
+- **Corriger ses lignes du fil** [joueurs, MJ] : le crayon au bout d'une de tes lignes la corrige sur place, pendant la soirée comme après ; elle est marquée « modifiée ». Le MJ corrige aussi les lignes publiées au groupe par les joueurs.
+- **Corrections déjà faites, enfin visibles** [tous] : un résumé corrigé avant la 2.11 sur la page de la soirée s'affiche maintenant dans la Chronologie, le Livre de campagne et « Précédemment… ».
+
+En détail :
+
+- **Résumé** : avant, une correction faite sur la page de la soirée ne se voyait pas dans la Chronologie, le Livre ni « Précédemment… », qui gardaient le résumé validé en fin de soirée ; le serveur fait maintenant suivre ce résumé, et l'appli affiche le texte corrigé d'abord (les soirées déjà corrigées avant la 2.11 s'affichent juste). Qui peut corriger : tout membre de la campagne (comme pour l'écrire), pas un invité, pas dans une campagne archivée.
+- **Lignes du fil** : dans **Ce soir** pendant la soirée et dans **Chronologie → Voir le fil de la session** après ; le type de la ligne et sa visibilité ne changent pas ; une ligne vide est refusée (pour l'enlever, la supprimer) ; une ligne privée d'un joueur reste invisible pour tous, MJ compris.
+- **Modifications en même temps** : si quelqu'un a corrigé la même note pendant que tu écrivais, l'appli le dit et garde ton texte : **Enregistrer** à nouveau remplace sa version (gardée dans l'historique), **Annuler** garde la sienne.
+- **Pour les développeurs** : `web/src/views/_notes-seance.js` (éditeur en place, partagé par la Chronologie et « Ce soir ») ; `entries.update` fait suivre `data.recap` au corps d'une `session` ; `#/c/<cid>/chronologie?corriger=<id>` ouvre l'éditeur du résumé ; scénario `test_notes_seance.py`.
+
 ## 2.10.0 (7 décembre 2026) — la fiche suit la version de règles, journal de toutes les versions, revue complète
 
 **Pas de migration.** Rien à faire pour l'administrateur, sinon déployer l'archive. Après la mise à jour, chaque variable de réglage du serveur est décrite dans le guide de déploiement (§ 16) et dans `deploy/.env.example`.
