@@ -15,6 +15,7 @@ import { publicRolls, memberLooks, lookOf } from './dice.js';
 import { tvDiceSettings, natureOf, facesOf, critOf } from '../../shared/dicelook.js';
 import { forDisplay as recapForDisplay } from './recap.js';
 import { forDisplay as pollForDisplay } from './polls.js';
+import { tvShown as sceneForDisplay } from './scenes.js';
 import { inviteIssuerOk } from './campaigns.js';
 import { isArchived } from '../lib/archived.js';
 
@@ -154,6 +155,16 @@ function boardView(ctx, actor, token) {
   // salle de donjon révélée par le MJ (2.5, M6) : texte à lire et cadre de la salle, s'il les a envoyés à l'écran
   return { id: e.id, type: 'map', title: e.title, data: rest, board, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null, ...tvExtra(parseJson(r.data), board) };
 }
+/**
+ * 2.9 (M10) : ce que l'écran montre en grand, le plus récent du document ou de la carte révélés et du lieu ou PNJ
+ * envoyé depuis le plan de séance (fiche publiée au groupe seulement : services/scenes.js).
+ */
+function revealedNow(ctx, actor, token, session) {
+  const doc = revealedView(ctx, actor, token, session);
+  const scene = sceneForDisplay(ctx, actor, token, session);
+  if (!doc || !scene) return doc || scene;
+  return String(scene.revealedAt || '') > String(doc.revealedAt || '') ? scene : doc;
+}
 function visibleAsset(ctx, cid, id) {
   return !!ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(String(id), cid);
 }
@@ -179,7 +190,7 @@ export function state(ctx, token) {
     label: row.label || '',
     session,
     combat: combatView(ctx, actor),
-    revealed: revealedView(ctx, actor, token, session),
+    revealed: revealedNow(ctx, actor, token, session),
     board: boardView(ctx, actor, token),
     quote: quoteView(ctx, actor, session),
     // bilan de la soirée envoyé par le MJ (déjà réduit à ce que voit le groupe, sans les lignes retirées)
@@ -236,12 +247,12 @@ export function dice(ctx, token) {
   return { settings, items, combat: !!fight, at };
 }
 
-/** Fichier du document ou de la carte révélés : seulement celui-là, et seulement s'il est publié au groupe. */
+/** Fichier du document ou de la carte révélés (ou portrait du lieu ou PNJ montré, 2.9) : seulement celui-là, publié au groupe. */
 export function asset(ctx, token, assetId) {
   const row = resolve(ctx, token);
   const actor = actorOf(row);
   const session = liveSession(ctx, actor.campaignId);
-  const rev = revealedView(ctx, actor, token, session);
+  const rev = revealedNow(ctx, actor, token, session);
   const brd = boardView(ctx, actor, token);
   const want = String(assetId || '');
   const allowed = [rev?.image, brd?.image].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));

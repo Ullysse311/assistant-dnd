@@ -35,7 +35,7 @@ const FIELDS = {
   quote: [['author', 'text']],
 };
 /** Écran d'appartenance d'un type (fil d'Ariane). */
-const HOME = { quest: 'quetes', rumor: 'rumeurs', theory: 'rumeurs', quote: 'citations', session: 'chronologie', loot: 'butin', debt: 'butin', stash: 'butin', relation: 'relations' };
+const HOME = { quest: 'quetes', rumor: 'rumeurs', theory: 'rumeurs', quote: 'citations', session: 'chronologie', loot: 'butin', debt: 'butin', stash: 'butin', relation: 'relations', plan: 'scenes' };
 
 const entryKey = (ctx, id) => ctx.path(`/entries/${id}`);
 /** Attitude d'un PNJ lisible dans la langue de l'interface (liste fermée ; un ancien texte libre inconnu reste tel quel). */
@@ -412,7 +412,8 @@ function pageView(ctx, id) {
   const e = q.data;
   const ed = ctx.ui.edit && ctx.ui.edit.id === e.id ? ctx.ui.edit : null;
   const home = backTo(e.type);
-  const can = e.canWrite && W.canCreate(ctx) && !e.deletedAt;
+  // 2.9 (M10) : un plan de séance se modifie depuis l'écran Scènes (le serveur refuse le reste)
+  const can = e.canWrite && W.canCreate(ctx) && !e.deletedAt && e.type !== 'plan';
   const d = e.data || {};
   const pills = [W.typePill(ctx, e.type), W.visChip(ctx, e)];
   if (e.collab && e.visibility === 'group') pills.push(`<span class="pill ok" title="${th('wiki.collab.long')}">${icon('users')}<span>${th('wiki.collab')}</span></span>`);

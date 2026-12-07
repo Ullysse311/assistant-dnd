@@ -1,0 +1,110 @@
+/* 2.9 (M10) : conduite de séance en scènes (vue Scènes, panneau « Scène en cours » de l'écran du MJ, bilan d'une
+   soirée). Téléphone d'abord (390 px), PC ensuite ; cibles de 44 px au doigt (acces-2.css), variables du thème. */
+
+.sc-tabs { margin: 0 0 12px; }
+.sc-plans { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.sc-plan .sc-plan-t { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; min-width: 0; }
+.sc-plan .sc-plan-t a { color: inherit; text-decoration: none; }
+.sc-plan .sc-plan-t a:hover { text-decoration: underline; }
+.sc-plan > * + * { margin-top: 6px; }
+.sc-when { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; color: var(--on-muted); }
+.sc-when .ic { width: 1em; height: 1em; flex: none; }
+.sc-when .row { gap: 6px; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.sc-closed { margin-top: 14px; }
+.sc-closed > summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.sc-free { margin-bottom: 12px; }
+
+/* ---------------------------------------------------------------- page d'un plan */
+.sc-plan-head h1 { overflow-wrap: anywhere; }
+.sc-plan-head .row { gap: 6px 10px; }
+.sc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sc-scene { position: relative; display: grid; gap: 6px; padding: 10px 12px; transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1); }
+.sc-scene-h { gap: 8px; align-items: center; min-width: 0; }
+.sc-scene-t { margin: 0; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
+.sc-num { flex: none; display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; border-radius: var(--pill); background: var(--chip); color: var(--chip-ink); font-weight: 800; font-size: .9rem; }
+.sc-grip { cursor: grab; touch-action: none; color: var(--on-muted); }
+.sc-grip:active { cursor: grabbing; }
+.sc-hook { margin: 0; color: var(--on-muted); overflow-wrap: anywhere; }
+.sc-scene-f { gap: 6px 10px; align-items: center; }
+.sc-scene-f > .row { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sc-s-played { border-left: 4px solid var(--ok); }
+.sc-s-live { border-left: 4px solid var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent); }
+.sc-s-skipped, .sc-s-slipped { opacity: .85; }
+.sc-s-slipped .sc-scene-t { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* glisser-déposer (core/dashboard.js) : carte soulevée, repère d'insertion */
+.sc-list > [data-w].dragging { z-index: 30; opacity: .95; box-shadow: 0 18px 40px rgb(0 0 0 / .28); transition: none; pointer-events: none; }
+.sc-list > [data-w].drop-before::before, .sc-list > [data-w].drop-after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 5px; border-radius: 3px; background: var(--brand); z-index: 5; }
+.sc-list > [data-w].drop-before::before { top: -8px; }
+.sc-list > [data-w].drop-after::after { bottom: -8px; }
+.sc-plan-foot { gap: 8px; margin-top: 14px; }
+.sc-pclues .sc-refs, .sc-conduct { margin-top: 6px; }
+
+/* ---------------------------------------------------------------- fiches reliées */
+.sc-refs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-ref { padding: 2px 4px 2px 10px; gap: 4px; font-weight: 600; max-width: 100%; cursor: default; }
+.sc-ref > a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: inherit; text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
+.sc-ref > a:hover span { text-decoration: underline; }
+.sc-ref > a .ic { flex: none; width: 1.05em; height: 1.05em; color: var(--brand); }
+.sc-ref.sc-revealed { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.sc-ref.sc-missing { color: var(--on-muted); padding-right: 12px; font-style: italic; }
+.sc-tvbtn.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.sc-acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sc-acts > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sc-acts .btn.on { background: color-mix(in srgb, var(--ok) 18%, var(--surface)); border-color: var(--ok); }
+
+/* ---------------------------------------------------------------- scène en cours */
+.sc-live { display: grid; gap: 10px; }
+.sc-live-h { gap: 4px 10px; }
+.sc-live-plan { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: inherit; min-height: 44px; overflow-wrap: anywhere; min-width: 0; }
+.sc-live-plan .ic { flex: none; color: var(--brand); }
+.sc-now { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius); border: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 7%, var(--surface)); }
+.sc-now-n { margin: 0; }
+.sc-now-t { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 1.3rem; line-height: 1.2; overflow-wrap: anywhere; }
+.sc-time { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.sc-time .ic { width: 1em; height: 1em; }
+.sc-time.warn .sc-clock { color: var(--warn-ink, var(--ink)); background: color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 4px; padding: 0 4px; }
+.sc-clock { font-variant-numeric: tabular-nums; font-weight: 800; }
+.sc-notes > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.sc-live-btns { gap: 8px; }
+.sc-live-btns .sc-next { flex: 1 1 12em; min-height: 52px; font-size: 1.05rem; font-weight: 800; }
+.sc-then { margin: -2px 0 0; overflow-wrap: anywhere; }
+.sc-upcoming > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.sc-tvon { margin: 0; gap: 8px; align-items: center; }
+.sc-slipq { margin-bottom: 10px; }
+.sc-slipq p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.sc-panel-foot { justify-content: flex-end; margin-top: 8px; }
+.sc-cands .t, .sc-cands .s { overflow-wrap: anywhere; }
+/* listes (scènes à venir, plans à jouer, soirées sans plan) : le détail sous le titre */
+.sc-upcoming .grow .s, .sc-cands .grow .s, .sc-free .grow .s { display: block; }
+.sc-upcoming .grow .t, .sc-free .grow .t { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- éditeurs */
+.sc-pick .sc-picked { min-height: 0; margin: 2px 0 6px; }
+.sc-pick .sc-picked:empty { display: none; }
+.sc-pk { padding: 2px 2px 2px 12px; cursor: default; max-width: 100%; }
+.sc-pk > span { overflow-wrap: anywhere; min-width: 0; }
+.sc-pick .row input { flex: 1 1 auto; min-width: 0; }
+.sc-placef fieldset legend, .sc-slipf fieldset legend { font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- indices à placer, bilan */
+.sc-clues > li { align-items: flex-start; gap: 8px 12px; }
+.sc-clue .t { font-weight: 700; overflow-wrap: anywhere; }
+.sc-clue .s { display: block; color: var(--on-muted); overflow-wrap: anywhere; }
+.sc-clue > .row { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sc-places { list-style: none; margin: 4px 0 0; padding: 0; font-size: .9rem; display: grid; gap: 2px; }
+.sc-places a { overflow-wrap: anywhere; }
+.sc-bilan { margin-top: 14px; }
+.sc-bilan-plan + .sc-bilan-plan { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sc-bilan-list { margin: 6px 0; padding-left: 1.4em; display: grid; gap: 4px; }
+.sc-bilan-list > li > * { vertical-align: middle; }
+.sc-bilan-list > li { display: list-item; }
+.sc-bilan-list .grow { margin-right: 8px; overflow-wrap: anywhere; }
+.sc-bilan-list .pill { margin-left: 6px; }
+
+/* écran de table : lieu ou PNJ montré (portrait ou texte) */
+.tv-rev-npc .tv-img, .tv-rev-place .tv-img { max-height: 62vh; object-fit: contain; }
+
+@media (min-width: 900px) {
+  .sc-scene { padding: 12px 16px; }
+  .sc-now-t { font-size: 1.5rem; }
+}

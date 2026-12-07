@@ -112,7 +112,7 @@ test('écran du MJ par défaut : tous les panneaux, en petit, identifiants stabl
   const src = fs.readFileSync(new URL('../../web/src/views/_vues.js', import.meta.url), 'utf8');
   assert.match(src, /mjDefault = \(\) => \(\{ v: 2, active: 'pdef'/, 'identifiants fixes : le rendu ne recrée pas les panneaux');
   assert.match(src, /ECRAN_MJ_PANELS\.map\(\(id\) => \(\{ id: `w-\$\{id\}`, type: id, size: 's' \}\)\)/, 'tous les panneaux, en petit');
-  assert.equal(ECRAN_MJ_PANELS.length, 11);
+  assert.equal(ECRAN_MJ_PANELS.length, 12); // 2.9 (M10) : « Scène en cours »
   for (const id of ECRAN_MJ_PANELS) assert.ok(parts.fr[`lay.mj.${id}`] && parts.en[`lay.mj.${id}`], `description du panneau ${id}`);
   const fiche = fs.readFileSync(new URL('../../web/src/views/fiche.js', import.meta.url), 'utf8');
   for (const id of ['atks', 'equip', 'magic', 'actfeats', 'res', 'rest', 'xp', 'abil', 'skills', 'bonuses', 'say', 'details', 'feats']) assert.match(fiche, new RegExp(`\\['${id}', '`), `section ${id}`);

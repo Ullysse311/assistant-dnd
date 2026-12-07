@@ -298,6 +298,19 @@ const EXACT = {
   'Seuls l’auteur du sondage et le MJ le ferment.': 'Only the poll’s author and the GM can close it.', 'Seuls l’auteur du sondage et le MJ le retirent.': 'Only the poll’s author and the GM can remove it.',
   'Un sondage se pose depuis la soirée en cours.': 'Polls are asked from the game night in progress.', 'Un sondage ne se modifie pas : retire-le et pose-en un autre.': 'A poll cannot be edited: remove it and ask another one.',
   'Un sondage se vote depuis la soirée en cours.': 'Polls are answered from the game night in progress.',
+  // 2.9 (M10) : plan de séance en scènes
+  'Scène introuvable dans ce plan.': 'Scene not found in this plan.', 'Indice introuvable dans ce plan.': 'Clue not found in this plan.',
+  'Ordre des scènes invalide.': 'Invalid scene order.', 'Ce plan est clos : rouvre-le d’abord.': 'This plan is closed: reopen it first.', 'Geste inconnu.': 'Unknown action.',
+  'Plan de séance introuvable.': 'Session plan not found.',
+  'Fiche liée introuvable : vérifie le lieu, les PNJ, les rencontres, les documents et les indices de la scène.': 'Linked entry not found: check the scene’s place, NPCs, encounters, handouts and clues.',
+  'Un plan de séance compte 40 scènes au plus.': 'A session plan holds at most 40 scenes.', 'Un plan de séance garde 40 indices à placer au plus.': 'A session plan keeps at most 40 clues to place.',
+  'Trop de fiches reliées à une scène : 12 PNJ, 4 rencontres, 8 documents et 12 indices au plus.': 'Too many entries linked to a scene: at most 12 NPCs, 4 encounters, 8 handouts and 12 clues.',
+  'Quelqu’un a modifié ce plan entre-temps. Recharge pour voir sa version.': 'Someone changed this plan in the meantime. Reload to see their version.',
+  'Choisis un autre plan.': 'Pick another plan.', 'Indice introuvable.': 'Clue not found.',
+  'Trop d’indices au même endroit : 12 par scène et 40 par plan au plus.': 'Too many clues in one place: at most 12 per scene and 40 per plan.',
+  'Seul un lieu ou un PNJ se montre sur l’écran de table.': 'Only a place or an NPC can be shown on the table screen.',
+  'Publie d’abord cette fiche au groupe : l’écran de table ne montre que ce que la table peut lire.': 'Publish this entry to the group first: the table screen only shows what the table can read.',
+  'Un plan de séance se prépare depuis l’écran Scènes.': 'Session plans are prepared from the Scenes screen.', 'Un plan de séance se modifie depuis l’écran Scènes.': 'Session plans are edited from the Scenes screen.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 const SMTP_EN = [

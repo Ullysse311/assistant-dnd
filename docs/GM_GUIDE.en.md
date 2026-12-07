@@ -99,6 +99,57 @@ The **GM screen** is arranged like your Home (see "Customizing your interface" i
    - **Publish to the journal**: a note shared with the group (links to the quests and loot it mentions), editable afterwards like any note; players are notified and read it from **Session → Previously…** or **Session recaps**. Removing or restoring a line afterwards also updates the journal, unless you edited the text by hand (it is then kept, only the figures follow). Before it is published, players see nothing.
    - **Statistics** (tab of **Session recaps**): every session of the campaign as tiles and charts (rolls, d20 average against the expected 10.5, damage, creatures defeated, gold, play time; **See the figures** under each chart), and one card per player.
 
+### Scene-by-scene session plan (2.9)
+<!-- aide: scenes -->
+
+**GM → Scenes** (after **Prep**): plan a game night scene by scene, then run it from the GM screen. Whatever is left to place, and whatever was not played, carries over to the next game night. Players, guests and the table screen never see any of it. Only what you send yourself goes out: a revealed handout, an entry shown on the screen, a published clue.
+
+- **Plan a game night**: **New plan**, or **Prepare the plan** under "Upcoming game nights without a plan". Fill in:
+  - a title;
+  - the **Game night**: one planned from availability, or the one in progress;
+  - the **Outing**, for an expedition;
+  - who can see it: **Only me** (the default) or **Every GM**. With **Every GM**, the campaign's other GMs read the plan, edit it and run it. Only you change this setting or delete the plan.
+- **Add a scene**: a title, then any of these:
+  - **Goal or hook**, **Place**, **NPCs**;
+  - **Prepared encounters**, **Handouts to reveal**, **Clues to place**;
+  - **Planned length** and **GM notes** (never shown).
+
+  Entries are linked, not copied: type a name and pick it from the list. A clue that does not exist yet is created for the GMs. An entry linked by another GM that you cannot read shows as "Entry not available".
+- **Change the order**: drag a scene's handle, or use **Move up** and **Move down**. With the keyboard: up and down arrows on the handle. **Undo** reverses each move.
+- **Clues to place** (tab): the clues not yet published to the group, across the whole campaign, sorted into "Not placed yet", "Placed" and "Found, not published yet". **Place…** ticks the scenes where the clue may show up (several are allowed), or files it under "no set scene" in a plan.
+
+**During the game night**, the **Current scene** panel of the GM screen shows the scene being played. On a phone, it is the **Tonight** tab of Scenes. It shows:
+- the time spent, against the planned length;
+- the scene's entries, with one-tap actions:
+  - **Launch** a prepared encounter;
+  - **Reveal** a handout;
+  - **Found?** on a clue: nothing is published on its own, a **Publish to the group** button offers it;
+  - **On the table screen**, for a place or an NPC.
+
+To move on:
+- **Next scene** marks the scene as played and starts the next one.
+- **Skip** sets it aside.
+- **Undo** reverses either one.
+
+The plan attaches itself to the game night in progress when you start its first scene. If no plan is attached, **Play this plan tonight** picks yours.
+
+**On the table screen**, a place or an NPC is shown with its name, its published portrait and its description, but only if it is published to the group. If it is not published yet, **Publish and show** does both in one go (the table will be able to read its entry). The screen shows one entry at a time. **Remove** takes it down. Between a revealed handout and a shown entry, the most recent one is displayed.
+
+**After the game night**, if some scenes were not played, Scenes and the panel offer **Carry over**:
+- tick the scenes to carry over;
+- they go to the top of **A new plan** ("… (continued)") or of **An existing plan**;
+- clues neither found nor published go with them;
+- the original plan is closed (**Reopen plan** if needed).
+
+The **Session recap** also shows the GMs, and only them, the scenes played, the time spent, the clues found and what comes next.
+
+**Several GMs**:
+- An **Every GM** plan is edited and run together. If another GM changed it in the meantime, your change is refused, the plan reloads and you make your change again.
+- During their period, the **guest GM** of an outing sees and runs the plans attached to that outing (shared ones, or their own). They cannot send an entry to the table screen.
+- On an expedition card, **Session plan** opens the outing's plans.
+
+The **Scene-by-scene session plan** module is turned off in **Settings → Modules**.
+
 ## 3. Combat
 <!-- aide: combat rencontres -->
 

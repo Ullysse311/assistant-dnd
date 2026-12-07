@@ -104,11 +104,14 @@ function invalidateBoards(base) {
   for (const [k, e] of cache) if (k.startsWith(p) && k.endsWith('/board')) { cache.set(k, { ...e, stale: true, inval: ++seq }); emit(k); }
 }
 
+const SCENE_TYPES = ['plan', 'session', 'npc', 'place', 'clue', 'handout', 'encounter', 'expedition'];
 /** Correspondance événement temps réel → clés à recharger. */
 export function onEvent(evt) {
   const base = `/api/campaigns/${evt.cid}`;
   // « Premiers pas » (views/_aide.js) : cochés d'après ce qui vient d'être fait (requête légère, relue si affichée)
   if (['entry', 'character', 'dice', 'homebrew', 'member'].includes(evt.kind)) invalidate(`${base}/first-steps`, { exact: true });
+  // 2.9 (M10) : plans de séance (vue Scènes, panneau « Scène en cours ») : le plan, sa soirée et les fiches reliées
+  if (evt.kind === 'entry' && SCENE_TYPES.includes(evt.type)) invalidate(`${base}/scenes`);
   switch (evt.kind) {
     case 'entry': invalidateEntries(base, evt.type); invalidate(`${base}/search`); invalidate(`${base}/activity`); if (evt.type === 'expedition') invalidate(`${base}/expeditions/`); break; // préparatifs (2.4, J2)
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés

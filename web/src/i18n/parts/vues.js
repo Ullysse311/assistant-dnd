@@ -118,6 +118,7 @@ const fr = {
   'lay.start.doneLast': 'La dernière vue ouverte s’ouvrira à ton arrivée.',
   'lay.mj.init': 'Ordre d’initiative, tour suivant ou précédent, bilan du dernier combat.',
   'lay.mj.party': 'Personnages du soir : PV, CA, perceptions passives, états, XP.',
+  'lay.mj.scene': 'Scène en cours du plan de séance : PNJ, lieu, documents, rencontres, indices, scène suivante.', // 2.9 (M10)
   'lay.mj.tools': 'Minuteur, monnaie et compteurs du MJ.',
   'lay.mj.time': 'Heure, lumière, météo, torches et sorts à durée.',
   'lay.mj.inbox': 'Questions et messages des joueurs non lus.',
@@ -273,6 +274,7 @@ const en = {
   'lay.start.doneLast': 'The last view opened will open when you arrive.',
   'lay.mj.init': 'Initiative order, next or previous turn, last combat summary.',
   'lay.mj.party': 'Tonight’s characters: HP, AC, passive scores, conditions, XP.',
+  'lay.mj.scene': 'Current scene of the session plan: NPCs, place, handouts, encounters, clues, next scene.', // 2.9 (M10)
   'lay.mj.tools': 'Timer, coins and GM counters.',
   'lay.mj.time': 'Time, light, weather, torches and timed spells.',
   'lay.mj.inbox': 'Unread questions and messages from players.',

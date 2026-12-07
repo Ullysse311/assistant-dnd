@@ -99,6 +99,57 @@ L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interfa
    - **Publier dans le journal** : une note publiée au groupe (liens vers les quêtes et le butin cités), modifiable ensuite comme toute note ; les joueurs sont prévenus et le relisent depuis **Séance → Précédemment…** ou **Bilans de soirée**. Retirer ou remettre une ligne ensuite met aussi le journal à jour, sauf si tu as modifié le texte à la main (il est alors gardé, seuls les chiffres suivent). Avant publication, les joueurs ne voient rien.
    - **Statistiques** (onglet de **Bilans de soirée**) : toutes les soirées de la campagne en tuiles et en graphiques (jets, moyenne du d20 face aux 10,5 attendus, dégâts, créatures vaincues, or, temps de jeu ; **Voir les chiffres** sous chaque graphique), et une carte par joueur.
 
+### Plan de séance en scènes (2.9)
+<!-- aide: scenes -->
+
+**MJ → Scènes** (après **Préparation**) : prépare une soirée scène par scène, puis conduis-la depuis l'écran du MJ. Ce qui reste à placer et ce qui n'a pas été joué glisse à la soirée suivante. Les joueurs, les invités et l'écran de table n'en voient jamais rien. Seul ce que tu envoies toi-même sort : un document révélé, une fiche montrée à l'écran, un indice publié.
+
+- **Préparer un plan** : **Nouveau plan**, ou **Préparer le plan** sous « Soirées à venir sans plan ». Remplis :
+  - un titre ;
+  - la **Soirée** : une soirée planifiée depuis les disponibilités, ou celle en cours ;
+  - la **Sortie**, pour une expédition ;
+  - le partage : **Moi seul** (par défaut) ou **Tous les MJ**. Avec **Tous les MJ**, les autres MJ de la campagne lisent le plan, le modifient et le conduisent. Toi seul changes ce partage ou supprimes le plan.
+- **Ajouter une scène** : un titre, puis au choix :
+  - **Objectif ou accroche**, **Lieu**, **PNJ** ;
+  - **Rencontres préparées**, **Documents à révéler**, **Indices à placer** ;
+  - **Durée prévue** et **Notes du MJ** (jamais montrées).
+
+  Les fiches sont reliées, pas recopiées : tape leur nom et choisis-les dans la liste. Un indice qui n'existe pas encore est créé pour les MJ. Une fiche reliée par un autre MJ que tu ne peux pas lire s'affiche comme « Fiche non accessible ».
+- **Changer l'ordre** : glisse la poignée d'une scène, ou utilise **Monter** et **Descendre**. Au clavier : flèches haut et bas sur la poignée. **Annuler** défait chaque déplacement.
+- **Indices à placer** (onglet) : les indices pas encore publiés au groupe, sur toute la campagne, rangés en « Pas encore placés », « Placés » et « Trouvés, pas encore publiés ». **Placer…** coche les scènes où l'indice peut apparaître (plusieurs possibles), ou le range « sans scène précise » dans un plan.
+
+**Pendant la soirée**, le panneau **Scène en cours** de l'écran du MJ montre la scène qui se joue. Au téléphone, c'est l'onglet **Ce soir** de Scènes. Tu y vois :
+- le temps passé, face à la durée prévue ;
+- les fiches de la scène, avec leurs gestes d'un toucher :
+  - **Lancer** une rencontre préparée ;
+  - **Révéler** un document ;
+  - **Trouvé ?** sur un indice : rien n'est publié tout seul, un bouton **Publier au groupe** te le propose ;
+  - **Sur l'écran de table**, pour un lieu ou un PNJ.
+
+Pour avancer :
+- **Scène suivante** marque la scène jouée et commence la suivante.
+- **Passer** la laisse de côté.
+- **Annuler** défait l'un ou l'autre.
+
+Le plan se rattache tout seul à la soirée en cours quand tu commences sa première scène. Si aucun plan n'y est rattaché, **Jouer ce plan ce soir** choisit le tien.
+
+**Sur l'écran de table**, un lieu ou un PNJ s'affiche avec son nom, son portrait publié et sa description, mais seulement s'il est publié au groupe. S'il ne l'est pas encore, **Publier et montrer** fait les deux d'un geste (la table pourra lire sa fiche). L'écran montre une seule fiche à la fois. **Retirer** l'enlève. Entre un document révélé et une fiche montrée, c'est le plus récent qui s'affiche.
+
+**Après la soirée**, s'il reste des scènes non jouées, Scènes et le panneau proposent **Faire glisser** :
+- coche les scènes à reporter ;
+- elles partent en tête d'**Un nouveau plan** (« … (suite) ») ou d'**Un plan existant** ;
+- les indices ni trouvés ni publiés les suivent ;
+- le plan d'origine est clos (**Rouvrir le plan** au besoin).
+
+Le **Bilan de la soirée** montre aussi aux MJ, et à eux seuls, les scènes jouées, le temps passé, les indices trouvés et la suite.
+
+**Plusieurs MJ** :
+- Un plan **Tous les MJ** se modifie et se conduit à plusieurs. Si un autre MJ l'a changé entre-temps, ta modification est refusée, le plan est relu et tu recommences.
+- Le **MJ invité** d'une sortie, pendant sa période, voit et conduit les plans rattachés à sa sortie (partagés, ou les siens). Il ne peut pas envoyer de fiche sur l'écran de table.
+- Depuis la carte d'une expédition, **Plan de séance** ouvre les plans de la sortie.
+
+Le module **Plan de séance en scènes** s'éteint dans **Réglages → Modules**.
+
 ## 3. Le combat
 <!-- aide: combat rencontres -->
 

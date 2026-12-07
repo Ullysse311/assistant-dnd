@@ -5,6 +5,8 @@
    Les permissions sont vérifiées par le serveur (services/recap.js) ; cette vue ne fait que les montrer. */
 import { recapsKey, statsKey, useRecap, recapKey, recapBody, recapHead, recapGmBar, statsHtml } from './_bilan.js';
 import { pickSession, toggleHidden } from './_bilan-logic.js';
+import { scenesPlayedHtml } from './_scenes-ui.js'; // 2.9 (M10) : scènes jouées de la soirée (MJ)
+import { hasView } from './_mj.js';
 
 const isGm = (ctx) => ctx.role === 'gm';
 const skel = (n = 3) => `<div class="card" aria-busy="true">${Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[80, 60, 90][i % 3]}%"></span>`).join('')}</div>`;
@@ -32,7 +34,9 @@ function recapPage(ctx) {
   if (q.error) return picker + (q.error.status === 404 ? `<div class="card empty" data-key="rc-unpub"><p>${th('recap.unpublished')}</p></div>` : errHtml(ctx, q.error));
   const r = q.data;
   const canEdit = gm && r.canEdit;
-  return `${picker}<article class="rc-recap${canEdit ? ' rc-gmview' : ''}" data-key="rc-${esc(cur.sessionId)}" aria-labelledby="rc-title">${recapHead(ctx, r, { gm: canEdit })}${canEdit ? recapGmBar(ctx, r) : ''}${recapBody(ctx, r, { gm: canEdit })}</article>`;
+  // 2.9 (M10) : MJ seulement, les scènes du plan de séance de cette soirée (jouées, passées, reportées)
+  const scenes = gm && hasView('scenes') ? scenesPlayedHtml(ctx, cur.sessionId) : '';
+  return `${picker}<article class="rc-recap${canEdit ? ' rc-gmview' : ''}" data-key="rc-${esc(cur.sessionId)}" aria-labelledby="rc-title">${recapHead(ctx, r, { gm: canEdit })}${canEdit ? recapGmBar(ctx, r) : ''}${recapBody(ctx, r, { gm: canEdit })}</article>${scenes}`;
 }
 
 function statsPage(ctx) {

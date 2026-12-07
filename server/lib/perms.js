@@ -55,7 +55,7 @@ export const inGuestScope = (actor, row) => !!row && Array.isArray(actor?.expGm)
  */
 export function entryReadableSql(alias = 'e') {
   const e = alias;
-  return `(${e}.deleted_at IS NULL AND (
+  return `(${e}.deleted_at IS NULL AND (${e}.type <> 'plan' OR @isgm = 1 OR @expgm <> '[]') AND (
     ${e}.owner_id = @uid
     OR ${e}.visibility = 'group'
     OR (${e}.visibility = 'gm' AND @isgm = 1)
@@ -68,6 +68,9 @@ export const sqlParams = (actor) => ({ uid: actor.userId, isgm: actor.isGm ? 1 :
 /** Vérification en JS (même règle que le SQL) — entrée brute de la base. */
 export function canReadEntry(ctx, actor, row) {
   if (!row || row.campaign_id !== actor.campaignId) return false;
+  // 2.9 (M10) : un plan de séance ne se lit qu'en MJ (de la campagne, ou invité d'une sortie) : un ancien MJ redevenu
+  // joueur ne relit plus le sien (les autres MJ ont pu y écrire) ; le détail des droits est dans services/scenes.js
+  if (row.type === 'plan' && !actor.isGm && !(Array.isArray(actor.expGm) && actor.expGm.length)) return false;
   if (row.deleted_at) return row.owner_id === actor.userId;
   if (row.owner_id === actor.userId) return true;
   if (row.visibility === 'group') return true;

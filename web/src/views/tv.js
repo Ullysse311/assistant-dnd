@@ -120,7 +120,9 @@ function revealedHtml(ctx, r) {
     }
     visual = `<div class="tv-map">${svg}</div>`;
   } else if (r.image) visual = `<img class="tv-img" src="${esc(r.image)}" alt="${esc(r.title)}">`;
-  return `<section class="tv-panel tv-rev" aria-labelledby="tv-rev-h"><h2 id="tv-rev-h">${icon(r.type === 'map' ? 'map' : 'scroll')}${th(r.type === 'map' ? 'soir.tv.map' : 'soir.tv.doc')}</h2>
+  // 2.9 (M10) : lieu ou PNJ montré depuis le plan de séance (fiche publiée au groupe)
+  const [ic, k] = { map: ['map', 'soir.tv.map'], place: ['pin', 'scn.tv.place'], npc: ['user', 'scn.tv.npc'] }[r.type] || ['scroll', 'soir.tv.doc'];
+  return `<section class="tv-panel tv-rev tv-rev-${esc(r.type)}" aria-labelledby="tv-rev-h"><h2 id="tv-rev-h">${icon(ic)}${th(k)}</h2>
     <h3 class="tv-revt">${esc(r.title)}</h3>${visual}${!visual && r.body ? `<div class="prose tv-body">${ctx.md(String(r.body).slice(0, 1200))}</div>` : ''}</section>`;
 }
 
