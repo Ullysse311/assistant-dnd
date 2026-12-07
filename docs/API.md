@@ -301,6 +301,11 @@ Liens vers les règles (client, au rendu) : un `[[Nom]]` resté sans fiche devie
 - `relation` : `from: entryId|characterId`, `to: entryId|characterId`, `attitude: -3..3`, `note`.
 - `map` : `image: assetId`, `width`, `height` ; carte quadrillée (format complet en tête de `shared/mapdata.js`) : `grid: { kind: 'square'|'hex', cols, rows, cell, orient, ox, oy, cells (RLE), feat (RLE, routes et villages, toute grille), pal?: 'dungeon'|'terrain' }` — depuis la 2.2, toute grille accepte les lettres du souterrain (`#.+~%>_`) **et** de l'extérieur (`pfhmws`), `pal` est la palette retenue par l'éditeur (absente : carrés → souterrain, hexagones → extérieur) ; `fog: { on, rev (RLE r/h), ann? }`, `labels`, `symbols`, `rooms`, `notes`, `gen: { type, seed, density, cols, rows, orient, v, grid?: 'square'|'hex', conv?: true }` (`grid` : forme générée quand elle n'est pas celle du type ; `conv` : carte convertie, la graine ne la recalcule plus), `playerImage`. Lecture : un lecteur qui n'est ni l'auteur ni MJ reçoit la projection (`projectMapData` : cases cachées en « ? », sans `gen`, `notes`, `rooms`, ni éléments `gm`) ; écriture de la grille réservée à l'auteur et au MJ (`guardMapWrite`, 400 `bad_map` si illisible). `pin` (enfant de la carte) : `x`, `y` (0..1), `entryId`, `revealed: bool`, `path: [[x,y]…]`. **Plateau de jeu** (2.2, format en tête de `shared/board.js`) : `map.data.board = { tokens: [{ id, k: pc|npc|monster|treasure|trap|object|marker, name, x, y (centre, unités de carte), size: T|S|M|L|H|G, color?, hidden?, ctrl? (joueur qui le déplace), charId?, combatantId?, srd? (MJ), note? (MJ) }], templates: [{ id, shape: cone|sphere|line|cube, x, y, dir (degrés), size (pieds), color? }], playersMove, ft (pieds par case), tv?, tvAt?, vision? }` ; `vision` (2.5, M9, format en tête de `shared/vision.js`) : `{ on, reveal, ambient: 'bright'|'dim'|'dark'|'clock', lights: [{ id, tok? | x, y, kind: torch|lantern|lanternLow|lamp|candle|light|daylight|continual|produce|dancing|darkness|custom, bright, dim (pieds), dark?, track? (id d'un suivi de `settings.clock.trackers` : éteinte à sa fin), off?, name? }] (60 au plus), dv?: { [jeton]: pieds }, open?: [indices des portes ouvertes] }` ; jamais écrit par `PATCH` de l'entrée (gardé tel quel) ni servi avec elle : routes `…/board`. **Carte de région vivante** (2.4, M5, format en tête de `shared/region.js`) : `map.data.region = { on, home, dist, miles, pace, sight, clock, enc: ask|auto|off, party, routes: [{ id, exp, title, by, steps: [{ i, at, min, t, road?, enc?: { need, env, diff, roll?, hit? } }], end? }], cells: { [indice]: { d?: 0..3, log?: [{ id, text, at, by, gm? }] } } }` ; même règle que le plateau : routes `…/region`. **Salles de donjon** (2.5, M6, `shared/rooms.js`) : chaque salle de `rooms` (`{ x, y, w, h }`, clé du MJ, jamais projetée) peut porter `id` (stable, `r…`, posé par l'éditeur à la première fiche : pièges et écran de table la désignent par lui), `name` (80), `read` (texte à lire, 2000), `note` (description du MJ, 2000), `enc` (identifiant d'une rencontre) et `loot` (600) ; validés par `validateMapData` (identifiants uniques), gardés au déplacement, à la conversion de grille et à la nouvelle génération de même taille. **Donjon d'une carte** (2.5, M6 + M8) : `map.data.dungeon = { traps: [{ id, ref: 'srd:<id>'|'hb:<entrée>', tier (0-3), st: armed|found|disarmed|spent, room? (id de salle), tok? (jeton caché du plateau), x?, y? (case), name?, note?, fired?, log?: [{ k: search|disarm|trigger|found|disarmed|armed|note, at, req?, combat?, total?, detail?, dc?, ab?, type?, onSave?, chars?, n? }] }], tv?: { room, at, text?, title? }, launch?: { room, enc, combat, created, added, tokens, before, at } }` (format en tête de `shared/traps.js`) ; même règle que le plateau : routes `…/dungeon`.
 - `trap` (2.5, M8) : piège maison du MJ (`visibility: 'gm'`), `data` = forme normalisée par `shared/traps.js normalizeTrap` (`{ trigger, duration, fx: { en, fr }, magic, resets, onSave, checks, conds, tiers: [{ lv?, sev?, save?, dmg: [{ dice, type, avg }], area?, depth?, esc? }] }`) ; créé, modifié et supprimé seulement par les routes `/traps` (403 par les routes communes des entrées).
+- `plan` (2.9, M10) : plan de séance du MJ, visibilité `private` (moi seul) ou `gm` (tous les MJ), jamais `group` ni `custom`. Il est créé, modifié et conduit seulement par les routes `/scenes`. `POST /entries` et `PATCH /entries/:id` répondent 403 pour ce type ; `DELETE` (corbeille) et `restore` restent ceux des entrées, pour l'auteur. Seuls un MJ et le MJ invité de la sortie rattachée le lisent, même par les routes communes. La forme de `data` est décrite en tête de `shared/scenes.js`.
+  - Champs du plan : `{ v: 1, sessionId, expeditionId, planned, status: draft|live|closed, startedAt, closedAt, current, scenes: [scène], clues: [entryId], found: [{ id, scene, at }], tv: { id, at } | null, from, to }`.
+  - Une scène : `{ id, title, hook, place, npcs, encounters, handouts, clues, notes, minutes, status: todo|live|played|skipped|slipped, startedAt, spent (secondes), playedAt, from, to }`.
+  - Les fiches sont reliées par leur identifiant (rien n'est recopié) : lieu `place`, PNJ `npc`, rencontres `encounter`, documents `handout`, indices `clue`.
+  - `sessionId` et `expeditionId` sont dans `data`, pas dans les colonnes `session_id` et `parent_id` : un plan n'entre ni dans le fil de la séance ni dans les enfants de l'expédition.
 - `expedition` : `status: proposed|scheduled|done|cancelled`, `goal`, `date`, `time`, `signups: [{ userId, characterId, at }]`, `max`, `gmApproved: bool`, `route?` (2.4, M5 : `{ mapId, n (cases parcourues), min (minutes de marche), from, to (indices de case), end }`, résumé écrit par les routes `/region` ; ignoré à la création, gardé au PATCH), `packing?` (2.4, J2 : `{ days, off: [besoins de base retirés], custom: [{ id, label, need }], pledges: { [characterId]: { userId, items: { [besoin]: qty }, at } } }`, écrit seulement par les routes `/packing` : ignoré à la création, et un PATCH garde toujours celui du serveur), `gm?` (2.6, M13 : MJ de la sortie `{ userId, guest, from?, until?, by, at }` — `guest: true` pour un joueur ou un invité, dates AAAA-MM-JJ dans le fuseau de la campagne — écrit seulement par `POST …/expeditions/:id/gm`), `handover?` (2.6 : `{ id (note de passation), by, at }`, écrit seulement par `POST …/expeditions/:id/handover`) : `gm` et `handover` sont ignorés à la création et gardés au PATCH, comme `packing` et `route`. Une `session` lancée depuis une sortie porte `data.expeditionId` (écrit seulement par `POST …/expeditions/:id/session`, gardé au PATCH).
 - `calendar` (disponibilités) : `slots: [{ date, time }]`, `answers: { [userId]: { [slotIndex]: 'yes'|'maybe'|'no' } }`, `chosen`.
 - `question` (boîte « Au MJ ») : visibilité `gm` par défaut, `resolved: bool`, `answer`.
@@ -453,6 +458,87 @@ Sondage (vue, 2.8) : `{ id, sessionId, question, secret, duration, openedAt, end
 
 Combat (vue) : `{ id, status, round, turnId, order: [{ id, name, init, kind, characterId, ownerId, conditions, hidden, hp?, hpState?, ac?, timers? }], log, dealt: { real, asked }, canDrive, version, maps }`. `maps` (2.2, combat en cours seulement, sinon `[]`) : `[{ id, title }]`, cartes lisibles par le lecteur dont le plateau a un jeton relié à un combattant de ce combat (`combatantId`) ; pour qui n'a pas la vue complète de la carte, seulement si un jeton relié lui reste visible après projection (un jeton caché ne trahit pas la carte). Des jetons reliés ou déliés (`POST …/board`) envoient `{ kind: 'combat', action: 'linked' }`. `timers` (meneur seulement) : `[{ cond, rounds, edge, ref, refName, round, left, expired }]` — une durée est une position d'expiration (round `round`, début ou fin du tour de `ref`) ; à « Suivant », une durée écoulée laisse une ligne secrète `expire` au journal, l'état n'est jamais retiré d'office. `dealt` : dégâts infligés lisibles par ce lecteur sur tout le journal (`real` : PV réellement perdus ; `asked` : annoncés, plus grands quand les PV restants les ont plafonnés). Le meneur (MJ ou lanceur) voit les combattants cachés et les PV des monstres. Un personnage joueur n'a qu'une vérité : ses PV, ses états et son épuisement (`exhaustion`) sont ceux de sa fiche ; `conditions` sur un PJ passe par le moteur de règles de sa fiche (annulable) et n'est permis qu'à son joueur (sinon 403, code `pc_owner_only`, message traduit). **Créature d'un personnage** (2.5, J3) : `creatureJoin { characterId, creatureId, init? }` (joueur du personnage ou meneur, 403 sinon ; 404 si elle n'est plus sur la fiche ou pour une forme sauvage ; 409 si elle y est déjà ; 400 si elle est à 0 PV ou renvoyée ; le destrier sans `init` prend celle de son cavalier ; aussi `combatants: [{ creature: { charId, id }, init? }]` à la création) ajoute un combattant `{ kind: 'ally', ownerId: joueur, creature: { charId, id } }` : son joueur passe son tour (`next`). Ses PV, sa CA et ses états sont lus sur la fiche (une seule vérité) ; `update { hp?, damage?, ac? }` et `conditions` sur ce combattant passent par les actions `creatureHp`, `creatureSet` et `creatureCond` de la fiche (joueur ou MJ ; sinon 403 `creature_owner_only`), les dégâts de zone aussi. `next` saute une créature à 0 PV ou renvoyée ; elle ne se cache pas. Vue : `hp`, `ac` pour qui voit la fiche en entier, sinon `hpState` et `conditions` selon le partage, plus `creature: { charId, id, kind }` et `canEdit`. En Forme sauvage, la CA d'un personnage dans le combat est celle de la bête.
 
+### Plan de séance en scènes (2.9, M10) : MJ seulement
+
+Module `scenes` (A14 ; éteint : 403 `module_off` partout et rien sur l'écran de table). Toutes les routes répondent 403 « Réservé au MJ. » à un joueur, un invité ou un ancien MJ redevenu joueur. Le **MJ invité** d'une sortie (2.6, M13), pendant sa période, voit et conduit les plans rattachés à sa sortie s'ils sont partagés (`gm`) ou à lui ; il ne crée un plan que pour sa sortie, ne l'en détache pas et ne montre rien sur l'écran de table.
+
+Un plan illisible donne 404. Seul l'auteur change `visibility` ou supprime le plan. Les autres MJ modifient et conduisent un plan `gm` comme le leur.
+
+Plan (vue) :
+```
+{ id, title, body, visibility, ownerId, ownerName, mine, canEdit, canTv, version, createdAt, updatedAt,
+  status, current, startedAt, closedAt, from, to,
+  session: { id, title, status, date, time, number, startedAt, endedAt, expeditionId } | { id, missing: true } | null,
+  expedition: { id, title, status, date, time, lead } | { id, missing: true } | null,
+  scenes: [{ …scène, spentNow, place: <réf> | null, npcs: [<réf>], encounters: [<réf>], handouts: [<réf>], clues: [<réf>] }],
+  clues: [<réf>], found, tv: { id, at, ref } | null,
+  totals: { count, planned (minutes), plannedLeft (minutes), spent (secondes), todo, live, played, skipped, slipped, clues, found },
+  now }
+```
+
+Une fiche reliée (`<réf>`) est résolue à chaque lecture avec les droits du lecteur :
+- lisible : `{ id, type, title, visibility, revealed (publiée au groupe), mine }`, plus selon le type :
+  - lieu et PNJ : `excerpt`, `role?`, `attitude?`, `region?`, `summary?`, `portrait?`, `dead?` ;
+  - rencontre : `used` (déjà lancée), `count` (créatures) ;
+  - document : `revealAt` ;
+  - indice : `excerpt` ;
+- illisible ou supprimée : `{ id, missing: true }`.
+
+Résumé (listes) : `{ id, title, visibility, ownerId, ownerName, mine, status, version, session, expedition, current: { id, title } | null, scenes: [{ id, title, status }], totals, unplayed, from, to, planned }`.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/campaigns/:cid/scenes[?all=1]` | `{ items: [résumé], closedCount, canCreate, gm, expeditions, sessions }`. Ordre des plans : en cours, puis ouverts par date de soirée, puis clos (les 20 derniers, ou tous avec `all=1`). `expeditions` : sorties où rattacher un plan. `sessions` : soirées à venir et soirée en cours |
+| POST | `/campaigns/:cid/scenes` | `{ title (120), body? (notes, 20 000), visibility?: private\|gm (défaut private), sessionId?, expeditionId?, scenes?, clues? }` → 201 plan. Erreurs : soirée ou sortie inconnue, 400 ; MJ invité sans sa sortie, 403 |
+| GET / PUT | `/campaigns/:cid/scenes/:id` | PUT `{ ifVersion?, title?, body?, visibility?, sessionId?, expeditionId?, scenes?: [scène], clues?: [entryId] }` → plan (détails sous le tableau) |
+| POST | `/campaigns/:cid/scenes/:id/ops` | Geste de conduite `{ op, args }` → plan (liste des gestes sous le tableau) |
+| POST | `/campaigns/:cid/scenes/:id/slip` | Faire glisser vers la soirée suivante (détails sous le tableau) → `{ source, target, moved, clues }` |
+| POST | `/campaigns/:cid/scenes/:id/tv` | MJ de la campagne seulement : `{ entryId }` (lieu ou PNJ lisible ; vide = retirer) → plan (détails sous le tableau) |
+| GET | `/campaigns/:cid/scenes/current` | Panneau « Scène en cours » → `{ session, plan, candidates, toSlip, upcoming, sessions }` (détails sous le tableau) |
+| GET | `/campaigns/:cid/scenes/clues` | Indices à placer sur toute la campagne → `{ items, plans }` (détails sous le tableau) |
+| PUT | `/campaigns/:cid/scenes/clues/:id` | `{ places: [{ plan, scene \| null }] }` (`scene: null` : indice du plan, sans scène précise) : l'indice est placé là et retiré de ses autres places dans les plans ouverts → comme `GET …/clues`. Au-delà de 12 par scène ou 40 par plan : 400 |
+| GET | `/campaigns/:cid/scenes/session/:sid` | Bilan d'une soirée (MJ) : `{ items: [{ id, title, status, totals, to, scenes: [{ id, title, status, minutes, spent, to }], found: [{ id, title \| null, revealed }] }] }` |
+
+**PUT `/campaigns/:cid/scenes/:id`** :
+- Les scènes envoyées remplacent la liste ; une scène connue garde son état de jeu, que seuls les gestes changent.
+- Bornes : 40 scènes, 40 indices de plan ; par scène 12 PNJ, 4 rencontres, 8 documents et 12 indices. Au-delà : 400.
+- Fiche reliée inconnue, illisible ou d'un autre type : 400 `bad_link` (`id`).
+- `ifVersion` dépassé : 409, avec `current` (le plan à jour).
+- `visibility` changée par un autre que l'auteur : 403.
+
+**Gestes de `POST …/ops`** :
+- `start { scene }` : commencer une scène (la scène en cours est marquée jouée) ;
+- `next` : la scène en cours est jouée, la suivante à jouer commence ;
+- `played { scene }`, `skip { scene }`, `reset { scene }` : jouée, passée, remise à jouer ;
+- `found { clue, scene?, on? }` : indice trouvé, une fois par plan ; `on: false` le retire. Rien n'est publié ;
+- `reorder { ids }` : ordre complet ; `move { scene, to }` : une scène vers la position `to` ;
+- `close`, `reopen` : clore ou rouvrir le plan.
+
+`start` et `next` rattachent le plan à la soirée en cours s'il n'est rattaché à aucune soirée commencée. Une soirée planifiée reste notée dans `planned`. Erreurs (400) : `scene_no_scene`, `scene_no_clue`, `scene_bad_order`, `scene_closed` (plan clos), `scene_bad_op`.
+
+**`POST …/slip`** : `{ to? (plan ouvert) | title?, sessionId?, expeditionId? (nouveau plan), scenes?: [idScène], clues?: bool }`.
+- Par défaut, les scènes à jouer, en cours et passées partent en tête du plan d'arrivée, avec un état neuf.
+- Dans le plan d'origine, elles restent, marquées `slipped`, et ce plan est clos.
+- Avec `clues` (vrai par défaut), les indices ni trouvés ni publiés rejoignent les indices du plan d'arrivée.
+- Tout se fait en une transaction.
+
+**`POST …/tv`** :
+- Le lieu ou le PNJ doit être publié au groupe, sinon 409 `not_published`. Un autre type donne 400.
+- Un seul envoi à la fois pour toute la campagne : l'envoi retire les autres.
+- Avis `{ kind: 'tv', action: 'scene' }` aux écrans de table.
+
+**`GET …/current`** :
+- `plan` : le plan rattaché à la soirée en cours. Sinon, dans l'ordre : celui de sa sortie, un plan commencé sans soirée, le plan de la soirée planifiée du même jour.
+- `candidates` : plans ouverts proposés quand aucun plan n'est rattaché à la soirée en cours.
+- `toSlip` : plans dont la soirée est finie et qui ont des scènes non jouées.
+- `upcoming` : les 3 prochains plans.
+
+**`GET …/clues`** :
+- `items` : `[{ id, title, excerpt, visibility, mine, found, places: [{ plan, planTitle, scene, sceneTitle, status }] }]`, les indices lisibles pas encore publiés au groupe.
+- `plans` : plans ouverts et leurs scènes, pour « Placer… ».
+
+Temps réel : avis `{ kind: 'entry', type: 'plan' }` aux seuls lecteurs du plan, ceux d'avant et d'après un changement de partage ; le client relit alors `…/scenes`. Un changement d'entrée `session`, `npc`, `place`, `clue`, `handout`, `encounter` ou `expedition` fait aussi relire `…/scenes`.
+
 ## Bilan de la soirée et statistiques de la compagnie
 
 Calculés par le serveur (`services/recap.js`, textes et distinctions dans `shared/recap.js`) **pour le groupe, jamais pour le lecteur** : seulement ce que tous les membres voient. Jets : ceux des joueurs publiés au groupe (jamais un jet privé, « au MJ » ni du MJ) ; détail par joueur (20 et 1 naturels, plus haut total, dégâts de ses jets) seulement pour qui partage ses statistiques de dés (`prefs.diceStats`), les autres comptent dans les totaux de la table (`withheld`). Combats : vue d'un non-MJ (aucune créature cachée). Compagnie : dégâts subis, soins reçus (PV vraiment rendus) et jets contre la mort des personnages partagés « en entier » avec le groupe, chutes à 0 PV aussi en partage « état », rien en partage « nom seul ». Butins, quêtes et citations publiés au groupe ; XP du MJ.
@@ -502,6 +588,7 @@ Un jeton « affichage » par écran (télévision, tablette posée sur la table)
 | GET | `/display/:token` → `poll`, `invite` | (2.8) `poll` : le sondage du moment de la soirée en cours (comme `…/polls/current`), sans `by.id`, `mine` ni droits, **jamais de nom pour un vote secret**, sinon `null`. `invite` : `{ url, role, expiresAt, until }` seulement quand le MJ y a envoyé une invitation (`PUT …/display/invite`), sinon `null` |
 | GET / PUT / DELETE | `/campaigns/:cid/display/invite` | (2.8, A11) MJ seulement (403 sinon). PUT `{ token }` (le jeton brut de l'invitation qu'il vient de créer ; 400 s'il est mal formé, 404 si l'invitation n'est pas de cette campagne, a servi, est révoquée ou expirée ; même limite de fréquence que la connexion, 429) : le QR code de son adresse s'affiche sur l'écran de table **15 minutes au plus**. Le jeton n'est gardé qu'**en mémoire** du serveur (jamais en base ni dans un journal) ; il disparaît dès que l'invitation sert, est révoquée ou expire, au redémarrage du serveur, ou par DELETE. GET / PUT / DELETE → `{ shown: false }` ou `{ shown: true, ref, role, until, expiresAt }` (jamais le jeton ni l'adresse). Avis SSE `{ kind: 'tv', action: 'invite' }` aux MJ et aux écrans de table. Sans ce geste, l'écran de table ne montre jamais de QR code |
 | GET | `/display/:token` → `board` | (2.2) `{ id, type: 'map', title, data (carte projetée), board (plateau projeté comme pour le groupe), image }` de la carte mise « Sur l'écran de table » par le MJ (publiée au groupe ; la plus récente), sinon `null`. 2.5 (M6) : + `focus: { x, y, w, h }` (salle montrée par le MJ, unités de carte, seulement si elle est au moins en partie révélée) et `read: { title?, text?, at }` (nom et texte à lire choisis par le MJ), absents si le MJ a retiré la salle ou remis une autre carte à l'écran depuis |
+| GET | `/display/:token` → `revealed` (2.9, M10) | peut aussi être `{ id, type: place\|npc, title, body (4 000 caractères), revealedAt, image }` : le lieu ou le PNJ que le MJ a envoyé depuis son plan de séance (`POST …/scenes/:id/tv`), s'il est toujours publié au groupe, que le module `scenes` est allumé et que l'envoi date de la soirée en cours. Entre ce lieu ou PNJ et le document ou la carte révélés, l'écran reçoit le plus récent. `image` : le portrait seulement s'il est publié au groupe. Rien d'autre du plan ne sort |
 | GET | `/display/:token/assets/:id` | seulement le fichier du document ou de la carte révélés (ou de la carte sur l'écran de table), et seulement s'il est publié au groupe |
 | GET | `/display/:token/dice` | sans compte, `Cache-Control: no-store` : `{ settings: { show, combatOnly, duration, size }, items: [{ id, at, who: { key, name, character, gm }, look, nature, label, expr, total, nat, crit, fumble, nat20, nat1, adv, dis, physical, faces, more }], combat, at }` : les 10 derniers jets **publiés au groupe** des trois dernières heures (jamais un jet privé ni un jet « au MJ », même du MJ), aucun si le MJ a coupé l'affichage, seulement ceux du combat en cours avec `combatOnly` ; `who.key` est un repère opaque propre à la campagne (ni identifiant de compte ni de personnage) ; `crit`/`fumble` : jets d'attaque seulement (ou de nature inconnue), sinon `nat20`/`nat1` ; `faces` : 20 dés au plus (`more` : le reste) ; `at` : heure du serveur (l'écran n'anime que les jets de moins de 15 s) |
 | GET | `/display/:token/events` | **SSE** : `hello`, puis `change` (`{ kind, id, action }` des entrées publiées, du combat, des personnages, des réglages de la campagne et des jets **publics** `kind: dice`) : l'écran relit alors `/display/:token` (ou `/display/:token/dice` pour un jet). Un jet privé ou « au MJ » n'est jamais annoncé à l'écran. Coupé à la révocation |
