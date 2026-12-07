@@ -107,6 +107,7 @@ const lignes = paires(dimensions('chantier'), { graine: 1, completes: ['acteur',
 - **Migrations additives** : analyse du SQL de chaque migration (ni `DROP`, ni `RENAME`, ni `ALTER … DROP`, ni colonne ajoutée `NOT NULL` sans `DEFAULT`, `IF NOT EXISTS` sur chaque `CREATE`). Les migrations 001 et 004, publiées avant la règle, sont des exceptions justifiées : une migration publiée ne se modifie jamais.
 - **Insertions HTML échappées** (heuristique sur l'arbre syntaxique, analyseur d'ESLint) : champ écrit par les membres (`x.title`, `x.name`, `x.body`…) inséré dans un gabarit HTML sans `esc()`, `md()` ou `th()` ; variables de `t()` insérées telles quelles ; variable donnée à `innerHTML`, `outerHTML` ou `insertAdjacentHTML` ; titre ou corps d'une feuille.
 - **Aucun secret** : formats réels des clés (Anthropic, AWS, GitHub, Slack, Google, clés privées, mot de passe dans une adresse) ; valeurs vides pour les secrets de `deploy/.env.example`.
+- **Frontières des domaines** (2.13, BK5) : chaque service de `server/services` est rangé dans un domaine du manifeste `server/domaines.js`, et n'utilise d'un service d'un autre domaine que l'interface publique de ce domaine (`test/forge/lib/domaines.mjs` ; voir `docs/ARCHITECTURE.md`, « Modules de domaine »).
 - **Lint**, et **types** si `npm run typecheck` existe (ignoré proprement sinon).
 
 Les exceptions justifiées sont dans `test/forge/donnees/exceptions-qa2.json` (une raison par ligne). Un vrai défaut se corrige, avec un test qui l'aurait attrapé.

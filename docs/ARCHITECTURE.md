@@ -36,7 +36,8 @@ server/
                       log, safekeys (garde contre la pollution de prototype), tar et zip (archives sans dépendance), audit (journal d'administration),
                       login-limit, modules (modules éteints, 2.6), archived (campagne archivée, 2.6), precompressed (client précompressé et cache, 2.7),
                       essai (environnement d'essai, 2.7), totp et webauthn (double authentification, 2.7), smtp (client SMTP maison, 2.7),
-                      former (comptes supprimés, « Ancien membre », 2.8)
+                      former (comptes supprimés, « Ancien membre », 2.8), fuseau (fuseau d'une campagne et dates locales, 2.13)
+  domaines.js         manifeste des modules de domaine (2.13, BK5) : chaque service dans un des six domaines, interfaces publiques
   services/           logique métier réutilisée par l'API REST, le MCP et l'IA
                       (entries, characters, campaigns, sessions, loot, combat, dice, srd, search…)
   routes/*.js         chaque fichier exporte `export default function (router, ctx) {}` ; chargés automatiquement
@@ -292,6 +293,24 @@ Chaque fonctionnalité donne ses fichiers, son stockage et ses règles de droits
 ## Services (server/services/*) : la seule porte d'accès aux données
 
 Chaque fonction prend `(ctx, actor, …)` où `actor = { user, campaignId, role }` et applique les permissions. L'API REST, les outils MCP et l'IA appellent les MÊMES services. Exemples : `entries.list(ctx, actor, {type, q, limit, cursor})`, `entries.get`, `entries.create`, `entries.update(…, {ifVersion})`, `entries.setVisibility`, `entries.remove`, `characters.applyAction(ctx, actor, id, action, args)` (utilise `shared/rules`), `search.query(ctx, actor, q)`.
+
+### Modules de domaine (2.13, BK5)
+
+Les services sont rangés en **six domaines** aux frontières explicites, sans déplacer de fichier : le manifeste `server/domaines.js` (`DOMAINES`, lu seulement par les vérifications) donne pour chaque domaine son nom FR/EN, son rôle, ses services et son **interface publique** (service → noms exportés que les autres domaines ont le droit d'utiliser).
+
+| Domaine | Services | Interface publique (appelée par les autres domaines) |
+| --- | --- | --- |
+| `compte` (comptes et serveur) | users, account, mfa, secrets, notifications, mail, mailtexts, courriels, maildigest, admin, dashboard, health, alerts, errorlog, backups, offsite, help, announcements, aiusage, ai | `notifications.notifyUser/notifyMembers`, `secrets.getSecret`, `users.createUser` |
+| `campagne` (campagne et base commune) | campaigns, lifecycle, quotas, campaignarchive, importer, exporter, entries, entryremove, activity, assets, search, slack, layouts, achievements | `entries.*` (create, get, list, update, remove, notify, present, autoLink, invalidateNames), `activity`, `assets.save`, `campaigns.checkSettings/inviteIssuerOk`, `quotas` (IA, place), `search.search`, `achievements.compute` |
+| `personnage` (fiches) | characters, classic, creatures, gmmarks, bonuses, xp, gifts, sheetsummary, chronicle, downtime | `characters.applyAction/get/list/hpState/createSync/loadRules/rulesSync`, `sheetsummary`, `chronicle.forBook`, `gifts.decline` |
+| `table` (soirée en direct) | sessions, combat, dice, rollrequests, polls, pollview, safety, display, recap, board, vision, loottake | `combat.current/op/start`, `board.get/op`, `display` (écran, invitations), `rollrequests.create/playerChars`, `sessions.digest/feed/start`, `polls.remove`, `pollview.pollView`, `recap.combatSummary` |
+| `monde` (monde et règles) | srd, homebrew, cartes, region, marches, packing, reminders, gameevents | `srd`, `homebrew` (fiches résolues), `cartes` (garde-fous et projection des cartes), `gameevents.onSettingsChange`, `reminders.dueReminders` |
+| `mj` (outils du MJ) | encounters, scenes, dungeon, followers, ambiance, gmteam, shops | `followers` (combat, préparatifs, rapport), `ambiance.forget/remove`, `shops.buy/costOf/refund`, `dungeon.tvExtra`, `scenes.tvShown` |
+
+- **Vérification** : `test/forge/lib/domaines.mjs`, sous-contrôle « domaines » de QA2 (Forge, chaque niveau) et `test/server/domaines.test.js` (`npm test`). Analyse sur l'arbre syntaxique (espree) des imports entre services : imports nommés, par défaut, espaces de noms (`import * as x` : chaque `x.nom` du fichier), réexportations. Refusés : un service absent du manifeste (ou rangé deux fois, ou inexistant), un nom d'un autre domaine hors de son interface, un espace de noms d'un autre domaine utilisé autrement que par `x.nom` (accès calculé, objet passé tel quel), `export *` ou `import()` dynamique vers un autre domaine, une interface qui cite un nom que le service n'exporte plus. À l'intérieur d'un domaine, les imports sont libres.
+- **Hors domaines** : `server/routes` (REST), `server/mcp` (connecteur), `server/lib`, `server/index.js`, `server/app.js` sont des adaptateurs et appellent tout service exporté ; `shared/` reste la logique pure commune au client et au serveur.
+- **Traversées corrigées** : le fuseau d'une campagne et les dates locales (`campaignTz`, `zonedToUtc`, `localDate`) quittent `services/reminders.js` pour `server/lib/fuseau.js` (réexportés par `reminders.js` pour les appelants existants) : `quotas` (campagne) et `maildigest` (compte) ne dépendent plus d'un service du monde pour une conversion de dates. Les autres traversées existantes sont légitimes et déclarées (commentaire en face de chaque ligne de l'interface).
+- **Ajouter un service** : le ranger dans son domaine ; si un autre domaine l'appelle, ajouter la fonction précise à l'interface (jamais tout un service). Le message d'erreur dit quelle ligne ajouter.
 
 ## API REST
 

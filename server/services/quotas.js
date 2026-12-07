@@ -8,7 +8,7 @@ import { AppError, forbidden, notFound } from '../lib/errors.js';
 import { int, oneOf } from '../lib/validate.js';
 import { logAdmin } from '../lib/audit.js';
 import { parseJson } from '../db/index.js';
-import { campaignTz, localDate } from './reminders.js';
+import { campaignTz, localDate } from '../lib/fuseau.js';
 import { AI_PERIODS, QUOTA_LIMITS, mbOf, periodKey } from '../../shared/campagnes.js';
 import { CAP_LIMITS } from '../../shared/aicost.js';
 
