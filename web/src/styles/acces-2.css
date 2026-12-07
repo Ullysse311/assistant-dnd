@@ -8,9 +8,10 @@
      36 à 42 px au doigt ; « :root » les passe devant */
   :root :is(.esp-nav .chip, .chip.esp-sm, .esp-switch .chip, .esp-filters .chip, .esp-wconds .chip, .reg-links .chip, .wk-subnav .chip,
     .wk-typechips .chip, .esp-vis, button.wk-vis, .esp-note-a .btn, .so-quickrolls .btn, .mj-panel .card-h .btn.ghost, .ou-tocl,
-    .seg.sm span, .safe-seg span, .pl-form .seg label span, .dash.editing .wd-tools .seg span, .wk-sel select, .wk-qstatus select) { min-height: 44px; }
-  :root :is(.ou-tocl, .esp-note-a .btn, .ou-stepdot) { min-width: 44px; }
-  :root .ou-stepdot { min-height: 44px; }
+    .seg.sm span, .safe-seg span, .pl-form .seg label span, .dash.editing .wd-tools .seg span, .wk-sel select, .wk-qstatus select,
+    .esp-save, .esp-skill, .esp-pip-b, .ou-stepdot) { min-height: 44px; }
+  :root :is(.ou-tocl, .esp-note-a .btn, .ou-stepdot, .esp-pip-b, .esp-cmd .btn, .esp-qadd .btn) { min-width: 44px; }
+  :root .seg span { min-width: 44px; justify-content: center; } /* « Tous », « 1 », « Moi » : assez larges au doigt */
 }
 
 /* A3 : au téléphone, quand le bandeau du personnage est là, « Tu es le prochain » tient sur une ligne

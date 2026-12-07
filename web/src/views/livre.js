@@ -19,7 +19,7 @@ function pollHtml(ctx, f) {
   const win = new Set(p.open ? [] : p.winners || []);
   return `<p class="ou-bpoll-q"><b>${th('pl.title')}${th('ui.colon')}</b>${esc(p.question)} <span class="small muted">(${th(p.secret ? 'pl.tag.secret' : 'pl.tag.hands')})</span></p>
     <ul class="ou-bpoll">${(p.options || []).map((o) => `<li data-key="bpo-${esc(f.id)}-${o.n}"${win.has(o.n) ? ' class="pl-win"' : ''}>${win.has(o.n) ? icon('star') : ''}<span class="grow">${esc(o.label)}</span><span class="num">${th('pl.count', { n: o.count, pct: o.pct })}</span>${o.voters?.length ? `<span class="small muted ou-bpoll-v">${esc(o.voters.join(', '))}</span>` : ''}</li>`).join('')}</ul>
-    <p class="small">${th('pl.votes', { n: p.total })} · ${esc(pollSummary(p, ctx.t))}</p>`;
+    <p class="small">${p.total ? `${th('pl.votes', { n: p.total })} · ` : ''}${esc(pollSummary(p, ctx.t))}</p>`; // sans vote : « Aucun vote » seul
 }
 
 function sessionMeta(ctx, s) {
