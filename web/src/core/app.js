@@ -419,7 +419,7 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   onLang(() => { ls.set('gdg.lang', getLang()); app.render(); });
   onPrefs(() => {
     const p = userPrefs();
-    applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.vibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units);
+    applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.gestureVibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units);
     app.render();
   });
 
@@ -461,7 +461,7 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
     if (user?.lang !== getLang()) { user.lang = getLang(); api.patch('/api/me', { lang: getLang() }, { label: 'prefs' }).catch(() => {}); }
   } else if (user?.lang) setLang(user.lang);
   const p = userPrefs();
-  applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.vibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
+  applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.gestureVibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
   if (!navigate) return;
   if (next && next.startsWith('#/') && !next.startsWith('#/login')) { go(next, { replace: true }); return; }
   if (campaignId) { go(href({ cid: campaignId }), { replace: true }); return; }

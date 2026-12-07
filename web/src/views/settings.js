@@ -145,7 +145,7 @@ function apparence(ctx) {
     ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}
     ${sub(th('q1.units'), `${seg(ctx, 'units', [['auto', 'q1.units.auto'], ['ft', 'q1.units.ft'], ['m', 'q1.units.m']], ['ft', 'm'].includes(p.units) ? p.units : 'auto', 'q1.units')}<p class="hint">${th('q1.unitsHint')} <span class="ou-example" data-key="units-ex">${ctx.esc(ctx.dist(30))}</span></p>`, 'a-units')}
     ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div><p class="hint">${th('mvt.soundsHint')}</p>`, 'a-sounds')}
-    ${sub(th('mvt.vibrate'), `<label class="check"><input type="checkbox" data-a="mvt-vibrate"${p.vibrate ? ' checked' : ''}${canVibrate() ? '' : ' disabled'}><span>${th('mvt.vibrateOn')}<small>${th(canVibrate() ? 'mvt.vibrateHint' : 'mvt.vibrateNone')}</small></span></label>`, 'a-vibrate')}
+    ${sub(th('mvt.vibrate'), `<label class="check"><input type="checkbox" data-a="mvt-vibrate"${p.gestureVibrate ? ' checked' : ''}${canVibrate() ? '' : ' disabled'}><span>${th('mvt.vibrateOn')}<small>${th(canVibrate() ? 'mvt.vibrateHint' : 'mvt.vibrateNone')}</small></span></label>`, 'a-vibrate')}
     ${sub(th('mvt.light'), `<label class="check"><input type="checkbox" data-a="mvt-tilt"${p.tiltLight ? ' checked' : ''}><span>${th('mvt.tiltOn')}<small>${th(ctx.ui.tiltError || 'mvt.tiltHint')}</small></span></label>`, 'a-light')}
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
     ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')} ${th('mvt.motionHint')}</p>`, 'a-motion')}
@@ -800,7 +800,7 @@ export default {
     'settings-logout': () => signOut(),
     'sound-test': () => { play('dice'); setTimeout(() => play('paper'), 420); setTimeout(() => play('quill'), 760); setTimeout(() => play('seal'), 1100); },
     // 3.0 (VP6) : vibrations par personne (coupées par défaut) ; une courte vibration confirme l'activation
-    'mvt-vibrate': (el) => { setUserPrefs({ vibrate: el.checked }); if (el.checked) { setVibrate(true); buzz('seal'); } },
+    'mvt-vibrate': (el) => { setUserPrefs({ gestureVibrate: el.checked }); if (el.checked) { setVibrate(true); buzz('seal'); } },
     // 3.0 (VP17) : la lumière suit l'inclinaison ; sur iPhone, la permission n'est demandée que sur ce geste
     'mvt-tilt': async (el, ctx) => {
       const want = el.checked;

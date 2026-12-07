@@ -21,7 +21,7 @@
 import { motionLevel } from './theme.js';
 import { play } from './sound.js';
 import { inkPass } from './motion-encre.js';
-import { installLight } from './motion-lumiere.js';
+import { installLight, relight } from './motion-lumiere.js';
 import { installTableau } from './motion-tableau.js';
 
 // ------------------------------------------------------------ ressorts
@@ -236,7 +236,8 @@ export function curve(name) {
 }
 
 let vibrateOn = false;
-/** Réglage « Vibrations » (préférence vibrate, coupée par défaut) : posé par core/app.js comme le son. */
+/** Réglage « Vibrations » des gestes (préférence gestureVibrate, coupée par défaut ; la préférence vibrate, elle, garde
+   les alertes « à toi » et les demandes de jet) : posé par core/app.js comme le son. */
 export const setVibrate = (v) => { vibrateOn = !!v; };
 /** Motifs de vibration courts (ms) : Android ; ailleurs, rien. */
 export const BUZZ = Object.freeze({ damage: [18, 40, 18], heal: [10], rest: [12, 60, 12], seal: [24], tap: [8], crit: [10, 30, 10, 30, 40] });
@@ -295,7 +296,12 @@ function candle() {
   if (lvl === 'normal') {
     anim(flame, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.2, .1)', opacity: 0, offset: 0.35 }, { transform: 'scale(.2, .1)', opacity: 0, offset: 0.5 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: d, easing: 'ease-in-out' });
     anim(smoke, [{ opacity: 0, transform: 'translateY(0)' }, { opacity: 0.6, offset: 0.4 }, { opacity: 0, transform: 'translateY(-10px)', offset: 0.75 }, { opacity: 0 }], { duration: d });
-    anim(document.getElementById('view'), [{ filter: 'none' }, { filter: 'brightness(.82)', offset: 0.4 }, { filter: 'brightness(1.04)', offset: 0.8 }, { filter: 'none' }], { duration: d, easing: 'ease-in-out' });
+    const veil = document.createElement('div');
+    veil.className = 'mvt-voile';
+    veil.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(veil);
+    anim(veil, [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], { duration: d, easing: 'ease-in-out' });
+    setTimeout(() => veil.remove(), d + 80);
   }
   setTimeout(() => el.remove(), d + 80);
 }
@@ -458,6 +464,7 @@ export function afterRender(root) {
   const r = root || document;
   try { hpChanges(document); } catch (e) { console.error(e); }
   try { flipLists(r); } catch (e) { console.error(e); }
+  try { relight(); } catch (e) { console.error(e); }
   try { liquidTabs(); } catch (e) { console.error(e); }
   try { inkPass(r); } catch (e) { console.error(e); }
   for (const fn of hooks) { try { fn(r); } catch (e) { console.error(e); } }

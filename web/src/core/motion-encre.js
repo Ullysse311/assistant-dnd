@@ -94,10 +94,12 @@ export function inkFresh(id) {
   if (!id) return;
   fresh.set(String(id), Date.now());
   if (fresh.size > 20) fresh.delete(fresh.keys().next().value);
+  // le rendu qui montre le texte enregistré a pu avoir lieu avant cet appel : une passe à l'image suivante aussi
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => inkPass(document));
 }
 /** Sélecteurs où trouver le texte d'une entrée enregistrée (carnet, page du wiki, notes de la fiche). */
 const INK_TARGETS = (id) => [`[data-note-body="${id}"]`, `.wk-page[data-key="page-${id}"] .wk-body`, `[data-key="n-${id}"] .prose`];
-/** Passe après rendu : sèche l'encre des notes fraîches présentes à l'écran (brillante → mate, 1,4 s, rien de bloqué). */
+/** Passe après rendu : sèche l'encre des notes fraîches présentes à l'écran (brillante → mate, moins de 0,6 s, rien de bloqué). */
 export function inkPass(root = document) {
   if (!fresh.size) return;
   const lvl = motionLevel();
@@ -112,6 +114,6 @@ export function inkPass(root = document) {
     el.animate([
       { filter: wet, textShadow: '0 1px 0 color-mix(in srgb, var(--surface) 70%, transparent), 0 0 6px color-mix(in srgb, var(--brand) 28%, transparent)' },
       { filter: 'none', textShadow: '0 0 0 transparent' },
-    ], { duration: lvl === 'normal' ? 1400 : 400, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+    ], { duration: lvl === 'normal' ? 580 : 300, easing: 'cubic-bezier(.3, 0, .2, 1)' });
   }
 }

@@ -38,7 +38,7 @@
   .mvt-w::before {
     content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9" / ""; position: absolute; left: 0; right: 0; top: 0; white-space: pre; text-align: center;
     -webkit-text-fill-color: currentColor; transform: translateY(calc(var(--d, 0) * -1lh));
-    transition: transform var(--mvt-duree-long) var(--mvt-courbe-ressort) calc(var(--i, 0) * 45ms);
+    transition: transform var(--mvt-duree-long) var(--mvt-courbe-ressort) calc(min(var(--i, 0), 2) * 45ms);
   }
 }
 :root[data-motion="reduced"] .mvt-w::before, :root[data-motion="none"] .mvt-w::before { transition: none; }
@@ -92,6 +92,8 @@ dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), o
   filter: drop-shadow(0 0 18px color-mix(in srgb, var(--warn) 40%, transparent)); }
 .mvt-candle svg { display: block; overflow: visible; }
 .mvt-candle-flame { transform-box: fill-box; transform-origin: 50% 100%; }
+/* la pièce s'assombrit un instant (voile sur la page : aucun filtre sur #view, qui déplacerait ses éléments fixes) */
+.mvt-voile { position: fixed; inset: 0; z-index: 1499; pointer-events: none; background: color-mix(in srgb, var(--ink) 16%, transparent); opacity: 0; }
 
 /* ------------------------------------------------------------ VP41 : micro-interactions
    Bouton qui s'enfonce (et revient en ressort), interrupteur et choix segmenté qui basculent avec un léger rebond
@@ -127,7 +129,8 @@ dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), o
 .mvt-liquid[data-edge="left"] { background: var(--nav-ink, var(--brand)); }
 
 /* ------------------------------------------------------------ VP17 : lumière qui suit le geste
-   --mvt-lx / --mvt-ly (0..1) : position de la lumière (souris, ou inclinaison du téléphone si la personne l'a voulu).
+   --mvt-lx / --mvt-ly (0..1) : position de la lumière (souris, ou inclinaison du téléphone si la personne l’a voulu),
+   écrite par core/motion-lumiere.js sur les seuls éléments qui la prennent (LIGHT_SEL), jamais sur :root.
    Reflets discrets : bords dorés (filet de l'en-tête, ornements .c-dore), sceaux (emblème, cachets .c-cachet), lettrines,
    objets rares (reflet d'or) et légendaires (reflet holographique) ; cartes cliquables qui penchent sous la souris.
    Versions fixes : reflet posé au repos (pas de suivi) quand les animations sont réduites ou coupées. */
@@ -213,7 +216,7 @@ li:is([data-rarity="legendary"], [data-rarity="artifact"])::after { content: "";
   -webkit-mask: var(--mvt-orn) center / 100% 100% no-repeat; mask: var(--mvt-orn) center / 100% 100% no-repeat;
   background: linear-gradient(115deg, var(--mvt-or) 0 38%, color-mix(in srgb, var(--mvt-or) 35%, var(--surface)) 50%, var(--mvt-or) 62%) 0 0 / 300% 100%;
   background-position: calc(100% - var(--mvt-lx) * 100%) 0; }
-:root[data-motion="normal"] .mvt-lettrine::before { animation: mvt-or-passe 1.6s var(--mvt-courbe-sortie) .2s backwards; }
+:root[data-motion="normal"] .mvt-lettrine::before { animation: mvt-or-passe .58s var(--mvt-courbe-sortie) backwards; }
 @keyframes mvt-or-passe { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (forced-colors: active) { .mvt-lettrine { display: none; } .mvt-lettre::first-letter { font-size: inherit; } }
 @media print { .mvt-lettrine::before { background: currentColor; } }

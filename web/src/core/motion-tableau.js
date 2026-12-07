@@ -62,7 +62,7 @@ export function tableauSvg(space) {
   if (!SCENES[space]) return '';
   if (cache.has(space)) return cache.get(space);
   const s = SCENES[space];
-  const sky = `<g class="mvt-t-ciel">${s.night ? `<circle class="mvt-t-astre" cx="1120" cy="70" r="16"/><g class="mvt-t-etoiles">${stars(space, 26)}</g>` : `<circle class="mvt-t-astre" cx="1100" cy="78" r="22"/><g class="mvt-t-nuages">${clouds(space, 3)}</g>`}<path class="mvt-t-loin" d="${ridge(s.far[0], s.far[1], s.far[2], s.far[3] ? { freq: s.far[3] } : {})}"/></g>`;
+  const sky = `<g class="mvt-t-ciel">${s.night ? `<circle class="mvt-t-astre" cx="1120" cy="54" r="16"/><g class="mvt-t-etoiles">${stars(space, 26)}</g>` : `<circle class="mvt-t-astre" cx="1100" cy="64" r="22"/><g class="mvt-t-nuages">${clouds(space, 3)}</g>`}<path class="mvt-t-loin" d="${ridge(s.far[0], s.far[1], s.far[2], s.far[3] ? { freq: s.far[3] } : {})}"/></g>`;
   const near = `<g class="mvt-t-relief"><path d="${ridge(s.near[0], s.near[1], s.near[2], s.near[3] ? { freq: s.near[3] } : {})}"/>${s.extra()}</g>`;
   // ancré à droite : le titre de l'écran est à gauche, le décor (auberge, tours, arbre) à droite, même au téléphone
   const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMax slice" focusable="false">${sky}${near}</svg>`;

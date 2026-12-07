@@ -28,15 +28,25 @@ let last = { x: -1, y: -1 };
 let tiltEl = null;
 let tiltVal = null;
 let gyro = false;
-const root = () => document.documentElement;
+/** Éléments qui prennent la lumière (styles/mouvement.css « VP17 »). La position n'est écrite que sur eux : une variable
+ * posée sur <html> ferait recalculer les styles de toute la page à chaque image (mesuré : 30 i/s au lieu de 60 sur un
+ * téléphone moyen simulé). */
+export const LIGHT_SEL = '#top, .c-dore, .c-cachet, .rail-brand .emblem, li[data-rarity], .mvt-lettrine';
 const on = () => motionLevel() === 'normal' && document.visibilityState === 'visible';
+function paint(v) {
+  for (const el of document.querySelectorAll(LIGHT_SEL)) {
+    el.style.setProperty('--mvt-lx', String(v.x));
+    el.style.setProperty('--mvt-ly', String(v.y));
+  }
+}
+/** Après un rendu (core/motion.js) : le morph a pu retirer la position posée sur un élément redessiné. */
+export function relight() { if (last.x >= 0 && on()) paint(last); }
 function flush() {
   frame = 0;
   if (!on()) return;
-  if (pending && (Math.abs(pending.x - last.x) > 0.004 || Math.abs(pending.y - last.y) > 0.004)) {
+  if (pending && (Math.abs(pending.x - last.x) > 0.01 || Math.abs(pending.y - last.y) > 0.01)) {
     last = pending;
-    root().style.setProperty('--mvt-lx', String(pending.x));
-    root().style.setProperty('--mvt-ly', String(pending.y));
+    paint(last);
   }
   pending = null;
   if (tiltEl) {
