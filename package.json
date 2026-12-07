@@ -1,6 +1,6 @@
 {
   "name": "grimoire-de-la-guilde",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Plateforme de groupe pour une campagne de jeu de rôle (règles SRD 5.2.1) : espaces privés, base commune, antre du MJ, connecteur Claude.",
   "scripts": {
     "test": "npm run test:server && npm run test:shared && npm run test:web",

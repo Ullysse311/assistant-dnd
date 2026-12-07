@@ -1,5 +1,30 @@
 # Journal des versions
 
+## 2.8.0 (7 décembre 2026) — petits plus : sondage éclair, QR code d'invitation, fiche complète imprimable, chronique du personnage, suivi de l'IA, tes données, tableau de bord
+
+**Migration 016, automatique et additive** : tables neuves pour le suivi de l'IA (`ai_calls`, `ai_prices`, `ai_caps`), deux colonnes ajoutées (`users.deleted_at`, `campaign_quotas.ai_cost_cents`). Rien n'est modifié ni supprimé. Rien à faire pour l'administrateur, sinon déployer l'archive.
+
+En bref :
+
+- **Sondage éclair** [tous] : « Le pont ou la forêt ? » : en soirée, un joueur ou le MJ pose une question, chacun vote d'un toucher, et l'écran de table montre le résultat en direct (vote secret par défaut).
+- **Invitation par QR code** [MJ] : « Montrer le QR code » sous une invitation qui vient d'être créée, en plein écran ou sur l'écran de table ; le nouveau joueur scanne, crée son compte et son personnage.
+- **Fiche complète imprimable** [joueurs, MJ] : toute la fiche sur deux ou trois pages A4, en plus de l'aide-mémoire d'une page.
+- **Chronique du personnage** [joueurs, MJ] : la frise de la vie de ton personnage (soirées, sorties, niveaux, objets, distinctions, succès…), construite toute seule et enrichie à la main ; elle rejoint le livre de campagne et le Panthéon.
+- **Suivi de l'IA** [tous] : chacun voit sa consommation, le MJ celle de sa campagne par membre et par mois, avec un plafond mensuel en requêtes ou en coût estimé ; la clé personnelle d'un joueur ne compte jamais.
+- **Tes données** [tous] : ce que le Grimoire garde sur toi, qui le voit, combien de temps, et **Supprimer mon compte** en libre-service.
+- **Pour l'administrateur** : tableau de bord (comptes actifs ou dormants, place prise, dernière soirée de chaque campagne, tendances sur 12 mois), table des prix de l'IA réglable, plafond de coût par campagne, suppression d'un compte.
+- **Connecteur Claude** [tous] : 4 outils de plus (59) pour les sondages.
+
+En détail :
+
+- **Sondage éclair** (J8) : bouton « Sondage » du mode Soirée, de la carte « Une soirée est en cours » et de l'écran du MJ ; 2 à 6 réponses (« Oui / Non » d'un toucher), 30 s, 1 min, 2 min ou fermé à la main ; vote secret ou à main levée, modifiable jusqu'à la fin ; un bandeau prévient qui n'a pas voté ; un sondage par soirée à la fois ; le sondage fermé reste dans le fil de la séance. Un invité voit le sondage sans voter. Sur l'écran de table, jamais de nom pour un vote secret.
+- **QR code** (A11) : le QR code n'est disponible que juste après la création de l'invitation (le serveur n'en garde ensuite que l'empreinte) ; sur l'écran de table, 15 minutes au plus, retiré dès que le lien sert, expire ou est révoqué. Une invitation sert à une personne.
+- **Fiche complète** (J9) : page 1 fixe (identité, combat, compétences, attaques, ressources), puis aptitudes et dons, sorts, inventaire, créatures, notes et, si on la coche, la chronique ; textes des aptitudes abrégés ou complets au choix. Le MJ l'imprime quand le joueur lui partage sa fiche en entier.
+- **Chronique** (J7) : calculée à chaque lecture depuis la fiche et ce qui est publié au groupe (jamais une note privée ni une note du MJ) ; le joueur ajoute, modifie, masque des lignes et écrit une légende ; lisible selon le partage de la fiche. Nouveau module « Chronique » que le MJ peut éteindre.
+- **Suivi de l'IA** (A9) : chaque appel note le membre, la campagne, le modèle, la clé qui a payé et les jetons (jamais la question ni la réponse), gardé 13 mois ; le coût est une **estimation** tirée d'une table de prix que l'administrateur corrige. Au-delà d'un plafond, refus clair avant tout appel (429).
+- **Supprimer son compte** (A10) : mot de passe, double authentification si elle est active, identifiant recopié. Effacés : le compte, ses personnages, ses notes et fichiers privés, ses appareils, ses accès. Gardés, signés « Ancien membre » : ce qu'il avait montré au groupe (entrées, commentaires, jets, votes). Le seul MJ d'une campagne active doit d'abord la transmettre ou l'archiver ; le dernier administrateur doit d'abord en nommer un autre. Les sauvegardes gardent une copie jusqu'à leur rotation.
+- **Pour les développeurs** : `shared/polls.js`, `shared/chronicle.js`, `shared/aicost.js` ; sondages = entrées `poll` et table `votes` existante ; lignes de chronique dans `sheet.chronicle` (action `chronicle` du moteur) ; un scénario qui a besoin d'une clé IA ou de courriels lance son propre serveur (`test_compte_admin.py`, `test_courriels.py`).
+
 ## 2.7.0 (6 décembre 2026) — comptes et confort : double authentification, clés d'accès, courriels facultatifs, message à tous, chargement plus rapide, environnement d'essai
 
 **Migrations 014 et 015, automatiques et additives** : tables neuves pour la double authentification (`user_totp`, `user_backup_codes`, `user_passkeys`, `auth_policy`), pour les courriels et le message à tous (`email_verifications`, `mail_prefs`, `announcements`), et deux colonnes ajoutées (`users.email_verified_at`, `password_resets.via`). Rien n'est modifié ni supprimé. Pour l'administrateur : déployer l'archive. Tout le reste est facultatif : `SMTP_URL` et `MAIL_FROM` dans `deploy/.env` pour les courriels (sans eux, rien ne change) ; un enregistrement DNS `essai.<ton domaine>` pour l'environnement d'essai.

@@ -2,6 +2,31 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.8.0 (7 December 2026) — small extras: quick poll, invitation QR code, full printable sheet, character chronicle, AI usage, your data, admin dashboard
+
+**Migration 016, automatic and additive**: new tables for AI usage (`ai_calls`, `ai_prices`, `ai_caps`), two added columns (`users.deleted_at`, `campaign_quotas.ai_cost_cents`). Nothing is changed or deleted. Nothing for the administrator to do but deploy the archive.
+
+In short:
+
+- **Quick poll** [all]: "The bridge or the forest?": during a session, a player or the GM asks a question, everyone votes with one tap, and the table screen shows the result live (secret vote by default).
+- **Invitation QR code** [GM]: "Show the QR code" under a freshly created invitation, full screen or on the table screen; the new player scans it, creates their account and their character.
+- **Full printable sheet** [players, GM]: the whole character sheet on two or three A4 pages, on top of the one-page cheat sheet.
+- **Character chronicle** [players, GM]: the timeline of your character's life (sessions, outings, levels, items, awards, achievements…), built automatically and enriched by hand; it joins the campaign book and the Hall of fame.
+- **AI usage** [all]: everyone sees their own usage, the GM sees their campaign's by member and by month, with a monthly cap in requests or estimated cost; a player's personal key never counts.
+- **Your data** [all]: what the Grimoire keeps about you, who sees it, for how long, and **Delete my account** by yourself.
+- **For the administrator**: a dashboard (active and dormant accounts, space used, each campaign's last session, 12-month trends), an editable AI price table, a cost cap per campaign, account deletion.
+- **Claude connector** [all]: 4 more tools (59) for polls.
+
+In detail:
+
+- **Quick poll** (J8): "Poll" button in Session mode, on the "A session is under way" card and on the GM screen; 2 to 6 answers ("Yes / No" in one tap), 30 s, 1 min, 2 min or closed by hand; secret or open vote, changeable until the end; a banner reminds anyone who hasn't voted; one poll per session at a time; a closed poll stays in the session feed. A guest sees the poll without voting. On the table screen, never a name for a secret vote.
+- **QR code** (A11): the QR code is only available right after the invitation is created (the server then keeps only its fingerprint); on the table screen, 15 minutes at most, removed as soon as the link is used, expires or is revoked. An invitation is for one person.
+- **Full sheet** (J9): a fixed first page (identity, combat, skills, attacks, resources), then features and feats, spells, inventory, creatures, notes and, if ticked, the chronicle; feature texts shortened or in full, as you choose. The GM prints it when the player shares the whole sheet with them.
+- **Chronicle** (J7): computed on each read from the sheet and what is published to the group (never a private note or a GM note); the player adds, edits and hides lines and writes a caption; readable according to the sheet's sharing. New "Chronicle" module the GM can turn off.
+- **AI usage** (A9): each call records the member, the campaign, the model, the key that paid and the tokens (never the question or the answer), kept for 13 months; the cost is an **estimate** from a price table the administrator can correct. Past a cap, a clear refusal before any call (429).
+- **Deleting your account** (A10): password, two-step verification if it is on, username typed again. Deleted: the account, its characters, its private notes and files, its devices, its access. Kept, signed "Former member": what it had shown to the group (entries, comments, rolls, votes). The only GM of an active campaign must first hand it over or archive it; the last administrator must first appoint another. Backups keep a copy until they rotate.
+- **For developers**: `shared/polls.js`, `shared/chronicle.js`, `shared/aicost.js`; polls are `poll` entries using the existing `votes` table; chronicle lines live in `sheet.chronicle` (engine action `chronicle`); a scenario that needs an AI key or email starts its own server (`test_compte_admin.py`, `test_courriels.py`).
+
 ## 2.7.0 (6 December 2026) — accounts and comfort: two-step verification, passkeys, optional email, message to everyone, faster loading, trial environment
 
 **Migrations 014 and 015, automatic and additive**: new tables for two-step verification (`user_totp`, `user_backup_codes`, `user_passkeys`, `auth_policy`), for email and the message to everyone (`email_verifications`, `mail_prefs`, `announcements`), and two added columns (`users.email_verified_at`, `password_resets.via`). Nothing is changed or deleted. For the administrator: deploy the archive. Everything else is optional: `SMTP_URL` and `MAIL_FROM` in `deploy/.env` for email (without them, nothing changes); a DNS record `essai.<your domain>` for the trial environment.
