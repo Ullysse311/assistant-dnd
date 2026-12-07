@@ -93,7 +93,7 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `publish_entry` | change who can read **your** entry: private, GM, group, or chosen people | yes |
 | `add_comment` | comment on an entry | yes |
 | `delete_entry` | move an entry to the trash (its author can restore it) | yes |
-| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only); a full sheet starts with its **computed values** (AC, initiative, passive Perception, saving throws, skills, attacks) | no |
+| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only); a full sheet starts with its **computed values** (AC, initiative, passive Perception, saving throws, skills, attacks); for a sheet from a 2014 version (2.10), also its version, its class table and the features to apply by hand | no |
 | `list_character_actions` / `character_action` | game actions on **your** character through the rules engine (damage, healing, rests, spell slots, conditions, money, items…) | yes |
 | `undo_character` | undo the last change to your sheet | yes |
 | `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character. 2.3: `saved` rolls one of the character's **saved rolls** (its `@dex`, `@pb`, `@rogue`… references worked out when you roll); `request_id` **answers a GM roll request** (the server computes the roll from the sheet, and the request decides who sees it) | yes |

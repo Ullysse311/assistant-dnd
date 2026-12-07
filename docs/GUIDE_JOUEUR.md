@@ -73,6 +73,8 @@ Publier ne vide pas ton carnet : tu peux publier un seul passage, et dépublier 
 - **Saisie libre** : tu recopies un personnage qui existe déjà (fiche papier, autre appli).
 - **Suivi léger** : la fiche papier fait foi ; l'appli ne suit que ce qui bouge pendant la partie (PV, états, ressources).
 
+**Campagne en règles 2014** (SRD 5.1, Level Up A5E ou Black Flag, 2.10) : la création guidée suit la version de la campagne, annoncée en haut de l'assistant. Espèces, historiques, classes (le Maréchal d'A5E, le Mécaniste de Black Flag…), augmentations de caractéristiques, équipement de départ (ou l'or de départ) et sorts viennent de cette version et du contenu maison publié par le MJ. Un historique absent de la liste peut s'écrire à la main : vois ses maîtrises avec le MJ. La fiche garde sa version, même si le MJ change celle de la campagne plus tard (un avertissement le rappelle sur la fiche). La saisie libre, elle, crée une fiche aux règles 2024.
+
 ### La fiche
 <!-- aide: fiche -->
 
@@ -142,6 +144,8 @@ L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'i
 La carte **Expérience** de la fiche montre ton total et la barre vers le niveau suivant. L'XP donnée par le MJ arrive toute seule ; tu peux aussi noter celle qu'il annonce à la table. Quand le seuil est atteint : **Passer au niveau n**. Si ta table progresse « aux jalons », le MJ annonce les montées de niveau.
 
 **Monter de niveau** (carte **Repos et niveau**) te guide : classe et points de vie (**Fixes**, **Au dé** ou **Saisis**), choix (amélioration de caractéristique ou don, sous-classe…), sorts, puis un **Récapitulatif** avant → après. Un doute ? **Demander au MJ** envoie ta question dans une note « Au MJ ». **Progression sur 20 niveaux** montre ce que chaque niveau apporte.
+
+Dans une fiche d'une version de 2014 (2.10), la montée de niveau suit la table de la classe : PV au dé de vie, aptitudes du niveau, sous-classe au niveau prévu, amélioration de caractéristique aux niveaux de la table (ou un don de la version si le MJ l'autorise : ses effets restent à appliquer à la main), emplacements et sorts connus d'après la table, nouveaux sorts de la liste de la version. Ce que l'appli ne sait pas calculer est listé **À appliquer à la main**, avec le texte de l'aptitude sur la fiche. Le multiclassage n'est pas encore pris en charge dans ces versions : la montée de niveau le refuse, vois avec le MJ (la fiche peut se tenir à la main). L'épuisement suit les paliers de 2014 et le repos long rend la moitié des dés de vie.
 
 ### Chronique de ton personnage
 <!-- aide: chronique -->

@@ -158,3 +158,17 @@ test('erreurs traduites pour un compte anglais', async () => {
   assert.equal((await P.gm.patch(B, { settings: { classicFeats: 1 } }, { 'accept-language': 'en' })).body.error.message.length > 0, true);
   await P.gm.patch(B, { settings: { ruleset: 'srd52' } });
 });
+
+test('documentation : route …/classic et création { classic } dans API.md ; guides du MJ et des joueurs en français et en anglais', () => {
+  const doc = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  const api = doc('docs/API.md');
+  assert.ok(api.includes('`/campaigns/:cid/classic`') && api.includes('`?only=sheets`'), 'API.md : GET /campaigns/:cid/classic');
+  assert.ok(api.includes('classic: choix') && api.includes('`creation_invalid`') && api.includes('`settings.classicFeats'), 'API.md : création, erreurs, réglage');
+  for (const [f, words] of [['docs/GUIDE_MJ.md', ['**Les fiches dans une version de 2014**', 'Dons de la version']], ['docs/GM_GUIDE.en.md', ['**Sheets in a 2014 version**', 'Rules version feats']],
+    ['docs/GUIDE_JOUEUR.md', ['**Campagne en règles 2014**', 'À appliquer à la main']], ['docs/PLAYER_GUIDE.en.md', ['**Campaign with 2014 rules**', 'To apply by hand']]]) {
+    for (const w of words) assert.ok(doc(f).includes(w), `${f} : ${w}`);
+  }
+  const arch = doc('docs/ARCHITECTURE.md');
+  assert.match(arch, /\*\*La fiche suit la version de règles de la campagne\*\* \(2\.10, T4/);
+  assert.ok(!arch.includes('Ce qui reste en SRD 5.2.1 : le moteur de règles'), 'ARCHITECTURE.md : phrase corrigée');
+});

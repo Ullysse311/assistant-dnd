@@ -387,14 +387,26 @@ Avec Claude, deux modèles t'aident : **Prépare ma séance (MJ)** (quêtes, rum
 Chaque campagne a sa **version de règles**, choisie à la création (Réglages → Administration → Nouvelle campagne) et modifiable par le MJ dans **Réglages → Campagne → Réglages de jeu** (avec une confirmation) :
 
 - **Règles 2024 (SRD 5.2.1)**, par défaut et pour toutes les campagnes créées avant : tout le Grimoire suit ces règles.
-- **Règles 2014 (SRD 5.1)** : le compendium **Règles**, les monstres (rencontres, combat, bestiaire, écran du MJ), la recherche et le connecteur Claude passent aux sorts, monstres, objets, classes, historiques et règles du SRD 5.1. Les noms français sont ceux de la VF quand la fiche existe aussi en 2024 ; sinon le nom anglais. La fiche de personnage garde sa création guidée et ses calculs automatiques **des règles 2024** : en 2014, tiens la fiche à la main là où les règles diffèrent.
+- **Règles 2014 (SRD 5.1)** : le compendium **Règles**, les monstres (rencontres, combat, bestiaire, écran du MJ), la recherche et le connecteur Claude passent aux sorts, monstres, objets, classes, historiques et règles du SRD 5.1. Les noms français sont ceux de la VF quand la fiche existe aussi en 2024 ; sinon le nom anglais. Les fiches de personnage suivent aussi la version (2.10, voir « Les fiches dans une version de 2014 » plus bas).
 
 - **Level Up A5E** : les sorts, objets magiques, dons, historiques et états d'Advanced 5th Edition et sa classe de **Maréchal** ; monstres, équipement, espèces, autres classes et règles du SRD 5.1.
 - **Black Flag BFRD 0.2** : les classes et sous-classes du document de référence Black Flag (version d'essai : Mécaniste, Sorcière, Avant-garde, Théurge…) et ses créatures ; sorts, objets, équipement, espèces et règles du SRD 5.1.
 
-Pour ces deux versions aussi, la fiche se tient à la main là où les règles diffèrent de 2024. Les mentions de licence de chaque source sont affichées sous le compendium.
+Les mentions de licence de chaque source sont affichées sous le compendium.
 
 Changer de version ne touche ni aux fiches ni aux notes ; une créature déjà liée à un monstre qui n'existe pas dans la nouvelle version perd seulement ses statistiques affichées.
+
+**Les fiches dans une version de 2014** (2.10)
+
+Dans une campagne en SRD 5.1, Level Up A5E ou Black Flag, la **création guidée** et la **montée de niveau** des joueurs suivent la version de la campagne, avec les règles de 2014 :
+
+- **Création guidée** : espèce, historique, classe (et sa sous-classe quand la version la donne au niveau 1), caractéristiques (tableau standard, achat de points, tirage ou saisie libre) avec les augmentations de l'espèce et de l'historique, compétences et outils, équipement de départ de la classe ou l'or de départ, sorts de la liste de la version et tes sorts maison publiés. Toutes les classes de la version sont proposées, le **Maréchal** d'A5E et le **Mécaniste** de Black Flag compris, avec tes classes et espèces maison publiées. Un historique absent des données peut s'écrire à la main : ses maîtrises se notent avec toi. Le serveur vérifie chaque choix avant de créer la fiche.
+- **Montée de niveau** : PV au dé de vie (valeur fixe ou dé lancé), aptitudes du niveau tirées de la version, sous-classe au niveau prévu par la classe, **amélioration de caractéristique** aux niveaux de la table, emplacements et sorts connus d'après la table de classe, nouveaux sorts de la liste de la version. Une aptitude que le Grimoire ne sait pas calculer est listée **« à appliquer à la main »** (par exemple une manœuvre ou un usage par repos) : rien n'est inventé, rien n'est appliqué sans le dire.
+- **Dons de la version** : en 2014, les dons sont une règle optionnelle. **Réglages → Campagne → Réglages de jeu → Dons de la version** (éteint par défaut) permet aux joueurs de prendre un don de la version à la place d'une amélioration : ses prérequis de caractéristique sont vérifiés et il est noté sur la fiche, mais ses effets restent à appliquer à la main.
+- **Sur la fiche** : la version de la fiche, la table de classe (emplacements, sorts connus, colonnes propres à la classe), les aptitudes et traits avec leur texte, et ce qui reste à appliquer à la main. L'épuisement suit les paliers de 2014 et le repos long rend la moitié des dés de vie. Tu lis les mêmes valeurs sur ton écran du MJ et le connecteur Claude.
+- **Une fiche garde sa version.** Si tu changes la version de la campagne, les fiches existantes restent dans la leur : les réglages t'indiquent combien de fiches sont dans chaque version, la confirmation le rappelle, et la fiche affiche un avertissement. Les nouvelles fiches suivent la nouvelle version. Une fiche de 2024 reste en 2024.
+- **Ce qui reste à la main** : le **multiclassage** (refusé clairement par la montée de niveau : la fiche se tient alors à la main), les manœuvres et la destinée d'A5E, les talents de Black Flag, les cultures. Les classes sans liste de sorts dans les données (Paladin du SRD 5.1, Paladin et Rôdeur d'A5E, Théurge et Sorcière de Black Flag) choisissent leurs sorts librement, avec un avertissement. La **saisie libre** d'une fiche crée une fiche de 2024, même dans une campagne de 2014.
+- Black Flag ne nomme l'amélioration qu'au niveau 4 dans ses données : les niveaux 8, 12, 16 et 19 suivent la table de 2014. En A5E, les augmentations de l'espèce (reprises du SRD 5.1) et celles de l'historique s'ajoutent, comme les données le disent : à toi de trancher si ta table n'en garde qu'une.
 
 ### Contenu maison (version personnalisée)
 <!-- aide: maison regles -->
