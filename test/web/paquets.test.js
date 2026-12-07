@@ -215,6 +215,16 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
     assert.ok(m.textes.fr.socle && m.textes.en.socle && m.textes.fr.noyau);
     assert.deepEqual(m.themes.registre, [], 'le thème de index.html est dans app.css');
     assert.equal(m.themes.tobin.length, 1);
+    // amorce : en tête de page, mise en cache hors ligne, elle connaît les textes du socle et le noyau
+    const am = /<script src="dist\/(chunks\/amorce-[A-Z0-9]{8}\.js)" async><\/script>/.exec(html);
+    assert.ok(am && html.indexOf(am[0]) < html.indexOf('rel="stylesheet"'), 'amorce avant les feuilles');
+    assert.ok(b.files.includes(am[1]));
+    const code = fs.readFileSync(path.join(dist, am[1]), 'utf8');
+    assert.ok(code.includes(m.textes.fr.socle) && code.includes(m.textes.en.noyau) && b.noyau.every((f) => code.includes(f)));
+    // l'écran de table (public) ne tire pas le noyau de campagne
+    const tv = fs.readFileSync(path.join(dist, m.vues.tv.js[0]), 'utf8');
+    const entree = b.noyau.find((f) => /^chunks\/noyau-/.test(f));
+    assert.ok(entree && !tv.includes(path.basename(entree)), 'tv sans le noyau');
     // assemblage rapide : pas de variante précompressée (elle ne correspondrait plus au fichier)
     assert.ok(!fs.existsSync(path.join(dist, 'app.js.br')));
     // l'index généré décrit chaque vue à la demande sans l'importer

@@ -50,6 +50,17 @@ function normalizeError(status, body) {
 
 async function send(method, url, body, headers) {
   if (mock.enabled) return mock.handle(method, url, body, headers);
+  // 3.0 (UX13) : premier GET /api/me déjà lancé par l'amorce (avant l'arrivée du socle), repris une seule fois
+  const a = method === 'GET' && url === '/api/me' && typeof window !== 'undefined' ? window.__gdgAmorce : null;
+  if (a?.me) {
+    const p = a.me; a.me = null;
+    const res = await p.catch(() => null);
+    if (res) {
+      const ct = res.headers.get('content-type') || '';
+      const data = res.status === 204 ? null : ct.includes('json') ? await res.json().catch(() => null) : await res.text();
+      return { status: res.status, body: data };
+    }
+  }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
   try {

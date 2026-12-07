@@ -259,3 +259,55 @@ export function manifesteHtml(html, manifeste) {
   const sans = html.replace(/\n?<script type="application\/json" id="gdg-paquets">[\s\S]*?<\/script>/, '');
   return sans.replace('</head>', `${tag}${json}</script>\n</head>`);
 }
+
+/**
+ * Amorce (3.0, UX13) : petit script classique (async) placé en tête de index.html. Il arrive bien avant le socle et lance
+ * tout de suite GET /api/me et les textes du socle dans la langue de l'appareil (même règle que core/app.js : gdg.lang,
+ * sinon la langue du navigateur) ; quand une session est probable (même règle que core/app.js : dernière visite
+ * connectée, ou adresse d'un écran non public), il précharge aussi le noyau de campagne (modules, feuille, textes).
+ * L'appli reprend ces réponses au démarrage (window.__gdgAmorce, lu par core/api.js et core/i18n.js) : un aller-retour
+ * de moins avant l'écran de connexion, et le noyau qui arrive avec le socle au lieu de l'attendre.
+ * Rien n'est lancé dans la démo (?mock : faux serveur) ni si l'appli a déjà démarré (module venu du cache avant lui).
+ * @param {Record<string, string>} textesSocle { langue: fichier des textes du socle sous dist/ }
+ * @param {{ js?: string[], css?: string[], textes?: Record<string, string>, publics?: string[] }} [noyau]
+ */
+export function amorceCode(textesSocle, noyau = {}) {
+  const N = { js: noyau.js || [], css: noyau.css || [], textes: noyau.textes || {} };
+  const publics = (noyau.publics || []).map((id) => id.replace(/[^\w-]/g, '')).filter(Boolean);
+  return `/* Grimoire de la Guilde : amorce (scripts/decoupage.mjs) */
+(function () {
+  var w = window, d = document, T = ${JSON.stringify(textesSocle)}, N = ${JSON.stringify(N)}, l = null, i, s, ls, h, sess = false;
+  if (w.__gdgBoot || w.__gdgAmorce || /[?&]mock(=|&|$)/.test(location.search) || typeof fetch !== 'function') return;
+  try { l = JSON.parse(localStorage.getItem('gdg.lang')); sess = !!JSON.parse(localStorage.getItem('gdg.session')); } catch (e) { /* stockage indisponible */ }
+  if (!T[l]) {
+    l = 'fr'; ls = navigator.languages || [navigator.language || 'fr'];
+    for (i = 0; i < ls.length; i++) { s = String(ls[i]).slice(0, 2).toLowerCase(); if (T[s]) { l = s; break; } }
+  }
+  var a = { lang: l, pret: {}, me: fetch('/api/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } }) };
+  a.me.catch(function () {});
+  function texte(f) { if (f) { a.pret['dist/' + f] = fetch('dist/' + f); a.pret['dist/' + f].catch(function () {}); } }
+  function lien(rel, f, as) { var e = d.createElement('link'); e.rel = rel; e.href = 'dist/' + f; if (as) e.as = as; d.head.appendChild(e); }
+  texte(T[l]);
+  h = String(location.hash || '').replace(/^#\\/?/, '').split(/[/?]/)[0];
+  if (sess || (h && !/^(${publics.join('|') || '-'})$/.test(h))) {
+    for (i = 0; i < N.js.length; i++) lien('modulepreload', N.js[i]);
+    for (i = 0; i < N.css.length; i++) lien('preload', N.css[i], 'style');
+    texte(N.textes[l]);
+  }
+  w.__gdgAmorce = a;
+})();
+`;
+}
+
+/**
+ * Place la balise de l'amorce en tête de page, juste après le titre : demandée avant les polices et les feuilles (en
+ * HTTP/1.1, six connexions par serveur : elle ne doit pas attendre derrière elles) ; async, elle ne bloque rien.
+ * Remplace celle d'un assemblage précédent.
+ */
+export function amorceHtml(html, fichier, prefix = 'dist/') {
+  const sans = html.replace(/<script src="[^"]*amorce-[^"]*" async><\/script>\n?/, '');
+  const ancre = sans.match(/<\/title>\n?/);
+  if (!ancre) throw new Error('index.html : balise <title> introuvable.');
+  const at = ancre.index + ancre[0].length;
+  return `${sans.slice(0, at)}<script src="${prefix}${fichier}" async></script>\n${sans.slice(at)}`;
+}

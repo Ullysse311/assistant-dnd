@@ -21,6 +21,8 @@ import './views/_presence.js';
 /* global __BUILD__ */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const params = new URLSearchParams(location.search);
+// l'appli démarre : l'amorce (scripts/decoupage.mjs), si elle arrive après, ne lance plus rien
+window.__gdgBoot = true;
 
 // mode démo / tests : faux serveur en mémoire (?mock=1, ?mock=reset, &latency=…)
 // jamais en production : seulement sur la machine du développeur (ou les tests)
@@ -103,7 +105,7 @@ const track = (w) => w?.addEventListener('statechange', () => { if (w.state === 
 swReg.then((reg) => { if (!reg) return; track(reg.installing); reg.addEventListener('updatefound', () => track(reg.installing)); });
 // version téléchargée lors d'une visite précédente (en attente) : lue tout de suite, sans attendre l'enregistrement
 const known = SW_OK ? navigator.serviceWorker.getRegistration().catch(() => null) : Promise.resolve(null);
-Promise.all([known, ready]).then(([reg]) => {
+Promise.all([known, ready.then(() => i18n.fullSettled())]).then(([reg]) => {
   if (i18n.staleDict() && reloadOnce()) { activate(reg?.waiting); return; }
   offer(reg?.waiting);
 });

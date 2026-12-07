@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
-import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, themeParDefaut, manifesteHtml } from './decoupage.mjs';
+import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -44,6 +44,8 @@ let LAZY_FILES = [];
 let PUBLIC_LAZY = [];
 /** 3.0 (UX13) : identifiant de chaque vue → zone (socle, noyau, ou elle-même si chargée à la demande) : classes view-<id>. */
 let VIEW_ZONES = [];
+/** 3.0 (UX13) : identifiants des écrans publics (« auth: false ») : l'amorce ne précharge pas le noyau pour eux. */
+let PUBLIC_IDS = [];
 /** Identifiant d'une vue d'après son source (« id: '…' » au premier niveau), ou le nom du fichier. */
 function viewIdOf(it) {
   if (it.lazy) return /\bid:\s*'([^']+)'/.exec(it.lazy)?.[1] || null;
@@ -67,13 +69,14 @@ function genRegistry(dir) {
     const source = fs.readFileSync(file, 'utf8');
     const found = lazyMeta(source, `src/${dir}/${p.slice(2)}`);
     // 3.0 (UX13) : écran public (« auth: false ») → socle ; autre écran ordinaire → noyau de campagne
-    const pub = isPublicView(source);
+    const pub = found ? found.meta.auth === false : isPublicView(source);
     return { path: p, lazy: found ? found.text : null, file, public: pub, noyau: !found && !pub };
   });
   if (dir === 'views') {
     VIEW_ZONES = items.map((it) => [viewIdOf(it), it.lazy ? lazyMeta(fs.readFileSync(it.file, 'utf8')).meta.id : it.public ? SOCLE : Z_NOYAU]).filter(([id]) => id);
     LAZY_FILES = items.filter((it) => it.lazy).map((it) => it.file);
     PUBLIC_LAZY = items.filter((it) => it.lazy && it.public).map((it) => it.file);
+    PUBLIC_IDS = items.filter((it) => it.public).map(viewIdOf).filter(Boolean).sort();
     const n = items.filter((it) => it.noyau).length;
     if (writeIfChanged(path.join(abs, '_noyau.js'), noyauCode(items))) log(`src/views/_noyau.js : ${n} écran(s) du noyau de campagne`);
   }
@@ -272,7 +275,12 @@ async function buildAll() {
   const css = await buildCss({ sources, zones, vues });
   const tx = decouperTextes(dicts.dicts, sources, zones);
   const textFiles = [...Object.values(tx.textes.fr), ...Object.values(tx.textes.en)];
-  const gone = staleChunks(path.join(DIST, 'chunks'), [...pk.files, ...css.fichiers, ...textFiles].filter((f) => f.startsWith('chunks/')).map((f) => f.slice('chunks/'.length)));
+  // amorce : GET /api/me et les textes du socle lancés avant que le socle n'arrive (decoupage.mjs, amorceCode)
+  const amorce = ecrireMorceau('amorce', 'js', amorceCode({ fr: tx.textes.fr[SOCLE], en: tx.textes.en[SOCLE] }, {
+    js: pk.noyau?.files || [], css: css.zones[Z_NOYAU] ? [css.zones[Z_NOYAU]] : [],
+    textes: { fr: tx.textes.fr[Z_NOYAU], en: tx.textes.en[Z_NOYAU] }, publics: PUBLIC_IDS,
+  }));
+  const gone = staleChunks(path.join(DIST, 'chunks'), [amorce, ...pk.files, ...css.fichiers, ...textFiles].filter((f) => f.startsWith('chunks/')).map((f) => f.slice('chunks/'.length)));
   if (gone.length) log(`dist/chunks : ${gone.length} fichier(s) d'un assemblage précédent retiré(s)`);
   // manifeste des paquets (dans index.html : aucune requête de plus) : ce que chaque zone demande, à précharger d'un coup
   const lazyCss = (id) => (css.zones[id] ? [css.zones[id]] : []);
@@ -284,10 +292,10 @@ async function buildAll() {
     rangs: css.rangs,
     textes: tx.textes,
   };
-  writeIfChanged(path.join(DIST, 'index.html'), manifesteHtml(indexHtml(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), pk.preload), manifeste));
+  writeIfChanged(path.join(DIST, 'index.html'), manifesteHtml(amorceHtml(indexHtml(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), pk.preload), amorce), manifeste));
   // fichiers mis en cache hors ligne par le service worker à son installation : le code, les feuilles et les thèmes ; les
   // textes de la langue utilisée sont préchargés par la page au calme (web/src/core/paquets.js), pas ceux de l'autre
-  const files = [...new Set(['app.css', ...pk.files, ...css.fichiers])].sort();
+  const files = [...new Set(['app.css', amorce, ...pk.files, ...css.fichiers])].sort();
   writeIfChanged(path.join(DIST, 'build.json'), JSON.stringify({
     version, builtAt: new Date().toISOString(), views: nv, widgets: nw,
     // 2.7 : fichiers du client (mis en cache hors ligne par le service worker à son installation), morceaux du socle

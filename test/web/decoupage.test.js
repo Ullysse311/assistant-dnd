@@ -7,8 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SOCLE, NOYAU, zoneRetenue, lecturesDeCles, lit, rangerTextes, rangerStyles, reglesDe, partiesDuSelecteur, classesDe,
-  themesDe, themeParDefaut, manifesteHtml, zonesDesFichiers,
+  themesDe, themeParDefaut, manifesteHtml, zonesDesFichiers, amorceCode, amorceHtml,
 } from '../../scripts/decoupage.mjs';
+import vm from 'node:vm';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const Z = (...z) => new Set(z);
@@ -146,4 +147,55 @@ test('client réel : les textes de chaque zone réunis redonnent tout le diction
     for (const k of ['auth.login', 'app.lazy.loading', 'app.lazy.retry', 'nav.settings', 'offline.title']) if (k in full) assert.ok(k in socle, `${lang} : ${k} au socle`);
     assert.ok(Object.keys(socle).length < Object.keys(full).length / 4, `${lang} : le socle garde moins d’un quart des textes`);
   }
+});
+
+/** Exécute l'amorce dans un faux navigateur : requêtes et liens ajoutés relevés. */
+function amorcer(code, { hash = '', search = '', store = {}, langues = ['fr-FR'], boot = false } = {}) {
+  const fetches = [], liens = [];
+  const window = { __gdgBoot: boot || undefined };
+  const ctx = {
+    window, location: { hash, search }, navigator: { languages: langues },
+    localStorage: { getItem: (k) => (k in store ? store[k] : null) },
+    document: { createElement: () => ({}), head: { appendChild: (e) => liens.push(e) } },
+    fetch: (url, o) => { fetches.push(url); return Promise.resolve({ url, o }); },
+  };
+  vm.runInNewContext(code, ctx, { timeout: 200 });
+  return { a: window.__gdgAmorce, fetches, liens };
+}
+
+test('amorce : GET /api/me et textes du socle tout de suite ; noyau préchargé si une session est probable ; rien en démo', () => {
+  const code = amorceCode({ fr: 'chunks/i18n-fr-socle-A.json', en: 'chunks/i18n-en-socle-B.json' }, {
+    js: ['chunks/noyau-N.js', 'chunks/chunk-C.js'], css: ['chunks/noyau-S.css'],
+    textes: { fr: 'chunks/i18n-fr-noyau-F.json', en: 'chunks/i18n-en-noyau-E.json' }, publics: ['login', 'invite', 'tv'],
+  });
+  // écran de connexion, appareil en anglais : la session et les textes anglais du socle, pas le noyau
+  let r = amorcer(code, { hash: '#/login', langues: ['en-GB', 'fr'] });
+  assert.deepEqual(r.fetches, ['/api/me', 'dist/chunks/i18n-en-socle-B.json']);
+  assert.equal(r.a.lang, 'en');
+  assert.deepEqual(Object.keys(r.a.pret), ['dist/chunks/i18n-en-socle-B.json']);
+  assert.equal(r.liens.length, 0);
+  // langue choisie sur l'appareil (gdg.lang) et dernière visite connectée : noyau (modules, feuille, textes) aussi
+  r = amorcer(code, { hash: '', store: { 'gdg.lang': '"fr"', 'gdg.session': 'true' }, langues: ['en'] });
+  assert.deepEqual(r.fetches, ['/api/me', 'dist/chunks/i18n-fr-socle-A.json', 'dist/chunks/i18n-fr-noyau-F.json']);
+  assert.deepEqual(r.liens.map((e) => [e.rel, e.href, e.as || '']), [
+    ['modulepreload', 'dist/chunks/noyau-N.js', ''], ['modulepreload', 'dist/chunks/chunk-C.js', ''], ['preload', 'dist/chunks/noyau-S.css', 'style'],
+  ]);
+  // adresse d'un écran de campagne sans indice de session : noyau aussi ; écran public (invitation, écran de table) : non
+  assert.equal(amorcer(code, { hash: '#/c/abc/fiche' }).liens.length, 3);
+  assert.equal(amorcer(code, { hash: '#/invite/xyz' }).liens.length, 0);
+  assert.equal(amorcer(code, { hash: '#/tv/k?x=1' }).liens.length, 0);
+  // démo (faux serveur) ou appli déjà démarrée : rien
+  assert.equal(amorcer(code, { search: '?mock=1' }).fetches.length, 0);
+  assert.equal(amorcer(code, { search: '?mock' }).fetches.length, 0);
+  assert.equal(amorcer(code, { boot: true }).fetches.length, 0);
+  assert.equal(amorcer(code, { search: '?mockup=1' }).fetches.length, 1 + 1, '« mockup » n’est pas la démo');
+});
+
+test('amorceHtml : balise async juste après le titre, remplacée à l’assemblage suivant', () => {
+  const html = '<head>\n<title>G</title>\n<link rel="stylesheet" href="dist/app.css">\n<script type="module" src="dist/app.js"></script>\n</head>';
+  const un = amorceHtml(html, 'chunks/amorce-AAAA.js');
+  assert.match(un, /<\/title>\n<script src="dist\/chunks\/amorce-AAAA\.js" async><\/script>\n<link/);
+  const deux = amorceHtml(un, 'chunks/amorce-BBBB.js');
+  assert.ok(!deux.includes('AAAA') && (deux.match(/amorce-/g) || []).length === 1, deux);
+  assert.throws(() => amorceHtml('<head></head>', 'x.js'), /title/);
 });

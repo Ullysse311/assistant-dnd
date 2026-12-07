@@ -24,7 +24,14 @@ const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const dictBuilds = {};
 /** Vrai si un dictionnaire chargé vient d'une autre version que ce programme (mise à jour en cours) : main.js recharge alors la page une fois. */
 export const staleDict = () => BUILD !== 'dev' && Object.values(dictBuilds).some((b) => b && b !== BUILD);
-const get = (url) => fetch(url).then((r) => {
+/** Réponse déjà demandée par l'amorce (scripts/decoupage.mjs) pour ce fichier, une seule fois ; sinon une vraie requête. */
+function fetchAmorce(url) {
+  const a = typeof window !== 'undefined' ? window.__gdgAmorce : null;
+  const p = a?.pret?.[url];
+  if (p) { delete a.pret[url]; return p.catch(() => fetch(url)); }
+  return fetch(url);
+}
+const get = (url) => fetchAmorce(url).then((r) => {
   if (!r.ok) throw new Error(String(r.status));
   // aussi dans le cache de la coquille (celui du service worker de cette version) : l'appli redémarre hors ligne
   // dans la bonne langue, même si le service worker ne contrôlait pas encore la page
@@ -82,11 +89,15 @@ function fetchFull(L) {
     fullLoading[L] = get(`/lang/${L}.json${v}`).catch(() => get(`/dist/i18n-${L}.json${v}`)).then((d) => {
       const { __build: b, ...dict } = d || {};
       Object.assign(FULL[L], dict);
+      // d'une autre version (fichiers à empreinte de cette version déjà retirés du serveur, repli) : main.js recharge une fois
+      dictBuilds[L] = typeof b === 'string' ? b : null;
       return { b, dict };
     }).catch((e) => { fullLoading[L] = null; throw e; });
   }
   return fullLoading[L];
 }
+/** Attend les dictionnaires complets en cours de chargement (repli, tests) : main.js vérifie ensuite leur version. */
+export const fullSettled = () => Promise.allSettled(Object.values(fullLoading).filter(Boolean));
 /** Les deux dictionnaires complets dans FULL (tests), sans toucher à ce que l'appli a chargé. */
 export function loadFull() { return Promise.all(LANGS.map(fetchFull)); }
 /** Clés trouvées seulement dans le dictionnaire complet (découpage à revoir ; vérifié par les tests). */
