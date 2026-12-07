@@ -63,6 +63,10 @@ if (absentes.length) log(`Couches absentes (signalées, pas fatales) : ${absente
 for (const e of erreursCouches) log(`✗ couche illisible ${path.relative(RACINE, e.fichier)} : ${e.message}`);
 
 /** Lance une commande ; sortie gardée dans journaux/<nom>.log ; `ligne` reçoit chaque ligne. */
+/**
+ * @param {string} nom @param {string} cmd @param {string[]} args
+ * @param {{ env?: Record<string, string>, ligne?: (l: string) => unknown }} [opts]
+ */
 function commande(nom, cmd, args, { env = {}, ligne = () => {} } = {}) {
   return new Promise((resolve) => {
     const journal = fs.createWriteStream(path.join(RAPPORT, 'journaux', `${nom}.log`));

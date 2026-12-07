@@ -15,6 +15,7 @@ export const couche = { code: 'QA2', nom: { fr: 'Contrat statique', en: 'Static 
 export const TESTS_PARITE = ['test/web/i18n.test.js', 'test/shared/help.test.js', 'test/server/i18n.test.js', 'test/shared/i18n-en.test.js', 'test/web/revue-interface.test.js'];
 
 /** Lance une commande, rend { code, sortie } (sortie tronquée au début). */
+/** @param {string} cmd @param {string[]} args @param {{ cwd?: string, env?: Record<string, string> }} [opts] */
 export function executer(cmd, args, { cwd, env } = {}) {
   return new Promise((resolve) => {
     const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -83,8 +84,10 @@ export async function verifierTypes(racine) {
   return { ok: r.code === 0, chiffres: { erreurs: problemes.length }, problemes };
 }
 
-export async function lancer({ racine, journal = () => {}, donnees = path.join(racine, 'test', 'forge', 'donnees') } = {}) {
+/** @param {{ racine: string, journal?: (t: string) => unknown, donnees?: string, niveau?: string }} opts */
+export async function lancer({ racine, journal = () => {}, donnees = path.join(racine, 'test', 'forge', 'donnees') }) {
   const exc = JSON.parse(fs.readFileSync(path.join(donnees, 'exceptions-qa2.json'), 'utf8'));
+  /** @type {[string, string, () => any][]} */
   const etapes = [
     ['imports', 'aucune dépendance dans le client', () => verifierImportsClient(racine)],
     ['parite', 'parité FR/EN', () => verifierParite(racine)],

@@ -74,6 +74,7 @@ export function verifierImportsClient(racine) {
  * Aucun nom de la liste noire (test/forge/donnees/noms-interdits.json) hors des exceptions justifiées. Les attributions
  * officielles des versions de règles (shared/rulesets.js), exigées par leur licence, sont retirées du texte avant la recherche.
  */
+/** @param {string} racine @param {{ donnees?: string, attributions?: string[] }} [opts] */
 export async function verifierNomsInterdits(racine, { donnees = path.join(racine, 'test', 'forge', 'donnees', 'noms-interdits.json'), attributions } = {}) {
   const liste = JSON.parse(fs.readFileSync(donnees, 'utf8'));
   const soi = path.relative(racine, donnees).split(path.sep).join('/');
