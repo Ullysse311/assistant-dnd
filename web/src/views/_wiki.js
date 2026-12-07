@@ -39,7 +39,7 @@ export const TYPE_ICON = {
   npc: 'user', place: 'pin', faction: 'wkFlag', item: 'bag', creature: 'wkPaw', clue: 'search', quest: 'quest', rumor: 'chat', theory: 'question',
   quote: 'wkQuote', session: 'calendar', loot: 'coin', note: 'note', event: 'clock', relation: 'wkGraph', stash: 'wkChest', debt: 'wkScale', handout: 'scroll',
   map: 'map', pin: 'pin', expedition: 'map', question: 'question', calendar: 'calendar', achievement: 'star', encounter: 'sword', reminder: 'clock', counter: 'grid', table: 'dice',
-  collection: 'grid', collection_item: 'grid',
+  collection: 'grid', collection_item: 'grid', poll: 'plPoll', // sondage éclair (2.8, J8)
 };
 export const typeIcon = (type) => TYPE_ICON[type] || 'note';
 export const typeLabel = (type) => (has('wiki.type.' + type) ? t('wiki.type.' + type) : String(type || ''));

@@ -145,7 +145,16 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `place_trap` | **MJ seulement** : poser un piège dans une salle (nom, numéro ou identifiant) ou sur une case, comme « Poser un piège » de l'appli : tranche d'après le niveau du groupe, jeton caché ; rien n'est lancé, aucune fiche ne change | oui |
 | `get_room` | **MJ seulement** : les salles d'une carte de donjon, ou la fiche d'une salle (texte à lire, description, rencontre liée, trésor, pièges, part révélée) | non |
 
-Le serveur propose 55 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**. Depuis la 2.6, le MJ peut éteindre des outils dans sa campagne (**Réglages → Modules**) : les outils de Claude qui en dépendent (marchand, registres, contexte d'un rapport d'expédition) ne sont plus proposés quand le module est éteint dans toutes tes campagnes, sont refusés avec un message clair dans une campagne où il l'est, et Claude ne lit ni n'écrit les entrées d'un module éteint.
+### Nouveautés de la 2.8 : sondage éclair à la table
+
+| Outil | Ce qu'il fait | Écrit ? |
+| --- | --- | --- |
+| `get_poll` | le sondage du moment de la soirée en cours (ou un sondage par son identifiant, ou tous ceux de la soirée avec `all`) : question, réponses, voix et pourcentages, ton vote, temps restant ; jamais de nom pour un vote secret, même au MJ | non |
+| `ask_poll` | poser un sondage pendant la soirée en cours : question, 2 à 6 réponses, durée (30, 60 ou 120 secondes, ou 0 : fermé à la main), vote secret (par défaut) ou à main levée ; pas pour un invité ; un seul ouvert à la fois | oui |
+| `vote_poll` | voter (ou changer son vote) par numéro ou par texte de la réponse, tant que le sondage est ouvert ; pas pour un invité | oui |
+| `close_poll` | fermer le sondage avant l'heure (son auteur ou le MJ) | oui |
+
+Le serveur propose 59 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**. Depuis la 2.6, le MJ peut éteindre des outils dans sa campagne (**Réglages → Modules**) : les outils de Claude qui en dépendent (marchand, registres, contexte d'un rapport d'expédition) ne sont plus proposés quand le module est éteint dans toutes tes campagnes, sont refusés avec un message clair dans une campagne où il l'est, et Claude ne lit ni n'écrit les entrées d'un module éteint.
 
 - **Fin de séance** recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
 - **Rapport d'expédition** part de ce que la table a écrit (fil commun, combats, butin, cartes), en français, en anglais ou dans les deux langues ; il te montre le brouillon, propose ensuite de l'enregistrer en note privée et ne publie rien sans ton accord. Les éléments privés, « MJ » ou « personnalisés » sont signalés et laissés de côté sans ton accord.
@@ -170,6 +179,7 @@ Le serveur propose 55 outils et cinq modèles de demande (« prompts ») : **Ré
 | Jetons sur une carte (`place_on_board`) | déplacer ton jeton, si le MJ le permet | tout | non |
 | Monstres maison, rencontres, demandes de jet (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | non (répondre à une demande : oui) | oui | non |
 | Salles et pièges (`list_traps`, `place_trap`, `get_room`) | non | oui | non |
+| Sondage éclair (`ask_poll`, `vote_poll`, `close_poll`) | poser, voter, fermer le sien | poser, voter, fermer n'importe lequel | lire seulement |
 | Ajouter une entrée à un registre | tes registres | ses registres | non |
 | Matière d'un rapport d'expédition (`expedition_report_context`) | oui | oui | non |
 

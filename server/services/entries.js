@@ -10,8 +10,9 @@ import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from '
 import { excerptOf } from '../../shared/excerpt.js';
 import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
+import { pollView } from './pollview.js';
 
-export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap'];
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;
@@ -148,6 +149,8 @@ export function present(ctx, actor, row, { full = true } = {}) {
   };
   if (row.comment_count !== undefined) { out.commentCount = row.comment_count; out.lastCommentAt = row.last_comment_at || null; }
   if (row.votes_up !== undefined) out.votes = { up: row.votes_up, down: row.votes_down, mine: row.votes_mine || 0 };
+  // sondage éclair (2.8, J8) : question, réponses, décompte (jamais de nom pour un vote secret), fermé ou non
+  if (row.type === 'poll') out.poll = pollView(ctx, actor, row);
   if (full) out.body = row.body;
   else out.excerpt = excerptOf(row.body, 220, { resolve: (id) => linkedTitle(ctx, actor, id) });
   if (row.visibility === 'custom' && row.owner_id === actor.userId) {
@@ -304,6 +307,8 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   if (v.type === 'downtime' && !trusted) throw forbidden('Un intermède se déclare depuis l’écran Intermèdes.');
   // piège maison (2.5, M8) : seulement par services/dungeon.js (données validées par shared/traps.js, visibilité MJ)
   if (v.type === 'trap' && !trusted) throw forbidden('Un piège maison se crée depuis la carte (Salles et pièges).');
+  // sondage éclair (2.8, J8) : seulement par services/polls.js (soirée en cours, durée, un seul ouvert à la fois)
+  if (v.type === 'poll' && !trusted) throw forbidden('Un sondage se pose depuis la soirée en cours.');
   // préparatifs (2.4, J2) et trajet sur la carte de région (M5) d'une expédition : seulement par services/packing.js et
   // services/region.js ; MJ de la sortie et passation (2.6, M13) : seulement par services/gmteam.js
   if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; for (const k of GM_KEYS) delete v.data[k]; }
@@ -364,6 +369,8 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   }
   if ((v.type !== undefined && (v.type === 'downtime') !== (row.type === 'downtime')) || (row.type === 'downtime' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un intermède se modifie depuis l’écran Intermèdes.');
   if ((v.type !== undefined && (v.type === 'trap') !== (row.type === 'trap')) || (row.type === 'trap' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un piège maison se modifie depuis la carte (Salles et pièges).');
+  // sondage éclair (2.8, J8) : question, réponses, durée et votes tenus par services/polls.js ; rien ne se modifie ici
+  if (row.type === 'poll' || v.type === 'poll') throw forbidden('Un sondage ne se modifie pas : retire-le et pose-en un autre.');
   // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
   // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)
   const type = v.type || row.type;
@@ -674,6 +681,8 @@ export function vote(ctx, actor, entryId, value) {
   const row = rowById(ctx, entryId);
   assertReadEntry(ctx, actor, row);
   if (actor.role === 'guest') throw forbidden('Un invité ne peut pas voter.');
+  // sondage éclair (2.8, J8) : le vote passe par services/polls.js (numéro de la réponse, sondage ouvert)
+  if (row.type === 'poll') throw bad('Un sondage se vote depuis la soirée en cours.');
   const v = int(value, { min: -1, max: 1, name: 'vote' });
   if (v === 0) ctx.db.prepare('DELETE FROM votes WHERE entry_id = ? AND user_id = ?').run(entryId, actor.userId);
   else ctx.db.prepare('INSERT INTO votes (entry_id, user_id, value, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(entry_id, user_id) DO UPDATE SET value = excluded.value').run(entryId, actor.userId, v, now());

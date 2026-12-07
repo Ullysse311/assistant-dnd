@@ -155,6 +155,9 @@ const ROUTES = [
   ['PATCH', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms, body }) => { ms.prefs = { ...(ms.prefs || {}), ...sanitizeLayoutPrefs(body || {}) }; save(); return ok(ms.prefs); }],
   // demander un jet (2.3) : la démo n'a pas de demande en cours (le bandeau des joueurs reste vide)
   ['GET', /^\/api\/campaigns\/([^/]+)\/roll-requests$/, () => ok({ items: [] })],
+  // sondage éclair (2.8, J8) et QR code d'invitation sur l'écran de table (2.8, A11)
+  ['GET', /^\/api\/campaigns\/([^/]+)\/polls\/current$/, () => ok({ poll: null, sessionId: null, now: new Date().toISOString() })],
+  ['GET', /^\/api\/campaigns\/([^/]+)\/display\/invite$/, () => ok({ shown: false })],
   // vues personnalisées (2.2) : vues proposées par le MJ et vérification d'un import (comme services/layouts.js)
   ['GET', /^\/api\/campaigns\/([^/]+)\/layouts\/templates$/, ({ c, role }) => ok({ items: (c.layoutTemplates || []).filter((x) => role === 'gm' || x.surface === 'dashboard') })],
   ['POST', /^\/api\/campaigns\/([^/]+)\/layouts\/templates$/, ({ c, role, me, body }) => {

@@ -7,6 +7,7 @@ import { t } from '../core/i18n.js';
 import { copyBtn } from './_outils.js';
 import { skelLines, errBox } from './_mj.js';
 import { tvDiceSettings, TV_DURATIONS, TV_SIZES } from '../../../shared/dicelook.js';
+import { tvInviteLine } from './_invitation-qr.js'; // 2.8 (A11) : QR code d'invitation à l'écran
 
 export const tvKey = (ctx) => ctx.path('/display-tokens');
 
@@ -27,7 +28,7 @@ export function tvPanelBody(ctx) {
         <button type="button" class="btn sm ghost danger" data-a="mh-tv-revoke" data-ref="${esc(x.ref)}" data-label="${esc(x.label || '')}">${ctx.icon('x')}<span>${th('marches.tv.revoke')}</span></button></li>`).join('')}</ul>`
       : `<p class="muted small">${th('marches.tv.none')}</p>`;
   }
-  return `<p class="hint">${th('marches.tv.intro')}</p>${freshHtml}${list}
+  return `<p class="hint">${th('marches.tv.intro')}</p>${tvInviteLine(ctx)}${freshHtml}${list}
     <form class="row nowrap mj-add" data-form="mh-tv-new" data-key="tv-form"><label class="sr" for="mh-tv-label">${th('marches.tv.label')}</label><input id="mh-tv-label" name="label" maxlength="60" placeholder="${th('marches.tv.labelPh')}" data-keep="1" autocomplete="off"><button type="submit" class="btn">${ctx.icon('plus')}<span>${th('marches.tv.create')}</span></button></form>
     ${tvDiceBlock(ctx)}`;
 }

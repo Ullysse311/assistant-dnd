@@ -184,6 +184,8 @@ export function revokeInvite(ctx, actor, ref) {
   if (!canManage(actor)) throw forbidden('Réservé au MJ.');
   const r = ctx.db.prepare('DELETE FROM invites WHERE campaign_id = ? AND substr(token_hash, 1, 12) = ? AND used_at IS NULL').run(actor.campaignId, String(ref));
   if (!r.changes) throw notFound('Invitation introuvable ou déjà utilisée.');
+  // 2.8 (A11) : une invitation montrée sur l'écran de table en disparaît tout de suite (l'écran se relit)
+  ctx.hub?.publish(actor.campaignId, { kind: 'tv', action: 'invite' }, (a) => !!a.display);
   return { ok: true };
 }
 /**

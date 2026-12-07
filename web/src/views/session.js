@@ -8,6 +8,7 @@ import { registerGlobalActions } from '../core/actions.js';
 import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions globales du chantier F
 import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
 import { viewOn } from '../core/modules.js';
+import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -55,6 +56,7 @@ function joinHtml(ctx, s) {
 }
 
 function feedItem(ctx, e, { tools = true, loots = null } = {}) {
+  if (e.type === 'poll') return pollFeedItem(ctx, e);
   const { esc, th, icon } = ctx;
   const k = feedKind(e);
   const vis = e.visibility || 'group';

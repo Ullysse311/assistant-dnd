@@ -286,6 +286,16 @@ const EXACT = {
   // 2.7 (A7) : message à tous
   'Écris le message.': 'Write the message.', 'Date de fin invalide.': 'Invalid end date.', 'La date de fin est déjà passée.': 'The end date has already passed.',
   'Message introuvable.': 'Message not found.',
+  // 2.8 (J8) : sondage éclair à la table
+  'Écris la question du sondage.': 'Write the poll question.', 'Question trop longue (200 caractères au plus).': 'Question too long (at most 200 characters).',
+  'Un sondage propose de 2 à 6 réponses différentes.': 'A poll offers 2 to 6 different answers.', 'Réponse trop longue (80 caractères au plus).': 'Answer too long (at most 80 characters).',
+  'Durée invalide : 30 s, 1 min, 2 min ou fermé à la main.': 'Invalid duration: 30 s, 1 min, 2 min or closed by hand.', 'Sondage introuvable.': 'Poll not found.',
+  'Un invité ne pose pas de sondage.': 'Guests cannot ask a poll.', 'Un invité ne vote pas.': 'Guests cannot vote.',
+  'Aucune soirée en cours : un sondage se pose pendant la soirée.': 'No game night in progress: polls are asked during the game night.',
+  'Un sondage est déjà ouvert : attends sa fin ou ferme-le.': 'A poll is already open: wait for it to end or close it.', 'Ce sondage est fermé.': 'This poll is closed.',
+  'Seuls l’auteur du sondage et le MJ le ferment.': 'Only the poll’s author and the GM can close it.', 'Seuls l’auteur du sondage et le MJ le retirent.': 'Only the poll’s author and the GM can remove it.',
+  'Un sondage se pose depuis la soirée en cours.': 'Polls are asked from the game night in progress.', 'Un sondage ne se modifie pas : retire-le et pose-en un autre.': 'A poll cannot be edited: remove it and ask another one.',
+  'Un sondage se vote depuis la soirée en cours.': 'Polls are answered from the game night in progress.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 const SMTP_EN = [

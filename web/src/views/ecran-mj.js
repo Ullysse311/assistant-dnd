@@ -30,6 +30,7 @@ import { firstStepsMini } from './_aide.js';
 import { srdRef } from './_peek.js';
 import { activePage, slotFrame, gridAttrs, isFolded } from '../core/dashboard.js';
 import { gmRequestsHtml, noticeHtml, jetsForms } from './_jets.js';
+import { pollPanelHtml } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { panelOn } from '../core/modules.js';
 // 2.6 (M13, plusieurs MJ) : notes partagées entre MJ et sorties à venir (« Mes sorties » / « Toutes ») dans le panneau
@@ -228,7 +229,8 @@ function compendiumPanel(ctx) {
 }
 
 // ------------------------------------------------------------ demander un jet (2.3) et « Qui remarque ? »
-const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${gmRequestsHtml(ctx)}${noticeHtml(ctx)}`);
+// sondage éclair (2.8) : en tête du panneau pendant la soirée (poser, suivre, fermer)
+const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${pollPanelHtml(ctx)}${gmRequestsHtml(ctx)}${noticeHtml(ctx)}`);
 
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
 const PANELS = { init: initiativePanel, party: partyPanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };

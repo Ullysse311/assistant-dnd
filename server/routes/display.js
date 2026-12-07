@@ -1,6 +1,8 @@
 // Écran de table : jetons « affichage » (MJ) et vue publique en lecture seule par jeton (télévision de la table).
 import fs from 'node:fs';
 import * as display from '../services/display.js';
+import { loginLimit } from '../lib/login-limit.js';
+import { langOf, tr } from '../lib/i18n.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -8,6 +10,12 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/display-tokens', user, actor, (req, res) => res.json({ items: display.list(ctx, req.actor) }));
   router.post('/campaigns/:cid/display-tokens', user, actor, (req, res) => res.status(201).json(display.create(ctx, req.actor, req.body || {})));
   router.delete('/campaigns/:cid/display-tokens/:ref', user, actor, (req, res) => res.json(display.revoke(ctx, req.actor, req.params.ref)));
+  // 2.8 (A11) : invitation par QR code montrée sur l'écran de table (geste du MJ ; en mémoire, quinze minutes au plus).
+  // La vérification du jeton compte comme un essai raté de connexion quand elle échoue (même limite par adresse).
+  const inviteLimit = loginLimit(ctx, (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de tentatives. Réessaie dans une minute.', langOf(req)) } }));
+  router.get('/campaigns/:cid/display/invite', user, actor, (req, res) => res.json(display.inviteStatus(ctx, req.actor)));
+  router.put('/campaigns/:cid/display/invite', inviteLimit, user, actor, (req, res) => res.json(display.showInvite(ctx, req.actor, req.body || {})));
+  router.delete('/campaigns/:cid/display/invite', user, actor, (req, res) => res.json(display.hideInvite(ctx, req.actor)));
 
   // ---- vue de l'écran (sans compte : le jeton seul, en lecture seule)
   router.get('/display/:token', (req, res) => {

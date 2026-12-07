@@ -14,6 +14,7 @@ import { recapsKey } from './_bilan.js';
 import { gmRequestsHtml } from './_jets.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7)
 import { xCardButton } from './_securite.js';
+import { pollSlotHtml, askButton, usePoll } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { derive } from '../../../shared/rules/character.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th } from '../core/i18n.js';
@@ -76,8 +77,8 @@ export function momentHtml(ctx, m) {
     const p = pauseOf(s);
     const gest = gm ? `<button type="button" class="btn" data-a="sv-pause" data-on="${p ? '0' : '1'}">${icon(p ? 'flame' : 'clock')}<span>${th(p ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : '';
     const body = `<p>${gm ? esc(s.title) : th('soir.mo.liveText', { title: s.title })}</p><div class="row sv-gmbtns">${m.here || gm ? '' : `<button type="button" class="btn primary" data-a="sv-join">${icon('user')}<span>${th('soiree.session.join')}</span></button>`}
-      ${gest}<button type="button" class="btn${m.here && !gm ? ' primary' : ''}" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button></div>`;
-    return card('sv-moment', th('soir.mo.live'), 'campfire', body);
+      ${gest}${askButton(ctx)}<button type="button" class="btn${m.here && !gm ? ' primary' : ''}" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button></div>`;
+    return card('sv-moment', th('soir.mo.live'), 'campfire', body) + pollSlotHtml(ctx, { key: 'mo-poll' });
   }
   const { esc: e } = ctx;
   const items = [];
@@ -118,7 +119,7 @@ function headHtml(ctx, s) {
   const wake = wakeWanted();
   const wakeBtn = wakeSupported() ? `<button type="button" class="chip sv-wake${wake ? ' on' : ''}" data-a="sv-wake" aria-pressed="${wake}" title="${h('soir.mode.wakeHint')}">${icon('sun')}<span>${h('soir.mode.wake')}</span></button>` : '';
   return `<header class="view-h sv-head" data-key="head"><div><h1>${h('soir.mode.title')}</h1><p>${esc(s.title)} · ${h(p ? 'soir.mode.paused' : 'soir.mode.since', { t: ctx.fmtDate(p ? p.at : since, 'time') })}</p></div>
-    <div class="row sv-headtools">${xCardButton(ctx)}${wakeBtn}<button type="button" class="btn sm ghost" data-a="sv-mode" data-to="dash">${icon('layout')}<span>${h('soir.mode.toDash')}</span></button></div></header>`;
+    <div class="row sv-headtools">${xCardButton(ctx)}${askButton(ctx, { cls: 'btn sm', short: true })}${wakeBtn}<button type="button" class="btn sm ghost" data-a="sv-mode" data-to="dash">${icon('layout')}<span>${h('soir.mode.toDash')}</span></button></div></header>`;
 }
 
 function partyHtml(ctx, s) {
@@ -155,7 +156,9 @@ function combatHtml(ctx, combat, char) {
 
 function feedHtml(ctx, s) {
   const fq = ctx.use(feedKey(ctx, s.id));
-  const items = (fq.data?.items || []).slice().reverse().slice(0, 6);
+  // le sondage du moment est déjà en tête du mode Soirée : pas une seconde fois dans le fil
+  const cur = usePoll(ctx)?.id;
+  const items = (fq.data?.items || []).filter((e) => !(e.type === 'poll' && e.id === cur)).reverse().slice(0, 6);
   const kind = FEED_KINDS.includes(ctx.ui.svKind) ? ctx.ui.svKind : 'note';
   const form = S.isGuest(ctx) ? '' : `<form class="so-quick sv-quick" data-form="sv-feed" data-key="sv-feedform" autocomplete="off">
       <div class="so-kinds sv-kinds" role="radiogroup" aria-label="${th('soiree.feed.kind')}">${['note', 'loot', 'kill', 'quote', 'clue', 'npc'].map((k) => `<label class="so-kind" data-key="svk-${k}"><input type="radio" name="kind" value="${k}" data-a="sv-kind"${k === kind ? ' checked' : ''}><span>${icon(FEED_ICONS[k])}<b>${th('soiree.kind.' + k)}</b></span></label>`).join('')}</div>
@@ -181,7 +184,9 @@ export function soireeModeHtml(ctx, s) {
   const bilan = char && !combat ? bilanPromptHtml(ctx, char) : '';
   // en combat : mon tour d'abord ; sinon le fil commun d'abord, « Mon tour » replié en aide-mémoire
   // deux colonnes sur PC (une seule au téléphone, dans cet ordre)
-  const col1 = fighting ? `${join}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
+  // sondage éclair (2.8) : en tête tant qu'il est ouvert, puis son résultat deux minutes
+  const poll = pollSlotHtml(ctx, { key: 'sv-poll' });
+  const col1 = fighting ? `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
   const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' });
   const col2 = fighting ? `${feedHtml(ctx, s)}${clocks}` : `${turn}${fx}${clocks}`;
   return `${headHtml(ctx, s)}<div class="sv-mode${fighting ? ' sv-fighting' : ''}" data-key="sv-mode"><div class="sv-col" data-key="sv-col1">${col1}</div><div class="sv-col" data-key="sv-col2">${col2}</div></div>`;

@@ -33,6 +33,7 @@ import { registerV3 } from './v3.js';
 import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.5 (J3) : créatures du personnage
 import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
+import { registerPolls, TITLES_PO } from './sondages.js'; // 2.8 (J8) : sondage éclair à la table
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 import { formerTool } from '../lib/former.js';
@@ -276,7 +277,7 @@ export function buildServer(ctx, user) {
   };
   function tool(name, { description, input = {}, hints }, fn) {
     if (!toolOffered(name)) return;
-    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name])[lang];
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       writing = !hints?.readOnlyHint;
       try { const out = await fn(args || {}); return lang === 'en' ? formerTool(ctx, out) : out; } catch (e) {
@@ -815,6 +816,8 @@ export function buildServer(ctx, user) {
   registerCreatures({ ctx, lang, T, tool, ok, actorIn, actorForCharacter, campaignArg, RO });
   // 2.5 (2.5, M6 + M8) : salles de donjon et pièges (MJ)
   registerDungeon({ ctx, lang, T, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD });
+  // 2.8 (J8) : sondage éclair à la table (poser, voter, suivre, fermer)
+  registerPolls({ ctx, lang, F, tool, ok, localError, actorIn, campaignArg, RO, ADD, EDIT });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

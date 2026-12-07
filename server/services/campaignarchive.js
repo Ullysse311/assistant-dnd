@@ -410,7 +410,10 @@ export function applyImport(ctx, admin, token, { people: choice = {}, name } = {
         ctx.db.prepare('INSERT INTO comments (id, entry_id, author_id, body, created_at, updated_at, vis, acl) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
           .run(map.get(k.id), map.get(k.entry_id), U(k.author_id), text(k.body, 5000) || '', isoOr(k.created_at), isoOrNull(k.updated_at), VISIBILITIES.includes(k.vis) ? k.vis : null, k.acl ? R(jsonCol(k.acl, null)) : null);
       }
-      for (const v of data.votes) if (eids.has(v.entry_id)) ctx.db.prepare('INSERT OR IGNORE INTO votes (entry_id, user_id, value, created_at) VALUES (?, ?, ?, ?)').run(map.get(v.entry_id), U(v.user_id), Math.sign(intOr(v.value)) || 1, isoOr(v.created_at));
+      // vote d'une rumeur : +1 ou -1 ; vote d'un sondage (2.8, J8) : numéro de la réponse, 1 à 6
+      const polls = new Set(data.entries.filter((e) => e.type === 'poll').map((e) => e.id));
+      const voteOf = (v) => (polls.has(v.entry_id) ? Math.min(6, Math.max(1, intOr(v.value, 1))) : Math.sign(intOr(v.value)) || 1);
+      for (const v of data.votes) if (eids.has(v.entry_id)) ctx.db.prepare('INSERT OR IGNORE INTO votes (entry_id, user_id, value, created_at) VALUES (?, ?, ?, ?)').run(map.get(v.entry_id), U(v.user_id), voteOf(v), isoOr(v.created_at));
       for (const d of data.dice) {
         ctx.db.prepare('INSERT INTO dice_rolls (id, campaign_id, user_id, character_id, label, expr, result, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
           .run(map.get(d.id), cid, U(d.user_id), d.character_id ? R(String(d.character_id)) : null, text(d.label, 200), text(d.expr, 200) || '?', R(jsonCol(d.result)), ['private', 'gm', 'group'].includes(d.visibility) ? d.visibility : 'private', isoOr(d.created_at));

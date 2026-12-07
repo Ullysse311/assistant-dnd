@@ -8,7 +8,10 @@
    serveur les retire), cadrée sur les jetons et la zone révélée, tour en cours et états en badge.
    Dés animés : chaque jet public arrive en carte animée aux couleurs des dés du joueur (calque _des-fx.js, posé hors
    du rendu), plusieurs cartes côte à côte, historique récent sur le côté ; GET /api/display/:jeton/dice (le serveur ne
-   donne que les jets publiés au groupe, selon les réglages du MJ : afficher, combat seulement, durée, taille). */
+   donne que les jets publiés au groupe, selon les réglages du MJ : afficher, combat seulement, durée, taille).
+   2.8 (J8) : sondage éclair de la soirée (question, compte à rebours, barres de résultat ; jamais de nom pour un vote
+   secret : le serveur ne les envoie pas), puis son résultat pendant deux minutes. 2.8 (A11) : QR code d'invitation,
+   seulement quand le MJ l'y envoie (15 minutes au plus, retiré dès que le lien sert) ; il prend alors tout l'écran. */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
@@ -21,6 +24,9 @@ import { store } from '../core/store.js';
 import { createTvLayer, tvHistoryHtml } from './_des-fx.js';
 import { tvRecapHtml } from './_bilan.js';
 import { focusFrame, readHtml } from './_tv-donjon.js';
+import { qrSvg } from '../../../shared/qr.js';
+import { tvTimerAttrs, clockNow, ensureTicker } from './_sondage.js'; // sondage éclair (2.8, J8)
+import { pollSummary } from './_sondage-logic.js';
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
 const diceKeyOf = (token) => `${keyOf(token)}/dice`;
@@ -165,6 +171,29 @@ function boardHtml(ctx, bv, combat) {
     <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}</div></section>`;
 }
 
+/** Sondage éclair (2.8) : question, compte à rebours, une barre par réponse ; résultat final une fois fermé. */
+function pollHtml(ctx, p, storeKey) {
+  if (!p) return '';
+  const { esc, th, icon } = ctx;
+  const win = new Set(p.open ? [] : p.winners || []);
+  const clock = p.open
+    ? (p.endsAt ? `<span class="tv-plclock num" role="timer" aria-label="${th('pl.timeLeft')}"${tvTimerAttrs(p, storeKey)}>${esc(clockNow(p))}</span>` : `<span class="tv-muted">${th('pl.tag.manual')}</span>`)
+    : `<span class="tv-plclosed"${tvTimerAttrs(p, storeKey)}>${th('pl.closed')}</span>`;
+  const rows = p.options.map((o) => `<li class="tv-plopt${win.has(o.n) ? ' tv-plwin' : ''}" style="--pct:${Number(o.pct) || 0}%" data-key="tvpl-${o.n}"><span class="tv-pllbl">${win.has(o.n) ? icon('star') : ''}<b>${esc(o.label)}</b></span><span class="tv-plnum num">${th('pl.count', { n: o.count, pct: o.pct })}</span>${o.voters?.length ? `<span class="tv-plvoters">${esc(o.voters.join(', '))}</span>` : ''}</li>`).join('');
+  return `<section class="tv-panel tv-poll${p.open ? '' : ' tv-pldone'}" aria-labelledby="tv-pl-h" data-key="tv-poll-${esc(p.id)}"><div class="tv-plh"><h2 id="tv-pl-h">${icon('plPoll')}${th(p.open ? 'pl.title' : 'pl.result')}</h2>${clock}</div>
+    <p class="tv-plq">${esc(p.question)}</p><ol class="tv-plopts">${rows}</ol>
+    <p class="tv-muted tv-plsum">${th('pl.votes', { n: p.total })} · ${th(p.secret ? 'pl.tag.secret' : 'pl.tag.hands')}${p.open ? '' : ` · <b>${esc(pollSummary(p, ctx.t))}</b>`}</p></section>`;
+}
+/** QR code d'invitation envoyé par le MJ (2.8) : grand, noir sur blanc, avec le lien en clair. */
+function inviteHtml(ctx, inv, storeKey) {
+  const { esc, th, icon } = ctx;
+  let qr = '';
+  try { qr = qrSvg(inv.url, { label: ctx.t('iq.qrLabel') }); } catch (e) { qr = ''; }
+  return `<section class="tv-panel tv-invite" aria-labelledby="tv-iq-h" data-key="tv-invite" data-poll-gone="${esc(inv.until || '')}" data-poll-key="${esc(storeKey)}">
+    <div class="tv-iqqr">${qr}</div><div class="tv-iqtxt"><h2 id="tv-iq-h">${icon('plQr')}${th('iq.tvTitle')}</h2><p class="tv-iqscan">${th('iq.scan')}</p>
+    <p class="tv-iqurl"><code>${esc(inv.url)}</code></p><p class="tv-iqmeta">${th('iq.role', { role: ctx.t('role.' + inv.role) })} · ${th('iq.tvUntil', { t: ctx.fmtDate(inv.until, 'time') })}</p></div></section>`;
+}
+
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' };
 export default {
@@ -186,6 +215,8 @@ export default {
     const s = q.data;
     const c = s.combat;
     const head = `<header class="tv-top" data-key="tv-top"><div><h1>${esc(s.campaign?.name || '')}</h1><p>${s.session ? esc(s.session.title) : th('soir.tv.noSession')}${s.label ? ` · ${esc(s.label)}` : ''}</p></div>${tools}</header>`;
+    // QR code d'invitation envoyé par le MJ (2.8, A11) : il prend tout l'écran tant qu'il est montré
+    if (s.invite?.url) { setTimeout(ensureTicker, 0); return `<div class="tv tv-hasinvite" data-key="tv">${head}<div class="tv-grid tv-solo">${inviteHtml(ctx, s.invite, keyOf(token))}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`; }
     // bilan de la soirée envoyé par le MJ : la page « Bilan de la soirée » prend tout l'écran (jusqu'à ce qu'il la retire
     // ou qu'une nouvelle soirée commence) ; le serveur l'a déjà réduit à ce que voit le groupe, sans les lignes retirées
     if (s.recap) return `<div class="tv tv-recap" data-key="tv">${head}<div class="tv-grid tv-solo rc-tvgrid">${tvRecapHtml(ctx, s.recap)}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
@@ -195,16 +226,18 @@ export default {
     // pause du MJ : un grand « Pause » en tête, comme le bandeau des téléphones (QA MJ-18)
     const paused = s.session?.paused ? `<section class="tv-panel tv-pause" role="status" aria-live="polite"><p class="tv-big">${icon('clock')}${th('q2.tv.pause')}</p><p class="tv-muted">${th('q2.tv.pauseHint', { t: ctx.fmtDate(s.session.paused.at, 'time') })}</p></section>` : '';
     // carte de combat mise à l'écran par le MJ : elle prend la place du document révélé (le plus utile en combat)
-    const board = boardHtml(ctx, s.board, c);
-    const rev = board || revealedHtml(ctx, s.revealed);
+    // sondage éclair (2.8) : il prend la place du document ou de la carte le temps du vote et du résultat
+    const poll = pollHtml(ctx, s.poll, keyOf(token));
+    const board = poll ? '' : boardHtml(ctx, s.board, c);
+    const rev = poll ? '' : board || revealedHtml(ctx, s.revealed);
     const read = board ? readHtml(ctx, s.board) : '';
-    const idle = !c && !rev ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
+    const idle = !c && !rev && !poll ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
-    const solo = c && !rev && !quote;
-    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${rev}${read}${paused ? '' : idle}${quote}</div>`;
+    const solo = c && !rev && !quote && !poll;
+    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${quote}</div>`;
     // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
     const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
-    return `<div class="tv${c ? ' tv-fight' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
+    return `<div class="tv${c ? ' tv-fight' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
   onLeave() { disconnect(); dropLayer(); holdWake(false); },

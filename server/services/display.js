@@ -4,7 +4,7 @@
 // combattant caché, des états de santé en mots (jamais de PV chiffrés), le dernier document ou la dernière carte
 // révélés, la citation du soir. Le jeton n'ouvre aucune autre route de l'API (ce n'est ni un cookie ni un jeton OAuth).
 import { newToken, sha256, now, addSeconds } from '../lib/ids.js';
-import { forbidden, notFound } from '../lib/errors.js';
+import { bad, forbidden, notFound } from '../lib/errors.js';
 import { str } from '../lib/validate.js';
 import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
@@ -14,6 +14,9 @@ import { tvExtra } from './dungeon.js';
 import { publicRolls, memberLooks, lookOf } from './dice.js';
 import { tvDiceSettings, natureOf, facesOf, critOf } from '../../shared/dicelook.js';
 import { forDisplay as recapForDisplay } from './recap.js';
+import { forDisplay as pollForDisplay } from './polls.js';
+import { inviteIssuerOk } from './campaigns.js';
+import { isArchived } from '../lib/archived.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -181,6 +184,10 @@ export function state(ctx, token) {
     quote: quoteView(ctx, actor, session),
     // bilan de la soirée envoyé par le MJ (déjà réduit à ce que voit le groupe, sans les lignes retirées)
     recap: recapForDisplay(ctx, actor.campaignId),
+    // 2.8 (J8) : sondage éclair de la soirée (ouvert, ou fermé il y a moins de deux minutes) ; jamais de nom s'il est secret
+    poll: session ? pollForDisplay(ctx, actor, session.id) : null,
+    // 2.8 (A11) : invitation montrée par le MJ (geste explicite, en mémoire seulement, quinze minutes au plus)
+    invite: inviteForDisplay(ctx, actor.campaignId),
     at: now(),
   };
 }
@@ -241,4 +248,53 @@ export function asset(ctx, token, assetId) {
   const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
   if (!a) throw notFound('Fichier introuvable.');
   return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };
+}
+
+// ------------------------------------------------------------ invitation par QR code sur l'écran de table (2.8, A11)
+// Le jeton d'une invitation n'est gardé qu'en hachage dans la base : seul le navigateur du MJ qui vient de la créer
+// connaît son adresse. Pour la montrer sur l'écran de table, il la renvoie ici (geste du MJ) ; le serveur vérifie
+// qu'elle appartient à la campagne et vaut encore, puis la garde EN MÉMOIRE seulement (jamais en base, jamais dans un
+// journal), une par campagne, quinze minutes au plus. Elle quitte l'écran dès qu'elle sert, expire, est révoquée, que
+// le MJ la retire, ou au redémarrage du serveur : jamais de QR code sur l'écran sans geste du MJ.
+export const INVITE_SHOW_MIN = 15;
+const tvInvites = (ctx) => { if (!ctx.tvInvites) ctx.tvInvites = new Map(); return ctx.tvInvites; };
+const tvPublish = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'tv', action: 'invite' }, (a) => !!a.display || !!a.isGm);
+const inviteRow = (ctx, cid, hash) => ctx.db.prepare('SELECT * FROM invites WHERE token_hash = ? AND campaign_id = ?').get(hash, cid);
+const inviteValid = (ctx, i) => !!i && !i.used_at && i.expires_at > now() && inviteIssuerOk(ctx, i) && !isArchived(ctx, i.campaign_id);
+
+/** Ce que montre l'écran de table (l'adresse à scanner), ou null ; une invitation qui ne vaut plus est oubliée. */
+function inviteForDisplay(ctx, cid) {
+  const m = tvInvites(ctx);
+  const x = m.get(cid);
+  if (!x) return null;
+  const i = inviteRow(ctx, cid, x.hash);
+  if (x.until < now() || !inviteValid(ctx, i)) { m.delete(cid); return null; }
+  return { url: `${ctx.config.baseUrl}/#/invite/${x.token}`, role: i.role, expiresAt: i.expires_at, until: x.until };
+}
+/** État pour le MJ (sans l'adresse) : { shown, ref, role, until, expiresAt }. */
+export function inviteStatus(ctx, actor) {
+  mustGm(actor);
+  const x = tvInvites(ctx).get(actor.campaignId);
+  const i = x ? inviteRow(ctx, actor.campaignId, x.hash) : null;
+  if (!x || x.until < now() || !inviteValid(ctx, i)) { if (x) tvInvites(ctx).delete(actor.campaignId); return { shown: false }; }
+  return { shown: true, ref: x.hash.slice(0, 12), role: i.role, until: x.until, expiresAt: i.expires_at };
+}
+/** Le MJ montre une invitation de la campagne sur l'écran de table ({ token } : le jeton du lien qu'il vient de créer). */
+export function showInvite(ctx, actor, { token } = {}) {
+  mustGm(actor);
+  const t = String(token || '');
+  if (!/^[A-Za-z0-9_-]{16,100}$/.test(t)) throw bad('Invitation invalide ou expirée.');
+  const hash = sha256(t);
+  const i = inviteRow(ctx, actor.campaignId, hash);
+  if (!inviteValid(ctx, i)) throw notFound('Invitation invalide ou expirée.');
+  tvInvites(ctx).set(actor.campaignId, { token: t, hash, until: addSeconds(now(), INVITE_SHOW_MIN * 60), by: actor.userId });
+  tvPublish(ctx, actor.campaignId);
+  return inviteStatus(ctx, actor);
+}
+/** Le MJ retire l'invitation de l'écran de table. */
+export function hideInvite(ctx, actor) {
+  mustGm(actor);
+  const had = tvInvites(ctx).delete(actor.campaignId);
+  if (had) tvPublish(ctx, actor.campaignId);
+  return { shown: false };
 }

@@ -8,6 +8,7 @@ import { notifyMembers, notifyUser } from './notifications.js';
 import { canReadEntry, leadsExpedition } from '../lib/perms.js';
 import { project as projectCombat } from './combat.js';
 import { listActivity } from './activity.js';
+import { closeForSession as closePolls } from './polls.js';
 import { DEFAULT as CAL_DEFAULT, yearLength } from '../../shared/calendar.js';
 
 const FEED_KINDS = ['note', 'loot', 'kill', 'quote', 'clue', 'npc', 'place', 'death', 'level', 'rest', 'other'];
@@ -101,6 +102,7 @@ export function end(ctx, actor, id, { summary } = {}) {
   if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
   if (!actor.isGm && !leadsSession(actor, row) && row.owner_id !== actor.userId && !parseJson(row.data).present?.includes(actor.userId)) throw forbidden('Seuls les présents ou le MJ terminent la session.');
   const out = mergeData(ctx, actor, id, (d) => { if (d.status !== 'live') throw bad('Cette session n’est pas en cours.'); d.status = 'ended'; d.endedAt = now(); d.world1 = worldNow(campaignSettings(ctx, actor.campaignId)); return d; });
+  closePolls(ctx, id); // 2.8 (J8) : les sondages encore ouverts de la soirée se ferment avec elle
   if (summary !== undefined) {
     const text = str(summary, { max: 100000, trim: false });
     mergeData(ctx, actor, id, (d) => { d.recap = text; return d; });
