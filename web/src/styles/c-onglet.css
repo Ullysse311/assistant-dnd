@@ -7,4 +7,4 @@
    pas, il rapetisse avec la largeur de l'onglet. --libelle-chasse : largeur de dix lettres grasses, en em, dans la police
    de la famille (fichier de famille ; 5,8 couvre la plus large). */
 .tabs .tab { container-type: inline-size; }
-.tabs .tab span { font-size: min(1em, 100cqi / var(--libelle-chasse, 5.8)); }
+.tabs .tab span { font-size: max(11.5px, min(1em, 100cqi / var(--libelle-chasse, 5.8))); }

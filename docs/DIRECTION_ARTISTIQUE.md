@@ -95,19 +95,20 @@ Treize familles de polices au lieu de trente et une, toutes sous SIL OFL 1.1, h�
 
 Impression : toujours Atkinson Hyperlegible Next et Bitter.
 
-- **Échelle fluide** : `--fs-0` à `--fs-6` en `clamp()` entre le téléphone (rapport 1,2) et le PC (1,25) ; corps à 16 px au moins au téléphone ; aucun libellé sous 13 px.
+- **Échelle fluide** : `--fs-0` à `--fs-6` en `clamp()` entre le téléphone (rapport 1,2) et le PC (1,25) ; corps à 16 px au moins au téléphone ; aucun libellé sous 13 px, sauf ceux de la barre du bas sur un écran plus étroit que 390 px (11,5 px au moins, pour ne pas couper un mot).
 - **Titres** : crénage actif, ligatures communes, `text-wrap: balance`, léger resserrement des grands titres (`--titre-approche`).
 - **Petites capitales** (`.c-sc`, `--font-sc`) pour les surtitres, en-têtes de tableau et étiquettes de caractéristiques (FOR, DEX…) : la police de titre quand elle est en capitales, sinon des capitales synthétisées espacées.
 - **Chiffres gravés** (`.c-grave`, `--font-num`) pour les valeurs clés (CA, PV, DD, résultats de dés) : chiffres alignés et tabulaires, gravure par deux ombres (reflet clair dessous, ombre sombre dessus), jamais plus qu'un relief léger.
 - **Respiration de la graisse** au survol des titres cliquables : renfort de trait progressif (`-webkit-text-stroke`, transition courte) en attendant des polices variables (paquets « variable » non installés hors ligne ; à reprendre quand ils le seront). Coupée avec les animations.
 - Polices décoratives (titres de Forge, Taverne, Antre) : seulement pour les titres de 19 px et plus, jamais pour un texte courant.
+- **Libellés courts** (barre du bas, onglets) : jamais coupés au milieu d'un mot ; un libellé trop long pour sa case rapetisse avec elle (unités de conteneur), selon `--libelle-chasse` de la famille (largeur de dix lettres grasses de sa police, en em).
 
 ## 7. Iconographie
 
 - **Tout est original** : icônes au trait 24 × 24 (`core/icons.js`, trait 2 px, extrémités rondes), emblèmes de thème 48 × 48, gravures des états vides 76 × 56 (trait 2 px), matières et ornements procéduraux. Aucune illustration, aucun pictogramme ni logo de l'éditeur ; aucun nom de gamme.
 - Une icône accompagne un mot, elle ne le remplace qu'avec un nom accessible.
 - Les gravures des états vides sont des dessins au trait d'une seule couleur (`--ornament`), à 75 % d'opacité, jamais porteuses d'information.
-- Icône de l'appli installée et écran de démarrage : le blason de la guilde (bouclier, livre ouvert, étoile) aux couleurs de la famille du thème choisi (`web/icons/famille-*.svg`).
+- Icône de l'onglet : le blason de la guilde aux couleurs de la famille du thème choisi (`web/icons/famille-*.svg`, posée par `core/theme.js` quand le thème change). L'appli installée et son écran de démarrage gardent l'icône commune du manifeste (un manifeste ne change pas avec le thème de chaque personne sur un même appareil) ; une icône par famille demanderait un manifeste servi par personne, à décider avec le découpage par famille (chantier qa9-vitesse).
 
 ## 8. Mouvement (repris de `mouvement.css`, chantier mouvement-gestes)
 
