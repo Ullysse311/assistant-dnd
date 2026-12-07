@@ -11,6 +11,7 @@ import {
   findSection, sectionForKeys, helpKeysOf, guideOfFile, rewriteDocLinks, tokens, snippet, searchHelp, parseChangelog,
   releaseNotes, highlights, newerVersion, FIRST_STEPS, firstSteps, stepsProgress,
   roleOfWord, rolesOfTag, roleItems, newsRolesOf, newsFor,
+  JOURNAL_ID, JOURNAL_PAGE, JOURNAL_MAX, isVersion, releaseParts, changelogVersions, mergeChangelogs, pageVersions, searchChangelog, filterBlocks,
 } from '../../shared/help.js';
 
 const DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs');
@@ -105,7 +106,9 @@ test('qui lit quoi : guide du MJ pour un MJ ou un administrateur, déploiement p
 test('liens entre guides : vers le centre d’aide si le compte peut lire le guide, sinon texte seul', () => {
   assert.equal(guideOfFile('docs/GUIDE_MJ.md'), 'mj');
   assert.equal(guideOfFile('PLAYER_GUIDE.en.md'), 'joueur');
-  assert.equal(guideOfFile('CHANGELOG.en.md'), NEWS_ID);
+  assert.equal(guideOfFile('CHANGELOG.en.md'), JOURNAL_ID, '2.10 : un lien vers le journal mène au journal complet');
+  assert.notEqual(JOURNAL_ID, NEWS_ID);
+  assert.ok(!GUIDES.some((g) => g.id === JOURNAL_ID), 'pas un identifiant de guide');
   assert.equal(guideOfFile('API.md'), null);
   const href = (g, s) => (g === 'deploiement' ? null : `#/c/X/aide/${g}${s ? '/' + s : ''}`);
   const out = rewriteDocLinks('Voir le [guide du MJ](GUIDE_MJ.md), la [mise à jour](GUIDE_DEPLOIEMENT.md#10-mises-à-jour), l’[API](API.md) et [ça](GUIDE_JOUEUR.md#3-qui-voit-quoi).', href);
@@ -312,4 +315,184 @@ test('vrais journaux : notes de la version en service en français et en anglais
   assert.equal(en.version, version);
   assert.ok(fr.highlights.length >= 3 && en.highlights.length >= 3);
   assert.doesNotMatch(en.highlights.join(' '), /[éèêàùçôîœ]/, en.highlights.join(' | '));
+});
+
+// ------------------------------------------------------------ journal de toutes les versions (2.10)
+const JOURNAL = `# Journal des versions
+
+## Prochaine version (en préparation)
+
+- **Pas encore publié**.
+
+## 2.3.0 (3 mars 2027) — avec En bref
+
+**Pas de migration** : rien à faire.
+
+En bref :
+
+- **Carte vivante** [MJ] : la carte de région.
+- **Sorts préparés** [joueurs] : la liste des sorts.
+- **Message à tous** : pour tout le monde.
+
+En détail :
+
+- **Carte vivante** (MJ) : détail de la carte.
+  - **Sous-point** : gardé dans la puce.
+- **Alertes** (administrateurs) : parenthèse de rôles.
+- **Pour les développeurs** : \`shared/x.js\`.
+- Tests : 12 tests serveur.
+- Au total : 300 tests serveur.
+
+## 2.2.0 (2 février 2027) — sans En bref
+
+Une version d’avant les résumés.
+
+- **Recherche** : partout.
+- Fiche : un choix sans gras pour la carte.
+- **Qualité** : 164 tests serveur.
+
+### Pour le MJ
+- **Écran du MJ** : groupe du soir.
+
+### Pour l'administrateur
+- **Sauvegardes** : depuis l’appli.
+
+### Sécurité
+Audit indépendant.
+- **Imports bornés**.
+
+## 2.1.0 (1er janvier 2027)
+
+- **MJ** : une puce dont le titre est un rôle.
+- **Pour l'administrateur** : la ligne du bilan.
+`;
+
+test('journal complet : découpage d’une version (En bref, En détail, sous-sections, rôles, développeurs et tests)', () => {
+  const all = changelogVersions(JOURNAL);
+  assert.deepEqual(all.map((r) => r.version), ['2.3.0', '2.2.0', '2.1.0'], '« Prochaine version » jamais montrée');
+  const [v23, v22, v21] = all;
+  assert.equal(v23.date, '3 mars 2027');
+  assert.equal(v23.title, 'avec En bref');
+  assert.equal(v23.derived, false);
+  assert.deepEqual(v23.brief.map((b) => [b.text, b.roles, b.kind]), [['Carte vivante', ['gm'], null], ['Sorts préparés', ['player'], null], ['Message à tous', [], null]]);
+  assert.equal(v23.brief[0].md, '**Carte vivante** [MJ] : la carte de région.', 'la puce entière, sans son tiret');
+  // l'introduction (migration) puis « En détail », dans le même groupe sans titre
+  assert.equal(v23.detail.length, 1);
+  const d = v23.detail[0].blocks;
+  assert.deepEqual(d.map((b) => [b.type, b.text, b.roles, b.kind]), [
+    ['p', 'Pas de migration', [], null],
+    ['li', 'Carte vivante', ['gm'], null],
+    ['li', 'Alertes', ['admin'], null],
+    ['li', 'Pour les développeurs', [], 'dev'],
+    ['li', 'Tests : 12 tests serveur', [], 'tests'],
+    ['li', 'Au total : 300 tests serveur', [], 'tests'],
+  ]);
+  assert.equal(d[1].md, '**Carte vivante** (MJ) : détail de la carte.\n- **Sous-point** : gardé dans la puce.', 'sous-puce gardée, remise à gauche');
+  // sans « En bref » : résumé tiré des titres du corps et des sous-sections de rôle ; puces entières dans le détail
+  assert.equal(v22.derived, true);
+  assert.deepEqual(v22.brief.map((b) => [b.text, b.roles, b.kind, b.md]), [
+    ['Recherche', [], null, undefined], ['Fiche : un choix sans gras pour la carte', [], null, undefined], ['Qualité', [], 'tests', undefined],
+    ['Écran du MJ', ['gm'], null, undefined], ['Sauvegardes', ['admin'], null, undefined],
+  ]);
+  assert.deepEqual(v22.detail.map((g) => [g.head, g.blocks.length]), [[null, 4], ['Pour le MJ', 1], ['Pour l\'administrateur', 1], ['Sécurité', 2]]);
+  assert.deepEqual(v22.detail[3].blocks.map((b) => b.type), ['p', 'li']);
+  assert.deepEqual(v21.brief.map((b) => [b.text, b.roles]), [['MJ', ['gm']], ['La ligne du bilan', ['admin']]], '« **MJ** : » et « **Pour l’administrateur** : »');
+  assert.deepEqual(releaseParts(''), { brief: [], detail: [], derived: true });
+  assert.ok(isVersion('2.10.0') && !isVersion('2.10') && !isVersion(null));
+});
+
+test('journal complet : pages, de la plus récente à la plus ancienne', () => {
+  const list = ['2.10.0', '2.9.1', '2.9.0', '2.2.0', '1.0.0', '0.1.0'].map((version) => ({ version }));
+  const v = (p) => p.items.map((r) => r.version);
+  const p1 = pageVersions(list, { limit: 4 });
+  assert.deepEqual(v(p1), ['2.10.0', '2.9.1', '2.9.0', '2.2.0']);
+  assert.equal(p1.next, '2.2.0');
+  assert.equal(p1.total, 6);
+  const p2 = pageVersions(list, { before: p1.next, limit: 4 });
+  assert.deepEqual(v(p2), ['1.0.0', '0.1.0']);
+  assert.equal(p2.next, null, 'dernière page');
+  assert.deepEqual(v(pageVersions(list, { before: '2.9.5', limit: 2 })), ['2.9.1', '2.9.0'], 'before qui n’est pas dans le journal');
+  assert.deepEqual(v(pageVersions(list, { before: '0.1.0' })), []);
+  assert.equal(pageVersions(list).items.length, Math.min(JOURNAL_PAGE, 6));
+  assert.equal(pageVersions(list, { limit: 'abc' }).items.length, JOURNAL_PAGE);
+  assert.equal(pageVersions(Array.from({ length: 50 }, (x, i) => ({ version: `1.${50 - i}.0` })), { limit: 999 }).items.length, JOURNAL_MAX);
+  assert.deepEqual(v(pageVersions(list, { before: 'n’importe quoi', limit: 1 })), ['2.10.0']);
+});
+
+test('journal complet : filtre « Ce qui me concerne » / « Tout » selon les rôles du compte', () => {
+  const blocks = [
+    { text: 'Pour tous', roles: [], kind: null },
+    { text: 'MJ', roles: ['gm'], kind: null },
+    { text: 'Joueurs et MJ', roles: ['player', 'gm'], kind: null },
+    { text: 'Admin', roles: ['admin'], kind: null },
+    { text: 'Développeurs', roles: [], kind: 'dev' },
+    { text: 'Tests', roles: [], kind: 'tests' },
+  ];
+  const t = (x) => x.map((b) => b.text);
+  const pl = filterBlocks(blocks, { roles: ['player'], mode: 'me' });
+  assert.deepEqual(t(pl.shown), ['Pour tous', 'Joueurs et MJ']);
+  assert.deepEqual(t(pl.folded), ['MJ', 'Admin'], 'repliées, pas retirées');
+  assert.deepEqual(pl.foldedRoles, ['gm', 'admin']);
+  assert.equal(pl.hidden, 2, 'développeurs et tests : seulement pour l’administrateur');
+  const gm = filterBlocks(blocks, { roles: ['gm'] });
+  assert.deepEqual(t(gm.shown), ['Pour tous', 'MJ', 'Joueurs et MJ']);
+  assert.deepEqual(gm.foldedRoles, ['admin']);
+  const adm = filterBlocks(blocks, { roles: ['player', 'admin'], mode: 'me' });
+  assert.deepEqual(t(adm.shown), ['Pour tous', 'Joueurs et MJ', 'Admin', 'Développeurs', 'Tests']);
+  assert.deepEqual(t(adm.folded), ['MJ']);
+  assert.equal(adm.hidden, 0);
+  const all = filterBlocks(blocks, { roles: ['player'], mode: 'all' });
+  assert.deepEqual(t(all.shown), t(blocks), '« Tout » : tout, dans l’ordre');
+  assert.deepEqual([all.folded, all.hidden], [[], 0]);
+  assert.deepEqual(filterBlocks(undefined), { shown: [], folded: [], hidden: 0, foldedRoles: [] });
+});
+
+test('journal complet : recherche d’un mot (sans accents, début de mot), blocs trouvés seulement', () => {
+  const all = changelogVersions(JOURNAL);
+  const carte = searchChangelog(all, 'carte');
+  assert.deepEqual(carte.map((r) => r.version), ['2.3.0', '2.2.0']);
+  assert.deepEqual(carte[0].hits.map((h) => h.md.slice(0, 20)), ['**Carte vivante** [M', '**Carte vivante** (M'], 'le point « En bref » et la puce du détail');
+  assert.equal(carte[0].brief, undefined, 'seulement les blocs trouvés');
+  assert.deepEqual(carte[1].hits.map((h) => h.md), ['Fiche : un choix sans gras pour la carte.'], 'le résumé tiré des titres n’est pas compté deux fois');
+  assert.deepEqual(searchChangelog(all, 'SORTS').map((r) => r.version), ['2.3.0']);
+  assert.deepEqual(searchChangelog(all, 'ecran').map((r) => [r.version, r.hits[0].head]), [['2.2.0', 'Pour le MJ']], 'sans accents, titre de la sous-section');
+  assert.deepEqual(searchChangelog(all, 'arte'), [], 'en début de mot seulement');
+  const title = searchChangelog(all, 'avec bref');
+  assert.equal(title[0].version, '2.3.0');
+  assert.deepEqual(searchChangelog(all, ''), []);
+  assert.deepEqual(searchChangelog(all, 'zzz'), []);
+});
+
+test('journal complet : une langue complétée par l’autre (marquée), dans l’ordre des versions', () => {
+  const en = changelogVersions('## 2.3.0 (3 March 2027) — in English\n\nIn short:\n\n- **Map** [GM]: the map.\n');
+  const fr = changelogVersions(JOURNAL);
+  const m = mergeChangelogs(en, fr, 'en', 'fr');
+  assert.deepEqual(m.map((r) => [r.version, r.lang, !!r.fallback]), [['2.3.0', 'en', false], ['2.2.0', 'fr', true], ['2.1.0', 'fr', true]]);
+  assert.equal(m[0].brief[0].text, 'Map');
+  assert.deepEqual(mergeChangelogs(fr, en, 'fr', 'en').map((r) => r.lang), ['fr', 'fr', 'fr']);
+});
+
+test('vrais journaux : les mêmes versions en français et en anglais, chacune lisible ; anglais sans mot français', () => {
+  const fr = changelogVersions(read(CHANGELOG_FILES.fr));
+  const en = changelogVersions(read(CHANGELOG_FILES.en));
+  assert.ok(fr.length >= 21, `${fr.length} versions`);
+  assert.deepEqual(en.map((r) => r.version), fr.map((r) => r.version), 'CHANGELOG.en.md doit avoir toutes les versions de CHANGELOG.md, dans le même ordre');
+  assert.equal(fr.at(-1).version, '0.1.0');
+  const FR_WORDS = /[éèêàùçôîœâëïû«»]|\b(le|la|les|des|une|est|pour|avec|et|du|au|aux|sur|dans|joueurs?|campagne|fiche|soirée|dés)\b/i;
+  for (const r of en) {
+    assert.ok(r.date && r.brief.length, `${r.version} : date et résumé`);
+    assert.doesNotMatch(`${r.date} ${r.title}`, FR_WORDS, `${r.version} : ${r.date} ${r.title}`);
+    for (const b of r.brief) assert.doesNotMatch(b.text, FR_WORDS, `${r.version} : ${b.text}`);
+    for (const g of r.detail) assert.doesNotMatch(String(g.head || ''), FR_WORDS, `${r.version} : ${g.head}`);
+  }
+  // le texte complet des versions ajoutées en 2.10 (0.1.0 à 2.0.1) : aucun mot français
+  const old = read(CHANGELOG_FILES.en).split(/^## 2\.0\.1 /m)[1];
+  assert.ok(old, 'section 2.0.1 en anglais');
+  const left = old.replace(/https?:\/\/\S+/g, '').replace(/`[^`]*`/g, '').match(new RegExp(FR_WORDS.source, 'gi'));
+  assert.equal(left, null, `mots français : ${left}`);
+  // chaque version a un résumé, et les versions avec « En bref » se ressemblent d'une langue à l'autre
+  for (let i = 0; i < fr.length; i++) {
+    assert.ok(fr[i].brief.length, fr[i].version);
+    assert.equal(en[i].derived, fr[i].derived, `${fr[i].version} : « En bref » des deux côtés ou d’aucun`);
+  }
 });

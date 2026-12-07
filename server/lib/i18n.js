@@ -338,6 +338,8 @@ const EXACT = {
   'Le moral des suivants est une règle maison éteinte : le MJ l’allume dans les réglages des suivants.': 'Follower morale is a house rule that is turned off: the GM turns it on in the follower settings.',
   'Un suivant s’engage depuis l’écran Suivants.': 'Followers are hired from the Followers screen.', 'Un suivant se modifie depuis l’écran Suivants.': 'Followers are edited from the Followers screen.',
   'Réglages des suivants invalides.': 'Invalid follower settings.',
+  // 2.10 : journal de toutes les versions dans l'aide
+  'Version introuvable.': 'Version not found.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 const SMTP_EN = [

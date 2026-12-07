@@ -1,10 +1,14 @@
 // Aide intégrée : les guides de docs/*.md (source unique, lus tels quels et découpés au premier appel, relus s'ils
 // changent), filtrés selon le compte (guide du MJ : MJ ou administrateur ; déploiement : administrateur), les
-// nouveautés de la version en service (journal des versions) et les « Premiers pas » comptés en SQL.
+// nouveautés de la version en service (journal des versions), le journal de toutes les versions (2.10) et les
+// « Premiers pas » comptés en SQL.
 // Logique pure partagée avec le client : shared/help.js.
 import fs from 'node:fs';
 import path from 'node:path';
-import { GUIDES, CHANGELOG_FILES, canReadGuide, parseGuide, releaseNotes, firstSteps, guideById, newsFor, newsRolesOf, parseChangelog } from '../../shared/help.js';
+import {
+  GUIDES, CHANGELOG_FILES, canReadGuide, parseGuide, releaseNotes, firstSteps, guideById, newsFor, newsRolesOf, parseChangelog,
+  changelogVersions, mergeChangelogs, pageVersions, searchChangelog, isVersion, newerVersion,
+} from '../../shared/help.js';
 import { forbidden, notFound } from '../lib/errors.js';
 
 const cache = new Map(); // chemin → { mtimeMs, size, value }
@@ -96,6 +100,52 @@ export function roleNews(ctx, user, lang, { since } = {}) {
     return { version: ctx.version, roles, news: news ? { ...news, lang: cand } : null };
   }
   return { version: ctx.version, roles, news: null };
+}
+
+// ------------------------------------------------------------ journal de toutes les versions (2.10)
+// découpé une fois par fichier (cache de readDoc, invalidé quand le fichier change) ; fusion des deux langues gardée
+// tant que ni l'un ni l'autre ne change
+function journal(s) { return changelogVersions(s); }
+const merged = new WeakMap(); // versions de la langue demandée → { other, version, list }
+function journalFor(ctx, lang) {
+  const otherLang = lang === 'en' ? 'fr' : 'en';
+  const main = readDoc(ctx, CHANGELOG_FILES[lang], journal) || [];
+  const other = readDoc(ctx, CHANGELOG_FILES[otherLang], journal) || [];
+  const hit = merged.get(main);
+  if (hit && hit.other === other && hit.version === ctx.version) return hit.list;
+  // comme les nouveautés : jamais une version plus récente que celle en service
+  const list = mergeChangelogs(main, other, lang, otherLang).filter((r) => !isVersion(ctx.version) || !newerVersion(r.version, ctx.version));
+  merged.set(main, { other, version: ctx.version, list });
+  return list;
+}
+const headOf = (r, ctx) => ({ version: r.version, date: r.date, title: r.title, lang: r.lang, ...(r.fallback ? { fallback: true } : {}), ...(r.version === ctx.version ? { current: true } : {}) });
+const briefOf = (r) => r.brief.map((b) => (b.md != null ? { md: b.md, roles: b.roles, kind: b.kind } : { text: b.text, roles: b.roles, kind: b.kind }));
+const detailOf = (r) => r.detail.map((g) => ({ head: g.head, blocks: g.blocks.map((b) => ({ type: b.type, md: b.md, roles: b.roles, kind: b.kind })) }));
+
+/**
+ * Journal de toutes les versions (GET /api/help/changelog, 2.10), pour tout compte connecté, dans la langue demandée
+ * (une version absente du journal anglais est prise du français, fallback: true). Trois façons de lire :
+ *  - par pages (before : version de la fin de la page précédente, limit : 5 par défaut, 20 au plus) : chaque version
+ *    avec ses points « En bref » (brief) et le nombre de blocs du détail (nDetail), le détail se demandant à part ;
+ *  - une version entière (version=X.Y.Z, détail compris) ; 404 si le journal ne l'a pas ;
+ *  - une recherche (q) : les versions où les mots se trouvent, avec seulement les blocs trouvés (hits), par pages aussi.
+ * roles : rôles du compte (comme les nouveautés), pour le filtre « Ce qui me concerne » appliqué par le client.
+ */
+export function changelogPage(ctx, user, lang, { before = null, limit, q = '', version = null } = {}) {
+  const list = journalFor(ctx, lang);
+  const base = { lang, version: ctx.version, roles: newsRoles(ctx, user) };
+  if (version != null && version !== '') {
+    const r = isVersion(version) ? list.find((x) => x.version === version) : null;
+    if (!r) throw notFound('Version introuvable.');
+    return { ...base, total: list.length, next: null, items: [{ ...headOf(r, ctx), brief: briefOf(r), detail: detailOf(r) }] };
+  }
+  const text = String(q ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  if (text) {
+    const page = pageVersions(searchChangelog(list, text), { before, limit });
+    return { ...base, q: text, total: page.total, next: page.next, items: page.items.map((r) => ({ ...headOf(r, ctx), hits: r.hits.map(({ text: t, ...h }) => (h.md != null ? h : { ...h, text: t })) })) };
+  }
+  const page = pageVersions(list, { before, limit });
+  return { ...base, total: page.total, next: page.next, items: page.items.map((r) => ({ ...headOf(r, ctx), brief: briefOf(r), nDetail: r.detail.reduce((n, g) => n + g.blocks.length, 0) })) };
 }
 
 /**
