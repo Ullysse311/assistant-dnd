@@ -11,6 +11,9 @@ import { store } from '../core/store.js';
 import { play } from '../core/sound.js';
 import { PACK_BASE, PACK_LIMITS, packStatus, packingOf, prefill, bagCount } from '../../../shared/packing.js';
 import { charsKey } from './_espace.js';
+import { fmtWeight } from './_g1-logic.js';
+import { dist } from '../core/units.js';
+import { TORCH } from '../../../shared/followers.js';
 
 export const packKey = (ctx, id) => ctx.path(`/expeditions/${id}/packing`);
 const L = () => (getLang() === 'en' ? 'en' : 'fr');
@@ -45,9 +48,24 @@ function panel(ctx, e) {
   return `<div class="pk-panel" id="pk-${esc(e.id)}">
     <p class="small muted">${th('pack.for', { n: v.people, days: v.days })}</p>
     ${v.people ? `<ul class="pk-list">${rows}</ul>` : `<p class="small muted">${th('pack.noParty')}</p>`}
-    ${gaps}
+    ${gaps}${followersHtml(ctx, e, v.followers)}
     ${btns ? `<div class="row wrap pk-btns">${btns}</div>` : ''}
   </div>`;
+}
+
+/**
+ * Suivants de la sortie (2.9, M12 ; services/followers.js packingSummary, null si le module est éteint) : la charge des
+ * porteurs s'ajoute à celle du groupe, les porte-torches et les guides sont rappelés (lumière, éclaireur).
+ */
+function followersHtml(ctx, e, fl) {
+  if (!fl || !fl.list?.length) return '';
+  const lb = (n) => fmtWeight(n, L());
+  const lines = [];
+  if (fl.carry > 0) lines.push(fl.party ? th('fl.pack.carryParty', { add: lb(fl.carry), w: lb(fl.party.weight), cap: lb(fl.party.capacity + fl.carry) }) : th('fl.pack.carry', { add: lb(fl.carry) }));
+  if (fl.torches) lines.push(th('fl.pack.torches', { n: fl.torches, bright: dist(TORCH.bright), dim: dist(TORCH.dim) }));
+  if (fl.guides) lines.push(th('fl.pack.guides', { n: fl.guides }));
+  return `<div class="pk-fl" data-key="pk-fl-${esc(e.id)}"><p><b>${ctx.icon('users')} ${th('fl.pack.title', { n: fl.list.length })}</b> <a href="${esc(ctx.href({ cid: ctx.cid, view: 'suivants', id: e.id }))}">${th('fl.pack.see')}</a></p>
+    <p class="small">${fl.list.map((x) => esc(x.name)).join(' · ')}</p>${lines.length ? `<ul class="small">${lines.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`;
 }
 
 async function refresh(ctx, id, data) {

@@ -191,6 +191,15 @@ export function reportDraft(m, { t, fmtDate = (x) => x, fmtTime = () => '', chro
       out.push(`- ${what ? t('marches.rep.line', { name: link(l.id, l.title), text: what }) : link(l.id, l.title)}`);
     }
   }
+  // suivants (2.9, M12) : ceux de la sortie que le MJ ne cache pas, avec leur sort (morts et départs notés)
+  const fl = m?.followers || [];
+  if (fl.length) {
+    out.push('', `## ${t('fl.rep.title')}`);
+    for (const f of fl) {
+      const fate = f.status === 'left' && ['fled', 'balked', 'unpaid'].includes(f.endReason) ? t('fl.end.' + f.endReason) : t('fl.st.' + (f.status || 'hired'));
+      out.push(`- ${t('marches.rep.line', { name: cleanLine(f.name) || '…', text: `${t('fl.role.' + (f.role || 'other'))}${t('marches.rep.sep')}${fate}` })}`);
+    }
+  }
   const maps = m?.maps || [];
   if (maps.length) {
     out.push('', `## ${t('marches.rep.maps')}`);

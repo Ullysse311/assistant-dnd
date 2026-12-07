@@ -33,6 +33,9 @@ export const MODULES = Object.freeze([
     views: ['butin'], widgets: ['butin'], types: ['loot', 'stash', 'debt'] },
   { id: 'marchand', parent: 'butin', name: { fr: 'Marchand', en: 'Merchant' },
     types: ['shop'], tools: ['list_shops', 'buy_from_shop'] },
+  // 2.9 (M12) : porteurs, porte-torches, gardes et mercenaires engagés pour une sortie (ou par le groupe)
+  { id: 'suivants', name: { fr: 'Suivants et mercenaires', en: 'Hirelings and followers' },
+    views: ['suivants'], types: ['follower'], notifs: ['follower'] },
   { id: 'registres', name: { fr: 'Registres et collections', en: 'Registers and collections' },
     views: ['collections'], widgets: ['collection'], types: ['collection', 'collection_item'], tools: ['list_registers', 'add_register_entry'] },
   { id: 'trophees', name: { fr: 'Panthéon, succès et armoiries', en: 'Pantheon, achievements and coats of arms' },

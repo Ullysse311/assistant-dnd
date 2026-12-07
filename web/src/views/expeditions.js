@@ -12,6 +12,7 @@ import { closeExpedition, openReport, expeditionExtras, equityHtml } from './_ma
 import { equity, priorityIds } from './_marches-logic.js';
 import { gmIds } from './_mj.js';
 import { packingHtml, packingActions } from './_preparer.js';
+import { expFollowersHtml } from './_suivants.js'; // 2.9 (M12) : suivants et mercenaires de la sortie
 import { fmtSpan } from './_temps-logic.js';
 import { moduleOn } from '../core/modules.js';
 // 2.6 (M13) : MJ de la sortie (MJ de la campagne ou MJ invité le temps d'une sortie), espace MJ, filtre « mes sorties »
@@ -92,6 +93,7 @@ function card(ctx, e, chars, places, prio = new Set()) {
     ${e.body ? `<div class="prose small">${mdEntry(ctx, e)}</div>` : ''}
     ${signups.length ? `<ul class="chips mj-signups" aria-label="${th('mj.exp.party')}">${signups.map((s) => `<li class="pill${s.userId === ctx.me?.id ? ' brand' : ''}">${esc(chars.find((c) => c.id === s.characterId)?.name || '?')} <span class="small">· ${esc(memberName(ctx, s.userId))}</span>${open && prio.has(s.characterId) ? ` <span class="mh-prio" title="${th('marches.eq.priorityHint')}">${th('marches.eq.priority')}</span>` : ''}</li>`).join('')}</ul>` : `<p class="small muted">${th('mj.exp.noSignups')}</p>`}
     ${extra.info}
+    ${expFollowersHtml(ctx, e, { lead: gm })}
     ${d.route?.mapId ? `<p class="small mj-exp-route" data-key="xr-${esc(e.id)}">${icon('mjRoute')} ${th(d.route.end ? 'rg.expRouteDone' : 'rg.expRoute', { n: d.route.n, time: fmtSpan(d.route.min, ctx.lang === 'en' ? 'en' : 'fr') })} · <a href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: d.route.mapId }))}">${th('rg.seeMap')}</a></p>` : ''}
     ${st === 'scheduled' && e.visibility === 'group' ? packingHtml(ctx, e) : ''}
     ${gmSpaceHtml(ctx, e)}

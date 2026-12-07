@@ -18,6 +18,7 @@ import { canReadEntry, leadsExpedition } from '../lib/perms.js';
 import { assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
 import * as sessions from './sessions.js';
+import { reportLines } from './followers.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { decodeMap, cellName, isFogged, hasGrid } from '../../shared/mapdata.js';
 
@@ -136,6 +137,8 @@ export function material(ctx, actor, id) {
     expedition: { id: row.id, title: row.title, goal: d.goal || '', place: d.place || '', placeId: d.placeId || null, date: d.date || null, status: d.status || 'proposed', party, chronicler: d.chronicler || null, reportId: d.reportId || null },
     session: sess ? { id: sess.id, title: sess.title, number: sd.number ?? null, date: sd.date || null } : null,
     window: { from, to }, feed, digest, maps,
+    // 2.9 (M12) : suivants de la sortie que le MJ ne cache pas, avec leur sort (morts et départs notés au compte rendu)
+    followers: reportLines(ctx, actor, row.id),
   };
 }
 

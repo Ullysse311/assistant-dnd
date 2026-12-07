@@ -28,16 +28,33 @@ export function formatCoins(c, lang = 'fr') {
 /**
  * Partage : la dîme (par défaut 10 %, arrondie au cuivre inférieur) va à la guilde, le reste en parts égales.
  * Le reliquat indivisible (quelques pièces de cuivre) va aussi à la guilde, pour ne léser personne.
- * @returns {{ totalCp, titheCp, shareCp, leftoverCp, shares: {id, cp}[] }}
+ * Suivants (2.9, M12) : loot.followers = [{ id, name, kind: 'fixed', cp } | { id, name, kind: 'parts', parts }] (notés
+ * par le serveur à la fin d'une sortie) : après la dîme, les sommes fixes d'abord (jamais plus que ce qui reste), puis
+ * le reste en parts : une par membre, `parts` (½ = 0,5) par suivant.
+ * @returns {{ totalCp, titheCp, shareCp, leftoverCp, shares: {id, cp}[], followers: {id, name, cp}[] }}
  */
 export function split(loot, memberIds, { tithe = 0.1 } = {}) {
   const ids = [...new Set(memberIds || [])];
   const total = totalCp(loot);
   const titheCp = Math.floor(total * Math.max(0, Math.min(1, Number(tithe) || 0)));
-  const rest = total - titheCp;
-  const shareCp = ids.length ? Math.floor(rest / ids.length) : 0;
-  const leftoverCp = ids.length ? rest - shareCp * ids.length : rest;
-  return { totalCp: total, titheCp: titheCp + leftoverCp, shareCp, leftoverCp, shares: ids.map((id) => ({ id, cp: shareCp })) };
+  let rest = total - titheCp;
+  const fl = (Array.isArray(loot?.followers) ? loot.followers : []).filter((f) => f && f.id && (f.kind === 'fixed' || f.kind === 'parts'));
+  const followers = [];
+  for (const f of fl.filter((x) => x.kind === 'fixed')) {
+    const cp = Math.min(rest, Math.max(0, Math.floor(Number(f.cp) || 0)));
+    rest -= cp;
+    followers.push({ id: f.id, name: String(f.name || ''), cp });
+  }
+  const parted = fl.filter((x) => x.kind === 'parts').map((f) => ({ f, parts: Math.max(0, Math.min(2, Number(f.parts) || 0)) }));
+  const units = ids.length + parted.reduce((t, x) => t + x.parts, 0);
+  const unitCp = units > 0 ? Math.floor(rest / units) : 0;
+  let given = 0;
+  for (const { f, parts } of parted) { const cp = Math.floor(unitCp * parts); given += cp; followers.push({ id: f.id, name: String(f.name || ''), cp }); }
+  const shareCp = ids.length ? unitCp : 0;
+  const leftoverCp = rest - shareCp * ids.length - given;
+  const out = { totalCp: total, titheCp: titheCp + leftoverCp, shareCp, leftoverCp, shares: ids.map((id) => ({ id, cp: shareCp })) };
+  if (fl.length) out.followers = followers;
+  return out;
 }
 
 /** Soldes des dettes entre joueurs : [{from, to, cp, settled}] → { "a→b": cp } simplifié (compensation). */

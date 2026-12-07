@@ -12,7 +12,7 @@ import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
 import { pollView } from './pollview.js';
 
-export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll', 'plan', 'ambiance'];
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll', 'plan', 'ambiance', 'follower'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;
@@ -313,6 +313,10 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   if (v.type === 'plan' && !trusted) throw forbidden('Un plan de séance se prépare depuis l’écran Scènes.');
   // ambiance sonore (2.9, M11) : seulement par services/ambiance.js (pistes validées, fichiers audio de la campagne, MJ)
   if (v.type === 'ambiance' && !trusted) throw forbidden('Une ambiance se crée depuis l’écran Ambiance (MJ).');
+  // suivant ou mercenaire (2.9, M12) : seulement par services/followers.js (coût, payeur, moral tenus par le serveur)
+  if (v.type === 'follower' && !trusted) throw forbidden('Un suivant s’engage depuis l’écran Suivants.');
+  // part des suivants sur un butin (2.9, M12) : notée par services/followers.js à la fin d'une sortie
+  if (v.type === 'loot' && v.data && typeof v.data === 'object' && !trusted) delete v.data.followers;
   // préparatifs (2.4, J2) et trajet sur la carte de région (M5) d'une expédition : seulement par services/packing.js et
   // services/region.js ; MJ de la sortie et passation (2.6, M13) : seulement par services/gmteam.js
   if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; for (const k of GM_KEYS) delete v.data[k]; }
@@ -379,6 +383,10 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if (row.type === 'plan' || v.type === 'plan') throw forbidden('Un plan de séance se modifie depuis l’écran Scènes.');
   // ambiance sonore (2.9, M11) : nom et pistes tenus par services/ambiance.js
   if (row.type === 'ambiance' || v.type === 'ambiance') throw forbidden('Une ambiance se modifie depuis l’écran Ambiance (MJ).');
+  // suivant (2.9, M12) : fiche, salaire, payeur et moral tenus par services/followers.js ; part des suivants d'un butin
+  // gardée telle que ce service l'a notée (une copie client ne l'écrase ni ne l'invente)
+  if ((v.type !== undefined && (v.type === 'follower') !== (row.type === 'follower')) || (row.type === 'follower' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un suivant se modifie depuis l’écran Suivants.');
+  if (row.type === 'loot' && v.data && typeof v.data === 'object') { const keep = (parseJson(row.data) || {}).followers; v.data = { ...v.data }; if (keep === undefined) delete v.data.followers; else v.data.followers = keep; }
   // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
   // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)
   const type = v.type || row.type;

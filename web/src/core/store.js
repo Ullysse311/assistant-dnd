@@ -119,6 +119,8 @@ export function onEvent(evt) {
     // un combattant qui apparaît (ou se cache) change aussi les jetons que voit chacun (plateau de jeu, 2.2)
     case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidateBoards(base); break;
     case 'board': invalidate(`${base}/entries/${evt.id}/board`, { exact: true }); break;
+    // suivants et mercenaires (2.9, M12) : la liste, et les préparatifs des expéditions (charge des porteurs)
+    case 'followers': invalidate(`${base}/followers`); invalidate(`${base}/expeditions/`); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
     // réglages : le temps qui passe éteint les torches et change la lumière du dehors (vision du plateau, 2.5)
     case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); break;

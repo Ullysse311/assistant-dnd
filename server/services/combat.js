@@ -15,6 +15,7 @@ import { DAMAGE_TYPES } from '../../shared/i18n-terms.js';
 import { roll as rollDice } from '../../shared/rules/dice.js';
 import * as rollrequests from './rollrequests.js';
 import { creatureName, creatureHpState, wildFormOf } from '../../shared/creatures.js';
+import * as followersSvc from './followers.js';
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
@@ -239,6 +240,10 @@ export function project(ctx, actor, row) {
       if (cr && (level === 'owner' || level === 'full')) { out.hp = cr.hp ? { ...cr.hp } : null; out.ac = cr.ac ?? null; out.size = cr.stats?.sz || null; }
       if (cr && level !== 'name') { out.hpState = creatureHpState(cr); out.conditions = [...(cr.conditions || [])]; }
       if (mine) out.note = c.note || '';
+    } else if (c.follower) {
+      // suivant ou mercenaire (2.9, M12) : PV, CA et états lus sur son entrée, selon ce que le MJ en montre
+      Object.assign(out, followersSvc.combatView(ctx, actor, c));
+      if (mine) out.note = c.note || '';
     } else if (c.kind !== 'pc') {
       if (mine || c.showHp) out.hp = c.hp ? { ...c.hp } : null;
       // PV d'un PNJ cachés aux joueurs (sauf « PV visibles ») : ils ne savent que s'il est vaincu
@@ -300,6 +305,7 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
 function normalizeCombatant(ctx, actor, input) {
   const { _byDriver, ...c } = input;
   if (c.creature) return creatureCombatant(ctx, actor, c, _byDriver);
+  if (c.follower) return followersSvc.combatant(ctx, actor, String(c.follower?.id ?? c.follower ?? ''), { init: c.init, name: c.name });
   const kind = oneOf(c.kind || (c.characterId ? 'pc' : 'npc'), ['pc', 'npc', 'ally', 'lair'], { name: 'type' });
   const out = { id: newId(8), kind, addedBy: actor.userId, name: str(c.name || '', { name: 'nom', max: 80 }), init: c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' }), conditions: [] };
   if (kind === 'pc') {
@@ -428,6 +434,12 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       publish(ctx, actor.campaignId, id, 'updated');
       return get(ctx, actor, id);
     }
+    if (c.follower) {
+      // suivant (2.9, M12) : ses états vont à son entrée (le MJ, le MJ de la sortie ou le joueur qui le contrôle)
+      followersSvc.fromCombat(ctx, actor, c.follower.id, { conditions: Array.isArray(args?.conditions) ? args.conditions : [] });
+      publish(ctx, actor.campaignId, id, 'updated');
+      return get(ctx, actor, id);
+    }
   }
   if (action === 'update' && args?.id) {
     // créature du personnage : PV, dégâts et CA vont à la fiche ; nom, note (et caché, MJ) restent dans le combat
@@ -438,8 +450,15 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       if (Object.keys(rest).length <= 1) { publish(ctx, actor.campaignId, id, 'updated'); return get(ctx, actor, id); }
       return op(ctx, actor, id, 'update', rest, {});
     }
+    if (c.follower && (args.hp !== undefined || args.damage !== undefined || args.ac !== undefined)) {
+      followersSvc.fromCombat(ctx, actor, c.follower.id, args);
+      const { hp: _h, damage: _d, ac: _a, log: _l, ...rest } = args;
+      if (Object.keys(rest).length <= 1) { publish(ctx, actor.campaignId, id, 'updated'); return get(ctx, actor, id); }
+      return op(ctx, actor, id, 'update', rest, {});
+    }
   }
   if (action === 'creatureJoin') return creatureJoin(ctx, actor, row, s, args || {});
+  if (action === 'followerJoin') return followerJoin(ctx, actor, row, s, args || {});
   if (action === 'zoneTake') return zoneTake(ctx, actor, row, s, args || {});
   const mineOrDriver = (c) => { if (!(actor.isGm || c.ownerId === actor.userId || (driver && (!c.hidden || c.addedBy === actor.userId)))) throw forbidden('Seul le meneur du combat peut faire ça.'); };
   const onlyDriver = () => { if (!driver) throw forbidden('Seul le meneur du combat peut faire ça.'); };
@@ -533,7 +552,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       // une créature vaincue (0 PV, hors personnages : eux font leurs jets contre la mort) ne joue plus : on la saute (QA MJ-08)
       const crCache = new Map();
       const crGone = (x) => { if (!crCache.has(x.id)) crCache.set(x.id, creatureOut(creatureOf(ctx, actor.campaignId, x).cr)); return crCache.get(x.id); };
-      const out = (x) => x && x.kind !== 'pc' && (x.creature ? crGone(x) : x.hp && x.hp.max > 0 && x.hp.current <= 0);
+      const out = (x) => x && x.kind !== 'pc' && (x.creature ? crGone(x) : x.follower ? followersSvc.outOfFight(ctx, actor.campaignId, x.follower.id) : x.hp && x.hp.max > 0 && x.hp.current <= 0);
       const fromInit = cur?.init ?? null, fromRound = s.round || 1;
       for (let k = 0; k < s.order.length; k++) {
         s.turn++; if (s.turn >= s.order.length) { s.turn = 0; s.round = (s.round || 1) + 1; }
@@ -567,7 +586,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const ids = Array.isArray(args.targets) ? [...new Set(args.targets.map(String))] : [];
       if (!ids.length || ids.length > ZONE_LIMITS.targets) throw bad('Choisis entre 1 et 40 cibles.');
       const targets = ids.map(find);
-      for (const c of targets) if (c.kind !== 'pc' && !(actor.isGm || (c.creature ? c.ownerId === actor.userId : c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
+      for (const c of targets) if (c.kind !== 'pc' && !(actor.isGm || (c.creature || c.follower ? c.ownerId === actor.userId || (c.follower && c.addedBy === actor.userId) : c.addedBy === actor.userId))) throw forbidden('Seul le meneur du combat peut faire ça.');
       const name = str(args.name ?? '', { max: ZONE_LIMITS.name, name: 'nom' }) || (actor.user?.lang === 'en' ? 'Area' : 'Zone');
       const ab = args.ab ? oneOf(args.ab, SAVE_ABILITIES, { name: 'sauvegarde' }) : null;
       const dc = ab ? int(args.dc, { min: 1, max: 40, name: 'DD' }) : null;
@@ -584,7 +603,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       for (const c of targets) {
         if (c.kind === 'pc') { if (c.characterId) pcs.push({ characterId: c.characterId, name: c.name, ownerId: c.ownerId || null, taken: null }); continue; }
         // créature du personnage (2.5, J3) : son bloc figé sur la fiche (résistances, sauvegardes)
-        const block = c.creature ? creatureOf(ctx, actor.campaignId, c).cr?.stats || null : c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
+        const block = c.creature ? creatureOf(ctx, actor.campaignId, c).cr?.stats || null : c.follower ? followersSvc.blockOf(ctx, actor.campaignId, c.follower.id) : c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
         const mods = damageMods(block, type);
         const row = { id: c.id, name: c.name, hidden: !!c.hidden, ...mods, lrLeft: c.mon?.lr?.left || 0, useLr: false };
         if (ab) { row.bonus = block ? saveBonus(block, ab) : 0; row.guess = !block; row.d20 = d20(); row.roll = row.d20 + row.bonus; row.ok = row.roll >= dc; }
@@ -628,8 +647,8 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       const lines = [];
       for (const r of z.rows) {
         const c = s.order.find((x) => x.id === r.id);
-        if (c?.creature) {
-          // créature du personnage : les dégâts vont à sa fiche, après l'enregistrement du combat
+        if (c?.creature || c?.follower) {
+          // créature du personnage ou suivant (2.9, M12) : les dégâts vont à sa fiche, après l'enregistrement du combat
           if (r.dmg > 0) sheetHits.push({ c, dmg: r.dmg });
           lines.push({ code: 'hp', p: { name: c.name, delta: -r.dmg, what: z.name, ...(z.ab ? { ok: r.ok, roll: r.roll, dc: z.dc } : {}) }, secret: false });
           continue;
@@ -747,6 +766,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
   if (!r.changes) throw conflict('Le combat a changé entre-temps.');
   for (const h of sheetHits) {
     // une créature retirée de la fiche entre-temps : la ligne du journal reste, la fiche n'a rien à subir
+    if (h.c.follower) { try { followersSvc.fromCombat(ctx, actor, h.c.follower.id, { damage: h.dmg }, { trusted: true }); } catch { /* suivant retiré : rien à écrire */ } continue; }
     try { await applyAction(ctx, actor, h.c.creature.charId, 'creatureHp', { id: h.c.creature.id, op: 'damage', amount: h.dmg }); } catch { /* fiche refusée : rien à écrire */ }
   }
   publish(ctx, actor.campaignId, id, 'updated');
@@ -777,6 +797,25 @@ async function creatureJoin(ctx, actor, row, s, args) {
   const { cr } = creatureOf(ctx, actor.campaignId, c);
   if (creatureOut(cr)) throw bad('Cette créature est hors de combat (0 PV ou absente).');
   if (cr.kind === 'steed' && c.init === null) { const rider = s.order.find((x) => x.characterId === charId); if (rider && rider.init != null) c.init = rider.init; }
+  s.order.push(c); sortOrder(s);
+  const t = now();
+  s.log.push({ t, code: 'join', p: { name: c.name, init: c.init }, by: actor.userId });
+  if (s.log.length > 200) s.log = s.log.slice(-200);
+  const r = ctx.db.prepare('UPDATE combats SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(toJson(s), t, row.id, row.version);
+  if (!r.changes) throw conflict('Le combat a changé entre-temps.');
+  publish(ctx, actor.campaignId, row.id, 'updated');
+  return get(ctx, actor, row.id);
+}
+
+/**
+ * Un suivant ou un mercenaire rejoint le combat (2.9, M12) : { followerId, init? }. Le MJ, le MJ de la sortie ou le joueur
+ * qui le contrôle l'inscrit (services/followers.js combatant) ; il joue comme allié, son contrôleur reçoit « c'est à toi ».
+ */
+function followerJoin(ctx, actor, row, s, args) {
+  const fid = String(args.followerId ?? '');
+  if (s.order.some((x) => x.follower?.id === fid)) throw conflict('Ce suivant est déjà dans le combat.');
+  if (s.order.length >= MAX) throw bad('Trop de combattants.');
+  const c = followersSvc.combatant(ctx, actor, fid, { init: args.init, name: args.name });
   s.order.push(c); sortOrder(s);
   const t = now();
   s.log.push({ t, code: 'join', p: { name: c.name, init: c.init }, by: actor.userId });

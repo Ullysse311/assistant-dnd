@@ -110,7 +110,7 @@ function lootData(s) {
 }
 function lootPreview(ctx, s) {
   const d = lootData(s);
-  const sp = split(d, d.participants, { tithe: s.dime ? d.tithe : 0 });
+  const sp = split(s.followers ? { ...d, followers: s.followers } : d, d.participants, { tithe: s.dime ? d.tithe : 0 });
   const kept = d.items.filter((x) => x.keep).length;
   return `<p><b>${th('wiki.loot.total')}</b> ${esc(W.coins(ctx, sp.totalCp))}</p>
     ${s.dime ? `<p>${th('wiki.loot.tithe', { guild: W.guildName(ctx), pct: pct(d.tithe) })} <b>${esc(W.coins(ctx, sp.titheCp))}</b></p>` : ''}
@@ -134,6 +134,7 @@ function lootSheet(ctx, loot) {
     tithePct: Math.round(W.titheRate(ctx, loot ? d : null) * 1000) / 10,
     dime: moduleOn('dime'), // dîme de la guilde gardée par le MJ (2.6, A14)
     titheRaw: loot && d.tithe != null && Number.isFinite(Number(d.tithe)) ? Number(d.tithe) : null,
+    followers: loot && Array.isArray(d.followers) ? d.followers : null, // parts des suivants (2.9, M12), gardées par le serveur
     visibility: 'group',
   };
   return new Promise((res) => {
@@ -203,6 +204,8 @@ function lootCard(ctx, l, hl) {
       <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);
   const shares = (d.participants || []).map((u) => `<span class="pill${u === me ? ' brand' : ''}">${esc(W.memberName(ctx, u))} · ${esc(W.coins(ctx, sp.shareCp))}</span>`).join('');
+  // suivants (2.9, M12) : leur part, notée à la fin de la sortie, sort du partage avant celles des personnages
+  const flShares = (sp.followers || []).map((x) => `<span class="pill line">${icon('users')}${esc(x.name || '?')} · ${esc(W.coins(ctx, x.cp))}</span>`).join('');
   return `<article class="card wk-loot${hl ? ' hl' : ''}" id="loot-${esc(l.id)}" data-key="l-${esc(l.id)}" aria-labelledby="lh-${esc(l.id)}">
     <header class="row between"><h2 id="lh-${esc(l.id)}" class="wk-h2"><a href="${esc(W.entryHref(ctx, l.id))}">${esc(l.title)}</a></h2>
       <span class="row nowrap">${d.settled ? `<span class="pill ok">${icon('check')}${th('wiki.loot.settled')}</span>` : `<span class="pill warn">${th('wiki.loot.unsettled')}</span>`}${l.visibility !== 'group' ? W.visChip(ctx, l) : ''}</span></header>
@@ -214,6 +217,7 @@ function lootCard(ctx, l, hl) {
       ${moduleOn('dime') ? `<div class="wk-splitrow"><span>${th('wiki.loot.tithe', { guild: W.guildName(ctx), pct: pct(W.titheRate(ctx, d)) })}</span><b class="num wk-tithe">${esc(W.coins(ctx, sp.titheCp))}</b></div>` : ''}
       <div class="wk-splitrow"><span>${(d.participants || []).length ? th('wiki.loot.eachN', { n: (d.participants || []).length }) : th('wiki.loot.noParticipants')}</span><b class="num wk-share">${esc(W.coins(ctx, sp.shareCp))}</b></div>
       ${shares ? `<div class="chips wk-shares">${shares}</div>` : ''}
+      ${flShares ? `<div class="wk-splitrow small"><span>${th('fl.loot.shares')}</span></div><div class="chips wk-shares fl-lootshares">${flShares}</div>` : ''}
       ${mine && !d.settled ? `<p class="wk-myshare">${icon('user')} ${th('wiki.loot.myShare', { amount: W.coins(ctx, sp.shareCp) })}</p>` : ''}
     </div>
     ${can ? `<div class="row end">${d.settled ? `<button type="button" class="btn ghost sm" data-a="wk-loot-unsettle" data-id="${esc(l.id)}">${icon('undo')}<span>${th('wiki.loot.reopen')}</span></button>` : `<button type="button" class="btn okb" data-a="wk-loot-settle" data-id="${esc(l.id)}">${icon('check')}<span>${th('wiki.loot.settle')}</span></button>`}
@@ -348,7 +352,7 @@ export default {
       const l = (ctx.store.get(lootKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
       if (!l) return;
       const sp = lootSplit(ctx, l);
-      const res = await W.mutateData(ctx, l, (d) => ({ ...d, settled: true, split: { totalCp: sp.totalCp, titheCp: sp.titheCp, shareCp: sp.shareCp, shares: sp.shares, at: new Date().toISOString(), by: ctx.me?.id } }));
+      const res = await W.mutateData(ctx, l, (d) => ({ ...d, settled: true, split: { totalCp: sp.totalCp, titheCp: sp.titheCp, shareCp: sp.shareCp, shares: sp.shares, ...(sp.followers ? { followers: sp.followers } : {}), at: new Date().toISOString(), by: ctx.me?.id } }));
       ctx.toast(t('wiki.loot.settledToast', { title: l.title }), { type: 'ok' });
       ctx.play('ok');
       ctx.pushUndo(t('wiki.loot.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false })));

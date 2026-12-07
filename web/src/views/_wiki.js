@@ -126,7 +126,8 @@ export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 /** Partage d'un butin (dîme de la campagne si le butin n'en fixe pas). */
 export function lootSplit(ctx, l) {
   const d = l.data || {};
-  return split({ coins: d.coins || {}, items: d.items || [] }, d.participants || [], { tithe: titheRate(ctx, d) });
+  // parts des suivants (2.9, M12) notées par le serveur à la fin d'une sortie : retirées avant celles des personnages
+  return split({ coins: d.coins || {}, items: d.items || [], followers: d.followers }, d.participants || [], { tithe: titheRate(ctx, d) });
 }
 /** Somme en pièces de cuivre → « 3 po 6 pa » / « 3 gp 6 sp ». */
 export const coins = (ctx, cp) => formatCoins(cpToCoins(cp), ctx.lang);

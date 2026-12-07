@@ -1,0 +1,41 @@
+/* 2.9 (M12) : suivants et mercenaires (views/suivants.js, views/_suivants.js) — téléphone d'abord, cibles de 44 px */
+.fl-view { gap: var(--gap); }
+.fl-sec-h { gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fl-sec-h h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; min-width: 0; overflow-wrap: anywhere; }
+.fl-sec-h h2 .ic { flex: none; width: 1.15rem; height: 1.15rem; color: var(--brand); }
+.fl-sec-tools { gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.fl-sec-tools .btn, .fl-item .cr-btns .btn, .fl-pay .btn, .fl-mo-btns .btn, .fl-mo-btns .iconbtn, .fl-mo-test .btn, .fl-mo-hints .btn, .fl-dues .btn, .fl-rules .btn { min-height: 44px; }
+.fl-mo-btns .iconbtn { min-width: 44px; }
+.fl-gone > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-weight: 600; }
+.fl-ctrl { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.fl-ctrl .ic { flex: none; width: 1rem; height: 1rem; }
+.fl-item.fl-mine .fl-ctrl { color: var(--brand); font-weight: 600; }
+.fl-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fl-lines li { display: flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.fl-lines .ic { flex: none; width: 1rem; height: 1rem; margin-top: 2px; color: var(--muted); }
+.list.fl-dues > li, .list.fl-mo-hints > li, .list.fl-paylist > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; min-width: 0; }
+.fl-dues .grow, .fl-mo-hints .grow, .fl-paylist .grow { min-width: min(12rem, 100%); overflow-wrap: anywhere; }
+.fl-pay { border: 2px solid var(--brand); }
+.fl-pay h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.fl-pay h2 .ic { width: 1.15rem; height: 1.15rem; color: var(--brand); }
+.fl-mo { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); min-width: 0; }
+.fl-mo-h { gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fl-mo-btns { gap: 6px; }
+.fl-mo-test { padding: 6px 10px; border-left: 3px solid var(--line); border-radius: 0 8px 8px 0; background: var(--surface); }
+.fl-mo-test.ok { border-left-color: var(--ok, var(--brand)); }
+.fl-mo-test.bad { border-left-color: var(--bad, var(--brand)); }
+.fl-mo-test p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.fl-mo-test .row { gap: 6px; }
+.fl-rules > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 44px; }
+.fl-rlist { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.fl-rlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
+.fl-rules .h4 { margin: 14px 0 4px; font-size: 1rem; }
+.fl-expline { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.fl-expline .ic { width: 1rem; height: 1rem; color: var(--brand); }
+.fl-expline a { display: inline-flex; align-items: center; min-height: 44px; }
+.pk-fl { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.pk-fl p { margin: 0 0 4px; }
+.pk-fl a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.pk-fl ul { margin: 0; padding-left: 1.2em; }
+.fl-lootshares .pill .ic { width: .9rem; height: .9rem; }
+.fl-turnsec .so-h3 { display: flex; align-items: center; gap: 6px; }
