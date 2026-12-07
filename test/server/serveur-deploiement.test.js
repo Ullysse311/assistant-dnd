@@ -12,6 +12,7 @@ import {
   Arret, lireConfig, identifiantsOvh, signatureOvh, clientOvh, comparerVersions, lireArchive, planDeploiement,
   creerContexte, deployer, copierSauvegarde, commandeDistante, horodatage, sha256, shq, lireEtat, afficherEtat,
   ESSAI, adresseEssai, composeEssai, caddyEssai, scriptEssai, scriptEffacerEssai, planEssai, commandeTunnel, essai, effacerEssai, etatEssai, main,
+  retour,
 } from '../../scripts/serveur.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -731,7 +732,8 @@ test('essai : scripts du serveur joués dans un bac à sable (faux docker) — c
     const a = appels();
     assert.ok(a.includes(`docker build --pull --build-arg NODE_VERSION=24 -f ${E}/code/deploy/Dockerfile -t grimoire-app:essai ${E}/code`), a.join('\n'));
     assert.ok(a.some((l) => l.startsWith('docker compose --project-name grimoire-essai') && l.endsWith('up -d --force-recreate')));
-    assert.ok(a.includes('compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile'));
+    // 2.13 (SV1) : le rechargement garde l'amont de Caddy (UPSTREAM_HOST : app, ou relais pendant une bascule)
+    assert.ok(a.includes('compose exec -T caddy env UPSTREAM_HOST=app caddy reload --config /etc/caddy/Caddyfile'), a.join('\n'));
     assert.deepEqual([...new Set(a.filter((l) => l.startsWith('compose ')).map((l) => l.split(' ').slice(1, 4).join(' ')))], ['exec -T caddy'], 'production : Caddy seulement');
     assert.equal(fs.readFileSync(path.join(R, 'deploy', 'data', 'grimoire.db'), 'utf8'), 'BASE DE LA PRODUCTION');
 
@@ -749,7 +751,12 @@ test('essai : scripts du serveur joués dans un bac à sable (faux docker) — c
     assert.equal(efface.status, 0, efface.stderr);
     for (const x of ['code', 'data', 'essai.env', 'docker-compose.yml', path.join('caddy', 'essai.caddy')]) assert.equal(fs.existsSync(path.join(E, x)), false, x);
     assert.ok(appels().includes('docker image rm grimoire-app:essai'));
-    assert.ok(appels().includes('compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile'));
+    assert.ok(appels().includes('compose exec -T caddy env UPSTREAM_HOST=app caddy reload --config /etc/caddy/Caddyfile'));
+    // pendant la fenêtre de retour d'une mise à jour (deploy/lib.sh 2.13 : caddy_amont), Caddy reste sur le relais
+    fs.appendFileSync(path.join(R, 'deploy', 'lib.sh'), 'caddy_amont() { printf relais; }\n');
+    fs.writeFileSync(path.join(E, 'caddy', 'essai.caddy'), caddyEssai(opts));
+    assert.equal(jouer(scriptEffacerEssai({ racine: R, dossier: E })).status, 0);
+    assert.ok(appels().includes('compose exec -T caddy env UPSTREAM_HOST=relais caddy reload --config /etc/caddy/Caddyfile'), appels().join('\n'));
     assert.equal(fs.readFileSync(path.join(R, 'deploy', 'data', 'grimoire.db'), 'utf8'), 'BASE DE LA PRODUCTION');
 
     fs.rmSync(sauvegarde);
@@ -757,4 +764,107 @@ test('essai : scripts du serveur joués dans un bac à sable (faux docker) — c
     assert.equal(vide.status, 1);
     assert.match(vide.stderr, /Aucune sauvegarde .*--nouvelle/);
     fs.rmSync(t, { recursive: true, force: true });
+  });
+
+// ---------------------------------------------------------------- mise à jour sans coupure (2.13, SV1)
+test('plan : bascule sans coupure annoncée si l’update.sh du serveur la connaît ; fenêtre de retour encore ouverte signalée', () => {
+  const config = lireConfig(JSON.stringify(CONFIG));
+  const archive = { version: '2.0.2', fichier: 'grimoire-v2.0.2.tar.gz' };
+  const avant = planDeploiement({ config, etat: lireEtat(ETAT()), archive, ovh: null, options: { 'sans-instantane': true } });
+  assert.ok(avant.etapes.some((e) => e.includes('redémarrage (5 à 10 s de coupure)')), 'update.sh d’avant la 2.13 : redémarrage');
+  const apres = planDeploiement({ config, etat: lireEtat(ETAT({ bascule_ok: '1' })), archive, ovh: null, options: { 'sans-instantane': true } });
+  assert.ok(apres.etapes.some((e) => /bascule sans coupure .*repli automatique : redémarrage de 5 à 10 s.*node scripts\/serveur\.mjs retour/.test(e)), apres.etapes.join('\n'));
+  const ouverte = planDeploiement({ config, etat: lireEtat(ETAT({ bascule_ok: '1', bascule: '1', bascule_phase: 'fenetre', bascule_ancienne: '2.0.0', bascule_nouvelle: '2.0.1' })), archive, ovh: null, options: { 'sans-instantane': true } });
+  assert.ok(ouverte.avertissements.some((a) => a.includes('2.0.0 → 2.0.1') && a.includes('fermera d’abord')));
+  assert.deepEqual(ouverte.erreurs, []);
+});
+
+test('deployer : fenêtre de retour annoncée par update.sh → retour instantané proposé dans le bilan', async () => {
+  const b = banc({
+    scenario: scenarioReussi({
+      etat: () => ({ stdout: ETAT({ bascule_ok: '1' }) }),
+      lancer: () => ({ lignes: ['@@JOURNAL /var/log/grimoire-maj-20261205-110000.log', 'OK   Grimoire de la Guilde 2.0.2 en service, sans coupure.', 'Retour instantané possible pendant 10 min : sudo /opt/grimoire/deploy/update.sh --retour', `Sauvegarde d'avant mise à jour : ${BK}`, '@@FIN 0'] }),
+    }),
+    ovh: null, config: { ovh: null },
+  });
+  try {
+    await deployer(b.ctx, b.archive, { oui: true });
+    assert.ok(b.journal.includes('    tout de suite, sans redémarrage (pendant 10 min) : node scripts/serveur.mjs retour'), b.journal.join('\n'));
+  } finally { fs.rmSync(b.dossier, { recursive: true, force: true }); }
+});
+
+test('retour : seulement pendant une fenêtre ouverte, après OUI ; update.sh --retour lancé et suivi, version publique contrôlée', async () => {
+  const fenetre = { bascule_ok: '1', bascule: '1', bascule_phase: 'fenetre', bascule_fin: String(Date.parse('2026-12-05T11:07:00Z') / 1000), bascule_ancienne: '2.0.1', bascule_nouvelle: '2.0.2' };
+  // pas de fenêtre, ou serveur d'avant la 2.13 : refus, rien de lancé
+  for (const e of [{ bascule_ok: '1' }, { bascule_ok: '0', bascule: '1', bascule_phase: 'fenetre' }, { ...fenetre, bascule_phase: 'fin' }]) {
+    const b = banc({ scenario: { etat: () => ({ stdout: ETAT(e) }) }, ovh: null, confirmer: async () => true });
+    await assert.rejects(retour(b.ctx, {}), (err) => err instanceof Arret && /deployer <archive précédente> --version-anterieure/.test(err.message));
+    assert.deepEqual(b.ordre, ['ssh etat']);
+    fs.rmSync(b.dossier, { recursive: true, force: true });
+  }
+  // refus de la question : rien de lancé
+  const non = banc({ scenario: { etat: () => ({ stdout: ETAT(fenetre) }) }, ovh: null, confirmer: async () => false });
+  await assert.rejects(retour(non.ctx, {}), /Annulé/);
+  assert.deepEqual(non.ordre, ['ssh etat']);
+  assert.ok(non.journal.some((l) => l.includes('2.0.2 en service, 2.0.1 prête pour un retour instantané encore 7 min')), non.journal.join('\n'));
+  fs.rmSync(non.dossier, { recursive: true, force: true });
+  // retour fait
+  const b = banc({
+    scenario: { etat: () => ({ stdout: ETAT(fenetre) }), retour: (c) => { assert.match(c, /bash -s -- retour '\/opt\/grimoire' '\d{8}-\d{6}'$/); return { lignes: ['@@JOURNAL /var/log/grimoire-maj-20261205-110500.log', 'OK   Retour fait : Grimoire de la Guilde 2.0.1 de nouveau en service.', '@@FIN 0'] }; } },
+    ovh: null, versionPublique: '2.0.1', confirmer: async () => true,
+  });
+  try {
+    await retour(b.ctx, {});
+    assert.deepEqual(b.ordre, ['ssh etat', 'ssh retour', 'https health']);
+    assert.ok(b.journal.includes('OK Retour fait : https://grimoire.exemple.fr répond en 2.0.1.'), b.journal.join('\n'));
+  } finally { fs.rmSync(b.dossier, { recursive: true, force: true }); }
+  // échec côté serveur : signalé, la nouvelle version reste en service
+  const ko = banc({ scenario: { etat: () => ({ stdout: ETAT(fenetre) }), retour: () => ({ lignes: ['@@FIN 1'] }) }, ovh: null, confirmer: async () => true });
+  await assert.rejects(retour(ko.ctx, { oui: true }), /Le retour a échoué \(code 1\).*la nouvelle version reste en service/);
+  fs.rmSync(ko.dossier, { recursive: true, force: true });
+});
+
+test('serveur-distant.sh : état de la bascule (version du relais en service) et mode retour (update.sh --retour détaché)',
+  { skip: !BASH && 'bash indisponible', timeout: 60_000 }, () => {
+    const t = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-distant-bascule-'));
+    const R = path.join(t, 'racine');
+    const bin = path.join(t, 'bin');
+    const journaux = path.join(t, 'journaux');
+    const B = path.join(t, 'bascule');
+    for (const d of [path.join(R, 'deploy'), bin, journaux, B]) fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(R, 'deploy', 'update.sh'), '#!/bin/bash\n# options : --retour\necho "args: $*"\nexit 0\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(R, 'deploy', '.env'), 'DOMAIN=grimoire.exemple.fr\n');
+    fs.writeFileSync(path.join(B, 'etat'), 'phase=fenetre\namont=relais\nfin=1765000000\nversion_ancienne=2.13.0\nversion_nouvelle=2.14.0\n');
+    fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/bash\nwhile [[ $1 == --* ]]; do shift; done\nnohup "$@" </dev/null >/dev/null 2>&1 &\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'pgrep'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+    // faux docker : un conteneur app (2.13.0) et un relais (2.14.0)
+    fs.writeFileSync(path.join(bin, 'docker'), [
+      '#!/bin/bash',
+      'if [[ $1 == ps ]]; then [[ "$*" == *service=relais* ]] && echo relais-1 || echo app-1; exit 0; fi',
+      'if [[ $1 == inspect ]]; then echo healthy; exit 0; fi',
+      'if [[ $1 == exec ]]; then [[ $2 == relais-1 ]] && echo 2.14.0 || echo 2.13.0; exit 0; fi',
+      'exit 0', '',
+    ].join('\n'), { mode: 0o755 });
+    const script = fs.readFileSync(path.join(ROOT, 'scripts', 'serveur-distant.sh'), 'utf8');
+    const run = (args) => spawnSync(BASH, ['-s', '--', ...args], { input: script, encoding: 'utf8', timeout: 30_000, env: { ...process.env, PATH: [bin, process.env.PATH].join(path.delimiter), GRIMOIRE_JOURNAUX: journaux, GRIMOIRE_BASCULE_DIR: B } });
+    try {
+      const e = lireEtat(run(['etat', R]).stdout);
+      assert.equal(e.version_service, '2.14.0', 'pendant la fenêtre : la version servie est celle du relais');
+      assert.equal(e.bascule_ok, '1');
+      assert.equal(e.bascule, '1');
+      assert.equal(e.bascule_phase, 'fenetre');
+      assert.equal(e.bascule_ancienne, '2.13.0');
+      assert.equal(e.bascule_nouvelle, '2.14.0');
+      assert.equal(e.bascule_fin, '1765000000');
+      const r = run(['retour', R, '20261205-110500']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.stdout.includes('args: --retour --yes'), r.stdout);
+      assert.equal(r.stdout.trim().split('\n').at(-1), '@@FIN 0');
+      assert.equal(run(['retour', R, 'x; rm -rf /']).status, 2, 'horodatage contrôlé');
+      fs.writeFileSync(path.join(R, 'deploy', 'update.sh'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+      const ancien = run(['retour', R, '20261205-110501']);
+      assert.equal(ancien.status, 2);
+      assert.match(ancien.stderr, /pas la bascule sans coupure/);
+      assert.equal(lireEtat(run(['etat', R]).stdout).bascule_ok, '0');
+    } finally { fs.rmSync(t, { recursive: true, force: true }); }
   });

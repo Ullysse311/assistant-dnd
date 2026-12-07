@@ -140,6 +140,9 @@ start_app() {
   if [[ $MODE == docker ]]; then compose up -d --no-build --force-recreate app >/dev/null && compose up -d --no-build >/dev/null; else systemctl start grimoire.service; fi
 }
 
+# 2.13 : une bascule sans coupure en cours (update.sh) est d'abord abandonnée, sinon la nouvelle version (conteneur
+# relais) continuerait d'écrire dans la base pendant la restauration
+bascule_interrompre
 info "Arrêt de l'application…"
 stop_app
 [[ -d $DATA ]] && mv -- "$DATA" "$ASIDE/data"

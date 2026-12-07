@@ -10,6 +10,8 @@
 #   essai-tache RACINE SCRIPT SHA256 HORODATAGE   environnement d'essai (2.7) : script écrit par serveur.mjs (essai ou
 #                                          effacement), contrôlé par son empreinte, lancé en tâche détachée, puis suivi
 #   essai-etat  RACINE                     où en est l'environnement d'essai (clé=valeur, fin de son dernier journal)
+#   retour      RACINE HORODATAGE          (2.13) deploy/update.sh --retour pendant la fenêtre de retour d'une bascule sans
+#                                          coupure, en tâche détachée, puis suivre
 # Lignes repères pour serveur.mjs : @@ETAT, @@ESSAI_ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu,
 # @@SAUVEGARDE <octets> <sha256> <chemin>, @@LIGNE <texte>.
 set -uo pipefail
@@ -21,6 +23,8 @@ D=$R/deploy
 J=${GRIMOIRE_JOURNAUX:-/var/log}
 # dossier de l'environnement d'essai (2.7, A5 ; réglable seulement pour les tests)
 E=${GRIMOIRE_ESSAI_DIR:-/var/lib/grimoire-essai}
+# état d'une bascule sans coupure en cours (2.13, deploy/update.sh ; réglable seulement pour les tests)
+B=${GRIMOIRE_BASCULE_DIR:-/var/lib/grimoire-bascule}
 
 # lit une variable non secrète de deploy/.env (DOMAIN, BACKUP_DIR, PORT, RCLONE_REMOTE)
 env_get() {
@@ -48,6 +52,7 @@ sauvegarde_valide() {
   case $f in "$b"/*.tar.gz) printf '%s' "$f" ;; *) return 1 ;; esac
 }
 update_en_cours() { pgrep -f '/deploy/update\.sh' >/dev/null 2>&1; }
+bascule_var() { grep -E "^$1=" "$B/etat" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -cd '[:alnum:]._:+-'; }
 # préparation ou effacement d'un essai en cours (verrou pris par le script de l'essai, deploy/lib.sh take_lock essai)
 essai_en_cours() { [[ -e /run/lock/grimoire-essai.lock ]] && ! flock -n /run/lock/grimoire-essai.lock true 2>/dev/null; }
 essai_var() { grep -E "^$1=" "$E/essai.env" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -cd '[:alnum:]._:+-'; }
@@ -127,6 +132,11 @@ case $mode in
     echo "racine_ok=$([[ -x $D/update.sh ]] && echo 1 || echo 0)"
     echo "version_code=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$R/package.json" 2>/dev/null | head -n 1)"
     cid=$(docker ps -q --filter label=com.docker.compose.project=grimoire --filter label=com.docker.compose.service=app 2>/dev/null | head -n 1)
+    # 2.13 : pendant la fenêtre de retour d'une bascule, la version en service est celle du conteneur relais
+    if [[ -n $cid && $(bascule_var amont) == relais ]]; then
+      rcid=$(docker ps -q --filter label=com.docker.compose.project=grimoire --filter label=com.docker.compose.service=relais 2>/dev/null | head -n 1)
+      [[ -n $rcid ]] && cid=$rcid
+    fi
     if [[ -n $cid ]]; then
       echo "mode=docker"
       echo "sante=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null)"
@@ -147,6 +157,13 @@ case $mode in
     echo "hors_serveur=$([[ -n $(env_get RCLONE_REMOTE) ]] && echo 1 || echo 0)"
     echo "disque_libre=$(df -PB1 "$R" 2>/dev/null | awk 'NR == 2 { print $4 }')"
     echo "maj_en_cours=$(update_en_cours && echo 1 || echo 0)"
+    # 2.13 : bascule sans coupure (update.sh qui la connaît, fenêtre de retour ouverte, versions, échéance)
+    echo "bascule_ok=$(grep -q -- '--retour' "$D/update.sh" 2>/dev/null && echo 1 || echo 0)"
+    echo "bascule=$([[ -s $B/etat ]] && echo 1 || echo 0)"
+    echo "bascule_phase=$(bascule_var phase)"
+    echo "bascule_fin=$(bascule_var fin)"
+    echo "bascule_ancienne=$(bascule_var version_ancienne)"
+    echo "bascule_nouvelle=$(bascule_var version_nouvelle)"
     echo "redemarrage_requis=$([[ -f /var/run/reboot-required ]] && echo 1 || echo 0)"
     echo "essai=$([[ -f $E/docker-compose.yml ]] && echo 1 || echo 0)"
     echo "essai_version=$(essai_var GRIMOIRE_ESSAI_VERSION)"
@@ -203,6 +220,15 @@ case $mode in
     [[ -x $D/update.sh ]] || { echo "$D/update.sh introuvable." >&2; exit 2; }
     if update_en_cours; then echo "Une mise à jour est déjà en cours sur le serveur." >&2; exit 3; fi
     detacher "$J/grimoire-maj-$T.log" "grimoire-maj-$T" "Mise a jour du Grimoire de la Guilde" "$D/update.sh" --archive "$A" --yes
+    ;;
+
+  retour)
+    T=${3:-}
+    [[ $T =~ ^[0-9]{8}-[0-9]{6}$ ]] || { echo "Horodatage invalide : $T" >&2; exit 2; }
+    [[ -x $D/update.sh ]] || { echo "$D/update.sh introuvable." >&2; exit 2; }
+    grep -q -- '--retour' "$D/update.sh" || { echo "Ce serveur n'a pas la bascule sans coupure (update.sh d'avant la 2.13)." >&2; exit 2; }
+    if update_en_cours; then echo "Une mise à jour est en cours sur le serveur." >&2; exit 3; fi
+    detacher "$J/grimoire-maj-$T.log" "grimoire-retour-$T" "Retour du Grimoire de la Guilde" "$D/update.sh" --retour --yes
     ;;
 
   suivre)

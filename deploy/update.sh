@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
-# Mise à jour de Grimoire de la Guilde, sans perte de données :
+# Mise à jour de Grimoire de la Guilde, sans perte de données et, depuis la 2.13, sans coupure :
 #   1. sauvegarde complète (backup.sh --manual),
 #   2. récupération du nouveau code (git pull, ou archive fournie avec --archive),
 #   3. construction de la nouvelle image (l'ancienne version continue de tourner pendant ce temps),
-#   4. redémarrage (quelques secondes de coupure ; les clients se reconnectent seuls),
-#   5. contrôle de santé, et retour automatique à l'image précédente si la nouvelle ne répond pas.
+#   4. bascule sans coupure (installation Docker) : la nouvelle version démarre à côté de l'ancienne (conteneur
+#      « relais », même base), Caddy bascule vers elle dès qu'elle est en bonne santé, l'ancienne se met en retrait et
+#      reste prête pour un retour instantané pendant UPDATE_RETURN_MINUTES minutes (10 par défaut) ; ensuite, toute
+#      seule, la nouvelle version reprend le service « app » et l'ancienne s'arrête. Au moindre échec de la bascule :
+#      repli automatique sur la méthode habituelle (5.), jamais de serveur sans version qui répond ;
+#   5. méthode habituelle : redémarrage (quelques secondes de coupure ; les clients se reconnectent seuls), contrôle de
+#      santé, et retour automatique à l'image précédente si la nouvelle ne répond pas.
 #
 # Utilisation (en root) :
 #   sudo /opt/grimoire/deploy/update.sh
 #   sudo /opt/grimoire/deploy/update.sh --archive /root/grimoire-0.2.0.tar.gz
-#   options : --no-backup (déconseillé)   --yes (sans question)
+#   options : --no-backup (déconseillé)   --yes (sans question)   --classique (redémarrage, sans bascule)
+# Pendant la fenêtre de retour :
+#   sudo /opt/grimoire/deploy/update.sh --retour     revient tout de suite à la version d'avant (sans redémarrage)
+#   sudo /opt/grimoire/deploy/update.sh --terminer   ferme la fenêtre maintenant (sinon : tout seul, à l'échéance)
+#   sudo /opt/grimoire/deploy/update.sh --etat       où en est la bascule
 #
 # Même sans nouveau code, relancer ce script reconstruit l'image avec les derniers correctifs de sécurité
 # de Node.js et de Debian (image de base récupérée à nouveau).
@@ -19,7 +28,7 @@ set -euo pipefail
 
 usage() { print_header "${BASH_SOURCE[0]}"; }
 
-NEW_ARCHIVE='' DO_BACKUP=1 ASSUME_YES=0
+NEW_ARCHIVE='' DO_BACKUP=1 ASSUME_YES=0 ACTION=maj CLASSIQUE=0
 while (($#)); do
   case $1 in
     --archive)
@@ -29,6 +38,10 @@ while (($#)); do
       ;;
     --no-backup) DO_BACKUP=0 ;;
     --yes | -y) ASSUME_YES=1 ;;
+    --classique) CLASSIQUE=1 ;;
+    --retour) ACTION=retour ;;
+    --terminer) ACTION=terminer ;;
+    --etat) ACTION=etat ;;
     -h | --help) usage; exit 0 ;;
     *) die "Option inconnue : $1 (voir --help)" ;;
   esac
@@ -39,7 +52,216 @@ export ASSUME_YES
 need_root
 detect_mode
 check_env
+
+# ---------------------------------------------------------------- bascule sans coupure (2.13)
+# Chaque fonction ci-dessous rend 1 au premier échec, sans rien laisser de bancal : l'appelant revient à la situation
+# d'avant (bascule_abandonner) puis à la méthode habituelle. Elles sont appelées dans un « if » : « set -e » n'y joue
+# pas, chaque commande qui compte est donc vérifiée une à une.
+RAISON=''
+echec() { RAISON=$*; warn "$*"; return 1; }
+fenetre_minutes() {
+  local m
+  m=$(env_get UPDATE_RETURN_MINUTES 10)
+  [[ $m =~ ^[0-9]+$ ]] || m=10
+  ((m > 1440)) && m=1440
+  printf '%s' "$m"
+}
+
+# la bascule est-elle possible ici ? (sinon RAISON dit pourquoi, et la méthode habituelle sert)
+bascule_possible() {
+  [[ $MODE == docker ]] || { RAISON="installation sans Docker"; return 1; }
+  ((CLASSIQUE == 0)) || { RAISON="option --classique"; return 1; }
+  [[ $(env_get UPDATE_MODE bascule) != classique ]] || { RAISON="UPDATE_MODE=classique dans $ENV_FILE"; return 1; }
+  compose_relais config --services 2>/dev/null | grep -qx relais || { RAISON="docker-compose.yml sans service relais"; return 1; }
+  [[ $(service_sante app) == healthy ]] || { RAISON="la version actuelle ne tourne pas ou n'est pas en bonne santé"; return 1; }
+  caddy_pret_bascule || { RAISON="Caddy ne tourne pas ou son Caddyfile ne lit pas UPSTREAM_HOST"; return 1; }
+  local mem
+  mem=$(memoire_libre_mo)
+  if [[ -n $mem ]] && ((mem < 300)); then RAISON="mémoire disponible insuffisante pour deux versions côte à côte ($mem Mo, 300 au moins)"; return 1; fi
+  if [[ -n $(service_cid relais) ]]; then RAISON="un conteneur relais existe déjà"; return 1; fi
+  return 0
+}
+
+# démarre la nouvelle image dans le relais, vérifie sa santé, puis bascule Caddy vers lui (retrait de l'ancienne ensuite)
+bascule_vers_relais() {
+  local avant vpub
+  bascule_set phase demarrage || { echec "État de la bascule non écrit ($BASCULE_DIR)."; return 1; }
+  bascule_set amont app
+  bascule_set depuis "$(date +%s)"
+  bascule_set sauvegarde "${backup_file:-}"
+  bascule_set ancienne "$(service_image app)"
+  bascule_set version_ancienne "$(app_version app)"
+  bascule_set nouvelle "$(image_id "$IMAGE:latest")"
+  info "Démarrage de la nouvelle version à côté de l'ancienne (conteneur relais, même base)…"
+  compose_relais up -d --no-build --no-deps relais || { echec "Le conteneur relais n'a pas démarré."; return 1; }
+  wait_healthy 180 relais || { echec "La nouvelle version ne répond pas (santé du relais : $(service_sante relais))."; return 1; }
+  VERSION_NOUVELLE=$(app_version relais)
+  bascule_set version_nouvelle "$VERSION_NOUVELLE"
+  ok "Nouvelle version $VERSION_NOUVELLE en bonne santé à côté de l'ancienne."
+  caddy_joint relais || { echec "Caddy ne joint pas le relais par le réseau interne."; return 1; }
+  avant=$(version_publique)
+  bascule_set phase bascule
+  info "Bascule de Caddy vers la nouvelle version (sans coupure)…"
+  caddy_vers relais || { echec "Caddy a refusé la nouvelle configuration (il garde l'ancienne)."; return 1; }
+  caddy_sert relais || { echec "La configuration active de Caddy n'envoie pas au relais."; return 1; }
+  if [[ -n $avant ]]; then
+    # l'accès public répondait avant : il doit répondre après, avec la nouvelle version (quelques essais)
+    local i
+    for i in 1 2 3 4 5; do
+      vpub=$(version_publique)
+      [[ -n $vpub && $vpub == "$VERSION_NOUVELLE" ]] && break
+      sleep 2
+    done
+    [[ -n $vpub && $vpub == "$VERSION_NOUVELLE" ]] || { echec "Après la bascule, l'accès HTTPS local ne sert pas la nouvelle version (« ${vpub:-sans réponse} »)."; return 1; }
+  fi
+  ok "Caddy sert la nouvelle version."
+  return 0
+}
+
+# revient à la situation d'avant la bascule : Caddy vers app (ancienne version, reprise si elle était en retrait),
+# relais arrêté et retiré, état effacé. Rend 1 si Caddy n'a pas pu revenir à app (le relais est alors gardé).
+bascule_abandonner() {
+  local phase
+  phase=$(bascule_get phase)
+  if [[ $(caddy_amont) == relais || $phase == bascule ]]; then
+    if ! caddy_vers app && ! caddy_sert app; then
+      warn "Caddy ne revient pas à l'ancienne version par rechargement : redémarrage de Caddy (une à deux secondes)."
+      compose up -d --no-build --force-recreate caddy >/dev/null 2>&1 || true
+    fi
+    if ! caddy_sert app; then
+      warn "Caddy n'a pas pu revenir à l'ancienne version : le relais (nouvelle version) reste en service."
+      return 1
+    fi
+    bascule_set amont app
+  fi
+  [[ $(bascule_get retrait) == 1 ]] && signaler app HUP
+  relais_retirer
+  bascule_minuterie_annuler
+  bascule_effacer
+  return 0
+}
+
+# fin de la bascule : la nouvelle image reprend le service « app » (recréé pendant que le relais sert), Caddy revient
+# à app, le relais se retire puis s'arrête. Sans coupure. Rend 1 si quelque chose résiste (le relais sert alors toujours).
+bascule_terminer() {
+  local v
+  bascule_minuterie_annuler
+  if [[ -z $(service_cid relais) || $(service_sante relais) != healthy ]]; then
+    # relais absent (serveur redémarré pendant la fenêtre, conteneur arrêté) : app sert ; s'il n'a pas la nouvelle
+    # image, nouvelle bascule complète vers elle
+    relais_retirer
+    if [[ $(caddy_amont) == relais ]] || ! caddy_sert app; then caddy_vers app || compose up -d --no-build --force-recreate caddy >/dev/null 2>&1 || true; fi
+    bascule_set amont app
+    if [[ $(service_image app) == "$(image_id "$IMAGE:latest")" ]]; then bascule_effacer; return 0; fi
+    info "Le relais ne tourne plus : nouvelle bascule vers $(bascule_get version_nouvelle)…"
+    if ! bascule_vers_relais; then
+      bascule_abandonner || return 1
+      # l'ancienne version reste en service : l'étiquette « latest » la suit, pour qu'un redémarrage ne change rien
+      docker image tag "$(service_image app)" "$IMAGE:latest" 2>/dev/null || true
+      warn "La nouvelle version ne démarre pas : l'ancienne reste en service. Relance update.sh pour réessayer."
+      return 1
+    fi
+    sait_se_retirer app && signaler app USR2 && bascule_set retrait 1
+  fi
+  bascule_set phase fin
+  info "La nouvelle version reprend le service « app » (le relais sert pendant ce temps)…"
+  compose up -d --no-build --no-deps app || { warn "Le service app n'a pas été recréé : le relais reste en service (relance --terminer)."; return 1; }
+  wait_healthy 180 app || { warn "Le service app ne répond pas : le relais reste en service (relance --terminer)."; compose logs --tail 30 app >&2 || true; return 1; }
+  caddy_vers app && caddy_sert app || { warn "Caddy n'a pas pu revenir au service app : le relais reste en service (relance --terminer)."; return 1; }
+  # le relais ferme ses flux temps réel (les navigateurs se reconnectent à app), finit ses requêtes, puis s'arrête
+  sait_se_retirer relais && signaler relais USR2
+  sleep "${BASCULE_DRAIN:-3}"
+  relais_retirer
+  bascule_effacer
+  v=$(app_version app)
+  ok "Fenêtre de retour fermée : Grimoire de la Guilde $v en service (service app)."
+  # Caddy lui-même a changé (nouvelle image, Caddyfile modifié) : recréé maintenant (une à deux secondes)
+  caddy_a_jour
+  docker image prune -f >/dev/null 2>&1 || true
+  return 0
+}
+
+# Caddy recréé seulement s'il a changé : image plus récente ou réglages du service (compose le décide), Caddyfile
+# modifié (fichier monté : vu seulement par un nouveau conteneur ; empreinte notée à l'installation de ce Caddyfile)
+caddy_a_jour() {
+  local h
+  h=$(sha256sum "$DEPLOY_DIR/Caddyfile" 2>/dev/null | cut -d' ' -f1)
+  if [[ -n $h ]] && ! compose exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | grep -q "^$h"; then
+    info "Le Caddyfile a changé : Caddy redémarre (une à deux secondes)."
+    compose up -d --no-build --no-deps --force-recreate caddy >/dev/null || warn "Caddy n'a pas redémarré."
+  else
+    compose up -d --no-build --no-deps caddy >/dev/null 2>&1 || true
+  fi
+}
+
+# retour instantané à la version d'avant pendant la fenêtre : Caddy revient à app (ancienne version, toujours en
+# marche), qui reprend ses minuteries ; le relais (nouvelle version) se retire et s'arrête ; « latest » = l'ancienne
+bascule_retour() {
+  local ancienne v
+  bascule_ouverte || die "Aucune fenêtre de retour ouverte (la bascule est finie ou n'a pas eu lieu). Pour revenir à une version précédente : update.sh --archive avec son archive ; pour les données : restore.sh."
+  [[ $(bascule_get phase) == fenetre ]] || die "La bascule n'est pas en fenêtre de retour (phase : $(bascule_get phase)) : voir update.sh --etat."
+  [[ $(service_sante app) == healthy ]] || die "L'ancienne version ne répond plus (santé : $(service_sante app)) : retour impossible sans redémarrage. La nouvelle version reste en service."
+  info "Retour à la version $(bascule_get version_ancienne) (Caddy rechargé, sans coupure)…"
+  caddy_vers app && caddy_sert app || die "Caddy n'a pas pu revenir à l'ancienne version : la nouvelle reste en service."
+  bascule_minuterie_annuler
+  signaler app HUP
+  sait_se_retirer relais && signaler relais USR2
+  sleep "${BASCULE_DRAIN:-3}"
+  relais_retirer
+  ancienne=$(bascule_get ancienne)
+  if [[ -n $ancienne ]]; then
+    docker image tag "$ancienne" "$IMAGE:latest" 2>/dev/null || warn "Étiquette latest non remise sur l'ancienne image."
+  fi
+  local sauvegarde
+  sauvegarde=$(bascule_get sauvegarde)
+  bascule_effacer
+  v=$(app_version app)
+  ok "Retour fait : Grimoire de la Guilde ${v:-$(bascule_get version_ancienne)} de nouveau en service."
+  warn "La nouvelle version a pu modifier la base (migrations, ajouts compatibles), comme lors d'un retour arrière classique."
+  [[ -n $sauvegarde ]] && warn "Si des données semblent abîmées : sudo $DEPLOY_DIR/restore.sh $sauvegarde"
+  return 0
+}
+
+bascule_etat() {
+  if ! bascule_ouverte; then
+    echo "Aucune bascule en cours. Service app : $(service_sante app) ($(app_version app))."
+    return 0
+  fi
+  local fin reste
+  fin=$(bascule_get fin)
+  echo "Bascule en cours : phase $(bascule_get phase), Caddy → $(caddy_amont)."
+  echo "  ancienne version $(bascule_get version_ancienne) (app : $(service_sante app)), nouvelle $(bascule_get version_nouvelle) (relais : $(service_sante relais))."
+  if [[ $fin =~ ^[0-9]+$ ]]; then
+    reste=$(((fin - $(date +%s) + 59) / 60))
+    ((reste < 0)) && reste=0
+    echo "  fenêtre de retour : encore $reste min (sudo $DEPLOY_DIR/update.sh --retour), puis fin automatique (--terminer pour la fermer tout de suite)."
+  fi
+}
+
+case $ACTION in
+  etat)
+    [[ $MODE == docker ]] || die "La bascule sans coupure demande l'installation Docker."
+    bascule_etat
+    exit 0
+    ;;
+  retour | terminer)
+    [[ $MODE == docker ]] || die "La bascule sans coupure demande l'installation Docker."
+    take_lock update
+    # une restauration en cours a la main (elle interrompt elle-même la bascule)
+    if [[ -e /run/lock/grimoire-restore.lock ]] && ! flock -n /run/lock/grimoire-restore.lock true 2>/dev/null; then die "Une restauration est en cours."; fi
+    if [[ $ACTION == retour ]]; then bascule_retour; exit 0; fi
+    if ! bascule_ouverte; then ok "Aucune bascule en cours."; exit 0; fi
+    bascule_terminer || die "La fin de la bascule n'a pas abouti (voir ci-dessus) ; le site reste servi. Relance : sudo $DEPLOY_DIR/update.sh --terminer"
+    exit 0
+    ;;
+esac
+
 take_lock update
+if [[ $MODE == docker ]] && { bascule_ouverte || [[ -n $(service_cid relais) ]]; }; then
+  info "Une fenêtre de retour est encore ouverte : elle est fermée d'abord."
+  bascule_ouverte || bascule_set phase fin
+  bascule_terminer || die "La bascule précédente n'a pas pu être terminée (voir ci-dessus) : rien d'autre n'a été fait."
+fi
 if [[ -n $NEW_ARCHIVE || $MODE == native ]]; then
   command -v rsync >/dev/null 2>&1 || die "rsync est nécessaire : sudo apt install rsync"
 fi
@@ -141,6 +363,39 @@ if [[ $MODE == docker ]]; then
   info "Construction de la nouvelle image (le site reste en ligne)…"
   compose build --pull app || die "La construction a échoué : l'ancienne version tourne toujours, rien n'a été redémarré."
   compose pull --quiet caddy || warn "Impossible de récupérer la dernière image de Caddy (on garde l'actuelle)."
+  # ------------------------------------------------------------ 4. bascule sans coupure (2.13)
+  if bascule_possible; then
+    VERSION_NOUVELLE=''
+    if bascule_vers_relais; then
+      # l'ancienne version se met en retrait : flux temps réel fermés (les navigateurs se reconnectent à la nouvelle),
+      # minuteries suspendues ; elle répond toujours, pour un retour instantané
+      minutes=$(fenetre_minutes)
+      if sait_se_retirer app && signaler app USR2; then
+        bascule_set retrait 1 || true
+      else
+        minutes=0 # version d'avant la 2.13 (ou signal refusé) : pas de fenêtre, la nouvelle reprend app tout de suite
+      fi
+      if ((minutes > 0)); then
+        bascule_set fin "$(($(date +%s) + minutes * 60))" || true
+        bascule_set phase fenetre || true
+        bascule_programmer "$minutes" || warn "Fin automatique non programmée : lance « sudo $DEPLOY_DIR/update.sh --terminer » une fois satisfait."
+        ok "Grimoire de la Guilde $VERSION_NOUVELLE en service, sans coupure."
+        printf '%s\n' "Retour instantané possible pendant $minutes min : sudo $DEPLOY_DIR/update.sh --retour"
+        printf '%s\n' "Ensuite, tout seul : la nouvelle version reprend le service « app » et l'ancienne s'arrête (sudo $DEPLOY_DIR/update.sh --terminer pour le faire tout de suite)."
+      else
+        bascule_terminer || warn "La fin de la bascule n'a pas abouti : le relais sert la nouvelle version (sudo $DEPLOY_DIR/update.sh --terminer pour réessayer)."
+      fi
+      [[ -n $backup_file ]] && printf '%s\n' "Sauvegarde d'avant mise à jour : $backup_file"
+      check_public || true
+      "$DEPLOY_DIR/admin.sh" doctor || warn "Le bilan de santé signale un point à corriger (voir ci-dessus)."
+      exit 0
+    fi
+    warn "Bascule sans coupure impossible ($RAISON) : retour à la situation d'avant, puis méthode habituelle."
+    bascule_abandonner || die "Caddy sert la nouvelle version par le relais et n'a pas pu revenir en arrière : rien d'autre n'a été fait. Voir : sudo $DEPLOY_DIR/update.sh --etat"
+  else
+    info "Mise à jour par redémarrage ($RAISON)."
+  fi
+  # ------------------------------------------------------------ 5. méthode habituelle
   info "Redémarrage…"
   compose up -d --no-build --remove-orphans
   caddy_after=$(cat "$DEPLOY_DIR/Caddyfile" "$COMPOSE_FILE" 2>/dev/null | sha256sum)

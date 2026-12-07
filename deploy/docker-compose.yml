@@ -9,8 +9,32 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
+# réglages communs aux deux conteneurs de l'application (service « app », et « relais » pendant une bascule)
+x-app: &app
+  env_file: .env
+  environment:
+    # imposés par l'image et le montage ci-dessous (ne pas les changer dans .env)
+    NODE_ENV: production
+    DATA_DIR: /data
+    PORT: "3000"
+    TRUST_PROXY: "1"
+  # même uid/gid que l'utilisateur « grimoire » de l'hôte : les fichiers de ./data lui appartiennent
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  volumes:
+    - ./data:/data
+  # aucun port publié : seul Caddy joint l'application, par le réseau interne
+  expose:
+    - "3000"
+  stop_grace_period: 20s
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
 services:
   app:
+    <<: *app
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -18,26 +42,17 @@ services:
         NODE_VERSION: ${NODE_VERSION:-24}
     image: grimoire-app:latest
     restart: unless-stopped
-    env_file: .env
-    environment:
-      # imposés par l'image et le montage ci-dessous (ne pas les changer dans .env)
-      NODE_ENV: production
-      DATA_DIR: /data
-      PORT: "3000"
-      TRUST_PROXY: "1"
-    # même uid/gid que l'utilisateur « grimoire » de l'hôte : les fichiers de ./data lui appartiennent
-    user: "${APP_UID:-1000}:${APP_GID:-1000}"
-    volumes:
-      - ./data:/data
-    # aucun port publié : seul Caddy joint l'application, par le réseau interne
-    expose:
-      - "3000"
-    stop_grace_period: 20s
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    logging: *logging
+
+  # 2.13 : bascule sans coupure (deploy/update.sh). La nouvelle version démarre ici, à côté de l'ancienne (même image
+  # que « app » une fois construite, mêmes réglages, même base SQLite) ; Caddy bascule vers elle quand elle est en bonne
+  # santé, puis elle reprend sa place de service « app » à la fin de la fenêtre de retour et ce conteneur s'arrête.
+  # Profil « bascule » : jamais démarré par « docker compose up -d » ; jamais relancé tout seul (restart: "no").
+  relais:
+    <<: *app
+    image: grimoire-app:latest
+    restart: "no"
+    profiles:
+      - bascule
 
   caddy:
     image: caddy:2
