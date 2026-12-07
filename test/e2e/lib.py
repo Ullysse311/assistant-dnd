@@ -79,9 +79,10 @@ def _block_fonts(route):
     route.fulfill(status=200, body='', headers={'Content-Type': ctype, 'Access-Control-Allow-Origin': '*'})
 
 
-def new_page(browser, w=390, h=844, scheme='light', mock=True, hash='#/login', query='', real=False, lang='fr', reduced=True):
-    """Nouveau contexte isolé (stockage vierge) et page ouverte sur l'appli."""
-    ctx = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme, device_scale_factor=1, locale='fr-FR' if lang == 'fr' else 'en-GB',
+def new_page(browser, w=390, h=844, scheme='light', mock=True, hash='#/login', query='', real=False, lang='fr', reduced=True, touch=False):
+    """Nouveau contexte isolé (stockage vierge) et page ouverte sur l'appli. touch : écran tactile (pointeur grossier,
+    cibles de 44 px de acces-2.css)."""
+    ctx = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme, device_scale_factor=1, locale='fr-FR' if lang == 'fr' else 'en-GB', has_touch=touch,
                               reduced_motion='reduce' if reduced else 'no-preference', service_workers='block' if 'nosw' in query else 'allow',
                               bypass_csp=real)  # les attentes de Playwright évaluent du JS (interdit par la CSP du serveur)
     ctx.route(re.compile(r'https://fonts\.(googleapis|gstatic)\.com/.*'), _block_fonts)
