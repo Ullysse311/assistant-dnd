@@ -442,7 +442,7 @@ function phrasesCard(ctx, c) {
 function noCharacter(ctx) {
   const { th, icon } = ctx;
   return `<header class="view-h" data-key="head"><div><h1>${th('espace.nav.fiche')}</h1><p>${th('espace.fiche.intro')}</p></div></header>${espNav(ctx, 'fiche')}
-    <section class="card empty esp-empty" data-key="none"><p>${icon('paper')}</p><p><b>${th('espace.fiche.none')}</b></p><p>${th('espace.fiche.noneHint')}</p>
+    <section class="card empty esp-empty" data-key="none"><p>${icon('paper')}</p><p><b>${th('espace.fiche.none')}</b></p><p>${th(ctx.role === 'guest' ? 'espace.moi.guest' : 'espace.fiche.noneHint')}</p>
     ${ctx.role === 'guest' ? '' : `<div class="row" style="justify-content:center"><button type="button" class="btn primary" data-a="esp-new-char">${icon('plus')}<span>${th('espace.char.new')}</span></button><a class="btn ghost" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'carnet' }))}">${icon('feather')}<span>${th('espace.fiche.notesOnly')}</span></a></div>`}</section>`;
 }
 

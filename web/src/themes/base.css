@@ -379,6 +379,7 @@ html:has(#top.has-banner.has-hud) { scroll-padding-top: max(calc(var(--top-h) + 
 .banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); background: var(--surface2); color: var(--ink); }
 .banner.warn { background: var(--warn-soft); } .banner.bad { background: var(--bad-soft); } .banner.ok { background: var(--ok-soft); }
 .banner > .ic { margin-top: 2px; }
+.banner > .btn { flex: none; } /* un bouton du bandeau garde sa largeur : c'est le texte qui passe à la ligne */
 .banner.warn > .ic { color: var(--warn); } .banner.bad > .ic { color: var(--bad); } .banner.ok > .ic { color: var(--ok); }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .list > li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); }

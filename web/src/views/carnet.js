@@ -212,7 +212,7 @@ function render(ctx) {
   if (q.loading) list = `<div class="card">${skel(4)}</div>`;
   else if (q.error) list = `<div class="banner bad">${icon('x')}<p>${esc(q.error.message)}</p></div>`;
   else if (!items.length) {
-    list = `<div class="card empty" data-key="empty"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p>${th(f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : 'espace.note.none')}</p>
+    list = `<div class="card empty" data-key="empty"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p>${th(f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : ctx.role === 'guest' ? 'espace.moi.guest' : 'espace.note.none')}</p>
       ${f === 'all' && !ctx.ui.q && !ctx.ui.tag && ctx.role !== 'guest' ? `<button type="button" class="btn primary" data-a="c-focus">${icon('plus')}<span>${th('espace.note.first')}</span></button>` : ''}</div>`;
   } else {
     list = `<ul class="esp-notes" data-key="list-${esc(f)}">${items.map((e) => (f === 'trash' ? trashItem(ctx, e) : noteItem(ctx, e))).join('')}</ul>
