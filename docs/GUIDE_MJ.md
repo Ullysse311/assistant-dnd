@@ -241,6 +241,20 @@ Dans le panneau **Écran de table**, partie **Dés sur l'écran de table** :
 
 **Révoquer** (confirmé) éteint aussitôt l'écran ouvert avec ce lien. Un lien s'éteint aussi tout seul après 30 jours sans usage, ou si son créateur n'est plus MJ de la campagne ou a été bloqué.
 
+### Ambiance sonore sur l'écran de table
+<!-- aide: ambiance -->
+
+(2.9) L'écran de table peut jouer **tes propres sons** : une musique de fond, des bruitages, rangés en ambiances (« Taverne », « Forêt la nuit », « Combat »…), et tu les pilotes depuis ton téléphone. Écran **Ambiance**, dans l'espace MJ, juste après l'écran du MJ ; module **Ambiance sonore** (**Réglages → Modules**).
+
+- **Tes fichiers audio** (carte **Fichiers audio**) : **Envoyer des fichiers**, plusieurs à la fois. Formats : MP3, OGG/Opus, M4A/AAC, WAV (et FLAC), reconnus à leur contenu et non à leur nom ; 20 Mo au plus par fichier (réglage `MAX_AUDIO_MB` du serveur), dans la place de la campagne. Ces fichiers restent **réservés aux MJ** : aucun joueur ne les voit ni ne les télécharge. Le bouton de lecture les écoute sur ton appareil seulement (rien ne part vers l'écran). **Renommer**, **Supprimer** (les ambiances qui l'utilisaient perdent cette piste).
+- **Droits d'auteur** : n'envoie que des sons que tu as le droit d'utiliser : tes enregistrements, des musiques libres de droits ou sous une licence qui permet de les jouer (lis ses conditions : certaines demandent de citer l'auteur, d'autres interdisent l'usage en public). Le Grimoire ne fournit aucun son et ne va rien chercher sur Internet : aucun service de musique en ligne n'est appelé.
+- **Une ambiance** : **Nouvelle ambiance**, un nom, puis ses pistes (16 au plus). Une piste **Fond** joue en continu (case **En boucle**), avec un **Fondu d'entrée** et un **Fondu de sortie** (de 0 à 30 s) ; plusieurs fonds se superposent (la pluie et le feu de cheminée). Une piste **Bruitage** devient un bouton qui la joue une fois, par-dessus le fond (une porte qui grince, le tonnerre). Chaque piste a son **Volume** ; les flèches changent l'ordre. Si un autre MJ a modifié l'ambiance pendant que tu la retouchais, **Reprendre sa version**.
+- **Diffuser** : **Lancer** joue l'ambiance sur l'écran de table ; si une autre joue déjà, le bouton dit **Fondu enchaîné** : l'ancienne s'efface avec son fondu de sortie pendant que la nouvelle entre. **Relancer** reprend l'ambiance en cours depuis le début. La carte **Diffusion** montre ce qui joue, avec **Pause** / **Reprendre**, **Arrêter en fondu**, **Tout couper** (silence immédiat, bruitages compris), le **Volume général** et les bruitages de l'ambiance en cours. Le panneau **Écran de table** de l'écran du MJ reprend ce pupitre, avec un bouton par ambiance.
+- **Le son de l'écran** : un navigateur ne joue aucun son tant que personne n'a touché la page. L'écran de table montre alors **Activer le son** (dans ses boutons, et en grand dès que tu lances une ambiance) : touche-le une fois en début de soirée. La carte **Diffusion** dit pour chaque écran **Son activé** (ou **Son activé, joue**), **Son bloqué** ou **Hors ligne**.
+- **Pré-écoute** : la case **Pré-écoute sur cet appareil** fait jouer à ton téléphone ce que joue l'écran (au casque, de préférence). Réglée par appareil ; rien n'est gardé sur le téléphone.
+- **Rien chez les joueurs** : seul l'écran de table joue. Les téléphones des joueurs ne reçoivent ni le son ni le nom des ambiances, et l'écran lui-même ne reçoit que les fichiers en cours de diffusion, sans leur nom. Il garde une copie des pistes déjà jouées pour les relancer sans attendre le réseau.
+- Ce qui joue est tenu par le serveur en mémoire : après un redémarrage du serveur, ou six heures sans aucun geste, c'est le silence (relance l'ambiance). Dans une campagne archivée, l'écran se tait et rien ne se modifie.
+
 ## 7. Objets maison de la campagne
 <!-- aide: butin objets-maison -->
 

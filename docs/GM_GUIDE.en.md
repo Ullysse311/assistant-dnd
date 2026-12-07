@@ -242,6 +242,20 @@ In the **Table screen** panel, **Dice on the table screen** part:
 
 **Revoke** (after confirming) turns off the screen opened with that link at once. A link also stops working on its own after 30 days without use, or if its creator is no longer GM of the campaign or has been blocked.
 
+### Ambient sound on the table screen
+<!-- aide: ambiance -->
+
+(2.9) The table screen can play **your own sounds**: background music and sound effects, arranged into ambiences ("Tavern", "Forest at night", "Battle"…), and you control them from your phone. **Sound** screen, in the GM space, right after the GM screen; **Ambient sound** module (**Settings → Modules**).
+
+- **Your audio files** (**Audio files** card): **Upload files**, several at once. Formats: MP3, OGG/Opus, M4A/AAC, WAV (and FLAC), recognized by their content rather than their name; 20 MB at most per file (server setting `MAX_AUDIO_MB`), within the campaign's storage space. These files stay **GM-only**: no player can see or download them. The play button listens to a file on your device only (nothing goes to the screen). **Rename**, **Delete** (ambiences that used it lose that track).
+- **Copyright**: only upload sounds you have the right to use: your own recordings, royalty-free music or music under a license that allows playing it (read its terms: some require crediting the author, others forbid public use). The Grimoire bundles no sound and fetches nothing from the Internet: no online music service is ever called.
+- **An ambience**: **New ambience**, a name, then its tracks (16 at most). A **Background** track plays continuously (**Loop** box), with a **Fade in** and a **Fade out** (0 to 30 s); several backgrounds layer on top of each other (rain and a crackling fire). A **Sound effect** track becomes a button that plays it once, on top of the background (a creaking door, thunder). Each track has its own **Volume**; the arrows change the order. If another GM changed the ambience while you were editing it, **Load their version**.
+- **Broadcasting**: **Play** plays the ambience on the table screen; if another one is already playing, the button says **Crossfade**: the old one fades out with its fade-out while the new one fades in. **Restart** starts the current ambience over. The **Broadcast** card shows what is playing, with **Pause** / **Resume**, **Fade out**, **Cut all** (instant silence, sound effects included), the **Master volume** and the sound effects of the current ambience. The **Table screen** panel of the GM screen offers the same controls, with one button per ambience.
+- **The screen's sound**: a browser plays no sound until someone has touched the page. The table screen then shows **Enable sound** (among its buttons, and in large type as soon as you play an ambience): tap it once at the start of the game night. The **Broadcast** card shows for each screen **Sound on** (or **Sound on, playing**), **Sound blocked** or **Offline**.
+- **Preview**: the **Preview on this device** box makes your phone play what the screen plays (headphones recommended). Set per device; nothing is kept on the phone.
+- **Nothing on players' devices**: only the table screen plays. Players' phones receive neither the sound nor the ambience names, and the screen itself only receives the files being broadcast, without their names. It keeps a copy of the tracks already played so it can restart them without waiting for the network.
+- What is playing is held in the server's memory: after a server restart, or six hours without any action, there is silence (play the ambience again). In an archived campaign, the screen goes quiet and nothing can be changed.
+
 ## 7. Homebrew items of the campaign
 <!-- aide: butin objets-maison -->
 
