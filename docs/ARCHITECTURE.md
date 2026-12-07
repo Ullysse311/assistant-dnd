@@ -69,9 +69,11 @@ docs/                 ARCHITECTURE.md, API.md, CHANGELOG.md (+ CHANGELOG.en.md :
 | `SECRET` | généré au premier démarrage dans `DATA_DIR/secret` | signature et chiffrement des clés API |
 | `ANTHROPIC_API_KEY` | vide | clé IA par défaut pour le serveur (facultatif) |
 | `AI_MODEL` / `AI_MODEL_FAST` | `claude-sonnet-5-5` / `claude-haiku-5-5` | modèles de l'IA dans l'appli |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | générés au premier démarrage | notifications push |
-| `TRUST_PROXY` | 1 | derrière Caddy |
-| `LOG_LEVEL` | info | |
+| `AI_PER_HOUR` | 60 | requêtes par heure et par compte à l'IA dans l'appli payée par une clé partagée (campagne ou serveur) ; avec sa propre clé : 300 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | générés au premier démarrage dans `DATA_DIR/vapid.json` | notifications push |
+| `VAPID_SUBJECT` | `mailto:admin@example.com` | contact donné aux services de push (`mailto:` suivi d'une vraie adresse) |
+| `TRUST_PROXY` | `false` | adresse du client lue derrière un mandataire : `1` (posé par `deploy/docker-compose.yml`, derrière Caddy), `loopback` (posé par `deploy/grimoire.service`) ; laissé à `false` quand le serveur est exposé directement (sinon `X-Forwarded-For` contournerait les limites) |
+| `LOG_LEVEL` | info | `debug`, `info`, `warn` ou `error` |
 | `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth supplémentaires (séparées par des virgules) |
 | `LOGIN_RATE_LIMIT` | 10 | tentatives de connexion **ratées** par minute et par IP (appli, invitations, liens de réinitialisation et page `/authorize` du connecteur) ; les réussites ne comptent pas |
 | `LOGIN_ACCOUNT_LIMIT` | 30 | échecs de connexion sur un même compte en 15 minutes (toutes adresses) au-delà desquels les appareils inconnus sont ralentis (jamais de verrou dur : audit 2.0, M-1) |
@@ -87,6 +89,11 @@ docs/                 ARCHITECTURE.md, API.md, CHANGELOG.md (+ CHANGELOG.en.md :
 | `GRIMOIRE_ESSAI_COPIE` | vide | date ISO de la copie des données, affichée par le bandeau de l'essai |
 | `SMTP_URL` | vide | courriels facultatifs (2.7) : `smtp://utilisateur:motdepasse@hôte:587` (STARTTLS) ou `smtps://…:465` ; identifiants encodés comme une adresse web (`@` → `%40`) ; `?tls=off` seulement pour un relais local. Vide : aucune fonction de courriel (`features.mail` faux), aucune route n'envoie |
 | `MAIL_FROM` | l'utilisateur SMTP s'il a la forme d'une adresse, sinon `grimoire@<hôte de BASE_URL>` | expéditeur des courriels, `Nom <adresse>` ou l'adresse seule |
+| `VAPID_AUTO` | vide | `0` : ne crée pas de clés VAPID au démarrage (environnement d'essai, tests de restauration ; notifications push coupées) |
+| `DB_FILE` / `SRD_DIR` / `WEB_DIST` | `DATA_DIR/grimoire.db` / `web/data` / `web/dist` | emplacements de la base, des données de règles et du client assemblé (tests et cas particuliers ; jamais en production Docker) |
+| `SOURCE_MAPS` | vide | `1` : sert les cartes des sources du client (`*.map`, débogage) ; sinon 404 |
+
+Variables lues par le déploiement et non par l'application (`deploy/.env`, voir `docs/GUIDE_DEPLOIEMENT.md`, « Aide-mémoire ») : `DOMAIN`, `ACME_EMAIL`, `MAX_REQUEST_BODY` (Caddy), `TZ`, `APP_UID` / `APP_GID`, `NODE_VERSION` (image Docker), `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL` (`deploy/backup.sh`). Chaque variable lue par le serveur figure dans ce tableau, dans les deux guides de déploiement et dans `deploy/.env.example` (testé par `test/server/env-doc.test.js`).
 
 ## Modèle de données (SQLite)
 

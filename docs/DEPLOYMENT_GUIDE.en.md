@@ -27,7 +27,7 @@ You can copy every command as is. Just replace the values in `UPPERCASE` and the
 13. [Troubleshooting](#13-troubleshooting)
 14. [Alternative without Docker (systemd + native Caddy)](#14-alternative-without-docker-systemd--native-caddy)
 15. [Importing an HQ backup (Tobin HQ, Mass Baf' HQ)](#15-importing-an-hq-backup-tobin-hq-mass-baf-hq)
-16. [Command cheat sheet](#16-command-cheat-sheet)
+16. [Cheat sheet: commands and settings](#16-cheat-sheet-commands-and-settings)
 17. [Final checklist](#17-final-checklist)
 18. [Sources](#18-sources)
 
@@ -1068,7 +1068,9 @@ Take a manual server backup right before importing (`sudo /opt/grimoire/deploy/b
 
 ---
 
-## 16. Command cheat sheet
+## 16. Cheat sheet: commands and settings
+
+### Commands
 
 Run all of these on the server with `sudo` (or as root), and run the `docker compose` commands from `/opt/grimoire/deploy`.
 
@@ -1104,6 +1106,43 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 `admin.sh` accepts `--json` for machine-readable output and `--help` for the full list of commands (the help text is in French).
 
 From your computer: `node scripts/serveur.mjs etat` (status), `deployer` (deploy), `sauvegarde` (backup copy) and `suivre` (follow) (§ 10.6), `essai` (trial, § 10.7).
+
+### Settings in `deploy/.env`
+
+Every server setting, with the value used when the line is missing or empty. `deploy/.env.example` describes them in the same order (its comments are in French); after a change: `cd /opt/grimoire/deploy && sudo docker compose up -d`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DOMAIN` | *(required)* | the Grimoire's domain name (Caddy and HTTPS certificate) |
+| `BASE_URL` | *(required)* | `https://` followed by exactly `DOMAIN`, no trailing `/`: links in invitations and emails, Claude connector, passkeys (§ 12) |
+| `ACME_EMAIL` | *(required)* | contact address for the HTTPS certificate |
+| `TZ` | `Europe/Paris` | time zone (logs, backup names) |
+| `APP_UID` / `APP_GID` | 1000 | IDs of the host's `grimoire` user (`id grimoire`), owner of `deploy/data` |
+| `NODE_VERSION` | 24 | Node.js major version in the image |
+| `LOG_LEVEL` | `info` | log level: `debug`, `info`, `warn`, `error` |
+| `MAX_UPLOAD_MB` | 8 | maximum size of an uploaded file (images, maps, handouts), in MB |
+| `MAX_AUDIO_MB` | 20 | maximum size of an ambient sound audio file (2.9), in MB; it counts towards the campaign's storage |
+| `MAX_REQUEST_BODY` | `25MB` | largest request Caddy accepts: keep it above `MAX_UPLOAD_MB` and `MAX_AUDIO_MB` |
+| `MAX_CAMPAIGN_IMPORT_MB` | 2048 | maximum size of an imported campaign archive (2.6, § 5); it is uploaded in 4 MB chunks, so `MAX_REQUEST_BODY` does not need to follow |
+| `SESSION_DAYS` | 60 | how long a sign-in to the site lasts, in days |
+| `LOGIN_RATE_LIMIT` | 10 | **failed** sign-ins per minute and per IP address (app, invitations, reset links, the connector's sign-in page) |
+| `LOGIN_ACCOUNT_LIMIT` / `LOGIN_ACCOUNT_SPACING` | 30 / 30 | beyond 30 failures on one account within 15 minutes, one attempt every 30 seconds for devices the account does not know (§ 12) |
+| `SECRET` | created on first start (`deploy/data/secret`) | signing and encryption key (API keys, two-step verification); if you set it, never change it |
+| `ANTHROPIC_API_KEY` | empty | the server's Anthropic key for the in-app AI (§ 7) |
+| `AI_MODEL` / `AI_MODEL_FAST` | `claude-sonnet-5-5` / `claude-haiku-5-5` | models used by the in-app AI |
+| `AI_PER_HOUR` | 60 | requests per hour and per account to the AI paid for by the campaign's or the server's key (with one's own key: 300) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | created on first start | push notification keys (§ 8.1); never change them afterwards |
+| `VAPID_SUBJECT` | `mailto:admin@example.com` | contact given to push services: `mailto:` followed by a real address |
+| `SMTP_URL` / `MAIL_FROM` | empty | optional email (2.7, § 8.2); empty: no email feature at all |
+| `OAUTH_EXTRA_REDIRECT_URIS` | empty | OAuth redirect addresses besides claude.ai, claude.com and `http://localhost:*`, separated by commas |
+| `KEEP_APP_BACKUPS` | 5 | backups made from the app kept in `deploy/data/backups` (1 to 50, § 9.1) |
+| `ALERTS` / `ALERTS_EVERY_MIN` | `1` / 60 | `ALERTS=0` turns off the automatic alerts to administrators; minutes between two runs (5 to 1440, § 11) |
+| `BACKUP_DIR` | `/var/backups/grimoire` | folder for `backup.sh` archives (§ 9.1) |
+| `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | daily, weekly and manual archives kept |
+| `RCLONE_REMOTE` | empty | off-server copy with rclone (§ 9.3) |
+| `HEALTHCHECK_PING_URL` | empty | healthchecks.io ping address, notified on every backup (§ 11) |
+
+Do not put these in `deploy/.env`: `PORT`, `DATA_DIR` and `TRUST_PROXY`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development.
 
 ---
 

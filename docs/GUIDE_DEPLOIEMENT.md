@@ -25,7 +25,7 @@ Toutes les commandes se copient telles quelles. Remplace seulement les valeurs e
 13. [Dépannage](#13-dépannage)
 14. [Alternative sans Docker (systemd + Caddy natif)](#14-alternative-sans-docker-systemd--caddy-natif)
 15. [Import d'une sauvegarde HQ (Tobin HQ, Mass Baf' HQ)](#15-import-dune-sauvegarde-hq-tobin-hq-mass-baf-hq)
-16. [Aide-mémoire des commandes](#16-aide-mémoire-des-commandes)
+16. [Aide-mémoire : commandes et réglages](#16-aide-mémoire--commandes-et-réglages)
 17. [Checklist finale](#17-checklist-finale)
 18. [Sources](#18-sources)
 
@@ -1064,7 +1064,9 @@ Fais une sauvegarde manuelle du serveur juste avant (`sudo /opt/grimoire/deploy/
 
 ---
 
-## 16. Aide-mémoire des commandes
+## 16. Aide-mémoire : commandes et réglages
+
+### Commandes
 
 Toutes depuis le serveur, avec `sudo` (ou en root).
 
@@ -1100,6 +1102,43 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 `admin.sh` accepte `--json` pour une sortie machine et `--help` pour la liste complète.
 
 Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde` et `suivre` (§ 10.6), `essai` (§ 10.7).
+
+### Réglages de `deploy/.env`
+
+Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vide. `deploy/.env.example` les décrit dans le même ordre ; après une modification : `cd /opt/grimoire/deploy && sudo docker compose up -d`.
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `DOMAIN` | *(obligatoire)* | nom de domaine du Grimoire (Caddy et certificat HTTPS) |
+| `BASE_URL` | *(obligatoire)* | `https://` suivi exactement de `DOMAIN`, sans `/` final : liens des invitations et des courriels, connecteur Claude, clés d'accès (§ 12) |
+| `ACME_EMAIL` | *(obligatoire)* | adresse de contact pour le certificat HTTPS |
+| `TZ` | `Europe/Paris` | fuseau horaire (journaux, noms des sauvegardes) |
+| `APP_UID` / `APP_GID` | 1000 | identifiants de l'utilisateur `grimoire` de l'hôte (`id grimoire`), propriétaire de `deploy/data` |
+| `NODE_VERSION` | 24 | version majeure de Node.js dans l'image |
+| `LOG_LEVEL` | `info` | niveau du journal : `debug`, `info`, `warn`, `error` |
+| `MAX_UPLOAD_MB` | 8 | taille maximale d'un fichier envoyé (images, cartes, documents), en Mo |
+| `MAX_AUDIO_MB` | 20 | taille maximale d'un fichier audio de l'ambiance sonore (2.9), en Mo ; il compte dans la place de la campagne |
+| `MAX_REQUEST_BODY` | `25MB` | plus grosse requête acceptée par Caddy : à garder au-dessus de `MAX_UPLOAD_MB` et de `MAX_AUDIO_MB` |
+| `MAX_CAMPAIGN_IMPORT_MB` | 2048 | taille maximale d'une archive de campagne importée (2.6, § 5) ; envoyée par morceaux de 4 Mo, elle n'a pas à suivre `MAX_REQUEST_BODY` |
+| `SESSION_DAYS` | 60 | durée d'une connexion au site, en jours |
+| `LOGIN_RATE_LIMIT` | 10 | connexions **ratées** par minute et par adresse IP (appli, invitations, liens de réinitialisation, page de connexion du connecteur) |
+| `LOGIN_ACCOUNT_LIMIT` / `LOGIN_ACCOUNT_SPACING` | 30 / 30 | au-delà de 30 échecs sur un même compte en 15 minutes, un essai toutes les 30 secondes pour les appareils inconnus du compte (§ 12) |
+| `SECRET` | créé au premier démarrage (`deploy/data/secret`) | clé de signature et de chiffrement (clés API, double authentification) ; si tu la fixes, ne la change plus jamais |
+| `ANTHROPIC_API_KEY` | vide | clé Anthropic du serveur pour l'IA dans l'appli (§ 7) |
+| `AI_MODEL` / `AI_MODEL_FAST` | `claude-sonnet-5-5` / `claude-haiku-5-5` | modèles de l'IA dans l'appli |
+| `AI_PER_HOUR` | 60 | requêtes par heure et par compte à l'IA payée par la clé de la campagne ou du serveur (avec sa propre clé : 300) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | créées au premier démarrage | clés des notifications push (§ 8.1) ; ne plus les changer |
+| `VAPID_SUBJECT` | `mailto:admin@example.com` | contact donné aux services de push : `mailto:` suivi d'une vraie adresse |
+| `SMTP_URL` / `MAIL_FROM` | vide | courriels facultatifs (2.7, § 8.2) ; vide : aucune fonction de courriel |
+| `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth en plus de claude.ai, claude.com et `http://localhost:*`, séparées par des virgules |
+| `KEEP_APP_BACKUPS` | 5 | sauvegardes faites depuis l'appli gardées dans `deploy/data/backups` (1 à 50, § 9.1) |
+| `ALERTS` / `ALERTS_EVERY_MIN` | `1` / 60 | `ALERTS=0` coupe les alertes automatiques aux administrateurs ; minutes entre deux passages (5 à 1440, § 11) |
+| `BACKUP_DIR` | `/var/backups/grimoire` | dossier des archives de `backup.sh` (§ 9.1) |
+| `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | archives quotidiennes, hebdomadaires et manuelles gardées |
+| `RCLONE_REMOTE` | vide | copie hors serveur avec rclone (§ 9.3) |
+| `HEALTHCHECK_PING_URL` | vide | adresse de ping healthchecks.io, prévenue à chaque sauvegarde (§ 11) |
+
+Ne mets pas dans `deploy/.env` : `PORT`, `DATA_DIR` et `TRUST_PROXY`, imposés par `docker-compose.yml` (ou `grimoire.service` sans Docker) ; `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` et `VAPID_AUTO`, posés par `scripts/serveur.mjs essai` pour l'environnement d'essai seulement (§ 10.7) ; `DB_FILE`, `SRD_DIR`, `WEB_DIST` et `SOURCE_MAPS`, qui servent au développement.
 
 ---
 
