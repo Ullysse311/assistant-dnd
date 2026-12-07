@@ -198,10 +198,25 @@ const byName = (table, q) => {
   const n = norm(q).replace(/-/g, ' ');
   return Object.values(table).find((c) => [c.id.replace(/-/g, ' '), norm(c.en), norm(c.fr)].includes(n)) || null;
 };
-/** Classe par identifiant ou nom (FR/EN). */
-export const getClass = (q) => byName(CLASSES, q);
-/** Espèce par identifiant ou nom (FR/EN). */
-export const getSpecies = (q) => byName(SPECIES, q);
+// 2.10 (chantier T4) : définitions « classiques » (versions de règles de 2014, voir classic.js) emportées par les fiches,
+// identifiants qualifiés « <version>/<id> ». normalize() les inscrit ici avant tout calcul (derive est synchrone : la fiche
+// calculée est toujours celle qui vient de s'inscrire) ; un identifiant non qualifié reste au moteur 2024.
+const CLASSIC = { classes: new Map(), species: new Map() };
+/** Inscrit l'instantané de règles d'une fiche classique ({ classes: { id: def }, species? }) ; renvoie true s'il en avait un. */
+export function registerClassic(rules) {
+  if (!rules || typeof rules !== 'object' || !rules.classes || typeof rules.classes !== 'object') return false;
+  for (const [id, def] of Object.entries(rules.classes)) if (def && def.classic && def.id === id) CLASSIC.classes.set(id, def);
+  if (rules.species && rules.species.classic && rules.species.id) CLASSIC.species.set(rules.species.id, rules.species);
+  return true;
+}
+/** Inscrit les règles d'une fiche (raccourci des modules qui reçoivent une fiche sans passer par derive). */
+export const useRules = (sheet) => registerClassic(sheet?.rules);
+/** Classe par identifiant ou nom (FR/EN) ; identifiant qualifié : définition classique inscrite. */
+export const getClass = (q) => (q && typeof q === 'string' && q.includes('/') ? CLASSIC.classes.get(q) || null : byName(CLASSES, q));
+/** Espèce par identifiant ou nom (FR/EN) ; identifiant qualifié : définition classique inscrite. */
+export const getSpecies = (q) => (q && typeof q === 'string' && q.includes('/') ? CLASSIC.species.get(q) || null : byName(SPECIES, q));
+/** Une classe classique (2014) ? */
+export const isClassicClass = (q) => !!getClass(q)?.classic;
 /**
  * Identifiant canonique d'une sous-classe du SRD (par id ou nom FR/EN) ; une sous-classe hors SRD garde le texte saisi
  * (espaces réduits, 60 caractères au plus) : « Domaine de la Forge » reste « Domaine de la Forge » (QA B-23).
@@ -224,18 +239,22 @@ export function casterType(entry) {
   const c = getClass(entry.id);
   if (!c) return null;
   // une sous-classe hors SRD peut déclarer son propre type de lanceur dans la fiche : { id, level, subclass, caster: 'third' }
+  // classe classique : 'table' (emplacements lus dans la table de la classe) ou null
+  if (c.classic) return c.caster || null;
   return c.caster || subOf(c, entry.subclass)?.caster || (['full', 'half', 'third', 'pact'].includes(entry.caster) ? entry.caster : null);
 }
 /** Caractéristique d'incantation d'une entrée de classe, ou null. */
 export function spellAbility(entry) {
   const c = getClass(entry.id);
   if (!c) return null;
+  if (c.classic) return c.ability || null;
   return c.ability || subOf(c, entry.subclass)?.ability || (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(entry.ability) ? entry.ability : null);
 }
 /** Emplacements (hors pacte) d'une classe seule à un niveau : [niv. 1, niv. 2, …]. */
 export function classSlots(id, level, subclass, caster) {
   const t = casterType({ id, subclass, caster });
   const l = Math.max(0, Math.min(20, level | 0));
+  if (t === 'table') return [...(getClass(id)?.slots?.[l] || [])];
   if (t === 'full') return [...FULL_CASTER_SLOTS[l]];
   if (t === 'half') return [...FULL_CASTER_SLOTS[Math.ceil(l / 2)]];
   if (t === 'third') return l >= 3 ? [...FULL_CASTER_SLOTS[Math.ceil(l / 3)]] : [];
@@ -249,6 +268,7 @@ export function casterLevel(classes) {
     if (t === 'full') n += e.level;
     else if (t === 'half') n += Math.ceil(e.level / 2);
     else if (t === 'third') n += Math.floor(e.level / 3);
+    else if (t === 'table' && getClass(e.id)?.slots) n += e.level; // classe classique (multiclassage refusé) : son niveau
   }
   return Math.min(20, n);
 }
@@ -263,13 +283,15 @@ export function pactSlots(warlockLevel) {
  */
 export function spellSlots(classes) {
   const list = (classes || []).filter((e) => getClass(e.id));
-  const casters = list.filter((e) => ['full', 'half', 'third'].includes(casterType(e)));
+  const casters = list.filter((e) => ['full', 'half', 'third', 'table'].includes(casterType(e)));
   const cl = casterLevel(list);
   let slots = [];
   if (casters.length === 1) slots = classSlots(casters[0].id, casters[0].level, casters[0].subclass, casters[0].caster);
   else if (casters.length > 1) slots = [...FULL_CASTER_SLOTS[cl]];
   const wl = list.filter((e) => casterType(e) === 'pact').reduce((t, e) => t + e.level, 0);
-  return { slots, pact: pactSlots(wl), casterLevel: cl };
+  // magie de pacte d'une classe classique (occultiste de 2014) : lue dans sa table
+  const tp = list.map((e) => getClass(e.id)?.pact?.[Math.max(0, Math.min(20, e.level | 0))]).find(Boolean);
+  return { slots, pact: tp ? { count: tp[0], level: tp[1] } : pactSlots(wl), casterLevel: cl };
 }
 
 /** Maximum d'une ressource. ctx : { classLevel, level (personnage), pb, mods }. */
@@ -279,7 +301,7 @@ export function resourceMax(def, ctx) {
   if (m === 'level') return cl;
   if (m === 'pb') return ctx.pb ?? profBonus(ctx.level ?? 1);
   if (m && m.per) return m.per * cl;
-  if (m && m.mod) return Math.max(m.min ?? 0, ctx.mods?.[m.mod] ?? 0);
+  if (m && m.mod) return Math.max(m.min ?? 0, (ctx.mods?.[m.mod] ?? 0) + (m.plus || 0));
   return step(m || {}, cl);
 }
 /** Récupération d'une ressource à un niveau donné ('long' | 'short' | 'short1' | 'none'). */

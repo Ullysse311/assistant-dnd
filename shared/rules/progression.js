@@ -9,12 +9,13 @@
      et featTake (prendre un don, par ex. accordé par le MJ).
    Module pur ; n'importe pas character.js (les fonctions du moteur arrivent par l'argument `api` des actions). */
 import { fail, norm, clamp, mod as abilityMod } from './util.js';
-import { CLASSES, getClass, getSpecies, profBonus, fixedHp, classStats, characterResources, casterType, spellAbility } from './classes.js';
+import { CLASSES, getClass, getSpecies, profBonus, fixedHp, classStats, characterResources, casterType, spellAbility, useRules, step } from './classes.js';
 import { SPELLCASTING, SPELL_ACTIONS, FEATURE_SPELLS, spellStatus, cantripsMax, preparedMax, maxSpellLevel, normSpells, spellChangeHints, spellEntry } from './spells.js';
 import { speciesSpells } from './species.js';
 import { TOOLS, toolEntry, toolsOf } from './tools.js';
 import { WEAPONS, training, weaponProficient, srdWeapon } from './items.js';
 import { DAMAGE_TYPES } from '../i18n-terms.js';
+import { classicLevelUpOptions, classicFeaturesAt, tableCantrips, tablePact, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4)
 
 // ------------------------------------------------------------ noms français des aptitudes (VF 2024, AideDD)
 /** Nom anglais du SRD → nom français (VF 2024). Les sous-classes sont dans classes.js. */
@@ -157,6 +158,7 @@ const isSubclassRow = (n) => / Subclass$/.test(n);
 export function featuresAt(classId, level, subclass) {
   const c = getClass(classId);
   if (!c) return [];
+  if (c.classic) return classicFeaturesAt(c, Number(level), subclass); // 2.10 (T4) : aptitudes lues dans les données de la version
   const row = CLASS_TABLE[c.id][clamp(Math.trunc(Number(level) || 0), 1, 20) - 1];
   const out = [];
   const subs = SUBCLASS_FEATURES[subclass] || null;
@@ -199,6 +201,7 @@ const COLUMNS = {
 export function classProgression(classId, opts = {}) {
   const c = getClass(classId);
   if (!c) return null;
+  if (c.classic) return classicProgression(c, opts);
   const cols = COLUMNS[c.id] || [];
   const sc = SPELLCASTING[c.id];
   const rows = [];
@@ -218,6 +221,21 @@ export function classProgression(classId, opts = {}) {
     rows.push(row);
   }
   return { classId: c.id, en: c.en, fr: c.fr, columns: cols.map(([key, en, fr]) => ({ key, en, fr })), rows };
+}
+/** Table d'une classe classique (2014) : colonnes et emplacements lus dans ses données (noms de colonnes en anglais : pas de VF inventée). */
+function classicProgression(c, opts = {}) {
+  const columns = (c.cols || []).map((x, i) => ({ key: `c${i}`, en: x.n, fr: x.n }));
+  const rows = [];
+  for (let l = 1; l <= 20; l++) {
+    const row = { level: l, pb: profBonus(l), features: classicFeaturesAt(c, l, opts.subclass), values: Object.fromEntries((c.cols || []).map((x, i) => [`c${i}`, step(x.v || {}, l) || '—'])) };
+    if (c.cantrips && Object.keys(c.cantrips).length) row.cantrips = tableCantrips(c, l);
+    if (c.known) row.prepared = Number(step(c.known, l)) || 0;
+    if (c.slots) row.slots = [...(c.slots[l] || [])];
+    if (c.pact) row.pact = tablePact(c, l);
+    if (opts.current === l) row.current = true;
+    rows.push(row);
+  }
+  return { classId: c.id, en: c.en, fr: c.fr, columns, rows, classic: true };
 }
 const FULL_SLOTS = [[], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1],
   [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1],
@@ -417,8 +435,11 @@ export function fixedHpGain(sheet, classId) {
  */
 export function levelUpOptions(sheet, classId, o = {}) {
   const s = sheet || {};
+  useRules(s);
   const c = getClass(classId || s.classes?.[0]?.id);
   if (!c) return null;
+  // 2.10 (T4) : classe classique : choix lus dans ses données (o.feats : dons de la version, o.allowFeats : réglage du MJ)
+  if (c.classic) return classicLevelUpOptions(s, c, { subclass: o.subclass, feats: o.feats ?? o.ref?.feats, allowFeats: o.allowFeats ?? o.ref?.allowFeats });
   const e = (s.classes || []).find((x) => x.id === c.id);
   const cl = (e?.level || 0) + 1;
   const lvl = levelOf(s) + ((s.classes || []).length ? 1 : 0);
@@ -643,6 +664,8 @@ function runFeatTake(s, a, ctx, api) {
   const { t } = ctx;
   const id = slug(a.feat ?? a.id);
   if (!id) fail(t('Quel don ?', 'Which feat?'), 'feat-missing');
+  // 2.10 (T4) : fiche classique : les dons de 2024 n'ont pas cours ; ceux de sa version passent par la montée de niveau
+  if (s.rules && id !== 'ability-score-improvement') fail(t('Fiche d’une autre version de règles : les dons de sa version se prennent à la montée de niveau.', 'This sheet follows another rules version: its feats are taken when levelling up.'), 'classic-feat');
   const before = api.derive(s);
   const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, spells: a.spells, force: !!a.force }, ctx, api);
   // don pris pour une amélioration de caractéristique reportée (« plus tard ») : compté par pendingFeats (vue)
@@ -661,6 +684,7 @@ function runFeatTake(s, a, ctx, api) {
  */
 function runAdvance(s, a, ctx, api) {
   const { t, lang } = ctx;
+  if (getClass(a.classId || s.classes[0]?.id)?.classic || (s.rules && s.classes.length)) return runClassicAdvance(s, a, ctx, api);
   const opts = levelUpOptions(s, a.classId, { subclass: a.subclass });
   if (!opts && s.classes.length) fail(t(`Classe inconnue : « ${a.classId} ».`, `Unknown class: "${a.classId}".`), 'unknown-class');
   const before = api.derive(s);
@@ -744,6 +768,104 @@ function runAdvance(s, a, ctx, api) {
   if (st && (st.cantrips.count < st.cantrips.max || (st.prepared.max !== null && st.prepared.count < st.prepared.max))) {
     msgs.push(M('info', t(`Sorts : ${st.cantrips.count}/${st.cantrips.max} sorts mineurs, ${st.prepared.count}/${st.prepared.max} sorts préparés.`,
       `Spells: ${st.cantrips.count}/${st.cantrips.max} cantrips, ${st.prepared.count}/${st.prepared.max} prepared spells.`), 'spells-to-choose', { classId: st.classId }));
+  }
+  return { q: lu.q, d: parts.filter(Boolean).join(' · '), msgs, data: { gain: lu.data?.gain, recap: recap(before, after, feats) } };
+}
+
+/**
+ * Montée de niveau d'une fiche classique (2.10, T4) : seuls les choix que la version propose à ce niveau passent (sous-classe
+ * au niveau prévu, amélioration de caractéristique ou don de la version si le MJ les autorise, sorts de la liste de la version
+ * dans les nombres de la table) ; le reste est refusé. ctx.ref (serveur) : { feats, allowFeats, spells } de la campagne.
+ */
+const nonEmpty = (v) => (Array.isArray(v) ? v.length > 0 : v && typeof v === 'object' ? Object.keys(v).length > 0 : !!v);
+function runClassicAdvance(s, a, ctx, api) {
+  const { t } = ctx;
+  const ref = ctx.ref || {};
+  if (a.classId && s.classes.length && !s.classes.some((e) => e.id === a.classId)) fail(t(MULTICLASS_REFUSED.fr, MULTICLASS_REFUSED.en), 'classic-multiclass');
+  const c = getClass(a.classId || s.classes[0]?.id);
+  if (!c?.classic || !s.rules?.classes?.[c.id]) fail(t(`Classe inconnue : « ${a.classId ?? ''} ».`, `Unknown class: "${a.classId ?? ''}".`), 'unknown-class');
+  const opts = classicLevelUpOptions(s, c, { feats: ref.feats, allowFeats: ref.allowFeats });
+  if (opts.multiclassRefused) fail(t(MULTICLASS_REFUSED.fr, MULTICLASS_REFUSED.en), 'classic-multiclass');
+  const bad = ['skills', 'expertise', 'languages', 'tools', 'masteries', 'options', 'featList', 'featAbility', 'featSkills', 'featSpells', 'hpMax'].filter((k) => nonEmpty(a[k]));
+  if (bad.length) fail(t(`Choix non proposé par cette version de règles à ce niveau : ${bad.join(', ')}.`, `Choice not offered by this rules version at this level: ${bad.join(', ')}.`), 'choice-not-offered');
+  // PV : valeur fixe, dé lancé, ou nombre dans les bornes du dé de vie
+  if (typeof a.hp === 'number') {
+    const hi = c.hd + Math.max(0, abilityMod(s.abilities.con)) + (getSpecies(s.species)?.hpPerLevel || 0);
+    if (!Number.isInteger(a.hp) || a.hp < 1 || a.hp > hi) fail(t(`PV gagnés : entre 1 et ${hi} (d${c.hd}).`, `Hit Points gained: between 1 and ${hi} (d${c.hd}).`), 'hp-out-of-range');
+  }
+  const subChoice = opts.choices.find((x) => x.kind === 'subclass');
+  if (a.subclass) {
+    if (!subChoice) fail(t(`Pas de choix de sous-classe à ce niveau (${t(c.fr, c.en)} : niveau ${c.subclassLevel || '—'}).`, `No subclass choice at this level (${c.en}: level ${c.subclassLevel || '—'}).`), 'subclass-not-now');
+    if (!c.subclasses?.[a.subclass]) fail(t(`Sous-classe inconnue pour ${t(c.fr, c.en)} : « ${a.subclass} ».`, `Unknown subclass for ${c.en}: "${a.subclass}".`), 'unknown-subclass');
+  }
+  const featChoice = opts.choices.find((x) => x.kind === 'feat');
+  const fid = a.feat ? slug(a.feat) : '';
+  if (fid && !featChoice) fail(t(`Pas d’amélioration de caractéristique au niveau ${opts.classLevel} de ${t(c.fr, c.en)}.`, `No Ability Score Improvement at ${c.en} level ${opts.classLevel}.`), 'feat-not-now');
+  let vfeat = null;
+  if (fid && fid !== 'ability-score-improvement') {
+    if (!ref.allowFeats) fail(t('Le MJ n’a pas autorisé les dons dans cette campagne : choisis une amélioration de caractéristique.', 'The GM hasn’t allowed feats in this campaign: choose an Ability Score Improvement.'), 'feats-off');
+    vfeat = (ref.feats || []).find((x) => x.id === fid) || fail(t(`Don inconnu de cette version de règles : « ${a.feat} ».`, `Feat not in this rules version: "${a.feat}".`), 'feat-unknown');
+    if (vfeat.min && !vfeat.min.any.some((ab) => (Number(s.abilities[ab]) || 10) >= vfeat.min.score)) fail(t(`${t(vfeat.fr || vfeat.en, vfeat.en)} : prérequis ${vfeat.pre}.`, `${vfeat.en}: prerequisite ${vfeat.pre}.`), 'feat-ability');
+    if ((s.build?.classicFeats || []).some((x) => x.id === vfeat.id)) fail(t(`${t(vfeat.fr || vfeat.en, vfeat.en)} est déjà sur la fiche.`, `${vfeat.en} is already on this sheet.`), 'feat-owned');
+  }
+  // sorts : nombres de la table, liste de la version (fiches fournies par le serveur), un remplacement au plus
+  const add = Array.isArray(a.spells?.add) ? a.spells.add : [], rem = Array.isArray(a.spells?.remove) ? a.spells.remove : [];
+  const sp = opts.spells;
+  if ((add.length || rem.length) && !sp) fail(t(`${t(c.fr, c.en)} ne lance pas de sorts.`, `${c.en} doesn't cast spells.`), 'no-spellcasting');
+  const recs = add.map((x) => {
+    const id = typeof x === 'string' ? x : x?.id || x?.spell?.id;
+    if (!ref.spells) return typeof x === 'object' && x?.spell ? x.spell : null;
+    return ref.spells.find((r) => r.id === id) || fail(t(`Sort inconnu de cette version de règles : « ${id} ».`, `Spell not in this rules version: "${id}".`), 'spell-unknown');
+  });
+  if (sp) {
+    const lvlOf = (r, x) => Number(r?.lvl ?? x?.level ?? x?.spell?.lvl ?? 1);
+    const nC = add.filter((x, i) => lvlOf(recs[i], x) === 0).length, nL = add.length - nC;
+    const maxRem = c.known ? 1 : 0;
+    if (rem.length > maxRem) fail(t(`Remplacement de sorts : ${maxRem} au plus à ce niveau.`, `Spell replacement: ${maxRem} at most at this level.`), 'too-many-replacements');
+    const maxL = (c.spellbook ? (opts.classLevel === 1 ? c.spellbook.start : c.spellbook.perLevel) : sp.newPrepared) + rem.length;
+    if (nC > sp.newCantrips) fail(t(`Sorts mineurs : ${sp.newCantrips} nouveau(x) au plus à ce niveau.`, `Cantrips: ${sp.newCantrips} new at most at this level.`), 'too-many-cantrips');
+    if (nL > maxL) fail(t(`Sorts : ${maxL} nouveau(x) au plus à ce niveau.`, `Spells: ${maxL} new at most at this level.`), 'too-many-spells');
+  }
+  const before = api.derive(s);
+  const lu = api.H.levelUp(s, { classId: c.id, subclass: a.subclass, hp: a.hp, roll: a.roll, level: a.level }, ctx);
+  const msgs = lu.msgs.filter((m) => !(fid && m.code === 'asi') && !(a.subclass && m.code === 'choose-subclass'));
+  const parts = [lu.d];
+  const b = ensureBuild(s);
+  const done = {};
+  if (fid === 'ability-score-improvement') {
+    const fr = applyFeat(s, fid, { asi: a.asi }, ctx, api);
+    msgs.push(...fr.msgs); parts.push(fr.label); done.feat = fid; if (a.asi) done.asi = a.asi;
+  } else if (vfeat) {
+    s.feats.push(slug(`${c.ruleset}-${vfeat.id}`));
+    b.classicFeats = [...(Array.isArray(b.classicFeats) ? b.classicFeats : []), { id: vfeat.id, en: vfeat.en, fr: vfeat.fr, level: s.level }];
+    b.classicManual = [...(Array.isArray(b.classicManual) ? b.classicManual : []), [vfeat.en, vfeat.fr]];
+    parts.push(t(`Don : ${bi(vfeat.en, vfeat.fr)}`, `Feat: ${vfeat.en}`)); done.feat = vfeat.id;
+    msgs.push(M('info', t(`${bi(vfeat.en, vfeat.fr)} : ses effets sont à appliquer à la main (texte du don dans le compendium).`, `${vfeat.en}: apply its effects by hand (feat text in the compendium).`), 'feat-manual'));
+  } else if (featChoice) {
+    msgs.push(M('info', t('À choisir : amélioration de caractéristique (+2 ou +1/+1).', 'Still to choose: Ability Score Improvement (+2 or +1/+1).'), 'asi-pending'));
+  }
+  const addA = SPELL_ACTIONS.find((x) => x.name === 'spellAdd'), remA = SPELL_ACTIONS.find((x) => x.name === 'spellRemove');
+  for (const id of rem) { remA.run(s, { id, classId: c.id }, ctx, api); (done.spellsRemoved = done.spellsRemoved || []).push(String(id)); }
+  add.forEach((x, i) => {
+    const rec = recs[i];
+    const lv = Number(rec?.lvl ?? 1);
+    const r = addA.run(s, { classId: c.id, ...(typeof x === 'string' ? { id: x, name: x } : x), ...(rec ? { spell: rec } : {}), prepared: lv > 0 && !c.spellbook ? true : undefined }, ctx, api);
+    msgs.push(...r.msgs); (done.spellsAdded = done.spellsAdded || []).push(r.data.id);
+  });
+  s.spells = normSpells(s.spells);
+  const ce = s.classes.find((x) => x.id === c.id);
+  b.levels.push({ level: s.level, classId: c.id, classLevel: ce?.level || null, hp: lu.data?.gain ?? null, ...done, ...(str(a.note) ? { note: str(a.note) } : {}), at: ctx.now || new Date().toISOString() });
+  if (b.levels.length > 40) b.levels.shift();
+  api.sync(s);
+  const after = api.derive(s);
+  const feats = classicFeaturesAt(c, ce?.level || opts.classLevel, ce?.subclass);
+  if (feats.length) parts.push(t(`aptitudes : ${feats.map((f) => bi(f.en, f.fr)).join(', ')}`, `features: ${feats.map((f) => f.en).join(', ')}`));
+  const manual = (after.classic?.manual || []).filter((m) => m.source === c.id && m.level === (ce?.level || 0));
+  if (manual.length) msgs.push(M('info', t(`À appliquer à la main : ${manual.map((m) => bi(m.en, m.fr)).join(', ')}.`, `To apply by hand: ${manual.map((m) => m.en).join(', ')}.`), 'classic-manual'));
+  const st = spellStatus(s, { derived: after }).find((x) => x.classId === c.id);
+  if (st && (st.cantrips.count < st.cantrips.max || (st.prepared.max !== null && st.prepared.count < st.prepared.max))) {
+    msgs.push(M('info', t(`Sorts : ${st.cantrips.count}/${st.cantrips.max} sorts mineurs, ${st.prepared.count}/${st.prepared.max} sorts préparés.`,
+      `Spells: ${st.cantrips.count}/${st.cantrips.max} cantrips, ${st.prepared.count}/${st.prepared.max} prepared spells.`), 'spells-to-choose', { classId: c.id }));
   }
   return { q: lu.q, d: parts.filter(Boolean).join(' · '), msgs, data: { gain: lu.data?.gain, recap: recap(before, after, feats) } };
 }

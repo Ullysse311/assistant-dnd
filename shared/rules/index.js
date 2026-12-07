@@ -22,3 +22,6 @@ export * from './creation.js';
 export { parse as parseDice, roll, roll as rollDice, stats as diceStats, avgDice, avgDiceOnly, hitProb, dpr, savageRoll } from './dice.js';
 export * as terms from '../i18n-terms.js';
 export { ABILITIES, SKILLS, CONDITIONS, EXHAUSTION, ACTIONS_COMBAT, DAMAGE_TYPES, COINS, ITEM_CATEGORIES, findCondition, findSkill, findAbility, coinId, label, term, CLASS_STATS, TERMS } from '../i18n-terms.js';
+// 2.10 (chantier T4) : fiches des versions de règles de 2014 (SRD 5.1, A5E, BFRD) : adaptateur et création guidée
+export * from './classic.js';
+export * from './classic-creation.js';

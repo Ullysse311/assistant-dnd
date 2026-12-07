@@ -141,7 +141,9 @@ export function training(s) {
   const armor = new Set(), weapons = new Set();
   let known = false;
   (s.classes || []).forEach((e, i) => {
-    const t = CLASS_TRAINING[getClass(e.id)?.id];
+    const def = getClass(e.id);
+    // 2.10 (T4) : classe classique (2014) : formation lue dans ses maîtrises (armes nommées « w:<id> »), sans multiclassage
+    const t = def?.classic ? { armor: def.training?.armor || [], weapons: def.training?.weapons || [], multi: { armor: [], weapons: [] } } : CLASS_TRAINING[def?.id];
     if (!t) return;
     known = true;
     const src = i === 0 ? t : t.multi;
@@ -162,6 +164,10 @@ export function weaponProficient(s, w, tr = training(s)) {
   if (!tr.known || !w.category) return null;
   const props = w.propIds || parseProps(w.props);
   if (tr.weapons.has(w.category)) return true;
+  if ([...tr.weapons].some((x) => x.startsWith('w:'))) { // arme nommée (maîtrises de 2014 : « daggers, darts, slings… »)
+    const id = srdWeapon(w.srdId || w.id || '')?.id || srdWeapon(w.nameEn || w.name || '')?.id;
+    if (id && tr.weapons.has(`w:${id}`)) return true;
+  }
   if (w.category === 'martial' && tr.weapons.has('martial-light') && props.includes('light')) return true;
   if (w.category === 'martial' && tr.weapons.has('martial-finesse-light') && (props.includes('light') || props.includes('finesse'))) return true;
   return false;
@@ -310,9 +316,17 @@ export function acInfo(s, md, opts) {
     if (opts.classLevel('barbarian')) opt.push([10 + md.dex + md.con, [['Unarmored Defense (Barbarian)', 'Défense sans armure (barbare)', 10], ['Dexterity', 'Dextérité', md.dex], ['Constitution', 'Constitution', md.con]]]);
     if (opts.classLevel('monk') && !shield) opt.push([10 + md.dex + md.wis, [['Unarmored Defense (Monk)', 'Défense sans armure (moine)', 10], ['Dexterity', 'Dextérité', md.dex], ['Wisdom', 'Sagesse', md.wis]]]);
     if ((s.classes || []).some((e) => e.id === 'sorcerer' && e.subclass === 'draconic-sorcery' && e.level >= 3)) opt.push([10 + md.dex + md.cha, [['Draconic Resilience', 'Résilience draconique', 10], ['Dexterity', 'Dextérité', md.dex], ['Charisma', 'Charisme', md.cha]]]);
+    // 2.10 (T4) : Défense sans armure d'une classe classique, lue dans son texte (10 + Dex + car., ou 13 + Con du Black Flag)
+    const AB_FR = { str: ['Strength', 'Force'], dex: ['Dexterity', 'Dextérité'], con: ['Constitution', 'Constitution'], int: ['Intelligence', 'Intelligence'], wis: ['Wisdom', 'Sagesse'], cha: ['Charisma', 'Charisme'] };
+    for (const e of s.classes || []) {
+      const u = getClass(e.id)?.classic ? getClass(e.id).unarmored : null;
+      if (!u || e.level < (u.lv || 1) || (u.noShield && shield) || !AB_FR[u.ability]) continue;
+      const rows = [[u.en || 'Unarmored Defense', u.fr || u.en || 'Défense sans armure', u.base || 10], ...(u.dex !== false ? [['Dexterity', 'Dextérité', md.dex]] : []), [...AB_FR[u.ability], md[u.ability]]];
+      opt.push([rows.reduce((t, r) => t + r[2], 0), rows]);
+    }
     let best = opt[0];
     for (const o of opt) if (o[0] > best[0]) best = o;
-    for (const [en, fr, v] of best[1]) P(en, fr, v, v === 10 ? 'base' : 'ability');
+    best[1].forEach(([en, fr, v], i) => P(en, fr, v, i === 0 ? 'base' : 'ability'));
   }
   if (armor && tr.known && !tr.armor.has(armor.type)) {
     warnings.push({ code: 'armor-untrained', en: `No training with ${armor.type} armor: Disadvantage on D20 Tests using Strength or Dexterity, and you can't cast spells (SRD p. 92).`,

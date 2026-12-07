@@ -3,9 +3,10 @@
 
    - Chaque jeu de règles a ses données dans web/data (mêmes fichiers et mêmes champs que le SRD 5.2.1) :
      `data` = sous-dossier de web/data ('' pour le SRD 5.2.1, historique, à la racine).
-   - `engine` : 'srd52' = le moteur de règles du Grimoire (création guidée, montée de niveau, calculs automatiques) suit
-     ce jeu ; 'reference' = compendium, monstres et rencontres suivent ce jeu, la fiche de personnage reste saisie à la
-     main là où le moteur 2024 ne s'applique pas.
+   - `engine` : 'srd52' = le moteur de règles du Grimoire (création guidée, montée de niveau, calculs automatiques) en
+     règles 2024 ; 'classic' (2.10, chantier T4) = la fiche suit les règles 2014 de ce jeu, lues dans ses données
+     (shared/rules/classic.js : classes, espèces, historiques, tables de classe) ; ce que les données ne décrivent pas de
+     façon exploitable reste du texte d'aptitude, à appliquer à la main.
    - Seuls des contenus sous licence ouverte (CC-BY-4.0, ORC) : `attribution` est le texte exigé par la licence, affiché
      tel quel (en anglais) partout où le contenu l'est.
    - `open5e` : documents de la base Open5e convertis par scripts/rulesets/open5e.mjs. */
@@ -29,30 +30,30 @@ export const RULESETS = Object.freeze({
     attribution: SRD52_ATTRIBUTION, open5e: null,
   }),
   srd51: Object.freeze({
-    id: 'srd51', edition: '2014', engine: 'reference', data: 'rulesets/srd51', license: 'CC-BY-4.0', short: 'SRD 5.1',
+    id: 'srd51', edition: '2014', engine: 'classic', data: 'rulesets/srd51', license: 'CC-BY-4.0', short: 'SRD 5.1',
     name: { fr: 'Règles 2014 (SRD 5.1)', en: '2014 rules (SRD 5.1)' },
     summary: {
-      fr: 'Les règles de 2014 : sorts, monstres, objets, classes et règles du SRD 5.1. La fiche se tient à la main (le calcul automatique suit les règles 2024).',
-      en: 'The 2014 rules: spells, monsters, items, classes and rules from SRD 5.1. Sheets are kept by hand (automatic calculations follow the 2024 rules).',
+      fr: 'Les règles de 2014 : sorts, monstres, objets, classes et règles du SRD 5.1. Création guidée, montée de niveau et calculs de la fiche suivent ces règles ; ce que les données ne chiffrent pas reste à appliquer à la main.',
+      en: 'The 2014 rules: spells, monsters, items, classes and rules from SRD 5.1. Guided creation, levelling up and sheet calculations follow these rules; what the data does not quantify is applied by hand.',
     },
     attribution: SRD51_ATTRIBUTION, open5e: Object.freeze(['wizards-of-the-coast/srd-2014']),
   }),
   a5e: Object.freeze({
-    id: 'a5e', edition: '2014', engine: 'reference', data: 'rulesets/a5e', license: 'CC-BY-4.0', short: 'A5E',
+    id: 'a5e', edition: '2014', engine: 'classic', data: 'rulesets/a5e', license: 'CC-BY-4.0', short: 'A5E',
     name: { fr: 'Level Up A5E', en: 'Level Up A5E' },
     summary: {
-      fr: 'Les sorts, objets magiques, dons, historiques, états et la classe de Maréchal d’A5E ; monstres, équipement, espèces, autres classes et règles du SRD 5.1. La fiche se tient à la main.',
-      en: 'A5E spells, magic items, feats, backgrounds, conditions and the Marshal class; monsters, equipment, species, other classes and rules from SRD 5.1. Sheets are kept by hand.',
+      fr: 'Les sorts, objets magiques, dons, historiques, états et la classe de Maréchal d’A5E ; monstres, équipement, espèces, autres classes et règles du SRD 5.1. La fiche suit ces données (manœuvres et destinée : à la main).',
+      en: 'A5E spells, magic items, feats, backgrounds, conditions and the Marshal class; monsters, equipment, species, other classes and rules from SRD 5.1. Sheets follow this data (maneuvers and destiny: by hand).',
     },
     attribution: `${A5E_ATTRIBUTION}\n\n${SRD51_ATTRIBUTION}`,
     open5e: Object.freeze(['en-publishing/a5e-ag', 'en-publishing/a5e-ddg', 'en-publishing/a5e-gpg']), open5eV1: Object.freeze(['a5e']), fill: 'srd51',
   }),
   bfrd: Object.freeze({
-    id: 'bfrd', edition: '2014', engine: 'reference', data: 'rulesets/bfrd', license: 'ORC', short: 'BFRD',
+    id: 'bfrd', edition: '2014', engine: 'classic', data: 'rulesets/bfrd', license: 'ORC', short: 'BFRD',
     name: { fr: 'Black Flag BFRD 0.2', en: 'Black Flag BFRD 0.2' },
     summary: {
-      fr: 'Les classes et sous-classes du document de référence Black Flag (version d’essai 0.2 : Mécaniste, Sorcière, Avant-garde, Théurge…) et ses créatures ; sorts, objets, équipement, espèces et règles du SRD 5.1. La fiche se tient à la main.',
-      en: 'The classes and subclasses of the Black Flag reference document (playtest 0.2: Mechanist, Witch, Vanguard, Theurge…) and its creatures; spells, items, equipment, species and rules from SRD 5.1. Sheets are kept by hand.',
+      fr: 'Les classes et sous-classes du document de référence Black Flag (version d’essai 0.2 : Mécaniste, Sorcière, Avant-garde, Théurge…) et ses créatures ; sorts, objets, équipement, espèces et règles du SRD 5.1. La fiche suit ces données (talents : à la main).',
+      en: 'The classes and subclasses of the Black Flag reference document (playtest 0.2: Mechanist, Witch, Vanguard, Theurge…) and its creatures; spells, items, equipment, species and rules from SRD 5.1. Sheets follow this data (talents: by hand).',
     },
     attribution: `${BFRD_ATTRIBUTION}\n\n${SRD51_ATTRIBUTION}`,
     open5e: Object.freeze(['kobold-press/bfrd']), fill: 'srd51',
@@ -65,8 +66,10 @@ export const RULESET_IDS = Object.freeze(Object.keys(RULESETS));
 export const rulesetId = (id) => (Object.prototype.hasOwnProperty.call(RULESETS, id) ? id : DEFAULT_RULESET);
 /** Jeu de règles d'une campagne d'après ses réglages. */
 export const rulesetOf = (settings) => RULESETS[rulesetId(settings?.ruleset)];
-/** Le moteur de règles automatique (création guidée, montée de niveau) s'applique-t-il à ce jeu ? */
+/** Le moteur de règles 2024 (création guidée, montée de niveau, budget de rencontre) s'applique-t-il à ce jeu ? */
 export const hasEngine = (id) => RULESETS[rulesetId(id)].engine === 'srd52';
+/** La fiche suit-elle les règles 2014 lues dans les données de ce jeu (moteur classique, 2.10) ? */
+export const isClassic = (id) => RULESETS[rulesetId(id)].engine === 'classic';
 /** Sous-dossier de web/data d'un jeu de règles ('' : racine). */
 export const dataDir = (id) => RULESETS[rulesetId(id)].data;
 /** Adresse publique d'un fichier de données (« srd-sorts.json ») pour un jeu de règles. */

@@ -15,7 +15,7 @@ import { buildAttacks } from './attacks.js';
 import { featureAction, featureList, initiativeOffers, initiativeRules } from './features.js';
 import { normXpLog, xpInfo, xpAction } from './xp.js';
 import {
-  getClass, getSpecies, subclassId, profBonus, spellSlots, spellAbility, casterType,
+  getClass, getSpecies, subclassId, profBonus, spellSlots, spellAbility, casterType, registerClassic,
   characterResources, classStats, fixedHp, findResourceDefs,
 } from './classes.js';
 import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
@@ -27,6 +27,7 @@ import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls
 import { normalizeCreatures } from '../creatures.js';
 import { CREATURE_ACTIONS } from './creatures.js';
 import { CHRONICLE_ACTIONS } from './chronicle.js'; // 2.8 (J7) : chronique du personnage
+import { isClassicRuleset, isClassicId, classicSheetInfo, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -137,10 +138,12 @@ export function splitLoot(total, parts, tithe = 0.1) {
 }
 
 // ------------------------------------------------------------ normalisation
-function normClassEntry(e) {
+function normClassEntry(e, rules) {
   if (!e) return null;
-  const c = getClass(typeof e === 'string' ? e : e.id);
-  const id = c ? c.id : slug(typeof e === 'string' ? e : e.id);
+  const raw = typeof e === 'string' ? e : e.id;
+  // 2.10 (T4) : une classe qualifiée (« srd51/wizard ») n'est reconnue que si l'instantané de la fiche la porte
+  const c = isClassicId(raw) && !rules?.classes?.[raw] ? null : getClass(raw);
+  const id = c ? c.id : slug(raw);
   if (!id) return null;
   const o = { id, level: clamp(int(e.level, 1), 1, 20), subclass: subclassId(id, e.subclass) };
   // Sous-classe hors SRD : type de lanceur et caractéristique d'incantation déclarés dans la fiche.
@@ -174,10 +177,13 @@ function normalize(s, defaultName = 'Sans nom') {
   s.v = 1;
   s.name = str(s.name) || defaultName;
   for (const k of ['player', 'background', 'alignment', 'notes', 'vision']) s[k] = str(s[k]);
-  const sp = getSpecies(s.species);
+  // 2.10 (T4) : version de règles d'une fiche classique et instantané de ses définitions (classic.js), inscrit avant tout calcul
+  const rules = s.rules && typeof s.rules === 'object' && isClassicRuleset(s.rules.ruleset) && registerClassic(s.rules) ? s.rules : null;
+  if (rules) s.ruleset = rules.ruleset; else { delete s.rules; if (s.ruleset !== undefined) s.ruleset = 'srd52'; }
+  const sp = isClassicId(s.species) && rules?.species?.id !== s.species ? null : getSpecies(s.species);
   s.species = sp ? sp.id : slug(s.species);
   s.size = str(s.size) || sp?.size || 'Medium';
-  s.classes = (Array.isArray(s.classes) ? s.classes : []).map(normClassEntry).filter(Boolean);
+  s.classes = (Array.isArray(s.classes) ? s.classes : []).map((e) => normClassEntry(e, rules)).filter(Boolean);
   s.level = clamp(int(s.level, 1), 1, 20);
   const ab = s.abilities || {};
   s.abilities = Object.fromEntries(ABILITY_IDS.map((a) => [a, clamp(int(ab[a], 10), 1, 30)]));
@@ -462,11 +468,12 @@ export function derive(sheet) {
   const mult = CARRY[sizeKey] || 15;
   return {
     level: lvl, pb, mods: md, abilities: { ...s.abilities }, saves, skills,
+    ruleset: s.ruleset || 'srd52', classic: classicSheetInfo(s), // 2.10 (T4) : version de règles de la fiche
     init: ini.bonus, initiative: ini,
     passive,
     ac, acMode: s.acMode,
     speed: sp0.value, speeds, speedZero: sp0.zero,
-    hp: { ...s.hp }, hpState: hpState(s), exhaustion: exh, d20malus: 2 * exh,
+    hp: { ...s.hp }, hpState: hpState(s), exhaustion: exh, d20malus: s.rules ? 0 : 2 * exh, // 2014 (T4) : effets par palier, sans −2 par niveau
     dead: isDead(s), dying: s.hp.current === 0 && !isDead(s) && !s.deathSaves.stable, stable: s.hp.current === 0 && s.deathSaves.stable,
     deathSave: { bonus: deathB.reduce((t, p) => t + p.value, 0), parts: deathB, ...(dm.adv ? { adv: true } : {}), nat20On: dm.advWhy.some((w) => w.id === 'survivor') ? 18 : 20 },
     spellcasting, spellDc: spellcasting[0]?.dc ?? null, spellAttack: spellcasting[0]?.attack ?? null,
@@ -987,7 +994,8 @@ H.longRest = (s, a, ctx) => {
     '2024 rules: you need at least 1 HP to benefit from a Long Rest. Get stabilized and healed first.'), 'need-1hp');
   const msgs = [], before = s.hp.current, ep = s.exhaustion;
   s.hp.current = s.hp.max; s.hp.temp = 0;
-  for (const v of Object.values(s.hitDice)) v.used = 0; // 2024 : tous les dés de vie
+  // 2024 : tous les dés de vie ; 2014 (fiche d'une version classique, 2.10) : la moitié du total (1 au moins)
+  if (s.rules) { const tot = Object.values(s.hitDice).reduce((t, v) => t + v.max, 0); let back = Math.max(1, Math.floor(tot / 2)); for (const v of Object.values(s.hitDice)) { const k = Math.min(v.used, back); v.used -= k; back -= k; } } else for (const v of Object.values(s.hitDice)) v.used = 0;
   s.deathSaves = { success: 0, failure: 0, stable: false };
   delCond(s, 'unconscious');
   if (ep) s.exhaustion = ep - 1;
@@ -1308,13 +1316,18 @@ H.condition = (s, a, ctx) => {
   return { q: t(`Condition retirée : ${lab}`, `Condition removed: ${lab}`), d: '', msgs };
 };
 
+// Épuisement des règles de 2014 (fiche d'une version classique, 2.10) : effets cumulés par palier ; les PV max réduits de moitié restent à la main
+const EX14_TEXT = [['Disadvantage on ability checks', 'désavantage aux tests de caractéristique'], ['Speed halved', 'vitesse divisée par deux'],
+  ['Disadvantage on attack rolls and saving throws', 'désavantage aux attaques et aux sauvegardes'], ['Hit Point maximum halved (to apply by hand)', 'PV maximum réduits de moitié (à appliquer à la main)'],
+  ['Speed reduced to 0', 'vitesse réduite à 0'], ['death', 'mort']];
 H.exhaustion = (s, a, ctx) => {
   const { t } = ctx;
   const before = s.exhaustion;
   s.exhaustion = clamp(a.value !== undefined ? num(ctx, a.value, 'niveau', 'level') : before + (a.delta === undefined ? 1 : num(ctx, a.delta, 'niveau', 'level')), 0, 6);
   const e = s.exhaustion;
-  const msgs = e ? [M(e >= 6 ? 'danger' : 'warn', t(`Épuisement ${e} : −${2 * e} à tous les jets de d20, vitesse −${5 * e} ft.` + (e >= 6 ? ' Niveau 6 = mort.' : ''),
-    `Exhaustion ${e}: −${2 * e} to every D20 Test, Speed −${5 * e} ft.` + (e >= 6 ? ' Level 6 = death.' : '')), e >= 6 ? 'dead' : 'exhaustion', { level: e })] : [];
+  const msgs = e && s.rules ? [M(e >= 6 ? 'danger' : 'warn', t(`Épuisement ${e} (règles 2014) : ${EX14_TEXT.slice(0, e).map((x) => x[1]).join(', ')}.`, `Exhaustion ${e} (2014 rules): ${EX14_TEXT.slice(0, e).map((x) => x[0]).join(', ')}.`), e >= 6 ? 'dead' : 'exhaustion', { level: e })]
+    : e ? [M(e >= 6 ? 'danger' : 'warn', t(`Épuisement ${e} : −${2 * e} à tous les jets de d20, vitesse −${5 * e} ft.` + (e >= 6 ? ' Niveau 6 = mort.' : ''),
+      `Exhaustion ${e}: −${2 * e} to every D20 Test, Speed −${5 * e} ft.` + (e >= 6 ? ' Level 6 = death.' : '')), e >= 6 ? 'dead' : 'exhaustion', { level: e })] : [];
   return { q: t(`Épuisement ${before} → ${e}`, `Exhaustion ${before} → ${e}`), d: '', msgs };
 };
 
@@ -1807,6 +1820,15 @@ H.levelUp = (s, a, ctx) => {
     const c = getClass(a.classId || s.classes[0].id) || fail(t(`Classe inconnue : « ${a.classId} ».`, `Unknown class: "${a.classId}".`), 'unknown-class');
     const cName = t(c.fr, c.en);
     let e = s.classes.find((x) => x.id === c.id);
+    // 2.10 (T4) : une fiche classique ne monte que dans les classes de son instantané, et sans multiclassage
+    if (!!c.classic !== !!s.rules || (c.classic && !s.rules.classes?.[c.id])) fail(t(`Classe inconnue : « ${a.classId} ».`, `Unknown class: "${a.classId}".`), 'unknown-class');
+    if (c.classic && !e) fail(t(MULTICLASS_REFUSED.fr, MULTICLASS_REFUSED.en), 'classic-multiclass');
+    if (c.classic) {
+      // choix impossibles refusés : sous-classe inconnue ou hors de son niveau, PV saisis hors du dé de vie
+      if (a.subclass && (!c.subclasses?.[a.subclass] || e.subclass || e.level + 1 !== c.subclassLevel)) fail(t(`Sous-classe impossible ici (${cName} : ${c.subclassName?.en || 'sous-classe'} au niveau ${c.subclassLevel || '—'}).`, `Subclass not possible here (${c.en}: ${c.subclassName?.en || 'subclass'} at level ${c.subclassLevel || '—'}).`), 'subclass-not-now');
+      if (a.hpMax !== undefined) fail(t('Fiche d’une version de 2014 : PV par la valeur fixe, le dé ou un nombre du dé de vie.', 'Rules version from 2014: Hit Points by the fixed value, the die or a number within the Hit Die.'), 'hp-out-of-range');
+      if (typeof a.hp === 'number' && (a.hp < 1 || a.hp > c.hd + Math.max(0, md.con) + extraHp(s, 1))) fail(t(`PV gagnés : entre 1 et ${c.hd + Math.max(0, md.con) + extraHp(s, 1)} (d${c.hd}).`, `Hit Points gained: between 1 and ${c.hd + Math.max(0, md.con) + extraHp(s, 1)} (d${c.hd}).`), 'hp-out-of-range');
+    }
     if (!e) {
       // Multiclassage : 13 dans la caractéristique principale des deux classes (règle 2024), signalé seulement.
       const ok = (k) => (k.id === 'fighter' ? k.primary.some((ab) => s.abilities[ab] >= 13) : k.primary.every((ab) => s.abilities[ab] >= 13));
@@ -1830,9 +1852,11 @@ H.levelUp = (s, a, ctx) => {
       note = ` (d${faces}${t(' : ', ': ')}${r})`;
     } else gain = fixedHp(c.id, md.con) + extraHp(s, 1);
     if (method !== 'max' && method !== 'n' && c.id === 'sorcerer' && e.subclass === 'draconic-sorcery' && e.level >= 3) gain += e.level === 3 ? 3 : 1; // Résistance draconique
-    if (e.level === 3 && !e.subclass) msgs.push(M('info', t(`Niveau 3 de ${cName} : choisis une sous-classe.`, `${cName} level 3: choose a subclass.`), 'choose-subclass'));
-    if (c.asi.includes(e.level)) msgs.push(M('info', t('Amélioration de caractéristique ou don.', 'Ability Score Improvement or another feat.'), 'asi'));
-    if (e.level === 19) msgs.push(M('info', t('Faveur épique (don).', 'Epic Boon (feat).'), 'epic-boon'));
+    const subAt = c.classic ? c.subclassLevel : 3;
+    if (subAt && e.level === subAt && !e.subclass) msgs.push(M('info', t(`Niveau ${subAt} de ${cName} : choisis une sous-classe.`, `${cName} level ${subAt}: choose a subclass.`), 'choose-subclass'));
+    if (c.classic && c.asi.includes(e.level)) msgs.push(M('info', t('Amélioration de caractéristique (+2 ou +1/+1), ou un don si le MJ les autorise.', 'Ability Score Improvement (+2 or +1/+1), or a feat if the GM allows feats.'), 'asi'));
+    else if (c.asi.includes(e.level)) msgs.push(M('info', t('Amélioration de caractéristique ou don.', 'Ability Score Improvement or another feat.'), 'asi'));
+    if (e.level === 19 && !c.classic) msgs.push(M('info', t('Faveur épique (don).', 'Epic Boon (feat).'), 'epic-boon'));
   }
   const newMax = s.hp.max + gain;
   if (newMax < 1) fail(t('PV max invalide.', 'Invalid Hit Point maximum.'), 'invalid-number');
@@ -1886,7 +1910,7 @@ H.setField = (s, a, ctx) => {
   if (FIELD_STR.includes(path)) {
     if (path === 'name' && !str(v)) fail(t('Le nom ne peut pas être vide.', "The name can't be empty."), 'name-empty');
     s[path] = str(v);
-  } else if (path === 'species') s.species = getSpecies(v)?.id || slug(v);
+  } else if (path === 'species') s.species = (isClassicId(v) && s.rules?.species?.id !== v ? null : getSpecies(v)?.id) || slug(v);
   else if (['speed', 'acBonus', 'initBonus', 'shield'].includes(path)) s[path] = clamp(v === true ? 2 : num(ctx, v, 'nombre', 'number'), path === 'speed' || path === 'shield' ? 0 : -20, 200);
   else if (path === 'ac') {
     if (v === null || v === 'auto' || v === '') s.acMode = 'auto';
@@ -1908,10 +1932,11 @@ H.setField = (s, a, ctx) => {
     if (!v || typeof v !== 'object') fail(t(`${path} : objet attendu.`, `${path}: an object is expected.`), 'invalid-value');
     s[path] = clone(v);
   } else if (path === 'classes') {
-    const list = (Array.isArray(v) ? v : []).map(normClassEntry).filter(Boolean);
+    const list = (Array.isArray(v) ? v : []).map((e) => normClassEntry(e, s.rules)).filter(Boolean);
+    if (s.rules && list.length > 1) fail(t(MULTICLASS_REFUSED.fr, MULTICLASS_REFUSED.en), 'classic-multiclass');
     if (list.reduce((tot, e) => tot + e.level, 0) > 20) fail(t('Niveau total maximal : 20.', 'Maximum total level: 20.'), 'max-level');
     s.classes = list;
-  } else if ((m = /^classes\.([a-z-]+)\.subclass$/.exec(path))) {
+  } else if ((m = /^classes\.([a-z0-9/-]+)\.subclass$/.exec(path))) {
     const e = s.classes.find((x) => x.id === m[1]) || fail(t(`Classe absente de la fiche : ${m[1]}.`, `Class not on this sheet: ${m[1]}.`), 'unknown-class');
     e.subclass = subclassId(e.id, v);
   } else if (path === 'hp.max') {
