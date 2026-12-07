@@ -11,7 +11,7 @@ In short:
 - **Quick poll** [all]: "The bridge or the forest?": during a session, a player or the GM asks a question, everyone votes with one tap, and the table screen shows the result live (secret vote by default).
 - **Invitation QR code** [GM]: "Show the QR code" under a freshly created invitation, full screen or on the table screen; the new player scans it, creates their account and their character.
 - **Full printable sheet** [players, GM]: the whole character sheet on two or three A4 pages, on top of the one-page cheat sheet.
-- **Character chronicle** [players, GM]: the timeline of your character's life (sessions, outings, levels, items, awards, achievements…), built automatically and enriched by hand; it joins the campaign book and the Hall of fame.
+- **Character chronicle** [players, GM]: the timeline of your character's life (sessions, outings, levels, items, awards, achievements…), built automatically and enriched by hand; it joins the campaign book and the Pantheon.
 - **AI usage** [all]: everyone sees their own usage, the GM sees their campaign's by member and by month, with a monthly cap in requests or estimated cost; a player's personal key never counts.
 - **Your data** [all]: what the Grimoire keeps about you, who sees it, for how long, and **Delete my account** by yourself.
 - **For the administrator**: a dashboard (active and dormant accounts, space used, each campaign's last session, 12-month trends), an editable AI price table, a cost cap per campaign, account deletion.
@@ -25,6 +25,7 @@ In detail:
 - **Chronicle** (J7): computed on each read from the sheet and what is published to the group (never a private note or a GM note); the player adds, edits and hides lines and writes a caption; readable according to the sheet's sharing. New "Chronicle" module the GM can turn off.
 - **AI usage** (A9): each call records the member, the campaign, the model, the key that paid and the tokens (never the question or the answer), kept for 13 months; the cost is an **estimate** from a price table the administrator can correct. Past a cap, a clear refusal before any call (429).
 - **Deleting your account** (A10): password, two-step verification if it is on, username typed again. Deleted: the account, its characters, its private notes and files, its devices, its access. Kept, signed "Former member": what it had shown to the group (entries, comments, rolls, votes). The only GM of an active campaign must first hand it over or archive it; the last administrator must first appoint another. Backups keep a copy until they rotate.
+- **Fix**: during two-step sign-in, a code typed right after a rejected one is no longer erased (on a slow phone, clearing the rejected code could happen after the new one was typed).
 - **For developers**: `shared/polls.js`, `shared/chronicle.js`, `shared/aicost.js`; polls are `poll` entries using the existing `votes` table; chronicle lines live in `sheet.chronicle` (engine action `chronicle`); a scenario that needs an AI key or email starts its own server (`test_compte_admin.py`, `test_courriels.py`).
 
 ## 2.7.0 (6 December 2026) — accounts and comfort: two-step verification, passkeys, optional email, message to everyone, faster loading, trial environment

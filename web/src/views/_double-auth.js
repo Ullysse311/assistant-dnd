@@ -367,8 +367,11 @@ export function stepHandlers({ done, restart }) {
   const failed = (ctx, e) => {
     const left = e.data?.error?.triesLeft;
     const over = e.code === 'mfa_step_expired' || e.code === 'account_disabled' || left === 0;
+    // le code refusé s'efface tout de suite (avant le rendu) : un code saisi juste après l'erreur n'est plus effacé
+    const f = document.getElementById('f-mfaCode');
+    if (f) f.value = '';
     ctx.set({ busy: false, error: e.offline ? t('api.err.offline') : e.message, ...(over ? { step: null } : {}) });
-    setTimeout(() => { const f = document.getElementById('f-mfaCode'); if (f) { f.value = ''; f.focus(); } }, 30);
+    setTimeout(() => document.getElementById('f-mfaCode')?.focus(), 30);
   };
   return {
     actions: {
