@@ -76,6 +76,22 @@ test('liste des outils : noms, titres et annotations', async () => {
   assert.deepEqual(prompts.map((p) => p.name).sort(), ['end_of_session', 'expedition_report', 'prepare_session', 'prepare_turn', 'session_recap']);
 });
 
+test('guides du connecteur et README : chaque outil est décrit, et le nombre d’outils annoncé est le bon', async () => {
+  const { tools } = await M.julien.listTools();
+  const names = new Set(tools.map((t) => t.name));
+  for (const f of ['docs/CONNECTEUR_CLAUDE.md', 'docs/CONNECTOR_CLAUDE.en.md', 'README.md', 'README.en.md']) {
+    const md = fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    const counts = [...md.matchAll(/(\d+)\** (?:outils|tools)\b/g)].map((m) => Number(m[1]));
+    assert.ok(counts.length, `${f} annonce le nombre d’outils`);
+    for (const n of counts) assert.equal(n, names.size, `${f} : « ${n} outils » au lieu de ${names.size}`);
+    if (f.startsWith('README')) continue;
+    // une ligne de tableau par outil (ou groupe d'outils) : | `list_shops` / `buy_from_shop` | …
+    const rows = new Set([...md.matchAll(/^\| (`[a-z_]+`(?: \/ `[a-z_]+`)*) \|/gm)].flatMap((m) => [...m[1].matchAll(/`([a-z_]+)`/g)].map((x) => x[1])));
+    for (const n of names) assert.ok(rows.has(n), `${f} : l’outil ${n} n’a pas sa ligne`);
+    for (const n of rows) assert.ok(names.has(n), `${f} : ${n} n’est pas un outil du serveur`);
+  }
+});
+
 test('whoami et list_campaigns : seulement ses campagnes et ses personnages', async () => {
   const w = await okCall('julien', 'whoami');
   assert.match(textOf(w), /Mages de Toulouse/);

@@ -6,9 +6,7 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
 
 > *Version française : `CONNECTEUR_CLAUDE.md`.*
 
-> **New in 2.3**: 51 tools instead of 39. Claude can now buy from a shop, roll on a random table, roll a saved roll, answer a roll request and place or move pieces on a map; the GM can also create a homebrew monster from a plain description, prepare and start an encounter, and ask for a roll. Nothing to redo: a connector you already added gets the new tools in new conversations.
->
-> **New in 2.0**: 39 tools instead of 22 (spells, full items, bonuses and breakdowns, stocks, features, XP, registers, maps under fog of war, expedition reports), two new prompts ("Expedition report", "Prepare my session (GM)"), descriptions in your account's language, and **offers** that Claude can only apply with your agreement. Nothing to redo: a connector you already added gets the new tools in new conversations.
+> **New tools arrive by themselves.** The connector offers 59 tools (§ 3). After a Grimoire update there is nothing to redo: a connector you already added gets the new tools in new conversations.
 
 > **Address to enter in Claude**: `https://<grimoire-address>/mcp`
 > (for example `https://grimoire.example.com/mcp`). It is also shown in the Grimoire under **Settings → Claude connector**.
@@ -82,6 +80,10 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 ## 3. What Claude can do
 <!-- aide: connecteur-outils -->
 
+The server offers **59 tools**, grouped below by use. The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
+
+### Account, search and campaign pages
+
 | Tool | What it does | Writes? |
 | --- | --- | --- |
 | `whoami` | your account, your campaigns and role, your characters | no |
@@ -93,20 +95,16 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `publish_entry` | change who can read **your** entry: private, GM, group, or chosen people | yes |
 | `add_comment` | comment on an entry | yes |
 | `delete_entry` | move an entry to the trash (its author can restore it) | yes |
-| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only); a full sheet starts with its **computed values** (AC, initiative, passive Perception, saving throws, skills, attacks); for a sheet from a 2014 version (2.10), also its version, its class table and the features to apply by hand | no |
-| `list_character_actions` / `character_action` | game actions on **your** character through the rules engine (damage, healing, rests, spell slots, conditions, money, items…) | yes |
-| `undo_character` | undo the last change to your sheet | yes |
-| `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character. 2.3: `saved` rolls one of the character's **saved rolls** (its `@dex`, `@pb`, `@rogue`… references worked out when you roll); `request_id` **answers a GM roll request** (the server computes the roll from the sheet, and the request decides who sees it) | yes |
-| `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
-| `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
-| `srd_lookup` / `srd_get` | search and read an SRD 5.2.1 entry (spells, monsters, items, rules…); **monster statistics** follow the GM's setting (see below) | no |
 | `recent_activity` | the recent campaign activity you are allowed to see | no |
-| `session_recap_context` | gather the material for a session recap (read-only) | no |
+| `srd_lookup` / `srd_get` | search and read an entry from the campaign's rules (spells, monsters, items, rules…): its rules version (SRD 5.2.1 by default, SRD 5.1, Level Up A5E or Black Flag) and published homebrew; **monster statistics** follow the GM's setting (see below) | no |
 
-### New in 2.0
+### Your character
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
+| `list_characters` / `get_character` | the characters, as each player shares them (full sheet, status, or name only); a full sheet starts with its **computed values** (AC, initiative, passive Perception, saving throws, skills, attacks); for a sheet from a 2014 version (2.10), also its version, its class table and the features to apply by hand | no |
+| `list_character_actions` / `character_action` | game actions on **your** character through the rules engine (damage, healing, rests, spell slots, conditions, money, items…) | yes |
+| `undo_character` | undo the last change to your sheet | yes |
 | `list_spells` | a character's spells: save DC and attack by class, cantrips and prepared spells against the class table, spell slots left, Concentration, what lets each spell be cast; with `class_list`, the SRD spells of their class list (filters `level`, `q`) | no |
 | `prepare_spell` | prepare or unprepare a spell of **your** character (a spell not on the sheet yet is taken from the SRD if it is on your class list) | yes |
 | `cast_spell` | cast a spell from your sheet: spell slot spent (the lowest that fits, or `level`), Pact Magic, Ritual without a slot, free casting from a feature, Concentration (the previous one ends). Effects stay as text: roll damage with `roll_dice` | yes |
@@ -114,45 +112,46 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `equip_item` | equip or unequip an item (armor, Shield, weapon), attune to it or end the attunement | yes |
 | `item_charges` | spend, regain, set or reset an item's charges | yes |
 | `get_bonuses` | sourced bonuses (GM, item, feat, other) and **how each value is computed**: "30 (Orc) + 10 (Unarmored Movement) + 20 (Granted by the GM) = 60 ft" for AC, Speed, Initiative, Hit Point maximum, saving throws, spell save DC and attack | no |
-| `gm_bonus` | **GM only**: grant or remove a GM bonus on a character of their campaign; the player is notified and sees it in their sheet history | yes |
 | `update_stock` | a stock (bread, spare arrows…): `delta` (+3, −1) or `set`; never below 0 | yes |
 | `list_features` / `use_feature` | the SRD features usable in one go (Second Wind, Rage, Flurry of Blows, Lay On Hands…) with their uses left; use one by its id or its name (physical dice accepted in `dice`) | no / yes |
 | `get_xp` | XP, level, next threshold, level up available (never forced), XP log; says whether the campaign uses XP or milestones | no |
-| `award_xp` | **GM only**: award XP to one or more characters (reason, session); each player is notified | yes |
-| `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…); a field the register does not have is refused (nothing is created) and the error lists the expected fields | no / yes |
-| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group. A board with vision on: ambient light, lights, open doors and what the party sees (a player only learns what their party sees) | no |
-| `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
-
-### New in 2.3
-
-| Tool | What it does | Writes? |
-| --- | --- | --- |
-| `list_shops` / `buy_from_shop` | the shops run by the GM (numbered items, prices set by the GM, stock left, rarity); buy an item for **your** character: the purse pays (with change), the item goes into the bag, the stock goes down; short of money or sold out, nothing is sold | no / yes |
-| `list_tables` / `roll_table` | the random tables you can read; roll like the app (weighted rows, dice in the result, nested `[[Other table]]` tables); `post` adds the result to the live session log (group, GM or private) | no / yes with `post` |
-| `create_monster` | **GM only**: create (or replace) a homebrew monster from a plain description: size, type, AC, HP, Speed, ability scores, CR (XP from CR), traits, actions, bonus actions, reactions, legendary actions; **not published** by default (players do not see it in the compendium) | yes |
-| `list_encounters` / `prepare_encounter` / `start_encounter` | **GM only**: prepared encounters (creatures from the rules version or homebrew content, custom creatures), total XP and indicative difficulty for the party; start one in the shared combat like the app (initiative per group, HP and AC from stat blocks, hidden creatures); a combat already running only gets them with `merge` | no / yes / yes |
-| `place_on_board` | place, move, reveal or remove pieces on a map's board, by cell (`C4`, or `0304` on hexes); a piece can stand for a combatant of the running combat, a character or a monster (size from its stat block). `get_map` also lists the pieces you can see | yes |
-| `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
-
-### New in 2.5: character creatures, dungeon rooms and traps
-
-| Tool | What it does | Writes? |
-| --- | --- | --- |
 | `list_creatures` | the creatures attached to a character (familiar, steed, Wild Shape forms, animated undead): kind, HP, AC, speeds, conditions, form assumed, attacks with the attack roll and damage dice ready for `roll_dice`; another player only sees what the character shares. Changes go through `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), which the GM may also run on a player's character | no |
-| `list_traps` | **GM only**: the traps of the campaign's rules version (the 8 traps of SRD 5.2.1 with their level tiers; SRD 5.1 on the 2014 rules) and the homebrew traps; one trap in detail (trigger, effect, detection and disarm DCs, saving throw and damage per tier); those placed on a map | no |
-| `place_trap` | **GM only**: place a trap in a room (name, number or id) or on a cell, like "Place a trap" in the app: tier from the party level, hidden token; nothing is rolled, no sheet changes | yes |
-| `get_room` | **GM only**: the rooms of a dungeon map, or one room's sheet (read-aloud text, description, linked encounter, treasure, traps, how much is revealed) | no |
+| `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…); a field the register does not have is refused (nothing is created) and the error lists the expected fields | no / yes |
 
-### New in 2.8: quick poll at the table
+### Game night
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
+| `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character. `saved` rolls one of the character's **saved rolls** (its `@dex`, `@pb`, `@rogue`… references worked out when you roll); `request_id` **answers a GM roll request** (the server computes the roll from the sheet, and the request decides who sees it) | yes |
+| `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
+| `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
+| `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
+| `list_tables` / `roll_table` | the random tables you can read; roll like the app (weighted rows, dice in the result, nested `[[Other table]]` tables); `post` adds the result to the live session log (group, GM or private) | no / yes with `post` |
+| `list_shops` / `buy_from_shop` | the shops run by the GM (numbered items, prices set by the GM, stock left, rarity); buy an item for **your** character: the purse pays (with change), the item goes into the bag, the stock goes down; short of money or sold out, nothing is sold | no / yes |
+| `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group. A board with vision on: ambient light, lights, open doors and what the party sees (a player only learns what their party sees) | no |
+| `place_on_board` | place, move, reveal or remove pieces on a map's board, by cell (`C4`, or `0304` on hexes); a piece can stand for a combatant of the running combat, a character or a monster (size from its stat block). `get_map` also lists the pieces you can see | yes |
 | `get_poll` | the current poll of the game night in progress (or a poll by its id, or all of the game night's polls with `all`): question, answers, votes and percentages, your vote, time left; never a name for a secret vote, not even to the GM | no |
 | `ask_poll` | ask a poll during the game night in progress: question, 2 to 6 answers, duration (30, 60 or 120 seconds, or 0: closed by hand), secret vote (the default) or show of hands; not for a guest; only one open at a time | yes |
 | `vote_poll` | vote (or change your vote) by number or by the answer's text, while the poll is open; not for a guest | yes |
 | `close_poll` | close the poll early (its author or the GM) | yes |
+| `session_recap_context` | gather the material for a session recap (read-only) | no |
+| `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
 
-The server offers 59 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**. Since 2.6, the GM can turn tools off in their campaign (**Settings → Modules**): the Claude tools that depend on them (merchant, registers, expedition report context) are no longer offered when the module is off in all your campaigns, are refused with a clear message in a campaign where it is off, and Claude neither reads nor writes the entries of a module that is off.
+### GM only
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `gm_bonus` | **GM only**: grant or remove a GM bonus on a character of their campaign; the player is notified and sees it in their sheet history | yes |
+| `award_xp` | **GM only**: award XP to one or more characters (reason, session); each player is notified | yes |
+| `create_monster` | **GM only**: create (or replace) a homebrew monster from a plain description: size, type, AC, HP, Speed, ability scores, CR (XP from CR), traits, actions, bonus actions, reactions, legendary actions; **not published** by default (players do not see it in the compendium) | yes |
+| `list_encounters` / `prepare_encounter` / `start_encounter` | **GM only**: prepared encounters (creatures from the rules version or homebrew content, custom creatures), total XP and indicative difficulty for the party; start one in the shared combat like the app (initiative per group, HP and AC from stat blocks, hidden creatures); a combat already running only gets them with `merge` | no / yes / yes |
+| `list_traps` | **GM only**: the traps of the campaign's rules version (the 8 traps of SRD 5.2.1 with their level tiers; SRD 5.1 on the 2014 rules) and the homebrew traps; one trap in detail (trigger, effect, detection and disarm DCs, saving throw and damage per tier); those placed on a map | no |
+| `place_trap` | **GM only**: place a trap in a room (name, number or id) or on a cell, like "Place a trap" in the app: tier from the party level, hidden token; nothing is rolled, no sheet changes | yes |
+| `get_room` | **GM only**: the rooms of a dungeon map, or one room's sheet (read-aloud text, description, linked encounter, treasure, traps, how much is revealed) | no |
+
+### Ready-made prompts and engine offers
+
+**Ready-made prompts**: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**. Since 2.6, the GM can turn tools off in their campaign (**Settings → Modules**): the Claude tools that depend on them (merchant, registers, expedition report context) are no longer offered when the module is off in all your campaigns, are refused with a clear message in a campaign where it is off, and Claude neither reads nor writes the entries of a module that is off.
 
 - **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
@@ -160,9 +159,9 @@ The server offers 59 tools and five ready-made prompts: **Session recap**, **Pre
 
 **Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
 
-**Monster statistics.** `srd_get`, `srd_lookup` and `search` follow the GM's setting **Monster stats for players** (Never shown / Once revealed / Always shown, in the Rules) just like the app: until a monster is revealed (a creature entry published by the GM, or "Show the stats to the players"), Claude only receives its name, size and type, and is asked not to give the statistics from memory. The GM always sees everything.
+### Who can do what
 
-**Who can do what.** Claude has exactly your account's rights in the campaign:
+Claude has exactly your account's rights in the campaign:
 
 | What Claude does for you | Player | GM | Guest |
 | --- | --- | --- | --- |
@@ -182,6 +181,10 @@ The server offers 59 tools and five ready-made prompts: **Session recap**, **Pre
 | Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 
 **What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen's access tokens (no tool reads them, and a display token does not open the connector). **Pieces on a map** are something else: a player never receives a hidden piece or a hidden monster of the combat.
+
+**Monster statistics.** `srd_get`, `srd_lookup` and `search` follow the GM's setting **Monster stats for players** (Never shown / Once revealed / Always shown, in the Rules) just like the app: until a monster is revealed (a creature entry published by the GM, or "Show the stats to the players"), Claude only receives its name, size and type, and is asked not to give the statistics from memory. The GM always sees everything.
+
+### Language and example requests
 
 **Language**: tool titles, results and error messages follow the language of your Grimoire account (**Settings → Profile → Language**: English or French), and Claude is told to answer in that language. Game terms follow that language too (and, in French, the **Settings → Appearance → Game terms** choice). Since 2.0, tool and prompt **descriptions** (the text Claude reads to pick a tool, also shown in the connector's details) follow the account language too. The `srd_get` and `srd_lookup` tools accept English record kinds (`spell`, `monster`, `magic-item`…). Numbers and speeds are written as in the app: "6,500 XP", and speeds in feet for an English account, in metres for a French one (the connector follows the account language, not the **Distances** setting). Content written by players stays in the language it was written in. After changing your language there is no need to reconnect: results switch from the next request (tool titles may only change in your next conversation).
 
