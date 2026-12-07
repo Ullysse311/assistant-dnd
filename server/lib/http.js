@@ -49,6 +49,19 @@ export function purgeIdempotency(ctx) {
   ctx.db.prepare('DELETE FROM idempotency WHERE created_at < ?').run(addSeconds(now(), -2 * 86400));
 }
 
+/**
+ * Envoi de fichier (multer, busboy) : une erreur de lecture du formulaire (coupé, sans frontière, champ inattendu,
+ * fichier en trop, valeur trop longue…) est une erreur de la requête, jamais une 500 (Forge QA4).
+ */
+export function uploadError(err) {
+  if (err instanceof AppError) return err;
+  if (err?.code === 'LIMIT_FILE_SIZE') return new AppError(413, 'too_large', 'Fichier trop volumineux.');
+  if (err?.code === 'LIMIT_FIELD_VALUE' || err?.code === 'LIMIT_FIELD_COUNT' || err?.code === 'LIMIT_PART_COUNT') return new AppError(413, 'too_large', 'Requête trop volumineuse.');
+  return new AppError(400, 'bad_request', 'Requête invalide.');
+}
+/** Middleware d'envoi de fichier dont les erreurs passent par uploadError. */
+export const withUpload = (mw) => (req, res, next) => mw(req, res, (err) => next(err ? uploadError(err) : undefined));
+
 /** Gestionnaire d'erreurs JSON. */
 export function errorHandler(ctx) {
   // eslint-disable-next-line no-unused-vars
@@ -61,6 +74,12 @@ export function errorHandler(ctx) {
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'too_large', message: tr('Requête trop volumineuse.', L) } });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: { code: 'bad_json', message: tr('JSON invalide.', L) } });
     if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: { code: 'too_large', message: tr('Fichier trop volumineux.', L) } });
+    // Forge QA4 : requête mal formée refusée par Express avant nos routes (paramètre de chemin mal encodé « % », jeu de
+    // caractères ou compression inconnus, corps compressé illisible…) : erreur de la requête (4xx), pas du serveur (500)
+    const st = Number(err?.status ?? err?.statusCode);
+    if (st >= 400 && st < 500 && (err?.expose === true || err instanceof URIError)) {
+      return res.status(st).json({ error: { code: st === 413 ? 'too_large' : st === 415 ? 'unsupported_media_type' : 'bad_request', message: tr(st === 413 ? 'Requête trop volumineuse.' : 'Requête invalide.', L) } });
+    }
     ctx.log.error('Erreur interne', req.method, req.originalUrl, err?.stack || err);
     // journal des erreurs (Réglages → Administration) : route sans identifiant, pas de corps de requête
     recordError(ctx, { source: 'server', message: err?.message || String(err), stack: err?.stack, place: `${req.method} ${req.baseUrl || ''}${req.route?.path || req.path || ''}`, userId: req.user?.id, ua: req.get?.('user-agent') });

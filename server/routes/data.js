@@ -11,13 +11,14 @@ import * as sessions from '../services/sessions.js';
 import { oneOf } from '../lib/validate.js';
 import { forbidden } from '../lib/errors.js';
 import { moduleOn } from '../lib/modules.js';
+import { withUpload } from '../lib/http.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: ctx.config.maxUploadMb * 1024 * 1024, files: 1 } });
 
   // ---- fichiers
-  router.post('/campaigns/:cid/assets', user, actor, upload.single('file'), (req, res) => res.status(201).json(assets.save(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '', visibility: req.body?.visibility || 'private' })));
+  router.post('/campaigns/:cid/assets', user, actor, withUpload(upload.single('file')), (req, res) => res.status(201).json(assets.save(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '', visibility: req.body?.visibility || 'private' })));
   router.get('/campaigns/:cid/assets', user, actor, (req, res) => res.json({ items: assets.listMine(ctx, req.actor) }));
   router.get('/campaigns/:cid/assets/:id', user, actor, (req, res) => {
     const f = assets.open(ctx, req.actor, req.params.id);
