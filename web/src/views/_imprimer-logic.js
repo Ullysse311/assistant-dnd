@@ -161,3 +161,50 @@ export function slotRows(d) {
   const pact = d?.pact?.max ? { level: d.pact.level, boxes: d.pact.max } : null;
   return { rows, pact };
 }
+
+// ------------------------------------------------------------ fiche complète (2.8, J9)
+/**
+ * Mise en page de la fiche complète : la première feuille (identité, combat, caractéristiques, compétences, attaques)
+ * tient sur une page ; le reste (aptitudes, sorts, inventaire, créatures, notes, chronique) est rangé en blocs dans
+ * des feuilles de deux colonnes, sans couper un bloc entre deux feuilles. Estimation en lignes de 8 pt : environ
+ * 60 caractères par ligne de colonne, 70 lignes par colonne (marges, pied de page et titres compris).
+ */
+export const FICHE = { cpl: 60, perCol: 70, cols: 2 };
+export const FICHE_PARTS = ['feats', 'magic', 'inv', 'creatures', 'notes', 'chron'];
+/** Parties imprimées par défaut (la chronique se demande). */
+export const FICHE_DEFAULT = { feats: true, magic: true, inv: true, creatures: true, notes: true, chron: false };
+/** Lignes estimées d'un texte (Markdown simple) dans une colonne de la fiche complète. */
+export function ficheLines(text, cpl = FICHE.cpl) {
+  const ps = paragraphs(text);
+  return ps.reduce((n, p) => n + Math.max(1, Math.ceil(p.replace(/\*\*|__/g, '').length / cpl)), 0) + GAP * Math.max(0, ps.length - 1);
+}
+/**
+ * Range des blocs en feuilles : sizes = lignes estimées de chaque bloc ; renvoie les indices par feuille, dans l'ordre.
+ * Un bloc trop long pour une feuille en occupe une à lui seul (il continue sur la page suivante à l'impression).
+ */
+export function packBlocks(sizes, cap = FICHE.perCol * FICHE.cols) {
+  const out = [];
+  let cur = [], used = 0;
+  (Array.isArray(sizes) ? sizes : []).forEach((n, i) => {
+    const v = Math.max(0, Number(n) || 0);
+    if (!v) return;
+    if (cur.length && used + v > cap) { out.push(cur); cur = []; used = 0; }
+    cur.push(i); used += v;
+  });
+  if (cur.length) out.push(cur);
+  return out;
+}
+/** Texte abrégé d'une aptitude : les premières phrases jusqu'à max caractères (au moins la première, bornée). */
+export function shortText(text, max = 240) {
+  const plain = paragraphs(text).filter((l) => !/^see also/i.test(l)).join(' ').replace(/\*\*|__|\*|_/g, '').replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').replace(/\s+/g, ' ').trim();
+  if (plain.length <= max) return plain;
+  const sentences = plain.match(/[^.!?]+[.!?]+(\s|$)/g) || [];
+  let out = '';
+  for (const s of sentences) { if ((out + s).trim().length > max) break; out += s; }
+  out = out.trim();
+  return out || firstSentence(plain, max);
+}
+/** Parties demandées (réglages de l'aperçu, sinon celles par défaut) : { feats: true, … }. */
+export function ficheParts(ui = {}) {
+  return Object.fromEntries(FICHE_PARTS.map((k) => [k, typeof ui[`fx_${k}`] === 'boolean' ? ui[`fx_${k}`] : FICHE_DEFAULT[k]]));
+}

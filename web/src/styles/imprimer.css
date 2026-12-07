@@ -109,6 +109,71 @@
 .pr-aide-acts li { margin: 0 0 0.9mm; break-inside: avoid; font-size: 7.6pt; line-height: 1.2; }
 .pr-conds { margin: 0; }
 
+/* ------------------------------------------------------------ fiche complète (2.8, J9) */
+.pr-fx-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.pr-fx-opts legend { float: left; padding: 0; margin-right: 6px; }
+.pr-fx-opts .check, .pr-opts > .check { min-height: 44px; }
+.pr-fx-h { display: flex; gap: 4mm; align-items: flex-start; border-bottom: 0.6mm solid #111; padding-bottom: 1.5mm; margin-bottom: 2.5mm; }
+.pr-fx-portrait { width: 22mm; height: 22mm; object-fit: cover; border: 0.3mm solid #111; border-radius: 1.5mm; filter: grayscale(1); flex: none; box-sizing: border-box; }
+.pr-fx-ini { display: grid; place-items: center; font-family: "Bitter", Georgia, serif; font-size: 16pt; font-weight: 700; }
+.pr-fx-id { flex: 1; min-width: 0; }
+.pr-fx-id h2 { margin: 0; font-size: 18pt; line-height: 1.1; overflow-wrap: anywhere; }
+.pr-fx-id p { margin: 0.5mm 0 0; }
+.pr-fx-meta { display: flex; flex-wrap: wrap; gap: 0.4mm 5mm; margin: 1mm 0 0; font-size: 7.6pt; }
+.pr-fx-meta div { display: flex; gap: 1.2mm; }
+.pr-fx-meta dt { font-weight: 700; }
+.pr-fx-meta dd { margin: 0; }
+.pr-fx-vitals { grid-template-columns: repeat(auto-fit, minmax(16mm, 1fr)); gap: 1.6mm; }
+.pr-fx-vitals .pr-box { padding: 1mm; }
+.pr-fx-pass { margin: 1.2mm 0 0; font-size: 7.6pt; }
+.pr-fx-dl { margin: 0; }
+.pr-fx-dl div { margin: 0 0 0.8mm; break-inside: avoid; }
+.pr-fx-dl dt { font-weight: 700; font-size: 7.4pt; }
+.pr-fx-dl dd { margin: 0; }
+.pr-fx-death p { margin: 0.4mm 0; }
+.pr-fx-flow { column-count: 2; column-gap: 6mm; column-rule: 0.2mm solid #bbb; font-size: 8pt; line-height: 1.25; }
+.pr-fx-b { margin: 0 0 3mm; }
+.pr-fx-b h3 { margin: 0 0 1mm; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 0.4mm solid #111; break-after: avoid; }
+.pr-fx-b h4 { margin: 1.6mm 0 0.6mm; font-size: 8.8pt; border-bottom: 0.2mm solid #777; break-after: avoid; }
+.pr-fx-ft { break-inside: avoid; margin: 0 0 1mm; }
+.pr-fx-ft p { margin: 0 0 0.6mm; }
+.pr-fx-ft ul, .pr-fx-ft ol { margin: 0 0 0.6mm; padding-left: 1.1em; }
+.pr-fx-ft table { border-collapse: collapse; font-size: 7pt; margin: 0 0 0.8mm; }
+.pr-fx-ft td, .pr-fx-ft th { border: 0.15mm solid #999; padding: 0.2mm 0.8mm; }
+.pr-fx-lv { font-size: 6.6pt; color: #444; }
+.pr-fx-sp { list-style: none; margin: 0; padding: 0; }
+.pr-fx-sp li { margin: 0 0 0.7mm; break-inside: avoid; }
+.pr-fx-slots { column-count: 2; column-gap: 4mm; margin: 0.6mm 0; }
+.pr-fx-slots li { break-inside: avoid; }
+.pr-fx-inv td:nth-child(2), .pr-fx-inv td:nth-child(3) { white-space: nowrap; font-weight: 400; }
+.pr-fx-money { margin: 1mm 0 0; }
+.pr-fx-cr { break-inside: avoid; margin: 0 0 1.6mm; }
+.pr-fx-cr p { margin: 0; }
+.pr-fx-cr .pr-sb-kv { border-top: 0.2mm solid #111; margin: 0.4mm 0; padding-top: 0.4mm; }
+.pr-fx-blank { display: inline-block; width: 10mm; border-bottom: 0.2mm solid #111; vertical-align: baseline; }
+.pr-fx-notes p { margin: 0 0 1mm; }
+.pr-fx-foot { margin: 0 0 1mm; font-size: 6.6pt; color: #444; }
+
+/* chronique imprimée (fiche complète, document « chronique ») : millimètres, noir et blanc */
+.pr-sheet .chr-counts { margin: 0 0 2mm; gap: 1mm; }
+.pr-sheet .chr-chip { border: 0.2mm solid #111; background: none; color: #111; min-height: 0; padding: 0.2mm 1.6mm; font-size: 7pt; border-radius: 1mm; box-shadow: none; }
+.pr-sheet .chr-line { gap: 0.4mm; padding-left: 0; }
+.pr-sheet .chr-line::before { left: 3.1mm; top: 2mm; bottom: 2mm; width: 0.3mm; background: #999; }
+.pr-sheet .chr-it { grid-template-columns: 6.4mm minmax(0, 1fr); column-gap: 2mm; padding: 0.5mm 0; break-inside: avoid; }
+.pr-sheet .chr-dot { width: 6.4mm; height: 6.4mm; border: 0.3mm solid #111; background: #fff; color: #111; }
+.pr-sheet .chr-dot .ic { width: 3.6mm; height: 3.6mm; }
+.pr-sheet .chr-it.k-session > .chr-dot, .pr-sheet .chr-it.k-expedition > .chr-dot { background: #fff; color: #111; border-width: 0.7mm; }
+.pr-sheet .chr-it.k-death > .chr-dot, .pr-sheet .chr-it.k-fall > .chr-dot { border-color: #111; color: #111; }
+.pr-sheet .chr-it.child { grid-template-columns: 5mm minmax(0, 1fr); padding: 0.3mm 0; }
+.pr-sheet .chr-it.child .chr-dot { width: 5mm; height: 5mm; border-width: 0.2mm; }
+.pr-sheet .chr-it.child .chr-dot .ic { width: 2.8mm; height: 2.8mm; }
+.pr-sheet .chr-kids { margin-top: 0.6mm; gap: 0.2mm; }
+.pr-sheet .chr-when, .pr-sheet .chr-s { color: #444; font-size: 7pt; }
+.pr-sheet .chr-t { font-size: 8.4pt; }
+.pr-sheet .chr-it.k-session > .chr-body > .chr-t, .pr-sheet .chr-it.k-expedition > .chr-body > .chr-t { font-family: "Bitter", Georgia, serif; font-size: 9pt; }
+.pr-sheet .chr-legend { border-left: 0.5mm solid #111; padding: 0.3mm 2mm; margin-top: 0.5mm !important; }
+.pr-chron .pr-chron-ep { font-style: italic; }
+
 /* ------------------------------------------------------------ impression */
 @page grimoire-print { size: A4 portrait; margin: 10mm 8mm; }
 @media print {

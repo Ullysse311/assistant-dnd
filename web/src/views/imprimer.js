@@ -7,6 +7,8 @@
      #/c/<cid>/imprimer/monstre/<id>             bloc de stats d'un monstre
      #/c/<cid>/imprimer/rencontre/<id>           blocs de stats d'une rencontre (MJ)
      #/c/<cid>/imprimer/aide/<perso>             aide-mémoire du joueur (une page A4)
+     #/c/<cid>/imprimer/fiche/<perso>            fiche complète (2.8, J9 : deux ou trois pages A4, parties au choix)
+     #/c/<cid>/imprimer/chronique/<perso>        chronique du personnage (2.8, J7 : selon le partage de la fiche)
    Les données viennent des mêmes routes que les écrans (permissions du serveur) ; les statistiques des monstres suivent
    le réglage du MJ comme dans le compendium. Mise en page pure dans _imprimer-logic.js. */
 import { go } from '../core/router.js';
@@ -19,7 +21,18 @@ import { spellBookModel, spellVm, sortSpells, castTimeText, rangeText, durationT
 import { listItems } from './_listes-logic.js';
 import { useSrdStats } from './_wiki.js';
 import { useMonsters } from './_mj.js';
-import { printHref, CARD, planCard, paginate, saves, autoColumns, crLabel, signed, firstSentence, slotRows } from './_imprimer-logic.js';
+import { printHref, CARD, planCard, paginate, saves, autoColumns, crLabel, signed, firstSentence, slotRows, FICHE_PARTS, ficheParts, ficheLines, packBlocks, shortText } from './_imprimer-logic.js';
+// 2.8 (J9, J7) : fiche complète et chronique
+import { training } from '../../../shared/rules/items.js';
+import { COINS as COIN_TERMS } from '../../../shared/i18n-terms.js';
+import { creatureName, crText, KIND_NAMES } from '../../../shared/creatures.js';
+import { highlights } from '../../../shared/chronicle.js';
+import { assetUrl } from './_espace.js';
+import { fmtWeight } from './_g1-logic.js';
+import { moduleOn } from '../core/modules.js';
+import { initials } from '../core/util.js';
+import { splitDistName } from '../core/units.js';
+import { chronicleKey, countsHtml, timelineHtml, classLineOf } from './_chronique.js';
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const AB_EN = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
@@ -256,6 +269,37 @@ const DOCS = {
     const data = useSrd(ctx, 'srd-sorts.json');
     return { back, title: ctx.t('pr.doc.aide', { name: c.name }), html: aideHtml(ctx, c, Array.isArray(rules.data) ? rules.data : [], Array.isArray(data.data) ? data.data : []) };
   },
+  /** 2.8 (J9) : fiche complète, deux ou trois pages A4 (fiche lisible : la mienne, ou partagée en entier). */
+  fiche(ctx, id) {
+    const { q, c } = readableChar(ctx, id);
+    const back = c && c.mine ? ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }) : ctx.href({ cid: ctx.cid, view: c && ctx.role === 'gm' ? 'ecran-mj' : 'fiche' });
+    if (state(q) !== 'ok') return { back, state: state(q), error: errMsg(ctx, q) };
+    if (!c) return { back, state: 'error', error: ctx.th('pr.notFound') };
+    const title = ctx.t('pr.doc.fiche', { name: c.name });
+    const parts = ficheParts(ctx.ui);
+    if (!moduleOn('chronique')) parts.chron = false;
+    const cls = useSrd(ctx, 'srd-classes.json');
+    const sp = parts.magic ? useSrd(ctx, 'srd-sorts.json') : null;
+    const ch = parts.chron ? ctx.use(chronicleKey(ctx, c.id)) : null;
+    if ((cls.loading && !cls.data) || (sp && sp.loading && !sp.data) || (ch && ch.loading && !ch.data)) return { back, state: 'loading', title };
+    const out = ficheHtml(ctx, c, { srd: cls.data || {}, spells: Array.isArray(sp?.data) ? sp.data : [], chron: ch && !ch.error ? ch.data : null, parts, full: !!ctx.ui.fx_full });
+    return { back, title, opts: ficheOpts(ctx, parts), count: ctx.t('pr.count.pages', { n: out.sheets }), html: out.html };
+  },
+  /** 2.8 (J7) : chronique d'un personnage (ce que le serveur me montre : partage de la fiche, modules). */
+  chronique(ctx, id) {
+    const back = ctx.href({ cid: ctx.cid, view: 'chronique', id });
+    const q = ctx.use(chronicleKey(ctx, id));
+    if (state(q) !== 'ok') return { back, state: state(q), error: errMsg(ctx, q) };
+    const data = q.data || {};
+    const c = data.character || {};
+    const items = Array.isArray(data.items) ? data.items : [];
+    const sub = [classLineOf(ctx, c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.ownerName].filter(Boolean).join(' · ');
+    const html = items.length ? `<section class="pr-sheet pr-flow pr-chron" data-key="chron">
+      <header class="pr-aide-h"><div><h2>${ctx.th('chr.titleOf', { name: c.name || '' })}</h2>${sub ? `<p>${ctx.esc(sub)}</p>` : ''}${c.epitaph ? `<p class="pr-chron-ep">« ${ctx.esc(c.epitaph)} »</p>` : ''}</div>
+        <p class="pr-aide-src">${ctx.esc(ctx.fmtDate(Date.now(), 'medium'))}</p></header>
+      ${countsHtml(ctx, data.counts, { cls: 'pr-chron-counts' })}${timelineHtml(ctx, items, { print: true })}</section>` : '';
+    return { back, title: ctx.t('pr.doc.chronique', { name: c.name || '' }), html, empty: ctx.t('chr.empty') };
+  },
 };
 
 // ------------------------------------------------------------ aide-mémoire
@@ -294,6 +338,177 @@ function aideHtml(ctx, c, rules, srd) {
       <div>${atks ? `<section class="pr-aide-sec" data-key="atks"><h3>${th('pr.aide.attacks')}</h3><table class="pr-atk"><thead><tr><th scope="col">${th('pr.aide.atkName')}</th><th scope="col">${th('pr.aide.atkHit')}</th><th scope="col">${th('pr.aide.atkDmg')}</th></tr></thead><tbody>${atks}</tbody></table></section>` : ''}
         ${res ? `<section class="pr-aide-sec" data-key="res"><h3>${th('pr.aide.resources')}</h3><ul class="pr-res">${res}</ul></section>` : ''}${magic}</div></div>
     ${act}${cnd}<footer class="pr-sheet-f">${attributionHtml()}</footer></section>`;
+}
+
+// ------------------------------------------------------------ fiche complète (2.8, J9)
+const ARMOR_T = { light: ['Light Armor', 'Armure légère'], medium: ['Medium Armor', 'Armure intermédiaire'], heavy: ['Heavy Armor', 'Armure lourde'], shield: ['Shields', 'Boucliers'] };
+const WEAPON_T = { simple: ['Simple Weapons', 'Armes courantes'], martial: ['Martial Weapons', 'Armes de guerre'], 'martial-light': ['Martial Weapons (Light)', 'Armes de guerre (Légère)'], 'martial-finesse-light': ['Martial Weapons (Finesse or Light)', 'Armes de guerre (Finesse ou Légère)'] };
+const prettyId = (v) => String(v || '').replace(/[-_]+/g, ' ').replace(/^\w/, (x) => x.toUpperCase());
+
+/** Options de l'aperçu : parties imprimées, textes complets des aptitudes. */
+function ficheOpts(ctx, parts) {
+  const { th } = ctx;
+  const list = FICHE_PARTS.filter((k) => k !== 'chron' || moduleOn('chronique'));
+  return `<fieldset class="pr-fx-opts" data-key="fx-opts"><legend class="small muted">${th('pr.fx.secs')}</legend>${list.map((k) => `<label class="check"><input type="checkbox" data-a="pr-fx" data-k="${k}"${parts[k] ? ' checked' : ''}><span>${th('pr.fx.s.' + k)}</span></label>`).join('')}</fieldset>
+    ${parts.feats ? `<label class="check"><input type="checkbox" data-a="pr-opt" data-k="fx_full"${ctx.ui.fx_full ? ' checked' : ''}><span>${th('pr.fx.full')}</span></label>` : ''}`;
+}
+
+/** Aptitudes de classe (classe et sous-classe, par niveau), traits d'espèce et dons, avec leur texte. */
+function featureGroups(ctx, c, d, srd) {
+  const groups = [];
+  for (const e of d.classes || []) {
+    const cl = (srd.classes || []).find((x) => x.id === e.id);
+    if (!cl) continue;
+    const subEn = e.subclassEn && e.subclassEn !== e.subclass ? e.subclassEn : '';
+    const list = (cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement')
+      .map((f, i) => [f, i]).sort((a, b) => (a[0].lv - b[0].lv) || (a[1] - b[1])).map(([f]) => ({ key: f.id || f.n, name: ctx.termText(f.n, f.fr), lv: f.lv, text: f.d || '' }));
+    const head = `${ctx.termText(e.en, e.fr)} ${e.level}${e.subclass ? ` · ${subEn ? ctx.termText(subEn, e.subclassFr) : prettyId(e.subclass)}` : ''}`;
+    if (list.length) groups.push({ key: `cl-${e.id}`, head, list });
+  }
+  const sp = (srd.species || []).find((x) => x.id === d.species?.id);
+  if (sp && (sp.tr || []).length) groups.push({ key: 'species', head: `${ctx.termText('Species Traits', 'Traits d’espèce')} · ${ctx.termText(d.species.en, d.species.fr)}`, list: sp.tr.map((f, i) => { const x = splitDistName(f.n, f.fr); return { key: `sp-${i}`, name: `${ctx.termText(x.en, x.fr)}${x.ft ? ` · ${ctx.dist(x.ft)}` : ''}`, text: f.d || '' }; }) });
+  const feats = (Array.isArray(c.sheet.feats) ? c.sheet.feats : []).map((id) => {
+    const f = (srd.feats || []).find((x) => x.id === id || String(x.n || '').toLowerCase() === String(id).toLowerCase());
+    return f ? { key: `ft-${f.id}`, name: ctx.termText(f.n, f.fr), text: f.d || '' } : { key: `ft-${id}`, name: prettyId(id), text: '' };
+  });
+  if (feats.length) groups.push({ key: 'feats', head: ctx.termText('Feats', 'Dons'), list: feats });
+  return groups;
+}
+
+/** Fiche complète : { html, sheets }. */
+function ficheHtml(ctx, c, { srd, spells, chron, parts, full }) {
+  const { esc, th } = ctx;
+  const s = c.sheet;
+  const d = derive(s);
+  const box = (label, value, sub = '') => `<div class="pr-box"><span class="pr-box-l">${label}</span><b class="pr-box-v">${value}</b>${sub ? `<span class="pr-box-s">${sub}</span>` : ''}</div>`;
+  const cls = (d.classes || []).map((x) => `${ctx.termText(x.en, x.fr)} ${x.level}${x.subclass ? `, ${x.subclassEn && x.subclassEn !== x.subclass ? ctx.termText(x.subclassEn, x.subclassFr) : prettyId(x.subclass)}` : ''}`).join(' / ');
+  const portrait = c.portrait || s.portrait
+    ? `<img class="pr-fx-portrait" src="${esc(assetUrl(ctx, c.portrait || s.portrait))}" alt="">`
+    : `<span class="pr-fx-portrait pr-fx-ini" aria-hidden="true">${esc(initials(c.name || '?'))}</span>`;
+  const meta = [
+    [ctx.termText('Background', 'Historique'), s.background ? known(ctx, s.background) : ''],
+    [ctx.termText('Alignment', 'Alignement'), s.alignment ? known(ctx, s.alignment) : ''],
+    [th('pr.fx.player'), s.player || c.ownerName || ''],
+    [ctx.termText('Experience Points', 'Points d’expérience'), d.xp && Number.isFinite(Number(d.xp.total)) ? `${ctx.fmtNum(d.xp.total)}${d.xp.next ? ` / ${ctx.fmtNum(d.xp.next)}` : ''}` : ''],
+  ].filter(([, v]) => v);
+  const head = `<header class="pr-fx-h">${portrait}<div class="pr-fx-id"><h2>${esc(c.name)}</h2>
+      <p>${esc([cls || th('espace.mode.light'), d.species ? ctx.termText(d.species.en, d.species.fr) : '', th('pr.aide.level', { n: d.level })].filter(Boolean).join(' · '))}</p>
+      ${meta.length ? `<dl class="pr-fx-meta">${meta.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>
+    <p class="pr-aide-src">${esc(currentRulesetInfo().short)} · ${esc(ctx.fmtDate(Date.now(), 'medium'))}</p></header>`;
+  const hd = (d.hitDice || []).map((h) => `${h.max}${h.die}`).join(' + ');
+  const caster = d.spellDc != null;
+  const vitals = `<div class="pr-vitals pr-fx-vitals">${box(termL(ctx, 'Armor Class', 'Classe d’armure'), d.ac)}${box(termL(ctx, 'Hit Points', 'Points de vie'), `${d.hp.max}`, th('pr.aide.hpNow'))}
+    ${box(th('pr.fx.temp'), '&nbsp;')}${hd ? box(termL(ctx, 'Hit Dice', 'Dés de vie'), esc(hd), th('pr.fx.spent')) : ''}${box(termL(ctx, 'Initiative', 'Initiative'), signed(d.init))}${box(termL(ctx, 'Speed', 'Vitesse'), esc(ctx.dist(d.speed)))}
+    ${box(termL(ctx, 'Proficiency Bonus', 'Bonus de maîtrise'), signed(d.pb))}${box(termL(ctx, 'Passive Perception', 'Perception passive'), d.passive.perception)}
+    ${caster ? `${box(termL(ctx, 'Spell Save DC', 'DD des sorts'), d.spellDc)}${box(termL(ctx, 'Spell Attack', 'Attaque de sort'), signed(d.spellAttack))}` : ''}</div>`;
+  const abil = `<div class="pr-abil">${ABILITIES.map((a) => { const sv = d.saves[a.id]; return `<div class="pr-ab"><span class="pr-ab-n">${esc(ctx.termText(a.en, a.fr))}</span><b>${signed(d.mods[a.id])}</b><span class="pr-ab-sc">${d.abilities[a.id]}</span><span class="pr-ab-sv">${sv.prof ? '●' : '○'} ${th('pr.aide.save')} ${signed(sv.bonus)}</span></div>`; }).join('')}</div>`;
+  const skills = Object.entries(d.skills).sort((a, b) => ctx.termText(a[1].en, a[1].fr).localeCompare(ctx.termText(b[1].en, b[1].fr), ctx.lang))
+    .map(([id, k]) => `<li data-key="sk-${esc(id)}"><span class="pr-dot">${k.prof === 2 ? '◆' : k.prof ? '●' : '○'}</span><span class="grow">${esc(ctx.termText(k.en, k.fr))}</span><b>${signed(k.bonus)}</b></li>`).join('');
+  const passives = `<p class="pr-fx-pass">${esc(ctx.termText('Passive Insight', 'Intuition passive'))} <b>${d.passive.insight}</b> · ${esc(ctx.termText('Passive Investigation', 'Investigation passive'))} <b>${d.passive.investigation}</b></p>`;
+  // maîtrises et formations
+  const tr = training(s);
+  const profRows = [
+    [ctx.termText('Armor Training', 'Formation aux armures'), [...tr.armor].map((x) => (ARMOR_T[x] ? ctx.termText(...ARMOR_T[x]) : x)).join(', ')],
+    [ctx.termText('Weapon Proficiencies', 'Maîtrise des armes'), [...tr.weapons].map((x) => (WEAPON_T[x] ? ctx.termText(...WEAPON_T[x]) : x)).join(', ')],
+    [ctx.termText('Tool Proficiencies', 'Maîtrise des outils'), (d.tools || []).map((x) => `${ctx.lang === 'en' ? x.en : ctx.termText(x.en, x.fr)} ${signed(x.bonus)}`).join(', ')],
+    [ctx.termText('Languages', 'Langues'), (s.languages || []).map((x) => known(ctx, x)).join(', ')],
+    [ctx.termText('Weapon Mastery', 'Botte d’arme'), Object.entries(s.masteries || {}).map(([w, m]) => `${known(ctx, w)}${m ? ` — ${known(ctx, String(m))}` : ''}`).join(', ')],
+    [ctx.termText('Resistances', 'Résistances'), knownList(ctx, (d.resistances || []).join(', '))],
+  ].filter(([, v]) => v);
+  const profs = profRows.length ? `<section class="pr-aide-sec" data-key="profs"><h3>${th('pr.fx.profs')}</h3><dl class="pr-fx-dl">${profRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : '';
+  const atks = (d.attacks || []).map((a, i) => `<tr data-key="at-${i}"><td>${esc(ctx.lang === 'en' ? a.nameEn || a.name : ctx.termText(a.nameEn || a.name, a.name))}</td><td>${signed(a.hit)}</td><td>${esc(a.dmg)}${a.dmgType || a.type ? ` ${esc(knownList(ctx, a.dmgType || a.type))}` : ''}</td></tr>`).join('');
+  const res = (d.resources || []).filter((r) => r.max > 0 && r.kind !== 'stock').map((r) => `<li data-key="rs-${esc(r.id)}"><span class="grow">${esc(ctx.lang === 'en' ? r.en : ctx.termText(r.en, r.fr))}</span><span class="pr-ticks">${'☐'.repeat(Math.min(20, r.max))}</span></li>`).join('');
+  const death = `<section class="pr-aide-sec pr-fx-death" data-key="death"><h3>${esc(ctx.termText('Death Saving Throws', 'Jets de sauvegarde contre la mort'))}</h3>
+    <p>${esc(ctx.termText('Successes', 'Réussites'))} <span class="pr-ticks">☐☐☐</span> · ${esc(ctx.termText('Failures', 'Échecs'))} <span class="pr-ticks">☐☐☐</span></p>
+    <p>${esc(ctx.termText('Heroic Inspiration', 'Inspiration héroïque'))} <span class="pr-ticks">${s.inspiration ? '☑' : '☐'}</span></p></section>`;
+  const sheet1 = `<section class="pr-sheet pr-flow pr-aide pr-fx" data-key="fx-1" aria-label="${th('pr.page', { n: 1 })}">${head}${vitals}${abil}
+    <div class="pr-aide-cols"><div><section class="pr-aide-sec" data-key="skills"><h3>${esc(ctx.termText('Skills', 'Compétences'))}</h3><ul class="pr-skills">${skills}</ul><p class="pr-legend">${th('pr.aide.legend')}</p>${passives}</section></div>
+      <div>${atks ? `<section class="pr-aide-sec" data-key="atks"><h3>${th('pr.aide.attacks')}</h3><table class="pr-atk"><thead><tr><th scope="col">${th('pr.aide.atkName')}</th><th scope="col">${th('pr.aide.atkHit')}</th><th scope="col">${th('pr.aide.atkDmg')}</th></tr></thead><tbody>${atks}</tbody></table></section>` : ''}
+        ${res ? `<section class="pr-aide-sec" data-key="res"><h3>${th('pr.aide.resources')}</h3><ul class="pr-res">${res}</ul></section>` : ''}${death}${profs}</div></div>
+    <footer class="pr-sheet-f">${attributionHtml()}</footer></section>`;
+
+  // blocs des feuilles suivantes : [clé, html, lignes estimées]
+  const blocks = [];
+  if (parts.feats) {
+    const groups = featureGroups(ctx, c, d, srd);
+    let n = 2;
+    const body = groups.map((g) => {
+      n += 2;
+      return `<h4>${esc(g.head)}</h4>${g.list.map((f) => {
+        const text = full ? f.text : shortText(f.text, 240);
+        n += 0.3 + ficheLines(`${f.name} ${f.lv ? 'lvl 00 ' : ''}${text}`);
+        const lead = `<b><i>${esc(f.name)}.</i></b>${f.lv ? ` <span class="pr-fx-lv">${th('pr.fx.lv', { n: f.lv })}</span>` : ''} `;
+        if (!text) return `<div class="pr-fx-ft" data-key="ft-${esc(f.key)}"><p>${lead}</p></div>`;
+        if (!full) return `<div class="pr-fx-ft" data-key="ft-${esc(f.key)}"><p>${lead}<span lang="en">${esc(text)}</span></p></div>`;
+        const md = ctx.md(text);
+        return `<div class="pr-fx-ft" data-key="ft-${esc(f.key)}" lang="en">${md.startsWith('<p>') ? md.replace('<p>', `<p>${lead}`) : `<p>${lead}</p>${md}`}</div>`;
+      }).join('')}`;
+    }).join('');
+    if (groups.length) blocks.push(['feats', `<section class="pr-fx-b" data-key="b-feats"><h3>${th('pr.fx.s.feats')}</h3>${body}${full ? '' : `<p class="pr-ref">${th('pr.fx.short', { name: currentRulesetInfo().short })}</p>`}</section>`, n + 1]);
+  }
+  if (parts.magic) {
+    const m = spellBookModel(s, spells);
+    const ready = sortSpells([...m.classes.flatMap((g) => [...g.cantrips, ...g.prepared]), ...m.other], ctx.lang);
+    const seen = new Set();
+    const list = ready.filter((v) => { const k = v.id || v.en; if (seen.has(k)) return false; seen.add(k); return true; });
+    const { rows, pact } = slotRows(d);
+    if (list.length || rows.length || pact || caster) {
+      let n = 3 + (d.spellcasting || []).length + Math.ceil((rows.length + (pact ? 1 : 0)) / 2);
+      const byLevel = new Map();
+      for (const v of list) { if (!byLevel.has(v.level)) byLevel.set(v.level, []); byLevel.get(v.level).push(v); }
+      const dcs = (d.spellcasting || []).map((x) => `<p>${esc(ctx.termText(x.en, x.fr))} : ${esc(ctx.termText('Spell Save DC', 'DD des sorts'))} <b>${x.dc}</b> · ${esc(ctx.termText('Spell Attack', 'Attaque de sort'))} <b>${signed(x.attack)}</b></p>`).join('');
+      const slots = rows.length || pact ? `<ul class="pr-slots pr-fx-slots">${rows.map((r) => `<li>${th('pr.aide.slot', { n: r.level })} <span class="pr-ticks">${'☐'.repeat(r.boxes)}</span></li>`).join('')}${pact ? `<li>${esc(ctx.termText('Pact Magic', 'Magie de pacte'))} (${th('pr.aide.slot', { n: pact.level })}) <span class="pr-ticks">${'☐'.repeat(pact.boxes)}</span></li>` : ''}</ul>` : '';
+      const lv = [...byLevel.entries()].map(([l, vs]) => {
+        n += 1.5;
+        return `<h4>${esc(spellLevelText(l))}</h4><ul class="pr-fx-sp">${vs.map((v) => {
+          const [main, sub] = names(ctx, v.en, v.fr);
+          const sum = firstSentence(v.d || '', 130);
+          const tags = [v.conc ? 'C' : '', v.ritual ? 'R' : ''].filter(Boolean).map((x) => `<span class="pr-tag">${x}</span>`).join(' ');
+          n += ficheLines(`${main} ${sub} ${sum}`) + 0.2;
+          return `<li data-key="sp-${esc(v.id || v.en)}"><b>${esc(main)}</b>${sub ? ` <i>(${esc(sub)})</i>` : ''}${tags ? ` ${tags}` : ''}${sum ? ` — <span lang="en">${esc(sum)}</span>` : ''}</li>`;
+        }).join('')}</ul>`;
+      }).join('');
+      blocks.push(['magic', `<section class="pr-fx-b" data-key="b-magic"><h3>${th('pr.fx.s.magic')}</h3>${dcs}${slots}${lv || `<p class="pr-ref">${th('pr.fx.noSpells')}</p>`}<p class="pr-legend">${th('pr.fx.spLegend', { c: ctx.termText('Concentration', 'Concentration'), r: ctx.termText('Ritual', 'Rituel') })}</p></section>`, n + 1]);
+    }
+  }
+  if (parts.inv) {
+    const inv = (s.inventory || []).filter((it) => it && (it.qty ?? 1) > 0);
+    const attuned = new Set(Array.isArray(s.attuned) ? s.attuned : []);
+    const nm = (it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn) || '?';
+    const rowsI = inv.map((it, i) => `<tr data-key="iv-${esc(it.id || i)}"><td>${it.equipped ? '■ ' : ''}${attuned.has(it.id) ? '✦ ' : ''}${esc(nm(it))}${it.charges ? ` <span class="pr-ticks">${'☐'.repeat(Math.min(12, it.charges.max))}</span>` : ''}</td><td>${esc(it.qty ?? 1)}</td><td>${it.weight ? esc(fmtWeight(it.weight * (it.qty ?? 1), ctx.lang)) : ''}</td></tr>`).join('');
+    const money = COIN_TERMS.filter((x) => Number(s.money?.[x.id]) > 0).map((x) => `${ctx.fmtNum(s.money[x.id])} ${ctx.lang === 'en' ? x.en : x.fr}`).join(' · ');
+    if (rowsI || money) {
+      const n = 4 + inv.reduce((t, it) => t + Math.max(1, Math.ceil(nm(it).length / 34)), 0);
+      blocks.push(['inv', `<section class="pr-fx-b" data-key="b-inv"><h3>${th('pr.fx.s.inv')}</h3>${rowsI ? `<table class="pr-atk pr-fx-inv"><thead><tr><th scope="col">${th('pr.fx.item')}</th><th scope="col">${th('pr.fx.qty')}</th><th scope="col">${esc(ctx.termText('Weight', 'Poids'))}</th></tr></thead><tbody>${rowsI}</tbody></table><p class="pr-legend">${th('pr.fx.invLegend')}</p>` : ''}
+        <p class="pr-fx-money"><b>${th('pr.fx.money')}</b> ${esc(money || '—')}</p><p class="pr-legend">${th('pr.fx.carry', { w: fmtWeight(d.carry?.weight || 0, ctx.lang), cap: fmtWeight(d.carry?.capacity || 0, ctx.lang) })}</p></section>`, n]);
+    }
+  }
+  if (parts.creatures) {
+    const crs = (Array.isArray(s.creatures) ? s.creatures : []).filter((x) => x && x.kind !== 'wildshape');
+    if (crs.length) {
+      const one = (x, i) => {
+        const st = x.stats || {};
+        const kind = KIND_NAMES[x.kind] || KIND_NAMES.other;
+        const kv = [[termL(ctx, 'AC', 'CA'), esc(x.ac ?? st.ac ?? '—')], [termL(ctx, 'HP', 'PV'), x.hp ? `${esc(x.hp.max)} <span class="pr-fx-blank" aria-hidden="true"></span>` : ''], [termL(ctx, 'Speed', 'Vitesse'), st.spd ? `<span lang="en">${esc(st.spd)}</span>` : ''], [termL(ctx, 'CR', 'FP'), st.cr != null && st.ref ? esc(crText(st.cr)) : '']].filter(([, v]) => v);
+        const atk = (st.atk || []).map((a) => `${esc(a.n || a.name || '')}${a.hit != null && a.hit !== '' ? ` ${signed(Number(a.hit))}` : ''}${a.dmg ? `, ${esc(a.dmg)}` : ''}`).filter(Boolean).join(' ; ');
+        return `<div class="pr-fx-cr" data-key="cr-${esc(x.id || i)}"><p><b>${esc(creatureName(x, ctx.lang))}</b> <i>(${esc(ctx.termText(kind[0], kind[1]))})</i></p>
+          <dl class="pr-sb-kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${atk ? `<p class="pr-fx-cr-a">${esc(ctx.termText('Attacks', 'Attaques'))} : ${atk}</p>` : ''}${x.notes ? `<p class="pr-ref">${esc(x.notes)}</p>` : ''}</div>`;
+      };
+      blocks.push(['creatures', `<section class="pr-fx-b" data-key="b-creatures"><h3>${th('pr.fx.s.creatures')}</h3>${crs.map(one).join('')}</section>`, 2 + crs.length * 4.5]);
+    }
+  }
+  if (parts.notes && String(s.notes || '').trim()) {
+    blocks.push(['notes', `<section class="pr-fx-b" data-key="b-notes"><h3>${th('pr.fx.s.notes')}</h3><div class="pr-fx-notes">${ctx.md(s.notes)}</div></section>`, 2 + ficheLines(s.notes)]);
+  }
+  if (parts.chron && chron && Array.isArray(chron.items) && chron.items.length) {
+    const hi = highlights(chron.items, 40);
+    const lines = hi.reduce((t, f) => t + 1 + (f.children || []).length, 0);
+    blocks.push(['chron', `<section class="pr-fx-b" data-key="b-chron"><h3>${th('pr.fx.s.chron')}</h3>${countsHtml(ctx, chron.counts, { cls: 'pr-chron-counts' })}${timelineHtml(ctx, hi, { print: true })}</section>`, 4 + lines * 2.6]);
+  }
+  const packs = packBlocks(blocks.map((b) => b[2]));
+  const more = packs.map((idx, p) => `<section class="pr-sheet pr-flow pr-fx pr-fx-more" data-key="fx-${p + 2}" aria-label="${th('pr.page', { n: p + 2 })}"><div class="pr-fx-flow">${idx.map((i) => blocks[i][1]).join('')}</div>
+    <footer class="pr-sheet-f"><p class="pr-fx-foot">${esc(c.name)} · ${th('pr.page', { n: p + 2 })}</p>${attributionHtml()}</footer></section>`).join('');
+  return { html: sheet1 + more, sheets: 1 + packs.length };
 }
 
 // ------------------------------------------------------------ vue
@@ -351,6 +566,7 @@ export default {
   actions: {
     'pr-print': () => window.print(),
     'pr-opt': (el, ctx) => ctx.set({ [el.dataset.k]: el.checked }),
+    'pr-fx': (el, ctx) => ctx.set({ [`fx_${el.dataset.k}`]: el.checked }), // 2.8 (J9) : parties de la fiche complète
     'pr-cols': (el, ctx) => ctx.set({ cols: el.value }),
     'pr-set': (el, ctx) => go(printHref(ctx, 'sorts', ctx.route.rest?.[0], el.value === 'all' ? { set: 'all' } : undefined), { replace: true }),
   },
