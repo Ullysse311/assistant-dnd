@@ -31,3 +31,14 @@ test('chaque avis envoyé par le serveur a son titre en français et en anglais 
   for (const m of MODULES) for (const k of m.notifs) kinds.add(k);
   for (const k of kinds) for (const lang of ['fr', 'en']) assert.notEqual(render(k, {}, lang).title, 'Grimoire', `${k} (${lang})`);
 });
+
+test('chaque outil rangé dans un module du catalogue existe dans le connecteur', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { MODULES } = await import('../../shared/modules.js');
+  const dir = path.resolve(import.meta.dirname, '../../server/mcp');
+  const src = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const tools = new Set([...src.matchAll(/\btool\('([a-z_]+)'/g)].map((m) => m[1]));
+  assert.ok(tools.size > 40, `${tools.size} outils`);
+  for (const m of MODULES) for (const t of m.tools) assert.ok(tools.has(t), `${m.id} : outil ${t} inconnu du connecteur`);
+});
