@@ -109,7 +109,7 @@ export function actorOf(row) {
 const GROUP = "e.campaign_id = @cid AND e.deleted_at IS NULL AND e.visibility = 'group'";
 
 function liveSession(ctx, cid) {
-  const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type = 'session' AND json_extract(e.data, '$.status') = 'live' ORDER BY e.created_at DESC LIMIT 1`).get({ cid });
+  const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type = 'session' AND e.data_status = 'live' ORDER BY e.created_at DESC LIMIT 1`).get({ cid });
   if (!r) return null;
   const d = parseJson(r.data);
   // pause du MJ (QA MJ-18) : l'écran de table affiche « Pause », comme les téléphones (rien d'autre que l'heure)
@@ -178,7 +178,7 @@ function visibleAsset(ctx, cid, id) {
 function quoteView(ctx, actor, session) {
   const p = { cid: actor.campaignId, since: session?.startedAt || '', sid: session?.id || '' };
   const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.created_at >= @since
-      AND (e.type = 'quote' OR (e.type = 'event' AND e.session_id = @sid AND json_extract(e.data, '$.kind') = 'quote'))
+      AND (e.type = 'quote' OR (e.type = 'event' AND e.session_id = @sid AND e.data_kind = 'quote'))
     ORDER BY e.created_at DESC LIMIT 1`).get(p);
   if (!r) return null;
   const d = parseJson(r.data);

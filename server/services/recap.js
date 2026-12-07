@@ -208,7 +208,7 @@ function questsIn(ctx, cid, from, to) {
 /** Citations publiées pendant la soirée (mur des citations ou ligne « Citation » du fil). */
 function quotesIn(ctx, cid, sid, from, to) {
   return ctx.db.prepare(`SELECT id, title, body, data, created_at FROM entries WHERE campaign_id = @cid AND visibility = 'group' AND deleted_at IS NULL AND created_at >= @from AND created_at <= @to
-      AND (type = 'quote' OR (type = 'event' AND session_id = @sid AND json_extract(data, '$.kind') = 'quote')) ORDER BY created_at LIMIT 20`).all({ cid, sid, from, to })
+      AND (type = 'quote' OR (type = 'event' AND session_id = @sid AND data_kind = 'quote')) ORDER BY created_at LIMIT 20`).all({ cid, sid, from, to })
     .map((r) => { const d = parseJson(r.data); return { key: `quote:${r.id}`, id: r.id, text: String(r.body || r.title || '').trim().slice(0, 300), author: typeof d.author === 'string' ? d.author.trim().slice(0, 80) : '' }; })
     .filter((q) => q.text);
 }
@@ -438,7 +438,7 @@ function publishInto(ctx, actor, sessionId, { notify = true, onlyIfPublished = f
 export function list(ctx, actor, { limit = 40 } = {}) {
   const n = int(limit ?? 40, { name: 'limite', min: 1, max: 200 });
   const rows = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL
-      AND json_extract(data, '$.status') IN ('live', 'ended') ORDER BY COALESCE(json_extract(data, '$.startedAt'), created_at) DESC LIMIT ?`).all(actor.campaignId, n);
+      AND data_status IN ('live', 'ended') ORDER BY COALESCE(json_extract(data, '$.startedAt'), created_at) DESC LIMIT ?`).all(actor.campaignId, n);
   const gm = actor.isGm && actor.role === 'gm';
   const out = [];
   for (const r of rows) {
@@ -462,7 +462,7 @@ export function forDisplay(ctx, cid) {
   if (!row) return null;
   const card = cardOf(parseJson(row.data));
   const newer = ctx.db.prepare(`SELECT 1 FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL AND id <> ?
-      AND json_extract(data, '$.status') = 'live' AND COALESCE(json_extract(data, '$.startedAt'), created_at) > ?`).get(cid, row.id, card.tvAt || '');
+      AND data_status = 'live' AND COALESCE(json_extract(data, '$.startedAt'), created_at) > ?`).get(cid, row.id, card.tvAt || '');
   if (newer) return null;
   const e = card.entryId ? ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(card.entryId) : null;
   const snap = e && !e.deleted_at && e.visibility === 'group' ? parseJson(e.data).snapshot : null;
@@ -481,7 +481,7 @@ export function partyStats(ctx, actor) {
   const members = memberMap(ctx, cid);
   const chars = charMap(ctx, cid);
   const sessions = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL
-      AND json_extract(data, '$.status') IN ('live', 'ended') ORDER BY COALESCE(json_extract(data, '$.startedAt'), created_at) DESC LIMIT 300`).all(cid).reverse()
+      AND data_status IN ('live', 'ended') ORDER BY COALESCE(json_extract(data, '$.startedAt'), created_at) DESC LIMIT 300`).all(cid).reverse()
     .map((r) => { const w = windowOf(r); return { row: r, ...w }; });
   const me = members.get(actor.userId);
   const empty = { sessions: [], players: [], totals: { sessions: 0, minutes: 0, rolls: 0, d20: 0, avg: null, nat20: 0, nat1: 0, dealt: 0, taken: 0, healed: 0, defeated: 0, gold: 0, xp: 0, quotes: 0, falls: 0 }, me: { consent: !!me?.consent }, lang };
@@ -500,7 +500,7 @@ export function partyStats(ctx, actor) {
   const combatsB = bucket(ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? AND created_at >= ? ORDER BY created_at').all(cid, since), (r) => r.created_at);
   const actsB = bucket(ctx.db.prepare("SELECT character_id, detail, created_at FROM activity WHERE campaign_id = ? AND verb = 'character_action' AND character_id IS NOT NULL AND created_at >= ? ORDER BY id").all(cid, since), (r) => r.created_at);
   const quotesB = bucket(ctx.db.prepare(`SELECT created_at FROM entries WHERE campaign_id = ? AND visibility = 'group' AND deleted_at IS NULL AND created_at >= ?
-      AND (type = 'quote' OR (type = 'event' AND json_extract(data, '$.kind') = 'quote'))`).all(cid, since), (r) => r.created_at);
+      AND (type = 'quote' OR (type = 'event' AND data_kind = 'quote'))`).all(cid, since), (r) => r.created_at);
   const lootRows = ctx.db.prepare("SELECT id, title, data, session_id FROM entries WHERE campaign_id = ? AND type = 'loot' AND visibility = 'group' AND deleted_at IS NULL").all(cid);
   const xpRows = ctx.db.prepare('SELECT character_id, amount, session_id, created_at FROM xp_awards WHERE campaign_id = ? AND removed_at IS NULL').all(cid);
 

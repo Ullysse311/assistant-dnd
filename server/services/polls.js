@@ -17,6 +17,7 @@ import { canReadEntry } from '../lib/perms.js';
 import * as entries from './entries.js';
 import { pollView } from './pollview.js';
 import { cleanPoll, pollStatus, recentlyClosed } from '../../shared/polls.js';
+import { definirTache, planifier, annuler } from '../lib/taches.js';
 
 const MSG = {
   poll_question: 'Écris la question du sondage.',
@@ -40,7 +41,7 @@ function liveSession(ctx, actor, sessionId) {
     if (!s || s.type !== 'session' || s.deleted_at || !canReadEntry(ctx, actor, s)) throw notFound('Session introuvable.');
     return parseJson(s.data).status === 'live' ? s : null;
   }
-  return ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live' ORDER BY created_at DESC LIMIT 5")
+  return ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status = 'live' ORDER BY created_at DESC LIMIT 5")
     .all(actor.campaignId).find((s) => canReadEntry(ctx, actor, s)) || null;
 }
 const pollsOfSession = (ctx, sessionId, limit = 50) => ctx.db.prepare("SELECT * FROM entries WHERE type = 'poll' AND session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?").all(sessionId, limit);
@@ -74,23 +75,25 @@ function settle(ctx, row) {
   return writeData(ctx, row, { ...d, closedAt: st.closedAt });
 }
 
-// ------------------------------------------------------------ minuteries (serveur à un seul processus)
-// À l'heure de fin, la fermeture est écrite et annoncée en temps réel (téléphones, écran de table). Après un
-// redémarrage, pollStatus suffit : un sondage échu est lu fermé, et settle l'écrit au premier passage.
-const TIMERS = new WeakMap();
+// ------------------------------------------------------------ fermeture à l'heure (tâche durable, 2.13 BK2)
+// À l'heure de fin, la fermeture est écrite et annoncée en temps réel (téléphones, écran de table) par la tâche
+// « sondage.fermer » du planificateur (server/lib/taches.js) : elle survit à un redémarrage (échue pendant l'arrêt,
+// elle passe une fois à la reprise). settle reste le filet : un sondage échu est lu fermé et écrit au premier passage ;
+// une fermeture déjà écrite rend la tâche sans effet (aucun double avis).
+definirTache('sondage.fermer', {
+  maxAttempts: 3,
+  run(ctx, { id }) {
+    const row = rowOf(ctx, id);
+    if (row && row.type === 'poll' && !row.deleted_at) settle(ctx, row);
+  },
+});
+const cleOf = (id) => `sondage:${id}`;
 function schedule(ctx, id, endsAt) {
   if (!endsAt) return;
-  let m = TIMERS.get(ctx);
-  if (!m) { m = new Map(); TIMERS.set(ctx, m); }
-  clearTimeout(m.get(id));
-  const tm = setTimeout(() => {
-    m.delete(id);
-    try { const row = rowOf(ctx, id); if (row && row.type === 'poll' && !row.deleted_at) settle(ctx, row); } catch { /* base fermée (arrêt du serveur) */ }
-  }, Math.max(0, Date.parse(endsAt) - Date.now() + 250));
-  tm.unref?.();
-  m.set(id, tm);
+  // un quart de seconde après l'heure : pollStatus la lit déjà fermée
+  planifier(ctx, 'sondage.fermer', { id }, { at: Date.parse(endsAt) + 250, cle: cleOf(id) });
 }
-function unschedule(ctx, id) { const m = TIMERS.get(ctx); if (m) { clearTimeout(m.get(id)); m.delete(id); } }
+function unschedule(ctx, id) { annuler(ctx, cleOf(id)); }
 
 // ------------------------------------------------------------ gestes
 /** Pose un sondage : { question, options: [2 à 6], duration?: 30|60|120|0, secret?: true|false, sessionId? }. */

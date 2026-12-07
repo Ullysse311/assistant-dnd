@@ -11,6 +11,7 @@ import { logAdmin } from '../lib/audit.js';
 import { parseJson, toJson } from '../db/index.js';
 import { checkSettings } from './campaigns.js';
 import { invalidateNames } from './entries.js';
+import { donneesPretes } from '../schemas/index.js';
 import { notifyUser } from './notifications.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
 import { forget as forgetAmbiance } from './ambiance.js';
@@ -198,7 +199,7 @@ export function cloneCampaign(ctx, user, cid, { name } = {}) {
       for (const e of parentsFirst(plan.entries, plan.ids)) {
         const body = unlinkMissing(remapIds(e.body, map), keep);
         const data = remapJson(cloneData(e.type, parseJson(e.data), { keep: plan.ids }), map);
-        ins.run(map.get(e.id), id, user.id, e.type, e.title, body, toJson(data), e.visibility, e.collab, e.parent_id && plan.ids.has(e.parent_id) ? map.get(e.parent_id) : null, e.pinned, t, t);
+        ins.run(map.get(e.id), id, user.id, e.type, e.title, body, toJson(donneesPretes(e.type, data, { mode: 'import' })), e.visibility, e.collab, e.parent_id && plan.ids.has(e.parent_id) ? map.get(e.parent_id) : null, e.pinned, t, t);
       }
       const links = ctx.db.prepare(`SELECT l.* FROM entry_links l JOIN entries a ON a.id = l.from_id WHERE a.campaign_id = ?`).all(src.id);
       const lk = ctx.db.prepare('INSERT OR IGNORE INTO entry_links (from_id, to_id, kind) VALUES (?, ?, ?)');

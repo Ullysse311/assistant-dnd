@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadConfig } from '../../server/config.js';
 import { createContext, createApp, ensureBootstrap } from '../../server/app.js';
 import { createUser } from '../../server/services/users.js';
+import { arreterTaches } from '../../server/lib/taches.js';
 
 export async function startServer(env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-test-'));
@@ -17,7 +18,7 @@ export async function startServer(env = {}) {
   config.baseUrl = base;
   return {
     ctx, base, dir,
-    async close() { ctx.hub.closeAll(); await new Promise((r) => server.close(r)); server.closeAllConnections?.(); ctx.db.close(); fs.rmSync(dir, { recursive: true, force: true }); },
+    async close() { arreterTaches(ctx); ctx.hub.closeAll(); await new Promise((r) => server.close(r)); server.closeAllConnections?.(); ctx.db.close(); fs.rmSync(dir, { recursive: true, force: true }); },
     client: () => makeClient(base),
     /** Crée un compte directement (sans passer par une invitation) et renvoie un client connecté. */
     async userClient(username, { isAdmin = false, password = 'motdepasse-solide' } = {}) {

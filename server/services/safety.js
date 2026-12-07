@@ -30,7 +30,7 @@ const recentX = (cid) => { const x = xState.get(cid); return x && Date.now() - D
 
 /** Séances terminées récemment (les plus récentes d'abord). */
 function endedSessions(ctx, cid, { days = 30, limit = 5 } = {}) {
-  const rows = ctx.db.prepare("SELECT id, title, data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'ended' ORDER BY created_at DESC LIMIT 40").all(cid);
+  const rows = ctx.db.prepare("SELECT id, title, data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status = 'ended' ORDER BY created_at DESC LIMIT 40").all(cid);
   const since = Date.now() - days * 864e5;
   return rows.map((r) => ({ id: r.id, title: r.title, d: parseJson(r.data) }))
     .filter((r) => r.d.endedAt && Date.parse(r.d.endedAt) >= since)

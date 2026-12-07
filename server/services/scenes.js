@@ -219,7 +219,7 @@ export function list(ctx, actor, { all = false } = {}) {
 /** Soirées à venir (planifiées, à partir d'aujourd'hui) et soirée en cours, lisibles par l'acteur. */
 function upcomingSessions(ctx, actor) {
   const today = now().slice(0, 10);
-  return ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') IN ('planned', 'live') ORDER BY created_at DESC LIMIT 60`)
+  return ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status IN ('planned', 'live') ORDER BY created_at DESC LIMIT 60`)
     .all(actor.campaignId).filter((s) => canReadEntry(ctx, actor, s)).map((s) => sessionInfo(ctx, actor, s.id))
     .filter((s) => s.status === 'live' || !s.date || s.date >= today)
     .filter((s) => actor.isGm || actor.expGm?.includes(s.expeditionId))
@@ -228,7 +228,7 @@ function upcomingSessions(ctx, actor) {
 /** Sorties auxquelles rattacher un plan : MJ, les sorties proposées ou prévues ; MJ invité, les siennes. */
 function attachableExpeditions(ctx, actor) {
   if (!moduleOn(ctx, actor.campaignId, 'expeditions')) return [];
-  return ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL AND COALESCE(json_extract(data, '$.status'), 'proposed') IN ('proposed', 'scheduled') ORDER BY updated_at DESC LIMIT 60")
+  return ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL AND COALESCE(data_status, 'proposed') IN ('proposed', 'scheduled') ORDER BY updated_at DESC LIMIT 60")
     .all(actor.campaignId).filter((x) => canReadEntry(ctx, actor, x) && (actor.isGm || leadsExpedition(actor, x.id)))
     .map((x) => expeditionInfo(ctx, actor, x.id)).sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))).slice(0, 30);
 }
@@ -239,7 +239,7 @@ export function get(ctx, actor, id) {
 
 /** Soirée en cours lisible par l'acteur (celle de sa sortie d'abord, pour un MJ invité), ou null. */
 function liveSession(ctx, actor) {
-  const rows = ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live' ORDER BY created_at DESC LIMIT 10")
+  const rows = ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status = 'live' ORDER BY created_at DESC LIMIT 10")
     .all(actor.campaignId).filter((s) => canReadEntry(ctx, actor, s));
   if (actor.isGm) return rows[0] || null;
   return rows.find((s) => actor.expGm?.includes(parseJson(s.data).expeditionId)) || null;

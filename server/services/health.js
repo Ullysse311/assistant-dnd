@@ -7,6 +7,8 @@ import { now } from '../lib/ids.js';
 import { readOffsite, OFFSITE_LATE_H, RESTORE_LATE_D } from './offsite.js';
 import { parseSmtpUrl, isLoopback } from '../lib/smtp.js';
 import { mailState } from './mail.js';
+import { etatTaches, lireEtat } from '../lib/taches.js';
+import { lentesResume } from '../db/lentes.js';
 
 const T = {
   fr: {
@@ -32,6 +34,22 @@ const T = {
     walBig: 'Journal WAL volumineux : {size}',
     'walBig.fix': 'Redémarre l\'application (le journal est replié dans la base à la fermeture).',
     migOk: 'Schéma à jour (migrations : {n})',
+    dbCheck: 'Contrôle d’intégrité de la nuit : bon ({date}) ; statistiques : {analyse} ; compactage : {vacuum}',
+    dbCheckNone: 'Contrôle d’intégrité quotidien : pas encore passé (il tourne chaque nuit à 2 h)',
+    dbCheckBad: 'Contrôle d’intégrité de la nuit en défaut ({date}) : {result}',
+    'dbCheckBad.fix': 'Fais une sauvegarde tout de suite (elle peut encore servir), puis arrête l’application et restaure la dernière sauvegarde saine (deploy/restore.sh).',
+    dbCheckLate: 'Contrôle d’intégrité quotidien en retard : le dernier date du {date}',
+    'dbCheckLate.fix': 'Le planificateur des tâches ne tourne plus : redémarre l’application (sudo docker compose restart app).',
+    never: 'jamais',
+    dbSlowOff: 'Journal des requêtes lentes coupé (SLOW_QUERY_MS=0)',
+    dbSlowNone: 'Requêtes lentes (plus de {ms} ms) depuis le démarrage : aucune',
+    dbSlow: 'Requêtes lentes (plus de {ms} ms) depuis le démarrage : {n} ; la plus lente : {max} ms ({sql})',
+    tasks: 'Tâches planifiées : {n} en attente ; planificateur : {who}',
+    tasksHere: 'ce processus',
+    tasksOther: 'un autre processus',
+    tasksNobody: 'aucun processus en ce moment',
+    tasksLate: 'Tâches planifiées : {late} en retard de plus de 15 minutes ({n} en attente)',
+    'tasksLate.fix': 'Le planificateur des tâches ne tourne pas : redémarre l’application (sudo docker compose restart app) ; les tâches en retard passeront une fois.',
     migMissing: 'Migrations non appliquées : {list}',
     'migMissing.fix': 'Redémarre l\'application : elle applique les migrations au démarrage.',
     client: 'Client web assemblé (version {v})',
@@ -123,6 +141,22 @@ const T = {
     walBig: 'Large WAL journal: {size}',
     'walBig.fix': 'Restart the app (the journal is folded into the database on shutdown).',
     migOk: 'Schema up to date (migrations: {n})',
+    dbCheck: 'Nightly integrity check: good ({date}); statistics: {analyse}; compaction: {vacuum}',
+    dbCheckNone: 'Daily integrity check: not run yet (it runs every night at 2 am)',
+    dbCheckBad: 'Nightly integrity check failed ({date}): {result}',
+    'dbCheckBad.fix': 'Take a backup right away (it may still be useful), then stop the app and restore the last healthy backup (deploy/restore.sh).',
+    dbCheckLate: 'Daily integrity check is late: the last one is from {date}',
+    'dbCheckLate.fix': 'The task scheduler is no longer running: restart the app (sudo docker compose restart app).',
+    never: 'never',
+    dbSlowOff: 'Slow query log off (SLOW_QUERY_MS=0)',
+    dbSlowNone: 'Slow queries (over {ms} ms) since start-up: none',
+    dbSlow: 'Slow queries (over {ms} ms) since start-up: {n}; slowest: {max} ms ({sql})',
+    tasks: 'Scheduled tasks: {n} pending; scheduler: {who}',
+    tasksHere: 'this process',
+    tasksOther: 'another process',
+    tasksNobody: 'no process at the moment',
+    tasksLate: 'Scheduled tasks: {late} more than 15 minutes late ({n} pending)',
+    'tasksLate.fix': 'The task scheduler is not running: restart the app (sudo docker compose restart app); late tasks will run once.',
     migMissing: 'Migrations not applied: {list}',
     'migMissing.fix': 'Restart the app: it applies migrations on start-up.',
     client: 'Web client built (version {v})',
@@ -290,6 +324,27 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
   const missing = files.filter((f) => !applied.has(f));
   if (missing.length) add('migrations', 'error', 'migMissing', { list: missing.join(', ') }, 'migMissing.fix');
   else add('migrations', 'ok', 'migOk', { n: applied.size });
+  // 2.13 (SV5) : contrôle d'intégrité de la nuit (tâche base.controle), statistiques et compactage ; requêtes lentes
+  try {
+    const ctl = lireEtat(ctx, 'base', 'controle');
+    const ana = lireEtat(ctx, 'base', 'analyse');
+    const vac = lireEtat(ctx, 'base', 'vacuum');
+    if (!ctl) add('db-check', 'ok', 'dbCheckNone');
+    else if (!ctl.ok) add('db-check', 'error', 'dbCheckBad', { date: stamp(ctl.at), result: ctl.result }, 'dbCheckBad.fix');
+    else if (Date.now() - Date.parse(ctl.at) > 48 * 3600e3) add('db-check', 'warn', 'dbCheckLate', { date: stamp(ctl.at) }, 'dbCheckLate.fix');
+    else add('db-check', 'ok', 'dbCheck', { date: stamp(ctl.at), analyse: ana ? stamp(ana.at) : tx('never'), vacuum: vac ? stamp(vac.at) : tx('never') });
+  } catch { /* table absente : migration non appliquée (signalée plus haut) */ }
+  const slow = lentesResume(ctx.lentes);
+  if (!slow.actif) add('db-slow', 'ok', 'dbSlowOff');
+  else if (!slow.total) add('db-slow', 'ok', 'dbSlowNone', { ms: slow.seuilMs });
+  else add('db-slow', 'ok', 'dbSlow', { ms: slow.seuilMs, n: slow.total, max: slow.plusLente.maxMs, sql: slow.plusLente.sql.slice(0, 120) });
+  // 2.13 (BK2) : tâches planifiées (en retard = le planificateur ne tourne pas)
+  try {
+    const tk = etatTaches(ctx);
+    const who = tx(tk.lock ? (tk.lock.here ? 'tasksHere' : 'tasksOther') : 'tasksNobody');
+    if (tk.late) add('tasks', 'warn', 'tasksLate', { late: tk.late, n: tk.pending }, 'tasksLate.fix');
+    else add('tasks', 'ok', 'tasks', { n: tk.pending, who });
+  } catch { /* table absente */ }
 
   // client web et données
   const absent = ['app.js', 'app.css', 'i18n-fr.json', 'i18n-en.json', 'build.json'].filter((f) => !fs.existsSync(path.join(cfg.webDist, f)));

@@ -375,7 +375,7 @@ cd /opt/grimoire/deploy && sudo docker compose up -d
 - Un caractère spécial dans l'identifiant ou le mot de passe s'écrit comme dans une adresse web : `@` → `%40`, `:` → `%3A`, `/` → `%2F`, `#` → `%23` (exemple : `smtp://grimoire%40mondomaine.fr:MOT_DE_PASSE@smtp.exemple.fr:587`).
 - `MAIL_FROM` : l'expéditeur affiché, `Nom <adresse>` ou l'adresse seule. Vide : l'identifiant SMTP s'il a la forme d'une adresse, sinon `grimoire@` suivi du domaine de `BASE_URL`. Les liens des courriels partent de `BASE_URL` : vérifie qu'elle est juste.
 - Vérifie : **Réglages → Administration → Santé du serveur** → ligne **Courriels** (réglés, nombre envoyés, dernier échec), puis **Envoyer un courriel d'essai** (vers ta propre adresse, à vérifier d'abord dans Réglages → Profil). `admin.sh doctor` montre la même ligne.
-- Les courriels partent d'une file en mémoire, sans jamais faire attendre la page ; un échec est réessayé quelques fois, puis noté dans le bilan de santé. Le mot de passe SMTP reste dans `deploy/.env` (droits 600) : il n'est jamais écrit dans la base ni dans les journaux.
+- Les courriels partent d'une file gardée dans la base (chiffrée avec le secret du serveur, effacée une fois l'envoi fait : un redémarrage n'en perd aucun), sans jamais faire attendre la page ; un échec est réessayé quelques fois, puis noté dans le bilan de santé et le journal des erreurs. Le mot de passe SMTP reste dans `deploy/.env` (droits 600) : il n'est jamais écrit dans la base ni dans les journaux.
 
 Pour couper les courriels : vide `SMTP_URL` et relance (`docker compose up -d`). Les adresses restent enregistrées, rien ne part.
 
@@ -872,6 +872,8 @@ Les journaux Docker sont limités à 5 fichiers de 10 Mo par service : ils ne re
 
 **Journal des erreurs** : **Réglages → Administration → Journal des erreurs** regroupe les erreurs internes du serveur et celles que les navigateurs des membres rencontrent (combien de fois, où, quand, avec quelle version). « Copier le rapport » donne un texte à coller à Claude ou à qui maintient l'appli ; « Marquer comme vue » calme l'alerte. Aucune donnée de jeu n'y entre (ni texte des notes, ni identifiant dans les adresses), et les erreurs sont gardées 30 jours.
 
+**Tâches planifiées et entretien de la base** (2.13, rien à faire) : la fermeture des sondages à l'heure dite, les courriels et leurs nouveaux essais, les rappels, les alertes et le ménage sont des tâches gardées dans la base. Un redémarrage ou une mise à jour n'en perd aucune ; une tâche échue pendant l'arrêt passe une fois au redémarrage ; un seul processus les exécute, même pendant une mise à jour. Une tâche qui échoue plusieurs fois de suite apparaît dans le journal des erreurs (endroit `tâche:<nom>`). Chaque nuit, le Grimoire contrôle l'intégrité de la base (2 h, heure du serveur), met à jour ses statistiques (4 h) et, une fois par semaine (5 h), la compacte si elle a perdu assez de place. Le bilan de santé montre le dernier contrôle (alerte s'il est en défaut ou s'il n'a pas tourné depuis 48 h), les tâches en retard (alerte au-delà de 15 minutes) et les requêtes lentes depuis le démarrage (plus de `SLOW_QUERY_MS` millisecondes, 50 par défaut ; elles sont aussi écrites dans le journal de l'application, une fois par heure au plus).
+
 **Être prévenu hors de l'appli** (facultatif, gratuit) : utile si le serveur entier tombe, puisque l'appli ne peut alors plus rien envoyer.
 
 - **healthchecks.io** (offre gratuite : 20 contrôles) : crée un contrôle « quotidien, tolérance 2 h », copie son URL de ping (`https://hc-ping.com/…`) dans `HEALTHCHECK_PING_URL` de `deploy/.env`. `backup.sh` signale le début, la réussite ou l'échec de chaque sauvegarde ; tu reçois un e-mail si elle échoue ou ne passe pas.
@@ -1133,6 +1135,7 @@ Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vi
 | `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth en plus de claude.ai, claude.com et `http://localhost:*`, séparées par des virgules |
 | `KEEP_APP_BACKUPS` | 5 | sauvegardes faites depuis l'appli gardées dans `deploy/data/backups` (1 à 50, § 9.1) |
 | `ALERTS` / `ALERTS_EVERY_MIN` | `1` / 60 | `ALERTS=0` coupe les alertes automatiques aux administrateurs ; minutes entre deux passages (5 à 1440, § 11) |
+| `SLOW_QUERY_MS` / `SLOW_QUERY_SAMPLE` | 50 / 1 | requêtes lentes de la base (2.13) : au-delà de ce nombre de millisecondes, une requête est comptée dans le bilan de santé et écrite au journal (une fois par heure au plus) ; `0` coupe la mesure ; part des requêtes mesurées, de 0 à 1 (§ 11) |
 | `BACKUP_DIR` | `/var/backups/grimoire` | dossier des archives de `backup.sh` (§ 9.1) |
 | `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | archives quotidiennes, hebdomadaires et manuelles gardées |
 | `RCLONE_REMOTE` | vide | copie hors serveur avec rclone (§ 9.3) |

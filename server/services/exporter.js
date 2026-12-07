@@ -82,7 +82,7 @@ export function book(ctx, actor) {
   const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id,
     ...(e.type === 'poll' ? { poll: pollView(ctx, actor, e) } : {}) }));
   const base = `FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND e.visibility = 'group' AND ${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}`;
-  const sessions = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type = 'session' ORDER BY COALESCE(json_extract(e.data,'$.date'), e.created_at)`);
+  const sessions = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type = 'session' ORDER BY COALESCE(e.data_date, e.created_at)`);
   const feed = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.session_id IS NOT NULL AND e.type <> 'session' ORDER BY e.created_at`);
   const wiki = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type IN ('npc','place','faction','item','quest','creature','quote') ORDER BY e.type, e.title COLLATE NOCASE`);
   const camp = ctx.db.prepare('SELECT name FROM campaigns WHERE id = ?').get(actor.campaignId);

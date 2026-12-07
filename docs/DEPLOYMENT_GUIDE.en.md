@@ -379,7 +379,7 @@ cd /opt/grimoire/deploy && sudo docker compose up -d
 - A special character in the username or password is written as in a web address: `@` → `%40`, `:` → `%3A`, `/` → `%2F`, `#` → `%23` (example: `smtp://grimoire%40mydomain.com:PASSWORD@smtp.example.com:587`).
 - `MAIL_FROM`: the sender shown, `Name <address>` or just the address. Empty: the SMTP username if it looks like an address, otherwise `grimoire@` followed by the domain of `BASE_URL`. Links in emails start from `BASE_URL`: make sure it is right.
 - Check: **Settings → Administration → Server health** → the **Email** line (set up, number sent, last failure), then **Send a test email** (to your own address, which you verify first in Settings → Profile). `admin.sh doctor` shows the same line.
-- Emails leave from an in-memory queue, never making a page wait; a failure is retried a few times, then noted in the health report. The SMTP password stays in `deploy/.env` (mode 600): it is never written to the database or the logs.
+- Emails leave from a queue kept in the database (encrypted with the server secret, erased once sent: a restart loses none), never making a page wait; a failure is retried a few times, then noted in the health report and the error log. The SMTP password stays in `deploy/.env` (mode 600): it is never written to the database or the logs.
 
 To turn email off: empty `SMTP_URL` and restart (`docker compose up -d`). Addresses stay recorded, nothing is sent.
 
@@ -876,6 +876,8 @@ Docker logs are capped at 5 files of 10 MB per service, so they will not fill up
 
 **Error log**: **Settings → Administration → Error log** groups the server's internal errors and those members' browsers run into (how many times, where, when, with which version). “Copy report” gives you text to paste to Claude or whoever maintains the app; “Mark as seen” calms the alert. No game data goes in (no note text, no identifiers in addresses), and errors are kept for 30 days.
 
+**Scheduled tasks and database upkeep** (2.13, nothing to do): closing polls on time, emails and their retries, reminders, alerts and housekeeping are tasks kept in the database. A restart or an update loses none of them; a task that fell due while the server was down runs once on restart; a single process runs them, even during an update. A task that fails several times in a row shows up in the error log (place `tâche:<name>`). Every night, the Grimoire checks the database's integrity (2 am, server time), refreshes its statistics (4 am) and, once a week (5 am), compacts it if it has lost enough space. The health check shows the last integrity check (alert if it failed or has not run for 48 h), late tasks (alert past 15 minutes) and slow queries since start-up (over `SLOW_QUERY_MS` milliseconds, 50 by default; they are also written to the app log, at most once an hour).
+
 **Get alerted outside the app** (optional, free): useful if the whole server goes down, since the app can then send nothing.
 
 - **healthchecks.io** (free plan: 20 checks): create a check with a period of 1 day and a grace time of 2 hours, and copy its ping URL (`https://hc-ping.com/…`) into `HEALTHCHECK_PING_URL` in `deploy/.env`. `backup.sh` reports the start, success or failure of every backup, and you get an email if a backup fails or does not run.
@@ -1137,6 +1139,7 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `OAUTH_EXTRA_REDIRECT_URIS` | empty | OAuth redirect addresses besides claude.ai, claude.com and `http://localhost:*`, separated by commas |
 | `KEEP_APP_BACKUPS` | 5 | backups made from the app kept in `deploy/data/backups` (1 to 50, § 9.1) |
 | `ALERTS` / `ALERTS_EVERY_MIN` | `1` / 60 | `ALERTS=0` turns off the automatic alerts to administrators; minutes between two runs (5 to 1440, § 11) |
+| `SLOW_QUERY_MS` / `SLOW_QUERY_SAMPLE` | 50 / 1 | slow database queries (2.13): above this many milliseconds, a query is counted in the health check and written to the log (at most once an hour); `0` turns the measurement off; share of queries measured, from 0 to 1 (§ 11) |
 | `BACKUP_DIR` | `/var/backups/grimoire` | folder for `backup.sh` archives (§ 9.1) |
 | `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | daily, weekly and manual archives kept |
 | `RCLONE_REMOTE` | empty | off-server copy with rclone (§ 9.3) |

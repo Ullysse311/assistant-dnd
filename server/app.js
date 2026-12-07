@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { openDb, migrate } from './db/index.js';
+import { surveillerLentes } from './db/lentes.js';
 import { createHub } from './lib/events.js';
 import { createLogger } from './lib/log.js';
 import { requireUser, requireAdmin, csrfGuard } from './lib/auth.js';
@@ -24,6 +25,8 @@ export function createContext(config) {
   const db = openDb(config.dbFile);
   migrate(db);
   const ctx = { config, db, hub: createHub(), log: createLogger(config.logLevel), version: pkg.version };
+  // 2.13 (SV5) : requêtes lentes mesurées et comptées (SLOW_QUERY_MS, SLOW_QUERY_SAMPLE)
+  ctx.lentes = surveillerLentes(db, { seuilMs: config.slowQueryMs ?? 50, echantillon: config.slowQuerySample ?? 1, log: ctx.log });
   ctx.mw = { user: requireUser(ctx), admin: requireAdmin(ctx), actor: withActor(ctx) };
   return ctx;
 }

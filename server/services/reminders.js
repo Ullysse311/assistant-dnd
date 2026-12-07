@@ -74,8 +74,8 @@ export function runReminders(ctx, now = Date.now()) {
   const lo = new Date(today.getTime() - 2 * 24 * HOUR).toISOString().slice(0, 10);
   const hi = new Date(today.getTime() + 3 * 24 * HOUR).toISOString().slice(0, 10);
   const rows = ctx.db.prepare(`SELECT e.id, e.campaign_id, e.owner_id, e.title, e.data, e.visibility, e.deleted_at, c.settings FROM entries e JOIN campaigns c ON c.id = e.campaign_id
-    WHERE e.type = 'expedition' AND e.deleted_at IS NULL AND c.archived_at IS NULL AND json_extract(e.data, '$.status') = 'scheduled'
-      AND json_extract(e.data, '$.date') BETWEEN ? AND ?`).all(lo, hi);
+    WHERE e.type = 'expedition' AND e.deleted_at IS NULL AND c.archived_at IS NULL AND e.data_status = 'scheduled'
+      AND e.data_date BETWEEN ? AND ?`).all(lo, hi);
   if (!rows.length) return 0;
   const roleOf = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?');
   const gmsOf = ctx.db.prepare("SELECT user_id FROM memberships WHERE campaign_id = ? AND role = 'gm'");

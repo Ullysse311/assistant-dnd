@@ -65,7 +65,7 @@ export function upcomingFor(ctx, actor, settings, nowMs, lang) {
   const today = localDate(nowMs, tz);
   const until = addDays(today, UPCOMING_DAYS);
   const rows = ctx.db.prepare(`SELECT id, campaign_id, owner_id, type, title, data, visibility, deleted_at, parent_id FROM entries
-    WHERE campaign_id = ? AND deleted_at IS NULL AND type IN ('session', 'expedition') AND json_extract(data, '$.date') BETWEEN ? AND ?`).all(actor.campaignId, today, until);
+    WHERE campaign_id = ? AND deleted_at IS NULL AND type IN ('session', 'expedition') AND data_date BETWEEN ? AND ?`).all(actor.campaignId, today, until);
   const out = [];
   for (const r of rows) {
     if (!isOn(settings, moduleOfType(r.type)) || !canReadEntry(ctx, actor, r)) continue;
@@ -156,7 +156,7 @@ export function runMailReminders(ctx, nowMs = Date.now()) {
   const rows = ctx.db.prepare(`SELECT e.id, e.campaign_id, e.owner_id, e.type, e.title, e.data, e.visibility, e.deleted_at, e.parent_id, c.name AS campaign, c.settings FROM entries e
     JOIN campaigns c ON c.id = e.campaign_id
     WHERE e.type IN ('expedition', 'session') AND e.deleted_at IS NULL AND c.archived_at IS NULL
-      AND json_extract(e.data, '$.status') IN ('scheduled', 'planned') AND json_extract(e.data, '$.date') BETWEEN ? AND ?`).all(lo, hi);
+      AND e.data_status IN ('scheduled', 'planned') AND e.data_date BETWEEN ? AND ?`).all(lo, hi);
   const roleOf = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?');
   const membersOf = ctx.db.prepare("SELECT user_id, role FROM memberships WHERE campaign_id = ? AND role IN ('gm', 'player')");
   const sent = ctx.db.prepare("SELECT 1 FROM reminders_sent WHERE entry_id = ? AND user_id = ? AND kind = 'mail' AND slot = ?");
