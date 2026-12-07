@@ -377,3 +377,37 @@ test('revue 2.10 : attaques et ressources de 2014 lues avec leurs paliers (guerr
   assert.equal(r['c-indomitable'].max, 3);
   assert.ok(!d20.classic.manual.some((m) => m.en === 'Indomitable'), 'Inflexible : compté par la fiche');
 });
+
+test('revue 2.10 : pas de règle 2024 sur une fiche de 2014 (arme lourde, bouclier sans maîtrise, lutte, jets contre la mort, repos long)', () => {
+  const { cat, spells } = load('srd51');
+  const mk = (over) => R.buildClassicCharacter(cat, fighter51(over), { spells, now: AT }).sheet;
+  const greatsword = { name: 'Épée à deux mains', nameEn: 'Greatsword', cat: 'weapon', qty: 1, equipped: true, weapon: { srd: 'greatsword', die: '2d6', dmgType: 'slashing', props: ['heavy', 'two-handed'], category: 'martial', kind: 'melee' } };
+  // Heavy : en 2014, désavantage pour une créature Petite seulement (pas sous 13 de Force)
+  const weak = { ...mk({ abilities: { method: 'standard', base: { str: 8, dex: 15, con: 14, int: 13, wis: 12, cha: 10 } } }), inventory: [greatsword] };
+  assert.equal(R.derive(weak).attacks.find((a) => a.nameEn === 'Greatsword').heavyDis, false, 'humain Force 9 : pas de désavantage en 2014');
+  const small = { ...mk({ species: 'srd51/lightfoot', increases: { species: { dex: 2, cha: 1 } } }), inventory: [greatsword] };
+  assert.equal(R.derive(small).attacks.find((a) => a.nameEn === 'Greatsword').heavyDis, true, 'halfelin : désavantage');
+  const w24 = R.newSheet({ name: 'W', classes: [{ id: 'fighter', level: 1 }], species: 'human', abilities: { str: 9 }, inventory: [greatsword] });
+  assert.equal(R.derive(w24).attacks.find((a) => a.nameEn === 'Greatsword').heavyDis, true, '2024 : Force sous 13');
+  // bouclier sans maîtrise : en 2014 il protège (désavantage, pas de sorts) ; en 2024, pas de CA
+  const shield = { name: 'Bouclier', nameEn: 'Shield', cat: 'armor', qty: 1, equipped: true, armor: { srd: 'shield', type: 'shield', base: 2 } };
+  const wz = { ...build('srd51', wizard51()), inventory: [shield] };
+  const dw = R.derive(wz);
+  assert.equal(dw.ac, 10 + 2 + 2, 'Dex +2 et bouclier +2');
+  assert.ok(dw.warnings.some((x) => x.code === 'shield-untrained'));
+  assert.equal(dw.armor.trained, false);
+  assert.equal(R.rollMods(wz, { kind: 'save', ability: 'dex' }).dis, true);
+  const wz24 = R.newSheet({ name: 'W', classes: [{ id: 'wizard', level: 1 }], abilities: { dex: 14 }, inventory: [shield] });
+  assert.equal(R.derive(wz24).ac, 12, '2024 : le bouclier sans formation ne donne rien');
+  // lutte : test en opposition en 2014 (pas de DD sur la fiche), DD 8 + For + maîtrise en 2024
+  assert.equal(R.derive(mk()).grapple, null);
+  assert.equal(R.derive(w24).grapple.dc, 8 - 1 + 2);
+  // épuisement 3 (2014) : désavantage aussi au jet contre la mort, qui est une sauvegarde
+  let down = ap(mk(), 'exhaustion', { value: 3 }).sheet;
+  down = ap(down, 'setHp', { value: 0 }).sheet;
+  assert.equal(R.derive(down).deathSave.dis, true);
+  assert.equal(ap(down, 'deathSave', { given: [15, 4] }).sheet.deathSaves.failure, 1, 'désavantage : le plus petit des deux d20');
+  // repos long : le message dit « la moitié des dés de vie »
+  assert.match(ap(mk(), 'longRest', {}).d, /moitié des dés de vie/);
+  assert.match(ap(mk(), 'longRest', {}, null, 'en').d, /half your Hit Dice/);
+});
