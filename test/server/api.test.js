@@ -200,6 +200,9 @@ test('notifications : révélation du MJ, réponse à une question, mention', as
   assert.ok(Array.isArray(twice.body.items));
   for (const k of ['owner', 'character', 'session', 'parent']) assert.equal((await remy.get(`${E(cid)}?${k}=a&${k}=b`)).status, 200, `entrées ?${k}= répété`);
   assert.equal((await remy.get(`/api/campaigns/${cid}/characters?owner=a&owner=b`)).status, 200, 'personnages ?owner= répété');
+  const mine = (await remy.post(E(cid), { type: 'note', title: 'Lien bancal' })).body;
+  assert.equal((await remy.post(`${E(cid)}/${mine.id}/links`, { to: { a: 1 } })).status, 404, 'lien vers un objet : introuvable, pas 500');
+  assert.equal((await remy.del(`${E(cid)}/${mine.id}/links/zz?kind=a&kind=b`)).status, 200);
 });
 
 test('préférences par campagne (tableau de bord) et profil', async () => {

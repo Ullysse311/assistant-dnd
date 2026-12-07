@@ -604,6 +604,7 @@ function syncLinks(ctx, id, body) {
 
 /** Lien explicite (ex. quête ↔ PNJ) posé depuis l'interface. */
 export function link(ctx, actor, fromId, toId, kind = 'related') {
+  toId = String(toId ?? ''); // revue serveur (2.10) : « to » venu du corps (un objet donnait une erreur 500)
   const a = rowById(ctx, fromId), b = rowById(ctx, toId);
   assertWriteEntry(ctx, actor, a); assertReadEntry(ctx, actor, b);
   ctx.db.prepare('INSERT OR IGNORE INTO entry_links (from_id, to_id, kind) VALUES (?, ?, ?)').run(fromId, toId, str(kind, { max: 40 }));
@@ -611,6 +612,7 @@ export function link(ctx, actor, fromId, toId, kind = 'related') {
   return { ok: true };
 }
 export function unlink(ctx, actor, fromId, toId, kind = 'related') {
+  kind = String(kind); // « ?kind=a&kind=b » arrive en liste
   const a = rowById(ctx, fromId);
   assertWriteEntry(ctx, actor, a);
   ctx.db.prepare('DELETE FROM entry_links WHERE from_id = ? AND to_id = ? AND kind = ?').run(fromId, toId, kind);
