@@ -2,6 +2,25 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.9.0 (7 December 2026) — running the session: scene-by-scene session plan, ambient sound on the table screen, hirelings and followers
+
+**No migration**: session plans, ambiences and followers are entries (types `plan`, `ambiance`, `follower`). Nothing to do for the administrator except deploy the archive. New optional variable `MAX_AUDIO_MB` (20 MB by default): maximum size of an audio file.
+
+In short:
+
+- **Scene-by-scene session plan** [GM]: the session prepared scene by scene (hook, place, NPCs, encounter, handouts, clues, planned time); during the session, the "Current scene" panel of the GM screen gives one-tap actions (reveal, start the encounter, show the place on the table screen, clue found, next scene); what was not played slips to the next session.
+- **Clues to place** [GM]: everything still to reveal, and which scenes each clue can turn up in.
+- **Ambient sound** [GM]: your own audio files (no music supplied), grouped into ambiences ("Tavern", "Forest at night", "Combat") with a background layer and sound effects, volume, loop and fades; you control it from your phone, the table screen plays the sound.
+- **Hirelings and followers** [GM]: porters, torchbearers, guards or guides hired for an outing or for the group, with wages, a share of the loot and a payer; they fight as allies, carry gear in the preparations, and closing the outing settles what they are owed. Morale as a house rule, off by default.
+- **Followers** [players]: a player pays a follower from their sheet (nothing is charged without their consent), sees those of their outing and runs in combat the one the GM entrusts to them.
+
+In detail:
+
+- **Session plan** (M10): GM → Scenes screen (plans, upcoming sessions without a plan, "Tonight", clues to place); scenes reordered with the mouse or the keyboard; each scene links existing entries without copying them (an unreadable entry shows "Entry not accessible"); plan "Only me" or "All GMs"; an outing's guest GM runs the plans of that outing; the session recap shows which scenes were played. The table screen only shows a place or an NPC already published to the group ("Publish and show" in one confirmation). Never visible to players. "Scene-by-scene session plan" module, on by default. A GM screen layout that was already customized gets the "Current scene" panel through "Customize".
+- **Ambient sound** (M11): MP3, OGG/Opus, M4A/AAC, WAV and FLAC, recognized by their first bytes, counted in the campaign's storage, always GM-only; start, crossfade, sound effect on top, pause, master volume, stop everything; the table screen shows "Enable sound" while the browser blocks sound, and the GM sees "sound on", "blocked" or "offline"; optional preview on the GM's phone with headphones; played tracks cached by the table screen. Nothing plays for players. "Ambient sound" module, on by default. The help reminds you that you must have the right to use the files you upload.
+- **Followers** (M12): the same creature sheet as characters' companions (stat block from the campaign's rules version or homebrew content); SRD 5.1 wages for an SRD 5.1 campaign, otherwise a house value the GM sets; payer: a character (consent requested), the group or the guild fund; when loot is shared, after the tithe, the followers' fixed amounts come first, then the shares; deaths and departures noted in the report, rehiring possible; a token on the board in the colour of the player who controls it. Morale: a 2d6 test is offered, never applied on its own. "Hirelings and followers" module, on by default.
+- **For developers**: `shared/scenes.js`, `shared/ambiance.js`, `shared/followers.js`; services `scenes.js`, `ambiance.js`, `followers.js` (the only ones writing their types); the current ambience state is kept in the server's memory (lost on restart); `POST /display/:token/sound` is the only write by a table screen token (in memory, rate-limited).
+
 ## 2.8.0 (7 December 2026) — small extras: quick poll, invitation QR code, full printable sheet, character chronicle, AI usage, your data, admin dashboard
 
 **Migration 016, automatic and additive**: new tables for AI usage (`ai_calls`, `ai_prices`, `ai_caps`), two added columns (`users.deleted_at`, `campaign_quotas.ai_cost_cents`). Nothing is changed or deleted. Nothing for the administrator to do but deploy the archive.

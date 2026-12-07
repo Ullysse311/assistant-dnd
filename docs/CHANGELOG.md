@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 2.9.0 (7 décembre 2026) — conduite de séance : plan de séance en scènes, ambiance sonore sur l'écran de table, suivants et mercenaires
+
+**Pas de migration** : les plans de séance, les ambiances et les suivants sont des entrées (types `plan`, `ambiance`, `follower`). Rien à faire pour l'administrateur, sinon déployer l'archive. Nouvelle variable facultative `MAX_AUDIO_MB` (20 Mo par défaut) : taille maximale d'un fichier audio.
+
+En bref :
+
+- **Plan de séance en scènes** [MJ] : la soirée préparée scène par scène (accroche, lieu, PNJ, rencontre, documents, indices, durée prévue) ; pendant la soirée, le panneau « Scène en cours » de l'écran du MJ donne les gestes en un toucher (révéler, lancer la rencontre, montrer le lieu sur l'écran de table, indice trouvé, scène suivante) ; ce qui n'a pas été joué glisse à la soirée suivante.
+- **Indices à placer** [MJ] : tout ce qui reste à révéler, et dans quelles scènes chaque indice peut apparaître.
+- **Ambiance sonore** [MJ] : tes fichiers audio (aucune musique fournie), rangés en ambiances (« Taverne », « Forêt la nuit », « Combat ») avec fond et bruitages, volume, boucle et fondus ; tu pilotes depuis ton téléphone, l'écran de table joue le son.
+- **Suivants et mercenaires** [MJ] : porteurs, porte-torches, gardes ou guides engagés pour une sortie ou pour le groupe, avec salaire, part du butin et payeur ; ils combattent comme alliés, portent du matériel dans les préparatifs, et la fin de sortie solde ce qui leur est dû. Moral en règle maison, éteint par défaut.
+- **Suivants** [joueurs] : le joueur paie un suivant depuis sa fiche (rien n'est débité sans son accord), voit ceux de sa sortie et mène au combat celui que le MJ lui confie.
+
+En détail :
+
+- **Plan de séance** (M10) : écran MJ → Scènes (plans, soirées à venir sans plan, « Ce soir », indices à placer) ; scènes réordonnables à la souris ou au clavier ; chaque scène relie les fiches existantes sans les recopier (une fiche illisible s'affiche « Fiche non accessible ») ; plan « Moi seul » ou « Tous les MJ » ; le MJ invité d'une sortie conduit les plans de sa sortie ; le bilan de la soirée dit quelles scènes ont été jouées. L'écran de table ne montre qu'un lieu ou un PNJ déjà publié au groupe (« Publier et montrer » en une confirmation). Jamais visible des joueurs. Module « Plan de séance en scènes », allumé par défaut. Une disposition de l'écran du MJ déjà personnalisée reçoit le panneau « Scène en cours » par « Personnaliser ».
+- **Ambiance sonore** (M11) : MP3, OGG/Opus, M4A/AAC, WAV et FLAC, reconnus à leurs premiers octets, comptés dans la place de la campagne, toujours réservés au MJ ; lancer, fondu enchaîné, bruitage par-dessus, pause, volume général, tout couper ; l'écran de table affiche « Activer le son » tant que le navigateur bloque le son, et le MJ voit « son activé », « bloqué » ou « hors ligne » ; pré-écoute facultative au casque sur le téléphone du MJ ; pistes jouées gardées en cache par l'écran de table. Rien ne joue chez les joueurs. Module « Ambiance sonore », allumé par défaut. L'aide rappelle que tu dois avoir le droit d'utiliser les fichiers que tu envoies.
+- **Suivants** (M12) : même fiche de créature que les compagnons des personnages (bloc de stats de la version de règles de la campagne ou contenu maison) ; salaire du SRD 5.1 pour une campagne en SRD 5.1, sinon valeur maison que le MJ règle ; payeur : un personnage (accord demandé), le groupe ou la caisse de la guilde ; au partage du butin, après la dîme, les sommes fixes des suivants d'abord, puis les parts ; morts et départs notés au rapport, réengagement possible ; jeton sur le plateau à la couleur du joueur qui le contrôle. Moral : test 2d6 proposé, jamais appliqué tout seul. Module « Suivants et mercenaires », allumé par défaut.
+- **Pour les développeurs** : `shared/scenes.js`, `shared/ambiance.js`, `shared/followers.js` ; services `scenes.js`, `ambiance.js`, `followers.js` (seuls à écrire leurs types) ; état de l'ambiance en cours gardé en mémoire par le serveur (perdu au redémarrage) ; `POST /display/:token/sound` est la seule écriture d'un jeton d'écran de table (en mémoire, limitée).
+
 ## 2.8.0 (7 décembre 2026) — petits plus : sondage éclair, QR code d'invitation, fiche complète imprimable, chronique du personnage, suivi de l'IA, tes données, tableau de bord
 
 **Migration 016, automatique et additive** : tables neuves pour le suivi de l'IA (`ai_calls`, `ai_prices`, `ai_caps`), deux colonnes ajoutées (`users.deleted_at`, `campaign_quotas.ai_cost_cents`). Rien n'est modifié ni supprimé. Rien à faire pour l'administrateur, sinon déployer l'archive.
