@@ -178,7 +178,7 @@ function normalize(s, defaultName = 'Sans nom') {
   s.name = str(s.name) || defaultName;
   for (const k of ['player', 'background', 'alignment', 'notes', 'vision']) s[k] = str(s[k]);
   // 2.10 (T4) : version de règles d'une fiche classique et instantané de ses définitions (classic.js), inscrit avant tout calcul
-  const rules = s.rules && typeof s.rules === 'object' && isClassicRuleset(s.rules.ruleset) && registerClassic(s.rules) ? s.rules : null;
+  const rules = s.rules && typeof s.rules === 'object' && isClassicRuleset(s.rules.ruleset) && Object.keys(s.rules.classes || {}).length && registerClassic(s.rules) ? s.rules : null;
   if (rules) s.ruleset = rules.ruleset; else { delete s.rules; if (s.ruleset !== undefined) s.ruleset = 'srd52'; }
   const sp = isClassicId(s.species) && rules?.species?.id !== s.species ? null : getSpecies(s.species);
   s.species = sp ? sp.id : slug(s.species);

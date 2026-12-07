@@ -189,30 +189,31 @@ export function validateClassicCreation(catalog, choices = {}, opts = {}) {
   return { ok: !errors.length, errors, warnings };
 }
 
-// objets d'un texte d'équipement → inventaire (sacs du moteur détaillés), armes et armure reconnues
-function addEquipment(inv, weapons, gear, text) {
+// objets d'un texte d'équipement → inventaire en objets v2 du sac (comme la création 2024) : armes du moteur avec leur profil
+// (sans botte d'arme : règle de 2024), armure et bouclier reconnus, équipés (la première armure seulement) ; sacs détaillés
+function addEquipment(inv, gear, text) {
   for (const { qty, name } of equipmentItems(text)) {
     const n = norm(name);
     const pack = Object.values(PACKS).find((p) => norm(p.en) === n || norm(p.en).replace(/'s /, 's ') === n.replace(/'s /, 's '));
     if (pack) { for (const [id, k] of pack.items) put(inv, id, k * qty); continue; }
-    const w = srdWeapon(name);
+    const w = srdWeapon(name) || (qty > 1 ? srdWeapon(name.replace(/s$/, '')) : null);
     if (w) {
-      put(inv, null, qty, { name: w.fr, nameEn: w.en, cat: 'weapon' });
-      if (!weapons.some((x) => x.id === `w-${w.id}`)) {
-        const props = (w.props || []).map((p) => p.replace(/(^|-)\w/g, (m) => m.toUpperCase())).join(', ');
-        weapons.push({ id: `w-${w.id}`, name: w.fr, nameEn: w.en, die: w.die, ability: w.props?.includes('finesse') ? 'finesse' : w.kind === 'ranged' ? 'dex' : 'str', type: w.type.replace(/^./, (m) => m.toUpperCase()), props,
-          ...(w.range ? { range: w.range } : {}), ...(w.kind === 'ranged' ? { ranged: true } : {}) }); // pas de botte d'arme : règle de 2024
-      }
+      put(inv, null, qty, { name: w.fr, nameEn: w.en, cat: 'weapon', equipped: true,
+        weapon: { srd: w.id, die: w.die, ...(w.versatile ? { versatile: w.versatile } : {}), dmgType: w.type, props: [...w.props], category: w.cat, kind: w.kind, ...(w.range ? { range: w.range } : {}) } });
       continue;
     }
     const a = srdArmor(name) || srdArmor(name.replace(/ armor$/i, ''));
-    if (a && !a.shield && a.type) { put(inv, null, qty, { name: a.fr, nameEn: a.en, cat: 'armor' }); if (!gear.armor) gear.armor = a.id; continue; }
-    if (/^shield$/i.test(name)) { put(inv, 'shield', qty); gear.shield = 2; continue; }
+    if (a && a.type === 'shield') { put(inv, null, qty, { name: a.fr, nameEn: a.en, cat: 'armor', armor: { srd: a.id, type: 'shield', base: a.base }, equipped: !gear.shield }); gear.shield = true; continue; }
+    if (a && a.type) {
+      put(inv, null, qty, { name: a.fr, nameEn: a.en, cat: 'armor', armor: { srd: a.id, type: a.type, base: a.base, ...(a.str ? { str: a.str } : {}), ...(a.stealth ? { stealth: true } : {}) }, equipped: !gear.armor });
+      gear.armor = true;
+      continue;
+    }
     const tool = Object.keys(TOOLS).find((id) => norm(TOOLS[id].en) === n);
     if (tool) { put(inv, tool, qty); continue; }
     const item = Object.keys(ITEMS).find((id) => norm(ITEMS[id].en) === n || norm(ITEMS[id].en) === n.replace(/s$/, ''));
     if (item) { put(inv, item, qty); continue; }
-    put(inv, null, qty, { name, nameEn: name, cat: 'misc' }); // objet du texte sans fiche dans le moteur : gardé tel quel
+    put(inv, null, qty, { name, nameEn: name, cat: 'misc' }); // objet du texte sans fiche dans le moteur (« deux armes courantes ») : gardé tel quel, à préciser avec le MJ
   }
 }
 function put(inv, id, qty, raw = null) {
@@ -244,20 +245,20 @@ export function buildClassicCharacter(catalog, choices = {}, opts = {}) {
   [...(c?.tools?.fixed || []), ...arr(ch.tools?.class), ...(bg?.tools?.fixed || []), ...arr(ch.tools?.background)].map(slug).forEach(addTool);
   const languages = uniq([...(sp?.languages?.fixed || []), ...(bg?.languages?.fixed || []), ...arr(ch.languages).map(str).filter(Boolean)]);
   // équipement : options choisies de la classe (ou son or), puis celui de l'historique
-  const inventory = [], weapons = [], gear = {};
+  const inventory = [], gear = {};
   let gp = bg?.gp || 0;
   const eq = ch.equipment || {};
   if (c) {
     if (eq.gold && c.equipment?.gold) gp += c.equipment.gold;
-    else c.equipment?.lines?.forEach((line, i) => { const k = Number(arr(eq.lines)[i] ?? 0); addEquipment(inventory, weapons, gear, line.options[k] ?? line.options[0]); });
+    else c.equipment?.lines?.forEach((line, i) => { const k = Number(arr(eq.lines)[i] ?? 0); addEquipment(inventory, gear, line.options[k] ?? line.options[0]); });
   }
-  for (const { qty, name } of bg?.equipment || []) addEquipment(inventory, weapons, gear, `${qty} ${name}`);
+  for (const { qty, name } of bg?.equipment || []) addEquipment(inventory, gear, `${qty} ${name}`);
   const rules = rulesSnapshot(ruleset, [c], sp);
   const sheet = newSheet({
     name: str(ch.name) || (opts.lang === 'en' ? 'Unnamed' : 'Sans nom'), player: ch.player, ruleset, rules, species: sp?.id || '', size: sp?.size || 'Medium', speed: sp?.speed || 30,
     vision: sp?.darkvision ? `Darkvision ${sp.darkvision} ft.` : '', background: bg ? bg.en : str(ch.backgroundName), alignment: ch.alignment, notes: ch.notes,
-    classes: c ? [{ id: c.id, level: 1, subclass: c.subclassLevel === 1 ? ch.subclass || '' : '' }] : [], abilities, skills, tools, languages, inventory, weapons,
-    ...(gear.armor ? { armor: gear.armor } : {}), shield: gear.shield || 0, money: { gp },
+    classes: c ? [{ id: c.id, level: 1, subclass: c.subclassLevel === 1 ? ch.subclass || '' : '' }] : [], abilities, skills, tools, languages, inventory, weapons: [],
+    money: { gp },
   }, { lang: opts.lang });
   // sorts du niveau 1 (fiches de la version) : après newSheet, qui inscrit les définitions de la fiche
   const lib = new Map(arr(opts.spells).map((r) => [r.id, r]));

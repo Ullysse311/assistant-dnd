@@ -156,7 +156,13 @@ test('création SRD 5.1 : magicien elfe — PV, sauvegardes, compétences, sorts
   assert.deepEqual(d.slots.map((x) => x.max), [2]);
   assert.deepEqual(d.hitDice, [{ die: 'd6', max: 1, used: 0, available: 1 }]);
   assert.equal(d.ac, 12, 'sans armure : 10 + Dex');
-  assert.ok(d.attacks.some((a) => /dague|dagger|bâton|quarterstaff/i.test(`${a.name} ${a.nameEn || ''}`)), 'arme de départ');
+  // équipement en objets v2 du sac, équipés ; maîtrise des armes nommées de 2014 (dague, bâton…)
+  const weapon = s.inventory.find((x) => x.weapon && x.equipped);
+  assert.ok(weapon && !weapon.weapon.mastery, 'arme équipée, sans botte d’arme (règle de 2024)');
+  const atk = d.attacks.find((a) => a.itemId === weapon.id || a.nameEn === weapon.nameEn);
+  assert.ok(atk, 'ligne d’attaque de l’arme équipée');
+  assert.ok(atk.parts.some((x) => x.en === 'Proficiency' && x.value === 2), 'maîtrise lue dans le texte de la classe');
+  assert.ok(!atk.masteryActive, 'pas de botte d’arme active (2024)');
   const st = R.spellStatus(s, { derived: d })[0];
   assert.deepEqual(st.cantrips, { count: 3, max: 3 });
   assert.equal(st.prepared.max, 4, 'Int +3 + niveau 1');
