@@ -2,6 +2,27 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.10.0 (7 December 2026) — sheets follow the rules version, full release history, complete review
+
+**No migration.** Nothing to do for the administrator except deploy the archive. After the update, every server setting is described in the deployment guide (§ 16) and in `deploy/.env.example`.
+
+In short:
+
+- **Sheets in SRD 5.1, Level Up A5E and Black Flag** [players, GM]: in a campaign that is not on the 2024 rules, guided creation and level up follow the campaign's version (classes, species, backgrounds, spells, feats if the GM allows them); Black Flag's Mechanist and Level Up's Marshal can be created step by step. What the Grimoire does not calculate is listed "to apply by hand".
+- **Full release history** [all]: Help → Release history shows every version since the first, with what concerns you first, details to expand and a search.
+- **Complete review** [all]: the whole app was reviewed (server, screens, rules, documentation); about fifty fixes, listed below.
+- **For the administrator**: deployment guides completed (every variable, backup copies to the PC, new settings after an update).
+
+In detail:
+
+- **2014 version sheets** (T4): a sheet created in an SRD 5.1, A5E or BFRD campaign keeps its version (banner on the sheet) and follows the 2014 rules: species increases (and background increases in A5E), proficiencies and Hit Die of the version's class, Ability Score Improvement at the table's levels, exhaustion levels, a Long Rest that restores half the Hit Point Dice, spell slots and spells known read from the class table. If the GM changes the campaign's version, existing sheets keep theirs (warning on the sheet, sheets per version counted in the settings). GM setting "Rules version feats" (off by default). Multiclassing a 2014 sheet is clearly refused (the sheet is then kept by hand); A5E maneuvers and destiny, Black Flag talents and cultures stay by hand. The Claude connector shows the version, the class table and what stays by hand.
+- **Release history**: pages of five versions, details fetched only when expanded, "What concerns me" / "Everything" filter, a word search across every version, a link from "What's new"; the English release notes now cover every version.
+- **Server review**: the campaign export no longer carries the votes of a secret poll; "my data" sorts entries by type and follows the GM-only types rule; deleting an account hands its followers back to the GM and cancels its payment requests; cloning a campaign keeps ambiences and session plans not yet played; ambiences and followers can only be read by a GM, like plans; archiving a campaign stops the ambience playing; settling followers checks everything before writing; no more 500 errors on a repeated or malformed parameter (every route tried systematically); `docs/API.md` describes every route, and a test keeps it so.
+- **Interface review**: an automatic tour opens every screen for a player, a GM, an administrator and a guest, on a phone and a PC, in French and English (console, overflow, untranslated text, contrast, 44 px touch targets); polls, followers, ambiences, downtime and traps readable in the wiki, search and book (no more "Edit" refused afterwards); "Retry" on every loading error; archived campaign without write buttons; messages suited to a guest; 86 unused texts removed; "Tour of the interface" instead of "What's new in 2.0" in the menu.
+- **Rules review**: the 2024 sheet is compared with the SRD 5.2.1 tables for the 12 classes from level 1 to 20 and multiclassing (no difference); 2014 sheets: the fighter's Extra Attack (3 at level 11, 4 at 20), uses that grow with level (Action Surge, Indomitable, Channel Divinity), pools such as Lay on Hands, resources restored on a Short Rest, no 2024 rule applied (heavy weapons, shields, grappling, death saves, long rest), level prerequisites of A5E feats; hireling wages: SRD 5.2.1 does have a "Hirelings" table (2 gp a day for a skilled hireling, 2 sp otherwise), followers now call it "the version's rules" (2.9.0 called them house values); treasure: +1 to +3 ammunition can now turn up in a hoard.
+- **Documentation review**: player, GM, connector and deployment guides brought back in line with the interface (button names, navigation, features of versions 2.2 to 2.10 in their place), in French and English; help tutorials fixed; the Claude connector describes the campaign's rules reference and its license (it always announced SRD 5.2.1); three tests keep the documentation in line with the code (server variables, entry types and migrations, connector tools).
+- **For developers**: `shared/rules/classic.js` and `classic-creation.js` (adapter from a 2014 version's data to the engine), `GM_ONLY_TYPES` in `server/lib/perms.js`, `test/e2e/scenarios/test_visite.py` (tour of every screen), `api-doc`, `env-doc`, `architecture-doc` and orphan-key tests.
+
 ## 2.9.0 (7 December 2026) — running the session: scene-by-scene session plan, ambient sound on the table screen, hirelings and followers
 
 **No migration**: session plans, ambiences and followers are entries (types `plan`, `ambiance`, `follower`). Nothing to do for the administrator except deploy the archive. New optional variable `MAX_AUDIO_MB` (20 MB by default): maximum size of an audio file.
