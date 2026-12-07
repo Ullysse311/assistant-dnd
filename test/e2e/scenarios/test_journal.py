@@ -127,7 +127,7 @@ def t_remy(b):
         assert re.search(r'\d+ versions parlent de « carte »', count), count
         assert p.locator('.jr-hit').count() >= 3
         assert p.locator('.jr-hit mark').count() >= 3, 'mots trouvés surlignés'
-        assert all('carte' in m.lower() for m in p.locator('.jr-hit mark').all_inner_texts()[:10])
+        assert all('carte' in m.lower() for m in p.locator('.jr-hit mark').all_text_contents()[:10])
         no_overflow(p, 'recherche 390')
         assert not low_contrast(p), low_contrast(p)
         shot(p, 'journal_fr_390_recherche')
