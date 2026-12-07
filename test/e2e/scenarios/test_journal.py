@@ -84,9 +84,11 @@ def t_remy(b):
         assert 'joueur' in p.inner_text('.jr-hint')
         # points « En bref » : ceux du joueur et de tous ; ceux du MJ repliés ; ni développeurs ni tests
         assert p.locator(f'{cur} .jr-brief > .jr-l .jr-it').count() >= 1
-        summ = p.inner_text(f'{cur} .jr-other > summary')
+        # la 2.9.0 a des points du MJ et un point des joueurs : elle sert de repère, quelle que soit la version en service
+        v29 = '.jr-v[data-version="2.9.0"]'
+        summ = p.inner_text(f'{v29} .jr-other > summary')
         assert re.search(r'\d+ points? pour d’autres rôles \(MJ', summ), summ
-        assert not p.is_visible(f'{cur} .jr-other .jr-it'), 'repliés tant qu’on ne les ouvre pas'
+        assert not p.is_visible(f'{v29} .jr-other .jr-it'), 'repliés tant qu’on ne les ouvre pas'
         assert p.locator('.jr-kind').count() == 0
         no_overflow(p, 'journal 390')
         assert not low_contrast(p), low_contrast(p)
@@ -181,7 +183,7 @@ def t_noah(b):
         # le MJ voit ses points ; ceux des joueurs sont repliés
         top = p.locator('.jr-list > .jr-v').first
         assert top.locator('.jr-role[data-role="gm"]').count() >= 1
-        assert 'other roles (player' in top.locator('.jr-other > summary').inner_text()
+        assert 'other roles (player' in p.inner_text('.jr-v[data-version="2.9.0"] .jr-other > summary')
         left = french_left(p); assert not left, f'journal : {left}'
         no_overflow(p, 'journal 1366')
         assert not low_contrast(p), low_contrast(p)
