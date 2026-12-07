@@ -11,7 +11,8 @@
    donne que les jets publiés au groupe, selon les réglages du MJ : afficher, combat seulement, durée, taille).
    2.8 (J8) : sondage éclair de la soirée (question, compte à rebours, barres de résultat ; jamais de nom pour un vote
    secret : le serveur ne les envoie pas), puis son résultat pendant deux minutes. 2.8 (A11) : QR code d'invitation,
-   seulement quand le MJ l'y envoie (15 minutes au plus, retiré dès que le lien sert) ; il prend alors tout l'écran. */
+   seulement quand le MJ l'y envoie (15 minutes au plus, retiré dès que le lien sert) ; il prend alors tout l'écran.
+   2.9 (M11) : ambiance sonore du MJ jouée par l'écran (views/_ambiance-tv.js : lecteur, « Activer le son »). */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
@@ -27,6 +28,7 @@ import { focusFrame, readHtml } from './_tv-donjon.js';
 import { qrSvg } from '../../../shared/qr.js';
 import { tvTimerAttrs, clockNow, ensureTicker } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { pollSummary } from './_sondage-logic.js';
+import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudioActions } from './_ambiance-tv.js'; // 2.9 (M11)
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
 const diceKeyOf = (token) => `${keyOf(token)}/dice`;
@@ -38,20 +40,24 @@ function connect(token) {
   if (esToken === token && es) return;
   disconnect();
   esToken = token;
-  let tm = null, td = null;
+  let tm = null, td = null, ta = null;
   // plusieurs avis d'affilée (un tour qui passe, des PV qui changent) : une seule relecture
   const refresh = () => { if (tm) return; tm = setTimeout(() => { tm = null; store.invalidate(keyOf(token), { exact: true }); }, 300); };
   // un jet de dés : seulement la liste des jets, vite (la carte doit arriver avec le jet)
   const refreshDice = () => { if (td) return; td = setTimeout(() => { td = null; store.invalidate(diceKeyOf(token), { exact: true }); }, 80); };
+  // ambiance sonore (2.9) : seulement ce que l'écran joue, tout de suite (un bruitage doit partir avec le geste du MJ)
+  const refreshAudio = () => { if (ta) return; ta = setTimeout(() => { ta = null; store.invalidate(tvAudioKey(token), { exact: true }); }, 30); };
   const onChange = (e) => {
     let kind = '';
     try { kind = JSON.parse(e.data || '{}').kind || ''; } catch (err) { kind = ''; }
     if (kind === 'dice') { refreshDice(); return; }
+    if (kind === 'ambiance') { refreshAudio(); return; }
     refresh();
     // réglages du MJ (campagne) et combat (« seulement pendant un combat ») changent aussi les jets montrés
     if (kind === 'campaign' || kind === 'combat' || !kind) refreshDice();
+    if (kind === 'campaign' || !kind) refreshAudio(); // module « Ambiance sonore » éteint ou rallumé
   };
-  const both = () => { refresh(); refreshDice(); };
+  const both = () => { refresh(); refreshDice(); refreshAudio(); };
   try {
     es = new EventSource(`${keyOf(token)}/events`);
     es.addEventListener('change', onChange);
@@ -203,12 +209,15 @@ export default {
     const token = ctx.route.id || '';
     const q = ctx.use(keyOf(token), { ttl: 15000 });
     const dq = ctx.use(diceKeyOf(token), { ttl: 15000 });
+    const aq = ctx.use(tvAudioKey(token), { ttl: 15000 });
     if (token && !q.error) connect(token);
     if (token && !q.error && dq.data) setTimeout(() => syncDice(token, dq.data), 0);
     else if (q.error) dropLayer();
+    if (token && !q.error && aq.data) setTimeout(() => tvAudioSync(token, aq.data), 0);
+    else if (q.error) setTimeout(tvAudioDrop, 0); // lien révoqué : silence (une coupure passagère garde le son activé)
     setTimeout(() => holdWake(true), 0);
     const night = ambient();
-    const tools = `<div class="tv-tools"><button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
+    const tools = `<div class="tv-tools">${tvSoundButton(ctx, aq.data)}<button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
       <button type="button" class="btn ghost tv-btn" data-a="tv-full">${icon('layout')}<span>${th('soir.tv.full')}</span></button></div>`;
     if (q.loading && !q.data) return `<div class="tv" data-key="tv-load"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><p class="tv-big tv-muted">${th('soir.tv.loading')}</p></div>`;
     if (q.error || !q.data) return `<div class="tv" data-key="tv-bad"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><div class="tv-panel"><p class="tv-big">${th('soir.tv.invalid')}</p><p class="tv-muted">${th('soir.tv.invalidHint')}</p></div></div>`;
@@ -234,14 +243,15 @@ export default {
     const idle = !c && !rev && !poll ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
     const solo = c && !rev && !quote && !poll;
-    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${turn}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${quote}</div>`;
+    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${tvSoundAsk(ctx, aq.data)}${turn}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${quote}</div>`;
     // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
     const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
     return `<div class="tv${c ? ' tv-fight' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
-  onLeave() { disconnect(); dropLayer(); holdWake(false); },
+  onLeave() { disconnect(); dropLayer(); tvAudioDrop(); holdWake(false); },
   actions: {
+    ...tvAudioActions,
     'tv-full': () => {
       const el = document.documentElement;
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});

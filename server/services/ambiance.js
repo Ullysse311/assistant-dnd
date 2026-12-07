@@ -102,7 +102,7 @@ const cleanAmbName = (v) => {
   if (!n) throw bad('Champ « nom » obligatoire.', 'missing_field', { field: 'nom' });
   return n;
 };
-const announce = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'ambiance', action: 'list' }, (a) => !!a.isGm);
+const announce = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'ambiance', action: 'list' }, (a) => !!a.isGm || !!a.display); // l'écran : « Activer le son » dès la première ambiance
 
 /** Ambiances, fichiers audio et bornes (écran Ambiance du MJ). */
 export function library(ctx, actor) {
