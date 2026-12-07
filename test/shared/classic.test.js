@@ -344,3 +344,36 @@ test('règles de 2014 sur la fiche : épuisement par palier (désavantage, vites
   w = ap(w, 'exhaustion', { value: 2 }).sheet;
   assert.equal(R.derive(w).d20malus, 4);
 });
+
+// ------------------------------------------------------------ revue 2.10 (règles et données)
+const fighter51 = (over = {}) => ({ name: 'Bram', classId: 'srd51/fighter', species: 'srd51/human', background: 'srd51/acolyte', abilities: { method: 'standard', base: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 } },
+  increases: { species: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 } }, skills: { class: ['athletics', 'perception'], background: [], species: [] }, tools: { class: [], background: [] },
+  languages: ['Dwarvish', 'Elvish'], equipment: { lines: [0, 0, 0, 0] }, ...over });
+const atLevel = (s, id, level) => ap(s, 'setField', { path: 'classes', value: [{ id, level }] }).sheet;
+
+test('revue 2.10 : attaques et ressources de 2014 lues avec leurs paliers (guerrier 20, Fougue, Inflexible, Conduit divin, Forme sauvage, Imposition des mains)', () => {
+  const f = cls('srd51', 'fighter');
+  assert.deepEqual(f.attacks, { 5: 2, 11: 3, 20: 4 }, '« three when you reach 11th level … and to four when you reach 20th level »');
+  const res = (c, id) => c.resources.find((r) => r.id === id);
+  assert.deepEqual(res(f, 'c-action-surge').max, { 2: 1, 17: 2 });
+  assert.deepEqual(res(f, 'c-indomitable').max, { 9: 1, 13: 2, 17: 3 });
+  assert.equal(res(f, 'c-indomitable').rec, 'long');
+  assert.deepEqual(res(cls('srd51', 'cleric'), 'c-channel-divinity').max, { 2: 1, 6: 2, 18: 3 });
+  assert.equal(res(cls('srd51', 'cleric'), 'c-channel-divinity').rec, 'short');
+  assert.deepEqual(res(cls('srd51', 'druid'), 'c-wild-shape').max, { 2: 2 });
+  assert.deepEqual(res(cls('srd51', 'paladin'), 'c-lay-on-hands'), { id: 'c-lay-on-hands', en: 'Lay on Hands', fr: res(cls('srd51', 'paladin'), 'c-lay-on-hands').fr, max: { per: 5 }, rec: 'long', from: 1, pool: true });
+  // Inspiration bardique : repos long, puis repos court dès le niveau 5 (Font of Inspiration ; Greater Hex de la Sorcière BFRD)
+  assert.deepEqual(res(cls('srd51', 'bard'), 'c-bardic-inspiration').rec, { 1: 'long', 5: 'short' });
+  assert.deepEqual(res(cls('bfrd', 'bard'), 'c-bardic-inspiration').rec, { 1: 'long', 5: 'short' });
+  assert.deepEqual(res(cls('bfrd', 'witch'), 'c-hex').rec, { 1: 'long', 5: 'short' });
+  assert.deepEqual(cls('bfrd', 'fighter').attacks, { 5: 2, 9: 3, 17: 4 });
+  // sur la fiche
+  const s = R.buildClassicCharacter(load('srd51').cat, fighter51(), { spells: load('srd51').spells, now: AT }).sheet;
+  assert.equal(R.derive(atLevel(s, 'srd51/fighter', 19)).attacksPerAction, 3);
+  const d20 = R.derive(atLevel(s, 'srd51/fighter', 20));
+  assert.equal(d20.attacksPerAction, 4);
+  const r = Object.fromEntries(d20.resources.map((x) => [x.id, x]));
+  assert.equal(r['c-action-surge'].max, 2);
+  assert.equal(r['c-indomitable'].max, 3);
+  assert.ok(!d20.classic.manual.some((m) => m.en === 'Indomitable'), 'Inflexible : compté par la fiche');
+});
