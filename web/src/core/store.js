@@ -109,27 +109,187 @@ function invalidateBoards(base) {
 }
 
 const SCENE_TYPES = ['plan', 'session', 'npc', 'place', 'clue', 'handout', 'encounter', 'expedition'];
-/** Correspondance événement temps réel → clés à recharger. */
+
+/* ------------------------------------------------------------------------------------------------------------------
+   2.13 (BK1, temps réel v2) : un événement numéroté (`seq`) porte l'objet tel que CE compte a le droit de le lire
+   (`item`, calculé par le serveur avec le chemin de lecture) ; le store l'applique aux clés qu'il sait tenir exactement
+   (même résultat qu'une relecture) et relit le reste (« repli relis »). Un événement rejoué après une coupure
+   (`replay`), un événement sans objet (écran, effacement) ou venu d'un serveur 2.12 : relectures comme avant.
+   ------------------------------------------------------------------------------------------------------------------ */
+/** Valeur en cache fraîche (ni périmée, ni en cours de relecture) : seule celle-là peut être modifiée sur place. */
+const fresh = (k) => { const e = entry(k); return e && e.status === 'ok' && !e.stale && !e.promise && e.data !== undefined ? e : null; };
+const markStale = (k) => { const e = entry(k); if (e) { cache.set(k, { ...e, stale: true, inval: ++seq }); emit(k); } };
+/** Marque comme périmées les clés pour lesquelles pred(k) est vrai. */
+export function invalidateWhere(pred) { for (const k of [...cache.keys()]) if (pred(k)) markStale(k); }
+const paramsOf = (k) => { const i = k.indexOf('?'); return new URLSearchParams(i < 0 ? '' : k.slice(i + 1)); };
+const ORDER = {
+  // tri par défaut des listes d'entrées (services/entries.js list) : épinglées d'abord, puis la plus récemment modifiée
+  updated: (a, b) => (Number(!!b.pinned) - Number(!!a.pinned)) || cmp(b.updatedAt, a.updatedAt) || cmp(a.id, b.id),
+  created: (a, b) => cmp(b.createdAt, a.createdAt) || cmp(a.id, b.id),
+};
+function cmp(a, b) { return a === b ? 0 : (a ?? '') < (b ?? '') ? -1 : 1; }
+
+/**
+ * Applique une entrée (ou son retrait) à une liste en cache { items, next? } triée par `order`. matches : l'entrée
+ * appartient-elle à cette liste ? Rend la nouvelle liste, ou null quand on ne peut pas être exact (relire).
+ * @param {{ items: any[], next?: any }} data @param {string} id @param {any} item null : retrait
+ * @param {boolean} matches @param {(a: any, b: any) => number} order @param {number} limit
+ */
+export function listApply(data, id, item, matches, order, limit) {
+  if (!data || !Array.isArray(data.items)) return null;
+  const i = data.items.findIndex((x) => x && x.id === id);
+  const more = data.next != null;
+  if (!item || !matches) {
+    if (i < 0) return data;
+    if (more) return null; // une ligne de la page suivante remonterait : relire
+    return { ...data, items: data.items.filter((_, k) => k !== i) };
+  }
+  if (i < 0 && (more || data.items.length >= limit)) return null; // place inconnue (pages suivantes) : relire
+  const items = i < 0 ? [...data.items, item] : data.items.map((x, k) => (k === i ? item : x));
+  items.sort(order);
+  if (more && items.at(-1)?.id === id) return null; // descendue en bas de la page : sa place est peut-être plus loin
+  return { ...data, items };
+}
+const SAFE_LIST = new Set(['type', 'limit', 'full', 'sort', 'withChildren']);
+/** Entrée → liste d'entrées …/entries?… : exacte seulement pour une liste complète (full) filtrée par type au plus. */
+function entryList(k, type, id, item, gone) {
+  const q = paramsOf(k);
+  const keys = [...q.keys()];
+  const types = (q.get('type') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const e = fresh(k);
+  const inList = !!e && Array.isArray(e.data?.items) && e.data.items.some((x) => x && x.id === id);
+  const typeOk = (t) => !types.length || types.includes(t);
+  const exactable = e && keys.every((x) => SAFE_LIST.has(x)) && ['1', 'true'].includes(q.get('full') || '') && q.get('sort') !== 'title';
+  // repli : relire les listes qui la contiennent ou qui pourraient la contenir (même règle que la 2.12, par type)
+  if (!exactable) { if (inList || typeOk(item?.type || type)) markStale(k); return; }
+  const matches = !!item && typeOk(item.type) && (q.has('withChildren') || !item.parentId);
+  const limit = Number(q.get('limit')) || 50;
+  const next = listApply(e.data, id, gone ? null : item, matches, q.get('sort') === 'created' ? ORDER.created : ORDER.updated, limit);
+  if (next === null) markStale(k); else if (next !== e.data) set(k, next);
+}
+
+/** Événement d'entrée numéroté (v2) : objet appliqué aux listes complètes, au fil de la soirée et aux soirées en cours. */
+function applyEntry(base, evt) {
+  const p = `${base}/entries`;
+  const id = evt.id;
+  const gone = evt.action === 'deleted' || !!evt.gone || !evt.item;
+  const item = gone ? null : evt.item;
+  // le détail de l'entrée et de celles qui la montrent (parent, liens) : relu s'il est affiché (contexte : commentaires,
+  // liens, enfants) ; le plateau d'une carte seulement si c'est elle (brouillard, réglages)
+  for (const x of [id, ...(Array.isArray(evt.rel) ? evt.rel : [])]) {
+    const d = `${p}/${x}`;
+    invalidateWhere((k) => (k === d || k.startsWith(d + '?') || k.startsWith(d + '/')) && (!k.startsWith(d + '/board') || (x === id && evt.type === 'map')));
+  }
+  for (const k of [...cache.keys()]) {
+    if (k.startsWith(p + '?')) {
+      if (k.includes('trash=')) { markStale(k); continue; }
+      entryList(k, evt.type, id, item, gone);
+    } else if (k.startsWith(`${base}/sessions/`) && k.endsWith('/feed')) {
+      // fil d'une soirée (services/sessions.js feed : entrées rattachées, de la plus ancienne à la plus récente, 500 au plus)
+      const sid = k.slice(`${base}/sessions/`.length, -'/feed'.length);
+      const e = fresh(k);
+      if (!e) { if (item?.sessionId === sid || evt.type === 'session') markStale(k); continue; }
+      const next = listApply(e.data, id, item, !!item && item.sessionId === sid, (a, b) => -ORDER.created(a, b), 500);
+      if (next === null) markStale(k); else if (next !== e.data) set(k, next);
+    } else if (k === `${base}/sessions/live` && evt.type === 'session') {
+      const e = fresh(k);
+      const next = e && listApply(e.data, id, item, !!item && item.data?.status === 'live' && !item.parentId, ORDER.updated, 10);
+      if (!next) markStale(k); else if (next !== e.data) set(k, next);
+    }
+  }
+}
+
+/** Personnage (v2) : la ligne reçue remplace la sienne dans les listes et le détail ; ses sous-ressources sont relues. */
+function applyCharacter(base, evt) {
+  const p = `${base}/characters`;
+  const id = evt.id;
+  const it = evt.item;
+  for (const k of [...cache.keys()]) {
+    if (k === p || k.startsWith(p + '?')) {
+      const e = fresh(k);
+      if (!e || !Array.isArray(e.data?.items)) { markStale(k); continue; }
+      const q = paramsOf(k);
+      const owner = q.get('owner'), status = q.get('status');
+      const matches = (!owner || (owner === 'me' ? it.mine : it.ownerId === owner)) && (!status || it.status === status);
+      const i = e.data.items.findIndex((x) => x && x.id === id);
+      const old = i >= 0 ? e.data.items[i] : null;
+      // place dans la liste (statut, puis nom) : changée → relire ; absente → relire (création)
+      if (!matches) { if (old) set(k, { ...e.data, items: e.data.items.filter((_, j) => j !== i) }); continue; }
+      if (!old || old.name !== it.name || old.status !== it.status) { markStale(k); continue; }
+      set(k, { ...e.data, items: e.data.items.map((x, j) => (j === i ? it : x)) });
+    } else if (k === `${p}/${id}`) {
+      const { active: _a, ...detail } = it;
+      set(k, detail);
+    } else if (k.startsWith(`${p}/${id}/`) || k.startsWith(`${p}/${id}?`)) markStale(k);
+  }
+}
+
+/** Combat (v2) : le combat reçu (tel que ce compte le voit) devient le combat en cours, et sa ligne dans l'historique. */
+function applyCombat(base, evt) {
+  const it = evt.item;
+  for (const k of [...cache.keys()]) {
+    if (k === `${base}/combat`) {
+      const cur = entry(k)?.data?.current;
+      if (it.status === 'active') set(k, { current: it });
+      else if (!cur || cur.id === it.id) set(k, { current: null });
+    } else if (k === `${base}/combats/${it.id}`) set(k, it);
+    else if (k === `${base}/combats` || k.startsWith(`${base}/combats?`)) {
+      const e = fresh(k);
+      if (!e || !Array.isArray(e.data?.items)) { markStale(k); continue; }
+      const i = e.data.items.findIndex((x) => x && x.id === it.id);
+      const limit = Number(paramsOf(k).get('limit')) || 20;
+      if (i >= 0) set(k, { ...e.data, items: e.data.items.map((x, j) => (j === i ? it : x)) });
+      else if (evt.action === 'created') set(k, { ...e.data, items: [it, ...e.data.items].slice(0, limit) });
+      else markStale(k);
+    }
+  }
+  // plateaux projetés (joueurs) : un combattant caché qui change cache ou montre son jeton ; le MJ et l'auteur de la
+  // carte voient tout le plateau (canEdit), le combat n'y change rien
+  invalidateWhere((k) => k.startsWith(`${base}/entries/`) && k.endsWith('/board') && entry(k)?.data?.canEdit !== true);
+}
+
+/** Jet de dés (v2) : ajouté en tête des historiques (sauf « mes jets », relus) ; statistiques relues. */
+function applyDice(base, evt) {
+  const p = `${base}/dice`;
+  for (const k of [...cache.keys()]) {
+    if (!(k === p || k.startsWith(p + '?'))) { if (k.startsWith(`${p}/stats`)) markStale(k); continue; }
+    const q = paramsOf(k);
+    const e = fresh(k);
+    if (!e || !Array.isArray(e.data?.items) || q.get('mine') === '1') { markStale(k); continue; }
+    if (e.data.items.some((x) => x && x.id === evt.id)) continue;
+    set(k, { ...e.data, items: [evt.item, ...e.data.items].slice(0, Number(q.get('limit')) || 30) });
+  }
+}
+
+/** Correspondance événement temps réel → clés à recharger (ou à mettre à jour sur place, v2). */
 export function onEvent(evt) {
   const base = `/api/campaigns/${evt.cid}`;
+  // v2 : événement numéroté, en direct (pas un rejeu), avec l'objet tel que ce compte peut le lire
+  const v2 = typeof evt.seq === 'number' && !evt.replay;
+  const hasItem = v2 && evt.item && typeof evt.item === 'object';
   // « Premiers pas » (views/_aide.js) : cochés d'après ce qui vient d'être fait (requête légère, relue si affichée)
   if (['entry', 'character', 'dice', 'homebrew', 'member'].includes(evt.kind)) invalidate(`${base}/first-steps`, { exact: true });
   // 2.9 (M10) : plans de séance (vue Scènes, panneau « Scène en cours ») : le plan, sa soirée et les fiches reliées
   if (evt.kind === 'entry' && SCENE_TYPES.includes(evt.type)) invalidate(`${base}/scenes`);
   switch (evt.kind) {
-    case 'entry': invalidateEntries(base, evt.type); invalidate(`${base}/search`); invalidate(`${base}/activity`); if (evt.type === 'expedition') invalidate(`${base}/expeditions/`); break; // préparatifs (2.4, J2)
+    case 'entry':
+      if (v2 && (hasItem || evt.gone || evt.action === 'deleted')) applyEntry(base, evt); else invalidateEntries(base, evt.type);
+      invalidate(`${base}/search`); invalidate(`${base}/activity`); if (evt.type === 'expedition') invalidate(`${base}/expeditions/`); break; // préparatifs (2.4, J2)
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés
     // 2.10 (T4) : …/classic compte les fiches par version de règles (réglages du MJ)
-    case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); invalidate(`${base}/classic`); break;
+    // v2 : le combat en cours où elle figure est annoncé par le serveur avec son propre objet
+    case 'character':
+      if (hasItem) { applyCharacter(base, evt); invalidate(`${base}/combats`); invalidate(`${base}/activity`); if (evt.action !== 'updated') invalidate(`${base}/classic`); break; }
+      invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); invalidate(`${base}/classic`); break;
     // un combattant qui apparaît (ou se cache) change aussi les jetons que voit chacun (plateau de jeu, 2.2)
-    case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidateBoards(base); break;
-    case 'board': invalidate(`${base}/entries/${evt.id}/board`, { exact: true }); break;
+    case 'combat': if (hasItem) { applyCombat(base, evt); break; } invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidateBoards(base); break;
+    case 'board': if (hasItem) set(`${base}/entries/${evt.id}/board`, evt.item); else invalidate(`${base}/entries/${evt.id}/board`, { exact: true }); break;
     // suivants et mercenaires (2.9, M12) : la liste, et les préparatifs des expéditions (charge des porteurs)
     case 'followers': invalidate(`${base}/followers`); invalidate(`${base}/expeditions/`); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
     // réglages : le temps qui passe éteint les torches et change la lumière du dehors (vision du plateau, 2.5)
     case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); invalidate(`${base}/classic`); break;
-    case 'dice': invalidate(`${base}/dice`); break;
+    case 'dice': if (hasItem) applyDice(base, evt); else invalidate(`${base}/dice`); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
     case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); break;
     case 'notification': invalidate('/api/notifications'); break;
@@ -144,4 +304,4 @@ export function onEvent(evt) {
   }
 }
 
-export const store = { use, get, set, patch, fetch: fetchKey, invalidate, retryFailed, clear, onChange, track, onEvent };
+export const store = { use, get, set, patch, fetch: fetchKey, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent };
