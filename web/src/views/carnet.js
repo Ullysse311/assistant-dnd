@@ -8,7 +8,7 @@ import { app } from '../core/app.js';
 import { debounce } from '../core/util.js';
 import {
   espNav, skel, visChip, remember, entryById, quickNote, savePatch, setVisibility, createEntry, findTwin, addTestimony,
-  confirmFirstGroup, refreshEntries, privateNotesPanel, flavor, visLabel,
+  confirmFirstGroup, refreshEntries, privateNotesPanel, flavor, visLabel, errorBox, writable,
 } from './_espace.js';
 import { noteTitle, extractTags, findTrigger, replaceToken, applyLinks, paragraphs, normTitle } from './_espace-logic.js';
 import { mdEntry, rememberTitles } from './_shared.js';
@@ -179,7 +179,7 @@ function noteItem(ctx, e) {
       <span class="grow"></span>${visChip(ctx, e)}</div>
     <div class="prose esp-note-b${long && !open ? ' esp-clamp' : ''}" data-note-body="${esc(e.id)}" id="nb-${esc(e.id)}">${withTags(ctx, mdEntry(ctx, e, e.body || e.title))}</div>
     ${long ? `<button type="button" class="btn ghost sm esp-more" data-a="c-expand" data-id="${esc(e.id)}" aria-expanded="${open}" aria-controls="nb-${esc(e.id)}">${icon(open ? 'chevu' : 'chevd')}<span>${th(open ? 'espace.note.less' : 'espace.note.readMore')}</span></button>` : ''}
-    ${mine && ctx.role !== 'guest' ? `<div class="row esp-note-a">
+    ${mine && writable(ctx) ? `<div class="row esp-note-a">
       <button type="button" class="btn ghost sm" data-a="c-edit" data-id="${esc(e.id)}" title="${th('dash.edit')}">${icon('edit')}<span>${th('dash.edit')}</span></button>
       <button type="button" class="btn ghost sm" data-a="c-passage" data-id="${esc(e.id)}" title="${th('espace.passage.publish')}">${icon('send')}<span>${th('espace.passage.publish')}</span></button>
       ${shared ? `<button type="button" class="btn ghost sm" data-a="c-unpub" data-id="${esc(e.id)}" title="${th('espace.note.unpublish')}">${icon('lock')}<span>${th('espace.note.unpublish')}</span></button>` : ''}
@@ -210,15 +210,15 @@ function render(ctx) {
   const head = `<header class="view-h" data-key="head"><div><h1>${esc(title)}</h1><p>${th('espace.carnet.intro')}</p></div></header>`;
   let list;
   if (q.loading) list = `<div class="card">${skel(4)}</div>`;
-  else if (q.error) list = `<div class="banner bad">${icon('x')}<p>${esc(q.error.message)}</p></div>`;
+  else if (q.error) list = errorBox(ctx, q.error, key);
   else if (!items.length) {
-    list = `<div class="card empty" data-key="empty"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p>${th(f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : ctx.role === 'guest' ? 'espace.moi.guest' : 'espace.note.none')}</p>
-      ${f === 'all' && !ctx.ui.q && !ctx.ui.tag && ctx.role !== 'guest' ? `<button type="button" class="btn primary" data-a="c-focus">${icon('plus')}<span>${th('espace.note.first')}</span></button>` : ''}</div>`;
+    list = `<div class="card empty" data-key="empty"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p>${th(f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : ctx.role === 'guest' ? 'espace.moi.guest' : ctx.campaign?.archivedAt ? 'cv.archived.sub' : 'espace.note.none')}</p>
+      ${f === 'all' && !ctx.ui.q && !ctx.ui.tag && writable(ctx) ? `<button type="button" class="btn primary" data-a="c-focus">${icon('plus')}<span>${th('espace.note.first')}</span></button>` : ''}</div>`;
   } else {
     list = `<ul class="esp-notes" data-key="list-${esc(f)}">${items.map((e) => (f === 'trash' ? trashItem(ctx, e) : noteItem(ctx, e))).join('')}</ul>
       ${next && f !== 'trash' ? `<div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-a="c-more" data-next="${esc(next)}">${icon('down')}<span>${th('espace.note.more')}</span></button></div>` : ''}`;
   }
-  return `${head}${espNav(ctx, 'carnet')}${ctx.role === 'guest' ? '' : composer(ctx)}${filters(ctx, q.data?.items || [])}${f === 'all' ? pendingNotes(ctx) : ''}${list}`;
+  return `${head}${espNav(ctx, 'carnet')}${writable(ctx) ? composer(ctx) : ''}${filters(ctx, q.data?.items || [])}${f === 'all' ? pendingNotes(ctx) : ''}${list}`;
 }
 
 /** Notes écrites hors ligne, encore dans la file d'envoi : visibles (grisées) pour ne pas être retapées. */

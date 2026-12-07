@@ -218,6 +218,19 @@ test('livre de campagne (revue de l’interface, 2.10) : un sondage du fil vient
   assert.ok(feed.filter((f) => f.type !== 'poll').every((f) => !('poll' in f)), 'les autres lignes du fil ne changent pas');
 });
 
+test('campagne archivée (revue de l’interface, 2.10) : le sondage reste lisible, sans geste proposé (voter, fermer, retirer)', async () => {
+  const before = (await P.gm.get(`${B}/entries/${pid}`)).body.poll;
+  assert.equal(before.canRemove, true);
+  srv.ctx.db.prepare('UPDATE campaigns SET archived_at = ? WHERE id = ?').run(new Date().toISOString(), P.cid);
+  try {
+    const p = (await P.gm.get(`${B}/entries/${pid}`)).body.poll;
+    assert.equal(p.question, 'Le pont ou la forêt ?');
+    assert.deepEqual([p.canVote, p.canClose, p.canRemove], [false, false, false]);
+  } finally {
+    srv.ctx.db.prepare('UPDATE campaigns SET archived_at = NULL WHERE id = ?').run(P.cid);
+  }
+});
+
 // ------------------------------------------------------------ A11 : invitation par QR code sur l'écran de table
 test('invitation sur l’écran de table : geste du MJ seulement, adresse à scanner, jamais en base', async () => {
   const inv = (await P.gm.post(`${B}/invites`, { role: 'player', days: 7 })).body;

@@ -51,7 +51,8 @@ export const typeLabel = (type) => (has('wiki.type.' + type) ? t('wiki.type.' + 
 export const typesLabel = (type) => (has('wiki.types.' + type) ? t('wiki.types.' + type) : typeLabel(type));
 
 // ------------------------------------------------------------ rôles, membres, personnages
-export const canCreate = (ctx) => !!ctx.role && ctx.role !== 'guest';
+// campagne archivée (2.6) : lecture seule, le serveur refuse l'écriture → gestes d'écriture masqués (revue de l'interface, 2.10)
+export const canCreate = (ctx) => !!ctx.role && ctx.role !== 'guest' && !ctx.campaign?.archivedAt;
 export const isGm = (ctx) => ctx.role === 'gm';
 /**
  * Visibilité proposée pour une nouvelle fiche ou quête : la préférence du compte (Réglages → « Visibilité par défaut »,

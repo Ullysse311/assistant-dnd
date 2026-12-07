@@ -85,7 +85,7 @@ function playerRender(ctx) {
     }).join('')}</div>` : emptyBox(ctx, 'mj.box.mineEmpty');
   }
   const banner = answers.length ? `<div class="banner ok mj-notice" data-key="notice" role="status">${icon('mjBell')}<div class="grow"><b>${th('mj.box.newAnswers', { n: answers.length })}</b><div class="small mj-notice-l">${answers.slice(0, 3).map((n) => `<button type="button" class="mj-linkbtn" data-a="box-goto" data-id="${esc(n.payload?.entryId || '')}">${icon('chev')}<span>${esc(n.payload?.title || '')}</span></button>`).join('')}</div></div><button type="button" class="btn sm" data-a="box-seen">${icon('check')}<span>${th('mj.box.markRead')}</span></button></div>` : '';
-  return `${head(ctx, 'nav.boite', 'mj.box.intro', '', '')}${banner}${canCreate(ctx) ? writeForm(ctx) : `<p class="banner">${icon('lock')}${th('mj.guest')}</p>`}
+  return `${head(ctx, 'nav.boite', 'mj.box.intro', '', '')}${banner}${canCreate(ctx) ? writeForm(ctx) : `<p class="banner">${icon('lock')}${th(ctx.campaign?.archivedAt ? 'cv.archived.sub' : 'mj.guest')}</p>`}
     <section aria-labelledby="mj-mine-h" data-key="mine"><h2 id="mj-mine-h" class="mj-h2">${th('mj.box.mine')}</h2>${list}</section>`;
 }
 

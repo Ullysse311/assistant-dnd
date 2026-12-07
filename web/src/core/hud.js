@@ -43,7 +43,8 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   if (!c?.sheet) return '';
   let d;
   try { d = derive(c.sheet); } catch (e) { return ''; }
-  const own = (c.access === 'owner' || c.mine) && ctx.role !== 'guest';
+  // campagne archivée : lecture seule, rien ne se touche (revue de l'interface, 2.10)
+  const own = (c.access === 'owner' || c.mine) && ctx.role !== 'guest' && !ctx.campaign?.archivedAt;
   const hp = d.hp || { current: 0, max: 0, temp: 0 };
   const cur = Number(hp.current) || 0, max = Number(hp.max) || 0, temp = Number(hp.temp) || 0;
   const name = String(c.name || '').trim();
@@ -64,7 +65,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
     ? `<button type="button" class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" data-a="g1-explain" data-k="ac" data-char="${esc(c.id)}" aria-label="${esc(`${t('fd.hud.acLong', { n: acN })}${acWhy} — ${t('fd.hud.acTap')}`)}">${acInner}</button>`
     : `<span class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" role="img" aria-label="${esc(t('fd.hud.acLong', { n: acN }) + acWhy)}">${acInner}</span>`;
   const insp = !!c.sheet.inspiration;
-  const inspEl = `<button type="button" class="hud-stat hud-insp${insp ? ' on' : ''}" data-a="hud-insp" data-id="${esc(c.id)}" aria-pressed="${insp}" aria-label="${esc(t(insp ? 'fd.hud.inspOn' : 'fd.hud.inspOff'))}" title="${esc(termText('Heroic Inspiration', 'Inspiration héroïque'))}"${own ? '' : ' disabled'}>${icon('star')}</button>`;
+  const inspEl = `<button type="button" class="hud-stat hud-insp${insp ? ' on' : ''}" data-a="hud-insp" data-id="${esc(c.id)}"${own ? '' : ' disabled'} aria-pressed="${insp}" aria-label="${esc(t(insp ? 'fd.hud.inspOn' : 'fd.hud.inspOff'))}" title="${esc(termText('Heroic Inspiration', 'Inspiration héroïque'))}"${own ? '' : ' disabled'}>${icon('star')}</button>`;
   // emplacements : total disponible (sorts) et magie de pacte, détail dans le nom accessible
   const slots = (d.slots || []).reduce((a, s) => ({ n: a.n + (Number(s.available) || 0), m: a.m + (Number(s.max) || 0) + (Number(s.extra) || 0) }), { n: 0, m: 0 });
   const pact = d.pact?.max ? d.pact : null;

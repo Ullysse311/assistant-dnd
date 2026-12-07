@@ -3,7 +3,7 @@
    page, attribution SRD. « Imprimer / enregistrer en PDF » ouvre la boîte d'impression du navigateur. */
 import { themeInfo } from '../core/theme.js';
 import { emblem } from '../core/icons.js';
-import { attributionHtml, skel, typeName } from './_outils.js';
+import { attributionHtml, skel, typeName, loadError } from './_outils.js';
 import { vocabWord } from '../../../shared/modules.js';
 import { countsHtml, timelineHtml, classLineOf } from './_chronique.js'; // 2.8 (J7) : annexe des chroniques
 import { pollSummary } from './_sondage-logic.js';
@@ -42,7 +42,7 @@ export default {
       <button type="button" class="btn primary" data-a="ou-print"${q.data ? '' : ' disabled'}>${icon('printer')}<span>${th('outils.book.print')}</span></button>
       <p class="hint grow">${th('outils.book.printHint')}</p></div>`;
     if (q.loading) return `${tools}<div class="card">${skel(6)}</div>`;
-    if (q.error) return `${tools}<div class="card"><p class="bad">${esc(q.error.message)}</p></div>`;
+    if (q.error) return `${tools}${loadError(q.error, ctx.path('/book'))}`;
     const b = q.data || {};
     const sessions = b.sessions || [];
     const wiki = b.wiki || [];

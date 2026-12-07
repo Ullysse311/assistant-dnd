@@ -1,4 +1,5 @@
-// Revue complète de l'interface (2.10) : clés de traduction orphelines, langue des termes de jeu, nom de chaque type de fiche
+// Revue complète de l'interface (2.10) : clés de traduction orphelines, langue des termes de jeu, nom de chaque type de fiche,
+// « Réessayer » des messages d'erreur
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 globalThis.document ??= { documentElement: { lang: '' } };
 const { provideDicts, setLang, setTermsStyle, term, t, has } = await import('../../web/src/core/i18n.js');
+const { store } = await import('../../web/src/core/store.js');
 import fr from '../../web/src/i18n/fr.js';
 import en from '../../web/src/i18n/en.js';
 import parts from '../../web/src/i18n/parts/index.js';
@@ -74,4 +76,18 @@ test('fiches tenues depuis leur propre écran : icône et écran d’accueil con
   for (const type of ['poll', 'plan', 'ambiance', 'follower', 'downtime', 'trap', 'list', 'shop', 'clock']) assert.match(icons, new RegExp(`\\b${type}:`), `TYPE_ICON sans ${type}`);
   const view = fs.readFileSync(path.join(ROOT, 'web/src/views/wiki.js'), 'utf8');
   assert.match(view, /const OWN_SCREEN = new Set\(\[[^\]]*'poll'[^\]]*'follower'[^\]]*'ambiance'/);
+});
+
+test('« Réessayer » : store.retryFailed relit les clés en échec, pas les autres', async () => {
+  const calls = { a: 0, b: 0 };
+  const a = () => { calls.a++; if (calls.a === 1) throw new Error('hors ligne'); return { ok: 1 }; };
+  const b = () => { calls.b++; return { ok: 2 }; };
+  store.use('/revue/a', { loader: a }); store.use('/revue/b', { loader: b });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(store.use('/revue/a', { loader: a }).error?.message, 'hors ligne');
+  store.retryFailed();
+  store.use('/revue/a', { loader: a }); store.use('/revue/b', { loader: b });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(store.use('/revue/a', { loader: a }).data, { ok: 1 });
+  assert.deepEqual(calls, { a: 2, b: 1 });
 });
