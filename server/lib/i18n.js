@@ -36,10 +36,14 @@ const FIELDS = {
   'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
   'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
   'niveau': 'level', // message à tous (2.7, A7)
+  'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
 };
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 2.8 (lot 7, A9) : suivi de l'IA et de son coût
+  'Identifiant de modèle invalide.': 'Invalid model identifier.',
+  'L’IA payée par la campagne ou le serveur est fermée ce mois-ci : ajoute ta propre clé Anthropic dans tes réglages.': 'AI paid for by the campaign or the server is closed this month: add your own Anthropic key in your settings.',
   // 2.7 (lot 6, A4) : double authentification et clés d'accès
   'Clés d’accès indisponibles sur ce serveur : il faut une adresse en HTTPS avec un nom de domaine.': 'Passkeys are unavailable on this server: it needs an HTTPS address with a domain name.',
   'La double authentification est obligatoire pour ton compte : active-la pour continuer.': 'Two-step verification is required for your account: turn it on to continue.',
@@ -359,6 +363,9 @@ const PATTERNS = [
   [/^Fiche maison n° (\d+) : (.+)$/s, (m) => `Homebrew entry #${m[1]}: ${tr(m[2], 'en')}`],
   [/^Import impossible : (.+)$/s, (m) => `Import failed: ${tr(m[1], 'en')}`],
   [/^Nom trop long pour l'archive : (.+)$/s, (m) => `Name too long for the archive: ${m[1]}`],
+  // suivi de l'IA et de son coût (2.8, A9)
+  [/^Plafond mensuel d’IA de la campagne atteint : (\d+) requêtes sur (\d+) ce mois-ci\. Réessaie le mois prochain, ajoute ta propre clé Anthropic ou (demande au MJ|demande à l’administrateur)\.$/, (m) => `Campaign monthly AI cap reached: ${m[1]} requests out of ${m[2]} this month. Try again next month, add your own Anthropic key or ${m[3] === 'demande au MJ' ? 'ask the GM' : 'ask the administrator'}.`],
+  [/^Plafond mensuel d’IA de la campagne atteint : environ ([\d,]+) \$ sur ([\d,]+) \$ ce mois-ci \(coût estimé\)\. Réessaie le mois prochain, ajoute ta propre clé Anthropic ou (demande au MJ|demande à l’administrateur)\.$/, (m) => `Campaign monthly AI cap reached: about $${m[1].replace(',', '.')} out of $${m[2].replace(',', '.')} this month (estimated cost). Try again next month, add your own Anthropic key or ${m[3] === 'demande au MJ' ? 'ask the GM' : 'ask the administrator'}.`],
   // courriels et message à tous (2.7, A6 + A7)
   [/^Le courriel n’est pas parti : (.+)$/s, (m) => `The email was not sent: ${smtpEn(m[1])}`],
   [/^Message trop long : (\d+) caractères au plus\.$/, (m) => `Message too long: at most ${m[1]} characters.`],

@@ -36,9 +36,19 @@ export function assertCampaignAdmin(actor) { if (!actor.isGm && !actor.user.isAd
 
 /** Clé IA à utiliser : celle du joueur, sinon celle de la campagne, sinon celle du serveur. */
 export function resolveAnthropicKey(ctx, actor) {
+  return anthropicKeyFor(ctx, actor).key;
+}
+/**
+ * Clé IA et qui la paie (2.8, A9) : { key, source } avec source 'user' | 'campaign' | 'server' (null sans clé). Le
+ * suivi de l'IA (services/aiusage.js) garde la source, jamais la clé.
+ */
+export function anthropicKeyFor(ctx, actor) {
   const own = getSecret(ctx, 'user', actor.userId, 'anthropic');
+  if (own) return { key: own, source: 'user' };
   // 2.7 (A5) : environnement d'essai : seulement la clé personnelle de qui s'en sert (ni celle de la campagne ni celle du
   // serveur : leurs requêtes seraient payées par d'autres pour une copie de test)
-  if (own || sortieCoupee(ctx, 'ia')) return own || null;
-  return getSecret(ctx, 'campaign', actor.campaignId, 'anthropic') || ctx.config.anthropicKey || null;
+  if (sortieCoupee(ctx, 'ia')) return { key: null, source: null };
+  const camp = getSecret(ctx, 'campaign', actor.campaignId, 'anthropic');
+  if (camp) return { key: camp, source: 'campaign' };
+  return ctx.config.anthropicKey ? { key: ctx.config.anthropicKey, source: 'server' } : { key: null, source: null };
 }

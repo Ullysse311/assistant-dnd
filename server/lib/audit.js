@@ -17,6 +17,8 @@ export const AUDIT_ACTIONS = [
   'user_2fa_reset', 'mfa_policy',
   // 2.7 (lot 6, A6 + A7) : mot de passe oublié (demandé par le membre), courriel d'essai, message à tous
   'user_reset_requested', 'mail_test', 'announcement_posted', 'announcement_removed',
+  // 2.8 (lot 7, A9 + A10) : table des prix de l'IA, compte supprimé (par l'administrateur, par le membre lui-même)
+  'ai_price', 'ai_price_reset', 'user_deleted', 'user_deleted_self',
 ];
 
 /**
