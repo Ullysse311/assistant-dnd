@@ -9,6 +9,7 @@
     "test:server": "node --test --test-concurrency=1 test/server/*.test.js",
     "test:shared": "node --test test/shared/*.test.js",
     "lint": "eslint server shared web/src scripts test --ext .js,.mjs",
+    "typecheck": "tsc -p tsconfig.json",
     "seed:demo": "node scripts/dev-seed.mjs --reset",
     "start:demo": "node scripts/start-demo.mjs",
     "build": "node scripts/build.mjs",
@@ -74,7 +75,9 @@
     "@fontsource/spectral": "^5.3.0",
     "@fontsource/spectral-sc": "^5.3.0",
     "@fontsource/syne": "^5.3.0",
+    "@types/node": "^22.20.7",
     "esbuild": "^0.28.2",
-    "eslint": "^8.57.0"
+    "eslint": "^8.57.0",
+    "typescript": "~7.0.2"
   }
 }

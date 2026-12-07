@@ -1,0 +1,9 @@
+{
+  "//": "Client (web/src) : seconde configuration, pas encore à zéro erreur (types du DOM à annoter) ; hors de npm run typecheck. npx tsc -p tsconfig.web.json",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["web/src/**/*.js"]
+}
