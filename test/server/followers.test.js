@@ -3,6 +3,7 @@
 // (règle maison : seulement proposé), combat (allié contrôlé), préparatifs, compte rendu, module éteint.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startServer, party } from './helpers.js';
 import { localToday, addDays } from '../../shared/gmteam.js';
 import * as R from '../../shared/rules/index.js';
@@ -285,4 +286,16 @@ test('module éteint : routes refusées (module_off), suivants cachés ; donnée
   assert.equal(pk.followers, null);
   assert.equal((await P.gm.patch(`${B}`, { settings: { modules: { off: [] } } })).status, 200);
   assert.ok((await listOf(P.gm)).items.length >= 4);
+});
+
+test('documentation : chaque route des suivants est dans API.md ; section des guides du MJ en français et en anglais', () => {
+  const read = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  const api = read('docs/API.md');
+  const tails = [...read('server/routes/followers.js').matchAll(/router\.(?:get|post|patch|delete)\((?:B|`\$\{B\}([^`]*)`),/g)].map((m) => m[1] || '');
+  assert.ok(tails.length >= 13, `${tails.length} routes`);
+  for (const t of tails) assert.ok(api.includes(`\`/campaigns/:cid/followers${t}\``), `API.md : /campaigns/:cid/followers${t}`);
+  for (const [f, title] of [['docs/GUIDE_MJ.md', '### Suivants et mercenaires'], ['docs/GM_GUIDE.en.md', '### Hirelings and followers']]) {
+    assert.ok(read(f).includes(`${title}\n<!-- aide: suivants -->`), f);
+  }
+  assert.match(read('docs/ARCHITECTURE.md'), /\*\*Suivants et mercenaires\*\* \(2\.9, M12/);
 });
