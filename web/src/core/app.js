@@ -17,6 +17,9 @@ import * as shell from './shell.js';
 import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
 import { titrePrefixe } from './essai.js';
+import { installMotion, afterRender as motionAfterRender, vtBefore, vtAfter, vtDone, heroPending, setVibrate } from './motion.js';
+import { tableauHtml } from './motion-tableau.js';
+import { syncTilt } from './motion-lumiere.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -255,13 +258,16 @@ function renderNow(noTransition = false) {
 
   // changement d'écran : transition de vue sobre (amélioration progressive), jamais sous une feuille ouverte. Le rendu
   // se fait DANS la transition (état le plus récent) ; les rendus demandés pendant qu'elle se prépare y sont absorbés.
-  const changing = lastViewId !== null && view.id !== lastViewId && r.hash !== lastHash;
+  // 3.0 (VP5) : aussi dans un même écran quand on suit une carte marquée data-vt (liste du wiki → entrée)
+  const changing = lastViewId !== null && r.hash !== lastHash && (view.id !== lastViewId || heroPending());
   if (vtPending && !noTransition) return;
   if (changing && !noTransition && typeof document.startViewTransition === 'function' && motionLevel() !== 'none' && !document.querySelector('dialog[open]') && document.visibilityState === 'visible') {
     document.documentElement.dataset.vt = motionLevel();
     vtPending = true;
+    // 3.0 (VP5) : transition nommée (carte → fiche, portrait qui vole) si l'on vient de suivre un lien marqué data-vt
+    vtBefore();
     try {
-      const vt = document.startViewTransition(() => { vtPending = false; renderNow(true); });
+      const vt = document.startViewTransition(() => { vtPending = false; renderNow(true); return vtAfter(() => renderNow(true)); });
       // le navigateur peut retirer le focus pendant la transition : on le rend au titre de l'écran à la fin
       // une transition abandonnée (rendu trop lent sur un appareil chargé : « DOM update timed out ») rejette ses
       // promesses : le rendu a quand même lieu, ce n'est pas une erreur de l'appli (rien dans la console)
@@ -269,12 +275,13 @@ function renderNow(noTransition = false) {
       vt.updateCallbackDone?.catch?.(() => {});
       vt.finished.catch(() => {}).finally(() => {
         vtPending = false;
+        vtDone();
         delete document.documentElement.dataset.vt;
         const el = focusAfter;
         if (el?.isConnected && (document.activeElement === document.body || !document.activeElement)) el.focus({ preventScroll: true });
       });
       return;
-    } catch (e) { vtPending = false; }
+    } catch (e) { vtPending = false; vtDone(); }
   }
   renderView(r, view);
 }
@@ -311,7 +318,9 @@ function renderView(r, view) {
     root.classList.toggle('bare', bare);
     if (!bare) shell.render(ctx);
     const main = document.getElementById('view');
-    morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
+    // 3.0 (VP18) : tableau de l'espace en tête de l'écran (plans superposés, décoratif ; core/motion-tableau.js)
+    const tableau = bare ? '' : tableauHtml(root.dataset.space, view.id);
+    morph(main, `${tableau}<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
     document.title = `${titrePrefixe()}${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
     if (r.hash !== lastHash) {
       const first = lastHash === null;
@@ -341,6 +350,8 @@ function renderView(r, view) {
     if (!bare && ctx.cid && ctx.me) maybeTour(ctx);
     // bulle du tutoriel en cours (views/_aide.js) : suit l'écran affiché
     try { shell.hooks.afterRender?.(ctx, { bare }); } catch (e) { console.error(e); }
+    // 3.0 (VP5, VP6, VP18, VP41) : PV qui changent, listes réordonnées, indicateur d'onglet, plans d'en-tête
+    motionAfterRender(main);
   };
   commit();
 }
@@ -354,6 +365,7 @@ function campaignErrorHtml(ctx) {
 /** Appelé par main.js : options { mock } */
 export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   api.setOwner(() => getMe()?.id || null);
+  installMotion();
   for (const v of viewsList) registerView(v);
   for (const w of widgetsList) registerWidget(w);
   if (!views.has('notfound')) registerView({ id: 'notfound', scope: 'global', title: 'app.notFound', render: (c) => `<div class="card empty"><p>${c.th('app.notFound')}</p><a class="btn primary" href="#/">${c.th('nav.home')}</a></div>` });
@@ -407,7 +419,7 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   onLang(() => { ls.set('gdg.lang', getLang()); app.render(); });
   onPrefs(() => {
     const p = userPrefs();
-    applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); setUnits(p.units);
+    applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.vibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units);
     app.render();
   });
 
@@ -449,7 +461,7 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
     if (user?.lang !== getLang()) { user.lang = getLang(); api.patch('/api/me', { lang: getLang() }, { label: 'prefs' }).catch(() => {}); }
   } else if (user?.lang) setLang(user.lang);
   const p = userPrefs();
-  applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
+  applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.vibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
   if (!navigate) return;
   if (next && next.startsWith('#/') && !next.startsWith('#/login')) { go(next, { replace: true }); return; }
   if (campaignId) { go(href({ cid: campaignId }), { replace: true }); return; }

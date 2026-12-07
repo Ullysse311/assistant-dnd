@@ -18,6 +18,7 @@ import { href, go } from './router.js';
 import { openHpPad, hpAction } from './hppad.js';
 import { form } from './dom.js';
 import { wildFormOf, creatureName } from '../../../shared/creatures.js';
+import { odometerHtml, bleedHtml, hpAttrs, digitsOf } from './motion.js';
 
 /** Espaces où le bandeau s'affiche (Combat fait partie de « Ce soir »). */
 export const hudSpaces = ['soir', 'perso'];
@@ -50,11 +51,12 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   const name = String(c.name || '').trim();
   const short = name.split(/[\s«»"“”]+/).filter(Boolean)[0] || name;
   const hpLabel = t('fd.hud.hp', { cur, max }) + (temp ? t('fd.hud.hpTemp', { n: temp }) : '') + (own ? ` — ${t('fd.hud.hpTap')}` : '');
-  const bar = `<span class="hud-bar" aria-hidden="true"><i class="hud-bar-hp" style="width:${pct(cur, max)}%"></i>${temp ? `<i class="hud-bar-tmp" style="width:${pct(Math.min(temp, max), max)}%"></i>` : ''}</span>`;
-  const hpInner = `<span class="hud-name">${esc(short)}</span><span class="hud-hpn"><b class="num">${cur}</b><small class="num">/${max}</small>${temp ? `<em class="num">+${temp}</em>` : ''}</span>${bar}`;
+  // 3.0 (VP5) : barre qui « saigne » (la part perdue s'efface en retard) et PV en compteur mécanique (core/motion.js)
+  const bar = `<span class="hud-bar" aria-hidden="true">${bleedHtml(pct(cur, max))}<i class="hud-bar-hp" style="width:${pct(cur, max)}%"></i>${temp ? `<i class="hud-bar-tmp" style="width:${pct(Math.min(temp, max), max)}%"></i>` : ''}</span>`;
+  const hpInner = `<span class="hud-name">${esc(short)}</span><span class="hud-hpn"><b class="num">${odometerHtml(cur, { places: digitsOf(max) })}</b><small class="num">/${max}</small>${temp ? `<em class="num">+${temp}</em>` : ''}</span>${bar}`;
   const hpEl = own
-    ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}" aria-label="${esc(hpLabel)}">${hpInner}</button>`
-    : `<div class="hud-hp tone-${tone(cur, max)}" role="group" aria-label="${esc(hpLabel)}">${hpInner}</div>`;
+    ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}"${hpAttrs(c.id, cur)} aria-label="${esc(hpLabel)}">${hpInner}</button>`
+    : `<div class="hud-hp tone-${tone(cur, max)}" role="group"${hpAttrs(c.id, cur)} aria-label="${esc(hpLabel)}">${hpInner}</div>`;
   // 2.0 : la CA ouvre le détail du calcul (même feuille que la pastille « CA » de la fiche, action globale g1-explain)
   // 2.5 (J3) : en Forme sauvage, la CA est celle de la bête (SRD 5.2.1 p. 43) ; la fiche, elle, ne change pas
   const wild = wildFormOf(c.sheet)?.creature;

@@ -42,6 +42,7 @@ import { orderSections, moveInList, cleanFicheSections } from '../../../shared/l
 import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : créatures du personnage
 import { chronicleKey, chronicleHref, countsHtml, lastLines, lineText, whenText, KIND_ICON } from './_chronique.js'; // 2.8 (J7)
 import { moduleOn } from '../core/modules.js';
+import { odometerHtml, bleedHtml, hpAttrs, digitsOf } from '../core/motion.js'; // 3.0 (VP5) : compteur mécanique, barre qui saigne
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
@@ -71,10 +72,10 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
   const pct = hp.max ? Math.round((100 * hp.current) / hp.max) : 0;
   const tone = pct <= 25 ? 'bad' : pct <= 50 ? 'warn' : '';
   const own = c.access === 'owner' && writable(ctx);
-  return `<div class="esp-hpblock" data-key="hp">
-    <div class="hp"><div><span class="hp-n esp-hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
+  return `<div class="esp-hpblock" data-key="hp"${hpAttrs(c.id, hp.current)}>
+    <div class="hp"><div><span class="hp-n esp-hp-n">${odometerHtml(hp.current, { places: digitsOf(hp.max) })}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
       ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : ''}</div>
-    <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
+    <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}">${bleedHtml(pct)}<i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
     ${own && d.dead ? deadBlock(ctx, c) : ''}${own && !d.dead ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
       <label class="sr" for="hp-amt">${th('w.perso.amount')}</label>
       <input id="hp-amt" name="amount" type="number" inputmode="numeric" min="0" max="999" placeholder="${th('espace.hp.amountPh')}" data-keep="1" data-hp-amount autocomplete="off"${big ? '' : ' class="sm"'}>
@@ -557,7 +558,7 @@ function render(ctx) {
   if (at && ctx.ui._at !== at + c.id) { ctx.ui._at = at + c.id; setTimeout(() => document.getElementById(at === 'mort' ? 'q1-dead' : 'fd-magie')?.scrollIntoView({ block: 'center' }), 60); }
   // en-tête compact : portrait, nom, classe et espèce ; les contrôles secondaires sont dans le menu « ⋯ »
   const head = `<header class="view-h esp-fiche-h fd-fiche-h" data-key="head">
-      <div class="perso-h">${portraitHtml(ctx, c, 'esp-plg')}
+      <div class="perso-h" data-vt="c-${esc(c.id)}">${portraitHtml(ctx, c, 'esp-plg')}
         <div><h1>${esc(c.name)}</h1><p class="fd-classline">${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || th('espace.mode.light'))}</p>${statusPill(ctx, c)}${c.status === 'dead' && c.sheet.epitaph ? `<p class="esp-epitaph">« ${esc(c.sheet.epitaph)} »</p>` : ''}</div></div>
       <button type="button" class="iconbtn bordered" data-a="f-menu" aria-haspopup="dialog" aria-label="${th('fd.fiche.menu')}" title="${th('fd.fiche.menu')}">${icon('more')}</button></header>`;
   const roll = ctx.ui.lastRoll && ctx.ui.lastRoll.cid === c.id ? rollHtml(ctx, ctx.ui.lastRoll, { key: 'lastroll' }) : '';

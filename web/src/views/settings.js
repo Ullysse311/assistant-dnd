@@ -10,6 +10,8 @@ import { ambient } from '../core/theme.js';
 import { setMe, setUserPrefs } from '../core/prefs.js';
 import { signOut, views, app } from '../core/app.js';
 import { play } from '../core/sound.js';
+import { setVibrate, buzz } from '../core/motion.js'; // 3.0 (VP6) : vibrations
+import { enableTilt } from '../core/motion-lumiere.js'; // 3.0 (VP17) : lumière qui suit l'inclinaison
 import { DEFAULT as CAL_DEFAULT, describe as calDescribe, weekday as calWeekday, addDays, fromMonthDay } from '../../../shared/calendar.js';
 import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, canDictate, richMd } from './_outils.js';
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
@@ -30,6 +32,8 @@ import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_ann
 import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
 import { usdText } from '../../../shared/aicost.js';
 import './_invitation-qr.js'; // 2.8 (A11) : « Montrer le QR code » d'une invitation (action iq-show)
+/** 3.0 (VP6) : l'appareil sait-il vibrer ? (Android ; ni iPhone ni PC) */
+const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -140,9 +144,11 @@ function apparence(ctx) {
     ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
     ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}
     ${sub(th('q1.units'), `${seg(ctx, 'units', [['auto', 'q1.units.auto'], ['ft', 'q1.units.ft'], ['m', 'q1.units.m']], ['ft', 'm'].includes(p.units) ? p.units : 'auto', 'q1.units')}<p class="hint">${th('q1.unitsHint')} <span class="ou-example" data-key="units-ex">${ctx.esc(ctx.dist(30))}</span></p>`, 'a-units')}
-    ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div>`, 'a-sounds')}
+    ${sub(th('settings.sounds'), `<div class="row">${check(ctx, 'sounds', p.sounds, t('settings.soundsOn'))}<button type="button" class="btn sm" data-a="sound-test"${p.sounds ? '' : ' disabled'}>${icon('volume')}<span>${th('settings.soundTest')}</span></button></div><p class="hint">${th('mvt.soundsHint')}</p>`, 'a-sounds')}
+    ${sub(th('mvt.vibrate'), `<label class="check"><input type="checkbox" data-a="mvt-vibrate"${p.vibrate ? ' checked' : ''}${canVibrate() ? '' : ' disabled'}><span>${th('mvt.vibrateOn')}<small>${th(canVibrate() ? 'mvt.vibrateHint' : 'mvt.vibrateNone')}</small></span></label>`, 'a-vibrate')}
+    ${sub(th('mvt.light'), `<label class="check"><input type="checkbox" data-a="mvt-tilt"${p.tiltLight ? ' checked' : ''}><span>${th('mvt.tiltOn')}<small>${th(ctx.ui.tiltError || 'mvt.tiltHint')}</small></span></label>`, 'a-light')}
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
-    ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')}</p>`, 'a-motion')}
+    ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')} ${th('mvt.motionHint')}</p>`, 'a-motion')}
     ${sub(th('fd.set.ambient'), `<label class="check"><input type="checkbox" data-a="ambient-toggle"${ambient() ? ' checked' : ''}><span>${th('fd.set.ambientOn')}<small>${th('fd.menu.nightHint')}</small></span></label>`, 'a-ambient')}
     ${ctx.cid ? sub(th('settings.tabs'), tabsBlock(ctx), 'a-tabs') : ''}`;
 }
@@ -792,7 +798,17 @@ export default {
     ...modulesActions,
     'ou-sec': (el, ctx) => { ctx.ui.sec = el.dataset.id; ctx.ui.goto = null; ctx.render(); scrollToSection(el.dataset.id, true); },
     'settings-logout': () => signOut(),
-    'sound-test': () => play('dice'),
+    'sound-test': () => { play('dice'); setTimeout(() => play('paper'), 420); setTimeout(() => play('quill'), 760); setTimeout(() => play('seal'), 1100); },
+    // 3.0 (VP6) : vibrations par personne (coupées par défaut) ; une courte vibration confirme l'activation
+    'mvt-vibrate': (el) => { setUserPrefs({ vibrate: el.checked }); if (el.checked) { setVibrate(true); buzz('seal'); } },
+    // 3.0 (VP17) : la lumière suit l'inclinaison ; sur iPhone, la permission n'est demandée que sur ce geste
+    'mvt-tilt': async (el, ctx) => {
+      const want = el.checked;
+      const ok = await enableTilt(want);
+      if (want && !ok) { el.checked = false; ctx.ui.tiltError = typeof window.DeviceOrientationEvent === 'undefined' ? 'mvt.tiltNone' : 'mvt.tiltDenied'; setUserPrefs({ tiltLight: false }); return; }
+      ctx.ui.tiltError = '';
+      setUserPrefs({ tiltLight: want });
+    },
     'ou-color': (el) => setUserPrefs({ color: el.value }),
     'tab-toggle': (el, ctx) => {
       const hidden = hiddenSet(ctx.prefs);
