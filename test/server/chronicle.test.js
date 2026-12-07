@@ -142,7 +142,8 @@ test('livre de campagne : une annexe par personnage, selon ce que voit le lecteu
   const mine = b.chronicles.find((x) => x.character.id === tobin);
   assert.ok(mine && mine.items.length, JSON.stringify(b.chronicles));
   assert.ok(!keys(mine.items).some((k) => k.startsWith('xp:')), 'lignes marquantes : sans l’XP');
-  assert.equal(b.chronicles.find((x) => x.character.id === mass)?.character.access, 'status');
+  assert.equal(mine.character.access, 'owner');
+  assert.ok(!b.chronicles.some((x) => x.character.id === mass), 'une chronique qui n’a que sa première ligne n’entre pas dans l’annexe');
   await P.julien.patch(`${B}/characters/${tobin}`, { shareGroup: 'name' });
   assert.ok(!(await P.remy.get(`${B}/book`)).body.chronicles.some((x) => x.character.id === tobin), '« nom seul » : pas d’annexe');
   await P.julien.patch(`${B}/characters/${tobin}`, { shareGroup: 'full' });

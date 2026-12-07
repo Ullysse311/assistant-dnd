@@ -20,7 +20,7 @@ Object.assign(P, {
 /** Icône de chaque sorte de ligne. */
 export const KIND_ICON = {
   created: 'feather', expedition: 'map', session: 'calendar', combat: 'sword', fall: 'heart', level: 'star', item: 'spark', gift: 'gift',
-  xp: 'up', distinction: 'chrLaurel', achievement: 'chrTrophy', downtime: 'hourglass', retired: 'moon', death: 'chrTomb', manual: 'spQuill', deed: 'star',
+  xp: 'up', distinction: 'chrLaurel', achievement: 'chrTrophy', downtime: 'hourglass', retired: 'moon', death: 'chrTomb', manual: 'edit', deed: 'star',
 };
 /** Ordre des compteurs du bandeau (les nuls ne sont pas montrés). */
 export const COUNT_KEYS = ['outings', 'levels', 'items', 'defeated', 'falls', 'distinctions', 'achievements', 'gifts', 'downtime', 'manual'];
@@ -116,7 +116,8 @@ export function lastLines(items, n = 3) {
 /** Bandeau des compteurs (puces). */
 export function countsHtml(ctx, counts, { cls = '' } = {}) {
   const list = countsList(ctx, counts);
-  return list.length ? `<ul class="chips chr-counts${cls ? ` ${cls}` : ''}" data-key="chr-counts">${list.map((x) => `<li class="chip" data-key="cc-${x.k}">${ctx.esc(x.text)}</li>`).join('')}</ul>` : '';
+  // des étiquettes, pas des boutons (pas de classe « chip » : rien à toucher)
+  return list.length ? `<ul class="chr-counts${cls ? ` ${cls}` : ''}" data-key="chr-counts">${list.map((x) => `<li class="chr-chip" data-key="cc-${x.k}">${ctx.esc(x.text)}</li>`).join('')}</ul>` : '';
 }
 
 /**

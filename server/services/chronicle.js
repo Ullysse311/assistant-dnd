@@ -179,7 +179,8 @@ export function forBook(ctx, actor) {
     if (access === 'name') continue;
     const r = buildChronicle(gather(ctx, row, { lang, off }), { access, manual: parseJson(row.sheet).chronicle, off: offKinds(off) });
     const items = highlights(r.items, 40);
-    if (!items.length) continue;
+    // une chronique qui n'a encore que sa première ligne (« Début de l'aventure ») n'a pas sa place dans l'annexe
+    if (!items.some((f) => f.kind !== 'created' || (f.children || []).length)) continue;
     out.push({ character: head(row, access), items, counts: r.counts });
   }
   return out;

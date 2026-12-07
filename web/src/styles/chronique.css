@@ -7,7 +7,7 @@
 .chr-classline { color: var(--muted); margin: 2px 0 4px; }
 .chr-intro { margin: 0; max-width: 70ch; }
 .chr-counts { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 4px 0; }
-.chr-counts .chip { cursor: default; min-height: 32px; }
+.chr-chip { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: .88rem; font-weight: 600; }
 
 /* la frise : un trait vertical, une pastille par ligne */
 .chr-line, .chr-kids { list-style: none; margin: 0; padding: 0; }
@@ -37,7 +37,8 @@
 .chr-it.child .chr-dot .ic { width: 15px; height: 15px; }
 .chr-it.child .chr-t { font-weight: 500; }
 .chr-hidden summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-.chr-hidden .list li { gap: 8px; }
+.chr-hidden .list li { gap: 8px; flex-wrap: wrap; }
+.chr-hidden .list li .grow { min-width: 12rem; display: flex; flex-direction: column; }
 .chr-menu .hint { margin: 6px 4px 0; }
 
 /* liste des personnages */
@@ -48,6 +49,9 @@
 /* section de la fiche */
 .chr-sec .chr-sec-h { font-size: .9rem; color: var(--muted); margin: 8px 0 2px; }
 .chr-last li { display: flex; align-items: center; gap: 10px; }
+.chr-last .grow { display: flex; flex-direction: column; min-width: 0; }
+.chr-last .t { font-weight: 600; overflow-wrap: anywhere; }
+.chr-last .s { color: var(--muted); font-size: .85rem; }
 .chr-last .chr-dot { width: 30px; height: 30px; }
 .chr-last .chr-dot .ic { width: 15px; height: 15px; }
 
@@ -63,5 +67,5 @@
   .chr-dot { background: #fff !important; color: #000 !important; border-color: #000 !important; }
   .chr-line::before { background: #888; }
   .chr-legend { border-left-color: #000; }
-  .chr-counts .chip { border: 1px solid #000; background: none; color: #000; }
+  .chr-chip { border: 1px solid #000; background: none; color: #000; }
 }
