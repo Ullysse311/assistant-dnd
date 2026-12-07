@@ -53,7 +53,7 @@ async function rejeuCles(m, { routes, decl, journal }) {
     // d'utilisateur, rien n'est rejoué (et rien n'est refait : la session, le lien ou le compte n'existent plus)
     if (d.rejeu === 'ferme') { chiffres.sessionFermee = (chiffres.sessionFermee || 0) + 1; if (r2.status < 300 && route.cle !== 'POST /auth/logout') problemes.push({ message: `rejeu : la seconde requête a réussi après la fermeture de la session : ${quoi}`, ou, bloque: true, genre: 'double' }); continue; }
     const json = (r1.headers.get('content-type') || '').includes('json');
-    if (!json) { chiffres.horsJson++; continue; } // fichier, archive, flux : la réponse n'est pas gardée
+    if (!json) { chiffres.horsJson++; continue; } // fichier, archive (téléchargement, export) : la réponse n'est pas gardée
     if (ANON_WRITES.test(q.url) || SECRET_WRITES.test(q.url)) {
       chiffres.nonGardees++;
       if (r2.headers.get('idempotent-replay')) problemes.push({ message: `rejeu : réponse gardée pour une écriture qui ne doit laisser aucune trace (anonyme ou secrète) : ${quoi}`, ou, bloque: true, genre: 'rejeu' });

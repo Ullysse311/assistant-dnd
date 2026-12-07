@@ -13,12 +13,13 @@ const invitationNeuve = async (m) => {
   if (r.status !== 201) throw new Error(`invitation : ${r.status} ${r.text.slice(0, 100)}`);
   return { params: { ref: r.body.ref } };
 };
-/** Sauvegarde faite une fois par l'administrateur (gardée dans le monde). */
+/** Sauvegarde faite une fois par l'administrateur (gardée dans le monde ; sinon la plus récente de la liste). */
 const sauvegarde = async (m) => {
   if (!m.sauvegardeForge) {
     const r = await m.clients.admin.post('/api/admin/backups', C);
-    if (r.status !== 201) throw new Error(`sauvegarde : ${r.status} ${r.text.slice(0, 100)}`);
-    m.sauvegardeForge = r.body.name;
+    if (r.status === 201) m.sauvegardeForge = r.body.name;
+    else m.sauvegardeForge = (await m.clients.admin.get('/api/admin/backups')).body?.items?.[0]?.name;
+    if (!m.sauvegardeForge) throw new Error(`sauvegarde : ${r.status} ${r.text.slice(0, 100)}`);
   }
   return { params: { name: m.sauvegardeForge } };
 };
