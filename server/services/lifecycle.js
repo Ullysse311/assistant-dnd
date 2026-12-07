@@ -185,6 +185,8 @@ export function cloneCampaign(ctx, user, cid, { name } = {}) {
       const to = path.join(ctx.config.uploadsDir, map.get(a.id));
       fs.copyFileSync(path.join(ctx.config.uploadsDir, a.id), to);
       copied.push(to);
+      // empreinte de flou (3.0, VP11), si l'image en a une
+      try { fs.copyFileSync(path.join(ctx.config.uploadsDir, `${a.id}.flou`), `${to}.flou`); copied.push(`${to}.flou`); } catch { /* sans empreinte */ }
     }
     ctx.db.transaction(() => {
       ctx.db.pragma('defer_foreign_keys = ON');

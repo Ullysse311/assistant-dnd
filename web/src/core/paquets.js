@@ -51,6 +51,17 @@ const rangDe = (f) => Number(manifeste()?.rangs?.[f]) || 0;
 export function feuille(f) {
   if (!sur(f) || typeof document === 'undefined') return Promise.resolve();
   if (feuilles.has(f)) return feuilles.get(f);
+  // 3.0 (VP11) : feuille déjà demandée par l'amorce (thème de l'appareil, scripts/decoupage.mjs) : reprise telle quelle
+  const deja = document.querySelector(`link[data-paquet="${f}"]`);
+  if (deja) {
+    const p0 = new Promise((ok, ko) => {
+      if (deja.sheet) { ok(); return; }
+      deja.addEventListener('load', () => ok(), { once: true });
+      deja.addEventListener('error', () => { feuilles.delete(f); deja.remove(); ko(new Error(`css ${f}`)); }, { once: true });
+    });
+    feuilles.set(f, p0);
+    return p0;
+  }
   const p = new Promise((ok, ko) => {
     const l = document.createElement('link');
     l.rel = 'stylesheet';

@@ -13,6 +13,8 @@ import { t, missing, DICTS, setLang } from './core/i18n.js';
 import * as theme from './core/theme.js';
 import { reportError } from './core/errors.js';
 import { installEssai } from './core/essai.js';
+import { installPrelecture } from './core/prelecture.js';
+import { installFlou } from './core/flou.js';
 // page « module désactivé » (hooks.moduleOff, action mod-on) : dans le socle, les Réglages étant chargés à la demande (2.7)
 import './views/_modules.js';
 // 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte, sur tous les écrans
@@ -34,6 +36,10 @@ const mockReady = params.has('mock') && LOCAL
 
 setViewsGetter(() => Array.from(views.values()));
 installActions();
+// 3.0 (VP11) : l'écran visé par un lien se prépare au survol, au doigt posé ou au focus (core/prelecture.js)
+installPrelecture();
+// 3.0 (VP11) : images de la campagne floues puis nettes (core/flou.js)
+if (!mockReady) { if (document.body) installFlou(); else document.addEventListener('DOMContentLoaded', installFlou, { once: true }); }
 window.addEventListener('pagehide', flushPrefs);
 // erreurs inattendues : console, et journal des erreurs du serveur (Réglages → Administration), sans données de jeu
 window.addEventListener('error', (e) => { console.error('Erreur', e.error || e.message); reportError(e.error || e.message, { version: BUILD, mock: api.mock.enabled }); });

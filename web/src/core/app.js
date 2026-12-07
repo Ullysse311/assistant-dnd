@@ -4,7 +4,7 @@ import { esc, md, cls, ls } from './util.js';
 import { t, th, fmtDate, fmtNum, fmtRel, getLang, setLang, onLang, detectLang, term, termText, srdTerm, setTermsStyle, loadLang } from './i18n.js';
 import { icon, emblem } from './icons.js';
 import { morph, toast, sheet, form, confirm, announce } from './dom.js';
-import { route as currentRoute, onRoute, go, href } from './router.js';
+import { route as currentRoute, onRoute, go, href, parse as parseRoute } from './router.js';
 import { api } from './api.js';
 import { store } from './store.js';
 import { apply as applyTheme, applyDisplay, applyAmbient, themeInfo, currentTheme, motionLevel } from './theme.js';
@@ -48,12 +48,14 @@ export function registerView(v) {
 const lazyLoads = new Map(); // id → { promise, error }
 let lazyEnter = null; // écran chargé pendant qu'il était affiché : onEnter au prochain rendu
 
-/** Charge une vue à la demande (une seule fois) ; rend sa définition complète (ou celle déjà là). */
-export function loadView(id) {
+/** Charge une vue à la demande (une seule fois) ; rend sa définition complète (ou celle déjà là). { prelecture } (3.0,
+ *  VP11) : demandée avant le clic ; un échec ne laisse alors aucune trace (la vraie ouverture réessaiera). */
+export function loadView(id, { prelecture = false } = {}) {
   const v = views.get(id);
   if (!v?.lazy || v.loaded) return Promise.resolve(v || null);
   const st = lazyLoads.get(id);
   if (st?.promise) return st.promise;
+  if (st?.error && prelecture) return Promise.reject(st.error);
   // 3.0 (UX13) : le morceau, sa feuille de style et ses textes arrivent ensemble ; l'écran ne s'affiche qu'avec les trois
   const promise = Promise.all([v.load(), preparerZone(id), wantTexts(id), v.auth === false ? null : ensureNoyau()]).then(([mod]) => {
     const def = mod?.default;
@@ -65,6 +67,8 @@ export function loadView(id) {
     app.render();
     return full;
   }, (error) => {
+    // prélecture en échec et personne sur cet écran : rien de retenu, la vraie ouverture réessaiera
+    if (prelecture && lastViewId !== id && attente?.id !== id) { lazyLoads.delete(id); throw error; }
     lazyLoads.set(id, { promise: null, error });
     app.render();
     throw error;
@@ -89,6 +93,65 @@ const LAZY_ACTIONS = {
   'lazy-retry': (el) => { lazyLoads.delete(el.dataset.id); loadView(el.dataset.id).catch(() => {}); app.render(); },
   'lazy-reload': () => location.reload(),
 };
+/* ------------------------------------------------------------ prélecture et patience (3.0, VP11 « vitesse perçue »)
+   Au survol d'un lien interne (souris, après un court arrêt), au doigt posé dessus ou au focus clavier
+   (core/prelecture.js) : le morceau de l'écran visé, sa feuille et ses textes arrivent avant le clic, et ses données
+   aussi : celles qu'il a lues à sa dernière visite de la session (rechargées si elles ont plus de 30 s), sinon (souris ou
+   clavier seulement : au doigt, le clic suit trop vite) un rendu à blanc de l'écran, dans la même campagne, qui lance ses
+   lectures sans rien afficher ni rien écrire. Puis, à l'ouverture d'un écran à la demande pas encore arrivé, l'écran
+   précédent reste affiché un court instant (PATIENCE) au lieu d'un squelette éclair ; le squelette vient s'il tarde. */
+const PATIENCE = 400;
+let attente = null; // { id, hash, at } : écran demandé dont le morceau arrive
+const lusParAdresse = new Map(); // adresse → clés lues à son dernier rendu (les 80 dernières adresses)
+const prelues = new Map(); // adresse → instant de sa dernière prélecture
+const nope = () => new Promise(() => {});
+/** Prépare l'écran d'une adresse interne (« #/… ») avant le clic. o : { doigt } (toucher : sans rendu à blanc). Rend vrai
+ *  si quelque chose est parti. */
+export function prelire(hash, { doigt = false } = {}) {
+  if (!booted || typeof hash !== 'string' || !hash.startsWith('#/')) return false;
+  const r = parseRoute(hash);
+  if (r.hash === lastHash) return false;
+  const now = Date.now();
+  if (now - (prelues.get(r.hash) || 0) < 10000) return false;
+  prelues.set(r.hash, now);
+  if (prelues.size > 200) prelues.delete(prelues.keys().next().value);
+  const me = getMe();
+  const view = resolveView(r);
+  if (!view || view.id === 'notfound' || (view.auth !== false && !me)) return false;
+  if (view.auth !== false && !noyauOk) { ensureNoyau().catch(() => {}); return true; }
+  const lues = lusParAdresse.get(r.hash);
+  if (lues?.size) for (const k of lues) store.warm(k);
+  const pret = view.lazy && !view.loaded ? loadView(view.id, { prelecture: true }) : Promise.resolve(view);
+  if (lues?.size || doigt) { pret.catch(() => {}); return true; }
+  // rendu à blanc : même campagne seulement (le contexte règle les modules et la version de règles de la campagne)
+  const cur = currentRoute();
+  if (r.name === 'campaign' && (cur.name !== 'campaign' || cur.cid !== r.cid || !views.has(r.view))) { pret.catch(() => {}); return true; }
+  pret.then((v) => calme(() => aBlanc(r, v))).catch(() => {});
+  return true;
+}
+const calme = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 600 }) : setTimeout(fn, 50));
+/** Rendu d'un écran sans rien afficher : ses lectures (store.use) partent ; navigation, messages et écritures neutralisés. */
+function aBlanc(r, view) {
+  if (!view?.render || view.id === lastViewId || currentRoute().hash === r.hash) return;
+  try {
+    const { deps: d } = store.track(() => {
+      const ctx = makeCtx(r);
+      Object.assign(ctx, {
+        go: () => {}, toast: () => {}, sheet: nope, form: nope, confirm: nope, announce: () => {}, set: () => {}, play: () => {},
+        setPrefs: () => {}, setCampaignPrefs: () => {}, pushUndo: () => {},
+        api: { ...api, post: nope, put: nope, patch: nope, del: nope, delete: nope },
+      });
+      return view.render(ctx);
+    });
+    retenirLues(r.hash, d);
+  } catch (e) { /* l'écran se dessinera pour de vrai au clic */ }
+}
+function retenirLues(hash, d) {
+  lusParAdresse.delete(hash);
+  lusParAdresse.set(hash, new Set(d));
+  if (lusParAdresse.size > 80) lusParAdresse.delete(lusParAdresse.keys().next().value);
+}
+
 /* ------------------------------------------------------------ noyau de campagne (3.0, UX13)
    Les écrans qui demandent une session, les modules du tableau de bord et le moteur de règles du bandeau arrivent en un
    morceau (src/noyau.js) : dès le démarrage quand une session est probable (en même temps que GET /api/me et le
@@ -306,6 +369,20 @@ function renderNow(noTransition = false) {
     return;
   }
 
+  // 3.0 (VP11) : écran à la demande pas encore arrivé : le précédent reste affiché un court instant (PATIENCE), sans
+  // squelette éclair ; loadView redessine dès que le morceau est là, sinon le squelette vient à la fin de la patience
+  const mainEl = document.getElementById('view');
+  if (view?.lazy && !view.loaded && lastViewId && lastViewId !== view.id && r.hash !== lastHash && !lazyLoads.get(view.id)?.error) {
+    if (attente?.hash !== r.hash) {
+      attente = { id: view.id, hash: r.hash, at: Date.now() };
+      loadView(view.id).catch(() => {});
+      setTimeout(() => app.render(), PATIENCE + 10);
+    }
+    if (Date.now() - attente.at < PATIENCE) { mainEl?.setAttribute('aria-busy', 'true'); return; }
+  }
+  // (la patience d'une adresse ne se rejoue pas : passé PATIENCE, le squelette, même au rendu suivant)
+  if (attente && attente.hash !== r.hash) attente = null;
+  mainEl?.removeAttribute('aria-busy');
   // changement d'écran : transition de vue sobre (amélioration progressive), jamais sous une feuille ouverte. Le rendu
   // se fait DANS la transition (état le plus récent) ; les rendus demandés pendant qu'elle se prépare y sont absorbés.
   const changing = lastViewId !== null && view.id !== lastViewId && r.hash !== lastHash;
@@ -355,6 +432,7 @@ function renderView(r, view) {
     return { ctx, html };
   });
   deps = d;
+  retenirLues(r.hash, d);
   const { ctx, html } = result;
   const bare = view.layout === 'bare';
   const commit = () => {

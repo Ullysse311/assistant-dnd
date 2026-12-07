@@ -268,16 +268,58 @@ export function manifesteHtml(html, manifeste) {
  * L'appli reprend ces réponses au démarrage (window.__gdgAmorce, lu par core/api.js et core/i18n.js) : un aller-retour
  * de moins avant l'écran de connexion, et le noyau qui arrive avec le socle au lieu de l'attendre.
  * Rien n'est lancé dans la démo (?mock : faux serveur) ni si l'appli a déjà démarré (module venu du cache avant lui).
+ * VP11 (« plus aucun écran blanc ») : elle pose aussi le thème que l'appli va prendre (celui de l'appareil, gdg.device,
+ * quand une session est probable ; sinon, comme pour « Automatique », celui du mode clair/sombre du système : même règle
+ * que core/theme.js et core/prefs.js) avant le premier affichage de l'appli : sa feuille est
+ * demandée tout de suite et la classe theme-<id> posée dès qu'elle est appliquée (jamais de page aux couleurs d'aucun
+ * thème) ; un appareil en thème sombre ne voit plus le Registre clair en attendant l'appli. Ceci, même en démo.
  * @param {Record<string, string>} textesSocle { langue: fichier des textes du socle sous dist/ }
  * @param {{ js?: string[], css?: string[], textes?: Record<string, string>, publics?: string[] }} [noyau]
+ * @param {{ fichiers?: Record<string, string[]>, rangs?: Record<string, number>, auto?: { light: string, dark: string } | null }} [themes]
+ *   fichiers : thème → ses feuilles (vide : dans app.css) ; rangs : rang de chaque feuille (core/paquets.js) ; auto : thèmes
+ *   du mode « Automatique »
  */
-export function amorceCode(textesSocle, noyau = {}) {
+export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   const N = { js: noyau.js || [], css: noyau.css || [], textes: noyau.textes || {} };
   const publics = (noyau.publics || []).map((id) => id.replace(/[^\w-]/g, '')).filter(Boolean);
+  const fichiers = themes.fichiers || {};
+  const TH = {
+    m: fichiers,
+    r: Object.fromEntries(Object.entries(themes.rangs || {}).filter(([f]) => Object.values(fichiers).some((l) => l.includes(f)))),
+    a: themes.auto && fichiers[themes.auto.light] && fichiers[themes.auto.dark] ? themes.auto : null,
+  };
   return `/* Grimoire de la Guilde : amorce (scripts/decoupage.mjs) */
 (function () {
-  var w = window, d = document, T = ${JSON.stringify(textesSocle)}, N = ${JSON.stringify(N)}, l = null, i, s, ls, h, sess = false;
-  if (w.__gdgBoot || w.__gdgAmorce || /[?&]mock(=|&|$)/.test(location.search) || typeof fetch !== 'function') return;
+  var w = window, d = document, T = ${JSON.stringify(textesSocle)}, N = ${JSON.stringify(N)}, TH = ${JSON.stringify(TH)}, l = null, i, s, ls, h, sess = false;
+  if (w.__gdgBoot || w.__gdgAmorce) return;
+  try { theme(); } catch (e) { /* l'appli posera le thème */ }
+  function theme() {
+    var dv = null, id, fs, reste, root = d.documentElement, ancre, k, e, connu = false;
+    try { dv = JSON.parse(localStorage.getItem('gdg.device')); connu = !!JSON.parse(localStorage.getItem('gdg.session')); } catch (x) { /* stockage indisponible */ }
+    // sans session probable, l'écran de connexion suit le mode « Automatique » (préférences par défaut de core/prefs.js)
+    id = connu && dv && dv.theme;
+    if ((!id || id === 'auto' || !TH.m[id]) && TH.a) id = w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)').matches ? TH.a.dark : TH.a.light;
+    if (!id || !TH.m[id] || root.classList.contains('theme-' + id)) return;
+    fs = TH.m[id]; reste = fs.length;
+    function poser() {
+      if (w.__gdgTheme) return; // l'appli a déjà choisi
+      for (k = root.classList.length - 1; k >= 0; k--) if (/^theme-/.test(root.classList[k])) root.classList.remove(root.classList[k]);
+      root.classList.add('theme-' + id);
+    }
+    if (!reste) { poser(); return; }
+    for (i = 0; i < fs.length; i++) {
+      if (d.querySelector('link[data-paquet="' + fs[i] + '"]')) { reste--; continue; }
+      e = d.createElement('link'); e.rel = 'stylesheet'; e.href = 'dist/' + fs[i];
+      e.setAttribute('data-paquet', fs[i]); e.setAttribute('data-rang', String(TH.r[fs[i]] || 0));
+      e.onload = function () { if (--reste === 0) poser(); };
+      e.onerror = function () { if (this.parentNode) this.parentNode.removeChild(this); }; // l'appli réessaiera
+      // après app.css (thèmes en dernier, comme core/paquets.js) ; app.css pas encore lue : en fin de tête
+      ancre = d.querySelectorAll('link[data-paquet]'); ancre = ancre.length ? ancre[ancre.length - 1] : d.querySelector('link[rel="stylesheet"][href$="app.css"]');
+      if (ancre && ancre.parentNode) ancre.parentNode.insertBefore(e, ancre.nextSibling); else d.head.appendChild(e);
+    }
+    if (!reste) poser();
+  }
+  if (/[?&]mock(=|&|$)/.test(location.search) || typeof fetch !== 'function') return;
   try { l = JSON.parse(localStorage.getItem('gdg.lang')); sess = !!JSON.parse(localStorage.getItem('gdg.session')); } catch (e) { /* stockage indisponible */ }
   if (!T[l]) {
     l = 'fr'; ls = navigator.languages || [navigator.language || 'fr'];

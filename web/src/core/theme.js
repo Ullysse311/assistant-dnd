@@ -74,6 +74,8 @@ export function apply(prefsOrId, character = null) {
     return current || id;
   }
   pendingTheme = null;
+  // l'amorce (scripts/decoupage.mjs) ne pose plus le thème de l'appareil une fois que l'appli a choisi le sien
+  if (typeof window !== 'undefined') window.__gdgTheme = id;
   const root = document.documentElement;
   for (const c of Array.from(root.classList)) if (c.startsWith('theme-')) root.classList.remove(c);
   root.classList.add('theme-' + id);

@@ -211,6 +211,12 @@ async function buildCss({ sources, zones, vues }) {
   };
 }
 
+/** 3.0 (VP11) : thèmes du mode « Automatique » (AUTO de core/theme.js), pour l'amorce ; null s'ils sont introuvables. */
+function autoThemes() {
+  const m = /export const AUTO = \{\s*light:\s*'([\w-]+)',\s*dark:\s*'([\w-]+)'\s*\}/.exec(fs.readFileSync(path.join(SRC, 'core', 'theme.js'), 'utf8'));
+  return m ? { light: m[1], dark: m[2] } : null;
+}
+
 /** Données SRD : copie des JSON de Tobin HQ (seulement s'ils ont changé). */
 function copyData() {
   if (!SRD_SRC || !fs.existsSync(SRD_SRC)) { if (!fs.existsSync(DATA)) log(`attention : pas de données SRD (${SRD_SRC} introuvable)`); return 0; }
@@ -279,7 +285,7 @@ async function buildAll() {
   const amorce = ecrireMorceau('amorce', 'js', amorceCode({ fr: tx.textes.fr[SOCLE], en: tx.textes.en[SOCLE] }, {
     js: pk.noyau?.files || [], css: css.zones[Z_NOYAU] ? [css.zones[Z_NOYAU]] : [],
     textes: { fr: tx.textes.fr[Z_NOYAU], en: tx.textes.en[Z_NOYAU] }, publics: PUBLIC_IDS,
-  }));
+  }, { fichiers: css.themesCss, rangs: css.rangs, auto: autoThemes() }));
   const gone = staleChunks(path.join(DIST, 'chunks'), [amorce, ...pk.files, ...css.fichiers, ...textFiles].filter((f) => f.startsWith('chunks/')).map((f) => f.slice('chunks/'.length)));
   if (gone.length) log(`dist/chunks : ${gone.length} fichier(s) d'un assemblage précédent retiré(s)`);
   // manifeste des paquets (dans index.html : aucune requête de plus) : ce que chaque zone demande, à précharger d'un coup

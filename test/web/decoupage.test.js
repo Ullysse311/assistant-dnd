@@ -191,6 +191,73 @@ test('amorce : GET /api/me et textes du socle tout de suite ; noyau préchargé 
   assert.equal(amorcer(code, { search: '?mockup=1' }).fetches.length, 1 + 1, '« mockup » n’est pas la démo');
 });
 
+/** Faux document pour le thème de l'amorce : classes de <html>, liens posés, mode sombre du système. */
+function amorcerTheme(code, { store = {}, sombre = false, classe = 'theme-registre', deja = [], appli = null } = {}) {
+  const classes = new Set([classe]);
+  const liens = deja.map((f) => ({ attrs: { 'data-paquet': f }, parentNode: null }));
+  const classList = {
+    contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c),
+    get length() { return classes.size; },
+  };
+  const cl = new Proxy(classList, { get: (o, k) => (/^\d+$/.test(String(k)) ? [...classes][Number(k)] : o[k]) });
+  const head = { appendChild: (e) => { liens.push(e); e.parentNode = head; }, insertBefore: (e) => { liens.push(e); e.parentNode = head; }, removeChild: (e) => liens.splice(liens.indexOf(e), 1) };
+  const document = {
+    documentElement: { classList: cl }, head,
+    createElement: () => ({ attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }),
+    querySelector: (sel) => {
+      const m = /data-paquet="([^"]+)"/.exec(sel);
+      return m ? liens.find((e) => e.attrs?.['data-paquet'] === m[1]) || null : null;
+    },
+    querySelectorAll: () => liens.filter((e) => e.attrs?.['data-paquet']),
+  };
+  const window = { __gdgBoot: undefined, matchMedia: () => ({ matches: sombre }), __gdgTheme: appli };
+  const ctx = {
+    window, document, location: { hash: '', search: '?mock=1' }, navigator: { languages: ['fr'] },
+    localStorage: { getItem: (k) => (k in store ? store[k] : null) }, fetch: () => Promise.resolve({}),
+  };
+  vm.runInNewContext(code, ctx, { timeout: 200 });
+  return { classes, liens: liens.filter((e) => e.href), charger: () => { for (const e of liens) e.onload?.(); } };
+}
+
+test('amorce : thème que l’appli va prendre posé avant elle (feuille d’abord), « Automatique » selon le système, même en démo', () => {
+  const code = amorceCode({ fr: 'chunks/i18n-fr-socle-A.json' }, {}, {
+    fichiers: { registre: [], clair: [], 'registre-nuit': ['chunks/theme-registre-nuit-N.css'], sombre: ['chunks/theme-registre-nuit-N.css'], forge: ['chunks/theme-forge-F.css'] },
+    rangs: { 'chunks/theme-registre-nuit-N.css': 40, 'chunks/theme-forge-F.css': 41, 'chunks/noyau-S.css': 3 },
+    auto: { light: 'registre', dark: 'registre-nuit' },
+  });
+  assert.ok(!code.includes('noyau-S.css'), 'seuls les rangs des thèmes');
+  // thème choisi sur l'appareil : sa feuille est demandée tout de suite, la classe posée quand elle est appliquée
+  let r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"forge"}', 'gdg.session': 'true' } });
+  assert.deepEqual(r.liens.map((e) => [e.href, e.rel, e.attrs['data-paquet'], e.attrs['data-rang']]), [['dist/chunks/theme-forge-F.css', 'stylesheet', 'chunks/theme-forge-F.css', '41']]);
+  assert.deepEqual([...r.classes], ['theme-registre'], 'pas encore : jamais de page aux couleurs d’aucun thème');
+  r.charger();
+  assert.deepEqual([...r.classes], ['theme-forge']);
+  // « Automatique » sur un appareil en mode sombre : Registre de nuit ; en mode clair : rien à faire (déjà là)
+  r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"auto"}', 'gdg.session': 'true' }, sombre: true });
+  r.charger();
+  assert.deepEqual([...r.classes], ['theme-registre-nuit']);
+  r = amorcerTheme(code, { sombre: false });
+  assert.equal(r.liens.length, 0);
+  assert.deepEqual([...r.classes], ['theme-registre']);
+  // thème dans app.css (Clair) : classe posée tout de suite ; thème inconnu : celui du système
+  r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"clair"}', 'gdg.session': 'true' } });
+  assert.deepEqual([...r.classes], ['theme-clair']);
+  r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"disparu"}', 'gdg.session': 'true' }, sombre: true });
+  assert.equal(r.liens.length, 1);
+  // feuille déjà posée (par l'appli) : pas de doublon ; l'appli a déjà choisi son thème : l'amorce ne le change plus
+  r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"sombre"}', 'gdg.session': 'true' }, deja: ['chunks/theme-registre-nuit-N.css'] });
+  assert.equal(r.liens.length, 0);
+  assert.deepEqual([...r.classes], ['theme-sombre']);
+  r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"forge"}', 'gdg.session': 'true' }, appli: 'tobin' });
+  r.charger();
+  assert.deepEqual([...r.classes], ['theme-registre']);
+  // sans session probable (écran de connexion) : le mode « Automatique », comme l'appli
+  r = amorcerTheme(code, { store: { 'gdg.device': '{"theme":"forge"}' }, sombre: true });
+  assert.deepEqual(r.liens.map((e) => e.href), ['dist/chunks/theme-registre-nuit-N.css']);
+  // stockage illisible : rien ne casse
+  assert.doesNotThrow(() => amorcerTheme(code, { store: { 'gdg.device': '{' } }));
+});
+
 test('amorceHtml : balise async juste après le titre, remplacée à l’assemblage suivant', () => {
   const html = '<head>\n<title>G</title>\n<link rel="stylesheet" href="dist/app.css">\n<script type="module" src="dist/app.js"></script>\n</head>';
   const un = amorceHtml(html, 'chunks/amorce-AAAA.js');

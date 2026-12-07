@@ -6,6 +6,7 @@
    api.useMock(). */
 import { uid, ls, sleep } from './util.js';
 import { t, has } from './i18n.js';
+import { envoiSansFlou, ajouterFlou } from './flou.js';
 
 /** Faux serveur de la démo : une place vide tant que main.js n'a pas chargé core/mock.js. */
 let mock = { enabled: false, offline: false };
@@ -89,6 +90,8 @@ async function request(method, path, body, o = {}) {
   const headers = {};
   if (write) { headers['X-Grimoire'] = '1'; headers['Idempotency-Key'] = o.idem || uid('k'); }
   const canQueue = write && o.queue !== false && !url.startsWith('/api/auth/') && !url.startsWith('/api/invites/');
+  // 3.0 (VP11) : une image envoyée part avec son empreinte de flou, calculée ici (core/flou.js)
+  if (method === 'POST' && envoiSansFlou(url, body)) await ajouterFlou(body);
   let res;
   try {
     res = await send(method, url, body, headers);

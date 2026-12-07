@@ -18,7 +18,7 @@ export default function (router, ctx) {
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: ctx.config.maxUploadMb * 1024 * 1024, files: 1 } });
 
   // ---- fichiers
-  router.post('/campaigns/:cid/assets', user, actor, withUpload(upload.single('file')), (req, res) => res.status(201).json(assets.save(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '', visibility: req.body?.visibility || 'private' })));
+  router.post('/campaigns/:cid/assets', user, actor, withUpload(upload.single('file')), (req, res) => res.status(201).json(assets.save(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '', visibility: req.body?.visibility || 'private', flou: req.body?.flou })));
   router.get('/campaigns/:cid/assets', user, actor, (req, res) => res.json({ items: assets.listMine(ctx, req.actor) }));
   router.get('/campaigns/:cid/assets/:id', user, actor, (req, res) => {
     const f = assets.open(ctx, req.actor, req.params.id);
@@ -26,6 +26,13 @@ export default function (router, ctx) {
     if (f.mime === 'application/pdf') res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name || 'document.pdf')}`);
     if (req.get('if-none-match') === `"${f.sha256}"`) return res.status(304).end();
     fs.createReadStream(f.file).on('error', () => res.status(404).end()).pipe(res);
+  });
+  // 3.0 (VP11) : image de remplacement floue (SVG de quelques couleurs), affichée pendant que l'image arrive
+  router.get('/campaigns/:cid/assets/:id/flou', user, actor, (req, res) => {
+    const f = assets.flouOf(ctx, req.actor, req.params.id);
+    res.set({ 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'private, max-age=86400', ETag: `"${f.etag}"`, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
+    if (req.get('if-none-match') === `"${f.etag}"`) return res.status(304).end();
+    res.send(f.svg);
   });
   router.patch('/campaigns/:cid/assets/:id', user, actor, (req, res) => res.json(assets.update(ctx, req.actor, req.params.id, req.body || {})));
   router.delete('/campaigns/:cid/assets/:id', user, actor, (req, res) => res.json(assets.remove(ctx, req.actor, req.params.id)));
