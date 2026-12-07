@@ -10,6 +10,7 @@ import { assertSafe } from '../lib/safekeys.js';
 import { stripGmMarks, keepGmMarks, playerXpArgs, restoreKeepingGm } from './gmmarks.js';
 import { prepareAdd, gmMayAct, summaries as creatureSummaries } from './creatures.js';
 import { undoCreatures } from '../../shared/creatures.js';
+import { assertModule } from '../lib/modules.js';
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -143,6 +144,8 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   if (!(R.isAction ? R.isAction(action) : R.ACTIONS && Object.prototype.hasOwnProperty.call(R.ACTIONS, action))) throw bad(`Action inconnue : ${action}.`, 'unknown_action');
   // bloc de stats d'une créature : lu par le serveur dans la référence de la campagne, jamais celui du client
   if (action === 'creatureAdd') args = prepareAdd(ctx, actor, args);
+  // 2.8 (J7) : chronique du personnage, refusée quand le MJ a éteint le module
+  if (action === 'chronicle') assertModule(ctx, actor, 'chronique');
   let res;
   const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
   const at = new Date().toISOString();

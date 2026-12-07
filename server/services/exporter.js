@@ -6,6 +6,7 @@ import { list as listChars } from './characters.js';
 import { listComments } from './entries.js';
 import { projectEntryData } from './cartes.js';
 import { assertModule, offTypesSql } from '../lib/modules.js';
+import { forBook as chronicleForBook } from './chronicle.js'; // 2.8 (J7)
 
 const FOLDERS_FR = { note: 'Carnet', npc: 'PNJ', place: 'Lieux', faction: 'Factions', item: 'Objets', quest: 'Quêtes', clue: 'Indices', creature: 'Bestiaire', session: 'Sessions', event: 'Sessions/Fil', rumor: 'Rumeurs', quote: 'Citations', handout: 'Documents', loot: 'Butin', collection: 'Collections', collection_item: 'Collections/Éléments', map: 'Cartes', pin: 'Cartes/Repères', expedition: 'Expéditions', question: 'Questions au MJ', relation: 'Relations', stash: 'Inventaire de groupe', theory: 'Théories', calendar: 'Calendrier', debt: 'Dettes', achievement: 'Succès', encounter: 'Rencontres', reminder: 'Rappels', counter: 'Compteurs', clock: 'Horloges', downtime: 'Intermèdes', trap: 'Pièges maison' };
 
@@ -76,7 +77,8 @@ export function book(ctx, actor) {
   const feed = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.session_id IS NOT NULL AND e.type <> 'session' ORDER BY e.created_at`);
   const wiki = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type IN ('npc','place','faction','item','quest','creature','quote') ORDER BY e.type, e.title COLLATE NOCASE`);
   const camp = ctx.db.prepare('SELECT name FROM campaigns WHERE id = ?').get(actor.campaignId);
-  return { campaign: camp?.name, generatedAt: new Date().toISOString(), sessions: sessions.map((s) => ({ ...s, feed: feed.filter((f) => f.sessionId === s.id) })), wiki };
+  // 2.8 (J7) : une annexe par personnage (chronique, lignes marquantes), selon ce que le lecteur voit de chaque fiche
+  return { campaign: camp?.name, generatedAt: new Date().toISOString(), sessions: sessions.map((s) => ({ ...s, feed: feed.filter((f) => f.sessionId === s.id) })), wiki, chronicles: chronicleForBook(ctx, actor) };
 }
 
 // caractères de contrôle interdits dans un calendrier (injection de lignes)

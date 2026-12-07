@@ -38,6 +38,8 @@ export const MODULES = Object.freeze([
   { id: 'trophees', name: { fr: 'Panthéon, succès et armoiries', en: 'Pantheon, achievements and coats of arms' },
     views: ['pantheon', 'succes', 'armoiries'], widgets: ['pantheon', 'succes'], types: ['achievement'] },
   { id: 'livre', name: { fr: 'Livre de campagne', en: 'Campaign book' }, views: ['livre'] },
+  // 2.8 (J7) : chronique de chaque personnage (vue, section de la fiche, annexe du livre, lien du Panthéon, impression)
+  { id: 'chronique', name: { fr: 'Chronique des personnages', en: 'Character chronicles' }, views: ['chronique'] },
   { id: 'citations', name: { fr: 'Citations', en: 'Quotes' }, views: ['citations'], widgets: ['citations'], types: ['quote'] },
   { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumors' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
   { id: 'claude', name: { fr: 'Claude dans l’appli', en: 'Claude in the app' }, views: ['claude'], widgets: ['claude'] },
