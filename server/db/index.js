@@ -23,11 +23,26 @@ export function migrate(db) {
   for (const f of files) {
     if (done.has(f)) continue;
     const sql = fs.readFileSync(path.join(MIGRATIONS, f), 'utf8');
+    // 2.13 (BK11) : transaction IMMEDIATE (verrou d'écriture pris d'abord) et nouvelle lecture de _migrations : deux
+    // processus qui démarrent ensemble (mise à jour bleu/vert) n'appliquent jamais deux fois la même migration
     db.transaction(() => {
-      db.exec(sql);
+      if (db.prepare('SELECT 1 FROM _migrations WHERE name = ?').get(f)) return;
+      db.exec(sansColonnesPresentes(db, sql));
       db.prepare('INSERT INTO _migrations (name, applied_at) VALUES (?, ?)').run(f, new Date().toISOString());
-    })();
+    }).immediate();
   }
+}
+
+/**
+ * Migration idempotente (2.13, BK11) : SQLite n'a pas « ADD COLUMN IF NOT EXISTS » ; chaque instruction
+ * « ALTER TABLE t ADD [COLUMN] c … ; » dont la colonne existe déjà (colonnes générées comprises : table_xinfo) est
+ * retirée avant l'exécution. Rend le SQL à exécuter.
+ */
+export function sansColonnesPresentes(db, sql) {
+  return String(sql).replace(/^[ \t]*ALTER\s+TABLE\s+"?(\w+)"?\s+ADD\s+(?:COLUMN\s+)?"?(\w+)"?[^;]*;/gim, (stmt, table, col) => {
+    const cols = db.prepare(`PRAGMA table_xinfo("${table.replace(/"/g, '')}")`).all();
+    return cols.some((c) => String(c.name).toLowerCase() === col.toLowerCase()) ? `-- déjà présente : ${table}.${col}` : stmt;
+  });
 }
 
 /** JSON sûr : texte → objet. */

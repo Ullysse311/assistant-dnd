@@ -23,7 +23,7 @@ export function playerChars(ctx, cid) {
  * personnages actifs des joueurs.
  */
 function presentChars(ctx, cid, chars) {
-  const live = ctx.db.prepare("SELECT data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live' ORDER BY created_at DESC LIMIT 1").get(cid);
+  const live = ctx.db.prepare("SELECT data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status = 'live' ORDER BY created_at DESC LIMIT 1").get(cid);
   const d = parseJson(live?.data);
   const users = new Set(Array.isArray(d.present) ? d.present : []);
   const listed = new Set(Array.isArray(d.characters) ? d.characters : []);

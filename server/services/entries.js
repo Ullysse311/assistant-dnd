@@ -202,7 +202,13 @@ export function list(ctx, actor, f = {}) {
   if (f.parent) { where.push('e.parent_id = @parent'); p.parent = String(f.parent); } else if (!f.withChildren) where.push('e.parent_id IS NULL');
   if (f.character) { where.push('e.character_id = @char'); p.char = String(f.character); }
   if (f.pinned) where.push('e.pinned = 1');
-  if (f.status) { where.push("json_extract(e.data, '$.status') = @status"); p.status = String(f.status); }
+  // 2.13 (BK11) : colonne indexée data_status (migration 019) quand les types demandés n'incluent pas les cartes (dont la
+  // colonne n'est pas calculée) ; sinon l'expression d'avant
+  if (f.status) {
+    const types = f.type ? String(f.type).split(',').filter((t) => TYPES.includes(t)) : [];
+    where.push(types.length && !types.includes('map') ? 'e.data_status = @status' : "json_extract(e.data, '$.status') = @status");
+    p.status = String(f.status);
+  }
   if (f.tag) { where.push("EXISTS (SELECT 1 FROM json_each(e.data, '$.tags') j WHERE j.value = @tag)"); p.tag = String(f.tag); }
   if (f.since) { where.push('e.updated_at > @since'); p.since = String(f.since); }
   if (f.trash) { where[1] = '(e.owner_id = @uid AND e.deleted_at IS NOT NULL)'; }

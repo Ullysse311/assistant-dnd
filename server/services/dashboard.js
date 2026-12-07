@@ -17,7 +17,7 @@ const TREND_MONTHS = 12;
 /** Soirées tenues (lancées, ou prévues à une date passée et non annulées) : jour de chaque soirée, par campagne. */
 const SESSION_DAY = "substr(COALESCE(json_extract(e.data, '$.startedAt'), json_extract(e.data, '$.date')), 1, 10)";
 const SESSION_WHERE = `e.type = 'session' AND e.deleted_at IS NULL AND e.visibility <> 'private' AND json_valid(e.data)
-  AND COALESCE(json_extract(e.data, '$.status'), '') <> 'cancelled' AND ${SESSION_DAY} IS NOT NULL AND ${SESSION_DAY} <= @today`;
+  AND COALESCE(e.data_status, '') <> 'cancelled' AND ${SESSION_DAY} IS NOT NULL AND ${SESSION_DAY} <= @today`;
 
 /**
  * Faits de chaque campagne pour l'administrateur : dernière soirée, dernière activité, en sommeil, IA du mois (clés

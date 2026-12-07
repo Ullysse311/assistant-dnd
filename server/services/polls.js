@@ -41,7 +41,7 @@ function liveSession(ctx, actor, sessionId) {
     if (!s || s.type !== 'session' || s.deleted_at || !canReadEntry(ctx, actor, s)) throw notFound('Session introuvable.');
     return parseJson(s.data).status === 'live' ? s : null;
   }
-  return ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live' ORDER BY created_at DESC LIMIT 5")
+  return ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status = 'live' ORDER BY created_at DESC LIMIT 5")
     .all(actor.campaignId).find((s) => canReadEntry(ctx, actor, s)) || null;
 }
 const pollsOfSession = (ctx, sessionId, limit = 50) => ctx.db.prepare("SELECT * FROM entries WHERE type = 'poll' AND session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?").all(sessionId, limit);
