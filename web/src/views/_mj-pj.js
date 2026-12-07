@@ -15,6 +15,10 @@ import { derive } from '../../../shared/rules/character.js';
 import { SKILLS } from '../../../shared/i18n-terms.js';
 import { gmIds, memberName, monstersKey, loadMergedMonsters } from './_mj.js';
 import { indexMonsters } from './_mj-enc.js';
+import { moduleOn } from '../core/modules.js';
+import { go } from '../core/router.js';
+import { printHref } from './_imprimer-logic.js';
+import { chronicleHref } from './_chronique.js'; // 2.8 (J7)
 import { partyFor, groupByPlayer, progressionOf, defeatedXp, bonusTargets, targetName, isLightSheet } from './_marches-logic.js';
 
 export const charsKey = (ctx) => ctx.path('/characters');
@@ -256,14 +260,18 @@ export async function openCharacterGm(ctx, c) {
       ${xp && !ms ? `<div><span>XP</span><b class="num">${ctx.fmtNum(xp.total)}${xp.next ? ` / ${ctx.fmtNum(xp.next)}` : ''}</b></div>` : ''}</div>
       ${xp && !ms && xp.levelUpAvailable ? `<p class="banner ok small">${ctx.icon('star')}<span>${ctx.th('marches.xp.levelUpOne', { level: xp.xpLevel })}</span></p>` : ''}`
     : `<p class="hint">${ctx.icon('eyeoff')} ${ctx.th('mj.screen.partialHint')}</p>`;
+  // 2.8 (J7) : chronique (selon le partage choisi par le joueur) et fiche complète imprimable (fiche partagée en entier)
+  const chronLink = moduleOn('chronique') && c.access !== 'name' ? `<a class="btn ghost" href="${esc(chronicleHref(ctx, c.id))}" data-close-go>${ctx.icon('hourglass')}<span>${ctx.th('chr.title')}</span></a>` : '';
   const body = (items) => `<p class="small muted">${esc([c.ownerName || memberName(ctx, c.ownerId), c.level ? t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</p>${stats}
-    <div class="row mh-pjtools"><button type="button" class="btn" data-xp>${ctx.icon('star')}<span>${ctx.th(ms ? 'marches.ms.short' : 'marches.xp.short')}</span></button></div>
+    <div class="row wrap mh-pjtools"><button type="button" class="btn" data-xp>${ctx.icon('star')}<span>${ctx.th(ms ? 'marches.ms.short' : 'marches.xp.short')}</span></button>${chronLink}${full ? `<a class="btn ghost" href="${esc(printHref(ctx, 'fiche', c.id))}" data-close-go>${ctx.icon('printer')}<span>${ctx.th('pr.btn.fiche')}</span></a>` : ''}</div>
     <h3 class="mj-sub">${ctx.th('marches.bonus.title')}</h3><p class="hint">${ctx.th('marches.bonus.hint')}</p>${items === null ? `<p class="muted">${ctx.th('mj.loading')}</p>` : bonusesHtml(ctx, items)}${bonusFormHtml(ctx)}`;
   const s = sheet({ title: `${ctx.icon('user')} ${esc(c.name)}`, body: body(null), wide: true, cls: 'mh-pj' });
   let items = [];
   const reload = async () => { try { items = (await ctx.api.get(bonusKey(ctx, c.id))).items || []; } catch (e) { items = []; } s.setBody(body(items)); };
   await reload();
   s.el.addEventListener('click', async (ev) => {
+    const link = ev.target.closest('[data-close-go]');
+    if (link) { ev.preventDefault(); s.close(); go(link.getAttribute('href')); return; } // la feuille se ferme, puis l'écran change
     if (ev.target.closest('[data-xp]')) { s.close(); await openXpAward(ctx, { characterIds: [c.id] }); return; }
     const rm = ev.target.closest('[data-brm]');
     if (rm) {

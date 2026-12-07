@@ -1,0 +1,67 @@
+/* Chronique du personnage (2.8, J7) : frise verticale (écran « Chronique », section de la fiche, livre de campagne,
+   impression). Téléphone d'abord ; cibles de 44 px ; couleurs du thème (variables), lisible en noir et blanc. */
+.chr-tools { gap: 8px; align-items: center; }
+.chr-h .perso-h { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.chr-h h1 { overflow-wrap: anywhere; }
+.chr-portrait { width: 56px; height: 56px; flex: none; }
+.chr-classline { color: var(--muted); margin: 2px 0 4px; }
+.chr-intro { margin: 0; max-width: 70ch; }
+.chr-counts { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 4px 0; }
+.chr-counts .chip { cursor: default; min-height: 32px; }
+
+/* la frise : un trait vertical, une pastille par ligne */
+.chr-line, .chr-kids { list-style: none; margin: 0; padding: 0; }
+.chr-line { position: relative; display: flex; flex-direction: column; gap: 4px; padding-left: 4px; }
+.chr-line::before { content: ''; position: absolute; left: 21px; top: 12px; bottom: 12px; width: 2px; background: var(--line); }
+.chr-it { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 10px; align-items: start; padding: 6px 0; }
+.chr-dot { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); border: 2px solid var(--brand); color: var(--brand); }
+.chr-dot .ic { width: 18px; height: 18px; }
+.chr-body { min-width: 0; padding-top: 2px; }
+.chr-body p { margin: 0; }
+.chr-when { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .85rem; color: var(--muted); }
+.chr-game { font-style: italic; }
+.chr-game::before { content: '· '; font-style: normal; }
+.chr-t { font-weight: 600; overflow-wrap: anywhere; }
+.chr-s { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.chr-legend { margin-top: 4px !important; padding: 4px 10px; border-left: 3px solid var(--accent, var(--brand)); font-style: italic; overflow-wrap: anywhere; }
+.chr-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.chr-more { width: 44px; height: 44px; }
+/* chapitres (soirée, sortie) : en évidence ; lignes rangées dedans : plus petites, en retrait */
+.chr-it.k-session > .chr-body > .chr-t, .chr-it.k-expedition > .chr-body > .chr-t { font-family: var(--font-title); font-size: 1.08rem; }
+.chr-it.k-session > .chr-dot, .chr-it.k-expedition > .chr-dot { background: var(--brand); color: var(--on-solid, #fff); }
+.chr-it.k-death > .chr-dot, .chr-it.k-fall > .chr-dot { border-color: var(--bad); color: var(--bad); }
+.chr-it.k-manual > .chr-dot { border-style: dashed; }
+.chr-kids { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.chr-it.child { grid-template-columns: 28px minmax(0, 1fr) auto; padding: 3px 0; }
+.chr-it.child .chr-dot { width: 28px; height: 28px; border-width: 1.5px; }
+.chr-it.child .chr-dot .ic { width: 15px; height: 15px; }
+.chr-it.child .chr-t { font-weight: 500; }
+.chr-hidden summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.chr-hidden .list li { gap: 8px; }
+.chr-menu .hint { margin: 6px 4px 0; }
+
+/* liste des personnages */
+.chr-pick .chr-pick-a { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.chr-pick .chr-portrait { width: 40px; height: 40px; }
+.chr-pick .chr-pick-a.off { opacity: .7; }
+
+/* section de la fiche */
+.chr-sec .chr-sec-h { font-size: .9rem; color: var(--muted); margin: 8px 0 2px; }
+.chr-last li { display: flex; align-items: center; gap: 10px; }
+.chr-last .chr-dot { width: 30px; height: 30px; }
+.chr-last .chr-dot .ic { width: 15px; height: 15px; }
+
+@media (min-width: 900px) {
+  .chr-line { max-width: 860px; }
+  .chr-portrait { width: 72px; height: 72px; }
+}
+
+/* livre de campagne : une chronique peut dépasser une page */
+.ou-bchr { break-inside: auto; display: flex; flex-direction: column; gap: 6px; }
+.chr-line.print .chr-it { break-inside: avoid; }
+@media print {
+  .chr-dot { background: #fff !important; color: #000 !important; border-color: #000 !important; }
+  .chr-line::before { background: #888; }
+  .chr-legend { border-left-color: #000; }
+  .chr-counts .chip { border: 1px solid #000; background: none; color: #000; }
+}

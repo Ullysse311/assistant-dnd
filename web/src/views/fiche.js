@@ -39,6 +39,8 @@ import { registerGlobalActions } from '../core/actions.js';
 import { go } from '../core/router.js';
 import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
 import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : créatures du personnage
+import { chronicleKey, chronicleHref, countsHtml, lastLines, lineText, whenText, KIND_ICON } from './_chronique.js'; // 2.8 (J7)
+import { moduleOn } from '../core/modules.js';
 
 // le bandeau du personnage écrit la fiche par le moteur de règles (toast, annulation) et choisit les états ici ;
 // sur la fiche et le sac, il montre le personnage affiché (pas seulement le personnage actif)
@@ -405,6 +407,20 @@ function switcher(ctx, list, c) {
 }
 
 // ------------------------------------------------------------ sections de la fiche complète (2.2 : ordre et repli)
+/** 2.8 (J7) : la chronique en bref (compteurs, dernières lignes) et le lien vers l'écran « Chronique ». */
+function chronicleSection(ctx, c) {
+  if (!moduleOn('chronique')) return '';
+  const { th, esc, icon } = ctx;
+  const q = ctx.use(chronicleKey(ctx, c.id));
+  if (q.error) return '';
+  let body;
+  if (q.loading && !q.data) body = '<span class="skel" style="width:70%"></span>';
+  else {
+    const last = lastLines(q.data?.items, 3);
+    body = `${countsHtml(ctx, q.data?.counts)}${last.length ? `<h3 class="chr-sec-h">${th('chr.sec.last')}</h3><ul class="list chr-last">${last.map((f) => { const tx = lineText(ctx, f); return `<li data-key="cl-${esc(f.key)}"><span class="chr-dot" aria-hidden="true">${icon(KIND_ICON[f.kind] || 'feather')}</span><span class="grow"><span class="t">${esc(tx.title)}</span><span class="s">${esc(whenText(ctx, f))}</span></span></li>`; }).join('')}</ul>` : `<p class="muted small">${th('chr.sec.empty')}</p>`}`;
+  }
+  return `<section class="card esp-card chr-sec" data-key="chron" aria-labelledby="chr-h"><div class="card-h"><h2 id="chr-h">${icon('hourglass')}${th('chr.title')}</h2><a class="btn ghost sm" href="${esc(chronicleHref(ctx, c.id))}">${icon('right')}<span>${th('chr.sec.open')}</span></a></div>${body}</section>`;
+}
 const restSection = (ctx, c, d) => `<section class="card esp-card" data-key="rest" aria-labelledby="rt-h"><div class="card-h"><h2 id="rt-h">${ctx.icon('campfire')}${ctx.th('espace.rest.title')}</h2></div>${restsCard(ctx, c, d)}</section>`;
 /** Sections sous les PV, dans l'ordre d'origine : [id, icône, titre(ctx), rendu]. */
 export const FICHE_SECTIONS = [
@@ -422,6 +438,7 @@ export const FICHE_SECTIONS = [
   ['say', 'speak', (ctx) => ctx.t('g1.say.title'), phrasesCard],
   ['details', 'scroll', (ctx) => ctx.t('espace.details'), detailsCard],
   ['feats', 'book', (ctx) => ctx.t('espace.feat.title'), featuresCard],
+  ['chron', 'hourglass', (ctx) => ctx.t('chr.title'), chronicleSection], // 2.8 (J7)
 ];
 const SEC_IDS = FICHE_SECTIONS.map((x) => x[0]);
 const secPrefs = (ctx) => cleanFicheSections(ctx.cprefs?.ficheSections) || { order: [], collapsed: [], hidden: [] };
@@ -537,6 +554,8 @@ function ficheMenu(ctx, c) {
     ${item('f-history', 'clock', th('espace.hist.open'))}
     ${mode === 'full' ? item('fd-secs-open', 'layout', th('fd.secs.menu')) : ''}
     ${c.sheet ? item('pr-go', 'printer', th('pr.btn.aide'), ` data-href="${esc(printHref(ctx, 'aide', c.id))}"`) : ''}
+    ${c.sheet ? item('pr-go', 'printer', th('pr.btn.fiche'), ` data-href="${esc(printHref(ctx, 'fiche', c.id))}"`) : ''}
+    ${moduleOn('chronique') ? item('pr-go', 'hourglass', th('chr.title'), ` data-href="${esc(chronicleHref(ctx, c.id))}"`) : ''}
     ${own ? item('f-settings', 'gear', th('espace.char.settingsShort')) : ''}
     ${own && !isActive && c.status === 'active' ? item('esp-set-active', 'check', th('espace.char.makeActive'), ` data-id="${esc(c.id)}"`) : ''}
     ${isActive ? `<p class="menu-user"><span class="pill ok">${icon('check')}${th('espace.char.active')}</span></p>` : ''}
