@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, party } from './helpers.js';
 import { parseJson, toJson } from '../../server/db/index.js';
+import { collect } from '../../server/services/campaignarchive.js';
 
 let srv, P, B, S, tvTok, sessionId;
 const show = () => srv.client().get(`/api/display/${tvTok}`);
@@ -179,6 +180,14 @@ test('retirer : le MJ (ou l’auteur) seulement ; il quitte le fil et l’écran
   const list = (await P.remy.get(`${S}?session=${sessionId}`)).body.items;
   assert.deepEqual(list.map((x) => x.question), ['On s’arrête là ?', 'Qui monte la garde ?', 'Le pont ou la forêt ?']);
   assert.equal((await P.remy.get(`${S}?session=nope`)).status, 404);
+});
+
+test('export de la campagne (revue serveur, 2.10) : les votes d’un sondage secret ne partent pas, ceux à main levée oui', () => {
+  const { data } = collect(srv.ctx, P.gm.user, P.cid);
+  assert.ok(data.entries.some((e) => e.id === pid), 'le sondage secret part');
+  assert.ok(srv.ctx.db.prepare('SELECT COUNT(*) AS n FROM votes WHERE entry_id = ?').get(pid).n > 0);
+  assert.equal(data.votes.filter((v) => v.entry_id === pid).length, 0, 'sans ses votes');
+  assert.equal(data.votes.filter((v) => v.entry_id === hands).length, 2, 'à main levée : les votes partent');
 });
 
 // ------------------------------------------------------------ A11 : invitation par QR code sur l'écran de table

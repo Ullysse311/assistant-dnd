@@ -9,7 +9,7 @@
 // accord, donné dans ses réglages de la campagne (table export_consents, shared/campagnes.js). Celui qui exporte vaut
 // accord pour ses propres données. Jamais : clés et webhook de la campagne, invitations, écrans de table, notifications,
 // journal d'activité, historique des versions, demandes de jet en cours, bilans anonymes, quotas et compteurs d'IA,
-// ni adresse électronique ni mot de passe des comptes.
+// votes d'un sondage secret (2.10 : le sondage part sans décompte), ni adresse électronique ni mot de passe des comptes.
 //
 // Import (administrateur du serveur d'arrivée) : envoi par morceaux (aucun réglage du mandataire HTTP à toucher),
 // aperçu (campagne, nombres, personnes et compte proposé pour chacune), puis import : chaque personne de l'archive est
@@ -80,6 +80,9 @@ export function collect(ctx, user, cid) {
   // une entrée dont le parent ne part pas est détachée (le lien de parenté resterait vide)
   const entryRows = entries.map((e) => ({ ...pick(e, COLS.entries), parent_id: e.parent_id && eids.has(e.parent_id) ? e.parent_id : null }));
   const inE = (id) => eids.has(id);
+  // revue serveur (2.10) : un vote secret ne dit le choix de personne, même au MJ qui exporte ; ses votes restent ici
+  // (le sondage part, sans décompte)
+  const secretPolls = new Set(entries.filter((e) => e.type === 'poll' && parseJson(e.data).secret !== false).map((e) => e.id));
   const members = all('SELECT * FROM memberships WHERE campaign_id = ?', c.id);
   const characters = all('SELECT * FROM characters WHERE campaign_id = ?', c.id).filter((h) => consent.has(h.owner_id));
   const cids = new Set(characters.map((h) => h.id));
@@ -91,7 +94,7 @@ export function collect(ctx, user, cid) {
     acl: all('SELECT a.* FROM entry_acl a JOIN entries e ON e.id = a.entry_id WHERE e.campaign_id = ?', c.id).filter((a) => inE(a.entry_id)).map((a) => pick(a, COLS.acl)),
     links: all('SELECT l.* FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE e.campaign_id = ?', c.id).filter((l) => inE(l.from_id) && inE(l.to_id)).map((l) => pick(l, COLS.links)),
     comments: all('SELECT k.* FROM comments k JOIN entries e ON e.id = k.entry_id WHERE e.campaign_id = ?', c.id).filter((k) => inE(k.entry_id) && exportComment(k, consent)).map((k) => pick(k, COLS.comments)),
-    votes: all('SELECT v.* FROM votes v JOIN entries e ON e.id = v.entry_id WHERE e.campaign_id = ?', c.id).filter((v) => inE(v.entry_id)).map((v) => pick(v, COLS.votes)),
+    votes: all('SELECT v.* FROM votes v JOIN entries e ON e.id = v.entry_id WHERE e.campaign_id = ?', c.id).filter((v) => inE(v.entry_id) && !secretPolls.has(v.entry_id)).map((v) => pick(v, COLS.votes)),
     characters: characters.map((h) => pick(h, COLS.characters)),
     dice: all('SELECT * FROM dice_rolls WHERE campaign_id = ?', c.id).filter((d) => exportRoll(d, consent)).map((d) => ({ ...pick(d, COLS.dice), character_id: d.character_id && cids.has(d.character_id) ? d.character_id : null })),
     combats: all('SELECT * FROM combats WHERE campaign_id = ?', c.id).map((x) => pick(x, COLS.combats)),
