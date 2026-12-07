@@ -67,6 +67,7 @@ export function openInviteQr(ctx, inv) {
   const used = () => {
     const box = s.el.querySelector('[data-iq-qr]');
     if (box) box.outerHTML = `<div class="banner ok iq-used" role="status">${icon('check')}<span>${th('iq.used')}</span></div>`;
+    s.el.querySelectorAll('.iq-scan, .iq-url').forEach((e) => e.remove());
     tvBtn?.remove();
     stateEl?.remove();
   };

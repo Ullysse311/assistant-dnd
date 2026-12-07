@@ -157,14 +157,16 @@ test('à main levée : les noms de chacun ; fermeture à l’heure même sans mi
 });
 
 test('retirer : le MJ (ou l’auteur) seulement ; il quitte le fil et l’écran ; fin de soirée = sondages fermés', async () => {
-  ageBy(hands, 200); // le sondage précédent a quitté l'écran
+  // le sondage précédent vient de se fermer (il est encore à l'écran) : retirer le suivant ne le fait pas reparaître
+  assert.equal((await show()).body.poll.question, 'Qui monte la garde ?');
   const r = await P.remy.post(S, { question: 'Une pause ?', options: ['Oui', 'Non'], duration: 0 });
   assert.equal(r.status, 201);
   const id = r.body.id;
   assert.equal(r.body.endsAt, null, 'fermé à la main : pas d’heure de fin');
   assert.equal((await P.julien.del(`${S}/${id}`)).status, 403);
   assert.equal((await P.gm.del(`${S}/${id}`)).status, 200);
-  assert.equal((await show()).body.poll, null);
+  assert.equal((await show()).body.poll, null, 'retiré : ni lui ni le précédent à l’écran');
+  assert.equal((await P.julien.get(`${S}/current`)).body.poll, null);
   assert.equal((await P.remy.get(`${S}/${id}`)).status, 404);
   assert.ok(!(await P.julien.get(`${B}/sessions/${sessionId}/feed`)).body.items.some((x) => x.id === id));
   // un sondage à la main encore ouvert se ferme avec la soirée

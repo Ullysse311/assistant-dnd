@@ -44,6 +44,17 @@ function liveSession(ctx, actor, sessionId) {
     .all(actor.campaignId).find((s) => canReadEntry(ctx, actor, s)) || null;
 }
 const pollsOfSession = (ctx, sessionId, limit = 50) => ctx.db.prepare("SELECT * FROM entries WHERE type = 'poll' AND session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?").all(sessionId, limit);
+/**
+ * Sondage du moment d'une soirée : le DERNIER posé (un seul ouvert à la fois : s'il y en a un ouvert, c'est lui),
+ * s'il est ouvert ou fermé depuis moins de deux minutes ; retiré, il ne laisse pas reparaître le précédent.
+ */
+function momentPoll(ctx, sessionId, t) {
+  const r = ctx.db.prepare("SELECT * FROM entries WHERE type = 'poll' AND session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1").get(sessionId);
+  if (!r || r.deleted_at || r.visibility !== 'group') return null;
+  const row = settle(ctx, r);
+  const d = parseJson(row.data);
+  return pollStatus(d, t).open || recentlyClosed(d, t) ? row : null;
+}
 
 /** Écrit data d'un sondage (version suivante) et prévient ceux qui le lisent ; renvoie la ligne à jour. */
 function writeData(ctx, row, data) {
@@ -143,12 +154,8 @@ export function current(ctx, actor, { sessionId } = {}) {
   const s = liveSession(ctx, actor, sessionId);
   if (!s) return { poll: null, sessionId: null, now: now() };
   const t = Date.now();
-  for (const r of pollsOfSession(ctx, s.id, 5)) {
-    const row = settle(ctx, r);
-    const d = parseJson(row.data);
-    if (pollStatus(d, t).open || recentlyClosed(d, t)) return { poll: pollView(ctx, actor, row, t), sessionId: s.id, now: new Date(t).toISOString() };
-  }
-  return { poll: null, sessionId: s.id, now: new Date(t).toISOString() };
+  const row = momentPoll(ctx, s.id, t);
+  return { poll: row && canReadEntry(ctx, actor, row) ? pollView(ctx, actor, row, t) : null, sessionId: s.id, now: new Date(t).toISOString() };
 }
 
 /** Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours. */
@@ -177,11 +184,6 @@ export function closeForSession(ctx, sessionId) {
 export function forDisplay(ctx, actor, sessionId) {
   if (!sessionId) return null;
   const t = Date.now();
-  for (const r of pollsOfSession(ctx, sessionId, 5)) {
-    if (r.visibility !== 'group') continue;
-    const row = settle(ctx, r);
-    const d = parseJson(row.data);
-    if (pollStatus(d, t).open || recentlyClosed(d, t)) return pollView(ctx, actor, row, t);
-  }
-  return null;
+  const row = momentPoll(ctx, sessionId, t);
+  return row ? pollView(ctx, actor, row, t) : null;
 }
