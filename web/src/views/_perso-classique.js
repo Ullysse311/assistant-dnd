@@ -427,7 +427,7 @@ export async function classicLevelUp(ctx, c0) {
   const featBlock = (fc) => {
     const abSel = (name, val) => `<select name="${name}" data-sc="${name}" aria-label="${th('g2.lvl.ability')}"><option value="">—</option>${ABILITIES.map((a) => { const cur = d0.abilities[a.id]; return `<option value="${a.id}"${val === a.id ? ' selected' : ''}${cur >= 20 ? ' disabled' : ''}>${esc(termText(a.en, a.fr))} (${cur})</option>`; }).join('')}</select>`;
     const list = fc.feats || [];
-    const okFeat = (id) => { const f = feats.find((x) => x.id === id); return !f?.min || f.min.any.some((ab) => (Number(d0.abilities[ab]) || 10) >= f.min.score); };
+    const okFeat = (id) => { const f = feats.find((x) => x.id === id); return (!f?.min || f.min.any.some((ab) => (Number(d0.abilities[ab]) || 10) >= f.min.score)) && (!f?.level || d0.level + 1 >= f.level); }; // revue 2.10 : prérequis de niveau (A5E)
     const owned = new Set((c.sheet.build?.classicFeats || []).map((x) => x.id));
     const isFeat = st.feat && !['asi', 'later'].includes(st.feat);
     return `<fieldset class="field g2-feat" data-key="feat"><legend>${th(list.length ? 'g2.lvl.asiOrFeat' : 'cl.lvl.asi')}</legend><p class="hint">${th('cl.lvl.asiHint')}</p>

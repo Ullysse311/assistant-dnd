@@ -411,3 +411,18 @@ test('revue 2.10 : pas de règle 2024 sur une fiche de 2014 (arme lourde, boucli
   assert.match(ap(mk(), 'longRest', {}).d, /moitié des dés de vie/);
   assert.match(ap(mk(), 'longRest', {}, null, 'en').d, /half your Hit Dice/);
 });
+
+test('revue 2.10 : prérequis de niveau d’un don de la version (A5E « 8th level or higher ») vérifiés à la montée de niveau', () => {
+  const { cat, spells } = load('a5e');
+  const deadeye = cat.feats.find((f) => f.id === 'deadeye');
+  assert.equal(deadeye.level, 8);
+  assert.equal(R.featLevel('Proficiency with Survival, 8th level or higher'), 8);
+  assert.equal(R.featLevel('Strength 13 or higher'), 0);
+  let t = build('a5e', marshal());
+  const on = { spells, feats: cat.feats, allowFeats: true };
+  for (let i = 0; i < 2; i++) t = ap(t, 'advance', { classId: 'a5e/marshal', hp: 'fixed', ...(i === 1 ? { subclass: 'swift-strategist' } : {}) }, on).sheet;
+  const fc = R.levelUpOptions(t, 'a5e/marshal', { ref: on }).choices.find((c) => c.kind === 'feat');
+  assert.equal(fc.feats.find((f) => f.id === 'deadeye').level, 8, 'le niveau requis voyage jusqu’au client');
+  assert.throws(() => ap(t, 'advance', { classId: 'a5e/marshal', hp: 'fixed', feat: 'deadeye' }, on), (e) => e.code === 'feat-level');
+  assert.ok(ap(t, 'advance', { classId: 'a5e/marshal', hp: 'fixed', feat: 'athletic' }, on).sheet.build.classicFeats.some((f) => f.id === 'athletic'));
+});

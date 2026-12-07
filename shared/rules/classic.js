@@ -545,8 +545,13 @@ export function featPrereq(pre) {
   const s = /(\d+)\s+or\s+higher/i.exec(t);
   return abs.length && s ? { any: [...new Set(abs)], score: Number(s[1]) } : null;
 }
-/** Don classique : { id, en, fr, pre, min }. */
-export const classicFeat = (rec, { ruleset } = {}) => (rec?.id ? { id: rec.id, ruleset, en: str(rec.n) || rec.id, fr: str(rec.fr), pre: str(rec.pre), min: featPrereq(rec.pre) } : null);
+/** Prérequis de niveau d'un don (« 8th level or higher », A5E) : niveau de personnage minimal, ou 0. */
+export function featLevel(pre) {
+  const m = /(\d+)(?:st|nd|rd|th)\s+level\s+or\s+higher/i.exec(str(pre));
+  return m ? Number(m[1]) : 0;
+}
+/** Don classique : { id, en, fr, pre, min, level? } (level : niveau de personnage minimal, revue 2.10). */
+export const classicFeat = (rec, { ruleset } = {}) => (rec?.id ? { id: rec.id, ruleset, en: str(rec.n) || rec.id, fr: str(rec.fr), pre: str(rec.pre), min: featPrereq(rec.pre), ...(featLevel(rec.pre) ? { level: featLevel(rec.pre) } : {}) } : null);
 
 // ------------------------------------------------------------ catalogue d'une version
 /**
@@ -588,7 +593,7 @@ export function classicLevelUpOptions(sheet, def, o = {}) {
   const sub = e?.subclass || (o.subclass && def.subclasses?.[o.subclass] ? o.subclass : '');
   const choices = [];
   if (def.subclassLevel && cl === def.subclassLevel && !e?.subclass) choices.push({ kind: 'subclass', options: Object.entries(def.subclasses || {}).map(([id, x]) => ({ id, en: x.en, fr: x.fr })), free: true, name: def.subclassName });
-  if ((def.asi || []).includes(cl)) choices.push({ kind: 'feat', default: 'ability-score-improvement', classic: true, feats: o.allowFeats ? (o.feats || []).map((x) => ({ id: x.id, en: x.en, fr: x.fr, pre: x.pre })) : [] });
+  if ((def.asi || []).includes(cl)) choices.push({ kind: 'feat', default: 'ability-score-improvement', classic: true, feats: o.allowFeats ? (o.feats || []).map((x) => ({ id: x.id, en: x.en, fr: x.fr, pre: x.pre, ...(x.level ? { level: x.level } : {}) })) : [] });
   const con = abilityMod(Number(s.abilities?.con) || 10);
   const spB = cl > 1 ? tableSpells(def, cl - 1, s.abilities) : 0, spA = tableSpells(def, cl, s.abilities);
   const cB = cl > 1 ? tableCantrips(def, cl - 1) : 0, cA = tableCantrips(def, cl);
