@@ -9,6 +9,7 @@ import { record as recordError } from '../services/errorlog.js';
 import { actorFor } from '../lib/perms.js';
 import { assertNotArchived } from '../lib/archived.js';
 import * as entries from '../services/entries.js';
+import { removeEntry } from '../services/entryremove.js';
 import * as characters from '../services/characters.js';
 import * as campaigns from '../services/campaigns.js';
 import * as searchSvc from '../services/search.js';
@@ -477,7 +478,7 @@ export function buildServer(ctx, user) {
     input: { id: idArg('Entry'), campaign: campaignArg } },
   async ({ id, campaign }) => {
     const actor = actorForEntry(id, campaign);
-    entries.remove(ctx, actor, id);
+    removeEntry(ctx, actor, id);
     return ok(t.trashed(id), { ok: true, id });
   });
 

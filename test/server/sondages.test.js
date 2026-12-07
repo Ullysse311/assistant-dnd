@@ -182,6 +182,21 @@ test('retirer : le MJ (ou l’auteur) seulement ; il quitte le fil et l’écran
   assert.equal((await P.remy.get(`${S}?session=nope`)).status, 404);
 });
 
+test('route commune des entrées (revue serveur, 2.10) : supprimer un sondage ouvert le ferme ; restauré, il ne rouvre pas', async () => {
+  const live = (await P.gm.post(`${B}/sessions`, { title: 'Soirée de rattrapage' })).body;
+  const id = (await P.remy.post(S, { question: 'Encore une salle ?', options: ['Oui', 'Non'], duration: 0, sessionId: live.id })).body.id;
+  assert.ok(id);
+  assert.equal((await P.julien.del(`${B}/entries/${id}`)).status, 403, 'ni l’auteur ni le MJ : refusé');
+  assert.equal((await P.remy.del(`${B}/entries/${id}`)).status, 200);
+  const d = parseJson(srv.ctx.db.prepare('SELECT data FROM entries WHERE id = ?').get(id).data);
+  assert.ok(d.closedAt && d.withdrawn, 'fermé comme retiré');
+  assert.equal((await P.remy.post(`${B}/entries/${id}/restore`)).status, 200);
+  assert.equal((await P.remy.get(`${S}/${id}`)).body.open, false);
+  // un autre sondage peut être posé : il n'y en a pas deux ouverts
+  assert.equal((await P.julien.post(S, { question: 'On mange ?', options: ['Oui', 'Non'], sessionId: live.id })).status, 201);
+  assert.equal((await P.gm.post(`${B}/sessions/${live.id}/end`, {})).status, 200);
+});
+
 test('export de la campagne (revue serveur, 2.10) : les votes d’un sondage secret ne partent pas, ceux à main levée oui', () => {
   const { data } = collect(srv.ctx, P.gm.user, P.cid);
   assert.ok(data.entries.some((e) => e.id === pid), 'le sondage secret part');
