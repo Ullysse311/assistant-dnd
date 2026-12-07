@@ -143,7 +143,16 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 | `place_trap` | **GM only**: place a trap in a room (name, number or id) or on a cell, like "Place a trap" in the app: tier from the party level, hidden token; nothing is rolled, no sheet changes | yes |
 | `get_room` | **GM only**: the rooms of a dungeon map, or one room's sheet (read-aloud text, description, linked encounter, treasure, traps, how much is revealed) | no |
 
-The server offers 55 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**. Since 2.6, the GM can turn tools off in their campaign (**Settings → Modules**): the Claude tools that depend on them (merchant, registers, expedition report context) are no longer offered when the module is off in all your campaigns, are refused with a clear message in a campaign where it is off, and Claude neither reads nor writes the entries of a module that is off.
+### New in 2.8: quick poll at the table
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `get_poll` | the current poll of the game night in progress (or a poll by its id, or all of the game night's polls with `all`): question, answers, votes and percentages, your vote, time left; never a name for a secret vote, not even to the GM | no |
+| `ask_poll` | ask a poll during the game night in progress: question, 2 to 6 answers, duration (30, 60 or 120 seconds, or 0: closed by hand), secret vote (the default) or show of hands; not for a guest; only one open at a time | yes |
+| `vote_poll` | vote (or change your vote) by number or by the answer's text, while the poll is open; not for a guest | yes |
+| `close_poll` | close the poll early (its author or the GM) | yes |
+
+The server offers 59 tools and five ready-made prompts: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**. Since 2.6, the GM can turn tools off in their campaign (**Settings → Modules**): the Claude tools that depend on them (merchant, registers, expedition report context) are no longer offered when the module is off in all your campaigns, are refused with a clear message in a campaign where it is off, and Claude neither reads nor writes the entries of a module that is off.
 
 - **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
@@ -168,6 +177,7 @@ The server offers 55 tools and five ready-made prompts: **Session recap**, **Pre
 | Pieces on a map (`place_on_board`) | move your own piece, if the GM allows it | everything | no |
 | Homebrew monsters, encounters, roll requests (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | no (answering a request: yes) | yes | no |
 | Rooms and traps (`list_traps`, `place_trap`, `get_room`) | no | yes | no |
+| Quick poll (`ask_poll`, `vote_poll`, `close_poll`) | ask, vote, close your own | ask, vote, close any | read only |
 | Add an entry to a register | your registers | their registers | no |
 | Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 
