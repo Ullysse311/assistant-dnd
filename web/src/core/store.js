@@ -115,7 +115,8 @@ export function onEvent(evt) {
   switch (evt.kind) {
     case 'entry': invalidateEntries(base, evt.type); invalidate(`${base}/search`); invalidate(`${base}/activity`); if (evt.type === 'expedition') invalidate(`${base}/expeditions/`); break; // préparatifs (2.4, J2)
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés
-    case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); break;
+    // 2.10 (T4) : …/classic compte les fiches par version de règles (réglages du MJ)
+    case 'character': invalidate(`${base}/characters`); invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidate(`${base}/activity`); invalidate(`${base}/classic`); break;
     // un combattant qui apparaît (ou se cache) change aussi les jetons que voit chacun (plateau de jeu, 2.2)
     case 'combat': invalidate(`${base}/combat`); invalidate(`${base}/combats`); invalidateBoards(base); break;
     case 'board': invalidate(`${base}/entries/${evt.id}/board`, { exact: true }); break;
@@ -123,10 +124,10 @@ export function onEvent(evt) {
     case 'followers': invalidate(`${base}/followers`); invalidate(`${base}/expeditions/`); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
     // réglages : le temps qui passe éteint les torches et change la lumière du dehors (vision du plateau, 2.5)
-    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); break;
+    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); invalidate(`${base}/classic`); break;
     case 'dice': invalidate(`${base}/dice`); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
-    case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); break;
+    case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); break;
     case 'notification': invalidate('/api/notifications'); break;
     // administration (QA MJ-25) : une action arrivée d'ailleurs (autre administrateur, lien de réinitialisation utilisé,
     // compte créé par invitation, sauvegarde) : comptes, invitations, journal et sauvegardes relus

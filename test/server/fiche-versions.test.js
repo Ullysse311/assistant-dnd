@@ -46,6 +46,8 @@ test('SRD 5.1 : catalogue de la version, création guidée validée par le serve
   assert.equal(o.catalog.classes.length, 12); assert.equal(o.catalog.species.length, 9); assert.equal(o.catalog.backgrounds.length, 1);
   assert.equal(o.sheets, undefined, 'décompte des fiches : MJ seulement');
   assert.deepEqual((await P.gm.get(`${B}/classic`)).body.sheets, { srd52: 1 });
+  const light = (await P.gm.get(`${B}/classic?only=sheets`)).body;
+  assert.equal(light.catalog, undefined, '?only=sheets : sans le catalogue'); assert.deepEqual(light.sheets, { srd52: 1 }); assert.equal(light.classic, true);
   assert.equal((await P.guest.post(`${B}/characters`, { classic: wizard() })).status, 403, 'un invité ne crée pas');
   // choix impossibles : refusés avec le détail des erreurs
   const bad = await P.julien.post(`${B}/characters`, { classic: { ...wizard(), skills: { class: ['stealth', 'arcana'] }, increases: { species: { str: 2, int: 1 } } } });

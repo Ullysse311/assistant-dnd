@@ -11,9 +11,14 @@ import { store } from '../core/store.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { charsKey, hooks } from './_espace.js';
 import { progressionMode, xpView, pendingFeats } from './_perso-logic.js';
+import { isClassic } from '../../../shared/rulesets.js';
+import { currentRuleset } from '../core/ruleset.js';
 
 const niveau = () => import('./_perso-niveau.js');
 const creation = () => import('./_perso-creation.js');
+// 2.10 (T4) : fiches des versions de règles de 2014 (SRD 5.1, A5E, BFRD) : création et montée de niveau à part
+const classique = () => import('./_perso-classique.js');
+const classicCampaign = (ctx) => isClassic(ctx?.campaign?.settings?.ruleset);
 
 /** Charge un parcours ; en cas d'échec, le dit (hors ligne ou non) et rend null. */
 async function part(loader) {
@@ -29,13 +34,15 @@ const charOf = (ctx, id) => (store.get(charsKey(ctx))?.items || []).find((x) => 
 const open = (fn, extra = () => []) => async (el, ctx) => {
   const c = charOf(ctx, el.dataset.id);
   if (!c) return null;
+  if (fn === 'guidedLevelUp') return hooks.guidedLevelUp(ctx, c);
   const m = await part(niveau);
   return m ? m[fn](ctx, c, ...extra(c)) : null;
 };
 
 // branchements utilisés par _espace-flows.js (« Monter de niveau », « Nouveau personnage » → création guidée)
-hooks.guidedLevelUp = async (ctx, c) => (await part(niveau))?.guidedLevelUp(ctx, c);
-hooks.guidedCreation = async (ctx, o) => (await part(creation))?.guidedCreation(ctx, o);
+// fiche classique (instantané sheet.rules) ou campagne en version classique : parcours de _perso-classique.js
+hooks.guidedLevelUp = async (ctx, c) => (c?.sheet?.rules ? (await part(classique))?.classicLevelUp(ctx, c) : (await part(niveau))?.guidedLevelUp(ctx, c));
+hooks.guidedCreation = async (ctx, o) => (classicCampaign(ctx) ? (await part(classique))?.classicCreation(ctx, o) : (await part(creation))?.guidedCreation(ctx, o));
 registerGlobalActions({
   'g2-lvl-open': open('guidedLevelUp'),
   'g2-xp-log': open('xpLogFlow'),
@@ -48,8 +55,9 @@ const CREATE = new Set(['esp-new-char', 'moi-new', 'ou-wel-full']);
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', (ev) => {
     const a = ev.target.closest?.('[data-a]')?.dataset.a;
-    if (LEVEL_UP.has(a)) niveau().catch(() => {});
-    else if (CREATE.has(a)) creation().catch(() => {});
+    // campagne en version classique : le morceau des fiches de 2014 part aussi (une ancienne fiche 2024 garde le sien)
+    const classic = isClassic(currentRuleset());
+    if (LEVEL_UP.has(a)) { niveau().catch(() => {}); if (classic) classique().catch(() => {}); } else if (CREATE.has(a)) (classic ? classique : creation)().catch(() => {});
   }, { passive: true, capture: true });
 }
 

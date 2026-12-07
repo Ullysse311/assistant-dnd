@@ -4,5 +4,6 @@ import * as classic from '../services/classic.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
-  router.get('/campaigns/:cid/classic', user, actor, async (req, res) => res.json(await classic.overview(ctx, req.actor)));
+  // ?only=sheets : réglage des dons et fiches par version seulement (écran des réglages du MJ), sans le catalogue
+  router.get('/campaigns/:cid/classic', user, actor, async (req, res) => res.json(await classic.overview(ctx, req.actor, { light: req.query?.only === 'sheets' })));
 }

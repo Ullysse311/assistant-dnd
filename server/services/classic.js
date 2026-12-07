@@ -41,11 +41,14 @@ function catalogSync(ctx, actor, ruleset, r = rulesNow()) {
   return { ...r.classicCatalog(data, { ruleset: id, spells }), spells };
 }
 
-/** Ce que montre GET /campaigns/:cid/classic : catalogue de la version de la campagne, réglage des dons, fiches par version (MJ). */
-export async function overview(ctx, actor) {
+/**
+ * Ce que montre GET /campaigns/:cid/classic : catalogue de la version de la campagne, réglage des dons, fiches par version
+ * (MJ). o.light : sans le catalogue (réglages du MJ).
+ */
+export async function overview(ctx, actor, o = {}) {
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   const out = { ruleset, classic: isClassic(ruleset), allowFeats: allowFeats(ctx, actor.campaignId) };
-  if (out.classic) {
+  if (out.classic && !o.light) {
     const c = await catalog(ctx, actor, ruleset);
     // les fiches de sorts restent dans le compendium (srd-sorts.json de la version) : ici, seulement les sorts maison publiés
     out.catalog = { ruleset: c.ruleset, classes: c.classes, species: c.species, backgrounds: c.backgrounds, feats: c.feats, homebrewSpells: c.spells.filter((s) => s.hb) };
