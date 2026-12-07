@@ -237,8 +237,10 @@ async function remplir(monde, f, C, c) {
   f.carteJoueur = (await entree('joueur', { type: 'map', title: 'Carte du joueur', body: '', visibility: 'group', data: { width: 128, height: 128, grid } })).id;
 
   // butin, boutique, dette, registre
-  f.butin = (await entree('mj', { type: 'loot', title: 'Butin du repaire', visibility: 'group', data: { coins: { gp: 10 }, items: Array.from({ length: 6 }, (_, i) => ({ name: `Gemme ${i + 1}`, value: 5, qty: 3 })) } })).id;
+  f.butin = (await entree('mj', { type: 'loot', title: 'Butin du repaire', visibility: 'group', data: { coins: { gp: 10 }, items: Array.from({ length: 6 }, (_, i) => ({ name: `Gemme ${i + 1}`, value: 5, qty: 50 })) } })).id;
+  f.prise = (await post('joueur', `/loot/${f.butin}/take`, { i: 5, qty: 1, characterId: f.perso }, 'prise du butin')).take?.id;
   f.boutique = (await entree('mj', { type: 'shop', title: 'Échoppe', visibility: 'group', data: { size: 'town', kind: 'general', markup: 'fair', keeper: 'Marchande', lines: [{ k: 'equipement', id: 'torch', n: 'Torch', fr: 'Torche', cp: 1, qty: 500 }, { k: 'equipement', id: 'rope', n: 'Rope', fr: 'Corde', cp: 100, qty: 500 }] } })).id;
+  f.achat = (await post('joueur', `/shops/${f.boutique}/buy`, { i: 1, qty: 1, characterId: f.perso }, 'achat')).sale?.id;
   f.registre = (await entree('joueur', { type: 'collection', title: 'Registre', visibility: 'group', data: { schema: [{ key: 'nom', type: 'text', main: true }] } })).id;
 
   // expédition publiée, MJ invité = mjinv (aujourd'hui → dans 30 jours), inscrits
