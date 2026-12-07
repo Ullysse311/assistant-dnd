@@ -339,14 +339,18 @@ bascule_programmer() {
   unite="grimoire-bascule-$(date +%Y%m%d%H%M%S)"
   {
     echo '#!/bin/bash'
+    # systemd-run ne transmet pas l'environnement : le dossier de la bascule et le mode sont écrits ici
+    printf 'export GRIMOIRE_BASCULE_DIR=%q GRIMOIRE_MODE=%q\n' "$BASCULE_DIR" "$MODE"
     printf 'exec %q --terminer --yes >>%q 2>&1\n' "$DEPLOY_DIR/update.sh" "$BASCULE_DIR/journal.log"
   } >"$w" && chmod 700 "$w" || return 1
   if command -v systemd-run >/dev/null 2>&1 &&
     systemd-run --quiet --collect --unit="$unite" --on-active="${m}min" --timer-property=AccuracySec=5s /bin/bash "$w" </dev/null >/dev/null 2>&1; then
     bascule_set minuterie "systemd:$unite"
   else
+    # 9>&- : le processus détaché ne doit pas garder le verrou d'update.sh (take_lock, descripteur 9) pendant la
+    # fenêtre, sinon --retour et --terminer le trouveraient pris
     # shellcheck disable=SC2016 # $0 : développé par le bash détaché
-    setsid nohup /bin/bash -c 'sleep "$1"; exec /bin/bash "$0"' "$w" "$((m * 60))" </dev/null >/dev/null 2>&1 &
+    setsid nohup /bin/bash -c 'sleep "$1"; exec /bin/bash "$0"' "$w" "$((m * 60))" </dev/null >/dev/null 2>&1 9>&- &
     bascule_set minuterie "pid:$!"
   fi
 }
@@ -355,7 +359,8 @@ bascule_minuterie_annuler() {
   m=$(bascule_get minuterie)
   case $m in
     systemd:*) systemctl stop "${m#systemd:}.timer" >/dev/null 2>&1 || true ;;
-    pid:*) [[ ${m#pid:} == "$$" ]] || kill "${m#pid:}" 2>/dev/null || true ;;
+    # le processus détaché est chef de son groupe (setsid) : on arrête le groupe entier (bash et son sleep)
+    pid:*) [[ ${m#pid:} == "$$" ]] || kill -- "-${m#pid:}" 2>/dev/null || kill "${m#pid:}" 2>/dev/null || true ;;
   esac
 }
 

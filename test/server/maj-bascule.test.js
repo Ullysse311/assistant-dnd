@@ -16,6 +16,16 @@ const TAR = spawnSync('tar', ['--version']).status === 0;
 const SKIP = (!BASH || !TAR) && 'bash ou tar indisponible';
 const DEPLOY = ['update.sh', 'lib.sh', 'admin.sh', 'restore.sh', 'docker-compose.yml', 'Caddyfile'];
 
+/** État d’un processus d’après /proc (Linux) : vivant sauf absent ou zombie. @param {string} pid */
+function vivant(pid) {
+  try { return !/^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; }
+}
+/** Processus vivants du groupe `pid` (chef de groupe après setsid). @param {string} pid */
+function groupe(pid) {
+  const r = spawnSync('ps', ['-o', 'pid=,stat=', '-g', pid], { encoding: 'utf8' });
+  return (r.stdout || '').split('\n').map((l) => l.trim().split(/\s+/)).filter((c) => c[0] && !c[1]?.startsWith('Z')).map((c) => c[0]);
+}
+
 /** Un serveur factice : /opt/grimoire (racine), deploy/.env, faux outils, archive de la nouvelle version. */
 function serveur(o = {}) {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-bascule-'));
@@ -81,7 +91,10 @@ test('bascule réussie : nouvelle version à côté, Caddy bascule, ancienne en 
       assert.match(etat.out, /phase fenetre, Caddy → relais/);
       assert.match(etat.out, /encore (9|10) min/);
 
-      const f = s.jouer('--terminer');
+      // la minuterie lance terminer.sh comme systemd le fait : sans l'environnement d'update.sh
+      const { GRIMOIRE_BASCULE_DIR: _d, GRIMOIRE_MODE: _m, ...reduit } = s.env;
+      const x = spawnSync(BASH, [path.join(s.t, 'bascule', 'terminer.sh')], { encoding: 'utf8', env: reduit, timeout: 60_000 });
+      const f = { status: x.status, out: fs.readFileSync(path.join(s.t, 'bascule', 'journal.log'), 'utf8'), e: lireFauxDocker(s.etat) };
       assert.equal(f.status, 0, f.out);
       assert.deepEqual(f.e.coupures, [], f.out);
       assert.deepEqual(f.e.sansService, []);
@@ -294,4 +307,26 @@ test('première mise à jour depuis un serveur en 2.12.0 (update.sh de la 2.12) 
       assert.deepEqual(r2.e.conteneurs.app.signaux, ['USR2'], 'la 2.13 sait se mettre en retrait');
       assert.match(r2.out, /Retour instantané possible pendant 10 min/);
     } finally { s.fin(); fs.rmSync(v212, { recursive: true, force: true }); }
+  });
+
+test('sans systemd : fin programmée par un processus détaché, qui ne garde pas le verrou d’update.sh (--retour possible aussitôt)',
+  { skip: SKIP || (process.platform !== 'linux' && '/proc : Linux seulement'), timeout: 120_000 }, () => {
+    const s = serveur({ env: ['UPDATE_RETURN_MINUTES=1'] });
+    // systemd-run qui échoue (conteneur sans systemd, comme lors de la répétition réelle)
+    fs.writeFileSync(path.join(s.t, 'bin', 'systemd-run'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+    try {
+      const r = s.maj();
+      assert.equal(r.status, 0, r.out);
+      const pid = /^minuterie=pid:(\d+)$/m.exec(s.etatBascule())?.[1];
+      assert.ok(pid, s.etatBascule());
+      assert.equal(vivant(pid), true, 'processus détaché en attente');
+      assert.ok(groupe(pid).length >= 1);
+      const retour = s.jouer('--retour');
+      assert.equal(retour.status, 0, retour.out);
+      assert.doesNotMatch(retour.out, /déjà en cours/);
+      assert.match(retour.out, /Retour fait/);
+      // arrêté (absent, ou zombie en attente d’être ramassé par le processus 1) avec son « sleep » (même groupe)
+      assert.equal(vivant(pid), false, 'minuterie annulée par le retour');
+      assert.deepEqual(groupe(pid), [], 'plus aucun processus du groupe détaché');
+    } finally { s.fin(); }
   });

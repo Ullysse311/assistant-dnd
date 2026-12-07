@@ -50,7 +50,7 @@ Les fichiers de déploiement sont dans `deploy/` :
 | Fichier | Rôle |
 | --- | --- |
 | `install.sh` | installation complète sur un VPS neuf |
-| `update.sh` | mise à jour avec sauvegarde préalable et retour arrière automatique |
+| `update.sh` | mise à jour avec sauvegarde préalable, sans coupure depuis la 2.13 (§ 10.8), et retour arrière automatique |
 | `backup.sh` | sauvegarde (planifiée chaque nuit) |
 | `restore.sh` | restauration guidée, et test de restauration (`--check`) |
 | `admin.sh` | administration en ligne de commande (comptes, invitations, statistiques) |
@@ -694,7 +694,7 @@ Dans l'ordre, le script :
 1. fait une **sauvegarde complète** (annule tout si elle échoue) ;
 2. récupère le nouveau code (`git pull`) ;
 3. construit la nouvelle image **pendant que l'ancienne version continue de servir** ;
-4. redémarre l'application (environ 5 à 10 secondes de coupure ; l'arrêt est propre, les clients se reconnectent seuls et les écritures faites hors ligne sont rejouées) ;
+4. **depuis la 2.13 : bascule sans coupure** (§ 10.8) : la nouvelle version démarre à côté de l'ancienne, le site passe sur elle dès qu'elle répond, et l'ancienne reste prête pour un retour instantané pendant 10 minutes. Si la bascule n'est pas possible ou échoue à une étape, le script revient à la situation d'avant et passe à la méthode habituelle : il redémarre l'application (environ 5 à 10 secondes de coupure ; l'arrêt est propre, les clients se reconnectent seuls et les écritures faites hors ligne sont rejouées) ;
 5. vérifie la santé pendant 3 minutes au plus ; **en cas d'échec, il remet automatiquement l'image précédente** et affiche les messages d'erreur, ainsi que la commande pour restaurer la sauvegarde faite au point 1 si des données semblaient abîmées.
 
 Pour finir, il affiche le chemin de la sauvegarde faite avant la mise à jour et lance le bilan de santé (`admin.sh doctor`).
@@ -796,6 +796,7 @@ node scripts/serveur.mjs etat                                       # état du s
 node scripts/serveur.mjs deployer chemin/grimoire-vX.Y.Z.tar.gz --essai   # vérifie tout et montre le plan, sans rien modifier
 node scripts/serveur.mjs deployer chemin/grimoire-vX.Y.Z.tar.gz           # demande OUI, puis déploie
 node scripts/serveur.mjs suivre                                     # après une coupure : la suite du journal
+node scripts/serveur.mjs retour                                     # 2.13 : pendant la fenêtre de retour, revient à la version d'avant (§ 10.8)
 node scripts/serveur.mjs sauvegarde                                 # copie ici la dernière sauvegarde du serveur
 node scripts/serveur.mjs sauvegarde --nouvelle                      # en fait une d'abord, puis la copie
 node scripts/serveur.mjs copie                                      # copie quotidienne : copie, rangement, test de restauration (§ 9.2)
@@ -804,7 +805,7 @@ node scripts/serveur.mjs copie --installer                          # la planifi
 
 Options de `deployer` : `--oui` (pas de question ; indispensable hors d'un terminal), `--sans-instantane`, `--remplacer-instantane` et `--version-anterieure`. OVHcloud ne garde **qu'un seul** instantané par VPS : s'il en existe déjà un, le script s'arrête avant toute modification, et ne le supprime qu'avec `--remplacer-instantane` (irréversible). Une archive plus ancienne que la version en service est refusée sans `--version-anterieure`, car revenir au code d'avant ne remet pas les données dans leur état d'avant (voir `restore.sh`, § 9.4).
 
-**Retour arrière.** `update.sh` remet tout seul l'image précédente si la nouvelle version ne répond pas. Après une mise à jour réussie, le bilan donne les recours, dans l'ordre où les essayer : redéployer l'archive précédente avec `--version-anterieure` ; restaurer la sauvegarde d'avant mise à jour avec `restore.sh`, qui efface ce qui a été écrit depuis ; en dernier recours, restaurer l'instantané dans l'espace client OVHcloud (**VPS** → **Instantané** → **Restaurer**), qui remet tout le serveur à l'heure de l'instantané.
+**Retour arrière.** `update.sh` remet tout seul l'image précédente si la nouvelle version ne répond pas. Après une mise à jour réussie, le bilan donne les recours, dans l'ordre où les essayer : pendant la fenêtre de retour d'une mise à jour sans coupure (2.13, § 10.8), `node scripts/serveur.mjs retour`, instantané et sans redémarrage ; redéployer l'archive précédente avec `--version-anterieure` ; restaurer la sauvegarde d'avant mise à jour avec `restore.sh`, qui efface ce qui a été écrit depuis ; en dernier recours, restaurer l'instantané dans l'espace client OVHcloud (**VPS** → **Instantané** → **Restaurer**), qui remet tout le serveur à l'heure de l'instantané.
 
 Sur le serveur, l'archive envoyée reste dans `~/grimoire-maj/` (pratique pour revenir à cette version) et le journal de chaque mise à jour dans `/var/log/grimoire-maj-AAAAMMJJ-HHMMSS.log`. Les sauvegardes copiées chez toi contiennent `.env` et les comptes des joueurs : garde ce dossier pour toi.
 
@@ -846,6 +847,28 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 - L'essai prend environ 1 Go de disque (image et copie) : le script demande 3 Go libres. Efface-le une fois l'essai fini (`essai --effacer`) ; `etat` et `deployer` te le rappellent tant qu'il existe.
 - Installation sans Docker (§ 14) : pas d'environnement d'essai.
 - Sur le serveur : le journal de chaque essai est dans `/var/log/grimoire-essai-AAAAMMJJ-HHMMSS.log` ; ses fichiers sont dans `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
+
+### 10.8 Mise à jour sans coupure (2.13) : bascule, fenêtre de retour, repli
+
+Depuis la 2.13, `update.sh` met à jour **sans couper le site** (installation Docker). Une fois la nouvelle image construite :
+
+1. la nouvelle version démarre **à côté de l'ancienne**, dans un second conteneur (`relais`, même base de données, mêmes réglages) ; l'ancienne continue de servir ;
+2. quand la nouvelle répond (contrôle de santé), que Caddy la joint par le réseau interne, **Caddy bascule vers elle** (rechargement sans coupure) ; le script vérifie la configuration active de Caddy et, si l'accès HTTPS répondait avant, qu'il sert bien la nouvelle version ;
+3. l'ancienne version **se met en retrait** : elle ferme ses flux temps réel (les navigateurs se reconnectent aussitôt à la nouvelle) et suspend ses tâches de fond (rappels, courriels, alertes : jamais envoyés deux fois), mais elle reste en marche ;
+4. pendant la **fenêtre de retour** (`UPDATE_RETURN_MINUTES`, 10 minutes par défaut), `sudo /opt/grimoire/deploy/update.sh --retour` (ou `node scripts/serveur.mjs retour` depuis ton ordinateur) **revient tout de suite** à l'ancienne version, sans redémarrage ;
+5. à la fin de la fenêtre, tout seul, la nouvelle version reprend sa place habituelle (service `app`, recréé pendant que le relais sert), Caddy revient à elle et le relais s'arrête. `sudo /opt/grimoire/deploy/update.sh --terminer` le fait tout de suite ; `--etat` dit où en est la bascule.
+
+**Repli automatique.** Si la bascule n'est pas possible (installation sans Docker, Caddy ou `docker-compose.yml` d'une version d'avant, moins de 300 Mo de mémoire libre pour faire tourner deux versions, `UPDATE_MODE=classique`, option `--classique`) ou si une étape échoue (la nouvelle version ne répond pas, Caddy refuse la configuration, ne joint pas le relais, ne sert pas la nouvelle version), le script **revient à la situation d'avant** (Caddy sur l'ancienne version, relais arrêté) puis applique la méthode habituelle : redémarrage (5 à 10 secondes de coupure), contrôle de santé, retour automatique à l'image précédente. Le site n'est jamais laissé sans version qui répond.
+
+**Bon à savoir.**
+- Pendant la bascule, les deux versions partagent la base SQLite. La nouvelle applique ses migrations en démarrant (elles ne font qu'ajouter) : un retour garde ce que la nouvelle a écrit, comme un retour arrière classique (`restore.sh` si besoin, avec la sauvegarde affichée).
+- Les navigateurs ouverts gardent l'ancien client jusqu'au message « Une nouvelle version du Grimoire est prête » (§ 10.2, « Côté joueurs »), comme avant.
+- Si le Caddyfile ou l'image de Caddy ont changé, Caddy redémarre une fois, à la fin de la fenêtre (une à deux secondes).
+- Si le serveur redémarre pendant la fenêtre, l'ancienne version repart seule et sert le site ; la mise à jour suivante (ou `update.sh --terminer`) termine la bascule, toujours sans coupure.
+- Une restauration (`restore.sh`) pendant la fenêtre interrompt d'abord la bascule. Pendant la fenêtre, `admin.sh` s'adresse à la version en service.
+- Journal de la fin automatique : `/var/lib/grimoire-bascule/journal.log` ; état : `/var/lib/grimoire-bascule/etat`.
+
+**Première mise à jour depuis la 2.12 (ou avant).** Elle est faite par le `update.sh` **déjà installé** sur le serveur, celui de ta version actuelle : c'est lui qui tourne quand tu lances la mise à jour (le nouveau fichier ne prend effet qu'à la fois suivante). Elle se passe donc **exactement comme avant** : sauvegarde, construction, redémarrage de l'application (5 à 10 secondes de coupure), contrôle de santé et retour automatique à l'image précédente en cas d'échec ; comme `docker-compose.yml` change (second conteneur `relais`, jamais démarré par `docker compose up`), Caddy est aussi redémarré, une à deux secondes. Rien à faire de plus. **À partir de la mise à jour suivante**, `update.sh` de la 2.13 fait la bascule sans coupure. Le plan affiché par `node scripts/serveur.mjs deployer` dit laquelle des deux méthodes servira.
 
 ---
 
@@ -975,6 +998,8 @@ Depuis l'appli (**Sauvegarder maintenant**) : « Une sauvegarde est déjà en co
 
 ### La mise à jour a échoué
 
+Si la bascule sans coupure a échoué (2.13, § 10.8), le journal le dit (« Bascule sans coupure impossible (…) ») : le script est revenu à l'ancienne version puis a essayé la méthode habituelle ; la suite se lit comme ci-dessous. `sudo /opt/grimoire/deploy/update.sh --etat` dit s'il reste une bascule en cours.
+
 `update.sh` est revenu automatiquement à l'image précédente : le site fonctionne avec l'ancienne version. Les messages affichés expliquent la cause ; transmets-les au développeur. Rien n'est perdu : une sauvegarde a été faite juste avant (son chemin est affiché). Pour la 2.0, voir aussi « Retour arrière » au § 10.1.
 
 ---
@@ -1086,6 +1111,8 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Inviter dans une campagne | `sudo /opt/grimoire/deploy/admin.sh invite --campaign ID --role player` |
 | Liste des comptes / campagnes | `sudo /opt/grimoire/deploy/admin.sh list-users` / `list-campaigns` |
 | Mettre à jour depuis une archive | `sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-vX.Y.Z.tar.gz` |
+| Revenir à la version d'avant (fenêtre de retour, 2.13) | `sudo /opt/grimoire/deploy/update.sh --retour` |
+| Où en est la bascule / la terminer | `sudo /opt/grimoire/deploy/update.sh --etat` / `--terminer` |
 | Bilan de santé | `sudo /opt/grimoire/deploy/admin.sh doctor` |
 | Mot de passe oublié | `sudo /opt/grimoire/deploy/admin.sh reset-password IDENTIFIANT` |
 | Lien de réinitialisation à envoyer | `sudo /opt/grimoire/deploy/admin.sh reset-link IDENTIFIANT` |
@@ -1137,6 +1164,8 @@ Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vi
 | `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | archives quotidiennes, hebdomadaires et manuelles gardées |
 | `RCLONE_REMOTE` | vide | copie hors serveur avec rclone (§ 9.3) |
 | `HEALTHCHECK_PING_URL` | vide | adresse de ping healthchecks.io, prévenue à chaque sauvegarde (§ 11) |
+| `UPDATE_MODE` | `bascule` | `classique` : `update.sh` redémarre l'application au lieu de la bascule sans coupure (2.13, § 10.8) |
+| `UPDATE_RETURN_MINUTES` | 10 | durée de la fenêtre de retour après une bascule sans coupure (0 : pas de fenêtre ; 1440 au plus) |
 
 Ne mets pas dans `deploy/.env` : `PORT`, `DATA_DIR` et `TRUST_PROXY`, imposés par `docker-compose.yml` (ou `grimoire.service` sans Docker) ; `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` et `VAPID_AUTO`, posés par `scripts/serveur.mjs essai` pour l'environnement d'essai seulement (§ 10.7) ; `DB_FILE`, `SRD_DIR`, `WEB_DIST` et `SOURCE_MAPS`, qui servent au développement.
 

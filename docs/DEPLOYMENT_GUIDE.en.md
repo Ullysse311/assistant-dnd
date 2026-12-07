@@ -53,7 +53,7 @@ The deployment files are in `deploy/`:
 | File | Purpose |
 | --- | --- |
 | `install.sh` | complete installation on a fresh VPS |
-| `update.sh` | update, with a backup first and automatic rollback |
+| `update.sh` | update, with a backup first, without downtime since 2.13 (§ 10.8), and automatic rollback |
 | `backup.sh` | backup (scheduled every night) |
 | `restore.sh` | guided restore, plus a restore test (`--check`) |
 | `admin.sh` | command-line administration (accounts, invitations, statistics, health check) |
@@ -698,7 +698,7 @@ The script runs these steps in order:
 1. makes a **full backup** (and aborts if the backup fails);
 2. fetches the new code (`git pull`);
 3. builds the new image **while the current version keeps serving**;
-4. restarts the application (about 5 to 10 seconds of downtime; the shutdown is clean, clients reconnect automatically and changes made offline are replayed);
+4. **since 2.13: zero-downtime switch** (§ 10.8): the new version starts next to the old one, the site moves to it as soon as it responds, and the old one stays ready for an instant return for 10 minutes. If the switch is not possible or fails at any step, the script goes back to the situation before and falls back to the usual method: it restarts the application (about 5 to 10 seconds of downtime; the shutdown is clean, clients reconnect automatically and changes made offline are replayed);
 5. checks the application's health for up to 3 minutes; **if the check fails, it automatically rolls back to the previous image** and prints the error messages, along with the command to restore the step 1 backup in case any data looks damaged.
 
 Finally, it prints the path of the pre-update backup and runs the health check (`admin.sh doctor`, which reports in French).
@@ -800,6 +800,7 @@ node scripts/serveur.mjs etat                                       # status of 
 node scripts/serveur.mjs deployer path/grimoire-vX.Y.Z.tar.gz --essai     # dry run: checks everything and shows the plan
 node scripts/serveur.mjs deployer path/grimoire-vX.Y.Z.tar.gz             # asks for OUI, then deploys
 node scripts/serveur.mjs suivre                                     # after a dropped connection: the rest of the log
+node scripts/serveur.mjs retour                                     # 2.13: during the return window, go back to the previous version (§ 10.8)
 node scripts/serveur.mjs sauvegarde                                 # copies the server's latest backup here
 node scripts/serveur.mjs sauvegarde --nouvelle                      # makes a new one first, then copies it
 node scripts/serveur.mjs copie                                      # daily copy: copy, tidy-up, restore test (§ 9.2)
@@ -808,7 +809,7 @@ node scripts/serveur.mjs copie --installer                          # schedules 
 
 `deployer` options: `--oui` (no question; required outside a terminal), `--sans-instantane` (no snapshot), `--remplacer-instantane` (replace the snapshot) and `--version-anterieure` (allow an older version). OVHcloud keeps **only one** snapshot per VPS: if one already exists, the script stops before changing anything, and deletes it only with `--remplacer-instantane` (this cannot be undone). An archive older than the version in service is refused without `--version-anterieure`, because going back to older code does not put the data back as it was (see `restore.sh`, § 9.4).
 
-**Rolling back.** `update.sh` puts the previous image back by itself if the new version does not respond. After a successful update, the summary lists the options, in the order to try them: deploy the previous archive again with `--version-anterieure`; restore the pre-update backup with `restore.sh`, which erases whatever was written since; as a last resort, restore the snapshot in the OVHcloud control panel (**VPS** → **Snapshot** → **Restore**), which puts the whole server back to the time of the snapshot.
+**Rolling back.** `update.sh` puts the previous image back by itself if the new version does not respond. After a successful update, the summary lists the options, in the order to try them: during the return window of a zero-downtime update (2.13, § 10.8), `node scripts/serveur.mjs retour` ("return"), instant and without a restart; deploy the previous archive again with `--version-anterieure`; restore the pre-update backup with `restore.sh`, which erases whatever was written since; as a last resort, restore the snapshot in the OVHcloud control panel (**VPS** → **Snapshot** → **Restore**), which puts the whole server back to the time of the snapshot.
 
 On the server, the uploaded archive stays in `~/grimoire-maj/` (handy to come back to that version) and each update's log in `/var/log/grimoire-maj-YYYYMMDD-HHMMSS.log`. The backups copied to your computer contain `.env` and the players' accounts: keep that folder private.
 
@@ -850,6 +851,28 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 - The trial takes about 1 GB of disk (image and copy): the script asks for 3 GB free. Erase it when you are done (`essai --effacer`); `etat` and `deployer` remind you as long as it exists.
 - Installation without Docker (§ 14): no trial environment.
 - On the server: each trial's log is in `/var/log/grimoire-essai-YYYYMMDD-HHMMSS.log`; its files are in `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
+
+### 10.8 Zero-downtime updates (2.13): switch, return window, fallback
+
+Since 2.13, `update.sh` updates **without taking the site down** (Docker installation). Once the new image is built:
+
+1. the new version starts **next to the old one**, in a second container (`relais`, "relay": same database, same settings); the old one keeps serving;
+2. when the new one responds (health check) and Caddy can reach it over the internal network, **Caddy switches to it** (reload without downtime); the script checks Caddy's active configuration and, if HTTPS access was answering before, that it now serves the new version;
+3. the old version **steps back**: it closes its real-time streams (browsers reconnect to the new one straight away) and pauses its background jobs (reminders, emails, alerts: never sent twice), but it keeps running;
+4. during the **return window** (`UPDATE_RETURN_MINUTES`, 10 minutes by default), `sudo /opt/grimoire/deploy/update.sh --retour` (or `node scripts/serveur.mjs retour` from your computer) **goes back at once** to the old version, without a restart;
+5. at the end of the window, on its own, the new version takes its usual place (the `app` service, recreated while the relay serves), Caddy goes back to it and the relay stops. `sudo /opt/grimoire/deploy/update.sh --terminer` ("finish") does it right away; `--etat` ("state") shows where the switch stands.
+
+**Automatic fallback.** If the switch is not possible (installation without Docker, Caddy or `docker-compose.yml` from an older version, less than 300 MB of free memory to run two versions, `UPDATE_MODE=classique`, the `--classique` option) or if a step fails (the new version does not respond, Caddy refuses the configuration, cannot reach the relay, does not serve the new version), the script **goes back to the situation before** (Caddy on the old version, relay stopped) and then applies the usual method: restart (5 to 10 seconds of downtime), health check, automatic rollback to the previous image. The site is never left without a version that responds.
+
+**Good to know.**
+- During the switch, both versions share the SQLite database. The new one applies its migrations when it starts (they only add things): a return keeps what the new version wrote, as with a classic rollback (`restore.sh` if needed, with the backup that was printed).
+- Open browsers keep the old client until the "A new version of the Grimoire is ready" message (§ 10.2, "For players"), as before.
+- If the Caddyfile or the Caddy image changed, Caddy restarts once, at the end of the window (one or two seconds).
+- If the server reboots during the window, the old version comes back on its own and serves the site; the next update (or `update.sh --terminer`) finishes the switch, still without downtime.
+- A restore (`restore.sh`) during the window interrupts the switch first. During the window, `admin.sh` talks to the version in service.
+- Log of the automatic finish: `/var/lib/grimoire-bascule/journal.log`; state: `/var/lib/grimoire-bascule/etat`.
+
+**First update from 2.12 (or earlier).** It is run by the `update.sh` **already installed** on the server, the one from your current version: that is the one running when you start the update (the new file only takes effect the next time). So it goes **exactly as before**: backup, build, application restart (5 to 10 seconds of downtime), health check and automatic rollback to the previous image on failure; since `docker-compose.yml` changes (second `relais` container, never started by `docker compose up`), Caddy is restarted too, for one or two seconds. Nothing else to do. **From the following update on**, the 2.13 `update.sh` does the zero-downtime switch. The plan shown by `node scripts/serveur.mjs deployer` says which of the two methods will be used.
 
 ---
 
@@ -979,6 +1002,8 @@ From the app (**Back up now**): "A backup is already running." or "A backup was 
 
 ### The update failed
 
+If the zero-downtime switch failed (2.13, § 10.8), the log says so ("Bascule sans coupure impossible (…)", "zero-downtime switch impossible"): the script went back to the old version and then tried the usual method; read on below. `sudo /opt/grimoire/deploy/update.sh --etat` tells you whether a switch is still in progress.
+
 `update.sh` has automatically rolled back to the previous image, so the site is running the old version. The messages it printed explain why; pass them on to the developer. Nothing is lost: a backup was taken just before the update (its path is printed). For 2.0, see also "Rolling back" in § 10.1.
 
 ---
@@ -1091,6 +1116,8 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Invite to a campaign | `sudo /opt/grimoire/deploy/admin.sh invite --campaign CAMPAIGN_ID --role player` |
 | List accounts / campaigns | `sudo /opt/grimoire/deploy/admin.sh list-users` / `list-campaigns` |
 | Update from an archive | `sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-vX.Y.Z.tar.gz` |
+| Go back to the previous version (return window, 2.13) | `sudo /opt/grimoire/deploy/update.sh --retour` |
+| Where the switch stands / finish it | `sudo /opt/grimoire/deploy/update.sh --etat` / `--terminer` |
 | Reset a forgotten password | `sudo /opt/grimoire/deploy/admin.sh reset-password USERNAME` |
 | Reset link to send | `sudo /opt/grimoire/deploy/admin.sh reset-link USERNAME` |
 | Administration log | `sudo /opt/grimoire/deploy/admin.sh audit` |
@@ -1141,6 +1168,8 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | daily, weekly and manual archives kept |
 | `RCLONE_REMOTE` | empty | off-server copy with rclone (§ 9.3) |
 | `HEALTHCHECK_PING_URL` | empty | healthchecks.io ping address, notified on every backup (§ 11) |
+| `UPDATE_MODE` | `bascule` | `classique`: `update.sh` restarts the application instead of the zero-downtime switch (2.13, § 10.8) |
+| `UPDATE_RETURN_MINUTES` | 10 | length of the return window after a zero-downtime switch (0: no window; 1440 at most) |
 
 Do not put these in `deploy/.env`: `PORT`, `DATA_DIR` and `TRUST_PROXY`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development.
 
