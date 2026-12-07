@@ -77,7 +77,6 @@ const K = {
   'gmt.prep.filter.shared': ['Partagées entre MJ', 'Shared by GMs'],
   'gmt.prep.sharedNone': ['Aucune note partagée entre MJ pour le moment.', 'No notes shared between GMs yet.'],
   'gmt.prep.readOnly': ['Note d’un autre MJ : seul son auteur la modifie.', 'Another GM’s note: only its author can change it.'],
-  'gmt.prep.outing': ['Sortie : {title}', 'Outing: {title}'],
   // ---- avis (cloche)
   'gmt.notif.assigned': ['Tu mènes une sortie', 'You are running an outing'],
   'gmt.notif.assignedGuest': ['Tu es MJ invité d’une sortie', 'You are the guest GM of an outing'],

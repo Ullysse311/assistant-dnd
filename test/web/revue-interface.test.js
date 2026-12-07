@@ -1,4 +1,4 @@
-// Revue complète de l'interface (2.10) : langue des termes de jeu, nom de chaque type de fiche
+// Revue complète de l'interface (2.10) : clés de traduction orphelines, langue des termes de jeu, nom de chaque type de fiche
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,6 +16,28 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FR = { ...fr }, EN = { ...en };
 for (const p of parts) { Object.assign(FR, p.fr); Object.assign(EN, p.en); }
 provideDicts({ fr: FR, en: EN });
+
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(m?js|html)$/.test(e.name) ? [path.join(d, e.name)] : []));
+
+/* Clés construites d'une façon que la recherche ci-dessous ne voit pas : à garder malgré tout (liste vide aujourd'hui ;
+   y ajouter une clé avec la raison plutôt que de l'effacer). */
+const DYNAMIC = new Set([]);
+
+test('clés de traduction : aucune clé orpheline (ni écrite en toutes lettres, ni construite à partir d’un préfixe)', () => {
+  const files = [...walk(path.join(ROOT, 'web/src')).filter((f) => !f.includes(`${path.sep}i18n${path.sep}`)), ...walk(path.join(ROOT, 'shared'))];
+  const src = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const literal = new Set([...src.matchAll(/['"`]([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_-]+)+)['"`]/g)].map((m) => m[1]));
+  // préfixes de clés construites : 'wiki.type.' + type, `espace.type.${t}`, 'pr.opt.col' + n…
+  const prefixes = [
+    ...[...src.matchAll(/['"`]([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_-]*)+)['"`]\s*\+/g)].map((m) => m[1]),
+    ...[...src.matchAll(/`([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_-]+)*[._-]?)\$\{/g)].map((m) => m[1]),
+  ].filter((p) => p.includes('.'));
+  // base passée à une aide qui la complète (« tk(ctx, 'reg.group.add', col) » → reg.group.add.dons, areaKey(m, 'cartes.fog.hint') → …hex)
+  const viaBase = (k) => literal.has(k.slice(0, k.lastIndexOf('.')));
+  const orphans = Object.keys(FR).filter((k) => !literal.has(k) && !DYNAMIC.has(k) && !viaBase(k) && !prefixes.some((p) => k.startsWith(p)));
+  assert.deepEqual(orphans, [], 'clés jamais lues par l’interface : les retirer de fr et en (ou les ajouter à DYNAMIC avec la raison)');
+  for (const k of DYNAMIC) assert.ok(k in FR, `DYNAMIC : ${k} n’existe plus`);
+});
 
 test('termes de jeu : la langue marquée suit le terme montré ; un terme identique dans les deux langues prend celle de l’interface', () => {
   setTermsStyle('bilingual');

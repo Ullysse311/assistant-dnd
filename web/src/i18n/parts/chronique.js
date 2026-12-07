@@ -81,7 +81,6 @@ const fr = {
   'chr.sec.last': 'Dernières lignes',
   'chr.book.title': 'Chroniques des personnages',
   'chr.book.intro': 'Annexe : les moments marquants de chaque personnage, selon ce que son joueur partage.',
-  'chr.book.more': 'Chronique complète dans le Grimoire.',
 };
 
 const en = {
@@ -166,7 +165,6 @@ const en = {
   'chr.sec.last': 'Latest lines',
   'chr.book.title': 'Character chronicles',
   'chr.book.intro': 'Appendix: the defining moments of each character, as their player shares them.',
-  'chr.book.more': 'Full chronicle in the Grimoire.',
 };
 
 export default { fr, en };

@@ -6,7 +6,6 @@
 /* les boutons de ces écrans portent des noms de personnages (parfois longs) : ils passent à la ligne au lieu de déborder */
 :is(.view-session, .view-combat, .view-des, .view-voyage, .wd[data-w-type="session"], .wd[data-w-type="initiative"], .wd[data-w-type="voyage"], .wd[data-w-type="calendrier"]) .btn { white-space: normal; padding-block: 6px; }
 :is(.view-session, .view-combat, .view-des, .view-voyage) > .view-h { flex-wrap: nowrap; align-items: flex-start; }
-.so-headtools { gap: 6px; margin-left: auto; flex: none; }
 .so-bell { position: relative; }
 .so-badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--pill); background: var(--bad); color: var(--on-solid);
   font-size: .72rem; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
@@ -142,9 +141,6 @@
 .so-log summary h2::after { content: "▾"; color: var(--muted); font-size: .9rem; }
 .so-log[open] summary h2::after { content: "▴"; }
 .so-logl { margin: 8px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
-.so-hpnow b { font-size: 1.6rem; }
-.so-quickn { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.so-quickn .btn { padding: 0; }
 .so-condchips .chip { min-height: 44px; }
 .so-editq { margin-bottom: 12px; }
 

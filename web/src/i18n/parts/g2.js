@@ -379,7 +379,6 @@ const fr = {
   'g2.feat.cat.origin': 'Dons d’origine',
   'g2.feat.cat.fighting-style': 'Styles de combat',
   'g2.feat.cat.epic-boon': 'Faveurs épiques',
-  'g2.feat.skilled': 'Doué : {n} compétences',
   'g2.feat.take': 'Prendre ce don',
   'g2.feat.pending': { one: 'Don ou amélioration à choisir', other: '{n} dons ou améliorations à choisir' },
   // XP
@@ -826,7 +825,6 @@ const en = {
   'g2.feat.cat.origin': 'Origin feats',
   'g2.feat.cat.fighting-style': 'Fighting Styles',
   'g2.feat.cat.epic-boon': 'Epic Boons',
-  'g2.feat.skilled': 'Skilled: {n} skills',
   'g2.feat.take': 'Take this feat',
   'g2.feat.pending': { one: 'Feat or improvement to choose', other: '{n} feats or improvements to choose' },
   'g2.xp.title': 'Experience',

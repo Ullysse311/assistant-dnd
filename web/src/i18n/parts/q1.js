@@ -33,7 +33,6 @@ export default {
     'q1.item.atk': 'Attaque (fiche) {hit} · {dmg}',
     // J-27 : au téléphone, pas de raccourcis clavier dans les textes (variantes « .touch » choisies par core/i18n.js)
     'fd.tour.3.a.touch': 'Recherche en un geste : la loupe de l’en-tête. La barre de commande de la fiche comprend « -7 gobelin » ou « +12 po ».',
-    'espace.cmd.hint.touch': 'Tape une action comme tu la dirais à la table.',
     'nav.commandHint.touch': 'Ex. « -7 gobelin », « +12 po », « repos long », « note : … ».',
     // J-36 : butin pris
     'q1.loot.takenBy': 'Pris par {who}',
@@ -85,7 +84,6 @@ export default {
     'q1.item.note': 'Note: {note}',
     'q1.item.atk': 'Attack (sheet) {hit} · {dmg}',
     'fd.tour.3.a.touch': 'Search in one tap: the magnifier in the header. The sheet’s command bar understands “-7 goblin” or “+12 gp”.',
-    'espace.cmd.hint.touch': 'Type an action the way you would say it at the table.',
     'nav.commandHint.touch': 'E.g. "-7 goblin", "+12 gp", "long rest", "note: …".',
     'q1.loot.takenBy': 'Taken by {who}',
     'q1.loot.takenShort': 'Taken',

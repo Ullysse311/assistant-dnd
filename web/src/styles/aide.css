@@ -84,7 +84,6 @@
 .aide-here-sheet .aide-prose { max-height: none; }
 .aide-subs { margin: 4px 0 8px; padding-left: 1.3em; }
 .aide-subs a { display: inline-block; padding: 6px 0; }
-.aide-here-f { gap: 8px; margin-top: 10px; }
 
 /* premiers pas */
 .aide-bar { display: block; height: 8px; border-radius: 8px; background: var(--surface2); overflow: hidden; margin: 2px 0 8px; }
