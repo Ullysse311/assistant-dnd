@@ -176,6 +176,20 @@ test('journal des erreurs : erreurs internes du serveur (500) enregistrées avec
   assert.ok(!String(row.stack).includes(srv.ctx.config.root), 'chemins du serveur raccourcis');
 });
 
+test('disque plein (2.13, QA10) : 507 disk_full traduit, sans pile ni ligne au journal des erreurs (la base n’a plus de place)', () => {
+  const handler = errorHandler(srv.ctx);
+  for (const [code, lang, motif] of [['SQLITE_FULL', 'fr', /disque du serveur est plein/], ['ENOSPC', 'en', /disk is full/]]) {
+    const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, set() { return this; } };
+    const req = { method: 'POST', baseUrl: '', path: `/campaigns/${P.cid}/entries`, route: { path: '/campaigns/:cid/entries' }, user: { id: P.julien.user.id, lang }, get: () => '', originalUrl: `/api/campaigns/${P.cid}/entries` };
+    const avant = srv.ctx.db.prepare('SELECT COUNT(*) n FROM error_log').get().n;
+    handler(Object.assign(new Error('database or disk is full'), { code }), req, res, () => {});
+    assert.equal(res.statusCode, 507);
+    assert.equal(res.body.error.code, 'disk_full');
+    assert.match(res.body.error.message, motif);
+    assert.equal(srv.ctx.db.prepare('SELECT COUNT(*) n FROM error_log').get().n, avant, 'rien d’écrit au journal');
+  }
+});
+
 test('journal des erreurs : plafonds (par compte, taille du journal)', () => {
   const allow = clientLimiter();
   let ok = 0;

@@ -80,6 +80,12 @@ export function errorHandler(ctx) {
     if (st >= 400 && st < 500 && (err?.expose === true || err instanceof URIError)) {
       return res.status(st).json({ error: { code: st === 413 ? 'too_large' : st === 415 ? 'unsupported_media_type' : 'bad_request', message: tr(st === 413 ? 'Requête trop volumineuse.' : 'Requête invalide.', L) } });
     }
+    // 2.13 (QA10) : disque plein : refus clair (la transaction est annulée, rien n'est écrit), le serveur continue ; pas
+    // de ligne au journal des erreurs (il est dans la base, elle aussi sans place) : le bilan de santé signale le disque
+    if (err?.code === 'SQLITE_FULL' || err?.code === 'ENOSPC') {
+      ctx.log.error('Disque plein', req.method, req.originalUrl);
+      return res.status(507).json({ error: { code: 'disk_full', message: tr('Le disque du serveur est plein : rien n’a été enregistré. Préviens l’administrateur.', L) } });
+    }
     ctx.log.error('Erreur interne', req.method, req.originalUrl, err?.stack || err);
     // journal des erreurs (Réglages → Administration) : route sans identifiant, pas de corps de requête
     recordError(ctx, { source: 'server', message: err?.message || String(err), stack: err?.stack, place: `${req.method} ${req.baseUrl || ''}${req.route?.path || req.path || ''}`, userId: req.user?.id, ua: req.get?.('user-agent') });
