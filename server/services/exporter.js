@@ -16,20 +16,23 @@ const isEn = (actor) => actor.user?.lang === 'en';
 function rows(ctx, actor, scope) {
   // Revue serveur (2.10) : « mes données » suit la même règle des plans de séance que la lecture (un ancien MJ redevenu
   // joueur ne les exporte plus, cf. entryReadableSql)
-  const where = scope === 'readable' ? entryReadableSql('e') : "e.owner_id = @uid AND e.deleted_at IS NULL AND (e.type <> 'plan' OR @isgm = 1 OR @expgm <> '[]')";
+  // Revue serveur (2.10) : la portée « readable » écarte aussi les entrées des modules éteints, comme les listes et la
+  // recherche ; « mine » reste la sauvegarde complète de mes entrées (comme « Tes données »)
+  const where = scope === 'readable' ? `${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}` : "e.owner_id = @uid AND e.deleted_at IS NULL AND (e.type <> 'plan' OR @isgm = 1 OR @expgm <> '[]')";
   return ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND ${where} ORDER BY e.created_at`).all({ cid: actor.campaignId, ...sqlParams(actor) });
 }
 
 export function jsonBackup(ctx, actor, { scope = 'mine' } = {}) {
   const camp = ctx.db.prepare('SELECT id, name FROM campaigns WHERE id = ?').get(actor.campaignId);
   const list = rows(ctx, actor, scope);
+  const ids = new Set(list.map((e) => e.id));
   return {
     app: 'Grimoire de la Guilde', v: 1, date: new Date().toISOString(), scope,
     user: { id: actor.userId, username: actor.user.username, displayName: actor.user.displayName },
     campaign: camp,
     characters: listChars(ctx, actor, { owner: 'me' }),
     entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
-    links: ctx.db.prepare(`SELECT l.from_id AS fromId, l.to_id AS toId, l.kind FROM entry_links l JOIN entries a ON a.id = l.from_id JOIN entries b ON b.id = l.to_id WHERE a.campaign_id = ?`).all(actor.campaignId).filter((l) => list.some((e) => e.id === l.fromId) && list.some((e) => e.id === l.toId)),
+    links: ctx.db.prepare(`SELECT l.from_id AS fromId, l.to_id AS toId, l.kind FROM entry_links l JOIN entries a ON a.id = l.from_id JOIN entries b ON b.id = l.to_id WHERE a.campaign_id = ?`).all(actor.campaignId).filter((l) => ids.has(l.fromId) && ids.has(l.toId)),
   };
 }
 

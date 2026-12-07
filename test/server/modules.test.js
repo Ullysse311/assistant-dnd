@@ -79,6 +79,11 @@ test('type d’un module éteint : ni créé, ni lu, ni modifié, ni supprimé ;
   assert.ok(!(await P.julien.get(`${E}?visibility=group&limit=200`)).body.items.some((e) => e.type === 'rumor'));
   assert.ok((await P.julien.get(`${E}?type=rumor,quote`)).body.items.some((e) => e.type === 'quote'), 'les autres types restent');
   assert.deepEqual((await P.julien.get(`${B}/search?q=dragon`)).body.entries.filter((e) => e.type === 'rumor'), []);
+  // export de ce que je lis (revue serveur 2.10) : pas de rumeur, ni la mienne ni celle des autres ; « mes données » la garde
+  const readable = (await P.remy.get(`${B}/export?format=json&scope=readable`)).body;
+  assert.ok(readable.entries.some((e) => e.type === 'quote') && !readable.entries.some((e) => e.type === 'rumor'), 'export lisible sans rumeur');
+  assert.ok(!(await P.julien.get(`${B}/export?format=json&scope=readable`)).body.entries.some((e) => e.type === 'rumor'));
+  assert.ok((await P.julien.get(`${B}/export?format=json&scope=mine`)).body.entries.some((e) => e.id === data.rumor.id), 'ma sauvegarde reste complète');
   // message clair, en anglais pour un compte anglophone
   await P.remy.patch('/api/me', { lang: 'en' });
   const en = await P.remy.get(`${E}/${data.rumor.id}`);
