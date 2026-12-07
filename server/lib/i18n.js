@@ -298,6 +298,15 @@ const EXACT = {
   'Seuls l’auteur du sondage et le MJ le ferment.': 'Only the poll’s author and the GM can close it.', 'Seuls l’auteur du sondage et le MJ le retirent.': 'Only the poll’s author and the GM can remove it.',
   'Un sondage se pose depuis la soirée en cours.': 'Polls are asked from the game night in progress.', 'Un sondage ne se modifie pas : retire-le et pose-en un autre.': 'A poll cannot be edited: remove it and ask another one.',
   'Un sondage se vote depuis la soirée en cours.': 'Polls are answered from the game night in progress.',
+  // 2.9 (M11) : ambiance sonore sur l'écran de table
+  'Fichier audio non reconnu (MP3, OGG/Opus, M4A/AAC, WAV ou FLAC).': 'Audio file not recognized (MP3, OGG/Opus, M4A/AAC, WAV or FLAC).',
+  'Un fichier audio s’envoie depuis l’écran Ambiance (MJ).': 'Audio files are uploaded from the Ambient sound screen (GM).',
+  'Seul le MJ envoie des fichiers audio.': 'Only the GM can upload audio files.',
+  'Un fichier audio reste réservé aux MJ : la table ne l’entend que diffusé par l’écran de table.': 'An audio file stays GM-only: the table only hears it when it plays on the table screen.',
+  'Une ambiance se crée depuis l’écran Ambiance (MJ).': 'Ambiences are created from the Ambient sound screen (GM).',
+  'Une ambiance se modifie depuis l’écran Ambiance (MJ).': 'Ambiences are edited from the Ambient sound screen (GM).',
+  'Fichier audio introuvable.': 'Audio file not found.', 'Ambiance introuvable.': 'Ambience not found.', 'Piste introuvable.': 'Track not found.',
+  'Pistes : liste attendue.': 'Tracks: a list is expected.', 'Piste : fichier audio introuvable dans cette campagne.': 'Track: audio file not found in this campaign.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 const SMTP_EN = [
@@ -387,6 +396,9 @@ const PATTERNS = [
   // suppression d'un compte (2.8, A10)
   [/^Tu es le seul MJ de (.+) : transmets d’abord la campagne à un autre membre \(Réglages → Campagne\) ou archive-la\.$/s, (m) => `You are the only GM of ${m[1].replace(/« ([^»]*) »/g, '“$1”')}: hand the campaign over to another member first (Settings → Campaign) or archive it.`],
   [/^Seul MJ de (.+) : transmets d’abord la campagne à un autre membre ou archive-la \(Campagnes du serveur\)\.$/s, (m) => `Only GM of ${m[1].replace(/« ([^»]*) »/g, '“$1”')}: hand the campaign over to another member first or archive it (Campaigns on this server).`],
+  // ambiance sonore (2.9, M11)
+  [/^Ambiance : (\d+) pistes au plus\.$/, (m) => `Ambience: at most ${m[1]} tracks.`],
+  [/^Ambiances : (\d+) au plus par campagne\.$/, (m) => `Ambiences: at most ${m[1]} per campaign.`],
   // courriels et message à tous (2.7, A6 + A7)
   [/^Le courriel n’est pas parti : (.+)$/s, (m) => `The email was not sent: ${smtpEn(m[1])}`],
   [/^Message trop long : (\d+) caractères au plus\.$/, (m) => `Message too long: at most ${m[1]} characters.`],

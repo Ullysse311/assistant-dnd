@@ -41,6 +41,8 @@ export const MODULES = Object.freeze([
   // 2.8 (J7) : chronique de chaque personnage (vue, section de la fiche, annexe du livre, lien du Panthéon, impression)
   { id: 'chronique', name: { fr: 'Chronique des personnages', en: 'Character chronicles' }, views: ['chronique'] },
   { id: 'citations', name: { fr: 'Citations', en: 'Quotes' }, views: ['citations'], widgets: ['citations'], types: ['quote'] },
+  // 2.9 (M11) : ambiance sonore sur l'écran de table (fichiers audio du MJ, ambiances, pilotage depuis le téléphone)
+  { id: 'ambiance', name: { fr: 'Ambiance sonore', en: 'Ambient sound' }, views: ['ambiance'], types: ['ambiance'] },
   { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumors' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
   { id: 'claude', name: { fr: 'Claude dans l’appli', en: 'Claude in the app' }, views: ['claude'], widgets: ['claude'] },
   { id: 'slack', name: { fr: 'Slack', en: 'Slack' } },
