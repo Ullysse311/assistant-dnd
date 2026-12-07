@@ -108,7 +108,10 @@ export function op(ctx, actor, mapId, body = {}) {
   const after = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(row.id);
   if (rv) entries.notify(ctx, after, 'updated');
   // temps réel : seuls ceux qui lisent la carte l'apprennent (ils relisent le plateau, projeté pour eux)
-  ctx.hub?.publish(row.campaign_id, { kind: 'board', id: row.id, action: 'updated' }, (a) => canReadEntry(ctx, a, after));
+  // 2.13 (BK1) : chacun reçoit aussi le plateau tel qu'il le voit (même projection que GET …/board) ; l'écran : l'avis seul
+  ctx.hub?.publish(row.campaign_id, { kind: 'board', id: row.id, action: 'updated' }, (a) => canReadEntry(ctx, a, after), {
+    project: (a) => { if (a.display) return null; try { assertReadEntry(ctx, a, after); } catch { return null; } return { item: present(ctx, a, after) }; },
+  });
   // jetons reliés ou déliés : le retour « carte du combat » de la vue Combat change (relue par chacun, projetée pour lui)
   const linked = (b) => (b?.tokens || []).map((t) => t && t.combatantId).filter(Boolean).sort().join(',');
   if (linked(data.board) !== linked(next)) {

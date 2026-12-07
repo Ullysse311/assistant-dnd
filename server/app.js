@@ -14,6 +14,7 @@ import { requireUser, requireAdmin, csrfGuard } from './lib/auth.js';
 import { withActor, idempotency, errorHandler, purgeIdempotency } from './lib/http.js';
 import { formerNames } from './lib/former.js';
 import { newToken, sha256, now, addSeconds } from './lib/ids.js';
+import { installTestHooks } from './lib/hasard.js';
 import { langOf, tr } from './lib/i18n.js';
 import { serveDist, sendClientFile, REVALIDATE } from './lib/precompressed.js';
 import { estEssai, metaEssai, pageEssai } from './lib/essai.js';
@@ -24,9 +25,14 @@ const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.ur
 export function createContext(config) {
   const db = openDb(config.dbFile);
   migrate(db);
-  const ctx = { config, db, hub: createHub(), log: createLogger(config.logLevel), version: pkg.version };
-  // 2.13 (SV5) : requêtes lentes mesurées et comptées (SLOW_QUERY_MS, SLOW_QUERY_SAMPLE)
-  ctx.lentes = surveillerLentes(db, { seuilMs: config.slowQueryMs ?? 50, echantillon: config.slowQuerySample ?? 1, log: ctx.log });
+  const log = createLogger(config.logLevel);
+  // 2.13 (QA8) : hasard et horloge de test (GRIMOIRE_TEST_GRAINE, GRIMOIRE_TEST_HORLOGE ; jamais en production)
+  const test = installTestHooks(config);
+  if (test.length) log.warn('test', `hasard et horloge de test actifs : ${test.join(', ')}`);
+  // 2.13 (SV5) : requêtes lentes mesurées et comptées (SLOW_QUERY_MS, SLOW_QUERY_SAMPLE), avant toute requête préparée
+  const lentes = surveillerLentes(db, { seuilMs: config.slowQueryMs ?? 50, echantillon: config.slowQuerySample ?? 1, log });
+  // 2.13 (BK1) : temps réel v2 : numéros de séquence et journal court dans la base (reprise après une coupure)
+  const ctx = { config, db, hub: createHub({ db, now, log }), log, version: pkg.version, lentes };
   ctx.mw = { user: requireUser(ctx), admin: requireAdmin(ctx), actor: withActor(ctx) };
   return ctx;
 }

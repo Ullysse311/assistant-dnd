@@ -3,11 +3,11 @@ import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
-import { hpState, applyAction, loadRules, rulesSync } from './characters.js';
+import { hpState, applyAction, loadRules, rulesSync, onCharacterPublished } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
 import { mapsOfCombat } from './board.js';
-import { randomInt } from 'node:crypto';
+import { randomInt } from '../lib/hasard.js'; // 2.13 (QA8) : rejouable avec GRIMOIRE_TEST_GRAINE
 import { getRef as monsterRef } from './homebrew.js';
 import { monsterTracker, setLair, startTurn, resetTracker, concDc, legendaryCost, saveBonus } from '../../shared/monsteruses.js';
 import { damageMods, zoneDamage, pcDue, ZONE_LIMITS, SAVE_ABILITIES } from '../../shared/zone.js';
@@ -875,7 +875,23 @@ async function zoneTake(ctx, actor, row, s, args) {
   return get(ctx, actor, row.id);
 }
 
-function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { kind: 'combat', id, action }); }
+/**
+ * Temps réel : tout membre (et l'écran de table) apprend que le combat a changé. 2.13 (BK1) : chacun reçoit aussi le
+ * combat tel qu'il le voit (`item` : project(), combattants cachés et PV selon ses droits) ; l'écran de table : l'avis seul.
+ */
+function publish(ctx, campaignId, id, action) {
+  /** @type {any} */
+  let row;
+  const once = () => (row === undefined ? (row = ctx.db.prepare('SELECT * FROM combats WHERE id = ? AND campaign_id = ?').get(id, campaignId) || null) : row);
+  ctx.hub?.publish(campaignId, { kind: 'combat', id, action }, undefined, { project: (a) => (a.display || !once() ? null : { item: project(ctx, a, once()) }) });
+}
+// une fiche qui change (PV, états, créatures) change le combat en cours où elle figure : il est annoncé avec elle
+onCharacterPublished((ctx, campaignId, characterId) => {
+  const r = ctx.db.prepare("SELECT id, state FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(campaignId);
+  if (!r) return;
+  const order = parseJson(r.state, {}).order || [];
+  if (order.some((c) => c && (c.characterId === characterId || c.creature?.charId === characterId))) publish(ctx, campaignId, r.id, 'updated');
+});
 
 /**
  * « Lancez l'initiative » : avis en temps réel et en push (urgent) aux joueurs qui ont un personnage actif pas encore

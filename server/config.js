@@ -51,6 +51,10 @@ export function loadConfig(env = process.env) {
     // environnement d'essai (2.7, A5 ; server/lib/essai.js) et date de la copie des données (bandeau de l'appli)
     essai,
     essaiCopie: essai && env.GRIMOIRE_ESSAI_COPIE && !Number.isNaN(Date.parse(env.GRIMOIRE_ESSAI_COPIE)) ? env.GRIMOIRE_ESSAI_COPIE : null,
+    // 2.13 (QA8) : hasard et horloge de test (server/lib/hasard.js) pour rejouer un échec à l'identique ; ignorés en
+    // production (NODE_ENV=production : image Docker et service systemd)
+    testSeed: env.NODE_ENV !== 'production' && /^\d{1,15}$/.test(String(env.GRIMOIRE_TEST_GRAINE || '').trim()) ? Number(String(env.GRIMOIRE_TEST_GRAINE).trim()) : null,
+    testClock: env.NODE_ENV !== 'production' && env.GRIMOIRE_TEST_HORLOGE && !Number.isNaN(Date.parse(env.GRIMOIRE_TEST_HORLOGE)) ? new Date(Date.parse(env.GRIMOIRE_TEST_HORLOGE)).toISOString() : null,
     secret,
     // 2.7 (A5) : pas de clé du serveur dans un environnement d'essai (ses requêtes seraient payées pour une copie de test)
     anthropicKey: essai ? '' : env.ANTHROPIC_API_KEY || '',

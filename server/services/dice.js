@@ -54,7 +54,11 @@ export async function roll(ctx, actor, { expr, label = '', visibility = 'private
   })();
   // l'avis ne part qu'aux connexions qui peuvent lire le jet : public → tous (écran de table compris) ; « au MJ » → le
   // lanceur et les MJ (jamais l'écran de table, qui n'est pas MJ) ; privé → personne
-  if (vis !== 'private') ctx.hub?.publish(actor.campaignId, { kind: 'dice', id, action: 'created' }, (a) => vis === 'group' || a.isGm || a.userId === actor.userId);
+  // 2.13 (BK1) : chaque membre qui le reçoit a aussi le jet tel que GET …/dice le donne (même pour tous ; pas l'écran)
+  /** @type {any} */
+  let item = null;
+  if (vis !== 'private') ctx.hub?.publish(actor.campaignId, { kind: 'dice', id, action: 'created' }, (a) => vis === 'group' || a.isGm || a.userId === actor.userId,
+    { project: (a) => (a.display ? null : { item: item || (item = rollItem(ctx, actor.campaignId, id)) }) });
   return { id, expr: e, label, visibility: vis, result, userId: actor.userId, look: lookOf(ctx, actor.campaignId, actor.userId), createdAt: now(), ...(answer ? { answer } : {}) };
 }
 
@@ -87,7 +91,14 @@ export function recent(ctx, actor, { limit = 30, mine = false } = {}) {
     WHERE d.campaign_id = @cid AND (d.user_id = @uid OR (@mine = 0 AND (d.visibility = 'group' OR (d.visibility = 'gm' AND @isgm = 1))))
     ORDER BY d.created_at DESC LIMIT ${n}`).all({ cid: actor.campaignId, uid: actor.userId, isgm: actor.isGm ? 1 : 0, mine: mine ? 1 : 0 });
   const map = rows.length ? memberLooks(ctx, actor.campaignId) : null;
-  return rows.map((r) => ({ id: r.id, userId: r.user_id, userName: r.user_name, characterId: r.character_id, label: r.label, expr: r.expr, visibility: r.visibility, result: JSON.parse(r.result), look: lookOf(ctx, actor.campaignId, r.user_id, map), createdAt: r.created_at }));
+  return rows.map((r) => rowItem(ctx, actor.campaignId, r, map));
+}
+/** Un jet tel que recent() le présente. */
+const rowItem = (ctx, cid, r, map) => ({ id: r.id, userId: r.user_id, userName: r.user_name, characterId: r.character_id, label: r.label, expr: r.expr, visibility: r.visibility, result: JSON.parse(r.result), look: lookOf(ctx, cid, r.user_id, map), createdAt: r.created_at });
+/** Un jet relu dans la base (temps réel, 2.13), ou null. */
+function rollItem(ctx, cid, id) {
+  const r = ctx.db.prepare('SELECT d.*, u.display_name AS user_name FROM dice_rolls d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND d.campaign_id = ?').get(id, cid);
+  return r ? rowItem(ctx, cid, r, null) : null;
 }
 
 /**

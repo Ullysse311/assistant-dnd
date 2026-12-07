@@ -17,7 +17,7 @@ node scripts/forge.mjs --liste                  # couches trouvées et contenu d
 | Niveau | Quand | Contenu | Durée visée |
 | --- | --- | --- | --- |
 | Éclair | à chaque commit | QA2, catalogue (QA1), tests unitaires des fichiers touchés depuis `main` | moins de 2 min |
-| Chantier | avant de rapporter une branche | Éclair avec **tous** les tests unitaires, plus QA4, QA5, QA6, l'assemblage du client et les scénarios filtrés par `--e2e=<filtre>` | moins de 12 min |
+| Chantier | avant de rapporter une branche | Éclair avec **tous** les tests unitaires, plus QA4, QA5, QA6, QA8 (version courte, moins de 4 min), l'assemblage du client et les scénarios filtrés par `--e2e=<filtre>` | moins de 12 min |
 | Version | avant chaque version | tout, sauf QA7 et l'endurance, scénarios complets (`--jobs=3`) | moins de 60 min |
 | Nuit | chaque nuit | tout ce qui est marqué `nuit` (mutation, données hostiles longues, endurance, charge, montées de version) | environ 3 h |
 
@@ -47,7 +47,7 @@ export async function lancer({ racine, niveau, journal }) { … }
 | QA5 | Fuite zéro par canaris | lot 0 (chantier forge-api) |
 | QA6 | Banc du connecteur | lot 0 (chantier forge-connecteur) |
 | QA7 | Évaluations avec Claude | seulement si Julien l'autorise (clé et plafond) |
-| QA8 | Temps réel et concurrence | prévue (lot 1) |
+| QA8 | Temps réel et concurrence | `couches/qa8-temps-reel.mjs` (lot 1, chantier temps-reel-v2) : diffusion filtrée par connexion (canaris dans les flux, présence, gestes en direct), courses (butin, votes, deux MJ, même texte), coupure et reprise exacte comparée à un flux resté ouvert, hasard et horloge de test, et les scénarios `test_temps_reel.py` (cinq navigateurs : soirée courte au niveau chantier, courte et longue la nuit) |
 | QA9 | Affichage (captures, accessibilité, navigateurs) | prévue (lot 2) |
 | QA10 | Données et exploitation | prévue (lot 1) |
 | QA11 | Sondes de production | prévue (lot 8) ; tourne en production, hors de la Forge |

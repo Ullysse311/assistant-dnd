@@ -7,6 +7,7 @@ import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { notFound } from '../lib/errors.js';
 import { oneOf } from '../lib/validate.js';
 import { userFromRequest } from '../lib/auth.js';
+import { lastEventIdOf, tabOf } from '../lib/events.js';
 import { healthReport } from '../services/health.js';
 import { langOf } from '../lib/i18n.js';
 import { rawGuide, langFor } from '../services/help.js';
@@ -43,15 +44,16 @@ export default function (router, ctx) {
     res.json(healthReport(ctx, { lang: langOf(req) }));
   });
 
-  // Flux temps réel : chaque connexion ne reçoit que ce qu'elle peut lire
+  // Flux temps réel : chaque connexion ne reçoit que ce qu'elle peut lire. 2.13 (BK1) : numéro de séquence par
+  // campagne (`id:`), reprise exacte après une coupure (en-tête Last-Event-ID, ou ?lastEventId= quand le navigateur
+  // rouvre lui-même le flux), ?tab= : identifiant de l'onglet (présence, services/presence.js)
   router.get('/campaigns/:cid/events', user, actor, (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders?.();
-    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ campaignId: req.actor.campaignId, role: req.actor.role })}\n\n`);
     // la connexion est revérifiée au ping : déconnexion, mot de passe changé ou session expirée la coupent
     const token = req.cookies?.gdg_session;
     const check = () => !!(token && userFromRequest(ctx, req)) && !!ctx.db.prepare('SELECT 1 FROM memberships WHERE campaign_id = ? AND user_id = ?').get(req.actor.campaignId, req.actor.userId);
-    const off = ctx.hub.add(req.actor, res, { check });
+    const off = ctx.hub.open(req.actor, res, { check, lastEventId: lastEventIdOf(req), tab: tabOf(req), hello: { role: req.actor.role } });
     req.on('close', off);
   });
 }

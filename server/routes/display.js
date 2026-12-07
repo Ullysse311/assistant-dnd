@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import * as display from '../services/display.js';
 import { loginLimit } from '../lib/login-limit.js';
 import { langOf, tr } from '../lib/i18n.js';
+import { lastEventIdOf } from '../lib/events.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -38,10 +39,10 @@ export default function (router, ctx) {
     const a = display.actorOf(row);
     res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders?.();
-    res.write(`retry: 5000\nevent: hello\ndata: ${JSON.stringify({ campaignId: a.campaignId, role: 'display' })}\n\n`);
-    // revérifié au ping : un jeton révoqué (ou une campagne supprimée) coupe le flux
+    // revérifié au ping : un jeton révoqué (ou une campagne supprimée) coupe le flux ; 2.13 (BK1) : reprise exacte
+    // (Last-Event-ID) des avis que l'écran avait le droit de recevoir
     const check = () => { try { display.resolve(ctx, req.params.token); return true; } catch { return false; } };
-    const off = ctx.hub.add(a, res, { check, max: 3 });
+    const off = ctx.hub.open(a, res, { check, max: 3, retry: 5000, lastEventId: lastEventIdOf(req), hello: { role: 'display' } });
     req.on('close', off);
   });
 }

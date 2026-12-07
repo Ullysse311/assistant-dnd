@@ -10,6 +10,7 @@ import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis «
 import { viewOn } from '../core/modules.js';
 import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
 import * as NS from './_notes-seance.js'; // 2.11 : corriger une ligne du fil, et le résumé depuis « Précédemment… »
+import { usePresence, typingHtml, screenLabel } from './_presence.js'; // 2.13 (BK1) : qui est en ligne, « … écrit »
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -32,11 +33,18 @@ function presentHtml(ctx, s) {
   const { esc, th, icon } = ctx;
   const chars = S.useChars(ctx).list;
   const ids = present(s);
-  if (!ids.length) return `<p class="muted small">${th('soiree.session.nobody')}</p>`;
+  // 2.13 (BK1) : présence en direct (jamais pour un invité : le serveur ne lui envoie rien) — point « en ligne » et écran
+  const live = S.isGuest(ctx) ? [] : usePresence(ctx);
+  const on = new Map(live.map((u) => [u.id, u]));
+  const where = (u) => { const sc = on.get(u)?.screens?.[0]; const l = sc ? screenLabel(sc.view) : ''; return l ? ` · ${esc(l)}` : ''; };
+  const dot = (u) => (u === ctx.me?.id || !live.length ? '' : on.has(u) ? `<span class="rt-dot on" role="img" aria-label="${th('rt.online')}"></span>` : `<span class="rt-dot" role="img" aria-label="${th('rt.offline')}"></span>`);
+  const others = live.filter((u) => !ids.includes(u.id));
+  const also = others.length ? `<p class="small muted rt-also" data-key="rt-also"><span class="rt-dot on" aria-hidden="true"></span>${th('rt.alsoOnline', { names: others.map((u) => u.name || '?').join(', ') })}</p>` : '';
+  if (!ids.length) return `<p class="muted small">${th('soiree.session.nobody')}</p>${also}`;
   return `<ul class="so-present" aria-label="${th('soiree.session.present')}">${ids.map((u) => {
     const mine = chars.filter((c) => c.ownerId === u && (s.data?.characters || []).includes(c.id)).map((c) => c.name);
-    return `<li class="pill${u === ctx.me?.id ? ' brand' : ''}" data-key="p-${esc(u)}">${icon('user')}${esc(S.memberName(ctx, u) || '?')}${mine.length ? ` · ${esc(mine.join(', '))}` : ''}</li>`;
-  }).join('')}</ul>`;
+    return `<li class="pill${u === ctx.me?.id ? ' brand' : ''}" data-key="p-${esc(u)}">${dot(u)}${icon('user')}${esc(S.memberName(ctx, u) || '?')}${mine.length ? ` · ${esc(mine.join(', '))}` : ''}${where(u)}</li>`;
+  }).join('')}</ul>${also}`;
 }
 
 function joinHtml(ctx, s) {
@@ -115,11 +123,12 @@ registerGlobalActions({
   'tb-loot': async (el, ctx) => { el.disabled = true; try { await lootFromFeed(ctx, el.dataset.id, el.dataset.session); } finally { el.disabled = false; } },
 });
 
-function feedForm(ctx) {
-  const { th, icon } = ctx;
+function feedForm(ctx, s) {
+  const { th, icon, esc } = ctx;
   const kind = FEED_KINDS.includes(ctx.ui.kind) ? ctx.ui.kind : 'note';
   const vis = S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : 'group';
-  return `<form class="so-quick" data-form="so-feed" data-key="feedform" autocomplete="off">
+  // 2.13 (BK1) : « … écrit » (views/_presence.js) : une ligne privée n'annonce rien, une ligne « MJ » aux MJ seulement
+  return `<form class="so-quick" data-form="so-feed" data-key="feedform" autocomplete="off" data-rt-typing="${esc(s.id)}">
     <div class="so-kinds" role="radiogroup" aria-label="${th('soiree.feed.kind')}">${FEED_KINDS.map((k) => `<label class="so-kind" data-key="k-${k}"><input type="radio" name="kind" value="${k}" data-a="so-kind"${k === kind ? ' checked' : ''}><span>${icon(FEED_ICONS[k])}<b>${th('soiree.kind.' + k)}</b></span></label>`).join('')}</div>
     <div class="so-line"><label class="sr" for="so-feed-in">${th('soiree.feed.line')}</label>
       <input id="so-feed-in" name="body" type="text" maxlength="1000" enterkeyhint="send" placeholder="${th('soiree.feed.ph.' + kind)}" data-keep="1" autocomplete="off">
@@ -147,7 +156,7 @@ function liveHtml(ctx, s) {
     </section>
     ${ctx.ui.ending === s.id ? endHtml(ctx) : `<section class="card" data-key="feed" aria-labelledby="so-feed-h">
       <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span></div>
-      ${S.isGuest(ctx) ? '' : feedForm(ctx)}${list}
+      ${S.isGuest(ctx) ? '' : feedForm(ctx, s) + typingHtml(ctx, s.id)}${list}
     </section>
     <div class="row so-endbar" data-key="endbar">
       <a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'combat' }))}">${icon('sword')}<span>${th('soiree.session.toCombat')}</span></a>

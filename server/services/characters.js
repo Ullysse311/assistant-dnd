@@ -1,5 +1,5 @@
 // Personnages : fiches, actions de jeu appliquées côté serveur avec le moteur partagé, annulation, partage
-import { randomInt } from 'node:crypto';
+import { randomInt } from '../lib/hasard.js'; // 2.13 (QA8) : rejouable avec GRIMOIRE_TEST_GRAINE
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, oneOf, obj } from '../lib/validate.js';
@@ -280,4 +280,31 @@ export function remove(ctx, actor, id) {
   return { ok: true };
 }
 
-function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { kind: 'character', id, action }); }
+/**
+ * Temps réel : tout membre (et l'écran de table) apprend qu'un personnage a changé. 2.13 (BK1) : chacun reçoit aussi la
+ * ligne de la liste telle qu'il peut la voir (`item` : project() selon le partage, `active` compris) ; puis les modules
+ * abonnés (combat en cours : ses PV et états viennent de la fiche) annoncent ce qui en dépend.
+ */
+function publish(ctx, campaignId, id, action) {
+  ctx.hub?.publish(campaignId, { kind: 'character', id, action }, undefined, action === 'deleted' ? undefined : { project: (a) => (a.display ? null : rtItem(ctx, a, id)) });
+  for (const fn of onCharacterPublished.hooks || []) { try { fn(ctx, campaignId, id, action); } catch (e) { ctx.log?.warn?.('temps réel', e?.message); } }
+}
+/**
+ * Abonne un module à l'avis d'un personnage : fn(ctx, campaignId, characterId, action). Une déclaration de fonction
+ * (et non une constante) : combat.js l'appelle à son chargement, parfois avant la fin de celui-ci (imports croisés).
+ * @param {(ctx: any, campaignId: string, characterId: string, action: string) => void} fn
+ */
+export function onCharacterPublished(fn) {
+  if (!onCharacterPublished.hooks) onCharacterPublished.hooks = new Set();
+  onCharacterPublished.hooks.add(fn);
+}
+/** @type {Set<(ctx: any, campaignId: string, characterId: string, action: string) => void>} */
+onCharacterPublished.hooks = onCharacterPublished.hooks || new Set();
+/** La ligne d'un personnage telle que GET …/characters la donne à cet acteur, ou null (2.13, temps réel). */
+export function rtItem(ctx, actor, id) {
+  const row = rowOf(ctx, id);
+  if (!row || row.campaign_id !== actor.campaignId) return null;
+  const o = project(actor, row);
+  const chosen = parseJson(ctx.db.prepare('SELECT prefs FROM memberships WHERE campaign_id = ? AND user_id = ?').get(row.campaign_id, row.owner_id)?.prefs)?.activeCharacter;
+  return { item: row.status === 'active' && chosen && String(chosen) === row.id ? { ...o, active: true } : o };
+}

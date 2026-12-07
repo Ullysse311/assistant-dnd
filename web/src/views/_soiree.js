@@ -99,9 +99,15 @@ function gmGestureToast(cid, n) {
 }
 api.events.on((evt) => {
   if (!evt || !evt.cid) return;
-  if (evt.kind === 'entry' && (evt.type === 'session' || evt.type === 'event')) store.invalidate(cpath(evt.cid, '/sessions'));
-  if (evt.kind === 'entry' && evt.type === 'session') store.invalidate(cpath(evt.cid, '/entries'));
-  if (evt.kind === 'entry' && (evt.type === 'loot' || evt.type === 'handout')) store.invalidate(cpath(evt.cid, '/sessions'));
+  // 2.13 (BK1) : un événement numéroté qui porte l'entrée est appliqué par le store (fil de la soirée, soirées en cours,
+  // listes) ; ici, seulement ce qu'il ne tient pas (bilan de fin de soirée) ; sinon (rejeu, serveur 2.12) : tout relire
+  const applied = evt.kind === 'entry' && typeof evt.seq === 'number' && !evt.replay && (evt.item || evt.gone || evt.action === 'deleted');
+  if (evt.kind === 'entry' && ['session', 'event', 'loot', 'handout'].includes(evt.type)) {
+    const p = cpath(evt.cid, '/sessions');
+    if (applied) store.invalidateWhere((k) => k.startsWith(p + '/') && !k.endsWith('/feed') && k !== p + '/live');
+    else store.invalidate(p);
+  }
+  if (evt.kind === 'entry' && evt.type === 'session' && !applied) store.invalidate(cpath(evt.cid, '/entries'));
   const n = evt.kind === 'notification' ? evt.notification : null;
   if (n?.kind === 'your_turn') {
     const p = n.payload || {};

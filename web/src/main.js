@@ -15,6 +15,8 @@ import { reportError } from './core/errors.js';
 import { installEssai } from './core/essai.js';
 // page « module désactivé » (hooks.moduleOff, action mod-on) : dans le socle, les Réglages étant chargés à la demande (2.7)
 import './views/_modules.js';
+// 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte, sur tous les écrans
+import './views/_presence.js';
 
 /* global __BUILD__ */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';

@@ -140,11 +140,37 @@ export function syncState() {
 function emitSync() { const s = syncState(); for (const fn of syncListeners) fn(s); }
 
 // ------------------------------------------------------------ temps réel (SSE)
+/* 2.13 (BK1, temps réel v2) : le serveur numérote les événements de la campagne (`seq`, aussi en `id:` SSE) ; le
+   client garde le dernier numéro reçu et le redonne quand il rouvre le flux (?lastEventId=) : le serveur rejoue alors
+   exactement ce qui a été manqué (hello.resume = 'exact') ou demande de tout relire ('reset'). Un serveur 2.12 (hello
+   sans numéro) garde l'ancien comportement : tout relire après une coupure. Événements éphémères : `presence` (qui est
+   là, où, qui écrit) et `live` (gestes en direct sur la carte), transmis tels quels aux abonnés. */
 let es = null, esCid = null, retry = 0, retryTimer = null, lastPing = 0, unsubMock = null, watchdog = null;
+let lastSeq = null, seqCid = null, wasDown = false;
+const rt = { hellos: 0, resumes: { fresh: 0, exact: 0, reset: 0, legacy: 0 }, replayed: 0 };
+/** Identifiant de cet onglet (présence : un même compte peut avoir plusieurs onglets). */
+export const TAB = uid('t').slice(0, 16);
 function setSse(s) { sseState = s; emitSync(); }
 function dispatch(evt) { for (const fn of eventListeners) fn(evt); }
+/** Adresse du flux : numéro de reprise (même campagne seulement) et onglet. */
+export function eventsUrl(cid, seq = cid === seqCid ? lastSeq : null, tab = TAB) {
+  const q = [`tab=${encodeURIComponent(tab)}`];
+  if (Number.isSafeInteger(seq) && seq >= 0) q.unshift(`lastEventId=${seq}`);
+  return `/api/campaigns/${encodeURIComponent(cid)}/events?${q.join('&')}`;
+}
+/**
+ * hello du serveur : décide s'il faut tout relire. Rend { resync, seq } : un serveur 2.13 dit s'il a rejoué exactement ce
+ * qui manquait ; un serveur 2.12 (sans numéro) : tout relire après une coupure.
+ * @param {any} hello @param {boolean} down le flux revient d'une coupure
+ */
+export function onHello(hello, down) {
+  if (!hello || typeof hello.seq !== 'number') return { resync: down, seq: null, resume: 'legacy' };
+  const resume = ['fresh', 'exact', 'reset'].includes(hello.resume) ? hello.resume : 'reset';
+  return { resync: resume === 'reset' || (resume === 'fresh' && down), seq: hello.seq, resume };
+}
 function openEvents() {
   clearTimeout(retryTimer);
+  if (es) { es.close(); es = null; } // un flux encore en cours d'ouverture (retour du réseau, onglet revenu) : un seul à la fois
   if (!esCid) return;
   if (mock.enabled) {
     unsubMock = mock.subscribe(esCid, (evt) => dispatch({ ...evt, cid: esCid }));
@@ -152,17 +178,32 @@ function openEvents() {
     return;
   }
   setSse('connecting');
-  try { es = new EventSource(`/api/campaigns/${encodeURIComponent(esCid)}/events`, { withCredentials: true }); } catch (e) { scheduleReconnect(); return; }
+  const cid = esCid;
+  try { es = new EventSource(eventsUrl(cid), { withCredentials: true }); } catch (e) { scheduleReconnect(); return; }
   es.onopen = () => {
-    const wasDown = retry > 0;
     retry = 0; lastPing = Date.now(); netDown = false; setSse('open'); flush();
-    if (wasDown) dispatch({ kind: 'resync', cid: esCid });
   };
-  es.addEventListener('change', (e) => { lastPing = Date.now(); try { dispatch({ ...JSON.parse(e.data), cid: esCid }); } catch (err) { /* message illisible ignoré */ } });
+  es.addEventListener('hello', (e) => {
+    lastPing = Date.now();
+    let h = null; try { h = JSON.parse(e.data); } catch (err) { /* illisible : comme un serveur 2.12 */ }
+    const r = onHello(h, wasDown);
+    wasDown = false; rt.hellos++; rt.resumes[r.resume]++;
+    if (r.resume === 'exact') rt.replayed += Number(h.replayed) || 0;
+    if (r.seq != null) { lastSeq = r.seq; seqCid = cid; } else if (seqCid === cid) lastSeq = null;
+    if (r.resync) dispatch({ kind: 'resync', cid });
+    dispatch({ kind: 'hello', cid, resume: r.resume }); // présence (views/_presence.js) : l'onglet redit son écran
+  });
+  es.addEventListener('change', (e) => {
+    lastPing = Date.now();
+    let d; try { d = JSON.parse(e.data); } catch (err) { return; } // message illisible ignoré
+    if (typeof d?.seq === 'number' && seqCid === cid) lastSeq = Math.max(lastSeq ?? 0, d.seq);
+    dispatch({ ...d, cid });
+  });
+  for (const name of ['presence', 'live']) es.addEventListener(name, (e) => { lastPing = Date.now(); try { dispatch({ ...JSON.parse(e.data), kind: name, cid }); } catch (err) { /* */ } });
   es.addEventListener('ping', () => { lastPing = Date.now(); });
-  es.onerror = () => { if (es) { es.close(); es = null; } setSse('closed'); scheduleReconnect(); };
+  es.onerror = () => { wasDown = true; if (es) { es.close(); es = null; } setSse('closed'); scheduleReconnect(); };
   clearInterval(watchdog);
-  watchdog = setInterval(() => { if (es && sseState === 'open' && Date.now() - lastPing > 70000) { es.close(); es = null; setSse('closed'); scheduleReconnect(); } }, 15000);
+  watchdog = setInterval(() => { if (es && sseState === 'open' && Date.now() - lastPing > 70000) { wasDown = true; es.close(); es = null; setSse('closed'); scheduleReconnect(); } }, 15000);
 }
 function scheduleReconnect() {
   clearTimeout(retryTimer);
@@ -176,7 +217,7 @@ function closeEvents() {
   clearTimeout(retryTimer); clearInterval(watchdog);
   if (es) { es.close(); es = null; }
   if (unsubMock) { unsubMock(); unsubMock = null; }
-  esCid = null; retry = 0; setSse('off');
+  esCid = null; retry = 0; wasDown = false; setSse('off');
 }
 
 if (typeof window !== 'undefined') {
@@ -202,8 +243,13 @@ export const api = {
   setOwner(fn) { ownerOf = typeof fn === 'function' ? fn : () => null; },
   events: {
     connect(cid) { if (cid === esCid && sseState !== 'off') return; closeEvents(); esCid = cid; openEvents(); },
-    disconnect: closeEvents,
-    /** fn({ kind, id, action, cid }) ; kind 'resync' après une coupure, 'replayed' après un rejeu de la file. */
+    // déconnexion (compte, campagne quittée) : le numéro de reprise est oublié, la prochaine connexion relit tout
+    disconnect() { closeEvents(); lastSeq = null; seqCid = null; },
+    /** Coupe le flux comme une panne du réseau (tests de reprise) : le numéro de reprise est gardé, le flux se rouvre seul. */
+    drop() { if (!es) return false; wasDown = true; es.close(); es = null; setSse('closed'); scheduleReconnect(); return true; },
+    /** Dernier numéro reçu, onglet, et compteurs de reprise (tests, mesure). */
+    state: () => ({ cid: esCid, lastSeq, tab: TAB, ...rt, resumes: { ...rt.resumes } }),
+    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence' et 'live' (éphémères). */
     on(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   },
   sync: { get: syncState, on(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); } },

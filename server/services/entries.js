@@ -766,9 +766,37 @@ function voteSummary(ctx, actor, entryId) {
   return { up: r.up, down: r.down, mine };
 }
 
-/** Temps réel : avertit ceux qui peuvent lire l'entrée (et ceux qui la lisaient avant un changement de visibilité). */
+/**
+ * Temps réel : avertit ceux qui peuvent lire l'entrée (et ceux qui la lisaient avant un changement de visibilité).
+ * 2.13 (BK1) : chacun reçoit aussi l'entrée telle qu'il peut la lire (`item` : la ligne d'une liste complète, comme
+ * GET …/entries?full=1), relue dans la base au moment de l'envoi ; `gone` pour qui la lisait et ne la lit plus ; `rel` :
+ * les fiches lisibles par lui dont le détail la montre (parent, liens) ; l'écran de table : l'avis seul.
+ */
 export function notify(ctx, row, action, before) {
   if (!ctx.hub || !row) return;
   const payload = { kind: 'entry', id: row.id, type: row.type, action };
-  ctx.hub.publish(row.campaign_id, payload, (a) => canReadEntry(ctx, a, row) || (before && canReadEntry(ctx, a, before)) || (action === 'deleted' && a.userId === row.owner_id));
+  /** @type {{ cur: any, rel: any[] }|null} */
+  let shared = null;
+  const once = () => shared || (shared = rtShared(ctx, row, before));
+  ctx.hub.publish(row.campaign_id, payload, (a) => canReadEntry(ctx, a, row) || (before && canReadEntry(ctx, a, before)) || (action === 'deleted' && a.userId === row.owner_id),
+    { project: (a) => rtView(ctx, a, once(), action) });
+}
+/** État relu une fois pour tous les destinataires : la ligne actuelle (avec les colonnes d'une liste) et les fiches liées. */
+function rtShared(ctx, row, before) {
+  const cur = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name,
+      (SELECT COUNT(*) FROM comments c WHERE c.entry_id = e.id AND c.deleted_at IS NULL) AS comment_count,
+      (SELECT MAX(c.created_at) FROM comments c WHERE c.entry_id = e.id AND c.deleted_at IS NULL) AS last_comment_at
+    FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.id = ?`).get(row.id) || null;
+  const ids = new Set([cur?.parent_id, row.parent_id, before?.parent_id].filter(Boolean));
+  for (const l of ctx.db.prepare('SELECT from_id, to_id FROM entry_links WHERE from_id = ? OR to_id = ? LIMIT 50').all(row.id, row.id)) ids.add(l.from_id === row.id ? l.to_id : l.from_id);
+  ids.delete(row.id);
+  const rel = ids.size ? ctx.db.prepare(`SELECT * FROM entries WHERE id IN (${[...ids].map(() => '?').join(',')}) AND campaign_id = ?`).all(...ids, row.campaign_id) : [];
+  return { cur, rel };
+}
+/** Champs propres à un destinataire (même chemin que la lecture : assertReadEntry, présentation selon l'acteur). */
+function rtView(ctx, a, { cur, rel }, action) {
+  if (a.display || action === 'deleted' || !cur || cur.deleted_at) return null;
+  try { assertReadEntry(ctx, a, cur); } catch { return { gone: true }; }
+  const ids = rel.filter((r) => canReadEntry(ctx, a, r)).map((r) => r.id);
+  return { item: present(ctx, a, cur, { full: true }), ...(ids.length ? { rel: ids } : {}) };
 }
