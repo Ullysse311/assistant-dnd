@@ -136,7 +136,7 @@ export default {
       }
     }
     const box = `<div class="card wk-sbox" data-key="box"><div class="wk-search lg"><label class="sr" for="wk-sq">${th('wiki.search.label')}</label>${icon('search')}
-      <input id="wk-sq" type="search" data-bind="q" data-keys="wk-search" value="${esc(ctx.ui.q || '')}" placeholder="${th('wiki.search.placeholderAll')}" autocomplete="off" enterkeyhint="search" aria-controls="wk-slist"></div></div>`;
+      <input id="wk-sq" type="search" data-bind="q" data-keys="wk-search" value="${esc(ctx.ui.q || '')}" placeholder="${th('wiki.search.placeholderAll')}" autocomplete="off" enterkeyhint="search"${body.includes('id="wk-slist"') ? ' aria-controls="wk-slist"' : ''}></div></div>`;
     ctx.ui._list = list;
     ctx.ui._srdRule = W.useSrdStats(ctx);
     return `${head}${W.subnav(ctx, 'recherche')}${box}${body}`;

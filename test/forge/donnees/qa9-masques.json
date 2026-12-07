@@ -1,0 +1,22 @@
+{
+  "_": "Forge QA9 : zones vivantes masquées avant la comparaison au pixel (heures, durées relatives, animations, toasts, flux en direct) ; tolérance par canal (0-255) et part de pixels différents au-delà de laquelle une capture a changé. Calibrage (3.0) : deux passages sur les mêmes données figées donnent 0 pixel différent ; un titre h1 espacé de 3 px change 0,1 à 0,25 % des pixels à 1366 px.",
+  "selecteurs": [
+    "time",
+    "[datetime]",
+    "[data-vivant]",
+    "#toasts",
+    ".toast",
+    "canvas",
+    "video",
+    ".skel",
+    ".clock",
+    ".presence",
+    ".pres",
+    ".typing",
+    ".live-dot",
+    ".tab-live .dot",
+    ".essai-banner"
+  ],
+  "tolerance": 16,
+  "seuil": 0.0005
+}

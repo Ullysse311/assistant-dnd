@@ -142,7 +142,7 @@ export function rapportHtml(r) {
   H.push('<h2>Captures changées (QA9)</h2>');
   const caps = capturesDe(r);
   if (!caps.length) H.push(`<p>${r.etapes.some((e) => e.code === 'QA9') ? 'Aucune capture changée.' : 'QA9 absente : aucune capture comparée.'}</p>`);
-  for (const c of caps) H.push(`<h3>${esc(c.ecran || c.nom || '?')}</h3><div class="caps"><figure><img src="${esc(c.avant)}" alt="avant"><figcaption>avant</figcaption></figure><figure><img src="${esc(c.apres)}" alt="après"><figcaption>après</figcaption></figure></div>`);
+  for (const c of caps) H.push(`<h3>${esc(c.ecran || c.nom || '?')}</h3><div class="caps"><figure><img src="${esc(c.avant)}" alt="avant"><figcaption>avant</figcaption></figure><figure><img src="${esc(c.apres)}" alt="après"><figcaption>après</figcaption></figure>${c.diff ? `<figure><img src="${esc(c.diff)}" alt="différence"><figcaption>différence${c.raison ? ` : ${esc(c.raison)}` : ''}</figcaption></figure>` : ''}</div>`);
   const av = r.etapes.filter((e) => e.avertissements?.length);
   if (av.length) { H.push('<h2>Avertissements</h2>'); for (const e of av) H.push(pli(e.code, e.avertissements.length, liste(e.avertissements.slice(0, 300), (a) => `${esc(a.message)}${a.ou ? ` — <code>${esc(a.ou)}</code>` : ''}`))); }
   if (r.evolutions?.length) H.push(`<h2>Évolution des chiffres</h2>${pli('Chiffres changés depuis le rapport précédent', r.evolutions.length, `<table><thead><tr><th>Couche</th><th>Chiffre</th><th>Avant</th><th>Après</th></tr></thead><tbody>${r.evolutions.slice(0, 400).map((x) => `<tr><td>${esc(x.code)}</td><td><code>${esc(x.cle)}</code></td><td class="n">${esc(x.avant)}</td><td class="n">${esc(x.apres)}</td></tr>`).join('')}</tbody></table>`)}`);
