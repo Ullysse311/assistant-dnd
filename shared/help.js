@@ -553,7 +553,7 @@ export function searchChangelog(list, q) {
     for (const it of r.brief) if (it.md != null && hasAll(foldedOf(it), toks)) hits.push({ type: 'li', md: it.md, roles: it.roles, kind: it.kind, head: null });
     for (const g of r.detail) for (const b of g.blocks) if (hasAll(foldedOf(b), toks)) hits.push({ type: b.type, md: b.md, roles: b.roles, kind: b.kind, head: g.head });
     if (!hits.length && hasAll(fold(r.title), toks)) for (const it of r.brief) hits.push(it.md != null ? { type: 'li', md: it.md, roles: it.roles, kind: it.kind, head: null } : { type: 'li', text: it.text, roles: it.roles, kind: it.kind, head: null });
-    if (hits.length) { const { brief, detail, derived, ...head } = r; out.push({ ...head, hits }); }
+    if (hits.length) { const head = { ...r }; delete head.brief; delete head.detail; delete head.derived; out.push({ ...head, hits }); }
   }
   return out;
 }

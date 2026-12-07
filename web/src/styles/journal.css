@@ -1,0 +1,62 @@
+/* Journal de toutes les versions dans l'aide (2.10) : barre de recherche et filtre, cartes des versions (points
+   « En bref », points d'autres rôles repliés, détail à déplier), entrée sous les guides, lien des nouveautés. */
+
+/* entrée « Journal des versions » sous la liste des guides (même allure qu'un guide) */
+.aide-jlink { display: flex; align-items: center; gap: 12px; min-height: 64px; margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--line);
+  border-radius: var(--radius); color: inherit; text-decoration: none; background: var(--surface); }
+.aide-jlink:hover { border-color: var(--brand); }
+.aide-jlink > .ic:first-child { color: var(--brand); width: 26px; height: 26px; flex: none; }
+.aide-jlink .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aide-jlink .t { font-weight: 700; }
+.aide-jlink .s { font-size: .9rem; color: var(--muted); }
+.aide-news-jr { margin: 10px 0 0; }
+
+/* barre : recherche, « Ce qui me concerne » / « Tout » */
+.jr-tools { display: flex; flex-direction: column; gap: 10px; }
+.jr-seg { display: grid; grid-template-columns: 1fr 1fr; }
+.jr-seg label { display: flex; }
+.jr-seg span { justify-content: center; width: 100%; min-height: 44px; text-align: center; white-space: normal; }
+.jr-hint { margin: 0; }
+@media (min-width: 900px) {
+  .jr-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+  .jr-seg { min-width: 22rem; }
+  .jr-hint { grid-column: 1 / -1; }
+}
+
+/* versions */
+.jr-list { display: flex; flex-direction: column; gap: var(--gap, 12px); }
+.jr-v { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.jr-v.jr-cur { border-color: var(--brand); box-shadow: inset 4px 0 0 var(--brand); }
+.jr-vh { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.jr-vt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.jr-vt h2, .jr-vt h3 { margin: 0; font-size: var(--fs-3, 1.2rem); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jr-num { font-variant-numeric: tabular-nums; }
+.jr-date { color: var(--on-muted, var(--muted)); }
+.jr-vh .aide-link { flex: none; color: var(--on-muted, var(--muted)); }
+.jr-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.jr-l { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.jr-it { position: relative; padding-left: 16px; min-width: 0; }
+.jr-it::before { content: ""; position: absolute; left: 3px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
+.jr-md, .jr-p { min-width: 0; overflow-wrap: anywhere; }
+.jr-md > p, .jr-p > p { margin: 0; }
+.jr-md ul { margin: 4px 0 0; padding-left: 1.1em; }
+.jr-p { margin: 4px 0; color: var(--ink); }
+.jr-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-right: 6px; vertical-align: 1px; }
+.jr-pills .pill { font-size: .78rem; padding: 0 8px; line-height: 1.5; }
+.jr-kind { opacity: .9; }
+.jr-other { margin: 4px 0 0; border-top: 1px dashed var(--line); padding-top: 4px; }
+.jr-other > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--on-muted, var(--muted)); font-size: .95rem; list-style: none; }
+.jr-other > summary::-webkit-details-marker { display: none; }
+.jr-other > summary .ic { width: 18px; height: 18px; flex: none; transition: transform .15s; }
+.jr-other[open] > summary .ic { transform: rotate(90deg); }
+.jr-more { align-self: flex-start; min-height: 44px; }
+.jr-detail { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.jr-g h3 { font-size: 1.02rem; margin: 4px 0 2px; }
+.jr-empty { margin: 4px 0; }
+.jr-pager { justify-content: center; }
+.jr-pager .btn { min-height: 48px; }
+.jr-end { text-align: center; }
+/* résumé fait des seuls titres (versions d'avant « En bref ») : sur deux colonnes au PC */
+@media (min-width: 900px) { .jr-titles > .jr-l { display: block; columns: 2 18rem; column-gap: 24px; } .jr-titles > .jr-l > .jr-it { break-inside: avoid; margin-bottom: 6px; } }
+.jr-hit mark, .jr-v mark { background: color-mix(in srgb, var(--accent, var(--brand)) 32%, var(--surface)); color: var(--ink); border-radius: 3px; padding: 0 1px; }
+@media (prefers-reduced-motion: reduce) { .jr-other > summary .ic { transition: none; } }

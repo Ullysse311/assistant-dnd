@@ -1,8 +1,9 @@
 /* Centre d'aide : guides de docs/*.md servis par le serveur (GET /api/help, filtrés selon le compte : guide du MJ
    pour un MJ ou un administrateur, déploiement pour un administrateur), sommaire, chapitres avec liens profonds
    (#/c/<cid>/aide/<guide>/<section>, clé stable « fiche » ou identifiant de titre), recherche plein texte (guides
-   et tutoriels), tutoriels pas à pas selon le rôle, premiers pas, nouveautés de la version en service ; puis les
-   réponses courtes de la table (questions fréquentes, visibilités, raccourcis, commandes, à propos).
+   et tutoriels), tutoriels pas à pas selon le rôle, premiers pas, nouveautés de la version en service, journal de
+   toutes les versions (2.10, _journal.js) ; puis les réponses courtes de la table (questions fréquentes, visibilités,
+   raccourcis, commandes, à propos).
    Logique pure : _aide-logic.js et shared/help.js ; bulle des tutoriels, aide de l'écran et premiers pas : _aide.js. */
 import { commandsHtml } from './regles.js';
 import { attributionHtml } from './_outils.js';
@@ -11,6 +12,7 @@ import {
   NEWS_ID, searchHelp, findSection, helpHash, sectionRef, guideOrder, tutoGroups, searchTutos, tutoSteps, snippetParts,
 } from './_aide-logic.js';
 import { viewOn } from '../core/modules.js';
+import { journalHtml, journalActions, journalForms, journalBinds, JOURNAL_ID } from './_journal.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const FAQ = ['read', 'claude', 'offline', 'chars', 'gm', 'ai', 'publish', 'delete'];
@@ -110,7 +112,8 @@ function guidesCard(ctx, index, q) {
   return `<section class="card aide-guides" aria-labelledby="aide-guides-h" data-key="guides">${head}<p class="hint">${th('aide.guides.intro')}</p>
     <ul class="aide-guide-l">${list.map((g) => `<li data-key="g-${esc(g.id)}"><a class="aide-guide" href="${esc(helpHash(ctx.cid, g.id))}">${icon(GUIDE_ICON[g.id] || 'book')}
       <span class="grow"><span class="t">${esc(guideLabel(ctx, g.id, g.title))}${g.id === 'deploiement' ? ` <span class="pill">${th('aide.guide.admin')}</span>` : ''}</span>
-      <span class="s">${th(`aide.guide.desc.${g.id}`)} · ${th('aide.guide.sections', { n: g.sections.filter((s) => s.level === 2).length })}</span></span>${icon('chev')}</a></li>`).join('')}</ul></section>`;
+      <span class="s">${th(`aide.guide.desc.${g.id}`)} · ${th('aide.guide.sections', { n: g.sections.filter((s) => s.level === 2).length })}</span></span>${icon('chev')}</a></li>`).join('')}</ul>
+    <a class="aide-jlink" href="${esc(helpHash(ctx.cid, JOURNAL_ID))}" data-key="journal">${icon('scroll')}<span class="grow"><span class="t">${th('jr.title')}</span><span class="s">${th('jr.cardDesc')}</span></span>${icon('chev')}</a></section>`;
 }
 
 function newsCard(ctx, index) {
@@ -120,7 +123,7 @@ function newsCard(ctx, index) {
   return `<section class="card aide-newsc" aria-labelledby="aide-news-h" data-key="news"><div class="card-h"><h2 id="aide-news-h">${icon('star')}${th('aide.news.title')}</h2><span class="pill">${th('aide.news.version', { v: n.version })}</span></div>
     <p>${th('aide.news.card', { v: n.version })}</p>
     ${n.highlights?.length ? `<ul class="aide-news-l">${n.highlights.slice(0, 4).map((h) => `<li>${icon('check')}<span>${esc(h)}</span></li>`).join('')}</ul>` : ''}
-    <div class="row wrap"><a class="btn sm" href="${esc(helpHash(ctx.cid, NEWS_ID))}">${icon('book')}<span>${th('aide.news.open')}</span></a></div></section>`;
+    <div class="row wrap"><a class="btn sm" href="${esc(helpHash(ctx.cid, NEWS_ID))}">${icon('book')}<span>${th('aide.news.open')}</span></a><a class="btn sm ghost" href="${esc(helpHash(ctx.cid, JOURNAL_ID))}" data-key="news-journal">${icon('scroll')}<span>${th('jr.open')}</span></a></div></section>`;
 }
 
 function classicCards(ctx) {
@@ -220,6 +223,7 @@ function newsHtml(ctx, index) {
     ${!n.current && ctx.features?.version ? `<p class="banner small" role="note" data-key="older">${th('aide.news.older', { v: n.version, cur: ctx.features.version })}</p>` : ''}
     ${langNote(ctx, n.lang)}
     ${n.current ? newsForMe(ctx) : ''}
+    <div class="row wrap" data-key="news-journal"><a class="btn" href="${esc(helpHash(ctx.cid, JOURNAL_ID))}">${ctx.icon('scroll')}<span>${th('jr.open')}</span></a></div>
     <article class="card prose aide-prose aide-news" data-key="news-body">${introBody(ctx, index, n.md)}</article>`;
 }
 /** « Pour toi dans la X.Y » (2.7, A7) : les puces de la version en service gardées pour les rôles du compte. */
@@ -239,12 +243,17 @@ function loadingHtml(ctx, q) {
 export const lazy = { id: 'aide', scope: 'campaign', title: 'nav.aide', icon: 'question', nav: true, order: 95 };
 export default {
   ...lazy,
-  onLeave(ctx) { if (ctx?.ui) ctx.ui.q = ''; scrolledFor = ''; },
+  onLeave(ctx) {
+    // le filtre du journal (« Ce qui me concerne » / « Tout ») reste choisi ; recherche et pages chargées repartent de zéro
+    if (ctx?.ui) Object.assign(ctx.ui, { q: '', jq: '', jqs: '', jsp: null, jpages: null, jopen: null, jfocus: null, jfocusPage: null });
+    scrolledFor = '';
+  },
   render(ctx) {
     const q = useHelp(ctx);
     const index = q.data || null;
     const text = String(ctx.ui.q || '').trim();
     const gid = ctx.route.id;
+    if (gid === JOURNAL_ID) return journalHtml(ctx);
     if (text.length >= 2) return `${head1(ctx, ctx.th('outils.help.title'))}${searchBox(ctx)}<div class="aide-results" data-key="results">${resultsHtml(ctx, index, text)}</div>`;
     if (!gid) return homeHtml(ctx, index, q);
     if (!index) return loadingHtml(ctx, q);
@@ -259,8 +268,11 @@ export default {
   actions: {
     // un résultat ouvert : la recherche s'efface (le lien mène au chapitre)
     'aide-hit': (el, ctx) => { ctx.ui.q = ''; const i = document.getElementById('aide-q'); if (i) i.value = ''; },
+    ...journalActions,
   },
   forms: {
     'aide-search': (form, ctx, v) => { ctx.set({ q: String(v.q ?? ctx.ui.q ?? '') }); },
+    ...journalForms,
   },
+  binds: journalBinds,
 };
