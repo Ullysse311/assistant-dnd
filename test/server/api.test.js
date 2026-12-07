@@ -194,6 +194,10 @@ test('notifications : révélation du MJ, réponse à une question, mention', as
   assert.equal(nr.filter((x) => x.kind === 'mention').length, 1, 'pas de mention pour une note qu’il ne peut pas lire');
   assert.equal((await remy.post('/api/notifications/read', { ids: 'all' })).status, 200);
   assert.equal((await remy.get('/api/notifications?unread=1')).body.unread, 0);
+  // revue serveur (2.10) : paramètre répété (liste) : pas d'erreur 500, le filtre est ignoré
+  const twice = await remy.get(`/api/notifications?campaign=${cid}&campaign=${cid}`);
+  assert.equal(twice.status, 200);
+  assert.ok(Array.isArray(twice.body.items));
 });
 
 test('préférences par campagne (tableau de bord) et profil', async () => {
