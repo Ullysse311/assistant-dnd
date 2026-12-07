@@ -245,6 +245,8 @@ export const api = {
     connect(cid) { if (cid === esCid && sseState !== 'off') return; closeEvents(); esCid = cid; openEvents(); },
     // déconnexion (compte, campagne quittée) : le numéro de reprise est oublié, la prochaine connexion relit tout
     disconnect() { closeEvents(); lastSeq = null; seqCid = null; },
+    /** Coupe le flux comme une panne du réseau (tests de reprise) : le numéro de reprise est gardé, le flux se rouvre seul. */
+    drop() { if (!es) return false; wasDown = true; es.close(); es = null; setSse('closed'); scheduleReconnect(); return true; },
     /** Dernier numéro reçu, onglet, et compteurs de reprise (tests, mesure). */
     state: () => ({ cid: esCid, lastSeq, tab: TAB, ...rt, resumes: { ...rt.resumes } }),
     /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence' et 'live' (éphémères). */

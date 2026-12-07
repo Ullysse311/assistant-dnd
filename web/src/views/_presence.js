@@ -79,7 +79,9 @@ function onInput(ev) {
   if (!f) return;
   const cid = route().cid;
   const vis = f.querySelector('input[name="visibility"]:checked')?.value;
-  const val = String(ev.target.value ?? '').trim();
+  // le texte saisi (un clic sur « Groupe / MJ / Moi » passe aussi par ici : c'est le champ du texte qui compte)
+  const field = f.querySelector('input[name="body"], textarea[name="body"]') || ev.target;
+  const val = String(field.value ?? '').trim();
   if (!val || vis === 'private') { stopTyping(); return; }
   typing(cid, f.dataset.rtTyping, { gm: vis === 'gm' || f.dataset.rtGm === '1' });
 }

@@ -304,4 +304,6 @@ export function onEvent(evt) {
   }
 }
 
-export const store = { use, get, set, patch, fetch: fetchKey, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent };
+/** Clés en cache (tests de bout en bout : rien de ce qui n'est pas pour ce compte ne doit s'y trouver). */
+export const keys = () => [...cache.keys()];
+export const store = { use, get, set, patch, fetch: fetchKey, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };
