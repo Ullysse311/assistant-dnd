@@ -303,5 +303,5 @@ export function displayAudioFile(ctx, token, assetId) {
   return { file: path.join(ctx.config.uploadsDir, a.id), mime: a.mime, size: a.size, etag: sha256(`${a.id}:${a.sha256}`).slice(0, 24) };
 }
 
-/** Oublie l'état d'une campagne (tests, module éteint). */
+/** Oublie l'état d'une campagne (module éteint : services/campaigns.js updateCampaign). */
 export function forget(ctx, cid) { lives(ctx).delete(cid); screensMap(ctx).delete(cid); }

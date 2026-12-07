@@ -243,6 +243,10 @@ test('module éteint : routes refusées (module_off), rien pour l’écran ; amb
   assert.equal(d.bed, null);
   assert.equal((await fetch(`${srv.base}/api/display/${tok}/audio/${oggId}`)).status, 404);
   assert.equal((await P.gm.patch(B, { settings: { modules: { off: [] } } })).status, 200);
+  // revue serveur (2.10) : rallumée, l'ambiance d'avant ne reprend pas toute seule sur l'écran
+  assert.equal((await display()).body.bed, null, 'état diffusé oublié avec le module');
+  assert.equal((await P.gm.get(`${B}/ambiance/live`)).body.current, null);
+  await P.gm.post(`${B}/ambiance/live`, { action: 'play', ambianceId: forest.id });
   // suppression de l'ambiance qui joue : arrêt en fondu ; un joueur ne supprime rien
   assert.equal((await P.julien.del(`${B}/ambiance/items/${forest.id}`)).status, 403);
   assert.equal((await P.gm.del(`${B}/ambiance/items/${forest.id}`)).status, 200);
