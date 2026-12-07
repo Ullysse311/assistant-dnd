@@ -14,6 +14,7 @@ import { invalidateNames } from './entries.js';
 import { checkSettings } from './campaigns.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
 import { usage } from './quotas.js';
+import { campaignFacts } from './dashboard.js';
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
 export function needConfirm(body) {
@@ -22,7 +23,8 @@ export function needConfirm(body) {
 
 function userRow(ctx, id) {
   const u = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(String(id || ''));
-  if (!u) throw notFound('Utilisateur introuvable.');
+  // 2.8 (A10) : un compte supprimé (« Ancien membre ») n'est plus un compte : aucun geste d'administration sur lui
+  if (!u || u.deleted_at) throw notFound('Utilisateur introuvable.');
   return u;
 }
 const who = (u) => ({ targetName: u.display_name, targetUsername: u.username });
@@ -94,9 +96,10 @@ function membershipsOf(ctx, ids) {
 /** Comptes (recherche sur l'identifiant, le nom affiché et l'adresse), administrateurs d'abord. */
 export function listUsers(ctx, { q } = {}) {
   const p = { t: now() };
-  let where = '';
+  // 2.8 (A10) : les comptes supprimés n'apparaissent plus (leurs traces restent sous « Ancien membre »)
+  let where = 'WHERE u.deleted_at IS NULL';
   const s = String(q ?? '').trim().slice(0, 100);
-  if (s) { where = "WHERE (u.username LIKE @q ESCAPE '\\' OR u.display_name LIKE @q ESCAPE '\\' OR COALESCE(u.email, '') LIKE @q ESCAPE '\\')"; p.q = `%${s.replace(/[\\%_]/g, (c) => '\\' + c)}%`; }
+  if (s) { where += " AND (u.username LIKE @q ESCAPE '\\' OR u.display_name LIKE @q ESCAPE '\\' OR COALESCE(u.email, '') LIKE @q ESCAPE '\\')"; p.q = `%${s.replace(/[\\%_]/g, (c) => '\\' + c)}%`; }
   const rows = ctx.db.prepare(`SELECT ${USER_COLS} FROM users u ${where} ORDER BY u.is_admin DESC, u.disabled ASC, u.display_name COLLATE NOCASE LIMIT 500`).all(p);
   const ms = membershipsOf(ctx, rows.map((r) => r.id));
   return rows.map((r) => shapeUser(r, ms));
@@ -105,7 +108,7 @@ export function listUsers(ctx, { q } = {}) {
 /** Un compte en détail : appareils connectés et applications Claude autorisées (sans aucun jeton). */
 export function getUserDetail(ctx, id) {
   const t = now();
-  const r = ctx.db.prepare(`SELECT ${USER_COLS} FROM users u WHERE u.id = @id`).get({ t, id: String(id || '') });
+  const r = ctx.db.prepare(`SELECT ${USER_COLS} FROM users u WHERE u.id = @id AND u.deleted_at IS NULL`).get({ t, id: String(id || '') });
   if (!r) throw notFound('Utilisateur introuvable.');
   const out = shapeUser(r, membershipsOf(ctx, [r.id]));
   out.devices = ctx.db.prepare('SELECT created_at AS createdAt, expires_at AS expiresAt, ua FROM auth_sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 20').all(r.id, t);
@@ -126,7 +129,8 @@ export function listPendingInvites(ctx) {
 
 /**
  * Toutes les campagnes du serveur (l'administrateur n'en est pas forcément membre). 2.6 (A13, A8) : archivée ou non,
- * créateur, MJ, membres, et consommation (place des fichiers, requêtes IA de la période) avec les quotas.
+ * créateur, MJ, membres, et consommation (place des fichiers, requêtes IA de la période) avec les quotas. 2.8 (A12) :
+ * dernière soirée, dernière activité, campagne en sommeil, IA du mois (services/dashboard.js campaignFacts).
  */
 export function listAllCampaigns(ctx) {
   const rows = ctx.db.prepare(`SELECT c.id, c.name, c.created_at AS createdAt, c.archived_at AS archivedAt, c.created_by AS createdBy, uc.display_name AS createdByName,
@@ -137,7 +141,9 @@ export function listAllCampaigns(ctx) {
     FROM campaigns c LEFT JOIN users uc ON uc.id = c.created_by ORDER BY c.archived_at IS NOT NULL, c.created_at`).all();
   const members = ctx.db.prepare(`SELECT u.id, u.username, u.display_name AS displayName, u.disabled, m.role FROM memberships m JOIN users u ON u.id = m.user_id
     WHERE m.campaign_id = ? ORDER BY CASE m.role WHEN 'gm' THEN 0 WHEN 'player' THEN 1 ELSE 2 END, u.display_name COLLATE NOCASE`);
-  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt || null, createdByName: r.createdByName || null, members: members.all(r.id).map((m) => ({ ...m, disabled: !!m.disabled })), usage: usage(ctx, r.id) }));
+  // 2.8 (A12) : dernière soirée, dernière activité, en sommeil, IA du mois (clés partagées, coût estimé)
+  const facts = campaignFacts(ctx);
+  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt || null, createdByName: r.createdByName || null, members: members.all(r.id).map((m) => ({ ...m, disabled: !!m.disabled })), usage: usage(ctx, r.id), ...facts[r.id] }));
 }
 
 // ------------------------------------------------------------ écritures (admin = req.user, déjà vérifié administrateur)

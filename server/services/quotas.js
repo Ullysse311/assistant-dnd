@@ -10,6 +10,7 @@ import { logAdmin } from '../lib/audit.js';
 import { parseJson } from '../db/index.js';
 import { campaignTz, localDate } from './reminders.js';
 import { AI_PERIODS, QUOTA_LIMITS, mbOf, periodKey } from '../../shared/campagnes.js';
+import { CAP_LIMITS } from '../../shared/aicost.js';
 
 const MB = 1024 * 1024;
 /** Nombre de mégaoctets écrit à la française (« 12,5 »), traduit à la sortie pour l'anglais (lib/i18n.js). */
@@ -89,27 +90,32 @@ export function assertMayCreate(ctx, user) {
 
 // ------------------------------------------------------------ quotas d'une campagne
 
-/** Quotas d'une campagne : { storageMb, aiCalls, aiPeriod } (null : sans limite). */
+/**
+ * Quotas d'une campagne : { storageMb, aiCalls, aiPeriod, aiCostCents } (null : sans limite). aiCostCents (2.8, A9) :
+ * plafond mensuel du coût estimé de l'IA sur les clés partagées, en centièmes de dollar (services/aiusage.js).
+ */
 export function quotaOf(ctx, cid) {
   const r = ctx.db.prepare('SELECT * FROM campaign_quotas WHERE campaign_id = ?').get(String(cid || ''));
-  return { storageMb: r?.storage_mb ?? null, aiCalls: r?.ai_calls ?? null, aiPeriod: r?.ai_period || 'month' };
+  return { storageMb: r?.storage_mb ?? null, aiCalls: r?.ai_calls ?? null, aiPeriod: r?.ai_period || 'month', aiCostCents: r?.ai_cost_cents ?? null };
 }
 /** Écrit les quotas sans journal (création d'une campagne par un MJ autonome, clone, import). */
 export function applyQuota(ctx, cid, q, by = null) {
-  if (!q || (q.storageMb == null && q.aiCalls == null)) { ctx.db.prepare('DELETE FROM campaign_quotas WHERE campaign_id = ?').run(cid); return; }
-  ctx.db.prepare(`INSERT INTO campaign_quotas (campaign_id, storage_mb, ai_calls, ai_period, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(campaign_id) DO UPDATE SET storage_mb = excluded.storage_mb, ai_calls = excluded.ai_calls, ai_period = excluded.ai_period, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
-    .run(cid, q.storageMb ?? null, q.aiCalls ?? null, AI_PERIODS.includes(q.aiPeriod) ? q.aiPeriod : 'month', by, now());
+  if (!q || (q.storageMb == null && q.aiCalls == null && q.aiCostCents == null)) { ctx.db.prepare('DELETE FROM campaign_quotas WHERE campaign_id = ?').run(cid); return; }
+  ctx.db.prepare(`INSERT INTO campaign_quotas (campaign_id, storage_mb, ai_calls, ai_period, ai_cost_cents, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(campaign_id) DO UPDATE SET storage_mb = excluded.storage_mb, ai_calls = excluded.ai_calls, ai_period = excluded.ai_period, ai_cost_cents = excluded.ai_cost_cents, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+    .run(cid, q.storageMb ?? null, q.aiCalls ?? null, AI_PERIODS.includes(q.aiPeriod) ? q.aiPeriod : 'month', q.aiCostCents ?? null, by, now());
 }
 /** Quotas réglés par l'administrateur (vide = sans limite), journalisés. */
 export function setQuota(ctx, admin, cid, input = {}) {
   const c = campaignRow(ctx, cid);
+  const before = quotaOf(ctx, c.id);
   const q = {
     storageMb: optInt(input.storageMb, 'place', QUOTA_LIMITS.storageMb),
     aiCalls: optInt(input.aiCalls, 'requêtes IA', QUOTA_LIMITS.aiCalls),
     aiPeriod: oneOf(input.aiPeriod || 'month', AI_PERIODS, { name: 'période' }),
+    // absent (ancien client, script) : le plafond de coût reste tel quel ; null : sans plafond
+    aiCostCents: input.aiCostCents === undefined ? before.aiCostCents : optInt(input.aiCostCents, 'coût IA', CAP_LIMITS.costCents),
   };
-  const before = quotaOf(ctx, c.id);
   applyQuota(ctx, c.id, q, admin?.id || null);
   logAdmin(ctx, admin?.id, 'campaign_quota', { campaignId: c.id, detail: { campaignName: c.name, before, after: q } });
   ctx.hub?.publish(c.id, { kind: 'campaign', id: c.id, action: 'updated' });
@@ -173,6 +179,6 @@ export function usage(ctx, cid) {
   const q = quotaOf(ctx, cid);
   return {
     storage: { used: storageUsed(ctx, cid), max: q.storageMb == null ? null : q.storageMb * MB, maxMb: q.storageMb },
-    ai: { used: aiUsed(ctx, cid, q.aiPeriod), max: q.aiCalls, period: q.aiPeriod },
+    ai: { used: aiUsed(ctx, cid, q.aiPeriod), max: q.aiCalls, period: q.aiPeriod, costCents: q.aiCostCents },
   };
 }

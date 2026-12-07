@@ -209,6 +209,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 
 - **Claude connector** (Settings → Claude connector): copy the address into your Claude (web, app, Claude Code); it reads and writes with **your** permissions, never more. Ask it "Stealth check with advantage", "prepare Bless and cast it", "add a +1 dagger that needs attunement". It asks before changing your sheet or sharing anything. Full guide: Settings → Claude connector → **Read the full guide**.
 - **Claude in the app** (More → Claude): questions, turn advice, rules, campaign memory. It needs an Anthropic key: yours (**Settings → In-app AI → My Anthropic key**) or the campaign's.
+- **Your usage** (2.8, Settings → In-app AI): your requests per month, with your key and with the campaign's or the server's, and their **estimated cost** in dollars (from a price table: a guide, not an invoice; only the Anthropic invoice is authoritative). What you pay with your own key is your business only: neither the GM nor the administrator sees it. The Grimoire never keeps the text of questions or answers, only the number of tokens, and only for 13 months. If the GM or the administrator has set a **monthly cap**, a request beyond it is refused with the figures: wait for next month or add your own key.
 - **Hand a command to Claude**: with the in-app AI on, when the command bar does not understand ("I didn't understand…"), tap **Ask Claude**. It suggests a command and shows what it would do; nothing changes until **Apply** (or **Keep as a note**, **Cancel**). Not available to guests.
 
 ## 8. Useful settings
@@ -216,7 +217,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
-- **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3).
+- **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3), **Your data** and **Delete my account** (below).
 - **Profile → Email address** (only if the administrator has set up email on the server): type your address and your current password, then open the link you receive (valid for 48 h) and tap **Confirm your address**. Only a verified address receives emails; it is never shown to other members (the administrator can see it). It is used by the **Forgot your password?** link on the sign-in screen (a link valid for one hour, single use).
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first). **By email** (verified address): the **Weekly summary** (on Monday morning, what happened in your campaigns and what is coming up, only what you can read) and **Session and expedition reminders** (the day before, only if no notification is active on your devices). Every email has a link to stop receiving it.
 - **Sign-in security**: two-step verification and passkeys (below).
@@ -234,6 +235,19 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 - **Turn off the app** asks for your password and a code (from the app or a backup code). Without a passkey, your backup codes go with it.
 - **Required**: the administrator can require it for GMs or administrators. You can then switch methods, but not go without. If you don't have it yet, the Grimoire opens the setup screen (your only other option is to sign out), and the Claude connector waits until it's done.
 - **Lost your phone and out of backup codes?** Ask the administrator to reset your two-step verification. You then sign in with your password alone, and the bell tells you: turn it back on right away.
+
+### Your data and deleting your account
+<!-- aide: tes-donnees -->
+
+**Settings → Privacy and sharing → Your data** (2.8) shows, part by part, what the Grimoire keeps about you: your account (username, address), your sign-in security (password and codes, always hashed or encrypted), your signed-in devices, the Claude connector, your notifications, your campaigns, your characters, your notes and pages, your comments, your dice rolls, your files, your AI usage and the administration log. For each: how many, **who sees it**, **how long** it is kept, and **what happens to it if you delete your account** (**Erased**, **Kept, signed "Former member"**, or **Private erased, shared kept**). The server backups keep a copy of everything until they are replaced. **Take your data with you** downloads, campaign by campaign, what you wrote (**JSON** or **Markdown**).
+
+**Delete my account…** cannot be undone:
+
+- **Erased**: your account (name, username, address, password, preferences, your Anthropic key), your two-step verification and passkeys, your signed-in devices and the Claude connector, your notifications, your campaign memberships, **your characters**, your private notes and your bin, your private rolls, your private files, what you asked the AI with your own key, your unused invitations. Gifts waiting for you are declined (the item goes back to its giver); the ones you had made are cancelled.
+- **Kept, signed "Former member"**: what you showed others, so that their campaign stays readable: shared pages and notes, comments, game-night feed lines, shown rolls, shared files, answers to roll requests, and the AI requests paid for by the campaign or the server (for their accounts). Your name also disappears from GM bonuses, XP and suggested views. A text written by someone else that names you is not changed.
+- The **administration log** keeps a record of the deletion, with your name at the time.
+
+To confirm: your password, a code from your authenticator app (or a backup code, or **Confirm with my passkey**) if two-step verification is on, and your username typed again. If you are the **only GM** of an active campaign, hand it over to another member or archive it first (a link opens its settings); the last administrator of the server must name another one first. Your username then becomes free for a new account.
 
 ## 9. Offline and shortcuts
 <!-- aide: raccourcis -->

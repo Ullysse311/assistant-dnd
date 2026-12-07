@@ -461,6 +461,39 @@ export function completeStep(ctx, token, { code, credential } = {}, lc = {}) {
   return publicUser(row);
 }
 
+// ------------------------------------------------------------ identité confirmée avant un geste sans retour (2.8, A10)
+/** Options de navigator.credentials.get() pour confirmer son identité avec une de ses clés d'accès (suppression du compte). */
+export function reauthOptions(ctx, user) {
+  const rp = needRp(ctx);
+  const keys = ctx.db.prepare('SELECT credential_id, transports FROM user_passkeys WHERE user_id = ?').all(user.id);
+  if (!keys.length) throw bad('Aucune clé d’accès sur ce compte : saisis un code.');
+  return { publicKey: { rpId: rp.id, timeout: CHALLENGE_TTL * 1000, userVerification: 'required', challenge: newChallenge(ctx, { purpose: 'reauth', userId: user.id }), allowCredentials: keys.map(descriptor) } };
+}
+/**
+ * Confirme l'identité du compte connecté avant un geste sans retour (suppression d'un compte) : mot de passe, puis, si
+ * la double authentification est active, un code (appli ou secours) ou une clé d'accès de ce compte. Mêmes limites
+ * d'essais que la connexion (par compte et par adresse). Rend le facteur utilisé : 'password', 'totp', 'backup' ou 'passkey'.
+ */
+export function reauth(ctx, user, { password, code, credential } = {}, lc = {}) {
+  checkPassword(ctx, user.id, password, lc);
+  if (!active(factors(ctx, user.id))) return 'password';
+  if (credential) {
+    if (assertPasskey(ctx, credential, 'reauth', { userId: user.id }) !== user.id) throw new AppError(403, 'bad_passkey', 'Clé d’accès refusée : réessaie, ou saisis un code.');
+    return 'passkey';
+  }
+  if (!String(code ?? '').trim()) throw new AppError(403, 'mfa_code_required', 'Saisis un code de ton appli d’authentification (ou un code de secours), ou utilise ta clé d’accès.');
+  codeGate(ctx, user.id, lc);
+  const k = checkCode(ctx, user.id, code);
+  if (!k) { noteFail(ctx, user.id, lc); throw new AppError(403, 'bad_code', 'Code incorrect.'); }
+  noteOk(ctx, user.id, lc);
+  return k;
+}
+/** 2FA d'un compte, pour le formulaire de suppression : { enabled, totp, backup, passkeys } (aucun secret). */
+export function reauthMethods(ctx, userId) {
+  const f = factors(ctx, userId);
+  return { enabled: active(f), totp: f.totp, backup: f.backupLeft > 0, passkeys: f.passkeys > 0 && !!relyingParty(ctx) };
+}
+
 // ------------------------------------------------------------ administration
 /**
  * État de chaque compte (Réglages → Administration) : appli, clés, codes de secours restants, obligation. Aucun secret :
@@ -471,7 +504,7 @@ export function adminOverview(ctx) {
   const gms = new Set(ctx.db.prepare("SELECT DISTINCT user_id FROM memberships WHERE role = 'gm'").all().map((r) => r.user_id));
   const items = ctx.db.prepare(`SELECT u.id, u.username, u.display_name, u.is_admin, u.disabled, (SELECT enabled_at FROM user_totp t WHERE t.user_id = u.id) AS totpAt,
       (SELECT COUNT(*) FROM user_passkeys k WHERE k.user_id = u.id) AS passkeys,
-      (SELECT COUNT(*) FROM user_backup_codes b WHERE b.user_id = u.id AND b.used_at IS NULL) AS backupLeft FROM users u ORDER BY u.display_name COLLATE NOCASE, u.username`).all()
+      (SELECT COUNT(*) FROM user_backup_codes b WHERE b.user_id = u.id AND b.used_at IS NULL) AS backupLeft FROM users u WHERE u.deleted_at IS NULL ORDER BY u.display_name COLLATE NOCASE, u.username`).all()
     .map((r) => ({
       id: r.id, username: r.username, displayName: r.display_name, isAdmin: !!r.is_admin, isGm: gms.has(r.id), disabled: !!r.disabled,
       totp: !!r.totpAt, totpSince: r.totpAt || null, passkeys: r.passkeys, backupLeft: r.backupLeft, enabled: !!r.totpAt || r.passkeys > 0,

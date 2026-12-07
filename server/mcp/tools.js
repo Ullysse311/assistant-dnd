@@ -35,6 +35,7 @@ import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
+import { formerTool } from '../lib/former.js';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -278,7 +279,7 @@ export function buildServer(ctx, user) {
     const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name])[lang];
     server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
       writing = !hints?.readOnlyHint;
-      try { return await fn(args || {}); } catch (e) {
+      try { const out = await fn(args || {}); return lang === 'en' ? formerTool(ctx, out) : out; } catch (e) {
         if (e instanceof AppError) {
           const cur = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';
           const msg = errorMessage(e, lang);

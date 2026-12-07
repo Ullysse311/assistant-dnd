@@ -17,6 +17,8 @@ export const AUDIT_ACTIONS = [
   'user_2fa_reset', 'mfa_policy',
   // 2.7 (lot 6, A6 + A7) : mot de passe oublié (demandé par le membre), courriel d'essai, message à tous
   'user_reset_requested', 'mail_test', 'announcement_posted', 'announcement_removed',
+  // 2.8 (lot 7, A9 + A10) : table des prix de l'IA, compte supprimé (par l'administrateur, par le membre lui-même)
+  'ai_price', 'ai_price_reset', 'user_deleted', 'user_deleted_self',
 ];
 
 /**
@@ -49,16 +51,20 @@ export function listAdmin(ctx, { limit = 50, before, user } = {}) {
   const n = int(limit, { min: 1, max: 200, name: 'limite' });
   const where = ['a.id < @before']; const p = { before: before ? Number(before) || 1e15 : 1e15 };
   if (user) { where.push('(a.target_user_id = @user OR a.actor_id = @user)'); p.user = String(user); }
-  const rows = ctx.db.prepare(`SELECT a.id, a.action, a.actor_id AS actorId, ua.display_name AS actorName, ua.username AS actorUsername,
-      a.target_user_id AS targetUserId, ut.display_name AS targetName, ut.username AS targetUsername,
+  const rows = ctx.db.prepare(`SELECT a.id, a.action, a.actor_id AS actorId, ua.display_name AS actorName, ua.username AS actorUsername, ua.deleted_at AS actorGone,
+      a.target_user_id AS targetUserId, ut.display_name AS targetName, ut.username AS targetUsername, ut.deleted_at AS targetGone,
       a.campaign_id AS campaignId, c.name AS campaignName, a.detail, a.created_at AS createdAt
     FROM admin_audit a LEFT JOIN users ua ON ua.id = a.actor_id LEFT JOIN users ut ON ut.id = a.target_user_id LEFT JOIN campaigns c ON c.id = a.campaign_id
     WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT ${n + 1}`).all(p);
   const more = rows.length > n; if (more) rows.pop();
-  const items = rows.map((r) => {
+  const items = rows.map(({ actorGone, targetGone, ...r }) => {
     const detail = parseJson(r.detail, null);
-    // noms recopiés au moment de l'action : utiles si le compte ou la campagne n'existe plus
-    return { ...r, detail, cli: !r.actorId, targetName: r.targetName ?? detail?.targetName ?? null, targetUsername: r.targetUsername ?? detail?.targetUsername ?? null, campaignName: r.campaignName ?? detail?.campaignName ?? null };
+    // noms recopiés au moment de l'action : utiles si le compte ou la campagne n'existe plus ; 2.8 (A10) : compte
+    // supprimé depuis (« Ancien membre ») : le journal garde le nom qu'il avait au moment du geste
+    const tName = targetGone ? detail?.targetName ?? r.targetName : r.targetName ?? detail?.targetName;
+    const tUser = targetGone ? detail?.targetUsername ?? null : r.targetUsername ?? detail?.targetUsername;
+    const actor = actorGone ? { actorName: detail?.actorName ?? r.actorName, actorUsername: detail?.actorUsername ?? null } : {};
+    return { ...r, ...actor, detail, cli: !r.actorId, targetName: tName ?? null, targetUsername: tUser ?? null, campaignName: r.campaignName ?? detail?.campaignName ?? null, ...(targetGone || actorGone ? { deleted: true } : {}) };
   });
   return { items, next: more ? String(items.at(-1).id) : null };
 }

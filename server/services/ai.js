@@ -3,7 +3,7 @@
 import { bad, forbidden, AppError } from '../lib/errors.js';
 import { str, oneOf } from '../lib/validate.js';
 import { entryReadableSql, sqlParams } from '../lib/perms.js';
-import { resolveAnthropicKey, getSecret } from './secrets.js';
+import { anthropicKeyFor } from './secrets.js';
 import { parseJson } from '../db/index.js';
 import * as entries from './entries.js';
 import * as characters from './characters.js';
@@ -13,6 +13,7 @@ import { search as searchAll } from './search.js';
 import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 import { findUnsafe } from '../lib/safekeys.js';
 import { aiReserve } from './quotas.js';
+import { assertCaps, record } from './aiusage.js';
 import { assertModule, moduleOn } from '../lib/modules.js';
 
 export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'recap', 'chronicle', 'briefing', 'translate', 'generator', 'command'];
@@ -29,8 +30,8 @@ async function client(ctx, apiKey) {
 export function status(ctx, actor) {
   // 2.6 (A14) : « Claude dans l'appli » éteint par le MJ : l'IA est indisponible pour cette campagne (le client la masque)
   if (!moduleOn(ctx, actor.campaignId, 'claude')) return { available: false, source: null, model: ctx.config.aiModel, off: true };
-  const key = resolveAnthropicKey(ctx, actor);
-  return { available: !!key, source: key ? (ctx.db.prepare("SELECT 1 FROM secrets WHERE scope='user' AND scope_id=? AND kind='anthropic'").get(actor.userId) ? 'user' : ctx.db.prepare("SELECT 1 FROM secrets WHERE scope='campaign' AND scope_id=? AND kind='anthropic'").get(actor.campaignId) ? 'campaign' : 'server') : null, model: ctx.config.aiModel };
+  const { key, source } = anthropicKeyFor(ctx, actor);
+  return { available: !!key, source: key ? source : null, model: ctx.config.aiModel };
 }
 
 const LANG = { fr: 'français', en: 'English' };
@@ -174,8 +175,8 @@ function checkAccess(ctx, actor, mode) {
   assertModule(ctx, actor, 'claude');
   if (GM_ONLY.has(mode) && !actor.isGm) throw forbidden('Réservé au MJ.');
   if (actor.role === 'guest' && !['ask', 'rules', 'memory', 'translate', 'briefing'].includes(mode)) throw forbidden('Un invité ne peut utiliser que les questions.');
-  const own = getSecret(ctx, 'user', actor.userId, 'anthropic');
-  const key = own || resolveAnthropicKey(ctx, actor);
+  const { key, source } = anthropicKeyFor(ctx, actor);
+  const own = source === 'user';
   if (!key) throw new AppError(412, 'ai_unavailable', 'L’IA dans l’appli n’est pas activée : ajoute ta clé Anthropic dans tes réglages (ou utilise le connecteur Claude).');
   // la clé de la campagne ou du serveur est payée par quelqu'un d'autre : pas pour les invités (sauf choix du MJ), et avec un quota
   if (!own && actor.role === 'guest') {
@@ -183,10 +184,12 @@ function checkAccess(ctx, actor, mode) {
     if (!settings.aiGuests) throw forbidden('Un invité utilise seulement sa propre clé.');
   }
   rateLimit(ctx, actor.userId, own ? ctx.config.aiPerHourOwn ?? 300 : ctx.config.aiPerHour ?? (Number(process.env.AI_PER_HOUR) || 60));
-  // 2.6 (A13) : quota de la campagne (requêtes par jour ou par mois), seulement sur une clé partagée ; release() rend
-  // la requête si l'appel échoue
+  // 2.8 (A9) : plafond mensuel de la campagne (requêtes ou coût estimé, MJ et administrateur), seulement sur une clé
+  // partagée ; 2.6 (A13) : quota de la campagne (requêtes par jour ou par mois), idem ; release() rend la requête si
+  // l'appel échoue
+  if (!own) assertCaps(ctx, actor.campaignId);
   const release = own ? () => {} : aiReserve(ctx, actor.campaignId);
-  return { key, release };
+  return { key, source, release };
 }
 
 /** Quota glissant sur une heure, par utilisateur (en mémoire : suffisant pour un seul serveur). */
@@ -210,7 +213,7 @@ function aiError(e) {
 /** Réponse complète (JSON). */
 export async function run(ctx, actor, opts) {
   const mode = opts.mode || 'ask';
-  const { key, release } = checkAccess(ctx, actor, mode);
+  const { key, source, release } = checkAccess(ctx, actor, mode);
   let msg, p;
   try {
     await characters.loadRules().catch(() => null);
@@ -218,6 +221,7 @@ export async function run(ctx, actor, opts) {
     const c = await client(ctx, key);
     try { msg = await c.messages.create({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages }); } catch (e) { ctx.log.warn('IA', e?.status, e?.message); throw aiError(e); }
   } catch (e) { release(); throw e; }
+  record(ctx, actor, { source, model: msg.model || p.model, usage: msg.usage, mode });
   const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   const out = { mode, text, model: msg.model, usage: msg.usage || null, stop: msg.stop_reason };
   if (mode === 'cleanup') out.json = parseJsonLoose(text);
@@ -257,7 +261,7 @@ export function commandSuggestion(ctx, actor, json, { characterId, lang } = {}) 
 /** Réponse en flux (Server-Sent Events) : event: text (delta), event: done, event: error. */
 export async function stream(ctx, actor, opts, res) {
   const mode = opts.mode || 'ask';
-  const { key, release } = checkAccess(ctx, actor, mode);
+  const { key, source, release } = checkAccess(ctx, actor, mode);
   let p, c;
   try {
     await characters.loadRules().catch(() => null);
@@ -268,14 +272,20 @@ export async function stream(ctx, actor, opts, res) {
   res.flushHeaders?.();
   const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
   let full = '';
+  let s = null, done = false;
   try {
-    const s = c.messages.stream({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages });
+    s = c.messages.stream({ model: p.model, max_tokens: p.maxTokens, system: p.system, messages: p.messages });
     res.on('close', () => { try { s.controller?.abort(); } catch { /* */ } });
     s.on('text', (d) => { full += d; send('text', { d }); });
     const msg = await s.finalMessage();
+    done = true;
+    record(ctx, actor, { source, model: msg.model || p.model, usage: msg.usage, mode });
     send('done', { mode, text: full, usage: msg.usage || null, stop: msg.stop_reason, json: mode === 'cleanup' ? parseJsonLoose(full) : mode === 'command' ? commandSuggestion(ctx, actor, parseJsonLoose(full), opts) : undefined });
   } catch (e) {
     release();
+    // flux interrompu (onglet fermé…) : les jetons déjà comptés par l'API sont payés quand même (suivi seulement)
+    const partial = !done && s?.currentMessage?.usage;
+    if (partial) record(ctx, actor, { source, model: s.currentMessage.model || p.model, usage: partial, mode });
     const err = e instanceof AppError ? e : aiError(e);
     send('error', { code: err.code, message: err.message });
   }

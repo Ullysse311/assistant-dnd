@@ -27,6 +27,8 @@ import { modulesSection, modulesActions, modulesForms } from './_modules.js';
 import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
 import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
+import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
+import { usdText } from '../../../shared/aicost.js';
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -167,7 +169,9 @@ function confidentialite(ctx) {
     ${sub(th('outils.share.title'), `<p class="hint">${th('outils.share.hint')}</p>${chars}`, 'c-chars')}
     ${sub(th('outils.dice.title'), check(ctx, 'diceStats', p.diceStats === true, t('outils.dice.on'), t('outils.dice.hint')), 'c-dice')}
     ${sub(th('outils.rp.title'), check(ctx, 'aiRpLines', p.aiRpLines === true, t('outils.rp.on'), t('outils.rp.hint')), 'c-rp')}
-    ${consentBlock(ctx)}`;
+    ${consentBlock(ctx)}
+    ${tesDonnees(ctx)}
+    ${deleteBlock(ctx)}`;
 }
 
 // ------------------------------------------------------------ Notifications
@@ -294,7 +298,9 @@ function ia(ctx) {
   }
   return `<p>${th('outils.ia.intro')}</p>${status}
     ${sub(th('outils.key.title'), key, 'ia-key')}
-    ${sub(th('outils.ia.cost.title'), `<p>${th('outils.ia.cost')}</p><p class="hint">${th('outils.ia.connectorFree')}</p>`, 'ia-cost')}`;
+    ${sub(th('outils.ia.cost.title'), `<p>${th('outils.ia.cost')}</p><p class="hint">${th('outils.ia.connectorFree')}</p>`, 'ia-cost')}
+    ${aiMine(ctx)}
+    ${aiCampaign(ctx)}`;
 }
 
 // ------------------------------------------------------------ Données
@@ -516,13 +522,14 @@ function adminUserRow(ctx, u, { activeAdmins = 2 } = {}) {
     btn('adm-signout', 'logout', 'adm.act.signout', ' ghost'),
     me ? '' : u.disabled ? btn('adm-unblock', 'check', 'adm.act.unblock') : btn('adm-block', 'lock', 'adm.act.block', ' ghost danger', lastAdmin),
     u.isAdmin ? btn('adm-unadmin', 'x', 'adm.act.revokeAdmin', ' ghost danger', lastAdmin) : u.disabled ? '' : btn('adm-admin', 'key', 'adm.act.grant', ' ghost'),
+    adminDeleteButton(ctx, u), // 2.8 (A10)
   ].join('');
   const memberships = u.campaigns.length ? `<ul class="list adm-camps">${u.campaigns.map((c) => `<li data-key="m-${esc(c.id)}"><span class="grow t">${esc(c.name)}</span>
       <label class="sr" for="adm-r-${esc(u.id)}-${esc(c.id)}">${th('adm.u.roleIn', { name, campaign: c.name })}</label>
       <select id="adm-r-${esc(u.id)}-${esc(c.id)}" data-a="adm-role" data-uid="${esc(u.id)}" data-cid="${esc(c.id)}" data-cur="${esc(c.role)}" data-name="${esc(name)}" data-camp="${esc(c.name)}">${ROLES.map((r) => `<option value="${r}"${c.role === r ? ' selected' : ''}>${th('role.' + r)}</option>`).join('')}</select>
       <button type="button" class="iconbtn sm" data-a="adm-remove" data-uid="${esc(u.id)}" data-cid="${esc(c.id)}" data-name="${esc(name)}" data-camp="${esc(c.name)}" aria-label="${th('adm.u.removeFrom', { name, campaign: c.name })}" title="${th('adm.u.removeFrom', { name, campaign: c.name })}">${icon('trash')}</button></li>`).join('')}</ul>`
     : `<p class="muted">${th('adm.u.noCampaign')}</p>`;
-  return `<li data-key="u-${esc(u.id)}" class="adm-user${u.disabled ? ' off' : ''}"><details data-key="ud-${esc(u.id)}"${reset ? ' open' : ''}>
+  return `<li data-key="u-${esc(u.id)}" class="adm-user${u.disabled ? ' off' : ''}"><details data-key="ud-${esc(u.id)}"${reset || ctx.ui.cptAdmDel === u.id ? ' open' : ''}>
     <summary><span class="grow"><span class="t">${esc(name)}</span> <span class="s">@${esc(u.username)}${me ? ` · ${th('adm.u.you')}` : ''}</span> ${pills}<br>
       <span class="s">${camps}</span><br><span class="s">${seen} · ${claude}</span></span></summary>
     <div class="adm-u-b">
@@ -532,6 +539,7 @@ function adminUserRow(ctx, u, { activeAdmins = 2 } = {}) {
         <p class="hint">${th('adm.act.resetOnce', { date: when(ctx, reset.expiresAt), name })}</p>
         <button type="button" class="btn sm ghost" data-a="adm-reset-hide">${th('adm.act.resetHide')}</button></div></div>` : ''}
       <h4 class="ou-h4">${th('adm.u.actions')}</h4><div class="row adm-acts">${actions}</div>${lastAdmin ? `<p class="hint small" id="adm-last-${esc(u.id)}">${icon('lock')} ${th('adm.u.lastAdmin')}</p>` : ''}
+      ${adminDeleteBlock(ctx, u)}
       <h4 class="ou-h4">${th('adm.u.campaigns')}</h4>${memberships}
     </div></details></li>`;
 }
@@ -579,6 +587,8 @@ function auditLine(ctx, a) {
     // campagnes (2.6, A13 + A8) : limite d'un MJ autonome, comptes créés à l'import, modèle d'un clone
     n: a.detail?.maxCampaigns ?? a.detail?.accounts ?? '?', source: a.detail?.sourceName ? (ctx.lang === 'en' ? `“${a.detail.sourceName}”` : `« ${a.detail.sourceName} »`) : '?',
     // double authentification (2.7, A4) : obligation pour les administrateurs et pour les MJ
+    // IA (2.8, A9) : prix estimé d'un modèle (dollars par million de jetons, entrée / sortie)
+    model: a.detail?.model || '?', price: a.detail?.after ? `${usdText(a.detail.after.input, ctx.lang)} / ${usdText(a.detail.after.output, ctx.lang)}` : '?',
     mfa: a.action === 'mfa_policy' ? t('mfa.adm.logPolicy', { admins: t(a.detail?.admins ? 'mfa.adm.yes' : 'mfa.adm.no'), gms: t(a.detail?.gms ? 'mfa.adm.yes' : 'mfa.adm.no') }) : '',
   };
   if (ctx.lang === 'en') vars.campaign = a.campaignName ? `“${a.campaignName}”` : '?';
@@ -605,6 +615,7 @@ function admin(ctx) {
   const users = ctx.store.get(USERS)?.items || [];
   const gms = users.filter((u) => !u.disabled && u.id !== ctx.me?.id);
   return `<p class="hint">${th('outils.adm.intro')}</p>
+    ${sub(th('cpt.dash.title'), adminDashboard(ctx), 'ad-dash')}
     ${sub(th('adm.users.title'), adminUsers(ctx), 'ad-users')}
     ${sub(th('adm.pending.title'), adminPending(ctx), 'ad-pending')}
     ${sub(th('outils.adm.invite'), `<form class="form" data-form="ou-adm-invite" data-key="f-adm" novalidate>
@@ -620,6 +631,7 @@ function admin(ctx) {
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
       ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
     ${sub(th('cv.adm.camps.title'), adminCampaignsPanel(ctx), 'ad-camps')}
+    ${sub(th('cpt.adm.ai.title'), adminAiPanel(ctx), 'ad-ai')}
     ${sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators')}
     ${sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport')}
     ${sub(th('mfa.adm.title'), adminMfaPanel(ctx), 'ad-mfa')}
@@ -1039,6 +1051,7 @@ export default {
     ...mfaForms,
     ...mailForms,
     ...annoncesForms,
+    ...compteForms,
     async profile(form, ctx, v) {
       const displayName = String(v.displayName || '').trim();
       if (!displayName) { ctx.toast(ctx.t('ui.required', { label: ctx.t('invite.displayName') }), { type: 'warn' }); return; }

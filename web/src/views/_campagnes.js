@@ -17,6 +17,7 @@ import { go, href } from '../core/router.js';
 import { app } from '../core/app.js';
 import { skel, loadError } from './_outils.js';
 import { sizeText, usageState, AI_PERIODS, GRANT_DEFAULTS, QUOTA_LIMITS } from '../../../shared/campagnes.js';
+import { campaignFactsLine, asleepPill, campaignAiLine, quotaCostField, quotaCostValue } from './_compte-campagnes.js'; // 2.8 (A9 + A12)
 
 export const RIGHTS = '/api/me/campaign-rights';
 export const ADMIN_CAMPAIGNS = '/api/admin/campaigns';
@@ -184,12 +185,14 @@ export function adminCampaignsPanel(ctx) {
     const short = `${sizeText(s.used || 0, lg)}${s.max != null ? ` / ${sizeText(s.max, lg)}` : ''}`;
     const st = usageState(s.used || 0, s.max);
     return `<li data-key="cc-${esc(c.id)}" class="cv-camp${c.archivedAt ? ' off' : ''}"><details data-key="ccd-${esc(c.id)}">
-      <summary><span class="grow"><span class="t">${esc(c.name)}</span>${c.archivedAt ? ` <span class="pill">${icon('lock')}${th('cv.list.archivedPill')}</span>` : ''}${st.state === 'full' ? ` <span class="pill bad">${th('cv.usage.full')}</span>` : st.state === 'warn' ? ` <span class="pill warn">${th('cv.usage.warn')}</span>` : ''}<br>
+      <summary><span class="grow"><span class="t">${esc(c.name)}</span>${c.archivedAt ? ` <span class="pill">${icon('lock')}${th('cv.list.archivedPill')}</span>` : ''}${st.state === 'full' ? ` <span class="pill bad">${th('cv.usage.full')}</span>` : st.state === 'warn' ? ` <span class="pill warn">${th('cv.usage.warn')}</span>` : ''}${asleepPill(c)}<br>
         <span class="s">${gms.length ? th('cv.adm.gms', { names: names(gms) }) : ''}${c.createdByName ? ` · ${th('cv.adm.createdBy', { name: c.createdByName })}` : ''}</span><br>
-        <span class="s">${th('cv.adm.counts', { p: c.players || 0, g: c.guests || 0, c: c.characters || 0 })} · ${esc(short)}</span></span></summary>
+        <span class="s">${th('cv.adm.counts', { p: c.players || 0, g: c.guests || 0, c: c.characters || 0 })} · ${esc(short)}</span><br>
+        <span class="s" data-key="cc-facts">${campaignFactsLine(c)}</span></span></summary>
       <div class="adm-u-b">
         ${c.archivedAt ? `<p class="small muted">${esc(t('cv.archived.since', { date: fmtDate(c.archivedAt, 'medium'), by: '' }))}</p>` : ''}
         ${usageHtml(c.usage, `cc-${c.id}`)}
+        ${campaignAiLine(c)}
         <div class="row adm-acts">
           <button type="button" class="btn sm" data-a="cv-adm-quota" data-cid="${esc(c.id)}">${icon('gear')}<span>${th('cv.adm.quota.btn')}</span></button>
           ${c.archivedAt
@@ -414,12 +417,14 @@ registerGlobalActions({
         { id: 'storageMb', label: t('cv.adm.quota.storage'), type: 'number', min: 0, max: QUOTA_LIMITS.storageMb, value: u.storage?.maxMb ?? '' },
         { id: 'aiCalls', label: t('cv.adm.quota.ai'), type: 'number', min: 0, max: QUOTA_LIMITS.aiCalls, value: u.ai?.max ?? '' },
         { id: 'aiPeriod', label: t('cv.adm.quota.period'), type: 'seg', value: u.ai?.period || 'month', options: AI_PERIODS.map((p) => [p, t('cv.adm.quota.' + p)]) },
+        quotaCostField(u), // 2.8 (A9) : plafond mensuel en coût estimé
       ],
+      validate: (x) => (Number.isNaN(quotaCostValue(x.aiCostCents)) ? t('cpt.ai.cap.badCost') : ''),
       ok: t('ui.save'),
     });
     if (!v) return;
     try {
-      await api.post(`${ADMIN_CAMPAIGNS}/${encodeURIComponent(c.id)}/quota`, { confirm: true, storageMb: numOrNull(v.storageMb), aiCalls: numOrNull(v.aiCalls), aiPeriod: v.aiPeriod }, { queue: false });
+      await api.post(`${ADMIN_CAMPAIGNS}/${encodeURIComponent(c.id)}/quota`, { confirm: true, storageMb: numOrNull(v.storageMb), aiCalls: numOrNull(v.aiCalls), aiPeriod: v.aiPeriod, aiCostCents: quotaCostValue(v.aiCostCents) }, { queue: false });
       toast(t('cv.adm.quota.done'), { type: 'ok' });
       refreshCampaign(c.id);
     } catch (e) { toast(e.message, { type: 'error' }); }
