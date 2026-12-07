@@ -27,6 +27,7 @@ import { modulesSection, modulesActions, modulesForms } from './_modules.js';
 import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
 import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
+import './_invitation-qr.js'; // 2.8 (A11) : « Montrer le QR code » d'une invitation (action iq-show)
 
 const ROLES = ['player', 'gm', 'guest'];
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
@@ -405,7 +406,7 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'invDays', label: t('outils.inv.days'), type: 'select', value: '14', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
       ${fieldHtml({ id: 'invNote', label: t('outils.inv.note'), maxlength: 200, placeholder: t('outils.inv.notePh') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('plus')}<span>${th('outils.inv.create')}</span></button></div></form>
-    ${fresh ? `<div class="banner ok ou-newlink" data-key="inv-new" role="status">${icon('link')}<div class="grow"><b>${th('outils.inv.ready', { role: t('role.' + fresh.role) })}</b><div class="ou-copybox"><code id="ou-inv-url" class="grow">${esc(fresh.url)}</code>${copyBtn(fresh.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, fresh.expiresAt) })}</p>${inviteMailForm(ctx, fresh)}</div></div>` : ''}`;
+    ${fresh ? `<div class="banner ok ou-newlink" data-key="inv-new" role="status">${icon('link')}<div class="grow"><b>${th('outils.inv.ready', { role: t('role.' + fresh.role) })}</b><div class="ou-copybox"><code id="ou-inv-url" class="grow">${esc(fresh.url)}</code>${copyBtn(fresh.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, fresh.expiresAt) })}</p>${fresh.token ? `<p><button type="button" class="btn" data-a="iq-show">${icon('plQr')}<span>${th('iq.show')}</span></button></p>` : ''}${inviteMailForm(ctx, fresh)}</div></div>` : ''}`;
   // secrets de campagne
   const sq = ctx.use(ctx.path('/secrets'));
   let secrets;
