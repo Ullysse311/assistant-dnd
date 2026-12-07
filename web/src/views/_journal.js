@@ -111,7 +111,7 @@ function versionCard(ctx, index, r, roles, { open = false, full = null } = {}) {
   return `<article class="card jr-v${r.current ? ' jr-cur' : ''}" data-key="v-${esc(v)}" data-version="${esc(v)}" aria-labelledby="jr-h-${vid(v)}"${r.fallback ? ` lang="${esc(r.lang)}"` : ''}>
     ${versionHead(ctx, r)}
     <div class="jr-brief${(r.brief || []).length > 6 && r.brief.every((b) => b.md == null) ? ' jr-titles' : ''}" data-key="brief">${brief}</div>
-    ${toggle}${isOpen && n ? `<div class="jr-detail" id="jr-d-${vid(v)}" data-key="detail">${detail}</div>` : ''}</article>`;
+    ${toggle}${n ? `<div class="jr-detail" id="jr-d-${vid(v)}" data-key="detail"${isOpen ? '' : ' hidden'}>${detail}</div>` : ''}</article>`;
 }
 
 // ------------------------------------------------------------ écrans

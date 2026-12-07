@@ -49,8 +49,9 @@
 .jr-other > summary::-webkit-details-marker { display: none; }
 .jr-other > summary .ic { width: 18px; height: 18px; flex: none; transition: transform .15s; }
 .jr-other[open] > summary .ic { transform: rotate(90deg); }
-.jr-more { align-self: flex-start; min-height: 44px; }
+.jr-more, .jr-hit > .btn { align-self: flex-start; min-height: 44px; }
 .jr-detail { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.jr-detail[hidden] { display: none; }
 .jr-g h3 { font-size: 1.02rem; margin: 4px 0 2px; }
 .jr-empty { margin: 4px 0; }
 .jr-pager { justify-content: center; }
