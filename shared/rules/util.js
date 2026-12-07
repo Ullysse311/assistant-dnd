@@ -19,8 +19,14 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[’'`]/g, ' ').replace(/[^a-z0-9+\-=/.,: ]/g, ' ').replace(/\s+/g, ' ').trim();
 
+// 2.13 (BK10) : nombre de tirages (identifiants, hasard) depuis le chargement ; le moteur incrémental ne garde jamais un
+// calcul pendant lequel ce nombre a bougé (son résultat changerait d'un appel à l'autre).
+let tirages = 0;
+/** Nombre d'appels à uid() et rand() depuis le chargement du module (moteur incrémental). */
+export const impuretes = () => tirages;
+
 /** Identifiant court, unique en pratique (préfixe + horodatage + aléa). */
-export const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const uid = (p = '') => { tirages++; return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
 
 /** Copie profonde d'une donnée JSON (structuredClone si disponible). */
 export function clone(o) {
@@ -63,6 +69,7 @@ export function setRng(fn) {
 }
 /** Entier aléatoire uniforme dans [1, n] (crypto si disponible). */
 export function rand(n) {
+  tirages++;
   if (rng) return rng(n);
   const c = globalThis.crypto;
   if (c && c.getRandomValues) {

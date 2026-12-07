@@ -5,7 +5,10 @@ export * from './classes.js';
 export {
   newSheet, derive, apply, hpState, ACTIONS, isAction, actionLabel, actionArgs, migrateTobin, findItem, ARMORS,
   COIN_ORDER, COIN_CP, totalCp, moneyStr, cpStr, pay, splitLoot, test as d20Roll, explain, normalizeSheet,
+  deriveDirect,
 } from './character.js';
+// 2.13 (BK10) : moteur incrémental (mémoire de derive, compteurs du banc)
+export { statsMoteur, memoireMoteur, cleExacte, copieExacte } from './incremental.js';
 // 2.0 (chantier B1) : bonus sourcés, objets v2, effets sur les jets, attaques, aptitudes, XP, initiative des monstres
 export { BONUS_TARGETS, BONUS_SOURCES, isBonusTarget, normTarget, targetLabel, sourceLabel, preserveGmBonuses } from './bonuses.js';
 export { WEAPONS, ARMOR_RULES, CLASS_TRAINING, srdWeapon, srdArmor, potionExpr, training } from './items.js';
