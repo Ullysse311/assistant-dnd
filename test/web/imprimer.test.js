@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   TIERS, PER_PAGE, paragraphs, textLines, cutAt, splitText, cutText, planCard, paginate, saves, blockLength, autoColumns, crLabel, signed,
-  firstSentence, slotRows, printHref, printBtn,
+  firstSentence, slotRows, printHref, printBtn, FICHE, FICHE_PARTS, ficheLines, packBlocks, shortText, ficheParts,
 } from '../../web/src/views/_imprimer-logic.js';
 
 const words = (n, w = 'lorem') => Array.from({ length: n }, (_, i) => `${w}${i}`).join(' ');
@@ -129,4 +129,33 @@ test('adresses d’impression et bouton', () => {
   const b = printBtn(ctx, 'monstre', 'ogre', 'Imprimer');
   assert.match(b, /^<a class="btn sm" href="#\/c\/c1\/imprimer\/monstre\/ogre"><svg><\/svg><span>Imprimer<\/span><\/a>$/);
   assert.match(printBtn(ctx, 'rencontre', 'e1', '', { cls: 'iconbtn sm', aria: 'Imprimer "x"' }), /aria-label="Imprimer &quot;x&quot;"/);
+});
+
+// ------------------------------------------------------------ 2.8 (J9) : fiche complète
+test('fiche complète : lignes estimées d’un texte, blocs rangés en feuilles sans couper un bloc', () => {
+  assert.equal(ficheLines(''), 0);
+  assert.equal(ficheLines('x'), 1);
+  assert.equal(ficheLines('x'.repeat(FICHE.cpl + 1)), 2);
+  assert.equal(ficheLines('a\nb'), 2.3, 'espace entre paragraphes');
+  assert.equal(ficheLines('**gras**'), 1, 'le Markdown ne compte pas');
+  const cap = FICHE.perCol * FICHE.cols;
+  assert.deepEqual(packBlocks([]), []);
+  assert.deepEqual(packBlocks([10, 20, 30]), [[0, 1, 2]], 'tout tient sur une feuille : fiche de deux pages');
+  assert.deepEqual(packBlocks([cap - 10, 20, 5]), [[0], [1, 2]], 'un bloc qui ne tient plus passe à la feuille suivante');
+  assert.deepEqual(packBlocks([cap * 2, 10]), [[0], [1]], 'un bloc trop long occupe sa feuille (il continue à l’impression)');
+  assert.deepEqual(packBlocks([0, 10, null, 5]), [[1, 3]], 'blocs vides ignorés');
+  assert.deepEqual(packBlocks([60, 60], 100), [[0], [1]]);
+});
+
+test('fiche complète : texte abrégé d’une aptitude, parties demandées', () => {
+  assert.equal(shortText('Court.'), 'Court.');
+  assert.equal(shortText('One two. Three four five. Six seven eight nine ten eleven.', 30), 'One two. Three four five.');
+  assert.equal(shortText('**Bold.** Text here.\n\nSecond paragraph.', 100), 'Bold. Text here. Second paragraph.', 'paragraphes joints, sans Markdown');
+  const long = shortText(`${'word '.repeat(80)}end.`, 60);
+  assert.ok(long.length <= 60 && long.endsWith('…'), long);
+  assert.ok(!/see also/i.test(shortText('Text.\nSee also: Other.', 200)));
+  assert.deepEqual(FICHE_PARTS, ['feats', 'magic', 'inv', 'creatures', 'notes', 'chron']);
+  assert.deepEqual(ficheParts({}), { feats: true, magic: true, inv: true, creatures: true, notes: true, chron: false }, 'la chronique se demande');
+  assert.deepEqual(ficheParts({ fx_chron: true, fx_magic: false, fx_inv: 'x' }), { feats: true, magic: false, inv: true, creatures: true, notes: true, chron: true });
+  assert.equal(printHref({ cid: 'c1', href: (o) => `#/c/${o.cid}/${o.view}/${o.id}/${o.rest.join('/')}` }, 'fiche', 'p1'), '#/c/c1/imprimer/fiche/p1');
 });
