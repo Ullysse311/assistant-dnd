@@ -209,6 +209,7 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 
 - **Connecteur Claude** (Réglages → Connecteur Claude) : copie l'adresse dans ton Claude (web, appli, Claude Code) ; il lit et écrit avec **tes** droits, jamais plus. Demande-lui « jet de Discrétion avec avantage », « prépare Bénédiction et lance-la », « ajoute une dague +1 à harmoniser ». Il te demande avant de changer ta fiche ou de publier. Guide complet : Réglages → Connecteur Claude → **Lire le guide complet**.
 - **Claude dans l'appli** (Plus → Claude) : questions, conseil de tour, règles, mémoire de la campagne. Il faut une clé Anthropic : la tienne (**Réglages → IA dans l'appli → Ma clé Anthropic**) ou celle de la campagne.
+- **Ta consommation** (2.8, Réglages → IA dans l'appli) : tes requêtes par mois, avec ta clé et avec celle de la campagne ou du serveur, et leur **coût estimé** en dollars (d'après une table de prix : une indication, pas une facture ; seule la facture d'Anthropic fait foi). Ce que tu paies avec ta propre clé ne regarde que toi : ni le MJ ni l'administrateur ne le voient. Le Grimoire ne garde jamais le texte des questions ni des réponses, seulement le nombre de jetons, et seulement 13 mois. Si le MJ ou l'administrateur a fixé un **plafond mensuel**, une requête au-delà est refusée avec les chiffres : attends le mois suivant ou ajoute ta propre clé.
 - **Commande confiée à Claude** : avec l'IA activée, quand la barre de commande ne comprend pas (« Je n'ai pas compris… »), touche **Demander à Claude**. Il propose une commande et montre ce qu'elle ferait ; rien ne change avant **Appliquer** (ou **Garder en note**, **Annuler**). Pas pour un invité.
 
 ## 8. Réglages utiles
@@ -216,7 +217,7 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 
 - **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
-- **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3).
+- **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3), **Tes données** et **Supprimer mon compte** (ci-dessous).
 - **Profil → Adresse de courriel** (seulement si l'administrateur a réglé les courriels sur le serveur) : écris ton adresse et ton mot de passe actuel, puis ouvre le lien reçu (valable 48 h) et touche **Confirmer ton adresse**. Seule une adresse vérifiée reçoit des courriels ; elle n'est jamais montrée aux autres membres (l'administrateur la voit). Elle sert au lien **Mot de passe oublié ?** de l'écran de connexion (un lien valable une heure, à usage unique).
 - **Notifications** : **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil). **Par courriel** (adresse vérifiée) : le **Résumé de la semaine** (le lundi matin, ce qui s'est passé dans tes campagnes et ce qui arrive, seulement ce que tu peux lire) et les **Rappels de séance et d'expédition** (la veille, seulement si aucune notification n'est active sur tes appareils). Chaque courriel porte un lien pour ne plus le recevoir.
 - **Connexion et sécurité** : double authentification et clés d'accès (ci-dessous).
@@ -234,6 +235,19 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 - **Désactiver l'appli** demande ton mot de passe et un code (de l'appli ou de secours). Sans clé d'accès, tes codes de secours partent avec elle.
 - **Obligatoire** : l'administrateur peut l'exiger des MJ ou des administrateurs. Tu peux alors changer de moyen, pas t'en passer. Si tu ne l'as pas encore, le Grimoire t'ouvre l'écran d'activation (seule autre possibilité : te déconnecter), et le connecteur Claude attend que ce soit fait.
 - **Téléphone perdu et plus de codes de secours ?** Demande à l'administrateur de réinitialiser ta double authentification. Tu te reconnectes alors avec ton seul mot de passe, et la cloche te prévient : réactive-la tout de suite.
+
+### Tes données et suppression du compte
+<!-- aide: tes-donnees -->
+
+**Réglages → Confidentialité et partage → Tes données** (2.8) dit, partie par partie, ce que le Grimoire garde sur toi : ton compte (identifiant, adresse), ta connexion et ta sécurité (mot de passe et codes, toujours hachés ou chiffrés), tes appareils connectés, le connecteur Claude, tes notifications, tes campagnes, tes personnages, tes notes et pages, tes commentaires, tes jets de dés, tes fichiers, ta consommation d'IA et le journal d'administration. Pour chacune : combien, **qui la voit**, **combien de temps** elle est gardée, et **ce qu'elle devient si tu supprimes ton compte** (**Effacé**, **Gardé, signé « Ancien membre »**, ou **Le privé effacé, le partagé gardé**). Les sauvegardes du serveur gardent une copie de tout jusqu'à leur remplacement. **Emporter tes données** télécharge, campagne par campagne, ce que tu as écrit (**JSON** ou **Markdown**).
+
+**Supprimer mon compte…** est sans retour :
+
+- **Effacé** : ton compte (nom, identifiant, adresse, mot de passe, préférences, ta clé Anthropic), ta double authentification et tes clés d'accès, tes appareils connectés et le connecteur Claude, tes notifications, tes adhésions aux campagnes, **tes personnages**, tes notes privées et ta corbeille, tes jets privés, tes fichiers privés, ce que tu as demandé à l'IA avec ta propre clé, tes invitations non utilisées. Les dons qui t'attendaient sont refusés (l'objet revient à son donneur) ; ceux que tu avais faits sont annulés.
+- **Gardé, signé « Ancien membre »** : ce que tu as montré aux autres, pour que leur campagne reste lisible : pages et notes partagées, commentaires, lignes du fil des soirées, jets montrés, fichiers partagés, réponses aux demandes de jet, ainsi que les requêtes d'IA payées par la campagne ou le serveur (pour leurs comptes). Ton nom disparaît aussi des bonus du MJ, de l'XP et des vues proposées. Un texte écrit par un autre qui te nomme n'est pas modifié.
+- Le **journal d'administration** garde la trace de la suppression, avec ton nom d'alors.
+
+Pour confirmer : ton mot de passe, un code de ton appli d'authentification (ou un code de secours, ou **Confirmer avec ma clé d'accès**) si la double authentification est active, et ton identifiant recopié. Si tu es le **seul MJ** d'une campagne active, transmets-la d'abord à un autre membre ou archive-la (un lien ouvre ses réglages) ; le dernier administrateur du serveur doit d'abord en nommer un autre. Ton identifiant redevient ensuite libre pour un nouveau compte.
 
 ## 9. Hors ligne et raccourcis
 <!-- aide: raccourcis -->
