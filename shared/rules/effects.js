@@ -17,6 +17,9 @@ export const incapacitated = (s) => (s.conditions || []).some((c) => conditionIn
 export const hasEffect = (s, feature) => (s.effects || []).some((e) => e.feature === feature);
 
 const R = (id, en, fr, page) => ({ id, en, fr, page });
+/** Niveau d'épuisement d'une fiche aux règles de 2014 (version classique, 2.10) : effets par palier (désavantage, vitesse), pas de −2 par niveau ; 0 sinon. */
+export const exhaustion2014 = (s) => (s?.rules && s.ruleset && s.ruleset !== 'srd52' ? Number(s.exhaustion) || 0 : 0);
+const EX14 = (n) => R('exhaustion', `Exhaustion ${n} (2014 rules)`, `Épuisement ${n} (règles 2014)`, null);
 const COND = (id) => { const c = conditionInfo(id); return R(id, c.en, c.fr, { blinded: 177, poisoned: 186, prone: 186, restrained: 187, paralyzed: 186, petrified: 186, stunned: 189, unconscious: 191, invisible: 184, incapacitated: 184 }[id] || 177); };
 const SPEED0 = ['grappled', 'restrained', 'paralyzed', 'petrified', 'unconscious'];
 const AUTOFAIL_STR_DEX = ['paralyzed', 'petrified', 'stunned', 'unconscious'];
@@ -39,6 +42,7 @@ export function modsContext(s) {
     raging: hasEffect(s, 'rage'), large: hasEffect(s, 'large-form'), sp: getSpecies(s.species), conds: new Set((s.conditions || []).map((c) => c.id)),
     // Dodge (p. 181, Patient Defense) : perdu sous Incapable d'agir ou à vitesse 0
     dodging: hasEffect(s, 'dodge') && !incapacitated(s) && speedInfo(s).value > 0,
+    ex14: exhaustion2014(s), // 2.10 (T4) : épuisement des règles de 2014 (fiche d'une version classique)
   };
 }
 export function rollMods(s, spec = {}, cx = modsContext(s)) {
@@ -57,6 +61,9 @@ export function rollMods(s, spec = {}, cx = modsContext(s)) {
     if (spec.weapon?.heavyDis) disWhy.push(R('heavy', 'Heavy weapon', 'Arme lourde', 89));
     if (untrained && ['str', 'dex'].includes(spec.weapon?.ability || ab)) disWhy.push(R('armor-untrained', 'Armor without training', 'Armure sans formation', 92));
   }
+  // 2014 : épuisement 1 = désavantage aux tests de caractéristique (l'initiative en est un), 3 = aux attaques et sauvegardes
+  if (cx.ex14 >= 1 && (kind === 'check' || kind === 'init')) disWhy.push(EX14(cx.ex14));
+  if (cx.ex14 >= 3 && (kind === 'attack' || kind === 'save')) disWhy.push(EX14(cx.ex14));
   if (kind === 'check' || kind === 'init') {
     if (has(s, 'poisoned')) disWhy.push(COND('poisoned'));
     if (has(s, 'frightened')) hints.push(R('frightened', 'Disadvantage while the source of fear is in sight', 'Désavantage si la source de la peur est en vue', 182));
@@ -142,11 +149,15 @@ export function speedInfo(s, o = {}) {
   for (const b of collect(s, 'speed', { level: o.level }).parts) P(b.en, b.fr, b.value, 'bonus', { source: b.source });
   // Large Form (Goliath 5, p. 86) : « your Speed increases by 10 feet » pendant la transformation
   if (hasEffect(s, 'large-form')) P('Large Form', 'Forme de géant', 10, 'species');
-  const exh = s.exhaustion || 0;
+  const ex14 = exhaustion2014(s);
+  const exh = ex14 ? 0 : s.exhaustion || 0;
   if (exh) P(`Exhaustion ${exh}`, `Épuisement ${exh}`, -5 * exh, 'exhaustion');
+  // 2014 : épuisement 2 = vitesse divisée par deux, 5 = vitesse 0 (2.10, fiche d'une version classique)
+  const cut14 = (v) => (ex14 >= 5 ? 0 : ex14 >= 2 ? Math.floor(v / 2) : v);
+  if (ex14 >= 2) { const v0 = Math.max(0, parts.reduce((t, p) => t + p.value, 0)); P(`Exhaustion ${ex14} (2014 rules)`, `Épuisement ${ex14} (règles 2014)`, cut14(v0) - v0, 'exhaustion'); }
   const zero = SPEED0.filter((id) => has(s, id));
   let value = Math.max(0, parts.reduce((t, p) => t + p.value, 0));
-  const speeds = Object.fromEntries(Object.entries(s.speeds || {}).map(([k, v]) => [k, Math.max(0, (Number(v) || 0) - 5 * exh)]));
+  const speeds = Object.fromEntries(Object.entries(s.speeds || {}).map(([k, v]) => [k, cut14(Math.max(0, (Number(v) || 0) - 5 * exh))]));
   if (ranger >= 6) { speeds.climb = Math.max(speeds.climb || 0, value); speeds.swim = Math.max(speeds.swim || 0, value); }
   if (subLevel(s, 'rogue', 'thief') >= 3) speeds.climb = Math.max(speeds.climb || 0, value);
   if (zero.length) { value = 0; for (const k of Object.keys(speeds)) speeds[k] = 0; }
@@ -164,7 +175,7 @@ export function initiativeInfo(s, o) {
   for (const b of collect(s, 'init').parts) parts.push({ ...b, kind: 'bonus' });
   const bonus = parts.reduce((t, p) => t + p.value, 0);
   const m = rollMods(s, { kind: 'init', surprised: o.surprised });
-  const malus = 2 * (s.exhaustion || 0);
+  const malus = exhaustion2014(s) ? 0 : 2 * (s.exhaustion || 0); // 2014 : désavantage (rollMods) au lieu du −2 par niveau
   const total = bonus - malus;
   return { bonus, total, malus, adv: m.adv, dis: m.dis, cancelled: m.cancelled, advWhy: m.advWhy, disWhy: m.disWhy, score: 10 + total + (m.adv ? 5 : m.dis ? -5 : 0), parts };
 }

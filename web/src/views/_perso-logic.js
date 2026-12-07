@@ -5,7 +5,7 @@
 import {
   normSpells, normalizeSheet, derive, spellStatus, alwaysPrepared, castOptions, spellEntry, classSpellList, speciesSpells,
   SPELLCASTING, XP_THRESHOLDS, srdWeapon, srdArmor, buildCharacter, STANDARD_ARRAY, POINT_BUY, pointBuyCost, BONUS_CANTRIPS,
-  getClass, apply as applyRule, sheetSkillId, SKILLS, FEATS,
+  getClass, apply as applyRule, sheetSkillId, SKILLS, FEATS, spellcastingOf,
 } from '../../../shared/rules/index.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -173,7 +173,7 @@ export const onSheet = (sheet, id, classId) => normSpells(sheet?.spells).some((e
 export function classAddList(sheet, classId, srd = []) {
   const n = normalizeSheet(sheet);
   const e = (n.classes || []).find((x) => x.id === classId);
-  if (!e || !SPELLCASTING[classId]) return [];
+  if (!e || !spellcastingOf(classId)) return []; // 2.10 (T4) : classe classique comprise (liste de sa version)
   const base = classSpellList(classId, srd, { level: e.level });
   const extra = Object.entries(n.build?.options || {}).map(([k, v]) => BONUS_CANTRIPS[`${k}:${v}`]).filter((b) => b && b.classId === classId).map((b) => b.list);
   const more = extra.length ? (srd || []).filter((r) => r.lvl === 0 && r.cls?.some((c) => extra.includes(c)) && !base.includes(r)) : [];

@@ -16,7 +16,7 @@ import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
 import { alertsPanel, errorsPanel } from './_admin-surveillance.js';
-import { RULESET_IDS, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
+import { RULESET_IDS, rulesetId, rulesetName, RULESETS, isClassic } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
 import { hiddenActions } from './_masquer.js';
 import { desSection, desActions } from './_des-reglages.js';
@@ -480,6 +480,9 @@ function campagne(ctx) {
     ${vie.subs}`;
 }
 
+// fiches par version de règles et réglage des dons (GET …/classic?only=sheets, sans le catalogue de la version)
+const classicKey = (ctx) => ctx.path('/classic?only=sheets');
+
 // ------------------------------------------------------------ Campagne : réglages de jeu (2.0, chantier H)
 // Progression « XP ou jalons » (settings.progression, lu par l'interface des joueurs : barre d'XP ou non) et
 // statistiques SRD des monstres pour les joueurs (settings.srdStats, même réglage que dans les Règles, chantier E).
@@ -490,7 +493,12 @@ function jeu(ctx) {
   const srd = srdStatsMode(st);
   const seg = (name, value, opts, action) => `<div class="seg" role="radiogroup" aria-label="${th(name === 'mhProg' ? 'marches.set.progression' : 'reg.srd.modeTitle')}">${opts.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}" data-a="${action}"${v === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
   const rs = rulesetId(st.ruleset);
-  return `<fieldset class="field mh-set" data-key="mh-rules"><legend>${th('rules.title')}</legend>${rulesetPicker(ctx, 'mhRules', rs, 'mh-set-rules')}<p class="hint">${th('rules.changeHint')}</p></fieldset>
+  // 2.10 (T4) : fiches de la campagne par version de règles (chacune garde la sienne) et dons des versions de 2014
+  const counts = ctx.use(classicKey(ctx)).data?.sheets || {};
+  const sheets = Object.entries(counts).filter(([, n]) => n > 0);
+  const sheetsLine = sheets.length ? `<p class="hint" data-key="mh-rules-sheets">${th('cl.set.sheets', { list: sheets.map(([k, n]) => ctx.t('cl.set.count', { name: rulesetName(k, ctx.lang), n })).join(', ') })}</p>` : '';
+  const feats = isClassic(rs) ? `<fieldset class="field mh-set" data-key="mh-cfeats"><legend>${th('cl.set.feats')}</legend><label class="check"><input type="checkbox" data-a="mh-set-cfeats"${st.classicFeats === true ? ' checked' : ''}><span>${th('cl.set.featsLabel')}<small>${th('cl.set.featsHint')}</small></span></label></fieldset>` : '';
+  return `<fieldset class="field mh-set" data-key="mh-rules"><legend>${th('rules.title')}</legend>${rulesetPicker(ctx, 'mhRules', rs, 'mh-set-rules')}<p class="hint">${th('rules.changeHint')}</p>${sheetsLine}</fieldset>${feats}
     <fieldset class="field mh-set" data-key="mh-prog"><legend>${th('marches.set.progression')}</legend>${seg('mhProg', prog, PROGRESSIONS.map((p) => [p, th('marches.set.prog.' + p)]), 'mh-set-prog')}<p class="hint">${th('marches.set.progHint.' + prog)}</p></fieldset>
     <fieldset class="field mh-set" data-key="mh-srd"><legend>${th('reg.srd.modeTitle')}</legend>${seg('mhSrd', srd, SRD_STATS_MODES.map((m) => [m, th('reg.srd.mode.' + m)]), 'mh-set-srd')}<p class="hint">${th('reg.srd.modeHint.' + srd)}</p></fieldset>`;
 }
@@ -1028,12 +1036,21 @@ export default {
     'mh-set-rules': async (el, ctx) => {
       const cur = rulesetId(ctx.campaign?.settings?.ruleset);
       if (!RULESET_IDS.includes(el.value) || cur === el.value) return;
-      if (!(await ctx.confirm(ctx.t('rules.changeQ', { name: rulesetName(el.value, ctx.lang) }), { ok: ctx.t('rules.changeOk') }))) {
+      // 2.10 (T4) : les fiches existantes gardent leur version ; le MJ voit combien sont dans une autre que la nouvelle
+      const counts = (await ctx.store.fetch(classicKey(ctx), { force: true }).catch(() => null))?.sheets || {};
+      const kept = Object.entries(counts).filter(([k, n]) => n > 0 && k !== el.value);
+      const q = ctx.t('rules.changeQ', { name: rulesetName(el.value, ctx.lang) }) + (kept.length ? ` ${ctx.t('cl.set.changeSheets', { list: kept.map(([k, n]) => ctx.t('cl.set.count', { name: rulesetName(k, ctx.lang), n })).join(', ') })}` : '');
+      if (!(await ctx.confirm(q, { ok: ctx.t('rules.changeOk') }))) {
         const back = document.querySelector(`input[name="mhRules"][value="${cur}"]`);
         if (back) back.checked = true;
         return;
       }
       await saveSettings(ctx, { ruleset: el.value }, 'rules.saved');
+      ctx.store.invalidate(ctx.path('/classic'));
+    },
+    'mh-set-cfeats': async (el, ctx) => {
+      await saveSettings(ctx, { classicFeats: !!el.checked }, 'cl.set.featsSaved');
+      ctx.store.invalidate(ctx.path('/classic'));
     },
     'mh-set-srd': async (el, ctx) => {
       if (!SRD_STATS_MODES.includes(el.value) || srdStatsMode(ctx.campaign?.settings) === el.value) return;

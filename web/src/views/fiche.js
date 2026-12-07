@@ -37,6 +37,7 @@ import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { go } from '../core/router.js';
+import { dataUrl, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
 import { orderSections, moveInList, cleanFicheSections } from '../../../shared/layouts.js';
 import { creaturesSection, wildFormHtml } from './_creatures.js'; // 2.5 (J3) : créatures du personnage
 import { chronicleKey, chronicleHref, countsHtml, lastLines, lineText, whenText, KIND_ICON } from './_chronique.js'; // 2.8 (J7)
@@ -230,7 +231,49 @@ function resourcesCard(ctx, c, d) {
     ${resourcesBlock(ctx, c, d) || `<p class="muted small">${ctx.th('espace.res.none')}</p>`}</section>`;
 }
 
+// 2.10 (T4) : fiche d'une version de règles de 2014 (SRD 5.1, A5E, BFRD) : sa version, ses tables de classe, ses aptitudes
+// (textes de la version) et ce qui reste « à appliquer à la main » ; avertissement si la campagne a changé de version depuis
+const GENERIC_TRAITS = /^(ability score increases?|age|alignment|size|speed|languages?|subraces?)$/i;
+function classicFeaturesCard(ctx, c, d) {
+  const info = d.classic;
+  const url = dataUrl(info.ruleset, 'srd-classes.json');
+  const q = ctx.use(`data:${url}`, { loader: () => fetch(url, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }), ttl: 24 * 3600 * 1000 });
+  const raw = q.data && !Array.isArray(q.data) ? q.data : {};
+  const camp = rulesetId(ctx.campaign?.settings?.ruleset);
+  const name = rulesetName(info.ruleset, ctx.lang);
+  const out = [`<p class="banner small cl-ver" data-key="cl-ver">${ctx.icon('book')}<span>${ctx.th('cl.f.version', { name })}</span></p>`];
+  if (camp !== info.ruleset) out.push(`<p class="banner warn small" data-key="cl-drift">${ctx.icon('bolt')}<span>${ctx.th('cl.f.drift', { sheet: name, campaign: rulesetName(camp, ctx.lang) })}</span></p>`);
+  const text = (r, f) => { const x = (r?.f || []).find((y) => y.n === f.en && Number(y.lv) === Number(f.level) && (!f.sub || y.sub === f.sub)) || (r?.f || []).find((y) => y.n === f.en); return x?.d ? `<div class="prose" lang="en">${ctx.md(x.d)}</div>` : `<p class="muted small">${ctx.th('cl.noText')}</p>`; };
+  for (const cl of info.classes) {
+    const e = d.classes.find((x) => x.id === cl.classId);
+    const def = getClass(cl.classId);
+    if (!e || !def) continue;
+    const r = (raw.classes || []).find((x) => x.id === def.base);
+    const sub = e.subclass ? def.subclasses?.[e.subclass] : null;
+    out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(e.en, e.fr))} ${e.level}${e.subclass ? ` · ${ctx.esc(sub ? ctx.termText(sub.en, sub.fr) : prettySlug(e.subclass))}` : ''}</h3>`);
+    const cols = (cl.cols || []).filter((x) => x.v && x.v !== '—');
+    if (cols.length) out.push(`<p class="chips cl-cols" data-key="cl-cols-${ctx.esc(cl.classId)}" aria-label="${ctx.th('cl.f.table', { n: e.level })}">${cols.map((x) => `<span class="pill line"><span lang="en">${ctx.esc(x.n)}</span> ${ctx.esc(x.v)}</span>`).join('')}</p>`);
+    if (cl.noList) out.push(`<p class="hint">${ctx.th('cl.cr.listFree')}</p>`);
+    out.push(cl.features.map((f, i) => `<details class="esp-feat" data-key="cf-${ctx.esc(cl.classId)}-${i}"><summary>${ctx.term(f.en, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.level })}</small>${f.auto ? '' : ` <span class="pill warn">${ctx.th('cl.manualShort')}</span>`}</summary>${text(r, f)}</details>`).join(''));
+  }
+  const sp = c.sheet.rules?.species;
+  if (sp) {
+    const rs = (raw.species || []).find((x) => x.id === sp.base);
+    const parent = rs?.of ? (raw.species || []).find((x) => x.id === rs.of) : null;
+    const seen = new Set();
+    const tr = [...(parent?.tr || []), ...(rs?.tr || [])].filter((x) => !GENERIC_TRAITS.test(String(x.n || '')) && !seen.has(x.n) && seen.add(x.n));
+    if (tr.length) {
+      out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(sp.en, sp.fr))}</h3>`);
+      out.push(tr.map((f, i) => `<details class="esp-feat" data-key="cs-${i}"><summary>${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
+    }
+  }
+  const manual = info.manual || [];
+  if (manual.length) out.push(`<section class="g2-sub cl-manual" data-key="cl-manual"><h3>${ctx.icon('note')}${ctx.th('cl.manual')}</h3><p class="hint">${ctx.th('cl.f.manualHint')}</p><ul class="cl-manlist">${manual.map((m) => `<li>${ctx.term(m.en, m.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: m.level })}</small></li>`).join('')}</ul></section>`);
+  return `<section class="card esp-card esp-feats" data-key="feats" aria-labelledby="ft-h"><div class="card-h"><h2 id="ft-h">${ctx.icon('book')}${ctx.th('espace.feat.title')}</h2></div>${q.loading ? skel(2) : ''}${out.join('')}<p class="xsmall muted esp-srd" lang="en">${ctx.esc(RULESETS[info.ruleset]?.attribution || '')}</p></section>`;
+}
+
 function featuresCard(ctx, c, d) {
+  if (d.classic) return classicFeaturesCard(ctx, c, d);
   const q = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 });
   let body;
   if (q.loading) body = skel(3);
@@ -276,6 +319,9 @@ function detailsCard(ctx, c, d) {
   const srd = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 }).data;
   // dons et historique reliés à leur règle (aperçu au survol, au focus ou à l'appui long)
   const featName = (id) => {
+    // 2.10 (T4) : don d'une version de 2014 (« a5e-athletic ») : son nom, noté à la montée de niveau
+    const cf = (s.build?.classicFeats || []).find((x) => `${s.ruleset}-${x.id}` === id);
+    if (cf) return ctx.esc(ctx.termText(cf.en, cf.fr));
     const f = (srd?.feats || []).find((x) => x.id === id || x.n?.toLowerCase() === String(id).toLowerCase());
     const label = ctx.esc(f ? ctx.termText(f.n, f.fr) : prettySlug(id));
     const r = knownRef(ctx, 'don', f?.id || id, [f?.n || String(id)]);

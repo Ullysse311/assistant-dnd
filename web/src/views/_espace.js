@@ -158,7 +158,8 @@ const usefulInfo = (msgs) => (msgs || []).filter((m) => m && m.t === 'info' && U
  * Action de jeu sur un personnage : moteur local (affichage immédiat, { lang: ctx.lang }), puis serveur
  * (POST …/actions), toast « ce qui a changé », annulation (…/undo + ctx.pushUndo).
  * o : { silent, quiet (pas de toast si tout va bien), sound, offers (false : pas d'affichage des propositions),
- *   confirm (false : pas de demande de confirmation) } — renvoie la réponse du serveur, ou null.
+ *   confirm (false : pas de demande de confirmation), ref (références d'une fiche classique pour le moteur local : dons
+ *   et sorts de sa version, réglage des dons ; le serveur prend les siennes) } — renvoie la réponse du serveur, ou null.
  * Propositions du moteur (msgs[].offer) : toast « Oui » + carte offersHtml (voir plus haut), jamais appliquées d'office.
  * Erreurs du moteur à confirmer (CONFIRM_CODES : hp-full, points-capped) : confirmation, puis l'action est rejouée
  * avec confirm: true.
@@ -170,7 +171,7 @@ export async function act(ctx, c, action, args = {}, o = {}) {
   const prev = store.get(key);
   let local = null;
   try {
-    local = applyRule(cur.sheet, action, args, { lang: ctx.lang });
+    local = applyRule(cur.sheet, action, args, { lang: ctx.lang, ...(o.ref ? { ref: o.ref } : {}) });
     // QA joueur J-31 : des dégâts qui tuent sur le coup (dégâts massifs, SRD 5.2.1 p. 18) se confirment avant d'être
     // appliqués : une faute de frappe (« -60 » pour « -6 ») ne tue plus personne sans un second geste
     const fatal = action === 'damage' && !o.deathOk && o.confirm !== false ? (local.msgs || []).find((m) => DEATH_CODES.includes(m.code)) : null;

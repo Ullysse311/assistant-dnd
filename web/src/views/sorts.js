@@ -4,7 +4,7 @@
    de niveau ≥ au sort, magie de pacte, rituel, lancement gratuit d'une aptitude) par l'action `cast` du moteur, qui gère la
    concentration (le bandeau du personnage l'affiche). DD et attaque de sort, moment où la liste peut changer, recherche et
    filtres. Les EFFETS des sorts restent du texte : rien n'est appliqué au-delà du décompte des emplacements. */
-import { myChars, shownChar, act, skel, saveSheet } from './_espace.js';
+import { myChars, shownChar, act, skel, saveSheet, hooks } from './_espace.js';
 import { classLine } from './_espace-flows.js';
 import {
   spellBookModel, classAddList, filterSpells, sortSpells, syncExtract, castWays, spellVm,
@@ -12,7 +12,9 @@ import {
 import { useSrd, srdData, flowSheet, seg, spellCardHtml, spellTags, spellBrief, spellName, spellLevelText } from './_perso-ui.js';
 import { guidedLevelUp } from './_perso-niveau.js';
 import './_perso-creation.js';
-import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING, FEATURE_SPELLS, castBlocked } from '../../../shared/rules/index.js';
+import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING, FEATURE_SPELLS, castBlocked, spellcastingOf } from '../../../shared/rules/index.js';
+import { dataUrl } from '../../../shared/rulesets.js';
+import { versionFile } from './_perso-classique-logic.js';
 import { pips } from './_espace-logic.js';
 import { hiddenRefs } from '../core/ruleset.js';
 import { withoutHidden } from './_masquer-logic.js';
@@ -21,6 +23,8 @@ import { peekKnown } from './_peek.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const LIMIT = 40;
+// 2.10 (T4) : une fiche classique (SRD 5.1, A5E, BFRD) lit les sorts de sa version de règles, pas ceux du SRD 5.2.1
+const spellFile = (c) => (c?.sheet?.rules?.ruleset ? versionFile(dataUrl, c.sheet.rules.ruleset, 'srd-sorts.json') : 'srd-sorts.json');
 const abName = (ctx, id) => { const a = ABILITIES.find((x) => x.id === id); return a ? ctx.termText(a.en, a.fr) : id; };
 
 // ------------------------------------------------------------ morceaux
@@ -149,7 +153,7 @@ function render(ctx) {
   const own = c.access === 'owner' && ctx.role !== 'guest';
   // autre personnage : onglet, classe et filtres repartent de zéro (« Prêts », sans recherche)
   if (ctx.ui.char !== c.id) Object.assign(ctx.ui, { char: c.id, tab: 'ready', cls: null, q: '', lv: 'all', conc: false, rit: false, more: false, open: null });
-  const data = useSrd(ctx, 'srd-sorts.json');
+  const data = useSrd(ctx, spellFile(c));
   const srd = Array.isArray(data.data) ? data.data : [];
   const m = spellBookModel(c.sheet, srd);
   const d = m.d;
@@ -215,7 +219,7 @@ function otherDc(ctx, c, m) {
 // ------------------------------------------------------------ lancer
 /** Feuille « Lancer » : façon de lancer (emplacement, pacte, rituel, aptitude), avertissement de concentration. */
 async function castFlow(ctx, c, id, classId, ghost) {
-  const srd = await srdData('srd-sorts.json');
+  const srd = await srdData(spellFile(c));
   const m = spellBookModel(c.sheet, srd);
   const pool = classId ? m.classes.find((g) => g.status.classId === classId) : null;
   const all = pool ? [...pool.cantrips, ...pool.prepared, ...pool.book, ...pool.known] : m.other;
@@ -283,7 +287,7 @@ export default {
     'g2-add': async (el, ctx) => {
       if (el.getAttribute('aria-disabled') === 'true') { ctx.toast(el.title, { type: 'warn' }); return null; }
       const c = curChar(ctx);
-      const srd = await srdData('srd-sorts.json');
+      const srd = await srdData(spellFile(c));
       const rec = srd.find((r) => r.id === el.dataset.id);
       if (!rec) return null;
       const classId = el.dataset.cls || '';
@@ -293,12 +297,12 @@ export default {
         if (!v) return null;
         return act(ctx, c, 'spellAdd', { spell: rec, source: v.source, ...(v.note ? { note: v.note } : {}) });
       }
-      const wizard = !!SPELLCASTING[classId]?.spellbook;
+      const wizard = !!spellcastingOf(classId)?.spellbook;
       return act(ctx, c, 'spellAdd', { spell: rec, classId, ...(rec.lvl > 0 && !wizard ? { prepared: true } : {}) });
     },
     'g2-sync': async (el, ctx) => {
       const c = curChar(ctx);
-      const srd = await srdData('srd-sorts.json');
+      const srd = await srdData(spellFile(c));
       const extract = syncExtract(c.sheet, srd);
       if (extract.length) await act(ctx, c, 'spellSync', { spells: extract });
     },
@@ -309,11 +313,11 @@ export default {
       if (!el.value) delete build.options.land;
       const res = await saveSheet(ctx, c, { ...c.sheet, build }, ctx.t('g2.sp.landSaved'));
       if (!res) return;
-      const srd = await srdData('srd-sorts.json');
+      const srd = await srdData(spellFile(res));
       const extract = syncExtract(res.sheet, srd);
       if (extract.length) await act(ctx, res, 'spellSync', { spells: extract }, { quiet: true });
     },
-    'g2-lvl': (el, ctx) => { const c = curChar(ctx); if (c) guidedLevelUp(ctx, c); },
+    'g2-lvl': (el, ctx) => { const c = curChar(ctx); if (c) (hooks.guidedLevelUp || guidedLevelUp)(ctx, c); },
   },
   binds: { q: (_v, ctx) => { ctx.ui.more = false; }, lv: (_v, ctx) => { ctx.ui.more = false; } },
 };

@@ -195,7 +195,22 @@ export function concentrationLabel(sheet, lang = 'fr') {
 
 // ------------------------------------------------------------ tables et listes
 /** Données d'incantation d'une classe du SRD, ou null. */
-export const spellcastingOf = (classId) => SPELLCASTING[getClass(classId)?.id] || null;
+export const spellcastingOf = (classId) => { const c = getClass(classId); return c?.classic ? classicSc(c) : SPELLCASTING[c?.id] || null; };
+// 2.10 (T4) : incantation d'une classe classique (2014) lue dans sa table : sorts mineurs et sorts connus par colonne, sorts
+// préparés par formule (mod. + niveau ou moitié du niveau), liste `list` ('*' : aucune liste dans les données, choix libre)
+const CLASSIC_SC = new WeakMap();
+function classicSc(c) {
+  if (!c.caster) return null;
+  if (CLASSIC_SC.has(c)) return CLASSIC_SC.get(c);
+  const col = (t) => (t ? Array.from({ length: 20 }, (_, i) => Number(stepOf(t, i + 1)) || 0) : null);
+  const cantrips = col(c.cantrips && Object.keys(c.cantrips).length ? c.cantrips : null);
+  const sc = { list: c.list || '*', cantrips, prepared: col(c.known), formula: c.known ? null : c.prepared || null, classic: true,
+    change: c.known ? { when: 'level', count: 'one' } : { when: 'long', count: 'any' }, cantripSwap: null,
+    ...(c.spellbook ? { ritual: 'book', spellbook: { ...c.spellbook } } : {}), recommended: { cantrips: [], spells: [] } };
+  CLASSIC_SC.set(c, sc);
+  return sc;
+}
+const stepOf = (table, lvl) => { let v = 0, best = -1; for (const k in table) { const n = Number(k); if (n <= lvl && n > best) { best = n; v = table[k]; } } return v; };
 /** Sorts mineurs connus d'une classe à un niveau (table de classe + options : Thaumaturge, Magicien, Guerrier béni…). */
 export function cantripsMax(classId, level, opts = {}) {
   const sc = spellcastingOf(classId);
@@ -209,10 +224,11 @@ export function cantripsMax(classId, level, opts = {}) {
   return n;
 }
 /** Nombre de sorts préparés (niveau 1+) d'une classe à un niveau (table de classe). */
-export function preparedMax(classId, level) {
+export function preparedMax(classId, level, abilities = null) {
   const sc = spellcastingOf(classId);
   const l = clamp(Math.trunc(Number(level) || 0), 0, 20);
-  return sc && l ? sc.prepared[l - 1] : 0;
+  if (sc?.formula) return l ? Math.max(1, abilityMod(Number(abilities?.[sc.formula.ability]) || 10) + (sc.formula.half ? Math.floor(l / 2) : l)) : 0; // 2014 : minimum 1
+  return sc && l && sc.prepared ? sc.prepared[l - 1] : 0;
 }
 /**
  * Niveau de sort le plus haut qu'une classe peut préparer, « comme une classe seule » (règle du multiclassage) :
@@ -225,12 +241,14 @@ export function maxSpellLevel(classId, level, subclass, caster) {
   if (t === 'half') return FULL_CASTER_SLOTS[Math.ceil(l / 2)].length;
   if (t === 'third') return l >= 3 ? FULL_CASTER_SLOTS[Math.ceil(l / 3)].length : 0;
   if (t === 'pact') return PACT_SLOTS[l][1];
+  if (t === 'table') { const c = getClass(classId); return Math.max(c?.slots?.[l]?.length || 0, c?.pact?.[l]?.[1] || 0); }
   return 0;
 }
 /** Listes de sorts SRD utilisables pour préparer les sorts d'une classe (Secrets magiques du barde dès le niveau 10). */
 export function spellListsFor(classId, level) {
   const sc = spellcastingOf(classId);
   if (!sc) return [];
+  if (sc.classic) return [sc.list];
   return getClass(classId).id === 'bard' && Number(level) >= 10 ? MAGICAL_SECRETS_LISTS : [sc.list];
 }
 /**
@@ -241,7 +259,7 @@ export function classSpellList(classId, spells, opts = {}) {
   const lists = opts.lists || spellListsFor(classId, opts.level ?? 1);
   if (!lists.length) return [];
   const max = opts.maxLevel ?? (opts.level !== undefined ? maxSpellLevel(classId, opts.level) : 9);
-  return (spells || []).filter((r) => r && Array.isArray(r.cls) && r.cls.some((c) => lists.includes(c)))
+  return (spells || []).filter((r) => r && (lists.includes('*') || (Array.isArray(r.cls) && r.cls.some((c) => lists.includes(c)))))
     .filter((r) => (opts.cantrips === true ? r.lvl === 0 : opts.cantrips === false ? r.lvl > 0 && r.lvl <= max : r.lvl <= max))
     .sort((a, b) => a.lvl - b.lvl || String(a.n).localeCompare(String(b.n)));
 }
@@ -249,6 +267,7 @@ export function classSpellList(classId, spells, opts = {}) {
 export function onClassList(rec, classId, level = 1) {
   const lists = spellListsFor(classId, level);
   const cls = rec?.cls || rec?.lists;
+  if (lists.includes('*')) return true;
   return Array.isArray(cls) && cls.some((c) => lists.includes(c));
 }
 
@@ -291,7 +310,7 @@ export function spellStatus(sheet, opts = {}) {
   for (const e of sheet?.classes || []) {
     const c = getClass(e?.id);
     if (!c) continue;
-    const sc = SPELLCASTING[c.id];
+    const sc = spellcastingOf(c.id);
     const ab = spellAbility(e);
     if (!sc && !(ab && casterType(e))) continue;
     const fromDerive = opts.derived?.spellcasting?.find((x) => x.classId === c.id);
@@ -304,7 +323,7 @@ export function spellStatus(sheet, opts = {}) {
     const prepared = mine.filter((s) => s.level > 0 && s.prepared && !alw.has(s.id) && !s.always);
     const book = sc?.spellbook ? mine.filter((s) => s.level > 0 && (s.book || s.prepared) && !s.always) : null;
     const cmax = sc ? cantripsMax(c.id, e.level, opt) : 0;
-    const pmax = sc ? preparedMax(c.id, e.level) : null;
+    const pmax = sc ? preparedMax(c.id, e.level, sheet?.abilities) : null;
     out.push({
       classId: c.id, en: c.en, fr: c.fr, level: e.level, ability: ab, dc, attack, maxSpellLevel: maxSpellLevel(c.id, e.level, e.subclass, e.caster),
       lists: spellListsFor(c.id, e.level), cantrips: { count: cantrips.length, max: cmax }, prepared: { count: prepared.length, max: pmax },
@@ -339,7 +358,7 @@ export function changeRuleText(classId, lang = 'fr') {
 export function spellChangeHints(sheet, event, lang = 'fr') {
   const out = [];
   for (const st of spellStatus(sheet)) {
-    const sc = SPELLCASTING[st.classId];
+    const sc = spellcastingOf(st.classId);
     if (!sc) continue;
     const prep = sc.change.when === event;
     const cantrip = sc.cantripSwap === event;
@@ -385,7 +404,7 @@ function castable(sheet, entry, ap = null) {
   if (!entry.classId) return { prepared: true, book: false }; // sort libre (liste 1.x, objet, don…) : pas de contrôle
   if (entry.level === 0 || entry.prepared || entry.always || entry.feature === 'mystic-arcanum') return { prepared: true, book: !!entry.book };
   if ((ap || alwaysPrepared(sheet)).some((x) => x.id === entry.id && x.classId === entry.classId)) return { prepared: true, book: !!entry.book };
-  return { prepared: false, book: !!entry.book && SPELLCASTING[entry.classId]?.ritual === 'book' };
+  return { prepared: false, book: !!entry.book && spellcastingOf(entry.classId)?.ritual === 'book' };
 }
 
 // ------------------------------------------------------------ actions (enregistrées dans apply() par character.js)
@@ -407,7 +426,7 @@ function targetSpell(s, a, ctx) {
 function classFor(s, classId, ctx) {
   const c = getClass(classId);
   if (!c || !entryOf(s, c.id)) fail(ctx.t(`Classe absente de la fiche : « ${classId} ».`, `Class not on this sheet: "${classId}".`), 'unknown-class');
-  return { c, e: entryOf(s, c.id), sc: SPELLCASTING[c.id] || null };
+  return { c, e: entryOf(s, c.id), sc: spellcastingOf(c.id) };
 }
 
 /**
@@ -509,7 +528,8 @@ function checkClassSpell(s, e, c, ctx, rec) {
     `${lab} is level ${e.level}: a level ${ce.level} ${c.en} prepares spells of level ${max} or lower.`), 'spell-level-too-high', { max });
   const lists = rec?.cls || e.lists;
   const extra = Object.entries(options(s)).map(([k, v]) => BONUS_CANTRIPS[`${k}:${v}`]).filter((b) => b && b.classId === c.id).map((b) => b.list);
-  const ok = !Array.isArray(lists) || !lists.length || lists.some((x) => spellListsFor(c.id, ce.level).includes(x) || (e.level === 0 && extra.includes(x)));
+  const own = spellListsFor(c.id, ce.level);
+  const ok = own.includes('*') || !Array.isArray(lists) || !lists.length || lists.some((x) => own.includes(x) || (e.level === 0 && extra.includes(x)));
   if (!ok) fail(t(`${lab} n’est pas sur la liste de sorts ${c.fr === 'Occultiste' ? 'd’occultiste' : `de ${c.fr.toLowerCase()}`}.`, `${lab} isn't on the ${c.en} spell list.`), 'spell-not-on-list');
 }
 function countWarn(s, classId, ctx) {

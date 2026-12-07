@@ -73,6 +73,8 @@ Publishing does not empty your notebook: you can publish a single passage and un
 - **Free entry**: copy a character that already exists (paper sheet, another app).
 - **Light tracking**: your paper sheet is the reference; the app only tracks what changes during play (HP, conditions, resources).
 
+**Campaign with 2014 rules** (SRD 5.1, Level Up A5E or Black Flag, 2.10): guided creation follows the campaign's version, shown at the top of the wizard. Species, backgrounds, classes (A5E's Marshal, Black Flag's Mechanist…), ability score increases, starting equipment (or starting gold) and spells come from that version and from the homebrew content the GM has published. A background missing from the list can be written by hand: agree on its proficiencies with the GM. The sheet keeps its version, even if the GM later changes the campaign's (a warning on the sheet says so). Free entry, on the other hand, creates a sheet with the 2024 rules.
+
 ### The sheet
 <!-- aide: fiche -->
 
@@ -142,6 +144,8 @@ The preview shows the page as it will come out. **Print** opens the print dialog
 The **Experience** card on the sheet shows your total and the bar to the next level. XP from the GM arrives on its own; you can also record XP the GM announces at the table. When you reach the threshold: **Go to level n**. If your table uses milestones, the GM announces each level up.
 
 **Level up** (on the **Rests and level** card) guides you: class and Hit Points (**Fixed**, **Rolled** or **Entered**), choices (Ability Score Improvement or feat, subclass…), spells, then a before → after **Summary**. Unsure? **Ask the GM** sends your question in a GM-only note. **Progression over 20 levels** shows what every level brings.
+
+On a sheet from a 2014 version (2.10), level up follows the class table: Hit Points from the Hit Die, the level's features, the subclass at the planned level, an Ability Score Improvement at the table's levels (or a feat from the version if the GM allows it: its effects are still applied by hand), spell slots and spells known from the table, new spells from the version's list. What the app can't calculate is listed **To apply by hand**, with the feature's text on the sheet. Multiclassing isn't supported in these versions yet: level up refuses it, check with the GM (the sheet can be kept by hand). Exhaustion follows the 2014 levels and a Long Rest restores half the Hit Point Dice.
 
 ### Your character's chronicle
 <!-- aide: chronique -->

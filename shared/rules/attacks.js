@@ -3,7 +3,7 @@
    Module pur ; la fiche est déjà normalisée. */
 import { signAscii } from './util.js';
 import { ABILITIES } from '../i18n-terms.js';
-import { classStats } from './classes.js';
+import { classStats, getClass } from './classes.js';
 import { srdWeapon, parseProps, versatileDie, worn, training, weaponProficient } from './items.js';
 import { collect } from './bonuses.js';
 import { hasEffect } from './effects.js';
@@ -169,5 +169,10 @@ export function buildAttacks(s, ctx) {
   const fighter = classLevel(s, 'fighter');
   if (fighter) attacksPerAction = classStats('fighter', fighter).attacks || 1;
   for (const id of ['barbarian', 'monk', 'paladin', 'ranger']) if (classLevel(s, id) >= 5) attacksPerAction = Math.max(attacksPerAction, 2);
+  // 2.10 (T4) : classe classique : attaques lues dans son « Extra Attack » ({ niveau: nombre })
+  for (const e of s.classes || []) {
+    const at = getClass(e.id)?.classic ? getClass(e.id).attacks : null;
+    for (const [lv, n] of Object.entries(at || {})) if (e.level >= Number(lv)) attacksPerAction = Math.max(attacksPerAction, Number(n) || 1);
+  }
   return { attacks: list, unarmed, grapple, options, critOn, attacksPerAction, warnings };
 }

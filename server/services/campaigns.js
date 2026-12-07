@@ -58,6 +58,8 @@ export function checkSettings(settings, { creating = false } = {}) {
     if (!f) throw bad('Réglages des suivants invalides.', 'bad_request');
     s.followers = f;
   }
+  // dons de la version aux améliorations de caractéristique des fiches de 2014 (2.10, T4) : réglage du MJ, éteint par défaut
+  if (s.classicFeats !== undefined && typeof s.classicFeats !== 'boolean') throw bad('Réglage « dons de la version » : oui ou non attendu.', 'bad_request');
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;
   return s;

@@ -14,7 +14,7 @@ import * as characters from '../services/characters.js';
 import * as campaigns from '../services/campaigns.js';
 import * as searchSvc from '../services/search.js';
 import * as srd from '../services/srd.js';
-import { rulesetId } from '../../shared/rulesets.js';
+import { rulesetId, rulesetName } from '../../shared/rulesets.js';
 import { moduleOfTool, isOn } from '../../shared/modules.js';
 import * as homebrew from '../services/homebrew.js';
 import * as dice from '../services/dice.js';
@@ -98,6 +98,13 @@ function derivedText(sheet, lang, T) {
   if (c.bonuses?.length) out.push(`- ${en ? 'Bonuses' : 'Bonus'}${C}${c.bonuses.map((b) => `${b.target} ${sgn(b.value)}${b.label ? ` (${b.label}${b.source === 'gm' ? (en ? ', GM' : ', MJ') : ''})` : b.source === 'gm' ? (en ? ' (GM)' : ' (MJ)') : ''}`).join(', ')}`);
   // 2.0 : XP (seuils du SRD ; la montée de niveau n'est jamais imposée)
   if (d.xp && (d.xp.total || d.xp.log)) out.push(`- XP ${d.xp.total}${d.xp.next != null ? ` / ${d.xp.next}` : ''}${d.xp.levelUpAvailable ? (en ? ' · level up available' : ' · montée de niveau disponible') : ''}`);
+  // 2.10 (T4) : fiche d'une version de 2014 : sa version, et ce que le moteur n'applique pas (à appliquer à la main, jamais inventé)
+  if (d.classic) {
+    out.push(`- ${en ? 'Rules version' : 'Version de règles'}${C}${rulesetName(d.ruleset, en ? 'en' : 'fr')}${en ? ' (2014 rules: Exhaustion by level, Long Rest restores half the Hit Point Dice)' : ' (règles 2014 : épuisement par palier, le repos long rend la moitié des dés de vie)'}`);
+    const cols = d.classic.classes.flatMap((x) => x.cols.map((k) => `${k.n} ${k.v}`));
+    if (cols.length) out.push(`- ${en ? 'Class table' : 'Table de classe'}${C}${cols.join(', ')}`);
+    if (d.classic.manual.length) out.push(`- ${en ? 'To apply by hand (text in the compendium)' : 'À appliquer à la main (texte dans le compendium)'}${C}${d.classic.manual.map((m) => nm({ en: m.en, fr: m.fr || m.en })).join(', ')}`);
+  }
   return out.join('\n');
 }
 
@@ -154,12 +161,13 @@ function formatters(t, T = (en, fr) => en || fr) {
   // noms de classes, sous-classes, espèces et états dans la langue du compte (« Rogue (Roublard) » en français, selon termsStyle)
   const R = () => characters.rulesSync();
   const classText = (c) => (c.classes || []).map((x) => {
-    const cl = R()?.getClass?.(x.id), sub = cl?.subclasses?.[x.subclass];
+    if (c.sheet) R()?.useRules?.(c.sheet); // 2.10 (T4) : classe d'une version de 2014, lue dans l'instantané de la fiche
+    const cl = R()?.getClass?.(x.id) || (x.en ? { en: x.en, fr: x.fr || x.en, subclasses: {} } : null), sub = cl?.subclasses?.[x.subclass];
     // sous-classe hors SRD : le texte saisi, ou un identifiant rendu lisible (« circle-of-the-shepherd » → « Circle Of The Shepherd »,
     // comme l'appli, QA B-23 / MJ-24)
     return `${cl ? T(cl.en, cl.fr) : x.id} ${x.level ?? ''}`.trim() + (x.subclass ? `, ${sub ? T(sub.en, sub.fr) : prettySlug(x.subclass)}` : '');
   }).join(' / ');
-  const speciesText = (id) => { const sp = R()?.getSpecies?.(id); return sp ? T(sp.en, sp.fr) : id; };
+  const speciesText = (id) => { const sp = R()?.getSpecies?.(id); return sp ? T(sp.en, sp.fr || sp.en) : String(id).includes('/') ? prettySlug(String(id).split('/')[1]) : id; };
   const condText = (c) => (c.conditions || []).map((n, i) => { const ci = conditionInfo(c.conditionIds?.[i]); return ci ? T(ci.en, ci.fr) : n; });
   function charLine(c) {
     const bits = [c.mine ? t.yourCharacter : t.playerOf(c.ownerName), t.charStatus[c.status] || c.status];

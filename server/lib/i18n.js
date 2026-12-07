@@ -340,6 +340,9 @@ const EXACT = {
   'Réglages des suivants invalides.': 'Invalid follower settings.',
   // 2.10 : journal de toutes les versions dans l'aide
   'Version introuvable.': 'Version not found.',
+  // fiches des versions de 2014 (2.10, T4)
+  'Cette version de règles utilise le moteur 2024 : pas de création classique.': 'This rules version uses the 2024 engine: no classic creation.',
+  'Réglage « dons de la version » : oui ou non attendu.': 'The “feats of the rules version” setting must be yes or no.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 const SMTP_EN = [

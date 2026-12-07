@@ -17,6 +17,7 @@ import {
 } from '../../../shared/rules/index.js';
 import { act, saveSheet, patchCharMeta, patchChar, charsKey, hooks, uploadAsset, assetUrl, choose } from './_espace.js';
 import { STANDARD_ARRAY } from './_espace-logic.js';
+import { isClassic, rulesetName } from '../../../shared/rulesets.js';
 import { itemEditor } from './_g1-flows.js';
 import { peekCond } from './_peek.js';
 
@@ -79,7 +80,7 @@ export function newCharacterWizard(ctx, { onDone, mode } = {}) {
         ${fieldHtml({ id: 'name', label: t('espace.wiz.name'), value: st.name, required: true, maxlength: 80, autofocus: true, full: true, keep: false })}
         <fieldset class="field full"><legend>${th('espace.wiz.level')}</legend><div class="esp-modes">
           ${[...(guided ? [['guided', 'spark', 'g2.wiz.guided', 'g2.wiz.guidedHint']] : []), ['full', 'shield', guided ? 'g2.wiz.free' : 'espace.mode.full', guided ? 'g2.wiz.freeHint' : 'espace.wiz.fullHint'], ['light', 'heart', 'espace.mode.light', 'espace.wiz.lightHint']].map(([v, ic, l, h]) => `<label class="esp-mode"><input type="radio" name="mode" value="${v}"${st.mode === v ? ' checked' : ''}><span>${icon(ic)}<b>${th(l)}</b><small>${th(h)}</small></span></label>`).join('')}
-        </div></fieldset>`;
+        </div>${isClassic(ctx.campaign?.settings?.ruleset) ? `<p class="hint" data-key="wiz-classic">${th('cl.wiz.hint', { name: rulesetName(ctx.campaign.settings.ruleset, ctx.lang) })}</p>` : ''}</fieldset>`;
     } else if (st.step === 2 && st.mode === 'light') {
       body = `<p class="muted">${th('espace.wiz.lightIntro')}</p>
         ${fieldHtml({ id: 'hp', label: t('espace.hp.max'), type: 'number', min: 1, max: 999, value: st.hp, autofocus: true, keep: false, hint: t('espace.wiz.optional') })}

@@ -390,14 +390,26 @@ A reset link, an invitation or a table screen stops working if the person who cr
 Each campaign has its own **rules version**, chosen when it is created (Settings → Administration → New campaign) and changeable by the GM in **Settings → Campaign → Game settings** (with a confirmation):
 
 - **2024 rules (SRD 5.2.1)**, the default and the version of every campaign created before: the whole Grimoire follows these rules.
-- **2014 rules (SRD 5.1)**: the **Rules** compendium, monsters (encounters, combat, bestiary, GM screen), search and the Claude connector switch to the spells, monsters, items, classes, backgrounds and rules of SRD 5.1. Character sheets keep their guided creation and automatic calculations **from the 2024 rules**: in a 2014 campaign, keep the sheet by hand where the rules differ.
+- **2014 rules (SRD 5.1)**: the **Rules** compendium, monsters (encounters, combat, bestiary, GM screen), search and the Claude connector switch to the spells, monsters, items, classes, backgrounds and rules of SRD 5.1. Character sheets follow the version too (2.10, see “Sheets in a 2014 version” below).
 
 - **Level Up A5E**: the spells, magic items, feats, backgrounds and conditions of Advanced 5th Edition and its **Marshal** class; monsters, equipment, species, other classes and rules from SRD 5.1.
 - **Black Flag BFRD 0.2**: the classes and subclasses of the Black Flag reference document (playtest: Mechanist, Witch, Vanguard, Theurge…) and its creatures; spells, items, equipment, species and rules from SRD 5.1.
 
-For these two versions as well, keep the sheet by hand where the rules differ from 2024. Each source's license notice is shown under the compendium.
+Each source's license notice is shown under the compendium.
 
 Switching versions does not touch sheets or notes; a creature already linked to a monster that does not exist in the new version only loses its displayed stats.
+
+**Sheets in a 2014 version** (2.10)
+
+In an SRD 5.1, Level Up A5E or Black Flag campaign, players' **guided creation** and **level up** follow the campaign's version, with the 2014 rules:
+
+- **Guided creation**: species, background, class (and its subclass when the version grants it at level 1), ability scores (standard array, point buy, roll or free entry) with the species and background increases, skills and tools, the class's starting equipment or starting gold, spells from the version's list and your published homebrew spells. Every class of the version is offered, including A5E's **Marshal** and Black Flag's **Mechanist**, along with your published homebrew classes and species. A background missing from the data can be written by hand: its proficiencies are agreed with you. The server checks every choice before creating the sheet.
+- **Level up**: Hit Points from the Hit Die (fixed value or roll), the level's features from the version, the subclass at the class's level, an **Ability Score Improvement** at the table's levels, spell slots and spells known from the class table, new spells from the version's list. A feature the Grimoire can't calculate is listed **“To apply by hand”** (a maneuver or a per-rest use, for example): nothing is made up, nothing is applied without saying so.
+- **Rules version feats**: in 2014, feats are an optional rule. **Settings → Campaign → Game settings → Rules version feats** (off by default) lets players take a feat from the version instead of an improvement: its ability score prerequisites are checked and it is noted on the sheet, but its effects are still applied by hand.
+- **On the sheet**: the sheet's version, the class table (spell slots, spells known, class-specific columns), features and traits with their text, and what is left to apply by hand. Exhaustion follows the 2014 levels and a Long Rest restores half the Hit Point Dice. You read the same values on your GM screen and in the Claude connector.
+- **A sheet keeps its version.** If you change the campaign's version, existing sheets stay in theirs: the settings show how many sheets are in each version, the confirmation reminds you, and the sheet shows a warning. New sheets follow the new version. A 2024 sheet stays in 2024.
+- **What stays by hand**: **multiclassing** (clearly refused by level up: the sheet is then kept by hand), A5E maneuvers and destiny, Black Flag talents, cultures. Classes with no spell list in the data (SRD 5.1 Paladin, A5E Paladin and Ranger, Black Flag Theurge and Witch) pick their spells freely, with a warning. **Free entry** of a sheet creates a 2024 sheet, even in a 2014 campaign.
+- Black Flag only names the improvement at level 4 in its data: levels 8, 12, 16 and 19 follow the 2014 table. In A5E, the species increases (taken from SRD 5.1) and the background increases add up, as the data says: it's your call if your table keeps only one.
 
 ### Homebrew content (custom version)
 <!-- aide: maison regles -->

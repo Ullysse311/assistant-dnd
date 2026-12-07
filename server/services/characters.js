@@ -11,6 +11,7 @@ import { stripGmMarks, keepGmMarks, playerXpArgs, restoreKeepingGm } from './gmm
 import { prepareAdd, gmMayAct, summaries as creatureSummaries } from './creatures.js';
 import { undoCreatures } from '../../shared/creatures.js';
 import { assertModule } from '../lib/modules.js';
+import * as classic from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -34,7 +35,9 @@ export function hpState(sheet, status) {
 }
 function classSummary(sheet) {
   const cl = Array.isArray(sheet?.classes) ? sheet.classes : [];
-  return cl.map((c) => ({ id: c.id, level: c.level, subclass: c.subclass || null }));
+  // 2.10 (T4) : classe d'une version de 2014 (« srd51/wizard ») : noms lus dans l'instantané de la fiche, pour qui ne voit que l'état
+  const def = (id) => (sheet?.rules?.classes && typeof id === 'string' && id.includes('/') ? sheet.rules.classes[id] : null);
+  return cl.map((c) => ({ id: c.id, level: c.level, subclass: c.subclass || null, ...(def(c.id) ? { en: def(c.id).en, fr: def(c.id).fr || def(c.id).en, ruleset: sheet.rules.ruleset } : {}) }));
 }
 
 /** Vue d'un personnage selon ce que son joueur partage avec l'acteur. */
@@ -73,7 +76,13 @@ export function get(ctx, actor, id) { const row = rowOf(ctx, id); mustRead(actor
 
 export async function create(ctx, actor, input) {
   if (!input?.sheet) assertCanCreate(actor);
-  const sheet = input?.sheet ? null : (await loadRules()).newSheet({ ...(input.options || {}), name: str(input.name, { name: 'nom', min: 1, max: 80 }) });
+  const R = await loadRules();
+  // 2.10 (T4) : création guidée d'une version de 2014 : la fiche est construite et validée ici, depuis les choix
+  if (input?.classic && !input.sheet) {
+    const { sheet, warnings } = await classic.build(ctx, actor, input.classic, { lang: actor.user?.lang === 'en' ? 'en' : 'fr' });
+    return { ...createSync(ctx, actor, { ...input, name: input.name ?? input.classic.name }, sheet), warnings };
+  }
+  const sheet = input?.sheet ? null : R.newSheet({ ...(input.options || {}), name: str(input.name, { name: 'nom', min: 1, max: 80 }) });
   return createSync(ctx, actor, input, sheet);
 }
 /**
@@ -83,7 +92,8 @@ export async function create(ctx, actor, input) {
 export function createSync(ctx, actor, input, built = null) {
   assertCanCreate(actor);
   const name = str(input.name, { name: 'nom', min: 1, max: 80 });
-  const sheet = built || stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' });
+  // fiche fournie par le client : l'instantané des règles d'une version de 2014 est recalculé par le serveur (T4)
+  const sheet = built || classic.refreshRules(ctx, actor, stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' }));
   sheet.name = name;
   const id = newId(), t = now();
   ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
@@ -103,7 +113,11 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   // les bonus accordés par le MJ (source « gm ») et l'XP qu'il attribue ne se modifient que par ses endpoints : la fiche
   // enregistrée par le joueur garde ceux de la version actuelle, et ceux qu'il enverrait lui-même sont ignorés (M-4)
   const hadBonuses = Array.isArray(next.bonuses), hadXp = Array.isArray(next.xpLog);
-  keepGmMarks(parseJson(row.sheet), next);
+  const stored = parseJson(row.sheet);
+  keepGmMarks(stored, next);
+  // 2.10 (T4) : version de règles et instantané restent ceux de la fiche enregistrée (jamais ceux du client)
+  delete next.rules; delete next.ruleset;
+  if (stored?.rules) { next.rules = stored.rules; next.ruleset = stored.ruleset; }
   if (!hadBonuses && Array.isArray(next.bonuses) && !next.bonuses.length) delete next.bonuses;
   if (!hadXp && Array.isArray(next.xpLog) && !next.xpLog.length) delete next.xpLog;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
@@ -159,7 +173,9 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   const draws = [];
   const rng = (n) => { const r = 1 + randomInt(Math.max(1, n)); draws.push(r); return r; };
   const sheet0 = parseJson(row.sheet);
-  try { res = R.apply(sheet0, action, args || {}, { lang, rng, now: at }); } catch (e) {
+  // 2.10 (T4) : montée de niveau d'une fiche de 2014 : dons, sorts et réglage du MJ de sa version, lus par le serveur
+  const ref = ['advance', 'levelUp'].includes(action) ? classic.refFor(ctx, actor, sheet0) : null;
+  try { res = R.apply(sheet0, action, args || {}, { lang, rng, now: at, ...(ref ? { ref } : {}) }); } catch (e) {
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
     throw e;
   }
@@ -167,7 +183,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   const i18n = { [lang]: { q: res.q, d: res.d } };
   try {
     let k = 0;
-    const alt = R.apply(sheet0, action, args || {}, { lang: lang === 'en' ? 'fr' : 'en', rng: (n) => draws[k++] ?? 1 + randomInt(Math.max(1, n)), now: at });
+    const alt = R.apply(sheet0, action, args || {}, { lang: lang === 'en' ? 'fr' : 'en', rng: (n) => draws[k++] ?? 1 + randomInt(Math.max(1, n)), now: at, ...(ref ? { ref } : {}) });
     i18n[lang === 'en' ? 'fr' : 'en'] = { q: alt.q, d: alt.d };
   } catch { /* sans traduction, le libellé de l'auteur sert pour tous */ }
   res.i18n = i18n;
