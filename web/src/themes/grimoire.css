@@ -15,7 +15,7 @@
   --good: oklch(.49 .11 140); --ok: oklch(.47 .11 140); --warn: oklch(.49 .11 70); --bad: oklch(.46 .16 28); --on-solid: oklch(.995 0 0);
   --chip: oklch(.913 .044 86.6); --chip-ink: oklch(.3 .035 60);
   --font-title: "Cinzel", Georgia, serif; --title-weight: 700;
-  --font-body: "EB Garamond", Garamond, Georgia, serif; --body-size: 17px;
+  --font-body: "EB Garamond", Garamond, Georgia, serif; --body-size: 17px; --libelle-chasse: 4.7;
   --font-num: "Bitter", Georgia, serif; --font-sc: "Cinzel", Georgia, serif;
   --titre-approche: .01em;
   --radius: 4px;

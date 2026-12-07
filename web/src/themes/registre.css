@@ -17,7 +17,7 @@
   --good: oklch(.49 .12 145); --ok: oklch(.47 .12 145); --warn: oklch(.5 .115 70); --bad: oklch(.48 .16 28); --on-solid: oklch(.995 0 0);
   --chip: oklch(.925 .03 87); --chip-ink: var(--ink);
   --font-title: "Bitter", "Atkinson Hyperlegible Next", Georgia, serif; --title-weight: 600;
-  --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif; --body-size: 16px;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif; --body-size: 16px; --libelle-chasse: 5.6;
   --font-num: "Bitter", Georgia, serif; --font-sc: "Bitter", Georgia, serif; --sc-case: small-caps;
   --radius: 10px;
   --ombre: oklch(.32 .05 70); --reflet: inset 0 1px 0 oklch(1 0 0 / .6);

@@ -15,7 +15,7 @@
   --good: oklch(.48 .1 150); --ok: oklch(.46 .1 150); --warn: oklch(.48 .11 70); --bad: oklch(.45 .15 30); --on-solid: oklch(.995 0 0);
   --chip: oklch(.93 .02 var(--teinte)); --chip-ink: oklch(.33 .06 var(--teinte));
   --font-title: "Marcellus SC", Georgia, serif; --title-weight: 400;
-  --font-body: "Spectral", Georgia, serif; --body-size: 16px;
+  --font-body: "Spectral", Georgia, serif; --body-size: 16px; --libelle-chasse: 5.4;
   --font-num: "Spectral", Georgia, serif; --font-sc: "Marcellus SC", Georgia, serif;
   --titre-approche: .02em;
   --radius: 2px;

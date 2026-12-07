@@ -3,7 +3,7 @@
 les huit familles de thèmes, de jour et à la bougie ; tout texte mesurable y passe l'AA (4,5:1, 3:1 pour les icônes et
 les grands titres). Liens depuis l'Aide et les Réglages. États vides utiles (illustration, phrase, exemple, action) et
 erreurs utiles (cause, remède, « Réessayer ») sur les écrans du wiki et du MJ. Faux serveur (mode démo)."""
-from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast, first_campaign_dashboard
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast, first_campaign_dashboard, set_prefs
 
 FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne']
 COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'ruban', 'champ', 'liste', 'bandeau', 'ornement', 'vide']
@@ -93,3 +93,30 @@ def vides_erreurs(b):
     shot(p, 'etat-vide-390')
     assert_clean(p, 'vides et erreurs')
     ctx.close()
+
+
+# Libellés de la barre du bas coupés au milieu d'un mot (une ligne de plus que de mots) ou rognés.
+COUPES = """() => [...document.querySelectorAll('.tabs .tab span')].filter((s) => s.offsetParent).map((s) => {
+  const r = document.createRange(); r.selectNodeContents(s);
+  const lignes = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+  return { t: s.textContent.trim(), lignes, mots: s.textContent.trim().split(/\\s+/).length, rogne: s.scrollWidth > s.clientWidth + 1 };
+}).filter((o) => o.lignes > o.mots || o.rogne)"""
+
+
+@test('atelier : barre du bas, aucun libellé coupé au milieu d’un mot dans les huit familles (360 et 390 px, FR et EN)')
+def barre_libelles(b):
+    for lang, user in (('fr', 'julien'), ('en', 'sarah')):
+        for w in (360, 390):
+            ctx, p = new_page(b, w=w, h=800, lang=lang)
+            login(p, user)
+            first_campaign_dashboard(p)
+            assert p.eval_on_selector_all('.tabs .tab span', '(els) => els.filter((e) => e.offsetParent).length') >= 4
+            for f in FAMILLES:
+                set_prefs(p, theme=f)
+                bad = p.evaluate(COUPES)
+                assert not bad, f'{lang} {w} px, {f} : {bad}'
+            if lang == 'fr' and w == 360:
+                set_prefs(p, theme='feerique')
+                shot(p, 'atelier-barre-feerique-360')
+            assert_clean(p, f'barre {lang} {w}')
+            ctx.close()

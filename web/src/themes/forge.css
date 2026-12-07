@@ -15,7 +15,7 @@
   --good: oklch(.8 .12 135); --ok: oklch(.8 .12 135); --warn: oklch(.8 .13 75); --bad: oklch(.74 .14 28); --on-solid: oklch(.18 .02 50);
   --chip: oklch(.334 .011 56); --chip-ink: var(--ink);
   --font-title: "Metamorphous", Georgia, serif; --title-weight: 400; --font-titre-petit: var(--font-body); --titre-petit-graisse: 700;
-  --font-body: "Alegreya Sans", system-ui, sans-serif; --body-size: 16px;
+  --font-body: "Alegreya Sans", system-ui, sans-serif; --body-size: 16px; --libelle-chasse: 4.8;
   --font-num: "Alegreya Sans", system-ui, sans-serif; --font-sc: "Alegreya Sans", system-ui, sans-serif; --sc-case: small-caps;
   --radius: 3px;
   --ombre: oklch(.06 0 0); --reflet: inset 0 1px 0 oklch(1 0 0 / .07);

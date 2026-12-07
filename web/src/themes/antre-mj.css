@@ -18,7 +18,7 @@
   --good: oklch(.48 .11 145); --ok: oklch(.46 .11 145); --warn: oklch(.46 .1 70); --bad: oklch(.45 .16 27); --on-solid: oklch(.995 0 0);
   --chip: oklch(.89 .053 87); --chip-ink: oklch(.3 .04 55);
   --font-title: "Almendra SC", Georgia, serif; --title-weight: 400; --font-titre-petit: var(--font-body); --titre-petit-graisse: 700;
-  --font-body: "Crimson Pro", Georgia, serif; --body-size: 17px;
+  --font-body: "Crimson Pro", Georgia, serif; --body-size: 17px; --libelle-chasse: 4.9;
   --font-num: "Crimson Pro", Georgia, serif; --font-sc: "Almendra SC", Georgia, serif;
   --radius: 3px;
   --ombre: oklch(.08 .02 50); --reflet: inset 0 1px 0 oklch(1 0 0 / .4);
