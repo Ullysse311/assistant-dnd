@@ -82,7 +82,9 @@ export async function envoyer(m, route, d, f, acteur, { etat, nomEtat, entetes =
   const c = m.client(acteur, cookie);
   const o = { headers: { ...(d.entetes || {}), ...entetes }, flux: !!d.flux };
   const form = prep.form ?? (d.formulaire ? d.formulaire(f, acteur, m) : undefined);
+  const brut = prep.brut ?? (d.brut ? d.brut(f, acteur, m) : undefined);
   if (form) o.form = form;
+  else if (brut !== undefined) o.raw = brut;
   else if (route.methode !== 'GET' && route.methode !== 'DELETE') {
     const b = corps !== undefined ? corps : prep.corps !== undefined ? prep.corps : valeurDe(d.corps, f, acteur, m);
     if (b !== undefined) o.body = b;

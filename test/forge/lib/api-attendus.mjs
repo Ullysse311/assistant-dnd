@@ -58,7 +58,9 @@ export function attenduPour(d, route, acteur, nomEtat, etat) {
   if (etat && !etat.combat) pick('sansCombat');
   // module éteint : un acteur autorisé reçoit 403 module_off (lecture comme écriture) ; un membre déjà refusé reste refusé
   if (etat?.modules && d.module) {
-    if (MEMBRES.includes(acteur) || (acteur === 'ecran' && route.chemin.startsWith('/display/'))) v = estSucces(v) ? '403 module_off' : [v, 403].flat();
+    // (« autorisé » : un succès, ou le statut `ok` déclaré, comme 409 essai pour un envoi coupé par l'environnement d'essai)
+    const autorise = estSucces(v) || (d.ok !== undefined && String(v) === String(d.ok));
+    if (MEMBRES.includes(acteur) || (acteur === 'ecran' && route.chemin.startsWith('/display/'))) v = autorise ? '403 module_off' : [v, 403].flat();
     pick('modules');
   }
   // campagne archivée : toute écriture d'un membre est refusée par lib/http.js (403 campaign_archived), sauf exceptions

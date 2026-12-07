@@ -122,6 +122,24 @@ export async function demarrerMonde({ racine, journal = () => {}, etats = Object
     bloque: nouveauCompte('forge-bloque', { nom: 'Forge Bloqué' }),
     ancien: nouveauCompte('forge-ancien', { nom: 'Forge Ancien' }),
   };
+  // Claude dans l'appli : faux client (aucun appel payant, aucune sortie) qui garde chaque requête construite (QA5 :
+  // le contexte envoyé à l'IA ne doit porter que ce que l'acteur peut lire) ; chaque compte a sa clé personnelle (seule
+  // utilisable dans l'environnement d'essai, lib/essai.js)
+  const appelsIA = [];
+  const reponseIA = (p) => ({ content: [{ type: 'text', text: 'Réponse de la Forge.' }], model: p.model, usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn' });
+  ctx.aiFactory = (cle) => ({
+    messages: {
+      create: async (p) => { appelsIA.push({ cle, ...p }); return reponseIA(p); },
+      stream: (p) => {
+        appelsIA.push({ cle, ...p });
+        const h = {};
+        return { on: (ev, fn) => { h[ev] = fn; }, finalMessage: async () => { h.text?.('Réponse de la Forge.'); return reponseIA(p); }, controller: new AbortController() };
+      },
+    },
+  });
+  const secrets = await imp(racine, 'server/services/secrets.js');
+  for (const [k, u] of Object.entries(comptes)) secrets.setSecret(ctx, 'user', u.id, 'anthropic', `sk-ant-forge-${k}-0000000000`);
+
   // le MJ peut créer des campagnes (droit 2.6), comme un MJ autonome
   ctx.db.prepare('INSERT INTO campaign_creators (user_id, max_campaigns, granted_by, granted_at) VALUES (?, 1000, ?, ?)').run(comptes.mj.id, comptes.admin.id, now());
   const cookies = Object.fromEntries(Object.entries(comptes).map(([k, u]) => [k, cookieDe(u.id)]));
@@ -129,7 +147,7 @@ export async function demarrerMonde({ racine, journal = () => {}, etats = Object
   const anonyme = clients.anonyme;
 
   const monde = {
-    racine, ctx, base, dir, server, comptes, cookies, clients, anonyme, journal, nouveauCompte, cookieDe,
+    racine, ctx, base, dir, server, comptes, cookies, clients, anonyme, journal, nouveauCompte, cookieDe, appelsIA,
     campagnes: {}, problemes: [],
     imp: (rel) => imp(racine, rel),
     /** Client d'un acteur ; `cookie` : autre session du même compte. */

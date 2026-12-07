@@ -33,7 +33,7 @@ export const ensemble = (...preps) => async (m, f, acteur, o) => {
   for (const p of preps) {
     const r = (await p(m, f, acteur, o)) || {};
     Object.assign(out.params, r.params || {});
-    for (const k of ['corps', 'cookie', 'requete', 'form']) if (r[k] !== undefined) out[k] = r[k];
+    for (const k of ['corps', 'cookie', 'requete', 'form', 'brut']) if (r[k] !== undefined) out[k] = r[k];
   }
   return out;
 };
