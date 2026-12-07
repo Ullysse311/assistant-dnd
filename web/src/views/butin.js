@@ -248,7 +248,7 @@ function stashTab(ctx) {
   const list = (q.data?.items || []).filter((x) => x.visibility === 'group' || x.mine);
   const can = W.canCreate(ctx);
   const create = can ? `<button type="button" class="btn primary" data-a="wk-stash-new">${icon('plus')}<span>${th('wiki.stash.new')}</span></button>` : '';
-  if (!list.length) return W.emptyHtml(ctx, t('wiki.stash.empty', { guild: W.guildName(ctx) }), create);
+  if (!list.length) return W.emptyHtml(ctx, t('wiki.stash.empty', { guild: W.guildName(ctx) }), create, t('wiki.stash.empty.ex'));
   const holders = [['', t('wiki.stash.noHolder')], ['guild', W.guildName(ctx)], ...W.useChars(ctx).map((c) => [c.id, c.name]), ...W.players(ctx).map((m) => [m.id, m.displayName || m.username])];
   return list.map((st) => {
     const items = st.data?.items || [];

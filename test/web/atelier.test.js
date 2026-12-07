@@ -104,7 +104,7 @@ test('états vides et erreurs : HTML échappé, exemple tiré de « <clé>.ex »
   assert.match(h, /&lt;b&gt;vide&lt;\/b&gt;/);
   assert.match(h, /c-vide-ex">a &amp; b</);
   assert.equal(exempleDe('mj.enc.empty'), ALL.fr['mj.enc.empty.ex']);
-  assert.equal(exempleDe('mj.pan.empty'), '');
+  assert.equal(exempleDe('chr.pick.none'), '');
   // chaque exemple accompagne un texte vide qui existe
   for (const k of Object.keys(part.fr).filter((x) => x.endsWith('.ex'))) assert.ok(ALL.fr[k.slice(0, -3)], `${k} sans texte vide`);
   const off = erreurHtml({ status: 0, code: 'offline' }, { retry: { a: 'wk-retry', k: '/api/x"y' }, cls: 'wk-error' });

@@ -91,6 +91,10 @@ def vides_erreurs(b):
     bad = low_contrast(p)
     assert not bad, f'contraste de l’état vide : {bad}'
     shot(p, 'etat-vide-390')
+    # relations : aucune notée dans la démo, l'état vide a aussi son exemple
+    go(p, f'#/c/{cid}/relations')
+    p.wait_for_selector('#view .c-vide .c-vide-ex', timeout=8000)
+    assert 'meunière' in p.eval_on_selector('#view .c-vide .c-vide-ex', '(e) => e.textContent')
     assert_clean(p, 'vides et erreurs')
     ctx.close()
 

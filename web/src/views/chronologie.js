@@ -98,7 +98,7 @@ export default {
     if (q.loading) return head + W.subnav(ctx, 'chronologie') + W.skelCards(3);
     if (q.error) return head + W.subnav(ctx, 'chronologie') + W.errHtml(ctx, q.error, sessKey(ctx));
     const sessions = sessionsOf(q.data?.items);
-    if (!sessions.length) return head + W.subnav(ctx, 'chronologie') + W.emptyHtml(ctx, ctx.t('wiki.chrono.empty'));
+    if (!sessions.length) return head + W.subnav(ctx, 'chronologie') + W.emptyHtml(ctx, ctx.t('wiki.chrono.empty'), '', ctx.t('wiki.chrono.empty.ex'));
     // « Corriger le résumé » depuis « Précédemment… » : l'éditeur de cette soirée s'ouvre une fois à l'arrivée
     const ask = ctx.route.params.get('corriger');
     if (ask && ctx.ui.nsAsked !== ask) {
