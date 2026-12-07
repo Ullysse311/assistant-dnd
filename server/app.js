@@ -11,6 +11,7 @@ import { createHub } from './lib/events.js';
 import { createLogger } from './lib/log.js';
 import { requireUser, requireAdmin, csrfGuard } from './lib/auth.js';
 import { withActor, idempotency, errorHandler, purgeIdempotency } from './lib/http.js';
+import { formerNames } from './lib/former.js';
 import { newToken, sha256, now, addSeconds } from './lib/ids.js';
 import { langOf, tr } from './lib/i18n.js';
 import { serveDist, sendClientFile, REVALIDATE } from './lib/precompressed.js';
@@ -90,6 +91,7 @@ export async function createApp(ctx) {
     handler: (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de requêtes. Patiente un instant.', langOf(req)) } }) }));
   api.use(csrfGuard);
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  api.use(formerNames(ctx)); // 2.8 (A10) : « Ancien membre » traduit pour un lecteur anglophone
   // rejeu des écritures (Idempotency-Key) pour les utilisateurs connectés
   const idem = idempotency(ctx);
   api.use((req, res, next) => {

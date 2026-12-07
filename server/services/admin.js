@@ -22,7 +22,8 @@ export function needConfirm(body) {
 
 function userRow(ctx, id) {
   const u = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(String(id || ''));
-  if (!u) throw notFound('Utilisateur introuvable.');
+  // 2.8 (A10) : un compte supprimé (« Ancien membre ») n'est plus un compte : aucun geste d'administration sur lui
+  if (!u || u.deleted_at) throw notFound('Utilisateur introuvable.');
   return u;
 }
 const who = (u) => ({ targetName: u.display_name, targetUsername: u.username });
@@ -94,9 +95,10 @@ function membershipsOf(ctx, ids) {
 /** Comptes (recherche sur l'identifiant, le nom affiché et l'adresse), administrateurs d'abord. */
 export function listUsers(ctx, { q } = {}) {
   const p = { t: now() };
-  let where = '';
+  // 2.8 (A10) : les comptes supprimés n'apparaissent plus (leurs traces restent sous « Ancien membre »)
+  let where = 'WHERE u.deleted_at IS NULL';
   const s = String(q ?? '').trim().slice(0, 100);
-  if (s) { where = "WHERE (u.username LIKE @q ESCAPE '\\' OR u.display_name LIKE @q ESCAPE '\\' OR COALESCE(u.email, '') LIKE @q ESCAPE '\\')"; p.q = `%${s.replace(/[\\%_]/g, (c) => '\\' + c)}%`; }
+  if (s) { where += " AND (u.username LIKE @q ESCAPE '\\' OR u.display_name LIKE @q ESCAPE '\\' OR COALESCE(u.email, '') LIKE @q ESCAPE '\\')"; p.q = `%${s.replace(/[\\%_]/g, (c) => '\\' + c)}%`; }
   const rows = ctx.db.prepare(`SELECT ${USER_COLS} FROM users u ${where} ORDER BY u.is_admin DESC, u.disabled ASC, u.display_name COLLATE NOCASE LIMIT 500`).all(p);
   const ms = membershipsOf(ctx, rows.map((r) => r.id));
   return rows.map((r) => shapeUser(r, ms));
@@ -105,7 +107,7 @@ export function listUsers(ctx, { q } = {}) {
 /** Un compte en détail : appareils connectés et applications Claude autorisées (sans aucun jeton). */
 export function getUserDetail(ctx, id) {
   const t = now();
-  const r = ctx.db.prepare(`SELECT ${USER_COLS} FROM users u WHERE u.id = @id`).get({ t, id: String(id || '') });
+  const r = ctx.db.prepare(`SELECT ${USER_COLS} FROM users u WHERE u.id = @id AND u.deleted_at IS NULL`).get({ t, id: String(id || '') });
   if (!r) throw notFound('Utilisateur introuvable.');
   const out = shapeUser(r, membershipsOf(ctx, [r.id]));
   out.devices = ctx.db.prepare('SELECT created_at AS createdAt, expires_at AS expiresAt, ua FROM auth_sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 20').all(r.id, t);

@@ -44,6 +44,12 @@ const EXACT = {
   // 2.8 (lot 7, A9) : suivi de l'IA et de son coût
   'Identifiant de modèle invalide.': 'Invalid model identifier.',
   'L’IA payée par la campagne ou le serveur est fermée ce mois-ci : ajoute ta propre clé Anthropic dans tes réglages.': 'AI paid for by the campaign or the server is closed this month: add your own Anthropic key in your settings.',
+  // 2.8 (lot 7, A10) : « Tes données » et suppression d'un compte
+  'Saisis un code de ton appli d’authentification (ou un code de secours), ou utilise ta clé d’accès.': 'Enter a code from your authenticator app (or a backup code), or use your passkey.',
+  'Tu es le dernier administrateur du serveur : nomme d’abord un autre administrateur.': 'You are the last administrator of the server: make someone else an administrator first.',
+  'Dernier administrateur du serveur : nomme d’abord un autre administrateur.': 'Last administrator of the server: make someone else an administrator first.',
+  'Recopie l’identifiant du compte pour confirmer la suppression.': 'Type the account username to confirm the deletion.',
+  'Pour ton propre compte, passe par Réglages → Confidentialité et partage → Tes données.': 'For your own account, use Settings → Privacy and sharing → Your data.',
   // 2.7 (lot 6, A4) : double authentification et clés d'accès
   'Clés d’accès indisponibles sur ce serveur : il faut une adresse en HTTPS avec un nom de domaine.': 'Passkeys are unavailable on this server: it needs an HTTPS address with a domain name.',
   'La double authentification est obligatoire pour ton compte : active-la pour continuer.': 'Two-step verification is required for your account: turn it on to continue.',
@@ -366,6 +372,9 @@ const PATTERNS = [
   // suivi de l'IA et de son coût (2.8, A9)
   [/^Plafond mensuel d’IA de la campagne atteint : (\d+) requêtes sur (\d+) ce mois-ci\. Réessaie le mois prochain, ajoute ta propre clé Anthropic ou (demande au MJ|demande à l’administrateur)\.$/, (m) => `Campaign monthly AI cap reached: ${m[1]} requests out of ${m[2]} this month. Try again next month, add your own Anthropic key or ${m[3] === 'demande au MJ' ? 'ask the GM' : 'ask the administrator'}.`],
   [/^Plafond mensuel d’IA de la campagne atteint : environ ([\d,]+) \$ sur ([\d,]+) \$ ce mois-ci \(coût estimé\)\. Réessaie le mois prochain, ajoute ta propre clé Anthropic ou (demande au MJ|demande à l’administrateur)\.$/, (m) => `Campaign monthly AI cap reached: about $${m[1].replace(',', '.')} out of $${m[2].replace(',', '.')} this month (estimated cost). Try again next month, add your own Anthropic key or ${m[3] === 'demande au MJ' ? 'ask the GM' : 'ask the administrator'}.`],
+  // suppression d'un compte (2.8, A10)
+  [/^Tu es le seul MJ de (.+) : transmets d’abord la campagne à un autre membre \(Réglages → Campagne\) ou archive-la\.$/s, (m) => `You are the only GM of ${m[1].replace(/« ([^»]*) »/g, '“$1”')}: hand the campaign over to another member first (Settings → Campaign) or archive it.`],
+  [/^Seul MJ de (.+) : transmets d’abord la campagne à un autre membre ou archive-la \(Campagnes du serveur\)\.$/s, (m) => `Only GM of ${m[1].replace(/« ([^»]*) »/g, '“$1”')}: hand the campaign over to another member first or archive it (Campaigns on this server).`],
   // courriels et message à tous (2.7, A6 + A7)
   [/^Le courriel n’est pas parti : (.+)$/s, (m) => `The email was not sent: ${smtpEn(m[1])}`],
   [/^Message trop long : (\d+) caractères au plus\.$/, (m) => `Message too long: at most ${m[1]} characters.`],

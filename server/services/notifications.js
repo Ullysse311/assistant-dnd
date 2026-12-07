@@ -7,6 +7,7 @@ import { isArchived } from '../lib/archived.js';
 import { moduleOfNotif } from '../../shared/modules.js';
 import { moduleOn } from '../lib/modules.js';
 import { sortieCoupee } from '../lib/essai.js';
+import { FORMER_NAME } from '../../shared/compte.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -106,7 +107,9 @@ const TEXT = {
 /** Titre et texte d'une notification dans la langue du destinataire (aussi utilisé par le client). */
 export function render(kind, payload, lang = 'fr') {
   const T = TEXT[lang === 'en' ? 'en' : 'fr'];
-  return (T[kind] || (() => ({ title: 'Grimoire', body: '' })))(payload || {});
+  // 2.8 (A10) : geste d'un compte supprimé depuis (services/account.js remplace le nom recopié)
+  const p = lang === 'en' && payload?.by === FORMER_NAME.fr ? { ...payload, by: FORMER_NAME.en } : payload;
+  return (T[kind] || (() => ({ title: 'Grimoire', body: '' })))(p || {});
 }
 
 /** Extrait court et lisible (Markdown simplifié, liens [[entry:…]] réduits à leur libellé). */
