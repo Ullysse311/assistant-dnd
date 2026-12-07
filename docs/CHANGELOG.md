@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 2.13.0 (8 décembre 2026) — le backend v3
+## 2.13.0 (7 décembre 2026) — le backend v3
 
 **Trois migrations, toutes additives, appliquées seules au démarrage** : 017 (tâches durables : tables `tasks`, `task_lock`, `durable_state`), 018 (temps réel : tables `rt_seq` et `rt_events`, journal court des événements) et 019 (trois colonnes calculées `data_status`, `data_date`, `data_kind` de la table des entrées et leurs index ; rien n'est réécrit, quelques secondes sur une très grosse base). **Rien d'obligatoire pour l'administrateur**, sinon déployer l'archive. Cette première mise à jour vers la 2.13 coupe encore le site quelques secondes (c'est le script de la 2.12 qui la fait) ; les suivantes sont sans coupure. Après la mise à jour, le bilan de santé indique « Contrôle de la base : pas encore passé » jusqu'à la première nuit : c'est normal.
 

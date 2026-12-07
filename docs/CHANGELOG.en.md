@@ -2,7 +2,7 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
-## 2.13.0 (8 December 2026) — backend v3
+## 2.13.0 (7 December 2026) — backend v3
 
 **Three migrations, all additive, applied on their own at start-up**: 017 (durable tasks: tables `tasks`, `task_lock`, `durable_state`), 018 (live updates: tables `rt_seq` and `rt_events`, a short event log) and 019 (three computed columns `data_status`, `data_date`, `data_kind` on the entries table and their indexes; nothing is rewritten, a few seconds on a very large database). **Nothing required from the administrator** except deploying the archive. This first update to 2.13 still takes the site down for a few seconds (the 2.12 script runs it); the following ones are seamless. After the update, the health report says "Database check: not run yet" until the first night: that is expected.
 
