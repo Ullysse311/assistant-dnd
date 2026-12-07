@@ -193,7 +193,7 @@ test('création, publication, modification collaborative, commentaire et corbeil
   const e = c.structuredContent.entry;
   assert.equal(e.visibility, 'private', 'privée par défaut');
   assert.deepEqual(e.data.tags, ['village', 'herbes']);
-  assert.equal(e.data.attitude, 'amicale');
+  assert.equal(e.data.attitude, 'friendly', 'BK3 : un mot d’attitude reconnu est rangé sous son identifiant');
   await errCall('remy', 'get_entry', { id: e.id }, /introuvable/);
   // seul l'auteur publie
   const p = await okCall('julien', 'publish_entry', { id: e.id, visibility: 'group' });
@@ -205,7 +205,7 @@ test('création, publication, modification collaborative, commentaire et corbeil
   assert.equal(u.structuredContent.entry.body, 'Herboriste.\n\nVend des potions.');
   // statut et tags fusionnés dans data
   const u2 = await okCall('julien', 'update_entry', { id: e.id, patch: { status: 'alliée', tags: ['village'] } });
-  assert.deepEqual(u2.structuredContent.entry.data, { attitude: 'amicale', tags: ['village'], status: 'alliée' });
+  assert.deepEqual(u2.structuredContent.entry.data, { attitude: 'friendly', tags: ['village'], status: 'alliée' });
   // conflit de version
   await errCall('julien', 'update_entry', { id: e.id, patch: { title: 'Vieux titre' }, if_version: 1 }, /conflict/);
   await errCall('julien', 'update_entry', { id: e.id, patch: {} }, /Rien à modifier/);

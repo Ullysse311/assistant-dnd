@@ -233,7 +233,7 @@ function importSync(ctx, actor, n, { character, R, files }) {
     const key = `${ns}:${rest}`;
     const prev = keys.get(key) || keys.get(`${LEGACY_NS}:${rest}`);
     if (prev) { idMap.set(rest, prev); out.skipped++; return prev; }
-    const e = entries.create(ctx, actor, { visibility: 'private', ...input, data: { ...(input.data || {}), importKey: key, importedFrom: label } });
+    const e = entries.create(ctx, actor, { visibility: 'private', ...input, data: { ...(input.data || {}), importKey: key, importedFrom: label } }, { importe: true });
     idMap.set(rest, e.id); keys.set(key, e.id); out.created++;
     return e.id;
   };
@@ -254,7 +254,7 @@ function importSync(ctx, actor, n, { character, R, files }) {
     else {
       sheet.importedFrom = label;
       sheet.importKey = ns;
-      const c = characters.createSync(ctx, actor, { name, sheet, shareGroup: 'status', shareGm: 'full', theme });
+      const c = characters.createSync(ctx, actor, { name, sheet, shareGroup: 'status', shareGm: 'full', theme }, null, { importe: true });
       out.character = { id: c.id, name: c.name, theme };
     }
   }

@@ -27,6 +27,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { ROLES, VISIBILITIES } from '../lib/perms.js';
 import { checkSettings } from './campaigns.js';
 import { TYPES, invalidateNames } from './entries.js';
+import { jsonDonneesPret } from '../schemas/index.js';
 import { normalize as hbNormalize, HB_KINDS } from './homebrew.js';
 import { sniff, MIMES } from './assets.js';
 import { createUser } from './users.js';
@@ -381,6 +382,8 @@ export function applyImport(ctx, admin, token, { people: choice = {}, name } = {
   const okFiles = data.assets.filter((a) => !(s.meta.warnings || []).some((w) => w.id === a.id) && fs.existsSync(path.join(filesDir, String(a.id))));
   const created = [];
   const moved = [];
+  /** @type {import('../schemas/index.js').Ecart[]} */
+  const ecarts = []; // data d'entrées hors schéma (BK3) : importées telles quelles (mises à niveau), seulement rapportées
   try {
     ctx.db.transaction(() => {
       // une entrée peut citer une soirée écrite après elle : clés étrangères vérifiées à la fin de la transaction
@@ -412,7 +415,7 @@ export function applyImport(ctx, admin, token, { people: choice = {}, name } = {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
       for (const e of parentsFirst(data.entries, eids)) {
         const ref = (id) => (id && map.has(id) && eids.has(id) ? map.get(id) : null);
-        insE.run(map.get(e.id), cid, U(e.owner_id), e.type, text(e.title, 300) || '', R(text(e.body, 200000) || ''), R(jsonCol(e.data)), e.visibility, e.collab ? 1 : 0, ref(e.parent_id), ref(e.session_id),
+        insE.run(map.get(e.id), cid, U(e.owner_id), e.type, text(e.title, 300) || '', R(text(e.body, 200000) || ''), jsonDonneesPret(e.type, R(jsonCol(e.data)), ecarts), e.visibility, e.collab ? 1 : 0, ref(e.parent_id), ref(e.session_id),
           e.character_id && map.has(e.character_id) && data.characters.some((h) => h.id === e.character_id) ? map.get(e.character_id) : null, e.pinned ? 1 : 0, Math.max(1, intOr(e.version, 1)), isoOr(e.created_at), isoOr(e.updated_at), isoOrNull(e.revealed_at));
       }
       for (const a of data.acl) if (eids.has(a.entry_id)) ctx.db.prepare('INSERT OR IGNORE INTO entry_acl (entry_id, user_id) VALUES (?, ?)').run(map.get(a.entry_id), U(a.user_id));
@@ -472,6 +475,7 @@ export function applyImport(ctx, admin, token, { people: choice = {}, name } = {
   }
   fs.rmSync(s.dir, { recursive: true, force: true });
   invalidateNames(ctx);
+  if (ecarts.length) ctx.log?.info?.(`import de campagne : ${ecarts.length} valeur(s) hors schéma gardée(s) telle(s) quelle(s)`, ecarts.slice(0, 5).map((x) => `${x.chemin} : ${x.raison}`).join(' ; '));
   const out = { id: cid, name: nm, created, counts: { ...counts(data), files: okFiles.length } };
   logAdmin(ctx, admin.id, 'campaign_imported', { campaignId: cid, detail: { campaignName: nm, accounts: created.length, ...out.counts, exportedAt: data.exportedAt || null } });
   return out;

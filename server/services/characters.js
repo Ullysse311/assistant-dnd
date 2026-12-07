@@ -12,6 +12,7 @@ import { prepareAdd, gmMayAct, summaries as creatureSummaries } from './creature
 import { undoCreatures } from '../../shared/creatures.js';
 import { assertModule } from '../lib/modules.js';
 import * as classic from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
+import { fichePrete, monterFiche } from '../schemas/index.js';
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -48,7 +49,7 @@ function classSummary(sheet) {
  */
 export function project(actor, row) {
   const level = characterLevelFor(actor, row);
-  const sheet = parseJson(row.sheet);
+  const sheet = monterFiche(parseJson(row.sheet)); // BK3 : fiche sans version (PV en un seul nombre) mise à niveau à la lecture
   const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
   if (level === 'name') return base;
   /** @type {Record<string, any>} */
@@ -99,12 +100,18 @@ export async function create(ctx, actor, input) {
 /**
  * Création synchrone (fiche fournie, ou déjà construite) : utilisable dans une transaction (import « … HQ »).
  * Une fiche fournie par le joueur perd les marques « du MJ » (bonus 'gm', XP signée : audit 2.0, M-4).
+ * Schéma de la fiche (BK3) vérifié ; `importe` : fiche d'une autre appli, mise à niveau mais jamais refusée.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} input
+ * @param {any} [built]
+ * @param {{ importe?: boolean }} [options]
  */
-export function createSync(ctx, actor, input, built = null) {
+export function createSync(ctx, actor, input, built = null, { importe = false } = {}) {
   assertCanCreate(actor);
   const name = str(input.name, { name: 'nom', min: 1, max: 80 });
   // fiche fournie par le client : l'instantané des règles d'une version de 2014 est recalculé par le serveur (T4)
-  const sheet = built || classic.refreshRules(ctx, actor, stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' }));
+  const sheet = fichePrete(built || classic.refreshRules(ctx, actor, stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' })), { mode: importe ? 'import' : 'ecriture' });
   sheet.name = name;
   const id = newId(), t = now();
   ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
@@ -227,6 +234,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
 export function saveSheetAs(ctx, actor, row, sheet, meta) { save(ctx, actor, row, sheet, meta || {}); }
 
 function save(ctx, actor, row, sheet, { q, d, i18n }) {
+  sheet = fichePrete(sheet, { avant: parseJson(row.sheet) }); // BK3 : ce qui était déjà enregistré n'est jamais refusé
   const t = now();
   ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);
   ctx.db.prepare('DELETE FROM character_revisions WHERE character_id = ? AND id NOT IN (SELECT id FROM character_revisions WHERE character_id = ? ORDER BY id DESC LIMIT 200)').run(row.id, row.id);

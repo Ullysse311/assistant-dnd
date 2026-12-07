@@ -11,6 +11,7 @@ import { excerptOf } from '../../shared/excerpt.js';
 import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
 import { pollView } from './pollview.js';
+import { donneesPretes, monterDonnees, sansVersion, CLE_VERSION } from '../schemas/index.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll', 'plan', 'ambiance', 'follower'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
@@ -142,7 +143,7 @@ function protectedSplit(text) {
 export function present(ctx, actor, row, { full = true } = {}) {
   const out = {
     id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name ?? userName(ctx, row.owner_id),
-    type: row.type, title: row.title, data: projectEntryData(actor, row, parseJson(row.data)), visibility: row.visibility, collab: !!row.collab,
+    type: row.type, title: row.title, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(row.data)))), visibility: row.visibility, collab: !!row.collab,
     parentId: row.parent_id, sessionId: row.session_id, characterId: row.character_id, pinned: !!row.pinned,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, revealedAt: row.revealed_at, deletedAt: row.deleted_at,
     canWrite: canWriteEntry(actor, row), mine: row.owner_id === actor.userId,
@@ -312,8 +313,15 @@ function guardRegisterParent(ctx, actor, type, parentId) {
   if (pr && pr.type === 'collection' && pr.owner_id !== actor.userId) throw forbidden('Tu ne peux ajouter une entrée qu’à tes propres registres.');
 }
 
-/** Création. Visibilité par défaut : privée (ou la préférence de l'utilisateur, passée par l'appelant). */
-export function create(ctx, actor, input, { trusted = false } = {}) {
+/**
+ * Création. Visibilité par défaut : privée (ou la préférence de l'utilisateur, passée par l'appelant).
+ * `importe` (import « … HQ ») : data mise à niveau mais jamais refusée par son schéma (anciennes données d'une autre appli).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} input
+ * @param {{ trusted?: boolean, importe?: boolean }} [options]
+ */
+export function create(ctx, actor, input, { trusted = false, importe = false } = {}) {
   assertCanCreate(actor);
   const v = normalizeInput(ctx, actor, input, { creating: true });
   assertTypeOn(ctx, actor.campaignId, v.type); // 2.6 (A14) : type d'un module éteint par le MJ
@@ -341,6 +349,8 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   // bilan de la soirée : data.recapCard ne s'écrit que par services/recap.js (MJ), jamais à la création d'une entrée ;
   // soirée d'une sortie (2.6, M13) : data.expeditionId seulement par services/sessions.js start (vérifié là)
   if (v.type === 'session' && v.data && typeof v.data === 'object') { delete v.data.recapCard; if (!trusted) delete v.data.expeditionId; }
+  // schéma de domaine du type (BK3) : anciennes valeurs libres reconnues, version des données, refus clair sinon
+  v.data = donneesPretes(v.type, v.data || {}, { mode: importe ? 'import' : 'ecriture' });
   const t = now();
   const id = newId();
   const visibility = v.visibility || 'private';
@@ -423,8 +433,10 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     }
   }
   // 2.6 (M13) : le MJ invité tranche sur l'expédition qu'il mène comme un MJ (ses clés réservées restent gardées ci-dessus)
-  if (v.data !== undefined && !actor.isGm && !(row.type === 'expedition' && leadsExpedition(actor, row.id))) guardData(actor, row, parseJson(row.data), v.data);
+  if (v.data !== undefined && !actor.isGm && !(row.type === 'expedition' && leadsExpedition(actor, row.id))) guardData(actor, row, monterDonnees(row.type, parseJson(row.data)), v.data);
   if (v.data !== undefined) guardTithe(ctx, actor, type, v.data, parseJson(row.data));
+  // schéma de domaine du type (BK3) : une valeur déjà enregistrée, même ancienne, n'est jamais refusée
+  if (v.data !== undefined) v.data = donneesPretes(type, v.data, { avant: parseJson(row.data) });
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
   // 2.11 : le résumé d'une soirée terminée (data.recap, lu par la Chronologie, le Livre, « Précédemment… » et les listes)
@@ -532,7 +544,7 @@ function guardData(actor, row, before, after) {
   const isOwner = row.owner_id === uid;
   const gmOnly = () => { throw forbidden('Seul le MJ peut trancher.'); };
   const onlyKeys = (allowed) => {
-    for (const k of new Set([...Object.keys(before || {}), ...Object.keys(after || {})])) if (!allowed.includes(k) && !same(before[k], after[k])) throw forbidden('Tu ne peux modifier que ta propre réponse.');
+    for (const k of new Set([...Object.keys(before || {}), ...Object.keys(after || {})])) if (k !== CLE_VERSION && !allowed.includes(k) && !same(before[k], after[k])) throw forbidden('Tu ne peux modifier que ta propre réponse.');
   };
   switch (row.type) {
     case 'rumor': case 'theory':

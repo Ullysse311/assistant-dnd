@@ -2,6 +2,7 @@
 // Les services écrivent en français ; la traduction se fait à la sortie (erreurs, notifications, exports).
 
 import { offMessageEn } from '../../shared/modules.js';
+import { raisonEn } from '../schemas/outils.js';
 
 /** Langue préférée d'un en-tête Accept-Language (valeurs q respectées, « * » ignoré) : fr par défaut. */
 export function fromAcceptLanguage(header) {
@@ -440,6 +441,9 @@ const PATTERNS = [
   [/^Le courriel n’est pas parti : (.+)$/s, (m) => `The email was not sent: ${smtpEn(m[1])}`],
   [/^Message trop long : (\d+) caractères au plus\.$/, (m) => `Message too long: at most ${m[1]} characters.`],
   [/^Date de fin : (\d+) jours au plus\.$/, (m) => `End date: at most ${m[1]} days ahead.`],
+  // schémas de domaine (2.13, BK3) : data d'une entrée ou fiche de personnage refusée, champ et raison
+  [/^Données invalides \(([a-z_]+)\) : (.+) — (.+)\.$/s, (m) => `Invalid data (${m[1]}): ${m[2]} — ${raisonEn(m[3])}.`],
+  [/^Fiche invalide : (.+) — (.+)\.$/s, (m) => `Invalid character sheet: ${m[1]} — ${raisonEn(m[2])}.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */
