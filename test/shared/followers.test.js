@@ -25,17 +25,21 @@ test('réglages : le moral (règle maison) est éteint par défaut, seul true l�
   assert.equal(cleanFollowerRules([]), null);
 });
 
-test('salaires : ceux de la table « Services » du SRD 5.1 (maison en 5.2.1), réglables par le MJ', () => {
-  const services = items(read('rulesets/srd51/srd-regles.json')).find((x) => x.id === 'r-expenses-services').d;
-  assert.match(services, /Skilled\s*\|\s*2 gp per day/i);
-  assert.match(services, /Untrained\s*\|\s*2 sp per day/i);
-  assert.deepEqual(wagePresets({}), { skilled: 200, untrained: 20, src: 'house' });
-  assert.equal(wagePresets({ ruleset: 'srd51' }).src, 'rules');
+test('salaires : ceux des règles de la version (table « Hirelings » du SRD 5.2.1, « Services » des versions de 2014), réglables par le MJ', () => {
+  // versions de 2014 : table « Services » de leurs données ; SRD 5.2.1 : table « Hirelings » (p. 102), vérifiée contre le
+  // PDF dans srd-pdf.test.js (revue 2.10 : ce n'est pas une valeur maison)
+  for (const rs of ['srd51', 'a5e', 'bfrd']) {
+    const services = items(read(`rulesets/${rs}/srd-regles.json`)).find((x) => x.id === 'r-expenses-services').d;
+    assert.match(services, /Skilled\s*\|\s*2 gp per day/i, rs);
+    assert.match(services, /Untrained\s*\|\s*2 sp per day/i, rs);
+    assert.deepEqual(wagePresets({ ruleset: rs }), { skilled: 200, untrained: 20, src: 'rules' }, rs);
+  }
+  assert.deepEqual(wagePresets({}), { skilled: 200, untrained: 20, src: 'rules' });
   assert.deepEqual(wagePresets({ downtime: { skilledCp: 300 } }), { skilled: 300, untrained: 20, src: 'gm' });
-  assert.deepEqual(wageFor('porter', {}), { cp: 20, kind: 'untrained', src: 'house' });
-  assert.deepEqual(wageFor('guard', {}), { cp: 200, kind: 'skilled', src: 'house' });
-  // le SRD 5.2.1 n'a pas de table des salaires : rien sur les « hirelings » dans ses données
-  assert.doesNotMatch(fs.readFileSync(new URL('../../web/data/srd-equipement.json', import.meta.url), 'utf8'), /hireling/i);
+  assert.deepEqual(wageFor('porter', {}), { cp: 20, kind: 'untrained', src: 'rules' });
+  assert.deepEqual(wageFor('guard', {}), { cp: 200, kind: 'skilled', src: 'rules' });
+  // un contrat signé avant la revue 2.10 garde sa source « maison »
+  assert.equal(normalizeFollower({ role: 'guard', wage: { cp: 200, kind: 'skilled', src: 'house' } }, {}).wage.src, 'house');
 });
 
 test('blocs proposés par rôle : présents dans chaque version de règles du dépôt', () => {
@@ -73,7 +77,7 @@ test('normalizeFollower : forme bornée, valeurs par défaut, payeur et part vé
   assert.equal(f.show, 'full');
   assert.equal(f.status, 'hired');
   assert.equal(f.morale, undefined, 'moral éteint : pas de jauge');
-  assert.deepEqual(f.wage, { cp: 200, kind: 'skilled', src: 'house' });
+  assert.deepEqual(f.wage, { cp: 200, kind: 'skilled', src: 'rules' });
   const g = normalizeFollower({ role: 'x', dues: [{ id: 'd1', cp: 5 }, { id: 'd2', cp: 5, charId: 'c1', userId: 'u1' }] }, { followers: { morale: true } });
   assert.equal(g.role, 'other');
   assert.equal(g.dues.length, 1, 'une demande sans payeur est écartée');

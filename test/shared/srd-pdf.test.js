@@ -284,3 +284,17 @@ test('fiche 2024 : multiclassage, table Multiclass Spellcaster et exemples du PD
   assert.equal(cp.hp.max, (8 + 2) + 4 * (5 + 2) + 5 * (6 + 2));
   assert.equal(cp.casterLevel, 5 + 3, 'moitié des niveaux de paladin arrondie au supérieur');
 });
+
+test('salaires des employés : table « Hirelings » du PDF = valeurs par défaut des intermèdes et des suivants en 2024 (revue 2.10)', { skip }, async () => {
+  const { dtDefaults, DT_SOURCES } = await import('../../shared/downtime.js');
+  const { wagePresets } = await import('../../shared/followers.js');
+  const i0 = L.findIndex((l, i) => l.t === 'Hirelings' && L[i + 1]?.t === 'Service Cost');
+  assert.ok(i0 > 0, 'table Hirelings du PDF');
+  const row = (name) => /(\d+) (GP|SP|CP) per day$/.exec(L.slice(i0, i0 + 6).find((l) => l.t.startsWith(name)).t);
+  const cp = (m) => Number(m[1]) * { GP: 100, SP: 10, CP: 1 }[m[2]];
+  const want = { skilled: cp(row('Skilled hireling')), untrained: cp(row('Untrained hireling')) };
+  assert.deepEqual(want, { skilled: 200, untrained: 20 });
+  assert.deepEqual([dtDefaults('2024').skilledCp, dtDefaults('2024').untrainedCp], [want.skilled, want.untrained]);
+  assert.deepEqual([DT_SOURCES[2024].skilledCp, DT_SOURCES[2024].untrainedCp], ['rules', 'rules']);
+  assert.deepEqual(wagePresets({}), { ...want, src: 'rules' });
+});

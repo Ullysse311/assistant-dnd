@@ -25,9 +25,10 @@
      morale    (règle maison, réglage du MJ) { value, hints: [{ id, k, d, at }], test?: { dice, roll, value, ok, at }, balks?, log }
      past      sorties passées : [{ expId, title, days, at, status }] ; endedAt, endReason
    Règles lues dans les données du dépôt :
-   - Salaires (SRD 5.1, « Services » : Hireling Skilled 2 gp per day, Untrained 2 sp per day) ; le SRD 5.2.1 ne fixe pas
-     de salaire : valeurs reprises du SRD 5.1, dites « maison », réglables par le MJ (mêmes réglages que « Travailler »
-     des intermèdes, settings.downtime.skilledCp / untrainedCp, puis par suivant).
+   - Salaires : table « Hirelings » du SRD 5.2.1 (p. 102 : Skilled hireling 2 GP per day, Untrained hireling 2 SP per day)
+     et table « Services » des versions de 2014 (SRD 5.1, A5E, BFRD : mêmes valeurs dans leurs données) ; réglables par
+     le MJ (mêmes réglages que « Travailler » des intermèdes, settings.downtime.skilledCp / untrainedCp, puis par
+     suivant). Revue 2.10 : le SRD 5.2.1 a bien une table des salaires (src 'rules', plus 'house').
    - Capacité de charge (SRD 5.2.1, glossaire « Carrying Capacity ») : Force × 15 lb (Small, Medium), × 7,5 (Tiny), × 30
      (Large), × 60 (Huge), × 120 (Gargantuan).
    - Torche (SRD 5.2.1, « Torch ») : lumière vive 20 ft, faible 20 ft de plus (shared/vision.js LIGHT_PRESETS).
@@ -36,7 +37,6 @@
      ou le refus d'avancer. Rien n'est appliqué tout seul. */
 import { normalizeCreature, creatureHpState, creatureName } from './creatures.js';
 import { dtRules } from './downtime.js';
-import { rulesetOf } from './rulesets.js';
 
 export const FOLLOWER_ROLES = Object.freeze(['porter', 'torch', 'guard', 'guide', 'merc', 'other']);
 export const FOLLOWER_STATUS = Object.freeze(['hired', 'ended', 'dismissed', 'left', 'dead']);
@@ -87,14 +87,14 @@ export function cleanFollowerRules(v) {
   return followerRules({ followers: v });
 }
 /**
- * Salaires proposés (cuivre par jour) : { skilled, untrained, src } — src 'rules' (campagne en SRD 5.1 : table
- * « Services »), 'house' (valeur maison reprise du SRD 5.1 : le SRD 5.2.1 n'a pas de table des salaires) ou 'gm'
- * (réglage du MJ, le même que « Travailler » des intermèdes).
+ * Salaires proposés (cuivre par jour) : { skilled, untrained, src } — src 'rules' (règles de la version : table « Hirelings »
+ * du SRD 5.2.1, table « Services » des versions de 2014) ou 'gm' (réglage du MJ, le même que « Travailler » des
+ * intermèdes). 'house' ne reste que sur les contrats signés avant la revue 2.10.
  */
 export function wagePresets(settings) {
   const r = dtRules(settings);
   const custom = r.custom.includes('skilledCp') || r.custom.includes('untrainedCp');
-  const src = custom ? 'gm' : rulesetOf(settings)?.id === 'srd51' ? 'rules' : 'house';
+  const src = custom ? 'gm' : 'rules';
   return { skilled: r.skilledCp, untrained: r.untrainedCp, src };
 }
 /** Salaire proposé pour un rôle : { cp, kind, src }. */
