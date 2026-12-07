@@ -67,8 +67,15 @@ export function apply(prefsOrId, character = null) {
   root.dataset.famille = themeInfo(id).famille;
   current = id;
   syncChrome();
+  syncIcon(themeInfo(id).famille);
   for (const fn of listeners) fn(id);
   return id;
+}
+/** Icône de l'onglet aux couleurs de la famille (3.0, VP16 : web/icons/famille-<id>.svg). L'appli installée garde l'icône
+    commune du manifeste (le manifeste est le même pour tous). */
+function syncIcon(f) {
+  const link = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+  if (link && FAMILLES.includes(f)) link.setAttribute('href', `icons/famille-${f}.svg`);
 }
 /** Couleur de la barre du navigateur (meta theme-color) : celle du thème, assombrie par l'ambiance de nuit. */
 function syncChrome() {

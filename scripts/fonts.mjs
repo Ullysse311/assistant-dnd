@@ -16,15 +16,18 @@ const EXTRA = String(process.env.FONTSOURCE_EXTRA || '').split(':').filter(Boole
 const pkgDir = (s) => [NM, ...EXTRA].map((d) => path.join(d, s)).find((d) => fs.existsSync(path.join(d, 'files'))) || path.join(NM, s);
 
 // famille : [graisses normales], [graisses italiques]
+// 3.0 (VP16) : seulement les polices de la charte (docs/DIRECTION_ARTISTIQUE.md § Typographie), deux par famille de thèmes
+// au plus, et les graisses réellement utilisées. Les paquets @fontsource des anciennes polices peuvent quitter les
+// devDependencies.
 export const FONTS = {
-  'Alegreya SC': [[500, 700]], 'Alegreya Sans': [[400, 500, 700, 800], [400]], 'Almendra SC': [[400]], 'Atkinson Hyperlegible': [[400, 700], [400]],
-  // 2.0 : police de texte par défaut (Braille Institute, SIL OFL 1.1) ; l'ancienne reste pour les thèmes qui la nomment
-  'Atkinson Hyperlegible Next': [[400, 600, 700], [400]],
-  Bitter: [[400, 600], [400]], Cinzel: [[500, 700]], 'Cormorant SC': [[500, 700]], 'Crimson Pro': [[400, 600], [400]], 'EB Garamond': [[400, 600], [400]],
-  Fondamento: [[400]], 'Fredericka the Great': [[400]], 'IBM Plex Sans': [[400, 600], [400]], 'IM Fell English SC': [[400]], Lato: [[400, 700], [400]],
-  Lexend: [[400, 600]], 'Lilita One': [[400]], Marcellus: [[400]], 'Marcellus SC': [[400]], Metamorphous: [[400]], Mulish: [[400, 700], [400]],
-  Nunito: [[400, 700], [400]], Pacifico: [[400]], 'Patrick Hand': [[400]], Quicksand: [[500, 700]], Rye: [[400]], Shojumaru: [[400]],
-  'Source Sans 3': [[400, 600], [400]], Spectral: [[400, 600], [400]], 'Spectral SC': [[500]], Syne: [[600, 800]],
+  // Registre et Nuit (défaut) : Atkinson Hyperlegible Next (Braille Institute, SIL OFL 1.1) + Bitter (titres et chiffres)
+  'Atkinson Hyperlegible Next': [[400, 600, 700], [400]], Bitter: [[400, 600], [400]],
+  Cinzel: [[700]], 'EB Garamond': [[400, 600], [400]], // Parchemin enluminé
+  'Marcellus SC': [[400]], Spectral: [[400, 600], [400]], // Atlas
+  Metamorphous: [[400]], 'Alegreya Sans': [[400, 700], [400]], // Forge (et Taverne pour le texte)
+  'Cormorant SC': [[700]], Mulish: [[400, 700], [400]], // Nuit féerique
+  'Fredericka the Great': [[400]], // Taverne
+  'Almendra SC': [[400]], 'Crimson Pro': [[400, 600], [400]], // Antre du MJ
 };
 const RANGE = 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
 const slug = (f) => f.toLowerCase().replace(/\s+/g, '-');

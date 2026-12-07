@@ -75,7 +75,10 @@ let themeCache = null;
 function themeIds(ctx) {
   if (themeCache) return themeCache;
   try {
-    themeCache = fs.readdirSync(path.join(ctx.config.webDir, 'src', 'themes')).filter((f) => f.endsWith('.css') && f !== 'base.css').map((f) => f.slice(0, -4));
+    // 3.0 : un fichier par famille de thèmes ; les thèmes sont les classes .theme-<id> qu'ils déclarent
+    const dir = path.join(ctx.config.webDir, 'src', 'themes');
+    themeCache = [...new Set(fs.readdirSync(dir).filter((f) => f.endsWith('.css') && f !== 'base.css')
+      .flatMap((f) => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\.theme-([a-z0-9-]+)/g)].map((m) => m[1])))];
   } catch { themeCache = ['tobin', 'mass-baf']; }
   return themeCache;
 }

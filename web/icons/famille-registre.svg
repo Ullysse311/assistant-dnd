@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Grimoire de la Guilde · Registre</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24324d"/><stop offset="1" stop-color="#131b2c"/></linearGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3192e"/><stop offset="1" stop-color="#6e1020"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M256 70 404 124v108c0 96-62 163-148 206C170 395 108 328 108 232V124z" fill="url(#sh)" stroke="#d9b45a" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M256 104 376 148v84c0 78-49 133-120 170-71-37-120-92-120-170v-84z" fill="none" stroke="#d9b45a" stroke-opacity=".45" stroke-width="4"/>
+  <path d="M168 210c32-14 62-14 88 6v128c-26-20-56-20-88-6z" fill="#fcf8ee" stroke="#131b2c" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M344 210c-32-14-62-14-88 6v128c26-20 56-20 88-6z" fill="#fcf8ee" stroke="#131b2c" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M188 242h46M188 266h46M188 290h36M278 242h46M278 266h46M278 290h36" stroke="#46506a" stroke-width="7" stroke-linecap="round"/>
+  <path d="M256 138l10 21 23 3-17 16 4 23-20-11-20 11 4-23-17-16 23-3z" fill="#f2c14e"/>
+</svg>
