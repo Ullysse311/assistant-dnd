@@ -609,7 +609,9 @@ export function privateNotesPanel(ctx, entryId, o = {}) {
   const key = ctx.path(`/entries?parent=${encodeURIComponent(entryId)}&owner=me&full=1&limit=${o.limit || 50}`);
   const q = ctx.use(key);
   const title = o.title || flavor(ctx, 'priv', 'espace.pn.title');
-  const items = (q.data?.items || []).filter((e) => e.visibility !== 'group' && !e.deletedAt).map(remember);
+  // seulement les notes : une fiche rattachée d'un autre type (suivant d'une expédition, repère d'une carte…) n'est pas
+  // « ce que je sais en privé »
+  const items = (q.data?.items || []).filter((e) => e.type === 'note' && e.visibility !== 'group' && !e.deletedAt).map(remember);
   const list = q.loading ? skel(2) : q.error ? `<p class="wd-err">${esc(q.error.message)}</p>`
     : items.length ? `<ul class="esp-pn-list">${items.map((e) => `<li data-key="pn-${esc(e.id)}"><div class="prose">${mdEntry(ctx, e, e.body || e.title)}</div>
         <div class="row between"><small class="muted">${esc(ctx.fmtRel(e.updatedAt))}</small><span class="row nowrap">${visChip(ctx, e)}

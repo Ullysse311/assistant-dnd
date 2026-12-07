@@ -30,6 +30,8 @@ Object.assign(P, {
   wkImage: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5a1.5 1.5 0 1 0 0 .01',
   // « Base commune » : une étagère de livres (distincte du livre seul des « Règles »)
   wkBase: 'M3.5 20.5h17M5.5 20.5V5h3.5v15.5M9 20.5V3.5h3.5v17M13.4 6.3l3.4-.9 3.7 14.2-3.4.9zM5.5 8.5H9M9 7.5h3.5M5.5 17H9M9 17.5h3.5',
+  // piège maison (même dessin que la carte, dont le morceau n'est chargé qu'à l'ouverture)
+  wkTrap: 'M3 17h18M5 17l2-6M19 17l-2-6M7 11l2 3 3-4 3 4 2-3M12 6v4M9.5 6h5',
 });
 
 // ------------------------------------------------------------ types d'entrées
@@ -40,9 +42,12 @@ export const TYPE_ICON = {
   quote: 'wkQuote', session: 'calendar', loot: 'coin', note: 'note', event: 'clock', relation: 'wkGraph', stash: 'wkChest', debt: 'wkScale', handout: 'scroll',
   map: 'map', pin: 'pin', expedition: 'map', question: 'question', calendar: 'calendar', achievement: 'star', encounter: 'sword', reminder: 'clock', counter: 'grid', table: 'dice',
   collection: 'grid', collection_item: 'grid', poll: 'plPoll', // sondage éclair (2.8, J8)
+  // types écrits par leur propre écran (2.4 à 2.9) : mêmes icônes que leur écran
+  list: 'list', shop: 'coin', clock: 'hourglass', downtime: 'hammer', trap: 'wkTrap', plan: 'mjChecklist', ambiance: 'volume', follower: 'users',
 };
 export const typeIcon = (type) => TYPE_ICON[type] || 'note';
-export const typeLabel = (type) => (has('wiki.type.' + type) ? t('wiki.type.' + type) : String(type || ''));
+/** Nom d'un type d'entrée (« PNJ », « Suivant ») ; les types récents n'ont parfois que leur nom de l'espace personnel. */
+export const typeLabel = (type) => (has('wiki.type.' + type) ? t('wiki.type.' + type) : has('espace.type.' + type) ? t('espace.type.' + type) : String(type || ''));
 export const typesLabel = (type) => (has('wiki.types.' + type) ? t('wiki.types.' + type) : typeLabel(type));
 
 // ------------------------------------------------------------ rôles, membres, personnages
@@ -88,6 +93,8 @@ export async function resolveNewVis(ctx, vis, title = '') {
 export { creatureStatus, CREATURE_STATUSES } from './_wikilib.js';
 /** L'écran existe et n'est pas celui d'un module éteint par le MJ (2.6, A14). */
 export const hasView = (id) => views.has(id) && viewOn(id);
+/** Nom d'un écran tel que la navigation le montre (« Suivants », « Ambiance »), même s'il n'a pas de clé nav.<écran>. */
+export const viewTitle = (id) => { const v = views.get(id); return t(v ? v.navTitle || v.title : 'nav.' + id); };
 export const members = (ctx) => ctx.campaign?.members || [];
 /** Joueurs et MJ (ceux qui prennent part au butin, aux dettes…). */
 export const players = (ctx) => members(ctx).filter((m) => m.role !== 'guest');

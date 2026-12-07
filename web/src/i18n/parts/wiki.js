@@ -133,6 +133,7 @@ const K = {
   'wiki.body.empty': ['Pas encore de texte.', 'No text yet.'],
   'wiki.body.emptyCan': ['Pas encore de texte : complète la page avec ce que tu sais.', 'No text yet: add what you know.'],
   'wiki.creature.noStats': ['Les statistiques restent dans l’antre du MJ.', 'Stats stay behind the GM screen.'],
+  'wiki.ownScreen': ['Cette fiche se tient depuis l’écran « {view} ».', 'This page is kept from the “{view}” screen.'],
   'wiki.portrait.add': ['Ajouter une image', 'Add a picture'],
   'wiki.portrait.change': ['Changer l’image', 'Change picture'],
   'wiki.portrait.remove': ['Retirer l’image', 'Remove picture'],
