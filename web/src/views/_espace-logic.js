@@ -74,7 +74,7 @@ export function safeUrl(url) {
     return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
   } catch (e) { return ''; }
 }
-/** Nom d'hôte lisible d'une URL (« dndbeyond.com »). */
+/** Nom d'hôte lisible d'une URL (« example.org »). */
 export function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 
 /** État d'un rappel par rapport à maintenant : 'done' | 'late' | 'today' | 'soon' (7 jours) | 'later' | 'none'. */

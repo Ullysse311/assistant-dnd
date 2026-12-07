@@ -435,7 +435,10 @@ test('exporter : MJ ou administrateur, mot de passe redemandé ; données privé
   assert.equal((await download(sarah, `/api/admin/campaigns/${P.cid}/export`, ok({ password: PW }))).status, 403);
   assert.equal((await download(P.gm, `/api/admin/campaigns/${P.cid}/export`, ok({ password: PW }))).status, 200);
   assert.ok((await audit()).includes('campaign_exported'));
-  assert.equal(fs.readdirSync(path.join(srv.dir, 'tmp')).filter((f) => f.startsWith('export-')).length, 0, 'archive temporaire effacée');
+  // l'archive est effacée à la fermeture de la réponse (« close »), qui peut suivre de peu la fin du téléchargement
+  const restantes = () => fs.readdirSync(path.join(srv.dir, 'tmp')).filter((f) => f.startsWith('export-')).length;
+  for (let i = 0; i < 50 && restantes(); i++) await new Promise((res) => setTimeout(res, 20));
+  assert.equal(restantes(), 0, 'archive temporaire effacée');
   exported = { buf: r.buf, data };
 });
 
