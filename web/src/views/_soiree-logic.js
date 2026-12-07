@@ -308,6 +308,12 @@ export function notifText(n, t) {
     const tt = p.title?.[t('dt.lang') === 'en' ? 'en' : 'fr'] || p.title?.fr || '';
     return { title: t(`dt.notif.${act}`, { by: p.by || '', title: tt }), body: p.note ? String(p.note) : ['declared', 'resumed'].includes(act) ? t('dt.notif.days', { n: p.days || 0 }) : '' };
   }
+  // 2.9 (M12) : suivants (paiement demandé, payé, refusé ; suivant confié) ; somme écrite dans les deux langues par le serveur
+  if (n?.kind === 'follower') {
+    const act = ['pay', 'paid', 'refused', 'entrusted'].includes(p.action) ? p.action : 'pay';
+    const amount = p.amount?.[t('fl.lang') === 'en' ? 'en' : 'fr'] || p.amount?.fr || '';
+    return { title: t(`fl.notif.${act}`, { by: p.by || '', name: p.name || '', amount }), body: act === 'pay' ? t('fl.notif.payBody', { char: p.char || '' }) : act === 'entrusted' ? t('fl.notif.entrustedBody', { by: p.by || '' }) : '' };
+  }
   const kind = NOTIF_KINDS.includes(n?.kind) ? n.kind : 'other';
   const title = String(p.title || '').replace(/ commence$/, '');
   const vars = { name: p.name || '', round: p.round ?? '', by: p.by || '', title };
@@ -329,6 +335,7 @@ export function notifTarget(n) {
   if (n?.kind === 'game_event') return { view: 'ecran-mj', id: null }; // 2.4 (M7) : Outils → Horloges
   if (n?.kind === 'campaign_transferred') return { view: 'settings', id: 'campagne' }; // 2.6 (A8) : Réglages → Campagne
   if (n?.kind === 'downtime') return { view: 'intermedes', id: null }; // 2.4 (J1)
+  if (n?.kind === 'follower') return { view: 'suivants', id: null }; // 2.9 (M12) : paiement à accepter, suivant confié
   if (n?.kind === 'session') return { view: 'session', id: null };
   if (n?.kind === 'recap') return { view: 'bilan', id: p.sessionId || null }; // bilan de la soirée publié par le MJ
   if (p.entryId && p.type === 'map') return { view: 'carte', id: p.entryId }; // carte révélée (chantier D)

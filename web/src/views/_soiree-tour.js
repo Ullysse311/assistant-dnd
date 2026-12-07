@@ -31,6 +31,7 @@ import { soirHooks } from './_soiree.js';
 import { srdRef, peekName, condRule, ruleOf } from './_peek.js';
 import { savedRollsHtml } from './_jets-enreg.js'; // jets enregistrés (2.3, J6)
 import { creaturesTurnHtml, wildShapeArgs } from './_creatures.js'; // créatures du personnage (2.5, J3)
+import { followersTurnHtml } from './_suivants.js'; // suivants confiés par le MJ (2.9, M12)
 
 const signA = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const actionTerm = (id) => ACTIONS_COMBAT.find((a) => a.id === id) || { en: id, fr: id };
@@ -134,6 +135,7 @@ export function myTurnHtml(ctx, char, { combat = null, key = 'sv-turn', inMe = f
     ${sayHtml(ctx, sayP)}
     ${savedRollsHtml(ctx, char, { compact: true, key: `${key}-sr` })}
     ${creaturesTurnHtml(ctx, char, combat, { key: `${key}-cr` })}
+    ${followersTurnHtml(ctx, combat, { key: `${key}-fl` })}
     ${!inCombat ? `<p class="hint">${th('soir.turn.outsideHint')}</p>` : !myTurn ? `<p class="hint">${th('soir.turn.waitHint')}</p>` : ''}
     ${end}`;
   if (inMe) return `<div class="tb-sec sv-turn sv-in${myTurn ? ' sv-mine' : ''}" data-key="${esc(key)}" aria-labelledby="${esc(key)}-h">${head.replace('<div class="card-h">', '<div class="card-h sv-sub">').replace('<h2 ', '<h3 class="so-h3" ').replace('</h2>', '</h3>')}${inner}</div>`;

@@ -625,7 +625,8 @@ async function placeCombatants(ctx, map, m, bd) {
   for (const c of todo.sort((a, b) => (a.kind === 'pc' ? 0 : 1) - (b.kind === 'pc' ? 0 : 1))) {
     // personnage déjà posé (sans lien) : il est relié plutôt que posé une seconde fois
     const same = c.kind === 'pc' && c.characterId ? bd.b.tokens.find((t) => t.charId === c.characterId && !t.combatantId)
-      : c.creature ? bd.b.tokens.find((t) => t.cr === `${c.creature.charId}:${c.creature.id}` && !t.combatantId) : null;
+      : c.creature ? bd.b.tokens.find((t) => t.cr === `${c.creature.charId}:${c.creature.id}` && !t.combatantId)
+        : c.follower ? bd.b.tokens.find((t) => t.fl === c.follower.id && !t.combatantId) : null; // suivant (2.9, M12)
     if (same) { links.push({ id: same.id, combatantId: c.id }); continue; }
     const mon = c.srd?.id ? byId.get(c.srd.id) : null;
     const t = tokenFromCombatant(c, { id: newTokId(), x: 0, y: 0, size: mon ? sizeFromSrd(mon.sz) : c.size ? sizeFromSrd(c.size) : 'M' });
@@ -645,6 +646,7 @@ async function startFight(ctx, map, bd) {
   const list = toks.map((t) => {
     if (t.k === 'pc') return { kind: 'pc', characterId: t.charId, init: null };
     if (t.cr) { const [charId, id] = t.cr.split(':'); return { creature: { charId, id }, init: null }; } // son joueur lance son initiative
+    if (t.fl) return { follower: { id: t.fl }, init: null }; // suivant (2.9, M12) : le MJ ou son joueur lance l'initiative
     const kind = t.k === 'npc' ? 'ally' : 'npc';
     if (t.srd && byId.get(t.srd)) {
       const c = encCombatants([{ srd: t.srd, count: 1, name: t.name, hidden: !!t.hidden }], byId, roll)[0];
@@ -662,7 +664,7 @@ async function startFight(ctx, map, bd) {
   const pool = [...(res.order || [])];
   const links = [];
   for (const t of toks) {
-    const i = pool.findIndex((c) => (t.k === 'pc' ? c.characterId === t.charId : t.cr ? c.creature && `${c.creature.charId}:${c.creature.id}` === t.cr : c.kind !== 'pc' && !c.creature && c.name === (t.name || ctx.t('plateau.k.' + t.k))));
+    const i = pool.findIndex((c) => (t.k === 'pc' ? c.characterId === t.charId : t.cr ? c.creature && `${c.creature.charId}:${c.creature.id}` === t.cr : t.fl ? c.follower?.id === t.fl : c.kind !== 'pc' && !c.creature && !c.follower && c.name === (t.name || ctx.t('plateau.k.' + t.k))));
     if (i >= 0) { links.push({ id: t.id, combatantId: pool[i].id }); pool.splice(i, 1); }
   }
   if (links.length) await send(ctx, map, { op: 'link', links });
