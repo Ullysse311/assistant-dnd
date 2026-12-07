@@ -30,6 +30,8 @@ export const PRICES = '/api/admin/ai-prices';
 const campUsage = (cid) => `/api/campaigns/${cid}/ai-usage?months=6`;
 const delInfo = (uid) => `/api/admin/users/${uid}/deletion`;
 const sub = (title, body, key) => `<div class="sec" data-key="${key}"><h3>${title}</h3>${body}</div>`;
+/** Deux-points selon la langue (« Ta clé : » / « Your key: »). */
+const colon = () => (lang() === 'en' ? ': ' : ' : ');
 const usd = (x) => usdText(x, lang());
 const cents = (x) => centsText(x, lang());
 const numOrNull = (v) => (String(v ?? '').trim() === '' ? null : Number(v));
@@ -180,7 +182,7 @@ async function deleteOther(ctx, uid, name, body) {
 /** Lignes d'un mois : requêtes, coût estimé, et le détail sous la ligne. */
 function monthRow(m, extra = '') {
   return `<li data-key="m-${esc(m.month)}"><span class="grow"><span class="t">${esc(monthLabel(m.month, 'long'))}</span>${extra ? `<br><span class="s">${extra}</span>` : ''}</span>
-    <span class="cpt-num"><b>${esc(t('cpt.n.calls', { n: m.calls || 0 }))}</b><span class="s" title="${esc(t('cpt.ai.tokens'))} : ${esc(tokensText(m.input, lang()))} / ${esc(tokensText(m.output, lang()))}">${esc(usd(m.usd))}</span></span></li>`;
+    <span class="cpt-num"><b>${esc(t('cpt.n.calls', { n: m.calls || 0 }))}</b><span class="s" title="${esc(t('cpt.ai.tokens'))}${colon()}${esc(tokensText(m.input, lang()))} / ${esc(tokensText(m.output, lang()))}">${esc(usd(m.usd))}</span></span></li>`;
 }
 const estimateNote = (d) => `<p class="hint small" data-key="cpt-estimate">${th('cpt.ai.estimate', { date: monthLabel(d.asOf, 'long') })}</p>`;
 
@@ -193,7 +195,7 @@ export function aiMine(ctx) {
   else {
     const d = q.data || {};
     const rows = (d.months || []).filter((m) => m.calls);
-    body = rows.length ? `<ul class="list cpt-months">${rows.map((m) => monthRow(m, `${esc(t('cpt.ai.own'))} : ${esc(t('cpt.n.calls', { n: m.own.calls }))}, ${esc(usd(m.own.usd))} · ${esc(t('cpt.ai.shared'))} : ${esc(t('cpt.n.calls', { n: m.shared.calls }))}, ${esc(usd(m.shared.usd))}`)).join('')}</ul>
+    body = rows.length ? `<ul class="list cpt-months">${rows.map((m) => monthRow(m, `${esc(t('cpt.ai.own'))}${colon()}${esc(t('cpt.n.calls', { n: m.own.calls }))}, ${esc(usd(m.own.usd))} · ${esc(t('cpt.ai.shared'))}${colon()}${esc(t('cpt.n.calls', { n: m.shared.calls }))}, ${esc(usd(m.shared.usd))}`)).join('')}</ul>
       ${(d.campaigns || []).length > 1 ? `<h4 class="ou-h4">${th('cpt.ai.byCampaign')}</h4><ul class="list cpt-months">${d.campaigns.map((c) => `<li data-key="mc-${esc(c.id)}"><span class="grow t">${esc(c.name)}</span><span class="cpt-num"><b>${esc(t('cpt.n.calls', { n: c.calls }))}</b><span class="s">${esc(usd(c.usd))}</span></span></li>`).join('')}</ul>` : ''}
       ${estimateNote(d)}`
       : `<p class="muted" data-key="cpt-ai-none">${th('cpt.ai.none')}</p>`;
@@ -221,7 +223,7 @@ export function aiCampaign(ctx) {
     ].filter(Boolean);
     const members = (d.members || []).length ? `<h4 class="ou-h4">${th('cpt.ai.member')}</h4><ul class="list cpt-months">${d.members.map((m, i) => {
       const now = m.months?.[d.month];
-      return `<li data-key="mm-${esc(m.userId || 'x' + i)}"><span class="grow"><span class="t">${esc(m.name)}</span><br><span class="s">${esc(t('cpt.ai.thisMonth'))} : ${esc(t('cpt.n.calls', { n: now?.calls || 0 }))}, ${esc(usd(now?.usd || 0))}</span></span>
+      return `<li data-key="mm-${esc(m.userId || 'x' + i)}"><span class="grow"><span class="t">${esc(m.name)}</span><br><span class="s">${esc(t('cpt.ai.thisMonth'))}${colon()}${esc(t('cpt.n.calls', { n: now?.calls || 0 }))}, ${esc(usd(now?.usd || 0))}</span></span>
         <span class="cpt-num"><b>${esc(t('cpt.n.calls', { n: m.total.calls }))}</b><span class="s">${esc(usd(m.total.usd))}</span></span></li>`;
     }).join('')}</ul>` : '';
     const months = (d.months || []).filter((m) => m.calls);
@@ -253,9 +255,9 @@ export function adminAiPanel(ctx) {
   else {
     const d = q.data || {};
     const months = (d.months || []).filter((m) => m.calls);
-    usage = months.length ? `<ul class="list cpt-months">${months.map((m) => monthRow(m, `${esc(t('cpt.ai.campaign'))} : ${esc(usd(m.campaign.usd))} · ${esc(t('cpt.ai.server'))} : ${esc(usd(m.server.usd))}`)).join('')}</ul>
+    usage = months.length ? `<ul class="list cpt-months">${months.map((m) => monthRow(m, `${esc(t('cpt.ai.campaign'))}${colon()}${esc(usd(m.campaign.usd))} · ${esc(t('cpt.ai.server'))}${colon()}${esc(usd(m.server.usd))}`)).join('')}</ul>
       <h4 class="ou-h4">${th('cpt.ai.byCampaign')}</h4><ul class="list cpt-months">${(d.campaigns || []).map((c) => `<li data-key="ac-${esc(c.id)}"><span class="grow"><span class="t">${esc(c.name)}</span>${c.archived ? ` <span class="pill">${th('cv.list.archivedPill')}</span>` : ''}<br>
-        <span class="s">${esc(t('cpt.ai.thisMonth'))} : ${esc(t('cpt.n.calls', { n: c.current.calls }))}, ${esc(usd(c.current.usd))}${costCap(c.caps) != null ? ` · ${esc(t('cpt.camp.aiCap', { cost: cents(costCap(c.caps)) }))}` : ''}</span></span>
+        <span class="s">${esc(t('cpt.ai.thisMonth'))}${colon()}${esc(t('cpt.n.calls', { n: c.current.calls }))}, ${esc(usd(c.current.usd))}${costCap(c.caps) != null ? ` · ${esc(t('cpt.camp.aiCap', { cost: cents(costCap(c.caps)) }))}` : ''}</span></span>
         <span class="cpt-num"><b>${esc(t('cpt.n.calls', { n: c.total.calls }))}</b><span class="s">${esc(usd(c.total.usd))}</span></span></li>`).join('')}</ul>${estimateNote(d)}`
       : `<p class="muted">${th('cpt.ai.none')}</p>`;
   }

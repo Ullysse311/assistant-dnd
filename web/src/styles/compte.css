@@ -10,6 +10,11 @@
 .cpt-cat[data-fate="erased"] .cpt-ic { background: var(--bad-soft); color: var(--bad); }
 .cpt-cat[data-fate="kept"] .cpt-ic { background: var(--ok-soft); color: var(--ok); }
 .cpt-cat[data-fate="mixed"] .cpt-ic { background: var(--warn-soft); color: var(--warn); }
+/* PC : deux colonnes (la liste est longue) */
+@media (min-width: 1000px) {
+  .list.cpt-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .list.cpt-cats > li.cpt-cat:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+}
 .list.cpt-exports > li { flex-wrap: wrap; gap: 8px; }
 .list.cpt-exports .t { min-width: 0; overflow-wrap: anywhere; }
 .cpt-ex { display: inline-flex; flex-wrap: wrap; gap: 6px; }
