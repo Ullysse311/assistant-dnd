@@ -268,3 +268,22 @@ test('messages en anglais pour un MJ anglophone', async () => {
     assert.equal(png.body.error.message, 'Audio file not recognized (MP3, OGG/Opus, M4A/AAC, WAV or FLAC).');
   } finally { await P.gm.patch('/api/me', { lang: 'fr' }); }
 });
+
+test('campagne archivée : lecture seule (commandes et ambiances refusées), silence sur l’écran de table', async () => {
+  await P.gm.post(`${B}/ambiance/live`, { action: 'play', ambianceId: tavern.id });
+  assert.ok((await display()).body.bed);
+  assert.equal((await P.gm.post(`${B}/lifecycle/archive`)).status, 200);
+  try {
+    assert.equal((await P.gm.get(`${B}/ambiance`)).status, 200, 'la bibliothèque reste lisible');
+    const r = await P.gm.post(`${B}/ambiance/live`, { action: 'cut' });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.error.code, 'campaign_archived');
+    assert.equal((await P.gm.post(`${B}/ambiance/items`, { name: 'Nouvelle' })).body.error.code, 'campaign_archived');
+    assert.equal((await up(P.gm, wav(), 'x.wav')).body.error.code, 'campaign_archived');
+    const d = (await display()).body;
+    assert.equal(d.off, true);
+    assert.equal(d.bed, null);
+  } finally {
+    assert.equal((await P.gm.post(`${B}/lifecycle/unarchive`)).status, 200);
+  }
+});

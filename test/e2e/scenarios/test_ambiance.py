@@ -282,6 +282,10 @@ def t_library(b):
         no_overflow(pR, 'feuille 1366')
         snap(pR, 'editor_1366_fr')
         pR.click('dialog[open] [data-close]'); settle(pR, 300)
+        # le lien du rappel des droits mène à la section du guide du MJ
+        pR.click('.amb-rights a')
+        pR.wait_for_selector('.view-aide', timeout=10000)
+        pR.wait_for_function("document.querySelector('#view').innerText.includes('Ambiance sonore sur l') && document.querySelector('#view').innerText.includes('Droits d')", timeout=10000)
     finally:
         for c in ctxs:
             for p in c.pages:
