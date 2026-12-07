@@ -85,7 +85,7 @@ La fiche commence par l'essentiel :
 - **Bonus et calculs** → **Détail** : d'où vient chaque point de ta CA, de ta vitesse, de ton initiative, de tes sauvegardes. Touche aussi la CA, l'initiative ou la vitesse. Les bonus accordés par le MJ sont signés ; seul le MJ peut les changer.
 - **Ressources** et **Réserves** : une réserve se compte à la main (pain, rations, flèches de rechange) ; **Réserve** pour en créer une, puis **−** / **+**.
 - **À dire à la table** : des phrases en anglais avec tes chiffres, à **Écouter** ou **Copier**.
-- Le menu **⋯** : Suivi léger ou Fiche complète, Photo de la fiche (papier), Historique, **Aide-mémoire à imprimer**, Réglages du personnage.
+- Le menu **⋯** : Suivi léger ou Fiche complète, Photo de la fiche (papier), Historique, **Aide-mémoire à imprimer**, **Fiche complète à imprimer** et **Chronique** (2.8), Réglages du personnage.
 
 **Propositions.** Quand le SRD dit que tu « peux » faire quelque chose (rester à 1 PV avec Relentless Endurance, récupérer des munitions, relancer un 1 avec la Chance halfeline…), l'appli te le propose : **Oui** ou **Non merci**. Rien n'est appliqué sans ton geste.
 
@@ -119,6 +119,7 @@ Pour jouer avec du papier sur la table, sans écran :
 
 - **Cartes de sorts** : **Mes sorts → Imprimer les cartes**. Une carte de 63 × 88 mm par sort, neuf par page A4, avec des traits de coupe aux coins. Chaque carte donne le nom (et le nom français), le niveau et l'école, l'incantation, la portée, les composantes, la durée, la concentration et le rituel, puis le texte du sort. Choisis **Sorts prêts** ou **Tous les sorts de la fiche**. Un texte long continue sur une carte « (suite) » ; coche **Une seule carte par sort (texte coupé)** pour garder une carte par sort, avec « suite : voir la fiche du sort ». Sur une fiche de sort des **Règles**, **Imprimer la carte** en fait une seule.
 - **Aide-mémoire** : fiche → menu **⋯** → **Aide-mémoire à imprimer**. Une page A4 : PV (avec une ligne pour les PV actuels), CA, initiative, vitesse, caractéristiques et sauvegardes, compétences, attaques, ressources à cocher, DD et attaque de sort, emplacements à cocher et sorts prêts, puis les actions en combat et les états de la version de règles de la campagne.
+- **Fiche complète** (2.8) : fiche → menu **⋯** → **Fiche complète à imprimer**. Deux ou trois pages A4. La première tient ce qui sert en jouant : portrait, classe, espèce, historique et XP, CA, PV (avec la place des PV actuels et temporaires), dés de vie à cocher, initiative, vitesse, bonus de maîtrise, perception passive, DD et attaque de sort, caractéristiques et sauvegardes, compétences, attaques, ressources à cocher, jets contre la mort, inspiration, maîtrises et langues. Les suivantes, en deux colonnes : **Aptitudes et dons** (de classe niveau par niveau, de sous-classe, d'espèce, dons ; leurs premières phrases, ou tout le texte avec **Textes complets des aptitudes**, sur plus de pages), **Sorts** (emplacements à cocher, sorts prêts par niveau, concentration et rituel), **Inventaire et argent** (objets équipés et harmonisés, charges à cocher, charge portée), **Créatures** et **Notes**. Décoche ce que tu ne veux pas dans **Parties à imprimer** ; coche **Chronique** pour ajouter ta chronique à la fin. Une partie n'est jamais coupée en deux : elle passe à la colonne ou à la page suivante.
 - **Une liste** : **Règles → Listes → Imprimer** sort les cartes de ses sorts et les blocs de ses monstres. Les autres fiches (objets, dons…) ne s'impriment pas, et un monstre dont le MJ cache les statistiques non plus : l'aperçu le signale.
 
 L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'impression : format A4, échelle 100 %, marges par défaut ; « Enregistrer au format PDF » marche aussi. Le reste de l'appli ne s'imprime pas, et tout reste lisible en noir et blanc. Les textes des règles sont ceux de la version de la campagne, avec la mention de licence en bas de page.
@@ -141,6 +142,16 @@ L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'i
 La carte **Expérience** de la fiche montre ton total et la barre vers le niveau suivant. L'XP donnée par le MJ arrive toute seule ; tu peux aussi noter celle qu'il annonce à la table. Quand le seuil est atteint : **Passer au niveau n**. Si ta table progresse « aux jalons », le MJ annonce les montées de niveau.
 
 **Monter de niveau** (carte **Repos et niveau**) te guide : classe et points de vie (**Fixes**, **Au dé** ou **Saisis**), choix (amélioration de caractéristique ou don, sous-classe…), sorts, puis un **Récapitulatif** avant → après. Un doute ? **Demander au MJ** envoie ta question dans une note « Au MJ ». **Progression sur 20 niveaux** montre ce que chaque niveau apporte.
+
+### Chronique de ton personnage
+<!-- aide: chronique -->
+
+La **chronique** (2.8) raconte la vie de ton personnage sur une frise qui s'écrit toute seule, d'après ce que la campagne sait déjà : le début de l'aventure, les soirées et les sorties où il était (avec le lien vers le rapport du chroniqueur), les combats et les ennemis vaincus, les chutes à 0 PV, les niveaux, les objets magiques (pris au butin ou ajoutés au sac), les cadeaux reçus, l'XP du MJ, les distinctions et les succès de la compagnie, les intermèdes, la retraite ou la mort. Seul compte ce qui est publié au groupe : jamais une note du MJ ni une note privée.
+
+- **Où la trouver** : la section **Chronique** de la fiche (les compteurs et les trois dernières lignes, puis **Ouvrir la chronique**), le menu **⋯** de la fiche, le Panthéon.
+- **L'enrichir** : **Ajouter une ligne** (la date dans la vraie vie, ce qui s'est passé, une date en jeu si tu veux). Touche une ligne pour **Écrire une légende** (quelques mots à toi sous la ligne) ou **Masquer cette ligne** : elle disparaît pour tout le monde et t'attend sous **Lignes masquées** (**Afficher de nouveau**). Une ligne écrite à la main se modifie ou se retire. Tout s'annule (**Annuler**, Historique).
+- **Qui la lit** : elle suit le partage de ta fiche (**Réglages du personnage**). Fiche complète : toute la chronique ; état seulement : ce que la table sait déjà (soirées, sorties, combats, niveaux, chutes, butin, mort), sans ton sac, tes cadeaux, ton XP, tes intermèdes ni tes lignes à la main ; nom seul : rien. Toi seul l'écris.
+- **L'imprimer** : **Imprimer** sur l'écran de la chronique, ou la case **Chronique** de la fiche complète à imprimer. Le livre de campagne la reprend en annexe (« Chroniques des personnages »), selon le même partage.
 
 ### La barre de commande
 <!-- aide: commande -->

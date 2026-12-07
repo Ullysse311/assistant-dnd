@@ -85,7 +85,7 @@ The sheet starts with what matters most:
 - **Bonuses and math** → **Breakdown**: where every point of your AC, Speed, Initiative and saving throws comes from. You can also tap your AC, Initiative or Speed. Bonuses granted by the GM are signed; only the GM can change them.
 - **Resources** and **stocks**: a stock is counted by hand (bread, rations, spare arrows); **Stock** creates one, then **−** / **+**.
 - **Things to say**: ready-made lines with your numbers, to **Listen** to or **Copy**.
-- The **⋯** menu: Light tracking or Full sheet, Photo of my sheet (paper), History, **Printable quick reference**, Character settings.
+- The **⋯** menu: Light tracking or Full sheet, Photo of my sheet (paper), History, **Printable quick reference**, **Printable full sheet** and **Chronicle** (2.8), Character settings.
 
 **Suggestions.** When the SRD says you "can" do something (stay at 1 HP with Relentless Endurance, recover ammunition, reroll a 1 with Halfling Luck…), the app suggests it: **Yes** or **No thanks**. Nothing is applied until you tap.
 
@@ -119,6 +119,7 @@ To play with paper on the table, without a screen:
 
 - **Spell cards**: **My spells → Print cards**. One 63 × 88 mm card per spell, nine per A4 page, with crop marks at the corners. Each card gives the name, level and school, casting time, range, components, duration, Concentration and Ritual, then the spell's text. Choose **Ready spells** or **All spells on the sheet**. A long text carries on to a "(continued)" card; tick **One card per spell (text cut short)** to keep one card per spell, with "continued: see the spell's entry". On a spell's entry in **Rules**, **Print card** makes a single one.
 - **Quick reference**: sheet → **⋯** menu → **Printable quick reference**. One A4 page: HP (with a line for current HP), AC, Initiative, Speed, abilities and saving throws, skills, attacks, resources to tick, spell save DC and spell attack, slots to tick and ready spells, then the combat actions and conditions from the campaign's rules version.
+- **Full sheet** (2.8): sheet → **⋯** menu → **Printable full sheet**. Two or three A4 pages. The first holds what you need while playing: portrait, class, species, background and XP, AC, HP (with room for current and temporary HP), Hit Dice to tick, Initiative, Speed, Proficiency Bonus, Passive Perception, spell save DC and spell attack, abilities and saving throws, skills, attacks, resources to tick, Death Saving Throws, Heroic Inspiration, proficiencies and languages. The next ones, in two columns: **Features and feats** (class features level by level, subclass, species, feats; their first sentences, or the whole text with **Full feature texts**, on more pages), **Spells** (slots to tick, ready spells by level, concentration and ritual), **Inventory and money** (equipped and attuned items, charges to tick, carried weight), **Creatures** and **Notes**. Untick what you do not want under **Parts to print**; tick **Chronicle** to add your chronicle at the end. A part is never split in two: it moves to the next column or page.
 - **A list**: **Rules → Lists → Print** gives the cards of its spells and the stat blocks of its monsters. Other entries (items, feats…) are not printed, and neither is a monster whose statistics the GM hides: the preview says so.
 
 The preview shows the page as it will come out. **Print** opens the print dialog: A4 paper, 100% scale, default margins; "Save as PDF" works too. The rest of the app is not printed, and everything reads well in black and white. Rules text comes from the campaign's rules version, with the licence notice at the bottom of the page.
@@ -141,6 +142,16 @@ The preview shows the page as it will come out. **Print** opens the print dialog
 The **Experience** card on the sheet shows your total and the bar to the next level. XP from the GM arrives on its own; you can also record XP the GM announces at the table. When you reach the threshold: **Go to level n**. If your table uses milestones, the GM announces each level up.
 
 **Level up** (on the **Rests and level** card) guides you: class and Hit Points (**Fixed**, **Rolled** or **Entered**), choices (Ability Score Improvement or feat, subclass…), spells, then a before → after **Summary**. Unsure? **Ask the GM** sends your question in a GM-only note. **Progression over 20 levels** shows what every level brings.
+
+### Your character's chronicle
+<!-- aide: chronique -->
+
+The **chronicle** (2.8) tells your character's life on a timeline that writes itself from what the campaign already knows: the start of the adventure, the sessions and outings they took part in (with the link to the chronicler's report), fights and foes defeated, drops to 0 HP, levels, magic items (taken from the loot or added to the bag), gifts received, XP from the GM, distinctions and company achievements, downtime, retirement or death. Only what is published to the group counts: never a GM note or a private note.
+
+- **Where to find it**: the **Chronicle** section of the sheet (the counters and the last three lines, then **Open the chronicle**), the sheet's **⋯** menu, the Pantheon.
+- **Enrich it**: **Add a line** (the real-world date, what happened, an in-game date if you like). Tap a line to **Write a caption** (a few words of your own under the line) or **Hide this line**: it disappears for everyone and waits for you under **Hidden lines** (**Show again**). A hand-written line can be edited or removed. Everything can be undone (**Undo**, History).
+- **Who reads it**: it follows your sheet sharing (**Character settings**). Full sheet: the whole chronicle; status only: what the table already knows (sessions, outings, fights, levels, drops, loot, death), without your bag, gifts, XP, downtime or hand-written lines; name only: nothing. Only you write it.
+- **Print it**: **Print** on the chronicle screen, or the **Chronicle** box of the printable full sheet. The campaign book includes it as an appendix ("Character chronicles"), with the same sharing.
 
 ### The command bar
 <!-- aide: commande -->
