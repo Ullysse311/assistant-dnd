@@ -52,6 +52,15 @@ const guard = (ctx, actor) => assertModule(ctx, actor, 'suivants');
 const leads = (actor, expId) => !!actor?.isGm || (!!expId && leadsExpedition(actor, expId));
 
 /** Expédition lisible par l'acteur (module des expéditions allumé), sinon 404. */
+/**
+ * Identifiant d'expédition reçu : texte non vide, sinon aucune expédition (absent, null, vide) ; une valeur d'un autre
+ * type est refusée (Forge QA4 : un tableau vide devenait « » et cassait la clé étrangère, erreur 500).
+ */
+function expIdOf(v) {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string') throw notFound('Expédition introuvable.');
+  return v;
+}
 function expRow(ctx, actor, id) {
   assertModule(ctx, actor, 'expeditions');
   const row = rowOf(ctx, id);
@@ -276,7 +285,7 @@ const creator = (actor, expId) => (actor.role === 'guest' && leadsExpedition(act
  */
 export function hire(ctx, actor, b = {}) {
   guard(ctx, actor);
-  const expId = b.expeditionId ? String(b.expeditionId) : null;
+  const expId = expIdOf(b.expeditionId);
   let exp = null;
   if (expId) {
     exp = expRow(ctx, actor, expId);
@@ -710,7 +719,7 @@ export function settle(ctx, actor, b = {}) {
  */
 export function rehire(ctx, actor, id, b = {}) {
   const row = followerRow(ctx, actor, id);
-  const expId = b.expeditionId ? String(b.expeditionId) : null;
+  const expId = expIdOf(b.expeditionId);
   if (expId) { const exp = expRow(ctx, actor, expId); if (parseJson(exp.data).status === 'cancelled') throw bad('Cette expédition est annulée.'); }
   if (!actor.isGm && !(leads(actor, expId) && leads(actor, row.parent_id))) throw forbidden('Seul le MJ engage des suivants.');
   const settings = settingsOf(ctx, actor.campaignId);

@@ -46,6 +46,10 @@ export default {
   },
   'GET /admin/mfa': { attendu: 'admin' },
   // l'obligation reste coupée (les acteurs du monde n'ont pas de double authentification)
-  'PUT /admin/mfa/policy': { attendu: 'admin', corps: { confirm: true, admins: false, gms: false } },
+  'PUT /admin/mfa/policy': {
+    attendu: 'admin', corps: { confirm: true, admins: false, gms: false },
+    // données hostiles : une valeur « vraie » allumerait l'obligation pour tout le monde ; remise à zéro ensuite
+    apresHostile: async (m) => { const mfa = await m.imp('server/services/mfa.js'); mfa.setPolicy(m.ctx, { id: m.comptes.admin.id }, { admins: false, gms: false }); },
+  },
   'POST /admin/users/:uid/2fa/reset': { attendu: 'admin', avantTous: true, avant: async (m) => ({ params: { uid: (await compteNeuf(m, { totp: true })).user.id } }), corps: { confirm: true } },
 };
