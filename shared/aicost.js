@@ -4,6 +4,7 @@
 // Le coût est une ESTIMATION : jetons lus dans la réponse de l'API × prix par million de jetons. Les prix par défaut
 // ci-dessous sont relevés sur la grille publique d'Anthropic (novembre 2026) et réglables par l'administrateur ; ils ne
 // sont jamais présentés comme officiels ni tenus à jour par le Grimoire (aucune requête réseau pour les prix).
+/* global Intl */
 
 /** Mois du relevé des prix par défaut (affiché avec la table des prix). */
 export const PRICES_AS_OF = '2026-11';

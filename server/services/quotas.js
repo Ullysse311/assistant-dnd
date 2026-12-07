@@ -108,13 +108,14 @@ export function applyQuota(ctx, cid, q, by = null) {
 /** Quotas réglés par l'administrateur (vide = sans limite), journalisés. */
 export function setQuota(ctx, admin, cid, input = {}) {
   const c = campaignRow(ctx, cid);
+  const before = quotaOf(ctx, c.id);
   const q = {
     storageMb: optInt(input.storageMb, 'place', QUOTA_LIMITS.storageMb),
     aiCalls: optInt(input.aiCalls, 'requêtes IA', QUOTA_LIMITS.aiCalls),
     aiPeriod: oneOf(input.aiPeriod || 'month', AI_PERIODS, { name: 'période' }),
-    aiCostCents: optInt(input.aiCostCents, 'coût IA', CAP_LIMITS.costCents),
+    // absent (ancien client, script) : le plafond de coût reste tel quel ; null : sans plafond
+    aiCostCents: input.aiCostCents === undefined ? before.aiCostCents : optInt(input.aiCostCents, 'coût IA', CAP_LIMITS.costCents),
   };
-  const before = quotaOf(ctx, c.id);
   applyQuota(ctx, c.id, q, admin?.id || null);
   logAdmin(ctx, admin?.id, 'campaign_quota', { campaignId: c.id, detail: { campaignName: c.name, before, after: q } });
   ctx.hub?.publish(c.id, { kind: 'campaign', id: c.id, action: 'updated' });

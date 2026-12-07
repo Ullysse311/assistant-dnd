@@ -131,6 +131,9 @@ test('plafond mensuel du MJ (requêtes), puis de l’administrateur (coût estim
   const v = (await P.remy.get(`${B}/ai-usage`)).body;
   assert.equal(v.caps.adminCents, 0);
   assert.equal(v.caps.costCap, 0);
+  // quotas envoyés sans le plafond de coût (ancien client) : il reste tel quel
+  const kept = await P.gm.post(`/api/admin/campaigns/${P.cid}/quota`, { storageMb: 500, confirm: true });
+  assert.equal(kept.body.ai.costCents, 0);
   await P.gm.post(`/api/admin/campaigns/${P.cid}/quota`, { aiCostCents: null, confirm: true });
   assert.equal((await ask(P.julien)).status, 200);
 });
