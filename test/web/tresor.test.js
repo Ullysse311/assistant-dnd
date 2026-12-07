@@ -58,6 +58,13 @@ test('objets magiques : raretés de la tranche, sans artefact ni doublon, conten
   }
   assert.ok(seen > 100, 'des objets magiques sortent');
   assert.ok(!Object.keys(poolOf(items)).some((r) => /artifact|varies/i.test(r)));
+  // revue 2.10 : « Uncommon (+1) » compte comme Uncommon (Ammunition, +1, +2, +3 tirables) ; les raretés composées
+  // restent écartées (chaque variante a sa fiche : Weapon +1, Shield +2…), sans doublon
+  const pool = poolOf(items);
+  assert.ok(Object.keys(pool).every((r) => ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary'].includes(r)), Object.keys(pool).join(', '));
+  assert.deepEqual(['ammunition-1', 'ammunition-2', 'ammunition-3'].map((id) => Object.keys(pool).find((r) => pool[r].some((x) => x.id === id))), ['Uncommon', 'Rare', 'Very Rare']);
+  assert.ok(!Object.values(pool).flat().some((x) => ['weapon', 'shield', 'armor', 'ammunition'].includes(x.id)), 'raretés composées écartées');
+  assert.ok(pool.Uncommon.some((x) => x.id === 'weapon-1') && pool.Legendary.some((x) => x.id === 'armor-3'));
   // contenu maison seul : seuls ses objets sortent, marqués
   const hb = [{ id: 'hb-lame-de-givre', n: 'Frost Blade', fr: 'Lame de givre', rar: 'Uncommon', hb: true }, { id: 'hb-anneau', n: 'Ring of Echoes', rar: 'Rare', hb: true }];
   const got = new Set();

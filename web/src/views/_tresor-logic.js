@@ -74,10 +74,20 @@ function weighted(weights, rng) {
   return entries[entries.length - 1][0];
 }
 
-/** Objets magiques candidats par rareté (artefacts et raretés variables écartés). */
+const RARITIES = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary'];
+/**
+ * Objets magiques candidats par rareté (artefacts et raretés variables écartés). Revue 2.10 : une rareté suivie de son
+ * bonus (« Uncommon (+1) » : Ammunition, +1, +2, +3) compte comme la rareté simple ; une rareté composée (« Uncommon (+1),
+ * Rare (+2), or Very Rare (+3) ») reste écartée, chaque variante ayant sa propre fiche (Weapon +1, Shield +2…).
+ */
 export function poolOf(items) {
   const pool = {};
-  for (const it of items || []) if (it && it.id && it.n && it.rar && !/artifact|varies/i.test(it.rar)) (pool[it.rar] ||= []).push(it);
+  for (const it of items || []) {
+    if (!it || !it.id || !it.n || !it.rar) continue;
+    const rar = String(it.rar).replace(/\s*\(\+\d\)$/, '');
+    if (!RARITIES.includes(rar)) continue; // rareté composée ou inconnue : jamais tirée
+    (pool[rar] ||= []).push(rar === it.rar ? it : { ...it, rar });
+  }
   return pool;
 }
 
