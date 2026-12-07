@@ -15,20 +15,13 @@ import io, math, os, re, shutil, struct, tempfile, wave
 from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, PASSWORD, CHROME, CFG, nav_hrefs, _block_fonts
 
 CID = {}
-OUT = os.path.join(tempfile.gettempdir(), 'ws-ambiance-shots')
-os.makedirs(OUT, exist_ok=True)
-TMP = tempfile.mkdtemp(prefix='gdg-amb-')
 FRENCH = re.compile(r"\b(le|la|les|des|une|pour|avec|réglages|enregistrer|annuler|modifier|ajouter|fichier|fichiers|ambiance|ambiances|"
                     r"fond|bruitage|bruitages|écran|son|activer|lancer|couper|pause|volume général|aucun|aucune|sur|dans)\b|[éèêàùçôîœ]", re.I)
 EXEMPT = {'Rémy', 'Mages de Toulouse'}
 
 
 def snap(p, name, full=False):
-    path = shot(p, 'amb_' + name, full_page=full)
-    try:
-        shutil.copy(path, os.path.join(OUT, 'amb_' + name + '.png'))
-    except OSError:
-        pass
+    shot(p, 'amb_' + name, full_page=full)
 
 
 def api(p, method, path, body=None):
@@ -52,9 +45,9 @@ def french_left(p, sel='#view'):
     return sorted(set(txt[max(0, m.start() - 25):m.end() + 25].replace('\n', ' ') for m in FRENCH.finditer(txt)))
 
 
-def wav(name, freq, secs, vol=0.3, rate=22050):
+def wav(tmp, name, freq, secs, vol=0.3, rate=22050):
     """Petit fichier WAV (sinus, mono 16 bits) fabriqué par le test : aucun son fourni ni téléchargé."""
-    path = os.path.join(TMP, name)
+    path = os.path.join(tmp, name)
     buf = io.BytesIO()
     with wave.open(buf, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
@@ -181,6 +174,7 @@ def t_library(b):
     cN, pN = open_as(b, 'noah', lang='en')
     cJ, pJ = open_as(b, 'julien')
     ctxs = [cN, cJ]
+    tmp = tempfile.mkdtemp(prefix='gdg-amb-')  # fichiers du test, effacés à la fin
     try:
         # onglet « Sound » dans l'espace du MJ, jamais chez un joueur
         assert [h for h in nav_hrefs(pN) if h and h.endswith('/ambiance')], 'onglet Ambiance absent pour le MJ'
@@ -194,14 +188,14 @@ def t_library(b):
         assert pN.locator('.amb-rights a[href$="/aide/mj/ambiance"]').count() == 1
         snap(pN, 'empty_390_en')
         # trois fichiers WAV d'un coup (sélection multiple), puis un faux MP3 refusé par le serveur (signature)
-        paths = [wav('tavern-loop.wav', 220, 3.0), wav('forest-night.wav', 330, 3.0), wav('door-creak.wav', 880, 0.6)]
+        paths = [wav(tmp, 'tavern-loop.wav', 220, 3.0), wav(tmp, 'forest-night.wav', 330, 3.0), wav(tmp, 'door-creak.wav', 880, 0.6)]
         pN.set_input_files('.amb-files input[data-a="amb-upload"]', paths)
         pN.wait_for_function("document.querySelectorAll('.amb-filelist > li').length === 3", timeout=15000)
         names = pN.inner_text('.amb-filelist')
         for n in ('tavern-loop', 'forest-night', 'door-creak'):
             assert n in names, names
         assert 'WAV' in names and 'KB' in names, names
-        fake = os.path.join(TMP, 'not-audio.mp3')
+        fake = os.path.join(tmp, 'not-audio.mp3')
         with open(fake, 'wb') as f:
             f.write(b'<html>not audio</html>' * 20)
         pN.set_input_files('.amb-files input[data-a="amb-upload"]', fake)
@@ -287,6 +281,7 @@ def t_library(b):
         pR.wait_for_selector('.view-aide', timeout=10000)
         pR.wait_for_function("document.querySelector('#view').innerText.includes('Ambiance sonore sur l') && document.querySelector('#view').innerText.includes('Droits d')", timeout=10000)
     finally:
+        shutil.rmtree(tmp, ignore_errors=True)
         for c in ctxs:
             for p in c.pages:
                 clean(p); assert_clean(p, 'ambiance')
