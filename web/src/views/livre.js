@@ -6,9 +6,21 @@ import { emblem } from '../core/icons.js';
 import { attributionHtml, skel, typeName } from './_outils.js';
 import { vocabWord } from '../../../shared/modules.js';
 import { countsHtml, timelineHtml, classLineOf } from './_chronique.js'; // 2.8 (J7) : annexe des chroniques
+import { pollSummary } from './_sondage-logic.js';
 
 const WIKI_ORDER = ['npc', 'place', 'faction', 'item', 'quest', 'creature', 'quote'];
 const EVENT_ICON = { loot: 'coin', kill: 'sword', quote: 'chat', clue: 'search', npc: 'user', place: 'map', death: 'x', level: 'star', rest: 'moon' };
+
+/** Sondage du fil (2.8) dans le livre : la question, chaque réponse avec son décompte, le résultat ; rien à toucher. */
+function pollHtml(ctx, f) {
+  const { th, esc, icon } = ctx;
+  const p = f.poll;
+  if (!p) return `<div class="prose"><p>${esc(f.title)}</p></div>`;
+  const win = new Set(p.open ? [] : p.winners || []);
+  return `<p class="ou-bpoll-q"><b>${th('pl.title')}${th('ui.colon')}</b>${esc(p.question)} <span class="small muted">(${th(p.secret ? 'pl.tag.secret' : 'pl.tag.hands')})</span></p>
+    <ul class="ou-bpoll">${(p.options || []).map((o) => `<li data-key="bpo-${esc(f.id)}-${o.n}"${win.has(o.n) ? ' class="pl-win"' : ''}>${win.has(o.n) ? icon('star') : ''}<span class="grow">${esc(o.label)}</span><span class="num">${th('pl.count', { n: o.count, pct: o.pct })}</span>${o.voters?.length ? `<span class="small muted ou-bpoll-v">${esc(o.voters.join(', '))}</span>` : ''}</li>`).join('')}</ul>
+    <p class="small">${th('pl.votes', { n: p.total })} · ${esc(pollSummary(p, ctx.t))}</p>`;
+}
 
 function sessionMeta(ctx, s) {
   const d = s.data || {};
@@ -53,7 +65,7 @@ export default {
     const sess = sessions.length ? sessions.map((s) => `<article class="ou-bsess" id="ou-b-${esc(s.id)}" data-key="bs-${esc(s.id)}">
         <h2>${esc(s.title)}</h2><p class="ou-bmeta">${esc(sessionMeta(ctx, s))}</p>
         ${s.data?.recap || s.body ? `<div class="prose">${ctx.md(s.data?.recap || s.body)}</div>` : ''}
-        ${(s.feed || []).length ? `<h3>${th('outils.book.feed')}</h3><ul class="ou-feed">${s.feed.map((f) => `<li data-key="bf-${esc(f.id)}">${icon(EVENT_ICON[f.data?.kind] || 'feather')}<div class="grow"><div class="prose">${ctx.md(f.body || f.title)}</div><span class="small muted">${esc(f.ownerName || '')}</span></div></li>`).join('')}</ul>` : ''}
+        ${(s.feed || []).length ? `<h3>${th('outils.book.feed')}</h3><ul class="ou-feed">${s.feed.map((f) => `<li data-key="bf-${esc(f.id)}">${icon(f.type === 'poll' ? 'plPoll' : EVENT_ICON[f.data?.kind] || 'feather')}<div class="grow">${f.type === 'poll' ? pollHtml(ctx, f) : `<div class="prose">${ctx.md(f.body || f.title)}</div>`}<span class="small muted">${esc(f.ownerName || '')}</span></div></li>`).join('')}</ul>` : ''}
       </article>`).join('') : `<p class="muted ou-bempty">${th('outils.book.noSessions')}</p>`;
     const pages = byType.map(([t, l]) => `<section class="ou-bwiki" id="ou-bw-${t}" data-key="bw-${t}"><h2>${esc(typeName(t, 2))}</h2>
         ${l.map((e) => `<article class="ou-bpage" data-key="bp-${esc(e.id)}"><h3>${esc(e.title)}</h3>${e.body ? `<div class="prose">${ctx.md(e.body)}</div>` : ''}<p class="small muted">${th('outils.book.by', { name: e.ownerName || '' })}</p></article>`).join('')}</section>`).join('');

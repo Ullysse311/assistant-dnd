@@ -205,6 +205,19 @@ test('export de la campagne (revue serveur, 2.10) : les votes d’un sondage sec
   assert.equal(data.votes.filter((v) => v.entry_id === hands).length, 2, 'à main levée : les votes partent');
 });
 
+test('livre de campagne (revue de l’interface, 2.10) : un sondage du fil vient avec ses réponses et son résultat, sans nom pour un vote secret', async () => {
+  const b = (await P.remy.get(`${B}/book`)).body;
+  const feed = b.sessions.find((x) => x.id === sessionId).feed;
+  const sec = feed.find((f) => f.id === pid);
+  assert.equal(sec.type, 'poll');
+  assert.equal(sec.poll.question, 'Le pont ou la forêt ?');
+  assert.deepEqual(sec.poll.options.map((o) => o.label), ['Le pont', 'La forêt']);
+  assert.ok(sec.poll.total > 0 && sec.poll.open === false, 'fermé avec la soirée, votes comptés');
+  assert.ok(sec.poll.options.every((o) => !o.voters), 'vote secret : aucun nom');
+  assert.ok(feed.find((f) => f.id === hands).poll.options.some((o) => o.voters?.length), 'à main levée : les noms');
+  assert.ok(feed.filter((f) => f.type !== 'poll').every((f) => !('poll' in f)), 'les autres lignes du fil ne changent pas');
+});
+
 // ------------------------------------------------------------ A11 : invitation par QR code sur l'écran de table
 test('invitation sur l’écran de table : geste du MJ seulement, adresse à scanner, jamais en base', async () => {
   const inv = (await P.gm.post(`${B}/invites`, { role: 'player', days: 7 })).body;
