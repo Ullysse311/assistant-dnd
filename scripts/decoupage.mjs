@@ -1,0 +1,261 @@
+// Découpage des textes et des feuilles de style par écran (3.0, chantier qa9-vitesse, UX13 « client trois fois plus
+// léger ») : outils de scripts/build.mjs, sans dépendance, testés par test/web/decoupage.test.js.
+//
+// Le JavaScript est déjà découpé par esbuild (scripts/paquets.mjs) : le socle (coquille et écrans publics), le noyau de
+// campagne (écrans ordinaires, chargé après la connexion) et un morceau par vue à la demande. Ici, on range dans les
+// mêmes « zones » ce qui suivait jusque-là en un seul bloc :
+// - les textes d'interface : chaque clé va dans la zone des fichiers qui la lisent (en toutes lettres, par un préfixe
+//   `wiki.type.${t}` / 'pr.opt.' + n, ou par une base complétée par une aide, comme le test des clés orphelines) ; une
+//   clé lue par le socle, ou que l'on ne retrouve nulle part, reste dans le socle (prudence : jamais de clé brute) ; une
+//   clé lue par plusieurs vues à la demande va au noyau ;
+// - les feuilles de style de src/styles : une feuille ne quitte la feuille commune (app.css) que si CHACUNE de ses
+//   règles vise une classe qui lui est propre (absente de base.css et des autres feuilles restées communes) et que ces
+//   classes ne sont écrites que par du code du noyau (→ feuille du noyau) ou d'une seule vue à la demande (→ feuille de
+//   la vue). Le reste (règles globales, variables, classes du socle, classes introuvables) reste dans app.css. Ainsi une
+//   feuille ajoutée par un autre chantier est rangée sans qu'on la connaisse, et au pire reste commune ;
+// - les thèmes : un fichier par thème (ou par famille de thèmes : chaque fichier de src/themes déclare ses classes
+//   .theme-<id>), chargé selon le thème actif ; le thème de web/index.html (le premier affiché) reste dans app.css.
+import path from 'node:path';
+
+/** Zone d'un fichier source : 'socle', 'noyau' ou l'identifiant d'une vue à la demande. */
+export const SOCLE = 'socle';
+export const NOYAU = 'noyau';
+
+/**
+ * Zones des fichiers sources d'après la carte d'esbuild et l'analyse des paquets (analyser() de paquets.mjs).
+ * Rend Map(fichier source relatif à root, séparateur « / ») → Set de zones. Un morceau chargé par import() depuis le
+ * code (montée de niveau, création guidée…) compte pour le noyau : c'est le noyau qui le demande.
+ */
+export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
+  const rel = (k) => path.relative(dist, path.resolve(root, k)).split(path.sep).join('/');
+  const src = (k) => path.relative(root, path.resolve(root, k)).split(path.sep).join('/');
+  const socle = new Set([pk.entry, ...pk.preload]);
+  const noyau = new Set(pk.noyau?.files || []);
+  const parVue = new Map(); // morceau → vues
+  for (const l of pk.lazy || []) for (const f of [l.file, ...(l.files || [])]) {
+    if (!parVue.has(f)) parVue.set(f, new Set());
+    parVue.get(f).add(l.id);
+  }
+  const zones = new Map();
+  const add = (f, z) => { if (!zones.has(f)) zones.set(f, new Set()); zones.get(f).add(z); };
+  for (const [k, v] of Object.entries(metafile.outputs)) {
+    if (k.endsWith('.map')) continue;
+    const r = rel(k);
+    const z = socle.has(r) ? [SOCLE] : noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r)] : [NOYAU];
+    for (const input of Object.keys(v.inputs || {})) for (const x of z) add(src(input), x);
+  }
+  return zones;
+}
+
+/** Zone retenue pour un ensemble de zones d'usage : le socle l'emporte, puis le noyau, puis une seule vue. */
+export function zoneRetenue(usages) {
+  if (!usages || !usages.size) return SOCLE;
+  if (usages.has(SOCLE)) return SOCLE;
+  if (usages.has(NOYAU) || usages.size > 1) return NOYAU;
+  return [...usages][0];
+}
+
+/** Lectures de clés dans un source : clés en toutes lettres, préfixes de clés construites, comme test/web/revue-interface. */
+export function lecturesDeCles(source) {
+  const literal = new Set([...source.matchAll(/['"`]([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_-]+)+)['"`]/g)].map((m) => m[1]));
+  const prefixes = [
+    ...[...source.matchAll(/['"`]([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_-]*)+)['"`]\s*\+/g)].map((m) => m[1]),
+    ...[...source.matchAll(/`([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_-]+)*[._-]?)\$\{/g)].map((m) => m[1]),
+  ].filter((p) => p.includes('.'));
+  return { literal, prefixes };
+}
+
+/** La clé est-elle lue par ces lectures ? (en toutes lettres, base complétée par une aide, préfixe ; variante « .touch ») */
+export function lit(lectures, cle) {
+  const k = cle.endsWith('.touch') ? cle.slice(0, -'.touch'.length) : cle;
+  if (lectures.literal.has(k)) return true;
+  const i = k.lastIndexOf('.');
+  if (i > 0 && lectures.literal.has(k.slice(0, i))) return true;
+  return lectures.prefixes.some((p) => k.startsWith(p));
+}
+
+/**
+ * Range les clés d'un dictionnaire par zone. sources : Map(fichier → texte) ; zones : Map(fichier → Set). Rend
+ * { zoneDe: Map(clé → zone), parZone: Map(zone → [clés]) }.
+ */
+export function rangerTextes(cles, sources, zones) {
+  // index global : clé écrite en toutes lettres → zones ; préfixe → zones (9 000 clés × 500 fichiers : on n'itère
+  // qu'une fois sur les fichiers)
+  const litterales = new Map();
+  const prefixes = new Map();
+  const ajouter = (m, k, z) => { if (!m.has(k)) m.set(k, new Set()); for (const x of z) m.get(k).add(x); };
+  for (const [f, txt] of sources) {
+    const z = zones.get(f) || new Set([SOCLE]);
+    const l = lecturesDeCles(txt);
+    for (const k of l.literal) ajouter(litterales, k, z);
+    for (const p of l.prefixes) ajouter(prefixes, p, z);
+  }
+  const listePrefixes = [...prefixes];
+  const zoneDe = new Map();
+  const parZone = new Map();
+  for (const cle of cles) {
+    const k = cle.endsWith('.touch') ? cle.slice(0, -'.touch'.length) : cle;
+    const usages = new Set();
+    const i = k.lastIndexOf('.');
+    for (const x of litterales.get(k) || []) usages.add(x);
+    if (i > 0) for (const x of litterales.get(k.slice(0, i)) || []) usages.add(x);
+    for (const [p, z] of listePrefixes) if (k.startsWith(p)) for (const x of z) usages.add(x);
+    const zone = zoneRetenue(usages);
+    zoneDe.set(cle, zone);
+    if (!parZone.has(zone)) parZone.set(zone, []);
+    parZone.get(zone).push(cle);
+  }
+  return { zoneDe, parZone };
+}
+
+// ---------------------------------------------------------------------------------------------------- feuilles de style
+
+/** Retire les commentaires d'une feuille. */
+const sansCommentaires = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** Classes citées par une feuille (sélecteurs et contenu). */
+export function classesDe(css) {
+  return new Set([...sansCommentaires(css).replace(/url\([^)]*\)/g, '').matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+}
+
+/**
+ * Sélecteurs des règles de style d'une feuille (les blocs @media/@supports/@container sont parcourus ; @keyframes,
+ * @font-face, @property, @page ne portent pas de sélecteur de page). Rend [{ selecteur }] ; un bloc @ inconnu rend
+ * { global: true } (on ne sait pas ce qu'il touche : la feuille reste commune).
+ */
+export function reglesDe(css) {
+  const s = sansCommentaires(css);
+  const out = [];
+  let i = 0;
+  const lireBloc = (debut) => { // rend l'indice après l'accolade fermante correspondante
+    let n = 0;
+    for (let j = debut; j < s.length; j++) {
+      if (s[j] === '{') n++;
+      else if (s[j] === '}') { n--; if (n === 0) return j + 1; }
+    }
+    return s.length;
+  };
+  const parcourir = (fin) => {
+    while (i < fin) {
+      const o = s.indexOf('{', i);
+      const c = s.indexOf('}', i);
+      if (o < 0 || o >= fin || (c >= 0 && c < o)) { i = c >= 0 && c < fin ? c + 1 : fin; continue; }
+      const tete = s.slice(i, o).trim();
+      if (tete.startsWith('@')) {
+        const nom = /^@([\w-]+)/.exec(tete)?.[1] || '';
+        if (['media', 'supports', 'container', 'layer', 'scope'].includes(nom)) {
+          const finBloc = lireBloc(o);
+          i = o + 1;
+          parcourir(finBloc - 1);
+          i = finBloc;
+          continue;
+        }
+        if (!['keyframes', 'font-face', 'property', 'page', 'counter-style'].includes(nom)) out.push({ global: true, selecteur: tete });
+        i = lireBloc(o);
+        continue;
+      }
+      // @import ou @charset sur une ligne (sans bloc) : rien à ranger
+      out.push({ selecteur: tete.replace(/^@[\w-]+[^;]*;\s*/g, '') });
+      i = lireBloc(o);
+    }
+  };
+  parcourir(s.length);
+  return out;
+}
+
+/** Découpe une liste de sélecteurs à la virgule (hors parenthèses : :is(a, b)). */
+export function partiesDuSelecteur(sel) {
+  const out = [];
+  let n = 0, cur = '';
+  for (const ch of sel) {
+    if (ch === '(') n++;
+    if (ch === ')') n--;
+    if (ch === ',' && n === 0) { out.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/**
+ * Range les feuilles de src/styles par zone. feuilles : [{ nom, css }] ; base : texte de base.css ; sources :
+ * Map(fichier → texte) ; zones : Map(fichier → Set). Rend Map(nom → zone) (socle = reste dans app.css).
+ */
+export function rangerStyles(feuilles, base, sources, zones, vues = new Map()) {
+  const classesBase = classesDe(base);
+  const index = [...sources].map(([f, txt]) => ({ z: zones.get(f) || new Set([SOCLE]), txt }));
+  const esc = (x) => x.replace(/[-]/g, '\\-');
+  const usagesDe = (cls) => {
+    const re = new RegExp(`(^|[^\\w-])${esc(cls)}($|[^\\w-])`);
+    const u = new Set();
+    for (const { z, txt } of index) if (re.test(txt)) for (const x of z) u.add(x);
+    if (u.size) return u;
+    // classe construite (`dj-st-${statut}`, 'rg-d' + n) : le plus long préfixe écrit avant une substitution ou un « + »
+    const morceaux = cls.split('-');
+    for (let i = morceaux.length - 1; i >= 1; i--) {
+      const pre = morceaux.slice(0, i).join('-');
+      for (const p of [`${pre}-`, pre]) {
+        const rp = new RegExp(`(^|[^\\w-])${esc(p)}(\\$\\{|['"]\\s*\\+)`);
+        for (const { z, txt } of index) if (rp.test(txt)) for (const x of z) u.add(x);
+        if (u.size) return u;
+      }
+    }
+    return u;
+  };
+  const cacheUsages = new Map();
+  // .view-<id> : posée par core/app.js autour de chaque écran (« view-${id} ») ; sa zone est celle de la vue
+  const usages = (cls) => {
+    if (!cacheUsages.has(cls)) {
+      const v = /^view-(.+)$/.exec(cls);
+      cacheUsages.set(cls, v && vues.has(v[1]) ? new Set([vues.get(v[1])]) : usagesDe(cls));
+    }
+    return cacheUsages.get(cls);
+  };
+  const res = new Map();
+  for (const { nom, css } of feuilles) {
+    const regles = reglesDe(css);
+    let zone = null;
+    if (!regles.length || regles.some((r) => r.global)) { res.set(nom, SOCLE); continue; }
+    let commune = false;
+    for (const r of regles) {
+      for (const partie of partiesDuSelecteur(r.selecteur)) {
+        // classes exigées : celles du sélecteur hors :not()/:is()/:where()/:has() (qui n'exigent pas leur présence)
+        let exige = partie;
+        for (let prev = ''; prev !== exige;) { prev = exige; exige = exige.replace(/:(?:not|is|where|has|matches|-webkit-any)\([^()]*\)/g, ''); }
+        const cls = [...classesDe(exige)].filter((c) => !classesBase.has(c));
+        // une partie sans classe propre (balise, attribut, :root, classe de base.css) peut toucher tout écran
+        if (!cls.length) { commune = true; break; }
+        // la partie ne s'applique que si TOUTES ses classes sont là : il suffit qu'une d'elles soit propre à une zone
+        const zonesPartie = cls.map((c) => zoneRetenue(usages(c)));
+        const meilleure = zonesPartie.find((z) => z !== SOCLE && z !== NOYAU) || zonesPartie.find((z) => z === NOYAU) || SOCLE;
+        if (meilleure === SOCLE) { commune = true; break; }
+        zone = zone === null ? meilleure : zone === meilleure ? zone : NOYAU;
+      }
+      if (commune) break;
+    }
+    res.set(nom, commune || zone === null ? SOCLE : zone);
+  }
+  return res;
+}
+
+/**
+ * Thèmes déclarés par un fichier de src/themes : identifiants des classes .theme-<id> qu'il définit (un fichier par
+ * thème, ou par famille). Les classes d'un autre thème seulement citées (« :not(.theme-x) ») comptent aussi : le
+ * fichier sera chargé pour chacun d'eux, ce qui ne coûte que quelques kilo-octets.
+ */
+export function themesDe(css) {
+  return [...new Set([...sansCommentaires(css).matchAll(/\.theme-([a-z0-9][\w-]*)/g)].map((m) => m[1]))].sort();
+}
+
+/** Thème affiché avant tout réglage : la classe theme-<id> de <html> dans web/index.html. */
+export function themeParDefaut(html) {
+  return /<html[^>]*class="[^"]*\btheme-([\w-]+)/.exec(html)?.[1] || null;
+}
+
+/** Manifeste des paquets glissé dans dist/index.html (lu par web/src/core/paquets.js, sans requête de plus). */
+export function manifesteHtml(html, manifeste) {
+  const json = JSON.stringify(manifeste).replace(/</g, '\\u003c');
+  const tag = '<script type="application/json" id="gdg-paquets">';
+  const sans = html.replace(/\n?<script type="application\/json" id="gdg-paquets">[\s\S]*?<\/script>/, '');
+  return sans.replace('</head>', `${tag}${json}</script>\n</head>`);
+}

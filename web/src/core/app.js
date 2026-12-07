@@ -17,6 +17,9 @@ import * as shell from './shell.js';
 import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
 import { titrePrefixe } from './essai.js';
+import { preparerZone } from './paquets.js';
+import { wantTexts } from './i18n.js';
+import { themeReady } from './theme.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -51,7 +54,8 @@ export function loadView(id) {
   if (!v?.lazy || v.loaded) return Promise.resolve(v || null);
   const st = lazyLoads.get(id);
   if (st?.promise) return st.promise;
-  const promise = v.load().then((mod) => {
+  // 3.0 (UX13) : le morceau, sa feuille de style et ses textes arrivent ensemble ; l'écran ne s'affiche qu'avec les trois
+  const promise = Promise.all([v.load(), preparerZone(id), wantTexts(id), v.auth === false ? null : ensureNoyau()]).then(([mod]) => {
     const def = mod?.default;
     if (!def || def.id !== id || typeof def.render !== 'function') throw new Error('Vue invalide : ' + id);
     const full = { scope: 'campaign', auth: true, nav: false, order: 50, actions: {}, forms: {}, ...def, lazy: true, loaded: true, load: v.load };
@@ -85,6 +89,48 @@ const LAZY_ACTIONS = {
   'lazy-retry': (el) => { lazyLoads.delete(el.dataset.id); loadView(el.dataset.id).catch(() => {}); app.render(); },
   'lazy-reload': () => location.reload(),
 };
+/* ------------------------------------------------------------ noyau de campagne (3.0, UX13)
+   Les écrans qui demandent une session, les modules du tableau de bord et le moteur de règles du bandeau arrivent en un
+   morceau (src/noyau.js) : dès le démarrage quand une session est probable (en même temps que GET /api/me et le
+   dictionnaire), sinon au calme sur l'écran de connexion (préchargé pendant qu'on tape), au plus tard à la connexion.
+   Aucun écran de campagne ne s'affiche avant lui (squelette, puis l'écran) ; s'il ne vient pas (hors ligne sans copie),
+   un message avec « Réessayer ». */
+let noyauLoader = null;
+let noyauP = null;
+let noyauOk = true;
+let noyauErr = null;
+const SESSION_HINT = 'gdg.session';
+/** Charge le noyau de campagne (une seule fois) : ses écrans et modules s'enregistrent, puis l'écran se redessine. */
+export function ensureNoyau() {
+  if (noyauOk) return Promise.resolve();
+  if (!noyauP) {
+    noyauErr = null;
+    noyauP = Promise.all([noyauLoader(), preparerZone('noyau'), wantTexts('noyau')]).then(([mod]) => {
+      for (const v of mod?.viewsList || []) registerView(v);
+      for (const w of mod?.widgetsList || []) registerWidget(w);
+      noyauOk = true;
+      app.render();
+    }, (e) => { noyauP = null; noyauErr = e; app.render(); throw e; });
+  }
+  return noyauP;
+}
+/** Précharge au calme (écran de connexion) : morceaux du noyau, sa feuille et ses textes, sans les exécuter. */
+function prefetchNoyau() {
+  if (noyauOk || noyauP) return;
+  const calm = () => new Promise((ok) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => ok(), { timeout: 4000 }) : setTimeout(ok, 1500)));
+  calm().then(() => { if (!noyauOk && !noyauP) { preparerZone('noyau').catch(() => {}); wantTexts('noyau').catch(() => {}); } });
+}
+function noyauWaitHtml() {
+  if (noyauErr) {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return `<div class="card lazy-fail" role="alert" data-key="noyau-fail"><h1>${th(offline ? 'app.lazy.offlineTitle' : 'app.lazy.failTitle')}</h1>
+      <p>${th(offline ? 'app.lazy.offline' : 'app.lazy.fail')}</p>
+      <div class="row"><button type="button" class="btn primary" data-a="noyau-retry">${icon('refresh')}<span>${th('app.lazy.retry')}</span></button>
+      <button type="button" class="btn ghost" data-a="lazy-reload">${th('app.reload')}</button></div></div>`;
+  }
+  return `<div class="booting" role="status" aria-busy="true" data-key="noyau-wait"><span class="sr">${th('app.lazy.loading')}</span><span class="skel" style="width:12rem;margin:30vh auto 0"></span></div>`;
+}
+
 /** Enregistre un module : { id, title (clé i18n), desc, icon, sizes: ['s','m','l'], size, roles, render(ctx), actions } */
 export function registerWidget(w) {
   if (!w?.id || typeof w.render !== 'function') throw new Error('Module invalide : ' + (w?.id || '?'));
@@ -239,6 +285,13 @@ function renderNow(noTransition = false) {
   }
   let view = resolveView(r);
   if (view?.auth !== false && !me) { go(`#/login${r.hash && r.name !== 'home' && r.name !== 'login' ? '?next=' + encodeURIComponent(r.hash) : ''}`, { replace: true }); return; }
+  // 3.0 (UX13) : connecté, et l'écran demandé n'est pas public : le noyau de campagne d'abord (squelette d'ici là)
+  if (me && !noyauOk && view?.auth !== false) {
+    document.getElementById('app')?.classList.add('bare');
+    morph(document.getElementById('view'), `<div class="view view-wait" data-view="wait" data-key="v-noyau">${noyauWaitHtml()}</div>`);
+    if (!noyauErr) ensureNoyau().catch(() => {});
+    return;
+  }
   // 2.7 (A4) : double authentification obligatoire pour ce compte et pas encore activée → seulement l'écran d'activation
   if (me?.mfa?.mustEnroll && view?.auth !== false && view?.id !== 'double-auth' && views.has('double-auth')) { go('#/double-auth', { replace: true }); return; }
   if (view?.scope === 'campaign' && r.name !== 'campaign') view = views.get('notfound');
@@ -352,10 +405,19 @@ function campaignErrorHtml(ctx) {
 
 // ------------------------------------------------------------ démarrage
 /** Appelé par main.js : options { mock } */
-export async function boot({ viewsList = [], widgetsList = [] } = {}) {
+export async function boot({ viewsList = [], widgetsList = [], noyau = null } = {}) {
   api.setOwner(() => getMe()?.id || null);
   for (const v of viewsList) registerView(v);
   for (const w of widgetsList) registerWidget(w);
+  // 3.0 (UX13) : noyau de campagne chargé à part ; tout de suite si une session est probable (dernière visite connectée,
+  // ou adresse d'un écran qui en demande une), en même temps que GET /api/me et le dictionnaire : pas de cascade
+  if (typeof noyau === 'function') { noyauLoader = noyau; noyauOk = false; }
+  const r0 = currentRoute();
+  const v0 = resolveView(r0);
+  if (!noyauOk && (ls.get(SESSION_HINT, false) || (r0.name !== 'home' && v0?.auth !== false))) ensureNoyau().catch(() => {});
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest?.('[data-a="noyau-retry"]')) { noyauErr = null; ensureNoyau().catch(() => {}); app.render(); }
+  });
   if (!views.has('notfound')) registerView({ id: 'notfound', scope: 'global', title: 'app.notFound', render: (c) => `<div class="card empty"><p>${c.th('app.notFound')}</p><a class="btn primary" href="#/">${c.th('nav.home')}</a></div>` });
 
   // préférences de l'appareil (avant la connexion) : thème, langue, affichage
@@ -365,14 +427,19 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   applyTheme({ theme: device.theme || 'auto' });
 
   // session existante ? (demandée tout de suite, en même temps que le dictionnaire : pas de cascade)
-  const meP = api.get('/api/me', { noAuthRedirect: true }).then((res) => ({ res }), (err) => ({ err }));
+  // 3.0 (VP11) : dès la réponse, la campagne affichée part aussi (en même temps que le noyau)
+  const meP = api.get('/api/me', { noAuthRedirect: true }).then((res) => { acceptMe(res); prefetchCampaign(currentRoute()); return { res }; }, (err) => ({ err }));
   // la langue de l'appareil d'abord (dictionnaire chargé avant le premier affichage)
   const firstLang = ls.get('gdg.lang', null) || detectLang();
+  // 3.0 (UX13) : la feuille du thème de l'appareil arrive en même temps (au plus 4 s d'attente : sinon le thème par défaut)
+  const themeP = Promise.race([themeReady(), new Promise((ok) => setTimeout(ok, 4000))]);
   try { await loadLang(firstLang); } catch (e) { try { await loadLang('fr'); } catch (e2) { /* hors ligne sans cache */ } }
   setLang(firstLang);
+  await themeP;
 
   api.onUnauthorized(() => {
     if (!getMe()) return;
+    ls.del(SESSION_HINT);
     clearDraftsOf(getMe().id); // session expirée : pas de saisie en clair laissée sur un appareil partagé
     setMe(null); store.clear(); api.events.disconnect();
     const r = currentRoute();
@@ -415,10 +482,10 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
   try {
     const { res, err } = await meP;
     if (err) throw err;
-    acceptMe(res);
     await signedIn(res.user, { navigate: false });
   } catch (e) {
     setMe(null);
+    if (!(e.code === 'offline' || e.status === 0)) ls.del(SESSION_HINT);
     // pas de réseau (et non « pas de session ») : on n'envoie pas vers la connexion, on attend le réseau
     if (e.code === 'offline' || e.status === 0) {
       offlineStart = true;
@@ -427,11 +494,25 @@ export async function boot({ viewsList = [], widgetsList = [] } = {}) {
       const tick = setInterval(async () => { if (await retryStart()) clearInterval(tick); }, 15000);
     }
   }
+  // connecté : le noyau avant le premier écran (déjà demandé plus haut ; ici on attend seulement qu'il soit là)
+  if (getMe() && !noyauOk) { try { await ensureNoyau(); } catch (e) { /* message et « Réessayer » à l'écran */ } }
   booted = true;
   const r = currentRoute();
   if (r.name === 'campaign' && getMe()) api.events.connect(r.cid);
   renderNow();
   document.body.classList.add('ready');
+  if (!getMe()) prefetchNoyau();
+}
+
+/** 3.0 (VP11) : session confirmée au démarrage : la campagne affichée, ses personnages et les préférences du membre partent
+ *  tout de suite, pendant que le noyau arrive (l'écran s'affiche alors d'un coup, sans seconde attente). */
+function prefetchCampaign(r) {
+  const list = store.get('/api/campaigns')?.items;
+  const last = ls.get('gdg.lastCampaign', null);
+  const cid = r.name === 'campaign' ? r.cid : r.name === 'home' && Array.isArray(list) ? (list.length === 1 ? list[0].id : list.find((c) => c.id === last)?.id) : null;
+  if (!cid || !/^[\w-]{4,40}$/.test(cid)) return;
+  for (const k of [`/api/campaigns/${cid}`, `/api/campaigns/${cid}/characters`]) store.fetch(k).catch(() => {});
+  useCampaignPrefs(cid);
 }
 
 /** Réponse de GET /api/me : { user, campaigns, features }. */
@@ -443,6 +524,7 @@ export function acceptMe(res) {
 /** Après connexion ou inscription : mémorise l'utilisateur, applique ses préférences, navigue. */
 export async function signedIn(user, { navigate = true, next = null, campaignId = null } = {}) {
   setMe(user);
+  ls.set(SESSION_HINT, true);
   // la langue du compte s'applique, sauf si on vient d'en choisir une sur l'écran de connexion : on l'enregistre alors
   if (ls.get('gdg.langPicked', false)) {
     ls.del('gdg.langPicked');
@@ -450,6 +532,8 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
   } else if (user?.lang) setLang(user.lang);
   const p = userPrefs();
   applyDisplay(p); setSoundEnabled(p.sounds); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
+  // 3.0 (UX13) : le noyau de campagne (souvent déjà là : préchargé pendant la saisie) avant d'aller à la campagne
+  try { await Promise.all([ensureNoyau(), Promise.race([themeReady(), new Promise((ok) => setTimeout(ok, 4000))])]); } catch (e) { /* « Réessayer » à l'écran */ }
   if (!navigate) return;
   if (next && next.startsWith('#/') && !next.startsWith('#/login')) { go(next, { replace: true }); return; }
   if (campaignId) { go(href({ cid: campaignId }), { replace: true }); return; }
@@ -470,6 +554,7 @@ export async function signOut() {
   }
   if (me) api.queue.clearFor(me.id);
   if (me) clearDraftsOf(me.id);
+  ls.del(SESSION_HINT);
   try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
   setMe(null); store.clear(); api.events.disconnect();
   go('#/login', { replace: true });

@@ -21,12 +21,28 @@ const DATA = 'gdg-data-v1';
 const SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 const HASHED = /^dist\/chunks\//;
 
-/** Fichiers du client de la version servie (dist/build.json, 2.7) ; sans liste (client plus ancien) : app.js et app.css. */
+/** Langue de l'interface : notée par la page (core/i18n.js, cache gdg-data-v1, adresse /__gdg-lang), sinon celle du navigateur. */
+async function langueDeLaPage() {
+  try {
+    const r = await (await caches.open(DATA)).match('/__gdg-lang');
+    const l = r ? (await r.text()).trim() : '';
+    if (l === 'fr' || l === 'en') return l;
+  } catch (e) { /* stockage indisponible */ }
+  return String(self.navigator?.language || 'fr').toLowerCase().startsWith('en') ? 'en' : 'fr';
+}
+
+/** Fichiers du client de la version servie (dist/build.json, 2.7) ; sans liste (client plus ancien) : app.js et app.css.
+ *  3.0 (UX13) : plus les textes de chaque écran dans la langue de la page (build.json « textes ») ; ceux de l'autre langue
+ *  viennent à la demande, au passage (fichiers à empreinte). */
 async function clientFiles() {
   try {
     const r = await fetch('dist/build.json', { cache: 'no-store' });
     const b = r.ok ? await r.json() : null;
-    if (Array.isArray(b?.files) && b.files.length) return b.files.filter((f) => typeof f === 'string' && /^[\w./-]+$/.test(f) && !f.includes('..')).map((f) => `dist/${f}`);
+    const ok = (f) => typeof f === 'string' && /^[\w./-]+$/.test(f) && !f.includes('..');
+    if (Array.isArray(b?.files) && b.files.length) {
+      const textes = b.textes?.[await langueDeLaPage()];
+      return [...b.files, ...(Array.isArray(textes) ? textes : [])].filter(ok).map((f) => `dist/${f}`);
+    }
   } catch (e) { /* hors ligne ou ancien serveur */ }
   return ['dist/app.js', 'dist/app.css'];
 }

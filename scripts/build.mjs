@@ -16,7 +16,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
-import { lazyMeta, registryCode, socleImport, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
+import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
+import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, themeParDefaut, manifesteHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -39,6 +40,18 @@ const writeIfChanged = (file, content) => {
 
 /** Vues chargées à la demande (fichiers), relevées par genRegistry('views') ; lues par l'assemblage JS. */
 let LAZY_FILES = [];
+/** 3.0 (UX13) : vues publiques chargées à la demande (écran de table) : elles n'importent pas le noyau de campagne. */
+let PUBLIC_LAZY = [];
+/** 3.0 (UX13) : identifiant de chaque vue → zone (socle, noyau, ou elle-même si chargée à la demande) : classes view-<id>. */
+let VIEW_ZONES = [];
+/** Identifiant d'une vue d'après son source (« id: '…' » au premier niveau), ou le nom du fichier. */
+function viewIdOf(it) {
+  if (it.lazy) return /\bid:\s*'([^']+)'/.exec(it.lazy)?.[1] || null;
+  const src = fs.readFileSync(it.file, 'utf8');
+  return /^export default \{[^\n]*?\bid:\s*'([^']+)'/m.exec(src)?.[1] || /^\s{2}id:\s*'([^']+)'/m.exec(src)?.[1] || path.basename(it.file, '.js');
+}
+/** Noyau de campagne (3.0, UX13) : chargé après la connexion ; il importe src/views/_noyau.js (généré) et les modules. */
+const NOYAU = path.join(SRC, 'noyau.js');
 
 /** Registre auto-généré d'un dossier (views ou widgets). Les vues qui déclarent « export const lazy » sont chargées à la demande. */
 function genRegistry(dir) {
@@ -51,10 +64,19 @@ function genRegistry(dir) {
   const items = paths.map((p) => {
     if (dir !== 'views') return { path: p, lazy: null };
     const file = path.join(abs, p);
-    const found = lazyMeta(fs.readFileSync(file, 'utf8'), `src/${dir}/${p.slice(2)}`);
-    return { path: p, lazy: found ? found.text : null, file };
+    const source = fs.readFileSync(file, 'utf8');
+    const found = lazyMeta(source, `src/${dir}/${p.slice(2)}`);
+    // 3.0 (UX13) : écran public (« auth: false ») → socle ; autre écran ordinaire → noyau de campagne
+    const pub = isPublicView(source);
+    return { path: p, lazy: found ? found.text : null, file, public: pub, noyau: !found && !pub };
   });
-  if (dir === 'views') LAZY_FILES = items.filter((it) => it.lazy).map((it) => it.file);
+  if (dir === 'views') {
+    VIEW_ZONES = items.map((it) => [viewIdOf(it), it.lazy ? lazyMeta(fs.readFileSync(it.file, 'utf8')).meta.id : it.public ? SOCLE : Z_NOYAU]).filter(([id]) => id);
+    LAZY_FILES = items.filter((it) => it.lazy).map((it) => it.file);
+    PUBLIC_LAZY = items.filter((it) => it.lazy && it.public).map((it) => it.file);
+    const n = items.filter((it) => it.noyau).length;
+    if (writeIfChanged(path.join(abs, '_noyau.js'), noyauCode(items))) log(`src/views/_noyau.js : ${n} écran(s) du noyau de campagne`);
+  }
   if (writeIfChanged(path.join(abs, 'index.js'), registryCode(dir, items))) log(`src/${dir}/index.js : ${items.length} entrée(s)${dir === 'views' ? `, dont ${LAZY_FILES.length} à la demande` : ''}`);
   return items.length;
 }
@@ -83,27 +105,107 @@ async function buildI18n(version) {
     Object.assign(out.fr, p.fr || {}); Object.assign(out.en, p.en || {});
   }
   fs.mkdirSync(DIST, { recursive: true });
+  // dictionnaires complets : /lang/<langue>.json (clients d'une version précédente pendant une mise à jour, repli d'une
+  // clé introuvable) ; 3.0 (UX13) : l'appli lit d'abord les textes de chaque zone (decouperTextes)
   for (const l of ['fr', 'en']) writeIfChanged(path.join(DIST, `i18n-${l}.json`), JSON.stringify({ __build: version, ...out[l] }));
-  return { fr: Object.keys(out.fr).length, en: Object.keys(out.en).length };
+  return { fr: Object.keys(out.fr).length, en: Object.keys(out.en).length, dicts: out };
 }
 
-/** CSS : base.css d'abord, puis les styles des écrans (src/styles/*.css), puis chaque thème (ordre alphabétique). */
-async function buildCss() {
+/** Empreinte courte d'un contenu (noms des fichiers à empreinte de dist/chunks). */
+const empreinte = (txt) => crypto.createHash('sha256').update(txt).digest('base64url').replace(/[-_]/g, '').slice(0, 8).toUpperCase();
+/** Écrit dist/chunks/<nom>-<empreinte>.<ext> ; rend le chemin relatif à dist. */
+function ecrireMorceau(nom, ext, contenu) {
+  const rel = `chunks/${nom}-${empreinte(contenu)}.${ext}`;
+  writeIfChanged(path.join(DIST, rel), contenu);
+  return rel;
+}
+
+/** Sources du client lues par esbuild (pour ranger textes et styles). */
+function sourcesDe(metafile) {
+  const out = new Map();
+  for (const f of Object.keys(metafile.inputs)) {
+    if (!/\.m?js$/.test(f)) continue;
+    const abs = path.resolve(process.cwd(), f);
+    if (fs.existsSync(abs)) out.set(path.relative(process.cwd(), abs).split(path.sep).join('/'), fs.readFileSync(abs, 'utf8'));
+  }
+  return out;
+}
+
+/** 3.0 (UX13) : textes d'interface par zone (socle, noyau, vue à la demande), un fichier à empreinte par langue et zone. */
+function decouperTextes(dicts, sources, zones) {
+  const { parZone } = rangerTextes(Object.keys(dicts.fr), sources, zones);
+  const textes = { fr: {}, en: {} };
+  const compte = {};
+  for (const [zone, cles] of parZone) {
+    compte[zone] = cles.length;
+    for (const l of ['fr', 'en']) {
+      const part = {};
+      for (const k of cles) if (k in dicts[l]) part[k] = dicts[l][k];
+      textes[l][zone] = ecrireMorceau(`i18n-${l}-${zone}`, 'json', JSON.stringify(part));
+    }
+  }
+  return { textes, compte };
+}
+
+/**
+ * CSS : base.css d'abord, puis les styles des écrans (src/styles/*.css), puis chaque thème (ordre alphabétique).
+ * 3.0 (UX13) : app.css ne garde que base.css, les feuilles communes (rangerStyles : règles globales, classes du socle ou
+ * introuvables) et le thème de web/index.html ; les feuilles propres au noyau de campagne ou à une vue à la demande, et
+ * chaque autre thème, vont dans dist/chunks (à empreinte), chargés avec leur zone (web/src/core/paquets.js). L'ordre
+ * d'origine est gardé (rang de chaque fichier dans le manifeste) : une feuille chargée plus tard s'insère à sa place.
+ */
+async function buildCss({ sources, zones, vues }) {
   const dir = path.join(SRC, 'themes');
   const sdir = path.join(SRC, 'styles');
   fs.mkdirSync(sdir, { recursive: true });
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.css') && f !== 'base.css').sort();
   const styles = fs.readdirSync(sdir).filter((f) => f.endsWith('.css') && !f.startsWith('_')).sort();
+  const base = fs.readFileSync(path.join(dir, 'base.css'), 'utf8');
+  const lire = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
+  const rang = new Map(); // fichier source → rang d'origine
+  let n = 1;
+  for (const f of styles) rang.set(`styles/${f}`, n++);
+  for (const f of files) rang.set(f, n++);
+  const zoneStyle = rangerStyles(styles.map((f) => ({ nom: f, css: lire(sdir, f) })), base, sources, zones, vues);
+  const parDefaut = themeParDefaut(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'));
+  const themesFichier = new Map(files.map((f) => [f, themesDe(lire(dir, f))]));
+  const commun = (f) => !parDefaut || themesFichier.get(f).includes(parDefaut);
+  const mini = async (css) => (DEV ? css : (await esbuild.transform(css, { loader: 'css', minify: true, target: ['chrome100', 'safari15.4', 'firefox110'] })).code);
   const parts = [
-    `/* base.css */\n${fs.readFileSync(path.join(dir, 'base.css'), 'utf8')}`,
-    ...styles.map((f) => `/* styles/${f} */\n` + fs.readFileSync(path.join(sdir, f), 'utf8')),
-    ...files.map((f) => `/* ${f} */\n` + fs.readFileSync(path.join(dir, f), 'utf8')),
+    `/* base.css */\n${base}`,
+    ...styles.filter((f) => zoneStyle.get(f) === SOCLE).map((f) => `/* styles/${f} */\n` + lire(sdir, f)),
+    ...files.filter(commun).map((f) => `/* ${f} */\n` + lire(dir, f)),
   ];
-  const css = parts.join('\n');
-  const out = DEV ? css : (await esbuild.transform(css, { loader: 'css', minify: true, target: ['chrome100', 'safari15.4', 'firefox110'] })).code;
+  const out = await mini(parts.join('\n'));
   fs.mkdirSync(DIST, { recursive: true });
   writeIfChanged(path.join(DIST, 'app.css'), out);
-  return { themes: files.length, bytes: out.length };
+  // feuilles par zone (noyau, vue) : réunies dans l'ordre d'origine ; rang = celui de leur première feuille
+  const zonesCss = {};
+  const rangs = {};
+  const parZone = new Map();
+  for (const f of styles) { const z = zoneStyle.get(f); if (z !== SOCLE) { if (!parZone.has(z)) parZone.set(z, []); parZone.get(z).push(f); } }
+  for (const [z, liste] of parZone) {
+    const rel = ecrireMorceau(z === Z_NOYAU ? 'noyau' : `vue-${z}`, 'css', await mini(liste.map((f) => `/* styles/${f} */\n` + lire(sdir, f)).join('\n')));
+    zonesCss[z] = rel;
+    rangs[rel] = rang.get(`styles/${liste[0]}`);
+  }
+  // thèmes : un fichier par fichier de src/themes (thème ou famille), sauf celui du premier affichage (dans app.css)
+  const themes = {};
+  for (const f of files) {
+    const ids = themesFichier.get(f);
+    if (commun(f)) { for (const id of ids) themes[id] ??= []; continue; }
+    const rel = ecrireMorceau(`theme-${f.replace(/\.css$/, '')}`, 'css', await mini(`/* ${f} */\n` + lire(dir, f)));
+    rangs[rel] = rang.get(f);
+    for (const id of ids) (themes[id] ??= []).push(rel);
+  }
+  const autres = [...Object.values(zonesCss), ...new Set(Object.values(themes).flat())];
+  let octetsAutres = 0;
+  for (const f of autres) octetsAutres += fs.statSync(path.join(DIST, f)).size;
+  return {
+    themes: files.length, bytes: out.length, zones: zonesCss, rangs, themesCss: themes, fichiers: autres,
+    feuilles: { socle: styles.filter((f) => zoneStyle.get(f) === SOCLE).length, ailleurs: styles.length - styles.filter((f) => zoneStyle.get(f) === SOCLE).length },
+    octetsAutres,
+  };
 }
 
 /** Données SRD : copie des JSON de Tobin HQ (seulement s'ils ont changé). */
@@ -143,7 +245,11 @@ function jsOptions(version) {
     bundle: true, splitting: true, format: 'esm', platform: 'browser', target: ['es2022', 'safari15.4'],
     minify: !DEV, sourcemap: true, legalComments: 'none', charset: 'utf8', logLevel: 'warning', metafile: true,
     define: { __BUILD__: JSON.stringify(version) },
-    plugins: [socleImport(path.join(SRC, 'main.js'), [...LAZY_FILES, ...dynamicTargets(SRC)])],
+    plugins: [socleImport(path.join(SRC, 'main.js'), [...LAZY_FILES, ...dynamicTargets(SRC)], {
+      noyau: NOYAU,
+      // l'écran de table (public) et le faux serveur de la démo (core/mock.js) n'ont pas besoin du noyau de campagne
+      sansNoyau: [...PUBLIC_LAZY, ...dynamicTargets(SRC).filter((f) => path.relative(SRC, f).startsWith(`core${path.sep}`))],
+    })],
   };
 }
 
@@ -154,27 +260,48 @@ async function buildAll() {
   genI18nParts();
   copyData();
   const version = sourceHash();
-  const [css, res, dicts] = await Promise.all([buildCss(), esbuild.build(jsOptions(version)), buildI18n(version)]);
-  const pk = analyser(res.metafile, { dist: DIST, root: process.cwd(), lazyFiles: LAZY_FILES });
+  const [res, dicts] = await Promise.all([esbuild.build(jsOptions(version)), buildI18n(version)]);
+  const pk = analyser(res.metafile, { dist: DIST, root: process.cwd(), lazyFiles: LAZY_FILES, noyauFile: NOYAU });
   // GDG_META=<fichier> : carte d'esbuild (contenu de chaque morceau), pour étudier ce qui pèse dans le socle
   if (process.env.GDG_META) fs.writeFileSync(process.env.GDG_META, JSON.stringify(res.metafile));
   for (const x of pk.lazyInSocle) log(`attention : la vue ${x.file} est déclarée à la demande mais reste dans le socle (importée par ${x.by.join(', ') || '?'})`);
-  const gone = staleChunks(path.join(DIST, 'chunks'), pk.files.filter((f) => f.startsWith('chunks/')).map((f) => f.slice('chunks/'.length)));
+  // 3.0 (UX13) : textes et feuilles de style rangés dans les zones du JavaScript (socle, noyau, vues à la demande)
+  const zones = zonesDesFichiers(res.metafile, { dist: DIST, root: process.cwd(), pk });
+  const sources = sourcesDe(res.metafile);
+  const vues = new Map(VIEW_ZONES);
+  const css = await buildCss({ sources, zones, vues });
+  const tx = decouperTextes(dicts.dicts, sources, zones);
+  const textFiles = [...Object.values(tx.textes.fr), ...Object.values(tx.textes.en)];
+  const gone = staleChunks(path.join(DIST, 'chunks'), [...pk.files, ...css.fichiers, ...textFiles].filter((f) => f.startsWith('chunks/')).map((f) => f.slice('chunks/'.length)));
   if (gone.length) log(`dist/chunks : ${gone.length} fichier(s) d'un assemblage précédent retiré(s)`);
-  writeIfChanged(path.join(DIST, 'index.html'), indexHtml(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), pk.preload));
-  const files = [...new Set(['app.css', ...pk.files])].sort();
+  // manifeste des paquets (dans index.html : aucune requête de plus) : ce que chaque zone demande, à précharger d'un coup
+  const lazyCss = (id) => (css.zones[id] ? [css.zones[id]] : []);
+  const manifeste = {
+    v: 1,
+    noyau: pk.noyau ? { js: pk.noyau.files, css: css.zones[Z_NOYAU] ? [css.zones[Z_NOYAU]] : [] } : null,
+    vues: Object.fromEntries(pk.lazy.map((l) => [l.id, { js: [l.file, ...l.files.filter((f) => f !== l.file)], css: lazyCss(l.id) }])),
+    themes: css.themesCss,
+    rangs: css.rangs,
+    textes: tx.textes,
+  };
+  writeIfChanged(path.join(DIST, 'index.html'), manifesteHtml(indexHtml(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), pk.preload), manifeste));
+  // fichiers mis en cache hors ligne par le service worker à son installation : le code, les feuilles et les thèmes ; les
+  // textes de la langue utilisée sont préchargés par la page au calme (web/src/core/paquets.js), pas ceux de l'autre
+  const files = [...new Set(['app.css', ...pk.files, ...css.fichiers])].sort();
   writeIfChanged(path.join(DIST, 'build.json'), JSON.stringify({
     version, builtAt: new Date().toISOString(), views: nv, widgets: nw,
     // 2.7 : fichiers du client (mis en cache hors ligne par le service worker à son installation), morceaux du socle
-    // préchargés, vues à la demande
-    entry: pk.entry, files, preload: pk.preload, lazy: pk.lazy.map((l) => l.id),
+    // préchargés, vues à la demande ; 3.0 : noyau de campagne, textes par langue
+    entry: pk.entry, files, preload: pk.preload, lazy: pk.lazy.map((l) => l.id), noyau: pk.noyau?.files || [],
+    textes: { fr: Object.values(tx.textes.fr).sort(), en: Object.values(tx.textes.en).sort() },
   }, null, 2) + '\n');
-  const compressible = [...files, 'index.html', 'i18n-fr.json', 'i18n-en.json'].map((f) => path.join(DIST, f));
+  const compressible = [...files, ...textFiles, 'index.html', 'i18n-fr.json', 'i18n-en.json'].map((f) => path.join(DIST, f));
   let z = null;
   if (DEV || WATCH) dropCompressed(compressible);
   else z = await precompress(compressible);
   const lazyKo = pk.lazy.reduce((s, l) => s + l.octets, 0);
-  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.themes} thèmes), ${nv} vue(s), ${nw} module(s), ${dicts.fr} textes FR / ${dicts.en} EN${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
+  const texteSocle = fs.statSync(path.join(DIST, tx.textes.fr.socle || tx.textes.fr[SOCLE] || 'i18n-fr.json')).size;
+  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes, ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés), ${nv} vue(s), ${nw} module(s)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
 }
 
 try {

@@ -1,6 +1,9 @@
 /* Thèmes : classe theme-<id> sur <html>, mode « auto » (clair/sombre selon l'appareil),
    thème qui suit le personnage actif (option). Les couleurs vivent dans src/themes/<id>.css ;
-   ici seulement les métadonnées (groupe, emblème) et l'application. */
+   ici seulement les métadonnées (groupe, emblème) et l'application. 3.0 (UX13) : chaque thème (ou famille) a sa feuille,
+   chargée à la demande (core/paquets.js) ; le changement de classe attend qu'elle soit appliquée : jamais d'écran aux
+   couleurs d'aucun thème. */
+import { chargerTheme, themePret, chargerTousLesThemes } from './paquets.js';
 
 /** Les thèmes : Registre et Registre de nuit (2.0, par défaut), puis les 18 de la 1.x (14 de la planche Claude Design,
     John, l'antre du MJ, clair et sombre). group : neutre | serieux | decale | perso. motif : emblème (icons.js). */
@@ -38,6 +41,16 @@ let current = null;
 let preview = null; // thème imposé temporairement (aperçu à l'inscription)
 let lastWanted = { theme: 'auto' };
 const listeners = new Set();
+let pendingTheme = null;
+/** Thème voulu d'après les dernières préférences (pour appliquer celui qui arrive après le chargement de sa feuille). */
+const wanted = () => resolve(lastWanted.prefs || { theme: 'auto' }, lastWanted.character);
+/** Promesse tenue quand le thème voulu est appliqué (démarrage : attendu avec le dictionnaire, au plus quelques secondes). */
+export function themeReady() {
+  const id = preview || wanted();
+  return themePret(id) ? Promise.resolve(true) : chargerTheme(id).then(() => { apply(id); return true; });
+}
+/** Aperçus de tous les thèmes (grille des thèmes) : leurs feuilles, en arrière-plan. */
+export const preloadThemes = () => chargerTousLesThemes();
 
 /**
  * Thème effectif. prefs : { theme: 'auto'|<id>, themeFollowsCharacter: bool } ; character : { theme } actif.
@@ -54,6 +67,13 @@ export function apply(prefsOrId, character = null) {
   if (typeof prefsOrId === 'object' && prefsOrId) lastWanted = { prefs: prefsOrId, character };
   const id = preview ? preview : typeof prefsOrId === 'string' ? (prefsOrId === 'auto' ? resolve({ theme: 'auto' }) : (isTheme(prefsOrId) ? prefsOrId : AUTO.light)) : resolve(prefsOrId || {}, character);
   if (id === current) return id;
+  // feuille du thème pas encore là : on la charge, et le thème s'applique quand elle l'est (le précédent reste d'ici là)
+  if (!themePret(id)) {
+    pendingTheme = id;
+    chargerTheme(id).then(() => { if (pendingTheme === id) { pendingTheme = null; apply(id); } });
+    return current || id;
+  }
+  pendingTheme = null;
   const root = document.documentElement;
   for (const c of Array.from(root.classList)) if (c.startsWith('theme-')) root.classList.remove(c);
   root.classList.add('theme-' + id);

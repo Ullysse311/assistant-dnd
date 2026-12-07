@@ -1,10 +1,14 @@
 /* Client de l'API REST : fetch JSON, en-tête anti-CSRF X-Grimoire: 1, erreurs normalisées (ApiError),
    401 → écran de connexion, file d'attente hors ligne persistée (Idempotency-Key, rejeu au retour du réseau),
    client SSE /api/campaigns/:cid/events avec reconnexion, état de synchro pour l'indicateur.
-   En mode démo (?mock=1), toutes les requêtes vont au faux serveur de mock.js. */
+   En mode démo (?mock=1), toutes les requêtes vont au faux serveur de mock.js. 3.0 (UX13) : ce faux serveur (et le
+   moteur de règles qu'il emporte) n'est plus dans le socle : main.js le charge seulement en mode démo et le branche par
+   api.useMock(). */
 import { uid, ls, sleep } from './util.js';
 import { t, has } from './i18n.js';
-import { mock } from './mock.js';
+
+/** Faux serveur de la démo : une place vide tant que main.js n'a pas chargé core/mock.js. */
+let mock = { enabled: false, offline: false };
 
 export class ApiError extends Error {
   constructor(status, code, message, data) {
@@ -256,5 +260,7 @@ export const api = {
   onUnauthorized(fn) { unauthorizedHandler = fn; },
   onMfaRequired(fn) { mfaRequiredHandler = fn; },
   onQueueError(fn) { queueErrorHandler = fn; },
-  mock,
+  /** Faux serveur de la démo (core/mock.js), branché par main.js en mode démo. */
+  get mock() { return mock; },
+  useMock(m) { mock = m; },
 };

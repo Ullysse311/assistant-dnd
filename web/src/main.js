@@ -1,12 +1,12 @@
-/* Point d'entrée du client (assemblé par scripts/build.mjs → dist/app.js). */
+/* Point d'entrée du client (assemblé par scripts/build.mjs → dist/app.js). 3.0 (UX13) : le socle ne porte que la coquille
+   et les écrans publics ; les écrans de campagne arrivent avec le noyau (src/noyau.js), chargé par core/app.js. */
 import viewsList from './views/index.js';
-import widgetsList from './widgets/index.js';
 import { boot, app, views } from './core/app.js';
 import { installActions } from './core/actions.js';
 import { setViewsGetter } from './core/shell.js';
 import { api } from './core/api.js';
 import { store } from './core/store.js';
-import { flushPrefs, setUserPrefs, userPrefs, setCampaignPrefs } from './core/prefs.js';
+import { flushPrefs, setUserPrefs, userPrefs, setCampaignPrefs, getMe } from './core/prefs.js';
 import { toast } from './core/dom.js';
 import * as i18n from './core/i18n.js';
 import { t, missing, DICTS, setLang } from './core/i18n.js';
@@ -25,7 +25,10 @@ const params = new URLSearchParams(location.search);
 // mode démo / tests : faux serveur en mémoire (?mock=1, ?mock=reset, &latency=…)
 // jamais en production : seulement sur la machine du développeur (ou les tests)
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-if (params.has('mock') && LOCAL) api.mock.enable({ reset: params.get('mock') === 'reset', latency: params.has('latency') ? Number(params.get('latency')) : undefined });
+// 3.0 (UX13) : le faux serveur est un morceau à part, chargé seulement en mode démo (jamais en production)
+const mockReady = params.has('mock') && LOCAL
+  ? import('./core/mock.js').then(({ mock }) => { api.useMock(mock); mock.enable({ reset: params.get('mock') === 'reset', latency: params.has('latency') ? Number(params.get('latency')) : undefined }); })
+  : null;
 
 setViewsGetter(() => Array.from(views.values()));
 installActions();
@@ -35,8 +38,10 @@ window.addEventListener('error', (e) => { console.error('Erreur', e.error || e.m
 window.addEventListener('unhandledrejection', (e) => { console.error('Promesse rejetée', e.reason); reportError(e.reason, { version: BUILD, mock: api.mock.enabled }); });
 
 // tests de bout en bout : les deux langues chargées (parité vérifiée dans le navigateur)
-if (api.mock.enabled || params.has('e2e')) Promise.all([i18n.loadLang('fr'), i18n.loadLang('en')]).catch(() => {});
-const booted = boot({ viewsList, widgetsList });
+const E2E = !!mockReady || params.has('e2e');
+if (E2E) Promise.all([i18n.loadLang('fr'), i18n.loadLang('en'), i18n.loadFull()]).catch(() => {});
+const noyau = () => import('./noyau.js');
+const booted = mockReady ? mockReady.then(() => boot({ viewsList, noyau })) : boot({ viewsList, noyau });
 // environnement d'essai (2.7, A5) : bandeau en haut de chaque écran (balise posée par le serveur, core/essai.js)
 booted.catch(() => {}).then(installEssai);
 
@@ -50,6 +55,14 @@ const swReg = SW_OK ? booted.catch(() => {}).then(calm).then(() => register(BUIL
 /* Version servie (dist/build.json, jamais mis en cache) : si le serveur a changé de version alors que le service worker
    sert encore celle-ci, le service worker de la nouvelle version est enregistré ; il s'installe (client complet) puis
    attend « Recharger » (message ci-dessous). */
+// 3.0 (UX13) : une fois le service worker installé (il garde le code, les feuilles et les thèmes de cette version), les
+// textes des autres écrans de la langue affichée, au calme : hors ligne, un écran jamais ouvert a quand même ses textes
+swReg.then((reg) => {
+  const w = reg?.installing || reg?.waiting || reg?.active;
+  if (!w) return;
+  const go = () => calm().then(() => { if (getMe()) i18n.prefetchTexts(); });
+  if (w.state === 'activated') go(); else w.addEventListener('statechange', () => { if (w.state === 'activated') go(); });
+}).catch(() => {});
 swReg.then(async (reg) => {
   if (!reg || BUILD === 'dev') return;
   try {
@@ -96,4 +109,6 @@ Promise.all([known, ready]).then(([reg]) => {
 });
 
 // accroches pour les tests de bout en bout (mode démo, ou ?e2e=1)
-if (api.mock.enabled || params.has('e2e')) window.__GDG = { app, api, store, theme, prefs: { setUserPrefs, userPrefs, setCampaignPrefs }, i18n: { t, missing, DICTS, setLang }, i18nx: i18n, build: BUILD };
+// 3.0 (UX13) : DICTS des tests = les dictionnaires complets des deux langues (parité, mots français en anglais) ; l'appli,
+// elle, ne charge que les textes des écrans ouverts (i18n.loaded)
+if (E2E) window.__GDG = { app, api, store, theme, prefs: { setUserPrefs, userPrefs, setCampaignPrefs }, i18n: { t, missing, DICTS: i18n.FULL, setLang, loaded: DICTS }, i18nx: i18n, build: BUILD };

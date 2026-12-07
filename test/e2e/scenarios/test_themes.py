@@ -105,6 +105,8 @@ def backs_of(values, bg):
 
 def contrast_failures(p, night=False):
     names = sorted({x for pr in PAIRS for x in pr[:2]})
+    # 3.0 (UX13) : chaque thème a sa feuille, chargée à la demande : toutes avant la mesure
+    p.evaluate('() => window.__GDG.theme.preloadThemes()')
     fails = []
     for th in ALL:
         v = p.evaluate(RESOLVE % json.dumps(names), [th, night])

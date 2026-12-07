@@ -1,5 +1,5 @@
 /* Morceaux d'interface partagés par les écrans de base (fichier « _ » : non enregistré comme vue). */
-import { THEMES, GROUPS, themeInfo } from '../core/theme.js';
+import { THEMES, GROUPS, themeInfo, preloadThemes } from '../core/theme.js';
 import { th } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { emblem, icon } from '../core/icons.js';
@@ -12,6 +12,7 @@ import { store } from '../core/store.js';
  * o : { value, compact, withAuto, action }
  */
 export function themePicker({ value = 'auto', compact = false, withAuto = true, action = 'set-theme', name = 'theme' } = {}) {
+  preloadThemes(); // 3.0 (UX13) : les aperçus prennent leurs couleurs dès que les feuilles des thèmes arrivent
   const card = (x) => `<label class="tcard theme-${x.id}" data-key="t-${x.id}">
       <input type="radio" name="${name}" value="${x.id}" data-a="${action}"${value === x.id ? ' checked' : ''}>
       <span class="tc-ok" aria-hidden="true">${icon('check')}</span>
