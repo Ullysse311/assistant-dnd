@@ -7,6 +7,9 @@ const TYPES_FR = {
   map: ['carte', 'cartes'], pin: ['repère', 'repères'], expedition: ['expédition', 'expéditions'], question: ['question au MJ', 'questions au MJ'], relation: ['relation', 'relations'],
   stash: ['inventaire de groupe', 'inventaires de groupe'], theory: ['théorie', 'théories'], calendar: ['sondage de date', 'sondages de date'], debt: ['dette', 'dettes'],
   achievement: ['succès', 'succès'], encounter: ['rencontre', 'rencontres'], reminder: ['rappel', 'rappels'], counter: ['compteur', 'compteurs'], table: ['table aléatoire', 'tables aléatoires'],
+  // 2.10 (revue) : types venus depuis (une recherche de Claude les montrait en clé brute)
+  list: ['liste de règles', 'listes de règles'], shop: ['boutique', 'boutiques'], clock: ['horloge', 'horloges'], downtime: ['intermède', 'intermèdes'], trap: ['piège maison', 'pièges maison'],
+  poll: ['sondage', 'sondages'], plan: ['plan de séance', 'plans de séance'], ambiance: ['ambiance', 'ambiances'], follower: ['suivant', 'suivants'],
 };
 const TYPES_EN = {
   note: ['note', 'notes'], npc: ['NPC', 'NPCs'], place: ['place', 'places'], faction: ['faction', 'factions'], item: ['item', 'items'], quest: ['quest', 'quests'],
@@ -15,6 +18,8 @@ const TYPES_EN = {
   map: ['map', 'maps'], pin: ['pin', 'pins'], expedition: ['expedition', 'expeditions'], question: ['question for the GM', 'questions for the GM'], relation: ['relationship', 'relationships'],
   stash: ['party stash', 'party stashes'], theory: ['theory', 'theories'], calendar: ['date poll', 'date polls'], debt: ['debt', 'debts'],
   achievement: ['achievement', 'achievements'], encounter: ['encounter', 'encounters'], reminder: ['reminder', 'reminders'], counter: ['counter', 'counters'], table: ['random table', 'random tables'],
+  list: ['rules list', 'rules lists'], shop: ['shop', 'shops'], clock: ['clock', 'clocks'], downtime: ['downtime activity', 'downtime activities'], trap: ['homebrew trap', 'homebrew traps'],
+  poll: ['poll', 'polls'], plan: ['session plan', 'session plans'], ambiance: ['ambience', 'ambiences'], follower: ['follower', 'followers'],
 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const types = (T) => Object.fromEntries(Object.entries(T).map(([k, [one, other]]) => [`outils.type.${k}`, { one: cap(one), other: cap(other) }]));

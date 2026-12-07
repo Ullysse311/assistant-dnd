@@ -65,6 +65,8 @@ test('chaque type de fiche a un nom en français et en anglais (listes d’activ
       const key = has('wiki.type.' + type) ? 'wiki.type.' + type : 'espace.type.' + type;
       assert.ok(has(key) && t(key) && t(key) !== key, `${lang} : type « ${type} » sans nom (wiki.type.${type} ou espace.type.${type})`);
       if (lang === 'en') assert.ok(key in EN, `en : ${key} manque (l’interface anglaise montrerait le français)`);
+      // nom avec pluriel des outils (livre, recherche de Claude, imports) : sinon la clé brute s'affiche
+      assert.ok(('outils.type.' + type) in (lang === 'en' ? EN : FR), `${lang} : outils.type.${type} manque`);
     }
   }
   setLang('fr');

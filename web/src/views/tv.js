@@ -222,7 +222,7 @@ export default {
     const tools = `<div class="tv-tools">${tvSoundButton(ctx, aq.data)}<button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
       <button type="button" class="btn ghost tv-btn" data-a="tv-full">${icon('layout')}<span>${th('soir.tv.full')}</span></button></div>`;
     if (q.loading && !q.data) return `<div class="tv" data-key="tv-load"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><p class="tv-big tv-muted">${th('soir.tv.loading')}</p></div>`;
-    if (q.error || !q.data) return `<div class="tv" data-key="tv-bad"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><div class="tv-panel"><p class="tv-big">${th('soir.tv.invalid')}</p><p class="tv-muted">${th('soir.tv.invalidHint')}</p></div></div>`;
+    if (q.error || !q.data) return `<div class="tv" data-key="tv-bad"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><div class="tv-panel"><h1 class="tv-big">${th('soir.tv.invalid')}</h1><p class="tv-muted">${th('soir.tv.invalidHint')}</p></div></div>`;
     const s = q.data;
     const c = s.combat;
     const head = `<header class="tv-top" data-key="tv-top"><div><h1>${esc(s.campaign?.name || '')}</h1><p>${s.session ? esc(s.session.title) : th('soir.tv.noSession')}${s.label ? ` · ${esc(s.label)}` : ''}</p></div>${tools}</header>`;

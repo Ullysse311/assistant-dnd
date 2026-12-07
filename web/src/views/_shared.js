@@ -22,10 +22,10 @@ export function themePicker({ value = 'auto', compact = false, withAuto = true, 
   return `${auto}${GROUPS.map((g) => `<p class="tgroup" data-key="g-${g}">${th('theme.group.' + g)}</p><div class="tgrid${compact ? ' compact' : ''}" role="radiogroup" aria-label="${th('theme.group.' + g)}" data-key="tg-${g}">${THEMES.filter((x) => x.group === g).map(card).join('')}</div>`).join('')}`;
 }
 
-/** Sélecteur de langue (radios, action set-lang). */
+/** Sélecteur de langue (radios, action set-lang) ; chaque langue dite dans sa langue, marquée comme telle (lang, 2.10). */
 export function langSeg({ action = 'set-lang', label = true } = {}) {
   const cur = getLang();
-  return `<span class="seg sm" role="radiogroup" aria-label="${th('settings.lang')}">${LANGS.map((l) => `<label><input type="radio" name="lang" value="${l}" data-a="${action}"${l === cur ? ' checked' : ''}><span>${label ? th('lang.' + l) : esc(l.toUpperCase())}</span></label>`).join('')}</span>`;
+  return `<span class="seg sm" role="radiogroup" aria-label="${th('settings.lang')}">${LANGS.map((l) => `<label><input type="radio" name="lang" value="${l}" data-a="${action}"${l === cur ? ' checked' : ''}><span lang="${l}">${label ? th('lang.' + l) : esc(l.toUpperCase())}</span></label>`).join('')}</span>`;
 }
 
 /** En-tête des écrans d'accueil (emblème du thème courant, titre, sous-titre). */

@@ -21,7 +21,7 @@ export default {
     'mj.err.load': 'Chargement impossible.',
     'mj.err.conflict': 'Quelqu’un a modifié cet élément entre-temps : recharge et réessaie.',
     'mj.gmOnly': 'Réservé au MJ.',
-    'mj.gmOnly.hint': 'Cet écran est l’antre du meneur de jeu : rien n’y est visible pour les joueurs.',
+    'mj.gmOnly.hint': 'Cet écran est l’antre du MJ : rien n’y est visible pour les joueurs.',
     'mj.guest': 'En invité, tu peux tout lire mais rien écrire.',
     'mj.vis.custom': 'Choisis',
     'mj.by': 'Publié par {name}',
