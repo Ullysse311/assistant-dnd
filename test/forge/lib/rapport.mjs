@@ -39,6 +39,7 @@ export function rapportMarkdown(r) {
   if (!r.precedent) L.push('Pas de rapport précédent (`forge-rapport/precedent.json`) : rien à comparer.');
   else if (!r.regressions.length) L.push(`Aucune régression par rapport au rapport du ${r.precedent.date} (commit \`${r.precedent.commit || '?'}\`).`);
   else for (const x of r.regressions) L.push(`- ${x.message}`);
+  if (r.precedent && r.precedent.niveau !== r.niveau) L.push('', `Le rapport précédent est du niveau ${NOMS_NIVEAUX[r.precedent.niveau] || r.precedent.niveau} : seuls les états et les problèmes sont comparés, pas les chiffres.`);
   L.push('');
   const pb = r.etapes.filter((e) => e.problemes?.length);
   L.push('## Problèmes', '');
@@ -117,6 +118,7 @@ export function rapportHtml(r) {
   H.push('<h2>Régressions</h2>');
   if (!r.precedent) H.push('<p>Pas de rapport précédent : rien à comparer.</p>');
   else H.push(liste(r.regressions, (x) => esc(x.message), `Aucune régression par rapport au rapport du ${r.precedent.date}.`));
+  if (r.precedent && r.precedent.niveau !== r.niveau) H.push(`<p class="meta">Le rapport précédent est du niveau ${esc(NOMS_NIVEAUX[r.precedent.niveau] || r.precedent.niveau)} : seuls les états et les problèmes sont comparés, pas les chiffres.</p>`);
   H.push('<h2>Problèmes</h2>');
   const pb = r.etapes.filter((e) => e.problemes?.length);
   if (!pb.length && !r.erreursCouches?.length) H.push('<p>Aucun.</p>');

@@ -167,6 +167,12 @@ export function lireSortieE2e(sortie) {
 const MIEUX_HAUT = /(^|\.)(couverts|pass|tests|reussis)$/;
 const MIEUX_BAS = /(^|\.)(non_couverts|fail|echecs|problemes|erreurs|suspects|avertissements)$/;
 
+/**
+ * Les chiffres de deux passages d'une étape ne se comparent que s'ils portent sur la même chose : même niveau et même
+ * portée (`portee` : fichiers de test touchés, filtre des scénarios…). L'état et les problèmes se comparent toujours.
+ */
+const comparables = (actuel, precedent, e, p) => actuel.niveau === precedent.niveau && (e.portee ?? null) === (p.portee ?? null);
+
 /** Régressions d'un rapport par rapport au précédent : [{ code, genre, message }]. */
 export function regressions(actuel, precedent) {
   if (!precedent?.etapes) return [];
@@ -178,6 +184,7 @@ export function regressions(actuel, precedent) {
     if (p.etat === 'ok' && e.etat !== 'ok') out.push({ code: e.code, genre: 'etat', message: `${e.code} : verte au rapport précédent, en échec maintenant` });
     const vus = new Set((p.problemes || []).map((x) => `${x.message}|${x.ou || ''}`));
     for (const x of e.problemes || []) if (!vus.has(`${x.message}|${x.ou || ''}`)) out.push({ code: e.code, genre: 'probleme', message: `${e.code} : nouveau problème : ${x.message}${x.ou ? ` (${x.ou})` : ''}` });
+    if (!comparables(actuel, precedent, e, p)) continue;
     for (const [k, v] of Object.entries(e.chiffres || {})) {
       const w = p.chiffres?.[k];
       if (typeof w !== 'number' || typeof v !== 'number' || v === w) continue;
@@ -194,7 +201,7 @@ export function evolutions(actuel, precedent) {
   const out = [];
   for (const e of actuel.etapes || []) {
     const p = avant.get(e.code);
-    if (!p) continue;
+    if (!p || !comparables(actuel, precedent, e, p)) continue;
     for (const [k, v] of Object.entries(e.chiffres || {})) if (typeof p.chiffres?.[k] === 'number' && p.chiffres[k] !== v) out.push({ code: e.code, cle: k, avant: p.chiffres[k], apres: v });
   }
   return out;

@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { NIVEAUX, NOMS_NIVEAUX, ETAPES, DELAIS, lireArguments, decouvrirCouches, choisir, fichiersTouches, testsPourFichiers, lireSortieNodeTest, lireSortieE2e, regressions, evolutions, porte } from '../test/forge/lib/lanceur.mjs';
 import { COUCHES_PREVUES } from '../test/forge/lib/couches-prevues.mjs';
@@ -121,12 +122,13 @@ async function executerEtape(e) {
     const n = consignerTracesExecution(brut, FICHIER('traces-unitaires.json'), { commit, complet: !fichiers });
     fs.rmSync(brut, { recursive: true, force: true });
     const s = lireSortieNodeTest(r.sortie);
+    const portee = fichiers ? `fichiers touchés ${createHash('sha1').update(fichiers.join('\n')).digest('hex').slice(0, 8)}` : 'complet';
     const chiffres = { fichiers: fichiers ? fichiers.length : null, tests: s.tests, pass: s.pass, fail: s.fail, skipped: s.skipped, traces: n };
     if (chiffres.fichiers === null) delete chiffres.fichiers;
-    if (r.delai) return { etat: 'delai', note, chiffres, problemes: [{ message: 'tests arrêtés : délai dépassé', ou: 'UNIT' }] };
+    if (r.delai) return { etat: 'delai', note, portee, chiffres, problemes: [{ message: 'tests arrêtés : délai dépassé', ou: 'UNIT' }] };
     const problemes = s.echecs.map((x) => ({ message: `test en échec : ${x}`, ou: 'journaux/UNIT.log' }));
     if (r.code !== 0 && !problemes.length) problemes.push({ message: `tests en échec (code ${r.code}) : ${r.sortie.trim().split('\n').slice(-3).join(' ')}`, ou: 'journaux/UNIT.log' });
-    return { etat: r.code === 0 ? 'ok' : 'echec', note, chiffres, problemes };
+    return { etat: r.code === 0 ? 'ok' : 'echec', note, portee, chiffres, problemes };
   }
   if (e.code === 'LINT') {
     const { verifierLint } = await import('../test/forge/couches/qa2-contrat-statique.mjs');
@@ -145,10 +147,11 @@ async function executerEtape(e) {
     const r = await commande('E2E', 'python3', args, { env: { GDG_DIST: path.join(RAPPORT, 'dist') }, ligne: (l) => /ÉCHEC|réussi\(s\)|navigateurs en parallèle/.test(l) && log(`  [E2E] ${l}`) });
     const s = lireSortieE2e(r.sortie);
     const chiffres = { reussis: s.reussis, echecs: s.echecs, ignores: s.ignores };
-    if (r.delai) return { etat: 'delai', chiffres, problemes: [{ message: 'scénarios arrêtés : délai dépassé', ou: 'E2E' }] };
+    const portee = e.filtre ? `filtre ${e.filtre}` : 'complet';
+    if (r.delai) return { etat: 'delai', portee, chiffres, problemes: [{ message: 'scénarios arrêtés : délai dépassé', ou: 'E2E' }] };
     const problemes = s.noms.map((x) => ({ message: `scénario en échec : ${x}`, ou: 'journaux/E2E.log' }));
     if (r.code !== 0 && !problemes.length) problemes.push({ message: `scénarios en échec (code ${r.code}) : ${r.sortie.trim().split('\n').slice(-3).join(' ')}`, ou: 'journaux/E2E.log' });
-    return { etat: r.code === 0 ? 'ok' : 'echec', note: e.filtre ? `filtre « ${e.filtre} »` : null, chiffres, problemes };
+    return { etat: r.code === 0 ? 'ok' : 'echec', note: e.filtre ? `filtre « ${e.filtre} »` : null, portee, chiffres, problemes };
   }
   return { etat: 'echec', chiffres: {}, problemes: [{ message: `étape inconnue ${e.code}`, ou: 'forge' }] };
 }
@@ -161,7 +164,7 @@ for (const p of plan) {
   try { r = p.type === 'couche' ? await executerCouche(p) : await executerEtape(p); } catch (e) { r = { etat: 'echec', chiffres: {}, problemes: [{ message: `erreur du lanceur : ${e.stack || e}`, ou: p.code }] }; }
   const d = (Date.now() - t0) / 1000;
   resultats.set(p.code, r);
-  etapes.push({ code: p.code, type: p.type, nom: p.nom, etat: r.etat, duree: d, note: r.note || null, chiffres: r.chiffres || {}, problemes: r.problemes || [], avertissements: r.avertissements || [], details: r.details || null });
+  etapes.push({ code: p.code, type: p.type, nom: p.nom, etat: r.etat, duree: d, note: r.note || null, portee: r.portee ?? null, chiffres: r.chiffres || {}, problemes: r.problemes || [], avertissements: r.avertissements || [], details: r.details || null });
   log(`${r.etat === 'ok' ? '✓' : r.etat === 'ignoree' ? '–' : '✗'} ${p.code} ${r.etat === 'ok' ? 'vert' : r.etat === 'ignoree' ? `non lancé${r.note ? ` (${r.note})` : ''}` : `${r.etat} (${(r.problemes || []).length} problème(s))`} en ${Math.round(d)} s`);
 }
 

@@ -159,6 +159,11 @@ test('régressions et porte de version', () => {
   const apres = { etapes: [{ code: 'QA1', etat: 'echec', chiffres: { couverts: 9, non_couverts: 3, duree: 1 }, problemes: [{ message: 'nouveau', ou: 'b' }] }, { code: 'QA2', etat: 'echec', chiffres: {}, problemes: [{ message: 'vieux', ou: 'a' }] }] };
   assert.deepEqual(regressions(apres, avant).map((x) => x.message), ['QA1 : verte au rapport précédent, en échec maintenant', 'QA1 : nouveau problème : nouveau (b)', 'QA1 : couverts 10 → 9', 'QA1 : non_couverts 2 → 3']);
   assert.deepEqual(regressions(apres, null), []);
+  // chiffres comparés seulement entre passages du même niveau et de même portée (fichiers touchés, filtre des scénarios)
+  const unit = (portee, tests, niveau = 'eclair') => ({ niveau, etapes: [{ code: 'UNIT', etat: 'ok', portee, chiffres: { tests }, problemes: [] }] });
+  assert.deepEqual(regressions(unit('fichiers touchés ab12', 166), unit('complet', 1544)), []);
+  assert.deepEqual(regressions(unit('complet', 1500, 'chantier'), unit('complet', 1544)), []);
+  assert.deepEqual(regressions(unit('complet', 1500), unit('complet', 1544)).map((x) => x.message), ['UNIT : tests 1544 → 1500']);
   const vert = [{ code: 'QA1', etat: 'ok' }, { code: 'E2E', etat: 'ok' }];
   assert.deepEqual(porte({ niveau: 'version', partiel: false, etapes: vert, absentes: [] }), { evaluee: true, verte: true, raisons: [] });
   assert.deepEqual(porte({ niveau: 'version', partiel: false, etapes: [{ code: 'E2E', etat: 'ignoree' }], absentes: ['QA5'] }).raisons, ['scénarios de navigateur non lancés', 'QA5 absente']);
