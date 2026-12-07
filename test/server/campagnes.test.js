@@ -335,6 +335,60 @@ test('cloner comme modèle : réglages, contenu maison, outils du MJ et squelett
   assert.ok((await audit()).includes('campaign_cloned'));
 });
 
+test('cloner (revue serveur, 2.10) : ambiances avec leurs fichiers audio, plans pas encore joués remis à neuf ; rien d’autre de la partie', async () => {
+  const B = (p) => C(P.cid, p);
+  const gm = P.gm;
+  // fichier audio du MJ et ambiance qui le cite
+  const wav = Buffer.alloc(844, 0x80);
+  wav.write('RIFF', 0); wav.writeUInt32LE(836, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(800, 40);
+  const fd = new FormData(); fd.append('file', new Blob([wav]), 'pluie.wav');
+  const audio = await (await fetch(srv.base + B('/ambiance/files'), { method: 'POST', body: fd, headers: { cookie: gm.cookie, 'x-grimoire': '1' } })).json();
+  assert.ok(audio.id, JSON.stringify(audio));
+  const amb = await gm.post(B('/ambiance/items'), { name: 'Orage sur la lande', tracks: [{ asset: audio.id, role: 'bed' }] });
+  assert.equal(amb.status, 201, amb.text);
+  // plan pas encore joué (relié à une soirée, à des fiches reprises et à un indice qui ne part pas) et plan déjà joué
+  const place = (await gm.post(B('/entries'), { type: 'place', title: 'Lande grise', visibility: 'group' })).body;
+  const enc = (await gm.post(B('/entries'), { type: 'encounter', title: 'Loups de la lande', visibility: 'gm' })).body;
+  const clue = (await gm.post(B('/entries'), { type: 'clue', title: 'Empreinte', visibility: 'gm' })).body;
+  const ses = (await gm.post(B('/entries'), { type: 'session', title: 'Soirée de la lande', visibility: 'group', data: { status: 'planned', date: '2030-01-01' } })).body;
+  const draft = await gm.post(B('/scenes'), { title: 'Soirée de la lande', body: `Voir [[entry:${clue.id}|l’empreinte]].`, sessionId: ses.id, scenes: [{ title: 'La lande', place: place.id, encounters: [enc.id], clues: [clue.id], minutes: 30 }], clues: [clue.id] });
+  assert.equal(draft.status, 201, draft.text);
+  const played = (await gm.post(B('/scenes'), { title: 'Soirée passée', scenes: [{ title: 'Déjà jouée' }] })).body;
+  const raw = JSON.parse(srv.ctx.db.prepare('SELECT data FROM entries WHERE id = ?').get(played.id).data);
+  raw.status = 'closed'; raw.scenes[0].status = 'played';
+  srv.ctx.db.prepare('UPDATE entries SET data = ? WHERE id = ?').run(JSON.stringify(raw), played.id);
+  // état de la partie : ne part pas
+  await gm.post(B('/entries'), { type: 'clock', title: 'Rituel', visibility: 'group' });
+
+  const r = await gm.post(B('/lifecycle/clone'), { name: 'Modèle de la lande' });
+  assert.equal(r.status, 201, r.text);
+  const N = r.body.id;
+  const items = (await gm.get(C(N, '/entries?limit=200&withChildren=1'))).body.items;
+  assert.ok(!items.some((e) => e.type === 'clock' || e.type === 'clue' || e.type === 'session'), 'ni horloge, ni indice, ni soirée');
+  // ambiance : son fichier audio copié sous un nouvel identifiant, lisible dans la nouvelle campagne
+  const lib = (await gm.get(C(N, '/ambiance'))).body;
+  const orage = lib.items.find((x) => x.name === 'Orage sur la lande');
+  assert.ok(orage, 'ambiance reprise');
+  assert.notEqual(orage.tracks[0].asset, audio.id);
+  assert.equal(orage.tracks[0].missing, false, 'fichier audio copié');
+  // plans : seul celui qui n'a pas été joué, en brouillon, sans soirée ni lien vers l'indice
+  const plans = (await gm.get(C(N, '/scenes'))).body.items;
+  assert.deepEqual(plans.map((x) => x.title), ['Soirée de la lande']);
+  const pl = (await gm.get(C(N, `/scenes/${plans[0].id}`))).body;
+  assert.equal(pl.status, 'draft');
+  assert.equal(pl.session, null);
+  assert.equal(pl.scenes[0].status, 'todo');
+  assert.equal(pl.scenes[0].place.title, 'Lande grise');
+  assert.equal(pl.scenes[0].encounters[0].title, 'Loups de la lande');
+  assert.deepEqual(pl.scenes[0].clues, [], 'indice non repris : lien retiré');
+  assert.deepEqual(pl.clues, []);
+  const rawN = JSON.parse(srv.ctx.db.prepare('SELECT data, body FROM entries WHERE id = ?').get(plans[0].id).data);
+  assert.equal(rawN.sessionId, null);
+  assert.ok(!JSON.stringify(rawN).includes(place.id), 'identifiants renouvelés');
+  assert.ok(!srv.ctx.db.prepare('SELECT body FROM entries WHERE id = ?').get(plans[0].id).body.includes(clue.id));
+});
+
 let exported;
 test('exporter : MJ ou administrateur, mot de passe redemandé ; données privées seulement avec l’accord de chacun', async () => {
   const B = (p) => C(P.cid, p);
