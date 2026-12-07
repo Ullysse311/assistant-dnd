@@ -2,7 +2,7 @@
 # Variables lues dans l'environnement (deploy/.env via docker-compose.yml) :
 #   DOMAIN            nom public, ex. grimoire.exemple.fr (enregistrement DNS A/AAAA vers ce serveur)
 #   ACME_EMAIL        adresse de contact pour l'autorité de certification
-#   MAX_REQUEST_BODY  taille maximale d'une requête (défaut 25MB, doit rester ≥ MAX_UPLOAD_MB)
+#   MAX_REQUEST_BODY  taille maximale d'une requête (défaut 25MB, doit rester ≥ MAX_UPLOAD_MB et MAX_AUDIO_MB)
 #   UPSTREAM_HOST     hôte de l'application (défaut « app » avec Docker ; 127.0.0.1 sans Docker)
 #   UPSTREAM_PORT     port de l'application (défaut 3000)
 #

@@ -63,6 +63,8 @@ export function loadConfig(env = process.env) {
     trustProxy: env.TRUST_PROXY ?? 'false',
     logLevel: env.LOG_LEVEL || 'info',
     maxUploadMb: Number(env.MAX_UPLOAD_MB || 8),
+    // fichiers audio du MJ (ambiance sonore, 2.9) : taille maximale d'un fichier (doit rester sous MAX_REQUEST_BODY de Caddy)
+    maxAudioMb: Number(env.MAX_AUDIO_MB) > 0 ? Math.floor(Number(env.MAX_AUDIO_MB)) : 20,
     // import d'une campagne venue d'un autre Grimoire (2.6, A8) : taille maximale de l'archive (envoyée par morceaux de 4 Mo)
     campaignImportMaxMb: Number(env.MAX_CAMPAIGN_IMPORT_MB) > 0 ? Math.floor(Number(env.MAX_CAMPAIGN_IMPORT_MB)) : 2048,
     sessionDays: Number(env.SESSION_DAYS || 60),

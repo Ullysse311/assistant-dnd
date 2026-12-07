@@ -8,6 +8,8 @@ import { copyBtn } from './_outils.js';
 import { skelLines, errBox } from './_mj.js';
 import { tvDiceSettings, TV_DURATIONS, TV_SIZES } from '../../../shared/dicelook.js';
 import { tvInviteLine } from './_invitation-qr.js'; // 2.8 (A11) : QR code d'invitation à l'écran
+import { consoleHtml, consoleActions } from './_ambiance.js'; // 2.9 (M11) : ambiance sonore jouée par l'écran
+import { moduleOn } from '../core/modules.js';
 
 export const tvKey = (ctx) => ctx.path('/display-tokens');
 
@@ -30,7 +32,16 @@ export function tvPanelBody(ctx) {
   }
   return `<p class="hint">${th('marches.tv.intro')}</p>${tvInviteLine(ctx)}${freshHtml}${list}
     <form class="row nowrap mj-add" data-form="mh-tv-new" data-key="tv-form"><label class="sr" for="mh-tv-label">${th('marches.tv.label')}</label><input id="mh-tv-label" name="label" maxlength="60" placeholder="${th('marches.tv.labelPh')}" data-keep="1" autocomplete="off"><button type="submit" class="btn">${ctx.icon('plus')}<span>${th('marches.tv.create')}</span></button></form>
-    ${tvDiceBlock(ctx)}`;
+    ${tvSoundBlock(ctx)}${tvDiceBlock(ctx)}`;
+}
+
+/** 2.9 (M11) : pupitre de l'ambiance sonore (lancement rapide, son des écrans, tout couper), si le module est allumé. */
+function tvSoundBlock(ctx) {
+  if (!moduleOn('ambiance')) return '';
+  const inner = consoleHtml(ctx, { compact: true });
+  if (!inner) return '';
+  return `<section class="mh-sub amb-tvblock" data-key="tv-amb" aria-labelledby="tv-amb-h"><div class="row between wrap"><h3 id="tv-amb-h" class="amb-tvh">${ctx.icon('volume')}<span>${ctx.th('amb.title')}</span></h3>
+    <a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'ambiance' }))}">${ctx.icon('right')}<span>${ctx.th('amb.open')}</span></a></div>${inner}</section>`;
 }
 
 /** Réglages des dés sur l'écran de table (settings.tvDice) : montrer les jets publics, combat seulement, durée, taille. */
@@ -46,6 +57,7 @@ function tvDiceBlock(ctx) {
 }
 
 export const tvActions = {
+  ...consoleActions,
   'mh-tv-hide': (el, ctx) => ctx.set({ tvNew: null }),
   'mh-tvd': async (el, ctx) => {
     const cur = tvDiceSettings(ctx.campaign?.settings?.tvDice);

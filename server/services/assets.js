@@ -1,4 +1,5 @@
-// Fichiers (portraits, photo de fiche papier, documents révélés) : stockés sur disque, servis avec contrôle d'accès
+// Fichiers (portraits, photo de fiche papier, documents révélés ; 2.9 : fichiers audio du MJ pour l'ambiance sonore) :
+// stockés sur disque, servis avec contrôle d'accès
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -7,8 +8,9 @@ import { bad, forbidden, notFound } from '../lib/errors.js';
 import { oneOf, str } from '../lib/validate.js';
 import { assertCanCreate } from '../lib/perms.js';
 import { checkStorage } from './quotas.js';
+import { AUDIO_TYPES, isAudioMime, sniffAudio } from '../../shared/ambiance.js';
 
-export const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf' };
+export const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf', ...AUDIO_TYPES };
 // Signatures de fichiers : on ne fait pas confiance au type annoncé
 const MAGIC = [
   ['image/png', (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
@@ -18,14 +20,25 @@ const MAGIC = [
   ['image/avif', (b) => b.slice(4, 12).toString('ascii').startsWith('ftypavi')],
   ['application/pdf', (b) => b.slice(0, 5).toString('ascii') === '%PDF-'],
 ];
-export function sniff(buf) { for (const [m, f] of MAGIC) if (buf.length >= 12 && f(buf)) return m; return null; }
+export function sniff(buf) { for (const [m, f] of MAGIC) if (buf.length >= 12 && f(buf)) return m; return buf?.length >= 12 ? sniffAudio(buf) : null; }
+export const isAudio = isAudioMime;
 
-export function save(ctx, actor, { buffer, name = '', visibility = 'private' }) {
+/**
+ * Enregistre un fichier. Fichiers audio (2.9, M11) : seulement par l'écran Ambiance (`audio: true`, services/ambiance.js,
+ * MJ seulement), toujours réservés aux MJ (visibilité « gm »), taille bornée par MAX_AUDIO_MB ; les joueurs ne les
+ * entendent que diffusés par l'écran de table. Les autres fichiers : MAX_UPLOAD_MB.
+ */
+export function save(ctx, actor, { buffer, name = '', visibility = 'private', audio = false }) {
   assertCanCreate(actor);
   if (!buffer?.length) throw bad('Fichier vide.');
-  if (buffer.length > ctx.config.maxUploadMb * 1024 * 1024) throw bad(`Fichier trop gros (${ctx.config.maxUploadMb} Mo maximum).`);
   const mime = sniff(buffer);
+  const sound = isAudioMime(mime);
+  const maxMb = sound ? ctx.config.maxAudioMb : ctx.config.maxUploadMb;
+  if (buffer.length > maxMb * 1024 * 1024) throw bad(`Fichier trop gros (${maxMb} Mo maximum).`);
+  if (audio && !sound) throw bad('Fichier audio non reconnu (MP3, OGG/Opus, M4A/AAC, WAV ou FLAC).');
   if (!mime) throw bad('Format non pris en charge (PNG, JPEG, WebP, GIF, AVIF ou PDF).');
+  if (sound && !audio) throw bad('Un fichier audio s’envoie depuis l’écran Ambiance (MJ).');
+  if (sound) { if (!actor.isGm) throw forbidden('Seul le MJ envoie des fichiers audio.'); visibility = 'gm'; }
   checkStorage(ctx, actor.campaignId, buffer.length); // 2.6 (A13) : place de la campagne réglée par l'administrateur
   const id = newId();
   fs.writeFileSync(path.join(ctx.config.uploadsDir, id), buffer, { mode: 0o640 });
@@ -51,6 +64,8 @@ export function update(ctx, actor, id, { visibility, name }) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
   if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut modifier ce fichier.');
+  // fichier audio (2.9, M11) : réservé aux MJ, entendu à la table seulement quand il est diffusé
+  if (isAudioMime(a.mime) && visibility && visibility !== 'gm') throw forbidden('Un fichier audio reste réservé aux MJ : la table ne l’entend que diffusé par l’écran de table.');
   // cartes : l'image d'origine d'une carte sous brouillard n'est jamais publiée (les joueurs reçoivent l'image masquée)
   if (visibility === 'group' && ctx.db.prepare("SELECT 1 FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND json_extract(data, '$.fog.on') = 1 AND json_extract(data, '$.image') = ?").get(a.campaign_id, id)) throw forbidden('Cette image est couverte par le brouillard de la carte.');
   ctx.db.prepare('UPDATE assets SET visibility = ?, name = ? WHERE id = ?').run(visibility ? oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }) : a.visibility, name !== undefined ? str(name, { max: 200 }) : a.name, id);

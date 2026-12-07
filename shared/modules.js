@@ -43,6 +43,8 @@ export const MODULES = Object.freeze([
   // 2.9 (M10) : plan de séance en scènes (vue Scènes, panneau « Scène en cours » de l'écran du MJ, type « plan »)
   { id: 'scenes', name: { fr: 'Plan de séance en scènes', en: 'Scene-by-scene session plan' }, views: ['scenes'], panels: ['scene'], types: ['plan'] },
   { id: 'citations', name: { fr: 'Citations', en: 'Quotes' }, views: ['citations'], widgets: ['citations'], types: ['quote'] },
+  // 2.9 (M11) : ambiance sonore sur l'écran de table (fichiers audio du MJ, ambiances, pilotage depuis le téléphone)
+  { id: 'ambiance', name: { fr: 'Ambiance sonore', en: 'Ambient sound' }, views: ['ambiance'], types: ['ambiance'] },
   { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumors' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
   { id: 'claude', name: { fr: 'Claude dans l’appli', en: 'Claude in the app' }, views: ['claude'], widgets: ['claude'] },
   { id: 'slack', name: { fr: 'Slack', en: 'Slack' } },
