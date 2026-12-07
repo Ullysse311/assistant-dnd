@@ -46,7 +46,7 @@ const FR = {
   yourRole: 'Ton rôle', members: 'Membres',
   // recherche et listes
   searchH: (q) => `# Recherche : ${q}`, entriesH: (n) => `Entrées (${n})`, noEntryMatch: 'Aucune entrée lisible ne correspond.',
-  charactersH: 'Personnages', srdH: 'SRD 5.2.1 (lis une fiche avec srd_get, kind et id)',
+  charactersH: 'Personnages', srdH: 'Référence de règles (lis une fiche avec srd_get, kind et id)',
   nothingFound: 'Rien trouvé.', more: (c) => `Suite : rappelle l’outil avec cursor "${c}".`,
   // écriture
   created: (e) => `Créé : ${e.type} « ${e.title} » (${e.vis}) — id \`${e.id}\`, version ${e.version}.`,
@@ -66,7 +66,7 @@ const FR = {
   undone: (l) => `Annulé : ${l || 'dernière modification'}.`,
   ownCharactersOnly: 'Tu ne peux lancer les dés que pour tes propres personnages.',
   // SRD
-  srdH2: (q) => `# SRD 5.2.1 : ${q}`, noMatch: 'Aucun résultat.', srdMissing: 'Les données de référence SRD ne sont pas installées sur ce serveur.', srdNotFound: 'Fiche SRD introuvable.',
+  srdH2: (q) => `# Référence de règles : ${q}`, noMatch: 'Aucun résultat.', srdMissing: 'Les données de référence SRD ne sont pas installées sur ce serveur.', srdNotFound: 'Fiche SRD introuvable.',
   srdStatsNever: 'Statistiques cachées : le MJ a choisi de ne jamais montrer aux joueurs les statistiques des monstres du SRD. Respecte ce choix : ne les donne pas de mémoire.',
   srdStatsHidden: 'Statistiques cachées : le MJ ne les a pas encore révélées (fiche de créature publiée par le MJ, ou « Montrer les statistiques aux joueurs »). Respecte ce choix : ne les donne pas de mémoire.',
   // activité et résumé
@@ -120,7 +120,7 @@ const EN = {
   defaultCampaign: (n) => `Default campaign when none is given: ${n}.`,
   yourRole: 'Your role', members: 'Members',
   searchH: (q) => `# Search: ${q}`, entriesH: (n) => `Entries (${n})`, noEntryMatch: 'No readable entries match.',
-  charactersH: 'Characters', srdH: 'SRD 5.2.1 (read a record with srd_get, kind and id)',
+  charactersH: 'Characters', srdH: 'Rules reference (read a record with srd_get, kind and id)',
   nothingFound: 'Nothing found.', more: (c) => `More results: call the tool again with cursor "${c}".`,
   created: (e) => `Created ${e.type} "${e.title}" (${e.vis}) — id \`${e.id}\`, version ${e.version}.`,
   updated: (e) => `Updated "${e.title}" — id \`${e.id}\`, now version ${e.version}.`,
@@ -137,7 +137,7 @@ const EN = {
   actionsH: (n) => `# Character actions (${n})`, argsL: 'args', actionsFoot: 'Pass the arguments as an object in character_action.args ("?" = optional).',
   undone: (l) => `Undone: ${l || 'last change'}.`,
   ownCharactersOnly: 'You can only roll for your own characters.',
-  srdH2: (q) => `# SRD 5.2.1: ${q}`, noMatch: 'No match.', srdMissing: 'The SRD reference data is not installed on this server.', srdNotFound: 'SRD entry not found.',
+  srdH2: (q) => `# Rules reference: ${q}`, noMatch: 'No match.', srdMissing: 'The SRD reference data is not installed on this server.', srdNotFound: 'SRD entry not found.',
   srdStatsNever: 'Statistics hidden: the GM chose never to show SRD monster statistics to the players. Respect that choice: do not give them from memory.',
   srdStatsHidden: 'Statistics hidden: the GM has not revealed them yet (a creature entry published by the GM, or "Show the stats to the players"). Respect that choice: do not give them from memory.',
   activityH: (n) => `# Recent activity (${n})`, nothingYet: 'Nothing yet.', characterL: 'character',

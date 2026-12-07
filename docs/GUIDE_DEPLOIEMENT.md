@@ -628,7 +628,7 @@ cd /opt/grimoire/deploy && sudo docker compose ps          # app « (healthy) »
 
 Dans le bilan, cherche `✓ Grimoire 2.0.0`, `✓ Schéma à jour (migrations : 7)` et aucun `✗`. Puis, dans l'application :
 
-- connecte-toi : la visite **« Nouveautés de la 2.0 »** s'ouvre une fois (trois écrans) ;
+- connecte-toi : la **« Visite de l'interface »** s'ouvre une fois (trois écrans) ;
 - ouvre une fiche connue (Tobin : mêmes PV, CA et initiative qu'avant) et le Sac ;
 - **Réglages → Administration** : la liste **Comptes** et le **Journal d'administration** sont là ; **Sauvegardes** → **Sauvegarder maintenant** fait une première archive dans l'appli ; **Santé du serveur** → **Vérifier** donne le même bilan que `admin.sh doctor` ;
 - le connecteur Claude n'a pas besoin d'être reconnecté : les nouveaux outils apparaissent dans les nouvelles conversations.

@@ -632,7 +632,7 @@ cd /opt/grimoire/deploy && sudo docker compose ps        # app "(healthy)", cadd
 
 In the report, look for `✓ Grimoire 2.0.0`, `✓ Schema up to date (migrations: 7)` and no `✗`. Then, in the app:
 
-- sign in: the **"What's new in 2.0"** tour opens once (three screens);
+- sign in: the **"Tour of the interface"** opens once (three screens);
 - open a sheet you know (same HP, AC and initiative as before) and the Bag;
 - **Settings → Administration**: the **Accounts** list and the **Administration log** are there; **Backups** → **Back up now** makes a first archive from the app; **Server health** → **Check** gives the same report as `admin.sh doctor`;
 - the Claude connector does not need to be reconnected: the new tools show up in new conversations.
