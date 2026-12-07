@@ -9,6 +9,7 @@ import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions gl
 import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
 import { viewOn } from '../core/modules.js';
 import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
+import * as NS from './_notes-seance.js'; // 2.11 : corriger une ligne du fil, et le résumé depuis « Précédemment… »
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -69,9 +70,10 @@ function feedItem(ctx, e, { tools = true, loots = null } = {}) {
     : '';
   return `<li class="so-fi so-k-${k}${vis !== 'group' ? ' priv' : ''}${e.pending ? ' so-pending' : ''}" data-key="f-${esc(e.id)}">
     <span class="so-fi-ic" aria-hidden="true">${icon(FEED_ICONS[k] || 'note')}</span>
-    <div class="grow"><div class="prose">${ctx.md(e.body || e.title || '')}</div>
-      <small class="so-meta"><b>${th('soiree.kind.' + (k === 'other' ? 'note' : k))}</b> · ${esc(e.ownerName || '')} · ${esc(ctx.fmtDate(e.createdAt || e.data?.at, 'time'))}${e.pending ? ' · ' + th('sync.pendingOne') : ''} ${S.visBadge(vis)}</small>
+    <div class="grow">${tools && NS.editing(ctx, 'line', e.id) ? NS.lineEditor(ctx, e) : `<div class="prose">${ctx.md(e.body || e.title || '')}</div>`}
+      <small class="so-meta"><b>${th('soiree.kind.' + (k === 'other' ? 'note' : k))}</b> · ${esc(e.ownerName || '')} · ${esc(ctx.fmtDate(e.createdAt || e.data?.at, 'time'))}${e.pending ? ' · ' + th('sync.pendingOne') : ''}${NS.editedMark(ctx, e)} ${S.visBadge(vis)}</small>
       ${tools && loot ? `<div class="row so-fi-x">${loot}</div>` : ''}</div>
+    ${tools ? NS.lineButton(ctx, e) : ''}
     ${tools && e.mine && real ? `<button type="button" class="iconbtn sm" data-a="so-feed-del" data-id="${esc(e.id)}" aria-label="${th('soiree.feed.delete')}">${icon('trash')}</button>` : ''}
   </li>`;
 }
@@ -217,6 +219,11 @@ function doneHtml(ctx) {
 }
 
 // ------------------------------------------------------------ « Précédemment… »
+/** « Corriger le résumé » (2.11) : la Chronologie ouvre l'éditeur de cette soirée (?corriger=<id>). */
+function fixLink(ctx, s) {
+  if (!NS.canFix(ctx, s) || !S.app.views.has('chronologie') || !viewOn('chronologie')) return '';
+  return `<p><a class="btn ghost sm" data-key="fix-recap" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'chronologie', params: { corriger: s.id } }))}">${ctx.icon('edit')}<span>${ctx.th(s.body ? 'ns.sum.edit' : 'wiki.chrono.writeRecap')}</span></a></p>`;
+}
 function briefHtml(ctx) {
   const { th, icon, esc } = ctx;
   const sq = ctx.use(ctx.path('/entries?type=session&limit=8&full=1&sort=created'));
@@ -228,7 +235,7 @@ function briefHtml(ctx) {
   const npcs = nq.data?.items || [];
   const link = (e) => esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: e.id }));
   const lastHtml = sq.loading ? S.skel(4) : sq.error ? S.errBox(ctx, sq.error) : last
-    ? `<h3>${esc(last.title)}</h3><p class="hint">${th('soiree.brief.endedOn', { date: ctx.fmtDate(last.data?.endedAt || last.updatedAt, 'medium') })}</p><div class="prose">${last.body ? ctx.md(last.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>${recapLink(ctx, last.id)}`
+    ? `<h3>${esc(last.title)}</h3><p class="hint">${th('soiree.brief.endedOn', { date: ctx.fmtDate(last.data?.endedAt || last.updatedAt, 'medium') })}</p><div class="prose">${last.body ? ctx.md(last.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>${fixLink(ctx, last)}${recapLink(ctx, last.id)}`
     : `<div class="empty"><p>${th('soiree.brief.noSession')}</p></div>`;
   const busy = !!ctx.ui.briefBusy;
   const aiCard = ai.available ? `<section class="card so-briefai" data-key="bai" aria-labelledby="so-bai-h"><div class="card-h"><h2 id="so-bai-h">${icon('spark')}<span>${th('soiree.brief.ai')}</span></h2>
@@ -364,6 +371,7 @@ const view = {
     },
     'so-vis': (el, ctx) => { ctx.set({ vis: el.value }); },
     'so-feed-all': (el, ctx) => ctx.set({ feedAll: true }),
+    ...NS.ACTIONS,
     'so-feed-del': async (el, ctx) => {
       const s = S.useLive(ctx).session; if (!s) return;
       const id = el.dataset.id;
@@ -456,6 +464,7 @@ const view = {
   },
 
   forms: {
+    ...NS.FORMS,
     'so-feed': (form, ctx, values) => postFeed(ctx, form, values),
     'so-end': async (form, ctx, values) => {
       const s = S.useLive(ctx).session; if (!s) return;

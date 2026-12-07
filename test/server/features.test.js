@@ -255,6 +255,25 @@ test('soirée de jeu : lancer, rejoindre, fil commun privé/public, terminer', a
   assert.equal(ended.data.status, 'ended');
   assert.match(ended.body, /chef gobelin/);
   assert.equal((await gm.post(`${B()}/sessions/${s.id}/end`)).status, 400);
+  // 2.11 : notes d'une soirée passée corrigées après coup
+  const fixed = await remy.patch(`${B()}/entries/${s.id}`, { body: '## Résumé\n- Le chef gobelin est mort, et son loup aussi', ifVersion: ended.version });
+  assert.equal(fixed.status, 200);
+  assert.equal(fixed.body.data.recap, '## Résumé\n- Le chef gobelin est mort, et son loup aussi', 'le résumé affiché suit la correction');
+  assert.equal(fixed.body.data.status, 'ended', 'la soirée reste terminée');
+  const listed = (await julien.get(`${B()}/entries?type=session&full=1&limit=50`)).body.items.find((x) => x.id === s.id);
+  assert.match(listed.data.recap, /son loup aussi/);
+  const revs = (await remy.get(`${B()}/entries/${s.id}/revisions`)).body.items;
+  assert.ok(revs.some((r) => r.body === '## Résumé\n- Le chef gobelin est mort'), 'l’ancien texte reste dans l’historique');
+  const line = fr[0];
+  assert.equal((await remy.patch(`${B()}/entries/${line.id}`, { title: 'Le chef gobelin est mort (flèche de Remy)', body: 'Le chef gobelin est mort (flèche de Remy)', ifVersion: line.version })).status, 200, 'chacun corrige ses lignes');
+  assert.equal((await julien.patch(`${B()}/entries/${line.id}`, { body: 'Non, c’est moi' })).status, 403, 'pas celles des autres');
+  assert.equal((await gm.patch(`${B()}/entries/${line.id}`, { body: 'Le chef gobelin est mort (flèche de Remy, coup critique)' })).status, 200, 'le MJ corrige les lignes du groupe');
+  const priv = (await julien.get(`${B()}/sessions/${s.id}/feed`)).body.items.find((x) => x.visibility === 'private');
+  assert.equal((await gm.patch(`${B()}/entries/${priv.id}`, { body: 'lu' })).status, 404, 'une ligne privée reste privée, même pour le MJ');
+  assert.equal((await guest.patch(`${B()}/entries/${line.id}`, { body: 'x' })).status, 403);
+  const after = (await remy.get(`${B()}/sessions/${s.id}/feed`)).body.items.find((x) => x.id === line.id);
+  assert.match(after.body, /coup critique/);
+  assert.equal(after.data.kind, 'kill', 'le type de la ligne ne change pas');
 });
 
 test('succès et panthéon', async () => {

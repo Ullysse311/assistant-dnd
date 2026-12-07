@@ -408,6 +408,12 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if (v.data !== undefined) guardTithe(ctx, actor, type, v.data, parseJson(row.data));
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
+  // 2.11 : le résumé d'une soirée terminée (data.recap, lu par la Chronologie, le Livre, « Précédemment… » et les listes)
+  // suit son corps quand on le corrige, d'où qu'on le corrige (Chronologie, page de l'entrée, connecteur Claude)
+  if (type === 'session' && v.body !== undefined) {
+    const d = parseJson(next.data) || {};
+    if (typeof d.recap === 'string' && d.recap !== next.body) next.data = toJson({ ...d, recap: next.body });
+  }
   ctx.db.transaction(() => {
     ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, row.visibility === 'custom' ? JSON.stringify(aclOf(ctx, id)) : null, t);
     // on garde 50 révisions par entrée

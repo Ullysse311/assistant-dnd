@@ -64,7 +64,7 @@ export default {
         ${chr.length ? `<h3>${th('chr.book.title')}</h3><ul>${chr.map((x) => `<li data-key="tc-${esc(x.character.id)}"><button type="button" class="ou-tocl" data-a="ou-book-go" data-id="ou-bc-${esc(x.character.id)}">${esc(x.character.name)}</button></li>`).join('')}</ul>` : ''}</nav>`;
     const sess = sessions.length ? sessions.map((s) => `<article class="ou-bsess" id="ou-b-${esc(s.id)}" data-key="bs-${esc(s.id)}">
         <h2>${esc(s.title)}</h2><p class="ou-bmeta">${esc(sessionMeta(ctx, s))}</p>
-        ${s.data?.recap || s.body ? `<div class="prose">${ctx.md(s.data?.recap || s.body)}</div>` : ''}
+        ${s.body || s.data?.recap ? `<div class="prose">${ctx.md(s.body || s.data?.recap)}</div>` : ''}
         ${(s.feed || []).length ? `<h3>${th('outils.book.feed')}</h3><ul class="ou-feed">${s.feed.map((f) => `<li data-key="bf-${esc(f.id)}">${icon(f.type === 'poll' ? 'plPoll' : EVENT_ICON[f.data?.kind] || 'feather')}<div class="grow">${f.type === 'poll' ? pollHtml(ctx, f) : `<div class="prose">${ctx.md(f.body || f.title)}</div>`}<span class="small muted">${esc(f.ownerName || '')}</span></div></li>`).join('')}</ul>` : ''}
       </article>`).join('') : `<p class="muted ou-bempty">${th('outils.book.noSessions')}</p>`;
     const pages = byType.map(([t, l]) => `<section class="ou-bwiki" id="ou-bw-${t}" data-key="bw-${t}"><h2>${esc(typeName(t, 2))}</h2>

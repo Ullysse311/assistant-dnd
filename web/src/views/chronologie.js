@@ -1,11 +1,13 @@
 /* Chronologie : les sessions dans l'ordre (date réelle et date en jeu selon le calendrier de la campagne),
    présents, résumé (corps de l'entrée « session »), fil de la session dépliable, butin de la session ;
-   « Précédemment… » en tête : le résumé de la dernière session. */
+   « Précédemment… » en tête : le résumé de la dernière session. Depuis la 2.11, le résumé et les lignes du fil se
+   corrigent sur place (_notes-seance.js) ; ?corriger=<id> ouvre le résumé de cette soirée à corriger. */
 import { describe as calDescribe, DEFAULT as CAL } from '../../../shared/calendar.js';
 import { split, totalCp } from '../../../shared/loot.js';
 import { t } from '../core/i18n.js';
 import * as W from './_wiki.js';
 import { sortSessions, sessionDate, gameDateParts } from './_wikilib.js';
+import * as NS from './_notes-seance.js';
 
 export const sessKey = (ctx) => ctx.path('/entries?type=session&limit=300&full=1');
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
@@ -22,8 +24,8 @@ export function gameDateText(ctx, gd) {
   if (p.kind === 'festival') return t('wiki.cal.festival', { name: p.name, day: p.day, year: p.year }) + era;
   return t('wiki.cal.date', { day: p.day, month: custom ? p.monthName : t('wiki.cal.month', { n: p.month + 1 }), year: p.year }) + era;
 }
-/** Résumé d'une session (résumé validé, sinon le corps). */
-export const recapOf = (s) => String(s?.data?.recap || s?.body || '').trim();
+/** Résumé d'une session : son corps (corrigé, 2.11), sinon le résumé validé en fin de soirée (données d'avant la 2.11). */
+export const recapOf = (s) => String(s?.body || s?.data?.recap || '').trim();
 /** Sessions lisibles, de la plus ancienne à la plus récente. */
 export const sessionsOf = (items) => sortSessions((items || []).filter((s) => !s.deletedAt));
 /** La dernière session terminée qui a un résumé (sinon la dernière session tout court). */
@@ -51,8 +53,9 @@ function feedHtml(ctx, s) {
   return `<ol class="wk-feed">${items.map((x) => {
     const k = x.data?.kind || (x.type === 'event' ? 'note' : 'other');
     const at = x.data?.at || x.createdAt;
+    const text = NS.editing(ctx, 'line', x.id) ? NS.lineEditor(ctx, x) : `<div class="prose">${ctx.md(x.body || x.title)}</div>`;
     return `<li data-key="f-${esc(x.id)}"><span class="wk-feed-i" aria-hidden="true">${icon(x.type === 'event' ? (FEED_ICON[k] || 'note') : W.typeIcon(x.type))}</span>
-      <div class="grow"><div class="prose">${ctx.md(x.body || x.title)}</div><small class="muted">${esc(x.ownerName || '?')}${at ? ` · ${esc(ctx.fmtDate(at, /T\d/.test(at) ? 'time' : 'medium'))}` : ''}${x.type !== 'event' ? ` · <a href="${esc(W.entryHref(ctx, x.id))}">${esc(W.typeLabel(x.type))}</a>` : ''}</small></div></li>`;
+      <div class="grow">${text}<small class="muted">${esc(x.ownerName || '?')}${at ? ` · ${esc(ctx.fmtDate(at, /T\d/.test(at) ? 'time' : 'medium'))}` : ''}${NS.editedMark(ctx, x)}${x.type !== 'event' ? ` · <a href="${esc(W.entryHref(ctx, x.id))}">${esc(W.typeLabel(x.type))}</a>` : ''}</small></div>${NS.lineButton(ctx, x)}</li>`;
   }).join('')}</ol>`;
 }
 
@@ -76,7 +79,9 @@ function sessionCard(ctx, s, loots, { open }) {
         <p class="wk-sess-m small">${date ? `<span>${icon('calendar')} ${esc(ctx.fmtDate(date, 'long'))}</span>` : ''}${gd ? `<span>${icon('moon')} ${th('wiki.chrono.inGame', { date: gd })}</span>` : ''}</p>
         ${present.length || chars.length ? `<p class="small wk-sess-p">${icon('users')} ${present.length ? th('wiki.chrono.present', { names: present.join(', ') }) : ''}${chars.length ? `${present.length ? ' · ' : ''}${esc(chars.join(', '))}` : ''}</p>` : ''}
       </header>
-      ${recap ? `<div class="prose wk-recap">${ctx.md(recap)}</div>` : `<p class="small muted">${th('wiki.chrono.noRecap')}${s.canWrite && W.canCreate(ctx) ? ` <a href="${esc(W.entryHref(ctx, s.id))}">${th('wiki.chrono.writeRecap')}</a>` : ''}</p>`}
+      ${NS.editing(ctx, 'sum', s.id) ? NS.summaryEditor(ctx, s, recap, W.entryHref(ctx, s.id))
+    : recap ? `<div class="prose wk-recap">${ctx.md(recap)}</div>${NS.summaryButton(ctx, s)}`
+      : `<p class="small muted">${th('wiki.chrono.noRecap')}</p>${NS.summaryButton(ctx, s, { has: false })}`}
       ${lootHtml}
       <button type="button" class="btn ghost sm wk-feedbtn" data-a="wk-feed" data-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="feed-${esc(s.id)}">${icon(open ? 'chevu' : 'chevd')}<span>${th(open ? 'wiki.chrono.hideFeed' : 'wiki.chrono.showFeed')}</span></button>
       <div id="feed-${esc(s.id)}"${open ? '' : ' hidden'}>${open ? feedHtml(ctx, s) : ''}</div>
@@ -94,6 +99,13 @@ export default {
     if (q.error) return head + W.subnav(ctx, 'chronologie') + W.errHtml(ctx, q.error, sessKey(ctx));
     const sessions = sessionsOf(q.data?.items);
     if (!sessions.length) return head + W.subnav(ctx, 'chronologie') + W.emptyHtml(ctx, ctx.t('wiki.chrono.empty'));
+    // « Corriger le résumé » depuis « Précédemment… » : l'éditeur de cette soirée s'ouvre une fois à l'arrivée
+    const ask = ctx.route.params.get('corriger');
+    if (ask && ctx.ui.nsAsked !== ask) {
+      ctx.ui.nsAsked = ask;
+      const target = sessions.find((x) => x.id === ask);
+      if (target && NS.canFix(ctx, target)) setTimeout(() => NS.open(ctx, 'sum', ask, target.version), 0);
+    }
     const asc = ctx.ui.order === 'asc';
     const ordered = asc ? sessions : [...sessions].reverse();
     const open = ctx.ui.open || {};
@@ -108,7 +120,9 @@ export default {
   },
   actions: {
     ...W.SHARED_ACTIONS,
+    ...NS.ACTIONS,
     'wk-order': (el, ctx) => ctx.set({ order: el.value }),
     'wk-feed': (el, ctx) => { const open = { ...(ctx.ui.open || {}) }; open[el.dataset.id] = !open[el.dataset.id]; ctx.set({ open }); },
   },
+  forms: { ...NS.FORMS },
 };

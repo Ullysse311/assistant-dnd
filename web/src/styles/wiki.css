@@ -431,3 +431,10 @@ a.wk-act:hover { background: var(--surface2); }
 .liens-times { margin-left: 6px; font-size: .78rem; padding: 0 6px; vertical-align: 1px; }
 .wk-att-hostile { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
 .wk-att-ally, .wk-att-friendly { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+
+/* Notes de séance modifiables (2.11, _notes-seance.js) : éditeur en place du résumé et des lignes du fil */
+.ns-form { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.ns-form textarea { width: 100%; min-height: 4.5em; resize: vertical; }
+.ns-form .row.end { gap: 8px; flex-wrap: wrap; }
+.ns-edited { font-style: italic; }
+.wk-sess > [data-a="ns-sum-edit"] { align-self: flex-start; }
