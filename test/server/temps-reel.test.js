@@ -322,7 +322,7 @@ test('objets projetés : personnage selon le partage, combat sans combattant cac
     // une fiche qui change dans le combat en cours : le combat est annoncé avec elle
     const n = f.remy.changes().length;
     await julien.post(`/api/campaigns/${cid}/characters/${ch.id}/actions`, { action: 'damage', args: { amount: 1 } });
-    assert.ok(await f.remy.wait((e, i) => e.event === 'change' && e.data.kind === 'combat' && f.remy.events.indexOf(e) >= n));
+    assert.ok(await f.remy.wait((e) => e.event === 'change' && e.data.kind === 'combat' && f.remy.events.indexOf(e) >= n));
     await gm.post(`/api/campaigns/${cid}/combats/${fight.id}/ops`, { action: 'end' });
     // jet « au MJ » : ni avis ni contenu chez Rémy ni à l'écran
     const d = (await julien.post(`/api/campaigns/${cid}/dice`, { expr: '1d20', label: 'canari-jet-mj', visibility: 'gm' })).body;
