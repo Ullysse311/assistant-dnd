@@ -89,6 +89,9 @@ test('suppression de son compte : le privé effacé, le commun gardé sous « An
   const gift = (id, from, to) => db().prepare("INSERT INTO gifts (id, campaign_id, from_user, from_character, to_user, to_character, kind, payload, status, created_at) VALUES (?, ?, ?, 'x', ?, 'y', 'money', '{}', 'pending', ?)").run(id, P.cid, from, to, new Date().toISOString());
   gift('giftToJulien', P.remy.user.id, uid);
   gift('giftOfJulien', uid, P.remy.user.id);
+  // revue serveur (2.10) : un suivant que Julien contrôle, une demande de paiement en attente et une réglée
+  const fdata = { ctrl: uid, dues: [{ id: 'due1', cp: 200, charId: ch.id, userId: uid, reason: 'wage', status: 'pending', at: new Date().toISOString(), by: gm.user.id }, { id: 'due2', cp: 100, charId: ch.id, userId: uid, reason: 'advance', status: 'paid', at: new Date().toISOString(), by: gm.user.id }] };
+  db().prepare("INSERT INTO entries (id, campaign_id, owner_id, type, title, body, data, visibility, created_at, updated_at) VALUES ('suivantJul01', ?, ?, 'follower', 'Porteur', '', ?, 'gm', ?, ?)").run(P.cid, gm.user.id, JSON.stringify(fdata), new Date().toISOString(), new Date().toISOString());
 
   const r = await julien.post('/api/me/delete', { password: PW, confirmText: ' Julien ' });
   assert.equal(r.status, 200, r.text);
@@ -113,6 +116,9 @@ test('suppression de son compte : le privé effacé, le commun gardé sous « An
   assert.deepEqual(db().prepare('SELECT key_source FROM ai_calls WHERE user_id = ?').all(uid).map((x) => x.key_source), ['server']);
   assert.equal(db().prepare("SELECT status FROM gifts WHERE id = 'giftToJulien'").get().status, 'declined');
   assert.equal(db().prepare("SELECT status FROM gifts WHERE id = 'giftOfJulien'").get().status, 'cancelled');
+  const fl = JSON.parse(db().prepare("SELECT data FROM entries WHERE id = 'suivantJul01'").get().data);
+  assert.equal(fl.ctrl, null, 'le suivant revient au MJ');
+  assert.deepEqual(fl.dues.map((x) => x.status), ['cancelled', 'paid'], 'demande en attente annulée, la réglée reste');
 
   // le commun reste, avec un auteur anonyme ; traduit pour un lecteur anglophone
   const e = (await gm.get(`${B}/entries/${shared.id}`)).body;

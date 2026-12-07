@@ -8,7 +8,8 @@
 //  - effacé : le compte (identifiant, nom, adresse, mot de passe, préférences), la double authentification, les appareils
 //    et le connecteur Claude, les notifications et abonnements, la clé Anthropic personnelle, les adhésions, les fiches de
 //    personnage, les notes privées et la corbeille, les jets privés, les fichiers privés, la consommation d'IA payée par sa
-//    propre clé, les dons en attente (refusés ou annulés), les invitations et liens qu'il avait émis.
+//    propre clé, les dons en attente (refusés ou annulés), les invitations et liens qu'il avait émis, ses demandes de
+//    paiement de suivants en attente (annulées ; les suivants qu'il contrôlait reviennent au MJ, 2.10).
 //  - gardé, avec l'auteur « Ancien membre » : ce qu'il avait montré aux autres (entrées communes ou partagées,
 //    commentaires, votes, jets montrés, fichiers partagés, réponses aux demandes de jet, historique), sa consommation
 //    d'IA payée par la campagne ou le serveur, et le journal d'administration (qui garde le nom d'alors).
@@ -188,6 +189,20 @@ async function erase(ctx, u) {
     ctx.db.prepare('UPDATE error_log SET user_id = NULL WHERE user_id = ?').run(uid);
     // dons qu'il avait faits et qui attendaient : annulés (ses fiches n'existent plus)
     run('giftsCancelled', "UPDATE gifts SET status = 'cancelled', answered_at = ? WHERE from_user = ? AND status = 'pending'", t, uid);
+    // suivants (2.9, M12 ; revue serveur 2.10) : ceux qu'il contrôlait reviennent au MJ, ses demandes de paiement en
+    // attente sont annulées (personne ne peut plus y répondre)
+    c.followers = 0;
+    for (const r of ctx.db.prepare("SELECT id, data FROM entries WHERE type = 'follower' AND campaign_id IN (SELECT value FROM json_each(?)) AND instr(data, ?) > 0").all(JSON.stringify(campaignIds), uid)) {
+      const d = parseJson(r.data);
+      let touched = false;
+      if (d.ctrl === uid) { d.ctrl = null; touched = true; }
+      if (Array.isArray(d.dues)) {
+        d.dues = d.dues.map((x) => (x && x.userId === uid && x.status === 'pending' ? ((touched = true), { ...x, status: 'cancelled', answeredAt: t }) : x));
+      }
+      if (!touched) continue;
+      ctx.db.prepare('UPDATE entries SET data = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(d), t, r.id);
+      c.followers += 1;
+    }
     c.names = scrubCopiedNames(ctx, uid, u.display_name, campaignIds);
     // la ligne du compte reste, vidée : les auteurs des contenus gardés deviennent « Ancien membre »
     ctx.db.prepare(`UPDATE users SET username = ?, display_name = ?, email = NULL, email_verified_at = NULL, pass_hash = '!supprime', is_admin = 0,

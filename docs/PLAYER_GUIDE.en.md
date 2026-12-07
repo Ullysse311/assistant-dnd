@@ -256,7 +256,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 
 **Delete my account…** cannot be undone:
 
-- **Erased**: your account (name, username, address, password, preferences, your Anthropic key), your two-step verification and passkeys, your signed-in devices and the Claude connector, your notifications, your campaign memberships, **your characters**, your private notes and your bin, your private rolls, your private files, what you asked the AI with your own key, your unused invitations. Gifts waiting for you are declined (the item goes back to its giver); the ones you had made are cancelled.
+- **Erased**: your account (name, username, address, password, preferences, your Anthropic key), your two-step verification and passkeys, your signed-in devices and the Claude connector, your notifications, your campaign memberships, **your characters**, your private notes and your bin, your private rolls, your private files, what you asked the AI with your own key, your unused invitations. Gifts waiting for you are declined (the item goes back to its giver); the ones you had made are cancelled. A follower's payment requests waiting for you are cancelled, and the followers you controlled go back to the GM (2.10).
 - **Kept, signed "Former member"**: what you showed others, so that their campaign stays readable: shared pages and notes, comments, game-night feed lines, shown rolls, shared files, answers to roll requests, and the AI requests paid for by the campaign or the server (for their accounts). Your name also disappears from GM bonuses, XP and suggested views. A text written by someone else that names you is not changed.
 - The **administration log** keeps a record of the deletion, with your name at the time.
 
