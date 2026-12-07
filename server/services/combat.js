@@ -7,7 +7,7 @@ import { hpState, applyAction, loadRules, rulesSync } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
 import { mapsOfCombat } from './board.js';
-import { randomInt } from 'node:crypto';
+import { randomInt } from '../lib/hasard.js'; // 2.13 (QA8) : rejouable avec GRIMOIRE_TEST_GRAINE
 import { getRef as monsterRef } from './homebrew.js';
 import { monsterTracker, setLair, startTurn, resetTracker, concDc, legendaryCost, saveBonus } from '../../shared/monsteruses.js';
 import { damageMods, zoneDamage, pcDue, ZONE_LIMITS, SAVE_ABILITIES } from '../../shared/zone.js';

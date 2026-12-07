@@ -1,5 +1,5 @@
 // Personnages : fiches, actions de jeu appliquées côté serveur avec le moteur partagé, annulation, partage
-import { randomInt } from 'node:crypto';
+import { randomInt } from '../lib/hasard.js'; // 2.13 (QA8) : rejouable avec GRIMOIRE_TEST_GRAINE
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, oneOf, obj } from '../lib/validate.js';

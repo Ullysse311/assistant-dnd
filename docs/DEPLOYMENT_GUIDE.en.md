@@ -1142,7 +1142,7 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `RCLONE_REMOTE` | empty | off-server copy with rclone (§ 9.3) |
 | `HEALTHCHECK_PING_URL` | empty | healthchecks.io ping address, notified on every backup (§ 11) |
 
-Do not put these in `deploy/.env`: `PORT`, `DATA_DIR` and `TRUST_PROXY`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development.
+Do not put these in `deploy/.env`: `PORT`, `DATA_DIR`, `TRUST_PROXY` and `NODE_ENV`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development; `GRIMOIRE_TEST_GRAINE` and `GRIMOIRE_TEST_HORLOGE` (2.13), test randomness and clock to replay a failure exactly, ignored when `NODE_ENV=production` (Docker image, `grimoire.service`).
 
 ---
 
