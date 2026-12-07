@@ -60,6 +60,14 @@ def open_feed(p, sid):
     p.wait_for_selector(f'#feed-{sid} .wk-feed li', timeout=10000); settle(p, 300)
 
 
+def wait_editor(p, eid):
+    """L'éditeur est ouvert ET a reçu le curseur (l'appli le place, et fait défiler, juste après le rendu) : on attend
+    que ce soit fait avant de taper ou de cliquer, sinon un clic peut tomber pendant le défilement."""
+    p.wait_for_selector(f'#ns-{eid}', timeout=8000)
+    p.wait_for_function(f"document.activeElement && document.activeElement.id === 'ns-{eid}'", timeout=8000)
+    settle(p, 150)
+
+
 @test('notes de séance : remy (FR, téléphone) corrige sa ligne pendant la soirée, puis le résumé et sa ligne après ; « Précédemment… », concurrence, historique', real=True)
 def t_remy(b):
     cr, pr, cid = open_as(b, 'remy')
@@ -82,8 +90,7 @@ def t_remy(b):
         assert pr.locator(f'[data-a="ns-line-edit"][data-id="{mine["id"]}"]').count() == 1, 'ma ligne se corrige'
         assert pr.locator(f'[data-a="ns-line-edit"][data-id="{theirs["id"]}"]').count() == 0, 'pas celle de julien'
         pr.click(f'[data-a="ns-line-edit"][data-id="{mine["id"]}"]')
-        pr.wait_for_selector(f'#ns-{mine["id"]}', timeout=5000); settle(pr, 200)
-        assert pr.evaluate('document.activeElement && document.activeElement.id') == f'ns-{mine["id"]}', 'le curseur est dans la ligne'
+        wait_editor(pr, mine['id'])  # curseur dans la ligne
         assert pr.input_value(f'#ns-{mine["id"]}') == 'Le trol est mort'
         pr.fill(f'#ns-{mine["id"]}', 'Le troll est mort')
         pr.click('form[data-form="ns-line-save"] button[type="submit"]')
@@ -100,7 +107,7 @@ def t_remy(b):
         assert 'Le troll est tombé au gué.' in pr.inner_text(f'{card} .wk-recap')
         pr.click(f'[data-a="ns-sum-edit"][data-id="{sid}"]')
         ta = f'#ns-{sid}'
-        pr.wait_for_selector(ta, timeout=5000); settle(pr, 200)
+        wait_editor(pr, sid)
         assert pr.input_value(ta) == SUM1
         hint = pr.inner_text(f'{card} .ns-form .hint')
         assert 'historique' in hint and 'Chronologie' in hint, hint
@@ -120,7 +127,7 @@ def t_remy(b):
         assert pr.locator(f'#feed-{sid} [data-a="ns-line-edit"]').count() == 1, 'seule ma ligne a le bouton'
         assert pr.locator(f'[data-key="f-{secret["id"]}"]').count() == 0, 'la ligne privée de julien reste cachée'
         pr.click(f'[data-a="ns-line-edit"][data-id="{mine["id"]}"]')
-        pr.wait_for_selector(f'#ns-{mine["id"]}', timeout=5000)
+        wait_editor(pr, mine['id'])
         pr.fill(f'#ns-{mine["id"]}', '   ')
         pr.click(f'#feed-{sid} form[data-form="ns-line-save"] button[type="submit"]')
         pr.wait_for_selector(f'#feed-{sid} .ns-form [role="alert"]', timeout=5000)
@@ -139,9 +146,8 @@ def t_remy(b):
         pr.wait_for_selector('[data-key="blast"] [data-key="fix-recap"]', timeout=12000); settle(pr, 300)
         assert 'son pont avec lui' in pr.inner_text('[data-key="blast"]')
         pr.click('[data-key="blast"] [data-key="fix-recap"]')
-        pr.wait_for_selector(ta, timeout=12000); settle(pr, 300)
+        wait_editor(pr, sid)  # l'éditeur s'ouvre, curseur dedans
         assert pr.evaluate("location.hash").find('chronologie') > 0
-        assert pr.evaluate('document.activeElement && document.activeElement.id') == f'ns-{sid}', 'l’éditeur s’ouvre, curseur dedans'
 
         # concurrence : le MJ corrige pendant que remy écrit ; le texte de remy reste là, avec un message ; un second
         # « Enregistrer » remplace la version du MJ (gardée dans l'historique)
@@ -192,7 +198,7 @@ def t_noah(b):
         assert pn.locator(f'[data-a="ns-line-edit"][data-id="{line["id"]}"]').count() == 1, 'le MJ corrige les lignes du groupe'
         assert pn.locator(f'[data-key="f-{secret["id"]}"]').count() == 0
         pn.click(f'[data-a="ns-line-edit"][data-id="{line["id"]}"]')
-        pn.wait_for_selector(f'#ns-{line["id"]}', timeout=5000); settle(pn, 200)
+        wait_editor(pn, line['id'])
         left = french_left(pn, card); assert not left, f'chronologie en anglais : {left}'
         pn.fill(f'#ns-{line["id"]}', 'We crossed the ford at dawn, soaked to the bone')
         pn.click(f'#feed-{sid} form[data-form="ns-line-save"] button[type="submit"]')
@@ -203,7 +209,7 @@ def t_noah(b):
         got = api(pj, 'GET', f'/api/campaigns/{cid}/sessions/{sid}/feed')['body']['items']
         assert any(x['id'] == line['id'] and 'soaked' in x['body'] for x in got)
         pn.click(f'[data-a="ns-sum-edit"][data-id="{sid}"]')
-        pn.wait_for_selector(f'#ns-{sid}', timeout=5000); settle(pn, 200)
+        wait_editor(pn, sid)
         left = french_left(pn, card); assert not left, f'éditeur du résumé en anglais : {left}'
         assert not low_contrast(pn), low_contrast(pn)
         no_overflow(pn, 'chronologie 1366')
