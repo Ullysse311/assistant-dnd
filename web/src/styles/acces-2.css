@@ -41,10 +41,9 @@
 .tv-order ol:has(> li:nth-child(9)) > li { break-inside: avoid; margin-bottom: .3em; }
 @media (max-height: 500px) { .tv { height: auto; overflow: visible; } }
 
-/* A13 : couleurs forcées (contraste élevé de Windows) : les barres de PV restent visibles, les boutons du bandeau ont un bord */
+/* A13 : couleurs forcées (contraste élevé de Windows) : les boutons du bandeau ont un bord ; les barres de PV restent
+   visibles (règles dans styles/c-jauge.css, 3.0 : elles doivent suivre la définition de .bar) */
 @media (forced-colors: active) {
-  .bar { border: 1px solid CanvasText; }
-  .bar > i, .hud-hp .bar i { forced-color-adjust: none; background: Highlight; }
   .hud button, .hud a { border: 1px solid ButtonText; }
 }
 

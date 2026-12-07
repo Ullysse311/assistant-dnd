@@ -1,0 +1,11 @@
+/* Composant « bouton » (3.0, VP1 ; docs/DIRECTION_ARTISTIQUE.md § 12) : .btn (primary, ghost, danger, okb, chipbtn, sm, lg,
+   block, onbg) et .iconbtn (sm, bordered). La définition reste dans base.css (des feuilles chargées avant celle-ci la
+   précisent à égalité de poids : la déplacer changerait la cascade) ; ici, la couche « Atelier » : relief (arête éclairée,
+   profondeur 0, puis 1 au survol, par --btn-prof), chiffres alignés, crénage. Les gestes (enfoncement, rebond) sont dans
+   mouvement.css. :where() garde ces ajouts sans poids : toute règle existante qui fixe la même propriété l'emporte. */
+:where(.btn:not(.ghost, .onbg, .dashed)), :where(.iconbtn.bordered) { box-shadow: var(--reflet), var(--btn-prof, var(--prof-0)); }
+:where(.btn, .iconbtn.bordered):hover { --btn-prof: var(--prof-1); }
+:where(.btn:disabled, .btn[aria-disabled="true"], .iconbtn:disabled) { --btn-prof: var(--prof-0); }
+:where(.btn) { letter-spacing: .005em; font-variant-numeric: tabular-nums lining-nums; font-kerning: normal; }
+/* bouton principal : relief bombé (reflet en haut, ombre de sa couleur en bas), sans image de fond (le contraste se mesure) */
+.btn.primary { box-shadow: var(--reflet), inset 0 10px 14px -12px oklch(1 0 0 / .35), 0 1px 0 color-mix(in oklch, var(--brand) 55%, black), var(--btn-prof, var(--prof-0)); }

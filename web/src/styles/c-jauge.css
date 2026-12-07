@@ -1,0 +1,14 @@
+/* Composant « jauge » (3.0, VP1) : .bar (PV, ressources, progression), .bar.warn|bad. Définition reprise de base.css
+   (même cascade), règles « couleurs forcées » reprises d'acces-2.css (elles doivent venir après la définition), puis la
+   couche « Atelier » : rail gravé dans la surface, remplissage avec un reflet sur l'arête haute. */
+.bar { height: 10px; border-radius: var(--pill); background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--good, var(--ok)); border-radius: inherit; transition: width var(--dur-2) var(--ease); }
+.bar.warn > i { background: var(--warn); } .bar.bad > i { background: var(--bad); }
+/* couleurs forcées (contraste élevé de Windows) : les barres restent visibles (acces-2.css, A13) */
+@media (forced-colors: active) {
+  .bar { border: 1px solid CanvasText; }
+  .bar > i, .hud-hp .bar i { forced-color-adjust: none; background: Highlight; }
+}
+/* ---- Atelier (3.0) : rail creusé (ombre intérieure), remplissage bombé (reflet clair en haut) */
+.bar { box-shadow: inset 0 1px 2px color-mix(in oklch, var(--ombre) 40%, transparent); }
+.bar > i { box-shadow: inset 0 1px 0 oklch(1 0 0 / .28), inset 0 -1px 0 oklch(0 0 0 / .12); }

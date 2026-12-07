@@ -1,0 +1,29 @@
+/* Composants « état vide » et « erreur utile » (3.0, UX16 ; docs/DIRECTION_ARTISTIQUE.md § États vides) .
+   État vide = illustration (celle de l'espace, --empty-art, ou celle du sujet, data-sujet) + une phrase + un exemple
+   (.c-vide-ex) + une action. Erreur = cause (ce qui s'est passé) + remède (ce que tu peux faire) + action. Écrits par
+   views/_vide.js (videHtml, erreurHtml) et core/erreurs-aide.js. */
+.c-vide { display: grid; justify-items: center; gap: var(--esp-2); padding: var(--esp-6) var(--esp-4); }
+.c-vide > p { margin: 0; max-width: 46ch; }
+.c-vide .c-vide-t { color: var(--ink); font-weight: 700; font-size: var(--fs-2); }
+.c-vide .c-vide-ex { color: var(--muted); font-size: var(--fs-1); font-style: italic; }
+.c-vide .c-vide-ex::before { content: "« "; } .c-vide .c-vide-ex::after { content: " »"; }
+:lang(en) .c-vide .c-vide-ex::before { content: "“"; } :lang(en) .c-vide .c-vide-ex::after { content: "”"; }
+.c-vide .btn { margin-top: var(--esp-1); }
+.c-vide[data-sujet="notes"] { --empty-art: var(--empty-perso); }
+.c-vide[data-sujet="wiki"], .c-vide[data-sujet="compagnie"] { --empty-art: var(--empty-compagnie); }
+.c-vide[data-sujet="soir"] { --empty-art: var(--empty-soir); }
+.c-vide[data-sujet="carte"] { --empty-art: var(--empty-marches); }
+.c-vide[data-sujet="mj"] { --empty-art: var(--empty-mj); }
+
+.card.c-erreur { display: flex; gap: var(--esp-3); align-items: flex-start; border-left: 3px solid var(--bad); }
+.card.c-erreur > .ic { flex: none; color: var(--bad); width: 22px; height: 22px; margin-top: 2px; }
+.c-erreur p { margin: 0; }
+.c-erreur .c-erreur-cause { color: inherit; font-weight: 700; }
+.card.c-erreur .c-erreur-cause { color: var(--ink); }
+.c-erreur .c-erreur-remede { margin-top: var(--esp-1); }
+.card.c-erreur .c-erreur-remede { color: var(--muted); }
+.c-erreur .c-erreur-a { display: flex; flex-wrap: wrap; gap: var(--esp-2); margin-top: var(--esp-2); }
+.c-erreur details { margin-top: var(--esp-1); font-size: var(--fs-0); }
+.c-erreur details summary { cursor: pointer; }
+
+@media print { .c-vide .btn, .c-erreur .c-erreur-a { display: none; } }

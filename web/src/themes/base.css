@@ -308,7 +308,7 @@ html:has(#top.has-banner.has-hud) { scroll-padding-top: max(calc(var(--top-h) + 
 .rail-nav { display: flex; flex-direction: column; gap: 2px; }
 .rail-i { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 0; border: 0; background: none; border-radius: var(--radius);
   color: var(--nav-ink); font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; font-size: var(--fs-0); line-height: 1.1; letter-spacing: -.015em; width: 100%; }
-.rail-i > span { max-width: 100%; overflow-wrap: anywhere; }
+.rail-i > span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; letter-spacing: -.03em; } /* 3.0 (VP16) : « Campagnes » tient sur une ligne */
 .rail-i .ic { width: 1.5rem; height: 1.5rem; }
 .rail-i:hover { background: color-mix(in srgb, var(--nav-ink) 8%, transparent); }
 .rail-i[aria-current="page"] { background: var(--brand); color: var(--brand-ink); }
@@ -431,11 +431,7 @@ html:has(#top.has-banner.has-hud) { scroll-padding-top: max(calc(var(--top-h) + 
 .card.empty::before { content: ""; display: block; width: 76px; height: 56px; margin: 0 auto 8px; background: var(--ornament, var(--accent)); opacity: .75;
   -webkit-mask: var(--empty-art, var(--empty-soir)) center / contain no-repeat; mask: var(--empty-art, var(--empty-soir)) center / contain no-repeat; }
 .card.empty > p:first-child:has(> .ic:only-child) { display: none; }
-.banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); background: var(--surface2); color: var(--ink); }
-.banner.warn { background: var(--warn-soft); } .banner.bad { background: var(--bad-soft); } .banner.ok { background: var(--ok-soft); }
-.banner > .ic { margin-top: 2px; }
-.banner > .btn { flex: none; } /* un bouton du bandeau garde sa largeur : c'est le texte qui passe à la ligne */
-.banner.warn > .ic { color: var(--warn); } .banner.bad > .ic { color: var(--bad); } .banner.ok > .ic { color: var(--ok); }
+/* bandeaux (.banner) : styles/c-bandeau.css (3.0) */
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .list > li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .list > li:last-child { border-bottom: 0; }
@@ -481,44 +477,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .pw input { padding-right: 52px; }
 .pw .iconbtn { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); }
 
-/* ------------------------------------------------------------ feuilles (dialog) */
-dialog.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; max-height: 92dvh; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; background: var(--surface); color: var(--ink);
-  box-shadow: var(--elev-3); display: flex; flex-direction: column; animation: up var(--dur-2) var(--ease); font-family: var(--font-body); transition: max-height var(--dur-2) var(--ease); }
-/* feuille du bas : poignée visible ; glisser vers le bas ferme, vers le haut passe en plein écran (core/dom.js) */
-dialog.sheet .sheet-h { position: relative; }
-dialog.sheet .sheet-grip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 18px; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; }
-dialog.sheet .sheet-grip::before { content: ""; position: absolute; left: 14px; right: 14px; top: 6px; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 55%, var(--surface)); }
-dialog.sheet.full { max-height: 100dvh; height: 100dvh; border-radius: 0; }
-dialog.sheet.dragging { transition: none; animation: none; }
-dialog.sheet:not([open]) { display: none; }
-dialog.sheet::backdrop { background: rgb(10 8 6 / .5); }
-dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
-@keyframes up { from { transform: translateY(30px); opacity: .4; } }
-@media (min-width: 720px) {
-  dialog.sheet { margin: auto; width: min(580px, calc(100vw - 48px)); border-radius: var(--sheet-radius); max-height: 86dvh; border: var(--border); box-shadow: var(--elev-2), 0 24px 60px rgb(0 0 0 / .25); }
-  dialog.sheet .sheet-grip { display: none; }
-  dialog.sheet.full { max-height: 86dvh; height: auto; border-radius: var(--sheet-radius); }
-  dialog.sheet.wide { width: min(900px, calc(100vw - 48px)); }
-}
-.sheet-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 12px 10px 20px; border-bottom: 1px solid var(--line); }
-.sheet-h h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.2rem; }
-.sheet-b { padding: 16px 20px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
-.sheet-f { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-.sheet-f .danger:first-child { margin-right: auto; }
-
-/* ------------------------------------------------------------ toasts */
-#toasts { position: fixed; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + 14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; width: min(560px, calc(100vw - 24px)); pointer-events: none; }
-.bare ~ #toasts { bottom: 20px; }
-@media (min-width: 900px) { #toasts { bottom: 20px; left: auto; right: 20px; transform: none; width: min(440px, calc(100vw - 300px)); } }
-@media (max-width: 899px) { #toasts > :not(:last-child) { display: none; } }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--surface); padding: 6px 6px 6px 14px; border-radius: 14px; box-shadow: var(--elev-2); animation: up var(--dur-2) var(--ease); font-weight: 700; font-family: var(--font-body); min-height: 52px; }
-/* « Annuler » : l'action du message, bien visible (soulignée, plus grasse) */
-.toast .toast-a { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; flex: none; }
-.toast-t { flex: 1; }
-.toast.warn { background: var(--warn); color: var(--on-solid); } .toast.error, .toast.danger { background: var(--bad); color: var(--on-solid); } .toast.ok { background: var(--ok); color: var(--on-solid); }
-.toast .btn { color: inherit; border-color: currentColor; background: transparent; min-height: 44px; }
-.toast .iconbtn { color: inherit; }
-.toast.out { opacity: 0; transform: translateY(8px); transition: opacity var(--dur-2), transform var(--dur-2); }
+/* feuilles (dialog.sheet) et messages (.toast) : styles/c-feuille.css et styles/c-bandeau.css (3.0) */
 
 /* ------------------------------------------------------------ écrans d'accueil (connexion, invitation, campagnes) */
 .auth { width: min(460px, 100%); margin: 4vh auto 0; display: flex; flex-direction: column; gap: 16px; }
@@ -540,6 +499,7 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .tgrid { --outer-brand: var(--brand); --outer-focus: var(--focus); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr)); gap: 10px; }
 .tgrid.compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr)); }
 .tgroup { margin: 14px 0 6px; font-size: .86rem; color: var(--on-muted); font-weight: 700; letter-spacing: .02em; }
+.tgroup small { display: block; font-weight: 400; letter-spacing: 0; font-size: inherit; }
 .tcard { position: relative; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; cursor: pointer; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / .18), 0 2px 8px rgb(0 0 0 / .08); transition: transform .12s, box-shadow .12s; isolation: isolate; }
 .tcard:hover { transform: translateY(-2px); }
@@ -606,9 +566,7 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .hp { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hp-n { font-family: var(--font-title); font-size: 2.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .hp-m { color: var(--muted); }
-.bar { height: 10px; border-radius: var(--pill); background: var(--line); overflow: hidden; }
-.bar > i { display: block; height: 100%; background: var(--good, var(--ok)); border-radius: inherit; transition: width var(--dur-2) var(--ease); }
-.bar.warn > i { background: var(--warn); } .bar.bad > i { background: var(--bad); }
+/* jauges (.bar) : styles/c-jauge.css (3.0) */
 .perso-h { display: flex; align-items: center; gap: 12px; }
 .portrait { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: var(--portrait-radius); background: var(--header-bg); color: var(--header-ink); font-family: var(--font-title); font-size: 1.2rem;
   box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand); }
@@ -755,7 +713,17 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
   --on-ink: var(--ink); --on-muted: var(--muted); --on-brand: var(--brand); --on-bad: var(--bad);
   --elev-1: var(--shadow);
   --hud-bg: var(--surface); --hud-ink: var(--ink); --hud-muted: var(--muted); --hud-line: var(--line); --hud-hp: var(--good); --hud-temp: var(--brand);
+  --grave-clair: oklch(1 0 0 / .07); --grave-sombre: oklch(0 0 0 / .6); --ombre: oklch(.1 .02 60);
   --seal: var(--accent); --ornament: var(--accent);
   color-scheme: dark;
 }
 :root[data-ambient="night"] img:not(.portrait) { filter: brightness(.82); }
+/* nuit cinématique (3.0, VP42) : vignette chaude aux bords de l'écran (sous le contenu, au-dessus de la matière) et lueur
+   de bougie sur ce qui compte (tour en cours, bandeau du personnage, bouton principal, feuille ouverte). Décor fixe :
+   aucun texte n'est posé sur la vignette (contrastes mesurés sans elle), rien ne bouge. */
+:root[data-ambient="night"] body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 70% 45% at 50% 0%, rgb(255 186 110 / .07), transparent 70%), radial-gradient(ellipse 125% 95% at 50% 40%, transparent 55%, rgb(8 5 2 / .55)); }
+:root[data-ambient="night"] { --lueur: 0 0 22px -6px rgb(255 176 96 / .38); }
+:root[data-ambient="night"] :is(.hud, .tb-turn) { box-shadow: var(--elev-1), var(--lueur); }
+:root[data-ambient="night"] .btn.primary { --btn-prof: var(--lueur); }
+@media print { :root[data-ambient="night"] body::after { display: none; } }

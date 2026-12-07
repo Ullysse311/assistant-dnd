@@ -172,7 +172,7 @@ LOW_CONTRAST = r"""([sel, min]) => {
     const d = g2.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], alpha];
   };
   // grain procédural des matières (3.0, SVG feTurbulence, opacité plafonnée) : la mesure se fait sur la couleur de la surface
-  const grainOnly = (img) => img.split(/,\s*(?=url\()/).every((x) => /^url\("data:image\/svg\+xml.*feTurbulence/.test(x.trim()));
+  const grainOnly = (img) => !img.replace(/url\("data:image\/svg\+xml[^"]*feTurbulence[^"]*"\)/g, '').replace(/[\s,]/g, '');
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };

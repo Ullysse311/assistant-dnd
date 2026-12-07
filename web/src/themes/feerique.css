@@ -16,7 +16,7 @@
   --chip: oklch(.342 .097 270); --chip-ink: oklch(.95 .02 272);
   --font-title: "Cormorant SC", Georgia, serif; --title-weight: 700;
   --font-body: "Mulish", system-ui, sans-serif; --body-size: 16px;
-  --font-num: "Cormorant SC", Georgia, serif; --font-sc: "Cormorant SC", Georgia, serif;
+  --font-num: "Mulish", system-ui, sans-serif; --font-sc: "Cormorant SC", Georgia, serif;
   --radius: 16px;
   --ombre: oklch(.1 .05 275); --reflet: inset 0 1px 0 oklch(1 0 0 / .06);
   --grave-clair: oklch(1 0 0 / .1); --grave-sombre: oklch(0 0 0 / .5);
