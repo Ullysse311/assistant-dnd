@@ -37,6 +37,24 @@ export const decrireEtat = (e) => [e.archive ? 'archivée' : 'active', e.modules
 
 export const MOT_DE_PASSE = 'forge-motdepasse-solide';
 
+/** Image PNG d'un pixel et son WAV d'une fraction de seconde (fichiers envoyés par le monde). */
+export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+export function wav() {
+  const data = Buffer.alloc(800);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(8000, 24); h.writeUInt32LE(8000, 28); h.writeUInt16LE(1, 32); h.writeUInt16LE(8, 34);
+  h.write('data', 36); h.writeUInt32LE(data.length, 40);
+  return Buffer.concat([h, data]);
+}
+/** Formulaire d'envoi de fichier (champ « file », comme le client). */
+export function formulaireFichier(buf, nom, champs = {}, type = 'image/png') {
+  const fd = new FormData();
+  fd.append('file', new Blob([buf], { type }), nom);
+  for (const [k, v] of Object.entries(champs)) fd.append(k, String(v));
+  return fd;
+}
+
 const imp = (racine, rel) => import(pathToFileURL(path.join(racine, rel)).href);
 
 /** Garde réseau : fetch ne part que vers la boucle locale ; toute autre tentative est refusée et notée. */
@@ -74,6 +92,7 @@ export async function demarrerMonde({ racine, journal = () => {}, etats = Object
     SMTP_URL: 'smtp://forge:forge@127.0.0.1:1?tls=off', ALERTS: '0', ...env,
   });
   config.loginRateLimit = 1e6; config.apiRateLimit = 1e9; config.vapidPublic = ''; config.vapidPrivate = '';
+  config.pushHosts = ['push.forge.invalid']; // abonnements push acceptés, jamais envoyés (essai, sans clés VAPID)
   const ctx = createContext(config);
   const app = await createApp(ctx);
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
@@ -205,9 +224,16 @@ async function remplir(monde, f, C, c) {
   f.commentaire = (await post('joueur', `/entries/${f.noteGroupe}/comments`, { body: 'Commentaire du joueur.' }, 'commentaire')).id;
   verifier(await c.joueur.post(`${C}/entries/${f.noteGroupe}/links`, { to: f.quete }), 'lien');
 
-  // carte avec grille (plateau, région, donjon)
+  // fichiers : un document privé du joueur, une image publiée du MJ (fond de la carte de l'écran), un son du MJ
+  const envoyer = async (a, url, fd, quoi) => verifier(await c[a].req('POST', C + url, { form: fd }), quoi);
+  f.fichier = (await envoyer('joueur', '/assets', formulaireFichier(PNG, 'prive.png', { visibility: 'private' }), 'fichier privé')).id;
+  f.image = (await envoyer('mj', '/assets', formulaireFichier(PNG, 'carte.png', { visibility: 'group' }), 'image publiée')).id;
+  f.fichierAudio = (await envoyer('mj', '/ambiance/files', formulaireFichier(wav(), 'pluie.wav', {}, 'audio/wav'), 'fichier audio')).id;
+
+  // carte avec grille (plateau, région, donjon), montrée sur l'écran de table
   const grid = { kind: 'square', cols: 4, rows: 4, cell: 32, cells: '.16' };
-  f.carte = (await entree('mj', { type: 'map', title: 'Carte du donjon', body: '', visibility: 'group', data: { width: 128, height: 128, grid } })).id;
+  f.carte = (await entree('mj', { type: 'map', title: 'Carte du donjon', body: '', visibility: 'group', data: { width: 128, height: 128, image: f.image, grid } })).id;
+  verifier(await c.mj.post(`${C}/entries/${f.carte}/board`, { op: 'settings', tv: true }), 'carte sur l’écran');
   f.carteJoueur = (await entree('joueur', { type: 'map', title: 'Carte du joueur', body: '', visibility: 'group', data: { width: 128, height: 128, grid } })).id;
 
   // butin, boutique, dette, registre

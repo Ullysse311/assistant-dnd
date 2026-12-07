@@ -111,7 +111,9 @@ export async function matrice(m, { routes, decl, etats = Object.keys(m.campagnes
     const t0 = Date.now();
     let n = 0;
     for (const route of aLancer) {
-      const d = decl.get(route.cle);
+     // variantes : une même route essayée sur plusieurs cibles (élément privé, publié…), chacune avec ses statuts
+     const d0 = decl.get(route.cle);
+     for (const d of d0.variantes ? d0.variantes.map((v) => ({ ...d0, variantes: undefined, ...v })) : [d0]) {
       // une route hors campagne ne dépend pas de l'état : essayée une fois, dans le premier état
       if (!estDeCampagne(route.chemin) && nomEtat !== etats[0]) continue;
       if (d.etatsLimites && !d.etatsLimites.includes(nomEtat)) continue;
@@ -135,8 +137,9 @@ export async function matrice(m, { routes, decl, etats = Object.keys(m.campagnes
         }
         if (conforme(attendu, r.status, code)) { chiffres.conformes++; couvre.add(`route:${route.cle}`); continue; }
         chiffres.ecarts++;
-        problemes.push({ message: `${route.cle} [${nomEtat} · ${NOMS_ACTEURS[acteur]}] attendu ${texteAttendu(attendu)}, obtenu ${r.status}${code ? ' ' + code : ''}`, ou: `${route.methode} ${url}`, bloque: true, genre: 'statut', cle: route.cle, etat: nomEtat, acteur, obtenu: r.status, code });
+        problemes.push({ message: `${route.cle}${d.nom ? ` (${d.nom})` : ''} [${nomEtat} · ${NOMS_ACTEURS[acteur]}] attendu ${texteAttendu(attendu)}, obtenu ${r.status}${code ? ' ' + code : ''}`, ou: `${route.methode} ${url}`, bloque: true, genre: 'statut', cle: route.cle, etat: nomEtat, acteur, obtenu: r.status, code });
       }
+     }
     }
     journal(`QA4 matrice ${nomEtat} (${decrireEtat(etat)}) : ${n} requêtes en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }
