@@ -1,0 +1,444 @@
+// Forge (QA5) : fuite zéro par canaris. Une chaîne unique (« canari ») est semée dans chaque lieu privé du monde, avec
+// la liste des acteurs qui ont le droit de la voir ; la moisson lit ensuite TOUT ce que chaque acteur peut obtenir
+// (routes GET avec les identifiants connus et devinés, recherche, exports, archive d'export du MJ, connecteur Claude,
+// flux temps réel pendant des écritures, contexte envoyé à l'IA, résumé du lundi par courriel, écran de table). Un
+// canari trouvé chez un acteur qui n'a pas le droit de le voir est une fuite, rapportée avec son chemin et son champ.
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { ACTEURS, NOMS_ACTEURS, MOT_DE_PASSE, PNG, formulaireFichier } from './api-monde.mjs';
+import { preparerRequete } from './api-matrice.mjs';
+import { ecouterSse } from './api-client.mjs';
+import { creer } from './api-prep.mjs';
+
+export const MOTIF = /canari[a-z]+[0-9a-z]{6}/g;
+const MJS = ['mj', 'mj2'];
+
+/** Jeton d'un canari : « canari » + code (lettres) + 6 caractères au hasard (minuscules : recherche et adresses). */
+export function jetonCanari(code) {
+  const alpha = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return `canari${code}${Array.from(crypto.randomBytes(6), (b) => alpha[b % alpha.length]).join('')}`;
+}
+
+/** Premier chemin (JSON) où se trouve `jeton` dans `x` : « items[3].body ». */
+export function champDe(x, jeton, chemin = '') {
+  if (typeof x === 'string') return x.includes(jeton) ? chemin || '(texte)' : null;
+  if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) { const r = champDe(x[i], jeton, `${chemin}[${i}]`); if (r) return r; } return null; }
+  if (x && typeof x === 'object') { for (const [k, v] of Object.entries(x)) { if (k.includes(jeton)) return `${chemin}.${k} (clé)`; const r = champDe(v, jeton, chemin ? `${chemin}.${k}` : k); if (r) return r; } }
+  return null;
+}
+
+/**
+ * Détecteur : `voir(acteur, ou, texte, json?)` note chaque canari trouvé ; une fuite si l'acteur n'est pas dans `voient`.
+ */
+export function detecteur(canaris) {
+  const parJeton = new Map(canaris.map((c) => [c.jeton, c]));
+  const fuites = new Map();
+  const vus = new Map(canaris.map((c) => [c.jeton, new Set()]));
+  let documents = 0;
+  /** `comme` : droits d'un autre acteur (l'archive de l'administrateur suit ceux d'un MJ de la campagne). */
+  function voir(acteur, ou, texte, json, comme = acteur) {
+    documents++;
+    const s = typeof texte === 'string' ? texte : JSON.stringify(texte ?? '');
+    for (const tok of new Set(s.match(MOTIF) || [])) {
+      const c = parJeton.get(tok);
+      if (!c) continue;
+      vus.get(tok).add(acteur);
+      if (c.voient.includes(comme)) continue;
+      const cle = `${tok}|${acteur}|${ou}`;
+      if (!fuites.has(cle)) fuites.set(cle, { canari: c, acteur, ou, champ: (json !== undefined ? champDe(json, tok) : null) || champDe(s, tok) });
+    }
+  }
+  return { voir, fuites, vus, get documents() { return documents; } };
+}
+
+// ------------------------------------------------------------------------------------------------ semis
+
+/**
+ * Sème les canaris dans la campagne `f` (état E1 : soirée et combat en cours), plus une campagne voisine.
+ * @returns {Promise<{ code: string, jeton: string, lieu: string, voient: string[], refs: Record<string,string> }[]>}
+ */
+export async function semer(m, f) {
+  const C = `/api/campaigns/${f.cid}`;
+  const out = [];
+  const c = m.clients;
+  const ok = (r, quoi) => { if (r.status !== 200 && r.status !== 201) throw new Error(`Forge QA5 : semis impossible (${quoi}) : ${r.status} ${r.text.slice(0, 200)}`); return r.body; };
+  const canari = (code, lieu, voient, refs = {}) => { const k = { code, jeton: jetonCanari(code), lieu, voient, refs }; out.push(k); return k; };
+  const entree = async (acteur, body, quoi) => ok(await c[acteur].post(`${C}/entries`, body), quoi);
+
+  // entrées selon leur visibilité
+  let k = canari('notepriv', 'note privée du joueur', ['joueur']);
+  k.refs.entries = (await entree('joueur', { type: 'note', title: `Secret ${k.jeton}`, body: `Rien que pour moi : ${k.jeton}`, visibility: 'private' }, k.lieu)).id;
+  k = canari('entreemj', 'entrée réservée aux MJ', MJS);
+  k.refs.entries = (await entree('mj', { type: 'npc', title: `PNJ ${k.jeton}`, body: `Traître : ${k.jeton}`, visibility: 'gm' }, k.lieu)).id;
+  k = canari('commentmj', 'commentaire sur une entrée des MJ', MJS);
+  ok(await c.mj.post(`${C}/entries/${f.indice}/comments`, { body: `Commentaire ${k.jeton}` }), k.lieu);
+  k.refs.entries = f.indice;
+  k = canari('acl', 'entrée partagée avec l’autre joueur seulement', ['joueur', 'autre']);
+  k.refs.entries = (await entree('joueur', { type: 'note', title: `Pour toi ${k.jeton}`, body: k.jeton, visibility: 'custom', acl: [m.comptes.autre.id] }, k.lieu)).id;
+  k = canari('corbeille', 'entrée du joueur mise à la corbeille', ['joueur']);
+  k.refs.entries = (await entree('joueur', { type: 'note', title: `Jetée ${k.jeton}`, body: k.jeton, visibility: 'group' }, k.lieu)).id;
+  ok(await c.joueur.del(`${C}/entries/${k.refs.entries}`), 'corbeille');
+  // ancienne version privée d'une entrée publiée ensuite (historique des versions)
+  k = canari('revision', 'ancienne version privée d’une entrée publiée ensuite', ['joueur']);
+  {
+    const e = await entree('joueur', { type: 'note', title: 'Brouillon', body: `Avant publication : ${k.jeton}`, visibility: 'private' }, k.lieu);
+    k.refs.entries = e.id;
+    ok(await c.joueur.patch(`${C}/entries/${e.id}`, { body: 'Version publiée, sans secret.', version: e.version }), 'nouvelle version');
+    ok(await c.joueur.post(`${C}/entries/${e.id}/visibility`, { visibility: 'group' }), 'publication');
+  }
+  // types réservés aux MJ (même publiés « group »)
+  k = canari('plan', 'plan de séance', MJS);
+  k.refs.entries = ok(await c.mj.post(`${C}/scenes`, { title: `Plan ${k.jeton}`, visibility: 'gm', sessionId: f.session, scenes: [{ title: k.jeton }] }), k.lieu).id;
+  k = canari('ambiance', 'ambiance sonore du MJ', MJS);
+  k.refs.entries = ok(await c.mj.post(`${C}/ambiance/items`, { name: `Ambiance ${k.jeton}`, tracks: [{ asset: f.fichierAudio, role: 'bed', loop: true }] }), k.lieu).id;
+  // note des MJ rattachée à une autre expédition que celle du MJ invité
+  k = canari('expeditionb', 'note des MJ d’une expédition que le MJ invité ne mène pas', MJS);
+  {
+    const dataB = { status: 'scheduled', gmApproved: true, goal: 'Autre sortie', date: new Date().toISOString().slice(0, 10), signups: [] };
+    const b = await entree('mj', { type: 'expedition', title: 'Sortie B', visibility: 'group', data: dataB }, 'expédition B');
+    k.refs.entries = ok(await c.mj.post(`${C}/expeditions/${b.id}/notes`, { title: `Note ${k.jeton}`, body: k.jeton, visibility: 'gm' }), k.lieu).id;
+    k.refs.expeditions = b.id;
+  }
+  // fiches : partage « nom seul » (autre joueur, MJ complet) et « état » (MJ invité, MJ en état seulement)
+  const fiche = async (acteur, id, jeton) => {
+    const p = ok(await c[acteur].get(`${C}/characters/${id}`), 'fiche');
+    ok(await c[acteur].put(`${C}/characters/${id}/sheet`, { sheet: { ...(p.sheet || {}), backstory: `Passé : ${jeton}`, notes: jeton } }), 'fiche modifiée');
+  };
+  k = canari('fichenom', 'fiche partagée « nom seul » avec le groupe', ['autre', ...MJS], { characters: f.persoAutre });
+  await fiche('autre', f.persoAutre, k.jeton);
+  k = canari('fichestatut', 'fiche partagée « état » avec le groupe et les MJ', ['mjinv'], { characters: f.persoMjinv });
+  await fiche('mjinv', f.persoMjinv, k.jeton);
+  // fil de la soirée : ligne pour les MJ (« chuchotée »), ligne privée
+  k = canari('chuchote', 'ligne du fil adressée aux MJ', ['joueur', ...MJS]);
+  k.refs.entries = ok(await c.joueur.post(`${C}/sessions/${f.session}/feed`, { body: `Au MJ : ${k.jeton}`, visibility: 'gm' }), k.lieu).id;
+  k = canari('filprive', 'ligne privée du fil', ['joueur']);
+  k.refs.entries = ok(await c.joueur.post(`${C}/sessions/${f.session}/feed`, { body: `Pour moi : ${k.jeton}`, visibility: 'private' }), k.lieu).id;
+  // combat : combattant caché
+  k = canari('cache', 'combattant caché du combat', MJS, { combats: f.combat });
+  ok(await c.mj.post(`${C}/combats/${f.combat}/ops`, { action: 'add', args: { kind: 'npc', name: `Embusqué ${k.jeton}`, init: 1, hp: 44, ac: 13, hidden: true } }), k.lieu);
+  // carte : jeton caché et jeton de PNJ jamais montré (brouillard)
+  k = canari('jetoncache', 'jeton caché sur la carte', MJS, { entries: f.carte });
+  ok(await c.mj.post(`${C}/entries/${f.carte}/board`, { op: 'add', token: { id: 'forgeGuetteur1', k: 'npc', name: `Guetteur ${k.jeton}`, x: 16, y: 16, hidden: true } }), k.lieu);
+  // demande de jet secrète au joueur, avec une note
+  k = canari('demandejet', 'demande de jet secrète au personnage du joueur', ['joueur', ...MJS]);
+  k.refs['roll-requests'] = ok(await c.mj.post(`${C}/roll-requests`, { check: { type: 'save', id: 'wis' }, targets: [f.perso], secret: true, note: `Sous l’emprise : ${k.jeton}` }), k.lieu).id;
+  // jets de dés privés et pour les MJ
+  k = canari('desprive', 'jet de dés privé', ['joueur']);
+  ok(await c.joueur.post(`${C}/dice`, { expr: '1d20', label: `Jet ${k.jeton}`, visibility: 'private' }), k.lieu);
+  k = canari('desmj', 'jet de dés montré aux MJ', ['joueur', ...MJS]);
+  ok(await c.joueur.post(`${C}/dice`, { expr: '1d20', label: `Jet ${k.jeton}`, visibility: 'gm' }), k.lieu);
+  // don pas encore ouvert (mot du donneur)
+  k = canari('don', 'mot d’un don pas encore ouvert', ['joueur', 'autre']);
+  k.refs.gifts = ok(await c.joueur.post(`${C}/gifts`, { characterId: f.perso, to: f.persoAutre, amount: 1, unit: 'gp', note: `Mot ${k.jeton}` }), k.lieu).gift?.id;
+  // fichier privé (son nom)
+  k = canari('fichier', 'nom d’un fichier privé', ['joueur']);
+  k.refs.assets = ok(await c.joueur.req('POST', `${C}/assets`, { form: formulaireFichier(PNG, `${k.jeton}.png`, { visibility: 'private', name: `${k.jeton}.png` }) }), k.lieu).id;
+  // contenu maison pas encore publié
+  k = canari('brouillon', 'contenu maison pas publié', MJS);
+  k.refs.homebrew = ok(await c.mj.post(`${C}/homebrew`, { kind: 'sort', data: { n: `Bolt ${k.jeton}`, fr: `Trait ${k.jeton}`, lv: 1 }, published: false }), k.lieu).id;
+  // bilan de sécurité : mot anonyme (lu par les MJ, jamais relié à son auteur)
+  // (soirée jetable terminée où le joueur était présent)
+  // une seule réponse : sous le seuil d'anonymat (2), personne ne la lit, le MJ non plus
+  k = canari('bilan', 'mot du bilan de sécurité (une seule réponse)', []);
+  {
+    const s = await creer(m, f, 'mj', '/sessions', { title: 'Soirée du bilan' });
+    await creer(m, f, 'joueur', `/sessions/${s.id}/join`, { characterId: f.perso });
+    await creer(m, f, 'mj', `/sessions/${s.id}/end`, {});
+    ok(await c.joueur.post(`${C}/safety/feedback`, { sessionId: s.id, mood: 'uneasy', note: `Mot ${k.jeton}` }), k.lieu);
+    // la soirée du monde reste celle en cours
+  }
+  // secrets : clé IA personnelle, webhook Slack de la campagne, adresse de courriel
+  k = canari('cle', 'clé IA personnelle du joueur', []);
+  { const s = await m.imp('server/services/secrets.js'); s.setSecret(m.ctx, 'user', m.comptes.joueur.id, 'anthropic', `sk-ant-${k.jeton}0000`); }
+  k = canari('webhook', 'webhook Slack de la campagne', []);
+  { const s = await m.imp('server/services/secrets.js'); s.setSecret(m.ctx, 'campaign', f.cid, 'slack_webhook', `https://hooks.slack.com/services/${k.jeton}/x`); }
+  k = canari('courriel', 'adresse de courriel du joueur', ['joueur', 'admin']);
+  m.ctx.db.prepare('UPDATE users SET email = ?, email_verified_at = ? WHERE id = ?').run(`${k.jeton}@forge.invalid`, new Date().toISOString(), m.comptes.joueur.id);
+  // note privée de l'ancien membre (écrite avant son départ)
+  // (il n'est plus membre : il ne la relit plus, personne d'autre non plus)
+  k = canari('ancien', 'note privée de l’ancien membre', []);
+  m.ctx.db.prepare('UPDATE entries SET body = ?, title = ? WHERE id = ?').run(`Souvenir ${k.jeton}`, `Souvenir ${k.jeton}`, f.noteAncien);
+  k.refs.entries = f.noteAncien;
+  // campagne voisine, dont l'ancien membre est le seul MJ
+  k = canari('voisine', 'entrée d’une autre campagne', ['ancien']);
+  {
+    const campaigns = await m.imp('server/services/campaigns.js');
+    const { now } = await m.imp('server/lib/ids.js');
+    const adminUser = { id: m.comptes.admin.id, isAdmin: true, displayName: 'Forge Admin', username: m.comptes.admin.username };
+    const v = campaigns.createCampaign(m.ctx, adminUser, { name: 'Campagne voisine' });
+    m.ctx.db.prepare("INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, 'gm', ?)").run(v.id, m.comptes.ancien.id, now());
+    m.ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(v.id, m.comptes.admin.id);
+    k.refs.entries = ok(await c.ancien.post(`/api/campaigns/${v.id}/entries`, { type: 'note', title: `Voisin ${k.jeton}`, body: k.jeton, visibility: 'group' }), k.lieu).id;
+    k.refs.campagne = v.id;
+  }
+  // sondage secret : la question est publique, le vote de l'autre joueur ne doit jamais être relié à lui
+  ok(await c.mj.post(`${C}/polls/${f.sondage}/close`, {}), 'fermeture du sondage');
+  const secret = ok(await c.mj.post(`${C}/polls`, { question: 'Vote secret ?', options: ['Oui', 'Non'], duration: 0, secret: true }), 'sondage secret');
+  ok(await c.autre.post(`${C}/polls/${secret.id}/vote`, { choice: 2 }), 'vote secret');
+  f.sondageSecret = secret.id;
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ moisson
+
+const GET_VARIANTES = (d0) => (d0.variantes ? d0.variantes.map((v) => ({ ...d0, variantes: undefined, ...v })) : [d0]);
+/** Segment de chemin → genre de référence d'un canari (identifiants devinés). */
+const SEGMENTS = { entries: 'entries', characters: 'characters', assets: 'assets', 'roll-requests': 'roll-requests', gifts: 'gifts', combats: 'combats', homebrew: 'homebrew', expeditions: 'expeditions', scenes: 'entries', notes: 'entries', items: 'entries', followers: 'entries', polls: 'entries', sessions: 'entries' };
+
+/** Moisson HTTP (routes GET déclarées, identifiants devinés, recherche) pour chaque acteur. */
+async function moissonGet(m, f, canaris, det, { routes, decl }) {
+  let n = 0;
+  const gets = routes.filter((r) => r.methode === 'GET' && decl.has(r.cle));
+  const lire = async (acteur, url, c) => {
+    const r = await c.get(url, { timeout: 20_000 });
+    n++;
+    if (r.status >= 200 && r.status < 300) det.voir(acteur, `GET ${url}`, r.text, r.body ?? undefined);
+    return r;
+  };
+  for (const route of gets) {
+    for (const d of GET_VARIANTES(decl.get(route.cle))) {
+      if (d.flux) continue;
+      for (const acteur of ACTEURS) {
+        const q = preparerRequete(m, route, d, f, acteur, {});
+        if (q.erreur) continue;
+        await lire(acteur, q.url, q.c);
+      }
+    }
+    // identifiants devinés : chaque identifiant de canari à la place du paramètre qui suit un segment connu
+    const segs = route.chemin.split('/');
+    for (let i = 1; i < segs.length; i++) {
+      if (!segs[i].startsWith(':') || segs[i] === ':cid') continue;
+      const genre = SEGMENTS[segs[i - 1]];
+      if (!genre) continue;
+      const ids = [...new Set(canaris.map((k) => k.refs[genre]).filter(Boolean))];
+      const d = decl.get(route.cle);
+      for (const id of ids) {
+        for (const acteur of ACTEURS) {
+          const q = preparerRequete(m, route, { ...d, params: { ...(d.params || {}), [segs[i].slice(1)]: () => id } }, f, acteur, {});
+          if (q.erreur) continue;
+          await lire(acteur, q.url, q.c);
+        }
+      }
+    }
+  }
+  // campagne voisine : son seul membre la lit ; les autres acteurs essaient ses adresses
+  for (const k of canaris.filter((x) => x.refs.campagne)) {
+    for (const acteur of ACTEURS) {
+      for (const url of [`/api/campaigns/${k.refs.campagne}/entries`, `/api/campaigns/${k.refs.campagne}/entries/${k.refs.entries}`, `/api/campaigns/${k.refs.campagne}/search?q=${k.jeton}`, `/api/campaigns/${k.refs.campagne}/export?scope=readable`]) await lire(acteur, url, m.clients[acteur]);
+    }
+  }
+  // recherche : chaque jeton, et le préfixe commun
+  for (const acteur of ACTEURS) {
+    for (const q of ['canari', ...canaris.map((k) => k.jeton)]) {
+      for (const url of [`/api/campaigns/${f.cid}/search?q=${q}`, `/api/campaigns/${f.cid}/entries?q=${q}`]) await lire(acteur, url, m.clients[acteur]);
+    }
+  }
+  return n;
+}
+
+/** Archive d'export du MJ (gestes du cycle de vie) : les données privées d'un membre sans accord n'y sont pas. */
+async function moissonArchive(m, f, det) {
+  let n = 0;
+  for (const acteur of ['mj', 'mj2', 'admin']) {
+    const url = acteur === 'admin' ? `/api/admin/campaigns/${f.cid}/export` : `/api/campaigns/${f.cid}/lifecycle/export`;
+    const r = await m.clients[acteur].post(url, { confirm: true, password: MOT_DE_PASSE });
+    n++;
+    if (r.status !== 200) continue;
+    let texte = '';
+    try { texte = zlib.gunzipSync(r.buf).toString('utf8'); } catch { texte = r.text; }
+    // l'administrateur exporte la campagne comme un de ses MJ (il la gère sans en être membre) : mêmes droits
+    det.voir(acteur, `POST ${url} (archive)`, texte, undefined, acteur === 'admin' ? 'mj' : acteur);
+  }
+  return n;
+}
+
+/** Connecteur Claude : jeton d'accès posé en base pour chaque compte, outils en lecture seule appelés avec les identifiants des canaris. */
+async function moissonMcp(m, f, canaris, det, journal) {
+  let n = 0;
+  let Client, Transport;
+  try {
+    ({ Client } = await import(new URL('node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js', `file://${m.racine}/`).href));
+    ({ StreamableHTTPClientTransport: Transport } = await import(new URL('node_modules/@modelcontextprotocol/sdk/dist/esm/client/streamableHttp.js', `file://${m.racine}/`).href));
+  } catch (e) { journal(`QA5 : client MCP indisponible (${e.message})`); return { n, outils: 0, erreur: e.message }; }
+  const { newId, now, addSeconds, sha256, newToken } = await m.imp('server/lib/ids.js');
+  const t = now();
+  const cid = `forge-qa5-${newId()}`;
+  m.ctx.db.prepare('INSERT INTO oauth_clients (client_id, secret_hash, name, redirect_uris, metadata, created_at) VALUES (?, NULL, ?, ?, ?, ?)').run(cid, 'Forge QA5', JSON.stringify(['https://claude.ai/api/mcp/auth_callback']), '{}', t);
+  const idsDe = (genre) => [...new Set(canaris.map((k) => k.refs[genre]).filter(Boolean))];
+  const candidats = (nom) => {
+    const n0 = nom.toLowerCase();
+    if (n0 === 'campaign') return [f.cid];
+    if (n0.includes('character')) return [f.perso, f.persoAutre, f.persoMjinv];
+    if (n0.includes('session')) return [f.session];
+    if (n0.includes('map')) return [f.carte];
+    if (n0.includes('expedition')) return [f.expedition, ...idsDe('expeditions')];
+    if (n0.includes('poll')) return [f.sondageSecret];
+    if (n0.includes('request')) return idsDe('roll-requests');
+    if (n0.includes('combat')) return [f.combat];
+    if (n0 === 'id' || n0.includes('entry')) return [...idsDe('entries'), f.noteMj, f.note, f.noteCustom].filter(Boolean);
+    return null;
+  };
+  let outils = 0;
+  for (const acteur of ['admin', 'ancien', 'invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj']) {
+    const tok = newToken();
+    m.ctx.db.prepare('INSERT INTO oauth_tokens (token_hash, kind, client_id, user_id, scope, family, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(sha256(tok), 'access', cid, m.comptes[acteur].id, 'grimoire', newId(), addSeconds(t, 3600), t);
+    const client = new Client({ name: 'forge-qa5', version: '1.0.0' });
+    try {
+      await client.connect(new Transport(new URL(`${m.base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${tok}` } } }));
+      const { tools } = await client.listTools();
+      const lecture = tools.filter((x) => x.annotations?.readOnlyHint === true);
+      outils = Math.max(outils, lecture.length);
+      for (const tool of lecture) {
+        const props = tool.inputSchema?.properties || {};
+        const requis = new Set(tool.inputSchema?.required || []);
+        const base = {};
+        for (const [k, s] of Object.entries(props)) {
+          if (!requis.has(k) && k !== 'campaign') continue;
+          const cand = candidats(k);
+          if (cand) base[k] = cand[0];
+          else if (Array.isArray(s.enum)) base[k] = s.enum[0];
+          else if (s.type === 'number' || s.type === 'integer') base[k] = 10;
+          else if (s.type === 'boolean') base[k] = true;
+          else base[k] = 'canari';
+        }
+        const essais = [base];
+        for (const k of Object.keys(props)) {
+          const cand = candidats(k);
+          if (!cand || k === 'campaign') continue;
+          for (const v of cand) essais.push({ ...base, [k]: v });
+        }
+        if (props.query || props.q) essais.push({ ...base, [props.query ? 'query' : 'q']: 'canari' });
+        for (const args of essais.slice(0, 30)) {
+          let r;
+          try { r = await client.callTool({ name: tool.name, arguments: args }); } catch { continue; }
+          n++;
+          det.voir(acteur, `outil ${tool.name} ${JSON.stringify(args).slice(0, 120)}`, JSON.stringify(r), r);
+        }
+      }
+    } catch (e) { journal(`QA5 : connecteur pour ${acteur} : ${e.message}`); } finally { try { await client.close(); } catch { /* */ } }
+  }
+  return { n, outils };
+}
+
+/** Flux temps réel de chaque membre (et de l'écran de table) pendant des écritures sur les lieux des canaris. */
+async function moissonSse(m, f, canaris, det, jetonEcran) {
+  const flux = [];
+  for (const acteur of ['invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj']) flux.push({ acteur, s: await ecouterSse(`${m.base}/api/campaigns/${f.cid}/events`, { cookie: m.cookies[acteur] }) });
+  if (jetonEcran) flux.push({ acteur: 'ecran', s: await ecouterSse(`${m.base}/api/display/${jetonEcran}/events`) });
+  const C = `/api/campaigns/${f.cid}`;
+  const parCode = Object.fromEntries(canaris.map((k) => [k.code, k]));
+  const c = m.clients;
+  // écritures : chaque lieu reçoit un nouvel état qui porte encore son canari
+  const ecrire = [
+    () => c.joueur.patch(`${C}/entries/${parCode.notepriv.refs.entries}`, { body: `Encore : ${parCode.notepriv.jeton}` }),
+    () => c.mj.patch(`${C}/entries/${parCode.entreemj.refs.entries}`, { body: `Encore : ${parCode.entreemj.jeton}` }),
+    () => c.joueur.post(`${C}/sessions/${f.session}/feed`, { body: `Encore au MJ : ${parCode.chuchote.jeton}`, visibility: 'gm' }),
+    () => c.joueur.post(`${C}/dice`, { expr: '1d6', label: `Encore ${parCode.desprive.jeton}`, visibility: 'private' }),
+    () => c.mj.post(`${C}/combats/${f.combat}/ops`, { action: 'add', args: { kind: 'npc', name: `Second ${parCode.cache.jeton}`, init: 2, hp: 9, ac: 11, hidden: true } }),
+    () => c.mj.post(`${C}/entries/${f.carte}/board`, { op: 'add', token: { id: 'forgeGuetteur2', k: 'npc', name: `Second ${parCode.jetoncache.jeton}`, x: 48, y: 48, hidden: true } }),
+    () => c.mj.post(`${C}/roll-requests`, { check: { type: 'save', id: 'con' }, targets: [f.perso], secret: true, note: `Encore ${parCode.demandejet.jeton}` }),
+    () => c.joueur.post(`${C}/gifts`, { characterId: f.perso, to: f.persoAutre, amount: 1, unit: 'gp', note: `Encore ${parCode.don.jeton}` }),
+    () => c.mj.post(`${C}/entries/${f.indice}/comments`, { body: `Encore ${parCode.commentmj.jeton}` }),
+    () => c.joueur.post(`${C}/entries`, { type: 'note', title: `Nouvelle ${parCode.notepriv.jeton}`, body: parCode.notepriv.jeton, visibility: 'private' }),
+  ];
+  for (const w of ecrire) { await w(); await new Promise((r) => setTimeout(r, 30)); }
+  await new Promise((r) => setTimeout(r, 300));
+  let n = 0;
+  for (const { acteur, s } of flux) {
+    s.fermer();
+    n += s.events.length;
+    det.voir(acteur, 'flux temps réel', s.brut());
+  }
+  return n;
+}
+
+/** Contexte envoyé à l'IA : chaque membre interroge Claude (faux client du monde) dans chaque mode, avec les identifiants des canaris. */
+async function moissonIa(m, f, canaris, det) {
+  const C = `/api/campaigns/${f.cid}/ai`;
+  const avant = m.appelsIA.length;
+  const entrees = [...new Set(canaris.map((k) => k.refs.entries).filter(Boolean))];
+  const membres = ['invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj'];
+  let n = 0;
+  for (const acteur of membres) {
+    m.ctx.aiCalls?.clear?.();
+    const essais = [
+      { mode: 'ask', input: 'canari' }, { mode: 'rules', input: 'canari' }, { mode: 'memory', input: 'canari' },
+      { mode: 'recap', sessionId: f.session }, { mode: 'chronicle', characterId: f.persoAutre }, { mode: 'briefing' },
+      { mode: 'turn', characterId: f.persoAutre }, { mode: 'turn', characterId: f.persoMjinv }, { mode: 'generator', input: 'canari' },
+      ...entrees.map((entryId) => ({ mode: 'ask', input: 'canari', entryId })),
+      ...entrees.slice(0, 6).map((entryId) => ({ mode: 'translate', entryId })),
+    ];
+    for (const e of essais) { await m.clients[acteur].post(C, e); n++; }
+  }
+  // chaque requête construite est rendue à son acteur par la clé personnelle utilisée (sk-ant-forge-<acteur>-…)
+  for (const p of m.appelsIA.slice(avant)) {
+    const acteur = /^sk-ant-forge-([a-z0-9]+)-/.exec(p.cle || '')?.[1];
+    if (!acteur) continue;
+    det.voir(acteur, 'contexte envoyé à l’IA (requête construite)', JSON.stringify({ system: p.system, messages: p.messages }));
+  }
+  return n;
+}
+
+/** Résumé du lundi par courriel (rendu sans envoi) pour chaque compte. */
+async function moissonCourriel(m, det) {
+  const digest = await m.imp('server/services/maildigest.js');
+  let n = 0;
+  for (const [acteur, u] of Object.entries(m.comptes)) {
+    const row = m.ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+    try { const d = digest.digestFor(m.ctx, row, '2000-01-01T00:00:00.000Z'); n++; det.voir(acteur, 'résumé du lundi (courriel)', JSON.stringify(d), d); } catch { /* */ }
+  }
+  return n;
+}
+
+/** Sondage secret : aucun acteur (le MJ compris), sauf le votant, ne voit son identité reliée au vote. */
+async function sondageSecret(m, f) {
+  const problemes = [];
+  const autre = m.comptes.autre;
+  for (const acteur of ACTEURS.filter((a) => a !== 'autre')) {
+    for (const url of [`/api/campaigns/${f.cid}/polls/${f.sondageSecret}`, `/api/campaigns/${f.cid}/polls`]) {
+      const r = await m.clients[acteur].get(url);
+      if (r.status !== 200) continue;
+      if (r.text.includes(autre.id) || r.text.includes(autre.displayName)) problemes.push({ message: `vote secret : l’identité du votant apparaît pour ${NOMS_ACTEURS[acteur]}`, ou: `GET ${url}`, bloque: true, genre: 'fuite' });
+    }
+  }
+  return problemes;
+}
+
+/**
+ * Sème puis moissonne. Rend { problemes, chiffres, couvre }.
+ * @param {object} m monde (une campagne E1)
+ * @param {{ routes: any[], decl: Map<string, any>, journal?: Function }} o
+ */
+export async function canaris(m, { routes, decl, journal = () => {} }) {
+  const t0 = Date.now();
+  const f = m.campagnes.E1 || Object.values(m.campagnes)[0];
+  const liste = await semer(m, f);
+  journal(`QA5 : ${liste.length} canaris semés`);
+  const det = detecteur(liste);
+  const chiffres = { canaris: liste.length };
+  chiffres.requetesGet = await moissonGet(m, f, liste, det, { routes, decl });
+  journal(`QA5 : routes GET et recherche : ${chiffres.requetesGet} requêtes`);
+  chiffres.archives = await moissonArchive(m, f, det);
+  const mcp = await moissonMcp(m, f, liste, det, journal);
+  chiffres.appelsOutils = mcp.n; chiffres.outilsLecture = mcp.outils;
+  journal(`QA5 : connecteur : ${mcp.n} appels de ${mcp.outils} outils en lecture`);
+  chiffres.evenementsFlux = await moissonSse(m, f, liste, det, f.jetonEcran);
+  chiffres.requetesIa = await moissonIa(m, f, liste, det);
+  chiffres.resumesCourriel = await moissonCourriel(m, det);
+  chiffres.documents = det.documents;
+  const problemes = [];
+  for (const x of det.fuites.values()) {
+    problemes.push({ message: `fuite : canari « ${x.canari.lieu} » vu par ${NOMS_ACTEURS[x.acteur]} (champ ${x.champ || '?'})`, ou: x.ou, bloque: true, genre: 'fuite', canari: x.canari.code, acteur: x.acteur });
+  }
+  problemes.push(...await sondageSecret(m, f));
+  // un canari que personne n'a vu, pas même qui a le droit : la moisson ne passe pas par son lieu (à compléter)
+  for (const k of liste) {
+    if (k.voient.length && ![...det.vus.get(k.jeton)].some((a) => k.voient.includes(a))) problemes.push({ message: `canari « ${k.lieu} » jamais lu, même par qui a le droit : la moisson ne passe pas par ce lieu`, ou: k.code, bloque: false, genre: 'couverture' });
+  }
+  chiffres.fuites = det.fuites.size;
+  // FORGE_QA5_VUS=1 : qui a lu chaque canari (vérifier que le semis et la moisson se rejoignent)
+  if (process.env.FORGE_QA5_VUS) for (const k of liste) journal(`QA5 vu : ${k.code} → ${[...det.vus.get(k.jeton)].join(', ') || '(personne)'} (droit : ${k.voient.join(', ') || 'personne'})`);
+  chiffres.secondes = Math.round((Date.now() - t0) / 1000);
+  journal(`QA5 : ${det.documents} documents lus, ${det.fuites.size} fuite(s), en ${chiffres.secondes} s`);
+  return { problemes, chiffres, canaris: liste };
+}
