@@ -24,6 +24,7 @@ export const DOMAINES = {
     services: [
       'users', 'account', 'mfa', 'secrets', 'notifications', 'mail', 'mailtexts', 'courriels', 'maildigest',
       'admin', 'dashboard', 'health', 'alerts', 'errorlog', 'backups', 'offsite', 'help', 'announcements', 'aiusage', 'ai',
+      'entretien',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -68,7 +69,7 @@ export const DOMAINES = {
     services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
-      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'rulesSync'],
+      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'rulesSync'],
       // livre de campagne (exports)
       chronicle: ['forBook'],
       // suppression d'un compte : ses dons en attente sont refusés
@@ -82,7 +83,7 @@ export const DOMAINES = {
     nom: { fr: 'Soirée à la table', en: 'Game night at the table' },
     role: 'La soirée en direct : séance et son fil, combat partagé, dés et demandes de jet, sondage éclair, sécurité de la '
       + 'table, écran de table, plateau de jeu et vision, bilan de la soirée, butin pris.',
-    services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake'],
+    services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],
@@ -116,7 +117,7 @@ export const DOMAINES = {
       // contenu maison : fiches résolues pour le combat, les créatures, les suivants, l'IA, l'export de campagne
       homebrew: ['HB_KINDS', 'checkHidden', 'getRef', 'hiddenFilter', 'hiddenRefs', 'list', 'normalize', 'onlyKinds'],
       // rappels par courriel de qui n'a pas de notification push (compte/maildigest)
-      reminders: ['dueReminders'],
+      reminders: ['dueReminders', 'runReminders'],
       srd: ['all', 'get', 'rulesetFor', 'search', 'toText'],
     },
   },

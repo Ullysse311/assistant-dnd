@@ -2,6 +2,33 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 2.13.0 (8 December 2026) — backend v3
+
+**Three migrations, all additive, applied on their own at start-up**: 017 (durable tasks: tables `tasks`, `task_lock`, `durable_state`), 018 (live updates: tables `rt_seq` and `rt_events`, a short event log) and 019 (three computed columns `data_status`, `data_date`, `data_kind` on the entries table and their indexes; nothing is rewritten, a few seconds on a very large database). **Nothing required from the administrator** except deploying the archive. This first update to 2.13 still takes the site down for a few seconds (the 2.12 script runs it); the following ones are seamless. After the update, the health report says "Database check: not run yet" until the first night: that is expected.
+
+In short:
+
+- **Updates no longer take the site down** [all]: from the next release on, the new version starts next to the old one and takes over once it answers; open pages reconnect on their own in under a second and no write is lost. If anything goes wrong, the update falls back on its own to the previous method.
+- **Nothing lost after a dropout** [all]: after a network dropout or a phone going to sleep, the app resumes exactly where it stopped, with nothing lost and nothing received twice; and a game night needs far fewer reloads (171 → 20 on a typical night), because each change arrives as each person may see it.
+- **Who is here, and who is typing** [players, GM]: the session log shows who is online and on which screen, and "… is typing" under the shared log and comments. A guest never appears, and a screen you cannot read is never named.
+- **Tokens dragged live and GM cursor** [GM]: on a map without fog, players see a token move while the GM drags it; "Show my cursor" (board settings) shows the GM's pointer to players. A hidden token never moves on their side.
+- **Nothing lost when the server restarts** [players, GM]: a poll's automatic closing, reminders, pending emails, alerts and the ambience playing survive a restart or an update; what fell due during the downtime runs once when the server is back, never twice.
+- **Data checked on every save** [players, GM]: every wiki entry and every character sheet is checked, from the app as from Claude; a clearly wrong value is refused with a message naming the field to fix. Nothing old is ever refused or lost.
+- **Faster** [all]: filtered lists and the session in progress read indexed columns (3 to 19 times faster on 100,000 entries); computing a sheet only redoes what a change touched (0.09 ms for a level 20 multiclass sheet), with strictly identical results.
+- **Disk full: a clear message** [all]: when the server's disk is full, a write is refused with "nothing was saved, please tell the administrator"; the app stays readable.
+
+In detail:
+
+- **Live updates v2** (BK1): a sequence number per campaign and a short log of notices (1,000 events or 12 h); exact resume with `Last-Event-ID` (or `?lastEventId=`), otherwise one full reload; each event carries the object as projected for each recipient according to their rights (entries, sheet sharing, hidden combatants, rolls "to the GM", board and fog), the table screen only gets notices; presence (screen, "… is typing", an aside to the GM shown to the GM only; no guest and no table screen); live gestures on the map. 2.12 clients still open keep working until they reload.
+- **Durable tasks** (BK2): a single scheduler replaces in-memory timers (polls, emails, reminders, digests, alerts, housekeeping, database upkeep, ambience playing); a lock in the database (one process at a time), retries with growing delays, final failures in the error log, late tasks flagged by the health report; the X-card stays in memory, by choice of anonymity.
+- **Domain schemas** (BK3): one schema per entry type (39) and for the sheet, checked on write (app, connector, AI, import, campaign copy) with the `invalid_data` and `invalid_sheet` errors in English and French; a data version and upgrade on read; a value already saved is never refused, unknown fields are kept.
+- **Indexed columns** (BK11) and **database upkeep** (SV5): an integrity check every night (health report and alerts), regular `ANALYZE`, weekly compaction when space is wasted, a slow query log (`SLOW_QUERY_MS`, `SLOW_QUERY_SAMPLE`, optional).
+- **Seamless updates** (SV1): blue/green switch through a second container (`relais`) and Caddy; a 10-minute return window (`UPDATE_RETURN_MINUTES`) with `update.sh --retour`, `--etat`, `--terminer`; automatic fallback to the previous method if any step fails (`UPDATE_MODE=classique` keeps it for good). Rehearsed under Docker: 0 failed health check out of 235 probes during a switch, longest gap 137 ms, 243 of 243 writes found again.
+- **Incremental rules engine** (BK10): identical results on 5,951 sheets compared with 2.12.0; benchmark `npm run banc:fiche`.
+- **Domain modules** (BK5): services sorted into six domains (account, campaign, character, table, world, GM) in `server/domaines.js`, with their interfaces; an import crossing a boundary is refused by the Forge and by `npm test`.
+- **Forge**: new layers QA8 "Live updates and concurrency" (filtered broadcast, races, dropouts and resumes, a five-browser game night) and QA10 "Data and operations" (upgrade from every version 2.0.0 to 2.12.0, identical backup and restore, deployment and rollback, load of 3 tables and 30 players with 500 live connections, hard kill during writes, disk full); replayable randomness and clock in tests (`GRIMOIRE_TEST_GRAINE`, `GRIMOIRE_TEST_HORLOGE`, ignored in production).
+- **For developers**: `server/lib/taches.js`, `server/services/entretien.js`, `server/schemas/`, `server/services/presence.js`, `server/lib/relais.js`, `shared/rules/incremental.js`, `server/domaines.js`, layers `qa8-temps-reel` and `qa10-exploitation`.
+
 ## 2.12.0 (7 December 2026) — the quality Forge
 
 **No migration.** Nothing to do for the administrator except deploy the archive. Nothing changes in the installation: the Forge only runs on the development machine.
