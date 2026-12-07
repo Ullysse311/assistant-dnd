@@ -9,7 +9,7 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 
 1. Open the invitation link from your GM (or the administrator); at the table, the GM can also show you a **QR code** (on their screen or on the table screen, 2.8): scan it with your phone camera and the link opens. Choose a username and a password. The language follows your device and can be changed under the form: **English** or **French**.
 2. The welcome tour has 4 steps: your character and your default visibility, your screen (the **Add to home screen** button installs the app), a theme, Claude (optional).
-3. The first time you open 2.0, a three-screen tour shows what is new. To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help**. The built-in help (help centre, tutorials, first steps) is described in § 10.
+3. The first time you open the app, a three-screen tour introduces the interface (the spaces, your character banner, the rest). To see it again: the **☰** menu → **What's new in 2.0**, or **More → Help** → **Tour of the interface**. The built-in help (help centre, tutorials, first steps) is described in § 10.
 4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**. A finished campaign the GM has **archived** is filed there under **Archived campaigns**: it stays readable ("Archived campaign" banner), but nothing can be written to it any more and it sends no notifications. If the administrator gave you the right to create campaigns, the **Create my campaign** button appears on that screen: you become the GM of the new campaign.
 
 ## 2. Finding your way: five spaces
@@ -21,8 +21,8 @@ Five spaces sit at the bottom of the screen (on the left on a computer). Each on
 | --- | --- |
 | Tonight | Home, Session, Combat, Dice, Travel |
 | Character | Sheet, My spells, Bag, Notebook, Collections, Goals, Overview |
-| Company | Campaign wiki, What's new, Quests, Timeline, Loot, Rumors, Quotes, Relationships, Handouts, To the GM, Trophy room, Campaign book |
-| Marches | Map, Upcoming expeditions (Expeditions, Availability) |
+| Company | Campaign wiki, What's new, Quests, Timeline, Loot, Hirelings, Rumors, Quotes, Session recaps, Relationships, Handouts, To the GM, Trophy room (Pantheon, Achievements, Coats of arms), Campaign book |
+| Marches | Map, Upcoming expeditions (Expeditions, Availability), Downtime |
 | More | Rules, Search, Claude, Help, Settings |
 
 - **At the top**: the magnifier (or the **/** key) searches everything; the bell shows your notifications; **↶** undoes your last action; **☰** opens the full map of the campaign, **Night mode** (softer colours for a dark room), "Switch campaign" and "Sign out".
@@ -235,6 +235,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3), **Your data** and **Delete my account** (below).
+- **Profile**: your display name, **My color** (it identifies you to the others: dice, presence, map), the app **Language** (English or French), your **Password**.
 - **Profile → Email address** (only if the administrator has set up email on the server): type your address and your current password, then open the link you receive (valid for 48 h) and tap **Confirm your address**. Only a verified address receives emails; it is never shown to other members (the administrator can see it). It is used by the **Forgot your password?** link on the sign-in screen (a link valid for one hour, single use).
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first). **By email** (verified address): the **Weekly summary** (on Monday morning, what happened in your campaigns and what is coming up, only what you can read) and **Session and expedition reminders** (the day before, only if no notification is active on your devices). Every email has a link to stop receiving it.
 - **Sign-in security**: two-step verification and passkeys (below).
