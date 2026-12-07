@@ -13,6 +13,7 @@ import { checkSettings } from './campaigns.js';
 import { invalidateNames } from './entries.js';
 import { notifyUser } from './notifications.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
+import { forget as forgetAmbiance } from './ambiance.js';
 import { assertMayCreate, applyQuota, quotaOf, grantOf, activeCreated, usage, creationRights } from './quotas.js';
 import { clonePick, cloneSettings, cloneData, remapIds, remapJson, unlinkMissing } from '../../shared/campagnes.js';
 
@@ -46,6 +47,7 @@ export function archive(ctx, user, cid) {
   const { c } = manager(ctx, user, cid);
   if (c.archived_at) return state(ctx, c.id);
   ctx.db.prepare('UPDATE campaigns SET archived_at = ?, archived_by = ? WHERE id = ?').run(now(), user.id, c.id);
+  forgetAmbiance(ctx, c.id); // 2.10 (revue) : l'ambiance en cours s'arrête ; désarchivée, la campagne repart en silence
   logAdmin(ctx, user.id, 'campaign_archived', { campaignId: c.id, detail: { campaignName: c.name } });
   publish(ctx, c.id);
   return state(ctx, c.id);

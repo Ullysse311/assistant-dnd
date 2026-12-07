@@ -658,6 +658,6 @@ Piste : `{ id, asset (fichier audio de la campagne), role: bed|fx, vol: 0 à 100
 
 ## Connecteur Claude (MCP)
 
-`/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` (avec `authorization_response_iss_parameter_supported`), points `/authorize` (redirection avec `iss`, RFC 9207), `/token`, `/register`, `/revoke` (avec le `client_id`, un jeton d'accès ou de renouvellement révoque toute la connexion). Voir `docs/CONNECTEUR_CLAUDE.md`.
+`/mcp` (Streamable HTTP, jeton OAuth), métadonnées `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` (avec `authorization_response_iss_parameter_supported` ; mêmes métadonnées sous `/.well-known/openid-configuration`, pour les clients qui ne lisent que celle-là), points `/authorize` (redirection avec `iss`, RFC 9207), `/token`, `/register`, `/revoke` (avec le `client_id`, un jeton d'accès ou de renouvellement révoque toute la connexion). Voir `docs/CONNECTEUR_CLAUDE.md`.
 
 Modules (2.6) : un outil propre à un module (`expedition_report_context` ; `list_shops`, `buy_from_shop` ; `list_registers`, `add_register_entry`) n'est plus proposé quand ce module est éteint dans toutes les campagnes de l'utilisateur, et il est refusé (`module_off`) dans une campagne où il l'est ; les outils génériques (recherche, entrées, commentaires…) passent par les mêmes services et ne lisent ni n'écrivent les types d'un module éteint.

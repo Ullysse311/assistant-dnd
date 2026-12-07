@@ -194,3 +194,24 @@ test('activité : le détail d’une action de personnage suit le partage de la 
   const asGm = (await gm.get(`/api/campaigns/${cid}/activity`)).body.items.find((a) => a.characterId === t.id && a.verb === 'character_action');
   assert.ok(asGm.detail, 'le MJ (partage complet) voit le détail');
 });
+
+test('types réservés au MJ (plan, ambiance, suivant) : un ancien MJ redevenu joueur ne les relit plus, même auteur (2.10)', async () => {
+  const { canReadEntry, entryReadableSql, sqlParams, GM_ONLY_TYPES } = await import('../../server/lib/perms.js');
+  assert.deepEqual([...GM_ONLY_TYPES], ['plan', 'ambiance', 'follower']);
+  const exGm = { userId: 'u1', campaignId: 'c1', isGm: false, expGm: [] };
+  const gmA = { ...exGm, isGm: true };
+  for (const type of GM_ONLY_TYPES) {
+    const row = { id: 'e1', campaign_id: 'c1', type, owner_id: 'u1', visibility: 'gm', deleted_at: null };
+    assert.equal(canReadEntry(null, exGm, row), false, type);
+    assert.equal(canReadEntry(null, gmA, row), true, type);
+  }
+  // même règle en SQL (listes, recherche, export)
+  const Database = (await import('better-sqlite3')).default;
+  const db = new Database(':memory:');
+  db.exec("CREATE TABLE e (id TEXT, campaign_id TEXT, type TEXT, owner_id TEXT, visibility TEXT, deleted_at TEXT, parent_id TEXT); CREATE TABLE entry_acl (entry_id TEXT, user_id TEXT);");
+  for (const type of [...GM_ONLY_TYPES, 'note']) db.prepare("INSERT INTO e VALUES (?, 'c1', ?, 'u1', 'gm', NULL, NULL)").run(type, type);
+  const seen = (actor) => db.prepare(`SELECT id FROM e WHERE ${entryReadableSql('e')}`).all(sqlParams(actor)).map((r) => r.id).sort();
+  assert.deepEqual(seen(exGm), ['note']);
+  assert.deepEqual(seen(gmA), ['ambiance', 'follower', 'note', 'plan']);
+  db.close();
+});

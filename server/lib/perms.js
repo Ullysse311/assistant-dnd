@@ -49,13 +49,20 @@ export const leadsExpedition = (actor, expeditionId) => !!expeditionId && Array.
 export const inGuestScope = (actor, row) => !!row && Array.isArray(actor?.expGm) && actor.expGm.length > 0 && (actor.expGm.includes(row.id) || (!!row.parent_id && actor.expGm.includes(row.parent_id)));
 
 /**
+ * Types qui ne se lisent qu'en MJ (de la campagne, ou invité d'une sortie), même par leur auteur : plan de séance (2.9,
+ * M10), ambiance sonore et suivant (2.10, revue : un ancien MJ redevenu joueur ne relit plus ses ambiances ni la fiche
+ * brute des suivants ; les joueurs voient les suivants par services/followers.js, selon le réglage du MJ).
+ */
+export const GM_ONLY_TYPES = Object.freeze(['plan', 'ambiance', 'follower']);
+
+/**
  * Fragment SQL de lecture des entrées pour un acteur. Alias de table : e.
  * Paramètres nommés : @uid, @isgm (0|1), @expgm (liste JSON des expéditions du MJ invité, '[]' sinon : 2.6, M13).
  * La campagne est filtrée à part. Toujours passer sqlParams(actor).
  */
 export function entryReadableSql(alias = 'e') {
   const e = alias;
-  return `(${e}.deleted_at IS NULL AND (${e}.type <> 'plan' OR @isgm = 1 OR @expgm <> '[]') AND (
+  return `(${e}.deleted_at IS NULL AND (${e}.type NOT IN (${GM_ONLY_TYPES.map((t) => `'${t}'`).join(', ')}) OR @isgm = 1 OR @expgm <> '[]') AND (
     ${e}.owner_id = @uid
     OR ${e}.visibility = 'group'
     OR (${e}.visibility = 'gm' AND @isgm = 1)
@@ -68,9 +75,9 @@ export const sqlParams = (actor) => ({ uid: actor.userId, isgm: actor.isGm ? 1 :
 /** Vérification en JS (même règle que le SQL) — entrée brute de la base. */
 export function canReadEntry(ctx, actor, row) {
   if (!row || row.campaign_id !== actor.campaignId) return false;
-  // 2.9 (M10) : un plan de séance ne se lit qu'en MJ (de la campagne, ou invité d'une sortie) : un ancien MJ redevenu
-  // joueur ne relit plus le sien (les autres MJ ont pu y écrire) ; le détail des droits est dans services/scenes.js
-  if (row.type === 'plan' && !actor.isGm && !(Array.isArray(actor.expGm) && actor.expGm.length)) return false;
+  // 2.9 (M10) : un plan de séance (et, depuis la 2.10, une ambiance ou un suivant) ne se lit qu'en MJ (de la campagne,
+  // ou invité d'une sortie) : un ancien MJ redevenu joueur ne relit plus le sien ; détail des droits dans leurs services
+  if (GM_ONLY_TYPES.includes(row.type) && !actor.isGm && !(Array.isArray(actor.expGm) && actor.expGm.length)) return false;
   if (row.deleted_at) return row.owner_id === actor.userId;
   if (row.owner_id === actor.userId) return true;
   if (row.visibility === 'group') return true;

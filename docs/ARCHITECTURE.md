@@ -130,6 +130,8 @@ Lecture d'une entrée par l'utilisateur `u` membre de la campagne (rôle `r`) :
 
 2.9 (M10) : une entrée de type `plan` (plan de séance) n'est lue que par un MJ de la campagne ou par un MJ invité d'expédition (`actor.expGm`), en plus de la règle de sa visibilité (`private` ou `gm`). Ni un joueur, ni un invité, ni l'écran de table ne la lisent. `services/scenes.js` restreint encore le MJ invité aux plans de sa sortie.
 
+2.10 (revue) : la même règle vaut pour les types `ambiance` et `follower` (`GM_ONLY_TYPES` de `server/lib/perms.js`, reprise par l'export « mes données ») : un ancien MJ redevenu joueur ne relit plus ses ambiances ni la fiche brute des suivants ; les joueurs voient les suivants par `services/followers.js`, selon le réglage du MJ. Archiver une campagne arrête l'ambiance en cours (`ambiance.forget`).
+
 Personnages : l'auteur voit tout. Les autres membres voient selon `share_group` (`full` = fiche, `status` = nom, classe, niveau, état de santé en mot, `name` = nom seul). Les MJ selon `share_gm` (défaut `full`). `perms.projectCharacter(char, viewer, role)` produit la vue autorisée.
 
 ## Versions de règles (settings.ruleset)

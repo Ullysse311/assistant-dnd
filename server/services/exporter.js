@@ -1,7 +1,7 @@
 // Exports : sauvegarde JSON de mes données, carnet Markdown compatible Obsidian (zip), livre de campagne (données), agenda ICS
 import { zip } from '../lib/zip.js';
 import { parseJson } from '../db/index.js';
-import { entryReadableSql, sqlParams } from '../lib/perms.js';
+import { entryReadableSql, sqlParams, GM_ONLY_TYPES } from '../lib/perms.js';
 import { list as listChars } from './characters.js';
 import { listComments } from './entries.js';
 import { projectEntryData } from './cartes.js';
@@ -18,7 +18,7 @@ function rows(ctx, actor, scope) {
   // joueur ne les exporte plus, cf. entryReadableSql)
   // Revue serveur (2.10) : la portée « readable » écarte aussi les entrées des modules éteints, comme les listes et la
   // recherche ; « mine » reste la sauvegarde complète de mes entrées (comme « Tes données »)
-  const where = scope === 'readable' ? `${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}` : "e.owner_id = @uid AND e.deleted_at IS NULL AND (e.type <> 'plan' OR @isgm = 1 OR @expgm <> '[]')";
+  const where = scope === 'readable' ? `${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}` : `e.owner_id = @uid AND e.deleted_at IS NULL AND (e.type NOT IN (${GM_ONLY_TYPES.map((t) => `'${t}'`).join(', ')}) OR @isgm = 1 OR @expgm <> '[]')`;
   return ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND ${where} ORDER BY e.created_at`).all({ cid: actor.campaignId, ...sqlParams(actor) });
 }
 

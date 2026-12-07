@@ -297,4 +297,7 @@ test('campagne archivée : lecture seule (commandes et ambiances refusées), sil
   } finally {
     assert.equal((await P.gm.post(`${B}/lifecycle/unarchive`)).status, 200);
   }
+  // 2.10 (revue) : l'archivage a oublié l'ambiance en cours ; désarchivée, la campagne ne reprend pas l'ancien son
+  const back = (await display()).body;
+  assert.equal(back.bed, null, 'pas de reprise de l’ambiance d’avant l’archivage');
 });
