@@ -158,6 +158,12 @@ const SCENARIOS = [
   ['creatureSet', () => after(base(), ['creatureAdd', { kind: 'steed', level: 2 }]), { id: 'cr3', level: 4, name: 'Dawn', notes: 'Saddle' }],
   ['creatureSet', () => withCat(), { id: 'cr3', active: false, ac: 13, hpMax: 3 }],
   ['feature', () => after(druidSheet(), ['creatureAdd', { kind: 'wildshape', ref: 'wolf', block: WOLF }]), { id: 'wild-shape', creature: 'cr3' }],
+  // 2.8 (J7) : chronique du personnage (textes du joueur en anglais : seuls les libellés du moteur sont vérifiés)
+  ['chronicle', () => base(), { op: 'add', text: 'Knighted by the queen', date: '2026-03-01', game: 'Month 3' }],
+  ['chronicle', () => after(base(), ['chronicle', { op: 'add', text: 'Old line', date: '2026-03-01' }]), { op: 'remove', id: 'm3' }],
+  ['chronicle', () => base(), { op: 'hide', key: 'fall:12' }],
+  ['chronicle', () => after(base(), ['chronicle', { op: 'hide', key: 'fall:12' }]), { op: 'show', key: 'fall:12' }],
+  ['chronicle', () => base(), { op: 'note', key: 'level:5', text: 'The storm night' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {

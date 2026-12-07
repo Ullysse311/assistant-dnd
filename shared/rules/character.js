@@ -26,6 +26,7 @@ import { speciesSpells, speciesResistance } from './species.js';
 import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls.js';
 import { normalizeCreatures } from '../creatures.js';
 import { CREATURE_ACTIONS } from './creatures.js';
+import { CHRONICLE_ACTIONS } from './chronicle.js'; // 2.8 (J7) : chronique du personnage
 
 // ------------------------------------------------------------ référentiels
 export const COIN_ORDER = Object.freeze(COINS.map((c) => c.id)); // pp, gp, ep, sp, cp
@@ -1937,7 +1938,7 @@ H.feature = featureAction(featureTools);
 H.xp = xpAction({ M, fail, num });
 // ------------------------------------------------------------ actions des modules sorts et progression (spells.js, progression.js)
 // Chaque module décrit ses actions { name, fr, en, args, run(s, a, ctx, api) } ; elles passent par apply() comme les autres.
-const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS]; // 2.5 (J3) : créatures du personnage
+const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS, ...CHRONICLE_ACTIONS]; // 2.5 (J3) : créatures ; 2.8 (J7) : chronique
 const EXT_API = Object.freeze({ H, M, num, derive, sync, log: combatLog, speciesSpells });
 for (const x of EXT_ACTIONS) H[x.name] = (s, a, ctx) => x.run(s, a, ctx, EXT_API);
 
