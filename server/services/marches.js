@@ -142,7 +142,13 @@ export function material(ctx, actor, id) {
   };
 }
 
-/** Le chroniqueur relie son rapport (une note qu'il a publiée au groupe) à l'expédition ; le groupe est prévenu. */
+/**
+ * Le chroniqueur relie son rapport (une note qu'il a publiée au groupe) à l'expédition ; le groupe est prévenu.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ reportId?: string }} [options]
+ */
 export function linkReport(ctx, actor, id, { reportId } = {}) {
   noGuest(actor);
   const row = expeditionRow(ctx, actor, id);

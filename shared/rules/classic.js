@@ -322,6 +322,8 @@ const cap = (x) => String(x || '').replace(/^./, (m) => m.toUpperCase());
  *   attacks { niveau: n }, cols [{ n, v }] (colonnes de valeurs montrées), stats {} }.
  * spells : fiches des sorts de la version (pour savoir si la classe a une liste dans les données) ; subclasses : fiches
  * `subclasses` (et sous-classes maison) de la version.
+ * @param {any} rec
+ * @param {{ ruleset?: string, spells?: any[], subclasses?: any[] }} [options]
  */
 export function classicClass(rec, { ruleset, spells = [], subclasses = [] } = {}) {
   if (!rec || !rec.id) return null;
@@ -467,6 +469,9 @@ export function parseLanguages(text) {
 /**
  * Définition d'espèce classique (forme du moteur : size, speed, hpPerLevel, resist, damageResist, luck, resources) depuis
  * srd-classes.json → species ; une sous-espèce (`of`) reprend les traits de son espèce parente avant les siens.
+ * @param {any} rec
+ * @param {any} [parent]
+ * @param {{ ruleset?: string }} [options]
  */
 export function classicSpecies(rec, parent = null, { ruleset } = {}) {
   if (!rec || !rec.id) return null;
@@ -511,7 +516,11 @@ export function compactSpecies(def) {
 }
 
 // ------------------------------------------------------------ historiques et dons
-/** Historique classique : compétences (fixes, au choix), outils, langues, équipement (texte et po), augmentations (A5E). */
+/**
+ * Historique classique : compétences (fixes, au choix), outils, langues, équipement (texte et po), augmentations (A5E).
+ * @param {any} rec
+ * @param {{ ruleset?: string }} [options]
+ */
 export function classicBackground(rec, { ruleset } = {}) {
   if (!rec || !rec.id) return null;
   const tr = rec.tr || [];
@@ -550,7 +559,10 @@ export function featLevel(pre) {
   const m = /(\d+)(?:st|nd|rd|th)\s+level\s+or\s+higher/i.exec(str(pre));
   return m ? Number(m[1]) : 0;
 }
-/** Don classique : { id, en, fr, pre, min, level? } (level : niveau de personnage minimal, revue 2.10). */
+/**
+ * Don classique : { id, en, fr, pre, min, level? } (level : niveau de personnage minimal, revue 2.10).
+ * @type {(rec: any, o?: { ruleset?: string }) => Record<string, any>|null}
+ */
 export const classicFeat = (rec, { ruleset } = {}) => (rec?.id ? { id: rec.id, ruleset, en: str(rec.n) || rec.id, fr: str(rec.fr), pre: str(rec.pre), min: featPrereq(rec.pre), ...(featLevel(rec.pre) ? { level: featLevel(rec.pre) } : {}) } : null);
 
 // ------------------------------------------------------------ catalogue d'une version
@@ -558,6 +570,8 @@ export const classicFeat = (rec, { ruleset } = {}) => (rec?.id ? { id: rec.id, r
  * Catalogue d'une version classique : { ruleset, classes, species, backgrounds, feats } depuis ses données (srd-classes.json,
  * et fiches maison au même format : { classes, subclasses, species, backgrounds, feats } avec des identifiants « hb-… »).
  * Une espèce parente de sous-espèces n'est pas proposée seule (on choisit la sous-espèce, qui reprend ses traits).
+ * @param {Record<string, any>} [data]
+ * @param {{ ruleset?: string, spells?: any[] }} [options]
  */
 export function classicCatalog(data = {}, { ruleset, spells = [] } = {}) {
   const subclasses = data.subclasses || [];

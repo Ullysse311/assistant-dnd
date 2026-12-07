@@ -64,7 +64,13 @@ function modelId(model) {
   if (!MODEL_RE.test(m)) throw bad('Identifiant de modèle invalide.', 'bad_model');
   return m;
 }
-/** Prix d'un modèle réglé par l'administrateur (dollars par million de jetons), journalisé. */
+/**
+ * Prix d'un modèle réglé par l'administrateur (dollars par million de jetons), journalisé.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {any} model
+ * @param {{ input?: number, output?: number }} [options]
+ */
 export function setPrice(ctx, admin, model, { input, output } = {}) {
   const m = modelId(model);
   const p = { input: priceValue(input, 'prix d’entrée'), output: priceValue(output, 'prix de sortie') };
@@ -91,6 +97,9 @@ const keepFrom = (month) => `${lastMonths(month, KEEP_MONTHS).at(-1) || month}-0
 /**
  * Enregistre un appel réussi. source : 'user' | 'campaign' | 'server' ; usage : objet usage de la réponse de l'API.
  * Ne lève jamais (le suivi ne doit pas faire échouer la réponse de l'IA).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ source?: string, model?: string, usage?: any, mode?: any, ms?: number }} [options]
  */
 export function record(ctx, actor, { source, model, usage, mode = null, ms = Date.now() } = {}) {
   try {
@@ -157,7 +166,12 @@ export function assertCaps(ctx, cid, ms = Date.now()) {
   throw new AppError(429, 'quota_ai_cost', `Plafond mensuel d’IA de la campagne atteint : environ ${frUsd(hit.used)} sur ${frUsd(hit.max)} ce mois-ci (coût estimé). Réessaie le mois prochain, ajoute ta propre clé Anthropic ou ${who}.`, { ...hit });
 }
 const optCap = (v, name, max) => (v === null || v === undefined || v === '' ? null : int(v, { name, min: 0, max }));
-/** Plafond mensuel du MJ (requêtes, coût en centièmes de dollar ; vide : aucun). */
+/**
+ * Plafond mensuel du MJ (requêtes, coût en centièmes de dollar ; vide : aucun).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ calls?: number, costCents?: number }} [options]
+ */
 export function setGmCap(ctx, actor, { calls, costCents } = {}) {
   if (!actor.isGm) throw forbidden('Réservé au MJ.');
   const c = { calls: optCap(calls, 'plafond de requêtes', CAP_LIMITS.calls), costCents: optCap(costCents, 'plafond de coût', CAP_LIMITS.costCents) };
@@ -176,7 +190,12 @@ export function setGmCap(ctx, actor, { calls, costCents } = {}) {
 const monthsParam = (n) => Math.max(1, Math.min(KEEP_MONTHS, Number(n) || 6));
 const nameOf = (r) => (r.deleted_at ? FORMER_NAME.fr : r.display_name || r.username || '?');
 
-/** Ma consommation, toutes campagnes et toutes clés : par mois (ma clé / clés partagées) et par campagne. */
+/**
+ * Ma consommation, toutes campagnes et toutes clés : par mois (ma clé / clés partagées) et par campagne.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {{ months?: number }} [options]
+ */
 export function mine(ctx, user, { months } = {}) {
   const custom = customPrices(ctx);
   const ms = Date.now();
@@ -197,7 +216,12 @@ export function mine(ctx, user, { months } = {}) {
   };
 }
 
-/** Une campagne (MJ, ou administrateur) : clés partagées seulement, par mois et par membre ; plafonds et mois en cours. */
+/**
+ * Une campagne (MJ, ou administrateur) : clés partagées seulement, par mois et par membre ; plafonds et mois en cours.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ months?: number }} [options]
+ */
 export function campaignView(ctx, actor, { months } = {}) {
   if (!actor.isGm && !actor.user?.isAdmin) throw forbidden('Réservé au MJ.');
   const cid = actor.campaignId;
@@ -230,7 +254,11 @@ export function campaignView(ctx, actor, { months } = {}) {
   };
 }
 
-/** Tout le serveur (administrateur) : clés partagées, par mois (clé de campagne / du serveur) et par campagne. */
+/**
+ * Tout le serveur (administrateur) : clés partagées, par mois (clé de campagne / du serveur) et par campagne.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ months?: number }} [options]
+ */
 export function serverView(ctx, { months } = {}) {
   const custom = customPrices(ctx);
   const list = lastMonths(monthOf(new Date().toISOString()), monthsParam(months));

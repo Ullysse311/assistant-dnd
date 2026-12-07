@@ -144,6 +144,9 @@ export function allLinks(plan) {
  * Modification du plan (éditeur) : la liste et l'ordre des scènes, et leurs champs modifiables, viennent de `input` ;
  * l'état de jeu (statut, temps passé, glissement) reste celui de `prev` pour une scène déjà connue. Une scène nouvelle
  * reçoit un identifiant si elle n'en a pas. Renvoie la data normalisée.
+ * @param {any} prev
+ * @param {any} input
+ * @param {{ rng?: any }} [options]
  */
 export function mergeEdit(prev, input, { rng } = {}) {
   const p = cleanPlan(prev);
@@ -306,6 +309,9 @@ export function applyOp(planData, op, args = {}, nowIso = new Date().toISOString
  *    scènes jouées ou passées qui ne glissent pas, et ceux du plan, rejoignent les indices à placer du plan cible ;
  *  - le plan source est clos.
  * Renvoie { source, target, moved: [ids], clues: [ids] }.
+ * @param {any} srcData
+ * @param {any} dstData
+ * @param {{ scenes?: string[]|null, clues?: boolean, revealed?: Set<string>, source?: { id: string, title: string }|null, target?: { id: string, title: string }|null, now?: string, rng?: any }} [options]
  */
 export function slipPlan(srcData, dstData, { scenes: ids = null, clues = true, revealed = new Set(), source = null, target = null, now = new Date().toISOString(), rng } = {}) {
   const src = JSON.parse(JSON.stringify(cleanPlan(srcData)));

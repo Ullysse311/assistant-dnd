@@ -214,6 +214,8 @@ const byteLength = (s) => (globalThis.TextEncoder ? new globalThis.TextEncoder()
  * Lecture stricte d'une vue importée (texte JSON ou objet) : { view } ou { error, max? }.
  * Erreurs : json (illisible), big (plus de LIMITS.bytes octets), kind (pas une vue du Grimoire), surface (autre écran),
  * empty (aucun panneau), panels (trop de panneaux), panel (panneau mal formé). view : { name, layout, cols, widgets }.
+ * @param {any} input
+ * @param {{ surface?: any }} [options]
  */
 export function parseView(input, { surface } = {}) {
   let o = input;

@@ -92,7 +92,11 @@ async function applyXp(ctx, actor, characterId, args, attempt = 0) {
   return { row, res };
 }
 
-/** Lignes de notification « XP du MJ », dans la langue du joueur. */
+/**
+ * Lignes de notification « XP du MJ », dans la langue du joueur.
+ * @param {string} lang
+ * @param {{ name: string, amount: number, reason?: string, removed?: boolean }} o
+ */
 function awardTitle(lang, { name, amount, reason, removed }) {
   if (lang === 'en') return removed ? `XP removed by the GM: ${sign(-amount)} XP for ${name}` : `${sign(amount)} XP for ${name}${reason ? ` (${reason})` : ''}`;
   return removed ? `XP retirée par le MJ : ${sign(-amount)} XP pour ${name}` : `${sign(amount)} XP pour ${name}${reason ? ` (${reason})` : ''}`;
@@ -147,7 +151,12 @@ export async function award(ctx, actor, input = {}) {
   return { batchId, reason, session, expedition, items };
 }
 
-/** Journal des attributions (MJ seulement), les plus récentes d'abord. */
+/**
+ * Journal des attributions (MJ seulement), les plus récentes d'abord.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ limit?: number|string, characterId?: string }} [options]
+ */
 export function journal(ctx, actor, { limit = 50, characterId } = {}) {
   gmOnly(actor);
   const n = int(limit ?? 50, { name: 'limite', min: 1, max: 200 });

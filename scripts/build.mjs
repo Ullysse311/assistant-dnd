@@ -132,6 +132,10 @@ function sourceHash() {
   return h.digest('hex').slice(0, 12);
 }
 
+/**
+ * @param {string} version
+ * @returns {import('esbuild').BuildOptions}
+ */
 function jsOptions(version) {
   return {
     entryPoints: [path.join(SRC, 'main.js')],

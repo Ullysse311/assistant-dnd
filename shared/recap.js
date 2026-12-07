@@ -19,6 +19,7 @@ export const RECAP_V = 1;
 export const KEY_RE = /^[a-z]{2,8}(?::[A-Za-z0-9_-]{1,40})?$/;
 export const MAX_HIDDEN = 200;
 /** Ordre d'affichage des distinctions et icône (dessins de l'appli). */
+/** @type {[string, string][]} */
 export const DISTINCTIONS = [
   ['thunder', 'bolt'], ['stars', 'star'], ['rampart', 'shield'], ['brink', 'heart'], ['mend', 'rcMend'], ['voice', 'wkQuote'],
   ['storm', 'sword'], ['peak', 'd20'], ['mischief', 'dice'], ['steady', 'check'], ['tireless', 'flame'],

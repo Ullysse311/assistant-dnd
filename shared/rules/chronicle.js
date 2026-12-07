@@ -32,7 +32,10 @@ function run(s, a, ctx) {
   return { q: t(...Q), d: w.text || '', msgs: [], data: { op: w.op, ...(w.id ? { id: w.id } : {}), ...(w.key ? { key: w.key } : {}) } };
 }
 
-/** Actions de la chronique (même forme que SPELL_ACTIONS : run(s, a, ctx, api)). */
+/**
+ * Actions de la chronique (même forme que SPELL_ACTIONS : run(s, a, ctx, api)).
+ * @type {ReadonlyArray<import('./types.js').RuleAction>}
+ */
 export const CHRONICLE_ACTIONS = Object.freeze([
   { name: 'chronicle', fr: 'Chronique du personnage : ligne écrite à la main (ajout, modification, retrait), ligne générée masquée ou rendue, légende', en: 'Character chronicle: hand-written line (add, edit, remove), generated line hidden or shown, caption', args: 'op: add|edit|remove|hide|show|note, id?, key?, text?, date? (YYYY-MM-DD), game?', run },
-].map(Object.freeze));
+].map((x) => Object.freeze(x)));

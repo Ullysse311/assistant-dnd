@@ -224,7 +224,7 @@ export async function sendMail(opts, message, { timeoutMs = 20000, name = 'local
   let sock = await connect(opts, timeoutMs, tlsOptions);
   const rd = reader(sock);
   const deadline = setTimeout(() => { try { sock.destroy(new SmtpError('Envoi trop long : abandonné.')); } catch { /* */ } }, timeoutMs * 3);
-  const write = (s) => new Promise((resolve, reject) => sock.write(s, (e) => (e ? reject(e) : resolve())));
+  const write = (s) => /** @type {Promise<void>} */ (new Promise((resolve, reject) => sock.write(s, (e) => (e ? reject(e) : resolve()))));
   const expect = async (want, what) => {
     const rep = await rd.next();
     if (!want.includes(rep.code)) throw new SmtpError(`${what} : ${rep.code} ${shortReply(rep.lines)}`, { code: rep.code, permanent: rep.code >= 500 });

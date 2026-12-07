@@ -82,6 +82,10 @@ export function state(ctx, cid) {
 /**
  * Transmet la campagne à un autre membre, qui devient MJ. keepGm : celui qui transmet reste MJ (sinon il devient
  * joueur). demoteOthers (administrateur) : les MJ actuels deviennent joueurs. La campagne garde toujours un MJ.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {string} cid
+ * @param {{ userId?: string, keepGm?: boolean, demoteOthers?: boolean }} [options]
  */
 export function transfer(ctx, user, cid, { userId, keepGm = true, demoteOthers = false } = {}) {
   const { c, role } = manager(ctx, user, cid);
@@ -145,7 +149,13 @@ export function parentsFirst(list, ids) {
   return out;
 }
 
-/** Nouvelle campagne à partir d'une autre (modèle) ; le cloneur en est le MJ ; soumis au droit de créer des campagnes. */
+/**
+ * Nouvelle campagne à partir d'une autre (modèle) ; le cloneur en est le MJ ; soumis au droit de créer des campagnes.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {string} cid
+ * @param {{ name?: string }} [options]
+ */
 export function cloneCampaign(ctx, user, cid, { name } = {}) {
   manager(ctx, user, cid);
   const grant = assertMayCreate(ctx, user);

@@ -1,9 +1,14 @@
 // Diffusion temps réel (Server-Sent Events) : chaque connexion n'apprend que ce qu'elle peut lire
 export function createHub() {
-  /** @type {Map<string, Set<{res:any, actor:any}>>} */
+  /** @type {Map<string, Set<{ res: any, actor: any, check?: () => boolean }>>} */
   const byCampaign = new Map();
   return {
-    /** check() facultatif : rappelé au ping ; s'il renvoie false (session expirée ou fermée), la connexion est coupée. */
+    /**
+     * check() facultatif : rappelé au ping ; s'il renvoie false (session expirée ou fermée), la connexion est coupée.
+     * @param {import('./types.js').Actor} actor
+     * @param {any} res
+     * @param {{ check?: () => boolean, max?: number }} [options]
+     */
     add(actor, res, { check, max = 5 } = {}) {
       if (!byCampaign.has(actor.campaignId)) byCampaign.set(actor.campaignId, new Set());
       const set = byCampaign.get(actor.campaignId);
@@ -16,7 +21,12 @@ export function createHub() {
     },
     /** Coupe toutes les connexions d'une personne (déconnexion, changement de mot de passe). */
     dropUserEverywhere(userId) { let n = 0; for (const [cid] of byCampaign) n += this.dropUser(cid, userId); return n; },
-    /** Envoie l'événement aux connexions de la campagne pour lesquelles allow(actor) est vrai. */
+    /**
+     * Envoie l'événement aux connexions de la campagne pour lesquelles allow(actor) est vrai.
+     * @param {string} campaignId
+     * @param {any} payload
+     * @param {(actor: any) => boolean} [allow]
+     */
     publish(campaignId, payload, allow = () => true) {
       const set = byCampaign.get(campaignId);
       if (!set) return 0;
@@ -27,7 +37,11 @@ export function createHub() {
       }
       return n;
     },
-    /** Envoie l'événement à toutes les connexions, toutes campagnes, pour lesquelles allow(actor) est vrai (refus par défaut). */
+    /**
+     * Envoie l'événement à toutes les connexions, toutes campagnes, pour lesquelles allow(actor) est vrai (refus par défaut).
+     * @param {any} payload
+     * @param {(actor: any) => boolean} [allow]
+     */
     publishAll(payload, allow = () => false) {
       let n = 0;
       const data = `event: change\ndata: ${JSON.stringify(payload)}\n\n`;

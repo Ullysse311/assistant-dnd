@@ -133,7 +133,14 @@ function view(ctx, actor, row, f, level, o = {}) {
   return out;
 }
 
-/** Écrit la data d'un suivant (révision, version suivante) et prévient ceux qui le voient ; renvoie la ligne à jour. */
+/**
+ * Écrit la data d'un suivant (révision, version suivante) et prévient ceux qui le voient ; renvoie la ligne à jour.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} row
+ * @param {any} f
+ * @param {{ title?: string, parentId?: string }} [options]
+ */
 function writeRow(ctx, actor, row, f, { title, parentId } = {}) {
   const t = now();
   const data = normalizeFollower(f, settingsOf(ctx, row.campaign_id));

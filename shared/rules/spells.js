@@ -525,7 +525,7 @@ function checkClassSpell(s, e, c, ctx, rec) {
   const lab = spellLabel(e, lang);
   const max = maxSpellLevel(c.id, ce.level, ce.subclass, ce.caster);
   if (e.level > max) fail(t(`${lab} est de niveau ${e.level} : un ${c.fr.toLowerCase()} de niveau ${ce.level} prépare des sorts de niveau ${max} au plus.`,
-    `${lab} is level ${e.level}: a level ${ce.level} ${c.en} prepares spells of level ${max} or lower.`), 'spell-level-too-high', { max });
+    `${lab} is level ${e.level}: a level ${ce.level} ${c.en} prepares spells of level ${max} or lower.`), 'spell-level-too-high');
   const lists = rec?.cls || e.lists;
   const extra = Object.entries(options(s)).map(([k, v]) => BONUS_CANTRIPS[`${k}:${v}`]).filter((b) => b && b.classId === c.id).map((b) => b.list);
   const own = spellListsFor(c.id, ce.level);
@@ -678,11 +678,11 @@ function runSpellPrepare(s, a, ctx) {
   if (on && e.classId) {
     const st = spellStatus(s).find((x) => x.classId === e.classId);
     if (st && st.prepared.max !== null && st.prepared.count >= st.prepared.max) {
-      fail(t(`Déjà ${st.prepared.count} sorts préparés sur ${st.prepared.max} : retire-en un d’abord.`, `Already ${st.prepared.count} of ${st.prepared.max} spells prepared: unprepare one first.`), 'prepared-full', { max: st.prepared.max });
+      fail(t(`Déjà ${st.prepared.count} sorts préparés sur ${st.prepared.max} : retire-en un d’abord.`, `Already ${st.prepared.count} of ${st.prepared.max} spells prepared: unprepare one first.`), 'prepared-full');
     }
     const ce = entryOf(s, e.classId);
     const max = maxSpellLevel(e.classId, ce.level, ce.subclass, ce.caster);
-    if (e.level > max) fail(t(`${lab} est de niveau ${e.level} : tu prépares des sorts de niveau ${max} au plus dans cette classe.`, `${lab} is level ${e.level}: you prepare spells of level ${max} or lower in this class.`), 'spell-level-too-high', { max });
+    if (e.level > max) fail(t(`${lab} est de niveau ${e.level} : tu prépares des sorts de niveau ${max} au plus dans cette classe.`, `${lab} is level ${e.level}: you prepare spells of level ${max} or lower in this class.`), 'spell-level-too-high');
   }
   if (on) e.prepared = true; else delete e.prepared;
   const st = e.classId ? spellStatus(s).find((x) => x.classId === e.classId) : null;
@@ -731,11 +731,14 @@ function runSpellSync(s, a, ctx, api) {
   };
 }
 
-/** Actions du module, ajoutées à apply() : { name, fr, en, args, run(sheet, args, ctx, api) }. */
+/**
+ * Actions du module, ajoutées à apply() : { name, fr, en, args, run(sheet, args, ctx, api) }.
+ * @type {ReadonlyArray<import('./types.js').RuleAction>}
+ */
 export const SPELL_ACTIONS = Object.freeze([
   { name: 'cast', fr: 'Lancer un sort (emplacement ≥ niveau, pacte, rituel ou aptitude ; concentration)', en: 'Cast a spell (slot ≥ spell level, Pact Magic, Ritual or feature; Concentration)', args: 'id|name|spell, level?, pact?, ritual?, free?, classId?', run: runCast },
   { name: 'spellAdd', fr: 'Ajouter un sort à la fiche (classe, préparé, grimoire, toujours préparé)', en: 'Add a spell to the sheet (class, prepared, spellbook, always prepared)', args: 'spell|id+name+level, classId?, prepared?, book?, always?, source?, ability?, free?, replace?, feature?', run: runSpellAdd },
   { name: 'spellRemove', fr: 'Retirer un sort de la fiche', en: 'Remove a spell from the sheet', args: 'id|name, classId?', run: runSpellRemove },
   { name: 'spellPrepare', fr: 'Préparer un sort (ou ne plus le préparer)', en: 'Prepare a spell (or unprepare it)', args: 'id|name, on?, classId?', run: runSpellPrepare },
   { name: 'spellSync', fr: 'Recopier les sorts toujours préparés (classe, sous-classe, espèce)', en: 'Copy always-prepared spells (class, subclass, species)', args: 'spells: fiches SRD', run: runSpellSync },
-].map(Object.freeze));
+].map((x) => Object.freeze(x)));

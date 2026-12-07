@@ -25,7 +25,7 @@ export const REF_CHIPS = Object.freeze([
   { ref: { fr: '@sag', en: '@wis' }, en: 'Wisdom', fr: 'Sagesse' }, { ref: { fr: '@cha', en: '@cha' }, en: 'Charisma', fr: 'Charisme' },
   { ref: { fr: '@maitrise', en: '@pb' }, en: 'Proficiency Bonus', fr: 'Bonus de maîtrise' }, { ref: { fr: '@niveau', en: '@level' }, en: 'Level', fr: 'Niveau' },
   { ref: { fr: '@sort', en: '@spell' }, en: 'Spell attack', fr: 'Attaque de sort' },
-].map(Object.freeze));
+].map((x) => Object.freeze(x)));
 
 /** Ce que vaut une référence pour une fiche dérivée (derive()) : { value, en, fr } ou null si la référence est inconnue. */
 export function refValue(name, d) {

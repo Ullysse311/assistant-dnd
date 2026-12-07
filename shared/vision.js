@@ -445,6 +445,8 @@ export const seenCount = (level) => { let n = 0; for (let i = 0; i < (level?.len
  * Réglages de vision tels qu'un joueur (ou l'écran de table) les reçoit : activée, lumière en vigueur, et seulement les
  * lumières qui brillent sur une case vue par le groupe (portées par un jeton qui lui reste visible, ou posées sur une
  * case vue) — ni suivi, ni vision réglée des jetons, ni portes. shownIds : jetons envoyés à ce lecteur.
+ * @param {any} vision
+ * @param {{ level?: ArrayLike<number>|null, g?: any, shownIds?: Set<string>, tokensById?: Map<string, any>, clock?: Record<string, any> }} [options]
  */
 export function projectVision(vision, { level, g, shownIds, tokensById, clock = {} } = {}) {
   const { trackers = [], now = null, minute = null } = clock || {};

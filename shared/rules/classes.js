@@ -10,17 +10,23 @@
 import { norm } from './util.js';
 
 // ------------------------------------------------------------ emplacements de sorts
-/** Emplacements d'un lanceur complet par niveau de lanceur (index 0 à 20) ; chaque ligne : [niv. 1, niv. 2, …]. */
+/**
+ * Emplacements d'un lanceur complet par niveau de lanceur (index 0 à 20) ; chaque ligne : [niv. 1, niv. 2, …].
+ * @type {ReadonlyArray<ReadonlyArray<number>>}
+ */
 export const FULL_CASTER_SLOTS = Object.freeze([
   [], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
   [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
   [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
-].map(Object.freeze));
-/** Magie de pacte (Occultiste) par niveau d'occultiste : [nombre d'emplacements, niveau des emplacements]. */
+].map((x) => Object.freeze(x)));
+/**
+ * Magie de pacte (Occultiste) par niveau d'occultiste : [nombre d'emplacements, niveau des emplacements].
+ * @type {ReadonlyArray<ReadonlyArray<number>>}
+ */
 export const PACT_SLOTS = Object.freeze([
   [0, 0], [1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5],
   [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5],
-].map(Object.freeze));
+].map((x) => Object.freeze(x)));
 
 /** Valeur d'une table à paliers { niveau: valeur } pour un niveau donné (0 sous le premier palier). */
 export function step(table, lvl) {
@@ -312,6 +318,7 @@ export const resourceFrom = (def) => def.from ?? (def.max && typeof def.max === 
 /**
  * Ressources de classe, de sous-classe et d'espèce d'un personnage.
  * ctx : { classes, species, level, pb, mods }. Renvoie [{ id, en, fr, max, recover, pool, source }].
+ * @param {{ classes?: any[], species?: string, level?: number, pb?: number, mods?: Record<string, number> }} o
  */
 export function characterResources({ classes = [], species = '', level = 1, pb, mods = {} }) {
   const out = [];

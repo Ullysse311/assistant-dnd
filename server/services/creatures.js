@@ -30,6 +30,9 @@ function playerMayUse(ctx, actor, ref, kind) {
 /**
  * Arguments de creatureAdd prêts pour le moteur : le bloc d'une référence est lu ici (jamais celui du client) ; sans
  * référence, le bloc figé fourni (`stats`, créature libre) reste, borné par le moteur.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {Record<string, any>} [args]
  */
 export function prepareAdd(ctx, actor, args = {}) {
   const a = { ...(args || {}) };

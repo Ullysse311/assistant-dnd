@@ -93,7 +93,11 @@ function membershipsOf(ctx, ids) {
   return m;
 }
 
-/** Comptes (recherche sur l'identifiant, le nom affiché et l'adresse), administrateurs d'abord. */
+/**
+ * Comptes (recherche sur l'identifiant, le nom affiché et l'adresse), administrateurs d'abord.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ q?: string }} [options]
+ */
 export function listUsers(ctx, { q } = {}) {
   const p = { t: now() };
   // 2.8 (A10) : les comptes supprimés n'apparaissent plus (leurs traces restent sous « Ancien membre »)
@@ -149,7 +153,13 @@ export function listAllCampaigns(ctx) {
 // ------------------------------------------------------------ écritures (admin = req.user, déjà vérifié administrateur)
 
 const RESET_HOURS = { def: 72, min: 1, max: 14 * 24 };
-/** Lien de réinitialisation à usage unique, affiché une seule fois ; remplace le lien précédent encore valable. */
+/**
+ * Lien de réinitialisation à usage unique, affiché une seule fois ; remplace le lien précédent encore valable.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {string} userId
+ * @param {{ hours?: number|string }} [options]
+ */
 export function createResetLink(ctx, admin, userId, { hours } = {}) {
   const u = userRow(ctx, userId);
   const h = hours == null || hours === '' ? RESET_HOURS.def : int(hours, { min: RESET_HOURS.min, max: RESET_HOURS.max, name: 'durée' });
@@ -226,6 +236,11 @@ export function signOutEverywhere(ctx, admin, userId, { currentHash = null } = {
 /**
  * Donner ou retirer l'administration. Jamais le dernier administrateur actif ; se retirer soi-même demande une
  * confirmation forte (son propre identifiant retapé : confirmUsername).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {string} userId
+ * @param {any} isAdmin
+ * @param {{ confirmUsername?: string }} [options]
  */
 export function setAdmin(ctx, admin, userId, isAdmin, { confirmUsername } = {}) {
   const u = userRow(ctx, userId);
@@ -291,6 +306,9 @@ export function revokeInvite(ctx, admin, ref) {
 /**
  * Nouvelle campagne. Sans gmUserId : l'administrateur en devient le MJ ; avec : ce compte en est le MJ (et
  * l'administrateur n'en devient membre que s'il est lui-même ce compte).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {{ name?: string, settings?: Record<string, any>, gmUserId?: string }} [options]
  */
 export function createCampaign(ctx, admin, { name, settings = {}, gmUserId } = {}) {
   const gm = gmUserId ? userRow(ctx, gmUserId) : userRow(ctx, admin.id);

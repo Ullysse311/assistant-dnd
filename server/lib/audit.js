@@ -46,7 +46,11 @@ export function notifyAdmins(ctx) {
   } catch (e) { ctx.log?.warn?.('avis aux administrateurs', e?.message); }
 }
 
-/** Lignes du journal, les plus récentes d'abord ; filtre facultatif sur la personne visée. */
+/**
+ * Lignes du journal, les plus récentes d'abord ; filtre facultatif sur la personne visée.
+ * @param {import('./types.js').Ctx} ctx
+ * @param {{ limit?: number|string, before?: number|string, user?: string }} [options]
+ */
 export function listAdmin(ctx, { limit = 50, before, user } = {}) {
   const n = int(limit, { min: 1, max: 200, name: 'limite' });
   const where = ['a.id < @before']; const p = { before: before ? Number(before) || 1e15 : 1e15 };

@@ -94,6 +94,7 @@ async function main() {
   }
   if (values.verify) {
     const file = path.resolve(values.verify);
+    /** @type {Record<string, any>} */
     const out = { file, ...verify(file) };
     out.ok = out.integrity === 'ok';
     process.stdout.write(JSON.stringify(out) + '\n');

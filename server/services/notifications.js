@@ -171,7 +171,14 @@ export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push =
   if (push) sendPush(ctx, userId, kind, payload, campaignId).catch((e) => ctx.log.warn('push', e?.message));
   return id;
 }
-/** Notifie tous les membres d'une campagne sauf exclus, avec filtre facultatif. */
+/**
+ * Notifie tous les membres d'une campagne sauf exclus, avec filtre facultatif.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} campaignId
+ * @param {string} kind
+ * @param {any} payload
+ * @param {{ except?: string[], filter?: (member: { user_id: string, role: string }) => boolean, push?: boolean }} [options]
+ */
 export function notifyMembers(ctx, campaignId, kind, payload, { except = [], filter = () => true, push = true } = {}) {
   const members = ctx.db.prepare('SELECT user_id, role FROM memberships WHERE campaign_id = ?').all(campaignId);
   for (const m of members) if (!except.includes(m.user_id) && filter(m)) notifyUser(ctx, m.user_id, campaignId, kind, payload, { push });
@@ -195,7 +202,12 @@ async function sendPush(ctx, userId, kind, payload, campaignId) {
   }
 }
 
-/** Notifications d'un compte : d'une campagne (et celles hors campagne, comme les alertes d'administration), ou toutes. */
+/**
+ * Notifications d'un compte : d'une campagne (et celles hors campagne, comme les alertes d'administration), ou toutes.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} userId
+ * @param {{ campaignId?: string, unread?: boolean, limit?: number|string }} [options]
+ */
 export function list(ctx, userId, { campaignId, unread = false, limit = 50 } = {}) {
   const where = ['user_id = ?']; const p = [userId];
   if (campaignId) { where.push('(campaign_id = ? OR campaign_id IS NULL)'); p.push(campaignId); }

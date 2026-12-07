@@ -246,6 +246,7 @@ const FULL_SLOTS = [[], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3
  * Dons du SRD 5.2.1 : { cat: 'origin'|'general'|'fighting-style'|'epic-boon', level? (prérequis de niveau), min? ({ any: [car.], score }),
  *   feature? ('fighting-style' | 'spellcasting'), repeatable?, asi? ({ abilities | 'any', n: points, max: plafond, split? }), en, fr }.
  * Ni Tough ni Lucky : ils ne sont pas dans le SRD 5.2.1.
+ * @type {Readonly<Record<string, { cat: string, en: string, fr: string, level?: number, repeatable?: boolean|string, lists?: string[], skills?: number, min?: any, feature?: any, asi?: { abilities: string[]|'any', n: number, max: number, split?: boolean } }>>}
  */
 export const FEATS = Object.freeze({
   alert: { cat: 'origin', en: 'Alert', fr: 'Vigilant' },
@@ -304,7 +305,7 @@ export function checkFeat(sheet, featId, choice = {}) {
   }
   const asi = {};
   if (f.asi) {
-    const want = Object.entries(choice.asi || {}).map(([k, v]) => [k, Math.trunc(Number(v) || 0)]).filter(([, v]) => v);
+    const want = Object.entries(choice.asi || {}).map(([k, v]) => /** @type {[string, number]} */ ([k, Math.trunc(Number(v) || 0)])).filter(([, v]) => v);
     const allowed = f.asi.abilities === 'any' ? ABS : f.asi.abilities;
     let total = 0;
     for (const [ab, n] of want) {
@@ -432,6 +433,10 @@ export function fixedHpGain(sheet, classId) {
  *   hp: { die, fixed, min: 1 }, features: [aptitudes gagnées], choices: [{ kind, n?, options?, detail? }], spells: { cantrips, prepared, maxLevel, spellbook } }
  * Types de choix : 'subclass', 'feat' (amélioration de caractéristique ou don), 'epic-boon', 'skill', 'expertise', 'language',
  * 'fighting-style', 'option', 'metamagic', 'invocations', 'arcanum', 'cantrips', 'spells', 'spellbook', 'weapon-mastery'.
+ * @param {any} sheet
+ * @param {string} [classId]
+ * @param {Record<string, any>} [o]
+ * @returns {Record<string, any>|null}
  */
 export function levelUpOptions(sheet, classId, o = {}) {
   const s = sheet || {};
@@ -463,6 +468,7 @@ export function levelUpOptions(sheet, classId, o = {}) {
   // Évocateur érudit : un sort d'évocation de plus à chaque nouveau niveau d'emplacement de magicien (p. 82)
   if (sub === 'evoker' && cl > 3 && maxAfter > maxBefore) rows.push([cl, 'feature-spells', 1, 'evocation-savant']);
   for (const [, kind, n, detail] of rows) {
+    /** @type {Record<string, any>} */
     const ch = { kind, n, ...(detail ? { detail } : {}) };
     if (kind === 'option' || (kind === 'fighting-style' && detail)) ch.options = (CLASS_OPTIONS[detail === 'blessed-warrior' || detail === 'druidic-warrior' ? 'fighting-style' : detail] || [])
       .filter((x) => !x.classId || x.classId === c.id);
@@ -873,12 +879,15 @@ function runClassicAdvance(s, a, ctx, api) {
   return { q: lu.q, d: parts.filter(Boolean).join(' · '), msgs, data: { gain: lu.data?.gain, recap: recap(before, after, feats) } };
 }
 
-/** Actions du module, ajoutées à apply() : { name, fr, en, args, run(sheet, args, ctx, api) }. */
+/**
+ * Actions du module, ajoutées à apply() : { name, fr, en, args, run(sheet, args, ctx, api) }.
+ * @type {ReadonlyArray<import('./types.js').RuleAction>}
+ */
 export const PROGRESSION_ACTIONS = Object.freeze([
   { name: 'advance', fr: 'Monter de niveau avec ses choix (don, compétences, sorts) et récapitulatif', en: 'Level up with choices (feat, skills, spells) and before/after summary',
     args: 'classId?, subclass?, hp?, roll?, hpMax?, feat?, asi?, featList?, featAbility?, featSkills?, featSpells?, skills?, expertise?, languages?, tools?, masteries?, options?, spells?: {add, remove}, note?', run: runAdvance },
   { name: 'featTake', fr: 'Prendre un don du SRD (prérequis, augmentation de caractéristique)', en: 'Take an SRD feat (prerequisites, ability increase)', args: 'feat, asi?, list?, ability?, skills?, spells?, slot?, force?', run: runFeatTake },
-].map(Object.freeze));
+].map((x) => Object.freeze(x)));
 
 /** Classes du SRD (raccourci pour l'interface). */
 export const CLASS_LIST = Object.freeze(Object.values(CLASSES).map((c) => ({ id: c.id, en: c.en, fr: c.fr, hd: c.hd })));

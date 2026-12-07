@@ -284,7 +284,7 @@ export function current(ctx, actor) {
   return row ? project(ctx, actor, row) : null;
 }
 export function list(ctx, actor, { limit = 20 } = {}) {
-  return ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? ORDER BY created_at DESC LIMIT ?').all(actor.campaignId, Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20))).map((r) => project(ctx, actor, r));
+  return ctx.db.prepare('SELECT * FROM combats WHERE campaign_id = ? ORDER BY created_at DESC LIMIT ?').all(actor.campaignId, Math.min(100, Math.max(1, Number.parseInt(String(limit), 10) || 20))).map((r) => project(ctx, actor, r));
 }
 export function get(ctx, actor, id) { return project(ctx, actor, rowOf(ctx, actor, id)); }
 
@@ -412,6 +412,12 @@ async function pcConditions(ctx, actor, c, args) {
  * Opérations : join (joueur inscrit son perso avec son jet), add, update, remove, next, prev, setInit, end, reorder.
  * Le pilote (MJ ou lanceur) fait tout ; un joueur fait join/setInit/conditions sur SON combattant et « next » quand c'est son tour.
  * Asynchrone : les états d'un personnage joueur passent par le moteur de règles (fiche).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {any} action
+ * @param {Record<string, any>} [args]
+ * @param {{ ifVersion?: number }} [options]
  */
 export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   const row = rowOf(ctx, actor, id);
@@ -605,6 +611,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
         // créature du personnage (2.5, J3) : son bloc figé sur la fiche (résistances, sauvegardes)
         const block = c.creature ? creatureOf(ctx, actor.campaignId, c).cr?.stats || null : c.follower ? followersSvc.blockOf(ctx, actor.campaignId, c.follower.id) : c.srd?.id ? monsterRef(ctx, { ...actor, isGm: true }, 'monstre', c.srd.id)?.item : null;
         const mods = damageMods(block, type);
+        /** @type {Record<string, any>} */
         const row = { id: c.id, name: c.name, hidden: !!c.hidden, ...mods, lrLeft: c.mon?.lr?.left || 0, useLr: false };
         if (ab) { row.bonus = block ? saveBonus(block, ab) : 0; row.guess = !block; row.d20 = d20(); row.roll = row.d20 + row.bonus; row.ok = row.roll >= dc; }
         else row.ok = false;

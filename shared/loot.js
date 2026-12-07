@@ -31,7 +31,7 @@ export function formatCoins(c, lang = 'fr') {
  * Suivants (2.9, M12) : loot.followers = [{ id, name, kind: 'fixed', cp } | { id, name, kind: 'parts', parts }] (notés
  * par le serveur à la fin d'une sortie) : après la dîme, les sommes fixes d'abord (jamais plus que ce qui reste), puis
  * le reste en parts : une par membre, `parts` (½ = 0,5) par suivant.
- * @returns {{ totalCp, titheCp, shareCp, leftoverCp, shares: {id, cp}[], followers: {id, name, cp}[] }}
+ * @returns {{ totalCp: number, titheCp: number, shareCp: number, leftoverCp: number, shares: { id: string, cp: number }[], followers?: { id: string, name: string, cp: number }[] }}
  */
 export function split(loot, memberIds, { tithe = 0.1 } = {}) {
   const ids = [...new Set(memberIds || [])];
@@ -52,6 +52,7 @@ export function split(loot, memberIds, { tithe = 0.1 } = {}) {
   for (const { f, parts } of parted) { const cp = Math.floor(unitCp * parts); given += cp; followers.push({ id: f.id, name: String(f.name || ''), cp }); }
   const shareCp = ids.length ? unitCp : 0;
   const leftoverCp = rest - shareCp * ids.length - given;
+  /** @type {ReturnType<typeof split>} */
   const out = { totalCp: total, titheCp: titheCp + leftoverCp, shareCp, leftoverCp, shares: ids.map((id) => ({ id, cp: shareCp })) };
   if (fl.length) out.followers = followers;
   return out;

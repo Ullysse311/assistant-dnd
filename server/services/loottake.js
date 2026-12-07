@@ -39,7 +39,13 @@ function save(ctx, actor, row, data) {
   return present(ctx, actor, after);
 }
 
-/** Prend qty exemplaires de la ligne i du butin id pour le personnage characterId (à moi). Renvoie { loot, take }. */
+/**
+ * Prend qty exemplaires de la ligne i du butin id pour le personnage characterId (à moi). Renvoie { loot, take }.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ i?: number, qty?: number, characterId?: string }} [options]
+ */
 export function take(ctx, actor, id, { i, qty = 1, characterId } = {}) {
   assertModule(ctx, actor, 'butin'); // 2.6 (A14) : butin éteint par le MJ
   if (actor.role === 'guest') throw forbidden('Un invité ne peut rien prendre.');
@@ -68,7 +74,13 @@ export function take(ctx, actor, id, { i, qty = 1, characterId } = {}) {
   })();
 }
 
-/** Rend une prise (annulation de « Prendre ») : par celui qui l'a faite, ou par le MJ. Renvoie { loot }. */
+/**
+ * Rend une prise (annulation de « Prendre ») : par celui qui l'a faite, ou par le MJ. Renvoie { loot }.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ i?: number, takeId?: string }} [options]
+ */
 export function untake(ctx, actor, id, { i, takeId } = {}) {
   assertModule(ctx, actor, 'butin');
   return ctx.db.transaction(() => {

@@ -87,6 +87,10 @@ export function newsRoles(ctx, user) {
  * préférence seenVersion du compte (?since= vide : la version en service seule) ; puces du journal gardées pour ses rôles (shared/help.js newsFor). Le journal
  * anglais qui n'a pas la version en service cède la place au français (comme l'index de l'aide).
  * Rend { version, roles, news } (news null : rien de neuf, ou version absente du journal).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {string} lang
+ * @param {{ since?: string }} [options]
  */
 export function roleNews(ctx, user, lang, { since } = {}) {
   // since absent : préférence du compte ; vide (ou illisible) : la version en service seule (Aide → Quoi de neuf)
@@ -130,6 +134,10 @@ const detailOf = (r) => r.detail.map((g) => ({ head: g.head, blocks: g.blocks.ma
  *  - une version entière (version=X.Y.Z, détail compris) ; 404 si le journal ne l'a pas ;
  *  - une recherche (q) : les versions où les mots se trouvent, avec seulement les blocs trouvés (hits), par pages aussi.
  * roles : rôles du compte (comme les nouveautés), pour le filtre « Ce qui me concerne » appliqué par le client.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} user
+ * @param {string} lang
+ * @param {{ before?: string|null, limit?: number|string, q?: string, version?: string|null }} [options]
  */
 export function changelogPage(ctx, user, lang, { before = null, limit, q = '', version = null } = {}) {
   const list = journalFor(ctx, lang);

@@ -108,6 +108,7 @@ export async function createBackup(ctx, admin) {
       const copie = JSON.stringify({ ok: true, bytes: db.bytes, integrity: db.integrity, migrations: db.migrations?.length ?? null, counts: db.counts });
       const manifest = ['Grimoire de la Guilde : sauvegarde', `date=${new Date().toISOString()}`, 'type=appli', `serveur=${os.hostname()}`, 'mode=appli',
         `version=${ctx.version || '-'}`, 'commit=-', `domaine=${(() => { try { return new URL(cfg.baseUrl).host; } catch { return '-'; } })()}`, `copie=${copie}`, ''].join('\n');
+      /** @type {{ name: string, data?: string, file?: string, mode?: number, dir?: boolean }[]} */
       const entries = [{ name: 'MANIFEST.txt', data: manifest, mode: 0o600 }, { name: 'grimoire.db', file: db.file, mode: 0o600 }];
       if (fs.existsSync(cfg.uploadsDir)) {
         entries.push({ name: 'uploads', dir: true });

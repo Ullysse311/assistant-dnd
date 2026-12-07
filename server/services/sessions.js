@@ -41,6 +41,11 @@ const campaignSettings = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings
  */
 const leadsSession = (actor, row) => leadsExpedition(actor, parseJson(row?.data).expeditionId);
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ title?: string, number?: any, gameDate?: any, present?: any, characterIds?: string[], expeditionId?: string }} [options]
+ */
 export function start(ctx, actor, { title, number, gameDate, present, characterIds, expeditionId } = {}) {
   if (actor.role === 'guest') throw forbidden('Un invité ne lance pas de session.');
   // 2.6 (M13) : soirée reliée à une expédition, par un MJ de la campagne ou le MJ invité de cette expédition
@@ -74,6 +79,12 @@ function mergeData(ctx, actor, id, fn) {
   return entries.get(ctx, actor, id, { withContext: false });
 }
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ characterId?: string }} [options]
+ */
 export function join(ctx, actor, id, { characterId } = {}) {
   return mergeData(ctx, actor, id, (d) => {
     d.present = [...new Set([...(d.present || []), actor.userId])];
@@ -97,6 +108,12 @@ export function feed(ctx, actor, sessionId) {
   return entries.list(ctx, actor, { session: sessionId, withChildren: true, limit: 500, sort: 'created', full: true }).items.reverse();
 }
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ summary?: any }} [options]
+ */
 export function end(ctx, actor, id, { summary } = {}) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
   if (!canReadEntry(ctx, actor, row) || row.type !== 'session') throw notFound('Session introuvable.');
@@ -175,6 +192,10 @@ const UNDO_DAMAGE = /^(?:Annulé\s*:\s*|Undone:\s*)[−-]\s?(\d+)\s*(?:PV|HP)$/;
  * Matière du résumé de soirée. audience 'group' : ce que le GROUPE peut lire (le résumé est publié au groupe et
  * peut partir sur Slack) — jamais un monstre resté caché, jamais une ligne secrète du meneur, et les dégâts subis
  * seulement pour les personnages partagés « en entier » avec le groupe (ou ceux de l'auteur, libre de publier les siens).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ audience?: any }} [options]
  */
 export function digest(ctx, actor, id, { audience } = {}) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);

@@ -69,7 +69,11 @@ export function restoreKeepingGm(cur, old) {
   return old;
 }
 
-/** Arguments d'une action « xp » du joueur : jamais de signature ni d'identifiant « gm » ; retrait d'une ligne du MJ refusé. */
+/**
+ * Arguments d'une action « xp » du joueur : jamais de signature ni d'identifiant « gm » ; retrait d'une ligne du MJ refusé.
+ * @param {any} sheet
+ * @param {Record<string, any>} [args]
+ */
 export function playerXpArgs(sheet, args = {}) {
   const a = { ...(args || {}) };
   delete a.by;

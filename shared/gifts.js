@@ -52,5 +52,5 @@ export function splitGifts(items, me) {
 export function giftTargets(chars, fromId, me, gmIds = new Set()) {
   return (Array.isArray(chars) ? chars : [])
     .filter((c) => c && c.id !== fromId && c.status === 'active' && !gmIds.has(c.ownerId))
-    .sort((a, b) => (a.ownerId === me) - (b.ownerId === me) || String(a.name).localeCompare(String(b.name)));
+    .sort((a, b) => Number(a.ownerId === me) - Number(b.ownerId === me) || String(a.name).localeCompare(String(b.name)));
 }

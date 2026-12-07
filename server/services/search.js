@@ -5,13 +5,19 @@ import { list as listChars } from './characters.js';
 import { str } from '../lib/validate.js';
 import { offTypesSql } from '../lib/modules.js';
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} q
+ * @param {{ limit?: number|string, types?: any }} [options]
+ */
 export function search(ctx, actor, q, { limit = 30, types } = {}) {
   const text = str(q, { name: 'recherche', min: 1, max: 200 });
   const p = { cid: actor.campaignId, ...sqlParams(actor), q: ftsQuery(text), like: `%${text.replace(/[%_]/g, '')}%` };
   // 2.6 (A14) : les entrées des modules éteints par le MJ n'apparaissent pas (elles restent dans la base)
   let typeSql = offTypesSql(ctx, actor.campaignId);
   if (types) { const ts = String(types).split(',').filter(Boolean).slice(0, 20); typeSql += ` AND e.type IN (${ts.map((_, i) => '@ty' + i).join(',')})`; ts.forEach((t, i) => { p['ty' + i] = t; }); }
-  const n = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 30));
+  const n = Math.min(100, Math.max(1, Number.parseInt(String(limit), 10) || 30));
   const rows = ctx.db.prepare(`
     SELECT e.*, u.display_name AS owner_name, bm25(entries_fts, 5.0, 1.0) AS score
     FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid JOIN users u ON u.id = e.owner_id

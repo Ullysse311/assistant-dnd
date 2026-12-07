@@ -426,6 +426,7 @@ export function regenMerge(cur, next, keep = 'items') {
 
 /** Données d'entrée « map » prêtes à enregistrer pour un modèle (généré ou édité). */
 export function modelToData(m, { fog = m.fogOn } = {}) {
+  /** @type {Record<string, any>} */
   const out = { ...encodeMap({ ...m, fogOn: !!fog }), width: m.width, height: m.height };
   if (m.gen) out.gen = m.gen;
   return out;

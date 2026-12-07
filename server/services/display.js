@@ -23,6 +23,11 @@ const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
 const mustGm = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.'); };
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ label?: string }} [options]
+ */
 export function create(ctx, actor, { label } = {}) {
   mustGm(actor);
   const n = ctx.db.prepare('SELECT COUNT(*) n FROM display_tokens WHERE campaign_id = ? AND revoked_at IS NULL').get(actor.campaignId).n;
@@ -290,7 +295,12 @@ export function inviteStatus(ctx, actor) {
   if (!x || x.until < now() || !inviteValid(ctx, i)) { if (x) tvInvites(ctx).delete(actor.campaignId); return { shown: false }; }
   return { shown: true, ref: x.hash.slice(0, 12), role: i.role, until: x.until, expiresAt: i.expires_at };
 }
-/** Le MJ montre une invitation de la campagne sur l'écran de table ({ token } : le jeton du lien qu'il vient de créer). */
+/**
+ * Le MJ montre une invitation de la campagne sur l'écran de table ({ token } : le jeton du lien qu'il vient de créer).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ token?: string }} [options]
+ */
 export function showInvite(ctx, actor, { token } = {}) {
   mustGm(actor);
   const t = String(token || '');

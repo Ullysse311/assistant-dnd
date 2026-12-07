@@ -52,9 +52,13 @@ const ok = (text, structuredContent) => ({ content: [{ type: 'text', text }], ..
 const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] });
 const tagsOf = (e) => (Array.isArray(e.data?.tags) ? e.data.tags : []);
 /** Erreur déjà rédigée dans la langue de l'utilisateur (non retraduite). */
-function localError(status, code, message) { const e = new AppError(status, code, message); e.localized = true; return e; }
+function localError(status, code, message) { const e = /** @type {AppError & { localized?: boolean }} */ (new AppError(status, code, message)); e.localized = true; return e; }
 
-/** Actions du moteur de règles, qu'il les expose en tableau [{name, fr, en, args}] ou en objet { nom: {…} }. */
+/**
+ * Actions du moteur de règles, qu'il les expose en tableau [{name, fr, en, args}] ou en objet { nom: {…} }.
+ * @param {any} R
+ * @returns {{ name: string, fr?: string, en?: string, args?: string, description?: string }[]}
+ */
 function actionList(R) {
   const A = R?.ACTIONS;
   if (!A) return [];
@@ -84,6 +88,7 @@ function derivedText(sheet, lang, T) {
   const atk = (d.attacks || []).map((w) => `${en ? w.nameEn || w.name : w.name || w.nameEn} ${sgn(w.hit - (d.d20malus || 0))} → ${w.dmg}${w.mastery ? ` (${w.mastery})` : ''}`);
   if (atk.length) out.push(`- ${en ? 'Attacks' : 'Attaques'} : ${atk.join(' ; ')}`.replace(' : ', en ? ': ' : ' : '));
   // 2.0 (R6) : vitesse (et son détail quand le moteur le donne), DD des sorts, emplacements, ressources restantes, bonus sourcés
+  /** @type {Record<string, any>} */
   const c = computed(R, sheet) || {};
   const C = en ? ': ' : ' : ';
   // distances en pieds pour un compte anglais, en mètres pour un compte français (comme sa fiche dans l'appli, QA MJ-24)
@@ -758,6 +763,7 @@ export function buildServer(ctx, user) {
     if (!srd.available(ctx, rule)) return fail(t.srdMissing);
     const attribution = srd.attributionOf(rule.ruleset);
     const kind = srdKindOf(kindIn);
+    /** @type {{ item: any, homebrew?: any, hidden?: boolean } | null} */
     const ref = rule.actor ? homebrew.getRef(ctx, rule.actor, kind, id) : (srd.get(ctx, kind, id, rule) ? { item: srd.get(ctx, kind, id, rule) } : null);
     const rec = ref?.item;
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);

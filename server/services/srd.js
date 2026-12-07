@@ -46,9 +46,18 @@ function load(dir) {
   return out;
 }
 
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ ruleset?: string }} [options]
+ */
 export function available(ctx, { ruleset } = {}) { return load(dirOf(ctx, ruleset)).ok; }
 
-/** Recherche : correspondance sur les noms anglais et français, les débuts de mot d'abord. */
+/**
+ * Recherche : correspondance sur les noms anglais et français, les débuts de mot d'abord.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {string} q
+ * @param {{ kind?: string, limit?: number|string, ruleset?: string }} [options]
+ */
 export function search(ctx, q, { kind, limit = 20, ruleset } = {}) {
   const { index } = load(dirOf(ctx, ruleset));
   const n = norm(q).trim();
@@ -66,18 +75,35 @@ export function search(ctx, q, { kind, limit = 20, ruleset } = {}) {
     scored.push([s, r]);
   }
   scored.sort((a, b) => b[0] - a[0]);
-  return scored.slice(0, Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20))).map(([, r]) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub }));
+  return scored.slice(0, Math.min(100, Math.max(1, Number.parseInt(String(limit), 10) || 20))).map(([, r]) => ({ kind: r.kind, id: r.id, en: r.en, fr: r.fr, sub: r.sub }));
 }
-/** Toutes les fiches d'un type (listes de sorts d'une classe pour le connecteur Claude, 2.0). */
+/**
+ * Toutes les fiches d'un type (listes de sorts d'une classe pour le connecteur Claude, 2.0).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} kind
+ * @param {{ ruleset?: string }} [options]
+ */
 export function all(ctx, kind, { ruleset } = {}) {
   const m = load(dirOf(ctx, ruleset)).byKind.get(kind);
   return m ? [...m.values()] : [];
 }
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} kind
+ * @param {string} id
+ * @param {{ ruleset?: string }} [options]
+ */
 export function get(ctx, kind, id, { ruleset } = {}) {
   const m = load(dirOf(ctx, ruleset)).byKind.get(kind);
   return m?.get(id) || null;
 }
-/** Texte lisible d'une fiche SRD (pour le connecteur Claude et l'IA), en français (en : version anglaise). */
+/**
+ * Texte lisible d'une fiche SRD (pour le connecteur Claude et l'IA), en français (en : version anglaise).
+ * @param {any} kind
+ * @param {any} rec
+ * @param {string} [lang]
+ * @param {{ ruleset?: string }} [options]
+ */
 export function toText(kind, rec, lang = 'fr', { ruleset } = {}) {
   if (!rec) return '';
   const en = lang === 'en';

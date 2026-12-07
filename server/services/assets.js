@@ -12,6 +12,7 @@ import { AUDIO_TYPES, isAudioMime, sniffAudio } from '../../shared/ambiance.js';
 
 export const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf', ...AUDIO_TYPES };
 // Signatures de fichiers : on ne fait pas confiance au type annoncé
+/** @type {[string, (b: Buffer) => boolean][]} */
 const MAGIC = [
   ['image/png', (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
   ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],

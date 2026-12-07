@@ -234,6 +234,10 @@ export async function run(ctx, actor, opts) {
  * La commande doit être comprise par la barre (parseCommand du moteur) ; sinon command = null. L'aperçu est calculé
  * sur une COPIE de la fiche du joueur (apply ne modifie jamais la fiche reçue) : rien n'est enregistré ici, le client
  * n'exécute la commande qu'après la confirmation du joueur.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} json
+ * @param {{ characterId?: string, lang?: string }} [options]
  */
 export function commandSuggestion(ctx, actor, json, { characterId, lang } = {}) {
   const L = (lang || actor.user?.lang) === 'en' ? 'en' : 'fr';

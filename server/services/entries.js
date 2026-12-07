@@ -173,11 +173,17 @@ export function invalidateNames(ctx) { nameCache.delete(ctx); }
 
 function rowById(ctx, id) { return ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id); }
 
-/** Liste filtrée et paginée des entrées lisibles. */
+/**
+ * Liste filtrée et paginée des entrées lisibles.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {Record<string, any>} [f] filtres (paramètres de la requête)
+ */
 export function list(ctx, actor, f = {}) {
   // revue serveur (2.10) : un paramètre répété (« ?owner=a&owner=b ») arrive en liste ; chaque filtre est lu en texte
   // (une liste liée telle quelle à SQLite donnait une erreur 500)
   const where = ['e.campaign_id = @cid', entryReadableSql('e')];
+  /** @type {Record<string, any>} */
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
   // 2.6 (A14) : entrées des modules éteints par le MJ écartées des listes (gardées dans la base, elles reviennent avec le module)
   const offSql = offTypesSql(ctx, actor.campaignId);
@@ -354,7 +360,14 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   return present(ctx, actor, row);
 }
 
-/** Mise à jour optimiste : ifVersion obligatoire pour éviter d'écraser le travail d'un autre. */
+/**
+ * Mise à jour optimiste : ifVersion obligatoire pour éviter d'écraser le travail d'un autre.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {any} input
+ * @param {{ ifVersion?: number }} [options]
+ */
 export function update(ctx, actor, id, input, { ifVersion } = {}) {
   const row = rowById(ctx, id);
   assertWriteEntry(ctx, actor, row);
@@ -546,7 +559,15 @@ function guardData(actor, row, before, after) {
   }
 }
 
-/** Publier / dépublier / partager : raccourci de update pour la visibilité. */
+/**
+ * Publier / dépublier / partager : raccourci de update pour la visibilité.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {string} visibility
+ * @param {any} [acl]
+ * @param {{ collab?: boolean }} [options]
+ */
 export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) {
   const row = rowById(ctx, id);
   assertReadEntry(ctx, actor, row);
@@ -564,7 +585,13 @@ export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) 
   return out;
 }
 
-/** Le MJ classe une question qu'on lui a posée (« Au MJ ») sans pouvoir modifier le texte du joueur. */
+/**
+ * Le MJ classe une question qu'on lui a posée (« Au MJ ») sans pouvoir modifier le texte du joueur.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ resolved?: boolean, answer?: string }} [options]
+ */
 export function gmResolve(ctx, actor, id, { resolved = true, answer } = {}) {
   const row = rowById(ctx, id);
   assertReadEntry(ctx, actor, row);

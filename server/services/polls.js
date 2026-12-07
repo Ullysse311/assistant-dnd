@@ -149,6 +149,9 @@ export function get(ctx, actor, id) {
 /**
  * Sondage du moment pour une soirée (celle demandée, sinon la soirée en cours) : l'ouvert, sinon le dernier fermé il y
  * a moins de deux minutes. { poll, sessionId, now }.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ sessionId?: string }} [options]
  */
 export function current(ctx, actor, { sessionId } = {}) {
   const s = liveSession(ctx, actor, sessionId);
@@ -158,7 +161,12 @@ export function current(ctx, actor, { sessionId } = {}) {
   return { poll: row && canReadEntry(ctx, actor, row) ? pollView(ctx, actor, row, t) : null, sessionId: s.id, now: new Date(t).toISOString() };
 }
 
-/** Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours. */
+/**
+ * Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ sessionId?: string }} [options]
+ */
 export function list(ctx, actor, { sessionId } = {}) {
   let sid = sessionId ? String(sessionId) : null;
   if (sid) { const s = rowOf(ctx, sid); if (!s || s.type !== 'session' || s.deleted_at || !canReadEntry(ctx, actor, s)) throw notFound('Session introuvable.'); }

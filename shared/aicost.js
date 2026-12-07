@@ -20,6 +20,7 @@ export const DEFAULT_PRICES = Object.freeze({
   'claude-haiku-4-5': [1, 5],
 });
 /** Modèle inconnu : estimation d'après sa famille, plutôt haute (mieux vaut surestimer un coût que le sous-estimer). */
+/** @type {[RegExp, number[]][]} */
 const FAMILIES = [[/fable|mythos/i, [10, 50]], [/opus/i, [5, 25]], [/sonnet/i, [3, 15]], [/haiku/i, [1, 5]]];
 export const FALLBACK_PRICE = Object.freeze([5, 25]);
 /** Jetons écrits dans le cache de l'API (× 1,25 du prix d'entrée) et lus depuis le cache (× 0,1). */

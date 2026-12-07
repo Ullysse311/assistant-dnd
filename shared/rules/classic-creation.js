@@ -77,7 +77,7 @@ export function classicAbilities(catalog, ch = {}) {
 
 // augmentation choisie contre une règle { fixed, choose: { n, amount, exclude } } (ou guidée : +2 et +1 à deux autres)
 function checkIncrease(rule, chosen, label, errors) {
-  const want = Object.fromEntries(Object.entries(chosen || {}).map(([k, v]) => [k, Math.trunc(Number(v) || 0)]).filter(([, v]) => v));
+  const want = Object.fromEntries(Object.entries(chosen || {}).map(([k, v]) => /** @type {[string, number]} */ ([k, Math.trunc(Number(v) || 0)])).filter(([, v]) => v));
   if (Object.keys(want).some((k) => !ABS.includes(k))) { E(errors, 'asi-ability', `${label.fr} : caractéristique inconnue.`, `${label.en}: unknown ability.`); return; }
   if (rule?.guided) {
     const v = Object.values(want).sort((a, b) => b - a);
@@ -86,7 +86,7 @@ function checkIncrease(rule, chosen, label, errors) {
   }
   const fixed = rule?.fixed || {}, ch = rule?.choose || { n: 0 };
   for (const [ab, n] of Object.entries(fixed)) if ((want[ab] || 0) < n) E(errors, 'asi-fixed', `${label.fr} : ${AB[ab][1]} +${n} (donné par ses traits).`, `${label.en}: ${AB[ab][0]} +${n} (from its traits).`);
-  const extra = ABS.map((ab) => [ab, (want[ab] || 0) - (fixed[ab] || 0)]).filter(([, n]) => n > 0);
+  const extra = ABS.map((ab) => /** @type {[string, number]} */ ([ab, (want[ab] || 0) - (fixed[ab] || 0)])).filter(([, n]) => n > 0);
   const ok = extra.length === (ch.n || 0) && extra.every(([ab, n]) => n === (ch.amount || 1) && !(ch.exclude || []).includes(ab));
   if (!ok) E(errors, 'asi-choose', `${label.fr} : ${ch.n || 0} autre(s) caractéristique(s) au choix, +${ch.amount || 1} chacune.`, `${label.en}: ${ch.n || 0} other ability score(s) of your choice, +${ch.amount || 1} each.`, { n: ch.n || 0 });
 }
@@ -141,7 +141,7 @@ export function validateClassicCreation(catalog, choices = {}, opts = {}) {
   const dup = taken.filter((x, i) => taken.indexOf(x) !== i);
   if (dup.length) E(warnings, 'skill-duplicate', `Compétence donnée deux fois : ${uniq(dup).join(', ')} (choisis-en une autre).`, `Skill granted twice: ${uniq(dup).join(', ')} (choose another one).`);
   // outils
-  for (const [k, label] of [['class', { fr: c?.fr || c?.en, en: c?.en }], ['background', { fr: `Historique ${bg?.fr || bg?.en}`, en: `${bg?.en} background` }]]) {
+  for (const [k, label] of /** @type {[string, { fr: string, en: string }][]} */ ([['class', { fr: c?.fr || c?.en, en: c?.en }], ['background', { fr: `Historique ${bg?.fr || bg?.en}`, en: `${bg?.en} background` }]])) {
     const rule = need.tools[k];
     if (!rule) continue;
     const v = arr(ch.tools?.[k]).map(slug);
@@ -229,7 +229,7 @@ function put(inv, id, qty, raw = null) {
 export function buildClassicCharacter(catalog, choices = {}, opts = {}) {
   const v = validateClassicCreation(catalog, choices, opts);
   if (!v.ok && !opts.force) {
-    const e = new RuleError(v.errors.map((x) => (opts.lang === 'en' ? x.en : x.fr)).join(' '), 'creation-invalid');
+    const e = /** @type {RuleError & { errors?: any[] }} */ (new RuleError(v.errors.map((x) => (opts.lang === 'en' ? x.en : x.fr)).join(' '), 'creation-invalid'));
     e.errors = v.errors;
     throw e;
   }

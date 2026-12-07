@@ -10,7 +10,10 @@ const int = (v, d = 0) => (Number.isFinite(Number(v)) && v !== '' && v !== null 
 const num = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
 
 // ------------------------------------------------------------ armes du SRD (p. 91)
-/** Propriétés d'arme reconnues (SRD 5.2.1 p. 89-90) : identifiant → [EN, FR, motif de reconnaissance]. */
+/**
+ * Propriétés d'arme reconnues (SRD 5.2.1 p. 89-90) : identifiant → [EN, FR, motif de reconnaissance].
+ * @type {Readonly<Record<string, [string, string, RegExp]>>}
+ */
 export const WEAPON_PROPS = Object.freeze({
   ammunition: ['Ammunition', 'Munitions', /ammunition|munition/i],
   finesse: ['Finesse', 'Finesse', /finesse/i],

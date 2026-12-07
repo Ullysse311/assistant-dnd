@@ -48,14 +48,25 @@ export function files(ctx, actor) {
   guard(ctx, actor);
   return fileRows(ctx, actor.campaignId).map((r) => fileOut(r, actor.campaignId));
 }
-/** Envoie un fichier audio (MJ) : reconnu par ses premiers octets, borné par MAX_AUDIO_MB et la place de la campagne. */
+/**
+ * Envoie un fichier audio (MJ) : reconnu par ses premiers octets, borné par MAX_AUDIO_MB et la place de la campagne.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ buffer?: any, name?: string }} [options]
+ */
 export function upload(ctx, actor, { buffer, name = '' } = {}) {
   guard(ctx, actor);
   const meta = assets.save(ctx, actor, { buffer, name: fileLabel(name) || 'audio', visibility: 'gm', audio: true });
   ctx.hub?.publish(actor.campaignId, { kind: 'ambiance', action: 'files' }, (a) => !!a.isGm);
   return { id: meta.id, name: meta.name, mime: meta.mime, size: meta.size, createdAt: meta.createdAt, url: meta.url };
 }
-/** Renomme un fichier audio (tout MJ de la campagne). */
+/**
+ * Renomme un fichier audio (tout MJ de la campagne).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ name?: string }} [options]
+ */
 export function renameFile(ctx, actor, id, { name } = {}) {
   guard(ctx, actor);
   const a = audioRow(ctx, actor, id);

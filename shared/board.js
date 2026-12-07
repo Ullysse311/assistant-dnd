@@ -75,7 +75,13 @@ export function nextName(base, names) {
   }
   return max ? `${b} ${max + 1}` : b;
 }
-/** count cases libres les plus proches de start (blocked(i) : case interdite ou occupée), de la plus proche à la plus lointaine. */
+/**
+ * count cases libres les plus proches de start (blocked(i) : case interdite ou occupée), de la plus proche à la plus lointaine.
+ * @param {any} g
+ * @param {number} start
+ * @param {number} count
+ * @param {(i: number) => boolean} [blocked]
+ */
 export function nearestFree(g, start, count, blocked = () => false) {
   if (start < 0 || start >= g.n) start = 0;
   const all = [];
@@ -253,6 +259,7 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
   try { b = normalizeBoard(board); } catch { b = normalizeBoard(null); }
   // vision (2.5) : sight = vue du groupe calculée avec toute la carte (services/vision.js) ; { level, lit, eyes, ambient, clock }
   if (full) return b.vision && sight?.level ? { ...b, sight: sightRle(sight.level), lit: litRle(sight.lit), eyes: sight.eyes, amb: sight.ambient } : b;
+  /** @type {(t: any) => boolean} */
   let shownAt = () => true;
   let rev = null;
   if (mapData && mapData.fog && mapData.fog.on) {
@@ -265,6 +272,7 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
   }
   // vision activée : un jeton (autre qu'un personnage) n'est envoyé que si une case de son emprise est vue par le
   // groupe (et révélée) ; sans vue calculable, aucun (on n'envoie jamais plus que ce que voit le groupe)
+  /** @type {(t: any) => boolean} */
   let seen = () => true;
   let level = null, vg = null;
   if (b.vision?.on) {

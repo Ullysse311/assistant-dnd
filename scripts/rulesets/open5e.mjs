@@ -323,6 +323,9 @@ if (rs.fill) {
   const F = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   const fc = F('srd-classes.json');
   const fidx = F('srd-index.json');
+  /**
+   * @type {(kind: string, keep?: (row: any[]) => boolean) => void}
+   */
   const takeIdx = (kind, keep = () => true) => { for (const r of fidx) if (r[0] === kind && keep(r)) { index.push(r); counts[kind] = (counts[kind] || 0) + 1; } };
   const take = (key, kind, from) => { if (out[key].length) return; out[key] = from; filled.push(kind); takeIdx(kind); };
   take('spells', 'sort', F('srd-sorts.json'));
