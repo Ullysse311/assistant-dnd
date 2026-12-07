@@ -11,6 +11,8 @@
   COMPOSE_FILE="$DEPLOY_DIR/docker-compose.yml"
   IMAGE="grimoire-app"
   MODE="${GRIMOIRE_MODE:-}"
+  # état d'une bascule sans coupure en cours (2.13, update.sh ; réglable seulement pour les tests)
+  BASCULE_DIR="${GRIMOIRE_BASCULE_DIR:-/var/lib/grimoire-bascule}"
 }
 
 # ---------------------------------------------------------------- messages
@@ -151,9 +153,12 @@ app_running() {
 }
 
 # Lance un script Node de l'application (chemin relatif à la racine du dépôt) avec sa configuration.
+# Pendant une fenêtre de retour (2.13), dans la version en service (conteneur relais) : même base, même dossier.
 run_app_node() {
   if [[ $MODE == docker ]]; then
-    if app_running; then
+    if [[ $(service_vivant) == relais ]]; then
+      compose_relais exec -T relais node "$@"
+    elif app_running; then
       compose exec -T app node "$@"
     else
       compose run --rm --no-deps -T app node "$@"
@@ -184,17 +189,15 @@ as_owner() {
 }
 
 # Attend que l'application réponde sur /api/health (délai en secondes, 120 par défaut ;
-# la variable HEALTH_TIMEOUT, si définie, remplace ce délai).
+# la variable HEALTH_TIMEOUT, si définie, remplace ce délai). $2 : service (app par défaut, ou relais).
 wait_healthy() {
-  local timeout=${HEALTH_TIMEOUT:-${1:-120}} waited=0 status=''
+  local timeout=${HEALTH_TIMEOUT:-${1:-120}} service=${2:-app} waited=0 status=''
   while ((waited < timeout)); do
     if [[ $MODE == docker ]]; then
-      local cid
-      cid=$(compose ps -q app 2>/dev/null || true)
-      if [[ -n $cid ]]; then
-        status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)
-        [[ $status == healthy ]] && return 0
-      fi
+      status=$(service_sante "$service")
+      [[ $status == healthy ]] && return 0
+      # le relais ne redémarre jamais tout seul : arrêté, il ne deviendra pas sain
+      [[ $service == relais && $status =~ ^(exited|dead)$ ]] && break
     else
       local port
       port=$(env_get PORT 3000)
@@ -207,10 +210,11 @@ wait_healthy() {
   return 1
 }
 
-# Version servie (champ version de /api/health), ou vide
+# Version servie (champ version de /api/health), ou vide ; $1 : service (app par défaut, ou relais)
 app_version() {
   if [[ $MODE == docker ]]; then
-    compose exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(j=>console.log(j.version||''),()=>{})" 2>/dev/null || true
+    local service=${1:-app}
+    compose_relais exec -T "$service" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(j=>console.log(j.version||''),()=>{})" 2>/dev/null || true
   else
     curl -fsS --max-time 5 "http://127.0.0.1:$(env_get PORT 3000)/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
   fi
@@ -233,4 +237,142 @@ take_lock() {
   local name=$1
   exec 9>"/run/lock/grimoire-$name.lock"
   flock -n 9 || die "Une autre opération « $name » est déjà en cours."
+}
+
+# ---------------------------------------------------------------- bascule sans coupure (2.13, update.sh)
+# La nouvelle version démarre dans le conteneur « relais » (profil « bascule » de docker-compose.yml), Caddy bascule
+# vers lui (UPSTREAM_HOST du Caddyfile, rechargé sans coupure), l'ancienne version se met en retrait (SIGUSR2) et reste
+# prête pour un retour instantané ; à la fin de la fenêtre, la nouvelle reprend le service « app ». L'état est noté dans
+# $BASCULE_DIR/etat (clé=valeur) : phase (demarrage, bascule, fenetre, fin), amont (app ou relais), versions, échéance.
+
+compose_relais() { compose --profile bascule "$@"; }
+
+# identifiant du conteneur d'un service (app ou relais), vide s'il n'existe pas
+service_cid() {
+  if [[ $1 == relais ]]; then compose_relais ps -q relais 2>/dev/null || true; else compose ps -q "$1" 2>/dev/null || true; fi
+}
+
+# santé du conteneur d'un service : healthy, starting, unhealthy, exited… (vide sans conteneur)
+service_sante() {
+  local cid
+  cid=$(service_cid "$1")
+  [[ -n $cid ]] || return 0
+  docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true
+}
+
+# image (identifiant) du conteneur d'un service, ou d'une étiquette d'image
+service_image() {
+  local cid
+  cid=$(service_cid "$1")
+  [[ -n $cid ]] && docker inspect -f '{{.Image}}' "$cid" 2>/dev/null
+}
+image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null; }
+
+bascule_get() { sed -n "s/^$1=//p" "$BASCULE_DIR/etat" 2>/dev/null | tail -n 1; }
+bascule_set() {
+  local f=$BASCULE_DIR/etat
+  mkdir -p "$BASCULE_DIR" && chmod 700 "$BASCULE_DIR" || return 1
+  { grep -v "^$1=" "$f" 2>/dev/null || true; printf '%s=%s\n' "$1" "$2"; } >"$f.tmp" && mv -f "$f.tmp" "$f"
+}
+bascule_effacer() { rm -f -- "$BASCULE_DIR/etat" "$BASCULE_DIR/etat.tmp"; }
+bascule_ouverte() { [[ -s $BASCULE_DIR/etat ]]; }
+
+# amont de Caddy en ce moment (noté après chaque rechargement réussi) : relais pendant une bascule, sinon app
+caddy_amont() {
+  local a
+  a=$(bascule_get amont)
+  [[ $a == relais ]] && printf relais || printf app
+}
+# service qui reçoit le trafic : relais pendant une fenêtre de retour (s'il tourne), sinon app
+service_vivant() {
+  if [[ $MODE == docker && $(caddy_amont) == relais && -n $(service_cid relais) ]]; then printf relais; else printf app; fi
+}
+
+# recharge Caddy sans coupure vers l'amont donné (app ou relais) : le Caddyfile lit {$UPSTREAM_HOST:app}, développé
+# par « caddy reload » avec l'environnement de la commande. Un redémarrage de Caddy revient toujours à « app ».
+caddy_vers() {
+  compose exec -T caddy env "UPSTREAM_HOST=$1" caddy reload --config /etc/caddy/Caddyfile >/dev/null || return 1
+  bascule_ouverte && bascule_set amont "$1"
+  return 0
+}
+# recharge Caddy en gardant l'amont actuel (environnement d'essai, réglages modifiés pendant une bascule)
+caddy_recharger() { caddy_vers "$(caddy_amont)"; }
+# la configuration active de Caddy (lue par son API d'administration, dans son conteneur) envoie-t-elle à cet amont ?
+caddy_sert() {
+  compose exec -T caddy wget -q -O - http://localhost:2019/config/ 2>/dev/null | grep -q "\"dial\":\"$1:"
+}
+# Caddy joint-il ce service par le réseau interne ? (sa propre santé, vue depuis le conteneur de Caddy)
+caddy_joint() {
+  compose exec -T caddy wget -q -O - -T 5 "http://$1:3000/api/health" 2>/dev/null | grep -q '"ok":true'
+}
+# Caddy en service est-il prêt pour une bascule ? (conteneur en marche, Caddyfile qui lit UPSTREAM_HOST)
+caddy_pret_bascule() {
+  [[ -n $(compose ps -q --status running caddy 2>/dev/null) ]] &&
+    compose exec -T caddy grep -q 'UPSTREAM_HOST' /etc/caddy/Caddyfile >/dev/null 2>&1
+}
+
+# version servie au public, demandée à Caddy sur cette machine (HTTPS, sans dépendre du DNS) ; vide si injoignable
+version_publique() {
+  local d
+  d=$(env_get DOMAIN)
+  curl -fsSk --max-time 5 --resolve "$d:443:127.0.0.1" "https://$d/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
+}
+
+# la version de ce service sait-elle se mettre en retrait ? (2.13 : server/lib/relais.js dans l'image)
+sait_se_retirer() { compose_relais exec -T "$1" test -f server/lib/relais.js >/dev/null 2>&1; }
+# envoie un signal au processus de l'application d'un service (tini le transmet à Node)
+signaler() {
+  local cid
+  cid=$(service_cid "$1")
+  [[ -n $cid ]] && docker kill -s "$2" "$cid" >/dev/null 2>&1
+}
+# arrête puis retire le conteneur relais (arrêt doux : les requêtes en cours finissent)
+relais_retirer() { compose_relais rm -s -f relais >/dev/null 2>&1 || true; }
+
+# mémoire disponible (Mo), pour faire tourner deux versions côte à côte pendant la bascule
+memoire_libre_mo() { awk '/^MemAvailable:/ { print int($2 / 1024) }' "${GRIMOIRE_MEMINFO:-/proc/meminfo}" 2>/dev/null; }
+
+# fin de la fenêtre de retour programmée dans $1 minutes : update.sh --terminer, par une minuterie systemd (sinon un
+# processus détaché). Le journal va dans $BASCULE_DIR/journal.log.
+bascule_programmer() {
+  local m=$1 w=$BASCULE_DIR/terminer.sh unite
+  unite="grimoire-bascule-$(date +%Y%m%d%H%M%S)"
+  {
+    echo '#!/bin/bash'
+    # systemd-run ne transmet pas l'environnement : le dossier de la bascule et le mode sont écrits ici
+    printf 'export GRIMOIRE_BASCULE_DIR=%q GRIMOIRE_MODE=%q\n' "$BASCULE_DIR" "$MODE"
+    printf 'exec %q --terminer --yes >>%q 2>&1\n' "$DEPLOY_DIR/update.sh" "$BASCULE_DIR/journal.log"
+  } >"$w" && chmod 700 "$w" || return 1
+  if command -v systemd-run >/dev/null 2>&1 &&
+    systemd-run --quiet --collect --unit="$unite" --on-active="${m}min" --timer-property=AccuracySec=5s /bin/bash "$w" </dev/null >/dev/null 2>&1; then
+    bascule_set minuterie "systemd:$unite"
+  else
+    # 9>&- : le processus détaché ne doit pas garder le verrou d'update.sh (take_lock, descripteur 9) pendant la
+    # fenêtre, sinon --retour et --terminer le trouveraient pris
+    # shellcheck disable=SC2016 # $0 : développé par le bash détaché
+    setsid nohup /bin/bash -c 'sleep "$1"; exec /bin/bash "$0"' "$w" "$((m * 60))" </dev/null >/dev/null 2>&1 9>&- &
+    bascule_set minuterie "pid:$!"
+  fi
+}
+bascule_minuterie_annuler() {
+  local m
+  m=$(bascule_get minuterie)
+  case $m in
+    systemd:*) systemctl stop "${m#systemd:}.timer" >/dev/null 2>&1 || true ;;
+    # le processus détaché est chef de son groupe (setsid) : on arrête le groupe entier (bash et son sleep)
+    pid:*) [[ ${m#pid:} == "$$" ]] || kill -- "-${m#pid:}" 2>/dev/null || kill "${m#pid:}" 2>/dev/null || true ;;
+  esac
+}
+
+# avant une restauration (restore.sh) : une bascule en cours est abandonnée (Caddy revient à app, relais arrêté)
+bascule_interrompre() {
+  [[ $MODE == docker ]] || return 0
+  bascule_ouverte || [[ -n $(service_cid relais) ]] || return 0
+  warn "Bascule en cours interrompue : Caddy revient au service app et le conteneur relais s'arrête."
+  bascule_minuterie_annuler
+  if [[ $(caddy_amont) == relais ]] || ! bascule_ouverte; then
+    caddy_vers app || compose up -d --no-build --force-recreate caddy >/dev/null 2>&1 || true
+  fi
+  relais_retirer
+  bascule_effacer
 }

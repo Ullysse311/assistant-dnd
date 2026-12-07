@@ -155,7 +155,7 @@ const EXACT = {
   'Environnement d’essai : rien n’est envoyé sur Slack.': 'Trial environment: nothing is sent to Slack.',
   'Environnement d’essai : aucun courriel n’est envoyé.': 'Trial environment: no email is sent.',
   'Slack ne répond pas.': 'Slack is not responding.', 'Slack n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Slack is not set up for this campaign (the GM adds a webhook in the settings).',
-  'Erreur interne du serveur.': 'Internal server error.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
+  'Erreur interne du serveur.': 'Internal server error.', 'Le disque du serveur est plein : rien n’a été enregistré. Préviens l’administrateur.': 'The server’s disk is full: nothing was saved. Please tell the administrator.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
   'Route inconnue.': 'Unknown route.', 'Trop de requêtes. Patiente un instant.': 'Too many requests. Please wait a moment.', 'Trop de tentatives. Réessaie dans une minute.': 'Too many attempts. Try again in a minute.',
   // 2.0 : administration, réinitialisation, écran de table, bonus du MJ, import « … HQ »
   'Trop de tentatives sur ce compte. Réessaie dans quelques minutes.': 'Too many attempts on this account. Try again in a few minutes.',

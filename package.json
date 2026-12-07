@@ -23,7 +23,8 @@
     "backup": "node scripts/backup.mjs",
     "release": "node scripts/release.mjs",
     "serveur": "node scripts/serveur.mjs",
-    "fonts": "node scripts/fonts.mjs"
+    "fonts": "node scripts/fonts.mjs",
+    "banc:fiche": "node scripts/banc-fiche.mjs"
   },
   "author": "",
   "license": "UNLICENSED",

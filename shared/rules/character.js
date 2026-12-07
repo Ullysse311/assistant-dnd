@@ -27,6 +27,7 @@ import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls
 import { normalizeCreatures } from '../creatures.js';
 import { CREATURE_ACTIONS } from './creatures.js';
 import { CHRONICLE_ACTIONS } from './chronicle.js'; // 2.8 (J7) : chronique du personnage
+import { moteurIncremental } from './incremental.js'; // 2.13 (BK10) : calcul incrémental de derive()
 import { isClassicRuleset, isClassicId, classicSheetInfo, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
 
 // ------------------------------------------------------------ référentiels
@@ -377,131 +378,194 @@ const ABILITY_NAMES = Object.fromEntries(ABILITIES.map((a) => [a.id, { en: a.en,
 
 /** Valeurs dérivées d'une fiche (ne la modifie pas). Chaque élément nommé porte `en` et `fr` (voir label()).
  *  2.0 : détail des calculs (breakdown), bonus sourcés, effets des états et aptitudes sur les jets (adv, dis, autoFail),
- *  frappe à mains nues, Arts martiaux, options d'attaque, aptitudes en un geste, XP, équipement porté. */
-export function derive(sheet) {
-  const s = sync(normalize(clone(sheet || {}))); // copie complétée : tolère les fiches anciennes ou partielles
-  const lvl = s.classes.length ? clamp(s.classes.reduce((t, e) => t + e.level, 0), 1, 20) : s.level;
-  const pb = profBonus(lvl), md = mods(s);
-  const profs = saveProfList(s);
-  const incap = isIncap(s);
-  const mcx = modsContext(s); // effets sur les jets : calculés une fois pour toute la fiche
-  // Aura of Protection (paladin 6, p. 55) : + Cha (min +1) aux sauvegardes du paladin, sauf s'il est Incapable d'agir
-  const aura = classLevel(s, 'paladin') >= 6 ? Math.max(1, md.cha) : 0;
-  const allSaves = collectBonuses(s, 'saves');
-  const saves = Object.fromEntries(ABILITY_IDS.map((a) => {
-    const parts = [{ en: ABILITY_NAMES[a].en, fr: ABILITY_NAMES[a].fr, value: md[a] }];
-    if (profs.has(a)) parts.push({ en: 'Proficiency', fr: 'Maîtrise', value: pb });
-    if (aura && !incap) parts.push({ en: 'Aura of Protection', fr: 'Aura de protection', value: aura });
-    parts.push(...allSaves.parts, ...collectBonuses(s, `save.${a}`).parts);
-    const m = rollMods(s, { kind: 'save', ability: a }, mcx);
-    return [a, { bonus: parts.reduce((t, p) => t + p.value, 0), prof: profs.has(a), ...ABILITY_NAMES[a], parts,
-      ...(m.adv ? { adv: true } : {}), ...(m.dis ? { dis: true } : {}), ...(m.autoFail ? { autoFail: true } : {}), why: [...m.advWhy, ...m.disWhy, ...m.failWhy].map((w) => w.id) }];
-  }));
-  const joat = classLevel(s, 'bard') >= 2 ? Math.floor(pb / 2) : 0; // Touche-à-tout
-  // Ordre divin « Thaumaturge » (clerc 1, p. 37) : tests d'Intelligence (Arcanes ou Religion) ; Ordre primitif « Mage »
-  // (druide 1, p. 42) : Arcanes ou Nature ; bonus = modificateur de Sagesse (minimum +1), sans condition (audit 2.0, N2)
-  const orders = (s.build && s.build.options) || {};
-  const orderB = {};
-  const orderPart = (en, fr) => ({ id: `order-${en.toLowerCase()}`, en, fr, value: Math.max(1, md.wis), source: 'class' });
-  const addOrder = (k, part) => { (orderB[k] = orderB[k] || []).push(part); };
-  if (classLevel(s, 'cleric') && orders['divine-order'] === 'thaumaturge') for (const k of ['arcana', 'religion']) addOrder(k, orderPart('Thaumaturge', 'Thaumaturge'));
-  if (classLevel(s, 'druid') && orders['primal-order'] === 'magician') for (const k of ['arcana', 'nature']) addOrder(k, orderPart('Magician', 'Mage'));
-  const skills = {};
-  for (const sk of SKILLS) {
-    const p = s.skills[sk.id] || 0;
-    const extra = collectBonuses(s, `skill.${sk.id}`);
-    const ob = orderB[sk.id] || [];
-    const m = rollMods(s, { kind: 'check', ability: sk.ab, skill: sk.id, proficient: p > 0 }, mcx);
-    skills[sk.id] = { bonus: md[sk.ab] + p * pb + (p ? 0 : joat) + extra.total + ob.reduce((t, x) => t + x.value, 0), prof: p, ab: sk.ab, en: sk.en, fr: sk.fr,
-      ...(extra.parts.length || ob.length ? { bonusParts: [...extra.parts, ...ob] } : {}), ...(m.adv ? { adv: true } : {}), ...(m.dis ? { dis: true } : {}), ...(m.minD20 ? { minD20: m.minD20 } : {}) };
-  }
-  const exh = s.exhaustion;
-  const sp0 = speedInfo(s, { level: lvl });
-  const speeds = sp0.speeds;
-  const innate = hasEffect(s, 'innate-sorcery') ? 1 : 0; // Innate Sorcery (p. 65) : DD des sorts d'ensorceleur +1
-  const dcB = collectBonuses(s, 'spellDc'), saB = collectBonuses(s, 'spellAttack');
-  const spellcasting = s.classes.filter((e) => spellAbility(e) && casterType(e)).map((e) => {
-    const ab = spellAbility(e);
-    const c = getClass(e.id);
-    return { classId: e.id, en: c?.en || e.id, fr: c?.fr || e.id, ability: ab, dc: 8 + md[ab] + pb + dcB.total + (e.id === 'sorcerer' ? innate : 0), attack: md[ab] + pb + saB.total };
-  });
-  const sp = s.classes.length ? spellSlots(s.classes) : null;
-  const slots = Object.entries(s.slots).map(([l, v]) => {
-    const max = sp ? sp.slots[Number(l) - 1] || 0 : v.max;
-    return { level: Number(l), max, extra: v.extra || 0, used: v.used, available: Math.max(0, max + (v.extra || 0) - v.used) };
-  }).filter((x) => x.max + x.extra > 0).sort((a, b) => a.level - b.level);
-  const ps = s.pactSlots;
-  const classStatsOut = {};
-  for (const e of s.classes) {
-    const st = classStats(e.id, e.level);
-    if (e.id === 'rogue') Object.assign(st, { sneakAttack: `${st.sneakAttack}d6`, sneakDice: st.sneakAttack, dc: 8 + md.dex + pb });
-    if (e.id === 'monk') Object.assign(st, { martialArts: `d${st.martialArts}`, dc: 8 + md.wis + pb });
-    if (e.id === 'bard') st.inspirationDie = `d${st.inspirationDie}`;
-    if (e.id === 'cleric' && st.divineSparkDice) st.divineSpark = `${st.divineSparkDice}d8`;
-    classStatsOut[e.id] = st;
-  }
-  const atk = buildAttacks(s, { mods: md, pb, level: lvl });
-  const species = getSpecies(s.species);
-  const ini = initiativeInfo(s, { mods: md, pb });
-  const acD = acDetail(s, md);
-  const acManual = s.acMode === 'manual';
-  const acParts = acManual ? [{ en: 'AC (entered)', fr: 'CA saisie', value: s.ac, kind: 'base' }, ...collectBonuses(s, 'ac', { legacy: false }).parts] : acD.parts;
-  const ac = acManual ? acParts.reduce((t, p) => t + p.value, 0) : acD.value;
-  // Perception passive (p. 186) : 10 + bonus du test ; +5 avec avantage, −5 avec désavantage ; bonus « passive.<id> »
-  const passive = {};
-  for (const id of ['perception', 'insight', 'investigation']) {
-    const k = skills[id];
-    passive[id] = 10 + k.bonus + (k.adv ? 5 : k.dis ? -5 : 0) + collectBonuses(s, `passive.${id}`).total;
-  }
-  const deathB = [...allSaves.parts, ...(aura && !incap ? [{ en: 'Aura of Protection', fr: 'Aura de protection', value: aura }] : [])];
-  const dm = rollMods(s, { kind: 'death' }, mcx);
-  const resist = declaredResistances(s).map((x) => x.type);
-  const { armor: wornArmor, shield: wornShield } = wornGear(s);
-  const warnings = [...acD.warnings, ...atk.warnings];
-  if (hasFeat(s, 'tough')) warnings.push({ code: 'tough-not-srd', en: 'Tough is not in the SRD 5.2.1: its Hit Points are not added automatically (declare an hpMax bonus if your table uses it).', fr: 'Tough (Robuste) n’est pas dans le SRD 5.2.1 : ses PV ne sont pas ajoutés automatiquement (déclare un bonus de PV max si ta table l’utilise).' });
-  const hpParts = [{ en: 'Hit Points', fr: 'Points de vie', value: s.hp.max - s.hpMaxBonus, kind: 'base' }, ...collectBonuses(s, 'hpMax', { level: lvl }).parts];
-  const weight = (s.inventory || []).reduce((t, it) => t + (Number(it.weight) || 0) * (it.qty || 0), 0) + COIN_ORDER.reduce((t, c) => t + (s.money[c] || 0), 0) / 50;
-  // capacité de port (p. 178) ; Powerful Build du Goliath (p. 86) : « count as one size larger » (audit 2.0, N19)
-  const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'], CARRY = { Tiny: 7.5, Small: 15, Medium: 15, Large: 30, Huge: 60, Gargantuan: 120 };
-  let sizeKey = SIZES.find((z) => norm(str(s.size)).startsWith(z.toLowerCase())) || 'Medium';
-  if (species?.id === 'goliath') sizeKey = SIZES[Math.min(SIZES.length - 1, SIZES.indexOf(sizeKey) + 1)];
-  const mult = CARRY[sizeKey] || 15;
+ *  frappe à mains nues, Arts martiaux, options d'attaque, aptitudes en un geste, XP, équipement porté.
+ *  2.13 (BK10) : calcul incrémental (incremental.js) : une fiche déjà calculée est reprise, et après un geste seules les
+ *  étapes qui lisent un champ changé sont recalculées ; mêmes résultats exactement (deriveDirect = calcul complet). */
+export function derive(sheet) { return MOTEUR_FICHE.calculer(sheet); }
+/** Calcul complet de derive(), sans mémoire (référence du test d'équivalence et du banc) ; `{ geler: true }` (tests) : la
+ *  fiche complétée est gelée pendant le calcul, pour prouver qu'aucune étape ne la modifie. */
+export function deriveDirect(sheet, opts) { return MOTEUR_FICHE.direct(sheet, opts); }
+
+/** Bases communes aux étapes : niveau de personnage, bonus de maîtrise, modificateurs. */
+const bases = (s) => { const lvl = s.classes.length ? clamp(s.classes.reduce((t, e) => t + e.level, 0), 1, 20) : s.level; return { lvl, pb: profBonus(lvl), md: mods(s) }; };
+const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'], CARRY = { Tiny: 7.5, Small: 15, Medium: 15, Large: 30, Huge: 60, Gargantuan: 120 };
+
+/** Étapes de derive() : chacune ne lit que la fiche complétée (jamais une autre étape), et ne la modifie pas. */
+const ETAPES_FICHE = [
+  // sauvegardes, compétences, perceptions passives et jets contre la mort (effets sur les jets calculés une fois)
+  { nom: 'jets', f(s) {
+    const { pb, md } = bases(s);
+    const profs = saveProfList(s);
+    const incap = isIncap(s);
+    const mcx = modsContext(s); // effets sur les jets : calculés une fois pour toute la fiche
+    // Aura of Protection (paladin 6, p. 55) : + Cha (min +1) aux sauvegardes du paladin, sauf s'il est Incapable d'agir
+    const aura = classLevel(s, 'paladin') >= 6 ? Math.max(1, md.cha) : 0;
+    const allSaves = collectBonuses(s, 'saves');
+    const saves = Object.fromEntries(ABILITY_IDS.map((a) => {
+      const parts = [{ en: ABILITY_NAMES[a].en, fr: ABILITY_NAMES[a].fr, value: md[a] }];
+      if (profs.has(a)) parts.push({ en: 'Proficiency', fr: 'Maîtrise', value: pb });
+      if (aura && !incap) parts.push({ en: 'Aura of Protection', fr: 'Aura de protection', value: aura });
+      parts.push(...allSaves.parts, ...collectBonuses(s, `save.${a}`).parts);
+      const m = rollMods(s, { kind: 'save', ability: a }, mcx);
+      return [a, { bonus: parts.reduce((t, p) => t + p.value, 0), prof: profs.has(a), ...ABILITY_NAMES[a], parts,
+        ...(m.adv ? { adv: true } : {}), ...(m.dis ? { dis: true } : {}), ...(m.autoFail ? { autoFail: true } : {}), why: [...m.advWhy, ...m.disWhy, ...m.failWhy].map((w) => w.id) }];
+    }));
+    const joat = classLevel(s, 'bard') >= 2 ? Math.floor(pb / 2) : 0; // Touche-à-tout
+    // Ordre divin « Thaumaturge » (clerc 1, p. 37) : tests d'Intelligence (Arcanes ou Religion) ; Ordre primitif « Mage »
+    // (druide 1, p. 42) : Arcanes ou Nature ; bonus = modificateur de Sagesse (minimum +1), sans condition (audit 2.0, N2)
+    const orders = (s.build && s.build.options) || {};
+    const orderB = {};
+    const orderPart = (en, fr) => ({ id: `order-${en.toLowerCase()}`, en, fr, value: Math.max(1, md.wis), source: 'class' });
+    const addOrder = (k, part) => { (orderB[k] = orderB[k] || []).push(part); };
+    if (classLevel(s, 'cleric') && orders['divine-order'] === 'thaumaturge') for (const k of ['arcana', 'religion']) addOrder(k, orderPart('Thaumaturge', 'Thaumaturge'));
+    if (classLevel(s, 'druid') && orders['primal-order'] === 'magician') for (const k of ['arcana', 'nature']) addOrder(k, orderPart('Magician', 'Mage'));
+    const skills = {};
+    for (const sk of SKILLS) {
+      const p = s.skills[sk.id] || 0;
+      const extra = collectBonuses(s, `skill.${sk.id}`);
+      const ob = orderB[sk.id] || [];
+      const m = rollMods(s, { kind: 'check', ability: sk.ab, skill: sk.id, proficient: p > 0 }, mcx);
+      skills[sk.id] = { bonus: md[sk.ab] + p * pb + (p ? 0 : joat) + extra.total + ob.reduce((t, x) => t + x.value, 0), prof: p, ab: sk.ab, en: sk.en, fr: sk.fr,
+        ...(extra.parts.length || ob.length ? { bonusParts: [...extra.parts, ...ob] } : {}), ...(m.adv ? { adv: true } : {}), ...(m.dis ? { dis: true } : {}), ...(m.minD20 ? { minD20: m.minD20 } : {}) };
+    }
+    // Perception passive (p. 186) : 10 + bonus du test ; +5 avec avantage, −5 avec désavantage ; bonus « passive.<id> »
+    const passive = {};
+    for (const id of ['perception', 'insight', 'investigation']) {
+      const k = skills[id];
+      passive[id] = 10 + k.bonus + (k.adv ? 5 : k.dis ? -5 : 0) + collectBonuses(s, `passive.${id}`).total;
+    }
+    const deathB = [...allSaves.parts, ...(aura && !incap ? [{ en: 'Aura of Protection', fr: 'Aura de protection', value: aura }] : [])];
+    const dm = rollMods(s, { kind: 'death' }, mcx);
+    return { saves, skills, passive, aura, incap, deathB, dm };
+  } },
+  { nom: 'vitesse', f(s) { return speedInfo(s, { level: bases(s).lvl }); } },
+  { nom: 'sorts', f(s) {
+    const { pb, md } = bases(s);
+    const innate = hasEffect(s, 'innate-sorcery') ? 1 : 0; // Innate Sorcery (p. 65) : DD des sorts d'ensorceleur +1
+    const dcB = collectBonuses(s, 'spellDc'), saB = collectBonuses(s, 'spellAttack');
+    const spellcasting = s.classes.filter((e) => spellAbility(e) && casterType(e)).map((e) => {
+      const ab = spellAbility(e);
+      const c = getClass(e.id);
+      return { classId: e.id, en: c?.en || e.id, fr: c?.fr || e.id, ability: ab, dc: 8 + md[ab] + pb + dcB.total + (e.id === 'sorcerer' ? innate : 0), attack: md[ab] + pb + saB.total };
+    });
+    const sp = s.classes.length ? spellSlots(s.classes) : null;
+    const slots = Object.entries(s.slots).map(([l, v]) => {
+      const max = sp ? sp.slots[Number(l) - 1] || 0 : v.max;
+      return { level: Number(l), max, extra: v.extra || 0, used: v.used, available: Math.max(0, max + (v.extra || 0) - v.used) };
+    }).filter((x) => x.max + x.extra > 0).sort((a, b) => a.level - b.level);
+    const ps = s.pactSlots;
+    return { dcB, saB, spellcasting, casterLevel: sp ? sp.casterLevel : 0, slots, pact: { max: ps.max, used: ps.used, available: Math.max(0, ps.max - ps.used), level: ps.level } };
+  } },
+  { nom: 'classes', f(s) {
+    const { pb, md } = bases(s);
+    const classStatsOut = {};
+    for (const e of s.classes) {
+      const st = classStats(e.id, e.level);
+      if (e.id === 'rogue') Object.assign(st, { sneakAttack: `${st.sneakAttack}d6`, sneakDice: st.sneakAttack, dc: 8 + md.dex + pb });
+      if (e.id === 'monk') Object.assign(st, { martialArts: `d${st.martialArts}`, dc: 8 + md.wis + pb });
+      if (e.id === 'bard') st.inspirationDie = `d${st.inspirationDie}`;
+      if (e.id === 'cleric' && st.divineSparkDice) st.divineSpark = `${st.divineSparkDice}d8`;
+      classStatsOut[e.id] = st;
+    }
+    return classStatsOut;
+  } },
+  { nom: 'attaques', f(s) { const { lvl, pb, md } = bases(s); return buildAttacks(s, { mods: md, pb, level: lvl }); } },
+  { nom: 'defense', f(s) {
+    const { pb, md } = bases(s);
+    const ini = initiativeInfo(s, { mods: md, pb });
+    const acD = acDetail(s, md);
+    const acManual = s.acMode === 'manual';
+    const acParts = acManual ? [{ en: 'AC (entered)', fr: 'CA saisie', value: s.ac, kind: 'base' }, ...collectBonuses(s, 'ac', { legacy: false }).parts] : acD.parts;
+    const ac = acManual ? acParts.reduce((t, p) => t + p.value, 0) : acD.value;
+    const resist = declaredResistances(s).map((x) => x.type);
+    const { armor: wornArmor, shield: wornShield } = wornGear(s);
+    return { ini, acD, acParts, ac, resist, wornArmor, wornShield };
+  } },
+  // le reste, en petites étapes : un geste courant (PV, argent, XP, aptitude utilisée) n'en recalcule qu'une
+  { nom: 'pv', f(s) {
+    const { lvl, md } = bases(s);
+    const hpParts = [{ en: 'Hit Points', fr: 'Points de vie', value: s.hp.max - s.hpMaxBonus, kind: 'base' }, ...collectBonuses(s, 'hpMax', { level: lvl }).parts];
+    return hpMaxParts(s, md, hpParts.slice(1));
+  } },
+  { nom: 'portage', f(s) {
+    const species = getSpecies(s.species);
+    const weight = (s.inventory || []).reduce((t, it) => t + (Number(it.weight) || 0) * (it.qty || 0), 0) + COIN_ORDER.reduce((t, c) => t + (s.money[c] || 0), 0) / 50;
+    // capacité de port (p. 178) ; Powerful Build du Goliath (p. 86) : « count as one size larger » (audit 2.0, N19)
+    let sizeKey = SIZES.find((z) => norm(str(s.size)).startsWith(z.toLowerCase())) || 'Medium';
+    if (species?.id === 'goliath') sizeKey = SIZES[Math.min(SIZES.length - 1, SIZES.indexOf(sizeKey) + 1)];
+    const mult = CARRY[sizeKey] || 15;
+    return { weight: Math.round(weight * 100) / 100, capacity: abilityCapacity(s.abilities.str, mult), drag: abilityCapacity(s.abilities.str, mult * 2) };
+  } },
+  { nom: 'xp', f(s) { return xpInfo(s, bases(s).lvl); } },
+  { nom: 'aptitudes', f(s) { return featureList(s); } },
+  { nom: 'fiche', f(s) {
+    const { pb, md } = bases(s);
+    return {
+      species: getSpecies(s.species),
+      classes: s.classes.map((e) => { const c = getClass(e.id); const sub = c?.subclasses[e.subclass]; return { ...e, en: c?.en || e.id, fr: c?.fr || e.id, hd: c?.hd || 8, subclassEn: sub?.en || e.subclass, subclassFr: sub?.fr || e.subclass }; }),
+      tools: s.tools.map((t) => { const ab = t.ability || t.ab || 'dex'; return { ...t, bonus: md[ab] + int(t.prof) * pb, en: t.nameEn || t.en || t.name || t.fr || '', fr: t.name || t.fr || t.nameEn || t.en || '' }; }),
+      attunementMax: s.classes.some((e) => e.id === 'rogue' && e.subclass === 'thief' && e.level >= 13) ? 4 : 3,
+      bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s) })),
+      tough: hasFeat(s, 'tough'),
+    };
+  } },
+];
+
+/** Résultat de derive() à partir de la fiche complétée et des étapes (mêmes clés, même ordre qu'avant la 2.13). */
+function assemblerFiche(s, r) {
+  const { lvl, pb, md } = bases(s);
+  const { saves, skills, passive, aura, incap, deathB, dm } = r.jets;
+  const sp0 = r.vitesse, so = r.sorts, atk = r.attaques, de = r.defense, dv = r.fiche;
+  const species = dv.species;
+  const warnings = [...de.acD.warnings, ...atk.warnings];
+  if (dv.tough) warnings.push({ code: 'tough-not-srd', en: 'Tough is not in the SRD 5.2.1: its Hit Points are not added automatically (declare an hpMax bonus if your table uses it).', fr: 'Tough (Robuste) n’est pas dans le SRD 5.2.1 : ses PV ne sont pas ajoutés automatiquement (déclare un bonus de PV max si ta table l’utilise).' });
   return {
     level: lvl, pb, mods: md, abilities: { ...s.abilities }, saves, skills,
     ruleset: s.ruleset || 'srd52', classic: classicSheetInfo(s), // 2.10 (T4) : version de règles de la fiche
-    init: ini.bonus, initiative: ini,
+    init: de.ini.bonus, initiative: de.ini,
     passive,
-    ac, acMode: s.acMode,
-    speed: sp0.value, speeds, speedZero: sp0.zero,
-    hp: { ...s.hp }, hpState: hpState(s), exhaustion: exh, d20malus: s.rules ? 0 : 2 * exh, // 2014 (T4) : effets par palier, sans −2 par niveau
+    ac: de.ac, acMode: s.acMode,
+    speed: sp0.value, speeds: sp0.speeds, speedZero: sp0.zero,
+    hp: { ...s.hp }, hpState: hpState(s), exhaustion: s.exhaustion, d20malus: s.rules ? 0 : 2 * s.exhaustion, // 2014 (T4) : effets par palier, sans −2 par niveau
     dead: isDead(s), dying: s.hp.current === 0 && !isDead(s) && !s.deathSaves.stable, stable: s.hp.current === 0 && s.deathSaves.stable,
     deathSave: { bonus: deathB.reduce((t, p) => t + p.value, 0), parts: deathB, ...(dm.adv ? { adv: true } : {}), ...(dm.dis ? { dis: true } : {}), nat20On: dm.advWhy.some((w) => w.id === 'survivor') ? 18 : 20 },
-    spellcasting, spellDc: spellcasting[0]?.dc ?? null, spellAttack: spellcasting[0]?.attack ?? null,
-    casterLevel: sp ? sp.casterLevel : 0, slots,
-    pact: { max: ps.max, used: ps.used, available: Math.max(0, ps.max - ps.used), level: ps.level },
+    spellcasting: so.spellcasting, spellDc: so.spellcasting[0]?.dc ?? null, spellAttack: so.spellcasting[0]?.attack ?? null,
+    casterLevel: so.casterLevel, slots: so.slots,
+    pact: so.pact,
     resources: Object.entries(s.resources).map(([id, r]) => ({ id, name: r.name, nameEn: r.nameEn, en: r.nameEn || r.name, fr: r.name || r.nameEn, max: r.max, used: r.used,
       value: r.kind === 'stock' ? r.value : r.max - r.used, recover: r.recover, pool: !!r.pool, auto: !!r.auto,
       ...(r.kind === 'stock' ? { kind: 'stock', ...(r.icon ? { icon: r.icon } : {}), ...(r.moods ? { moods: r.moods, mood: r.value <= 0 ? r.moods.zero || '' : r.value === 1 ? r.moods.one || '' : r.moods.other || '' } : {}) } : {}) })),
     hitDice: Object.entries(s.hitDice).map(([die, v]) => ({ die, max: v.max, used: v.used, available: v.max - v.used })),
-    classes: s.classes.map((e) => { const c = getClass(e.id); const sub = c?.subclasses[e.subclass]; return { ...e, en: c?.en || e.id, fr: c?.fr || e.id, hd: c?.hd || 8, subclassEn: sub?.en || e.subclass, subclassFr: sub?.fr || e.subclass }; }),
+    classes: dv.classes,
     species: species ? { id: species.id, en: species.en, fr: species.fr } : (s.species ? { id: s.species, en: s.species, fr: s.species } : null),
-    classStats: classStatsOut, attacks: atk.attacks, unarmed: atk.unarmed, grapple: atk.grapple, attackOptions: atk.options, critOn: atk.critOn, attacksPerAction: atk.attacksPerAction,
-    tools: s.tools.map((t) => { const ab = t.ability || t.ab || 'dex'; return { ...t, bonus: md[ab] + int(t.prof) * pb, en: t.nameEn || t.en || t.name || t.fr || '', fr: t.name || t.fr || t.nameEn || t.en || '' }; }),
-    attunementMax: s.classes.some((e) => e.id === 'rogue' && e.subclass === 'thief' && e.level >= 13) ? 4 : 3,
+    classStats: r.classes, attacks: atk.attacks, unarmed: atk.unarmed, grapple: atk.grapple, attackOptions: atk.options, critOn: atk.critOn, attacksPerAction: atk.attacksPerAction,
+    tools: dv.tools,
+    attunementMax: dv.attunementMax,
     luck: !!species?.luck, concentration: s.concentration,
     conditions: s.conditions.map((c) => { const i = conditionInfo(c.id); return { ...c, en: i ? i.en : c.name, fr: i ? i.fr : c.name }; }),
     auraOfProtection: aura && !incap ? aura : 0,
     // 2.0
-    bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s) })),
-    breakdown: { ac: acParts, speed: sp0.parts, init: ini.parts, hpMax: hpMaxParts(s, md, hpParts.slice(1)), saves: Object.fromEntries(ABILITY_IDS.map((a) => [a, saves[a].parts])),
-      spellDc: dcB.parts, spellAttack: saB.parts },
-    armor: { worn: wornArmor, shield: wornShield, trained: acD.trained },
-    features: featureList(s), effects: s.effects, resistances: resist,
-    xp: xpInfo(s, lvl),
-    carry: { weight: Math.round(weight * 100) / 100, capacity: abilityCapacity(s.abilities.str, mult), drag: abilityCapacity(s.abilities.str, mult * 2) },
+    bonuses: dv.bonuses,
+    breakdown: { ac: de.acParts, speed: sp0.parts, init: de.ini.parts, hpMax: r.pv, saves: Object.fromEntries(ABILITY_IDS.map((a) => [a, saves[a].parts])),
+      spellDc: so.dcB.parts, spellAttack: so.saB.parts },
+    armor: { worn: de.wornArmor, shield: de.wornShield, trained: de.acD.trained },
+    features: r.aptitudes, effects: s.effects, resistances: de.resist,
+    xp: r.xp,
+    carry: r.portage,
     warnings,
   };
 }
+
+/** Règles d'une fiche classique (2014) inscrites par normalize() : rejouées quand un résultat est repris tel quel. */
+const reglesClassiques = (s) => (s.rules && typeof s.rules === 'object' && isClassicRuleset(s.rules.ruleset) && Object.keys(s.rules.classes || {}).length ? s.rules : null);
+const MOTEUR_FICHE = moteurIncremental({
+  // copie complétée : tolère les fiches anciennes ou partielles (`copie` : relue depuis la clé exacte, identique à clone)
+  preparer: (sheet, copie) => sync(normalize(sheet ? copie ?? clone(sheet) : {})),
+  etapes: ETAPES_FICHE,
+  assembler: assemblerFiche,
+  souvenir: reglesClassiques,
+  apresReprise: (regles) => { if (regles) registerClassic(regles); },
+});
 const abilityCapacity = (str0, mult) => Math.round(str0 * mult * 10) / 10;
 const legacyBonusList = (s) => [
   ...(s.acBonus && s.acMode !== 'manual' ? [{ id: 'legacy-acBonus', target: 'ac', value: s.acBonus, label: '', source: 'other', legacy: true }] : []),

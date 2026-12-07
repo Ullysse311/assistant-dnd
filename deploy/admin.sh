@@ -18,11 +18,13 @@ detect_mode
 
 if [[ $MODE == docker ]]; then
   app_running || die "L'application ne tourne pas (cd $DEPLOY_DIR && docker compose up -d)."
+  # 2.13 : pendant la fenêtre de retour d'une mise à jour, la version en service est celle du conteneur relais
+  svc=$(service_vivant)
   # terminal interactif : saisie du mot de passe sans écho ; sinon (tube, cron) : -T
   if [[ -t 0 && -t 1 ]]; then
-    exec docker compose --project-directory "$DEPLOY_DIR" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec app node scripts/admin.mjs "$@"
+    exec docker compose --project-directory "$DEPLOY_DIR" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --profile bascule exec "$svc" node scripts/admin.mjs "$@"
   fi
-  exec docker compose --project-directory "$DEPLOY_DIR" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T app node scripts/admin.mjs "$@"
+  exec docker compose --project-directory "$DEPLOY_DIR" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --profile bascule exec -T "$svc" node scripts/admin.mjs "$@"
 fi
 cd "$ROOT_DIR"
 exec runuser -u grimoire -- env HOME=/var/lib/grimoire DATA_DIR="$(data_dir)" BASE_URL="$(env_get BASE_URL)" LOG_LEVEL=warn \

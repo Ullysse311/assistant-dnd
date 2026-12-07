@@ -17,7 +17,7 @@ node scripts/forge.mjs --liste                  # couches trouvées et contenu d
 | Niveau | Quand | Contenu | Durée visée |
 | --- | --- | --- | --- |
 | Éclair | à chaque commit | QA2, catalogue (QA1), tests unitaires des fichiers touchés depuis `main` | moins de 2 min |
-| Chantier | avant de rapporter une branche | Éclair avec **tous** les tests unitaires, plus QA4, QA5, QA6, QA8 (version courte, moins de 4 min), l'assemblage du client et les scénarios filtrés par `--e2e=<filtre>` | moins de 12 min |
+| Chantier | avant de rapporter une branche | Éclair avec **tous** les tests unitaires, plus QA4, QA5, QA6, QA8 (version courte, moins de 4 min), QA10 (version courte), l'assemblage du client et les scénarios filtrés par `--e2e=<filtre>` | moins de 15 min |
 | Version | avant chaque version | tout, sauf QA7 et l'endurance, scénarios complets (`--jobs=3`) | moins de 60 min |
 | Nuit | chaque nuit | tout ce qui est marqué `nuit` (mutation, données hostiles longues, endurance, charge, montées de version) | environ 3 h |
 
@@ -49,7 +49,7 @@ export async function lancer({ racine, niveau, journal }) { … }
 | QA7 | Évaluations avec Claude | seulement si Julien l'autorise (clé et plafond) |
 | QA8 | Temps réel et concurrence | `couches/qa8-temps-reel.mjs` (lot 1, chantier temps-reel-v2) : diffusion filtrée par connexion (canaris dans les flux, présence, gestes en direct), courses (butin, votes, deux MJ, même texte), coupure et reprise exacte comparée à un flux resté ouvert, hasard et horloge de test, et les scénarios `test_temps_reel.py` (cinq navigateurs : soirée courte au niveau chantier, courte et longue la nuit) |
 | QA9 | Affichage (captures, accessibilité, navigateurs) | prévue (lot 2) |
-| QA10 | Données et exploitation | prévue (lot 1) |
+| QA10 | Données et exploitation | `couches/qa10-exploitation.mjs` (lot 1, chantier exploitation-moteur) |
 | QA11 | Sondes de production | prévue (lot 8) ; tourne en production, hors de la Forge |
 | QA12 | Revue automatisée et porte de version | le lanceur et son rapport |
 
@@ -107,9 +107,22 @@ const lignes = paires(dimensions('chantier'), { graine: 1, completes: ['acteur',
 - **Migrations additives** : analyse du SQL de chaque migration (ni `DROP`, ni `RENAME`, ni `ALTER … DROP`, ni colonne ajoutée `NOT NULL` sans `DEFAULT`, `IF NOT EXISTS` sur chaque `CREATE`). Les migrations 001 et 004, publiées avant la règle, sont des exceptions justifiées : une migration publiée ne se modifie jamais.
 - **Insertions HTML échappées** (heuristique sur l'arbre syntaxique, analyseur d'ESLint) : champ écrit par les membres (`x.title`, `x.name`, `x.body`…) inséré dans un gabarit HTML sans `esc()`, `md()` ou `th()` ; variables de `t()` insérées telles quelles ; variable donnée à `innerHTML`, `outerHTML` ou `insertAdjacentHTML` ; titre ou corps d'une feuille.
 - **Aucun secret** : formats réels des clés (Anthropic, AWS, GitHub, Slack, Google, clés privées, mot de passe dans une adresse) ; valeurs vides pour les secrets de `deploy/.env.example`.
+- **Frontières des domaines** (2.13, BK5) : chaque service de `server/services` est rangé dans un domaine du manifeste `server/domaines.js`, et n'utilise d'un service d'un autre domaine que l'interface publique de ce domaine (`test/forge/lib/domaines.mjs` ; voir `docs/ARCHITECTURE.md`, « Modules de domaine »).
 - **Lint**, et **types** si `npm run typecheck` existe (ignoré proprement sinon).
 
 Les exceptions justifiées sont dans `test/forge/donnees/exceptions-qa2.json` (une raison par ligne). Un vrai défaut se corrige, avec un test qui l'aurait attrapé.
+
+## Données et exploitation (QA10)
+
+Ce qui arrive au serveur une fois installé, joué pour de vrai (`couches/qa10-exploitation.mjs`, outils dans `lib/exploitation-*.mjs` ; seule : `node test/forge/couches/qa10-exploitation.mjs [--niveau=…] [--parties=montees,sauvegarde,deploiement,charge,endurance,pannes,banc]`). Chaque serveur est un vrai `node server/index.js` dans son propre processus (environnement d'essai : aucune sortie ; boucle locale seulement).
+
+- **Montées de version** : pour chaque étiquette `v2.*` du dépôt (v2.0.0 à la dernière), le code de la version est reconstruit par `git archive` (le dépôt n'est pas touché), sa base de démo créée par son propre `scripts/dev-seed.mjs`, puis la version courante démarre dessus. Invariants : chaque table d'avant garde ses lignes (comptes, campagnes, membres et personnages à l'identique), base intègre, toutes les migrations du code appliquées une fois (un deuxième démarrage ne rejoue rien, les dates d'avant restent), connexion des comptes de démo, chaque fiche relue par son joueur et calculée par le moteur courant, entrées lisibles, une note et un geste écrits. **Version précédente sur la base migrée** : la dernière étiquette redémarre sur la base que la version courante vient de migrer (c'est ce qui se passe pendant une mise à jour sans coupure et lors d'un retour), lit, écrit, et la version courante relit ce qu'elle a écrit : une migration qui casserait l'ancienne version fait échouer QA10.
+- **Sauvegarde et restauration** : `deploy/backup.sh --manual` puis `deploy/restore.sh` (mode natif, avec de faux `systemctl`, `id` et `chown` qui pilotent un vrai serveur). L'archive contient exactement la base du serveur (empreinte table par table), les fichiers envoyés et le secret ; `restore.sh --check` la déclare utilisable ; après des changements, la restauration remet exactement ces données, garde de côté celles qu'elle remplace et le serveur redémarre.
+- **Déploiement et retour arrière** : les tests de `deploy/update.sh` avec de faux `docker`, `curl`, Caddy et systemd (`test/server/maj-bascule.test.js`, `relais.test.js`, `serveur-deploiement.test.js`). Au niveau Nuit (ou avec `GRIMOIRE_REPETITION_DOCKER=1` ; `0` l'empêche), la vraie répétition sous Docker (`lib/repetition-docker.mjs`, root, démon Docker et ports 80/443 libres, sinon sautée avec un avertissement) : 2.12.0 installée, puis mise à jour par l'`update.sh` de la 2.12, bascule sans coupure, retour, fin de fenêtre, version cassée (repli), fin automatique ; une sonde interroge `/api/health` par Caddy toutes les 100 ms, un flux temps réel et une écriture par seconde tournent pendant chaque étape ; aucune écriture acceptée ne doit manquer dans la base.
+- **Charge** : trois tables (un MJ, dix joueurs, une soirée et un combat chacune) jouent ensemble, chaque participant avec sa propre adresse (`X-Forwarded-For`, serveur en `TRUST_PROXY=loopback` comme derrière Caddy) et son flux temps réel, des spectateurs complètent jusqu'à 500 flux ; puis des rafales (les trente joueurs lancent un dé et relisent leur fiche au même instant). Exigé : 95 % des réponses sous 200 ms (soirée et rafales), aucune erreur, aucun flux coupé ni muet.
+- **Endurance** : la même soirée, plus calme, longtemps (90 s aux niveaux Chantier et Version, 2 h la nuit, `GRIMOIRE_ENDURANCE_MIN` pour une autre durée) ; la mémoire du serveur est relevée toutes les 2 s : la moyenne du dernier cinquième ne doit pas dépasser celle du premier de plus de 30 Mo ou 25 %.
+- **Pannes** : arrêt brutal (`SIGKILL`) pendant des écritures en rafale (3 fois, 10 la nuit) : base intègre, clés étrangères justes, chaque note confirmée présente, redémarrage normal ; disque plein (petit tmpfs dans un espace de noms de montage privé, `unshare`, Linux) : refus propre `507 disk_full`, serveur vivant qui lit encore, écritures qui reprennent dès que la place revient, base intègre.
+- **Banc du moteur** : `npm run banc:fiche` (fiche de niveau 20 multiclassée, calcul complet sous 5 ms au 95e centile).
 
 ## Rapport et porte de version (QA12)
 

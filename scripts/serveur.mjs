@@ -9,6 +9,8 @@
 //        --version-anterieure     accepte une archive plus ancienne que la version en service
 //   node scripts/serveur.mjs sauvegarde [--nouvelle]     copie ici la dernière sauvegarde du serveur (--nouvelle : en fait une avant)
 //   node scripts/serveur.mjs suivre                      réaffiche le journal de la dernière mise à jour (après une coupure)
+//   node scripts/serveur.mjs retour [--oui]              (2.13) pendant la fenêtre de retour d'une mise à jour sans coupure :
+//        revient tout de suite à la version d'avant, toujours en marche (sans redémarrage)
 //   node scripts/serveur.mjs copie                       copie quotidienne : rapatrie ici la dernière sauvegarde, range les
 //        anciennes (14 dernières + 1 par mois sur 12 mois), teste la restauration tous les 30 jours, le note sur le serveur
 //        --tester                 teste la restauration maintenant
@@ -429,6 +431,7 @@ export async function afficherEtat(ctx) {
   log.brut(`  Grimoire ${versionVue} : ${etat.sante === 'healthy' ? 'en service (healthy)' : `état « ${etat.sante || '?'} »`}${etat.version_code && etat.version_service && etat.version_code !== etat.version_service ? ` ; code sur le disque : ${etat.version_code}` : ''}`);
   log.brut(`  https://${config.domaine} : ${pub.ok ? `répond (${pub.version})` : `ne répond pas (${pub.erreur || `HTTP ${pub.status}`})`}`);
   log.brut(`  Disque libre : ${formatOctets(Number(etat.disque_libre))} ; redémarrage du système en attente : ${etat.redemarrage_requis === '1' ? 'oui' : 'non'}${etat.maj_en_cours === '1' ? ' ; MISE À JOUR EN COURS' : ''}`);
+  if (etat.bascule === '1') log.brut(`  ${texteBascule(ctx, etat)}`);
   log.brut(`  Dernière sauvegarde : ${etat.derniere_sauvegarde ? `${etat.derniere_sauvegarde} (${etat.derniere_sauvegarde_date})` : 'aucune'} ; copie hors serveur (rclone) : ${etat.hors_serveur === '1' ? 'oui' : 'non'}`);
   if (ovh) {
     log.brut(`OVH : VPS « ${ovh.vps.nom} » (${ovh.vps.etat})`);
@@ -455,6 +458,7 @@ export function planDeploiement({ config, etat, archive, ovh, options = {} }) {
   }
   if (sens === 0) avertissements.push(`Même version que celle en service (${enService}) : l’image sera reconstruite avec les derniers correctifs de Node.js et de Debian.`);
   if (etat.sante && etat.sante !== 'healthy') avertissements.push(`L’application n’est pas « healthy » avant la mise à jour (état : ${etat.sante}).`);
+  if (etat.bascule === '1') avertissements.push(`La fenêtre de retour de la mise à jour précédente (${etat.bascule_ancienne || '?'} → ${etat.bascule_nouvelle || '?'}) est encore ouverte : update.sh la fermera d’abord (la ${etat.bascule_nouvelle || 'nouvelle version'} reste en service).`);
   const instantane = Boolean(config.ovh) && !options['sans-instantane'];
   if (instantane) {
     if (ovh?.optionInstantane === false) erreurs.push(`L’option « instantané » n’est pas souscrite pour ${config.ovh.vps} : souscris-la dans l’espace client OVH, ou lance avec --sans-instantane.`);
@@ -470,7 +474,10 @@ export function planDeploiement({ config, etat, archive, ovh, options = {} }) {
       : `Instantané OVH du VPS ${config.ovh.vps} (aucun instantané existant)`);
   }
   etapes.push(`Envoi de ${archive.fichier} sur le serveur (empreinte SHA-256 vérifiée)`);
-  etapes.push('deploy/update.sh : sauvegarde, construction (3 à 5 min, le site reste en ligne), redémarrage (5 à 10 s de coupure), contrôle de santé, retour automatique à l’image précédente en cas d’échec');
+  // 2.13 (SV1) : un update.sh qui connaît la bascule sans coupure (celui du serveur, d'avant cette mise à jour, est celui qui tourne)
+  etapes.push(etat.bascule_ok === '1'
+    ? 'deploy/update.sh : sauvegarde, construction (3 à 5 min, le site reste en ligne), bascule sans coupure vers la nouvelle version (repli automatique : redémarrage de 5 à 10 s), contrôle de santé, retour automatique à l’image précédente en cas d’échec ; ensuite, retour instantané possible pendant la fenêtre de retour (node scripts/serveur.mjs retour)'
+    : 'deploy/update.sh : sauvegarde, construction (3 à 5 min, le site reste en ligne), redémarrage (5 à 10 s de coupure), contrôle de santé, retour automatique à l’image précédente en cas d’échec');
   etapes.push(`Contrôle de https://${config.domaine}/api/health (version ${archive.version} attendue)`);
   if (config.sauvegardes) etapes.push(`Copie de la sauvegarde d’avant mise à jour dans ${config.sauvegardes}`);
   return { erreurs, avertissements, etapes, enService, instantane };
@@ -536,6 +543,7 @@ export async function executerMiseAJour(ctx, mode, ...args) {
   let fin = null;
   let journal = null;
   let sauvegarde = null;
+  let fenetre = null; // 2.13 : minutes de la fenêtre de retour annoncée par update.sh
   const reperes = {};
   const r = await ctx.ssh.lancer(commandeDistante(ctx.config, mode, ...args), {
     entree: ctx.script(),
@@ -548,10 +556,12 @@ export async function executerMiseAJour(ctx, mode, ...args) {
       if (m2) { reperes[m2[1]] = m2[2].trim(); return; }
       const m = /Sauvegarde d'avant mise à jour : (\S+\.tar\.gz)/.exec(l) || /restore\.sh (\S+\.tar\.gz)/.exec(l);
       if (m) sauvegarde = m[1];
+      const f = /Retour instantané possible pendant (\d+) min/.exec(l);
+      if (f) fenetre = Number(f[1]);
       log.brut(`   │ ${l}`);
     },
   });
-  return { fin, journal, sauvegarde, reperes, code: r.code, stderr: r.stderr };
+  return { fin, journal, sauvegarde, fenetre, reperes, code: r.code, stderr: r.stderr };
 }
 
 export async function copierSauvegarde(ctx, quoi = 'derniere') {
@@ -917,12 +927,41 @@ export async function deployer(ctx, fichier, options = {}) {
   if (instantane) log.brut(`  Instantané OVH : ${instantane.creationDate ?? '?'} (« ${instantane.description ?? ''} »)`);
   if (maj.sauvegarde) log.brut(`  Sauvegarde d’avant mise à jour : ${maj.sauvegarde}${copie ? ` ; copie ici : ${copie.local}` : ''}`);
   log.brut('  Retour arrière, si besoin :');
+  if (maj.fenetre) log.brut(`    tout de suite, sans redémarrage (pendant ${maj.fenetre} min) : node scripts/serveur.mjs retour`);
   log.brut(`    code : node scripts/serveur.mjs deployer <archive de la ${plan.enService || 'version précédente'}> --version-anterieure`);
   if (maj.sauvegarde) log.brut(`    données (efface ce qui a été écrit depuis) : sudo ${config.racine}/deploy/restore.sh ${maj.sauvegarde}`);
   if (instantane) log.brut('    tout le VPS, en dernier recours : restaurer l’instantané dans l’espace client OVH (VPS → Instantané)');
   if (echec) throw new Arret(echec);
   log.ok(`Grimoire ${archive.version} en service.`);
   return { archive, plan, instantane, publique: pub, sauvegarde: maj.sauvegarde, copie };
+}
+
+/** Bascule en cours sur le serveur (2.13), en une ligne. */
+function texteBascule(ctx, etat) {
+  const fin = Number(etat.bascule_fin);
+  const reste = Number.isFinite(fin) && fin > 0 ? Math.max(0, Math.ceil((fin * 1000 - ctx.maintenant()) / 60_000)) : null;
+  return etat.bascule_phase === 'fenetre'
+    ? `Bascule sans coupure : ${etat.bascule_nouvelle || '?'} en service, ${etat.bascule_ancienne || '?'} prête pour un retour instantané${reste != null ? ` encore ${reste} min` : ''} (node scripts/serveur.mjs retour)`
+    : `Bascule sans coupure inachevée (phase « ${etat.bascule_phase || '?'} ») : la prochaine mise à jour la terminera d’abord (ou sudo ${ctx.config.racine}/deploy/update.sh --terminer)`;
+}
+
+/** Retour instantané à la version d'avant, pendant la fenêtre de retour d'une mise à jour sans coupure (2.13, SV1). */
+export async function retour(ctx, options = {}) {
+  const { log, config } = ctx;
+  const etat = await etatServeur(ctx);
+  if (etat.bascule_ok !== '1') throw new Arret('Ce serveur n’a pas encore la mise à jour sans coupure (update.sh d’avant la 2.13) : pour revenir en arrière, « deployer <archive précédente> --version-anterieure ».', 2);
+  if (etat.bascule !== '1' || etat.bascule_phase !== 'fenetre') throw new Arret('Aucune fenêtre de retour ouverte sur le serveur (la dernière mise à jour est terminée) : pour revenir en arrière, « deployer <archive précédente> --version-anterieure ».', 2);
+  if (etat.maj_en_cours === '1') throw new Arret('Une mise à jour est en cours sur le serveur (« node scripts/serveur.mjs suivre » pour la regarder).', 3);
+  log.brut(texteBascule(ctx, etat));
+  log.brut(`Retour : Caddy renvoie vers la ${etat.bascule_ancienne || 'version d’avant'} (toujours en marche, sans redémarrage), la ${etat.bascule_nouvelle || 'nouvelle version'} s’arrête. La base garde ce que la nouvelle version a écrit (comme un retour arrière classique).`);
+  if (!options.oui && !(await ctx.confirmer('Tape OUI pour revenir à la version d’avant : '))) throw new Arret('Annulé : rien n’a été modifié.', 3);
+  const maj = await executerMiseAJour(ctx, 'retour', horodatage(ctx.maintenant()));
+  if (maj.fin == null) throw new Arret(maj.journal ? 'Connexion interrompue pendant le retour, qui continue sur le serveur : « node scripts/serveur.mjs suivre » affiche la suite.' : `Le retour n’a pas pu être lancé : ${erreurSsh(maj)}`);
+  if (maj.fin !== '0') throw new Arret(`Le retour a échoué (code ${maj.fin}) : voir son journal ci-dessus (la nouvelle version reste en service).`);
+  const pub = await santePublique(ctx);
+  if (pub.ok) log.ok(`Retour fait : https://${config.domaine} répond en ${pub.version}.`);
+  else log.warn(`Retour fait, mais https://${config.domaine}/api/health ne répond pas d’ici (${pub.erreur || `HTTP ${pub.status}`}).`);
+  return { maj, publique: pub };
 }
 
 export async function suivre(ctx) {
@@ -1053,7 +1092,8 @@ detect_mode
 take_lock essai
 essai_compose() { docker compose --project-name ${ESSAI.projet} --project-directory "$E" -f "$E/docker-compose.yml" --env-file "$R/deploy/.env" "$@"; }
 caddy_pret() { grep -q '/etc/caddy/essai.d/' "$R/deploy/Caddyfile" 2>/dev/null && compose exec -T caddy test -d /etc/caddy/essai.d >/dev/null 2>&1; }
-caddy_recharger() { compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null; }
+# 2.13 : pendant la fenêtre de retour d'une mise à jour, Caddy sert le conteneur relais : le rechargement le garde
+caddy_recharger() { compose exec -T caddy env "UPSTREAM_HOST=$(declare -F caddy_amont >/dev/null && caddy_amont || echo app)" caddy reload --config /etc/caddy/Caddyfile >/dev/null; }
 `;
 
 /** Script qui prépare l'essai sur le serveur (copie des données, image, conteneur, adresse). */
@@ -1380,7 +1420,7 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
   const { values: o, positionals } = parsed;
   const [commande, ...reste] = positionals;
   if (o.help || !commande) { console.log(aide()); return o.help ? 0 : 2; }
-  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie', 'essai'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
+  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie', 'essai', 'retour'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
   const fichierConfig = o.config ? path.resolve(o.config) : CONFIG_DEFAUT;
   if (!fs.existsSync(fichierConfig)) throw new Arret(`Configuration introuvable : ${fichierConfig} (modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6).`, 2);
   const config = lireConfig(fs.readFileSync(fichierConfig, 'utf8'), fichierConfig);
@@ -1401,6 +1441,7 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
   else if (commande === 'deployer') await deployer(ctx, reste[0] && path.resolve(reste[0]), o);
   else if (commande === 'sauvegarde') await copierSauvegarde(ctx, o.nouvelle ? 'nouvelle' : 'derniere');
   else if (commande === 'copie') await copieQuotidienne(ctx, { tester: !!o.tester });
+  else if (commande === 'retour') await retour(ctx, o);
   else await suivre(ctx);
   return 0;
 }

@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { verifierImportsClient, verifierNomsInterdits, verifierMigrations, verifierSecrets } from '../lib/statique.mjs';
 import { analyserSource, fichiersClient } from '../lib/statique-html.mjs';
+import { verifierDomaines } from '../lib/domaines.mjs';
 
 export const couche = { code: 'QA2', nom: { fr: 'Contrat statique', en: 'Static contract' }, niveaux: ['eclair', 'chantier', 'version', 'nuit'], ordre: 10 };
 
@@ -97,6 +98,8 @@ export async function lancer({ racine, journal = () => {}, donnees = path.join(r
     ['secrets', 'aucun secret', () => verifierSecrets(racine, { exceptions: exc.secrets || [] })],
     ['lint', 'lint', () => verifierLint(racine)],
     ['types', 'types', () => verifierTypes(racine)],
+    // 2.13 (BK5) : frontières des modules de domaine (server/domaines.js)
+    ['domaines', 'frontières des domaines', () => verifierDomaines(racine)],
   ];
   const chiffres = {};
   const problemes = [];
