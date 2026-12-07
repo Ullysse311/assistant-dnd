@@ -12,7 +12,7 @@ import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
 import { pollView } from './pollview.js';
 
-export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll'];
+export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll', 'plan'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
 export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
 const MAX_BODY = 200000;
@@ -309,6 +309,8 @@ export function create(ctx, actor, input, { trusted = false } = {}) {
   if (v.type === 'trap' && !trusted) throw forbidden('Un piège maison se crée depuis la carte (Salles et pièges).');
   // sondage éclair (2.8, J8) : seulement par services/polls.js (soirée en cours, durée, un seul ouvert à la fois)
   if (v.type === 'poll' && !trusted) throw forbidden('Un sondage se pose depuis la soirée en cours.');
+  // plan de séance (2.9, M10) : seulement par services/scenes.js (scènes, fiches reliées et gestes validés par shared/scenes.js)
+  if (v.type === 'plan' && !trusted) throw forbidden('Un plan de séance se prépare depuis l’écran Scènes.');
   // préparatifs (2.4, J2) et trajet sur la carte de région (M5) d'une expédition : seulement par services/packing.js et
   // services/region.js ; MJ de la sortie et passation (2.6, M13) : seulement par services/gmteam.js
   if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; for (const k of GM_KEYS) delete v.data[k]; }
@@ -371,6 +373,8 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if ((v.type !== undefined && (v.type === 'trap') !== (row.type === 'trap')) || (row.type === 'trap' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un piège maison se modifie depuis la carte (Salles et pièges).');
   // sondage éclair (2.8, J8) : question, réponses, durée et votes tenus par services/polls.js ; rien ne se modifie ici
   if (row.type === 'poll' || v.type === 'poll') throw forbidden('Un sondage ne se modifie pas : retire-le et pose-en un autre.');
+  // plan de séance (2.9, M10) : titre, notes, visibilité (moi seul / tous les MJ) et scènes tenus par services/scenes.js
+  if (row.type === 'plan' || v.type === 'plan') throw forbidden('Un plan de séance se modifie depuis l’écran Scènes.');
   // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
   // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)
   const type = v.type || row.type;
