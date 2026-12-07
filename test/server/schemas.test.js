@@ -241,6 +241,23 @@ test('REST : anciennes données relues mises à niveau (sans _v), modifiées san
   assert.equal(q.body.error.message, 'Invalid data (quest): status — unknown value (open, active, done, abandoned, personal).');
 });
 
+test('REST : une ancienne version restaurée depuis l’historique passe, même hors schéma ; l’historique est montré mis à niveau', async () => {
+  const uid = P.julien.user.id;
+  const id = ancienne('creature', { status: 'Vaincu', count: 'trois' }, { owner: uid });
+  const g = (await P.julien.get(`${B}/entries/${id}`)).body;
+  const fixed = await P.julien.patch(`${B}/entries/${id}`, { data: { ...g.data, count: 3 } });
+  assert.equal(fixed.status, 200, fixed.text);
+  const revs = (await P.julien.get(`${B}/entries/${id}/revisions`)).body;
+  const old = (revs.items || revs)[0];
+  assert.deepEqual(old.data, { status: 'defeated', count: 'trois' }, 'révision mise à niveau, sans numéro');
+  // restauration (le client renvoie la data de la révision) : acceptée, la valeur ancienne revient telle quelle
+  const back = await P.julien.patch(`${B}/entries/${id}`, { data: old.data });
+  assert.equal(back.status, 200, back.text);
+  assert.equal(stored(id).count, 'trois');
+  // une valeur fausse jamais enregistrée reste refusée
+  assert.equal((await P.julien.patch(`${B}/entries/${id}`, { data: { ...old.data, count: 'quatre' } })).status, 400);
+});
+
 test('REST : écritures du client inchangées (statuts, inscriptions, réponses, butin, dette), page commune modifiée par un autre', async () => {
   const mk = async (c, body) => { const r = await c.post(`${B}/entries`, body); assert.equal(r.status, 201, r.text); return r.body; };
   const exp = await mk(P.julien, { type: 'expedition', title: 'Sortie', visibility: 'group', collab: true, data: { status: 'proposed', goal: 'La tour', date: '2026-12-20', time: '20:30', signups: [{ userId: P.julien.user.id, at: new Date().toISOString() }], max: 5 } });

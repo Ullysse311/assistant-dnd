@@ -69,14 +69,25 @@ export function ecarts(schema, valeur, avant) {
  * sont rendus dans `o.ecarts` (tableau fourni par l'appelant) pour être rapportés.
  * @param {string} type
  * @param {any} data
- * @param {{ avant?: any, mode?: 'ecriture'|'import', ecarts?: Ecart[] }} [o]
+ * `anciennes` : données des révisions gardées de l'entrée (lues seulement s'il reste un écart), pour qu'une version
+ * restaurée depuis l'historique passe elle aussi.
+ * @param {{ avant?: any, anciennes?: () => any[], mode?: 'ecriture'|'import', ecarts?: Ecart[] }} [o]
  */
-export function donneesPretes(type, data, { avant, mode = 'ecriture', ecarts: sortie } = {}) {
+export function donneesPretes(type, data, { avant, anciennes, mode = 'ecriture', ecarts: sortie } = {}) {
   const schema = SCHEMAS_DONNEES[/** @type {keyof typeof SCHEMAS_DONNEES} */ (type)];
   if (!data || typeof data !== 'object' || Array.isArray(data) || !schema) return data;
   const d = monterDonnees(type, data, { toujours: true });
   const before = avant && typeof avant === 'object' ? monterDonnees(type, avant) : avant;
-  const liste = ecarts(schema, d, before);
+  let liste = ecarts(schema, d, before);
+  // version restaurée depuis l'historique : ce qu'une révision gardée de l'entrée contenait n'est pas refusé non plus
+  if (liste.length && anciennes) {
+    const revs = anciennes().filter((x) => x && typeof x === 'object').map((x) => monterDonnees(type, x));
+    const r = schema.safeParse(d);
+    if (!r.success) {
+      liste = r.error.issues.filter((i) => ![before, ...revs].some((a) => dejaEnregistre(/** @type {(string|number)[]} */ (i.path), d, a)))
+        .map((i) => ({ chemin: cheminLisible(/** @type {(string|number)[]} */ (i.path)), raison: i.message || RAISON.invalide, en: raisonEn(i.message || RAISON.invalide) }));
+    }
+  }
   if (!liste.length) return d;
   if (mode === 'import') { if (sortie) sortie.push(...liste); return d; }
   const e = liste[0];

@@ -436,7 +436,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   if (v.data !== undefined && !actor.isGm && !(row.type === 'expedition' && leadsExpedition(actor, row.id))) guardData(actor, row, monterDonnees(row.type, parseJson(row.data)), v.data);
   if (v.data !== undefined) guardTithe(ctx, actor, type, v.data, parseJson(row.data));
   // schéma de domaine du type (BK3) : une valeur déjà enregistrée, même ancienne, n'est jamais refusée
-  if (v.data !== undefined) v.data = donneesPretes(type, v.data, { avant: parseJson(row.data) });
+  if (v.data !== undefined) v.data = donneesPretes(type, v.data, { avant: parseJson(row.data), anciennes: () => ctx.db.prepare('SELECT data FROM entry_revisions WHERE entry_id = ? ORDER BY id DESC LIMIT 50').all(id).map((r) => parseJson(r.data)) });
   const t = now();
   const next = { ...row, ...v, data: v.data !== undefined ? toJson(v.data) : row.data };
   // 2.11 : le résumé d'une soirée terminée (data.recap, lu par la Chronologie, le Livre, « Précédemment… » et les listes)
@@ -714,7 +714,7 @@ export function revisions(ctx, actor, id) {
   // une ancienne version n'est montrée qu'à qui pouvait la lire à l'époque (visibilité et lecteurs d'alors)
   return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.acl, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
     .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id, row))
-    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, parseJson(r.data)) }));
+    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(r.data)))) }));
 }
 
 // ---- commentaires et votes ----
