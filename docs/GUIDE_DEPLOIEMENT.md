@@ -2,7 +2,7 @@
 
 Ce guide t'accompagne de zéro jusqu'à un Grimoire en ligne, en HTTPS, sauvegardé chaque nuit et facile à mettre à jour. Il vise une personne à l'aise avec un terminal, sans être administrateur système de métier. Compte une heure pour la première installation, dont une bonne partie d'attente.
 
-> **Version 2.0.** Ton serveur tourne déjà en 1.3 ? Va directement au [§ 10.1 « Mettre à jour de 1.3.x vers 2.0 »](#101-mettre-à-jour-de-13x-vers-20-pas-à-pas) : une demi-heure, sauvegarde comprise, et tes données sont gardées.
+> **Ton Grimoire est déjà installé ?** Pour passer à une nouvelle version, une commande suffit : [§ 10.2 « Mettre à jour le Grimoire »](#102-mettre-à-jour-le-grimoire-cas-général), sauvegarde comprise. Un serveur encore en 1.3 passe d'abord par le [§ 10.1 « Mettre à jour de 1.3.x vers 2.0 »](#101-mettre-à-jour-de-13x-vers-20-pas-à-pas) (une demi-heure, tes données sont gardées).
 >
 > *English version: [DEPLOYMENT_GUIDE.en.md](DEPLOYMENT_GUIDE.en.md).*
 
@@ -709,7 +709,7 @@ scp grimoire-nouveau.tar.gz root@203.0.113.10:~/
 sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-nouveau.tar.gz
 ```
 
-Ton `deploy/.env` et tes données ne sont jamais remplacés par une mise à jour.
+Ton `deploy/.env` et tes données ne sont jamais remplacés par une mise à jour. Une nouvelle version peut apporter des réglages facultatifs (courriels, taille des fichiers audio, plafond d'IA…) : ils ont une valeur par défaut, rien n'est à faire, mais compare de temps en temps ton `deploy/.env` avec `deploy/.env.example` (le journal des versions et le § 16 les décrivent) pour profiter de ceux qui t'intéressent, puis `cd /opt/grimoire/deploy && sudo docker compose up -d` pour les appliquer.
 
 **Côté joueurs.** L'appli installée sur les téléphones et les ordinateurs garde une copie d'elle-même (hors ligne). Après une mise à jour du serveur, elle télécharge la nouvelle version et affiche « Une nouvelle version du Grimoire est prête » : toucher **Recharger** (ou fermer puis rouvrir l'appli). Depuis la 2.0.1, ce message revient à chaque ouverture tant que la nouvelle version attend, et l'appli se recharge d'elle-même, une fois, si elle reçoit les textes d'une autre version (ce qui donnait des libellés bruts comme « fd.tab.dashboard » juste après le passage en 2.0.0).
 

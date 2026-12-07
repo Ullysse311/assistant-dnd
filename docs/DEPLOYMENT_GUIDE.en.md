@@ -4,7 +4,7 @@ This guide takes you from scratch to a Grimoire running online over HTTPS, backe
 
 > *Version française : [GUIDE_DEPLOIEMENT.md](GUIDE_DEPLOIEMENT.md).*
 
-> **Version 2.0.** Is your server already running 1.3? Go straight to [§ 10.1 "Updating from 1.3.x to 2.0"](#101-updating-from-13x-to-20-step-by-step): about half an hour, backup included, and your data is kept.
+> **Is your Grimoire already installed?** Moving to a new version takes one command: [§ 10.2 "Updating the Grimoire"](#102-updating-the-grimoire-general-case), backup included. A server still on 1.3 goes through [§ 10.1 "Updating from 1.3.x to 2.0"](#101-updating-from-13x-to-20-step-by-step) first (about half an hour, your data is kept).
 
 You can copy every command as is. Just replace the values in `UPPERCASE` and the example values (`grimoire.example.com`, `you@example.com`, `203.0.113.10`, `2001:db8:1234::1`).
 
@@ -713,7 +713,7 @@ scp grimoire-new.tar.gz root@203.0.113.10:~/
 sudo /opt/grimoire/deploy/update.sh --archive ~/grimoire-new.tar.gz
 ```
 
-An update never overwrites your `deploy/.env` or your data.
+An update never overwrites your `deploy/.env` or your data. A new version may bring optional settings (email, audio file size, AI cap…): they have a default value and nothing needs doing, but compare your `deploy/.env` with `deploy/.env.example` now and then (the changelog and § 16 describe them) to pick the ones you want, then run `cd /opt/grimoire/deploy && sudo docker compose up -d` to apply them.
 
 **For players.** The app installed on phones and computers keeps a copy of itself (offline). After a server update it downloads the new version and shows "A new version of the Grimoire is ready": tap **Reload** (or close and reopen the app). Since 2.0.1 this message comes back each time the app opens while the new version is waiting, and the app reloads itself, once, if it receives the texts of another version (which showed raw labels such as "fd.tab.dashboard" right after moving to 2.0.0).
 
