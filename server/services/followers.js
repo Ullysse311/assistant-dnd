@@ -30,7 +30,7 @@ import { notifyUser } from './notifications.js';
 import { creatureStats, cleanStats, creatureHpOp, nextCreatureName } from '../../shared/creatures.js';
 import { cpToCoins, formatCoins } from '../../shared/loot.js';
 import {
-  FOLLOWER_ROLES, FOLLOWER_STATUS, FOLLOWER_SHOW, FOLLOWER_LIMITS, ROLE_DEFAULTS, MORALE_EVENTS, DUE_REASONS,
+  FOLLOWER_ROLES, FOLLOWER_STATUS, FOLLOWER_SHOW, FOLLOWER_LIMITS, ROLE_DEFAULTS, ROLE_NAMES, MORALE_EVENTS, DUE_REASONS,
   followerRules, wagePresets, wageFor, followerCarry, cleanShare, cleanPayer, normalizeFollower, contractCp, paidCp,
   pendingCp, owedCp, splitAmong, coinsFor, settleLine, moraleBand, moraleAfter, moraleTest, moraleTestSuggested,
   canFight, followerName, followerHpState,
@@ -294,7 +294,9 @@ export function hire(ctx, actor, b = {}) {
     if (!block) throw notFound('Créature introuvable dans la référence de la campagne.');
   } else block = roleBlock(ctx, actor, role) || { ref: null, stats: BASIC() };
   const lg = langOf(actor);
-  const base = str(b.name ?? '', { name: 'nom', max: FOLLOWER_LIMITS.name }) || (lg === 'en' ? block.stats.n : block.stats.fr || block.stats.n) || (lg === 'en' ? 'Hireling' : 'Suivant');
+  // nom par défaut : le rôle (« Porteur 2 »), ou le nom du bloc s'il a été choisi (ou pour « autre »)
+  const roleName = !hasOwn(b, 'ref') || b.ref === null || b.ref === '' ? ROLE_NAMES[role]?.[lg] : null;
+  const base = str(b.name ?? '', { name: 'nom', max: FOLLOWER_LIMITS.name }) || roleName || (lg === 'en' ? block.stats.n : block.stats.fr || block.stats.n) || (lg === 'en' ? 'Hireling' : 'Suivant');
   const data0 = {
     role, wage: wageOf(role, settings, b.wage), days: daysOf(b.days, 1), hiredAt: now(), share: shareOf(b.share), payer: payerOf(ctx, actor, b.payer),
     status: 'hired', show: b.show === undefined ? 'full' : oneOf(b.show, FOLLOWER_SHOW, { name: 'visibilité' }), ctrl: ctrlOf(ctx, actor, b.ctrl),

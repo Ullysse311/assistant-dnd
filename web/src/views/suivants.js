@@ -46,8 +46,8 @@ const payerText = (p) => (p?.kind === 'char' ? t('fl.payer.charIs', { name: p.na
 function moneyLines(ctx, f) {
   const out = [];
   out.push(`${ctx.icon('coin')}<span>${th('fl.wageLine', { wage: money(f.wage.cp), days: t('fl.daysN', { n: f.days }), total: money(f.contractCp) })}${f.manage ? ` <small class="muted">· ${esc(srcText(f.wage.src))}</small>` : ''}</span>`);
-  const paid = [f.paidCp ? t('fl.paidIs', { v: money(f.paidCp) }) : '', f.pendingCp ? t('fl.pendingIs', { v: money(f.pendingCp) }) : ''].filter(Boolean).join(' · ');
-  if (paid) out.push(`${ctx.icon('check')}<span>${esc(paid)}</span>`);
+  if (f.paidCp) out.push(`${ctx.icon('check')}<span>${th('fl.paidIs', { v: money(f.paidCp) })}</span>`);
+  if (f.pendingCp) out.push(`${ctx.icon('hourglass')}<span>${th('fl.pendingIs', { v: money(f.pendingCp) })}</span>`);
   out.push(`${ctx.icon('bag')}<span>${esc(shareText(f.share))} · ${esc(payerText(f.payer))}</span>`);
   if (f.carry > 0) out.push(`${ctx.icon('flPack')}<span>${th('fl.carryIs', { w: fmtWeight(f.carry, lang()) })}</span>`);
   if (f.light === 'torch' && f.status === 'hired') out.push(`${ctx.icon('flTorch')}<span>${th('fl.torchIs', { bright: dist(TORCH.bright), dim: dist(TORCH.dim) })}</span>`);
@@ -89,7 +89,8 @@ function moraleHtml(ctx, f) {
 function card(ctx, f, { combat }) {
   const e = combat ? flCombatant(combat, f.id) : null;
   const hired = f.status === 'hired';
-  const sub = [roleName(f.role), f.cr?.stats ? blockName(f.cr.stats) : ''].filter(Boolean).join(' · ');
+  const block = f.cr?.stats ? blockName(f.cr.stats) : '';
+  const sub = [roleName(f.role), block !== roleName(f.role) ? block : ''].filter(Boolean).join(' · ');
   const pills = [];
   if (!hired) pills.push(`<span class="pill ${STATUS_TONE[f.status] || ''}">${th('fl.st.' + f.status)}</span>`);
   if (e) pills.push(`<span class="pill line">${th('cr.combat.in')}</span>`);

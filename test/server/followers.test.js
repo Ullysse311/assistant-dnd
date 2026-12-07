@@ -55,7 +55,7 @@ test('engager : le MJ seul (ou le MJ invité pour sa sortie) ; bloc relu dans la
   assert.equal((await notifs(P.julien, 'follower'))[0].payload.action, 'entrusted');
   const p = await hire(P.gm, { expeditionId: X, role: 'porter', count: 2, wage: { cp: 30 } });
   assert.equal(p.status, 201, p.text);
-  assert.deepEqual(p.body.items.map((x) => x.name), ['Roturier', 'Roturier 2']);
+  assert.deepEqual(p.body.items.map((x) => x.name), ['Porteur', 'Porteur 2']);
   assert.deepEqual(p.body.items[0].wage, { cp: 30, kind: 'untrained', src: 'gm' });
   assert.equal(p.body.items[0].carry, 150, 'porteur : Force 10 × 15 lb');
   // MJ invité : pour sa sortie seulement
@@ -80,7 +80,7 @@ test('ce que chacun voit : inscrit (fiche), autre joueur (rien), joueur qui cont
   assert.ok(bran.cr && bran.canAct && bran.mine, 'julien le contrôle');
   assert.equal(bran.morale, undefined);
   assert.equal(bran.notes, '');
-  const porter = j.items.find((x) => x.name === 'Roturier');
+  const porter = j.items.find((x) => x.name === 'Porteur');
   assert.ok(porter.cr, 'inscrit : fiche montrée');
   assert.equal(porter.canAct, false);
   assert.equal(porter.manage, false);
@@ -136,7 +136,7 @@ test('payer : demandé au payeur, débité seulement quand SON joueur accepte (o
 });
 
 test('payeur « groupe » (inscrits à parts égales) et caisse de la guilde (notée, aucune fiche ne change)', async () => {
-  const p = (await listOf(P.gm, `?expedition=${X}`)).items.find((x) => x.name === 'Roturier 2');
+  const p = (await listOf(P.gm, `?expedition=${X}`)).items.find((x) => x.name === 'Porteur 2');
   const ask = await P.gm.post(`${F}/${p.id}/pay`, { days: 2 });
   assert.equal(ask.status, 200, ask.text);
   const d = ask.body.dues.at(-1);
@@ -155,7 +155,7 @@ test('PV et états : le MJ et le joueur qui le contrôle ; un autre joueur refus
   assert.equal(a.status, 200, a.text);
   assert.equal(a.body.follower.cr.hp.current, 8);
   assert.equal((await P.remy.post(`${F}/${bran.id}/act`, { hp: { op: 'damage', amount: 1 } })).status, 404, 'remy ne le voit pas');
-  const porter = (await listOf(P.julien)).items.find((x) => x.name === 'Roturier');
+  const porter = (await listOf(P.julien)).items.find((x) => x.name === 'Porteur');
   assert.equal((await P.julien.post(`${F}/${porter.id}/act`, { conditions: ['prone'] })).status, 403, 'inscrit, mais pas son contrôleur');
   assert.equal((await P.gm.post(`${F}/${bran.id}/act`, { hp: { op: 'heal', amount: 9 }, conditions: ['prone'] })).body.follower.cr.hp.current, 11);
 });
@@ -250,7 +250,7 @@ test('fin de sortie : salaires restants demandés, part notée sur le butin et r
   const bran = s.body.lines.find((l) => l.name === 'Bran');
   assert.ok(bran.wageCp > 0);
   assert.ok(s.body.loots.some((l) => l.id === loot.id));
-  const porter2 = s.body.lines.find((l) => l.name === 'Roturier 2');
+  const porter2 = s.body.lines.find((l) => l.name === 'Porteur 2');
   const lines = s.body.lines.map((l) => ({ id: l.id, days: l.days, ...(l.id === porter2.id ? { status: 'dead' } : {}) }));
   const r = await P.gm.post(`${F}/settle`, { expedition: X, lootId: loot.id, lines });
   assert.equal(r.status, 200, r.text);

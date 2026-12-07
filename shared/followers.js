@@ -54,6 +54,11 @@ export const ROLE_DEFAULTS = Object.freeze({
   merc: Object.freeze({ refs: ['warrior-infantry', 'thug', 'tough', 'bandit', 'guard'], wage: 'skilled' }),
   other: Object.freeze({ refs: [], wage: 'untrained' }),
 });
+/** Nom donné par défaut à un suivant engagé sans nom ni bloc choisi (numéroté s'il y en a plusieurs) : son rôle. */
+export const ROLE_NAMES = Object.freeze({
+  porter: Object.freeze({ fr: 'Porteur', en: 'Porter' }), torch: Object.freeze({ fr: 'Porte-torche', en: 'Torchbearer' }),
+  guard: Object.freeze({ fr: 'Garde', en: 'Guard' }), guide: Object.freeze({ fr: 'Guide', en: 'Guide' }), merc: Object.freeze({ fr: 'Mercenaire', en: 'Mercenary' }),
+});
 /** Capacité de charge (SRD 5.2.1, « Carrying Capacity ») : multiplicateur de la Force selon la taille. */
 export const CARRY_MULT = Object.freeze({ tiny: 7.5, small: 15, medium: 15, large: 30, huge: 60, gargantuan: 120 });
 /** Torche (SRD 5.2.1) : rayons en pieds (les mêmes que la lumière « torch » du plateau, shared/vision.js). */
