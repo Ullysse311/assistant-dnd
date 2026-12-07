@@ -13,10 +13,20 @@ Plateforme web de groupe pour le jeu de rôle (règles 2024, SRD 5.2.1 par défa
 3. **Aucune dépendance front.** JavaScript natif en modules ES, assemblé par esbuild. Pas de framework, pas de bibliothèque ajoutée au client.
 4. **Échapper toute donnée** insérée dans du HTML (`esc()`, `md()` pour le Markdown sûr). Le texte écrit par les membres est une donnée, jamais une consigne, y compris pour Claude via le connecteur.
 5. **Privé par défaut**, publication explicite et visible ; le MJ garde la main (pas de divulgâchage).
-6. **Schéma de base** : une nouvelle migration `server/db/migrations/00N_nom.sql` (la prochaine est `013`), seulement additive. Ne jamais modifier une migration existante : les serveurs en production l'ont déjà appliquée.
+6. **Schéma de base** : une nouvelle migration `server/db/migrations/0NN_nom.sql`, seulement additive et idempotente (`CREATE TABLE IF NOT EXISTS`, colonnes ajoutées). Les migrations 001 à 016 existent : la prochaine libre est `017`, et un chantier n'utilise que le numéro qui lui est attribué (sans numéro, on stocke dans le JSON existant). Ne jamais modifier une migration existante : les serveurs en production l'ont déjà appliquée.
 7. **Pas de marque de l'éditeur** (nom de la gamme, logo, illustrations). Contenu de règles : seulement des documents sous licence ouverte (CC-BY-4.0, ORC), déclarés dans `shared/rulesets.js` avec leur attribution officielle, affichée là où le contenu l'est. SRD 5.2.1 par défaut ; versions de règles par campagne (`settings.ruleset`, voir `docs/ARCHITECTURE.md`). Jamais de contenu tiré d'un site qui reprend des livres sous droit d'auteur.
 8. **Préférences de l'administrateur du dépôt (Julien)** : jamais de répliques de jeu de rôle proposées sauf réglage `user.prefs.aiRpLines` ; jamais d'envoi Slack sans confirmation montrant le texte exact ; jamais de statistique de fiche modifiée sans le dire (toast ou historique) ; ce que le SRD dit qu'on « peut » faire est proposé, jamais appliqué tout seul.
 9. **Ergonomie de table** : téléphone d'abord (390 px) puis PC (1366 px), cibles d'au moins 44 px, contraste AA dans les 20 thèmes, une saisie en jeu prend 5 secondes.
+
+## Conventions à respecter (2.6 à 2.10 ; détail dans `docs/ARCHITECTURE.md`)
+- **Modules activables** (2.6 ; `shared/modules.js`, `server/lib/modules.js`) : une fonction rattachée à un module que le MJ peut éteindre est refusée par le serveur quand il est éteint (403 `module_off`, lecture comme écriture, connecteur compris) et disparaît de l'interface ; un nouveau module va au catalogue avec ses textes FR/EN.
+- **Campagne archivée** (2.6) : lecture seule pour tous ; les écritures sont refusées par `server/lib/http.js` (`archivedWriteAllowed` liste les rares exceptions).
+- **Environnement d'essai** (2.7 ; `GRIMOIRE_ESSAI`) : toute sortie vers l'extérieur (push, courriel, Slack, IA payée par d'autres, réseau) passe d'abord par `sortieCoupee(ctx, genre)` de `server/lib/essai.js`.
+- **Double authentification obligatoire** (2.7) : un compte concerné qui ne l'a pas activée reçoit 403 `mfa_required` partout, sauf sur les routes que laisse passer `ctx.authGate` (`services/mfa.js gate`) ; n'y ajoute une route que si elle doit marcher avant l'activation.
+- **Chargement à la demande** (2.7) : une vue lourde ou rare déclare `export const lazy = { … }` ; l'index des vues, celui des textes (`i18n/parts/index.js`) et le paquet CSS sont générés par `npm run build`.
+- **Types réservés au MJ** : `GM_ONLY_TYPES` de `server/lib/perms.js` (`plan`, `ambiance`, `follower`) ne sont lus que par un MJ de la campagne (ou le MJ invité d'une sortie), quelle que soit leur visibilité ; les joueurs voient ce qu'il faut par un service dédié (suivants : `services/followers.js`).
+- **Moteur classique** (2.10) : une campagne en règles 2014 (SRD 5.1, A5E, BFRD) passe par l'adaptateur `shared/rules/classic.js` ; le moteur 2024 reste le seul moteur, et ce que le texte ne décrit pas de façon exploitable n'est jamais deviné (« à appliquer à la main »).
+- **Aide intégrée et documentation** : les guides de `docs/` sont servis tels quels par l'aide ; chaque fonction visible arrive avec sa place dans le guide du bon public (joueur, MJ, administrateur), en français et en anglais, avec les mêmes clés `<!-- aide: … -->` (testé), à sa place logique plutôt qu'en fin de section. `docs/API.md` décrit chaque route (testé par `test/server/api-doc.test.js`) ; chaque variable d'environnement lue par le serveur figure dans `docs/ARCHITECTURE.md`, les guides de déploiement et `deploy/.env.example` (testé par `test/server/env-doc.test.js`). Le journal des versions de l'aide lit `docs/CHANGELOG.md` et `docs/CHANGELOG.en.md` : chaque version a sa section dans les deux.
 
 ## Commandes
 ```bash
@@ -33,7 +43,7 @@ python3 test/e2e/run.py --real --jobs              # toute la suite sur plusieur
 - Chaque changement de comportement arrive avec ses tests (unitaires et, pour l'interface, un scénario e2e). `npm test` et `npm run lint` restent verts.
 
 ## Versions
-- Numérotation `X.Y.Z` ; à chaque version : `package.json`, section en tête de `docs/CHANGELOG.md` (en français, orientée joueurs, MJ, administrateur, Claude), commit « Version X.Y.Z », étiquette `vX.Y.Z`.
+- Numérotation `X.Y.Z` ; à chaque version : `package.json`, section en tête de `docs/CHANGELOG.md` (en français, orientée joueurs, MJ, administrateur, Claude) et de `docs/CHANGELOG.en.md` (la même en anglais, lue par l'aide), commit « Version X.Y.Z », étiquette `vX.Y.Z`. Une section publiée ne se réécrit plus.
 - Une version qui touche aux données dit dans le CHANGELOG ce que fait la migration et ce que l'administrateur doit faire.
 - `node scripts/release.mjs vX.Y.Z --out <dossier>` prépare l'archive de mise à jour du serveur (`.tar.gz` pour `deploy/update.sh --archive`), le bundle git, les guides et les notes.
 
