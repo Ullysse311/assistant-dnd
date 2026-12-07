@@ -7,6 +7,9 @@ const TYPES_FR = {
   map: ['carte', 'cartes'], pin: ['repère', 'repères'], expedition: ['expédition', 'expéditions'], question: ['question au MJ', 'questions au MJ'], relation: ['relation', 'relations'],
   stash: ['inventaire de groupe', 'inventaires de groupe'], theory: ['théorie', 'théories'], calendar: ['sondage de date', 'sondages de date'], debt: ['dette', 'dettes'],
   achievement: ['succès', 'succès'], encounter: ['rencontre', 'rencontres'], reminder: ['rappel', 'rappels'], counter: ['compteur', 'compteurs'], table: ['table aléatoire', 'tables aléatoires'],
+  // 2.10 (revue) : types venus depuis (une recherche de Claude les montrait en clé brute)
+  list: ['liste de règles', 'listes de règles'], shop: ['boutique', 'boutiques'], clock: ['horloge', 'horloges'], downtime: ['intermède', 'intermèdes'], trap: ['piège maison', 'pièges maison'],
+  poll: ['sondage', 'sondages'], plan: ['plan de séance', 'plans de séance'], ambiance: ['ambiance', 'ambiances'], follower: ['suivant', 'suivants'],
 };
 const TYPES_EN = {
   note: ['note', 'notes'], npc: ['NPC', 'NPCs'], place: ['place', 'places'], faction: ['faction', 'factions'], item: ['item', 'items'], quest: ['quest', 'quests'],
@@ -15,6 +18,8 @@ const TYPES_EN = {
   map: ['map', 'maps'], pin: ['pin', 'pins'], expedition: ['expedition', 'expeditions'], question: ['question for the GM', 'questions for the GM'], relation: ['relationship', 'relationships'],
   stash: ['party stash', 'party stashes'], theory: ['theory', 'theories'], calendar: ['date poll', 'date polls'], debt: ['debt', 'debts'],
   achievement: ['achievement', 'achievements'], encounter: ['encounter', 'encounters'], reminder: ['reminder', 'reminders'], counter: ['counter', 'counters'], table: ['random table', 'random tables'],
+  list: ['rules list', 'rules lists'], shop: ['shop', 'shops'], clock: ['clock', 'clocks'], downtime: ['downtime activity', 'downtime activities'], trap: ['homebrew trap', 'homebrew traps'],
+  poll: ['poll', 'polls'], plan: ['session plan', 'session plans'], ambiance: ['ambience', 'ambiences'], follower: ['follower', 'followers'],
 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const types = (T) => Object.fromEntries(Object.entries(T).map(([k, [one, other]]) => [`outils.type.${k}`, { one: cap(one), other: cap(other) }]));
@@ -199,13 +204,10 @@ const fr = {
   'outils.ex.json': 'Sauvegarde JSON',
   'outils.ex.md': 'Coffre Obsidian (zip)',
   'outils.ex.ics': 'Agenda (ICS)',
-  'outils.imp.title': 'Importer depuis Tobin HQ',
-  'outils.imp.hint': 'Choisis la sauvegarde JSON exportée par Tobin HQ : tu verras ce qui sera créé avant de confirmer.',
   'outils.imp.pick': 'Choisir le fichier',
   'outils.imp.reading': 'Lecture…',
   'outils.imp.tooBig': 'Fichier trop gros (2 Mo au plus).',
   'outils.imp.notJson': 'Ce fichier n’est pas un JSON lisible.',
-  'outils.imp.notTobin': 'Ce fichier n’est pas une sauvegarde Tobin HQ.',
   'outils.imp.char': 'Personnage : {name}',
   'outils.imp.k.places': { one: '{n} lieu', other: '{n} lieux' },
   'outils.imp.k.quests': { one: '{n} quête', other: '{n} quêtes' },
@@ -510,7 +512,6 @@ const fr = {
 
   // aide
   'outils.help.title': 'Aide',
-  'outils.help.intro': 'Les réponses aux questions de la table, les raccourcis et qui voit quoi.',
   'outils.help.faq': 'Questions fréquentes',
   'outils.help.q.read': 'Qui peut lire quoi ?',
   'outils.help.a.read': 'Tout ce que tu crées est privé par défaut : toi seul le lis, ni les autres joueurs, ni le MJ, ni l’administrateur. Tu choisis ensuite de le montrer au MJ, au groupe, ou à des personnes choisies. Le serveur vérifie ces droits à chaque lecture, pour l’appli, pour Claude et pour l’IA.',
@@ -564,10 +565,6 @@ const fr = {
   'outils.kbd.tab': 'Tab',
   'outils.kbd.home': 'Début',
   'outils.kbd.end': 'Fin',
-  'outils.help.guide': 'Guide du joueur',
-  'outils.help.guideHint': 'Le guide complet, servi par ton Grimoire.',
-  'outils.help.guideOpen': 'Afficher le guide',
-  'outils.help.guideGm': 'Guide du MJ',
   'outils.help.about': 'Version et crédits',
   'outils.help.credits': 'Grimoire de la Guilde, hébergé par la table. Polices sous licence libre (SIL Open Font License). Icônes et emblèmes dessinés pour le Grimoire.',
   'outils.help.noBrand': 'Projet de fans indépendant. Contenu de règles : le SRD 5.2.1 seulement, sous licence CC-BY-4.0 (attribution officielle ci-dessous).',
@@ -592,8 +589,6 @@ const fr = {
   'outils.wel.s.privacy': 'Qui lit tes notes',
   'outils.wel.s.claude': 'Relier Claude',
   'outils.wel.s.briefing': 'Le briefing du nouveau venu',
-  'outils.wel.lang.text': 'Le Grimoire existe en français et en anglais.',
-  'outils.wel.lang.hint': 'En français, les termes de jeu restent en anglais avec leur traduction : « Cunning Action (Ruse) ».',
   'outils.wel.char.text': 'Crée ton personnage en quelques secondes ; tu compléteras sa fiche plus tard.',
   'outils.wel.char.have': 'Ton personnage est déjà là.',
   'outils.wel.char.active': 'Actif',
@@ -626,8 +621,6 @@ const fr = {
   'outils.wel.claude.steps': 'Voir les étapes',
   'outils.wel.brief.ai': 'Claude te prépare un « précédemment » : dernières sessions, quêtes ouvertes, PNJ clés.',
   'outils.wel.brief.go': 'Lancer le briefing',
-  'outils.wel.brief.last': 'Les derniers résumés de session :',
-  'outils.wel.brief.none': 'Pas encore de session publiée : tu arrives au bon moment.',
 
   // modules du tableau de bord
   'outils.w.claude.title': 'Claude',
@@ -817,13 +810,10 @@ const en = {
   'outils.ex.json': 'JSON backup',
   'outils.ex.md': 'Obsidian vault (zip)',
   'outils.ex.ics': 'Calendar (ICS)',
-  'outils.imp.title': 'Import from Tobin HQ',
-  'outils.imp.hint': 'Pick the JSON backup exported by Tobin HQ: you will see what will be created before you confirm.',
   'outils.imp.pick': 'Choose the file',
   'outils.imp.reading': 'Reading…',
   'outils.imp.tooBig': 'File too large (2 MB max).',
   'outils.imp.notJson': 'This file is not readable JSON.',
-  'outils.imp.notTobin': 'This file is not a Tobin HQ backup.',
   'outils.imp.char': 'Character: {name}',
   'outils.imp.k.places': { one: '{n} place', other: '{n} places' },
   'outils.imp.k.quests': { one: '{n} quest', other: '{n} quests' },
@@ -1122,7 +1112,6 @@ const en = {
   'outils.book.by': 'By {name}',
 
   'outils.help.title': 'Help',
-  'outils.help.intro': 'Answers to table questions, shortcuts and who sees what.',
   'outils.help.faq': 'Frequently asked questions',
   'outils.help.q.read': 'Who can read what?',
   'outils.help.a.read': 'Everything you create is private by default: only you can read it, not the other players, not the GM, not the administrator. You then choose to show it to the GM, to the group, or to chosen people. The server checks these rights on every read, for the app, for Claude and for the AI.',
@@ -1176,10 +1165,6 @@ const en = {
   'outils.kbd.tab': 'Tab',
   'outils.kbd.home': 'Home',
   'outils.kbd.end': 'End',
-  'outils.help.guide': 'Player guide',
-  'outils.help.guideHint': 'The full guide, served by your Grimoire.',
-  'outils.help.guideOpen': 'Show the guide',
-  'outils.help.guideGm': 'GM guide',
   'outils.help.about': 'Version and credits',
   'outils.help.credits': 'Hosted by the table. Fonts under a free license (SIL Open Font License). Icons and emblems drawn for the Grimoire.',
   'outils.help.noBrand': 'Independent fan project. Rules content: the SRD 5.2.1 only, under the CC-BY-4.0 license (official attribution below).',
@@ -1203,8 +1188,6 @@ const en = {
   'outils.wel.s.privacy': 'Who reads your notes',
   'outils.wel.s.claude': 'Link Claude',
   'outils.wel.s.briefing': 'The newcomer briefing',
-  'outils.wel.lang.text': 'The Grimoire comes in English and French.',
-  'outils.wel.lang.hint': 'In English, game terms are the official SRD terms.',
   'outils.wel.char.text': 'Create your character in a few seconds; you will fill in the sheet later.',
   'outils.wel.char.have': 'Your character is already here.',
   'outils.wel.char.active': 'Active',
@@ -1237,8 +1220,6 @@ const en = {
   'outils.wel.claude.steps': 'See the steps',
   'outils.wel.brief.ai': 'Claude prepares a "previously on" for you: last sessions, open quests, key NPCs.',
   'outils.wel.brief.go': 'Start the briefing',
-  'outils.wel.brief.last': 'The latest session recaps:',
-  'outils.wel.brief.none': 'No published sessions yet: you are right on time.',
 
   'outils.w.claude.title': 'Claude',
   'outils.w.claude.desc': 'A quick question to Claude, without leaving the dashboard.',

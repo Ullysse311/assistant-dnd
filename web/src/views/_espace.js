@@ -64,6 +64,8 @@ Object.assign(P, {
 
 // ------------------------------------------------------------ personnages
 export const charsKey = (ctx) => ctx.path('/characters');
+/** Peut écrire dans son espace : ni invité, ni campagne archivée (lecture seule, 2.6 ; revue de l'interface, 2.10). */
+export const writable = (ctx) => !!ctx.role && ctx.role !== 'guest' && !ctx.campaign?.archivedAt;
 /** Mes personnages (tous statuts) et l'état de chargement. */
 export function myChars(ctx) {
   const q = ctx.use(charsKey(ctx));
@@ -142,7 +144,7 @@ export async function acceptOffer(ctx, charId, id) {
 export function dismissOffer(charId, id) { dropOffers(charId, (x) => x.id === id); }
 /** Carte des propositions en attente d'un personnage (fiche, combat, Ce soir) ; '' s'il n'y en a pas. */
 export function offersHtml(ctx, c, { key = 'offers' } = {}) {
-  if (!c?.id || c.access !== 'owner' || ctx.role === 'guest') return '';
+  if (!c?.id || c.access !== 'owner' || !writable(ctx)) return '';
   const list = pendingOffers(c.id);
   if (!list.length) return '';
   return `<section class="card g1-offers" data-key="${esc(key)}" aria-labelledby="${esc(key)}-h"><div class="card-h"><h2 id="${esc(key)}-h">${icon('spark')}${th('g1.offer.title')}</h2></div>
@@ -506,7 +508,7 @@ export const flavor = (ctx, suffix, fallback) => (has(`theme.${ctx.theme}.${suff
 /** État de chargement (squelette). */
 export const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[70, 100, 55, 85][i % 4]}%"></span>`).join('');
 /** Message d'erreur compréhensible avec bouton « Réessayer ». */
-export const errorBox = (ctx, e, key) => `<div class="banner bad" data-key="err-${esc(key || 'x')}">${icon('x')}<div><p>${esc(e?.message || t('api.err.error'))}</p><button type="button" class="btn sm" data-a="esp-retry" data-path="${esc(key || '')}">${th('ui.retry')}</button></div></div>`;
+export const errorBox = (ctx, e, key) => `<div class="banner bad" role="alert" data-key="err-${esc(key || 'x')}">${icon('x')}<div><p>${esc(e?.message || t('api.err.error'))}</p><button type="button" class="btn sm" data-a="esp-retry" data-path="${esc(key || '')}">${th('ui.retry')}</button></div></div>`;
 
 // ------------------------------------------------------------ fichiers
 export const assetUrl = (ctx, id) => (id ? ctx.path(`/assets/${encodeURIComponent(id)}`) : '');
@@ -609,7 +611,9 @@ export function privateNotesPanel(ctx, entryId, o = {}) {
   const key = ctx.path(`/entries?parent=${encodeURIComponent(entryId)}&owner=me&full=1&limit=${o.limit || 50}`);
   const q = ctx.use(key);
   const title = o.title || flavor(ctx, 'priv', 'espace.pn.title');
-  const items = (q.data?.items || []).filter((e) => e.visibility !== 'group' && !e.deletedAt).map(remember);
+  // seulement les notes : une fiche rattachée d'un autre type (suivant d'une expédition, repère d'une carte…) n'est pas
+  // « ce que je sais en privé »
+  const items = (q.data?.items || []).filter((e) => e.type === 'note' && e.visibility !== 'group' && !e.deletedAt).map(remember);
   const list = q.loading ? skel(2) : q.error ? `<p class="wd-err">${esc(q.error.message)}</p>`
     : items.length ? `<ul class="esp-pn-list">${items.map((e) => `<li data-key="pn-${esc(e.id)}"><div class="prose">${mdEntry(ctx, e, e.body || e.title)}</div>
         <div class="row between"><small class="muted">${esc(ctx.fmtRel(e.updatedAt))}</small><span class="row nowrap">${visChip(ctx, e)}
@@ -635,7 +639,7 @@ const NAV_OTHER = { rules: ['regles', 'srd', 'compendium'], map: ['carte', 'map'
 const PREVIEW = new Map();
 /** HTML de la barre de commande (formulaire autonome : Entrée valide) et de son aperçu. */
 export function commandBar(ctx, { id = 'cmd', hint = true } = {}) {
-  if (ctx.role === 'guest') return '';
+  if (!writable(ctx)) return '';
   const prev = PREVIEW.get(id) || null;
   return `<form class="esp-cmd" data-esp-form="cmd" data-cmd-id="${esc(id)}" data-key="esp-cmd-${esc(id)}" role="search" aria-label="${th('espace.cmd.label')}">
     <span class="esp-cmd-i" aria-hidden="true">${icon('terminal')}</span>
@@ -857,7 +861,7 @@ registerGlobalActions({
   'g1-offer-no': (el) => dismissOffer(el.dataset.char, el.dataset.id),
   // barre de commande accessible partout (Ctrl+K, bouton de l'en-tête) : -7 gobelin, +12 po, repos long…
   'cmd-open': (_el, ctx) => {
-    if (!ctx?.cid || ctx.role === 'guest') return;
+    if (!ctx?.cid || !writable(ctx)) return;
     PREVIEW.delete('global');
     const s = openSheet({ title: `${icon('terminal')} ${th('nav.command')}`, cls: 'esp-cmdsheet', body: `${commandBar(ctx, { id: 'global' })}<p class="hint">${th('nav.commandHint')}</p>`, onClose: () => { if (cmdSheet === s) cmdSheet = null; } });
     cmdSheet = s;

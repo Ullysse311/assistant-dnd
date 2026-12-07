@@ -18,6 +18,7 @@ import { normTitle } from './_espace-logic.js';
 import { srdApi } from '../core/ruleset.js';
 import { listEntryHtml } from './_listes.js';
 import { srdRef, peekAttr } from './_peek.js';
+import { pollCardHtml } from './_sondage.js'; // sondage éclair (2.8) : sa fiche montre le sondage, pas une page vide
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -35,7 +36,11 @@ const FIELDS = {
   quote: [['author', 'text']],
 };
 /** Écran d'appartenance d'un type (fil d'Ariane). */
-const HOME = { quest: 'quetes', rumor: 'rumeurs', theory: 'rumeurs', quote: 'citations', session: 'chronologie', loot: 'butin', debt: 'butin', stash: 'butin', relation: 'relations', plan: 'scenes' };
+const HOME = { quest: 'quetes', rumor: 'rumeurs', theory: 'rumeurs', quote: 'citations', session: 'chronologie', loot: 'butin', debt: 'butin', stash: 'butin', relation: 'relations', plan: 'scenes',
+  // 2.10 (revue) : types écrits seulement par leur écran (le serveur refuse la modification par la base commune)
+  poll: 'session', follower: 'suivants', ambiance: 'ambiance', downtime: 'intermedes', trap: 'carte' };
+/** Types qui se modifient seulement depuis leur écran : pas de « Modifier » ni d'image ici, un lien vers l'écran. */
+const OWN_SCREEN = new Set(['plan', 'poll', 'follower', 'ambiance', 'downtime', 'trap']);
 
 const entryKey = (ctx, id) => ctx.path(`/entries/${id}`);
 /** Attitude d'un PNJ lisible dans la langue de l'interface (liste fermée ; un ancien texte libre inconnu reste tel quel). */
@@ -412,8 +417,9 @@ function pageView(ctx, id) {
   const e = q.data;
   const ed = ctx.ui.edit && ctx.ui.edit.id === e.id ? ctx.ui.edit : null;
   const home = backTo(e.type);
-  // 2.9 (M10) : un plan de séance se modifie depuis l'écran Scènes (le serveur refuse le reste)
-  const can = e.canWrite && W.canCreate(ctx) && !e.deletedAt && e.type !== 'plan';
+  // 2.9 (M10) : un plan de séance se modifie depuis l'écran Scènes (le serveur refuse le reste) ; de même (2.10) pour
+  // un sondage, un suivant, une ambiance, un intermède et un piège maison
+  const can = e.canWrite && W.canCreate(ctx) && !e.deletedAt && !OWN_SCREEN.has(e.type);
   const d = e.data || {};
   const pills = [W.typePill(ctx, e.type), W.visChip(ctx, e)];
   if (e.collab && e.visibility === 'group') pills.push(`<span class="pill ok" title="${th('wiki.collab.long')}">${icon('users')}<span>${th('wiki.collab')}</span></span>`);
@@ -426,16 +432,17 @@ function pageView(ctx, id) {
       <button type="button" class="btn" data-a="wk-history">${icon('wkHistory')}<span>${th('wiki.history')}</span>${e.revisionCount ? ` <span class="pill line">${e.revisionCount}</span>` : ''}</button>
       ${VOTED.has(e.type) && e.visibility === 'group' ? W.voteHtml(ctx, e, e.votes, { down: e.type !== 'quote' }) : ''}
       ${e.type === 'item' && !ed ? itemActionsHtml(ctx, e) : ''}
-      ${home !== 'wiki' ? `<a class="btn ghost" href="${esc(W.viewHref(ctx, home))}">${icon(W.typeIcon(e.type))}<span>${th('nav.' + home)}</span></a>` : ''}
+      ${home !== 'wiki' ? `<a class="btn ghost" href="${esc(W.viewHref(ctx, home))}">${icon(W.typeIcon(e.type))}<span>${esc(W.viewTitle(home))}</span></a>` : ''}
     </div>`;
   const head = `<header class="wk-head" data-key="head">
-      <a class="btn ghost sm wk-back" href="${esc(W.viewHref(ctx, home === 'wiki' ? 'wiki' : home, home === 'wiki' && W.BASE_TYPES.includes(e.type) ? { type: e.type } : undefined))}">${icon('wkBack')}<span>${esc(home === 'wiki' && W.BASE_TYPES.includes(e.type) ? W.typesLabel(e.type) : t('nav.' + home))}</span></a>
+      <a class="btn ghost sm wk-back" href="${esc(W.viewHref(ctx, home === 'wiki' ? 'wiki' : home, home === 'wiki' && W.BASE_TYPES.includes(e.type) ? { type: e.type } : undefined))}">${icon('wkBack')}<span>${esc(home === 'wiki' && W.BASE_TYPES.includes(e.type) ? W.typesLabel(e.type) : W.viewTitle(home))}</span></a>
       <div class="wk-head-row">
         <figure class="wk-fig">${W.portraitHtml(ctx, e, 'lg')}${W.portraitCaption(ctx, e)}${can && d.portrait && !d.portraitAlt ? `<p class="hint small wk-noalt">${icon('feather')} ${th('reg.img.noAlt')}</p>` : ''}${portraitTools}</figure>
         <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1>${esc(e.title || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
-    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}<div class="prose wk-body">${e.body ? mdEntry(ctx, e) : e.type === 'list' ? '' : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
+    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}${e.type === 'poll' && e.poll ? pollCardHtml(ctx, e.poll, { key: 'wk-poll', card: false }) : ''}
+      <div class="prose wk-body">${e.body ? mdEntry(ctx, e) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
       ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}${e.type === 'list' ? listEntryHtml(ctx, e, srdRef) : ''}</article>`;
   const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
   const social = `<div class="wk-social">${testimoniesHtml(ctx, e)}${commentsHtml(ctx, e)}</div>`;

@@ -3,7 +3,7 @@
    rappels à venir. « La fiche papier reste reine » : chacun choisit son niveau, de « seulement mes notes » à
    « fiche complète suivie en direct ». */
 import { derive, moneyStr } from '../../../shared/rules/index.js';
-import { myChars, espNav, commandBar, skel, visChip, quickNote, flavor, remember, offersHtml } from './_espace.js';
+import { myChars, espNav, commandBar, skel, visChip, quickNote, flavor, remember, offersHtml, writable } from './_espace.js';
 import { stockRowHtml } from './_g1-flows.js';
 import { newCharacterWizard, classLine } from './_espace-flows.js';
 import { portraitHtml } from './fiche.js';
@@ -82,7 +82,7 @@ function lastNotes(ctx) {
     ? `<ul class="esp-notes compact">${items.map((e) => `<li class="esp-note${e.visibility === 'private' ? ' priv' : ''}" data-key="n-${esc(e.id)}"><div class="prose">${mdEntry(ctx, e, e.body || e.title)}</div><div class="row between"><small class="muted">${esc(ctx.fmtRel(e.updatedAt))}</small>${visChip(ctx, e)}</div></li>`).join('')}</ul>`
     : `<p class="muted small">${th('w.notes.none')}</p>`;
   return `<section class="card" data-key="notes" aria-labelledby="mn-h"><div class="card-h"><h2 id="mn-h">${icon('feather')}${esc(flavor(ctx, 'notes', 'espace.moi.lastNotes'))}</h2><a class="btn ghost sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'carnet' }))}">${th('espace.moi.allNotes')}${icon('chev')}</a></div>
-    ${ctx.role === 'guest' ? '' : `<form class="esp-qadd" data-form="moi-note" data-key="mn-form"><label class="sr" for="moi-note">${th('w.notes.new')}</label><input id="moi-note" name="body" type="text" maxlength="4000" placeholder="${th('espace.note.quickPh')}" autocomplete="off" data-keep="1" enterkeyhint="send"><button type="submit" class="btn primary sm">${icon('plus')}<span>${th('w.notes.add')}</span></button></form>`}
+    ${!writable(ctx) ? '' : `<form class="esp-qadd" data-form="moi-note" data-key="mn-form"><label class="sr" for="moi-note">${th('w.notes.new')}</label><input id="moi-note" name="body" type="text" maxlength="4000" placeholder="${th('espace.note.quickPh')}" autocomplete="off" data-keep="1" enterkeyhint="send"><button type="submit" class="btn primary sm">${icon('plus')}<span>${th('w.notes.add')}</span></button></form>`}
     ${list}</section>`;
 }
 

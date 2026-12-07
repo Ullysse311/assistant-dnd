@@ -163,7 +163,7 @@ export function pollFeedItem(ctx, e) {
 const later = new Set();
 const CARD_VIEWS = new Set(['dashboard', 'ecran-mj', 'session', 'tv']);
 export function pollBanner(ctx) {
-  if (isGuest(ctx) || CARD_VIEWS.has(ctx.view?.id)) return '';
+  if (isGuest(ctx) || ctx.campaign?.archivedAt || CARD_VIEWS.has(ctx.view?.id)) return ''; // archivée : lecture seule (2.10)
   const p = usePoll(ctx);
   if (!p || !p.open || !p.canVote || p.mine || later.has(p.id)) return '';
   const clock = p.endsAt ? ` · <span class="num" role="timer"${timerAttrs(p, pollKey(ctx))}>${esc(clockNow(p))}</span>` : '';

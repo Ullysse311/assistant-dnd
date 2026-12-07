@@ -184,7 +184,7 @@ export default {
     if (q.loading) return `${head}<div class="card">${skel(4)}</div>`;
     if (q.error) return `${head}<div class="card"><p class="bad">${esc(q.error.message)}</p></div>`;
     if (!c?.sheet) {
-      return `${head}${espNav(ctx, 'sac')}<section class="card empty" data-key="none"><p>${icon('bag')}</p><p>${th('espace.sac.none')}</p>${ctx.role === 'guest' ? '' : `<button type="button" class="btn primary" data-a="esp-new-char">${icon('plus')}<span>${th('espace.char.new')}</span></button>`}</section>`;
+      return `${head}${espNav(ctx, 'sac')}<section class="card empty" data-key="none"><p>${icon('bag')}</p><p>${th(ctx.role === 'guest' ? 'espace.moi.guest' : 'espace.sac.none')}</p>${ctx.role === 'guest' ? '' : `<button type="button" class="btn primary" data-a="esp-new-char">${icon('plus')}<span>${th('espace.char.new')}</span></button>`}</section>`;
     }
     const inv = (c.sheet.inventory || []).filter(Boolean);
     const d = derive(c.sheet);

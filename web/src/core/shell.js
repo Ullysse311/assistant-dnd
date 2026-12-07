@@ -187,7 +187,7 @@ export function render(ctx) {
       <div class="top-r">
         ${ctx.bellHtml || ''}
         ${search ? `<a class="iconbtn" data-key="find" href="${esc(href({ cid: ctx.cid, view: 'recherche' }))}" aria-label="${th('fd.top.search')} (/)" title="${th('fd.top.search')} (/)">${icon('search')}</a>` : ''}
-        ${ctx.cid && ctx.role !== 'guest' ? `<button type="button" class="iconbtn hide-sm" data-key="cmd" data-a="cmd-open" aria-label="${th('nav.command')} (Ctrl+K)" title="${th('nav.command')} (Ctrl+K)">${icon('terminal')}</button>` : ''}
+        ${ctx.cid && ctx.role !== 'guest' && !ctx.campaign?.archivedAt ? `<button type="button" class="iconbtn hide-sm" data-key="cmd" data-a="cmd-open" aria-label="${th('nav.command')} (Ctrl+K)" title="${th('nav.command')} (Ctrl+K)">${icon('terminal')}</button>` : ''}
         <button type="button" class="iconbtn" data-key="undo" data-a="undo" aria-label="${esc(undoLabel)}" title="${esc(undoLabel)}"${canUndo() ? '' : ' disabled'}>${icon('undo')}</button>
         <button type="button" class="btn ghost sm btn-claude hide-md" data-key="claude" data-a="claude" aria-label="${th('claude.open')}">${icon('spark')}<span>${th('claude.name')}</span></button>
         ${ctx.me ? `<button type="button" class="iconbtn" data-key="menu" data-a="menu-open" aria-label="${th('fd.top.menu')}" title="${th('fd.top.menu')}">${icon('menu')}</button>` : ''}

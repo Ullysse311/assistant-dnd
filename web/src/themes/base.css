@@ -316,7 +316,6 @@ html:has(#top.has-banner.has-hud) { scroll-padding-top: max(calc(var(--top-h) + 
 .btn.sm { min-height: 38px; padding: 3px 12px; font-size: .92rem; }
 .btn.lg { min-height: 52px; padding: 4px 22px; font-size: 1.08rem; }
 .btn.block { width: 100%; }
-.btn.dashed { border-style: dashed; background: transparent; color: var(--on-muted); }
 .iconbtn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius); border: 1px solid transparent; background: transparent; color: var(--on-ink); cursor: pointer; flex: none; padding: 0; touch-action: manipulation; }
 .iconbtn:hover { background: color-mix(in srgb, var(--on-ink) 8%, transparent); }
 .iconbtn:disabled { opacity: .4; cursor: default; }
@@ -379,6 +378,7 @@ html:has(#top.has-banner.has-hud) { scroll-padding-top: max(calc(var(--top-h) + 
 .banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); background: var(--surface2); color: var(--ink); }
 .banner.warn { background: var(--warn-soft); } .banner.bad { background: var(--bad-soft); } .banner.ok { background: var(--ok-soft); }
 .banner > .ic { margin-top: 2px; }
+.banner > .btn { flex: none; } /* un bouton du bandeau garde sa largeur : c'est le texte qui passe à la ligne */
 .banner.warn > .ic { color: var(--warn); } .banner.bad > .ic { color: var(--bad); } .banner.ok > .ic { color: var(--ok); }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .list > li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); }
@@ -397,7 +397,6 @@ a.elink { white-space: nowrap; }
 .kv b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
 .skel { display: block; height: 1em; border-radius: 6px; background: linear-gradient(90deg, var(--surface2), color-mix(in srgb, var(--surface2) 40%, var(--surface)), var(--surface2)); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; }
 .skel.lg { height: 2.2em; border-radius: var(--radius); }
-.skel-card { display: flex; flex-direction: column; gap: 8px; }
 .skel + .skel { margin-top: 8px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .prose { line-height: 1.55; }
@@ -571,7 +570,7 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 
 /* ------------------------------------------------------------ réglages */
 .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
-@media (min-width: 1100px) { .settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .settings .span2 { grid-column: 1 / -1; } }
+@media (min-width: 1100px) { .settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .tabsel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .tabsel li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
 .tabsel li .check { flex: 1; }
@@ -608,13 +607,7 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .term b { font-weight: 700; }
 .term-fr { font-weight: 400; }
 
-/* Menu de l'en-tête (plan de la campagne par espace) ; restes 1.x des groupes du rail */
-.rail-g { display: flex; flex-direction: column; gap: 2px; }
-.rail-gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 8px 12px 4px; border: 0; background: none; color: color-mix(in srgb, var(--nav-ink) 70%, transparent);
-  font: 700 .72rem/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; border-radius: 8px; }
-.rail-gh:hover { color: var(--nav-ink); }
-.rail-gh .ic { width: 1rem; height: 1rem; }
-.rail-gh:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+/* Menu de l'en-tête (plan de la campagne par espace) */
 .nav-more { display: flex; flex-direction: column; gap: 14px; }
 .nav-more-h { display: flex; align-items: center; gap: 8px; font: 700 var(--fs-1)/1.2 var(--font-body); color: var(--muted); margin: 0 0 6px; }
 .nav-more-h .ic { width: 1.1rem; height: 1.1rem; }
@@ -624,7 +617,6 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
 .nav-more-i[aria-current="page"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
 .nav-more-i .ic { flex: none; }
 .nav-more-i span { overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 900px) { .rail-g .rail-i { min-height: 38px; } .rail-g .stack.tight { gap: 1px; } }
 @media (max-width: 599px) { .hide-sm { display: none !important; } }
 @media (max-width: 899px) { .hide-md { display: none !important; } }
 

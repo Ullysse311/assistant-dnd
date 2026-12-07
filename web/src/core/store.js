@@ -72,6 +72,10 @@ export function invalidate(prefix, { exact = false } = {}) {
     }
   }
 }
+/** « Réessayer » d'un message d'erreur (revue de l'interface, 2.10) : les clés en échec sont relues par les vues. */
+export function retryFailed() {
+  for (const [k, e] of cache) if (e.status === 'error' && !e.promise) { cache.set(k, { ...e, stale: true, inval: ++seq }); emit(k); }
+}
 /**
  * Entrée modifiée (temps réel) : les listes filtrées sur d'autres types ne bougent pas (une ligne du fil de la
  * soirée ne recharge plus les quêtes, le butin, les PNJ… de tout l'écran) ; fiches détaillées toujours rechargées.
@@ -140,4 +144,4 @@ export function onEvent(evt) {
   }
 }
 
-export const store = { use, get, set, patch, fetch: fetchKey, invalidate, clear, onChange, track, onEvent };
+export const store = { use, get, set, patch, fetch: fetchKey, invalidate, retryFailed, clear, onChange, track, onEvent };

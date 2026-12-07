@@ -7,6 +7,9 @@ const K = {
   // ---- écran Ambiance
   'amb.title': ['Ambiance sonore', 'Ambient sound'],
   'amb.nav': ['Ambiance', 'Sound'],
+  // type d'entrée (listes génériques : activité, recherche, liens, corbeille)
+  'wiki.type.ambiance': ['Ambiance', 'Ambience'],
+  'espace.type.ambiance': ['Ambiance', 'Ambience'],
   'amb.intro': ['Tes fichiers audio, rangés en ambiances (un fond en boucle et des bruitages) : l’écran de table les joue, tu les pilotes d’ici. Les joueurs n’entendent que ce que diffuse l’écran.', 'Your audio files, arranged into ambiences (a looping background and sound effects): the table screen plays them, you control them from here. Players only hear what the screen plays.'],
   'amb.console': ['Diffusion', 'Broadcast'],
   'amb.list': ['Ambiances', 'Ambiences'],

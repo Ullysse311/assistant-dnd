@@ -5,6 +5,7 @@
 // lecteur lui est rendu (`mine`). À main levée : les noms de ceux qui ont choisi chaque réponse.
 import { parseJson } from '../db/index.js';
 import { pollStatus, tally } from '../../shared/polls.js';
+import { isArchived } from '../lib/archived.js';
 
 /** Votes d'un sondage : [{ user_id, value, name }]. */
 export function votesOf(ctx, id) {
@@ -36,5 +37,7 @@ export function pollView(ctx, actor, row, nowMs = Date.now()) {
   if (display) return out;
   const mine = votes.find((v) => v.user_id === actor.userId)?.value ?? null;
   const author = row.owner_id === actor.userId;
-  return { ...out, mine, canVote: open && actor.role !== 'guest', canClose: open && (author || !!actor.isGm), canRemove: !row.deleted_at && (author || !!actor.isGm) };
+  // campagne archivée : lecture seule (les écritures sont refusées) → aucun geste proposé (revue de l'interface, 2.10)
+  const rw = !isArchived(ctx, row.campaign_id);
+  return { ...out, mine, canVote: rw && open && actor.role !== 'guest', canClose: rw && open && (author || !!actor.isGm), canRemove: rw && !row.deleted_at && (author || !!actor.isGm) };
 }

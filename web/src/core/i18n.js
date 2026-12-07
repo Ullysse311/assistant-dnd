@@ -161,7 +161,13 @@ function termParts(en, fr) {
 /** Terme de jeu en HTML (échappé). o.bold : terme anglais en gras dans le style bilingue (vrai par défaut). */
 export function term(en, fr, { bold = true } = {}) {
   const [a, b] = termParts(en, fr);
-  if (b == null) return `<span class="term" lang="${a === String(fr ?? '').trim().replace(/'/g, '’') ? 'fr' : 'en'}">${esc(a)}</span>`;
+  if (b == null) {
+    // langue du terme montré (revue de l'interface, 2.10) : « Concentration », « Initiative » s'écrivent pareil dans
+    // les deux langues → langue de l'interface (plus de mot « français » dans une page anglaise) ; sinon celle du terme
+    const E = String(en ?? '').trim(), F = String(fr ?? '').trim();
+    const l = E && F && E.toLowerCase() === F.toLowerCase() ? lang : a === E ? 'en' : 'fr';
+    return `<span class="term" lang="${l}">${esc(a)}</span>`;
+  }
   return `<span class="term"><${bold ? 'b' : 'span'} lang="en">${esc(a)}</${bold ? 'b' : 'span'}> <span class="term-fr" lang="fr">(${esc(b)})</span></span>`;
 }
 /** Terme de jeu en texte (titres, attributs, toasts) : « Cunning Action (Ruse) ». */

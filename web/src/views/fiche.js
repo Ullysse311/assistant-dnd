@@ -13,7 +13,7 @@
 import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import {
-  myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, assetUrl, saveSheet, offersHtml, patchChar,
+  myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, assetUrl, saveSheet, offersHtml, patchChar, errorBox, charsKey, writable,
 } from './_espace.js';
 import {
   newCharacterWizard, shortRestFlow, longRestFlow, levelUpFlow, historyFlow, settingsFlow, paperFlow, portraitFlow,
@@ -70,7 +70,7 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
   const hp = d.hp;
   const pct = hp.max ? Math.round((100 * hp.current) / hp.max) : 0;
   const tone = pct <= 25 ? 'bad' : pct <= 50 ? 'warn' : '';
-  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const own = c.access === 'owner' && writable(ctx);
   return `<div class="esp-hpblock" data-key="hp">
     <div class="hp"><div><span class="hp-n esp-hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
       ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : ''}</div>
@@ -117,7 +117,7 @@ function deathSaves(ctx, c, d) {
 }
 
 function conditionsRow(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const list = d.conditions.map((x) => `<button type="button" class="chip on esp-sm esp-cond" data-a="f-cond-off" data-id="${ctx.esc(x.id)}"${peekCond(ctx, x)}${own ? '' : ' disabled'} title="${ctx.th('espace.cond.remove', { name: ctx.termText(x.en, x.fr) })}">${ctx.esc(ctx.termText(x.en, x.fr))}${own ? ctx.icon('x') : ''}</button>`).join('');
   const exh = d.exhaustion ? `<span class="pill warn"${peekCond(ctx, 'exhaustion')}>${ctx.esc(ctx.termText('Exhaustion', 'Épuisement'))} ${d.exhaustion}</span>` : '';
   return `<div class="chips esp-condrow" data-key="conds">${list}${exh}${own ? `<button type="button" class="chip esp-dashed esp-cond-add" data-a="f-conds">${ctx.icon('plus')}<span>${ctx.th('espace.cond.add')}</span></button>` : ''}${!list && !exh ? `<span class="muted small">${ctx.th('w.perso.noCondition')}</span>` : ''}</div>`;
@@ -133,14 +133,14 @@ function toggles(ctx, c, d) {
 }
 
 function slotsBlock(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const rows = d.slots.map((s) => `<div class="esp-slotrow" data-key="sl-${s.level}"><span class="esp-slot-l">${ctx.th('espace.slot.level', { n: s.level })}</span><span class="esp-pips">${pips(s.max + s.extra, s.used).map((on, i) => `<button type="button" class="esp-pip-b${on ? ' on' : ''}" data-a="f-slot" data-l="${s.level}" data-on="${on ? 1 : 0}"${own ? '' : ' disabled'} aria-label="${ctx.th(on ? 'espace.slot.use' : 'espace.slot.recover', { n: s.level, i: i + 1 })}"></button>`).join('')}</span><small class="muted">${s.available}/${s.max + s.extra}</small></div>`).join('');
   const pact = d.pact.max ? `<div class="esp-slotrow" data-key="sl-pact"><span class="esp-slot-l">${ctx.term('Pact Magic', 'Magie de pacte')} <small>(${ctx.th('espace.slot.level', { n: d.pact.level })})</small></span><span class="esp-pips">${pips(d.pact.max, d.pact.used).map((on, i) => `<button type="button" class="esp-pip-b${on ? ' on' : ''}" data-a="f-pact" data-on="${on ? 1 : 0}"${own ? '' : ' disabled'} aria-label="${ctx.th(on ? 'espace.slot.usePact' : 'espace.slot.recoverPact', { i: i + 1 })}"></button>`).join('')}</span><small class="muted">${d.pact.available}/${d.pact.max}</small></div>` : '';
   return rows + pact;
 }
 
 function resourcesBlock(ctx, c, d, { only } = {}) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const list = d.resources.filter((r) => !only || only.includes(r.id));
   return list.map((r) => {
     if (r.kind === 'stock') return stockRowHtml(ctx, c, r); // réserve (R8) : jauge, ±, humeur
@@ -162,7 +162,7 @@ function statsRow(ctx, d) {
 }
 
 function abilitiesCard(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   return `<section class="card esp-card" data-key="abil" aria-labelledby="ab-h"><div class="card-h"><h2 id="ab-h">${ctx.icon('user')}${ctx.th('espace.abilities')}</h2><span class="row nowrap"><button type="button" class="iconbtn sm" data-a="g1-explain" data-k="save.str" aria-label="${ctx.th('g1.ex.saves')}" title="${ctx.th('g1.ex.saves')}">${ctx.icon('sliders')}</button>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="abilities" aria-label="${ctx.th('espace.edit.title', { what: ctx.t('espace.abilities') })}">${ctx.icon('edit')}</button>` : ''}</span></div>
     <div class="esp-abils">${ABILITIES.map((a) => {
       const sv = d.saves[a.id];
@@ -172,7 +172,7 @@ function abilitiesCard(ctx, c, d) {
 }
 
 function skillsCard(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const item = (k) => {
     const s = d.skills[k.id];
     return `<li data-key="sk-${k.id}"><button type="button" class="esp-skill${s.prof ? ' prof' : ''}${s.prof === 2 ? ' exp' : ''}" data-a="f-roll" data-kind="skill" data-id="${k.id}" ><i aria-hidden="true"></i><span>${ctx.term(k.en, k.fr, { bold: false })}</span><b>${sign(s.bonus)}</b></button></li>`;
@@ -193,7 +193,7 @@ function atkRef(ctx, w, html) {
 }
 
 function attacksCard(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const sa = sneakDice(d);
   const sneakOn = !!ctx.ui.sneak;
   const name = (w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn);
@@ -215,7 +215,7 @@ function magicCard(ctx, c, d) {
 }
 
 function resourcesCard(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const stats = Object.entries(d.classStats).flatMap(([cid, st]) => Object.entries(st).filter(([k]) => !['dc', 'sneakDice', 'divineSparkDice', 'weaponMastery'].includes(k)).map(([k, v]) => [cid, k, v]));
   // B-04 : « attacks » est le nombre d'attaques par action Attaque (1 avant Extra Attack), pas « Extra Attack 1 »
   const SHOWN = ['sneakAttack', 'rageDamage', 'attacks', 'martialArts', 'unarmoredMovement', 'inspirationDie', 'invocations', 'divineSpark'];
@@ -313,7 +313,7 @@ const rangeText = (ctx, r) => (r ? ctx.distText(r) : '');
 const knownList = (ctx, v) => String(v || '').split(/\s*,\s*/).filter(Boolean).map((x) => known(ctx, x)).join(', ');
 
 function detailsCard(ctx, c, d) {
-  const own = c.access === 'owner';
+  const own = c.access === 'owner' && writable(ctx);
   const s = c.sheet;
   // dons : nom anglais du SRD et VF 2024 (données de classes, déjà en cache pour la carte des aptitudes)
   const srd = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 }).data;
@@ -339,6 +339,7 @@ function detailsCard(ctx, c, d) {
 
 function restsCard(ctx, c, d) {
   const { icon, th } = ctx;
+  if (ctx.campaign?.archivedAt) return `<p class="muted small" data-key="rests">${icon('lock')} ${th('cv.archived.sub')}</p>`; // lecture seule (2.10)
   const light = trackingMode(c.sheet) === 'light';
   return `<div class="row esp-rests" data-key="rests">
     <button type="button" class="btn" data-a="f-short">${icon('campfire')}<span>${ctx.esc(ctx.termText('Short Rest', 'Repos court'))}</span></button>
@@ -352,7 +353,7 @@ const ACT_KEYS = { bonus: ['Bonus Action', 'Action bonus'], reaction: ['Reaction
 /** Équipement porté : armure, bouclier, armes et objets équipés du sac (une armure 1.x reste réglée dans « Combat »),
     et ce que le moteur signale (formation aux armures, maîtrise des armes, Force requise). */
 function equipmentCard(ctx, c, d) {
-  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const own = c.access === 'owner' && writable(ctx);
   const inv = (c.sheet.inventory || []).filter((x) => x.equipped && x.qty > 0);
   const nm = (x) => (ctx.lang === 'en' ? x.nameEn || x.name : x.name || x.nameEn);
   const off = (x) => (own ? `<button type="button" class="btn ghost sm" data-a="g1-item-equip" data-char="${ctx.esc(c.id)}" data-id="${ctx.esc(x.id)}" aria-label="${ctx.th('g1.item.unequipLong', { name: nm(x) })}">${ctx.icon('x')}<span>${ctx.th('g1.item.unequip')}</span></button>` : '');
@@ -380,7 +381,7 @@ function equipmentCard(ctx, c, d) {
 function featuresActCard(ctx, c, d) {
   const list = d.features || [];
   if (!list.length) return '';
-  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const own = c.access === 'owner' && writable(ctx);
   const down = d.hp.current === 0 && !d.dead;
   const rows = list.map((f) => {
     const name = ctx.termText(f.en, f.fr);
@@ -402,7 +403,7 @@ function featuresActCard(ctx, c, d) {
 /** Bonus : ceux du MJ (lecture seule, signés), les miens (modifiables), ceux des objets, les anciens champs 1.x ;
     « Détail des calculs » ouvre CA, vitesse, initiative, PV max, sauvegardes et sorts expliqués. */
 function bonusesCard(ctx, c, d) {
-  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const own = c.access === 'owner' && writable(ctx);
   const s = c.sheet;
   const all = d.bonuses || [];
   const nm = (it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
@@ -442,8 +443,8 @@ function phrasesCard(ctx, c) {
 function noCharacter(ctx) {
   const { th, icon } = ctx;
   return `<header class="view-h" data-key="head"><div><h1>${th('espace.nav.fiche')}</h1><p>${th('espace.fiche.intro')}</p></div></header>${espNav(ctx, 'fiche')}
-    <section class="card empty esp-empty" data-key="none"><p>${icon('paper')}</p><p><b>${th('espace.fiche.none')}</b></p><p>${th('espace.fiche.noneHint')}</p>
-    ${ctx.role === 'guest' ? '' : `<div class="row" style="justify-content:center"><button type="button" class="btn primary" data-a="esp-new-char">${icon('plus')}<span>${th('espace.char.new')}</span></button><a class="btn ghost" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'carnet' }))}">${icon('feather')}<span>${th('espace.fiche.notesOnly')}</span></a></div>`}</section>`;
+    <section class="card empty esp-empty" data-key="none"><p>${icon('paper')}</p><p><b>${th('espace.fiche.none')}</b></p><p>${th(ctx.role === 'guest' ? 'espace.moi.guest' : 'espace.fiche.noneHint')}</p>
+    ${!writable(ctx) ? '' : `<div class="row" style="justify-content:center"><button type="button" class="btn primary" data-a="esp-new-char">${icon('plus')}<span>${th('espace.char.new')}</span></button><a class="btn ghost" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'carnet' }))}">${icon('feather')}<span>${th('espace.fiche.notesOnly')}</span></a></div>`}</section>`;
 }
 
 function switcher(ctx, list, c) {
@@ -542,13 +543,13 @@ function render(ctx) {
   const { th, esc, icon } = ctx;
   const { q, list } = myChars(ctx);
   if (q.loading) return `<div class="card">${skel(4)}</div>`;
-  if (q.error) return `<div class="card"><p class="bad">${esc(q.error.message)}</p></div>`;
+  if (q.error) return errorBox(ctx, q.error, charsKey(ctx));
   const c = shownChar(ctx);
   if (!c) return noCharacter(ctx);
   if (!c.sheet) return `${noCharacter(ctx)}`;
   const d = derive(c.sheet);
   const mode = ctx.ui[`mode:${c.id}`] || trackingMode(c.sheet);
-  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const own = c.access === 'owner' && writable(ctx);
   const paper = c.sheet.paperPhoto;
   // lien « emplacements » du bandeau (?at=magie) : la carte de la magie à l'écran
   const at = ctx.route?.params?.get('at');
@@ -588,7 +589,7 @@ function render(ctx) {
     personnage actif, nouveau personnage. Chaque entrée garde l'action (data-a) qu'elle avait dans l'en-tête 1.x. */
 function ficheMenu(ctx, c) {
   const { th, icon, esc } = ctx;
-  const own = c.access === 'owner' && ctx.role !== 'guest';
+  const own = c.access === 'owner' && writable(ctx);
   const mode = ctx.ui[`mode:${c.id}`] || trackingMode(c.sheet);
   const isActive = ctx.character?.id === c.id;
   const paper = c.sheet?.paperPhoto;
@@ -605,7 +606,7 @@ function ficheMenu(ctx, c) {
     ${own ? item('f-settings', 'gear', th('espace.char.settingsShort')) : ''}
     ${own && !isActive && c.status === 'active' ? item('esp-set-active', 'check', th('espace.char.makeActive'), ` data-id="${esc(c.id)}"`) : ''}
     ${isActive ? `<p class="menu-user"><span class="pill ok">${icon('check')}${th('espace.char.active')}</span></p>` : ''}
-    ${ctx.role !== 'guest' ? item('esp-new-char', 'plus', th('espace.char.new')) : ''}</section></div>`;
+    ${writable(ctx) ? item('esp-new-char', 'plus', th('espace.char.new')) : ''}</section></div>`;
   const s = ctx.sheet({ title: `${icon('spQuill')} ${th('fd.fiche.menuTitle', { name: c.name })}`, body, cls: 'fd-fiche-menu' });
   // une entrée ouvre sa propre feuille : le menu se ferme d'abord (le changement de suivi le laisse ouvert)
   s.el.addEventListener('click', (e) => { const el = e.target.closest('button[data-a]'); if (el && !el.disabled) s.close(null); }, true);

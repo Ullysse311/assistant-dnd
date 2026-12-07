@@ -9,6 +9,7 @@ import { esc, clone, rand, ls } from '../core/util.js';
 import { t, th, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
 import { store } from '../core/store.js';
+import { registerGlobalActions } from '../core/actions.js';
 import { refUrl, currentRuleset, currentRulesetInfo, currentCampaignId, homebrewOnly } from '../core/ruleset.js';
 
 // ------------------------------------------------------------ icônes (24×24, trait, dessins originaux)
@@ -53,7 +54,8 @@ export const ACH_ICONS = { calendar: 'calendar', scroll: 'scroll', flame: 'flame
 
 // ------------------------------------------------------------ rôles et membres
 export const isGm = (ctx) => ctx.role === 'gm';
-export const canCreate = (ctx) => !!ctx.role && ctx.role !== 'guest';
+// campagne archivée (2.6) : lecture seule, le serveur refuse l'écriture → gestes d'écriture masqués (revue de l'interface, 2.10)
+export const canCreate = (ctx) => !!ctx.role && ctx.role !== 'guest' && !ctx.campaign?.archivedAt;
 export const members = (ctx) => ctx.campaign?.members || [];
 export function memberName(ctx, uid) {
   const m = members(ctx).find((x) => x.id === uid);
@@ -70,8 +72,11 @@ export function head(ctx, titleKey, introKey, tools = '', iconName = '') {
 export const skel = (n = 3) => `<div class="card" aria-busy="true" aria-label="${th('mj.loading')}">${Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[60, 90, 75, 40][i % 4]}%"></span>`).join('')}</div>`;
 export const skelLines = (n = 2) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[70, 90, 55][i % 3]}%"></span>`).join('');
 export function errBox(ctx, err, key = '') {
-  return `<div class="banner bad" role="alert"${key ? ` data-key="${esc(key)}"` : ''}>${ctx.icon('x')}<div><b>${ctx.th('mj.err.load')}</b><div class="small">${esc(err?.message || '')}</div></div></div>`;
+  return `<div class="banner bad" role="alert"${key ? ` data-key="${esc(key)}"` : ''}>${ctx.icon('x')}<div class="grow"><b>${ctx.th('mj.err.load')}</b><div class="small">${esc(err?.message || '')}</div>
+    <button type="button" class="btn sm" data-a="mj-retry">${ctx.icon('refresh')}<span>${ctx.th('ui.retry')}</span></button></div></div>`;
 }
+// 2.10 (revue) : « Réessayer » relit ce qui a échoué (l'écran ne connaît pas toujours la clé de sa donnée)
+registerGlobalActions({ 'mj-retry': () => store.retryFailed() });
 export function emptyBox(ctx, textKey, btn = '', vars) {
   return `<div class="empty mj-empty"><p>${ctx.th(textKey, vars)}</p>${btn}</div>`;
 }

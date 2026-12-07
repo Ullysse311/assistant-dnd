@@ -29,9 +29,6 @@ const fr = {
 
   // ---- visibilité, santé
   'soiree.vis.label': 'Qui peut lire',
-  'soiree.vis.firstGroupTitle': 'Publier au groupe ?',
-  'soiree.vis.firstGroup': 'Ce que tu publies au groupe est visible par toute la table (joueurs, MJ et invités). Tu peux toujours choisir « Privé » ou « MJ » avec la puce. Continuer ?',
-  'soiree.vis.firstGroupOk': 'Publier',
   'soiree.hp.unhurt': 'Indemne',
   'soiree.hp.hurt': 'Blessé',
   'soiree.hp.down': 'À terre',
@@ -273,7 +270,6 @@ const fr = {
   'soiree.combat.endQ': 'Terminer ce combat pour toute la table ?',
   'soiree.combat.ended': 'Combat terminé.',
   'soiree.combat.undoEnd': 'fin du combat',
-  'soiree.combat.noHp': 'PV inconnus',
   'soiree.combat.damaged': '{name} : −{n} PV ({hp}).',
   'soiree.combat.healed': '{name} : +{n} PV ({hp}).',
   'soiree.combat.undoHp': 'PV de {name}',
@@ -431,9 +427,6 @@ const en = {
   'soiree.w.cal.desc': 'The in-game date and the next festival; the GM moves time forward.',
 
   'soiree.vis.label': 'Who can read it',
-  'soiree.vis.firstGroupTitle': 'Share with the group?',
-  'soiree.vis.firstGroup': 'Anything you share with the group can be read by the whole table (players, GM and guests). You can always pick “Private” or “GM” with the chip. Continue?',
-  'soiree.vis.firstGroupOk': 'Share',
   'soiree.hp.unhurt': 'Unhurt',
   'soiree.hp.hurt': 'Hurt',
   'soiree.hp.down': 'Down',
@@ -668,7 +661,6 @@ const en = {
   'soiree.combat.endQ': 'End this combat for the whole table?',
   'soiree.combat.ended': 'Combat ended.',
   'soiree.combat.undoEnd': 'ending the combat',
-  'soiree.combat.noHp': 'HP unknown',
   'soiree.combat.damaged': '{name}: −{n} HP ({hp}).',
   'soiree.combat.healed': '{name}: +{n} HP ({hp}).',
   'soiree.combat.undoHp': '{name}’s HP',
