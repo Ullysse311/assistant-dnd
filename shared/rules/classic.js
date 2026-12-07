@@ -164,21 +164,75 @@ const RESOURCE_COLS = { rages: ['long', 'Rage', 'Rage'], 'ki points': ['short', 
 /** Colonnes de table « techniques » (déjà lues ailleurs) : jamais montrées comme valeur de classe. */
 const SKIP_COLS = /^(proficiency bonus|\d(st|nd|rd|th)|cantrips known|spells known|spell slots|slot level)$/i;
 
-/** Ressources lues dans les aptitudes : « Once you use this feature, you must finish a short or long rest… », « a number of times equal to your Charisma modifier ». */
+/** Nombre d'utilisations écrit en toutes lettres (« twice », « three times ») : 0 sinon. */
+const timesWord = (w) => ({ once: 1, twice: 2, 'three times': 3, 'four times': 4, 'five times': 5 })[String(w || '').toLowerCase().replace(/\s+/g, ' ')] || 0;
+const TIMES = 'twice|three times|four times|five times';
+/**
+ * Paliers d'utilisations lus dans le texte d'une aptitude (revue 2.10) : « Starting at 17th level, you can use it twice »
+ * (Fougue), « twice between long rests starting at 13th level and three times … starting at 17th level » (Inflexible),
+ * « Beginning at 6th level, you can use your Channel Divinity twice …, and beginning at 18th level, … three times » :
+ * { niveau: nombre }. Une phrase qui commence par le niveau associe chaque niveau au nombre qui le suit ; sinon chaque
+ * nombre au niveau qui le suit.
+ */
+function usesByLevel(text) {
+  const out = {};
+  for (const sent of str(text).split(/(?<=\.)\s+/)) {
+    const toks = [...sent.matchAll(new RegExp(`(\\d+)(?:st|nd|rd|th)\\s+level|\\b(${TIMES})\\b`, 'gi'))].map((m) => (m[1] ? { lv: Number(m[1]) } : { n: timesWord(m[2]) }));
+    if (!toks.some((x) => x.lv) || !toks.some((x) => x.n)) continue;
+    const levelFirst = !!toks[0].lv;
+    for (let i = 0; i < toks.length; i++) {
+      const a = toks[i];
+      if (levelFirst ? !a.lv : !a.n) continue;
+      const b = toks.slice(i + 1).find((x) => (levelFirst ? x.n : x.lv));
+      if (b) out[levelFirst ? a.lv : b.lv] = levelFirst ? b.n : a.n;
+    }
+  }
+  return out;
+}
+/**
+ * Ressources lues dans les aptitudes : « Once you use this feature, you must finish a short or long rest… », « a number of
+ * times equal to your Charisma modifier », « you can't use this feature again until you finish a long rest », « You must
+ * then finish a short or long rest to use your Channel Divinity again », « You can use this feature twice », réserve
+ * « pool … equal to your paladin level × 5 » ; paliers d'utilisations (usesByLevel) et passage au repos court à un niveau
+ * (« Beginning when you reach 5th level, you regain all of your expended uses of Bardic Inspiration when you finish a short
+ * or long rest »). Revue 2.10 : paliers, repos court à un niveau, Inflexible, Conduit divin, Forme sauvage, réserve.
+ */
 function featureResources(cls) {
   const out = [];
-  for (const f of (cls.f || []).filter((x) => !x.sub)) {
+  const feats = (cls.f || []).filter((x) => !x.sub);
+  for (const f of feats) {
     // seulement le texte d'ouverture de l'aptitude : les listes d'options (dons épiques, leçons…) parlent d'autre chose
     const d = str(f.d).split(/\n\s*(?:[-*•]\s|#{1,4}\s|\*\*|\|)/)[0];
     const rec = /finish a short or long rest|short or long rest/i.test(d) ? 'short' : 'long';
-    let max = null;
+    const lv = Number(f.lv) || 1;
+    let max = null, pool = false;
     let m = /a number of times equal to (1 \+ )?your (\w+) modifier(?: \(a minimum of once\))?/i.exec(d);
+    const pm = /\bpool\b[^#|]{0,200}?equal to your [\w ]*?level\s*[×x*]\s*(\d+)/i.exec(d);
     if (m && abOf(m[2])) max = { mod: abOf(m[2]), min: 1, ...(m[1] ? { plus: 1 } : {}) };
-    else if (/once you use (this feature|it)[^.]*?(must finish|can't use it again until you finish|until you finish)[^.]*rest/i.test(d)) max = 1;
+    else if (pm) { max = { per: Number(pm[1]) }; pool = true; }
+    else if (/once you use (this feature|it)[^.]*?(must finish|can't use it again until you finish|until you finish)[^.]*rest/i.test(d)
+      || /can't use (?:this feature|it) again until you finish a (?:short or )?long rest/i.test(d)
+      || /must then finish a short or long rest to use (?:your |this )?[\w' ]*? again/i.test(d)) max = { [lv]: 1 };
+    // « You can use this feature twice. » (Forme sauvage) ; pas « twice … starting at 13th level » (palier, lu plus bas)
+    else if ((m = new RegExp(`you can use this feature (${TIMES})\\b(?![^.]*\\d+(?:st|nd|rd|th) level)`, 'i').exec(d))) max = { [lv]: timesWord(m[1]) };
     if (max === null) continue;
+    if (!max.mod && !max.per) Object.assign(max, Object.fromEntries(Object.entries(usesByLevel(d)).filter(([l]) => Number(l) > lv)));
     const id = `c-${slug(f.n)}`;
     if (out.some((x) => x.id === id)) continue;
-    out.push({ id, en: str(f.n), fr: str(f.fr) || '', max: typeof max === 'number' ? { [f.lv]: 1 } : max, rec, from: Number(f.lv) || 1 });
+    out.push({ id, en: str(f.n), fr: str(f.fr) || '', max, rec, from: lv, ...(pool ? { pool: true } : {}) });
+  }
+  return out;
+}
+/** Passages d'une ressource au repos court à partir d'un niveau (« you regain all of your expended uses of X when you finish a short or long rest », au niveau écrit ou à celui de l'aptitude) : [[niveau, nom]]. */
+function shortRestFrom(cls) {
+  const out = [];
+  for (const f of (cls.f || []).filter((x) => !x.sub)) {
+    for (const sent of str(f.d).split(/(?<=\.)\s+/)) {
+      const m = /regain all (?:of )?(?:your )?expended uses of (?:your )?([A-Z][\w' ]*?)(?: feature)? when you finish a short or long rest/.exec(sent);
+      if (!m) continue;
+      const at = /(\d+)(?:st|nd|rd|th)\s+level/i.exec(sent.slice(0, m.index));
+      out.push([at ? Number(at[1]) : Number(f.lv) || 1, m[1].trim()]);
+    }
   }
   return out;
 }
@@ -197,15 +251,16 @@ function parseUnarmored(cls) {
   if (b && abOf(b[2])) return { ...base, base: Number(b[1]), dex: false, ability: abOf(b[2]) };
   return null;
 }
-/** Attaques par action Attack lues dans « Extra Attack » ou « Multiattack » : { niveau: nombre }. */
+/** Attaques par action Attack lues dans « Extra Attack » ou « Multiattack » : { niveau: nombre } (« three when you reach 11th level … and to four when you reach 20th level » : les deux paliers, revue 2.10). */
 function parseAttacks(cls) {
   const out = {};
   for (const f of (cls.f || []).filter((x) => !x.sub && /^(extra attack|multiattack)$/i.test(str(x.n)))) {
     out[Number(f.lv) || 5] = 2;
     for (const sent of str(f.d).split(/(?<=\.)\s+/)) {
-      const w = /\b(three|four)\b/i.exec(sent);
-      const l = /(\d+)(?:st|nd|rd|th)\s+level/i.exec(sent);
-      if (w && l) out[Number(l[1])] = numWord(w[1]);
+      for (const m of sent.matchAll(/\b(three|four)\b[^.]*?(\d+)(?:st|nd|rd|th)\s+level/gi)) out[Number(m[2])] = numWord(m[1]);
+      for (const m of sent.matchAll(/(\d+)(?:st|nd|rd|th)\s+level,?\s+you can make\s+(three|four)\b/gi)) out[Number(m[1])] = numWord(m[2]);
+      const at = /^at (\d+)(?:st|nd|rd|th) level, you can make (three|four)\b/i.exec(sent.trim());
+      if (at) out[Number(at[1])] = numWord(at[2]);
     }
   }
   return out;
@@ -324,6 +379,8 @@ export function classicClass(rec, { ruleset, spells = [], subclasses = [] } = {}
     if (Object.keys(max).length) resources.push({ id: `c-${slug(c.n)}`, en: r[1], fr: r[2], max, rec: r[0] });
   }
   for (const r of featureResources(rec)) if (!resources.some((x) => x.id === r.id || norm(x.en).startsWith(norm(r.en)))) resources.push(r);
+  // ressource qui passe au repos court à un niveau (Inspiration bardique au niveau 5 en 2014)
+  for (const [lv, name] of shortRestFrom(rec)) { const r = resources.find((x) => norm(x.en) === norm(name)); if (r && r.rec === 'long') r.rec = { 1: 'long', [lv]: 'short' }; }
   const shown = cols.filter((c, i) => !SKIP_COLS.test(str(c.n)) && !RESOURCE_COLS[norm(c.n)] && cols.findIndex((x) => str(x.n) === str(c.n)) === i).map((c) => ({ n: str(c.n), v: Object.fromEntries(Object.entries(c.v || {}).map(([k, v]) => [Number(k), str(v)])) }));
   const tools = parseTools(field(pf, 'tools', 'tool proficiencies'));
   const eqText = f.find((x) => !x.sub && Number(x.lv) <= 1 && /equipment/i.test(str(x.n)))?.d || field(pf, 'starting equipment');
@@ -488,8 +545,13 @@ export function featPrereq(pre) {
   const s = /(\d+)\s+or\s+higher/i.exec(t);
   return abs.length && s ? { any: [...new Set(abs)], score: Number(s[1]) } : null;
 }
-/** Don classique : { id, en, fr, pre, min }. */
-export const classicFeat = (rec, { ruleset } = {}) => (rec?.id ? { id: rec.id, ruleset, en: str(rec.n) || rec.id, fr: str(rec.fr), pre: str(rec.pre), min: featPrereq(rec.pre) } : null);
+/** Prérequis de niveau d'un don (« 8th level or higher », A5E) : niveau de personnage minimal, ou 0. */
+export function featLevel(pre) {
+  const m = /(\d+)(?:st|nd|rd|th)\s+level\s+or\s+higher/i.exec(str(pre));
+  return m ? Number(m[1]) : 0;
+}
+/** Don classique : { id, en, fr, pre, min, level? } (level : niveau de personnage minimal, revue 2.10). */
+export const classicFeat = (rec, { ruleset } = {}) => (rec?.id ? { id: rec.id, ruleset, en: str(rec.n) || rec.id, fr: str(rec.fr), pre: str(rec.pre), min: featPrereq(rec.pre), ...(featLevel(rec.pre) ? { level: featLevel(rec.pre) } : {}) } : null);
 
 // ------------------------------------------------------------ catalogue d'une version
 /**
@@ -531,7 +593,7 @@ export function classicLevelUpOptions(sheet, def, o = {}) {
   const sub = e?.subclass || (o.subclass && def.subclasses?.[o.subclass] ? o.subclass : '');
   const choices = [];
   if (def.subclassLevel && cl === def.subclassLevel && !e?.subclass) choices.push({ kind: 'subclass', options: Object.entries(def.subclasses || {}).map(([id, x]) => ({ id, en: x.en, fr: x.fr })), free: true, name: def.subclassName });
-  if ((def.asi || []).includes(cl)) choices.push({ kind: 'feat', default: 'ability-score-improvement', classic: true, feats: o.allowFeats ? (o.feats || []).map((x) => ({ id: x.id, en: x.en, fr: x.fr, pre: x.pre })) : [] });
+  if ((def.asi || []).includes(cl)) choices.push({ kind: 'feat', default: 'ability-score-improvement', classic: true, feats: o.allowFeats ? (o.feats || []).map((x) => ({ id: x.id, en: x.en, fr: x.fr, pre: x.pre, ...(x.level ? { level: x.level } : {}) })) : [] });
   const con = abilityMod(Number(s.abilities?.con) || 10);
   const spB = cl > 1 ? tableSpells(def, cl - 1, s.abilities) : 0, spA = tableSpells(def, cl, s.abilities);
   const cB = cl > 1 ? tableCantrips(def, cl - 1) : 0, cA = tableCantrips(def, cl);

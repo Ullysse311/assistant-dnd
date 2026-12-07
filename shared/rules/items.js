@@ -328,12 +328,17 @@ export function acInfo(s, md, opts) {
     for (const o of opt) if (o[0] > best[0]) best = o;
     best[1].forEach(([en, fr, v], i) => P(en, fr, v, i === 0 ? 'base' : 'ability'));
   }
+  const classic = !!s.rules; // fiche d'une version de 2014 (revue 2.10)
   if (armor && tr.known && !tr.armor.has(armor.type)) {
-    warnings.push({ code: 'armor-untrained', en: `No training with ${armor.type} armor: Disadvantage on D20 Tests using Strength or Dexterity, and you can't cast spells (SRD p. 92).`,
-      fr: `Pas de formation aux armures ${({ light: 'légères', medium: 'intermédiaires', heavy: 'lourdes' })[armor.type]} : désavantage aux jets de d20 de Force et de Dextérité, et pas de sorts (SRD p. 92).` });
+    warnings.push(classic ? { code: 'armor-untrained', en: `No proficiency with ${armor.type} armor: Disadvantage on ability checks, saving throws and attack rolls that involve Strength or Dexterity, and you can't cast spells.`,
+      fr: `Pas de maîtrise des armures ${({ light: 'légères', medium: 'intermédiaires', heavy: 'lourdes' })[armor.type]} : désavantage aux tests, sauvegardes et attaques de Force ou de Dextérité, et pas de sorts.` }
+      : { code: 'armor-untrained', en: `No training with ${armor.type} armor: Disadvantage on D20 Tests using Strength or Dexterity, and you can't cast spells (SRD p. 92).`,
+        fr: `Pas de formation aux armures ${({ light: 'légères', medium: 'intermédiaires', heavy: 'lourdes' })[armor.type]} : désavantage aux jets de d20 de Force et de Dextérité, et pas de sorts (SRD p. 92).` });
   }
   if (shield) {
-    if (tr.known && !tr.armor.has('shield')) {
+    // 2014 (« Armor Proficiency », SRD 5.1) : le bouclier sans maîtrise protège quand même, avec le désavantage de l'armure non maîtrisée
+    if (classic && tr.known && !tr.armor.has('shield')) warnings.push({ code: 'shield-untrained', en: 'No Shield proficiency: Disadvantage on ability checks, saving throws and attack rolls that involve Strength or Dexterity, and you can\'t cast spells.', fr: 'Pas de maîtrise du bouclier : désavantage aux tests, sauvegardes et attaques de Force ou de Dextérité, et pas de sorts.' });
+    if (!classic && tr.known && !tr.armor.has('shield')) {
       warnings.push({ code: 'shield-untrained', en: 'No Shield training: the Shield gives no AC (SRD p. 92).', fr: 'Pas de formation au bouclier : il n’apporte pas de CA (SRD p. 92).' });
     } else {
       P(shield.nameEn || 'Shield', shield.name || 'Bouclier', shield.bonus, 'shield');
@@ -343,7 +348,7 @@ export function acInfo(s, md, opts) {
   if (s.acBonus) P('Other AC bonus', 'Autre bonus de CA', s.acBonus, 'legacy');
   for (const p of opts.bonuses?.parts || []) parts.push({ ...p, kind: 'bonus' });
   const value = parts.reduce((t, p) => t + (Number(p.value) || 0), 0);
-  return { value, parts, warnings, armor, shield, trained: !(armor && tr.known && !tr.armor.has(armor.type)) };
+  return { value, parts, warnings, armor, shield, trained: !(armor && tr.known && !tr.armor.has(armor.type)) && !(classic && shield && tr.known && !tr.armor.has('shield')) };
 }
 /** Pénalité de vitesse d'une armure lourde sans la Force requise (−10 ft, SRD p. 92) : { penalty, need } ou null. */
 export function armorSpeedPenalty(s, armor = worn(s).armor) {

@@ -13,8 +13,9 @@
    - 2014 (SRD 5.1, « Downtime Activities ») : fabrication à 5 po de progrès par jour, matières = moitié de la valeur,
      chaque aide ajoute 5 po par jour ; formation (outil ou langue) : 250 jours à 1 po par jour ; recherche : 1 po par
      jour ; exercer un métier couvre un train de vie modeste.
-   - Salaire de référence pour « Travailler » : celui d'un employé (Hirelings / Services : qualifié 2 po par jour, non
-     qualifié 2 pa par jour), dans les deux versions.
+   - Salaire de référence pour « Travailler » : celui d'un employé, dans les deux versions : table « Hirelings » du
+     SRD 5.2.1 (p. 102 : Skilled hireling 2 GP per day, Untrained hireling 2 SP per day ; absente de web/data, vérifiée
+     contre le PDF par test/shared/srd-pdf.test.js) et table « Services » des versions de 2014 (dans leurs données).
    - Ce que le SRD 5.2.1 ne règle pas (apprendre un outil ou une langue, chercher des rumeurs) reprend les valeurs du
      SRD 5.1 : règles maison par défaut, que le MJ ajuste dans les réglages de l'intermède (settings.downtime). */
 import { rulesetOf } from './rulesets.js';

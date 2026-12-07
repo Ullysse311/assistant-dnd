@@ -157,7 +157,7 @@ function rulesCard(ctx, v) {
   const r = v.rules || {};
   return `<details class="card fl-rules" data-key="fl-rules"><summary><b>${th('fl.rules.title')}</b> <small class="muted">${esc(srcText(w.src))}</small></summary>
     <ul class="fl-rlist"><li><span>${th('fl.rules.skilled')}</span><b>${esc(money(w.skilled))}</b></li><li><span>${th('fl.rules.untrained')}</span><b>${esc(money(w.untrained))}</b></li></ul>
-    <p class="hint">${th(w.src === 'rules' ? 'fl.rules.wagesSrd51' : w.src === 'gm' ? 'fl.rules.wagesGm' : 'fl.rules.wagesHouse')}</p>
+    <p class="hint">${th(w.src === 'gm' ? 'fl.rules.wagesGm' : 'fl.rules.wagesRules')}</p>
     <div class="row wrap"><button type="button" class="btn sm" data-a="fl-wages">${ctx.icon('edit')}<span>${th('fl.rules.editWages')}</span></button></div>
     <h3 class="h4">${th('fl.rules.morale')}</h3>
     <p class="hint">${th('fl.rules.moraleHint')}</p>
@@ -206,7 +206,7 @@ async function hireFlow(ctx, expId) {
   const humanoid = (m) => String(m.ty || '').toLowerCase().startsWith('humanoid');
   const sorted = [...mons.filter(humanoid), ...mons.filter((m) => !humanoid(m))].slice(0, 800);
   const findMon = (txt) => { const low = String(txt || '').trim().toLowerCase(); return low ? mons.find((m) => [m.n, m.fr, m.id].some((x) => x && String(x).toLowerCase() === low)) || null : null; };
-  const wages = defs.wages || { skilled: 200, untrained: 20, src: 'house' };
+  const wages = defs.wages || { skilled: 200, untrained: 20, src: 'rules' };
   const wageOfRole = (role) => wages[(ROLE_DEFAULTS[role] || ROLE_DEFAULTS.other).wage] ?? 0;
   const defName = (role) => { const d = defs.defaults?.[role]; return d ? (lang() === 'en' ? d.n : d.fr || d.n) : t('fl.f.basic'); };
   const start = expChoices.some(([id]) => id === (expId || '')) ? (expId || '') : expChoices[0][0];

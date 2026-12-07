@@ -198,3 +198,103 @@ test('dons, espèces, historiques : textes et choix de création conformes au SR
     for (const [opt, e] of Object.entries(st.equipment)) assert.ok(new RegExp(`\\(${opt}\\)(?:(?!\\([A-C]\\)).)*?\\b${e.gp} ?GP`).test(block), `${id} équipement ${opt} (${e.gp} po)`);
   }
 });
+
+// revue 2.10 (règles et données) : la fiche elle-même (newSheet puis « advance » niveau par niveau, valeurs de derive),
+// pas seulement les tables du moteur, comparée aux tables du PDF : PV (Level 1 Hit Points by Class, Fixed Hit Points by
+// Class), dés de vie, bonus de maîtrise, colonnes de classe (ressources, dés, vitesse), sorts mineurs, sorts préparés,
+// emplacements et magie de pacte.
+test('fiche 2024 : montée de niveau 1 → 20 des 12 classes, la fiche suit les tables de classe et de PV du PDF', { skip }, () => {
+  const tableAfter = (title, stop) => {
+    const i0 = L.findIndex((l) => l.t === title);
+    const out = {};
+    const txt = L.slice(i0 + 2, L.findIndex((l, i) => i > i0 && stop.test(l.t))).map((l) => l.t).join(' ');
+    for (const m of txt.matchAll(/([A-Z][A-Za-z, ]+?)\s+(\d+) \+ Con\. modifier/g)) for (const n of m[1].split(/,?\s+or\s+|,\s*/)) if (n.trim()) out[n.trim().toLowerCase()] = Number(m[2]);
+    return out;
+  };
+  const first = tableAfter('Level 1 Hit Points by Class', /^The character sheet/);
+  const fixed = tableAfter('Fixed Hit Points by Class', /^3: Record/);
+  assert.equal(Object.keys(first).length, 12, 'PV du niveau 1 des 12 classes');
+  assert.equal(Object.keys(fixed).length, 12, 'PV fixes des 12 classes');
+  const tables = P.parseClassTables(L);
+  const SUBS = { barbarian: 'path-of-the-berserker', bard: 'college-of-lore', cleric: 'life-domain', druid: 'circle-of-the-land', fighter: 'champion', monk: 'warrior-of-the-open-hand',
+    paladin: 'oath-of-devotion', ranger: 'hunter', rogue: 'thief', sorcerer: 'draconic-sorcery', warlock: 'fiend-patron', wizard: 'evoker' };
+  // colonne du PDF → valeur de la fiche
+  const res = (d, id) => d.resources.find((r) => r.id === id)?.max ?? 0;
+  const COLS = {
+    rages: (d) => res(d, 'rage'), rageDamage: (d) => `+${d.classStats.barbarian.rageDamage}`, weaponMastery: (d, id) => d.classStats[id].weaponMastery,
+    bardicDie: (d) => d.classStats.bard.inspirationDie.toUpperCase(), channelDivinity: (d, id) => res(d, id === 'paladin' ? 'channel-divinity-paladin' : 'channel-divinity'),
+    wildShape: (d) => res(d, 'wild-shape'), secondWind: (d) => res(d, 'second-wind'), martialArts: (d) => `1${d.classStats.monk.martialArts}`,
+    focusPoints: (d) => res(d, 'focus'), unarmoredMovement: (d) => d.breakdown.speed.find((p) => p.en === 'Unarmored Movement')?.value ?? 0,
+    favoredEnemy: (d) => res(d, 'favored-enemy'), sneakAttack: (d) => d.classStats.rogue.sneakAttack, sorceryPoints: (d) => res(d, 'sorcery-points'),
+    invocations: (d) => d.classStats.warlock.invocations,
+  };
+  const pdfVal = (v) => (v === '—' ? 0 : /^\+\d+ ft\.$/.test(v) ? Number(v.slice(1, -4)) : /^\d+$/.test(v) ? Number(v) : v);
+  const ap = (s, a, args) => R.apply(s, a, args, { lang: 'fr', now: '2026-12-02T20:00:00.000Z' });
+  for (const c of R.CLASS_LIST) {
+    const rows = tables[c.id];
+    const prog = R.classProgression(c.id);
+    let s = R.newSheet({ name: 'Essai', classes: [{ id: c.id, level: 1 }], abilities: { str: 14, dex: 14, con: 14, int: 14, wis: 14, cha: 14 } });
+    for (let l = 1; l <= 20; l++) {
+      if (l > 1) s = ap(s, 'advance', { hp: 'fixed', ...(l === 3 ? { subclass: SUBS[c.id] } : {}) }).sheet;
+      const d = R.derive(s), r = rows[l - 1], at = `${c.id} ${l}`;
+      assert.equal(d.level, l, `${at} niveau`);
+      assert.equal(d.pb, r.pb, `${at} bonus de maîtrise`);
+      const con = d.mods.con, draco = c.id === 'sorcerer' && l >= 3 ? l : 0; // Draconic Resilience : +3 au niveau 3, +1 ensuite
+      assert.equal(d.hp.max, first[c.id] + (l - 1) * fixed[c.id] + l * con + draco, `${at} PV max`);
+      assert.deepEqual(d.hitDice.map((h) => [h.die, h.max]), [[`d${c.hd}`, l]], `${at} dés de vie`);
+      const cols = [...r.cols];
+      for (const col of prog.columns) assert.deepEqual(COLS[col.key](d, c.id), pdfVal(cols.shift()), `${at} ${col.en}`);
+      const st = R.spellStatus(s, { derived: d }).find((x) => x.classId === c.id);
+      const p = prog.rows[l - 1];
+      if (p.cantrips !== undefined) assert.equal(st.cantrips.max, pdfVal(cols.shift()), `${at} sorts mineurs`);
+      if (p.prepared !== undefined) assert.equal(st.prepared.max, pdfVal(cols.shift()), `${at} sorts préparés`);
+      if (c.id === 'warlock') assert.deepEqual([d.pact.max, d.pact.level], [pdfVal(cols.shift()), pdfVal(cols.shift())], `${at} magie de pacte`);
+      else if (p.slots) assert.deepEqual(Array.from({ length: cols.length }, (_, i) => d.slots.find((x) => x.level === i + 1)?.max || 0), cols.map(pdfVal), `${at} emplacements`);
+      else assert.equal(d.slots.length, 0, `${at} pas d'emplacements`);
+      if (!p.slots || c.id === 'warlock') assert.deepEqual(cols, [], `${at} toutes les colonnes du PDF vérifiées`);
+    }
+  }
+});
+
+test('fiche 2024 : multiclassage, table Multiclass Spellcaster et exemples du PDF (emplacements, sorts préparés, maîtrise, dés de vie, PV)', { skip }, () => {
+  const i0 = L.findIndex((l) => l.t === 'Spell Slots per Spell Level');
+  const rows = L.slice(i0 + 2, i0 + 22).map((l) => l.t.split(' '));
+  assert.equal(rows.length, 20);
+  rows.forEach((r, i) => {
+    assert.equal(Number(r[0]), i + 1, `niveau ${i + 1}`);
+    assert.deepEqual(r.slice(1).map((v) => (v === '—' ? 0 : Number(v))), Array.from({ length: 9 }, (_, k) => R.FULL_CASTER_SLOTS[i + 1][k] || 0), `niveau de lanceur ${i + 1}`);
+  });
+  const ap = (s, a, args) => R.apply(s, a, args, { lang: 'fr', now: '2026-12-02T20:00:00.000Z' });
+  const build = (plan) => plan.slice(1).reduce((s, id) => ap(s, 'advance', { hp: 'fixed', classId: id }).sheet,
+    R.newSheet({ name: 'Essai', classes: [{ id: plan[0], level: 1 }], abilities: { str: 14, dex: 14, con: 14, int: 14, wis: 14, cha: 14 } }));
+  // « level 4 Ranger / level 3 Sorcerer … count as a level 5 character … four level 1 spell slots, three level 2 slots, and two
+  // level 3 slots » ; « you can prepare five level 1 Ranger spells, and … six Sorcerer spells … (as well as four Sorcerer cantrips) »
+  const rs = build(['ranger', 'ranger', 'ranger', 'ranger', 'sorcerer', 'sorcerer', 'sorcerer']);
+  const d = R.derive(rs);
+  assert.deepEqual(rs.classes.map((e) => [e.id, e.level]), [['ranger', 4], ['sorcerer', 3]]);
+  assert.equal(d.casterLevel, 5);
+  assert.deepEqual(d.slots.map((x) => x.max), [4, 3, 2]);
+  const st = Object.fromEntries(R.spellStatus(rs, { derived: d }).map((x) => [x.classId, x]));
+  assert.deepEqual([st.ranger.prepared.max, st.sorcerer.prepared.max, st.sorcerer.cantrips.max], [5, 6, 4]);
+  // « a level 3 Fighter / level 2 Rogue, you have the Proficiency Bonus of a level 5 character, which is +3 »
+  assert.equal(R.derive(build(['fighter', 'fighter', 'fighter', 'rogue', 'rogue'])).pb, 3);
+  // « a level 5 Cleric / level 5 Paladin … five d8 Hit Dice and five d10 Hit Dice » ; PV du niveau 1 seulement pour la première classe
+  const cp = R.derive(build(['cleric', 'cleric', 'cleric', 'cleric', 'cleric', 'paladin', 'paladin', 'paladin', 'paladin', 'paladin']));
+  assert.deepEqual(cp.hitDice.map((h) => [h.die, h.max]).sort(), [['d10', 5], ['d8', 5]]);
+  assert.equal(cp.hp.max, (8 + 2) + 4 * (5 + 2) + 5 * (6 + 2));
+  assert.equal(cp.casterLevel, 5 + 3, 'moitié des niveaux de paladin arrondie au supérieur');
+});
+
+test('salaires des employés : table « Hirelings » du PDF = valeurs par défaut des intermèdes et des suivants en 2024 (revue 2.10)', { skip }, async () => {
+  const { dtDefaults, DT_SOURCES } = await import('../../shared/downtime.js');
+  const { wagePresets } = await import('../../shared/followers.js');
+  const i0 = L.findIndex((l, i) => l.t === 'Hirelings' && L[i + 1]?.t === 'Service Cost');
+  assert.ok(i0 > 0, 'table Hirelings du PDF');
+  const row = (name) => /(\d+) (GP|SP|CP) per day$/.exec(L.slice(i0, i0 + 6).find((l) => l.t.startsWith(name)).t);
+  const cp = (m) => Number(m[1]) * { GP: 100, SP: 10, CP: 1 }[m[2]];
+  const want = { skilled: cp(row('Skilled hireling')), untrained: cp(row('Untrained hireling')) };
+  assert.deepEqual(want, { skilled: 200, untrained: 20 });
+  assert.deepEqual([dtDefaults('2024').skilledCp, dtDefaults('2024').untrainedCp], [want.skilled, want.untrained]);
+  assert.deepEqual([DT_SOURCES[2024].skilledCp, DT_SOURCES[2024].untrainedCp], ['rules', 'rules']);
+  assert.deepEqual(wagePresets({}), { ...want, src: 'rules' });
+});

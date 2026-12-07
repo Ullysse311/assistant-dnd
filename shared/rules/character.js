@@ -475,7 +475,7 @@ export function derive(sheet) {
     speed: sp0.value, speeds, speedZero: sp0.zero,
     hp: { ...s.hp }, hpState: hpState(s), exhaustion: exh, d20malus: s.rules ? 0 : 2 * exh, // 2014 (T4) : effets par palier, sans −2 par niveau
     dead: isDead(s), dying: s.hp.current === 0 && !isDead(s) && !s.deathSaves.stable, stable: s.hp.current === 0 && s.deathSaves.stable,
-    deathSave: { bonus: deathB.reduce((t, p) => t + p.value, 0), parts: deathB, ...(dm.adv ? { adv: true } : {}), nat20On: dm.advWhy.some((w) => w.id === 'survivor') ? 18 : 20 },
+    deathSave: { bonus: deathB.reduce((t, p) => t + p.value, 0), parts: deathB, ...(dm.adv ? { adv: true } : {}), ...(dm.dis ? { dis: true } : {}), nat20On: dm.advWhy.some((w) => w.id === 'survivor') ? 18 : 20 },
     spellcasting, spellDc: spellcasting[0]?.dc ?? null, spellAttack: spellcasting[0]?.attack ?? null,
     casterLevel: sp ? sp.casterLevel : 0, slots,
     pact: { max: ps.max, used: ps.used, available: Math.max(0, ps.max - ps.used), level: ps.level },
@@ -837,7 +837,7 @@ H.deathSave = (s, a, ctx) => {
     if (Array.isArray(a.given)) {
       const g = a.given.map((x) => num(ctx, x, 'résultat du d20', 'd20 result'));
       if (!g.length || g.some((x) => x < 1 || x > 20)) fail(t('Le d20 donne un résultat entre 1 et 20.', 'A d20 rolls between 1 and 20.'), 'd20-range');
-      r = dd.deathSave.adv && g.length > 1 ? Math.max(g[0], g[1]) : g[0];
+      r = g.length > 1 && dd.deathSave.adv ? Math.max(g[0], g[1]) : g.length > 1 && dd.deathSave.dis ? Math.min(g[0], g[1]) : g[0];
     } else r = num(ctx, a.roll, 'résultat du d20', 'd20 result');
     if (r < 1 || r > 20) fail(t('Le d20 donne un résultat entre 1 et 20.', 'A d20 rolls between 1 and 20.'), 'd20-range');
     const total = r + dd.deathSave.bonus - dd.d20malus;
@@ -990,8 +990,9 @@ H.shortRest = (s, a, ctx) => {
 H.longRest = (s, a, ctx) => {
   const { t } = ctx;
   if (isDead(s)) fail(t(`${s.name} est mort.`, `${s.name} is dead.`), 'dead');
-  if (s.hp.current === 0) fail(t('Règle 2024 : il faut au moins 1 PV pour bénéficier d’un repos long. Fais-toi stabiliser et soigner d’abord.',
-    '2024 rules: you need at least 1 HP to benefit from a Long Rest. Get stabilized and healed first.'), 'need-1hp');
+  // 2024 comme 2014 (« at least 1 hit point at the start of the rest ») : le message ne nomme la règle 2024 que sur une fiche 2024
+  if (s.hp.current === 0) fail(s.rules ? t('Il faut au moins 1 PV pour bénéficier d’un repos long. Fais-toi stabiliser et soigner d’abord.', 'You need at least 1 HP to benefit from a Long Rest. Get stabilized and healed first.')
+    : t('Règle 2024 : il faut au moins 1 PV pour bénéficier d’un repos long. Fais-toi stabiliser et soigner d’abord.', '2024 rules: you need at least 1 HP to benefit from a Long Rest. Get stabilized and healed first.'), 'need-1hp');
   const msgs = [], before = s.hp.current, ep = s.exhaustion;
   s.hp.current = s.hp.max; s.hp.temp = 0;
   // 2024 : tous les dés de vie ; 2014 (fiche d'une version classique, 2.10) : la moitié du total (1 au moins)
@@ -1029,7 +1030,8 @@ H.longRest = (s, a, ctx) => {
   }
   return {
     q: t('Long Rest (Repos long)', 'Long Rest'),
-    d: t(`PV ${before} → ${s.hp.max}, tous les dés de vie, emplacements et ressources`, `HP ${before} → ${s.hp.max}, all Hit Point Dice, spell slots and resources`)
+    d: (s.rules ? t(`PV ${before} → ${s.hp.max}, la moitié des dés de vie, emplacements et ressources`, `HP ${before} → ${s.hp.max}, half your Hit Dice, spell slots and resources`)
+      : t(`PV ${before} → ${s.hp.max}, tous les dés de vie, emplacements et ressources`, `HP ${before} → ${s.hp.max}, all Hit Point Dice, spell slots and resources`))
       + (ep ? t(`, épuisement ${ep} → ${ep - 1}`, `, Exhaustion ${ep} → ${ep - 1}`) : '') + extra,
     msgs,
   };

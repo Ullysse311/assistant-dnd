@@ -344,3 +344,85 @@ test('règles de 2014 sur la fiche : épuisement par palier (désavantage, vites
   w = ap(w, 'exhaustion', { value: 2 }).sheet;
   assert.equal(R.derive(w).d20malus, 4);
 });
+
+// ------------------------------------------------------------ revue 2.10 (règles et données)
+const fighter51 = (over = {}) => ({ name: 'Bram', classId: 'srd51/fighter', species: 'srd51/human', background: 'srd51/acolyte', abilities: { method: 'standard', base: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 } },
+  increases: { species: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 } }, skills: { class: ['athletics', 'perception'], background: [], species: [] }, tools: { class: [], background: [] },
+  languages: ['Dwarvish', 'Elvish'], equipment: { lines: [0, 0, 0, 0] }, ...over });
+const atLevel = (s, id, level) => ap(s, 'setField', { path: 'classes', value: [{ id, level }] }).sheet;
+
+test('revue 2.10 : attaques et ressources de 2014 lues avec leurs paliers (guerrier 20, Fougue, Inflexible, Conduit divin, Forme sauvage, Imposition des mains)', () => {
+  const f = cls('srd51', 'fighter');
+  assert.deepEqual(f.attacks, { 5: 2, 11: 3, 20: 4 }, '« three when you reach 11th level … and to four when you reach 20th level »');
+  const res = (c, id) => c.resources.find((r) => r.id === id);
+  assert.deepEqual(res(f, 'c-action-surge').max, { 2: 1, 17: 2 });
+  assert.deepEqual(res(f, 'c-indomitable').max, { 9: 1, 13: 2, 17: 3 });
+  assert.equal(res(f, 'c-indomitable').rec, 'long');
+  assert.deepEqual(res(cls('srd51', 'cleric'), 'c-channel-divinity').max, { 2: 1, 6: 2, 18: 3 });
+  assert.equal(res(cls('srd51', 'cleric'), 'c-channel-divinity').rec, 'short');
+  assert.deepEqual(res(cls('srd51', 'druid'), 'c-wild-shape').max, { 2: 2 });
+  assert.deepEqual(res(cls('srd51', 'paladin'), 'c-lay-on-hands'), { id: 'c-lay-on-hands', en: 'Lay on Hands', fr: res(cls('srd51', 'paladin'), 'c-lay-on-hands').fr, max: { per: 5 }, rec: 'long', from: 1, pool: true });
+  // Inspiration bardique : repos long, puis repos court dès le niveau 5 (Font of Inspiration ; Greater Hex de la Sorcière BFRD)
+  assert.deepEqual(res(cls('srd51', 'bard'), 'c-bardic-inspiration').rec, { 1: 'long', 5: 'short' });
+  assert.deepEqual(res(cls('bfrd', 'bard'), 'c-bardic-inspiration').rec, { 1: 'long', 5: 'short' });
+  assert.deepEqual(res(cls('bfrd', 'witch'), 'c-hex').rec, { 1: 'long', 5: 'short' });
+  assert.deepEqual(cls('bfrd', 'fighter').attacks, { 5: 2, 9: 3, 17: 4 });
+  // sur la fiche
+  const s = R.buildClassicCharacter(load('srd51').cat, fighter51(), { spells: load('srd51').spells, now: AT }).sheet;
+  assert.equal(R.derive(atLevel(s, 'srd51/fighter', 19)).attacksPerAction, 3);
+  const d20 = R.derive(atLevel(s, 'srd51/fighter', 20));
+  assert.equal(d20.attacksPerAction, 4);
+  const r = Object.fromEntries(d20.resources.map((x) => [x.id, x]));
+  assert.equal(r['c-action-surge'].max, 2);
+  assert.equal(r['c-indomitable'].max, 3);
+  assert.ok(!d20.classic.manual.some((m) => m.en === 'Indomitable'), 'Inflexible : compté par la fiche');
+});
+
+test('revue 2.10 : pas de règle 2024 sur une fiche de 2014 (arme lourde, bouclier sans maîtrise, lutte, jets contre la mort, repos long)', () => {
+  const { cat, spells } = load('srd51');
+  const mk = (over) => R.buildClassicCharacter(cat, fighter51(over), { spells, now: AT }).sheet;
+  const greatsword = { name: 'Épée à deux mains', nameEn: 'Greatsword', cat: 'weapon', qty: 1, equipped: true, weapon: { srd: 'greatsword', die: '2d6', dmgType: 'slashing', props: ['heavy', 'two-handed'], category: 'martial', kind: 'melee' } };
+  // Heavy : en 2014, désavantage pour une créature Petite seulement (pas sous 13 de Force)
+  const weak = { ...mk({ abilities: { method: 'standard', base: { str: 8, dex: 15, con: 14, int: 13, wis: 12, cha: 10 } } }), inventory: [greatsword] };
+  assert.equal(R.derive(weak).attacks.find((a) => a.nameEn === 'Greatsword').heavyDis, false, 'humain Force 9 : pas de désavantage en 2014');
+  const small = { ...mk({ species: 'srd51/lightfoot', increases: { species: { dex: 2, cha: 1 } } }), inventory: [greatsword] };
+  assert.equal(R.derive(small).attacks.find((a) => a.nameEn === 'Greatsword').heavyDis, true, 'halfelin : désavantage');
+  const w24 = R.newSheet({ name: 'W', classes: [{ id: 'fighter', level: 1 }], species: 'human', abilities: { str: 9 }, inventory: [greatsword] });
+  assert.equal(R.derive(w24).attacks.find((a) => a.nameEn === 'Greatsword').heavyDis, true, '2024 : Force sous 13');
+  // bouclier sans maîtrise : en 2014 il protège (désavantage, pas de sorts) ; en 2024, pas de CA
+  const shield = { name: 'Bouclier', nameEn: 'Shield', cat: 'armor', qty: 1, equipped: true, armor: { srd: 'shield', type: 'shield', base: 2 } };
+  const wz = { ...build('srd51', wizard51()), inventory: [shield] };
+  const dw = R.derive(wz);
+  assert.equal(dw.ac, 10 + 2 + 2, 'Dex +2 et bouclier +2');
+  assert.ok(dw.warnings.some((x) => x.code === 'shield-untrained'));
+  assert.equal(dw.armor.trained, false);
+  assert.equal(R.rollMods(wz, { kind: 'save', ability: 'dex' }).dis, true);
+  const wz24 = R.newSheet({ name: 'W', classes: [{ id: 'wizard', level: 1 }], abilities: { dex: 14 }, inventory: [shield] });
+  assert.equal(R.derive(wz24).ac, 12, '2024 : le bouclier sans formation ne donne rien');
+  // lutte : test en opposition en 2014 (pas de DD sur la fiche), DD 8 + For + maîtrise en 2024
+  assert.equal(R.derive(mk()).grapple, null);
+  assert.equal(R.derive(w24).grapple.dc, 8 - 1 + 2);
+  // épuisement 3 (2014) : désavantage aussi au jet contre la mort, qui est une sauvegarde
+  let down = ap(mk(), 'exhaustion', { value: 3 }).sheet;
+  down = ap(down, 'setHp', { value: 0 }).sheet;
+  assert.equal(R.derive(down).deathSave.dis, true);
+  assert.equal(ap(down, 'deathSave', { given: [15, 4] }).sheet.deathSaves.failure, 1, 'désavantage : le plus petit des deux d20');
+  // repos long : le message dit « la moitié des dés de vie »
+  assert.match(ap(mk(), 'longRest', {}).d, /moitié des dés de vie/);
+  assert.match(ap(mk(), 'longRest', {}, null, 'en').d, /half your Hit Dice/);
+});
+
+test('revue 2.10 : prérequis de niveau d’un don de la version (A5E « 8th level or higher ») vérifiés à la montée de niveau', () => {
+  const { cat, spells } = load('a5e');
+  const deadeye = cat.feats.find((f) => f.id === 'deadeye');
+  assert.equal(deadeye.level, 8);
+  assert.equal(R.featLevel('Proficiency with Survival, 8th level or higher'), 8);
+  assert.equal(R.featLevel('Strength 13 or higher'), 0);
+  let t = build('a5e', marshal());
+  const on = { spells, feats: cat.feats, allowFeats: true };
+  for (let i = 0; i < 2; i++) t = ap(t, 'advance', { classId: 'a5e/marshal', hp: 'fixed', ...(i === 1 ? { subclass: 'swift-strategist' } : {}) }, on).sheet;
+  const fc = R.levelUpOptions(t, 'a5e/marshal', { ref: on }).choices.find((c) => c.kind === 'feat');
+  assert.equal(fc.feats.find((f) => f.id === 'deadeye').level, 8, 'le niveau requis voyage jusqu’au client');
+  assert.throws(() => ap(t, 'advance', { classId: 'a5e/marshal', hp: 'fixed', feat: 'deadeye' }, on), (e) => e.code === 'feat-level');
+  assert.ok(ap(t, 'advance', { classId: 'a5e/marshal', hp: 'fixed', feat: 'athletic' }, on).sheet.build.classicFeats.some((f) => f.id === 'athletic'));
+});

@@ -40,6 +40,7 @@ const isMonkWeapon = (w) => w.monk === true || (w.kind === 'melee' && (w.categor
 export function buildAttacks(s, ctx) {
   const md = ctx.mods, pb = ctx.pb;
   const warnings = [];
+  const classic = !!s.rules; // fiche d'une version de 2014 (seules ces fiches gardent un instantané de règles après normalize)
   const monk = classLevel(s, 'monk');
   const { armor, shield } = worn(s);
   const maActive = monk > 0 && !armor && !shield; // « you aren't wearing armor or wielding a Shield »
@@ -108,7 +109,9 @@ export function buildAttacks(s, ctx) {
     const flatOff = ((m < 0 || feats.has('two-weapon-fighting')) ? m : 0) + magic + dmgB.total + rage;
     const dmgOffhand = light && die ? `${die}${flatOff ? signAscii(flatOff) : ''}${extra}` : null;
     const heavy = w.propIds.includes('heavy');
-    const heavyDis = heavy && ((ranged ? s.abilities.dex : s.abilities.str) < 13); // Heavy (p. 89)
+    // Heavy (p. 89) : désavantage sous 13 de Force (mêlée) ou de Dextérité (distance) ; fiche de 2014 (revue 2.10) : créature
+    // Petite (« Small creatures have disadvantage on attack rolls with heavy weapons », règles du SRD 5.1)
+    const heavyDis = heavy && (classic ? /^(small|tiny)/i.test(String(s.size || '')) : (ranged ? s.abilities.dex : s.abilities.str) < 13);
     const gwf = feats.has('great-weapon-fighting') && !ranged && (w.propIds.includes('two-handed') || w.propIds.includes('versatile')); // p. 88
     // Great Weapon Fighting (p. 88) : un 1 ou un 2 sur un dé de dégâts compte pour 3 quand l'arme est tenue à deux mains :
     // toujours pour Two-Handed, seulement les dégâts à deux mains (dmgVersatile) pour Versatile. À passer à roll({ minDie })
@@ -158,7 +161,8 @@ export function buildAttacks(s, ctx) {
   for (const a of list) a.source = a.source || a.src;
   // Grapple / Shove de la frappe à mains nues : DD 8 + For + maîtrise ; Dex permise pour le moine (p. 50, p. 190)
   const grabAb = maActive && md.dex > md.str ? 'dex' : 'str';
-  const grapple = { dc: 8 + md[grabAb] + pb, ability: grabAb };
+  // fiche de 2014 : la lutte est un test de Force (Athlétisme) en opposition, sans DD (revue 2.10)
+  const grapple = classic ? null : { dc: 8 + md[grabAb] + pb, ability: grabAb };
   const options = [];
   if (feats.has('savage-attacker')) options.push({ id: 'savage-attacker', en: 'Savage Attacker', fr: 'Savage Attacker (Sauvagerie martiale)', once: 'turn', page: 87, desc: { en: 'Once per turn when you hit with a weapon: roll its damage dice twice and use either roll.', fr: 'Une fois par tour, quand tu touches avec une arme : lance deux fois ses dés de dégâts et garde l’un des deux jets.' } });
   if (sneak) options.push({ id: 'sneak-attack', en: 'Sneak Attack', fr: 'Sneak Attack (Attaque sournoise)', dice: `${sneak}d6`, once: 'turn', page: 62, desc: { en: 'Once per turn, Finesse or Ranged weapon, with Advantage or an ally next to the target (and no Disadvantage).', fr: 'Une fois par tour, arme de finesse ou à distance, avec l’avantage ou un allié à côté de la cible (et sans désavantage).' } });

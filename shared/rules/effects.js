@@ -34,10 +34,11 @@ const AUTOFAIL_STR_DEX = ['paralyzed', 'petrified', 'stunned', 'unconscious'];
  */
 /** Faits de la fiche utiles à rollMods, calculés une fois (derive en fait une trentaine d'appels). */
 export function modsContext(s) {
-  const { armor } = worn(s);
+  const { armor, shield } = worn(s);
   const tr = training(s);
   return {
-    incap: incapacitated(s), armor, untrained: !!(armor && tr.known && !tr.armor.has(armor.type)),
+    // 2014 (revue 2.10) : un bouclier sans maîtrise compte comme une armure non maîtrisée (en 2024, il ne donne simplement pas de CA)
+    incap: incapacitated(s), armor, untrained: !!(armor && tr.known && !tr.armor.has(armor.type)) || !!(s.rules && shield && tr.known && !tr.armor.has('shield')),
     champ: subLevel(s, 'fighter', 'champion'), barb: classLevel(s, 'barbarian'), rogue: classLevel(s, 'rogue'),
     raging: hasEffect(s, 'rage'), large: hasEffect(s, 'large-form'), sp: getSpecies(s.species), conds: new Set((s.conditions || []).map((c) => c.id)),
     // Dodge (p. 181, Patient Defense) : perdu sous Incapable d'agir ou à vitesse 0
@@ -63,7 +64,7 @@ export function rollMods(s, spec = {}, cx = modsContext(s)) {
   }
   // 2014 : épuisement 1 = désavantage aux tests de caractéristique (l'initiative en est un), 3 = aux attaques et sauvegardes
   if (cx.ex14 >= 1 && (kind === 'check' || kind === 'init')) disWhy.push(EX14(cx.ex14));
-  if (cx.ex14 >= 3 && (kind === 'attack' || kind === 'save')) disWhy.push(EX14(cx.ex14));
+  if (cx.ex14 >= 3 && (kind === 'attack' || kind === 'save' || kind === 'death')) disWhy.push(EX14(cx.ex14)); // le jet contre la mort est une sauvegarde
   if (kind === 'check' || kind === 'init') {
     if (has(s, 'poisoned')) disWhy.push(COND('poisoned'));
     if (has(s, 'frightened')) hints.push(R('frightened', 'Disadvantage while the source of fear is in sight', 'Désavantage si la source de la peur est en vue', 182));

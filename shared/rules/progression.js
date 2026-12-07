@@ -15,7 +15,7 @@ import { speciesSpells } from './species.js';
 import { TOOLS, toolEntry, toolsOf } from './tools.js';
 import { WEAPONS, training, weaponProficient, srdWeapon } from './items.js';
 import { DAMAGE_TYPES } from '../i18n-terms.js';
-import { classicLevelUpOptions, classicFeaturesAt, tableCantrips, tablePact, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4)
+import { classicLevelUpOptions, classicFeaturesAt, tableCantrips, tablePact, featLevel, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4)
 
 // ------------------------------------------------------------ noms français des aptitudes (VF 2024, AideDD)
 /** Nom anglais du SRD → nom français (VF 2024). Les sous-classes sont dans classes.js. */
@@ -806,6 +806,9 @@ function runClassicAdvance(s, a, ctx, api) {
     if (!ref.allowFeats) fail(t('Le MJ n’a pas autorisé les dons dans cette campagne : choisis une amélioration de caractéristique.', 'The GM hasn’t allowed feats in this campaign: choose an Ability Score Improvement.'), 'feats-off');
     vfeat = (ref.feats || []).find((x) => x.id === fid) || fail(t(`Don inconnu de cette version de règles : « ${a.feat} ».`, `Feat not in this rules version: "${a.feat}".`), 'feat-unknown');
     if (vfeat.min && !vfeat.min.any.some((ab) => (Number(s.abilities[ab]) || 10) >= vfeat.min.score)) fail(t(`${t(vfeat.fr || vfeat.en, vfeat.en)} : prérequis ${vfeat.pre}.`, `${vfeat.en}: prerequisite ${vfeat.pre}.`), 'feat-ability');
+    // prérequis de niveau (« 8th level or higher », A5E) : niveau atteint par cette montée (revue 2.10)
+    const fl = vfeat.level || featLevel(vfeat.pre);
+    if (fl && opts.level < fl) fail(t(`${t(vfeat.fr || vfeat.en, vfeat.en)} : prérequis ${vfeat.pre}.`, `${vfeat.en}: prerequisite ${vfeat.pre}.`), 'feat-level');
     if ((s.build?.classicFeats || []).some((x) => x.id === vfeat.id)) fail(t(`${t(vfeat.fr || vfeat.en, vfeat.en)} est déjà sur la fiche.`, `${vfeat.en} is already on this sheet.`), 'feat-owned');
   }
   // sorts : nombres de la table, liste de la version (fiches fournies par le serveur), un remplacement au plus

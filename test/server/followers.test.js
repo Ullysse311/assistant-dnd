@@ -49,7 +49,7 @@ test('engager : le MJ seul (ou le MJ invité pour sa sortie) ; bloc relu dans la
   assert.equal(g.status, 201, g.text);
   const bran = g.body.items[0];
   assert.deepEqual([bran.name, bran.role, bran.cr.ac, bran.cr.hp.max, bran.cr.ref, bran.status], ['Bran', 'guard', 16, 11, 'guard', 'hired'], 'bloc « Guard » du SRD, jamais celui du client');
-  assert.deepEqual(bran.wage, { cp: 200, kind: 'skilled', src: 'house' });
+  assert.deepEqual(bran.wage, { cp: 200, kind: 'skilled', src: 'rules' });
   assert.equal(bran.contractCp, 600);
   assert.equal(bran.payer.name, 'Tobin');
   assert.equal(bran.ctrlName, 'julien');
