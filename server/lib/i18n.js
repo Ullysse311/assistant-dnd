@@ -36,6 +36,7 @@ const FIELDS = {
   'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
   'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
   'niveau': 'level', // message à tous (2.7, A7)
+  'salaire': 'wage', 'charge': 'carrying capacity', 'part': 'loot share', // suivants (2.9, M12)
   'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
 };
 const f = (n) => FIELDS[n] || n;
@@ -298,6 +299,23 @@ const EXACT = {
   'Seuls l’auteur du sondage et le MJ le ferment.': 'Only the poll’s author and the GM can close it.', 'Seuls l’auteur du sondage et le MJ le retirent.': 'Only the poll’s author and the GM can remove it.',
   'Un sondage se pose depuis la soirée en cours.': 'Polls are asked from the game night in progress.', 'Un sondage ne se modifie pas : retire-le et pose-en un autre.': 'A poll cannot be edited: remove it and ask another one.',
   'Un sondage se vote depuis la soirée en cours.': 'Polls are answered from the game night in progress.',
+  // 2.9 (M12) : suivants et mercenaires
+  'Suivant introuvable.': 'Follower not found.', 'Seul le MJ mène les suivants.': 'Only the GM runs the followers.', 'Seul le MJ engage des suivants.': 'Only the GM hires followers.',
+  'Choisis un joueur de la campagne.': 'Choose a player of the campaign.', 'Payeur invalide : un personnage, le groupe ou la caisse de la guilde.': 'Invalid payer: a character, the party or the guild treasury.',
+  'Part du butin invalide.': 'Invalid loot share.', 'Trop de suivants dans cette campagne (200 au plus) : retire les anciens.': 'Too many followers in this campaign (at most 200): remove old ones.',
+  'Seuls le MJ et le joueur qui le contrôle changent ce suivant.': 'Only the GM and the player who controls this follower can change it.',
+  'Seuls le MJ et le joueur qui contrôle ce suivant le modifient.': 'Only the GM and the player who controls this follower can change it.', 'Un invité ne modifie rien.': 'Guests cannot change anything.',
+  'Seuls le MJ et le joueur qui le contrôle l’inscrivent au combat.': 'Only the GM and the player who controls it can add it to the combat.',
+  'Ce suivant ne peut pas combattre (hors de service ou à 0 PV).': 'This follower cannot fight (out of service or at 0 HP).', 'Ce suivant est déjà dans le combat.': 'This follower is already in the combat.',
+  'Personne à qui demander ce paiement : inscris des personnages à la sortie ou choisis un payeur.': 'Nobody to ask for this payment: sign characters up for the outing or choose a payer.',
+  'Trop de demandes de paiement en attente pour ce suivant.': 'Too many pending payment requests for this follower.', 'Rien à payer : le salaire de ce suivant est nul.': 'Nothing to pay: this follower’s wage is zero.',
+  'Demande de paiement introuvable.': 'Payment request not found.', 'Seul le joueur à qui elle est adressée répond à cette demande.': 'Only the player it is addressed to can answer this request.',
+  'Cette demande de paiement est déjà réglée.': 'This payment request is already settled.', 'Seul le MJ solde les suivants.': 'Only the GM settles the followers.',
+  'Ce butin est déjà partagé : rouvre-le d’abord.': 'This loot is already shared: reopen it first.', 'Un suivant mort ne se réengage pas.': 'A dead follower cannot be hired again.',
+  'Ce suivant est déjà engagé.': 'This follower is already hired.', 'Proposition introuvable.': 'Suggestion not found.',
+  'Le moral des suivants est une règle maison éteinte : le MJ l’allume dans les réglages des suivants.': 'Follower morale is a house rule that is turned off: the GM turns it on in the follower settings.',
+  'Un suivant s’engage depuis l’écran Suivants.': 'Followers are hired from the Followers screen.', 'Un suivant se modifie depuis l’écran Suivants.': 'Followers are edited from the Followers screen.',
+  'Réglages des suivants invalides.': 'Invalid follower settings.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 const SMTP_EN = [

@@ -9,6 +9,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry, leadsExpedition } from '../lib/perms.js';
 import { assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
+import { packingSummary } from './followers.js';
 import { capabilities, CAPS } from '../../shared/synergies.js';
 import { PACK_BASE, PACK_GAPS, PACK_LIMITS, packingOf, packNeeds, packStatus, cleanPledge } from '../../shared/packing.js';
 
@@ -59,6 +60,8 @@ export function view(ctx, actor, id) {
     mine: party.filter((s) => s.userId === actor.userId).map((s) => ({ characterId: s.characterId, name: names[s.characterId], items: p.pledges[s.characterId]?.items || {} })),
     canEdit: actor.isGm || leadsExpedition(actor, row.id) || row.owner_id === actor.userId, // 2.6 (M13) : MJ invité de la sortie
     status: d.status || 'proposed',
+    // 2.9 (M12) : porteurs (charge ajoutée à celle du groupe), porte-torches et guides engagés pour la sortie
+    followers: packingSummary(ctx, actor, row),
   };
 }
 

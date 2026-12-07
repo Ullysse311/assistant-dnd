@@ -6,7 +6,8 @@
    map.data.board (facultatif ; jamais écrit par PATCH de l'entrée, jamais servi avec elle : routes /board) :
      tokens    [{ id, k (KINDS), name, x, y (centre, unités de carte), size (SIZES), color?, hidden?: true,
                   ctrl? (userId du joueur qui peut le déplacer), charId?, combatantId?, srd? (monstre du SRD : MJ
-                  seulement), note? (MJ seulement), cr? (créature d'un personnage « idPerso:idCréature », 2.5 J3) }]
+                  seulement), note? (MJ seulement), cr? (créature d'un personnage « idPerso:idCréature », 2.5 J3),
+                  fl? (suivant ou mercenaire : identifiant de son entrée, 2.9 M12) }]
      templates [{ id, shape (SHAPES), x, y (point d'origine), dir (degrés), size (pieds), color? }]
      playersMove  bool : un joueur déplace son propre jeton (ctrl === lui)
      ft        pieds par case (5 par défaut)
@@ -95,6 +96,8 @@ export function tokenFromCombatant(c, { id, x, y, size = 'M' }) {
   if (c.kind === 'pc' && c.characterId) t.charId = c.characterId;
   // créature d'un personnage (2.5, J3) : son joueur la déplace, à sa couleur
   if (c.creature?.charId && c.creature?.id) { t.cr = `${c.creature.charId}:${c.creature.id}`; if (c.ownerId) { t.ctrl = c.ownerId; t.color = playerColor(c.ownerId); } }
+  // suivant ou mercenaire (2.9, M12) : le joueur à qui le MJ l'a confié le déplace, à sa couleur
+  if (c.follower?.id && isRef(c.follower.id)) { t.fl = c.follower.id; if (c.ownerId) { t.ctrl = c.ownerId; t.color = playerColor(c.ownerId); } }
   if (c.srd?.id && isRef(c.srd.id)) t.srd = c.srd.id;
   if (c.hidden) t.hidden = true;
   return t;
@@ -210,7 +213,7 @@ export function normalizeToken(t, { w = 1e6, h = 1e6 } = {}) {
   const out = { id: t.id, k, name: String(t.name ?? '').slice(0, BOARD_LIMITS.name), x: r1(x), y: r1(y), size };
   const color = cleanColor(t.color); if (color) out.color = color;
   if (t.hidden) out.hidden = true;
-  for (const key of ['ctrl', 'charId', 'combatantId', 'srd', 'cr']) if (t[key] !== undefined && t[key] !== null && t[key] !== '') { if (!isRef(t[key])) throw new Error('jeton invalide'); out[key] = t[key]; }
+  for (const key of ['ctrl', 'charId', 'combatantId', 'srd', 'cr', 'fl']) if (t[key] !== undefined && t[key] !== null && t[key] !== '') { if (!isRef(t[key])) throw new Error('jeton invalide'); out[key] = t[key]; }
   if (t.note) out.note = String(t.note).slice(0, BOARD_LIMITS.note);
   return out;
 }
@@ -270,7 +273,7 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
   }
   const hc = hiddenCombatants instanceof Set ? hiddenCombatants : new Set(hiddenCombatants || []);
   const tokens = b.tokens
-    .filter((t) => !t.hidden && !(t.combatantId && hc.has(t.combatantId)) && (t.k === 'pc' || t.cr || (shownAt(t) && seen(t))))
+    .filter((t) => !t.hidden && !(t.combatantId && hc.has(t.combatantId)) && (t.k === 'pc' || t.cr || t.fl || (shownAt(t) && seen(t))))
     .map(({ note: _n, srd: _s, ...t }) => t);
   const out = { tokens, templates: b.templates, playersMove: b.playersMove, ft: b.ft };
   if (b.tv) out.tv = true;
@@ -328,7 +331,7 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         if (!full) deny();
         const t = find(o.id);
         const p = o.patch && typeof o.patch === 'object' ? o.patch : {};
-        const allowed = ['name', 'k', 'size', 'color', 'hidden', 'ctrl', 'charId', 'combatantId', 'srd', 'note', 'x', 'y', 'cr'];
+        const allowed = ['name', 'k', 'size', 'color', 'hidden', 'ctrl', 'charId', 'combatantId', 'srd', 'note', 'x', 'y', 'cr', 'fl'];
         const next = { ...t };
         for (const key of allowed) if (key in p) { if (p[key] === null || p[key] === '' || p[key] === false) delete next[key]; else next[key] = p[key]; }
         if (!next.k) next.k = t.k;

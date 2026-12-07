@@ -16,6 +16,7 @@ import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
 import { cleanDtRules } from '../../shared/downtime.js';
 import { assertMayCreate, applyQuota } from './quotas.js';
 import { cleanModules, cleanVocab } from '../../shared/modules.js';
+import { cleanFollowerRules } from '../../shared/followers.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -49,6 +50,12 @@ export function checkSettings(settings, { creating = false } = {}) {
     const v = cleanVocab(s.vocab);
     if (!v) throw bad('Vocabulaire de la campagne invalide.', 'bad_request');
     s.vocab = v;
+  }
+  // suivants (2.9, M12) : moral (règle maison, éteint par défaut) et sa valeur de départ ; null remet par défaut
+  if (s.followers !== undefined) {
+    const f = cleanFollowerRules(s.followers);
+    if (!f) throw bad('Réglages des suivants invalides.', 'bad_request');
+    s.followers = f;
   }
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;
