@@ -1,4 +1,4 @@
-// Revue complète de l'interface (2.10) : nom de chaque type de fiche
+// Revue complète de l'interface (2.10) : langue des termes de jeu, nom de chaque type de fiche
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 globalThis.document ??= { documentElement: { lang: '' } };
-const { provideDicts, setLang, t, has } = await import('../../web/src/core/i18n.js');
+const { provideDicts, setLang, setTermsStyle, term, t, has } = await import('../../web/src/core/i18n.js');
 import fr from '../../web/src/i18n/fr.js';
 import en from '../../web/src/i18n/en.js';
 import parts from '../../web/src/i18n/parts/index.js';
@@ -16,6 +16,23 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FR = { ...fr }, EN = { ...en };
 for (const p of parts) { Object.assign(FR, p.fr); Object.assign(EN, p.en); }
 provideDicts({ fr: FR, en: EN });
+
+test('termes de jeu : la langue marquée suit le terme montré ; un terme identique dans les deux langues prend celle de l’interface', () => {
+  setTermsStyle('bilingual');
+  setLang('en');
+  assert.equal(term('Concentration', 'Concentration'), '<span class="term" lang="en">Concentration</span>');
+  assert.equal(term('Cunning Action', 'Ruse'), '<span class="term" lang="en">Cunning Action</span>');
+  setLang('fr');
+  assert.equal(term('Initiative', 'Initiative'), '<span class="term" lang="fr">Initiative</span>');
+  assert.match(term('Cunning Action', 'Ruse'), /<b lang="en">Cunning Action<\/b> <span class="term-fr" lang="fr">\(Ruse\)<\/span>/);
+  setTermsStyle('french');
+  assert.equal(term('Cunning Action', 'Ruse'), '<span class="term" lang="fr">Ruse</span>');
+  assert.equal(term('', 'Ruse'), '<span class="term" lang="fr">Ruse</span>');
+  setTermsStyle('english');
+  assert.equal(term('Cunning Action', 'Ruse'), '<span class="term" lang="en">Cunning Action</span>');
+  assert.equal(term('Cunning Action', ''), '<span class="term" lang="en">Cunning Action</span>');
+  setTermsStyle('bilingual');
+});
 
 test('chaque type de fiche a un nom en français et en anglais (listes d’activité, recherche, liens, notifications)', () => {
   for (const lang of ['fr', 'en']) {
