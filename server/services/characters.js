@@ -272,4 +272,22 @@ export function remove(ctx, actor, id) {
   return { ok: true };
 }
 
-function publish(ctx, campaignId, id, action) { ctx.hub?.publish(campaignId, { kind: 'character', id, action }); }
+/**
+ * Temps réel : tout membre (et l'écran de table) apprend qu'un personnage a changé. 2.13 (BK1) : chacun reçoit aussi la
+ * ligne de la liste telle qu'il peut la voir (`item` : project() selon le partage, `active` compris) ; puis les modules
+ * abonnés (combat en cours : ses PV et états viennent de la fiche) annoncent ce qui en dépend.
+ */
+function publish(ctx, campaignId, id, action) {
+  ctx.hub?.publish(campaignId, { kind: 'character', id, action }, undefined, action === 'deleted' ? undefined : { project: (a) => (a.display ? null : rtItem(ctx, a, id)) });
+  for (const fn of afterPublish) { try { fn(ctx, campaignId, id, action); } catch (e) { ctx.log?.warn?.('temps réel', e?.message); } }
+}
+/** Rappelés après l'avis d'un personnage : (ctx, campaignId, characterId, action). */
+export const afterPublish = new Set();
+/** La ligne d'un personnage telle que GET …/characters la donne à cet acteur, ou null (2.13, temps réel). */
+export function rtItem(ctx, actor, id) {
+  const row = rowOf(ctx, id);
+  if (!row || row.campaign_id !== actor.campaignId) return null;
+  const o = project(actor, row);
+  const chosen = parseJson(ctx.db.prepare('SELECT prefs FROM memberships WHERE campaign_id = ? AND user_id = ?').get(row.campaign_id, row.owner_id)?.prefs)?.activeCharacter;
+  return { item: row.status === 'active' && chosen && String(chosen) === row.id ? { ...o, active: true } : o };
+}

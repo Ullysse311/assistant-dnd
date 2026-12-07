@@ -261,3 +261,83 @@ test('hasard et horloge de test : même graine, mêmes dés ; ignorés en produc
     assert.equal(prod.testSeed, null, 'aucun effet en production'); assert.equal(prod.testClock, null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---------------------------------------------------------------- objets projetés pour chaque destinataire (BK1.1)
+/** Ouvre les flux du MJ, de Julien, de Rémy, de l'invité et d'un écran de table ; attend leurs hello. */
+async function fluxDeTous() {
+  const { gm, julien, remy, guest, cid } = P;
+  const url = `${srv.base}/api/campaigns/${cid}/events`;
+  const tok = (await gm.post(`/api/campaigns/${cid}/display-tokens`, { label: 'TV temps réel' })).body.token;
+  const f = { gm: await sse(url, { cookie: gm.cookie }), julien: await sse(url, { cookie: julien.cookie }), remy: await sse(url, { cookie: remy.cookie }), guest: await sse(url, { cookie: guest.cookie }), ecran: await sse(`${srv.base}/api/display/${tok}/events`) };
+  for (const s of Object.values(f)) await s.wait((e) => e.event === 'hello');
+  f.fermer = () => { for (const s of Object.values(f)) if (s.close) s.close(); };
+  return f;
+}
+const evt = (s, pred) => s.wait((e) => e.event === 'change' && pred(e.data), 1500);
+
+test('objets projetés : une entrée publiée arrive telle que la liste la donne ; privée, jamais chez les autres ; dépubliée : gone', async () => {
+  const { julien, remy, cid } = P;
+  const f = await fluxDeTous();
+  try {
+    const e = (await julien.post(`/api/campaigns/${cid}/entries`, { type: 'npc', title: 'Brann le forgeron', body: 'Grand et calme', visibility: 'group' })).body;
+    const chezRemy = await evt(f.remy, (d) => d.id === e.id);
+    const liste = (await remy.get(`/api/campaigns/${cid}/entries?type=npc&full=1&limit=200`)).body.items.find((x) => x.id === e.id);
+    assert.deepEqual(chezRemy.data.item, liste, 'l’objet reçu = la ligne de la liste complète pour Rémy');
+    assert.equal((await evt(f.julien, (d) => d.id === e.id)).data.item.mine, true);
+    assert.equal(chezRemy.data.item.mine, false, 'projeté pour chacun');
+    assert.equal((await evt(f.guest, (d) => d.id === e.id)).data.item.canWrite, false, 'un invité n’écrit jamais');
+    const ecran = await evt(f.ecran, (d) => d.id === e.id);
+    assert.ok(ecran && ecran.data.item === undefined, 'écran de table : l’avis seul');
+    // privée : ni avis ni contenu chez les autres
+    const p = (await julien.post(`/api/campaigns/${cid}/entries`, { type: 'note', title: 'Carnet secret', body: 'canari-prive-xyz', visibility: 'private' })).body;
+    assert.ok(await evt(f.julien, (d) => d.id === p.id));
+    await pause(150);
+    for (const k of ['gm', 'remy', 'guest', 'ecran']) assert.ok(!JSON.stringify(f[k].events).includes('canari-prive-xyz') && !f[k].events.some((x) => x.data?.id === p.id), `rien chez ${k}`);
+    // dépubliée : qui la lisait reçoit gone, sans contenu
+    await julien.post(`/api/campaigns/${cid}/entries/${e.id}/visibility`, { visibility: 'private' });
+    const parti = await evt(f.remy, (d) => d.id === e.id && d.gone === true);
+    assert.ok(parti, 'gone pour Rémy');
+    assert.equal(parti.data.item, undefined);
+  } finally { f.fermer(); }
+});
+
+test('objets projetés : personnage selon le partage, combat sans combattant caché, jet « au MJ » et plateau projeté', async () => {
+  const { gm, julien, remy, cid } = P;
+  const f = await fluxDeTous();
+  try {
+    const ch = (await julien.post(`/api/campaigns/${cid}/characters`, { name: 'Lyra', shareGroup: 'name' })).body;
+    const vu = await evt(f.remy, (d) => d.kind === 'character' && d.id === ch.id);
+    assert.equal(vu.data.item.access, 'name');
+    assert.equal(vu.data.item.sheet, undefined, 'partage « nom seul » : pas de fiche');
+    const mj = await evt(f.gm, (d) => d.kind === 'character' && d.id === ch.id);
+    assert.ok(mj.data.item.sheet, 'le MJ voit la fiche (partage MJ complet)');
+    assert.deepEqual(mj.data.item, (await gm.get(`/api/campaigns/${cid}/characters`)).body.items.find((x) => x.id === ch.id));
+    // combat avec un combattant caché
+    const fight = (await gm.post(`/api/campaigns/${cid}/combats`, { name: 'Embuscade', combatants: [{ kind: 'pc', characterId: ch.id, init: 12 }, { kind: 'npc', name: 'Ombre tapie', init: 15, hidden: true, hp: 9 }] })).body;
+    const cR = await evt(f.remy, (d) => d.kind === 'combat' && d.id === fight.id);
+    assert.ok(!JSON.stringify(cR.data).includes('Ombre tapie'), 'combattant caché absent chez le joueur');
+    assert.deepEqual(cR.data.item, (await remy.get(`/api/campaigns/${cid}/combat`)).body.current);
+    const cG = await evt(f.gm, (d) => d.kind === 'combat' && d.id === fight.id);
+    assert.ok(JSON.stringify(cG.data.item).includes('Ombre tapie'));
+    // une fiche qui change dans le combat en cours : le combat est annoncé avec elle
+    const n = f.remy.changes().length;
+    await julien.post(`/api/campaigns/${cid}/characters/${ch.id}/actions`, { action: 'damage', args: { amount: 1 } });
+    assert.ok(await f.remy.wait((e, i) => e.event === 'change' && e.data.kind === 'combat' && f.remy.events.indexOf(e) >= n));
+    await gm.post(`/api/campaigns/${cid}/combats/${fight.id}/ops`, { action: 'end' });
+    // jet « au MJ » : ni avis ni contenu chez Rémy ni à l'écran
+    const d = (await julien.post(`/api/campaigns/${cid}/dice`, { expr: '1d20', label: 'canari-jet-mj', visibility: 'gm' })).body;
+    const dG = await evt(f.gm, (x) => x.kind === 'dice' && x.id === d.id);
+    assert.deepEqual(dG.data.item, (await gm.get(`/api/campaigns/${cid}/dice`)).body.items.find((x) => x.id === d.id));
+    await pause(150);
+    for (const k of ['remy', 'guest', 'ecran']) assert.ok(!JSON.stringify(f[k].events).includes('canari-jet-mj'), `rien chez ${k}`);
+    // plateau : jeton caché jamais envoyé au joueur
+    const carte = (await gm.post(`/api/campaigns/${cid}/entries`, { type: 'map', title: 'Crypte', visibility: 'group', data: { width: 1000, height: 800 } })).body;
+    await gm.post(`/api/campaigns/${cid}/entries/${carte.id}/board`, { op: 'add', token: { id: 'tk1', k: 'npc', name: 'canari-jeton-cache', x: 100, y: 100, hidden: true } });
+    const bR = await evt(f.remy, (x) => x.kind === 'board' && x.id === carte.id);
+    assert.ok(bR.data.item && !JSON.stringify(bR.data).includes('canari-jeton-cache'));
+    assert.deepEqual(bR.data.item, (await remy.get(`/api/campaigns/${cid}/entries/${carte.id}/board`)).body);
+    const bG = await evt(f.gm, (x) => x.kind === 'board' && x.id === carte.id);
+    assert.ok(JSON.stringify(bG.data.item).includes('canari-jeton-cache'));
+    assert.ok(!JSON.stringify(f.ecran.events).includes('canari-jeton-cache'));
+  } finally { f.fermer(); }
+});
