@@ -302,6 +302,17 @@ export function showInvite(ctx, actor, { token } = {}) {
   tvPublish(ctx, actor.campaignId);
   return inviteStatus(ctx, actor);
 }
+/**
+ * Invitations montrées qui ne valent plus (revue serveur, 2.10 : invitations effacées avec le compte qui les avait
+ * émises) : oubliées tout de suite, et l'écran de table prévenu, au lieu d'attendre sa prochaine lecture.
+ */
+export function dropDeadInvites(ctx, campaignIds) {
+  const m = tvInvites(ctx);
+  for (const cid of campaignIds) {
+    const x = m.get(cid);
+    if (x && (x.until < now() || !inviteValid(ctx, inviteRow(ctx, cid, x.hash)))) { m.delete(cid); tvPublish(ctx, cid); }
+  }
+}
 /** Le MJ retire l'invitation de l'écran de table. */
 export function hideInvite(ctx, actor) {
   mustGm(actor);

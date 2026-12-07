@@ -24,7 +24,7 @@ import { logAdmin } from '../lib/audit.js';
 import { parseJson, toJson } from '../db/index.js';
 import { noteFormer } from '../lib/former.js';
 import { invalidateNames } from './entries.js';
-import { revokeByCreator as revokeDisplays } from './display.js';
+import { revokeByCreator as revokeDisplays, dropDeadInvites } from './display.js';
 import { KEEP_DAYS as ERROR_DAYS } from './errorlog.js';
 import * as gifts from './gifts.js';
 import * as mfa from './mfa.js';
@@ -211,6 +211,7 @@ async function erase(ctx, u) {
   })();
   for (const id of files) { try { fs.unlinkSync(path.join(ctx.config.uploadsDir, id)); } catch { /* déjà absent */ } }
   revokeDisplays(ctx, uid);
+  dropDeadInvites(ctx, campaignIds); // QR code d'une invitation qu'il avait émise : quitte l'écran de table
   ctx.hub?.dropUserEverywhere(uid);
   for (const cid of campaignIds) ctx.hub?.publish(cid, { kind: 'member', id: uid, action: 'deleted' });
   invalidateNames(ctx);

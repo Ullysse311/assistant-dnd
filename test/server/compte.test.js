@@ -144,12 +144,19 @@ test('l’administrateur supprime le compte d’un autre : son mot de passe, l�
   assert.equal((await gm.post(url, { password: PW, confirmText: 'remy' })).body.error.code, 'confirm_required');
   assert.equal((await gm.post(`/api/admin/users/${gm.user.id}/delete`, { password: PW, confirmText: 'noah', confirm: true })).status, 403);
   assert.equal((await gm.post(url, { password: 'faux', confirmText: 'remy', confirm: true })).body.error.code, 'bad_password');
+  // revue serveur (2.10) : Rémy, devenu MJ, montre une invitation sur l'écran de table ; elle part avec son compte
+  assert.equal((await gm.patch(`${B}/members/${remy.user.id}`, { role: 'gm' })).status, 200);
+  const inv = (await remy.post(`${B}/invites`, { role: 'player' })).body;
+  const shown = await remy.put(`${B}/display/invite`, { token: inv.token });
+  assert.equal(shown.status, 200, shown.text);
+  assert.ok(srv.ctx.tvInvites.get(P.cid));
   const info = (await gm.get(`/api/admin/users/${remy.user.id}/deletion`)).body;
   assert.equal(info.allowed, true);
   assert.equal(info.self, false);
   const ok = await gm.post(url, { password: PW, confirmText: 'remy', confirm: true });
   assert.equal(ok.status, 200, ok.text);
   assert.equal((await remy.get('/api/me')).status, 401, 'connexions coupées');
+  assert.equal(srv.ctx.tvInvites.get(P.cid), undefined, 'QR code retiré de l’écran de table');
   const j = (await gm.get('/api/admin/audit')).body.items.find((x) => x.action === 'user_deleted');
   assert.equal(j.targetName, 'remy');
   assert.equal(j.actorName, 'Noah');
