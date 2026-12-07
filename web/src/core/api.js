@@ -191,6 +191,7 @@ function openEvents() {
     if (r.resume === 'exact') rt.replayed += Number(h.replayed) || 0;
     if (r.seq != null) { lastSeq = r.seq; seqCid = cid; } else if (seqCid === cid) lastSeq = null;
     if (r.resync) dispatch({ kind: 'resync', cid });
+    dispatch({ kind: 'hello', cid, resume: r.resume }); // présence (views/_presence.js) : l'onglet redit son écran
   });
   es.addEventListener('change', (e) => {
     lastPing = Date.now();
@@ -246,7 +247,7 @@ export const api = {
     disconnect() { closeEvents(); lastSeq = null; seqCid = null; },
     /** Dernier numéro reçu, onglet, et compteurs de reprise (tests, mesure). */
     state: () => ({ cid: esCid, lastSeq, tab: TAB, ...rt, resumes: { ...rt.resumes } }),
-    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'presence' et 'live' (éphémères). */
+    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence' et 'live' (éphémères). */
     on(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   },
   sync: { get: syncState, on(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); } },

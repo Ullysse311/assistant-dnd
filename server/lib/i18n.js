@@ -343,6 +343,8 @@ const EXACT = {
   // fiches des versions de 2014 (2.10, T4)
   'Cette version de règles utilise le moteur 2024 : pas de création classique.': 'This rules version uses the 2024 engine: no classic creation.',
   'Réglage « dons de la version » : oui ou non attendu.': 'The “feats of the rules version” setting must be yes or no.',
+  // temps réel v2 : présence et gestes en direct (2.13, BK1)
+  'Un invité n’apparaît pas dans la présence.': 'Guests do not appear in presence.', 'Onglet invalide.': 'Invalid tab.', 'Écran invalide.': 'Invalid screen.', 'Jeton invalide.': 'Invalid token.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 /** @type {[RegExp, (m: RegExpMatchArray) => string][]} */

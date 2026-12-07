@@ -10,6 +10,7 @@ import { P, conditionIcon } from '../core/icons.js';
 import { esc } from '../core/util.js';
 import { sheet } from '../core/dom.js';
 import { app } from '../core/app.js';
+import { store } from '../core/store.js';
 import { getLang } from '../core/i18n.js';
 import { isGm, useMonsters } from './_mj.js';
 import { charsKey } from './_mj-pj.js';
@@ -23,6 +24,7 @@ import { creatureName } from '../../../shared/creatures.js'; // 2.5 (J3) : jeton
 import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
 import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
+import { liveToken, onLiveToken, useCursor, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -176,7 +178,10 @@ export function layerHtml(ctx, map, m, bd) {
     const label = tokenLabel(ctx, t, combat) + (out ? ` · ${ctx.t('vis.unseen')}` : '');
     return `<button type="button" data-key="tk-${esc(t.id)}" class="ct-tok k-${esc(t.k)}${t.id === sel ? ' sel' : ''}${t.hidden ? ' hid' : ''}${out ? ' unseen' : ''}${o.turn ? ' turn' : ''}${grab ? ' grab' : ''}${drag && drag.id === t.id ? ' dragging' : ''}" data-a="tok-sel" data-tok="${esc(t.id)}"${grab ? ' data-grab="1"' : ''} style="left:${pct(at.x / W)};top:${pct(at.y / H)};width:${pct(d / W)}" aria-label="${esc(label)}" aria-pressed="${t.id === sel}" title="${esc(label)}"><svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true" focusable="false">${tokenFace(t, { ...o, nameSize: 22 })}</svg></button>`;
   }).join('');
-  return `${svg}<div class="ct-toks" data-key="toks">${toks}</div>`;
+  // 2.13 (BK1) : curseur montré par un MJ (relatif à la carte), jamais le sien
+  const cu = useCursor(ctx, map.id);
+  const cursor = cu && cu.by !== ctx.me?.id ? `<div class="rt-cursor" data-key="rt-cursor" style="left:${pct(cu.x)};top:${pct(cu.y)}" role="img" aria-label="${esc(ctx.t('rt.cursorOf', { name: cu.name || '?' }))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 2l7 19 2.5-7.5L20 11z"/></svg>${cu.name ? `<span>${esc(cu.name)}</span>` : ''}</div>` : '';
+  return `${svg}<div class="ct-toks" data-key="toks">${toks}</div>${cursor}`;
 }
 
 // ------------------------------------------------------------ barre d'outils (au-dessus de la carte)
@@ -293,6 +298,7 @@ function settingsBox(ctx, map, bd) {
   const group = map.visibility === 'group';
   return `<details class="ct-bset" data-key="bset"><summary>${icon('gear')} ${th('plateau.settings')}</summary>
     <label class="check"><input type="checkbox" data-a="bt-pmove"${b.playersMove ? ' checked' : ''}><span>${th('plateau.set.playersMove')}<small>${th('plateau.set.playersMoveHint')}</small></span></label>
+    ${bd.canEdit ? `<label class="check"><input type="checkbox" data-a="bt-cursor"${cursorShown(map.id) ? ' checked' : ''}><span>${th('rt.cursor')}<small>${th('rt.cursorHint')}</small></span></label>` : ''}
     <div class="field ct-ftfield"><label for="bt-ft">${th(map.data?.grid?.kind === 'hex' ? 'plateau.set.ftHex' : 'plateau.set.ft')}</label><input id="bt-ft" type="number" min="1" max="${BOARD_LIMITS.ft}" step="1" value="${ftOf(b)}" inputmode="numeric" data-a="bt-ft"></div>
     ${gm ? `<label class="check"><input type="checkbox" data-a="bt-tv"${b.tv ? ' checked' : ''}${group ? '' : ' disabled'}><span>${icon('ctTv')} ${th('plateau.set.tv')}<small>${th(group ? 'plateau.set.tvHint' : 'plateau.set.tvGroup')}</small></span></label>` : ''}
     <div class="row">${hidden ? `<button type="button" class="btn sm" data-a="bt-reveal-all">${icon('eye')}<span>${th('plateau.set.revealAll', { n: hidden })}</span></button>` : ''}
@@ -358,7 +364,7 @@ export function grab(ctx, map, m, bd, pt) {
   const t = nearestToken(ctx, map, m, bd, pt, (x) => canDrag(ctx, bd, x));
   if (!t) return false;
   const id = t.id;
-  Object.assign(TD, { t: 'tok', map: map.id, id, x0: t.x, y0: t.y, pt0: pt, x: t.x, y: t.y, moved: false, cell0: cellAt(m, t.x, t.y), lastCell: cellAt(m, t.x, t.y), lastSent: 0, inflight: false });
+  Object.assign(TD, { t: 'tok', map: map.id, id, x0: t.x, y0: t.y, pt0: pt, x: t.x, y: t.y, moved: false, cell0: cellAt(m, t.x, t.y), lastCell: cellAt(m, t.x, t.y), lastSent: 0, inflight: false, live: false });
   return true;
 }
 function originOf(m, x, y) {
@@ -400,10 +406,15 @@ export function move(ctx, map, m, bd, pt) {
     app.render();
   }
 }
-/** Pendant le glisser, la case visée part au serveur (au plus toutes les 250 ms) : les autres voient le jeton avancer. */
+/**
+ * Pendant le glisser, les autres voient le jeton avancer. 2.13 (BK1) : sans vision, la position part en geste en direct
+ * (…/board/live : rien n'est écrit, au plus une position toutes les 110 ms, le serveur ne la relaie qu'à qui voit le
+ * jeton) ; avec la vision, la case visée est enregistrée (au plus toutes les 250 ms) pour que la vue du groupe suive.
+ */
 function liveSend(ctx, map, m, bd) {
   const t = tokenById(bd, TD.id);
   if (!t) return;
+  if (!bd.b?.vision?.on) { TD.live = true; liveToken(ctx.cid, map.id, { id: t.id, x: Math.round(TD.x * 10) / 10, y: Math.round(TD.y * 10) / 10 }); return; }
   const c = cellAt(m, TD.x, TD.y);
   if (c < 0 || c === TD.lastCell || TD.inflight || Date.now() - TD.lastSent < 250) return;
   const at = snapToken(m, TD.x, TD.y, t.size);
@@ -422,7 +433,9 @@ export function end(ctx, map, m, bd) {
     if (!t) { app.render(); return; }
     if (!d.moved) { ctx.set({ tok: ctx.ui.tok === t.id ? null : t.id, cell: null }); return; }
     const at = snapToken(m, d.x, d.y, t.size);
-    if (!at) { app.render(); return; }
+    if (!at) { if (d.live) liveToken(ctx.cid, map.id, { id: t.id, x: d.x0, y: d.y0, end: true }); app.render(); return; }
+    // le geste en direct se termine sur la case où le jeton se pose (puis l'enregistrement l'annonce à tous)
+    if (d.live) liveToken(ctx.cid, map.id, { id: t.id, x: at[0], y: at[1], end: true });
     moveToken(ctx, map, m, t, at, { from: [d.x0, d.y0] });
     ctx.ui.tok = t.id;
     return;
@@ -438,8 +451,9 @@ export function end(ctx, map, m, bd) {
 export function cancel(ctx, map) {
   if (TD.t === 'tok') {
     const id = TD.id; TD.t = null;
-    // le jeton revient à sa place (le glisser envoyé en route est corrigé par la relecture)
-    if (map && id) ctx.store.invalidate(boardKey(ctx, map.id), { exact: true });
+    // le jeton revient à sa place chez les autres (geste en direct) ; le glisser enregistré en route est corrigé par la relecture
+    if (map && id && TD.live) liveToken(ctx.cid, map.id, { id, x: TD.x0, y: TD.y0, end: true });
+    else if (map && id) ctx.store.invalidate(boardKey(ctx, map.id), { exact: true });
   }
   TD.t = null;
   app.render();
@@ -745,6 +759,7 @@ export function boardActions(env) {
     'tpl-del': async (el, ctx) => { const c = cur(ctx); if (c) await send(ctx, c.map, { op: 'tplRemove', ids: [el.dataset.id] }); },
     'bt-place': async (el, ctx) => { const c = cur(ctx); if (c) await placeCombatants(ctx, c.map, c.m, c.bd); },
     'bt-fight': async (el, ctx) => { const c = cur(ctx); if (c) await startFight(ctx, c.map, c.bd); },
+    'bt-cursor': (el, ctx) => { const c = cur(ctx); if (c) showCursor(ctx.cid, c.map.id, el.checked); },
     'bt-pmove': async (el, ctx) => { const c = cur(ctx); if (!c) return; await send(ctx, c.map, { op: 'settings', playersMove: el.checked }); ctx.toast(ctx.t(el.checked ? 'plateau.set.pmOn' : 'plateau.set.pmOff'), { type: 'ok' }); },
     'bt-ft': async (el, ctx) => { const c = cur(ctx); const v = Number(el.value); if (!c || !(v > 0 && v <= BOARD_LIMITS.ft)) return; await send(ctx, c.map, { op: 'settings', ft: v }); },
     'bt-tv': async (el, ctx) => {
@@ -784,3 +799,17 @@ export const boardBinds = {
     ctx.render();
   },
 };
+
+// 2.13 (BK1) : jeton glissé par un autre (geste en direct) : il bouge tout de suite à l'écran, sans relecture ; la pose
+// enregistrée arrive ensuite avec le plateau projeté. Sans fin de geste (coupure de celui qui glissait) : relu après 4 s.
+const liveFallback = new Map();
+onLiveToken((cid, mapId, token) => {
+  const key = `/api/campaigns/${cid}/entries/${mapId}/board`;
+  if (TD.t === 'tok' && TD.map === mapId && TD.id === token.id) return; // je le tiens moi-même
+  const d = store.get(key);
+  if (!d?.board?.tokens?.some((t) => t.id === token.id)) return;
+  store.patch(key, (x) => (x ? { ...x, board: { ...x.board, tokens: x.board.tokens.map((t) => (t.id === token.id ? { ...t, x: token.x, y: token.y } : t)) } } : x));
+  clearTimeout(liveFallback.get(key));
+  if (token.end) liveFallback.delete(key);
+  else liveFallback.set(key, setTimeout(() => { liveFallback.delete(key); store.invalidate(key, { exact: true }); }, 4000));
+});

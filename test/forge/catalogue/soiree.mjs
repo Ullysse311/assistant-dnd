@@ -298,14 +298,37 @@ export const cas = [
       'Un autre membre modifie une entrée',
       'Recevoir l’événement',
     ],
-    attendu: 'Un événement d’entrée n’est envoyé qu’aux connexions qui peuvent la lire',
+    attendu: 'Un événement d’entrée n’est envoyé qu’aux connexions qui peuvent la lire ; il porte l’objet tel que chacun peut le lire (2.13) et un numéro : après une coupure, la reprise rejoue exactement ce qui a été manqué, sinon « relis tout »',
     elements: [
       'route:GET /campaigns/:cid/events',
     ],
     verifie_par: [
       'QA4',
       'QA5',
+      'QA8',
       'unit:test/server/api.test.js',
+      'unit:test/server/temps-reel.test.js',
+      'unit:test/web/temps-reel.test.js',
+    ],
+  },
+  {
+    id: 'soiree.presence',
+    titre: { fr: 'Présence, « … écrit » et gestes en direct sur la carte' },
+    acteur: 'joueur',
+    etapes: [
+      'Voir qui est là pendant la soirée et sur quel écran',
+      'Voir qu’un autre écrit une ligne du fil',
+      'Voir un jeton glisser pendant le geste du MJ, et son curseur s’il le montre',
+    ],
+    attendu: 'Jamais pour un invité ni l’écran de table ; jamais l’écran secret du MJ ; « … écrit » à qui peut lire ; jeton caché ou sous le brouillard : rien avant le dépôt',
+    elements: [
+      'route:POST /campaigns/:cid/presence',
+      'route:POST /campaigns/:cid/entries/:id/board/live',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA8',
+      'unit:test/server/presence.test.js',
     ],
   },
   {

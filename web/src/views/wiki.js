@@ -19,6 +19,7 @@ import { srdApi } from '../core/ruleset.js';
 import { listEntryHtml } from './_listes.js';
 import { srdRef, peekAttr } from './_peek.js';
 import { pollCardHtml } from './_sondage.js'; // sondage éclair (2.8) : sa fiche montre le sondage, pas une page vide
+import { typingHtml } from './_presence.js'; // 2.13 (BK1) : « … écrit » sous les commentaires
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -291,10 +292,11 @@ function commentsHtml(ctx, e) {
   const items = list.length ? `<ul class="wk-clist">${list.map((c) => `<li data-key="c-${esc(c.id)}"><div class="row between"><span class="small"><b>${esc(c.authorName || '?')}</b> <span class="muted">· ${esc(ctx.fmtRel(c.createdAt))}</span></span>
       ${(c.mine || W.isGm(ctx)) && W.canCreate(ctx) ? `<button type="button" class="iconbtn sm" data-a="wk-comment-del" data-id="${esc(c.id)}" aria-label="${th('wiki.comment.delete')}">${icon('trash')}</button>` : ''}</div><div class="prose">${mdEntry(ctx, e, c.body)}</div></li>`).join('')}</ul>`
     : `<p class="small muted">${th('wiki.comment.none')}</p>`;
-  const form = W.canCreate(ctx) ? `<form class="stack tight" data-form="wk-comment-add" data-key="c-form"><label class="sr" for="wk-c-t">${th('wiki.comment.new')}</label>
+  // 2.13 (BK1) : « … écrit » (views/_presence.js) pour qui peut lire l'entrée
+  const form = W.canCreate(ctx) ? `<form class="stack tight" data-form="wk-comment-add" data-key="c-form" data-rt-typing="${esc(e.id)}"><label class="sr" for="wk-c-t">${th('wiki.comment.new')}</label>
       <textarea id="wk-c-t" name="body" rows="2" maxlength="5000" placeholder="${th('wiki.comment.placeholder')}" data-keep="1" required></textarea>
       <div class="row end"><button type="submit" class="btn sm">${icon('chat')}<span>${th('wiki.comment.add')}</span></button></div></form>` : '';
-  return `<section class="card wk-comments" aria-labelledby="wk-c-h" data-key="comments"><div class="card-h"><h2 id="wk-c-h">${icon('chat')}${th('wiki.comment.title')} <span class="pill line">${list.length}</span></h2></div>${items}${form}</section>`;
+  return `<section class="card wk-comments" aria-labelledby="wk-c-h" data-key="comments"><div class="card-h"><h2 id="wk-c-h">${icon('chat')}${th('wiki.comment.title')} <span class="pill line">${list.length}</span></h2></div>${items}${form}${typingHtml(ctx, e.id)}</section>`;
 }
 
 function linksHtml(ctx, e) {
