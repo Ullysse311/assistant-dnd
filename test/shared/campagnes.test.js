@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  mbOf, sizeText, usageState, periodKey, clonePick, cloneSettings, cloneData, remapIds, remapJson, unlinkMissing,
+  mbOf, sizeText, usageState, periodKey, clonePick, cloneSettings, cloneData, remapIds, remapJson, unlinkMissing, draftPlan, clonePlanData,
   exportEntry, exportRoll, exportAsset, exportComment, archiveName, freeUsername, GRANT_DEFAULTS, AI_PERIODS,
 } from '../../shared/campagnes.js';
 
@@ -50,6 +50,34 @@ test('clone : squelette du wiki et outils du MJ, rien de privé d’un autre ni 
   assert.deepEqual(cloneData('quest', { status: 'personal' }), { status: 'personal' });
   assert.deepEqual(cloneData('npc', { signups: [1], present: [2], reportId: 'x', role: 'maire' }), { role: 'maire' });
   assert.deepEqual(cloneData('npc', null), {});
+});
+
+test('clone (2.10) : ambiances et plans de séance pas encore joués, remis à neuf ; ni horloges, sondages, intermèdes, suivants', () => {
+  const o = { gmIds: ['gm1', 'gm2'], actorId: 'gm1' };
+  const e = (type, visibility, owner_id, extra = {}) => ({ type, visibility, owner_id, collab: 0, deleted_at: null, ...extra });
+  const sc = (id, status, extra = {}) => ({ id, title: id, status, ...extra });
+  const draft = { status: 'draft', scenes: [sc('s1aaaa', 'todo'), sc('s2aaaa', 'skipped')] };
+  assert.ok(clonePick(e('ambiance', 'gm', 'gm2'), o));
+  assert.ok(!clonePick(e('ambiance', 'gm', 'p1'), o), 'pas celle d’un joueur');
+  assert.ok(clonePick(e('plan', 'gm', 'gm2', { data: JSON.stringify(draft) }), o), 'brouillon d’un autre MJ, partagé aux MJ');
+  assert.ok(clonePick(e('plan', 'private', 'gm1', { data: JSON.stringify(draft) }), o), 'son propre brouillon');
+  assert.ok(!clonePick(e('plan', 'private', 'gm2', { data: JSON.stringify(draft) }), o), 'brouillon « moi seul » d’un autre MJ');
+  assert.ok(!clonePick(e('plan', 'gm', 'gm1', { data: JSON.stringify({ status: 'live', scenes: [] }) }), o), 'plan en cours');
+  assert.ok(!clonePick(e('plan', 'gm', 'gm1', { data: JSON.stringify({ status: 'draft', scenes: [sc('s1aaaa', 'played')] }) }), o), 'scène déjà jouée');
+  assert.ok(clonePick(e('plan', 'gm', 'gm1', { data: '{' }), o), 'donnée abîmée : lue comme un brouillon vide');
+  assert.equal(draftPlan({ status: 'closed', scenes: [] }), false);
+  for (const t of ['clock', 'poll', 'downtime', 'follower']) assert.ok(!clonePick(e(t, 'gm', 'gm1'), o), t);
+  const keep = new Set(['placeAAAAAA1', 'encAAAAAAAA1']);
+  const d = clonePlanData({
+    status: 'draft', sessionId: 'sessAAAAAAA1', expeditionId: 'expAAAAAAAA1', planned: 'sessAAAAAAA1', tv: { id: 'placeAAAAAA1', at: '2026-01-01T00:00:00Z' },
+    found: [{ id: 'clueAAAAAAA1', scene: null, at: '2026-01-01T00:00:00Z' }], clues: ['clueAAAAAAA1'], from: { id: 'planAAAAAAA1', title: 'Avant' },
+    scenes: [sc('s1aaaa', 'skipped', { place: 'placeAAAAAA1', npcs: ['npcAAAAAAAA1'], encounters: ['encAAAAAAAA1'], clues: ['clueAAAAAAA1'], spent: 90, minutes: 20, notes: 'n', from: { id: 'planAAAAAAA1', title: 'Avant' } }), sc('s2aaaa', 'slipped')],
+  }, keep);
+  assert.deepEqual([d.status, d.sessionId, d.expeditionId, d.planned, d.tv, d.found, d.clues, d.from, d.current], ['draft', null, null, null, null, [], [], null, null]);
+  assert.equal(d.scenes.length, 1, 'scène glissée vers un autre plan : pas reprise');
+  assert.deepEqual([d.scenes[0].status, d.scenes[0].spent, d.scenes[0].place, d.scenes[0].npcs, d.scenes[0].encounters, d.scenes[0].clues, d.scenes[0].from, d.scenes[0].minutes, d.scenes[0].notes],
+    ['todo', 0, 'placeAAAAAA1', [], ['encAAAAAAAA1'], [], null, 20, 'n']);
+  assert.deepEqual(cloneData('plan', { status: 'draft', scenes: [sc('s1aaaa', 'todo', { place: 'placeAAAAAA1' })] }, { keep }).scenes[0].place, 'placeAAAAAA1');
 });
 
 test('identifiants : remplacés seulement quand ils sont isolés et connus ; liens vers des fiches absentes retirés', () => {

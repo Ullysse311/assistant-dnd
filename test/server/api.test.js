@@ -194,6 +194,15 @@ test('notifications : révélation du MJ, réponse à une question, mention', as
   assert.equal(nr.filter((x) => x.kind === 'mention').length, 1, 'pas de mention pour une note qu’il ne peut pas lire');
   assert.equal((await remy.post('/api/notifications/read', { ids: 'all' })).status, 200);
   assert.equal((await remy.get('/api/notifications?unread=1')).body.unread, 0);
+  // revue serveur (2.10) : paramètre répété (liste) : pas d'erreur 500, le filtre est ignoré
+  const twice = await remy.get(`/api/notifications?campaign=${cid}&campaign=${cid}`);
+  assert.equal(twice.status, 200);
+  assert.ok(Array.isArray(twice.body.items));
+  for (const k of ['owner', 'character', 'session', 'parent']) assert.equal((await remy.get(`${E(cid)}?${k}=a&${k}=b`)).status, 200, `entrées ?${k}= répété`);
+  assert.equal((await remy.get(`/api/campaigns/${cid}/characters?owner=a&owner=b`)).status, 200, 'personnages ?owner= répété');
+  const mine = (await remy.post(E(cid), { type: 'note', title: 'Lien bancal' })).body;
+  assert.equal((await remy.post(`${E(cid)}/${mine.id}/links`, { to: { a: 1 } })).status, 404, 'lien vers un objet : introuvable, pas 500');
+  assert.equal((await remy.del(`${E(cid)}/${mine.id}/links/zz?kind=a&kind=b`)).status, 200);
 });
 
 test('préférences par campagne (tableau de bord) et profil', async () => {

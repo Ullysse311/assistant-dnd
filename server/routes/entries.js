@@ -1,6 +1,7 @@
 // Entrées : notes, base commune, quêtes, PNJ, lieux, butin…
 import * as entries from '../services/entries.js';
 import * as board from '../services/board.js';
+import { removeEntry } from '../services/entryremove.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -13,7 +14,7 @@ export default function (router, ctx) {
     res.json(entries.update(ctx, req.actor, req.params.id, req.body || {}, { ifVersion }));
   });
   router.post(`${base}/:id/visibility`, user, actor, (req, res) => res.json(entries.setVisibility(ctx, req.actor, req.params.id, req.body?.visibility, req.body?.acl, { collab: req.body?.collab })));
-  router.delete(`${base}/:id`, user, actor, (req, res) => res.json(entries.remove(ctx, req.actor, req.params.id)));
+  router.delete(`${base}/:id`, user, actor, (req, res) => res.json(removeEntry(ctx, req.actor, req.params.id)));
   router.post(`${base}/:id/restore`, user, actor, (req, res) => res.json(entries.restore(ctx, req.actor, req.params.id)));
   router.delete(`${base}/:id/purge`, user, actor, (req, res) => res.json(entries.purge(ctx, req.actor, req.params.id)));
   router.get(`${base}/:id/revisions`, user, actor, (req, res) => res.json({ items: entries.revisions(ctx, req.actor, req.params.id) }));

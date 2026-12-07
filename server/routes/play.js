@@ -35,7 +35,11 @@ export default function (router, ctx) {
   router.get('/campaigns/:cid/achievements', user, actor, (req, res) => res.json({ items: achievements.compute(ctx, req.actor, { lang: req.query.lang }) }));
   router.get('/campaigns/:cid/pantheon', user, actor, (req, res) => res.json({ items: achievements.pantheon(ctx, req.actor) }));
 
-  router.get('/notifications', user, (req, res) => res.json({ items: notifications.list(ctx, req.user.id, { campaignId: req.query.campaign, unread: req.query.unread === '1', limit: req.query.limit }), unread: notifications.unreadCount(ctx, req.user.id, req.query.campaign) }));
+  // revue serveur (2.10) : « ?campaign=a&campaign=b » donne une liste, que SQLite refusait (erreur 500)
+  router.get('/notifications', user, (req, res) => {
+    const campaignId = typeof req.query.campaign === 'string' ? req.query.campaign : undefined;
+    res.json({ items: notifications.list(ctx, req.user.id, { campaignId, unread: req.query.unread === '1', limit: req.query.limit }), unread: notifications.unreadCount(ctx, req.user.id, campaignId) });
+  });
   router.post('/notifications/read', user, (req, res) => res.json(notifications.markRead(ctx, req.user.id, req.body?.ids === 'all' ? 'all' : req.body?.ids)));
   router.post('/push/subscribe', user, (req, res) => res.json(notifications.subscribe(ctx, req.user.id, req.body)));
   router.post('/push/unsubscribe', user, (req, res) => res.json(notifications.unsubscribe(ctx, req.user.id, req.body?.endpoint)));

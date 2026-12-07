@@ -36,6 +36,29 @@ test('chaque message d’erreur du serveur a sa traduction anglaise', () => {
   assert.equal(tr('Réservé au MJ.', 'fr'), 'Réservé au MJ.');
 });
 
+test('revue serveur (2.10) : messages des tables (MSG…), des ternaires et des valeurs par défaut traduits aussi', () => {
+  const files = [];
+  const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js') && !p.includes(`${path.sep}mcp${path.sep}`)) files.push(p); } };
+  walk(fileURLToPath(new URL('../../server', import.meta.url)));
+  const looksLikeMessage = (x) => x.length >= 8 && / /.test(x) && /^[A-ZÀ-Ý«]/.test(x) && /[.!?»]$/.test(x) && !x.includes('${');
+  const missing = [];
+  let seen = 0;
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    // toute chaîne d'un appel d'erreur, même dans un ternaire ou après ||
+    for (const m of src.matchAll(/\b(?:bad|forbidden|notFound|conflict|unauthorized|tooLarge)\(([^;\n]*)/g)) {
+      if (/\bL\(actor,/.test(m[1])) continue; // déjà écrit dans les deux langues (gifts.js)
+      for (const q of m[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) if (looksLikeMessage(q[1])) { seen++; if (tr(q[1], 'en') === q[1]) missing.push(`${path.basename(f)}: ${q[1]}`); }
+    }
+    // tables de messages d'erreur des services (MSG, OP_MSG, PERIOD_MSG…)
+    for (const b of src.matchAll(/const ([A-Z_]*MSG[A-Z_]*) = (?:Object\.freeze\()?\{([\s\S]*?)\n\}/g)) {
+      for (const q of b[2].matchAll(/'((?:[^'\\]|\\.)*)'/g)) if (looksLikeMessage(q[1])) { seen++; if (tr(q[1], 'en') === q[1]) missing.push(`${path.basename(f)} ${b[1]}: ${q[1]}`); }
+    }
+  }
+  assert.ok(seen > 300, `${seen} messages lus`);
+  assert.deepEqual(missing, []);
+});
+
 test('erreurs en anglais pour un joueur anglophone, en français pour les autres', async () => {
   const E = `/api/campaigns/${P.cid}/entries`;
   const a = await hugo.post(E, { type: 'dragon', title: 'x' });

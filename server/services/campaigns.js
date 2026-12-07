@@ -15,7 +15,8 @@ import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
 import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
 import { cleanDtRules } from '../../shared/downtime.js';
 import { assertMayCreate, applyQuota } from './quotas.js';
-import { cleanModules, cleanVocab } from '../../shared/modules.js';
+import { cleanModules, cleanVocab, isOn } from '../../shared/modules.js';
+import { forget as forgetAmbiance } from './ambiance.js';
 import { cleanFollowerRules } from '../../shared/followers.js';
 
 /**
@@ -115,6 +116,8 @@ export function updateCampaign(ctx, actor, { name, settings }) {
   ctx.hub?.publish(actor.campaignId, { kind: 'campaign', id: actor.campaignId, action: 'updated' });
   // 2.4 (M7) : le temps de jeu a pu atteindre (ou, en reculant, repasser avant) un événement programmé
   if (settings) gameevents.onSettingsChange(ctx, actor.campaignId, parseJson(c.settings), nextSettings);
+  // revue serveur (2.10) : ambiance sonore éteinte, l'état diffusé est oublié (rallumée, elle ne reprend pas toute seule)
+  if (settings && !isOn(nextSettings, 'ambiance')) forgetAmbiance(ctx, actor.campaignId);
   return getCampaign(ctx, actor.user, actor.campaignId);
 }
 

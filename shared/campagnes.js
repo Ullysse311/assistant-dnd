@@ -1,6 +1,7 @@
 // Campagnes : MJ autonomes, quotas et cycle de vie (2.6, lot 5, A13 + A8). Logique pure, partagée par le serveur
 // (services/quotas.js, services/lifecycle.js, services/campaignarchive.js) et le client (Réglages → Campagne et
 // Administration). Ni DOM ni Node.
+import { cleanPlan } from './scenes.js';
 
 /** Périodes du quota d'IA : par jour ou par mois (date locale de la campagne). */
 export const AI_PERIODS = ['day', 'month'];
@@ -40,8 +41,13 @@ export const periodKey = (day, period) => (period === 'day' ? String(day).slice(
 
 /** Pages publiées reprises par un clone (squelette du wiki) : PNJ, lieux, factions, objets, créatures, quêtes, cartes. */
 export const CLONE_WIKI_TYPES = ['npc', 'place', 'faction', 'item', 'creature', 'quest', 'map', 'pin'];
-/** Outils du MJ repris par un clone (écrits par un MJ, visibles du MJ ou de la table) : tables, listes, pièges, boutiques, rencontres préparées. */
-export const CLONE_GM_TYPES = ['table', 'list', 'trap', 'shop', 'encounter'];
+/**
+ * Outils du MJ repris par un clone (écrits par un MJ, visibles du MJ ou de la table) : tables, listes, pièges, boutiques,
+ * rencontres préparées ; 2.10 (revue serveur) : ambiances sonores (avec leurs fichiers audio) et plans de séance pas
+ * encore joués (préparation). Restent à la campagne d'origine : horloges, sondages, intermèdes, suivants (état de la
+ * partie ou de ses personnages).
+ */
+export const CLONE_GM_TYPES = ['table', 'list', 'trap', 'shop', 'encounter', 'ambiance', 'plan'];
 /** Réglages qui décrivent l'avancement du jeu et non la campagne : pas repris par un clone. */
 export const CLONE_DROP_SETTINGS = ['gameDate', 'clock', 'display'];
 /** Clés d'une carte qui portent l'état du jeu (plateau, région parcourue, donjon) : pas reprises par un clone. */
@@ -61,8 +67,31 @@ export function clonePick(row, { gmIds = [], actorId = null } = {}) {
   }
   // pages communes du wiki (notes publiées en écriture partagée)
   if (row.type === 'note') return row.visibility === 'group' && !!row.collab;
+  if (row.type === 'plan' && !draftPlan(row.data)) return false;
   if (CLONE_GM_TYPES.includes(row.type)) return gm && (row.visibility === 'group' || row.visibility === 'gm' || (row.visibility === 'private' && row.owner_id === actorId));
   return false;
+}
+
+const dataOf = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return null; } };
+/** Plan de séance pas encore joué (2.10) : brouillon dont aucune scène n'est en cours ni jouée. data : objet ou JSON. */
+export function draftPlan(data) {
+  const p = cleanPlan(dataOf(data));
+  return p.status === 'draft' && !p.scenes.some((sc) => sc.status === 'live' || sc.status === 'played');
+}
+/**
+ * Plan repris par un clone (2.10) : un brouillon sans soirée, sortie, écran de table, indice trouvé ni glissement ;
+ * chaque scène redevient « à jouer » (une scène glissée vers un autre plan ne part pas) ; les liens vers une fiche qui
+ * ne part pas sont retirés (keep : anciens identifiants repris ; absent : tout est gardé).
+ */
+export function clonePlanData(data, keep = null) {
+  const p = cleanPlan(dataOf(data));
+  const ok = (id) => !keep || keep.has(id);
+  const scenes = p.scenes.filter((sc) => sc.status !== 'slipped').map((sc) => ({
+    ...sc, place: sc.place && ok(sc.place) ? sc.place : null,
+    npcs: sc.npcs.filter(ok), encounters: sc.encounters.filter(ok), handouts: sc.handouts.filter(ok), clues: sc.clues.filter(ok),
+    status: 'todo', startedAt: null, spent: 0, playedAt: null, from: null, to: null,
+  }));
+  return { ...cleanPlan({}), scenes, clues: p.clues.filter(ok) };
 }
 
 /** Réglages d'un clone : tout, sauf l'avancement du jeu (date en jeu, suivi du temps, carte de l'écran de table). */
@@ -73,8 +102,12 @@ export function cloneSettings(settings) {
   return out;
 }
 
-/** Données d'une entrée clonée : la carte perd son plateau, sa région parcourue et son donjon ; une quête redevient ouverte. */
-export function cloneData(type, data) {
+/**
+ * Données d'une entrée clonée : la carte perd son plateau, sa région parcourue et son donjon ; une quête redevient
+ * ouverte ; un plan de séance redevient un brouillon (clonePlanData, keep : anciens identifiants repris).
+ */
+export function cloneData(type, data, { keep = null } = {}) {
+  if (type === 'plan') return clonePlanData(data, keep);
   const d = { ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}) };
   if (type === 'map') for (const k of CLONE_DROP_MAP_KEYS) delete d[k];
   if (type === 'quest' && d.status && d.status !== 'personal') d.status = 'open';

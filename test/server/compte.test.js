@@ -89,6 +89,9 @@ test('suppression de son compte : le privé effacé, le commun gardé sous « An
   const gift = (id, from, to) => db().prepare("INSERT INTO gifts (id, campaign_id, from_user, from_character, to_user, to_character, kind, payload, status, created_at) VALUES (?, ?, ?, 'x', ?, 'y', 'money', '{}', 'pending', ?)").run(id, P.cid, from, to, new Date().toISOString());
   gift('giftToJulien', P.remy.user.id, uid);
   gift('giftOfJulien', uid, P.remy.user.id);
+  // revue serveur (2.10) : un suivant que Julien contrôle, une demande de paiement en attente et une réglée
+  const fdata = { ctrl: uid, dues: [{ id: 'due1', cp: 200, charId: ch.id, userId: uid, reason: 'wage', status: 'pending', at: new Date().toISOString(), by: gm.user.id }, { id: 'due2', cp: 100, charId: ch.id, userId: uid, reason: 'advance', status: 'paid', at: new Date().toISOString(), by: gm.user.id }] };
+  db().prepare("INSERT INTO entries (id, campaign_id, owner_id, type, title, body, data, visibility, created_at, updated_at) VALUES ('suivantJul01', ?, ?, 'follower', 'Porteur', '', ?, 'gm', ?, ?)").run(P.cid, gm.user.id, JSON.stringify(fdata), new Date().toISOString(), new Date().toISOString());
 
   const r = await julien.post('/api/me/delete', { password: PW, confirmText: ' Julien ' });
   assert.equal(r.status, 200, r.text);
@@ -113,6 +116,9 @@ test('suppression de son compte : le privé effacé, le commun gardé sous « An
   assert.deepEqual(db().prepare('SELECT key_source FROM ai_calls WHERE user_id = ?').all(uid).map((x) => x.key_source), ['server']);
   assert.equal(db().prepare("SELECT status FROM gifts WHERE id = 'giftToJulien'").get().status, 'declined');
   assert.equal(db().prepare("SELECT status FROM gifts WHERE id = 'giftOfJulien'").get().status, 'cancelled');
+  const fl = JSON.parse(db().prepare("SELECT data FROM entries WHERE id = 'suivantJul01'").get().data);
+  assert.equal(fl.ctrl, null, 'le suivant revient au MJ');
+  assert.deepEqual(fl.dues.map((x) => x.status), ['cancelled', 'paid'], 'demande en attente annulée, la réglée reste');
 
   // le commun reste, avec un auteur anonyme ; traduit pour un lecteur anglophone
   const e = (await gm.get(`${B}/entries/${shared.id}`)).body;
@@ -138,12 +144,19 @@ test('l’administrateur supprime le compte d’un autre : son mot de passe, l�
   assert.equal((await gm.post(url, { password: PW, confirmText: 'remy' })).body.error.code, 'confirm_required');
   assert.equal((await gm.post(`/api/admin/users/${gm.user.id}/delete`, { password: PW, confirmText: 'noah', confirm: true })).status, 403);
   assert.equal((await gm.post(url, { password: 'faux', confirmText: 'remy', confirm: true })).body.error.code, 'bad_password');
+  // revue serveur (2.10) : Rémy, devenu MJ, montre une invitation sur l'écran de table ; elle part avec son compte
+  assert.equal((await gm.patch(`${B}/members/${remy.user.id}`, { role: 'gm' })).status, 200);
+  const inv = (await remy.post(`${B}/invites`, { role: 'player' })).body;
+  const shown = await remy.put(`${B}/display/invite`, { token: inv.token });
+  assert.equal(shown.status, 200, shown.text);
+  assert.ok(srv.ctx.tvInvites.get(P.cid));
   const info = (await gm.get(`/api/admin/users/${remy.user.id}/deletion`)).body;
   assert.equal(info.allowed, true);
   assert.equal(info.self, false);
   const ok = await gm.post(url, { password: PW, confirmText: 'remy', confirm: true });
   assert.equal(ok.status, 200, ok.text);
   assert.equal((await remy.get('/api/me')).status, 401, 'connexions coupées');
+  assert.equal(srv.ctx.tvInvites.get(P.cid), undefined, 'QR code retiré de l’écran de table');
   const j = (await gm.get('/api/admin/audit')).body.items.find((x) => x.action === 'user_deleted');
   assert.equal(j.targetName, 'remy');
   assert.equal(j.actorName, 'Noah');

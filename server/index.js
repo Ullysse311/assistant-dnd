@@ -16,10 +16,11 @@ ensureBootstrap(ctx);
 const server = app.listen(config.port, () => ctx.log.info(`Grimoire de la Guilde ${ctx.version}${config.essai ? ' (ENVIRONNEMENT D’ESSAI : aucune sortie)' : ''} : ${config.baseUrl} (port ${config.port})`));
 server.keepAliveTimeout = 65_000;
 const ping = setInterval(() => ctx.hub.pingAll(), 25_000);
+// revue serveur (2.10) : chaque ménage dans son try (une exception dans une minuterie arrêterait tout le serveur)
 const daily = setInterval(() => {
-  purgeIdempotency(ctx);
-  ctx.db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(new Date().toISOString());
-  ctx.db.prepare('DELETE FROM oauth_codes WHERE expires_at < ?').run(new Date().toISOString());
+  try { purgeIdempotency(ctx); } catch (e) { ctx.log.warn('rejeu', e?.message); }
+  try { ctx.db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(new Date().toISOString()); } catch (e) { ctx.log.warn('sessions', e?.message); }
+  try { ctx.db.prepare('DELETE FROM oauth_codes WHERE expires_at < ?').run(new Date().toISOString()); } catch (e) { ctx.log.warn('connecteur', e?.message); }
   try { trimErrors(ctx); } catch (e) { ctx.log.warn('journal des erreurs', e?.message); }
 }, 6 * 3600_000);
 // alertes automatiques aux administrateurs (bilan de santé chaque heure, premier passage 2 minutes après le démarrage)

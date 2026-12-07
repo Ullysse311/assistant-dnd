@@ -253,6 +253,14 @@ test('fin de sortie : salaires restants demandés, part notée sur le butin et r
   assert.ok(s.body.loots.some((l) => l.id === loot.id));
   const porter2 = s.body.lines.find((l) => l.name === 'Porteur 2');
   const lines = s.body.lines.map((l) => ({ id: l.id, days: l.days, ...(l.id === porter2.id ? { status: 'dead' } : {}) }));
+  // revue serveur (2.10) : une ligne fausse (suivant inconnu, cité deux fois, statut inconnu) : rien n'est écrit
+  const version = (id) => srv.ctx.db.prepare('SELECT version FROM entries WHERE id = ?').get(id).version;
+  const v0 = lines.map((l) => version(l.id));
+  assert.equal((await P.gm.post(`${F}/settle`, { expedition: X, lootId: loot.id, lines: [...lines, { id: 'Inconnu12345', days: 1 }] })).status, 404);
+  assert.equal((await P.gm.post(`${F}/settle`, { expedition: X, lootId: loot.id, lines: [...lines, lines[0]] })).status, 400);
+  assert.equal((await P.gm.post(`${F}/settle`, { expedition: X, lootId: loot.id, lines: [...lines.slice(0, -1), { ...lines.at(-1), status: 'parti' }] })).status, 400);
+  assert.deepEqual(lines.map((l) => version(l.id)), v0, 'aucun suivant touché');
+  assert.equal((await P.gm.get(`${F}/settlement?expedition=${X}`)).body.lines.length, lines.length, 'rien n’est soldé');
   const r = await P.gm.post(`${F}/settle`, { expedition: X, lootId: loot.id, lines });
   assert.equal(r.status, 200, r.text);
   const l2 = (await P.julien.get(`${B}/entries/${loot.id}`)).body;

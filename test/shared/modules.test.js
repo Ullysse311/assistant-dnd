@@ -74,6 +74,8 @@ test('vues, modules de l’accueil, types, outils et notifications d’un module
   assert.deepEqual([...offTypes(s)].sort(), ['calendar', 'collection', 'collection_item', 'downtime', 'expedition']);
   assert.deepEqual([...offTools(s)].sort(), ['add_register_entry', 'expedition_report_context', 'list_registers']);
   assert.ok(offNotifs(s).has('expedition') && offNotifs(s).has('downtime'));
+  // revue serveur (2.10) : MJ de la sortie nommé ou retiré, passation : des avis des expéditions
+  assert.ok(offNotifs(s).has('exp_gm') && offNotifs(s).has('handover'));
 });
 
 test('préréglages : classique éteint la famille West Marches, West Marches la rallume, Tout rallume tout', () => {

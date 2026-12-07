@@ -185,7 +185,7 @@ export function cloneCampaign(ctx, user, cid, { name } = {}) {
       // parents d'abord (une entrée ne pointe que vers une entrée déjà écrite)
       for (const e of parentsFirst(plan.entries, plan.ids)) {
         const body = unlinkMissing(remapIds(e.body, map), keep);
-        const data = remapJson(cloneData(e.type, parseJson(e.data)), map);
+        const data = remapJson(cloneData(e.type, parseJson(e.data), { keep: plan.ids }), map);
         ins.run(map.get(e.id), id, user.id, e.type, e.title, body, toJson(data), e.visibility, e.collab, e.parent_id && plan.ids.has(e.parent_id) ? map.get(e.parent_id) : null, e.pinned, t, t);
       }
       const links = ctx.db.prepare(`SELECT l.* FROM entry_links l JOIN entries a ON a.id = l.from_id WHERE a.campaign_id = ?`).all(src.id);

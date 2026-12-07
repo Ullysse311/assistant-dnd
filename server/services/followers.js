@@ -660,37 +660,48 @@ export function settle(ctx, actor, b = {}) {
   const t = now();
   const lootLines = [];
   const out = [];
-  for (const line of b.lines) {
+  // revue serveur (2.10) : chaque ligne est vérifiée avant la première écriture, et le solde s'écrit d'un bloc (une
+  // ligne fausse ou un suivant cité deux fois ne laisse plus un solde à moitié fait)
+  const seen = new Set();
+  const lines = b.lines.map((line) => {
     const c = cands.get(String(line?.id || ''));
     if (!c) throw notFound('Suivant introuvable.');
-    let { row } = c;
+    if (seen.has(c.row.id)) throw bad('Liste invalide.');
+    seen.add(c.row.id);
     const days = int(line.days ?? c.f.days, { min: 0, max: FOLLOWER_LIMITS.days, name: 'durée' });
-    const owed = owedCp(c.f, days);
-    if (line.pay !== false && owed > 0) row = askPay(ctx, actor, row, owed, 'settle', days);
-    const f = followerOf(row, settings);
-    const name = followerName(row.title, f, lg);
-    if (loot && f.share.kind !== 'none') {
-      lootLines.push(lootLine(row.id, name, f.share));
-      f.shares.push({ lootId: loot.id, title: loot.title, ...f.share, at: t });
-      hint(f, settings, 'share');
+    if (line.status !== undefined) oneOf(line.status, ['ended', 'dead', 'left'], { name: 'statut' });
+    return { line, c, days };
+  });
+  ctx.db.transaction(() => {
+    for (const { line, c, days } of lines) {
+      let { row } = c;
+      const owed = owedCp(c.f, days);
+      if (line.pay !== false && owed > 0) row = askPay(ctx, actor, row, owed, 'settle', days);
+      const f = followerOf(row, settings);
+      const name = followerName(row.title, f, lg);
+      if (loot && f.share.kind !== 'none') {
+        lootLines.push(lootLine(row.id, name, f.share));
+        f.shares.push({ lootId: loot.id, title: loot.title, ...f.share, at: t });
+        hint(f, settings, 'share');
+      }
+      const want = line.status === undefined ? null : oneOf(line.status, ['ended', 'dead', 'left'], { name: 'statut' });
+      if (want === 'dead' || (f.status === 'dead' && !want)) { f.status = 'dead'; f.endReason = 'died'; }
+      else if (want === 'left' || (f.status === 'left' && !want)) { f.status = 'left'; f.endReason = f.endReason && f.endReason !== 'contract' ? f.endReason : 'fled'; }
+      else if (f.status === 'hired' || want === 'ended') { f.status = 'ended'; f.endReason = 'contract'; }
+      f.endedAt = f.endedAt || t;
+      f.past.push({ expId, title: exp?.title || '', days, at: t, status: f.status });
+      row = writeRow(ctx, actor, row, f);
+      out.push({ id: row.id, name, status: f.status, days, askedCp: line.pay !== false ? owed : 0 });
     }
-    const want = line.status === undefined ? null : oneOf(line.status, ['ended', 'dead', 'left'], { name: 'statut' });
-    if (want === 'dead' || (f.status === 'dead' && !want)) { f.status = 'dead'; f.endReason = 'died'; }
-    else if (want === 'left' || (f.status === 'left' && !want)) { f.status = 'left'; f.endReason = f.endReason && f.endReason !== 'contract' ? f.endReason : 'fled'; }
-    else if (f.status === 'hired' || want === 'ended') { f.status = 'ended'; f.endReason = 'contract'; }
-    f.endedAt = f.endedAt || t;
-    f.past.push({ expId, title: exp?.title || '', days, at: t, status: f.status });
-    row = writeRow(ctx, actor, row, f);
-    out.push({ id: row.id, name, status: f.status, days, askedCp: line.pay !== false ? owed : 0 });
-  }
-  if (loot && lootLines.length) {
-    const d = parseJson(loot.data);
-    const keep = (Array.isArray(d.followers) ? d.followers : []).filter((x) => !lootLines.some((y) => y.id === x?.id));
-    const data = { ...d, followers: [...keep, ...lootLines].slice(0, FOLLOWER_LIMITS.shares) };
-    ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(loot.id, actor.userId, loot.title, loot.body, loot.data, loot.visibility, null, t);
-    ctx.db.prepare('UPDATE entries SET data = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(data), t, loot.id);
-    entries.notify(ctx, rowOf(ctx, loot.id), 'updated');
-  }
+    if (loot && lootLines.length) {
+      const d = parseJson(loot.data);
+      const keep = (Array.isArray(d.followers) ? d.followers : []).filter((x) => !lootLines.some((y) => y.id === x?.id));
+      const data = { ...d, followers: [...keep, ...lootLines].slice(0, FOLLOWER_LIMITS.shares) };
+      ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(loot.id, actor.userId, loot.title, loot.body, loot.data, loot.visibility, null, t);
+      ctx.db.prepare('UPDATE entries SET data = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(data), t, loot.id);
+      entries.notify(ctx, rowOf(ctx, loot.id), 'updated');
+    }
+  })();
   return { lines: out, lootId: loot?.id || null };
 }
 /**

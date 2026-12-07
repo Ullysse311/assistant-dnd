@@ -312,6 +312,13 @@ test('ancien MJ redevenu joueur : ne relit plus ses plans, même par /entries ; 
   assert.equal((await sarah.get(S)).status, 403);
   assert.equal((await sarah.get(`${B}/entries/${own.id}`)).status, 404);
   assert.ok(!(await sarah.get(`${B}/entries?limit=200`)).body.items.some((e) => e.id === own.id));
+  // revue serveur (2.10) : ni par l'export de « mes données » (JSON, Markdown)
+  for (const scope of ['mine', 'readable']) {
+    assert.ok(!JSON.stringify((await sarah.get(`${B}/export?format=json&scope=${scope}`)).body).includes(own.id), scope);
+  }
+  const md = await sarah.get(`${B}/export?format=md&scope=mine`); // les noms de fichiers du zip restent lisibles
+  assert.equal(md.status, 200);
+  assert.ok(!md.text.includes('Plan de Sarah'));
   // module « scenes » éteint (A14) : routes refusées, écran de table vidé ; rallumé : tout revient
   assert.equal((await P.gm.post(`${S}/${next.id}/tv`, { entryId: npc })).status, 200);
   assert.equal((await show()).body.revealed.id, npc);
