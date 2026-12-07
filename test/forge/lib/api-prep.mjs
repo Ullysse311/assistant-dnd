@@ -58,3 +58,35 @@ export async function expeditionNeuve(m, f, { mjinv = true, terminee = false, ch
 }
 /** Préparation : expédition neuve en paramètre :id. */
 export const expeditionPrep = (o) => async (m, f) => ({ params: { id: await expeditionNeuve(m, f, o) } });
+
+/**
+ * Compte neuf (mot de passe du monde) pour les gestes qui changent le compte lui-même (mot de passe, double
+ * authentification, suppression…) : `totp` active l'appli d'authentification (secret rendu), `cle` pose une clé d'accès
+ * factice (identifiant rendu). Rend `{ user, cookie, secret, cleId }`.
+ */
+export async function compteNeuf(m, { totp = false, cle = false, prefixe = 'forge-neuf' } = {}) {
+  const user = m.nouveauCompte(prefixe);
+  const out = { user, cookie: m.cookieDe(user.id) };
+  const { newId, now } = await m.imp('server/lib/ids.js');
+  if (totp) {
+    const T = await m.imp('server/lib/totp.js');
+    const { encrypt } = await m.imp('server/lib/crypto.js');
+    const secret = T.newSecret();
+    m.ctx.db.prepare('INSERT INTO user_totp (user_id, enc_secret, enabled_at, last_step, created_at) VALUES (?, ?, ?, NULL, ?)').run(user.id, encrypt(m.ctx.config.secret, T.base32Encode(secret)), now(), now());
+    out.secret = secret;
+    out.code = () => T.totp(secret);
+  }
+  if (cle) {
+    out.cleId = newId();
+    m.ctx.db.prepare('INSERT INTO user_passkeys (id, user_id, credential_id, public_key, alg, sign_count, name, transports, aaguid, backed_up, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL, 0, ?)')
+      .run(out.cleId, user.id, `forge-${out.cleId}`, 'cGFzLXVuZS12cmFpZS1jbGU', -7, 'Clé de la Forge', '["internal"]', now());
+  }
+  return out;
+}
+/** Préparation : la requête part d'un compte neuf pour chaque acteur connecté (anonyme, écran et compte bloqué gardent leur absence de session). */
+export const surCompteNeuf = (o = {}, suite) => async (m, f, a, x) => {
+  if (!m.comptes[a] || a === 'bloque') return {};
+  const c = await compteNeuf(m, o);
+  const r = { cookie: c.cookie };
+  return suite ? { ...r, ...(await suite(m, c, f, a, x)) } : r;
+};

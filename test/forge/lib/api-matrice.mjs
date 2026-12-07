@@ -132,7 +132,8 @@ export async function matrice(m, { routes, decl, etats = Object.keys(m.campagnes
         chiffres.requetes++; n++;
         const code = codeOf(r);
         if (observer) observations.push({ cle: route.cle, etat: nomEtat, acteur, status: r.status, code, attendu });
-        if (r.status >= 500 || r.status === 0) {
+        // 5xx : toujours un défaut, sauf réponse voulue et déclarée (503 d'un service coupé, avec son code)
+        if (r.status === 500 || r.status === 0 || (r.status > 500 && !conforme(attendu, r.status, code))) {
           chiffres.erreurs500++;
           problemes.push({ message: `erreur ${r.status} : ${route.cle} [${nomEtat} · ${NOMS_ACTEURS[acteur]}] ${r.text.slice(0, 160)}`, ou: `${route.methode} ${url}`, bloque: true, genre: '500' });
           continue;

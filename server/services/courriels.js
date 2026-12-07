@@ -18,6 +18,7 @@ import { parseJson } from '../db/index.js';
 import { mailOn, queueMail, sendNow, rateOk } from './mail.js';
 import { renderMail, whenText } from './mailtexts.js';
 import { inviteIssuerOk } from './campaigns.js';
+import { sortieCoupee } from '../lib/essai.js';
 
 export const VERIFY_HOURS = 48;
 export const RESET_MINUTES = 60;
@@ -204,6 +205,8 @@ export function sendInvite(ctx, actor, { token, email, message } = {}) {
   const to = String(email ?? '').trim();
   if (!validEmail(to)) throw bad('Adresse de courriel invalide.', 'bad_email');
   const note = String(message ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  // environnement d'essai : refus clair (comme le courriel d'essai et Slack), pas « réessaie plus tard » (503) (Forge QA4)
+  if (sortieCoupee(ctx, 'courriel')) throw new AppError(409, 'essai', 'Environnement d’essai : aucun courriel n’est envoyé.');
   if (!rateOk(ctx, `invite-user|${actor.userId}`, 30, 24 * HOUR) || !rateOk(ctx, `invite-to|${to.toLowerCase()}`, 3, 24 * HOUR)) throw tooMany('Trop d’invitations envoyées : réessaie demain.');
   const c = ctx.db.prepare('SELECT name, settings FROM campaigns WHERE id = ?').get(actor.campaignId);
   const settings = parseJson(c?.settings);

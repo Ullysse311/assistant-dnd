@@ -8,8 +8,9 @@ export default {
   'PUT /campaigns/:cid/safety': { attendu: 'ecrivain', corps: { lines: ['Araignées géantes'], veils: [] } },
   'POST /campaigns/:cid/safety/x': { attendu: 'ecrivain', corps: { pause: false } },
   'POST /campaigns/:cid/safety/x/seen': { attendu: 'mj' },
+  // avant les présences de la matrice (rejoindre une soirée terminée y inscrit encore : question notée par la Forge)
   'POST /campaigns/:cid/safety/feedback': {
-    attendu: 'ecrivain', sauf: PAS_LA, corps: (f) => ({ sessionId: f.session, mood: 'good' }),
+    attendu: 'ecrivain', sauf: PAS_LA, ordre: -20, corps: (f) => ({ sessionId: f.session, mood: 'good' }),
     etats: { E1: { joueur: 404, autre: 404, mjinv: 404, mj2: 404, mj: 404 } },
   },
 };

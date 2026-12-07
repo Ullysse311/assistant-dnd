@@ -37,7 +37,11 @@ export default {
   'GET /campaigns/:cid/sessions/:id/feed': { attendu: 'membre' },
   'POST /campaigns/:cid/sessions/:id/feed': { attendu: 'ecrivain', ok: 201, corps: { body: 'Ligne de la Forge', kind: 'note' } },
   // présents (le joueur) ou MJ ; soirée neuve à chaque fois
-  'POST /campaigns/:cid/sessions/:id/end': { attendu: 'membre', sauf: { invite: 403, autre: 403, mjinv: 403 }, avant: soireeNeuve, avantTous: true },
+  // la soirée jetable que l'acteur n'a pas pu terminer est terminée par le MJ (aucune soirée ne reste ouverte)
+  'POST /campaigns/:cid/sessions/:id/end': {
+    attendu: 'membre', sauf: { invite: 403, autre: 403, mjinv: 403 }, avant: soireeNeuve, avantTous: true,
+    apres: async (m, f, a, r, prep) => { if (r.status !== 200 && prep?.params?.id) await m.clients.mj.post(`/api/campaigns/${f.cid}/sessions/${prep.params.id}/end`, {}); },
+  },
   // reprise (on: false) : un MJ ; soirée terminée : 400
   'POST /campaigns/:cid/sessions/:id/pause': { attendu: 'mj', corps: { on: false }, etats: { sansSoiree: { mj: 400, mj2: 400 } } },
   'GET /campaigns/:cid/sessions/:id/digest': { attendu: 'membre' },
