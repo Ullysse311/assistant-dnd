@@ -275,8 +275,10 @@ async function remplir(monde, f, C, c) {
   f.intermede = (await post('joueur', '/downtime', { characterId: f.perso, activity: 'rumors', days: 1 }, 'intermède')).id;
   f.piege = (await post('mj', '/traps', { name: 'Fosse', trigger: 'Dalle', tiers: [{ dmg: [{ dice: '2d10', type: 'bludgeoning' }] }] }, 'piège')).entryId;
   f.maison = (await post('mj', '/homebrew', { kind: 'sort', data: { n: 'Forge Bolt', fr: 'Trait de forge', lv: 1 }, published: true }, 'contenu maison')).id;
-  f.plan = (await post('mj', '/scenes', { title: 'Plan de la soirée', sessionId: f.session, scenes: [{ title: 'Ouverture' }] }, 'plan de séance')).id;
-  f.ambiance = (await post('mj', '/ambiance/items', { name: 'Taverne', tracks: [] }, 'ambiance')).id;
+  f.plan = (await post('mj', '/scenes', { title: 'Plan de la soirée', visibility: 'gm', sessionId: f.session, scenes: [{ title: 'Ouverture' }] }, 'plan de séance')).id;
+  f.indice = (await entree('mj', { type: 'clue', title: 'Indice caché', body: 'Une clé sous la dalle.', visibility: 'gm' })).id;
+  f.ambiance = (await post('mj', '/ambiance/items', { name: 'Taverne', tracks: [{ asset: f.fichierAudio, role: 'bed', loop: true }] }, 'ambiance')).id;
+  verifier(await c.mj.post(`${C}/ambiance/live`, { action: 'play', ambianceId: f.ambiance }), 'ambiance jouée');
 
   // XP, bonus du MJ, jeton d'écran, invitation, vue proposée, message de campagne
   const xp = await post('mj', '/xp-awards', { awards: [{ characterId: f.perso, amount: 100 }], reason: 'Forge' }, 'XP');
