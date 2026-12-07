@@ -18,7 +18,7 @@ import { motionLevel } from '../core/theme.js';
 import { mdPrep } from './_outils-logic.js';
 import { richMd } from './_outils.js';
 import {
-  NEWS_ID, TUTOS, tutoById, tutoSteps, tutoForView, stepKey, stepInfo, stepLabelKey, stepsProgress, chipsFor,
+  NEWS_ID, JOURNAL_ID, TUTOS, tutoById, tutoSteps, tutoForView, stepKey, stepInfo, stepLabelKey, stepsProgress, chipsFor,
   helpHash, sectionRef, guideOrder, helpKeysOf, sectionForKeys, rewriteDocLinks,
 } from './_aide-logic.js';
 import { viewOn } from '../core/modules.js';
@@ -47,8 +47,9 @@ export function viewName(id, sec = null) {
 }
 export const viewHref = (ctx, id, sec = null, params = null) => href({ cid: ctx.cid, view: id, id: sec, params });
 
-/** Adresse d'un guide cité dans un autre (lien Markdown vers un .md) : centre d'aide si le compte peut le lire. */
-const docHref = (ctx, index) => (g, sec) => (g === NEWS_ID ? helpHash(ctx.cid, NEWS_ID) : (index?.guides || []).some((x) => x.id === g) ? helpHash(ctx.cid, g, sec) : null);
+/** Adresse d'un guide cité dans un autre (lien Markdown vers un .md) : centre d'aide si le compte peut le lire ; le
+    journal des versions (CHANGELOG*.md) mène au journal complet (2.10). */
+const docHref = (ctx, index) => (g, sec) => (g === NEWS_ID || g === JOURNAL_ID ? helpHash(ctx.cid, g) : (index?.guides || []).some((x) => x.id === g) ? helpHash(ctx.cid, g, sec) : null);
 /** Texte d'une section, rendu par le mini-Markdown sûr (tableaux en listes, liens entre guides vers l'appli). */
 export const sectionBody = (ctx, index, s) => richMd(ctx, mdPrep(rewriteDocLinks(s.md, docHref(ctx, index))));
 export const introBody = (ctx, index, md) => richMd(ctx, mdPrep(rewriteDocLinks(md, docHref(ctx, index))));
@@ -363,11 +364,12 @@ async function maybeNews() {
   if (topSheet() || document.querySelector('dialog[open]')) return;
   const s = sheet({
     title: `${icon('star')} ${esc(t('news.title', { v: n.short }))}`, cls: 'aide-news-sheet',
-    body: newsBody(n, { lead: true }),
+    // 2.10 : lien vers le journal de toutes les versions
+    body: `${newsBody(n, { lead: true })}<p class="aide-news-jr"><a class="btn sm ghost" href="${esc(helpHash(ctx.cid, JOURNAL_ID))}" data-news-journal>${icon('scroll')}<span>${th('jr.open')}</span></a></p>`,
     foot: `<button type="button" class="btn ghost" data-close>${th('aide.news.later')}</button><a class="btn primary" href="${esc(helpHash(ctx.cid, NEWS_ID))}" data-news-all>${icon('book')}<span>${th('aide.news.readAll')}</span></a>`,
     onClose: mark,
   });
-  s.el.querySelector('[data-news-all]')?.addEventListener('click', () => s.close(null));
+  for (const a of s.el.querySelectorAll('[data-news-all], [data-news-journal]')) a.addEventListener('click', () => s.close(null));
 }
 setNewsHook(maybeNews);
 

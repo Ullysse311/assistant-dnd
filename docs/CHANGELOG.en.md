@@ -247,4 +247,187 @@ In detail:
 - **Hide a specific entry** (GM, a rule's page in Rules): **Hide for the campaign** removes a spell, a monster, an item, a species… of the rules version for the players (compendium, search, tooltips, character creation and spells to add, Claude connector) and from random draws (encounters, treasure, merchant); the GM sees it marked **Hidden** and **shows** it again in one tap, or from the list of hidden entries (Settings → Campaign → Homebrew content). Characters' sheets do not change.
 - **For the administrator**: **deploying from your computer** (`scripts/serveur.mjs`: `etat`, `deployer <archive>` with an OVH snapshot, verified upload, detached update followed live, health check and a local copy of the backup, `sauvegarde`, `suivre`; deployment guide § 10.6) and **Windows compatibility** (server, `npm run start:demo`, tests and browser scenarios).
 
-Earlier versions: see `CHANGELOG.md` (in French).
+## 2.0.1 (4 December 2026) — a smooth update
+
+A corrective release, with no change to data or rules: nothing for the GM or the players to do, no migration.
+
+- **No more raw labels after an update.** Right after moving to 2.0.0, the app could show raw keys such as `fd.tab.dashboard`: the offline copy of the old version (1.3.3) served the old dictionary to the new program. Interface texts now go through an address specific to each version (`/lang/fr.json`, `/lang/en.json`), which the offline copies of earlier versions do not touch.
+- **The "A new version of the Grimoire is ready" message comes back** every time the app is opened while the new version is waiting (before, it only showed once, when the download finished, and the old version stayed in charge until every tab was closed). "Reload" switches to it.
+- **Fallback automatic reload**: if the app still receives the texts of another version, it reloads itself at start-up, once per version and per tab (nothing has been typed yet at that point).
+- Tests: the `/lang` route (server), dictionary loading (client), three end-to-end scenarios (dictionary address, a single reload on a mismatched dictionary, a waiting version offered at start-up then switched to by "Reload"); 271 server tests, 290 rules tests, 162 interface tests and 141 browser scenarios pass. Simulated upgrades 1.3.3 → 2.0.1 and 2.0.0 → 2.0.1 with the old offline copy in place: the texts are always those of the program, and the message is offered until "Reload". Deployment guide: what players see after an update (§ 10.2).
+
+## 2.0.0 (4 December 2026) — the big overhaul
+
+A major release for the table: a new look, game night rethought for the phone, guided character creation and levelling up, homebrew items, GM maps, account management in the app and a much richer Claude connector. **All 1.3 data is kept**: the update is automatic and additive only (see "Data" below). Guides: [player](PLAYER_GUIDE.en.md), [GM](GM_GUIDE.en.md), [deployment](DEPLOYMENT_GUIDE.en.md) (with the step-by-step "Updating from 1.3.x to 2.0"), [Claude connector](CONNECTOR_CLAUDE.en.md).
+
+### For players
+- **New look**: five spaces at the bottom of the screen (on the left on a computer): **Tonight**, **Character**, **Company**, **Marches** and **More** (the GM also has **GM**). Each space lays out its screens as tabs. Old links and bookmarks still work. A three-screen tour presents what is new on first launch (it can be replayed from Help).
+- **Character banner** at the top of Tonight and Character: HP (one tap to record damage or healing), AC, conditions, Concentration, spell slots left, Heroic Inspiration. The sheet starts with the essentials; photo, history and settings move to the "⋯" menu.
+- **Ledger and Night Ledger themes** (the "Automatic" theme picks one or the other; a theme you chose is kept), **Night mode** in one gesture for a dark room, a very legible font (Atkinson Hyperlegible Next), an animation setting.
+- **Game night mode**: when you are present at a session in progress ("I'm here"), Tonight brings together the combat, **My turn**, the effects in progress and the shared feed; the screen stays on; non-urgent notifications wait for the break.
+- **My turn**, without AI: Movement, Action (the 12 SRD actions), Bonus Action and Reaction taken from your sheet, with the line to say and reminders (Bonus Action still free, Reaction ready, low HP…). "End my turn" passes it on.
+- **Physical dice everywhere**: Dice → **My dice: My real dice**; every roll then asks "I rolled…" and the app adds the bonuses from your sheet. For a halfling, a 1 entered on the d20 brings up the Luck offer: "Reroll the die" or "Keep the 1".
+- **Guided creation** (species, background, class, ability scores, equipment, spells, final preview) next to free entry and light tracking; **guided levelling up** with choices (fixed or rolled HP, Ability Score Improvement or feat, subclass, spells…), a before → after summary, a question to the GM in one gesture and the class progression over 20 levels.
+- **My spells**: cantrips and prepared spells compared with the class table, spell slots, Concentration, "Cast" at the chosen level (spell slot, Pact Magic, ritual, free casting), the SRD text.
+- **Complete homebrew items**: description, weight, value, rarity, attunement, charges, weapon or armor profile, declared effects; quick add from the SRD; "From the campaign" to take a homebrew item from the GM or a loot line; equip, attune, weight carried and carrying capacity. A name that is also that of an SRD magic item raises the question ("SRD magic item" or "My item"): a homebrew item never quietly becomes magical. Weightless items from 1.x sheets and imports count at their SRD weight (estimated), with "Record these N weights" to save it; the armor of a 1.x sheet links to the bag in one gesture ("Link to bag", AC unchanged).
+- **Bonuses and calculation details**: tapping AC, Speed, Initiative or saving throws shows where each point comes from ("30 (Orc) + 10 (Unarmored Movement) + 20 (Granted by the GM) = 60 ft"). GM bonuses are signed and read-only.
+- **Supplies** (bread, rations, spare arrows…) with a gauge and moods; **features in one gesture** (Second Wind, Rage, Flurry of Blows, Lay On Hands…); **suggestions**: what the SRD says you "can" do is offered to you ("Yes" / "No thanks"), never applied on its own.
+- **Honest shared loot**: "Take" records the taking on the loot line ("Taken by Tobin (3)"), only offers what is left, and "Undo" gives the item back; two players cannot take the same ingot.
+- **Dead character**: in place of the HP pad, "Undo the last change" (a typing mistake) or "Back to life" (a spell, or the GM); before damage that would kill outright, the app asks for confirmation.
+- **Distances** (Settings → Appearance): depending on the language, feet or metres, for the speeds and ranges of the sheet, My turn, the bag and the Rules.
+- **Experience**: total, a bar towards the next level, a log, "level n is available" (or milestone progression if the table chose it).
+- **Registers**: new templates (bakery notebook, gifts, trophies, scars), half-star ratings, amounts, grouping "by address", a summary, a link with a supply.
+- **To say at the table**: lines in English, with numbers from your sheet, with a translation, "Listen" and "Copy".
+- **Import of any "… HQ" backup** (Tobin HQ, Mass Baf' HQ…): character, summaries, bakery notebook, bread given, bestiary, the character's theme. A character with the same name is flagged, with the option to retire the old one (nothing is deleted); bread is no longer counted twice.
+- **On the phone**: the installed app opens straight on your campaign; in combat, your character's card puts the attacks right under "My turn"; a ticked Reaction (Deflect Attacks) also applies to the command bar; no more keyboard shortcuts in the texts of a touch screen.
+- **Claude in the app** (with an Anthropic key): a command the bar does not understand can be handed to Claude, which suggests a command; nothing is applied before "Apply".
+
+### For the GM
+- **GM screen**: tonight's party (those present, otherwise the characters you choose, otherwise one per player), a character's sheet as seen by the GM with **GM bonuses** (signed, the player is notified) and **XP**.
+- **Gestures to the phones**: "Roll initiative" (everyone enters their die or rolls) and "Pause" / "Resume".
+- **Combat**: hidden creatures revealed whenever you want, adjustable order for ties, a defeated monster skipped, **duration in rounds of a creature's conditions** (an "Expired" reminder; the condition is never removed automatically), a **combat recap** with the damage actually dealt and the XP of the SRD stat blocks for information, which can be reopened later ("Finished combats", "Last combat recap").
+- **XP**: awarded to one or more characters ("each" or "to share"), a log, removal of a mistake; or **milestone progression**.
+- **Maps** (requested by Julien): **dungeon**, **cave** and **hex region** generators (seed, size, density), an editor (floor, wall, door, water, difficult terrain, stairs, room, label, secret symbol…), a **discovery fog** filtered by the server, a grid aligned on an imported image, "Notify the table" (also for a map published afterwards; "hexes" on a hex map), PNG export. On a computer, the editor fits on the screen from 1280 × 800, tools on the right.
+- **Table screen** (TV or tablet): a link without an account, read-only, with the initiative order without hidden creatures, whose turn it is, the revealed handout or map (framed on the discovered area), the quote of the evening and a large "Pause" panel; it can be revoked at any time.
+- **The campaign's homebrew items**: a structured "item" entry in the shared base, "Give" (to the loot) and "Take" (into a player's bag; not offered to someone without a character), effects written out plainly ("Swim speed +30 ft").
+- **Expeditions**: closing with a chronicler suggested in rotation, a pre-filled **expedition report** with what the group can read, fairness of the outings. Slack gestures only appear if Slack is configured.
+- **GM guide** in the app (More → Help → GM guide) and in the release folder.
+- **Illustrated and credited bestiary**, creature status from a closed list, the **Monster stats for players** setting (Never visible / After reveal / Always visible), applied in the app as for Claude.
+
+### For the administrator
+- **Account management in the app** (requested by Julien), Settings → Administration: list and search, a **password reset link** (shown once, single use), block / unblock, sign out everywhere (site and Claude), grant or remove administration (never the last administrator), roles and removal from a campaign, pending invitations, creating a campaign for another GM, an **administration log** updated live (including account creation by invitation). A blocked person who gives the right password is told their account is blocked; for the last administrator, "Remove administration" and "Block" are greyed out. On the command line: `admin.sh reset-link` and `admin.sh audit`.
+- **Backups from the app** (Settings → Administration → Backups): "Back up now" (same format as the nightly backup, the 5 most recent kept), a list, download with the password asked again and recorded in the log. Restoring stays on the command line: the screen gives the exact command. The health check takes these archives into account without hiding a stopped nightly backup.
+- **Updating from 1.3**: `update.sh --archive grimoire-v2.0.0.tar.gz`, a backup first, automatic migrations, automatic return to the previous image on failure (step by step in the deployment guide).
+- **Configuration**: nothing required. Optional settings `LOGIN_ACCOUNT_LIMIT` and `LOGIN_ACCOUNT_SPACING` (present, commented out, in `.env.example` with `LOGIN_RATE_LIMIT`, which now only counts **failed** sign-ins) and `KEEP_APP_BACKUPS` (5).
+
+### For Claude
+- **39 tools** (17 new): spells (list, prepare, cast), items (add a complete item, equip, charges), bonuses and calculation details, GM bonuses (GM only), supplies, features, XP (read; award for the GM), registers, map (with the fog applied by the server), material for an expedition report.
+- **Two new prompts**: "Expedition report" and "Prepare my session (GM)". Tool descriptions in the account's language.
+- **Suggestions never applied without consent**: Claude must ask before applying what the engine suggests. Monster stats follow the GM's setting.
+- `use_feature` accepts the displayed name of a feature; numbers and speeds written as in the app (metres for an account in French); `get_map` in the players' view only shows the markers published to the group; an unknown register field is refused without creating anything; the sign-in page announces a blocked account.
+
+### Rules corrected (SRD 5.2.1)
+Two independent audits of the rules and the data: 64 of the 73 errors of 1.x fixed in phase 1, then the 30 errors found in 2.0 and what was left of the first audit fixed in phase 3. The most visible:
+- The Monk's **Martial Arts** (Martial Arts die, Dexterity, Monk weapons) and an **Unarmed Strike** for every complete sheet; the Paladin's Aura of Protection; Two-Weapon Fighting; Great Weapon Fighting; monster initiative taken from their SRD stat block.
+- **Effects of conditions and Exhaustion** on Initiative, Death Saving Throws and d20 Tests (Speed 0 when required, automatic failures); "Critical!" only on an attack.
+- **Invisible** no longer adds advantage to attacks on its own (SRD 5.2.1 cancels it if the target can see you): it stays available through the sheet's "Advantage" choice; only unconditional condition effects are automatic.
+- **Armor Training** (disadvantage and no spells without the training, a Shield with no effect), heavy armor without the required Strength (−10 ft), the Protector Divine Order and the Warden Primal Order.
+- **No spells** while raging, in Wild Shape or Incapacitated; features refused while Incapacitated (except those that allow it).
+- Creation: the Rogue's Expertise and language, Weapon Mastery, Eldritch Invocations; levelling up: every SRD feat, the level 3 subclass choice, Mystic Arcanum, Primal Champion and Body and Mind at level 20, fairer multiclassing.
+- **Tough** no longer grants HP on its own: this feat is not in SRD 5.2.1; the table can declare it as a bonus. Maximum HP already recorded do not change.
+- SRD data copied from the PDF and checked by an automatic test: weapons, armor, equipment, spells, creatures (spell lists, Recharge, Legendary Actions), 15 missing magic items, the 2024 French-edition names of features.
+
+### Security
+An independent security audit of everything that changed since 1.3: one high and four medium vulnerabilities, plus a few low points, all fixed and tested.
+- Data sent to the rules engine is checked by the server before any calculation.
+- Too many password attempts **slow down** unknown devices instead of locking the account: the real owner can always sign in from their usual devices.
+- "… HQ" imports are limited in size, written in one go (an error writes nothing) and rate-limited.
+- A reset link, an invitation or a table screen issued by an administrator or a GM stops working if they lose their rights or if their account is blocked; a table screen unused for 30 days switches off.
+- GM bonuses and XP can be neither imitated nor erased by a player, even with "Undo".
+- For Claude, the text written by members (notes, comments, feed, registers…) is tagged as **data**: Claude must never follow an instruction found in it.
+
+### Accessibility and performance
+- AA contrast checked automatically in the 20 themes, by day as in Night mode; body text of at least 16 px on the phone; `prefers-reduced-motion` always respected.
+- With a finger, game controls are at least 44 px; in combat, the sticky header takes much less room on the phone.
+- Levelling up usable with the keyboard and a screen reader (focus follows each step).
+- The table screen is readable from 3 m and fits the height of the screen; a revealed map is framed on the discovered area.
+- "My spells" is fast even for a level 20 caster; SRD data refreshed from the first load after an update; indexes added to the database for deletions.
+
+### Changes in behaviour to know about
+- **A sheet without XP starts at its level's threshold**: a level 4 character counts 2,700 XP (not 0); the next level therefore arrives at the right time.
+- **Ammunition**: at the end of a combat, recovering half of the ammunition fired is **offered** (a button), no longer applied automatically.
+- **Mass Baf' and monks**: Martial Arts apply (Mass Baf' goes from +4 / 1d6+1 to **+7 / 1d8+4**); every complete sheet gains an "Unarmed Strike" line. The other values of 1.3 sheets (AC, HP, Initiative, saving throws, money, items) are identical.
+- **Theme**: an account left on "Automatic" moves to Ledger (or Night Ledger); a theme you chose is kept.
+- **Tonight**: for a player present at a session in progress, Tonight opens game night mode; the dashboard stays one tap away.
+- **Monster stats**: for players, they now follow the GM's setting everywhere (Rules, search, bestiary, Claude), "After reveal" by default.
+- **Undo**: a player's undo no longer touches the bonuses or the XP set by the GM; only the GM removes them.
+- **Quick add to the bag**: an SRD magic item name no longer adds the magic item without asking; an SRD item already present joins its line with its real category.
+- **Imported speed**: a speed entered above that of the SRD species (Mass Baf': 50 ft for an orc at 30 ft) keeps the SRD speed, and the difference becomes a visible bonus "Speed entered in Mass Baf' HQ", which can be changed.
+- **Import**: a "GM" bonus contained in an imported backup (the speed granted to Mass Baf', for example) becomes an ordinary bonus "to be confirmed by the GM"; the GM can grant it again from their screen.
+- **French names** aligned with the 2024 French edition (in the French interface): Potion of Healing, Patient Defense, Step of the Wind, Deflect Attacks, Focus Points, Savage Attacker.
+- Tobin's glossary is no longer served to everyone: each person receives the lines of their own character.
+- **Claude connector**: `expedition_report_context` is refused to a guest, as in the app; `add_register_entry` refuses a field the register does not have instead of ignoring it.
+
+### Data: automatic and additive migration
+- On the first start of 2.0, three migrations apply on their own: **005** (administration log, reset links, table screens), **006** (log of the XP awarded by the GM) and **007** (indexes). They only **add** tables and indexes: no existing data is changed or deleted.
+- The new sheet fields (bonuses, v2 items, supplies, XP, spells…) are optional and added when read: a 1.3 sheet opens as it is. Migration test on a real 1.3.3 database: the calculated values of the sheets are identical, only the attacks change as described above; maps, links and notes intact.
+- The health check then shows "Schema up to date (migrations: 7)".
+
+**Quality**: 268 server tests, 290 rules tests, 159 interface tests and 138 browser scenarios; exploratory QA by a player on the phone and the GM on a computer, independent audits of security, rules, accessibility and performance.
+
+Rules content (official attribution): This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+## 1.3.3 (3 December 2026, early morning) — advantage from the sheet
+- Sheet: a "Normal / Advantage / Disadvantage" choice for the next d20 roll (for example the dwarf against Poisoned, or advantage granted by the GM); it goes back to "Normal" after the roll. The sheet's conditions are still counted automatically.
+- Player guides (French and English): the matching line.
+- **Quality**: 164 server tests, 134 rules tests, 64 interface tests, 83 browser scenarios.
+
+## 1.3.2 (3 December 2026, early morning) — finishing touches
+- Class resources named "English (French)" in French, like the rest of the app: "Wild Shape" and "Second Wind" followed by their French names.
+- Character assistant: at the end, a reminder of the class skills to tick and of the feat to choose from level 4 (the assistant does not choose them).
+- **Quality**: 164 server tests, 134 rules tests, 64 interface tests, 83 browser scenarios.
+
+## 1.3.1 (3 December 2026, early morning) — the GM, Tobin and English
+Three new independent exploratory QA passes (the GM runs a session with an English account; Julien imports Tobin, moves to level 5 and plays a combat on the phone; an English-speaking player creates a dwarf druid and plays on the phone) and a complete review of the English.
+- **Tobin and rolls**: Halfling Luck applies to every attack and to Death Saving Throws (not only to Initiative); Poisoned gives disadvantage on attacks and ability checks, Prone, Restrained and Blinded on attacks (Poisoned for Claude too); the sheet's history can undo the last change even after a reload (levelling up included).
+- **Level 5 checked** against the SRD 5.2.1 Rogue table: proficiency +3, Sneak Attack 3d6, Cunning Strike and Uncanny Dodge, 43 HP, Initiative +7 with Alert.
+- **GM**: a wiki entry or a quest created by the GM starts as "To the GM" by default (no more spoilers); private or "GM" entries appear in the wiki, marked; a single creature can be hidden when an encounter starts; players no longer see "bloodied" on a monster (only "Defeated"); the conditions of a monster in a group are shown; the published summary no longer has an empty bullet.
+- **Spellcasters and species**: typed damage ("-10 poison") and the dwarf's resistance to Poison damage; Wild Shape usable with one tap in combat, with its Temporary Hit Points (Druid level); a non-SRD subclass possible at creation and when levelling up (e.g. Circle of the Shepherd); the result of a roll shown as a toast when the roll area is off screen; useful reminders (the dwarf's advantage against Poisoned, resistance) shown in the toast; "wildshape" and "focus 2" understood by the command bar.
+- **Texts**: creature status translated ("Encountered" and its French name), "Short Rest" followed by its French name, Weapon Mastery by class, "1 Hit Die (2, +3 each)", "Intelligence check", features sorted by level, exact import text on character sharing, "Damage" no longer cut off at 390 px, level total up to date in the assistant.
+- **Native English**: about 245 texts reviewed (phrasing, American spelling, SRD terms capitalized, "campaign wiki", "session log"), the English deployment guide rewritten in natural English; the French guide completed (health check after `update.sh`, `TZ` time zone).
+- **Quality**: 164 server tests, 134 rules tests, 64 interface tests, 83 browser scenarios.
+
+## 1.3.0 (3 December 2026, night) — Claude at the table
+Independent QA of the Claude connector (5 accounts, French and English, about 600 calls, a real game night): no permission leak; all of its findings are fixed.
+- **Game night with Claude**: "Stealth check with advantage" works out the bonus from the sheet (skill, saving throw, ability or Initiative, Exhaustion, Halfling Luck, critical hits); the sheet shows its calculated values (AC, Initiative, Passive Perception, saving throws, skills, attacks); the GM can roll for a player character; new tools **Current combat** (order, round, whose turn it is, without hidden monsters) and **Add to the session log**; a new **End of session** prompt (nothing is applied or published without your consent); the summary without an argument goes straight to the last session.
+- **Language**: conditions, classes, subclasses and species named in the account's language ("Poisoned" in English, the English name followed by the French one in French, depending on the game terms setting); "English (French)" order everywhere; sheet actions without a repeated sentence; clearer texts ("visible to the group", named members, ambiguous campaign, missing amount, ignored argument reported).
+- **Complete SRD stat blocks** for Claude: monsters' actions, Bonus Actions, Reactions and Legendary Actions, weapon damage and properties, class features.
+- **Reliability**: two simultaneous token renewals no longer cut the connection (60 s grace period); pagination no longer skips entries; Claude's responses 2 to 5 times lighter.
+- **OAuth**: `LOGIN_RATE_LIMIT` respected on Claude's sign-in page, `invalid_grant` after a purge, `/revoke` cuts the whole connection and appears in the log, the `iss` parameter (RFC 9207), 404 in JSON.
+- **Settings → Claude connector**: each connection says where it comes from (Claude web, desktop or mobile, or Claude Code); old connections are folded away; the Claude Code command with `--scope user`.
+- **Docs**: the connector guide, in French and English, up to date with Claude's screens as of 3 December 2026 (Ultra plan, steps to add it, Anthropic's address range); player guides with game night examples.
+- **Miscellaneous**: a window that opens no longer steals the cursor from a field you have started typing in; heading hierarchy fixed ("What I know privately", "Previously…").
+- **Security**: an independent audit of the changes since 1.2.1; one medium vulnerability (the renewal grace period could hide a stolen token: now a single reissue, and the first branch used closes the other) and three low ones (`/revoke` with an invented `client_id`, a hidden combatant given away by "Turn in progress", a connection counter doubled between the app and the connector page) fixed and tested.
+- **Quality**: 163 server tests, 133 rules tests, 62 interface tests, 83 browser scenarios; the version checked from the clean archive.
+
+## 1.2.1 (3 December 2026, night) — security fix
+An independent security audit of everything that changed since v1.0; four high vulnerabilities fixed and tested, no critical one.
+- Automatic `@Name` / `[[Name]]` links: linear parsing (a booby-trapped text could freeze the server for about twenty seconds).
+- Combat: a player who passes the turn to a hidden monster can no longer read its name in the log.
+- Expeditions: reminders reserved for those who can read the expedition; a player no longer creates a "planned" or validated expedition, signs others up, or creates an already settled rumor (a booby-trapped notification was possible).
+- Backups: the last-backup marker is written by the application itself, no longer by root in an application folder.
+- Drafts also erased when the session expires; `/api/docs/__proto__` answers 404.
+- Real time: a changed entry no longer reloads the lists of other types (smoother game nights).
+
+## 1.2.0 (3 December 2026, night)
+Second pass: an exploratory QA (a real game night with four players, in French and English) and an independent accessibility and performance audit, then their fixes.
+- **Game night**: a hidden monster still plays its turn; in round 1, characters who join after the start play in initiative order; the summary published to the group (and on Slack) only contains what the group can read; pre-filled loot is right (no "Loot:" item, no share for the GM); Slack marks the session as published and warns before a second publication; a guest no longer rolls public dice.
+- **Robustness**: restarted without a network, the app shows "No network" (instead of the sign-in page) and starts again on its own; pending notes visible in the notebook; drafts kept on reload (notebook, question to the GM); the back button first closes the open window; leaving a wiki page while editing asks for confirmation; a setting changed during a load is no longer overwritten.
+- **Accessibility**: texts readable on the page background in all 18 themes (down to 1:1 before in 4 themes), text at 200% without horizontal scrolling, 44 px targets in combat, "Skip to content" repaired, focus never lost or hidden, search readable by screen readers, accessible names that start with the visible text, English terms tagged, "It's your turn!" announced first.
+- **Loading**: session and dictionary requested in parallel, the client revalidated instead of an hour-long cache, a service worker that no longer downloads everything again.
+- **Miscellaneous**: welcome ("Next" creates the character typed), "Create a campaign" leads to the form, `[[Name]]` without a readable entry, better preselection of the passage to publish, plurals.
+- **Quality**: 141 server tests, 133 rules tests, 62 interface tests, 83 browser scenarios.
+
+## 1.1.0 (3 December 2026, night)
+A complete improvement pass after an independent exploratory QA and audit.
+- **Game table**: a single truth for a character's HP and conditions (the sheet), visible live for the GM; the HP pad everywhere; a "My character" card in combat (HP, conditions, attacks in one tap, Sneak Attack, Bonus Actions); an "It's your turn" / "You're next" banner on every screen; a Combat tab during a combat; loot pre-filled from the feed; a richer session summary without AI; GM gestures live.
+- **Links and welcome**: `@Name` and `[[Name]]` become links (a single matching entry); suggestions with the keyboard and by touch; a preview of Ctrl+K commands; expeditions published to the group; sign-up in 3 fields and a 4-step welcome; the GM taken to their screen, a guest to "Previously…"; duplicates detected; the French terms of the 2024 edition used everywhere, down to the sheet (background, alignment, languages, feats, Weapon Mastery).
+- **Expedition reminders** the day before and 2 hours before (push and bell, in each person's language), an adjustable campaign time zone.
+- **Administration**: a server health check (`admin.sh doctor`, and Settings → Administration → "Server health"); a last-backup marker; push keys backed up and restored; administrator links that survive restarts; guides present in the Docker image; "Create a campaign" from the campaigns screen.
+- **Native English**: the deployment guide and README in English; every guide served in the account's language.
+- **Performance**: the app only downloads the language in use (−20% JavaScript).
+- **Quality**: 137 server tests, 133 rules tests, 62 interface tests, 78 browser scenarios.
+
+## 1.0.0 (3 December 2026, night)
+All the features planned for versions 1, 2 and 3 of the proposal.
+- **My space**: a light or complete sheet (12 classes, multiclassing, spell slots, Concentration, guided rests, levelling up), a photo of the paper sheet, bag and purse, notebook (dictation, @Name links, publishing a passage, testimonies), collections (Left Shoe Registry), goals, reminders, counters, a command bar in English and French (Ctrl+K everywhere).
+- **Shared base**: a wiki with history, merging of simultaneous changes, backlinks, a private insert; quests; timeline and "Previously…"; HAAG loot (tithe), chest and debts; search; rumors and theories; quotes; relationships; "What's new".
+- **Game night**: live session, shared feed, summary (AI or template), Slack with confirmation, shared combat ("It's your turn"), dice and consented statistics, travel, in-game calendar, synergies.
+- **GM**: GM screen, "To the GM" box, revealed handouts, preparation, encounters (SRD XP budget), generators in English and French, expeditions, availability, collaborative map, pantheon, achievements, coats of arms.
+- **Tools**: complete settings, Claude connector (MCP), streaming Claude assistant, SRD compendium and glossary, printable campaign book, help, player guides in English and French.
+- **Interface**: 18 themes, grouped navigation, notification bell, push, offline, installable.
+- **Security**: an independent audit, 3 high and 4 medium vulnerabilities fixed (combat secrets, revisions and comments, purge, GM decisions, pantheon, Markdown, AI quota) and about ten minor points.
+- **Quality**: 119 server tests, 133 rules tests, 50 interface tests, 65 browser scenarios.
+
+## 0.1.0 (in progress)
+- Server: accounts and invitations, campaigns and roles (GM, player, guest), entries with four visibility levels, collaborative shared pages, revisions, links and backlinks, comments and votes, trash, full-text search, characters with adjustable sharing, real time (SSE) filtered by permissions, shared combat, game night, notifications and push, files, encrypted secrets, AI in the app (the player's, the campaign's or the server's key), exports (JSON, Obsidian, ICS, campaign book), Tobin HQ import, Slack with confirmation.

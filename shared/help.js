@@ -7,7 +7,8 @@
      (clé = identifiant de la vue, ou « settings/<section> ») et aux boutons « Ouvrir l'écran ».
    - Qui lit quoi : guide du joueur et connecteur pour tous, guide du MJ pour un MJ (d'au moins une campagne) ou un
      administrateur, guide de déploiement pour un administrateur seulement (canReadGuide, appliqué par le serveur).
-   - Nouveautés : la section du journal des versions (CHANGELOG.md, CHANGELOG.en.md) de la version en service.
+   - Nouveautés : la section du journal des versions (CHANGELOG.md, CHANGELOG.en.md) de la version en service ;
+     journal complet (2.10) : toutes les versions, par pages, filtrées selon les rôles du compte, avec recherche.
    - Premiers pas : firstSteps(rôle, faits) ; les faits sont comptés par le serveur (services/help.js). */
 
 export const GUIDES = [
@@ -149,10 +150,10 @@ export function helpKeysOf(viewId, routeId) {
   return routeId && viewId === 'settings' ? [`settings/${routeId}`, 'settings'] : [viewId];
 }
 
-/** Fichier de docs/ → identifiant de guide (ou NEWS_ID pour le journal des versions), null sinon. */
+/** Fichier de docs/ → identifiant de guide (ou JOURNAL_ID pour le journal des versions, 2.10), null sinon. */
 export function guideOfFile(file) {
   const f = String(file || '').replace(/^\.\//, '').replace(/^docs\//, '');
-  if (Object.values(CHANGELOG_FILES).includes(f)) return NEWS_ID;
+  if (Object.values(CHANGELOG_FILES).includes(f)) return JOURNAL_ID;
   return GUIDES.find((g) => Object.values(g.files).includes(f))?.id || null;
 }
 /**
@@ -408,6 +409,171 @@ export function newsFor(markdown, { version, since = null, roles = ['player'], m
   if (!out.length) return null;
   const [maj, min] = version.split('.');
   return { version, short: `${maj}.${min}`, since: ok ? since : null, versions: versions.map((r) => r.version), title: cur.title, groups: out };
+}
+
+// ------------------------------------------------------------ journal de toutes les versions (2.10)
+/*
+ * Aide → Journal des versions : toutes les versions du journal (CHANGELOG.md, CHANGELOG.en.md), de la plus récente à
+ * la plus ancienne. Chaque version est découpée en :
+ *  - brief : les points « En bref » ({ md, roles, kind }, la puce entière) ; une version sans « En bref » (journaux
+ *    d'avant la 2.2.1) en tire un résumé : le titre en gras de chaque puce du corps et des sous-sections de rôle
+ *    (« ### Pour le MJ »), { text, roles, kind }, la puce entière restant dans le détail ;
+ *  - detail : « En détail », l'introduction (migration…) et les autres sous-sections, en groupes { head, blocks } ;
+ *    un bloc est une puce (type 'li', sans son tiret, sous-puces gardées) ou un paragraphe (type 'p').
+ * roles : comme newsFor (étiquette « [joueurs, MJ] », parenthèse qui ne nomme que des rôles « (administrateurs) »,
+ * « Pour l'administrateur : … », sous-section de rôle ; [] : tout le monde). kind : 'dev' (« Pour les développeurs »),
+ * 'tests' (« Tests », « Qualité : … tests », « Au total : … tests »), sinon null.
+ */
+/** Page du journal complet dans le centre d'aide (#/c/<cid>/aide/journal[/<version>]). */
+export const JOURNAL_ID = 'journal';
+export const JOURNAL_PAGE = 5;
+export const JOURNAL_MAX = 20;
+export const isVersion = (v) => /^\d+\.\d+\.\d+$/.test(String(v ?? ''));
+const BRIEF_RE = /^(?:\*\*)?(?:en bref|in short)\b[^\n]{0,12}$/i;
+const DETAIL_RE = /^(?:\*\*)?(?:en détail|in detail)\b[^\n]{0,12}$/i;
+const BOLD_RE = /^\*\*([^*\n]{2,120}?)\*\*\s*(?:\(([^)\n]{1,60})\)\s*)?(?:\[([^\]\n]{1,60})\])?/;
+/** Nature d'une puce : 'dev', 'tests' ou null, d'après son début (titre en gras ou texte avant les deux-points). */
+function kindOf(lead, text) {
+  const l = String(lead || '').trim();
+  if (/^(?:pour les d[ée]veloppeurs|for developers)\b/i.test(l)) return 'dev';
+  if (/^tests?\b/i.test(l)) return 'tests';
+  if (/^(?:qualit[ée]|quality|au total|in total|overall)(?![a-z])/i.test(l) && /\btests?\b/i.test(String(text || ''))) return 'tests';
+  return null;
+}
+/** Retire jusqu'à deux espaces en tête des lignes de suite d'une puce (ses sous-puces redeviennent une liste). */
+const dedent = (s) => s.split('\n').map((l, i) => (i ? l.replace(/^ {1,2}/, '') : l)).join('\n');
+function makeBlock(type, raw, group) {
+  const body = type === 'li' ? dedent(raw.replace(/^[-*+]\s+/, '')) : raw;
+  const first = body.split('\n')[0];
+  const m = BOLD_RE.exec(first);
+  const lead = m ? m[1].replace(/\s*[:.]$/, '') : (/^([^:\n]{2,60}?)\s*:/.exec(stripMd(first))?.[1] ?? null);
+  let roles = m?.[3] != null ? rolesOfTag(m[3]) : null;
+  if (!roles && m?.[2] != null) { const r = rolesOfTag(m[2]); if (r && r.length) roles = r; }
+  let forRole = false;
+  if (!roles && lead && !group.roles) {
+    const r = rolesOfFor(lead);
+    if (r) { roles = r; forRole = true; } else if (m) { const w = rolesOfTag(lead); if (w && w.length) roles = w; } // « **MJ** : … »
+  }
+  const kind = group.kind || kindOf(lead, plainText(body));
+  let text;
+  if (m) text = forRole ? tidy(cut(first.slice(m[0].length).replace(/^\s*[:.—–-]\s*/, ''))) || lead : lead;
+  else text = tidy(cut(first));
+  return { type, md: body, text, roles: roles || group.roles || [], kind };
+}
+/** Titre de sous-section → { roles (sous-section de rôle) | null, kind }. */
+const headMeta = (title) => {
+  const t = stripMd(title);
+  return { head: t, roles: rolesOfFor(t), kind: /^(?:pour les d[ée]veloppeurs|for developers)\b/i.test(t) ? 'dev' : /^(?:tests?|qualit[ée]|quality)(?![a-z])/i.test(t) ? 'tests' : null };
+};
+
+/** Découpe le texte d'une version (parseChangelog().md) en { brief, detail, derived } (voir plus haut). */
+export function releaseParts(md) {
+  const lines = String(md ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const derived = !lines.some((l) => BRIEF_RE.test(l.trim()));
+  const brief = [];
+  const detail = [{ head: null, roles: null, kind: null, blocks: [] }];
+  let zone = 'top'; // top (corps) | brief (« En bref ») | detail (« En détail ») | sub (sous-section ###)
+  let group = detail[0];
+  let buf = null; let gap = false; let inCode = false;
+  const flush = () => {
+    if (!buf) return;
+    const { type, lines: ls } = buf; buf = null;
+    const raw = ls.join('\n').replace(/\s+$/, '');
+    if (!raw.trim()) return;
+    const b = makeBlock(type, raw, group);
+    if (zone === 'brief') {
+      if (type === 'li') brief.push({ md: b.md, text: b.text, roles: b.roles, kind: b.kind });
+      else detail[0].blocks.push(b); // un paragraphe entre « En bref » et « En détail » rejoint l'introduction
+      return;
+    }
+    group.blocks.push(b);
+    if (derived && type === 'li' && (zone === 'top' || (zone === 'sub' && group.roles))) brief.push({ text: b.text, roles: b.roles, kind: b.kind });
+  };
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (/^(```|~~~)/.test(l)) { inCode = !inCode; if (!buf) buf = { type: 'p', lines: [] }; buf.lines.push(raw); gap = false; continue; }
+    if (inCode) { buf.lines.push(raw); continue; }
+    if (!l) { if (buf) gap = true; continue; }
+    const h = /^###\s+(.+?)\s*#*$/.exec(l);
+    if (h) { flush(); group = { ...headMeta(h[1]), blocks: [] }; detail.push(group); zone = 'sub'; gap = false; continue; }
+    if (BRIEF_RE.test(l)) { flush(); zone = 'brief'; gap = false; continue; }
+    if (DETAIL_RE.test(l)) {
+      flush(); zone = 'detail'; gap = false;
+      if (detail.at(-1).head !== null) { group = { head: null, roles: null, kind: null, blocks: [] }; detail.push(group); } else group = detail.at(-1);
+      continue;
+    }
+    const bullet = /^[-*+]\s+/.test(raw);
+    const indented = /^\s+\S/.test(raw);
+    if (bullet) { flush(); buf = { type: 'li', lines: [raw] }; gap = false; continue; }
+    if (buf && (indented || (!gap && buf.type === 'li') || (!gap && buf.type === 'p'))) { if (gap) buf.lines.push(''); buf.lines.push(raw); gap = false; continue; }
+    flush(); buf = { type: 'p', lines: [raw] }; gap = false;
+  }
+  flush();
+  return { brief, detail: detail.filter((g) => g.blocks.length).map(({ head, blocks }) => ({ head, blocks })), derived };
+}
+const byVersionDesc = (a, b) => (newerVersion(a.version, b.version) ? -1 : newerVersion(b.version, a.version) ? 1 : 0);
+/** Versions numérotées d'un journal, de la plus récente à la plus ancienne (« Prochaine version » exclue, doublons ignorés). */
+export function changelogVersions(markdown) {
+  const seen = new Set();
+  return parseChangelog(markdown).filter((r) => r.version && !seen.has(r.version) && seen.add(r.version))
+    .map((r) => ({ version: r.version, date: r.date, title: r.title, ...releaseParts(r.md) }))
+    .sort(byVersionDesc);
+}
+/**
+ * Journal dans une langue : les versions de main (langue demandée), complétées par celles que seul other a (l'autre
+ * langue, marquées fallback). Chaque version porte sa langue (lang).
+ */
+export function mergeChangelogs(main, other, lang = 'fr', otherLang = 'en') {
+  const have = new Set((main || []).map((r) => r.version));
+  return [...(main || []).map((r) => ({ ...r, lang })), ...(other || []).filter((r) => !have.has(r.version)).map((r) => ({ ...r, lang: otherLang, fallback: true }))].sort(byVersionDesc);
+}
+/** Une page : les versions plus anciennes que before (toutes si before est vide), limit au plus ; next : before de la page suivante. */
+export function pageVersions(list, { before = null, limit = JOURNAL_PAGE } = {}) {
+  const n = Math.max(1, Math.min(JOURNAL_MAX, parseInt(limit, 10) || JOURNAL_PAGE));
+  const all = list || [];
+  const start = isVersion(before) ? all.findIndex((r) => newerVersion(before, r.version)) : 0;
+  if (start < 0) return { items: [], next: null, total: all.length };
+  const items = all.slice(start, start + n);
+  return { items, next: start + n < all.length ? items.at(-1).version : null, total: all.length };
+}
+const blockText = new WeakMap();
+const foldedOf = (b) => { if (!blockText.has(b)) blockText.set(b, fold(b.md != null ? plainText(b.md) : b.text)); return blockText.get(b); };
+const hasAll = (ft, toks) => toks.every((t) => hitsOf(ft, t, 1).length);
+/**
+ * Recherche dans le journal : pour chaque version, les blocs (points « En bref », puces et paragraphes du détail) où
+ * se trouvent tous les mots (début de mot, sans accents) ; une version dont seul le titre correspond rend son résumé.
+ * Rend [{ version, date, title, lang?, fallback?, hits: [{ type, md | text, roles, kind, head }] }], dans l'ordre du journal.
+ */
+export function searchChangelog(list, q) {
+  const toks = tokens(q);
+  if (!toks.length) return [];
+  const out = [];
+  for (const r of list || []) {
+    const hits = [];
+    for (const it of r.brief) if (it.md != null && hasAll(foldedOf(it), toks)) hits.push({ type: 'li', md: it.md, roles: it.roles, kind: it.kind, head: null });
+    for (const g of r.detail) for (const b of g.blocks) if (hasAll(foldedOf(b), toks)) hits.push({ type: b.type, md: b.md, roles: b.roles, kind: b.kind, head: g.head });
+    if (!hits.length && hasAll(fold(r.title), toks)) for (const it of r.brief) hits.push(it.md != null ? { type: 'li', md: it.md, roles: it.roles, kind: it.kind, head: null } : { type: 'li', text: it.text, roles: it.roles, kind: it.kind, head: null });
+    if (hits.length) { const head = { ...r }; delete head.brief; delete head.detail; delete head.derived; out.push({ ...head, hits }); }
+  }
+  return out;
+}
+/**
+ * Filtre « Ce qui me concerne » / « Tout » (mode 'me' | 'all') d'une liste de blocs, pour les rôles du compte
+ * (newsRolesOf) : en « me », les puces « Pour les développeurs » et « Tests » ne restent que pour l'administrateur
+ * (hidden : combien sont retirées) et celles marquées pour un autre rôle sont repliées (folded). En « all », tout est
+ * montré. Rend { shown, folded, hidden, foldedRoles } (foldedRoles : rôles des puces repliées, dans l'ordre NEWS_ROLES).
+ */
+export function filterBlocks(blocks, { roles = ['player'], mode = 'me' } = {}) {
+  const list = blocks || [];
+  if (mode === 'all') return { shown: [...list], folded: [], hidden: 0, foldedRoles: [] };
+  const shown = []; const folded = []; let hidden = 0;
+  for (const b of list) {
+    if (b.kind && !roles.includes('admin')) { hidden++; continue; }
+    if (b.roles?.length && !b.roles.some((r) => roles.includes(r))) folded.push(b);
+    else shown.push(b);
+  }
+  const foldedRoles = NEWS_ROLES.filter((r) => folded.some((b) => b.roles.includes(r)));
+  return { shown, folded, hidden, foldedRoles };
 }
 
 // ------------------------------------------------------------ premiers pas

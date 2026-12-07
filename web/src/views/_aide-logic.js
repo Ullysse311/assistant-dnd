@@ -1,9 +1,11 @@
 /* Aide intégrée, logique pure (testée sans navigateur) : tutoriels pas à pas par rôle (écran et élément à montrer à
    chaque étape), lien entre les « Premiers pas » et les tutoriels, boutons « Ouvrir l'écran » d'une section de guide,
-   adresses du centre d'aide. Le découpage des guides et la recherche viennent de shared/help.js. */
-import { NEWS_ID, helpKeysOf, sectionForKeys, orderGuides, fold, tokens } from '../../../shared/help.js';
+   adresses du centre d'aide, journal des versions (2.10 : adresses d'API, mots trouvés surlignés). Le découpage des
+   guides et du journal, la recherche et le filtre par rôle viennent de shared/help.js. */
+import { NEWS_ID, JOURNAL_ID, JOURNAL_PAGE, helpKeysOf, sectionForKeys, orderGuides, fold, tokens, rolesOfTag } from '../../../shared/help.js';
 
-export { NEWS_ID, helpKeysOf, sectionForKeys, orderGuides };
+export { NEWS_ID, JOURNAL_ID, JOURNAL_PAGE, helpKeysOf, sectionForKeys, orderGuides, tokens };
+export { filterBlocks, isVersion } from '../../../shared/help.js';
 export { searchHelp, findSection, rewriteDocLinks, stepsProgress, newerVersion, GUIDES, guideById } from '../../../shared/help.js';
 
 /**
@@ -223,4 +225,45 @@ export function snippetParts(sn) {
   }
   if (at < (sn?.text || '').length) out.push({ text: sn.text.slice(at), hit: false });
   return out;
+}
+
+// ------------------------------------------------------------ journal de toutes les versions (2.10)
+/** Adresse d'API du journal : une page (before, limit), une recherche (q) ou une version entière (version). */
+export function journalKey(lang, { before = '', limit = JOURNAL_PAGE, q = '', version = '' } = {}) {
+  const p = new URLSearchParams({ lang: lang === 'en' ? 'en' : 'fr' });
+  if (version) p.set('version', version);
+  else {
+    p.set('limit', String(limit));
+    if (q) p.set('q', q);
+    if (before) p.set('before', before);
+  }
+  return `/api/help/changelog?${p}`;
+}
+const TAG_RE = /^(\*\*[^*\n]{2,120}?\*\*(?:\s*\([^)\n]{1,60}\))?)\s*\[([^\]\n]{1,60})\]/;
+/** Étiquette de rôle retirée du texte d'une puce (« **Carte** [MJ] : … » → « **Carte** : … ») : le rôle est montré à part. */
+export function stripRoleTag(md) {
+  return String(md ?? '').replace(TAG_RE, (all, pre, tag) => (rolesOfTag(tag) ? pre : all));
+}
+const isWordCh = (c) => !!c && /[a-z0-9œæ]/.test(c);
+function markText(s, toks) {
+  const ft = fold(s);
+  const ranges = [];
+  for (const t of toks) {
+    for (let i = ft.indexOf(t); i >= 0; i = ft.indexOf(t, i + 1)) if (!isWordCh(ft[i - 1])) ranges.push([i, i + t.length]);
+  }
+  if (!ranges.length) return s;
+  ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged = [];
+  for (const r of ranges) { const last = merged.at(-1); if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
+  let out = ''; let at = 0;
+  for (const [a, b] of merged) { out += s.slice(at, a) + '<mark>' + s.slice(a, b) + '</mark>'; at = b; }
+  return out + s.slice(at);
+}
+/**
+ * Mots trouvés surlignés dans du HTML déjà échappé (rendu du Markdown) : seulement dans le texte, jamais dans une
+ * balise ni une entité (« &amp; »), en début de mot, sans tenir compte des accents (fold garde la longueur).
+ */
+export function markHtml(html, toks) {
+  if (!toks?.length) return String(html ?? '');
+  return String(html ?? '').split(/(<[^>]*>)/).map((part, i) => (i % 2 ? part : part.split(/(&[#a-z0-9]+;)/i).map((seg, j) => (j % 2 ? seg : markText(seg, toks))).join(''))).join('');
 }
