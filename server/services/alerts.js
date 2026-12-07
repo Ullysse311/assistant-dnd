@@ -3,24 +3,26 @@
 // (cloche, temps réel, push s'il l'a acceptée), un rappel toutes les 24 h tant que le problème dure, une autre si le
 // problème s'aggrave, puis « réglé » quand il disparaît. Rien ne part hors du serveur (pas de courriel ni de service tiers).
 // L'état vit dans la table alert_state : un redémarrage ou une mise à jour ne renvoie pas les mêmes alertes.
+// 2.13 (BK2) : le passage régulier est la tâche récurrente « alertes » du planificateur (services/entretien.js).
 import { healthReport } from './health.js';
 import { notifyUser } from './notifications.js';
+import { derniereExecution } from '../lib/taches.js';
 
 /** Points du bilan surveillés : ceux qui peuvent se dégrader en marche (les réglages fixes restent dans le bilan). */
-export const WATCHED = ['secret', 'db', 'db-wal', 'db-wal-size', 'migrations', 'client', 'srd', 'admin', 'disk', 'backup', 'backup-daily', 'errors', 'offsite', 'restore-test'];
+export const WATCHED = ['secret', 'db', 'db-check', 'db-wal', 'db-wal-size', 'migrations', 'tasks', 'client', 'srd', 'admin', 'disk', 'backup', 'backup-daily', 'errors', 'offsite', 'restore-test'];
 export const REMIND_MS = 24 * 3600e3;
 const RANK = { ok: 0, warn: 1, error: 2 };
 
 /** Nom court de chaque point surveillé, dans la langue du destinataire (titre de la notification). */
 export const LABELS = {
   fr: {
-    secret: 'Secret du serveur', db: 'Base de données', 'db-wal': 'Journal de la base', 'db-wal-size': 'Journal de la base',
+    secret: 'Secret du serveur', db: 'Base de données', 'db-check': 'Contrôle d’intégrité de la base', tasks: 'Tâches planifiées', 'db-wal': 'Journal de la base', 'db-wal-size': 'Journal de la base',
     migrations: 'Schéma de la base', client: 'Client web', srd: 'Données de règles', admin: 'Administrateurs', disk: 'Place disque',
     backup: 'Sauvegardes', 'backup-daily': 'Sauvegarde quotidienne', errors: 'Erreurs de l’appli', offsite: 'Copie des sauvegardes hors serveur',
     'restore-test': 'Test de restauration', test: 'Alerte d’essai',
   },
   en: {
-    secret: 'Server secret', db: 'Database', 'db-wal': 'Database journal', 'db-wal-size': 'Database journal',
+    secret: 'Server secret', db: 'Database', 'db-check': 'Database integrity check', tasks: 'Scheduled tasks', 'db-wal': 'Database journal', 'db-wal-size': 'Database journal',
     migrations: 'Database schema', client: 'Web client', srd: 'Rules data', admin: 'Administrators', disk: 'Disk space',
     backup: 'Backups', 'backup-daily': 'Daily backup', errors: 'App errors', offsite: 'Off-site copy of backups',
     'restore-test': 'Restore test', test: 'Test alert',
@@ -80,7 +82,7 @@ export function runAlerts(ctx, { at = Date.now() } = {}) {
 export function overview(ctx, { lang = 'fr' } = {}) {
   const items = ctx.db.prepare('SELECT check_id AS "check", level, since, notified_at AS notifiedAt FROM alert_state ORDER BY since').all()
     .map((r) => ({ ...r, label: label(r.check, lang) }));
-  return { enabled: ctx.config.alerts !== false, everyMin: ctx.config.alertsEveryMin || 60, lastRun: ctx.alertsRun?.at || null, items };
+  return { enabled: ctx.config.alerts !== false, everyMin: ctx.config.alertsEveryMin || 60, lastRun: ctx.alertsRun?.at || derniereExecution(ctx, 'alertes'), items };
 }
 
 /** Alerte d'essai envoyée au seul administrateur qui la demande (vérifie la cloche et le push de son appareil). */
@@ -91,14 +93,4 @@ export function sendTest(ctx, user) {
     text: lang === 'en' ? 'Alerts reach you here: bell, and push on devices where you allowed it.' : 'Les alertes t’arrivent bien ici : cloche, et push sur les appareils où tu l’as accepté.',
   });
   return { ok: true };
-}
-
-/** Lance la surveillance en tâche de fond (server/index.js) : premier passage après firstMs, puis toutes les everyMin minutes. */
-export function startAlerts(ctx, { firstMs = 2 * 60_000 } = {}) {
-  if (ctx.config.alerts === false) return () => {};
-  const run = () => { try { runAlerts(ctx); } catch (e) { ctx.log.warn('alertes', e?.message); } };
-  const first = setTimeout(run, firstMs);
-  const every = setInterval(run, (ctx.config.alertsEveryMin || 60) * 60_000);
-  first.unref?.(); every.unref?.();
-  return () => { clearTimeout(first); clearInterval(every); };
 }

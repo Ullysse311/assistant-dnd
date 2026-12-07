@@ -81,6 +81,10 @@ export function loadConfig(env = process.env) {
     smtpUrl: String(env.SMTP_URL || '').trim(),
     mailFrom: String(env.MAIL_FROM || '').trim(),
     serveSourceMaps: env.SOURCE_MAPS === '1',
+    // 2.13 (SV5) : journal des requêtes lentes (server/db/lentes.js) : seuil en millisecondes (0 coupe la mesure) et part
+    // des exécutions mesurées (0 à 1)
+    slowQueryMs: env.SLOW_QUERY_MS !== undefined && env.SLOW_QUERY_MS !== '' && Number(env.SLOW_QUERY_MS) >= 0 ? Number(env.SLOW_QUERY_MS) : 50,
+    slowQuerySample: Number(env.SLOW_QUERY_SAMPLE) > 0 && Number(env.SLOW_QUERY_SAMPLE) <= 1 ? Number(env.SLOW_QUERY_SAMPLE) : 1,
     root: ROOT,
     webDir: path.join(ROOT, 'web'),
     webDist: env.WEB_DIST ? path.resolve(env.WEB_DIST) : path.join(ROOT, 'web', 'dist'),

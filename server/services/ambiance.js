@@ -7,14 +7,14 @@
 // - Ambiances : entrées `ambiance` (visibilité « gm ») écrites seulement ici (`entries.create(…, { trusted })`, mise à
 //   jour directe avec révision, comme les pièges maison) ; `data = { tracks: [{ id, asset, role, vol, loop, fadeIn,
 //   fadeOut }] }` (shared/ambiance.js). Une scène pourra les référencer par leur identifiant d'entrée.
-// - Diffusion : état EN MÉMOIRE par campagne (`ctx.ambianceLive`), changé par les commandes du MJ (lancer, fondu
-//   enchaîné, pause, volume général, bruitage, arrêter, tout couper), oublié après six heures sans geste ou au
-//   redémarrage du serveur (le MJ relance d'un geste). Avis temps réel `{ kind: 'ambiance' }` aux seuls écrans de table
+// - Diffusion : état par campagne (`ctx.ambianceLive`, recopié dans l'état durable depuis la 2.13 : il survit à un
+//   redémarrage), changé par les commandes du MJ (lancer, fondu enchaîné, pause, volume général, bruitage, arrêter,
+//   tout couper), oublié après six heures sans geste. Avis temps réel `{ kind: 'ambiance' }` aux seuls écrans de table
 //   et MJ : rien n'est joué chez les joueurs.
 // - Son de l'écran : les navigateurs bloquent le son sans geste ; l'écran de table signale s'il est activé
 //   (`POST /display/:token/sound`, en mémoire, `ctx.ambianceScreens`) et le MJ le voit. Seule écriture d'un écran de
 //   table : son propre état de son, jamais une donnée de la campagne.
-// Un seul processus serveur (comme la carte X et le QR code d'invitation).
+// L'état du son des écrans et la carte X restent en mémoire (le QR code d'invitation aussi).
 import fs from 'node:fs';
 import path from 'node:path';
 import { now, sha256 } from '../lib/ids.js';
@@ -26,6 +26,7 @@ import { isArchived } from '../lib/archived.js';
 import * as entries from './entries.js';
 import * as assets from './assets.js';
 import { logActivity } from './activity.js';
+import { lireEtat, ecrireEtat, effacerEtat } from '../lib/taches.js';
 import { resolve as resolveDisplay, actorOf as displayActor, list as listDisplays } from './display.js';
 import {
   AMB, cleanName, cleanTracks, cleanVol, emptyLive, bedTracks, fxAssets, pruneFx, allowedAssets, liveExpired, fileLabel, isAudioMime,
@@ -175,14 +176,26 @@ export function remove(ctx, actor, id) {
   return { ok: true };
 }
 
-// ------------------------------------------------------------ diffusion (état en mémoire)
+// ------------------------------------------------------------ diffusion (état durable, 2.13 BK2)
+// L'état diffusé est gardé en mémoire et recopié dans l'état durable (server/lib/taches.js, scope « ambiance », clé =
+// campagne, échéance = dernier geste + AMB.idleH heures) : un redémarrage ou une mise à jour du serveur pendant la
+// soirée ne coupe plus le son de l'écran de table.
 const lives = (ctx) => { if (!ctx.ambianceLive) ctx.ambianceLive = new Map(); return ctx.ambianceLive; };
+const SCOPE = 'ambiance';
 /** État diffusé d'une campagne (oublié après AMB.idleH heures sans geste, ou si le module est éteint). */
 function liveOf(ctx, cid) {
   const m = lives(ctx);
   let s = m.get(cid);
-  if (s && liveExpired(s, Date.now())) { m.delete(cid); s = null; }
+  if (!s) {
+    try { s = lireEtat(ctx, SCOPE, cid); } catch { s = null; /* table absente : ancienne base de test */ }
+    if (s) m.set(cid, s);
+  }
+  if (s && liveExpired(s, Date.now())) { m.delete(cid); s = null; try { effacerEtat(ctx, SCOPE, cid); } catch { /* */ } }
   return s || emptyLive();
+}
+function saveLive(ctx, cid, s) {
+  lives(ctx).set(cid, s);
+  try { ecrireEtat(ctx, SCOPE, cid, s, { expiresAt: Date.parse(s.at || now()) + AMB.idleH * 3600e3 }); } catch (e) { ctx.log?.warn?.('ambiance', e?.message); }
 }
 const publishLive = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'ambiance', action: 'live' }, (a) => !!a.display || !!a.isGm);
 
@@ -219,7 +232,7 @@ function apply(ctx, actor, cur, body) {
     s.fx = [...s.fx, { n: s.seq, asset: tr.asset, vol: tr.vol, at: t, name: '' }].slice(-AMB.fxKeep);
     s.lastFx = { ambianceId: row.id, trackId: tr.id, at: t };
   }
-  lives(ctx).set(actor.campaignId, s);
+  saveLive(ctx, actor.campaignId, s);
   publishLive(ctx, actor.campaignId);
   return s;
 }
@@ -315,4 +328,4 @@ export function displayAudioFile(ctx, token, assetId) {
 }
 
 /** Oublie l'état d'une campagne (module éteint : services/campaigns.js updateCampaign). */
-export function forget(ctx, cid) { lives(ctx).delete(cid); screensMap(ctx).delete(cid); }
+export function forget(ctx, cid) { lives(ctx).delete(cid); screensMap(ctx).delete(cid); try { effacerEtat(ctx, SCOPE, cid); } catch { /* */ } }

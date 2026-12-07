@@ -203,6 +203,27 @@ test('diffusion : lancer, fondu enchaîné, bruitage, pause, volume, arrêter, t
   assert.equal((await fetch(`${srv.base}/api/display/${tok}/audio/${mp3Id}`)).status, 404);
 });
 
+test('2.13 (BK2) : l’ambiance en cours survit à un redémarrage du serveur (état durable), puis s’oublie à l’échéance', async () => {
+  await P.gm.post(`${B}/ambiance/live`, { action: 'play', ambianceId: tavern.id });
+  await P.gm.post(`${B}/ambiance/live`, { action: 'volume', master: 55 });
+  const before = (await display()).body;
+  assert.ok(before.bed, 'une couche de fond joue');
+  // redémarrage : la mémoire du processus est perdue, la base reste
+  srv.ctx.ambianceLive = new Map();
+  const after = (await display()).body;
+  assert.equal(after.master, 55);
+  assert.equal(after.bed?.key, before.bed.key, 'même couche de fond, sans fondu ni relance');
+  assert.deepEqual(after.preload, before.preload);
+  const row = srv.ctx.db.prepare("SELECT expires_at FROM durable_state WHERE scope = 'ambiance' AND key = ?").get(P.cid);
+  assert.ok(row && Date.parse(row.expires_at) > Date.now() + 5 * 3600e3, 'échéance : dernier geste + 6 h');
+  // échéance passée : oubliée (comme avant, après six heures sans geste)
+  srv.ctx.db.prepare("UPDATE durable_state SET value = json_set(value, '$.at', ?) WHERE scope = 'ambiance' AND key = ?").run(new Date(Date.now() - 7 * 3600e3).toISOString(), P.cid);
+  srv.ctx.ambianceLive = new Map();
+  assert.equal((await display()).body.bed, null);
+  assert.equal(srv.ctx.db.prepare("SELECT COUNT(*) n FROM durable_state WHERE scope = 'ambiance' AND key = ?").get(P.cid).n, 0);
+  await P.gm.post(`${B}/ambiance/live`, { action: 'cut' });
+});
+
 test('son de l’écran de table : bloqué puis activé, vu par le MJ ; limite de fréquence', async () => {
   let live = (await P.gm.get(`${B}/ambiance/live`)).body;
   const sc = live.screens.find((s) => s.ref === ref);

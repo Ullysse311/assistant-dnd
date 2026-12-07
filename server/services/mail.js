@@ -1,11 +1,18 @@
-// Envoi des courriels (2.7, A6) : file en mémoire, un envoi à la fois, nouvel essai limité, jamais bloquant pour la
-// requête qui l'a demandé. Sans SMTP_URL (config.smtpUrl vide), mailOn() est faux : aucune route de courriel n'est
-// montée et rien n'est envoyé. L'état (envoyés, échecs, dernier échec) sert au bilan de santé de l'administration.
+// Envoi des courriels (2.7, A6) : un envoi à la fois, nouvel essai limité, jamais bloquant pour la requête qui l'a
+// demandé. Sans SMTP_URL (config.smtpUrl vide), mailOn() est faux : aucune route de courriel n'est montée et rien n'est
+// envoyé. L'état (envoyés, échecs, dernier échec) sert au bilan de santé de l'administration.
 // Ni le contenu d'un message ni un jeton n'est jamais écrit dans le journal du serveur : seulement le type de
 // courriel et la raison d'un échec.
+// 2.13 (BK2) : la file est durable : chaque courriel est une tâche « courriel.envoyer » du planificateur
+// (server/lib/taches.js), chiffrée avec la clé du serveur (un lien de réinitialisation n'est jamais en clair dans la
+// base) et effacée une fois envoyée ou abandonnée ; un redémarrage ne perd plus les courriels en attente ni leurs
+// nouveaux essais. Un envoi interrompu par un arrêt brutal n'est pas refait (jamais deux fois le même courriel) : il
+// est inscrit au journal des erreurs.
 import { parseSmtpUrl, parseFrom, validEmail, buildMessage, sendMail, describeSmtp, SmtpError } from '../lib/smtp.js';
 import { AppError } from '../lib/errors.js';
 import { sortieCoupee } from '../lib/essai.js';
+import { encrypt, decrypt } from '../lib/crypto.js';
+import { definirTache, planifier, attendreEnCours } from '../lib/taches.js';
 
 export const mailOn = (ctx) => !!ctx?.config?.smtpUrl;
 
@@ -23,10 +30,11 @@ export function senderOf(ctx) {
 }
 
 function state(ctx) {
-  if (!ctx.mail) ctx.mail = { queue: [], busy: false, retries: new Set(), sent: 0, failed: 0, lastOkAt: null, lastError: null, waiters: [] };
+  if (!ctx.mail) ctx.mail = { sent: 0, failed: 0, lastOkAt: null, lastError: null };
   return ctx.mail;
 }
 const QUEUE_MAX = 500;
+const KIND = 'courriel.envoyer';
 const retryDelays = (ctx) => (Array.isArray(ctx.config.mailRetryMs) ? ctx.config.mailRetryMs : [60_000, 300_000]);
 const timeoutOf = (ctx) => Number(ctx.config.smtpTimeoutMs) > 0 ? Number(ctx.config.smtpTimeoutMs) : 20_000;
 const ehloName = (ctx) => { try { return new URL(ctx.config.baseUrl).hostname || 'localhost'; } catch { return 'localhost'; } };
@@ -46,40 +54,36 @@ function noteFail(ctx, e, kind) {
   s.lastError = { at: new Date().toISOString(), message: reasonOf(e), kind: kind || null };
   ctx.log?.warn?.('courriel', `échec d’envoi (${kind || 'courriel'})`, reasonOf(e));
 }
-function settleWaiters(ctx) {
-  const s = state(ctx);
-  if (s.queue.length || s.busy || s.retries.size) return;
-  for (const w of s.waiters.splice(0)) w();
-}
 
-async function pump(ctx) {
-  const s = state(ctx);
-  if (s.busy) return;
-  s.busy = true;
-  try {
-    while (s.queue.length) {
-      const job = s.queue.shift();
-      job.attempts++;
-      try {
-        await deliver(ctx, job.msg);
-        noteOk(ctx);
-      } catch (e) {
-        const delays = retryDelays(ctx);
-        const permanent = e instanceof SmtpError ? e.permanent : true; // réglage illisible, adresse refusée : inutile de réessayer
-        if (!permanent && job.attempts <= delays.length) {
-          // nouvel essai plus tard (le premier échec est noté : le bilan de santé le montre tout de suite)
-          s.lastError = { at: new Date().toISOString(), message: reasonOf(e), kind: job.msg.kind || null, retrying: true };
-          const t = setTimeout(() => { s.retries.delete(t); s.queue.push(job); pump(ctx); }, delays[job.attempts - 1]);
-          t.unref?.();
-          s.retries.add(t);
-        } else noteFail(ctx, e, job.msg.kind);
-      }
+// Tâche durable : un courriel par tâche, un envoi à la fois ; nouvel essai après un refus passager (délais de
+// config.mailRetryMs, en millisecondes), aucun après un refus définitif (adresse refusée, réglage illisible).
+definirTache(KIND, {
+  async: true,
+  concurrence: 1,
+  rejouable: false,
+  secret: true,
+  horsEssai: true,
+  delais: (ctx) => retryDelays(ctx).map((ms) => ms / 1000),
+  async run(ctx, payload, info) {
+    let msg;
+    try { msg = JSON.parse(decrypt(ctx.config.secret, payload.enc)); } catch {
+      throw Object.assign(new Error('courriel illisible (clé du serveur changée ?)'), { definitive: true });
     }
-  } finally {
-    s.busy = false;
-    settleWaiters(ctx);
-  }
-}
+    if (!mailOn(ctx) || sortieCoupee(ctx, 'courriel')) throw Object.assign(new Error('courriels coupés'), { definitive: true });
+    try {
+      await deliver(ctx, msg);
+      noteOk(ctx);
+    } catch (e) {
+      const permanent = e instanceof SmtpError ? e.permanent : true; // réglage illisible, adresse refusée : inutile de réessayer
+      const last = info.attempt > retryDelays(ctx).length;
+      if (permanent || last) noteFail(ctx, e, msg.kind);
+      // nouvel essai plus tard (le premier échec est noté : le bilan de santé le montre tout de suite)
+      else state(ctx).lastError = { at: new Date().toISOString(), message: reasonOf(e), kind: msg.kind || null, retrying: true };
+      throw Object.assign(new Error(`${msg.kind || 'courriel'} : ${reasonOf(e)}`), { definitive: permanent });
+    }
+  },
+});
+const waiting = (ctx) => ctx.db.prepare("SELECT COUNT(*) n FROM tasks WHERE kind = ? AND status IN ('pending', 'running')").get(KIND).n;
 
 /**
  * Met un courriel dans la file : { to, subject, text, html?, headers?, kind }. Rend vrai s'il est accepté (courriels
@@ -89,11 +93,15 @@ export function queueMail(ctx, msg) {
   if (!mailOn(ctx) || !msg || !validEmail(msg.to)) return false;
   // 2.7 (A5) : environnement d'essai (copie des données) : aucun courriel ne part vers les vrais joueurs
   if (sortieCoupee(ctx, 'courriel')) return false;
-  const s = state(ctx);
-  if (s.queue.length >= QUEUE_MAX) { noteFail(ctx, new Error('file d’envoi pleine'), msg.kind); return false; }
-  s.queue.push({ msg, attempts: 0 });
-  setImmediate(() => pump(ctx).catch((e) => ctx.log?.warn?.('courriel', reasonOf(e))));
-  return true;
+  try {
+    if (waiting(ctx) >= QUEUE_MAX) { noteFail(ctx, new Error('file d’envoi pleine'), msg.kind); return false; }
+    const clear = { to: msg.to, subject: msg.subject, text: msg.text, html: msg.html, headers: msg.headers, kind: msg.kind };
+    planifier(ctx, KIND, { enc: encrypt(ctx.config.secret, JSON.stringify(clear)) }, { maxAttempts: 1 + retryDelays(ctx).length });
+    return true;
+  } catch (e) {
+    noteFail(ctx, e, msg.kind);
+    return false;
+  }
 }
 
 /** Envoi immédiat, attendu (courriel d'essai de l'administrateur) : { ok, reply } ou erreur 502 avec la raison. */
@@ -111,23 +119,22 @@ export async function sendNow(ctx, msg) {
 }
 
 /** Tests : attend que la file soit vide (nouveaux essais compris), au plus timeoutMs. */
-export function flushMail(ctx, { timeoutMs = 5000 } = {}) {
-  const s = state(ctx);
-  if (!s.queue.length && !s.busy && !s.retries.size) return Promise.resolve();
-  return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('file d’envoi toujours occupée')), timeoutMs);
-    s.waiters.push(() => { clearTimeout(t); resolve(); });
-  }));
+export async function flushMail(ctx, { timeoutMs = 5000 } = {}) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    await attendreEnCours(ctx);
+    if (!waiting(ctx)) return;
+    if (Date.now() > until) throw new Error('file d’envoi toujours occupée');
+    await new Promise((r) => setTimeout(r, 10));
+  }
 }
-/** Arrêt du serveur : nouveaux essais abandonnés. */
-export function stopMail(ctx) { const s = state(ctx); for (const t of s.retries) clearTimeout(t); s.retries.clear(); }
 
 /** État pour le bilan de santé : réglé ou non, serveur (sans mot de passe), envoyés, échecs, dernier échec. */
 export function mailState(ctx) {
   const s = state(ctx);
   return {
     configured: mailOn(ctx), server: mailOn(ctx) ? describeSmtp(ctx.config.smtpUrl) : null, from: mailOn(ctx) ? senderOf(ctx).address : null,
-    queued: s.queue.length + s.retries.size, sent: s.sent, failed: s.failed, lastOkAt: s.lastOkAt, lastError: s.lastError,
+    queued: waiting(ctx), sent: s.sent, failed: s.failed, lastOkAt: s.lastOkAt, lastError: s.lastError,
   };
 }
 
