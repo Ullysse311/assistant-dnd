@@ -6,9 +6,7 @@ Techniquement, c'est un serveur MCP distant (Model Context Protocol, transport �
 
 > *English version: `CONNECTOR_CLAUDE.en.md`.*
 
-> **Nouveau en 2.3** : 51 outils au lieu de 39. Claude sait maintenant acheter chez le marchand, tirer sur une table aléatoire, lancer un jet enregistré, répondre à une demande de jet et poser ou déplacer des jetons sur une carte ; le MJ peut aussi créer un monstre maison décrit en clair, préparer et lancer une rencontre, et demander un jet. Rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
->
-> **Nouveau en 2.0** : 39 outils au lieu de 22 (sorts, objets complets, bonus et détail des calculs, réserves, aptitudes, XP, registres, cartes sous brouillard, rapport d'expédition), deux nouveaux modèles (« Rapport d'expédition », « Prépare ma séance (MJ) »), des descriptions dans la langue de ton compte, et des **propositions** que Claude ne peut appliquer qu'avec ton accord. Rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
+> **Les nouveaux outils arrivent tout seuls.** Le connecteur propose 59 outils (§ 3). Après une mise à jour du Grimoire, rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
 
 > **Adresse à saisir dans Claude** : `https://<adresse-du-grimoire>/mcp`
 > (par exemple `https://grimoire.example.fr/mcp`). Elle est aussi affichée dans le Grimoire, page **Réglages → Connecteur Claude**.
@@ -84,6 +82,10 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 ## 3. Ce que Claude peut faire
 <!-- aide: connecteur-outils -->
 
+Le serveur propose **59 outils**, rangés ci-dessous par usage. La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
+
+### Compte, recherche et pages de la campagne
+
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
 | `whoami` | ton compte, tes campagnes et ton rôle, tes personnages | non |
@@ -95,20 +97,16 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `publish_entry` | changer qui peut lire **ton** entrée : privée, MJ, groupe, ou personnes choisies | oui |
 | `add_comment` | commenter une entrée | oui |
 | `delete_entry` | mettre une entrée à la corbeille (restaurable par son auteur) | oui |
-| `list_characters` / `get_character` | les personnages, selon ce que chaque joueur partage (fiche complète, état, ou nom seul) ; une fiche complète commence par ses **valeurs calculées** (CA, initiative, Perception passive, sauvegardes, compétences, attaques) ; pour une fiche d'une version de 2014 (2.10), aussi sa version, sa table de classe et les aptitudes à appliquer à la main | non |
-| `list_character_actions` / `character_action` | actions de jeu sur **ton** personnage via le moteur de règles (dégâts, soins, repos, emplacements de sort, états, argent, objets…) | oui |
-| `undo_character` | annuler la dernière modification de ta fiche | oui |
-| `roll_dice` | lancer des dés (privé, MJ ou groupe) ; pour un test de personnage (`check` : compétence, sauvegarde, caractéristique ou initiative), le serveur ajoute le bon bonus depuis la fiche, l'épuisement et la Chance halfeline ; options `luck` et `crit` ; le MJ peut lancer pour un personnage joueur. 2.3 : `saved` lance un **jet enregistré** du personnage (ses références `@dex`, `@maitrise`, `@roublard`… calculées au moment du jet) ; `request_id` **répond à une demande de jet** du MJ (le serveur calcule le jet d'après la fiche, la demande décide qui le voit) | oui |
-| `get_combat` | le combat en cours : ordre d'initiative, round, à qui le tour, PV et états visibles selon le partage de chacun (les combattants cachés restent au MJ) | non |
-| `post_session_event` | ajouter une ligne au fil de la séance en cours (note, butin, ennemi vaincu, citation, indice, PNJ, lieu, mort, niveau, repos…) ; visible du **groupe** par défaut (ou MJ, ou privé) ; refusé aux invités | oui |
-| `srd_lookup` / `srd_get` | chercher et lire une fiche du SRD 5.2.1 (sorts, monstres, objets, règles…) ; les **statistiques des monstres** suivent le réglage du MJ (voir plus bas) | non |
 | `recent_activity` | l'activité récente de la campagne que tu peux voir | non |
-| `session_recap_context` | rassembler la matière d'un résumé de séance (lecture seule) | non |
+| `srd_lookup` / `srd_get` | chercher et lire une fiche des règles de la campagne (sorts, monstres, objets, règles…) : sa version de règles (SRD 5.2.1 par défaut, SRD 5.1, Level Up A5E ou Black Flag) et le contenu maison publié ; les **statistiques des monstres** suivent le réglage du MJ (voir plus bas) | non |
 
-### Nouveautés de la 2.0
+### Ton personnage
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
+| `list_characters` / `get_character` | les personnages, selon ce que chaque joueur partage (fiche complète, état, ou nom seul) ; une fiche complète commence par ses **valeurs calculées** (CA, initiative, Perception passive, sauvegardes, compétences, attaques) ; pour une fiche d'une version de 2014 (2.10), aussi sa version, sa table de classe et les aptitudes à appliquer à la main | non |
+| `list_character_actions` / `character_action` | actions de jeu sur **ton** personnage via le moteur de règles (dégâts, soins, repos, emplacements de sort, états, argent, objets…) | oui |
+| `undo_character` | annuler la dernière modification de ta fiche | oui |
 | `list_spells` | les sorts d'un personnage : DD et attaque par classe, sorts mineurs et préparés comparés à la table de classe, emplacements restants, concentration, ce qui permet de lancer chaque sort ; avec `class_list`, les sorts du SRD de sa liste de classe (filtres `level`, `q`) | non |
 | `prepare_spell` | préparer ou retirer un sort de **ton** personnage (un sort absent de la fiche est pris dans le SRD s'il est sur la liste de ta classe) | oui |
 | `cast_spell` | lancer un sort de ta fiche : emplacement dépensé (le plus petit qui convient, ou `level`), magie de pacte, rituel sans emplacement, lancement gratuit d'une aptitude, concentration (la précédente prend fin). Les effets restent du texte : les dégâts se lancent avec `roll_dice` | oui |
@@ -116,45 +114,46 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 | `equip_item` | équiper ou retirer un objet (armure, bouclier, arme), s'y harmoniser ou non | oui |
 | `item_charges` | dépenser, récupérer, fixer ou remettre à neuf les charges d'un objet | oui |
 | `get_bonuses` | les bonus sourcés (MJ, objet, don, autre) et le **détail des calculs** : « 30 (Orc) + 10 (Déplacement sans armure) + 20 (Accordé par le MJ) = 60 ft » pour la CA, la vitesse, l'initiative, les PV maximum, les sauvegardes, le DD et l'attaque des sorts | non |
-| `gm_bonus` | **MJ seulement** : accorder ou retirer un bonus du MJ sur un personnage de sa campagne ; le joueur est prévenu et le voit dans l'historique de sa fiche | oui |
 | `update_stock` | une réserve (pain, flèches de rechange…) : `delta` (+3, −1) ou `set` ; jamais sous 0 | oui |
 | `list_features` / `use_feature` | les aptitudes du SRD utilisables en un geste (Second Wind, Rage, Flurry of Blows, Lay On Hands…) avec leurs utilisations restantes ; les utiliser par leur identifiant ou leur nom (dés physiques acceptés dans `dice`) | non / oui |
 | `get_xp` | XP, niveau, seuil suivant, montée de niveau disponible (jamais imposée), registre d'XP ; indique si la campagne progresse à l'XP ou aux jalons | non |
-| `award_xp` | **MJ seulement** : attribuer de l'XP à un ou plusieurs personnages (motif, séance) ; chaque joueur est prévenu | oui |
-| `list_registers` / `add_register_entry` | lire les registres (chaussures gauches, carnet des boulangeries…) et ajouter une entrée à **tes** registres, avec les types de champ (note, montant « 2 po 5 pa », quantité, choix, date…) ; un champ inconnu du registre est refusé (rien n'est créé) et l'erreur liste les champs attendus | non / oui |
-| `get_map` | lire une carte telle que tu as le droit de la voir : grille, part révélée, terrains, étiquettes, symboles, repères ; le **brouillard est appliqué par le serveur**. Le MJ peut demander la vue des joueurs (`as_players`) : seulement les cases révélées et les repères publiés au groupe. Plateau avec la vision activée : lumière ambiante, lumières, portes ouvertes et ce que voit le groupe (un joueur n'apprend que ce que voit son groupe) | non |
-| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses séances, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule ; joueur ou MJ, pas un invité, comme dans l'appli) | non |
-
-### Nouveautés de la 2.3
-
-| Outil | Ce qu'il fait | Écrit ? |
-| --- | --- | --- |
-| `list_shops` / `buy_from_shop` | les boutiques tenues par le MJ (articles numérotés, prix fixés par le MJ, stock restant, rareté) ; acheter un article pour **ton** personnage : la bourse paie (avec rendu de monnaie), l'objet va dans le sac, le stock baisse ; sans argent ou si l'article est épuisé, rien n'est vendu | non / oui |
-| `list_tables` / `roll_table` | les tables aléatoires que tu peux lire ; tirer comme l'appli (lignes pondérées, dés du résultat, tables imbriquées `[[Autre table]]`) ; `post` ajoute le résultat au fil de la séance en cours (groupe, MJ ou privé) | non / oui si `post` |
-| `create_monster` | **MJ seulement** : créer (ou remplacer) un monstre du contenu maison à partir d'une description en clair : taille, type, CA, PV, vitesse, caractéristiques, FP (XP tirée du FP), traits, actions, actions bonus, réactions, actions légendaires ; **non publié** par défaut (les joueurs ne le voient pas dans le compendium) | oui |
-| `list_encounters` / `prepare_encounter` / `start_encounter` | **MJ seulement** : rencontres préparées (créatures de la version de règles ou du contenu maison, créatures libres), total d'XP et difficulté indicative pour la compagnie ; lancer dans le combat partagé comme l'appli (initiative par groupe, PV et CA des blocs de stats, créatures cachées) ; un combat déjà en cours n'est complété qu'avec `merge` | non / oui / oui |
-| `place_on_board` | poser, déplacer, révéler ou retirer des jetons sur le plateau d'une carte, par case (`C4`, ou `0304` en hexagones) ; un jeton peut représenter un combattant du combat en cours, un personnage ou un monstre (taille de son bloc de stats). `get_map` liste aussi les jetons que tu peux voir | oui |
-| `request_roll` / `list_roll_requests` / `close_roll_request` | **MJ** : demander un test, une sauvegarde ou un test de caractéristique (DD montré ou caché, avantage, secret), lire les réponses, clore ; **joueur** : voir les demandes qui visent tes personnages et y répondre avec `roll_dice` (`request_id`) | oui / non / oui |
-
-### Nouveautés de la 2.5 : créatures du personnage, salles de donjon et pièges
-
-| Outil | Ce qu'il fait | Écrit ? |
-| --- | --- | --- |
 | `list_creatures` | les créatures rattachées à un personnage (familier, destrier, formes de la Forme sauvage, morts-vivants animés) : genre, PV, CA, vitesses, états, forme prise, attaques avec le jet d'attaque et les dés de dégâts prêts pour `roll_dice` ; un autre joueur n'en voit que ce que le personnage partage. Les gestes passent par `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), que le MJ peut aussi faire sur la fiche d'un joueur | non |
-| `list_traps` | **MJ seulement** : les pièges de la version de règles de la campagne (les 8 pièges du SRD 5.2.1 avec leurs tranches de niveaux ; SRD 5.1 en règles 2014) et les pièges maison ; un piège en détail (déclencheur, effet, DD de détection et de désamorçage, sauvegarde et dégâts par tranche) ; ceux posés sur une carte | non |
-| `place_trap` | **MJ seulement** : poser un piège dans une salle (nom, numéro ou identifiant) ou sur une case, comme « Poser un piège » de l'appli : tranche d'après le niveau du groupe, jeton caché ; rien n'est lancé, aucune fiche ne change | oui |
-| `get_room` | **MJ seulement** : les salles d'une carte de donjon, ou la fiche d'une salle (texte à lire, description, rencontre liée, trésor, pièges, part révélée) | non |
+| `list_registers` / `add_register_entry` | lire les registres (chaussures gauches, carnet des boulangeries…) et ajouter une entrée à **tes** registres, avec les types de champ (note, montant « 2 po 5 pa », quantité, choix, date…) ; un champ inconnu du registre est refusé (rien n'est créé) et l'erreur liste les champs attendus | non / oui |
 
-### Nouveautés de la 2.8 : sondage éclair à la table
+### La soirée de jeu
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
+| `roll_dice` | lancer des dés (privé, MJ ou groupe) ; pour un test de personnage (`check` : compétence, sauvegarde, caractéristique ou initiative), le serveur ajoute le bon bonus depuis la fiche, l'épuisement et la Chance halfeline ; options `luck` et `crit` ; le MJ peut lancer pour un personnage joueur. `saved` lance un **jet enregistré** du personnage (ses références `@dex`, `@maitrise`, `@roublard`… calculées au moment du jet) ; `request_id` **répond à une demande de jet** du MJ (le serveur calcule le jet d'après la fiche, la demande décide qui le voit) | oui |
+| `get_combat` | le combat en cours : ordre d'initiative, round, à qui le tour, PV et états visibles selon le partage de chacun (les combattants cachés restent au MJ) | non |
+| `post_session_event` | ajouter une ligne au fil de la séance en cours (note, butin, ennemi vaincu, citation, indice, PNJ, lieu, mort, niveau, repos…) ; visible du **groupe** par défaut (ou MJ, ou privé) ; refusé aux invités | oui |
+| `request_roll` / `list_roll_requests` / `close_roll_request` | **MJ** : demander un test, une sauvegarde ou un test de caractéristique (DD montré ou caché, avantage, secret), lire les réponses, clore ; **joueur** : voir les demandes qui visent tes personnages et y répondre avec `roll_dice` (`request_id`) | oui / non / oui |
+| `list_tables` / `roll_table` | les tables aléatoires que tu peux lire ; tirer comme l'appli (lignes pondérées, dés du résultat, tables imbriquées `[[Autre table]]`) ; `post` ajoute le résultat au fil de la séance en cours (groupe, MJ ou privé) | non / oui si `post` |
+| `list_shops` / `buy_from_shop` | les boutiques tenues par le MJ (articles numérotés, prix fixés par le MJ, stock restant, rareté) ; acheter un article pour **ton** personnage : la bourse paie (avec rendu de monnaie), l'objet va dans le sac, le stock baisse ; sans argent ou si l'article est épuisé, rien n'est vendu | non / oui |
+| `get_map` | lire une carte telle que tu as le droit de la voir : grille, part révélée, terrains, étiquettes, symboles, repères ; le **brouillard est appliqué par le serveur**. Le MJ peut demander la vue des joueurs (`as_players`) : seulement les cases révélées et les repères publiés au groupe. Plateau avec la vision activée : lumière ambiante, lumières, portes ouvertes et ce que voit le groupe (un joueur n'apprend que ce que voit son groupe) | non |
+| `place_on_board` | poser, déplacer, révéler ou retirer des jetons sur le plateau d'une carte, par case (`C4`, ou `0304` en hexagones) ; un jeton peut représenter un combattant du combat en cours, un personnage ou un monstre (taille de son bloc de stats). `get_map` liste aussi les jetons que tu peux voir | oui |
 | `get_poll` | le sondage du moment de la soirée en cours (ou un sondage par son identifiant, ou tous ceux de la soirée avec `all`) : question, réponses, voix et pourcentages, ton vote, temps restant ; jamais de nom pour un vote secret, même au MJ | non |
 | `ask_poll` | poser un sondage pendant la soirée en cours : question, 2 à 6 réponses, durée (30, 60 ou 120 secondes, ou 0 : fermé à la main), vote secret (par défaut) ou à main levée ; pas pour un invité ; un seul ouvert à la fois | oui |
 | `vote_poll` | voter (ou changer son vote) par numéro ou par texte de la réponse, tant que le sondage est ouvert ; pas pour un invité | oui |
 | `close_poll` | fermer le sondage avant l'heure (son auteur ou le MJ) | oui |
+| `session_recap_context` | rassembler la matière d'un résumé de séance (lecture seule) | non |
+| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses séances, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule ; joueur ou MJ, pas un invité, comme dans l'appli) | non |
 
-Le serveur propose 59 outils et cinq modèles de demande (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**. Depuis la 2.6, le MJ peut éteindre des outils dans sa campagne (**Réglages → Modules**) : les outils de Claude qui en dépendent (marchand, registres, contexte d'un rapport d'expédition) ne sont plus proposés quand le module est éteint dans toutes tes campagnes, sont refusés avec un message clair dans une campagne où il l'est, et Claude ne lit ni n'écrit les entrées d'un module éteint.
+### Réservé au MJ
+
+| Outil | Ce qu'il fait | Écrit ? |
+| --- | --- | --- |
+| `gm_bonus` | **MJ seulement** : accorder ou retirer un bonus du MJ sur un personnage de sa campagne ; le joueur est prévenu et le voit dans l'historique de sa fiche | oui |
+| `award_xp` | **MJ seulement** : attribuer de l'XP à un ou plusieurs personnages (motif, séance) ; chaque joueur est prévenu | oui |
+| `create_monster` | **MJ seulement** : créer (ou remplacer) un monstre du contenu maison à partir d'une description en clair : taille, type, CA, PV, vitesse, caractéristiques, FP (XP tirée du FP), traits, actions, actions bonus, réactions, actions légendaires ; **non publié** par défaut (les joueurs ne le voient pas dans le compendium) | oui |
+| `list_encounters` / `prepare_encounter` / `start_encounter` | **MJ seulement** : rencontres préparées (créatures de la version de règles ou du contenu maison, créatures libres), total d'XP et difficulté indicative pour la compagnie ; lancer dans le combat partagé comme l'appli (initiative par groupe, PV et CA des blocs de stats, créatures cachées) ; un combat déjà en cours n'est complété qu'avec `merge` | non / oui / oui |
+| `list_traps` | **MJ seulement** : les pièges de la version de règles de la campagne (les 8 pièges du SRD 5.2.1 avec leurs tranches de niveaux ; SRD 5.1 en règles 2014) et les pièges maison ; un piège en détail (déclencheur, effet, DD de détection et de désamorçage, sauvegarde et dégâts par tranche) ; ceux posés sur une carte | non |
+| `place_trap` | **MJ seulement** : poser un piège dans une salle (nom, numéro ou identifiant) ou sur une case, comme « Poser un piège » de l'appli : tranche d'après le niveau du groupe, jeton caché ; rien n'est lancé, aucune fiche ne change | oui |
+| `get_room` | **MJ seulement** : les salles d'une carte de donjon, ou la fiche d'une salle (texte à lire, description, rencontre liée, trésor, pièges, part révélée) | non |
+
+### Modèles de demande et propositions du moteur
+
+**Modèles de demande** (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**. Depuis la 2.6, le MJ peut éteindre des outils dans sa campagne (**Réglages → Modules**) : les outils de Claude qui en dépendent (marchand, registres, contexte d'un rapport d'expédition) ne sont plus proposés quand le module est éteint dans toutes tes campagnes, sont refusés avec un message clair dans une campagne où il l'est, et Claude ne lit ni n'écrit les entrées d'un module éteint.
 
 - **Fin de séance** recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
 - **Rapport d'expédition** part de ce que la table a écrit (fil commun, combats, butin, cartes), en français, en anglais ou dans les deux langues ; il te montre le brouillon, propose ensuite de l'enregistrer en note privée et ne publie rien sans ton accord. Les éléments privés, « MJ » ou « personnalisés » sont signalés et laissés de côté sans ton accord.
@@ -162,9 +161,9 @@ Le serveur propose 59 outils et cinq modèles de demande (« prompts ») : **Ré
 
 **Propositions du moteur.** Quand le SRD dit qu'une créature « peut » faire quelque chose (Acharnement en tombant à 0 PV, Métabolisme surnaturel au jet d'initiative, ramasser les armes lancées…), le moteur de règles ne l'applique jamais seul : le résultat de l'outil contient une section **« Propositions du moteur (rien n'est appliqué) »** avec l'appel exact à faire. Claude doit te demander d'abord ; il n'applique la proposition qu'avec ton accord. Il en va de même pour un registre relié à une réserve : l'ajout d'une visite **propose** de reporter les pains obtenus dans la réserve.
 
-**Statistiques des monstres.** `srd_get`, `srd_lookup` et `search` suivent le réglage du MJ **Statistiques des monstres pour les joueurs** (Jamais visibles / Après révélation / Toujours visibles, dans les Règles) comme l'appli : tant qu'un monstre n'est pas révélé (fiche de créature publiée par le MJ, ou « Montrer les statistiques aux joueurs »), Claude ne reçoit que son nom, sa taille et son type, et il lui est demandé de ne pas les donner de mémoire. Le MJ voit toujours tout.
+### Qui peut faire quoi
 
-**Qui peut faire quoi.** Claude a exactement les droits de ton compte dans la campagne :
+Claude a exactement les droits de ton compte dans la campagne :
 
 | Ce que Claude fait pour toi | Joueur | MJ | Invité |
 | --- | --- | --- | --- |
@@ -185,7 +184,11 @@ Le serveur propose 59 outils et cinq modèles de demande (« prompts ») : **Ré
 
 **Ce que Claude ne fait jamais** : modifier la fiche d'un autre joueur (les seules écritures du MJ sur une fiche de joueur sont `gm_bonus` et `award_xp`), écrire dans le registre d'un autre, voir une case de carte non révélée, les notes ou étiquettes secrètes du MJ, ou toucher aux jetons d'accès de l'écran de table (aucun outil ne les lit, et un jeton d'affichage n'ouvre pas le connecteur). Les jetons **posés sur une carte** sont autre chose : un joueur ne reçoit jamais un jeton caché ni un monstre caché du combat.
 
-**Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les termes de jeu suivent aussi cette langue et, en français, ton choix **Réglages → Apparence → Termes de jeu**. Depuis la 2.0, les **descriptions** des outils et des modèles (le texte que Claude lit pour choisir un outil, visible aussi dans le détail du connecteur) suivent elles aussi la langue du compte. L'outil `srd_get` accepte les types de fiches en français (`sort`, `monstre`…) comme en anglais (`spell`, `monster`…). Les nombres et les vitesses s'écrivent comme dans l'appli : « 6 500 XP », et des vitesses en mètres pour un compte en français, en pieds pour un compte en anglais (le connecteur suit la langue du compte, pas le réglage **Distances**). Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
+**Statistiques des monstres.** `srd_get`, `srd_lookup` et `search` suivent le réglage du MJ **Statistiques des monstres pour les joueurs** (Jamais visibles / Après révélation / Toujours visibles, dans les Règles) comme l'appli : tant qu'un monstre n'est pas révélé (fiche de créature publiée par le MJ, ou « Montrer les statistiques aux joueurs »), Claude ne reçoit que son nom, sa taille et son type, et il lui est demandé de ne pas les donner de mémoire. Le MJ voit toujours tout.
+
+### Langue et exemples de demandes
+
+**Langue** : les titres des outils, leurs résultats et leurs messages d'erreur suivent la langue de ton compte Grimoire (**Réglages → Profil → Langue** : français ou anglais) ; Claude est prévenu de cette langue et te répond dedans. Les termes de jeu suivent aussi cette langue et, en français, ton choix **Réglages → Apparence → Termes de jeu**. Depuis la 2.0, les **descriptions** des outils et des modèles (le texte que Claude lit pour choisir un outil, visible aussi dans le détail du connecteur) suivent elles aussi la langue du compte. L'outil `srd_get` accepte les types de fiches en français (`sort`, `monstre`…) comme en anglais (`spell`, `monster`…). Les nombres et les vitesses s'écrivent comme dans l'appli : « 6 500 XP », et des vitesses en mètres pour un compte en français, en pieds pour un compte en anglais (le connecteur suit la langue du compte, pas le réglage **Distances**). Les contenus écrits par les joueurs restent dans leur langue d'origine. Après un changement de langue, pas besoin de reconnecter : les résultats changent dès la requête suivante (les titres des outils peuvent ne changer qu'à la conversation suivante).
 
 Exemples de demandes :
 
@@ -240,7 +243,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | Page « Double authentification à activer » | L'administrateur l'a rendue obligatoire pour ton compte : active-la dans le Grimoire (**Réglages → Connexion et sécurité**), puis relance la connexion depuis Claude. Un connecteur déjà connecté reprend tout seul une fois que c'est fait. |
 | Claude dit que tu n'es membre d'aucune campagne | Demande une invitation au MJ, puis réessaie (pas besoin de reconnecter). |
 | Claude demande de se reconnecter | Jeton de renouvellement expiré (60 jours sans usage), révoqué, ou réutilisé plus de 60 secondes après son remplacement : reconnecte le connecteur. |
-| Pages ou réponses dans la mauvaise langue | Les pages suivent la langue de ton compte une fois connecté (avant : celle du navigateur) ; utilise le lien **English** / **Français**. Les réponses des outils suivent **Réglages → Langue** dans le Grimoire. |
+| Pages ou réponses dans la mauvaise langue | Les pages suivent la langue de ton compte une fois connecté (avant : celle du navigateur) ; utilise le lien **English** / **Français**. Les réponses des outils suivent **Réglages → Profil → Langue** dans le Grimoire. |
 | Claude Code : le navigateur ne s'ouvre pas | Copie l'adresse affichée dans ton navigateur ; à distance, `claude mcp login grimoire --no-browser`. |
 | Claude ne trouve pas une entrée | Elle est peut-être privée à quelqu'un d'autre, dans une autre campagne (précise laquelle), ou à la corbeille. |
 
