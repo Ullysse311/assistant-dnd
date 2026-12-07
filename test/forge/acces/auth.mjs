@@ -35,7 +35,7 @@ export default {
     attendu: 'public', sauf: { bloque: 403 },
     corps: (f, a, m) => ({ username: a === 'bloque' ? m.comptes.bloque.username : m.nouveauCompte('forge-connexion').username, password: MOT_DE_PASSE }),
   },
-  'POST /auth/logout': { attendu: 'public', avant: sessionJetable(), avantTous: true },
+  'POST /auth/logout': { rejeu: 'ferme', attendu: 'public', avant: sessionJetable(), avantTous: true },
   'GET /invites/:token': { attendu: 'public', avant: invitationNeuve, avantTous: true },
   // connecté : l'acteur entre dans la campagne jetable (un membre y est déjà : 409) ; sans session : un compte est créé
   'POST /invites/:token/accept': {
@@ -44,11 +44,11 @@ export default {
   },
   'GET /reset/:token': { attendu: 'public', avant: lienNeuf, avantTous: true },
   // la session du navigateur est fermée : une session jetable
-  'POST /reset/:token': { attendu: 'public', avant: ensemble(lienNeuf, sessionJetable()), avantTous: true, corps: { password: 'Nouveau-mot-de-passe-Forge-2' } },
+  'POST /reset/:token': { rejeu: 'ferme', attendu: 'public', avant: ensemble(lienNeuf, sessionJetable()), avantTous: true, corps: { password: 'Nouveau-mot-de-passe-Forge-2' } },
   'GET /me': { attendu: 'compte' },
   'PATCH /me': { attendu: 'compte', corps: (f, a, m) => ({ displayName: m.comptes[a]?.displayName || 'Forge' }) },
   // toutes les sessions du compte sont fermées : un compte neuf
-  'POST /me/password': { attendu: 'compte', avant: surCompteNeuf(), avantTous: true, corps: { current: MOT_DE_PASSE, next: 'Autre-mot-de-passe-Forge-3' } },
+  'POST /me/password': { rejeu: 'ferme', attendu: 'compte', avant: surCompteNeuf(), avantTous: true, corps: { current: MOT_DE_PASSE, next: 'Autre-mot-de-passe-Forge-3' } },
   'GET /me/sessions': { attendu: 'compte' },
   'DELETE /me/sessions/:ref': { attendu: 'compte', avant: sessionEtRef, avantTous: true },
   'GET /health': { attendu: 'public' },

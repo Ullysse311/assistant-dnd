@@ -1,6 +1,6 @@
 // Accès des routes de server/routes/ambiance.js (ambiance sonore : bibliothèque et pupitre du MJ, son de l'écran de table ;
 // module « ambiance »). L'ambiance du monde joue le fichier audio du MJ.
-import { neuf, creer } from '../lib/api-prep.mjs';
+import { neuf } from '../lib/api-prep.mjs';
 import { formulaireFichier, wav } from '../lib/api-monde.mjs';
 import { jeton } from './display.mjs';
 
