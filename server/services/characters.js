@@ -279,10 +279,19 @@ export function remove(ctx, actor, id) {
  */
 function publish(ctx, campaignId, id, action) {
   ctx.hub?.publish(campaignId, { kind: 'character', id, action }, undefined, action === 'deleted' ? undefined : { project: (a) => (a.display ? null : rtItem(ctx, a, id)) });
-  for (const fn of afterPublish) { try { fn(ctx, campaignId, id, action); } catch (e) { ctx.log?.warn?.('temps réel', e?.message); } }
+  for (const fn of onCharacterPublished.hooks || []) { try { fn(ctx, campaignId, id, action); } catch (e) { ctx.log?.warn?.('temps réel', e?.message); } }
 }
-/** Rappelés après l'avis d'un personnage : (ctx, campaignId, characterId, action). */
-export const afterPublish = new Set();
+/**
+ * Abonne un module à l'avis d'un personnage : fn(ctx, campaignId, characterId, action). Une déclaration de fonction
+ * (et non une constante) : combat.js l'appelle à son chargement, parfois avant la fin de celui-ci (imports croisés).
+ * @param {(ctx: any, campaignId: string, characterId: string, action: string) => void} fn
+ */
+export function onCharacterPublished(fn) {
+  if (!onCharacterPublished.hooks) onCharacterPublished.hooks = new Set();
+  onCharacterPublished.hooks.add(fn);
+}
+/** @type {Set<(ctx: any, campaignId: string, characterId: string, action: string) => void>} */
+onCharacterPublished.hooks = onCharacterPublished.hooks || new Set();
 /** La ligne d'un personnage telle que GET …/characters la donne à cet acteur, ou null (2.13, temps réel). */
 export function rtItem(ctx, actor, id) {
   const row = rowOf(ctx, id);

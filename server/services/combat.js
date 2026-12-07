@@ -3,7 +3,7 @@ import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
-import { hpState, applyAction, loadRules, rulesSync, afterPublish } from './characters.js';
+import { hpState, applyAction, loadRules, rulesSync, onCharacterPublished } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
 import { mapsOfCombat } from './board.js';
@@ -886,7 +886,7 @@ function publish(ctx, campaignId, id, action) {
   ctx.hub?.publish(campaignId, { kind: 'combat', id, action }, undefined, { project: (a) => (a.display || !once() ? null : { item: project(ctx, a, once()) }) });
 }
 // une fiche qui change (PV, états, créatures) change le combat en cours où elle figure : il est annoncé avec elle
-afterPublish.add((ctx, campaignId, characterId) => {
+onCharacterPublished((ctx, campaignId, characterId) => {
   const r = ctx.db.prepare("SELECT id, state FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(campaignId);
   if (!r) return;
   const order = parseJson(r.state, {}).order || [];
