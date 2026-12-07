@@ -58,3 +58,28 @@ test('suivants : une expédition donnée sous un autre type qu’un texte (table
   // sans expédition, ou expédition vide : comme avant
   assert.notEqual((await meneur.post(`${B}/${id}/rehire`, { expeditionId: '' })).status, 500);
 });
+
+test('envoi de fichier mal formé (coupé, sans frontière, deux fichiers, autre champ, valeur trop longue) : 400 ou 413, pas une 500', async () => {
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const envoi = (url, body, type) => fetch(essai.base + url, { method: 'POST', body, headers: { cookie: meneur.cookie, 'x-grimoire': '1', ...(type ? { 'content-type': type } : {}) } });
+  const formulaire = (champs = {}, fichiers = [['file', 'a.png']]) => {
+    const fd = new FormData();
+    for (const [champ, nom] of fichiers) fd.append(champ, new Blob([PNG], { type: 'image/png' }), nom);
+    for (const [k, v] of Object.entries(champs)) fd.append(k, v);
+    return fd;
+  };
+  const avant = essai.ctx.db.prepare("SELECT COALESCE(SUM(count), 0) n FROM error_log WHERE source = 'server'").get().n;
+  for (const url of [`/api/campaigns/${cid}/assets`, `/api/campaigns/${cid}/ambiance/files`]) {
+    const cas = [
+      ['coupé', await envoi(url, '--x\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n\r\nabc', 'multipart/form-data; boundary=x'), 400],
+      ['sans frontière', await envoi(url, 'abc', 'multipart/form-data'), 400],
+      ['deux fichiers', await envoi(url, formulaire({}, [['file', 'a.png'], ['file', 'b.png']])), 400],
+      ['autre champ', await envoi(url, formulaire({}, [['autre', 'a.png']])), 400],
+      ['valeur trop longue', await envoi(url, formulaire({ name: 'é'.repeat(750_000) })), 413],
+    ];
+    for (const [nom, r, attendu] of cas) assert.equal(r.status, attendu, `${url} : ${nom}`);
+  }
+  assert.equal(essai.ctx.db.prepare("SELECT COALESCE(SUM(count), 0) n FROM error_log WHERE source = 'server'").get().n, avant, 'aucune erreur serveur journalisée');
+  // un envoi correct marche toujours
+  assert.equal((await envoi(`/api/campaigns/${cid}/assets`, formulaire({ visibility: 'private' }))).status, 201);
+});

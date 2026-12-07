@@ -151,6 +151,10 @@ export async function hostile(m, { routes, decl, niveau = 'chantier', journal = 
         await envoyerUne({ nom: 'formulaire attendu, JSON reçu', corps: {} });
         await envoyerUne({ nom: 'fichier vide', form: fd({}, Buffer.alloc(0)) });
         await envoyerUne({ nom: 'octets au hasard', form: fd({}, Buffer.from('forge'.repeat(50)), 'x.png') });
+        await envoyerUne({ nom: 'formulaire coupé', brut: '--forge\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n\r\nabc', type: 'multipart/form-data; boundary=forge' });
+        await envoyerUne({ nom: 'formulaire sans frontière', brut: 'abc', type: 'multipart/form-data' });
+        await envoyerUne({ nom: 'deux fichiers', form: (() => { const x = fd({}); x.append('file', new Blob([PNG], { type: 'image/png' }), 'b.png'); return x; })() });
+        await envoyerUne({ nom: 'fichier sous un autre nom de champ', form: (() => { const x = new FormData(); x.append('autre', new Blob([PNG], { type: 'image/png' }), 'c.png'); return x; })() });
         for (const v of valeursHostiles(niveau).filter((x) => typeof x !== 'object' || x === null)) await envoyerUne({ nom: `champs = ${apercu(v)}`, form: fd({ name: v, visibility: v, role: v, loop: v }) });
       } else if (d.brut) {
         for (const b of [Buffer.alloc(0), Buffer.from('{"__proto__":{}}'), Buffer.alloc(70_000, 0xff)]) await envoyerUne({ nom: `octets (${b.length})`, brut: b });

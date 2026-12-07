@@ -67,15 +67,13 @@ export function construireChemin(chemin, d, f, acteur, m, prep) {
 
 const valeurDe = (x, ...args) => (typeof x === 'function' ? x(...args) : x);
 
-/** Requête d'une déclaration pour un acteur dans une campagne (préparation comprise). */
-export async function envoyer(m, route, d, f, acteur, { etat, nomEtat, entetes = {}, corps, prep: prepImpose, attendu } = {}) {
-  let prep = prepImpose || {};
-  // ressource neuve seulement pour qui doit réussir (les autres visent celle du monde, que personne ne consomme)
-  if (!prepImpose && d.avant && (d.avantTous || attendu === undefined || estSucces(attendu))) {
-    try { prep = (await d.avant(m, f, acteur, { etat, nomEtat })) || {}; } catch (e) { prep = { echecPreparation: e.message }; }
-  }
+/**
+ * Requête d'une déclaration pour un acteur, préparation déjà faite (`prep`) : client, méthode, adresse et options ;
+ * `{ erreur }` si un paramètre du chemin manque.
+ */
+export function preparerRequete(m, route, d, f, acteur, { entetes = {}, corps, prep = {} } = {}) {
   const ch = construireChemin(route.chemin, d, f, acteur, m, prep);
-  if (ch.erreur) return { erreur: ch.erreur, prep };
+  if (ch.erreur) return { erreur: ch.erreur };
   const q = prep.requete ?? valeurDe(d.requete, f, acteur, m);
   const url = ch.chemin + (q && Object.keys(q).length ? `?${new URLSearchParams(q)}` : '');
   const cookie = prep.cookie !== undefined ? prep.cookie : m.cookies[acteur] || '';
@@ -89,9 +87,25 @@ export async function envoyer(m, route, d, f, acteur, { etat, nomEtat, entetes =
     const b = corps !== undefined ? corps : prep.corps !== undefined ? prep.corps : valeurDe(d.corps, f, acteur, m);
     if (b !== undefined) o.body = b;
   } else if (route.methode === 'DELETE' && (prep.corps !== undefined || d.corps !== undefined)) o.body = prep.corps ?? valeurDe(d.corps, f, acteur, m);
-  const r = await c.req(route.methode, url, o);
+  return { c, url, o };
+}
+
+/** Préparation d'une déclaration (ressource neuve), erreurs gardées dans `echecPreparation`. */
+export async function preparer(m, d, f, acteur, o = {}) {
+  if (!d.avant) return {};
+  try { return (await d.avant(m, f, acteur, o)) || {}; } catch (e) { return { echecPreparation: e.message }; }
+}
+
+/** Requête d'une déclaration pour un acteur dans une campagne (préparation comprise). */
+export async function envoyer(m, route, d, f, acteur, { etat, nomEtat, entetes = {}, corps, prep: prepImpose, attendu } = {}) {
+  let prep = prepImpose || {};
+  // ressource neuve seulement pour qui doit réussir (les autres visent celle du monde, que personne ne consomme)
+  if (!prepImpose && d.avant && (d.avantTous || attendu === undefined || estSucces(attendu))) prep = await preparer(m, d, f, acteur, { etat, nomEtat });
+  const q = preparerRequete(m, route, d, f, acteur, { entetes, corps, prep });
+  if (q.erreur) return { erreur: q.erreur, prep };
+  const r = await q.c.req(route.methode, q.url, q.o);
   if (d.apres) { try { await d.apres(m, f, acteur, r, prep); } catch { /* */ } }
-  return { r, url, prep };
+  return { r, url: q.url, prep };
 }
 
 /**

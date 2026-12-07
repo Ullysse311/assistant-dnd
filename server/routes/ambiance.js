@@ -6,6 +6,7 @@ import multer from 'multer';
 import * as amb from '../services/ambiance.js';
 import { loginLimit } from '../lib/login-limit.js';
 import { langOf, tr } from '../lib/i18n.js';
+import { withUpload } from '../lib/http.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -16,7 +17,7 @@ export default function (router, ctx) {
   router.get(B, user, actor, (req, res) => res.json(amb.library(ctx, req.actor)));
   router.get(`${B}/live`, user, actor, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(amb.live(ctx, req.actor)); });
   router.post(`${B}/live`, user, actor, (req, res) => res.json(amb.command(ctx, req.actor, req.body || {})));
-  router.post(`${B}/files`, user, actor, upload.single('file'), (req, res) => res.status(201).json(amb.upload(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '' })));
+  router.post(`${B}/files`, user, actor, withUpload(upload.single('file')), (req, res) => res.status(201).json(amb.upload(ctx, req.actor, { buffer: req.file?.buffer, name: req.body?.name || req.file?.originalname || '' })));
   router.patch(`${B}/files/:id`, user, actor, (req, res) => res.json(amb.renameFile(ctx, req.actor, req.params.id, req.body || {})));
   router.delete(`${B}/files/:id`, user, actor, (req, res) => res.json(amb.removeFile(ctx, req.actor, req.params.id)));
   router.post(`${B}/items`, user, actor, (req, res) => res.status(201).json(amb.create(ctx, req.actor, req.body || {})));
