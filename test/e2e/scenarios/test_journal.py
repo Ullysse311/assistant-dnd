@@ -6,7 +6,7 @@ demande, « Tout », versions précédentes, recherche « carte » (mots surlign
 Aide → Nouveautés et depuis la fenêtre « Quoi de neuf ». noah (MJ, anglais, PC 1366) : toutes les versions en
 anglais jusqu'à la 0.1.0, sans un mot de français, filtre selon son rôle, recherche « spells », 2.0.0 en détail.
 julien (administrateur) : les puces des développeurs et des tests montrées avec « Ce qui me concerne ».
-Pas de débordement à 390 px, contraste AA."""
+Pas de débordement à 390 px, contraste AA (thème clair et thème de nuit)."""
 import re
 from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast
 
@@ -54,6 +54,11 @@ def open_detail(p, v):
     assert p.get_attribute(btn, 'aria-expanded') == 'true'
 
 
+def night(p, theme='registre-nuit'):
+    """Thème de nuit (ou retour au thème automatique) : étiquettes, mots surlignés et version en service lisibles."""
+    p.evaluate("(t) => window.__GDG.prefs.setUserPrefs({ theme: t })", theme); settle(p, 600)
+
+
 def search(p, q):
     p.fill('#jr-q', q)
     p.press('#jr-q', 'Enter')
@@ -98,7 +103,12 @@ def t_remy(b):
         assert p.locator(f'{cur} .jr-kind').count() >= 1, 'étiquette « Développeurs »'
         assert p.locator(f'{cur} .jr-role[data-role="gm"]').count() >= 1, 'étiquette « MJ »'
         assert 'Tous les points' in p.inner_text('.jr-hint')
+        assert not low_contrast(p), low_contrast(p)
         shot(p, 'journal_fr_390_tout')
+        night(p)
+        assert not low_contrast(p), ('nuit', low_contrast(p))
+        shot(p, 'journal_fr_390_tout_nuit')
+        night(p, 'auto')
         p.click('.jr-seg label:has(input[value="me"])'); settle(p, 400)
         # versions précédentes : la page suivante s'ajoute, sa première version prend le focus
         p.locator('[data-a="jr-more"]').scroll_into_view_if_needed()
@@ -117,7 +127,12 @@ def t_remy(b):
         assert p.locator('.jr-hit mark').count() >= 3, 'mots trouvés surlignés'
         assert all('carte' in m.lower() for m in p.locator('.jr-hit mark').all_inner_texts()[:10])
         no_overflow(p, 'recherche 390')
+        assert not low_contrast(p), low_contrast(p)
         shot(p, 'journal_fr_390_recherche')
+        night(p)
+        assert not low_contrast(p), ('nuit', low_contrast(p))
+        shot(p, 'journal_fr_390_recherche_nuit')
+        night(p, 'auto')
         first = p.get_attribute('.jr-hit', 'data-version')
         p.click('.jr-hit [data-a="jr-open"]'); settle(p, 900)
         assert p.evaluate('location.hash') == f'#/c/{cid}/aide/journal/{first}'
