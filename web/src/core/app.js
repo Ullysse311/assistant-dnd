@@ -263,7 +263,11 @@ function renderNow(noTransition = false) {
     try {
       const vt = document.startViewTransition(() => { vtPending = false; renderNow(true); });
       // le navigateur peut retirer le focus pendant la transition : on le rend au titre de l'écran à la fin
-      vt.finished.finally(() => {
+      // une transition abandonnée (rendu trop lent sur un appareil chargé : « DOM update timed out ») rejette ses
+      // promesses : le rendu a quand même lieu, ce n'est pas une erreur de l'appli (rien dans la console)
+      vt.ready?.catch?.(() => {});
+      vt.updateCallbackDone?.catch?.(() => {});
+      vt.finished.catch(() => {}).finally(() => {
         vtPending = false;
         delete document.documentElement.dataset.vt;
         const el = focusAfter;

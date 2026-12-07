@@ -51,7 +51,6 @@ const guard = (ctx, actor) => assertModule(ctx, actor, 'suivants');
 /** Le MJ de la campagne, ou le MJ invité de cette expédition (2.6, M13), mène ses suivants. */
 const leads = (actor, expId) => !!actor?.isGm || (!!expId && leadsExpedition(actor, expId));
 
-/** Expédition lisible par l'acteur (module des expéditions allumé), sinon 404. */
 /**
  * Identifiant d'expédition reçu : texte non vide, sinon aucune expédition (absent, null, vide) ; une valeur d'un autre
  * type est refusée (Forge QA4 : un tableau vide devenait « » et cassait la clé étrangère, erreur 500).
@@ -61,6 +60,7 @@ function expIdOf(v) {
   if (typeof v !== 'string') throw notFound('Expédition introuvable.');
   return v;
 }
+/** Expédition lisible par l'acteur (module des expéditions allumé), sinon 404. */
 function expRow(ctx, actor, id) {
   assertModule(ctx, actor, 'expeditions');
   const row = rowOf(ctx, id);
