@@ -10,6 +10,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { RULESETS } from '../shared/rulesets.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUIDES = ['GUIDE_DEPLOIEMENT.md', 'DEPLOYMENT_GUIDE.en.md', 'CONNECTEUR_CLAUDE.md', 'CONNECTOR_CLAUDE.en.md', 'GUIDE_JOUEUR.md', 'PLAYER_GUIDE.en.md', 'GUIDE_MJ.md', 'GM_GUIDE.en.md'];
@@ -33,12 +34,14 @@ for (const g of GUIDES) {
   const txt = git('show', `${tag}:docs/${g}`);
   fs.writeFileSync(path.join(dir, 'guides', g), txt + '\n');
 }
+// attribution officielle de chaque version de règles livrée, mot pour mot (jamais une autre mention de l'éditeur)
+const REGLES = Object.values(RULESETS).map((r) => `- ${r.short} (${r.license}) : ${String(r.attribution).replace(/\s*\n\s*\n\s*/g, ' ')}`).join('\n');
 let notes;
 if (o.notes) notes = fs.readFileSync(path.resolve(o.notes), 'utf8');
 else {
   const log = git('show', `${tag}:docs/CHANGELOG.md`);
   const m = new RegExp(`^## ${version.replace(/\./g, '\\.')}[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(log);
-  notes = `# Grimoire de la Guilde — v${version}\n\n${m ? m[1].trim() : '(voir docs/CHANGELOG.md)'}\n\n## Contenu du dossier\n- \`grimoire-v${version}-source.zip\` : le code de cette version.\n- \`grimoire-v${version}.tar.gz\` : le même code, pour la mise à jour du serveur (\`sudo deploy/update.sh --archive grimoire-v${version}.tar.gz\`).\n- \`grimoire-historique.bundle\` : tout l'historique git (\`git clone grimoire-historique.bundle grimoire\`).\n- \`guides/\` : déploiement, guide du joueur, guide du MJ, connecteur Claude (FR et EN).\n\nContenu de règles : SRD 5.2.1, Wizards of the Coast LLC, CC-BY-4.0. Aucune marque, aucun logo ni illustration de l'éditeur.\n`;
+  notes = `# Grimoire de la Guilde — v${version}\n\n${m ? m[1].trim() : '(voir docs/CHANGELOG.md)'}\n\n## Contenu du dossier\n- \`grimoire-v${version}-source.zip\` : le code de cette version.\n- \`grimoire-v${version}.tar.gz\` : le même code, pour la mise à jour du serveur (\`sudo deploy/update.sh --archive grimoire-v${version}.tar.gz\`).\n- \`grimoire-historique.bundle\` : tout l'historique git (\`git clone grimoire-historique.bundle grimoire\`).\n- \`guides/\` : déploiement, guide du joueur, guide du MJ, connecteur Claude (FR et EN).\n\nContenu de règles (attributions officielles, en anglais) :\n${REGLES}\n\nAucune marque, aucun logo ni illustration de l'éditeur.\n`;
 }
 fs.writeFileSync(path.join(dir, 'NOTES_DE_VERSION.md'), notes);
 const list = [];

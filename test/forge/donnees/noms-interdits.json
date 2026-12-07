@@ -1,0 +1,18 @@
+{
+  "_role": "Liste noire de QA2 (docs/FORGE.md) : noms de la gamme de l'éditeur et de ses marques, qui ne doivent paraître nulle part dans le Grimoire (code, textes, guides). Ce fichier est exclu de sa propre analyse. Les attributions officielles des versions de règles (shared/rulesets.js), exigées par leur licence, sont retirées du texte avant la recherche.",
+  "noms": [
+    "Wizards of the Coast", "Dungeons & Dragons", "Dungeons and Dragons", "D&D", "D&D Beyond", "dndbeyond",
+    "Forgotten Realms", "Faerûn", "Faerun", "Greyhawk", "Eberron", "Ravenloft", "Dragonlance", "Spelljammer", "Planescape",
+    "Dark Sun", "Mystara", "Waterdeep", "Baldur's Gate", "Neverwinter", "Menzoberranzan", "Sword Coast", "Barovia",
+    "Player's Handbook", "Dungeon Master's Guide", "Monster Manual", "Xanathar", "Mordenkainen", "Tasha", "Volo", "Fizban",
+    "Bigby", "Otiluke", "Tenser", "Leomund", "Melf", "Evard", "Elminster", "Drizzt", "Strahd", "Acererak", "Vecna", "Lolth",
+    "Beholder", "Mind Flayer", "Illithid", "Displacer Beast", "Githyanki", "Githzerai", "Yuan-ti", "Umber Hulk", "Carrion Crawler",
+    "Kuo-toa", "Slaadi", "Gauth", "Tanar'ri", "Baatezu"
+  ],
+  "exclus": ["web/data/", "test/"],
+  "_exclus": {
+    "web/data/": "Textes de règles sous licence ouverte (SRD 5.2.1, SRD 5.1, A5E, BFRD) repris tels quels : leur contenu est régi par leur licence et leur attribution, pas réécrit par le Grimoire.",
+    "test/": "Les tests nomment parfois la marque pour vérifier son absence (docs.test.js, r2.test.js) ; ils ne sont pas livrés."
+  },
+  "exceptions": []
+}

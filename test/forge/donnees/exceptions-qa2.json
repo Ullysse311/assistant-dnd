@@ -1,0 +1,17 @@
+{
+  "_role": "Exceptions justifiées de la couche QA2 (docs/FORGE.md). Chaque ligne dit pourquoi le cas relevé n'est pas un défaut ; une exception sans raison est refusée par la couche.",
+  "html": [
+    { "fichier": "web/src/core/dom.js", "extrait": "html", "raison": "morph() : reçoit le HTML déjà fabriqué par les vues ; chaque gabarit est analysé là où il est écrit." },
+    { "fichier": "web/src/core/dom.js", "extrait": "title", "raison": "sheet() : le titre est du HTML par contrat (appelants : esc()/th()/icon(), vérifiés par la règle « sheet ») ; ici il va dans un <template> inerte pour en lire le texte." },
+    { "fichier": "web/src/core/dom.js", "extrait": "h", "raison": "setTitle() d'une feuille : même contrat que le titre de sheet() (HTML fabriqué par l'appelant)." },
+    { "fichier": "web/src/core/dashboard.js", "extrait": "out?.body", "raison": "Corps HTML rendu par le module du tableau de bord lui-même (ses gabarits sont analysés dans web/src/widgets), pas un texte de membre." },
+    { "fichier": "web/src/views/_des-fx.js", "extrait": "html", "raison": "fromHtml() : transforme en nœud le SVG des dés fabriqué par ce module (aucune donnée de membre)." },
+    { "fichier": "web/src/views/_g1-flows.js", "extrait": "h", "raison": "Liste <datalist> rendue par srdDatalist(), qui échappe chaque nom (fonction du même fichier)." },
+    { "fichier": "web/src/views/_peek.js", "extrait": "html", "raison": "render() de l'aperçu : reçoit les cartes fabriquées par _peek-logic.js (textes passés par esc()/md())." }
+  ],
+  "migrations": [
+    { "fichier": "001_init.sql", "regle": "if-not-exists", "raison": "Migration de la 1.0, appliquée par tous les serveurs : une migration publiée ne se modifie jamais ; elle ne passe qu'une fois (table _migrations)." },
+    { "fichier": "004_reminders.sql", "regle": "if-not-exists", "raison": "Migration de la 1.1, déjà appliquée en production : ne se modifie plus ; une seule application garantie par la table _migrations." }
+  ],
+  "secrets": []
+}
