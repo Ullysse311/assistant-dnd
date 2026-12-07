@@ -1,28 +1,44 @@
-/* 5 · Taverne (moins sérieux) : ardoise à la craie, comptoir en chêne et chopes qui moussent.
-   Jetons repris tels quels de la planche Claude Design (T05-taverne). */
-.theme-taverne {
+/* Famille « Taverne » (3.0) : comptoir de chêne et ardoise à la craie. Fond en bois veiné, cartes d'ardoise dans un cadre
+   de bois, liseré de tonneau sous l'en-tête, bordures tracées à la craie. Titres en Fredericka the Great (grands titres
+   seulement), texte en Alegreya Sans.
+   Thèmes : Taverne (miel), Le Mimique (cramoisi, or ; ses dents sous l'en-tête), L'atelier de Lefty (ambre, cuir). */
+.theme-taverne, .theme-mimique, .theme-atelier-lefty {
   color-scheme: dark;
-  --bg: #33261d;
-  --texture: repeating-linear-gradient(0deg, #3a2b21 0 3px, #33261d 3px 8px, #2e231b 8px 11px);
-  --surface: #2d3a33; --surface2: #26322c;
-  --ink: #f6f3e8; --muted: #d3d8cc; --line: #5d6c63;
-  --bg-ink: #f6f3e8; --bg-muted: #e9dcc8;
-  --brand: #f2c14e; --brand-ink: #2a1c08; --accent: #5a4130;
-  --good: #b5e8a8; --ok: #b5e8a8; --warn: #ffd27a; --bad: #ff9b8a; --on-solid: #1c140c;
-  --chip: #3b4a41; --chip-ink: #f6f3e8;
-  --font-title: "Fredericka the Great", "Rye", Georgia, serif; --title-weight: 400;
-  --font-body: "Patrick Hand", "Comic Relief", "Comic Sans MS", cursive; --body-size: 17px;
+  --bg: oklch(.281 .025 56);
+  --matiere: var(--grain-bois);
+  --texture: var(--matiere), repeating-linear-gradient(0deg, oklch(.3 .026 56) 0 3px, var(--bg) 3px 8px, oklch(.265 .024 56) 8px 11px);
+  --surface: oklch(.334 .021 161.5); --surface2: oklch(.304 .019 163);
+  --matiere-carte: var(--grain-ardoise);
+  --ink: oklch(.963 .015 94); --muted: oklch(.875 .017 125); --line: oklch(.516 .023 159);
+  --bg-ink: var(--ink); --bg-muted: oklch(.9 .03 80);
+  --brand: oklch(.82 var(--chroma) var(--teinte)); --brand-ink: oklch(.25 .04 var(--teinte));
+  --accent: oklch(.45 var(--chroma-2) var(--teinte-2));
+  --good: oklch(.87 .1 140); --ok: oklch(.87 .1 140); --warn: oklch(.88 .11 85); --bad: oklch(.78 .13 30); --on-solid: oklch(.2 .02 60);
+  --chip: oklch(.393 .024 158.7); --chip-ink: var(--ink);
+  --font-title: "Fredericka the Great", Georgia, serif; --title-weight: 400; --font-titre-petit: var(--font-body); --titre-petit-graisse: 700;
+  --font-body: "Alegreya Sans", system-ui, sans-serif; --body-size: 17px;
+  --font-num: "Alegreya Sans", system-ui, sans-serif; --font-sc: "Alegreya Sans", system-ui, sans-serif; --sc-case: small-caps;
   --radius: 8px;
-  --shadow: 0 0 0 5px #5a4130, 0 10px 22px rgba(0,0,0,.45);
-  --border: 2px dashed rgba(246,243,232,.35);
-  --header-bg: linear-gradient(180deg, #5a4130, #3f2d21); --header-ink: #ffe7b0;
-  --header-edge: repeating-linear-gradient(90deg, #f2c14e 0 14px, #5a4130 14px 18px);
-  --emblem-bg: #2d3a33; --motif-color: #f2c14e;
-  --tab-bg: #3f2d21; --tab-ink: #e9dcc8; --tab-on: #f2c14e;
-  --nav-bg: #2a201a; --nav-ink: #f6f3e8;
-  --priv-border: 2px dashed #f2c14e; --priv-bg: #26322c;
+  --ombre: oklch(.1 .02 56); --reflet: inset 0 1px 0 oklch(1 0 0 / .05);
+  --grave-clair: oklch(1 0 0 / .08); --grave-sombre: oklch(0 0 0 / .5);
+  --shadow: 0 0 0 4px oklch(.4 .045 55), 0 0 0 5px oklch(.24 .03 55), var(--prof-1);
+  --border: 2px dashed oklch(.96 .015 94 / .35);
+  --header-bg: linear-gradient(180deg, oklch(.4 .04 50), oklch(.32 .035 50)); --header-ink: oklch(.93 .06 85);
+  --header-edge: repeating-linear-gradient(90deg, var(--brand) 0 14px, oklch(.4 .04 50) 14px 18px); --edge-h: 6px;
+  --emblem-bg: var(--surface); --motif-color: var(--brand);
+  --tab-bg: oklch(.32 .035 50); --tab-ink: var(--bg-muted); --tab-on: var(--brand);
+  --nav-bg: oklch(.25 .02 56); --nav-ink: var(--ink);
+  --priv-border: 2px dashed var(--brand); --priv-bg: var(--surface2);
   --portrait-radius: 12px;
-  --focus: #f2c14e; --chrome: #5a4130;
-  --gap: 20px;
+  --focus: var(--brand); --chrome: oklch(.4 .04 50);
+  --seal: var(--brand); --ornament: var(--brand); --or: oklch(.8 .12 85);
+  --gap: var(--esp-5);
 }
-.theme-taverne[data-density="compact"] { --gap: 16px; }
+.theme-taverne { --teinte: 85; --chroma: .14; --teinte-2: 50; --chroma-2: .05; }
+.theme-mimique { --teinte: 10; --chroma: .14; --teinte-2: 85; --chroma-2: .15;
+  --teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='14' viewBox='0 0 15 14'%3E%3Cpath d='M0 0 L7.5 12 L15 0 Z' fill='%23fff8e8' stroke='%235a1426' stroke-width='1'/%3E%3C/svg%3E"); }
+.theme-atelier-lefty { --teinte: 60; --chroma: .13; --teinte-2: 45; --chroma-2: .1; }
+:is(.theme-taverne, .theme-mimique, .theme-atelier-lefty)[data-density="compact"] { --gap: var(--esp-4); }
+/* les dents du coffre, sous l'en-tête (Le Mimique) */
+.theme-mimique .top::before { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + var(--edge-h)); height: 14px; background: var(--teeth) repeat-x 0 0 / 15px 14px; pointer-events: none; }
+.theme-mimique #view { padding-top: calc(var(--edge-h) + 22px); }

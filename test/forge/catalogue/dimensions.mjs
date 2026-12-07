@@ -52,16 +52,28 @@ const lum = (hex) => {
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
     .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
 };
+/** « oklch(L C H) » littéral (3.0 : couleurs des familles de thèmes) en « #rrggbb » ; null si ce n'est pas un littéral. */
+export function oklchHex(v) {
+  const m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*(?:\/[^)]*)?\)$/.exec(String(v).trim());
+  if (!m) return null;
+  const L = Number(m[1]) / (m[2] ? 100 : 1), C = Number(m[3]), H = Number(m[4]) * Math.PI / 180;
+  const a = C * Math.cos(H), b = C * Math.sin(H);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  const lin = [4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * mm + 1.7076147010 * s];
+  return '#' + lin.map((x) => Math.min(1, Math.max(0, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055))).map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
 /** Rapport de contraste WCAG entre deux couleurs « #rrggbb ». */
 export function contraste(a, b) { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); }
 
-/** Thèmes du client (web/src/themes/*.css, sauf base.css) et leur plus faible contraste texte/fond. */
+/** Thèmes du client (web/src/themes/*.css, sauf base.css) et leur plus faible contraste texte/fond. 3.0 : un fichier par
+    famille de thèmes, nommé d'après son thème chef de file (donc un identifiant de thème valable). */
 export function themes(racine = RACINE) {
   const dir = path.join(racine, 'web', 'src', 'themes');
   const out = [];
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.css') && x !== 'base.css').sort()) {
     const css = fs.readFileSync(path.join(dir, f), 'utf8');
-    const brut = (n) => new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{3,6})\\b`).exec(css)?.[1] || null;
+    // valeur littérale (hexadécimal, ou OKLCH des familles 3.0) ; une valeur dérivée (var(), teinte du thème) est ignorée
+    const brut = (n) => { const m = new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{3,6}\\b|oklch\\([^)]*\\))`).exec(css)?.[1] || null; return m && m.startsWith('oklch') ? oklchHex(m) : m; };
     // texte posé sur le fond : --bg-ink / --bg-muted quand le thème les donne (sinon --ink / --muted, comme base.css)
     const v = (n) => brut(n) || (n === 'bg-ink' ? brut('ink') : n === 'bg-muted' ? brut('muted') : null);
     const couples = [['bg-ink', 'bg'], ['bg-muted', 'bg'], ['ink', 'surface'], ['muted', 'surface'], ['brand', 'surface'], ['bad', 'surface'], ['warn', 'surface'], ['tab-ink', 'tab-bg'], ['nav-ink', 'nav-bg']];

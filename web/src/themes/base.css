@@ -43,8 +43,8 @@
   --on-bad: var(--bad);
   --edge-h: 6px;
   --text-scale: 1;
-  --gap: 14px;
-  --pad: 16px;
+  --gap: var(--esp-4);
+  --pad: var(--esp-4);
   --tabs-h: 64px;
   --top-h: 48px;
   --rail-w: 72px;
@@ -54,8 +54,8 @@
   /* ---- composants (2.0), valeurs par défaut dérivées des primitifs */
   --font-num: var(--font-body);
   --elev-1: var(--shadow);
-  --elev-2: 0 2px 4px rgb(0 0 0 / .08), 0 10px 24px rgb(0 0 0 / .14);
-  --elev-3: 0 -8px 32px rgb(0 0 0 / .28);
+  --elev-2: var(--prof-2);
+  --elev-3: var(--prof-4);
   --sheet-radius: clamp(14px, calc(var(--radius) + 8px), 24px);
   --hud-bg: var(--surface);
   --hud-ink: var(--ink);
@@ -70,8 +70,11 @@
   --dur-1: calc(120ms * var(--motion-scale));
   --dur-2: calc(200ms * var(--motion-scale));
   --dur-3: calc(320ms * var(--motion-scale));
-  /* échelle typographique : téléphone (rapport 1,2) ; PC (1,25) plus bas. Corps 16 px au téléphone, aucun libellé < 13 px */
-  --fs-0: .8125rem; --fs-1: .875rem; --fs-2: 1rem; --fs-3: 1.1875rem; --fs-4: 1.4375rem; --fs-5: 1.75rem; --fs-6: 2.125rem;
+  /* échelle typographique fluide (3.0) : du téléphone (rapport 1,2 à 390 px) au PC (1,25 à 1366 px). Corps 16 px au
+     téléphone, aucun libellé < 13 px ; la part en rem suit la taille du texte choisie */
+  --fs-0: .8125rem; --fs-1: .875rem; --fs-2: 1rem;
+  --fs-3: clamp(1.1875rem, 1.1625rem + .1025vw, 1.25rem); --fs-4: clamp(1.4375rem, 1.3875rem + .205vw, 1.5625rem);
+  --fs-5: clamp(1.75rem, 1.675rem + .307vw, 1.9375rem); --fs-6: clamp(2.125rem, 2rem + .512vw, 2.4375rem);
   /* ---- ambiance de nuit : chaque primitif assombri (fonds) ou adouci et réchauffé (encres), quel que soit le thème */
   --n-veil: rgb(12 9 7 / .84);
   --n-bg: color-mix(in srgb, var(--bg) 14%, #0f0c0a);
@@ -81,7 +84,7 @@
   --n-ink: color-mix(in srgb, var(--ink) 8%, #eadfcb);
   --n-muted: color-mix(in srgb, var(--muted) 12%, #bdae96);
   --n-line: color-mix(in srgb, var(--line) 18%, #3d332a);
-  --n-brand: color-mix(in srgb, var(--brand) 38%, #f3d7ac);
+  --n-brand: color-mix(in srgb, var(--brand) 32%, #f3d7ac);
   --n-brand-ink: #1a120a;
   --n-bg-brand: color-mix(in srgb, var(--bg-brand) 38%, #f3d7ac);
   --n-accent: color-mix(in srgb, var(--accent) 40%, #f3c58a);
@@ -104,9 +107,60 @@
 :root[data-text="s"] { --text-scale: .9; }
 :root[data-text="l"] { --text-scale: 1.12; }
 :root[data-text="xl"] { --text-scale: 1.25; }
-:root[data-density="compact"] { --gap: 10px; --pad: 12px; }
-@media (min-width: 900px) {
-  :where(:root, [class*="theme-"]) { --fs-0: .8125rem; --fs-1: .875rem; --fs-2: 1rem; --fs-3: 1.25rem; --fs-4: 1.5625rem; --fs-5: 1.9375rem; --fs-6: 2.4375rem; }
+:root[data-density="compact"] { --gap: var(--esp-2); --pad: var(--esp-3); }
+
+/* ------------------------------------------------------------ jetons « Atelier » (3.0, VP1 ; docs/DIRECTION_ARTISTIQUE.md)
+   Les noms de la 2.x restent les noms publics (--bg, --surface, --ink, --brand…, --gap, --pad, --elev-*, --fs-*). Une famille
+   de thèmes (src/themes/<chef de file>.css) écrit ses couleurs en OKLCH et fixe les clartés ; un thème n'y ajoute que ses
+   teintes : --teinte / --chroma (accent), --teinte-2 / --chroma-2 (ornements, cire), --teinte-tete / --chroma-tete (en-tête). */
+:where(:root, [class*="theme-"]) {
+  --teinte: 258; --chroma: .1; --teinte-2: 20; --chroma-2: .15;
+  --teinte-tete: var(--teinte); --chroma-tete: var(--chroma);
+  /* espacements : grille de 4 px */
+  --esp-1: 4px; --esp-2: 8px; --esp-3: 12px; --esp-4: 16px; --esp-5: 20px; --esp-6: 24px; --esp-8: 32px; --esp-10: 40px; --esp-12: 48px;
+  /* profondeur : 5 niveaux, chacun une ombre de contact nette + une ombre portée douce, teintées par la famille (--ombre) ;
+     --reflet : arête haute éclairée (la lumière vient d'en haut à gauche) */
+  --ombre: oklch(.3 .03 60);
+  --reflet: inset 0 1px 0 oklch(1 0 0 / .45);
+  --prof-0: 0 1px 0 color-mix(in oklch, var(--ombre) 12%, transparent);
+  --prof-1: 0 1px 1px color-mix(in oklch, var(--ombre) 14%, transparent), 0 2px 6px color-mix(in oklch, var(--ombre) 9%, transparent), 0 8px 18px -8px color-mix(in oklch, var(--ombre) 16%, transparent);
+  --prof-2: 0 1px 2px color-mix(in oklch, var(--ombre) 18%, transparent), 0 4px 10px color-mix(in oklch, var(--ombre) 12%, transparent), 0 16px 30px -10px color-mix(in oklch, var(--ombre) 24%, transparent);
+  --prof-3: 0 2px 4px color-mix(in oklch, var(--ombre) 20%, transparent), 0 10px 22px color-mix(in oklch, var(--ombre) 16%, transparent), 0 26px 52px -14px color-mix(in oklch, var(--ombre) 32%, transparent);
+  --prof-4: 0 -2px 8px color-mix(in oklch, var(--ombre) 16%, transparent), 0 -12px 36px color-mix(in oklch, var(--ombre) 26%, transparent), 0 20px 56px color-mix(in oklch, var(--ombre) 30%, transparent);
+  /* matières (VP2) : --matiere (fond de page), --matiere-carte (cartes, modules, feuilles) ; « none » = sans grain */
+  --matiere: none; --matiere-carte: none;
+  /* ornements : or des bords dorés, cire des cachets */
+  --or: oklch(.74 .11 82); --cire: var(--seal, var(--accent));
+  /* typographie (VP21) : petites capitales, chiffres gravés, approche des grands titres */
+  --font-sc: var(--font-title); --sc-case: none; --titre-approche: -.01em;
+  --font-titre-petit: var(--font-title); --titre-petit-graisse: var(--title-weight, 700);
+  --grave-clair: oklch(1 0 0 / .55); --grave-sombre: oklch(0 0 0 / .22);
+}
+/* Grains procéduraux (SVG feTurbulence, quelques centaines d'octets) : bruit fractal ramené à une couleur et à une opacité
+   plafonnée par la ligne alpha de feColorMatrix (« a 0 0 0 e » : opacité = a × bruit + e, au plus a + e). Sur une surface
+   claire, au plus 0,06 (le contraste mesuré sur la couleur de la surface reste vrai : test/web/atelier.test.js) ; sur une
+   surface sombre, le grain ne fait qu'assombrir (le contraste des encres claires ne peut que monter). */
+:root {
+  --grain-papier: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .28 0 0 0 0 .2 0 0 0 0 .1 .09 0 0 0 -.03'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-parchemin: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='t'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .27 0 0 0 0 .08 .07 0 0 0 -.045'/></filter><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.04 .9' numOctaves='2' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .08 .07 0 0 0 -.035'/></filter><rect width='100%' height='100%' filter='url(%23t)'/><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+  --grain-nuit: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 .02 0 0 0 0 .06 .3 0 0 0 -.1'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-pierre: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.22'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-bois: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.006 .16' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .05 0 0 0 0 .02 0 0 0 0 0 .7 0 0 0 -.3'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-ardoise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.7 .45' numOctaves='3' seed='5' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 .02 0 0 0 0 .02 .36 0 0 0 -.14'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-cuir: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='turbulence' baseFrequency='.32' numOctaves='2' seed='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0 0 0 -.12'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-velours: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.02' numOctaves='3' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .02 0 0 0 0 0 0 0 0 0 .08 .5 0 0 0 -.2'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+}
+/* Repli sRGB (navigateur sans OKLCH) : palette Registre en hexadécimal, sobre mais lisible, quel que soit le thème choisi. */
+@supports not (color: oklch(0 0 0)) {
+  :root[class], [class*="theme-"][class] {
+    color-scheme: light; --bg: #ebe3cf; --texture: #ebe3cf; --surface: #fcf8ee; --surface2: #f2ead8; --ink: #1a2335; --muted: #4c5568; --line: #d9ccb0;
+    --bg-ink: #1a2335; --bg-muted: #465063; --bg-brand: #22467a; --bg-bad: #ab2a1f; --brand: #22467a; --brand-ink: #ffffff; --accent: #a3192e;
+    --good: #2f6d3b; --ok: #2a6636; --warn: #855000; --bad: #ab2a1f; --on-solid: #ffffff; --chip: #ece2cb; --chip-ink: #1a2335;
+    --header-bg: #fcf8ee; --header-ink: #1a2335; --header-edge: #a3192e; --emblem-bg: #a3192e; --motif-color: #fff3e6;
+    --tab-bg: #fcf8ee; --tab-ink: #4c5568; --tab-on: #a3192e; --nav-bg: #1e2a41; --nav-ink: #f1e9d8; --priv-bg: #f8eedb; --priv-border: 2px dashed #8a6a2c;
+    --focus: #1f56b8; --chrome: #fcf8ee; --seal: #a3192e; --ornament: #8a6a2c; --shadow: 0 1px 2px rgb(70 50 20 / .12); --border: 1px solid #ddd0b4;
+    --matiere: none; --matiere-carte: none;
+  }
 }
 
 /* ------------------------------------------------------------ socle */
@@ -121,6 +175,8 @@ html { font-size: calc((100% + var(--body-size, 16px) - 16px) * var(--text-scale
 body { margin: 0; min-height: 100dvh; color: var(--ink); font: 1rem/1.5 var(--font-body); overflow-x: clip; -webkit-font-smoothing: antialiased; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--texture, var(--bg)); pointer-events: none; }
 h1, h2, h3, h4 { font-family: var(--font-title); font-weight: var(--title-weight, 700); line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
+/* petits titres : la police de texte dans les familles à titres décoratifs (lisibles seulement en grand, charte § 6) */
+h3, h4 { font-family: var(--font-titre-petit); font-weight: var(--titre-petit-graisse); }
 h1 { font-size: var(--fs-5); } h2 { font-size: var(--fs-3); } h3 { font-size: 1.0625rem; } h4 { font-size: var(--fs-2); }
 p { margin: .45em 0; }
 a { color: var(--on-brand); text-underline-offset: 2px; }

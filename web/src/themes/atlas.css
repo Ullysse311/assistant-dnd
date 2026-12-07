@@ -1,27 +1,39 @@
-/* 2 · Atlas du cartographe (sérieux) : encre bleue sur papier sépia, quadrillage et rose des vents.
-   Jetons repris tels quels de la planche Claude Design (T02-atlas). */
-.theme-atlas {
+/* Famille « Atlas » (3.0) : la carte du cartographe. Encre sur papier sépia, quadrillage léger, échelle graphique sous
+   l'en-tête, rose des vents pour emblème. Titres en Marcellus SC, texte en Spectral.
+   Thèmes : Atlas (bleu d'encre, rouge de repère), Aldwyn (or, en-tête bleu ciel), Saz (mousse, terre). */
+.theme-atlas, .theme-aldwyn, .theme-saz {
   color-scheme: light;
-  --bg: #e3d6b5;
-  --texture: repeating-linear-gradient(0deg, rgba(31,78,121,.07) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(31,78,121,.07) 0 1px, transparent 1px 44px), radial-gradient(circle at 70% 30%, #f1e8d2, #e3d6b5 80%);
-  --surface: #f6efdc; --surface2: #ece1c4;
-  --ink: #1f2b36; --muted: #4a5764; --line: #b9a67c;
-  --bg-ink: #1f2b36; --bg-muted: #4a5764;
-  --brand: #1f4e79; --brand-ink: #ffffff; --accent: #9b2c1d;
-  --good: #2d6a4f; --ok: #2d6a4f; --warn: #7a4f00; --bad: #9b2c1d; --on-solid: #ffffff;
-  --chip: #e3e9ef; --chip-ink: #1f3550;
-  --font-title: "Marcellus SC", "Marcellus", Georgia, serif; --title-weight: 400;
-  --font-body: "Spectral", "Lora", Georgia, serif; --body-size: 15px;
+  --bg: oklch(.878 .046 89);
+  --matiere: var(--grain-papier);
+  --texture: var(--matiere), repeating-linear-gradient(0deg, oklch(.42 .07 250 / .07) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, oklch(.42 .07 250 / .07) 0 1px, transparent 1px 44px), radial-gradient(circle at 70% 30%, oklch(.94 .03 88 / .9), transparent 80%), var(--bg);
+  --surface: oklch(.953 .026 90); --surface2: oklch(.911 .04 90);
+  --matiere-carte: var(--grain-papier);
+  --ink: oklch(.283 .026 246); --muted: oklch(.44 .027 248); --line: oklch(.731 .061 86);
+  --bg-ink: var(--ink); --bg-muted: oklch(.42 .027 248);
+  --brand: oklch(.42 var(--chroma) var(--teinte)); --brand-ink: oklch(.99 .005 var(--teinte));
+  --accent: oklch(.45 var(--chroma-2) var(--teinte-2));
+  --good: oklch(.48 .1 150); --ok: oklch(.46 .1 150); --warn: oklch(.48 .11 70); --bad: oklch(.45 .15 30); --on-solid: oklch(.995 0 0);
+  --chip: oklch(.93 .02 var(--teinte)); --chip-ink: oklch(.33 .06 var(--teinte));
+  --font-title: "Marcellus SC", Georgia, serif; --title-weight: 400;
+  --font-body: "Spectral", Georgia, serif; --body-size: 16px;
+  --font-num: "Spectral", Georgia, serif; --font-sc: "Marcellus SC", Georgia, serif;
+  --titre-approche: .02em;
   --radius: 2px;
-  --shadow: 0 1px 0 #cbbb94, 0 6px 14px rgba(40,50,60,.12);
-  --border: 1px solid #b9a67c;
-  --header-bg: linear-gradient(180deg, #1f4e79, #163a5a); --header-ink: #f4efe2;
-  --header-edge: repeating-linear-gradient(90deg, #1f2b36 0 22px, #f6efdc 22px 44px);
-  --emblem-bg: #f6efdc; --motif-color: #1f4e79;
-  --tab-bg: #efe6cf; --tab-ink: #4a5764; --tab-on: #1f4e79;
-  --nav-bg: #ece1c4; --nav-ink: #1f2b36;
-  --priv-border: 2px dashed #9b2c1d; --priv-bg: #f8efe0;
+  --ombre: oklch(.3 .03 240); --reflet: inset 0 1px 0 oklch(1 0 0 / .5);
+  --shadow: var(--reflet), var(--prof-1);
+  --border: 1px solid var(--line);
+  --header-bg: linear-gradient(180deg, oklch(.42 var(--chroma-tete) var(--teinte-tete)), oklch(.34 var(--chroma-tete) var(--teinte-tete)));
+  --header-ink: oklch(.96 .015 90);
+  --header-edge: repeating-linear-gradient(90deg, var(--ink) 0 22px, var(--surface) 22px 44px); --edge-h: 4px;
+  --emblem-bg: var(--surface); --motif-color: var(--brand);
+  --tab-bg: oklch(.935 .03 90); --tab-ink: var(--muted); --tab-on: var(--brand);
+  --nav-bg: oklch(.911 .04 90); --nav-ink: var(--ink);
+  --priv-border: 2px dashed var(--accent); --priv-bg: oklch(.96 .02 70);
   --portrait-radius: 50%;
-  --focus: #1f4e79; --chrome: #1f4e79;
+  --focus: var(--brand); --chrome: oklch(.42 var(--chroma-tete) var(--teinte-tete));
+  --seal: var(--accent); --ornament: oklch(.5 .08 75); --or: oklch(.7 .11 82);
 }
-.theme-atlas .view-h h1 { letter-spacing: .02em; }
+.theme-atlas { --teinte: 249; --chroma: .09; --teinte-2: 30; --chroma-2: .15; }
+.theme-aldwyn { --teinte: 83; --chroma: .1; --teinte-2: 252; --chroma-2: .126; --teinte-tete: 252; --chroma-tete: .126; }
+.theme-saz { --teinte: 139; --chroma: .1; --teinte-2: 50; --chroma-2: .1; }
+:is(.theme-atlas, .theme-aldwyn, .theme-saz) .view-h h1 { letter-spacing: .02em; }

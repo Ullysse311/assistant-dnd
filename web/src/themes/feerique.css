@@ -1,29 +1,39 @@
-/* 4 · Nuit féerique (sérieux) : bleu de minuit, argent et lucioles.
-   Jetons repris tels quels de la planche Claude Design (T04-nuit). */
-.theme-feerique {
+/* Famille « Nuit féerique » (3.0) : bleu de minuit, argent et lucioles. Velours constellé, filet de lumière sous
+   l'en-tête, halos doux. Titres en Cormorant SC, texte en Mulish.
+   Thèmes : Nuit féerique (lavande, lucioles), Joe (violet psionique, turquoise). */
+.theme-feerique, .theme-joe {
   color-scheme: dark;
-  --bg: #0f1630;
-  --texture: radial-gradient(2px 2px at 18% 22%, #fff6c4 50%, transparent 52%), radial-gradient(1.5px 1.5px at 72% 38%, #fff6c4 50%, transparent 52%), radial-gradient(1.5px 1.5px at 42% 78%, #d9e6ff 50%, transparent 52%), radial-gradient(2px 2px at 88% 82%, #fff6c4 50%, transparent 52%), radial-gradient(1.5px 1.5px at 8% 60%, #fff6c4 50%, transparent 52%), radial-gradient(ellipse at 50% 0%, #22346a 0, #0f1630 70%);
-  --surface: #18224a; --surface2: #202c5a;
-  --ink: #eef2ff; --muted: #b9c4e6; --line: #33447e;
-  --bg-ink: #eef2ff; --bg-muted: #b9c4e6;
-  --brand: #cdbcff; --brand-ink: #17122e; --accent: #fff6c4;
-  --good: #93e2bb; --ok: #93e2bb; --warn: #ffd479; --bad: #ff9aa8; --on-solid: #17122e;
-  --chip: #26336a; --chip-ink: #e8ecff;
-  --font-title: "Cormorant SC", "Cormorant Garamond", Georgia, serif; --title-weight: 700;
-  --font-body: "Mulish", "Nunito", system-ui, sans-serif; --body-size: 15px;
+  --bg: oklch(.21 .052 270);
+  --matiere: var(--grain-velours);
+  --texture: var(--matiere), radial-gradient(2px 2px at 18% 22%, oklch(.97 .07 var(--teinte-2)) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 72% 38%, oklch(.97 .07 var(--teinte-2)) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 42% 78%, oklch(.93 .03 265) 50%, transparent 52%), radial-gradient(2px 2px at 88% 82%, oklch(.97 .07 var(--teinte-2)) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 8% 60%, oklch(.97 .07 var(--teinte-2)) 50%, transparent 52%), radial-gradient(ellipse at 50% 0%, oklch(.36 .1 var(--teinte)) 0, var(--bg) 70%);
+  --surface: oklch(.267 .075 270); --surface2: oklch(.309 .084 270);
+  --matiere-carte: var(--grain-velours);
+  --ink: oklch(.962 .018 272); --muted: oklch(.823 .049 271); --line: oklch(.403 .1 269);
+  --bg-ink: var(--ink); --bg-muted: var(--muted);
+  --brand: oklch(.82 var(--chroma) var(--teinte)); --brand-ink: oklch(.22 .06 var(--teinte));
+  --accent: oklch(.93 var(--chroma-2) var(--teinte-2));
+  --good: oklch(.85 .1 160); --ok: oklch(.85 .1 160); --warn: oklch(.87 .11 85); --bad: oklch(.78 .12 10); --on-solid: oklch(.2 .05 290);
+  --chip: oklch(.342 .097 270); --chip-ink: oklch(.95 .02 272);
+  --font-title: "Cormorant SC", Georgia, serif; --title-weight: 700;
+  --font-body: "Mulish", system-ui, sans-serif; --body-size: 16px;
+  --font-num: "Cormorant SC", Georgia, serif; --font-sc: "Cormorant SC", Georgia, serif;
   --radius: 16px;
-  --shadow: 0 0 0 1px rgba(205,188,255,.12), 0 10px 30px rgba(5,8,25,.6), 0 0 24px rgba(205,188,255,.10);
-  --border: 1px solid #33447e;
-  --header-bg: radial-gradient(ellipse at 30% 0%, #2c3f80, #141d42 75%); --header-ink: #f3eeff;
-  --header-edge: linear-gradient(90deg, transparent, #cdbcff, transparent);
-  --emblem-bg: #0f1630; --motif-color: #e9dcff;
-  --tab-bg: #121a3c; --tab-ink: #b9c4e6; --tab-on: #cdbcff;
-  --nav-bg: #121a3c; --nav-ink: #eef2ff;
-  --priv-border: 1.5px dashed #cdbcff; --priv-bg: #1c2350;
+  --ombre: oklch(.1 .05 275); --reflet: inset 0 1px 0 oklch(1 0 0 / .06);
+  --grave-clair: oklch(1 0 0 / .1); --grave-sombre: oklch(0 0 0 / .5);
+  --shadow: var(--reflet), 0 0 0 1px color-mix(in oklch, var(--brand) 14%, transparent), var(--prof-1), 0 0 24px color-mix(in oklch, var(--brand) 9%, transparent);
+  --border: 1px solid var(--line);
+  --header-bg: radial-gradient(ellipse at 30% 0%, oklch(.38 .1 var(--teinte-tete)), oklch(.26 .08 270) 75%); --header-ink: oklch(.96 .02 290);
+  --header-edge: linear-gradient(90deg, transparent, var(--brand), transparent); --edge-h: 3px;
+  --emblem-bg: var(--bg); --motif-color: oklch(.92 .05 var(--teinte));
+  --tab-bg: oklch(.235 .065 270); --tab-ink: var(--muted); --tab-on: var(--brand);
+  --nav-bg: oklch(.235 .065 270); --nav-ink: var(--ink);
+  --priv-border: 1.5px dashed var(--brand); --priv-bg: oklch(.28 .08 280);
   --portrait-radius: 50%;
-  --focus: #cdbcff; --chrome: #141d42;
+  --focus: var(--brand); --chrome: oklch(.26 .08 270);
+  --seal: var(--brand); --ornament: var(--accent); --or: oklch(.86 .08 90);
 }
-.theme-feerique .emblem { box-shadow: 0 0 0 2px var(--header-ink), 0 0 16px rgba(205,188,255,.35); }
-/* surlignage des résultats : l'accent clair à 38 % donnait un fond moyen (4,3:1 avec l'encre claire) ; 28 % garde ≥ 4,5:1 */
-.theme-feerique mark { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }
+.theme-feerique { --teinte: 296; --chroma: .09; --teinte-2: 100; --chroma-2: .08; }
+.theme-joe { --teinte: 300; --chroma: .15; --teinte-2: 180; --chroma-2: .12; }
+:is(.theme-feerique, .theme-joe) .emblem { box-shadow: 0 0 0 2px var(--header-ink), 0 0 16px color-mix(in oklch, var(--brand) 35%, transparent); }
+/* surlignage des résultats : l'accent clair à 28 % garde ≥ 4,5:1 avec l'encre claire */
+:is(.theme-feerique, .theme-joe) mark { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }

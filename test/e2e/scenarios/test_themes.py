@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Thèmes : test de contrat du système de design 2.0.
-- Contraste AA calculé pour chaque thème (les 18 de la 1.x, Registre et Registre de nuit), le jour ET avec l'ambiance de
+- Contraste AA calculé pour chaque thème (les 18 de la 1.x, Registre et Registre de nuit ; 3.0 : huit familles + un accent,
+  couleurs en OKLCH ramenées en sRGB), le jour ET avec l'ambiance de
   nuit ([data-ambient="night"]) : texte ≥ 4,5:1, repères d'interface ≥ 3:1, y compris les jetons des nouveaux composants
   (bandeau du personnage, onglets d'espace, signet de la barre).
 - Chaque thème appliqué sans débordement horizontal à 360, 390, 768 et 1366 px, sur la fiche (bandeau, onglets de
@@ -41,16 +42,26 @@ RESOLVE = r'''([id, night]) => {
   const host = document.createElement('div'); if (night) host.className = 'ambient-probe'; box.appendChild(host);
   const probe = document.createElement('span'); host.appendChild(probe); document.body.appendChild(box);
   const cs = getComputedStyle(host);
-  const color = (v) => { probe.style.color = ''; probe.style.color = v; return getComputedStyle(probe).color; };
+  // couleur calculée, ramenée en sRGB « rgba(r, g, b, a) » (3.0 : les familles sont en OKLCH ; un canevas d'un pixel convertit)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g2 = cv.getContext('2d', { willReadFrequently: true });
+  const color = (v) => {
+    probe.style.color = ''; probe.style.color = v; const c = getComputedStyle(probe).color;
+    if (/^rgba?\(/.test(c)) return c;
+    const a = /\/\s*([\d.]+)(%%?)\s*\)$/.exec(c); const alpha = a ? Number(a[1]) / (a[2] ? 100 : 1) : 1;
+    g2.clearRect(0, 0, 1, 1); g2.fillStyle = '#000'; g2.fillStyle = c.replace(/\s*\/\s*[\d.]+%%?\s*\)$/, ')'); g2.fillRect(0, 0, 1, 1);
+    const d = g2.getImageData(0, 0, 1, 1).data; return `rgba(${d[0]}, ${d[1]}, ${d[2]}, ${alpha})`;
+  };
   const names = %s;
   const out = {};
   for (const n of names) {
     if (n.startsWith('grad:') || n.startsWith('tex:')) {
       const raw = cs.getPropertyValue(n.split(':')[1]).trim();
       // couches « points » ou « étoiles » (quelques pixels) et réglures (1 px) : décoratives, ignorées
-      const layers = raw.split(/,(?![^(]*\))(?=\s*(?:radial|linear|repeating|#|rgb))/);
+      const layers = raw.split(/,(?![^(]*\))(?=\s*(?:radial|linear|repeating|#|rgb|url))/);
       const big = layers.filter((l) => !/(\d(\.\d+)?px\s*,\s*transparent|\d(\.\d+)?px \d(\.\d+)?px at|0 0 \/ \d+px|transparent 0 \d+px)/.test(l)).join(',');
-      out[n] = (big.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) || []).map(color);
+      // grain des matières (url(data:…feTurbulence…), 3.0) : sans couleur de fond, ignoré ; couleurs en hex, rgb ou oklch
+      const flat = big.replace(/url\("[^"]*"\)/g, '');
+      out[n] = (flat.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)/g) || []).map(color);
     } else out[n] = color('var(' + n + ')');
   }
   out.bg = color('var(--bg)');

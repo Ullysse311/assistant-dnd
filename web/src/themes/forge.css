@@ -1,28 +1,38 @@
-/* 3 · Forge naine (sérieux) : pierre taillée, runes gravées et braise qui couve.
-   Jetons repris tels quels de la planche Claude Design (T03-forge). */
-.theme-forge {
+/* Famille « Forge » (3.0) : pierre taillée, métal et braise qui couve. Grain de pierre, liseré de métal chauffé sous
+   l'en-tête, boutons principaux qui rougeoient. Titres en Metamorphous (grands titres seulement), texte en Alegreya Sans.
+   Thèmes : Forge (braise), Tobin « Lefty » (laiton). */
+.theme-forge, .theme-tobin {
   color-scheme: dark;
-  --bg: #1d1b1a;
-  --texture: radial-gradient(ellipse at 50% 115%, rgba(232,116,42,.28), transparent 60%), repeating-linear-gradient(45deg, #24211f 0 2px, #1d1b1a 2px 7px);
-  --surface: #2a2725; --surface2: #35302d;
-  --ink: #f3ebe1; --muted: #c9baa8; --line: #4d4540;
-  --bg-ink: #f3ebe1; --bg-muted: #c9baa8;
-  --brand: #f08238; --brand-ink: #1b0f07; --accent: #ffb066; /* braise un peu plus claire : texte orange ≥ 4,5:1 aussi sur --surface2 */
-  --good: #9cc777; --ok: #9cc777; --warn: #f0b54a; --bad: #ff8a7a; --on-solid: #1b0f07;
-  --chip: #3b3531; --chip-ink: #f3ebe1;
-  --font-title: "Metamorphous", "Cinzel", Georgia, serif; --title-weight: 400;
-  --font-body: "Alegreya Sans", "Fira Sans", system-ui, sans-serif; --body-size: 16px;
+  --bg: oklch(.224 .004 48.6);
+  --matiere: var(--grain-pierre);
+  --texture: var(--matiere), radial-gradient(ellipse at 50% 115%, oklch(.68 .16 var(--teinte) / .22), transparent 60%), var(--bg);
+  --surface: oklch(.275 .006 56); --surface2: oklch(.313 .009 53);
+  --matiere-carte: var(--grain-pierre);
+  --ink: oklch(.944 .016 73.7); --muted: oklch(.797 .03 72.4); --line: oklch(.397 .014 54);
+  --bg-ink: var(--ink); --bg-muted: var(--muted);
+  --brand: oklch(.76 var(--chroma) var(--teinte)); --brand-ink: oklch(.2 .03 var(--teinte));
+  --accent: oklch(.8 var(--chroma-2) var(--teinte-2));
+  --good: oklch(.8 .12 135); --ok: oklch(.8 .12 135); --warn: oklch(.8 .13 75); --bad: oklch(.74 .14 28); --on-solid: oklch(.18 .02 50);
+  --chip: oklch(.334 .011 56); --chip-ink: var(--ink);
+  --font-title: "Metamorphous", Georgia, serif; --title-weight: 400; --font-titre-petit: var(--font-body); --titre-petit-graisse: 700;
+  --font-body: "Alegreya Sans", system-ui, sans-serif; --body-size: 16px;
+  --font-num: "Alegreya Sans", system-ui, sans-serif; --font-sc: "Alegreya Sans", system-ui, sans-serif; --sc-case: small-caps;
   --radius: 3px;
-  --shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 20px rgba(0,0,0,.45);
-  --border: 2px solid #4d4540;
-  --header-bg: linear-gradient(180deg, #3a2f28, #241e1a); --header-ink: #ffd9b8;
-  --header-edge: linear-gradient(90deg, #7a3510, #ffb066, #e8742a, #7a3510);
-  --emblem-bg: #1d1b1a; --motif-color: #e8742a;
-  --tab-bg: #211e1c; --tab-ink: #c9baa8; --tab-on: #ffb066;
-  --nav-bg: #232020; --nav-ink: #f3ebe1;
-  --priv-border: 2px dashed #e8742a; --priv-bg: #2f2622;
+  --ombre: oklch(.06 0 0); --reflet: inset 0 1px 0 oklch(1 0 0 / .07);
+  --grave-clair: oklch(1 0 0 / .08); --grave-sombre: oklch(0 0 0 / .55);
+  --shadow: var(--reflet), var(--prof-1);
+  --border: 2px solid var(--line);
+  --header-bg: linear-gradient(180deg, oklch(.33 .02 50), oklch(.26 .015 50)); --header-ink: oklch(.9 .05 var(--teinte));
+  --header-edge: linear-gradient(90deg, oklch(.42 .1 var(--teinte)), oklch(.8 .13 var(--teinte)), oklch(.68 .15 var(--teinte)), oklch(.42 .1 var(--teinte))); --edge-h: 4px;
+  --emblem-bg: var(--bg); --motif-color: var(--brand);
+  --tab-bg: oklch(.235 .005 50); --tab-ink: var(--muted); --tab-on: var(--brand);
+  --nav-bg: oklch(.24 .005 50); --nav-ink: var(--ink);
+  --priv-border: 2px dashed var(--brand); --priv-bg: oklch(.3 .015 40);
   --portrait-radius: 6px;
-  --focus: #ffb066; --chrome: #3a2f28;
+  --focus: var(--brand); --chrome: oklch(.33 .02 50);
+  --seal: var(--brand); --ornament: var(--accent); --or: oklch(.78 .11 82);
 }
+.theme-forge { --teinte: 51; --chroma: .15; --teinte-2: 60; --chroma-2: .14; }
+.theme-tobin { --teinte: 85; --chroma: .11; --teinte-2: 85; --chroma-2: .06; }
 /* braise : les boutons principaux rougeoient légèrement */
-.theme-forge .btn.primary { box-shadow: 0 0 14px rgba(232,116,42,.28); }
+:is(.theme-forge, .theme-tobin) .btn.primary { box-shadow: var(--reflet), 0 0 14px color-mix(in oklch, var(--brand) 30%, transparent); }
