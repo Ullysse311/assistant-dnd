@@ -139,7 +139,7 @@ function summary(ctx, actor, row, d = dataOf(row)) {
     expedition: d.expeditionId ? expeditionInfo(ctx, actor, d.expeditionId) : null,
     current: cur ? { id: cur.id, title: cur.title } : null,
     scenes: d.scenes.map((s) => ({ id: s.id, title: s.title, status: s.status })),
-    totals: totals(d, t), unplayed: unplayed(d).length, from: d.from, to: d.to,
+    totals: totals(d, t), unplayed: unplayed(d).length, from: d.from, to: d.to, planned: d.planned,
   };
 }
 
@@ -380,7 +380,8 @@ function attachLive(ctx, actor, d) {
   if (!actor.isGm && !leadsExpedition(actor, ld.expeditionId)) return d;
   const cur = d.sessionId ? rowOf(ctx, d.sessionId) : null;
   if (cur && !cur.deleted_at && parseJson(cur.data).status !== 'planned') return d;
-  return { ...d, sessionId: live.id };
+  // la soirée planifiée reste notée (elle n'est plus « sans plan » dans la liste)
+  return { ...d, sessionId: live.id, planned: cur && !cur.deleted_at ? cur.id : d.planned };
 }
 
 /** Geste de conduite (scène suivante, commencer, jouée, passée, remise, indice trouvé, ordre, clore, rouvrir). */

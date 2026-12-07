@@ -22,6 +22,7 @@ const MJ_PANELS = {
   time: ['clock', 'tm.title'], inbox: ['mjInbox', 'mj.screen.inbox'], reveals: ['mjLetter', 'mj.screen.reveals'],
   enc: ['mjSwords', 'mj.screen.encounters'], prep: ['scroll', 'mj.screen.prep'], tv: ['mjScreen', 'marches.tv.title'],
   srd: ['book', 'mj.screen.compendium'],
+  scene: ['mjChecklist', 'scn.panel'], // 2.9 (M10) : scène en cours du plan de séance
 };
 /** Écran du MJ par défaut : tous les panneaux, en petit (trois colonnes au PC, deux sur tablette, une au téléphone). */
 export const mjDefault = () => ({ v: 2, active: 'pdef', pages: [{ id: 'pdef', name: '', def: true, from: 'default', layout: 'grid', cols: 3, widgets: ECRAN_MJ_PANELS.map((id) => ({ id: `w-${id}`, type: id, size: 's' })) }] });

@@ -11,7 +11,7 @@ import { esc } from '../core/util.js';
 import { t, th, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
 import { defaultPeriod, handoverOf, leadOf } from '../../../shared/gmteam.js';
-import { members, memberName, refreshEntries, entryHref } from './_mj.js';
+import { members, memberName, refreshEntries, entryHref, hasView } from './_mj.js';
 import { campaignToday, leadState, myGuestOutings, dayLabel } from './_equipe-mj-logic.js';
 
 export const gmKey = (ctx, id) => ctx.path(`/expeditions/${id}/gm`);
@@ -89,7 +89,7 @@ function panel(ctx, e) {
       <span class="small muted">${th('gmt.by', { name: n.ownerName || memberName(ctx, n.ownerId) })} · ${esc(ctx.fmtRel(n.updatedAt || n.createdAt))}</span></li>`).join('');
   const notesSec = `<section class="gt-sec" aria-labelledby="gt-${id}-n"><h4 id="gt-${id}-n">${th('gmt.notes')}</h4>
       ${notes ? `<ul class="gt-notes">${notes}</ul>` : `<p class="small muted">${th('gmt.notesNone')}</p>`}
-      ${st !== 'cancelled' ? `<div class="row wrap gt-btns"><button type="button" class="btn sm" data-a="gt-note" data-id="${id}">${icon('plus')}<span>${th('gmt.noteAdd')}</span></button></div>` : ''}</section>`;
+      ${st !== 'cancelled' ? `<div class="row wrap gt-btns"><button type="button" class="btn sm" data-a="gt-note" data-id="${id}">${icon('plus')}<span>${th('gmt.noteAdd')}</span></button>${hasView('scenes') ? `<a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'scenes', params: { exp: e.id } }))}">${icon('mjChecklist')}<span>${th('scn.expLink')}</span></a>` : ''}</div>` : ''}</section>`;
   // soirée de la sortie
   const s = v.session;
   const live = s && s.status === 'live';

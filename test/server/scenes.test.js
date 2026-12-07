@@ -148,6 +148,8 @@ test('pendant la soirée : plan retrouvé, scène suivante, temps passé, indice
   assert.equal(n1.body.current, s1);
   assert.equal(n1.body.status, 'live');
   assert.equal(n1.body.session.id, live, 'rattaché à la soirée lancée');
+  const sum = (await P.gm.get(S)).body;
+  assert.equal(sum.items.find((p) => p.id === plan.id).planned, planned, 'la soirée planifiée reste notée');
   ageScene(plan.id, 600);
   const n2 = (await P.gm.post(`${S}/${plan.id}/ops`, { op: 'next' })).body;
   assert.equal(n2.current, s2);

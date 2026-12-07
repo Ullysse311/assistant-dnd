@@ -30,7 +30,7 @@ export const LIMITS = { views: 12, panels: 40, name: 40, bytes: 16000, templates
 export const TYPE_RE = /^[a-z][a-z0-9-]{0,39}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 /** Panneaux de l'écran du MJ, dans l'ordre de l'écran par défaut (tous en « petit » : trois colonnes au PC). */
-export const ECRAN_MJ_PANELS = ['init', 'party', 'rolls', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'srd'];
+export const ECRAN_MJ_PANELS = ['init', 'party', 'scene', 'rolls', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'srd'];
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;

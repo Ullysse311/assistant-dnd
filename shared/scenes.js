@@ -7,6 +7,7 @@
    { v: 1,
      sessionId: id | null,      soirée rattachée (à venir, en cours ou finie)
      expeditionId: id | null,   sortie rattachée (le MJ invité de la sortie conduit son plan)
+     planned: id | null,        soirée planifiée pour laquelle il a été préparé, quand il passe à la soirée lancée
      status: 'draft' | 'live' | 'closed', startedAt, closedAt,
      current: idScène | null,   scène en cours
      scenes: [scène],           dans l'ordre du plan
@@ -114,6 +115,7 @@ export function cleanPlan(d) {
     v: 1,
     sessionId: isEntryId(src.sessionId) ? src.sessionId : null,
     expeditionId: isEntryId(src.expeditionId) ? src.expeditionId : null,
+    planned: isEntryId(src.planned) ? src.planned : null,
     status: PLAN_STATUS.includes(src.status) ? src.status : 'draft',
     startedAt: isIso(src.startedAt) ? src.startedAt : null,
     closedAt: isIso(src.closedAt) ? src.closedAt : null,

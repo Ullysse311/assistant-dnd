@@ -10,7 +10,8 @@
    2.2 (vues personnalisées, _vues.js) : le MJ range ses panneaux comme il veut (ordre, taille, masqués, grille ou
    colonnes) dans plusieurs vues ; sans réglage, l'écran par défaut (tous les panneaux, trois colonnes au PC).
    2.3 (lot « Soirée de jeu ») : panneau « Demandes de jet » (_jets.js) : demander un jet, suivre les réponses, « Qui
-   remarque ? ». */
+   remarque ? ».
+   2.9 (M10) : panneau « Scène en cours » (_scenes-live.js) : la scène du plan de séance de la soirée et ses gestes. */
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -31,6 +32,7 @@ import { srdRef } from './_peek.js';
 import { activePage, slotFrame, gridAttrs, isFolded } from '../core/dashboard.js';
 import { gmRequestsHtml, noticeHtml, jetsForms } from './_jets.js';
 import { pollPanelHtml } from './_sondage.js'; // sondage éclair (2.8, J8)
+import { currentBody as scenePanelBody, liveActions as sceneActions } from './_scenes-live.js'; // scène en cours (2.9, M10)
 import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { panelOn } from '../core/modules.js';
 // 2.6 (M13, plusieurs MJ) : notes partagées entre MJ et sorties à venir (« Mes sorties » / « Toutes ») dans le panneau
@@ -231,9 +233,11 @@ function compendiumPanel(ctx) {
 // ------------------------------------------------------------ demander un jet (2.3) et « Qui remarque ? »
 // sondage éclair (2.8) : en tête du panneau pendant la soirée (poser, suivre, fermer)
 const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${pollPanelHtml(ctx)}${gmRequestsHtml(ctx)}${noticeHtml(ctx)}`);
+// 2.9 (M10) : scène en cours du plan de séance (fiches de la scène, gestes d'un toucher, scène suivante, glissement)
+const scenePanel = (ctx) => panel(ctx, 'scene', 'mjChecklist', 'scn.panel', scenePanelBody(ctx, { panel: true }));
 
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
-const PANELS = { init: initiativePanel, party: partyPanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
+const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] };
@@ -288,6 +292,7 @@ export default {
     ...tvActions,
     ...outilsActions,
     ...tempsActions,
+    ...sceneActions,
   },
   forms: {
     ...tvForms,
