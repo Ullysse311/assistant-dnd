@@ -234,7 +234,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 ## 8. Useful settings
 <!-- aide: settings -->
 
-- **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
+- **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's; 3.0: themes are grouped into eight families, each with its own texture, fonts and ornaments, and every theme keeps its colour within it; the **Theme workshop** link, here or in Help, shows every button, card, gauge or banner in all eight families, by day and by candlelight), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3), **Your data** and **Delete my account** (below).
 - **Profile**: your display name, **My color** (it identifies you to the others: dice, presence, map), the app **Language** (English or French), your **Password**.

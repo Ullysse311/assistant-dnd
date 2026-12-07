@@ -1,0 +1,95 @@
+# -*- coding: utf-8 -*-
+"""Atelier (3.0, chantier atelier-design) : la page cachée #/atelier montre chaque composant du système de design dans
+les huit familles de thèmes, de jour et à la bougie ; tout texte mesurable y passe l'AA (4,5:1, 3:1 pour les icônes et
+les grands titres). Liens depuis l'Aide et les Réglages. États vides utiles (illustration, phrase, exemple, action) et
+erreurs utiles (cause, remède, « Réessayer ») sur les écrans du wiki et du MJ. Faux serveur (mode démo)."""
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast, first_campaign_dashboard
+
+FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne']
+COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'ruban', 'champ', 'liste', 'bandeau', 'ornement', 'vide']
+
+
+def open_atelier(b, w=1366, h=900):
+    ctx, p = new_page(b, w=w, h=h)
+    login(p)
+    go(p, '#/atelier')
+    p.wait_for_selector('#view .at-comp', timeout=8000)
+    settle(p, 300)
+    return ctx, p
+
+
+@test('atelier : chaque composant dans les huit familles, contraste AA de jour et à la bougie')
+def atelier_familles(b):
+    ctx, p = open_atelier(b)
+    for c in COMPOSANTS:
+        fams = p.eval_on_selector_all(f'#at-{c} .at-fam', '(els) => els.map((e) => Array.from(e.classList).find((x) => x.startsWith("theme-")))')
+        assert fams == ['theme-' + f for f in FAMILLES], f'{c} : {fams}'
+    # chaque panneau prend bien la police et le fond de sa famille (pas ceux de la page)
+    fonts = p.eval_on_selector_all('#at-type .at-in', '(els) => els.map((e) => getComputedStyle(e).fontFamily.split(",")[0])')
+    assert len(set(fonts)) >= 6, f'polices des familles : {fonts}'
+    bad = low_contrast(p)
+    assert not bad, f'contraste insuffisant (jour) : {bad}'
+    shot(p, 'atelier-jour-1366', full_page=False)
+    p.click('[data-a="at-mode"][data-v="nuit"]')
+    settle(p, 400)
+    assert p.eval_on_selector_all('#view .at-fam[data-ambient="night"] > .ambient-probe', '(els) => els.length') == len(COMPOSANTS) * len(FAMILLES)
+    bad = low_contrast(p)
+    assert not bad, f'contraste insuffisant (à la bougie) : {bad}'
+    shot(p, 'atelier-nuit-1366')
+    # un seul composant
+    p.select_option('select[data-bind="comp"]', 'ruban')
+    settle(p, 500)
+    assert p.eval_on_selector_all('#view .at-comp', '(els) => els.map((e) => e.id)') == ['at-ruban']
+    assert_clean(p, 'atelier')
+    ctx.close()
+
+
+@test('atelier : téléphone sans débordement, liens depuis l’Aide et les Réglages')
+def atelier_liens(b):
+    ctx, p = open_atelier(b, w=390, h=844)
+    no_overflow(p, 'atelier 390')
+    go(p, '#/settings/apparence')
+    settle(p, 400)
+    if not p.query_selector('#view a[href="#/atelier"]'):
+        go(p, '#/settings')
+        settle(p, 400)
+    assert p.query_selector('#view a[href="#/atelier"]'), 'lien Réglages → Atelier'
+    go(p, '#/campaigns')
+    p.click('a.ccard >> text=Mages de Toulouse')
+    settle(p, 500)
+    cid = p.evaluate("location.hash.split('/')[2]")
+    go(p, f'#/c/{cid}/aide')
+    p.wait_for_selector('#view [data-key="atelier"] a[href="#/atelier"]', timeout=8000)
+    p.click('#view [data-key="atelier"] a[href="#/atelier"]')
+    p.wait_for_selector('#view .at-comp', timeout=8000)
+    assert_clean(p, 'atelier liens')
+    ctx.close()
+
+
+@test('états vides et erreurs utiles : exemple et action, cause et remède, « Réessayer » qui relit')
+def vides_erreurs(b):
+    ctx, p = new_page(b, w=390, h=844)
+    login(p)
+    first_campaign_dashboard(p)
+    cid = p.evaluate("location.hash.split('/')[2]")
+    # erreur réseau sur un écran jamais chargé : cause + remède + Réessayer (pas un simple « Failed to fetch »)
+    p.evaluate('window.__GDG.api.mock.offline = true')
+    go(p, f'#/c/{cid}/citations')
+    p.wait_for_selector('#view .c-erreur', timeout=8000)
+    err = p.eval_on_selector('#view .c-erreur', '(e) => ({ code: e.dataset.code, cause: e.querySelector(".c-erreur-cause")?.textContent, remede: e.querySelector(".c-erreur-remede")?.textContent, retry: !!e.querySelector("[data-a=wk-retry], [data-a=mj-retry], [data-a=esp-retry]") })')
+    assert err['code'] == 'offline' and 'réseau' in err['cause'] and 'Wi-Fi' in err['remede'] and err['retry'], err
+    bad = low_contrast(p)
+    assert not bad, f'contraste de l’erreur : {bad}'
+    shot(p, 'erreur-utile-390')
+    p.evaluate('window.__GDG.api.mock.offline = false')
+    p.click('#view .c-erreur .c-erreur-a .btn')
+    p.wait_for_selector('#view .c-erreur', state='detached', timeout=8000)
+    # la démo n'a pas encore de citation : état vide utile (phrase, exemple, action ou formulaire au-dessus)
+    p.wait_for_selector('#view .c-vide', timeout=8000)
+    vide = p.eval_on_selector('#view .c-vide', '(e) => ({ t: e.querySelector(".c-vide-t")?.textContent, ex: e.querySelector(".c-vide-ex")?.textContent })')
+    assert vide['t'] and vide['ex'], vide
+    bad = low_contrast(p)
+    assert not bad, f'contraste de l’état vide : {bad}'
+    shot(p, 'etat-vide-390')
+    assert_clean(p, 'vides et erreurs')
+    ctx.close()

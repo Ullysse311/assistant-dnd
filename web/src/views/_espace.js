@@ -28,6 +28,7 @@ import { offersOf, CONFIRM_CODES } from './_g1-logic.js';
 import { physicalDice, askGiven } from './_soiree-des.js'; // chantier F : dés physiques (« J'ai lancé : __ »)
 import { afterRoll } from './_des-fx.js'; // dés animés : petite carte du lanceur et son des dés
 import { viewOn } from '../core/modules.js';
+import { erreurHtml } from './_vide.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -508,7 +509,7 @@ export const flavor = (ctx, suffix, fallback) => (has(`theme.${ctx.theme}.${suff
 /** État de chargement (squelette). */
 export const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[70, 100, 55, 85][i % 4]}%"></span>`).join('');
 /** Message d'erreur compréhensible avec bouton « Réessayer ». */
-export const errorBox = (ctx, e, key) => `<div class="banner bad" role="alert" data-key="err-${esc(key || 'x')}">${icon('x')}<div><p>${esc(e?.message || t('api.err.error'))}</p><button type="button" class="btn sm" data-a="esp-retry" data-path="${esc(key || '')}">${th('ui.retry')}</button></div></div>`;
+export const errorBox = (ctx, e, key) => erreurHtml(e, { forme: 'bandeau', key: `err-${key || 'x'}`, retry: { a: 'esp-retry', path: key || '' } });
 
 // ------------------------------------------------------------ fichiers
 export const assetUrl = (ctx, id) => (id ? ctx.path(`/assets/${encodeURIComponent(id)}`) : '');

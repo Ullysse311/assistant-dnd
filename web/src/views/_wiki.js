@@ -13,6 +13,7 @@ import { vocabWord, isOn } from '../../../shared/modules.js';
 import { formatCoins, cpToCoins, split } from '../../../shared/loot.js';
 import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
+import { videHtml, erreurHtml } from './_vide.js';
 
 // ------------------------------------------------------------ icônes (dessins originaux, 24×24, trait)
 Object.assign(P, {
@@ -154,13 +155,14 @@ export function subnav(ctx, current) {
 // ------------------------------------------------------------ petits morceaux
 export const skel = (n = 3) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[92, 70, 84, 60, 76][i % 5]}%"></span>`).join('');
 export const skelCards = (n = 3) => `<div class="wk-skel" aria-busy="true" aria-label="${th('wiki.loading')}">${Array.from({ length: n }, () => `<div class="card">${skel(3)}</div>`).join('')}</div>`;
-export function emptyHtml(ctx, msg, btn = '') {
-  return `<div class="card empty wk-empty" data-key="empty"><p>${esc(msg)}</p>${btn}</div>`;
+export function emptyHtml(ctx, msg, btn = '', exemple = '') {
+  return videHtml({ texte: msg, exemple, action: btn, sujet: 'wiki', cls: 'wk-empty' });
 }
 /** Erreur lisible, avec « Réessayer » (data-k : préfixe d'API à recharger). */
 export function errHtml(ctx, e, key = '') {
-  const msg = e?.status === 404 ? t('wiki.err.notFound') : e?.offline ? t('api.err.offline') : (e?.message || t('api.err.error'));
-  return `<div class="card wk-error" role="alert" data-key="err"><p class="bad">${esc(msg)}</p>${key ? `<button type="button" class="btn" data-a="wk-retry" data-k="${esc(key)}">${ctx.icon('refresh')}<span>${th('ui.retry')}</span></button>` : ''}</div>`;
+  // 3.0 (UX16) : cause + remède ; une entrée introuvable garde la cause propre au wiki
+  const err = e?.status === 404 && !e?.offline ? { status: 404, code: 'not_found', message: t('wiki.err.notFound') } : e;
+  return erreurHtml(err, { cls: 'wk-error', retry: key ? { a: 'wk-retry', k: key } : null });
 }
 export function tagsHtml(ctx, tags, { link = true } = {}) {
   const list = Array.isArray(tags) ? tags.filter(Boolean) : [];

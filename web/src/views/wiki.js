@@ -132,7 +132,7 @@ function indexView(ctx) {
   else if (first.error) body = W.errHtml(ctx, first.error, ctx.path('/entries'));
   else if (!items.length) {
     body = W.emptyHtml(ctx, filtered ? t('wiki.empty.filtered') : t('wiki.empty'), filtered ? `<button type="button" class="btn" data-a="wk-clear">${icon('x')}<span>${th('wiki.filter.clear')}</span></button>`
-      : canNew ? `<button type="button" class="btn primary" data-a="wk-new">${icon('plus')}<span>${th('wiki.new')}</span></button>` : '');
+      : canNew ? `<button type="button" class="btn primary" data-a="wk-new">${icon('plus')}<span>${th('wiki.new')}</span></button>` : '', filtered ? '' : t('wiki.empty.ex'));
   } else if (type === 'all' && (u.sort || 'updated') !== 'title' && !q) {
     // index par type
     body = W.BASE_TYPES.map((tp) => {

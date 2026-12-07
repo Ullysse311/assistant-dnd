@@ -232,7 +232,7 @@ function lootTab(ctx) {
   const list = (q.data?.items || []).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const can = W.canCreate(ctx);
   const add = can ? `<button type="button" class="btn primary" data-a="wk-loot-new">${icon('plus')}<span>${th('wiki.loot.new')}</span></button>` : '';
-  if (!list.length) return W.emptyHtml(ctx, t('wiki.loot.empty'), add);
+  if (!list.length) return W.emptyHtml(ctx, t('wiki.loot.empty'), add, t('wiki.loot.empty.ex'));
   const me = ctx.me?.id;
   const open = list.filter((l) => !l.data?.settled && (l.data?.participants || []).includes(me));
   const owed = open.reduce((s, l) => s + lootSplit(ctx, l).shareCp, 0);

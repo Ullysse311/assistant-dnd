@@ -212,7 +212,9 @@ function render(ctx) {
   if (q.loading) list = `<div class="card">${skel(4)}</div>`;
   else if (q.error) list = errorBox(ctx, q.error, key);
   else if (!items.length) {
-    list = `<div class="card empty" data-key="empty"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p>${th(f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : ctx.role === 'guest' ? 'espace.moi.guest' : ctx.campaign?.archivedAt ? 'cv.archived.sub' : 'espace.note.none')}</p>
+    const emptyKey = f === 'trash' ? 'espace.trash.empty' : f === 'withme' ? 'espace.note.noneWithMe' : ctx.ui.q || ctx.ui.tag || f !== 'all' ? 'espace.note.noMatch' : ctx.role === 'guest' ? 'espace.moi.guest' : ctx.campaign?.archivedAt ? 'cv.archived.sub' : 'espace.note.none';
+    // 3.0 (UX16) : illustration du carnet, la phrase, un exemple, l'action
+    list = `<div class="card empty c-vide" data-key="empty" data-sujet="notes"><p>${icon(f === 'trash' ? 'trash' : 'feather')}</p><p class="c-vide-t">${th(emptyKey)}</p>${emptyKey === 'espace.note.none' ? `<p class="c-vide-ex">${th('espace.note.none.ex')}</p>` : ''}
       ${f === 'all' && !ctx.ui.q && !ctx.ui.tag && writable(ctx) ? `<button type="button" class="btn primary" data-a="c-focus">${icon('plus')}<span>${th('espace.note.first')}</span></button>` : ''}</div>`;
   } else {
     list = `<ul class="esp-notes" data-key="list-${esc(f)}">${items.map((e) => (f === 'trash' ? trashItem(ctx, e) : noteItem(ctx, e))).join('')}</ul>
