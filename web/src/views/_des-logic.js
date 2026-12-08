@@ -5,7 +5,9 @@
      critique et échec critique d'abord (et affichés plus longtemps), puis attaque, sauvegarde, initiative et
      sauvegarde contre la mort, puis le reste. Un jet trop ancien à l'arrivée (écran rallumé) va seulement à l'historique.
    - Disposition de la grille selon le nombre de cartes et la taille choisie par le MJ.
-   - Mentions d'une carte (critique, 20 naturel, avantage…). */
+   - Mentions d'une carte (critique, 20 naturel, avantage…).
+   - 3.0 (VP4, VP23) : dés 3D voulus ou non, grand moment d'un jet (complet, simple éclat ou rien) et son rythme (un
+     grand moment au plus par minute et par personne). */
 import { TV_DICE_DEFAULTS, critOf } from '../../../shared/dicelook.js';
 
 /** Cartes visibles à la fois selon la taille réglée par le MJ. */
@@ -129,3 +131,35 @@ export function cardOfResult(r = {}, { faces = [], more = 0, nature = 'roll', lo
 
 /** Le jet est-il assez nouveau pour être animé ? (âge calculé avec l'heure du serveur : pas de décalage d'horloge) */
 export const isFresh = (roll, serverNow) => !!roll?.at && !!serverNow && (Date.parse(serverNow) - Date.parse(roll.at)) <= STALE_MS;
+
+// ------------------------------------------------------------ 3.0 : dés 3D et grands moments (VP4, VP23)
+/** Écart minimal entre deux grands moments pour une même personne (règle de mise en scène du lot 4). */
+export const MOMENT_GAP_MS = 60000;
+/**
+ * Dés 3D voulus pour ce jet ? Réglage « Dés en 3D » (prefs.dice3d, oui par défaut), animations normales, pas de vrais dés
+ * (le joueur a lancé les siens) ; l'appareil décide ensuite (WebGL 2 présent, assez rapide).
+ */
+export function wants3d(prefs = {}, { motion = 'normal', roll = {} } = {}) {
+  return prefs.dice3d !== false && prefs.diceAnim !== false && motion === 'normal' && !roll.physical;
+}
+/**
+ * Mise en scène d'un jet posé : 'full' (grand moment : critique ou échec critique, au plus un par minute, sauf réglage
+ * « un simple éclat »), 'flash' (éclat court : 20 ou 1 naturel hors attaque, ou grand moment réduit), 'none'.
+ * Animations « aucune » : rien (la phrase pour les lecteurs d'écran reste).
+ */
+export function momentDe(roll = {}, { prefs = {}, motion = 'normal', lastAt = 0, now = Date.now() } = {}) {
+  if (motion === 'none') return 'none';
+  const big = !!(roll.crit || roll.fumble);
+  if (!big) return roll.nat20 || roll.nat1 ? 'flash' : 'none';
+  if (prefs.diceMoments === 'flash') return 'flash';
+  return now - (Number(lastAt) || 0) < MOMENT_GAP_MS ? 'flash' : 'full';
+}
+/** Jet de l'historique ou du temps réel ({ result, userName, look… }) → forme d'une carte. */
+export function cardOfItem(it = {}, { faces = [], more = 0, nature = 'roll' } = {}) {
+  const r = it.result || {};
+  return {
+    id: it.id, who: { key: it.userId || it.id, name: it.userName || '', character: null }, look: it.look || null, nature,
+    label: it.label || '', expr: it.expr || '', total: r.total ?? null, ...critOf(nature, r), nat20: !!r.nat20, nat1: !!r.nat1,
+    adv: !!r.adv && !r.dis, dis: !!r.dis && !r.adv, physical: !!r.physical, faces, more,
+  };
+}

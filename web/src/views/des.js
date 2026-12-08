@@ -6,7 +6,7 @@ import { diceBadges } from './_soiree-logic.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { derive } from '../../../shared/rules/character.js';
 import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
-import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey } from './_des-fx.js';
+import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey, revoir, d3Possible } from './_des-fx.js';
 import { rollMarks } from '../../../shared/dicelook.js';
 import { savedRollsHtml, savedRollFor } from './_jets-enreg.js';
 
@@ -29,7 +29,7 @@ const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
  * Lance une expression (jet enregistré par le serveur, avec mon personnage actif) ; hors ligne, jet local signalé.
  * o : { label, adv, dis, vis }. Demande confirmation avant le premier jet public. Renvoie le résultat (ou null).
  */
-export async function rollDice(ctx, expr, { label = '', adv = false, dis = false, vis = 'private', float = true } = {}) {
+export async function rollDice(ctx, expr, { label = '', adv = false, dis = false, vis = 'private', float = true, onLand = null } = {}) {
   const info = sheetInfo(ctx);
   const a = !!adv, d = !!dis;
   const visibility = S.VIS.includes(vis) ? vis : 'private';
@@ -52,14 +52,15 @@ export async function rollDice(ctx, expr, { label = '', adv = false, dis = false
     r = { ...roll(expr, { label, adv: a, dis: d, luck: luckOn(ctx, info), lang: ctx.lang, ...phys }), label, visibility, local: true, req: { expr, label, adv: a, dis: d, visibility } };
   }
   // son des dés et petite carte animée (l'écran Dés anime le jet dans son propre résultat : float = false)
-  afterRoll(ctx, r, { look: r.look, float });
+  afterRoll(ctx, r, { look: r.look, float, onLand: onLand ? () => onLand(r) : null });
   ctx.announce(ctx.t('w.des.result', { expr, total: r.total }));
   return r;
 }
 
 async function viewRoll(ctx, expr, label) {
   const mode = modeOf(ctx);
-  const r = await rollDice(ctx, expr, { label, adv: mode === 'adv', dis: mode === 'dis', vis: visOf(ctx), float: false });
+  // 3.0 (VP4) : avec les dés 3D, le résultat se montre quand les dés sont posés (onLand)
+  const r = await rollDice(ctx, expr, { label, adv: mode === 'adv', dis: mode === 'dis', vis: visOf(ctx), float: false, onLand: (x) => { x.d3done = true; if (ctx.ui.last === x) ctx.render(); } });
   if (r) {
     const lab = document.getElementById('ds-label');
     if (lab && label && lab.value.trim() === label) lab.value = '';
@@ -76,12 +77,13 @@ function resultHtml(ctx, r, info) {
   const canLuck = info?.luck && r.nat === 1 && !luckDone && !r.luckReroll; // dé physique : la relance est proposée (offers)
   // dés du jet, à mes couleurs (animation en CSS jouée une fois à l'arrivée du jet ; figés si les animations sont
   // réduites ou si « Animer mes jets » est coupé)
-  const dz = inlineDiceHtml(r, myLook(ctx, r.look), { key: 'dzres', still: ctx.prefs?.diceAnim === false });
+  const dz = inlineDiceHtml(r, myLook(ctx, r.look), { key: 'dzres', still: ctx.prefs?.diceAnim === false || !!r.d3 });
+  const wait = r.d3 && !r.d3done; // dés 3D en train de rouler : le total attend qu'ils se posent
   // coup critique et échec automatique : attaques seulement, comme l'écran de table ; sinon 20 ou 1 naturel
   const mk = rollMarks(r);
   const mark = mk.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : mk.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>`
     : mk.nat20 ? ` <span class="pill">${th('dz.nat20')}</span>` : mk.nat1 ? ` <span class="pill">${th('dz.nat1')}</span>` : '';
-  return `<div class="so-result${mk.crit ? ' crit' : mk.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}" data-key="res">
+  return `<div class="so-result${mk.crit ? ' crit' : mk.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}${wait ? ' dz-await' : ''}" data-key="res"${r.d3 ? ` data-d3="${wait ? 'roule' : 'pose'}"` : ''}>
     ${dz}<span class="so-total num" data-key="tot-${esc(r.id || r.t || '')}">${esc(r.total)}</span>
     <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
       <br><span class="muted">${esc(r.detail || '')}</span>${mark}
@@ -122,9 +124,11 @@ function histHtml(ctx) {
   const mine = ctx.ui.hist === 'mine';
   const q = ctx.use(histKey(ctx, mine));
   const items = q.data?.items || [];
+  // 3.0 (VP36) : « Revoir » rejoue en 3D un jet tiré par l'application (graine du serveur), là où la 3D est possible
+  const replay = d3Possible() && ctx.prefs?.dice3d !== false;
   const body = q.loading ? S.skel(4) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : items.length
     ? `<ul class="list so-hist">${items.map((x) => `<li data-key="h-${esc(x.id)}" class="${x.userId === ctx.me?.id ? 'so-me' : ''}">${x.look ? `<span class="dz-chip" style="${lookStyle(x.look)}">${dieSvg({ f: 20, v: '' }, x.look, { id: `hc${esc(x.id)}` })}</span>` : ''}<span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}${x.label ? ` (${esc(x.expr)})` : ''}</span><br><span class="s">${esc(x.result?.detail || '')}${(x.result?.notes || []).length ? ' · ' + esc(x.result.notes.join(' · ')) : ''}</span></span>
-        <span class="so-hr"><b class="num so-htotal${((m) => (m.crit ? ' ok' : m.fumble ? ' bad' : ''))(rollMarks(x))}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span></span></li>`).join('')}</ul>`
+        <span class="so-hr"><b class="num so-htotal${((m) => (m.crit ? ' ok' : m.fumble ? ' bad' : ''))(rollMarks(x))}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span>${replay && Number.isSafeInteger(x.result?.seed) ? `<button type="button" class="btn sm ghost d3-revoir" data-a="ds-revoir" data-id="${esc(x.id)}" aria-label="${esc(ctx.t('d3.replay.label'))}" title="${esc(ctx.t('d3.replay.label'))}">${icon('refresh')}<span>${th('d3.replay')}</span></button>` : ''}</span></li>`).join('')}</ul>`
     : `<div class="empty"><p>${th('soiree.dice.noHist')}</p></div>`;
   return `<section class="card so-histcard" data-key="hist" aria-labelledby="so-hist-h"><div class="card-h"><h2 id="so-hist-h">${icon('clock')}<span>${th('soiree.dice.history')}</span></h2>
     <span class="seg sm" role="radiogroup" aria-label="${th('soiree.dice.history')}"><label><input type="radio" name="ds-hist" value="all" data-a="ds-hist"${mine ? '' : ' checked'}><span>${th('soiree.dice.histAll')}</span></label><label><input type="radio" name="ds-hist" value="mine" data-a="ds-hist"${mine ? ' checked' : ''}><span>${th('soiree.dice.histMine')}</span></label></span></div>
@@ -185,6 +189,10 @@ export default {
     'ds-vis': (el, ctx) => ctx.set({ vis: el.value }),
     'ds-luckon': (el, ctx) => { ctx.setPrefs({ soireeLuck: el.checked }); ctx.set({ luck: el.checked }); },
     'ds-hist': (el, ctx) => ctx.set({ hist: el.value }),
+    'ds-revoir': async (el, ctx) => {
+      const it = [true, false].flatMap((m) => ctx.store.get(histKey(ctx, m))?.items || []).find((x) => x.id === el.dataset.id);
+      if (!it || !(await revoir(it))) ctx.toast(ctx.t('d3.replay.none'));
+    },
     'ds-luck': async (el, ctx) => {
       const last = ctx.ui.last; if (!last?.req) return;
       const r = await rollDice(ctx, last.req.expr, { label: `${last.req.label || last.req.expr} · ${ctx.termText('Luck', 'Chance')}`, adv: last.req.adv, dis: last.req.dis, vis: last.req.visibility });
