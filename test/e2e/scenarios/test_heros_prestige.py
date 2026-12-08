@@ -503,6 +503,49 @@ def t_montee(b):
         ctx.close(); cr.close()
 
 
+def open_tv(b, token, w=1920, h=1080):
+    ctx, tv = new_page(b, w=w, h=h, real=True, lang='fr', hash='#/tv/' + token, reduced=False)
+    tv.wait_for_selector('.tv[data-key="tv"]', timeout=10000)
+    settle(tv, 800)
+    return ctx, tv
+
+
+@test('héros · montée de niveau à l’écran de table : bannière nommée si l’état est partagé, anonyme avec « nom seul »', real=True)
+def t_montee_tv(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900)
+    ctx, p = open_as(b, 'julien')
+    tid = my_char(p)['id']
+    share0 = api(p, 'GET', f"{B()}/characters/{tid}")['body'].get('shareGroup') or 'status'
+    tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Héros'})['body']
+    cT, tv = open_tv(b, tok['token'])
+    ups = 0
+    try:
+        api(p, 'PATCH', f"{B()}/characters/{tid}", {'shareGroup': 'status'})
+        lvl0 = level_up(p, tid, ''); ups += 1
+        tv.wait_for_selector('.cin-tv-m[data-cin-moment="level"]', timeout=12000)
+        settle(tv, 900)
+        txt = tv.inner_text('.cin-tv-m[data-cin-moment="level"]')
+        assert 'Tobin' in txt and str(lvl0 + 1) in txt, txt
+        assert 'atteint le niveau' in tv.inner_text('[data-cin-live]')
+        snap(tv, 'montee_tv_1920')
+        tv.wait_for_selector('.cin-tv-m[data-cin-moment="level"]', state='detached', timeout=8000)
+        # partage « nom seul » : la bannière reste anonyme (ni nom ni niveau)
+        p.keyboard.press('Escape')
+        api(p, 'PATCH', f"{B()}/characters/{tid}", {'shareGroup': 'name'})
+        level_up(p, tid, ''); ups += 1
+        tv.wait_for_selector('.cin-tv-m[data-cin-moment="level"]', timeout=12000)
+        txt = tv.inner_text('.cin-tv-m[data-cin-moment="level"]')
+        assert 'Un héros gagne un niveau' in txt and 'Tobin' not in txt and str(lvl0 + 2) not in txt, txt
+        assert 'Tobin' not in tv.inner_text('[data-cin-live]')
+        clean(p)
+        assert_clean(p)
+    finally:
+        for _ in range(2 * ups):  # inspiration + montée de niveau, à chaque fois
+            api(p, 'POST', f"{B()}/characters/{tid}/undo", {})
+        api(p, 'PATCH', f"{B()}/characters/{tid}", {'shareGroup': share0})
+        api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        ctx.close(); cN.close(); cT.close()
+
 # ------------------------------------------------------------ VP38 : atelier de dés
 @test('héros · atelier de dés : un jeu créé dans la boîte, gravé et marqué d’un symbole, activé, vu chez un autre joueur', real=True)
 def t_atelier(b):
