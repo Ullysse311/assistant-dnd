@@ -49,7 +49,7 @@ export function champChoix(version, title, choix, def) {
 
 /**
  * Crochet avant l'outil.
- * @param {{ ctx: any, lang: string, conn: { caps?: any, version?: string, flux?: boolean }, actorIn: (c?: string) => any, actorForEntry: (id: string, c?: string) => any, actorForCharacter: (id: string, c?: string) => any }} B
+ * @param {{ ctx: any, lang: string, T?: (en: string, fr: string) => string, conn: { caps?: any, version?: string, flux?: boolean }, actorIn: (c?: string) => any, actorForEntry: (id: string, c?: string) => any, actorForCharacter: (id: string, c?: string) => any }} B
  */
 export function crochetQuestions(B) {
   const en = B.lang === 'en';
@@ -129,7 +129,8 @@ export function crochetQuestions(B) {
     const choix = (o.levels || []).map((l) => ({ value: `slot:${l}`, label: L(`Niveau ${l} (${left(l)} restant${left(l) > 1 ? 's' : ''})`, `Level ${l} (${left(l)} left)`) }));
     if (o.pact != null) choix.push({ value: 'pact', label: L(`Emplacement de pacte (niveau ${o.pact})`, `Pact slot (level ${o.pact})`) });
     if (choix.length < 2) return { args };
-    const nom = e.name || e.nameEn || e.n || args.spell;
+    // nom du sort selon la langue et la préférence des termes du compte (« Bless (Bénédiction) » par défaut en français)
+    const nom = B.T ? B.T(e.nameEn || e.name || args.spell, e.name || e.nameEn || args.spell) : en ? e.nameEn || e.name || args.spell : e.name || args.spell;
     const r = await demander(extra, B.conn, {
       message: L(`Lancer ${nom} avec quel emplacement ?`, `Cast ${nom} with which slot?`),
       schema: { type: 'object', properties: { emplacement: champChoix(version, L('Emplacement', 'Slot'), choix, choix[0].value) }, required: ['emplacement'] },

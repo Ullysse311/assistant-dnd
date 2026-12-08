@@ -325,7 +325,7 @@ export function buildServer(ctx, user, conn = {}) {
   };
   // 3.1 (lot 7) : fonctions des outils (les ressources se lisent par elles), crochets avant (questions) et après (vues)
   const outils = new Map();
-  const questions = crochetQuestions({ ctx, lang, conn, actorIn, actorForEntry, actorForCharacter });
+  const questions = crochetQuestions({ ctx, lang, T, conn, actorIn, actorForEntry, actorForCharacter });
   const vues = crochetVues({ ctx, user, lang, T, style, actorForEntry, actif: avecVues(conn) });
   function tool(name, { description, input = {}, hints }, fn) {
     if (!toolOffered(name)) return;

@@ -272,6 +272,8 @@ function surAvis(ctx, cid, avis) {
     const flux = fluxDe(ctx, cle).length;
     if (flux) abo.vu = maintenant;
     else if (maintenant - abo.vu > ABOS_SANS_FLUX_MS) { E.abos.delete(cle); continue; }
+    // réglages de la campagne ou rôle du membre changés : les outils offerts sont reconstruits avant de revérifier
+    if (t.tout || (t.membre && t.membre === abo.userId)) abo.outils = null;
     for (const [uri, r] of abo.uris) {
       if (r.cid !== cid) continue;
       if (t.tout || (t.membre && t.membre === abo.userId) || t.uris.has(uri) || (t.regles && r.genre === 'rules')) abo.attente.add(uri);

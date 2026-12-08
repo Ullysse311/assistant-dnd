@@ -8,7 +8,8 @@
 //   - web/src/themes/base.css + thèmes → web/dist/app.css (concaténés puis minifiés) ;
 //   - web/dist/index.html (web/index.html + préchargement des morceaux du socle), web/dist/build.json (version,
 //     fichiers à mettre en cache hors ligne) et les versions précompressées .br / .gz (sauf --dev et --watch) ;
-//   - copie les données SRD (dossier SRD_SRC, facultatif) vers web/data/ si elles ont changé.
+//   - copie les données SRD (dossier SRD_SRC, facultatif) vers web/data/ si elles ont changé ;
+//   - 3.1 : vues MCP Apps du connecteur Claude → web/dist/mcp-apps/<vue>.html (scripts/mcp-apps.mjs).
 // Usage : node scripts/build.mjs [--watch] [--dev (sans minification ni précompression)]
 //   GDG_META=<fichier> : écrit la carte d'esbuild (metafile), pour voir ce que contient chaque morceau
 import fs from 'node:fs';
@@ -17,6 +18,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, optionnels, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
+import { ecrire as ecrireVuesMcp } from './mcp-apps.mjs';
 import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -312,13 +314,15 @@ async function buildAll() {
     entry: pk.entry, files, preload: pk.preload, lazy: pk.lazy.map((l) => l.id), noyau: pk.noyau?.files || [],
     textes: { fr: Object.values(tx.textes.fr).sort(), en: Object.values(tx.textes.en).sort() },
   }, null, 2) + '\n');
+  // 3.1 (lot 7, IA1) : vues MCP Apps du connecteur Claude (pages autonomes, dist/mcp-apps/<vue>.html, hors du cache hors ligne)
+  const vuesMcp = await ecrireVuesMcp(DIST, { minify: !DEV, version });
   const compressible = [...files, ...textFiles, 'index.html', 'i18n-fr.json', 'i18n-en.json'].map((f) => path.join(DIST, f));
   let z = null;
   if (DEV || WATCH) dropCompressed(compressible);
   else z = await precompress(compressible);
   const lazyKo = pk.lazy.reduce((s, l) => s + l.octets, 0);
   const texteSocle = fs.statSync(path.join(DIST, tx.textes.fr.socle || tx.textes.fr[SOCLE] || 'i18n-fr.json')).size;
-  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes, ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés), ${nv} vue(s), ${nw} module(s)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
+  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes, ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés), ${nv} vue(s), ${nw} module(s), ${vuesMcp.vues} vue(s) MCP Apps (${(vuesMcp.octets / 1024).toFixed(0)} Ko)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
 }
 
 try {
