@@ -363,9 +363,12 @@ async function moissonMcp(m, f, canaris, det, journal) {
     if (n0.includes('poll')) return [f.sondageSecret];
     if (n0.includes('request')) return idsDe('roll-requests');
     if (n0.includes('combat')) return [f.combat];
+    if (n0.includes('plan')) return idsDe('entries');
     if (n0 === 'id' || n0.includes('entry')) return [...idsDe('entries'), f.noteMj, f.note, f.noteCustom].filter(Boolean);
     return null;
   };
+  // outils qui écrivent mais qui, sans réponse ni geste, ne font que lister (3.1, catalogue 4.0) : moissonnés aussi
+  const LISTES = { answer_gift: {}, downtime: { action: 'list' }, answer_slots: {}, set_ambiance: { action: 'list' } };
   let outils = 0;
   for (const acteur of ['admin', 'ancien', 'invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj']) {
     const tok = newToken();
@@ -402,6 +405,13 @@ async function moissonMcp(m, f, canaris, det, journal) {
           n++;
           det.voir(acteur, `outil ${tool.name} ${JSON.stringify(args).slice(0, 120)}`, JSON.stringify(r), r);
         }
+      }
+      for (const [name, args] of Object.entries(LISTES)) {
+        if (!tools.some((x) => x.name === name)) continue;
+        let r;
+        try { r = await client.callTool({ name, arguments: { ...args, campaign: f.cid } }); } catch { continue; }
+        n++;
+        det.voir(acteur, `outil ${name} (liste) ${JSON.stringify(args)}`, JSON.stringify(r), r);
       }
     } catch (e) { journal(`QA5 : connecteur pour ${acteur} : ${e.message}`); } finally { try { await client.close(); } catch { /* */ } }
   }

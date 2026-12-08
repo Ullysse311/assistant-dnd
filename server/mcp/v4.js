@@ -20,6 +20,7 @@ import * as combatSvc from '../services/combat.js';
 import * as scenes from '../services/scenes.js';
 import * as ambiance from '../services/ambiance.js';
 import { fullMapView } from '../services/cartes.js';
+import { assertModule } from '../lib/modules.js';
 import { giftWhat, GIFT_COINS } from '../../shared/gifts.js';
 import { DT_ACTIVITIES } from '../../shared/downtime.js';
 import { SAVE_ABILITIES } from '../../shared/zone.js';
@@ -462,6 +463,7 @@ export function registerV4(K) {
   async ({ id, answers, campaign }) => {
     if (!id || !answers) {
       const actor = id ? actorForEntry(id, campaign) : actorIn(campaign);
+      assertModule(ctx, actor, 'dispos'); // la liste filtre en silence les créneaux d'un module éteint : refus clair (module_off)
       const list = (id ? [entries.get(ctx, actor, id, { withContext: false })] : entries.list(ctx, actor, { type: 'calendar', full: true, limit: 30 }).items)
         .filter((e) => e.type === 'calendar').map(calOut).filter((c) => id || !c.chosen);
       return ok([L(`# Créneaux ouverts (${list.length})`, `# Open slot polls (${list.length})`), '', ...(list.length ? list.map(calText) : [L('Aucun.', 'None.')])].join('\n\n'), { calendars: list });

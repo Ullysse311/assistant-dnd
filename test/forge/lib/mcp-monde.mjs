@@ -142,10 +142,24 @@ async function batirCampagne(srv, { L, u, mk, etat }) {
 
   // soirée en cours, fil, combat, demande de jet, sondage
   C.session = check(await u.mj.post(`${B}/sessions`, { title: L(`Soirée ${mk.t('soirée')}`, `Game night ${mk.t('session')}`) }), 'soirée').id;
-  check(await u.joueur.post(`${B}/sessions/${C.session}/feed`, { body: L(`Nous entrons dans la crypte ${mk.m('ligne du fil')}`, `We enter the crypt ${mk.m('feed line')}`), kind: 'note', visibility: 'group' }), 'fil');
-  C.combat = check(await u.mj.post(`${B}/combats`, { name: L(`Combat ${mk.t('combat')}`, `Fight ${mk.t('combat')}`), combatants: [{ name: 'Goblin Warrior 1', init: 12, kind: 'npc', hp: { current: 10, max: 10 } }, { characterId: C.pcJoueur, init: 14 }] }), 'combat').id;
+  C.feedLine = check(await u.joueur.post(`${B}/sessions/${C.session}/feed`, { body: L(`Nous entrons dans la crypte ${mk.m('ligne du fil')}`, `We enter the crypt ${mk.m('feed line')}`), kind: 'note', visibility: 'group' }), 'fil').id;
+  const combat = check(await u.mj.post(`${B}/combats`, { name: L(`Combat ${mk.t('combat')}`, `Fight ${mk.t('combat')}`), combatants: [{ name: 'Goblin Warrior 1', init: 12, kind: 'npc', hp: { current: 10, max: 10 } }, { characterId: C.pcJoueur, init: 14 }] }), 'combat');
+  C.combat = combat.id;
+  C.gob = (combat.order || []).find((c) => c.kind !== 'pc')?.id;
   C.request = check(await u.mj.post(`${B}/roll-requests`, { check: { type: 'skill', id: 'perception' }, targets: [C.pcJoueur], dc: 12 }), 'demande de jet').id;
   C.poll = check(await u.joueur.post(`${B}/polls`, { question: L(`Le pont ou la forêt ${mk.m('question de sondage')}`, `Bridge or forest ${mk.m('poll question')}`), options: [L(`Le pont ${mk.m('réponse')}`, `Bridge ${mk.m('answer')}`), L('La forêt', 'Forest')] }), 'sondage').id;
+
+  // outils 4.0 : dons, temps de jeu, horloges, créneaux, carte à brouillard, plan en scènes et indice, ambiance
+  C.giftEnAttente = check(await u.joueur.post(`${B}/gifts`, { characterId: C.pcJoueur, to: C.pcAutre, amount: 1, unit: 'gp', note: L(`Pour la route ${mk.m('note de don')}`, `For the road ${mk.m('gift note')}`) }), 'don').gift.id;
+  check(await u.mj.patch(B, { settings: { clock: { day: 3, minute: 20 * 60 + 15, weather: { day: 3, sky: 'overcast', precip: { kind: 'rain', level: 'light' }, wind: 'calm' } } } }), 'heure du jeu');
+  await entree('mj', { type: 'reminder', visibility: 'group', title: L(`La caravane arrive ${mk.t('rappel')}`, `The caravan arrives ${mk.t('reminder')}`), data: { gameAt: 4 * 1440 + 8 * 60 } });
+  C.clock = (await entree('mj', { type: 'clock', visibility: 'group', title: L(`Le culte se réveille ${mk.t('horloge')}`, `The cult stirs ${mk.t('clock')}`), data: { segments: 6, filled: 1 } })).id;
+  C.clockGm = (await entree('mj', { type: 'clock', visibility: 'gm', title: L(`Trahison ${mk.t('horloge mj')}`, `Betrayal ${mk.t('gm clock')}`), data: { segments: 4, filled: 0 } })).id;
+  C.cal = (await entree('mj', { type: 'calendar', visibility: 'group', collab: true, title: L(`Prochaine session ${mk.t('créneaux')}`, `Next session ${mk.t('slots')}`), body: '', data: { slots: [{ date: addDays(today, 5), time: '20:00' }, { date: addDays(today, 6), time: '' }], answers: {}, chosen: null } })).id;
+  C.carteBrume = (await entree('mj', { type: 'map', visibility: 'group', title: L(`Caveau ${mk.t('carte à brouillard')}`, `Vault ${mk.t('fogged map')}`), data: { grid, fog: { on: true, rev: `h${10 * 8}` }, rooms: [{ ...salle, id: 'rcaveau' }], width: 400, height: 320 } })).id;
+  C.clue = (await entree('mj', { type: 'clue', visibility: 'gm', title: L(`La clé rouillée ${mk.t('indice')}`, `The rusty key ${mk.t('clue')}`), body: L(`Elle ouvre la crypte ${mk.m('indice')}`, `It opens the crypt ${mk.m('clue')}`) })).id;
+  C.plan = check(await u.mj.post(`${B}/scenes`, { title: L(`Session 1 ${mk.t('plan')}`, `Session 1 ${mk.t('plan')}`), scenes: [{ id: 'sc01', title: L(`L’auberge ${mk.t('scène')}`, `The inn ${mk.t('scene')}`), clues: [C.clue] }, { id: 'sc02', title: L(`La crypte ${mk.t('scène')}`, `The crypt ${mk.t('scene')}`) }] }), 'plan').id;
+  C.amb = check(await u.mj.post(`${B}/ambiance/items`, { name: L(`Taverne animée ${mk.t('ambiance')}`, `Busy tavern ${mk.t('ambience')}`) }), 'ambiance').id;
 
   // état de la campagne
   if (etat === 'eteinte') check(await u.mj.patch(B, { settings: { modules: { off: [...MODULE_IDS] } } }), 'modules éteints');
