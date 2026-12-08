@@ -158,7 +158,7 @@ function liveHtml(ctx, s) {
       ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div>` : ''}
     </section>
     ${ctx.ui.ending === s.id ? endHtml(ctx) : `<section class="card" data-key="feed" aria-labelledby="so-feed-h">
-      <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span></div>
+      <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span><a class="btn ghost sm rwd-insess" href="${esc(ctx.href({ cid: ctx.cid, view: 'recherche' }, { session: s.id }))}">${icon('search')}<span>${th('rwd.searchSession')}</span></a></div>
       ${S.isGuest(ctx) ? '' : feedForm(ctx, s) + typingHtml(ctx, s.id)}${list}
     </section>
     ${chuchoCardHtml(ctx, s, { key: 'ch-card' })}

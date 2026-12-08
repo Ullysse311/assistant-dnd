@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Base commune (équipe « wiki ») contre le VRAI serveur (run.py --real) : index et fiches, création d'une fiche commune,
-modification collaborative, conflit 409 résolu, historique et restauration, témoignage, liens retour, invité sans bouton
+modification collaborative écrite à plusieurs en direct (3.1 : plus de conflit 409 sur le texte), historique et restauration, témoignage, liens retour, invité sans bouton
 d'écriture, note privée jamais visible des autres (liste, recherche, fiche), butin partagé avec dîme et dette soldée,
 rumeur confirmée par le MJ, temps réel à deux, versions française et anglaise, téléphone 390 et PC 1366, thèmes."""
 import json, re, time
@@ -71,6 +71,14 @@ def t_smoke(b):
         ctx.close()
 
 
+def caret(p, ou, select=False):
+    """Curseur de la zone de texte du wiki juste après `ou` (ou sélection de `ou` avec select=True)."""
+    p.focus('#wk-body')
+    p.evaluate("""([ou, sel]) => { const t = document.getElementById('wk-body'); const i = t.value.indexOf(ou);
+      if (i < 0) throw new Error('introuvable : ' + ou); if (sel) t.setSelectionRange(i, i + ou.length); else t.setSelectionRange(i + ou.length, i + ou.length);
+      t.dispatchEvent(new Event('select')); }""", [ou, select])
+
+
 def sheet_ok(p):
     p.locator('dialog.sheet[open]:not(.out) [data-ok]').last.click()
     settle(p, 450)
@@ -112,7 +120,7 @@ def entry_id(p):
     return p.evaluate("location.hash.split('/')[4]")
 
 
-@test('wiki · fiche commune : création, témoignage, note privée, liens retour, collaboration, conflit 409 fusionné, historique et restauration, temps réel', real=True)
+@test('wiki · fiche commune : création, témoignage, note privée, liens retour, écriture à plusieurs sans conflit, historique et restauration, temps réel', real=True)
 def t_collab(b):
     ctx, p = new_page(b, w=390, h=844, real=True)
     login(p, 'julien'); settle(p, 600)
@@ -164,28 +172,36 @@ def t_collab(b):
     assert secret not in view_text(p2), 'la note privée de Julien ne doit jamais apparaître chez Rémy'
     assert 'Secret de Julien' not in p2.content()
 
-    # Julien commence à écrire…
+    # Julien commence à écrire… (3.1, BK8 : l'édition à plusieurs en direct remplace « modifiée entre-temps » et le
+    # conflit 409 du corps : ce que Rémy écrit arrive dans la zone de Julien, rien ne s'écrase)
     p.click('[data-a="wk-edit"]'); settle(p, 400)
     p.wait_for_selector('#wk-body')
-    # … Rémy complète la page et enregistre avant lui
+    p.wait_for_function("document.querySelector('#cw-bar .cw-etat')", timeout=8000)
+    # … Rémy complète la ligne 1 et enregistre avant lui
     p2.click('[data-a="wk-edit"]'); settle(p2, 400)
-    p2.fill('#wk-body', original.replace('Ligne 1 : corbeaux dressés', 'Ligne 1 : corbeaux dressés (et une pie, selon Rémy)'))
+    p2.wait_for_function("document.querySelector('#cw-bar .cw-etat')", timeout=8000)
+    caret(p2, 'corbeaux dressés')
+    p2.keyboard.type(' (et une pie, selon Rémy)')
     p2.click('form[data-form="wk-save"] button[type="submit"]'); settle(p2, 1200)
     assert p2.locator('form[data-form="wk-save"]').count() == 0, 'Rémy a enregistré'
     assert 'une pie, selon Rémy' in p2.inner_text('.wk-body')
-    # Julien voit l'avertissement en temps réel, puis enregistre : conflit 409 → fusion
-    p.wait_for_selector('.wk-edit [data-key="moved"]', timeout=6000)
-    p.fill('#wk-body', original.replace('Ligne 3 : doit de l’argent à la guilde', 'Ligne 3 : doit 50 po à la guilde (Julien)'))
+    # Julien voit le texte de Rémy arriver dans sa zone, sans avertissement ni conflit ; il complète la ligne 3
+    p.wait_for_function("document.getElementById('wk-body').value.includes('une pie, selon Rémy')", timeout=8000)
+    assert p.locator('.wk-edit [data-key="moved"]').count() == 0, 'plus d’avertissement « modifiée entre-temps »'
+    caret(p, 'doit de l’argent', select=True)
+    p.keyboard.type('doit 50 po')
+    caret(p, 'à la guilde')
+    p.keyboard.type(' (Julien)')
     p.click('form[data-form="wk-save"] button[type="submit"]')
-    p.wait_for_selector('dialog.wk-conflict[open]', timeout=6000)
-    assert 'Rémy' in p.inner_text('dialog.wk-conflict[open]'), 'le conflit nomme Rémy'
-    shot(p, 'wiki_conflict_390')
-    p.click('dialog.wk-conflict[open] [data-choice="merge"]'); settle(p, 1500)
+    p.wait_for_selector('form[data-form="wk-save"]', state='detached', timeout=8000)
+    assert p.locator('dialog.wk-conflict[open]').count() == 0, 'aucun conflit à résoudre'
+    shot(p, 'wiki_collab_390')
+    settle(p, 600)
     body = p.inner_text('.wk-body')
     assert 'une pie, selon Rémy' in body and '50 po à la guilde (Julien)' in body, body
     srv = api(p, 'GET', f'/api/campaigns/{cid(p)}/entries/{eid}')['body']
     assert 'selon Rémy' in srv['body'] and '(Julien)' in srv['body']
-    # Rémy reçoit la fusion en temps réel
+    # Rémy reçoit le texte de Julien en temps réel
     p2.wait_for_function("document.querySelector('.wk-body') && document.querySelector('.wk-body').innerText.includes('(Julien)')", timeout=8000)
 
     # historique : deux modifications, différence, restauration de la version d'origine
@@ -205,7 +221,7 @@ def t_collab(b):
     p2.wait_for_function("!document.querySelector('.wk-body').innerText.includes('selon Rémy')", timeout=8000)
     shot(p2, 'wiki_page_remy_1366', full_page=True)
     no_overflow(p2, 'fiche 1366')
-    clean(p, ('409',)); assert_clean(p, 'julien')
+    clean(p); assert_clean(p, 'julien')
     clean(p2); assert_clean(p2, 'remy')
     ctx2.close(); ctx.close()
 

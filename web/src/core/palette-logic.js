@@ -176,7 +176,8 @@ export function analyse(raw, env = {}) {
     strong = true;
   }
   for (const v of views) items.push({ id: 'go:' + v.id, group: 'go', kind: 'nav', view: v.id, score: v.score });
-  if (q.length >= 2 && !strong) items.push({ id: 'search:' + q, group: 'search', kind: 'searchPage', q, weak: true });
+  // 3.1 (UX11) : recherche dès la première lettre
+  if (q.length >= 1 && !strong) items.push({ id: 'search:' + q, group: 'search', kind: 'searchPage', q, weak: true });
   const top = views[0]?.score || 0;
   const primary = top >= 100 ? 'go' : check || items.some((x) => x.kind === 'roll') ? 'roll' : items.some((x) => x.group === 'do') ? 'do' : top >= 60 ? 'go' : items.length ? (views.length ? 'go' : 'search') : null;
   return { items: order(items, primary), primary, command };

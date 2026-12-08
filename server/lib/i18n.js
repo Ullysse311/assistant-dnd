@@ -357,6 +357,12 @@ const EXACT = {
   'Réglage « dons de la version » : oui ou non attendu.': 'The “feats of the rules version” setting must be yes or no.',
   // temps réel v2 : présence et gestes en direct (2.13, BK1)
   'Un invité n’apparaît pas dans la présence.': 'Guests do not appear in presence.', 'Onglet invalide.': 'Invalid tab.', 'Écran invalide.': 'Invalid screen.', 'Jeton invalide.': 'Invalid token.',
+  // wiki écrit à plusieurs en direct (3.1, lot 6, BK8)
+  'Lecture seule.': 'Read only.', 'Cet élément se modifie depuis son propre écran.': 'This item is edited from its own screen.',
+  'Tu peux modifier cet élément, mais pas à plusieurs en direct.': 'You can edit this item, but not live with others.',
+  'Éditeur invalide.': 'Invalid editor.', 'Curseur invalide.': 'Invalid cursor.', 'Éditeur déjà pris.': 'Editor already taken.',
+  'Trop d’éditeurs sur cet élément.': 'Too many editors on this item.', 'Trop d’opérations d’un coup.': 'Too many operations at once.',
+  'Texte trop long.': 'Text too long.', 'Le document a été recréé : reprends-le.': 'The document was recreated: reload it.',
   // combat en direct (3.0, lot 4 : tour de monstre en un geste, réactions hors tour)
   'Le combat change trop vite : réessaie.': 'The combat is changing too fast: try again.',
   'Ce combattant n’est pas une créature du meneur.': 'This combatant is not one of the leader’s creatures.',
@@ -394,6 +400,12 @@ const EXACT = {
   'Ce cosmétique n’est pas encore débloqué dans cette campagne.': 'This cosmetic is not unlocked in this campaign yet.',
   'Seul le MJ crée un titre maison.': 'Only the GM creates a custom title.', 'Seul le MJ accorde un titre maison.': 'Only the GM grants a custom title.',
   'Titre introuvable.': 'Title not found.',
+};
+/** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
+const COEDIT_RAISONS = {
+  'opération illisible': 'unreadable operation', 'effacement illisible': 'unreadable deletion', 'effacement trop grand': 'deletion too large',
+  'insertion illisible': 'unreadable insertion', 'site étranger': 'foreign site', 'identifiants déjà pris': 'identifiers already taken',
+  'origine inconnue': 'unknown origin', 'caractère inconnu': 'unknown character',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 /** @type {[RegExp, (m: RegExpMatchArray) => string][]} */
@@ -464,6 +476,9 @@ const PATTERNS = [
   [/^Taille de case invalide : de 1 à (\d+) milles\.$/, (m) => `Invalid cell size: from 1 to ${m[1]} miles.`],
   [/^Route trop longue : (\d+) cases au plus\.$/, (m) => `Route too long: ${m[1]} cells at most.`],
   [/^Texte trop long : (\d+) caractères au plus\.$/, (m) => `Text too long: ${m[1]} characters at most.`],
+  // wiki écrit à plusieurs (3.1, BK8) : raison venue de shared/coedition.js
+  [/^Opération refusée : (.+)\.$/, (m) => `Operation refused: ${COEDIT_RAISONS[m[1]] || 'unreadable operation'}.`],
+  [/^Opération sans origine connue \((.+)\) : reprends le document\.$/, (m) => `Operation without a known origin (${COEDIT_RAISONS[m[1]] || 'unknown'}): reload the document.`],
   [/^Liste invalide : (\d+) lignes au plus\.$/, (m) => `Invalid list: ${m[1]} lines at most.`],
   // MJ autonomes, quotas et cycle de vie des campagnes (2.6, A13 + A8)
   [/^Limite atteinte : (\d+) campagne\(s\) active\(s\) au plus\. Archive une campagne terminée ou demande à l’administrateur\.$/, (m) => `Limit reached: at most ${m[1]} active campaign(s). Archive a finished campaign or ask the administrator.`],

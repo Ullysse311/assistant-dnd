@@ -12,6 +12,8 @@
 // - en direct (3.0, lot 4, combat-direct) : un chuchotement ne part qu'à ses participants (ni au second MJ, ni à un
 //   autre joueur, ni à l'invité, ni à l'écran de table), une réaction sur le fil à qui lit la ligne (pas à l'écran), le
 //   curseur d'un joueur à qui lit la carte, l'écran précis du MJ jamais chez un joueur, la difficulté en direct au MJ seul ;
+// - wiki écrit à plusieurs (3.1, lot 6, BK8 ; lib/qa8-coedition.mjs) : convergence de trois éditeurs simultanés, rien
+//   vers qui n'a pas rejoint ou ne peut pas modifier, droits retirés en cours d'édition ;
 // - scénarios de navigateur (test/e2e/scenarios/test_temps_reel.py, cinq contextes d'un même Chrome) : la soirée courte
 //   au niveau chantier (et version), la courte et la longue la nuit.
 // Niveau chantier : une version courte (moins de 4 minutes) ; nuit : courses répétées, gros écart (> REPLAY_MAX), soirée longue.
@@ -23,6 +25,7 @@ import { demarrerMonde, sortiesTentees } from '../lib/api-monde.mjs';
 import { ecouterSse } from '../lib/api-client.mjs';
 import { regieDiffusion } from '../lib/qa8-ecran-cinema.mjs';
 import { niveauEcran } from '../lib/qa8-heros-prestige.mjs';
+import { coeditionDiffusion } from '../lib/qa8-coedition.mjs';
 
 export const couche = { code: 'QA8', nom: { fr: 'Temps réel et concurrence', en: 'Real time and concurrency' }, niveaux: ['chantier', 'version', 'nuit'] };
 
@@ -78,6 +81,9 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
     // 3.1 (lot 5, heros-prestige, VP22) : la ponctuation « niveau gagné » porte le nom et le niveau si la fiche est partagée
     await niveauEcran(m, f, v, chiffres, { flux, attendre, fermer, pause });
     journal(`QA8 niveau gagné à l'écran de table : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
+    // 3.1 (lot 6, recherche-wiki-direct, BK8) : wiki écrit à plusieurs (opérations relayées aux seuls éditeurs)
+    await coeditionDiffusion(m, f, v, chiffres, { flux, attendre, fermer, pause });
+    journal(`QA8 wiki écrit à plusieurs : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
     await courses(m, f, v, chiffres, nuit ? 15 : 2);
     journal(`QA8 courses : ${chiffres.courses} courses, ${chiffres.perdants} perdants`);
     await coupure(m, f, v, chiffres, nuit);
@@ -100,7 +106,8 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
   const couvre = ['route:GET /campaigns/:cid/events', 'route:GET /display/:token/events', 'route:POST /campaigns/:cid/presence', 'route:POST /campaigns/:cid/entries/:id/board/live',
     'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/whispers', 'route:POST /campaigns/:cid/whispers/:id/messages', 'route:POST /campaigns/:cid/entries/:id/reactions',
     'route:GET /campaigns/:cid/combats/:id/difficulty', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'ecran:session',
-    'route:POST /campaigns/:cid/regie', 'route:GET /campaigns/:cid/regie/ouverture', 'route:POST /campaigns/:cid/regie/voix', 'route:PUT /campaigns/:cid/dice/:id/moment'];
+    'route:POST /campaigns/:cid/regie', 'route:GET /campaigns/:cid/regie/ouverture', 'route:POST /campaigns/:cid/regie/voix', 'route:PUT /campaigns/:cid/dice/:id/moment',
+    'route:POST /campaigns/:cid/entries/:id/coedit/join', 'route:POST /campaigns/:cid/entries/:id/coedit/ops', 'route:POST /campaigns/:cid/entries/:id/coedit/leave'];
   return { ok: !problemes.some((p) => p.bloque !== false), chiffres, problemes, couvre };
 }
 

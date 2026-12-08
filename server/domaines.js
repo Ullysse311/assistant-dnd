@@ -40,11 +40,14 @@ export const DOMAINES = {
     nom: { fr: 'Campagne et base commune', en: 'Campaign and shared base' },
     role: 'Campagnes, membres, invitations, réglages, quotas et cycle de vie (archive, transmission, clone, export et import '
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
-      + 'commentaires, corbeille), fichiers, fil d’activité, recherche, exports, vues personnalisées, résumé des hubs de navigation, '
+      + 'commentaires, corbeille, écriture à plusieurs en direct), fichiers, fil d’activité, recherche plein texte, exports, vues '
+      + 'personnalisées, résumé des hubs de navigation, '
       + 'succès du groupe, Slack.',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
+      // 3.1 (lot 6, BK8) : wiki écrit à plusieurs en direct (document partagé d'une entrée)
+      'coedition',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage
@@ -127,7 +130,8 @@ export const DOMAINES = {
       homebrew: ['HB_KINDS', 'checkHidden', 'getRef', 'hiddenFilter', 'hiddenRefs', 'list', 'normalize', 'onlyKinds'],
       // rappels par courriel de qui n'a pas de notification push (compte/maildigest)
       reminders: ['dueReminders', 'runReminders'],
-      srd: ['all', 'get', 'rulesetFor', 'search', 'toText'],
+      // 3.1 (BK7) : la recherche plein texte indexe les fiches de la version de règles de la campagne
+      srd: ['KINDS', 'all', 'available', 'get', 'rulesetFor', 'search', 'toText'],
     },
   },
 

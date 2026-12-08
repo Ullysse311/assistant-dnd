@@ -1,7 +1,8 @@
 // Forge (QA5) : fuite zéro par canaris. Une chaîne unique (« canari ») est semée dans chaque lieu privé du monde, avec
 // la liste des acteurs qui ont le droit de la voir ; la moisson lit ensuite TOUT ce que chaque acteur peut obtenir
-// (routes GET avec les identifiants connus et devinés, recherche, exports, archive d'export du MJ, connecteur Claude,
-// flux temps réel pendant des écritures, contexte envoyé à l'IA, résumé du lundi par courriel, écran de table). Un
+// (routes GET avec les identifiants connus et devinés, recherche avec fautes et filtres, exports, archive d'export du MJ,
+// connecteur Claude, flux temps réel pendant des écritures, édition à plusieurs (état rejoint et opérations relayées),
+// contexte envoyé à l'IA, résumé du lundi par courriel, écran de table). Un
 // canari trouvé chez un acteur qui n'a pas le droit de le voir est une fuite, rapportée avec son chemin et son champ.
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -176,6 +177,31 @@ export async function semer(m, f) {
     k.refs.entries = ok(await c.ancien.post(`/api/campaigns/${v.id}/entries`, { type: 'note', title: `Voisin ${k.jeton}`, body: k.jeton, visibility: 'group' }), k.lieu).id;
     k.refs.campagne = v.id;
   }
+  // 3.1 (lot 6, BK8) : édition à plusieurs. Un passage écrit puis effacé (à plusieurs) pendant que la note du joueur
+  // était privée, avant sa publication au groupe en page commune : personne ne doit jamais le relire (pierres tombales
+  // sans texte), pas même son auteur (il l'a effacé). Une note des MJ écrite à plusieurs : les MJ seulement.
+  {
+    const { Doc } = await m.imp('shared/coedition.js');
+    const ecrireCo = async (acteur, id, fn) => {
+      const site = `qa5s${acteur.replace(/[^a-z0-9]/g, '')}`.padEnd(6, '0');
+      const j = ok(await c[acteur].post(`${C}/entries/${id}/coedit/join`, { site }), 'édition à plusieurs : rejoindre');
+      const d = Doc.depuisEtat(site, j.state);
+      ok(await c[acteur].post(`${C}/entries/${id}/coedit/ops`, { site, gen: j.gen, ops: fn(d).filter(Boolean) }), 'édition à plusieurs : écrire');
+      ok(await c[acteur].post(`${C}/entries/${id}/coedit/leave`, { site }), 'édition à plusieurs : quitter');
+    };
+    k = canari('tombe', 'passage effacé à plusieurs pendant que la note était privée', []);
+    const e = await entree('joueur', { type: 'note', title: 'Brouillon à plusieurs', body: 'Plan.', visibility: 'private' }, k.lieu);
+    k.refs.entries = e.id;
+    const tombe = k.jeton;
+    await ecrireCo('joueur', e.id, (d) => [d.inserer(5, ` ${tombe}`), d.effacer(5, tombe.length + 1)]);
+    ok(await c.joueur.post(`${C}/entries/${e.id}/visibility`, { visibility: 'group', collab: true }), 'publication en page commune');
+    f.pageCoedit = e.id;
+    k = canari('coeditmj', 'note des MJ écrite à plusieurs', MJS);
+    const n = await entree('mj', { type: 'note', title: 'Préparatifs', body: 'Pour la prochaine fois.', visibility: 'gm' }, k.lieu);
+    k.refs.entries = n.id;
+    const secretMj = k.jeton;
+    await ecrireCo('mj', n.id, (d) => [d.inserer(d.texte().length, ` ${secretMj}`)]);
+  }
   // sondage secret : la question est publique, le vote de l'autre joueur ne doit jamais être relié à lui
   ok(await c.mj.post(`${C}/polls/${f.sondage}/close`, {}), 'fermeture du sondage');
   const secret = ok(await c.mj.post(`${C}/polls`, { question: 'Vote secret ?', options: ['Oui', 'Non'], duration: 0, secret: true }), 'sondage secret');
@@ -236,6 +262,18 @@ async function moissonGet(m, f, canaris, det, { routes, decl }) {
   for (const acteur of ACTEURS) {
     for (const q of ['canari', ...canaris.map((k) => k.jeton)]) {
       for (const url of [`/api/campaigns/${f.cid}/search?q=${q}`, `/api/campaigns/${f.cid}/entries?q=${q}`]) await lire(acteur, url, m.clients[acteur]);
+    }
+  }
+  // 3.1 (lot 6, BK7, UX11) : recherche plein texte étendue. Chaque jeton avec une faute (une lettre en moins, deux
+  // lettres inversées : tolérance aux fautes), puis avec les filtres (commentaires seuls, une soirée, un auteur, sans
+  // les fiches des règles) : un résultat approchant ne sort jamais ce que l'acteur ne lit pas.
+  const fautes = (tok) => [tok.slice(0, 7) + tok.slice(8), tok.slice(0, 7) + tok[8] + tok[7] + tok.slice(9)];
+  const filtres = [`kinds=c`, `session=${f.session}`, `author=${m.comptes.joueur.id}`, `author=${m.comptes.mj.id}`, `srd=0&kinds=e,c,f`];
+  for (const acteur of ACTEURS) {
+    if (!['invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj'].includes(acteur)) continue;
+    for (const k of canaris) {
+      for (const q of fautes(k.jeton)) await lire(acteur, `/api/campaigns/${f.cid}/search?q=${encodeURIComponent(q)}`, m.clients[acteur]);
+      for (const fl of filtres) await lire(acteur, `/api/campaigns/${f.cid}/search?q=${k.jeton}&${fl}`, m.clients[acteur]);
     }
   }
   return n;
@@ -357,6 +395,58 @@ async function moissonSse(m, f, canaris, det, jetonEcran) {
   return n;
 }
 
+/**
+ * 3.1 (lot 6, BK8) : édition à plusieurs. Chaque acteur, son flux ouvert sur un onglet déclaré, essaie de rejoindre
+ * l'édition de chaque entrée d'un canari (la réponse porte tout le texte et l'état du document), puis les auteurs des
+ * lieux y écrivent un nouveau passage par opérations, et le joueur écrit dans la page commune publiée après un passage
+ * effacé : les opérations relayées ne vont qu'aux éditeurs qui peuvent modifier (et lire) l'entrée.
+ */
+async function moissonCoedit(m, f, canaris, det) {
+  const C = `/api/campaigns/${f.cid}`;
+  const { Doc } = await m.imp('shared/coedition.js');
+  const membres = ['invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj'];
+  const tab = (a) => `qa5-coedit-${a}`;
+  const site = (a) => `qa5m${a.replace(/[^a-z0-9]/g, '')}`.padEnd(6, '0');
+  const flux = {};
+  for (const a of membres) flux[a] = await ecouterSse(`${m.base}${C}/events?tab=${tab(a)}`, { cookie: m.cookies[a] });
+  await new Promise((r) => setTimeout(r, 200));
+  const ids = [...new Set([...canaris.map((k) => k.refs.entries).filter(Boolean), f.pageCoedit, f.noteGroupe].filter(Boolean))];
+  let n = 0;
+  /** @type {Map<string, { gen: string, doc: any }>} */
+  const joints = new Map();
+  for (const id of ids) {
+    for (const a of ACTEURS) {
+      const r = await m.clients[a].post(`${C}/entries/${id}/coedit/join`, { site: site(a), tab: tab(a) });
+      n++;
+      if (r.status >= 200 && r.status < 300) {
+        det.voir(a, `POST ${C}/entries/${id}/coedit/join`, r.text, r.body ?? undefined);
+        if (r.body?.state) joints.set(`${a}|${id}`, { gen: r.body.gen, doc: Doc.depuisEtat(site(a), r.body.state) });
+      }
+    }
+  }
+  // les éditeurs écrivent : dans les lieux dont le corps EST le lieu privé (note privée, entrée des MJ, liste choisie,
+  // note des MJ écrite à plusieurs), un passage qui porte encore le canari ; ailleurs un passage neutre
+  const CORPS = ['notepriv', 'entreemj', 'acl', 'coeditmj'];
+  const parEntree = new Map(canaris.filter((k) => k.refs.entries && CORPS.includes(k.code)).map((k) => [k.refs.entries, k]));
+  for (const [cle, j] of joints) {
+    const [a, id] = cle.split('|');
+    const k = parEntree.get(id);
+    const texte = k ? ` Encore ${k.jeton}` : ' Encore.';
+    const op = j.doc.inserer(j.doc.texte().length, texte);
+    await m.clients[a].post(`${C}/entries/${id}/coedit/ops`, { site: site(a), gen: j.gen, ops: [op], sel: { a: j.doc.ancre(0), f: j.doc.ancre(1) } });
+    n++;
+  }
+  await new Promise((r) => setTimeout(r, 400));
+  for (const [cle] of joints) { const [a, id] = cle.split('|'); await m.clients[a].post(`${C}/entries/${id}/coedit/leave`, { site: site(a) }); }
+  let evenements = 0;
+  for (const a of membres) {
+    flux[a].fermer();
+    evenements += flux[a].events.filter((e) => e.event === 'coedit').length;
+    det.voir(a, 'flux temps réel (édition à plusieurs)', flux[a].brut());
+  }
+  return { n, joints: joints.size, evenements };
+}
+
 /** Contexte envoyé à l'IA : chaque membre interroge Claude (faux client du monde) dans chaque mode, avec les identifiants des canaris. */
 async function moissonIa(m, f, canaris, det) {
   const C = `/api/campaigns/${f.cid}/ai`;
@@ -428,6 +518,9 @@ export async function canaris(m, { routes, decl, journal = () => {} }) {
   chiffres.appelsOutils = mcp.n; chiffres.outilsLecture = mcp.outils;
   journal(`QA5 : connecteur : ${mcp.n} appels de ${mcp.outils} outils en lecture`);
   chiffres.evenementsFlux = await moissonSse(m, f, liste, det, f.jetonEcran);
+  const co = await moissonCoedit(m, f, liste, det);
+  chiffres.requetesCoedit = co.n; chiffres.editionsRejointes = co.joints; chiffres.evenementsCoedit = co.evenements;
+  journal(`QA5 : édition à plusieurs : ${co.n} requêtes, ${co.joints} éditions rejointes, ${co.evenements} avis relayés`);
   chiffres.requetesIa = await moissonIa(m, f, liste, det);
   chiffres.resumesCourriel = await moissonCourriel(m, det);
   chiffres.documents = det.documents;

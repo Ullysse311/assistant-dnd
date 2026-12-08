@@ -176,10 +176,13 @@ export const cas = [
     titre: { fr: 'Rechercher dans la campagne' },
     acteur: 'joueur',
     etapes: [
-      'Chercher un mot dans l’appli',
+      'Chercher un mot dans l’appli : résultats dès la première lettre (écran Recherche, palette Ctrl+K)',
+      'Chercher avec une faute (« dragn ») : le dragon est trouvé, passage surligné',
+      'Filtrer par type, auteur, session ; « chercher dans cette session »',
       'Chercher par le connecteur',
     ],
-    attendu: 'Seulement ce que l’acteur peut lire ; règles de la version de la campagne',
+    attendu: 'Seulement ce que l’acteur peut lire, même avec une faute ou un filtre (note privée, secret du MJ, commentaire caché, statistiques des monstres) ; '
+      + 'règles de la version de la campagne ; chuchotements jamais indexés',
     elements: [
       'route:GET /campaigns/:cid/search',
       'outil:search',
@@ -191,8 +194,12 @@ export const cas = [
       'QA6',
       'unit:test/server/api.test.js',
       'unit:test/server/donjons.test.js',
+      'unit:test/server/recherche.test.js',
+      'unit:test/shared/recherche.test.js',
+      'unit:test/web/recherche-instantanee.test.js',
       'e2e:test_visite.py',
       'e2e:test_wiki.py',
+      'e2e:test_recherche_wiki_direct.py',
     ],
   },
   {

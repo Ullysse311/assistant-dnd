@@ -13,7 +13,7 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**. A finished campaign the GM has **archived** is filed there under **Archived campaigns**: it stays readable ("Archived campaign" banner), but nothing can be written to it any more and it sends no notifications. If the administrator gave you the right to create campaigns, the **Create my campaign** button appears on that screen: you become the GM of the new campaign.
 
 ## 2. Finding your way: five spaces
-<!-- aide: dashboard recherche -->
+<!-- aide: dashboard -->
 
 Five spaces sit at the bottom of the screen (on the left on a computer). Each one lays out its screens as tabs just under the header.
 
@@ -29,6 +29,15 @@ Five spaces sit at the bottom of the screen (on the left on a computer). Each on
 - **Your character banner**, at the top of Tonight and Character: HP, AC, conditions, Concentration, spell slots left, Heroic Inspiration. Tap the HP to record damage or healing.
 - Action messages offer **Undo** for a few seconds; after an undo, **"Undone: … · Redo"** does it again (see "Undo, redo and the trash").
 - **Depending on the campaign** (2.6), your GM may put away the tools the table does not use (expeditions, tithe, quotes…): their screens disappear for everyone, and an old address says "Module turned off in this campaign". Nothing is deleted: everything comes back when the GM turns it on again. Without expeditions, the **Marches** space is called **World**; the GM may also choose the campaign's words ("Expeditions" instead of "Expeditions", "tax" instead of "tithe"…).
+
+### Searching the campaign
+<!-- aide: recherche -->
+
+**More → Search** (or the **/** key), and the **Search** group of the palette (**Ctrl+K**, § 4): one field for the campaign wiki, your notes, the session feeds, comments, your character sheets and the rules of the campaign's rules version (3.1). Results show up **from the first letter**, while you type.
+
+- **Accents and typos**: "coeur" finds "Cœur", "elfe" finds "Elfé"; a typo is forgiven ("dragn" finds the dragon) and the page says so ("Nothing exact for…: here is what comes close"). The matching passage is highlighted in an excerpt.
+- **Search in**: Everything, Wiki, Session feeds, Notes, Comments, Rules, Sheets; then the **author** (Anyone, Me, a member) and the **session**. In **Session**, **Search this session** opens the search on its feed lines, notes and their comments only.
+- **Only what you can read**: other players' private notes, what the GM keeps to themselves, anything unpublished, whispers, hidden monster stats and what lies under the fog never show up, even with a typo.
 
 ### Customizing your interface
 <!-- aide: vues -->
@@ -307,6 +316,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos intermedes suivants -->
 
 - **Campaign wiki**: NPCs, places, factions, items, creatures met, clues. Every page has its history, backlinks and comments. Monster stats follow the GM's setting (often "once revealed").
+- **Writing together, live** (3.1): when others open **Edit** on the same page (a shared page, your shared note, a GM note open for writing…), you write together in the same text: what each person types shows up for the others as they write it, with their **cursor** and selection in their color and with their first name; the strip above the text says who is writing with you. Nothing gets overwritten: two people typing at the same spot both keep their text. The text saves itself as you write (one version in the history per person and per writing session); **Done** closes editing, **Save** also keeps the title and the other fields. **Ctrl+Z** (Ctrl+Shift+Z to redo) undoes **your** own gestures only, never the others'; **Undo** in the message that follows undoes your writing session while keeping what the others have written since. **Offline**: the strip says so, you keep writing, and your changes are sent when the network is back (even after reloading the page). Only people who can edit the page write with you and see your cursors; if its author makes it private, live editing stops for the others.
 - **Links to the rules**: in a page, a note or the log, write `[[Fireball]]`, `[[Prone]]` or `[[Bag of Holding]]`: the name becomes a link to the rule, in the campaign rules version. On a computer, hover it for a preview (Esc closes it) and click for the full entry in **Rules**; on a phone, tap it to open the entry without leaving the page. A campaign page with the same name comes before the rule.
 - **Previews everywhere**: an item in your bag, a weapon or attack, a spell (My spells, guided creation, level up, My turn), a feat, a class feature or species trait, a condition (sheet, condition picker, combat, My turn), a monster, a loot item shows the essentials without a trip to the rules: level, school, casting time, range, duration, concentration or ritual and the start of the text for a spell; type, rarity, attunement, properties, weight, cost and text for an item; effects for a condition; and **Open entry**. On a computer, hover the name (the preview stays open while your mouse is over it; the pin **pins** it) or reach it with the keyboard; **Esc** closes it. On a phone, **press and hold** the name: the preview opens pinned, without triggering the button (cast, tick the condition…); ✕ or a tap elsewhere closes it. A custom item shows what you wrote (category, weight, value, note). Always in the campaign rules version and its homebrew; an entry hidden by the GM has no preview, and monster stats follow the GM's setting.
 - **Rules → Compendium**: search for a spell, a monster or an item in English or French. With the **Spells**, **Monsters** or **Magic items** filter, criteria appear: level, school, class, concentration and rituals for spells; CR (from… up to…), type and size for monsters; rarity, category and attunement for items. Without a search, the list is sorted by level, CR or rarity (**Show 100 more** for the rest); the criteria stay set when you open an entry, and **Clear the criteria** removes them. The campaign's homebrew content answers the same criteria.

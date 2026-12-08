@@ -439,7 +439,6 @@ const K = {
   // ---- recherche
   'wiki.search.intro': ['Tout ce que tu peux lire : la base commune, tes notes, les personnages et les règles.', 'Everything you can read: the campaign wiki, your notes, the characters and the rules.'],
   'wiki.search.placeholderAll': ['Chercher partout…', 'Search everything…'],
-  'wiki.search.hint': ['Tape au moins deux lettres.', 'Type at least two letters.'],
   'wiki.search.shortcut': ['Raccourcis :', 'Shortcuts:'],
   'wiki.search.enterKey': ['Entrée', 'Enter'],
   'wiki.search.recent': ['Recherches récentes', 'Recent searches'],

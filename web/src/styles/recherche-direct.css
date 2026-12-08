@@ -1,0 +1,30 @@
+/* Recherche instantanée (3.1, lot 6, UX11) : filtres de l'écran Recherche (puces, auteur, session), bandeau « dans la
+   session », résultats approchants, extraits surlignés, réponse en cours (la précédente reste, estompée). */
+.rwd-filtres { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 10px; }
+.rwd-chips { flex-wrap: wrap; gap: 6px; }
+.rwd-chips .chip[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--ink); font-weight: 700; }
+.rwd-sel { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.rwd-l { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
+.rwd-l > span { display: inline-flex; align-items: center; gap: 4px; }
+.rwd-l select { min-height: 44px; max-width: 14rem; }
+.rwd-dans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 6px 10px; border-radius: var(--radius); background: var(--brand-soft); color: var(--ink); font-weight: 600; }
+.rwd-dans > .ic { flex: none; }
+.rwd-dans > span { flex: 1 1 auto; min-width: 0; }
+.rwd-approx { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--ink); }
+.wk-sr .s.rwd-ex { -webkit-line-clamp: 3; color: var(--ink); opacity: .85; }
+.wk-sr .rwd-ex mark, .wk-sres .t mark { font-weight: 700; }
+.wk-sres.rwd-busy { opacity: .6; transition: opacity .15s ease; }
+.rwd-insess { white-space: nowrap; }
+.card-h .rwd-insess { margin-left: auto; }
+/* téléphone : les puces passent à la ligne (jamais de défilement de la page), les deux listes se partagent la largeur
+   (un long titre de session ne l'élargit pas) */
+.rwd-filtres > * { max-width: 100%; }
+.rwd-l > span { flex: none; }
+@media (max-width: 600px) {
+  .rwd-filtres, .rwd-filtres > * { min-width: 0; }
+  .rwd-filtres { flex-direction: column; align-items: stretch; }
+  .rwd-sel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rwd-l { flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+  .rwd-l select { max-width: none; width: 100%; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .wk-sres.rwd-busy { transition: none; } }

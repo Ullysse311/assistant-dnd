@@ -49,7 +49,7 @@ function normalizeError(status, body) {
   return new ApiError(status, code, msg, body);
 }
 
-async function send(method, url, body, headers) {
+async function send(method, url, body, headers, signal = null) {
   if (mock.enabled) return mock.handle(method, url, body, headers);
   // 3.0 (UX13) : premier GET /api/me déjà lancé par l'amorce (avant l'arrivée du socle), repris une seule fois
   const a = method === 'GET' && url === '/api/me' && typeof window !== 'undefined' ? window.__gdgAmorce : null;
@@ -64,6 +64,9 @@ async function send(method, url, body, headers) {
   }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
+  // 3.1 (UX11) : requête annulable par l'appelant (recherche instantanée : la réponse d'une saisie dépassée n'est plus attendue)
+  const stop = () => ctl.abort();
+  if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', stop, { once: true }); }
   try {
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetch(url, {
@@ -74,13 +77,14 @@ async function send(method, url, body, headers) {
     const ct = res.headers.get('content-type') || '';
     const data = res.status === 204 ? null : ct.includes('json') ? await res.json().catch(() => null) : await res.text();
     return { status: res.status, body: data };
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 
 /**
  * Requête générique. o : { queue (écritures : mise en file si hors ligne, vrai par défaut sauf /api/auth et
  * /api/invites), collapse (une écriture plus récente au même endroit remplace celle en attente), idem (clé
- * d'idempotence imposée), label (sync.kind.<label> dans la file), noAuthRedirect }
+ * d'idempotence imposée), label (sync.kind.<label> dans la file), noAuthRedirect, signal (AbortSignal : requête annulée
+ * par l'appelant → ApiError 0 « aborted », sans passer « hors ligne ») }
  * Renvoie le corps JSON ; une écriture mise en file renvoie { queued: true }.
  */
 async function request(method, path, body, o = {}) {
@@ -94,8 +98,9 @@ async function request(method, path, body, o = {}) {
   if (method === 'POST' && envoiSansFlou(url, body)) await ajouterFlou(body);
   let res;
   try {
-    res = await send(method, url, body, headers);
+    res = await send(method, url, body, headers, o.signal || null);
   } catch (e) {
+    if (o.signal?.aborted) throw new ApiError(0, 'aborted', 'aborted');
     netDown = true; emitSync();
     if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label, o.collapse);
     throw new ApiError(0, 'offline', t('api.err.offline'));
@@ -162,7 +167,8 @@ function emitSync() { const s = syncState(); for (const fn of syncListeners) fn(
    client garde le dernier numéro reçu et le redonne quand il rouvre le flux (?lastEventId=) : le serveur rejoue alors
    exactement ce qui a été manqué (hello.resume = 'exact') ou demande de tout relire ('reset'). Un serveur 2.12 (hello
    sans numéro) garde l'ancien comportement : tout relire après une coupure. Événements éphémères : `presence` (qui est
-   là, où, qui écrit) et `live` (gestes en direct sur la carte), transmis tels quels aux abonnés. */
+   là, où, qui écrit), `live` (gestes en direct sur la carte) et `coedit` (3.1, BK8 : opérations et curseurs de l'édition
+   à plusieurs d'une entrée, seulement pour ses éditeurs), transmis tels quels aux abonnés. */
 let es = null, esCid = null, retry = 0, retryTimer = null, lastPing = 0, unsubMock = null, watchdog = null;
 let lastSeq = null, seqCid = null, wasDown = false;
 const rt = { hellos: 0, resumes: { fresh: 0, exact: 0, reset: 0, legacy: 0 }, replayed: 0 };
@@ -217,7 +223,7 @@ function openEvents() {
     if (typeof d?.seq === 'number' && seqCid === cid) lastSeq = Math.max(lastSeq ?? 0, d.seq);
     dispatch({ ...d, cid });
   });
-  for (const name of ['presence', 'live']) es.addEventListener(name, (e) => { lastPing = Date.now(); try { dispatch({ ...JSON.parse(e.data), kind: name, cid }); } catch (err) { /* */ } });
+  for (const name of ['presence', 'live', 'coedit']) es.addEventListener(name, (e) => { lastPing = Date.now(); try { dispatch({ ...JSON.parse(e.data), kind: name, cid }); } catch (err) { /* */ } });
   es.addEventListener('ping', () => { lastPing = Date.now(); });
   es.onerror = () => { wasDown = true; if (es) { es.close(); es = null; } setSse('closed'); scheduleReconnect(); };
   clearInterval(watchdog);
@@ -267,7 +273,7 @@ export const api = {
     drop() { if (!es) return false; wasDown = true; es.close(); es = null; setSse('closed'); scheduleReconnect(); return true; },
     /** Dernier numéro reçu, onglet, et compteurs de reprise (tests, mesure). */
     state: () => ({ cid: esCid, lastSeq, tab: TAB, ...rt, resumes: { ...rt.resumes } }),
-    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence' et 'live' (éphémères). */
+    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence', 'live' et 'coedit' (éphémères ; 3.1, BK8 : édition à plusieurs). */
     on(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   },
   sync: { get: syncState, on(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); } },

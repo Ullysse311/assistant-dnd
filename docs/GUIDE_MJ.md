@@ -39,6 +39,8 @@ Toucher l'espace **MJ** ouvre son **hub** (3.0) : une carte par écran (Écran d
 
 Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par défaut : tu la publies au groupe quand la table la découvre.
 
+Une fiche que d'autres peuvent modifier (page commune, note partagée) s'**écrit à plusieurs en direct** (3.1 ; voir le guide du joueur, « La compagnie et les Marches ») : un second MJ lit ta note réservée aux MJ sans pouvoir la modifier, il n'y écrit donc pas avec toi. Ce qui a été écrit puis effacé avant que tu publies une fiche ne ressort jamais chez les joueurs. La **recherche** (Plus → Recherche, Ctrl+K) trouve tes notes de MJ, tes plans et les règles masquées (marquées « masquée aux joueurs »), même avec une faute de frappe ; les joueurs, eux, n'y trouvent jamais ce qui t'est réservé.
+
 ### Personnaliser l'écran du MJ et proposer des vues
 <!-- aide: vues-mj -->
 
