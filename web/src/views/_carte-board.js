@@ -22,6 +22,7 @@ import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } 
 import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, combatantsInTemplate, BOARD_LIMITS } from '../../../shared/board.js';
 import { creatureName } from '../../../shared/creatures.js'; // 2.5 (J3) : jetons des créatures des personnages
 import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
+import { canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2) : tour de monstre en un geste depuis la carte
 import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 import { liveToken, onLiveToken, useCursor, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct
@@ -240,10 +241,15 @@ function tokenCard(ctx, map, m, bd, t, combat) {
       <button type="button" class="btn sm" data-a="tok-edit">${icon('edit')}<span>${th('plateau.card.edit')}</span></button>
       <button type="button" class="btn sm${t.hidden ? ' primary' : ''}" data-a="tok-hide" aria-pressed="${!!t.hidden}">${icon(t.hidden ? 'eye' : 'eyeoff')}<span>${th(t.hidden ? 'plateau.card.reveal' : 'plateau.card.hide')}</span></button>
       <button type="button" class="btn sm danger" data-a="tok-del" aria-keyshortcuts="Delete">${icon('trash')}<span>${th('plateau.card.delete')}</span></button></div>` : '';
+  // 3.0 (lot 4, MJ2) : un monstre du combat agit depuis son jeton ; un autre combattant devient la cible du tour
+  const cur = combat?.order?.find((x) => x.id === combat.turnId);
+  const tour = combat?.canDrive && c ? (canAct(combat, c)
+    ? `<button type="button" class="btn sm" data-a="cbm-tour" data-id="${esc(c.id)}">${icon('sword')}<span>${th('cd.tour.act')}</span></button>`
+    : `<button type="button" class="btn sm" data-a="cbm-tour" data-id="${esc(canAct(combat, cur) ? cur.id : '')}" data-target="${esc(c.id)}">${icon('sword')}<span>${th('cd.tour.target')}</span></button>`) : '';
   return `<div class="card inner ct-selcard ct-tokcard" data-key="tokcard-${esc(t.id)}" role="region" aria-label="${th('plateau.card.title')}" aria-live="polite">
     <div class="ct-selhead"><span><b>${esc(t.name || th('plateau.k.' + t.k))}</b>${i >= 0 ? `<span class="small muted"> · ${th(m.kind === 'hex' ? 'cartes.cell.hex' : 'cartes.cell.sq', { name: cellName(m, i) })}</span>` : ''}</span><button type="button" class="iconbtn sm" data-a="tok-close" aria-label="${th('cartes.sel.close')}" title="${th('cartes.sel.close')} (Esc)">${icon('x')}</button></div>
     <div class="row ct-tokpills">${pills.join('')}${hp ? `<span class="pill line">${icon('heart')}${hp}</span>` : ''}${conds}${vb.pills}</div>
-    ${t.note && bd.canEdit ? `<p class="small">${esc(t.note)}</p>` : ''}${gm}${vb.acts}${hint ? `<p class="hint small">${hint}</p>` : ''}</div>`;
+    ${t.note && bd.canEdit ? `<p class="small">${esc(t.note)}</p>` : ''}${tour ? `<div class="row ct-selacts">${tour}</div>` : ''}${gm}${vb.acts}${hint ? `<p class="hint small">${hint}</p>` : ''}</div>`;
 }
 
 /** Bouton « Dégâts de zone » d'un gabarit partagé : le meneur du combat en cours, cibles = combattants dessous. */

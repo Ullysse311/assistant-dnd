@@ -16,7 +16,7 @@
 // JO3 — réactions proposées hors tour : occasions créées ici (coup reçu, sort lancé à portée de vue, créature hostile qui
 //   sort de l'allonge d'un personnage sur le plateau), réactions possibles lues par le moteur (shared/rules/reactions.js)
 //   sur la fiche ; une proposition vit OFFRE_MS puis s'efface ; jamais appliquée sans le geste du joueur :
-//   react { offer, choice: 'accept'|'decline', option? }, hitTake { hit }.
+//   react { offer, choice: 'accept'|'decline', option? }, hitTake { hit }, hitBack { hit } (annulation du joueur).
 // Visibilité (vueDirecte) : un joueur ne voit que SES coups et SES propositions ; le MJ voit les gestes, les coups en
 // attente et les sorts ; un meneur qui n'est pas MJ, ceux de ses propres gestes.
 import { newId, now, clock } from '../lib/ids.js';
@@ -42,7 +42,7 @@ import { kitCombat } from './combat.js'; // cycle voulu : utilisé seulement à 
 /** Durée d'une proposition de réaction (le joueur a le temps de lire, la table n'attend pas). */
 export const OFFRE_MS = 30_000;
 export const DIRECT_LIMITES = Object.freeze({ coups: 24, offres: 24, sorts: 5, lot: 40 });
-export const DIRECT_OPS = Object.freeze(['monsterAct', 'monsterCast', 'monsterUndo', 'hpMany', 'hitTake', 'react']);
+export const DIRECT_OPS = Object.freeze(['monsterAct', 'monsterCast', 'monsterUndo', 'hpMany', 'hitTake', 'hitBack', 'react']);
 const de = (n) => randomInt(1, Math.max(1, n) + 1);
 const langOf = (actor) => (actor.user?.lang === 'en' ? 'en' : 'fr');
 const TYPES = DAMAGE_TYPES.map((d) => d.id);
@@ -450,6 +450,21 @@ async function hitTake(ctx, actor, row, s, args) {
   return K.get(ctx, actor, row.id);
 }
 
+/** Annulation du joueur (pile UX6, avec l'annulation de sa fiche) : le coup redevient « à subir ». */
+function hitBack(ctx, actor, row, s, args) {
+  const K = kitCombat();
+  const h = (s.hits || []).find((x) => x.id === String(args.hit ?? ''));
+  if (!h) throw notFound('Coup introuvable (annulé par le meneur ?).');
+  if (h.ownerId !== actor.userId) throw new AppError(403, 'pc_owner_only', 'Seul le joueur de ce personnage peut le modifier.');
+  if (h.taken == null) return K.get(ctx, actor, row.id);
+  h.taken = null; delete h.missed;
+  if (h.via && s.reacted) delete s.reacted[h.characterId];
+  delete h.via;
+  ecrire(ctx, row, s);
+  K.publish(ctx, actor.campaignId, row.id, 'updated');
+  return K.get(ctx, actor, row.id);
+}
+
 /** Contresort accepté : 2024, sauvegarde de Constitution du lanceur contre le DD de sorts du joueur ; 2014, contré
  *  jusqu'au niveau 3, sinon test de la caractéristique d'incantation contre DD 10 + niveau. Niveau inconnu : le MJ tranche. */
 function contresort(ctx, actor, s, cast, sheet) {
@@ -519,12 +534,12 @@ async function react(ctx, actor, row, s, args) {
   surFrais(ctx, row.id, (fs) => {
     const fh = h && (fs.hits || []).find((x) => x.id === h.id);
     if (opt.id === 'shield' && fh) {
-      fh.taken = 0; fh.missed = true;
+      fh.taken = 0; fh.missed = true; fh.via = 'shield';
       // +5 CA jusqu'au début de son prochain tour : les autres coups de ce round qu'il aurait évités ratent aussi
       for (const x of fs.hits || []) if (x !== fh && x.characterId === fh.characterId && x.taken == null && !x.crit && x.ca != null && x.total < x.ca + 5 && x.round === fh.round) { x.taken = 0; x.missed = true; }
       ligne(fs, actor, 'react', { name: o.name, r: 'shield' });
     } else if (fh) {
-      fh.taken = Number(res?.data?.pris) || 0;
+      fh.taken = Number(res?.data?.pris) || 0; fh.via = opt.id;
       ligne(fs, actor, 'react', { name: o.name, r: opt.id, avant: fh.n, n: fh.taken });
     } else if (opt.id === 'opportunity') {
       ligne(fs, actor, 'react', { name: o.name, r: 'opportunity', ...(o.from ? { target: o.from } : {}) });
@@ -603,6 +618,7 @@ export async function op(ctx, actor, row, s, action, args = {}) {
     case 'monsterUndo': return monsterUndo(ctx, actor, row, s, args);
     case 'hpMany': return hpMany(ctx, actor, row, s, args);
     case 'hitTake': return hitTake(ctx, actor, row, s, args);
+    case 'hitBack': return hitBack(ctx, actor, row, s, args);
     case 'react': return react(ctx, actor, row, s, args);
     default: throw bad(`Action inconnue : ${action}.`);
   }

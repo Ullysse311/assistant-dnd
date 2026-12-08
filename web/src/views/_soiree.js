@@ -27,6 +27,7 @@ import { act } from './_espace.js';
 import { requestBanner } from './_jets.js'; // « Le MJ demande un jet » (2.3)
 import { giftBanner } from './_dons.js'; // « Tobin te donne : … » (2.4, J4)
 import { zoneBanner } from './_combat-zone.js'; // dégâts de zone à subir (2.3)
+import { reactionBanner } from './_combat-reactions.js'; // coups reçus et réactions proposées hors tour (3.0, JO3)
 import { xBanner } from './_securite.js'; // carte X, pour le MJ (2.3)
 import { pollBanner } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
@@ -519,7 +520,7 @@ export function charOfCombatant(ctx, c) {
 export function turnBanner(ctx) {
   if (isGuest(ctx)) return '';
   // sondage éclair (2.8) : même pendant la pause (« pizza ou sushis ? »)
-  return xBanner(ctx) + pollBanner(ctx) + (pauseBanner(ctx) || requestBanner(ctx) + giftBanner(ctx) + zoneBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx));
+  return xBanner(ctx) + pollBanner(ctx) + (pauseBanner(ctx) || requestBanner(ctx) + giftBanner(ctx) + reactionBanner(ctx) + zoneBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx));
 }
 /** « Pause » (geste du MJ) : bandeau pour les présents et le MJ, avec les notifications retenues ; « Reprise » pour le MJ. */
 function pauseBanner(ctx) {

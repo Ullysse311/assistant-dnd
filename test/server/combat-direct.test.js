@@ -222,7 +222,7 @@ test('sort d’une créature : usage dépensé, Contresort proposé au magicien 
 
 test('dégâts sur plusieurs créatures en un geste (grille, glisser) : PV, journal, rétablissement', async () => {
   const gob = C(cb, 'Gobelin').id, bandit = C(cb, 'Bandit').id;
-  let v = await view(P.gm);
+  const v = await view(P.gm);
   const before = { g: { ...C(v, 'Gobelin').hp }, b: { ...C(v, 'Bandit').hp } };
   assert.equal((await op(P.julien, 'hpMany', { items: [{ id: gob, damage: 3 }] })).status, 403);
   assert.equal((await op(P.gm, 'hpMany', { items: [{ id: C(v, 'Aria').id, damage: 3 }] })).status, 400, 'pas un personnage');

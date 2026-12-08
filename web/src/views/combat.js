@@ -20,6 +20,7 @@ import { srdApi } from '../core/ruleset.js';
 import { srdRef, peekAttr, peekCond, peekName, condRule, ruleOf } from './_peek.js';
 import { monHtml, monActions } from './_combat-monstres.js';
 import { zoneCardHtml } from './_combat-zone.js';
+import { tourBtn, actsCardHtml, chipBar, groupSel, groupTargets, canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2)
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -105,6 +106,8 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
   const isCur = c.id === curId;
   const canInit = lead || mine;
   const tools = [];
+  // 3.0 (lot 4, MJ2) : tour de monstre en un geste (action du bloc, cibles ; le serveur lance et applique)
+  if (lead) { const tb = tourBtn(ctx, combat, c); if (tb) tools.push(tb); }
   if (lead && c.kind !== 'pc') {
     tools.push(`<button type="button" class="btn sm so-hpbtn" data-a="cb-dmg" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.hpOf', { name: c.name })}">${icon('heart')}<span>±</span></button>`);
     if (!c.creature && !c.follower) tools.push(`<button type="button" class="iconbtn sm bordered" data-a="cb-hide" data-id="${esc(c.id)}" aria-pressed="${!!c.hidden}" aria-label="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}" title="${th(c.hidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: c.name })}">${icon(c.hidden ? 'eyeoff' : 'eye')}</button>`);
@@ -140,21 +143,33 @@ function groupHtml(ctx, combat, g, o) {
   const down = g.members.filter((m) => ['down', 'dead'].includes(m.hpState)).length;
   const isCur = g.members.some((m) => m.id === o.curId);
   const anyHidden = g.members.some((m) => m.hidden);
+  const sel = o.lead ? groupSel(g.key) : null;
   const chips = g.members.map((m) => {
     const hp = m.hp && m.hp.max != null ? `${m.hp.current}/${m.hp.max}` : ['down', 'dead'].includes(m.hpState) ? th('soiree.combat.defeated') : '';
     // états du membre (À terre…) : visibles de tous, sous forme courte dans la puce
     const cond = (m.conditions || []).map((x) => { const tm = o.lead ? timerOf(m, x) : null; return `${condLabel(ctx, x, x === 'exhaustion' ? m.exhaustion : 0)}${tm ? ` (${timerShort(ctx, tm)})` : ''}`; }).join(', ');
     const lab = `${m.name}${hp ? ' · ' + hp : ''}${cond ? ' · ' + cond : ''}`;
+    // 3.0 (lot 4, MJ2) : grille de PV individuels ; mode « choisir » (un toucher choisit), sinon un toucher édite et
+    // glisser la puce ouvre le pavé de PV de ce monstre (gauche : dégâts, droite : soins), annulable
+    const picking = !!sel;
+    const glisse = o.lead && m.hp ? glisseAttrs(esc, { g: { a: 'cbm-glisse-dmg', lib: th('w.perso.damage'), ic: 'sword', ton: 'bad' }, d: { a: 'cbm-glisse-heal', lib: th('w.perso.heal'), ic: 'heart', ton: 'ok' } }) : '';
     return o.lead
-      ? `<button type="button" class="chip so-mchip${m.id === o.curId ? ' on' : ''}${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}${m.hidden ? ' so-hidden' : ''}" data-a="cb-edit" data-id="${esc(m.id)}" data-key="m-${esc(m.id)}" aria-label="${th('soiree.combat.editOf', { name: lab })}">${m.hidden ? icon('eyeoff') : ''}${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` <span class="num">${esc(hp)}</span>` : ''}${cond ? ` <span class="small">${esc(cond)}</span>` : ''}</button>`
+      ? `<button type="button" class="chip so-mchip${m.id === o.curId ? ' on' : ''}${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}${m.hidden ? ' so-hidden' : ''}${picking && sel.has(m.id) ? ' cbm-picked' : ''}" data-a="${picking ? 'cbm-pick' : 'cb-edit'}" data-id="${esc(m.id)}" data-group="${esc(g.key)}" data-key="m-${esc(m.id)}"${picking ? ` aria-pressed="${sel.has(m.id)}"` : glisse} aria-label="${th(picking ? 'cd.grid.pickOf' : 'soiree.combat.editOf', { name: lab })}">${m.hidden ? icon('eyeoff') : ''}${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` <span class="num">${esc(hp)}</span>` : ''}${cond ? ` <span class="small">${esc(cond)}</span>` : ''}${chipBar(m)}</button>`
       : `<span class="pill line${['down', 'dead'].includes(m.hpState) ? ' so-down' : ''}" data-key="m-${esc(m.id)}">${esc(m.name.replace(g.base, '').trim() || m.name)}${hp ? ` · ${esc(hp)}` : ''}${cond ? ` · ${esc(cond)}` : ''}</span>`;
   }).join('');
   const ac = o.lead && g.members[0].ac != null ? `<span class="pill line">${th('w.perso.ac')} ${esc(g.members[0].ac)}</span>` : '';
-  return `<li class="so-cb so-group${isCur ? ' so-cur' : ''}${anyHidden ? ' so-hidden' : ''}" data-key="g-${esc(g.key)}"${isCur ? ' aria-current="true"' : ''}>
+  // glisser le groupe (hors des puces) : pavé de PV une fois pour la sélection, sinon pour ceux encore debout
+  const many = o.lead ? groupTargets(g) : [];
+  const gGlisse = many.length ? ` data-ids="${esc(many.join(','))}"${glisseAttrs(esc, { g: { a: 'cbm-glisse-dmg', lib: th('cd.grid.dmgAll', { n: many.length }), ic: 'sword', ton: 'bad' }, d: { a: 'cbm-glisse-heal', lib: th('cd.grid.healAll', { n: many.length }), ic: 'heart', ton: 'ok' } })}` : '';
+  const actor = o.lead ? g.members.find((m) => m.id === o.curId && canAct(combat, m)) || g.members.find((m) => canAct(combat, m) && m.hp && m.hp.current > 0) : null;
+  const gTools = o.lead ? [actor ? tourBtn(ctx, combat, actor) : '',
+    `<button type="button" class="iconbtn sm bordered cbm-selbtn" data-a="cbm-selmode" data-group="${esc(g.key)}" aria-pressed="${!!sel}" aria-label="${th('cd.grid.pick', { name: g.name })}" title="${th('cd.grid.pick', { name: g.name })}">${icon('check')}</button>`,
+    sel && sel.size ? `<button type="button" class="btn sm so-hpbtn" data-a="cbm-glisse-dmg" data-ids="${esc([...sel].join(','))}" aria-label="${th('cd.grid.hpSel', { n: sel.size })}">${icon('heart')}<span>± ${sel.size}</span></button>` : ''].join('') : '';
+  return `<li class="so-cb so-group${isCur ? ' so-cur' : ''}${anyHidden ? ' so-hidden' : ''}" data-key="g-${esc(g.key)}"${gGlisse}${isCur ? ' aria-current="true"' : ''}>
     <button type="button" class="so-init" data-a="cb-init" data-id="${esc(g.members[0].id)}" data-group="${esc(g.members.map((m) => m.id).join(','))}"${o.lead ? '' : ' disabled'} aria-label="${th('soiree.combat.initOf', { name: g.name, n: g.init ?? '—' })}">${g.init ?? '—'}</button>
     <div class="grow so-cb-main"><div class="so-cb-n">${kindIcon(ctx, g.members[0])}<b>${g.members[0].srd?.id ? srdRef(ctx, 'monstre', g.members[0].srd.id, esc(g.name), { link: false }) : esc(g.name)} ×${g.members.length}</b>${isCur ? `<span class="pill brand">${icon('hourglassTurn')}${th('soiree.combat.now')}</span>` : ''}${down ? `<span class="pill bad">${th('soiree.combat.groupDown', { n: down })}</span>` : ''}${ac}</div>
-      <div class="so-mchips">${chips}</div>${groupMon(ctx, g, o)}</div>
-    ${o.lead ? `<div class="so-cb-a"><button type="button" class="iconbtn sm bordered" data-a="cb-hide-group" data-ids="${esc(g.members.map((m) => m.id).join(','))}" aria-pressed="${anyHidden}" aria-label="${th(anyHidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: g.name })}" title="${th(anyHidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: g.name })}">${icon(anyHidden ? 'eyeoff' : 'eye')}</button></div>` : ''}
+      <div class="so-mchips${o.lead ? ' cbm-grid' : ''}">${chips}</div>${sel ? `<p class="hint small cbm-selhint">${th('cd.grid.pickHint')}</p>` : ''}${groupMon(ctx, g, o)}</div>
+    ${o.lead ? `<div class="so-cb-a">${gTools}<button type="button" class="iconbtn sm bordered" data-a="cb-hide-group" data-ids="${esc(g.members.map((m) => m.id).join(','))}" aria-pressed="${anyHidden}" aria-label="${th(anyHidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: g.name })}" title="${th(anyHidden ? 'soiree.combat.reveal' : 'soiree.combat.hide', { name: g.name })}">${icon(anyHidden ? 'eyeoff' : 'eye')}</button></div>` : ''}
   </li>`;
 }
 
@@ -344,6 +359,7 @@ function renderCombat(ctx, combat) {
     ${expiredHtml(ctx, combat)}
     ${meCard(ctx, combat)}
     ${lead ? zoneCardHtml(ctx, combat) : ''}
+    ${lead ? actsCardHtml(ctx, combat) : ''}
     <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}${mapLinks(ctx, combat)}</div>${order}</section>
     <div class="so-side" data-key="side">${joinHtml(ctx, combat)}
     ${lead ? addHtml(ctx) : ''}
