@@ -7,6 +7,7 @@
    Le tableau de bord personnalisable reste à un toucher (« Tableau de bord »). Fichier « _ » : pas une vue. */
 import * as S from './_soiree.js';
 import { feedKey, feedItem, joinSession } from './session.js';
+import { chuchoCardHtml } from './_soiree-chuchotements.js'; // 3.0 (JO4) : chuchotements à la table
 import { myTurnHtml, effectsHtml, bilanPromptHtml } from './_soiree-tour.js';
 import { momentOf, pauseOf, FEED_KINDS, FEED_ICONS, myCombatant, currentTurn } from './_soiree-logic.js';
 import { lastEndedSession } from './_shared.js';
@@ -188,7 +189,8 @@ export function soireeModeHtml(ctx, s) {
   const poll = pollSlotHtml(ctx, { key: 'sv-poll' });
   const col1 = fighting ? `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
   const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' });
-  const col2 = fighting ? `${feedHtml(ctx, s)}${clocks}` : `${turn}${fx}${clocks}`;
+  const whispers = chuchoCardHtml(ctx, s, { key: 'sv-ch' });
+  const col2 = fighting ? `${feedHtml(ctx, s)}${whispers}${clocks}` : `${turn}${fx}${whispers}${clocks}`;
   return `${headHtml(ctx, s)}<div class="sv-mode${fighting ? ' sv-fighting' : ''}" data-key="sv-mode"><div class="sv-col" data-key="sv-col1">${col1}</div><div class="sv-col" data-key="sv-col2">${col2}</div></div>`;
 }
 

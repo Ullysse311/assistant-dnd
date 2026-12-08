@@ -21,7 +21,7 @@
   #top.has-hud .tb-next .tb-txt { flex: 1 1 auto; }
   #top.has-hud .tb-next .tb-txt b { font-size: 1.0625rem; }
   #top.has-hud .tb-next .tb-txt > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  #top.has-hud .tb-next .tb-acts { flex: 0 0 auto; }
+  #top.has-hud .tb-next .tb-acts { flex: 0 0 auto; width: auto; } /* 3.0 : sans width, le bouton (100 % au téléphone) recouvrait le texte */
 }
 
 /* A4 : l'écran de table tient dans la hauteur de l'écran (un écran de table ne défile pas) ; tailles en vh,

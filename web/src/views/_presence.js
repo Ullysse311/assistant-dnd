@@ -1,5 +1,7 @@
 /* Temps réel v2 (2.13, BK1), côté client : présence (qui est là, sur quel écran, « … écrit ») et gestes en direct sur
-   la carte (jeton qui glisse pendant le geste, curseur du MJ s'il le montre). Fichier « _ » : non enregistré comme vue.
+   la carte (jeton qui glisse pendant le geste, curseurs de ceux qui les montrent). Fichier « _ » : non enregistré comme vue.
+   - 3.0 (VP43) : chacun montre son curseur à sa couleur (joueurs : oui par défaut ; MJ : non, il pourrait pointer un
+     secret), réglage gardé par campagne sur l'appareil ; seulement à la souris ou au stylet (au doigt, on déplace la carte) ;
    - l'onglet dit au serveur son écran (la route) à chaque changement et à chaque (re)connexion du flux (hello) ;
    - « … écrit » : tout formulaire marqué data-rt-typing="<id d'entrée>" (fil de la soirée, commentaires) l'annonce
      pendant la saisie (renouvelé toutes les 3 s), et l'éteint à l'envoi ou quand le champ se vide ; une ligne « privée »
@@ -12,8 +14,9 @@ import { api, TAB } from '../core/api.js';
 import { store } from '../core/store.js';
 import { route, onRoute } from '../core/router.js';
 import { t } from '../core/i18n.js';
-import { esc } from '../core/util.js';
+import { esc, ls } from '../core/util.js';
 import { app, views } from '../core/app.js';
+import { curseursFrais, curseurParDefaut } from './_presence-barre-logic.js';
 
 export const presenceKey = (cid) => `rt:presence:${cid}`;
 export const cursorKey = (mapId) => `rt:cursor:${mapId}`;
@@ -126,24 +129,28 @@ export function liveToken(cid, mapId, token) {
   q.next = { token };
   if (!q.timer) q.timer = setTimeout(() => { q.timer = null; const nx = q.next; q.next = null; if (nx) go(nx); }, wait);
 }
-const cursorOn = new Set();
 let cursorSent = null;
 let cursorAt = 0;
-/** Le MJ montre-t-il son curseur sur cette carte ? */
-export const cursorShown = (mapId) => cursorOn.has(mapId);
-/** Montre ou cache son curseur sur une carte (MJ ou auteur de la carte : le serveur vérifie). */
+const prefKey = (cid) => `gdg.curseur.${cid}`;
+/** Ce compte montre-t-il son curseur dans cette campagne ? (réglage de l'appareil, sinon : joueur oui, MJ non) */
+export function cursorShown(cid) {
+  const v = cid ? ls.get(prefKey(cid)) : null;
+  return typeof v === 'boolean' ? v : curseurParDefaut(roleIn(cid));
+}
+/** Montre ou cache son curseur sur les cartes de la campagne (tout membre qui lit la carte : le serveur vérifie). */
 export function showCursor(cid, mapId, on) {
-  if (on) cursorOn.add(mapId); else cursorOn.delete(mapId);
-  if (!on && cursorSent === mapId) { cursorSent = null; if (canSend(cid)) api.post(cpath(cid, `/entries/${encodeURIComponent(mapId)}/board/live`), { cursor: null }, { queue: false }).catch(() => {}); }
+  if (cid) ls.set(prefKey(cid), !!on);
+  if (!on && cursorSent) { const was = cursorSent; cursorSent = null; if (canSend(cid)) api.post(cpath(cid, `/entries/${encodeURIComponent(was)}/board/live`), { cursor: null }, { queue: false }).catch(() => {}); }
 }
 function onPointer(ev) {
-  if (!cursorOn.size) return;
+  if (ev.pointerType && ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;
   const cid = route().cid;
+  if (!cid || (!cursorSent && !cursorShown(cid))) return;
   const pz = ev.target?.closest?.('.ct-pz');
   const mapId = pz?.dataset?.ct?.startsWith('map-') ? pz.dataset.ct.slice(4) : null;
   // le pointeur quitte la carte : le curseur disparaît chez les autres
   if (cursorSent && cursorSent !== mapId) { const was = cursorSent; cursorSent = null; if (canSend(cid)) api.post(cpath(cid, `/entries/${encodeURIComponent(was)}/board/live`), { cursor: null }, { queue: false }).catch(() => {}); }
-  if (!mapId || !cursorOn.has(mapId) || Date.now() - cursorAt < LIVE_GAP_MS || !canSend(cid)) return;
+  if (!mapId || !cursorShown(cid) || Date.now() - cursorAt < LIVE_GAP_MS || !canSend(cid)) return;
   const layer = pz.querySelector(':scope > .mj-pz-layer') || pz;
   const r = layer.getBoundingClientRect();
   if (!r.width || !r.height) return;
@@ -151,11 +158,12 @@ function onPointer(ev) {
   cursorAt = Date.now(); cursorSent = mapId;
   api.post(cpath(cid, `/entries/${encodeURIComponent(mapId)}/board/live`), { cursor: { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 } }, { queue: false }).catch(() => {});
 }
-/** Curseur montré par un MJ sur cette carte (relatif 0..1, nom), ou null. */
-export function useCursor(ctx, mapId) {
-  const c = ctx.use(cursorKey(mapId), LOCAL(cursorKey(mapId))).data;
-  return c && Date.now() - c.at < CURSOR_TTL_MS ? c : null;
+/** Curseurs montrés sur cette carte par les autres (relatifs 0..1) : [{ by, x, y, name, couleur }], le plus récent en dernier. */
+export function useCursors(ctx, mapId) {
+  return curseursFrais(ctx.use(cursorKey(mapId), LOCAL(cursorKey(mapId))).data, ctx.me?.id, CURSOR_TTL_MS);
 }
+/** Le dernier curseur montré sur cette carte (compatibilité 2.13), ou null. */
+export const useCursor = (ctx, mapId) => useCursors(ctx, mapId).at(-1) || null;
 /** Abonnés aux jetons glissés par d'autres : fn(cid, mapId, token, by). */
 const liveListeners = new Set();
 export function onLiveToken(fn) { liveListeners.add(fn); return () => liveListeners.delete(fn); }
@@ -178,11 +186,20 @@ api.events.on((evt) => {
   }
   if (evt.kind === 'live' && evt.mapId) {
     if (evt.token) for (const fn of liveListeners) { try { fn(evt.cid, evt.mapId, evt.token, evt.by); } catch (e) { /* */ } }
-    if ('cursor' in evt) {
+    if ('cursor' in evt && evt.by) {
+      // 3.0 (VP43) : un curseur par personne (clé « rt:cursor:<carte> » → { [by]: { x, y, name, at } })
       const name = (store.get(presenceKey(evt.cid)) || []).find((u) => u.id === evt.by)?.name || '';
-      store.set(cursorKey(evt.mapId), evt.cursor ? { ...evt.cursor, by: evt.by, name, at: Date.now() } : null);
-      clearTimeout(cursorTimers.get(evt.mapId));
-      if (evt.cursor) cursorTimers.set(evt.mapId, setTimeout(() => store.set(cursorKey(evt.mapId), null), CURSOR_TTL_MS + 100));
+      const key = cursorKey(evt.mapId);
+      const tk = `${evt.mapId}:${evt.by}`;
+      const put = (c) => {
+        const cur = { ...(store.get(key) || {}) };
+        if (c) cur[evt.by] = c; else delete cur[evt.by];
+        store.set(key, Object.keys(cur).length ? cur : null);
+      };
+      put(evt.cursor ? { x: evt.cursor.x, y: evt.cursor.y, name, at: Date.now() } : null);
+      clearTimeout(cursorTimers.get(tk));
+      cursorTimers.delete(tk);
+      if (evt.cursor) cursorTimers.set(tk, setTimeout(() => { cursorTimers.delete(tk); put(null); }, CURSOR_TTL_MS + 100));
     }
   }
 });

@@ -310,6 +310,16 @@ export function onEvent(evt) {
     // réglages : le temps qui passe éteint les torches et change la lumière du dehors (vision du plateau, 2.5)
     case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); invalidate(`${base}/classic`); break;
     case 'dice': if (hasItem) applyDice(base, evt); else invalidate(`${base}/dice`); break;
+    // 3.0 (lot 4, JO4) : réactions d'une ligne du fil (l'objet porte celles que ce compte voit) ; chuchotements : rangés
+    // par views/_soiree-chuchotements.js (l'avis ne part qu'aux participants), relus ici sans objet
+    case 'reaction': {
+      const k = hasItem && evt.item.sessionId ? `${base}/sessions/${evt.item.sessionId}/reactions` : null;
+      const e = k ? fresh(k) : null;
+      if (e && e.data?.items) set(k, { ...e.data, items: { ...e.data.items, [evt.id]: evt.item.reactions || [] } });
+      else invalidateWhere((key) => key.startsWith(`${base}/sessions/`) && key.endsWith('/reactions'));
+      break;
+    }
+    case 'whisper': if (!hasItem && !evt.gone) invalidate(`${base}/whispers`, { exact: true }); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
     case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); break;
     case 'notification': invalidate('/api/notifications'); break;

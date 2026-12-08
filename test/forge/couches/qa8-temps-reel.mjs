@@ -9,6 +9,9 @@
 //   reçu (rien de perdu, rien en double, dans l'ordre), et « relis tout » quand l'écart ne peut pas être rejoué ;
 // - hasard et horloge de test (GRIMOIRE_TEST_GRAINE / GRIMOIRE_TEST_HORLOGE, jamais en production) : même graine, mêmes
 //   dés ; horloge posée ;
+// - en direct (3.0, lot 4, combat-direct) : un chuchotement ne part qu'à ses participants (ni au second MJ, ni à un
+//   autre joueur, ni à l'invité, ni à l'écran de table), une réaction sur le fil à qui lit la ligne (pas à l'écran), le
+//   curseur d'un joueur à qui lit la carte, l'écran précis du MJ jamais chez un joueur, la difficulté en direct au MJ seul ;
 // - scénarios de navigateur (test/e2e/scenarios/test_temps_reel.py, cinq contextes d'un même Chrome) : la soirée courte
 //   au niveau chantier (et version), la courte et la longue la nuit.
 // Niveau chantier : une version courte (moins de 4 minutes) ; nuit : courses répétées, gros écart (> REPLAY_MAX), soirée longue.
@@ -62,6 +65,8 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
     const f = m.campagnes.E1;
     await diffusion(m, f, v, chiffres);
     journal(`QA8 diffusion : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
+    await direct(m, f, v, chiffres);
+    journal(`QA8 en direct (chuchotements, réactions, curseurs, écran du MJ) : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
     await courses(m, f, v, chiffres, nuit ? 15 : 2);
     journal(`QA8 courses : ${chiffres.courses} courses, ${chiffres.perdants} perdants`);
     await coupure(m, f, v, chiffres, nuit);
@@ -82,7 +87,8 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
   chiffres.secondes = Math.round((Date.now() - t0) / 1000);
   chiffres.problemes = problemes.length;
   const couvre = ['route:GET /campaigns/:cid/events', 'route:GET /display/:token/events', 'route:POST /campaigns/:cid/presence', 'route:POST /campaigns/:cid/entries/:id/board/live',
-    'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'ecran:session'];
+    'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/whispers', 'route:POST /campaigns/:cid/whispers/:id/messages', 'route:POST /campaigns/:cid/entries/:id/reactions',
+    'route:GET /campaigns/:cid/combats/:id/difficulty', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'ecran:session'];
   return { ok: !problemes.some((p) => p.bloque !== false), chiffres, problemes, couvre };
 }
 
@@ -146,6 +152,61 @@ async function diffusion(m, f, v, chiffres) {
     const vuJeton = fx.autre.events.find((e) => e.event === 'live' && e.data.token?.id === 'qa8vu');
     v.ok('geste en direct : le jeton visible arrive chez le joueur', !!vuJeton);
     for (const a of ['invite', 'ecran']) v.ok(`ni présence ni geste (${a})`, !fx[a].events.some((e) => e.event === 'presence' || e.event === 'live'));
+    chiffres.evenements += Object.values(fx).reduce((t, x) => t + x.events.length, 0);
+  } finally { fermer(fx); }
+}
+
+// ------------------------------------------------------------------------------------------------ en direct (3.0, lot 4)
+async function direct(m, f, v, chiffres) {
+  const c = m.clients;
+  const C = `/api/campaigns/${f.cid}`;
+  const tous = ['mj', 'mj2', 'joueur', 'autre', 'invite', 'mjinv', 'ecran'];
+  const fx = await flux(m, f, tous, { mj: 'qa8-mj-direct', joueur: 'qa8-jo-direct', autre: 'qa8-au-direct', mj2: 'qa8-m2-direct' });
+  try {
+    // chuchotement du joueur au MJ : seulement chez eux deux (objet projeté), nulle part ailleurs
+    const canari = `qa8-canari-chucho-${f.newId().slice(0, 6)}`;
+    const w = await c.joueur.post(`${C}/whispers`, { with: [m.comptes.mj.id], body: canari });
+    v.ok('chuchotement créé (session en cours)', w.status === 201 && w.body?.id, `${w.status} ${w.text?.slice(0, 120)}`);
+    const recu = await attendre(() => changes(fx.mj).find((e) => e.data.kind === 'whisper' && e.data.id === w.body?.id));
+    v.ok('chuchotement : le MJ participant le reçoit avec son message', recu?.data?.item?.messages?.some((x) => x.body === canari), JSON.stringify(recu?.data || null).slice(0, 160));
+    v.ok('chuchotement : un non-participant ne peut pas y écrire (404)', (await c.autre.post(`${C}/whispers/${w.body?.id}/messages`, { body: 'intrus' })).status === 404);
+    v.ok('chuchotement : le second MJ non plus (404, il n’apprend pas qu’il existe)', (await c.mj2.post(`${C}/whispers/${w.body?.id}/messages`, { body: 'intrus' })).status === 404);
+    v.ok('chuchotement : l’invité ne chuchote pas (403)', (await c.invite.post(`${C}/whispers`, { with: [m.comptes.mj.id], body: 'x' })).status === 403);
+    // réaction sur une ligne du fil : nommée, chez qui lit la ligne (avec son objet), jamais chez l'écran de table
+    const r = await c.autre.post(`${C}/entries/${f.ligneFil}/reactions`, { emoji: 'fire', on: true });
+    v.ok('réaction posée sur le fil', r.status === 200, `${r.status} ${r.text?.slice(0, 120)}`);
+    for (const a of ['mj', 'mj2', 'joueur', 'invite']) {
+      const e = await attendre(() => changes(fx[a]).find((x) => x.data.kind === 'reaction' && x.data.id === f.ligneFil));
+      v.ok(`réaction reçue, nommée (${a})`, e?.data?.item?.reactions?.some((x) => x.code === 'fire' && x.n >= 1 && x.names?.length >= 1), JSON.stringify(e?.data || null).slice(0, 160));
+    }
+    // curseur d'un joueur sur la carte : à qui lit la carte, avec son auteur ; ni invité ni écran
+    await c.joueur.post(`${C}/entries/${f.carte}/board/live`, { cursor: { x: 0.25, y: 0.75 } });
+    const cu = await attendre(() => fx.autre.events.find((e) => e.event === 'live' && e.data.by === m.comptes.joueur.id && e.data.cursor?.x === 0.25));
+    v.ok('curseur d’un joueur relayé à l’autre joueur, avec son auteur', !!cu);
+    await c.joueur.post(`${C}/entries/${f.carte}/board/live`, { cursor: null });
+    // écran précis du MJ : jamais chez un joueur ; le second MJ le voit
+    const pnj = (await c.mj.post(`${C}/entries`, { type: 'npc', title: 'QA8 PNJ regardé', visibility: 'group' })).body;
+    await c.mj.post(`${C}/presence`, { tab: 'qa8-mj-direct', screen: { view: 'wiki', id: pnj.id } });
+    const vuMj2 = await attendre(() => fx.mj2.events.find((e) => e.event === 'presence' && e.data.users?.find((u) => u.id === m.comptes.mj.id)?.screens?.some((x) => x.id === pnj.id)));
+    v.ok('écran du MJ : le second MJ voit l’entrée précise', !!vuMj2);
+    const vuJoueur = await attendre(() => [...fx.joueur.events].reverse().find((e) => e.event === 'presence' && e.data.users?.find((u) => u.id === m.comptes.mj.id)?.screens?.some((x) => x.view === 'wiki')));
+    v.ok('écran du MJ : le joueur voit « wiki », sans l’entrée', vuJoueur && !vuJoueur.data.users.find((u) => u.id === m.comptes.mj.id).screens.some((x) => x.id), JSON.stringify(vuJoueur?.data || null).slice(0, 200));
+    // difficulté en direct : MJ seul
+    if (f.combat) {
+      v.ok('difficulté en direct : refusée au joueur (403)', (await c.joueur.get(`${C}/combats/${f.combat}/difficulty`)).status === 403);
+      const d = await c.mj.get(`${C}/combats/${f.combat}/difficulty`);
+      v.ok('difficulté en direct : le MJ a l’estimation', d.status === 200 && d.body?.estimation && 'methode' in d.body.estimation, `${d.status} ${d.text?.slice(0, 120)}`);
+    }
+    await pause(400);
+    // le canari du chuchotement : dans aucun flux hors participants ; l'entrée que regarde le MJ (publiée au groupe, donc
+    // annoncée à tous par son avis « entry ») : dans aucune présence reçue par un joueur
+    for (const a of ['mj2', 'autre', 'invite', 'mjinv', 'ecran']) if (!v.ok(`chuchotement absent du flux (${a})`, !fx[a].brut().includes(canari))) chiffres.fuites++;
+    for (const a of ['joueur', 'autre', 'mjinv']) {
+      const pres = JSON.stringify(fx[a].events.filter((e) => e.event === 'presence'));
+      if (!v.ok(`écran précis du MJ absent de la présence (${a})`, !pres.includes(pnj.id))) chiffres.fuites++;
+    }
+    v.ok('écran de table : ni chuchotement ni réaction', !changes(fx.ecran).some((e) => e.data.kind === 'whisper' || (e.data.kind === 'reaction' && e.data.item)));
+    for (const a of ['invite', 'ecran']) v.ok(`ni curseur ni présence (${a})`, !fx[a].events.some((e) => e.event === 'presence' || e.event === 'live'));
     chiffres.evenements += Object.values(fx).reduce((t, x) => t + x.events.length, 0);
   } finally { fermer(fx); }
 }

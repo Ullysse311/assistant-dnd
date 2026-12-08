@@ -19,43 +19,25 @@
    jetons (sauf personnages des joueurs et leurs créatures) hors de la vue du groupe retirés aussi. */
 import { cellAt, cellCenter, cellDistance, gridInfo, rleDecode, REV_CODES, LIMITS } from './mapdata.js';
 import { normalizeVision, applyVisionOp, projectVision, sightRle, litRle } from './vision.js';
+// 3.0 (combat-direct) : couleurs et initiales dans un module sans dépendance (présence vivante, socle du client)
+import { COLORS, KIND_COLOR, playerColor, initials } from './board-couleurs.js';
+export { COLORS, KIND_COLOR, playerColor, initials };
 
 export const KINDS = ['pc', 'npc', 'monster', 'treasure', 'trap', 'object', 'marker'];
 /** Taille d'une créature (SRD : Tiny … Gargantuan) → cases couvertes de côté (Très petite : un demi-jeton). */
 export const SIZES = { T: 0.5, S: 1, M: 1, L: 2, H: 3, G: 4 };
 export const SIZE_IDS = Object.keys(SIZES);
 export const SHAPES = ['cone', 'sphere', 'line', 'cube'];
-/** Couleurs des jetons (lisibles sur la carte claire comme sombre). */
-export const COLORS = { red: '#b3261e', orange: '#c2560c', gold: '#b8860b', green: '#2e7d32', teal: '#00796b', blue: '#1f5fbf', purple: '#6a3fb5', pink: '#b0306a', brown: '#6d4c41', slate: '#455a64' };
 export const COLOR_IDS = Object.keys(COLORS);
-export const KIND_COLOR = { pc: 'blue', npc: 'purple', monster: 'red', treasure: 'gold', trap: 'orange', object: 'brown', marker: 'teal' };
 export const BOARD_LIMITS = { tokens: 300, templates: 40, name: 60, note: 500, ft: 5280, tplFt: 1000 };
-const PLAYER_COLORS = ['blue', 'green', 'purple', 'teal', 'pink', 'orange', 'gold', 'slate'];
 
 const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= LIMITS.idLen && /^[A-Za-z0-9_-]+$/.test(v);
 const isRef = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_:-]+$/.test(v);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : NaN);
 const r1 = (v) => Math.round(v * 10) / 10;
 
-/** Couleur stable d'un joueur (même couleur sur toutes les cartes) : d'après son identifiant. */
-export function playerColor(userId) {
-  let h = 0;
-  for (const ch of String(userId || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return PLAYER_COLORS[h % PLAYER_COLORS.length];
-}
 /** Couleur CSS d'un jeton (couleur choisie, sinon celle de son genre). */
 export const tokenColor = (t) => COLORS[t?.color] || (typeof t?.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[KIND_COLOR[t?.k] || 'slate']);
-/** Initiales d'un jeton (2 lettres au plus) ; un numéro final reste lisible (« Gobelin 3 » → « G3 »). */
-export function initials(name) {
-  const s = String(name || '').trim();
-  if (!s) return '?';
-  const num2 = s.match(/(\d+)\s*$/);
-  // mots qui contiennent une lettre (« Tobin « Lefty » Sinistrel » → T et L), sans ponctuation autour
-  const words = s.replace(/\d+\s*$/, '').trim().split(/[\s'’-]+/).map((w) => w.replace(/^[^\p{L}\p{N}]+/u, '')).filter((w) => /\p{L}/u.test(w));
-  const first = (words[0] || s)[0] || '?';
-  if (num2) return (first + num2[1]).slice(0, 3).toUpperCase();
-  return (words.length > 1 ? first + words[1][0] : (words[0] || s).slice(0, 2)).toUpperCase();
-}
 
 /** Taille SRD d'un monstre (« Large », « Medium or Small ») → identifiant de taille d'un jeton (M par défaut). */
 export function sizeFromSrd(sz) {

@@ -347,6 +347,25 @@ const EXACT = {
   'Réglage « dons de la version » : oui ou non attendu.': 'The “feats of the rules version” setting must be yes or no.',
   // temps réel v2 : présence et gestes en direct (2.13, BK1)
   'Un invité n’apparaît pas dans la présence.': 'Guests do not appear in presence.', 'Onglet invalide.': 'Invalid tab.', 'Écran invalide.': 'Invalid screen.', 'Jeton invalide.': 'Invalid token.',
+  // combat en direct (3.0, lot 4 : tour de monstre en un geste, réactions hors tour)
+  'Le combat change trop vite : réessaie.': 'The combat is changing too fast: try again.',
+  'Ce combattant n’est pas une créature du meneur.': 'This combatant is not one of the leader’s creatures.',
+  'Pas de bloc de stats pour cette créature : lie-la à un monstre du SRD ou du contenu maison.': 'No stat block for this creature: link it to an SRD or homebrew monster.',
+  'Action introuvable dans le bloc de stats.': 'Action not found in the stat block.', 'Une créature ne s’attaque pas elle-même.': 'A creature does not attack itself.',
+  'Plus d’emplacement de ce niveau.': 'No slot of this level left.',
+  'Geste introuvable (trop ancien ou déjà annulé).': 'Gesture not found (too old or already undone).',
+  'Seulement les créatures du meneur (avec des PV).': 'Only the leader’s creatures (with hit points).',
+  'Coup introuvable (annulé par le meneur ?).': 'Hit not found (undone by the leader?).', 'Coup déjà subi.': 'Hit already taken.', 'Déjà répondu.': 'Already answered.',
+  'Réaction inconnue pour cette proposition.': 'Unknown reaction for this offer.', 'Proposition introuvable ou expirée.': 'Offer not found or expired.',
+  'Seul le joueur de ce personnage peut répondre.': 'Only this character’s player can answer.', 'Trop tard : la proposition a expiré.': 'Too late: the offer has expired.',
+  'Ce sort est déjà résolu.': 'This spell is already resolved.', 'Effet déjà appliqué : corrige les PV à la main.': 'Effect already applied: fix the hit points by hand.',
+  // chuchotements et réactions du fil (3.0, lot 4, JO4)
+  'Un chuchotement réunit de 2 à 4 membres, toi compris.': 'A whisper brings together 2 to 4 members, you included.',
+  'Participant inconnu : seuls les joueurs et les MJ de la campagne chuchotent.': 'Unknown participant: only the campaign’s players and GMs can whisper.',
+  'Trop de chuchotements pendant cette soirée.': 'Too many whispers during this game night.', 'Ce chuchotement est plein : commences-en un autre.': 'This whisper is full: start another one.',
+  'Aucune soirée en cours : on chuchote pendant la soirée.': 'No game night in progress: whispers happen during the game night.',
+  'Un invité ne chuchote pas.': 'Guests cannot whisper.', 'Chuchotement introuvable.': 'Whisper not found.',
+  'Un invité ne réagit pas.': 'Guests cannot react.', 'Ligne du fil introuvable.': 'Feed line not found.', 'Réaction inconnue.': 'Unknown reaction.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 /** @type {[RegExp, (m: RegExpMatchArray) => string][]} */
@@ -367,6 +386,9 @@ const PATTERNS = [
   // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)
   [/^Module « (.+) » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules\.$/, (m) => offMessageEn(m[1])],
   // pièges (2.5, M8)
+  // combat en direct (3.0, lot 4)
+  [/^Choisis entre 1 et (\d+) (cibles|créatures)\.$/, (m) => `Pick between 1 and ${m[1]} ${m[2] === 'cibles' ? 'targets' : 'creatures'}.`],
+  [/^(.+) : pas encore rechargée\.$/, (m) => `${m[1]}: not recharged yet.`],
   [/^Pièges maison : (\d+) au plus par campagne\.$/, (m) => `Homebrew traps: at most ${m[1]} per campaign.`],
   [/^Pièges posés : (\d+) au plus par carte\.$/, (m) => `Placed traps: at most ${m[1]} per map.`],
   [/^Piège maison : (\d+) (tests|tranches|états) au plus\.$/, (m) => `Homebrew trap: at most ${m[1]} ${{ tests: 'checks', tranches: 'level bands', états: 'conditions' }[m[2]]}.`],

@@ -1,0 +1,141 @@
+/* Combat en direct (3.0, lot 4, chantier combat-direct) : tour de monstre en un geste (MJ2), grille des groupes, coups
+   reçus et réactions proposées hors tour (JO3). Couleurs dérivées des jetons ; mouvements réduits avec le réglage. */
+
+/* ------------------------------------------------ feuille « Tour de … » */
+.cbm-acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--esp-2); }
+.cbm-choice { display: flex; gap: var(--esp-2); align-items: flex-start; min-height: 56px; padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface, var(--card)); box-shadow: var(--prof-0, none); cursor: pointer; }
+.cbm-choice:has(input:checked) { border-color: var(--brand); background: color-mix(in oklch, var(--brand) 10%, var(--surface, var(--card))); }
+.cbm-choice:has(input:focus-visible) { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.cbm-choice > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cbm-choice small { color: var(--muted); overflow-wrap: anywhere; }
+.cbm-choice.so-spent { opacity: .6; cursor: not-allowed; }
+.cbm-choice input { margin-top: 4px; }
+.cbm-act .ic { width: 1rem; height: 1rem; }
+
+/* ------------------------------------------------ groupes : grille de PV individuels */
+.so-mchips.cbm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr)); gap: var(--esp-2); }
+.cbm-grid .so-mchip { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 6px; min-height: 48px; padding: 6px 10px; position: relative; text-align: left; }
+.cbm-bar { flex-basis: 100%; height: 4px; border-radius: var(--pill); background: var(--line); overflow: hidden; }
+.cbm-bar > i { display: block; height: 100%; background: var(--good, var(--ok)); border-radius: inherit; transition: width var(--mvt-duree-moyen, 240ms) var(--mvt-courbe-sortie, ease); }
+.cbm-bar.warn > i { background: var(--warn); } .cbm-bar.bad > i { background: var(--bad); }
+.cbm-grid .so-mchip.cbm-picked { border-color: var(--brand); box-shadow: inset 0 0 0 2px var(--brand); }
+.cbm-selbtn[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
+.cbm-selhint { margin: var(--esp-1) 0 0; }
+
+/* ------------------------------------------------ carte « Derniers gestes » */
+.cbm-recent summary h2 { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; }
+.cbm-recent .list li { gap: var(--esp-2); align-items: center; }
+
+/* ------------------------------------------------ bandeau : coup reçu, proposition de réaction */
+.cd-bar .tb-txt { min-width: 0; }
+.cd-bar .tb-txt > b { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; } /* l'icône reste sur la ligne du titre */
+.cd-bar .tb-txt > span { flex-basis: 100%; }
+.cd-bar.cd-hit { border-inline-start: 4px solid var(--bad); }
+.cd-bar.cd-offer { border-inline-start: 4px solid var(--brand); }
+.cd-bar .cd-react { max-width: 100%; white-space: normal; text-align: left; }
+/* téléphone : la réaction proposée a sa ligne (son libellé est long, jamais coupé au milieu d'un mot) ; « Non » et
+   « Subir N dégâts » se partagent la suivante. (Que des classes du combat en direct ici : une règle sur une classe de la
+   coquille ferait passer toute cette feuille dans app.css, donc dans le socle.) */
+@media (max-width: 599px) {
+  .cd-bar .cd-react { flex: 1 1 100%; justify-content: center; text-align: center; }
+}
+/* délai discret : une fine barre qui se vide (fixe avec les animations réduites : la largeur dit ce qui reste) */
+.cd-timer { display: block; flex-basis: 100%; height: 3px; margin-top: var(--esp-1); border-radius: var(--pill); background: color-mix(in oklch, var(--brand) 18%, transparent); overflow: hidden; }
+.cd-timer > i { display: block; height: 100%; background: var(--brand); border-radius: inherit; transform-origin: left center; animation-name: cd-vide; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes cd-vide { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .cd-timer > i { animation: none; } }
+:root[data-motion="none"] .cd-timer > i, :root[data-motion="reduced"] .cd-timer > i { animation: none; }
+@media (forced-colors: active) { .cd-timer { border: 1px solid CanvasText; } .cd-timer > i, .cbm-bar > i { forced-color-adjust: none; background: Highlight; } }
+
+/* ------------------------------------------------ JO4 : réactions sur les lignes du fil */
+.rf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1); margin-top: var(--esp-1); }
+.rf-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; min-width: 44px; padding: 2px 10px; border: 1px solid var(--line);
+  border-radius: var(--pill); background: var(--surface, var(--card)); color: inherit; font: inherit; font-size: .9em; line-height: 1; cursor: pointer; }
+span.rf-chip { cursor: default; }
+.rf-chip b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rf-chip.on, .rf-chip[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in oklch, var(--brand) 12%, var(--surface, var(--card))); }
+.rf-chip:focus-visible, .rf-em:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.rf-add { position: relative; }
+.rf-add > summary { list-style: none; color: var(--muted); }
+.rf-add > summary::-webkit-details-marker { display: none; }
+.rf-add > summary .ic { width: 1rem; height: 1rem; }
+.rf-pick { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0; display: grid; grid-template-columns: repeat(4, 44px); gap: 2px;
+  padding: var(--esp-1); border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface, var(--card)); box-shadow: var(--prof-2, 0 6px 18px rgb(0 0 0 / .18)); }
+.rf-em { width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm, 8px); background: transparent; font-size: 1.35rem; cursor: pointer; }
+.rf-em:hover { background: color-mix(in oklch, var(--brand) 10%, transparent); }
+
+/* ------------------------------------------------ JO4 : chuchotements */
+.ch-card .card-h { gap: var(--esp-2); flex-wrap: wrap; }
+.ch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-1); }
+.ch-item { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: var(--esp-2) var(--esp-3); border: 1px solid var(--line); border-radius: var(--radius, 12px);
+  background: var(--surface, var(--card)); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ch-item.unread { border-inline-start: 4px solid var(--brand); }
+.ch-who { display: flex; align-items: center; gap: var(--esp-1); flex-wrap: wrap; }
+.ch-who .ic { width: 1rem; height: 1rem; color: var(--muted); }
+.ch-last { color: var(--muted); font-size: .9em; overflow-wrap: anywhere; }
+.ch-msgs { list-style: none; margin: var(--esp-2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--esp-2); max-height: min(50vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.ch-msg { max-width: 85%; padding: var(--esp-2) var(--esp-3); border-radius: var(--radius, 12px); background: color-mix(in oklch, var(--muted) 10%, var(--surface, var(--card))); }
+.ch-msg.mine { align-self: flex-end; background: color-mix(in oklch, var(--brand) 14%, var(--surface, var(--card))); }
+.ch-msg small { display: block; color: var(--muted); }
+.ch-msg p { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ch-form { display: flex; gap: var(--esp-2); align-items: center; }
+.ch-form input { flex: 1; min-width: 0; min-height: 44px; }
+.ch-pick { display: flex; flex-wrap: wrap; gap: var(--esp-2); border: 0; padding: 0; margin: 0 0 var(--esp-2); }
+.ch-pick legend { margin-bottom: var(--esp-1); }
+@media (forced-colors: active) { .rf-chip.on, .ch-item.unread { border-color: Highlight; } .ch-msg { border: 1px solid CanvasText; } }
+
+/* ------------------------------------------------ MJ9 : difficulté en direct (MJ) */
+.cdf-card > summary { cursor: pointer; list-style: none; }
+.cdf-card > summary::-webkit-details-marker { display: none; }
+.cdf-card > summary h2 { display: flex; align-items: center; gap: var(--esp-2); }
+.cdf-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: var(--esp-1) 0; }
+.cdf-facts, .cdf-sugg { list-style: none; margin: var(--esp-1) 0; padding: 0; display: grid; gap: var(--esp-1); }
+.cdf-facts li { color: var(--muted); font-size: .92em; }
+.cdf-sugg li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); padding: var(--esp-2); border-radius: var(--radius-sm, 8px);
+  background: color-mix(in oklch, var(--brand) 8%, transparent); }
+.cdf-sugg li > span { flex: 1; min-width: 12ch; }
+.cdf-sugg .ic { width: 1rem; height: 1rem; flex: none; }
+
+/* ------------------------------------------------ VP43 : présence vivante (barre des portraits dans l'en-tête) */
+.pb-bar { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--header-ink); }
+.pb-list { display: flex; gap: 2px 10px; list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.pb-list::-webkit-scrollbar { display: none; }
+.pb-p { flex: none; display: grid; grid-template-columns: auto minmax(0, auto); grid-template-rows: auto auto; align-items: center; column-gap: 8px; max-width: 14rem; }
+.pb-face { grid-row: 1 / span 2; position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: inherit; cursor: pointer; }
+.pb-av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--surface); color: var(--ink);
+  font-weight: 800; font-size: .78rem; letter-spacing: .02em; box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 5px var(--header-bg); transition: box-shadow .2s ease; }
+.pb-av img { width: 100%; height: 100%; object-fit: cover; }
+.pb-p.on .pb-av { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 5px var(--header-ink); }
+.pb-gm { position: absolute; top: 0; right: -4px; padding: 0 4px; border-radius: 6px; background: var(--header-ink); color: var(--header-bg); font-size: .6rem; font-weight: 800; line-height: 1.5; }
+.pb-badge { position: absolute; right: -2px; bottom: 0; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 2px var(--pb-c); }
+.pb-badge .ic, .pb-badge svg { width: 12px; height: 12px; }
+.pb-dots { display: flex; gap: 2px; place-content: center; }
+.pb-dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: rt-blink 1.2s infinite both; }
+.pb-dots i:nth-child(2) { animation-delay: .2s; }
+.pb-dots i:nth-child(3) { animation-delay: .4s; }
+.pb-name { font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9rem; }
+.pb-where { grid-column: 2; font-size: .7rem; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 10rem; }
+.pb-p.typing .pb-av { animation: pb-ecrit 1.4s ease-in-out infinite; }
+.pb-p.rolling .pb-av { animation: pb-des .8s ease-out 3; }
+@keyframes pb-ecrit { 50% { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 8px color-mix(in srgb, var(--pb-c) 45%, transparent); } }
+@keyframes pb-des { 0% { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 4px color-mix(in srgb, var(--pb-c) 70%, transparent); }
+  100% { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 14px color-mix(in srgb, var(--pb-c) 0%, transparent); } }
+.pb-card { --focus: var(--brand); display: flex; flex-direction: column; gap: 4px; align-self: flex-start; max-width: min(100%, 28rem); padding: 8px 10px;
+  border-radius: var(--radius); border-left: 4px solid var(--pb-c); background: var(--surface); color: var(--ink); box-shadow: 0 4px 14px rgb(0 0 0 / .22); }
+.pb-card p { margin: 0; }
+.pb-card .row { gap: var(--esp-2); }
+/* téléphone (en-tête étroit) : les portraits seuls ; le nom et l'écran sont dans la carte du portrait touché */
+@container top (max-width: 40rem) { .pb-name, .pb-where { display: none; } .pb-list { gap: 2px 4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pb-p.typing .pb-av, .pb-p.rolling .pb-av { animation: none; box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 7px color-mix(in srgb, var(--pb-c) 45%, transparent); }
+  .pb-dots i { animation: none; opacity: .8; }
+  .pb-av { transition: none; }
+}
+@media (forced-colors: active) {
+  .pb-av, .pb-badge { forced-color-adjust: none; border: 2px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
+  .pb-p.typing .pb-av, .pb-p.rolling .pb-av, .pb-p.on .pb-av { border-color: Highlight; outline: 2px solid Highlight; animation: none; }
+  .pb-card { border: 1px solid CanvasText; }
+}

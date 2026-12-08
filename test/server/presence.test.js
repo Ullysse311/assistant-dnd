@@ -141,13 +141,20 @@ test('gestes en direct : jeton visible relayé, caché jamais ; brouillard → s
     assert.equal((await L('julien', { token: { id: 'pj1', x: 60, y: 60 } })).status, 200);
     assert.ok(await f.gm.wait((e) => e.event === 'live' && e.data.token?.id === 'pj1' && e.data.by === julien.user.id));
     assert.equal((await L('julien', { token: { id: 'loup', x: 1, y: 1 } })).status, 403);
-    assert.equal((await L('julien', { cursor: { x: 1, y: 1 } })).status, 403, 'curseur : MJ ou auteur seulement');
+    // 3.0 (VP43) : un joueur montre aussi son curseur, relayé avec son auteur à qui lit la carte (ni invité ni écran)
+    assert.equal((await L('julien', { cursor: { x: 1, y: 1 } })).status, 200, 'curseur : tout membre qui lit la carte');
+    assert.ok(await f.remy.wait((e) => e.event === 'live' && e.data.cursor?.x === 1 && e.data.by === julien.user.id), 'Rémy voit le curseur de Julien');
+    assert.ok(await f.gm.wait((e) => e.event === 'live' && e.data.cursor?.x === 1 && e.data.by === julien.user.id));
+    assert.ok(!f.julien.events.some((e) => e.event === 'live' && e.data.by === julien.user.id), 'son propre curseur ne lui revient pas');
+    await L('julien', { cursor: null });
+    assert.ok(await f.gm.wait((e) => e.event === 'live' && e.data.by === julien.user.id && e.data.cursor === null), 'effacé');
+    assert.equal((await L('guest', { cursor: { x: 1, y: 1 } })).status, 403, 'l’invité ne montre pas de curseur');
     assert.equal((await L('guest', { token: { id: 'pj1', x: 1, y: 1 } })).status, 403);
     // curseur du MJ, puis effacé
     await L('gm', { cursor: { x: 200, y: 100 } });
     assert.ok(await f.remy.wait((e) => e.event === 'live' && e.data.cursor?.x === 200));
     await L('gm', { cursor: null });
-    assert.ok(await f.remy.wait((e) => e.event === 'live' && 'cursor' in e.data && e.data.cursor === null));
+    assert.ok(await f.remy.wait((e) => e.event === 'live' && e.data.by !== julien.user.id && 'cursor' in e.data && e.data.cursor === null));
     // fréquence bornée : une rafale de 30 positions donne quelques envois, et la dernière arrive
     const avant = f.julien.events.filter((e) => e.event === 'live').length;
     for (let i = 0; i < 30; i++) await L('gm', { token: { id: 'loup', x: 600 + i, y: 500 } });
@@ -169,4 +176,38 @@ test('gestes en direct : jeton visible relayé, caché jamais ; brouillard → s
     assert.ok(await f.remy.wait((e) => e.event === 'live' && e.data.token?.id === 'pj1' && e.data.token.x === 70));
     assert.ok(!f.remy.events.slice(nR).some((e) => e.event === 'live' && e.data.token?.id === 'loup'), 'monstre sous brouillard : au dépôt seulement');
   } finally { f.fermer(); }
+});
+
+test('présence (3.0, VP43) : l’entrée ou la fiche que regarde le MJ ne part jamais vers un joueur ; un autre MJ la voit', async () => {
+  const f = await flux();
+  const inv = (await P.gm.post(`/api/campaigns/${P.cid}/invites`, { role: 'gm' })).body;
+  const co = srv.client();
+  const r = await co.post(`/api/invites/${inv.token}/accept`, { username: 'comj', password: 'motdepasse-solide', displayName: 'Comj' });
+  assert.equal(r.status, 201);
+  const fco = await sse(`${srv.base}/api/campaigns/${P.cid}/events?tab=tab-co-1`, { cookie: co.cookie });
+  try {
+    assert.ok(await fco.wait((e) => e.event === 'hello'));
+    const pnj = (await P.gm.post(`/api/campaigns/${P.cid}/entries`, { type: 'npc', title: 'Aubergiste', visibility: 'group' })).body;
+    const perso = (await P.julien.post(`/api/campaigns/${P.cid}/characters`, { name: 'Pip' })).body;
+    // le MJ sur une page du wiki que tout le monde lit : les joueurs voient « wiki », pas laquelle
+    await dit(P, 'gm', { tab: 'tab-mj-1', screen: { view: 'wiki', id: pnj.id } });
+    assert.ok(await presence(fco, (d) => d.users.find((u) => u.name === 'Noah')?.screens.some((s) => s.view === 'wiki' && s.id === pnj.id)), 'l’autre MJ voit laquelle');
+    await pause(PRESENCE_DELAY_MS + 150);
+    assert.deepEqual(derniere(f.julien).users.find((u) => u.name === 'Noah').screens, [{ view: 'wiki' }]);
+    // le MJ sur la fiche de Julien : Rémy et Julien voient « fiche », sans laquelle
+    const pid = perso.id || perso.character?.id;
+    assert.ok(pid, 'personnage créé');
+    await dit(P, 'gm', { tab: 'tab-mj-1', screen: { view: 'fiche', id: pid } });
+    assert.ok(await presence(fco, (d) => d.users.find((u) => u.name === 'Noah')?.screens.some((s) => s.view === 'fiche' && s.id === pid)));
+    await pause(PRESENCE_DELAY_MS + 150);
+    assert.deepEqual(derniere(f.remy).users.find((u) => u.name === 'Noah').screens, [{ view: 'fiche' }]);
+    for (const k of ['julien', 'remy']) {
+      const brut = JSON.stringify(f[k].events.filter((e) => e.event === 'presence'));
+      assert.ok(!brut.includes(pnj.id) && !brut.includes(pid), `rien de précis chez ${k}`);
+    }
+    // un joueur sur une fiche : le MJ (et l'autre MJ) voient laquelle
+    await dit(P, 'remy', { tab: 'tab-re-1', screen: { view: 'fiche', id: pid } });
+    assert.ok(await presence(f.gm, (d) => d.users.find((u) => u.name === 'remy')?.screens.some((s) => s.id === pid)), 'le MJ voit qui regarde quoi');
+    assert.ok(await presence(fco, (d) => d.users.find((u) => u.name === 'remy')?.screens.some((s) => s.id === pid)));
+  } finally { fco.close(); f.fermer(); }
 });

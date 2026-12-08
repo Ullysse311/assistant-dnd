@@ -101,6 +101,8 @@ export function parseAttack(name, text) {
   while (parts.length < 3 && (pm = /^\s*,?\s*plus\s+(\d+\s*(?:\([^)]*\d+d\d+[^)]*\))?\s+(?:[A-Za-z]+,?\s+(?:or\s+)?)*[A-Za-z]+\s+damage)/i.exec(rest))) {
     const m2 = one.exec(pm[1]);
     if (!m2) break;
+    // 3.0 (MJ2) : « plus 2 (1d4) Slashing damage if the attack roll had Advantage » est un bonus sous condition
+    if (/^\s*(?:if|when|while|against)\b/i.test(rest.slice(pm[0].length))) break;
     parts.push(read(m2));
     rest = rest.slice(pm[0].length);
   }

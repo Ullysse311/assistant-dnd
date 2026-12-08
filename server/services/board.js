@@ -74,6 +74,12 @@ export function forPlayers(ctx, actor, mapId) {
 }
 
 /** Une opération sur le plateau (voir applyBoardOp) ; renvoie le plateau vu par l'acteur. */
+// 3.0 (lot 4, JO3) : écouteurs des déplacements de jetons (occasions d'attaque d'opportunité, services/combat-direct.js) ;
+// appelés après l'enregistrement et la publication du plateau, une erreur d'écouteur ne refuse jamais le déplacement
+const deplacements = new Set();
+/** @param {(ctx: any, actor: any, ev: { mapRow: any, data: any, avant: any, apres: any, id: string }) => void} fn */
+export function onTokenMoved(fn) { deplacements.add(fn); return () => deplacements.delete(fn); }
+
 export function op(ctx, actor, mapId, body = {}) {
   const row = mapRow(ctx, actor, mapId);
   if (actor.readOnly || actor.display || actor.role === 'guest') throw forbidden('Un invité ne touche pas au plateau.');
@@ -117,6 +123,9 @@ export function op(ctx, actor, mapId, body = {}) {
   if (linked(data.board) !== linked(next)) {
     const fight = ctx.db.prepare("SELECT id FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(row.campaign_id);
     if (fight) ctx.hub?.publish(row.campaign_id, { kind: 'combat', id: fight.id, action: 'linked' });
+  }
+  if (body?.op === 'move' && deplacements.size) {
+    for (const fn of deplacements) { try { fn(ctx, actor, { mapRow: after, data, avant: data.board, apres: next, id: String(body.id ?? '') }); } catch (e) { ctx.log?.warn?.('plateau', e?.message); } }
   }
   return present(ctx, actor, after, rv ? { opened: rv.opened } : {});
 }

@@ -9,9 +9,10 @@
 //    et le connecteur Claude, les notifications et abonnements, la clé Anthropic personnelle, les adhésions, les fiches de
 //    personnage, les notes privées et la corbeille, les jets privés, les fichiers privés, la consommation d'IA payée par sa
 //    propre clé, les dons en attente (refusés ou annulés), les invitations et liens qu'il avait émis, ses demandes de
-//    paiement de suivants en attente (annulées ; les suivants qu'il contrôlait reviennent au MJ, 2.10).
+//    paiement de suivants en attente (annulées ; les suivants qu'il contrôlait reviennent au MJ, 2.10), ses chuchotements
+//    (messages et participation, 3.0).
 //  - gardé, avec l'auteur « Ancien membre » : ce qu'il avait montré aux autres (entrées communes ou partagées,
-//    commentaires, votes, jets montrés, fichiers partagés, réponses aux demandes de jet, historique), sa consommation
+//    commentaires, votes, réactions du fil, jets montrés, fichiers partagés, réponses aux demandes de jet, historique), sa consommation
 //    d'IA payée par la campagne ou le serveur, et le journal d'administration (qui garde le nom d'alors).
 // La ligne du compte reste (vidée, bloquée, sans mot de passe utilisable) : toutes les clés étrangères restent valables
 // et chaque nom affiché devient « Ancien membre » (traduit pour un lecteur anglophone : lib/former.js).
@@ -186,6 +187,9 @@ async function erase(ctx, u) {
     run('account', 'DELETE FROM idempotency WHERE user_id = ?', uid);
     run('invites', 'DELETE FROM invites WHERE created_by = ? AND used_at IS NULL', uid);
     run('ai', "DELETE FROM ai_calls WHERE user_id = ? AND key_source = 'user'", uid);
+    // chuchotements (3.0, JO4 ; migration 020) : privés et éphémères, ses messages et sa place partent avec le compte
+    run('whispers', 'DELETE FROM whisper_messages WHERE user_id = ?', uid);
+    run('whispers', 'DELETE FROM whisper_members WHERE user_id = ?', uid);
     ctx.db.prepare('UPDATE error_log SET user_id = NULL WHERE user_id = ?').run(uid);
     // dons qu'il avait faits et qui attendaient : annulés (ses fiches n'existent plus)
     run('giftsCancelled', "UPDATE gifts SET status = 'cancelled', answered_at = ? WHERE from_user = ? AND status = 'pending'", t, uid);
