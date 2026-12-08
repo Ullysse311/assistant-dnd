@@ -109,7 +109,7 @@ const K = {
   'cin.rg.ambManual': ['En cours : {name}', 'Playing: {name}'],
   'cin.rg.why.scene': ['au début de la scène', 'when the scene began'],
   'cin.rg.why.combat': ['au début du combat', 'when combat began'],
-  'cin.rg.why.opening': ['à l’ouverture de la soirée', 'when the session opened'],
+  'cin.rg.why.opening': ['à l’ouverture de la session', 'when the session opened'],
   'cin.rg.why.after': ['après le combat', 'after combat'],
   'cin.rg.opening': ['Rejouer l’ouverture', 'Replay the opening'],
   'cin.rg.openingDone': ['Ouverture rejouée sur tous les écrans.', 'Opening replayed on every screen.'],
