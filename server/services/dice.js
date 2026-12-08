@@ -178,6 +178,9 @@ const momentRows = (ctx, campaignId, where, args) => ctx.db.prepare(`SELECT d.*,
 /**
  * GET …/dice/moments : { since, chosen, proposed } — jets publics de la soirée : choisis par le MJ (les plus récents
  * d'abord), puis proposés (why: 'crit' coup critique, 'boss' dégâts qui ont abattu le plus gros adversaire). 6 au plus.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {{ since?: string }} [o]
  */
 export function moments(ctx, actor, { since } = {}) {
   const from = typeof since === 'string' && /^\d{4}-\d\d-\d\dT/.test(since) ? since : soireeDepuis(ctx, actor.campaignId);
@@ -206,6 +209,11 @@ export function moments(ctx, actor, { since } = {}) {
  * PUT / DELETE …/dice/:id/moment (MJ) : choisit (ou retire) le jet décisif de la soirée. Jet public tiré par
  * l'application seulement. Choisi pendant une soirée en direct : une ligne du fil (« Ralenti du soir ») le propose à
  * tous. Rend le jet tel que l'historique le montre.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {boolean} on
+ * @param {{ post?: (body: string, data: object) => void }} [o]
  */
 export function setMoment(ctx, actor, id, on, { post } = {}) {
   if (!actor.isGm) throw forbidden('Seul le MJ choisit le moment du soir.');
