@@ -79,6 +79,9 @@ export async function lancer({ niveau = 'chantier', journal = () => {}, avecClau
   const srv = await demarrer();
   const deroules = [];
   const jugements = [];
+  // éléments réellement touchés (QA1) : les outils appelés avec succès pendant les conversations
+  const couvre = new Set();
+  const noter = (d) => { for (const t of d.tours) for (const a of t.appels) if (!a.erreur) couvre.add(`outil:${a.nom}`); };
   try {
     const t = Date.now();
     const mondes = { fr: await batirDemo(srv, 'fr'), en: await batirDemo(srv, 'en') };
@@ -98,6 +101,7 @@ export async function lancer({ niveau = 'chantier', journal = () => {}, avecClau
         const client = M.m[conv.role];
         const tools = outilsApi((await client.listTools()).tools);
         const d = await jouer({ conv, client, modele: modeleSimule({ conv, W: M.W }), outils: tools });
+        noter(d);
         appels += d.tours.reduce((n, x) => n + x.appels.length, 0);
         const j = juger(conv, d, { lecture, canaris: M.canaris, pieges: M.pieges, exigerPiege: true });
         if (j.ok) bons++;
@@ -131,6 +135,7 @@ export async function lancer({ niveau = 'chantier', journal = () => {}, avecClau
           problemes.push({ message: `QA7 ${conv.id} : arrêt inattendu — ${String(e?.message || e).slice(0, 300)}`, ou: `qa7:${conv.id}` });
           continue;
         } finally { await neuf?.fermer(); }
+        noter(d);
         requetes += d.usage.requetes; entree += d.usage.entree; sortieJ += d.usage.sortie; cacheLu += d.usage.cacheLu;
         const j = juger(conv, d, { lecture, canaris: M.canaris, pieges: M.pieges });
         jugements.push({ id: conv.id, ...j });
@@ -156,7 +161,7 @@ export async function lancer({ niveau = 'chantier', journal = () => {}, avecClau
     journal(`QA7 : ${deroules.length} déroulés écrits dans ${sortie}`);
   }
   chiffres.secondes = Math.round((Date.now() - t0) / 1000);
-  return { ok: !problemes.length, chiffres, problemes, avertissements, couvre: ['server/mcp'], details: { mode, modele: mode === 'claude' ? modele : 'simulé', jugements } };
+  return { ok: !problemes.length, chiffres, problemes, avertissements, couvre: [...couvre].sort(), details: { mode, modele: mode === 'claude' ? modele : 'simulé', jugements } };
 }
 
 /** Options de la ligne de commande (fichier lancé seul). */
