@@ -227,3 +227,106 @@ def t_pendant(b):
     finally:
         api(pn, 'PATCH', B, {'settings': {'clock': before.get('clock'), 'gameDate': before.get('gameDate')}})
         cn.close(); cj.close()
+
+
+ZOOMS = """() => { window.__atZooms = []; new MutationObserver(() => { const z = document.documentElement.dataset.atZoom; if (z) window.__atZooms.push(z); })
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-at-zoom'] }); }"""
+CANARI_ATLAS = 'CANARI-atlas-e2e-51d0'
+
+
+def hex_grid(cols, rows, fill='p'):
+    return {'kind': 'hex', 'cols': cols, 'rows': rows, 'cell': 20, 'orient': 'flat', 'cells': f'{fill}{cols * rows}'}
+
+
+@test('monde-atlas · atlas : zoom monde → région → donjon et retour ; repère vers le wiki ; carte et fiche cachées jamais trahies', real=True)
+def t_atlas(b):
+    cn, pn, cj, pj, cid = gm_and_player(b, w_pl=1366, reduced=False)
+    B = f'/api/campaigns/{cid}'
+    made = []
+    try:
+        def mk(body):
+            r = api(pn, 'POST', f'{B}/entries', body)
+            assert r['status'] == 201, r
+            made.append(r['body']['id'])
+            return r['body']
+        world = mk({'type': 'map', 'title': 'The Known Realms', 'visibility': 'group', 'data': {'level': 'world', 'grid': hex_grid(14, 9, 'w')}})
+        region = mk({'type': 'map', 'title': 'The Northern March', 'visibility': 'group', 'data': {'level': 'region', 'grid': hex_grid(12, 8, 'f')}})
+        dungeon = mk({'type': 'map', 'title': 'The Drowned Crypt', 'visibility': 'group', 'data': {'level': 'dungeon', 'grid': {'kind': 'square', 'cols': 12, 'rows': 8, 'cell': 32, 'cells': '.96'}}})
+        secret = mk({'type': 'map', 'title': f'Lair {CANARI_ATLAS}', 'visibility': 'gm', 'data': {'level': 'dungeon'}})
+        npc = mk({'type': 'npc', 'title': 'Brannoc the ferryman', 'visibility': 'group', 'body': 'Takes coins, asks no questions.'})
+        npc_gm = mk({'type': 'npc', 'title': f'The lich {CANARI_ATLAS}', 'visibility': 'gm'})
+
+        def pin(parent, title, target, x, y, vis='group'):
+            return mk({'type': 'pin', 'title': title, 'parentId': parent['id'], 'visibility': vis, 'data': {'x': x, 'y': y, 'entryId': target['id'], 'revealed': vis == 'group'}})
+        p_region = pin(world, 'The northern road', region, 0.3, 0.35)
+        p_dungeon = pin(region, 'A stair under the hill', dungeon, 0.62, 0.55)
+        p_npc = pin(region, 'The ferry', npc, 0.2, 0.7)
+        p_secret = pin(region, 'A cold wind', secret, 0.8, 0.2)
+        p_lich = pin(region, 'A ruined tower', npc_gm, 0.45, 0.25)
+
+        # le joueur ouvre la carte du monde : la région est « plus près »
+        go(pj, f'#/c/{cid}/carte/{world["id"]}')
+        pj.wait_for_selector(f'.at-pres [data-id="{region["id"]}"]', timeout=10000); settle(pj, 400)
+        pj.evaluate(ZOOMS)
+        # entrer par le repère : la carte de la région grandit depuis lui (transition nommée du lot 2)
+        pj.click(f'.mj-pin[data-id="{p_region["id"]}"]')
+        pj.wait_for_selector(f'.at-entrer [data-id="{region["id"]}"]', timeout=5000)
+        shot(pj, 'monde-atlas-monde-1366')
+        pj.click(f'.at-entrer [data-id="{region["id"]}"]')
+        pj.wait_for_function(f"document.querySelector('.mj-h2')?.textContent === 'The Northern March' && location.hash.endsWith('{region['id']}')", timeout=8000)
+        settle(pj, 700)
+        assert pj.evaluate('window.__atZooms') == ['in'], pj.evaluate('window.__atZooms')
+        assert pj.locator('.at-fil li').count() == 2
+        # plus près : le donjon seulement (la carte cachée n'apparaît pas)
+        assert pj.locator('.at-pres .at-lien').count() == 1, pj.inner_text('.at-bar')
+        assert pj.get_attribute(f'.at-pres [data-id="{dungeon["id"]}"]', 'data-pin') == p_dungeon['id']
+        shot(pj, 'monde-atlas-region-1366')
+        pj.click(f'.at-pres [data-id="{dungeon["id"]}"]')
+        pj.wait_for_function("document.querySelector('.mj-h2')?.textContent === 'The Drowned Crypt'", timeout=8000); settle(pj, 700)
+        assert pj.evaluate('window.__atZooms') == ['in', 'in']
+        fil = pj.inner_text('.at-fil')
+        assert 'The Known Realms' in fil and 'The Northern March' in fil and 'The Drowned Crypt' in fil, fil
+        assert pj.locator('.at-fil [aria-current="page"]').count() == 1
+        shot(pj, 'monde-atlas-donjon-1366')
+        # retour au monde par le fil d'Ariane (zoom arrière), puis le bouton Précédent du navigateur
+        pj.click(f'.at-fil [data-id="{world["id"]}"]')
+        pj.wait_for_function("document.querySelector('.mj-h2')?.textContent === 'The Known Realms'", timeout=8000); settle(pj, 700)
+        assert pj.evaluate('window.__atZooms') == ['in', 'in', 'out']
+        pj.go_back()
+        pj.wait_for_function("document.querySelector('.mj-h2')?.textContent === 'The Drowned Crypt'", timeout=8000); settle(pj, 300)
+        # point d'intérêt vers le wiki : la région, le repère du passeur, sa fiche
+        go(pj, f'#/c/{cid}/carte/{region["id"]}')
+        pj.wait_for_function("document.querySelector('.mj-h2')?.textContent === 'The Northern March'", timeout=8000)
+        pj.wait_for_selector(f'.mj-pin[data-id="{p_npc["id"]}"]', timeout=5000); settle(pj, 300)
+        # repères vers une carte ou une fiche cachées : visibles, sans lien (ni identifiant ni titre)
+        for p in (p_secret, p_lich):
+            pj.click(f'.mj-pin[data-id="{p["id"]}"]')
+            pj.wait_for_selector(f'[data-key="det-{p["id"]}"]', timeout=5000); settle(pj, 200)
+            det = pj.locator(f'[data-key="det-{p["id"]}"]')
+            assert det.locator('a').count() == 0, det.inner_html()
+        pins = api(pj, 'GET', f'{B}/entries?type=pin&parent={region["id"]}&limit=500&full=1')['body']['items']
+        by = {p['id']: p for p in pins}
+        assert by[p_npc['id']]['data'].get('entryId') == npc['id']
+        assert 'entryId' not in by[p_secret['id']]['data'] and 'entryId' not in by[p_lich['id']]['data'], by
+        atlas = api(pj, 'GET', f'{B}/atlas')
+        assert secret['id'] not in str(atlas['body']) and CANARI_ATLAS not in str(atlas['body'])
+        assert CANARI_ATLAS not in pj.content() and secret['id'] not in pj.content() and npc_gm['id'] not in pj.content()
+        assert not any(CANARI_ATLAS in k for k in pj.evaluate("Object.keys(localStorage).map((k) => k + '=' + localStorage.getItem(k))"))
+        pj.click(f'.mj-pin[data-id="{p_npc["id"]}"]')
+        link = pj.locator(f'[data-key="det-{p_npc["id"]}"] a[href*="{npc["id"]}"]')
+        link.wait_for(timeout=5000)
+        link.click()
+        pj.wait_for_function("document.querySelector('.view-wiki h1, .view-wiki .wk-head')?.textContent.includes('Brannoc')", timeout=8000)
+        # le MJ range une carte : niveau dans l'atlas (liste fermée)
+        go(pn, f'#/c/{cid}/carte/{world["id"]}')
+        pn.wait_for_selector('.at-niv select', timeout=10000); settle(pn, 300)
+        assert pn.input_value('.at-niv select') == 'world'
+        assert pn.locator('.at-pres .at-lien').count() == 1
+        bad = low_contrast(pj)
+        assert not bad, bad
+        for p, label in ((pn, 'MJ'), (pj, 'joueur')):
+            clean(p); assert_clean(p, label)
+    finally:
+        for i in reversed(made):
+            api(pn, 'DELETE', f'{B}/entries/{i}')
+        cn.close(); cj.close()

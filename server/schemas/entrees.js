@@ -72,6 +72,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   map: type({
     image: id(), playerImage: id(), width: nombre(0), height: nombre(0), grid: objetBrut(), fog: objetBrut(), gen: objetBrut(), board: objetBrut(), region: objetBrut(), dungeon: objetBrut(),
     labels: listeBrute(), symbols: listeBrute(), rooms: listeBrute(), notes: ou(objetBrut(), listeBrute()),
+    // 3.1 (MJ5) : niveau dans l'atlas (shared/atlas.js NIVEAUX ; absent = déduit de la grille)
+    level: parmi(['world', 'region', 'city', 'dungeon']),
   }),
   pin: type({ x: nombre(), y: nombre(), entryId: id(), revealed: bool(), path: listeBrute() }),
   expedition: type({

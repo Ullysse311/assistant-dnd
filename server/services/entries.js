@@ -6,7 +6,7 @@ import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEnt
 import { str, oneOf, obj, int } from '../lib/validate.js';
 import { logActivity } from './activity.js';
 import { notifyUser, notifyMembers } from './notifications.js';
-import { projectEntryData, guardMapWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
+import { projectEntryData, guardMapWrite, guardPinWrite, afterMapWrite, mapPublicAsset } from './cartes.js';
 import { excerptOf } from '../../shared/excerpt.js';
 import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
@@ -143,7 +143,7 @@ function protectedSplit(text) {
 export function present(ctx, actor, row, { full = true } = {}) {
   const out = {
     id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name ?? userName(ctx, row.owner_id),
-    type: row.type, title: row.title, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(row.data)))), visibility: row.visibility, collab: !!row.collab,
+    type: row.type, title: row.title, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(row.data))), ctx), visibility: row.visibility, collab: !!row.collab,
     parentId: row.parent_id, sessionId: row.session_id, characterId: row.character_id, pinned: !!row.pinned,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, revealedAt: row.revealed_at, deletedAt: row.deleted_at,
     canWrite: canWriteEntry(actor, row), mine: row.owner_id === actor.userId,
@@ -346,6 +346,8 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   guardTithe(ctx, actor, v.type, v.data, null);
   guardRegisterParent(ctx, actor, v.type, v.parent_id);
   if (v.type === 'map' && v.data) v.data = guardMapWrite(actor, { type: 'map', owner_id: actor.userId }, {}, v.data);
+  // 3.1 (MJ5) : un repère ne mène qu'à une fiche ou une carte que son auteur lit (services/cartes.js guardPinWrite)
+  if (v.type === 'pin' && v.data) v.data = guardPinWrite(ctx, actor, null, v.data);
   // bilan de la soirée : data.recapCard ne s'écrit que par services/recap.js (MJ), jamais à la création d'une entrée ;
   // soirée d'une sortie (2.6, M13) : data.expeditionId seulement par services/sessions.js start (vérifié là)
   if (v.type === 'session' && v.data && typeof v.data === 'object') { delete v.data.recapCard; if (!trusted) delete v.data.expeditionId; }
@@ -424,6 +426,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
   const retyped = type !== row.type;
   if (retyped && v.data === undefined && (type === 'map' || type === 'session')) v.data = parseJson(row.data);
   if (v.data !== undefined) v.data = retyped ? guardMapWrite(actor, { ...row, type }, {}, v.data) : guardMapWrite(actor, row, parseJson(row.data), v.data);
+  if (v.data !== undefined && type === 'pin') v.data = guardPinWrite(ctx, actor, row.type === 'pin' ? parseJson(row.data) : null, v.data);
   // bilan de la soirée : data.recapCard (lignes retirées, écran de table, publication) ne s'écrit que par services/recap.js ;
   // expédition de la soirée (2.6, M13) : data.expeditionId, posé au lancement seulement (droits du MJ invité)
   if (v.data !== undefined && type === 'session' && v.data && typeof v.data === 'object') {
@@ -714,7 +717,7 @@ export function revisions(ctx, actor, id) {
   // une ancienne version n'est montrée qu'à qui pouvait la lire à l'époque (visibilité et lecteurs d'alors)
   return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.acl, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
     .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id, row))
-    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(r.data)))) }));
+    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(r.data))), ctx) }));
 }
 
 // ---- commentaires et votes ----

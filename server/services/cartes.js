@@ -5,6 +5,7 @@
 // Toute nouvelle route qui renvoie la data d'une entrée « map » doit passer par projectEntryData (qui retire aussi le
 // plateau de jeu, la carte de région et le donjon, servis à part par services/board.js, region.js et dungeon.js).
 import { bad } from '../lib/errors.js';
+import { canReadEntry } from '../lib/perms.js';
 import { projectMapData, validateMapData, PROTECTED_KEYS, isFogged, publicImageOf } from '../../shared/mapdata.js';
 import { notifyMembers } from './notifications.js';
 
@@ -21,11 +22,41 @@ export const fullMapView = (actor, row) => !!row && !!actor && !actor.display &&
     pièges posés et l'écran de table du donjon (2.5, M6-M8 : services/dungeon.js, MJ et auteur seulement). */
 const SIDE_KEYS = ['board', 'region', 'dungeon'];
 const withoutBoard = (data) => (data && typeof data === 'object' && SIDE_KEYS.some((k) => k in data) ? (({ board: _b, region: _r, dungeon: _d, ...rest }) => rest)(data) : data);
-/** data telle qu'un lecteur doit la recevoir (seules les entrées « map » sont concernées). */
-export function projectEntryData(actor, row, data) {
+/** data telle qu'un lecteur doit la recevoir (entrées « map », et lien des repères « pin » depuis la 3.1). ctx : la base,
+    pour vérifier la cible d'un repère (sans ctx, le lien d'un repère n'est jamais transmis). */
+export function projectEntryData(actor, row, data, ctx = null) {
+  if (row?.type === 'pin') return projectPinData(ctx, actor, row, data);
   if (!row || row.type !== 'map') return data;
   const d = withoutBoard(data);
   return fullMapView(actor, row) ? d : projectMapData(d);
+}
+
+// ------------------------------------------------------------ 3.1 (lot 6, MJ5) : repères de l'atlas
+// Un repère mène à une fiche du wiki ou à une autre carte (data.entryId : atlas à plusieurs niveaux, shared/atlas.js).
+// Un repère visible vers une fiche (ou une carte) que le lecteur ne lit pas ne la trahit pas : le lien ne part pas
+// (ni l'identifiant, ni le titre, que le client ne trouve que dans ce qu'il lit déjà).
+const cibleLisible = (ctx, actor, id) => {
+  const t = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id));
+  return !!t && !t.deleted_at && canReadEntry(ctx, actor, t);
+};
+/** data d'un repère telle que ce lecteur doit la recevoir. */
+export function projectPinData(ctx, actor, row, data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !data.entryId) return data;
+  if (ctx && actor && cibleLisible(ctx, actor, data.entryId)) return data;
+  const { entryId: _cache, ...rest } = data;
+  return rest;
+}
+/**
+ * Écriture de la data d'un repère : un lien que l'auteur de l'écriture ne voit pas (il a reçu le repère sans lui) est
+ * gardé tel quel ; un nouveau lien doit mener à une fiche qu'il lit, dans la campagne (400 sinon).
+ */
+export function guardPinWrite(ctx, actor, before, after) {
+  if (!after || typeof after !== 'object' || Array.isArray(after)) return after;
+  const prev = before && typeof before === 'object' ? before.entryId : null;
+  const out = { ...after };
+  if (prev && !cibleLisible(ctx, actor, prev)) { out.entryId = prev; return out; }
+  if (out.entryId && out.entryId !== prev && !cibleLisible(ctx, actor, out.entryId)) throw bad('Fiche liée introuvable.', 'bad_link');
+  return out;
 }
 
 /**

@@ -293,6 +293,8 @@ export function onEvent(evt) {
   if (evt.kind === 'entry' && SCENE_TYPES.includes(evt.type)) invalidate(`${base}/scenes`);
   // 3.1 (lot 6, MJ4) : « pendant ce temps… » (une note du MJ, brouillon puis publiée) : carte de l'accueil et outils du MJ
   if (evt.kind === 'entry' && evt.type === 'note') invalidate(`${base}/pendant`, { exact: true });
+  // 3.1 (lot 6, MJ5) : atlas (cartes et repères qui mènent de l'une à l'autre)
+  if (evt.kind === 'entry' && (evt.type === 'map' || evt.type === 'pin')) invalidate(`${base}/atlas`);
   switch (evt.kind) {
     case 'entry':
       if (v2 && (hasItem || evt.gone || evt.action === 'deleted')) applyEntry(base, evt); else invalidateEntries(base, evt.type);

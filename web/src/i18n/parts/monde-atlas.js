@@ -61,6 +61,20 @@ const fr = {
   'monde.pdt.confirm': 'Publier ce texte à la table et faire avancer les horloges cochées ?',
   'monde.pdt.proposed': 'Brouillon « Pendant ce temps… » prêt.',
   'monde.pdt.published': 'Publié à la table ; {n} horloge(s) avancée(s).',
+  // ---- MJ5 : atlas à plusieurs niveaux (écran Carte)
+  'monde.at.fil': 'Atlas : où se trouve cette carte',
+  'monde.at.niv.world': 'Monde',
+  'monde.at.niv.region': 'Région',
+  'monde.at.niv.city': 'Ville',
+  'monde.at.niv.dungeon': 'Donjon',
+  'monde.at.niveau': 'Niveau dans l’atlas',
+  'monde.at.auto': 'Automatique ({niv})',
+  'monde.at.closer': 'Plus près',
+  'monde.at.enter': 'Entrer : {title}',
+  'monde.at.back': 'Revenir : {title}',
+  'monde.at.now': 'Carte affichée : {title}.',
+  'monde.at.hint': 'Un repère qui mène à une autre carte la range dessous (« Fiche liée » du repère : choisis la carte).',
+  'monde.at.saved': 'Niveau enregistré : {niv}.',
 };
 const en = {
   'monde.tm.choose': 'Choose the weather',
@@ -119,5 +133,19 @@ const en = {
   'monde.pdt.confirm': 'Publish this text to the table and move the ticked clocks on?',
   'monde.pdt.proposed': '“Meanwhile…” draft ready.',
   'monde.pdt.published': 'Published to the table; {n} clock(s) moved on.',
+  // ---- MJ5 : multi-level atlas (Map screen)
+  'monde.at.fil': 'Atlas: where this map sits',
+  'monde.at.niv.world': 'World',
+  'monde.at.niv.region': 'Region',
+  'monde.at.niv.city': 'City',
+  'monde.at.niv.dungeon': 'Dungeon',
+  'monde.at.niveau': 'Atlas level',
+  'monde.at.auto': 'Automatic ({niv})',
+  'monde.at.closer': 'Closer',
+  'monde.at.enter': 'Enter: {title}',
+  'monde.at.back': 'Back to: {title}',
+  'monde.at.now': 'Map shown: {title}.',
+  'monde.at.hint': 'A pin that leads to another map nests it underneath (the pin’s “Linked entry”: pick the map).',
+  'monde.at.saved': 'Level saved: {niv}.',
 };
 export default { fr, en };

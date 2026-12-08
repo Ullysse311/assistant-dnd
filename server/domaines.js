@@ -115,12 +115,12 @@ export const DOMAINES = {
 
   monde: {
     nom: { fr: 'Monde et règles', en: 'World and rules' },
-    role: 'Référence de règles (versions de règles, contenu maison), cartes et leur brouillard, carte de région, Marches de '
+    role: 'Référence de règles (versions de règles, contenu maison), cartes et leur brouillard, atlas à plusieurs niveaux, carte de région, Marches de '
       + 'l’Ouest (expéditions, préparatifs, rappels), temps de jeu et événements programmés, « pendant ce temps… » entre deux sessions.',
-    services: ['srd', 'homebrew', 'cartes', 'region', 'marches', 'packing', 'reminders', 'gameevents', 'pendant'],
+    services: ['srd', 'homebrew', 'cartes', 'atlas', 'region', 'marches', 'packing', 'reminders', 'gameevents', 'pendant'],
     interface: {
       // garde-fous et projection des cartes, appelés par les entrées ; vue complète pour le plateau et les salles
-      cartes: ['afterMapWrite', 'fullMapView', 'guardMapWrite', 'mapPublicAsset', 'projectEntryData'],
+      cartes: ['afterMapWrite', 'fullMapView', 'guardMapWrite', 'guardPinWrite', 'mapPublicAsset', 'projectEntryData'],
       // réglages de la campagne : le temps de jeu qui avance déclenche les événements programmés
       gameevents: ['onSettingsChange'],
       // contenu maison : fiches résolues pour le combat, les créatures, les suivants, l'IA, l'export de campagne

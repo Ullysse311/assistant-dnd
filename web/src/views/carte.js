@@ -20,6 +20,7 @@ import * as ED from './_carte-edit.js';
 import * as BD from './_carte-board.js';
 import * as RG from './_carte-region.js';
 import * as DJ from './_carte-donjon.js';
+import * as AT from './_carte-atlas.js'; // 3.1 (lot 6, MJ5) : atlas à plusieurs niveaux
 import { generate, modelToData, genGrid, handmade } from '../../../shared/mapgen.js';
 import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf, palOf, stepCell } from '../../../shared/mapdata.js';
 import { moduleOn } from '../core/modules.js';
@@ -396,7 +397,7 @@ function side(ctx, map, pins, places, s, bd = null, rg = null, dj = null) {
     const linked = sel.data?.entryId ? places.find((x) => x.id === sel.data.entryId) : null;
     detail = `<div class="card inner mj-pin-detail" data-key="det-${esc(sel.id)}" aria-live="polite"><div class="row between"><b>${esc(sel.title)}</b>${visPill(ctx, sel)}</div>
       ${sel.body ? `<div class="prose small">${ctx.md(sel.body)}</div>` : ''}
-      ${linked ? `<p class="small">${icon('link')} <a href="${esc(entryHref(ctx, linked.id))}">${esc(linked.title)}</a></p>` : ''}
+      ${linked ? `<p class="small">${icon('link')} <a href="${esc(entryHref(ctx, linked.id))}">${esc(linked.title)}</a></p>` : ''}${AT.pinHtml(ctx, sel)}
       ${byline(ctx, sel, { verb: sel.revealedAt && gm ? 'revealed' : 'by' })}
       <div class="row end">${sel.mine && hiddenPin(sel) ? `<button type="button" class="btn sm primary" data-a="map-reveal" data-id="${esc(sel.id)}">${icon('eye')}<span>${th(gm ? 'mj.map.reveal' : 'mj.publish.ok')}</span></button>` : ''}
         ${sel.mine && !hiddenPin(sel) && gm ? `<button type="button" class="btn sm ghost" data-a="map-hide" data-id="${esc(sel.id)}">${icon('eyeoff')}<span>${th('mj.map.hide')}</span></button>` : ''}
@@ -919,6 +920,8 @@ function convertSheet(ctx, map, ed) {
 async function pinForm(ctx, map, kind, geo, { rumors = false } = {}) {
   let places = ctx.store.get(placesKey(ctx))?.items || [];
   if (rumors) { try { places = (await ctx.store.fetch(linkableKey(ctx)))?.items || places; } catch { /* liste des lieux seulement */ } }
+  // 3.1 (MJ5) : un repère peut aussi mener à une autre carte (atlas : elle se range sous celle-ci)
+  places = [...places, ...(ctx.store.get(mapsKey(ctx))?.items || []).filter((m) => m.id !== map.id)];
   const gm = isGm(ctx);
   const opts = gm ? [['gm', ctx.t('mj.map.visHidden')], ['group', ctx.t('mj.map.visShown')]] : [['private', ctx.t('vis.private')], ['group', ctx.t('vis.group')]];
   const def = gm ? 'gm' : map.visibility === 'group' && ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
@@ -990,6 +993,7 @@ function renderView(ctx) {
   return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
+    ${offline || editing ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}
     <div class="mj-map${editing ? ' ct-ed' : ''}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
       <div class="mj-map-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
 }
@@ -1285,6 +1289,7 @@ export default {
         ctx.toast(hid ? ctx.t('plateau.export.gm', { n: hid }) : ctx.t('cartes.exported'), { type: 'ok', ...(hid ? { ms: 7000 } : {}) });
       } finally { el.disabled = false; }
     },
+    ...AT.atlasActions({ curMap, pinsKey, flush: flushEditor }),
   },
 };
 
