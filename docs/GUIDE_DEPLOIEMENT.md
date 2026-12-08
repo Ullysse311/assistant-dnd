@@ -1154,6 +1154,7 @@ Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vi
 | `SESSION_DAYS` | 60 | durée d'une connexion au site, en jours |
 | `LOGIN_RATE_LIMIT` | 10 | connexions **ratées** par minute et par adresse IP (appli, invitations, liens de réinitialisation, page de connexion du connecteur) |
 | `LOGIN_ACCOUNT_LIMIT` / `LOGIN_ACCOUNT_SPACING` | 30 / 30 | au-delà de 30 échecs sur un même compte en 15 minutes, un essai toutes les 30 secondes pour les appareils inconnus du compte (§ 12) |
+| `API_TOKEN_RATE_LIMIT` | 120 | requêtes par minute et par jeton d'API personnel (3.1 : scripts et robots du groupe, `/api/v1`) ; au-delà, le script doit attendre une minute |
 | `SECRET` | créé au premier démarrage (`deploy/data/secret`) | clé de signature et de chiffrement (clés API, double authentification) ; si tu la fixes, ne la change plus jamais |
 | `ANTHROPIC_API_KEY` | vide | clé Anthropic du serveur pour l'IA dans l'appli (§ 7) |
 | `AI_MODEL` / `AI_MODEL_FAST` | `claude-sonnet-5-5` / `claude-haiku-5-5` | modèles de l'IA dans l'appli |

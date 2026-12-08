@@ -1158,6 +1158,7 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `SESSION_DAYS` | 60 | how long a sign-in to the site lasts, in days |
 | `LOGIN_RATE_LIMIT` | 10 | **failed** sign-ins per minute and per IP address (app, invitations, reset links, the connector's sign-in page) |
 | `LOGIN_ACCOUNT_LIMIT` / `LOGIN_ACCOUNT_SPACING` | 30 / 30 | beyond 30 failures on one account within 15 minutes, one attempt every 30 seconds for devices the account does not know (§ 12) |
+| `API_TOKEN_RATE_LIMIT` | 120 | requests per minute per personal API token (3.1: the group's scripts and bots, `/api/v1`); beyond that, the script has to wait a minute |
 | `SECRET` | created on first start (`deploy/data/secret`) | signing and encryption key (API keys, two-step verification); if you set it, never change it |
 | `ANTHROPIC_API_KEY` | empty | the server's Anthropic key for the in-app AI (§ 7) |
 | `AI_MODEL` / `AI_MODEL_FAST` | `claude-sonnet-5-5` / `claude-haiku-5-5` | models used by the in-app AI |
