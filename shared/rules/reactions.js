@@ -16,6 +16,7 @@
 import { normSpells, castOptions, findSpell } from './spells.js';
 import { incapacitated } from './effects.js';
 import { fail as echec } from './util.js';
+import { findDamageType } from '../i18n-terms.js';
 
 export const OCCASIONS = Object.freeze(['attaque', 'portee', 'sort']);
 /** Réactions connues : nom anglais (SRD) et français (VF 2024), occasion, effet. */
@@ -114,6 +115,8 @@ function runReaction(s, a, ctx, api) {
     return total;
   };
   let q = name, d = '';
+  /** @type {number|undefined} */
+  let pris;
   if (id === 'shield' || id === 'counterspell') {
     const r = api.H.cast(s, { id: def.sort, ...(id === 'counterspell' ? { level: Math.max(3, Number(a.level) || 3) } : {}) }, ctx);
     msgs.push(...(r.msgs || []));
@@ -130,7 +133,7 @@ function runReaction(s, a, ctx, api) {
     flag();
     const avant = parts.reduce((n, p) => n + p.n, 0);
     const moitie = parts.map((p) => ({ ...p, n: Math.floor(p.n / 2) }));
-    const pris = subir(moitie, name);
+    pris = subir(moitie, name);
     d = t(`dégâts ${avant} → ${pris}`, `damage ${avant} → ${pris}`);
   } else if (id === 'deflect' || id === 'deflect-missiles') {
     const monk = niveauClasse(s, 'monk');
@@ -141,16 +144,45 @@ function runReaction(s, a, ctx, api) {
     let reste = de + dex + monk;
     const reduite = parts.map((p) => { const take = Math.min(p.n, reste); reste -= take; return { ...p, n: p.n - take }; });
     const avant = parts.reduce((n, p) => n + p.n, 0);
-    const pris = subir(reduite, name);
+    pris = subir(reduite, name);
     d = t(`1d10 (${de}) + ${dex + monk} : dégâts ${avant} → ${pris}`, `1d10 (${de}) + ${dex + monk}: damage ${avant} → ${pris}`);
   } else if (id === 'opportunity') {
     flag();
     d = t('une attaque de corps à corps contre la créature qui s’éloigne', 'one melee attack against the creature moving away');
   }
   api.log(s, def.en);
-  return { q, d, msgs, data: { reaction: id } };
+  return { q, d, msgs, data: { reaction: id, ...(pris !== undefined ? { pris } : {}) } };
+}
+
+/**
+ * takeHit { parts: [{ n, type }], reason?, crit? } : le joueur subit le coup d'une créature (tour de monstre en un geste,
+ * MJ2) : chaque partie avec son type (résistances de la fiche), PV temporaires d'abord, concentration, 0 PV. Une seule
+ * révision de la fiche pour tout le coup (une annulation le rend en entier). Les dégâts viennent du serveur (combat).
+ */
+function runTakeHit(s, a, ctx, api) {
+  const { t } = ctx;
+  const parts = (Array.isArray(a.parts) ? a.parts : []).slice(0, 4).map((p) => ({ n: Math.max(0, Math.min(999, Math.trunc(Number(p?.n) || 0))), type: p?.type ? String(p.type).slice(0, 20) : null })).filter((p) => p.n > 0);
+  if (!parts.length) echec(t('Rien à subir.', 'Nothing to take.'), 'damage-positive');
+  const reason = String(a.reason || '').slice(0, 80);
+  const msgs = [];
+  let pris = 0;
+  for (const [i, p] of parts.entries()) {
+    try {
+      const r = api.H.damage(s, { amount: p.n, ...(p.type ? { type: p.type } : {}), ...(a.crit ? { crit: true } : {}), ...(reason ? { reason } : {}) }, ctx);
+      msgs.push(...(r.msgs || []));
+      pris += p.n;
+    } catch (e) {
+      if (i === 0) throw e;
+      break; // mort après la première partie (dégâts massifs) : la suite n'a plus rien à blesser
+    }
+  }
+  const q = t(`Coup reçu${reason ? ` (${reason})` : ''}`, `Hit taken${reason ? ` (${reason})` : ''}`);
+  const typeNom = (id) => { const x = findDamageType(id); return x ? t(x.fr.toLowerCase(), x.en) : id; };
+  const d = parts.map((p) => `${p.n}${p.type ? ` ${typeNom(p.type)}` : ''}`).join(' + ');
+  return { q, d, msgs, data: { pris } }; // le journal de combat de la fiche a déjà une ligne par partie (H.damage)
 }
 
 export const REACTION_ACTIONS = Object.freeze([
+  { name: 'takeHit', fr: 'Coup reçu d’une créature (plusieurs types de dégâts en une fois)', en: 'Hit taken from a creature (several damage types at once)', args: 'parts: [{n, type}], reason?, crit?', run: runTakeHit },
   { name: 'reaction', fr: 'Réaction proposée hors tour (Bouclier, Esquive instinctive, Déviation, attaque d’opportunité, Contresort)', en: 'Off-turn reaction (Shield, Uncanny Dodge, Deflect, Opportunity Attack, Counterspell)', args: 'id: shield|uncanny-dodge|deflect|deflect-missiles|opportunity|counterspell, parts?: [{n, type}], amount?, type?, roll?, level?', run: runReaction },
 ]);

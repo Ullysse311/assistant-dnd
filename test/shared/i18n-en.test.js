@@ -169,6 +169,7 @@ const SCENARIOS = [
   ['reaction', () => base({ classes: [{ id: 'rogue', level: 5 }] }), { id: 'uncanny-dodge', parts: [{ n: 9, type: 'slashing' }] }],
   ['reaction', () => base({ classes: [{ id: 'monk', level: 3 }], abilities: { dex: 16 } }), { id: 'deflect', parts: [{ n: 12, type: 'piercing' }], roll: 4 }],
   ['reaction', () => after(fighter(5), ['combatStart', {}], ['combatFlag', { key: 'reaction', on: true }]), { id: 'opportunity' }],
+  ['takeHit', () => fighter(5), { parts: [{ n: 5, type: 'slashing' }, { n: 3, type: 'poison' }], reason: 'Scimitar' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {

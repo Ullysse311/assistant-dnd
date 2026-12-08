@@ -16,6 +16,8 @@ import { roll as rollDice } from '../../shared/rules/dice.js';
 import * as rollrequests from './rollrequests.js';
 import { creatureName, creatureHpState, wildFormOf } from '../../shared/creatures.js';
 import * as followersSvc from './followers.js';
+import { appliquerPv } from '../../shared/attaque-monstre.js';
+import * as direct from './combat-direct.js'; // 3.0 (lot 4, MJ2 et JO3) : tour de monstre en un geste, réactions hors tour
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
@@ -104,7 +106,7 @@ export function timerExpired(t, cr, ci, j) {
 export function timerLeft(t, cr, ci, j) { return Math.max(0, (t.R - cr) + (j > ci ? 1 : 0)); }
 const sameCond = (a, b) => String(a).toLowerCase() === String(b).toLowerCase() || (findCondition(String(a))?.id && findCondition(String(a))?.id === findCondition(String(b))?.id);
 
-export function logText(code, p, lang) { const f = LOG[lang === 'en' ? 'en' : 'fr'][code]; return f ? f(p || {}) : code; }
+export function logText(code, p, lang) { const l = lang === 'en' ? 'en' : 'fr'; const f = LOG[l][code] || direct.LOG_DIRECT[l][code]; return f ? f(p || {}) : code; }
 
 function rowOf(ctx, actor, id) {
   const r = ctx.db.prepare('SELECT * FROM combats WHERE id = ?').get(id);
@@ -264,7 +266,8 @@ export function project(ctx, actor, row) {
   const readable = (s.log || []).filter((l) => !l.secret || actor.isGm || l.by === actor.userId);
   // dégâts infligés lisibles par ce lecteur, sur TOUT le journal (bilan du MJ, QA MJ-11) : PV réellement perdus, et
   // dégâts annoncés (plus grands quand les PV restants les ont plafonnés : 30 annoncés sur 21 PV)
-  const hpLines = readable.filter((l) => l.code === 'hp');
+  // 3.0 (MJ2) : une attaque d'un tour de monstre qui a fait perdre des PV compte comme une ligne « hp »
+  const hpLines = readable.filter((l) => l.code === 'hp' || (l.code === 'atk' && l.p?.delta != null));
   const dealt = {
     real: hpLines.reduce((n, l) => { const v = Number(l.p?.delta); return n + (v < 0 ? -v : 0); }, 0),
     asked: hpLines.reduce((n, l) => { const v = Number(l.p?.asked ?? l.p?.delta); return n + (v < 0 ? -v : 0); }, 0),
@@ -276,6 +279,8 @@ export function project(ctx, actor, row) {
     zones: zonesView(ctx, actor, s),
     // cartes 2.2 : plateaux reliés à ce combat (retour du combat vers la carte), seulement pour le combat en cours
     maps: row.status === 'active' ? mapsOfCombat(ctx, actor, s.order) : [],
+    // 3.0 (lot 4, MJ2 et JO3) : gestes du meneur, coups reçus, propositions de réaction (chacun ne voit que les siens)
+    ...direct.vueDirecte(ctx, actor, row, s),
   };
 }
 
@@ -463,6 +468,7 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       return op(ctx, actor, id, 'update', rest, {});
     }
   }
+  if (direct.DIRECT_OPS.includes(action)) return direct.op(ctx, actor, row, s, action, args || {});
   if (action === 'creatureJoin') return creatureJoin(ctx, actor, row, s, args || {});
   if (action === 'followerJoin') return followerJoin(ctx, actor, row, s, args || {});
   if (action === 'zoneTake') return zoneTake(ctx, actor, row, s, args || {});
@@ -498,6 +504,9 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       if (args.hp !== undefined && c.kind !== 'pc' && !c.creature) {
         const before = c.hp ? { ...c.hp } : null;
         c.hp = { current: int(args.hp.current, { min: -999, max: 9999, name: 'PV' }), max: int(args.hp.max ?? c.hp?.max ?? args.hp.current, { min: 0, max: 9999, name: 'PV max' }) };
+        // 3.0 (MJ2) : PV temporaires d'une créature (absorbés d'abord par le tour de monstre en un geste)
+        const temp = args.hp.temp !== undefined ? int(args.hp.temp, { min: 0, max: 999, name: 'PV temporaires' }) : Number(before?.temp) || 0;
+        if (temp) c.hp.temp = temp;
         // soins ou dégâts saisis en PV (pavé du meneur, annulation) : le changement réel, jamais pour une correction du maximum
         if (args.log && before && before.max === c.hp.max && c.hp.current !== before.current) {
           log('hp', { name: c.name, delta: c.hp.current - before.current }, !!c.hidden || !c.showHp);
@@ -509,7 +518,9 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
         const dmg = int(args.damage, { min: -9999, max: 9999, name: 'dégâts' });
         // soins (dégâts négatifs) plafonnés aux PV max ; le journal dit le changement réel (QA B-25 : « +100 PV » à 52/52)
         const before = c.hp.current;
-        c.hp.current = Math.max(0, Math.min(c.hp.max || Infinity, c.hp.current - dmg));
+        // 3.0 (MJ2) : des dégâts entament d'abord les PV temporaires de la créature
+        if (dmg > 0 && Number(c.hp.temp) > 0) c.hp = { ...appliquerPv(c.hp, dmg).hp };
+        else c.hp.current = Math.max(0, Math.min(c.hp.max || Infinity, c.hp.current - dmg));
         log('hp', { name: c.name, delta: c.hp.current - before, ...(c.hp.current - before !== -dmg ? { asked: -dmg } : {}) }, !!c.hidden || !c.showHp);
         const cl = concAfterDamage(c, dmg);
         if (cl) extra.push({ code: cl[0], p: cl[1], secret: true });
@@ -577,6 +588,8 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       log('turn', { name: s.order[s.turn]?.name || '?' }, !!s.order[s.turn]?.hidden);
       // début du tour d'une créature (2.3, M2) : actions légendaires remises, Recharge relancée (lignes du meneur)
       const curC = s.order[s.turn];
+      // 3.0 (JO3) : la réaction d'un personnage revient au début de son tour (réactions proposées hors tour)
+      if (s.reacted && curC?.characterId) delete s.reacted[curC.characterId];
       if (curC?.mon) for (const r of startTurn(curC.mon, d6)) extra.push({ code: 'recharge', p: { name: curC.name, what: r.name, roll: r.roll, ready: r.ready }, secret: true, by: curC.addedBy || null });
       // rang 20 (en perdant les égalités) franchi : rappel des actions de repaire des créatures dans leur repaire,
       // sauf si le meneur a mis un combattant « Antre » dans l'ordre
@@ -885,6 +898,9 @@ function publish(ctx, campaignId, id, action) {
   const once = () => (row === undefined ? (row = ctx.db.prepare('SELECT * FROM combats WHERE id = ? AND campaign_id = ?').get(id, campaignId) || null) : row);
   ctx.hub?.publish(campaignId, { kind: 'combat', id, action }, undefined, { project: (a) => (a.display || !once() ? null : { item: project(ctx, a, once()) }) });
 }
+/** Outils internes prêtés au combat en direct (services/combat-direct.js, 3.0 lot 4) : une seule vérité pour les droits,
+ *  la concentration, la CA des personnages et la publication projetée. */
+export function kitCombat() { return { canDrive, creatureOf, concAfterDamage, publish, sheetAc, trackerFor, get, op }; }
 // une fiche qui change (PV, états, créatures) change le combat en cours où elle figure : il est annoncé avec elle
 onCharacterPublished((ctx, campaignId, characterId) => {
   const r = ctx.db.prepare("SELECT id, state FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(campaignId);
