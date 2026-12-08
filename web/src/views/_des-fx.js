@@ -460,10 +460,10 @@ export function createTvLayer() {
     const look = roll.look?.color ? roll.look : normalizeLook(roll.look);
     const after = () => stage(roll, { look, point: pointOf(el), prefs: {}, sr: false });
     if (!(d3Wanted({}, roll) && Number.isSafeInteger(roll.seed))) { animateCard(el, { ms: 1000 }).then(after); return; }
-    el.classList.add('dz-await');
+    el.classList.add('dz-await', 'dz-rolling');
     const slow = !!roll.crit && momentDe(roll, { prefs: {}, motion: diceMotion(), lastAt: lastMoment() }) === 'full';
     roll3d(jetOf(roll), roll, look, { rect: () => el.getBoundingClientRect(), slow }).then((pt) => {
-      el.classList.remove('dz-await');
+      el.classList.remove('dz-await', 'dz-rolling');
       if (!pt) { animateCard(el, { ms: 1000 }).then(after); return; }
       el.dataset.motion = 'normal';
       el.classList.add('dz-landed');
