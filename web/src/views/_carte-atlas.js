@@ -28,7 +28,7 @@ const noeud = (atlas, id) => (atlas?.cartes || []).find((c) => c.id === id) || n
 /** Lien vers une carte de l'atlas (lien véritable : ouvrir dans un nouvel onglet marche ; le clic passe par le zoom). */
 function lien(ctx, c, { sens, pin = '', cls = '', label = '' } = {}) {
   const { th, icon } = ctx;
-  return `<a class="at-lien${cls}" href="${esc(carteHref(ctx, c.id))}" data-a="at-aller" data-prevent="1" data-id="${esc(c.id)}" data-sens="${sens}"${pin ? ` data-pin="${esc(pin)}"` : ''}>${icon(ICONE[c.niveau] || 'map')}<span>${esc(label || c.title)}</span><span class="sr"> (${th('monde.at.niv.' + c.niveau)})</span></a>`;
+  return `<a class="at-lien${cls}" href="${esc(carteHref(ctx, c.id))}" data-a="at-aller" data-prevent="1" data-id="${esc(c.id)}" data-sens="${sens}"${pin ? ` data-pin="${esc(pin)}"` : ''}${sens === 'out' ? ` title="${th('monde.at.back', { title: c.title })}"` : ''}>${icon(ICONE[c.niveau] || 'map')}<span>${esc(label || c.title)}</span><span class="sr"> (${th('monde.at.niv.' + c.niveau)})</span></a>`;
 }
 
 /**

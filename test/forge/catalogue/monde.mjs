@@ -365,6 +365,27 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.lumiere',
+    titre: { fr: 'Lumière et météo du monde, fond animé par thème (3.1, VP12, VP19)' },
+    acteur: 'joueur',
+    etapes: [
+      'Le MJ fait passer l’heure de jeu à la nuit et choisit la pluie (Choisir le temps)',
+      'L’accueil de chacun se teinte (contraste AA) et la pluie y tombe, comme sur l’écran de table',
+      'Le fond animé suit la famille du thème ; il est coupé par les animations réduites et par le réglage',
+    ],
+    attendu: 'lumiereDuMonde() garde sa forme v: 1 (lue par la carte) ; jamais de texte sous AA ; rien d’animé sans mouvement permis',
+    elements: [
+      'aide:lumiere-monde',
+      'aide:monde',
+    ],
+    verifie_par: [
+      'unit:test/shared/lumiere.test.js',
+      'unit:test/web/lumiere.test.js',
+      'unit:test/web/fond-vivant.test.js',
+      'e2e:test_monde_atlas.py',
+    ],
+  },
+  {
     id: 'monde.atlas',
     titre: { fr: 'Atlas à plusieurs niveaux : monde, région, ville, donjon (3.1, MJ5)' },
     acteur: 'joueur',
@@ -376,6 +397,7 @@ export const cas = [
     attendu: 'Seulement les cartes et repères que le lecteur lit ; un lien vers une fiche illisible n’est jamais transmis (QA5)',
     elements: [
       'route:GET /campaigns/:cid/atlas',
+      'aide:atlas',
     ],
     verifie_par: [
       'QA4',
@@ -399,6 +421,7 @@ export const cas = [
       'route:GET /campaigns/:cid/pendant',
       'route:POST /campaigns/:cid/pendant',
       'route:POST /campaigns/:cid/pendant/:id/publier',
+      'aide:pendant',
     ],
     verifie_par: [
       'QA4',

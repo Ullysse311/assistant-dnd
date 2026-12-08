@@ -140,6 +140,7 @@ export const cas = [
       'route:PUT /campaigns/:cid/documents/:id/reponses',
       'route:POST /campaigns/:cid/documents/:id/repondre',
       'route:GET /campaigns/:cid/documents/:id/morceaux/:pid/image',
+      'aide:morceaux',
     ],
     verifie_par: [
       'QA4',
