@@ -303,7 +303,7 @@ function tplSpellBox(ctx, shape) {
   const fx = FX_TYPES.includes(ctx.ui.tplFx) ? ctx.ui.tplFx : '';
   const opts = [`<option value="">${th('cv.fx.none')}</option>`, ...DAMAGE_TYPES.filter((d) => FX_TYPES.includes(d.id)).map((d) => `<option value="${d.id}"${d.id === fx ? ' selected' : ''}>${esc(termText(d.en, d.fr))}</option>`)].join('');
   const ray = shape === 'line' ? `<div class="field ct-tplray"><label for="bt-ray">${th('cv.fx.darts')}</label><input id="bt-ray" type="number" min="0" max="10" step="1" value="${Number(ctx.ui.tplRay) || 0}" inputmode="numeric" data-bind="bt-ray"><small class="hint">${th('cv.fx.dartsHint')}</small></div>` : '';
-  return `<div class="ct-tplspell" data-key="tplspell"><div class="field"><label for="bt-sort">${th('cv.fx.spell')}</label><input id="bt-sort" type="text" list="bt-sorts" maxlength="60" autocomplete="off" value="${esc(ctx.ui.tplSp || '')}" data-a="bt-sort" placeholder="${th('cv.fx.spellPh')}"><datalist id="bt-sorts">${names.slice(0, 400).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>
+  return `<div class="ct-tplspell" data-key="tplspell"><div class="field"><label for="bt-sort">${th('cv.fx.spell')}</label><input id="bt-sort" type="text" list="bt-sorts" maxlength="60" autocomplete="off" value="${esc(ctx.ui.tplSp || '')}" data-bind="bt-sort" placeholder="${th('cv.fx.spellPh')}"><datalist id="bt-sorts">${names.slice(0, 400).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>
     <div class="field"><label for="bt-fx">${th('cv.fx.type')}</label><select id="bt-fx" data-a="bt-fx">${opts}</select></div>${ray}</div>`;
 }
 
@@ -823,22 +823,6 @@ export function boardActions(env) {
     },
     'tpl-clear': (el, ctx) => ctx.set({ tplDraft: null }),
     'bt-fx': (el, ctx) => ctx.set({ tplFx: FX_TYPES.includes(el.value) ? el.value : '' }),
-    'bt-sort': (el, ctx) => {
-      // un sort reconnu règle forme, taille, type et fléchettes ; un nom maison est seulement gardé comme étiquette
-      const name = String(el.value || '').trim().slice(0, 60);
-      const spells = ctx.store.get(refKey('srd-sorts.json')) || [];
-      const sp = Array.isArray(spells) ? spells.find((x) => x.n?.toLowerCase() === name.toLowerCase() || x.fr?.toLowerCase() === name.toLowerCase()) : null;
-      const e = sp ? effetDuSort(sp) : null;
-      const shape = e ? gabaritDeForme(e.forme) : null;
-      const patch = { tplSp: name };
-      if (e) {
-        if (e.type) patch.tplFx = e.type;
-        if (shape) { patch.tplShape = shape; patch.tplSize = e.taille || (e.forme === 'rayon' ? 60 : TPL_FT[shape]); patch.tplRay = e.forme === 'rayon' ? e.projectiles : 0; }
-        const d = ctx.ui.tplDraft;
-        if (d && shape) patch.tplDraft = { ...d, shape, size: patch.tplSize };
-      }
-      ctx.set(patch);
-    },
     'bt-sol': async (el, ctx) => { const c = cur(ctx); if (!c) return; await send(ctx, c.map, { op: 'settings', sol: SOLS.includes(el.value) ? el.value : '' }); },
     'tpl-del': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;
@@ -877,9 +861,27 @@ export function boardActions(env) {
     ...VIS.visionActions({ cur, send: (ctx, map, body) => send(ctx, map, body) }),
   };
 }
+/** 3.1 (VP29) : un sort reconnu (saisi ou choisi dans la liste) règle forme, taille, type et fléchettes ; un nom maison est
+ * seulement gardé comme étiquette. Lié à la saisie (data-bind), à chaque lettre : seul un nom exact déclenche le réglage. */
+function sortChoisi(ctx, value) {
+  const name = String(value || '').trim().slice(0, 60);
+  const spells = ctx.store.get(refKey('srd-sorts.json')) || [];
+  const sp = name && Array.isArray(spells) ? spells.find((x) => x.n?.toLowerCase() === name.toLowerCase() || x.fr?.toLowerCase() === name.toLowerCase()) : null;
+  const e = sp ? effetDuSort(sp) : null;
+  const shape = e ? gabaritDeForme(e.forme) : null;
+  const patch = { tplSp: name };
+  if (e) {
+    if (e.type) patch.tplFx = e.type;
+    if (shape) { patch.tplShape = shape; patch.tplSize = e.taille || (e.forme === 'rayon' ? 60 : TPL_FT[shape]); patch.tplRay = e.forme === 'rayon' ? e.projectiles : 0; }
+    const d = ctx.ui.tplDraft;
+    if (d && shape) patch.tplDraft = { ...d, shape, size: patch.tplSize };
+  }
+  ctx.set(patch);
+}
 /** Case choisie (vue Carte) : porte ouverte ou fermée, lumière posée ici (vision et lumière, 2.5). */
 export const cellVision = (ctx, map, m, bd, i) => VIS.cellBits(ctx, map, m, bd, i);
 export const boardBinds = {
+  'bt-sort': (v, ctx) => sortChoisi(ctx, v),
   'bt-ray': (v, ctx) => { ctx.ui.tplRay = Math.max(0, Math.min(10, Math.round(Number(v) || 0))); ctx.render(); },
   'bt-size': (v, ctx) => {
     const n = Math.max(5, Math.min(BOARD_LIMITS.tplFt, Math.round(Number(v) || 0)));

@@ -37,14 +37,28 @@ function taille() {
 }
 
 // ------------------------------------------------------------ couleurs (thème)
-const probe = { el: null };
+const probe = { el: null, g: null };
 /** Couleur du type mêlée à l'accent du thème (valorisée dans chaque famille), en rgb() lisible par le canvas. */
 function resoudre(css) {
   try {
     if (!probe.el) { probe.el = document.createElement('i'); probe.el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; document.body.appendChild(probe.el); }
     probe.el.style.color = '';
     probe.el.style.color = css;
-    return getComputedStyle(probe.el).color || css;
+    return enRgb(getComputedStyle(probe.el).color || css);
+  } catch (e) { return css; }
+}
+/** Toute couleur CSS (oklch(), color(), nom…) ramenée en rgb() par un canevas d'un pixel : la couleur calculée d'un
+ * color-mix(in oklch, …) reste en oklch(), dont les nombres ne sont pas des composantes rouge, vert, bleu. */
+function enRgb(css) {
+  try {
+    if (!probe.g) { const c = document.createElement('canvas'); c.width = 1; c.height = 1; probe.g = c.getContext('2d', { willReadFrequently: true }); }
+    const g = probe.g;
+    g.clearRect(0, 0, 1, 1);
+    g.fillStyle = '#808080';
+    g.fillStyle = css;
+    g.fillRect(0, 0, 1, 1);
+    const d = g.getImageData(0, 0, 1, 1).data;
+    return `rgb(${d[0]},${d[1]},${d[2]})`;
   } catch (e) { return css; }
 }
 const rgba = (c, a) => {

@@ -116,13 +116,13 @@ export function apresRendu(h) {
   if (!h?.racine || !h.m || !h.board || typeof document === 'undefined') return;
   injecterStyles();
   marquerEco();
-  const now = Date.now();
   let st = SUIVI.get(h.cle);
-  // première vue (ou retour après un moment) : on retient l'état sans rien rejouer
-  const neuf = !st || now - st.vu > 5000;
-  if (!st) { st = { tpls: new Set(), toks: new Map(), vu: now }; SUIVI.set(h.cle, st); }
+  // première vue, retour sur l'écran (l'ancien cadre a quitté la page) ou onglet caché : on retient l'état sans rien
+  // rejouer ; une carte restée ouverte sans bouger joue bien le sort lancé dix minutes plus tard
+  const neuf = !st || !st.el?.isConnected || document.hidden;
+  if (!st) { st = { tpls: new Set(), toks: new Map(), el: null }; SUIVI.set(h.cle, st); }
   if (SUIVI.size > 8) SUIVI.delete(SUIVI.keys().next().value);
-  st.vu = now;
+  st.el = h.racine;
   const tpls = h.board.templates || [];
   if (!neuf) for (const tpl of tpls) if (!st.tpls.has(tpl.id)) nouveauGabarit(h, tpl);
   st.tpls = new Set(tpls.map((t) => t.id));
@@ -174,9 +174,10 @@ function nouveauGabarit(h, tpl) {
     id: `${h.cle}|${tpl.id}`, effet, mode: lvl, ref, cadre: h.racine,
     vu: h.vu || '', zone: cellsD(m, vis), S, ox: tpl.x, oy: tpl.y, tx, ty, dir, rayon: L, longueur: L, largeur: 5 * k, cx, cy,
   };
-  journalHote({ id: tpl.id, type: effet.type, forme: effet.forme, mode: lvl === 'normal' ? 'particules' : 'fixe', visibles: vis.length, cases: cells.length });
+  const secoue = !!(effet.secousse && lvl === 'normal' && h.racine.animate);
+  journalHote({ id: tpl.id, type: effet.type, forme: effet.forme, mode: lvl === 'normal' ? 'particules' : 'fixe', visibles: vis.length, cases: cells.length, secousse: secoue });
   import('./particules.js').then((P) => P.jouer(o)).catch(() => {});
-  if (effet.secousse && lvl === 'normal' && h.racine.animate) {
+  if (secoue) {
     try { h.racine.animate([{ translate: '0 0' }, { translate: '3px -2px' }, { translate: '-3px 2px' }, { translate: '2px 1px' }, { translate: '0 0' }], { duration: 320, delay: effet.forme === 'sphere' ? 120 : 60, easing: 'ease-out' }); } catch (e) { /* */ }
   }
 }
