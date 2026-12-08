@@ -383,7 +383,7 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
  * @param {string} id
  * @param {any} input
  * 3.1 (BK8) : `seance` (date ISO du début d'une séance d'écriture à plusieurs, services/coedition.js) : une seule
- * révision par séance (l'état d'avant la séance, noté au premier enregistrement), une seule ligne d'activité.
+ * révision et une seule ligne d'activité par auteur et par séance (notées à son premier enregistrement).
  * @param {{ ifVersion?: number, seance?: string|null }} [options]
  */
 export function update(ctx, actor, id, input, { ifVersion, seance = null } = {}) {
@@ -447,8 +447,8 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
     const d = parseJson(next.data) || {};
     if (typeof d.recap === 'string' && d.recap !== next.body) next.data = toJson({ ...d, recap: next.body });
   }
-  // séance d'écriture à plusieurs déjà commencée (sa révision est notée) : pas de nouvelle révision
-  const dejaNote = !!seance && !!ctx.db.prepare('SELECT 1 FROM entry_revisions WHERE entry_id = ? AND created_at >= ? LIMIT 1').get(id, String(seance));
+  // séance d'écriture à plusieurs déjà commencée et révision de cet auteur notée : pas de nouvelle révision
+  const dejaNote = !!seance && !!ctx.db.prepare('SELECT 1 FROM entry_revisions WHERE entry_id = ? AND created_at >= ? AND editor_id = ? LIMIT 1').get(id, String(seance), actor.userId);
   ctx.db.transaction(() => {
     if (!dejaNote) ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, row.visibility === 'custom' ? JSON.stringify(aclOf(ctx, id)) : null, t);
     // on garde 50 révisions par entrée

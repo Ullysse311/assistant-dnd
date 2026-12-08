@@ -149,6 +149,113 @@ def t_recherche_soiree(b):
         cN.close(); cR.close()
 
 
+
+def valeur(p):
+    return p.input_value('#wk-body')
+
+
+def ouvrir_edition(p, cid, eid):
+    go(p, f'#/c/{cid}/wiki/{eid}')
+    p.wait_for_selector('[data-a="wk-edit"]', timeout=8000)
+    p.click('[data-a="wk-edit"]')
+    p.wait_for_selector('#wk-body', timeout=8000)
+    attendre(p, "document.querySelector('#cw-bar .cw-etat')")  # édition à plusieurs branchée
+
+
+def caret(p, ou):
+    p.focus('#wk-body')
+    p.evaluate("""(ou) => { const t = document.getElementById('wk-body'); const i = ou === 'fin' ? t.value.length : t.value.indexOf(ou) + ou.length; t.setSelectionRange(i, i); t.dispatchEvent(new Event('select')); }""", ou)
+
+
+@test('wiki à plusieurs : deux joueurs écrivent la même page en même temps (curseurs, même texte, révision, annulation)', real=True)
+def t_coedition(b):
+    cJ, pJ, cid = open_as(b, 'julien', w=1366, h=900)
+    cR, pR, _ = open_as(b, 'remy', w=390, h=844)
+    B = f'/api/campaigns/{cid}'
+    try:
+        e = api(pJ, 'POST', f'{B}/entries', {'type': 'place', 'title': 'Volière de Nashkel', 'visibility': 'group', 'collab': True,
+                                             'body': 'Ligne 1 : des corbeaux.\nLigne 2 : des pies.'})['body']
+        avant = len(api(pJ, 'GET', f'{B}/entries/{e["id"]}/revisions')['body']['items'])
+        ouvrir_edition(pJ, cid, e['id'])
+        ouvrir_edition(pR, cid, e['id'])
+        # chacun voit l'autre dans le bandeau, à sa couleur
+        attendre(pJ, "document.querySelector('#cw-bar').innerText.includes('Rémy')")
+        attendre(pR, "document.querySelector('#cw-bar').innerText.includes('Julien')")
+        # en même temps : Julien complète la ligne 1, Rémy ajoute une ligne 3 (frappes entremêlées)
+        caret(pJ, 'des corbeaux')
+        caret(pR, 'fin')
+        a, r = ' et un hibou', '\nLigne 3 : des chouettes.'
+        for k in range(max(len(a), len(r))):
+            if k < len(a):
+                pJ.keyboard.type(a[k])
+            if k < len(r):
+                pR.keyboard.type(r[k])
+        final = 'Ligne 1 : des corbeaux et un hibou.\nLigne 2 : des pies.\nLigne 3 : des chouettes.'
+        for p in (pJ, pR):
+            attendre(p, "(t) => document.getElementById('wk-body').value === t", final)
+        assert valeur(pJ) == valeur(pR) == final
+        # le curseur de Rémy est dessiné chez Julien, avec son prénom
+        attendre(pJ, "document.querySelector('#cw-calque .cw-car[data-n=\"Rémy\"]')")
+        attendre(pR, "document.querySelector('#cw-calque .cw-car[data-n=\"Julien\"]')")
+        shot(pJ, 'rwd-coedition-1366')
+        shot(pR, 'rwd-coedition-390')
+        # Ctrl+Z chez Julien : SON ajout disparaît chez les deux, la ligne de Rémy reste ; Ctrl+Maj+Z le remet
+        pJ.focus('#wk-body')
+        pJ.keyboard.press('Control+z')
+        sans = 'Ligne 1 : des corbeaux.\nLigne 2 : des pies.\nLigne 3 : des chouettes.'
+        for p in (pJ, pR):
+            attendre(p, "(t) => document.getElementById('wk-body').value === t", sans)
+        pJ.keyboard.press('Control+Shift+z')
+        for p in (pJ, pR):
+            attendre(p, "(t) => document.getElementById('wk-body').value === t", final)
+        # Rémy termine, Julien enregistre : le texte est dans l'entrée (Markdown), des révisions sont notées
+        pR.click('[data-a="wk-cancel"]')
+        pR.wait_for_selector('form[data-form="wk-save"]', state='detached', timeout=8000)
+        pJ.click('form[data-form="wk-save"] button[type="submit"]')
+        pJ.wait_for_selector('form[data-form="wk-save"]', state='detached', timeout=8000)
+        srv = api(pJ, 'GET', f'{B}/entries/{e["id"]}')['body']
+        assert srv['body'] == final, srv['body']
+        revs = api(pJ, 'GET', f'{B}/entries/{e["id"]}/revisions')['body']['items']
+        assert len(revs) > avant, (avant, len(revs))
+        assert 'hibou' in pJ.inner_text('.wk-body') and 'chouettes' in pR.inner_text('.wk-body')
+        for p in (pJ, pR):
+            clean(p)
+            assert not p.errors, p.errors
+    finally:
+        cJ.close(); cR.close()
+
+
+@test('wiki à plusieurs : hors ligne, les frappes attendent et partent au retour du réseau', real=True)
+def t_coedition_hors_ligne(b):
+    cJ, pJ, cid = open_as(b, 'julien', w=1366, h=900)
+    cR, pR, _ = open_as(b, 'remy', w=1366, h=900)
+    B = f'/api/campaigns/{cid}'
+    try:
+        e = api(pJ, 'POST', f'{B}/entries', {'type': 'note', 'title': 'Carnet commun', 'visibility': 'group', 'collab': True, 'body': 'Début.'})['body']
+        ouvrir_edition(pJ, cid, e['id'])
+        ouvrir_edition(pR, cid, e['id'])
+        cJ.set_offline(True)
+        caret(pJ, 'fin')
+        pJ.keyboard.type(' Écrit sans réseau.', delay=20)
+        attendre(pJ, "document.querySelector('#cw-bar .cw-etat.warn')")
+        settle(pR, 800)
+        assert 'sans réseau' not in valeur(pR)
+        cJ.set_offline(False)
+        pJ.evaluate("window.dispatchEvent(new Event('online'))")
+        attendre(pR, "document.getElementById('wk-body').value.includes('Écrit sans réseau.')", timeout=15000)
+        attendre(pJ, "!document.querySelector('#cw-bar .cw-etat.warn')", timeout=15000)
+        pJ.click('[data-a="wk-cancel"]')
+        pJ.wait_for_selector('form[data-form="wk-save"]', state='detached', timeout=8000)
+        assert api(pJ, 'GET', f'{B}/entries/{e["id"]}')['body']['body'] == 'Début. Écrit sans réseau.'
+        pR.click('[data-a="wk-cancel"]')
+        for p in (pJ, pR):
+            # hors ligne : le service worker répond 503 aux requêtes qui n'ont pas pu partir (attendu)
+            p.errors[:] = [x for x in p.errors if 'status of 503' not in x and 'ERR_INTERNET_DISCONNECTED' not in x and 'net::' not in x]
+            clean(p)
+            assert not p.errors, p.errors
+    finally:
+        cJ.close(); cR.close()
+
 CAPTURES = os.environ.get('GDG_CAPTURES')
 if CAPTURES:
     @test('captures : recherche et wiki à plusieurs, 390/1366/1920, Registre et Forge', real=True)

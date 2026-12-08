@@ -116,18 +116,23 @@ test('enregistrement : le texte va dans l’entrée (Markdown), une révision pa
   await R2.ecrire(R2.doc.texte().length, ' Borgne.');
   assert.equal(coedition.enregistrer(srv.ctx, e.id).saved, true);
   assert.equal(corps(e.id).body, 'Forgeron. Nain. Borgne.');
-  assert.equal(revisions(e.id), avant + 1, 'une seule révision pour la séance');
-  // l'activité : une ligne pour la séance
+  assert.equal(revisions(e.id), avant + 2, 'une révision par auteur de la séance (Julien, puis Rémy)');
+  const J2 = editeur(P.julien, e.id, 'julien03', (await rejoindre(P.julien, e.id, 'julien03', 'tab-ju-3')).body);
+  await J2.ecrire(J2.doc.texte().length, ' Riche.');
+  coedition.enregistrer(srv.ctx, e.id);
+  assert.equal(revisions(e.id), avant + 2, 'pas de nouvelle révision dans la même séance');
+  // l'activité : une ligne par auteur pour la séance
   const lignes = srv.ctx.db.prepare("SELECT COUNT(*) n FROM activity WHERE entry_id = ? AND verb = 'updated'").get(e.id).n;
-  assert.equal(lignes, 1);
+  assert.equal(lignes, 2);
+  const R3 = editeur(P.remy, e.id, 'remy0003', (await rejoindre(P.remy, e.id, 'remy0003', 'tab-re-3')).body);
   // quitter : enregistré tout de suite
-  await R2.ecrire(0, 'Le ');
+  await R3.ecrire(0, 'Le ');
   const q = await quitter(P.remy, e.id, 'remy0003');
   assert.equal(q.status, 200);
-  assert.equal(corps(e.id).body, 'Le Forgeron. Nain. Borgne.');
+  assert.equal(corps(e.id).body, 'Le Forgeron. Nain. Borgne. Riche.');
   await quitter(P.julien, e.id, 'julien03');
   // l'API, le connecteur et l'export lisent toujours le Markdown de l'entrée
-  assert.equal((await P.remy.get(C(`/entries/${e.id}`))).body.body, 'Le Forgeron. Nain. Borgne.');
+  assert.equal((await P.remy.get(C(`/entries/${e.id}`))).body.body, 'Le Forgeron. Nain. Borgne. Riche.');
 });
 
 test('écriture venue d’ailleurs (formulaire, restauration) pendant l’édition : fusionnée et relayée ; liens [[…]] résolus suivis', async () => {

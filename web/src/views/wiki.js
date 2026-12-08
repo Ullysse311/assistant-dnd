@@ -23,6 +23,8 @@ import { typingHtml } from './_presence.js'; // 2.13 (BK1) : « … écrit » so
 import { lettrineHtml, inkFresh } from '../core/motion-encre.js'; // 3.0 (VP20) : lettrine enluminée, encre qui sèche
 import { feedback } from '../core/motion.js';
 import { tier, wikiSplit } from '../core/mise-en-page.js'; // 3.0 (UX3, UX4) : maître-détail à partir de la tablette
+import { coediter } from './_coedition.js'; // 3.1 (BK8) : édition à plusieurs en direct
+import { fusionner } from '../../../shared/coedition.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -234,7 +236,8 @@ function readFields(form, base) {
 
 function editHtml(ctx, e, ed) {
   const { th, esc, icon } = ctx;
-  const moved = e.version !== ed.base.version;
+  // 3.1 (BK8) : à plusieurs en direct, le texte des autres arrive dans la zone : plus d'avertissement « modifiée entre-temps »
+  const moved = !ed.co && e.version !== ed.base.version;
   const preview = ed.preview ? `<div class="card inner prose wk-preview" data-key="preview" aria-live="polite">${mdEntry(ctx, e, ed.draft || '') || `<p class="muted">${th('wiki.edit.emptyPreview')}</p>`}</div>` : '';
   return `<form class="wk-edit card" data-form="wk-save" data-key="edit-${esc(e.id)}" aria-labelledby="wk-edit-h" novalidate>
     <h2 id="wk-edit-h" class="wk-h2">${icon('edit')}${th('wiki.edit.title')}</h2>
@@ -247,11 +250,13 @@ function editHtml(ctx, e, ed) {
     <div class="wk-edit-bar row between"><label for="wk-body" class="wk-lbl">${th('wiki.f.body')}</label>
       <span class="row nowrap"><button type="button" class="btn ghost sm" data-a="wk-insert-link">${icon('wkLink')}<span>${th('wiki.edit.insertLink')}</span></button>
       <button type="button" class="btn ghost sm" data-a="wk-preview" aria-pressed="${!!ed.preview}">${icon('eye')}<span>${th('wiki.edit.preview')}</span></button></span></div>
-    <textarea id="wk-body" name="body" rows="14" maxlength="200000" data-keep="1" data-keys="wk-edit" aria-describedby="wk-body-h"${ed.preview ? ' hidden' : ''}>${esc(ed.base.body)}</textarea>
+    <div class="cw-bar" id="cw-bar" data-key="cw-bar" data-own="1" role="status"></div>
+    <div class="wk-zone" data-key="wk-zone"><textarea id="wk-body" name="body" rows="14" maxlength="200000" data-keep="1" data-keys="wk-edit" aria-describedby="wk-body-h"${ed.preview ? ' hidden' : ''}>${esc(ed.base.body)}</textarea>
+      <div class="cw-calque" id="cw-calque" data-key="cw-calque" data-own="1" aria-hidden="true"${ed.preview ? ' hidden' : ''}></div></div>
     ${preview}
     <p class="hint" id="wk-body-h">${th('wiki.edit.mdHint')}</p>
     <div class="form-err" role="alert">${esc(ctx.ui.editError || '')}</div>
-    <div class="row end wk-edit-actions"><button type="button" class="btn ghost" data-a="wk-cancel">${th('ui.cancel')}</button>
+    <div class="row end wk-edit-actions"><button type="button" class="btn ghost" data-a="wk-cancel">${th(ed.co ? 'rwd.co.done' : 'ui.cancel')}</button>
       <button type="submit" class="btn primary"${ctx.ui.saving ? ' disabled aria-busy="true"' : ''}>${icon('check')}<span>${th('ui.save')}</span></button></div>
   </form>`;
 }
@@ -608,6 +613,7 @@ const actions = {
     // quitter l'écran (bouton retour, lien) avec une modification non enregistrée : on demande d'abord
     const base = ctx.ui.edit.base;
     const dirty = () => {
+      if (ctx.ui.edit?.co) return false; // à plusieurs en direct : rien à perdre, le texte est déjà parti
       const body = document.getElementById('wk-body')?.value ?? ctx.ui.edit?.draft;
       const title = document.getElementById('f-title')?.value;
       return !!ctx.ui.edit && ((body != null && body !== base.body) || (title != null && title !== base.title));
@@ -617,9 +623,12 @@ const actions = {
       if (leave) ctx.ui.edit = null;
       return leave;
     });
+    demarrerCo(ctx, e);
   },
   'wk-cancel': async (el, ctx) => {
     const ed = ctx.ui.edit; if (!ed) return;
+    // à plusieurs en direct : « Terminer » enregistre (le texte des autres ne s'annule pas) ; Ctrl+Z ensuite défait ma séance
+    if (ed.co) { await terminerCo(ctx, ed, null); return; }
     const body = document.getElementById('wk-body')?.value;
     const title = document.getElementById('f-title')?.value;
     if ((body != null && body !== ed.base.body) || (title != null && title !== ed.base.title)) {
@@ -714,6 +723,65 @@ const actions = {
   },
 };
 
+// ------------------------------------------------------------ 3.1 (BK8) : à plusieurs en direct
+/** Branche l'édition à plusieurs sur la zone de texte ouverte (rien en démo, sans droit d'écriture, ou si le serveur refuse). */
+async function demarrerCo(ctx, e) {
+  if (!e.canWrite) return;
+  const ta = document.getElementById('wk-body');
+  if (!ta) return;
+  const ctl = await coediter(ctx, e, { ta, calque: document.getElementById('cw-calque'), barre: document.getElementById('cw-bar'), surFin: (raison) => finCo(ctx, e.id, raison) });
+  if (!ctl) return;
+  const ed = ctx.ui.edit;
+  if (!ed || ed.id !== e.id || !ta.isConnected) { ctl.quitter(); return; }
+  ed.co = ctl;
+  ctx.render();
+}
+/** La session s'est arrêtée d'elle-même : écran quitté, entrée supprimée, droits retirés. */
+function finCo(ctx, id, raison) {
+  const ed = ctx.ui.edit;
+  if (!ed || ed.id !== id) return;
+  ed.co = null;
+  if (raison === 'route') { ctx.ui.edit = null; return; }
+  if (raison === 'gone' || raison === 'not_found') { setLeaveGuard(null); ctx.set({ edit: null }); ctx.toast(ctx.t('rwd.co.gone'), { type: 'warn' }); return; }
+  // droits retirés, autre erreur : l'éditeur classique reprend (enregistrer repasse par le contrôle de version)
+  ctx.toast(ctx.t('rwd.co.lost'), { type: 'warn', ms: 8000 });
+  ctx.render();
+}
+/**
+ * Terminer (ou Enregistrer) à plusieurs : ce qui attend part, le serveur enregistre le texte ; titre et données changés
+ * passent ensuite par l'enregistrement classique (contrôle de version). Annuler (UX6) défait ma séance d'écriture en
+ * gardant ce que les autres ont écrit depuis (fusion à trois voies).
+ */
+async function terminerCo(ctx, ed, champs) {
+  const before = ed.base;
+  ctx.set({ saving: true, editError: '' });
+  const r = await ed.co.quitter();
+  if (!r.ok) { ctx.set({ saving: false, editError: ctx.t('rwd.co.saveOffline') }); return; }
+  ed.co = null;
+  let res;
+  try {
+    res = await ctx.api.get(entryKey(ctx, before.id));
+    const autre = champs && (champs.title !== res.title || JSON.stringify(champs.data) !== JSON.stringify(before.data));
+    if (autre) res = await W.saveEntry(ctx, res, { title: champs.title, body: res.body || '', data: champs.data });
+  } catch (e) {
+    ctx.set({ saving: false, editError: e.offline ? ctx.t('wiki.edit.offline') : e.message });
+    return;
+  }
+  ctx.ui.saving = false;
+  setLeaveGuard(null);
+  if (!res || res.merge || res.took) { ctx.set({ edit: null }); W.afterWrite(ctx); return; }
+  ctx.set({ edit: null });
+  W.afterWrite(ctx);
+  inkFresh(res.id || before.id);
+  ctx.toast(ctx.t('wiki.saved'), { type: 'ok' });
+  ctx.play('quill');
+  if ((res.body || '') === before.body && res.title === before.title) return;
+  const fresh = async () => (await ctx.api.get(entryKey(ctx, res.id)).catch(() => null)) || res;
+  const after = { title: res.title, body: res.body || '', data: res.data };
+  ctx.pushUndo(ctx.t('wiki.undo.edit', { title: res.title }), async () => { const cur = await fresh(); return W.saveEntry(ctx, cur, { title: before.title, body: fusionner(after.body, before.body, cur.body || ''), data: before.data }, { allowMerge: false }); },
+    { redo: async () => { const cur = await fresh(); return W.saveEntry(ctx, cur, { title: after.title, body: fusionner(before.body, after.body, cur.body || ''), data: after.data }, { allowMerge: false }); } });
+}
+
 const forms = {
   'wk-save': async (form, ctx) => {
     const ed = ctx.ui.edit; if (!ed) return;
@@ -724,6 +792,7 @@ const forms = {
     if (hasConflictMarkers(body) && !(await ctx.confirm(ctx.t('wiki.merge.markersQ'), { ok: ctx.t('ui.save') }))) { ta?.focus(); return; }
     const data = readFields(form, ed.base);
     const before = ed.base;
+    if (ed.co) { await terminerCo(ctx, ed, { title, data }); return; }
     ctx.set({ saving: true, editError: '' });
     let res;
     try {

@@ -36,6 +36,16 @@ const fr = {
   'rwd.champ.feats': 'dons',
   'rwd.champ.languages': 'langues',
   'rwd.champ.tools': 'outils',
+  // ---- wiki écrit à plusieurs en direct (BK8)
+  'rwd.co.live': 'En direct : enregistré au fil de l’écriture',
+  'rwd.co.offline': 'Hors ligne : tes modifications partiront au retour du réseau',
+  'rwd.co.alone': 'Personne d’autre n’écrit ici pour l’instant.',
+  'rwd.co.othersOne': 'écrit ici aussi',
+  'rwd.co.othersMany': 'écrivent ici aussi',
+  'rwd.co.done': 'Terminer',
+  'rwd.co.saveOffline': 'Hors ligne : tes modifications sont gardées et partiront au retour du réseau. Réessaie dans un instant.',
+  'rwd.co.gone': 'Cet élément vient d’être retiré : l’édition est fermée.',
+  'rwd.co.lost': 'L’écriture à plusieurs s’est arrêtée (droits changés ?) : ton texte reste là, enregistre-le comme d’habitude.',
 };
 const en = {
   // ---- instant search (UX11)
@@ -72,5 +82,15 @@ const en = {
   'rwd.champ.feats': 'feats',
   'rwd.champ.languages': 'languages',
   'rwd.champ.tools': 'tools',
+  // ---- live shared wiki editing (BK8)
+  'rwd.co.live': 'Live: saved as you write',
+  'rwd.co.offline': 'Offline: your changes will be sent when the network is back',
+  'rwd.co.alone': 'Nobody else is writing here right now.',
+  'rwd.co.othersOne': 'is writing here too',
+  'rwd.co.othersMany': 'are writing here too',
+  'rwd.co.done': 'Done',
+  'rwd.co.saveOffline': 'Offline: your changes are kept and will be sent when the network is back. Try again in a moment.',
+  'rwd.co.gone': 'This item was just removed: editing is closed.',
+  'rwd.co.lost': 'Live shared editing stopped (permissions changed?): your text is still here, save it as usual.',
 };
 export default { fr, en };

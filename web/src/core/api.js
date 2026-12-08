@@ -167,7 +167,8 @@ function emitSync() { const s = syncState(); for (const fn of syncListeners) fn(
    client garde le dernier numéro reçu et le redonne quand il rouvre le flux (?lastEventId=) : le serveur rejoue alors
    exactement ce qui a été manqué (hello.resume = 'exact') ou demande de tout relire ('reset'). Un serveur 2.12 (hello
    sans numéro) garde l'ancien comportement : tout relire après une coupure. Événements éphémères : `presence` (qui est
-   là, où, qui écrit) et `live` (gestes en direct sur la carte), transmis tels quels aux abonnés. */
+   là, où, qui écrit), `live` (gestes en direct sur la carte) et `coedit` (3.1, BK8 : opérations et curseurs de l'édition
+   à plusieurs d'une entrée, seulement pour ses éditeurs), transmis tels quels aux abonnés. */
 let es = null, esCid = null, retry = 0, retryTimer = null, lastPing = 0, unsubMock = null, watchdog = null;
 let lastSeq = null, seqCid = null, wasDown = false;
 const rt = { hellos: 0, resumes: { fresh: 0, exact: 0, reset: 0, legacy: 0 }, replayed: 0 };
@@ -222,7 +223,7 @@ function openEvents() {
     if (typeof d?.seq === 'number' && seqCid === cid) lastSeq = Math.max(lastSeq ?? 0, d.seq);
     dispatch({ ...d, cid });
   });
-  for (const name of ['presence', 'live']) es.addEventListener(name, (e) => { lastPing = Date.now(); try { dispatch({ ...JSON.parse(e.data), kind: name, cid }); } catch (err) { /* */ } });
+  for (const name of ['presence', 'live', 'coedit']) es.addEventListener(name, (e) => { lastPing = Date.now(); try { dispatch({ ...JSON.parse(e.data), kind: name, cid }); } catch (err) { /* */ } });
   es.addEventListener('ping', () => { lastPing = Date.now(); });
   es.onerror = () => { wasDown = true; if (es) { es.close(); es = null; } setSse('closed'); scheduleReconnect(); };
   clearInterval(watchdog);
@@ -272,7 +273,7 @@ export const api = {
     drop() { if (!es) return false; wasDown = true; es.close(); es = null; setSse('closed'); scheduleReconnect(); return true; },
     /** Dernier numéro reçu, onglet, et compteurs de reprise (tests, mesure). */
     state: () => ({ cid: esCid, lastSeq, tab: TAB, ...rt, resumes: { ...rt.resumes } }),
-    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence' et 'live' (éphémères). */
+    /** fn({ kind, id, action, cid, seq?, item?… }) ; kind 'resync' quand tout est à relire, 'replayed' après un rejeu de la file, 'hello' à chaque ouverture du flux, 'presence', 'live' et 'coedit' (éphémères ; 3.1, BK8 : édition à plusieurs). */
     on(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   },
   sync: { get: syncState, on(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); } },

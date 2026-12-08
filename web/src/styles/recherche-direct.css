@@ -1,5 +1,5 @@
-/* Recherche instantanée (3.1, lot 6, UX11) : filtres de l'écran Recherche (puces, auteur, soirée), bandeau « dans la
-   soirée », résultats approchants, extraits surlignés, réponse en cours (la précédente reste, estompée). */
+/* Recherche instantanée (3.1, lot 6, UX11) : filtres de l'écran Recherche (puces, auteur, session), bandeau « dans la
+   session », résultats approchants, extraits surlignés, réponse en cours (la précédente reste, estompée). */
 .rwd-filtres { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 10px; }
 .rwd-chips { flex-wrap: wrap; gap: 6px; }
 .rwd-chips .chip[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--ink); font-weight: 700; }

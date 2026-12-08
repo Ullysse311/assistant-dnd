@@ -4,7 +4,7 @@
 // vers le même texte, quel que soit l'ordre d'arrivée. Le texte reste du Markdown dans entries.body (contrat inchangé
 // pour l'API, le connecteur, l'export) : enregistré par la tâche durable « coedition.enregistrer » deux secondes après
 // la dernière frappe (au plus tard quinze secondes après la première non enregistrée), une révision par séance
-// d'écriture (services/entries.js, option `seance`), et tout de suite quand le dernier éditeur s'en va.
+// d'écriture et par auteur (services/entries.js, option `seance`), et tout de suite quand le dernier éditeur s'en va.
 //
 // Règles (le filtrage par les droits est absolu) :
 // - rejoindre, écrire, montrer son curseur : il faut pouvoir MODIFIER l'entrée (assertWriteEntry), et la lire en

@@ -9,7 +9,7 @@ import { motionLevel } from './theme.js';
 import { play } from './sound.js';
 
 // ------------------------------------------------------------ morph
-// clé de réconciliation : data-key. Un élément marqué data-keep garde la valeur saisie.
+// clé de réconciliation : data-key. Un élément marqué data-keep garde la valeur saisie ; data-own, son contenu.
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') : null);
 const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && keyOf(a) === keyOf(b)));
 
@@ -28,6 +28,8 @@ function patchAttrs(a, b) {
 function patchNode(a, b) {
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
   patchAttrs(a, b);
+  // 3.1 (BK8) : contenu tenu par un script (calque des curseurs de l'édition à plusieurs) : un nouveau rendu n'y touche pas
+  if (a.hasAttribute('data-own')) return;
   const tag = a.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
     const focused = a === document.activeElement;
