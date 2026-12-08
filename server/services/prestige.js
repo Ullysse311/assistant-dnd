@@ -13,7 +13,7 @@
 import { parseJson } from '../db/index.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { str } from '../lib/validate.js';
-import { moduleOn } from '../lib/modules.js';
+import { assertModule, moduleOn } from '../lib/modules.js';
 import { compute } from './achievements.js';
 import { create as createEntry, update as updateEntry } from './entries.js';
 import { saveSheetAs } from './characters.js';
@@ -111,6 +111,7 @@ function suivreTitre(ctx, actor, entryId, chars, text) {
  */
 export function createTitle(ctx, actor, input = {}) {
   if (!actor.isGm) throw forbidden('Seul le MJ crée un titre maison.');
+  assertModule(ctx, actor, 'trophees');
   const text = str(input.text, { name: 'titre', min: 1, max: TITRE_MAX });
   const chars = persosDe(ctx, actor.campaignId, input.chars);
   const e = createEntry(ctx, actor, { type: 'achievement', title: text, visibility: 'group', data: { kind: 'title', chars, icon: 'laurel' } });
@@ -120,6 +121,7 @@ export function createTitle(ctx, actor, input = {}) {
 /** PUT …/prestige/titles/:id { text?, chars? } (MJ) : renomme le titre ou change les personnages qui le portent. */
 export function updateTitle(ctx, actor, id, input = {}) {
   if (!actor.isGm) throw forbidden('Seul le MJ accorde un titre maison.');
+  assertModule(ctx, actor, 'trophees'); // comme la création (les titres maison sont des succès : module éteint, 403 module_off)
   const t = entreesTitres(ctx, actor.campaignId).find((x) => x.id === id && x.ownerIsGm);
   if (!t) throw notFound('Titre introuvable.');
   const text = input.text !== undefined ? str(input.text, { name: 'titre', min: 1, max: TITRE_MAX }) : t.title;

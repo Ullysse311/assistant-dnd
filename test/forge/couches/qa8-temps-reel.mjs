@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { demarrerMonde, sortiesTentees } from '../lib/api-monde.mjs';
 import { ecouterSse } from '../lib/api-client.mjs';
 import { regieDiffusion } from '../lib/qa8-ecran-cinema.mjs';
+import { niveauEcran } from '../lib/qa8-heros-prestige.mjs';
 
 export const couche = { code: 'QA8', nom: { fr: 'Temps réel et concurrence', en: 'Real time and concurrency' }, niveaux: ['chantier', 'version', 'nuit'] };
 
@@ -71,6 +72,9 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
     // 3.0 (lot 4, ecran-cinema) : avis de la régie de l'écran de table (tv/regie, tv/opening, tv/sting, voix)
     await regieDiffusion(m, f, v, chiffres, { flux, attendre, fermer, pause });
     journal(`QA8 régie de l'écran de table : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
+    // 3.1 (lot 5, heros-prestige, VP22) : la ponctuation « niveau gagné » porte le nom et le niveau si la fiche est partagée
+    await niveauEcran(m, f, v, chiffres, { flux, attendre, fermer, pause });
+    journal(`QA8 niveau gagné à l'écran de table : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
     await courses(m, f, v, chiffres, nuit ? 15 : 2);
     journal(`QA8 courses : ${chiffres.courses} courses, ${chiffres.perdants} perdants`);
     await coupure(m, f, v, chiffres, nuit);

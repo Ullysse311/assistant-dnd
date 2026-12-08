@@ -105,6 +105,15 @@ test('titre maison : créé et accordé par le MJ seulement ; un titre écrit pa
   const after = (await P.julien.get(`${C}/${ch.id}`)).body;
   assert.equal(after.vitrine?.title ?? null, null);
   assert.equal((await P.gm.put(`${B}/prestige/titles/${fake.body.id}`, { chars: [] })).status, 404, 'entrée d’un joueur : pas un titre maison');
+  // module Trophées éteint : titres maison figés (403 module_off, création comme modification), la lecture dit `off`
+  assert.equal((await P.gm.patch(B, { settings: { modules: { off: ['trophees'] } } })).status, 200);
+  try {
+    for (const r of [await P.gm.post(`${B}/prestige/titles`, { text: 'Hors saison', chars: [] }), await P.gm.put(`${B}/prestige/titles/${t.body.id}`, { text: 'Hors saison' })]) {
+      assert.equal(r.status, 403); assert.equal(r.body.error.code, 'module_off');
+    }
+    assert.equal((await P.julien.put(`${B}/prestige/titles/${t.body.id}`, { text: 'x' })).status, 403, 'un joueur : refusé avant tout');
+    assert.equal((await P.julien.get(`${B}/prestige`)).body.off, true);
+  } finally { await P.gm.patch(B, { settings: { modules: { off: [] } } }); }
 });
 
 test('signature gagnée : montrée aux autres seulement une fois débloquée dans la campagne (20 réussites naturelles publiques)', async () => {

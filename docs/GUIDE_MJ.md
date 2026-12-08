@@ -271,6 +271,11 @@ Avec **Jalons**, pas de barre d'XP chez les joueurs. **Jalon** → **Annoncer un
 
 Sur l'écran du MJ, **⋯** d'un personnage → **Bonus du MJ** : **Sur quoi** (valeurs de la fiche, vitesses, sauvegardes, compétences, valeurs passives), **Valeur**, **Libellé**, **Note**, puis **Accorder**. Le joueur est prévenu et voit le bonus signé (« Accordé par … ») dans le détail de ses calculs ; il ne peut ni le modifier ni l'effacer, même avec « Annuler ». Toi seul le retires (bouton de retrait, confirmé). Cela marche aussi pour une fiche partagée « état seulement » : tu gères tes bonus sans voir la fiche.
 
+### Titres maison et cosmétiques gagnés (3.1)
+<!-- aide: titres-maison -->
+
+Les succès du groupe débloquent, pour toute la campagne, des cadres de portrait, des auras, des titres et deux signatures du critique ; chaque joueur choisit la **vitrine** de ses personnages (**Succès → Vitrine de mes personnages**). Rien ne s'achète, jamais, et tu n'as rien à régler. Toi, tu ajoutes des **titres maison** : dans la même **Vitrine**, partie **Titres maison**, **Nouveau titre** (« Pourfendeur de rats », 60 caractères au plus), coche les personnages qui le portent, puis **Créer et accorder**. Le titre s'ajoute aux titres de ces personnages ; leur joueur choisit de le porter. **Modifier le titre** le renomme (le nouveau texte suit partout) ou change qui le porte : retiré à un personnage, il quitte sa vitrine. Le titre est rangé comme un succès du groupe ; avec le module « Panthéon, succès et armoiries » éteint, les titres maison se figent (403).
+
 ## 5. Les cartes
 <!-- aide: carte -->
 
@@ -360,6 +365,8 @@ Dans le panneau **Écran de table**, partie **Dés sur l'écran de table** :
 - **Durée d'une carte** (4 à 15 s ; un critique reste une fois et demie plus longtemps) et **Taille des cartes** : **Petites** (jusqu'à 6 jets à la fois), **Moyennes** (4), **Grandes** (2) ; au-delà, les jets attendent leur tour, critiques et attaques d'abord.
 
 **Révoquer** (confirmé) éteint aussitôt l'écran ouvert avec ce lien. Un lien s'éteint aussi tout seul après 30 jours sans usage, ou si son créateur n'est plus MJ de la campagne ou a été bloqué.
+
+**Un niveau gagné** (3.1) : quand un personnage monte de niveau, l'écran joue une courte ponctuation sonore et une bannière « Tobin atteint le niveau 5 », si son joueur partage au moins l'état de sa fiche avec le groupe ; avec le partage « nom seul », la bannière reste anonyme (« Un héros gagne un niveau »). Rien d'autre de la fiche n'est envoyé à l'écran.
 
 ### Ambiance sonore sur l'écran de table
 <!-- aide: ambiance -->

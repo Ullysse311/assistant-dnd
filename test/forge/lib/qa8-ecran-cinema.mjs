@@ -4,8 +4,8 @@
 //   GET …/regie ou /display/:token) ;
 // - `change` { kind: 'tv', action: 'opening' } : aux membres (jamais à l'écran, qui l'a dans son état), sans contenu :
 //   le résumé de la soirée d'avant ne voyage que par GET …/regie/ouverture, avec les droits du membre ;
-// - `change` { kind: 'tv', action: 'sting', type: 'level' } : un niveau gagné, à l'écran de table seulement, sans nom ni
-//   identifiant de personnage ;
+// - `change` { kind: 'tv', action: 'sting', type: 'level' } : un niveau gagné, à l'écran de table seulement, sans
+//   identifiant de personnage (3.1, VP22 : nom et niveau seulement si la fiche est partagée, qa8-heros-prestige.mjs) ;
 // - `voix` (éphémère) { l, n } : seulement aux écrans de table, seulement si le MJ l'a permis et pendant qu'un PNJ parle ;
 //   un niveau, rien d'autre (ni son ni nom).
 // Appelé par test/forge/couches/qa8-temps-reel.mjs avec ses outils (flux, attendre, fermer, pause).

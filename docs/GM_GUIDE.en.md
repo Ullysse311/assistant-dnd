@@ -271,6 +271,11 @@ With **Milestones**, players have no XP bar. **Milestone** → **Announce a leve
 
 On the GM screen, a character's **⋯** → **GM bonuses**: **Applies to** (sheet values, speeds, saving throws, skills, passive scores), **Value**, **Label**, **Note**, then **Grant**. The player is notified and sees the bonus, signed ("Granted by …"), in their breakdown; they can neither change nor erase it, not even with Undo. Only you remove it (with the remove button, after confirming). This also works on a sheet shared as "status only": you manage your bonuses without seeing the sheet.
 
+### Custom titles and earned cosmetics (3.1)
+<!-- aide: titres-maison -->
+
+The party's achievements unlock, for the whole campaign, portrait frames, auras, titles and two critical signatures; each player picks their characters' **showcase** (**Achievements → My characters’ showcase**). Nothing is ever bought, and you have nothing to set up. You add **custom titles**: in the same **Showcase**, **Custom titles** part, **New title** (“Rat Slayer”, 60 characters at most), tick the characters who bear it, then **Create and grant**. The title joins those characters' titles; their player chooses to wear it. **Edit the title** renames it (the new text follows everywhere) or changes who bears it: taken away from a character, it leaves their showcase. The title is stored as a party achievement; with the “Pantheon, achievements and coats of arms” module off, custom titles are frozen (403).
+
 ## 5. Maps
 <!-- aide: carte -->
 
@@ -360,6 +365,8 @@ In the **Table screen** panel, **Dice on the table screen** part:
 - **Card duration** (4 to 15 s; a critical stays half as long again) and **Card size**: **Small** (up to 6 rolls at once), **Medium** (4), **Large** (2); beyond that, rolls wait their turn, criticals and attacks first.
 
 **Revoke** (after confirming) turns off the screen opened with that link at once. A link also stops working on its own after 30 days without use, or if its creator is no longer GM of the campaign or has been blocked.
+
+**A level gained** (3.1): when a character levels up, the screen plays a short sound sting and a banner “Tobin reaches level 5”, if their player shares at least the sheet's status with the group; with “name only” sharing, the banner stays anonymous (“A hero gains a level”). Nothing else from the sheet is sent to the screen.
 
 ### Ambient sound on the table screen
 <!-- aide: ambiance -->

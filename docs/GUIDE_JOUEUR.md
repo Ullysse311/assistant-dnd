@@ -162,7 +162,29 @@ La carte **Expérience** de la fiche montre ton total et la barre vers le niveau
 
 **Monter de niveau** (carte **Repos et niveau**) te guide : classe et points de vie (**Fixes**, **Au dé** ou **Saisis**), choix (amélioration de caractéristique ou don, sous-classe…), sorts, puis un **Récapitulatif** avant → après. Un doute ? **Demander au MJ** envoie ta question dans une note « Au MJ ». **Progression sur 20 niveaux** montre ce que chaque niveau apporte.
 
+**La montée de niveau en grand** (3.1) : quand tu valides, l'écran s'illumine cinq secondes : ton portrait s'éclaire, son cadre passe au métal du nouveau niveau (bronze, argent, or, puis enluminé), tes nouvelles aptitudes arrivent en cartes qui se retournent et « Niveau N » se grave. Touche l'écran, **Passer** ou **Échap** pour la fermer ; elle ne se rejoue pas sur cet appareil. Avec les animations réduites ou coupées, une carte immobile et un bouton **Continuer** la remplacent ; plus d'un grand moment par minute, un simple éclat. Sur l'écran de table, une bannière annonce « Tobin atteint le niveau 5 » si tu partages au moins l'état de ta fiche avec le groupe ; avec le partage « nom seul », elle reste anonyme (« Un héros gagne un niveau »).
+
 Dans une fiche d'une version de 2014 (2.10), la montée de niveau suit la table de la classe : PV au dé de vie, aptitudes du niveau, sous-classe au niveau prévu, amélioration de caractéristique aux niveaux de la table (ou un don de la version si le MJ l'autorise : ses effets restent à appliquer à la main), emplacements et sorts connus d'après la table, nouveaux sorts de la liste de la version. Ce que l'appli ne sait pas calculer est listé **À appliquer à la main**, avec le texte de l'aptitude sur la fiche. Le multiclassage n'est pas encore pris en charge dans ces versions : la montée de niveau le refuse, vois avec le MJ (la fiche peut se tenir à la main). L'épuisement suit les paliers de 2014 et le repos long rend la moitié des dés de vie.
+
+### Aux portes de la mort
+<!-- aide: portes -->
+
+(3.1) Quand ton personnage tombe à 0 PV, sa fiche perd ses couleurs et un battement de cœur passe au bord de l'écran (trois battements, puis il se tait) ; il revient à chaque jet contre la mort, plus vite à chaque échec, et la case qui vient de se cocher brille. Stabilisé, la couleur revient doucement ; relevé, tout redevient normal. Mort, sa fiche reste en gris et il rejoint le **Panthéon** sous une stèle gravée : « Ci-gît », son portrait dans sa vitrine passé au gris, son titre et son épitaphe. Avec les animations réduites, seule la couleur change, sans battement. Les lecteurs d'écran annoncent chaque étape.
+
+### Ta vitrine : ce que tu gagnes en jouant
+<!-- aide: vitrine -->
+
+(3.1) Les succès du groupe (**Compagnie → Succès**) débloquent des **cadres de portrait**, des **auras**, des **titres** et deux **signatures du critique** (**Étoiles filantes**, **Pluie d'or**). Tout se gagne en jouant, rien ne s'achète, jamais. **Vitrine de mes personnages** (en haut de **Succès**) montre chaque cosmétique : ce qui est gagné se choisit, le reste montre le succès qui le donne (« À gagner : … »). Pour chacun de tes personnages, choisis un **Cadre du portrait**, une **Aura** et un **Titre** : ils ornent sa carte de héros, sa montée de niveau et sa stèle au Panthéon, et les autres les voient dès que tu partages au moins l'état de sa fiche. Le MJ peut aussi accorder un **titre maison** (« Pourfendeur de rats ») à ton personnage : il s'ajoute à ses titres. Les signatures gagnées se choisissent dans **Réglages → Apparence des dés** et ne se montrent que dans la campagne qui les a gagnées. Module « Panthéon, succès et armoiries » éteint : rien à gagner.
+
+### Ta carte de héros
+<!-- aide: heros -->
+
+(3.1) **Mon espace → Carte de héros** montre ton personnage en carte de collection : au recto, son portrait dans sa vitrine, son nom, son titre, sa classe et son niveau ; au verso, ses caractéristiques, sa CA, ses PV maximum, sa vitesse, sa maîtrise, son initiative, sa perception passive, ses sauvegardes et ses meilleures compétences (jamais ses PV du moment, ses états, son sac ni son argent). Les reflets suivent la souris, ou l'inclinaison du téléphone si la **Lumière** est activée (**Réglages → Apparence**). Touche ou fais glisser la carte, ou **Retourner**, pour voir l'autre face. **Télécharger (PNG)** l'enregistre en image, **Imprimer** la prépare au format d'une vraie carte (63 × 88 mm). **Les cartes de la compagnie** mènent à celles des autres personnages, avec seulement ce que leur joueur partage : partage « état », le recto seul ; « nom seul », le nom.
+
+### Ton tableau de bord
+<!-- aide: tableau -->
+
+(3.1) **Mon espace → Mon tableau de bord** : tes jets dans cette campagne, en graphiques au trait dessiné à la main. En haut, le nombre de jets, tes 20 et tes 1 naturels, les dégâts infligés et reçus, les soins reçus et tes chutes à 0 PV ; puis la **moyenne réelle contre attendue** de chaque dé, **les faces de ton d20**, tes **sorts favoris** et le **dé maudit** (celui qui fait le moins par rapport à ce qu'il devrait, sur au moins 10 jets). Choisis la **Période** (30 jours, 3 mois, 1 an, tout) et un personnage. Chaque graphique a sa version **Voir en tableau** et une bulle au survol de chaque barre. Seulement tes données : tes jets secrets comptent ici, ceux des autres jamais. Les dégâts reçus, les soins et les sorts viennent de l'historique de tes fiches (les 200 derniers gestes de chacune).
 
 ### Chronique de ton personnage
 <!-- aide: chronique -->
@@ -256,6 +278,11 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 - **Signature du critique** : **Flammes**, **Givre**, **Foudre**, **Pétales** ou **Ombres**. Sur un coup critique, le dé ralentit au dernier rebond, une onde de choc part, le nombre frappe l'écran et ta signature l'accompagne, chez toi, chez les autres et sur l'écran de table ; l'échec critique a son effet à lui (fumée rouge, un brin comique). **Voir ma signature** et **Voir l'échec critique** pour les essayer. **Grands moments** : au plus un par minute et par joueur ; **Un simple éclat** les réduit à un éclat de lumière. Une touche (ou Échap) passe un grand moment. Les lecteurs d'écran annoncent « Coup critique ! » avec le total.
 - **Revoir** : au bout d'un jet de l'historique (**Ce soir → Dés**), rejoue ce jet en 3D, à l'identique.
 - **Ralenti du soir** (carte de **Ce soir → Dés**) : le jet décisif de la session, choisi par le MJ, ou proposé d'office (coups critiques publics, coup qui a abattu le plus gros adversaire) ; **Revoir au ralenti** le rejoue au ralenti, vu de dessus, de côté puis de près, sur un voile sombre. **Passer** (ou Échap, ou une touche sur le voile) l'arrête.
+
+### L'atelier de dés et ta boîte à dés
+<!-- aide: settings/des -->
+
+(3.1) **Réglages → Apparence des dés** devient un atelier. En plus de la couleur, de la matière et des chiffres : une **Seconde couleur** (veines du marbre, reflets du métal et de la nacre, nébuleuse des dés étoilés, dégradé des dés pleins), la **Gravure des chiffres** (classique, gravés en creux, en contour, en relief), un **Symbole de la face 20** (étoile, lune, soleil, cœur, flamme, feuille, œil, couronne, clé, enclume, patte, crâne ou rune : il remplace le chiffre 20 de ton d20, le total reste écrit en chiffres pour tout le monde) et une **Traînée au lancer** derrière tes dés en 3D (étincelles, poussière d'étoiles, fumée, braises, pétales ; jamais avec les animations réduites). L'**Aperçu en 3D de mes dés** tourne quelques secondes après chaque changement ; fais-le tourner au doigt, à la souris ou avec les flèches. La **Boîte à dés** range jusqu'à 12 jeux : **Nouveau jeu** (nomme-le, puis **Ranger dans la boîte**), **Dupliquer ce jeu**, **Renommer ce jeu**, **Retirer ce jeu**, et **Prendre ce jeu** pour choisir celui qui roule ce soir (annulable) ; les autres, l'historique des jets et l'écran de table voient le jeu actif. Les signatures **Étoiles filantes** et **Pluie d'or** se gagnent par les succès du groupe (voir « Ta vitrine »). Les symboles et les motifs sont des dessins originaux du Grimoire.
 
 ## 6. La compagnie et les Marches
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos intermedes suivants -->
@@ -371,6 +398,15 @@ Au PC :
 - **Nouveautés** : après une mise à jour, le Grimoire propose une fois « Quoi de neuf dans la X.Y » : ce qui change pour toi (joueur, MJ ou administrateur, selon tes rôles) depuis la dernière version que tu as vue. **Plus tard** ou **Tout lire** : elle ne revient plus ; les notes de la version en service restent dans **Aide → Nouveautés**.
 - **Journal des versions** : toutes les versions du Grimoire, de la plus récente à la plus ancienne (**Aide → Journal des versions**, ou **Voir toutes les versions** depuis « Quoi de neuf » et Aide → Nouveautés), pour voir tout ce qui s'est amélioré depuis le début. Chaque version montre ses points principaux ; **En détail** se déplie, **Voir les versions précédentes** remonte le temps. Avec **Ce qui me concerne** (par défaut), les points pour d'autres rôles (MJ, administrateur) sont repliés ; **Tout** montre tout. La recherche trouve un mot dans toutes les versions (« carte », « sorts »).
 - **Message à tous** : un bandeau en haut de l'appli, posé par l'administrateur (« Coupure ce soir à 23 h ») ou par le MJ pour sa table. La croix le ferme chez toi seulement ; un nouveau message revient.
+
+### Mode débutant
+<!-- aide: debutant -->
+
+(3.1) Pour qui découvre le jeu : **Réglages → Apparence → Mode débutant**, case **Activer le mode débutant**. Le réglage suit ton compte, sur tous tes appareils. Un bouton **Aide** reste alors en bas de l'écran :
+- **Que puis-je faire maintenant ?** : selon la situation (hors combat, c'est ton tour, combat mais pas ton tour, à 0 point de vie, personnage mort), ce que ton personnage peut faire, rangé comme les règles (déplacement, action, action bonus, réaction, action gratuite, explorer et parler, te reposer), chaque idée avec sa raison et un lien **Voir la règle** ; en bas, **Tu es doué pour** : tes meilleurs bonus, pour proposer au MJ des idées qui s'en servent.
+- **Explique-moi la fiche** : touche n'importe quel nombre ou mot de la fiche (CA, PV, initiative, vitesse, caractéristique, sauvegarde, compétence, emplacements de sorts, concentration, états, inspiration…) ; une bulle dit à quoi il sert, en langage simple, et décompose le nombre (caractéristique, maîtrise, objets, autres bonus) jusqu'au total affiché, avec **D'où vient ce nombre ?** et **Voir la règle**. Rien ne se lance pendant ce mode ; **Terminer** ou **Échap** le quitte.
+- **Glossaire au toucher** : partout, un mot de jeu souligné en pointillé s'explique quand tu le touches, avec un lien vers la règle.
+- **Couper le mode débutant** l'éteint d'un geste (**Rétablir** si c'était par erreur) ; il se rallume dans les réglages.
 
 ---
 Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

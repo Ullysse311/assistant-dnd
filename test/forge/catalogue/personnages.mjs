@@ -452,4 +452,54 @@ export const cas = [
       'e2e:test_visite.py',
     ],
   },
+  // 3.1 (lot 5, chantier heros-prestige)
+  {
+    id: 'personnages.prestige',
+    titre: { fr: 'Cosmétiques gagnés en jouant : vitrine du personnage, titres maison du MJ, stèle et carte de héros' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir Succès → Vitrine de mes personnages : ce que les succès du groupe ont débloqué, et le succès qui donne le reste',
+      'Choisir le cadre, l’aura et le titre d’un de ses personnages (refusé pour un cosmétique pas encore gagné)',
+      'MJ : créer un titre maison et l’accorder à des personnages, le renommer, le retirer',
+      'Ouvrir la carte de héros (recto, verso, PNG, impression) et celles de la compagnie ; la stèle d’un personnage mort au Panthéon',
+    ],
+    attendu: 'Rien ne s’achète ; seul le joueur choisit la vitrine de son personnage (403 aux autres, MJ compris), 400 locked pour '
+      + 'un cosmétique non débloqué ; titres maison : MJ seul, module Trophées éteint 403 module_off ; carte et stèle ne montrent '
+      + 'que ce que le partage permet (état : recto seul)',
+    elements: [
+      'route:GET /campaigns/:cid/prestige',
+      'route:PUT /campaigns/:cid/characters/:id/vitrine',
+      'route:POST /campaigns/:cid/prestige/titles',
+      'route:PUT /campaigns/:cid/prestige/titles/:id',
+      'ecran:vitrine',
+      'ecran:heros',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/heros-prestige.test.js',
+      'unit:test/shared/heros-prestige.test.js',
+      'e2e:test_heros_prestige.py',
+    ],
+  },
+  {
+    id: 'personnages.tableau-de-bord',
+    titre: { fr: 'Mon tableau de bord : mes jets, critiques, dégâts, sorts favoris, dé maudit' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir Mon espace → Mon tableau de bord',
+      'Changer la période et le personnage',
+      'Lire chaque graphique en tableau',
+    ],
+    attendu: 'Seulement mes jets (secrets compris) et l’historique de mes personnages, jamais ceux des autres ; days hors 1..3650 : 400',
+    elements: [
+      'route:GET /campaigns/:cid/me/stats',
+      'ecran:tableau',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/heros-prestige.test.js',
+      'unit:test/shared/heros-prestige.test.js',
+      'e2e:test_heros_prestige.py',
+    ],
+  },
 ];

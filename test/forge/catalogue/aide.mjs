@@ -134,6 +134,13 @@ export const cas = [
       'aide:tes-donnees',
       'aide:raccourcis',
       'aide:aide',
+      // 3.1 (chantier heros-prestige)
+      'aide:portes',
+      'aide:vitrine',
+      'aide:heros',
+      'aide:tableau',
+      'aide:settings/des',
+      'aide:debutant',
     ],
     verifie_par: [
       'unit:test/shared/help.test.js',
@@ -164,6 +171,7 @@ export const cas = [
       'aide:xp',
       'aide:jalons',
       'aide:bonus',
+      'aide:titres-maison',
       'aide:tv',
       'aide:ambiance',
       'aide:regie',
