@@ -9,6 +9,9 @@
   .view-combat:has(> .so-side > *) > * { grid-column: 1 / -1; }
   .view-combat:has(> .so-side > *) > .so-ordercard { grid-column: 1; }
   .view-combat:has(> .so-side > *) > .so-side { grid-column: 2; display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+  /* colonne étroite : « Lancer et rejoindre » au-dessus de la saisie de l'initiative, comme au téléphone */
+  .view-combat .so-side .so-joinrow { flex-direction: column; align-items: stretch; }
+  .view-combat .so-side .so-joinrow > .btn { width: 100%; }
 }
 @media (orientation: landscape) and (max-height: 499px) and (max-width: 1179.98px) {
   .view-combat > .view-h p { display: none; }

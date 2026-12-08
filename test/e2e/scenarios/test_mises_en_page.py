@@ -297,6 +297,18 @@ def t_paysage(b):
         assert box(p, '.view-combat .so-add')['x'] == s['x']
         no_overflow(p, 'combat 1024')
         SHOTS.append(shot(p, 'mep_combat_1024_en'))
+        # un joueur : « Rejoindre » dans la colonne de droite, ses boutons entiers dans la carte (colonne étroite)
+        cj, pj = open_as(b, 'julien', 1024, 768)
+        try:
+            go(pj, f'#/c/{c}/combat'); pj.wait_for_selector('.view-combat .so-side .so-joincb', timeout=10000); settle(pj, 600)
+            card = box(pj, '.so-joincb')
+            for el in pj.locator('.so-joincb button, .so-joincb input:not([type="hidden"])').all():
+                e = el.bounding_box()
+                assert card['x'] - 1 <= e['x'] and e['x'] + e['width'] <= card['x'] + card['width'] + 1, (e, card)
+            no_overflow(pj, 'combat 1024 joueur')
+            SHOTS.append(shot(pj, 'mep_combat_1024_joueur'))
+        finally:
+            cj.close()
         # téléphone en portrait : comme avant (une colonne, même ordre)
         resize(p, 390, 844)
         o, a = box(p, '.view-combat .so-ordercard'), box(p, '.view-combat .so-add')
