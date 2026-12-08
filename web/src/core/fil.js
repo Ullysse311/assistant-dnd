@@ -37,7 +37,7 @@ export function crumbsOf(ctx, here) {
   if (!ctx?.cid || !here?.space || !ctx.view) return [];
   const s = here.space;
   const onHub = s.hub && ctx.view.id === s.id;
-  const out = [{ label: t('fd.space.' + s.id), href: s.hub ? viewHref(ctx, s.id) : viewHref(ctx, s.tabs[0].views[0].id) }];
+  const out = [{ label: t('fd.space.' + s.id), href: s.hub ? viewHref(ctx, s.id) : viewHref(ctx, s.tabs[0].views[0].id), hub: !!s.hub }];
   if (!onHub) {
     const tab = here.tab;
     // onglet qui réunit plusieurs écrans (Salle des trophées) : son nom, puis l'écran
@@ -59,7 +59,9 @@ export function crumbsHtml(ctx, crumbs) {
     const inner = c.href && !last ? `<a href="${esc(c.href)}">${esc(c.label)}</a>` : `<span${last ? ' aria-current="page"' : ''}>${esc(c.label)}</span>`;
     return `<li data-key="cr-${i}">${i ? `<span class="crumb-sep" aria-hidden="true">${icon('chev')}</span>` : ''}${inner}</li>`;
   }).join('');
-  return `<nav class="crumbs" data-key="crumbs" data-depth="${crumbs.length}" aria-label="${th('nav.crumbs')}"><ol>${items}</ol></nav>`;
+  // data-hub : le premier maillon est un hub (c-fil.css : au PC, deux maillons ne se montrent que vers un hub, ailleurs
+  // ils répéteraient la barre des espaces et les onglets)
+  return `<nav class="crumbs" data-key="crumbs" data-depth="${crumbs.length}"${crumbs[0].hub ? ' data-hub="1"' : ''} aria-label="${th('nav.crumbs')}"><ol>${items}</ol></nav>`;
 }
 
 // ------------------------------------------------------------ récents et dernières visites

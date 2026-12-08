@@ -127,10 +127,13 @@ def t_hub_mj(b):
     rs = p.evaluate("Array.from(document.querySelectorAll('#rail .rail-sub .rail-s')).map((a) => a.innerText.trim())")
     assert rs[-1] == 'All' and len(rs) == 5, rs
     p.click('#rail [data-a="rail-toggle"]'); settle(p, 400)
-    # au PC, le fil d'Ariane dès deux maillons
+    # au PC, le fil d'Ariane dès deux maillons quand il part d'un hub
     p.click('.hub-i[data-tab="rencontres"] .hub-link'); p.wait_for_selector('.view-rencontres', timeout=10000); settle(p, 600)
     crumbs = p.evaluate("Array.from(document.querySelectorAll('#subnav .crumbs li')).map((l) => l.innerText.trim())")
     assert crumbs[0] == 'GM' and len(crumbs) == 2, crumbs
     assert p.locator('#subnav .crumbs').is_visible()
+    # … mais pas dans un espace sans hub : deux maillons y répéteraient la barre des espaces et les onglets
+    go(p, f'#/c/{c}/carte'); p.wait_for_selector('.view-carte', timeout=10000); settle(p, 600)
+    assert p.locator('#subnav .crumbs').count() == 0 or not p.locator('#subnav .crumbs').is_visible(), 'pas de fil à deux maillons hors hub'
     clean(p); assert_clean(p, 'hub mj 1366')
     ctx.close()

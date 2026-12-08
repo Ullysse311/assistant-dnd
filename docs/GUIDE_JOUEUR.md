@@ -49,7 +49,7 @@ Ton **Accueil** (le tableau de bord de Ce soir) se range comme tu veux, et tu pe
 
 - **Le hub de la Compagnie** : toucher l'espace **Compagnie** ouvre une grille de cartes, une par rubrique (Base commune, Quêtes, Butin, Rumeurs…), chacune avec son compteur et ce qui est **nouveau** depuis ta dernière visite. La carte **Reprendre** rouvre le dernier écran que tu y avais ouvert. Une rubrique d'un outil rangé par le MJ n'y figure pas ; tu ne comptes que ce que tu as le droit de lire.
 - **Quatre onglets épinglés** : sous l'en-tête, la Compagnie montre quatre onglets de ton choix, puis **Tout** (le hub). L'**épingle** d'une carte ajoute ou retire son onglet ; à quatre, retire d'abord un autre onglet (un message le rappelle). L'onglet de l'écran affiché reste visible même s'il n'est pas épinglé. Le choix vaut pour la campagne, sur tous tes appareils ; au PC, le rail déplié montre les mêmes onglets. Les anciennes adresses (`#/c/…/quetes`, `#/c/…/butin`…) restent valables.
-- **Fil d'Ariane** : sous l'en-tête, le chemin de l'écran (**Compagnie › Base commune › nom de la fiche**) ; chaque maillon y ramène. Au téléphone, il paraît dès trois maillons ; au PC, dès deux.
+- **Fil d'Ariane** : sous l'en-tête, le chemin de l'écran (**Compagnie › Base commune › nom de la fiche**) ; chaque maillon y ramène. Au téléphone, il paraît dès trois maillons ; au PC, dès deux quand le chemin part d'un hub (Compagnie, MJ).
 - **Récents** : le menu **☰** liste les huit derniers écrans ou fiches ouverts, pour y revenir d'une touche.
 
 ### Mises en page selon l'écran

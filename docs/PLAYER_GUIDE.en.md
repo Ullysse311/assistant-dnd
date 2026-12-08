@@ -49,7 +49,7 @@ Your **Home** (the Tonight dashboard) is arranged the way you like, and you can 
 
 - **The Company hub**: tapping the **Company** space opens a grid of cards, one per section (Common base, Quests, Loot, Rumors…), each with its count and what is **new** since your last visit. The **Resume** card reopens the last screen you had open there. A section of a tool the GM has put away does not appear; you only count what you are allowed to read.
 - **Four pinned tabs**: under the header, Company shows four tabs of your choice, then **All** (the hub). A card's **pin** adds or removes its tab; with four, remove another tab first (a message reminds you). The tab of the screen on display stays visible even if it is not pinned. The choice applies to the campaign, on all your devices; on a computer, the expanded rail shows the same tabs. Old addresses (`#/c/…/quetes`, `#/c/…/butin`…) still work.
-- **Breadcrumb**: under the header, the path to the screen (**Company › Common base › entry name**); each step takes you back there. On a phone it shows from three steps; on a computer, from two.
+- **Breadcrumb**: under the header, the path to the screen (**Company › Common base › entry name**); each step takes you back there. On a phone it shows from three steps; on a computer, from two when the path starts at a hub (Company, GM).
 - **Recents**: the **☰** menu lists the last eight screens or entries you opened, one tap away.
 
 ### Layouts for each screen size
