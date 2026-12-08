@@ -305,8 +305,9 @@ def _vision(b, st):
     state = api(pt, 'GET', f"/api/display/{dt['token']}")['body']
     assert sorted(t['name'] for t in state['board']['board']['tokens']) == ['Goblin', 'Ogre', 'Tobin'], state['board']['board']['tokens']
     assert 'Trap' not in str(state['board']) and "'eyes'" not in str(state['board'])
-    # jetons : enfants de la carte, ou du groupe de la caméra de l'écran de table (3.0, VP34)
-    n_tok = pt.evaluate("() => document.querySelectorAll('.tv-board .tv-map > svg > svg, .tv-board .tv-map > svg > .cin-tv-cam > svg').length")
+    # jetons : enfants de la carte, ou du groupe de la caméra de l'écran de table (3.0, VP34) ; 3.1 (VP32) : chaque jeton
+    # dans son groupe g.cv-jeton (pas à pas, éclair du coup reçu, jeton debout en relief)
+    n_tok = pt.evaluate("() => document.querySelectorAll('.tv-board .tv-map > svg > svg, .tv-board .tv-map > svg > .cin-tv-cam > svg, .tv-board .tv-map g.cv-jeton[data-tok] > svg').length")
     assert n_tok == 3, n_tok
     no_overflow(pt, 'vision TV')
     shot(pt, 'vision_tv_1280')

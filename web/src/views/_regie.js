@@ -17,6 +17,10 @@ import { esc } from '../core/util.js';
 import { pushUndo } from '../core/undo.js';
 import { skelLines, errBox } from './_mj.js';
 import { levelOf, timerLeft, fmtTimer, REGIE, VOICE_HZ } from '../../../shared/cinema.js';
+import { P } from '../core/icons.js';
+
+// 3.1 (VP33, carte vivante) : pictogramme du plateau en relief (le même que dans la vue Carte)
+P.cvRelief ||= 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5';
 
 export const regieKey = (ctx) => ctx.path('/regie');
 const MINI_KEY = 'gdg.cin.mini';
@@ -133,7 +137,8 @@ export function regiePanelBody(ctx) {
   const camCur = cam.mode === 'auto' ? 'auto' : cam.shot;
   const quick = `<div class="cin-rg-quick" data-key="rg-quick">
     <button type="button" class="btn${r.black ? ' danger' : ''}" data-a="rg-black" aria-pressed="${!!r.black}">${icon(r.black ? 'eye' : 'eyeoff')}<span>${th(r.black ? 'cin.rg.unblack' : 'cin.rg.black')}</span></button>
-    <span class="seg sm" role="radiogroup" aria-label="${th('cin.rg.camera')}">${camOpts.map(([v, l]) => `<label><input type="radio" name="rg-cam" value="${v}" data-a="rg-cam"${v === camCur ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</span></div>`;
+    <span class="seg sm" role="radiogroup" aria-label="${th('cin.rg.camera')}">${camOpts.map(([v, l]) => `<label><input type="radio" name="rg-cam" value="${v}" data-a="rg-cam"${v === camCur ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</span>
+    <button type="button" class="btn sm${cam.relief ? ' primary' : ''}" data-a="rg-relief" aria-pressed="${!!cam.relief}">${icon('cvRelief')}<span>${th('cv.relief.tv')}</span></button></div>`;
   // minuteur
   const left = r.timer ? timerLeft(r.timer, Date.now()) : 0;
   const timer = r.timer
@@ -217,6 +222,12 @@ export const regieActions = {
     const body = v === 'auto' ? { action: 'camera', mode: 'auto' } : { action: 'camera', shot: v };
     const back = { action: 'camera', mode: before.mode, shot: before.shot };
     await send(ctx, body, { undo: { label: t('cin.rg.camera'), run: again(ctx, back), redo: again(ctx, body) } });
+  },
+  // 3.1 (VP33, carte vivante) : plateau en relief à l'écran de table ; le même bouton ramène la vue de dessus
+  'rg-relief': async (el, ctx) => {
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    await send(ctx, { action: 'camera', relief: on }, { undo: { label: t('cv.relief.tv'), run: again(ctx, { action: 'camera', relief: !on }), redo: again(ctx, { action: 'camera', relief: on }) } });
+    ctx.announce(t(on ? 'cv.relief.onNow' : 'cv.relief.offNow'));
   },
   'rg-timer-stop': async (el, ctx) => { await send(ctx, { action: 'timer', minutes: 0 }); ctx.announce(t('cin.rg.timerStopped')); },
   'rg-quiet': async (el, ctx) => { await send(ctx, { action: 'quiet' }); },

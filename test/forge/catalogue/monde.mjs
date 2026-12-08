@@ -318,6 +318,68 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.carte-vivante-sorts',
+    titre: { fr: 'Carte vivante : effets de sorts sur le plateau (3.1, VP8, VP29, VP31)' },
+    acteur: 'mj',
+    etapes: [
+      'Choisir un sort dans l’outil Gabarit (forme, taille, effet réglés)',
+      'Montrer le gabarit à la table',
+      'Chacun voit l’effet sur les cases qu’il voit ; animations réduites : version fixe',
+    ],
+    attendu: 'Aucun effet, aucune lumière ni ombre hors de ce que le joueur voit ; un gabarit posé dans le noir n’est pas transmis',
+    elements: [
+      'route:GET /campaigns/:cid/entries/:id/board',
+      'route:POST /campaigns/:cid/entries/:id/board',
+      'ecran:carte',
+      'ecran:tv',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/web/carte-fx.test.js',
+      'e2e:test_carte_vivante.py',
+    ],
+  },
+  {
+    id: 'monde.carte-vivante-jetons',
+    titre: { fr: 'Carte vivante : jetons vivants (3.1, VP32)' },
+    acteur: 'joueur',
+    etapes: [
+      'Un combat relié au plateau : poison, concentration, tour',
+      'Un jeton touché s’éclaire et recule avec le chiffre des dégâts',
+    ],
+    attendu: 'Rien de ce que le MJ cache (états, PV, combattant caché) ne se trahit',
+    elements: [
+      'route:POST /campaigns/:cid/combats/:id/ops',
+      'ecran:carte',
+    ],
+    verifie_par: [
+      'unit:test/web/carte-fx.test.js',
+      'e2e:test_carte_vivante.py',
+    ],
+  },
+  {
+    id: 'monde.carte-vivante-relief',
+    titre: { fr: 'Carte vivante : plateau en relief (3.1, VP33)' },
+    acteur: 'mj',
+    etapes: [
+      'Vue en relief au PC (bouton, Maj + glisser), règle exacte',
+      'Retour à la vue de dessus d’un geste',
+      'Relief de l’écran de table depuis la régie',
+    ],
+    attendu: 'Outils exacts dans les deux vues ; à plat par défaut au téléphone',
+    elements: [
+      'route:POST /campaigns/:cid/regie',
+      'ecran:carte',
+      'ecran:ecran-mj',
+      'ecran:tv',
+    ],
+    verifie_par: [
+      'unit:test/web/carte-fx.test.js',
+      'e2e:test_carte_vivante.py',
+    ],
+  },
+  {
     id: 'monde.region',
     titre: { fr: 'Carte de région vivante' },
     acteur: 'mj',

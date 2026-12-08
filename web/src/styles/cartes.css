@@ -44,8 +44,9 @@
   }
 }
 .ct-svg { display: block; }
-.ct-fade { animation: ct-fade 400ms ease-out forwards; }
-@keyframes ct-fade { from { opacity: 1; } to { opacity: 0; } }
+/* 3.1 (VP31) : le brouillard se dissipe en volutes au passage du groupe (flou qui s'ouvre, puis s'efface) */
+.ct-fade { animation: ct-fade 900ms ease-out forwards; filter: blur(1.5px); }
+@keyframes ct-fade { 0% { opacity: 1; } 55% { opacity: .4; filter: blur(4px); } 100% { opacity: 0; filter: blur(7px); } }
 @media (prefers-reduced-motion: reduce) { .ct-fade { animation: none; display: none; } }
 :root[data-motion="none"] .ct-fade, :root[data-motion="reduced"] .ct-fade { animation: none; display: none; }
 

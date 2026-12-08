@@ -233,6 +233,8 @@ export function project(ctx, actor, row) {
       const st = level === 'name' ? { conditions: [], exhaustion: 0 } : sheetConditions(sheet);
       out.conditions = st.conditions;
       if (st.exhaustion) out.exhaustion = st.exhaustion;
+      // 3.1 (VP32, carte vivante) : concentration en cours (l'orbe du jeton), montrée à qui voit les états de la fiche
+      if (level !== 'name' && sheet.concentration) out.conc = true;
     } else if (c.creature) {
       // créature du personnage (2.5, J3) : PV, CA et états lus sur la fiche, selon ce que son joueur partage
       const { ch, cr } = creatureOfRow(chars.get(c.creature.charId), c);

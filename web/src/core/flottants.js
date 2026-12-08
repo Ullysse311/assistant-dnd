@@ -132,6 +132,9 @@ export function installerFlottants() {
       const deg = e.valeur < 0;
       if (deg && !crit) crit = critiqueEnCours();
       afficherFlottant({ cible: e.id, valeur: e.valeur, type: e.type || (deg ? typeRecent(cur, e.name) : null), critique: deg && crit });
+      // 3.1 (VP32, carte vivante) : le jeton touché s'éclaire et recule (core/carte-fx) ; même source que le chiffre,
+      // donc rien pour des PV que le lecteur ne reçoit pas
+      if (deg) document.dispatchEvent(new CustomEvent('grimoire:touche', { detail: { id: e.id, valeur: e.valeur, type: e.type || null, critique: deg && crit } }));
     }
   });
 }

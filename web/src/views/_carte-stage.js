@@ -2,15 +2,50 @@
    PEINTURE avec un outil : un doigt (ou le bouton gauche) dessine, deux doigts (ou le bouton du milieu, ou Espace
    enfoncé) déplacent et zooment. Un appui sans mouvement est un « toucher ». Écouteurs délégués, posés une fois. */
 import { app } from '../core/app.js';
+// 3.1 (VP33) : plateau en relief (vue inclinée, rotation), calculs purs
+import { RELIEF, decalageMur, borneRelief } from '../core/carte-fx/logique.js';
 
-const PZ = new Map(); // id de scène → { x, y, s }
+const PZ = new Map(); // id de scène → { x, y, s, t (inclinaison en degrés : 0 = vue de dessus), r (rotation) }
 const MIN_S = 1, MAX_S = 12;
-export const stState = (id) => { if (!PZ.has(id)) PZ.set(id, { x: 0, y: 0, s: 1 }); return PZ.get(id); };
+const RELIEF_KEY = 'gdg.carte.relief';
+/** Relief retenu sur cet appareil (facultatif au PC ; au téléphone, toujours coupé au départ). */
+function reliefAuDepart() {
+  try { return typeof window !== 'undefined' && window.innerWidth >= 600 && localStorage.getItem(RELIEF_KEY) === '1'; } catch (e) { return false; }
+}
+export const stState = (id) => { if (!PZ.has(id)) PZ.set(id, { x: 0, y: 0, s: 1, t: reliefAuDepart() ? RELIEF.inclinaison : 0, r: 0 }); return PZ.get(id); };
 export const stGet = (id) => ({ ...stState(id) });
+const rad = (d) => (d * Math.PI) / 180;
+/** Vue en relief en cours sur cette scène ? */
+export const stRelief = (id) => stState(id).t > 0;
+/** Transformation du calque : déplacement et zoom ; en relief, écrasement et rotation autour du centre (affine : les
+ *  outils de la carte restent exacts, stPoint inverse la même matrice). */
+function tf(p) {
+  const base = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)})`;
+  return p.t > 0 ? `${base} translate(50%,50%) scale(1,${Math.cos(rad(p.t)).toFixed(4)}) rotate(${p.r.toFixed(1)}deg) translate(-50%,-50%)` : base;
+}
+/** Variables du relief : décalage du haut des murs (--cv-dx, --cv-dy) et redressement des jetons (--cv-r, --cv-k). */
+function reliefVars(p) {
+  if (!(p.t > 0)) return null;
+  const { dx, dy } = decalageMur(p.t, p.r);
+  return { '--cv-dx': String(dx), '--cv-dy': String(dy), '--cv-r': `${(-p.r).toFixed(1)}deg`, '--cv-k': (1 / Math.cos(rad(p.t))).toFixed(4) };
+}
 // calque « vivant » (geste en cours) : will-change seulement pendant le geste (fluide) ; au repos, le navigateur redessine
 // la carte et les jetons à l'échelle du zoom (net au lieu d'une image agrandie floue, 2.2)
 const LIVE = new Set();
-export const stStyle = (id) => { const p = stState(id); return `transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)});--pz-s:${p.s.toFixed(3)};will-change:${LIVE.has(id) ? 'transform' : 'auto'}`; };
+export const stStyle = (id) => { const p = stState(id); const v = reliefVars(p); return `transform:${tf(p)};--pz-s:${p.s.toFixed(3)};${v ? Object.entries(v).map(([k, x]) => `${k}:${x};`).join('') : ''}will-change:${LIVE.has(id) ? 'transform' : 'auto'}`; };
+/**
+ * Bascule la vue en relief (un geste : le bouton « Relief » ; le même bouton ramène la vue de dessus, rotation remise à
+ * zéro). Retenu sur l'appareil. Rend vrai si le relief est maintenant actif.
+ */
+export function stSetRelief(id, on) {
+  const p = stState(id);
+  p.t = on ? RELIEF.inclinaison : 0;
+  p.r = 0;
+  try { localStorage.setItem(RELIEF_KEY, on ? '1' : '0'); } catch (e) { /* stockage indisponible */ }
+  const el = stEl(id);
+  if (el) apply(el, id);
+  return p.t > 0;
+}
 function setLive(el, id, on) {
   if (on) LIVE.add(id); else LIVE.delete(id);
   const layer = el?.querySelector(':scope > .mj-pz-layer');
@@ -20,16 +55,20 @@ const stEl = (id) => document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]
 function clampP(el, p) {
   p.s = Math.min(MAX_S, Math.max(MIN_S, p.s));
   const w = el.clientWidth, h = el.clientHeight;
-  p.x = Math.min(0, Math.max(w - w * p.s, p.x));
-  p.y = Math.min(0, Math.max(h - h * p.s, p.y));
+  // en relief, la carte tournée dépasse du cadre : une demi-largeur de jeu en plus de chaque côté
+  const mx = p.t > 0 ? w * 0.5 : 0, my = p.t > 0 ? h * 0.5 : 0;
+  p.x = Math.min(mx, Math.max(w - w * p.s - mx, p.x));
+  p.y = Math.min(my, Math.max(h - h * p.s - my, p.y));
 }
 function apply(el, id) {
   const layer = el.querySelector(':scope > .mj-pz-layer');
   if (!layer) return;
   const p = stState(id);
   clampP(el, p);
-  layer.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)})`;
+  layer.style.transform = tf(p);
   layer.style.setProperty('--pz-s', p.s.toFixed(3));
+  const v = reliefVars(p);
+  for (const k of ['--cv-dx', '--cv-dy', '--cv-r', '--cv-k']) { if (v) layer.style.setProperty(k, v[k]); else layer.style.removeProperty(k); }
   el.dataset.zoomed = p.s > 1.01 ? '1' : '0';
 }
 /** Zoom d'un facteur autour d'un point du cadre (centre par défaut). */
@@ -79,7 +118,16 @@ export function stKeepVisible(id, rx, ry) {
 }
 /** Point relatif (0..1) d'un événement de pointeur sur le calque transformé. */
 export function stPoint(el, ev) {
-  const layer = el.closest('.ct-pz')?.querySelector(':scope > .mj-pz-layer') || el;
+  const fr = el.closest('.ct-pz');
+  const layer = fr?.querySelector(':scope > .mj-pz-layer') || el;
+  if (fr && stRelief(fr.dataset.ct) && typeof DOMMatrix === 'function') {
+    // relief : la boîte du calque n'est plus un rectangle droit ; on inverse la matrice même que le navigateur applique
+    const fb = fr.getBoundingClientRect();
+    const M = new DOMMatrix(getComputedStyle(layer).transform);
+    const q = M.inverse().transformPoint(new DOMPoint(ev.clientX - fb.left - fr.clientLeft - layer.offsetLeft, ev.clientY - fb.top - fr.clientTop - layer.offsetTop));
+    const W = layer.offsetWidth || 1, H = layer.offsetHeight || 1;
+    return { x: Math.min(1, Math.max(0, q.x / W)), y: Math.min(1, Math.max(0, q.y / H)) };
+  }
   const r = layer.getBoundingClientRect();
   return { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) };
 }
@@ -121,7 +169,9 @@ export function installStage(h) {
     if (ptrs.size === 1) {
       const kind = kind0;
       const navOnly = ev.pointerType === 'mouse' && (ev.button === 1 || space);
-      g = { el, id, mode: kind && !navOnly ? kind : 'pan', x0: ev.clientX, y0: ev.clientY, px: p.x, py: p.y, moved: false, pinch: null };
+      // 3.1 (VP33) : en relief, Maj + glisser (souris) fait tourner (gauche-droite) et incliner (haut-bas) la vue
+      const orbit = p.t > 0 && ev.shiftKey && ev.pointerType === 'mouse';
+      g = { el, id, mode: orbit ? 'orbit' : kind && !navOnly ? kind : 'pan', x0: ev.clientX, y0: ev.clientY, px: p.x, py: p.y, pt: p.t, pr: p.r, moved: false, pinch: null };
       if (g.mode === 'select') {
         // « Sélectionner » : un élément saisi se déplace ; ailleurs, le doigt déplace la carte (un toucher choisit)
         const grabbed = H.grab?.(ctx(), el, stPoint(el, ev), pin) || false;
@@ -137,7 +187,7 @@ export function installStage(h) {
       if (g.mode === 'paint' || g.mode === 'drag') H.cancel(ctx(), g.el);
       const [a, b] = Array.from(ptrs.values());
       g.mode = 'pinch';
-      g.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: p.s };
+      g.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: p.s, ang: Math.atan2(b.y - a.y, b.x - a.x), r: p.r };
     }
   });
   document.addEventListener('pointermove', (ev) => {
@@ -151,12 +201,15 @@ export function installStage(h) {
       const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top;
       const s2 = Math.min(MAX_S, Math.max(MIN_S, g.pinch.s * (dist / g.pinch.dist)));
       p.x = cx - (cx - p.x) * (s2 / p.s); p.y = cy - (cy - p.y) * (s2 / p.s); p.s = s2;
+      // 3.1 (VP33) : en relief, deux doigts qui tournent font tourner la carte
+      if (p.t > 0) p.r = borneRelief(p.t, g.pinch.r + ((Math.atan2(b.y - a.y, b.x - a.x) - g.pinch.ang) * 180) / Math.PI).r;
       g.moved = true;
       apply(g.el, g.id);
       return;
     }
     const dx = ev.clientX - g.x0, dy = ev.clientY - g.y0;
     if (g.mode === 'paint' || g.mode === 'drag') { g.moved = true; H.move(ctx(), g.el, stPoint(g.el, ev)); return; }
+    if (g.mode === 'orbit') { const b = borneRelief(g.pt - dy * 0.25, g.pr + dx * 0.4); p.t = b.t; p.r = b.r; g.moved = true; apply(g.el, g.id); return; }
     if (!g.moved && Math.hypot(dx, dy) < 7) return;
     if (g.mode === 'tap') g.mode = 'pan';
     if (!g.moved) { g.moved = true; try { g.el.setPointerCapture(ev.pointerId); } catch (e) { /* relâché */ } }

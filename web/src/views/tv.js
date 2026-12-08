@@ -38,6 +38,12 @@ import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraO
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
 import { appliquerLumiere, poserFond } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
+// 3.1 (carte vivante : VP8, VP29, VP31, VP32, VP33) : jetons à portrait et états animés, effets de sorts, relief (régie)
+import * as FX from '../core/carte-fx/index.js';
+import { etatsAnimes, RELIEF } from '../core/carte-fx/logique.js';
+import { portraitJeton } from './_carte-tokens.js';
+import { cellulesVuesD } from './_carte-veil.js';
+import { decodeSight } from '../../../shared/vision.js';
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
 // aperçu de la régie (MJ1) : #/tv/apercu-<campagne>
@@ -171,7 +177,7 @@ function revealedHtml(ctx, r) {
  * Carte de combat (plateau) : jetons visibles posés sur la carte, cadrée sur les jetons et la zone révélée (au moins
  * 12 × 7 cases, pour rester lisible à 3 m), noms sous les jetons, tour en cours cerclé d'or, PV et états en badge.
  */
-function boardHtml(ctx, bv, combat) {
+function boardHtml(ctx, bv, combat, s = {}) {
   if (!bv?.data) return '';
   const { esc, th, icon } = ctx;
   const m = modelOf({ id: bv.id, version: bv.board?.tvAt || '', data: bv.data, updatedAt: '' });
@@ -194,7 +200,10 @@ function boardHtml(ctx, bv, combat) {
   if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
   const w = Math.min(m.width, x1 - x0), h = Math.min(m.height, y1 - y0);
   x0 = Math.max(0, Math.min(m.width - w, x0)); y0 = Math.max(0, Math.min(m.height - h, y0));
-  let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, attrs: `role="img" aria-label="${esc(bv.title)}"` });
+  // 3.1 (VP33) : vue en relief choisie dans la régie (inclinaison fixe : l'écran de table ne se manipule pas)
+  const relief = !!s.regie?.camera?.relief;
+  const kRel = relief ? Math.cos((RELIEF.inclinaison * Math.PI) / 180) : 1;
+  let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, relief: relief && !bv.image, sol: bv.board?.sol || '', attrs: `role="img" aria-label="${esc(bv.title)}"${relief ? ` style="--cv-dx:0;--cv-dy:${(-Math.tan((RELIEF.inclinaison * Math.PI) / 180)).toFixed(3)}"` : ''}` });
   if (!svg) return '';
   svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
   if (bv.image) svg = svg.replace(/^(<svg[^>]*>)/, `$1<image href="${esc(bv.image)}" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" preserveAspectRatio="none"/>`);
@@ -203,18 +212,37 @@ function boardHtml(ctx, bv, combat) {
     const conds = c ? (c.conditions || []).length : 0;
     // noms sous les personnages des joueurs et sous la créature dont c'est le tour (les autres : initiales et numéro,
     // le nom complet est dans l'ordre d'initiative) : rien ne se chevauche, lisible à 3 m
-    return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 ? P[conditionIcon(c.conditions[0])] || '' : '', turn: !!c?.current, name: t.k === 'pc' || !!c?.current, nameSize: 26 };
+    return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 ? P[conditionIcon(c.conditions[0])] || '' : '', turn: !!c?.current, name: t.k === 'pc' || !!c?.current, nameSize: 26, etats: etatsAnimes(c), portrait: t.k === 'pc' && c?.portrait ? portraitJeton(c.portrait) : null, uid: `tv-${t.id}` };
   };
   const order = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
   const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));
   // vision et lumière (2.5) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
-  const layer = `${veilSvg(m, bv.board)}${templatesSvg(m, bv.board?.templates || [], { board: bv.board })}${tokensSvg(m, sorted, face)}`;
+  const tint = FX.teinteMonde(s.monde);
+  const tintR = tint ? `<rect class="cv-teinte-tv" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" fill="${tint.couleur.replace(/[^\w#(). ,%-]/g, '')}" opacity="${tint.opacite}" style="mix-blend-mode:multiply" pointer-events="none"/>` : '';
+  const layer = `${tintR}${veilSvg(m, bv.board, { key: 'tv' })}${templatesSvg(m, bv.board?.templates || [], { board: bv.board, clip: cellulesVuesD(m, bv.board, false), clipId: 'cv-tplclip-tv' })}${tokensSvg(m, sorted, face, { debout: relief ? 1 / kRel : 0 })}`;
   svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);
+  if (relief) {
+    // plateau incliné : écrasé autour du centre du cadre, cadre resserré d'autant (la carte remplit l'écran)
+    const cx = x0 + w / 2, cy = y0 + h / 2;
+    svg = svg.replace(/^(<svg[^>]*>)/, `$1<g class="cv-relief-tv" transform="translate(${r2(cx)} ${r2(cy)}) scale(1 ${kRel.toFixed(4)}) translate(${r2(-cx)} ${r2(-cy)})">`).replace(/<\/svg>\s*$/, '</g></svg>');
+    svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(x0)} ${r2(cy - (h * kRel) / 2 - m.cell)} ${r2(w)} ${r2(h * kRel + m.cell)}"`);
+  }
   // 3.0 (VP34) : caméra réalisée. Toute la carte passe dans un groupe que la caméra déplace en douceur (transition CSS,
   // le groupe garde sa clé d'un rendu à l'autre) : vue d'ensemble, gros plan sur le combattant actif, cible d'un sort
   const cam = cameraOf(m, bv, combat, { x: x0, y: y0, w, h }, tokensBox);
   svg = svg.replace(/^(<svg[^>]*>)/, `$1<g class="cin-tv-cam" data-key="cin-cam" data-shot="${cam.shot}" style="${cam.style}">`).replace(/<\/svg>\s*$/, '</g></svg>');
   if (cam.until) setTimeout(() => app.render(), Math.max(50, cam.until - Date.now()));
+  // 3.1 : lecteur des effets (gabarits de sort, pas à pas des jetons) sur la vue du groupe, déjà projetée par le serveur
+  setTimeout(() => {
+    const racine = document.querySelector('.tv-board .tv-map');
+    if (!racine) return;
+    const b = bv.board || {};
+    FX.apresRendu({
+      cle: `tv-${bv.id}`, racine, m, board: b, gm: false, sight: b.vision?.on && b.sight ? decodeSight(b.sight, m.n) : null, vu: cellulesVuesD(m, b, false),
+      ref: () => racine.querySelector('g.cv-relief-tv') || racine.querySelector('g.cin-tv-cam'),
+      jeton: (id) => racine.querySelector(`[data-tok="${CSS.escape(id)}"]`), unite: () => 1,
+    });
+  }, 0);
   return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h" data-shot="${cam.shot}"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>
     <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}</div></section>`;
 }
@@ -301,7 +329,7 @@ export default {
     // carte de combat mise à l'écran par le MJ : elle prend la place du document révélé (le plus utile en combat)
     // sondage éclair (2.8) : il prend la place du document ou de la carte le temps du vote et du résultat
     const poll = pollHtml(ctx, s.poll, keyOf(token));
-    const board = poll ? '' : boardHtml(ctx, s.board, c);
+    const board = poll ? '' : boardHtml(ctx, s.board, c, s);
     const rev = poll ? '' : board || revealedHtml(ctx, s.revealed);
     const read = board ? readHtml(ctx, s.board) : '';
     // 3.0 (VP7) : écran d'attente pendant la soirée (rien d'autre à montrer) : carte de région en parallaxe et citation

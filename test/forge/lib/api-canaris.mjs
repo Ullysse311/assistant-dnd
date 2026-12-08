@@ -125,6 +125,14 @@ export async function semer(m, f) {
   // carte : jeton caché et jeton de PNJ jamais montré (brouillard)
   k = canari('jetoncache', 'jeton caché sur la carte', MJS, { entries: f.carte });
   ok(await c.mj.post(`${C}/entries/${f.carte}/board`, { op: 'add', token: { id: 'forgeGuetteur1', k: 'npc', name: `Guetteur ${k.jeton}`, x: 16, y: 16, hidden: true } }), k.lieu);
+  // 3.1 (VP29, carte vivante) : gabarit de sort posé dans le noir (cases jamais révélées) : ni forme, ni effet, ni nom
+  // chez les joueurs ni à l'écran de table (projectBoard le retire)
+  k = canari('gabaritnoir', 'gabarit de sort posé sous le brouillard', MJS);
+  {
+    const crypte = await entree('mj', { type: 'map', title: 'Crypte du canari', body: '', visibility: 'group', data: { width: 128, height: 128, grid: { kind: 'square', cols: 4, rows: 4, cell: 32, cells: '.16' }, fog: { on: true, rev: 'r8h8' } } }, k.lieu);
+    k.refs.entries = crypte.id;
+    ok(await c.mj.post(`${C}/entries/${crypte.id}/board`, { op: 'tplAdd', tpl: { id: 'forgeNoir1', shape: 'sphere', x: 48, y: 112, dir: 0, size: 5, fx: 'fire', sp: `Sort ${k.jeton}` } }), k.lieu);
+  }
   // demande de jet secrète au joueur, avec une note
   k = canari('demandejet', 'demande de jet secrète au personnage du joueur', ['joueur', ...MJS]);
   k.refs['roll-requests'] = ok(await c.mj.post(`${C}/roll-requests`, { check: { type: 'save', id: 'wis' }, targets: [f.perso], secret: true, note: `Sous l’emprise : ${k.jeton}` }), k.lieu).id;
