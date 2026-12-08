@@ -25,7 +25,13 @@ let derniere = null; // dernière lumière appliquée (campagne affichée ou éc
  * de table ; valeur neutre, actif: false, hors campagne) ; avec les réglages d'une campagne, la sienne.
  * @param {any} [settings]
  */
-export function lumiereDuMonde(settings) { return settings === undefined ? (derniere || calculer(null)) : calculer(settings); }
+export function lumiereDuMonde(settings) { return settings === undefined ? lumiereVue(derniere || calculer(null)) : calculer(settings); }
+/**
+ * La lumière telle que cet appareil la montre : « Lumière du monde » coupée (Réglages → Apparence) la rend inactive
+ * (actif: false), pour que l'interface et la carte (carte-vivante) s'accordent ; la météo (effet) reste.
+ * @param {any} l
+ */
+export function lumiereVue(l) { return l && l.actif && !teinteVoulue() ? { ...l, actif: false } : l; }
 if (typeof globalThis !== 'undefined') /** @type {any} */ (globalThis).grimoireMonde = { lumiereDuMonde, lumiereCourante, etatFond: () => fond?.etat() || null };
 const CLE_TEINTE = 'gdg.lumiere';
 const CLE_FOND = 'gdg.fond';
@@ -72,7 +78,7 @@ export function lumiereCourante() {
   const r = route();
   if (r?.name !== 'campaign' || !r.cid) return null;
   const c = store.get(`/api/campaigns/${r.cid}`);
-  return c?.settings ? calculer(c.settings) : null;
+  return c?.settings ? lumiereVue(calculer(c.settings)) : null;
 }
 
 let source = '';
@@ -103,6 +109,7 @@ function teinter(phase) {
 export function appliquerLumiere(l, src = 'campagne') {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  l = lumiereVue(l);
   source = l ? src : '';
   derniere = l || null;
   const teinte = !!l && l.actif && teinteVoulue();

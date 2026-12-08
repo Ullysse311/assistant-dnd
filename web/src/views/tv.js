@@ -37,7 +37,7 @@ import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudi
 import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
-import { appliquerLumiere, poserFond } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
+import { appliquerLumiere, poserFond, lumiereVue } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
 // 3.1 (carte vivante : VP8, VP29, VP31, VP32, VP33) : jetons à portrait et états animés, effets de sorts, relief (régie)
 import * as FX from '../core/carte-fx/index.js';
 import { etatsAnimes, RELIEF } from '../core/carte-fx/logique.js';
@@ -217,7 +217,7 @@ function boardHtml(ctx, bv, combat, s = {}) {
   const order = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
   const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));
   // vision et lumière (2.5) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
-  const tint = FX.teinteMonde(s.monde);
+  const tint = FX.teinteMonde(lumiereVue(s.monde));
   const tintR = tint ? `<rect class="cv-teinte-tv" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" fill="${tint.couleur.replace(/[^\w#(). ,%-]/g, '')}" opacity="${tint.opacite}" style="mix-blend-mode:multiply" pointer-events="none"/>` : '';
   const layer = `${tintR}${veilSvg(m, bv.board, { key: 'tv' })}${templatesSvg(m, bv.board?.templates || [], { board: bv.board, clip: cellulesVuesD(m, bv.board, false), clipId: 'cv-tplclip-tv' })}${tokensSvg(m, sorted, face, { debout: relief ? 1 / kRel : 0 })}`;
   svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);

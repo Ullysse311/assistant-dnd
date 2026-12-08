@@ -418,7 +418,6 @@ const EXACT = {
   'Joueur inconnu dans cette campagne.': 'Unknown player in this campaign.',
   'À qui ? (toute la table, certains joueurs, ou le garder).': 'To whom? (the whole table, some players, or keep it).',
   'Ce document n’est pas une énigme.': 'This document is not a riddle.',
-  'Lecture seule.': 'Read only.',
   'Propose une réponse.': 'Give an answer.',
   'Morceau sans image.': 'This piece has no image.',
   'Au plus 12 morceaux.': 'At most 12 pieces.',

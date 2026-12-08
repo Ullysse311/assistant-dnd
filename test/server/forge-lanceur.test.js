@@ -121,6 +121,9 @@ test('choix par niveau : éclair, chantier (scénarios seulement avec --e2e), ve
   assert.deepEqual(codes(p), ['BUILD', 'E2E']);
   assert.deepEqual(p.absentes, ['QA6']);
   assert.deepEqual(p.inconnues, ['ZZ']);
+  // --couches=…,E2E avec --e2e : le filtre est gardé (avant : toute la suite)
+  assert.equal(choisir({ niveau: 'chantier', couches, demandees: ['E2E'], e2e: 'carte vivante' }).plan.find((x) => x.code === 'E2E').filtre, 'carte vivante');
+  assert.equal(p.plan.find((x) => x.code === 'E2E').filtre, null);
 });
 
 test('arguments de la ligne de commande', () => {

@@ -21,7 +21,12 @@ export const couche = { code: 'QA9', nom: { fr: 'Affichage', en: 'Display' }, ni
 /** Plafonds de poids (octets, non compressés). socle : avant tout écran ; noyau : écrans courants ; vue : un écran à la demande. */
 // Mesuré en 3.0 (chantier qa9-vitesse) : socle 522 Ko, noyau 1821 Ko, écran à la demande le plus lourd 291 Ko (carte),
 // 2634 Ko pour la carte avec socle et noyau ; marge d'environ 10 % (à revoir à la fusion d'un lot qui ajoute du style).
-export const BUDGETS = { socle: 600 * 1024, noyau: 2000 * 1024, vue: 400 * 1024, ecran: 2900 * 1024 };
+// 3.1 (intégration du lot 6) : noyau 2066 Ko, carte 2989 Ko avec socle et noyau (déjà 2026 et 2911 Ko avant le lot 6 :
+// lots 4 et 5, combat en direct, écran de table, fiche, journal ; puis lumière du monde, recherche, carte vivante, chargés
+// à la demande pour l'essentiel). Plafonds relevés d'environ 6 % au-dessus de ces mesures, par décision d'intégration ;
+// le socle (ce que tout visiteur télécharge d'abord) garde le sien. Piste pour redescendre : sortir du noyau les parcours
+// de la fiche et du sac (_g1-flows.js, _espace-flows.js : 77 Ko), aujourd'hui importés en direct par plusieurs écrans.
+export const BUDGETS = { socle: 600 * 1024, noyau: 2200 * 1024, vue: 400 * 1024, ecran: 3150 * 1024 };
 
 /** Manifeste des paquets glissé dans index.html par scripts/build.mjs (null s'il manque). */
 export function manifesteDe(html) {

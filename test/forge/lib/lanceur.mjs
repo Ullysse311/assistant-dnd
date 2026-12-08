@@ -73,7 +73,8 @@ export function choisir({ niveau, demandees = null, couches = [], e2e = null }) 
   if (demandees) {
     for (const code of demandees) {
       if (parCode.has(code)) plan.push({ ...parCode.get(code), type: 'couche' });
-      else if (ETAPES[code]) ajouterEtape(code, { mode: code === 'UNIT' ? 'complet' : undefined });
+      // --couches=…,E2E garde le filtre --e2e (sans lui, toute la suite : 3.1, vu au lot 6)
+      else if (ETAPES[code]) ajouterEtape(code, code === 'UNIT' ? { mode: 'complet' } : code === 'E2E' ? { filtre: e2e || null } : {});
       else if (COUCHES_PREVUES[code]) absentes.push(code);
       else inconnues.push(code);
     }
