@@ -29,9 +29,18 @@
 
 /* ------------------------------------------------ bandeau : coup reçu, proposition de réaction */
 .cd-bar .tb-txt { min-width: 0; }
+.cd-bar .tb-txt > b { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; } /* l'icône reste sur la ligne du titre */
+.cd-bar .tb-txt > span { flex-basis: 100%; }
 .cd-bar.cd-hit { border-inline-start: 4px solid var(--bad); }
 .cd-bar.cd-offer { border-inline-start: 4px solid var(--brand); }
 .cd-bar .cd-react { max-width: 100%; white-space: normal; text-align: left; }
+/* téléphone : la réaction proposée a sa ligne (son libellé est long, jamais coupé au milieu d'un mot) ; « Non » et
+   « Subir N dégâts » se partagent la suivante. « Tu es le prochain » posé dessous (bandeau du personnage, A3) : le
+   bouton garde sa largeur au lieu de recouvrir le texte. */
+@media (max-width: 599px) {
+  .cd-bar .cd-react { flex: 1 1 100%; justify-content: center; text-align: center; }
+  #top.has-hud .tb-next .tb-acts { width: auto; }
+}
 /* délai discret : une fine barre qui se vide (fixe avec les animations réduites : la largeur dit ce qui reste) */
 .cd-timer { display: block; flex-basis: 100%; height: 3px; margin-top: var(--esp-1); border-radius: var(--pill); background: color-mix(in oklch, var(--brand) 18%, transparent); overflow: hidden; }
 .cd-timer > i { display: block; height: 100%; background: var(--brand); border-radius: inherit; transform-origin: left center; animation-name: cd-vide; animation-timing-function: linear; animation-fill-mode: forwards; }
