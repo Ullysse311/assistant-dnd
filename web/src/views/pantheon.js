@@ -5,7 +5,7 @@ import { classLine } from './ecran-mj.js';
 import { esc } from '../core/util.js';
 import { moduleOn } from '../core/modules.js';
 import { chronicleHref } from './_chronique.js'; // 2.8 (J7)
-import { portraitVitrine, titreTexte } from './_heros-portrait.js'; // 3.1 (VP24)
+import { portraitVitrine, titreTexte, chargerPortrait } from './_heros-portrait.js'; // 3.1 (VP24)
 
 const key = (ctx) => ctx.path('/pantheon');
 
@@ -34,6 +34,8 @@ export const lazy = { id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav
 export default {
   ...lazy,
   render(ctx) {
+    // 3.1 : le portrait de VP3 (core/portrait.js) dès qu'il est là, comme la vitrine et la carte de héros
+    chargerPortrait(() => ctx.render());
     const q = ctx.use(key(ctx));
     const mine = new Set((ctx.use(ctx.path('/characters?owner=me')).data?.items || []).map((c) => c.id));
     let body;
