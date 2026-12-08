@@ -8,6 +8,7 @@ import { bad } from '../lib/errors.js';
 import { canReadEntry } from '../lib/perms.js';
 import { projectMapData, validateMapData, PROTECTED_KEYS, isFogged, publicImageOf } from '../../shared/mapdata.js';
 import { notifyMembers } from './notifications.js';
+import { sansSecret } from '../../shared/morceaux.js';
 
 /**
  * Lecteur qui voit toute la carte : un MJ de la campagne (isGm strictement vrai), ou l'auteur s'il est joueur ou MJ.
@@ -22,10 +23,12 @@ export const fullMapView = (actor, row) => !!row && !!actor && !actor.display &&
     pièges posés et l'écran de table du donjon (2.5, M6-M8 : services/dungeon.js, MJ et auteur seulement). */
 const SIDE_KEYS = ['board', 'region', 'dungeon'];
 const withoutBoard = (data) => (data && typeof data === 'object' && SIDE_KEYS.some((k) => k in data) ? (({ board: _b, region: _r, dungeon: _d, ...rest }) => rest)(data) : data);
-/** data telle qu'un lecteur doit la recevoir (entrées « map », et lien des repères « pin » depuis la 3.1). ctx : la base,
+/** data telle qu'un lecteur doit la recevoir (entrées « map » ; depuis la 3.1, lien des repères « pin » et énigme d'un « handout »). ctx : la base,
     pour vérifier la cible d'un repère (sans ctx, le lien d'un repère n'est jamais transmis). */
 export function projectEntryData(actor, row, data, ctx = null) {
   if (row?.type === 'pin') return projectPinData(ctx, actor, row, data);
+  // 3.1 (MJ10) : empreintes et sel d'une énigme jamais transmis, à personne (shared/morceaux.js)
+  if (row?.type === 'handout') return sansSecret(data);
   if (!row || row.type !== 'map') return data;
   const d = withoutBoard(data);
   return fullMapView(actor, row) ? d : projectMapData(d);

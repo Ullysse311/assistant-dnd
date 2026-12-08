@@ -364,4 +364,48 @@ export const cas = [
       'unit:test/server/donjons.test.js',
     ],
   },
+  {
+    id: 'monde.atlas',
+    titre: { fr: 'Atlas à plusieurs niveaux : monde, région, ville, donjon (3.1, MJ5)' },
+    acteur: 'joueur',
+    etapes: [
+      'Le MJ range ses cartes (niveau, repère qui mène à une autre carte)',
+      'Le joueur entre dans une carte plus précise depuis un repère, puis revient par le fil d’Ariane',
+      'Un repère vers une carte ou une fiche cachée reste sans lien',
+    ],
+    attendu: 'Seulement les cartes et repères que le lecteur lit ; un lien vers une fiche illisible n’est jamais transmis (QA5)',
+    elements: [
+      'route:GET /campaigns/:cid/atlas',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/atlas.test.js',
+      'unit:test/shared/atlas.test.js',
+      'e2e:test_monde_atlas.py',
+    ],
+  },
+  {
+    id: 'monde.pendant',
+    titre: { fr: '« Pendant ce temps… » : le monde avance entre deux sessions (3.1, MJ4)' },
+    acteur: 'mj',
+    etapes: [
+      'Relier une horloge à une faction et à une quête, lui donner un rythme',
+      'Proposer le brouillon depuis le temps de jeu écoulé, le relire, le corriger',
+      'Valider : les horloges avancent, la table lit le texte sur l’accueil',
+    ],
+    attendu: 'Brouillon réservé au MJ ; une horloge cachée n’est jamais nommée ; données publiées réduites (QA5)',
+    elements: [
+      'route:GET /campaigns/:cid/pendant',
+      'route:POST /campaigns/:cid/pendant',
+      'route:POST /campaigns/:cid/pendant/:id/publier',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/pendant.test.js',
+      'unit:test/shared/pendant.test.js',
+      'e2e:test_monde_atlas.py',
+    ],
+  },
 ];

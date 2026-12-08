@@ -295,6 +295,8 @@ export function onEvent(evt) {
   if (evt.kind === 'entry' && evt.type === 'note') invalidate(`${base}/pendant`, { exact: true });
   // 3.1 (lot 6, MJ5) : atlas (cartes et repères qui mènent de l'une à l'autre)
   if (evt.kind === 'entry' && (evt.type === 'map' || evt.type === 'pin')) invalidate(`${base}/atlas`);
+  // 3.1 (lot 6, MJ10) : documents en morceaux (un morceau donné, une énigme résolue)
+  if (evt.kind === 'entry' && evt.type === 'handout') invalidate(`${base}/documents/`);
   switch (evt.kind) {
     case 'entry':
       if (v2 && (hasItem || evt.gone || evt.action === 'deleted')) applyEntry(base, evt); else invalidateEntries(base, evt.type);

@@ -1,16 +1,21 @@
 /* Documents révélés (handouts). MJ : préparer lettres, cartes, images, PDF (fichier en visibilité gm, entrée handout
    en visibilité gm avec data.assetId, data.revealAt facultatif), puis Révéler (confirmation → le fichier et l'entrée
    passent au groupe ; le serveur notifie tout le monde). Joueurs : galerie des documents révélés, visionneuse plein
-   écran (zoom au doigt, à la molette, aux boutons), PDF en lien. Les nouveautés arrivent en temps réel. */
+   écran (zoom au doigt, à la molette, aux boutons), PDF en lien. Les nouveautés arrivent en temps réel.
+   3.1 (lot 6, MJ10) : documents à révéler par morceaux (lettre déchirée, carte en fragments, énigme) : _morceaux.js ;
+   un joueur voit aussi les documents qu'on lui a donnés à lui seul (visibilité « choisie »). */
 import { isGm, canCreate, head, skel, errBox, emptyBox, byline, assetUrl, uploadFile, imageSize, MAX_MB, refreshEntries, viewer, pzAction, pzKeys, installPanZoom, todayIso } from './_mj.js';
 import { revealHandout, hideHandout } from './_mj-flows.js';
 import { esc } from '../core/util.js';
 import { sheet } from '../core/dom.js';
+import * as MX from './_morceaux.js';
 
 const KINDS = ['letter', 'map', 'image', 'other'];
 const KIND_ICON = { letter: 'mjLetter', map: 'map', image: 'mjImage', other: 'mjFile' };
-const prepKey = (ctx) => ctx.path('/entries?type=handout&owner=me&visibility=gm&limit=100&full=1');
+const prepKey = (ctx) => ctx.path('/entries?type=handout&owner=me&visibility=shared&limit=100&full=1'); // filtrés : gm et choisis
 const pubKey = (ctx) => ctx.path('/entries?type=handout&visibility=group&limit=100&full=1');
+// joueur : aussi les documents donnés à lui seul (3.1, MJ10)
+const mineKey = (ctx) => ctx.path('/entries?type=handout&visibility=shared&limit=100&full=1');
 const known = new Map(); // cid → ensemble des documents révélés déjà vus (pour signaler les nouveaux)
 
 function thumb(ctx, e, { big = false } = {}) {
@@ -25,6 +30,7 @@ function card(ctx, e, { gm = false } = {}) {
   const today = todayIso();
   const due = gm && e.data?.revealAt && e.data.revealAt <= today;
   const kind = KINDS.includes(e.data?.kind) ? e.data.kind : 'other';
+  if (MX.estEnMorceaux(e)) return MX.carteHtml(ctx, e, { gm });
   return `<article class="card mj-doc${e.visibility === 'group' ? ' revealed' : ''}" data-key="d-${esc(e.id)}" aria-labelledby="dt-${esc(e.id)}">
     <button type="button" class="mj-doc-open" data-a="doc-open" data-id="${esc(e.id)}" aria-label="${th('mj.doc.openLabel', { title: e.title })}">${thumb(ctx, e)}</button>
     <div class="mj-doc-b"><h3 id="dt-${esc(e.id)}">${esc(e.title)}</h3>
@@ -105,7 +111,7 @@ function docSheet(ctx, e = null) {
   ok.onclick = submit;
 }
 
-function findDoc(ctx, id) { return [...(ctx.store.get(prepKey(ctx))?.items || []), ...(ctx.store.get(pubKey(ctx))?.items || [])].find((x) => x.id === id); }
+function findDoc(ctx, id) { return [...(ctx.store.get(prepKey(ctx))?.items || []), ...(ctx.store.get(pubKey(ctx))?.items || []), ...(ctx.store.get(mineKey(ctx))?.items || [])].find((x) => x.id === id); }
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'documents', title: 'nav.documents', icon: 'mjLetter', nav: true, order: 35 };
@@ -114,21 +120,25 @@ export default {
   onEnter() { installPanZoom(); },
   render(ctx) {
     const gm = isGm(ctx);
-    const pub = ctx.use(pubKey(ctx));
     if (!gm) {
-      return `${head(ctx, 'nav.documents', 'mj.doc.intro')}<section data-key="gal" aria-label="${ctx.th('mj.doc.revealedList')}">${gallery(ctx, pub, false)}</section>`;
+      const pub = ctx.use(mineKey(ctx));
+      return `${head(ctx, 'nav.documents', 'mj.doc.intro')}${MX.sectionHtml(ctx)}<section data-key="gal" aria-label="${ctx.th('mj.doc.revealedList')}">${gallery(ctx, pub, false)}</section>`;
     }
+    const pub = ctx.use(pubKey(ctx));
     const prep = ctx.use(prepKey(ctx));
-    const tools = canCreate(ctx) ? `<button type="button" class="btn primary" data-a="doc-new">${ctx.icon('plus')}<span>${ctx.th('mj.doc.new')}</span></button>` : '';
-    const ready = prep.loading ? skel(2) : prep.error ? errBox(ctx, prep.error) : (prep.data?.items || []).length
-      ? `<div class="mj-docs">${prep.data.items.slice().sort((a, b) => String(a.data?.revealAt || '9999').localeCompare(String(b.data?.revealAt || '9999'))).map((e) => card(ctx, e, { gm: true })).join('')}</div>`
+    const prepItems = (prep.data?.items || []).filter((e) => e.visibility === 'gm' || e.visibility === 'custom');
+    const tools = canCreate(ctx) ? `<button type="button" class="btn" data-a="mx-new">${ctx.icon('mxPiece')}<span>${ctx.th('monde.mx.new')}</span></button><button type="button" class="btn primary" data-a="doc-new">${ctx.icon('plus')}<span>${ctx.th('mj.doc.new')}</span></button>` : '';
+    const ready = prep.loading ? skel(2) : prep.error ? errBox(ctx, prep.error) : prepItems.length
+      ? `<div class="mj-docs">${prepItems.slice().sort((a, b) => String(a.data?.revealAt || '9999').localeCompare(String(b.data?.revealAt || '9999'))).map((e) => card(ctx, e, { gm: true })).join('')}</div>`
       : emptyBox(ctx, 'mj.doc.noneReady', `<button type="button" class="btn primary" data-a="doc-new">${ctx.icon('plus')}<span>${ctx.th('mj.doc.new')}</span></button>`);
-    return `${head(ctx, 'nav.documents', 'mj.doc.gmIntro', tools)}
+    return `${head(ctx, 'nav.documents', 'mj.doc.gmIntro', tools)}${MX.sectionHtml(ctx)}
       <section class="stack tight" data-key="ready" aria-labelledby="doc-ready-h"><h2 id="doc-ready-h" class="mj-h2">${ctx.icon('eyeoff')} ${ctx.th('mj.doc.ready')}</h2>${ready}</section>
       <section class="stack tight" data-key="gal" aria-labelledby="doc-pub-h"><h2 id="doc-pub-h" class="mj-h2">${ctx.icon('eye')} ${ctx.th('mj.doc.revealedList')}</h2>${gallery(ctx, pub, true)}</section>`;
   },
   keys: { pz: (ev, el) => pzKeys(ev, el) },
+  forms: { ...MX.morceauxForms },
   actions: {
+    ...MX.morceauxActions,
     'doc-new': (el, ctx) => docSheet(ctx),
     'doc-edit': (el, ctx) => { const e = findDoc(ctx, el.dataset.id); if (e) docSheet(ctx, e); },
     'doc-reveal': async (el, ctx) => { const e = findDoc(ctx, el.dataset.id); if (e) await revealHandout(ctx, e); },

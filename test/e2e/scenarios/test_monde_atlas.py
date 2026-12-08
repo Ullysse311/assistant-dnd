@@ -330,3 +330,212 @@ def t_atlas(b):
         for i in reversed(made):
             api(pn, 'DELETE', f'{B}/entries/{i}')
         cn.close(); cj.close()
+
+
+CANARI_MX = 'CANARI-morceaux-e2e-7c3a'
+
+
+def png(w, h):
+    """Petite image PNG (dégradé) écrite à la main : la carte que le MJ découpe dans son navigateur."""
+    import struct
+    import zlib
+    rows = b''.join(b'\x00' + bytes(v for x in range(w) for v in (x * 255 // w, y * 255 // h, 140)) for y in range(h))
+
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+def sans_404_voulus(p):
+    """Les refus que le scénario provoque exprès (lecture interdite → 404) ne sont pas des erreurs de la page."""
+    settle(p, 200)
+    p.errors[:] = [e for e in p.errors if 'status of 404' not in e]
+
+
+def donner_ui(pn, piece_sel, mode, uid=None):
+    """Le MJ donne un morceau par la feuille « Donner » : 'group', 'some' (uid) ou 'gm'."""
+    pn.click(f'{piece_sel} [data-a="mx-donner"]')
+    pn.wait_for_selector(TOP, timeout=5000); settle(pn, 200)
+    if mode == 'some':
+        pn.check(f'{TOP} input[name="u"][value="{uid}"]')
+    else:
+        pn.check(f'{TOP} input[name="a"][value="{mode}"]')
+    pn.click(f'{TOP} [data-ok]')
+    pn.wait_for_selector(TOP, state='detached', timeout=5000); settle(pn, 300)
+
+
+@test('monde-atlas · lettre déchirée : le MJ donne les morceaux un par un, le joueur voit la lettre se recoller (temps réel, révélation animée) ; carte découpée chez le MJ', real=True)
+def t_lettre(b):
+    cn, pn, cj, pj, cid = gm_and_player(b, w_gm=1366, w_pl=390, reduced=False)
+    B = f'/api/campaigns/{cid}'
+    made = []
+    try:
+        uid = api(pj, 'GET', '/api/me')['body']['user']['id']
+        r = api(pn, 'POST', f'{B}/documents', {'kind': 'letter', 'title': 'A torn letter', 'pieces': [
+            {'body': 'Meet me at the old mill'}, {'body': 'when the bells ring twice.'}, {'body': f'Tell no one. {CANARI_MX}'}]})
+        assert r['status'] == 201, r
+        doc = r['body']['document']; made.append(doc['id'])
+        p0, p1, p2 = [p['id'] for p in r['body']['pieces']]
+        assert all(p['to'] == [] for p in r['body']['pieces'])
+        # QA5 : une carte jamais donnée (titre et morceau canari)
+        r = api(pn, 'POST', f'{B}/documents', {'kind': 'map', 'title': f'Hidden map {CANARI_MX}', 'pieces': [{'title': f'Shard {CANARI_MX}'}, {}]})
+        assert r['status'] == 201, r
+        made.append(r['body']['document']['id'])
+        # le joueur ne voit rien encore
+        go(pj, f'#/c/{cid}/documents')
+        pj.wait_for_selector('.view-documents [data-key="gal"]', timeout=10000); settle(pj, 300)
+        assert pj.locator(f'[data-a="mx-ouvrir"][data-id="{doc["id"]}"]').count() == 0
+        assert api(pj, 'GET', f'{B}/documents/{doc["id"]}')['status'] == 404
+        sans_404_voulus(pj)
+        # le MJ ouvre la lettre et donne le premier morceau au seul joueur
+        go(pn, f'#/c/{cid}/documents')
+        pn.click(f'[data-key="ready"] button.btn[data-a="mx-ouvrir"][data-id="{doc["id"]}"]')
+        pn.wait_for_selector(f'.mx-doc[data-key="mx-{doc["id"]}"] .mx-lettre', timeout=8000); settle(pn, 300)
+        assert pn.locator('.mx-lettre .mx-garde').count() == 3
+        donner_ui(pn, f'.mx-bande-w[data-mx-piece="{p0}"]', 'some', uid)
+        pn.wait_for_function('document.querySelectorAll(".mx-lettre .mx-garde").length === 2', timeout=5000)
+        # chez le joueur : le document arrive (temps réel), il l'ouvre : un morceau, deux en creux, révélation
+        pj.wait_for_selector(f'button.btn[data-a="mx-ouvrir"][data-id="{doc["id"]}"]', timeout=8000)
+        pj.click(f'button.btn[data-a="mx-ouvrir"][data-id="{doc["id"]}"]')
+        pj.wait_for_selector(f'.mx-doc[data-key="mx-{doc["id"]}"][data-moment]', timeout=8000); settle(pj, 300)
+        assert pj.locator('.mx-lettre [data-mx-piece]').count() == 1
+        assert pj.locator('.mx-lettre .mx-manque').count() == 2
+        assert pj.get_attribute(f'.mx-doc[data-key="mx-{doc["id"]}"]', 'data-moment') == 'big'
+        assert 'Meet me at the old mill' in pj.inner_text('.mx-lettre')
+        assert '1' in pj.inner_text('[data-key="mx-count"]')
+        # l'écran de table est allumé : rien de la lettre encore (le morceau donné au seul joueur n'y passe pas)
+        tok = api(pn, 'POST', B + '/display-tokens', {'label': 'Morceaux'})['body']
+        ct, tv = new_page(b, w=1920, h=1080, real=True, lang='en', reduced=False, hash='#/tv/' + tok['token'])
+        try:
+            tv.wait_for_selector('.tv[data-key="tv"]', timeout=10000); settle(tv, 800)
+            assert 'Meet me at the old mill' not in tv.evaluate("document.body.innerText")
+            # le deuxième à toute la table : la lettre se complète sous les yeux du joueur (éclat : un grand moment par minute)
+            pj.evaluate('() => { document.querySelector(".mx-doc").removeAttribute("data-moment"); }')
+            donner_ui(pn, f'.mx-bande-w[data-mx-piece="{p1}"]', 'group')
+            pj.wait_for_function('document.querySelectorAll(".mx-lettre [data-mx-piece]").length === 2', timeout=8000)
+            pj.wait_for_selector('.mx-doc[data-moment]', timeout=5000); settle(pj, 1400)
+            assert pj.get_attribute('.mx-doc', 'data-moment') == 'flash'
+            assert pj.locator('.mx-lettre .mx-manque').count() == 1
+            assert 'when the bells ring twice.' in pj.inner_text('.mx-lettre')
+            shot(pj, 'monde-atlas-lettre-390')
+            shot(pn, 'monde-atlas-lettre-mj-1366')
+            # écran de table : grand moment de révélation (compteur commun), puis la lettre recollée avec le seul morceau commun
+            tv.wait_for_selector('.cin-tv-m[data-cin-moment="reveal"]', timeout=12000)
+            assert 'A torn letter' in tv.inner_text('.cin-tv-m[data-cin-moment="reveal"]')
+            shot(tv, 'monde-atlas-lettre-tv-revelation-1920')
+            tv.click('.cin-tv-m[data-cin-moment="reveal"]')
+            tv.wait_for_selector('.tv-rev .tv-revt', timeout=8000); settle(tv, 600)
+            txt = tv.inner_text('.tv-rev')
+            assert 'A torn letter' in txt and 'when the bells ring twice.' in txt, txt
+            assert 'Meet me at the old mill' not in txt and CANARI_MX not in tv.content()
+            shot(tv, 'monde-atlas-lettre-tv-1920')
+            clean(tv); assert_clean(tv, 'écran de table')
+        finally:
+            api(pn, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+            ct.close()
+        # le troisième reste au MJ : ni son texte ni la carte cachée ne passent chez le joueur
+        for txt in (pj.content(), str(api(pj, 'GET', f'{B}/documents/{doc["id"]}')['body']), str(api(pj, 'GET', f'{B}/entries?type=handout&visibility=shared&limit=100&full=1')['body'])):
+            assert CANARI_MX not in txt and p2 not in txt
+        assert not any(CANARI_MX in k for k in pj.evaluate("Object.keys(localStorage).map((k) => k + '=' + localStorage.getItem(k))"))
+        # reprendre le premier : il disparaît chez le joueur
+        donner_ui(pn, f'.mx-bande-w[data-mx-piece="{p0}"]', 'gm')
+        pj.wait_for_function('document.querySelectorAll(".mx-lettre [data-mx-piece]").length === 1', timeout=8000)
+        # carte au trésor : le MJ la découpe dans son navigateur (4 morceaux), en donne un ; le joueur voit ce fragment seul
+        pn.click('[data-a="mx-new"]')
+        pn.wait_for_selector(f'{TOP} .mx-form', timeout=5000)
+        pn.fill(f'{TOP} [name="title"]', 'Treasure map')
+        pn.check(f'{TOP} input[name="kind"][value="map"]')
+        pn.set_input_files(f'{TOP} input[name="file"]', files=[{'name': 'carte.png', 'mimeType': 'image/png', 'buffer': png(160, 120)}])
+        pn.fill(f'{TOP} [name="n"]', '4')
+        pn.click(f'{TOP} [data-ok]')
+        pn.wait_for_selector(TOP, state='detached', timeout=15000)
+        pn.wait_for_function('document.querySelectorAll(".mx-carte .mx-frag").length === 4', timeout=10000)
+        mid = pn.evaluate('document.querySelector(".mx-doc").dataset.key.slice(3)')
+        made.append(mid)
+        assert pn.evaluate('[...document.querySelectorAll(".mx-frag")].every((i) => i.complete && i.naturalWidth > 0)')
+        frags = pn.evaluate('[...document.querySelectorAll(".mx-liste [data-a=mx-donner]")].map((x) => x.dataset.piece)')
+        assert len(frags) == 4
+        donner_ui(pn, f'.mx-liste li:nth-child(2)', 'some', uid)
+        pj.click('[data-a="mx-fermer"]')
+        pj.wait_for_selector(f'button.btn[data-a="mx-ouvrir"][data-id="{mid}"]', timeout=8000)
+        pj.click(f'button.btn[data-a="mx-ouvrir"][data-id="{mid}"]')
+        pj.wait_for_selector('.mx-carte .mx-frag', timeout=8000)
+        pj.wait_for_function('[...document.querySelectorAll(".mx-frag")].every((i) => i.complete && i.naturalWidth > 0)', timeout=8000)
+        assert pj.locator('.mx-carte .mx-frag').count() == 1
+        assert pj.get_attribute('.mx-frag', 'data-mx-piece') == frags[1]
+        # un fragment gardé : son image n'est pas servie au joueur
+        st = api(pn, 'GET', f'{B}/documents/{mid}')['body']
+        kept = [p for p in st['pieces'] if p['id'] != frags[1]][0]
+        assert pj.evaluate('async (u) => (await fetch(u, { credentials: "same-origin" })).status', kept['image']) == 404
+        assert api(pj, 'GET', f'/api/campaigns/{cid}/assets/{kept["data"]["assetId"]}')['status'] in (403, 404)
+        sans_404_voulus(pj)
+        settle(pj, 1200)
+        shot(pj, 'monde-atlas-carte-morceaux-390')
+        bad = low_contrast(pj)
+        assert not bad, bad
+        for p, label in ((pn, 'MJ'), (pj, 'joueur')):
+            clean(p); assert_clean(p, label)
+    finally:
+        for i in reversed(made):
+            api(pn, 'DELETE', f'{B}/entries/{i}')
+        cn.close(); cj.close()
+
+
+@test('monde-atlas · énigme : mauvaise réponse puis bonne, vérifiées par le serveur ; la récompense apparaît ; la réponse ne quitte jamais le serveur', real=True)
+def t_enigme(b):
+    cn, pn, cj, pj, cid = gm_and_player(b, w_gm=1366, w_pl=390, reduced=True)
+    B = f'/api/campaigns/{cid}'
+    made = []
+    try:
+        r = api(pn, 'POST', f'{B}/documents', {'kind': 'riddle', 'title': 'The sphinx at the gate', 'body': 'I have a mouth but never eat. What am I?',
+                                             'answers': ['the river', CANARI_MX], 'pieces': [{'body': 'The gate grinds open onto a stair.'}]})
+        assert r['status'] == 201, r
+        doc = r['body']['document']; made.append(doc['id'])
+        reward = r['body']['pieces'][0]['id']
+        assert CANARI_MX not in str(r['body']) and 'the river' not in str(r['body'])
+        # le MJ montre l'énigme à la table, par sa feuille
+        go(pn, f'#/c/{cid}/documents')
+        pn.click(f'[data-key="ready"] button.btn[data-a="mx-ouvrir"][data-id="{doc["id"]}"]')
+        pn.wait_for_selector('.mx-enigme', timeout=8000); settle(pn, 300)
+        donner_ui(pn, '.mx-enigme', 'group')
+        # le joueur l'ouvre
+        go(pj, f'#/c/{cid}/documents')
+        pj.wait_for_selector(f'button.btn[data-a="mx-ouvrir"][data-id="{doc["id"]}"]', timeout=8000)
+        pj.click(f'button.btn[data-a="mx-ouvrir"][data-id="{doc["id"]}"]')
+        pj.wait_for_selector('form[data-form="mx-repondre"]', timeout=8000); settle(pj, 300)
+        assert pj.locator('.mx-recomp').count() == 0
+        # mauvaise réponse
+        pj.fill('form[data-form="mx-repondre"] input[name="reponse"]', 'a door')
+        pj.click('form[data-form="mx-repondre"] button[type="submit"]')
+        pj.wait_for_selector('.mx-fb.bad', timeout=5000)
+        assert '1' in pj.inner_text('.mx-fb.bad')
+        assert pj.locator('.mx-recomp').count() == 0
+        shot(pj, 'monde-atlas-enigme-faux-390')
+        # bonne réponse (majuscules, accents, article et espaces ne comptent pas)
+        pj.fill('form[data-form="mx-repondre"] input[name="reponse"]', '  The RIVER ')
+        pj.click('form[data-form="mx-repondre"] button[type="submit"]')
+        pj.wait_for_selector('.mx-fb.ok', timeout=5000)
+        pj.wait_for_selector(f'.mx-recomp [data-mx-piece="{reward}"]', timeout=8000)
+        pj.wait_for_selector('.mx-ok', timeout=5000); settle(pj, 300)
+        assert 'The gate grinds open onto a stair.' in pj.inner_text('.mx-recomp')
+        assert pj.locator('form[data-form="mx-repondre"]').count() == 0
+        shot(pj, 'monde-atlas-enigme-juste-390')
+        # le MJ le voit en direct : résolue, par qui
+        pn.wait_for_selector('.mx-enigme .mx-ok', timeout=8000)
+        assert pn.locator(f'.mx-recomp [data-mx-piece="{reward}"]:not(.mx-garde)').count() == 1
+        shot(pn, 'monde-atlas-enigme-mj-1366')
+        # QA5 : la réponse attendue (canari) ne quitte jamais le serveur
+        for txt in (pj.content(), pn.content()):
+            assert CANARI_MX not in txt
+        for who in (pj, pn):
+            for path in (f'{B}/documents/{doc["id"]}', f'{B}/entries/{doc["id"]}', f'{B}/entries?type=handout&visibility=shared&limit=100&full=1'):
+                txt = str(api(who, 'GET', path)['body'])
+                assert CANARI_MX not in txt and "'answers'" not in txt and "'salt'" not in txt, path
+        bad = low_contrast(pj)
+        assert not bad, bad
+        for p, label in ((pn, 'MJ'), (pj, 'joueur')):
+            clean(p); assert_clean(p, label)
+    finally:
+        for i in reversed(made):
+            api(pn, 'DELETE', f'{B}/entries/{i}')
+        cn.close(); cj.close()

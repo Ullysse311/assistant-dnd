@@ -62,7 +62,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   event: type({ kind: parmi(STATUTS.event), at: instant() }),
   rumor: type({ status: parmi(STATUTS.verdict), source: texte() }),
   quote: type({ author: texte(), sessionId: id() }),
-  handout: type({ assetId: id(), revealAt: instant() }),
+  // 3.1 (MJ10) : document en morceaux (nombre), morceau (rang, place), énigme (tenue par services/morceaux.js)
+  handout: type({ assetId: id(), revealAt: instant(), pieces: objet({ n: entier(0, 12) }), piece: objetBrut(), riddle: objetBrut() }),
   loot: type({
     coins: dico(nombre(0)), participants: liste(id()), tithe: nombre(0, 1), split: objetBrut(), settled: bool(), sessionId: id(), fromEvent: id(), followers: listeBrute(),
     items: liste(objet({ name: texteOuNombre(), value: nombre(), qty: nombre(), carrier: texte(), magic: bool(), attuned: texte(), keep: bool() })),

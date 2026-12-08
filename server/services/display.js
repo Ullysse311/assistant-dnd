@@ -22,6 +22,7 @@ import { forDisplay as regieForDisplay, shownForDisplay as regieShown } from './
 import { portraitOf } from './characters.js';
 import { graineDe, couleurJoueur } from '../../shared/portrait.js';
 import { lumiereDuMonde } from '../../shared/lumiere.js';
+import { pourEcran as morceauxPourEcran } from './morceaux.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -166,6 +167,10 @@ function revealedView(ctx, actor, assetUrl, session) {
   const assetId = d.assetId || d.image || null;
   const out = { id: e.id, type: e.type, title: e.title, body: String(e.body || '').slice(0, 4000), revealedAt: e.revealedAt, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? assetUrl(assetId) : null };
   if (e.type === 'map') { const { assetId: _a, image: _i, ...rest } = d; out.data = rest; }
+  // 3.1 (lot 6, MJ10) : un document en morceaux se montre recollé (morceaux donnés à toute la table) ; chaque morceau
+  // donné change revealedAt, donc rejoue la révélation de l'écran
+  const m = e.type === 'handout' ? morceauxPourEcran(ctx, r) : null;
+  if (m) Object.assign(out, { id: m.id, title: m.title, body: m.body.slice(0, 4000), image: m.assetId && visibleAsset(ctx, actor.campaignId, m.assetId) ? assetUrl(m.assetId) : null });
   return out;
 }
 /**

@@ -7,8 +7,10 @@ import * as entries from './entries.js';
 import * as polls from './polls.js';
 import * as ambiance from './ambiance.js';
 import * as followers from './followers.js';
+import * as morceaux from './morceaux.js';
 
-const BY_TYPE = { poll: polls.remove, ambiance: ambiance.remove, follower: followers.remove };
+// handout (3.1, MJ10) : un document en morceaux part à la corbeille avec ses morceaux (sinon, comme une entrée)
+const BY_TYPE = { poll: polls.remove, ambiance: ambiance.remove, follower: followers.remove, handout: morceaux.retirer };
 
 export function removeEntry(ctx, actor, id) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL').get(String(id || ''), actor.campaignId);
