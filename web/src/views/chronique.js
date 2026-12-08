@@ -6,15 +6,14 @@
      #/c/<cid>/chronique             les personnages de la campagne (lien vers chaque chronique)
      #/c/<cid>/chronique/<perso>     la chronique d'un personnage (GET …/characters/:id/chronicle)
    Le serveur décide de ce que chacun voit (partage de la fiche, modules éteints, rien de réservé au MJ ni de privé). */
-import { act, charsKey, assetUrl } from './_espace.js';
+import { act, charsKey } from './_espace.js';
 import { skel, errBox, emptyBox } from './_mj.js';
-import { initials } from '../core/util.js';
+import { portraitHtml } from '../core/portrait.js';
 import { printHref } from './_imprimer-logic.js';
 import { chronicleKey, chronicleHref, countsHtml, timelineHtml, lineText, whenText, flatLines, classLineOf } from './_chronique.js';
 
-const portrait = (ctx, c) => (c?.portrait
-  ? `<img class="portrait chr-portrait" src="${ctx.esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">`
-  : `<span class="portrait chr-portrait" aria-hidden="true">${ctx.esc(initials(c?.name || '?'))}</span>`);
+// 3.1 (VP3) : portrait dessiné ou photo recadrée, cadre selon le niveau
+const portrait = (ctx, c) => portraitHtml(c, { cid: ctx.cid, cls: 'chr-portrait' });
 const statusPill = (ctx, c) => (c?.status === 'dead' ? `<span class="pill bad">${ctx.th('espace.status.dead')}</span>` : c?.status === 'retired' ? `<span class="pill line">${ctx.th('espace.status.retired')}</span>` : '');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 

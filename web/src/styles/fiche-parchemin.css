@@ -1,0 +1,54 @@
+/* Fiche « parchemin vivant » (3.1, lot 5, chantier fiche-sac-sorts, VP9). La structure en colonnes du lot 3 et les
+   aperçus (_peek) ne changent pas : seulement la matière des blocs. Toutes les couleurs dérivent des jetons du thème
+   (--or, --brand, --ink, --surface) : un rendu dans les huit familles, de jour comme de nuit, contrastes AA. */
+
+/* en-tête : grand portrait encadré, ruban du niveau, emblème de la classe */
+.fss-h-pt { position: relative; flex: none; display: inline-grid; padding-bottom: 8px; }
+.fd-fiche-h .fss-h-pt .pt.esp-plg { width: 72px; height: 72px; --pt-e: 4px; }
+@media (min-width: 900px) { .fd-fiche-h .fss-h-pt .pt.esp-plg { width: 88px; height: 88px; --pt-e: 5px; } }
+.fss-ruban { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; z-index: 1;
+  padding: 1px 9px 2px; font: 700 var(--fs-0, .75rem)/1.25 var(--font-title, inherit); letter-spacing: .02em;
+  color: var(--ink); background: color-mix(in oklch, var(--surface) 82%, var(--or)); border: 1px solid color-mix(in oklch, var(--or) 60%, var(--ink));
+  border-radius: 3px; box-shadow: 0 1px 2px color-mix(in oklch, var(--ombre, #000) 30%, transparent);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%, 5px 50%); padding-inline: 11px; }
+.fss-ruban[data-cadre="or"], .fss-ruban[data-cadre="enlumine"] { background: color-mix(in oklch, var(--surface) 62%, var(--or)); }
+.fss-emb { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: .3em; color: var(--brand); }
+
+/* caractéristiques en sceaux de cire : le modificateur dans un cachet à la couleur du thème, la valeur dessous ;
+   la sauvegarde reste un bouton à part (mêmes actions, mêmes cibles de 44 px) */
+.view-fiche .esp-abil-b { position: relative; gap: 2px; padding: 8px 4px 6px; border-color: color-mix(in oklch, var(--or) 35%, var(--line));
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in oklch, var(--surface) 88%, var(--or)), var(--surface2)); }
+.view-fiche .esp-abil-b b { display: grid; place-items: center; width: 2.3em; height: 2.3em; margin: 2px auto 1px; font-size: 1.15rem;
+  color: var(--on-solid, #fff); border-radius: 50%; position: relative; isolation: isolate;
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--brand) 70%, var(--surface)), var(--brand) 55%, color-mix(in oklch, var(--brand) 78%, var(--ink)));
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--ombre, #000) 40%, transparent), inset 0 0 0 2px color-mix(in oklch, var(--brand) 60%, var(--ink)); }
+/* bord festonné du cachet (cire qui a coulé) : un second disque dentelé derrière */
+.view-fiche .esp-abil-b b::before { content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: 50%;
+  background: repeating-conic-gradient(var(--brand) 0 12deg, color-mix(in oklch, var(--brand) 80%, var(--ink)) 12deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 64%, transparent 66%), repeating-conic-gradient(#000 0 9deg, transparent 9deg 18deg);
+  -webkit-mask-composite: source-over; mask: radial-gradient(circle, #000 64%, transparent 66%), repeating-conic-gradient(#000 0 9deg, transparent 9deg 18deg); }
+.view-fiche .esp-abil-b small { letter-spacing: .08em; }
+.view-fiche .esp-abil-b:hover b { box-shadow: 0 0 0 2px var(--focus-halo, var(--surface)), 0 0 0 4px var(--brand); }
+
+/* rareté des objets (fiche et sac) : un liseré et une pastille de la couleur de la rareté ; le texte garde l'encre */
+:is(.view-fiche, .view-sac) li[data-rarity] { --fss-rar: transparent; box-shadow: inset 4px 0 0 var(--fss-rar); }
+:is(.view-fiche, .view-sac) li[data-rarity="common"] { --fss-rar: color-mix(in oklch, var(--ink) 45%, var(--surface)); }
+:is(.view-fiche, .view-sac) li[data-rarity="uncommon"] { --fss-rar: color-mix(in oklch, var(--ok) 85%, var(--ink)); }
+:is(.view-fiche, .view-sac) li[data-rarity="rare"] { --fss-rar: color-mix(in oklch, oklch(.55 .16 255) 85%, var(--ink)); }
+:is(.view-fiche, .view-sac) li[data-rarity="very-rare"] { --fss-rar: color-mix(in oklch, oklch(.5 .18 305) 85%, var(--ink)); }
+:is(.view-fiche, .view-sac) li[data-rarity="legendary"] { --fss-rar: color-mix(in oklch, var(--or) 70%, oklch(.6 .17 55)); }
+:is(.view-fiche, .view-sac) li[data-rarity="artifact"] { --fss-rar: color-mix(in oklch, var(--bad) 80%, var(--ink)); }
+:is(.view-fiche, .view-sac) li[data-rarity="varies"] { --fss-rar: color-mix(in oklch, var(--accent, var(--brand)) 70%, var(--ink)); }
+/* très rare et légendaire : un reflet qui passe de temps en temps (VP17 ; immobile si les animations sont réduites) */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]):not([data-motion="none"]) :is(.view-fiche, .view-sac) li:is([data-rarity="very-rare"], [data-rarity="legendary"], [data-rarity="artifact"]) {
+    background-image: linear-gradient(110deg, transparent 40%, color-mix(in oklch, var(--surface) 60%, var(--or) 6%) 50%, transparent 60%);
+    background-size: 250% 100%; background-repeat: no-repeat; animation: fss-reflet 7s var(--mvt-courbe-sortie, ease-in-out) infinite; }
+}
+@keyframes fss-reflet { 0%, 70% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
+@media (forced-colors: active) { :is(.view-fiche, .view-sac) li[data-rarity] { box-shadow: inset 4px 0 0 CanvasText; background-image: none; } }
+
+/* harmonisation : une gemme par place */
+.fss-harmo { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: auto; margin-inline-end: 8px; }
+.fss-harmo i { width: 11px; height: 11px; transform: rotate(45deg); border: 1.5px solid color-mix(in oklch, var(--brand) 70%, var(--ink)); border-radius: 2px; background: transparent; }
+.fss-harmo i.on { background: var(--brand); box-shadow: 0 0 6px color-mix(in oklch, var(--brand) 55%, transparent); }

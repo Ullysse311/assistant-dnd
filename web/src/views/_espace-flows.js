@@ -417,10 +417,9 @@ export async function paperFlow(ctx, c) {
   if (f) await setPaperPhoto(ctx, c, f);
 }
 export async function portraitFlow(ctx, c) {
-  const f = await pickFile('image/*');
-  if (!f) return;
-  const a = await uploadAsset(ctx, f, 'group');
-  await patchCharMeta(ctx, c, { portrait: a.id }, { label: t('espace.portrait.saved'), undoPatch: { portrait: c.portrait || null } });
+  // 3.1 (VP3) : recadrage et gravure de la photo, retour au portrait dessiné (chargé à la demande)
+  const { portraitSheet } = await import('./_portrait-recadrage.js');
+  return portraitSheet(ctx, c);
 }
 
 // ------------------------------------------------------------ édition libre de la fiche (PUT …/sheet)

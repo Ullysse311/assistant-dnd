@@ -14,6 +14,7 @@ import { formatCoins, cpToCoins, split } from '../../../shared/loot.js';
 import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
 import { videHtml, erreurHtml } from './_vide.js';
+import { blasonSvg, TYPES_BLASON } from './_blason.js'; // 3.1 (lot 5, VP3)
 
 // ------------------------------------------------------------ icônes (dessins originaux, 24×24, trait)
 Object.assign(P, {
@@ -186,6 +187,8 @@ export function portraitHtml(ctx, e, size = '') {
   const id = e?.data?.portrait;
   const alt = size === 'lg' ? String(e?.data?.portraitAlt || '') : '';
   if (id) return `<span class="wk-portrait ${size}"><img src="${esc(assetUrl(ctx, id))}" alt="${esc(alt)}" loading="lazy" decoding="async"></span>`;
+  // 3.1 (VP3) : PNJ, lieu ou faction sans image : blason tiré de son identifiant (une image posée le remplace)
+  if (e?.id && TYPES_BLASON.includes(e.type)) return `<span class="wk-portrait wk-noimg wk-blason ${size}" aria-hidden="true">${blasonSvg(e)}</span>`;
   return `<span class="wk-portrait wk-noimg ${size}" aria-hidden="true">${ctx.icon(typeIcon(e?.type))}</span>`;
 }
 /** Légende d'un portrait : crédit · licence · source (nom de domaine, nouvel onglet). Jamais de lien « officiel ». */

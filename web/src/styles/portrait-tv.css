@@ -1,0 +1,14 @@
+/* Portraits dans l'ordre du combat de l'écran de table (3.1, lot 5, VP3). L'écran de table ne charge pas le noyau de
+   campagne (ni donc styles/portrait.css) : ses quelques règles sont reprises ici, toutes sous .tv-order, pour rester
+   dans la feuille de la vue « tv ». Tailles en em : l'écran suit la hauteur de la fenêtre. */
+.tv-order .pt { width: 1.7em; height: 1.7em; flex: 0 0 auto; position: relative; isolation: isolate; padding: 0; background: none; font-size: 0;
+  border-radius: var(--portrait-radius, 50%); --pt-e: .13em; --pt-metal: var(--brand); }
+.tv-order .pt::before { content: ""; position: absolute; inset: calc(-1 * var(--pt-e)); z-index: -1; border-radius: inherit; background: var(--pt-metal); }
+.tv-order .pt-in { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.tv-order .pt-svg, .tv-order .pt-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tv-order .pt[data-cadre="bronze"] { --pt-metal: linear-gradient(150deg, oklch(.72 .1 55), oklch(.46 .09 45) 55%, oklch(.66 .1 52)); }
+.tv-order .pt[data-cadre="argent"] { --pt-metal: linear-gradient(150deg, oklch(.93 .005 250), oklch(.6 .01 250) 55%, oklch(.84 .008 250)); }
+.tv-order .pt[data-cadre="or"] { --pt-metal: linear-gradient(150deg, oklch(.92 .09 92), oklch(.52 .1 75) 55%, oklch(.78 .12 85)); }
+.tv-order .pt[data-cadre="enlumine"] { --pt-metal: repeating-conic-gradient(from 0deg, oklch(.8 .12 85) 0 22deg, var(--brand) 22deg 30deg, oklch(.8 .12 85) 30deg 45deg); }
+.tv-order .pt-img[data-grave="sepia"] { filter: sepia(.85) saturate(.85) contrast(1.06); }
+.tv-order .pt-img[data-grave="encre"] { filter: grayscale(1) contrast(1.9) brightness(1.08) sepia(.22); }

@@ -13,14 +13,14 @@
 import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import {
-  myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, assetUrl, saveSheet, offersHtml, patchChar, errorBox, charsKey, writable,
+  myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, saveSheet, offersHtml, patchChar, errorBox, charsKey, writable,
 } from './_espace.js';
 import {
   newCharacterWizard, shortRestFlow, longRestFlow, levelUpFlow, historyFlow, settingsFlow, paperFlow, portraitFlow,
   editSheetFlow, conditionsFlow, resourceAddFlow, classLine, prettySlug,
 } from './_espace-flows.js';
 import { trackingMode, pips, sneakDice, critExpr } from './_espace-logic.js';
-import { initials } from '../core/util.js';
+import { portraitHtml as corePortrait, niveauDe, cadreDuNiveau, classKey, emblemeSvg } from '../core/portrait.js'; // 3.1 (VP3) : portraits dessinés, cadres
 import { knownTerm } from '../../../shared/i18n-terms.js';
 import { printHref } from './_imprimer-logic.js';
 import { keysHtml, openHpPad, hpAction, rememberAmount } from '../core/hppad.js';
@@ -58,12 +58,33 @@ const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
 const SRD_KEY = 'srd:classes';
 const loadSrd = () => fetch('/data/srd-classes.json', { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 
-/** Portrait (image envoyée) ou initiales. */
+/** Portrait (photo recadrée ou portrait dessiné, cadre selon le niveau : core/portrait.js, 3.1 VP3) ; signature d'avant
+    gardée pour les écrans qui l'importent (« esp-plg » : grand portrait de l'en-tête). */
 export function portraitHtml(ctx, c, cls = '') {
-  return c?.portrait
-    ? `<img class="portrait esp-portrait ${cls}" src="${ctx.esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">`
-    : `<span class="portrait ${cls}" aria-hidden="true">${ctx.esc(initials(c?.name || '?'))}</span>`;
+  return corePortrait(c, { taille: /\besp-plg\b/.test(cls) ? 'l' : 'm', cid: ctx.cid, cls });
 }
+/**
+ * En-tête « parchemin vivant » (3.1, VP9) : grand portrait encadré selon le niveau, ruban du niveau (le métal du cadre
+ * dit en toutes lettres pour les lecteurs d'écran), emblème de la classe principale devant la ligne de classe.
+ */
+function enteteHtml(ctx, c, d) {
+  const { esc } = ctx;
+  const n = niveauDe(c) || d.level || 0;
+  const metal = cadreDuNiveau(n);
+  const ruban = n ? `<span class="fss-ruban" data-cadre="${metal}" title="${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}"><span aria-hidden="true">${esc(ctx.t('fss.h.lvl', { n }))}</span><span class="sr">${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}</span></span>` : '';
+  return `<span class="fss-h-pt">${portraitHtml(ctx, c, 'esp-plg')}${ruban}</span>`;
+}
+/**
+ * Harmonisation visible (3.1, VP9) : une gemme par place (allumée si un objet y est harmonisé), le compte en toutes
+ * lettres pour les lecteurs d'écran. Rien quand aucune place n'est prise.
+ */
+export function harmoGemmes(ctx, n, max) {
+  const m = Math.max(0, Number(max) || 0);
+  if (!m || !n) return '';
+  const lab = `${ctx.termText('Attunement', 'Harmonisation')} ${n}/${m}`;
+  return `<span class="fss-harmo" role="img" aria-label="${ctx.esc(lab)}" title="${ctx.esc(lab)}">${Array.from({ length: m }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
+}
+const classEmbleme = (c) => { const k = classKey(c.sheet?.classes || c.classes); return k ? emblemeSvg(k, 'fss-emb') : ''; };
 const statusPill = (ctx, c) => (c.status === 'active' ? '' : `<span class="pill ${c.status === 'dead' ? 'bad' : 'line'}">${ctx.icon(c.status === 'dead' ? 'skull' : 'moon')}${ctx.th('espace.status.' + c.status)}</span>`);
 
 // ------------------------------------------------------------ blocs
@@ -363,17 +384,18 @@ function equipmentCard(ctx, c, d) {
   const rows = [];
   const w = d.armor?.worn, sh = d.armor?.shield;
   const armorItem = w?.itemId ? inv.find((x) => x.id === w.itemId) : null;
-  if (armorItem) rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span>${open(armorItem, armorLine(armorItem.armor))}${off(armorItem)}</li>`);
+  const rar = (x) => (x?.rarity ? ` data-rarity="${ctx.esc(x.rarity)}"` : ''); // 3.1 (VP9) : couleur de rareté
+  if (armorItem) rows.push(`<li data-key="eq-armor"${rar(armorItem)}><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span>${open(armorItem, armorLine(armorItem.armor))}${off(armorItem)}</li>`);
   // J-15 : armure de l'ancienne fiche : « Relier au sac » (un geste) en fait un objet du sac équipé ; la CA ne change pas
   else if (w) rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span><span class="g1-eq-n"><b>${ctx.esc(ctx.lang === 'en' ? w.nameEn || w.name : w.name || w.nameEn)}</b><small class="muted">${ctx.th('g1.eq.legacy')}</small></span>${own ? `<button type="button" class="btn primary sm" data-a="q1-armor-link" data-char="${ctx.esc(c.id)}" aria-label="${ctx.th('q1.armor.linkLong')}">${ctx.icon('bag')}<span>${ctx.th('q1.armor.link')}</span></button>` : ''}</li>`);
   else rows.push(`<li data-key="eq-armor"><span class="g1-eq-k">${ctx.th('g1.eq.armor')}</span><span class="g1-eq-n muted">${ctx.th('g1.eq.noArmor')}</span></li>`);
   const shieldItem = sh?.itemId ? inv.find((x) => x.id === sh.itemId) : null;
-  if (shieldItem) rows.push(`<li data-key="eq-shield"><span class="g1-eq-k">${ctx.th('g1.eq.shield')}</span>${open(shieldItem, armorLine(shieldItem.armor))}${off(shieldItem)}</li>`);
+  if (shieldItem) rows.push(`<li data-key="eq-shield"${rar(shieldItem)}><span class="g1-eq-k">${ctx.th('g1.eq.shield')}</span>${open(shieldItem, armorLine(shieldItem.armor))}${off(shieldItem)}</li>`);
   else if (sh) rows.push(`<li data-key="eq-shield"><span class="g1-eq-k">${ctx.th('g1.eq.shield')}</span><span class="g1-eq-n"><b>${ctx.esc(ctx.termText('Shield', 'Bouclier'))}</b><small class="muted">${ctx.th('g1.eq.legacy')}</small></span>${own && !(w && !armorItem) ? `<button type="button" class="btn primary sm" data-a="q1-armor-link" data-char="${ctx.esc(c.id)}" aria-label="${ctx.th('q1.armor.linkLong')}">${ctx.icon('bag')}<span>${ctx.th('q1.armor.link')}</span></button>` : ''}</li>`);
-  for (const x of inv.filter((y) => y.weapon)) rows.push(`<li data-key="eq-${ctx.esc(x.id)}"><span class="g1-eq-k">${ctx.th('g1.eq.weapon')}</span>${open(x, weaponLine(x.weapon))}${off(x)}</li>`);
-  for (const x of inv.filter((y) => !y.weapon && !y.armor)) rows.push(`<li data-key="eq-${ctx.esc(x.id)}"><span class="g1-eq-k">${ctx.th('g1.eq.other')}</span>${open(x, (c.sheet.attuned || []).includes(x.id) ? ctx.termText('Attuned', 'Harmonisé') : '')}${off(x)}</li>`);
+  for (const x of inv.filter((y) => y.weapon)) rows.push(`<li data-key="eq-${ctx.esc(x.id)}"${rar(x)}><span class="g1-eq-k">${ctx.th('g1.eq.weapon')}</span>${open(x, weaponLine(x.weapon))}${off(x)}</li>`);
+  for (const x of inv.filter((y) => !y.weapon && !y.armor)) rows.push(`<li data-key="eq-${ctx.esc(x.id)}"${rar(x)}><span class="g1-eq-k">${ctx.th('g1.eq.other')}</span>${open(x, (c.sheet.attuned || []).includes(x.id) ? ctx.termText('Attuned', 'Harmonisé') : '')}${off(x)}</li>`);
   const warn = (d.warnings || []).map((x) => `<li data-key="wn-${ctx.esc(x.code)}${x.id ? '-' + ctx.esc(x.id) : ''}">${ctx.icon('g1Alert')}<span>${ctx.esc(ctx.lang === 'en' ? x.en : x.fr)}</span></li>`).join('');
-  return `<section class="card esp-card g1-equip" data-key="g1-equip" aria-labelledby="eq-h"><div class="card-h"><h2 id="eq-h">${ctx.icon('shield')}${ctx.th('g1.eq.title')}</h2><a class="btn ghost sm" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'sac', id: c.id }))}">${ctx.icon('bag')}<span>${ctx.th('g1.eq.openBag')}</span></a></div>
+  return `<section class="card esp-card g1-equip" data-key="g1-equip" aria-labelledby="eq-h"><div class="card-h"><h2 id="eq-h">${ctx.icon('shield')}${ctx.th('g1.eq.title')}</h2>${harmoGemmes(ctx, (c.sheet.attuned || []).length, d.attunementMax)}<a class="btn ghost sm" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'sac', id: c.id }))}">${ctx.icon('bag')}<span>${ctx.th('g1.eq.openBag')}</span></a></div>
     <ul class="list g1-eq">${rows.join('')}</ul>${warn ? `<ul class="g1-warn" aria-label="${ctx.th('g1.warn.title')}">${warn}</ul>` : ''}</section>`;
 }
 
@@ -577,8 +599,8 @@ function render(ctx) {
   if (at && ctx.ui._at !== at + c.id) { ctx.ui._at = at + c.id; setTimeout(() => document.getElementById(at === 'mort' ? 'q1-dead' : 'fd-magie')?.scrollIntoView({ block: 'center' }), 60); }
   // en-tête compact : portrait, nom, classe et espèce ; les contrôles secondaires sont dans le menu « ⋯ »
   const head = `<header class="view-h esp-fiche-h fd-fiche-h" data-key="head">
-      <div class="perso-h" data-vt="c-${esc(c.id)}">${portraitHtml(ctx, c, 'esp-plg')}
-        <div><h1>${esc(c.name)}</h1><p class="fd-classline">${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || th('espace.mode.light'))}</p>${statusPill(ctx, c)}${c.status === 'dead' && c.sheet.epitaph ? `<p class="esp-epitaph">« ${esc(c.sheet.epitaph)} »</p>` : ''}</div></div>
+      <div class="perso-h" data-vt="c-${esc(c.id)}">${enteteHtml(ctx, c, d)}
+        <div><h1>${esc(c.name)}</h1><p class="fd-classline">${classEmbleme(c)}${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || th('espace.mode.light'))}</p>${statusPill(ctx, c)}${c.status === 'dead' && c.sheet.epitaph ? `<p class="esp-epitaph">« ${esc(c.sheet.epitaph)} »</p>` : ''}</div></div>
       <button type="button" class="iconbtn bordered" data-a="f-menu" aria-haspopup="dialog" aria-label="${th('fd.fiche.menu')}" title="${th('fd.fiche.menu')}">${icon('more')}</button></header>`;
   const roll = ctx.ui.lastRoll && ctx.ui.lastRoll.cid === c.id ? rollHtml(ctx, ctx.ui.lastRoll, { key: 'lastroll' }) : '';
   const vitals = `<section class="card esp-card esp-vitals" data-key="vitals" aria-labelledby="vt-h"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><button type="button" class="pill g1-acpill" data-a="g1-explain" data-k="ac" aria-label="${th('g1.ex.tap', { what: explainLabel('ac'), value: d.ac })}">${th('w.perso.ac')} ${d.ac}</button></div>

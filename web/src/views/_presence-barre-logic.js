@@ -18,7 +18,7 @@ export const couleurDe = (userId) => COLORS[playerColor(userId)] || COLORS.slate
 /**
  * Modèle de la barre.
  * @param {{ users?: any[], persos?: any[], session?: any, des?: Map<string, number>, maintenant?: number }} [o]
- * @returns {Array<{ id: string, nom: string, mj: boolean, couleur: string, initiales: string, portrait: string|null,
+ * @returns {Array<{ id: string, nom: string, mj: boolean, couleur: string, initiales: string, portrait: string|null, persoId: string|null,
  *   perso: string|null, ecrit: boolean, lance: boolean, ecran: null|{ view: string, id: string|null, perso: string|null, mienne: boolean } }>}
  */
 export function barreModele({ users = [], persos = [], session = null, des = new Map(), maintenant = Date.now() } = {}) {
@@ -39,6 +39,7 @@ export function barreModele({ users = [], persos = [], session = null, des = new
       couleur: couleurDe(u.id),
       initiales: initials(perso?.name || u.name || '?'),
       portrait: perso?.portrait || null,
+      persoId: perso?.id || null, // 3.1 (VP3) : portrait dessiné du personnage (core/portrait.js)
       perso: perso?.name || null,
       ecrit: Array.isArray(u.typing) && u.typing.length > 0,
       lance: (des.get(u.id) || 0) > maintenant - HALO_DES_MS,

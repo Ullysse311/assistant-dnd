@@ -4,9 +4,9 @@
 import { derive } from '../../../shared/rules/character.js';
 import { getSpecies } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
-import { initials } from '../core/util.js';
+import { portraitHtml } from '../core/portrait.js';
 import { termText } from '../core/i18n.js';
-import { act, assetUrl } from '../views/_espace.js';
+import { act } from '../views/_espace.js';
 import { wChar, charActions, concChip } from '../views/_espace-widgets.js';
 import { openHpPad, hpAction } from '../core/hppad.js';
 import { odometerHtml, bleedHtml, hpAttrs, digitsOf } from '../core/motion.js';
@@ -55,7 +55,7 @@ export default {
     const hd = d.hitDice.map((x) => `${x.available} / ${x.max}`).join(' · ') || '—';
     const conds = (c.sheet.conditions || []).map((x) => condName(x));
     const small = ctx.size === 's';
-    const portrait = c.portrait ? `<img class="portrait esp-portrait" src="${esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">` : `<span class="portrait" aria-hidden="true">${esc(initials(c.name))}</span>`;
+    const portrait = portraitHtml(c, { cid: ctx.cid }); // 3.1 (VP3) : portrait dessiné ou photo recadrée, cadre selon le niveau
     const head = `<div class="perso-h" data-vt="c-${esc(c.id)}">${portrait}<div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(characterLine(ctx, c, d))}</div></div>
       ${!small ? `<a class="iconbtn" href="${esc(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }))}" aria-label="${th('espace.moi.openSheet')}" title="${th('espace.moi.openSheet')}">${icon('chev')}</a>` : ''}</div>`;
     const hpRow = `<div class="hp"${hpAttrs(c.id, hp.current)}><div><span class="hp-n">${odometerHtml(hp.current, { places: digitsOf(hp.max) })}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · +${hp.temp} ${th('w.perso.temp')}` : ''}</span></div>

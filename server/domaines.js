@@ -70,7 +70,8 @@ export const DOMAINES = {
     services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
-      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'rulesSync'],
+      // 3.1 (VP3) : portrait selon le partage (écran de table)
+      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'rulesSync'],
       // livre de campagne (exports)
       chronicle: ['forBook'],
       // suppression d'un compte : ses dons en attente sont refusés
