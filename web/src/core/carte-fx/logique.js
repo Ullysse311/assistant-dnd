@@ -356,21 +356,5 @@ export function decalageMur(t, r) {
 export const borneRelief = (t, r) => ({ t: Math.max(RELIEF.min, Math.min(RELIEF.max, Number(t) || RELIEF.inclinaison)), r: ((((Number(r) || 0) + 180) % 360) + 360) % 360 - 180 });
 
 // ------------------------------------------------------------ relief ombré des hexagones (VP8)
-const ALT = { w: 0, s: 0.3, p: 1, f: 1.3, h: 2.3, m: 3.8 };
-/**
- * Relief ombré d'une région : chaque terrain a une altitude ; une case plus haute que sa voisine du côté de la lumière
- * (en haut à gauche) est éclairée, plus basse : dans l'ombre. → { clair: [i], ombre: [i] } (cases connues seulement).
- */
-export function reliefOmbre(m) {
-  const clair = [], ombre = [];
-  for (let i = 0; i < m.n; i++) {
-    const h = ALT[m.cells[i]];
-    if (h == null) continue;
-    const [x, y] = cellCenter(m, i);
-    const j = cellAt(m, x - m.cell * 0.75, y - m.cell * 0.75);
-    const hj = j >= 0 ? ALT[m.cells[j]] : null;
-    if (hj == null) continue;
-    if (h - hj >= 0.8) clair.push(i); else if (hj - h >= 0.8) ombre.push(i);
-  }
-  return { clair, ombre };
-}
+// dans son propre petit module : le dessin des cartes (noyau de campagne) s'en sert sans emporter cette logique
+export { reliefOmbre } from './relief-region.js';

@@ -4,8 +4,8 @@
    les 18 thèmes, en sombre et sous l'ambiance de nuit. Les règles de classes vivent ici (une seule source) : injectées
    une fois dans la page, et recopiées avec les couleurs résolues dans l'export PNG. Dessins de symboles originaux. */
 import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cellAt, decodeMap, hasGrid, TERRAIN_LETTERS } from '../../../shared/mapdata.js';
-// 3.1 (VP8, carte vivante) : relief ombré des régions
-import { reliefOmbre } from '../core/carte-fx/logique.js';
+// 3.1 (VP8, carte vivante) : relief ombré des régions (petit module : ce fichier vit dans le noyau de campagne)
+import { reliefOmbre } from '../core/carte-fx/relief-region.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
