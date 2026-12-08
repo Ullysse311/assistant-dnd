@@ -116,6 +116,7 @@ export function apresRendu(h) {
   if (!h?.racine || !h.m || !h.board || typeof document === 'undefined') return;
   injecterStyles();
   marquerEco();
+  prechargerParticules();
   let st = SUIVI.get(h.cle);
   // première vue, retour sur l'écran (l'ancien cadre a quitté la page) ou onglet caché : on retient l'état sans rien
   // rejouer ; une carte restée ouverte sans bouger joue bien le sort lancé dix minutes plus tard
@@ -133,6 +134,16 @@ export function apresRendu(h) {
     vus.set(t.id, { x: t.x, y: t.y });
   }
   st.toks = vus;
+}
+
+let prechargees = false;
+/** Une carte est ouverte (animations normales) : les particules (≈ 3,5 Ko compressés) se chargent au calme, pour que le
+ *  premier sort ne paie pas leur chargement au moment où il joue. */
+function prechargerParticules() {
+  if (prechargees || niveau() !== 'normal') return;
+  prechargees = true;
+  const charger = () => { import('./particules.js').catch(() => { prechargees = false; }); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(charger, { timeout: 4000 }); else setTimeout(charger, 1500);
 }
 
 function nouveauGabarit(h, tpl) {
