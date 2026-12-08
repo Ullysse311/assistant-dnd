@@ -12,7 +12,7 @@
   border-radius: 3px; box-shadow: 0 1px 2px color-mix(in oklch, var(--ombre, #000) 30%, transparent);
   clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%, 5px 50%); padding-inline: 11px; }
 .fss-ruban[data-cadre="or"], .fss-ruban[data-cadre="enlumine"] { background: color-mix(in oklch, var(--surface) 62%, var(--or)); }
-.fss-emb { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: .3em; color: var(--brand); }
+.fss-emb { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: .3em; color: inherit; } /* la couleur du texte de la ligne : lisible sur tous les fonds (en-tête sombre de l’antre) */
 
 /* caractéristiques en sceaux de cire : le modificateur dans un cachet à la couleur du thème, la valeur dessous ;
    la sauvegarde reste un bouton à part (mêmes actions, mêmes cibles de 44 px) */

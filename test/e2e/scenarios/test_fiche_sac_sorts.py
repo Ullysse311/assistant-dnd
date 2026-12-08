@@ -348,6 +348,230 @@ def t_inconnu(b):
         ctx.close()
 
 
+# ------------------------------------------------------------------------------------------------ JO2 : sorts en cartes
+CANDIDATS = ['entangle', 'faerie-fire', 'fog-cloud', 'goodberry', 'healing-word', 'thunderwave', 'speak-with-animals', 'detect-magic',
+             'jump', 'longstrider', 'charm-person', 'animal-friendship', 'ice-knife', 'create-or-destroy-water', 'cure-wounds', 'detect-poison-and-disease']
+
+
+def srd_spells(p):
+    return {r['id']: r for r in p.evaluate("async () => (await (await fetch('/data/srd-sorts.json')).json())")}
+
+
+def saz_spells(p, char_id):
+    return [x for x in (next(c for c in chars(p) if c['id'] == char_id)['sheet'].get('spells') or []) if x.get('classId') == 'druid']
+
+
+def counts(p):
+    t = p.inner_text('.fsc-z-on .fsc-zone-h .pill')
+    n, mx = re.findall(r'\d+', t)[:2]
+    return int(n), int(mx)
+
+
+def prepare_saz(p, saz):
+    """Saz (druide) : deux sorts en réserve (A, B) et le jeu préparé à un sort du maximum."""
+    lib = srd_spells(p)
+    have = {x['id'] for x in saz_spells(p, saz)}
+    free = [k for k in CANDIDATS if k not in have and k in lib]
+    a, b = free[0], free[1]
+    for k in (a, b):
+        act(p, saz, 'spellAdd', {'spell': lib[k], 'classId': 'druid'})
+    return a, b, free[2:], lib
+
+
+GEMME = "() => document.getAnimations().some((a) => a.effect && a.effect.target && a.effect.target.matches('.g2-slots .esp-pip-b'))"
+
+
+def onglet(p, tab, sel='.fsc-carte, .g2-empty, .fsc-prepa'):
+    p.click(f'label:has(input[name="g2tab"][value="{tab}"])'); settle(p, 500)
+    p.wait_for_selector(sel, timeout=8000)
+
+
+def drag_card(p, card_sel, zone):
+    src = p.locator(card_sel).first
+    src.scroll_into_view_if_needed(); settle(p, 120)
+    a = src.locator('.fsc-ecole').bounding_box()
+    p.mouse.move(a['x'] + 10, a['y'] + a['height'] / 2)
+    p.mouse.down()
+    p.mouse.move(a['x'] + 24, a['y'] + a['height'] / 2 + 12, steps=3)
+    assert p.locator('.fsc-ghost').count() == 1, 'étiquette qui suit le pointeur'
+    dst = p.locator(f'.fsc-zone[data-fsc-drop="{zone}"]')
+    bb = dst.bounding_box()
+    vh = p.evaluate('innerHeight')
+    x = bb['x'] + bb['width'] / 2
+    y = min(max(bb['y'] + 40, 160), vh - 100)
+    p.mouse.move(x, y, steps=1)
+    p.mouse.move(x + 2, y, steps=1)
+    assert 'fsc-over' in (dst.get_attribute('class') or ''), 'zone survolée allumée'
+    p.mouse.up()
+    settle(p, 900)
+
+
+@test('fiche-sac-sorts : sorts en cartes (motif d’école, portée), préparer en glissant (le moteur compte, le serveur refuse au-delà), lancer en plein écran, gemme qui s’éteint (sarah, 1366 forge)', real=True)
+def t_sorts_cartes(b):
+    ctx, p = start(b, user='sarah', w=1366, h=900, theme='forge', reduced=False)
+    s0 = snap(p)
+    try:
+        saz = char_of(p, 'Saz')['id']
+        a, bb_, extra, lib = prepare_saz(p, saz)
+        p.evaluate("localStorage.removeItem('gdg.moment.at')")
+        view(p, 'sorts', saz)
+        p.locator('.fsc-vue label:has(input[value="cartes"])').click(); settle(p, 500)
+        assert p.evaluate("localStorage.getItem('gdg.sorts.vue')") == 'cartes'
+        onglet(p, 'all')
+        assert p.locator('.fsc-prepa .fsc-z-on').count() == 1 and p.locator('.fsc-prepa .fsc-z-off').count() == 1
+        # jeu préparé à un sort du maximum (gestes du moteur par l'API)
+        for _ in range(12):
+            n, mx = counts(p)
+            if n == mx - 1:
+                break
+            if n > mx - 1:
+                prepared = [x['id'] for x in saz_spells(p, saz) if x.get('prepared') and lib.get(x['id'], {}).get('lvl', 0) > 0 and x['id'] not in (a, bb_)]
+                act(p, saz, 'spellPrepare', {'id': prepared[-1], 'classId': 'druid', 'on': False})
+            else:
+                act(p, saz, 'spellAdd', {'spell': lib[extra.pop(0)], 'classId': 'druid', 'prepared': True})
+            p.reload(); p.wait_for_selector('.view-sorts', timeout=10000); settle(p, 500)
+            onglet(p, 'all', '.fsc-prepa')
+        assert counts(p) == (mx - 1, mx), counts(p)
+        card_a = f'.fsc-z-off .fsc-carte[data-key="sc-druid-{a}"]'
+        assert p.locator(card_a).count() == 1, 'A en réserve'
+        assert p.locator(f'{card_a} svg.fsc-motif-svg').count() == 1, 'motif d’école'
+        assert p.locator(f'{card_a} .fsc-nom').get_attribute('data-peek') == f'sort:{a}', 'aperçu du sort gardé sur le nom'
+        contrast_ok(p, '.fsc-prepa, .fsc-outils, .g2-filters', 'cartes forge')
+        no_overflow(p, 'cartes 1366')
+        shot(p, 'fss_sorts_preparer_forge_1366')
+        # glisser A dans le jeu : préparé
+        drag_card(p, card_a, 'on')
+        assert p.locator(f'.fsc-z-on .fsc-carte[data-key="sc-druid-{a}"]').count() == 1, 'A dans le jeu'
+        assert counts(p) == (mx, mx)
+        assert next(x for x in saz_spells(p, saz) if x['id'] == a).get('prepared')
+        # glisser B : le jeu est plein, le moteur refuse (même message que le serveur)
+        drag_card(p, f'.fsc-z-off .fsc-carte[data-key="sc-druid-{bb_}"]', 'on')
+        assert re.search(r'Already \d+ of \d+ spells prepared', p.inner_text('#toasts')), p.inner_text('#toasts')
+        assert p.locator(f'.fsc-z-off .fsc-carte[data-key="sc-druid-{bb_}"]').count() == 1, 'B reste en réserve'
+        r = api(p, 'POST', f'/api/campaigns/{cid(p)}/characters/{saz}/actions', {'action': 'spellPrepare', 'args': {'id': bb_, 'classId': 'druid', 'on': True}})
+        assert r['status'] == 400 and 'Already' in r['body']['error']['message'], r
+        settle(p, 200); p.errors[:] = [e for e in p.errors if 'status of 400' not in e]  # le refus attendu
+        # glisser A vers la réserve : retiré
+        drag_card(p, f'.fsc-z-on .fsc-carte[data-key="sc-druid-{a}"]', 'off')
+        assert not next(x for x in saz_spells(p, saz) if x['id'] == a).get('prepared'), 'retiré en glissant'
+        act(p, saz, 'spellPrepare', {'id': a, 'classId': 'druid', 'on': True})
+        # carte entière
+        p.reload(); p.wait_for_selector('.view-sorts', timeout=10000); settle(p, 600)
+        onglet(p, 'all', '.fsc-prepa')
+        p.click(f'.fsc-carte[data-key="sc-druid-{a}"] .fsc-nom')
+        sheet_open(p, 'dialog.sheet[open].fsc-feuille')
+        assert p.locator('dialog.sheet[open] .fsc-pleine .g2-sptext, dialog.sheet[open] .fsc-pleine .muted').count() >= 1
+        p.keyboard.press('Escape'); settle(p, 300)
+        # « Prêts » : lancer A au niveau 1 → plein écran, la gemme s'éteint
+        onglet(p, 'ready')
+        used0 = p.locator('.g2-slots [data-key="sl-1"] .esp-pip-b:not(.on)').count()
+        p.click(f'.fsc-jeu .fsc-carte[data-key="sc-druid-{a}"] .fsc-lancer')
+        sheet_open(p)
+        p.locator('dialog.sheet[open] label.g2-way:has(input[value="slot-1"])').click(); settle(p, 150)
+        p.click('dialog.sheet[open] [data-sa="go"]')
+        p.wait_for_selector('.fsc-lance', timeout=4000)
+        assert lib[a]['n'] in p.inner_text('.fsc-lance'), p.inner_text('.fsc-lance')
+        assert p.locator('.fsc-lance .fsc-l-gemmes i.part').count() == 1, 'la gemme dépensée'
+        p.wait_for_timeout(900)
+        shot(p, 'fss_sorts_lance_forge_1366')
+        assert 'level 1 slot spent' in p.inner_text('#fss-live'), p.inner_text('#fss-live')
+        assert p.evaluate("Number(localStorage.getItem('gdg.moment.at'))") > 0, 'grand moment compté'
+        p.locator('.fsc-lance').click()
+        p.wait_for_function(GEMME, timeout=3000)
+        p.wait_for_selector('.fsc-lance', state='detached', timeout=3000)
+        assert p.locator('.g2-slots [data-key="sl-1"] .esp-pip-b:not(.on)').count() == used0 + 1, 'une gemme de niveau 1 éteinte'
+        # un second lancer dans la minute : un simple éclat (pas de plein écran)
+        p.click(f'.fsc-jeu .fsc-carte[data-key="sc-druid-{a}"] .fsc-lancer')
+        sheet_open(p)
+        p.click('dialog.sheet[open] [data-sa="go"]')
+        p.wait_for_function(GEMME, timeout=3000)
+        assert p.locator('.fsc-lance').count() == 0, 'un grand moment par minute au plus'
+        clean(p); assert_clean(p, 'sorts 1366')
+    finally:
+        restore(p, s0)
+        ctx.close()
+
+
+@test('fiche-sac-sorts : sorts en cartes au téléphone (sarah, 390 atlas) : bascule retenue, filtre de portée, préparer au clavier, lancer (Animations réduites : éclat)', real=True)
+def t_sorts_cartes_390(b):
+    ctx, p = start(b, user='sarah', w=390, h=844, theme='atlas', reduced=True)
+    s0 = snap(p)
+    try:
+        saz = char_of(p, 'Saz')['id']
+        a, bb_, extra, lib = prepare_saz(p, saz)
+        view(p, 'sorts', saz)
+        p.locator('.fsc-vue label:has(input[value="cartes"])').click(); settle(p, 500)
+        p.reload(); p.wait_for_selector('.view-sorts', timeout=10000); settle(p, 700)
+        assert p.locator('.g2-sp-lists.fsc-cartes').count() == 1, 'cartes retenues sur l’appareil'
+        # filtre de portée : « 35 to 120 ft » ne garde que des sorts de cette portée (A et B en sont)
+        onglet(p, 'all', '.fsc-prepa')
+        tous = p.locator('.fsc-carte').count()
+        p.select_option('#g2-rng', 'mid'); settle(p, 500)
+        brefs = p.locator('.fsc-carte .fsc-bref').all_inner_texts()
+        pieds = [int(m.group(1)) for m in (re.search(r'(\d+) feet', x) for x in brefs) if m]
+        assert len(pieds) == len(brefs) and all(35 <= f <= 120 for f in pieds) and 2 <= len(brefs) < tous, brefs
+        assert p.locator(f'.fsc-carte[data-key="sc-druid-{a}"]').count() == 1
+        p.select_option('#g2-rng', 'all'); settle(p, 400)
+        # préparer au clavier : le bouton « Prepared » de la carte (même règle que la liste)
+        n, mx = counts(p)
+        if n >= mx:
+            prepared = [x['id'] for x in saz_spells(p, saz) if x.get('prepared') and lib.get(x['id'], {}).get('lvl', 0) > 0]
+            for k in prepared[: n - mx + 1]:
+                act(p, saz, 'spellPrepare', {'id': k, 'classId': 'druid', 'on': False})
+            p.reload(); p.wait_for_selector('.view-sorts', timeout=10000); settle(p, 600)
+            onglet(p, 'all', '.fsc-prepa')
+        chip = p.locator(f'.fsc-carte[data-key="sc-druid-{a}"] .fsc-prep')
+        chip.focus(); p.keyboard.press('Enter'); settle(p, 900)
+        assert next(x for x in saz_spells(p, saz) if x['id'] == a).get('prepared'), 'préparé au clavier'
+        assert p.locator(f'.fsc-z-on .fsc-carte[data-key="sc-druid-{a}"]').count() == 1
+        no_overflow(p, 'cartes 390')
+        contrast_ok(p, '.fsc-prepa, .fsc-outils, .g2-filters', 'cartes atlas')
+        shot(p, 'fss_sorts_cartes_atlas_390', full_page=True)
+        # lancer avec les animations réduites : pas de plein écran, la gemme s'éteint (éclat)
+        onglet(p, 'ready')
+        p.click(f'.fsc-jeu .fsc-carte[data-key="sc-druid-{a}"] .fsc-lancer')
+        sheet_open(p)
+        p.click('dialog.sheet[open] [data-sa="go"]')
+        p.wait_for_function(GEMME, timeout=3000)
+        assert p.locator('.fsc-lance').count() == 0, 'animations réduites : un simple éclat'
+        clean(p); assert_clean(p, 'sorts 390')
+    finally:
+        restore(p, s0)
+        ctx.close()
+
+
+# ------------------------------------------------------------------------------------------------ VP9 : contraste
+FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne']
+
+
+@test('fiche-sac-sorts : contraste AA des huit familles (en-tête parchemin, sceaux, rareté, grille et silhouette du sac, cartes de sort), 1366', real=True)
+def t_contraste(b):
+    ctx, p = start(b, w=1366, h=900)
+    ctx2, q = start(b, user='sarah', w=1366, h=900)
+    s0, s1 = snap(p), snap(q)
+    try:
+        tobin = char_of(p, 'Tobin')['id']
+        add_items(p, tobin)
+        p.evaluate("localStorage.setItem('gdg.sac.vue', 'grille')")
+        saz = char_of(q, 'Saz')['id']
+        a, _, _, _ = prepare_saz(q, saz)
+        q.evaluate("localStorage.setItem('gdg.sorts.vue', 'cartes')")
+        bad = []
+        for fam in FAMILLES:
+            set_prefs(p, theme=fam); set_prefs(q, theme=fam)
+            view(p, 'fiche', tobin)
+            bad += [f'{fam} fiche : {x}' for x in low_contrast(p, '.fss-h-pt, .fd-classline, .view-fiche .esp-abil-b, .view-fiche li[data-rarity]')]
+            view(p, 'sac', tobin, '.fss-grille')
+            bad += [f'{fam} sac : {x}' for x in low_contrast(p, '.fss-grille, .fss-equip, .g1-carry')]
+            view(q, 'sorts', saz)
+            onglet(q, 'all', '.fsc-prepa')
+            bad += [f'{fam} sorts : {x}' for x in low_contrast(q, '.fsc-prepa, .fsc-outils, .g2-slots')]
+        assert not bad, bad[:12]
+    finally:
+        restore(p, s0); restore(q, s1)
+        ctx.close(); ctx2.close()
+
+
 # ------------------------------------------------------------------------------------------------ débordement
 @test('fiche-sac-sorts : aucun débordement de 360 à 1366 px (fiche, sac en grille, sorts), deux familles', real=True)
 def t_largeurs(b):

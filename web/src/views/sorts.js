@@ -12,7 +12,7 @@ import {
 import { useSrd, srdData, flowSheet, seg, spellCardHtml, spellTags, spellBrief, spellName, spellLevelText } from './_perso-ui.js';
 import { guidedLevelUp } from './_perso-niveau.js';
 import './_perso-creation.js';
-import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING, FEATURE_SPELLS, castBlocked, spellcastingOf } from '../../../shared/rules/index.js';
+import { changeRuleText, concentrationLabel, normalizeSheet, getClass, LAND_TYPES, ABILITIES, SPELLCASTING, FEATURE_SPELLS, castBlocked, spellcastingOf, derive } from '../../../shared/rules/index.js';
 import { dataUrl } from '../../../shared/rulesets.js';
 import { versionFile } from './_perso-classique-logic.js';
 import { pips } from './_espace-logic.js';
@@ -20,6 +20,9 @@ import { hiddenRefs } from '../core/ruleset.js';
 import { withoutHidden } from './_masquer-logic.js';
 import { printBtn } from './_imprimer-logic.js';
 import { peekKnown } from './_peek.js';
+// 3.1 (lot 5, JO2) : sorts en cartes (motif d'école, préparer en glissant, plein écran au lancement), filtre de portée
+import { jeuHtml, carteHtml, preparerHtml, ouvrirCarte, lancerEnGrand, brancherGlisserSorts } from './_sorts-cartes.js';
+import { PORTEES, filtrePortee, vueSorts, retenirVueSorts, jeuEtReserve } from './_sorts-cartes-logic.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const LIMIT = 40;
@@ -135,9 +138,24 @@ function filters(ctx) {
     <label class="sr" for="g2-lv">${th('g2.sp.levelFilter')}</label>
     <select id="g2-lv" data-bind="lv" aria-label="${th('g2.sp.levelFilter')}"><option value="all"${lv === 'all' ? ' selected' : ''}>${th('g2.sp.allLevels')}</option><option value="cantrip"${lv === 'cantrip' ? ' selected' : ''}>${th('g2.sp.cantrips')}</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}"${String(lv) === String(n) ? ' selected' : ''}>${th('g2.sp.level', { n })}</option>`).join('')}</select>
     <button type="button" class="chip${ctx.ui.conc ? ' on' : ''}" aria-pressed="${!!ctx.ui.conc}" data-a="g2-flt" data-k="conc">${icon('focus')}<span>${esc(ctx.termText('Concentration', 'Concentration'))}</span></button>
-    <button type="button" class="chip${ctx.ui.rit ? ' on' : ''}" aria-pressed="${!!ctx.ui.rit}" data-a="g2-flt" data-k="rit">${icon('clock')}<span>${esc(ctx.termText('Ritual', 'Rituel'))}</span></button></div>`;
+    <button type="button" class="chip${ctx.ui.rit ? ' on' : ''}" aria-pressed="${!!ctx.ui.rit}" data-a="g2-flt" data-k="rit">${icon('clock')}<span>${esc(ctx.termText('Ritual', 'Rituel'))}</span></button>
+    ${porteeSelect(ctx)}</div>`;
+}
+/** 3.1 (JO2) : filtre « Portée » (personnelle, contact, proche, moyenne, longue). */
+function porteeSelect(ctx) {
+  const { th, esc } = ctx;
+  const r = PORTEES.includes(ctx.ui.rng) ? ctx.ui.rng : 'all';
+  const lib = (k) => (k === 'self' ? ctx.termText('Self', 'Personnelle') : k === 'touch' ? ctx.termText('Touch', 'Contact') : ctx.t('fss.sp.range.' + k));
+  return `<label class="sr" for="g2-rng">${esc(ctx.termText('Range', 'Portée'))}</label><select id="g2-rng" class="fsc-rng" data-bind="rng" aria-label="${esc(ctx.termText('Range', 'Portée'))}"><option value="all"${r === 'all' ? ' selected' : ''}>${th('fss.sp.range.all')}</option>${PORTEES.map((k) => `<option value="${k}"${r === k ? ' selected' : ''}>${esc(lib(k))}</option>`).join('')}</select>`;
 }
 const flt = (ctx) => ({ q: ctx.ui.q, level: ctx.ui.lv, conc: !!ctx.ui.conc, ritual: !!ctx.ui.rit });
+/** Recherche, niveau, concentration, rituel (filterSpells) puis portée. */
+const filtre = (ctx, list) => filtrePortee(filterSpells(list, flt(ctx)), ctx.ui.rng);
+/** 3.1 (JO2) : cartes ou liste, retenu sur l'appareil. */
+function bascule(ctx) {
+  const v = vueSorts();
+  return `<span class="seg sm fsc-vue" role="radiogroup" aria-label="${ctx.th('fss.sp.view')}" data-key="fsc-vue">${['cartes', 'liste'].map((x) => `<label><input type="radio" name="fsc-vue" value="${x}" data-a="fsc-vue"${v === x ? ' checked' : ''}><span>${ctx.icon(x === 'cartes' ? 'grid' : 'menu')}${ctx.th('fss.sp.view.' + x)}</span></label>`).join('')}</span>`;
+}
 
 // ------------------------------------------------------------ rendu
 function render(ctx) {
@@ -152,7 +170,7 @@ function render(ctx) {
   }
   const own = c.access === 'owner' && ctx.role !== 'guest';
   // autre personnage : onglet, classe et filtres repartent de zéro (« Prêts », sans recherche)
-  if (ctx.ui.char !== c.id) Object.assign(ctx.ui, { char: c.id, tab: 'ready', cls: null, q: '', lv: 'all', conc: false, rit: false, more: false, open: null });
+  if (ctx.ui.char !== c.id) Object.assign(ctx.ui, { char: c.id, tab: 'ready', cls: null, q: '', lv: 'all', conc: false, rit: false, rng: 'all', more: false, open: null });
   const data = useSrd(ctx, spellFile(c));
   const srd = Array.isArray(data.data) ? data.data : [];
   const m = spellBookModel(c.sheet, srd);
@@ -171,14 +189,22 @@ function render(ctx) {
   const tabs = `<div class="g2-tabs" data-key="tabs">${seg('g2tab', [['ready', ctx.t('g2.sp.tab.ready')], ['all', ctx.t(m.classes.some((g) => g.status.spellbook) && cls === 'wizard' ? 'g2.sp.tab.book' : 'g2.sp.tab.all')], ...(own ? [['add', ctx.t('g2.sp.tab.add')]] : [])], tab, ctx.t('g2.sp.tabs'), { full: true, a: 'g2-tabr' })}</div>`;
   let body;
   const g = m.classes.find((x) => x.status.classId === cls);
+  // 3.1 (JO2) : cartes (sauf « Ajouter », qui reste une liste de la classe) ; le glisser lit le modèle de ce rendu
+  const cartes = vueSorts() === 'cartes' && tab !== 'add';
+  if (cartes && own) {
+    brancherGlisserSorts({
+      trouver: (id, classId) => trouverSort(m, id, classId),
+      preparer: (v, classId, on) => act(ctx, curChar(ctx), 'spellPrepare', { id: v.id, classId: classId || undefined, on }),
+    });
+  }
   if (data.loading && tab === 'add') body = skel(4);
   else if (cls === '__other' || !g) {
     // sorts hors classe : objets, dons, espèce (Initié à la magie, lignages…), parchemins
-    const items = sortSpells(filterSpells(m.other, flt(ctx)), ctx.lang);
+    const items = sortSpells(filtre(ctx, m.other), ctx.lang);
     if (tab === 'add') {
-      const all = sortSpells(filterSpells(addable(ctx, srd).map((r) => ({ ...spellVm(r), owned: m.other.some((x) => x.id === r.id) })), flt(ctx)), ctx.lang);
+      const all = sortSpells(filtre(ctx, addable(ctx, srd).map((r) => ({ ...spellVm(r), owned: m.other.some((x) => x.id === r.id) }))), ctx.lang);
       body = `<p class="hint">${th('g2.sp.addOtherHint')}</p>${listHtml(ctx, all, { classId: '', own, mode: 'add' }, 'g2.sp.noMatch')}`;
-    } else body = grouped(ctx, items, { classId: '', own, mode: tab }, 'g2.sp.noOther');
+    } else body = cartes ? jeuHtml(ctx, items, { classId: '', own, mode: tab }, 'g2.sp.noOther') : grouped(ctx, items, { classId: '', own, mode: tab }, 'g2.sp.noOther');
     body = `${otherDc(ctx, c, m)}${body}`;
   } else {
     const st = g.status;
@@ -187,22 +213,38 @@ function render(ctx) {
     if (tab === 'ready') {
       const ready = [...g.cantrips, ...g.prepared];
       const rituals = wizard ? g.book.filter((v) => v.ritual) : [];
-      body = grouped(ctx, sortSpells(filterSpells(ready, flt(ctx)), ctx.lang), { classId: st.classId, own, mode: 'ready' }, 'g2.sp.noneReady')
-        + (rituals.length ? `<h3 class="g2-lvh">${esc(ctx.termText('Ritual Adept', 'Adepte rituel'))} <small class="muted">${th('g2.sp.ritualBook')}</small></h3><ul class="g2-splist">${sortSpells(filterSpells(rituals, flt(ctx)), ctx.lang).map((v) => spellRow(ctx, v, { classId: st.classId, own, mode: 'ready' })).join('')}</ul>` : '');
+      const opts = { classId: st.classId, own, mode: 'ready' };
+      const rit = sortSpells(filtre(ctx, rituals), ctx.lang);
+      const ritH = `<h3 class="g2-lvh">${esc(ctx.termText('Ritual Adept', 'Adepte rituel'))} <small class="muted">${th('g2.sp.ritualBook')}</small></h3>`;
+      body = cartes
+        ? jeuHtml(ctx, sortSpells(filtre(ctx, ready), ctx.lang), opts, 'g2.sp.noneReady') + (rit.length ? `${ritH}<ul class="fsc-jeu" data-key="clv-rit">${rit.map((v) => carteHtml(ctx, v, opts)).join('')}</ul>` : '')
+        : grouped(ctx, sortSpells(filtre(ctx, ready), ctx.lang), opts, 'g2.sp.noneReady')
+          + (rituals.length ? `${ritH}<ul class="g2-splist">${rit.map((v) => spellRow(ctx, v, opts)).join('')}</ul>` : '');
     } else if (tab === 'all') {
       const all = [...g.cantrips, ...g.prepared, ...g.book, ...g.known];
-      body = grouped(ctx, sortSpells(filterSpells(all, flt(ctx)), ctx.lang), { classId: st.classId, own, mode: 'all', full, wizard }, 'g2.sp.noneMine');
+      if (cartes) {
+        // 3.1 (JO2) : le jeu préparé et la réserve côte à côte ; glisser d'une zone à l'autre prépare ou retire
+        const { jeu, reserve } = jeuEtReserve(g);
+        body = preparerHtml(ctx, sortSpells(filtre(ctx, jeu), ctx.lang), sortSpells(filtre(ctx, reserve), ctx.lang), st, { classId: st.classId, own, wizard });
+      } else body = grouped(ctx, sortSpells(filtre(ctx, all), ctx.lang), { classId: st.classId, own, mode: 'all', full, wizard }, 'g2.sp.noneMine');
     } else {
       const rec = new Set([...(classIdRec(st.classId).cantrips || []), ...(classIdRec(st.classId).spells || [])]);
       const add = classAddList(c.sheet, st.classId, addable(ctx, srd)).map((v) => (rec.has(v.id) ? { ...v, rec: true } : v));
-      body = `<p class="hint">${th(wizard ? 'g2.sp.addHintBook' : 'g2.sp.addHint', { max: st.maxSpellLevel })}</p>${listHtml(ctx, sortSpells(filterSpells(add, flt(ctx)), ctx.lang), { classId: st.classId, own, mode: 'add', full, wizard }, 'g2.sp.noMatch')}`;
+      body = `<p class="hint">${th(wizard ? 'g2.sp.addHintBook' : 'g2.sp.addHint', { max: st.maxSpellLevel })}</p>${listHtml(ctx, sortSpells(filtre(ctx, add), ctx.lang), { classId: st.classId, own, mode: 'add', full, wizard }, 'g2.sp.noMatch')}`;
     }
   }
+  const outils = clsChips || tab !== 'add' ? `<div class="row fsc-outils" data-key="fsc-outils">${clsChips}${tab === 'add' ? '' : bascule(ctx)}</div>` : '';
   const classCards = m.classes.filter((x) => x.status.classId === cls || classIds.length === 1).map((x) => classCard(ctx, c, x, own)).join('');
   const intro = none ? `<section class="card empty" data-key="nocaster"><p>${icon('wand')}</p><p><b>${th('g2.sp.noneCasterTitle')}</b></p><p>${th('g2.sp.noneCaster')}</p></section>` : '';
   return `${head}${concBanner(ctx, c, own)}${blockedBanner(ctx, m)}${sync}${intro}<div class="g2-sp-grid" data-key="grid"><div class="g2-sp-side">${classCards}${slotsCard(ctx, c, d, own)}</div>
-    <section class="card g2-sp-lists" data-key="lists" aria-label="${th('g2.sp.lists')}">${tabs}${clsChips}${filters(ctx)}<div class="g2-sp-body" data-key="body-${esc(tab)}-${esc(cls)}" aria-live="polite">${body}</div></section></div>
+    <section class="card g2-sp-lists${cartes ? ' fsc-cartes' : ''}" data-key="lists" aria-label="${th('g2.sp.lists')}">${tabs}${outils}${filters(ctx)}<div class="g2-sp-body" data-key="body-${esc(tab)}-${esc(cls)}" aria-live="polite">${body}</div></section></div>
     <p class="xsmall muted g2-srd">${th('g2.srd')}</p>`;
+}
+/** Modèle d'un sort de la fiche (classe donnée, ou hors classe). */
+function trouverSort(m, id, classId) {
+  const g = classId ? m.classes.find((x) => x.status.classId === classId) : null;
+  const all = g ? [...g.cantrips, ...g.prepared, ...g.book, ...g.known] : m.other;
+  return all.find((x) => x.id === id) || null;
 }
 const classIdRec = (id) => ({ ...(SPELL_REC[id] || {}) });
 /** Sorts proposés à l'ajout : sans les fiches masquées par le MJ pour un joueur (settings.hiddenRefs) ; les sorts déjà sur la fiche ne changent pas. */
@@ -229,7 +271,15 @@ async function castFlow(ctx, c, id, classId, ghost) {
   const base = { ...(ghost ? { spell: srd.find((r) => r.id === id) } : { id }), ...(classId ? { classId } : {}) };
   if (!v.cast?.ok) { ctx.toast(v.cast?.reason === 'not-prepared' ? ctx.t('g2.sp.whyNotPrepared') : ctx.t('g2.sp.whyNoSlot'), { type: 'warn' }); return; }
   // sort mineur : rien à dépenser, un geste suffit
-  if (v.level === 0) { await act(ctx, c, 'cast', base, { sound: 'ok' }); return; }
+  // 3.1 (JO2) : lancé, la carte passe en plein écran (grand moment) et la gemme de l'emplacement s'éteint
+  const lance = async (args) => {
+    const avant = derive(c.sheet);
+    const r = await act(ctx, c, 'cast', args, { sound: 'ok' });
+    const apres = curChar(ctx)?.sheet;
+    if (r && apres) lancerEnGrand(v, avant, derive(apres));
+    return r;
+  };
+  if (v.level === 0) { await lance(base); return; }
   const ways = castWays(c.sheet, v);
   const st = { way: (ways.find((w) => w.kind === 'atwill') || ways.find((w) => w.kind === 'slot') || ways.find((w) => w.kind === 'pact') || ways[0])?.key };
   const n = normalizeSheet(c.sheet);
@@ -256,7 +306,7 @@ async function castFlow(ctx, c, id, classId, ghost) {
     title: `${ctx.icon('wand')} ${ctx.th('g2.cast.title', { name: lab })}`, render,
     handlers: {
       way: (el, s) => { st.way = el.value; s.redraw(); },
-      go: async (b, s) => { const w = ways.find((x) => x.key === st.way); if (!w) return; s.close(true); await act(ctx, c, 'cast', { ...base, ...w.args }, { sound: 'ok' }); },
+      go: async (b, s) => { const w = ways.find((x) => x.key === st.way); if (!w) return; s.close(true); await lance({ ...base, ...w.args }); },
     },
   });
 }
@@ -274,6 +324,14 @@ export default {
     'g2-cls': (el, ctx) => ctx.set({ cls: el.dataset.cls, more: false }),
     'g2-flt': (el, ctx) => ctx.set({ [el.dataset.k]: !ctx.ui[el.dataset.k] }),
     'g2-more': (el, ctx) => ctx.set({ more: true }),
+    // 3.1 (JO2) : cartes ou liste ; carte entière d'un sort
+    'fsc-vue': (el, ctx) => { retenirVueSorts(el.value); ctx.set({ open: null }); },
+    'fsc-ouvrir': async (el, ctx) => {
+      const c = curChar(ctx);
+      if (!c?.sheet) return;
+      const v = trouverSort(spellBookModel(c.sheet, await srdData(spellFile(c))), el.dataset.id, el.dataset.cls || '');
+      if (v) ouvrirCarte(ctx, v);
+    },
     'g2-open': (el, ctx) => ctx.set({ open: ctx.ui.open === el.dataset.keyId ? null : el.dataset.keyId }),
     'g2-conc-off': (el, ctx) => act(ctx, curChar(ctx), 'concentration', { on: false }),
     'g2-slot': (el, ctx) => act(ctx, curChar(ctx), el.dataset.on === '1' ? 'useSlot' : 'recoverSlot', { level: Number(el.dataset.l) }),
@@ -319,5 +377,5 @@ export default {
     },
     'g2-lvl': (el, ctx) => { const c = curChar(ctx); if (c) (hooks.guidedLevelUp || guidedLevelUp)(ctx, c); },
   },
-  binds: { q: (_v, ctx) => { ctx.ui.more = false; }, lv: (_v, ctx) => { ctx.ui.more = false; } },
+  binds: { q: (_v, ctx) => { ctx.ui.more = false; }, lv: (_v, ctx) => { ctx.ui.more = false; }, rng: (_v, ctx) => { ctx.ui.more = false; } },
 };

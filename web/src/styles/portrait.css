@@ -10,6 +10,7 @@
 .pt-in { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; background: var(--surface2);
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent); }
 .pt-svg, .pt-img { display: block; width: 100%; height: 100%; }
+.pt-svg { color: var(--ink); } /* le dessin a ses couleurs ; currentColor (contours éventuels) reste lisible */
 .pt-img { object-fit: cover; }
 
 /* tailles (52 px : la taille historique) */

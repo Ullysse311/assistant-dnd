@@ -6,22 +6,9 @@
      le joueur a réglé « Grands moments : un simple éclat ») ;
    - éclat : la case ou la ligne de l'objet brille un instant ;
    - « Animations : Aucune » : rien ne bouge, la phrase est dite au lecteur d'écran (et montrée dans un message). */
-import { gateMoment } from '../../../shared/cinema.js';
-import { userPrefs } from '../core/prefs.js';
-import { motionLevel } from '../core/theme.js';
 import { esc } from '../core/util.js';
 import { t } from '../core/i18n.js';
-
-const MOMENT_KEY = 'gdg.moment.at';
-const dernier = () => { try { const v = Number(localStorage.getItem(MOMENT_KEY)); return v > 0 ? v : null; } catch (e) { return null; } };
-const marquer = () => { try { localStorage.setItem(MOMENT_KEY, String(Date.now())); } catch (e) { /* stockage refusé */ } };
-
-function dire(texte) {
-  let lr = document.getElementById('fss-live');
-  if (!lr) { lr = document.createElement('div'); lr.id = 'fss-live'; lr.className = 'sr'; lr.setAttribute('aria-live', 'polite'); document.body.appendChild(lr); }
-  lr.textContent = '';
-  setTimeout(() => { lr.textContent = texte; }, 30);
-}
+import { sorteMoment, dire } from './_fss-moment.js';
 
 /**
  * Joue la révélation des objets `items` (déjà identifiés). nom(it) : nom à montrer ; rarete(it) : texte de rareté.
@@ -32,11 +19,8 @@ export function reveler(items, { nom, rarete, toast } = {}) {
   const it = items[0];
   const phrase = t('fss.sac.revealed', { name: nom(it) });
   dire(phrase);
-  const motion = motionLevel();
-  if (motion === 'none') { toast?.(phrase, { type: 'ok' }); return 'none'; }
-  let reduce = motion === 'reduced';
-  try { reduce = reduce || userPrefs().diceMoments === 'flash'; } catch (e) { /* préférences absentes */ }
-  const sorte = gateMoment(dernier(), Date.now(), { reduce });
+  const sorte = sorteMoment();
+  if (sorte === 'none') { toast?.(phrase, { type: 'ok' }); return 'none'; }
   const eclat = () => {
     for (const x of items) {
       const el = document.querySelector(`[data-key="gt-${CSS.escape(x.id)}"], [data-key="it-${CSS.escape(x.id)}"]`);
@@ -44,7 +28,6 @@ export function reveler(items, { nom, rarete, toast } = {}) {
     }
   };
   if (sorte === 'flash') { eclat(); return 'flash'; }
-  marquer();
   const layer = document.createElement('div');
   layer.className = 'fss-rev';
   layer.setAttribute('role', 'presentation');

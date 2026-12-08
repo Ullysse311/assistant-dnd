@@ -55,8 +55,8 @@ html.fss-glisse .fss-slot:not(.fss-ok) { opacity: .55; }
 .fss-tile.eq { border-color: color-mix(in oklch, var(--brand) 60%, var(--line)); }
 .fss-t-b { width: 100%; min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 10px 6px 8px;
   background: none; border: 0; border-radius: inherit; color: var(--ink); font: inherit; cursor: pointer; text-align: center; }
-.fss-ic { width: 32px; height: 32px; color: color-mix(in oklch, var(--brand) 75%, var(--ink)); flex: none; }
-.view-sac li.fss-tile[data-rarity] .fss-ic { color: color-mix(in oklch, var(--fss-rar) 80%, var(--ink)); }
+.fss-ic { width: 32px; height: 32px; color: color-mix(in oklch, var(--brand) 50%, var(--ink)); flex: none; }
+.view-sac li.fss-tile[data-rarity] .fss-ic { color: color-mix(in oklch, var(--fss-rar) 60%, var(--ink)); }
 .fss-t-n { font-size: .84rem; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .fss-t-q { position: absolute; top: 4px; left: 6px; font-size: .78rem; color: var(--muted); }
 .fss-t-ch { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
