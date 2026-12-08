@@ -1,7 +1,7 @@
 /* Famille « Forge » (3.0) : pierre taillée, métal et braise qui couve. Grain de pierre, liseré de métal chauffé sous
    l'en-tête, boutons principaux qui rougeoient. Titres en Metamorphous (grands titres seulement), texte en Alegreya Sans.
-   Thèmes : Forge (braise), Tobin « Lefty » (laiton). */
-.theme-forge, .theme-tobin {
+   Thèmes : Forge (braise), Tobin « Lefty » (laiton), Ren (braise infernale, blé mûr). */
+.theme-forge, .theme-tobin, .theme-ren {
   color-scheme: dark;
   --bg: oklch(.224 .004 48.6);
   --matiere: var(--grain-pierre);
@@ -34,5 +34,7 @@
 }
 .theme-forge { --teinte: 51; --chroma: .15; --teinte-2: 60; --chroma-2: .14; }
 .theme-tobin { --teinte: 85; --chroma: .11; --teinte-2: 85; --chroma-2: .06; }
+/* Ren (3.0) : guerrier tieffelin venu des champs, à la lame ardente : braise infernale, ornements couleur de blé mûr */
+.theme-ren { --teinte: 36; --chroma: .16; --teinte-2: 88; --chroma-2: .12; }
 /* braise : les boutons principaux rougeoient légèrement */
-:is(.theme-forge, .theme-tobin) .btn.primary { box-shadow: var(--reflet), 0 0 14px color-mix(in oklch, var(--brand) 30%, transparent); }
+:is(.theme-forge, .theme-tobin, .theme-ren) .btn.primary { box-shadow: var(--reflet), 0 0 14px color-mix(in oklch, var(--brand) 30%, transparent); }

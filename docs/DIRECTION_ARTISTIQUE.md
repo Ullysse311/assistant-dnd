@@ -16,9 +16,9 @@ Trois principes tiennent tout le reste :
 
 ## 2. Les huit familles de thèmes
 
-Les 20 thèmes de la 2.x sont regroupés en **8 familles**. Une famille fixe la structure : fond et matière, surfaces, encres, typographie, rayons, profondeur, ornements, en-tête. Un thème, c'est **une famille + une couleur d'accent** (et, au besoin, une seconde teinte pour l'en-tête et les ornements) : chaque joueur garde sa couleur, chaque effet n'est réglé et vérifié que huit fois.
+Les 20 thèmes de la 2.x (21 avec Ren, ajouté en 3.0) sont regroupés en **8 familles**. Une famille fixe la structure : fond et matière, surfaces, encres, typographie, rayons, profondeur, ornements, en-tête. Un thème, c'est **une famille + une couleur d'accent** (et, au besoin, une seconde teinte pour l'en-tête et les ornements) : chaque joueur garde sa couleur, chaque effet n'est réglé et vérifié que huit fois.
 
-Les 20 noms de thème restent acceptés partout (préférences, personnages qui imposent un thème, aperçus) ; rien n'est migré. Une famille porte le nom de son thème « chef de file », et son fichier de styles aussi (`web/src/themes/<chef de file>.css`) : ce fichier contient la famille **et** les accents de ses thèmes. `core/theme.js` donne la famille de chaque thème (`THEMES[].famille`).
+Les noms de thème restent acceptés partout (préférences, personnages qui imposent un thème, aperçus) ; rien n'est migré. Une famille porte le nom de son thème « chef de file », et son fichier de styles aussi (`web/src/themes/<chef de file>.css`) : ce fichier contient la famille **et** les accents de ses thèmes. `core/theme.js` donne la famille de chaque thème (`THEMES[].famille`).
 
 | Famille (fichier) | Idée | Matière | Cartes | Thèmes (accent) |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ Les 20 noms de thème restent acceptés partout (préférences, personnages qui 
 | **Nuit** (`registre-nuit.css`) | le registre lu à la bougie, papier bleu de nuit | papier de nuit, grain doux | sombres | Registre de nuit (bleu pâle, cire rose), Sombre (sarcelle), Alyiosha (mousse) |
 | **Parchemin enluminé** (`grimoire.css`) | manuscrit enluminé, lettrines, or | parchemin, fibres et taches | claires | Grimoire enluminé (vermillon, or), Mass Baf' (rouille, en-tête vert), Buttercup (rose, bouton d'or) |
 | **Atlas** (`atlas.css`) | carte de cartographe, encre bleue sur papier sépia | papier de carte, quadrillage | claires | Atlas (bleu d'encre, rouge), Aldwyn (or, en-tête bleu ciel), Saz (mousse, terre) |
-| **Forge** (`forge.css`) | pierre taillée, métal, braise qui couve | pierre grenue | sombres | Forge (braise), Tobin « Lefty » (laiton) |
+| **Forge** (`forge.css`) | pierre taillée, métal, braise qui couve | pierre grenue | sombres | Forge (braise), Tobin « Lefty » (laiton), Ren (braise infernale, blé mûr) |
 | **Nuit féerique** (`feerique.css`) | bleu de minuit, argent, lucioles | velours constellé | sombres | Nuit féerique (lavande), Joe (violet, turquoise) |
 | **Taverne** (`taverne.css`) | comptoir de chêne, ardoise à la craie | bois et ardoise | sombres | Taverne (miel), Le Mimique (cramoisi, or), L'atelier de Lefty (ambre, cuir) |
 | **Antre du MJ** (`antre-mj.css`) | chêne sombre, parchemin à la bougie, cire | chêne et parchemin | claires sur fond sombre | L'antre du MJ (cire rouge, bougie), John (vert forêt, argent) |
@@ -47,7 +47,7 @@ Toutes les couleurs sont écrites en **OKLCH** (clarté perçue L, chroma C, tei
 
 ### Contraste
 
-Mesuré par `test/e2e/scenarios/test_themes.py` pour les 20 thèmes, le jour et en ambiance de nuit (couleurs normalisées en sRGB, OKLCH compris), et par la visite des écrans (`low_contrast`). Une matière ne compte pas comme fond « inconnu » : son grain est plafonné (voir 3) et la mesure se fait sur la couleur de la surface.
+Mesuré par `test/e2e/scenarios/test_themes.py` pour les 21 thèmes, le jour et en ambiance de nuit (couleurs normalisées en sRGB, OKLCH compris), et par la visite des écrans (`low_contrast`). Une matière ne compte pas comme fond « inconnu » : son grain est plafonné (voir 3) et la mesure se fait sur la couleur de la surface.
 
 ## 3. Matières (VP2)
 

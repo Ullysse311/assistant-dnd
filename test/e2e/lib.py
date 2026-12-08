@@ -23,9 +23,9 @@ os.makedirs(SHOTS, exist_ok=True)
 # navigateur : GDG_CHROME s'il est donné, sinon Chrome du système sous Linux, sinon le Chromium de Playwright (Windows, macOS)
 CHROME = os.environ.get('GDG_CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
 PASSWORD = 'grimoire-demo'
-# 18 thèmes : 14 de la planche Claude Design, John, l'antre du MJ, clair et sombre
+# 19 thèmes : 14 de la planche Claude Design, John, l'antre du MJ, Ren (3.0), clair et sombre
 THEMES = ['clair', 'sombre', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj', 'taverne', 'atelier-lefty', 'mimique',
-          'tobin', 'mass-baf', 'aldwyn', 'saz', 'alyiosha', 'joe', 'buttercup', 'john']
+          'tobin', 'mass-baf', 'aldwyn', 'saz', 'alyiosha', 'joe', 'buttercup', 'john', 'ren']
 
 # fresh : appelé avant le premier scénario « vrai serveur » de chaque fichier (run.py repart alors de données neuves)
 CFG = {'base': None, 'real': None, 'filter': '', 'verbose': False, 'fresh': None}

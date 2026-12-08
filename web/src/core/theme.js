@@ -30,6 +30,7 @@ export const THEMES = [
   { id: 'joe', group: 'perso', motif: 'spirale', dark: true, famille: 'feerique' },
   { id: 'buttercup', group: 'perso', motif: 'fleur', dark: false, famille: 'grimoire' },
   { id: 'john', group: 'perso', motif: 'feuille', dark: false, famille: 'antre-mj' },
+  { id: 'ren', group: 'perso', motif: 'epi', dark: true, famille: 'forge' },
 ];
 /** Les huit familles (3.0), dans l'ordre du choix du thème : claires puis sombres. */
 export const FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne'];

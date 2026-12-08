@@ -139,7 +139,7 @@ def t_contrast(b):
     ctx.close()
 
 
-@test('thèmes : les 20 thèmes sans débordement à 360, 390, 768 et 1366 px (fiche, bandeau, onglets ; captures)', real=True)
+@test('thèmes : les 21 thèmes sans débordement à 360, 390, 768 et 1366 px (fiche, bandeau, onglets ; captures)', real=True)
 def t_themes(b):
     files = {}
     for w, h in [(360, 740), (390, 844), (768, 1024), (1366, 900)]:
@@ -180,7 +180,7 @@ def t_themes(b):
     contact_sheet(files['n390'] + files['n1366'], 'planche_nuit', cols=3, width=300)
 
 
-@test('thèmes : bilan, vues (mode Personnaliser, Mes vues), aide, fiche et rail dans les 20 thèmes, à 390 et 1366 px : aucun débordement, contraste AA mesuré à l’écran (captures)', real=True)
+@test('thèmes : bilan, vues (mode Personnaliser, Mes vues), aide, fiche et rail dans les 21 thèmes, à 390 et 1366 px : aucun débordement, contraste AA mesuré à l’écran (captures)', real=True)
 def t_themes_22(b):
     files = {}
     lows = []

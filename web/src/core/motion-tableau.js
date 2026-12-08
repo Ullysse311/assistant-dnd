@@ -2,7 +2,7 @@
    étoiles, crêtes lointaines), le relief (silhouette propre à l'espace) et le titre (le h1 de l'écran). Au défilement,
    les plans glissent à des vitesses différentes et le titre se replie en douceur dans la barre du haut.
    - Dessin original, procédural (SVG en ligne, couleurs du thème par les feuilles de style : styles/mouvement.css « VP18 ») ;
-     un même espace donne toujours le même dessin (graine fixe), dans les vingt thèmes.
+     un même espace donne toujours le même dessin (graine fixe), dans tous les thèmes.
    - Défilement : animations liées au défilement CSS (animation-timeline: scroll()) ; repli JavaScript (une écoute passive,
      une écriture par image) là où le navigateur ne les a pas ; tableau fixe avec « Animations : réduites/aucune ».
    - Décoratif : aria-hidden, aucun clic pris, rien à l'impression. Logique pure : tableauSvg, ridge (testées sous Node). */
