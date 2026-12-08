@@ -156,6 +156,12 @@ Une seule corbeille pour toute la campagne (3.0, **☰ → Corbeille**). Ce que 
    - **Publier dans le journal** : une note publiée au groupe (liens vers les quêtes et le butin cités), modifiable ensuite comme toute note ; les joueurs sont prévenus et le relisent depuis **Session → Précédemment…** ou **Bilans de session**. Retirer ou remettre une ligne ensuite met aussi le journal à jour, sauf si tu as modifié le texte à la main (il est alors gardé, seuls les chiffres suivent). Avant publication, les joueurs ne voient rien.
    - **Statistiques** (onglet de **Bilans de session**) : toutes les sessions de la campagne en tuiles et en graphiques (jets, moyenne du d20 face aux 10,5 attendus, dégâts, créatures vaincues, or, temps de jeu ; **Voir les chiffres** sous chaque graphique), et une carte par joueur.
 
+### Dés en 3D et ralenti du soir (3.0)
+
+- **Sur l'écran de table**, les jets publics roulent en 3D dans leur carte, avec la même graine que chez le lanceur : le même dé, la même face. Un coup critique y montre la signature du joueur (et la tienne : **Ombres** par défaut pour le MJ, à changer dans **Réglages → Apparence des dés**).
+- **Choisir le moment du soir** : dans **Ce soir → Dés**, l'étoile au bout d'un jet public de l'historique (ou dans la carte **Ralenti du soir**) en fait le jet décisif de la session ; pendant une session en direct, une ligne « Ralenti du soir » s'ajoute au fil avec **Revoir au ralenti** pour toute la table. L'étoile pleine le retire. La carte propose aussi d'office les coups critiques publics de la session et le jet de dégâts qui a abattu le plus gros adversaire d'un combat. Seuls les jets publics tirés par l'appli se rejouent (ni les vrais dés, ni un jet privé ou « au MJ »).
+- **Chiffres flottants** : sur ton écran, les dégâts et les soins de chaque combattant jaillissent au-dessus de sa ligne et de son jeton (tu vois aussi ceux des PNJ aux PV cachés) ; chez les joueurs, seulement les PV qu'ils voient.
+
 ### Plan de session en scènes (2.9)
 <!-- aide: scenes -->
 

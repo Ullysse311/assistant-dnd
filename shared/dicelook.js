@@ -1,7 +1,8 @@
 /* Apparence des dés et lecture d'un jet pour l'affichage (module pur, sans DOM ni Node : serveur ET client).
-   - Apparence d'un joueur (user.prefs.diceLook = { color, style, ink }) : couleur (par défaut « Ma couleur »,
+   - Apparence d'un joueur (user.prefs.diceLook = { color, style, ink, sig }) : couleur (par défaut « Ma couleur »,
      user.prefs.color, sinon une couleur de la palette libre dans la campagne), matière (styles originaux dessinés en
-     SVG par le client) et couleur des chiffres (auto = la plus lisible sur la couleur).
+     SVG par le client) et couleur des chiffres (auto = la plus lisible sur la couleur) ; 3.0 : signature du critique
+     (flammes, givre, foudre, pétales, ombres), montrée à tous quand ce joueur fait un coup critique.
    - Réglages de l'écran de table pour les dés (settings.tvDice de la campagne, écrits par le MJ).
    - Nature d'un jet (attaque, dégâts, sauvegarde…) et liste des dés tirés (faces), y compris pour les jets anciens
      enregistrés avant que le moteur ne donne ses faces (lecture du détail « d20(12|7→12) + 2d6(3+4) »). */
@@ -17,6 +18,8 @@ export const DICE_STYLES = ['solid', 'marble', 'pearl', 'metal', 'glass', 'starr
 /** Couleur des chiffres : auto (la plus lisible), clair, sombre, or. */
 export const DICE_INKS = { auto: null, light: '#ffffff', dark: '#1b1b1f', gold: '#f4d35e' };
 export const DICE_INK_IDS = Object.keys(DICE_INKS);
+/** 3.0 (VP23) : signature du critique de chaque joueur (vue par tous : chez lui, chez les autres, sur l'écran de table). */
+export const DICE_SIGNATURES = ['flames', 'frost', 'lightning', 'petals', 'shadows'];
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 export const validColor = (v) => (typeof v === 'string' && HEX_RE.test(v.trim()) ? v.trim().toLowerCase() : null);
@@ -59,7 +62,9 @@ export function normalizeLook(raw, { color, seed = '', gm = false } = {}) {
   const style = DICE_STYLES.includes(r.style) ? r.style : gm ? 'starry' : 'solid';
   const ink = DICE_INK_IDS.includes(r.ink) ? r.ink : 'auto';
   const face = faceColor(c, style);
-  return { color: c, style, ink, inkHex: DICE_INKS[ink] || readableOn(face), face };
+  // signature du critique (3.0, VP23) : celle choisie, sinon les ombres pour le MJ et les flammes pour les joueurs
+  const sig = DICE_SIGNATURES.includes(r.sig) ? r.sig : gm ? 'shadows' : 'flames';
+  return { color: c, style, ink, inkHex: DICE_INKS[ink] || readableOn(face), face, sig };
 }
 
 /** Valeur à enregistrer (PATCH /api/me { prefs: { diceLook } }) : seulement les champs valables ; null efface. */
@@ -69,6 +74,7 @@ export function cleanLook(raw) {
   const c = validColor(raw.color); if (c) out.color = c;
   if (DICE_STYLES.includes(raw.style)) out.style = raw.style;
   if (DICE_INK_IDS.includes(raw.ink)) out.ink = raw.ink;
+  if (DICE_SIGNATURES.includes(raw.sig)) out.sig = raw.sig;
   return Object.keys(out).length ? out : null;
 }
 

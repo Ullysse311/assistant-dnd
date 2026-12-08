@@ -224,6 +224,8 @@ const EXACT = {
   'Usage inconnu.': 'Unknown use.', 'Plus d’usage aujourd’hui.': 'No use left today.', 'Cette créature n’a pas de repaire dans son bloc de stats.': 'This creature has no lair in its stat block.',
   // demander un jet (2.3)
   'Seul le MJ demande un jet.': 'Only the GM can ask for a roll.', 'Jet demandé inconnu.': 'Unknown roll requested.',
+  // ralenti du soir (3.0, VP36)
+  'Seul le MJ choisit le moment du soir.': 'Only the GM picks the moment of the night.', 'Jet introuvable.': 'Roll not found.', 'Ce jet n’a pas été tiré par l’application : il ne se rejoue pas.': 'This roll was not drawn by the app: it cannot be replayed.',
   'Liste de personnages invalide.': 'Invalid list of characters.', 'Aucun personnage à qui demander ce jet.': 'No character to ask for this roll.',
   'Demande de jet introuvable.': 'Roll request not found.', 'Le MJ a clos cette demande de jet.': 'The GM has closed this roll request.',
   'Personnage manquant pour répondre à la demande.': 'Character missing to answer the request.', 'Ce jet n’est pas demandé à ce personnage.': 'This roll isn’t asked of this character.',

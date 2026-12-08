@@ -175,3 +175,14 @@ test('réglages de l’écran de table : lecture tolérante, valeurs par défaut
   assert.ok(TV_DURATIONS.includes(TV_DICE_DEFAULTS.duration));
   assert.ok(TV_DURATIONS.every((d) => d >= 3 && d <= 15));
 });
+
+test('3.0 (VP23) : signature du critique gardée avec l’apparence, défaut par rôle, valeur inconnue ignorée', async () => {
+  const { DICE_SIGNATURES } = await import('../../shared/dicelook.js');
+  assert.deepEqual(DICE_SIGNATURES, ['flames', 'frost', 'lightning', 'petals', 'shadows']);
+  assert.equal(normalizeLook(null, { seed: 'a' }).sig, 'flames');
+  assert.equal(normalizeLook(null, { seed: 'a', gm: true }).sig, 'shadows');
+  assert.equal(normalizeLook({ sig: 'petals' }, { seed: 'a', gm: true }).sig, 'petals');
+  assert.equal(normalizeLook({ sig: '<img>' }, { seed: 'a' }).sig, 'flames');
+  assert.deepEqual(cleanLook({ sig: 'frost', x: 1 }), { sig: 'frost' });
+  assert.equal(cleanLook({ sig: 'lave' }), null);
+});

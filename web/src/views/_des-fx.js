@@ -2,14 +2,23 @@
    figent, le total apparaît en grand ; critique et échec critique mis en valeur ; dé écarté barré), calque des
    cartes de l'écran de table et petite carte du lanceur dans l'appli. Aucune bibliothèque : SVG, CSS et JS natifs.
    Animations réduites (réglage « Animations » de l'appli ou de l'appareil) : la carte s'affiche d'un coup, valeurs
-   finales, sans dés qui roulent. Fichier « _ » : pas une vue (tv.js, des.js, _espace.js, settings.js). */
+   finales, sans dés qui roulent. Fichier « _ » : pas une vue (tv.js, des.js, _espace.js, settings.js).
+   3.0 (VP4, VP23, VP36) : quand l'appareil le permet, les dés roulent en 3D (core/des3d, chargé au premier jet : graine
+   du serveur, même dé partout), puis la carte se pose ; critique et échec critique : grand moment à la signature du
+   joueur ou simple éclat (core/des3d/signature.js) ; « Revoir » et ralenti du soir. Repli : les dés SVG ci-dessous. */
 import { esc } from '../core/util.js';
 import { t, th, term, termText } from '../core/i18n.js';
 import { motionLevel } from '../core/theme.js';
 import { play } from '../core/sound.js';
 import { store } from '../core/store.js';
+import { api } from '../core/api.js';
+import { announce } from '../core/dom.js';
+import { buzz } from '../core/motion.js';
+import { userPrefs, getMe } from '../core/prefs.js';
 import { mix, readableOn, normalizeLook, facesOf, natureOf } from '../../../shared/dicelook.js';
-import { createRollQueue, layoutFor, badgesOf, cardOfResult } from './_des-logic.js';
+import { createRollQueue, layoutFor, badgesOf, cardOfResult, cardOfItem, wants3d, momentDe } from './_des-logic.js';
+// 3.0 (VP30) : chiffres flottants des dégâts et des soins, branchés ici (noyau) sans toucher à l'écran du combat
+import { installerFlottants, noterCritique } from '../core/flottants.js';
 
 // ------------------------------------------------------------ dessin d'un dé
 /** Formes (viewBox 0 0 100 100) : contour, facettes, hauteur du chiffre. */
@@ -126,7 +135,7 @@ const keepQuotes = (s) => String(s).replace(/« /g, '«\u00a0').replace(/ »/g, 
  * Carte d'un jet (HTML). roll : { id, who: { name, character, gm }, look, nature, label, expr, total, crit, fumble,
  * nat20, nat1, adv, dis, physical, faces, more }. o.mini : petite carte du lanceur (sans bandeau de nom).
  */
-export function cardHtml(roll, { mini = false } = {}) {
+export function cardHtml(roll, { mini = false, who: withWho = false } = {}) {
   const look = roll.look?.color ? roll.look : normalizeLook(roll.look);
   const who = roll.who || {};
   const title = keepQuotes(who.character || who.name || '');
@@ -139,7 +148,7 @@ export function cardHtml(roll, { mini = false } = {}) {
   const badges = badgesOf(roll).map((b) => `<span class="dz-badge dz-b-${b}">${BADGE[b]()}</span>`).join('');
   const cls = ['dz-card', mini ? 'dz-mini' : 'tvd-card', roll.crit ? 'dz-crit' : '', roll.fumble ? 'dz-fumble' : '', who.gm ? 'dz-isgm' : ''].filter(Boolean).join(' ');
   return `<article class="${cls}" data-id="${esc(roll.id)}" style="${lookStyle(look)}">`
-    + (mini ? '' : `<header class="dz-who"><span class="dz-name">${esc(title)}</span>${sub ? `<span class="dz-player">${esc(sub)}</span>` : ''}${who.gm ? `<span class="dz-gm">${th('dz.gm')}</span>` : ''}</header>`)
+    + (mini && !withWho ? '' : `<header class="dz-who"><span class="dz-name">${esc(title)}</span>${sub ? `<span class="dz-player">${esc(sub)}</span>` : ''}${who.gm ? `<span class="dz-gm">${th('dz.gm')}</span>` : ''}</header>`)
     + `<p class="dz-what" aria-hidden="true"><span class="dz-nature">${natureHtml(roll.nature)}</span>${label ? `<span class="dz-label">${esc(label)}</span>` : ''}</p>`
     + `<div class="dz-row" aria-hidden="true">${dice ? `<div class="dz-dice">${dice}</div>` : ''}<div class="dz-total"><span class="dz-num num">${esc(roll.total ?? '—')}</span></div></div>`
     + (badges ? `<div class="dz-badges" aria-hidden="true">${badges}</div>` : '')
@@ -180,10 +189,12 @@ export function animateCard(el, { ms = 1000, motion = diceMotion() } = {}) {
 // ------------------------------------------------------------ son
 /** Son d'un jet : réglage « Son des dés » (prefs.diceSound) ; à défaut, suit « Sons ». Accord sur un 20 naturel (ou un
     critique), deux notes qui tombent sur un 1 naturel. */
-export function rollSound(prefs = {}, r = {}) {
+export function rollSound(prefs = {}, r = {}, { phase = '' } = {}) {
   if (prefs.diceSound === false) return;
-  const name = r.crit || r.nat20 ? 'crit' : r.fumble || r.nat1 ? 'fumble' : 'dice';
-  play(name, { force: prefs.diceSound === true });
+  // dés 3D : le roulement au lancer, l'accord du critique (ou les deux notes du 1) quand le dé se pose
+  const special = r.crit || r.nat20 ? 'crit' : r.fumble || r.nat1 ? 'fumble' : '';
+  const name = phase === 'start' ? 'dice' : phase === 'land' ? special : special || 'dice';
+  if (name) play(name, { force: prefs.diceSound === true });
 }
 
 // ------------------------------------------------------------ petite carte du lanceur (appli)
@@ -193,7 +204,7 @@ let mineTimer = null;
  * Montre le jet que je viens de faire : petite carte animée (mes dés), discrète, qui ne bloque rien (aucun clic
  * intercepté) et disparaît seule. Le résultat est déjà annoncé aux lecteurs d'écran par l'appelant.
  */
-export function showMyRoll(card, { ms } = {}) {
+export function showMyRoll(card, { ms, landed = false, who = false } = {}) {
   if (typeof document === 'undefined' || !card) return null;
   if (mineTimer) { clearTimeout(mineTimer); mineTimer = null; }
   if (!mineEl || !mineEl.isConnected) {
@@ -202,10 +213,11 @@ export function showMyRoll(card, { ms } = {}) {
     mineEl.setAttribute('aria-hidden', 'true');
     document.body.appendChild(mineEl);
   }
-  const el = fromHtml(cardHtml(card, { mini: true }));
+  const el = fromHtml(cardHtml(card, { mini: true, who }));
   mineEl.replaceChildren(el);
   const motion = diceMotion();
-  animateCard(el, { ms: 650, motion });
+  // après les dés 3D : la carte se pose directement (les dés ont déjà roulé)
+  if (landed && motion === 'normal') { el.dataset.motion = 'normal'; el.classList.add('dz-landed'); } else animateCard(el, { ms: 650, motion });
   const stay = ms || ((card.crit || card.fumble) ? 3600 : 2600) + (motion === 'normal' ? 650 : 0);
   mineTimer = setTimeout(() => {
     el.classList.add('dz-out');
@@ -236,15 +248,147 @@ export function myLook(ctx, serverLook = null) {
  * Après un jet fait dans l'appli : son des dés (facultatif) et petite carte animée (sauf réglage « Animer mes jets »
  * coupé, ou o.float = false quand l'écran montre déjà le jet animé, comme l'écran Dés).
  */
-export function afterRoll(ctx, r, { look = null, nature, float = true } = {}) {
+export function afterRoll(ctx, r, { look = null, nature, float = true, onLand = null } = {}) {
   if (!r) return;
   const prefs = ctx?.prefs || {};
+  const { list, more } = facesOf(r, 8);
+  const L = myLook(ctx, look);
+  const card = cardOfResult(r, { faces: list, more, nature: nature || natureOf(r), look: L });
+  if (card.crit) noterCritique();
+  // 3.0 (VP4) : les dés roulent en 3D (même sans petite carte : l'écran Dés montre le résultat une fois les dés posés)
+  if (d3Wanted(prefs, card)) {
+    r.d3 = true;
+    hideMyRoll();
+    rollSound(prefs, r, { phase: 'start' });
+    present3d(r, card, L, { prefs, float, onLand });
+    return;
+  }
   rollSound(prefs, r);
   // pas de petite carte pour ce jet : celle d'un jet précédent (un autre résultat) s'en va tout de suite
-  if (!float || prefs.diceAnim === false) { hideMyRoll(); return; }
-  const { list, more } = facesOf(r, 8);
-  showMyRoll(cardOfResult(r, { faces: list, more, nature: nature || natureOf(r), look: myLook(ctx, look) }));
+  if (!float || prefs.diceAnim === false) { hideMyRoll(); stageAfterSvg(card, null, L, prefs, onLand, ctx); return; }
+  const el = showMyRoll(card);
+  stageAfterSvg(card, el, L, prefs, onLand, ctx);
 }
+
+// ------------------------------------------------------------ 3.0 : dés 3D, grands moments, revoir (VP4, VP23, VP36)
+const loadD3 = () => import('../core/des3d/index.js');
+const loadFx = () => import('../core/des3d/signature.js');
+const MOMENT_KEY = 'gdg.moment.at';
+const SLOW_KEY = 'gdg.des3d.lent';
+const lastMoment = () => { try { return Number(localStorage.getItem(MOMENT_KEY)) || 0; } catch (e) { return 0; } };
+const noteMoment = () => { try { localStorage.setItem(MOMENT_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ } };
+/** Dés 3D possibles sur cet appareil, sans rien charger : WebGL 2 connu du navigateur, appareil pas jugé trop lent. */
+export function d3Possible() {
+  if (typeof window === 'undefined' || typeof window.WebGL2RenderingContext === 'undefined') return false;
+  try { const at = Number(localStorage.getItem(SLOW_KEY)); if (at && Date.now() - at < 30 * 86400000) return false; } catch (e) { /* */ }
+  return true;
+}
+/** Les dés de ce jet rouleront-ils en 3D ? (réglages de la personne, animations, appareil) */
+export const d3Wanted = (prefs, card) => wants3d(prefs, { motion: diceMotion(), roll: card }) && d3Possible();
+
+/** Point d'écran du dé décisif d'une carte SVG posée (pour l'éclat et la signature). */
+function pointOf(el) {
+  const d = el?.querySelector?.('.dz-die:not(.dz-x)') || el?.querySelector?.('.dz-die');
+  const r = d?.getBoundingClientRect();
+  return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 } : null;
+}
+/** Après le repli SVG : mise en scène une fois les dés de la carte figés. */
+function stageAfterSvg(card, el, look, prefs, onLand, ctx) {
+  const motion = diceMotion();
+  setTimeout(() => { onLand?.(); stage(card, { look, point: pointOf(el), prefs, motion, who: ctx?.me?.displayName }); }, motion === 'normal' && el ? 700 : 0);
+}
+
+/**
+ * Fait rouler un jet en 3D. Résout le point d'écran du dé décisif une fois posé, ou null si les dés 3D ne sont pas
+ * disponibles (pas de WebGL 2, appareil lent : la carte SVG prend le relais).
+ */
+export async function roll3d(jet, card, look, { rect = null, slow = false } = {}) {
+  let m;
+  try { m = await loadD3(); } catch (e) { return null; }
+  if (m.etat() !== 'ok') return null;
+  const res = m.jouer(jet, { look, rect, crit: !!card.crit, fumble: !!card.fumble, slow });
+  if (!res) return null;
+  const pts = await res.atterri;
+  const hero = pts.find((p) => p.kind === 'd20' && !p.x_) || pts[0];
+  return hero ? { x: hero.x, y: hero.y, r: hero.r } : { x: window.innerWidth / 2, y: window.innerHeight / 2, r: 30 };
+}
+async function present3d(jet, card, look, { prefs, float, onLand, who = false }) {
+  const motion = diceMotion();
+  const slow = !!card.crit && momentDe(card, { prefs, motion, lastAt: lastMoment() }) === 'full';
+  const pt = await roll3d(jet, card, look, { slow });
+  rollSound(prefs, card, { phase: pt ? 'land' : '' });
+  onLand?.();
+  let el = null;
+  if (float !== false && prefs.diceAnim !== false) el = showMyRoll(card, { landed: !!pt, who });
+  if (pt) stage(card, { look, point: pt, prefs, motion });
+  else stageAfterSvg(card, el, look, prefs, null, null);
+}
+
+/**
+ * Mise en scène d'un jet posé (VP23) : grand moment à la signature du lanceur (critique, échec critique ; au plus un par
+ * minute et par personne, sinon un simple éclat ; réglage « un simple éclat »), ou éclat d'un 20 / 1 naturel. Phrase
+ * pour les lecteurs d'écran au grand moment. Renvoie 'full' | 'flash' | 'none'.
+ */
+export async function stage(card, { look = null, point = null, prefs = userPrefs(), motion = diceMotion(), sr = true, who = '' } = {}) {
+  const m = momentDe(card, { prefs, motion, lastAt: lastMoment() });
+  if (m === 'none') return m;
+  let fx;
+  try { fx = await loadFx(); } catch (e) { return 'none'; }
+  if (m === 'full') {
+    noteMoment();
+    buzz('crit');
+    const titre = card.fumble ? t('dz.fumble') : termText('Critical Hit', 'Coup critique');
+    if (sr) announce(t('d3.sr.moment', { what: titre, total: card.total ?? '', who: who || card.who?.character || card.who?.name || '' }).replace(/\s+·\s*$/, ''));
+    await fx.grandMoment({ sig: look?.sig || card.look?.sig, fumble: !!card.fumble, total: card.total, titre, x: point?.x, y: point?.y, motion });
+  } else if (point) fx.eclat({ ...point, kind: card.crit || card.nat20 ? 'crit' : 'fumble' });
+  return m;
+}
+
+/** Forme d'un jet pour les dés 3D (graine et faces), d'où qu'il vienne (historique, écran de table, moments). */
+export const jetOf = (it = {}) => ({ id: it.id, seed: it.seed ?? it.result?.seed ?? null, faces: Array.isArray(it.faces) ? it.faces : it.result?.faces || [], physical: !!(it.physical ?? it.result?.physical) });
+
+/**
+ * Revoit un jet en 3D (historique : « Revoir » ; ralenti du soir : o.ralenti, plusieurs angles au ralenti). Le même dé,
+ * la même trajectoire qu'au premier lancer. Renvoie false si les dés 3D ne sont pas disponibles ici (le bouton le dit).
+ */
+export async function revoir(it, { ralenti = false, angles, titre = '' } = {}) {
+  if (!d3Possible() || diceMotion() !== 'normal') return false;
+  let m;
+  try { m = await loadD3(); } catch (e) { return false; }
+  if (m.etat() !== 'ok') return false;
+  const nature = it.nature || natureOf(it);
+  const card = it.result ? cardOfItem(it, { nature }) : it;
+  const look = it.look?.color ? it.look : normalizeLook(it.look);
+  const res = m.rejouer(jetOf(it), { look, angles: angles ?? (ralenti ? 3 : ['haut']), vitesse: ralenti ? 0.4 : 1, titre: titre || t(ralenti ? 'd3.ralenti.title' : 'd3.replay.title'), libelle: t('d3.replay.skip'), holdMs: ralenti ? 1800 : 900 });
+  if (!res) return false;
+  if (ralenti) announce(t('d3.sr.ralenti', { total: card.total ?? '' }));
+  res.atterri.then((pts) => { const h = pts.find((p) => p.kind === 'd20' && !p.x_) || pts[0]; if (h && (card.crit || card.fumble || card.nat20 || card.nat1)) loadFx().then((fx) => fx.eclat({ x: h.x, y: h.y, r: h.r, kind: card.crit || card.nat20 ? 'crit' : 'fumble' })).catch(() => {}); });
+  return true;
+}
+
+// ------------------------------------------------------------ jets des autres en direct (réglage « Voir rouler les dés des autres »)
+let othersOn = false;
+function installOthers() {
+  if (othersOn || typeof window === 'undefined' || !api?.events?.on) return;
+  othersOn = true;
+  api.events.on((evt) => {
+    if (!evt || evt.kind !== 'dice' || evt.action !== 'created' || evt.replay || !evt.item || typeof evt.item !== 'object') return;
+    const it = evt.item;
+    // un coup critique d'un autre (public) : le prochain chiffre de dégâts sera « critique » (VP30)
+    if (it.userId !== getMe()?.id && Date.now() - Date.parse(it.createdAt || 0) < 15000 && cardOfItem(it, { nature: natureOf(it) }).crit) noterCritique();
+    const prefs = userPrefs();
+    if (prefs.diceOthers !== true || it.userId === getMe()?.id || it.visibility !== 'group') return;
+    if (Date.now() - Date.parse(it.createdAt || 0) > 15000 || document.hidden) return;
+    const { list, more } = facesOf(it.result || {}, 8);
+    const card = cardOfItem(it, { faces: list, more, nature: natureOf(it) });
+    const look = it.look?.color ? it.look : normalizeLook(it.look);
+    card.look = look;
+    if (d3Wanted(prefs, card)) present3d(jetOf(it), card, look, { prefs, float: true, who: true });
+    else if (prefs.diceAnim !== false) { const el = showMyRoll(card, { who: true }); stageAfterSvg(card, el, look, prefs, null, null); }
+  });
+}
+installOthers();
+installerFlottants();
 
 /**
  * Dés d'un jet posés dans une vue (écran Dés) : animation en CSS seulement (les dés tournent, le chiffre apparaît),
@@ -299,7 +443,7 @@ export function createTvLayer() {
         el = fromHtml(cardHtml(c.roll));
         const ref = live()[i] || null;
         grid.insertBefore(el, ref);
-        animateCard(el, { ms: 1000 });
+        tvAnimate(el, c.roll);
       } else if (live()[i] !== el) grid.insertBefore(el, live()[i] || null);
     });
     const L = layoutFor(visible.length, settings.size);
@@ -309,6 +453,22 @@ export function createTvLayer() {
     root.style.paddingRight = hist && hist.width && hist.left > window.innerWidth / 2 ? `${Math.round(window.innerWidth - hist.left + 16)}px` : '';
     root.classList.toggle('on', visible.length > 0);
     root.dataset.count = String(visible.length);
+  }
+  // 3.0 (VP4) : les dés du jet roulent en 3D sur la carte (même graine, même trajectoire que chez le lanceur), puis la
+  // carte se pose ; sinon les dés SVG roulent comme avant. Critique : grand moment à la signature du joueur.
+  function tvAnimate(el, roll) {
+    const look = roll.look?.color ? roll.look : normalizeLook(roll.look);
+    const after = () => stage(roll, { look, point: pointOf(el), prefs: {}, sr: false });
+    if (!(d3Wanted({}, roll) && Number.isSafeInteger(roll.seed))) { animateCard(el, { ms: 1000 }).then(after); return; }
+    el.classList.add('dz-await', 'dz-rolling');
+    const slow = !!roll.crit && momentDe(roll, { prefs: {}, motion: diceMotion(), lastAt: lastMoment() }) === 'full';
+    roll3d(jetOf(roll), roll, look, { rect: () => el.getBoundingClientRect(), slow }).then((pt) => {
+      el.classList.remove('dz-await', 'dz-rolling');
+      if (!pt) { animateCard(el, { ms: 1000 }).then(after); return; }
+      el.dataset.motion = 'normal';
+      el.classList.add('dz-landed');
+      if (el.isConnected) stage(roll, { look, point: pt, prefs: {}, sr: false });
+    });
   }
   function sync() {
     const res = queue.step(Date.now());

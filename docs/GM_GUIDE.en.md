@@ -156,6 +156,12 @@ A single trash for the whole campaign (3.0, **☰ → Trash**). What you delete 
    - **Publish to the journal**: a note shared with the group (links to the quests and loot it mentions), editable afterwards like any note; players are notified and read it from **Session → Previously…** or **Session recaps**. Removing or restoring a line afterwards also updates the journal, unless you edited the text by hand (it is then kept, only the figures follow). Before it is published, players see nothing.
    - **Statistics** (tab of **Session recaps**): every session of the campaign as tiles and charts (rolls, d20 average against the expected 10.5, damage, creatures defeated, gold, play time; **See the figures** under each chart), and one card per player.
 
+### 3D dice and slow motion of the night (3.0)
+
+- **On the table screen**, public rolls roll in 3D inside their card, with the same seed as on the roller's screen: the same die, the same face. A critical hit shows the player's signature there (and yours: **Shadows** by default for the GM, to change in **Settings → Dice look**).
+- **Pick the moment of the night**: in **Tonight → Dice**, the star at the end of a public roll in the history (or in the **Slow motion of the night** card) makes it the decisive roll of the session; during a live session, a “Slow motion of the night” line is added to the log with **Replay in slow motion** for the whole table. The filled star removes it. The card also suggests the session's public critical hits and the damage roll that felled the biggest foe of a combat. Only public rolls drawn by the app can be replayed (not real dice, nor a private or GM-only roll).
+- **Floating numbers**: on your screen, each combatant's damage and healing pop up above their row and token (you also see those of NPCs with hidden HP); players only see the HP they can see.
+
 ### Scene-by-scene session plan (2.9)
 <!-- aide: scenes -->
 
