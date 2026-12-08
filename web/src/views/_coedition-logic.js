@@ -41,6 +41,17 @@ export function calqueHtml(texte, autres) {
   return out + '​';
 }
 
+/**
+ * HTML du bandeau des éditeurs : état (« en direct », « hors ligne ») puis les autres éditeurs, chacun à sa couleur
+ * avec son prénom. `tr` : la fonction de traduction (t). @param {string} etat @param {any[]} autres @param {(k: string) => string} tr
+ */
+export function barreHtml(etat, autres, tr) {
+  const e = etat === 'offline' ? `<span class="cw-etat warn">${esc(tr('rwd.co.offline'))}</span>` : etat === 'on' ? `<span class="cw-etat">${esc(tr('rwd.co.live'))}</span>` : '';
+  if (!autres.length) return `${e}<span class="small muted">${esc(tr('rwd.co.alone'))}</span>`;
+  const qui = autres.map((a) => `<span class="cw-pers cw-c${Number(a.couleur) || 0}"><i aria-hidden="true"></i>${esc(a.name || '?')}</span>`).join('');
+  return `${e}<span class="cw-qui">${qui}</span> <span class="small muted">${esc(tr(autres.length > 1 ? 'rwd.co.othersMany' : 'rwd.co.othersOne'))}</span>`;
+}
+
 /** Un geste de saisie continue (même regroupement d'annulation) : frappes à moins de ce délai (ms). */
 export const GESTE_MS = 1000;
 /** Au plus ce nombre d'opérations par envoi (le serveur en accepte 400). */

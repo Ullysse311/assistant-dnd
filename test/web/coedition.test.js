@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Doc, fusionner } from '../../shared/coedition.js';
-import { creerSession, calqueHtml, couleurDe, COULEURS } from '../../web/src/views/_coedition-logic.js';
+import { creerSession, calqueHtml, barreHtml, couleurDe, COULEURS } from '../../web/src/views/_coedition-logic.js';
 
 /** Hasard reproductible (mulberry32). */
 function hasard(graine) {
@@ -241,4 +241,15 @@ test('quitter : ce qui attend part d’abord, puis le serveur enregistre ; hors 
   assert.equal(srv.doc.texte(), 'xy');
   assert.equal(A.etat, 'closed');
   assert.equal(st.get('gdg.coedit.E1'), null);
+});
+
+test('bandeau des éditeurs : état, prénoms échappés à leur couleur, seul ou à plusieurs', () => {
+  const tr = (k) => `[${k}]`;
+  assert.ok(barreHtml('on', [], tr).includes('[rwd.co.live]') && barreHtml('on', [], tr).includes('[rwd.co.alone]'));
+  assert.ok(barreHtml('offline', [], tr).includes('cw-etat warn'));
+  const h = barreHtml('on', [{ name: '<img src=x onerror=alert(1)>', couleur: 3 }, { name: 'Rémy', couleur: '7"><b' }], tr);
+  assert.ok(!h.includes('<img') && h.includes('&lt;img'), h);
+  assert.ok(h.includes('cw-c3') && h.includes('cw-c0'), 'couleur non numérique : 0');
+  assert.ok(h.includes('[rwd.co.othersMany]'));
+  assert.ok(barreHtml('on', [{ name: 'Rémy', couleur: 1 }], tr).includes('[rwd.co.othersOne]'));
 });

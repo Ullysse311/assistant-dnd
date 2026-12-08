@@ -8,9 +8,8 @@
    Pas de session (démo, droits, erreur) : rien n'est branché, l'éditeur classique reste. */
 import { api, TAB } from '../core/api.js';
 import { onRoute } from '../core/router.js';
-import { esc } from '../core/util.js';
 import { t } from '../core/i18n.js';
-import { creerSession, calqueHtml } from './_coedition-logic.js';
+import { creerSession, calqueHtml, barreHtml } from './_coedition-logic.js';
 
 const stockage = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -88,11 +87,7 @@ export async function coediter(ctx, entry, { ta, calque = null, barre = null, su
   }
   function dessinerBarre() {
     if (!barre || !barre.isConnected) return;
-    const autres = s.autres();
-    const etat = s.etat === 'offline' ? `<span class="cw-etat warn">${esc(t('rwd.co.offline'))}</span>` : s.etat === 'on' ? `<span class="cw-etat">${esc(t('rwd.co.live'))}</span>` : '';
-    const qui = autres.length ? `<span class="cw-qui">${autres.map((a) => `<span class="cw-pers cw-c${a.couleur}"><i aria-hidden="true"></i>${esc(a.name || '?')}</span>`).join('')}</span>
-      <span class="small muted">${esc(t(autres.length > 1 ? 'rwd.co.othersMany' : 'rwd.co.othersOne'))}</span>` : `<span class="small muted">${esc(t('rwd.co.alone'))}</span>`;
-    barre.innerHTML = `${etat}${qui}`;
+    barre.innerHTML = barreHtml(s.etat, s.autres(), t);
     dessiner();
   }
 

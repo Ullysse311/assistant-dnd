@@ -39,6 +39,8 @@ Tapping the **GM** space opens its **hub** (3.0): one card per screen (GM screen
 
 A wiki page or quest you create starts with GM visibility by default: share it with the group when the table discovers it.
 
+A page others can edit (shared page, shared note) can be **written together, live** (3.1; see the player guide, "The company and the Marches"): a second GM reads your GM-only note without being able to edit it, so they don't write in it with you. What was written then deleted before you publish a page never shows up for players. **Search** (More → Search, Ctrl+K) finds your GM notes, your plans and hidden rules entries (marked "hidden from players"), even with a typo; players never find what is reserved for you there.
+
 ### Customizing the GM screen and suggesting views
 <!-- aide: vues-mj -->
 

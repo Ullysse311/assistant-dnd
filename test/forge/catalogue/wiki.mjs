@@ -158,6 +158,34 @@ export const cas = [
     ],
   },
   {
+    id: 'wiki.ecrire-a-plusieurs',
+    titre: { fr: 'Écrire une page du wiki à plusieurs en direct (3.1, BK8)' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir l’édition d’une page commune pendant qu’un autre joueur l’écrit',
+      'Écrire en même temps au même endroit : chacun voit le texte et le curseur de l’autre à sa couleur',
+      'Annuler son propre geste (Ctrl+Z) sans défaire celui de l’autre',
+      'Perdre le réseau, écrire, revenir : les modifications partent',
+      'Terminer : le texte est enregistré dans la page (Markdown), une révision par auteur et par séance',
+    ],
+    attendu: 'Mêmes textes chez tous ; opérations relayées aux seuls éditeurs qui peuvent modifier et lire l’entrée (ni lecteur, ni invité, ni écran de table) ; '
+      + 'un texte effacé ne ressort jamais (pierres tombales sans texte) ; droits retirés : plus rien',
+    elements: [
+      'route:POST /campaigns/:cid/entries/:id/coedit/join',
+      'route:POST /campaigns/:cid/entries/:id/coedit/ops',
+      'route:POST /campaigns/:cid/entries/:id/coedit/leave',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'QA8',
+      'unit:test/server/coedition.test.js',
+      'unit:test/shared/coedition.test.js',
+      'unit:test/web/coedition.test.js',
+      'e2e:test_recherche_wiki_direct.py',
+    ],
+  },
+  {
     id: 'wiki.liens-relations',
     titre: { fr: 'Liens entre entrées et carte des relations' },
     acteur: 'joueur',
