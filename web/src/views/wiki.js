@@ -184,6 +184,8 @@ function kvHtml(ctx, e) {
   if (e.type === 'session') {
     if (d.date) add(ctx.t('wiki.f.date'), esc(ctx.fmtDate(d.date + 'T12:00:00', 'long')));
     if (Array.isArray(d.present) && d.present.length) add(ctx.t('wiki.f.present'), esc(d.present.map((x) => W.memberName(ctx, x)).join(', ')));
+    // 3.1 (UX11) : chercher dans le fil, les notes et les commentaires de cette soirée
+    add(ctx.t('nav.recherche'), `<a class="rwd-insess" href="${esc(ctx.href({ cid: ctx.cid, view: 'recherche' }, { session: e.id }))}">${ctx.icon('search')} ${ctx.th('rwd.searchSession')}</a>`);
   }
   return rows.length ? `<div class="kv wk-kv" data-key="kv">${rows.join('')}</div>` : '';
 }

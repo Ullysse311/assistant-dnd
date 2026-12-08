@@ -49,7 +49,7 @@ function normalizeError(status, body) {
   return new ApiError(status, code, msg, body);
 }
 
-async function send(method, url, body, headers) {
+async function send(method, url, body, headers, signal = null) {
   if (mock.enabled) return mock.handle(method, url, body, headers);
   // 3.0 (UX13) : premier GET /api/me déjà lancé par l'amorce (avant l'arrivée du socle), repris une seule fois
   const a = method === 'GET' && url === '/api/me' && typeof window !== 'undefined' ? window.__gdgAmorce : null;
@@ -64,6 +64,9 @@ async function send(method, url, body, headers) {
   }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
+  // 3.1 (UX11) : requête annulable par l'appelant (recherche instantanée : la réponse d'une saisie dépassée n'est plus attendue)
+  const stop = () => ctl.abort();
+  if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', stop, { once: true }); }
   try {
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetch(url, {
@@ -74,13 +77,14 @@ async function send(method, url, body, headers) {
     const ct = res.headers.get('content-type') || '';
     const data = res.status === 204 ? null : ct.includes('json') ? await res.json().catch(() => null) : await res.text();
     return { status: res.status, body: data };
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 
 /**
  * Requête générique. o : { queue (écritures : mise en file si hors ligne, vrai par défaut sauf /api/auth et
  * /api/invites), collapse (une écriture plus récente au même endroit remplace celle en attente), idem (clé
- * d'idempotence imposée), label (sync.kind.<label> dans la file), noAuthRedirect }
+ * d'idempotence imposée), label (sync.kind.<label> dans la file), noAuthRedirect, signal (AbortSignal : requête annulée
+ * par l'appelant → ApiError 0 « aborted », sans passer « hors ligne ») }
  * Renvoie le corps JSON ; une écriture mise en file renvoie { queued: true }.
  */
 async function request(method, path, body, o = {}) {
@@ -94,8 +98,9 @@ async function request(method, path, body, o = {}) {
   if (method === 'POST' && envoiSansFlou(url, body)) await ajouterFlou(body);
   let res;
   try {
-    res = await send(method, url, body, headers);
+    res = await send(method, url, body, headers, o.signal || null);
   } catch (e) {
+    if (o.signal?.aborted) throw new ApiError(0, 'aborted', 'aborted');
     netDown = true; emitSync();
     if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label, o.collapse);
     throw new ApiError(0, 'offline', t('api.err.offline'));

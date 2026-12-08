@@ -14,7 +14,8 @@ import { app, views } from './app.js';
 import { sheet, toast, morph } from './dom.js';
 import { t, th, getLang, DICTS, termText } from './i18n.js';
 import { go, href } from './router.js';
-import { ls, esc, debounce } from './util.js';
+import { ls, esc } from './util.js';
+import { api } from './api.js';
 import { icon } from './icons.js';
 import { canUndo, lastUndoLabel, canRedo, lastRedoLabel } from './undo.js';
 import { undoLast, redoLast } from './actions.js';
@@ -22,6 +23,7 @@ import { navViews } from './shell.js';
 import { analyse, mergeSearch, defaultIndex, step, suggestionsFor, pushRecent, panelTarget, checkTerm } from './palette-logic.js';
 import { commandPreview, runCommand, rollDice, shownChar, writable } from '../views/_espace.js';
 import { results as searchResults, openSrd } from '../views/recherche.js';
+import { chercheur, urlRecherche } from '../views/_recherche.js';
 import { derive } from '../../../shared/rules/index.js';
 
 const recentKey = (ctx) => `gdg.pal.recent.${ctx.me?.id || 'anon'}.${ctx.cid}`;
@@ -117,28 +119,32 @@ function update() {
   if (cur.s.el.querySelector('#esp-cmd-p-global')) { try { cur.pv = commandPreview(ctx, q); } catch (e) { cur.pv = null; } }
   draw();
   const seq = ++cur.seq;
-  if (q.trim().length >= 2 && a.items.some((x) => x.kind === 'searchPage')) search(ctx, q.trim(), seq);
+  if (q.trim().length >= 1 && a.items.some((x) => x.kind === 'searchPage')) search(ctx, q.trim(), seq);
+  else chercheurPalette.annuler();
 }
 
-/** Recherche existante (wiki, notes, fil, personnages, règles), au plus 8 résultats, après une courte pause. */
-const search = debounce(async (ctx, q, seq) => {
-  if (!cur || seq !== cur.seq) return;
-  let data;
-  try { data = await ctx.api.get(ctx.path(`/search?q=${encodeURIComponent(q)}&limit=12`)); } catch (e) { return; }
-  if (!cur || seq !== cur.seq) return;
-  const found = searchResults(ctx, data, q).slice(0, 8).map((r) => ({
-    id: 'sr:' + r.id, kind: r.kind, html: r.html, href: r.href, srd: r.srd,
-    entryId: r.kind === 'entry' ? r.id : undefined, charId: r.kind === 'char' ? r.id : undefined,
-    label: plain(r.html),
-  }));
-  if (!found.length) return;
-  const keep = cur.items[cur.sel]?.id;
-  cur.found = found;
-  cur.items = mergeSearch(cur.base, found, cur.primary);
-  const at = keep ? cur.items.findIndex((x) => x.id === keep) : -1;
-  cur.sel = at >= 0 ? at : defaultIndex(cur.items);
-  draw();
-}, 180);
+// 3.1 (UX11) : recherche instantanée dès la première lettre ; une requête à la fois (celle d'une saisie dépassée est
+// annulée), courte pause entre deux frappes, réponses gardées (views/_recherche.js)
+const chercheurPalette = chercheur({ get: (url, o) => api.get(url, o), delai: 120 });
+/** Recherche (wiki, notes, fil, commentaires, personnages, fiches, règles), au plus 8 résultats. */
+function search(ctx, q, seq) {
+  chercheurPalette.lancer(urlRecherche(ctx.path(''), { q, limit: 12 }), (err, data) => {
+    if (err || !cur || seq !== cur.seq) return;
+    // un commentaire ouvre sa page, un passage d'une fiche ouvre la fiche
+    const found = searchResults(ctx, data, q).slice(0, 8).map((r) => ({
+      id: 'sr:' + r.id, kind: r.kind === 'comment' ? 'entry' : r.kind === 'fiche' ? 'char' : r.kind, html: r.html, href: r.href, srd: r.srd,
+      entryId: r.entryId, charId: r.charId,
+      label: plain(r.html),
+    }));
+    if (!found.length) return;
+    const keep = cur.items[cur.sel]?.id;
+    cur.found = found;
+    cur.items = mergeSearch(cur.base, found, cur.primary);
+    const at = keep ? cur.items.findIndex((x) => x.id === keep) : -1;
+    cur.sel = at >= 0 ? at : defaultIndex(cur.items);
+    draw();
+  });
+}
 /** Texte d'un résultat mis en forme par views/recherche.js (document inerte : rien ne s'exécute). */
 const plain = (html) => { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.querySelector('.t')?.textContent || d.body.textContent || '').trim(); };
 
