@@ -42,7 +42,7 @@ const check = (r, quoi, attendu = [200, 201]) => {
 };
 
 /** Fiche de clerc niveau 3 (sorts préparés, emplacements, Conduit divin), argent et objets pour les outils du sac. */
-function ficheClerc(nom) {
+export function ficheClerc(nom) {
   const s = R.newSheet({ name: nom, species: 'human', classes: [{ id: 'cleric', level: 3 }], abilities: { str: 10, dex: 12, con: 14, int: 10, wis: 16, cha: 10 } });
   s.money = { cp: 0, sp: 5, ep: 0, gp: 80, pp: 0 };
   s.hp = { ...(s.hp || {}), current: 20, max: 24, temp: 0 };
@@ -50,7 +50,7 @@ function ficheClerc(nom) {
   s.resources = { ...(s.resources || {}), rations: { name: 'Rations', kind: 'stock', value: 5, max: 0, used: 0, recover: 'none' } };
   return s;
 }
-function ficheGuerrier(nom) {
+export function ficheGuerrier(nom) {
   const s = R.newSheet({ name: nom, species: 'human', classes: [{ id: 'fighter', level: 2 }], abilities: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 } });
   s.money = { cp: 0, sp: 0, ep: 0, gp: 20, pp: 0 };
   return s;
