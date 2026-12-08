@@ -9,7 +9,9 @@
    tapée, portrait animé par le niveau de la voix, seulement si le MJ le partage) ; file : une fiche pas publiée reste
    en file (409), une fiche publiée se montre en parchemin ; miniature en direct (l'écran lui-même, dans un cadre).
 4. Écran d'attente (VP7) et réglages d'ambiance (MJ11) : carte de région et citation du soir ; déclencheur d'une
-   ambiance ; trois familles de thèmes à l'écran de table, sans débordement."""
+   ambiance ; trois familles de thèmes à l'écran de table, sans débordement.
+5. Ambiance qui suit la soirée (MJ11) : une ambiance rattachée à une scène (éditeur de scène) part toute seule, en
+   fondu, quand la scène commence ; la régie le dit ; un geste du MJ reprend la main ; automatique coupé : rien ne part."""
 import os, re, shutil
 from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, PASSWORD
 
@@ -125,6 +127,7 @@ def no_secret(p, label):
 def t_opening(b):
     cN, pN = open_as(b, 'noah', w=1366, h=900, lang='en')
     cJ, pJ = open_as(b, 'julien', reduced=False)
+    cS, pS = open_as(b, 'sarah', w=1366, h=900, lang='en', reduced=False)
     reset(pN)
     tok = None
     ctxs = []
@@ -138,6 +141,7 @@ def t_opening(b):
         ctx, tv = open_tv(b, tok['token'])
         ctxs.append(ctx)
         view(pJ, 'dashboard')
+        view(pS, 'dashboard')
         s2 = api(pN, 'POST', B() + '/sessions', {'title': 'Soirée de la tour'})['body']
         # écran de table : le prologue défile
         moment(tv, 'opening')
@@ -156,6 +160,13 @@ def t_opening(b):
         no_secret(pJ, 'joueur')
         pJ.click('[data-cin-op-skip]')
         pJ.wait_for_selector('.cin-op', state='detached', timeout=3000)
+        # second joueur (PC, anglais) : le même prologue, passer chez l'un ne le coupe pas chez l'autre
+        pS.wait_for_selector('.cin-op', timeout=10000)
+        settle(pS, 600)
+        assert 'traversé le gué des Brumes' in pS.inner_text('.cin-op')
+        no_secret(pS, 'second joueur')
+        pS.click('[data-cin-op-skip]')
+        pS.wait_for_selector('.cin-op', state='detached', timeout=3000)
         # la première scène commence : son lieu publié devient le lieu de départ
         api(pN, 'POST', f"{B()}/scenes/{plan['id']}/ops", {'op': 'next'})
         settle(tv, 800)
@@ -185,7 +196,7 @@ def t_opening(b):
         reset(pN)
         for c in ctxs:
             c.close()
-        for c, p, label in ((cN, pN, 'noah'), (cJ, pJ, 'julien')):
+        for c, p, label in ((cN, pN, 'noah'), (cJ, pJ, 'julien'), (cS, pS, 'sarah')):
             clean(p); assert_clean(p, label)
             c.close()
 
@@ -212,7 +223,7 @@ def t_combat(b):
         view(pJ, 'combat')
         view(pS, 'dashboard')
         c = api(pN, 'POST', B() + '/combats', {'name': 'Le pont de corde', 'combatants': [
-            {'kind': 'npc', 'name': 'Goblin 1', 'init': 14, 'hp': 7}, {'kind': 'npc', 'name': 'Goblin 2', 'init': 9, 'hp': 7},
+            {'kind': 'npc', 'name': 'Goblin 1', 'init': 14, 'hp': 9173}, {'kind': 'npc', 'name': 'Goblin 2', 'init': 9, 'hp': 7},
             {'kind': 'npc', 'name': 'SECRET-LOUP', 'init': 30, 'hp': 11, 'hidden': True}]})['body']
         moment(tv, 'intro')
         cards = tv.locator('.cin-tv-card').all_inner_texts()
@@ -220,6 +231,11 @@ def t_combat(b):
         tv.wait_for_timeout(1400)
         snap(tv, 'combat_intro_1920')
         no_secret(tv, 'intro')
+        # PV cachés : ni à l'écran, ni dans ce que reçoit l'écran (seulement l'état « blessé », jamais un nombre)
+        assert '9173' not in tv.inner_text('body')
+        st = api(tv, 'GET', f"/api/display/{tok['token']}")['body']
+        assert st['combat'] and all('hp' not in x and 'maxHp' not in x for x in st['combat']['order']), st['combat']['order']
+        assert 'SECRET' not in str(st['combat']), st['combat']
         # écrans des joueurs : teinte et cadre de combat, battement
         pJ.wait_for_function("document.documentElement.classList.contains('cin-combat')", timeout=8000)
         pS.wait_for_function("document.documentElement.classList.contains('cin-combat')", timeout=8000)
@@ -384,6 +400,125 @@ def t_wait(b):
             pN.keyboard.press('Escape')
         clean(tv); assert_clean(tv, 'tv')
     finally:
+        if tok:
+            api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        reset(pN)
+        if ctx:
+            ctx.close()
+        clean(pN); assert_clean(pN, 'noah')
+        cN.close()
+
+
+WAV_JS = """async ([name]) => {
+  const rate = 8000, n = rate * 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(6000 * Math.sin(2 * Math.PI * 220 * i / rate)), true);
+  const fd = new FormData(); fd.append('file', new Blob([buf], { type: 'audio/wav' }), name + '.wav'); fd.append('name', name);
+  const cid = location.hash.split('/')[2];
+  const r = await fetch('/api/campaigns/' + cid + '/ambiance/files', { method: 'POST', credentials: 'same-origin', headers: { 'X-Grimoire': '1' }, body: fd });
+  return { status: r.status, body: await r.json() };
+}"""
+
+
+def wav(p, name):
+    """Petit fichier WAV (sinus) fabriqué dans le navigateur et envoyé comme fichier audio du MJ : aucun son téléchargé."""
+    r = p.evaluate(WAV_JS, [name])
+    assert r['status'] == 201, r
+    return r['body']['id']
+
+
+def live_amb(p):
+    return api(p, 'GET', B() + '/ambiance/live')['body']
+
+
+def wait_amb(p, pred, label, timeout=8.0):
+    import time
+    end = time.time() + timeout
+    cur = live_amb(p)
+    while time.time() < end:
+        if pred(cur):
+            return cur
+        p.wait_for_timeout(250)
+        cur = live_amb(p)
+    raise AssertionError(f'{label} : {cur}')
+
+
+# ------------------------------------------------------------------------------------------------ 5
+@test('écran cinéma · ambiance rattachée à une scène : part toute seule en fondu au passage à la scène, le MJ garde la main', real=True)
+def t_scene_ambiance(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900, lang='fr')
+    reset(pN)
+    tok = None
+    ctx = None
+    try:
+        api(pN, 'POST', B() + '/ambiance/live', {'action': 'stop'})
+        f = wav(pN, 'brume-du-gue')
+        amb = api(pN, 'POST', B() + '/ambiance/items', {'name': 'Brume du gué', 'tracks': [{'asset': f, 'role': 'bed', 'vol': 60, 'loop': True, 'fadeIn': 0, 'fadeOut': 0}]})
+        assert amb['status'] == 201, amb
+        amb = amb['body']
+        plan = api(pN, 'POST', B() + '/scenes', {'title': 'Plan du gué', 'scenes': [{'title': 'Sur la route'}, {'title': 'Au gué'}, {'title': 'Sur l’autre rive'}]})['body']
+        # éditeur de scène : l'ambiance se choisit dans la deuxième et la troisième scène
+        if pN.locator('.cin-op').count():
+            pN.click('[data-cin-op-skip]'); settle(pN, 300)
+        for n in (2, 3):
+            view(pN, f"scenes/{plan['id']}")
+            pN.wait_for_selector('.sc-list > [data-w]', timeout=8000); settle(pN, 300)
+            pN.click(f'.sc-list > [data-w]:nth-child({n}) [data-a="sc-edit"]')
+            pN.wait_for_selector('dialog[open] #sc-f-amb', timeout=6000); settle(pN, 300)
+            pN.select_option('dialog[open] #sc-f-amb', amb['id'])
+            if n == 2:
+                pN.locator('dialog[open] #sc-f-amb').scroll_into_view_if_needed(); settle(pN, 200)
+                no_overflow(pN, 'éditeur de scène')
+                snap(pN, 'scene_ambiance_1366')
+            pN.click('dialog[open] [data-ok]')
+            pN.wait_for_selector('dialog[open]', state='detached', timeout=8000); settle(pN, 400)
+        got = api(pN, 'GET', f"{B()}/scenes/{plan['id']}")['body']
+        assert [(x['ambiance'] or {}).get('id') for x in got['scenes']] == [None, amb['id'], amb['id']], got['scenes']
+        tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Ambiance'})['body']
+        ctx, tv = open_tv(b, tok['token'])
+        api(pN, 'POST', B() + '/sessions', {'title': 'Soirée du gué'})
+        # l'ouverture de la soirée passe d'abord (elle n'est pas le sujet ici)
+        try:
+            pN.wait_for_selector('.cin-op', timeout=4000); pN.click('[data-cin-op-skip]'); settle(pN, 300)
+        except Exception:  # noqa: BLE001
+            pass
+        if tv.locator('.cin-tv-m').count():
+            tv.keyboard.press('Escape'); settle(tv, 500)
+        # première scène : pas d'ambiance rattachée, rien ne part
+        r = api(pN, 'POST', f"{B()}/scenes/{plan['id']}/ops", {'op': 'next'})
+        assert r['status'] == 200 and r['body']['current'] == got['scenes'][0]['id'], r
+        settle(pN, 600)
+        assert live_amb(pN)['current'] is None
+        # scène suivante : son ambiance part toute seule, en fondu (jamais de coupure nette)
+        api(pN, 'POST', f"{B()}/scenes/{plan['id']}/ops", {'op': 'next'})
+        cur = wait_amb(pN, lambda s: (s.get('current') or {}).get('id') == amb['id'], 'ambiance de la scène')
+        assert (cur.get('auto') or {}).get('reason') == 'scene', cur
+        audio = api(tv, 'GET', f"/api/display/{tok['token']}/audio")['body']
+        assert audio['bed'] and all(t['fadeIn'] >= 2 and t['fadeOut'] >= 3 for t in audio['bed']['tracks']), audio
+        # la régie le dit
+        view(pN, 'ecran-mj')
+        pN.wait_for_selector('.mj-p-regie [data-key="rg-amb"]', timeout=10000)
+        assert 'Brume du gué' in pN.inner_text('.mj-p-regie [data-key="rg-amb"]')
+        pN.locator('.mj-p-regie [data-key="rg-auto"]').scroll_into_view_if_needed()
+        settle(pN, 300)
+        snap(pN, 'regie_ambiance_1366')
+        # le MJ reprend la main : un geste sur l'ambiance efface la marque de l'automatique
+        api(pN, 'POST', B() + '/ambiance/live', {'action': 'stop'})
+        wait_amb(pN, lambda s: s.get('current') is None and not s.get('auto'), 'ambiance arrêtée par le MJ')
+        # automatique coupé dans la régie : la scène suivante ne lance rien
+        pN.uncheck('.mj-p-regie input[data-a="rg-auto"][data-k="ambiance"]')
+        pN.wait_for_function("() => window.__GDG.store.get('/api/campaigns/' + location.hash.split('/')[2] + '/regie')?.auto?.ambiance === false", timeout=6000)
+        api(pN, 'POST', f"{B()}/scenes/{plan['id']}/ops", {'op': 'next'})
+        settle(pN, 1000)
+        assert live_amb(pN)['current'] is None
+        pN.check('.mj-p-regie input[data-a="rg-auto"][data-k="ambiance"]')
+        settle(pN, 500)
+        clean(tv); assert_clean(tv, 'tv')
+    finally:
+        api(pN, 'POST', B() + '/ambiance/live', {'action': 'stop'})
+        api(pN, 'POST', B() + '/regie', {'action': 'auto', 'ambiance': True})
         if tok:
             api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
         reset(pN)
