@@ -71,10 +71,20 @@ function rangeCards() {
 
 // ------------------------------------------------------------ VP25 : ouverture de la soirée
 const seen = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch (e) { return ''; } };
+/**
+ * Ouverture automatique sur cet écran ? Pas pendant les tests de bout en bout (?e2e, ?mock), où elle couvrirait l'écran
+ * de chaque scénario qui lance une soirée, sauf ?cinema (scénarios de l'écran cinéma) ; comme la visite guidée
+ * (core/tour.js).
+ */
+const autoOpening = () => {
+  if (typeof location === 'undefined') return true;
+  const p = new URLSearchParams(location.search);
+  return p.has('cinema') || (!p.has('mock') && !p.has('e2e'));
+};
 const markSeen = (k) => { try { localStorage.setItem(SEEN_KEY, k); } catch (e) { /* stockage refusé */ } };
 /** Relit l'ouverture de la soirée de la campagne et la joue si elle est fraîche et pas encore vue sur cet appareil. */
 export async function checkOpening(cid) {
-  if (!cid || enPanneau()) return;
+  if (!cid || enPanneau() || !autoOpening()) return;
   let r = null;
   try { r = await api.get(`/api/campaigns/${encodeURIComponent(cid)}/regie/ouverture`, { queue: false, silent: true }); } catch (e) { return; }
   const op = r?.opening;

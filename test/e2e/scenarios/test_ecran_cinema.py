@@ -11,7 +11,9 @@
 4. Écran d'attente (VP7) et réglages d'ambiance (MJ11) : carte de région et citation du soir ; déclencheur d'une
    ambiance ; trois familles de thèmes à l'écran de table, sans débordement.
 5. Ambiance qui suit la soirée (MJ11) : une ambiance rattachée à une scène (éditeur de scène) part toute seule, en
-   fondu, quand la scène commence ; la régie le dit ; un geste du MJ reprend la main ; automatique coupé : rien ne part."""
+   fondu, quand la scène commence ; la régie le dit ; un geste du MJ reprend la main ; automatique coupé : rien ne part.
+6. Générique de fin (VP7) : le bilan envoyé à l'écran est précédé du générique (titre de la soirée, distinctions), jamais
+   un jet privé ; « Générique » de la régie le rejoue (un seul grand moment par minute : sinon la version courte)."""
 import os, re, shutil
 from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, PASSWORD
 
@@ -63,7 +65,8 @@ def clean(p):
 
 
 def open_as(b, user, w=390, h=844, lang='fr', reduced=True):
-    ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, reduced=reduced)
+    # ?cinema : l'ouverture de la soirée s'affiche aussi pendant les tests (coupée sinon avec ?e2e, core/cinema.js)
+    ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, reduced=reduced, query='?cinema=1')
     for attempt in range(3):
         p.wait_for_selector('form[data-form="login"]')
         p.fill('#f-username', user); p.fill('#f-password', PASSWORD)
@@ -282,6 +285,7 @@ def t_regie(b):
             pN.click('[data-cin-op-skip]'); settle(pN, 300)
         view(pN, 'ecran-mj')
         pN.wait_for_selector('.mj-p-regie [data-a="rg-black"]', timeout=10000)
+        no_overflow(pN, 'écran du MJ avec la régie 1366')
         pN.locator('.mj-p-regie').scroll_into_view_if_needed()
         # écran noir, d'un geste (annulable)
         pN.click('.mj-p-regie [data-a="rg-black"]')
@@ -526,3 +530,65 @@ def t_scene_ambiance(b):
             ctx.close()
         clean(pN); assert_clean(pN, 'noah')
         cN.close()
+
+
+# ------------------------------------------------------------------------------------------------ 6
+@test('écran cinéma · générique de fin : titre de la soirée et distinctions à l’écran, rien de privé ; rejoué depuis la régie', real=True)
+def t_credits(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900, lang='fr')
+    cJ, pJ = open_as(b, 'julien')
+    reset(pN)
+    tok = None
+    ctxs = []
+    sid = None
+    tobin = None
+    try:
+        tobin = next(c for c in api(pJ, 'GET', B() + '/characters')['body']['items'] if c['mine'] and c['name'].startswith('Tobin'))
+        share0 = tobin.get('shareGroup') or 'status'
+        api(pJ, 'PATCH', f"{B()}/characters/{tobin['id']}", {'shareGroup': 'full'})
+        tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Générique'})['body']
+        sid = api(pN, 'POST', B() + '/sessions', {'title': 'Soirée du pont de corde'})['body']['id']
+        api(pJ, 'POST', f"{B()}/sessions/{sid}/join", {'characterId': tobin['id']})
+        roll = lambda body: api(pJ, 'POST', B() + '/dice', {'visibility': 'group', 'characterId': tobin['id'], **body})  # noqa: E731
+        roll({'expr': '1d20+7', 'given': [20], 'label': 'Attack: Dagger', 'kind': 'attack'})
+        roll({'expr': '1d20+7', 'given': [1], 'label': 'Stealth'})
+        roll({'expr': '2d6+4', 'dice': [6, 5], 'label': 'Damage: Dagger'})
+        roll({'expr': '1d20', 'given': [20], 'label': 'SECRET-PRIVATE-ROLL', 'visibility': 'private'})
+        api(pJ, 'POST', f"{B()}/sessions/{sid}/feed", {'body': 'On ne jette pas un gobelin du haut d’un pont !', 'kind': 'quote', 'data': {'author': 'Tobin'}})
+        api(pJ, 'POST', f"{B()}/sessions/{sid}/feed", {'body': 'SECRET-QUOTE', 'kind': 'quote', 'visibility': 'private'})
+        api(pN, 'POST', f"{B()}/sessions/{sid}/end", {})
+        # écran ouvert après la soirée (le premier état vu ne joue rien), puis le MJ envoie le bilan à l'écran
+        ctx, tv = open_tv(b, tok['token'])
+        ctxs.append(ctx)
+        r = api(pN, 'PUT', f"{B()}/sessions/{sid}/recap", {'tv': True})
+        assert r['status'] == 200, r
+        moment(tv, 'credits', timeout=15000)
+        txt = tv.inner_text('#cin-tv')
+        assert 'Soirée du pont de corde' in txt, txt
+        assert tv.locator('.cin-tv-roll li').count() >= 1, txt
+        assert 'SECRET' not in txt, txt
+        live = tv.inner_text('[data-cin-live]')
+        assert 'Soirée du pont de corde' in live, live
+        tv.wait_for_timeout(1800)
+        snap(tv, 'generique_1920')
+        no_secret(tv, 'générique')
+        tv.keyboard.press('Escape')
+        tv.wait_for_selector('.cin-tv-m[data-cin-moment="credits"]', state='detached', timeout=4000)
+        # rejoué depuis la régie, moins d'une minute après : la version courte (un seul grand moment par minute)
+        assert api(pN, 'POST', B() + '/regie', {'action': 'credits'})['status'] == 200
+        tv.wait_for_selector('.cin-tv-m[data-cin-moment="credits"]', timeout=10000)
+        assert tv.locator('.cin-tv-m[data-cin-moment="credits"] .cin-tv-roll li').count() == 0
+        tv.wait_for_selector('.cin-tv-m[data-cin-moment="credits"]', state='detached', timeout=6000)
+        clean(tv); assert_clean(tv, 'tv')
+        api(pJ, 'PATCH', f"{B()}/characters/{tobin['id']}", {'shareGroup': share0})
+    finally:
+        if sid:
+            api(pN, 'PUT', f"{B()}/sessions/{sid}/recap", {'tv': False})
+        if tok:
+            api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        reset(pN)
+        for c in ctxs:
+            c.close()
+        for c, p, label in ((cN, pN, 'noah'), (cJ, pJ, 'julien')):
+            clean(p); assert_clean(p, label)
+            c.close()
