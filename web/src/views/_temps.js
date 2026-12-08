@@ -116,7 +116,8 @@ export function tempsCard(ctx, { eat = false } = {}) {
       ${gm ? `<div class="row wrap tm-wopts">
         <div class="field"><label for="tm-climate">${th('tm.climateL')}</label><select id="tm-climate" data-a="tm-climate">${opt('', ctx.t('tm.climate.none'), c.climate)}${CLIMATES.map((k) => opt(k, ctx.t('tm.climate.' + k), c.climate)).join('')}</select></div>
         <div class="field"><label for="tm-season">${th('tm.seasonL')}</label><select id="tm-season" data-a="tm-season">${opt('auto', ctx.t(s.date ? 'tm.season.auto' : 'tm.season.autoNoDate'), c.season)}${SEASONS.map((k) => opt(k, ctx.t('tm.season.' + k), c.season)).join('')}</select></div>
-        <button type="button" class="btn sm" data-a="tm-roll"${c.climate ? '' : ' disabled'}>${icon('dice')}<span>${th(w ? 'tm.reroll' : 'tm.roll')}</span></button></div>` : ''}
+        <button type="button" class="btn sm" data-a="tm-roll"${c.climate ? '' : ' disabled'}>${icon('dice')}<span>${th(w ? 'tm.reroll' : 'tm.roll')}</span></button>
+        <button type="button" class="btn sm ghost" data-a="tm-choose">${icon('edit')}<span>${th('monde.tm.choose')}</span></button></div>` : ''}
     </div>
     <div class="tm-trackers" data-key="tm-trackers">
       <h3 class="tm-sub">${icon('flame')}${th('tm.trackers')}</h3>
@@ -222,6 +223,22 @@ export const tempsActions = {
     await save(ctx, { clock: { ...s.clock, weather: w } }, { undo: ctx.t('tm.undoWeather') });
     ctx.play('dice');
     ctx.announce(weatherText(ctx, w));
+  }),
+  // 3.1 (lot 6, VP12) : le MJ choisit le temps du jour (au lieu de le tirer) ; la table le voit sur l'accueil et l'écran
+  'tm-choose': (el, ctx) => withClock(ctx, async (s) => {
+    const cur = s.clock.weather && s.clock.weather.day === s.today ? s.clock.weather : { temp: 3, sky: 'clear', precip: null, wind: 'calm' };
+    const PRECIPS = [['', ctx.t('monde.tm.precipNone')], ...['rain', 'storm', 'snow', 'sleet'].flatMap((k) => ['light', 'moderate', 'heavy'].map((l) => [`${k}:${l}`, ctx.t(`tm.precip.${k}.${l}`)]))];
+    const v = await ctx.form({ title: ctx.t('monde.tm.choose'), intro: `<p class="hint">${esc(ctx.t('monde.tm.chooseIntro'))}</p>`, fields: [
+      { id: 'sky', label: ctx.t('monde.tm.sky'), type: 'select', value: cur.sky, options: ['clear', 'cloudy', 'overcast', 'fog'].map((k) => [k, ctx.t('tm.sky.' + k)]) },
+      { id: 'precip', label: ctx.t('monde.tm.precip'), type: 'select', value: cur.precip ? `${cur.precip.kind}:${cur.precip.level}` : '', options: PRECIPS },
+      { id: 'wind', label: ctx.t('monde.tm.wind'), type: 'select', value: cur.wind, options: ['calm', 'breeze', 'windy', 'strong'].map((k) => [k, ctx.t('tm.wind.' + k)]) },
+      { id: 'temp', label: ctx.t('monde.tm.temp'), type: 'select', value: String(cur.temp ?? 3), options: ['frigid', 'freezing', 'cold', 'cool', 'mild', 'warm', 'hot'].map((k, i) => [String(i), ctx.t('tm.temp.' + k)]) }] });
+    if (!v) return;
+    const [kind, level] = String(v.precip || '').split(':');
+    const precip = kind && level ? { kind, level } : null;
+    const w = { day: s.today, temp: Math.max(0, Math.min(6, Number(v.temp) || 0)), sky: precip ? 'overcast' : ['clear', 'cloudy', 'overcast', 'fog'].includes(v.sky) ? v.sky : 'clear', precip, wind: ['calm', 'breeze', 'windy', 'strong'].includes(v.wind) ? v.wind : 'calm', chosen: true };
+    await save(ctx, { clock: { ...s.clock, weather: w } }, { undo: ctx.t('monde.tm.undo') });
+    ctx.announce(ctx.t('monde.tm.chosen', { w: weatherText(ctx, w) }));
   }),
   'tm-light': async (el, ctx) => {
     const kind = el.dataset.kind;

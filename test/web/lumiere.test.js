@@ -1,0 +1,36 @@
+// 3.1 (lot 6, VP12) lumière du monde côté client : teinte des fonds à clarté égale, calque fixe de la météo
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { valeursTeintees, styleFixe, TOKENS } from '../../web/src/core/lumiere-logique.js';
+import { TEINTES, EFFETS } from '../../shared/lumiere.js';
+
+const theme = { '--bg': 'oklch(.97 .01 90)', '--surface': 'oklch(.99 .005 90)', '--surface2': 'oklch(.95 .01 90)', '--texture': 'url(x), linear-gradient(red, red)',
+  '--n-bg': 'oklch(.2 .01 60)', '--n-surface': 'oklch(.25 .01 60)', '--n-surface2': 'oklch(.23 .01 60)', '--n-texture': 'linear-gradient(blue, blue)' };
+const get = (n) => theme[n] || '';
+
+test('midi : aucune teinte ; les autres moments mêlent la teinte à clarté égale (même couleur, même clarté l)', () => {
+  assert.equal(valeursTeintees(get, TEINTES.midday, false), null);
+  const v = valeursTeintees(get, TEINTES.night, false);
+  for (const k of TOKENS) {
+    assert.match(v[`--${k}`], /^color-mix\(in oklch, oklch\([^)]*\) 78%, oklch\(from oklch\([^)]*\) l 0\.06 265\)\)$/, k);
+    assert.ok(v[`--${k}`].includes(theme[`--${k}`]));
+  }
+  assert.ok(v['--texture'].endsWith(theme['--texture']) && v['--texture'].includes('/ 22%'));
+});
+
+test('ambiance de nuit : la teinte se pose sur les jetons de nuit', () => {
+  const v = valeursTeintees(get, TEINTES.dusk, true);
+  assert.ok(v['--bg'].includes(theme['--n-bg']) && !v['--bg'].includes(theme['--bg']));
+  assert.ok(v['--texture'].endsWith(theme['--n-texture']));
+});
+
+test('calque fixe de la météo : quelques pour cent d’encre, jamais plus, sans valeur illisible', () => {
+  for (const genre of EFFETS) {
+    for (const force of [0, 0.35, 0.6, 0.9, 5]) {
+      const css = styleFixe({ genre, force, vent: 0.6 });
+      assert.ok(!/NaN|undefined/.test(css), css);
+      const parts = [...css.matchAll(/var\(--ink\) (\d+)%/g)].map((m) => Number(m[1]));
+      assert.ok(parts.length && parts.every((p) => p >= 2 && p <= 20), `${genre} ${force} : ${parts}`);
+    }
+  }
+});

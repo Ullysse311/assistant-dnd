@@ -21,6 +21,7 @@ import { isArchived } from '../lib/archived.js';
 import { forDisplay as regieForDisplay, shownForDisplay as regieShown } from './regie.js';
 import { portraitOf } from './characters.js';
 import { graineDe, couleurJoueur } from '../../shared/portrait.js';
+import { lumiereDuMonde } from '../../shared/lumiere.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -249,6 +250,8 @@ function stateOf(ctx, row, assetUrl) {
     poll: session ? pollForDisplay(ctx, actor, session.id) : null,
     // 2.8 (A11) : invitation montrée par le MJ (geste explicite, en mémoire seulement, quinze minutes au plus)
     invite: inviteForDisplay(ctx, actor.campaignId),
+    // 3.1 (lot 6, VP12) : lumière et météo du monde (heure de jeu, temps du jour : réglages publics de la campagne)
+    monde: lumiereDuMonde(parseJson(row.campaign_settings)),
     at: now(),
   };
 }
