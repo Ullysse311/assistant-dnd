@@ -110,6 +110,8 @@ export function creerSession(o) {
     if (memeGen) {
       // même document : l'état du serveur contient tout ce qu'il a reçu ; ce qui attend encore est rejoué par-dessus
       const nd = Doc.depuisEtat(site, r.state);
+      // le serveur n'envoie pas le texte des caractères effacés : ma copie le garde pour annuler mes effacements
+      nd.recopierTombes(doc);
       for (const op of attente) { try { nd.appliquer(op); } catch (e) { /* opération illisible : ignorée */ } }
       doc = nd;
       pending = [...attente];

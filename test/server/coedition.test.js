@@ -217,3 +217,33 @@ test('entretien de nuit : document non enregistré (serveur arrêté) enregistr�
   await pause(50);
   assert.equal((await envoyer(P.julien, e.id, { site: 'julien06', gen: j2.gen, ops: [] })).status, 404);
 });
+
+test('pierres tombales : un texte effacé pendant que la note était privée ne sort jamais (ni à qui rejoint après publication, ni au flux)', async () => {
+  const canari = 'canari-tombe-' + Math.random().toString(36).slice(2, 8);
+  const canari2 = 'canari-formulaire-' + Math.random().toString(36).slice(2, 8);
+  const e = await creer(P.julien, { type: 'note', title: 'Brouillon secret', body: 'Plan.', visibility: 'private' });
+  // écrit puis effacé à plusieurs (Julien seul : la note est privée)
+  const J = editeur(P.julien, e.id, 'julien07', (await rejoindre(P.julien, e.id, 'julien07', 'tab-ju-7')).body);
+  const ins = J.doc.inserer(5, ` ${canari}`);
+  const del = J.doc.effacer(5, canari.length + 1);
+  assert.equal((await envoyer(P.julien, e.id, { site: 'julien07', gen: J.gen, ops: [ins, del] })).status, 200);
+  await quitter(P.julien, e.id, 'julien07');
+  // écrit puis effacé par le formulaire classique (écriture venue d'ailleurs, document encore en base)
+  let v = corps(e.id).version;
+  assert.equal((await P.julien.patch(C(`/entries/${e.id}`), { body: `Plan. ${canari2}`, version: v })).status, 200);
+  v = corps(e.id).version;
+  assert.equal((await P.julien.patch(C(`/entries/${e.id}`), { body: 'Plan.', version: v })).status, 200);
+  assert.equal(corps(e.id).body, 'Plan.');
+  // publiée au groupe, page commune : Rémy rejoint
+  assert.equal((await P.julien.post(C(`/entries/${e.id}/visibility`), { visibility: 'group', collab: true })).status, 200);
+  const r = await rejoindre(P.remy, e.id, 'remy0007', 'tab-re-7');
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.body.text, 'Plan.');
+  assert.ok(!r.text.includes(canari), 'texte effacé (édition à plusieurs) absent de l’état');
+  assert.ok(!r.text.includes(canari2), 'texte effacé (formulaire) absent de l’état');
+  // le document reçu reste utilisable : Rémy écrit, Julien (même état) converge
+  const R = editeur(P.remy, e.id, 'remy0007', r.body);
+  assert.equal((await R.ecrire(5, ' Suite.')).status, 200);
+  assert.equal((await rejoindre(P.julien, e.id, 'julien07', 'tab-ju-7')).body.text, 'Plan. Suite.');
+  await quitter(P.remy, e.id, 'remy0007'); await quitter(P.julien, e.id, 'julien07');
+});

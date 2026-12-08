@@ -257,3 +257,35 @@ test('opValide() : formes refusées, site imposé, tailles bornées', () => {
   assert.throws(() => opValide({ i: [1, 'abcdef'], a: 0, t: 'x'.repeat(200001) }));
   assert.match(nouveauSite(), /^[a-z0-9]{10}$/);
 });
+
+test('pierres tombales : l’état ne porte jamais le texte effacé ; relu, il fusionne ; ma copie reprend mon texte pour annuler', () => {
+  const a = Doc.depuisTexte('aaaaaa', 'Plan : ');
+  const ins = /** @type {any} */ (a.inserer(7, 'le traître est le maire'));
+  const del = /** @type {any} */ (a.effacer(7, 23));
+  a.inserer(7, 'rien');
+  const etat = a.etat();
+  assert.ok(!JSON.stringify(etat).includes('traître'), JSON.stringify(etat));
+  assert.ok(etat.runs.some((r) => r[3] === 1 && r[2] === 23), 'tombes comptées, sans texte');
+  assert.ok(JSON.stringify(a.etat({ complet: true })).includes('traître'), 'complet (tests) : gardé');
+  // une copie relue converge (les tombes servent d'accroche à une insertion concurrente)
+  const b = Doc.depuisEtat('bbbbbb', etat);
+  assert.equal(b.texte(), 'Plan : rien');
+  // insertion concurrente accrochée au milieu du texte effacé
+  const op = /** @type {any} */ ({ i: [100, 'cccccc'], a: [ins.i[0] + 5, 'aaaaaa'], t: '!' });
+  a.appliquer(op); b.appliquer(op);
+  assert.equal(b.texte(), a.texte());
+  // défaire l'effacement sur une copie qui n'a jamais vu le texte : rien n'est inventé
+  assert.deepEqual(b.defaire([del]), []);
+  assert.equal(b.texte(), a.texte());
+  // ma copie relue du serveur reprend le texte de mes tombes : annuler remet ce que j'avais effacé
+  const a2 = Doc.depuisEtat('aaaaaa', a.etat());
+  assert.equal(a2.recopierTombes(a), 23);
+  a2.defaire([del]);
+  const temoin = Doc.depuisEtat('aaaaaa', a.etat({ complet: true }));
+  temoin.defaire([del]);
+  assert.equal(a2.texte(), temoin.texte(), 'même texte qu’une copie qui a tout gardé');
+  assert.equal(a2.texte(), 'Plan : rienle tra!ître est le maire');
+  // état illisible : nombre de tombes faux
+  assert.throws(() => Doc.depuisEtat('dddddd', { v: 1, clock: 3, runs: [['0', 1, -2, 1]] }));
+  assert.throws(() => Doc.depuisEtat('dddddd', { v: 1, clock: 3, runs: [['0', 1, 2]] }));
+});

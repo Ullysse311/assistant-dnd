@@ -26,6 +26,8 @@ export const SITE_SERVEUR = 'srv';
 export const SITE_RE = /^[a-z0-9]{6,16}$/;
 /** Taille maximale d'un texte (même borne que le corps d'une entrée). */
 export const TEXTE_MAX = 200000;
+/** Au plus ce nombre de pierres tombales dans un morceau d'état relu (borne de lecture). */
+export const TOMBES_MAX = 50_000_000;
 /** Écart maximal accepté entre l'horloge d'un document et le compteur d'une opération reçue. */
 export const SAUT_MAX = 1_000_000;
 
@@ -42,7 +44,7 @@ export function nouveauSite(rnd = Math.random) {
 }
 
 /**
- * @typedef {{ c: number, s: string, ch: string, del: boolean }} Elem
+ * @typedef {{ c: number, s: string, ch: string, del: boolean, masque?: boolean }} Elem
  * @typedef {{ i: [number, string], a: [number, string]|0, t: string }} OpIns
  * @typedef {{ d: [number, string, number][] }} OpDel
  * @typedef {OpIns|OpDel} Op
@@ -308,7 +310,8 @@ export class Doc {
         for (let idx = 0; idx < this.elems.length; idx++) {
           const e = this.elems[idx];
           const cle = cleDe(e.c, e.s);
-          if (cibles.has(cle) && e.del && !remplace.has(cle)) {
+          // (une pierre tombale reçue sans son texte ne se remet pas : elle n'a jamais été effacée ici)
+          if (cibles.has(cle) && e.del && !e.masque && !remplace.has(cle)) {
             if (!run) {
               // origine : l'élément qui précède, ou sa copie réinsérée plus tôt dans ce même « défaire » (ordre gardé)
               const prev = idx > 0 ? this.elems[idx - 1] : null;
@@ -341,16 +344,37 @@ export class Doc {
     return out;
   }
 
-  /** État complet, compact (runs) : { v, clock, runs: [[site, compteur, texte, effacé?], …] }. */
-  etat() {
+  /**
+   * État complet, compact (runs) : { v, clock, runs: [[site, compteur, texte], [site, compteur, n, 1], …] }.
+   * Les caractères effacés (pierres tombales) n'y portent jamais leur texte, seulement leur nombre : ils servent
+   * d'accroche aux insertions des autres, et un texte effacé pendant qu'un passage était secret (note encore privée,
+   * réservée aux MJ) ne doit jamais partir chez qui rejoint l'édition plus tard. `complet` (tests) garde le texte.
+   * @param {{ complet?: boolean }} [o]
+   */
+  etat({ complet = false } = {}) {
     const runs = [];
     let cur = null;
     for (const e of this.elems) {
       const d = e.del ? 1 : 0;
-      if (cur && cur[0] === e.s && cur[1] + cur[2].length === e.c && cur[3] === d) cur[2] += e.ch;
-      else { cur = [e.s, e.c, e.ch, d]; runs.push(cur); }
+      if (cur && cur[0] === e.s && cur[1] + cur[2].length === e.c && cur[3] === d) cur[2] += e.ch || '\uFFFF';
+      else { cur = [e.s, e.c, e.ch || '\uFFFF', d]; runs.push(cur); }
     }
-    return { v: 1, clock: this.clock, runs: runs.map((r) => (r[3] ? r : r.slice(0, 3))) };
+    return { v: 1, clock: this.clock, runs: runs.map((r) => (r[3] ? (complet ? r : [r[0], r[1], r[2].length, 1]) : r.slice(0, 3))) };
+  }
+
+  /**
+   * Reprend d'une autre copie le texte des pierres tombales reçues sans leur texte (état relu du serveur) : l'éditeur
+   * qui annule son propre effacement remet ainsi ce qu'il avait effacé. @param {Doc|null} source
+   */
+  recopierTombes(source) {
+    if (!source) return 0;
+    let n = 0;
+    for (const e of this.elems) {
+      if (!e.masque) continue;
+      const v = source.parCle.get(cleDe(e.c, e.s));
+      if (v && !v.masque) { e.ch = v.ch; delete e.masque; n++; }
+    }
+    return n;
   }
 
   /** Document depuis un état (etat()). @param {string} site @param {any} etat */
@@ -359,8 +383,13 @@ export class Doc {
     if (!etat || etat.v !== 1 || !Array.isArray(etat.runs)) throw new Error('état illisible');
     for (const r of etat.runs) {
       const [s, c, t, del] = r;
-      for (let k = 0; k < t.length; k++) {
-        const e = { c: c + k, s, ch: t[k], del: !!del };
+      // pierres tombales sans leur texte : [site, compteur, nombre, 1]
+      const masque = typeof t === 'number';
+      if (masque && (!del || !Number.isSafeInteger(t) || t < 1 || t > TOMBES_MAX)) throw new Error('état illisible');
+      const n = masque ? t : String(t ?? '').length;
+      for (let k = 0; k < n; k++) {
+        /** @type {Elem} */
+        const e = masque ? { c: c + k, s, ch: '', del: true, masque: true } : { c: c + k, s, ch: t[k], del: !!del };
         d.elems.push(e);
         d.parCle.set(cleDe(e.c, s), e);
         if (!e.del) d.visibles++;

@@ -184,6 +184,27 @@ test('document recréé pendant la coupure (autre génération, texte changé ai
   assert.equal(fusionner('a', 'ab', 'ca'), 'cab');
 });
 
+test('pierres tombales : le serveur n’envoie pas le texte effacé ; après une reprise, Ctrl+Z remet quand même MON effacement', async () => {
+  const srv = serveur('Corbin, dresseur de corbeaux');
+  const h = minuteries();
+  const A = session(srv, 'julien', h), B = session(srv, 'remyyy', h);
+  await A.rejoindre(); await B.rejoindre();
+  A.saisie('Corbin');
+  await h.tourner(); livrer(srv, B);
+  assert.equal(B.texte(), 'Corbin');
+  // une nouvelle venue ne reçoit pas « , dresseur de corbeaux »
+  const etat = await srv.post('cccccc')('/c/E1/coedit/join', { site: 'cccccc' });
+  assert.ok(!JSON.stringify(etat.state).includes('dresseur'), JSON.stringify(etat.state));
+  // A perd le réseau puis rejoint (état relu du serveur, sans texte des tombes) : son annulation remet son texte
+  await A.reprendre();
+  assert.equal(A.annuler(), true);
+  await h.tourner(); livrer(srv, B);
+  assert.equal(A.texte(), 'Corbin, dresseur de corbeaux');
+  assert.equal(B.texte(), 'Corbin, dresseur de corbeaux');
+  // B n'a jamais effacé ce texte : son annulation n'invente rien
+  assert.equal(B.annuler(), false);
+});
+
 test('curseurs des autres : positions suivies par ancres ; calque échappé, sélection et prénom à leur couleur', async () => {
   const srv = serveur('Bonjour tout le monde');
   const h = minuteries();
