@@ -35,7 +35,7 @@ if (typeof document !== 'undefined') {
 }
 
 /** Résultats aplatis (ordre d'affichage) : [{ kind, group, id, href?, srd? , html }]. */
-function results(ctx, data, q) {
+export function results(ctx, data, q) {
   const { esc, icon, th } = ctx;
   const out = [];
   const entries = data?.entries || [];
@@ -60,13 +60,13 @@ function results(ctx, data, q) {
   }
   return out;
 }
-function groupLabel(ctx, g) {
+export function groupLabel(ctx, g) {
   if (g === 'chars') return t('wiki.search.chars');
   if (g === 'srd') return t('wiki.search.srd');
   return W.typesLabel(g.slice(2));
 }
 
-async function openSrd(ctx, r, rule0 = null) {
+export async function openSrd(ctx, r, rule0 = null) {
   const { esc, th } = ctx;
   const kindLabel = has('wiki.srd.kind.' + r.kind) ? t('wiki.srd.kind.' + r.kind) : r.kind;
   const s = ctx.sheet({ title: `${ctx.icon('book')} ${ctx.srdTerm(r)}`, body: W.skel(4), wide: true });

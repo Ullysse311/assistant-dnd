@@ -205,7 +205,7 @@ function parse0(raw, lang, opts) {
 
   // Soins
   if ((m = /^\+\s*(\d+)\s*(?:pv|hp)?\s*(.*)$/.exec(s))) return C('heal', { amount: num(m[1]), reason: cleanReason(m[2]) });
-  if ((m = /^(?:soin|soins|soigne|heal|healed|heals|regagne|recupere|gagne|regain|regained|recover|recovered)\s*(?:de\s+|of\s+|for\s+)?(\d+)\s*(?:pv|hp|points? de vie|hit points?)?\s*(.*)$/.exec(s))) return C('heal', { amount: num(m[1]), reason: cleanReason(m[2]) });
+  if ((m = /^(?:soin|soins|soigner|soigne|heal|healed|heals|regagne|recupere|gagne|regain|regained|recover|recovered)\s*(?:de\s+|of\s+|for\s+)?(\d+)\s*(?:pv|hp|points? de vie|hit points?)?\s*(.*)$/.exec(s))) return C('heal', { amount: num(m[1]), reason: cleanReason(m[2]) });
 
   // Épuisement
   if ((m = /^(?:epuisement|exhaustion|fatigue)\s*(=?)\s*([+-]?\d+)?$/.exec(s))) {

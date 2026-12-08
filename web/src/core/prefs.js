@@ -5,7 +5,8 @@
      de leur espace), termsStyle (bilingual|french|english : termes de jeu en français), motion (normal|reduced|none),
      railWide (rail du PC déplié), tour20 (visite des nouveautés de la 2.0 vue), units (auto|ft|m : distances selon la
      langue, en pieds ou en mètres ; core/units.js), seenVersion (dernière version dont les nouveautés ont été
-     proposées : views/_aide.js) ;
+     proposées : views/_aide.js), oneHand (3.0, UX15 : mode « une main », bouton d'action flottant et en-tête compact ;
+     core/pouce.js), oneHandSide (right|left : côté du bouton) ;
    - du membre dans une campagne (GET/PATCH /api/campaigns/:cid/prefs) : dashboard, activeCharacter, firstSteps
      ('hidden' : liste « Premiers pas » rangée, views/_aide.js).
    Chaque écriture garde une copie locale (localStorage) : repli hors ligne, la version la plus récente (_at) gagne. */
@@ -13,7 +14,7 @@ import { api } from './api.js';
 import { store } from './store.js';
 import { ls, debounce } from './util.js';
 
-export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false, units: 'auto' };
+export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false, units: 'auto', oneHand: false, oneHandSide: 'right' };
 export const CAMPAIGN_DEFAULTS = { dashboard: null, activeCharacter: null };
 
 let me = null;

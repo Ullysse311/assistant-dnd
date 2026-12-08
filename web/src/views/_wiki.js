@@ -279,7 +279,9 @@ export async function changeVisibility(ctx, entry) {
   if (portrait && entry.mine) ctx.api.patch(ctx.path(`/assets/${portrait}`), { visibility: choice.visibility === 'group' ? 'group' : choice.visibility === 'gm' ? 'gm' : 'private' }, { queue: false }).catch(() => {});
   afterWrite(ctx);
   ctx.toast(choice.visibility === 'group' ? t('wiki.vis.published') : t('wiki.vis.changed', { vis: visLabel(choice.visibility) }), { type: 'ok' });
-  ctx.pushUndo(t('wiki.undo.vis'), async () => { await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), prev, { queue: false }); afterWrite(ctx); });
+  // 3.0 (UX6) : publier ou changer la visibilité s'annule et se rétablit (même route, même choix)
+  const setVis = (v) => async () => { await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), v, { queue: false }); afterWrite(ctx); };
+  ctx.pushUndo(t('wiki.undo.vis'), setVis(prev), { redo: setVis(choice) });
   return res;
 }
 
@@ -475,7 +477,10 @@ export const SHARED_ACTIONS = {
     if (!(await ctx.confirm(t('wiki.priv.deleteQ'), { danger: true, ok: t('wiki.delete') }))) return;
     await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false });
     afterWrite(ctx);
-    ctx.toast(t('wiki.trashed'), { action: { label: t('undo.short'), run: async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); afterWrite(ctx); } } });
+    // 3.0 (UX6) : pile commune, rétablissable
+    ctx.pushUndo(t('wiki.trashed'), async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); afterWrite(ctx); },
+      { redo: async () => { await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false }); afterWrite(ctx); } });
+    ctx.toast(t('wiki.trashed'));
   },
 };
 

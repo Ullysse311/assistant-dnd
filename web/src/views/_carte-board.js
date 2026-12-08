@@ -463,6 +463,10 @@ function moveToken(ctx, map, m, t, at, { from } = {}) {
   const a = cellAt(m, from ? from[0] : t.x, from ? from[1] : t.y), z = cellAt(m, at[0], at[1]);
   patchLocal(ctx, map, (b) => ({ ...b, tokens: b.tokens.map((x) => (x.id === t.id ? { ...x, x: at[0], y: at[1] } : x)) }));
   send(ctx, map, { op: 'move', id: t.id, x: at[0], y: at[1] }).catch(() => {});
+  // 3.0 (UX6) : le déplacement entre dans la pile commune (Ctrl+Z le ramène, Ctrl+Maj+Z le refait)
+  const back = from || [t.x, t.y];
+  const place = (xy) => send(ctx, map, { op: 'move', id: t.id, x: xy[0], y: xy[1] });
+  ctx.pushUndo?.(ctx.t('plateau.undo.move', { name: t.name || ctx.t('plateau.k.' + t.k) }), () => place(back), { redo: () => place(at) });
   if (a >= 0 && z >= 0 && a !== z) {
     const bd = ctx.store.get(boardKey(ctx, map.id))?.board;
     ctx.announce?.(ctx.t('plateau.moved', { name: t.name || ctx.t('plateau.k.' + t.k), d: rulerText(ctx, m, bd, a, z, true) }));
@@ -522,7 +526,9 @@ async function addTokens(ctx, map, m, bd, list) {
   const placed = freeSpots(m, bd.b.tokens, anchorCell(ctx, map, m), list);
   const res = await send(ctx, map, { op: 'add', tokens: placed });
   ctx.set({ tok: placed.length === 1 ? placed[0].id : ctx.ui.tok, bt: '' });
-  ctx.toast(ctx.t('plateau.added', { n: placed.length }), { type: 'ok', action: { label: ctx.t('mj.undo'), run: () => send(ctx, map, { op: 'remove', ids: placed.map((t) => t.id) }) } });
+  // 3.0 (UX6) : pile commune (« Annuler » sur le message, puis « Annulé · Rétablir »)
+  ctx.pushUndo(ctx.t('plateau.undo.add', { n: placed.length }), () => send(ctx, map, { op: 'remove', ids: placed.map((t) => t.id) }), { redo: () => send(ctx, map, { op: 'add', tokens: placed }) });
+  ctx.toast(ctx.t('plateau.added', { n: placed.length }), { type: 'ok' });
   return res;
 }
 
@@ -620,12 +626,17 @@ async function editToken(ctx, map, bd, t) {
   if (!v) return;
   const patch = { name: v.name, k: v.k, size: v.size, color: v.color || null, ctrl: v.ctrl || null, hidden: !!v.hidden, note: v.note || null };
   await send(ctx, map, { op: 'update', id: t.id, patch });
+  // 3.0 (UX6) : modifier un jeton s'annule (valeurs d'avant) et se rétablit
+  const prev = { name: t.name || '', k: t.k, size: t.size, color: t.color || null, ctrl: t.ctrl || null, hidden: !!t.hidden, note: t.note || null };
+  ctx.pushUndo(ctx.t('plateau.undo.edit', { name: v.name || t.name || ctx.t('plateau.k.' + t.k) }), () => send(ctx, map, { op: 'update', id: t.id, patch: prev }), { redo: () => send(ctx, map, { op: 'update', id: t.id, patch }) });
 }
 async function removeToken(ctx, map, t) {
   const before = { ...t };
   await send(ctx, map, { op: 'remove', ids: [t.id] });
   ctx.set({ tok: null });
-  ctx.toast(ctx.t('plateau.removed', { name: t.name || ctx.t('plateau.k.' + t.k) }), { action: { label: ctx.t('mj.undo'), run: () => send(ctx, map, { op: 'add', tokens: [before] }) } });
+  const name = t.name || ctx.t('plateau.k.' + t.k);
+  ctx.pushUndo(ctx.t('plateau.undo.remove', { name }), () => send(ctx, map, { op: 'add', tokens: [before] }), { redo: () => send(ctx, map, { op: 'remove', ids: [t.id] }) });
+  ctx.toast(ctx.t('plateau.removed', { name }));
 }
 
 // ------------------------------------------------------------ lien avec le combat partagé
@@ -751,12 +762,20 @@ export function boardActions(env) {
     },
     'tpl-share': async (el, ctx) => {
       const c = cur(ctx); const d = ctx.ui.tplDraft; if (!c || !d) return;
-      await send(ctx, c.map, { op: 'tplAdd', tpl: { id: newTokId(), shape: d.shape, x: d.x, y: d.y, dir: d.dir, size: d.size } });
+      const tpl = { id: newTokId(), shape: d.shape, x: d.x, y: d.y, dir: d.dir, size: d.size };
+      await send(ctx, c.map, { op: 'tplAdd', tpl });
       ctx.set({ tplDraft: null });
+      // 3.0 (UX6) : gabarit partagé, retiré d'un Ctrl+Z, remis d'un Ctrl+Maj+Z
+      ctx.pushUndo(ctx.t('plateau.undo.tpl'), () => send(ctx, c.map, { op: 'tplRemove', ids: [tpl.id] }), { redo: () => send(ctx, c.map, { op: 'tplAdd', tpl }) });
       ctx.toast(ctx.t('plateau.tpl.sharedOk'), { type: 'ok' });
     },
     'tpl-clear': (el, ctx) => ctx.set({ tplDraft: null }),
-    'tpl-del': async (el, ctx) => { const c = cur(ctx); if (c) await send(ctx, c.map, { op: 'tplRemove', ids: [el.dataset.id] }); },
+    'tpl-del': async (el, ctx) => {
+      const c = cur(ctx); if (!c) return;
+      const tpl = (c.bd.b.templates || []).find((x) => x.id === el.dataset.id);
+      await send(ctx, c.map, { op: 'tplRemove', ids: [el.dataset.id] });
+      if (tpl) ctx.pushUndo(ctx.t('plateau.undo.tplDel'), () => send(ctx, c.map, { op: 'tplAdd', tpl }), { redo: () => send(ctx, c.map, { op: 'tplRemove', ids: [tpl.id] }) });
+    },
     'bt-place': async (el, ctx) => { const c = cur(ctx); if (c) await placeCombatants(ctx, c.map, c.m, c.bd); },
     'bt-fight': async (el, ctx) => { const c = cur(ctx); if (c) await startFight(ctx, c.map, c.bd); },
     'bt-cursor': (el, ctx) => { const c = cur(ctx); if (c) showCursor(ctx.cid, c.map.id, el.checked); },
@@ -781,7 +800,8 @@ export function boardActions(env) {
       if (!(await ctx.confirm(ctx.t('plateau.set.clearQ', { n: before.length }), { danger: true, ok: ctx.t('plateau.set.clear') }))) return;
       await send(ctx, c.map, { op: 'clear', what: 'tokens' });
       ctx.set({ tok: null });
-      ctx.toast(ctx.t('plateau.set.cleared'), { action: { label: ctx.t('mj.undo'), run: () => send(ctx, c.map, { op: 'add', tokens: before }) } });
+      ctx.pushUndo(ctx.t('plateau.undo.clear'), () => send(ctx, c.map, { op: 'add', tokens: before }), { redo: () => send(ctx, c.map, { op: 'clear', what: 'tokens' }) });
+      ctx.toast(ctx.t('plateau.set.cleared'));
     },
     'ct-cell-tok': (el, ctx) => { const c = cur(ctx); if (c?.bd.canEdit) addSheet(ctx, c.map, c.m, c.bd); },
     ...VIS.visionActions({ cur, send: (ctx, map, body) => send(ctx, map, body) }),

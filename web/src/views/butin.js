@@ -352,15 +352,20 @@ export default {
       const l = (ctx.store.get(lootKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
       if (!l) return;
       const sp = lootSplit(ctx, l);
-      const res = await W.mutateData(ctx, l, (d) => ({ ...d, settled: true, split: { totalCp: sp.totalCp, titheCp: sp.titheCp, shareCp: sp.shareCp, shares: sp.shares, ...(sp.followers ? { followers: sp.followers } : {}), at: new Date().toISOString(), by: ctx.me?.id } }));
+      const settle = (d) => ({ ...d, settled: true, split: { totalCp: sp.totalCp, titheCp: sp.titheCp, shareCp: sp.shareCp, shares: sp.shares, ...(sp.followers ? { followers: sp.followers } : {}), at: new Date().toISOString(), by: ctx.me?.id } });
+      const res = await W.mutateData(ctx, l, settle);
       ctx.toast(t('wiki.loot.settledToast', { title: l.title }), { type: 'ok' });
       ctx.play('ok');
-      ctx.pushUndo(t('wiki.loot.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false })));
+      // 3.0 (UX6) : rétablissable (même partage)
+      ctx.pushUndo(t('wiki.loot.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false })), { redo: () => W.mutateData(ctx, res, settle) });
     },
     'wk-loot-unsettle': async (el, ctx) => {
       const l = (ctx.store.get(lootKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
       if (!l) return;
-      await W.mutateData(ctx, l, (d) => ({ ...d, settled: false }));
+      const res = await W.mutateData(ctx, l, (d) => ({ ...d, settled: false }));
+      // 3.0 (UX6) : rouvrir un partage s'annule (le partage d'avant revient) et se rétablit
+      const split = l.data?.split;
+      ctx.pushUndo(t('wiki.loot.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: true, ...(split ? { split } : {}) })), { redo: () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false })) });
     },
     'wk-stash-new': async (el, ctx) => {
       const v = await ctx.form({ title: t('wiki.stash.new'), ok: t('wiki.new.create'), fields: [{ id: 'title', label: t('wiki.f.title'), value: t('wiki.stash.defaultTitle', { guild: W.guildName(ctx) }), required: true, autofocus: true, maxlength: 120 }] });
@@ -372,7 +377,11 @@ export default {
       const st = (ctx.store.get(stashKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
       if (!st) return;
       const id = el.dataset.item, dlt = Number(el.dataset.d);
-      await W.mutateData(ctx, st, (d) => ({ ...d, items: (d.items || []).map((it) => (it.id === id ? { ...it, qty: Math.max(0, (Number(it.qty) || 0) + dlt) } : it)) }));
+      const step = (n) => (d) => ({ ...d, items: (d.items || []).map((it) => (it.id === id ? { ...it, qty: Math.max(0, (Number(it.qty) || 0) + n) } : it)) });
+      const res = await W.mutateData(ctx, st, step(dlt));
+      // 3.0 (UX6) : la quantité du sac commun revient d'un Ctrl+Z
+      const name = (st.data?.items || []).find((x) => x.id === id)?.name || '';
+      ctx.pushUndo(t('wiki.stash.undoQty', { name }), () => W.mutateData(ctx, res, step(-dlt)), { redo: () => W.mutateData(ctx, res, step(dlt)) });
     },
     'wk-stash-del': async (el, ctx) => {
       const st = (ctx.store.get(stashKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
@@ -380,7 +389,10 @@ export default {
       const id = el.dataset.item;
       const item = (st.data?.items || []).find((x) => x.id === id);
       const res = await W.mutateData(ctx, st, (d) => ({ ...d, items: (d.items || []).filter((it) => it.id !== id) }));
-      ctx.toast(t('wiki.stash.removed', { name: item?.name || '' }), { action: { label: t('undo.short'), run: () => W.mutateData(ctx, res, (d) => ({ ...d, items: [...(d.items || []), item] })) } });
+      // 3.0 (UX6) : pile commune, rétablissable
+      ctx.pushUndo(t('wiki.stash.undoDel', { name: item?.name || '' }), () => W.mutateData(ctx, res, (d) => ({ ...d, items: [...(d.items || []), item] })),
+        { redo: () => W.mutateData(ctx, res, (d) => ({ ...d, items: (d.items || []).filter((it) => it.id !== id) })) });
+      ctx.toast(t('wiki.stash.removed', { name: item?.name || '' }));
     },
     'wk-debt-pay': async (el, ctx) => {
       const dbt = (ctx.store.get(debtKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
@@ -391,10 +403,11 @@ export default {
     'wk-debt-settle': async (el, ctx) => {
       const dbt = (ctx.store.get(debtKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
       if (!dbt) return;
-      const res = await W.mutateData(ctx, dbt, (d) => ({ ...d, settled: true, settledAt: new Date().toISOString() }));
+      const settle = (d) => ({ ...d, settled: true, settledAt: new Date().toISOString() });
+      const res = await W.mutateData(ctx, dbt, settle);
       ctx.toast(t('wiki.debt.settledToast', { from: W.memberName(ctx, dbt.data?.from), to: W.memberName(ctx, dbt.data?.to) }), { type: 'ok' });
       ctx.play('ok');
-      ctx.pushUndo(t('wiki.debt.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false, settledAt: null })));
+      ctx.pushUndo(t('wiki.debt.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false, settledAt: null })), { redo: () => W.mutateData(ctx, res, settle) });
     },
   },
   forms: {

@@ -7,15 +7,15 @@ import { debounce, ls } from './util.js';
 import { t } from './i18n.js';
 import { toast, topSheet, sheet } from './dom.js';
 import { app, views, widgets, signOut } from './app.js';
-import { route, href, go } from './router.js';
-import { undo, canUndo, lastUndoLabel, undoItem, onPush } from './undo.js';
+import { route, href, go, onRoute } from './router.js';
+import { undo, canUndo, lastUndoLabel, undoItem, onPush, redo, canRedo, lastRedoLabel, setUndoScope, clearUndo } from './undo.js';
 import { api } from './api.js';
 import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews, hooks as shellHooks } from './shell.js';
 import { moveInList, LIMITS } from '../../../shared/listes.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { setLang } from './i18n.js';
-import { getMe, setUserPrefs, userPrefs } from './prefs.js';
+import { getMe, setUserPrefs, userPrefs, onPrefs } from './prefs.js';
 import { play } from './sound.js';
 import { ambient, setAmbient } from './theme.js';
 import { hudActions } from './hud.js';
@@ -34,7 +34,9 @@ function menuSheet(ctx) {
     ${me ? `<p class="menu-user">${icon('user')}<b>${esc(me.displayName || me.username)}</b>${ctx.campaign ? `<span class="muted"> · ${esc(ctx.campaign.name)}</span>` : ''}</p>` : ''}
     <section class="menu-sec" aria-labelledby="menu-d"><h3 class="nav-more-h" id="menu-d">${esc(t('fd.menu.display'))}</h3>
       ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
-      ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${icon('undo')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}</section>
+      ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${icon('undo')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}
+      ${canRedo() ? row(`<button type="button" class="btn block menu-i" data-a="redo">${icon('redo')}<span>${esc(t('undo.redoLabel', { label: lastRedoLabel() }))}</span></button>`) : ''}
+      ${ctx.cid && ctx.role !== 'guest' ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'corbeille' }))}">${icon('trash')}<span>${esc(t('trash.menu'))}</span></a>`) : ''}</section>
     ${ctx.cid && ctx.role !== 'guest' ? `<section class="menu-sec" aria-labelledby="menu-p"><h3 class="nav-more-h" id="menu-p">${icon('pin')}<span>${esc(t('pin.title'))}</span></h3>${pinsMenuHtml(ctx)}</section>` : ''}
     ${ctx.cid && shellHooks.recentsMenu ? shellHooks.recentsMenu(ctx) : ''}
     ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
@@ -64,14 +66,45 @@ function undoToast(item) {
     const last = lastToast();
     const fresh = last && last.el.isConnected && Date.now() - last.at < 900;
     if (!fresh || last.hasAction) return; // pas de message, ou il propose déjà une action (souvent « Annuler »)
-    last.addAction({ label: t('undo.short'), run: async () => { const l = await undoItem(item); if (l) toast(t('undo.done', { label: l })); app.render(); } }, 6000);
+    last.addAction({ label: t('undo.short'), run: async () => { const l = await undoItem(item); if (l) undoneToast(l); app.render(); } }, 6000);
   }, 60);
+}
+
+/**
+ * 3.0 (UX6) : message unique « Annulé : … · Rétablir » (le bouton refait l'action quand elle sait se refaire) et
+ * « Rétabli : … · Annuler ».
+ */
+function undoneToast(label) {
+  toast(t('undo.done', { label }), canRedo() && lastRedoLabel() === label ? { action: { label: t('undo.redo'), run: () => redoLast() } } : {});
+}
+/** Annule la dernière action (bouton de l'en-tête, menu, Ctrl+Z, palette, bouton « une main ») et le dit. */
+export async function undoLast() {
+  if (!canUndo()) { toast(t('undo.none')); return null; }
+  const l = await undo();
+  if (l) undoneToast(l);
+  app.render();
+  return l;
+}
+/** Rétablit la dernière action annulée (Ctrl+Maj+Z, Ctrl+Y, message « Annulé », menu, palette) et le dit. */
+export async function redoLast() {
+  if (!canRedo()) { toast(t('undo.redoNone')); return null; }
+  const l = await redo();
+  if (l) toast(t('undo.redone', { label: l }), canUndo() && lastUndoLabel() === l ? { action: { label: t('undo.short'), run: () => undoLast() } } : {});
+  app.render();
+  return l;
+}
+/** 3.0 (UX1) : palette de commandes, chargée au premier usage (core/palette.js : rien dans le socle). */
+export function openPalette(ctx, o = {}) {
+  return import('./palette.js').then((m) => m.openPalette(ctx || app.ctx(), o)).catch(report);
 }
 
 /** Actions globales (coquille). Les vues et modules peuvent en ajouter avec registerGlobalActions. */
 const GLOBAL = {
-  undo: async () => { if (!canUndo()) return; const l = await undo(); if (l) toast(t('undo.done', { label: l })); app.render(); },
-  logout: () => signOut(),
+  undo: () => { if (canUndo()) return undoLast(); },
+  redo: () => redoLast(),
+  // palette de commandes (Ctrl+K, loupe de l'en-tête, bouton de la barre de commande) ; data-q : texte de départ
+  'palette-open': (el, ctx) => openPalette(ctx, { q: el?.dataset?.q || '' }),
+  logout: () => { clearUndo(); return signOut(); },
   /** Langue de l'interface (radio value=fr|en) ; enregistrée sur le compte si on est connecté. */
   'set-lang': (el) => {
     setLang(el.value);
@@ -215,6 +248,14 @@ export function installActions() {
     root.dataset.input = 'key';
   }, true);
   onPush(undoToast);
+  // 3.0 (UX1) : geste « tirer depuis le haut » (gestes-panneaux, au téléphone) : ouvre la palette dans une campagne
+  document.addEventListener('gdg:geste', (ev) => { if (ev.detail?.type === 'tirer-haut' && route().name === 'campaign' && !topSheet()) openPalette(app.ctx()); });
+  // 3.0 (UX15) : mode « une main » : core/pouce.js (bouton flottant) chargé seulement quand le réglage du compte est actif
+  const pouce = () => { if (userPrefs().oneHand) import('./pouce.js').then((m) => m.syncPouce()).catch(report); };
+  onPrefs(pouce); pouce();
+  // 3.0 (UX6) : la pile d'annulation est celle de la campagne affichée (vidée quand on passe à une autre)
+  setUndoScope(route().name === 'campaign' ? route().cid : null);
+  onRoute((r) => setUndoScope(r.name === 'campaign' ? r.cid : null));
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-a]');
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
@@ -274,10 +315,21 @@ export function installActions() {
       const fn = w?.keys?.[k.dataset.keys] || ctx.view?.keys?.[k.dataset.keys];
       if (fn && fn(ev, k, wEl ? { ...ctx, wid: wEl.dataset.w, widget: w } : ctx)) { ev.preventDefault(); return; }
     }
-    // barre de commande accessible partout (Ctrl+K) : fournie par « Mon espace » (action globale cmd-open)
-    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'k' && route().name === 'campaign' && GLOBAL['cmd-open']) { ev.preventDefault(); if (!topSheet()) run(GLOBAL['cmd-open'], null, app.ctx()); return; }
+    // 3.0 (UX1) : palette de commandes partout dans une campagne (Ctrl+K, ⌘K sur Mac) ; une palette déjà ouverte se referme
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'k' && route().name === 'campaign') {
+      ev.preventDefault();
+      const top = topSheet();
+      if (top?.el?.querySelector?.('#pal-q')) top.close(null);
+      else if (!top) run(GLOBAL['palette-open'], null, app.ctx());
+      return;
+    }
     if (inField || topSheet()) return;
-    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z' && route().name === 'campaign') { ev.preventDefault(); run(GLOBAL.undo, null, app.ctx()); }
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && route().name === 'campaign') {
+      const k = ev.key.toLowerCase();
+      // Ctrl+Z annule ; Ctrl+Maj+Z (ou Ctrl+Y) rétablit
+      if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); run(GLOBAL.undo, null, app.ctx()); }
+      else if ((k === 'z' && ev.shiftKey) || (k === 'y' && !ev.shiftKey)) { ev.preventDefault(); run(GLOBAL.redo, null, app.ctx()); }
+    }
   });
   document.addEventListener('toggle', (ev) => { if (ev.target.tagName === 'DETAILS') ev.target.dataset.touched = '1'; }, true);
 }

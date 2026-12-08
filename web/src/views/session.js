@@ -321,6 +321,11 @@ export async function postFeed(ctx, form, values) {
     if (res.queued) { ctx.toast(ctx.t('sync.queuedToast'), { type: 'warn' }); return; }
     ctx.store.patch(key, (d) => ({ ...(d || {}), items: (d?.items || []).map((x) => (x.id === temp.id ? { ...res, pending: false } : x)) }));
     ctx.announce(ctx.t('soiree.feed.added'));
+    // 3.0 (UX6) : la ligne ajoutée au fil part à la corbeille d'un Ctrl+Z, revient d'un Ctrl+Maj+Z
+    if (res?.id) {
+      ctx.pushUndo(ctx.t('soiree.feed.undoAdd'), async () => { await ctx.api.del(ctx.path(`/entries/${res.id}`), { queue: false }); ctx.store.invalidate(key); },
+        { redo: async () => { await ctx.api.post(ctx.path(`/entries/${res.id}/restore`), {}, { queue: false }); ctx.store.invalidate(key); } });
+    }
     ctx.play('tap');
   } catch (e) {
     ctx.store.patch(key, (d) => ({ ...(d || {}), items: (d?.items || []).filter((x) => x.id !== temp.id) }));
@@ -388,8 +393,10 @@ const view = {
       if (!(await ctx.confirm(ctx.t('soiree.feed.deleteQ'), { danger: true, ok: ctx.t('soiree.feed.delete') }))) return;
       await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false });
       ctx.store.invalidate(feedKey(ctx, s.id));
-      ctx.toast(ctx.t('soiree.feed.deleted'), { action: { label: ctx.t('undo.short'), run: async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); ctx.store.invalidate(feedKey(ctx, s.id)); } } });
-      ctx.pushUndo(ctx.t('soiree.feed.undoDelete'), async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); ctx.store.invalidate(feedKey(ctx, s.id)); });
+      // 3.0 (UX6) : un seul « Annuler » (pile commune), rétablissable
+      ctx.pushUndo(ctx.t('soiree.feed.undoDelete'), async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); ctx.store.invalidate(feedKey(ctx, s.id)); },
+        { redo: async () => { await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false }); ctx.store.invalidate(feedKey(ctx, s.id)); } });
+      ctx.toast(ctx.t('soiree.feed.deleted'));
     },
     'so-end-start': async (el, ctx) => {
       const s = S.useLive(ctx).session; if (!s) return;

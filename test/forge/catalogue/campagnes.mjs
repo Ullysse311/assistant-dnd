@@ -196,6 +196,73 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.palette',
+    titre: { fr: 'Palette de commandes : aller à, faire, chercher, lancer (Ctrl+K)' },
+    acteur: 'joueur',
+    etapes: [
+      'Ctrl+K sur n’importe quel écran, ou la loupe de l’en-tête',
+      'Aller à un écran par son nom ou un synonyme (français ou anglais)',
+      'Soigner son personnage, lancer 2d6+3, faire un jet de Discrétion de la fiche',
+      'Chercher un PNJ et ouvrir le résultat',
+      'Un invité : écrans et recherche seulement',
+    ],
+    attendu: 'Combobox au clavier (option active annoncée, nombre de résultats) ; la commande s’applique par le moteur et s’annule ; rien de plus que ce que l’acteur peut lire ou faire ; module chargé au premier usage',
+    elements: [
+      'route:GET /campaigns/:cid/search',
+      'ecran:recherche',
+      'aide:commande',
+    ],
+    verifie_par: [
+      'unit:test/web/palette.test.js',
+      'e2e:test_palette_annuler.py',
+      'e2e:test_liens.py',
+    ],
+  },
+  {
+    id: 'campagnes.annuler-partout',
+    titre: { fr: 'Annuler et rétablir partout (Ctrl+Z, Ctrl+Maj+Z, « Annulé · Rétablir »)' },
+    acteur: 'joueur',
+    etapes: [
+      'Dégâts sur la fiche, annuler, rétablir',
+      'Modifier puis mettre à la corbeille une page du wiki, annuler, rétablir',
+      'MJ : tour suivant au combat, annuler, rétablir',
+    ],
+    attendu: 'Le geste annulé revient à l’état d’avant côté serveur ; rétablir le refait ; pile vidée au changement de campagne ; un geste tiré aux dés ne se rétablit pas',
+    elements: [
+      'route:POST /campaigns/:cid/characters/:id/undo',
+      'ecran:fiche',
+      'ecran:combat',
+      'aide:corbeille',
+    ],
+    verifie_par: [
+      'unit:test/web/annuler.test.js',
+      'e2e:test_palette_annuler.py',
+    ],
+  },
+  {
+    id: 'campagnes.une-main',
+    titre: { fr: 'Mode une main au téléphone : bouton sous le pouce selon l’écran' },
+    acteur: 'joueur',
+    etapes: [
+      'Réglages → Apparence → Une main ; choisir le côté (droitier, gaucher)',
+      'Fiche : Soigner ou dégâts ; base commune : Noter ; accueil : Lancer les dés ; combat (MJ) : Tour suivant',
+      'Appui long, Maj+F10 ou « ⋯ » : les autres actions, dont Annuler',
+      'Écrire dans un champ : le bouton se cache ; écran de table : jamais de bouton',
+    ],
+    attendu: 'Préférence du compte nettoyée par le serveur (booléen, droite ou gauche) ; module chargé seulement si le réglage est actif ; bouton jamais devant un champ ni le clavier',
+    elements: [
+      'route:PATCH /me',
+      'ecran:settings',
+      'ecran:fiche',
+      'ecran:combat',
+    ],
+    verifie_par: [
+      'unit:test/server/une-main.test.js',
+      'unit:test/web/pouce.test.js',
+      'e2e:test_palette_annuler.py',
+    ],
+  },
+  {
     id: 'campagnes.cycle-de-vie',
     titre: { fr: 'Cycle de vie : archiver, désarchiver, transférer, cloner, exporter avec accord' },
     acteur: 'mj',

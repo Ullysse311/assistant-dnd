@@ -58,6 +58,9 @@ export function checkLogin(ctx, username, password, lc = {}) {
 function cleanPrefs(p) {
   if (p.diceLook !== undefined) p.diceLook = cleanLook(p.diceLook);
   if (p.color !== undefined && p.color !== null && p.color !== '') p.color = validColor(p.color);
+  // 3.0 (UX15) : mode « une main » (booléen) et côté du bouton flottant (droite par défaut)
+  if (p.oneHand !== undefined) p.oneHand = p.oneHand === true;
+  if (p.oneHandSide !== undefined) p.oneHandSide = p.oneHandSide === 'left' ? 'left' : 'right';
   return p;
 }
 export function updateProfile(ctx, userId, input) {

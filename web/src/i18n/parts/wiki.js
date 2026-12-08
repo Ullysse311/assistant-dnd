@@ -113,9 +113,6 @@ const K = {
   'wiki.err.gone': ['Cette fiche n’existe pas, ou tu ne peux pas la lire.', 'This page doesn’t exist, or you can’t read it.'],
 
   // ---- corbeille et modération
-  'wiki.trash.title': ['Ma corbeille', 'My trash'],
-  'wiki.trash.intro': ['Ce que tu as supprimé, et ce que le MJ a masqué parmi tes publications. Restaure-le d’un geste.', 'What you deleted, and any of your posts the GM hid. Restore them in one tap.'],
-  'wiki.trash.mine': ['Ma corbeille', 'My trash'],
   'wiki.trash.empty': ['Ta corbeille est vide.', 'Your trash is empty.'],
   'wiki.trash.when': ['supprimé {when}', 'deleted {when}'],
   'wiki.trash.put': ['Mettre à la corbeille', 'Move to trash'],

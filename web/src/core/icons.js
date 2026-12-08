@@ -15,6 +15,7 @@ export const P = {
   'chevron-down': 'M6 9l6 6 6-6', 'chevron-right': 'M9 6l6 6-6 6',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12l5 5L20 7', x: 'M6 6l12 12M18 6 6 18',
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3', // 3.0 (UX6) : rétablir
   search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.8-4.8',
   sword: 'M20 4l-9.5 9.5M20 4v5M20 4h-5M7 13l4 4M5.5 18.5l3-3M4 20l1.5-1.5',
   map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',

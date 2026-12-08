@@ -7,7 +7,7 @@
 import { fieldHtml, copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
-import { setLeaveGuard } from '../core/router.js';
+import { setLeaveGuard, go } from '../core/router.js';
 import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES, plainText, srdMonsterId, cleanCredit, IMAGE_LICENSES } from './_wikilib.js';
 import { useIndex, monsterBody } from './regles.js';
 import { attributionHtml } from './_outils.js';
@@ -151,29 +151,8 @@ function indexView(ctx) {
   }
   const more = last.data?.next ? `<div class="row center wk-more" data-key="more"><button type="button" class="btn" data-a="wk-more" data-next="${esc(last.data.next)}">${icon('down')}<span>${th('wiki.more')}</span></button></div>`
     : last.refreshing && pages.length > 1 ? W.skel(1) : '';
-  const trash = canNew ? `<p class="small center" data-key="trash-link"><a href="${esc(W.viewHref(ctx, 'wiki', { trash: 1 }))}">${icon('trash')} ${th('wiki.trash.mine')}</a></p>` : '';
+  const trash = canNew ? `<p class="small center" data-key="trash-link"><a href="${esc(W.viewHref(ctx, 'corbeille'))}">${icon('trash')} ${th('trash.title')}</a></p>` : '';
   return `${head}${W.subnav(ctx, 'wiki')}${tools}<div class="wk-index" data-key="index-${esc(type)}">${body}</div>${more}${trash}`;
-}
-
-// ------------------------------------------------------------ corbeille
-function trashView(ctx) {
-  const { th, esc, icon } = ctx;
-  const key = ctx.path('/entries?trash=1&withChildren=1&limit=200');
-  const q = ctx.use(key);
-  const head = `<header class="view-h" data-key="head"><div><h1>${th('wiki.trash.title')}</h1><p>${th('wiki.trash.intro')}</p></div>
-    <a class="btn ghost" href="${esc(W.viewHref(ctx, 'wiki'))}">${icon('wkBack')}<span>${th('nav.wiki')}</span></a></header>`;
-  if (!W.canCreate(ctx)) return head + W.emptyHtml(ctx, ctx.t('wiki.trash.empty'));
-  let body;
-  if (q.loading) body = W.skelCards(2);
-  else if (q.error) body = W.errHtml(ctx, q.error, key);
-  else {
-    const items = q.data?.items || [];
-    body = items.length ? `<ul class="list card" data-key="trash">${items.map((e) => `<li data-key="t-${esc(e.id)}"><span class="grow"><span class="t">${icon(W.typeIcon(e.type))} ${esc(e.title || ctx.t('wiki.untitled'))}</span><br><span class="s">${esc(W.typeLabel(e.type))} · ${th('wiki.trash.when', { when: ctx.fmtRel(e.deletedAt || e.updatedAt) })}</span></span>
-        <span class="row nowrap"><button type="button" class="btn sm" data-a="wk-restore" data-id="${esc(e.id)}">${icon('undo')}<span>${th('wiki.restore')}</span></button>
-        <button type="button" class="btn ghost danger sm" data-a="wk-purge" data-id="${esc(e.id)}" aria-label="${th('wiki.purgeOne', { title: e.title })}">${icon('trash')}</button></span></li>`).join('')}</ul>`
-      : W.emptyHtml(ctx, ctx.t('wiki.trash.empty'));
-  }
-  return head + body;
 }
 
 // ------------------------------------------------------------ page d'une fiche
@@ -325,7 +304,7 @@ function dangerHtml(ctx, e) {
   if (e.mine && W.canCreate(ctx)) btns.push(`<button type="button" class="btn ghost danger sm" data-a="wk-trash">${icon('trash')}<span>${th('wiki.trash.put')}</span></button>`);
   else if (W.isGm(ctx) && e.visibility === 'group') btns.push(`<button type="button" class="btn ghost danger sm" data-a="wk-hide">${icon('eyeoff')}<span>${th('wiki.moderate.hide')}</span></button>`);
   if (!btns.length) return '';
-  return `<div class="wk-danger" data-key="danger">${btns.join('')}${e.mine ? `<a class="small" href="${esc(W.viewHref(ctx, 'wiki', { trash: 1 }))}">${th('wiki.trash.mine')}</a>` : ''}</div>`;
+  return `<div class="wk-danger" data-key="danger">${btns.join('')}${e.mine ? `<a class="small" href="${esc(W.viewHref(ctx, 'corbeille'))}">${th('trash.title')}</a>` : ''}</div>`;
 }
 
 /**
@@ -582,8 +561,15 @@ async function trashEntry(ctx, e, { moderate = false } = {}) {
   ctx.go(W.viewHref(ctx, HOME[e.type] && W.hasView(HOME[e.type]) ? HOME[e.type] : 'wiki'));
   await ctx.api.del(entryKey(ctx, e.id), { queue: false });
   W.afterWrite(ctx);
-  if (moderate) ctx.toast(ctx.t('wiki.moderate.hidden', { title: e.title }), { type: 'ok' });
-  else ctx.toast(ctx.t('wiki.trashed'), { action: { label: ctx.t('undo.short'), run: async () => { await ctx.api.post(ctx.path(`/entries/${e.id}/restore`), {}, { queue: false }); W.afterWrite(ctx); } } });
+  // 3.0 (UX6) : mettre à la corbeille (ou masquer, pour le MJ) s'annule depuis la pile commune et se rétablit ; le MJ
+  // remet une page masquée par la corbeille unique (même droit que le serveur lui donne)
+  const back = moderate
+    ? async () => { await ctx.api.post(ctx.path(`/trash/${e.id}/restore`), {}, { queue: false }); W.afterWrite(ctx); ctx.store.invalidate(ctx.path('/trash')); }
+    : async () => { await ctx.api.post(ctx.path(`/entries/${e.id}/restore`), {}, { queue: false }); W.afterWrite(ctx); ctx.store.invalidate(ctx.path('/trash')); };
+  const again = async () => { await ctx.api.del(entryKey(ctx, e.id), { queue: false }); W.afterWrite(ctx); ctx.store.invalidate(ctx.path('/trash')); };
+  ctx.pushUndo(moderate ? ctx.t('wiki.moderate.hidden', { title: e.title }) : ctx.t('wiki.trashed'), back, { redo: again });
+  // le bouton « Annuler » du message est posé par la pile commune (core/actions.js) : il retire aussi l'action de la pile
+  ctx.toast(moderate ? ctx.t('wiki.moderate.hidden', { title: e.title }) : ctx.t('wiki.trashed'), { type: 'ok' });
 }
 function setEditorValue(sel, value) {
   const el = document.querySelector(sel);
@@ -761,7 +747,11 @@ const forms = {
     inkFresh(res.id || before.id); // 3.0 (VP20) : l'encre de la page enregistrée sèche sous les yeux
     ctx.toast(ctx.t('wiki.saved'), { type: 'ok' });
     ctx.play('quill');
-    ctx.pushUndo(ctx.t('wiki.undo.edit', { title }), () => W.saveEntry(ctx, res, { title: before.title, body: before.body, data: before.data }, { allowMerge: false }));
+    // 3.0 (UX6) : annuler remet la version d'avant, rétablir celle-ci (chaque fois sur la version actuelle du serveur)
+    const fresh = async () => (await ctx.api.get(entryKey(ctx, res.id)).catch(() => null)) || res;
+    const after = { title: res.title, body: res.body, data: res.data };
+    ctx.pushUndo(ctx.t('wiki.undo.edit', { title }), async () => W.saveEntry(ctx, await fresh(), { title: before.title, body: before.body, data: before.data }, { allowMerge: false }),
+      { redo: async () => W.saveEntry(ctx, await fresh(), after, { allowMerge: false }) });
   },
   'wk-testi-add': async (form, ctx, values) => {
     const e = currentEntry(ctx); if (!e) return;
@@ -844,7 +834,11 @@ function splitView(ctx, id) {
 /** Rendu commun (vue « wiki » et route générique « e »). */
 export function renderWiki(ctx) {
   if (ctx.route.id) return wikiSplit(tier(), ctx.view?.id) && ctx.ui.edit?.id !== ctx.route.id ? splitView(ctx, ctx.route.id) : pageView(ctx, ctx.route.id);
-  if (ctx.route.params.get('trash')) return trashView(ctx);
+  // 3.0 (UX6) : l'ancienne corbeille du wiki mène à la corbeille unique de la campagne (views/corbeille.js)
+  if (ctx.route.params.get('trash')) {
+    setTimeout(() => go(W.viewHref(ctx, 'corbeille'), { replace: true }), 0);
+    return W.skelCards(1);
+  }
   return indexView(ctx);
 }
 

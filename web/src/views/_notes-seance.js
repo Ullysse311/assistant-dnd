@@ -102,6 +102,16 @@ async function save(ctx, form, values, kind) {
   ctx.set({ nsEdit: null });
   invalidate(ctx);
   ctx.toast(ctx.t(kind === 'line' ? 'ns.line.saved' : 'ns.sum.saved'), { type: 'ok' });
+  // 3.0 (UX6) : la correction s'annule (texte d'avant) et se rétablit ; l'entrée est relue avant d'écrire
+  const prev = ta?.defaultValue;
+  if (prev === undefined || prev === body) return;
+  const put = (b) => async () => {
+    const cur = await current(ctx, id);
+    if (!cur) return;
+    await ctx.api.patch(ctx.path(`/entries/${id}`), { ...(kind === 'line' ? { body: b, title: titleFrom(b, 120) || ctx.t('ns.line.label') } : { body: b }), ifVersion: cur.version }, { queue: false });
+    invalidate(ctx);
+  };
+  ctx.pushUndo(ctx.t(kind === 'line' ? 'ns.undo.line' : 'ns.undo.sum'), put(prev), { redo: put(body) });
 }
 
 /** Après une correction : listes des soirées, fils (Chronologie, soirée en cours) et pages d'entrée se rechargent. */

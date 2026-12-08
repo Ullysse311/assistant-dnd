@@ -43,7 +43,7 @@ export const DOMAINES = {
       + 'commentaires, corbeille), fichiers, fil d’activité, recherche, exports, vues personnalisées, résumé des hubs de navigation, '
       + 'succès du groupe, Slack.',
     services: [
-      'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove',
+      'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
     ],
     interface: {
