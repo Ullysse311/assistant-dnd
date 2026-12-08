@@ -15,8 +15,8 @@
 .cin-tv-kicker .ic { width: 1.2em; height: 1.2em; }
 .cin-tv-title { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(2.4rem, 6vw, 8rem); line-height: 1.02; text-wrap: balance; }
 .cin-tv-sub { margin: 0; opacity: .85; font-size: 1.3em; }
-.cin-tv-skip { position: absolute; right: 2vw; bottom: 2vw; font-size: 1rem; color: #f6f1e6; border-color: color-mix(in srgb, #f6f1e6 50%, transparent); background: color-mix(in srgb, #000 40%, transparent); }
-.cin-tv-skip:focus-visible { outline: 3px solid #f6f1e6; outline-offset: 3px; }
+.cin-tv-layer .btn.cin-tv-skip { position: absolute; right: 2vw; bottom: 2vw; font-size: 1rem; color: #f6f1e6; border-color: color-mix(in srgb, #f6f1e6 50%, transparent); background: color-mix(in srgb, #000 40%, transparent); }
+.cin-tv-layer .btn.cin-tv-skip:focus-visible { outline: 3px solid #f6f1e6; outline-offset: 3px; }
 /* éclair : déjà un grand moment dans la minute, un bandeau d'une seconde au milieu de l'écran */
 .cin-tv-m.cin-tv-flash { inset: 38% 0 auto 0; padding: 1.4vw 0; background: color-mix(in srgb, #070605 88%, var(--brand)); }
 .cin-tv-m.cin-tv-flash .cin-tv-title { font-size: clamp(1.8rem, 4vw, 5rem); }
@@ -24,8 +24,8 @@
 
 /* ---------------------------------------------------------------- intro du combat */
 .cin-tv-intro { background: radial-gradient(ellipse at center, #3a0d0b 0%, #0b0505 75%); }
-.cin-tv-frame { position: absolute; inset: 1.2vw; border: .45vw solid transparent; border-radius: 1vw; pointer-events: none;
-  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) border-box;
+.cin-tv-frame { position: absolute; inset: 1.2vw; border: .45vw solid transparent; pointer-events: none;
+  border-image: linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) 1;
   box-shadow: inset 0 0 4vw #000c; animation: cin-beat 1.1s ease-out 3; }
 .cin-tv-intro .cin-tv-kicker { color: #ffb3a6; font-size: 1.6em; }
 .cin-tv-cards { list-style: none; margin: 1vw 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .8vw; max-width: 86vw; }
@@ -57,8 +57,11 @@
 .cin-tv-crawl { height: 52vh; overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(#0000, #000 18%, #000 78%, #0000); mask-image: linear-gradient(#0000, #000 18%, #000 78%, #0000); }
 .cin-tv-crawlin { font-size: 1.35em; line-height: 1.5; text-align: center; animation: cin-crawl var(--d, 20s) linear both; }
 .cin-tv-crawlin p { margin: 0 0 1em; }
-.cin-tv-place { position: absolute; inset: 0; display: grid; place-items: end start; overflow: hidden; background: #070605; animation: cin-in .7s ease-out var(--delay, 0ms) both; }
-.cin-tv-placeimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cin-zoom 6s ease-out var(--delay, 0ms) both; }
+.cin-tv-place { position: absolute; inset: 0; display: grid; place-items: end start; overflow: hidden; background: #070605; animation: cin-in .7s ease-out both; }
+.cin-tv-placeimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cin-zoom 6s ease-out both; }
+/* dans l'ouverture, le lieu attend la fin du prologue (classe posée par views/_cinema-tv.js) */
+.cin-tv-opening:not(.cin-tv-placeon) .cin-tv-place { visibility: hidden; animation: none; }
+.cin-tv-opening:not(.cin-tv-placeon) .cin-tv-placeimg { animation: none; }
 .cin-tv-noimg { background: radial-gradient(ellipse at 40% 60%, color-mix(in srgb, var(--brand) 35%, #1b1510), #070605 80%); }
 .cin-tv-placetxt { position: relative; padding: 3vw 4vw; background: linear-gradient(90deg, #000c, #0000); }
 
@@ -103,8 +106,9 @@
 
 /* ---------------------------------------------------------------- écran d'attente (VP7) */
 .cin-tv-wait { position: relative; overflow: hidden; min-height: 62vh; display: grid; place-items: end start; padding: 0; color: #f6f1e6; background: #0b0907; }
+.tv-grid > .cin-tv-wait { grid-column: 1 / -1; min-height: max(40vh, calc(100vh - 240px)); }
 .cin-tv-scene { position: absolute; inset: 0; }
-.cin-tv-par { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; }
+.cin-tv-par { position: absolute; inset: -6%; width: 112%; height: 112%; max-width: none; object-fit: cover; }
 .cin-tv-par1 { animation: cin-drift 70s ease-in-out infinite alternate; filter: saturate(.85) brightness(.75); }
 .cin-tv-par2 { opacity: .28; mix-blend-mode: screen; transform: scale(1.2); animation: cin-drift2 45s ease-in-out infinite alternate; filter: blur(2px); }
 .cin-tv-parnone { background: radial-gradient(ellipse at 30% 70%, color-mix(in srgb, var(--brand) 30%, #1b1510), #0b0907 75%); }
@@ -119,8 +123,8 @@
 
 /* ---------------------------------------------------------------- bascule en combat sur l'écran (VP28) */
 .tv.cin-tv-fight { position: relative; }
-.tv.cin-tv-fight::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; border: .5vw solid transparent; border-radius: .2vw;
-  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) border-box;
+.tv.cin-tv-fight::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; border: .5vw solid transparent;
+  border-image: linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) 1;
   box-shadow: inset 0 0 6vw color-mix(in srgb, #3a0d0b 55%, transparent); animation: cin-in .6s ease-out both; }
 .tv.cin-tv-fight .tv-panel { background: color-mix(in srgb, var(--surface) 86%, #1a0606); }
 .tv.cin-tv-fight .tv-turn { background: color-mix(in srgb, var(--brand) 82%, #2a0505); }

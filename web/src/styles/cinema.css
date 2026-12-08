@@ -5,7 +5,7 @@
 
 /* ---------------------------------------------------------------- VP28 : bascule en combat */
 html.cin-combat::after { content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none; border: 3px solid transparent;
-  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) border-box;
+  border-image: linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) 1;
   box-shadow: inset 0 0 9vmin color-mix(in srgb, #3a0d0b 42%, transparent); }
 html.cin-bascule::after { animation: cin-pouls 1.1s ease-out 2; }
 html.cin-bascule-court::after { animation: cin-fondu .5s ease-out both; }
@@ -30,8 +30,8 @@ html.cin-bascule-court::after { animation: cin-fondu .5s ease-out both; }
 .cin-op-noimg { background: radial-gradient(ellipse at 40% 60%, color-mix(in srgb, var(--brand) 35%, #1b1510), #070605 80%); }
 @keyframes cin-approche { from { transform: scale(1); } to { transform: scale(1.2); } }
 .cin-op-placetxt { position: relative; padding: 2rem 2.4rem 5rem; background: linear-gradient(90deg, #000c, #0000); }
-.cin-op-skip { position: absolute; right: 1.2rem; bottom: max(1.2rem, env(safe-area-inset-bottom)); z-index: 1; min-height: 44px; color: #f6f1e6; background: color-mix(in srgb, #000 45%, transparent); border-color: color-mix(in srgb, #f6f1e6 55%, transparent); }
-.cin-op-skip:focus-visible { outline: 3px solid #f6f1e6; outline-offset: 3px; }
+.cin-op .btn.cin-op-skip { position: absolute; right: 1.2rem; bottom: max(1.2rem, env(safe-area-inset-bottom)); z-index: 1; min-height: 44px; color: #f6f1e6; background: color-mix(in srgb, #000 45%, transparent); border-color: color-mix(in srgb, #f6f1e6 55%, transparent); }
+.cin-op .btn.cin-op-skip:focus-visible { outline: 3px solid #f6f1e6; outline-offset: 3px; }
 .cin-op.cin-op-fixed .cin-op-crawl { height: auto; max-height: 62vh; overflow: auto; -webkit-mask-image: none; mask-image: none; }
 .cin-op.cin-op-fixed .cin-op-crawlin { animation: none; }
 
@@ -47,6 +47,8 @@ html.cin-bascule-court::after { animation: cin-fondu .5s ease-out both; }
 .cin-rg-speaking { box-shadow: inset 3px 0 0 var(--brand); }
 .cin-rg-form { gap: 6px; }
 .cin-rg-form input:not(.cin-rg-num) { flex: 1 1 8rem; min-width: 0; }
+.cin-rg-form select { flex: 1 1 8rem; min-width: 0; }
+.cin-rg-form > .btn { flex: none; white-space: nowrap; }
 .cin-rg-num { width: 5.5rem; flex: 0 0 auto; }
 .cin-rg-npcf { display: grid; gap: 6px; }
 .cin-rg-npcf .field { margin: 0; }

@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { demarrerMonde, sortiesTentees } from '../lib/api-monde.mjs';
 import { ecouterSse } from '../lib/api-client.mjs';
+import { regieDiffusion } from '../lib/qa8-ecran-cinema.mjs';
 
 export const couche = { code: 'QA8', nom: { fr: 'Temps réel et concurrence', en: 'Real time and concurrency' }, niveaux: ['chantier', 'version', 'nuit'] };
 
@@ -62,6 +63,9 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
     const f = m.campagnes.E1;
     await diffusion(m, f, v, chiffres);
     journal(`QA8 diffusion : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
+    // 3.0 (lot 4, ecran-cinema) : avis de la régie de l'écran de table (tv/regie, tv/opening, tv/sting, voix)
+    await regieDiffusion(m, f, v, chiffres, { flux, attendre, fermer, pause });
+    journal(`QA8 régie de l'écran de table : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
     await courses(m, f, v, chiffres, nuit ? 15 : 2);
     journal(`QA8 courses : ${chiffres.courses} courses, ${chiffres.perdants} perdants`);
     await coupure(m, f, v, chiffres, nuit);
@@ -82,7 +86,8 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
   chiffres.secondes = Math.round((Date.now() - t0) / 1000);
   chiffres.problemes = problemes.length;
   const couvre = ['route:GET /campaigns/:cid/events', 'route:GET /display/:token/events', 'route:POST /campaigns/:cid/presence', 'route:POST /campaigns/:cid/entries/:id/board/live',
-    'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'ecran:session'];
+    'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'ecran:session',
+    'route:POST /campaigns/:cid/regie', 'route:GET /campaigns/:cid/regie/ouverture', 'route:POST /campaigns/:cid/regie/voix'];
   return { ok: !problemes.some((p) => p.bloque !== false), chiffres, problemes, couvre };
 }
 

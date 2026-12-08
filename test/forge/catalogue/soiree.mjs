@@ -290,6 +290,84 @@ export const cas = [
     ],
   },
   {
+    id: 'soiree.regie',
+    titre: { fr: 'Régie de l’écran de table : miniature, écran noir, minuteur, caméra, PNJ qui parle, file de ce qui sera montré' },
+    acteur: 'mj',
+    etapes: [
+      'Le MJ ouvre le panneau Régie de l’écran du MJ (ou d’une vue personnalisée) et sa miniature en direct',
+      'Écran noir, minuteur affiché, plan de caméra imposé puis automatique',
+      'Un PNJ publié ou un nom saisi parle à l’écran ; le niveau de la voix du MJ anime le portrait s’il le partage',
+      'Une fiche mise en file se montre ; une fiche pas encore publiée reste en file',
+    ],
+    attendu: 'Réservé au MJ ; l’écran ne montre que ce que le groupe peut lire (fiche non publiée refusée, 409) ; le micro est analysé '
+      + 'sur l’appareil du MJ, seul un niveau de 0 à 1 part, seulement s’il l’a permis et pendant qu’un PNJ parle',
+    elements: [
+      'route:GET /campaigns/:cid/regie',
+      'route:POST /campaigns/:cid/regie',
+      'route:GET /campaigns/:cid/regie/apercu',
+      'route:POST /campaigns/:cid/regie/voix',
+      'ecran:ecran-mj',
+      'ecran:tv',
+      'aide:regie',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA8',
+      'unit:test/server/regie.test.js',
+      'unit:test/shared/cinema.test.js',
+      'e2e:test_ecran_cinema.py',
+    ],
+  },
+  {
+    id: 'soiree.ouverture',
+    titre: { fr: 'Ouverture de la session sur chaque écran : « Précédemment… », lieu de départ, ambiance de l’ouverture' },
+    acteur: 'joueur',
+    etapes: [
+      'Le MJ lance la session ; la première scène du plan commence',
+      'L’écran de table et le téléphone de chaque membre montrent le résumé publié de la session d’avant, puis le lieu de départ',
+      'Le membre passe l’ouverture (toucher, Passer, Échap) ; elle ne revient pas sur cet appareil',
+    ],
+    attendu: 'Le contenu n’arrive qu’à un membre de la campagne (route avec ses droits ; l’événement temps réel ne porte rien) ; '
+      + 'jamais une note privée ; version fixe avec les animations réduites',
+    elements: [
+      'route:GET /campaigns/:cid/regie/ouverture',
+      'route:POST /campaigns/:cid/sessions',
+      'ecran:tv',
+      'aide:cinema',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA8',
+      'unit:test/server/regie.test.js',
+      'e2e:test_ecran_cinema.py',
+    ],
+  },
+  {
+    id: 'soiree.ecran-cinema',
+    titre: { fr: 'Écran de table cinématique : intro du combat, bandeau du tour, parchemin, écran d’attente, générique, bascule des joueurs' },
+    acteur: 'ecran-table',
+    etapes: [
+      'Un combat commence : intro avec les cartes d’initiative, puis un bandeau à chaque tour ; les téléphones basculent en combat',
+      'Une fiche publiée est révélée : elle se déroule en parchemin',
+      'Rien d’autre à montrer pendant la session : carte de région et citation du soir',
+      'Le bilan part à l’écran : générique de fin et distinctions',
+    ],
+    attendu: 'Jamais une créature cachée, un PV chiffré ni une note privée ; un grand moment par minute (sinon un éclair), passable, '
+      + 'version fixe avec les animations réduites ; combat.js n’est pas modifié (les écrans écoutent ses événements)',
+    elements: [
+      'route:GET /display/:token',
+      'route:GET /display/:token/events',
+      'ecran:tv',
+    ],
+    verifie_par: [
+      'QA5',
+      'QA8',
+      'unit:test/server/display.test.js',
+      'unit:test/server/regie.test.js',
+      'e2e:test_ecran_cinema.py',
+    ],
+  },
+  {
     id: 'soiree.temps-reel',
     titre: { fr: 'Événements en temps réel de la campagne' },
     acteur: 'joueur',

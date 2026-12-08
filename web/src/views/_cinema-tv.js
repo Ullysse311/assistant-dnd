@@ -59,7 +59,7 @@ function say(text) {
 
 /** Le calque s'en va (écran quitté, lien révoqué). */
 export function cinemaDrop() {
-  if (S.cur) clearTimeout(S.cur.timer);
+  if (S.cur) { clearTimeout(S.cur.timer); clearTimeout(S.cur.placeTimer); }
   if (S.tick) clearInterval(S.tick);
   document.removeEventListener('keydown', onKey);
   S.root?.remove();
@@ -87,7 +87,7 @@ export function cinemaSync(key, s, { dice = null, lang = 'fr', preview = false }
   // lieu de départ connu après coup (première scène commencée pendant l'ouverture) : il suit le prologue
   if (next.place && next.place !== prev.place && next.opening === prev.opening) {
     const op = S.cur?.m.kind === 'opening' ? S.cur : null;
-    if (!op) enqueue({ kind: 'place', key: `place:${next.place}` }, s);
+    if (!op?.m.d?.place) enqueue({ kind: 'place', key: `place:${next.place}` }, s);
   }
 }
 
@@ -133,7 +133,7 @@ function pump() {
   const mode = modeOf(m);
   if (mode === 'big' || mode === 'fixed') { if (BIG.has(m.kind)) markBig(); }
   if (m.kind === 'opening') S.lastOpening = nowMs();
-  const { html, ms, sr } = build(m, mode);
+  const { html, ms, sr, placeAt = 0 } = build(m, mode);
   say(sr);
   const stage = part('stage');
   const el = document.createElement('div');
@@ -142,7 +142,9 @@ function pump() {
   el.dataset.cinMode = mode;
   el.innerHTML = html;
   stage.appendChild(el);
-  S.cur = { m, el, mode, timer: setTimeout(skip, ms) };
+  // ouverture : le lieu de départ prend la place du prologue une fois celui-ci lu (minuterie, pas un délai CSS :
+  // la version fixe n'anime rien et ne doit pas pour autant cacher le prologue)
+  S.cur = { m, el, mode, timer: setTimeout(skip, ms), placeTimer: placeAt ? setTimeout(() => el.classList.add('cin-tv-placeon'), placeAt) : 0 };
   if (m.kind === 'credits' && mode === 'big') setTimeout(() => replayBest(), Math.max(0, ms - 2500));
 }
 /** Fin du moment en cours (temps écoulé, toucher, Échap, « Passer ») ; le suivant part. */
@@ -150,6 +152,7 @@ function skip() {
   const c = S.cur;
   if (!c) return;
   clearTimeout(c.timer);
+  clearTimeout(c.placeTimer);
   S.cur = null;
   c.el.classList.add('cin-tv-out');
   setTimeout(() => c.el.remove(), motionLevel() === 'normal' ? 420 : 80);
@@ -181,11 +184,11 @@ function build(m, mode) {
       const placeMs = d.place ? (reduced ? 3000 : 4500) : 0;
       const paras = text.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('');
       const crawl = text ? `<h2 class="cin-tv-title">${th('cin.tv.prev')}</h2><div class="cin-tv-crawl"><div class="cin-tv-crawlin" style="--d:${crawlMs}ms">${paras}</div></div>` : `<h2 class="cin-tv-title">${esc(d.title || '')}</h2>`;
-      const place = d.place ? placeHtml(d.place, mode, crawlMs) : '';
-      return { ms: crawlMs + placeMs, sr: text ? t('cin.tv.openingSr', { title: d.title || '', text }) : t('cin.tv.tonightSr', { title: d.title || '' }), html: `<div class="cin-tv-in cin-tv-prol"><p class="cin-tv-kicker">${th('cin.tv.tonight')} · ${esc(d.title || '')}</p>${crawl}</div>${place}${skipBtn()}` };
+      const place = d.place ? placeHtml(d.place, mode) : '';
+      return { ms: crawlMs + placeMs, placeAt: d.place ? crawlMs : 0, sr: text ? t('cin.tv.openingSr', { title: d.title || '', text }) : t('cin.tv.tonightSr', { title: d.title || '' }), html: `<div class="cin-tv-in cin-tv-prol"><p class="cin-tv-kicker">${th('cin.tv.tonight')} · ${esc(d.title || '')}</p>${crawl}</div>${place}${skipBtn()}` };
     }
     case 'place':
-      return { ms: flash ? 1200 : mode === 'fixed' ? 3000 : 4500, sr: t('cin.tv.placeSr', { title: d.title || '' }), html: `${placeHtml(d, mode, 0)}${flash ? '' : skipBtn()}` };
+      return { ms: flash ? 1200 : mode === 'fixed' ? 3000 : 4500, sr: t('cin.tv.placeSr', { title: d.title || '' }), html: `${placeHtml(d, mode)}${flash ? '' : skipBtn()}` };
     case 'credits': {
       const r = d.recap || null;
       const dists = (r?.distinctions || []).slice(0, 6).map((x) => distinctionText(x, S.lang, t));
@@ -196,8 +199,8 @@ function build(m, mode) {
     default: return { ms: 10, sr: '', html: '' };
   }
 }
-function placeHtml(p, mode, delay) {
-  return `<div class="cin-tv-place" style="--delay:${delay}ms">${p.image && mode !== 'flash' ? `<img class="cin-tv-placeimg" src="${esc(p.image)}" alt="">` : '<div class="cin-tv-placeimg cin-tv-noimg" aria-hidden="true"></div>'}<div class="cin-tv-placetxt"><p class="cin-tv-kicker">${icon('pin')}${th('cin.tv.place')}</p><h2 class="cin-tv-title">${esc(p.title || '')}</h2></div></div>`;
+function placeHtml(p, mode) {
+  return `<div class="cin-tv-place">${p.image && mode !== 'flash' ? `<img class="cin-tv-placeimg" src="${esc(p.image)}" alt="">` : '<div class="cin-tv-placeimg cin-tv-noimg" aria-hidden="true"></div>'}<div class="cin-tv-placetxt"><p class="cin-tv-kicker">${icon('pin')}${th('cin.tv.place')}</p><h2 class="cin-tv-title">${esc(p.title || '')}</h2></div></div>`;
 }
 
 // ------------------------------------------------------------ écran noir, minuteur, PNJ qui parle
@@ -243,7 +246,8 @@ function npcSync(npc) {
     return;
   }
   const n = String(npc.n ?? npc.at);
-  if (n === S.npcN) return;
+  // le MJ partage (ou non) le niveau de sa voix pendant la réplique : seul le portrait change
+  if (n === S.npcN) { box.firstElementChild?.classList.toggle('cin-tv-voiced', !!npc.voice); return; }
   S.npcN = n;
   const initial = esc(String(npc.name || '?').trim().charAt(0).toUpperCase() || '?');
   box.innerHTML = `<div class="cin-tv-npc${npc.voice ? ' cin-tv-voiced' : ''}" data-cin-n="${esc(n)}"><div class="cin-tv-face">${npc.image ? `<img src="${esc(npc.image)}" alt="">` : `<span class="cin-tv-mono" aria-hidden="true">${initial}</span>`}<span class="cin-tv-mouth" aria-hidden="true"></span></div>

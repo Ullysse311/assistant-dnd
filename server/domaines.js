@@ -126,8 +126,8 @@ export const DOMAINES = {
   mj: {
     nom: { fr: 'Outils du MJ', en: 'GM tools' },
     role: 'Ce que prépare et mène le MJ : rencontres, plan de séance en scènes, donjons et pièges, suivants et mercenaires, '
-      + 'ambiance sonore, plusieurs MJ par campagne, boutiques.',
-    services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'gmteam', 'shops'],
+      + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques.',
+    services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
       ambiance: ['forget', 'remove'],
@@ -135,6 +135,8 @@ export const DOMAINES = {
       dungeon: ['tvExtra'],
       // suivants au combat, dans les préparatifs et le rapport d'expédition ; suppression par la route commune
       followers: ['blockOf', 'combatView', 'combatant', 'fromCombat', 'outOfFight', 'packingSummary', 'remove', 'reportLines'],
+      // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique)
+      regie: ['forDisplay', 'shownForDisplay'],
       // écran de table
       scenes: ['tvShown'],
       // achats d'un intermède (personnage/downtime)

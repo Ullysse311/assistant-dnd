@@ -31,6 +31,31 @@ def api(p, method, path, body=None):
       let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
 
 
+ART_JS = """async ([kind, name]) => {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const g = c.getContext('2d');
+  if (kind === 'region') {
+    const bg = g.createLinearGradient(0, 0, 1280, 800); bg.addColorStop(0, '#c9b48a'); bg.addColorStop(1, '#8f7a52'); g.fillStyle = bg; g.fillRect(0, 0, 1280, 800);
+    g.fillStyle = '#4f6b3a'; for (const [x, y, r] of [[300, 260, 160], [520, 520, 210], [980, 300, 190], [860, 640, 120]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.strokeStyle = '#2f5d7c'; g.lineWidth = 14; g.beginPath(); g.moveTo(0, 420); g.bezierCurveTo(400, 300, 700, 700, 1280, 520); g.stroke();
+    g.fillStyle = '#6b5a3c'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(700 + i * 50, 200); g.lineTo(725 + i * 50, 120); g.lineTo(750 + i * 50, 200); g.fill(); }
+  } else {
+    const sky = g.createLinearGradient(0, 0, 0, 800); sky.addColorStop(0, '#1d2a4a'); sky.addColorStop(1, '#c97a46'); g.fillStyle = sky; g.fillRect(0, 0, 1280, 800);
+    g.fillStyle = '#141018'; g.fillRect(560, 220, 160, 580); g.beginPath(); g.moveTo(540, 230); g.lineTo(640, 90); g.lineTo(740, 230); g.fill(); g.fillRect(0, 700, 1280, 100);
+    g.fillStyle = '#7fb2ff'; g.beginPath(); g.arc(640, 300, 26, 0, 7); g.fill();
+  }
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const fd = new FormData(); fd.append('file', blob, name + '.png'); fd.append('name', name); fd.append('visibility', 'group');
+  const cid = location.hash.split('/')[2];
+  const r = await fetch('/api/campaigns/' + cid + '/assets', { method: 'POST', credentials: 'same-origin', headers: { 'X-Grimoire': '1' }, body: fd });
+  return (await r.json()).id;
+}"""
+
+
+def art(p, kind, name):
+    """Image dessinée dans le navigateur (carte de région ou lieu), envoyée comme fichier publié de la campagne."""
+    return p.evaluate(ART_JS, [kind, name])
+
+
 def clean(p):
     p.errors[:] = [e for e in p.errors if 'status of 401' not in e and 'status of 409' not in e and 'fonts.g' not in e and 'Content Security Policy' not in e]
 
@@ -107,7 +132,7 @@ def t_opening(b):
         s1 = api(pN, 'POST', B() + '/sessions', {'title': 'Soirée du gué'})['body']
         api(pN, 'POST', f"{B()}/sessions/{s1['id']}/end", {'summary': 'Le groupe a **traversé** le gué des Brumes et rencontré la passeuse.\n\nUne lanterne bleue les attendait de l’autre côté.'})
         api(pJ, 'POST', B() + '/entries', {'type': 'note', 'title': 'FUITE-CIN note', 'body': 'FUITE-CIN privée', 'visibility': 'private'})
-        place = api(pN, 'POST', B() + '/entries', {'type': 'place', 'title': 'Tour de la Lanterne', 'body': 'Une tour.', 'visibility': 'group'})['body']
+        place = api(pN, 'POST', B() + '/entries', {'type': 'place', 'title': 'Tour de la Lanterne', 'body': 'Une tour.', 'visibility': 'group', 'data': {'portrait': art(pN, 'place', 'tour')}})['body']
         plan = api(pN, 'POST', B() + '/scenes', {'title': 'Plan cinéma', 'scenes': [{'title': 'À la tour', 'place': place['id']}]})['body']
         tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Cinéma'})['body']
         ctx, tv = open_tv(b, tok['token'])
@@ -137,6 +162,7 @@ def t_opening(b):
         tv.click('.cin-tv-m[data-cin-moment="opening"] [data-cin-skip]')
         moment(tv, 'place')
         assert 'Tour de la Lanterne' in tv.inner_text('#cin-tv')
+        tv.wait_for_timeout(1600)
         snap(tv, 'ouverture_lieu_1920')
         no_secret(tv, 'écran')
         # version fixe : animations réduites, le texte ne défile pas
@@ -322,6 +348,12 @@ def t_wait(b):
     tok = None
     ctx = None
     try:
+        # carte de région publiée avant la soirée (publiée pendant, elle serait « révélée » et prendrait l'écran)
+        reg = api(pN, 'POST', B() + '/entries', {'type': 'map', 'title': 'Vallée des Brumes', 'visibility': 'group', 'data': {
+            'image': art(pN, 'region', 'vallee'), 'width': 1280, 'height': 800,
+            'grid': {'kind': 'hex', 'cols': 10, 'rows': 8, 'cell': 60, 'orient': 'flat', 'ox': 0, 'oy': 0, 'cells': 'p20f20h20m10s10', 'feat': 'a' * 80, 'pal': 'terrain'}}})['body']
+        r = api(pN, 'POST', f"{B()}/entries/{reg['id']}/region", {'op': 'settings', 'on': True})
+        assert r['status'] == 200, r
         api(pN, 'POST', B() + '/sessions', {'title': 'Soirée d’attente'})
         api(pN, 'POST', B() + '/entries', {'type': 'quote', 'title': 'Citation', 'body': 'On ne traverse pas deux fois le même gué.', 'visibility': 'group'})
         tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Attente'})['body']
@@ -329,7 +361,10 @@ def t_wait(b):
         if tv.locator('.cin-tv-m').count():
             tv.keyboard.press('Escape'); settle(tv, 500)
         tv.wait_for_selector('.cin-tv-wait', timeout=8000)
-        assert 'gué' in tv.inner_text('.cin-tv-wait')
+        assert 'gué' in tv.inner_text('.cin-tv-wait') and 'Vallée des Brumes' in tv.inner_text('.cin-tv-wait')
+        tv.wait_for_function("document.querySelector('.cin-tv-par1')?.complete && document.querySelector('.cin-tv-par1').naturalWidth > 0", timeout=6000)
+        box = tv.evaluate("(() => { const r = document.querySelector('.cin-tv-wait').getBoundingClientRect(); return [r.width, innerWidth]; })()")
+        assert box[0] > box[1] * 0.8, f'écran d’attente sur toute la largeur : {box}'
         for theme in ('registre', 'forge', 'feerique'):
             tv.evaluate("(t) => window.__GDG.theme.apply(t)", theme)
             settle(tv, 600)

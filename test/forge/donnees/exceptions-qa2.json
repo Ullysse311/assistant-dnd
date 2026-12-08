@@ -7,7 +7,8 @@
     { "fichier": "web/src/core/dashboard.js", "extrait": "out?.body", "raison": "Corps HTML rendu par le module du tableau de bord lui-même (ses gabarits sont analysés dans web/src/widgets), pas un texte de membre." },
     { "fichier": "web/src/views/_des-fx.js", "extrait": "html", "raison": "fromHtml() : transforme en nœud le SVG des dés fabriqué par ce module (aucune donnée de membre)." },
     { "fichier": "web/src/views/_g1-flows.js", "extrait": "h", "raison": "Liste <datalist> rendue par srdDatalist(), qui échappe chaque nom (fonction du même fichier)." },
-    { "fichier": "web/src/views/_peek.js", "extrait": "html", "raison": "render() de l'aperçu : reçoit les cartes fabriquées par _peek-logic.js (textes passés par esc()/md())." }
+    { "fichier": "web/src/views/_peek.js", "extrait": "html", "raison": "render() de l'aperçu : reçoit les cartes fabriquées par _peek-logic.js (textes passés par esc()/md())." },
+    { "fichier": "web/src/views/_cinema-tv.js", "extrait": "html", "raison": "Grand moment de l'écran de table : HTML fabriqué juste au-dessus par build() (chaque valeur passe par esc()/th()/icon(), gabarits analysés là où ils sont écrits)." }
   ],
   "migrations": [
     { "fichier": "001_init.sql", "regle": "if-not-exists", "raison": "Migration de la 1.0, appliquée par tous les serveurs : une migration publiée ne se modifie jamais ; elle ne passe qu'une fois (table _migrations)." },
