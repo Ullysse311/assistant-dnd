@@ -12,6 +12,8 @@ import { creerRendu, perspective, lookAt, mul4, modelMatrix, versEcran } from '.
 import { trajet } from './plan.js';
 import { solide, haut } from './geometrie.js';
 import { REC, DT, quatMat } from './physique.js';
+// 3.1 (VP38) : traînée choisie dans l'atelier de dés, derrière chaque dé qui roule
+import { noterPoints, dessinerTrainees, effacerTrainees } from './trainee.js';
 
 const IDENT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const FPS = 1 / (DT * REC); // images enregistrées par seconde (60)
@@ -197,6 +199,7 @@ function loop(now) {
       }
     }
     const built = build(sc, now);
+    if (sc.phase === 'roll' && sc.look?.trail && sc.look.trail !== 'none' && !(sc.passes && sc.pass > 0)) noterPoints(sc, points(sc, built), now);
     if (sc.landedAt && !sc.announced) { sc.announced = true; noter(sc, built); try { sc.onLand(points(sc, built), built.rect); } catch (e) { /* effet facultatif */ } sc.resolveLand(points(sc, built)); }
     if (sc.phase === 'hold' && now >= sc.holdUntil) { sc.phase = 'fade'; sc.fadeAt = now; }
     if (sc.phase === 'fade' && now - sc.fadeAt >= sc.fadeMs) { sc.phase = 'done'; sc.resolveDone(); continue; }
@@ -204,6 +207,7 @@ function loop(now) {
   }
   scenes = scenes.filter((s) => s.phase !== 'done');
   try { R.resize(lowered ? 1 : undefined); R.draw(out); } catch (e) { broken = true; lastError = String(e?.message || e).slice(0, 400); stopAll(); return; }
+  try { if (scenes.length) dessinerTrainees(scenes, now); else effacerTrainees(); } catch (e) { /* effet facultatif */ }
   measure();
   if (scenes.length) raf = requestAnimationFrame(loop);
   else if (canvas) canvas.style.display = 'none';
@@ -233,6 +237,7 @@ function stopAll() {
   raf = 0;
   for (const sc of scenes) { sc.resolveLand([]); sc.resolveDone(); }
   scenes = [];
+  effacerTrainees();
   if (canvas) canvas.style.display = 'none';
 }
 /** Arrête tout (sortie de l'écran de table, test). */

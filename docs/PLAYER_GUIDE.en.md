@@ -171,7 +171,29 @@ The **Experience** card on the sheet shows your total and the bar to the next le
 
 **Level up** (on the **Rests and level** card) guides you: class and Hit Points (**Fixed**, **Rolled** or **Entered**), choices (Ability Score Improvement or feat, subclass…), spells, then a before → after **Summary**. Unsure? **Ask the GM** sends your question in a GM-only note. **Progression over 20 levels** shows what every level brings.
 
+**Levelling up in style** (3.1): when you confirm, the screen lights up for five seconds: your portrait glows, its frame turns to the metal of the new level (bronze, silver, gold, then illuminated), your new features arrive as cards that flip over and “Level N” is engraved. Tap the screen, **Skip** or **Esc** to close it; it doesn't replay on this device. With reduced or no animations, a still card and a **Continue** button replace it; more than one big moment a minute gets a simple flash. On the table screen, a banner announces “Tobin reaches level 5” if you share at least your sheet's status with the group; with “name only” sharing, it stays anonymous (“A hero gains a level”).
+
 On a sheet from a 2014 version (2.10), level up follows the class table: Hit Points from the Hit Die, the level's features, the subclass at the planned level, an Ability Score Improvement at the table's levels (or a feat from the version if the GM allows it: its effects are still applied by hand), spell slots and spells known from the table, new spells from the version's list. What the app can't calculate is listed **To apply by hand**, with the feature's text on the sheet. Multiclassing isn't supported in these versions yet: level up refuses it, check with the GM (the sheet can be kept by hand). Exhaustion follows the 2014 levels and a Long Rest restores half the Hit Point Dice.
+
+### At death's door
+<!-- aide: portes -->
+
+(3.1) When your character drops to 0 HP, the sheet loses its colors and a heartbeat pulses at the edge of the screen (three beats, then it stops); it comes back with each death saving throw, faster with each failure, and the box that just got checked glows. Stabilized, the color slowly returns; back on their feet, everything goes back to normal. Dead, the sheet stays grey and the character joins the **Pantheon** under an engraved stele: “Here lies”, their portrait in its showcase turned grey, their title and their epitaph. With reduced animations, only the color changes, without a heartbeat. Screen readers announce each step.
+
+### Your showcase: what you earn by playing
+<!-- aide: vitrine -->
+
+(3.1) The party's achievements (**Company → Achievements**) unlock **portrait frames**, **auras**, **titles** and two **critical signatures** (**Shooting stars**, **Golden rain**). Everything is earned by playing; nothing is ever bought. **My characters’ showcase** (at the top of **Achievements**) shows every cosmetic: what's earned can be picked, the rest shows the achievement that grants it (“To earn: …”). For each of your characters, pick a **Portrait frame**, an **Aura** and a **Title**: they adorn their hero card, their level up and their stele in the Pantheon, and the others see them as soon as you share at least the sheet's status. The GM can also grant your character a **custom title** (“Rat Slayer”): it joins their titles. Earned signatures are picked in **Settings → Dice look** and only show in the campaign that earned them. With the “Pantheon, achievements and coats of arms” module off: nothing to earn.
+
+### Your hero card
+<!-- aide: heros -->
+
+(3.1) **My space → Hero card** shows your character as a collectible card: on the front, their portrait in its showcase, name, title, class and level; on the back, ability scores, AC, max HP, speed, proficiency bonus, initiative, passive Perception, saving throws and best skills (never current HP, conditions, bag or money). The sheen follows the mouse, or the tilt of the phone if **Light** is on (**Settings → Appearance**). Tap or swipe the card, or **Flip**, to see the other side. **Download (PNG)** saves it as an image, **Print** prints it at the size of a real card (63 × 88 mm). **The party’s cards** lead to the other characters' cards, with only what their player shares: “status” sharing, the front only; “name only”, the name.
+
+### Your dashboard
+<!-- aide: tableau -->
+
+(3.1) **My space → My dashboard**: your rolls in this campaign, as hand-drawn charts. At the top, the number of rolls, your natural 20s and 1s, damage dealt and taken, healing received and your drops to 0 HP; then the **actual vs expected average** of each die, **your d20 faces**, your **favorite spells** and the **cursed die** (the one that rolls lowest compared to what it should, over at least 10 rolls). Pick the **Period** (30 days, 3 months, 1 year, all) and a character. Every chart has a **View as a table** version and a tooltip on hover for each bar. Only your own data: your secret rolls count here, never anyone else's. Damage taken, healing and spells come from your sheets' history (the last 200 changes of each).
 
 ### Your character's chronicle
 <!-- aide: chronique -->
@@ -275,6 +297,11 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 - **Critical signature**: **Flames**, **Frost**, **Lightning**, **Petals** or **Shadows**. On a critical hit, the die slows down on its last bounce, a shockwave goes out, the number slams the screen and your signature comes with it, on your screen, the others' and the table screen; a critical miss has its own effect (red smoke, a little comic). **See my signature** and **See a critical miss** to try them. **Big moments**: at most one per minute per player; **A simple flash** reduces them to a burst of light. A tap (or Escape) skips a big moment. Screen readers announce “Critical Hit!” with the total.
 - **Replay**: at the end of a roll in the history (**Tonight → Dice**), replays that roll in 3D, identically.
 - **Slow motion of the night** (card in **Tonight → Dice**): the decisive roll of the session, picked by the GM, or suggested automatically (public critical hits, the blow that felled the biggest foe); **Replay in slow motion** replays it slowly, from above, from the side then up close, over a dark veil. **Skip** (or Escape, or a tap on the veil) stops it.
+
+### The dice workshop and your dice box
+<!-- aide: settings/des -->
+
+(3.1) **Settings → Dice look** becomes a workshop. On top of color, material and numbers: a **Second color** (marble veins, metal and pearl highlights, the nebula of starry dice, the gradient of solid dice), **Number engraving** (classic, deep-cut, outlined, raised), a **Symbol on the 20 face** (star, moon, sun, heart, flame, leaf, eye, crown, key, anvil, paw, skull or rune: it replaces the 20 on your d20, the total stays written in numbers for everyone) and a **Throw trail** behind your 3D dice (sparks, stardust, smoke, embers, petals; never with reduced animations). The **3D preview of my dice** spins for a few seconds after each change; turn it with your finger, the mouse or the arrow keys. The **Dice box** holds up to 12 sets: **New set** (name it, then **Put in the box**), **Duplicate this set**, **Rename this set**, **Remove this set**, and **Use this set** to pick the one that rolls tonight (undoable); the others, the roll history and the table screen see the active set. The **Shooting stars** and **Golden rain** signatures are earned through the party's achievements (see “Your showcase”). Symbols and patterns are original drawings made for the Grimoire.
 
 ## 6. The company and the Marches
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos intermedes suivants -->
@@ -390,6 +417,17 @@ On a computer:
 - **What's new**: after an update, the Grimoire shows "What's new in X.Y" once: what changes for you (player, GM or administrator, depending on your roles) since the last version you saw. **Later** or **Read it all**: it does not come back; the notes of the version in service stay in **Help → What's new**.
 - **Release history**: every version of the Grimoire, newest first (**Help → Release history**, or **See all versions** from "What's new" and Help → What's new), to see everything that has improved since the start. Each version shows its main points; **In detail** unfolds, **Show earlier versions** goes back in time. With **What concerns me** (the default), points for other roles (GM, administrator) are folded away; **Everything** shows it all. The search finds a word in every version ("map", "spells").
 - **Message to everyone**: a banner at the top of the app, posted by the administrator ("Downtime tonight at 11 pm") or by the GM for their table. The cross closes it for you only; a new message comes back.
+
+### Beginner mode
+<!-- aide: debutant -->
+
+(3.1) For newcomers to the game: **Settings → Appearance → Beginner mode**, **Turn on beginner mode** box. The setting follows your account, on all your devices. A **Help** button then stays at the bottom of the screen:
+- **What can I do now?**: depending on the situation (out of combat, it's your turn, combat but not your turn, at 0 hit points, character dead), what your character can do, sorted like the rules (movement, action, bonus action, reaction, free action, explore and talk, rest), each idea with its reason and a **See the rule** link; at the bottom, **You are good at**: your best bonuses, to suggest ideas to the GM that use them.
+- **Explain my sheet**: tap any number or word on the sheet (AC, HP, initiative, speed, ability, saving throw, skill, spell slots, concentration, conditions, Heroic Inspiration…); a bubble says what it's for, in plain words, and breaks the number down (ability, proficiency, items, other bonuses) to the displayed total, with **Where does this number come from?** and **See the rule**. Nothing is rolled in this mode; **Done** or **Esc** leaves it.
+- **Glossary on tap**: everywhere, a game word with a dotted underline explains itself when you tap it, with a link to the rule.
+- **Turn off beginner mode** switches it off in one tap (**Undo** if that was a mistake); turn it back on in the settings.
+
+While the mode is on, **My space** also has a **Beginner mode** tile: its page offers the same tools and turns the mode back on in one tap if it was switched off.
 
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.

@@ -389,14 +389,19 @@ function onSession(ctx, cid, id) {
 }
 const levels = (ctx) => { if (!ctx.regieLevels) ctx.regieLevels = new Map(); return ctx.regieLevels; };
 function onCharacter(ctx, cid, id) {
-  const r = ctx.db.prepare('SELECT sheet FROM characters WHERE id = ? AND campaign_id = ?').get(String(id || ''), cid);
+  const r = ctx.db.prepare('SELECT name, status, share_group, sheet FROM characters WHERE id = ? AND campaign_id = ?').get(String(id || ''), cid);
   const m = levels(ctx);
   if (!r) { m.delete(id); return; }
   const lvl = Number(parseJson(r.sheet).level) || 0;
   const before = m.get(id);
   m.set(id, lvl);
-  // un niveau gagné : courte ponctuation synthétisée à l'écran de table (VP35), sans nom ni identifiant
-  if (before != null && lvl > before) ctx.hub?.publish(cid, { kind: 'tv', action: 'sting', type: 'level' }, (a) => !!a.display);
+  // un niveau gagné : courte ponctuation synthétisée à l'écran de table (VP35), sans identifiant ; 3.1 (VP22) : avec le
+  // nom et le nouveau niveau pour la bannière de l'écran, seulement si le joueur partage au moins l'état de sa fiche avec
+  // le groupe (ce que l'écran de table montrerait déjà) ; « nom seul » : la bannière reste anonyme
+  if (before != null && lvl > before) {
+    const hero = r.status === 'active' && (r.share_group === 'status' || r.share_group === 'full') ? { name: String(r.name || '').slice(0, 80), level: lvl } : undefined;
+    ctx.hub?.publish(cid, { kind: 'tv', action: 'sting', type: 'level', ...(hero ? { hero } : {}) }, (a) => !!a.display);
+  }
 }
 /**
  * Une scène du plan commence (services/scenes.js) : son ambiance part toute seule (MJ11) ; pendant l'ouverture de la

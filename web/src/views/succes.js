@@ -1,4 +1,5 @@
-/* Succès du groupe : calculés par le serveur à partir de ce qui est public (GET …/achievements), avec progression. */
+/* Succès du groupe : calculés par le serveur à partir de ce qui est public (GET …/achievements), avec progression.
+   3.1 (VP39) : lien vers la vitrine (cadres, auras, titres et signatures que ces succès débloquent, views/vitrine.js). */
 import { head, skel, errBox, emptyBox, ACH_ICONS } from './_mj.js';
 import { esc } from '../core/util.js';
 
@@ -25,6 +26,7 @@ export default {
     const next = items.filter((a) => !a.earned).sort((a, b) => ((b.progress?.value || 0) / (b.progress?.max || 1)) - ((a.progress?.value || 0) / (a.progress?.max || 1)));
     return `${head(ctx, 'nav.succes', 'mj.ach.intro')}
       <p class="banner" data-key="sum">${ctx.icon('mjTrophy')}<span>${ctx.th('mj.ach.summary', { n: earned.length, total: items.length })}</span></p>
+      <p class="row wrap" data-key="vitrine"><a class="btn" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'vitrine' }))}">${ctx.icon('star')}<span>${ctx.th('hp.vit.open')}</span></a><span class="hint">${ctx.th('hp.vit.openHint')}</span></p>
       ${earned.length ? `<section class="card" data-key="earned" aria-labelledby="ach-e"><h2 id="ach-e" class="mj-h3">${ctx.th('mj.ach.earnedH')}</h2><ul class="mj-achs">${earned.map((a) => achCard(ctx, a)).join('')}</ul></section>` : ''}
       <section class="card" data-key="next" aria-labelledby="ach-n"><h2 id="ach-n" class="mj-h3">${ctx.th('mj.ach.nextH')}</h2><ul class="mj-achs">${next.map((a) => achCard(ctx, a)).join('')}</ul></section>`;
   },

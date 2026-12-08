@@ -116,6 +116,9 @@ def t_same(b):
         assert isinstance(seed, int) and seed > 0, roll['result']
         # pendant le roulement : la carte du résultat attend les dés (ni total ni dés dessinés)
         pJ.wait_for_selector('.so-result[data-d3="roule"]', timeout=5000)
+        # la carte passe à « roule » dès le jet ; la scène 3D est posée après le chargement du module des dés (import à
+        # la demande) : on l'attend au lieu de la compter tout de suite (échec relevé sous la charge de la machine)
+        pJ.wait_for_selector('canvas.d3-scene', state='attached', timeout=5000)
         assert pJ.locator('canvas.d3-scene').count() == 1
         snap(pJ, 'roule_390')
         jj = wait_landed(pJ, roll['id'])

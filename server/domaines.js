@@ -66,9 +66,9 @@ export const DOMAINES = {
     nom: { fr: 'Personnages', en: 'Characters' },
     role: 'Fiches de personnage et tout ce qui les modifie par le moteur de règles (actions, annulation, versions de règles de '
       + '2014, créatures, marques et bonus du MJ, expérience, dons entre joueurs, intermèdes), fiche calculée pour Claude, '
-      + 'chronique du personnage, journal des gestes et frise de la fiche, objets non identifiés.',
+      + 'chronique du personnage, journal des gestes et frise de la fiche, objets non identifiés, vitrine, tableau de bord personnel.',
     services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime', 'journal-fiche',
-      'objets-inconnus'],
+      'objets-inconnus', 'prestige', 'tableaubord'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       // 3.1 (VP3) : portrait selon le partage (écran de table)
@@ -81,6 +81,8 @@ export const DOMAINES = {
       'journal-fiche': ['autourCombat', 'depuisArchive', 'noterDebutCombat', 'pourArchive'],
       // fiche calculée envoyée à l'IA dans l'appli
       sheetsummary: ['computed', 'registers', 'reserves', 'reservesText'],
+      // 3.1 (VP39) : signatures du critique gagnées par les succès, montrées avec les dés de la campagne
+      prestige: ['signaturesDebloquees'],
     },
   },
 

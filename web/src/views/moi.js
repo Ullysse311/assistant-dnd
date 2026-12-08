@@ -9,6 +9,7 @@ import { newCharacterWizard, classLine } from './_espace-flows.js';
 import { portraitHtml } from './fiche.js';
 import { dueState, trackingMode } from './_espace-logic.js';
 import { mdEntry } from './_shared.js';
+import { userPrefs } from '../core/prefs.js';
 
 const notesKey = (ctx) => ctx.path('/entries?type=note&owner=me&withChildren=1&full=1&limit=5');
 const goalsKey = (ctx) => ctx.path('/entries?type=quest,reminder,counter&owner=me&limit=200');
@@ -71,6 +72,9 @@ function tiles(ctx, list) {
     ${tile('collections', 'boot', 'espace.nav.collections', cols.data ? ctx.t('espace.moi.cols', { n: (cols.data.items || []).length }) : '…')}
     ${tile('objectifs', 'quest', 'espace.nav.objectifs', g.data ? ctx.t('espace.moi.quests', { n: quests }) : '…')}
     ${tile('objectifs', 'bell', 'espace.goal.reminders', g.data ? ctx.t('espace.moi.rems', { n: rems }) : '…', 'rappels')}
+    ${/* 3.1 (JO7, VP40, JO6) : mon tableau de bord, la page du mode débutant (s'il est actif), la carte de héros */ ''}${tile('tableau', 'dice', 'hp.tb.title', ctx.t('hp.tb.tile'))}
+    ${userPrefs().beginner ? tile('debutant', 'question', 'hp.db.title', ctx.t('hp.db.tile')) : ''}
+    ${c ? `<a class="esp-tile" data-key="t-heros" href="${esc(ctx.href({ cid: ctx.cid, view: 'heros', id: c.id }))}">${icon('star')}<b>${th('hp.card.title')}</b><small>${esc(c.name)}</small></a>` : ''}
   </nav>`;
 }
 

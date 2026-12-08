@@ -34,7 +34,7 @@ import { qrSvg } from '../../../shared/qr.js';
 import { tvTimerAttrs, clockNow, ensureTicker } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { pollSummary } from './_sondage-logic.js';
 import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudioActions } from './_ambiance-tv.js'; // 2.9 (M11)
-import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
+import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
 
@@ -82,7 +82,7 @@ function connect(token) {
     try { ev = JSON.parse(e.data || '{}') || {}; kind = ev.kind || ''; } catch (err) { kind = ''; }
     if (kind === 'dice') { refreshDice(); return; }
     // 3.0 (VP35) : niveau gagné, ponctuation sonore de l'écran (rien à relire)
-    if (kind === 'tv' && ev.action === 'sting') { cinemaSting(ev.type === 'level' ? 'level' : 'crit'); return; }
+    if (kind === 'tv' && ev.action === 'sting') { cinemaSting(ev.type === 'level' ? 'level' : 'crit'); if (ev.type === 'level') cinemaNiveau(ev.hero || null); return; }
     if (kind === 'ambiance') { refreshAudio(); return; }
     refresh();
     // réglages du MJ (campagne) et combat (« seulement pendant un combat ») changent aussi les jets montrés

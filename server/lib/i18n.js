@@ -389,6 +389,11 @@ const EXACT = {
   'Le MJ n’a pas ouvert ce moyen d’identifier cet objet.': 'The GM has not opened this way of identifying this item.',
   'Ce moyen n’est pas ouvert pour cet objet.': 'This way is not open for this item.',
   'L’objet n’est plus dans un sac (jeté, vendu ou en cours de don).': 'The item is no longer in a bag (dropped, sold or being given).',
+  // cosmétiques gagnés en jouant (3.1, lot 5, VP39)
+  'Seul le joueur de ce personnage choisit sa vitrine.': 'Only this character’s player chooses its showcase.',
+  'Ce cosmétique n’est pas encore débloqué dans cette campagne.': 'This cosmetic is not unlocked in this campaign yet.',
+  'Seul le MJ crée un titre maison.': 'Only the GM creates a custom title.', 'Seul le MJ accorde un titre maison.': 'Only the GM grants a custom title.',
+  'Titre introuvable.': 'Title not found.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 /** @type {[RegExp, (m: RegExpMatchArray) => string][]} */

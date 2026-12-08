@@ -205,8 +205,26 @@ function build(m, mode) {
       const ms = flash ? 1200 : mode === 'fixed' ? 4000 : 6000;
       return { ms, sr: t('cin.tv.creditsSr', { title: d.session || d.campaign || '' }), html: `<div class="cin-tv-roll"><div class="cin-tv-rollin" style="--d:${ms}ms"><p class="cin-tv-kicker">${th('cin.tv.credits')}</p><h2 class="cin-tv-title">${esc(d.session || d.campaign || '')}</h2>${d.session && d.campaign ? `<p class="cin-tv-sub">${esc(d.campaign)}</p>` : ''}${rows}</div></div>${flash ? '' : skipBtn()}` };
     }
+    // 3.1 (VP22, heros-prestige) : écho d'une montée de niveau (nom et niveau seulement si le joueur partage au moins
+    // l'état de sa fiche ; sinon « un héros gagne un niveau ») ; l'accord du lot 4 (cinemaSting) n'est pas rejoué
+    case 'level': {
+      const txt = d.name && d.level ? t('hp.lv.tv', { name: d.name, n: d.level }) : t('hp.lv.tvAnon');
+      return { ms: mode === 'fixed' ? 2600 : 3400, sr: txt, html: `<div class="cin-tv-banner hr-tv-lv"><span class="cin-tv-round">${icon('star')}${d.level ? th('hp.lv.level') + ' ' + esc(d.level) : ''}</span><b>${d.name ? esc(d.name) : th('hp.lv.tvAnon')}</b></div>` };
+    }
     default: return { ms: 10, sr: '', html: '' };
   }
+}
+/**
+ * 3.1 (VP22) : un niveau gagné (avis `tv`/`sting` de type `level`) : bannière dorée à l'écran, à la suite des autres
+ * moments. hero : { name, level } quand le joueur partage l'état de sa fiche, sinon null (bannière anonyme).
+ * @param {{ name?: string, level?: number } | null} hero
+ */
+export function cinemaNiveau(hero) {
+  if (!S.root || S.data?.preview) return;
+  const d = hero && typeof hero === 'object' && hero.name ? { name: String(hero.name).slice(0, 80), level: Number(hero.level) || null } : {};
+  S.queue.push({ kind: 'level', key: `level:${nowMs()}`, d, at: nowMs() });
+  if (S.queue.length > 5) S.queue = S.queue.slice(-5);
+  pump();
 }
 function placeHtml(p, mode) {
   return `<div class="cin-tv-place">${p.image && mode !== 'flash' ? `<img class="cin-tv-placeimg" src="${esc(p.image)}" alt="">` : '<div class="cin-tv-placeimg cin-tv-noimg" aria-hidden="true"></div>'}<div class="cin-tv-placetxt"><p class="cin-tv-kicker">${icon('pin')}${th('cin.tv.place')}</p><h2 class="cin-tv-title">${esc(p.title || '')}</h2></div></div>`;

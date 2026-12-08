@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { publicUser } from '../lib/auth.js';
 import { str, oneOf, obj } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
-import { cleanLook, validColor } from '../../shared/dicelook.js';
+import { cleanLook, validColor, cleanBox, activeSet } from '../../shared/dicelook.js';
 import { cleanPanneau } from '../../shared/panneau.js';
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
@@ -56,12 +56,21 @@ export function checkLogin(ctx, username, password, lc = {}) {
  * (diceLook) ne garde que des valeurs connues (couleur #rrggbb, matière, couleur des chiffres) ; « Ma couleur » est
  * une couleur #rrggbb.
  */
-function cleanPrefs(p) {
+function cleanPrefs(p, patch = {}) {
   if (p.diceLook !== undefined) p.diceLook = cleanLook(p.diceLook);
+  // 3.1 (VP38) : boîte à dés ; le jeu actif EST l'apparence des dés (diceLook), lue partout comme avant : une boîte
+  // envoyée donne diceLook, une apparence envoyée seule (ancien client, réglage direct) met à jour le jeu actif
+  if (p.diceBox !== undefined) p.diceBox = cleanBox(p.diceBox);
+  if (p.diceBox) {
+    if (patch.diceBox !== undefined) p.diceLook = cleanLook(activeSet(p.diceBox)?.look);
+    else if (patch.diceLook !== undefined) p.diceBox = cleanBox({ ...p.diceBox, sets: p.diceBox.sets.map((x) => (x.id === p.diceBox.active ? { ...x, look: p.diceLook || {} } : x)) });
+  }
   if (p.color !== undefined && p.color !== null && p.color !== '') p.color = validColor(p.color);
   // 3.0 (UX15) : mode « une main » (booléen) et côté du bouton flottant (droite par défaut)
   if (p.oneHand !== undefined) p.oneHand = p.oneHand === true;
   if (p.oneHandSide !== undefined) p.oneHandSide = p.oneHandSide === 'left' ? 'left' : 'right';
+  // 3.1 (JO6) : mode débutant (booléen) : explications en langage simple, « Que puis-je faire ? », glossaire au toucher
+  if (p.beginner !== undefined) p.beginner = p.beginner === true;
   // 3.0 (lot 3, UX17) : panneau latéral (onglets, largeur, ouvert) : forme fixe, valeur illisible remise à vide
   if (p.panneau !== undefined) p.panneau = cleanPanneau(p.panneau);
   return p;
@@ -73,7 +82,7 @@ export function updateProfile(ctx, userId, input) {
     display_name: input.displayName !== undefined ? str(input.displayName, { name: 'nom affiché', min: 1, max: 60 }) : row.display_name,
     email: input.email !== undefined ? (input.email ? str(input.email, { max: 200 }) : null) : row.email,
     lang: input.lang !== undefined ? oneOf(input.lang, ['fr', 'en'], { name: 'langue' }) : row.lang,
-    prefs: input.prefs !== undefined ? toJson(cleanPrefs({ ...parseJson(row.prefs), ...obj(input.prefs, { name: 'préférences', maxBytes: 50000 }) })) : row.prefs,
+    prefs: input.prefs !== undefined ? toJson(cleanPrefs({ ...parseJson(row.prefs), ...obj(input.prefs, { name: 'préférences', maxBytes: 50000 }) }, input.prefs)) : row.prefs,
   };
   ctx.db.prepare('UPDATE users SET display_name = @display_name, email = @email, lang = @lang, prefs = @prefs WHERE id = @id').run({ ...next, id: userId });
   // 2.7 (A6) : une adresse changée sans passer par le lien de vérification n'est plus vérifiée (aucun courriel)

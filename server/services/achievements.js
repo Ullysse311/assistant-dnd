@@ -2,6 +2,7 @@
 import { parseJson } from '../db/index.js';
 import { assertModule } from '../lib/modules.js';
 import { totalCp } from '../../shared/loot.js';
+import { lireVitrine } from '../../shared/prestige.js';
 
 const MILESTONES = [1, 5, 10, 25, 50, 100];
 const EN = {
@@ -67,6 +68,9 @@ export function pantheon(ctx, actor) {
       const out = { id: c.id, name: c.name, status: c.status, ownerId: c.owner_id, mine: c.owner_id === actor.userId, ownerName: c.owner_name, epitaph: s.epitaph || '', portrait: s.portrait || null, at: c.updated_at, access: level };
       // l'épitaphe est écrite pour le Panthéon ; le reste suit le partage (état : classe et niveau ; complet : exploits)
       if (level !== 'name') { out.level = s.level ?? null; out.classes = (s.classes || []).map((x) => ({ id: x.id, level: x.level, subclass: x.subclass || null })); }
+      // 3.1 (VP24) : la stèle gravée montre la vitrine (cadre, aura, titre), comme la projection d'un personnage (état et plus)
+      const vitrine = level !== 'name' ? lireVitrine(s.vitrine) : null;
+      if (vitrine) out.vitrine = vitrine;
       if (level === 'owner' || level === 'full') out.deeds = Array.isArray(s.deeds) ? s.deeds : [];
       return out;
     });

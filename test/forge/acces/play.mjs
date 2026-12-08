@@ -50,6 +50,15 @@ export default {
   'POST /campaigns/:cid/roll-requests/:id/close': { attendu: 'mj', avant: neuf('mj', '/roll-requests', (f) => ({ check: { type: 'skill', id: 'stealth' }, targets: [f.perso] })) },
   'GET /campaigns/:cid/achievements': { attendu: 'membre', module: 'trophees' },
   'GET /campaigns/:cid/pantheon': { attendu: 'membre', module: 'trophees' },
+  // 3.1 (VP39) : cosmétiques gagnés. Lecture : tout membre (module éteint : `off`, rien de débloqué, pas de 403) ;
+  // vitrine : le joueur du personnage seul (même le MJ : 403) ; titres maison : le MJ seul (module éteint : 403 module_off)
+  'GET /campaigns/:cid/prestige': { attendu: 'membre' },
+  'PUT /campaigns/:cid/characters/:id/vitrine': { attendu: 'membre', sauf: { invite: 403, autre: 403, mjinv: 403, mj2: 403, mj: 403 }, corps: {} },
+  'POST /campaigns/:cid/prestige/titles': { attendu: 'mj', ok: 201, module: 'trophees', corps: (f) => ({ text: 'Titre de la Forge', chars: [f.perso] }) },
+  // titre neuf pour chacun (les refusés visent un titre neuf aussi : 403 avant de le chercher)
+  'PUT /campaigns/:cid/prestige/titles/:id': { attendu: 'mj', module: 'trophees', avant: neuf('mj', '/prestige/titles', { text: 'Titre jetable', chars: [] }), avantTous: true, corps: { text: 'Titre renommé' } },
+  // 3.1 (JO7) : tableau de bord personnel (mes propres jets seulement : rien à refuser à un membre)
+  'GET /campaigns/:cid/me/stats': { attendu: 'membre' },
   'GET /notifications': { attendu: 'compte' },
   'POST /notifications/read': { attendu: 'compte', corps: { ids: 'all' } },
   // 3.0 (lot 3, UX5) : annuler « marquer lue » ; un identifiant d'un autre compte (ou inconnu) n'est jamais touché

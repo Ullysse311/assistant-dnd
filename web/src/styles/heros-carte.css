@@ -1,0 +1,77 @@
+/* 3.1 (lot 5, chantier heros-prestige, VP40) : carte de héros (views/heros.js). Une vraie carte (63 × 88) : recto bleu
+   nuit au bord de métal selon le niveau (bronze, argent, or, enluminé), reflet holographique qui suit la lumière
+   (--hr-lx, --hr-ly : souris ou inclinaison) et la carte qui penche (--hr-rx, --hr-ry) ; verso parchemin. La carte garde
+   ses couleurs dans tous les thèmes (texte clair sur nuit, sombre sur parchemin : contraste ≥ 7:1). Animations réduites :
+   pas de penché ni de reflet qui bouge, la carte se retourne sans tourner. */
+.hr-carte-stage { display: grid; place-items: center; padding: 1.2rem 0 .6rem; perspective: 1100px; }
+.hr-carte { --hr-lx: .5; --hr-ly: .3; --hr-rx: 0deg; --hr-ry: 0deg; --hr-m1: #e2a56b; --hr-m2: #8a5326;
+  margin: 0; width: min(300px, 78vw); aspect-ratio: 63 / 88; position: relative; cursor: pointer; touch-action: pan-y; user-select: none;
+  transform: rotateX(var(--hr-rx)) rotateY(var(--hr-ry)); transform-style: preserve-3d; transition: transform .25s ease-out; }
+.hr-carte[data-metal="argent"] { --hr-m1: #f2f5f8; --hr-m2: #8892a0; }
+.hr-carte[data-metal="or"] { --hr-m1: #ffe9a3; --hr-m2: #a77a12; }
+.hr-carte[data-metal="enlumine"] { --hr-m1: #fff1c4; --hr-m2: #7d4fb0; }
+.hr-carte-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, .7, .2, 1); }
+.hr-carte[data-face="verso"] .hr-carte-in { transform: rotateY(180deg); }
+.hr-carte-f { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  padding: 7px; background: linear-gradient(135deg, var(--hr-m1), var(--hr-m2) 50%, var(--hr-m1)); box-shadow: 0 18px 38px -18px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .25); }
+.hr-carte-f::before { content: ''; position: absolute; inset: 7px; border-radius: 11px; z-index: 0; }
+.hr-carte-recto { color: #f6f1e6; display: grid; grid-template-rows: 1fr auto auto; text-align: center; }
+.hr-carte-recto::before { background: radial-gradient(ellipse at 50% 30%, #2e3d63 0%, #1b2540 55%, #0d1220 100%); }
+.hr-carte-verso { transform: rotateY(180deg); color: #211e1a; display: flex; flex-direction: column; gap: .35rem; padding: 18px 18px 14px; font-size: .78rem; }
+.hr-carte-verso::before { background: linear-gradient(180deg, #f6eedb, #efe3c6); }
+.hr-carte-f > * { position: relative; z-index: 1; }
+.hr-carte-art { display: grid; place-items: center; padding-top: 14%; }
+.hr-carte-art .hr-vit { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .5)); }
+.hr-carte-txt { padding: 0 14px; }
+.hr-carte-nom { margin: .2rem 0 0; font-family: var(--font-title); font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }
+.hr-carte-recto .hr-carte-nom { color: #fff8ea; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.hr-carte-titre { margin: .15rem 0 0; font-family: var(--font-title); font-style: italic; color: #f0cf72; font-size: .9rem; }
+.hr-carte-ligne { margin: .25rem 0 0; font-size: .8rem; color: #ddd6c8; }
+.hr-carte-pied { margin: 0; padding: .4rem 10px .5rem; font-size: .68rem; color: #c3bba9; letter-spacing: .04em; }
+.hr-carte-niv { position: absolute !important; top: 14px; right: 14px; margin: 0; width: 46px; height: 46px; border-radius: 50%; display: grid; place-content: center; line-height: 1;
+  background: radial-gradient(circle at 35% 30%, var(--hr-m1), var(--hr-m2)); color: #1b1408; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 4px 10px rgba(0, 0, 0, .45); }
+.hr-carte-niv b { font-family: var(--font-title); font-size: 1.15rem; }
+.hr-carte-niv span { font-size: .5rem; text-transform: uppercase; letter-spacing: .08em; }
+/* reflets : arc-en-ciel discret qui glisse avec la lumière, et un éclat blanc là où elle tombe */
+.hr-carte-holo, .hr-carte-reflet { position: absolute !important; inset: 7px; border-radius: 11px; pointer-events: none; z-index: 2 !important; }
+.hr-carte-holo { opacity: .32; mix-blend-mode: color-dodge;
+  background: repeating-linear-gradient(calc(115deg + var(--hr-lx) * 30deg), rgba(255, 90, 90, 0) 0%, rgba(255, 196, 90, .55) 7%, rgba(120, 255, 170, .5) 14%, rgba(90, 180, 255, .55) 21%, rgba(205, 120, 255, .5) 28%, rgba(255, 90, 90, 0) 35%);
+  background-size: 260% 260%; background-position: calc(var(--hr-lx) * 100%) calc(var(--hr-ly) * 100%); }
+.hr-carte-reflet { mix-blend-mode: soft-light; background: radial-gradient(circle at calc(var(--hr-lx) * 100%) calc(var(--hr-ly) * 100%), rgba(255, 255, 255, .7) 0%, rgba(255, 255, 255, 0) 45%); }
+.hr-carte[data-dead] .hr-carte-art .hr-vit { filter: grayscale(1); }
+/* verso */
+.hr-carte-verso .hr-carte-nom { text-align: center; font-size: 1.05rem; margin-bottom: .2rem; }
+.hr-carte-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; }
+.hr-carte-stats div { background: #e6dcc4; border-radius: 8px; padding: 4px 2px; text-align: center; }
+.hr-carte-stats dt { font-size: .62rem; color: #4a433a; line-height: 1.1; }
+.hr-carte-stats dd { margin: 0; font-family: var(--font-title); font-weight: 700; font-size: 1rem; }
+.hr-carte-carac { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; text-align: center; }
+.hr-carte-carac li { background: #e6dcc4; border-radius: 8px; padding: 3px 0; display: grid; line-height: 1.15; }
+.hr-carte-carac li.sv { background: #d9c79a; }
+.hr-carte-carac abbr { text-decoration: none; font-size: .58rem; font-weight: 700; color: #4a433a; }
+.hr-carte-carac b { font-family: var(--font-title); font-size: .95rem; }
+.hr-carte-carac small { font-size: .6rem; color: #4a433a; }
+.hr-carte-l { margin: 0; line-height: 1.3; }
+.hr-carte-exp { line-height: 1.3; }
+.hr-carte-exp ul { margin: .1rem 0 0; padding-left: 1.1em; }
+.hr-carte-vide { margin: auto 0; text-align: center; font-style: italic; color: #3a352f; }
+.hr-carte-acts { gap: .5rem; }
+.hr-carte-autres { margin-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { .hr-carte, .hr-carte-in { transition: none; } .hr-carte { transform: none; } }
+html[data-motion="reduced"] .hr-carte, html[data-motion="none"] .hr-carte { transform: none; transition: none; }
+html[data-motion="reduced"] .hr-carte-in, html[data-motion="none"] .hr-carte-in { transition: none; }
+@media (forced-colors: active) { .hr-carte-holo, .hr-carte-reflet { display: none; } }
+
+/* impression : la carte à sa vraie taille (63 × 88 mm), recto et verso côte à côte, sans l'appli autour */
+@media print {
+  /* html.hr-vue-carte : posée par views/heros.js tant que l'écran est affiché (la feuille reste propre à l'écran) */
+  .hr-vue-carte .rail, .hr-vue-carte .top, .hr-vue-carte .subnav, .hr-vue-carte .tabs, .hr-vue-carte #toasts, .hr-vue-carte .skip,
+  .hr-vue-carte .view-h, .hr-vue-carte .mvt-tableau, .hr-vue-carte .crumbs, .hr-carte-acts, .hr-carte-autres, .hr-vue-carte .view-heros .hint { display: none !important; }
+  .hr-vue-carte .main, .hr-vue-carte #view { margin: 0 !important; padding: 0 !important; }
+  .hr-carte-stage { perspective: none; padding: 10mm 0 0; display: block; }
+  .hr-carte { width: auto; aspect-ratio: auto; transform: none !important; cursor: default; display: flex; justify-content: center; }
+  .hr-carte-in { position: static; display: flex; gap: 6mm; transform: none !important; }
+  .hr-carte-f { position: relative; width: 63mm; height: 88mm; transform: none !important; backface-visibility: visible; -webkit-backface-visibility: visible; box-shadow: none;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
+  .hr-carte-holo, .hr-carte-reflet { display: none; }
+}
