@@ -164,7 +164,7 @@ The **chronicle** (2.8) tells your character's life on a timeline that writes it
 
 - **Go to**: the name of a screen, in English or French, or a close word (`map`, `bag`, `inventory`, `quests`, `trash`…).
 - **Do**: the commands in the table below (`heal 5`, `-7 goblin`, `long rest`…) apply to your character, as before.
-- **Roll**: a formula (`2d6+3`, `1d20+5 adv`) or a check from your sheet (`stealth`, `dex save`, `strength`): the bonus comes from your sheet.
+- **Roll**: a formula (`2d6+3`, `1d20+5 adv`, `advantage` alone for a d20 with advantage) or a check from your sheet (`stealth`, `dex save`, `strength`): the bonus comes from your sheet.
 - **Search**: anything else searches the campaign (NPCs, places, notes, rules); Enter opens the chosen result, **Shift+Enter** opens it alongside when the screen allows it.
 - Empty palette: your **recent** items and suggestions for the screen (on the sheet **Heal…**, **Damage…**, rests; in combat **Next turn** for whoever runs it; **Note…** in a session and in the shared lore), plus **Undo** and **Redo**.
 - With the keyboard: up and down arrows to choose, Enter to open, Esc to close; the number of results is announced to screen readers. On a phone, the palette opens as a bottom sheet, with the box near your thumb. A guest gets screens and search, without commands or dice.

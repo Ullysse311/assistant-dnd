@@ -159,7 +159,13 @@ export function analyse(raw, env = {}) {
   const views = matchViews(q, env.views || []);
   if (check) items.push({ id: `check:${check.type}:${check.id}`, group: 'roll', kind: 'check', type: check.type, ref: check.id, adv: check.adv, dis: check.dis });
   let strong = !!check;
-  if (command && command.c === 'roll' && env.canRoll) {
+  // « avantage », « désavantage » (advantage, disadvantage, adv, dis) seuls : un d20 avec avantage ou désavantage
+  const bare = env.canRoll && !check ? BARE_D20[fold(q).replace(/[^a-z]/g, '')] : null;
+  if (bare) {
+    const text = `1d20 ${bare === 'adv' ? 'adv' : 'dis'}`;
+    items.push({ id: 'roll:1d20:' + bare, group: 'roll', kind: 'roll', text, expr: '1d20', adv: bare === 'adv', dis: bare === 'dis' });
+    strong = true;
+  } else if (command && command.c === 'roll' && env.canRoll) {
     items.push({ id: 'roll:' + command.args.expr, group: 'roll', kind: 'roll', text: q, expr: command.args.expr, adv: !!command.args.adv, dis: !!command.args.dis });
     strong = true;
   } else if (command && command.c === 'undo') {
@@ -234,6 +240,9 @@ export function suggestionsFor(screen, env = {}) {
   if (['des', 'fiche', 'combat'].includes(screen) && env.canRoll) out.push({ id: 's:d20', kind: 'roll', sid: 'd20', expr: '1d20', text: '1d20' });
   return out;
 }
+
+/** Mots qui, seuls, demandent un d20 avec avantage ou désavantage (comparés sans accents ni espaces). */
+const BARE_D20 = { avantage: 'adv', advantage: 'adv', adv: 'adv', desavantage: 'dis', disadvantage: 'dis', dis: 'dis' };
 
 /** Garde un résultat lancé dans les récents (le plus récent d'abord, sans doublon, au plus MAX_RECENTS). */
 export function pushRecent(list, item, max = MAX_RECENTS) {

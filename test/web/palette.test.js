@@ -134,3 +134,15 @@ test('palette : résultats de la recherche ajoutés, flèches en boucle, récent
   assert.equal(panelTarget({ kind: 'nav', view: 'carte' }), null);
   assert.deepEqual(order([{ group: 'roll' }, { group: 'go' }, { group: 'recent' }], 'roll').map((x) => x.group), ['recent', 'roll', 'go']);
 });
+
+test('palette : « avantage » ou « désavantage » seuls lancent un d20 (deux langues) ; rien pour un invité', () => {
+  for (const [q, adv] of [['avantage', true], ['Désavantage', false], ['advantage', true], ['disadvantage', false]]) {
+    const a = analyse(q, ENV);
+    assert.equal(a.primary, 'roll', q);
+    assert.deepEqual({ kind: a.items[0].kind, expr: a.items[0].expr, adv: a.items[0].adv, dis: a.items[0].dis }, { kind: 'roll', expr: '1d20', adv, dis: !adv }, q);
+    assert.match(a.items[0].text, /^1d20 (adv|dis)$/);
+  }
+  // une compétence avec avantage reste un jet de la fiche
+  assert.equal(analyse('discrétion avantage', ENV).items[0].kind, 'check');
+  assert.notEqual(analyse('avantage', { ...ENV, canAct: false, canRoll: false }).primary, 'roll');
+});

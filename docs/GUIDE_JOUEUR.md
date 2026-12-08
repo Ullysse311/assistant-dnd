@@ -164,7 +164,7 @@ La **chronique** (2.8) raconte la vie de ton personnage sur une frise qui s'écr
 
 - **Aller à** : le nom d'un écran, en français ou en anglais, ou un mot proche (`carte`, `sac`, `inventaire`, `quêtes`, `corbeille`, `map`…).
 - **Faire** : les commandes du tableau ci-dessous (`soigner 5`, `-7 gobelin`, `repos long`…) s'appliquent à ton personnage, comme avant.
-- **Lancer** : une formule (`2d6+3`, `1d20+5 adv`) ou un jet de ta fiche (`discrétion`, `stealth`, `sauvegarde dex`, `force`) : le bonus est celui de ta fiche.
+- **Lancer** : une formule (`2d6+3`, `1d20+5 adv`, `avantage` seul pour un d20 avec avantage) ou un jet de ta fiche (`discrétion`, `stealth`, `sauvegarde dex`, `force`) : le bonus est celui de ta fiche.
 - **Chercher** : tout le reste cherche dans la campagne (PNJ, lieux, notes, règles) ; Entrée ouvre le résultat choisi, **Maj+Entrée** l'ouvre à côté quand l'écran le permet.
 - Palette vide : tes **récents** et des suggestions selon l'écran (sur la fiche **Soigner…**, **Dégâts…**, repos ; au combat **Tour suivant** pour celui qui le mène ; **Noter…** en session et dans la base commune), plus **Annuler** et **Rétablir**.
 - Au clavier : flèches haut et bas pour choisir, Entrée pour ouvrir, Échap pour fermer ; le nombre de résultats est annoncé au lecteur d'écran. Au téléphone, la palette s'ouvre en feuille du bas, le champ près du pouce. Un invité y trouve les écrans et la recherche, sans commande ni dés.
