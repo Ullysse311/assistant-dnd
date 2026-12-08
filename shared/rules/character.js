@@ -1539,7 +1539,8 @@ H.itemUpdate = (s, a, ctx) => {
   const f = a.fields || a;
   for (const k of ['name', 'nameEn', 'note']) if (f[k] !== undefined) it[k] = str(f[k]);
   if (f.cat !== undefined) it.cat = CAT_IDS.has(f.cat) ? f.cat : 'misc';
-  if (f.value !== undefined) { if (f.value === null || f.value === '') delete it.value; else it.value = Number(f.value) || 0; }
+  // 3.1 (QA3) : une valeur non finie (« 1e400 ») devenait Infinity, refusée ensuite par le schéma de la fiche : 0, comme NaN
+  if (f.value !== undefined) { if (f.value === null || f.value === '') delete it.value; else { const v = Number(f.value); it.value = Number.isFinite(v) ? v : 0; } }
   if (f.qty !== undefined) it.qty = Math.max(0, num(ctx, f.qty, 'quantité', 'quantity'));
   if (f.tracked !== undefined) it.tracked = !!f.tracked;
   updateItemV2(it, { ...f, ...(f.description !== undefined && f.desc === undefined ? { desc: f.description } : {}) }); // objets v2

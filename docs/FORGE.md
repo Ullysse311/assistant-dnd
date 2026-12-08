@@ -42,7 +42,7 @@ export async function lancer({ racine, niveau, journal }) { … }
 | --- | --- | --- |
 | QA1 | Catalogue des cas d'usage | `couches/qa1-catalogue.mjs` |
 | QA2 | Contrat statique | `couches/qa2-contrat-statique.mjs` |
-| QA3 | Moteur de règles par propriétés et mutation | prévue (lot 5) |
+| QA3 | Moteur de règles par propriétés et mutation | `couches/qa3-proprietes.mjs` (lot 5, chantier journal-fiche) : fiches valides au hasard (graine affichée), invariants après chaque geste, mêmes fiches à travers le serveur (journal, annuler, rétablir), mutation du moteur sur une copie ; voir plus bas |
 | QA4 | Contrat d'API | lot 0 (chantier forge-api) |
 | QA5 | Fuite zéro par canaris | lot 0 (chantier forge-api) |
 | QA6 | Banc du connecteur | lot 0 (chantier forge-connecteur) |
@@ -111,6 +111,17 @@ const lignes = paires(dimensions('chantier'), { graine: 1, completes: ['acteur',
 - **Lint**, et **types** si `npm run typecheck` existe (ignoré proprement sinon).
 
 Les exceptions justifiées sont dans `test/forge/donnees/exceptions-qa2.json` (une raison par ligne). Un vrai défaut se corrige, avec un test qui l'aurait attrapé.
+
+## Moteur de règles par propriétés et mutation (QA3)
+
+Le moteur (`shared/rules`) essayé sur des fiches qu'aucun test n'a prévues (`couches/qa3-proprietes.mjs`, outils dans `lib/qa3-*.mjs`, sans dépendance ; seule : `node test/forge/couches/qa3-proprietes.mjs [--niveau=…] [--graine=n] [--fiches=n] [--gestes=n] [--serveur=n] [--mutants=n] [--sans-mutation] [--rapport=<dossier>]`).
+
+- **Générateur** (`lib/qa3-generateur.mjs`, hasard reproductible) : une graine donne une fiche valide, créée comme par l'assistant de création (classe, espèce et ses choix, historique et ses augmentations, compétences, tableau standard, équipement, sorts de la liste de la classe) puis montée de niveau en niveau (sous-classe, amélioration de caractéristique, sorts, parfois une seconde classe) : toutes les classes, sous-classes, espèces et historiques, niveaux 1 à 20, et les quatre versions de règles (2024 ; SRD 5.1, A5E et BFRD par la création et les montées classiques).
+- **Propriétés** (`lib/qa3-proprietes.mjs`) : sur chaque fiche, des gestes au hasard (dégâts, soins, repos, emplacements, ressources, états, argent, objets, combat, XP, montée de niveau, créatures, sorts…, avec aussi des valeurs hors bornes : négatives, énormes, décimales, texte), puis après chacun : aucune exception autre qu'un refus de règle et la fiche reçue jamais modifiée ; PV entre 0 et le maximum, temporaires jamais négatifs, emplacements de sorts dépensés entre 0 et le maximum et restants jamais négatifs (dans le calcul **et** dans la fiche enregistrée), aucun calcul qui ne soit pas un nombre ; **mêmes nombres en français et en anglais** (même geste, mêmes dés : même refus, ou mêmes nombres partout dans la fiche) ; **sauvegarder puis relire** (schéma de la fiche comme le serveur, texte JSON) donne la même fiche et les mêmes valeurs calculées ; **annuler rend l'état exact** : les changements notés au journal (BK4), passés par le JSON, rejoués puis défaits, redonnent les deux états.
+- **À travers le serveur** (`lib/qa3-serveur.mjs`, vrai serveur en mémoire) : chaque fiche créée par un joueur dans une campagne de sa version de règles, des gestes par la route des actions, puis : l'état reconstruit par le journal à chaque événement est exactement une fiche enregistrée, dans l'ordre ; annuler geste après geste rend chaque état d'avant exact ; rétablir rejoue l'état exact ; le journal reconstruit encore la fiche actuelle.
+- **Mutation** (`lib/qa3-mutation.mjs`) : sur une copie du dépôt (jamais le dossier de travail), un seul endroit du moteur change à la fois (opérateurs de comparaison, d'égalité, de calcul et de logique, `!` retiré, `true`/`false`, `Math.max`/`min`, `floor`/`ceil`, entiers + 1 ; ni chaînes, ni gabarits, ni commentaires, ni expressions régulières ; les lignes de données faites de littéraux et les numéros de page laissés). Les tests qui passent réellement par cet endroit (carte de couverture V8, fichier par fichier) sont lancés, les plus tueurs d'abord : `test/shared` et un contrôle QA3 rapide (`lib/qa3-controle.mjs`). Un mutant qui n'est pas du JavaScript valide ne compte pas ; un mutant qui tourne sans fin est tué. Objectif : **85 % de mutants tués** sur `shared/rules` ; en dessous, un avertissement (pas un échec) ; le rapport des survivants est écrit dans `forge-rapport/QA3-mutation.md` (fichier, ligne, changement, code). L'ordre des mutants est tiré par une graine : un passage arrêté par son budget reste un échantillon honnête.
+- **Niveaux** : Chantier 300 fiches de 25 gestes, 16 fiches par le serveur, 30 mutants tirés (environ 2 min) ; Version 600 fiches, 40 par le serveur, 150 mutants ; Nuit 2 000 fiches de 40 gestes (graine du jour : de nouvelles fiches chaque nuit), 100 par le serveur, tous les mutants (environ 9 000) dans un budget de 3 h sur deux copies. Une propriété qui tombe fait échouer la couche, avec sa graine ; un même défaut n'est rapporté qu'une fois (avec le nombre de fois).
+- **Un défaut trouvé** se garde comme un test ordinaire (`test/shared/qa3-moteur.test.js`, avec sa graine) une fois corrigé ; une règle de jeu ne change jamais sans l'accord de celui qui a le dernier mot sur les règles.
 
 ## Affichage (QA9)
 
