@@ -161,3 +161,69 @@ def t_fond(b):
     finally:
         pj.evaluate("localStorage.removeItem('gdg.fond')")
         cj.close()
+
+
+@test('monde-atlas · factions et horloges, puis « pendant ce temps… » proposé, corrigé, validé et publié à la table', real=True)
+def t_pendant(b):
+    cn, pn, cj, pj, cid = gm_and_player(b)
+    B = f'/api/campaigns/{cid}'
+    before = api(pn, 'GET', B)['body']['settings']
+    P = '[data-key="p-tools"]'
+    try:
+        api(pn, 'PATCH', B, {'settings': {'gameDate': None, 'clock': {'day': 40, 'minute': 480}}})
+        f = api(pn, 'POST', f'{B}/entries', {'type': 'faction', 'title': 'The Moon Cult', 'visibility': 'group'})['body']
+        q = api(pn, 'POST', f'{B}/entries', {'type': 'quest', 'title': 'The Sunken Temple', 'visibility': 'group', 'data': {'status': 'active'}})['body']
+        go(pn, f'#/c/{cid}/ecran-mj')
+        pn.wait_for_selector(P, timeout=10000); settle(pn, 400)
+        pn.click(f'{P} label:has(input[name="mjt-tab"][value="clocks"])'); settle(pn, 400)
+        # une horloge cachée, reliée à la faction et à la quête, qui avance de 2 à chaque « pendant ce temps… »
+        pn.fill(f'{P} #clk-title', 'The cult recruits in secret')
+        pn.click(f'{P} form[data-form="clk-new"] label:has(input[value="6"])')
+        pn.click(f'{P} form[data-form="clk-new"] button[type="submit"]')
+        row = f'{P} .clk-li:has-text("The cult recruits in secret")'
+        pn.wait_for_selector(row, timeout=6000); settle(pn, 300)
+        pn.click(f'{row} [data-a="clk-edit"]')
+        d = pn.locator(TOP).last
+        d.locator('#f-faction').select_option(f['id']); d.locator('#f-quest').select_option(q['id'])
+        d.locator('#f-per').select_option('session'); d.locator('#f-n').fill('2')
+        d.locator('#f-consequence').fill('The cult opens the gate.')
+        d.locator('[data-ok]').click(); settle(pn, 700)
+        pn.wait_for_function("() => /faction: The Moon Cult/.test(document.querySelector('[data-key=\"p-tools\"] .clk-li')?.innerText || '')", timeout=6000)
+        cl = [e for e in api(pn, 'GET', f'{B}/entries?type=clock&full=1')['body']['items'] if e['title'] == 'The cult recruits in secret'][0]
+        assert cl['data']['faction'] == f['id'] and cl['data']['pace'] == {'per': 'session', 'n': 2}, cl['data']
+        # six jours passent ; le MJ demande la proposition
+        api(pn, 'PATCH', B, {'settings': {'clock': {'day': 46, 'minute': 480}}})
+        settle(pn, 600)
+        pn.wait_for_selector(f'{P} [data-a="pdt-proposer"]', timeout=6000)
+        pn.click(f'{P} [data-a="pdt-proposer"]')
+        pn.wait_for_selector(f'{P} #pdt-body', timeout=8000); settle(pn, 300)
+        txt = pn.input_value(f'{P} #pdt-body')
+        assert 'The Moon Cult' in txt and 'moves its plans forward' in txt, txt
+        assert 'recruits' not in txt, 'horloge cachée : jamais nommée'
+        assert pn.locator(f'{P} .pdt-av li').count() == 1
+        shot(pn, 'monde-pendant-mj-1366')
+        # rien chez le joueur tant que ce n'est pas validé
+        go(pj, f'#/c/{cid}/dashboard'); pj.wait_for_selector('.view-dashboard', timeout=8000); settle(pj, 400)
+        assert pj.locator('[data-key="pdt-card"]').count() == 0
+        # le MJ corrige et valide
+        pn.fill(f'{P} #pdt-body', txt + '\n\nThe bells ring across the valley.')
+        pn.click(f'{P} [data-a="pdt-publier"]')
+        pn.locator(TOP).last.locator('[data-ok]').click(); settle(pn, 900)
+        cl = [e for e in api(pn, 'GET', f'{B}/entries?type=clock&full=1')['body']['items'] if e['title'] == 'The cult recruits in secret'][0]
+        assert cl['data']['filled'] == 2, cl['data']
+        # la table le voit sur l'accueil
+        go(pj, f'#/c/{cid}/wiki'); go(pj, f'#/c/{cid}/dashboard')
+        pj.wait_for_selector('[data-key="pdt-card"]', timeout=8000)
+        card = pj.inner_text('[data-key="pdt-card"]')
+        assert 'The bells ring across the valley.' in card and 'recruits' not in card, card
+        pub = api(pj, 'GET', f'{B}/pendant')['body']['publie']
+        assert 'recruits' not in str(pub) and 'opens the gate' not in str(pub), 'rien de secret dans les données publiées'
+        bad = low_contrast(pj)
+        assert not bad, bad
+        no_overflow(pj, 'accueil avec « pendant ce temps… »')
+        shot(pj, 'monde-pendant-joueur-390')
+        for p, label in ((pn, 'MJ'), (pj, 'joueur')):
+            clean(p); assert_clean(p, label)
+    finally:
+        api(pn, 'PATCH', B, {'settings': {'clock': before.get('clock'), 'gameDate': before.get('gameDate')}})
+        cn.close(); cj.close()

@@ -14,6 +14,7 @@ import { lastEndedSession } from './_shared.js';
 import { recapsKey } from './_bilan.js';
 import { gmRequestsHtml } from './_jets.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7)
+import { pendantCardHtml } from './_pendant.js'; // 3.1 (lot 6, MJ4) : « pendant ce temps… » publié avant la session
 import { xCardButton } from './_securite.js';
 import { pollSlotHtml, askButton, usePoll } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { derive } from '../../../shared/rules/character.js';
@@ -188,7 +189,7 @@ export function soireeModeHtml(ctx, s) {
   // sondage éclair (2.8) : en tête tant qu'il est ouvert, puis son résultat deux minutes
   const poll = pollSlotHtml(ctx, { key: 'sv-poll' });
   const col1 = fighting ? `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
-  const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' });
+  const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' }) + pendantCardHtml(ctx);
   const whispers = chuchoCardHtml(ctx, s, { key: 'sv-ch' });
   const col2 = fighting ? `${feedHtml(ctx, s)}${whispers}${clocks}` : `${turn}${fx}${whispers}${clocks}`;
   return `${headHtml(ctx, s)}<div class="sv-mode${fighting ? ' sv-fighting' : ''}" data-key="sv-mode"><div class="sv-col" data-key="sv-col1">${col1}</div><div class="sv-col" data-key="sv-col2">${col2}</div></div>`;
