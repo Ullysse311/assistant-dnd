@@ -17,6 +17,8 @@ import { buzz } from '../core/motion.js';
 import { userPrefs, getMe } from '../core/prefs.js';
 import { mix, readableOn, normalizeLook, facesOf, natureOf } from '../../../shared/dicelook.js';
 import { createRollQueue, layoutFor, badgesOf, cardOfResult, cardOfItem, wants3d, momentDe } from './_des-logic.js';
+// 3.0 (VP30) : chiffres flottants des dégâts et des soins, branchés ici (noyau) sans toucher à l'écran du combat
+import { installerFlottants, noterCritique } from '../core/flottants.js';
 
 // ------------------------------------------------------------ dessin d'un dé
 /** Formes (viewBox 0 0 100 100) : contour, facettes, hauteur du chiffre. */
@@ -252,6 +254,7 @@ export function afterRoll(ctx, r, { look = null, nature, float = true, onLand = 
   const { list, more } = facesOf(r, 8);
   const L = myLook(ctx, look);
   const card = cardOfResult(r, { faces: list, more, nature: nature || natureOf(r), look: L });
+  if (card.crit) noterCritique();
   // 3.0 (VP4) : les dés roulent en 3D (même sans petite carte : l'écran Dés montre le résultat une fois les dés posés)
   if (d3Wanted(prefs, card)) {
     r.d3 = true;
@@ -370,8 +373,10 @@ function installOthers() {
   othersOn = true;
   api.events.on((evt) => {
     if (!evt || evt.kind !== 'dice' || evt.action !== 'created' || evt.replay || !evt.item || typeof evt.item !== 'object') return;
-    const prefs = userPrefs();
     const it = evt.item;
+    // un coup critique d'un autre (public) : le prochain chiffre de dégâts sera « critique » (VP30)
+    if (it.userId !== getMe()?.id && Date.now() - Date.parse(it.createdAt || 0) < 15000 && cardOfItem(it, { nature: natureOf(it) }).crit) noterCritique();
+    const prefs = userPrefs();
     if (prefs.diceOthers !== true || it.userId === getMe()?.id || it.visibility !== 'group') return;
     if (Date.now() - Date.parse(it.createdAt || 0) > 15000 || document.hidden) return;
     const { list, more } = facesOf(it.result || {}, 8);
@@ -383,6 +388,7 @@ function installOthers() {
   });
 }
 installOthers();
+installerFlottants();
 
 /**
  * Dés d'un jet posés dans une vue (écran Dés) : animation en CSS seulement (les dés tournent, le chiffre apparaît),
