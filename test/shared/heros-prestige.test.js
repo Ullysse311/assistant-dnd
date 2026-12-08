@@ -210,3 +210,45 @@ test('portes de la mort : l’état suit le moteur (0 PV, jets, stabilisation, m
   assert.deepEqual(nouveauxJets(null, ds(f1)), { ok: [], bad: [], salve: true, change: false });
   assert.equal(BATTEMENTS, 3, 'la salve s’arrête seule (WCAG 2.2.2)');
 });
+
+// ------------------------------------------------------------ VP40 : carte de héros
+test('carte de héros : rien de masqué (PV du moment, états, objets, argent, notes, sorts, bonus du MJ), partage respecté', async () => {
+  const R = await import('../../shared/rules/index.js');
+  const { contenuCarte, nomFichierCarte, CARAC } = await import('../../shared/carte-heros.js');
+  const sheet = {
+    ...R.newSheet({ name: 'Tobin', class: 'rogue', level: 4, species: 'halfling' }),
+    notes: 'SECRET-NOTE', backstory: 'SECRET-PASSE', coins: { gp: 4242 }, conditions: [{ id: 'poisoned' }],
+    items: [{ name: 'SECRET-OBJET', qty: 1, unidentified: true, realName: 'SECRET-VRAI-NOM' }],
+    spells: [{ id: 'SECRET-SORT' }], deeds: ['A vaincu le corbeau', { text: 'A sauvé Beregost' }, 'Trois', 'Quatre'],
+    bonuses: [{ id: 'b1', source: 'gm', target: 'ac', value: 1, note: 'SECRET-MJ' }],
+  };
+  sheet.hp = { ...sheet.hp, current: 3, temp: 7 };
+  const base = { id: 'c1', name: 'Tobin « Lefty »', ownerName: 'Julien', portrait: null, status: 'active', level: 4, classes: [{ id: 'rogue', level: 4, subclass: null }], species: 'halfling', vitrine: { title: 'recrue', aura: 'braise', frame: 'inconnu' } };
+  const owner = contenuCarte({ ...base, access: 'owner', sheet });
+  const flat = JSON.stringify(owner);
+  for (const secret of ['SECRET', '4242', 'poisoned', '"current"', '"temp"', 'deathSaves', 'unidentified']) assert.ok(!flat.includes(secret), `${secret} absent de la carte`);
+  assert.deepEqual(Object.keys(owner.dos).sort(), ['ca', 'carac', 'competences', 'exploits', 'initiative', 'maitrise', 'perception', 'pvMax', 'sauvegardes', 'vitesse']);
+  assert.deepEqual(owner.dos.carac.map((c) => c.id), [...CARAC]);
+  assert.equal(owner.dos.pvMax, R.derive(sheet).hp.max, 'PV maximum seulement');
+  // à terre et inconscient (vitesse 0 dans la fiche du moment) : la carte garde la vitesse de base
+  const down = R.apply(sheet, 'damage', { amount: 3 + 7 }).sheet;
+  assert.equal(R.derive(down).speed, 0);
+  assert.equal(contenuCarte({ ...base, access: 'owner', sheet: down }).dos.vitesse, R.derive(R.newSheet({ name: 'x', class: 'rogue', level: 4, species: 'halfling' })).speed);
+  assert.deepEqual(contenuCarte({ ...base, access: 'owner', sheet: down }).dos, contenuCarte({ ...base, access: 'owner', sheet: { ...sheet, hp: { ...sheet.hp, current: 1 } } }).dos, 'même carte, blessé ou non');
+  assert.deepEqual(owner.dos.exploits, ['A vaincu le corbeau', 'A sauvé Beregost', 'Trois']);
+  assert.ok(owner.dos.competences.length <= 4 && owner.dos.competences.every((c) => c.bonus != null));
+  assert.deepEqual(owner.vitrine, { frame: null, aura: 'braise', title: 'recrue', titleText: null }, 'vitrine relue (cadre inconnu retiré)');
+  assert.equal(owner.espece.fr, 'Halfelin');
+  // partage complet : pareil ; partage « état » : le recto seulement ; « nom » : le nom et le portrait
+  assert.deepEqual(contenuCarte({ ...base, access: 'full', sheet }).dos, owner.dos);
+  const status = contenuCarte({ ...base, access: 'status', hpState: 'bloodied', conditions: ['poisoned'] });
+  assert.equal(status.dos, null);
+  assert.equal(status.niveau, 4); assert.equal(status.espece.id, 'halfling');
+  assert.ok(!JSON.stringify(status).includes('bloodied') && !JSON.stringify(status).includes('poisoned'));
+  const name = contenuCarte({ id: 'c1', name: 'Tobin', access: 'name', ownerName: 'Julien', portrait: null, level: 4, vitrine: { title: 'recrue' } });
+  assert.deepEqual([name.dos, name.niveau, name.classes, name.vitrine, name.joueur], [null, null, [], null, '']);
+  // une fiche glissée dans une projection « état » n'est jamais lue
+  assert.equal(contenuCarte({ ...base, access: 'status', sheet }).dos, null);
+  assert.equal(nomFichierCarte('Tobin « Lefty » Sinistrel'), 'carte-tobin-lefty-sinistrel.png');
+  assert.equal(nomFichierCarte('***'), 'carte-heros.png');
+});

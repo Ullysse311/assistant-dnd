@@ -174,3 +174,72 @@ def t_portes_reduit(b):
         except Exception:  # noqa: BLE001
             pass
         ctx.close()
+
+
+# ------------------------------------------------------------ 5. VP40 : carte de héros
+@test('héros · carte de héros : reflets, retournée d’un geste, PNG téléchargé, impression ; rien de masqué chez sarah', real=True)
+def t_carte(b):
+    import struct
+    ctx, p = open_as(b, 'julien', w=1366, h=900)
+    cs, s = open_as(b, 'sarah', lang='en', scheme='dark')
+    try:
+        tid = my_char(p)['id']
+        view(p, f'heros/{tid}')
+        card = p.locator('.view-heros .hr-carte')
+        card.wait_for(timeout=10000)
+        assert card.get_attribute('data-face') == 'recto'
+        assert 'Tobin' in p.locator('.hr-carte-recto .hr-carte-nom').inner_text()
+        # reflets selon l'angle : la souris déplace la lumière et penche la carte
+        box = card.bounding_box()
+        p.mouse.move(box['x'] + box['width'] * 0.85, box['y'] + box['height'] * 0.2)
+        settle(p, 200)
+        lx = p.evaluate("getComputedStyle(document.querySelector('.view-heros .hr-carte')).getPropertyValue('--hr-lx')")
+        assert lx.strip().startswith('0.8'), lx
+        snap(p, 'carte_recto_1366')
+        # un toucher : le verso, les statistiques (rien du moment : ni PV actuels, ni états)
+        p.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        p.wait_for_selector('.view-heros .hr-carte[data-face="verso"]', timeout=4000)
+        settle(p, 900)
+        back = p.locator('.hr-carte-verso').inner_text()
+        assert 'Initiative' in back and 'PV max' in back, back
+        assert p.locator('.hr-carte-verso [aria-hidden="true"]').count() == 0 and p.locator('.hr-carte-recto[aria-hidden="true"]').count() == 1
+        snap(p, 'carte_verso_1366')
+        p.click('[data-a="hr-carte-flip"]')
+        p.wait_for_selector('.view-heros .hr-carte[data-face="recto"]', timeout=4000)
+        # PNG dessiné dans un canvas : recto et verso côte à côte, en double résolution
+        with p.expect_download(timeout=15000) as dl:
+            p.click('[data-a="hr-carte-png"]')
+        d = dl.value
+        assert d.suggested_filename == 'carte-tobin-lefty-sinistrel.png', d.suggested_filename
+        path = os.path.join(OUT, 'hp_carte.png')
+        d.save_as(path)
+        with open(path, 'rb') as f:
+            head = f.read(24)
+        assert head[:8] == b'\x89PNG\r\n\x1a\n'
+        assert struct.unpack('>II', head[16:24]) == (2600, 1760)
+        # impression : les deux faces à leur vraie taille, sans l'appli autour
+        p.evaluate("() => { window.__printed = 0; window.print = () => { window.__printed += 1; }; return typeof window.print; }")
+        settle(p, 400)
+        p.click('[data-a="hr-carte-print"]')
+        p.wait_for_function("window.__printed === 1", timeout=4000)
+        p.emulate_media(media='print')
+        settle(p, 300)
+        r = p.evaluate("""[...document.querySelectorAll('.hr-carte-f')].map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width), Math.round(b.height)]; })""")
+        assert len(r) == 2 and r[0][0] < r[1][0] and abs(r[0][1] - 238) <= 3 and abs(r[0][2] - 333) <= 3, r
+        assert not p.locator('.rail').is_visible()
+        snap(p, 'carte_impression')
+        p.emulate_media(media='screen')
+        # chez sarah (Tobin partagé « état ») : le recto, un verso sans statistiques
+        view(s, f'heros/{tid}')
+        s.locator('.view-heros .hr-carte').wait_for(timeout=10000)
+        s.click('[data-a="hr-carte-flip"]')
+        s.wait_for_selector('.hr-carte[data-face="verso"]', timeout=4000)
+        settle(s, 900)
+        assert s.locator('.hr-carte-stats').count() == 0
+        assert 'only shares' in s.locator('.hr-carte-verso').inner_text()
+        no_overflow(s, 'carte 390 sombre')
+        snap(s, 'carte_verso_status_390_sombre')
+        clean(p); clean(s)
+        assert_clean(p); assert_clean(s)
+    finally:
+        ctx.close(); cs.close()

@@ -34,7 +34,7 @@ function persoCard(ctx, data, c, full) {
   const dead = c.status === 'dead';
   return `<article class="card hr-vcard" data-key="c-${esc(c.id)}" aria-labelledby="hv-${esc(c.id)}">
     <div class="hr-vhead">${portraitVitrine(ctx, p, { taille: 'xl' })}<div><h2 id="hv-${esc(c.id)}" class="mj-h3">${esc(c.name)}</h2>${title ? `<p class="hr-title">${esc(title)}</p>` : `<p class="small muted">${th('hp.vit.noTitle')}</p>`}
-      <div class="row wrap"><a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: c.id }))}">${icon('star')}<span>${th('hp.card.open')}</span></a></div></div></div>
+      <div class="row wrap"><a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'heros', id: c.id }))}">${icon('star')}<span>${th('hp.card.open')}</span></a></div></div></div>
     ${dead ? `<p class="hint">${th('hp.vit.dead')}</p>` : ''}
     ${group('frame', frames)}${group('aura', auras)}${group('title', titles)}
   </article>`;
