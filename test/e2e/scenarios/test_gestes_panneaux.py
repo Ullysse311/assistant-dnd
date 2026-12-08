@@ -201,6 +201,18 @@ def t_appui_long_wiki(b):
         assert len(lus) == len(set(lus)), f'aucune lecture en double : {lus}'
         settle(pJ, 400)
         assert not pJ.query_selector('.gp-tirer'), 'l’indicateur disparaît'
+        # tiré depuis l'en-tête (intégration du lot 3) : la palette (UX1) s'ouvre et l'écran n'est pas actualisé en plus
+        pJ.evaluate("document.getElementById('sr-live').textContent = ''")
+        reqs.clear()
+        yt = pJ.locator('#top').bounding_box()['y'] + 12
+        d.glisser(195, yt, 200, yt + 260, steps=16, garder=True)
+        settle(pJ, 60)
+        d.lever()
+        pJ.wait_for_selector('dialog.sheet[open] #pal-q', timeout=8000)
+        settle(pJ, 500)
+        assert 'Écran actualisé' not in (pJ.evaluate("document.getElementById('sr-live')?.textContent") or ''), 'pas d’actualisation en plus de la palette'
+        pJ.keyboard.press('Escape')
+        settle(pJ, 400)
         # l'aide du guide (clé « gestes ») : lien profond vers la section
         go(pJ, f'#/c/{cid}/aide/joueur/gestes')
         pJ.wait_for_selector('[id^="aide-s-gestes"]', timeout=8000)

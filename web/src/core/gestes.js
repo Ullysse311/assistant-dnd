@@ -40,7 +40,8 @@ const IC = {
 };
 export const gpIcon = (n) => (IC[n] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${IC[n]}"/></svg>` : icon(n));
 
-const HORS = '.ct-pz, .mj-pz, [data-lay-edit], [data-gestes="non"], input, textarea, select, [contenteditable="true"], .gp-menu, .view-tv, .view-imprimer';
+// #pouce : le bouton du mode « une main » (UX15) a son propre appui long (feuille des autres actions)
+const HORS = '.ct-pz, .mj-pz, [data-lay-edit], [data-gestes="non"], input, textarea, select, [contenteditable="true"], .gp-menu, .view-tv, .view-imprimer, #pouce';
 const PEEK = '[data-srd], [data-peek], [data-peek-local]';
 const LIGNE = '[data-glisse-g], [data-glisse-d]';
 const ZONE = '#view, #panneau-gp, dialog.sheet[open]';

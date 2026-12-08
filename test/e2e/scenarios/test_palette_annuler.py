@@ -134,6 +134,17 @@ def t_palette(b):
     assert p.locator('#pal-g-recent').count() == 1 and 'Wilma' in p.inner_text('#pal-o-0'), p.inner_text('#pal-list')
     p.keyboard.press('Escape'); settle(p, 300)
     assert p.locator('dialog.sheet[open] #pal-q').count() == 0
+    # Maj+Entrée au PC (intégration du lot 3, UX17) : le résultat s'ouvre dans le panneau latéral, l'écran ne change pas
+    here = p.evaluate("location.hash")
+    palette(p, 'Wilma')
+    p.wait_for_selector('#pal-list .pal-r', timeout=6000); settle(p, 200)
+    p.keyboard.press('Shift+Enter')
+    p.wait_for_selector('#panneau-gp:not([hidden]) iframe.gp-pn-cadre:not(.gp-pn-charge)', timeout=15000)
+    assert p.locator('dialog.sheet[open] #pal-q').count() == 0, 'la palette se referme'
+    assert p.evaluate("location.hash") == here, 'l’écran ne change pas'
+    p.wait_for_function("(() => { const f = document.querySelector('#panneau-gp iframe'); try { return f.contentWindow.location.hash.includes('/wiki/') } catch (e) { return false } })()", timeout=10000)
+    p.focus('#view'); p.keyboard.press('Escape')
+    p.wait_for_function("!document.documentElement.classList.contains('gp-pn-ouvert')", timeout=4000)
     # texte inconnu : la palette reste ouverte, la barre le dit
     palette(p, 'zzz blabla')
     assert p.locator('#esp-cmd-p-global.warn').count() == 1

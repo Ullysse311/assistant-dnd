@@ -249,7 +249,8 @@ export function installActions() {
   }, true);
   onPush(undoToast);
   // 3.0 (UX1) : geste « tirer depuis le haut » (gestes-panneaux, au téléphone) : ouvre la palette dans une campagne
-  document.addEventListener('gdg:geste', (ev) => { if (ev.detail?.type === 'tirer-haut' && route().name === 'campaign' && !topSheet()) openPalette(app.ctx()); });
+  // preventDefault : le geste est pris, l'écran n'est pas actualisé en plus (core/gestes.js)
+  document.addEventListener('gdg:geste', (ev) => { if (ev.detail?.type === 'tirer-haut' && route().name === 'campaign' && !topSheet()) { ev.preventDefault(); openPalette(app.ctx()); } });
   // 3.0 (UX15) : mode « une main » : core/pouce.js (bouton flottant) chargé seulement quand le réglage du compte est actif
   const pouce = () => { if (userPrefs().oneHand) import('./pouce.js').then((m) => m.syncPouce()).catch(report); };
   onPrefs(pouce); pouce();

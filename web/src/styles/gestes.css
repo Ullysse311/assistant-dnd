@@ -88,7 +88,7 @@
 
 /* ------------------------------------------------------------ dans le panneau (html.gp-enfant, adresse « ?panneau=1 »)
    L'écran seul : ni rail, ni en-tête, ni onglets du bas, ni tableau d'ambiance ; marges réduites. */
-.gp-enfant .rail, .gp-enfant .top, .gp-enfant .tabs, .gp-enfant .subnav, .gp-enfant .mvt-tableau, .gp-enfant .skip { display: none !important; }
+.gp-enfant .rail, .gp-enfant .top, .gp-enfant .tabs, .gp-enfant .subnav, .gp-enfant .mvt-tableau, .gp-enfant .skip, .gp-enfant #pouce { display: none !important; }
 .gp-enfant .app { grid-template-columns: minmax(0, 1fr) !important; }
 .gp-enfant #view { padding: 12px 14px 28px; }
 .gp-enfant #toasts { bottom: 12px; right: 12px; left: 12px; width: auto; transform: none; }
