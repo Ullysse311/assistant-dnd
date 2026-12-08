@@ -319,4 +319,26 @@ export const cas = [
       'unit:test/web/modules.test.js',
     ],
   },
+  {
+    id: 'campagnes.gestes-panneaux',
+    titre: { fr: 'Gestes tactiles, menu contextuel, panneau latéral et seconde fenêtre (3.0, lot 3 : UX5, UX17)' },
+    acteur: 'joueur',
+    etapes: [
+      'Au téléphone : glisser la ligne d’une créature (dégâts, soins), d’un objet du sac, d’une notification ; annuler',
+      'Appui long (ou clic droit, touche Menu, Maj+F10) : menu de l’élément, « Publier au groupe » d’une page du wiki',
+      'Tirer vers le bas pour actualiser ; glisser entre onglets',
+      'Au PC : ouvrir une page du wiki puis une règle à côté de la fiche (deux onglets), régler la largeur, Échap',
+      'Ouvrir une seconde fenêtre ; changer de campagne dans l’une',
+    ],
+    attendu: 'Geste vertical rendu au défilement ; chaque geste annulable ; panneau limité à ce que la personne peut lire, état gardé dans prefs.panneau (nettoyé par le serveur), cadre autorisé seulement pour « /?panneau=1 » ; fenêtres synchronisées sans écho ni écriture',
+    elements: [
+      'aide:gestes',
+    ],
+    verifie_par: [
+      'unit:test/web/gestes.test.js',
+      'unit:test/shared/panneau.test.js',
+      'unit:test/server/gestes-panneaux.test.js',
+      'e2e:test_gestes_panneaux.py',
+    ],
+  },
 ];

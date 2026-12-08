@@ -225,19 +225,22 @@ export const cas = [
     acteur: 'joueur',
     etapes: [
       'Lire ses notifications',
-      'Les marquer lues',
+      'Les marquer lues (3.0 : glisser une notification au téléphone), annuler « marquer lue »',
       'S’abonner puis se désabonner des notifications push',
     ],
     attendu: 'Seulement ses notifications, filtrées par modules éteints ; push coupé en environnement d’essai',
     elements: [
       'route:GET /notifications',
       'route:POST /notifications/read',
+      'route:POST /notifications/unread',
       'route:POST /push/subscribe',
       'route:POST /push/unsubscribe',
     ],
     verifie_par: [
       'QA4',
       'unit:test/server/api.test.js',
+      'unit:test/server/gestes-panneaux.test.js',
+      'e2e:test_gestes_panneaux.py',
     ],
   },
 ];
