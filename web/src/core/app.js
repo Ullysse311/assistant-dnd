@@ -464,8 +464,10 @@ function renderView(r, view) {
       if (!first) {
         window.scrollTo(0, 0);
         const h1 = main.querySelector('h1');
-        if (h1) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); } else main.focus({ preventScroll: true });
-        focusAfter = h1 || main;
+        // 3.0 (UX3) : lien choisi dans une liste qui reste affichée (wiki maître-détail, [data-nav-keep]) : le focus y reste
+        const keep = document.activeElement?.closest?.('[data-nav-keep]') && main.contains(document.activeElement) ? document.activeElement : null;
+        if (keep) { /* focus gardé */ } else if (h1) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); } else main.focus({ preventScroll: true });
+        focusAfter = keep || h1 || main;
       }
       if (!bare && ctx.cid) shell.rememberView(ctx);
     } else if (lazyEnter === view.id && view.loaded) {

@@ -1,0 +1,75 @@
+/* Mises en page par largeur d'écran (3.0, UX3 et UX4). Chargé avec le noyau de campagne.
+   - Paliers : téléphone (< 768 px), tablette (768 à 1179 px), PC (≥ 1180 px) ; « téléphone en paysage » : moins de
+     500 px de haut, plus large que haut (combat et carte gardent leur barre d'outils sur le côté).
+   - Les vues qui changent de structure selon le palier (fiche en colonnes, wiki maître-détail, écran du MJ en grille
+     libre) lisent tier() pendant leur rendu ; un changement de palier (fenêtre redimensionnée, tablette tournée)
+     redessine l'écran une fois (watchTier), sans attendre une autre action.
+   - Logique de choix sans DOM (tierOf, ficheColumns, wikiSplit) : testée sous Node (test/web/mise-en-page.test.js). */
+
+/** Largeurs de passage (px) : tablette, PC. */
+export const BREAKS = Object.freeze({ tablet: 768, pc: 1180 });
+
+/** Palier d'une fenêtre : 'phone' | 'tablet' | 'pc'. */
+export function tierOf(w, h = 0) {
+  const width = Number(w) || 0;
+  if (width >= BREAKS.pc) return 'pc';
+  // téléphone en paysage (844 × 390) : reste « téléphone » (une colonne, outils sur le côté), pas « tablette »
+  if (width >= BREAKS.tablet && !(Number(h) > 0 && Number(h) < 500)) return 'tablet';
+  return 'phone';
+}
+/** Téléphone tenu en paysage : peu de hauteur, plus large que haut. */
+export const isLandscapePhone = (w, h) => Number(h) > 0 && Number(h) < 500 && Number(w) > Number(h) && Number(w) < BREAKS.pc;
+
+const win = () => (typeof window !== 'undefined' ? window : null);
+/** Palier de la fenêtre courante ('phone' sous Node). */
+export function tier() {
+  const w = win();
+  return w ? tierOf(w.innerWidth, w.innerHeight) : 'phone';
+}
+
+/* ------------------------------------------------------------ fiche (UX3 : trois colonnes au PC, UX4 : deux à la tablette)
+   Les sections gardent leurs éléments et attributs ; seule leur place change. Dans chaque colonne, l'ordre choisi par le
+   joueur (« Réorganiser la fiche ») est respecté. Une section inconnue (ajoutée plus tard) va dans la colonne des
+   actions. */
+/** Colonne de chaque section de la fiche : identité et caractéristiques ; combat et actions ; sorts et sac. */
+export const FICHE_COLS = Object.freeze({
+  abil: 'id', skills: 'id', bonuses: 'id', details: 'id', feats: 'id', xp: 'id', chron: 'id',
+  atks: 'combat', actfeats: 'combat', rest: 'combat', creatures: 'combat', say: 'combat',
+  magic: 'sac', res: 'sac', equip: 'sac',
+});
+/** Ordre par défaut dans les colonnes (tant que le joueur n'a pas réordonné sa fiche) : caractéristiques avant l'XP. */
+const COL_ORDER = ['abil', 'skills', 'feats', 'bonuses', 'details', 'xp', 'chron', 'atks', 'actfeats', 'rest', 'say', 'creatures', 'magic', 'res', 'equip'];
+/**
+ * Répartit les sections (identifiants, dans l'ordre du joueur) en colonnes selon le palier :
+ * PC → [identité, combat, sorts et sac] ; tablette → [combat puis sorts et sac, identité] ; téléphone → null (une colonne,
+ * ordre inchangé). custom : le joueur a choisi un ordre (gardé dans chaque colonne) ; sinon, l'ordre propre aux colonnes.
+ */
+export function ficheColumns(t, ids, { custom = false } = {}) {
+  if (t !== 'pc' && t !== 'tablet') return null;
+  const rank = (id) => { const i = COL_ORDER.indexOf(id); return i < 0 ? COL_ORDER.length : i; };
+  const list = custom ? ids : [...ids].sort((a, b) => rank(a) - rank(b));
+  const of = (col) => list.filter((id) => (FICHE_COLS[id] || 'combat') === col);
+  if (t === 'pc') return [{ id: 'id', ids: of('id') }, { id: 'combat', ids: of('combat') }, { id: 'sac', ids: of('sac') }];
+  return [{ id: 'combat', ids: [...of('combat'), ...of('sac')] }, { id: 'id', ids: of('id') }];
+}
+
+/* ------------------------------------------------------------ wiki (UX3 : maître-détail au PC, UX4 : à la tablette)
+   À partir de la tablette, l'adresse d'une entrée (#/c/<cid>/wiki/<id>) montre la liste à gauche (recherche et filtres
+   gardés) et l'entrée à droite ; au téléphone, l'entrée seule, comme avant. La route générique « e » (lien d'une autre
+   rubrique : note, quête…) reste une page seule. */
+export const wikiSplit = (t, viewId) => viewId === 'wiki' && (t === 'pc' || t === 'tablet');
+
+/* ------------------------------------------------------------ redessin au changement de palier */
+let watching = null;
+/** Redessine (render) quand la fenêtre change de palier. Une seule écoute par page. */
+export function watchTier(render) {
+  const w = win();
+  if (!w || watching || typeof w.matchMedia !== 'function') return;
+  let last = tier();
+  const check = () => { const t = tier(); if (t !== last) { last = t; render(); } };
+  watching = [`(min-width: ${BREAKS.tablet}px)`, `(min-width: ${BREAKS.pc}px)`, '(max-height: 499px)'].map((q) => {
+    const m = w.matchMedia(q);
+    m.addEventListener?.('change', check);
+    return m;
+  });
+}

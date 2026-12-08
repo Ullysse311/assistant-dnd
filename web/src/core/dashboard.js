@@ -69,7 +69,17 @@ const foldedNote = (title) => `<p class="lay-hidden-note">${icon('chevd')}<span>
  * Outils d'un panneau en mode « Personnaliser » : poignée (glisser, ou flèches au clavier), monter, descendre, tailles,
  * replier, masquer ou afficher, retirer (removable). w : { id, size, hidden, collapsed }.
  */
-export function toolsHtml({ w, title, index, count, sizes = SIZES, removable = true }) {
+export function toolsHtml({ w, title, index, count, sizes = SIZES, removable = true, free = null }) {
+  // 3.0 (UX3) grille libre : la poignée déplace (flèches) ou agrandit (Maj + flèches) ; la poignée d'angle agrandit
+  if (free === 'grid' && !w.hidden) {
+    return `<div class="wd-tools" role="group" aria-label="${th('dash.toolsFor', { title })}">
+      <span class="row nowrap"><button type="button" class="iconbtn sm wd-grip" data-a="w-noop" data-keys="grip" aria-label="${th('lay.free.grip', { title, x: w.x + 1, y: w.y + 1, w: w.w, h: w.h })}" aria-describedby="free-help">${icon('grip')}</button>
+        <span class="small lay-pos" aria-hidden="true">${th('lay.free.pos', { x: w.x + 1, y: w.y + 1, w: w.w, h: w.h })}</span></span>
+      <span class="row nowrap">${foldHide(w, title)}</span>
+    </div>`;
+  }
+  // grille libre à la tablette ou au téléphone : les panneaux suivent l'ordre de leurs places (réglées sur un écran large)
+  if (free === 'flow' || free === 'grid') return `<div class="wd-tools" role="group" aria-label="${th('dash.toolsFor', { title })}"><span class="row nowrap">${foldHide(w, title)}</span></div>`;
   return `<div class="wd-tools" role="group" aria-label="${th('dash.toolsFor', { title })}">
       <span class="row nowrap">
         <button type="button" class="iconbtn sm wd-grip" data-a="w-noop" data-keys="grip" aria-label="${th('dash.grip', { title, pos: index + 1, n: count })}" aria-describedby="dash-help">${icon('grip')}</button>
@@ -83,6 +93,11 @@ export function toolsHtml({ w, title, index, count, sizes = SIZES, removable = t
         ${removable ? `<button type="button" class="iconbtn sm" data-a="w-remove" aria-label="${th('dash.remove', { title })}">${icon('trash')}</button>` : ''}
       </span>
     </div>`;
+}
+/** Replier et masquer (outils communs à toutes les dispositions). */
+function foldHide(w, title) {
+  return `<button type="button" class="iconbtn sm${w.collapsed ? ' on' : ''}" data-a="w-fold" aria-pressed="${!!w.collapsed}" aria-label="${th('lay.foldOf', { title })}" title="${th(w.collapsed ? 'lay.folded' : 'lay.fold')}"${w.hidden ? ' disabled' : ''}>${icon(w.collapsed ? 'chevd' : 'chevu')}</button>
+        <button type="button" class="iconbtn sm${w.hidden ? ' on' : ''}" data-a="w-hide" aria-pressed="${!!w.hidden}" aria-label="${th('lay.hideOf', { title })}" title="${th(w.hidden ? 'lay.hidden' : 'lay.hide')}">${icon(w.hidden ? 'eyeoff' : 'eye')}</button>`;
 }
 /** Panneau masqué, montré seulement en mode « Personnaliser » (sans son contenu : rien n'est chargé pour lui). */
 const hiddenBody = (title) => `<p class="lay-hidden-note">${icon('eyeoff')}<span>${th('lay.hiddenNote', { title })}</span></p>`;
@@ -111,13 +126,16 @@ export function widgetFrame({ w, def, out, editing, index, count, note = '' }) {
  * Emplacement d'un panneau d'écran (écran du MJ) : le panneau garde son propre HTML (carte), l'emplacement porte la
  * taille, la position et, en mode « Personnaliser », la barre d'outils.
  */
-export function slotFrame({ w, title, iconName, inner, editing, index, count, sizes = SIZES }) {
-  const tools = editing ? toolsHtml({ w, title, index, count, sizes, removable: false }) : '';
+export function slotFrame({ w, title, iconName, inner, editing, index, count, sizes = SIZES, free = null }) {
+  const tools = editing ? toolsHtml({ w, title, index, count, sizes, removable: false, free }) : '';
+  // 3.0 (UX3) grille libre : place du panneau (cases), poignée d'angle pour l'agrandir en mode « Personnaliser »
+  const place = free === 'grid' && Number.isInteger(w.x) ? ` style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}" data-x="${w.x}" data-y="${w.y}" data-wc="${w.w}" data-hr="${w.h}"` : '';
+  const corner = free === 'grid' && editing && !w.hidden ? `<button type="button" class="lay-rs" data-a="w-noop" data-keys="rs" aria-label="${th('lay.free.resize', { title, w: w.w, h: w.h })}" aria-describedby="free-help">${icon('grip')}</button>` : '';
   let body = inner;
   if (w.hidden) body = `<section class="card lay-hidden-card" aria-label="${esc(title)}"><h2 class="lay-hidden-h">${esc(title)}</h2>${hiddenBody(title)}</section>`;
   else if (isFolded(w, editing)) body = `<section class="card lay-folded" aria-labelledby="lf-${esc(w.id)}">${foldedHead({ w, title, iconName, editing, hid: `lf-${esc(w.id)}` })}${editing ? foldedNote(title) : ''}</section>`;
   else if (!editing && w.collapsed) body = inner.replace('</h2>', `</h2>${peekButton(w, title)}`);
-  return `<div class="lay-slot wd-${w.size}${w.hidden ? ' wd-hidden' : ''}${editing ? ' lay-slot-edit' : ''}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-lay-type="${esc(w.type)}" data-size="${w.size}">${tools}${body}</div>`;
+  return `<div class="lay-slot wd-${w.size}${w.hidden ? ' wd-hidden' : ''}${editing ? ' lay-slot-edit' : ''}" data-key="w-${esc(w.id)}" data-w="${esc(w.id)}" data-lay-type="${esc(w.type)}" data-size="${w.size}"${place}>${tools}${body}${corner}</div>`;
 }
 /** Classes et attributs du conteneur d'une vue : grille de six colonnes, ou 1 à 3 colonnes remplies de haut en bas. */
 export const gridAttrs = (page) => (page?.layout === 'columns' ? ` lay-cols lay-c${page.cols || 2}" data-flow="col` : ' lay-grid" data-flow="grid');
@@ -146,7 +164,8 @@ export function installDrag(onDrop, test = (grid) => !!grid.closest('.dash')) {
   if (drops.length > 1) return;
   document.addEventListener('pointerdown', (ev) => {
     const grip = ev.target.closest('[data-lay-edit] .wd-grip');
-    if (!grip || ev.button > 0) return;
+    // 3.0 (UX3) : la grille libre a son propre glisser (views/_grille-libre-ui.js)
+    if (!grip || ev.button > 0 || grip.closest('.lay-free')) return;
     const card = grip.closest('[data-w]');
     if (!card) return;
     const grid = card.parentElement;

@@ -15,6 +15,7 @@ import { href } from './router.js';
 import { getMe, setCampaignPrefs, campaignPrefs } from './prefs.js';
 import { hooks, viewLabel, spacesOf, spaceMemory } from './shell.js';
 import { tabLanding } from './spaces.js';
+import { shownTabs } from './epingles.js';
 import { HUB_RUBRICS, pushRecent, cleanRecents, cleanHubSeen, RECENTS_MAX } from '../../../shared/hubs.js';
 
 const viewHref = (ctx, id, extra = {}) => href({ cid: ctx.cid, view: id === 'dashboard' ? '' : id, ...extra });
@@ -142,3 +143,12 @@ export function recentsMenuHtml(ctx) {
 hooks.crumbs = (ctx, here) => crumbsHtml(ctx, crumbsOf(ctx, here));
 hooks.visit = noteVisit;
 hooks.recentsMenu = recentsMenuHtml;
+// onglets d'un espace à hub : les épinglés (et l'onglet courant), puis « Tout », dernier, qui mène au hub
+hooks.tabs = (ctx, s, here) => shownTabs(s, ctx.cprefs?.hubPins, here?.tab?.id).map(({ tab }) => tab);
+hooks.tabsTail = (ctx, s, here, rail) => {
+  const on = !here?.tab;
+  const cur = on ? ' aria-current="page"' : '';
+  return rail
+    ? `<a class="rail-s rail-s-tout${on ? ' on' : ''}" data-key="rst-tout" href="${esc(viewHref(ctx, s.id))}"${cur}>${icon('grid')}<span>${th('hub.all')}</span></a>`
+    : `<a class="stab stab-tout${on ? ' on' : ''}" data-key="st-tout" href="${esc(viewHref(ctx, s.id))}"${cur}>${icon('grid')}<span>${th('hub.all')}</span></a>`;
+};

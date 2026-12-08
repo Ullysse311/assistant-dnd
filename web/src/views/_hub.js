@@ -5,7 +5,8 @@
    réunit plusieurs écrans (Salle des trophées) mène à chacun. « Reprendre » rouvre le dernier écran ouvert dans l'espace
    (la mémoire des espaces de la 2.0 n'est pas perdue). Les adresses de chaque écran ne changent pas. */
 import { spacesOf, spaceMemory, viewLabel } from '../core/shell.js';
-import { pinnedTabIds, togglePin, tabLanding, PINS_MAX } from '../core/spaces.js';
+import { tabLanding } from '../core/spaces.js';
+import { pinnedTabIds, togglePin, PINS_MAX } from '../core/epingles.js';
 import { navState } from '../core/fil.js';
 import { seenParam } from '../../../shared/hubs.js';
 import { has } from '../core/i18n.js';

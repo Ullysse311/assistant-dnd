@@ -11,9 +11,9 @@ import { api } from './api.js';
 import { themeInfo, currentTheme } from './theme.js';
 import { canUndo, lastUndoLabel, onUndo } from './undo.js';
 import { store } from './store.js';
-import { visibleSpaces, locate, landingView, tabLanding, barSpaces, isSpace, SPACES, shownTabs } from './spaces.js';
+import { visibleSpaces, locate, landingView, tabLanding, barSpaces, isSpace, SPACES } from './spaces.js';
 import { hudHtml, hudCharacter, hudSpaces } from './hud.js';
-import { cleanIdList, LIMITS } from '../../../shared/layouts.js';
+import { cleanIdList, LIMITS } from '../../../shared/listes.js';
 import { offViewIds } from './modules.js';
 import { noticeHtml } from './notices.js';
 
@@ -27,10 +27,12 @@ let lastCtx = null;
  * - afterRender(ctx, { bare }) → appelé après chaque rendu d'écran (bulle des tutoriels, views/_aide.js) ;
  * - moduleOff(ctx, view) → HTML de l'écran d'un module éteint par le MJ (2.6, views/_modules.js) ;
  * - crumbs(ctx, here) → HTML du fil d'Ariane ; visit(ctx, here) → écran ouvert (récents, visites des rubriques) ;
- *   recentsMenu(ctx) → section « Récents » du menu (3.0, UX2 : core/fil.js, chargé avec le noyau de campagne).
+ *   recentsMenu(ctx) → section « Récents » du menu ; tabs(ctx, space, here) → onglets montrés (espace à hub : les
+ *   épinglés et le courant) ; tabsTail(ctx, space, here, rail) → lien « Tout » d'un espace à hub (3.0, UX2 :
+ *   core/fil.js, chargé avec le noyau de campagne).
  * Les données lues par ces fonctions sont suivies : la coquille se redessine quand elles changent.
  */
-export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null };
+export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null };
 let shellDeps = new Set();
 store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
@@ -211,12 +213,12 @@ export function render(ctx) {
       const cur = ctx.view?.id;
       const s = here.space;
       // 3.0 (UX2) : espace à hub (Compagnie, MJ) : les onglets épinglés, l'onglet courant, puis « Tout » (le hub)
-      const stabs = shownTabs(s, ctx.cprefs?.hubPins, here.tab?.id).map(({ tab }) => tab).map((tab) => {
+      const stabs = shownOf(ctx, s, here).map((tab) => {
         const on = here.tab && tab.id === here.tab.id;
         const to = on ? tab.views[0].id : tabLanding(tab, mem);
         const dot = live && tab.views.some((v) => v.id === 'combat') ? `<i class="tab-dot" aria-hidden="true"></i><span class="sr"> · ${th('table.tab.live')}</span>` : '';
         return `<a class="stab${on ? ' on' : ''}" data-key="st-${esc(tab.id)}" href="${esc(viewHref(ctx, to))}"${on ? ` aria-current="${tab.views.length > 1 && cur !== tab.views[0].id ? 'true' : 'page'}"` : ''}><span>${esc(tabLabel(ctx, tab))}</span>${dot}</a>`;
-      }).join('') + (s.hub ? hubTabHtml(ctx, s, !here.tab) : '');
+      }).join('') + tailOf(ctx, s, here, false);
       const group = here.tab && here.tab.views.length > 1
         ? `<div class="subnav-seg" data-key="sg-${esc(here.tab.id)}" role="group" aria-label="${esc(t('fd.nav.groupOf', { tab: tabLabel(ctx, here.tab) }))}">${here.tab.views.map((v) => `<a class="sseg${v.id === cur ? ' on' : ''}" data-key="sv-${esc(v.id)}" href="${esc(viewHref(ctx, v.id))}"${v.id === cur ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${th(v.navTitle || v.title)}</span></a>`).join('')}</div>` : '';
       morph(sub, `<div class="subnav-in" data-key="sn-${esc(s.id)}">${crumbs}<div class="subnav-tabs" data-key="tabs">${stabs}</div>${group}</div>`);
@@ -249,7 +251,7 @@ export function render(ctx) {
   const me = ctx.me;
   const wide = !!ctx.prefs?.railWide;
   const railSub = (s) => (wide && here?.space.id === s.id && s.tabs.length > 1
-    ? `<div class="rail-sub" data-key="rs-${s.id}">${shownTabs(s, ctx.cprefs?.hubPins, here.tab?.id).map(({ tab }) => { const on = here.tab && tab.id === here.tab.id; return `<a class="rail-s${on ? ' on' : ''}" data-key="rst-${esc(tab.id)}" href="${esc(viewHref(ctx, on ? tab.views[0].id : tabLanding(tab, mem)))}"${on ? ' aria-current="true"' : ''}>${esc(tabLabel(ctx, tab))}</a>`; }).join('')}${s.hub ? `<a class="rail-s rail-s-tout${here.tab ? '' : ' on'}" data-key="rst-tout" href="${esc(viewHref(ctx, s.id))}"${here.tab ? '' : ' aria-current="page"'}>${icon('grid')}<span>${th('hub.all')}</span></a>` : ''}</div>` : '');
+    ? `<div class="rail-sub" data-key="rs-${s.id}">${shownOf(ctx, s, here).map((tab) => { const on = here.tab && tab.id === here.tab.id; return `<a class="rail-s${on ? ' on' : ''}" data-key="rst-${esc(tab.id)}" href="${esc(viewHref(ctx, on ? tab.views[0].id : tabLanding(tab, mem)))}"${on ? ' aria-current="true"' : ''}>${esc(tabLabel(ctx, tab))}</a>`; }).join('')}${tailOf(ctx, s, here, true)}</div>` : '');
   morph(document.getElementById('rail'), `
     <a class="rail-brand" href="${ctx.cid ? esc(href({ cid: ctx.cid })) : '#/campaigns'}" data-key="brand" aria-label="${esc(ctx.campaign?.name || t('app.name'))}">${emblem(info.motif)}<span><b>${th('app.name')}</b>${ctx.campaign ? `<small>${esc(ctx.campaign.name)}</small>` : ''}</span></a>
     <nav class="rail-nav" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? spaces.map((s) => spaceItem(s, 'rail-i') + railSub(s)).join('') + railPins(ctx)
@@ -262,10 +264,9 @@ export function render(ctx) {
   if (ctx.cid && here && hooks.visit) { try { hooks.visit(ctx, here); } catch (e) { console.error(e); } }
 }
 
-/** « Tout » : dernier onglet d'un espace à hub, mène au hub (les rubriques non épinglées y sont). */
-function hubTabHtml(ctx, s, on) {
-  return `<a class="stab stab-tout${on ? ' on' : ''}" data-key="st-tout" href="${esc(viewHref(ctx, s.id))}"${on ? ' aria-current="page"' : ''}>${icon('grid')}<span>${th('hub.all')}</span></a>`;
-}
+/** Onglets montrés d'un espace (3.0 : hooks.tabs pour un espace à hub), et le lien « Tout » qui les suit. */
+const shownOf = (ctx, s, here) => (s.hub && hooks.tabs ? hooks.tabs(ctx, s, here) : s.tabs);
+const tailOf = (ctx, s, here, rail) => (s.hub && hooks.tabsTail ? hooks.tabsTail(ctx, s, here, rail) : '');
 
 /** Écrans épinglés dans le rail du PC (sous les espaces). */
 function railPins(ctx) {

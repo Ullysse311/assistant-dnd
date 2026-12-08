@@ -2,9 +2,8 @@
 // navigation (shared/hubs.js) — épingles, onglets montrés, récents, dernières visites —, sans navigateur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  visibleSpaces, locate, landingView, shownTabs, pinnedTabIds, togglePin, defaultPins, PINS_MAX,
-} from '../../web/src/core/spaces.js';
+import { visibleSpaces, locate, landingView } from '../../web/src/core/spaces.js';
+import { shownTabs, pinnedTabIds, togglePin, defaultPins, PINS_MAX } from '../../web/src/core/epingles.js';
 import {
   HUB_SPACES, HUB_RUBRICS, HUB_PINS, RECENTS_MAX, cleanHubPins, cleanHubSeen, cleanRecents, pushRecent, parseSeen, seenParam,
   sanitizeNavPrefs, isHubSpace,

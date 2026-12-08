@@ -42,6 +42,24 @@ const K = {
   // ---- fil d'Ariane et récents (UX2)
   'nav.crumbs': ['Fil d’Ariane', 'Breadcrumb'],
   'nav.recents': ['Récents', 'Recent'],
+  // ---- grille libre de l'écran du MJ (UX3)
+  'lay.layout.free': ['Grille libre', 'Free grid'],
+  'lay.free.hint': ['Glisse un panneau par sa poignée, agrandis-le par son coin. Au clavier : flèches sur la poignée pour le déplacer, Maj + flèches pour l’agrandir.', 'Drag a panel by its handle, resize it by its corner. With the keyboard: arrow keys on the handle move it, Shift + arrow keys resize it.'],
+  'lay.free.narrow': ['La grille libre se règle sur un écran large ; ici, les panneaux suivent leur ordre, de haut en bas.', 'The free grid is arranged on a wide screen; here, panels follow their order, top to bottom.'],
+  'lay.free.help': ['Grille libre : flèches pour déplacer le panneau d’une case, Maj + flèches pour l’agrandir ou le rétrécir. Les autres panneaux se décalent.', 'Free grid: arrow keys move the panel by one cell, Shift + arrow keys make it bigger or smaller. Other panels shift out of the way.'],
+  'lay.free.grip': ['Déplacer « {title} » (colonne {x}, ligne {y}, {w} × {h})', 'Move “{title}” (column {x}, row {y}, {w} × {h})'],
+  'lay.free.resize': ['Agrandir « {title} » ({w} colonnes × {h} lignes)', 'Resize “{title}” ({w} columns × {h} rows)'],
+  'lay.free.pos': ['col. {x}, lig. {y} · {w} × {h}', 'col. {x}, row {y} · {w} × {h}'],
+  'lay.free.moved': ['{title} : colonne {x}, ligne {y}', '{title}: column {x}, row {y}'],
+  'lay.free.resized': ['{title} : {w} colonnes sur {h} lignes', '{title}: {w} columns by {h} rows'],
+  // ---- « Scène en cours » proposée dans les vues réglées (UX3)
+  'lay.offer.scene': ['Nouveau panneau : Scène en cours', 'New panel: Current scene'],
+  'lay.offer.sceneHint': ['La scène en cours du plan de session, ses fiches et ses gestes. Ta vue ne l’a pas encore.', 'The current scene from the session plan, with its entries and actions. Your view doesn’t have it yet.'],
+  'lay.offer.add': ['Ajouter en tête', 'Add at the top'],
+  'lay.offer.later': ['Plus tard', 'Not now'],
+  'lay.offer.added': ['« Scène en cours » ajoutée en tête de la vue', '“Current scene” added at the top of the view'],
+  'lay.offer.undo': ['Panneau « Scène en cours » ajouté', '“Current scene” panel added'],
+  'lay.offer.undoNo': ['Proposition écartée', 'Suggestion dismissed'],
 };
 
 const fr = {};

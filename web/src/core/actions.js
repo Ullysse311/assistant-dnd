@@ -11,7 +11,7 @@ import { route, href, go } from './router.js';
 import { undo, canUndo, lastUndoLabel, undoItem, onPush } from './undo.js';
 import { api } from './api.js';
 import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews, hooks as shellHooks } from './shell.js';
-import { moveInList, LIMITS } from '../../../shared/layouts.js';
+import { moveInList, LIMITS } from '../../../shared/listes.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { setLang } from './i18n.js';

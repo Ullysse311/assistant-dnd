@@ -35,6 +35,7 @@ import { bonusValueText } from './_g1-logic.js';
 import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
+import { tier, ficheColumns } from '../core/mise-en-page.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { go } from '../core/router.js';
 import { dataUrl, rulesetId, rulesetName, RULESETS } from '../../../shared/rulesets.js';
@@ -497,10 +498,10 @@ const secPeek = new Set();
  * Sections dans l'ordre du joueur. Une section masquée n'est pas affichée ; une section repliée n'est qu'une ligne
  * (titre et chevron) qui s'ouvre d'une touche. open : section forcée ouverte (lien direct vers la magie).
  */
-function sectionsHtml(ctx, c, d, { open } = {}) {
+function sectionParts(ctx, c, d, { open } = {}) {
   const pref = secPrefs(ctx);
   const byId = new Map(FICHE_SECTIONS.map((x) => [x[0], x]));
-  const html = orderSections(SEC_IDS, pref.order).map((id) => {
+  const one = (id) => {
     if (pref.hidden.includes(id) && id !== open) return '';
     const [, ic, title, fn] = byId.get(id);
     const out = fn(ctx, c, d);
@@ -511,10 +512,28 @@ function sectionsHtml(ctx, c, d, { open } = {}) {
       return `<section class="card esp-card fd-folded" data-key="fold-${id}" aria-labelledby="fdh-${id}"><h2 id="fdh-${id}"><button type="button" class="fd-fold" data-a="fd-sec-peek" data-sec="${id}" aria-expanded="false">${ctx.icon(ic)}<span>${ctx.esc(name)}</span><span class="sr"> · ${ctx.th('fd.secs.folded')}</span>${ctx.icon('chevd', 'fd-fold-chev')}</button></h2></section>`;
     }
     return out.replace('</h2>', `</h2><button type="button" class="iconbtn sm fd-fold-x" data-a="fd-sec-peek" data-sec="${id}" aria-expanded="true" aria-label="${ctx.th('fd.secs.fold', { name })}" title="${ctx.th('fd.secs.foldShort')}">${ctx.icon('chevu')}</button>`);
-  }).join('');
+  };
+  const parts = orderSections(SEC_IDS, pref.order).map((id) => ({ id, html: one(id) })).filter((x) => x.html);
   const nHidden = pref.hidden.filter((id) => SEC_IDS.includes(id) && id !== open).length;
   const note = nHidden ? `<section class="card esp-card fd-secs-note" data-key="fd-hidden"><p>${ctx.icon('eyeoff')}<span>${ctx.th('fd.secs.hiddenNote', { n: nHidden })}</span></p><button type="button" class="btn ghost sm" data-a="fd-secs-open">${ctx.icon('layout')}<span>${ctx.th('fd.secs.menu')}</span></button></section>` : '';
-  return html + note;
+  return { parts, note };
+}
+function sectionsHtml(ctx, c, d, o = {}) {
+  const { parts, note } = sectionParts(ctx, c, d, o);
+  return parts.map((x) => x.html).join('') + note;
+}
+/**
+ * 3.0 (UX3, UX4) : fiche complète en colonnes à partir de la tablette (core/mise-en-page.js) — PC : identité et
+ * caractéristiques, combat et actions (PV en tête, pavé compact), sorts et sac ; tablette : combat puis sorts et sac,
+ * identité. Mêmes sections, mêmes attributs, dans l'ordre du joueur à l'intérieur de chaque colonne. null au téléphone.
+ */
+function columnsHtml(ctx, c, d, { lead, top, open }) {
+  const { parts, note } = sectionParts(ctx, c, d, { open });
+  const cols = ficheColumns(tier(), parts.map((x) => x.id), { custom: secPrefs(ctx).order.length > 0 });
+  if (!cols) return null;
+  const byId = new Map(parts.map((x) => [x.id, x.html]));
+  const html = cols.map((col) => `<div class="fd-col fd-col-${col.id}" data-key="col-${col.id}">${col.id === 'combat' ? lead : ''}${col.ids.map((id) => byId.get(id)).join('')}${col.id === 'combat' ? note : ''}</div>`).join('');
+  return `<div class="esp-grid fd-cols" data-mode="full" data-cols="${cols.length}" data-key="grid-cols-${cols.length}">${top}${html}</div>`;
 }
 /** Feuille « Réorganiser la fiche » : monter, descendre, replier, masquer chaque section ; rétablir l'ordre d'origine. */
 function sectionsSheetBody(ctx) {
@@ -579,8 +598,10 @@ function render(ctx) {
   } else {
     // l'essentiel d'abord : PV et états (bandeau + carte) ; puis les sections dans l'ordre du joueur (2.2), par défaut
     // attaques, magie, ressources, repos, puis jets et détails
-    main = `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
-      ${sectionsHtml(ctx, c, d, { open: at === 'magie' ? 'magic' : null })}</div>`;
+    const open = at === 'magie' ? 'magic' : null;
+    main = columnsHtml(ctx, c, d, { lead: `${vitals}${deathSaves(ctx, c, d)}${rollMode}`, top: cmd, open })
+      || `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
+      ${sectionsHtml(ctx, c, d, { open })}</div>`;
   }
   const fab = paper ? `<button type="button" class="esp-fab" data-a="f-paper-view" aria-label="${th('espace.paper.open')}" title="${th('espace.paper.open')}" data-key="fab">${icon('paper')}</button>` : '';
   return `${head}${espNav(ctx, 'fiche')}${switcher(ctx, list, c)}<div data-key="rollzone" class="esp-rollzone">${roll}</div>${main}${fab}`;

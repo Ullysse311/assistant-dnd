@@ -1,0 +1,26 @@
+/* Fiche complète en colonnes (3.0) : UX3 au PC (≥ 1180 px : identité et caractéristiques · combat et actions · sorts et
+   sac), UX4 à la tablette (768 à 1179 px : combat puis sorts et sac · identité). La répartition est choisie par
+   core/mise-en-page.js (ficheColumns) ; les sections gardent leurs classes et leurs attributs. Le suivi léger et le
+   téléphone gardent leur disposition. */
+.esp-grid.fd-cols { display: grid; columns: auto; gap: var(--gap); align-items: start; }
+.esp-grid.fd-cols[data-cols="3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr); }
+.esp-grid.fd-cols[data-cols="2"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.esp-grid.fd-cols > * { margin-bottom: 0; }
+.esp-grid.fd-cols > .fd-cmd { grid-column: 1 / -1; }
+.fd-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.fd-col > * { margin: 0; }
+.fd-col > .fd-rollmode { margin: 0; }
+/* pavé de PV compact : une ligne de saisie, des touches plus basses (la colonne du combat fait un tiers de l'écran) */
+.fd-col-combat .esp-hpblock { gap: 8px; }
+.fd-col-combat .esp-hpform { grid-template-columns: minmax(3.5rem, 4.5rem) repeat(3, minmax(0, 1fr)); gap: 4px; }
+.fd-col-combat .esp-hpform input { min-height: 40px; font-size: 1.05rem; padding: 6px 4px; }
+.fd-col-combat .esp-hpform .btn { min-height: 40px; padding: 0 6px; gap: 4px; font-size: var(--fs-1, .92rem); }
+.fd-col-combat .hp-keys.hp-compact { gap: 4px; }
+.fd-col-combat .hp-compact .hp-k { min-height: 36px; font-size: 1rem; }
+.fd-col-combat .esp-toggles .chip, .fd-col-combat .esp-toggles .btn { min-height: 40px; }
+/* tuiles et listes resserrées dans une colonne étroite */
+.fd-col .esp-kv { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fd-col .esp-abils { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fd-col .esp-skills { grid-template-columns: minmax(0, 1fr); }
+.view-fiche .fd-col .esp-vitals .esp-hp-n { font-size: var(--fs-3, 1.5rem); }
+@media print { .esp-grid.fd-cols { display: block; } .fd-col { display: block; } }
