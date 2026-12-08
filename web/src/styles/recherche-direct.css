@@ -16,12 +16,13 @@
 .wk-sres.rwd-busy { opacity: .6; transition: opacity .15s ease; }
 .rwd-insess { white-space: nowrap; }
 .card-h .rwd-insess { margin-left: auto; }
+/* téléphone : les puces passent à la ligne (jamais de défilement de la page), les deux listes se partagent la largeur
+   (un long titre de session ne l'élargit pas) */
+.rwd-filtres, .rwd-filtres > * { min-width: 0; max-width: 100%; }
 @media (max-width: 600px) {
   .rwd-filtres { flex-direction: column; align-items: stretch; }
-  .rwd-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-  .rwd-chips .chip { flex: none; }
-  .rwd-sel { display: grid; grid-template-columns: 1fr 1fr; }
-  .rwd-l { flex-direction: column; align-items: stretch; gap: 2px; }
-  .rwd-l select { max-width: none; width: 100%; }
+  .rwd-sel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rwd-l { flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+  .rwd-l select { max-width: none; width: 100%; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .wk-sres.rwd-busy { transition: none; } }

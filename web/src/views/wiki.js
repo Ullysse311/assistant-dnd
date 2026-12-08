@@ -8,7 +8,7 @@ import { fieldHtml, copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
 import { setLeaveGuard, go } from '../core/router.js';
-import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES, plainText, srdMonsterId, cleanCredit, IMAGE_LICENSES } from './_wikilib.js';
+import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES, plainText, srdMonsterId, cleanCredit, IMAGE_LICENSES, mergeData } from './_wikilib.js';
 import { useIndex, monsterBody } from './regles.js';
 import { attributionHtml } from './_outils.js';
 import * as W from './_wiki.js';
@@ -761,8 +761,11 @@ async function terminerCo(ctx, ed, champs) {
   let res;
   try {
     res = await ctx.api.get(entryKey(ctx, before.id));
-    const autre = champs && (champs.title !== res.title || JSON.stringify(champs.data) !== JSON.stringify(before.data));
-    if (autre) res = await W.saveEntry(ctx, res, { title: champs.title, body: res.body || '', data: champs.data });
+    // titre et champs : seulement ce que J'AI changé depuis l'ouverture (un titre ou un champ changé entre-temps par un
+    // autre reste le sien), fusionné champ par champ avec la version du serveur
+    const titre = champs && champs.title !== before.title ? champs.title : res.title;
+    const data = champs ? mergeData(before.data || {}, champs.data, res.data || {}) : res.data;
+    if (champs && (titre !== res.title || JSON.stringify(data) !== JSON.stringify(res.data || {}))) res = await W.saveEntry(ctx, res, { title: titre, body: res.body || '', data });
   } catch (e) {
     ctx.set({ saving: false, editError: e.offline ? ctx.t('wiki.edit.offline') : e.message });
     return;
