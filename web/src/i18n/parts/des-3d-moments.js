@@ -23,7 +23,7 @@ export default {
     'd3.set.preview': 'Voir ma signature',
     'd3.set.previewFumble': 'Voir l’échec critique',
     'd3.set.moments': 'Grands moments',
-    'd3.set.momentsHint': 'Au plus un grand moment par minute ; tu peux les réduire à un simple éclat.',
+    'd3.set.momentsHint': 'Critiques, bascule en combat, ouverture de la session : au plus un grand moment par minute ; tu peux les réduire à un simple éclat.',
     'd3.moments.full': 'Complets',
     'd3.moments.flash': 'Un simple éclat',
     // lecteurs d'écran
@@ -69,7 +69,7 @@ export default {
     'd3.set.preview': 'See my signature',
     'd3.set.previewFumble': 'See a critical miss',
     'd3.set.moments': 'Big moments',
-    'd3.set.momentsHint': 'At most one big moment per minute; you can reduce them to a simple flash.',
+    'd3.set.momentsHint': 'Criticals, switching to combat, the session opening: at most one big moment per minute; you can reduce them to a simple flash.',
     'd3.moments.full': 'Full',
     'd3.moments.flash': 'A simple flash',
     'd3.sr.moment': '{what}! {total} · {who}',

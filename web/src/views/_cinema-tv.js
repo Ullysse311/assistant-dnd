@@ -28,8 +28,10 @@ const S = {
   diceSeen: null, black: false, lang: 'fr', data: null, lastOpening: 0,
 };
 const nowMs = () => Date.now();
-const lastBig = () => { try { const v = Number(sessionStorage.getItem(BIG_KEY)); return Number.isFinite(v) && v > 0 ? v : null; } catch (e) { return null; } };
-const markBig = () => { try { sessionStorage.setItem(BIG_KEY, String(nowMs())); } catch (e) { /* stockage refusé */ } };
+// intégration du lot 4 : compteur commun avec les dés 3D de l'écran de table (views/_des-fx.js, clé gdg.moment.at)
+const MOMENT_KEY = 'gdg.moment.at';
+const lastBig = () => { try { const v = Math.max(Number(localStorage.getItem(MOMENT_KEY)) || 0, Number(sessionStorage.getItem(BIG_KEY)) || 0); return v > 0 ? v : null; } catch (e) { return null; } };
+const markBig = () => { try { localStorage.setItem(MOMENT_KEY, String(nowMs())); } catch (e) { /* stockage refusé */ } };
 
 function ensureRoot(key) {
   if (S.root?.isConnected && S.key === key) return S.root;

@@ -20,15 +20,20 @@ import { icon } from './icons.js';
 import { motionLevel } from './theme.js';
 import { announce } from './dom.js';
 import { play } from './sound.js';
-import { getMe } from './prefs.js';
+import { getMe, userPrefs } from './prefs.js';
 import { enPanneau } from './fenetres.js';
 import { gateMoment, prologueMs, openingFresh } from '../../../shared/cinema.js';
 
 const BIG_KEY = 'gdg.cin.big';
 const SEEN_KEY = 'gdg.cin.op';
 const st = { cid: null, combat: new Map(), checked: new Set(), levels: new Map(), overlay: null, timer: null };
-const lastBig = () => { try { const v = Number(sessionStorage.getItem(BIG_KEY)); return Number.isFinite(v) && v > 0 ? v : null; } catch (e) { return null; } };
-const markBig = () => { try { sessionStorage.setItem(BIG_KEY, String(Date.now())); } catch (e) { /* stockage refusé */ } };
+// intégration du lot 4 : un seul compteur de grands moments par appareil, partagé avec les dés 3D (views/_des-fx.js,
+// clé gdg.moment.at) : un critique en 3D et la bascule en combat ne font pas deux grands moments dans la même minute
+const MOMENT_KEY = 'gdg.moment.at';
+const lastBig = () => { try { const v = Math.max(Number(localStorage.getItem(MOMENT_KEY)) || 0, Number(sessionStorage.getItem(BIG_KEY)) || 0); return v > 0 ? v : null; } catch (e) { return null; } };
+const markBig = () => { try { localStorage.setItem(MOMENT_KEY, String(Date.now())); } catch (e) { /* stockage refusé */ } };
+/** Réglage « Grands moments : un simple éclat » (Réglages → Apparence des dés), commun aux dés et au cinéma. */
+const reduits = () => { try { return userPrefs().diceMoments === 'flash'; } catch (e) { return false; } };
 const combatKey = (cid) => `/api/campaigns/${encodeURIComponent(cid)}/combat`;
 
 // ------------------------------------------------------------ VP28 : bascule en combat
@@ -50,7 +55,7 @@ export function combatSeen(cid, cur) {
 }
 function bascule() {
   const lvl = motionLevel();
-  const mode = lvl !== 'normal' ? 'fixed' : gateMoment(lastBig(), Date.now());
+  const mode = lvl !== 'normal' ? 'fixed' : gateMoment(lastBig(), Date.now(), { reduce: reduits() });
   announce(t('cin.cb.start'));
   if (mode === 'fixed') return; // version fixe : la teinte et le cadre seuls
   const html = document.documentElement;
