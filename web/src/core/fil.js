@@ -12,7 +12,9 @@ import { esc, ls } from './util.js';
 import { t, th } from './i18n.js';
 import { icon } from './icons.js';
 import { href } from './router.js';
-import { getMe, setCampaignPrefs, campaignPrefs } from './prefs.js';
+import { api } from './api.js';
+import { store } from './store.js';
+import { getMe, campaignPrefs, cprefsPath } from './prefs.js';
 import { hooks, viewLabel, spacesOf, spaceMemory } from './shell.js';
 import { tabLanding } from './spaces.js';
 import { shownTabs } from './epingles.js';
@@ -85,7 +87,14 @@ export function flushNav(cid) {
     clearTimeout(pending.get(id));
     pending.delete(id);
     const st = ls.get(navKey(id), null);
-    if (st && getMe()) setCampaignPrefs(id, { recents: st.recents, hubSeen: st.hubSeen, navAt: st.navAt });
+    if (!st || !getMe()) continue;
+    // seulement les clés de navigation (le serveur fusionne) : jamais tout l'objet, pour ne pas écraser une
+    // disposition ou un réglage changé ailleurs (autre appareil, autre onglet) ; la copie en mémoire suit sans
+    // changer sa date (_at) et la copie locale des préférences n'est pas réécrite
+    const patch = { recents: st.recents, hubSeen: st.hubSeen, navAt: st.navAt };
+    const cur = store.get(cprefsPath(id));
+    if (cur) store.set(cprefsPath(id), { ...cur, ...patch });
+    api.patch(cprefsPath(id), patch, { label: 'prefs', collapse: true }).catch(() => {});
   }
 }
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => flushNav());
