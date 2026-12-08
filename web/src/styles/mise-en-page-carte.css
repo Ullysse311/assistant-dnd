@@ -1,0 +1,24 @@
+/* Carte au téléphone tenu en paysage (3.0, UX4) : la carte à droite, sur toute la hauteur de l'écran ; à gauche, une
+   colonne d'outils : titre de l'écran et « Nouvelle carte », carte affichée et ses exports, modes (voir, dessiner,
+   brouillard), zoom, outils du plateau (déplacer, mesurer, gabarit, jeton). La carte reste collée en haut pendant qu'on
+   fait défiler les outils ; le texte d'introduction s'efface (le nom de l'écran est déjà dans l'en-tête). Les blocs
+   d'à côté (région, plateau, légende, outils de dessin) passent sous la carte, sur toute la largeur. En portrait, rien
+   ne change. .mj-map et .mj-map-main s'effacent (display: contents, simples boîtes sans rôle) pour que leurs enfants
+   se rangent dans la grille de l'écran. */
+@media (orientation: landscape) and (max-height: 499px) and (max-width: 1179.98px) {
+  .view-carte:has(.mj-map-stage) { display: grid; grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); grid-template-rows: repeat(8, auto) 1fr;
+    column-gap: 12px; row-gap: 8px; align-items: start; }
+  .view-carte:has(.mj-map-stage) > *, .view-carte:has(.mj-map-stage) .mj-map-main > * { grid-column: 1; min-width: 0; }
+  .view-carte:has(.mj-map-stage) .mj-map, .view-carte:has(.mj-map-stage) .mj-map-main { display: contents; }
+  .view-carte .mj-map-main > .mj-map-stage { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 8px; --ct-h: calc(100dvh - 16px); }
+  .view-carte:has(.mj-map-stage) .mj-map-col { grid-column: 1 / -1; margin-top: 6px; }
+  .view-carte > .view-h { flex-wrap: wrap; gap: 6px; }
+  .view-carte > .view-h p { display: none; }
+  .view-carte > .view-h h1 { font-size: var(--fs-4); }
+  .view-carte:has(.mj-map-stage) > .row.between, .view-carte:has(.mj-map-stage) > .row.between > .row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .view-carte .mj-map-main > .ct-top, .view-carte .mj-map-main > .mj-map-bar { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .view-carte .mj-map-main .ct-modes, .view-carte .mj-map-main .ct-btools { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .view-carte .mj-map-main .btn { justify-content: flex-start; }
+  .view-carte .mj-map-main .ct-modes .btn, .view-carte .mj-map-main .ct-btools .btn, .view-carte:has(.mj-map-stage) > .row.between .btn { width: 100%; }
+  .view-carte .mj-map-main > .ct-zhint { font-size: var(--fs-0); }
+}

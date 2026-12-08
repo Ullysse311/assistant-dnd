@@ -1,0 +1,29 @@
+/* Combat (3.0, UX4) : la liste d'initiative à gauche, le reste à droite (rejoindre, ajouter des monstres, alliés,
+   journal, fin : .so-side, posé par views/combat.js) dès la tablette ; au téléphone tenu en paysage, la barre du tour
+   (round, tour en cours, Initiative, Zone, Précédent, Suivant) devient une barre d'outils collée sur le côté droit,
+   toujours à portée du pouce pendant que la liste défile. Au téléphone en portrait, rien ne change : .so-side s'efface
+   (display: contents) et les cartes gardent leur ordre. */
+.view-combat .so-side { display: contents; }
+@media (min-width: 768px) and (min-height: 500px), (min-width: 1180px) {
+  .view-combat:has(> .so-side > *) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); align-items: start; }
+  .view-combat:has(> .so-side > *) > * { grid-column: 1 / -1; }
+  .view-combat:has(> .so-side > *) > .so-ordercard { grid-column: 1; }
+  .view-combat:has(> .so-side > *) > .so-side { grid-column: 2; display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+}
+@media (orientation: landscape) and (max-height: 499px) and (max-width: 1179.98px) {
+  .view-combat > .view-h p { display: none; }
+  .view-combat > .view-h h1 { font-size: var(--fs-4); }
+  /* grille sans écart de ligne (les marges du bas en tiennent lieu) : la barre du tour couvre toutes les lignes sans en
+     ajouter de vides */
+  .view-combat:has(> .so-turn) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 188px); column-gap: 12px; row-gap: 0; align-items: start; }
+  .view-combat:has(> .so-turn) > *, .view-combat:has(> .so-turn) > .so-side > * { grid-column: 1; margin: 0 0 var(--gap); min-width: 0; }
+  .view-combat:has(> .so-turn) > .so-side { display: contents; }
+  /* compacte : Suivant reste visible sous l'en-tête sans défiler (≈ 260 px pour quatre boutons) */
+  .view-combat > .so-turn { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 8px; z-index: 2; flex-direction: column; align-items: stretch; gap: 6px;
+    max-height: calc(100dvh - 16px); overflow-y: auto; padding: 10px; }
+  .view-combat .so-turn-l { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .view-combat .so-turnname { font-size: 1rem; line-height: 1.25; }
+  .view-combat .so-turnbtns { flex-direction: column; align-items: stretch; flex-wrap: nowrap; margin-left: 0; gap: 6px; }
+  .view-combat .so-turnbtns .btn { width: 100%; min-height: 44px; padding-block: 4px; justify-content: flex-start; line-height: 1.15; }
+  .view-combat .so-turnbtns .btn.primary { justify-content: center; }
+}

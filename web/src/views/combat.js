@@ -330,6 +330,8 @@ function renderCombat(ctx, combat) {
       ${lead ? `<div class="row nowrap so-turnbtns">${S.isGm(ctx) ? `<button type="button" class="btn sv-callbtn" data-a="sv-callinit" title="${th('soir.gm.callInitHint')}">${icon('d20')}<span class="so-hide-sm">${th('soir.gm.callInit')}</span><span class="sr">${th('soir.gm.callInit')}</span></button>` : ''}<button type="button" class="btn" data-a="zone-open" title="${th('zone.title')}">${icon('flame')}<span class="so-hide-sm">${th('zone.short')}</span><span class="sr">${th('zone.title')}</span></button><button type="button" class="btn" data-a="cb-prev" aria-label="${th('soiree.combat.prev')}">${icon('chevl')}<span class="so-hide-sm">${th('soiree.combat.prev')}</span></button>
         <button type="button" class="btn primary lg" data-a="cb-next">${th('soiree.combat.next')}${icon('chev')}</button></div>` : ''}
     </section>`;
+  // 3.0 (UX4) : rejoindre, ajouter, alliés, journal et fin regroupés (.so-side) : colonne de droite à partir de la
+  // tablette (mise-en-page-combat.css) ; au téléphone, le groupe s'efface (display: contents) et l'ordre reste le même
   const order = combat.order.length
     ? `<ol class="so-order" data-mvt-flip aria-label="${th('soiree.combat.order')}">${groups.map((g) => groupHtml(ctx, combat, g, o)).join('')}</ol>`
     : `<div class="empty"><p>${th('soiree.combat.emptyOrder')}</p></div>`;
@@ -338,11 +340,11 @@ function renderCombat(ctx, combat) {
     ${meCard(ctx, combat)}
     ${lead ? zoneCardHtml(ctx, combat) : ''}
     <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}${mapLinks(ctx, combat)}</div>${order}</section>
-    ${joinHtml(ctx, combat)}
+    <div class="so-side" data-key="side">${joinHtml(ctx, combat)}
     ${lead ? addHtml(ctx) : ''}
     ${alliesHtml(ctx, combat)}
     ${logHtml(ctx, combat)}
-    ${lead ? `<div class="row end so-endrow" data-key="endrow"><button type="button" class="btn ghost danger" data-a="cb-end">${icon('flag')}<span>${th('soiree.combat.end')}</span></button></div>` : ''}`;
+    ${lead ? `<div class="row end so-endrow" data-key="endrow"><button type="button" class="btn ghost danger" data-a="cb-end">${icon('flag')}<span>${th('soiree.combat.end')}</span></button></div>` : ''}</div>`;
 }
 
 // ------------------------------------------------------------ feuilles (gestes du meneur et du joueur)

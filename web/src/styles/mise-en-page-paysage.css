@@ -1,0 +1,21 @@
+/* Téléphone en paysage (3.0, UX4) : moins de 500 px de haut, plus large que haut. La hauteur est la ressource rare :
+   - la barre des espaces passe du bas de l'écran au bord gauche (mêmes liens, même ordre ; le signet pointe vers
+     l'écran) : 65 px de hauteur rendus à l'écran ; --tabs-h vaut 0 (marges du bas, messages, bouton flottant) ;
+   - l'en-tête défile avec la page au lieu de rester collé (voir base.css : « téléphone couché ») ;
+   - combat et carte gardent leur barre d'outils sur le côté (mise-en-page-combat.css, mise-en-page-carte.css).
+   Au-delà de 900 px de large, le rail du PC est déjà sur le côté : seul l'en-tête change. */
+@media (orientation: landscape) and (max-height: 499px) and (max-width: 1179.98px) {
+  html { scroll-padding-top: 12px; }
+  .app:not(.bare) .top { position: relative; top: auto; }
+  .subnav { padding-top: calc(var(--edge-h) + 2px); }
+}
+@media (orientation: landscape) and (max-height: 499px) and (max-width: 899.98px) {
+  :root { --tabs-h: 0px; --paysage-w: 84px; }
+  html { scroll-padding-bottom: 12px; }
+  .app:not(.bare) > .main { margin-left: calc(var(--paysage-w) + env(safe-area-inset-left)); }
+  .app:not(.bare) .tabs { top: 0; right: auto; width: calc(var(--paysage-w) + env(safe-area-inset-left)); grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); grid-auto-columns: auto;
+    border-top: 0; border-right: 1px solid var(--line); box-shadow: 6px 0 18px rgb(0 0 0 / .08);
+    padding: max(4px, env(safe-area-inset-top)) 4px max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
+  .app:not(.bare) .tab { min-height: 0; }
+  .app:not(.bare) .tab[aria-current="page"]::before { top: 50%; left: -4px; width: 13px; height: 14px; margin: -7px 0 0; clip-path: polygon(0 0, 100% 0, 72% 50%, 100% 100%, 0 100%); }
+}
