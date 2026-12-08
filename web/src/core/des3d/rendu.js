@@ -2,12 +2,17 @@
    shaders : uni, marbre, nacre, métal, verre, ciel étoilé), chiffres posés sur les faces (atlas dessiné en Canvas 2D,
    gravés : encre et liseré), arêtes arrondies par la normale, lumière en haut à gauche (charte § 4), ombre portée projetée
    sur le plateau (un passage, tampon de stencil : jamais deux fois sur le même pixel). Le plateau lui-même est
-   transparent : les dés roulent sur l'écran. Chargé à la demande (premier jet), jamais dans le socle. */
+   transparent : les dés roulent sur l'écran. Chargé à la demande (premier jet), jamais dans le socle.
+   3.1 (VP38, atelier de dés) : seconde couleur (veines du marbre, reflets de la nacre et du métal, nébuleuse du ciel
+   étoilé, dégradé de l'uni), gravure des chiffres (classique, en creux, en contour, en relief) et symbole personnel sur la
+   face 20 (cases de l'atlas dessinées depuis shared/des-symboles.js, maillage du d20 propre à chaque symbole). */
 import { maillage } from './geometrie.js';
 import { texteEtiquette, souligne } from './plan.js';
 import { quatMat } from './physique.js';
+import { SYMBOLES } from '../../../../shared/des-symboles.js';
 
 const STYLES = { solid: 0, marble: 1, pearl: 2, metal: 3, glass: 4, starry: 5 };
+const ENGRAVE = { classic: 0, deep: 1, hollow: 2, raised: 3 };
 // lumière : vers le haut et la gauche, un peu vers l'avant (vecteur vers la lumière)
 const LIGHT = (() => { const l = [-0.45, 1, 0.35]; const n = Math.hypot(...l); return l.map((x) => x / n); })();
 
@@ -26,7 +31,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec3 vPos; in vec3 vNor; in vec2 vUv; in vec4 vEdge; in vec3 vObj;
 uniform vec3 uColor; uniform vec3 uFace; uniform vec3 uInk; uniform vec3 uEye; uniform vec3 uLight;
-uniform mediump int uStyle; uniform mediump int uPass; uniform float uAlpha; uniform float uDim; uniform float uGlow; uniform vec3 uGlowColor;
+uniform mediump int uStyle; uniform mediump int uPass; uniform mediump int uEngrave; uniform float uHas2; uniform vec3 uColor2; uniform float uAlpha; uniform float uDim; uniform float uGlow; uniform vec3 uGlowColor;
 uniform sampler2D uAtlas;
 out vec4 o;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -46,15 +51,15 @@ void main() {
   vec3 base = uColor; float spec = 0.45; float shin = 48.0; float alpha = uAlpha;
   if (uStyle == 1) {
     float m = fbm(vObj * 3.1); float vein = smoothstep(0.0, 0.14, abs(sin((vObj.x + vObj.y * 0.6 + m * 2.6) * 6.0)));
-    base = mix(mix(uColor, vec3(1.0), 0.45), uColor * 0.78, vein); spec = 0.35;
+    base = mix(mix(mix(uColor, vec3(1.0), 0.45), uColor2, uHas2 * 0.85), uColor * 0.78, vein); spec = 0.35;
   } else if (uStyle == 2) {
     float f = pow(1.0 - max(dot(n, v), 0.0), 2.0);
     vec3 iri = 0.5 + 0.5 * cos(6.2831 * (f * 1.2 + vec3(0.0, 0.33, 0.67)) + vObj.y * 3.0);
-    base = mix(uFace, iri, 0.26) + f * 0.22; spec = 0.6; shin = 64.0;
+    base = mix(uFace, mix(iri, uColor2, uHas2 * 0.5), 0.26 + uHas2 * 0.12) + f * 0.22; spec = 0.6; shin = 64.0;
   } else if (uStyle == 3) {
     vec3 r = reflect(-v, n); float sky = 0.5 + 0.5 * r.y;
     float brush = noise(vec3(vObj.x * 38.0, vObj.y * 2.0, vObj.z * 38.0)) * 0.08;
-    base = uColor * (0.32 + 0.95 * sky) + brush; diff *= 0.5; spec = 1.2; shin = 90.0;
+    base = mix(uColor, uColor2, uHas2 * smoothstep(0.35, 0.75, sky)) * (0.32 + 0.95 * sky) + brush; diff *= 0.5; spec = 1.2; shin = 90.0;
   } else if (uStyle == 4) {
     float f = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     alpha = uAlpha * (0.58 + 0.4 * f); spec = 1.0; shin = 120.0; base = mix(uColor, vec3(1.0), f * 0.5);
@@ -62,16 +67,21 @@ void main() {
     vec3 p = vObj * 13.0; vec3 c = floor(p); float s = hash(c); vec3 f = fract(p) - 0.5;
     float star = s > 0.92 ? smoothstep(0.2, 0.0, length(f)) : 0.0;
     float neb = fbm(vObj * 2.4);
-    base = uFace * (0.7 + 0.6 * neb) + mix(uColor, vec3(1.0), 0.3) * neb * 0.25 + vec3(star); spec = 0.5;
+    base = uFace * (0.7 + 0.6 * neb) + mix(mix(uColor, vec3(1.0), 0.3), uColor2, uHas2) * neb * (0.25 + uHas2 * 0.3) + vec3(star); spec = 0.5;
+  } else if (uHas2 > 0.5 && uStyle == 0) {
+    base = mix(uColor, uColor2, smoothstep(-0.9, 0.9, vObj.x + vObj.y * 0.5));
   }
   spec *= pow(max(dot(n, h), 0.0), shin);
   vec3 col = base * (amb + 0.72 * diff) + vec3(spec);
   if (label) {
     vec4 t = texture(uAtlas, vUv);
     if (t.r + t.g < 0.04) discard;
-    col = mix(col, uColor * 0.3, t.g * 0.75);
-    col = mix(col, uInk * (0.82 + 0.25 * diff), t.r);
-    alpha = max(alpha, t.r);
+    vec3 ink = uInk * (0.82 + 0.25 * diff);
+    if (uEngrave == 1) { col = mix(col, uColor * 0.1, t.g * 0.95); col = mix(col, ink * 0.92, t.r); }
+    else if (uEngrave == 2) { col = mix(col, ink, t.g * 0.95 * (1.0 - t.r)); col = mix(col, col * 0.78, t.r); }
+    else if (uEngrave == 3) { col = mix(col, mix(uColor, vec3(1.0), 0.6), t.g * 0.7); col = mix(col, ink, t.r); }
+    else { col = mix(col, uColor * 0.3, t.g * 0.75); col = mix(col, ink, t.r); }
+    alpha = max(alpha, max(t.r, uEngrave == 2 ? t.g : 0.0));
   }
   col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * 0.62, uDim);
   col += uGlow * uGlowColor;
@@ -123,7 +133,7 @@ const lin = (c) => c;
 
 // ------------------------------------------------------------ atlas des chiffres
 const ATLAS_TEXTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20',
-  '0', '00', '30', '40', '50', '60', '70', '80', '90', '6_', '9_'];
+  '0', '00', '30', '40', '50', '60', '70', '80', '90', '6_', '9_', ...Object.keys(SYMBOLES).map((k) => `sym:${k}`)];
 function makeAtlas(font) {
   const N = 8, C = 128;
   const cv = document.createElement('canvas');
@@ -133,6 +143,19 @@ function makeAtlas(font) {
   const cells = new Map();
   ATLAS_TEXTS.forEach((t, i) => {
     const cx = (i % N) * C + C / 2, cy = Math.floor(i / N) * C + C / 2;
+    if (t.startsWith('sym:')) {
+      // symbole de la face 20 : tracé original (boîte 0..100) mis à l'échelle de la case, liseré puis encre
+      const path = typeof Path2D !== 'undefined' ? new Path2D(SYMBOLES[t.slice(4)] || '') : null;
+      if (path) {
+        const k = (C * 0.78) / 100;
+        g.save(); g.translate(cx - 50 * k, cy - 50 * k); g.scale(k, k);
+        g.lineJoin = 'round'; g.lineWidth = 10 / k; g.strokeStyle = '#00ff00'; g.stroke(path);
+        g.fillStyle = '#ff0000'; g.fill(path, 'evenodd');
+        g.restore();
+      }
+      cells.set(t, [(i % N) / N + 0.004, Math.floor(i / N) / N + 0.004, (i % N + 1) / N - 0.004, (Math.floor(i / N) + 1) / N - 0.004]);
+      return;
+    }
     const text = t.replace('_', '');
     const size = text.length >= 2 ? 70 : 88;
     g.font = `800 ${size}px ${font}`;
@@ -161,7 +184,7 @@ export function creerRendu(canvas, { font = 'Bitter, Georgia, serif' } = {}) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'programme');
   const U = {};
-  for (const n of ['uModel', 'uViewProj', 'uShadow', 'uPass', 'uColor', 'uFace', 'uInk', 'uEye', 'uLight', 'uStyle', 'uAlpha', 'uDim', 'uGlow', 'uGlowColor', 'uAtlas']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uModel', 'uViewProj', 'uShadow', 'uPass', 'uColor', 'uFace', 'uInk', 'uEye', 'uLight', 'uStyle', 'uAlpha', 'uDim', 'uGlow', 'uGlowColor', 'uAtlas', 'uEngrave', 'uHas2', 'uColor2']) U[n] = gl.getUniformLocation(prog, n);
   const atlas = makeAtlas(font);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -170,10 +193,12 @@ export function creerRendu(canvas, { font = 'Bitter, Georgia, serif' } = {}) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const meshes = new Map();
-  const meshOf = (type, kind) => {
-    const key = `${type}:${kind}`;
+  // 3.1 (VP38) : le d20 d'un joueur qui a choisi un symbole a son propre maillage (le 20 remplacé par le symbole)
+  const meshOf = (type, kind, symbol) => {
+    const sym = type === 20 && kind === 'd20' && symbol && SYMBOLES[symbol] ? symbol : '';
+    const key = `${type}:${kind}:${sym}`;
     if (meshes.has(key)) return meshes.get(key);
-    const m = maillage(type, { textOf: (l) => texteEtiquette(kind, l), cellOf: atlas.cell, underline: (t) => souligne(kind, t) });
+    const m = maillage(type, { textOf: (l) => (sym && l === 20 ? `sym:${sym}` : texteEtiquette(kind, l)), cellOf: atlas.cell, underline: (t) => souligne(kind, t) });
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const buf = gl.createBuffer();
@@ -223,7 +248,7 @@ export function creerRendu(canvas, { font = 'Bitter, Georgia, serif' } = {}) {
       gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       for (const d of sc.dice) {
         if (d.shadow <= 0) continue;
-        const m = meshOf(d.type, d.kind);
+        const m = meshOf(d.type, d.kind, d.look?.symbol);
         gl.uniformMatrix4fv(U.uModel, false, d.model);
         gl.uniform1f(U.uAlpha, d.shadow);
         gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count);
@@ -236,10 +261,13 @@ export function creerRendu(canvas, { font = 'Bitter, Georgia, serif' } = {}) {
       // opaques puis verre
       const order = [...sc.dice].sort((a, b) => (a.look.style === 'glass') - (b.look.style === 'glass'));
       for (const d of order) {
-        const m = meshOf(d.type, d.kind);
         const L = d.look;
+        const m = meshOf(d.type, d.kind, L.symbol);
         gl.uniformMatrix4fv(U.uModel, false, d.model);
         gl.uniform3fv(U.uColor, lin(hexRgb(L.color)));
+        gl.uniform3fv(U.uColor2, lin(hexRgb(L.color2 || L.color)));
+        gl.uniform1f(U.uHas2, L.color2 ? 1 : 0);
+        gl.uniform1i(U.uEngrave, ENGRAVE[L.engrave] ?? 0);
         gl.uniform3fv(U.uFace, lin(hexRgb(L.face || L.color)));
         gl.uniform3fv(U.uInk, hexRgb(L.inkHex || '#ffffff'));
         gl.uniform1i(U.uStyle, STYLES[L.style] ?? 0);

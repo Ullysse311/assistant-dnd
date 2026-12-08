@@ -15,7 +15,8 @@ import { api } from '../core/api.js';
 import { announce } from '../core/dom.js';
 import { buzz } from '../core/motion.js';
 import { userPrefs, getMe } from '../core/prefs.js';
-import { mix, readableOn, normalizeLook, facesOf, natureOf } from '../../../shared/dicelook.js';
+import { mix, readableOn, normalizeLook, facesOf, natureOf, EARNED_SIGNATURES } from '../../../shared/dicelook.js';
+import { symbolePath } from '../../../shared/des-symboles.js';
 import { createRollQueue, layoutFor, badgesOf, cardOfResult, cardOfItem, wants3d, momentDe } from './_des-logic.js';
 // 3.0 (VP30) : chiffres flottants des dégâts et des soins, branchés ici (noyau) sans toucher à l'écran du combat
 import { installerFlottants, noterCritique } from '../core/flottants.js';
@@ -38,34 +39,57 @@ const STARS = [[22, 30, 1.6, 0.9], [34, 18, 1, 0.7], [70, 22, 1.8, 0.95], [80, 4
 let seq = 0;
 const uid = () => `dz${(++seq).toString(36)}`;
 
-/** Peinture d'une matière : définitions, remplissage du contour, motif posé dessus (dans la découpe), bord. */
+/** Peinture d'une matière : définitions, remplissage du contour, motif posé dessus (dans la découpe), bord.
+    3.1 (VP38) : seconde couleur facultative (look.color2) pour les veines, reflets, nébuleuses ; sans elle, à l'identique. */
 function paint(look, u) {
   const c = look.color;
+  const c2 = look.color2 || null;
   const edge = mix(c, '#000000', 0.42);
   const sheen = `<linearGradient id="${u}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>`;
   const sheenRect = `<rect width="100" height="100" fill="url(#${u}g)"/>`;
   switch (look.style) {
-    case 'marble':
-      return { defs: sheen, fill: c, edge, over: `<path d="M-6 28 C18 14 34 46 58 30 S92 16 108 34" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3.2"/><path d="M-6 64 C14 54 30 78 52 64 S86 52 108 72" fill="none" stroke="#fff" stroke-opacity=".36" stroke-width="2.2"/><path d="M22 -4 C28 20 14 38 30 60 S42 90 34 108" fill="none" stroke="${mix(c, '#000000', 0.5)}" stroke-opacity=".5" stroke-width="1.6"/><path d="M70 -4 C64 18 80 34 70 52" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.4"/>${sheenRect}` };
+    case 'marble': {
+      const v1 = c2 || '#fff', v2 = c2 || '#fff';
+      return { defs: sheen, fill: c, edge, over: `<path d="M-6 28 C18 14 34 46 58 30 S92 16 108 34" fill="none" stroke="${v1}" stroke-opacity="${c2 ? '.8' : '.55'}" stroke-width="3.2"/><path d="M-6 64 C14 54 30 78 52 64 S86 52 108 72" fill="none" stroke="${v2}" stroke-opacity="${c2 ? '.6' : '.36'}" stroke-width="2.2"/><path d="M22 -4 C28 20 14 38 30 60 S42 90 34 108" fill="none" stroke="${mix(c, '#000000', 0.5)}" stroke-opacity=".5" stroke-width="1.6"/><path d="M70 -4 C64 18 80 34 70 52" fill="none" stroke="${v1}" stroke-opacity=".3" stroke-width="1.4"/>${sheenRect}` };
+    }
     case 'pearl':
-      return { defs: `<radialGradient id="${u}r" cx=".32" cy=".28" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".78"/><stop offset=".45" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="${u}s" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${mix(c, '#ffb8dc', 0.6)}"/><stop offset=".5" stop-color="${mix(c, '#fff4c8', 0.6)}"/><stop offset="1" stop-color="${mix(c, '#a8dcff', 0.6)}"/></linearGradient>`,
-        fill: look.face, edge, over: `<rect width="100" height="100" fill="url(#${u}s)" opacity=".34"/><rect width="100" height="100" fill="url(#${u}r)"/>` };
+      return { defs: `<radialGradient id="${u}r" cx=".32" cy=".28" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".78"/><stop offset=".45" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="${u}s" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${mix(c, '#ffb8dc', 0.6)}"/><stop offset=".5" stop-color="${c2 ? mix(c2, '#ffffff', 0.25) : mix(c, '#fff4c8', 0.6)}"/><stop offset="1" stop-color="${mix(c, '#a8dcff', 0.6)}"/></linearGradient>`,
+        fill: look.face, edge, over: `<rect width="100" height="100" fill="url(#${u}s)" opacity="${c2 ? '.5' : '.34'}"/><rect width="100" height="100" fill="url(#${u}r)"/>` };
     case 'metal':
-      return { defs: `<linearGradient id="${u}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mix(c, '#ffffff', 0.55)}"/><stop offset=".3" stop-color="${c}"/><stop offset=".52" stop-color="${mix(c, '#000000', 0.38)}"/><stop offset=".74" stop-color="${mix(c, '#ffffff', 0.4)}"/><stop offset="1" stop-color="${mix(c, '#000000', 0.28)}"/></linearGradient>`,
+      return { defs: `<linearGradient id="${u}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mix(c, '#ffffff', 0.55)}"/><stop offset=".3" stop-color="${c}"/><stop offset=".52" stop-color="${mix(c2 || c, '#000000', 0.38)}"/><stop offset=".74" stop-color="${mix(c2 || c, '#ffffff', 0.4)}"/><stop offset="1" stop-color="${mix(c, '#000000', 0.28)}"/></linearGradient>`,
         fill: `url(#${u}m)`, edge: mix(c, '#000000', 0.5), over: [14, 26, 38, 50, 62, 74, 86].map((y) => `<path d="M0 ${y} H100" stroke="#fff" stroke-opacity=".09" stroke-width="1"/>`).join('') };
     case 'glass':
-      return { defs: sheen, fill: c, fillOpacity: 0.62, edge: mix(c, '#ffffff', 0.55), edgeW: 4, over: `<ellipse cx="34" cy="27" rx="22" ry="9" fill="#fff" fill-opacity=".42" transform="rotate(-24 34 27)"/><ellipse cx="70" cy="76" rx="12" ry="4" fill="#fff" fill-opacity=".18" transform="rotate(-24 70 76)"/>` };
+      return { defs: sheen, fill: c, fillOpacity: 0.62, edge: c2 || mix(c, '#ffffff', 0.55), edgeW: 4, over: `<ellipse cx="34" cy="27" rx="22" ry="9" fill="#fff" fill-opacity=".42" transform="rotate(-24 34 27)"/><ellipse cx="70" cy="76" rx="12" ry="4" fill="#fff" fill-opacity=".18" transform="rotate(-24 70 76)"/>` };
     case 'starry':
-      return { defs: `<radialGradient id="${u}n" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="${c}" stop-opacity=".75"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`,
+      return { defs: `<radialGradient id="${u}n" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="${c2 || c}" stop-opacity=".75"/><stop offset="1" stop-color="${c2 || c}" stop-opacity="0"/></radialGradient>`,
         fill: look.face, edge: mix(c, '#000000', 0.6), over: `<rect width="100" height="100" fill="url(#${u}n)"/>${STARS.map(([x, y, r, o]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity="${o}"/>`).join('')}` };
     default:
+      if (c2) {
+        return { defs: `${sheen}<linearGradient id="${u}d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`, fill: `url(#${u}d)`, edge, over: sheenRect };
+      }
       return { defs: sheen, fill: c, edge, over: sheenRect };
+  }
+}
+
+/** Chiffre gravé (3.1, VP38) : classique, en creux (liseré sombre épais), en contour (chiffre évidé), en relief. */
+function engraved(L, v, ty, fs, halo) {
+  const at = `x="50" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800"`;
+  switch (L.engrave) {
+    case 'deep':
+      return `<text class="dz-v" ${at} fill="${L.inkHex}" stroke="${mix(L.face || L.color, '#000000', 0.62)}" stroke-width="5.5" paint-order="stroke">${esc(v)}</text>`;
+    case 'hollow':
+      return `<text class="dz-v" ${at} fill="${mix(L.face || L.color, '#000000', 0.18)}" fill-opacity=".55" stroke="${L.inkHex}" stroke-width="3.2" paint-order="fill">${esc(v)}</text>`;
+    case 'raised':
+      return `<text ${at} fill="#000" fill-opacity=".38" transform="translate(1.6 2)" aria-hidden="true">${esc(v)}</text><text class="dz-v" ${at} fill="${L.inkHex}" stroke="${mix(L.face || L.color, '#ffffff', 0.55)}" stroke-width="2.4" paint-order="stroke">${esc(v)}</text>`;
+    default:
+      return `<text class="dz-v" ${at} fill="${L.inkHex}" stroke="${halo}" stroke-width="3" paint-order="stroke">${esc(v)}</text>`;
   }
 }
 
 /**
  * SVG d'un dé : face { f (faces), v (valeur affichée ; '' = sans chiffre), x (écarté) } dans l'apparence look.
  * Purement décoratif (aria-hidden) : le texte de la carte dit le résultat.
+ * 3.1 (VP38) : un 20 sur le d20 montre le symbole personnel du joueur s'il en a choisi un (le texte dit toujours 20).
  */
 export function dieSvg(face, look, { id } = {}) {
   const L = look?.color ? look : normalizeLook(look);
@@ -77,13 +101,15 @@ export function dieSvg(face, look, { id } = {}) {
   const lightInk = readableOn(L.inkHex) === '#1b1b1f';
   const halo = lightInk ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.5)';
   const facet = readableOn(L.face) === '#ffffff' ? 'rgba(255,255,255,.32)' : 'rgba(0,0,0,.24)';
+  const sym = Number(face.f) === 20 && v === '20' && L.symbol && L.symbol !== 'none' ? symbolePath(L.symbol) : '';
   return `<svg class="dz-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>${p.defs}<clipPath id="${u}c"><path d="${s.d}"/></clipPath></defs>`
     + `<g clip-path="url(#${u}c)"><path d="${s.d}" fill="${p.fill}"${p.fillOpacity ? ` fill-opacity="${p.fillOpacity}"` : ''}/>${p.over}</g>`
     + (s.facets ? `<path d="${s.facets}" fill="none" stroke="${facet}" stroke-width="1.6" stroke-linejoin="round"/>` : '')
     + `<path d="${s.d}" fill="none" stroke="${p.edge}" stroke-width="${p.edgeW || 3}" stroke-linejoin="round"/>`
     // dé écarté : barré SOUS le chiffre, qui reste lisible (on voit quel dé a été écarté et sa valeur)
     + (face.x ? '<path class="dz-strike" d="M14 86 L86 14"/>' : '')
-    + (v ? `<text class="dz-v" x="50" y="${s.ty}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="${L.inkHex}" stroke="${halo}" stroke-width="3" paint-order="stroke">${esc(v)}</text>` : '')
+    + (sym ? `<path class="dz-sym" d="${sym}" transform="translate(30 35) scale(.4)" fill="${L.inkHex}" fill-rule="evenodd" stroke="${halo}" stroke-width="6" paint-order="stroke"/>`
+      : v ? engraved(L, v, s.ty, fs, halo) : '')
     + '</svg>';
 }
 
@@ -242,7 +268,11 @@ export function myLook(ctx, serverLook = null) {
   const prefs = ctx?.prefs || {};
   const cached = ctx?.cid ? store.get(looksKey(ctx.cid))?.items?.find((x) => x.userId === ctx.me?.id)?.look : null;
   const base = serverLook || cached;
-  return normalizeLook(prefs.diceLook, { color: prefs.color || base?.color, seed: ctx?.me?.id || '', gm: ctx?.role === 'gm' });
+  const L = normalizeLook(prefs.diceLook, { color: prefs.color || base?.color, seed: ctx?.me?.id || '', gm: ctx?.role === 'gm' });
+  // 3.1 (VP39) : une signature gagnée ailleurs, pas encore débloquée dans cette campagne : la signature par défaut (comme
+  // la voient les autres, services/dice.js)
+  const sigs = EARNED_SIGNATURES.includes(L.sig) && ctx?.cid ? store.get(`/api/campaigns/${ctx.cid}/prestige`)?.unlocked?.sigs : null;
+  return sigs && !sigs.includes(L.sig) ? { ...L, sig: ctx?.role === 'gm' ? 'shadows' : 'flames' } : L;
 }
 /**
  * Après un jet fait dans l'appli : son des dés (facultatif) et petite carte animée (sauf réglage « Animer mes jets »

@@ -8,8 +8,9 @@
    Le rythme (un grand moment par minute et par personne, réduction à un éclat) est décidé par _des-logic.js momentDe.
    Jamais plus de trois éclairs par seconde, jamais d'éclair rouge plein écran (WCAG 2.3.1). */
 
-export const SIGNATURES = ['flames', 'frost', 'lightning', 'petals', 'shadows'];
-const INK = { flames: '#ffd27a', frost: '#e8f8ff', lightning: '#f4fbff', petals: '#ffe4f0', shadows: '#ece0ff', fumble: '#ffb4a6' };
+// 3.1 (VP39) : deux signatures gagnées par les succès de la campagne (étoiles filantes, pluie d'or), jamais achetées
+export const SIGNATURES = ['flames', 'frost', 'lightning', 'petals', 'shadows', 'stars', 'gold'];
+const INK = { flames: '#ffd27a', frost: '#e8f8ff', lightning: '#f4fbff', petals: '#ffe4f0', shadows: '#ece0ff', stars: '#fff6d8', gold: '#ffe08a', fumble: '#ffb4a6' };
 
 let cv = null, g = null, raf = 0, last = 0;
 let systems = [];
@@ -199,7 +200,48 @@ function fumbleFx(W, H, x, y) {
     }
   };
 }
-const FX = { flames, frost, lightning, petals, shadows };
+/** 3.1 (VP39) : étoiles filantes qui traversent l'écran en diagonale et finissent en poussière autour du chiffre. */
+function stars(W, H, x, y) {
+  const trails = Array.from({ length: 22 }, () => ({ x: rnd(-W * 0.3, W * 0.7), y: rnd(-H * 0.5, H * 0.2), v: rnd(380, 720), born: rnd(0, 1.6), len: rnd(60, 140), s: rnd(2, 4) }));
+  const dust = Array.from({ length: 50 }, () => ({ a: rnd(0, Math.PI * 2), d: rnd(30, 160), s: rnd(1.5, 3.5), born: rnd(0.2, 1.4) }));
+  return (c, s) => {
+    for (const p of trails) {
+      const t = s.t - p.born; if (t < 0 || t > 1.4) continue;
+      const k = t / 1.4; const px = p.x + p.v * t, py = p.y + p.v * t * 0.6;
+      const gr = c.createLinearGradient(px, py, px - p.len, py - p.len * 0.6);
+      gr.addColorStop(0, `rgba(255,248,220,${0.9 * (1 - k)})`); gr.addColorStop(1, 'rgba(255,248,220,0)');
+      c.strokeStyle = gr; c.lineWidth = p.s; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(px, py); c.lineTo(px - p.len, py - p.len * 0.6); c.stroke();
+      c.fillStyle = `rgba(255,252,236,${1 - k})`; starShape(c, px, py, p.s * 2.2);
+    }
+    for (const p of dust) {
+      const t = s.t - p.born; if (t < 0) continue;
+      const k = Math.min(1, t / 2);
+      c.fillStyle = `rgba(255,236,170,${0.85 * (1 - k)})`;
+      starShape(c, x + Math.cos(p.a + t * 0.6) * p.d * (0.6 + k * 0.4), y + Math.sin(p.a + t * 0.6) * p.d * 0.6, p.s * (1 - k * 0.5));
+    }
+  };
+}
+/** 3.1 (VP39) : pluie de pièces d'or qui tombent en tournant, et un reflet doré qui passe. */
+function gold(W, H) {
+  const coins = Array.from({ length: 64 }, () => ({ x: rnd(0, W), y: rnd(-H * 0.7, -20), vy: rnd(180, 340), r: rnd(6, 13), ph: rnd(0, 6), sp: rnd(3, 8) }));
+  return (c, s) => {
+    const sweep = Math.min(1, s.t / 1.6);
+    const gx = -W * 0.4 + sweep * W * 1.8;
+    const gr = c.createLinearGradient(gx - 160, 0, gx + 160, H);
+    gr.addColorStop(0, 'rgba(255,215,120,0)'); gr.addColorStop(0.5, `rgba(255,215,120,${0.16 * (1 - sweep)})`); gr.addColorStop(1, 'rgba(255,215,120,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    for (const p of coins) {
+      const py = p.y + p.vy * s.t; if (py > H + 20) continue;
+      const w = Math.abs(Math.cos(s.t * p.sp + p.ph));
+      c.save(); c.translate(p.x + Math.sin(s.t * 2 + p.ph) * 8, py);
+      c.fillStyle = 'rgba(214,160,40,.95)'; c.beginPath(); c.ellipse(0, 0, p.r * Math.max(0.15, w), p.r, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(255,230,150,.9)'; c.beginPath(); c.ellipse(-p.r * 0.2 * w, -p.r * 0.2, p.r * 0.45 * Math.max(0.15, w), p.r * 0.45, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+  };
+}
+const FX = { flames, frost, lightning, petals, shadows, stars, gold };
 
 // ------------------------------------------------------------ le grand moment
 let current = null;

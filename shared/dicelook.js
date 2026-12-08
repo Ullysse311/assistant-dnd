@@ -5,7 +5,15 @@
      (flammes, givre, foudre, pétales, ombres), montrée à tous quand ce joueur fait un coup critique.
    - Réglages de l'écran de table pour les dés (settings.tvDice de la campagne, écrits par le MJ).
    - Nature d'un jet (attaque, dégâts, sauvegarde…) et liste des dés tirés (faces), y compris pour les jets anciens
-     enregistrés avant que le moteur ne donne ses faces (lecture du détail « d20(12|7→12) + 2d6(3+4) »). */
+     enregistrés avant que le moteur ne donne ses faces (lecture du détail « d20(12|7→12) + 2d6(3+4) »).
+   3.1 (VP38, atelier de dés) : seconde couleur (veines, reflets, nébuleuse), gravure des chiffres, symbole personnel sur
+   la face 20 (dessins originaux de shared/des-symboles.js), traînée au lancer ; plusieurs jeux rangés dans une boîte à
+   dés (user.prefs.diceBox = { sets: [{ id, name, look }], active }), le jeu actif recopié dans user.prefs.diceLook : tout
+   ce qui lit diceLook (écran de table, historique, dés des autres) continue de marcher sans rien savoir de la boîte.
+   Toute apparence d'avant la 3.1 reste valable et se dessine à l'identique (champs nouveaux absents = comme avant).
+   3.1 (VP39) : signatures du critique gagnées par les succès de la campagne (EARNED_SIGNATURES), jamais achetées ; le
+   serveur ne les montre que dans une campagne où elles sont débloquées (services/prestige.js). */
+import { SYMBOLE_IDS } from './des-symboles.js';
 
 /** Palette des dés : les couleurs de « Ma couleur » (Réglages → Profil), dans l'ordre où on les attribue par défaut. */
 export const DICE_PALETTE = [
@@ -20,6 +28,15 @@ export const DICE_INKS = { auto: null, light: '#ffffff', dark: '#1b1b1f', gold: 
 export const DICE_INK_IDS = Object.keys(DICE_INKS);
 /** 3.0 (VP23) : signature du critique de chaque joueur (vue par tous : chez lui, chez les autres, sur l'écran de table). */
 export const DICE_SIGNATURES = ['flames', 'frost', 'lightning', 'petals', 'shadows'];
+/** 3.1 (VP39) : signatures gagnées par les succès de la campagne (étoiles filantes, pluie d'or). */
+export const EARNED_SIGNATURES = ['stars', 'gold'];
+export const ALL_SIGNATURES = [...DICE_SIGNATURES, ...EARNED_SIGNATURES];
+/** 3.1 (VP38) : gravure des chiffres (classique, gravés en creux, en contour, en relief). */
+export const DICE_ENGRAVINGS = ['classic', 'deep', 'hollow', 'raised'];
+/** 3.1 (VP38) : symbole personnel sur la face 20 (« none » : le chiffre 20). */
+export const DICE_SYMBOLS = ['none', ...SYMBOLE_IDS];
+/** 3.1 (VP38) : traînée derrière les dés 3D pendant qu'ils roulent. */
+export const DICE_TRAILS = ['none', 'sparks', 'stars', 'smoke', 'embers', 'petals'];
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 export const validColor = (v) => (typeof v === 'string' && HEX_RE.test(v.trim()) ? v.trim().toLowerCase() : null);
@@ -63,8 +80,13 @@ export function normalizeLook(raw, { color, seed = '', gm = false } = {}) {
   const ink = DICE_INK_IDS.includes(r.ink) ? r.ink : 'auto';
   const face = faceColor(c, style);
   // signature du critique (3.0, VP23) : celle choisie, sinon les ombres pour le MJ et les flammes pour les joueurs
-  const sig = DICE_SIGNATURES.includes(r.sig) ? r.sig : gm ? 'shadows' : 'flames';
-  return { color: c, style, ink, inkHex: DICE_INKS[ink] || readableOn(face), face, sig };
+  const sig = ALL_SIGNATURES.includes(r.sig) ? r.sig : gm ? 'shadows' : 'flames';
+  // 3.1 (VP38) : seconde couleur (null : les reflets d'avant), gravure, symbole de la face 20, traînée
+  const color2 = validColor(r.color2);
+  const engrave = DICE_ENGRAVINGS.includes(r.engrave) ? r.engrave : 'classic';
+  const symbol = DICE_SYMBOLS.includes(r.symbol) ? r.symbol : 'none';
+  const trail = DICE_TRAILS.includes(r.trail) ? r.trail : 'none';
+  return { color: c, style, ink, inkHex: DICE_INKS[ink] || readableOn(face), face, sig, color2, engrave, symbol, trail };
 }
 
 /** Valeur à enregistrer (PATCH /api/me { prefs: { diceLook } }) : seulement les champs valables ; null efface. */
@@ -74,8 +96,50 @@ export function cleanLook(raw) {
   const c = validColor(raw.color); if (c) out.color = c;
   if (DICE_STYLES.includes(raw.style)) out.style = raw.style;
   if (DICE_INK_IDS.includes(raw.ink)) out.ink = raw.ink;
-  if (DICE_SIGNATURES.includes(raw.sig)) out.sig = raw.sig;
+  if (ALL_SIGNATURES.includes(raw.sig)) out.sig = raw.sig;
+  // 3.1 (VP38) : champs de l'atelier ; une valeur par défaut (« classic », « none ») n'est pas gardée
+  const c2 = validColor(raw.color2); if (c2) out.color2 = c2;
+  if (DICE_ENGRAVINGS.includes(raw.engrave) && raw.engrave !== 'classic') out.engrave = raw.engrave;
+  if (DICE_SYMBOLS.includes(raw.symbol) && raw.symbol !== 'none') out.symbol = raw.symbol;
+  if (DICE_TRAILS.includes(raw.trail) && raw.trail !== 'none') out.trail = raw.trail;
   return Object.keys(out).length ? out : null;
+}
+
+// ------------------------------------------------------------ boîte à dés (3.1, VP38)
+/** Nombre de jeux rangés au plus dans la boîte à dés. */
+export const BOX_MAX = 12;
+const SET_ID_RE = /^[a-z0-9]{4,12}$/;
+/** Nom d'un jeu : texte d'une ligne, 40 caractères au plus (caractères de contrôle retirés). */
+export function cleanSetName(v) {
+  if (typeof v !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+/**
+ * Boîte à dés à enregistrer (PATCH /api/me { prefs: { diceBox } }) : au plus BOX_MAX jeux { id, name, look } (look
+ * nettoyé par cleanLook, {} = apparence par défaut), identifiants uniques, jeu actif présent (sinon le premier).
+ * null efface la boîte (rien d'autre ne change : diceLook reste).
+ * @param {any} raw
+ * @returns {{ sets: { id: string, name: string, look: object }[], active: string } | null}
+ */
+export function cleanBox(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.sets)) return null;
+  const seen = new Set();
+  const sets = [];
+  for (const x of raw.sets) {
+    if (sets.length >= BOX_MAX) break;
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !SET_ID_RE.test(x.id) || seen.has(x.id)) continue;
+    seen.add(x.id);
+    sets.push({ id: x.id, name: cleanSetName(x.name), look: cleanLook(x.look) || {} });
+  }
+  if (!sets.length) return null;
+  const active = sets.some((x) => x.id === raw.active) ? raw.active : sets[0].id;
+  return { sets, active };
+}
+/** Apparence du jeu actif de la boîte (null sans boîte). */
+export function activeSet(box) {
+  const b = cleanBox(box);
+  return b ? b.sets.find((x) => x.id === b.active) || null : null;
 }
 
 /**

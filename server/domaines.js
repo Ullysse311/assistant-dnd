@@ -67,7 +67,7 @@ export const DOMAINES = {
     role: 'Fiches de personnage et tout ce qui les modifie par le moteur de règles (actions, annulation, versions de règles de '
       + '2014, créatures, marques et bonus du MJ, expérience, dons entre joueurs, intermèdes), fiche calculée pour Claude, '
       + 'chronique du personnage.',
-    services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime'],
+    services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime', 'prestige'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'rulesSync'],
@@ -77,6 +77,8 @@ export const DOMAINES = {
       gifts: ['decline'],
       // fiche calculée envoyée à l'IA dans l'appli
       sheetsummary: ['computed', 'registers', 'reserves', 'reservesText'],
+      // 3.1 (VP39) : signatures du critique gagnées par les succès, montrées avec les dés de la campagne
+      prestige: ['signaturesDebloquees'],
     },
   },
 

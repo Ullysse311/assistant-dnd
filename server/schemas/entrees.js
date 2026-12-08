@@ -84,7 +84,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   theory: type({ status: parmi(STATUTS.verdict), source: texte() }),
   calendar: type({ slots: liste(objet({ date: date(), time: heure() })), answers: dico(dico(parmi(['yes', 'maybe', 'no']))) }),
   debt: type({ from: id(), to: id(), cp: entier(), reason: texte(), settled: bool() }),
-  achievement: type({ icon: texte(), earnedAt: instant(), by: liste(id()) }),
+  // 3.1 (VP39) : titre maison du MJ (kind 'title', chars : personnages qui le portent ; services/prestige.js)
+  achievement: type({ icon: texte(), earnedAt: instant(), by: liste(id()), kind: parmi(['title']), chars: liste(id()) }),
   encounter: type({ monsters: liste(objet({ srd: lien(), name: texteOuNombre(), count: nombre(0) })), notes: texte() }),
   reminder: type({ due: instant(), done: bool(), gameAt: nombre(), firedAt: instant() }),
   counter: type({ value: nombre(), step: nombre(), start: nombre() }),

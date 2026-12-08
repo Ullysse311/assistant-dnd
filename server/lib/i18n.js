@@ -375,6 +375,11 @@ const EXACT = {
   'Aucune soirée en cours : on chuchote pendant la soirée.': 'No game night in progress: whispers happen during the game night.',
   'Un invité ne chuchote pas.': 'Guests cannot whisper.', 'Chuchotement introuvable.': 'Whisper not found.',
   'Un invité ne réagit pas.': 'Guests cannot react.', 'Ligne du fil introuvable.': 'Feed line not found.', 'Réaction inconnue.': 'Unknown reaction.',
+  // cosmétiques gagnés en jouant (3.1, lot 5, VP39)
+  'Seul le joueur de ce personnage choisit sa vitrine.': 'Only this character’s player chooses its showcase.',
+  'Ce cosmétique n’est pas encore débloqué dans cette campagne.': 'This cosmetic is not unlocked in this campaign yet.',
+  'Seul le MJ crée un titre maison.': 'Only the GM creates a custom title.', 'Seul le MJ accorde un titre maison.': 'Only the GM grants a custom title.',
+  'Titre introuvable.': 'Title not found.',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 /** @type {[RegExp, (m: RegExpMatchArray) => string][]} */

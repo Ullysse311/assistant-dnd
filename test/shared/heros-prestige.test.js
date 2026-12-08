@@ -1,0 +1,127 @@
+// 3.1 (lot 5, chantier heros-prestige) : atelier de dés (VP38 : apparences d'avant valables, boîte à dés, symboles
+// originaux) et cosmétiques gagnés en jouant (VP39 : déblocage par les succès, vitrine vérifiée, jamais à acheter).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeLook, cleanLook, assignLooks, cleanBox, activeSet, cleanSetName, BOX_MAX, DICE_SIGNATURES, EARNED_SIGNATURES,
+  DICE_ENGRAVINGS, DICE_SYMBOLS, DICE_TRAILS,
+} from '../../shared/dicelook.js';
+import { SYMBOLES, SYMBOLE_IDS, symbolePath } from '../../shared/des-symboles.js';
+import { COSMETIQUES, GENRES, debloques, succesDe, titresMaison, verifierVitrine, lireVitrine, signatureOk, TITRE_MJ } from '../../shared/prestige.js';
+
+// ------------------------------------------------------------ VP38 : apparences existantes
+test('apparences d’avant la 3.1 : mêmes valeurs qu’avant, champs nouveaux par défaut, rien de plus enregistré', () => {
+  const olds = [
+    null, {}, { color: '#c0392b' }, { color: '#2e86c1', style: 'marble', ink: 'gold' }, { style: 'metal', sig: 'frost' },
+    { color: '#1e8449', style: 'starry', ink: 'dark', sig: 'shadows' }, { style: 'glass' }, { style: 'pearl', ink: 'light' },
+  ];
+  for (const raw of olds) {
+    const L = normalizeLook(raw, { color: '#8e44ad', seed: 'u1' });
+    // les champs du lot 4 sont toujours là et valent ce qu'ils valaient (couleur, matière, encre, face, signature)
+    assert.ok(['color', 'style', 'ink', 'inkHex', 'face', 'sig'].every((k) => k in L));
+    assert.equal(L.color2, null); assert.equal(L.engrave, 'classic'); assert.equal(L.symbol, 'none'); assert.equal(L.trail, 'none');
+    // cleanLook d'une apparence d'avant : exactement les mêmes clés (rien d'ajouté)
+    const c = cleanLook(raw);
+    if (raw && Object.keys(raw).length) assert.deepEqual(c, raw); else assert.equal(c, null);
+  }
+  // les signatures de base restent les 5 du lot 4 ; MJ et joueurs gardent leurs signatures par défaut
+  assert.deepEqual(DICE_SIGNATURES, ['flames', 'frost', 'lightning', 'petals', 'shadows']);
+  assert.equal(normalizeLook(null, { gm: true }).sig, 'shadows');
+  assert.equal(normalizeLook(null).sig, 'flames');
+  // l'attribution des couleurs aux membres sans réglage ne change pas
+  const m = assignLooks([{ id: 'a', prefs: {} }, { id: 'b', prefs: { diceLook: { color: '#000000' } } }, { id: 'c', prefs: {} }]);
+  assert.equal(m.get('b').look.color, '#000000');
+  assert.notEqual(m.get('a').look.color, m.get('c').look.color);
+});
+
+test('atelier : seconde couleur, gravure, symbole, traînée ; valeurs inconnues refusées, défauts non gardés', () => {
+  const raw = { color: '#123456', color2: '#ABCDEF', engrave: 'deep', symbol: 'moon', trail: 'embers', sig: 'stars' };
+  assert.deepEqual(cleanLook(raw), { color: '#123456', color2: '#abcdef', engrave: 'deep', symbol: 'moon', trail: 'embers', sig: 'stars' });
+  const L = normalizeLook(raw);
+  assert.equal(L.color2, '#abcdef'); assert.equal(L.engrave, 'deep'); assert.equal(L.symbol, 'moon'); assert.equal(L.trail, 'embers'); assert.equal(L.sig, 'stars');
+  assert.equal(cleanLook({ engrave: 'classic', symbol: 'none', trail: 'none' }), null, 'valeurs par défaut : rien à garder');
+  assert.equal(cleanLook({ color2: 'red', engrave: 'laser', symbol: '<svg>', trail: 'rainbow', sig: 'diamonds' }), null);
+  assert.equal(normalizeLook({ symbol: 'javascript:' }).symbol, 'none');
+  for (const k of DICE_ENGRAVINGS) assert.equal(normalizeLook({ engrave: k }).engrave, k);
+  for (const k of DICE_TRAILS) assert.equal(normalizeLook({ trail: k }).trail, k);
+  for (const k of EARNED_SIGNATURES) assert.equal(cleanLook({ sig: k }).sig, k);
+});
+
+test('boîte à dés : jeux nettoyés, identifiants uniques, au plus BOX_MAX, jeu actif présent', () => {
+  assert.equal(cleanBox(null), null); assert.equal(cleanBox({ sets: [] }), null); assert.equal(cleanBox({ sets: 'x' }), null); assert.equal(cleanBox([]), null);
+  const b = cleanBox({ sets: [{ id: 'abcd1234', name: '  Rouge\u0000 vif  ', look: { color: '#ff0000', style: 'nope', engrave: 'raised' } }, { id: 'abcd1234', name: 'doublon' }, { id: 'BAD!', name: 'x' }, { id: 'ffff0000', name: 'Bleu' }], active: 'zzzz9999' });
+  assert.deepEqual(b, { sets: [{ id: 'abcd1234', name: 'Rouge vif', look: { color: '#ff0000', engrave: 'raised' } }, { id: 'ffff0000', name: 'Bleu', look: {} }], active: 'abcd1234' });
+  assert.deepEqual(activeSet({ ...b, active: 'ffff0000' }), { id: 'ffff0000', name: 'Bleu', look: {} });
+  assert.equal(activeSet(null), null);
+  const many = cleanBox({ sets: Array.from({ length: 20 }, (_, i) => ({ id: `set${String(i).padStart(4, '0')}`, name: `S${i}` })), active: 'set0019' });
+  assert.equal(many.sets.length, BOX_MAX);
+  assert.equal(many.active, 'set0000', 'jeu actif au-delà de la limite : le premier');
+  assert.equal(cleanSetName('x'.repeat(80)).length, 40);
+  assert.equal(cleanSetName(42), '');
+});
+
+test('symboles de la face 20 : originaux, un tracé SVG sûr par symbole, tous proposés à l’atelier', () => {
+  assert.ok(SYMBOLE_IDS.length >= 10);
+  assert.deepEqual(DICE_SYMBOLS, ['none', ...SYMBOLE_IDS]);
+  for (const id of SYMBOLE_IDS) {
+    const d = symbolePath(id);
+    assert.equal(d, SYMBOLES[id]);
+    assert.match(d, /^M[0-9MLHVACSQTZ .\-]+$/i, `tracé de ${id} : commandes de chemin seulement`);
+    // tout dans la boîte 0..100
+    const nums = (d.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+    assert.ok(nums.every((n) => n >= -1 && n <= 101), `${id} reste dans sa boîte`);
+  }
+  assert.equal(symbolePath('inconnu'), '');
+});
+
+// ------------------------------------------------------------ VP39 : cosmétiques gagnés
+const ach = (ids) => ids.map((id) => ({ id, earned: true, earnedAt: '2026-01-01' }));
+test('déblocage : chaque cosmétique vient d’un succès obtenu, rien sans succès, rien à acheter', () => {
+  const none = debloques([]);
+  for (const g of GENRES) assert.deepEqual(none[g], []);
+  const some = debloques([...ach(['sessions-1', 'nat20-20']), { id: 'sessions-10', earned: false }]);
+  assert.deepEqual(some.auras, ['braise']); assert.deepEqual(some.titles, ['recrue', 'beni']); assert.deepEqual(some.sigs, ['stars']);
+  assert.deepEqual(some.frames, []);
+  assert.equal(some.from['titles:beni'], 'nat20-20');
+  // tout le catalogue se gagne par un succès qui existe ; aucun champ de prix, de monnaie ou de boutique
+  const KNOWN = ['sessions-1', 'sessions-5', 'sessions-10', 'sessions-25', 'sessions-50', 'sessions-100', 'quests-1', 'quests-10', 'quests-25', 'first-dragon', 'bestiary-10', 'loot-1000', 'quotes-10', 'pantheon', 'nat20-20', 'expedition-1'];
+  for (const g of GENRES) {
+    for (const c of COSMETIQUES[g]) {
+      assert.ok(KNOWN.includes(c.by), `${g}:${c.id} gagné par ${c.by}`);
+      assert.deepEqual(Object.keys(c).sort(), ['by', 'id']);
+      assert.equal(succesDe(g, c.id), c.by);
+    }
+  }
+  assert.equal(JSON.stringify(COSMETIQUES).match(/price|prix|cost|coût|gold_cost|shop|boutique/i), null);
+  const all = debloques(ach(KNOWN));
+  for (const g of GENRES) assert.equal(all[g].length, COSMETIQUES[g].length);
+  assert.deepEqual(EARNED_SIGNATURES, COSMETIQUES.sigs.map((c) => c.id));
+});
+
+test('vitrine : seulement ce qui est débloqué, titres maison du MJ pour ce personnage seulement', () => {
+  const unlocked = debloques(ach(['sessions-5', 'sessions-1', 'quests-1']));
+  assert.deepEqual(verifierVitrine({ frame: 'lierre', aura: 'braise', title: 'porteParole' }, unlocked), { ok: true, vitrine: { frame: 'lierre', aura: 'braise', title: 'porteParole' } });
+  assert.deepEqual(verifierVitrine({ frame: 'astres' }, unlocked), { ok: false, genre: 'frames', id: 'astres' });
+  assert.deepEqual(verifierVitrine({ title: 'legende' }, unlocked), { ok: false, genre: 'titles', id: 'legende' });
+  assert.deepEqual(verifierVitrine({ frame: '', aura: null }, unlocked), { ok: true, vitrine: {} });
+  assert.equal(verifierVitrine({ frame: { x: 1 } }, unlocked).ok, false);
+  const entries = [
+    { id: 'e1', title: 'Pourfendeur de crabes', ownerIsGm: true, data: { kind: 'title', chars: ['c1', 'c2'] } },
+    { id: 'e2', title: 'Faux titre', ownerIsGm: false, data: { kind: 'title', chars: ['c1'] } }, // écrit par un joueur : ignoré
+    { id: 'e3', title: 'Autre héros', ownerIsGm: true, data: { kind: 'title', chars: ['c9'] } },
+    { id: 'e4', title: 'Succès ordinaire', ownerIsGm: true, data: { icon: 'star' } },
+  ];
+  const maison = titresMaison(entries, 'c1');
+  assert.deepEqual(maison, [{ id: `${TITRE_MJ}e1`, text: 'Pourfendeur de crabes' }]);
+  assert.deepEqual(verifierVitrine({ title: 'gm:e1' }, unlocked, maison), { ok: true, vitrine: { title: 'gm:e1', titleText: 'Pourfendeur de crabes' } });
+  assert.equal(verifierVitrine({ title: 'gm:e3' }, unlocked, maison).ok, false, 'titre d’un autre personnage');
+  assert.equal(verifierVitrine({ title: 'gm:e2' }, unlocked, maison).ok, false, 'titre écrit par un joueur');
+  // lecture tolérante : identifiants inconnus ignorés
+  assert.equal(lireVitrine(null), null);
+  assert.equal(lireVitrine({ frame: 'disparu' }), null);
+  assert.deepEqual(lireVitrine({ frame: 'lierre', title: 'gm:e1', titleText: 'Pourfendeur de crabes' }), { frame: 'lierre', aura: null, title: 'gm:e1', titleText: 'Pourfendeur de crabes' });
+  // signatures : les 5 de base toujours permises, les gagnées seulement débloquées
+  assert.equal(signatureOk('flames', []), true);
+  assert.equal(signatureOk('stars', []), false);
+  assert.equal(signatureOk('stars', ['stars']), true);
+});

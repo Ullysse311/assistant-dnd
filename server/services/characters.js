@@ -13,6 +13,7 @@ import { undoCreatures } from '../../shared/creatures.js';
 import { assertModule } from '../lib/modules.js';
 import * as classic from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
 import { fichePrete, monterFiche } from '../schemas/index.js';
+import { lireVitrine } from '../../shared/prestige.js';
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -54,6 +55,9 @@ export function project(actor, row) {
   if (level === 'name') return base;
   /** @type {Record<string, any>} */
   const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
+  // 3.1 (VP39) : vitrine (cadre, aura, titre gagnés), montrée à qui voit au moins l'état de la fiche
+  const vitrine = lireVitrine(sheet.vitrine);
+  if (vitrine) summary.vitrine = vitrine;
   // 2.5 (J3) : créatures du personnage, en résumé (nom, santé en mot, états) pour qui ne voit que l'état de la fiche
   if (level === 'status' && Array.isArray(sheet.creatures) && sheet.creatures.length) summary.creatures = creatureSummaries(sheet, actor.user?.lang === 'en' ? 'en' : 'fr');
   if (level === 'status') return summary;
@@ -143,6 +147,8 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   // 2.10 (T4) : version de règles et instantané restent ceux de la fiche enregistrée (jamais ceux du client)
   delete next.rules; delete next.ruleset;
   if (stored?.rules) { next.rules = stored.rules; next.ruleset = stored.ruleset; }
+  // 3.1 (VP39) : la vitrine (cosmétiques gagnés) ne s'écrit que par services/prestige.js, jamais avec la fiche
+  delete next.vitrine; if (stored?.vitrine) next.vitrine = stored.vitrine;
   if (!hadBonuses && Array.isArray(next.bonuses) && !next.bonuses.length) delete next.bonuses;
   if (!hadXp && Array.isArray(next.xpLog) && !next.xpLog.length) delete next.xpLog;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');

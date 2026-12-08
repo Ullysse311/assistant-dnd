@@ -7,6 +7,8 @@ import {
   createRollQueue, priorityOf, durationOf, layoutFor, badgesOf, cardOfResult, isFresh, MAX_VISIBLE, STALE_MS, MIN_SHOW_MS, MAX_WAIT,
 } from '../../web/src/views/_des-logic.js';
 import texts from '../../web/src/i18n/parts/des.js';
+// 3.1 (lot 5, heros-prestige) : les textes de l'atelier et de la boîte à dés (dz.box.*, dz.ws.*…) sont dans leur propre fichier
+import textsPrestige from '../../web/src/i18n/parts/heros-prestige.js';
 
 let n = 0;
 /** Jet de l'écran de table (forme renvoyée par GET /api/display/:jeton/dice). */
@@ -136,7 +138,7 @@ test('mentions d’une carte : critique ou 20 naturel, échec critique ou 1 natu
 });
 
 test('textes des dés animés : mêmes clés en français et en anglais, aucun mot français en anglais', () => {
-  const { fr: F, en: E } = texts;
+  const F = { ...texts.fr, ...textsPrestige.fr }, E = { ...texts.en, ...textsPrestige.en };
   assert.deepEqual(Object.keys(F).sort(), Object.keys(E).sort());
   const FRENCH = /[éèêàùçœ]|\b(le|la|les|des|du|une?|et|ou|dés|jets?|carte|écran)\b/i;
   for (const [k, v] of Object.entries(E)) {

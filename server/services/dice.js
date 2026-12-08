@@ -5,7 +5,8 @@ import { bad, forbidden, notFound } from '../lib/errors.js';
 import { loadRules } from './characters.js';
 import { assertCanCreate } from '../lib/perms.js';
 import { parseJson } from '../db/index.js';
-import { NATURES, assignLooks, normalizeLook, critOf } from '../../shared/dicelook.js';
+import { NATURES, assignLooks, normalizeLook, critOf, EARNED_SIGNATURES } from '../../shared/dicelook.js';
+import { signaturesDebloquees } from './prestige.js';
 import * as rollrequests from './rollrequests.js';
 import { randomInt } from '../lib/hasard.js';
 
@@ -74,14 +75,22 @@ export function memberLooks(ctx, campaignId) {
   const rows = ctx.db.prepare('SELECT u.id, u.display_name, u.prefs, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? ORDER BY m.joined_at, u.id').all(campaignId);
   const members = rows.map((r) => ({ id: r.id, role: r.role, name: r.display_name, prefs: parseJson(r.prefs) }));
   const looks = assignLooks(members);
-  return new Map(members.map((m) => [m.id, { ...looks.get(m.id), role: m.role, name: m.name }]));
+  const map = new Map(members.map((m) => [m.id, { ...looks.get(m.id), role: m.role, name: m.name }]));
+  // 3.1 (VP39) : une signature gagnée (étoiles filantes, pluie d'or) ne se montre que dans une campagne qui l'a débloquée
+  if ([...map.values()].some((x) => EARNED_SIGNATURES.includes(x.look?.sig))) for (const x of map.values()) x.look = sigPermise(ctx, campaignId, x.look, x.role === 'gm');
+  return map;
+}
+/** Apparence dont la signature gagnée n'est pas débloquée dans la campagne : la signature par défaut à la place. */
+function sigPermise(ctx, campaignId, look, gm) {
+  if (!look || !EARNED_SIGNATURES.includes(look.sig) || signaturesDebloquees(ctx, campaignId).includes(look.sig)) return look;
+  return { ...look, sig: gm ? 'shadows' : 'flames' };
 }
 /** Apparence d'un lanceur (membre, ou ancien membre : ses réglages, sinon une couleur stable). */
 export function lookOf(ctx, campaignId, userId, cache = null) {
   const map = cache || memberLooks(ctx, campaignId);
   if (map.has(userId)) return map.get(userId).look;
   const prefs = parseJson(ctx.db.prepare('SELECT prefs FROM users WHERE id = ?').get(userId)?.prefs);
-  return normalizeLook(prefs.diceLook, { color: prefs.color, seed: userId });
+  return sigPermise(ctx, campaignId, normalizeLook(prefs.diceLook, { color: prefs.color, seed: userId }), false);
 }
 /** GET …/dice/looks : apparence des dés de chaque membre (pour l'historique, l'aperçu de « Mes dés »). */
 export function looks(ctx, actor) {
