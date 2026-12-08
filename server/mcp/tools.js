@@ -178,7 +178,9 @@ function formatters(t, T = (en, fr) => en || fr) {
     if (e.acl?.length) out.push(`- ${f.sharedWith}${t.colon}${(e.aclNames || e.acl).join(', ')}`);
     if (tagsOf(e).length) out.push(`- ${f.tags}${t.colon}${tagsOf(e).join(', ')}`);
     const data = { ...(e.data || {}) }; delete data.tags;
-    if (Object.keys(data).length) out.push(`- ${f.data}${t.colon.trimEnd()}`, '```json', json(data, 8000), '```');
+    // 3.1 (lot 7) : les données d'une entrée reprennent le texte de ses membres (options d'un sondage, lignes d'une table,
+    // but d'une expédition…) : balisées comme le corps, pour l'outil comme pour la ressource qui le reprend mot pour mot
+    if (Object.keys(data).length) out.push(`- ${f.data}${t.colon.trimEnd()}`, memberBlock(['```json', json(data, 8000), '```'].join('\n'), e.mine ? t.you : e.ownerName));
     if (e.parentId) out.push(`- ${f.parent}${t.colon}\`${e.parentId}\``);
     if (e.sessionId) out.push(`- ${f.session}${t.colon}\`${e.sessionId}\``);
     if (e.characterId) out.push(`- ${f.character}${t.colon}\`${e.characterId}\``);

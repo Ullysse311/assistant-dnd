@@ -9,6 +9,10 @@ même origine, politique de sécurité qui interdit tout accès au réseau) ; l'
 il répond à ui/initialize (contexte de l'hôte : thème, langue, mode d'affichage), attend ui/notifications/initialized,
 puis envoie ui/notifications/tool-input et ui/notifications/tool-result. Les appels de l'affichage vers l'hôte
 (tools/call, ui/open-link, ui/message…) sont notés et refusés : le banc ne fait qu'observer.
+3.1 (lot 7, IA1) : un affichage décrit avec « mcp » ({ base, token }) obtient la capacité serverTools : ses tools/call
+sont relayés au serveur MCP avec le jeton du membre (comme le ferait Claude), et notés dans « appels ». « actions » :
+gestes du membre dans le cadre ({ clic: sélecteur } ou { attendre: texte }), joués après l'initialisation ; le texte
+affiché est relevé avant (texte) et après (texteApres).
 """
 import json
 import os
@@ -22,7 +26,7 @@ CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'
 HOTE = """<!doctype html><html><head><meta charset="utf-8"><title>Hôte MCP Apps (Forge)</title></head>
 <body style="margin:0"><iframe id="app" sandbox="allow-scripts" style="border:0;width:800px;height:600px"></iframe>
 <script>
-window.__forge = { initialise: false, demandes: [], notifications: [], taille: null };
+window.__forge = { initialise: false, demandes: [], notifications: [], taille: null, appels: [] };
 const cadre = document.getElementById('app');
 const envoyer = (msg) => cadre.contentWindow.postMessage(msg, '*');
 window.addEventListener('message', (ev) => {
@@ -34,8 +38,19 @@ window.addEventListener('message', (ev) => {
     F.demandes.push(m.method);
     if (m.method === 'ui/initialize') {
       envoyer({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: m.params && m.params.protocolVersion || '2025-11-21',
-        hostInfo: { name: 'forge-qa6', version: '1.0.0' }, hostCapabilities: {},
+        hostInfo: { name: 'forge-qa6', version: '1.0.0' }, hostCapabilities: window.__ctx.mcp ? { serverTools: {} } : {},
         hostContext: { theme: window.__ctx.theme, displayMode: 'inline', locale: window.__ctx.locale } } });
+    } else if (m.method === 'tools/call' && window.__ctx.mcp) {
+      // relais vers le serveur MCP, avec le jeton du membre (l'hôte ne décide de rien à sa place)
+      F.appels.push(m.params && m.params.name);
+      const mc = window.__ctx.mcp;
+      fetch(mc.base + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: 'Bearer ' + mc.token },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: m.params }) })
+        .then((r) => r.text()).then((t) => {
+          let j = null;
+          try { j = JSON.parse(t); } catch (e) { const d = [...t.matchAll(/^data: (.*)$/gm)].pop(); try { j = d ? JSON.parse(d[1]) : null; } catch (e2) { j = null; } }
+          envoyer(j && j.result ? { jsonrpc: '2.0', id: m.id, result: j.result } : { jsonrpc: '2.0', id: m.id, error: (j && j.error) || { code: -32603, message: 'relais en échec' } });
+        }).catch((e) => envoyer({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: String(e) } }));
     } else {
       envoyer({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Refusé par l’hôte du banc' } });
     }
@@ -75,26 +90,43 @@ def main():
                 page.on('pageerror', lambda e: erreurs.append(str(e)))
                 page.set_content(HOTE)
                 page.evaluate('(c) => { window.__ctx = c; }', {'theme': app.get('theme', 'light'), 'locale': app.get('locale', 'fr-FR'),
-                                                             'toolInput': app.get('toolInput'), 'toolResult': app.get('toolResult')})
+                                                             'toolInput': app.get('toolInput'), 'toolResult': app.get('toolResult'), 'mcp': app.get('mcp')})
                 page.evaluate('(h) => window.__charger(h)', avec_csp(app['html']))
                 try:
                     page.wait_for_function('window.__forge.initialise', timeout=5000)
                     page.wait_for_timeout(300)
                 except Exception:
                     pass
-                etat = page.evaluate('window.__forge')
                 cadre = page.frame_locator('#app')
                 try:
                     texte = cadre.locator('body').inner_text(timeout=1000)
                 except Exception:
                     texte = ''
+                actions = []
+                for a in app.get('actions') or []:
+                    try:
+                        if 'clic' in a:
+                            cadre.locator(a['clic']).first.click(timeout=3000)
+                        if 'attendre' in a:
+                            cadre.get_by_text(a['attendre']).first.wait_for(timeout=5000)
+                        actions.append('ok')
+                    except Exception as e:
+                        actions.append('échec : ' + str(e).split('\n')[0][:160])
+                texte_apres = texte
+                if app.get('actions'):
+                    try:
+                        texte_apres = cadre.locator('body').inner_text(timeout=1000)
+                    except Exception:
+                        texte_apres = ''
+                etat = page.evaluate('window.__forge')
                 capture = None
                 if req.get('captures'):
                     os.makedirs(req['captures'], exist_ok=True)
                     capture = os.path.join(req['captures'], 'qa6-' + ''.join(c if c.isalnum() else '-' for c in app['uri'])[:80] + '.png')
                     page.screenshot(path=capture)
                 out.append({'uri': app['uri'], 'initialise': etat['initialise'], 'demandes': etat['demandes'], 'notifications': etat['notifications'],
-                            'taille': etat['taille'], 'texte': texte, 'erreurs': erreurs, 'violations': violations, 'capture': capture})
+                            'taille': etat['taille'], 'texte': texte, 'texteApres': texte_apres, 'actions': actions, 'appels': etat['appels'],
+                            'erreurs': erreurs, 'violations': violations, 'capture': capture})
                 page.close()
         finally:
             browser.close()
