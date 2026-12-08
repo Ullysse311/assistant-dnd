@@ -331,9 +331,9 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   // piège maison (2.5, M8) : seulement par services/dungeon.js (données validées par shared/traps.js, visibilité MJ)
   if (v.type === 'trap' && !trusted) throw forbidden('Un piège maison se crée depuis la carte (Salles et pièges).');
   // sondage éclair (2.8, J8) : seulement par services/polls.js (soirée en cours, durée, un seul ouvert à la fois)
-  if (v.type === 'poll' && !trusted) throw forbidden('Un sondage se pose depuis la soirée en cours.');
+  if (v.type === 'poll' && !trusted) throw forbidden('Un sondage se pose depuis la session en cours.');
   // plan de séance (2.9, M10) : seulement par services/scenes.js (scènes, fiches reliées et gestes validés par shared/scenes.js)
-  if (v.type === 'plan' && !trusted) throw forbidden('Un plan de séance se prépare depuis l’écran Scènes.');
+  if (v.type === 'plan' && !trusted) throw forbidden('Un plan de session se prépare depuis l’écran Scènes.');
   // ambiance sonore (2.9, M11) : seulement par services/ambiance.js (pistes validées, fichiers audio de la campagne, MJ)
   if (v.type === 'ambiance' && !trusted) throw forbidden('Une ambiance se crée depuis l’écran Ambiance (MJ).');
   // suivant ou mercenaire (2.9, M12) : seulement par services/followers.js (coût, payeur, moral tenus par le serveur)
@@ -420,7 +420,7 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
   // document en morceaux et ses morceaux (3.1, MJ10) : restent des documents (l'énigme et les morceaux sont tenus par services/morceaux.js)
   if (row.type === 'handout' && v.type && v.type !== 'handout' && (parseJson(row.data)?.pieces || parseJson(row.data)?.piece)) throw forbidden('Un document en morceaux reste un document.');
   // plan de séance (2.9, M10) : titre, notes, visibilité (moi seul / tous les MJ) et scènes tenus par services/scenes.js
-  if (row.type === 'plan' || v.type === 'plan') throw forbidden('Un plan de séance se modifie depuis l’écran Scènes.');
+  if (row.type === 'plan' || v.type === 'plan') throw forbidden('Un plan de session se modifie depuis l’écran Scènes.');
   // ambiance sonore (2.9, M11) : nom et pistes tenus par services/ambiance.js
   if (row.type === 'ambiance' || v.type === 'ambiance') throw forbidden('Une ambiance se modifie depuis l’écran Ambiance (MJ).');
   // suivant (2.9, M12) : fiche, salaire, payeur et moral tenus par services/followers.js ; part des suivants d'un butin
@@ -768,7 +768,7 @@ export function vote(ctx, actor, entryId, value) {
   assertReadEntry(ctx, actor, row);
   if (actor.role === 'guest') throw forbidden('Un invité ne peut pas voter.');
   // sondage éclair (2.8, J8) : le vote passe par services/polls.js (numéro de la réponse, sondage ouvert)
-  if (row.type === 'poll') throw bad('Un sondage se vote depuis la soirée en cours.');
+  if (row.type === 'poll') throw bad('Un sondage se vote depuis la session en cours.');
   const v = int(value, { min: -1, max: 1, name: 'vote' });
   if (v === 0) ctx.db.prepare('DELETE FROM votes WHERE entry_id = ? AND user_id = ?').run(entryId, actor.userId);
   else ctx.db.prepare('INSERT INTO votes (entry_id, user_id, value, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(entry_id, user_id) DO UPDATE SET value = excluded.value').run(entryId, actor.userId, v, now());

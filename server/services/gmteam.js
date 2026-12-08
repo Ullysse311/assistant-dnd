@@ -42,7 +42,7 @@ const nameOf = (ctx, uid) => ctx.db.prepare('SELECT display_name FROM users WHER
 
 /** MJ de la sortie : un MJ de la campagne, ou le MJ invité de cette expédition aujourd'hui. */
 export const isOutingGm = (actor, row) => !!actor.isGm || leadsExpedition(actor, row.id);
-function mustBeOutingGm(actor, row) { if (!isOutingGm(actor, row)) throw forbidden('Réservé aux MJ de la sortie.'); }
+function mustBeOutingGm(actor, row) { if (!isOutingGm(actor, row)) throw forbidden('Réservé aux MJ de l’expédition.'); }
 /** Un MJ invité qui a le rôle « invité » écrit comme un joueur, dans les seuls gestes de la sortie qu'il mène. */
 const scoped = (actor, row) => (actor.role === 'guest' && leadsExpedition(actor, row.id) ? { ...actor, role: 'player' } : actor);
 
@@ -64,7 +64,7 @@ function saveData(ctx, actor, row, patch) {
  * checkPeriod), expédition publiée au groupe ou aux MJ. Le désigné est prévenu (« exp_gm »), l'ancien aussi.
  */
 export function setLead(ctx, actor, id, body = {}) {
-  if (!actor.isGm) throw forbidden('Seul un MJ de la campagne désigne le MJ d’une sortie.');
+  if (!actor.isGm) throw forbidden('Seul un MJ de la campagne désigne le MJ d’une expédition.');
   const row = loadExp(ctx, actor, id);
   const d = parseJson(row.data) || {};
   if (d.status === 'cancelled') throw bad('Cette expédition est annulée.');
@@ -145,7 +145,7 @@ export function writeHandover(ctx, actor, id, body = {}) {
   const row = loadExp(ctx, actor, id);
   mustBeOutingGm(actor, row);
   const d = parseJson(row.data) || {};
-  if (d.status !== 'done') throw bad('La passation s’écrit une fois la sortie terminée.');
+  if (d.status !== 'done') throw bad('La passation s’écrit une fois l’expédition terminée.');
   const h = cleanHandover(body);
   if (!h.text && !h.threads.length && !h.secrets.length) throw bad('La passation est vide.');
   const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
@@ -155,7 +155,7 @@ export function writeHandover(ctx, actor, id, body = {}) {
   const curRow = cur ? rowOf(ctx, cur.id) : null;
   let note;
   if (curRow && !curRow.deleted_at && curRow.campaign_id === actor.campaignId) {
-    if (curRow.owner_id !== actor.userId) throw conflict('Une passation existe déjà pour cette sortie : seul son auteur la complète.');
+    if (curRow.owner_id !== actor.userId) throw conflict('Une passation existe déjà pour cette expédition : seul son auteur la complète.');
     note = entries.update(ctx, scoped(actor, row), curRow.id, input, {});
   } else {
     const sess = d.sessionId ? rowOf(ctx, d.sessionId) : null;
@@ -176,10 +176,10 @@ export function startSession(ctx, actor, id, body = {}) {
   const row = loadExp(ctx, actor, id);
   mustBeOutingGm(actor, row);
   const d = parseJson(row.data) || {};
-  if (d.status !== 'scheduled') throw bad('Valide d’abord la date de la sortie.');
+  if (d.status !== 'scheduled') throw bad('Valide d’abord la date de l’expédition.');
   if (d.sessionId) {
     const s = rowOf(ctx, d.sessionId);
-    if (s && !s.deleted_at && s.type === 'session' && parseJson(s.data).status === 'live') throw conflict('La soirée de cette sortie est déjà lancée.');
+    if (s && !s.deleted_at && s.type === 'session' && parseJson(s.data).status === 'live') throw conflict('La session de cette expédition est déjà lancée.');
   }
   const signups = Array.isArray(d.signups) ? d.signups.filter((s) => s && s.userId) : [];
   const s = sessions.start(ctx, scoped(actor, row), {

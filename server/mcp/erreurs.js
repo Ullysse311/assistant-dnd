@@ -12,13 +12,14 @@ const ALIAS = {
   bad_request: 'invalid', invalid_data: 'invalid', invalid_sheet: 'invalid', bad_json: 'invalid', ambiguous: 'invalid', unknown_member: 'invalid', unknown_action: 'invalid',
   campaign_archived: 'archived', no_campaign: 'not_found', ref_hidden: 'not_found', no_session: 'no_session', no_live_session: 'no_session',
   quota_storage: 'too_large', internal: 'error', internal_error: 'error', rules_unavailable: 'unavailable', srd_unavailable: 'unavailable',
+  annule: 'cancelled', // refus d'une question en cours d'outil (mcp-apps-ressources, IA5)
 };
-const AIDES = ['invalid', 'unauthorized', 'forbidden', 'not_found', 'conflict', 'archived', 'module_off', 'no_session', 'unavailable', 'too_large', 'rate_limited', 'error'];
+const AIDES = ['invalid', 'unauthorized', 'forbidden', 'not_found', 'conflict', 'archived', 'module_off', 'no_session', 'unavailable', 'too_large', 'rate_limited', 'cancelled', 'error'];
 
 /** Remèdes, dans la langue du membre (tutoiement, phrases courtes ; glossaire : session, MJ, réglages). */
 const REMEDES = {
   fr: {
-    invalid: 'corrige les paramètres d’après la cause, puis réessaie.',
+    invalid: 'corrige les arguments de l’appel d’après la cause, puis réessaie.',
     unauthorized: 'la connexion du connecteur a expiré : reconnecte-le dans Claude.',
     forbidden: 'ce geste dépasse les droits de ton compte dans cette campagne (il est réservé au MJ, à l’auteur ou au joueur du personnage) ; ne cherche pas un autre chemin, dis-le à l’utilisateur.',
     not_found: 'vérifie l’identifiant (search, list_entries, whoami) ; ce que tu n’as pas le droit de lire répond aussi « introuvable ».',
@@ -29,10 +30,11 @@ const REMEDES = {
     unavailable: 'cette fonction n’est pas disponible sur ce serveur pour l’instant.',
     too_large: 'raccourcis le contenu, puis réessaie.',
     rate_limited: 'attends un peu avant de réessayer.',
+    cancelled: 'l’utilisateur a refusé ou n’a pas répondu : ne refais pas ce geste sans qu’il le redemande.',
     error: 'erreur du serveur, notée dans son journal ; réessaie plus tard et préviens l’administrateur si elle revient.',
   },
   en: {
-    invalid: 'fix the parameters according to the cause, then try again.',
+    invalid: 'fix the call’s arguments according to the cause, then try again.',
     unauthorized: 'the connector’s sign-in has expired: reconnect it in Claude.',
     forbidden: 'this is beyond your account’s rights in this campaign (only the GM, the author or the character’s player may do it); do not look for another way, tell the user.',
     not_found: 'check the id (search, list_entries, whoami); anything you may not read also answers “not found”.',
@@ -43,6 +45,7 @@ const REMEDES = {
     unavailable: 'this feature is not available on this server for now.',
     too_large: 'shorten the content, then try again.',
     rate_limited: 'wait a little before trying again.',
+    cancelled: 'the user declined or did not answer: do not do it again unless they ask.',
     error: 'server error, written to its log; try again later and tell the administrator if it comes back.',
   },
 };

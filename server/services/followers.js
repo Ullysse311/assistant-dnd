@@ -514,7 +514,7 @@ function duesFor(ctx, actor, row, f, cp, reason, days) {
     const c = charRow(ctx, row.campaign_id, f.payer.charId);
     who = c ? [{ charId: c.id, userId: c.owner_id, cp }] : [];
   } else who = splitAmong(cp, partyChars(ctx, row));
-  if (!who.length) throw bad('Personne à qui demander ce paiement : inscris des personnages à la sortie ou choisis un payeur.');
+  if (!who.length) throw bad('Personne à qui demander ce paiement : inscris des personnages à l’expédition ou choisis un payeur.');
   return who.map((w) => ({ ...base, id: newId(8), cp: w.cp, charId: w.charId, userId: w.userId }));
 }
 /** Pose les demandes (écrit le suivant) et prévient chaque joueur qui doit répondre ; renvoie la ligne à jour. */

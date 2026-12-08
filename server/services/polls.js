@@ -102,7 +102,7 @@ export function create(ctx, actor, body = {}) {
   const p = cleanPoll(body);
   if (p.error) throw bad(MSG[p.error], p.error);
   const s = liveSession(ctx, actor, body.sessionId);
-  if (!s) throw new AppError(409, 'no_live_session', 'Aucune soirée en cours : un sondage se pose pendant la soirée.');
+  if (!s) throw new AppError(409, 'no_live_session', 'Aucune session en cours : un sondage se pose pendant la session.');
   for (const r of pollsOfSession(ctx, s.id, 10)) {
     if (pollStatus(parseJson(settle(ctx, r).data)).open) throw new AppError(409, 'poll_open', 'Un sondage est déjà ouvert : attends sa fin ou ferme-le.', { pollId: r.id });
   }
