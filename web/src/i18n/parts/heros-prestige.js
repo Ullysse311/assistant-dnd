@@ -141,6 +141,11 @@ const K = {
   'hp.lv.continue': ['Continuer', 'Continue'],
   'hp.lv.tv': ['{name} atteint le niveau {n}', '{name} reaches level {n}'],
   'hp.lv.tvAnon': ['Un héros gagne un niveau', 'A hero gains a level'],
+  // ------------------------------------------------------------ VP24 : aux portes de la mort
+  'hp.dd.srDying': ['{name} tombe à 0 PV : jets contre la mort.', '{name} drops to 0 HP: death saving throws.'],
+  'hp.dd.srStable': ['{name} est stabilisé : la couleur revient.', '{name} is stable: color returns.'],
+  'hp.dd.srUp': ['{name} se relève.', '{name} is back on their feet.'],
+  'hp.st.here': ['Ci-gît', 'Here lies'],
 };
 const fr = {};
 const en = {};

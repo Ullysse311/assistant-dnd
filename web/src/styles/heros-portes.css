@@ -1,0 +1,32 @@
+/* 3.1 (lot 5, chantier heros-prestige, VP24) : aux portes de la mort (core/portes.js). Sur la fiche de son personnage :
+   à 0 PV les cartes se désaturent ; la carte des jets contre la mort reste en couleur et bat au rythme du cœur (salve de
+   trois battements, plus rapide à chaque échec) ; un voile rouge bat au bord de l'écran ; la case qui s'allume brille ;
+   stabilisé : la couleur revient en douceur ; mort : gris. Jamais d'éclair (WCAG 2.3.1) ; animations réduites : la
+   désaturation seule (core/portes.js ne lance pas de salve). */
+.view-fiche .esp-card, .view-fiche .esp-fiche-h { transition: filter 1.2s ease; }
+.hr-portes-dying .esp-card, .hr-portes-dying .esp-fiche-h { filter: grayscale(.85) saturate(.7) brightness(.97); }
+.hr-portes-dead .esp-card, .hr-portes-dead .esp-fiche-h { filter: grayscale(1) contrast(.98); }
+.hr-portes-stable .esp-death { animation: hr-souffle 1.8s ease-out 1 both; }
+@keyframes hr-souffle { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 60% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--ok) 0%, transparent); } 100% { box-shadow: none; } }
+.hr-portes-dying .esp-death { position: relative; border-color: color-mix(in srgb, var(--bad) 70%, var(--border, transparent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--bad) 70%, transparent); }
+.hr-portes-dying .esp-death .card-h svg { animation: hr-coeur var(--hr-pouls, 1200ms) ease-in-out 3; transform-origin: center; }
+@keyframes hr-coeur { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.22); } 24% { transform: scale(1); } 36% { transform: scale(1.12); } 50% { transform: scale(1); } }
+.hr-portes-dying .esp-pip.hr-pip-new { animation: hr-case 1.5s ease-out 1 both; }
+@keyframes hr-case { 0% { transform: scale(.6); box-shadow: 0 0 0 0 currentColor; } 35% { transform: scale(1.45); box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 35%, transparent); } 100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; } }
+
+/* voile du battement : au bord de l'écran, sous les feuilles et les messages ; ne capte jamais le doigt */
+.hr-pouls { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 58%, color-mix(in srgb, var(--bad, #b3261e) 38%, transparent) 100%); }
+.hr-pouls.hr-pouls-dying { opacity: .25; transition: opacity .8s ease; }
+.hr-pouls.hr-pouls-on { animation: hr-battement var(--hr-pouls, 1200ms) ease-in-out var(--hr-battements, 3); }
+@keyframes hr-battement { 0%, 100% { opacity: .25; } 12% { opacity: .9; } 24% { opacity: .3; } 36% { opacity: .7; } 55% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .hr-pouls.hr-pouls-on, .hr-portes-dying .esp-death .card-h svg, .hr-portes-dying .esp-pip.hr-pip-new, .hr-portes-stable .esp-death { animation: none; }
+}
+html[data-motion="reduced"] .hr-pouls.hr-pouls-on, html[data-motion="none"] .hr-pouls.hr-pouls-on,
+html[data-motion="reduced"] .hr-portes-dying .esp-death .card-h svg, html[data-motion="none"] .hr-portes-dying .esp-death .card-h svg,
+html[data-motion="reduced"] .hr-portes-dying .esp-pip.hr-pip-new, html[data-motion="none"] .hr-portes-dying .esp-pip.hr-pip-new,
+html[data-motion="reduced"] .hr-portes-stable .esp-death, html[data-motion="none"] .hr-portes-stable .esp-death { animation: none; }
+html[data-motion="none"] .view-fiche .esp-card, html[data-motion="none"] .view-fiche .esp-fiche-h { transition: none; }
+@media print { .hr-pouls { display: none; } .hr-portes .esp-card, .hr-portes .esp-fiche-h { filter: none; } }

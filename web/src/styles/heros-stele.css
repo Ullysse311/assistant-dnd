@@ -1,0 +1,27 @@
+/* 3.1 (lot 5, chantier heros-prestige, VP24) : stèle gravée du Panthéon (views/pantheon.js). Un personnage mort : une
+   pierre au sommet arrondi (forme de .mj-stele), grain dessiné en dégradés, lettres gravées (ombre claire dessous, sombre
+   dessus), portrait dans sa vitrine passé au gris. La pierre garde sa couleur dans tous les thèmes ; texte sombre sur
+   pierre claire (contraste ≥ 6:1). */
+.hr-stele { position: relative; color: #211e1a; border: 1px solid #8c877e; padding-top: 1.1rem;
+  background:
+    radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, .28), transparent 55%),
+    repeating-radial-gradient(circle at 70% 40%, rgba(0, 0, 0, .035) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #bdb8ae 0%, #aaa59b 60%, #9d988e 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), inset 0 -6px 14px -8px rgba(0, 0, 0, .35), 0 10px 22px -14px rgba(0, 0, 0, .6); }
+.hr-stele::before { content: ''; position: absolute; inset: 8px; border: 1px solid rgba(0, 0, 0, .16); border-radius: inherit; pointer-events: none;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .3); }
+.hr-stele-ci { margin: 0; font-family: var(--font-title); font-size: .8rem; letter-spacing: .32em; text-transform: uppercase; color: #3a352f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .45), 0 -1px 0 rgba(0, 0, 0, .25); }
+.hr-stele-pt { display: grid; place-items: center; padding: .4rem 0 .2rem; }
+.hr-stele .hr-stele-vit { filter: grayscale(1) sepia(.12) contrast(1.04); }
+.hr-stele .hr-aura { animation: none; opacity: .45; }
+.hr-stele h3 { font-family: var(--font-title); letter-spacing: .06em; color: #1c1915; text-shadow: 0 1px 0 rgba(255, 255, 255, .5), 0 -1px 0 rgba(0, 0, 0, .3); }
+.hr-stele .small.muted, .hr-stele .muted { color: #34302b; }
+.hr-stele-titre { margin: .1rem 0 .2rem; font-style: italic; font-family: var(--font-title); color: #2b2722; }
+.mj-stele-retired .hr-stele-titre { color: var(--muted); }
+.hr-stele .mj-epitaph.hr-stele-epi { border: 0; background: none; text-align: center; font-size: 1.1rem; color: #26221d; padding: .3rem .6rem;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .5), 0 -1px 0 rgba(0, 0, 0, .28); }
+.hr-stele .mj-epitaph.hr-stele-epi::before, .hr-stele .mj-epitaph.hr-stele-epi::after { content: '❦'; display: block; font-style: normal; font-size: .9rem; opacity: .55; margin: .15rem 0; }
+.hr-stele .mj-sub { color: #2b2722; }
+.hr-stele .mj-deeds { color: #211e1a; }

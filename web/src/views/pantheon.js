@@ -5,6 +5,7 @@ import { classLine } from './ecran-mj.js';
 import { esc } from '../core/util.js';
 import { moduleOn } from '../core/modules.js';
 import { chronicleHref } from './_chronique.js'; // 2.8 (J7)
+import { portraitVitrine, titreTexte } from './_heros-portrait.js'; // 3.1 (VP24)
 
 const key = (ctx) => ctx.path('/pantheon');
 
@@ -13,10 +14,16 @@ function stele(ctx, c, mine) {
   // 2.8 (J7) : la chronique du personnage, quand son joueur la partage (le serveur refuse sinon)
   const chron = moduleOn('chronique') && c.access && c.access !== 'name';
   const deeds = (Array.isArray(c.deeds) ? c.deeds : []).map((d) => (typeof d === 'string' ? d : d?.text || '')).filter(Boolean);
-  return `<article class="card mj-stele mj-stele-${c.status === 'dead' ? 'dead' : 'retired'}" data-key="c-${esc(c.id)}" aria-labelledby="ph-${esc(c.id)}">
-    <div class="mj-stele-h">${icon(c.status === 'dead' ? 'mjTomb' : 'feather')}<div><h3 id="ph-${esc(c.id)}">${esc(c.name)}</h3><p class="small muted">${esc([classLine(c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.ownerName].filter(Boolean).join(' · '))}</p></div></div>
-    <p class="pill ${c.status === 'dead' ? 'bad' : 'line'}">${th(c.status === 'dead' ? 'mj.pan.fell' : 'mj.pan.retired')}${c.at ? ` · ${esc(ctx.fmtDate(c.at, 'medium'))}` : ''}</p>
-    ${c.epitaph ? `<blockquote class="mj-epitaph">${esc(c.epitaph)}</blockquote>` : `<p class="muted small">${th('mj.pan.noEpitaph')}</p>`}
+  const dead = c.status === 'dead';
+  // 3.1 (VP24) : un personnage mort devient une stèle gravée (pierre, portrait dans sa vitrine passé au gris, titre,
+  // épitaphe gravée) ; un personnage retiré garde sa carte, avec son portrait
+  const titre = titreTexte(ctx, c.vitrine);
+  const pt = `<div class="hr-stele-pt">${portraitVitrine(ctx, c, { taille: 'l', cls: 'hr-stele-vit' })}</div>`;
+  return `<article class="card mj-stele mj-stele-${dead ? 'dead' : 'retired'}${dead ? ' hr-stele' : ''}" data-key="c-${esc(c.id)}" aria-labelledby="ph-${esc(c.id)}">
+    ${dead ? `<p class="hr-stele-ci" aria-hidden="true">${th('hp.st.here')}</p>` : ''}${pt}
+    <div class="mj-stele-h"><div><h3 id="ph-${esc(c.id)}">${dead ? `<span class="sr">${th('hp.st.here')} </span>` : ''}${esc(c.name)}</h3>${titre ? `<p class="hr-stele-titre">${esc(titre)}</p>` : ''}<p class="small muted">${esc([classLine(c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.ownerName].filter(Boolean).join(' · '))}</p></div></div>
+    <p class="pill ${dead ? 'bad' : 'line'}">${th(dead ? 'mj.pan.fell' : 'mj.pan.retired')}${c.at ? ` · ${esc(ctx.fmtDate(c.at, 'medium'))}` : ''}</p>
+    ${c.epitaph ? `<blockquote class="mj-epitaph${dead ? ' hr-stele-epi' : ''}">${esc(c.epitaph)}</blockquote>` : `<p class="muted small">${th('mj.pan.noEpitaph')}</p>`}
     ${deeds.length ? `<h4 class="mj-sub">${th('mj.pan.deeds')}</h4><ul class="mj-deeds">${deeds.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
     ${mine || chron ? `<div class="row end wrap">${chron ? `<a class="btn sm ghost" href="${esc(chronicleHref(ctx, c.id))}">${icon('hourglass')}<span>${th('chr.title')}</span></a>` : ''}${mine ? `<button type="button" class="btn sm" data-a="pan-deed" data-id="${esc(c.id)}">${icon('star')}<span>${th('mj.pan.addDeed')}</span></button><button type="button" class="btn sm" data-a="pan-epitaph" data-id="${esc(c.id)}">${icon('edit')}<span>${th('mj.pan.writeEpitaph')}</span></button>` : ''}</div>` : ''}
   </article>`;

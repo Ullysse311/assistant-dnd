@@ -162,3 +162,51 @@ test('montée de niveau : grand moment, éclat (compteur commun) ou version fixe
   assert.equal(c.cartes[0].fr, 'Attaque supplémentaire');
   assert.deepEqual(cartesMontee(null), { cartes: [], plus: 0 });
 });
+
+// ------------------------------------------------------------ VP24 : aux portes de la mort (moteur)
+test('portes de la mort : l’état suit le moteur (0 PV, jets, stabilisation, mort, coup de grâce, épuisement 6)', async () => {
+  const R = await import('../../shared/rules/index.js');
+  const { etatPortes, nouveauxJets, rythme, BATTEMENTS } = await import('../../shared/portes.js');
+  const st = (s, status) => etatPortes(R.derive(s), { status });
+  const ds = (s) => ({ etat: st(s), ...R.normalizeSheet(s).deathSaves });
+  const s0 = R.newSheet({ name: 'T', class: 'fighter', level: 3 });
+  assert.equal(st(s0), 'ok');
+  assert.equal(st(s0, 'dead'), 'dead', 'au Panthéon : mort, quels que soient ses PV');
+  // à 0 PV : en train de mourir, la salve de battements part
+  const down = R.apply(s0, 'damage', { amount: R.derive(s0).hp.current }).sheet;
+  assert.equal(st(down), 'dying');
+  assert.deepEqual(nouveauxJets(ds(s0), ds(down)), { ok: [], bad: [], salve: true, change: true });
+  // un succès, un échec : la case qui s'allume, une salve chacun
+  const s1 = R.apply(down, 'deathSave', { result: 'success' }).sheet;
+  assert.deepEqual(nouveauxJets(ds(down), ds(s1)), { ok: [0], bad: [], salve: true, change: false });
+  const f1 = R.apply(s1, 'deathSave', { result: 'failure' }).sheet;
+  assert.deepEqual(nouveauxJets(ds(s1), ds(f1)), { ok: [], bad: [0], salve: true, change: false });
+  // 1 naturel : deux échecs d'un coup ; le cœur s'emballe
+  const f3 = R.apply(f1, 'deathSave', { result: 'nat1' }).sheet;
+  assert.equal(st(f3), 'dead', 'trois échecs : mort');
+  assert.ok(rythme({ failure: 2 }) < rythme({ failure: 0 }) && rythme({ failure: 0, success: 2 }) > rythme({ failure: 0 }));
+  // trois succès : stabilisé (la couleur revient), sans salve
+  const sOk = [1, 2, 3].reduce((s) => R.apply(s, 'deathSave', { result: 'success' }).sheet, down);
+  assert.equal(st(sOk), 'stable');
+  assert.deepEqual(nouveauxJets(ds(f1), ds(sOk)), { ok: [], bad: [], salve: false, change: true });
+  assert.equal(st(R.apply(down, 'deathSave', { result: 'stable' }).sheet), 'stable', 'Médecine, Épargner les mourants');
+  // 20 naturel : 1 PV, debout
+  assert.equal(st(R.apply(down, 'deathSave', { result: 'nat20' }).sheet), 'ok');
+  // dégâts à 0 PV : un échec ; dégâts massifs : mort sur le coup
+  assert.equal(R.normalizeSheet(R.apply(down, 'damage', { amount: 1 }).sheet).deathSaves.failure, 1);
+  assert.equal(st(R.apply(s0, 'damage', { amount: 999 }).sheet), 'dead');
+  // épuisement 6 : mort, même avec des PV
+  assert.equal(st({ ...s0, exhaustion: 6 }), 'dead');
+  // soigné : debout, les jets remis à zéro
+  assert.equal(st(R.apply(f1, 'heal', { amount: 4 }).sheet), 'ok');
+  // pour toute fiche, l'état est celui de derive (dead > stable > dying)
+  for (const hp of [0, 1, 5]) for (const f of [0, 1, 2, 3]) for (const s of [0, 2, 3]) for (const stable of [false, true]) for (const exhaustion of [0, 6]) {
+    const sh = { ...s0, hp: { ...s0.hp, current: hp }, deathSaves: { success: s, failure: f, stable }, exhaustion };
+    const d = R.derive(sh);
+    const want = d.dead ? 'dead' : d.stable ? 'stable' : d.dying ? 'dying' : 'ok';
+    assert.equal(etatPortes(d), want, JSON.stringify({ hp, f, s, stable, exhaustion }));
+  }
+  // première lecture d'une fiche déjà à 0 PV : une salve, rien ne brille
+  assert.deepEqual(nouveauxJets(null, ds(f1)), { ok: [], bad: [], salve: true, change: false });
+  assert.equal(BATTEMENTS, 3, 'la salve s’arrête seule (WCAG 2.2.2)');
+});

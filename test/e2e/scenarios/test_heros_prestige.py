@@ -1,0 +1,176 @@
+# -*- coding: utf-8 -*-
+"""Héros et prestige (3.1, lot 5, chantier heros-prestige ; vrai serveur : run.py "héros ·" --real --isolated).
+1. Aux portes de la mort (VP24) : Tobin tombe à 0 PV ; la fiche se désature, le battement part, la case du jet qui
+   s'allume brille ; stabilisé, la couleur revient ; trois échecs, il meurt ; au Panthéon, sa stèle gravée. Chez sarah,
+   rien ne trahit son état. Animations réduites : la désaturation seule, sans battement.
+2. Montée de niveau cinématique (VP22) : grand moment, puis version fixe (animations réduites).
+3. Atelier de dés (VP38) : créer un jeu, l'activer, le voir chez un autre joueur.
+4. Vitrine (VP39) : un titre débloqué, porté, vu dans la liste du groupe.
+5. Carte de héros (VP40), mode débutant (JO6), tableau de bord personnel (JO7)."""
+import os, shutil, tempfile
+from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, set_prefs, PASSWORD
+
+CID = {}
+OUT = os.path.join(tempfile.gettempdir(), 'ws-heros-prestige-shots')
+os.makedirs(OUT, exist_ok=True)
+
+
+def snap(p, name, full=False):
+    path = shot(p, 'hp_' + name, full_page=full)
+    try:
+        shutil.copy(path, os.path.join(OUT, 'hp_' + name + '.png'))
+    except OSError:
+        pass
+
+
+def api(p, method, path, body=None):
+    return p.evaluate("""async ([m, u, b]) => { const r = await fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: b == null ? undefined : JSON.stringify(b) });
+      let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
+
+
+def clean(p):
+    p.errors[:] = [e for e in p.errors if 'status of 401' not in e and 'fonts.g' not in e and 'Content Security Policy' not in e]
+
+
+def open_as(b, user, w=390, h=844, lang='fr', reduced=False, scheme='light'):
+    ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, reduced=reduced, scheme=scheme)
+    for attempt in range(3):
+        p.wait_for_selector('form[data-form="login"]')
+        p.fill('#f-username', user); p.fill('#f-password', PASSWORD)
+        p.click('form[data-form="login"] button[type="submit"]')
+        try:
+            p.wait_for_function("location.hash.startsWith('#/c/') || location.hash.startsWith('#/campaigns')", timeout=8000)
+            break
+        except Exception:  # noqa: BLE001
+            if attempt == 2:
+                raise
+            p.wait_for_timeout(5000)
+    if p.evaluate("location.hash.startsWith('#/campaigns')"):
+        p.click('a.ccard >> text=Mages de Toulouse')
+    p.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+    CID['id'] = p.evaluate("location.hash.split('/')[2]")
+    settle(p, 400)
+    return ctx, p
+
+
+def B():
+    return f"/api/campaigns/{CID['id']}"
+
+
+def view(p, name):
+    go(p, f"#/c/{CID['id']}/{name}")
+    settle(p, 700)
+
+
+def my_char(p, name='Tobin'):
+    items = api(p, 'GET', B() + '/characters?owner=me')['body']['items']
+    return next(c for c in items if c['name'].startswith(name))
+
+
+def act(p, cid, action, args=None):
+    r = api(p, 'POST', f"{B()}/characters/{cid}/actions", {'action': action, 'args': args or {}})
+    assert r['status'] == 200, r
+    return r['body']
+
+
+# ------------------------------------------------------------ 1. VP24 : aux portes de la mort
+@test('héros · portes de la mort : 0 PV, jets, stabilisation, mort et stèle au Panthéon ; rien chez les autres', real=True)
+def t_portes(b):
+    ctx, p = open_as(b, 'julien')
+    cs, s = open_as(b, 'sarah', lang='en')
+    try:
+        tobin = my_char(p)
+        tid = tobin['id']
+        hp = tobin['sheet']['hp']
+        view(p, f'fiche/{tid}')
+        assert p.locator('.view-fiche.hr-portes').count() == 0, 'debout : rien'
+        # à 0 PV par le pavé de la fiche : désaturée, battement, carte des jets en couleur
+        p.fill('#hp-amt', str(hp['current'] + (hp.get('temp') or 0)))
+        p.click('form[data-form="f-hp"] button[value="damage"]')
+        p.wait_for_selector('.view-fiche.hr-portes-dying .esp-death', timeout=8000)
+        p.wait_for_selector('.hr-pouls.hr-pouls-dying.hr-pouls-on', state='attached', timeout=3000)
+        settle(p, 1400)
+        f = p.evaluate("[getComputedStyle(document.querySelector('.view-fiche .esp-vitals')).filter, getComputedStyle(document.querySelector('.view-fiche .esp-death')).filter]")
+        assert 'grayscale' in f[0] and f[1] == 'none', f
+        snap(p, 'portes_0pv_390')
+        # un échec puis un succès : la case qui s'allume brille ; le cœur s'emballe
+        p.click('.esp-death [data-a="f-ds"][data-k="failure"]')
+        p.wait_for_selector('.esp-death i.esp-pip.bad.on.hr-pip-new', timeout=5000)
+        pouls = p.evaluate("getComputedStyle(document.querySelector('.view-fiche')).getPropertyValue('--hr-pouls')")
+        assert pouls.strip() == '940ms', pouls
+        p.click('.esp-death [data-a="f-ds"][data-k="success"]')
+        p.wait_for_selector('.esp-death i.esp-pip.ok.on.hr-pip-new', timeout=5000)
+        snap(p, 'portes_jets_390')
+        # chez sarah (Tobin partagé « état » au plus) : ni désaturation, ni battement, ni jets
+        s.reload(); s.wait_for_selector('body.ready', timeout=15000); settle(s, 600)
+        theirs = next(c for c in api(s, 'GET', B() + '/characters')['body']['items'] if c['id'] == tid)
+        assert 'sheet' not in theirs, 'pas de fiche complète chez sarah'
+        view(s, 'compagnie')
+        assert s.locator('.hr-portes, .hr-pouls-dying, .hr-pouls-on').count() == 0
+        # stabilisé : la couleur revient, le battement s'arrête
+        p.click('.esp-death [data-a="f-ds"][data-k="stable"]')
+        p.wait_for_selector('.view-fiche.hr-portes-stable', timeout=5000)
+        settle(p, 1600)
+        f = p.evaluate("getComputedStyle(document.querySelector('.view-fiche .esp-vitals')).filter")
+        assert f == 'none', f
+        assert p.locator('.hr-pouls.hr-pouls-dying').count() == 0
+        snap(p, 'portes_stable_390')
+        # de nouveau à 0 PV et trois échecs : mort, fiche en gris
+        act(p, tid, 'heal', {'amount': 1})
+        act(p, tid, 'damage', {'amount': 1})
+        for _ in range(3):
+            act(p, tid, 'deathSave', {'result': 'failure'})
+        view(p, f'fiche/{tid}')
+        p.wait_for_selector('.view-fiche.hr-portes-dead #q1-dead', timeout=8000)
+        assert p.locator('.hr-pouls.hr-pouls-dying').count() == 0
+        # au Panthéon : la stèle gravée (Ci-gît, portrait au gris, épitaphe)
+        r = api(p, 'PATCH', f"{B()}/characters/{tid}", {'status': 'dead', 'epitaph': 'Il a parié sur un 20, la mort a relancé.'})
+        assert r['status'] == 200, r
+        view(p, 'pantheon')
+        st = p.locator(f'article.hr-stele[data-key="c-{tid}"]')
+        st.wait_for(timeout=8000)
+        assert 'Ci-gît' in st.inner_text() and 'Tobin' in st.inner_text()
+        assert 'grayscale' in p.evaluate(f"getComputedStyle(document.querySelector('article.hr-stele[data-key=\"c-{tid}\"] .hr-stele-vit')).filter")
+        st.scroll_into_view_if_needed(); settle(p, 300)
+        no_overflow(p, 'stèle 390')
+        snap(p, 'stele_390')
+        view(s, 'pantheon')
+        s.locator(f'article.hr-stele[data-key="c-{tid}"]').wait_for(timeout=8000)
+        assert 'Here lies' in s.locator(f'article.hr-stele[data-key="c-{tid}"]').inner_text()
+        snap(s, 'stele_en_390')
+        clean(p); clean(s)
+        assert_clean(p); assert_clean(s)
+    finally:
+        try:
+            tid = my_char(p)['id']
+            api(p, 'PATCH', f"{B()}/characters/{tid}", {'status': 'active'})
+            act(p, tid, 'revive', {'hp': 10})
+            act(p, tid, 'heal', {'amount': 999})
+        except Exception:  # noqa: BLE001
+            pass
+        ctx.close(); cs.close()
+
+
+@test('héros · portes de la mort, animations réduites : la désaturation seule, sans battement', real=True)
+def t_portes_reduit(b):
+    ctx, p = open_as(b, 'julien', w=1366, h=900, reduced=True, scheme='dark')
+    try:
+        tobin = my_char(p)
+        tid = tobin['id']
+        view(p, f'fiche/{tid}')
+        act(p, tid, 'damage', {'amount': tobin['sheet']['hp']['current'] + (tobin['sheet']['hp'].get('temp') or 0)})
+        p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+        p.wait_for_selector('.view-fiche.hr-portes-dying .esp-death', timeout=8000)
+        settle(p, 600)
+        assert p.locator('.hr-pouls.hr-pouls-on').count() == 0, 'aucune salve'
+        f = p.evaluate("getComputedStyle(document.querySelector('.view-fiche .esp-vitals')).filter")
+        assert 'grayscale' in f, f
+        snap(p, 'portes_reduit_1366_sombre')
+        clean(p)
+        assert_clean(p)
+    finally:
+        try:
+            act(p, my_char(p)['id'], 'heal', {'amount': 999})
+        except Exception:  # noqa: BLE001
+            pass
+        ctx.close()

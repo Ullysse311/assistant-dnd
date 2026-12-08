@@ -16,11 +16,14 @@ import { app } from './core/app.js';
 import { installerGestesPanneaux } from './core/gestes-panneaux.js';
 // 3.0 (lot 4, ecran-cinema) : bascule en combat, ouverture de la soirée, fanfare d'un niveau gagné
 import { installerCinema } from './core/cinema.js';
+// 3.1 (lot 5, heros-prestige, VP24) : aux portes de la mort (fiche désaturée, battement de cœur, couleur qui revient)
+import { installerPortes } from './core/portes.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
 // 3.0 (lot 3, UX5 + UX17) : gestes tactiles, menu contextuel, panneau latéral (à la demande) et fenêtres synchronisées
 installerGestesPanneaux();
 installerCinema();
+installerPortes();
 
 export { viewsList, widgetsList };

@@ -155,3 +155,25 @@ test('niveau gagné : l’écran de table reçoit nom et niveau si le joueur par
   assert.ok(!stings[1].includes('hero') && !stings[1].includes('Nom Secret') && !stings[1].includes('"level":3'), 'nom seul : bannière anonyme');
   assert.ok(!joueur.text().includes('"sting"'));
 });
+
+// ------------------------------------------------------------ VP24 : stèle du Panthéon
+test('stèle du Panthéon : la vitrine suit le partage (état : oui ; nom : non) ; ni PV ni jets contre la mort', async () => {
+  const C = `${B}/characters`;
+  const mk = async (name, shareGroup) => (await P.remy.post(C, { name, shareGroup, sheet: { name, level: 3, hp: { current: 0, max: 20, temp: 0 }, deathSaves: { success: 1, failure: 3, stable: false } } })).body.id;
+  const vu = await mk('Gisèle', 'status');
+  const cache = await mk('Anonyme', 'name');
+  for (const id of [vu, cache]) {
+    srv.ctx.db.prepare("UPDATE characters SET sheet = json_set(sheet, '$.vitrine', json(?)) WHERE id = ?").run(JSON.stringify({ aura: 'braise', title: 'recrue' }), id);
+    assert.equal((await P.remy.patch(`${C}/${id}`, { status: 'dead', epitaph: 'Repose.' })).status, 200);
+  }
+  const items = (await P.julien.get(`${B}/pantheon`)).body.items;
+  const a = items.find((x) => x.id === vu);
+  const b = items.find((x) => x.id === cache);
+  assert.deepEqual(a.vitrine, { frame: null, aura: 'braise', title: 'recrue', titleText: null });
+  assert.equal(a.level, 3);
+  assert.equal(b.vitrine, undefined); assert.equal(b.level, undefined);
+  assert.equal(b.epitaph, 'Repose.', 'l’épitaphe est écrite pour le Panthéon');
+  for (const x of [a, b]) for (const k of ['sheet', 'hp', 'deathSaves', 'hpState', 'deeds']) assert.equal(x[k], undefined, k);
+  // le joueur du personnage voit ses exploits
+  assert.ok(Array.isArray((await P.remy.get(`${B}/pantheon`)).body.items.find((x) => x.id === vu).deeds));
+});
