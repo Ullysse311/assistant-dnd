@@ -109,7 +109,7 @@ export const cas = [
       'Suivre le fil d’Ariane sous l’en-tête, rouvrir un écran récent depuis le menu',
       'Le MJ ouvre son hub MJ ; un joueur y est refusé',
     ],
-    attendu: 'Comptes avec les droits de lecture de chacun (une requête) ; hub MJ refusé à un joueur (403) ; épingles, récents et visites dans les préférences de campagne de chacun ; anciennes adresses valables',
+    attendu: 'Comptes avec les droits de lecture de chacun (une requête) ; hub MJ refusé à un joueur (403) ; épingles, récents et visites dans les préférences de campagne de chacun (seules ces clés sont écrites, sans écraser une disposition réglée ailleurs) ; anciennes adresses valables',
     elements: [
       'route:GET /campaigns/:cid/hubs/:space',
       'ecran:compagnie',
@@ -119,6 +119,7 @@ export const cas = [
       'QA4',
       'unit:test/server/hubs.test.js',
       'unit:test/web/hubs.test.js',
+      'unit:test/web/fil-ecriture.test.js',
       'e2e:test_hubs.py',
       'e2e:test_fondations.py',
     ],
