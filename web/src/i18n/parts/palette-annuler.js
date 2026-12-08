@@ -8,6 +8,19 @@ const K = {
   'undo.redone': ['Rétabli : {label}', 'Redone: {label}'],
   'undo.redoNone': ['Rien à rétablir', 'Nothing to redo'],
   'soiree.combat.undoNext': ['fin du tour de {name}', 'end of {name}’s turn'],
+  'plateau.undo.move': ['déplacement de {name}', 'moving {name}'],
+  'plateau.undo.add': { one: ['jeton posé', 'token placed'], other: ['{n} jetons posés', '{n} tokens placed'] },
+  'plateau.undo.edit': ['jeton {name}', 'token {name}'],
+  'plateau.undo.remove': ['retrait de {name}', 'removing {name}'],
+  'plateau.undo.tpl': ['gabarit partagé', 'sharing a template'],
+  'plateau.undo.tplDel': ['retrait d’un gabarit', 'removing a template'],
+  'plateau.undo.clear': ['plateau vidé', 'clearing the board'],
+  'wiki.stash.undoQty': ['quantité de {name}', '{name} quantity'],
+  'wiki.stash.undoDel': ['retrait de {name}', 'removing {name}'],
+  'reg.undo.edit': ['modification de « {title} »', 'editing “{title}”'],
+  'ns.undo.line': ['correction d’une ligne', 'correcting a line'],
+  'ns.undo.sum': ['correction du résumé', 'correcting the summary'],
+  'soiree.feed.undoAdd': ['ajout d’une ligne', 'adding a line'],
   'wiki.verb.restored': ['{who} a restauré « {title} »', '{who} restored “{title}”'],
 
   // ---- UX6 : corbeille unique
@@ -32,5 +45,7 @@ const K = {
 };
 const fr = {};
 const en = {};
-for (const [k, [f, e]] of Object.entries(K)) { fr[k] = f; en[k] = e; }
+// une clé au pluriel s'écrit { one: [fr, en], other: [fr, en] }
+const pick = (v, i) => (Array.isArray(v) ? v[i] : Object.fromEntries(Object.entries(v).map(([f, x]) => [f, x[i]])));
+for (const [k, v] of Object.entries(K)) { fr[k] = pick(v, 0); en[k] = pick(v, 1); }
 export default { fr, en };

@@ -417,7 +417,13 @@ async function itemSheet(ctx, col, it) {
   data.n = it.data?.n;
   const main = mainField(defs);
   const res = await savePatch(ctx, it, { title: String(typeof data[main.key] === 'object' ? data[main.key]?.title : data[main.key] || it.title), body: v.body, data });
-  if (res) ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+  if (!res) return;
+  ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
+  // 3.0 (UX6) : la pièce du registre revient d'un Ctrl+Z (valeurs d'avant) et se rétablit ; relue avant d'écrire
+  const fresh = () => ctx.api.get(ctx.path(`/entries/${it.id}`));
+  const before = { title: it.title, body: it.body || '', data: it.data || {} };
+  const after = { title: res.title, body: res.body ?? v.body, data: res.data || data };
+  ctx.pushUndo(ctx.t('reg.undo.edit', { title: it.title }), async () => savePatch(ctx, await fresh(), before), { redo: async () => savePatch(ctx, await fresh(), after) });
 }
 
 /** Formulaire « Avec détails » (prérempli : saisie rapide, ou valeur du groupe ouvert). */
@@ -621,7 +627,10 @@ export default {
       if (pick !== 'ok') return;
       await ctx.api.del(ctx.path(`/entries/${col.id}`), { label: 'note' });
       refreshEntries(ctx);
-      ctx.toast(ctx.t('espace.col.deleted', { title: col.title }), { action: { label: ctx.t('undo.short'), run: async () => { await ctx.api.post(ctx.path(`/entries/${col.id}/restore`), {}, { queue: false }); refreshEntries(ctx); } } });
+      // 3.0 (UX6) : pile commune, rétablissable
+      ctx.pushUndo(ctx.t('espace.note.trashUndo'), async () => { await ctx.api.post(ctx.path(`/entries/${col.id}/restore`), {}, { queue: false }); refreshEntries(ctx); },
+        { redo: async () => { await ctx.api.del(ctx.path(`/entries/${col.id}`), { queue: false }); refreshEntries(ctx); } });
+      ctx.toast(ctx.t('espace.col.deleted', { title: col.title }));
       ctx.go(ctx.href({ cid: ctx.cid, view: 'collections' }));
     },
   },

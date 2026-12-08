@@ -351,10 +351,11 @@ export async function createEntry(ctx, input, o = {}) {
   remember(res);
   refreshEntries(ctx);
   if (o.undo !== false) {
+    // 3.0 (UX6) : annuler met la nouvelle entrée à la corbeille ; rétablir la restaure (même identifiant)
     pushUndo(o.undoLabel || t('espace.undo.create', { title: res.title }), async () => {
       await api.del(ctx.path(`/entries/${res.id}`), { queue: false });
       refreshEntries(ctx);
-    });
+    }, { redo: async () => { await api.post(ctx.path(`/entries/${res.id}/restore`), {}, { queue: false }); refreshEntries(ctx); } });
   }
   return res;
 }
@@ -593,7 +594,8 @@ export function counterStep(ctx, e, dir, o = {}) {
       const res = await api.patch(ctx.path(`/entries/${e.id}`), { data: { ...(e.data || {}), value: v } }, { label: 'note', collapse: true });
       if (!res.queued) { remember(res); refreshEntries(ctx); }
       announce(t('espace.counter.now', { title: e.title, n: v }));
-      pushUndo(t('espace.counter.undo', { title: e.title }), async () => { await api.patch(ctx.path(`/entries/${e.id}`), { data: { ...(e.data || {}), value: before } }, { queue: false }); COUNTER_LOCAL.delete(e.id); refreshEntries(ctx); });
+      const setTo = (n) => async () => { await api.patch(ctx.path(`/entries/${e.id}`), { data: { ...(e.data || {}), value: n } }, { queue: false }); COUNTER_LOCAL.delete(e.id); refreshEntries(ctx); };
+      pushUndo(t('espace.counter.undo', { title: e.title }), setTo(before), { redo: setTo(v) });
     } finally { setTimeout(() => { if (COUNTER_LOCAL.get(e.id) === v) COUNTER_LOCAL.delete(e.id); app.render(); }, 600); }
   }, 450));
 }
