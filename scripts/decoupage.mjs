@@ -247,6 +247,34 @@ export function themesDe(css) {
   return [...new Set([...sansCommentaires(css).matchAll(/\.theme-([a-z0-9][\w-]*)/g)].map((m) => m[1]))].sort();
 }
 
+/**
+ * Vrai si un fichier de src/themes porte des règles qui valent sans classe de thème : un sélecteur sans « .theme- »
+ * (« :where(:root), .theme-clair { … } » de clair.css donne les valeurs par défaut de tous les thèmes). Un tel fichier
+ * reste dans app.css, à sa place après base.css, quel que soit le thème choisi : chargé avec son seul thème, les autres
+ * perdraient ces valeurs (bande sous l'en-tête de 1 px devenue 6 px dans Atlas, vu aux captures avant/après).
+ * Les blocs @media / @supports / @layer sont parcourus ; @font-face, @keyframes et @property ne comptent pas.
+ */
+export function aDesReglesCommunes(css) {
+  const s = sansCommentaires(css);
+  let i = 0;
+  const bloc = () => { // parcourt des règles jusqu'à « } » (ou la fin) ; vrai dès qu'un sélecteur se passe de thème
+    while (i < s.length) {
+      const o = s.indexOf('{', i), f = s.indexOf('}', i);
+      if (f !== -1 && (o === -1 || f < o)) { i = f + 1; return false; }
+      if (o === -1) return false;
+      const tete = s.slice(i, o).split(';').pop().trim(); // « @import …; » avant la règle ne compte pas
+      i = o + 1;
+      if (/^@(media|supports|layer|container|document)\b/i.test(tete)) { if (bloc()) return true; continue; }
+      if (tete.startsWith('@')) { sauter(); continue; }
+      if (tete && tete.split(',').some((sel) => !/\.theme-[a-z0-9]/.test(sel))) return true;
+      sauter();
+    }
+    return false;
+  };
+  const sauter = () => { let n = 1; while (i < s.length && n) { const c = s[i++]; if (c === '{') n++; else if (c === '}') n--; } };
+  return bloc();
+}
+
 /** Thème affiché avant tout réglage : la classe theme-<id> de <html> dans web/index.html. */
 export function themeParDefaut(html) {
   return /<html[^>]*class="[^"]*\btheme-([\w-]+)/.exec(html)?.[1] || null;

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SOCLE, NOYAU, zoneRetenue, lecturesDeCles, lit, rangerTextes, rangerStyles, reglesDe, partiesDuSelecteur, classesDe,
-  themesDe, themeParDefaut, manifesteHtml, zonesDesFichiers, amorceCode, amorceHtml,
+  themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, zonesDesFichiers, amorceCode, amorceHtml,
 } from '../../scripts/decoupage.mjs';
 import vm from 'node:vm';
 
@@ -103,6 +103,11 @@ test('rangerStyles : une feuille ne quitte app.css que si chaque règle vise une
 test('themesDe, themeParDefaut, manifesteHtml', () => {
   assert.deepEqual(themesDe('/* .theme-x */ .theme-tobin { --bg: #000 } .theme-tobin .card, .theme-tobin-b { }'), ['tobin', 'tobin-b']);
   assert.deepEqual(themesDe('.theme-a, .theme-b { } [data-ambient] .theme-c { }'), ['a', 'b', 'c'], 'famille');
+  assert.equal(aDesReglesCommunes('/* :root { } */ .theme-a { --x: 1 } .theme-a .card, .theme-b h1 { }'), false, 'tout sous un thème');
+  assert.equal(aDesReglesCommunes(':where(:root), .theme-clair { --edge-h: 1px }'), true, 'valeurs par défaut de clair.css');
+  assert.equal(aDesReglesCommunes('.theme-a { } @media (min-width: 900px) { .theme-a .x { } body { } }'), true, 'dans un @media');
+  assert.equal(aDesReglesCommunes('@font-face { font-family: x } @keyframes k { from { } } .theme-a { }'), false, '@font-face, @keyframes');
+  assert.equal(aDesReglesCommunes('@import url(x.css); .theme-a { .card { } }'), false, 'imbrication, @import');
   assert.equal(themeParDefaut('<!DOCTYPE html>\n<html lang="fr" class="theme-registre">'), 'registre');
   assert.equal(themeParDefaut('<html lang="fr">'), null);
   const html = manifesteHtml('<head>\n<title>x</title>\n</head>', { v: 1, x: '</script><b>' });

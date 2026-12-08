@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
-import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
+import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -172,7 +172,10 @@ async function buildCss({ sources, zones, vues }) {
   const zoneStyle = rangerStyles(styles.map((f) => ({ nom: f, css: lire(sdir, f) })), base, sources, zones, vues);
   const parDefaut = themeParDefaut(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'));
   const themesFichier = new Map(files.map((f) => [f, themesDe(lire(dir, f))]));
-  const commun = (f) => !parDefaut || themesFichier.get(f).includes(parDefaut);
+  // dans app.css : le thème du premier affichage, et tout fichier dont une règle vaut sans classe de thème (valeurs
+  // par défaut de clair.css), pour garder la cascade d'avant le découpage
+  const communes = new Set(files.filter((f) => aDesReglesCommunes(lire(dir, f))));
+  const commun = (f) => !parDefaut || communes.has(f) || themesFichier.get(f).includes(parDefaut);
   const mini = async (css) => (DEV ? css : (await esbuild.transform(css, { loader: 'css', minify: true, target: ['chrome100', 'safari15.4', 'firefox110'] })).code);
   const parts = [
     `/* base.css */\n${base}`,
@@ -205,7 +208,7 @@ async function buildCss({ sources, zones, vues }) {
   let octetsAutres = 0;
   for (const f of autres) octetsAutres += fs.statSync(path.join(DIST, f)).size;
   return {
-    themes: files.length, bytes: out.length, zones: zonesCss, rangs, themesCss: themes, fichiers: autres,
+    themes: files.filter((f) => !commun(f)).length, bytes: out.length, zones: zonesCss, rangs, themesCss: themes, fichiers: autres,
     feuilles: { socle: styles.filter((f) => zoneStyle.get(f) === SOCLE).length, ailleurs: styles.length - styles.filter((f) => zoneStyle.get(f) === SOCLE).length },
     octetsAutres,
   };
