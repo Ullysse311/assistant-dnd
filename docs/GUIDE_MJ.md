@@ -7,9 +7,11 @@ Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du 
 **Les règles du jeu ne changent pas de main.** L'appli n'automatise que ce que le SRD 5.2.1 décrit sans condition ; tout ce qui dépend de toi (XP, bonus, objets maison, révélations) est **saisi par toi** ou **proposé** aux joueurs, jamais appliqué en silence. Tu n'écris dans la fiche d'un joueur que de deux façons : le **bonus du MJ** et l'**XP**, toujours signés et notifiés.
 
 ## 1. Ton espace MJ
-<!-- aide: ecran-mj preparation generateurs settings/campagne -->
+<!-- aide: ecran-mj preparation generateurs settings/campagne mj -->
 
 Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Ambiance** (§ 6), **Préparation**, **Scènes** (§ 2), **Rencontres**, **Générateurs**. Au téléphone, il prend la place de **Plus** dans la barre du bas (Plus passe dans le menu **☰**).
+
+Toucher l'espace **MJ** ouvre son **hub** (3.0) : une carte par écran (Écran du MJ, Préparation, Scènes, Rencontres, Générateurs, Ambiance…) avec ses compteurs (questions au MJ, révélations et rencontres prêtes, scènes…), la carte **Reprendre** vers le dernier écran ouvert, quatre onglets épinglés à ton choix et les autres derrière **Tout**, comme le hub de la Compagnie des joueurs (guide du joueur, « Hubs, onglets épinglés, fil d'Ariane et récents »). Un joueur n'y a pas accès (le serveur le refuse).
 
 **L'écran du MJ** réunit :
 
@@ -41,6 +43,10 @@ Une fiche du wiki ou une quête que tu crées part en visibilité « MJ » par d
 <!-- aide: vues-mj -->
 
 L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interface » dans le guide du joueur) : **Personnaliser** en haut de l'écran, puis pour chaque panneau la poignée (glisser, ou flèches du clavier), **↑ / ↓**, la taille (P, M, L), **Replier** et l'**œil** pour le masquer (un panneau masqué n'est ni affiché ni chargé ; **Ajouter un panneau** le remet). **Grille** ou **Colonnes**, plusieurs vues (« Combat » avec l'initiative et les personnages en grand, « Préparation » avec les rencontres et les notes…), onglets pour passer de l'une à l'autre, vue de départ, **Exporter / Importer**, **Rétablir par défaut**. La vue **« Par défaut »** est l'écran que tu connais : tous les panneaux, trois colonnes au PC, une au téléphone.
+
+**Grille libre** (3.0, au PC) : dans **Personnaliser**, la disposition **Grille libre** pose chaque panneau où tu veux sur une grille de douze colonnes, à la taille que tu veux. Glisse un panneau par sa **poignée**, agrandis-le par son **coin** ; au clavier, les **flèches** sur la poignée le déplacent d'une case, **Maj + flèches** l'agrandissent ou le rétrécissent (le coin répond aussi aux flèches) ; la place s'annonce au lecteur d'écran. Les panneaux voisins se décalent pour ne jamais se chevaucher, et rien n'est coupé : une ligne grandit avec son contenu. Ta vue en grille ou en colonnes est convertie sans rien perdre (même ordre, mêmes tailles), et revient telle quelle si tu repasses en grille. À la tablette, la grille libre s'affiche en deux colonnes dans l'ordre de lecture de ses places (de haut en bas, de gauche à droite), au téléphone en une.
+
+**« Scène en cours » proposée** : une vue enregistrée avant l'arrivée du panneau **Scène en cours** (plan de session, § 2) te le propose dans un bandeau : **Ajouter en tête** le place en haut de la vue (annulable), **Plus tard** ne le repropose plus.
 
 **Proposer une vue aux joueurs** : sur ton **Accueil**, range une vue comme tu la conseilles (par exemple « Combat » : personnage, dés, initiative, états), puis **Personnaliser → Proposer au groupe**, un nom et une note facultative. Chaque joueur la voit dans **Mes vues** et parmi les modèles, et la copie s'il le veut : c'est alors sa vue, il la change librement. Tu ne lis ni ne modifies jamais les vues des joueurs. **Mes vues → Mes vues proposées au groupe** liste tes propositions (8 au plus) ; **Retirer** l'enlève de la liste, sans toucher aux copies déjà faites.
 

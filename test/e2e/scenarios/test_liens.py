@@ -352,8 +352,9 @@ def t_guest(b):
     views = {h.split('/')[3] if len(h.split('/')) > 3 else 'dashboard' for h in hrefs if h and h.startswith('#/c/')}
     bad = [v for v in GUEST_HIDDEN if v in views]
     assert not bad, f'vues inutiles dans la navigation de l’invité : {bad}'
-    # « Base commune » et « Règles » n'ont pas la même icône
-    icons = p.evaluate("""() => { const f = (v) => document.querySelector(`#tabs a[href$="/${v}"] svg`)?.innerHTML || ''; return [f('wiki'), f('regles')]; }""")
+    # « Base commune » et « Règles » n'ont pas la même icône (3.0, UX2 : l'espace Compagnie mène à son hub, plus à
+    # « Base commune » : on compare l'icône de l'espace, quelle que soit son adresse)
+    icons = p.evaluate("""() => { const f = (v) => document.querySelector(`#tabs a[href$="/${v}"] svg`)?.innerHTML || ''; return [f('wiki') || f('compagnie'), f('regles')]; }""")
     assert icons[0] and icons[1] and icons[0] != icons[1], icons
     # carnet par lien direct : rien à écrire (plus de « Écrire une note »)
     go(p, f'#/c/{c}/carnet'); settle(p, 900)

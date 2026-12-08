@@ -7,9 +7,11 @@ For whoever runs the game (ideally on a computer) and for the server administrat
 **You stay in charge of the rules.** The app only automates what SRD 5.2.1 describes without conditions; anything that depends on you (XP, bonuses, homebrew items, reveals) is **entered by you** or **suggested** to the players, never applied silently. You write on a player's sheet in only two ways: the **GM bonus** and **XP**, both always signed and notified.
 
 ## 1. Your GM space
-<!-- aide: ecran-mj preparation generateurs settings/campagne -->
+<!-- aide: ecran-mj preparation generateurs settings/campagne mj -->
 
 A sixth space, **GM**, appears for you: **GM screen**, **Sound** (§ 6), **Prep**, **Scenes** (§ 2), **Encounters**, **Generators**. On a phone it takes the place of **More** in the bottom bar (More moves to the **☰** menu).
+
+Tapping the **GM** space opens its **hub** (3.0): one card per screen (GM screen, Prep, Scenes, Encounters, Generators, Sound…) with its counts (questions for the GM, reveals and encounters ready, scenes…), the **Resume** card back to the last screen you opened, four tabs pinned as you choose and the others behind **All**, like the players' Company hub (player guide, "Hubs, pinned tabs, breadcrumb and recents"). Players have no access to it (the server refuses).
 
 **The GM screen** brings together:
 
@@ -41,6 +43,10 @@ A wiki page or quest you create starts with GM visibility by default: share it w
 <!-- aide: vues-mj -->
 
 The **GM screen** is arranged like your Home (see "Customizing your interface" in the player guide): **Customize** at the top of the screen, then for each panel the handle (drag, or arrow keys), **↑ / ↓**, the size (S, M, L), **Fold** and the **eye** to hide it (a hidden panel is neither shown nor loaded; **Add a panel** brings it back). **Grid** or **Columns**, several views ("Combat" with initiative and characters in large, "Prep" with encounters and notes…), tabs to switch between them, a starting view, **Export / Import**, **Restore default**. The **"Default"** view is the screen you know: every panel, three columns on a computer, one on a phone.
+
+**Free grid** (3.0, on a computer): in **Customize**, the **Free grid** layout puts each panel wherever you want on a twelve-column grid, at the size you want. Drag a panel by its **handle**, resize it by its **corner**; with the keyboard, the **arrow keys** on the handle move it by one cell, **Shift + arrow keys** make it bigger or smaller (the corner answers arrow keys too); the position is announced to screen readers. Neighbouring panels shift so they never overlap, and nothing is cut off: a row grows with its content. Your grid or columns view is converted without losing anything (same order, same sizes), and comes back as it was if you switch back to grid. On a tablet, the free grid shows in two columns in the reading order of its positions (top to bottom, left to right), on a phone in one.
+
+**"Current scene" suggested**: a view saved before the **Current scene** panel existed (session plan, § 2) suggests it in a banner: **Add at the top** puts it at the top of the view (undoable), **Not now** never suggests it again.
 
 **Suggesting a view to the players**: on your **Home**, arrange a view the way you recommend it (for instance "Combat": character, dice, initiative, conditions), then **Customize → Suggest to the group**, a name and an optional note. Each player sees it in **My views** and among the templates, and copies it if they want: it is then their view, to change freely. You never read or change the players' views. **My views → My views suggested to the group** lists your suggestions (at most 8); **Remove** takes one off the list without touching copies already made.
 

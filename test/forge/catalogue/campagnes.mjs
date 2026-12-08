@@ -124,6 +124,31 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.mises-en-page',
+    titre: { fr: 'Mises en page selon l’écran : fiche en colonnes, wiki maître-détail, écran du MJ en grille libre, tablette et paysage' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir sa fiche au PC (trois colonnes) puis à la tablette (deux), tout visible sans onglet',
+      'Passer d’une fiche du wiki à l’autre dans la liste de gauche ; revenir en arrière',
+      'Le MJ range son écran en grille libre (souris et clavier), recharge, retrouve ses places ; « Scène en cours » lui est proposée',
+      'Au téléphone couché, mener un combat (barre du tour sur le côté) et regarder la carte (toute la hauteur)',
+    ],
+    attendu: 'Mêmes sections et attributs à toutes les largeurs ; adresse qui suit la sélection ; places gardées dans les préférences de campagne (nettoyées par le serveur) et anciennes vues converties sans perte ; rien ne change au téléphone en portrait ; aucun débordement',
+    elements: [
+      'ecran:fiche',
+      'ecran:wiki',
+      'ecran:ecran-mj',
+      'ecran:combat',
+      'ecran:carte',
+    ],
+    verifie_par: [
+      'unit:test/shared/grille-libre.test.js',
+      'unit:test/web/mise-en-page.test.js',
+      'e2e:test_mises_en_page.py',
+      'e2e:test_vues.py',
+    ],
+  },
+  {
     id: 'campagnes.activite',
     titre: { fr: 'Quoi de neuf : activité récente de la campagne' },
     acteur: 'joueur',
