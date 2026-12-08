@@ -39,6 +39,12 @@ test('frise : pastilles dans l’ordre de ce qui compte ; l’objet inconnu rest
   const dup = { obj: { plus: [{ id: 'x', n: 'Corde', en: 'Rope' }, { id: 'u', n: 'Objet inconnu', inconnu: true }] } };
   assert.deepEqual(L.pastilles(dup, tFr, { nom: (en, fr) => `${en} (${fr})`, titre: 'Ajouté : Rope (Corde) ×1, Objet inconnu' }).map((x) => x.k), ['obj+']);
   assert.equal(L.pastilles(dup, tFr, { titre: 'Ajouté : Rope ×1' }).length, 2, 'sans le même nom, la pastille reste');
+  // création : une valeur partie de rien se dit seule (« Niveau 3 », pas « Niveau 0 → 3 »), en français et en anglais
+  const creation = { niv: [0, 3], pvMax: [0, 28], xp: [null, 900] };
+  assert.deepEqual(L.pastilles(creation, tFr, { creation: true }).map((x) => x.txt), ['Niveau 3', 'PV max 28', 'XP 900']);
+  assert.deepEqual(L.pastilles(creation, tEn, { creation: true }).map((x) => x.txt), ['Level 3', 'Max HP 28', 'XP 900']);
+  assert.equal(L.pastilles({ niv: [2, 3] }, tFr, { creation: true })[0].txt, 'Niveau 2 → 3', 'une reprise d’avant la 3.1 garde son passage');
+  assert.equal(L.pastilles(creation, tFr)[0].txt, 'Niveau 0 → 3');
 });
 
 test('frise : libellé d’un moment (texte du geste, niveau seul pour un MJ qui ne voit que l’état, genre, repli)', () => {

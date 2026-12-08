@@ -11,7 +11,8 @@ import { api } from '../core/api.js';
 import { sheet as openSheet, toast, closeAllSheets } from '../core/dom.js';
 import { derive, ABILITIES } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
-import { patchChar } from './_espace.js';
+import { store } from '../core/store.js';
+import { patchChar, charsKey } from './_espace.js';
 import * as L from './_fiche-frise-logic.js';
 
 const nom = (en, fr) => termText(en, fr);
@@ -44,17 +45,21 @@ export async function openFrise(ctx, c) {
   };
   const peut = () => !!st.data?.peutRevenir;
   const statut = () => st.data?.access === 'status';
+  // un objet inconnu reçu et toujours pas identifié : « Identifier » depuis son moment (action globale jf-identify)
+  const encoreInconnu = (id) => ((store.get(charsKey(ctx))?.items || []).find((x) => x.id === c.id)?.sheet?.inventory || c.sheet?.inventory || [])
+    .some((x) => x.id === id && x.unidentified === true);
 
   const momentHtml = (it) => {
     const ouvert = st.ouvert === it.id;
     const titre = L.titreMoment(it, t, has);
-    const p = L.pastilles(it.faits, t, { nom, titre });
+    const p = L.pastilles(it.faits, t, { nom, titre, creation: it.kind === 'created' });
     return `<li class="jf-it k-${esc(it.kind || 'edit')}${it.annule ? ' is-undone' : ''}${it.jalon ? ' is-jalon' : ''}" data-key="ev-${esc(it.id)}">
       <span class="jf-dot" aria-hidden="true">${icon(iconeDe(it))}</span>
       <div class="jf-body">
         ${statut() ? `<p class="jf-t">${esc(titre)}</p>` : `<button type="button" class="jf-pick" data-jf="pick" data-id="${esc(it.id)}" aria-expanded="${ouvert}"><span class="jf-t">${esc(titre)}</span>${it.annule ? ` <span class="pill line">${th('jf.frise.undoneTag')}</span>` : ''}${it.compacte ? ` <span class="pill line">${th('jf.frise.compactedTag')}</span>` : ''}</button>`}
         ${it.d ? `<p class="jf-s">${esc(it.d)}</p>` : ''}
         ${pills(p)}
+        ${peut() ? (it.faits?.obj?.plus || []).filter((x) => x.inconnu && encoreInconnu(x.id)).map((x) => `<p class="jf-acts"><button type="button" class="btn sm" data-a="jf-identify" data-char="${esc(c.id)}" data-item="${esc(x.id)}">${icon('search')}<span>${th('jf.i.ok')}</span></button></p>`).join('') : ''}
         <p class="jf-when"><time datetime="${esc(it.at)}" title="${esc(fmtDate(it.at, 'datetime'))}">${esc(fmtDate(it.at, 'time'))}</time>${it.byName ? ` · ${th('jf.frise.by', { name: it.byName })}` : ''}</p>
         ${ouvert ? `<div class="row wrap jf-acts">
           <button type="button" class="btn sm" data-jf="see" data-id="${esc(it.id)}">${icon('eye')}<span>${th('jf.frise.see')}</span></button>

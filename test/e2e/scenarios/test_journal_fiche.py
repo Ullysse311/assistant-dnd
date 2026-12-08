@@ -244,10 +244,12 @@ def t_objets_inconnus(b):
             rr = api(pj, 'GET', path)
             assert rr['status'] == 200 and SECRET not in str(rr['body']), (path, rr)
         assert api(pj, 'GET', f'{B}/unknown-items')['status'] in (403, 404), 'la liste du MJ est refusée au joueur'
-        # julien identifie l'objet (le geste « Identifier » de la fiche : data-a="jf-identify")
-        go(pj, f'#/c/{cid}/fiche/{chid}')
-        pj.wait_for_selector('.view-fiche', timeout=12000); settle(pj, 600)
-        identify(pj, chid, ph['id'])
+        # julien identifie l'objet depuis son moment dans la frise (« Identifier » : data-a="jf-identify", le même geste
+        # que le sac peut poser) ; le moment ne dit que « Objet inconnu »
+        open_frise(pj, cid, chid)
+        moment = pj.locator(f'{S}.jf-frise .jf-it', has_text='Objet inconnu').first
+        assert SECRET not in pj.inner_text(f'{S}.jf-frise'), 'la frise ne nomme jamais le vrai objet'
+        moment.locator(f'[data-a="jf-identify"][data-item="{ph["id"]}"]').click()
         pj.wait_for_selector(f'{S}.jf-identify [data-ju="identify"]', timeout=8000); settle(pj, 300)
         ident = pj.inner_text(f'{S}.jf-identify')
         assert 'Repos court' in ident or 'Short Rest' in ident, ident

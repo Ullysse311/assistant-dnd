@@ -19,26 +19,27 @@ const nomDe = (x, nom) => (x?.en && typeof nom === 'function' ? nom(x.en, x.n) :
  * de ce qui compte : niveau, PV max, objets, sorts, dons, XP ; les PV du moment seulement s'il n'y a rien d'autre. Un nom
  * déjà dans `titre` (libellé du geste) n'est pas répété.
  * Un objet inconnu (JO11) reste « Objet inconnu », même dans les faits. Au plus `max` pastilles (+ « … »).
+ * À la création (`creation`), une valeur partie de rien se dit seule (« Niveau 3 », pas « Niveau 0 → 3 »).
  * @param {Record<string, any>} faits
  * @param {(k: string, v?: Record<string, any>) => string} t
- * @param {{ nom?: (en: string, fr: string) => string, max?: number, titre?: string }} [o]
+ * @param {{ nom?: (en: string, fr: string) => string, max?: number, titre?: string, creation?: boolean }} [o]
  */
-export function pastilles(faits, t, { nom, max = 6, titre = '' } = {}) {
+export function pastilles(faits, t, { nom, max = 6, titre = '', creation = false } = {}) {
   const f = faits || {};
   /** @type {{ k: string, txt: string, ton?: string }[]} */
   const out = [];
   // un objet, un sort ou un don déjà nommé dans le titre du moment (« Ajouté : Corde ×1 ») n'a pas de pastille en plus
   const dit = (x) => !!titre && !x.inconnu && String(titre).includes(nomDe(x, nom));
-  const paire = (k, cle, ton) => { if (Array.isArray(f[k]) && f[k].length === 2) out.push({ k, txt: t(cle, { a: f[k][0], b: f[k][1] }), ...(ton ? { ton } : {}) }); };
-  paire('niv', 'jf.f.niv', 'ok');
-  paire('pvMax', 'jf.f.pvMax');
+  const paire = (k, cle, ton, seule = cle) => { if (Array.isArray(f[k]) && f[k].length === 2) out.push({ k, txt: t(creation && !f[k][0] ? seule : cle, { a: f[k][0], b: f[k][1] }), ...(ton ? { ton } : {}) }); };
+  paire('niv', 'jf.f.niv', 'ok', 'jf.f.niv1');
+  paire('pvMax', 'jf.f.pvMax', '', 'jf.f.pvMax1');
   for (const x of (f.obj?.plus || []).filter((y) => !dit(y))) out.push({ k: 'obj+', txt: x.inconnu ? `+ ${t('jf.f.inconnu')}` : t('jf.f.objPlus', { name: nomDe(x, nom) }), ...(x.inconnu ? { ton: 'secret' } : {}) });
   for (const x of (f.obj?.moins || []).filter((y) => !dit(y))) out.push({ k: 'obj-', txt: x.inconnu ? `− ${t('jf.f.inconnu')}` : t('jf.f.objMoins', { name: nomDe(x, nom) }) });
   for (const x of (f.sorts?.plus || []).filter((y) => !dit(y))) out.push({ k: 'sort+', txt: t('jf.f.sortPlus', { name: nomDe(x, nom) }) });
   for (const x of (f.sorts?.moins || []).filter((y) => !dit(y))) out.push({ k: 'sort-', txt: t('jf.f.sortMoins', { name: nomDe(x, nom) }) });
   for (const x of (f.dons?.plus || []).filter((y) => !dit(y))) out.push({ k: 'don+', txt: t('jf.f.donPlus', { name: nomDe(x, nom) }) });
   for (const x of (f.dons?.moins || []).filter((y) => !dit(y))) out.push({ k: 'don-', txt: t('jf.f.donMoins', { name: nomDe(x, nom) }) });
-  paire('xp', 'jf.f.xp');
+  paire('xp', 'jf.f.xp', '', 'jf.f.xp1');
   if (!out.length) { paire('pv', 'jf.f.pv', Array.isArray(f.pv) && f.pv[1] < f.pv[0] ? 'bad' : 'ok'); paire('tmp', 'jf.f.tmp'); }
   if (out.length > max) return [...out.slice(0, max), { k: 'plus', txt: '…' }];
   return out;

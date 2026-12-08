@@ -19,6 +19,9 @@ import { charsKey } from './_espace.js';
 import * as L from './_fiche-frise-logic.js';
 
 const LANG = () => (document.documentElement.lang === 'en' ? 'en' : 'fr');
+// objet inconnu donné, réglé, identifié ou repris (avis au joueur du personnage et aux MJ ; la fiche suit par « character ») :
+// les listes de ce module sont relues. Écouté ici, à la demande, pour laisser le socle intact (QA9).
+api.events.on((evt) => { if (evt?.kind === 'unknown' && evt.cid) store.invalidate(`/api/campaigns/${evt.cid}/unknown-items`); });
 const listeKey = (ctx, id) => ctx.path(`/unknown-items?characterId=${encodeURIComponent(id)}`);
 const REPOS = () => termText('Short Rest', 'Repos court');
 const SORT = () => termText('Identify', 'Identification');
