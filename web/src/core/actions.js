@@ -24,6 +24,7 @@ import { lastToast } from './dom.js';
 import { store } from './store.js';
 import { viewOn } from './modules.js';
 import { noticeActions } from './notices.js';
+import { ecranNettoye } from '../../../shared/ecran-claude.js'; // 3.1 (IA6) : Claude qui voit l'écran
 
 /** Menu de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude. */
 function menuSheet(ctx) {
@@ -137,7 +138,13 @@ const GLOBAL = {
     s.el.querySelector('[data-sync-now]').onclick = async () => { await api.queue.flush(); s.setBody(syncDetails()); renderSync(); };
   },
   claude: (el, ctx) => {
-    if (views.has('claude') && viewOn('claude') && ctx.cid) { go(href({ cid: ctx.cid, view: 'claude' })); return; }
+    if (views.has('claude') && viewOn('claude') && ctx.cid) {
+      // 3.1 (lot 7, IA6) : l'écran ouvert accompagne l'assistant, mais seulement LEQUEL (vue et identifiant) : le serveur
+      // en relit lui-même le contenu avec les droits du membre (jamais le DOM)
+      const s = ecranNettoye({ view: ctx.view?.id, id: ctx.route?.id || (ctx.view?.id === 'fiche' ? ctx.character?.id : undefined) });
+      go(href({ cid: ctx.cid, view: 'claude', params: s ? { ecran: s.view, ref: s.id } : undefined }));
+      return;
+    }
     sheet({
       title: `${icon('spark')} ${esc(t('claude.name'))}`,
       body: `<p>${esc(t('claude.intro'))}</p><ul class="prose"><li>${esc(t('claude.connector'))}</li><li>${esc(t('claude.inapp'))}</li></ul>`,

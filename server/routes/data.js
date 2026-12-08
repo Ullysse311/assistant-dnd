@@ -4,13 +4,14 @@ import multer from 'multer';
 import * as assets from '../services/assets.js';
 import * as secrets from '../services/secrets.js';
 import * as ai from '../services/ai.js';
+import * as aiEcran from '../services/ai-ecran.js';
 import * as exporter from '../services/exporter.js';
 import * as importer from '../services/importer.js';
 import * as slack from '../services/slack.js';
 import * as sessions from '../services/sessions.js';
 import { oneOf } from '../lib/validate.js';
 import { forbidden } from '../lib/errors.js';
-import { moduleOn } from '../lib/modules.js';
+import { moduleOn, assertModule } from '../lib/modules.js';
 import { withUpload } from '../lib/http.js';
 
 export default function (router, ctx) {
@@ -54,6 +55,11 @@ export default function (router, ctx) {
 
   // ---- IA dans l'appli
   router.get('/campaigns/:cid/ai', user, actor, (req, res) => res.json(ai.status(ctx, req.actor)));
+  // 3.1 (lot 7, IA6) : ce que Claude recevra de l'écran ouvert (résumé projeté avec les droits du membre ; aucun appel à Claude)
+  router.get('/campaigns/:cid/ai/screen', user, actor, (req, res) => {
+    assertModule(ctx, req.actor, 'claude');
+    res.json(aiEcran.apercu(ctx, req.actor, { view: req.query.view, id: req.query.id }));
+  });
   router.post('/campaigns/:cid/ai', user, actor, async (req, res) => {
     if (req.query.stream === '1' || req.body?.stream) return ai.stream(ctx, req.actor, req.body || {}, res);
     res.json(await ai.run(ctx, req.actor, req.body || {}));

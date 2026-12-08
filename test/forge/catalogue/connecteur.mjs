@@ -53,4 +53,27 @@ export const cas = [
       'unit:test/server/aiusage.test.js',
     ],
   },
+  {
+    id: 'connecteur.ia-ecran',
+    titre: { fr: 'Claude qui voit l’écran : ouvrir l’assistant depuis la fiche ou le combat, appliquer une proposition (3.1, IA6)' },
+    acteur: 'joueur',
+    etapes: [
+      'Depuis sa fiche ou le combat, toucher le bouton Claude',
+      'Voir « Claude voit … » et, en dépliant, le résumé exact qu’il reçoit',
+      'Poser une question ; Claude propose des gestes sur son personnage en cartes « Appliquer »',
+      'Toucher « Appliquer » (ou « Ignorer ») ; « Annuler » comme pour une commande tapée',
+    ],
+    attendu: 'Le client ne donne que la vue et l’identifiant ; le résumé est projeté par le serveur avec les droits du membre (combattant caché absent pour un joueur, fiche d’un autre selon son partage, entrée illisible : rien) ; propositions vérifiées par la barre du moteur, jamais appliquées sans geste, seulement sur son propre personnage ; aucun appel payant ajouté (mêmes clés et plafonds)',
+    elements: [
+      'route:GET /campaigns/:cid/ai/screen',
+      'route:POST /campaigns/:cid/ai',
+      'ecran:claude',
+      'module:claude',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/ia6-ecran.test.js',
+      'e2e:test_claude_ecran.py',
+    ],
+  },
 ];
