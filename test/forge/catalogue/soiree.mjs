@@ -387,6 +387,8 @@ export const cas = [
     elements: [
       'route:POST /campaigns/:cid/combats/:id/ops',
       'route:POST /campaigns/:cid/entries/:id/board',
+      'action:reaction',
+      'action:takeHit',
       'ecran:combat',
     ],
     verifie_par: [
