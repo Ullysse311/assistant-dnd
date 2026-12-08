@@ -2,6 +2,25 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 3.0.1 (8 December 2026) — updates without downtime work on an IPv6 server
+
+**No migration, nothing for the administrator to do**: this version's update scripts put themselves in place at the start of the update, then run it. The app itself is the same as 3.0.0.
+
+In short:
+
+- **3.0 arrives without downtime** [players, GM]: the first move to 3.0 had stopped just when the web server was to switch to the new version; the site stayed on 2.13, with no downtime and no data touched. The cause is fixed and 3.0 installs as planned, without taking the site down.
+- **An update that fixes itself** [admin]: `update.sh --archive` first installs the new version's update scripts (`update.sh` and `lib.sh`, checked beforehand), then starts again with them: a fix to those scripts works from its own installation, not from the next update. `node scripts/serveur.mjs deployer` does it too for a server with older scripts.
+- **A switch stopped halfway closes cleanly** [admin]: if an update stops during the switch while Caddy still serves the old version, the next update stops the relay and keeps the old version in service, then makes the new switch. If Caddy's active configuration cannot be read, the switch is no longer tried: the update restarts the app instead (5 to 10 s of downtime).
+- **Server status shows Caddy from the inside** [admin]: `node scripts/serveur.mjs etat` says which version Caddy really serves, which address its admin API answers on, the relay container's version during a switch, and the Caddy and Docker versions.
+
+In detail:
+
+- **Cause** (real run of 8 December 2026): to check the switch, `deploy/lib.sh` read Caddy's active configuration with `wget http://localhost:2019/config/` inside its container. On a server with IPv6, "localhost" there means `::1` first, while Caddy's admin API only listens on `127.0.0.1`; busybox's `wget` does not try the other address. `caddy reload` (Go) tries both: the switch happened but could neither be confirmed nor undone, and `update.sh` stopped in the "bascule" phase (exit code 1), the old version still served, the relay running. The 2.13 Docker rehearsal ran on a machine without IPv6, where "localhost" only means `127.0.0.1`.
+- **Fix**: `caddy_config` reads the API through `127.0.0.1`, then `localhost`, then `[::1]`; `caddy_sert` and the new `caddy_amont_reel` use it. `bascule_possible` requires a readable configuration serving `app`. `bascule_terminer` closes a switch left in the "demarrage" or "bascule" phase when Caddy serves `app` (relay stopped, `grimoire-app:latest` back to the image in service). `update.sh --etat` shows the real upstream.
+- **Archive scripts first**: `update.sh --archive` extracts `deploy/update.sh` and `deploy/lib.sh` from the archive, checks them (`bash -n`), puts them in place by renaming (owner and mode kept; the running bash keeps the old file) and restarts once (`GRIMOIRE_SCRIPTS_ARCHIVE=1`). `scripts/serveur-distant.sh lancer` does the same before an `update.sh` that does not do it yet.
+- **Deploying from the computer**: new status keys (`caddy_admin`, `caddy_amont_reel`, `caddy_localhost_ipv6`, `caddy_version`, `relais_sante`, `relais_version`, `docker_version`); the plan refuses to start an update when a switch was left unfinished and Caddy's configuration cannot be read.
+- **Tests**: fake Docker with a silent admin API, or one reachable only through `127.0.0.1`; the 8 December run replayed with the 3.0.0 scripts, then closed by the 3.0.1 ones without downtime; archive scripts installed once, unreadable scripts set aside; `serveur-distant.sh` (bootstrap and Caddy status). Also checked against a real Caddy whose "localhost" does not lead to the API.
+
 ## 3.0.0 (8 December 2026) — the big overhaul: look, navigation, live table
 
 **One migration, additive, applied on its own at start-up**: 020 (whispers and reactions on the session log: four tables of their own, `whispers`, `whisper_members`, `whisper_messages` and `feed_reactions`; no existing data is touched). **Nothing required from the administrator** except deploying the archive: no new environment variable, nothing to install on the server, and this is the first seamless update (the switch installed by 2.13: open pages reconnect on their own). Good to know: the talking NPC uses the GM's microphone, which the browser only grants on a secure address (HTTPS, already the case in production); nothing is recorded or sent. Images uploaded before 3.0 have no blurred preview and earlier rolls do not roll in 3D: they show as before. Whispers are erased at the end of each session (at the latest 18 hours after their last message): they do not stay in backups. The trash empties itself every night at 3 am (server time). A reverse proxy that rewrites the security policy (CSP) must let the `/?panneau=1` page show in a same-origin frame, otherwise the side panel stays empty.

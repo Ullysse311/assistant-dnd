@@ -402,6 +402,7 @@ export async function etatOvh(ctx) {
 function avertissementsGeneraux(ctx, etat, ovh) {
   const a = [];
   if (ovh?.jeton.jours != null && ovh.jeton.jours < 7) a.push(`Le jeton de l’API OVH expire dans ${Math.max(0, ovh.jeton.jours)} jour(s) (${ovh.jeton.expiration}) : renouvelle-le sur eu.api.ovh.com/createToken.`);
+  if (etat.caddy_admin === '') a.push('L’API d’administration de Caddy ne répond pas dans son conteneur : les mises à jour se feront par redémarrage (5 à 10 s de coupure) au lieu de la bascule sans coupure.');
   if (etat.redemarrage_requis === '1') a.push('Le système du serveur attend un redémarrage (mises à jour de sécurité) : à faire à un moment calme.');
   if (etat.essai === '1') a.push(`Un environnement d’essai est en place (Grimoire ${etat.essai_version || '?'}, ${etat.essai_sante || '?'}) : node scripts/serveur.mjs essai --effacer une fois l’essai fini.`);
   if (etat.derniere_sauvegarde_date) {
@@ -432,6 +433,8 @@ export async function afficherEtat(ctx) {
   log.brut(`  https://${config.domaine} : ${pub.ok ? `répond (${pub.version})` : `ne répond pas (${pub.erreur || `HTTP ${pub.status}`})`}`);
   log.brut(`  Disque libre : ${formatOctets(Number(etat.disque_libre))} ; redémarrage du système en attente : ${etat.redemarrage_requis === '1' ? 'oui' : 'non'}${etat.maj_en_cours === '1' ? ' ; MISE À JOUR EN COURS' : ''}`);
   if (etat.bascule === '1') log.brut(`  ${texteBascule(ctx, etat)}`);
+  if (etat.relais_version || etat.relais_sante) log.brut(`  Conteneur relais (bascule) : Grimoire ${etat.relais_version || '?'} (${etat.relais_sante || '?'})`);
+  if (etat.caddy_admin != null) log.brut(`  ${texteCaddy(etat)}`);
   log.brut(`  Dernière sauvegarde : ${etat.derniere_sauvegarde ? `${etat.derniere_sauvegarde} (${etat.derniere_sauvegarde_date})` : 'aucune'} ; copie hors serveur (rclone) : ${etat.hors_serveur === '1' ? 'oui' : 'non'}`);
   if (ovh) {
     log.brut(`OVH : VPS « ${ovh.vps.nom} » (${ovh.vps.etat})`);
@@ -458,7 +461,10 @@ export function planDeploiement({ config, etat, archive, ovh, options = {} }) {
   }
   if (sens === 0) avertissements.push(`Même version que celle en service (${enService}) : l’image sera reconstruite avec les derniers correctifs de Node.js et de Debian.`);
   if (etat.sante && etat.sante !== 'healthy') avertissements.push(`L’application n’est pas « healthy » avant la mise à jour (état : ${etat.sante}).`);
-  if (etat.bascule === '1') avertissements.push(`La fenêtre de retour de la mise à jour précédente (${etat.bascule_ancienne || '?'} → ${etat.bascule_nouvelle || '?'}) est encore ouverte : update.sh la fermera d’abord (la ${etat.bascule_nouvelle || 'nouvelle version'} reste en service).`);
+  const interrompue = etat.bascule === '1' && ['demarrage', 'bascule'].includes(etat.bascule_phase);
+  if (interrompue && etat.caddy_amont_reel === 'app') avertissements.push(`La mise à jour précédente (${etat.bascule_ancienne || '?'} → ${etat.bascule_nouvelle || '?'}) s’est arrêtée pendant la bascule et Caddy sert toujours la ${etat.bascule_ancienne || 'version d’avant'} : update.sh la refermera d’abord (relais arrêté), puis fera cette mise à jour.`);
+  else if (interrompue && etat.caddy_amont_reel !== 'relais') erreurs.push(`La mise à jour précédente (${etat.bascule_ancienne || '?'} → ${etat.bascule_nouvelle || '?'}) s’est arrêtée pendant la bascule, et la configuration active de Caddy est illisible (API d’administration : ${etat.caddy_admin || 'aucune réponse'}) : impossible de savoir quelle version il sert. Rien n’est lancé ; voir sudo ${config.racine}/deploy/update.sh --etat sur le serveur.`);
+  else if (etat.bascule === '1') avertissements.push(`La fenêtre de retour de la mise à jour précédente (${etat.bascule_ancienne || '?'} → ${etat.bascule_nouvelle || '?'}) est encore ouverte : update.sh la fermera d’abord (la ${etat.bascule_nouvelle || 'nouvelle version'} reste en service).`);
   const instantane = Boolean(config.ovh) && !options['sans-instantane'];
   if (instantane) {
     if (ovh?.optionInstantane === false) erreurs.push(`L’option « instantané » n’est pas souscrite pour ${config.ovh.vps} : souscris-la dans l’espace client OVH, ou lance avec --sans-instantane.`);
@@ -934,6 +940,13 @@ export async function deployer(ctx, fichier, options = {}) {
   if (echec) throw new Arret(echec);
   log.ok(`Grimoire ${archive.version} en service.`);
   return { archive, plan, instantane, publique: pub, sauvegarde: maj.sauvegarde, copie };
+}
+
+/** Caddy vu de l'intérieur de son conteneur (3.0.1), en une ligne : amont servi, API d'administration, versions. */
+export function texteCaddy(etat) {
+  const amont = { app: '« app »', relais: '« relais » (nouvelle version)', autre: 'un autre amont' }[etat.caddy_amont_reel] || 'amont inconnu';
+  const admin = etat.caddy_admin ? `lue par ${etat.caddy_admin.split(' ').join(', ')}` : 'muette';
+  return `Caddy ${etat.caddy_version || '?'} : sert ${amont} ; API d’administration ${admin}${etat.caddy_localhost_ipv6 === '1' ? ' (« localhost » y désigne d’abord ::1)' : ''} ; Docker ${etat.docker_version || '?'}`;
 }
 
 /** Bascule en cours sur le serveur (2.13), en une ligne. */

@@ -3,7 +3,7 @@
 // Docker vérifie que Caddy sert une version en bonne santé : sinon il compte une « coupure » (avec sa raison). Un conteneur
 // recréé, ou le relais retiré, pendant que Caddy l'envoie à lui compte aussi comme une coupure.
 // Scénarios (clés de `scenario` dans l'état) : nouvelleMalade, constructionEchoue, caddyReloadEchoue, caddyConfigFigee,
-// reseauCoupe, sondeFigee, caddyfileAncien.
+// reseauCoupe, sondeFigee, caddyfileAncien, adminMuet, adminLocalhostMuet (3.0.1 : API d'administration de Caddy).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -95,6 +95,10 @@ function compose(a) {
         }
         if (c[0] === 'caddy' && c[1] === 'reload') { E.caddy.amont = 'app'; noter('caddy → app (sans UPSTREAM_HOST)'); return; }
         if (c[0] === 'wget' && c.join(' ').includes('2019/config')) {
+          // API d'administration : adminMuet = illisible ; adminLocalhostMuet = « localhost » mène à ::1, où Caddy
+          // n'écoute pas (serveur avec IPv6, passage réel du 8 décembre 2026) : seule 127.0.0.1 répond
+          const adresse = (/http:\/\/([^/]+):2019\//.exec(c.join(' ')) || [])[1];
+          if (E.scenario.adminMuet || (E.scenario.adminLocalhostMuet && adresse !== '127.0.0.1')) { code = 1; return; }
           const amont = E.scenario.caddyConfigFigee ? 'app' : E.caddy.amont;
           dire(JSON.stringify({ apps: { http: { servers: { srv0: { routes: [{ handle: [{ handler: 'reverse_proxy', upstreams: [{ dial: amont + ':3000' }] }] }] } } } } }));
           return;

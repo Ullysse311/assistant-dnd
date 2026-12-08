@@ -12,7 +12,7 @@ import {
   Arret, lireConfig, identifiantsOvh, signatureOvh, clientOvh, comparerVersions, lireArchive, planDeploiement,
   creerContexte, deployer, copierSauvegarde, commandeDistante, horodatage, sha256, shq, lireEtat, afficherEtat,
   ESSAI, adresseEssai, composeEssai, caddyEssai, scriptEssai, scriptEffacerEssai, planEssai, commandeTunnel, essai, effacerEssai, etatEssai, main,
-  retour,
+  retour, texteCaddy,
 } from '../../scripts/serveur.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -866,5 +866,81 @@ test('serveur-distant.sh : état de la bascule (version du relais en service) et
       assert.equal(ancien.status, 2);
       assert.match(ancien.stderr, /pas la bascule sans coupure/);
       assert.equal(lireEtat(run(['etat', R]).stdout).bascule_ok, '0');
+    } finally { fs.rmSync(t, { recursive: true, force: true }); }
+  });
+
+// ---------------------------------------------------------------- 3.0.1 : bascule arrêtée le 8 décembre 2026
+test('3.0.1 : plan — bascule arrêtée en phase « bascule » : refermée d’abord si Caddy sert l’ancienne, refus si sa configuration est illisible', () => {
+  const config = lireConfig(JSON.stringify(CONFIG));
+  const archive = { version: '3.0.1', fichier: 'grimoire-v3.0.1.tar.gz' };
+  const ovh = { instantane: { existe: false }, optionInstantane: true };
+  const base = { version_service: '2.13.0', version_code: '3.0.0', bascule: '1', bascule_phase: 'bascule', bascule_ancienne: '2.13.0', bascule_nouvelle: '3.0.0' };
+  const app = planDeploiement({ config, etat: lireEtat(ETAT({ ...base, caddy_admin: '127.0.0.1', caddy_amont_reel: 'app' })), archive, ovh, options: { 'sans-instantane': true } });
+  assert.deepEqual(app.erreurs, []);
+  assert.match(app.avertissements.join(), /s’est arrêtée pendant la bascule et Caddy sert toujours la 2\.13\.0 : update\.sh la refermera d’abord/);
+  const muet = planDeploiement({ config, etat: lireEtat(ETAT({ ...base, caddy_admin: '', caddy_amont_reel: '' })), archive, ovh, options: { 'sans-instantane': true } });
+  assert.match(muet.erreurs.join(), /configuration active de Caddy est illisible \(API d’administration : aucune réponse\)/);
+  const relais = planDeploiement({ config, etat: lireEtat(ETAT({ ...base, caddy_admin: '127.0.0.1', caddy_amont_reel: 'relais' })), archive, ovh, options: { 'sans-instantane': true } });
+  assert.deepEqual(relais.erreurs, []);
+  assert.match(relais.avertissements.join(), /fermera d’abord/);
+  assert.equal(texteCaddy({ caddy_admin: '127.0.0.1', caddy_amont_reel: 'app', caddy_localhost_ipv6: '1', caddy_version: 'v2.10.2', docker_version: '29.1.3' }),
+    'Caddy v2.10.2 : sert « app » ; API d’administration lue par 127.0.0.1 (« localhost » y désigne d’abord ::1) ; Docker 29.1.3');
+  assert.match(texteCaddy({ caddy_admin: '' }), /amont inconnu ; API d’administration muette ; Docker \?/);
+});
+
+test('3.0.1 : serveur-distant.sh — update.sh et lib.sh de l’archive installés avant un update.sh qui ne le fait pas ; Caddy vu de l’intérieur dans l’état',
+  { skip: !BASH && 'bash indisponible', timeout: 60_000 }, () => {
+    const t = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-distant-scripts-'));
+    const R = path.join(t, 'racine');
+    const bin = path.join(t, 'bin');
+    const journaux = path.join(t, 'journaux');
+    const src = path.join(t, 'src', 'grimoire-v3.0.1', 'deploy');
+    for (const d of [path.join(R, 'deploy'), bin, journaux, src]) fs.mkdirSync(d, { recursive: true });
+    // update.sh du serveur : d'avant la 3.0.1 (ne remplace pas ses scripts) ; celui de l'archive le fait
+    fs.writeFileSync(path.join(R, 'deploy', 'update.sh'), '#!/bin/bash\necho "ancien: $*"\nexit 0\n', { mode: 0o750 });
+    fs.writeFileSync(path.join(R, 'deploy', 'lib.sh'), '# ancien\n', { mode: 0o640 });
+    fs.writeFileSync(path.join(R, 'deploy', '.env'), 'DOMAIN=grimoire.exemple.fr\n');
+    fs.writeFileSync(path.join(src, 'update.sh'), '#!/bin/bash\n# GRIMOIRE_SCRIPTS_ARCHIVE\necho "nouveau: $*"\nexit 0\n');
+    fs.writeFileSync(path.join(src, 'lib.sh'), '# nouveau\n');
+    const archive = path.join(t, 'grimoire-v3.0.1.tar.gz');
+    assert.equal(spawnSync('tar', ['-czf', archive, '-C', path.join(t, 'src'), 'grimoire-v3.0.1']).status, 0);
+    fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/bash\nwhile [[ $1 == --* ]]; do shift; done\nnohup "$@" </dev/null >/dev/null 2>&1 &\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'pgrep'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+    // faux docker : Caddy dont l'API d'administration ne répond que par 127.0.0.1 (localhost → ::1)
+    fs.writeFileSync(path.join(bin, 'docker'), [
+      '#!/bin/bash',
+      'if [[ $1 == ps ]]; then [[ "$*" == *service=caddy* ]] && echo caddy-1; [[ "$*" == *service=app* ]] && echo app-1; exit 0; fi',
+      'if [[ $1 == inspect ]]; then echo healthy; exit 0; fi',
+      'if [[ $1 == version ]]; then echo 29.1.3; exit 0; fi',
+      'if [[ $1 == exec && $2 == caddy-1 ]]; then',
+      '  [[ $3 == wget && "$*" == *http://127.0.0.1:2019/config/* ]] && { echo \'{"apps":{"http":{"servers":{"srv0":{"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"app:3000"}]}]}]}}}}}\'; exit 0; }',
+      '  [[ $3 == wget ]] && exit 1',
+      '  [[ $3 == grep ]] && exit 0',
+      '  [[ $3 == caddy ]] && { echo "v2.10.2 h1:abc"; exit 0; }',
+      '  exit 1',
+      'fi',
+      'if [[ $1 == exec ]]; then echo 2.13.0; exit 0; fi',
+      'exit 0', '',
+    ].join('\n'), { mode: 0o755 });
+    const script = fs.readFileSync(path.join(ROOT, 'scripts', 'serveur-distant.sh'), 'utf8');
+    const run = (args) => spawnSync(BASH, ['-s', '--', ...args], { input: script, encoding: 'utf8', timeout: 30_000, env: { ...process.env, PATH: [bin, process.env.PATH].join(path.delimiter), GRIMOIRE_JOURNAUX: journaux, GRIMOIRE_BASCULE_DIR: path.join(t, 'bascule') } });
+    try {
+      const e = lireEtat(run(['etat', R]).stdout);
+      assert.equal(e.caddy_admin, '127.0.0.1');
+      assert.equal(e.caddy_amont_reel, 'app');
+      assert.equal(e.caddy_localhost_ipv6, '1');
+      assert.equal(e.caddy_version, 'v2.10.2');
+      assert.equal(e.docker_version, '29.1.3');
+      const r = run(['lancer', R, archive, '20261208-190000']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /^Scripts de mise à jour de la nouvelle version installés d'abord/m);
+      assert.match(r.stdout, new RegExp(`^nouveau: --archive ${archive.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} --yes$`, 'm'), 'update.sh de l’archive lancé');
+      assert.equal(fs.readFileSync(path.join(R, 'deploy', 'lib.sh'), 'utf8'), '# nouveau\n');
+      assert.equal(fs.statSync(path.join(R, 'deploy', 'update.sh')).mode & 0o777, 0o750, 'droits du script du serveur gardés');
+      assert.equal(fs.statSync(path.join(R, 'deploy', 'lib.sh')).mode & 0o777, 0o640);
+      // ensuite : update.sh le fait lui-même, serveur-distant.sh n'y touche plus
+      const r2 = run(['lancer', R, archive, '20261208-190001']);
+      assert.doesNotMatch(r2.stdout, /installés d'abord/);
+      assert.equal(r2.stdout.trim().split('\n').at(-1), '@@FIN 0');
     } finally { fs.rmSync(t, { recursive: true, force: true }); }
   });
