@@ -828,7 +828,7 @@ function splitView(ctx, id) {
     ctx.ui._mSaid = id;
     setTimeout(() => { if (document.activeElement?.closest?.('.wk-master')) ctx.announce(e.title || ''); }, 0);
   }
-  return `<div class="wk-split" data-key="wk-split">${masterHtml(ctx, id)}<div class="wk-detail" data-key="detail">${page}</div></div>`;
+  return `<div class="wk-md" data-key="wk-md">${masterHtml(ctx, id)}<div class="wk-detail" data-key="detail">${page}</div></div>`;
 }
 
 /** Rendu commun (vue « wiki » et route générique « e »). */

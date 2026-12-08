@@ -114,7 +114,7 @@ def t_wiki(b):
     c = cid(p)
     go(p, f'#/c/{c}/wiki'); p.wait_for_selector('.wk-card', timeout=10000); settle(p, 500)
     p.locator('.wk-card').first.click()
-    p.wait_for_selector('.wk-split .wk-master .wk-mitem', timeout=8000); settle(p, 600)
+    p.wait_for_selector('.wk-md .wk-master .wk-mitem', timeout=8000); settle(p, 600)
     first = p.locator('.wk-head h1').inner_text().strip()
     h1 = p.evaluate('location.hash')
     assert '/wiki/' in h1, h1
@@ -142,10 +142,10 @@ def t_wiki(b):
     # retour arrière : l'entrée précédente, liste toujours là
     p.go_back(); p.wait_for_function(f"location.hash === {repr(h1)}", timeout=6000); settle(p, 700)
     assert p.locator('.wk-head h1').inner_text().strip() == first
-    assert p.locator('.wk-split .wk-master').count() == 1
+    assert p.locator('.wk-md .wk-master').count() == 1
     # tablette : même maître-détail ; téléphone : la page seule, comme avant
     resize(p, 1024, 768)
-    assert p.locator('.wk-split .wk-master').count() == 1
+    assert p.locator('.wk-md .wk-master').count() == 1
     no_overflow(p, 'wiki 1024')
     SHOTS.append(shot(p, 'mep_wiki_1024'))
     resize(p, 390, 844)

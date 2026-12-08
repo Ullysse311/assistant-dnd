@@ -1,7 +1,7 @@
-/* Base commune en maître-détail (3.0) : UX3 au PC (≥ 1180 px), UX4 à la tablette (768 à 1179 px). Une entrée ouverte
+/* Base commune en maître-détail (3.0, classe wk-md : wk-split est le partage du butin) : UX3 au PC (≥ 1180 px), UX4 à la tablette (768 à 1179 px). Une entrée ouverte
    (#/c/<cid>/wiki/<id>) montre la liste à gauche (recherche, type, entrée sélectionnée marquée) et l'entrée à droite ;
    la liste reste à l'écran pendant la lecture (collante, défile seule). Au téléphone : l'entrée seule, comme avant. */
-.wk-split { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.wk-md { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .wk-master { position: sticky; top: calc(var(--top-h, 64px) + 12px); display: flex; flex-direction: column; gap: 10px; padding: 12px; max-height: calc(100dvh - var(--top-h, 64px) - 32px); min-height: 0; }
 .wk-master-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wk-master-h h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-2, 1.1rem); min-width: 0; }
@@ -24,7 +24,7 @@
 .wk-detail { min-width: 0; }
 /* l'entrée garde sa colonne d'à-côté seulement quand il reste la place (sinon une seule colonne sous l'en-tête) */
 @media (min-width: 1100px) and (max-width: 1439px) {
-  .wk-split .wk-page { display: flex; flex-direction: column; align-items: stretch; }
-  .wk-split .wk-aside { position: static; }
+  .wk-md .wk-page { display: flex; flex-direction: column; align-items: stretch; }
+  .wk-md .wk-aside { position: static; }
 }
-@media print { .wk-split { display: block; } .wk-master { display: none; } }
+@media print { .wk-md { display: block; } .wk-master { display: none; } }

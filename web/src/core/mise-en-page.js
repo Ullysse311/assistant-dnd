@@ -61,12 +61,32 @@ export const wikiSplit = (t, viewId) => viewId === 'wiki' && (t === 'pc' || t ==
 
 /* ------------------------------------------------------------ redessin au changement de palier */
 let watching = null;
-/** Redessine (render) quand la fenêtre change de palier. Une seule écoute par page. */
+/** Attente (ms) avant de redessiner : un palier qui revient aussitôt (capture d'écran, fenêtre qu'on redimensionne) ne redessine pas. */
+export const TIER_SETTLE_MS = 150;
+/**
+ * Redessine (render) quand la fenêtre change de palier, une fois le palier stable. Une seule écoute par page.
+ * Un formulaire de l'écran en cours de saisie (champ modifié depuis le dernier rendu : `data-saisie`) n'est pas redessiné :
+ * un rendu remettrait ses listes et ses cases à la valeur enregistrée ; le prochain rendu prendra le nouveau palier.
+ */
 export function watchTier(render) {
   const w = win();
   if (!w || watching || typeof w.matchMedia !== 'function') return;
   let last = tier();
-  const check = () => { const t = tier(); if (t !== last) { last = t; render(); } };
+  let timer = 0;
+  const d = w.document;
+  const saisie = (e) => { const f = e.target?.closest?.('#view form'); if (f && !f.hasAttribute('data-saisie')) f.setAttribute('data-saisie', ''); };
+  d?.addEventListener?.('input', saisie, true);
+  d?.addEventListener?.('change', saisie, true);
+  const check = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const t = tier();
+      if (t === last) return;
+      last = t;
+      if (d?.querySelector?.('#view form[data-saisie]')) return;
+      render();
+    }, TIER_SETTLE_MS);
+  };
   watching = [`(min-width: ${BREAKS.tablet}px)`, `(min-width: ${BREAKS.pc}px)`, '(max-height: 499px)'].map((q) => {
     const m = w.matchMedia(q);
     m.addEventListener?.('change', check);

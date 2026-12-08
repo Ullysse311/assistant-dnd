@@ -70,11 +70,21 @@ function recevoir(raw) {
     return;
   }
   if (m.t === 'prefs') {
-    // la copie locale des réglages (même stockage pour toutes les fenêtres) est plus récente : on la relit
-    const me = getMe();
-    if (!me) return;
-    appliquant = true;
-    try { setMe({ ...me }); } finally { appliquant = false; }
+    // la copie locale des réglages (même stockage pour toutes les fenêtres) est plus récente : on la relit. Le stockage
+    // local passe d'une fenêtre à l'autre un peu après le message (processus distincts) : on attend qu'il soit à jour
+    // (au plus une seconde), sinon on relirait l'ancienne valeur et le changement serait perdu jusqu'au suivant.
+    const appliquer = () => {
+      const me = getMe();
+      if (!me) return;
+      appliquant = true;
+      try { setMe({ ...me }); } finally { appliquant = false; }
+    };
+    let essais = 0;
+    const attendre = () => {
+      if ((Number(userPrefs()._at) || 0) >= m.at || ++essais > 20) appliquer();
+      else setTimeout(attendre, 50);
+    };
+    attendre();
     return;
   }
   if (m.t === 'selection') {

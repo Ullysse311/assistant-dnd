@@ -63,6 +63,8 @@ def t_keys(b):
 @test('i18n : termes de jeu (bilingue en français, anglais seul en anglais), formats de date et de nombre')
 def t_terms(b):
     ctx, p = new_page(b)
+    # 3.0 (UX13) : le dictionnaire anglais arrive à la demande ; setLang('en') bascule seulement quand il est là
+    p.evaluate("() => window.__GDG.i18nx.loadLang('en')")
     r = p.evaluate('''() => { const { setLang } = window.__GDG.i18n; const out = {};
       const m = window.__GDG.i18nx; setLang('fr');
       out.fr = m.term('Cunning Action', 'Action rusée'); out.frText = m.termText('Cunning Action', 'Action rusée');
