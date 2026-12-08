@@ -274,6 +274,8 @@ Pour confirmer : ton mot de passe, un code de ton appli d'authentification (ou u
 
 Sans réseau, tes saisies attendent dans une file et partent au retour de la connexion, sans doublon. Si l'appli redémarre sans réseau, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart seule. Les écrans moins courants (carte, réglages, base commune…) se téléchargent à leur première ouverture ; après une première visite avec du réseau, l'appli les garde tous sur ton appareil. Un écran pas encore mis de côté le dit : rouvre-le avec du réseau.
 
+Pour aller plus vite, l'appli prépare l'écran visé dès que ton doigt se pose sur un lien (ou que la souris s'y arrête) ; s'il n'est pas encore prêt, l'écran d'avant reste affiché un court instant au lieu d'un écran vide. Les images envoyées dans la campagne apparaissent d'abord floues, dans leurs couleurs, puis nettes dès qu'elles sont arrivées. En mode économie de données (ou en 2G), rien n'est préparé à l'avance.
+
 | Touche | Effet |
 | --- | --- |
 | Ctrl+K (⌘K) | barre de commande |

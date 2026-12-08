@@ -274,6 +274,8 @@ To confirm: your password, a code from your authenticator app (or a backup code,
 
 Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates. If the app restarts with no network, it shows "No network" (you are not signed out) and recovers on its own. Less common screens (map, settings, campaign wiki…) download the first time you open them; after a first visit with a network, the app keeps them all on your device. A screen not saved yet says so: open it again with a network.
 
+To feel faster, the app prepares the next screen as soon as your finger touches a link (or your mouse rests on it); if it is not ready yet, the previous screen stays a brief moment instead of an empty one. Images uploaded to the campaign first appear as a blur of their colours, then sharp as soon as they have arrived. In data saver mode (or on 2G), nothing is prepared ahead.
+
 | Key | What it does |
 | --- | --- |
 | Ctrl+K (⌘K) | command bar |
