@@ -116,7 +116,7 @@ def t_lumiere(b):
         cn.close(); cj.close()
 
 
-@test('monde-atlas · fond animé : vivant sur l’accueil (WebGL, couleurs sûres), coupé par les animations réduites et par le réglage', real=True)
+@test('monde-atlas · fond animé : vivant sur l’accueil (WebGL, couleurs sûres), coupé par les animations réduites, l’économie d’énergie et le réglage', real=True)
 def t_fond(b):
     cj, pj = new_page(b, w=1366, h=900, real=True, lang='fr', reduced=False, query='?e2e=1&fond')
     login(pj, 'julien')
@@ -157,6 +157,15 @@ def t_fond(b):
         pj.click('label:has(input[name="lm-fond"][value="off"])'); settle(pj, 300)
         go(pj, f'#/c/{cid}/dashboard'); settle(pj, 600)
         assert pj.locator('canvas#fv').count() == 0, 'réglage Coupé'
+        # économie d'énergie : batterie à 15 % sans charge → fond fixe ; l'appareil branché, le fond revient (en direct)
+        if gl2:
+            pj.evaluate("localStorage.removeItem('gdg.fond')")
+            cj.add_init_script("""(() => { const b = new EventTarget(); b.charging = false; b.level = 0.15; window.__batt = b;
+              Object.defineProperty(navigator, 'getBattery', { configurable: true, value: () => Promise.resolve(b) }); })()""")
+            pj.reload(); pj.wait_for_selector('.view-dashboard', timeout=8000); settle(pj, 900)
+            assert pj.locator('canvas#fv').count() == 0, 'batterie faible, pas en charge : fond fixe'
+            pj.evaluate("() => { window.__batt.charging = true; window.__batt.dispatchEvent(new Event('chargingchange')); }")
+            pj.wait_for_selector('canvas#fv', state='attached', timeout=6000)
         clean(pj); assert_clean(pj, 'joueur')
     finally:
         pj.evaluate("localStorage.removeItem('gdg.fond')")

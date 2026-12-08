@@ -371,7 +371,7 @@ export const cas = [
     etapes: [
       'Le MJ fait passer l’heure de jeu à la nuit et choisit la pluie (Choisir le temps)',
       'L’accueil de chacun se teinte (contraste AA) et la pluie y tombe, comme sur l’écran de table',
-      'Le fond animé suit la famille du thème ; il est coupé par les animations réduites et par le réglage',
+      'Le fond animé suit la famille du thème ; il est coupé par les animations réduites, l’économie d’énergie (batterie faible) et le réglage',
     ],
     attendu: 'lumiereDuMonde() garde sa forme v: 1 (lue par la carte) ; jamais de texte sous AA ; rien d’animé sans mouvement permis',
     elements: [

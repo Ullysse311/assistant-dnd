@@ -1,7 +1,7 @@
 // 3.1 (lot 6, VP12) lumière du monde côté client : teinte des fonds à clarté égale, calque fixe de la météo
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { valeursTeintees, styleFixe, TOKENS } from '../../web/src/core/lumiere-logique.js';
+import { valeursTeintees, styleFixe, economieEnergie, TOKENS } from '../../web/src/core/lumiere-logique.js';
 import { TEINTES, EFFETS } from '../../shared/lumiere.js';
 
 const theme = { '--bg': 'oklch(.97 .01 90)', '--surface': 'oklch(.99 .005 90)', '--surface2': 'oklch(.95 .01 90)', '--texture': 'url(x), linear-gradient(red, red)',
@@ -34,4 +34,14 @@ test('calque fixe de la météo : couleur et opacité données (jamais plus), sa
     }
   }
   assert.ok(!/NaN/.test(styleFixe({ genre: 'pluie', force: 0.6 }, [300, -4, 'x'], 3)));
+});
+
+test('économie d’énergie : batterie à 20 % ou moins et pas en charge ; en charge, pleine, ou API absente : non', () => {
+  assert.equal(economieEnergie({ charging: false, level: 0.15 }), true);
+  assert.equal(economieEnergie({ charging: false, level: 0.2 }), true);
+  assert.equal(economieEnergie({ charging: false, level: 0.21 }), false);
+  assert.equal(economieEnergie({ charging: true, level: 0.05 }), false);
+  assert.equal(economieEnergie({ level: 0.05 }), false, 'état de charge inconnu : rien n’est coupé');
+  assert.equal(economieEnergie(null), false);
+  assert.equal(economieEnergie(undefined), false);
 });

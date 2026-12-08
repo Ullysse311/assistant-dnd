@@ -16,7 +16,7 @@ import { store } from './store.js';
 import { route } from './router.js';
 import { motionLevel, onTheme } from './theme.js';
 import { lumiereDuMonde as calculer, cleLumiere, TEINTES } from '../../../shared/lumiere.js';
-import { valeursTeintees, styleFixe, TOKENS } from './lumiere-logique.js';
+import { valeursTeintees, styleFixe, economieEnergie, TOKENS } from './lumiere-logique.js';
 import { teinteEffet } from './fond-vivant-logique.js';
 
 let derniere = null; // dernière lumière appliquée (campagne affichée ou écran de table)
@@ -32,6 +32,7 @@ const CLE_FOND = 'gdg.fond';
 const CLE_LENT = 'gdg.fond.lent';
 const LENT_JOURS = 30;
 let echec = false; // le fond n'a pas pu s'animer pendant cette visite (pas de WebGL utilisable, contexte perdu, trop lent)
+let batterieFaible = false; // économie d'énergie : batterie faible et pas en charge (relevé par surveillerBatterie)
 const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const ecrire = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* stockage refusé */ } };
 
@@ -61,6 +62,7 @@ export function fondAnime() {
   if (echec) return false;
   const c = /** @type {any} */ (navigator).connection;
   if (c?.saveData) return false; // économie de données demandée par l'appareil
+  if (batterieFaible) return false; // économie d'énergie : batterie faible, appareil pas en charge
   if (/[?&](e2e|mock)\b/.test(location.search) && !/[?&]fond\b/.test(location.search)) return false; // tests : seulement sur demande
   return webgl2();
 }
@@ -193,10 +195,23 @@ export function synchroniser() {
   } else if (source === 'campagne') { appliquerLumiere(null); poserFond(null); }
 }
 
+/** Économie d'énergie (charte du lot 6) : batterie à 20 % ou moins et pas en charge → fond fixe, suivi en direct. */
+function surveillerBatterie() {
+  try {
+    /** @type {any} */ (navigator).getBattery?.().then((b) => {
+      const maj = () => { const f = economieEnergie(b); if (f !== batterieFaible) { batterieFaible = f; synchroniser(); } };
+      maj();
+      b.addEventListener?.('chargingchange', maj);
+      b.addEventListener?.('levelchange', maj);
+    }).catch(() => {});
+  } catch (e) { /* API absente (Firefox, Safari) : la mesure des images par seconde reste le garde-fou */ }
+}
+
 let installe = false;
 export function installerLumiere() {
   if (installe || typeof document === 'undefined') return;
   installe = true;
+  surveillerBatterie();
   const prev = app.onRendered;
   app.onRendered = (main) => { try { prev?.(main); } finally { try { synchroniser(); } catch (e) { console.error(e); } } };
   // thème ou ambiance de nuit changés : la teinte se recalcule sur les nouveaux jetons

@@ -39,3 +39,11 @@ export function styleFixe(effet, rgb, a, grand = false) {
   const pente = Math.round(100 + (Number(effet.vent) || 0) * 30);
   return `background-image:repeating-linear-gradient(${pente}deg, ${c(1)} 0 ${e > 1 ? 2 : 1}px, transparent ${e > 1 ? 2 : 1}px ${Math.round(22 * e)}px);background-size:${Math.round(60 * e)}px ${Math.round(140 * e)}px`;
 }
+
+/**
+ * Économie d'énergie : l'appareil n'est pas en charge et sa batterie est à 20 % ou moins (état de l'API Battery Status).
+ * @param {{ charging?: boolean, level?: number } | null | undefined} b
+ */
+export function economieEnergie(b) {
+  return !!b && b.charging === false && Number.isFinite(b.level) && Number(b.level) <= 0.2;
+}
