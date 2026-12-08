@@ -1469,8 +1469,9 @@ H.itemAdd = (s, a, ctx) => {
   // valeur dans une autre pièce (« 5 pa ») : convertie en po
   let value = a.value;
   if (value !== undefined && value !== null && value !== '' && a.unit && a.unit !== 'gp') value = Number(value) * COIN_CP[coin(a.unit, ctx)] / 100;
-  const v2 = ['desc', 'description', 'weight', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId'].some((k) => a[k] !== undefined && a[k] !== null && a[k] !== '');
-  const same = s.inventory.filter((x) => norm(x.name) === norm(name) || (en && norm(x.nameEn) === norm(en)) || (x.nameEn && norm(x.nameEn) === norm(name)));
+  const v2 = ['desc', 'description', 'weight', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId', 'unidentified'].some((k) => a[k] !== undefined && a[k] !== null && a[k] !== '');
+  // 3.1 (JO11) : un objet non identifié ne se fusionne jamais avec un autre (chacun a son vrai objet caché)
+  const same = s.inventory.filter((x) => !x.unidentified && (norm(x.name) === norm(name) || (en && norm(x.nameEn) === norm(en)) || (x.nameEn && norm(x.nameEn) === norm(name))));
   // B-20 : on ne fusionne qu'un objet de même nom ET de même catégorie (sans caractéristiques v2 nouvelles)
   const ex = !v2 && !a.bonuses ? same.find((x) => !a.cat || x.cat === a.cat) : null;
   if (ex) {
@@ -1496,7 +1497,7 @@ H.itemAdd = (s, a, ctx) => {
 };
 /** Champs acceptés par itemAdd (les autres sont signalés, B-01). */
 const ITEM_ADD_KEYS = new Set(['id', 'name', 'nom', 'nameEn', 'en', 'qty', 'qte', 'cat', 'note', 'tracked', 'suivi', 'value', 'valeur', 'unit', 'cost', 'amount', 'query',
-  'desc', 'description', 'weight', 'poids', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId', 'bonuses']);
+  'desc', 'description', 'weight', 'poids', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId', 'bonuses', 'unidentified', 'unknownId', 'identify']);
 /** Retire ce qui pointe vers un objet disparu du sac : harmonisation, bonus liés (sauf ceux du MJ). */
 function dropItemRefs(s, id) {
   s.attuned = s.attuned.filter((x) => x !== id);
@@ -1607,7 +1608,7 @@ H.itemRemove = (s, a, ctx) => {
 // 2.4 (lot 3, J4) : « Donner à… ». L'objet quitte le sac avec ses effets déclarés (bonus liés à l'objet, sauf ceux du MJ) ;
 // le serveur garde ce qui part (data) et le remet par itemReceive chez celui qui accepte, ou chez le donneur s'il est refusé.
 // Ni « équipé » ni l'harmonisation ne suivent : celui qui reçoit équipe ou s'harmonise lui-même.
-const GIFT_KEYS = ['name', 'nameEn', 'cat', 'note', 'tracked', 'value', 'desc', 'weight', 'rarity', 'attunement', 'charges', 'weapon', 'armor', 'entryId'];
+const GIFT_KEYS = ['name', 'nameEn', 'cat', 'note', 'tracked', 'value', 'desc', 'weight', 'rarity', 'attunement', 'charges', 'weapon', 'armor', 'entryId', 'unidentified', 'unknownId', 'identify'];
 const BONUS_GIFT_KEYS = ['target', 'value', 'label', 'note', 'requires', 'perLevel'];
 H.itemGive = (s, a, ctx) => {
   const { t, lang } = ctx;

@@ -18,6 +18,7 @@ import { creatureName, creatureHpState, wildFormOf } from '../../shared/creature
 import * as followersSvc from './followers.js';
 import { appliquerPv } from '../../shared/attaque-monstre.js';
 import * as direct from './combat-direct.js'; // 3.0 (lot 4, MJ2 et JO3) : tour de monstre en un geste, réactions hors tour
+import { autourCombat, noterDebutCombat } from './journal-fiche.js'; // 3.1 (lot 5, BK4) : chaque opération au journal
 
 await loadRules().catch(() => null); // moteur de règles chargé une fois (CA calculée des personnages joueurs, audit 2.0 N26)
 /** CA d'un personnage joueur : celle du moteur (armure, bouclier, bonus sourcés, bonus du MJ), sinon celle de la fiche. */
@@ -303,6 +304,7 @@ export function start(ctx, actor, { name = '', combatants = [] } = {}) {
   state.turn = 0;
   state.log.push({ t, code: 'start', p: {}, by: actor.userId });
   ctx.db.prepare("INSERT INTO combats (id, campaign_id, state, status, version, created_by, created_at, updated_at) VALUES (?, ?, ?, 'active', 1, ?, ?, ?)").run(id, actor.campaignId, toJson(state), actor.userId, t, t);
+  noterDebutCombat(ctx, actor, { id, campaign_id: actor.campaignId, state: toJson(state) });
   publish(ctx, actor.campaignId, id, 'created');
   return get(ctx, actor, id);
 }
@@ -425,6 +427,18 @@ async function pcConditions(ctx, actor, c, args) {
  * @param {{ ifVersion?: number }} [options]
  */
 export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
+  // 3.1 (BK4) : l'opération au journal du combat (lignes ajoutées, PV, tour en cours), sans rien changer à son contrat
+  return autourCombat(ctx, actor, id, action, args, () => opInterne(ctx, actor, id, action, args, { ifVersion }));
+}
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {any} action
+ * @param {Record<string, any>} [args]
+ * @param {{ ifVersion?: number }} [options]
+ */
+async function opInterne(ctx, actor, id, action, args = {}, { ifVersion } = {}) {
   const row = rowOf(ctx, actor, id);
   if (row.status !== 'active' && action !== 'reopen') throw bad('Ce combat est terminé.');
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Le combat a changé entre-temps.', { current: project(ctx, actor, row) });
@@ -459,13 +473,13 @@ export async function op(ctx, actor, id, action, args = {}, { ifVersion } = {}) 
       await creatureFromCombat(ctx, actor, c, args);
       const { hp: _h, damage: _d, ac: _a, log: _l, ...rest } = args;
       if (Object.keys(rest).length <= 1) { publish(ctx, actor.campaignId, id, 'updated'); return get(ctx, actor, id); }
-      return op(ctx, actor, id, 'update', rest, {});
+      return opInterne(ctx, actor, id, 'update', rest, {});
     }
     if (c.follower && (args.hp !== undefined || args.damage !== undefined || args.ac !== undefined)) {
       followersSvc.fromCombat(ctx, actor, c.follower.id, args);
       const { hp: _h, damage: _d, ac: _a, log: _l, ...rest } = args;
       if (Object.keys(rest).length <= 1) { publish(ctx, actor.campaignId, id, 'updated'); return get(ctx, actor, id); }
-      return op(ctx, actor, id, 'update', rest, {});
+      return opInterne(ctx, actor, id, 'update', rest, {});
     }
   }
   if (direct.DIRECT_OPS.includes(action)) return direct.op(ctx, actor, row, s, action, args || {});

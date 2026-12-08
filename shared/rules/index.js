@@ -11,7 +11,7 @@ export {
 export { statsMoteur, memoireMoteur, cleExacte, copieExacte } from './incremental.js';
 // 2.0 (chantier B1) : bonus sourcés, objets v2, effets sur les jets, attaques, aptitudes, XP, initiative des monstres
 export { BONUS_TARGETS, BONUS_SOURCES, isBonusTarget, normTarget, targetLabel, sourceLabel, preserveGmBonuses } from './bonuses.js';
-export { WEAPONS, ARMOR_RULES, CLASS_TRAINING, srdWeapon, srdArmor, potionExpr, training } from './items.js';
+export { WEAPONS, ARMOR_RULES, CLASS_TRAINING, srdWeapon, srdArmor, potionExpr, training, IDENTIFY_WAYS, UNKNOWN_ITEM_NAME, unknownItem, revealedItem } from './items.js';
 export { rollMods, modsLabel } from './effects.js';
 export { FEATURES, featureList } from './features.js';
 export { XP_THRESHOLDS, levelForXp, effectiveXp } from './xp.js';

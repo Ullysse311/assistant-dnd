@@ -66,8 +66,9 @@ export const DOMAINES = {
     nom: { fr: 'Personnages', en: 'Characters' },
     role: 'Fiches de personnage et tout ce qui les modifie par le moteur de règles (actions, annulation, versions de règles de '
       + '2014, créatures, marques et bonus du MJ, expérience, dons entre joueurs, intermèdes), fiche calculée pour Claude, '
-      + 'chronique du personnage.',
-    services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime'],
+      + 'chronique du personnage, journal des gestes et frise de la fiche, objets non identifiés.',
+    services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime', 'journal-fiche',
+      'objets-inconnus'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'rulesSync'],
@@ -75,6 +76,8 @@ export const DOMAINES = {
       chronicle: ['forBook'],
       // suppression d'un compte : ses dons en attente sont refusés
       gifts: ['decline'],
+      // 3.1 (BK4) : chaque opération du combat au journal ; journal d'une campagne dans son archive
+      'journal-fiche': ['autourCombat', 'depuisArchive', 'noterDebutCombat', 'pourArchive'],
       // fiche calculée envoyée à l'IA dans l'appli
       sheetsummary: ['computed', 'registers', 'reserves', 'reservesText'],
     },
@@ -90,8 +93,8 @@ export const DOMAINES = {
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],
-      // rencontres et salles de donjon (MJ) lancées dans le combat
-      combat: ['current', 'op', 'start'],
+      // rencontres et salles de donjon (MJ) lancées dans le combat ; lignes du journal du combat rédigées (journal-fiche)
+      combat: ['current', 'logText', 'op', 'start'],
       // écran de table : ambiance (MJ) ; jetons et invitations retirés avec un compte ou une campagne
       display: ['actorOf', 'dropDeadInvites', 'list', 'resolve', 'revokeByCreator'],
       // suppression par la route commune des entrées (entryremove)

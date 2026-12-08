@@ -178,6 +178,47 @@ export function weaponProficient(s, w, tr = training(s)) {
 
 // ------------------------------------------------------------ objets v2 : champs facultatifs
 const RARITIES = ['common', 'uncommon', 'rare', 'very-rare', 'legendary', 'artifact', 'varies'];
+/** Moyens d'identifier un objet inconnu laissés au joueur (JO11) : repos court passé à l'étudier, sort Identify. */
+export const IDENTIFY_WAYS = Object.freeze(['study', 'spell']);
+/** Nom générique d'un objet non identifié, dans les deux langues (le nom n'est jamais celui du vrai objet). */
+export const UNKNOWN_ITEM_NAME = Object.freeze({ fr: 'Objet inconnu', en: 'Unknown item' });
+
+/**
+ * Objet générique posé dans le sac pour un objet non identifié (JO11) : ce que l'on voit à l'œil (catégorie, poids,
+ * apparence décrite par le MJ, profil d'arme ou d'armure de base s'il se voit), jamais le nom, la rareté, les charges ni
+ * les effets du vrai. look : { cat?, weight?, desc?, qty?, base? (arme ou armure du SRD visible) }.
+ * @param {Record<string, any>} look
+ * @param {{ unknownId: string, identify?: string[] }} o
+ */
+export function unknownItem(look = {}, o) {
+  const it = { name: UNKNOWN_ITEM_NAME.fr, nameEn: UNKNOWN_ITEM_NAME.en, qty: Math.max(1, Math.min(99, int(look.qty, 1))), cat: str(look.cat) || 'misc', unidentified: true, unknownId: o.unknownId, identify: o.identify || [] };
+  const wt = num(look.weight);
+  if (wt !== null && wt >= 0) it.weight = Math.round(Math.min(wt, 10000) * 100) / 100;
+  if (str(look.desc)) it.desc = str(look.desc).slice(0, 600);
+  if (str(look.base)) {
+    const w = srdWeapon(str(look.base)), a = !w ? srdArmor(str(look.base)) : null;
+    if (w) it.weapon = { srd: w.id, die: w.die, ...(w.versatile ? { versatile: w.versatile } : {}), dmgType: w.type, props: [...w.props], category: w.cat, kind: w.kind, ...(w.range ? { range: w.range } : {}), mastery: w.mastery };
+    else if (a) it.armor = { srd: a.id, type: a.type };
+  }
+  return it;
+}
+/** Champs du vrai objet (secret du MJ) recopiés à la révélation. */
+const SECRET_KEYS = ['name', 'nameEn', 'cat', 'note', 'value', 'desc', 'weight', 'rarity', 'attunement', 'charges', 'weapon', 'armor', 'entryId'];
+/**
+ * L'objet révélé (JO11) : le vrai objet (secret) à la place de l'objet générique, qui garde son identifiant, sa
+ * quantité et « équipé » ; plus aucune marque d'objet inconnu. Pur : `ph` n'est pas modifié.
+ * @param {Record<string, any>} ph objet générique du sac
+ * @param {Record<string, any>} secret vrai objet (format d'itemAdd)
+ */
+export function revealedItem(ph, secret) {
+  const out = { id: ph.id, qty: ph.qty ?? 1 };
+  for (const k of SECRET_KEYS) if (secret?.[k] !== undefined && secret[k] !== null && secret[k] !== '') out[k] = typeof secret[k] === 'object' ? JSON.parse(JSON.stringify(secret[k])) : secret[k];
+  if (!out.name) out.name = ph.name;
+  if (!out.cat) out.cat = ph.cat || 'misc';
+  if (out.weight === undefined && ph.weight !== undefined) out.weight = ph.weight;
+  if (ph.equipped) out.equipped = true;
+  return out;
+}
 function normWeaponFields(w) {
   if (!w || typeof w !== 'object') return null;
   const o = {};
@@ -237,6 +278,14 @@ export function normItemV2(o, it) {
   const a = normArmorFields(it.armor);
   if (a) o.armor = a;
   if (str(it.entryId)) o.entryId = str(it.entryId).slice(0, 80);
+  // 3.1 (lot 5, JO11) : objet non identifié donné par le MJ : la fiche ne porte que l'objet générique (« Objet inconnu »,
+  // ce qui se voit à l'œil) et le lien vers le vrai, gardé par le serveur (unidentified_items) ; jamais son nom ni ses effets
+  if (it.unidentified === true) {
+    o.unidentified = true;
+    if (str(it.unknownId)) o.unknownId = str(it.unknownId).slice(0, 40);
+    const ways = Array.isArray(it.identify) ? it.identify.filter((w) => IDENTIFY_WAYS.includes(w)) : [];
+    if (ways.length) o.identify = [...new Set(ways)];
+  }
   return o;
 }
 /** Applique une modification (champs v2) à un objet existant ; null ou '' efface un champ. */
