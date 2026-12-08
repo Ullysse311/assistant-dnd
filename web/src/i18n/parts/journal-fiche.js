@@ -34,6 +34,7 @@ const fr = {
   'jf.frise.undo': 'Annuler',
   'jf.frise.revertUndone': 'Retour annulé.',
   'jf.frise.tooOld': 'Ce moment est trop ancien pour y revenir : choisis-en un plus récent.',
+  'jf.redo.stale': 'Rien à rétablir : la fiche a changé depuis l’annulation.',
   'jf.frise.levelOnly': 'Niveau {b}',
   // genres d'un moment (libellé de repli)
   'jf.k.created': 'Création du personnage',
@@ -161,6 +162,7 @@ const fr = {
   'jf.i.spell': 'J’ai lancé {spell} sur lui',
   'jf.i.none': 'Seul le MJ peut révéler cet objet.',
   'jf.i.ok': 'Identifier',
+  'jf.i.received': '{name} a reçu un objet inconnu.',
   'jf.i.done': 'Objet identifié : {name}',
 };
 const en = {
@@ -195,6 +197,7 @@ const en = {
   'jf.frise.undo': 'Undo',
   'jf.frise.revertUndone': 'Going back undone.',
   'jf.frise.tooOld': 'This moment is too old to go back to: choose a more recent one.',
+  'jf.redo.stale': 'Nothing to redo: the sheet has changed since the undo.',
   'jf.frise.levelOnly': 'Level {b}',
   'jf.k.created': 'Character created',
   'jf.k.level': 'New level',
@@ -315,6 +318,7 @@ const en = {
   'jf.i.spell': 'I cast {spell} on it',
   'jf.i.none': 'Only the GM can reveal this item.',
   'jf.i.ok': 'Identify',
+  'jf.i.received': '{name} received an unknown item.',
   'jf.i.done': 'Item identified: {name}',
 };
 export default { fr, en };

@@ -245,6 +245,11 @@ Le module **Plan de session en scènes** s'éteint dans **Réglages → Modules*
 
 Le bilan se rouvre plus tard : **Bilan du dernier combat** sur l'écran du MJ, ou la carte **Combats terminés** (les 5 derniers, bouton **Bilan**) dans **Ce soir → Combat** quand aucun combat n'est en cours.
 
+### Bilan par combattant
+<!-- aide: bilan-combat -->
+
+Sous le bilan, **Par combattant** (3.1) donne pour chacun les dégâts **infligés**, **reçus** et les **soins**, avec le total. Tout est lu dans le journal du combat : chaque coup compte une fois, un geste annulé ne compte pas, et les dégâts infligés vont au combattant dont c'était le tour (un coup qu'on se donne pendant son propre tour n'est infligé par personne). Un joueur ne voit dans son bilan ni les lignes secrètes ni les PV d'un personnage qui ne lui sont pas montrés.
+
 ## 4. XP, jalons et bonus du MJ
 <!-- aide: xp -->
 
@@ -401,6 +406,20 @@ Dans la **Base commune**, une fiche de type objet a un formulaire **Caractérist
 - **Donner** : **Ajouter à un butin** (existant, ou **Nouveau butin** publié au groupe), ou **Révéler la fiche**.
 - Les joueurs touchent **Prendre** (sur la fiche ou la ligne de butin) : l'objet arrive dans leur sac, relié à sa fiche, avec seulement les effets que tu as déclarés (lisibles : « Vitesse de nage +9 m »). Rien ne s'applique hors du sac d'un personnage. **Prendre** n'apparaît pas à qui n'a pas de personnage actif (toi, en général).
 - Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin.
+
+### Objets non identifiés
+<!-- aide: objets-inconnus -->
+
+Sur la fiche d'un personnage ouverte depuis ton écran du MJ, **Objets inconnus** (3.1) → **Donner un objet inconnu** :
+
+- **Le vrai objet (caché au joueur)** : nom (un objet du SRD est reconnu), catégorie, rareté, harmonisation, description et effets (un bonus par ligne : cible et valeur).
+- **Ce que voit le joueur** : apparence, catégorie visible, poids, arme ou armure qui se voit.
+- **Avant l'identification** : **Effets inactifs** (aucun bonus), ou **Effets actifs mais cachés** (les bonus s'appliquent sous le nom « Effet inconnu » : le joueur voit un nombre changer, jamais l'objet).
+- **Le joueur peut l'identifier** en l'étudiant pendant un Short Rest (Repos court), avec le sort Identify (Identification) ; sans moyen coché, toi seul le révèles.
+
+Le joueur ne voit que « Objet inconnu », nulle part le nom, la rareté ni les effets (fiche, historique, frise, recherche, exports, connecteur Claude) : le vrai objet reste sur le serveur jusqu'à son identification. La liste te montre ses objets inconnus avec leur vrai nom et leur état (**Caché**, **Identifié**, **Plus dans un sac**) : **Révéler** (le vrai objet apparaît dans son sac avec ses effets), **Activer les effets** / **Couper les effets**, **Reprendre** (il quitte le sac). Les autres MJ de la campagne voient la même liste ; les autres joueurs, l'invité et l'écran de table n'en savent rien. Identifier ne s'annule pas, et une annulation du joueur ne reprend pas un objet que tu lui as donné.
+
+À côté, **Frise** ouvre l'histoire de la fiche (si le joueur te la montre en entier ; sinon ses niveaux) : voir la fiche à un moment, comparer deux moments. Revenir à un moment reste un geste du joueur.
 
 ## 8. Expéditions, chroniqueur et équité
 <!-- aide: expeditions dispos intermedes -->

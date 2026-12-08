@@ -18,10 +18,14 @@ export const cas = [
       'route:GET /campaigns/:cid/characters/:id/timeline',
       'route:GET /campaigns/:cid/characters/:id/timeline/state',
       'route:GET /campaigns/:cid/characters/:id/timeline/compare',
+      'aide:frise',
     ],
     verifie_par: [
+      'QA3',
       'QA4',
       'unit:test/server/journal-fiche.test.js',
+      'unit:test/web/frise.test.js',
+      'e2e:test_journal_fiche.py',
     ],
   },
   {
@@ -39,8 +43,11 @@ export const cas = [
       'route:POST /campaigns/:cid/characters/:id/redo',
     ],
     verifie_par: [
+      'QA3',
       'QA4',
       'unit:test/server/journal-fiche.test.js',
+      'unit:test/shared/journal.test.js',
+      'e2e:test_journal_fiche.py',
     ],
   },
   {
@@ -56,10 +63,13 @@ export const cas = [
     elements: [
       'route:GET /campaigns/:cid/combats/:id/report',
       'route:GET /campaigns/:cid/combats/:id/events',
+      'aide:bilan-combat',
     ],
     verifie_par: [
       'QA4',
       'unit:test/server/journal-fiche.test.js',
+      'unit:test/shared/journal.test.js',
+      'e2e:test_journal_fiche.py',
     ],
   },
   {
@@ -79,10 +89,13 @@ export const cas = [
       'route:PATCH /campaigns/:cid/unknown-items/:uid',
       'route:POST /campaigns/:cid/unknown-items/:uid/identify',
       'route:DELETE /campaigns/:cid/unknown-items/:uid',
+      'aide:objets-inconnus',
     ],
     verifie_par: [
       'QA4',
+      'QA8',
       'unit:test/server/objets-inconnus.test.js',
+      'e2e:test_journal_fiche.py',
     ],
   },
 ];

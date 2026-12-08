@@ -209,14 +209,17 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     const text = [[res.q, res.d].filter(Boolean).join(' · '), ...extra, ...info].filter(Boolean).join(' — ');
     if (!o.silent && (!o.quiet || extra.length)) toast(text || t('ui.saved'), { type: extra.length ? 'warn' : '', ms: extra.length || info.length ? 9000 : undefined });
     else announce(text); // le toast s'annonce lui-même : pas de double lecture
-    // 3.0 (UX6) : rétablir rejoue le même geste par la même route (mêmes confirmations), sauf ceux qui lancent un dé
-    // (repos, potion, dés de vie…) : refaits, ils donneraient un autre résultat
+    // 3.0 (UX6) : rétablir rejoue le même geste par la même route (mêmes confirmations) ; 3.1 (BK4) : un geste qui
+    // lance un dé (repos, potion, dés de vie, jet contre la mort) se rétablit exactement, avec les mêmes dés, par le
+    // journal de la fiche (…/redo), tant que la fiche n'a pas changé depuis l'annulation
     if (!o.noUndo) {
+      const refaire = NO_REDO.has(action) ? {} : RANDOM_ACTIONS.has(action) ? { redo: () => redoExact(ctx, cur.id) }
+        : { redo: () => act(ctx, charOf(ctx, cur.id) || cur, action, args, { ...o, noUndo: true, offers: false }) };
       pushUndo(res.q || actionLabel(action, ctx.lang), async () => {
         dropOffers(cur.id, (x) => x.batch === batch); // les propositions de l'action annulée n'ont plus de sens
         const r = await api.post(ctx.path(`/characters/${cur.id}/undo`), {}, { queue: false });
         if (r.character) patchChar(ctx, cur.id, r.character, true);
-      }, RANDOM_ACTIONS.has(action) || NO_REDO.has(action) ? {} : { redo: () => act(ctx, charOf(ctx, cur.id) || cur, action, args, { ...o, noUndo: true, offers: false }) });
+      }, refaire);
     }
     if (o.offers !== false) showOffers(ctx, cur, res.msgs, { batch });
     play(o.sound || 'tap');
@@ -226,6 +229,20 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     return res;
   } catch (e) {
     if (prev) store.set(key, prev);
+    throw e;
+  }
+}
+
+/**
+ * 3.1 (BK4) : rétablit exactement la dernière annulation de la fiche (POST …/redo : l'état d'avant l'annulation, lu dans
+ * le journal). La fiche a changé depuis : le serveur refuse (409), le message le dit et rien n'est rétabli.
+ */
+async function redoExact(ctx, id) {
+  try {
+    const r = await api.post(ctx.path(`/characters/${id}/redo`), {}, { queue: false });
+    if (r.character) patchChar(ctx, id, r.character, true);
+  } catch (e) {
+    toast(e?.code === 'nothing_to_redo' || !e?.message ? t('jf.redo.stale') : e.message, { type: 'warn' });
     throw e;
   }
 }

@@ -10,6 +10,7 @@ import { store } from '../core/store.js';
 import { sheet as openSheet, toast, confirm, fieldHtml } from '../core/dom.js';
 import { href, go } from '../core/router.js';
 import { registerGlobalActions } from '../core/actions.js';
+import { app } from '../core/app.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { themePicker } from './_shared.js';
 import {
@@ -614,4 +615,19 @@ registerGlobalActions({
   },
   'esp-set-active': (el, ctx) => { ctx.setCampaignPrefs({ activeCharacter: el.value || el.dataset.id }); toast(t('espace.char.activeNow', { name: (store.get(charsKey(ctx))?.items || []).find((x) => x.id === (el.value || el.dataset.id))?.name || '' })); },
 });
+// 3.1 (JO11) : un objet inconnu reçu sur son personnage : un message au joueur, avec « Identifier » (la feuille dit aussi
+// quand seul le MJ peut le révéler). Le MJ, qui reçoit le même avis, n'a pas de message (c'est lui qui l'a donné).
+api.events.on((evt) => {
+  if (!evt || evt.kind !== 'unknown' || evt.action !== 'given') return;
+  const ctx = app.ctx();
+  if (!ctx?.cid || evt.cid !== ctx.cid) return;
+  const mien = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === evt.characterId && x.access === 'owner');
+  if (!mien) return;
+  toast(t('jf.i.received', { name: mien.name }), { type: 'ok', ms: 12000, action: { label: t('jf.i.ok'), run: async () => {
+    const c = await api.get(ctx.path(`/characters/${evt.characterId}`));
+    const it = (c?.sheet?.inventory || []).find((x) => x.id === evt.itemId);
+    if (it) (await import('./_objets-inconnus.js')).identifierFlow(ctx, c, it);
+  } } });
+});
+
 export { patchChar, choose, setUserPrefs, classLine as charClassLine };

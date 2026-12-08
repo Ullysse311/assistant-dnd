@@ -245,6 +245,11 @@ The **Scene-by-scene session plan** module is turned off in **Settings → Modul
 
 The summary can be opened again later: **Last combat summary** on the GM screen, or the **Ended combats** card (the last 5, with a **Summary** button) in **Tonight → Combat** when no combat is running.
 
+### Summary by combatant
+<!-- aide: bilan-combat -->
+
+Under the summary, **By combatant** (3.1) gives each one's damage **dealt**, **taken** and **healed**, with the total. Everything is read from the combat log: each hit counts once, an undone change doesn't count, and damage dealt goes to the combatant whose turn it was (a hit you take during your own turn is dealt by nobody). A player's summary never shows secret lines or the HP of a character that isn't shown to them.
+
 ## 4. XP, milestones and GM bonuses
 <!-- aide: xp -->
 
@@ -401,6 +406,20 @@ In the **Campaign wiki**, an item page has an **Item details** form (everything 
 - **Give**: **Add to a loot** (an existing one, or a **New loot** shared with the group), or **Reveal the page**.
 - Players tap **Take** (on the page or the loot line): the item goes into their bag, linked to its page, with only the effects you declared (in plain words: "Swim Speed +30 ft"). Nothing applies outside a character's bag. **Take** does not show for someone without an active character (usually you).
 - A loot line that was taken shows "Taken by Tobin (3), Mass Baf' (1)" and only offers what is left; your loot editor keeps those takes. The player who has just taken something can **Undo**: the item goes back to the loot.
+
+### Unidentified items
+<!-- aide: objets-inconnus -->
+
+On a character's sheet opened from your GM screen, **Unknown items** (3.1) → **Give an unknown item**:
+
+- **The real item (hidden from the player)**: name (an SRD item is recognised), category, rarity, attunement, description and effects (one bonus per line: target and value).
+- **What the player sees**: appearance, visible category, weight, visible weapon or armor.
+- **Before it is identified**: **Effects inactive** (no bonus), or **Effects active but hidden** (the bonuses apply under the name "Unknown effect": the player sees a number change, never the item).
+- **The player can identify it** by studying it during a Short Rest, or with the Identify spell; with no way ticked, only you reveal it.
+
+The player only sees "Unknown item", never its name, rarity or effects anywhere (sheet, history, timeline, search, exports, Claude connector): the real item stays on the server until it is identified. The list shows you their unknown items with their real names and state (**Hidden**, **Identified**, **No longer in a bag**): **Reveal** (the real item appears in their bag with its effects), **Turn effects on** / **Turn effects off**, **Take back** (it leaves the bag). The campaign's other GMs see the same list; other players, guests and the table display know nothing about it. Identifying can't be undone, and a player's undo never takes back an item you gave them.
+
+Next to it, **Timeline** opens the sheet's story (if the player fully shares it with you; otherwise its levels): see the sheet at a moment, compare two moments. Going back to a moment stays the player's own move.
 
 ## 8. Expeditions, chronicler and fair share
 <!-- aide: expeditions dispos intermedes -->

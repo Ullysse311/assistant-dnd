@@ -60,6 +60,7 @@ export const cas = [
       'action:setField',
     ],
     verifie_par: [
+      'QA3',
       'QA4',
       'QA6',
       'unit:test/server/chronicle.test.js',
@@ -87,6 +88,7 @@ export const cas = [
       'action:drinkPotion',
     ],
     verifie_par: [
+      'QA3',
       'unit:test/shared/character.test.js',
     ],
   },
@@ -106,6 +108,7 @@ export const cas = [
       'action:longRest',
     ],
     verifie_par: [
+      'QA3',
       'unit:test/shared/character.test.js',
     ],
   },
@@ -138,6 +141,7 @@ export const cas = [
       'action:spellSync',
     ],
     verifie_par: [
+      'QA3',
       'QA6',
       'unit:test/server/g2.test.js',
       'unit:test/server/mcp-v2.test.js',

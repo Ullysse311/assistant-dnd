@@ -154,6 +154,7 @@ L'aperçu montre la page telle qu'elle sortira. **Imprimer** ouvre la boîte d'i
 - Fiche venue de la 1.x : si ton armure est « réglée dans l'ancienne fiche », **Relier au sac** en fait un objet équipé du sac (la CA ne change pas).
 - **Donner à…** (le cadeau sur un objet, ou **Donner de l'argent** dans la bourse) : choisis le personnage d'un autre joueur, la quantité et un mot. L'objet quitte ton sac tout de suite, avec ses effets déclarés ; l'autre joueur voit « Tobin te donne : … » et **Accepte** ou **Refuse** (refusé, il te revient). Tant qu'il n'a pas répondu, **Annuler** dans la carte **Dons** du sac. Après coup, celui qui l'a reçu peut le **Rendre**. Entre deux de tes personnages, le don passe aussitôt.
 - Une dette envers un autre joueur (**Butin → Dettes**) : **Rembourser** envoie la somme ; quand il l'accepte, la dette est réglée (ou réduite d'autant).
+- **Objet inconnu** (3.1) : le MJ peut te donner un objet non identifié. Il arrive dans ton sac sous le nom « Objet inconnu », avec seulement ce qui se voit (apparence, type, poids), et un message te prévient. Ses effets sont coupés, ou actifs mais cachés (« Effet inconnu » dans le détail de tes calculs). **Identifier** (dans le message ou sur l'objet) propose les moyens que le MJ t'a laissés : l'étudier pendant un Short Rest (Repos court), ou lancer Identify (Identification) sur lui ; sans moyen, seul le MJ le révèle. Identifié, le vrai objet prend sa place avec ses effets, et cela ne s'annule pas.
 
 ### Expérience et montée de niveau
 <!-- aide: niveau -->
@@ -173,6 +174,16 @@ La **chronique** (2.8) raconte la vie de ton personnage sur une frise qui s'écr
 - **L'enrichir** : **Ajouter une ligne** (la date dans la vraie vie, ce qui s'est passé, une date en jeu si tu veux). Touche une ligne pour **Écrire une légende** (quelques mots à toi sous la ligne) ou **Masquer cette ligne** : elle disparaît pour tout le monde et t'attend sous **Lignes masquées** (**Afficher de nouveau**). Une ligne écrite à la main se modifie ou se retire. Tout s'annule (**Annuler**, Historique).
 - **Qui la lit** : elle suit le partage de ta fiche (**Réglages du personnage**). Fiche complète : toute la chronique ; état seulement : ce que la table sait déjà (sessions, expéditions, combats, niveaux, chutes, butin, mort), sans ton sac, tes cadeaux, ton XP, tes intermèdes ni tes lignes à la main ; nom seul : rien. Toi seul l'écris.
 - **L'imprimer** : **Imprimer** sur l'écran de la chronique, ou la case **Chronique** de la fiche complète à imprimer. Le livre de campagne la reprend en annexe (« Chroniques des personnages »), selon le même partage.
+
+### La frise de ta fiche
+<!-- aide: frise -->
+
+La **frise** (3.1) garde l'histoire de ta fiche, geste par geste : **Historique** de la fiche, puis **Frise**.
+
+- **Grands moments** : création, niveaux, objets gagnés ou perdus, PV max, sorts et dons appris, objets inconnus reçus ou identifiés, rangés par jour. **Tous les gestes** montre aussi chaque coup reçu, soin ou dépense ; un geste annulé est marqué « annulé ».
+- Touche un moment : **Voir la fiche** telle qu'elle était juste après (lecture seule), **Comparer** avec aujourd'hui (ce qui a changé, en mots simples), **Revenir ici**.
+- **Revenir ici** montre d'abord ce qui changera sur ta fiche, puis la remet dans cet état en un seul geste, que tu peux annuler (**Annuler** dans le message). Les bonus et l'XP du MJ, et les objets qu'il t'a donnés, restent. Les gestes de plus de 90 jours sont résumés par jour : tu les vois encore, sans pouvoir y revenir.
+- Ton MJ voit la frise des fiches que tu lui montres en entier (partagée « état seulement » : les niveaux seuls) ; il n'y revient jamais à ta place. Les autres joueurs ne la voient pas.
 
 ### La palette de commandes
 <!-- aide: commande -->
@@ -201,7 +212,7 @@ Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dé
 <!-- aide: corbeille -->
 
 - **Annuler** (3.0) : **↶** dans l'en-tête, **Ctrl+Z** (⌘Z), ou **Annuler** dans le message qui suit le geste. Presque tout s'annule : PV, soins, dégâts, sorts, objets et argent de la fiche ; modifier, publier ou supprimer une page de la base commune ; PV, états et tour suivant au combat ; jetons du plateau ; butin, coffre commun et dettes ; registres, compteurs, notes et notes de session.
-- **Rétablir** : **Ctrl+Maj+Z** (ou Ctrl+Y), **Rétablir** dans le message « Annulé : … », dans le menu **☰** ou dans la palette. Ce qui dépend d'un dé (potion, dés de vie, repos, jet contre la mort) ou d'un assistant (montée de niveau, retour à la vie) s'annule mais ne se rétablit pas : refais le geste.
+- **Rétablir** : **Ctrl+Maj+Z** (ou Ctrl+Y), **Rétablir** dans le message « Annulé : … », dans le menu **☰** ou dans la palette. Ce qui dépend d'un dé (potion, dés de vie, repos, jet contre la mort) se rétablit exactement (3.1 : mêmes dés, même résultat), tant que la fiche n'a pas changé depuis l'annulation. Ce qui passe par un assistant (montée de niveau, retour à la vie) s'annule mais ne se rétablit pas : refais le geste.
 - La liste des gestes à annuler suit la campagne affichée : changer de campagne ou se déconnecter la vide. Elle garde les 30 derniers.
 - **Corbeille** : une seule pour toute la campagne (**☰ → Corbeille**, ou `corbeille` dans la palette). Ce que tu supprimes (pages, notes, objets maison, cartes, tables, listes…) y reste **30 jours** : **Restaurer** le remet tel quel (annulable), la poubelle (**Supprimer définitivement**) l'efface (confirmation), **Vider ma corbeille** efface tout ce qui est à toi. Tu n'y vois que ce qui est à toi ; jamais la corbeille d'un autre joueur. Après 30 jours, elle se vide toute seule pendant la nuit. Un personnage supprimé n'y passe pas (la suppression demande une confirmation).
 
