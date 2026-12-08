@@ -16,8 +16,11 @@ import { rawGuide, langFor } from '../services/help.js';
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
   router.get('/campaigns/:cid/search', user, actor, (req, res) => {
-    const out = search.search(ctx, req.actor, req.query.q, { limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30)), types: req.query.types });
-    if (req.query.srd !== '0') out.srd = homebrew.search(ctx, req.actor, req.query.q, { limit: 8 });
+    // 3.1 (BK7, UX11) : index étendu (commentaires, fiches des règles, contenu des fiches), fautes de frappe, extraits ;
+    // filtres kinds, types, author, session ; fuzzy=0 coupe la tolérance aux fautes ; srd=0 : ni fiches des règles ni noms
+    const q = req.query;
+    const out = search.search(ctx, req.actor, q.q, { limit: q.limit, types: q.types, kinds: q.kinds, author: q.author, session: q.session, fuzzy: q.fuzzy, regles: q.srd !== '0' });
+    if (q.srd !== '0' && !q.session && !q.author) out.srd = homebrew.search(ctx, req.actor, q.q, { limit: 8 });
     res.json(out);
   });
   router.post('/campaigns/:cid/dice', user, actor, async (req, res) => res.status(201).json(await dice.roll(ctx, req.actor, req.body || {})));

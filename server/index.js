@@ -5,6 +5,7 @@ import { demarrerTaches, arreterTaches } from './lib/taches.js';
 import { planifierEntretien } from './services/entretien.js';
 import { planifierCorbeille } from './services/corbeille.js';
 import { planifierJournal } from './services/journal-fiche.js';
+import { planifierRecherche } from './services/search.js';
 import { installerRetrait } from './lib/relais.js';
 
 const config = loadConfig();
@@ -22,6 +23,8 @@ planifierEntretien(ctx);
 planifierCorbeille(ctx);
 // 3.1 (BK4) : journal des fiches et des combats compacté chaque nuit ; révisions d'avant la 3.1 reprises au journal
 planifierJournal(ctx);
+// 3.1 (BK7) : index de recherche contrôlé chaque nuit ; fiches des règles indexées si elles manquent ou ont changé
+planifierRecherche(ctx);
 demarrerTaches(ctx);
 // 2.13 (SV1) : bascule sans coupure — SIGUSR2 = retrait (une nouvelle version a pris le relais : flux fermés,
 // planificateur arrêté et verrou rendu, que la nouvelle version prend aussitôt), SIGHUP = reprise (retour à cette version)
