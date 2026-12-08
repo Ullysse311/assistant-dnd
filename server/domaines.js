@@ -86,7 +86,7 @@ export const DOMAINES = {
       + 'table, écran de table, plateau de jeu et vision, bilan de la soirée, butin pris ; combat en direct (tour de monstre '
       + 'en un geste, réactions hors tour, difficulté en direct), chuchotements et réactions du fil.',
     services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence',
-      'combat-direct', 'chuchotements', 'reactionsfil'],
+      'combat-direct', 'chuchotements', 'reactionsfil', 'difficulte'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],

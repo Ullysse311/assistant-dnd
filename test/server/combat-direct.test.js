@@ -263,3 +263,24 @@ test('attaque d’opportunité : un monstre qui sort de l’allonge d’un perso
   assert.ok(a.body.log.some((l) => l.code === 'react' && l.p.r === 'opportunity' && l.p.target === 'Gobelin'));
   assert.equal((await sheetOf(P.julien, aria)).sheet.combat?.turn?.reaction ?? true, true);
 });
+
+test('difficulté en direct (MJ9) : MJ seulement, XP des blocs pondérée par les PV, suggestions sans rien appliquer', async () => {
+  const D = `${B}/combats/${cb.id}/difficulty`;
+  assert.equal((await P.julien.get(D)).status, 403, 'un joueur ne la voit pas');
+  assert.equal((await P.guest.get(D)).status, 403);
+  const before = (await view(P.gm)).version;
+  const r = await P.gm.get(D);
+  assert.equal(r.status, 200, r.text);
+  const e = r.body.estimation;
+  assert.equal(r.body.combatId, cb.id);
+  assert.equal(e.methode, 'xp-budget', 'SRD 5.2.1 : budget d’XP par personnage');
+  assert.equal(e.groupe.pjs.length, 2);
+  assert.ok(e.budget.base.low > 0);
+  const dragon = e.monstres.find((m) => m.name === 'Dragon');
+  assert.ok(dragon && dragon.xp > 10000, 'XP lue dans le bloc du SRD');
+  assert.ok(e.xp.inconnus >= 1, 'le bandit sans bloc est compté à part');
+  assert.ok(['low', 'moderate', 'high', 'beyond'].includes(e.maintenant));
+  assert.ok(Array.isArray(e.suggestions));
+  assert.equal((await view(P.gm)).version, before, 'rien n’est écrit');
+  assert.equal((await P.gm.get(`${B}/combats/inconnu00000/difficulty`)).status, 404);
+});

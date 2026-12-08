@@ -21,6 +21,7 @@ import { srdRef, peekAttr, peekCond, peekName, condRule, ruleOf } from './_peek.
 import { monHtml, monActions } from './_combat-monstres.js';
 import { zoneCardHtml } from './_combat-zone.js';
 import { tourBtn, actsCardHtml, chipBar, groupSel, groupTargets, canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2)
+import { difficulteCardHtml } from './_combat-difficulte.js'; // 3.0 (lot 4, MJ9) : difficulté en direct (MJ)
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -362,6 +363,7 @@ function renderCombat(ctx, combat) {
     ${lead ? actsCardHtml(ctx, combat) : ''}
     <section class="card so-ordercard" data-key="order" aria-labelledby="so-ord-h"><div class="card-h"><h2 id="so-ord-h">${icon('sword')}<span>${esc(combat.name || th('soiree.combat.order'))}</span></h2>${lead ? `<span class="pill line">${icon('shield')}${th('soiree.combat.youLead')}</span>` : ''}${mapLinks(ctx, combat)}</div>${order}</section>
     <div class="so-side" data-key="side">${joinHtml(ctx, combat)}
+    ${S.isGm(ctx) ? difficulteCardHtml(ctx, combat) : ''}
     ${lead ? addHtml(ctx) : ''}
     ${alliesHtml(ctx, combat)}
     ${logHtml(ctx, combat)}

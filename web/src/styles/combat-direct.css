@@ -76,3 +76,15 @@ span.rf-chip { cursor: default; }
 .ch-pick { display: flex; flex-wrap: wrap; gap: var(--esp-2); border: 0; padding: 0; margin: 0 0 var(--esp-2); }
 .ch-pick legend { margin-bottom: var(--esp-1); }
 @media (forced-colors: active) { .rf-chip.on, .ch-item.unread { border-color: Highlight; } .ch-msg { border: 1px solid CanvasText; } }
+
+/* ------------------------------------------------ MJ9 : difficulté en direct (MJ) */
+.cdf-card > summary { cursor: pointer; list-style: none; }
+.cdf-card > summary::-webkit-details-marker { display: none; }
+.cdf-card > summary h2 { display: flex; align-items: center; gap: var(--esp-2); }
+.cdf-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: var(--esp-1) 0; }
+.cdf-facts, .cdf-sugg { list-style: none; margin: var(--esp-1) 0; padding: 0; display: grid; gap: var(--esp-1); }
+.cdf-facts li { color: var(--muted); font-size: .92em; }
+.cdf-sugg li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); padding: var(--esp-2); border-radius: var(--radius-sm, 8px);
+  background: color-mix(in oklch, var(--brand) 8%, transparent); }
+.cdf-sugg li > span { flex: 1; min-width: 12ch; }
+.cdf-sugg .ic { width: 1rem; height: 1rem; flex: none; }
