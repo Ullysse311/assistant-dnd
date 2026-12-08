@@ -96,7 +96,7 @@ export const SCHEMAS_DONNEES = Object.freeze({
   trap: type({ fx: objetBrut(), tiers: listeBrute(), checks: listeBrute(), conds: listeBrute() }),
   poll: type({ options: liste(texte()), secret: bool(), duration: entier(0), openedAt: instant(), endsAt: instant(), closedAt: instant() }),
   plan: type({ v: nombre(), status: parmi(STATUTS.plan), sessionId: id(), expeditionId: id(), current: id(), scenes: listeBrute(), clues: listeBrute(), found: listeBrute() }),
-  ambiance: type({ tracks: listeBrute() }),
+  ambiance: type({ tracks: listeBrute(), trigger: parmi(['opening', 'combat']) }),
   follower: type({ role: texte(), status: texte(), cr: objetBrut(), dues: listeBrute(), past: listeBrute(), shares: listeBrute() }),
 });
 

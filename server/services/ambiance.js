@@ -31,6 +31,7 @@ import { resolve as resolveDisplay, actorOf as displayActor, list as listDisplay
 import {
   AMB, cleanName, cleanTracks, cleanVol, emptyLive, bedTracks, fxAssets, pruneFx, allowedAssets, liveExpired, fileLabel, isAudioMime,
 } from '../../shared/ambiance.js';
+import { AMB_TRIGGERS, autoFades } from '../../shared/cinema.js';
 
 const gmOnly = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.'); };
 const guard = (ctx, actor) => { gmOnly(actor); assertModule(ctx, actor, 'ambiance'); };
@@ -92,7 +93,13 @@ const audioIds = (ctx, cid) => new Set(ctx.db.prepare("SELECT id FROM assets WHE
 function out(row, have) {
   const d = parseJson(row.data);
   const tracks = (Array.isArray(d.tracks) ? d.tracks : []).map((t) => ({ ...t, missing: !have.has(t.asset) }));
-  return { id: row.id, name: row.title, tracks, version: row.version, ownerId: row.owner_id, createdAt: row.created_at, updatedAt: row.updated_at };
+  return { id: row.id, name: row.title, tracks, trigger: AMB_TRIGGERS.includes(d.trigger) ? d.trigger : null, version: row.version, ownerId: row.owner_id, createdAt: row.created_at, updatedAt: row.updated_at };
+}
+/** Déclencheur d'une ambiance (3.0, lot 4, MJ11) : 'opening' (ouverture de la soirée), 'combat' (début d'un combat) ou null. */
+function cleanTrigger(v) {
+  if (v === null || v === '' || v === undefined) return null;
+  if (!AMB_TRIGGERS.includes(v)) throw bad(`Déclencheur : ${AMB_TRIGGERS.join(', ')} ou rien.`);
+  return v;
 }
 function ambRow(ctx, actor, id) {
   const row = ctx.db.prepare("SELECT * FROM entries WHERE id = ? AND campaign_id = ? AND type = 'ambiance' AND deleted_at IS NULL").get(String(id || ''), actor.campaignId);
@@ -139,11 +146,12 @@ export function create(ctx, actor, body = {}) {
   const n = ctx.db.prepare("SELECT COUNT(*) AS n FROM entries WHERE campaign_id = ? AND type = 'ambiance' AND deleted_at IS NULL").get(actor.campaignId).n;
   if (n >= AMB.max) throw bad(`Ambiances : ${AMB.max} au plus par campagne.`, 'too_many');
   const tracks = checkTracks(ctx, actor, body.tracks);
-  const e = entries.create(ctx, actor, { type: 'ambiance', title: name, visibility: 'gm', data: { tracks } }, { trusted: true });
+  const trigger = cleanTrigger(body.trigger);
+  const e = entries.create(ctx, actor, { type: 'ambiance', title: name, visibility: 'gm', data: { tracks, ...(trigger ? { trigger } : {}) } }, { trusted: true });
   announce(ctx, actor.campaignId);
   return get(ctx, actor, e.id);
 }
-/** Ambiance modifiée (tout MJ) : { name?, tracks?, ifVersion? } ; conflit 409 si quelqu'un l'a changée entre-temps. */
+/** Ambiance modifiée (tout MJ) : { name?, tracks?, trigger?, ifVersion? } ; conflit 409 si quelqu'un l'a changée entre-temps. */
 export function update(ctx, actor, id, body = {}) {
   guard(ctx, actor);
   const row = ambRow(ctx, actor, id);
@@ -151,6 +159,7 @@ export function update(ctx, actor, id, body = {}) {
   const name = body.name !== undefined ? cleanAmbName(body.name) : row.title;
   const data = parseJson(row.data);
   if (body.tracks !== undefined) data.tracks = checkTracks(ctx, actor, body.tracks);
+  if (body.trigger !== undefined) { const tg = cleanTrigger(body.trigger); if (tg) data.trigger = tg; else delete data.trigger; }
   const t = now();
   ctx.db.transaction(() => {
     ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(row.id, actor.userId, row.title, row.body, row.data, row.visibility, null, t);
@@ -204,11 +213,15 @@ function apply(ctx, actor, cur, body) {
   const action = oneOf(body.action, ACTIONS, { name: 'action' });
   const t = now();
   const s = { ...cur, fx: pruneFx(cur.fx, Date.now()), seq: (cur.seq || 0) + 1, at: t, by: actor.userId };
+  // 3.0 (lot 4, MJ11) : un geste du MJ sur ce qui joue reprend la main sur l'ambiance lancée toute seule
+  if (['play', 'stop', 'cut'].includes(action) && !body.auto) s.auto = null;
   const have = audioIds(ctx, actor.campaignId);
   const exists = (a) => have.has(a);
   if (action === 'play') {
     const row = ambRow(ctx, actor, body.ambianceId);
-    const tracks = parseJson(row.data).tracks || [];
+    const raw = parseJson(row.data).tracks || [];
+    // lancée toute seule (MJ11) : toujours en fondu, jamais de coupure nette
+    const tracks = body.auto ? autoFades(raw) : raw;
     const bed = bedTracks(tracks, exists);
     // « relancer » la même ambiance repart du début (nouvelle clé) ; une autre ambiance : fondu enchaîné
     s.bed = bed.length ? { key: `b${s.seq}`, tracks: bed } : null;
@@ -217,6 +230,7 @@ function apply(ctx, actor, cur, body) {
     s.pool = fxAssets(tracks, exists);
     s.paused = false;
     s.stop = s.bed ? null : { at: t, cut: false };
+    if (body.auto) s.auto = { reason: String(body.auto), at: t, ...(body.resume !== undefined ? { resume: body.resume || null } : {}) };
   } else if (action === 'stop' || action === 'cut') {
     s.bed = null; s.current = null; s.currentName = null; s.pool = []; s.paused = false;
     s.stop = { at: t, cut: action === 'cut' };
@@ -239,8 +253,52 @@ function apply(ctx, actor, cur, body) {
 /** Commande du MJ : { action: play|stop|cut|pause|resume|volume|fx, ambianceId?, trackId?, master? }. */
 export function command(ctx, actor, body = {}) {
   guard(ctx, actor);
-  apply(ctx, actor, liveOf(ctx, actor.campaignId), body || {});
+  const { auto: _a, resume: _r, ...rest } = body || {};
+  apply(ctx, actor, liveOf(ctx, actor.campaignId), rest);
   return live(ctx, actor);
+}
+
+// ------------------------------------------------------------ ambiance qui suit la soirée et qui réagit (3.0, lot 4)
+/** Acteur « régie » d'une campagne (gestes automatiques : aucun compte ne les fait). */
+const systemActor = (cid) => ({ user: { id: 'regie', displayName: '', lang: 'fr' }, userId: null, campaignId: cid, role: 'gm', isGm: true, system: true });
+const ambianceAllowed = (ctx, cid) => moduleOn(ctx, cid, 'ambiance') && !isArchived(ctx, cid);
+/** Ambiance qui porte ce déclencheur (la plus récemment modifiée), ou null. @param {any} ctx @param {string} cid @param {string} trigger */
+export function triggered(ctx, cid, trigger) {
+  const rows = listRows(ctx, cid).filter((r) => parseJson(r.data).trigger === trigger);
+  rows.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  return rows[0]?.id || null;
+}
+/** Ambiance en cours (identifiant) et marque de l'automatique : { current, auto }. @param {any} ctx @param {string} cid */
+export function currentOf(ctx, cid) {
+  const s = liveOf(ctx, cid);
+  return { current: s.current || null, auto: s.auto || null };
+}
+/**
+ * Lance une ambiance toute seule (MJ11 : scène, ouverture, combat), en fondu ; ou l'arrête ({ stop: true }). Rien si le
+ * module est éteint, la campagne archivée ou l'ambiance supprimée. Rend true si quelque chose a changé.
+ * @param {any} ctx @param {string} cid @param {{ play?: string, stop?: boolean, reason: string, resume?: string|null }} d
+ */
+export function autoPlay(ctx, cid, d) {
+  if (!ambianceAllowed(ctx, cid)) return false;
+  const actor = systemActor(cid);
+  try {
+    if (d.stop) apply(ctx, actor, liveOf(ctx, cid), { action: 'stop', auto: d.reason });
+    else apply(ctx, actor, liveOf(ctx, cid), { action: 'play', ambianceId: d.play, auto: d.reason, resume: d.resume });
+    return true;
+  } catch (e) { ctx.log?.warn?.('ambiance', `automatique : ${e?.message || e}`); return false; }
+}
+/**
+ * Tension du combat (VP35, 0 à 2) : les couches « tension » de l'ambiance en cours montent, puis retombent. Seul le niveau
+ * part vers l'écran de table (jamais un PV). Rend true si le niveau a changé.
+ * @param {any} ctx @param {string} cid @param {number} level
+ */
+export function setTension(ctx, cid, level) {
+  const l = Math.max(0, Math.min(2, Math.round(Number(level) || 0)));
+  const cur = liveOf(ctx, cid);
+  if ((cur.tension || 0) === l) return false;
+  saveLive(ctx, cid, { ...cur, tension: l, seq: (cur.seq || 0) + 1, at: cur.at || now() });
+  publishLive(ctx, cid);
+  return true;
 }
 
 // ------------------------------------------------------------ son des écrans de table (en mémoire)
@@ -293,6 +351,8 @@ export function live(ctx, actor) {
     fx: pruneFx(s.fx, nowMs).map((x) => ({ n: x.n, asset: x.asset, vol: x.vol, age: Math.max(0, nowMs - Date.parse(x.at)), src: `/api/campaigns/${actor.campaignId}/assets/${x.asset}` })),
     lastFx: s.lastFx || null,
     stop: s.stop || null,
+    tension: s.tension || 0,
+    auto: s.auto ? { reason: s.auto.reason, at: s.auto.at } : null,
     screens: screens(ctx, actor),
   };
 }
@@ -310,10 +370,12 @@ export function displayAudio(ctx, token) {
   const ready = !!ctx.db.prepare("SELECT 1 FROM entries WHERE campaign_id = ? AND type = 'ambiance' AND deleted_at IS NULL LIMIT 1").get(cid);
   return {
     off: false, ready, seq: s.seq, master: s.master, paused: !!s.paused,
-    bed: s.bed ? { key: s.bed.key, tracks: s.bed.tracks.map((x) => ({ id: x.id, src: src(x.asset), vol: x.vol, loop: !!x.loop, fadeIn: x.fadeIn, fadeOut: x.fadeOut })) } : null,
+    bed: s.bed ? { key: s.bed.key, tracks: s.bed.tracks.map((x) => ({ id: x.id, src: src(x.asset), vol: x.vol, loop: !!x.loop, fadeIn: x.fadeIn, fadeOut: x.fadeOut, ...(x.tension ? { tension: true } : {}) })) } : null,
     fx: pruneFx(s.fx, nowMs).map((x) => ({ n: x.n, src: src(x.asset), vol: x.vol, age: Math.max(0, nowMs - Date.parse(x.at)) })),
     preload: (s.pool || []).map(src),
     stop: s.stop ? { cut: !!s.stop.cut } : null,
+    // 3.0 (lot 4, VP35) : niveau de tension du combat (0 à 2) ; jamais un PV ni un nom
+    tension: s.tension || 0,
   };
 }
 /** Fichier audio lu par l'écran de table : seulement s'il fait partie de ce qui est diffusé. */

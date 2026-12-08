@@ -21,6 +21,7 @@ import { assertModule, moduleOn } from '../lib/modules.js';
 import { str, oneOf } from '../lib/validate.js';
 import * as entries from './entries.js';
 import { excerptOf } from '../../shared/excerpt.js';
+import { onSceneStart } from './regie.js';
 import {
   cleanPlan, mergeEdit, applyOp, slipPlan, totals, spentNow, unplayed, linksOf, allLinks, cluePlaces, foundClues, placeClue,
   LIMITS, LINKS, isEntryId, isSceneId, cleanLine,
@@ -120,6 +121,7 @@ export function view(ctx, actor, row) {
     scenes: d.scenes.map((s) => ({
       ...s, spentNow: spentNow(s, t), place: s.place ? R(s.place) : null,
       npcs: s.npcs.map(R), encounters: s.encounters.map(R), handouts: s.handouts.map(R), clues: s.clues.map(R),
+      ambiance: s.ambiance ? R(s.ambiance) : null, // 3.0 (lot 4, MJ11)
     })),
     clues: d.clues.map(R),
     found: d.found,
@@ -199,6 +201,13 @@ function editedData(ctx, actor, prev, input) {
   }
   const next = mergeEdit(prev, { scenes: input.scenes !== undefined ? input.scenes : prev.scenes, ...(input.clues !== undefined ? { clues: input.clues } : {}) });
   checkLinks(ctx, actor, prev, next);
+  // 3.0 (lot 4, MJ11) : ambiance rattachée à une scène, une ambiance de la campagne (lue par un MJ)
+  const had = new Set(prev.scenes.map((x) => x.ambiance).filter(Boolean));
+  for (const sc of next.scenes) {
+    if (!sc.ambiance || had.has(sc.ambiance)) continue;
+    const r = rowOf(ctx, sc.ambiance);
+    if (!r || r.deleted_at || r.campaign_id !== actor.campaignId || r.type !== 'ambiance' || !canReadEntry(ctx, actor, r)) throw bad('Ambiance introuvable : choisis une ambiance de la campagne.', 'bad_link', { id: sc.ambiance });
+  }
   return next;
 }
 const bodyOf = (v) => str(v ?? '', { name: 'texte', max: LIMITS.body, trim: false });
@@ -399,7 +408,14 @@ export function op(ctx, actor, id, { op: name, args } = {}) {
   const r = applyOp(d, String(name || ''), args && typeof args === 'object' ? args : {}, now());
   if (!r.ok) throw bad(OP_MSG[r.error] || OP_MSG.bad_op, `scene_${r.error}`);
   if (!r.changed && d === prev) return view(ctx, actor, row);
-  return view(ctx, actor, write(ctx, row, { data: r.data }));
+  const after = write(ctx, row, { data: r.data });
+  // 3.0 (lot 4) : une scène commence → l'ambiance qui lui est rattachée part toute seule (MJ11), le lieu de départ de
+  // l'ouverture de la soirée (VP25)
+  const nd = dataOf(after);
+  if (['start', 'next'].includes(name) && nd.current && nd.current !== prev.current) {
+    try { onSceneStart(ctx, actor, nd.scenes.find((x) => x.id === nd.current)); } catch (e) { ctx.log?.warn?.('régie', e?.message || String(e)); }
+  }
+  return view(ctx, actor, after);
 }
 
 /**
@@ -492,7 +508,7 @@ export function showOnTv(ctx, actor, id, { entryId } = {}) {
  * Ce que l'écran de table montre d'un plan (services/display.js) : le dernier lieu ou PNJ envoyé par un MJ, s'il est
  * toujours publié au groupe et envoyé pendant la soirée en cours (s'il y en a une) ; rien d'autre du plan ne sort.
  */
-export function tvShown(ctx, actor, token, session) {
+export function tvShown(ctx, actor, token, session, assetUrl = (id) => `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(id)}`) {
   if (!moduleOn(ctx, actor.campaignId, MODULE)) return null;
   const r = ctx.db.prepare("SELECT data FROM entries WHERE campaign_id = ? AND type = 'plan' AND deleted_at IS NULL AND json_extract(data, '$.tv.at') IS NOT NULL ORDER BY json_extract(data, '$.tv.at') DESC LIMIT 1").get(actor.campaignId);
   const tv = r ? cleanPlan(parseJson(r.data)).tv : null;
@@ -501,6 +517,6 @@ export function tvShown(ctx, actor, token, session) {
   if (!e || e.deleted_at || e.campaign_id !== actor.campaignId || e.visibility !== 'group' || !TV_TYPES.includes(e.type)) return null;
   const d = parseJson(e.data);
   const img = typeof d.portrait === 'string' && d.portrait && ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(d.portrait, actor.campaignId)
-    ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(d.portrait)}` : null;
+    ? assetUrl(d.portrait) : null;
   return { id: e.id, type: e.type, title: e.title, body: String(e.body || '').slice(0, 4000), revealedAt: tv.at, image: img };
 }

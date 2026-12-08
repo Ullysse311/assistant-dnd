@@ -18,6 +18,7 @@ import { forDisplay as pollForDisplay } from './polls.js';
 import { tvShown as sceneForDisplay } from './scenes.js';
 import { inviteIssuerOk } from './campaigns.js';
 import { isArchived } from '../lib/archived.js';
+import { forDisplay as regieForDisplay, shownForDisplay as regieShown } from './regie.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -131,8 +132,10 @@ function combatView(ctx, actor) {
   return { id: p.id, name: p.name || '', round: p.round, started, turn: cur ? { id: cur.id, name: cur.name, kind: cur.kind } : null, order, updatedAt: p.updatedAt };
 }
 
+/** Adresse d'un fichier pour l'écran de table (jeton) ; l'aperçu du MJ (régie, 3.0) passe par les fichiers de la campagne. */
+const tokenAssets = (token) => (id) => `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(id)}`;
 /** Dernier document ou dernière carte révélés au groupe (pendant la soirée si elle est en cours). */
-function revealedView(ctx, actor, token, session) {
+function revealedView(ctx, actor, assetUrl, session) {
   const p = { cid: actor.campaignId, since: session?.startedAt || '' };
   const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type IN ('handout', 'map') AND e.revealed_at IS NOT NULL AND e.revealed_at >= @since
     ORDER BY e.revealed_at DESC LIMIT 1`).get(p);
@@ -141,7 +144,7 @@ function revealedView(ctx, actor, token, session) {
   const e = entries.get(ctx, actor, r.id, { withContext: false });
   const d = e.data || {};
   const assetId = d.assetId || d.image || null;
-  const out = { id: e.id, type: e.type, title: e.title, body: String(e.body || '').slice(0, 4000), revealedAt: e.revealedAt, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null };
+  const out = { id: e.id, type: e.type, title: e.title, body: String(e.body || '').slice(0, 4000), revealedAt: e.revealedAt, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? assetUrl(assetId) : null };
   if (e.type === 'map') { const { assetId: _a, image: _i, ...rest } = d; out.data = rest; }
   return out;
 }
@@ -149,7 +152,7 @@ function revealedView(ctx, actor, token, session) {
  * Carte de combat choisie par le MJ pour l'écran (« Sur l'écran de table ») : publiée au groupe, avec son plateau projeté
  * comme pour le groupe (jetons cachés, de combattants cachés ou sous le brouillard retirés) ; null sinon.
  */
-function boardView(ctx, actor, token) {
+function boardView(ctx, actor, assetUrl) {
   const r = ctx.db.prepare(`SELECT e.* FROM entries e WHERE ${GROUP} AND e.type = 'map' AND json_extract(e.data, '$.board.tv') = 1
     ORDER BY json_extract(e.data, '$.board.tvAt') DESC LIMIT 1`).get({ cid: actor.campaignId });
   if (!r) return null;
@@ -158,17 +161,17 @@ function boardView(ctx, actor, token) {
   const assetId = (e.data || {}).assetId || (e.data || {}).image || null;
   const board = boardFor(ctx, actor, r);
   // salle de donjon révélée par le MJ (2.5, M6) : texte à lire et cadre de la salle, s'il les a envoyés à l'écran
-  return { id: e.id, type: 'map', title: e.title, data: rest, board, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(assetId)}` : null, ...tvExtra(parseJson(r.data), board) };
+  return { id: e.id, type: 'map', title: e.title, data: rest, board, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? assetUrl(assetId) : null, ...tvExtra(parseJson(r.data), board) };
 }
 /**
  * 2.9 (M10) : ce que l'écran montre en grand, le plus récent du document ou de la carte révélés et du lieu ou PNJ
  * envoyé depuis le plan de séance (fiche publiée au groupe seulement : services/scenes.js).
  */
-function revealedNow(ctx, actor, token, session) {
-  const doc = revealedView(ctx, actor, token, session);
-  const scene = sceneForDisplay(ctx, actor, token, session);
-  if (!doc || !scene) return doc || scene;
-  return String(scene.revealedAt || '') > String(doc.revealedAt || '') ? scene : doc;
+function revealedNow(ctx, actor, assetUrl, session) {
+  // 3.0 (lot 4, MJ1) : aussi la fiche montrée par la régie ; la plus récente des trois gagne
+  const all = [revealedView(ctx, actor, assetUrl, session), sceneForDisplay(ctx, actor, '', session, assetUrl), regieShown(ctx, actor, assetUrl, session)].filter(Boolean);
+  all.sort((a, b) => String(b.revealedAt || '').localeCompare(String(a.revealedAt || '')));
+  return all[0] || null;
 }
 function visibleAsset(ctx, cid, id) {
   return !!ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(String(id), cid);
@@ -188,16 +191,39 @@ function quoteView(ctx, actor, session) {
 /** Tout ce que l'écran affiche, en une lecture. */
 export function state(ctx, token) {
   const row = resolve(ctx, token);
+  return stateOf(ctx, row, tokenAssets(token));
+}
+/**
+ * Carte de région publiée au groupe (la plus récente), pour l'écran d'attente entre les scènes (3.0, lot 4, VP7) : la
+ * carte telle que la lit un non-MJ (brouillard de découverte), sans ses données de région (routes, rencontres).
+ */
+function regionView(ctx, actor, assetUrl) {
+  const r = ctx.db.prepare(`SELECT e.id FROM entries e WHERE ${GROUP} AND e.type = 'map' AND json_extract(e.data, '$.region') IS NOT NULL ORDER BY e.updated_at DESC LIMIT 1`).get({ cid: actor.campaignId });
+  if (!r) return null;
+  let e;
+  try { e = entries.get(ctx, actor, r.id, { withContext: false }); } catch { return null; }
+  const { assetId: _a, image: _i, region: _r, ...rest } = e.data || {};
+  const assetId = (e.data || {}).assetId || (e.data || {}).image || null;
+  return { id: e.id, title: e.title, data: rest, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? assetUrl(assetId) : null };
+}
+/** État de l'écran pour une ligne de jeton (ou l'aperçu de la régie) et une façon de nommer les fichiers. */
+function stateOf(ctx, row, assetUrl) {
   const actor = actorOf(row);
   const session = liveSession(ctx, actor.campaignId);
+  const combat = combatView(ctx, actor);
+  const revealed = revealedNow(ctx, actor, assetUrl, session);
   return {
     campaign: { id: row.campaign_id, name: row.campaign_name, lang: actor.user.lang },
     label: row.label || '',
     session,
-    combat: combatView(ctx, actor),
-    revealed: revealedNow(ctx, actor, token, session),
-    board: boardView(ctx, actor, token),
+    combat,
+    revealed,
+    board: boardView(ctx, actor, assetUrl),
     quote: quoteView(ctx, actor, session),
+    // 3.0 (lot 4, MJ1, VP7, VP25, VP37) : régie (écran noir, minuteur, caméra, PNJ qui parle, ouverture, générique) et
+    // carte de région de l'écran d'attente (seulement quand rien d'autre n'est montré pendant une soirée)
+    regie: regieForDisplay(ctx, actor, assetUrl, session),
+    region: session && !combat && !revealed ? regionView(ctx, actor, assetUrl) : null,
     // bilan de la soirée envoyé par le MJ (déjà réduit à ce que voit le groupe, sans les lignes retirées)
     recap: recapForDisplay(ctx, actor.campaignId),
     // 2.8 (J8) : sondage éclair de la soirée (ouvert, ou fermé il y a moins de deux minutes) ; jamais de nom s'il est secret
@@ -219,7 +245,9 @@ const DICE_LIMIT = 10;    // au plus dix jets (cartes animées et historique sur
  * cartes d'un même joueur se suivent), l'apparence est celle des dés du joueur.
  */
 export function dice(ctx, token) {
-  const row = resolve(ctx, token);
+  return diceOf(ctx, resolve(ctx, token));
+}
+function diceOf(ctx, row) {
   const actor = actorOf(row);
   const settings = tvDiceSettings(parseJson(row.campaign_settings).tvDice);
   const at = now();
@@ -257,13 +285,37 @@ export function asset(ctx, token, assetId) {
   const row = resolve(ctx, token);
   const actor = actorOf(row);
   const session = liveSession(ctx, actor.campaignId);
-  const rev = revealedNow(ctx, actor, token, session);
-  const brd = boardView(ctx, actor, token);
+  const urls = tokenAssets(token);
+  const rev = revealedNow(ctx, actor, urls, session);
+  const brd = boardView(ctx, actor, urls);
+  // 3.0 (lot 4) : portrait du PNJ qui parle, lieu de départ de l'ouverture, carte de région de l'écran d'attente
+  const rg = regieForDisplay(ctx, actor, urls, session);
+  const region = session ? regionView(ctx, actor, urls) : null;
   const want = String(assetId || '');
-  const allowed = [rev?.image, brd?.image].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
+  const allowed = [rev?.image, brd?.image, rg?.npc?.image, rg?.opening?.place?.image, region?.image].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
   const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
   if (!a) throw notFound('Fichier introuvable.');
   return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };
+}
+
+// ------------------------------------------------------------ aperçu de la régie (3.0, lot 4, MJ1)
+/**
+ * Ce que montre l'écran de table, vu depuis l'écran du MJ (miniature de la régie) : calculé avec l'acteur fictif de
+ * l'écran (mêmes filtres : rien de privé, de caché, ni de « au MJ »), fichiers lus par la route des fichiers de la
+ * campagne. MJ seulement. { state, dice }.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ */
+export function preview(ctx, actor) {
+  mustGm(actor);
+  const c = ctx.db.prepare('SELECT id, name, settings FROM campaigns WHERE id = ?').get(actor.campaignId);
+  if (!c) throw notFound('Campagne introuvable.');
+  const row = { campaign_id: c.id, campaign_name: c.name, campaign_settings: c.settings, token_hash: 'apercu000000', label: '' };
+  const urls = (id) => `/api/campaigns/${encodeURIComponent(c.id)}/assets/${encodeURIComponent(id)}`;
+  const st = stateOf(ctx, row, urls);
+  // l'invitation (lien en clair) ne sort jamais vers l'écran du MJ : seulement le fait qu'elle est montrée
+  if (st.invite) st.invite = /** @type {any} */ ({ url: '', role: st.invite.role, expiresAt: st.invite.expiresAt, until: st.invite.until, hidden: true });
+  return { state: st, dice: diceOf(ctx, row) };
 }
 
 // ------------------------------------------------------------ invitation par QR code sur l'écran de table (2.8, A11)
