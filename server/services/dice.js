@@ -7,6 +7,7 @@ import { assertCanCreate } from '../lib/perms.js';
 import { parseJson } from '../db/index.js';
 import { NATURES, assignLooks, normalizeLook } from '../../shared/dicelook.js';
 import * as rollrequests from './rollrequests.js';
+import { randomInt } from '../lib/hasard.js';
 
 const KINDS = ['attack', 'check', 'save', 'death', 'init', 'damage', 'd20'];
 /** Dés physiques (2.0, chantier F) : valeurs lues sur les vrais dés ; le moteur les vérifie (1 à 20, faces du dé). */
@@ -38,6 +39,9 @@ export async function roll(ctx, actor, { expr, label = '', visibility = 'private
   let result;
   try { result = R.rollDice(e, { adv: !!adv, dis: !!dis, luck: !!luck, crit: !!crit, label, lang: actor.user?.lang === 'en' ? 'en' : 'fr', ...phys }); } catch (err) { throw bad(err.message || 'Expression de dés invalide.', 'dice'); }
   if (phys.given || (phys.dice && phys.dice.length)) result.physical = true;
+  // 3.0 (VP4) : graine des dés 3D, tirée par le serveur APRÈS le jet (le hasard de test du moteur reste celui d'avant) ;
+  // la trajectoire se recalcule à l'identique chez chacun depuis la graine et les faces (jamais le résultat)
+  else result.seed = randomInt(1, 0x7fffffff);
   // nature du jet pour l'affichage (écran de table) : attaque, dégâts, sauvegarde, compétence… ; sans effet sur le calcul
   if (NATURES.includes(nature)) result.nature = nature;
   const vis = oneOf(visibility, ['private', 'gm', 'group'], { name: 'visibilité' });

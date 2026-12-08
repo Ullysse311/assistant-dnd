@@ -247,6 +247,8 @@ export function dice(ctx, token) {
       // avantage ET désavantage s'annulent (SRD 5.2.1 p. 7) : rien à montrer
       adv: !!res.adv && !res.dis, dis: !!res.dis && !res.adv, physical: !!res.physical,
       faces: list, more,
+      // 3.0 (VP4) : graine des dés 3D (le même dé roule ici et chez le lanceur) ; null pour un ancien jet ou de vrais dés
+      seed: Number.isSafeInteger(res.seed) ? res.seed : null,
     };
   });
   return { settings, items, combat: !!fight, at };

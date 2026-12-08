@@ -252,6 +252,7 @@ const ROUTES = [
     let result;
     try { result = roll(String(body?.expr || ''), { adv: !!body?.adv, dis: !!body?.dis, label: body?.label || '' }); } catch (e) { return err(400, 'dice', e.message || L('Expression de dés invalide.', 'Invalid dice expression.')); }
     const vis = ['private', 'gm', 'group'].includes(body?.visibility) ? body.visibility : 'private';
+    result.seed = 1 + Math.floor(Math.random() * 0x7ffffffe); // graine des dés 3D (3.0, VP4), comme le vrai serveur
     const r = { id: ID(), campaignId: c.id, userId: a.me.id, characterId: body?.characterId || null, label: String(body?.label || '').slice(0, 120), expr: String(body.expr), visibility: vis, result, createdAt: now() };
     db.rolls.push(r); if (db.rolls.length > 300) db.rolls.shift(); save();
     if (vis !== 'private') emit(c.id, { kind: 'dice', id: r.id, action: 'created' });
