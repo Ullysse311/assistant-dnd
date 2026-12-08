@@ -408,6 +408,26 @@ export function difference(a, b) {
 }
 
 /**
+ * Fusion à trois voies d'un texte, faite par la structure elle-même : `a` et `b` sont deux modifications de `base`
+ * (chacune ramenée à son plus petit remplacement d'un seul tenant, comme le fait vers()). Deux changements à des
+ * endroits différents sont gardés tous les deux ; au même endroit, les deux textes insérés restent (rien de perdu,
+ * pas de marqueur). Sert à intégrer une écriture venue d'ailleurs (formulaire, connecteur, restauration) dans un
+ * document en cours d'édition, et à un éditeur qui revient après un document recréé.
+ * @param {string} base @param {string} a @param {string} b
+ */
+export function fusionner(base, a, b) {
+  const B = String(base ?? ''), A = String(a ?? ''), C = String(b ?? '');
+  if (A === B || A === C) return C;
+  if (C === B) return A;
+  const depart = Doc.depuisTexte('m', B).etat();
+  const da = Doc.depuisEtat('a', depart);
+  da.vers(A);
+  const dc = Doc.depuisEtat('c', depart);
+  for (const op of dc.vers(C)) da.appliquer(op);
+  return da.texte();
+}
+
+/**
  * Regroupe une suite d'opérations locales consécutives d'un même site (frappe caractère par caractère) : insertions
  * qui se suivent fusionnées en une, effacements fusionnés. L'effet reste exactement le même.
  * @param {Op[]} ops

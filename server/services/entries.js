@@ -382,9 +382,11 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
  * @param {import('../lib/types.js').Actor} actor
  * @param {string} id
  * @param {any} input
- * @param {{ ifVersion?: number }} [options]
+ * 3.1 (BK8) : `seance` (date ISO du début d'une séance d'écriture à plusieurs, services/coedition.js) : une seule
+ * révision par séance (l'état d'avant la séance, noté au premier enregistrement), une seule ligne d'activité.
+ * @param {{ ifVersion?: number, seance?: string|null }} [options]
  */
-export function update(ctx, actor, id, input, { ifVersion } = {}) {
+export function update(ctx, actor, id, input, { ifVersion, seance = null } = {}) {
   const row = rowById(ctx, id);
   assertWriteEntry(ctx, actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
@@ -445,8 +447,10 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     const d = parseJson(next.data) || {};
     if (typeof d.recap === 'string' && d.recap !== next.body) next.data = toJson({ ...d, recap: next.body });
   }
+  // séance d'écriture à plusieurs déjà commencée (sa révision est notée) : pas de nouvelle révision
+  const dejaNote = !!seance && !!ctx.db.prepare('SELECT 1 FROM entry_revisions WHERE entry_id = ? AND created_at >= ? LIMIT 1').get(id, String(seance));
   ctx.db.transaction(() => {
-    ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, row.visibility === 'custom' ? JSON.stringify(aclOf(ctx, id)) : null, t);
+    if (!dejaNote) ctx.db.prepare('INSERT INTO entry_revisions (entry_id, editor_id, title, body, data, visibility, acl, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, actor.userId, row.title, row.body, row.data, row.visibility, row.visibility === 'custom' ? JSON.stringify(aclOf(ctx, id)) : null, t);
     // on garde 50 révisions par entrée
     ctx.db.prepare('DELETE FROM entry_revisions WHERE entry_id = ? AND id NOT IN (SELECT id FROM entry_revisions WHERE entry_id = ? ORDER BY id DESC LIMIT 50)').run(id, id);
     const revealed = row.visibility !== 'group' && next.visibility === 'group' ? t : row.revealed_at;
@@ -456,7 +460,7 @@ export function update(ctx, actor, id, input, { ifVersion } = {}) {
     if (v.visibility && v.visibility !== 'custom') ctx.db.prepare('DELETE FROM entry_acl WHERE entry_id = ?').run(id);
     if (v.body !== undefined) syncLinks(ctx, id, next.body);
     const verb = v.visibility && v.visibility !== row.visibility ? (v.visibility === 'group' ? 'published' : 'visibility') : 'updated';
-    logActivity(ctx, actor, verb, { entryId: id });
+    if (!dejaNote) logActivity(ctx, actor, verb, { entryId: id });
   })();
   const after = rowById(ctx, id);
   if (v.data !== undefined) afterMapWrite(ctx, actor, after, parseJson(after.data), { announce: !!input.announce && row.visibility === 'group' });
