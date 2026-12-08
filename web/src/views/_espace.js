@@ -20,6 +20,8 @@ import { sheet as openSheet, toast, announce, confirm as confirmSheet } from '..
 import { href, go, route } from '../core/router.js';
 import { pushUndo, undo, canUndo, lastUndoLabel } from '../core/undo.js';
 import { play } from '../core/sound.js';
+import { feedback } from '../core/motion.js'; // 3.0 (VP6) : vibration et chandelle du repos long
+import { inkFresh } from '../core/motion-encre.js'; // 3.0 (VP20) : encre qui sèche
 import { apply as applyRule, hpState, parseCommand, helpFor, isAction, actionLabel, roll as rollLocal } from '../../../shared/rules/index.js';
 import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField, d20Mods } from './_espace-logic.js';
 export { d20Mods };
@@ -153,6 +155,8 @@ export function offersHtml(ctx, c, { key = 'offers' } = {}) {
       <button type="button" class="btn sm primary" data-a="g1-offer-ok" data-char="${esc(c.id)}" data-id="${esc(o.id)}">${icon('check')}<span>${th('g1.offer.yes')}</span></button>
       <button type="button" class="btn sm ghost" data-a="g1-offer-no" data-char="${esc(c.id)}" data-id="${esc(o.id)}" aria-label="${th('g1.offer.noLong', { text: o.text })}">${th('g1.offer.no')}</button></span></li>`).join('')}</ul></section>`;
 }
+/** Retour des gestes (3.0, VP6) : action du moteur → effet (core/motion.js feedback). */
+const GESTURES = { damage: 'damage', heal: 'heal', drinkPotion: 'heal', tempHp: 'heal', spendHitDice: 'heal', longRest: 'rest', shortRest: 'heal' };
 /** Messages du moteur qui annoncent une mort sur le coup (dégâts massifs) : à confirmer avant d'appliquer (J-31). */
 const DEATH_CODES = ['massive-damage', 'instant-death'];
 const usefulInfo = (msgs) => (msgs || []).filter((m) => m && m.t === 'info' && USEFUL_INFO.has(m.code)).map((m) => m.m).filter(Boolean);
@@ -212,6 +216,9 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     });
     if (o.offers !== false) showOffers(ctx, cur, res.msgs, { batch });
     play(o.sound || 'tap');
+    // 3.0 (VP6) : retour du geste (vibration si voulue, chandelle du repos long) ; secousse et halo des PV : core/motion.js
+    const fb = GESTURES[action];
+    if (fb) feedback(fb, { sound: false });
     return res;
   } catch (e) {
     if (prev) store.set(key, prev);
@@ -597,7 +604,7 @@ export async function quickNote(ctx, body, o = {}) {
   // titre lisible : « @Jacob » et « [[Jacob]] » (liés par le serveur) s'écrivent « Jacob »
   const title = noteTitle(text).replace(/\[\[(?!entry:)([^[\]|\n]+)\]\]/g, '$1').replace(/(^|[\s(])@(?=[\p{L}\p{N}])/gu, '$1');
   const res = await createEntry(ctx, { type: 'note', title: title || t('espace.note.untitled'), body: text, data: { tags: extractTags(text), ...(o.data || {}) }, ...(o.parentId ? { parentId: o.parentId } : {}), ...(o.characterId ? { characterId: o.characterId } : {}) }, { visibility: vis, undoLabel: t('espace.note.undo') });
-  if (res?.id) { toast(t('w.notes.saved', { vis: visLabel(vis) }), { type: 'ok' }); play('ok'); }
+  if (res?.id) { toast(t('w.notes.saved', { vis: visLabel(vis) }), { type: 'ok' }); play('quill'); inkFresh(res.id); }
   return res;
 }
 

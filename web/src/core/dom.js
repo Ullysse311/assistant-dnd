@@ -4,6 +4,9 @@
 import { esc } from './util.js';
 import { t, th } from './i18n.js';
 import { icon } from './icons.js';
+import { animateSpring } from './motion.js';
+import { motionLevel } from './theme.js';
+import { play } from './sound.js';
 
 // ------------------------------------------------------------ morph
 // clé de réconciliation : data-key. Un élément marqué data-keep garde la valeur saisie.
@@ -196,6 +199,7 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   });
   stack.push(api);
   try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+  play('paper'); // 3.0 (VP6) : une page qu'on tourne (seulement si « Sons » est activé)
   dragToDismiss(d, api);
   onMount && onMount(api);
   // focus initial : le champ marqué autofocus, sinon le titre de la feuille (lu par le lecteur d'écran ; la
@@ -211,31 +215,48 @@ export function sheet({ title = '', body = '', foot = '', wide = false, cls = ''
   return api;
 }
 /**
- * Feuille du bas (téléphone) : on la tire par sa poignée ou son en-tête. Vers le bas (≥ 90 px) elle se ferme, vers le
- * haut (≥ 40 px) elle passe en plein écran. Les boutons de l'en-tête gardent leur rôle ; le clavier ferme par Échap.
+ * Feuille du bas (téléphone) : on la tire par sa poignée ou son en-tête. Vers le bas (≥ 90 px, ou lancée d'un geste
+ * rapide) elle se ferme, vers le haut (≥ 40 px) elle passe en plein écran. 3.0 (VP5) : elle suit le doigt (résistance
+ * vers le haut), relâchée elle revient en ressort (core/motion.js animateSpring, vitesse gardée) ou part vers le bas.
+ * Les boutons de l'en-tête gardent leur rôle ; le clavier ferme par Échap.
  */
 function dragToDismiss(d, api) {
   const head = d.querySelector('.sheet-h');
   if (!head || typeof matchMedia !== 'function') return;
-  let y0 = null, dy = 0, id = null;
+  let y0 = null, dy = 0, id = null, spring = null;
+  let trail = []; // derniers points (temps, y) : vitesse au relâcher
+  const place = (y) => { d.style.transform = Math.abs(y) < 0.5 ? '' : `translateY(${y}px)`; };
   head.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('button, a, input, select, textarea') || matchMedia('(min-width: 720px)').matches) return;
-    y0 = e.clientY; dy = 0; id = e.pointerId;
+    spring?.stop(); spring = null;
+    const cur = new DOMMatrixReadOnly(getComputedStyle(d).transform === 'none' ? undefined : getComputedStyle(d).transform).m42 || 0;
+    y0 = e.clientY - cur; dy = cur; id = e.pointerId; trail = [[e.timeStamp, e.clientY]];
     try { head.setPointerCapture(id); } catch (err) { /* */ }
     d.classList.add('dragging');
   });
   head.addEventListener('pointermove', (e) => {
     if (y0 === null || e.pointerId !== id) return;
     dy = e.clientY - y0;
-    d.style.transform = dy > 0 ? `translateY(${dy}px)` : '';
+    trail.push([e.timeStamp, e.clientY]); if (trail.length > 6) trail.shift();
+    // vers le haut : résistance (la feuille ne quitte pas le bas de l'écran), vers le bas : elle suit le doigt
+    place(dy > 0 ? dy : -Math.sqrt(-dy) * 3);
   });
   const end = (e) => {
     if (y0 === null || (e && e.pointerId !== id)) return;
     y0 = null;
     d.classList.remove('dragging');
-    d.style.transform = '';
-    if (dy > 90) api.close(null);
-    else if (dy < -40) d.classList.add('full');
+    const [t0, ya] = trail[0] || [0, 0];
+    const [t1, yb] = trail[trail.length - 1] || [0, 0];
+    const v = t1 > t0 ? (yb - ya) / (t1 - t0) : 0; // px/ms
+    const shown = dy > 0 ? dy : -Math.sqrt(-dy) * 3;
+    if (dy > 90 || (v > 0.6 && dy > 24)) {
+      if (motionLevel() === 'normal') { d.classList.add('mvt-flung'); place(Math.max(shown, 0) + d.offsetHeight); }
+      else place(0);
+      api.close(null);
+      return;
+    }
+    if (dy < -40) d.classList.add('full');
+    spring = animateSpring({ from: shown, to: 0, velocity: v * 1000, spring: 'vif', onUpdate: (y) => place(y), onDone: () => { place(0); spring = null; } });
   };
   head.addEventListener('pointerup', end);
   head.addEventListener('pointercancel', end);

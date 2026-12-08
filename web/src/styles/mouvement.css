@@ -1,0 +1,222 @@
+/* Mouvement, gestes et lumière (3.0, chantier « mouvement-gestes » : VP5, VP6, VP17, VP18, VP20, VP41).
+   Règles : un geste dure moins de 0,6 s et ne bloque jamais la saisie ; matière et lumière discrètes ; chaque effet a
+   sa version fixe ([data-motion="reduced"|"none"] posé par core/theme.js, prefers-reduced-motion) ; aucune couleur en
+   dur : seulement les variables du thème (et color-mix sur elles) ; aucune classe ni aucun attribut existant renommé.
+   Le JavaScript qui va avec : core/motion.js (ressorts, FLIP, compteur, retour des gestes, transitions nommées),
+   core/motion-lumiere.js (VP17), core/motion-tableau.js (VP18), core/motion-encre.js (VP20), core/sound.js. */
+
+/* ------------------------------------------------------------ jetons du mouvement (charte : docs/DIRECTION_ARTISTIQUE.md, § 8)
+   Durées : court (retour d'un toucher), moyen (ouverture, glissement), long (transition d'écran, geste complet) ; toutes
+   < 0,6 s et multipliées par --motion-scale (réglage « Animations » : 1, 0,5 réduites, 0 aucune ; base.css).
+   Courbes : sortie (arrivée qui se pose), entree (départ), rebond (léger dépassement, repli), ressort (physique : courbe
+   linear() calculée par core/motion.js springEasing('vif'), repli rebond), liquide (étirement puis retour). */
+:root {
+  --mvt-duree-court: calc(120ms * var(--motion-scale, 1));
+  --mvt-duree-moyen: calc(240ms * var(--motion-scale, 1));
+  --mvt-duree-long: calc(480ms * var(--motion-scale, 1));
+  --mvt-retard-saigne: calc(260ms * var(--motion-scale, 1));
+  --mvt-courbe-sortie: cubic-bezier(.2, .7, .2, 1);
+  --mvt-courbe-entree: cubic-bezier(.4, 0, 1, 1);
+  --mvt-courbe-rebond: cubic-bezier(.34, 1.56, .64, 1);
+  --mvt-courbe-ressort: var(--mvt-courbe-rebond);
+  --mvt-courbe-liquide: cubic-bezier(.65, -.2, .25, 1.25);
+  /* lumière (VP17) : position de la source, 0..1, posée par core/motion-lumiere.js (souris ou inclinaison) */
+  --mvt-lx: .3;
+  --mvt-ly: .15;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --mvt-courbe-ressort: linear(0, 0.155, 0.429, 0.687, 0.875, 0.987, 1.038, 1.051, 1.044, 1.03, 1.017, 1.007, 1.001, 0.998, 0.997, 0.998, 0.998, 0.999, 1, 1); }
+}
+/* animations réduites : des fondus courts, plus aucun déplacement ni retard ; aucune : rien (base.css coupe déjà tout) */
+:root[data-motion="reduced"] { --mvt-retard-saigne: 0ms; }
+
+/* ------------------------------------------------------------ VP5 : PV en compteur mécanique (core/motion.js odometerHtml)
+   Le texte reste le nombre exact ; chaque chiffre est un rouleau (0 à 9 en contenu généré, texte de remplacement vide pour
+   les lecteurs d'écran) qui glisse quand --d change. Le chiffre des unités part le premier. Sans « / "" » : chiffres nus. */
+@supports (content: "0" / "") {
+  .mvt-w { position: relative; display: inline-block; clip-path: inset(0); -webkit-text-fill-color: transparent; }
+  .mvt-w::before {
+    content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9" / ""; position: absolute; left: 0; right: 0; top: 0; white-space: pre; text-align: center;
+    -webkit-text-fill-color: currentColor; transform: translateY(calc(var(--d, 0) * -1lh));
+    transition: transform var(--mvt-duree-long) var(--mvt-courbe-ressort) calc(min(var(--i, 0), 2) * 45ms);
+  }
+}
+:root[data-motion="reduced"] .mvt-w::before, :root[data-motion="none"] .mvt-w::before { transition: none; }
+
+/* ------------------------------------------------------------ VP5 : barre de PV qui « saigne » (core/motion.js bleedHtml)
+   La part perdue reste rouge un instant sous la barre, puis s'efface ; un soin la recouvre aussitôt (la barre est dessus). */
+.mvt-bleed { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; pointer-events: none;
+  background: color-mix(in srgb, var(--bad) 70%, transparent);
+  transition: width calc(var(--mvt-duree-long) * .7) var(--mvt-courbe-sortie) var(--mvt-retard-saigne); }
+.bar:has(> .mvt-bleed) { position: relative; }
+.bar > .mvt-bleed ~ i { position: relative; }
+.hud-bar > .mvt-bleed { z-index: 0; }
+:root[data-motion="none"] .mvt-bleed { display: none; }
+
+/* ------------------------------------------------------------ VP5 : transitions nommées (carte → fiche, portrait qui vole)
+   Les noms mvt-hero et mvt-hero-img ne sont posés que le temps d'une transition (core/motion.js vtBefore / vtAfter). */
+::view-transition-group(mvt-hero), ::view-transition-group(mvt-hero-img) { animation-duration: var(--mvt-duree-long); animation-timing-function: var(--mvt-courbe-ressort); }
+::view-transition-old(mvt-hero), ::view-transition-new(mvt-hero) { height: 100%; width: 100%; object-fit: cover; object-position: 50% 0; animation-duration: var(--mvt-duree-moyen); }
+::view-transition-old(mvt-hero-img), ::view-transition-new(mvt-hero-img) { height: 100%; width: 100%; object-fit: cover; }
+::view-transition-group(mvt-hero-img) { z-index: 2; border-radius: 50%; }
+
+/* ------------------------------------------------------------ VP5 : feuilles (dialogues du bas) qui suivent le doigt
+   Ouverture en ressort ; pendant le geste la feuille suit le doigt (core/dom.js dragToDismiss), relâchée elle revient en
+   ressort ou part vers le bas selon la distance et la vitesse. */
+@media (max-width: 719.98px) {
+  dialog.sheet[open] { animation: mvt-sheet-in var(--mvt-duree-long) var(--mvt-courbe-ressort); }
+}
+@media (min-width: 720px) {
+  dialog.sheet[open] { animation: mvt-sheet-pop var(--mvt-duree-moyen) var(--mvt-courbe-ressort); }
+}
+dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), opacity 180ms linear; opacity: 0; }
+@keyframes mvt-sheet-in { from { transform: translateY(48px); opacity: .5; } }
+@keyframes mvt-sheet-pop { from { transform: scale(.96); opacity: 0; } }
+
+/* ------------------------------------------------------------ VP5 : échelonnement des listes (cartes du wiki, tuiles)
+   Seulement à l'apparition d'un élément (le morph garde ceux qui restent) ; 30 ms entre deux, 8 au plus. */
+:root[data-motion="normal"] :is(.wk-cards, .esp-tiles) > * { animation: mvt-in var(--mvt-duree-moyen) var(--mvt-courbe-sortie) both; }
+:is(.wk-cards, .esp-tiles) > :nth-child(2) { animation-delay: 30ms; } :is(.wk-cards, .esp-tiles) > :nth-child(3) { animation-delay: 60ms; }
+:is(.wk-cards, .esp-tiles) > :nth-child(4) { animation-delay: 90ms; } :is(.wk-cards, .esp-tiles) > :nth-child(5) { animation-delay: 120ms; }
+:is(.wk-cards, .esp-tiles) > :nth-child(6) { animation-delay: 150ms; } :is(.wk-cards, .esp-tiles) > :nth-child(7) { animation-delay: 180ms; }
+:is(.wk-cards, .esp-tiles) > :nth-child(n+8) { animation-delay: 210ms; }
+@keyframes mvt-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ------------------------------------------------------------ VP6 : retour des gestes
+   Secousse et lueur rouge (dégâts), halo vert qui monte (soins) : animations Web posées par core/motion.js ; ici le halo
+   et la chandelle du repos long. Calques décoratifs : jamais de clic pris. */
+.mvt-halo { position: fixed; z-index: 1400; margin: -6px; padding: 6px; box-sizing: content-box; pointer-events: none;
+  background: radial-gradient(60% 70% at 50% 100%, color-mix(in srgb, var(--ok) 45%, transparent), transparent 70%); mix-blend-mode: normal; }
+.mvt-candle { position: fixed; z-index: 1500; left: 50%; top: 38%; translate: -50% -50%; pointer-events: none; color: var(--ink);
+  padding: 18px 22px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--surface) 92%, transparent), transparent);
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--warn) 40%, transparent)); }
+.mvt-candle svg { display: block; overflow: visible; }
+.mvt-candle-flame { transform-box: fill-box; transform-origin: 50% 100%; }
+/* la pièce s'assombrit un instant (voile sur la page : aucun filtre sur #view, qui déplacerait ses éléments fixes) */
+.mvt-voile { position: fixed; inset: 0; z-index: 1499; pointer-events: none; background: color-mix(in srgb, var(--ink) 16%, transparent); opacity: 0; }
+
+/* ------------------------------------------------------------ VP41 : micro-interactions
+   Bouton qui s'enfonce (et revient en ressort), interrupteur et choix segmenté qui basculent avec un léger rebond
+   (core/motion.js : animation Web au changement), case cochée d'un trait de plume, onglet dont l'indicateur glisse
+   comme un liquide (calque .mvt-liquid de core/motion.js), champ qui s'illumine au focus. */
+.btn { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort), background-color var(--dur-2), filter var(--dur-2), box-shadow var(--mvt-duree-court); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.97); transition-duration: 60ms; box-shadow: inset 0 2px 5px color-mix(in srgb, var(--ink) 22%, transparent); }
+.iconbtn { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort), background-color var(--dur-1); }
+.iconbtn:active:not(:disabled) { transform: scale(.9); transition-duration: 60ms; }
+.chip:active { transform: scale(.95); transition-duration: 60ms; }
+.chip { transition: background-color var(--dur-1), border-color var(--dur-1), transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort); }
+
+/* case à cocher : un trait de plume (plein puis délié) qui se trace de gauche à droite */
+.check > input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  border: 2px solid var(--control-line); background: var(--surface); cursor: pointer; transition: background-color var(--mvt-duree-court), border-color var(--mvt-duree-court); }
+.check > input[type="checkbox"]::before { content: ""; width: 16px; height: 16px; background: var(--brand-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.6 8.6c1.3.5 2.6 1.9 3.6 3.9.3.5.8.5 1.1 0C8.2 8.3 10.9 4.6 14.6 2.2c.3-.2.1-.6-.3-.5C10.6 3 7.9 6.3 5.9 10.1 5.1 8.7 3.6 7.6 2.1 7.4c-.6-.1-.9.9-.5 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.6 8.6c1.3.5 2.6 1.9 3.6 3.9.3.5.8.5 1.1 0C8.2 8.3 10.9 4.6 14.6 2.2c.3-.2.1-.6-.3-.5C10.6 3 7.9 6.3 5.9 10.1 5.1 8.7 3.6 7.6 2.1 7.4c-.6-.1-.9.9-.5 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+  clip-path: inset(0 100% 0 0); transition: clip-path var(--mvt-duree-moyen) var(--mvt-courbe-sortie); }
+.check > input[type="checkbox"]:checked { background: var(--brand); border-color: var(--brand); }
+.check > input[type="checkbox"]:checked::before { clip-path: inset(0 0 0 0); }
+.check > input[type="checkbox"]:disabled { opacity: .55; cursor: default; }
+.check > input[type="checkbox"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (forced-colors: active) { .check > input[type="checkbox"] { appearance: auto; -webkit-appearance: checkbox; } .check > input[type="checkbox"]::before { display: none; } }
+
+/* champ qui s'illumine au focus : halo doux de la couleur de la marque, en plus du cadre de focus */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) { transition: box-shadow var(--mvt-duree-moyen) var(--mvt-courbe-sortie), border-color var(--mvt-duree-court); }
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus, var(--brand)) 18%, transparent), 0 2px 16px color-mix(in srgb, var(--brand) 24%, transparent); }
+
+/* indicateur d'onglet liquide (calque posé par core/motion.js le temps du passage, puis le vrai indicateur reprend) */
+.mvt-liquid { z-index: 60; pointer-events: none; border-radius: 4px; background: var(--brand); transform-origin: 0 0; will-change: transform; }
+.mvt-liquid[data-edge="top"] { background: var(--tab-on, var(--brand)); }
+.mvt-liquid[data-edge="left"] { background: var(--nav-ink, var(--brand)); }
+
+/* ------------------------------------------------------------ VP17 : lumière qui suit le geste
+   --mvt-lx / --mvt-ly (0..1) : position de la lumière (souris, ou inclinaison du téléphone si la personne l’a voulu),
+   écrite par core/motion-lumiere.js sur les seuls éléments qui la prennent (LIGHT_SEL), jamais sur :root.
+   Reflets discrets : bords dorés (filet de l'en-tête, ornements .c-dore), sceaux (emblème, cachets .c-cachet), lettrines,
+   objets rares (reflet d'or) et légendaires (reflet holographique) ; cartes cliquables qui penchent sous la souris.
+   Versions fixes : reflet posé au repos (pas de suivi) quand les animations sont réduites ou coupées. */
+#top::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--edge-h); z-index: 1; pointer-events: none;
+  background: radial-gradient(30% 300% at calc(var(--mvt-lx) * 100%) 50%, color-mix(in srgb, var(--surface) 70%, transparent), transparent 70%);
+  mix-blend-mode: soft-light; opacity: .9; }
+:is(.c-dore, .c-cachet, .rail-brand .emblem)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(60% 60% at calc(var(--mvt-lx) * 100%) calc(var(--mvt-ly) * 100%), color-mix(in srgb, var(--surface) 55%, transparent), transparent 70%);
+  mix-blend-mode: soft-light; }
+:is(.c-dore, .c-cachet, .rail-brand .emblem) { position: relative; }
+/* objets rares (data-rarity, Sac) : un reflet d'or qui glisse avec la lumière ; légendaires et artefacts : holographique */
+li[data-rarity] { position: relative; }
+li:is([data-rarity="rare"], [data-rarity="very-rare"])::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--accent) 22%, transparent) calc(30% + var(--mvt-lx) * 30%), transparent 75%); }
+li:is([data-rarity="legendary"], [data-rarity="artifact"])::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: .22; mix-blend-mode: overlay;
+  background: linear-gradient(calc(100deg + var(--mvt-lx) * 80deg), var(--bad), var(--warn), var(--ok), var(--focus, var(--brand)), var(--accent), var(--bad)) 0 0 / 300% 100%;
+  background-position: calc(var(--mvt-lx) * 100%) calc(var(--mvt-ly) * 100%); }
+@media (forced-colors: active) { li[data-rarity]::after, #top::before { display: none; } }
+/* parallaxe 3D légère des cartes cliquables (souris seulement : core/motion-lumiere.js pose --mvt-tx / --mvt-ty) */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="normal"] :is(.wk-card, .esp-tile, .lv-card, a.card) { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-sortie), box-shadow var(--mvt-duree-moyen); }
+  :root[data-motion="normal"] :is(.wk-card, .esp-tile, .lv-card, a.card)[data-mvt-tilt] {
+    transform: perspective(800px) rotateX(calc(var(--mvt-ty, 0) * -3deg)) rotateY(calc(var(--mvt-tx, 0) * 4deg)) translateY(-1px); }
+}
+
+/* ------------------------------------------------------------ VP18 : en-têtes en plans superposés
+   Tableau de l'espace (core/motion-tableau.js) posé en tête de #view, derrière l'écran : ciel, relief, puis le titre (h1)
+   de l'écran. Au défilement, le ciel glisse lentement, le relief un peu moins, le titre s'efface et l'écran se nomme dans
+   la barre du haut. Couleurs : seulement des mélanges des couleurs du thème ; discret (le texte reste AA par-dessus). */
+.mvt-tableau { position: relative; z-index: -1; height: 0; pointer-events: none; }
+.mvt-t-in { position: absolute; top: calc(-1 * (var(--edge-h) + 14px)); left: calc(-1 * max(14px, env(safe-area-inset-left))); right: calc(-1 * max(14px, env(safe-area-inset-right)));
+  height: clamp(120px, 16vw, 176px); overflow: hidden; contain: strict; view-transition-name: mvt-tableau;
+  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+.subnav:not([hidden]) + #view > .mvt-tableau .mvt-t-in { top: -10px; }
+.mvt-t-in svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mvt-t-ciel { fill: color-mix(in srgb, var(--brand) 9%, var(--bg)); }
+.mvt-t-astre { fill: color-mix(in srgb, var(--or, var(--ornament, var(--accent))) 26%, var(--bg)); }
+.mvt-t-etoiles, .mvt-t-nuages { fill: color-mix(in srgb, var(--bg-ink, var(--ink)) 14%, var(--bg)); }
+.mvt-t-loin { fill: color-mix(in srgb, var(--brand) 14%, var(--bg)); }
+.mvt-t-relief { fill: color-mix(in srgb, var(--brand) 24%, var(--bg)); stroke: color-mix(in srgb, var(--brand) 24%, var(--bg)); }
+.mvt-t-feu { fill: color-mix(in srgb, var(--accent) 70%, var(--bg)); stroke: none; }
+.mvt-t-fumee { stroke: color-mix(in srgb, var(--bg-ink, var(--ink)) 16%, var(--bg)); fill: none; }
+.mvt-t-trait { stroke: color-mix(in srgb, var(--brand) 30%, var(--bg)); fill: none; }
+.mvt-tableau ~ .view :is(.view-h, .wk-head) h1 { text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); }
+::view-transition-group(mvt-tableau) { animation-duration: var(--mvt-duree-long); }
+@media print { .mvt-tableau { display: none; } }
+@media (forced-colors: active) { .mvt-tableau { display: none; } }
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-motion="normal"] .mvt-t-ciel { animation: mvt-plan-ciel linear both; animation-timeline: scroll(root); animation-range: 0 240px; }
+    :root[data-motion="normal"] .mvt-t-relief { animation: mvt-plan-relief linear both; animation-timeline: scroll(root); animation-range: 0 240px; }
+    :root[data-motion="normal"] .mvt-tableau ~ .view > .view-h h1,
+    :root[data-motion="normal"] .mvt-tableau ~ .view > .wk-page > .wk-head h1 { animation: mvt-plume .55s var(--mvt-courbe-sortie), mvt-pli linear both; animation-timeline: auto, scroll(root); animation-range: normal, 20px 160px; }
+    :root[data-motion="normal"] #top .top-t small { transform-origin: 0 50%; animation: mvt-titre-barre linear both; animation-timeline: scroll(root); animation-range: 70px 160px; }
+    :root[data-motion="normal"] #top .top-t b { transform-origin: 0 50%; animation: mvt-nom-barre linear both; animation-timeline: scroll(root); animation-range: 70px 160px; }
+  }
+}
+@keyframes mvt-plan-ciel { to { transform: translateY(108px); } }
+@keyframes mvt-plan-relief { to { transform: translateY(48px); } }
+@keyframes mvt-pli { to { opacity: .15; transform: translateY(-6px) scale(.96); } }
+@keyframes mvt-titre-barre { to { transform: scale(1.18); opacity: 1; font-weight: 800; } }
+@keyframes mvt-nom-barre { to { opacity: .7; transform: scale(.94); } }
+/* repli JavaScript (sans animations liées au défilement) : le titre de l'écran grandit dans la barre une fois replié */
+#top .top-t small, #top .top-t b { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-sortie), opacity var(--mvt-duree-moyen); transform-origin: 0 50%; }
+#top.mvt-plie .top-t small { transform: scale(1.18); opacity: 1; font-weight: 800; }
+#top.mvt-plie .top-t b { transform: scale(.94); opacity: .7; }
+
+/* ------------------------------------------------------------ VP20 : encre et enluminure vivantes
+   Titres de l'écran écrits à la plume (masque qui découvre le texte de gauche à droite, une fois, à l'apparition) ;
+   lettrine enluminée (core/motion-encre.js : cadre généré en masque, peint en or du thème, reflet qui suit la lumière) ;
+   encre qui sèche (animation Web : brillante → mate, à l'enregistrement d'une note). */
+:root[data-motion="normal"] :is(.view-h, .wk-head) h1 { animation: mvt-plume .55s var(--mvt-courbe-sortie); }
+@keyframes mvt-plume {
+  from { -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%); mask-image: linear-gradient(90deg, #000 42%, transparent 58%); -webkit-mask-size: 260% 100%; mask-size: 260% 100%; -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%); mask-image: linear-gradient(90deg, #000 42%, transparent 58%); -webkit-mask-size: 260% 100%; mask-size: 260% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+/* la vraie lettre reste dans le texte (copie, lecteurs d'écran) : masquée à l'écran, dessinée par l'ornement (aria-hidden) */
+.mvt-lettre::first-letter { font-size: 0; }
+.mvt-lettrine { --mvt-or: var(--or, var(--ornament, var(--accent))); position: relative; float: left; display: grid; place-items: center; width: 1.5em; height: 1.5em; margin: .12em .22em 0 0; padding-top: .06em;
+  font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 2.4em; line-height: 1; color: var(--brand); isolation: isolate; }
+.mvt-lettrine::after { content: attr(data-l); }
+.mvt-lettrine::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  -webkit-mask: var(--mvt-orn) center / 100% 100% no-repeat; mask: var(--mvt-orn) center / 100% 100% no-repeat;
+  background: linear-gradient(115deg, var(--mvt-or) 0 38%, color-mix(in srgb, var(--mvt-or) 35%, var(--surface)) 50%, var(--mvt-or) 62%) 0 0 / 300% 100%;
+  background-position: calc(100% - var(--mvt-lx) * 100%) 0; }
+:root[data-motion="normal"] .mvt-lettrine::before { animation: mvt-or-passe .58s var(--mvt-courbe-sortie) backwards; }
+@keyframes mvt-or-passe { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (forced-colors: active) { .mvt-lettrine { display: none; } .mvt-lettre::first-letter { font-size: inherit; } }
+@media print { .mvt-lettrine::before { background: currentColor; } }

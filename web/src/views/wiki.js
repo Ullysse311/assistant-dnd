@@ -20,6 +20,8 @@ import { listEntryHtml } from './_listes.js';
 import { srdRef, peekAttr } from './_peek.js';
 import { pollCardHtml } from './_sondage.js'; // sondage éclair (2.8) : sa fiche montre le sondage, pas une page vide
 import { typingHtml } from './_presence.js'; // 2.13 (BK1) : « … écrit » sous les commentaires
+import { lettrineHtml, inkFresh } from '../core/motion-encre.js'; // 3.0 (VP20) : lettrine enluminée, encre qui sèche
+import { feedback } from '../core/motion.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -87,7 +89,7 @@ function cardHtml(ctx, e, { q, showType }) {
   if (e.type === 'npc' && isDead(d)) meta.push(`<span class="pill bad">${ctx.th('wiki.f.dead')}</span>`);
   else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line wk-att-${esc(npcAttitude(d.attitude) || 'other')}">${esc(attitudeLabel(ctx, d.attitude))}</span>`);
   if (e.type === 'place' && d.region) meta.push(`<span class="pill line">${esc(d.region)}</span>`);
-  return `<li data-key="e-${esc(e.id)}"><a class="wk-card" href="${esc(W.entryHref(ctx, e.id))}">${W.portraitHtml(ctx, e)}
+  return `<li data-key="e-${esc(e.id)}"><a class="wk-card" data-vt="e-${esc(e.id)}" href="${esc(W.entryHref(ctx, e.id))}">${W.portraitHtml(ctx, e)}
     <span class="wk-card-b"><span class="wk-card-t">${markHtml(esc(e.title), q)}</span>${sub ? `<span class="wk-card-s">${markHtml(esc(sub), q)}</span>` : ''}
     <span class="wk-card-m">${meta.join('')}${W.tagsHtml(ctx, d.tags, { link: false })}<span class="small muted">${ctx.th('wiki.by', { name: e.ownerName || '?' })} · ${esc(ctx.fmtRel(e.updatedAt))}</span></span></span></a></li>`;
 }
@@ -436,7 +438,7 @@ function pageView(ctx, id) {
       ${e.type === 'item' && !ed ? itemActionsHtml(ctx, e) : ''}
       ${home !== 'wiki' ? `<a class="btn ghost" href="${esc(W.viewHref(ctx, home))}">${icon(W.typeIcon(e.type))}<span>${esc(W.viewTitle(home))}</span></a>` : ''}
     </div>`;
-  const head = `<header class="wk-head" data-key="head">
+  const head = `<header class="wk-head" data-key="head" data-vt="e-${esc(e.id)}">
       <a class="btn ghost sm wk-back" href="${esc(W.viewHref(ctx, home === 'wiki' ? 'wiki' : home, home === 'wiki' && W.BASE_TYPES.includes(e.type) ? { type: e.type } : undefined))}">${icon('wkBack')}<span>${esc(home === 'wiki' && W.BASE_TYPES.includes(e.type) ? W.typesLabel(e.type) : W.viewTitle(home))}</span></a>
       <div class="wk-head-row">
         <figure class="wk-fig">${W.portraitHtml(ctx, e, 'lg')}${W.portraitCaption(ctx, e)}${can && d.portrait && !d.portraitAlt ? `<p class="hint small wk-noalt">${icon('feather')} ${th('reg.img.noAlt')}</p>` : ''}${portraitTools}</figure>
@@ -444,7 +446,7 @@ function pageView(ctx, id) {
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
     : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}${e.type === 'poll' && e.poll ? pollCardHtml(ctx, e.poll, { key: 'wk-poll', card: false }) : ''}
-      <div class="prose wk-body">${e.body ? mdEntry(ctx, e) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
+      <div class="prose wk-body">${e.body ? lettrineHtml(mdEntry(ctx, e), e.id) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
       ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}${e.type === 'list' ? listEntryHtml(ctx, e, srdRef) : ''}</article>`;
   const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
   const social = `<div class="wk-social">${testimoniesHtml(ctx, e)}${commentsHtml(ctx, e)}</div>`;
@@ -537,7 +539,9 @@ async function newEntrySheet(ctx) {
   const res = await ctx.api.post(ctx.path('/entries'), { type, title: v.title, body: v.body || '', data, ...vis }, { queue: false });
   W.afterWrite(ctx);
   ctx.toast(v.visibility === 'group' ? t('wiki.new.published', { title: v.title }) : t('wiki.new.saved', { title: v.title }), { type: 'ok' });
-  ctx.play('ok');
+  // 3.0 (VP6) : publiée au groupe, c'est un sceau posé (son, vibration) ; sinon la plume. Puis l'encre sèche (VP20).
+  if (v.visibility === 'group') feedback('seal', { sound: 'seal' }); else ctx.play('quill');
+  inkFresh(res.id);
   ctx.go(W.entryHref(ctx, res.id));
 }
 
@@ -752,8 +756,9 @@ const forms = {
     setLeaveGuard(null);
     if (res.took) { ctx.set({ edit: null }); ctx.toast(ctx.t('wiki.conflict.tookTheirs')); return; }
     ctx.set({ edit: null });
+    inkFresh(res.id || before.id); // 3.0 (VP20) : l'encre de la page enregistrée sèche sous les yeux
     ctx.toast(ctx.t('wiki.saved'), { type: 'ok' });
-    ctx.play('ok');
+    ctx.play('quill');
     ctx.pushUndo(ctx.t('wiki.undo.edit', { title }), () => W.saveEntry(ctx, res, { title: before.title, body: before.body, data: before.data }, { allowMerge: false }));
   },
   'wk-testi-add': async (form, ctx, values) => {

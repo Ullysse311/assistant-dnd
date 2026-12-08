@@ -331,7 +331,7 @@ function renderCombat(ctx, combat) {
         <button type="button" class="btn primary lg" data-a="cb-next">${th('soiree.combat.next')}${icon('chev')}</button></div>` : ''}
     </section>`;
   const order = combat.order.length
-    ? `<ol class="so-order" aria-label="${th('soiree.combat.order')}">${groups.map((g) => groupHtml(ctx, combat, g, o)).join('')}</ol>`
+    ? `<ol class="so-order" data-mvt-flip aria-label="${th('soiree.combat.order')}">${groups.map((g) => groupHtml(ctx, combat, g, o)).join('')}</ol>`
     : `<div class="empty"><p>${th('soiree.combat.emptyOrder')}</p></div>`;
   return `${turn}
     ${expiredHtml(ctx, combat)}

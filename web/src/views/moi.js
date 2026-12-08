@@ -37,7 +37,7 @@ function charCard(ctx, list) {
   const pct = hp.max ? Math.round((100 * hp.current) / hp.max) : 0;
   const light = trackingMode(c.sheet) === 'light';
   return `<section class="card esp-charcard" data-key="char" aria-labelledby="ch-h">
-    <div class="perso-h">${portraitHtml(ctx, c)}<div class="grow"><h2 id="ch-h">${esc(c.name)}</h2><div class="small muted">${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || ctx.t('espace.mode.light'))}</div></div>
+    <div class="perso-h" data-vt="c-${esc(c.id)}">${portraitHtml(ctx, c)}<div class="grow"><h2 id="ch-h">${esc(c.name)}</h2><div class="small muted">${esc([classLine(d), d.species ? ctx.termText(d.species.en, d.species.fr) : ''].filter(Boolean).join(' · ') || ctx.t('espace.mode.light'))}</div></div>
       <a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }))}">${icon('shield')}<span>${th('espace.moi.openSheet')}</span></a></div>
     <div class="hp"><div><span class="hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · +${hp.temp} ${th('w.perso.temp')}` : ''} · ${th('w.perso.ac')} ${d.ac}</span></div>
       <div class="row nowrap"><button type="button" class="btn chipbtn" data-a="esp-hp" data-k="damage" data-id="${esc(c.id)}">${icon('minus')}<span>${th('w.perso.damage')}</span></button><button type="button" class="btn primary" data-a="esp-hp" data-k="heal" data-id="${esc(c.id)}">${icon('plus')}<span>${th('w.perso.heal')}</span></button></div></div>

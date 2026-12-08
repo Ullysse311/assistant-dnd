@@ -149,7 +149,7 @@ function inventory(ctx, c, inv, d) {
     const legacy = own && legacyId === it.id;
     // l'harmonisation n'est proposée que si l'objet la demande (ou s'il l'est déjà, ou objet magique 1.x sans détails)
     const canAttune = own && (it.attunement || attuned.has(it.id) || (it.cat === 'magic' && !it.rarity && !it.attunement && !it.desc));
-    return `<li class="esp-item" data-key="it-${esc(it.id)}"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}"${itemPeek(ctx, it, { attuned: attuned.has(it.id) })}>${itemTerm(ctx, it)}</button> ${pills}
+    return `<li class="esp-item" data-key="it-${esc(it.id)}"${it.rarity ? ` data-rarity="${esc(it.rarity)}"` : ''}><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}"${itemPeek(ctx, it, { attuned: attuned.has(it.id) })}>${itemTerm(ctx, it)}</button> ${pills}
       ${facts.length || charges || nb ? `<br><span class="s g1-facts-line">${facts.map((x) => `<span>${x.startsWith('<') ? x : esc(x)}</span>`).join('')}${nb ? `<span>${th('g1.item.effectsN', { n: nb })}</span>` : ''}</span>${charges}` : ''}
       ${it.note ? `<br><span class="s q1-note">${th('q1.item.note', { note: it.note })}</span>` : ''}
       ${it.desc ? `<details class="g1-desc-d"><summary>${th('g1.item.desc')}</summary><div class="prose g1-desc">${ctx.md(it.desc)}</div></details>` : ''}</div>

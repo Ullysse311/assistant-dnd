@@ -9,6 +9,7 @@ import { termText } from '../core/i18n.js';
 import { act, assetUrl } from '../views/_espace.js';
 import { wChar, charActions, concChip } from '../views/_espace-widgets.js';
 import { openHpPad, hpAction } from '../core/hppad.js';
+import { odometerHtml, bleedHtml, hpAttrs, digitsOf } from '../core/motion.js';
 
 /** Pavé de PV commun (dégâts, soins, PV temporaires) pour le personnage actif ; moteur de règles, annulation. */
 async function hpPad(ctx, mode) {
@@ -55,11 +56,11 @@ export default {
     const conds = (c.sheet.conditions || []).map((x) => condName(x));
     const small = ctx.size === 's';
     const portrait = c.portrait ? `<img class="portrait esp-portrait" src="${esc(assetUrl(ctx, c.portrait))}" alt="" loading="lazy" decoding="async">` : `<span class="portrait" aria-hidden="true">${esc(initials(c.name))}</span>`;
-    const head = `<div class="perso-h">${portrait}<div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(characterLine(ctx, c, d))}</div></div>
+    const head = `<div class="perso-h" data-vt="c-${esc(c.id)}">${portrait}<div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(characterLine(ctx, c, d))}</div></div>
       ${!small ? `<a class="iconbtn" href="${esc(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }))}" aria-label="${th('espace.moi.openSheet')}" title="${th('espace.moi.openSheet')}">${icon('chev')}</a>` : ''}</div>`;
-    const hpRow = `<div class="hp"><div><span class="hp-n">${hp.current}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · +${hp.temp} ${th('w.perso.temp')}` : ''}</span></div>
+    const hpRow = `<div class="hp"${hpAttrs(c.id, hp.current)}><div><span class="hp-n">${odometerHtml(hp.current, { places: digitsOf(hp.max) })}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · +${hp.temp} ${th('w.perso.temp')}` : ''}</span></div>
       ${own ? `<div class="row nowrap"><button type="button" class="btn chipbtn" data-a="perso-damage">${icon('minus')}<span>${th('w.perso.damage')}</span></button><button type="button" class="btn primary" data-a="perso-heal">${icon('plus')}<span>${th('w.perso.heal')}</span></button></div>` : ''}</div>`;
-    const bar = `<div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
+    const bar = `<div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}">${bleedHtml(pct)}<i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
     const ds = c.sheet.deathSaves || {};
     const dying = hp.current === 0 && !d.dead ? `<div class="banner bad esp-wdying">${icon('skull')}<div><b>${ctx.term('Death Saving Throws', 'Jets de sauvegarde contre la mort')}</b> ${th('espace.ds.count', { s: ds.success || 0, f: ds.failure || 0 })}
       ${own ? `<div class="row"><button type="button" class="btn sm" data-a="perso-ds" data-k="success">${th('espace.ds.success')}</button><button type="button" class="btn sm" data-a="perso-ds" data-k="failure">${th('espace.ds.failure')}</button></div>` : ''}</div></div>` : '';

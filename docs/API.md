@@ -26,7 +26,7 @@ Client servi hors de `/api` (2.7) : `/` et `/index.html` (page qui précharge le
 | GET / DELETE | `/me/connector`, `/me/connector/:clientId` | | GET : `{ mcpUrl, clients, older }` ; chaque application `{ clientId, name, createdAt, lastUsedAt, active, via: 'claude'|'claude-code'|'other', host, endedAt }` ; `older` = sans jeton actif depuis plus de 24 h. DELETE : révoque tous ses jetons → `{ ok, revoked }` |
 | GET | `/health` | | `{ ok, version }` |
 
-`user.prefs` (libre, conseillé) : `theme` (`auto` ou id), `themeFollowsCharacter` (bool), `textSize` (`s|m|l|xl`), `density` (`compact|comfy`), `sounds`, `dictation`, `push` (bool), `pushKinds` ({kind: bool}), `defaultVisibility` (`private|group`), `aiRpLines` (bool, défaut false), `vibrate` (bool : vibration pour « à toi » et les gestes du MJ), `tabs` (liste ordonnée d'onglets).
+`user.prefs` (libre, conseillé) : `theme` (`auto` ou id), `themeFollowsCharacter` (bool), `textSize` (`s|m|l|xl`), `density` (`compact|comfy`), `sounds`, `dictation`, `push` (bool), `pushKinds` ({kind: bool}), `defaultVisibility` (`private|group`), `aiRpLines` (bool, défaut false), `vibrate` (bool : vibration pour « à toi » et les gestes du MJ), `tabs` (liste ordonnée d'onglets). 3.0 : `motion` (`normal|reduced|none`), `gestureVibrate` (bool, défaut false : brève vibration aux dégâts, soins, repos long, sceau), `tiltLight` (bool, défaut false : la lumière des reflets suit l'inclinaison du téléphone).
 
 `user.prefs` (2.7) : `seenVersion` (dernière version dont les nouveautés ont été vues), `hiddenNotices` (identifiants des messages à tous fermés, 20 derniers).
 
