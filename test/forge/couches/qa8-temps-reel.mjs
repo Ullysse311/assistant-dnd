@@ -82,7 +82,7 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
   chiffres.secondes = Math.round((Date.now() - t0) / 1000);
   chiffres.problemes = problemes.length;
   const couvre = ['route:GET /campaigns/:cid/events', 'route:GET /display/:token/events', 'route:POST /campaigns/:cid/presence', 'route:POST /campaigns/:cid/entries/:id/board/live',
-    'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'ecran:session'];
+    'route:POST /campaigns/:cid/loot/:id/take', 'route:POST /campaigns/:cid/polls/:id/vote', 'route:POST /campaigns/:cid/combats/:id/ops', 'route:PATCH /campaigns/:cid/entries/:id', 'route:PUT /campaigns/:cid/dice/:id/moment', 'ecran:session'];
   return { ok: !problemes.some((p) => p.bloque !== false), chiffres, problemes, couvre };
 }
 
@@ -146,6 +146,14 @@ async function diffusion(m, f, v, chiffres) {
     const vuJeton = fx.autre.events.find((e) => e.event === 'live' && e.data.token?.id === 'qa8vu');
     v.ok('geste en direct : le jeton visible arrive chez le joueur', !!vuJeton);
     for (const a of ['invite', 'ecran']) v.ok(`ni présence ni geste (${a})`, !fx[a].events.some((e) => e.event === 'presence' || e.event === 'live'));
+    // ralenti du soir (dés 3D) : un joueur ne choisit pas le moment ; le choix du MJ arrive chez chacun et sur l'écran de table
+    const jet = (await c.joueur.post(`${C}/dice`, { expr: '1d20', label: 'QA8 moment', visibility: 'group' })).body;
+    v.ok('ralenti du soir : un joueur ne choisit pas le moment', (await c.joueur.put(`${C}/dice/${jet?.id}/moment`, {})).status === 403);
+    v.ok('ralenti du soir : le MJ choisit le moment', (await c.mj.put(`${C}/dice/${jet?.id}/moment`, {})).status === 200);
+    for (const a of ['joueur', 'autre', 'mj2', 'ecran']) {
+      const e = await attendre(() => changes(fx[a]).find((x) => x.data.kind === 'dice' && x.data.id === jet?.id && x.data.action === 'updated'));
+      v.ok(`ralenti du soir : le choix du MJ arrive (${a})`, !!e);
+    }
     chiffres.evenements += Object.values(fx).reduce((t, x) => t + x.events.length, 0);
   } finally { fermer(fx); }
 }
