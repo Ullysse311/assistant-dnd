@@ -502,4 +502,24 @@ export const cas = [
       'e2e:test_heros_prestige.py',
     ],
   },
+  {
+    id: 'personnages.mode-debutant',
+    titre: { fr: 'Mode débutant : « Que puis-je faire maintenant ? », la fiche expliquée, glossaire au toucher' },
+    acteur: 'joueur',
+    etapes: [
+      'Activer le mode débutant (Réglages → Apparence, ou la page du mode depuis Mon espace)',
+      '« Que puis-je faire maintenant ? » hors combat, à son tour, au tour d’un autre, à 0 PV',
+      '« Explique-moi la fiche » : toucher un nombre (d’où vient ce +N) ou un mot ; rien ne se lance pendant ce mode',
+      'Couper le mode d’un geste, puis « Rétablir »',
+    ],
+    attendu: 'Préférence du compte seulement (aucune route nouvelle) ; rien du mode (code, styles, textes) chargé tant qu’il est '
+      + 'coupé ; aucune action de la fiche lancée pendant « Explique-moi »',
+    elements: [
+      'ecran:debutant',
+    ],
+    verifie_par: [
+      'unit:test/shared/heros-prestige.test.js',
+      'e2e:test_heros_prestige.py',
+    ],
+  },
 ];

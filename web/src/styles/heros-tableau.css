@@ -4,7 +4,7 @@
 .hr-tb-filters { gap: .6rem; margin: .2rem 0 .8rem; align-items: center; }
 .hr-tb-char select { min-height: 36px; }
 .hr-tb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--gap, 10px); margin-bottom: .8rem; }
-.hr-tb-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.hr-tb-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
 .hr-tb-tile span { font-size: .8rem; color: var(--muted); }
 .hr-tb-tile b { font-family: var(--font-title); font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hr-tb-tile small { font-size: .75rem; color: var(--muted); }

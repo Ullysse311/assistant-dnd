@@ -314,7 +314,7 @@ Chaque fonctionnalité donne ses fichiers, son stockage et ses règles de droits
   - *Aux portes de la mort* (VP24) : `shared/portes.js` (états, nouveaux jets, rythme), `core/portes.js` (classes posées après le rendu de la fiche, sans toucher son HTML), stèle du Panthéon (`views/pantheon.js`, `vitrine` dans `achievements.pantheon`).
   - *Carte de héros* (VP40) : `shared/carte-heros.js` (`contenuCarte` : liste fermée de ce que la projection permet), `views/heros.js` (reflets, retournement, PNG dessiné dans un canvas, impression 63 × 88 mm).
   - *Tableau de bord* (JO7) : `services/tableaubord.js` (`GET …/me/stats` : mes jets et l'historique de mes fiches seulement), calculs purs `shared/tableau-bord.js`, graphiques SVG `views/tableau.js`.
-  - *Mode débutant* (JO6) : `shared/debutant.js` (explications « tu », décomposition des nombres de `derive()` qui retombe toujours sur le total affiché, situations et suggestions), `core/debutant.js` (bouton, bulles, mode explication, glossaire au toucher), chargé par `noyau.js` seulement si `prefs.beginner`.
+  - *Mode débutant* (JO6) : `shared/debutant.js` (explications « tu », décomposition des nombres de `derive()` qui retombe toujours sur le total affiché, situations et suggestions), `core/debutant.js` (bouton, bulles, mode explication, glossaire au toucher) et sa page `views/debutant.js` (écran à la demande, porte d'entrée du code) : `noyau.js` charge cet écran (`loadView('debutant')`, avec ses styles et ses textes) seulement si `prefs.beginner`, puis appelle son `sync()` ; rien du mode dans le noyau tant qu'il est coupé (QA9).
 
 ### Cartes et expéditions
 

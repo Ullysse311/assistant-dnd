@@ -21,6 +21,8 @@
 
 /* menu et « Que puis-je faire ? » (feuilles) */
 dialog.sheet.hr-db-sheet .sheet-b { display: flex; flex-direction: column; gap: var(--esp-2, 8px); }
+/* page du mode (views/debutant.js) : les mêmes gestes que le menu du bouton */
+.hr-db-page { max-width: 36rem; }
 .hr-db-menu { display: grid; gap: var(--esp-2, 8px); }
 .hr-db-menu .hr-db-act { justify-content: flex-start; width: 100%; min-height: 48px; }
 .hr-db-menu .hr-db-off { margin-top: 6px; }
@@ -30,7 +32,7 @@ dialog.sheet.hr-db-sheet .sheet-b { display: flex; flex-direction: column; gap: 
 .hr-db-sit[data-sit="terre"], .hr-db-sit[data-sit="mort"] { border-left-color: var(--bad); background: var(--bad-soft); }
 .hr-db-grp h3 { margin: 6px 0 4px; font-size: .82rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .hr-db-grp ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.hr-db-sug { padding: 8px 10px; border: var(--border); border-radius: var(--radius, 12px); background: var(--surface); }
+.hr-db-sug { padding: 8px 10px; border: var(--border); border-radius: var(--radius, 12px); background: var(--surface); color: var(--ink); }
 .hr-db-sug-h { margin: 0; }
 .hr-db-n { color: var(--muted); }
 .hr-db-why { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }

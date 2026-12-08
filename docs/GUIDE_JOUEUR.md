@@ -408,5 +408,7 @@ Au PC :
 - **Glossaire au toucher** : partout, un mot de jeu souligné en pointillé s'explique quand tu le touches, avec un lien vers la règle.
 - **Couper le mode débutant** l'éteint d'un geste (**Rétablir** si c'était par erreur) ; il se rallume dans les réglages.
 
+Tant que le mode est actif, **Mon espace** a aussi une tuile **Mode débutant** : sa page reprend ces gestes et rallume le mode d'un geste s'il a été coupé.
+
 ---
 Contenu de règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Le Grimoire n'utilise aucune marque, aucun logo ni illustration de l'éditeur.

@@ -1,5 +1,6 @@
-/* Mode débutant (3.1, JO6, chantier heros-prestige). Chargé à la demande (import() depuis noyau.js) et seulement quand la
-   préférence du compte beginner est active : rien dans le socle ni dans le noyau tant qu'elle est coupée.
+/* Mode débutant (3.1, JO6, chantier heros-prestige). Chargé à la demande avec l'écran du mode (views/debutant.js, que
+   noyau.js charge par loadView seulement quand la préférence du compte beginner est active) : rien dans le socle ni dans
+   le noyau tant qu'elle est coupée, ni code, ni styles, ni textes.
    - Bouton « ? » flottant (.hr-db) dans une campagne : « Que puis-je faire maintenant ? » (conseils selon la situation :
      hors combat, mon tour, tour d'un autre (réaction), à 0 PV), « Explique-moi la fiche » et « Couper le mode débutant »
      (un geste, message avec « Rétablir »).
@@ -102,15 +103,24 @@ function menu() {
     const what = b.dataset.db;
     s.close();
     if (what === 'quoi') setTimeout(() => quoiFaire(), 180);
-    else if (what === 'explique') {
-      if (surFiche(app.ctx())) debutExplique();
-      else { const c = safe(() => shownChar(app.ctx())); if (c) go(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id })); setTimeout(() => { if (surFiche(app.ctx())) debutExplique(); }, 500); }
-    } else if (what === 'off') couper();
+    else if (what === 'explique') lancerExplique();
+    else if (what === 'off') couper();
   });
 }
 
+/** « Explique-moi la fiche » : sur la fiche, tout de suite ; ailleurs, la fiche de mon personnage s'ouvre d'abord. */
+export function lancerExplique() {
+  const ctx = app.ctx();
+  if (!ctx?.cid) return;
+  if (surFiche(ctx)) { debutExplique(); return; }
+  const c = safe(() => shownChar(ctx));
+  if (!c) { toast(t('hp.db.noChar')); return; }
+  go(ctx.href({ cid: ctx.cid, view: 'fiche', id: c.id }));
+  setTimeout(() => { if (surFiche(app.ctx())) debutExplique(); }, 500);
+}
+
 /** Coupe le mode (un geste) : message avec « Rétablir ». */
-function couper() {
+export function couper() {
   finExplique();
   fermerBulle();
   setUserPrefs({ beginner: false });
@@ -118,7 +128,7 @@ function couper() {
 }
 
 // ------------------------------------------------------------ « Que puis-je faire maintenant ? »
-function quoiFaire() {
+export function quoiFaire() {
   const ctx = app.ctx();
   if (!ctx?.cid) return;
   const c = perso(ctx) || safe(() => shownChar(ctx));

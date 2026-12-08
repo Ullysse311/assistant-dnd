@@ -408,5 +408,7 @@ On a computer:
 - **Glossary on tap**: everywhere, a game word with a dotted underline explains itself when you tap it, with a link to the rule.
 - **Turn off beginner mode** switches it off in one tap (**Undo** if that was a mistake); turn it back on in the settings.
 
+While the mode is on, **My space** also has a **Beginner mode** tile: its page offers the same tools and turns the mode back on in one tap if it was switched off.
+
 ---
 Rules content: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The Grimoire uses no publisher trademarks, logos or artwork.
