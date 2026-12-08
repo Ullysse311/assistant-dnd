@@ -3,8 +3,8 @@
    l'écran du MJ (`ecranMj`). Chaque membre y a ses vues, par campagne (préférences du membre, GET/PATCH …/prefs) :
 
    { v: 2, active: '<idVue>', start?: '<idVue>', pages: [{ id, name, def?: true,
-       from?: 'tpl:<modèle>'|'gm:<idProposition>'|'import', layout: 'grid'|'columns', cols: 1|2|3,
-       widgets: [{ id, type, size: 's'|'m'|'l', hidden?: true, collapsed?: true }] }] }
+       from?: 'tpl:<modèle>'|'gm:<idProposition>'|'import', layout: 'grid'|'columns'|'free', cols: 1|2|3,
+       widgets: [{ id, type, size: 's'|'m'|'l', hidden?: true, collapsed?: true, x?, y?, w?, h? }] }] }
 
    - La première vue est la vue « Par défaut » (def: true) : jamais supprimée ni renommée, toujours réinitialisable.
    - active : la vue affichée (la dernière ouverte) ; start : la vue ouverte à l'arrivée sur l'écran, si le membre en a
@@ -14,23 +14,41 @@
      « Par défaut », les autres des vues personnalisées ; rien ne bouge à l'écran.
    - « grid » : grille de six colonnes (petit = un tiers, moyen = la moitié, large = toute la largeur) ; « columns » :
      1 à 3 colonnes remplies de haut en bas, un panneau large prend toute la largeur. Au téléphone : une colonne, même ordre.
+   - 3.0 (UX3) « free » (écran du MJ) : grille libre de douze colonnes, chaque panneau à sa place { x, y, w, h } en cases
+     (shared/grille-libre.js) ; au téléphone et à la tablette, les panneaux suivent l'ordre de lecture de ces places.
    - Une vue s'exporte en JSON ({ kind: 'grimoire-view', v: 2, surface, name, layout, cols,
      widgets: [{ type, size, hidden?, collapsed? }] })
      et se réimporte après validation (parseView, aussi appelée par le serveur : bornes de taille et de nombre).
-   Autres préférences de disposition du membre : `ficheSections` ({ order, collapsed, hidden } : sections de la fiche) et
-   `navPins` (écrans épinglés dans la navigation). Le serveur nettoie ces clés à l'écriture (sanitizeLayoutPrefs). */
+   Autres préférences de disposition du membre : `ficheSections` ({ order, collapsed, hidden } : sections de la fiche),
+   `navPins` (écrans épinglés dans la navigation) et, 3.0, `layoutOffers` (propositions écartées). Le serveur nettoie ces clés à l'écriture (sanitizeLayoutPrefs). */
 
 export const SURFACES = ['dashboard', 'ecranMj'];
 export const SIZES = ['s', 'm', 'l'];
-export const LAYOUTS = ['grid', 'columns'];
+export const LAYOUTS = ['grid', 'columns', 'free'];
 export const VIEW_KIND = 'grimoire-view';
-/** Bornes : vues par surface, panneaux par vue, nom, taille d'un export, vues proposées par le MJ, épingles, sections. */
-export const LIMITS = { views: 12, panels: 40, name: 40, bytes: 16000, templates: 8, pins: 8, sections: 30 };
-/** Identifiant d'un type de panneau, d'un écran épinglé ou d'une section : minuscules, chiffres et tirets. */
-export const TYPE_RE = /^[a-z][a-z0-9-]{0,39}$/;
+// bornes (LIMITS), identifiant permis (TYPE_RE), liste propre et déplacement : shared/listes.js (3.0), réexportés ici
+import { LIMITS, TYPE_RE, cleanIdList, moveInList } from './listes.js';
+export { LIMITS, TYPE_RE, cleanIdList, moveInList };
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 /** Panneaux de l'écran du MJ, dans l'ordre de l'écran par défaut (tous en « petit » : trois colonnes au PC). */
 export const ECRAN_MJ_PANELS = ['init', 'party', 'scene', 'rolls', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'srd'];
+
+/** Grille libre (3.0, UX3) : douze colonnes ; bornes d'une place (ligne de départ, hauteur, largeur minimale). La
+ *  logique de placement est dans shared/grille-libre.js (chargée avec l'écran du MJ, pas avec le socle). */
+export const FREE_COLS = 12;
+export const FREE_LIMITS = Object.freeze({ y: 400, h: 30, wMin: 2, hMin: 1 });
+const toInt = (v) => (Number.isInteger(v) ? v : Number.isFinite(v) ? Math.round(v) : NaN);
+/** Place propre { x, y, w, h } (bornée à la grille), ou null si elle manque ou n'est pas faite de nombres. */
+export function cleanPos(p) {
+  if (!p || typeof p !== 'object') return null;
+  let x = toInt(p.x), y = toInt(p.y), w = toInt(p.w), h = toInt(p.h);
+  if ([x, y, w, h].some((n) => Number.isNaN(n))) return null;
+  w = Math.max(FREE_LIMITS.wMin, Math.min(FREE_COLS, w));
+  x = Math.max(0, Math.min(FREE_COLS - w, x));
+  y = Math.max(0, Math.min(FREE_LIMITS.y, y));
+  h = Math.max(FREE_LIMITS.hMin, Math.min(FREE_LIMITS.h, h));
+  return { x, y, w, h };
+}
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
@@ -45,7 +63,7 @@ export const cleanName = (v) => String(v ?? '').replace(CONTROL_RE, '').trim().s
 const cleanType = (v) => (typeof v === 'string' && TYPE_RE.test(v) ? v : null);
 const cleanCols = (v) => { const n = Number(v); return n === 1 || n === 2 || n === 3 ? n : 2; };
 
-/** Panneau propre : { id, type, size, hidden?, collapsed? } (un simple nom de type est accepté), ou null. */
+/** Panneau propre : { id, type, size, hidden?, collapsed?, x?, y?, w?, h? } (un simple nom de type est accepté), ou null. */
 export function cleanWidget(w) {
   if (typeof w === 'string') w = { type: w };
   if (!isObj(w)) return null;
@@ -54,6 +72,9 @@ export function cleanWidget(w) {
   const out = { id: typeof w.id === 'string' && ID_RE.test(w.id) ? w.id : layoutId('w'), type, size: SIZES.includes(w.size) ? w.size : 'm' };
   if (w.hidden === true) out.hidden = true;
   if (w.collapsed === true) out.collapsed = true;
+  // 3.0 (UX3) : place dans la grille libre (gardée aussi en grille ou en colonnes, pour quand la vue y revient)
+  const pos = cleanPos(w);
+  if (pos) Object.assign(out, pos);
   return out;
 }
 function cleanFrom(v) {
@@ -114,7 +135,7 @@ export const defaultPage = (d) => d?.pages?.[0] || null;
 
 const copy = (d) => JSON.parse(JSON.stringify(d));
 /** Panneaux neufs (identifiants frais) à partir de [type, taille] ou de { type, size, hidden, collapsed }. */
-export const mkWidgets = (list = []) => list.map((x) => cleanWidget(Array.isArray(x) ? { type: x[0], size: x[1] } : { type: x?.type, size: x?.size, hidden: x?.hidden, collapsed: x?.collapsed }))
+export const mkWidgets = (list = []) => list.map((x) => cleanWidget(Array.isArray(x) ? { type: x[0], size: x[1] } : { type: x?.type, size: x?.size, hidden: x?.hidden, collapsed: x?.collapsed, x: x?.x, y: x?.y, w: x?.w, h: x?.h }))
   .map((w) => w && { ...w, id: layoutId('w') }).filter(Boolean).slice(0, LIMITS.panels);
 /** Disposition neuve : une seule vue, « Par défaut ». */
 export const newLayout = (widgets = [], extra = {}) => normalizeLayout({ pages: [{ id: layoutId('p'), name: '', ...extra, def: true, widgets }] });
@@ -207,7 +228,8 @@ export function duplicatePage(d, pid, name) {
 // ------------------------------------------------------------ export / import
 /** Vue exportée (sans identifiants) : à enregistrer en .json ou à copier. */
 export function exportView(page, surface = 'dashboard') {
-  return { kind: VIEW_KIND, v: 2, surface, name: cleanName(page?.name), layout: LAYOUTS.includes(page?.layout) ? page.layout : 'grid', cols: cleanCols(page?.cols), widgets: (page?.widgets || []).map((w) => ({ type: w.type, size: w.size, ...(w.hidden ? { hidden: true } : {}), ...(w.collapsed ? { collapsed: true } : {}) })) };
+  const free = page?.layout === 'free';
+  return { kind: VIEW_KIND, v: 2, surface, name: cleanName(page?.name), layout: LAYOUTS.includes(page?.layout) ? page.layout : 'grid', cols: cleanCols(page?.cols), widgets: (page?.widgets || []).map((w) => ({ type: w.type, size: w.size, ...(w.hidden ? { hidden: true } : {}), ...(w.collapsed ? { collapsed: true } : {}), ...(free && cleanPos(w) ? cleanPos(w) : {}) })) };
 }
 const byteLength = (s) => (globalThis.TextEncoder ? new globalThis.TextEncoder().encode(s).length : String(s).length * 3);
 /**
@@ -236,17 +258,12 @@ export function parseView(input, { surface } = {}) {
   const widgets = [];
   for (const w of o.widgets) {
     if (!isObj(w) || !cleanType(w.type) || (w.size !== undefined && !SIZES.includes(w.size))) return { error: 'panel' };
-    widgets.push({ type: w.type, size: w.size || 'm', ...(w.hidden === true ? { hidden: true } : {}), ...(w.collapsed === true ? { collapsed: true } : {}) });
+    widgets.push({ type: w.type, size: w.size || 'm', ...(w.hidden === true ? { hidden: true } : {}), ...(w.collapsed === true ? { collapsed: true } : {}), ...(cleanPos(w) || {}) });
   }
   return { view: { surface: surf, name: cleanName(o.name), layout: LAYOUTS.includes(o.layout) ? o.layout : 'grid', cols: cleanCols(o.cols), widgets } };
 }
 
 // ------------------------------------------------------------ fiche et navigation
-/** Liste d'identifiants propre (sans doublon, bornée). */
-export function cleanIdList(list, max = LIMITS.sections) {
-  if (!Array.isArray(list)) return [];
-  return [...new Set(list.filter((x) => typeof x === 'string' && TYPE_RE.test(x)))].slice(0, max);
-}
 /** Sections de la fiche : { order: [ids], collapsed: [ids] (repliées), hidden: [ids] (masquées) }. */
 export const cleanFicheSections = (v) => (isObj(v) ? { order: cleanIdList(v.order), collapsed: cleanIdList(v.collapsed), hidden: cleanIdList(v.hidden) } : null);
 /** Ordre effectif des sections : celles de la préférence d'abord (si elles existent), puis les autres dans l'ordre d'origine. */
@@ -254,15 +271,6 @@ export function orderSections(all, order = []) {
   const known = new Set(all);
   const first = (order || []).filter((id) => known.has(id));
   return [...first, ...all.filter((id) => !first.includes(id))];
-}
-/** Déplace un identifiant dans une liste (ordre des sections, épingles). */
-export function moveInList(list, id, to) {
-  const n = list.slice();
-  const i = n.indexOf(id);
-  if (i < 0) return n;
-  n.splice(i, 1);
-  n.splice(Math.max(0, Math.min(n.length, to)), 0, id);
-  return n;
 }
 
 /**
@@ -275,5 +283,7 @@ export function sanitizeLayoutPrefs(prefs) {
   for (const s of SURFACES) if (s in out && out[s] !== null) out[s] = normalizeLayout(out[s]);
   if ('ficheSections' in out && out.ficheSections !== null) out.ficheSections = cleanFicheSections(out.ficheSections);
   if ('navPins' in out && out.navPins !== null) out.navPins = cleanIdList(out.navPins, LIMITS.pins);
+  // 3.0 (UX3) : propositions de disposition déjà écartées (« Scène en cours » dans l'écran du MJ)
+  if ('layoutOffers' in out && out.layoutOffers !== null) out.layoutOffers = cleanIdList(out.layoutOffers, 20);
   return out;
 }

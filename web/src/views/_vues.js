@@ -14,6 +14,8 @@ import { canUndo, undo } from '../core/undo.js';
 import { closeAllSheets, copy } from '../core/dom.js';
 import { ECRAN_MJ_PANELS } from '../../../shared/layouts.js';
 import { widgetOn, panelOn } from '../core/modules.js';
+import { toFree, flowOrder, moveBy, resizeBy, settle } from '../../../shared/grille-libre.js';
+import { tier } from '../core/mise-en-page.js';
 
 // ------------------------------------------------------------ surfaces
 /** Panneaux de l'écran du MJ : icône et titre (clés existantes des panneaux). */
@@ -43,7 +45,7 @@ export const DASH = {
   catalog: (ctx) => Array.from(widgets.keys()).map((id) => DASH.item(ctx, id)).filter(Boolean),
 };
 export const MJ = {
-  key: 'ecranMj', unique: true, removable: false, proposable: false, root: '#mj-screen', virtual: mjDefault,
+  key: 'ecranMj', unique: true, removable: false, proposable: false, root: '#mj-screen', virtual: mjDefault, free: true,
   item(ctx, type) {
     const p = MJ_PANELS[type];
     return p && panelOn(type) ? { id: type, title: ctx.t(p[1]), desc: ctx.t('lay.mj.' + type), icon: p[0], sizes: ['s', 'm', 'l'], size: 's' } : null;
@@ -126,14 +128,15 @@ export function editBar(ctx, S, d, { templates = false } = {}) {
       ${S.proposable && ctx.role === 'gm' ? ib('view-propose', 'send', 'lay.propose') : ''}
       <button type="button" class="btn ghost sm lay-ib" data-a="views-open" aria-label="${th('lay.views.all')}${fresh ? ` · ${th('lay.views.fresh', { n: fresh })}` : ''}" title="${th('lay.views.all')}">${icon('layout')}<span class="lay-lbl" aria-hidden="true">${th('lay.views.all')}</span>${fresh ? `<span class="pill brand" aria-hidden="true">${fresh}</span>` : ''}</button></div>
     <div class="row lay-row lay-disp" role="group" aria-label="${th('lay.layout')}">
-      <span class="seg sm" role="radiogroup" aria-label="${th('lay.layout')}">${['grid', 'columns'].map((l) => `<label><input type="radio" name="lay-mode-${S.key}" value="${l}" data-a="view-layout"${page.layout === l ? ' checked' : ''}><span>${icon(l === 'grid' ? 'grid' : 'layout')}${th('lay.layout.' + l)}</span></label>`).join('')}</span>${cols}</div>
+      <span class="seg sm" role="radiogroup" aria-label="${th('lay.layout')}">${['grid', 'columns', ...(S.free ? ['free'] : [])].map((l) => `<label><input type="radio" name="lay-mode-${S.key}" value="${l}" data-a="view-layout"${page.layout === l ? ' checked' : ''}><span>${icon(l === 'grid' ? 'grid' : l === 'free' ? 'grip' : 'layout')}${th('lay.layout.' + l)}</span></label>`).join('')}</span>${cols}</div>
+    ${page.layout === 'free' ? `<p class="hint small lay-free-hint">${th(tier() === 'pc' ? 'lay.free.hint' : 'lay.free.narrow')}</p>` : ''}
     ${d.pages.length >= LIMITS.views ? `<p class="hint small">${th('lay.views.max', { n: LIMITS.views })}</p>` : ''}
   </div>`;
 }
 /** Sous-titre du mode « Personnaliser » : la vue en cours de réglage. */
 export const editingLine = (ctx, d) => `<p class="lay-editing">${ctx.icon('sliders')}<span>${ctx.th('lay.editingView', { name: pageLabel(activePage(d)) })}</span></p>`;
-/** Paragraphe d'aide de la poignée (lu par les lecteurs d'écran). */
-export const gripHelp = (ctx) => `<p id="dash-help" class="sr" data-key="help">${ctx.th('dash.help')}</p>`;
+/** Paragraphe d'aide de la poignée (lu par les lecteurs d'écran) ; 3.0 : celui de la grille libre. */
+export const gripHelp = (ctx) => `<p id="dash-help" class="sr" data-key="help">${ctx.th('dash.help')}</p><p id="free-help" class="sr" data-key="free-help">${ctx.th('lay.free.help')}</p>`;
 
 /** Feuille « Mes vues » : ouvrir, dupliquer, supprimer ; vues proposées par le MJ (copier ; le MJ : retirer). */
 function viewsSheetBody(ctx, S) {
@@ -372,7 +375,17 @@ export function layoutActions(S) {
       c.set({ editing: false });
       ctx.toast(ctx.t('lay.resetAll.done'), { action: { label: ctx.t('undo.short'), run: () => undo().then(() => app.render()) } });
     },
-    'view-layout': (el, ctx) => { const d = cur(ctx); if (d) saveLayout(ctx, S, setPageLayout(d, d.active, el.value), ctx.t('lay.undo.layout')); },
+    'view-layout': (el, ctx) => {
+      const d = cur(ctx); if (!d) return;
+      const before = activePage(d);
+      const next = setPageLayout(d, d.active, el.value);
+      const p = activePage(next);
+      // 3.0 (UX3) : vers la grille libre, chaque panneau prend la place qu'il avait (conversion de la vue) ; en revenant,
+      // l'ordre suit les places (de haut en bas, de gauche à droite)
+      if (el.value === 'free') p.widgets = toFree(before);
+      else if (before.layout === 'free') p.widgets = flowOrder(before.widgets);
+      saveLayout(ctx, S, next, ctx.t('lay.undo.layout'));
+    },
     'view-cols': (el, ctx) => { const d = cur(ctx); if (d) saveLayout(ctx, S, setPageLayout(d, d.active, 'columns', Number(el.value)), ctx.t('lay.undo.layout')); },
     'views-open': (el, ctx) => openViewsSheet(ctx, S),
     'view-start': (el, ctx) => {
@@ -420,6 +433,7 @@ export function layoutKeys(S) {
       const d = layoutOf(ctx, S); if (!d) return false;
       const wid = wOf(el);
       const page = activePage(d);
+      if (page.layout === 'free' && tier() === 'pc') return freeKey(S, ctx, d, wid, ev, ev.shiftKey ? 'resize' : 'move', '.wd-grip');
       const i = page.widgets.findIndex((w) => w.id === wid);
       const n = page.widgets.length;
       const delta = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[ev.key];
@@ -431,7 +445,37 @@ export function layoutKeys(S) {
       ctx.announce(ctx.t('dash.moved', { pos: to + 1, n }));
       return true;
     },
+    // poignée d'angle de la grille libre : les flèches agrandissent ou rétrécissent
+    rs(ev, el, ctx) {
+      const d = layoutOf(ctx, S); if (!d) return false;
+      return freeKey(S, ctx, d, wOf(el), ev, 'resize', '.lay-rs');
+    },
   };
+}
+/**
+ * Grille libre au clavier (3.0, UX3) : flèches = une case ; mode 'move' (poignée) ou 'resize' (Maj + flèches, ou
+ * poignée d'angle). La place est enregistrée (Annuler la rétablit) et annoncée.
+ */
+function freeKey(S, ctx, d, wid, ev, mode, sel) {
+  const delta = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
+  if (!delta || !wid) return false;
+  const page = activePage(d);
+  const before = settle(page.widgets).find((w) => w.id === wid);
+  const widgets = mode === 'resize' ? resizeBy(page.widgets, wid, delta[0], delta[1]) : moveBy(page.widgets, wid, delta[0], delta[1]);
+  const after = widgets.find((w) => w.id === wid);
+  if (!after || !before || ['x', 'y', 'w', 'h'].every((k) => after[k] === before[k])) return true;
+  saveLayout(ctx, S, replaceFree(d, widgets), ctx.t(mode === 'resize' ? 'dash.undo.size' : 'dash.undo.move'));
+  focusIn(S, `[data-w="${wid}"] ${sel}`);
+  const title = S.item(ctx, after.type)?.title || after.type;
+  ctx.announce(ctx.t(mode === 'resize' ? 'lay.free.resized' : 'lay.free.moved', { title, x: after.x + 1, y: after.y + 1, w: after.w, h: after.h }));
+  return true;
+}
+/** Disposition où la vue active prend ces panneaux placés (grille libre). */
+export function replaceFree(d, widgets) {
+  const n = JSON.parse(JSON.stringify(d));
+  const p = activePage(n);
+  if (p) p.widgets = widgets;
+  return n;
 }
 
 /** Glisser-déposer d'une surface (une fois par surface). */

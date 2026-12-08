@@ -35,6 +35,11 @@ import { pollPanelHtml } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { currentBody as scenePanelBody, liveActions as sceneActions } from './_scenes-live.js'; // scène en cours (2.9, M10)
 import { MJ, layoutOf, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { panelOn } from '../core/modules.js';
+// 3.0 (UX3) : grille libre (places en cases, souris et clavier) ; à la tablette et au téléphone, ordre de lecture
+import { settle, flowOrder, freeRows } from '../../../shared/grille-libre.js';
+import { installFreeDrag } from './_grille-libre-ui.js';
+import { tier } from '../core/mise-en-page.js';
+import { sceneOffer, sceneOfferActions } from './_offre-scene.js';
 // 2.6 (M13, plusieurs MJ) : notes partagées entre MJ et sorties à venir (« Mes sorties » / « Toutes ») dans le panneau
 // « Préparation »
 import { upcomingOutings, campaignToday, leadNow } from './_equipe-mj-logic.js';
@@ -243,26 +248,43 @@ const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, ro
 export const lazy = { id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] };
 export default {
   ...lazy,
-  onEnter() { installLayoutDrag(MJ); },
+  onEnter() { installLayoutDrag(MJ); installFreeDrag(MJ); },
   render(ctx) {
     if (!ctx.campaign) return skel(3);
     if (!isGm(ctx)) return gmOnly(ctx);
     const editing = !!ctx.ui.editing;
     const d = layoutOf(ctx, MJ);
     const page = activePage(d);
+    // 3.0 (UX3) grille libre : au PC, chaque panneau à sa place ; plus étroit, l'ordre de lecture de ces places, en deux
+    // colonnes à la tablette (UX4) et une au téléphone
+    const t = tier();
+    const free = page.layout === 'free' ? (t === 'pc' ? 'grid' : 'flow') : null;
+    const list = free === 'grid' ? settle(page.widgets) : free === 'flow' ? flowOrder(page.widgets) : page.widgets;
     // un panneau masqué n'est ni dessiné ni chargé (sauf en mode « Personnaliser », sans son contenu)
-    const n = page.widgets.length;
+    const n = list.length;
     // panneau d'un module éteint par le MJ (2.6) : ni dessiné ni chargé
-    const slots = page.widgets.map((w, i) => (PANELS[w.type] && panelOn(w.type) && (editing || !w.hidden)
-      ? slotFrame({ w, title: MJ.item(ctx, w.type).title, iconName: MJ.item(ctx, w.type).icon, inner: w.hidden || isFolded(w, editing) ? '' : PANELS[w.type](ctx), editing, index: i, count: n }) : '')).join('');
+    const slot = (w, i) => (PANELS[w.type] && panelOn(w.type) && (editing || !w.hidden)
+      ? slotFrame({ w, title: MJ.item(ctx, w.type).title, iconName: MJ.item(ctx, w.type).icon, inner: w.hidden || isFolded(w, editing) ? '' : PANELS[w.type](ctx), editing, index: i, count: n, free }) : '');
+    // grille libre : les panneaux masqués ne prennent pas de place ; en mode « Personnaliser », ils sont rangés sous la
+    // grille (trois par ligne) pour pouvoir les réafficher
+    const below = freeRows(list);
+    let k = 0;
+    const slots = list.map((w, i) => {
+      if (free !== 'grid' || !w.hidden) return slot(w, i);
+      if (!editing) return '';
+      const at = k++;
+      return slot({ ...w, x: (at % 3) * 4, y: below + Math.floor(at / 3) * 2, w: 4, h: 2 }, i);
+    }).join('');
     const empty = !page.widgets.some((w) => PANELS[w.type] && panelOn(w.type) && !w.hidden) && !editing
       ? `<div class="card empty" data-key="mj-empty"><p>${ctx.th('lay.allHidden')}</p><button type="button" class="btn primary" data-a="dash-edit">${ctx.icon('sliders')}<span>${ctx.th('lay.customize')}</span></button></div>` : '';
-    return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', headButtons(ctx, MJ, d, { editing }), '')}${editing ? editingLine(ctx, d) : firstStepsMini(ctx)}${viewTabs(ctx, MJ, d, { editing })}${editing ? editBar(ctx, MJ, d) : ''}
-      ${empty}<div class="lay${editing ? ' editing' : ''}" data-key="screen-wrap"${editing ? ' data-lay-edit="1"' : ''}><div class="mj-screen${gridAttrs(page)}" id="mj-screen" data-key="screen-${ctx.esc(page.id)}">${slots}</div></div>${gripHelp(ctx)}`;
+    const attrs = free === 'grid' ? ' lay-free" data-flow="free' : free === 'flow' ? ` lay-cols lay-c${t === 'tablet' ? 2 : 1}" data-flow="col` : gridAttrs(page);
+    return `${head(ctx, 'nav.ecran-mj', 'mj.screen.intro', headButtons(ctx, MJ, d, { editing }), '')}${editing ? editingLine(ctx, d) : firstStepsMini(ctx)}${viewTabs(ctx, MJ, d, { editing })}${editing ? editBar(ctx, MJ, d) : sceneOffer(ctx, d)}
+      ${empty}<div class="lay${editing ? ' editing' : ''}" data-key="screen-wrap"${editing ? ' data-lay-edit="1"' : ''}><div class="mj-screen${attrs}" id="mj-screen" data-key="screen-${ctx.esc(page.id)}-${free || 'std'}">${slots}</div></div>${gripHelp(ctx)}`;
   },
   keys: layoutKeys(MJ),
   actions: {
     ...layoutActions(MJ),
+    ...sceneOfferActions,
     'gt-filter': (el, ctx) => ctx.set({ gtMine: el.value === 'mine' }), // 2.6 (M13) : « Mes sorties » / « Toutes »
     'mj-turn': async (el, ctx) => {
       el.disabled = true;

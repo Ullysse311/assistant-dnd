@@ -40,10 +40,11 @@ export const DOMAINES = {
     nom: { fr: 'Campagne et base commune', en: 'Campaign and shared base' },
     role: 'Campagnes, membres, invitations, réglages, quotas et cycle de vie (archive, transmission, clone, export et import '
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
-      + 'commentaires, corbeille), fichiers, fil d’activité, recherche, exports, vues personnalisées, succès du groupe, Slack.',
+      + 'commentaires, corbeille), fichiers, fil d’activité, recherche, exports, vues personnalisées, résumé des hubs de navigation, '
+      + 'succès du groupe, Slack.',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove',
-      'activity', 'assets', 'search', 'slack', 'layouts', 'achievements',
+      'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage

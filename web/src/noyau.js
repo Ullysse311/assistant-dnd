@@ -8,7 +8,13 @@ import widgetsList from './widgets/index.js';
 import { setHudRules } from './core/hud.js';
 import { derive, concentrationLabel, CONDITIONS } from '../../shared/rules/index.js';
 import { wildFormOf, creatureName } from '../../shared/creatures.js';
+// 3.0 (UX2) : fil d'Ariane, « Récents » et dernières visites des rubriques (points d'extension de la coquille)
+import './core/fil.js';
+// 3.0 (UX3, UX4) : mises en page par palier (fiche en colonnes, wiki maître-détail, écran du MJ en grille libre)
+import { watchTier } from './core/mise-en-page.js';
+import { app } from './core/app.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
+watchTier(() => app.render());
 
 export { viewsList, widgetsList };

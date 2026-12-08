@@ -66,21 +66,30 @@ def t_spaces_phone(b):
         view(p, 'dispos')
         assert bar(p)[3] == 'marches*' and 'Expéditions à venir*' in stabs(p), (bar(p), stabs(p))
         assert p.locator('#subnav .sseg').count() == 2
-        # adresse d'un espace : le dernier écran ouvert dans cet espace
+        # adresse d'un espace : le dernier écran ouvert dans cet espace ; 3.0 (UX2) : Compagnie et MJ ont un hub à leur
+        # adresse, qui propose de reprendre le dernier écran ouvert
         go(p, f'#/c/{c}/compagnie'); settle(p, 800)
-        assert p.evaluate('location.hash').endswith('/succes'), p.evaluate('location.hash')
+        assert p.evaluate('location.hash').endswith('/compagnie') and p.locator('.view-compagnie .hub-grid').count() == 1, p.evaluate('location.hash')
+        assert p.get_attribute('.hub-resume', 'href').endswith('/succes'), p.get_attribute('.hub-resume', 'href')
         go(p, f'#/c/{c}/marches'); settle(p, 800)
         assert p.evaluate('location.hash').endswith('/dispos'), p.evaluate('location.hash')
-        # la barre rouvre le dernier écran d'un autre espace ; l'espace courant ramène à son premier écran
+        # la barre rouvre le dernier écran d'un autre espace ; l'espace courant ramène à son premier écran (3.0 : à son
+        # hub pour Compagnie, dont la première carte mène au premier écran)
         p.click('#tabs .tab[data-space="compagnie"]'); settle(p, 700)
         assert p.evaluate('location.hash').endswith('/succes')
         p.click('#tabs .tab[data-space="compagnie"]'); settle(p, 700)
+        assert p.evaluate('location.hash').endswith('/compagnie'), p.evaluate('location.hash')
+        p.click('.hub-grid > li:first-child .hub-link'); settle(p, 700)
         assert p.evaluate('location.hash').endswith('/wiki'), p.evaluate('location.hash')
         # la fiche d'une entrée du wiki (#/c/…/e/…) reste dans Compagnie
         # réglage « onglets visibles » : un écran retiré de son espace ; l'ancien réglage 1.x est relu
         set_prefs(p, hiddenTabs=['rumeurs'])
         view(p, 'wiki')
         assert not any(t.startswith('Rumeurs') for t in stabs(p)), stabs(p)
+        # 3.0 (UX2) : Rumeurs n'est plus épinglée par défaut ; le hub (la liste complète) ne la montre pas non plus
+        go(p, f'#/c/{c}/compagnie'); p.wait_for_selector('.view-compagnie .hub-grid'); settle(p, 400)
+        assert p.locator('.hub-i[data-tab="rumeurs"]').count() == 0 and p.locator('.hub-i[data-tab="citations"]').count() == 1
+        view(p, 'wiki')
         set_prefs(p, hiddenTabs=None, tabs=['dashboard', 'fiche', 'wiki', 'settings'])
         assert not any(t.startswith('Quêtes') for t in stabs(p)), stabs(p)
         # un écran arrivé après la 1.x (Intermèdes, 2.4) reste visible avec l'ancien réglage : Marches demeure

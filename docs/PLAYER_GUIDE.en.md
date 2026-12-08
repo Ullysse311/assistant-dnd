@@ -44,6 +44,23 @@ Your **Home** (the Tonight dashboard) is arranged the way you like, and you can 
 - **Your sheet**: **⋯** menu → **Rearrange the sheet** changes the order of the sections under your HP, and for each one **Shown** (untick to hide it) and **Folded** (title only, one tap opens it). **Restore default** brings back the original sheet.
 - **Pinned screens**: **☰** menu → **Pinned** → **Pin screens** (at most 8); they show at the top of the menu and in the PC rail, in the order you choose.
 
+### Hubs, pinned tabs, breadcrumb and recents
+<!-- aide: compagnie hubs -->
+
+- **The Company hub**: tapping the **Company** space opens a grid of cards, one per section (Common base, Quests, Loot, Rumors…), each with its count and what is **new** since your last visit. The **Resume** card reopens the last screen you had open there. A section of a tool the GM has put away does not appear; you only count what you are allowed to read.
+- **Four pinned tabs**: under the header, Company shows four tabs of your choice, then **All** (the hub). A card's **pin** adds or removes its tab; with four, remove another tab first (a message reminds you). The tab of the screen on display stays visible even if it is not pinned. The choice applies to the campaign, on all your devices; on a computer, the expanded rail shows the same tabs. Old addresses (`#/c/…/quetes`, `#/c/…/butin`…) still work.
+- **Breadcrumb**: under the header, the path to the screen (**Company › Common base › entry name**); each step takes you back there. On a phone it shows from three steps; on a computer, from two when the path starts at a hub (Company, GM).
+- **Recents**: the **☰** menu lists the last eight screens or entries you opened, one tap away.
+
+### Layouts for each screen size
+<!-- aide: mises-en-page -->
+
+- **On a computer** (1180 px wide or more), the **sheet** spreads over three columns, like a paper sheet: identity and abilities; combat and actions (HP first, compact pad); spells and bag. Everything is visible without switching tabs; the order chosen in **Arrange the sheet** is kept within each column.
+- **Wiki in master-detail** (tablet and computer): the list of entries stays on the left (search, type), the open entry on the right. The address follows the selection and Back returns to the previous entry; with the keyboard, focus stays in the list (**Tab** then **Enter** on another entry).
+- **On a tablet** (768 to 1180 px): two columns for the sheet (combat then spells and bag, next to identity), the wiki, **combat** (initiative order on the left; join, add monsters, allies and log on the right) and the GM screen.
+- **Phone held sideways** (landscape): the space bar moves to the left edge and the header scrolls with the page. In **combat**, the turn bar (round, current turn, **Previous**, **Next**) stays pinned on the right while the list scrolls; the **map** takes the full screen height, its tools in a column on the left.
+- **Phone upright** (portrait): nothing changes; that is how the table plays.
+
 ## 3. Who sees what
 <!-- aide: visibilite carnet settings/confidentialite -->
 

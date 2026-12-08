@@ -22,6 +22,7 @@ import { pollCardHtml } from './_sondage.js'; // sondage éclair (2.8) : sa fich
 import { typingHtml } from './_presence.js'; // 2.13 (BK1) : « … écrit » sous les commentaires
 import { lettrineHtml, inkFresh } from '../core/motion-encre.js'; // 3.0 (VP20) : lettrine enluminée, encre qui sèche
 import { feedback } from '../core/motion.js';
+import { tier, wikiSplit } from '../core/mise-en-page.js'; // 3.0 (UX3, UX4) : maître-détail à partir de la tablette
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -594,6 +595,7 @@ const actions = {
   'wk-new': (el, ctx) => newEntrySheet(ctx),
   'wk-type': (el, ctx) => { ctx.set({ type: el.dataset.v }); document.getElementById('wk-q')?.scrollIntoView?.({ block: 'nearest' }); },
   'wk-sort': (el, ctx) => ctx.set({ sort: el.value }),
+  'wk-mtype': (el, ctx) => ctx.set({ type: W.BASE_TYPES.includes(el.value) ? el.value : 'all' }),
   'wk-tag': (el, ctx) => ctx.set({ tag: el.value }),
   'wk-owner': (el, ctx) => ctx.set({ owner: el.value }),
   'wk-recent': (el, ctx) => ctx.set({ recent: !ctx.ui.recent }),
@@ -791,9 +793,57 @@ const keys = {
   },
 };
 
+// ------------------------------------------------------------ maître-détail (3.0, UX3 au PC, UX4 à la tablette)
+/**
+ * Liste de la base commune à gauche d'une entrée ouverte : recherche et type (mêmes réglages que l'index, gardés d'une
+ * entrée à l'autre), entrée sélectionnée marquée (aria-current). Un lien de la liste change l'adresse
+ * (#/c/<cid>/wiki/<id>) : le retour du navigateur ramène à l'entrée précédente, le lien « retour » de l'entrée à l'index.
+ */
+function masterHtml(ctx, selId) {
+  const { th, esc, icon, t } = ctx;
+  syncParams(ctx);
+  const u = ctx.ui;
+  const type = u.type || 'all';
+  const base = baseKey(ctx);
+  const first = ctx.use(base);
+  const items = rememberTitles(first.data?.items || []);
+  const q = String(u.q || '').trim();
+  const flavor = `theme.${ctx.theme}.base`;
+  const title = has(flavor) ? t(flavor) : t('nav.wiki');
+  const tools = `<div class="wk-mtools" data-key="mtools">
+      <div class="wk-search"><label class="sr" for="wk-mq">${th('wiki.search.label')}</label>${icon('search')}<input id="wk-mq" type="search" data-bind="q" value="${esc(u.q || '')}" placeholder="${th('wiki.search.placeholder')}" autocomplete="off" enterkeyhint="search"></div>
+      <label class="wk-sel"><span>${th('wiki.filter.type')}</span><select data-a="wk-mtype"><option value="all"${type === 'all' ? ' selected' : ''}>${th('wiki.all')}</option>${W.BASE_TYPES.map((x) => `<option value="${x}"${type === x ? ' selected' : ''}>${esc(W.typesLabel(x))}</option>`).join('')}</select></label></div>`;
+  let list;
+  if (first.loading) list = W.skel(4);
+  else if (first.error) list = W.errHtml(ctx, first.error, base);
+  else if (!items.length) list = `<p class="muted small wk-mempty">${th(u.tag || u.owner || u.recent || q || type !== 'all' ? 'wiki.empty.filtered' : 'wiki.empty')}</p>`;
+  else {
+    list = `<ul class="wk-mlist" data-key="mlist">${items.map((e) => {
+      const on = e.id === selId;
+      return `<li data-key="m-${esc(e.id)}"><a class="wk-mitem${on ? ' on' : ''}" href="${esc(W.entryHref(ctx, e.id))}"${on ? ' aria-current="page"' : ''}>${W.portraitHtml(ctx, e)}<span class="wk-mitem-b"><span class="wk-mitem-t">${markHtml(esc(e.title || t('wiki.untitled')), q)}</span><span class="wk-mitem-s">${esc(W.typeLabel(e.type))}</span></span></a></li>`;
+    }).join('')}</ul>${first.data?.next ? `<p class="small muted wk-mmore">${th('wiki.count', { n: items.length })}+ · <a href="${esc(W.viewHref(ctx, 'wiki'))}">${th('wiki.seeAll')}</a></p>` : ''}`;
+  }
+  return `<aside class="card wk-master" data-key="master" data-nav-keep aria-labelledby="wk-mh"><div class="wk-master-h"><h2 id="wk-mh">${icon('wkBase')}<span>${esc(title)}</span></h2>${first.data ? `<span class="pill line">${items.length}${first.data?.next ? '+' : ''}</span>` : ''}</div>${tools}<div class="wk-master-l" data-key="mbody">${list}</div></aside>`;
+}
+/** Entrée ouverte avec la liste à côté ; la liste ramène l'entrée sélectionnée en vue quand elle change. */
+function splitView(ctx, id) {
+  const page = pageView(ctx, id);
+  if (ctx.ui._mSel !== id) {
+    ctx.ui._mSel = id;
+    requestAnimationFrame(() => document.querySelector('.wk-master .wk-mitem[aria-current]')?.scrollIntoView?.({ block: 'nearest' }));
+  }
+  // focus resté dans la liste : le lecteur d'écran dit quelle entrée s'est ouverte à côté
+  const e = ctx.store.get(entryKey(ctx, id));
+  if (e && ctx.ui._mSaid !== id) {
+    ctx.ui._mSaid = id;
+    setTimeout(() => { if (document.activeElement?.closest?.('.wk-master')) ctx.announce(e.title || ''); }, 0);
+  }
+  return `<div class="wk-split" data-key="wk-split">${masterHtml(ctx, id)}<div class="wk-detail" data-key="detail">${page}</div></div>`;
+}
+
 /** Rendu commun (vue « wiki » et route générique « e »). */
 export function renderWiki(ctx) {
-  if (ctx.route.id) return pageView(ctx, ctx.route.id);
+  if (ctx.route.id) return wikiSplit(tier(), ctx.view?.id) && ctx.ui.edit?.id !== ctx.route.id ? splitView(ctx, ctx.route.id) : pageView(ctx, ctx.route.id);
   if (ctx.route.params.get('trash')) return trashView(ctx);
   return indexView(ctx);
 }
@@ -801,11 +851,14 @@ export function renderWiki(ctx) {
 export const wikiActions = actions;
 export const wikiForms = forms;
 export const wikiKeys = keys;
+/** Fil d'Ariane (3.0, UX2) : le titre de l'entrée ouverte, une fois chargée. */
+export const wikiCrumb = (ctx) => currentEntry(ctx)?.title || null;
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 };
 export default {
   ...lazy,
   render: renderWiki,
+  crumb: wikiCrumb,
   actions, forms, keys,
 };

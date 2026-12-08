@@ -16,7 +16,7 @@
 .wk-search input { padding-left: 42px; }
 .wk-search.lg input { min-height: 54px; font-size: 1.1rem; }
 .wk-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.wk-sel { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; color: var(--muted); max-width: 100%; }
+.wk-sel { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; color: var(--on-muted); max-width: 100%; }
 .wk-sel select { width: auto; min-width: 0; max-width: 220px; min-height: 42px; padding: 6px 10px; font-weight: 400; color: var(--ink); }
 @media (max-width: 719px) { .wk-typechips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; } .wk-typechips .chip { flex: none; } }
 .wk-typechips .chip { min-height: 42px; padding: 0 12px; }

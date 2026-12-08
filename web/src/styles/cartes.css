@@ -50,7 +50,7 @@
 :root[data-motion="none"] .ct-fade, :root[data-motion="reduced"] .ct-fade { animation: none; display: none; }
 
 /* scène : la grille dessinée sous les repères existants */
-.ct-pz { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--surface2); border-radius: 4px; }
+.ct-pz { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--surface2); color: var(--ink); border-radius: 4px; }
 .ct-pz:focus-visible { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
 .ct-pz .mj-pz-layer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
 .ct-pz .ct-svg { position: absolute; inset: 0; width: 100%; height: 100%; }

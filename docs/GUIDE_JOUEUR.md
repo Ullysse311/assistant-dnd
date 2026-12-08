@@ -44,6 +44,23 @@ Ton **Accueil** (le tableau de bord de Ce soir) se range comme tu veux, et tu pe
 - **Ta fiche** : menu **⋯** → **Réorganiser la fiche** change l'ordre des sections sous les PV, et pour chacune **Affichée** (décoche pour la masquer) et **Repliée** (titre seul, une touche l'ouvre). **Rétablir par défaut** remet la fiche d'origine.
 - **Écrans épinglés** : menu **☰** → **Épinglés** → **Épingler des écrans** (8 au plus) ; ils apparaissent en tête du menu et dans le rail du PC, dans l'ordre que tu choisis.
 
+### Hubs, onglets épinglés, fil d'Ariane et récents
+<!-- aide: compagnie hubs -->
+
+- **Le hub de la Compagnie** : toucher l'espace **Compagnie** ouvre une grille de cartes, une par rubrique (Base commune, Quêtes, Butin, Rumeurs…), chacune avec son compteur et ce qui est **nouveau** depuis ta dernière visite. La carte **Reprendre** rouvre le dernier écran que tu y avais ouvert. Une rubrique d'un outil rangé par le MJ n'y figure pas ; tu ne comptes que ce que tu as le droit de lire.
+- **Quatre onglets épinglés** : sous l'en-tête, la Compagnie montre quatre onglets de ton choix, puis **Tout** (le hub). L'**épingle** d'une carte ajoute ou retire son onglet ; à quatre, retire d'abord un autre onglet (un message le rappelle). L'onglet de l'écran affiché reste visible même s'il n'est pas épinglé. Le choix vaut pour la campagne, sur tous tes appareils ; au PC, le rail déplié montre les mêmes onglets. Les anciennes adresses (`#/c/…/quetes`, `#/c/…/butin`…) restent valables.
+- **Fil d'Ariane** : sous l'en-tête, le chemin de l'écran (**Compagnie › Base commune › nom de la fiche**) ; chaque maillon y ramène. Au téléphone, il paraît dès trois maillons ; au PC, dès deux quand le chemin part d'un hub (Compagnie, MJ).
+- **Récents** : le menu **☰** liste les huit derniers écrans ou fiches ouverts, pour y revenir d'une touche.
+
+### Mises en page selon l'écran
+<!-- aide: mises-en-page -->
+
+- **Au PC** (1180 px de large et plus), la **fiche** s'étale en trois colonnes, comme une feuille papier : identité et caractéristiques ; combat et actions (PV en tête, pavé compact) ; sorts et sac. Tout est visible sans changer d'onglet ; l'ordre choisi dans **Réorganiser la fiche** est gardé dans chaque colonne.
+- **Wiki en maître-détail** (tablette et PC) : la liste des fiches reste à gauche (recherche, type), la fiche ouverte à droite. L'adresse suit la sélection et le retour arrière revient à la fiche d'avant ; au clavier, le focus reste dans la liste (**Tab** puis **Entrée** sur une autre fiche).
+- **À la tablette** (768 à 1180 px) : deux colonnes pour la fiche (combat puis sorts et sac, à côté de l'identité), le wiki, le **combat** (l'ordre d'initiative à gauche ; rejoindre, ajouter des monstres, alliés et journal à droite) et l'écran du MJ.
+- **Téléphone couché** (en paysage) : la barre des espaces passe sur le bord gauche et l'en-tête défile avec la page. Au **combat**, la barre du tour (round, tour en cours, **Précédent**, **Suivant**) reste collée à droite pendant que la liste défile ; la **carte** prend toute la hauteur de l'écran, ses outils en colonne à gauche.
+- **Téléphone en portrait** : rien ne change, c'est l'usage de la table.
+
 ## 3. Qui voit quoi
 <!-- aide: visibilite carnet settings/confidentialite -->
 
