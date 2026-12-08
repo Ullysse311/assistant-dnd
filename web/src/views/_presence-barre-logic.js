@@ -5,7 +5,7 @@
    - halo « écrit » (la présence le dit) et halo « lance les dés » (un jet reçu par le flux il y a moins de HALO_DES_MS ;
      un jet secret ne part qu'au MJ et au lanceur : personne d'autre n'a son halo) ;
    - « regarde » : l'écran tel que la présence le donne, avec le nom du personnage pour une fiche (ou « ta fiche »). */
-import { COLORS, playerColor, initials } from '../../../shared/board.js';
+import { COLORS, playerColor, initials } from '../../../shared/board-couleurs.js';
 
 /** Durée du halo « lance les dés » après un jet reçu. */
 export const HALO_DES_MS = 2600;
