@@ -176,7 +176,7 @@ export function layerHtml(ctx, map, m, bd) {
     o.name = t.id === sel || o.turn;
     const out = !!unseen?.has(t.id);
     const label = tokenLabel(ctx, t, combat) + (out ? ` · ${ctx.t('vis.unseen')}` : '');
-    return `<button type="button" data-key="tk-${esc(t.id)}" class="ct-tok k-${esc(t.k)}${t.id === sel ? ' sel' : ''}${t.hidden ? ' hid' : ''}${out ? ' unseen' : ''}${o.turn ? ' turn' : ''}${grab ? ' grab' : ''}${drag && drag.id === t.id ? ' dragging' : ''}" data-a="tok-sel" data-tok="${esc(t.id)}"${grab ? ' data-grab="1"' : ''} style="left:${pct(at.x / W)};top:${pct(at.y / H)};width:${pct(d / W)}" aria-label="${esc(label)}" aria-pressed="${t.id === sel}" title="${esc(label)}"><svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true" focusable="false">${tokenFace(t, { ...o, nameSize: 22 })}</svg></button>`;
+    return `<button type="button" data-key="tk-${esc(t.id)}" class="ct-tok k-${esc(t.k)}${t.id === sel ? ' sel' : ''}${t.hidden ? ' hid' : ''}${out ? ' unseen' : ''}${o.turn ? ' turn' : ''}${grab ? ' grab' : ''}${drag && drag.id === t.id ? ' dragging' : ''}" data-a="tok-sel" data-tok="${esc(t.id)}"${t.combatantId ? ` data-sel="combattant:${esc(t.combatantId)}"` : ''}${grab ? ' data-grab="1"' : ''} style="left:${pct(at.x / W)};top:${pct(at.y / H)};width:${pct(d / W)}" aria-label="${esc(label)}" aria-pressed="${t.id === sel}" title="${esc(label)}"><svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true" focusable="false">${tokenFace(t, { ...o, nameSize: 22 })}</svg></button>`;
   }).join('');
   // 2.13 (BK1) : curseur montré par un MJ (relatif à la carte), jamais le sien
   const cu = useCursor(ctx, map.id);

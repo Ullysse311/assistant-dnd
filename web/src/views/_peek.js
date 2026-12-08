@@ -27,6 +27,9 @@ import { castTimeText, rangeText, durationText, componentsText } from './_perso-
 import { facetsOf, facetLabel } from './_regles-filtres-logic.js';
 import { CONDITIONS, COINS, knownTerm } from '../../../shared/i18n-terms.js';
 import * as W from './_wiki.js';
+import { gpIcon } from '../core/gestes.js';
+import { enPanneau } from '../core/fenetres.js';
+import { cibleDeLien, PANNEAU } from '../../../shared/panneau.js';
 
 const EMPTY = Object.freeze([]);
 const SHOW_DELAY = 300;
@@ -223,10 +226,13 @@ function headHtml(kindLabel, sub, extra, pinned, name) {
     : `<button type="button" class="iconbtn sm peek-pinbtn" data-peek-pin aria-label="${th('peek.pin')}" title="${th('peek.pin')}">${icon('thumbtack')}</button>`;
   return `<div class="peek-h"><p class="peek-kind">${kindLabel}${sub ? ` · <span>${esc(sub)}</span>` : ''}${extra}</p>${btn}</div><p class="peek-name" id="${POP_ID}-n">${name}</p>`;
 }
+// 3.0 (lot 3, UX17) : au PC (ou depuis le panneau lui-même), la règle s'ouvre aussi dans le panneau latéral
+const besideOk = () => enPanneau() || (typeof innerWidth === 'number' && innerWidth >= PANNEAU.ecranMin);
 function footHtml(href, hintKey, pinned) {
   const open = href ? `<a class="btn sm peek-open" href="${esc(href)}" data-close>${icon('book')}<span>${th('peek.openEntry')}</span></a>` : '';
+  const beside = href && besideOk() && cibleDeLien(href) ? `<button type="button" class="btn sm ghost peek-cote" data-peek-cote="${esc(href)}">${gpIcon('cote')}<span>${th('pn.peekBeside')}</span></button>` : '';
   const hint = hintKey && !pinned ? `<p class="peek-hint xsmall muted">${th(hintKey)}</p>` : '';
-  return open || hint ? `<div class="peek-f">${open}${hint}</div>` : '';
+  return open || hint ? `<div class="peek-f">${open}${beside}${hint}</div>` : '';
 }
 function cardHtml(ctx, ref, row, res, { hint = '', pinned = false } = {}) {
   const it = res?.item || null;
@@ -303,6 +309,15 @@ function popEl(host) {
     pop.addEventListener('pointerenter', () => clearTimeout(hideTimer));
     pop.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && canHover() && !pinned) laterHide(); });
     pop.addEventListener('click', (e) => {
+      const cote = e.target instanceof Element ? e.target.closest('[data-peek-cote]') : null;
+      if (cote) {
+        e.preventDefault();
+        e.stopPropagation();
+        const c = cibleDeLien(cote.dataset.peekCote);
+        hidePeek();
+        if (c) import('../core/panneau.js').then((m) => m.ouvrirPanneau(c, { cid: c.cid })).catch((err) => console.error(err));
+        return;
+      }
       const b = e.target instanceof Element ? e.target.closest('[data-peek-pin], [data-peek-close]') : null;
       if (!b) return;
       e.preventDefault();

@@ -7,7 +7,7 @@
    Pas de « tirer pour recharger » du navigateur (le nôtre relit les données sans recharger la page) ; une ligne qui glisse
    laisse le défilement vertical au navigateur ; pas de sélection du texte ni de menu natif pendant l'appui long. */
 .gp-gestes, .gp-gestes body { overscroll-behavior-y: contain; }
-.gp-gestes :is([data-glisse-g], [data-glisse-d]) { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
+.gp-gestes [data-glisse-g], .gp-gestes [data-glisse-d] { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
 .gp-gestes [data-gp-glisse] { user-select: none; -webkit-user-select: none; position: relative; z-index: 1; }
 
 /* bande découverte sous la ligne qui glisse (calque posé sur la page, jamais sur la ligne) */

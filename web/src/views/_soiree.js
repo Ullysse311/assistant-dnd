@@ -19,6 +19,8 @@ import { play } from '../core/sound.js';
 import { userPrefs } from '../core/prefs.js';
 import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
+import { pushUndo } from '../core/undo.js';
+import { glisseAttrs } from '../core/gestes-logique.js';
 import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES, isUrgent, pauseOf, inPlay } from './_soiree-logic.js';
 import { act } from './_espace.js';
 import { requestBanner } from './_jets.js'; // « Le MJ demande un jet » (2.3)
@@ -432,7 +434,9 @@ function notifListHtml(cid) {
 function notifUl(items) {
   return `<ul class="list so-notifs">${items.map((n) => {
     const x = notifText(n, t);
-    return `<li data-key="${esc(n.id)}" class="${n.readAt ? '' : 'so-unread'}"><button type="button" class="so-notif" data-a="so-notif-go" data-id="${esc(n.id)}">
+    // 3.0 (lot 3, UX5) : au doigt, une notification non lue glisse vers la droite : « Marquer lue » (annulable)
+    const glisse = n.readAt ? '' : ` data-id="${esc(n.id)}"${glisseAttrs(esc, { d: { a: 'so-notif-lue', lib: t('gp.sw.read'), ic: 'check', ton: 'ok' } })}`;
+    return `<li data-key="${esc(n.id)}" class="${n.readAt ? '' : 'so-unread'}"${glisse}><button type="button" class="so-notif" data-a="so-notif-go" data-id="${esc(n.id)}">
       <span class="t">${n.readAt ? '' : `<span class="so-dot" aria-hidden="true"></span><span class="sr">${th('soiree.notif.new')} </span>`}${esc(x.title)}</span>
       ${x.body ? `<span class="s">${esc(x.body)}</span>` : ''}<span class="s">${esc(fmtRel(n.createdAt))}</span></button></li>`;
   }).join('')}</ul>`;
@@ -461,6 +465,20 @@ registerGlobalActions({
     try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* */ }
     notifSheet?.setBody(notifListHtml(ctx.cid));
     announce(t('soiree.notif.allReadDone'));
+  },
+  // glisser une notification (3.0, lot 3, UX5) : marquée lue, annulable (POST /api/notifications/unread)
+  'so-notif-lue': async (el, ctx) => {
+    const id = el.dataset.id;
+    if (!id) return;
+    const refresh = async () => {
+      store.invalidate('/api/notifications');
+      try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
+      notifSheet?.setBody(notifListHtml(ctx.cid));
+    };
+    await markRead([id]);
+    await refresh();
+    toast(t('gp.sw.readDone'), { type: 'ok' });
+    pushUndo(t('gp.sw.readUndo'), async () => { await api.post('/api/notifications/unread', { ids: [id] }, { queue: false }); await refresh(); });
   },
   'so-notif-go': async (el, ctx) => {
     const d = store.get(notifKey(ctx.cid));

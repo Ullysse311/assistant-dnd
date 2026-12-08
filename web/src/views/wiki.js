@@ -798,6 +798,18 @@ export function renderWiki(ctx) {
   return indexView(ctx);
 }
 
+// 3.0 (lot 3, UX5) : menu contextuel d'une carte de la liste (appui long, clic droit, touche Menu) : « Publier au groupe »
+// pour une page à soi qui ne l'est pas encore ; ouvrir, ouvrir à côté, autre fenêtre, copier le lien viennent de core/gestes.js
+function menu(el, ctx) {
+  const id = /^e-(.+)$/.exec(el?.dataset?.key || '')?.[1];
+  if (!id || ctx.role === 'guest' || !el.closest('.wk-cards')) return [];
+  const base = baseKey(ctx);
+  const keys = [base, ...(ctx.ui.cursors || []).map((c) => `${base}&cursor=${encodeURIComponent(c)}`)];
+  const e = keys.flatMap((k) => ctx.store.get(k)?.items || []).find((x) => x.id === id);
+  if (!e || !e.mine || e.visibility === 'group') return [];
+  return [{ label: ctx.t('gp.wiki.publish'), icon: 'users', run: () => W.publishToGroup(ctx, e) }];
+}
+
 export const wikiActions = actions;
 export const wikiForms = forms;
 export const wikiKeys = keys;
@@ -807,5 +819,5 @@ export const lazy = { id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, 
 export default {
   ...lazy,
   render: renderWiki,
-  actions, forms, keys,
+  actions, forms, keys, menu,
 };

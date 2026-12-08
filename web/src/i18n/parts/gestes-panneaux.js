@@ -15,6 +15,13 @@ const K = {
   'gp.pull.loading': ['Actualisation…', 'Refreshing…'],
   'gp.pull.done': ['Écran actualisé.', 'Screen refreshed.'],
   'gp.pull.fail': ['Actualisation impossible : vérifie la connexion.', 'Could not refresh: check the connection.'],
+  // lignes qui glissent (sac, notifications)
+  'gp.sw.useOne': ['Utiliser 1', 'Use 1'],
+  'gp.sw.read': ['Marquer lue', 'Mark as read'],
+  'gp.sw.readDone': ['Notification marquée lue.', 'Notification marked as read.'],
+  'gp.sw.readUndo': ['notification lue', 'notification read'],
+  // menu d'une carte du wiki
+  'gp.wiki.publish': ['Publier au groupe', 'Publish to the group'],
   // glisser entre onglets
   'gp.tabs.now': ['Onglet : {name}', 'Tab: {name}'],
   // panneau latéral

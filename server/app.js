@@ -83,6 +83,16 @@ export async function createApp(ctx) {
     crossOriginEmbedderPolicy: false,
     strictTransportSecurity: ctx.config.secure ? { maxAge: 31536000 } : false,
   }));
+  // panneau latéral (3.0, lot 3, UX17) : la page de l'appli (« /?panneau=1 ») peut s'afficher dans un cadre de la même
+  // origine (le panneau d'une autre de ses pages) ; toute autre réponse reste interdite de cadre (frame-ancestors 'none')
+  app.use((req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && (req.path === '/' || req.path === '/index.html') && req.query.panneau === '1') {
+      const csp = res.get('Content-Security-Policy');
+      if (csp) res.set('Content-Security-Policy', csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+      res.set('X-Frame-Options', 'SAMEORIGIN');
+    }
+    next();
+  });
   app.use(cookieParser());
   // environnement d'essai (2.7, A5) : jamais indexé par un moteur de recherche (copie des données)
   if (estEssai(ctx)) app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
