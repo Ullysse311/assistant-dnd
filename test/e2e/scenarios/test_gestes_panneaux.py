@@ -201,6 +201,11 @@ def t_appui_long_wiki(b):
         assert len(lus) == len(set(lus)), f'aucune lecture en double : {lus}'
         settle(pJ, 400)
         assert not pJ.query_selector('.gp-tirer'), 'l’indicateur disparaît'
+        # l'aide du guide (clé « gestes ») : lien profond vers la section
+        go(pJ, f'#/c/{cid}/aide/joueur/gestes')
+        pJ.wait_for_selector('[id^="aide-s-gestes"]', timeout=8000)
+        sec = pJ.inner_text('[id^="aide-s-gestes"]')
+        assert 'Gestes, menu et pages à côté' in sec and 'Glisser une ligne' in sec, sec[:200]
         clean(pJ)
         assert not pJ.errors, pJ.errors
     finally:

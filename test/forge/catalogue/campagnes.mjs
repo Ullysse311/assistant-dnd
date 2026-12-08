@@ -333,6 +333,11 @@ export const cas = [
     attendu: 'Geste vertical rendu au défilement ; chaque geste annulable ; panneau limité à ce que la personne peut lire, état gardé dans prefs.panneau (nettoyé par le serveur), cadre autorisé seulement pour « /?panneau=1 » ; fenêtres synchronisées sans écho ni écriture',
     elements: [
       'aide:gestes',
+      'ecran:combat',
+      'ecran:sac',
+      'ecran:wiki',
+      'ecran:fiche',
+      'route:POST /notifications/unread',
     ],
     verifie_par: [
       'unit:test/web/gestes.test.js',

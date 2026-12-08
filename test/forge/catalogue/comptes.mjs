@@ -240,7 +240,6 @@ export const cas = [
       'QA4',
       'unit:test/server/api.test.js',
       'unit:test/server/gestes-panneaux.test.js',
-      'e2e:test_gestes_panneaux.py',
     ],
   },
 ];
