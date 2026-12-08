@@ -485,7 +485,8 @@ export const cas = [
       'Passer le sac en grille (choix retenu sur l’appareil)',
       'Glisser un objet sur un emplacement de la silhouette, ou « Équiper sur… » au clavier et au doigt',
       'Lire « si tu équipes ceci » (CA recalculée par le moteur) et la jauge de poids',
-      'Voir un objet non identifié (nom générique), puis sa révélation quand le MJ l’identifie',
+      'Voir un objet non identifié (nom générique) : l’utiliser, le donner, le retirer, l’équiper s’il se voit arme ou armure, « Identifier »',
+      'Voir sa révélation quand il est identifié (le plus précieux d’abord)',
     ],
     attendu: 'Le moteur décide (itemEquip avec emplacement, refus « ne se porte pas là ») ; un seul objet aux emplacements exclusifs ; annulable ; rien d’un objet non identifié n’arrive au navigateur ; grand moment au plus un par minute, éclat ou rien selon les réglages d’animation',
     elements: [
