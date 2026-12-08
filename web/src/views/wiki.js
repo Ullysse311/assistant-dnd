@@ -613,10 +613,12 @@ const actions = {
     // quitter l'écran (bouton retour, lien) avec une modification non enregistrée : on demande d'abord
     const base = ctx.ui.edit.base;
     const dirty = () => {
-      if (ctx.ui.edit?.co) return false; // à plusieurs en direct : rien à perdre, le texte est déjà parti
-      const body = document.getElementById('wk-body')?.value ?? ctx.ui.edit?.draft;
       const title = document.getElementById('f-title')?.value;
-      return !!ctx.ui.edit && ((body != null && body !== base.body) || (title != null && title !== base.title));
+      const titre = title != null && title !== base.title;
+      // à plusieurs en direct : le texte est déjà parti (enregistré par le serveur) ; le titre ne part qu'à « Terminer »
+      if (ctx.ui.edit?.co) return titre;
+      const body = document.getElementById('wk-body')?.value ?? ctx.ui.edit?.draft;
+      return !!ctx.ui.edit && ((body != null && body !== base.body) || titre);
     };
     setLeaveGuard(() => !dirty(), async () => {
       const leave = await ctx.confirm(ctx.t('wiki.edit.discardQ'), { danger: true, ok: ctx.t('wiki.edit.discard') });

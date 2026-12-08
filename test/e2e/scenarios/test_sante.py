@@ -140,12 +140,16 @@ def t_wiki_leave_guard(b):
     p.click('.view-wiki a[href*="/wiki/"] >> nth=0'); settle(p, 900)
     page_hash = p.evaluate('location.hash')
     p.click('[data-a="wk-edit"]'); settle(p, 500)
-    p.fill('#wk-body', 'modif non enregistrée')
+    # 3.1 (BK8) : le texte s'écrit à plusieurs en direct et part au serveur au fil de la frappe ; le titre, lui, ne
+    # part qu'à « Terminer » : c'est lui que le retour protège
+    p.wait_for_function("document.querySelector('#cw-bar .cw-etat')", timeout=8000)
+    titre = p.input_value('#f-title')
+    p.fill('#f-title', titre + ' (titre non enregistré)')
     p.go_back(); settle(p, 600)
     p.wait_for_selector('dialog.sheet[open] [data-ok]', timeout=6000)
     p.click('dialog.sheet[open] .sheet-f [data-close]'); settle(p, 500)
     assert p.evaluate('location.hash') == page_hash, p.evaluate('location.hash')
-    assert p.input_value('#wk-body') == 'modif non enregistrée'
+    assert p.input_value('#f-title') == titre + ' (titre non enregistré)'
     # on confirme : on part, sans enregistrer
     p.go_back(); settle(p, 600)
     p.wait_for_selector('dialog.sheet[open] [data-ok]', timeout=6000)
