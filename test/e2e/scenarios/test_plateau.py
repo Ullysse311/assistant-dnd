@@ -384,7 +384,8 @@ def _board(b, st):
     state = api(pt, 'GET', f'/api/display/{tok}')['body']
     assert sorted(t['name'][:5] for t in state['board']['board']['tokens']) == ['Gobli', 'Gobli', 'Ogre', 'Tobin']
     assert 'Trap' not in str(state['board'])
-    n_tok = pt.evaluate("() => document.querySelectorAll('.tv-board .tv-map > svg > svg').length")
+    # jetons : enfants de la carte, ou du groupe de la caméra de l'écran de table (3.0, VP34)
+    n_tok = pt.evaluate("() => document.querySelectorAll('.tv-board .tv-map > svg > svg, .tv-board .tv-map > svg > .cin-tv-cam > svg').length")
     assert n_tok == 4, n_tok
     txt = pt.locator('.tv-board').inner_text()
     assert 'Crypt of Ash' in txt
