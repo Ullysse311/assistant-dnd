@@ -39,7 +39,7 @@ export const MODULES = Object.freeze([
   { id: 'registres', name: { fr: 'Registres et collections', en: 'Registers and collections' },
     views: ['collections'], widgets: ['collection'], types: ['collection', 'collection_item'], tools: ['list_registers', 'add_register_entry'] },
   { id: 'trophees', name: { fr: 'Panthéon, succès et armoiries', en: 'Pantheon, achievements and coats of arms' },
-    views: ['pantheon', 'succes', 'armoiries'], widgets: ['pantheon', 'succes'], types: ['achievement'] },
+    views: ['pantheon', 'succes', 'armoiries', 'vitrine'], widgets: ['pantheon', 'succes'], types: ['achievement'] },
   { id: 'livre', name: { fr: 'Livre de campagne', en: 'Campaign book' }, views: ['livre'] },
   // 2.8 (J7) : chronique de chaque personnage (vue, section de la fiche, annexe du livre, lien du Panthéon, impression)
   { id: 'chronique', name: { fr: 'Chronique des personnages', en: 'Character chronicles' }, views: ['chronique'] },

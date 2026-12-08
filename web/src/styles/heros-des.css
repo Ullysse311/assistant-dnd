@@ -1,5 +1,5 @@
-/* 3.1 (lot 5, chantier heros-prestige) : atelier de dés et boîte à dés (VP38), signatures gagnées (VP39). Couleurs par
-   les jetons du thème (et color-mix), cibles de 44 px au doigt, animations coupées par « Animations réduites ». */
+/* 3.1 (lot 5, chantier heros-prestige) : atelier de dés et boîte à dés (VP38), signatures gagnées (VP39), dans Réglages →
+   Apparence des dés. Couleurs par les jetons du thème (et color-mix), cibles de 44 px au doigt. */
 
 /* ---------- VP38 : boîte à dés */
 .dz-sets { list-style: none; margin: 0 0 var(--esp-2, 8px); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--esp-2, 8px); }
@@ -28,11 +28,9 @@
 .dz-sym-ic { display: grid; place-items: center; width: 34px; height: 34px; color: var(--ink); }
 .dz-sym-ic svg { width: 100%; height: 100%; }
 .dz-sym-ic .num { font-family: var(--font-num, var(--font-body)); font-size: 1.2rem; }
-.dz-svg .dz-sym { pointer-events: none; }
 
 /* ---------- VP39 : signatures gagnées, encore à gagner */
 .dz-sig.locked { opacity: .72; border-style: dashed; cursor: not-allowed; }
 .dz-sig.locked input { cursor: not-allowed; }
 .dz-sig small { display: block; font-size: var(--fs-xs, 12px); color: var(--muted); font-weight: 400; }
 .dz-sig > span:last-child { display: flex; flex-direction: column; line-height: 1.2; padding-block: 4px; }
-
