@@ -455,10 +455,10 @@ test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outi
       outputs.push(['prompt end_of_session', pe.messages[0].content.text]);
     }
     // erreurs : celles des services sont traduites, celles du connecteur rédigées en anglais
-    assert.match(textOf(await run('get_entry', { id: lair.id }, true)), /^Error \(not_found\): Item not found\.$/);
+    assert.match(textOf(await run('get_entry', { id: lair.id }, true)), /^Error \(not_found\): Item not found\.\nFix: Check the id/);
     assert.match(textOf(await run('update_entry', { id: chronicle.id, patch: { append: 'graffiti' } }, true)), /You can read this item but not edit it/);
     const conflict = textOf(await run('update_entry', { id, patch: { title: 'Old title' }, if_version: 1 }, true));
-    assert.match(conflict, /^Error \(conflict\): .*Current version: \d+\.$/);
+    assert.match(conflict, /^Error \(conflict\): .*Current version: \d+\.\nFix: The data changed/);
     assert.match(textOf(await run('search', { q: '   ' }, true)), /search/);
     assert.match(textOf(await run('create_entry', { type: 'clue', title: 'Secret', visibility: 'custom', acl: ['nobody'] }, true)), /Unknown member/);
     assert.match(textOf(await run('list_entries', { campaign: 'Mages de Toulouse' }, true)), /Campaign not found/);

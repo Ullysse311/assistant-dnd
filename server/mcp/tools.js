@@ -4,6 +4,7 @@
 // user.lang (fr ou en) ; voir descriptions.js.
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { AppError } from '../lib/errors.js';
 import { record as recordError } from '../services/errorlog.js';
 import { actorFor } from '../lib/perms.js';
@@ -35,9 +36,16 @@ import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.5 (J3) : cr�
 import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { registerPolls, TITLES_PO } from './sondages.js'; // 2.8 (J8) : sondage éclair à la table
+const TITLES_V4 = {};
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 import { formerTool } from '../lib/former.js';
+import { erreurOutil } from './erreurs.js';
+import { listerOutils, avisDepasse } from './catalogue.js';
+import { SORTIES, sortieJson, ecartSortie } from './sorties.js';
+
+/** Hors production (tests, banc QA6, démo) : une sortie qui s'écarte de son schéma devient une erreur visible. */
+const SORTIES_STRICTES = process.env.NODE_ENV !== 'production';
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -49,7 +57,6 @@ const instructions = (lang) => DESC[lang].instructions();
 
 const when = (iso) => (iso ? `${String(iso).slice(0, 16).replace('T', ' ')} UTC` : '');
 const ok = (text, structuredContent) => ({ content: [{ type: 'text', text }], ...(structuredContent ? { structuredContent } : {}) });
-const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] });
 const tagsOf = (e) => (Array.isArray(e.data?.tags) ? e.data.tags : []);
 /** Erreur déjà rédigée dans la langue de l'utilisateur (non retraduite). */
 function localError(status, code, message) { const e = /** @type {AppError & { localized?: boolean }} */ (new AppError(status, code, message)); e.localized = true; return e; }
@@ -315,22 +322,38 @@ export function buildServer(ctx, user) {
     campaignsForTools ??= myCampaigns();
     return !campaignsForTools.length || campaignsForTools.some((c) => isOn(c.settings, mod));
   };
+  /** Outils enregistrés, dans l'ordre : la liste `tools/list` en est tirée (catalogue.js). */
+  const catalogue = [];
+  /** Erreur d'un outil → résultat d'erreur normalisé (code, cause dans la langue du membre, remède : erreurs.js). */
+  function erreurDe(name, e) {
+    if (e instanceof AppError) {
+      const suite = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';
+      return erreurOutil({ code: e.code, status: e.status, cause: errorMessage(e, lang), suite, lang });
+    }
+    if (e?.code === 'ERR_MODULE_NOT_FOUND') return erreurOutil({ code: 'rules_unavailable', status: 503, cause: t.rulesUnavailable, lang });
+    ctx.log.error(`MCP ${name}`, e?.stack || e);
+    recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: `MCP ${name}`, userId: user?.id });
+    return erreurOutil({ code: 'internal', status: 500, cause: t.internal, lang });
+  }
   function tool(name, { description, input = {}, hints }, fn) {
     if (!toolOffered(name)) return;
-    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name])[lang];
-    server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name] || TITLES_V4[name])[lang];
+    // 3.1 (IA7) : un outil dépassé l'annonce au début de sa description (le seul texte que le modèle lit)
+    const desc = avisDepasse(name, lang) + description;
+    const annotations = { title, ...hints };
+    catalogue.push({ name, title, description: desc, input, annotations });
+    server.registerTool(name, { title, description: desc, inputSchema: input, annotations }, async (args) => {
       writing = !hints?.readOnlyHint;
-      try { const out = await fn(args || {}); return lang === 'en' ? formerTool(ctx, out) : out; } catch (e) {
-        if (e instanceof AppError) {
-          const cur = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';
-          const msg = errorMessage(e, lang);
-          return fail(lang === 'en' ? `${t.error} (${e.code}): ${msg}${cur}` : `${t.error} (${e.code}) : ${msg}${cur}`);
-        }
-        if (e?.code === 'ERR_MODULE_NOT_FOUND') return fail(t.rulesUnavailable);
-        ctx.log.error(`MCP ${name}`, e?.stack || e);
-        recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: `MCP ${name}`, userId: user?.id });
-        return fail(t.internal);
+      let out;
+      try { out = await fn(args || {}); } catch (e) { return erreurDe(name, e); }
+      // 3.1 (IA4) : chaque réponse réussie suit le schéma de sortie annoncé (sorties.js)
+      const ecart = out && !out.isError ? ecartSortie(name, out.structuredContent) : null;
+      if (ecart) {
+        ctx.log.error(`MCP ${name} : sortie hors schéma — ${ecart}`);
+        recordError(ctx, { source: 'server', message: `sortie hors schéma : ${ecart}`, place: `MCP ${name}`, userId: user?.id });
+        if (SORTIES_STRICTES) return erreurOutil({ code: 'internal', status: 500, cause: `${t.internal} (${ecart})`, lang });
       }
+      return lang === 'en' ? formerTool(ctx, out) : out;
     });
   }
   /** Résultat structuré léger : la fiche complète est déjà dans le texte de get_character (et coûte ~7 ko par réponse). */
@@ -748,7 +771,7 @@ export function buildServer(ctx, user) {
     input: { q: z.string().min(1).max(100), kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)).optional(), limit: z.number().int().min(1).max(50).default(10), campaign: campaignArg } },
   async ({ q, kind, limit, campaign }) => {
     const rule = srdRuleIn(campaign);
-    if (!srd.available(ctx, rule)) return fail(t.srdMissing);
+    if (!srd.available(ctx, rule)) throw localError(503, 'srd_unavailable', t.srdMissing);
     const attribution = srd.attributionOf(rule.ruleset);
     const items = refSearch(rule, q, { kind: srdKindOf(kind), limit }).map((h) => srdShown(h, rule));
     const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${attribution}_`].join('\n');
@@ -760,7 +783,7 @@ export function buildServer(ctx, user) {
     input: { kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)), id: z.string().min(1).max(120), campaign: campaignArg } },
   async ({ kind: kindIn, id, campaign }) => {
     const rule = srdRuleIn(campaign);
-    if (!srd.available(ctx, rule)) return fail(t.srdMissing);
+    if (!srd.available(ctx, rule)) throw localError(503, 'srd_unavailable', t.srdMissing);
     const attribution = srd.attributionOf(rule.ruleset);
     const kind = srdKindOf(kindIn);
     /** @type {{ item: any, homebrew?: any, hidden?: boolean } | null} */
@@ -940,5 +963,13 @@ export function buildServer(ctx, user) {
 
   // serveur sans état : il ne peut jamais notifier un changement de liste, donc il ne l'annonce pas
   server.server.registerCapabilities({ tools: { listChanged: false }, prompts: { listChanged: false } });
+  // 3.1 (IA4, IA7) : `tools/list` servie par le catalogue (ordre fixe par groupe, version, outils dépassés, schéma de
+  // sortie de chaque outil) ; le `_meta` posé à l'enregistrement (vues MCP Apps…) est gardé
+  const enregistres = /** @type {any} */ (server)._registeredTools || {};
+  server.server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: listerOutils(
+      catalogue.filter((x) => enregistres[x.name]?.enabled !== false).map((x) => ({ ...x, meta: enregistres[x.name]?._meta, sortie: SORTIES[x.name] ? x.name : null })),
+      (nom) => sortieJson(nom, lang)),
+  }));
   return server;
 }
