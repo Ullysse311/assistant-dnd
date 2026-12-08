@@ -169,7 +169,7 @@ def routes_for(p, role):
         ('scenes-plan', f"{C}/scenes/{ids['plan']}"), ('suivants-exp', f"{C}/suivants/{ids['expedition']}"),
     ]
     out += [(k, h, None) for k, h in detail]
-    for sec in ('profil', 'connexion', 'apparence', 'des', 'confidentialite', 'notifications', 'securite', 'claude', 'ia', 'donnees', 'campagne', 'modules', 'admin', 'apropos'):
+    for sec in ('profil', 'connexion', 'apparence', 'des', 'confidentialite', 'notifications', 'securite', 'claude', 'api', 'ia', 'donnees', 'campagne', 'modules', 'admin', 'apropos'):
         out.append((f'settings-{sec}', f'{C}/settings/{sec}', None))
     return out
 
