@@ -41,6 +41,8 @@ export default function (router, ctx) {
     res.json({ items: notifications.list(ctx, req.user.id, { campaignId, unread: req.query.unread === '1', limit: req.query.limit }), unread: notifications.unreadCount(ctx, req.user.id, campaignId) });
   });
   router.post('/notifications/read', user, (req, res) => res.json(notifications.markRead(ctx, req.user.id, req.body?.ids === 'all' ? 'all' : req.body?.ids)));
+  // 3.0 (lot 3, UX5) : annuler « marquer lue » (glisser une notification) : ses propres notifications seulement
+  router.post('/notifications/unread', user, (req, res) => res.json(notifications.markUnread(ctx, req.user.id, req.body?.ids)));
   router.post('/push/subscribe', user, (req, res) => res.json(notifications.subscribe(ctx, req.user.id, req.body)));
   router.post('/push/unsubscribe', user, (req, res) => res.json(notifications.unsubscribe(ctx, req.user.id, req.body?.endpoint)));
 }

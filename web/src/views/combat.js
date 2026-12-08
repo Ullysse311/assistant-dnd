@@ -9,6 +9,7 @@ import { CONDITIONS, knownTerm } from '../../../shared/i18n-terms.js';
 import { derive } from '../../../shared/rules/character.js';
 import { rand } from '../core/util.js';
 import { openHpPad } from '../core/hppad.js';
+import { glisseAttrs } from '../core/gestes-logique.js';
 import * as E from './_espace.js';
 import { act, rollDice, rollHtml, commandBar } from './_espace.js';
 import { sneakDice, critExpr } from './_espace-logic.js';
@@ -121,7 +122,11 @@ function rowHtml(ctx, combat, c, { lead, curId }) {
     tools.push(`<button type="button" class="btn sm so-hpbtn" data-a="cb-dmg" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.hpOf', { name: c.name })}">${icon('heart')}<span>±</span></button>`);
     tools.push(`<button type="button" class="btn sm" data-a="cb-edit" data-id="${esc(c.id)}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
   } else if (mine) tools.push(`<button type="button" class="btn sm" data-a="cb-conds-all" data-char="${esc(c.characterId || '')}" aria-label="${th('soiree.combat.condsOf', { name: c.name })}">${icon('flame')}<span>${th('soiree.combat.condsBtn')}</span></button>`);
-  return `<li class="so-cb${isCur ? ' so-cur' : ''}${c.hidden ? ' so-hidden' : ''}${mine ? ' so-mine' : ''}" data-key="c-${esc(c.id)}"${isCur ? ' aria-current="true"' : ''}>
+  // 3.0 (lot 3, UX5) : au doigt, la ligne d'une créature dont on tient les PV glisse : à gauche les dégâts, à droite les
+  // soins (même pavé que le bouton ±, même annulation) ; data-sel : mise en évidence dans une autre fenêtre (carte, combat)
+  const hpOk = (lead && c.kind !== 'pc') || (mine && (c.creature || c.follower));
+  const glisse = hpOk ? ` data-id="${esc(c.id)}"${glisseAttrs(esc, { g: { a: 'cb-glisse-dmg', lib: th('w.perso.damage'), ic: 'sword', ton: 'bad' }, d: { a: 'cb-glisse-heal', lib: th('w.perso.heal'), ic: 'heart', ton: 'ok' } })}` : '';
+  return `<li class="so-cb${isCur ? ' so-cur' : ''}${c.hidden ? ' so-hidden' : ''}${mine ? ' so-mine' : ''}" data-key="c-${esc(c.id)}" data-sel="combattant:${esc(c.id)}"${glisse}${isCur ? ' aria-current="true"' : ''}>
     <button type="button" class="so-init" data-a="cb-init" data-id="${esc(c.id)}"${canInit ? '' : ' disabled'} aria-label="${th('soiree.combat.initOf', { name: c.name, n: c.init ?? '—' })}">${c.init ?? '—'}</button>
     <div class="grow so-cb-main"><div class="so-cb-n">${kindIcon(ctx, c)}<b>${c.srd?.id ? srdRef(ctx, 'monstre', c.srd.id, esc(c.name), { link: false }) : esc(c.name)}</b>${isCur ? `<span class="pill brand">${icon('hourglassTurn')}${th('soiree.combat.now')}</span>` : ''}${c.hidden ? `<span class="pill warn">${icon('eyeoff')}${th('soiree.combat.hidden')}</span>` : ''}${lead && c.ac != null ? `<span class="pill line">${th('w.perso.ac')} ${esc(c.ac)}</span>` : ''}</div>
       <div class="so-cb-s">${hpHtml(ctx, c, lead)}${condsHtml(ctx, c)}${lead && c.note ? `<span class="small muted">${esc(c.note)}</span>` : ''}</div>${lead && c.mon ? monHtml(ctx, c, monRec(ctx, c)) : ''}</div>
@@ -373,8 +378,8 @@ export async function nextTurn(ctx) {
 }
 
 /** Dégâts ou soins d'un monstre (meneur) : le pavé de PV commun, sans PV temporaires. Annulable. */
-async function hpSheet(ctx, c) {
-  const r = await openHpPad({ title: `${ctx.icon('heart')} ${ctx.th('table.hp.title', { name: c.name })}`, mode: 'damage', modes: ['damage', 'heal'], hp: c.hp || null });
+async function hpSheet(ctx, c, mode = 'damage') {
+  const r = await openHpPad({ title: `${ctx.icon('heart')} ${ctx.th('table.hp.title', { name: c.name })}`, mode, modes: ['damage', 'heal'], hp: c.hp || null });
   if (!r) return;
   const { n } = r;
   const heal = r.mode === 'heal';
@@ -691,6 +696,9 @@ export default {
       // « Mon tour » : un jet d'attaque coche l'action Attaque (pendant mon tour, si elle ne l'est pas déjà)
       checkAttack(ctx, ch).catch(() => {});
     },
+    // glisser la ligne d'une créature (3.0, lot 3, UX5) : le pavé s'ouvre sur les dégâts ou sur les soins
+    'cb-glisse-dmg': async (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) await hpSheet(ctx, c, 'damage'); },
+    'cb-glisse-heal': async (el, ctx) => { const c = findC(ctx, el.dataset.id); if (c) await hpSheet(ctx, c, 'heal'); },
     'cb-dmg': async (el, ctx) => {
       if (el.dataset.id) { const c = findC(ctx, el.dataset.id); if (c) await hpSheet(ctx, c); return; }
       const ch = charById(ctx, el.dataset.char); if (!ch) return;

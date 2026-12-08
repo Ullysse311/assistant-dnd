@@ -7,6 +7,7 @@ import { publicUser } from '../lib/auth.js';
 import { str, oneOf, obj } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { cleanLook, validColor } from '../../shared/dicelook.js';
+import { cleanPanneau } from '../../shared/panneau.js';
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 
@@ -61,6 +62,8 @@ function cleanPrefs(p) {
   // 3.0 (UX15) : mode « une main » (booléen) et côté du bouton flottant (droite par défaut)
   if (p.oneHand !== undefined) p.oneHand = p.oneHand === true;
   if (p.oneHandSide !== undefined) p.oneHandSide = p.oneHandSide === 'left' ? 'left' : 'right';
+  // 3.0 (lot 3, UX17) : panneau latéral (onglets, largeur, ouvert) : forme fixe, valeur illisible remise à vide
+  if (p.panneau !== undefined) p.panneau = cleanPanneau(p.panneau);
   return p;
 }
 export function updateProfile(ctx, userId, input) {

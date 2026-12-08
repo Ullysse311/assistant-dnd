@@ -13,8 +13,11 @@ import './core/fil.js';
 // 3.0 (UX3, UX4) : mises en page par palier (fiche en colonnes, wiki maître-détail, écran du MJ en grille libre)
 import { watchTier } from './core/mise-en-page.js';
 import { app } from './core/app.js';
+import { installerGestesPanneaux } from './core/gestes-panneaux.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
+// 3.0 (lot 3, UX5 + UX17) : gestes tactiles, menu contextuel, panneau latéral (à la demande) et fenêtres synchronisées
+installerGestesPanneaux();
 
 export { viewsList, widgetsList };

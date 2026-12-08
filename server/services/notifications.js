@@ -224,6 +224,18 @@ export function markRead(ctx, userId, ids) {
   else for (const id of [].concat(ids || [])) ctx.db.prepare('UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ?').run(t, String(id), userId);
   return { ok: true };
 }
+/**
+ * Remet des notifications en « non lues » (3.0, lot 3, UX5 : annuler le glisser « marquer lue »). Seulement celles du
+ * compte (une autre personne n'est jamais touchée), 200 au plus par appel.
+ */
+export function markUnread(ctx, userId, ids) {
+  const list = [].concat(ids || []).map((x) => String(x)).filter((x) => x && x.length <= 40).slice(0, 200);
+  if (!list.length) throw bad('Aucune notification indiquée.');
+  const st = ctx.db.prepare('UPDATE notifications SET read_at = NULL WHERE id = ? AND user_id = ?');
+  let n = 0;
+  for (const id of list) n += st.run(id, userId).changes;
+  return { ok: true, count: n };
+}
 /** Services de notification des navigateurs (seules destinations autorisées : pas de requête vers une adresse arbitraire). */
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
 export function isPushEndpoint(endpoint, extra = []) {

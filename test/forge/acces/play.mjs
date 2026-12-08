@@ -52,6 +52,8 @@ export default {
   'GET /campaigns/:cid/pantheon': { attendu: 'membre', module: 'trophees' },
   'GET /notifications': { attendu: 'compte' },
   'POST /notifications/read': { attendu: 'compte', corps: { ids: 'all' } },
+  // 3.0 (lot 3, UX5) : annuler « marquer lue » ; un identifiant d'un autre compte (ou inconnu) n'est jamais touché
+  'POST /notifications/unread': { attendu: 'compte', corps: { ids: ['notifinconnue'] } },
   'POST /push/subscribe': { attendu: 'compte', corps: { endpoint: 'https://push.forge.invalid/abonnement', keys: { p256dh: 'BOr8oQ3nZ9ExYv0V1sQ2m2l8b0u9qS5gk7oUuM4aJm1nR2w3e4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c2v3', auth: 'k8JV6sjdbhAi-n6hJ1Abcw' } } },
   'POST /push/unsubscribe': { attendu: 'compte', corps: { endpoint: 'https://push.forge.invalid/abonnement' } },
 };

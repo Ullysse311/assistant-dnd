@@ -319,6 +319,27 @@ Pour aller plus vite, l'appli prépare l'écran visé dès que ton doigt se pose
 | Échap | fermer la fenêtre ouverte |
 | ? | aide de l'écran affiché |
 
+### Gestes, menu et pages à côté
+<!-- aide: gestes -->
+
+Au téléphone :
+- **Glisser une ligne.** Dans le combat, la ligne d'une créature dont tu tiens les PV (le MJ pour ses créatures, toi pour ton familier ou ton destrier) glisse vers la gauche pour des **dégâts**, vers la droite pour des **soins** : le pavé des PV s'ouvre déjà réglé. Dans le **Sac**, une ligne glisse vers la droite pour **utiliser 1** objet, vers la gauche pour le **retirer** (avec confirmation). Dans les **notifications**, une notification non lue glisse vers la droite : elle est **marquée lue**. La bande qui apparaît sous la ligne dit ce qui va se passer ; relâche avant le seuil pour renoncer. Chaque geste s'annule (« Annuler » du message ou de la ligne, Ctrl+Z, ou le menu). Un défilement vers le haut ou le bas ne déclenche jamais rien.
+- **Appui long** (une demi-seconde) sur une ligne, une carte du wiki ou un lien : son **menu**. Tu y retrouves ses actions, « Ouvrir », « Ouvrir dans une autre fenêtre », « Copier le lien », « Publier au groupe » pour une page du wiki à toi, et « Annuler … » s'il y a quelque chose à annuler. Les termes de règles gardent leur propre appui long (l'aperçu).
+- **Tirer vers le bas** en haut d'un écran : l'écran relit ses données, sans recharger l'appli.
+- **Glisser de côté** sur un écran à onglets (Mon espace, onglets d'un espace) : onglet suivant ou précédent.
+- Ces gestes ne vibrent que si tu as activé **Vibrations** (Réglages → Apparence).
+
+Au PC :
+- **Clic droit** sur une ligne, une carte ou un lien : le même menu, à l'endroit du clic (Maj+clic droit garde le menu du navigateur). Au clavier : touche **Menu** ou **Maj+F10** sur l'élément qui a le focus.
+- **Ouvrir à côté** (écran d'au moins 1180 px de large) : une page du wiki (un PNJ…), une fiche de personnage ou une règle s'ouvre dans un **panneau à droite**, sans quitter l'écran affiché. Passe par « Ouvrir à côté » du menu, **Maj+clic** ou **Maj+Entrée** sur un lien, ou le bouton « À côté » de l'aperçu d'une règle. Le panneau a plusieurs onglets ; sa largeur se règle en tirant son bord gauche (ou avec les flèches, au clavier) ; **Échap** le ferme. Tu le retrouves tel quel à ta prochaine visite. Il ne montre que ce que tu as le droit de lire.
+- **Ouvrir dans une autre fenêtre** : la même appli dans une seconde fenêtre (la carte sur un écran, le combat sur l'autre). Les fenêtres restent d'accord : changer de campagne dans l'une y emmène l'autre, tes réglages (thème, taille du texte…) suivent, et toucher un combattant le met en évidence dans l'autre fenêtre.
+
+| Geste ou touche | Effet |
+| --- | --- |
+| Appui long, clic droit, Menu, Maj+F10 | menu de l'élément |
+| Maj+clic, Maj+Entrée sur un lien | ouvrir à côté (PC) |
+| Échap | fermer le menu, puis le panneau à côté |
+
 
 ## 10. Aide, tutoriels et premiers pas
 <!-- aide: aide -->

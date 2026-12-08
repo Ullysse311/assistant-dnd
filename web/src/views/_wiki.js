@@ -250,6 +250,22 @@ export async function confirmGroup(ctx, title = '') {
   if (ls.get(`gdg.wiki.groupOk.${ctx.me?.id || 'anon'}`, false)) return true;
   return confirmGroupPublish({ title });
 }
+/**
+ * « Publier au groupe » d'un geste (3.0, lot 3, UX5 : menu contextuel d'une carte du wiki) : même confirmation de première
+ * publication, le portrait suit, annulable (visibilité d'avant rétablie).
+ */
+export async function publishToGroup(ctx, entry) {
+  if (!entry?.mine || entry.visibility === 'group') return null;
+  if (!(await confirmGroup(ctx, entry.title || ''))) return null;
+  const prev = { visibility: entry.visibility, acl: entry.acl || [] };
+  const res = await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), { visibility: 'group', acl: [] }, { queue: false });
+  const portrait = entry.data?.portrait;
+  if (portrait) ctx.api.patch(ctx.path(`/assets/${portrait}`), { visibility: 'group' }, { queue: false }).catch(() => {});
+  afterWrite(ctx);
+  ctx.toast(t('wiki.vis.published'), { type: 'ok' });
+  ctx.pushUndo(t('wiki.undo.vis'), async () => { await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), prev, { queue: false }); afterWrite(ctx); });
+  return res;
+}
 /** Feuille « Qui peut lire ? » ; publie, dépublie ou partage. Renvoie l'entrée à jour, ou null. */
 export async function changeVisibility(ctx, entry) {
   const others = members(ctx).filter((m) => m.id !== ctx.me?.id);

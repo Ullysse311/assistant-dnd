@@ -1,0 +1,102 @@
+/* Gestes tactiles, menu contextuel, panneau latéral et seconde fenêtre (3.0, lot 3 : UX5, UX17 ; chantier gestes-panneaux).
+   JavaScript : core/gestes.js, core/gestes-logique.js, core/panneau.js, core/fenetres.js (noyau de campagne). Chaque règle
+   vise une classe « gp-… » posée par ce code : la feuille va avec le noyau (scripts/decoupage.mjs), le socle ne grossit pas.
+   Aucune couleur en dur : variables du thème et color-mix ; durées du mouvement (--mvt-*) ; version fixe sans animation. */
+
+/* ------------------------------------------------------------ gestes (html.gp-gestes posé par core/gestes.js)
+   Pas de « tirer pour recharger » du navigateur (le nôtre relit les données sans recharger la page) ; une ligne qui glisse
+   laisse le défilement vertical au navigateur ; pas de sélection du texte ni de menu natif pendant l'appui long. */
+.gp-gestes, .gp-gestes body { overscroll-behavior-y: contain; }
+.gp-gestes [data-glisse-g], .gp-gestes [data-glisse-d] { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
+.gp-gestes [data-gp-glisse] { user-select: none; -webkit-user-select: none; position: relative; z-index: 1; }
+
+/* bande découverte sous la ligne qui glisse (calque posé sur la page, jamais sur la ligne) */
+.gp-bande { position: fixed; z-index: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; padding: 0 14px; pointer-events: none;
+  color: var(--on-solid, var(--surface)); background: color-mix(in oklch, var(--brand) 78%, var(--surface)); border-radius: var(--radius);
+  font-weight: 600; font-size: .9rem; white-space: nowrap; transition: background-color var(--mvt-duree-court) var(--mvt-courbe-sortie); }
+.gp-bande[data-cote="g"] { justify-content: flex-end; }
+.gp-bande[data-ton="bad"] { background: color-mix(in oklch, var(--bad) 80%, var(--surface)); }
+.gp-bande[data-ton="ok"] { background: color-mix(in oklch, var(--ok) 80%, var(--surface)); }
+.gp-bande.pret { background: var(--brand); }
+.gp-bande.pret[data-ton="bad"] { background: var(--bad); }
+.gp-bande.pret[data-ton="ok"] { background: var(--ok); }
+.gp-bande .ic { width: 18px; height: 18px; flex: none; }
+.gp-bande.pret .ic { transform: scale(1.15); transition: transform var(--mvt-duree-court) var(--mvt-courbe-rebond); }
+
+/* tirer pour actualiser : pastille sous l'en-tête */
+.gp-tirer { position: fixed; z-index: 40; top: calc(var(--top-h, 56px) + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 7px 14px 7px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  box-shadow: var(--prof-2, var(--shadow)); font-size: .86rem; pointer-events: none; opacity: 0; transform: translate(-50%, -48px); }
+.gp-tirer-r { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; color: var(--brand); }
+.gp-tirer-r .ic { width: 18px; height: 18px; }
+.gp-tirer.pret .gp-tirer-r { background: color-mix(in oklch, var(--brand) 16%, transparent); }
+.gp-tirer.charge .gp-tirer-r { animation: gp-tourne calc(900ms * var(--motion-scale, 1)) linear infinite; }
+@keyframes gp-tourne { to { transform: rotate(360deg); } }
+
+/* menu contextuel : posé au point du clic (PC), ou dans la feuille du bas (doigt) */
+.gp-menu { display: flex; flex-direction: column; gap: 1px; }
+.gp-menu-p { position: fixed; z-index: 1600; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 480px); overflow: auto;
+  padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--prof-3, var(--shadow)); }
+.gp-menu-t { margin: 2px 8px 4px; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: calc(var(--radius) - 2px);
+  background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.gp-mi .ic { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.gp-mi:hover, .gp-mi:focus-visible { background: color-mix(in oklch, var(--brand) 12%, transparent); outline: none; }
+.gp-mi:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+.gp-mi.danger, .gp-mi.danger .ic, .gp-mi.gp-ton-bad .ic { color: var(--bad); }
+.gp-mi.gp-ton-ok .ic { color: var(--ok); }
+.gp-menu-f .gp-mi { min-height: 48px; font-size: 1rem; }
+.gp-menu-sheet .gp-menu-f { margin: -4px -6px 0; }
+
+/* sélection venue d'une autre fenêtre (combattant touché sur la carte ou le combat) */
+.gp-gestes [data-gp-sel] { outline: 3px solid color-mix(in oklch, var(--brand) 70%, transparent); outline-offset: 2px; animation: gp-sel calc(1600ms * var(--motion-scale, 1)) var(--mvt-courbe-sortie) 1; }
+@keyframes gp-sel { 0%, 40% { outline-color: var(--brand); } 100% { outline-color: color-mix(in oklch, var(--brand) 40%, transparent); } }
+
+/* ------------------------------------------------------------ panneau latéral (PC, ≥ 1180 px)
+   html.gp-pn-ouvert : la page laisse la place au panneau (largeur --gp-l posée par core/panneau.js). */
+.gp-panneau { position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: var(--gp-l, 460px); display: flex; flex-direction: column;
+  border-inline-start: 1px solid var(--line); background: var(--bg); box-shadow: var(--prof-3, var(--shadow)); }
+.gp-panneau[hidden] { display: none; }
+.gp-pn-ouvert .app { margin-inline-end: var(--gp-l, 460px); }
+.gp-pn-ouvert #toasts { right: calc(var(--gp-l, 460px) + 20px); }
+.gp-pn-h { display: flex; align-items: flex-end; gap: 4px; min-height: 44px; padding: 6px 6px 0 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.gp-pn-onglets { flex: 1; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.gp-pn-o { display: flex; align-items: center; min-width: 0; max-width: 220px; flex: 0 1 auto; border: 1px solid transparent; border-bottom: 0;
+  border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0; color: var(--muted); }
+.gp-pn-o.on { border-color: var(--line); background: var(--bg); color: var(--ink); margin-bottom: -1px; }
+.gp-pn-t { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 4px 8px 10px; border: 0; background: none; color: inherit; font: inherit; font-size: .88rem; cursor: pointer; }
+.gp-pn-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-pn-t .ic { width: 16px; height: 16px; flex: none; }
+.gp-pn-o .gp-pn-x { flex: none; opacity: .7; }
+.gp-pn-o:hover .gp-pn-x, .gp-pn-o.on .gp-pn-x, .gp-pn-x:focus-visible { opacity: 1; }
+.gp-pn-outils { display: flex; gap: 2px; padding-bottom: 6px; }
+.gp-pn-cadre { flex: 1; width: 100%; border: 0; background: var(--bg); transition: opacity var(--mvt-duree-moyen) var(--mvt-courbe-sortie); }
+.gp-pn-cadre.gp-pn-charge { opacity: 0; }
+/* poignée : bord gauche du panneau, élargie au toucher et au survol */
+.gp-pn-poignee { position: absolute; z-index: 2; top: 0; bottom: 0; left: -5px; width: 10px; cursor: col-resize; touch-action: none; }
+.gp-pn-poignee::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background-color var(--mvt-duree-court) ease; }
+.gp-pn-poignee:hover::after, .gp-pn-poignee:focus-visible::after, .gp-pn-taille .gp-pn-poignee::after { background: var(--brand); }
+.gp-pn-poignee:focus-visible { outline: none; }
+/* pendant le glisser : le cadre ne vole pas les mouvements de la souris, la page ne se sélectionne pas */
+.gp-pn-taille .gp-pn-cadre { pointer-events: none; }
+.gp-pn-taille, .gp-pn-taille body { user-select: none; cursor: col-resize; }
+@media (max-width: 1179px) {
+  .gp-panneau { display: none; }
+  .gp-pn-ouvert .app { margin-inline-end: 0; }
+  .gp-pn-ouvert #toasts { right: 20px; }
+}
+
+/* ------------------------------------------------------------ dans le panneau (html.gp-enfant, adresse « ?panneau=1 »)
+   L'écran seul : ni rail, ni en-tête, ni onglets du bas, ni tableau d'ambiance ; marges réduites. */
+.gp-enfant .rail, .gp-enfant .top, .gp-enfant .tabs, .gp-enfant .subnav, .gp-enfant .mvt-tableau, .gp-enfant .skip { display: none !important; }
+.gp-enfant .app { grid-template-columns: minmax(0, 1fr) !important; }
+.gp-enfant #view { padding: 12px 14px 28px; }
+.gp-enfant #toasts { bottom: 12px; right: 12px; left: 12px; width: auto; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-tirer.charge .gp-tirer-r, .gp-gestes [data-gp-sel] { animation: none; }
+  .gp-pn-cadre, .gp-bande { transition: none; }
+}
+
+/* notification qu'on vient de glisser : « Annuler » dans sa ligne (la feuille modale cache le message éphémère) */
+.gp-notif-undo { margin: 0 12px 10px; }

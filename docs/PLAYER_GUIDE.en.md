@@ -319,6 +319,27 @@ To feel faster, the app prepares the next screen as soon as your finger touches 
 | Esc | close the open window |
 | ? | help for the current screen |
 
+### Gestures, menu and pages beside
+<!-- aide: gestes -->
+
+On a phone:
+- **Swipe a row.** In combat, the row of a creature whose hit points you keep (the GM for their creatures, you for your familiar or mount) swipes left for **damage** and right for **healing**: the hit point pad opens already set. In the **Bag**, a row swipes right to **use 1** item and left to **remove** it (with a confirmation). In **notifications**, an unread notification swipes right: it is **marked as read**. The strip that appears under the row says what will happen; let go before the threshold to give up. Every gesture can be undone ("Undo" in the message or on the row, Ctrl+Z, or the menu). Scrolling up or down never triggers anything.
+- **Long press** (half a second) on a row, a wiki card or a link: its **menu**. It holds its actions, "Open", "Open in another window", "Copy link", "Publish to the group" for a wiki page of yours, and "Undo …" when there is something to undo. Rule terms keep their own long press (the preview).
+- **Pull down** at the top of a screen: the screen reloads its data, without restarting the app.
+- **Swipe sideways** on a screen with tabs (My space, tabs of a space): next or previous tab.
+- These gestures only vibrate if you turned on **Vibrations** (Settings → Appearance).
+
+On a computer:
+- **Right-click** a row, a card or a link: the same menu, where you clicked (Shift+right-click keeps the browser menu). With the keyboard: the **Menu** key or **Shift+F10** on the focused element.
+- **Open beside** (screen at least 1180 px wide): a wiki page (an NPC…), a character sheet or a rule opens in a **panel on the right**, without leaving the current screen. Use "Open beside" in the menu, **Shift+click** or **Shift+Enter** on a link, or the "Beside" button of a rule preview. The panel has several tabs; drag its left edge to change its width (or use the arrow keys); **Esc** closes it. You find it as you left it on your next visit. It only shows what you are allowed to read.
+- **Open in another window**: the same app in a second window (the map on one screen, combat on the other). The windows stay in step: switching campaigns in one takes the other along, your settings (theme, text size…) follow, and touching a combatant highlights it in the other window.
+
+| Gesture or key | What it does |
+| --- | --- |
+| Long press, right-click, Menu, Shift+F10 | menu of the element |
+| Shift+click, Shift+Enter on a link | open beside (computer) |
+| Esc | close the menu, then the panel beside |
+
 
 ## 10. Help, tutorials and first steps
 <!-- aide: aide -->
