@@ -288,3 +288,108 @@ test('tableau de bord : moyenne attendue par dé, moyenne réelle, critiques, d�
   assert.equal(sortDuLibelle('Dégâts : 7'), null);
   assert.deepEqual(sortsFavoris(['Sort mineur : Fire Bolt', 'Sort mineur : Fire Bolt', 'Spell: Shield · level 1', 'Repos long']), [{ nom: 'Fire Bolt', fois: 2 }, { nom: 'Shield', fois: 1 }]);
 });
+
+// ------------------------------------------------------------ JO6 : mode débutant
+test('mode débutant : chaque explication en français (tutoiement) et en anglais, titres, termes et cibles reconnus', async () => {
+  const { EXPLICATIONS, TITRES, CIBLES, cleDuTerme, cleDuDetail, expliquer } = await import('../../shared/debutant.js');
+  for (const [k, e] of Object.entries(EXPLICATIONS)) {
+    assert.ok(e.fr.length > 40 && e.en.length > 40, `explication ${k} en deux langues`);
+    assert.notEqual(e.fr, e.en);
+    assert.doesNotMatch(e.fr, /\b(vous|votre|vos)\b/i, `${k} : tutoiement, comme le reste de l’interface`);
+    assert.ok(TITRES[k], `titre de ${k}`);
+  }
+  for (const [sel, k] of CIBLES) { assert.ok(sel.length); assert.ok(k === '@k' || EXPLICATIONS[k], `cible ${sel} → ${k}`); }
+  assert.equal(cleDuTerme('Armor Class'), 'ac');
+  assert.equal(cleDuTerme('', 'Classe d’armure'), 'ac');
+  assert.equal(cleDuTerme('Death Saving Throws'), 'deathSaves');
+  assert.equal(cleDuTerme('Disadvantage'), 'advantage');
+  assert.equal(cleDuTerme('Fireball', 'Boule de feu'), null);
+  assert.equal(cleDuDetail('save.dex'), 'save');
+  assert.equal(cleDuDetail('hpMax'), 'hp');
+  assert.equal(cleDuDetail('ac'), 'ac');
+  assert.equal(cleDuDetail('nimporte'), null);
+  assert.match(expliquer('ac', 'en'), /^Armor Class/);
+  assert.match(expliquer('ac'), /^Classe d’armure/);
+  assert.equal(expliquer('inconnu'), '');
+});
+
+test('mode débutant : d’où vient ce +5 (parts additionnées = nombre de la fiche), pour chaque caractéristique, compétence, sauvegarde', async () => {
+  const R = await import('../../shared/rules/index.js');
+  const { decomposer } = await import('../../shared/debutant.js');
+  const s = R.newSheet({ name: 'T', class: 'rogue', level: 5, species: 'halfling' });
+  s.abilities = { str: 8, dex: 17, con: 12, int: 13, wis: 11, cha: 14 };
+  s.skills = { stealth: 2, perception: 1, persuasion: 1 };
+  const d = R.derive(s);
+  const somme = (x) => x.parts.reduce((t, p) => t + p.value, 0);
+  for (const id of Object.keys(d.saves)) {
+    const a = decomposer(d, 'ability', id);
+    assert.equal(a.total, d.mods[id]); assert.equal(somme(a), d.mods[id]);
+    const sv = decomposer(d, 'save', id);
+    assert.equal(sv.total, d.saves[id].bonus); assert.equal(somme(sv), d.saves[id].bonus, `sauvegarde ${id}`);
+  }
+  for (const id of Object.keys(d.skills)) {
+    const sk = decomposer(d, 'skill', id);
+    assert.equal(sk.total, d.skills[id].bonus); assert.equal(somme(sk), d.skills[id].bonus, `compétence ${id}`);
+  }
+  const st = decomposer(d, 'skill', 'stealth');
+  assert.deepEqual(st.parts.map((p) => p.value), [3, 6], 'Discrétion : Dextérité +3, expertise 2 × 3');
+  assert.equal(st.parts[0].en, 'Dexterity');
+  const pa = decomposer(d, 'passive');
+  assert.equal(pa.total, d.passive.perception); assert.equal(somme(pa), d.passive.perception); assert.equal(pa.parts[0].value, 10);
+  const pb = decomposer(d, 'pb');
+  assert.equal(pb.total, 3); assert.match(pb.parts[0].fr, /^Niveau 5 : \+3/);
+  // un bonus de la fiche qui n'a pas de nom ici : « Autres bonus », le total reste juste
+  const s2 = R.apply(s, 'exhaustion', { level: 1 }).sheet;
+  const d2 = R.derive(s2);
+  const st2 = decomposer(d2, 'skill', 'stealth');
+  assert.equal(somme(st2), d2.skills.stealth.bonus);
+  assert.equal(decomposer(d, 'ac'), null, 'la CA garde le détail complet de la fiche');
+});
+
+test('mode débutant : « Que puis-je faire ? » selon la situation (hors combat, mon tour, réaction, 0 PV, stabilisé, mort)', async () => {
+  const R = await import('../../shared/rules/index.js');
+  const { situationDe, suggestions, pointsForts, SITUATIONS } = await import('../../shared/debutant.js');
+  const { ACTIONS_COMBAT } = await import('../../shared/i18n-terms.js');
+  const f = R.newSheet({ name: 'F', class: 'fighter', level: 2 });
+  const d = R.derive(f);
+  const combat = { status: 'active', turnId: 't1', order: [{ id: 't1', characterId: 'moi', ownerId: 'u1' }, { id: 't2', characterId: 'autre', ownerId: 'u2' }] };
+  assert.equal(situationDe({ d }), 'hors');
+  assert.equal(situationDe({ d, combat: { ...combat, status: 'ended' }, charId: 'moi' }), 'hors');
+  assert.equal(situationDe({ d, combat, charId: 'moi' }), 'tour');
+  assert.equal(situationDe({ d, combat: { ...combat, turnId: 't2' }, charId: 'moi' }), 'attente');
+  const down = R.apply(f, 'damage', { amount: d.hp.current }).sheet;
+  assert.equal(situationDe({ d: R.derive(down), combat, charId: 'moi' }), 'terre', 'à 0 PV, même à son tour');
+  const ids = (sit, dd, s) => Object.fromEntries(suggestions(sit, dd, s).map((g) => [g.id, g.items.map((i) => i.id)]));
+  const tour = ids('tour', d, f);
+  assert.deepEqual(tour.move, ['move']);
+  assert.ok(tour.action.includes('attack') && tour.action.includes('dodge') && tour.action.includes('dash'));
+  assert.ok(tour.bonus.includes('f:second-wind'), 'guerrier 2 : Second Wind en action bonus');
+  assert.ok(tour.free.includes('f:action-surge'), 'Action Surge sans action');
+  assert.equal(suggestions('tour', d, f)[0].items[0].n, d.speed, 'déplacement : la vitesse de la fiche');
+  const rogue = R.newSheet({ name: 'R', class: 'rogue', level: 2 });
+  assert.ok(ids('tour', R.derive(rogue), rogue).bonus.includes('cunning-action'));
+  assert.ok(!ids('tour', d, f).action.includes('magic'), 'pas de Magie sans lanceur de sorts');
+  const w = R.newSheet({ name: 'W', class: 'wizard', level: 3 });
+  w.spells = [{ id: 'shield', name: 'Shield', nameEn: 'Shield', level: 1, prepared: true }];
+  const att = ids('attente', R.derive(w), w);
+  assert.ok(att.reaction.includes('r:shield') && att.reaction.includes('opportunity-attack'));
+  assert.ok(ids('tour', R.derive(w), w).action.includes('magic'));
+  const prise = { ...w, combat: { active: true, turn: { reaction: true } } };
+  assert.deepEqual(ids('attente', R.derive(prise), prise).reaction, ['reaction-used'], 'réaction déjà prise ce round');
+  assert.deepEqual(ids('terre', R.derive(down), down).state, ['death-save', 'wait-help']);
+  const stable = R.apply(down, 'deathSave', { result: 'stable' }).sheet;
+  assert.equal(ids('terre', R.derive(stable), stable).state[0], 'stable');
+  assert.deepEqual(ids('mort', d, f).state, ['dead']);
+  const hors = ids('hors', d, f);
+  assert.deepEqual(hors.explore, ['search', 'study', 'influence', 'utilize', 'hide']);
+  assert.deepEqual(hors.rest, ['short-rest', 'long-rest']);
+  // chaque conseil : terme anglais et français, explication dans les deux langues ; les actions sont celles du SRD
+  const noms = new Set(ACTIONS_COMBAT.map((a) => a.en));
+  for (const sit of SITUATIONS) for (const g of suggestions(sit, R.derive(w), w)) for (const it of g.items) {
+    assert.ok(it.en && it.fr, `${sit}/${it.id} : deux noms`);
+    if (it.why) assert.ok(it.why.fr && it.why.en, `${sit}/${it.id} : deux explications`);
+    if (!it.id.includes(':') && ACTIONS_COMBAT.some((a) => a.id === it.id)) assert.ok(noms.has(it.rule));
+  }
+  const forts = pointsForts(R.derive({ ...rogue, skills: { stealth: 2, acrobatics: 1 } }), 2);
+  assert.deepEqual(forts.map((x) => x.id), ['stealth', 'acrobatics']);
+});

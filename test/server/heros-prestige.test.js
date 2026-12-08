@@ -207,3 +207,19 @@ test('tableau de bord : mes jets seulement (secrets compris), jamais ceux des au
   assert.deepEqual([ra.jets - remyAvant.jets, ra.crits.nat20 - remyAvant.crits.nat20, ra.crits.nat1 - remyAvant.crits.nat1], [3, 0, 3]);
   assert.equal((await P.julien.get(`${B}/me/stats?days=0`)).status, 400);
 });
+
+// ------------------------------------------------------------ JO6 : mode débutant (préférence du compte)
+test('mode débutant : préférence du compte, booléen seulement, gardée d’un appareil à l’autre', async () => {
+  const prefsOf = async () => (await P.remy.get('/api/me')).body.user.prefs;
+  let r = await P.remy.patch('/api/me', { prefs: { beginner: true } });
+  assert.equal(r.status, 200);
+  assert.equal((await prefsOf()).beginner, true);
+  r = await P.remy.patch('/api/me', { prefs: { beginner: 'oui' } });
+  assert.equal(r.status, 200);
+  assert.equal((await prefsOf()).beginner, false, 'une valeur qui n’est pas vrai coupe le mode');
+  r = await P.remy.patch('/api/me', { prefs: { beginner: true, oneHand: true } });
+  assert.equal((await prefsOf()).beginner, true);
+  r = await P.remy.patch('/api/me', { prefs: { oneHand: false } });
+  assert.equal((await prefsOf()).beginner, true, 'un autre réglage ne le coupe pas');
+  await P.remy.patch('/api/me', { prefs: { beginner: false } });
+});

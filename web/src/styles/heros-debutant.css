@@ -1,0 +1,82 @@
+/* 3.1 (lot 5, chantier heros-prestige, JO6) : mode débutant (core/debutant.js, chargé à la demande). Bouton « ? »
+   flottant en bas à gauche (au-dessus de la barre des espaces au téléphone, à côté du rail au PC ; plus haut en mode
+   « une main »), bulle d'explication (sous l'élément touché au PC, en bas au téléphone), bandeau du mode
+   « Explique-moi », cibles marquées en pointillé, termes de jeu soulignés en pointillé. Chaque sélecteur porte une
+   classe propre au mode (feuille hors socle). Jetons de la charte. */
+.hr-db { position: fixed; z-index: 24; left: max(16px, env(safe-area-inset-left)); bottom: calc(var(--tabs-h) + 18px + env(safe-area-inset-bottom)); }
+.hr-db.hr-db-haut { bottom: calc(var(--tabs-h) + 92px + env(safe-area-inset-bottom)); }
+.hr-db-fab { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px 0 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); background: var(--surface); color: var(--ink); box-shadow: var(--elev-2);
+  font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1); }
+.hr-db-fab .ic { width: 1.4rem; height: 1.4rem; color: var(--brand); }
+.hr-db-fab:hover { box-shadow: var(--elev-3); }
+.hr-db-fab:active { transform: scale(.95); }
+.hr-db-fab:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (min-width: 900px) {
+  .hr-db { left: calc(var(--rail-w) + 16px); bottom: 16px; }
+  .app.rail-wide ~ .hr-db { left: calc(var(--rail-wide) + 16px); }
+  .hr-db.hr-db-haut { bottom: 16px; }
+}
+@media print { .hr-db, .hr-db-bulle, .hr-db-bandeau { display: none; } }
+
+/* menu et « Que puis-je faire ? » (feuilles) */
+dialog.sheet.hr-db-sheet .sheet-b { display: flex; flex-direction: column; gap: var(--esp-2, 8px); }
+.hr-db-menu { display: grid; gap: var(--esp-2, 8px); }
+.hr-db-menu .hr-db-act { justify-content: flex-start; width: 100%; min-height: 48px; }
+.hr-db-menu .hr-db-off { margin-top: 6px; }
+.hr-db-sit { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border-radius: var(--radius, 12px); background: var(--brand-soft); border-left: 4px solid var(--brand); }
+.hr-db-sit b { font-size: 1.05rem; }
+.hr-db-sit[data-sit="tour"] { border-left-color: var(--ok); background: var(--ok-soft); }
+.hr-db-sit[data-sit="terre"], .hr-db-sit[data-sit="mort"] { border-left-color: var(--bad); background: var(--bad-soft); }
+.hr-db-grp h3 { margin: 6px 0 4px; font-size: .82rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.hr-db-grp ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hr-db-sug { padding: 8px 10px; border: var(--border); border-radius: var(--radius, 12px); background: var(--surface); }
+.hr-db-sug-h { margin: 0; }
+.hr-db-n { color: var(--muted); }
+.hr-db-why { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+.hr-db-sug .srdref { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .88rem; }
+.hr-db-sug .srdref .ic { width: 1rem; height: 1rem; }
+.hr-db-forts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.hr-db-fort { padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); }
+
+/* bulle d'explication */
+.hr-db-bulle { position: fixed; z-index: 40; width: min(360px, calc(100vw - 24px)); max-height: min(70vh, 520px); overflow: auto; padding: 12px 14px;
+  border-radius: var(--radius, 14px); border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent); background: var(--surface); color: var(--ink);
+  box-shadow: var(--elev-3); animation: hr-db-in var(--dur-2) var(--ease) both; }
+.hr-db-bulle.hr-db-bas { left: 12px; right: 12px; width: auto; bottom: calc(var(--tabs-h) + 12px + env(safe-area-inset-bottom)); top: auto; }
+@keyframes hr-db-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hr-db-bh { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.hr-db-bh h2 { margin: 0; font-size: 1.05rem; }
+.hr-db-bh h2:focus { outline: none; }
+.hr-db-bh h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hr-db-txt { margin: 6px 0 0; line-height: 1.45; }
+.hr-db-parts { list-style: none; margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; background: var(--brand-soft); display: grid; gap: 2px; font-size: .94rem; }
+.hr-db-parts li { display: flex; justify-content: space-between; gap: 10px; }
+.hr-db-parts b { font-family: var(--font-num, inherit); }
+.hr-db-parts .hr-db-tot { border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); margin-top: 2px; padding-top: 3px; font-weight: 700; }
+.hr-db-liens { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
+.hr-db-liens .srdref { display: inline-flex; align-items: center; gap: 4px; }
+.hr-db-liens .ic { width: 1rem; height: 1rem; }
+
+/* « Explique-moi la fiche » : bandeau en haut, cibles marquées, élément expliqué entouré */
+.hr-db-bandeau { position: fixed; z-index: 39; left: 50%; transform: translateX(-50%); top: calc(var(--top-h, 56px) + 8px + env(safe-area-inset-top));
+  width: min(640px, calc(100vw - 24px)); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border-radius: 14px;
+  background: var(--brand); color: var(--brand-ink); box-shadow: var(--elev-3); }
+.hr-db-bandeau > .ic { flex: none; width: 1.3rem; height: 1.3rem; }
+.hr-db-bandeau .hr-db-bt { flex: 1; margin: 0; font-weight: 600; line-height: 1.3; }
+.hr-db-bandeau .hr-db-fin { flex: none; background: var(--surface); color: var(--ink); border-color: transparent; }
+.hr-db-bandeau.hr-db-flash { animation: hr-db-flash .5s ease 1; }
+@keyframes hr-db-flash { 0%, 100% { transform: translateX(-50%); } 30% { transform: translateX(calc(-50% - 6px)); } 60% { transform: translateX(calc(-50% + 6px)); } }
+html.hr-db-explique #view { padding-top: 64px; }
+html.hr-db-explique #view :is(.g1-kv, .esp-kv > div, .esp-abil-b, .esp-save, .esp-skill, .esp-cond, .esp-hpblock .hp, .esp-death, .esp-slotrow, .esp-res, .fd-classline, .g1-acpill, [data-a="f-insp"], [data-a="f-conc"], .esp-conc) {
+  outline: 2px dashed color-mix(in srgb, var(--brand) 70%, transparent); outline-offset: 2px; cursor: help; }
+html.hr-db-explique #view .term { text-decoration: underline dotted color-mix(in srgb, var(--brand) 80%, transparent); text-underline-offset: 3px; cursor: help; }
+html.hr-db-explique #view .hr-db-vise, html.hr-debutant #view .term.hr-db-vise { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 6px; }
+
+/* glossaire au toucher : un terme hors bouton et hors lien est souligné en pointillé */
+html.hr-debutant #view .term:not(:is(button, a, label, summary) .term) { text-decoration: underline dotted color-mix(in srgb, var(--brand) 70%, transparent); text-underline-offset: 3px; cursor: help; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-db-bulle, .hr-db-bandeau.hr-db-flash { animation: none; }
+}
+html:is([data-motion="reduced"], [data-motion="none"]) .hr-db-bulle, html:is([data-motion="reduced"], [data-motion="none"]) .hr-db-bandeau.hr-db-flash { animation: none; }

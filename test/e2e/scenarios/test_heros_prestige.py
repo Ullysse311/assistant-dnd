@@ -292,3 +292,165 @@ def t_tableau(b):
         assert_clean(p); assert_clean(s)
     finally:
         ctx.close(); cs.close()
+
+
+# ------------------------------------------------------------ JO6 : mode débutant
+def wait_pref(p, key, value):
+    for _ in range(30):
+        if (api(p, 'GET', '/api/me')['body']['user'].get('prefs') or {}).get(key) == value:
+            return
+        p.wait_for_timeout(200)
+    raise AssertionError(f'préférence {key} != {value}')
+
+
+def end_combat(p):
+    cur = api(p, 'GET', B() + '/combat')['body'].get('current')
+    if cur:
+        api(p, 'POST', f"{B()}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+
+
+def quoi(p):
+    p.click('.hr-db-fab')
+    p.wait_for_selector('dialog.sheet[open].hr-db-sheet [data-db="quoi"]', timeout=5000); settle(p, 250)
+    p.click('dialog.sheet[open] [data-db="quoi"]')
+    p.wait_for_selector('dialog.sheet[open].hr-db-quoi', timeout=5000); settle(p, 400)
+    return p.locator('dialog.sheet[open].hr-db-quoi')
+
+
+def close_sheet(p):
+    p.keyboard.press('Escape')
+    p.wait_for_selector('dialog.sheet[open]', state='detached', timeout=5000); settle(p, 250)
+
+
+@test('héros · mode débutant : un nombre expliqué (d’où vient ce +N), « que puis-je faire ? » hors combat, à mon tour et en réaction, glossaire au toucher, coupé d’un geste', real=True)
+def t_debutant(b):
+    ctx, p = open_as(b, 'julien')
+    cn, n = open_as(b, 'noah', w=1366, h=900)
+    ce = None
+    try:
+        set_prefs(p, beginner=False)
+        wait_pref(p, 'beginner', False)
+        tid = my_char(p)['id']
+        view(p, f'fiche/{tid}')
+        assert p.locator('.hr-db').count() == 0
+        assert not p.evaluate("() => performance.getEntriesByType('resource').some((e) => /\\/debutant-[^/]*\\.js/.test(e.name))"), 'module chargé seulement avec le réglage'
+        # Réglages › Apparence : le réglage du compte
+        go(p, f"#/c/{CID['id']}/settings/apparence"); settle(p, 1500)
+        p.locator('[data-key="a-beginner"] input[data-k="beginner"]').check(); settle(p, 900)
+        wait_pref(p, 'beginner', True)
+        p.wait_for_selector('.hr-db .hr-db-fab', timeout=8000)
+        assert p.evaluate("document.documentElement.classList.contains('hr-debutant')")
+        # « Explique-moi la fiche » : une compétence expliquée, rien ne se lance
+        view(p, f'fiche/{tid}')
+        p.click('.hr-db-fab')
+        p.wait_for_selector('dialog.sheet[open].hr-db-sheet', timeout=5000); settle(p, 300)
+        snap(p, 'debutant_menu_390')
+        p.click('dialog.sheet[open] [data-db="explique"]')
+        p.wait_for_selector('.hr-db-bandeau', timeout=5000); settle(p, 400)
+        assert p.evaluate("document.documentElement.classList.contains('hr-db-explique')")
+        sk = p.locator('[data-key="sk-mine"] .esp-skill').first
+        bonus = sk.locator('b').inner_text().strip()
+        sk.click(); p.wait_for_selector('.hr-db-bulle', timeout=4000); settle(p, 300)
+        bulle = p.locator('.hr-db-bulle')
+        assert 'Compétence' in bulle.locator('.hr-db-txt').inner_text()
+        tot = bulle.locator('.hr-db-parts li').last.locator('b').inner_text().strip()
+        assert tot == bonus, (tot, bonus)
+        assert p.locator('[data-key="lastroll"]').count() == 0 and p.locator('dialog.sheet[open]').count() == 0, 'un toucher explique, il ne lance pas'
+        no_overflow(p, 'bulle débutant 390')
+        snap(p, 'debutant_explique_390')
+        # la CA : explication + le détail de la fiche (explainFlow)
+        p.click('.esp-kv .g1-kv[data-k="ac"]'); settle(p, 300)
+        assert 'Classe d’armure' in bulle.inner_text() and 'armure' in bulle.locator('.hr-db-txt').inner_text()
+        p.click('.hr-db-bulle .hr-db-detail')
+        p.wait_for_selector('dialog.sheet[open]', timeout=5000); settle(p, 300)
+        assert p.locator('.hr-db-bulle').count() == 0
+        close_sheet(p)
+        # un bouton sans explication : rien ne se passe, le bandeau le dit
+        p.click('[data-a="f-menu"]'); settle(p, 300)
+        assert p.locator('dialog.sheet[open]').count() == 0
+        assert 'Rien à expliquer' in p.locator('.hr-db-bandeau').inner_text()
+        p.click('.hr-db-bandeau .hr-db-fin'); settle(p, 300)
+        assert p.locator('.hr-db-bandeau').count() == 0 and not p.evaluate("document.documentElement.classList.contains('hr-db-explique')")
+        # glossaire au toucher : un terme du titre d'une carte, avec la règle de la version de règles
+        p.locator('#sk-h .term').first.click(); p.wait_for_selector('.hr-db-bulle', timeout=4000); settle(p, 300)
+        assert 'Compétence' in p.locator('.hr-db-bulle .hr-db-txt').inner_text()
+        assert p.locator('.hr-db-bulle .srdref').count() == 1, 'lien vers la règle du glossaire'
+        p.click('.hr-db-bulle .srdref')
+        p.wait_for_selector('dialog.sheet[open].peek-sheet', timeout=6000); settle(p, 500)
+        close_sheet(p)
+        # « Que puis-je faire ? » hors combat
+        end_combat(n)
+        s = quoi(p)
+        assert s.locator('.hr-db-sit[data-sit="hors"]').count() == 1
+        assert s.locator('[data-key="g-explore"] .hr-db-sug').count() == 5 and s.locator('[data-key="g-rest"]').count() == 1
+        assert s.locator('.hr-db-sug .srdref').count() >= 3, 'règles des actions (Observation, Étude…)'
+        no_overflow(p, 'que puis-je faire 390')
+        snap(p, 'debutant_quoi_390')
+        close_sheet(p)
+        # à mon tour : déplacement, action, action bonus
+        cb = api(n, 'POST', B() + '/combats', {'name': 'Embuscade', 'combatants': [{'kind': 'npc', 'name': 'Gobelin', 'init': 5, 'hp': 7, 'ac': 15}]})
+        assert cb['status'] == 201, cb
+        j = api(p, 'POST', f"{B()}/combats/{cb['body']['id']}/ops", {'action': 'join', 'args': {'characterId': tid, 'init': 25}})
+        assert j['status'] == 200, j
+        me_c = next(x['id'] for x in j['body']['order'] if x.get('characterId') == tid)
+        for _ in range(4):
+            cur = api(n, 'GET', B() + '/combat')['body']['current']
+            if cur.get('turnId') == me_c:
+                break
+            api(n, 'POST', f"{B()}/combats/{cb['body']['id']}/ops", {'action': 'next', 'args': {}})
+        p.wait_for_function(f"() => (window.__GDG?.store?.get?.('/api/campaigns/{CID['id']}/combat')?.current?.turnId) === {me_c!r}", timeout=8000)
+        s = quoi(p)
+        assert s.locator('.hr-db-sit[data-sit="tour"]').count() == 1, s.inner_text()
+        for g in ('move', 'action'):
+            assert s.locator(f'[data-key="g-{g}"]').count() == 1, g
+        assert 'jusqu’à' in s.locator('[data-key="g-move"]').inner_text()
+        snap(p, 'debutant_tour_390')
+        close_sheet(p)
+        # le tour du gobelin : une réaction (attaque d'opportunité)
+        api(n, 'POST', f"{B()}/combats/{cb['body']['id']}/ops", {'action': 'next', 'args': {}})
+        p.wait_for_function(f"() => {{ const c = window.__GDG?.store?.get?.('/api/campaigns/{CID['id']}/combat')?.current; return c && c.turnId && c.turnId !== {me_c!r}; }}", timeout=8000)
+        s = quoi(p)
+        assert s.locator('.hr-db-sit[data-sit="attente"]').count() == 1
+        assert s.locator('[data-key="sug-opportunity-attack"]').count() == 1
+        close_sheet(p)
+        end_combat(n)
+        # en anglais, au PC, thème sombre : la bulle sous le nombre touché
+        ce, e = open_as(b, 'sarah', w=1366, h=900, lang='en', scheme='dark')
+        set_prefs(e, beginner=True)
+        view(e, f"fiche/{my_char(e, 'Saz')['id']}")
+        e.wait_for_selector('.hr-db .hr-db-fab', timeout=8000)
+        e.click('.hr-db-fab'); e.wait_for_selector('dialog.sheet[open] [data-db="explique"]', timeout=5000); settle(e, 250)
+        e.click('dialog.sheet[open] [data-db="explique"]'); e.wait_for_selector('.hr-db-bandeau', timeout=5000); settle(e, 400)
+        e.locator('.esp-abil-b').nth(1).click(); e.wait_for_selector('.hr-db-bulle', timeout=4000); settle(e, 300)
+        btxt = e.locator('.hr-db-bulle').inner_text()
+        assert 'Ability' in btxt and 'rounded down' in btxt, btxt
+        r1 = e.locator('.hr-db-bulle').bounding_box(); r2 = e.locator('.esp-abil-b').nth(1).bounding_box()
+        assert abs((r1['y']) - (r2['y'] + r2['height'])) < 30 or abs((r1['y'] + r1['height']) - r2['y']) < 30, 'bulle collée au nombre touché'
+        snap(e, 'debutant_1366_sombre_en')
+        e.keyboard.press('Escape'); settle(e, 200)
+        assert e.locator('.hr-db-bulle').count() == 0
+        e.keyboard.press('Escape'); settle(e, 200)
+        assert e.locator('.hr-db-bandeau').count() == 0
+        set_prefs(e, beginner=False)
+        # coupé d'un geste (avec « Rétablir »)
+        p.click('.hr-db-fab'); p.wait_for_selector('dialog.sheet[open] [data-db="off"]', timeout=5000); settle(p, 250)
+        p.click('dialog.sheet[open] [data-db="off"]')
+        p.wait_for_selector('.hr-db', state='detached', timeout=5000)
+        assert not p.evaluate("document.documentElement.classList.contains('hr-debutant')")
+        wait_pref(p, 'beginner', False)
+        p.locator('#toasts button:has-text("Rétablir")').click()
+        p.wait_for_selector('.hr-db .hr-db-fab', timeout=5000)
+        wait_pref(p, 'beginner', True)
+        set_prefs(p, beginner=False)
+        p.wait_for_selector('.hr-db', state='detached', timeout=5000)
+        wait_pref(p, 'beginner', False)
+        clean(p); clean(n); clean(e)
+        assert_clean(p, 'julien'); assert_clean(n, 'noah'); assert_clean(e, 'sarah')
+    finally:
+        try:
+            end_combat(n); set_prefs(p, beginner=False)
+        except Exception:  # noqa: BLE001
+            pass
+        ctx.close(); cn.close()
+        if ce:
+            ce.close()

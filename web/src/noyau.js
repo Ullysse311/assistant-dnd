@@ -18,6 +18,7 @@ import { installerGestesPanneaux } from './core/gestes-panneaux.js';
 import { installerCinema } from './core/cinema.js';
 // 3.1 (lot 5, heros-prestige, VP24) : aux portes de la mort (fiche désaturée, battement de cœur, couleur qui revient)
 import { installerPortes } from './core/portes.js';
+import { userPrefs, onPrefs } from './core/prefs.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
@@ -25,5 +26,8 @@ watchTier(() => app.render());
 installerGestesPanneaux();
 installerCinema();
 installerPortes();
+// 3.1 (lot 5, heros-prestige, JO6) : mode débutant, chargé à la demande quand la préférence du compte est active
+const debutant = () => { if (userPrefs().beginner || document.documentElement.classList.contains('hr-debutant')) import('./core/debutant.js').then((m) => m.syncDebutant()).catch(console.error); };
+onPrefs(debutant); debutant();
 
 export { viewsList, widgetsList };
