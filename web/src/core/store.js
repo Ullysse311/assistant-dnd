@@ -294,7 +294,7 @@ export function onEvent(evt) {
   switch (evt.kind) {
     case 'entry':
       if (v2 && (hasItem || evt.gone || evt.action === 'deleted')) applyEntry(base, evt); else invalidateEntries(base, evt.type);
-      invalidate(`${base}/search`); invalidate(`${base}/activity`); if (evt.type === 'expedition') invalidate(`${base}/expeditions/`); break; // préparatifs (2.4, J2)
+      invalidate(`${base}/search`); invalidate(`${base}/activity`); invalidate(`${base}/trash`); if (evt.type === 'expedition') invalidate(`${base}/expeditions/`); break; // préparatifs (2.4, J2)
     // une fiche qui change (PV, états) change aussi le combat en cours, l'écran du MJ et l'état des alliés
     // 2.10 (T4) : …/classic compte les fiches par version de règles (réglages du MJ)
     // v2 : le combat en cours où elle figure est annoncé par le serveur avec son propre objet

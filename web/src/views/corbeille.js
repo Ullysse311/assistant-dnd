@@ -34,6 +34,8 @@ function itemHtml(ctx, e) {
 
 export default {
   ...lazy,
+  // relue à chaque entrée dans l'écran (une suppression faite ailleurs y apparaît tout de suite)
+  onEnter(ctx) { ctx.store.invalidate(trashKey(ctx), { exact: true }); },
   render(ctx) {
     const { th, icon } = ctx;
     const head = `<header class="view-h" data-key="head"><div><h1>${th('trash.title')}</h1><p>${th(W.isGm(ctx) ? 'trash.introGm' : 'trash.intro')}</p></div></header>`;

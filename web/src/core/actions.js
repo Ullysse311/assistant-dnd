@@ -247,6 +247,8 @@ export function installActions() {
     root.dataset.input = 'key';
   }, true);
   onPush(undoToast);
+  // 3.0 (UX1) : geste « tirer depuis le haut » (gestes-panneaux, au téléphone) : ouvre la palette dans une campagne
+  document.addEventListener('gdg:geste', (ev) => { if (ev.detail?.type === 'tirer-haut' && route().name === 'campaign' && !topSheet()) openPalette(app.ctx()); });
   // 3.0 (UX6) : la pile d'annulation est celle de la campagne affichée (vidée quand on passe à une autre)
   setUndoScope(route().name === 'campaign' ? route().cid : null);
   onRoute((r) => setUndoScope(r.name === 'campaign' ? r.cid : null));
@@ -313,7 +315,7 @@ export function installActions() {
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'k' && route().name === 'campaign') {
       ev.preventDefault();
       const top = topSheet();
-      if (top?.el?.classList?.contains('pal-sheet')) top.close(null);
+      if (top?.el?.querySelector?.('#pal-q')) top.close(null);
       else if (!top) run(GLOBAL['palette-open'], null, app.ctx());
       return;
     }
