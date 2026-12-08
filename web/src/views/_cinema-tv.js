@@ -331,7 +331,7 @@ async function floating(roll) {
   const target = document.querySelector('.tv-board .tv-map') || document.querySelector('.tv-turn') || null;
   if (!target) return;
   try {
-    // @ts-ignore module d'un autre chantier : vide s'il n'est pas encore là
+    // module d'un autre chantier (des-3d-moments) : module vide s'il n'est pas encore là (scripts/paquets.mjs optionnels)
     const m = await import('../core/flottants.js?optionnel');
     if (typeof m.afficherFlottant === 'function') m.afficherFlottant({ cible: target, valeur: roll.total ?? 20, type: 'crit', critique: true });
   } catch (e) { /* absent */ }
@@ -342,9 +342,10 @@ async function replayBest() {
   const best = items.find((x) => x.nat20);
   if (!best) return;
   try {
-    // @ts-ignore module d'un autre chantier : vide s'il n'est pas encore là
+    // module d'un autre chantier (des-3d-moments) : module vide s'il n'est pas encore là (scripts/paquets.mjs optionnels)
     const m = await import('../core/des3d/index.js?optionnel');
-    if (typeof m.rejouer === 'function') m.rejouer(best.id, {});
+    // le jet de l'écran ({ id, seed, faces } quand le serveur garde la graine) ; null rendu : pas de 3D, rien à rejouer
+    if (typeof m.rejouer === 'function') m.rejouer(best, { chercher: () => best });
   } catch (e) { /* absent */ }
 }
 
