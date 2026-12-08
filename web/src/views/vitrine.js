@@ -74,6 +74,8 @@ async function titreForm(ctx, t = null) {
 export const lazy = { id: 'vitrine', scope: 'campaign', title: 'hp.vit.title', icon: 'star', nav: false };
 export default {
   ...lazy,
+  // relue à chaque visite : un titre maison accordé par le MJ, un succès obtenu entre-temps
+  onEnter(ctx) { ctx.store.invalidate(key(ctx)); },
   render(ctx) {
     chargerPortrait(() => ctx.render());
     const q = ctx.use(key(ctx));

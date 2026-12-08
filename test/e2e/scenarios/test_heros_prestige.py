@@ -7,7 +7,7 @@
 3. Atelier de dés (VP38) : créer un jeu, l'activer, le voir chez un autre joueur.
 4. Vitrine (VP39) : un titre débloqué, porté, vu dans la liste du groupe.
 5. Carte de héros (VP40), mode débutant (JO6), tableau de bord personnel (JO7)."""
-import os, shutil, tempfile
+import os, re, shutil, tempfile
 from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, set_prefs, PASSWORD
 
 CID = {}
@@ -454,3 +454,164 @@ def t_debutant(b):
         ctx.close(); cn.close()
         if ce:
             ce.close()
+
+
+# ------------------------------------------------------------ VP22 : montée de niveau cinématique
+def level_up(p, tid, reduced_label):
+    """Un premier avis temps réel donne le niveau connu, puis la montée de niveau (comme la montée guidée)."""
+    act(p, tid, 'inspiration', {})
+    settle(p, 1200)
+    lvl0 = api(p, 'GET', f"{B()}/characters/{tid}")['body']['sheet']['level']
+    act(p, tid, 'levelUp', {'hp': 'fixed'})
+    return lvl0
+
+
+@test('héros · montée de niveau : grand moment (portrait, cadre, niveau), puis version fixe avec les animations réduites', real=True)
+def t_montee(b):
+    ctx, p = open_as(b, 'julien')
+    cr, r = open_as(b, 'julien', w=1366, h=900, reduced=True, scheme='dark')
+    tid = my_char(p)['id']
+    try:
+        view(p, f'fiche/{tid}')
+        view(r, f'fiche/{tid}')
+        lvl0 = level_up(p, tid, '')
+        p.wait_for_selector('.hr-lv.hr-lv-big', timeout=10000)
+        assert p.locator('.hr-lv .hr-lv-num').inner_text().strip() == str(lvl0 + 1)
+        assert 'Tobin' in p.locator('.hr-lv .hr-lv-name').inner_text()
+        assert p.evaluate("document.activeElement?.matches('[data-hr-lv-skip]')"), 'le bouton « Passer » a le focus'
+        settle(p, 2900)  # le niveau gravé (1,5 s + 1,1 s), avant la fermeture (5 s)
+        snap(p, 'montee_390')
+        # animations réduites (même compte, autre appareil) : la version fixe, sans mouvement
+        r.wait_for_selector('.hr-lv.hr-lv-fixed', timeout=10000)
+        settle(r, 300)
+        anim = r.evaluate("() => getComputedStyle(document.querySelector('.hr-lv .hr-lv-in')).animationName")
+        assert anim in ('none', ''), anim
+        snap(r, 'montee_1366_sombre_fixe')
+        r.click('.hr-lv [data-hr-lv-skip]')
+        r.wait_for_selector('.hr-lv', state='detached', timeout=4000)
+        # « Passer » ferme le grand moment ; une seule fois par niveau (un nouvel avis ne le rejoue pas)
+        p.keyboard.press('Escape')
+        p.wait_for_selector('.hr-lv', state='detached', timeout=4000)
+        act(p, tid, 'inspiration', {})
+        settle(p, 1500)
+        assert p.locator('.hr-lv').count() == 0
+        clean(p); clean(r)
+        assert_clean(p); assert_clean(r)
+    finally:
+        for _ in range(3):
+            api(p, 'POST', f"{B()}/characters/{tid}/undo", {})
+        ctx.close(); cr.close()
+
+
+# ------------------------------------------------------------ VP38 : atelier de dés
+@test('héros · atelier de dés : un jeu créé dans la boîte, gravé et marqué d’un symbole, activé, vu chez un autre joueur', real=True)
+def t_atelier(b):
+    ctx, p = open_as(b, 'julien')
+    cr, r = open_as(b, 'remy', w=1366, h=900, scheme='dark')
+    try:
+        uid = api(p, 'GET', '/api/me')['body']['user']['id']
+        before = api(p, 'GET', '/api/me')['body']['user'].get('prefs') or {}
+        go(p, f"#/c/{CID['id']}/settings/des"); settle(p, 1500)
+        p.wait_for_selector('[data-key="dz-box"]', timeout=8000)
+        p.click('[data-a="dz-box-new"]')
+        p.wait_for_selector('dialog.sheet[open] input[name="name"]', timeout=5000)
+        p.fill('dialog.sheet[open] input[name="name"]', 'Nuit d’orage')
+        p.click('dialog.sheet[open] [data-ok]')
+        p.wait_for_selector('dialog.sheet[open]', state='detached', timeout=5000); settle(p, 600)
+        assert 'Nuit d’orage' in p.locator('.dz-set-i.on').inner_text(), 'le nouveau jeu est actif'
+        # l'atelier : verre, gravure en relief, symbole « lune » sur le 20, traînée d'étoiles, une couleur de la palette
+        sw = p.locator('input[name="dz-color"]').nth(3)
+        color = sw.get_attribute('value')
+        p.locator('label.dz-sw').nth(3).click(); settle(p, 400)
+        p.click('label[data-key="dzs-glass"]'); settle(p, 400)
+        p.click('label:has(> input[data-a="dz-engrave"][value="raised"])'); settle(p, 400)
+        p.click('label:has(> input[data-a="dz-symbol"][value="moon"])'); settle(p, 400)
+        p.click('label:has(> input[data-a="dz-trail"][value="stars"])'); settle(p, 900)
+        for _ in range(30):
+            look = next((x['look'] for x in api(r, 'GET', B() + '/dice/looks')['body']['items'] if x['userId'] == uid), {})
+            if look.get('symbol') == 'moon' and look.get('trail') == 'stars':
+                break
+            p.wait_for_timeout(200)
+        assert look.get('style') == 'glass' and look.get('engrave') == 'raised' and look.get('color') == color, look
+        no_overflow(p, 'atelier 390')
+        snap(p, 'atelier_390', full=True)
+        # un second jeu : le premier reste dans la boîte, on revient à lui d'un geste
+        sets = p.locator('.dz-set-i').count()
+        assert sets >= 2, sets
+        first = p.locator('.dz-set-i:not(.on) [data-a="dz-box-use"]').first
+        first.click(); settle(p, 800)
+        assert 'Nuit d’orage' not in p.locator('.dz-set-i.on').inner_text()
+        p.locator('.dz-set-i:has-text("Nuit d’orage") [data-a="dz-box-use"]').click(); settle(p, 800)
+        assert 'Nuit d’orage' in p.locator('.dz-set-i.on').inner_text()
+        # un jet public : remy le voit avec ces dés
+        roll = api(p, 'POST', B() + '/dice', {'expr': '1d20', 'visibility': 'group', 'given': [17]})
+        assert roll['status'] == 201, roll
+        view(r, 'des')
+        r.wait_for_selector(f"li[data-key=\"h-{roll['body']['id']}\"] .dz-chip", state='attached', timeout=10000)
+        style = r.locator(f"li[data-key=\"h-{roll['body']['id']}\"] .dz-chip").get_attribute('style') or ''
+        assert color.lower() in style.lower(), (color, style)
+        snap(r, 'atelier_vu_remy_1366_sombre')
+        clean(p); clean(r)
+        assert_clean(p); assert_clean(r)
+    finally:
+        api(p, 'PATCH', '/api/me', {'prefs': {'diceBox': before.get('diceBox'), 'diceLook': before.get('diceLook')}})
+        ctx.close(); cr.close()
+
+
+# ------------------------------------------------------------ VP39 : vitrine
+@test('héros · vitrine : un titre gagné en jouant, porté, vu sur la carte chez sarah ; titre maison du MJ ; rien à acheter', real=True)
+def t_vitrine(b):
+    ctx, p = open_as(b, 'julien')
+    cn, n = open_as(b, 'noah', w=1366, h=900)
+    cs, s = open_as(b, 'sarah', w=1366, h=900, lang='en', scheme='dark')
+    sess = None
+    tid = my_char(p)['id']
+    try:
+        st = api(p, 'GET', B() + '/prestige')['body']
+        if not any(t['earned'] for t in st['catalogue']['titles']):
+            sess = api(n, 'POST', B() + '/sessions', {'title': 'Première'})['body'].get('id')
+            st = api(p, 'GET', B() + '/prestige')['body']
+        won = next(t for t in st['catalogue']['titles'] if t['earned'])
+        assert any(not t['earned'] for t in st['catalogue']['titles']), 'des titres restent à gagner'
+        view(p, 'vitrine')
+        card = p.locator(f'article.hr-vcard[data-key="c-{tid}"]')
+        card.wait_for(timeout=10000)
+        # ce qui n'est pas gagné : montré avec le succès qui le donne, jamais à acheter
+        locked = card.locator('.hr-opt.locked').first
+        assert locked.locator('input').is_disabled() and 'À gagner' in locked.inner_text() or 'gagn' in locked.inner_text(), locked.inner_text()
+        assert p.locator('#view [data-a*="buy"], #view [data-a*="achat"], #view [data-a*="shop"]').count() == 0, 'rien ne s’achète'
+        assert not re.search(r'\b\d+\s?(po|gp|pa|pc)\b', p.locator('#view').inner_text()), 'aucun prix'
+        label = card.locator(f'label[data-key="o-title-{won["id"]}"]')
+        name = label.locator('.hr-opt-t').inner_text().strip()
+        label.click()
+        p.wait_for_function(f"() => document.querySelector('article.hr-vcard[data-key=\"c-{tid}\"] .hr-title')?.textContent.includes({name!r})", timeout=8000)
+        no_overflow(p, 'vitrine 390')
+        snap(p, 'vitrine_390', full=True)
+        # chez sarah (partage « état ») : le titre sur la carte de héros de Tobin
+        go(s, f"#/c/{CID['id']}/heros/{tid}"); settle(s, 1200)
+        s.wait_for_selector('.hr-carte', timeout=10000)
+        assert api(s, 'GET', f"{B()}/characters/{tid}")['body']['vitrine']['title'] == won['id']
+        # titre maison du MJ : créé, accordé à Tobin, proposé à julien
+        view(n, 'vitrine')
+        n.click('[data-a="hr-title-new"]')
+        n.wait_for_selector('dialog.sheet[open] input[name="text"]', timeout=5000)
+        n.fill('dialog.sheet[open] input[name="text"]', 'Pourfendeur de rats')
+        n.check(f'dialog.sheet[open] input[name="c_{tid}"]')
+        n.click('dialog.sheet[open] [data-ok]')
+        n.wait_for_selector('dialog.sheet[open]', state='detached', timeout=5000); settle(n, 600)
+        assert 'Pourfendeur de rats' in n.locator('[data-key="titres"]').inner_text()
+        view(p, 'moi')
+        view(p, 'vitrine')
+        card = p.locator(f'article.hr-vcard[data-key="c-{tid}"]')
+        card.locator('label:has-text("Pourfendeur de rats")').click()
+        p.wait_for_function(f"() => document.querySelector('article.hr-vcard[data-key=\"c-{tid}\"] .hr-title')?.textContent.includes('Pourfendeur de rats')", timeout=8000)
+        go(s, f"#/c/{CID['id']}/heros/{tid}"); settle(s, 1500)
+        assert 'Pourfendeur de rats' in s.locator('.hr-carte').inner_text()
+        snap(s, 'vitrine_carte_sarah_1366_sombre_en')
+        clean(p); clean(n); clean(s)
+        assert_clean(p); assert_clean(n); assert_clean(s)
+    finally:
+        api(p, 'PUT', f"{B()}/characters/{tid}/vitrine", {'title': ''})
+        if sess:
+            api(n, 'POST', f"{B()}/sessions/{sess}/end", {})
+        ctx.close(); cn.close(); cs.close()
