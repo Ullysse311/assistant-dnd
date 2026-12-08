@@ -16,7 +16,7 @@ import { knownTerm } from '../../../shared/i18n-terms.js';
 import { glisseAttrs } from '../core/gestes-logique.js';
 import { giftsCard } from './_dons.js'; // 2.4 (J4) : « Donner à… »
 // 3.1 (lot 5, JO1) : sac en grille, silhouette d'équipement, jauge selon la version de règles, objets non identifiés
-import { inconnu, jaugePoids, vueSac, retenirVue, revelations, emplacementsPossibles } from './_sac-logic.js';
+import { inconnu, jaugePoids, vueSac, retenirVue, revelations, emplacementsVisibles } from './_sac-logic.js';
 import { grilleHtml } from './_sac-grille.js';
 import { silhouetteHtml, equiperSurMenu, emplacementMenu, brancherGlisser } from './_sac-silhouette.js';
 import { reveler } from './_sac-revelation.js';
@@ -87,7 +87,7 @@ function marksLegend(ctx, d, c, lang) {
 /** 3.1 (JO1) : suivis et silhouette d'équipement, dans une colonne : sur grand écran, la silhouette reste en vue à côté
     de l'inventaire (glisser un objet dessus) ; elle n'apparaît que si le sac contient un objet qui se porte. */
 function cote(ctx, c, inv) {
-  const portable = inv.some((it) => it.equipped || emplacementsPossibles(it).length);
+  const portable = inv.some((it) => it.equipped || emplacementsVisibles(it).length);
   const t = tracked(ctx, c, inv);
   return t || portable ? `<div class="fss-cote" data-key="fss-cote">${t}${portable ? silhouetteHtml(ctx, c) : ''}</div>` : '';
 }
@@ -133,8 +133,19 @@ function inventory(ctx, c, inv, d) {
   const cats = ITEM_CATEGORIES.map((cat) => [cat, shown.filter((it) => (it.cat || 'misc') === cat.id)]).filter(([, l]) => l.length);
   const legacyId = own ? legacyArmorItem(c.sheet)?.id : null;
   const row = (it) => {
-    // 3.1 (JO1) : objet non identifié (projection du serveur, chantier journal-fiche) : nom générique, ni rareté ni effets
-    if (inconnu(it)) return `<li class="esp-item fss-inconnu" data-key="it-${esc(it.id)}" data-unidentified="true"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: ctx.t('fss.sac.unknown') })}">${th('fss.sac.unknown')}</button> <span class="pill warn">${th('fss.sac.unknownPill')}</span></div><div class="row nowrap esp-item-c"><b class="num esp-qty">×${it.qty}</b></div></li>`;
+    // 3.1 (JO1) : objet non identifié (projection du serveur, chantier journal-fiche) : nom générique, ni rareté ni effets ;
+    // les gestes qui ne disent rien de l'objet restent (utiliser, donner, retirer ; équiper s'il se voit arme ou armure),
+    // plus « Identifier » (action globale jf-identify du chantier journal-fiche, seulement sur sa projection : unknownId)
+    if (inconnu(it)) {
+      const nmI = ctx.t('fss.sac.unknown');
+      const eqI = own && emplacementsVisibles(it).length > 0;
+      const glisseI = own ? glisseAttrs(esc, { g: { a: 'sac-rm', lib: th('espace.inv.remove'), ic: 'trash', ton: 'bad' }, d: it.qty > 0 ? { a: 'sac-use', lib: th('gp.sw.useOne'), ic: 'minus' } : null }) : '';
+      return `<li class="esp-item fss-inconnu" data-key="it-${esc(it.id)}" data-unidentified="true"${glisseI}${eqI ? ` data-fss-drag="${esc(it.id)}"` : ''}><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nmI })}">${th('fss.sac.unknown')}</button> <span class="pill warn">${th('fss.sac.unknownPill')}</span>${it.equipped ? ` <span class="pill ok">${icon('check')}${th('g1.item.equippedPill')}</span>` : ''}</div>
+      <div class="row nowrap esp-item-c">${own && it.unknownId ? `<button type="button" class="btn sm fss-identify" data-a="jf-identify" data-char="${esc(c.id)}" data-item="${esc(it.id)}" aria-label="${th('fss.sac.identifyLong')}">${icon('search')}<span>${th('fss.sac.identify')}</span></button>` : ''}${own ? `<button type="button" class="iconbtn bordered" data-a="sac-use" data-id="${esc(it.id)}"${it.qty > 0 ? '' : ' disabled'} aria-label="${th('espace.inv.useOne', { name: nmI })}">${icon('minus')}</button>` : ''}<b class="num esp-qty">×${it.qty}</b>${own ? `
+        ${eqI ? `<button type="button" class="iconbtn${it.equipped ? ' on' : ''}" data-a="g1-item-equip" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-pressed="${!!it.equipped}" aria-label="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nmI })}" title="${th(it.equipped ? 'g1.item.unequipLong' : 'g1.item.equipLong', { name: nmI })}">${icon('shield')}</button>` : ''}
+        ${ctx.role === 'player' && it.qty > 0 ? `<button type="button" class="iconbtn" data-a="gift-item" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('gift.giveOne', { name: nmI })}" title="${th('gift.giveOne', { name: nmI })}">${icon('gift')}</button>` : ''}
+        <button type="button" class="iconbtn" data-a="sac-rm" data-id="${esc(it.id)}" aria-label="${th('espace.inv.removeOne', { name: nmI })}">${icon('trash')}</button>` : ''}</div></li>`;
+    }
     const nm = nameOf(ctx, it);
     const pills = [
       it.equipped ? `<span class="pill ok">${icon('check')}${th('g1.item.equippedPill')}</span>` : '',
@@ -161,7 +172,7 @@ function inventory(ctx, c, inv, d) {
     // 3.0 (lot 3, UX5) : au doigt, la ligne glisse : à droite « Utiliser 1 », à gauche « Retirer » (les boutons de la ligne,
     // mêmes confirmations, même annulation)
     const glisse = own ? glisseAttrs(esc, { g: { a: 'sac-rm', lib: th('espace.inv.remove'), ic: 'trash', ton: 'bad' }, d: it.qty > 0 ? { a: 'sac-use', lib: th('gp.sw.useOne'), ic: 'minus' } : null }) : '';
-    const drag = own && emplacementsPossibles(it).length ? ` data-fss-drag="${esc(it.id)}"` : '';
+    const drag = own && emplacementsVisibles(it).length ? ` data-fss-drag="${esc(it.id)}"` : '';
     return `<li class="esp-item" data-key="it-${esc(it.id)}"${it.rarity ? ` data-rarity="${esc(it.rarity)}"` : ''}${glisse}${drag}><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}"${itemPeek(ctx, it, { attuned: attuned.has(it.id) })}>${itemTerm(ctx, it)}</button> ${pills}
       ${facts.length || charges || nb ? `<br><span class="s g1-facts-line">${facts.map((x) => `<span>${x.startsWith('<') ? x : esc(x)}</span>`).join('')}${nb ? `<span>${th('g1.item.effectsN', { n: nb })}</span>` : ''}</span>${charges}` : ''}
       ${it.note ? `<br><span class="s q1-note">${th('q1.item.note', { note: it.note })}</span>` : ''}

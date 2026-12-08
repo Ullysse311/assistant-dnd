@@ -3,7 +3,7 @@
    l'appareil). Toucher une case ouvre l'objet (fiche de l'objet, comme dans la liste) ; l'appui long et le survol
    gardent l'aperçu ; à la souris, une case se glisse sur la silhouette ; « Équiper sur… » pour le clavier et le doigt.
    Icônes de catégorie : tracés originaux (24 × 24, au trait). */
-import { inconnu, emplacementsPossibles, RANG_RARETE } from './_sac-logic.js';
+import { inconnu, emplacementsVisibles, RANG_RARETE } from './_sac-logic.js';
 import { ITEM_CATEGORIES } from '../../../shared/rules/index.js';
 
 const ICONES = {
@@ -48,14 +48,19 @@ export function grilleHtml(ctx, c, inv, o) {
       at ? ctx.termText('Attuned', 'Harmonisé') : '',
       !x && it.charges ? ctx.t('g1.item.chargesShort', { n: it.charges.value, max: it.charges.max }) : '',
     ].filter(Boolean).join(', ');
-    const portable = !x && emplacementsPossibles(it).length > 0;
+    // un objet inconnu se porte s'il se voit arme ou armure (emplacementsVisibles)
+    const portable = emplacementsVisibles(it).length > 0;
     const drag = o.own && portable ? ` data-fss-drag="${esc(it.id)}"` : '';
     // « Équiper sur… » : seulement pour un objet qui se porte (ou déjà équipé, pour le retirer)
-    const menu = o.own && !x && (portable || it.equipped);
-    return `<li class="fss-tile${it.equipped ? ' eq' : ''}${menu ? ' m' : ''}${x ? ' fss-inconnu' : ''}${o.revele?.has(it.id) ? ' fss-revele' : ''}" data-key="gt-${esc(it.id)}"${!x && it.rarity ? ` data-rarity="${esc(it.rarity)}"` : ''}${x ? ' data-unidentified="true"' : ''}${drag}>
+    const menu = o.own && (portable || it.equipped);
+    // 3.1 (contact journal-fiche, JO11) : « Identifier » un objet inconnu du sac (action globale jf-identify : la feuille
+    // des moyens ouverts par le MJ, ou « seul le MJ peut le révéler ») ; seulement sur la projection du serveur (unknownId)
+    const ident = o.own && x && it.unknownId;
+    return `<li class="fss-tile${it.equipped ? ' eq' : ''}${menu || ident ? ' m' : ''}${x ? ' fss-inconnu' : ''}${o.revele?.has(it.id) ? ' fss-revele' : ''}" data-key="gt-${esc(it.id)}"${!x && it.rarity ? ` data-rarity="${esc(it.rarity)}"` : ''}${x ? ' data-unidentified="true"' : ''}${drag}>
       <button type="button" class="fss-t-b" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${esc(ctx.t('g1.item.open', { name: nm }) + (sr ? ` (${sr})` : ''))}"${x ? '' : o.peek(it)}>
         ${iconeObjet(x ? 'inconnu' : it.cat || 'misc')}<span class="fss-t-n">${esc(nm)}</span>${it.qty > 1 ? `<b class="fss-t-q num" aria-hidden="true">×${it.qty}</b>` : ''}${ch}
         ${it.equipped ? `<span class="fss-t-eq" aria-hidden="true">${icon('check')}</span>` : ''}${at ? `<span class="fss-t-at" aria-hidden="true">${icon('spark')}</span>` : ''}</button>
+      ${ident ? `<button type="button" class="fss-t-id iconbtn sm" data-a="jf-identify" data-char="${esc(c.id)}" data-item="${esc(it.id)}" aria-label="${esc(ctx.t('fss.sac.identifyLong'))}" title="${esc(ctx.t('fss.sac.identify'))}">${icon('search')}</button>` : ''}
       ${menu ? `<button type="button" class="fss-t-menu iconbtn sm" data-a="fss-equip-on" data-id="${esc(it.id)}" aria-label="${esc(ctx.t('fss.sac.equipOnLong', { name: nm }))}" title="${esc(ctx.t('fss.sac.equipOn'))}">${icon('shield')}</button>` : ''}</li>`;
   };
   return list.length ? `<ul class="fss-grille" data-key="fss-grille" aria-label="${esc(ctx.t('fss.sac.gridLabel', { n: list.length }))}">${list.map(tile).join('')}</ul>`

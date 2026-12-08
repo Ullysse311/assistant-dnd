@@ -67,6 +67,7 @@ html.fss-glisse .fss-slot:not(.fss-ok) { opacity: .55; }
 .fss-t-at { right: 26px; background: var(--brand); }
 .fss-t-eq .ic, .fss-t-at .ic { width: 12px; height: 12px; }
 .fss-t-menu { position: absolute; bottom: 2px; right: 2px; }
+.fss-t-id { position: absolute; bottom: 2px; left: 2px; }
 .fss-tile.m .fss-t-b { padding-bottom: 30px; }
 .fss-tile.fss-inconnu { border-style: dashed; background: repeating-linear-gradient(135deg, var(--surface2) 0 8px, color-mix(in oklch, var(--surface2) 92%, var(--ink)) 8px 16px); }
 .fss-tile.fss-inconnu .fss-ic { color: var(--muted); }

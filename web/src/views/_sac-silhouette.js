@@ -9,7 +9,7 @@
 import { act, charsKey } from './_espace.js';
 import { store } from '../core/store.js';
 import { sheet as openSheet } from '../core/dom.js';
-import { EMPLACEMENTS, emplacementDe, emplacementsPossibles, placement, siEquipe, candidats, inconnu } from './_sac-logic.js';
+import { EMPLACEMENTS, emplacementDe, emplacementsVisibles, placement, siEquipe, candidats, inconnu } from './_sac-logic.js';
 
 /** Personnage à jour (après un geste, la fiche affichée a pu changer). */
 const charOf = (ctx, id) => (store.get(charsKey(ctx))?.items || []).find((x) => x.id === id) || null;
@@ -70,8 +70,9 @@ export async function equiperSur(ctx, c, id, slot) {
   const cur = charOf(ctx, c.id) || c;
   const it = (cur.sheet?.inventory || []).find((x) => x.id === id);
   if (!it) return null;
-  if (inconnu(it)) { ctx.toast(ctx.t('fss.sac.unknownNoEquip'), { type: 'warn' }); return null; }
-  if (!emplacementsPossibles(it).includes(slot)) { ctx.toast(ctx.t('fss.sac.notThere', { name: nom(ctx, it), slot: lib(ctx, slot) }), { type: 'warn' }); return null; }
+  const slots = emplacementsVisibles(it);
+  if (inconnu(it) && !slots.length) { ctx.toast(ctx.t('fss.sac.unknownNoEquip'), { type: 'warn' }); return null; }
+  if (!slots.includes(slot)) { ctx.toast(ctx.t('fss.sac.notThere', { name: nom(ctx, it), slot: lib(ctx, slot) }), { type: 'warn' }); return null; }
   return act(ctx, cur, 'itemEquip', { id, on: true, slot });
 }
 
@@ -80,7 +81,7 @@ export function equiperSurMenu(ctx, c, id) {
   const { esc, th, icon } = ctx;
   const it = (c.sheet?.inventory || []).find((x) => x.id === id);
   if (!it) return;
-  const slots = inconnu(it) ? [] : emplacementsPossibles(it);
+  const slots = emplacementsVisibles(it);
   const ici = it.equipped ? emplacementDe(it) : null;
   const rows = slots.map((k) => {
     const r = siEquipe(c.sheet, id, k);
@@ -150,8 +151,8 @@ export function brancherGlisser(ctx, c) {
     if (!g.ghost) {
       if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 8) return;
       const it = (courant.c.sheet?.inventory || []).find((x) => x.id === g.id);
-      if (!it || inconnu(it)) { g = null; return; }
-      g.ok = emplacementsPossibles(it);
+      g.ok = it ? emplacementsVisibles(it) : [];
+      if (!g.ok.length) { g = null; return; }
       g.ghost = document.createElement('div');
       g.ghost.className = 'fss-ghost';
       g.ghost.textContent = nom(courant.ctx, it);

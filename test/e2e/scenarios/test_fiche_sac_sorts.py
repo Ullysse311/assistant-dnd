@@ -290,14 +290,15 @@ def t_sac(b):
             ctx.close()
 
 
-@test('fiche-sac-sorts : objet non identifié dans la grille (nom générique, rien d’autre) puis révélé une fois (grand moment, 1366 forge ; liste et aria-live)', real=True)
+@test('fiche-sac-sorts : objet non identifié dans la grille (nom générique, rien d’autre, « Identifier », arme ou armure visible portable) puis révélé une fois (grand moment, 1366 forge ; liste et aria-live)', real=True)
 def t_inconnu(b):
     # sans service worker : la réponse réécrite doit être celle que lit l'appli
     ctx, p = start(b, w=1366, h=900, theme='forge', reduced=False, query='?nosw=1')
     s0 = snap(p)
     try:
         tobin = char_of(p, 'Tobin')
-        _, _, cape, _ = add_items(p, tobin['id'])
+        bouclier, _, cape, _ = add_items(p, tobin['id'])
+        assert (inv_of(p, tobin['id'])[bouclier].get('armor') or {}).get('type') == 'shield', inv_of(p, tobin['id'])[bouclier]
         p.evaluate("localStorage.setItem('gdg.sac.vue', 'grille'); localStorage.removeItem('gdg.moment.at')")
         # projection du serveur d'un objet non identifié (chantier journal-fiche) : simulée en réécrivant la réponse
         pat = re.compile(r'/api/campaigns/[^/]+/characters(\?.*)?$')
@@ -310,7 +311,10 @@ def t_inconnu(b):
                     if it.get('id') == cape:
                         for k in ('rarity', 'attunement', 'charges', 'desc', 'nameEn', 'weight'):
                             it.pop(k, None)
-                        it.update({'name': 'Objet inconnu', 'unidentified': True})
+                        it.update({'name': 'Objet inconnu', 'unidentified': True, 'unknownId': 'u-cape', 'identify': ['study']})
+                    elif it.get('id') == bouclier:  # se voit bouclier (profil de base posé par le MJ)
+                        it.pop('nameEn', None)
+                        it.update({'name': 'Objet inconnu', 'unidentified': True, 'unknownId': 'u-bouclier'})
             route.fulfill(response=r, body=json.dumps(data), headers={**r.headers, 'content-type': 'application/json'})
         p.route(pat, masque)
         go(p, f"#/c/{cid(p)}/sac/{tobin['id']}")
@@ -321,18 +325,33 @@ def t_inconnu(b):
         assert 'Objet inconnu' in tile.inner_text()
         assert 'Valombre' not in html and 'data-rarity' not in html and 'data-peek' not in html and 'fss-t-menu' not in html and 'fss-t-ch' not in html, html
         assert tile.get_attribute('data-fss-drag') is None, 'un objet non identifié ne se glisse pas'
+        # « Identifier » : l'action globale du chantier journal-fiche (jf-identify), posée par le sac
+        idb = tile.locator('[data-a="jf-identify"]')
+        assert idb.count() == 1 and idb.get_attribute('data-char') == tobin['id'] and idb.get_attribute('data-item') == cape, tile.inner_html()
+        assert idb.get_attribute('aria-label') == 'Identifier cet objet inconnu'
+        # un objet inconnu qui se voit bouclier se porte (au bras) : glisser et « Équiper sur… », sans rien dire de plus
+        tb = p.locator(f'.fss-tile[data-key="gt-{bouclier}"]')
+        assert tb.get_attribute('data-unidentified') == 'true' and tb.get_attribute('data-fss-drag') == bouclier
+        assert tb.locator('[data-a="fss-equip-on"]').count() == 1 and tb.locator('[data-a="jf-identify"]').count() == 1
+        assert 'Bouclier' not in tb.inner_html() and 'Shield' not in tb.inner_html(), tb.inner_html()
+        p.evaluate("(k) => document.querySelector(`.fss-tile[data-key=\"${k}\"]`).scrollIntoView({ block: 'center' })", f'gt-{cape}'); settle(p, 300)
         shot(p, 'fss_inconnu_grille_forge_1366')
         # en liste aussi
         p.locator('.fss-vue label:has(input[value="liste"])').click(); settle(p, 400)
         row = p.locator(f'.esp-item[data-key="it-{cape}"]')
         assert row.get_attribute('data-unidentified') == 'true' and 'Valombre' not in row.inner_html()
+        assert row.locator('[data-a="jf-identify"]').count() == 1 and row.locator('[data-a="sac-rm"]').count() == 1, row.inner_html()
+        assert row.locator('[data-a="g1-item-equip"]').count() == 0 and row.locator('[data-a="sac-edit"]').count() == 0, 'ni équiper ni modifier'
+        rb = p.locator(f'.esp-item[data-key="it-{bouclier}"]')
+        assert rb.locator('[data-a="g1-item-equip"]').count() == 1, 'le bouclier inconnu s’équipe'
         p.locator('.fss-vue label:has(input[value="grille"])').click(); settle(p, 300)
         assert cape in (p.evaluate(f"localStorage.getItem('gdg.sac.inconnus.{tobin['id']}')") or ''), 'vu non identifié sur cet appareil'
         # identifié : la projection rend le vrai objet → révélation (une fois)
         p.unroute(pat)
         p.reload(); p.wait_for_selector('.fss-grille', timeout=10000)
         p.wait_for_selector('.fss-rev', timeout=4000)
-        assert 'Cape du Valombre' in p.inner_text('.fss-rev'), p.inner_text('.fss-rev')
+        assert 'Cape du Valombre' in p.inner_text('.fss-rev'), p.inner_text('.fss-rev')  # le plus précieux d'abord
+        assert p.locator('.fss-rev .fss-rev-more').count() == 1, 'et un autre (le bouclier)'
         assert p.locator('.fss-rev [data-rarity="legendary"]').count() == 1
         p.wait_for_timeout(1100)  # parchemin déroulé
         shot(p, 'fss_revelation_forge_1366')

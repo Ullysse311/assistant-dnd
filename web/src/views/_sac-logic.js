@@ -16,6 +16,15 @@ export { emplacementDe, emplacementsPossibles, placement, EMPLACEMENTS };
 export const inconnu = (it) => it?.unidentified === true;
 
 /**
+ * Emplacements où le joueur peut porter un objet tel qu'il le voit : ceux du moteur ; pour un objet non identifié,
+ * seulement s'il se voit arme ou armure (profil de base posé par le MJ) — sinon son emplacement ne se devine pas.
+ */
+export function emplacementsVisibles(it) {
+  if (inconnu(it) && !(it.weapon || it.armor)) return [];
+  return emplacementsPossibles(it);
+}
+
+/**
  * Ce que change « équiper ceci (à cet emplacement) » : { ac, apres, delta, retires: [objets retirés], erreur }. Le
  * moteur décide (même action que le geste) ; erreur : le message du moteur si le geste serait refusé.
  */
@@ -34,9 +43,10 @@ export function siEquipe(sheet, id, slot = '') {
   }
 }
 
-/** Objets que l'on peut poser à un emplacement (non équipés là, avec au moins un exemplaire, jamais un objet inconnu). */
+/** Objets que l'on peut poser à un emplacement (non équipés là, avec au moins un exemplaire ; un objet inconnu
+    seulement s'il se voit arme ou armure). */
 export function candidats(inventory, slot) {
-  return (Array.isArray(inventory) ? inventory : []).filter((it) => (Number(it.qty) || 0) > 0 && !inconnu(it) && emplacementsPossibles(it).includes(slot)
+  return (Array.isArray(inventory) ? inventory : []).filter((it) => (Number(it.qty) || 0) > 0 && emplacementsVisibles(it).includes(slot)
     && !(it.equipped && emplacementDe(it) === slot));
 }
 
@@ -70,7 +80,8 @@ export function retenirVue(v, store = globalThis.localStorage) {
 const INC_KEY = (charId) => `gdg.sac.inconnus.${charId}`;
 /**
  * Objets identifiés depuis la dernière visite : ceux que cet appareil a vus non identifiés et qui ne le sont plus.
- * Met à jour la mémoire (par personnage, sur l'appareil). Rend la liste des objets révélés (au plus trois).
+ * Met à jour la mémoire (par personnage, sur l'appareil). Rend la liste des objets révélés (au plus trois, le plus
+ * précieux d'abord).
  */
 export function revelations(charId, inventory, store = globalThis.localStorage) {
   if (!charId) return [];
@@ -84,7 +95,8 @@ export function revelations(charId, inventory, store = globalThis.localStorage) 
     if (now.length) store?.setItem(INC_KEY(charId), JSON.stringify(now.slice(0, 50)));
     else store?.removeItem(INC_KEY(charId));
   } catch (e) { /* stockage refusé */ }
-  return out.slice(0, 3);
+  // le plus précieux d'abord (c'est lui que montre le grand moment), puis l'ordre du sac
+  return out.map((x, i) => [x, i]).sort((a, b) => ((RANG_RARETE[b[0].rarity] || 0) - (RANG_RARETE[a[0].rarity] || 0)) || a[1] - b[1]).map(([x]) => x).slice(0, 3);
 }
 
 /** Rang d'une rareté (tri de la grille : le plus précieux d'abord à catégorie égale). */
