@@ -104,6 +104,9 @@ export async function createApp(ctx) {
     await mod.mountMcp(app, ctx);
   }
 
+  // 3.1 (lot 7, BK6) : /api/v1, API versionnée par jeton d'API personnel (server/api-v1), montée avant /api
+  (await import('./api-v1/index.js')).mountApiV1(app, ctx);
+
   const api = express.Router();
   api.use(express.json({ limit: '2mb' }));
   api.use(rateLimit({ windowMs: 60_000, limit: ctx.config.apiRateLimit ?? 1200, standardHeaders: 'draft-8', legacyHeaders: false,

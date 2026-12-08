@@ -5,8 +5,8 @@
 // test/server/domaines.test.js dans npm test) : un import qui traverse une frontière hors de l'interface, ou un service
 // absent du manifeste, fait échouer les tests.
 //
-// Hors domaines (adaptateurs, libres d'appeler tout service exporté) : server/routes (REST), server/mcp (connecteur
-// Claude), server/lib (outils communs), server/index.js et server/app.js. Un nouveau service se range ici dans son
+// Hors domaines (adaptateurs, libres d'appeler tout service exporté) : server/routes (REST), server/api-v1 (API
+// versionnée par jeton, 3.1), server/mcp (connecteur Claude), server/lib (outils communs), server/index.js et server/app.js. Un nouveau service se range ici dans son
 // domaine ; un appel légitime entre domaines s'ajoute à l'interface du domaine appelé (une fonction précise, jamais
 // tout un service) ; sinon, passer par une fonction déjà déclarée. Voir docs/ARCHITECTURE.md, « Modules de domaine ».
 //
@@ -20,11 +20,13 @@ export const DOMAINES = {
     nom: { fr: 'Comptes et serveur', en: 'Accounts and server' },
     role: 'Comptes, connexion et double authentification, données personnelles, secrets chiffrés, notifications et courriels, '
       + 'IA dans l’appli et son coût, administration du serveur (comptes, tableau de bord, santé, alertes, journal des erreurs, '
-      + 'sauvegardes, copie hors serveur), aide intégrée et messages à tous.',
+      + 'sauvegardes, copie hors serveur), aide intégrée et messages à tous, jetons d’API personnels.',
     services: [
       'users', 'account', 'mfa', 'secrets', 'notifications', 'mail', 'mailtexts', 'courriels', 'maildigest',
       'admin', 'dashboard', 'health', 'alerts', 'errorlog', 'backups', 'offsite', 'help', 'announcements', 'aiusage', 'ai',
       'entretien',
+      // 3.1 (lot 7, BK6) : jetons d'API personnels (/api/v1)
+      'apitokens',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)

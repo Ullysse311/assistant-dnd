@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = [
   'user_reset_requested', 'mail_test', 'announcement_posted', 'announcement_removed',
   // 2.8 (lot 7, A9 + A10) : table des prix de l'IA, compte supprimé (par l'administrateur, par le membre lui-même)
   'ai_price', 'ai_price_reset', 'user_deleted', 'user_deleted_self',
+  // 3.1 (lot 7, BK6) : jeton d'API d'un membre révoqué par l'administrateur, jetons d'API coupés ou permis sur le serveur
+  'api_token_revoked', 'api_tokens_policy',
 ];
 
 /**

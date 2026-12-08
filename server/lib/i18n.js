@@ -24,7 +24,7 @@ export function langOf(req) {
 }
 
 const FIELDS = {
-  'CA': 'AC', 'PV max': 'max HP', 'PV': 'HP', 'client': 'client', 'commentaire': 'comment', 'données': 'data', 'durée': 'duration', 'dégâts': 'damage',
+  'CA': 'AC', 'campagne': 'campaign', 'PV max': 'max HP', 'PV': 'HP', 'client': 'client', 'commentaire': 'comment', 'données': 'data', 'durée': 'duration', 'dégâts': 'damage',
   'expression': 'expression', 'fiche': 'sheet', 'format': 'format', 'identifiant': 'username', 'initiative': 'initiative', 'langue': 'language', 'limite': 'limit',
   'message': 'message', 'mode': 'mode', 'mot de passe': 'password', 'nom affiché': 'display name', 'nom': 'name', 'partage MJ': 'GM sharing', 'partage groupe': 'group sharing',
   'portée': 'scope', 'préférences': 'preferences', 'recherche': 'search', 'réglages': 'settings', 'rôle': 'role', 'statut': 'status', 'texte': 'text', 'titre': 'title',
@@ -44,6 +44,13 @@ const FIELDS = {
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 3.1 (lot 7, BK6) : jetons d'API personnels et /api/v1
+  'Les jetons d’API sont coupés sur ce serveur par l’administrateur.': 'API tokens are turned off on this server by the administrator.',
+  'Portée inconnue.': 'Unknown scope.',
+  'Trop de jetons actifs : révoque d’abord un jeton dont tu ne te sers plus.': 'Too many active tokens: first revoke a token you no longer use.',
+  'Jeton d’API invalide, révoqué ou expiré.': 'Invalid, revoked or expired API token.',
+  'Trop de requêtes pour ce jeton : attends un peu.': 'Too many requests for this token: wait a little.',
+  'Jeton d’API requis (en-tête Authorization: Bearer).': 'API token required (Authorization: Bearer header).',
   // 2.8 (lot 7, A9) : suivi de l'IA et de son coût
   'Identifiant de modèle invalide.': 'Invalid model identifier.',
   'L’IA payée par la campagne ou le serveur est fermée ce mois-ci : ajoute ta propre clé Anthropic dans tes réglages.': 'AI paid for by the campaign or the server is closed this month: add your own Anthropic key in your settings.',
@@ -463,6 +470,9 @@ const PATTERNS = [
   [/^Champ « (.+) » trop court \((\d+) caractères minimum\)\.$/, (m) => `The ${f(m[1])} is too short (at least ${m[2]} characters).`],
   [/^Champ « (.+) » trop long \((\d+) caractères maximum\)\.$/, (m) => `The ${f(m[1])} is too long (at most ${m[2]} characters).`],
   [/^Valeur invalide pour « (.+) »\.$/, (m) => `Invalid value for ${f(m[1])}.`],
+  // 3.1 (lot 7, BK6) : /api/v1
+  [/^Requête invalide : (.+)\.$/, (m) => `Invalid request: ${m[1]}.`],
+  [/^Ce jeton n’a pas la portée « (.+) »\.$/, (m) => `This token does not have the “${m[1]}” scope.`],
   [/^Champ « (.+) » : nombre entier entre (-?[\d.e+]+) et (-?[\d.e+]+) attendu\.$/, (m) => `The ${f(m[1])} must be a whole number between ${m[2]} and ${m[3]}.`],
   [/^Champ « (.+) » : objet attendu\.$/, (m) => `The ${f(m[1])} must be an object.`],
   [/^Champ « (.+) » trop volumineux\.$/, (m) => `The ${f(m[1])} is too large.`],
