@@ -235,6 +235,9 @@ export function bilanCombat({ combat = [], fiches = [], voit = () => true, voitF
     if (!lignes.has(k)) lignes.set(k, { cle: k, nom: String(nom || '?'), ...(characterId ? { characterId } : {}), recus: 0, infliges: 0, soins: 0 });
     return lignes.get(k);
   };
+  // le même combattant sous deux clés (son identifiant de tour, son nom dans le journal) : un coup reçu pendant son
+  // propre tour (réaction d'un autre, dégâts notés en retard) ne compte pas comme infligé par lui
+  const meme = (x, y) => x === y || x.nom.toLowerCase() === y.nom.toLowerCase();
   const auteur = (tour) => (tour && (tour.id || tour.name) ? de(tour.characterId ? `pc:${tour.characterId}` : `c:${tour.id || tour.name}`, tour.name, tour.characterId) : null);
   for (const ev of combat) {
     for (const l of ev?.diff?.lignes || []) {
@@ -248,7 +251,7 @@ export function bilanCombat({ combat = [], fiches = [], voit = () => true, voitF
         if (delta < 0) {
           cible.recus += -delta;
           const src = l.code === 'atk' && p.name ? de(`n:${p.name}`, p.name) : auteur(ev.diff?.tour);
-          if (src && src !== cible) src.infliges += -delta;
+          if (src && !meme(src, cible)) src.infliges += -delta;
         } else cible.soins += delta;
       }
     }
@@ -262,7 +265,7 @@ export function bilanCombat({ combat = [], fiches = [], voit = () => true, voitF
     if (apres < avant) {
       cible.recus += avant - apres;
       const src = ev.source ? de(`n:${ev.source}`, ev.source) : auteur(ev.tour);
-      if (src && src !== cible) src.infliges += avant - apres;
+      if (src && !meme(src, cible)) src.infliges += avant - apres;
     } else if (f.pv && f.pv[1] > f.pv[0]) cible.soins += f.pv[1] - f.pv[0];
   }
   // un combattant nommé de deux façons (nom dans le journal du combat, personnage par sa fiche) : fusionnés par le nom

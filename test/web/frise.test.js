@@ -35,6 +35,10 @@ test('frise : pastilles dans l’ordre de ce qui compte ; l’objet inconnu rest
   assert.deepEqual(L.pastilles(null, tFr), []);
   // nom anglais d'un objet : passé à la vue (termText), sinon le nom enregistré
   assert.equal(L.pastilles({ obj: { plus: [{ id: 'x', n: 'Corde', en: 'Rope' }] } }, tFr, { nom: (en, fr) => `${en} (${fr})` })[0].txt, '+ Rope (Corde)');
+  // déjà nommé dans le libellé du geste : pas de pastille en double (un objet inconnu garde la sienne)
+  const dup = { obj: { plus: [{ id: 'x', n: 'Corde', en: 'Rope' }, { id: 'u', n: 'Objet inconnu', inconnu: true }] } };
+  assert.deepEqual(L.pastilles(dup, tFr, { nom: (en, fr) => `${en} (${fr})`, titre: 'Ajouté : Rope (Corde) ×1, Objet inconnu' }).map((x) => x.k), ['obj+']);
+  assert.equal(L.pastilles(dup, tFr, { titre: 'Ajouté : Rope ×1' }).length, 2, 'sans le même nom, la pastille reste');
 });
 
 test('frise : libellé d’un moment (texte du geste, niveau seul pour un MJ qui ne voit que l’état, genre, repli)', () => {
@@ -43,6 +47,7 @@ test('frise : libellé d’un moment (texte du geste, niveau seul pour un MJ qui
   assert.equal(L.titreMoment({ kind: 'level', faits: { niv: [2, 3] } }, tEn), 'Level 3');
   assert.equal(L.titreMoment({ kind: 'unknown_given' }, tFr, (k) => k in parts.fr), 'Objet inconnu reçu');
   assert.equal(L.titreMoment({ kind: 'mystere' }, tFr, (k) => k in parts.fr), 'Modification');
+  assert.equal(L.titreMoment({ kind: 'created', q: 'Garance' }, tEn), 'Character created', 'la création porte le nom du personnage');
 });
 
 test('frise : groupes par jour (ordre reçu gardé) et page plus ancienne sans doublon', () => {

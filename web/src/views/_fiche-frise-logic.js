@@ -16,25 +16,28 @@ const nomDe = (x, nom) => (x?.en && typeof nom === 'function' ? nom(x.en, x.n) :
 
 /**
  * Pastilles d'un moment de la frise (faits du journal : { niv, pvMax, pv, tmp, xp, obj, sorts, dons }), dans l'ordre
- * de ce qui compte : niveau, PV max, objets, sorts, dons, XP ; les PV du moment seulement s'il n'y a rien d'autre.
+ * de ce qui compte : niveau, PV max, objets, sorts, dons, XP ; les PV du moment seulement s'il n'y a rien d'autre. Un nom
+ * déjà dans `titre` (libellé du geste) n'est pas répété.
  * Un objet inconnu (JO11) reste « Objet inconnu », même dans les faits. Au plus `max` pastilles (+ « … »).
  * @param {Record<string, any>} faits
  * @param {(k: string, v?: Record<string, any>) => string} t
- * @param {{ nom?: (en: string, fr: string) => string, max?: number }} [o]
+ * @param {{ nom?: (en: string, fr: string) => string, max?: number, titre?: string }} [o]
  */
-export function pastilles(faits, t, { nom, max = 6 } = {}) {
+export function pastilles(faits, t, { nom, max = 6, titre = '' } = {}) {
   const f = faits || {};
   /** @type {{ k: string, txt: string, ton?: string }[]} */
   const out = [];
+  // un objet, un sort ou un don déjà nommé dans le titre du moment (« Ajouté : Corde ×1 ») n'a pas de pastille en plus
+  const dit = (x) => !!titre && !x.inconnu && String(titre).includes(nomDe(x, nom));
   const paire = (k, cle, ton) => { if (Array.isArray(f[k]) && f[k].length === 2) out.push({ k, txt: t(cle, { a: f[k][0], b: f[k][1] }), ...(ton ? { ton } : {}) }); };
   paire('niv', 'jf.f.niv', 'ok');
   paire('pvMax', 'jf.f.pvMax');
-  for (const x of f.obj?.plus || []) out.push({ k: 'obj+', txt: x.inconnu ? `+ ${t('jf.f.inconnu')}` : t('jf.f.objPlus', { name: nomDe(x, nom) }), ...(x.inconnu ? { ton: 'secret' } : {}) });
-  for (const x of f.obj?.moins || []) out.push({ k: 'obj-', txt: x.inconnu ? `− ${t('jf.f.inconnu')}` : t('jf.f.objMoins', { name: nomDe(x, nom) }) });
-  for (const x of f.sorts?.plus || []) out.push({ k: 'sort+', txt: t('jf.f.sortPlus', { name: nomDe(x, nom) }) });
-  for (const x of f.sorts?.moins || []) out.push({ k: 'sort-', txt: t('jf.f.sortMoins', { name: nomDe(x, nom) }) });
-  for (const x of f.dons?.plus || []) out.push({ k: 'don+', txt: t('jf.f.donPlus', { name: nomDe(x, nom) }) });
-  for (const x of f.dons?.moins || []) out.push({ k: 'don-', txt: t('jf.f.donMoins', { name: nomDe(x, nom) }) });
+  for (const x of (f.obj?.plus || []).filter((y) => !dit(y))) out.push({ k: 'obj+', txt: x.inconnu ? `+ ${t('jf.f.inconnu')}` : t('jf.f.objPlus', { name: nomDe(x, nom) }), ...(x.inconnu ? { ton: 'secret' } : {}) });
+  for (const x of (f.obj?.moins || []).filter((y) => !dit(y))) out.push({ k: 'obj-', txt: x.inconnu ? `− ${t('jf.f.inconnu')}` : t('jf.f.objMoins', { name: nomDe(x, nom) }) });
+  for (const x of (f.sorts?.plus || []).filter((y) => !dit(y))) out.push({ k: 'sort+', txt: t('jf.f.sortPlus', { name: nomDe(x, nom) }) });
+  for (const x of (f.sorts?.moins || []).filter((y) => !dit(y))) out.push({ k: 'sort-', txt: t('jf.f.sortMoins', { name: nomDe(x, nom) }) });
+  for (const x of (f.dons?.plus || []).filter((y) => !dit(y))) out.push({ k: 'don+', txt: t('jf.f.donPlus', { name: nomDe(x, nom) }) });
+  for (const x of (f.dons?.moins || []).filter((y) => !dit(y))) out.push({ k: 'don-', txt: t('jf.f.donMoins', { name: nomDe(x, nom) }) });
   paire('xp', 'jf.f.xp');
   if (!out.length) { paire('pv', 'jf.f.pv', Array.isArray(f.pv) && f.pv[1] < f.pv[0] ? 'bad' : 'ok'); paire('tmp', 'jf.f.tmp'); }
   if (out.length > max) return [...out.slice(0, max), { k: 'plus', txt: '…' }];
@@ -43,6 +46,8 @@ export function pastilles(faits, t, { nom, max = 6 } = {}) {
 
 /** Libellé d'un moment : celui du geste (q), sinon le genre (« Nouveau niveau »…), sinon « Modification ». */
 export function titreMoment(item, t, has = () => true) {
+  // la création porte le nom du personnage : la frise dit « Création du personnage »
+  if (item?.kind === 'created') return t('jf.k.created');
   if (item?.q) return String(item.q);
   if (item?.kind === 'level' && Array.isArray(item?.faits?.niv)) return t('jf.frise.levelOnly', { b: item.faits.niv[1] });
   const k = `jf.k.${item?.kind || 'edit'}`;

@@ -8,7 +8,7 @@ import { icon } from '../core/icons.js';
 import { t, th, termText, fmtDate, has, getLang } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { api } from '../core/api.js';
-import { sheet as openSheet, toast } from '../core/dom.js';
+import { sheet as openSheet, toast, closeAllSheets } from '../core/dom.js';
 import { derive, ABILITIES } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { patchChar } from './_espace.js';
@@ -48,7 +48,7 @@ export async function openFrise(ctx, c) {
   const momentHtml = (it) => {
     const ouvert = st.ouvert === it.id;
     const titre = L.titreMoment(it, t, has);
-    const p = L.pastilles(it.faits, t, { nom });
+    const p = L.pastilles(it.faits, t, { nom, titre });
     return `<li class="jf-it k-${esc(it.kind || 'edit')}${it.annule ? ' is-undone' : ''}${it.jalon ? ' is-jalon' : ''}" data-key="ev-${esc(it.id)}">
       <span class="jf-dot" aria-hidden="true">${icon(iconeDe(it))}</span>
       <div class="jf-body">
@@ -119,7 +119,8 @@ export async function openFrise(ctx, c) {
     try {
       const r = await api.post(ctx.path(`/characters/${c.id}/revert`), { event: Number(id), ...(c.version != null ? { ifVersion: c.version } : {}) }, { queue: false });
       if (r?.character) patchChar(ctx, c.id, r.character, true);
-      s.close();
+      // toutes les feuilles se ferment (l'historique ouvert dessous est périmé) : « Annuler » du message reste à portée
+      closeAllSheets();
       toast(t('jf.frise.reverted', { date: fmtDate(r?.at, 'datetime') }), {
         type: 'ok',
         action: {
