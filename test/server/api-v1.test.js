@@ -219,6 +219,15 @@ test('MJ sans la portée « gm » : lu comme un joueur ; avec elle : droits de M
   const cree = await api(gmTok, 'POST', `/campaigns/${cid}/entries`, { type: 'npc', title: 'Autre secret', visibility: 'gm' });
   assert.equal(cree.status, 403); assert.equal(cree.body.error.scope, 'gm');
   assert.equal((await api(gmTok, 'PATCH', `/campaigns/${cid}/entries/${secretGm}`, { title: 'vu' })).status, 404);
+  // une entrée que le MJ a donnée à un seul joueur (« custom ») reste un secret de MJ ; le joueur visé la lit
+  const donnee = (await P.gm.post(`${B}/entries`, { type: 'handout', title: 'Pour Aldric seulement', visibility: 'custom', acl: [P.julien.user.id] })).body.id;
+  assert.equal((await api(gmTok, 'GET', `/campaigns/${cid}/entries/${donnee}`)).status, 404);
+  assert.equal((await api(gmTokGm, 'GET', `/campaigns/${cid}/entries/${donnee}`)).status, 200);
+  assert.equal((await api(plTok, 'GET', `/campaigns/${cid}/entries/${donnee}`)).status, 200);
+  assert.equal((await api(gmTok, 'POST', `/campaigns/${cid}/entries`, { type: 'note', title: 'x', visibility: 'custom', acl: [P.julien.user.id] })).body.error.scope, 'gm');
+  // ses notes privées restent les siennes, comme pour tout joueur
+  const privee = await api(gmTok, 'POST', `/campaigns/${cid}/entries`, { type: 'note', title: 'Mémo du MJ' });
+  assert.equal(privee.status, 201); assert.equal(privee.body.visibility, 'private');
   // avec « gm »
   const lu = await api(gmTokGm, 'GET', `/campaigns/${cid}/entries/${secretGm}`);
   assert.equal(lu.status, 200);

@@ -26,7 +26,7 @@ export const TEXTES_PORTEES = Object.freeze({
   'entries:write': { fr: 'Entrées : créer, modifier, publier, commenter et mettre à la corbeille, selon les droits du compte', en: 'Entries: create, edit, publish, comment and trash, within your account rights' },
   'characters:write': { fr: 'Fiches : gestes de jeu sur tes propres personnages (dégâts, sorts, repos…)', en: 'Sheets: game actions on your own characters (damage, spells, rests…)' },
   dice: { fr: 'Dés : lancer des dés enregistrés dans la campagne', en: 'Dice: roll dice recorded in the campaign' },
-  gm: { fr: 'MJ : les droits de MJ du compte, seulement dans ses campagnes de MJ (sans elle, un MJ est lu comme un joueur)', en: 'GM: the account’s GM rights, only in its GM campaigns (without it, a GM reads as a player)' },
+  gm: { fr: 'MJ : les droits de MJ du compte, seulement dans ses campagnes de MJ (sans elle, un MJ est lu comme un joueur et ne voit pas ses propres secrets de MJ)', en: 'GM: the account’s GM rights, only in its GM campaigns (without it, a GM reads as a player and does not see their own GM secrets)' },
 });
 
 /**

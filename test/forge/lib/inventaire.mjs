@@ -104,6 +104,10 @@ export async function inventaire(racine) {
   const ajouter = (genre, id, source, info = {}) => elements.push({ cle: `${genre}:${id}`, genre, id, source, info });
   try {
     for (const r of await routesDeclarees(racine, ctx)) if (r.methode !== 'ALL') ajouter('route', `${r.methode} ${r.chemin}`, r.fichier);
+    // 3.1 (lot 7, BK6) : /api/v1 (registre server/api-v1/routes.js), clés relatives à /api comme les autres
+    const { ROUTES } = await charger(racine, 'server/api-v1/routes.js');
+    ajouter('route', 'GET /v1/openapi.json', 'server/api-v1/index.js');
+    for (const r of ROUTES) ajouter('route', `${r.methode} /v1${r.chemin}`, 'server/api-v1/routes.js', { portee: r.portee });
     const { outils, prompts } = await connecteur(racine, ctx);
     for (const o of outils) ajouter('outil', o.nom, 'server/mcp', { titre: o.titre, lectureSeule: o.lectureSeule });
     for (const p of prompts) ajouter('prompt', p.nom, 'server/mcp', { titre: p.titre });

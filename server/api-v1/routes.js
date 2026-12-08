@@ -34,35 +34,37 @@ const resumeCampagne = (ctx, c, token) => ({ id: c.id, name: c.name, role: roleD
 
 // ------------------------------------------------------------ MJ lu comme un joueur (jeton sans la portée « gm »)
 // Les services lisent un MJ réduit comme un joueur, mais un joueur lit ce qu'il a écrit lui-même : un MJ garderait ainsi
-// ses propres secrets (entrées « gm », plans de séance, ambiances, suivants, jets « gm », créatures cachées qu'il a
-// ajoutées). Sans la portée « gm », /api/v1 les retire aussi : un robot à qui le MJ donne un jeton de lecture ne montre
-// rien de ce que les joueurs ne voient pas.
+// ses propres secrets (entrées « gm », plans de séance, ambiances, suivants, entrées ou morceaux de documents donnés à
+// certains joueurs seulement, jets « gm », créatures cachées qu'il a ajoutées). Sans la portée « gm », /api/v1 les retire
+// aussi : un robot à qui le MJ donne un jeton de lecture ne montre rien de plus que ce que voit la table (et ses notes
+// privées, comme pour tout joueur).
 const reduit = (r) => !!r.actor?.mjReduit;
-const secretMj = (e) => !!e && (e.visibility === 'gm' || GM_ONLY_TYPES.includes(e.type));
+/** Secret de MJ pour un MJ réduit : entrée « gm », type réservé au MJ, entrée « custom » qu'il a donnée à certains joueurs. */
+const secretMj = (r, e) => !!e && (e.visibility === 'gm' || GM_ONLY_TYPES.includes(e.type) || (e.visibility === 'custom' && e.ownerId === r.actor.userId));
 /** Identifiants d'entrées « secrètes du MJ » parmi `ids` (une requête). */
-function secretsParmi(ctx, cid, ids) {
+function secretsParmi(ctx, r, ids) {
   const uniques = [...new Set(ids.filter(Boolean).map(String))];
   if (!uniques.length) return new Set();
   const rows = ctx.db.prepare(`SELECT id FROM entries WHERE campaign_id = ? AND id IN (${uniques.map(() => '?').join(', ')})
-    AND (visibility = 'gm' OR type IN (${GM_ONLY_TYPES.map(() => '?').join(', ')}))`).all(cid, ...uniques, ...GM_ONLY_TYPES);
+    AND (visibility = 'gm' OR type IN (${GM_ONLY_TYPES.map(() => '?').join(', ')}) OR (visibility = 'custom' AND owner_id = ?))`).all(r.actor.campaignId, ...uniques, ...GM_ONLY_TYPES, r.actor.userId);
   return new Set(rows.map((x) => x.id));
 }
 /** Entrée lue avec les droits du jeton : 404 pour une entrée à la corbeille (on la remet depuis l'appli) et, si le jeton
  * n'a pas « gm », pour un secret du MJ. */
 function lireEntree(ctx, r, id) {
   const e = entries.get(ctx, r.actor, id);
-  if (e.deletedAt || (reduit(r) && secretMj(e))) throw notFound();
+  if (e.deletedAt || (reduit(r) && secretMj(r, e))) throw notFound();
   if (reduit(r)) {
-    const cache = secretsParmi(ctx, r.actor.campaignId, [...(e.links || []), ...(e.backlinks || []), ...(e.children || [])].map((x) => x.id));
+    const cache = secretsParmi(ctx, r, [...(e.links || []), ...(e.backlinks || []), ...(e.children || [])].map((x) => x.id));
     for (const k of ['links', 'backlinks', 'children']) if (Array.isArray(e[k])) e[k] = e[k].filter((x) => !cache.has(x.id) && !GM_ONLY_TYPES.includes(x.type));
   }
   return e;
 }
-/** Écrire un contenu de MJ (entrée « gm », type réservé au MJ) demande la portée « gm ». */
+/** Écrire un contenu de MJ (entrée « gm » ou « custom », type réservé au MJ) demande la portée « gm ». */
 function gardeEcritureMj(r, { type, visibility }) {
-  if (reduit(r) && (visibility === 'gm' || GM_ONLY_TYPES.includes(type))) throw scopeError('gm');
+  if (reduit(r) && (visibility === 'gm' || visibility === 'custom' || GM_ONLY_TYPES.includes(type))) throw scopeError('gm');
 }
-const sansSecretsListe = (r, items) => (reduit(r) ? items.filter((e) => !secretMj(e)) : items);
+const sansSecretsListe = (r, items) => (reduit(r) ? items.filter((e) => !secretMj(r, e)) : items);
 function combatLu(r, c) {
   if (!c || !reduit(r)) return c;
   const order = (c.order || []).filter((x) => !x.hidden).map((x) => (x.kind === 'pc' ? x : { ...x, hp: undefined, ac: undefined }));
@@ -178,7 +180,7 @@ export const ROUTES = [
     traiter: (ctx, r) => {
       const out = search(ctx, r.actor, r.query.q, { limit: r.query.limit, types: r.query.types, regles: false });
       if (reduit(r)) {
-        const cache = secretsParmi(ctx, r.actor.campaignId, (out.comments || []).map((c) => c.entryId));
+        const cache = secretsParmi(ctx, r, (out.comments || []).map((c) => c.entryId));
         out.entries = sansSecretsListe(r, out.entries || []);
         out.comments = (out.comments || []).filter((c) => !cache.has(c.entryId));
       }
@@ -244,7 +246,7 @@ export const ROUTES = [
     params: { cid: S.P.cid }, query: S.Q.activity, reponse: { statut: 200, schema: S.ListeActivite }, erreurs: [400, 401, 403, 404, 429],
     traiter: (ctx, r) => {
       const items = listActivity(ctx, r.actor, { limit: r.query.limit ?? 50, before: r.query.before });
-      const cache = reduit(r) ? secretsParmi(ctx, r.actor.campaignId, items.map((a) => a.entryId)) : new Set();
+      const cache = reduit(r) ? secretsParmi(ctx, r, items.map((a) => a.entryId)) : new Set();
       return { items: items.filter((a) => !cache.has(a.entryId) && !(reduit(r) && GM_ONLY_TYPES.includes(a.entryType))).map(S.activite) };
     },
   },
