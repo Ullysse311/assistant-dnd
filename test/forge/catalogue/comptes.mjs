@@ -262,6 +262,8 @@ export const cas = [
     verifie_par: [
       'QA4',
       'unit:test/server/api-v1.test.js',
+      'unit:test/web/jetons-api.test.js',
+      'e2e:test_api_v1.py',
     ],
   },
   {
@@ -294,6 +296,7 @@ export const cas = [
       'QA4',
       'QA5',
       'unit:test/server/api-v1.test.js',
+      'e2e:test_api_v1.py',
     ],
   },
   {
@@ -321,6 +324,7 @@ export const cas = [
     verifie_par: [
       'QA4',
       'unit:test/server/api-v1.test.js',
+      'e2e:test_api_v1.py',
     ],
   },
 ];
