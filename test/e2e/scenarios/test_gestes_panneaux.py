@@ -161,6 +161,8 @@ def t_appui_long_wiki(b):
         labels = pJ.eval_on_selector_all('dialog.sheet[open] .gp-menu [data-gp-i]', 'els => els.map((e) => e.textContent.trim())')
         assert labels[:1] == ['Publier au groupe'] and 'Ouvrir' in labels and 'Copier le lien' in labels and 'Ouvrir dans une autre fenêtre' in labels, labels
         assert 'Ouvrir à côté' not in labels, 'pas de panneau latéral au téléphone'
+        # le titre de la feuille est le nom de la carte (pas tout son texte)
+        assert pJ.get_attribute('dialog.sheet[open] .gp-menu', 'aria-label') == 'Actions : Le grand chêne', pJ.get_attribute('dialog.sheet[open] .gp-menu', 'aria-label')
         shot(pJ, 'gp-menu-wiki')
         pJ.click('dialog.sheet[open] .gp-menu [data-gp-i]:has-text("Publier au groupe")')
         # première publication : la confirmation commune
@@ -226,6 +228,7 @@ def t_panneau(b):
         labels = pJ.eval_on_selector_all('.gp-menu-p [data-gp-i]', 'els => els.map((e) => e.textContent.trim())')
         assert 'Ouvrir à côté' in labels and 'Publier au groupe' in labels, labels
         assert pJ.evaluate("document.activeElement?.matches('.gp-menu-p [data-gp-i]')"), 'focus dans le menu'
+        assert pJ.inner_text('.gp-menu-p .gp-menu-t') == 'Aubergiste Brunehaut', pJ.inner_text('.gp-menu-p .gp-menu-t')
         shot(pJ, 'gp-clic-droit')
         pJ.keyboard.press('Escape')
         assert not pJ.query_selector('.gp-menu-p'), 'Échap ferme le menu'
@@ -258,6 +261,8 @@ def t_panneau(b):
         frame = pJ.frame(url=lambda u: 'panneau=1' in u)
         pJ.wait_for_function("(() => { const f = document.querySelector('#panneau-gp iframe'); try { return f.contentWindow.location.hash.includes('/regles/sort/acid-arrow') } catch (e) { return false } })()", timeout=10000)
         assert '/fiche/' in pJ.evaluate('location.hash'), 'la fiche reste affichée'
+        # l'onglet prend le nom de la règle ouverte (le détail), pas le titre de l'écran des règles
+        pJ.wait_for_function("document.querySelector('#panneau-gp .gp-pn-t[aria-selected=\"true\"]')?.textContent.includes('Acid Arrow')", timeout=8000)
         settle(pJ, 800)
         shot(pJ, 'gp-panneau-deux-onglets')
         # onglets au clavier : flèche gauche → la page du wiki

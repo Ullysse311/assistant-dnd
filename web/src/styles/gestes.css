@@ -24,7 +24,7 @@
 .gp-bande.pret .ic { transform: scale(1.15); transition: transform var(--mvt-duree-court) var(--mvt-courbe-rebond); }
 
 /* tirer pour actualiser : pastille sous l'en-tête */
-.gp-tirer { position: fixed; z-index: 40; top: calc(var(--top-h, 56px) + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 8px;
+.gp-tirer { position: fixed; z-index: 40; top: calc(var(--top-h, 56px) + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
   padding: 7px 14px 7px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   box-shadow: var(--prof-2, var(--shadow)); font-size: .86rem; pointer-events: none; opacity: 0; transform: translate(-50%, -48px); }
 .gp-tirer-r { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; color: var(--brand); }

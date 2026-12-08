@@ -65,9 +65,12 @@ export function cibleMenu(el) {
 }
 const libelle = (b) => String(b.getAttribute('aria-label') || b.getAttribute('title') || b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
 const visible = (b) => !!(b.offsetParent || b.getClientRects().length);
+const TITRES = ['.wk-card-t', '.t', 'h2', 'h3', 'b', 'strong', 'a']; // par ordre de préférence (pas l'ordre du document)
 function titreDe(el) {
-  const h = el.matches('a') ? el : el.querySelector('.wk-card-t, .t, h2, h3, b, strong, a');
-  const s = String((h || el).innerText || (h || el).textContent || '').replace(/\s+/g, ' ').trim();
+  let h = null;
+  for (const sel of el.matches('a') ? TITRES.slice(0, 4) : TITRES) if ((h = el.querySelector(sel))) break;
+  h ||= el;
+  const s = String(h.innerText || h.textContent || '').replace(/\s+/g, ' ').trim();
   return s.length > 60 ? s.slice(0, 58) + '…' : s;
 }
 

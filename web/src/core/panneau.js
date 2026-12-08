@@ -265,8 +265,9 @@ function installEnfant() {
   const dire = (msg) => { if (parentOk()) { try { window.parent.postMessage(msg, ORIGINE()); } catch (e) { /* */ } } };
   let dernier = '';
   onAfterRender(() => {
-    const h1 = document.querySelector('#view h1');
-    const titre = (h1?.textContent || document.title || '').replace(/\s+/g, ' ').trim();
+    // le détail ouvert dans l'écran (une règle du compendium) avant le titre de l'écran
+    const h = document.querySelector('#view #ou-det-h') || document.querySelector('#view h1');
+    const titre = (h?.textContent || document.title || '').replace(/\s+/g, ' ').trim();
     const sig = `${titre}|${location.hash}`;
     if (sig === dernier) return;
     dernier = sig;
