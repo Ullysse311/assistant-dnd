@@ -27,6 +27,7 @@ import { cleanRolls, validFormula, ROLL_LIMITS, ROLL_KINDS } from '../savedrolls
 import { normalizeCreatures } from '../creatures.js';
 import { CREATURE_ACTIONS } from './creatures.js';
 import { CHRONICLE_ACTIONS } from './chronicle.js'; // 2.8 (J7) : chronique du personnage
+import { REACTION_ACTIONS } from './reactions.js'; // 3.0 (JO3) : réactions proposées hors tour
 import { moteurIncremental } from './incremental.js'; // 2.13 (BK10) : calcul incrémental de derive()
 import { isClassicRuleset, isClassicId, classicSheetInfo, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
 
@@ -2029,7 +2030,7 @@ H.feature = featureAction(featureTools);
 H.xp = xpAction({ M, fail, num });
 // ------------------------------------------------------------ actions des modules sorts et progression (spells.js, progression.js)
 // Chaque module décrit ses actions { name, fr, en, args, run(s, a, ctx, api) } ; elles passent par apply() comme les autres.
-const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS, ...CHRONICLE_ACTIONS]; // 2.5 (J3) : créatures ; 2.8 (J7) : chronique
+const EXT_ACTIONS = [...SPELL_ACTIONS, ...PROGRESSION_ACTIONS, ...CREATURE_ACTIONS, ...CHRONICLE_ACTIONS, ...REACTION_ACTIONS]; // 2.5 (J3) : créatures ; 2.8 (J7) : chronique ; 3.0 (JO3) : réactions
 const EXT_API = Object.freeze({ H, M, num, derive, sync, log: combatLog, speciesSpells });
 for (const x of EXT_ACTIONS) H[x.name] = (s, a, ctx) => x.run(s, a, ctx, EXT_API);
 

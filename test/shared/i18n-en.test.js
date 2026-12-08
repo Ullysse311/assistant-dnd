@@ -164,6 +164,11 @@ const SCENARIOS = [
   ['chronicle', () => base(), { op: 'hide', key: 'fall:12' }],
   ['chronicle', () => after(base(), ['chronicle', { op: 'hide', key: 'fall:12' }]), { op: 'show', key: 'fall:12' }],
   ['chronicle', () => base(), { op: 'note', key: 'level:5', text: 'The storm night' }],
+  // 3.0 (JO3) : réactions proposées hors tour, appliquées sur le geste du joueur
+  ['reaction', () => after(base(), ['spellAdd', { spell: { id: 'shield', n: 'Shield', fr: 'Bouclier', lvl: 1 }, classId: 'wizard', prepared: true }], ['combatStart', {}]), { id: 'shield' }],
+  ['reaction', () => base({ classes: [{ id: 'rogue', level: 5 }] }), { id: 'uncanny-dodge', parts: [{ n: 9, type: 'slashing' }] }],
+  ['reaction', () => base({ classes: [{ id: 'monk', level: 3 }], abilities: { dex: 16 } }), { id: 'deflect', parts: [{ n: 12, type: 'piercing' }], roll: 4 }],
+  ['reaction', () => after(fighter(5), ['combatStart', {}], ['combatFlag', { key: 'reaction', on: true }]), { id: 'opportunity' }],
 ];
 
 test('chaque action de ACTIONS a au moins un scénario bilingue', () => {

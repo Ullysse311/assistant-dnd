@@ -349,6 +349,8 @@ export function acInfo(s, md, opts) {
     }
   }
   if (s.acBonus) P('Other AC bonus', 'Autre bonus de CA', s.acBonus, 'legacy');
+  // 3.0 (JO3) : sort Shield pris en réaction (effet « shield-spell », jusqu'au début du prochain tour) : +5 CA
+  if ((s.effects || []).some((e) => e && e.feature === 'shield-spell')) P('Shield (spell)', 'Bouclier (sort)', 5, 'spell');
   for (const p of opts.bonuses?.parts || []) parts.push({ ...p, kind: 'bonus' });
   const value = parts.reduce((t, p) => t + (Number(p.value) || 0), 0);
   return { value, parts, warnings, armor, shield, trained: !(armor && tr.known && !tr.armor.has(armor.type)) && !(classic && shield && tr.known && !tr.armor.has('shield')) };
