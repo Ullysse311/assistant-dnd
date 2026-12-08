@@ -232,7 +232,7 @@ function lootTab(ctx) {
   const list = (q.data?.items || []).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const can = W.canCreate(ctx);
   const add = can ? `<button type="button" class="btn primary" data-a="wk-loot-new">${icon('plus')}<span>${th('wiki.loot.new')}</span></button>` : '';
-  if (!list.length) return W.emptyHtml(ctx, t('wiki.loot.empty'), add);
+  if (!list.length) return W.emptyHtml(ctx, t('wiki.loot.empty'), add, t('wiki.loot.empty.ex'));
   const me = ctx.me?.id;
   const open = list.filter((l) => !l.data?.settled && (l.data?.participants || []).includes(me));
   const owed = open.reduce((s, l) => s + lootSplit(ctx, l).shareCp, 0);
@@ -248,7 +248,7 @@ function stashTab(ctx) {
   const list = (q.data?.items || []).filter((x) => x.visibility === 'group' || x.mine);
   const can = W.canCreate(ctx);
   const create = can ? `<button type="button" class="btn primary" data-a="wk-stash-new">${icon('plus')}<span>${th('wiki.stash.new')}</span></button>` : '';
-  if (!list.length) return W.emptyHtml(ctx, t('wiki.stash.empty', { guild: W.guildName(ctx) }), create);
+  if (!list.length) return W.emptyHtml(ctx, t('wiki.stash.empty', { guild: W.guildName(ctx) }), create, t('wiki.stash.empty.ex'));
   const holders = [['', t('wiki.stash.noHolder')], ['guild', W.guildName(ctx)], ...W.useChars(ctx).map((c) => [c.id, c.name]), ...W.players(ctx).map((m) => [m.id, m.displayName || m.username])];
   return list.map((st) => {
     const items = st.data?.items || [];

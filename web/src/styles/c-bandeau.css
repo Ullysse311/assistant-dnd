@@ -1,0 +1,25 @@
+/* Composant « bandeau » (3.0, VP1) : bandeaux d'information dans la page (.banner, .banner.warn|bad|ok) et messages
+   éphémères (#toasts, .toast, action « Annuler »). Définitions reprises telles quelles de base.css (même cascade), puis la
+   couche « Atelier » : filet d'état sur le bord de début, profondeur 3 des messages. */
+.banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); background: var(--surface2); color: var(--ink); }
+.banner.warn { background: var(--warn-soft); } .banner.bad { background: var(--bad-soft); } .banner.ok { background: var(--ok-soft); }
+.banner > .ic { margin-top: 2px; }
+.banner > .btn { flex: none; } /* un bouton du bandeau garde sa largeur : c'est le texte qui passe à la ligne */
+.banner.warn > .ic { color: var(--warn); } .banner.bad > .ic { color: var(--bad); } .banner.ok > .ic { color: var(--ok); }
+
+#toasts { position: fixed; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + 14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; width: min(560px, calc(100vw - 24px)); pointer-events: none; }
+.bare ~ #toasts { bottom: 20px; }
+@media (min-width: 900px) { #toasts { bottom: 20px; left: auto; right: 20px; transform: none; width: min(440px, calc(100vw - 300px)); } }
+@media (max-width: 899px) { #toasts > :not(:last-child) { display: none; } }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--surface); padding: 6px 6px 6px 14px; border-radius: 14px; box-shadow: var(--elev-2); animation: up var(--dur-2) var(--ease); font-weight: 700; font-family: var(--font-body); min-height: 52px; }
+/* « Annuler » : l'action du message, bien visible (soulignée, plus grasse) */
+.toast .toast-a { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; flex: none; }
+.toast-t { flex: 1; }
+.toast.warn { background: var(--warn); color: var(--on-solid); } .toast.error, .toast.danger { background: var(--bad); color: var(--on-solid); } .toast.ok { background: var(--ok); color: var(--on-solid); }
+.toast .btn { color: inherit; border-color: currentColor; background: transparent; min-height: 44px; }
+.toast .iconbtn { color: inherit; }
+.toast.out { opacity: 0; transform: translateY(8px); transition: opacity var(--dur-2), transform var(--dur-2); }
+
+/* ---- Atelier (3.0) : un bandeau d'état porte un filet de sa couleur au bord de début ; un message flotte (profondeur 3) */
+.banner.warn { box-shadow: inset 3px 0 0 var(--warn); } .banner.bad { box-shadow: inset 3px 0 0 var(--bad); } .banner.ok { box-shadow: inset 3px 0 0 var(--ok); }
+.toast { box-shadow: var(--prof-3); }

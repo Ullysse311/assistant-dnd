@@ -121,7 +121,7 @@ export default {
           <label class="wk-sel"><span>${th('wiki.q.participant')}</span><select data-a="wk-q-who"><option value="">${th('wiki.filter.anyone')}</option>${people.map((m) => `<option value="${esc(m.id)}"${u.who === m.id ? ' selected' : ''}>${esc(m.displayName || m.username)}</option>`).join('')}</select></label>
         </div></section>`;
     if (!total) {
-      return head + W.subnav(ctx, 'quetes') + W.emptyHtml(ctx, t('wiki.q.empty'), canNew ? `<button type="button" class="btn primary" data-a="wk-q-new">${icon('plus')}<span>${th('wiki.q.new')}</span></button>` : '');
+      return head + W.subnav(ctx, 'quetes') + W.emptyHtml(ctx, t('wiki.q.empty'), canNew ? `<button type="button" class="btn primary" data-a="wk-q-new">${icon('plus')}<span>${th('wiki.q.new')}</span></button>` : '', t('wiki.q.empty.ex'));
     }
     const seg = `<div class="seg full wk-colseg" role="radiogroup" aria-label="${th('wiki.q.columns')}" data-key="colseg">${STATUS.map((s) => `<label><input type="radio" name="wkcol" value="${s}" data-a="wk-q-col"${s === col ? ' checked' : ''}><span>${th('w.quetes.status.' + s)} <b class="num">${by[s].length}</b></span></label>`).join('')}</div>`;
     const cols = STATUS.map((s) => `<section class="wk-col${s === col ? ' on' : ''}" data-status="${s}" aria-labelledby="wk-col-${s}" data-key="col-${s}">

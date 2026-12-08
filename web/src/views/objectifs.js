@@ -24,7 +24,7 @@ function quests(ctx, items) {
       ${e.body ? `<div class="prose">${ctx.md(e.body)}</div>` : ''}
       <div class="row between"><span class="seg sm" role="radiogroup" aria-label="${th('espace.goal.status')}">${STATUSES.map((s) => `<label><input type="radio" name="st-${esc(e.id)}" value="${s}" data-a="o-status" data-id="${esc(e.id)}"${status(e) === s ? ' checked' : ''}><span>${th('espace.goal.st.' + s)}</span></label>`).join('')}</span>
         <span class="row nowrap"><button type="button" class="iconbtn sm" data-a="o-edit" data-id="${esc(e.id)}" aria-label="${th('dash.edit')}">${icon('edit')}</button><button type="button" class="iconbtn sm" data-a="o-del" data-id="${esc(e.id)}" aria-label="${th('espace.note.trash')}">${icon('trash')}</button></span></div></li>`).join('')}</ul>`
-    : `<div class="card empty" data-key="qnone"><p>${icon('quest')}</p><p>${th('espace.goal.questNone')}</p></div>`}`;
+    : `<div class="card empty c-vide" data-key="qnone"><p>${icon('quest')}</p><p class="c-vide-t">${th('espace.goal.questNone')}</p><p class="c-vide-ex">${th('espace.goal.questNone.ex')}</p></div>`}`;
 }
 
 function reminders(ctx, items) {

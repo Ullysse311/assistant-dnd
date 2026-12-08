@@ -64,7 +64,13 @@ web/
   src/i18n/           fr.js, en.js et parts/<sujet>.js (textes {fr, en} par sujet, à parité)
   src/views/          une vue par écran (auto-enregistrées via src/views/index.js)
   src/widgets/        modules du tableau de bord (auto-enregistrés via src/widgets/index.js)
-  src/themes/         un fichier CSS par thème (variables), + base.css
+  src/themes/         3.0 : un fichier CSS par famille de thèmes (registre, registre-nuit, grimoire, atlas, forge, feerique, taverne,
+                      antre-mj : variables en OKLCH, matière, polices, puis les teintes de chaque thème de la famille) + base.css
+                      (jetons communs, jetons « Atelier » : profondeur, grille de 4 px, échelle fluide, grains). Famille d'un thème :
+                      THEMES[].famille dans core/theme.js. Charte : docs/DIRECTION_ARTISTIQUE.md
+  src/styles/c-*.css  composants du système de design (bouton, carte, feuille, jauge, puce, onglet, ruban, champ, liste, bandeau,
+                      ornement, vide) appliqués aux classes existantes ; page de démonstration #/atelier (views/atelier.js)
+                      ; états vides et erreurs utiles : views/_vide.js + core/erreurs-aide.js
   data/               données SRD (copiées de tobinhq/data)
 test/
   server/*.test.js    tests API et permissions (node:test, serveur en mémoire)

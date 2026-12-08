@@ -10,6 +10,7 @@ import { t, th, getLang } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
 import { store } from '../core/store.js';
 import { registerGlobalActions } from '../core/actions.js';
+import { videHtml, erreurHtml, exempleDe } from './_vide.js';
 import { refUrl, currentRuleset, currentRulesetInfo, currentCampaignId, homebrewOnly } from '../core/ruleset.js';
 
 // ------------------------------------------------------------ icônes (24×24, trait, dessins originaux)
@@ -72,13 +73,12 @@ export function head(ctx, titleKey, introKey, tools = '', iconName = '') {
 export const skel = (n = 3) => `<div class="card" aria-busy="true" aria-label="${th('mj.loading')}">${Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[60, 90, 75, 40][i % 4]}%"></span>`).join('')}</div>`;
 export const skelLines = (n = 2) => Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[70, 90, 55][i % 3]}%"></span>`).join('');
 export function errBox(ctx, err, key = '') {
-  return `<div class="banner bad" role="alert"${key ? ` data-key="${esc(key)}"` : ''}>${ctx.icon('x')}<div class="grow"><b>${ctx.th('mj.err.load')}</b><div class="small">${esc(err?.message || '')}</div>
-    <button type="button" class="btn sm" data-a="mj-retry">${ctx.icon('refresh')}<span>${ctx.th('ui.retry')}</span></button></div></div>`;
+  return erreurHtml(err, { forme: 'bandeau', key, retry: { a: 'mj-retry' } });
 }
 // 2.10 (revue) : « Réessayer » relit ce qui a échoué (l'écran ne connaît pas toujours la clé de sa donnée)
 registerGlobalActions({ 'mj-retry': () => store.retryFailed() });
 export function emptyBox(ctx, textKey, btn = '', vars) {
-  return `<div class="empty mj-empty"><p>${ctx.th(textKey, vars)}</p>${btn}</div>`;
+  return videHtml({ texte: ctx.t(textKey, vars), exemple: exempleDe(textKey, vars), action: btn, sujet: 'mj', cls: 'mj-empty', key: '', carte: false });
 }
 /** Écran réservé au MJ (lien direct d'un joueur) : rien n'est chargé. */
 export function gmOnly(ctx) {

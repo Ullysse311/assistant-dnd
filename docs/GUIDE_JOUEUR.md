@@ -234,7 +234,7 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 ## 8. Réglages utiles
 <!-- aide: settings -->
 
-- **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
+- **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage ; 3.0 : les thèmes sont rangés en huit familles, chacune avec sa matière, ses polices et ses ornements, et chaque thème y garde sa couleur ; le lien **Atelier des thèmes**, ici ou dans l'Aide, montre chaque bouton, carte, jauge ou bandeau dans les huit familles, de jour et à la bougie), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3), **Tes données** et **Supprimer mon compte** (ci-dessous).
 - **Profil** : ton nom affiché, **Ma couleur** (elle te repère auprès des autres : dés, présence, carte), la **Langue** de l'appli (français ou anglais), ton **Mot de passe**.

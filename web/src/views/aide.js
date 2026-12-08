@@ -153,10 +153,13 @@ function classicCards(ctx) {
 
 const head1 = (ctx, title, sub = '') => `<header class="view-h" data-key="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
 
+// 3.0 (VP1) : l'Atelier, chaque composant dans les huit familles de thèmes (#/atelier)
+const atelierCard = (ctx) => `<section class="card" aria-labelledby="aide-atelier" data-key="atelier"><div class="card-h"><h2 id="aide-atelier">${ctx.icon('brush')}${ctx.th('atelier.lien')}</h2></div>
+    <p>${ctx.th('atelier.lien.desc')}</p><a class="btn" href="#/atelier">${ctx.th('atelier.title')}</a></section>`;
 function homeHtml(ctx, index, q) {
   const col = `${firstStepsCard(ctx)}${newsCard(ctx, index)}`;
   return `${head1(ctx, ctx.th('outils.help.title'), ctx.th('aide.intro'))}${searchBox(ctx)}
-    <div class="ou-help aide-home" data-key="home">${col ? `<div class="aide-col" data-key="col">${col}</div>` : ''}${tutosCard(ctx)}${guidesCard(ctx, index, q)}${classicCards(ctx)}</div>`;
+    <div class="ou-help aide-home" data-key="home">${col ? `<div class="aide-col" data-key="col">${col}</div>` : ''}${tutosCard(ctx)}${guidesCard(ctx, index, q)}${classicCards(ctx)}${atelierCard(ctx)}</div>`;
 }
 
 // ------------------------------------------------------------ guide et chapitre

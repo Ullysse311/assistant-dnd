@@ -1,32 +1,41 @@
-/* L'antre du MJ (sérieux) : chêne sombre, cire à cacheter rouge, lueur de bougie et parchemin ; ton mystérieux.
-   Table de chêne au fond, feuillets de parchemin pour les cartes, emblème en sceau de cire.
-   Même jeu de variables que les thèmes de la planche Claude Design. */
-.theme-antre-mj {
+/* Famille « Antre du MJ » (3.0) : table de chêne sombre, feuillets de parchemin à la bougie, cire à cacheter. Fond en
+   bois, cartes de parchemin, emblème en cachet de cire, rangée de cachets sous l'en-tête. Titres en Almendra SC (grands
+   titres seulement), texte en Crimson Pro.
+   Thèmes : L'antre du MJ (cire rouge, bougie), John (vert forêt, argent ; en-tête de sous-bois). */
+.theme-antre-mj, .theme-john {
   color-scheme: light;
-  --bg: #1a120c;
-  --texture: radial-gradient(ellipse at 85% 6%, rgba(255,176,80,.20), transparent 42%), radial-gradient(ellipse at 10% 100%, rgba(142,27,27,.16), transparent 45%), repeating-linear-gradient(92deg, #22170f 0 2px, #1c130d 2px 9px, #1f150e 9px 13px);
-  --surface: #f1e4c6; --surface2: #e6d4ad;
-  --ink: #2a1a10; --muted: #5b4330; --line: #c8ad7e;
-  --bg-ink: #f1e4c6; --bg-muted: #d9c39a;
-  --bg-brand: #f0b350; --bg-bad: #ff8a7a; /* liens et danger posés sur le chêne sombre */
-  --brand: #8e1b1b; --brand-ink: #fff4e2; --accent: #f0b350;
-  --good: #2f6a39; --ok: #2a6033; --warn: #714a00; --bad: #9e1c1c; --on-solid: #ffffff;
-  --chip: #ead9b3; --chip-ink: #3a2414;
-  --font-title: "Almendra SC", "Almendra", Georgia, serif; --title-weight: 400;
-  --font-body: "Crimson Pro", "Crimson Text", Georgia, serif; --body-size: 17px;
+  --teinte-tete: 55; --chroma-tete: .03;
+  --bg: oklch(.19 .018 58);
+  --matiere: var(--grain-bois);
+  --texture: var(--matiere), radial-gradient(ellipse at 85% 6%, oklch(.8 .13 75 / .2), transparent 42%), radial-gradient(ellipse at 10% 100%, oklch(.42 .15 var(--teinte) / .16), transparent 45%), repeating-linear-gradient(92deg, oklch(.225 .022 58) 0 2px, oklch(.2 .019 58) 2px 9px, oklch(.21 .02 58) 9px 13px);
+  --surface: oklch(.921 .042 87.4); --surface2: oklch(.875 .055 86);
+  --matiere-carte: var(--grain-parchemin);
+  --ink: oklch(.236 .031 53); --muted: oklch(.4 .045 59); --line: oklch(.76 .07 81);
+  --bg-ink: oklch(.921 .042 87.4); --bg-muted: oklch(.825 .06 83);
+  --bg-brand: oklch(.82 var(--chroma-2) var(--teinte-2)); --bg-bad: oklch(.78 .12 28);
+  --brand: oklch(.4 var(--chroma) var(--teinte)); --brand-ink: oklch(.97 .02 80);
+  --accent: oklch(.78 var(--chroma-2) var(--teinte-2));
+  --good: oklch(.48 .11 145); --ok: oklch(.46 .11 145); --warn: oklch(.46 .1 70); --bad: oklch(.45 .16 27); --on-solid: oklch(.995 0 0);
+  --chip: oklch(.89 .053 87); --chip-ink: oklch(.3 .04 55);
+  --font-title: "Almendra SC", Georgia, serif; --title-weight: 400; --font-titre-petit: var(--font-body); --titre-petit-graisse: 700;
+  --font-body: "Crimson Pro", Georgia, serif; --body-size: 17px; --libelle-chasse: 4.9;
+  --font-num: "Crimson Pro", Georgia, serif; --font-sc: "Almendra SC", Georgia, serif;
   --radius: 3px;
-  --shadow: 0 2px 0 #0d0805, 0 12px 26px rgba(0,0,0,.55), 0 0 30px rgba(240,179,80,.08);
-  --border: 1px solid #c8ad7e;
-  --header-bg: linear-gradient(180deg, #2a1c12, #170f0a); --header-ink: #f3dcb0;
-  --header-edge: radial-gradient(circle at 50% 30%, #a32020 0 3px, #8e1b1b 3px 4px, transparent 4.5px) 0 0 / 20px 7px, linear-gradient(#170f0a, #170f0a);
-  --emblem-bg: #8e1b1b; --motif-color: #f3dcb0;
-  --tab-bg: #170f0a; --tab-ink: #d9c39a; --tab-on: #f0b350;
-  --nav-bg: #22170f; --nav-ink: #f1e4c6;
-  --priv-border: 2px dashed #8e1b1b; --priv-bg: #f6ead0;
+  --ombre: oklch(.08 .02 50); --reflet: inset 0 1px 0 oklch(1 0 0 / .4);
+  --shadow: var(--reflet), 0 2px 0 oklch(.14 .015 50), var(--prof-1), 0 0 30px oklch(.8 .13 75 / .08);
+  --border: 1px solid var(--line);
+  --header-bg: linear-gradient(180deg, oklch(.29 var(--chroma-tete) var(--teinte-tete)), oklch(.22 var(--chroma-tete) var(--teinte-tete))); --header-ink: oklch(.9 .06 80);
+  --header-edge: radial-gradient(circle at 50% 30%, oklch(.48 .16 var(--teinte)) 0 3px, var(--brand) 3px 4px, transparent 4.5px) 0 0 / 20px 7px, linear-gradient(oklch(.2 .02 55), oklch(.2 .02 55)); --edge-h: 7px;
+  --emblem-bg: var(--brand); --motif-color: oklch(.93 .05 80);
+  --tab-bg: oklch(.21 .02 55); --tab-ink: var(--bg-muted); --tab-on: var(--bg-brand);
+  --nav-bg: oklch(.25 .02 55); --nav-ink: var(--bg-ink);
+  --priv-border: 2px dashed var(--brand); --priv-bg: oklch(.945 .035 85);
   --portrait-radius: 50%;
-  --focus: #8e1b1b; --focus-halo: #f0b350; --chrome: #2a1c12;
-  --edge-h: 7px;
+  --focus: var(--brand); --focus-halo: var(--accent); --chrome: oklch(.29 var(--chroma-tete) var(--teinte-tete));
+  --seal: var(--brand); --ornament: oklch(.5 .09 70); --or: oklch(.74 .12 80);
 }
-/* l'emblème est un sceau de cire : liseré foncé plutôt que clair */
-.theme-antre-mj .emblem { box-shadow: 0 0 0 2px #5e1010, 0 0 0 3px rgba(240,179,80,.35); }
-.theme-antre-mj .rail .rail-i[aria-current="page"] { box-shadow: 0 0 18px rgba(240,179,80,.18); }
+.theme-antre-mj { --teinte: 27; --chroma: .15; --teinte-2: 75; --chroma-2: .13; }
+.theme-john { --teinte: 157; --chroma: .085; --teinte-2: 150; --chroma-2: .035; --teinte-tete: 157; --chroma-tete: .05; }
+/* l'emblème est un cachet de cire : liseré foncé plutôt que clair ; l'espace courant s'éclaire à la bougie */
+:is(.theme-antre-mj, .theme-john) .emblem { box-shadow: 0 0 0 2px oklch(.3 .1 var(--teinte)), 0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent); }
+:is(.theme-antre-mj, .theme-john) .rail .rail-i[aria-current="page"] { box-shadow: 0 0 18px oklch(.8 .13 75 / .18); }

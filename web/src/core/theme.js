@@ -3,35 +3,41 @@
    ici seulement les métadonnées (groupe, emblème) et l'application. */
 
 /** Les thèmes : Registre et Registre de nuit (2.0, par défaut), puis les 18 de la 1.x (14 de la planche Claude Design,
-    John, l'antre du MJ, clair et sombre). group : neutre | serieux | decale | perso. motif : emblème (icons.js). */
+    John, l'antre du MJ, clair et sombre). group : neutre | serieux | decale | perso (2.x, gardé). motif : emblème (icons.js).
+    famille (3.0, docs/DIRECTION_ARTISTIQUE.md) : chaque thème est une famille + une couleur d'accent ; la famille porte le
+    nom de son thème chef de file, qui est aussi le nom de son fichier de styles (src/themes/<famille>.css). */
 export const THEMES = [
-  { id: 'registre', group: 'neutre', motif: 'sceau', dark: false },
-  { id: 'registre-nuit', group: 'neutre', motif: 'sceau', dark: true },
-  { id: 'clair', group: 'neutre', motif: 'blason', dark: false },
-  { id: 'sombre', group: 'neutre', motif: 'blason', dark: true },
-  { id: 'grimoire', group: 'serieux', motif: 'livre', dark: false },
-  { id: 'atlas', group: 'serieux', motif: 'boussole', dark: false },
-  { id: 'forge', group: 'serieux', motif: 'enclume', dark: true },
-  { id: 'feerique', group: 'serieux', motif: 'lune', dark: true },
-  { id: 'antre-mj', group: 'serieux', motif: 'bougie', dark: false },
-  { id: 'taverne', group: 'decale', motif: 'chope', dark: true },
-  { id: 'atelier-lefty', group: 'decale', motif: 'botte', dark: false },
-  { id: 'mimique', group: 'decale', motif: 'coffre', dark: false },
-  { id: 'tobin', group: 'perso', motif: 'crochets', dark: true },
-  { id: 'mass-baf', group: 'perso', motif: 'baguette', dark: false },
-  { id: 'aldwyn', group: 'perso', motif: 'lampe', dark: false },
-  { id: 'saz', group: 'perso', motif: 'totem', dark: false },
-  { id: 'alyiosha', group: 'perso', motif: 'oeil', dark: true },
-  { id: 'joe', group: 'perso', motif: 'spirale', dark: true },
-  { id: 'buttercup', group: 'perso', motif: 'fleur', dark: false },
-  { id: 'john', group: 'perso', motif: 'feuille', dark: false },
+  { id: 'registre', group: 'neutre', motif: 'sceau', dark: false, famille: 'registre' },
+  { id: 'registre-nuit', group: 'neutre', motif: 'sceau', dark: true, famille: 'registre-nuit' },
+  { id: 'clair', group: 'neutre', motif: 'blason', dark: false, famille: 'registre' },
+  { id: 'sombre', group: 'neutre', motif: 'blason', dark: true, famille: 'registre-nuit' },
+  { id: 'grimoire', group: 'serieux', motif: 'livre', dark: false, famille: 'grimoire' },
+  { id: 'atlas', group: 'serieux', motif: 'boussole', dark: false, famille: 'atlas' },
+  { id: 'forge', group: 'serieux', motif: 'enclume', dark: true, famille: 'forge' },
+  { id: 'feerique', group: 'serieux', motif: 'lune', dark: true, famille: 'feerique' },
+  { id: 'antre-mj', group: 'serieux', motif: 'bougie', dark: false, famille: 'antre-mj' },
+  { id: 'taverne', group: 'decale', motif: 'chope', dark: true, famille: 'taverne' },
+  { id: 'atelier-lefty', group: 'decale', motif: 'botte', dark: true, famille: 'taverne' },
+  { id: 'mimique', group: 'decale', motif: 'coffre', dark: true, famille: 'taverne' },
+  { id: 'tobin', group: 'perso', motif: 'crochets', dark: true, famille: 'forge' },
+  { id: 'mass-baf', group: 'perso', motif: 'baguette', dark: false, famille: 'grimoire' },
+  { id: 'aldwyn', group: 'perso', motif: 'lampe', dark: false, famille: 'atlas' },
+  { id: 'saz', group: 'perso', motif: 'totem', dark: false, famille: 'atlas' },
+  { id: 'alyiosha', group: 'perso', motif: 'oeil', dark: true, famille: 'registre-nuit' },
+  { id: 'joe', group: 'perso', motif: 'spirale', dark: true, famille: 'feerique' },
+  { id: 'buttercup', group: 'perso', motif: 'fleur', dark: false, famille: 'grimoire' },
+  { id: 'john', group: 'perso', motif: 'feuille', dark: false, famille: 'antre-mj' },
 ];
+/** Les huit familles (3.0), dans l'ordre du choix du thème : claires puis sombres. */
+export const FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne'];
 export const GROUPS = ['neutre', 'serieux', 'decale', 'perso'];
 const BY_ID = new Map(THEMES.map((x) => [x.id, x]));
 export const themeInfo = (id) => BY_ID.get(id) || BY_ID.get('registre');
 /** Thèmes du mode « Automatique » (2.0) : Registre le jour, Registre de nuit quand l'appareil est en mode sombre. */
 export const AUTO = { light: 'registre', dark: 'registre-nuit' };
 export const isTheme = (id) => BY_ID.has(id);
+/** Famille d'un thème (3.0) ; thème inconnu : Registre. */
+export const familleOf = (id) => themeInfo(id).famille;
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 let current = null;
@@ -58,10 +64,18 @@ export function apply(prefsOrId, character = null) {
   for (const c of Array.from(root.classList)) if (c.startsWith('theme-')) root.classList.remove(c);
   root.classList.add('theme-' + id);
   root.dataset.dark = themeInfo(id).dark ? '1' : '0';
+  root.dataset.famille = themeInfo(id).famille;
   current = id;
   syncChrome();
+  syncIcon(themeInfo(id).famille);
   for (const fn of listeners) fn(id);
   return id;
+}
+/** Icône de l'onglet aux couleurs de la famille (3.0, VP16 : web/icons/famille-<id>.svg). L'appli installée garde l'icône
+    commune du manifeste (le manifeste est le même pour tous). */
+function syncIcon(f) {
+  const link = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+  if (link && FAMILLES.includes(f)) link.setAttribute('href', `icons/famille-${f}.svg`);
 }
 /** Couleur de la barre du navigateur (meta theme-color) : celle du thème, assombrie par l'ambiance de nuit. */
 function syncChrome() {
@@ -72,7 +86,9 @@ function syncChrome() {
   if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
   if (chrome) meta.content = chrome;
 }
-/** Couleur calculée d'une variable (color-mix compris) en « rgb(r, g, b) », ou '' si le navigateur ne sait pas. */
+/** Couleur calculée d'une variable (color-mix et OKLCH compris) en « rgb(r, g, b) », ou '' si le navigateur ne sait pas :
+    le navigateur la résout sur une sonde, puis la dessine sur un canevas d'un pixel pour la ramener en sRGB (3.0 : les
+    thèmes sont en OKLCH et la barre du navigateur veut une couleur simple). */
 function resolveColor(name) {
   try {
     const probe = document.createElement('i');
@@ -80,9 +96,13 @@ function resolveColor(name) {
     document.documentElement.appendChild(probe);
     const c = getComputedStyle(probe).color;
     probe.remove();
-    const m = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(c);
-    if (m) return `rgb(${m.slice(1, 4).map((x) => Math.round(Number(x) * 255)).join(', ')})`;
-    return /^rgb/.test(c) ? c : '';
+    if (/^rgb/.test(c)) return c;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    if (!g) return '';
+    g.fillStyle = c; g.fillRect(0, 0, 1, 1);
+    const [r, gg, b] = g.getImageData(0, 0, 1, 1).data;
+    return `rgb(${r}, ${gg}, ${b})`;
   } catch (e) { return ''; }
 }
 export const currentTheme = () => current;

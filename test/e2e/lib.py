@@ -159,8 +159,20 @@ def no_overflow(page, label):
 
 
 LOW_CONTRAST = r"""([sel, min]) => {
-  // couleurs calculées (rgb/rgba ; color-mix est déjà résolu par le navigateur)
-  const rgba = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+  // couleurs calculées : rgb/rgba directement ; les autres espaces (OKLCH des thèmes 3.0, color(srgb …) de color-mix) sont
+  // ramenés en sRGB par un canevas d'un pixel (sans quoi la mesure serait sautée en silence)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g2 = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => {
+    const m = String(c).match(/^rgba?\(([^)]+)\)/);
+    if (m) { const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; }
+    if (!c || c === 'transparent' || !g2) return null;
+    const a = /\/\s*([\d.]+)(%?)\s*\)$/.exec(String(c)); const alpha = a ? Number(a[1]) / (a[2] ? 100 : 1) : 1;
+    if (alpha <= 0) return [0, 0, 0, 0];
+    g2.clearRect(0, 0, 1, 1); g2.fillStyle = '#000'; g2.fillStyle = String(c).replace(/\s*\/\s*[\d.]+%?\s*\)$/, ')'); g2.fillRect(0, 0, 1, 1);
+    const d = g2.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], alpha];
+  };
+  // grain procédural des matières (3.0, SVG feTurbulence, opacité plafonnée) : la mesure se fait sur la couleur de la surface
+  const grainOnly = (img) => !img.replace(/url\("data:image\/svg\+xml[^"]*feTurbulence[^"]*"\)/g, '').replace(/[\s,]/g, '');
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
@@ -169,7 +181,7 @@ LOW_CONTRAST = r"""([sel, min]) => {
     const layers = [];
     for (let e = el; e; e = e.parentElement) {
       const cs = getComputedStyle(e);
-      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      if (cs.backgroundImage && cs.backgroundImage !== 'none' && !grainOnly(cs.backgroundImage)) return null;
       const c = rgba(cs.backgroundColor);
       if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; }
     }

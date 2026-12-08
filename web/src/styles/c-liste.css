@@ -1,0 +1,4 @@
+/* Composant « liste » (3.0, VP1) : .list (lignes séparées par un filet, .li-link), .kv (valeurs clés en tuiles). Définition
+   dans base.css ; ici, la couche « Atelier » : chiffres gravés des tuiles (police des chiffres de la
+   famille). */
+.kv b { font-family: var(--font-num); text-shadow: 0 1px 0 var(--grave-clair), 0 -1px 0 var(--grave-sombre); }

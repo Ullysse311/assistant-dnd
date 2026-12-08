@@ -18,7 +18,11 @@ const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = `gdg-shell-${VERSION}`;
 const DATA = 'gdg-data-v1';
 // (les dictionnaires /lang/*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
-const SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+// icônes d'onglet des huit familles de thèmes (3.0 ; core/theme.js les pose quand le thème change) : en cache dès
+// l'installation, sinon hors ligne l'icône de la famille répond 504
+const FAMILLES = ['registre', 'registre-nuit', 'grimoire', 'atlas', 'forge', 'feerique', 'taverne', 'antre-mj'];
+const SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
+  ...FAMILLES.map((f) => `icons/famille-${f}.svg`)];
 const HASHED = /^dist\/chunks\//;
 
 /** Fichiers du client de la version servie (dist/build.json, 2.7) ; sans liste (client plus ancien) : app.js et app.css. */

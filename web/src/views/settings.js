@@ -135,7 +135,8 @@ function apparence(ctx) {
   const ch = ctx.character;
   const chTheme = ch?.theme ? t('theme.' + ch.theme) : '';
   return `${sub(`${th('settings.theme')} <span class="pill">${th('settings.theme.current', { name: t('theme.' + ctx.theme) })}</span>`, `<label class="check"><input type="checkbox" data-a="set-pref" data-k="themeFollowsCharacter"${p.themeFollowsCharacter ? ' checked' : ''}><span>${th('settings.theme.follow')}<small>${ch ? (chTheme ? th('settings.theme.followHint', { name: ch.name, theme: chTheme }) : th('settings.theme.followNone', { name: ch.name })) : th('settings.theme.followNoChar')}</small></span></label>
-      ${themePicker({ value: p.theme || 'auto' })}`, 'a-theme')}
+      ${themePicker({ value: p.theme || 'auto' })}
+      <p class="hint" data-key="atelier"><a href="#/atelier">${icon('brush')} ${th('atelier.lien')}</a> · ${th('atelier.lien.desc')}</p>`, 'a-theme')}
     ${sub(th('settings.textSize'), seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize'), 'a-text')}
     ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
     ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}

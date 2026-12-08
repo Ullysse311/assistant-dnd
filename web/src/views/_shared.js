@@ -1,5 +1,5 @@
 /* Morceaux d'interface partagés par les écrans de base (fichier « _ » : non enregistré comme vue). */
-import { THEMES, GROUPS, themeInfo } from '../core/theme.js';
+import { THEMES, FAMILLES, themeInfo } from '../core/theme.js';
 import { th } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { emblem, icon } from '../core/icons.js';
@@ -7,8 +7,8 @@ import { LANGS, getLang } from '../core/i18n.js';
 import { store } from '../core/store.js';
 
 /**
- * Grille d'aperçus de thèmes (radios name=theme). Chaque carte porte la classe theme-<id> : elle montre
- * l'en-tête, la texture, une carte, un bouton et une puce du thème, avec ses polices.
+ * Grille d'aperçus de thèmes (radios name=theme), rangés par famille (3.0). Chaque carte porte la classe theme-<id> : elle
+ * montre l'en-tête, la matière, une carte, un bouton et une puce du thème, avec ses polices.
  * o : { value, compact, withAuto, action }
  */
 export function themePicker({ value = 'auto', compact = false, withAuto = true, action = 'set-theme', name = 'theme' } = {}) {
@@ -19,7 +19,8 @@ export function themePicker({ value = 'auto', compact = false, withAuto = true, 
       <span class="tc-b"><span class="tc-card">${compact ? '' : `<i>${th('theme.' + x.id + '.desc')}</i>`}<span class="tc-btns" aria-hidden="true"><span class="tc-btn">${th('ui.ok')}</span><span class="tc-chip">${th('vis.group')}</span></span></span></span>
     </label>`;
   const auto = withAuto ? `<label class="check" data-key="auto"><input type="radio" name="${name}" value="auto" data-a="${action}"${value === 'auto' ? ' checked' : ''}><span>${th('settings.theme.auto')}<small>${th('settings.theme.autoHint')}</small></span></label>` : '';
-  return `${auto}${GROUPS.map((g) => `<p class="tgroup" data-key="g-${g}">${th('theme.group.' + g)}</p><div class="tgrid${compact ? ' compact' : ''}" role="radiogroup" aria-label="${th('theme.group.' + g)}" data-key="tg-${g}">${THEMES.filter((x) => x.group === g).map(card).join('')}</div>`).join('')}`;
+  // 3.0 : un groupe par famille (nom et matière de la famille), puis ses thèmes, chacun avec sa couleur d'accent
+  return `${auto}${FAMILLES.map((g) => `<p class="tgroup" data-key="g-${g}"><span>${th('theme.famille.' + g)}</span>${compact ? '' : `<small>${th('theme.famille.' + g + '.desc')}</small>`}</p><div class="tgrid${compact ? ' compact' : ''}" role="radiogroup" aria-label="${th('theme.famille.' + g)}" data-key="tg-${g}">${THEMES.filter((x) => x.famille === g).map(card).join('')}</div>`).join('')}`;
 }
 
 /** Sélecteur de langue (radios, action set-lang) ; chaque langue dite dans sa langue, marquée comme telle (lang, 2.10). */

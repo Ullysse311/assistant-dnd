@@ -32,6 +32,24 @@ export const cas = [
     ],
   },
   {
+    id: 'aide.atelier',
+    titre: { fr: 'Atelier : chaque composant dans les huit familles de thèmes, de jour et à la bougie' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir l’Atelier depuis l’aide ou les réglages (#/atelier)',
+      'Passer de « Jour » à « À la bougie »',
+      'Ne montrer qu’un composant',
+    ],
+    attendu: 'Huit panneaux par composant, un par famille ; textes et icônes au moins AA ; rien n’est enregistré',
+    elements: [
+      'ecran:atelier',
+    ],
+    verifie_par: [
+      'e2e:test_atelier.py',
+      'unit:test/web/atelier.test.js',
+    ],
+  },
+  {
     id: 'aide.premiers-pas',
     titre: { fr: 'Premiers pas' },
     acteur: 'joueur',

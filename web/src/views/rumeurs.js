@@ -59,7 +59,7 @@ export default {
         <label class="wk-sel"><span>${th('wiki.f.type')}</span><select data-a="wk-r-only"><option value="">${th('wiki.all')}</option>${['rumor', 'theory'].map((k) => `<option value="${k}"${ctx.ui.only === k ? ' selected' : ''}>${th('wiki.types.' + k)}</option>`).join('')}</select></label>
         <label class="wk-sel"><span>${th('wiki.sort')}</span><select data-a="wk-r-sort"><option value="votes"${sort === 'votes' ? ' selected' : ''}>${th('wiki.sort.votes')}</option><option value="recent"${sort === 'recent' ? ' selected' : ''}>${th('wiki.sort.created')}</option></select></label></div>`;
     const open = ctx.ui.open || {};
-    const body = !all.length ? W.emptyHtml(ctx, t('wiki.rumor.empty'))
+    const body = !all.length ? W.emptyHtml(ctx, t('wiki.rumor.empty'), '', t('wiki.rumor.empty.ex'))
       : !list.length ? `<p class="muted center" data-key="none">${th('wiki.empty.filtered')}</p>`
         : `<div class="wk-rumors" data-key="list">${list.map((e) => card(ctx, e, det.get(e.id), !!open[e.id])).join('')}</div>`;
     return `${head}${W.subnav(ctx, 'rumeurs')}${form}${tools}${body}`;

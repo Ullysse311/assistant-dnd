@@ -43,7 +43,7 @@ export default {
     if (q.loading) return head + W.subnav(ctx, 'citations') + form + W.skelCards(3);
     if (q.error) return head + W.subnav(ctx, 'citations') + form + W.errHtml(ctx, q.error, quoteKey(ctx));
     const all = (q.data?.items || []).filter((e) => e.visibility === 'group' || e.mine);
-    if (!all.length) return head + W.subnav(ctx, 'citations') + form + W.emptyHtml(ctx, t('wiki.quote.empty'));
+    if (!all.length) return head + W.subnav(ctx, 'citations') + form + W.emptyHtml(ctx, t('wiki.quote.empty'), '', t('wiki.quote.empty.ex'));
     const sort = ctx.ui.sort || 'votes';
     const shown = all.slice(0, MAX_DETAILS);
     const det = new Map(shown.map((e) => [e.id, ctx.use(ctx.path(`/entries/${e.id}`)).data]));

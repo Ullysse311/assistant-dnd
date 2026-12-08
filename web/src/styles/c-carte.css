@@ -1,0 +1,12 @@
+/* Composant « carte » (3.0, VP1, VP2) : .card (flat, inner, empty), .card-h, .wd (modules du tableau de bord), .ccard,
+   .tpl. La définition reste dans base.css ; ici, la couche « Atelier » : la matière de la famille (--matiere-carte, grain
+   plafonné : le contraste mesuré sur --surface reste vrai), le relief des cartes cliquables au survol (profondeur 2), le
+   crénage et l'équilibre des titres. Une carte « inner » ou repeinte par un écran (background) n'a pas de grain. */
+.card, .wd { background-image: var(--matiere-carte); }
+.card.inner { background-image: none; }
+a.card:hover, a.ccard:hover, button.ccard:hover, .tpl:hover { box-shadow: var(--reflet), var(--prof-2); }
+:where(.card-h, .wd-h) :where(h2, h3) { letter-spacing: var(--titre-approche); text-wrap: balance; font-kerning: normal; }
+/* titres cliquables : la graisse « respire » au survol (renfort de trait progressif, en attendant des polices variables) */
+:where(a.ccard, .tpl) b { -webkit-text-stroke: 0 currentColor; transition: -webkit-text-stroke-width var(--dur-2) var(--ease); }
+:where(a.ccard, .tpl):hover b { -webkit-text-stroke-width: .35px; }
+@media print { .card, .wd { background-image: none; } }

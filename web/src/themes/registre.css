@@ -1,34 +1,43 @@
-/* Registre (2.0, thème par défaut, clair) : le registre de la compagnie. Papier de registre réglé (lignes bleues
-   très pâles), encre bleu-noir, cire rouge pour ce qui est scellé (emblème, signet de l'espace courant, liseré double
-   sous l'en-tête comme la marge d'un livre de comptes). Reliure de toile bleu nuit pour le rail du PC.
-   Titres en Bitter (empattements carrés des formulaires imprimés), texte en Atkinson Hyperlegible Next. */
-.theme-registre {
+/* Famille « Registre » (3.0 ; thème par défaut, clair) : le registre de la compagnie. Papier vergé réglé de lignes bleues
+   très pâles, encre bleu-noir, cire pour ce qui est scellé (emblème, signet de l'espace courant, double liseré sous
+   l'en-tête comme la marge d'un livre de comptes), reliure de toile pour le rail du PC (teinte du thème).
+   Titres en Bitter (empattements carrés des formulaires imprimés), texte en Atkinson Hyperlegible Next.
+   Thèmes : Registre (bleu de Prusse, cire carmin), Clair (sarcelle, cuivre). Sert aussi de valeurs par défaut sans classe. */
+:where(:root), .theme-registre, .theme-clair {
   color-scheme: light;
-  --bg: #ebe3cf;
-  --texture: repeating-linear-gradient(180deg, transparent 0 31px, rgba(40, 72, 128, .075) 31px 32px), radial-gradient(ellipse at 12% 0%, rgba(255, 252, 242, .7), transparent 60%), #ebe3cf;
-  --surface: #fcf8ee; --surface2: #f2ead8;
-  --ink: #1a2335; --muted: #4c5568; --line: #d9ccb0;
-  --bg-ink: #1a2335; --bg-muted: #465063;
-  --brand: #22467a; --brand-ink: #ffffff; --accent: #a3192e;
-  --good: #2f6d3b; --ok: #2a6636; --warn: #855000; --bad: #ab2a1f; --on-solid: #ffffff;
-  --chip: #ece2cb; --chip-ink: #1a2335;
+  --bg: oklch(.917 .028 88.8);
+  --matiere: var(--grain-papier);
+  --texture: var(--matiere), repeating-linear-gradient(180deg, transparent 0 31px, oklch(.45 .09 260 / .075) 31px 32px), radial-gradient(ellipse at 12% 0%, oklch(.995 .01 90 / .7), transparent 60%), var(--bg);
+  --surface: oklch(.979 .014 88.7); --surface2: oklch(.939 .025 86.9);
+  --matiere-carte: var(--grain-papier);
+  --ink: oklch(.257 .037 263.6); --muted: oklch(.449 .033 265); --line: oklch(.848 .04 86.1);
+  --bg-ink: var(--ink); --bg-muted: oklch(.43 .033 265);
+  --brand: oklch(.42 var(--chroma) var(--teinte)); --brand-ink: oklch(.99 .005 var(--teinte));
+  --accent: oklch(.45 var(--chroma-2) var(--teinte-2));
+  --good: oklch(.49 .12 145); --ok: oklch(.47 .12 145); --warn: oklch(.5 .115 70); --bad: oklch(.48 .16 28); --on-solid: oklch(.995 0 0);
+  --chip: oklch(.925 .03 87); --chip-ink: var(--ink);
   --font-title: "Bitter", "Atkinson Hyperlegible Next", Georgia, serif; --title-weight: 600;
-  --font-body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif; --body-size: 16px;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif; --body-size: 16px; --libelle-chasse: 5.6;
+  --font-num: "Bitter", Georgia, serif; --font-sc: "Bitter", Georgia, serif; --sc-case: small-caps;
   --radius: 10px;
-  --shadow: 0 1px 0 rgba(90, 64, 20, .10), 0 2px 8px rgba(70, 50, 20, .07);
-  --border: 1px solid #ddd0b4;
-  --header-bg: #fcf8ee; --header-ink: #1a2335;
-  --header-edge: linear-gradient(180deg, #a3192e 0 1.5px, transparent 1.5px 3.5px, #a3192e 3.5px 5px); --edge-h: 5px;
-  --emblem-bg: #a3192e; --motif-color: #fff3e6;
-  --tab-bg: #fcf8ee; --tab-ink: #4c5568; --tab-on: #a3192e;
-  --nav-bg: #1e2a41; --nav-ink: #f1e9d8;
-  --priv-border: 2px dashed #8a6a2c; --priv-bg: #f8eedb;
+  --ombre: oklch(.32 .05 70); --reflet: inset 0 1px 0 oklch(1 0 0 / .6);
+  --shadow: var(--reflet), var(--prof-1);
+  --border: 1px solid oklch(.86 .036 86);
+  --header-bg: var(--surface); --header-ink: var(--ink);
+  --header-edge: linear-gradient(180deg, var(--accent) 0 1.5px, transparent 1.5px 3.5px, var(--accent) 3.5px 5px); --edge-h: 5px;
+  --emblem-bg: var(--accent); --motif-color: oklch(.97 .02 var(--teinte-2));
+  --tab-bg: var(--surface); --tab-ink: var(--muted); --tab-on: var(--accent);
+  --nav-bg: oklch(.29 .045 var(--teinte)); --nav-ink: oklch(.94 .02 85);
+  --priv-border: 2px dashed var(--ornament); --priv-bg: oklch(.955 .03 80);
   --portrait-radius: 50%;
-  --focus: #1f56b8; --chrome: #fcf8ee;
-  --seal: #a3192e; --ornament: #8a6a2c;
-  --hud-temp: #22467a;
+  --focus: oklch(.48 .16 262); --chrome: var(--surface);
+  --seal: var(--accent); --ornament: oklch(.52 .09 75); --or: oklch(.7 .11 82);
+  --hud-temp: var(--brand);
 }
-/* le rail est une reliure : l'espace courant s'y détache comme un onglet de papier */
-.theme-registre .rail-i[aria-current="page"] { background: #fcf8ee; color: #1a2335; box-shadow: inset 4px 0 0 #a3192e; }
-.theme-registre .rail .emblem { box-shadow: 0 0 0 2px #f1e9d8; }
-.theme-registre .view-h h1 { letter-spacing: -.005em; }
+:where(:root), .theme-registre { --teinte: 258; --chroma: .1; --teinte-2: 20; --chroma-2: .17; }
+.theme-clair { --teinte: 190; --chroma: .085; --teinte-2: 50; --chroma-2: .12; }
+/* le rail est une reliure de toile : l'espace courant s'y détache comme un onglet de papier */
+:is(.theme-registre, .theme-clair) .rail { background-image: var(--grain-cuir); }
+:is(.theme-registre, .theme-clair) .rail-i[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: inset 4px 0 0 var(--accent); }
+:is(.theme-registre, .theme-clair) .rail .emblem { box-shadow: 0 0 0 2px var(--nav-ink); }
+:is(.theme-registre, .theme-clair) .view-h h1 { letter-spacing: -.005em; }
