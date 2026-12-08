@@ -59,7 +59,8 @@ function listPage(ctx) {
   const planned = new Set((d.items || []).flatMap((p) => [p.session?.id, p.planned]).filter(Boolean));
   const free = exp ? [] : (d.sessions || []).filter((s) => s.status === 'planned' && !planned.has(s.id)).slice(0, 4);
   const freeHtml = free.length ? `<section class="card sc-free" data-key="free" aria-labelledby="sc-free-h"><h2 id="sc-free-h" class="mj-sub">${ctx.icon('calendar')}${th('scn.freeSessions')}</h2><ul class="list">${free.map((s) => `<li data-key="fs-${esc(s.id)}"><span class="grow"><span class="t">${esc(s.title)}</span>${s.date ? `<span class="s">${esc(ctx.fmtDate(`${s.date}T${s.time || '12:00'}:00`, { weekday: 'short', day: 'numeric', month: 'short' }))}${s.time ? ` · ${esc(s.time)}` : ''}</span>` : ''}</span><button type="button" class="btn sm" data-a="sc-new-for" data-session="${esc(s.id)}" data-title="${esc(s.title)}">${ctx.icon('plus')}<span>${th('scn.prepare')}</span></button></li>`).join('')}</ul></section>` : '';
-  const list = open.length ? `<div class="sc-plans" data-key="open">${open.map((p) => planCard(ctx, p)).join('')}</div>`
+  // un titre (lu seulement) entre le h1 de la page et les h3 des plans : pas de saut de niveau (QA9)
+  const list = open.length ? `<h2 class="sr" data-key="open-h">${th('scn.plansH')}</h2><div class="sc-plans" data-key="open">${open.map((p) => planCard(ctx, p)).join('')}</div>`
     : emptyBox(ctx, exp ? 'scn.emptyExp' : 'scn.empty', btn);
   const closedHtml = closed.length ? `<details class="sc-closed" data-key="closed"><summary>${th('scn.closedN', { n: exp ? closed.length : d.closedCount })}</summary><div class="sc-plans">${closed.map((p) => planCard(ctx, p)).join('')}</div>${!all && d.closedCount > closed.length ? `<button type="button" class="btn sm ghost" data-a="sc-all">${th('scn.showAll')}</button>` : ''}</details>` : '';
   return `${top}${expBanner}${freeHtml}${list}${closedHtml}`;

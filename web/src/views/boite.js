@@ -103,7 +103,7 @@ function gmRender(ctx) {
   const items = (filter === 'open' ? open : all).slice().sort((a, b) => (qUnread(ctx, b, st) ? 1 : 0) - (qUnread(ctx, a, st) ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
   const focus = ctx.route.params.get('q');
   const tabs = `<div class="seg" role="radiogroup" aria-label="${th('mj.box.filter')}"><label><input type="radio" name="bf" value="open" data-a="box-filter"${filter === 'open' ? ' checked' : ''}><span>${th('mj.box.filter.open', { n: open.length })}</span></label><label><input type="radio" name="bf" value="all" data-a="box-filter"${filter === 'all' ? ' checked' : ''}><span>${th('mj.box.filter.all', { n: all.length })}</span></label></div>`;
-  const list = items.length ? `<div class="stack tight mj-qlist">${items.map((e) => {
+  const list = items.length ? `<h2 class="sr" data-key="list-h">${th('mj.box.listH')}</h2><div class="stack tight mj-qlist">${items.map((e) => {
     const unread = qUnread(ctx, e, st);
     const done = !qOpen(ctx, e, st);
     return `<article class="card mj-q${unread ? ' mj-unread' : ''}${focus === e.id ? ' mj-focus' : ''}" data-key="q-${esc(e.id)}" id="q-${esc(e.id)}" aria-labelledby="qt-${esc(e.id)}">

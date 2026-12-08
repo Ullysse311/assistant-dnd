@@ -96,8 +96,8 @@ export function statsHtml(ctx, f, { open = false } = {}) {
   if (!st) return '';
   const abl = t('cr.ab').split(',');
   const line = [blockName(st), st.sz, st.ty, t('cr.cr', { cr: crText(st.cr) })].filter(Boolean).join(' · ');
-  const atks = st.atk?.length ? `<h4 class="cr-h4">${icon('sword')}${th('cr.attacks')}</h4><ul class="list cr-atks">${st.atk.map((a, i) => atkRow(ctx, f, a, i)).join('')}</ul>` : '';
-  const pairs = (title, list) => (list?.length ? `<h4 class="cr-h4">${esc(title)}</h4><dl class="cr-pairs">${list.map(([n, x]) => `<dt lang="en">${esc(n)}</dt><dd lang="en">${esc(x)}</dd>`).join('')}</dl>` : '');
+  const atks = st.atk?.length ? `<h3 class="cr-h4">${icon('sword')}${th('cr.attacks')}</h3><ul class="list cr-atks">${st.atk.map((a, i) => atkRow(ctx, f, a, i)).join('')}</ul>` : '';
+  const pairs = (title, list) => (list?.length ? `<h3 class="cr-h4">${esc(title)}</h3><dl class="cr-pairs">${list.map(([n, x]) => `<dt lang="en">${esc(n)}</dt><dd lang="en">${esc(x)}</dd>`).join('')}</dl>` : '');
   const roll = ctx.ui.flRoll && ctx.ui.flRoll.fl === f.id ? rollHtml(ctx, ctx.ui.flRoll, { key: `fl-roll-${f.id}` }) : '';
   const body = `<p class="cr-line small muted">${esc(line)}${st.sen ? ` · <span lang="en">${esc(st.sen)}</span>` : ''}</p>
     <ul class="cr-abl" aria-label="${esc(termText('Ability Scores', 'Caractéristiques'))}">${(st.ab || []).map((v, i) => `<li><small>${esc(abl[i] || '')}</small><b class="num">${esc(v)}</b><span class="num muted">${esc(signA(abMod(v)))}</span></li>`).join('')}</ul>

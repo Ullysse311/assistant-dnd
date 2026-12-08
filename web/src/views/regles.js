@@ -74,7 +74,7 @@ function spellBody(ctx, x) {
 export function monsterBody(ctx, x) {
   const { esc } = ctx;
   const abil = ABILITIES.map((a, i) => `<div><dt>${esc(ctx.lang === 'en' ? a.abbr.en : (ctx.prefs.termsStyle === 'french' ? a.abbr.fr : a.abbr.en))}</dt><dd>${esc(x.ab?.[i] ?? '—')} <span class="small muted">(${esc(modOf(x.ab?.[i] ?? 10))})</span></dd></div>`).join('');
-  const sec = (en, fr, arr) => (Array.isArray(arr) && arr.length ? `<h4 class="ou-h4">${L(ctx, en, fr)}</h4>${blocks(ctx, arr)}` : '');
+  const sec = (en, fr, arr) => (Array.isArray(arr) && arr.length ? `<h3 class="ou-h4">${L(ctx, en, fr)}</h3>${blocks(ctx, arr)}` : '');
   return `<p class="ou-sub" lang="en">${esc(x.sz)} ${esc(x.ty)}, ${esc(x.al)}</p>
     <div class="ou-statblock">
     ${kv(ctx, [[L(ctx, 'Armor Class', 'Classe d’armure'), esc(x.ac)], [L(ctx, 'Hit Points', 'Points de vie'), `${esc(x.hp)} <span class="small muted">(${esc(x.hd)})</span>`], [L(ctx, 'Speed', 'Vitesse'), esc(x.spd)],

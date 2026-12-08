@@ -16,7 +16,7 @@
 .rc-headic .ic { width: 28px; height: 28px; }
 .rc-headt { min-width: 0; }
 .rc-headt p { margin: 0; }
-.rc-kicker { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.rc-kicker { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--on-muted); }
 .rc-title { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; }
 .rc-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .rc-pills:empty { display: none; }

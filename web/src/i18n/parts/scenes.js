@@ -25,6 +25,7 @@ const K = {
   'scn.expLink': ['Plan de session', 'Session plan'],
   'scn.freeSessions': ['Sessions à venir sans plan', 'Upcoming sessions without a plan'],
   'scn.prepare': ['Préparer le plan', 'Prepare the plan'],
+  'scn.plansH': ['Plans de session', 'Session plans'],
   'scn.closedN': [P('{n} plan clos', '{n} plans clos'), P('{n} closed plan', '{n} closed plans')],
   'scn.showAll': ['Tout afficher', 'Show all'],
   'scn.nScenes': [P('{n} scène', '{n} scènes'), P('{n} scene', '{n} scenes')],

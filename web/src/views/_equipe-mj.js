@@ -62,7 +62,7 @@ export function gmSpaceHtml(ctx, e) {
   const open = OPEN.has(e.id);
   const d = e.data || {};
   const flag = d.status === 'done' && !handoverOf(d) && stateOf(ctx, e).mine ? `<span class="pill warn">${th('gmt.handover')}</span>` : '';
-  const btn = `<button type="button" class="btn sm${open ? ' on' : ''}" data-a="gt-toggle" data-id="${esc(e.id)}" aria-expanded="${open}" aria-controls="gt-${esc(e.id)}">${ctx.icon('mjScreen')}<span>${th('gmt.space')}</span>${flag}</button>`;
+  const btn = `<button type="button" class="btn sm${open ? ' on' : ''}" data-a="gt-toggle" data-id="${esc(e.id)}" aria-expanded="${open}"${open ? ` aria-controls="gt-${esc(e.id)}"` : ''}>${ctx.icon('mjScreen')}<span>${th('gmt.space')}</span>${flag}</button>`;
   return `<div class="gt" data-key="gt-${esc(e.id)}">${btn}${open ? panel(ctx, e) : ''}</div>`;
 }
 

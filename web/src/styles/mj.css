@@ -3,7 +3,7 @@
    Uniquement les variables de thème (base.css) : beau dans les 18 thèmes. Classes préfixées .mj-. */
 
 /* ------------------------------------------------------------ communs */
-.mj-h-ic { display: inline-flex; vertical-align: -3px; margin-right: 8px; color: var(--accent, var(--brand)); }
+.mj-h-ic { display: inline-flex; vertical-align: -3px; margin-right: 8px; color: var(--on-brand); }
 .mj-h2 { font-size: 1.15rem; color: var(--on-ink); display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .mj-h3 { font-size: 1.05rem; margin: 0 0 8px; }
 .mj-sub { font-size: .95rem; margin: 12px 0 6px; color: var(--muted); }
