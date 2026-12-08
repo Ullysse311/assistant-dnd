@@ -10,19 +10,21 @@
    repli SVG retenu. Onglet caché : le jet se pose aussitôt. Rien ne bloque la saisie. */
 import { creerRendu, perspective, lookAt, mul4, modelMatrix, versEcran } from './rendu.js';
 import { trajet } from './plan.js';
-import { solide } from './geometrie.js';
-import { REC, DT } from './physique.js';
+import { solide, haut } from './geometrie.js';
+import { REC, DT, quatMat } from './physique.js';
 
 const IDENT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const FPS = 1 / (DT * REC); // images enregistrées par seconde (60)
 const SLOW_KEY = 'gdg.des3d.lent';
 const SLOW_DAYS = 30;
 
-let canvas = null, R = null, raf = 0, last = 0, broken = false;
+let canvas = null, R = null, raf = 0, last = 0, broken = false, lastError = '';
 let scenes = [];
 let frameTimes = [];
 let lowered = false;
 let support = null;
+// derniers jets posés : graine, valeurs tirées par le serveur et valeurs lues sur la pose finale (tests de bout en bout)
+const journal = [];
 
 /** WebGL 2 présent ? (petit canvas d'essai, une fois) */
 function hasWebgl2() {
@@ -51,7 +53,7 @@ function ensure() {
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:985;display:block';
   document.body.appendChild(canvas);
-  try { R = creerRendu(canvas, { font: fontOf() }); } catch (e) { R = null; }
+  try { R = creerRendu(canvas, { font: fontOf() }); } catch (e) { R = null; lastError = String(e?.message || e).slice(0, 400); }
   if (!R) { canvas.remove(); canvas = null; broken = true; return null; }
   R.resize(lowered ? 1 : undefined);
   return R;
@@ -60,20 +62,60 @@ function ensure() {
 // ------------------------------------------------------------ caméras
 const fullRect = () => ({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
 const toRect = (r) => (r ? { x: r.x ?? r.left ?? 0, y: r.y ?? r.top ?? 0, w: r.w ?? r.width ?? 0, h: r.h ?? r.height ?? 0 } : fullRect());
-/** Caméra au-dessus du plateau, cadrée pour que le plateau tienne dans le rectangle. */
-function camHaut(rect) {
+/**
+ * Caméra au-dessus du plateau qui suit les dés : chemin calculé une fois par jet depuis les positions enregistrées
+ * (boîte englobante lissée), donc le même sur chaque appareil de même format. Taille des dés à l'écran bornée (90 à
+ * 150 px de diamètre, 28 % du petit côté) : grands sur un téléphone, mesurés sur un écran large ; au plus, tout le plateau.
+ */
+function camHaut(rect, sc = null) {
   const aspect = rect.w / Math.max(1, rect.h);
   const fovy = 0.55;
-  const ext = aspect >= 1 ? 3.7 : 4.15;
-  const dist = ext / Math.tan(fovy / 2) / Math.min(aspect, 1);
-  const el = 1.02; // ≈ 58°
-  const target = [0, 0, 0.35];
-  return { fovy, eye: [0, Math.sin(el) * dist, target[2] + Math.cos(el) * dist], target };
+  const full = aspect >= 1 ? 3.7 : 4.15 / aspect; // demi-hauteur visible pour tout le plateau
+  let H = full, cx = 0, cz = 0.35;
+  if (sc) {
+    const ch = cheminCamera(sc);
+    const u = Math.max(0, Math.min(ch.n - 1, sc.tau * FPS));
+    const a = Math.floor(u), b = Math.min(ch.n - 1, a + 1), t = u - a;
+    const at = (arr) => arr[a] + (arr[b] - arr[a]) * t;
+    const shortPx = Math.max(1, Math.min(rect.w, rect.h));
+    const D = Math.max(90, Math.min(150, shortPx * 0.28));
+    const hMin = (ch.r * shortPx / D) / (aspect >= 1 ? 1 : aspect);
+    H = Math.max(hMin, Math.min(full, Math.max(at(ch.ez) + 1.1, (at(ch.ex) + 1.1) / aspect)));
+    const lx = Math.max(0, 3.6 - H * aspect), lz = Math.max(0, 3.9 - H);
+    cx = Math.max(-lx, Math.min(lx, at(ch.cx)));
+    cz = Math.max(0.35 - lz, Math.min(0.35 + lz, at(ch.cz)));
+  }
+  const dist = H / Math.tan(fovy / 2);
+  // pendant le roulement ≈ 58° ; à l'arrêt, la caméra se redresse (≈ 72°) : la face du dessus, celle qui compte, se lit de face
+  const k = sc ? smooth((sc.tau / Math.max(0.1, sc.tLand) - 0.45) / 0.55) : 0;
+  const el = 1.02 + 0.24 * k;
+  const target = [cx, 0, cz];
+  return { fovy, eye: [cx, Math.sin(el) * dist, cz + Math.cos(el) * dist], target };
+}
+const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** Chemin de la caméra d'un jet : centre et demi-étendues (x, z) des dés à chaque image, élargis puis lissés (0,3 s). */
+function cheminCamera(sc) {
+  if (sc.chemin) return sc.chemin;
+  const { frames, n } = sc.traj.sim;
+  const raw = { cx: new Float32Array(n), cz: new Float32Array(n), ex: new Float32Array(n), ez: new Float32Array(n) };
+  for (let k = 0; k < n; k++) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    // un dé en l'air paraît plus loin (plus haut à l'écran) : z vu par la caméra ≈ z − hauteur / tan(58°)
+    for (const f of frames) { const x = f[k * 7], z = f[k * 7 + 2] - f[k * 7 + 1] * 0.62; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    raw.cx[k] = (x0 + x1) / 2; raw.cz[k] = (z0 + z1) / 2; raw.ex[k] = (x1 - x0) / 2; raw.ez[k] = (z1 - z0) / 2;
+  }
+  const W = 18;
+  const win = (arr, k, fn, init) => { let v = init, c = 0; for (let j = Math.max(0, k - W); j <= Math.min(n - 1, k + W); j++) { v = fn(v, arr[j]); c++; } return [v, c]; };
+  const grow = (arr) => Float32Array.from(arr, (_, k) => win(arr, k, Math.max, -Infinity)[0]);
+  const mean = (arr) => Float32Array.from(arr, (_, k) => { const [v, c] = win(arr, k, (a, b) => a + b, 0); return v / c; });
+  const r = Math.max(...sc.traj.plan.map((d) => solide(d.type).r));
+  sc.chemin = { n, r, cx: mean(raw.cx), cz: mean(raw.cz), ex: mean(grow(raw.ex)), ez: mean(grow(raw.ez)) };
+  return sc.chemin;
 }
 function camera(sc, rect, pos) {
   const aspect = rect.w / Math.max(1, rect.h);
-  let c = camHaut(rect);
   const pass = sc.passes?.[sc.pass];
+  let c = camHaut(rect, sc);
   if (pass === 'cote' || pass === 'pres') {
     const p = pos[sc.hero] || [0, 0, 0];
     const k = Math.min(1, sc.tau / Math.max(0.1, sc.tLand));
@@ -155,13 +197,13 @@ function loop(now) {
       }
     }
     const built = build(sc, now);
-    if (sc.landedAt && !sc.announced) { sc.announced = true; try { sc.onLand(points(sc, built), built.rect); } catch (e) { /* effet facultatif */ } sc.resolveLand(points(sc, built)); }
+    if (sc.landedAt && !sc.announced) { sc.announced = true; noter(sc, built); try { sc.onLand(points(sc, built), built.rect); } catch (e) { /* effet facultatif */ } sc.resolveLand(points(sc, built)); }
     if (sc.phase === 'hold' && now >= sc.holdUntil) { sc.phase = 'fade'; sc.fadeAt = now; }
     if (sc.phase === 'fade' && now - sc.fadeAt >= sc.fadeMs) { sc.phase = 'done'; sc.resolveDone(); continue; }
     out.push(built);
   }
   scenes = scenes.filter((s) => s.phase !== 'done');
-  try { R.resize(lowered ? 1 : undefined); R.draw(out); } catch (e) { broken = true; stopAll(); return; }
+  try { R.resize(lowered ? 1 : undefined); R.draw(out); } catch (e) { broken = true; lastError = String(e?.message || e).slice(0, 400); stopAll(); return; }
   measure();
   if (scenes.length) raf = requestAnimationFrame(loop);
   else if (canvas) canvas.style.display = 'none';
@@ -212,7 +254,7 @@ export function jouer(jet, o = {}) {
   const fini = new Promise((r) => { resolveDone = r; });
   const slowFrom = heroRest - 0.5;
   const sc = {
-    traj, look: o.look, rect: typeof o.rect === 'function' ? o.rect : () => o.rect || fullRect(), tau: 0, tLand, hero,
+    id: jet.id || null, traj, look: o.look, rect: typeof o.rect === 'function' ? o.rect : () => o.rect || fullRect(), tau: 0, tLand, hero,
     crit: !!o.crit, fumble: !!o.fumble, phase: 'roll', pass: 0, passes: o.passes || null,
     speed: o.speed || (o.slow ? (tau) => (tau < slowFrom ? 1 : tau < heroRest ? 0.28 : 1) : () => 1),
     holdMs: o.holdMs ?? 900, fadeMs: o.fadeMs ?? 320, onLand: o.onLand || (() => {}),
@@ -264,7 +306,25 @@ function trouver(id, chercher) {
   try { return typeof chercher === 'function' ? chercher(id) : null; } catch (e) { return null; }
 }
 
+/** Valeur lue en haut de chaque dé sur la pose dessinée (rotation physique × symétrie de guidage). */
+function lues(sc, built) {
+  return sc.traj.plan.map((d, i) => {
+    const s = solide(d.type);
+    const R = quatMat(built.poses[i].q), S = s.sym[sc.traj.sym[i]] || IDENT;
+    const M = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) M.push(R[r * 3] * S[c] + R[r * 3 + 1] * S[3 + c] + R[r * 3 + 2] * S[6 + c]);
+    return s.labels[haut(d.type, M).index];
+  });
+}
+function noter(sc, built) {
+  journal.push({ id: sc.id || null, seed: sc.traj.seed, attendu: sc.traj.plan.map((d) => d.label), lu: lues(sc, built), passes: sc.passes ? sc.passes.length : 1, at: Date.now() });
+  if (journal.length > 20) journal.shift();
+}
+
 /** Pour les tests de bout en bout : l'état du lecteur (scènes en cours, graine et valeurs en haut). */
 export function etatLecteur() {
   return scenes.map((sc) => ({ seed: sc.traj.seed, phase: sc.phase, pass: sc.pass, passes: sc.passes, labels: sc.traj.plan.map((d) => d.label), landed: sc.traj.sim.landed, sym: sc.traj.sym, n: sc.traj.sim.n }));
 }
+/** Pour les tests de bout en bout : les derniers jets posés ({ id, seed, attendu, lu, passes }). */
+export const journalLecteur = () => journal.map((j) => ({ ...j }));
+if (typeof window !== 'undefined' && /[?&](e2e|mock)=/.test(window.location?.search || '')) window.__des3d = { etat: etatLecteur, journal: journalLecteur, support: () => etat(), erreur: () => lastError };

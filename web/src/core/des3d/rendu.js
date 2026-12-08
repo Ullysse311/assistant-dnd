@@ -13,7 +13,7 @@ const LIGHT = (() => { const l = [-0.45, 1, 0.35]; const n = Math.hypot(...l); r
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aEdge;
-uniform mat4 uModel; uniform mat4 uViewProj; uniform mat4 uShadow; uniform int uPass;
+uniform mat4 uModel; uniform mat4 uViewProj; uniform mat4 uShadow; uniform mediump int uPass;
 out vec3 vPos; out vec3 vNor; out vec2 vUv; out vec4 vEdge; out vec3 vObj;
 void main() {
   vec4 w = uModel * vec4(aPos, 1.0);
@@ -26,7 +26,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec3 vPos; in vec3 vNor; in vec2 vUv; in vec4 vEdge; in vec3 vObj;
 uniform vec3 uColor; uniform vec3 uFace; uniform vec3 uInk; uniform vec3 uEye; uniform vec3 uLight;
-uniform int uStyle; uniform int uPass; uniform float uAlpha; uniform float uDim; uniform float uGlow; uniform vec3 uGlowColor;
+uniform mediump int uStyle; uniform mediump int uPass; uniform float uAlpha; uniform float uDim; uniform float uGlow; uniform vec3 uGlowColor;
 uniform sampler2D uAtlas;
 out vec4 o;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
