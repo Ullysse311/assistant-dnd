@@ -6,13 +6,13 @@
 .rwd-sel { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .rwd-l { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
 .rwd-l > span { display: inline-flex; align-items: center; gap: 4px; }
-.rwd-l select { min-height: 40px; max-width: 14rem; }
+.rwd-l select { min-height: 44px; max-width: 14rem; }
 .rwd-dans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 6px 10px; border-radius: var(--radius); background: var(--brand-soft); color: var(--ink); font-weight: 600; }
 .rwd-dans > .ic { flex: none; }
 .rwd-dans > span { flex: 1 1 auto; min-width: 0; }
 .rwd-approx { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--ink); }
 .wk-sr .s.rwd-ex { -webkit-line-clamp: 3; color: var(--ink); opacity: .85; }
-.wk-sr .rwd-ex mark, .wk-sr .t mark { font-weight: 700; }
+.wk-sr .rwd-ex mark, .wk-sres .t mark { font-weight: 700; }
 .wk-sres.rwd-busy { opacity: .6; transition: opacity .15s ease; }
 .rwd-insess { white-space: nowrap; }
 .card-h .rwd-insess { margin-left: auto; }

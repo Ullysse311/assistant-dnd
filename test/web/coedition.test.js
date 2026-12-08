@@ -218,7 +218,7 @@ test('curseurs des autres : positions suivies par ancres ; calque échappé, sé
   A.saisie('Oh ! Bonjour tout le monde');
   assert.deepEqual(A.autres().map((x) => [x.debut, x.fin]), [[13, 17]]);
   const html = calqueHtml('a<b> tout', [{ site: 'x', name: 'Rémy <script>', couleur: 3, debut: 5, fin: 9 }]);
-  assert.ok(html.includes('a&lt;b&gt; <span class="cw-sel cw-c3">tout</span><span class="cw-car cw-c3" data-n="Rémy &lt;script&gt;"></span>'), html);
+  assert.ok(html.includes('a&lt;b&gt; <span class="cw-sel cw-c-3">tout</span><span class="cw-car cw-c-3" data-n="Rémy &lt;script&gt;"></span>'), html);
   assert.ok(!html.includes('<script>'));
   assert.equal(couleurDe('u1'), couleurDe('u1'));
   assert.ok(couleurDe('u2') >= 0 && couleurDe('u2') < COULEURS);
@@ -249,7 +249,7 @@ test('bandeau des éditeurs : état, prénoms échappés à leur couleur, seul o
   assert.ok(barreHtml('offline', [], tr).includes('cw-etat warn'));
   const h = barreHtml('on', [{ name: '<img src=x onerror=alert(1)>', couleur: 3 }, { name: 'Rémy', couleur: '7"><b' }], tr);
   assert.ok(!h.includes('<img') && h.includes('&lt;img'), h);
-  assert.ok(h.includes('cw-c3') && h.includes('cw-c0'), 'couleur non numérique : 0');
+  assert.ok(h.includes('cw-c-3') && h.includes('cw-c-0'), 'couleur non numérique : 0');
   assert.ok(h.includes('[rwd.co.othersMany]'));
   assert.ok(barreHtml('on', [{ name: 'Rémy', couleur: 1 }], tr).includes('[rwd.co.othersOne]'));
 });

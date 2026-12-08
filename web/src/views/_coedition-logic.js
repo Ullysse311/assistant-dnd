@@ -10,7 +10,7 @@
 import { Doc, compacter, fusionner, nouveauSite, SITE_RE } from '../../../shared/coedition.js';
 import { esc } from '../core/util.js';
 
-/** Nombre de couleurs d'éditeurs (classes cw-c0 … cw-c7 de styles/coedition.css). */
+/** Nombre de couleurs d'éditeurs (classes cw-c-0 … cw-c-7 de styles/coedition.css). */
 export const COULEURS = 8;
 /** Couleur d'un éditeur : la même pour une personne partout (hachage de son identifiant). @param {string} userId */
 export function couleurDe(userId) {
@@ -31,11 +31,11 @@ export function calqueHtml(texte, autres) {
   let out = '';
   for (let k = 0; k < bornes.length; k++) {
     const p = bornes[k];
-    for (const a of vus) if (a.c === p) out += `<span class="cw-car cw-c${a.couleur}" data-n="${esc(a.name || '?')}"></span>`;
+    for (const a of vus) if (a.c === p) out += `<span class="cw-car cw-c-${a.couleur}" data-n="${esc(a.name || '?')}"></span>`;
     if (k === bornes.length - 1) break;
     const morceau = s.slice(p, bornes[k + 1]);
     const sel = vus.find((a) => a.d <= p && a.f >= bornes[k + 1] && a.f > a.d);
-    out += sel ? `<span class="cw-sel cw-c${sel.couleur}">${esc(morceau)}</span>` : esc(morceau);
+    out += sel ? `<span class="cw-sel cw-c-${sel.couleur}">${esc(morceau)}</span>` : esc(morceau);
   }
   // une ligne vide finale garde sa hauteur (comme dans la zone de texte)
   return out + '​';
@@ -48,7 +48,7 @@ export function calqueHtml(texte, autres) {
 export function barreHtml(etat, autres, tr) {
   const e = etat === 'offline' ? `<span class="cw-etat warn">${esc(tr('rwd.co.offline'))}</span>` : etat === 'on' ? `<span class="cw-etat">${esc(tr('rwd.co.live'))}</span>` : '';
   if (!autres.length) return `${e}<span class="small muted">${esc(tr('rwd.co.alone'))}</span>`;
-  const qui = autres.map((a) => `<span class="cw-pers cw-c${Number(a.couleur) || 0}"><i aria-hidden="true"></i>${esc(a.name || '?')}</span>`).join('');
+  const qui = autres.map((a) => `<span class="cw-pers cw-c-${Number(a.couleur) || 0}"><i aria-hidden="true"></i>${esc(a.name || '?')}</span>`).join('');
   return `${e}<span class="cw-qui">${qui}</span> <span class="small muted">${esc(tr(autres.length > 1 ? 'rwd.co.othersMany' : 'rwd.co.othersOne'))}</span>`;
 }
 

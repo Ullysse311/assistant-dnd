@@ -2,8 +2,8 @@
    « en direct » / « hors ligne »), calque posé sur la zone de texte (views/_coedition.js) qui dessine les sélections et
    curseurs des autres à leur couleur, avec leur prénom. Huit couleurs, lisibles sur les thèmes clairs et sombres ; la
    sélection est un voile, le texte reste celui de la zone (le calque ne prend ni clic ni focus). */
-.cw-c0 { --cw: #d1495b; } .cw-c1 { --cw: #2e86ab; } .cw-c2 { --cw: #3c9d5d; } .cw-c3 { --cw: #b8860b; }
-.cw-c4 { --cw: #8e5bd0; } .cw-c5 { --cw: #d9762b; } .cw-c6 { --cw: #1f9e9a; } .cw-c7 { --cw: #c2477f; }
+.cw-c-0 { --cw: #d1495b; } .cw-c-1 { --cw: #2e86ab; } .cw-c-2 { --cw: #3c9d5d; } .cw-c-3 { --cw: #b8860b; }
+.cw-c-4 { --cw: #8e5bd0; } .cw-c-5 { --cw: #d9762b; } .cw-c-6 { --cw: #1f9e9a; } .cw-c-7 { --cw: #c2477f; }
 .cw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 0; margin: 2px 0 6px; font-size: .88rem; }
 .cw-bar:empty { display: none; }
 .cw-etat { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--ink); font-weight: 600; }
