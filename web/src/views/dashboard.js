@@ -13,6 +13,7 @@ import { useMoment, momentHtml, soireeModeHtml, holdWake } from './_soiree-mode.
 import { feedbackAskHtml } from './_securite.js';
 import { readyCardHtml } from './_pret.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7) : horloges montrées à la table
+import { pendantCardHtml } from './_pendant.js'; // 3.1 (lot 6, MJ4) : « Pendant ce temps… » publié par le MJ
 import { postFeed } from './session.js';
 import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
@@ -105,7 +106,7 @@ export default {
     const greet = greeting(ctx);
     const back = m.moment === 'live' && m.here && ctx.role !== 'gm' ? `<button type="button" class="btn primary" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>` : '';
     const head = `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${editing && d ? editingLine(ctx, d) : greet ? `<p class="greet">${esc(greet)}</p>` : ''}</div>
-      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>${editing ? '' : momentHtml(ctx, m) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
+      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>${editing ? '' : momentHtml(ctx, m) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
 
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>

@@ -32,7 +32,7 @@ export function jsonBackup(ctx, actor, { scope = 'mine' } = {}) {
     user: { id: actor.userId, username: actor.user.username, displayName: actor.user.displayName },
     campaign: camp,
     characters: listChars(ctx, actor, { owner: 'me' }),
-    entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
+    entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data), ctx), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
     links: ctx.db.prepare(`SELECT l.from_id AS fromId, l.to_id AS toId, l.kind FROM entry_links l JOIN entries a ON a.id = l.from_id JOIN entries b ON b.id = l.to_id WHERE a.campaign_id = ?`).all(actor.campaignId).filter((l) => ids.has(l.fromId) && ids.has(l.toId)),
   };
 }
@@ -79,7 +79,7 @@ export function book(ctx, actor) {
   const p = { cid: actor.campaignId, ...sqlParams(actor) };
   // un sondage (2.8) n'a ni corps ni données lisibles telles quelles : sa vue (pollView, même projection que le fil de la
   // séance : jamais de nom pour un vote secret) l'accompagne
-  const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data)), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id,
+  const q = (sql) => ctx.db.prepare(sql).all(p).map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data), ctx), ownerName: e.owner_name, createdAt: e.created_at, sessionId: e.session_id,
     ...(e.type === 'poll' ? { poll: pollView(ctx, actor, e) } : {}) }));
   const base = `FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.campaign_id = @cid AND e.visibility = 'group' AND ${entryReadableSql('e')}${offTypesSql(ctx, actor.campaignId)}`;
   const sessions = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type = 'session' ORDER BY COALESCE(e.data_date, e.created_at)`);

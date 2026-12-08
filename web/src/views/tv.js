@@ -37,6 +37,7 @@ import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudi
 import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
+import { appliquerLumiere, poserFond } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
 // aperçu de la régie (MJ1) : #/tv/apercu-<campagne>
@@ -277,6 +278,8 @@ export default {
     if (!pv) setTimeout(() => holdWake(true), 0);
     // écran cinématique (3.0) : le calque reçoit l'état après le rendu
     if (token && !q.error && q.data) { const st = q.data, dd = dq.data; setTimeout(() => cinemaSync(token, st, { dice: dd, lang: st.campaign?.lang || ctx.lang, preview: !!pv }), 0); } else if (q.error) setTimeout(cinemaDrop, 0);
+    // 3.1 (lot 6, VP12) : heure de jeu (teinte) et météo du jour (pluie, neige, brume derrière les panneaux), reçues du serveur
+    if (!q.error && q.data) { const m = q.data.monde || null; setTimeout(() => { appliquerLumiere(m, 'tv'); poserFond(m?.effet?.genre ? { meteo: m.effet } : null); }, 0); }
     const night = ambient();
     const tools = pv ? '' : `<div class="tv-tools">${tvSoundButton(ctx, aq.data)}<button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
       <button type="button" class="btn ghost tv-btn" data-a="tv-full">${icon('layout')}<span>${th('soir.tv.full')}</span></button></div>`;
@@ -312,7 +315,7 @@ export default {
     return `<div class="tv${c ? ' tv-fight cin-tv-fight' : ''}${c?.started ? ' cin-tv-started' : ''}${wait ? ' cin-tv-waiting' : ''}${pv ? ' cin-tv-preview' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
-  onLeave() { disconnect(); previewDisconnect(); dropLayer(); tvAudioDrop(); cinemaDrop(); holdWake(false); },
+  onLeave() { disconnect(); previewDisconnect(); dropLayer(); tvAudioDrop(); cinemaDrop(); holdWake(false); appliquerLumiere(null); poserFond(null); },
   actions: {
     ...tvAudioActions,
     'tv-full': () => {

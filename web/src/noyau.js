@@ -18,6 +18,8 @@ import { installerGestesPanneaux } from './core/gestes-panneaux.js';
 import { installerCinema } from './core/cinema.js';
 // 3.1 (lot 5, heros-prestige, VP24) : aux portes de la mort (fiche désaturée, battement de cœur, couleur qui revient)
 import { installerPortes } from './core/portes.js';
+// 3.1 (lot 6, monde-atlas, VP12, VP19) : lumière et météo du monde, fond vivant de l'accueil (chargé à la demande)
+import { installerLumiere } from './core/lumiere.js';
 import { userPrefs, onPrefs } from './core/prefs.js';
 import { loadView } from './core/app.js';
 
@@ -27,6 +29,7 @@ watchTier(() => app.render());
 installerGestesPanneaux();
 installerCinema();
 installerPortes();
+installerLumiere();
 // 3.1 (lot 5, heros-prestige, JO6) : mode débutant, son écran (views/debutant.js, code, styles et textes) chargé à la
 // demande quand la préférence du compte est active ; une fois là, il suit lui-même les réglages (et la coupure)
 const debutant = () => { if (userPrefs().beginner) loadView('debutant').then((v) => v?.sync?.()).catch(console.error); };

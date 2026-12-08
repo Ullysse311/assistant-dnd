@@ -52,7 +52,7 @@ export const SCHEMAS_DONNEES = Object.freeze({
   place: type({ region: texte(), map: objet({ mapId: id(), x: nombre(), y: nombre() }) }),
   faction: type({ reputation: dico(nombre(-3, 3)), motto: texte() }),
   item: type({ holder: texte(), magic: bool(), nameEn: texte(), item: objet({ cat: texte(), type: texte(), rarity: texte(), weight: nombre(), value: nombre(), bonuses: liste(), charges: objetBrut() }) }),
-  quest: type({ status: parmi(STATUTS.quest), participants: liste(id()), giver: lien(), reward: texteOuNombre(), personal: bool() }),
+  quest: type({ status: parmi(STATUTS.quest), participants: liste(id()), giver: lien(), reward: texteOuNombre(), personal: bool(), faction: lien() }),
   clue: type(),
   creature: type({ srd: objet({ kind: texte(), id: texte() }), status: parmi(CREATURE_STATUSES), statusNote: texte(), count: nombre(0), srdShown: bool() }),
   session: type({
@@ -62,7 +62,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   event: type({ kind: parmi(STATUTS.event), at: instant() }),
   rumor: type({ status: parmi(STATUTS.verdict), source: texte() }),
   quote: type({ author: texte(), sessionId: id() }),
-  handout: type({ assetId: id(), revealAt: instant() }),
+  // 3.1 (MJ10) : document en morceaux (nombre), morceau (rang, place), énigme (tenue par services/morceaux.js)
+  handout: type({ assetId: id(), revealAt: instant(), pieces: objet({ n: entier(0, 12) }), piece: objetBrut(), riddle: objetBrut() }),
   loot: type({
     coins: dico(nombre(0)), participants: liste(id()), tithe: nombre(0, 1), split: objetBrut(), settled: bool(), sessionId: id(), fromEvent: id(), followers: listeBrute(),
     items: liste(objet({ name: texteOuNombre(), value: nombre(), qty: nombre(), carrier: texte(), magic: bool(), attuned: texte(), keep: bool() })),
@@ -72,6 +73,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   map: type({
     image: id(), playerImage: id(), width: nombre(0), height: nombre(0), grid: objetBrut(), fog: objetBrut(), gen: objetBrut(), board: objetBrut(), region: objetBrut(), dungeon: objetBrut(),
     labels: listeBrute(), symbols: listeBrute(), rooms: listeBrute(), notes: ou(objetBrut(), listeBrute()),
+    // 3.1 (MJ5) : niveau dans l'atlas (shared/atlas.js NIVEAUX ; absent = déduit de la grille)
+    level: parmi(['world', 'region', 'city', 'dungeon']),
   }),
   pin: type({ x: nombre(), y: nombre(), entryId: id(), revealed: bool(), path: listeBrute() }),
   expedition: type({
@@ -92,7 +95,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   table: type({ rows: liste(objet({ text: texteOuNombre(), w: nombre(0) })) }),
   list: type({ items: liste(objet({ k: texte(), id: texte(), n: texte(), fr: texte(), note: texte() })) }),
   shop: type({ size: parmi(['hamlet', 'village', 'town', 'city', 'metropolis']), kind: parmi(['general', 'smith', 'alchemist', 'arcane']), markup: parmi(['cheap', 'fair', 'dear']), keeper: texte(), lines: liste(objet({ k: texte(), id: texte(), cp: nombre(0), qty: nombre(0), sold: listeBrute() })) }),
-  clock: type({ segments: entier(1, 24), filled: entier(0, 24) }),
+  // 3.1 (lot 6, MJ4) : faction et quête reliées, rythme entre deux sessions, conséquence quand elle est pleine
+  clock: type({ segments: entier(1, 24), filled: entier(0, 24), faction: lien(), quest: lien(), pace: objet({ per: parmi(['session', 'days']), n: entier(1, 8), every: entier(1, 365) }), consequence: texte() }),
   downtime: type({ characterId: id(), activity: parmi(STATUTS.activite), status: parmi(STATUTS.downtime), log: listeBrute() }),
   trap: type({ fx: objetBrut(), tiers: listeBrute(), checks: listeBrute(), conds: listeBrute() }),
   poll: type({ options: liste(texte()), secret: bool(), duration: entier(0), openedAt: instant(), endsAt: instant(), closedAt: instant() }),

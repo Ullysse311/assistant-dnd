@@ -122,4 +122,32 @@ export const cas = [
       'e2e:test_infobulles.py',
     ],
   },
+  {
+    id: 'mj.documents-morceaux',
+    titre: { fr: 'Documents à révéler par morceaux : lettre déchirée, carte en fragments, énigme (3.1, MJ10)' },
+    acteur: 'mj',
+    etapes: [
+      'Préparer une lettre, une carte (découpée dans le navigateur du MJ) ou une énigme',
+      'Donner chaque morceau à toute la table, à certains joueurs, ou le reprendre',
+      'Le joueur voit le document se recoller (révélation animée) ; l’écran de table montre les morceaux donnés à tous',
+      'Un joueur propose une réponse à l’énigme : le serveur la vérifie, la récompense apparaît',
+    ],
+    attendu: 'Chacun ne tient que ses morceaux ; la réponse d’une énigme ne part jamais vers un client (QA5) ; 5 propositions par minute',
+    elements: [
+      'route:POST /campaigns/:cid/documents',
+      'route:GET /campaigns/:cid/documents/:id',
+      'route:POST /campaigns/:cid/documents/:id/donner',
+      'route:PUT /campaigns/:cid/documents/:id/reponses',
+      'route:POST /campaigns/:cid/documents/:id/repondre',
+      'route:GET /campaigns/:cid/documents/:id/morceaux/:pid/image',
+      'aide:morceaux',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/morceaux.test.js',
+      'unit:test/shared/morceaux.test.js',
+      'e2e:test_monde_atlas.py',
+    ],
+  },
 ];

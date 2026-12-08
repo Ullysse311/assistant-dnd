@@ -118,12 +118,12 @@ export const DOMAINES = {
 
   monde: {
     nom: { fr: 'Monde et règles', en: 'World and rules' },
-    role: 'Référence de règles (versions de règles, contenu maison), cartes et leur brouillard, carte de région, Marches de '
-      + 'l’Ouest (expéditions, préparatifs, rappels), temps de jeu et événements programmés.',
-    services: ['srd', 'homebrew', 'cartes', 'region', 'marches', 'packing', 'reminders', 'gameevents'],
+    role: 'Référence de règles (versions de règles, contenu maison), cartes et leur brouillard, atlas à plusieurs niveaux, carte de région, Marches de '
+      + 'l’Ouest (expéditions, préparatifs, rappels), temps de jeu et événements programmés, « pendant ce temps… » entre deux sessions.',
+    services: ['srd', 'homebrew', 'cartes', 'atlas', 'region', 'marches', 'packing', 'reminders', 'gameevents', 'pendant'],
     interface: {
       // garde-fous et projection des cartes, appelés par les entrées ; vue complète pour le plateau et les salles
-      cartes: ['afterMapWrite', 'fullMapView', 'guardMapWrite', 'mapPublicAsset', 'projectEntryData'],
+      cartes: ['afterMapWrite', 'fullMapView', 'guardMapWrite', 'guardPinWrite', 'mapPublicAsset', 'projectEntryData'],
       // réglages de la campagne : le temps de jeu qui avance déclenche les événements programmés
       gameevents: ['onSettingsChange'],
       // contenu maison : fiches résolues pour le combat, les créatures, les suivants, l'IA, l'export de campagne
@@ -138,13 +138,15 @@ export const DOMAINES = {
   mj: {
     nom: { fr: 'Outils du MJ', en: 'GM tools' },
     role: 'Ce que prépare et mène le MJ : rencontres, plan de séance en scènes, donjons et pièges, suivants et mercenaires, '
-      + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques.',
-    services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops'],
+      + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques, documents à révéler par morceaux.',
+    services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
       ambiance: ['forget', 'remove'],
       // écran de table
       dungeon: ['tvExtra'],
+      // écran de table : un document en morceaux recollé ; suppression par la route commune (avec ses morceaux)
+      morceaux: ['pourEcran', 'retirer'],
       // suivants au combat, dans les préparatifs et le rapport d'expédition ; suppression par la route commune
       followers: ['blockOf', 'combatView', 'combatant', 'fromCombat', 'outOfFight', 'packingSummary', 'remove', 'reportLines'],
       // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique)

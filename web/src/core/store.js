@@ -291,6 +291,12 @@ export function onEvent(evt) {
   if (['entry', 'character', 'dice', 'homebrew', 'member'].includes(evt.kind)) invalidate(`${base}/first-steps`, { exact: true });
   // 2.9 (M10) : plans de séance (vue Scènes, panneau « Scène en cours ») : le plan, sa soirée et les fiches reliées
   if (evt.kind === 'entry' && SCENE_TYPES.includes(evt.type)) invalidate(`${base}/scenes`);
+  // 3.1 (lot 6, MJ4) : « pendant ce temps… » (une note du MJ, brouillon puis publiée) : carte de l'accueil et outils du MJ
+  if (evt.kind === 'entry' && evt.type === 'note') invalidate(`${base}/pendant`, { exact: true });
+  // 3.1 (lot 6, MJ5) : atlas (cartes et repères qui mènent de l'une à l'autre)
+  if (evt.kind === 'entry' && (evt.type === 'map' || evt.type === 'pin')) invalidate(`${base}/atlas`);
+  // 3.1 (lot 6, MJ10) : documents en morceaux (un morceau donné, une énigme résolue)
+  if (evt.kind === 'entry' && evt.type === 'handout') invalidate(`${base}/documents/`);
   switch (evt.kind) {
     case 'entry':
       if (v2 && (hasItem || evt.gone || evt.action === 'deleted')) applyEntry(base, evt); else invalidateEntries(base, evt.type);

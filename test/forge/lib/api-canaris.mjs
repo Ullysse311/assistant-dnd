@@ -142,6 +142,43 @@ export async function semer(m, f) {
   // contenu maison pas encore publié
   k = canari('brouillon', 'contenu maison pas publié', MJS);
   k.refs.homebrew = ok(await c.mj.post(`${C}/homebrew`, { kind: 'sort', data: { n: `Bolt ${k.jeton}`, fr: `Trait ${k.jeton}`, lv: 1 }, published: false }), k.lieu).id;
+  // 3.1 (lot 6, monde-atlas) : documents en morceaux (MJ10). Un morceau donné au seul autre joueur, un morceau gardé par
+  // le MJ (ni la table, ni l'écran de table, ni le titre du document ne les montrent), la réponse d'une énigme (personne :
+  // le serveur n'en garde qu'une empreinte salée)
+  {
+    const lettre = ok(await c.mj.post(`${C}/documents`, { kind: 'letter', title: 'Lettre déchirée de la Forge', pieces: [{ body: 'Premier morceau' }, { body: 'Deuxième morceau' }, { body: 'Troisième morceau' }] }), 'document en morceaux');
+    const [p1, p2, p3] = lettre.pieces.map((x) => x.id);
+    k = canari('morceau', 'morceau d’un document donné au seul autre joueur', ['autre', ...MJS]);
+    ok(await c.mj.patch(`${C}/entries/${p2}`, { body: `Pour l’autre : ${k.jeton}` }), k.lieu);
+    ok(await c.mj.post(`${C}/documents/${lettre.document.id}/donner`, { piece: p2, a: [m.comptes.autre.id] }), k.lieu);
+    k.refs.entries = p2;
+    k = canari('morceaugarde', 'morceau d’un document gardé par le MJ', MJS);
+    ok(await c.mj.patch(`${C}/entries/${p3}`, { body: `Gardé : ${k.jeton}` }), k.lieu);
+    k.refs.entries = lettre.document.id;
+    ok(await c.mj.post(`${C}/documents/${lettre.document.id}/donner`, { piece: p1, a: 'group' }), 'morceau donné à la table');
+    k = canari('enigme', 'réponse attendue d’une énigme', []);
+    const enigme = ok(await c.mj.post(`${C}/documents`, { kind: 'riddle', title: 'Énigme de la Forge', body: 'Quel est le mot ?', answers: [k.jeton] }), k.lieu);
+    ok(await c.mj.post(`${C}/documents/${enigme.document.id}/donner`, { piece: enigme.document.id, a: 'group' }), 'énigme donnée');
+    ok(await c.joueur.post(`${C}/documents/${enigme.document.id}/repondre`, { reponse: 'une ombre' }), 'mauvaise réponse');
+    k.refs.entries = enigme.document.id;
+  }
+  // atlas (MJ5) : une carte des MJ reliée par un repère publié à une carte de la table ; l'atlas des joueurs ne la montre pas
+  k = canari('cartemj', 'carte des MJ reliée à une carte publiée (atlas)', MJS);
+  {
+    const cachee = await entree('mj', { type: 'map', title: `Crypte ${k.jeton}`, body: k.jeton, visibility: 'gm', data: { level: 'dungeon' } }, k.lieu);
+    k.refs.entries = cachee.id;
+    await entree('mj', { type: 'pin', parentId: f.carte, title: 'Une porte', visibility: 'group', data: { entryId: cachee.id, x: 0.4, y: 0.6 } }, 'repère vers la carte des MJ');
+  }
+  // « pendant ce temps… » (MJ4) : horloge cachée d'une faction publiée ; le texte publié ne dit ni son nom ni sa conséquence
+  k = canari('horlogecachee', 'horloge cachée avancée par « pendant ce temps… »', MJS);
+  {
+    const st = JSON.parse(m.ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(f.cid)?.settings || '{}');
+    if (!st.clock) m.ctx.db.prepare('UPDATE campaigns SET settings = ? WHERE id = ?').run(JSON.stringify({ ...st, clock: { day: 3, minute: 600 } }), f.cid);
+    const faction = await entree('mj', { type: 'faction', title: 'Guilde des Lanternes', visibility: 'group' }, 'faction publiée');
+    k.refs.entries = (await entree('mj', { type: 'clock', title: `Complot ${k.jeton}`, visibility: 'gm', data: { segments: 6, filled: 1, faction: faction.id, pace: { per: 'session', n: 1 }, consequence: `Alors ${k.jeton}` } }, k.lieu)).id;
+    const b = ok(await c.mj.post(`${C}/pendant`, { lang: 'fr' }), 'pendant ce temps (brouillon)');
+    ok(await c.mj.post(`${C}/pendant/${b.entry?.id || b.brouillon?.id || b.id}/publier`, {}), 'pendant ce temps (publié)');
+  }
   // bilan de sécurité : mot anonyme (lu par les MJ, jamais relié à son auteur)
   // (soirée jetable terminée où le joueur était présent)
   // une seule réponse : sous le seuil d'anonymat (2), personne ne la lit, le MJ non plus
@@ -214,7 +251,7 @@ export async function semer(m, f) {
 
 const GET_VARIANTES = (d0) => (d0.variantes ? d0.variantes.map((v) => ({ ...d0, variantes: undefined, ...v })) : [d0]);
 /** Segment de chemin → genre de référence d'un canari (identifiants devinés). */
-const SEGMENTS = { entries: 'entries', characters: 'characters', assets: 'assets', 'roll-requests': 'roll-requests', gifts: 'gifts', combats: 'combats', homebrew: 'homebrew', expeditions: 'expeditions', scenes: 'entries', notes: 'entries', items: 'entries', followers: 'entries', polls: 'entries', sessions: 'entries' };
+const SEGMENTS = { entries: 'entries', characters: 'characters', assets: 'assets', 'roll-requests': 'roll-requests', gifts: 'gifts', combats: 'combats', homebrew: 'homebrew', expeditions: 'expeditions', scenes: 'entries', notes: 'entries', items: 'entries', followers: 'entries', polls: 'entries', sessions: 'entries', documents: 'entries', morceaux: 'entries' };
 
 /** Moisson HTTP (routes GET déclarées, identifiants devinés, recherche) pour chaque acteur. */
 async function moissonGet(m, f, canaris, det, { routes, decl }) {

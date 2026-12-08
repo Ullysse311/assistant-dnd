@@ -19,6 +19,7 @@ import { describe as calDescribe, fromMonthDay } from '../../../shared/calendar.
 import { fmtTime, fmtSpan } from './_temps-logic.js';
 import { gameDateText } from './chronologie.js';
 import { createEntry, refreshEntries, remember } from './_espace.js';
+import { clockLinksText, editClockLinks, pendantGmHtml, pendantActions } from './_pendant.js'; // 3.1 (lot 6, MJ4)
 
 export const CLOCKS_KEY = (ctx) => ctx.path('/entries?type=clock&limit=100&full=1');
 export const EVENTS_KEY = (ctx) => ctx.path('/entries?type=reminder&limit=200&full=1');
@@ -50,8 +51,8 @@ function clockRow(ctx, e, { gm = false } = {}) {
   const s = stateOf(e);
   const shown = e.visibility === 'group';
   const ctl = gm && e.canWrite !== false ? `<span class="clk-c"><button type="button" class="iconbtn bordered" data-a="clk-step" data-id="${esc(e.id)}" data-d="-1"${s.filled ? '' : ' disabled'} aria-label="${th('clk.less', { title: e.title })}">${icon('minus')}</button><b class="num" aria-live="polite">${s.filled}/${s.segments}</b><button type="button" class="iconbtn bordered" data-a="clk-step" data-id="${esc(e.id)}" data-d="1"${s.full ? ' disabled' : ''} aria-label="${th('clk.more', { title: e.title })}">${icon('plus')}</button></span>
-      <span class="row nowrap"><button type="button" class="iconbtn sm${shown ? ' on' : ''}" data-a="clk-vis" data-id="${esc(e.id)}" aria-pressed="${shown}" aria-label="${th(shown ? 'clk.hide' : 'clk.show', { title: e.title })}" title="${th(shown ? 'clk.hide' : 'clk.show', { title: e.title })}">${icon(shown ? 'eye' : 'eyeoff')}</button><button type="button" class="iconbtn sm" data-a="clk-del" data-id="${esc(e.id)}" aria-label="${th('clk.del', { title: e.title })}">${icon('trash')}</button></span>` : `<b class="num">${s.filled}/${s.segments}</b>`;
-  return `<li class="clk-li${s.full ? ' clk-full' : ''}" data-key="clk-${esc(e.id)}">${clockSvg(s.segments, s.filled, { size: gm ? 48 : 44, label: clockLabel(e, s) })}<span class="grow clk-t">${esc(e.title)}${gm ? `<small class="muted">${th(shown ? 'clk.shownTag' : 'clk.privateTag')}</small>` : ''}${s.full ? `<small class="clk-done">${th('clk.fullTag')}</small>` : ''}</span>${ctl}</li>`;
+      <span class="row nowrap"><button type="button" class="iconbtn sm" data-a="clk-edit" data-id="${esc(e.id)}" aria-label="${th('monde.clk.edit', { title: e.title })}" title="${th('monde.clk.edit', { title: e.title })}">${icon('link')}</button><button type="button" class="iconbtn sm${shown ? ' on' : ''}" data-a="clk-vis" data-id="${esc(e.id)}" aria-pressed="${shown}" aria-label="${th(shown ? 'clk.hide' : 'clk.show', { title: e.title })}" title="${th(shown ? 'clk.hide' : 'clk.show', { title: e.title })}">${icon(shown ? 'eye' : 'eyeoff')}</button><button type="button" class="iconbtn sm" data-a="clk-del" data-id="${esc(e.id)}" aria-label="${th('clk.del', { title: e.title })}">${icon('trash')}</button></span>` : `<b class="num">${s.filled}/${s.segments}</b>`;
+  return `<li class="clk-li${s.full ? ' clk-full' : ''}" data-key="clk-${esc(e.id)}">${clockSvg(s.segments, s.filled, { size: gm ? 48 : 44, label: clockLabel(e, s) })}<span class="grow clk-t">${esc(e.title)}${gm ? `<small class="muted">${th(shown ? 'clk.shownTag' : 'clk.privateTag')}${clockLinksText(ctx, e) ? ` · ${esc(clockLinksText(ctx, e))}` : ''}</small>` : ''}${s.full ? `<small class="clk-done">${th('clk.fullTag')}</small>` : ''}</span>${ctl}</li>`;
 }
 
 function clocksSection(ctx) {
@@ -100,7 +101,7 @@ function eventsSection(ctx) {
 
 /** Onglet « Horloges » des outils de l'écran du MJ. */
 export function clocksTab(ctx) {
-  return `<div class="clk-tab" data-key="mjt-clocks">${clocksSection(ctx)}${eventsSection(ctx)}</div>`;
+  return `<div class="clk-tab" data-key="mjt-clocks">${clocksSection(ctx)}${eventsSection(ctx)}${pendantGmHtml(ctx)}</div>`;
 }
 
 /** Feuille « Nouvel événement » : date (calendrier de la campagne, ou jour du compteur), heure, texte. */
@@ -154,6 +155,9 @@ function stepLater(ctx, e, filled) {
   }, 400));
 }
 export const clocksActions = {
+  ...pendantActions,
+  // 3.1 (lot 6, MJ4) : faction, quête, rythme entre deux sessions et conséquence d'une horloge
+  'clk-edit': (el, ctx) => { const e = findIn(ctx, CLOCKS_KEY, el.dataset.id); if (e) editClockLinks(ctx, e); },
   'clk-step': (el, ctx) => {
     const e = findIn(ctx, CLOCKS_KEY, el.dataset.id);
     if (!e) return;

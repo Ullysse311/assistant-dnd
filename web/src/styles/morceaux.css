@@ -1,0 +1,55 @@
+/* 3.1 (lot 6, MJ10) : documents à révéler par morceaux (écran Documents, views/_morceaux.js) : lettre déchirée, carte
+   en fragments, énigme. Seulement les variables du thème. Les bords déchirés sont des clip-path posés par le script
+   (déterministes) ; la révélation est animée par le script (Web Animations, compteur commun des grands moments) :
+   ici, seulement l'état posé et sa version sans mouvement. */
+.mx-doc { display: flex; flex-direction: column; gap: 10px; margin: 0 0 var(--gap); }
+.mx-doc[aria-busy="true"] { min-height: 160px; }
+.mx-card .mj-thumb-ic { color: var(--on-brand); }
+.mx-form [hidden] { display: none; }
+.mx-qui { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mx-qui .check { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+
+/* lettre déchirée : une bande par morceau, empilées ; les bords haut et bas épousent ceux de la voisine */
+.mx-lettre { display: flex; flex-direction: column; gap: 2px; max-width: 70ch; margin: 0 auto; width: 100%; }
+.mx-bande-w { display: flex; flex-direction: column; gap: 4px; }
+.mx-bande { padding: 18px clamp(14px, 4vw, 28px); min-height: 64px; background: var(--surface2); color: var(--ink); font-family: var(--font-body); box-shadow: inset 0 0 0 1px var(--line); }
+.mx-bande .prose { margin: 0; }
+.mx-bande .prose > :last-child { margin-bottom: 0; }
+.mx-manque { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); background: repeating-linear-gradient(135deg, transparent 0 10px, var(--line) 10px 11px); box-shadow: none; }
+.mx-garde { opacity: .55; }
+.mx-gm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 0 4px 6px; }
+.mx-gm > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* carte en fragments : chaque morceau à sa place dans le cadre (positions en pourcentage, posées par le script) */
+.mx-carte { position: relative; width: 100%; max-width: 900px; margin: 0 auto; border-radius: var(--radius); background: repeating-linear-gradient(45deg, var(--surface2) 0 12px, var(--surface) 12px 24px); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.mx-frag { position: absolute; display: block; max-width: none; object-fit: fill; user-select: none; -webkit-user-drag: none; }
+.mx-liste { margin: 4px 0 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; }
+.mx-liste .mx-gm { padding: 0; }
+
+/* énigme */
+.mx-enigme { display: flex; flex-direction: column; gap: 10px; }
+.mx-q { font-size: 1.08rem; padding: 12px 16px; border-left: 4px solid var(--brand); background: var(--surface2); border-radius: var(--radius); }
+.mx-q > :last-child { margin-bottom: 0; }
+.mx-rep { flex-wrap: wrap; gap: 8px; }
+.mx-rep input { flex: 1 1 14em; min-height: 44px; }
+.mx-fb:empty { display: none; }
+.mx-fb.ok { color: var(--ok); font-weight: 600; }
+.mx-fb.bad { color: var(--bad); }
+.mx-ok { margin: 0; }
+.mx-recomp { display: flex; flex-direction: column; gap: 8px; }
+.mx-bande-r { padding: 12px 14px; }
+.mx-img { display: block; max-width: 100%; height: auto; border-radius: var(--radius); }
+
+/* un morceau qui vient d'arriver (data-moment posé par le script) : un liseré, sans mouvement */
+.mx-doc[data-moment="big"], .mx-doc[data-moment="flash"] { box-shadow: var(--shadow), 0 0 0 2px var(--or, var(--brand)); }
+:root[data-motion="normal"] .mx-doc[data-moment="big"] { animation: mx-lueur 2.4s ease-out 1; }
+@keyframes mx-lueur { from { box-shadow: var(--shadow), 0 0 0 6px var(--or, var(--brand)); } to { box-shadow: var(--shadow), 0 0 0 2px var(--or, var(--brand)); } }
+
+@media (max-width: 719.98px) {
+  .mx-bande { padding: 16px 12px; }
+  .mx-gm { justify-content: flex-start; }
+}
+@media print {
+  .mx-gm, .mx-rep { display: none; }
+  .mx-manque { background: none; border: 1px dashed currentColor; }
+}
