@@ -126,7 +126,7 @@ def t_plusieurs_mj(b):
         view(pr, cid, 'expeditions')
         pr.wait_for_selector('.gt-banner', timeout=8000)
         assert 'MJ invité de « La tour engloutie »' in pr.inner_text('.gt-banner'), pr.inner_text('.gt-banner')
-        assert 'Tu es MJ invité de cette sortie' in pr.inner_text(f'{X} .gt-you')
+        assert 'Tu es MJ invité de cette expédition' in pr.inner_text(f'{X} .gt-you')
         assert pr.locator(f'{X} [data-a="exp-on"]').count() == 0, 'le MJ invité ne s’inscrit pas comme joueur'
         pr.click(f'{X} [data-a="gt-toggle"]')
         pr.wait_for_selector(f'{X} .gt-panel [data-a="gt-note"]', timeout=8000)
@@ -164,7 +164,7 @@ def t_plusieurs_mj(b):
             pr.click(f'{X} [data-a="gt-toggle"]')
         pr.wait_for_selector(f'{X} [data-a="gt-session"]', timeout=8000)
         pr.click(f'{X} [data-a="gt-session"]')
-        pr.wait_for_selector(f'{X} .gt-panel :text("Soirée en cours")', timeout=8000)
+        pr.wait_for_selector(f'{X} .gt-panel :text("Session en cours")', timeout=8000)
         sid = api(pr, 'GET', f"{B}/entries/{e['id']}")['body']['data']['sessionId']
         assert sid
         pr.click(f'{X} [data-a="exp-done"]')

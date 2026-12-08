@@ -8,6 +8,7 @@ import { registerGlobalActions } from '../core/actions.js';
 import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions globales du chantier F
 import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
 import { viewOn } from '../core/modules.js';
+import { loadLang } from '../core/i18n.js'; // 3.0 : textes de la langue de la campagne pour le résumé
 import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
 import * as NS from './_notes-seance.js'; // 2.11 : corriger une ligne du fil, et le résumé depuis « Précédemment… »
 import { usePresence, typingHtml, screenLabel } from './_presence.js'; // 2.13 (BK1) : qui est en ligne, « … écrit »
@@ -402,6 +403,7 @@ const view = {
       el.disabled = false;
       // le résumé est publié au groupe : il est rédigé dans la langue des contenus de la campagne
       const lang = S.contentLang(ctx);
+      try { await loadLang(lang); } catch (e) { /* hors ligne : textes déjà là, sinon ceux de l'interface */ }
       const fmtDate = (d) => { try { return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d)); } catch (e) { return String(d).slice(0, 10); } };
       const text = recapTemplate({ session: s, feed, t: S.tIn(lang), fmtDate, names: memberNames(ctx), chars: charNames(ctx), digest });
       ctx.set({ ending: s.id, endText: text, endBase: text, endLang: lang, aiError: '' });

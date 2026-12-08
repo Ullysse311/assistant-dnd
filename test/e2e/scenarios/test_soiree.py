@@ -269,7 +269,7 @@ def t_session(b):
     # le résumé est publié au groupe : rédigé dans la langue des contenus de la campagne (anglais ici), interface en français
     assert 'Le portail runique' in tpl and 'Quarante po' in tpl and '## Clues' in tpl and '## Loot' in tpl and 'Tobin' in tpl, tpl
     assert 'Je garde la clé' not in tpl, 'ligne privée absente du modèle'
-    assert 'Résumé de la soirée' in pJ.inner_text('label[for="so-sum"]') and 'anglais' in pJ.inner_text('#so-sum-h'), pJ.inner_text('.so-end')
+    assert 'Résumé de la session' in pJ.inner_text('label[for="so-sum"]') and 'anglais' in pJ.inner_text('#so-sum-h'), pJ.inner_text('.so-end')
     assert 'Inspiration héroïque' in pJ.inner_text('.so-end .so-inspi'), pJ.inner_text('.so-end')
     pJ.fill('#so-sum', tpl.replace('## Open questions\n- ', '## Open questions\n- Qui a forgé le portail ?'))
     a11y(pJ, 'fin de session')

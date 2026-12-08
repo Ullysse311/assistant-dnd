@@ -9,7 +9,7 @@ import path from 'node:path';
 import { loadConfig } from '../../server/config.js';
 import { createContext } from '../../server/app.js';
 import {
-  definirTache, planifier, annuler, recurrente, passer, arreterTaches, attendreEnCours, prochaine, delaiEssai, etatTaches,
+  definirTache, planifier, annuler, recurrente, passer, arreterTaches, attendreEnCours, prochaine, premiere, delaiEssai, etatTaches,
   prendreVerrou, BAIL_MS, purgerTaches, lireEtat, ecrireEtat,
 } from '../../server/lib/taches.js';
 import { queueMail, mailState } from '../../server/services/mail.js';
@@ -160,6 +160,17 @@ test('tâche récurrente : en retard après un long arrêt, elle passe une seule
   const week = new Date(prochaine(base, 7 * 86400, 5));
   assert.equal(week.getHours(), 5);
   assert.ok(week.getTime() - base >= 6 * 86400_000 && week.getTime() - base <= 7 * 86400_000);
+  // première exécution lancée dans l'heure qui précède : l'heure prévue le jour même, pas « maintenant + 24 h »
+  const tot = new Date(2026, 11, 8, 1, 29, 0).getTime();
+  const p1 = new Date(premiere(tot, 86400, 2));
+  assert.equal(p1.getHours(), 2);
+  assert.equal(p1.getDate(), 8);
+  const p2 = new Date(premiere(new Date(2026, 11, 8, 2, 0, 0).getTime(), 86400, 2));
+  assert.equal(p2.getHours(), 2);
+  assert.equal(p2.getDate(), 9);
+  const p3 = new Date(premiere(tot, 7 * 86400, 5));
+  assert.equal(p3.getHours(), 5);
+  assert.ok(p3.getTime() > tot && p3.getTime() - tot <= 7 * 86400_000);
 });
 
 test('redémarrage simulé : une tâche due pendant l’arrêt passe une fois à la reprise ; arrêt brutal : verrou repris à l’échéance du bail', async () => {

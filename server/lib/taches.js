@@ -85,6 +85,22 @@ export function prochaine(nowMs, everySec, heure = null) {
   return d.getTime();
 }
 
+/**
+ * Première exécution d'une tâche récurrente à heure fixe : la prochaine occurrence de l'heure, au plus un intervalle
+ * plus tard. Lancée dans l'heure qui précède (01 h 29 pour une tâche de 2 h), elle tombe aujourd'hui à 2 h et non à
+ * 01 h 29 le lendemain.
+ */
+export function premiere(nowMs, everySec, heure) {
+  let t = prochaine(nowMs, everySec, heure);
+  while (t > nowMs + everySec * 1000) {
+    const d = new Date(t);
+    d.setDate(d.getDate() - 1);
+    if (d.getTime() <= nowMs) break;
+    t = d.getTime();
+  }
+  return Math.min(t, nowMs + everySec * 1000);
+}
+
 // ---------------------------------------------------------------- planifier, annuler
 
 /**
@@ -153,7 +169,7 @@ export function recurrente(ctx, kind, everySec, { premierDansSec = 0, heure = nu
     return cur.id;
   }
   const id = newId();
-  const first = heure == null ? t + premierDansSec * 1000 : Math.min(prochaine(t, every, heure), t + every * 1000);
+  const first = heure == null ? t + premierDansSec * 1000 : premiere(t, every, heure);
   ctx.db.prepare(`INSERT INTO tasks (id, kind, cle, payload, run_at, every_sec, status, attempts, max_attempts, created_at, updated_at)
     VALUES (?, ?, ?, '{}', ?, ?, 'pending', 0, 3, ?, ?)`).run(id, kind, kind, iso(first), every, iso(t), iso(t));
   reveiller(ctx);

@@ -461,7 +461,7 @@ def t_gm_loot(b):
     assert re.search(r'Damage taken: Tobin[^\n]* 4', tpl), tpl
     assert '## Loot' in tpl and '40 po' in tpl, tpl
     assert 'Map of the marsh' not in tpl, 'document révélé avant la session : absent'
-    assert 'Résumé de la soirée' in pJ.inner_text('label[for="so-sum"]')
+    assert 'Résumé de la session' in pJ.inner_text('label[for="so-sum"]')
     assert 'anglais' in pJ.inner_text('#so-sum-h'), pJ.inner_text('#so-sum-h')
     shot(pJ, 'table_recap_en_template_fr_mobile', full_page=True)
     pJ.click('[data-a="so-end-cancel"]'); settle(pJ, 300)

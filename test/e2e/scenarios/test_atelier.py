@@ -14,6 +14,8 @@ def open_atelier(b, w=1366, h=900):
     login(p)
     go(p, '#/atelier')
     p.wait_for_selector('#view .at-comp', timeout=8000)
+    # 3.0 (UX13) : les feuilles des huit familles arrivent à part
+    p.wait_for_function("document.documentElement.dataset.themesTous === 'prets'", timeout=8000)
     settle(p, 300)
     return ctx, p
 

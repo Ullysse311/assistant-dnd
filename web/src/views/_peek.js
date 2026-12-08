@@ -510,8 +510,11 @@ export function installPeek({ body } = {}) {
   }, true);
   document.addEventListener('click', (e) => {
     const el = target(e);
-    if (!el || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    if (!el.hasAttribute('data-srd')) { if (!pinned) hidePeek(); return; } // élément avec sa propre action : rien ne change
+    if (!el || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    // élément avec sa propre action (souvent déjà traitée par core/actions.js, qui empêche le comportement par défaut :
+    // l'ordre des écouteurs dépend du chargement du noyau, 3.0) : l'aperçu se ferme, rien d'autre ne change
+    if (!el.hasAttribute('data-srd')) { if (!pinned) hidePeek(); return; }
+    if (e.defaultPrevented) return;
     hidePeek();
     if (el.tagName === 'A' && canHover() && !el.hasAttribute('data-srd-sheet')) return; // PC : le lien mène aux Règles
     e.preventDefault();

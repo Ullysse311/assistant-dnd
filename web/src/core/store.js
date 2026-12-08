@@ -12,6 +12,8 @@ const DEFAULT_TTL = 5 * 60 * 1000;
 
 function emit(key) { for (const fn of listeners) fn(key); }
 const entry = (key) => cache.get(key);
+// 3.0 (VP11) : chargeur propre de chaque clé lue par use() (fichiers de règles « data:… »), pour la prélecture (warm)
+const loaders = new Map();
 
 /** Charge (ou recharge) une clé. loader par défaut : api.get(key). Les appels simultanés sont fusionnés. */
 export function fetchKey(key, { loader, force = false } = {}) {
@@ -46,6 +48,7 @@ export function fetchKey(key, { loader, force = false } = {}) {
  */
 export function use(key, o = {}) {
   if (tracking) tracking.add(key);
+  if (o.loader) loaders.set(key, o.loader);
   if (o.enabled === false) return { data: undefined, error: null, loading: false, stale: false };
   const e = entry(key);
   const ttl = o.ttl ?? DEFAULT_TTL;
@@ -61,9 +64,13 @@ export function use(key, o = {}) {
 export function warm(key, { maxAge = 30000 } = {}) {
   const e = entry(key);
   if (e?.promise) return false;
-  if (e && e.status === 'ok' && !e.stale && Date.now() - e.at < maxAge) return false;
+  const loader = loaders.get(key);
+  // une clé qui n'est pas une adresse de l'API se charge seulement par son chargeur (jamais GET /api/data:…)
+  if (!loader && !String(key).startsWith('/')) return false;
+  // un fichier de règles (chargeur propre) ne change pas en cours de session : seulement s'il manque ou est périmé
+  if (e && e.status === 'ok' && !e.stale && (loader || Date.now() - e.at < maxAge)) return false;
   if (e?.status === 'error' && Date.now() - e.at < maxAge) return false;
-  fetchKey(key).catch(() => {});
+  fetchKey(key, { loader }).catch(() => {});
   return true;
 }
 

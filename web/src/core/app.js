@@ -122,6 +122,8 @@ export function prelire(hash, { doigt = false } = {}) {
   const view = resolveView(r);
   if (!view || view.id === 'notfound' || (view.auth !== false && !me)) return false;
   if (view.auth !== false && !noyauOk) { ensureNoyau().catch(() => {}); return true; }
+  // écran d'un module éteint dans la campagne affichée : rien à préparer (le serveur refuserait ses lectures)
+  if (r.name === 'campaign' && r.cid === currentRoute().cid && !viewOn(view.id)) return false;
   const lues = lusParAdresse.get(r.hash);
   if (lues?.size) for (const k of lues) store.warm(k);
   const pret = view.lazy && !view.loaded ? loadView(view.id, { prelecture: true }) : Promise.resolve(view);
@@ -246,7 +248,7 @@ function makeCtx(r) {
   const camp = cid && me ? store.use(`/api/campaigns/${cid}`) : null;
   setCampaignRuleset(camp?.data?.settings, cid);
   // 2.6 (A14) : modules éteints et vocabulaire de la campagne ; s'ils changent, les données de la campagne sont relues
-  if (setCampaignModules(camp?.data?.settings, cid)) setTimeout(() => store.invalidate(`/api/campaigns/${cid}/`), 0);
+  if (setCampaignModules(camp?.data?.settings, cid)) { lusParAdresse.clear(); setTimeout(() => store.invalidate(`/api/campaigns/${cid}/`), 0); } // modules changés : rien de l'ancien état à prélire
   const cp = cid && me ? useCampaignPrefs(cid) : null;
   const character = cid ? activeCharacter(cid, cp?.prefs) : null;
   const view = resolveView(r);

@@ -116,7 +116,9 @@ test('comparateur maison : tolérance, masque des zones vivantes, seuil, taille 
 test('exceptions d’accessibilité : un constat connu ne vaut avertissement que là où l’exception le couvre (motif et thèmes)', { skip: !python && 'python3 ou Pillow absent' }, () => {
   const code = [
     'import json, affichage as a',
-    'e = a.exceptions_acces()',
+    // exception d'exemple (le fichier du dépôt est vide dès que les défauts connus sont corrigés)
+    "e = [{'motif': '^contraste : span\\\\. « (Page commune|Shared page) » 4\\\\.4\\\\d:1 \\\\(dans pill ok\\\\)$', 'themes': ['atlas'], 'raison': 'exemple du test'}]",
+    'assert isinstance(a.exceptions_acces(), list)',
     "c = 'contraste : span. « Page commune » 4.43:1 (dans pill ok)'",
     "print(json.dumps([bool(a.excepte(e, c, {'e-quest fr 390 atlas', 'e-rumor en 1366 atlas'})), bool(a.excepte(e, c, {'e-quest fr 390 atlas', 'e-quest fr 390 forge'})), bool(a.excepte(e, 'contraste : span. « Autre » 3.1:1 (dans pill ok)', {'x fr 390 atlas'}))]))",
   ].join('\n');

@@ -2,7 +2,7 @@
 // huit familles de thèmes, côte à côte, le jour ou à la bougie. Pour vérifier un rendu, comparer deux familles ou
 // choisir son thème. Page cachée (#/atelier), ouverte à tout membre connecté ; liens dans l'Aide et dans Réglages.
 // Rien n'y est enregistré ni envoyé : les échantillons sont du HTML fixe (textes de atelier.s.*).
-import { FAMILLES, ambient } from '../core/theme.js';
+import { FAMILLES, ambient, preloadThemes } from '../core/theme.js';
 import { videHtml, erreurHtml } from './_vide.js';
 
 /** Composants montrés, dans l'ordre de la charte (§ Composants). */
@@ -58,6 +58,10 @@ export default {
   ...lazy,
   render(ctx) {
     const { th, esc } = ctx;
+    // 3.0 (UX13) : chaque famille a sa feuille, chargée à part ; la page les montre toutes côte à côte
+    if (typeof document !== 'undefined' && document.documentElement.dataset.themesTous !== 'prets') {
+      preloadThemes().then(() => { document.documentElement.dataset.themesTous = 'prets'; }, () => {});
+    }
     const nuit = ctx.ui.nuit ?? ambient();
     const only = COMPOSANTS.includes(ctx.ui.comp) ? ctx.ui.comp : '';
     const list = only ? [only] : COMPOSANTS;

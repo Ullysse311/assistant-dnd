@@ -128,7 +128,7 @@ def t_mode(b):
         view(pJ, 'dashboard')
         pJ.wait_for_selector('[data-key="sv-moment"]', timeout=8000)
         txt = pJ.inner_text('[data-key="sv-moment"]')
-        assert 'Après la soirée' in txt or 'Avant la soirée' in txt, txt
+        assert 'Après la session' in txt or 'Avant la session' in txt, txt  # 3.0 (UX12) : glossaire
         snap(pJ, 'moment_390_fr')
         # la soirée commence : le mode Soirée remplace le tableau de bord
         s = api(pN, 'POST', B() + '/sessions', {'title': 'Soirée F'})['body']

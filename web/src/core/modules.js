@@ -7,7 +7,7 @@
    - Vocabulaire : titres remplacés (espace « Marches », écran et module des expéditions) et variables {guild}, {tithe},
      {Tithe} des textes (dîme). */
 import { offModules, offViews, offWidgets, offPanels, moduleOfView, vocabWord, capFirst, offCause, offList, VOCAB_DEFAULTS } from '../../../shared/modules.js';
-import { setVocab, t } from './i18n.js';
+import { setVocab, t, getLang, loadLang } from './i18n.js';
 
 const EMPTY = new Set();
 let src; // réglages de la campagne affichée (même objet : rien à recalculer)
@@ -56,6 +56,9 @@ export function setCampaignModules(settings, cid = null) {
   const off = offModules(settings);
   state = { settings, off, views: offViews(settings), widgets: offWidgets(settings), panels: offPanels(settings) };
   setVocab(vocabHooks(settings, off));
+  // 3.0 (UX13, textes par zone) : les contenus partagés (résumé, modèles) s'écrivent dans la langue de la campagne ;
+  // ses textes arrivent avec ceux de l'interface (les zones suivantes aussi, une fois cette langue ouverte)
+  if ((settings.lang === 'fr' || settings.lang === 'en') && settings.lang !== getLang()) loadLang(settings.lang).catch(() => {});
   const key = [...off].sort().join(',');
   const changed = !!cid && last.cid === cid && last.key !== key;
   last = { cid, key };
