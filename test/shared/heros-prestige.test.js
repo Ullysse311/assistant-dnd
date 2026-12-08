@@ -8,6 +8,8 @@ import {
 } from '../../shared/dicelook.js';
 import { SYMBOLES, SYMBOLE_IDS, symbolePath } from '../../shared/des-symboles.js';
 import { COSMETIQUES, GENRES, debloques, succesDe, titresMaison, verifierVitrine, lireVitrine, signatureOk, TITRE_MJ } from '../../shared/prestige.js';
+import { suiviNiveaux, modeMontee, cartesMontee, MONTEE_MS, MONTEE_CARTES } from '../../shared/montee.js';
+import { gateMoment } from '../../shared/cinema.js';
 
 // ------------------------------------------------------------ VP38 : apparences existantes
 test('apparences d’avant la 3.1 : mêmes valeurs qu’avant, champs nouveaux par défaut, rien de plus enregistré', () => {
@@ -124,4 +126,39 @@ test('vitrine : seulement ce qui est débloqué, titres maison du MJ pour ce per
   assert.equal(signatureOk('flames', []), true);
   assert.equal(signatureOk('stars', []), false);
   assert.equal(signatureOk('stars', ['stars']), true);
+});
+
+// ------------------------------------------------------------ VP22 : montée de niveau
+test('montée de niveau : un seul déclenchement par niveau, même avec la réponse et l’avis temps réel, ou annulée puis rétablie', () => {
+  const s = suiviNiveaux();
+  assert.equal(s.voir('a', 3), null, 'premier niveau vu : rien (écran rouvert)');
+  assert.deepEqual(s.voir('a', 4), { from: 3, to: 4 });
+  assert.equal(s.voir('a', 4), null, 'la réponse ET l’avis temps réel : une seule fois');
+  assert.equal(s.voir('a', 3), null, 'annulée : rien');
+  assert.equal(s.voir('a', 4), null, 'rétablie : déjà fêté');
+  assert.deepEqual(s.voir('a', 6), { from: 4, to: 6 }, 'deux niveaux d’un coup : un seul moment, le dernier');
+  // noter avant la montée guidée : le premier avis suffit ; noter ne remplace pas un niveau déjà connu
+  s.noter('b', 1);
+  assert.deepEqual(s.voir('b', 2), { from: 1, to: 2 });
+  s.noter('b', 1);
+  assert.equal(s.connu('b'), 2);
+  assert.equal(s.voir('', 9), null);
+  // un autre personnage : son propre suivi
+  s.noter('c', 2);
+  assert.deepEqual(s.voir('c', 3), { from: 2, to: 3 });
+});
+
+test('montée de niveau : grand moment, éclat (compteur commun) ou version fixe ; cartes des aptitudes', () => {
+  const now = 1_000_000;
+  assert.equal(modeMontee({ motion: 'normal', gate: gateMoment(null, now) }), 'big');
+  assert.equal(modeMontee({ motion: 'normal', gate: gateMoment(now - 10_000, now) }), 'flash', 'un grand moment il y a 10 s : un éclat');
+  assert.equal(modeMontee({ motion: 'normal', gate: gateMoment(null, now, { reduce: true }) }), 'flash', 'grands moments réduits');
+  assert.equal(modeMontee({ motion: 'reduced', gate: 'big' }), 'fixed');
+  assert.equal(modeMontee({ motion: 'none', gate: 'big' }), 'fixed');
+  assert.ok(MONTEE_MS >= 3000 && MONTEE_MS <= 6000, 'grand moment de 3 à 6 s (charte)');
+  const f = [{ id: 'x', en: 'Extra Attack', fr: 'Attaque supplémentaire' }, { id: 'x', en: 'Extra Attack' }, { en: '' }, ...Array.from({ length: 6 }, (_, i) => ({ en: `F${i}` }))];
+  const c = cartesMontee(f);
+  assert.equal(c.cartes.length, MONTEE_CARTES); assert.equal(c.plus, 3);
+  assert.equal(c.cartes[0].fr, 'Attaque supplémentaire');
+  assert.deepEqual(cartesMontee(null), { cartes: [], plus: 0 });
 });

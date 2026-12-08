@@ -5,7 +5,9 @@
      copie), puis advance. « Demander au MJ » crée en un geste une note « Au MJ ». Progression de la classe sur 20 niveaux.
    - journal xpLog, ajout déclaré par le joueur (l'XP du MJ arrive par son propre écran, chantier H) ; la carte XP de la
      fiche (xpCardHtml) est dans _perso-acces.js, qui charge ce fichier à la demande (2.7).
-   Rien n'est décidé à la place du joueur : un choix non fait reste « à faire » (rappel du moteur). */
+   Rien n'est décidé à la place du joueur : un choix non fait reste « à faire » (rappel du moteur).
+   3.1 (VP22) : la validation note le niveau d'avant et les nouvelles aptitudes ; la montée de niveau cinématique se joue
+   sur le « niveau gagné » (core/cinema.js levelSeen, views/_montee.js), une fois. */
 import { t, th, term, termText } from '../core/i18n.js';
 import { esc, rand } from '../core/util.js';
 import { icon } from '../core/icons.js';
@@ -21,6 +23,7 @@ import { advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, sync
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
 import { isRefHidden } from '../core/ruleset.js';
 import { peekKnown } from './_peek.js';
+import { noterNiveau, levelSeen } from '../core/cinema.js';
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -363,9 +366,13 @@ export async function guidedLevelUp(ctx, c0) {
         const p = preview();
         if (p.error) { st.error = p.error; s2.redraw(); return; }
         st.busy = true; s2.redraw();
+        // 3.1 (VP22) : niveau d'avant et nouvelles aptitudes pour la montée de niveau cinématique (core/cinema.js)
+        const before = Number(c.level ?? c.sheet?.level) || 0;
+        noterNiveau(c.id, before, { to: before + 1, features: p.res?.data?.recap?.features || [] });
         const res = await act(ctx, c, light ? 'levelUp' : 'advance', p.args, { sound: 'ok' }).catch((e) => { st.busy = false; st.error = e.message; s2.redraw(); return null; });
         if (!res) { st.busy = false; s2.redraw(); return; }
         s2.close(true);
+        if (res.character) levelSeen({ ...res.character, mine: true }); // l'avis temps réel peut manquer (hors ligne, relais)
         if (light) return;
         // magicien : sorts du grimoire déjà écrits, préparés à ce niveau ; puis sorts toujours préparés (aptitudes, espèce)
         const fresh = charOf(ctx, c.id) || c;

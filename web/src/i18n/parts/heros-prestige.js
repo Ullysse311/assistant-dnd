@@ -126,6 +126,21 @@ const K = {
   'hp.tm.saved': ['Titre « {text} » mis à jour.', 'Title “{text}” updated.'],
   'hp.tm.nobody': ['Personne ne le porte.', 'Nobody bears it.'],
   'hp.card.open': ['Carte de héros', 'Hero card'],
+  // ------------------------------------------------------------ VP22 : montée de niveau
+  'hp.lv.level': ['Niveau', 'Level'],
+  'hp.lv.sr': ['{name} atteint le niveau {n} !{list}', '{name} reaches level {n}!{list}'],
+  'hp.lv.srList': [' Nouvelles aptitudes : {list}.', ' New features: {list}.'],
+  'hp.lv.newFeatures': ['Nouvelles aptitudes', 'New features'],
+  'hp.lv.more': ['et {n} de plus', 'and {n} more'],
+  'hp.lv.metal': ['Cadre : {metal}', 'Frame: {metal}'],
+  'hp.lv.m.bronze': ['bronze', 'bronze'],
+  'hp.lv.m.argent': ['argent', 'silver'],
+  'hp.lv.m.or': ['or', 'gold'],
+  'hp.lv.m.enlumine': ['enluminé', 'illuminated'],
+  'hp.lv.skip': ['Passer', 'Skip'],
+  'hp.lv.continue': ['Continuer', 'Continue'],
+  'hp.lv.tv': ['{name} atteint le niveau {n}', '{name} reaches level {n}'],
+  'hp.lv.tvAnon': ['Un héros gagne un niveau', 'A hero gains a level'],
 };
 const fr = {};
 const en = {};

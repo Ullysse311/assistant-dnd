@@ -121,3 +121,37 @@ test('signature gagnée : montrée aux autres seulement une fois débloquée dan
   const hist = (await P.julien.get(`${B}/dice?limit=3`)).body.items.find((x) => x.userId === uid);
   assert.equal(hist.look.sig, 'stars');
 });
+
+// ------------------------------------------------------------ VP22 : écho de la montée de niveau à l'écran de table
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function listen(url, cookie) {
+  const ctl = new AbortController();
+  const res = await fetch(url, { signal: ctl.signal, headers: cookie ? { cookie } : {} });
+  const reader = res.body.getReader(); const got = [];
+  const pump = (async () => { const dec = new TextDecoder(); try { for (;;) { const { value, done } = await reader.read(); if (done) break; got.push(dec.decode(value)); } } catch { /* coupé */ } })();
+  await pause(60);
+  return { text: () => got.join(''), stop: async () => { ctl.abort(); await pump; } };
+}
+test('niveau gagné : l’écran de table reçoit nom et niveau si le joueur partage l’état de sa fiche, rien de plus sinon ; jamais les joueurs', async () => {
+  const tok = (await P.gm.post(`${B}/display-tokens`, { label: 'Salon' })).body.token;
+  const ecran = await listen(`${srv.base}/api/display/${tok}/events`);
+  const joueur = await listen(`${srv.base}${B}/events`, P.julien.cookie);
+  const C = `${B}/characters`;
+  const monter = async (id, to) => {
+    await P.remy.post(`${C}/${id}/actions`, { action: 'damage', args: { amount: 1 } });
+    await pause(40);
+    srv.ctx.db.prepare("UPDATE characters SET sheet = json_set(sheet, '$.level', ?) WHERE id = ?").run(to, id);
+    await P.remy.post(`${C}/${id}/actions`, { action: 'heal', args: { amount: 1 } });
+    await pause(80);
+  };
+  const ouvert = (await P.remy.post(C, { name: 'Ysolde', shareGroup: 'status', sheet: { name: 'Ysolde', level: 4, hp: { current: 20, max: 20, temp: 0 } } })).body.id;
+  const secret = (await P.remy.post(C, { name: 'Nom Secret', shareGroup: 'name', sheet: { name: 'Nom Secret', level: 2, hp: { current: 12, max: 12, temp: 0 } } })).body.id;
+  await monter(ouvert, 5);
+  await monter(secret, 3);
+  await ecran.stop(); await joueur.stop();
+  const stings = ecran.text().split('\n').filter((l) => l.includes('"sting"'));
+  assert.equal(stings.length, 2, ecran.text());
+  assert.match(stings[0], /"hero":\{"name":"Ysolde","level":5\}/);
+  assert.ok(!stings[1].includes('hero') && !stings[1].includes('Nom Secret') && !stings[1].includes('"level":3'), 'nom seul : bannière anonyme');
+  assert.ok(!joueur.text().includes('"sting"'));
+});

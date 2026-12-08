@@ -1,0 +1,5 @@
+/* 3.1 (lot 5, chantier heros-prestige, VP22) : bannière dorée d'un niveau gagné sur l'écran de table (views/_cinema-tv.js,
+   moment « level »), sur le modèle de la bannière du tour. */
+.hr-tv-lv { color: #2b2216; background: linear-gradient(100deg, #e8c35a, #f6e2a0 55%, #d4a72c); }
+.hr-tv-lv .cin-tv-round { display: inline-flex; align-items: center; gap: .4em; }
+.hr-tv-lv .cin-tv-round .ic { width: 1em; height: 1em; }

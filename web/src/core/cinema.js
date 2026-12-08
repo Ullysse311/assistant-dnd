@@ -9,6 +9,10 @@
      les droits de la personne (fiches publiées au groupe seulement).
    - VP35 : un niveau gagné par l'un de mes personnages joue une courte fanfare synthétisée, seulement si les sons sont
      activés (Réglages, coupés par défaut).
+   - 3.1 (VP22, chantier heros-prestige) : sur ce même « niveau gagné », la montée de niveau cinématique (views/_montee.js,
+     chargé à la demande), une seule fois par niveau et par appareil (shared/montee.js suiviNiveaux) ; la montée de niveau
+     guidée note le niveau d'avant et les nouvelles aptitudes (noterNiveau), et passe la réponse du serveur (levelSeen)
+     au cas où l'avis temps réel n'arrive pas.
    Un grand moment par minute et par personne (shared/cinema.js gateMoment ; au-delà : version courte) ; version fixe
    quand les animations sont réduites ; une phrase pour les lecteurs d'écran à chaque moment. */
 import { api } from './api.js';
@@ -23,10 +27,11 @@ import { play } from './sound.js';
 import { getMe, userPrefs } from './prefs.js';
 import { enPanneau } from './fenetres.js';
 import { gateMoment, prologueMs, openingFresh } from '../../../shared/cinema.js';
+import { suiviNiveaux, modeMontee } from '../../../shared/montee.js';
 
 const BIG_KEY = 'gdg.cin.big';
 const SEEN_KEY = 'gdg.cin.op';
-const st = { cid: null, combat: new Map(), checked: new Set(), levels: new Map(), overlay: null, timer: null };
+const st = { cid: null, combat: new Map(), checked: new Set(), levels: suiviNiveaux(), pending: new Map(), overlay: null, timer: null };
 // intégration du lot 4 : un seul compteur de grands moments par appareil, partagé avec les dés 3D (views/_des-fx.js,
 // clé gdg.moment.at) : un critique en 3D et la bascule en combat ne font pas deux grands moments dans la même minute
 const MOMENT_KEY = 'gdg.moment.at';
@@ -138,14 +143,41 @@ export function showOpening(op) {
 }
 
 // ------------------------------------------------------------ VP35 : niveau gagné
-function levelSeen(it) {
+/**
+ * Un personnage vu (avis temps réel, réponse d'une action) : son niveau monte → fanfare (VP35) et montée de niveau
+ * cinématique (VP22), pour mes personnages seulement.
+ * @param {any} it personnage tel que le serveur le projette
+ */
+export function levelSeen(it) {
   if (!it || !it.id) return;
   const me = getMe();
   const mine = it.mine === true || (me && it.ownerId && it.ownerId === me.id);
   const lvl = Number(it.level ?? it.sheet?.level) || 0;
-  const before = st.levels.get(it.id);
-  st.levels.set(it.id, lvl);
-  if (mine && before != null && lvl > before) play('level');
+  const g = st.levels.voir(it.id, lvl);
+  if (!mine || !g) return;
+  play('level');
+  const extra = st.pending.get(it.id);
+  st.pending.delete(it.id);
+  monteeNiveau(it, g, extra?.to === g.to ? extra.features : []);
+}
+/**
+ * 3.1 (VP22) : niveau d'un personnage juste avant sa montée de niveau, et les aptitudes qu'elle apporte (montrées en
+ * cartes) ; appelé par la montée de niveau guidée (views/_perso-niveau.js).
+ * @param {string} id @param {number} before @param {{ to?: number, features?: any[] }} [extra]
+ */
+export function noterNiveau(id, before, extra) {
+  st.levels.noter(id, before);
+  if (extra) st.pending.set(id, extra);
+}
+/** Joue la montée de niveau (module chargé à la demande) : grand moment, éclat ou version fixe. */
+async function monteeNiveau(perso, g, features) {
+  if (enPanneau()) return;
+  const mode = modeMontee({ motion: motionLevel(), gate: gateMoment(lastBig(), Date.now(), { reduce: reduits() }) });
+  if (mode === 'big') markBig();
+  try {
+    const m = await import('../views/_montee.js');
+    m.jouerMontee({ perso, from: g.from, to: g.to, features, mode });
+  } catch (e) { announce(t('hp.lv.sr', { name: perso.name || '', n: g.to, list: '' })); }
 }
 
 // ------------------------------------------------------------ branchements
