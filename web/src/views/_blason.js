@@ -44,7 +44,11 @@ export function blasonDe(id, type = 'npc') {
   return tinctureClash(a) ? normalize({ ...a, division: 'plain' }) : a;
 }
 
-/** SVG du blason d'une page (décoratif dans les listes ; titre lu quand il est donné). */
-export function blasonSvg(e, { titre = '' } = {}) {
-  return armsSvg(blasonDe(e?.id || e?.title || '', e?.type), { id: `bl-${e?.id || 'x'}`, title: titre });
+/**
+ * SVG du blason d'une page (décoratif dans les listes ; titre lu quand il est donné). `cle` distingue les identifiants
+ * internes du SVG (découpe, reflet) quand la même page est dessinée deux fois sur un écran (liste et fiche du wiki
+ * maître-détail) : jamais deux fois le même id dans le document.
+ */
+export function blasonSvg(e, { titre = '', cle = '' } = {}) {
+  return armsSvg(blasonDe(e?.id || e?.title || '', e?.type), { id: `bl-${cle ? `${cle}-` : ''}${e?.id || 'x'}`, title: titre });
 }

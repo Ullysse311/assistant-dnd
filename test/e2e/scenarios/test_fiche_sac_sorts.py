@@ -644,6 +644,9 @@ def t_tv_blason(b):
         # dans la liste (maître-détail) aussi : l'écu a une taille (un padding en % l'écrasait à rien)
         sz = pN.evaluate("[...document.querySelectorAll('.wk-mitem .wk-blason svg')].map((s) => Math.round(s.getBoundingClientRect().width))")
         assert sz and min(sz) >= 20, sz
+        # la même page dans la liste et en grand : jamais deux fois le même id (découpe et reflet du SVG)
+        dup = pN.evaluate("(() => { const m = {}; for (const x of document.querySelectorAll('[id]')) m[x.id] = (m[x.id] || 0) + 1; return Object.keys(m).filter((k) => m[k] > 1); })()")
+        assert not dup, dup
         go(pJ, f'#/c/{c}/wiki'); settle(pJ, 1000)
         sz = pJ.evaluate("[...document.querySelectorAll('.wk-card .wk-blason svg')].map((s) => Math.round(s.getBoundingClientRect().width))")
         assert sz and min(sz) >= 24, sz

@@ -188,7 +188,7 @@ export function portraitHtml(ctx, e, size = '') {
   const alt = size === 'lg' ? String(e?.data?.portraitAlt || '') : '';
   if (id) return `<span class="wk-portrait ${size}"><img src="${esc(assetUrl(ctx, id))}" alt="${esc(alt)}" loading="lazy" decoding="async"></span>`;
   // 3.1 (VP3) : PNJ, lieu ou faction sans image : blason tiré de son identifiant (une image posée le remplace)
-  if (e?.id && TYPES_BLASON.includes(e.type)) return `<span class="wk-portrait wk-noimg wk-blason ${size}" aria-hidden="true">${blasonSvg(e)}</span>`;
+  if (e?.id && TYPES_BLASON.includes(e.type)) return `<span class="wk-portrait wk-noimg wk-blason ${size}" aria-hidden="true">${blasonSvg(e, { cle: size || 'n' })}</span>`;
   return `<span class="wk-portrait wk-noimg ${size}" aria-hidden="true">${ctx.icon(typeIcon(e?.type))}</span>`;
 }
 /** Légende d'un portrait : crédit · licence · source (nom de domaine, nouvel onglet). Jamais de lien « officiel ». */

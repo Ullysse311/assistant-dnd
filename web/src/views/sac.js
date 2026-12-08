@@ -13,8 +13,6 @@ import { normTitle } from './_espace-logic.js';
 import { itemEditor, srdItems, srdMatch, equippable, weaponLine, armorLine } from './_g1-flows.js';
 import { carryInfo, fmtWeight, bestUnit, srdItemArgs, missingWeights, plainName, legacyArmorItem } from './_g1-logic.js';
 import { knownTerm } from '../../../shared/i18n-terms.js';
-import { peekName } from './_peek.js';
-import { bareName } from './_peek-logic.js';
 import { glisseAttrs } from '../core/gestes-logique.js';
 import { giftsCard } from './_dons.js'; // 2.4 (J4) : « Donner à… »
 // 3.1 (lot 5, JO1) : sac en grille, silhouette d'équipement, jauge selon la version de règles, objets non identifiés
@@ -22,6 +20,11 @@ import { inconnu, jaugePoids, vueSac, retenirVue, revelations, emplacementsPossi
 import { grilleHtml } from './_sac-grille.js';
 import { silhouetteHtml, equiperSurMenu, emplacementMenu, brancherGlisser } from './_sac-silhouette.js';
 import { reveler } from './_sac-revelation.js';
+// 3.1 : l'aperçu d'un objet sert aussi au module « inventaire » du tableau de bord (noyau) : il vit à part, la vue « sac »
+// se charge à la demande (budget du noyau, QA9)
+import { itemPeek } from './_sac-apercu.js';
+
+export { itemPeek };
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 /** J-37 : attaque calculée par la fiche pour un objet du sac (arme équipée, ou arme de l'ancienne fiche du même nom). */
@@ -30,28 +33,6 @@ const sgn = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const itemTerm = (ctx, it) => (it.nameEn && it.name && normTitle(it.nameEn) !== normTitle(it.name) ? ctx.term(it.nameEn, it.name) : ctx.esc(nameOf(ctx, it)));
 const coinLabel = (ctx, id) => COINS.find((x) => x.id === id)?.[ctx.lang === 'en' ? 'en' : 'fr'] || id;
 const valueText = (ctx, gp) => { const [n, u] = bestUnit(gp); return `${ctx.fmtNum(n)} ${coinLabel(ctx, u)}`; };
-
-/**
- * Aperçu d'un objet du sac (survol, focus, appui long) : la règle du même nom (objet magique ou équipement de la version
- * de la campagne, contenu maison compris), sinon l'objet tel que le joueur l'a décrit (objet personnalisé).
- */
-export function itemPeek(ctx, it, { attuned = false } = {}) {
-  const lang = ctx.lang === 'en' ? 'en' : 'fr';
-  const kinds = it.cat === 'magic' || it.rarity || it.attunement ? ['objet', 'equipement'] : ['equipement', 'objet'];
-  return peekName(ctx, [it.nameEn, it.name].map(bareName), kinds, () => {
-    const cat = ITEM_CATEGORIES.find((x) => x.id === (it.cat || 'misc'));
-    const facts = [
-      it.rarity ? [ctx.termText('Rarity', 'Rareté'), ctx.t('g1.rarity.' + it.rarity)] : null,
-      it.weapon ? [ctx.termText('Damage', 'Dégâts'), weaponLine(it.weapon)] : null,
-      it.armor ? [ctx.termText('Armor Class', 'Classe d’armure'), armorLine(it.armor)] : null,
-      it.weight !== undefined ? [ctx.termText('Weight', 'Poids'), fmtWeight(it.weight, lang)] : null,
-      it.value ? [ctx.termText('Cost', 'Prix'), valueText(ctx, it.value)] : null,
-    ].filter(Boolean);
-    const tags = [attuned ? ctx.termText('Attuned', 'Harmonisé') : it.attunement ? ctx.termText('Requires Attunement', 'Harmonisation requise') : '', it.equipped ? ctx.t('g1.item.equippedPill') : '',
-      it.charges ? ctx.t('g1.item.chargesShort', { n: it.charges.value, max: it.charges.max }) : ''].filter(Boolean);
-    return { kind: `${ctx.t('peek.custom')}${cat ? ` · ${cat[lang]}` : ''}`, name: nameOf(ctx, it), facts, tags, text: it.desc || it.note || '' };
-  });
-}
 
 function purse(ctx, c) {
   const { th, esc, icon } = ctx;
@@ -210,8 +191,11 @@ function inventory(ctx, c, inv, d) {
     : `<div class="empty"><p>${th(inv.length ? 'espace.inv.noMatch' : 'espace.inv.empty')}</p></div>`}</section>`;
 }
 
+// 3.1 (lot 5) : vue chargée à la demande, comme « Mes sorts » (sac en grille, silhouette : le noyau reste sous son plafond)
+export const lazy = { id: 'sac', scope: 'campaign', title: 'espace.nav.sac', navTitle: 'espace.nav.sac', icon: 'bag', nav: false, order: 13, roles: ['gm', 'player'] };
+
 export default {
-  id: 'sac', scope: 'campaign', title: 'espace.nav.sac', navTitle: 'espace.nav.sac', icon: 'bag', nav: false, order: 13, roles: ['gm', 'player'],
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const { q } = myChars(ctx);

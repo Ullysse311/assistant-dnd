@@ -108,4 +108,9 @@ test('blasons procéduraux : PNJ, lieux et factions sans image, toujours les mê
   const svg = blasonSvg({ id: 'e9', type: 'place', title: 'Port-<Brume>' });
   assert.match(svg, /^<svg xmlns/); assert.match(svg, /aria-hidden="true"/);
   assert.match(blasonSvg({ id: 'e9', type: 'place' }, { titre: 'Port <Brume>' }), /aria-label="Port &lt;Brume&gt;"/);
+  // la même page dessinée deux fois sur un écran (liste et fiche) : identifiants internes distincts, dessin identique
+  const ids = (x) => [...x.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  const [liste, fiche] = [blasonSvg({ id: 'e9', type: 'place' }, { cle: 'n' }), blasonSvg({ id: 'e9', type: 'place' }, { cle: 'lg' })];
+  assert.ok(ids(liste).length && ids(liste).every((i) => !ids(fiche).includes(i)));
+  assert.equal(liste.replace(/bl-n-/g, ''), fiche.replace(/bl-lg-/g, ''));
 });
