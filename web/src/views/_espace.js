@@ -9,7 +9,7 @@
    - barre de commande (parseCommand + helpFor du moteur) ;
    - réglages des modules (cprefs.espaceWidgets), envoi de fichiers. */
 import { P, icon } from '../core/icons.js';
-import { registerGlobalActions } from '../core/actions.js';
+import { registerGlobalActions, undoLast, openPalette } from '../core/actions.js';
 import { confirmGroupPublish } from '../core/publish.js';
 import { app, views } from '../core/app.js';
 import { t, th, has, getLang, term, termText } from '../core/i18n.js';
@@ -18,7 +18,7 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { sheet as openSheet, toast, announce, confirm as confirmSheet } from '../core/dom.js';
 import { href, go, route } from '../core/router.js';
-import { pushUndo, undo, canUndo, lastUndoLabel } from '../core/undo.js';
+import { pushUndo, canUndo, lastUndoLabel } from '../core/undo.js';
 import { play } from '../core/sound.js';
 import { feedback } from '../core/motion.js'; // 3.0 (VP6) : vibration et chandelle du repos long
 import { inkFresh } from '../core/motion-encre.js'; // 3.0 (VP20) : encre qui sèche
@@ -209,11 +209,15 @@ export async function act(ctx, c, action, args = {}, o = {}) {
     const text = [[res.q, res.d].filter(Boolean).join(' · '), ...extra, ...info].filter(Boolean).join(' — ');
     if (!o.silent && (!o.quiet || extra.length)) toast(text || t('ui.saved'), { type: extra.length ? 'warn' : '', ms: extra.length || info.length ? 9000 : undefined });
     else announce(text); // le toast s'annonce lui-même : pas de double lecture
-    pushUndo(res.q || actionLabel(action, ctx.lang), async () => {
-      dropOffers(cur.id, (x) => x.batch === batch); // les propositions de l'action annulée n'ont plus de sens
-      const r = await api.post(ctx.path(`/characters/${cur.id}/undo`), {}, { queue: false });
-      if (r.character) patchChar(ctx, cur.id, r.character, true);
-    });
+    // 3.0 (UX6) : rétablir rejoue le même geste par la même route (mêmes confirmations), sauf ceux qui lancent un dé
+    // (repos, potion, dés de vie…) : refaits, ils donneraient un autre résultat
+    if (!o.noUndo) {
+      pushUndo(res.q || actionLabel(action, ctx.lang), async () => {
+        dropOffers(cur.id, (x) => x.batch === batch); // les propositions de l'action annulée n'ont plus de sens
+        const r = await api.post(ctx.path(`/characters/${cur.id}/undo`), {}, { queue: false });
+        if (r.character) patchChar(ctx, cur.id, r.character, true);
+      }, RANDOM_ACTIONS.has(action) || NO_REDO.has(action) ? {} : { redo: () => act(ctx, charOf(ctx, cur.id) || cur, action, args, { ...o, noUndo: true, offers: false }) });
+    }
     if (o.offers !== false) showOffers(ctx, cur, res.msgs, { batch });
     play(o.sound || 'tap');
     // 3.0 (VP6) : retour du geste (vibration si voulue, chandelle du repos long) ; secousse et halo des PV : core/motion.js
@@ -660,6 +664,8 @@ export function commandBar(ctx, { id = 'cmd', hint = true } = {}) {
 
 /** Actions dont le résultat dépend d'un jet de dés : l'aperçu les nomme sans les simuler. */
 const RANDOM_ACTIONS = new Set(['drinkPotion', 'spendHitDice', 'shortRest', 'longRest', 'deathSave', 'levelUp']);
+/** 3.0 (UX6) : actions qui s'annulent mais ne se rejouent pas d'un « Rétablir » (création guidée, dons, échanges). */
+const NO_REDO = new Set(['levelUp', 'revive', 'chronicle', 'feature']);
 /** Mot « avantage » / « désavantage » d'un jet (terme de jeu). */
 const advWord = (args) => (args?.adv ? termText('Advantage', 'Avantage') : args?.dis ? termText('Disadvantage', 'Désavantage') : '');
 /**
@@ -728,7 +734,7 @@ export async function runCommand(ctx, text) {
   if (!r) return false;
   const need = () => { if (!c?.sheet) { toast(t('espace.cmd.noChar'), { type: 'warn' }); return false; } return true; };
   switch (r.c) {
-    case 'undo': { if (!canUndo()) { toast(t('undo.none')); return true; } const l = await undo(); if (l) toast(t('undo.done', { label: l })); app.render(); return true; }
+    case 'undo': await undoLast(); return true;
     case 'help': commandHelp(ctx); return true;
     case 'roll': {
       const res = await rollDice(ctx, r.args.expr, '', { adv: r.args.adv, dis: r.args.dis, characterId: c?.id, ...(/^\s*1d20\b/i.test(r.args.expr || '') && c?.sheet ? { kind: 'd20', sheet: c.sheet } : {}) });
@@ -867,20 +873,18 @@ registerGlobalActions({
   // propositions du moteur (carte offersHtml) : « Oui » applique, « Non merci » écarte
   'g1-offer-ok': (el, ctx) => acceptOffer(ctx, el.dataset.char, el.dataset.id),
   'g1-offer-no': (el) => dismissOffer(el.dataset.char, el.dataset.id),
-  // barre de commande accessible partout (Ctrl+K, bouton de l'en-tête) : -7 gobelin, +12 po, repos long…
-  'cmd-open': (_el, ctx) => {
-    if (!ctx?.cid || !writable(ctx)) return;
-    PREVIEW.delete('global');
-    const s = openSheet({ title: `${icon('terminal')} ${th('nav.command')}`, cls: 'esp-cmdsheet', body: `${commandBar(ctx, { id: 'global' })}<p class="hint">${th('nav.commandHint')}</p>`, onClose: () => { if (cmdSheet === s) cmdSheet = null; } });
-    cmdSheet = s;
-    setTimeout(() => s?.el?.querySelector('input[name="q"]')?.focus(), 30);
-  },
+  // barre de commande accessible partout (bouton de l'en-tête) : -7 gobelin, +12 po, repos long… 3.0 (UX1) : c'est la
+  // palette de commandes (core/palette.js), qui réunit cette barre, la recherche, la navigation et les dés
+  'cmd-open': (_el, ctx) => { if (ctx?.cid) openPalette(ctx); },
   'esp-vis': async (el, ctx) => { const e = await entryById(ctx, el.dataset.id); if (e) await openVisibility(ctx, e); },
   'esp-pn-del': async (el, ctx) => {
     const id = el.dataset.id;
     await api.del(ctx.path(`/entries/${id}`), { label: 'note' });
     refreshEntries(ctx);
-    toast(t('espace.note.trashed'), { action: { label: t('undo.short'), run: async () => { await api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); refreshEntries(ctx); } } });
+    // 3.0 (UX6) : pile commune, rétablissable
+    pushUndo(t('espace.note.trashUndo'), async () => { await api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); refreshEntries(ctx); },
+      { redo: async () => { await api.del(ctx.path(`/entries/${id}`), { queue: false }); refreshEntries(ctx); } });
+    toast(t('espace.note.trashed'));
   },
   'esp-cmd-help': (el, ctx) => commandHelp(ctx),
   'esp-counter': async (el, ctx) => { const e = await entryById(ctx, el.dataset.id); if (e) counterStep(ctx, e, Number(el.dataset.d) || 1); },

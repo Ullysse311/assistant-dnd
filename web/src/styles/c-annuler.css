@@ -1,0 +1,18 @@
+/* « Annuler partout » et corbeille unique (3.0, UX6, chantier palette-annuler). Écran #/c/<cid>/corbeille : deux
+   sections (à moi, montré au groupe), une ligne par élément (icône du type, titre, extrait, qui et quand, jours qui
+   restent), boutons Restaurer et Supprimer pour de bon. Jetons de la charte (--esp-*, --fs-*, --line, --muted). */
+.tr-sec { margin-block: var(--esp-4); }
+.tr-sec > h2 { display: flex; align-items: center; gap: var(--esp-2); }
+.tr-list { padding-inline: var(--esp-4); }
+.tr-item { align-items: flex-start; }
+.tr-item > .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tr-item .t { overflow-wrap: anywhere; }
+.tr-ex { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tr-i { flex: none; display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: var(--radius, 8px);
+  background: var(--surface2); color: var(--muted); }
+.tr-a { flex: none; gap: var(--esp-1); align-self: center; }
+.tr-tools { justify-content: flex-end; }
+@media (max-width: 480px) {
+  .tr-item { flex-wrap: wrap; }
+  .tr-a { inline-size: 100%; justify-content: flex-end; }
+}

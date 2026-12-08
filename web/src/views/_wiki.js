@@ -475,7 +475,10 @@ export const SHARED_ACTIONS = {
     if (!(await ctx.confirm(t('wiki.priv.deleteQ'), { danger: true, ok: t('wiki.delete') }))) return;
     await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false });
     afterWrite(ctx);
-    ctx.toast(t('wiki.trashed'), { action: { label: t('undo.short'), run: async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); afterWrite(ctx); } } });
+    // 3.0 (UX6) : pile commune, rétablissable
+    ctx.pushUndo(t('wiki.trashed'), async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); afterWrite(ctx); },
+      { redo: async () => { await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false }); afterWrite(ctx); } });
+    ctx.toast(t('wiki.trashed'));
   },
 };
 

@@ -220,7 +220,9 @@ function render(ctx) {
     list = `<ul class="esp-notes" data-key="list-${esc(f)}">${items.map((e) => (f === 'trash' ? trashItem(ctx, e) : noteItem(ctx, e))).join('')}</ul>
       ${next && f !== 'trash' ? `<div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-a="c-more" data-next="${esc(next)}">${icon('down')}<span>${th('espace.note.more')}</span></button></div>` : ''}`;
   }
-  return `${head}${espNav(ctx, 'carnet')}${writable(ctx) ? composer(ctx) : ''}${filters(ctx, q.data?.items || [])}${f === 'all' ? pendingNotes(ctx) : ''}${list}`;
+  // 3.0 (UX6) : le filtre « corbeille » du carnet garde ses notes ; la corbeille unique de la campagne réunit le reste
+  const allTrash = f === 'trash' && ctx.role !== 'guest' ? `<p class="row" data-key="trash-all"><a class="btn ghost sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'corbeille' }))}">${icon('trash')}<span>${th('trash.seeAll')}</span></a></p>` : '';
+  return `${head}${espNav(ctx, 'carnet')}${writable(ctx) ? composer(ctx) : ''}${filters(ctx, q.data?.items || [])}${f === 'all' ? pendingNotes(ctx) : ''}${allTrash}${list}`;
 }
 
 /** Notes écrites hors ligne, encore dans la file d'envoi : visibles (grisées) pour ne pas être retapées. */
@@ -377,8 +379,10 @@ export default {
       await ctx.api.del(ctx.path(`/entries/${id}`), { label: 'note' });
       refreshEntries(ctx);
       const restore = async () => { await ctx.api.post(ctx.path(`/entries/${id}/restore`), {}, { queue: false }); refreshEntries(ctx); };
-      ctx.pushUndo(ctx.t('espace.note.trashUndo'), restore);
-      ctx.toast(ctx.t('espace.note.trashed'), { action: { label: ctx.t('undo.short'), run: restore } });
+      const again = async () => { await ctx.api.del(ctx.path(`/entries/${id}`), { queue: false }); refreshEntries(ctx); };
+      // 3.0 (UX6) : pile commune (« Annuler » ajouté au message, puis « Annulé · Rétablir »), rétablissable
+      ctx.pushUndo(ctx.t('espace.note.trashUndo'), restore, { redo: again });
+      ctx.toast(ctx.t('espace.note.trashed'));
     },
     'c-restore': async (el, ctx) => {
       await ctx.api.post(ctx.path(`/entries/${el.dataset.id}/restore`), {}, { queue: false });

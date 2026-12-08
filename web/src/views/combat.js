@@ -348,6 +348,28 @@ function renderCombat(ctx, combat) {
 // ------------------------------------------------------------ feuilles (gestes du meneur et du joueur)
 function findC(ctx, id) { return (S.useCombat(ctx).combat?.order || []).find((c) => c.id === id) || (ctx.store.get(ctx.path('/combat'))?.current?.order || []).find((c) => c.id === id); }
 
+/**
+ * Tour suivant. 3.0 (UX6) : pour le meneur, annulable (retour au combattant d'avant, même si le serveur a sauté des
+ * créatures vaincues) et rétablissable. Un joueur qui finit son propre tour ne revient pas en arrière (seul le meneur
+ * recule le tour, comme sur le serveur) : rien n'est poussé dans la pile. Exporté pour la palette (UX1).
+ */
+export async function nextTurn(ctx) {
+  const before = ctx.store.get(ctx.path('/combat'))?.current;
+  const res = await S.combatOp(ctx, 'next');
+  if (!before?.canDrive || !before.turnId) return res;
+  const fromId = before.turnId;
+  const fromRound = before.round || 1;
+  const name = before.order?.find((x) => x.id === fromId)?.name || '';
+  const back = async () => {
+    for (let i = 0; i < Math.max(1, before.order?.length || 1); i++) {
+      const r = await S.combatOp(ctx, 'prev');
+      if (!r || (r.turnId === fromId && (r.round || 1) === fromRound) || (r.round || 1) < fromRound) break;
+    }
+  };
+  ctx.pushUndo(ctx.t('soiree.combat.undoNext', { name }), back, { redo: () => S.combatOp(ctx, 'next') });
+  return res;
+}
+
 /** Dégâts ou soins d'un monstre (meneur) : le pavé de PV commun, sans PV temporaires. Annulable. */
 async function hpSheet(ctx, c) {
   const r = await openHpPad({ title: `${ctx.icon('heart')} ${ctx.th('table.hp.title', { name: c.name })}`, mode: 'damage', modes: ['damage', 'heal'], hp: c.hp || null });
@@ -360,7 +382,8 @@ async function hpSheet(ctx, c) {
     const res = await S.combatOp(ctx, 'update', args);
     const after = res?.order?.find((x) => x.id === c.id);
     ctx.toast(ctx.t(heal ? 'soiree.combat.healed' : 'soiree.combat.damaged', { name: c.name, n, hp: after?.hp ? `${after.hp.current}/${after.hp.max}` : '?' }), { type: 'ok' });
-    if (before) ctx.pushUndo(ctx.t('soiree.combat.undoHp', { name: c.name }), () => S.combatOp(ctx, 'update', { id: c.id, hp: before, log: true }));
+    // 3.0 (UX6) : annuler remet les PV d'avant ; rétablir rejoue le même geste
+    if (before) ctx.pushUndo(ctx.t('soiree.combat.undoHp', { name: c.name }), () => S.combatOp(ctx, 'update', { id: c.id, hp: before, log: true }), { redo: () => S.combatOp(ctx, 'update', args) });
     ctx.play('tap');
   } catch (err) { ctx.toast(err.message, { type: 'error' }); }
 }
@@ -407,7 +430,7 @@ function condSheet(ctx, c) {
     try {
       await S.combatOp(ctx, 'conditions', { id: c.id, conditions: next });
       ctx.announce(ctx.t('soiree.combat.condsSaved', { name: c.name }));
-      ctx.pushUndo(ctx.t('soiree.combat.undoConds', { name: c.name }), () => S.combatOp(ctx, 'conditions', { id: c.id, conditions: prev }));
+      ctx.pushUndo(ctx.t('soiree.combat.undoConds', { name: c.name }), () => S.combatOp(ctx, 'conditions', { id: c.id, conditions: prev }), { redo: () => S.combatOp(ctx, 'conditions', { id: c.id, conditions: next }) });
       ctx.play('tap');
     } catch (err) { ctx.toast(err.message, { type: 'error' }); }
     b.disabled = false;
@@ -579,7 +602,7 @@ export default {
     },
     'cb-next': async (el, ctx) => {
       el.disabled = true;
-      try { await S.combatOp(ctx, 'next'); ctx.play('tap'); } finally { el.disabled = false; }
+      try { await nextTurn(ctx); ctx.play('tap'); } finally { el.disabled = false; }
     },
     'cb-prev': async (el, ctx) => { await S.combatOp(ctx, 'prev'); },
     'cb-end': async (el, ctx) => {

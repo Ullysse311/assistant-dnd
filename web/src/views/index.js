@@ -1,6 +1,6 @@
 // Généré par scripts/build.mjs : ne pas modifier à la main.
 // Chaque fichier de src/views/ (ou dossier avec index.js) exporte par défaut sa définition.
-// 31 vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).
+// 32 vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).
 const m0 = { ...{ id: 'aide', scope: 'campaign', title: 'nav.aide', icon: 'question', nav: true, order: 95 }, load: () => import('./aide.js') };
 const m1 = { ...{ id: 'ambiance', title: 'amb.title', navTitle: 'amb.nav', icon: 'volume', nav: true, order: 61, roles: ['gm'], space: 'mj', spaceAfter: 'ecran-mj' }, load: () => import('./ambiance.js') };
 const m2 = { ...{ id: 'armoiries', title: 'nav.armoiries', icon: 'mjArms', nav: true, order: 76 }, load: () => import('./armoiries.js') };
@@ -13,30 +13,31 @@ const m8 = { ...{ id: 'carte', title: 'nav.carte', icon: 'map', nav: true, order
 const m9 = { ...{ id: 'chronique', scope: 'campaign', title: 'chr.title', icon: 'hourglass', nav: false }, load: () => import('./chronique.js') };
 const m10 = { ...{ id: 'collections', scope: 'campaign', title: 'espace.nav.collections', navTitle: 'espace.nav.collections', icon: 'boot', nav: false, order: 14, roles: ['gm', 'player'] }, load: () => import('./collections.js') };
 const m11 = { ...{ id: 'combat', scope: 'campaign', title: 'nav.combat', icon: 'sword', nav: true, order: 12 }, load: () => import('./combat.js') };
-import m12 from './courriel.js';
-import m13 from './desinscription.js';
-const m14 = { ...{ id: 'documents', title: 'nav.documents', icon: 'mjLetter', nav: true, order: 35 }, load: () => import('./documents.js') };
-const m15 = { ...{ id: 'e', title: 'nav.wiki', icon: 'book', nav: false }, load: () => import('./e.js') };
-const m16 = { ...{ id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] }, load: () => import('./ecran-mj.js') };
-const m17 = { ...{ id: 'generateurs', title: 'nav.generateurs', icon: 'mjWand', nav: true, order: 64, roles: ['gm'] }, load: () => import('./generateurs.js') };
-const m18 = { ...{ id: 'imprimer', scope: 'campaign', title: 'pr.title', icon: 'printer', nav: false, roles: ['gm', 'player'] }, load: () => import('./imprimer.js') };
-const m19 = { ...{ id: 'intermedes', scope: 'campaign', title: 'dt.title', navTitle: 'dt.nav', icon: 'hammer', nav: true, order: 33, roles: ['gm', 'player'], space: 'marches', spaceAfter: 'expeditions' }, load: () => import('./intermedes.js') };
-import m20 from './invite.js';
-const m21 = { ...{ id: 'livre', scope: 'campaign', title: 'nav.livre', icon: 'printer', nav: false }, load: () => import('./livre.js') };
-import m22 from './login.js';
-const m23 = { ...{ id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10, roles: ['gm', 'player'] }, load: () => import('./moi.js') };
-import m24 from './oubli.js';
-const m25 = { ...{ id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72 }, load: () => import('./pantheon.js') };
-const m26 = { ...{ id: 'preparation', title: 'nav.preparation', icon: 'scroll', nav: true, order: 60, roles: ['gm'] }, load: () => import('./preparation.js') };
-const m27 = { ...{ id: 'quetes', title: 'nav.quetes', icon: 'quest', nav: true, order: 22 }, load: () => import('./quetes.js') };
-const m28 = { ...{ id: 'relations', title: 'nav.relations', icon: 'wkGraph', nav: true, order: 44 }, load: () => import('./relations.js') };
-const m29 = { ...{ id: 'rencontres', title: 'nav.rencontres', icon: 'mjSwords', nav: true, order: 62, roles: ['gm'] }, load: () => import('./rencontres.js') };
-import m30 from './reset.js';
-const m31 = { ...{ id: 'scenes', scope: 'campaign', title: 'nav.scenes', icon: 'mjChecklist', nav: true, order: 61, roles: ['gm'], space: 'mj', spaceAfter: 'preparation' }, load: () => import('./scenes.js') };
-const m32 = { ...{ id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true }, load: () => import('./settings.js') };
-const m33 = { ...{ id: 'sorts', scope: 'campaign', title: 'g2.nav.sorts', navTitle: 'g2.nav.sorts', icon: 'wand', nav: true, order: 12, roles: ['gm', 'player'], space: 'perso', spaceAfter: 'fiche' }, load: () => import('./sorts.js') };
-const m34 = { ...{ id: 'suivants', scope: 'campaign', title: 'fl.title', navTitle: 'fl.nav', icon: 'users', nav: true, order: 28, space: 'compagnie', spaceAfter: 'butin' }, load: () => import('./suivants.js') };
-const m35 = { ...{ id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' }, load: () => import('./tv.js') };
-const m36 = { ...{ id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 }, load: () => import('./wiki.js') };
+const m12 = { ...{ id: 'corbeille', scope: 'campaign', title: 'trash.title', icon: 'trash', nav: false, roles: ['gm', 'player'] }, load: () => import('./corbeille.js') };
+import m13 from './courriel.js';
+import m14 from './desinscription.js';
+const m15 = { ...{ id: 'documents', title: 'nav.documents', icon: 'mjLetter', nav: true, order: 35 }, load: () => import('./documents.js') };
+const m16 = { ...{ id: 'e', title: 'nav.wiki', icon: 'book', nav: false }, load: () => import('./e.js') };
+const m17 = { ...{ id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] }, load: () => import('./ecran-mj.js') };
+const m18 = { ...{ id: 'generateurs', title: 'nav.generateurs', icon: 'mjWand', nav: true, order: 64, roles: ['gm'] }, load: () => import('./generateurs.js') };
+const m19 = { ...{ id: 'imprimer', scope: 'campaign', title: 'pr.title', icon: 'printer', nav: false, roles: ['gm', 'player'] }, load: () => import('./imprimer.js') };
+const m20 = { ...{ id: 'intermedes', scope: 'campaign', title: 'dt.title', navTitle: 'dt.nav', icon: 'hammer', nav: true, order: 33, roles: ['gm', 'player'], space: 'marches', spaceAfter: 'expeditions' }, load: () => import('./intermedes.js') };
+import m21 from './invite.js';
+const m22 = { ...{ id: 'livre', scope: 'campaign', title: 'nav.livre', icon: 'printer', nav: false }, load: () => import('./livre.js') };
+import m23 from './login.js';
+const m24 = { ...{ id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10, roles: ['gm', 'player'] }, load: () => import('./moi.js') };
+import m25 from './oubli.js';
+const m26 = { ...{ id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72 }, load: () => import('./pantheon.js') };
+const m27 = { ...{ id: 'preparation', title: 'nav.preparation', icon: 'scroll', nav: true, order: 60, roles: ['gm'] }, load: () => import('./preparation.js') };
+const m28 = { ...{ id: 'quetes', title: 'nav.quetes', icon: 'quest', nav: true, order: 22 }, load: () => import('./quetes.js') };
+const m29 = { ...{ id: 'relations', title: 'nav.relations', icon: 'wkGraph', nav: true, order: 44 }, load: () => import('./relations.js') };
+const m30 = { ...{ id: 'rencontres', title: 'nav.rencontres', icon: 'mjSwords', nav: true, order: 62, roles: ['gm'] }, load: () => import('./rencontres.js') };
+import m31 from './reset.js';
+const m32 = { ...{ id: 'scenes', scope: 'campaign', title: 'nav.scenes', icon: 'mjChecklist', nav: true, order: 61, roles: ['gm'], space: 'mj', spaceAfter: 'preparation' }, load: () => import('./scenes.js') };
+const m33 = { ...{ id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true }, load: () => import('./settings.js') };
+const m34 = { ...{ id: 'sorts', scope: 'campaign', title: 'g2.nav.sorts', navTitle: 'g2.nav.sorts', icon: 'wand', nav: true, order: 12, roles: ['gm', 'player'], space: 'perso', spaceAfter: 'fiche' }, load: () => import('./sorts.js') };
+const m35 = { ...{ id: 'suivants', scope: 'campaign', title: 'fl.title', navTitle: 'fl.nav', icon: 'users', nav: true, order: 28, space: 'compagnie', spaceAfter: 'butin' }, load: () => import('./suivants.js') };
+const m36 = { ...{ id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' }, load: () => import('./tv.js') };
+const m37 = { ...{ id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 }, load: () => import('./wiki.js') };
 
-export default [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36];
+export default [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37];
