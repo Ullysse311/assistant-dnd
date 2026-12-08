@@ -112,7 +112,7 @@ Impression : toujours Atkinson Hyperlegible Next et Bitter.
 
 ## 8. Mouvement (repris de `mouvement.css`, chantier mouvement-gestes)
 
-Jetons : `--mvt-duree-court` (120 ms : retour d'un toucher), `--mvt-duree-moyen` (240 ms : ouverture, glissement), `--mvt-duree-long` (480 ms : transition d'écran, geste complet), `--mvt-courbe-sortie` (`cubic-bezier(.2, .7, .2, 1)` : arrivée qui se pose), `--mvt-courbe-entree` (`cubic-bezier(.4, 0, 1, 1)` : départ), `--mvt-courbe-ressort` (léger dépassement, interrupteurs et compteurs). Les anciens `--dur-1..3` et `--ease` en sont des alias. Tous sont multipliés par `--motion-scale` (réglage « Animations »).
+Jetons : `--mvt-duree-court` (120 ms : retour d'un toucher), `--mvt-duree-moyen` (240 ms : ouverture, glissement), `--mvt-duree-long` (480 ms : transition d'écran, geste complet), `--mvt-courbe-sortie` (`cubic-bezier(.2, .7, .2, 1)` : arrivée qui se pose), `--mvt-courbe-entree` (`cubic-bezier(.4, 0, 1, 1)` : départ), `--mvt-courbe-ressort` (léger dépassement, interrupteurs et compteurs). Les anciens `--ease` et `--dur-1` (120 ms) en sont des alias ; `--dur-2` (200 ms) et `--dur-3` (320 ms) restent pour les petites transitions de l'interface d'avant la 3.0 (pas d'équivalent exact), les nouveaux effets prennent les jetons `--mvt-*`. Tous sont multipliés par `--motion-scale` (réglage « Animations »).
 
 Trois niveaux de mise en scène :
 

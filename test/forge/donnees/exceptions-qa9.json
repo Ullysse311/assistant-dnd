@@ -1,10 +1,4 @@
 {
  "_": "Forge QA9 : constats d'accessibilité connus et justifiés, montrés en avertissement au lieu de problème. Une ligne : motif (expression régulière sur le constat), thèmes (facultatif : l'exception ne vaut que si le constat n'est vu que dans ces thèmes), raison. Une exception se retire dès que le défaut est corrigé.",
- "acces": [
-  {
-   "motif": "^contraste : span\\. « (Page commune|Shared page) » 4\\.4\\d:1 \\(dans pill ok\\)$",
-   "themes": ["atlas"],
-   "raison": "pastille « ok » du thème atlas (--ok sur --ok-soft, 4,43:1 au lieu de 4,5:1) : les couleurs des thèmes appartiennent au chantier atelier-design (lot 2, thèmes refaits en 8 familles) ; à corriger là, puis retirer cette ligne"
-  }
- ]
+ "acces": []
 }

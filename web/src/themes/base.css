@@ -50,7 +50,7 @@
   --rail-w: 72px;
   --rail-wide: 248px;
   --pill: 999px;
-  --ease: cubic-bezier(.2, .7, .2, 1);
+  --ease: var(--mvt-courbe-sortie, cubic-bezier(.2, .7, .2, 1)); /* 3.0 : alias du jeton de mouvement */
   /* ---- composants (2.0), valeurs par défaut dérivées des primitifs */
   --font-num: var(--font-body);
   --elev-1: var(--shadow);
@@ -67,7 +67,7 @@
   --seal: var(--accent);
   --ornament: var(--accent);
   --motion-scale: 1;
-  --dur-1: calc(120ms * var(--motion-scale));
+  --dur-1: var(--mvt-duree-court, calc(120ms * var(--motion-scale))); /* 3.0 : alias du jeton de mouvement */
   --dur-2: calc(200ms * var(--motion-scale));
   --dur-3: calc(320ms * var(--motion-scale));
   /* échelle typographique fluide (3.0) : du téléphone (rapport 1,2 à 390 px) au PC (1,25 à 1366 px). Corps 16 px au
