@@ -21,6 +21,7 @@ import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
 import { pushUndo } from '../core/undo.js';
 import { glisseAttrs } from '../core/gestes-logique.js';
+import { actionsGestes } from '../core/gestes.js';
 import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES, isUrgent, pauseOf, inPlay } from './_soiree-logic.js';
 import { act } from './_espace.js';
 import { requestBanner } from './_jets.js'; // « Le MJ demande un jet » (2.3)
@@ -476,21 +477,6 @@ registerGlobalActions({
     notifSheet?.setBody(notifListHtml(ctx.cid));
     announce(t('soiree.notif.allReadDone'));
   },
-  // glisser une notification (3.0, lot 3, UX5) : marquée lue, annulable (POST /api/notifications/unread)
-  'so-notif-lue': async (el, ctx) => {
-    const id = el.dataset.id;
-    if (!id) return;
-    const refresh = async () => {
-      store.invalidate('/api/notifications');
-      try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
-      notifSheet?.setBody(notifListHtml(ctx.cid));
-    };
-    justRead = { id, at: Date.now() };
-    await markRead([id]);
-    await refresh();
-    toast(t('gp.sw.readDone'), { type: 'ok' });
-    pushUndo(t('gp.sw.readUndo'), () => unread(ctx, id, refresh));
-  },
   'so-notif-unread': async (el, ctx) => {
     const id = el.dataset.id;
     if (!id) return;
@@ -549,6 +535,24 @@ function pauseBanner(ctx) {
 }
 const fmtTime = (iso) => { try { return new Intl.DateTimeFormat(document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } };
 const dismissedCalls = new Set();
+// glisser une notification (3.0, lot 3, UX5 : action des gestes, sans bouton) : marquée lue, annulable
+// (POST /api/notifications/unread)
+actionsGestes({
+  'so-notif-lue': async (el, ctx) => {
+    const id = el.dataset.id;
+    if (!id) return;
+    const refresh = async () => {
+      store.invalidate('/api/notifications');
+      try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
+      notifSheet?.setBody(notifListHtml(ctx.cid));
+    };
+    justRead = { id, at: Date.now() };
+    await markRead([id]);
+    await refresh();
+    toast(t('gp.sw.readDone'), { type: 'ok' });
+    pushUndo(t('gp.sw.readUndo'), () => unread(ctx, id, refresh));
+  },
+});
 registerGlobalActions({ 'sv-init-later': (el) => { dismissedCalls.add(el.dataset.k); app.render(); } });
 /**
  * « Lancez l'initiative ! » (geste du MJ) : tant que mon personnage actif n'est pas dans l'ordre, un bandeau propose

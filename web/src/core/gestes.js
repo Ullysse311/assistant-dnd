@@ -22,12 +22,12 @@
 import { t } from './i18n.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
-import { sheet, topSheet, announce, copy } from './dom.js';
-import { app, clesLues } from './app.js';
+import { sheet, topSheet, announce, copy, toast } from './dom.js';
+import { app } from './app.js';
 import { route, go } from './router.js';
 import { store } from './store.js';
-import { canUndo, lastUndoLabel } from './undo.js';
-import { runAction } from './actions.js';
+import { api } from './api.js';
+import { canUndo, lastUndoLabel, undo } from './undo.js';
 import { motionOn, fadesOn, curve, buzz } from './motion.js';
 import { creerReconnaisseur, tirage, ongletVoisin, seuilOnglets, auBord, itemsMenu, SEUILS } from './gestes-logique.js';
 import { cibleDeLien, PANNEAU } from '../../../shared/panneau.js';
@@ -83,10 +83,40 @@ function cote(ligne, k) {
   if (bouton && (bouton.disabled || bouton.getAttribute('aria-disabled') === 'true')) return null;
   return { a, bouton, lib: ligne.getAttribute(`data-glisse-${k}-lib`) || (bouton ? libelle(bouton) : a), ic: ligne.getAttribute(`data-glisse-${k}-ic`) || '', ton: ligne.getAttribute(`data-glisse-${k}-ton`) || '' };
 }
+/** Actions propres aux gestes, sans bouton dans la ligne (ex. « so-notif-lue » de _soiree.js) : fn(ligne, ctx). */
+const ACTIONS = {};
+export function actionsGestes(o) { Object.assign(ACTIONS, o); }
+/** Lance l'action nommée sur el comme le ferait un clic (sans toucher au socle) : module du tableau de bord
+ *  (data-w-type), vue courante, puis actions des gestes. Rend vrai si une action a été trouvée. */
+function lancerAction(el, nom) {
+  let ctx = app.ctx();
+  let fn = null;
+  const wEl = el.closest('[data-w-type]');
+  if (wEl) {
+    const w = app.widgets.get(wEl.dataset.wType);
+    fn = w?.actions?.[nom] || null;
+    if (fn) ctx = { ...ctx, wid: wEl.dataset.w, widget: w, size: wEl.dataset.size };
+  }
+  fn ||= ctx.view?.actions?.[nom] || ACTIONS[nom];
+  if (!fn) return false;
+  const oups = (e) => { console.error(e); toast(e?.message ? t('app.actionError', { msg: e.message }) : t('app.renderError'), { type: 'error' }); };
+  try { const r = fn(el, ctx); if (r && typeof r.catch === 'function') r.catch(oups); } catch (e) { oups(e); }
+  return true;
+}
+/** « Annuler … » du menu : le bouton d'annulation de l'en-tête (l'action globale « undo » de la coquille, avec son message),
+ *  sinon la pile commune directement. */
+async function annuler() {
+  const b = document.querySelector('#top [data-a="undo"]');
+  if (b instanceof HTMLButtonElement && !b.disabled) { b.click(); return; }
+  if (!canUndo()) return;
+  const l = await undo();
+  if (l) toast(t('undo.done', { label: l }));
+  app.render();
+}
 /** Lance le geste d'un côté : le bouton de la ligne (ses données, ses droits), sinon l'action de la vue sur la ligne. */
 function lancer(ligne, c) {
   if (c.bouton && c.bouton.isConnected) { c.bouton.click(); return; }
-  runAction(ligne, c.a);
+  lancerAction(ligne, c.a);
 }
 
 // ------------------------------------------------------------ menu contextuel
@@ -116,7 +146,7 @@ export function entreesMenu(el) {
     out.push({ label: t('gp.menu.window'), gp: 'fenetre', run: () => ouvrirFenetre(href) });
     out.push({ label: t('gp.menu.copyLink'), icon: 'link', run: () => copy(new URL(href, location.href).href) });
   }
-  if (canUndo()) out.push({ label: t('undo.label', { label: lastUndoLabel() }), icon: 'undo', toujours: true, run: () => runAction(document.body, 'undo') });
+  if (canUndo()) out.push({ label: t('undo.label', { label: lastUndoLabel() }), icon: 'undo', toujours: true, run: annuler });
   return itemsMenu(out);
 }
 
@@ -252,11 +282,28 @@ function finLigne(st, valide) {
 }
 
 // ------------------------------------------------------------ actualiser
+const rien = () => new Promise(() => {});
+/** Clés du store que lit l'écran affiché : son rendu refait à blanc (comme la prélecture de core/app.js), sans rien
+ *  afficher ni rien écrire. */
+function clesDeLEcran() {
+  const ctx = app.ctx();
+  const v = ctx.view;
+  if (!v?.render) return [];
+  try {
+    return [...store.track(() => v.render(Object.assign(ctx, {
+      go: () => {}, toast: () => {}, sheet: rien, form: rien, confirm: rien, announce: () => {}, set: () => {}, play: () => {},
+      setPrefs: () => {}, setCampaignPrefs: () => {}, pushUndo: () => {},
+      api: { ...api, post: rien, put: rien, patch: rien, del: rien, delete: rien },
+    }))).deps];
+  } catch (e) { return []; }
+}
 /** Relit les données de l'écran affiché (clés lues par son dernier rendu) ; une lecture en cours n'est pas doublée.
  *  Rend une promesse résolue quand les relectures sont finies. */
 export async function relireEcran() {
-  const keys = clesLues().filter((k) => k.startsWith('/api/'));
-  const res = await Promise.allSettled(keys.map((k) => store.relire(k)));
+  const keys = clesDeLEcran().filter((k) => k.startsWith('/api/'));
+  // périmée puis relue par son chargeur (celui donné à use()) ; une lecture déjà en cours est reprise telle quelle
+  for (const k of keys) { store.invalidate(k, { exact: true }); store.warm(k, { maxAge: 0 }); }
+  const res = await Promise.allSettled(keys.map((k) => store.fetch(k)));
   app.render();
   const ko = res.find((x) => x.status === 'rejected');
   if (ko && res.every((x) => x.status === 'rejected')) throw ko.reason;

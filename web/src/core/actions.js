@@ -148,8 +148,8 @@ const GLOBAL = {
 export function registerGlobalActions(obj) { Object.assign(GLOBAL, obj); }
 
 
-function findHandler(el, kind, nom = null) {
-  const name = nom || el.dataset[kind === 'a' ? 'a' : 'form'];
+function findHandler(el, kind) {
+  const name = el.dataset[kind === 'a' ? 'a' : 'form'];
   const ctx = app.ctx();
   const wEl = el.closest('[data-w-type]');
   if (wEl) {
@@ -160,14 +160,6 @@ function findHandler(el, kind, nom = null) {
   const v = ctx.view;
   const fn = kind === 'a' ? (v?.actions?.[name] || GLOBAL[name]) : v?.forms?.[name];
   return fn ? { fn, ctx } : null;
-}
-
-/** 3.0 (UX5, core/gestes.js) : lance l'action nommée comme un clic sur el (module, vue courante, actions globales) :
- *  glisser une ligne, entrée du menu contextuel. Rend vrai si une action a été trouvée. */
-export function runAction(el, nom) {
-  const h = el && nom ? findHandler(el, 'a', nom) : null;
-  if (h) run(h.fn, el, h.ctx);
-  return !!h;
 }
 
 function run(fn, ...args) {

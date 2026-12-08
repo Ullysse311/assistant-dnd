@@ -74,10 +74,6 @@ export function warm(key, { maxAge = 30000 } = {}) {
   return true;
 }
 
-/** 3.0 (UX5, tirer pour actualiser : core/gestes.js) : relit une clé avec son chargeur (celui donné à use()) ; une
- *  lecture déjà en cours est rendue telle quelle (jamais deux fois la même requête). */
-export function relire(key) { return fetchKey(key, { loader: loaders.get(key) }); }
-
 /** Valeur en cache (sans chargement ni suivi). */
 export const get = (key) => entry(key)?.data;
 /** Écrit une valeur (mise à jour optimiste ou donnée connue). */
@@ -330,4 +326,4 @@ export function onEvent(evt) {
 
 /** Clés en cache (tests de bout en bout : rien de ce qui n'est pas pour ce compte ne doit s'y trouver). */
 export const keys = () => [...cache.keys()];
-export const store = { use, get, set, patch, fetch: fetchKey, warm, relire, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };
+export const store = { use, get, set, patch, fetch: fetchKey, warm, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };
