@@ -9,7 +9,9 @@
 - UX17 seconde fenêtre : deux pages du même navigateur ; changer de campagne dans l'une y emmène l'autre ; un réglage
   (taille du texte) suit ; aucun message renvoyé (pas d'écho)."""
 import json
-from lib import test, new_page, login, settle, go, shot, PASSWORD
+import os
+import shutil
+from lib import test, new_page, login, settle, go, shot, set_prefs, contact_sheet, PASSWORD
 
 ROUGE = 'status of 401'
 
@@ -426,3 +428,118 @@ def t_sac_notif_onglets(b):
         assert not pJ.errors, pJ.errors
     finally:
         cJ.close(); cN.close()
+
+
+# Captures du chantier (planche), seulement à la demande : GDG_CAPTURES=<dossier> python3 test/e2e/run.py "captures : gestes"
+# --real --isolated. Deux familles de thèmes (Registre clair, Forge sombre) à 390, 1024 et 1366 px.
+CAPTURES = os.environ.get('GDG_CAPTURES')
+if CAPTURES:
+    @test('captures : gestes et panneau, 390/1024/1366 px, Registre et Forge', real=True)
+    def t_captures(b):
+        os.makedirs(CAPTURES, exist_ok=True)
+        files = []
+
+        def garder(p, nom):
+            f = shot(p, nom)
+            shutil.copy(f, os.path.join(CAPTURES, nom + '.png'))
+            files.append(f)
+
+        cN, pN, cid = open_as(b, 'noah', touch=True)
+        B = f'/api/campaigns/{cid}'
+        cur = api(pN, 'GET', f'{B}/combat')['body'].get('current')
+        if cur:
+            api(pN, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+        api(pN, 'POST', f'{B}/combats', {'name': 'Captures', 'combatants': [{'kind': 'npc', 'name': 'Bandit', 'init': 12, 'hp': 20, 'ac': 12}, {'kind': 'npc', 'name': 'Loup', 'init': 9, 'hp': 11, 'ac': 13}]})
+        bid = next(x['id'] for x in api(pN, 'GET', f'{B}/combat')['body']['current']['order'] if x['name'] == 'Bandit')
+        cJ, pJ, _ = open_as(b, 'julien', touch=True)
+        e = api(pJ, 'POST', f'{B}/entries', {'type': 'place', 'title': 'Le grand chêne', 'body': 'Un trésor y serait enterré.', 'visibility': 'private'})['body']
+        cP, pP, _ = open_as(b, 'julien', w=1366, h=900)
+        tobin = next(c['id'] for c in api(pP, 'GET', f'{B}/characters')['body']['items'] if c.get('mine'))
+        try:
+            for theme in ('registre', 'forge'):
+                # 390, tactile : ligne d'une créature à mi-glisser (bande « Dégâts »), relâchée en arrière (rien ne se passe)
+                set_prefs(pN, theme=theme)
+                go(pN, f'#/c/{cid}/combat')
+                row = f'li.so-cb[data-sel="combattant:{bid}"]'
+                pN.wait_for_selector(row, timeout=8000)
+                settle(pN, 400)
+                x, y, r = centre(pN, row)
+                d = Doigt(cN, pN)
+                d.glisser(x + 60, y, x - 90, y, garder=True)
+                settle(pN, 120)
+                garder(pN, f'gp-{theme}-390-glisser')
+                d._t('touchMove', x + 60, y)
+                settle(pN, 60)
+                d.lever()
+                settle(pN, 500)
+                if pN.query_selector('dialog.sheet[open]'):
+                    pN.keyboard.press('Escape')
+                    settle(pN, 300)
+                # 390, tactile : appui long sur une page du wiki (feuille du bas), tirer pour actualiser
+                set_prefs(pJ, theme=theme)
+                go(pJ, f'#/c/{cid}/wiki')
+                card = f'li[data-key="e-{e["id"]}"]'
+                pJ.wait_for_selector(card, timeout=8000)
+                settle(pJ, 400)
+                x, y, r = centre(pJ, card)
+                dj = Doigt(cJ, pJ)
+                dj.appui_long(x, y)
+                pJ.wait_for_selector('dialog.sheet[open] .gp-menu [data-gp-i]', timeout=5000)
+                settle(pJ, 500)
+                garder(pJ, f'gp-{theme}-390-menu')
+                pJ.keyboard.press('Escape')
+                settle(pJ, 400)
+                pJ.evaluate('window.scrollTo(0, 0)')
+                settle(pJ, 200)
+                y0 = pJ.locator('#view').bounding_box()['y'] + 40
+                dj.glisser(195, y0, 200, y0 + 260, steps=16, garder=True)
+                settle(pJ, 120)
+                garder(pJ, f'gp-{theme}-390-tirer')
+                dj._t('touchMove', 200, y0)
+                settle(pJ, 60)
+                dj.lever()
+                settle(pJ, 600)
+                # 1024 (souris, pas de panneau sous 1180 px) : clic droit sur une carte du wiki, menu au point du clic
+                set_prefs(pP, theme=theme, panneau=None)
+                pP.set_viewport_size({'width': 1024, 'height': 768})
+                go(pP, f'#/c/{cid}/wiki')
+                pP.wait_for_selector(card, timeout=8000)
+                settle(pP, 400)
+                x, y, r = centre(pP, card)
+                pP.mouse.click(x, y, button='right')
+                pP.wait_for_selector('.gp-menu-p [data-gp-i]', timeout=4000)
+                settle(pP, 300)
+                garder(pP, f'gp-{theme}-1024-clic-droit')
+                pP.keyboard.press('Escape')
+                # 1366 : clic droit (« Ouvrir à côté »), puis la fiche avec la page et une règle à côté (deux onglets)
+                pP.set_viewport_size({'width': 1366, 'height': 900})
+                settle(pP, 400)
+                x, y, r = centre(pP, card)
+                pP.mouse.click(x, y, button='right')
+                pP.wait_for_selector('.gp-menu-p [data-gp-i]', timeout=4000)
+                settle(pP, 300)
+                garder(pP, f'gp-{theme}-1366-clic-droit')
+                pP.click('.gp-menu-p [data-gp-i]:has-text("Ouvrir à côté")')
+                pP.wait_for_selector('#panneau-gp:not([hidden]) iframe.gp-pn-cadre:not(.gp-pn-charge)', timeout=15000)
+                go(pP, f'#/c/{cid}/fiche/{tobin}')
+                pP.evaluate("window.__GDG.gp.ouvrirPanneau({ type: 'rule', kind: 'sort', id: 'acid-arrow' })")
+                pP.wait_for_function("(() => { const f = document.querySelector('#panneau-gp iframe'); try { return f.contentWindow.location.hash.includes('/regles/sort/acid-arrow') } catch (e) { return false } })()", timeout=10000)
+                settle(pP, 1500)
+                garder(pP, f'gp-{theme}-1366-panneau')
+                pP.evaluate("window.__GDG.prefs.setUserPrefs({ panneau: null })")
+                pP.reload()
+                pP.wait_for_selector('body.ready', timeout=15000)
+                settle(pP, 600)
+            out = contact_sheet(files, 'planche_gestes_panneaux', cols=6, width=300)
+            from PIL import Image
+            Image.open(out).convert('RGB').save(os.path.join(CAPTURES, 'planche-gestes-panneaux.jpg'), quality=82)
+        finally:
+            for p in (pN, pJ, pP):
+                try:
+                    set_prefs(p, theme='registre')
+                except Exception:  # noqa: BLE001
+                    pass
+            cur = api(pN, 'GET', f'{B}/combat')['body'].get('current')
+            if cur:
+                api(pN, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+            cN.close(); cJ.close(); cP.close()
