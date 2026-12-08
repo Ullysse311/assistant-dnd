@@ -81,7 +81,7 @@ export function upcomingFor(ctx, actor, settings, nowMs, lang) {
   }
   out.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const en = lang === 'en';
-  const what = (type) => (type === 'session' ? (en ? 'Session:' : 'Séance :') : (en ? 'Expedition:' : 'Expédition :'));
+  const what = (type) => (type === 'session' ? (en ? 'Session:' : 'Session :') : (en ? 'Expedition:' : 'Expédition :'));
   return out.slice(0, 6).map((x) => `${dayText(x.date, lang)}${x.time ? (en ? ` at ${x.time}` : ` à ${x.time}`) : ''} — ${what(x.type)} ${x.title}${x.signed ? (en ? ' (signed up)' : ' (inscription faite)') : ''}`);
 }
 

@@ -113,7 +113,7 @@ test('Campagnes du serveur : dernière soirée, en sommeil, IA du mois, plafond 
   assert.equal(quotaCostValue('2,5'), 250);
   assert.equal(quotaCostValue(''), null);
   assert.ok(Number.isNaN(quotaCostValue('beaucoup')));
-  assert.match(campaignFactsLine({ lastSessionDay: '2026-11-20', lastActivityAt: '2026-12-01T10:00:00Z' }), /^Dernière soirée : 20 nov\. 2026 · /);
+  assert.match(campaignFactsLine({ lastSessionDay: '2026-11-20', lastActivityAt: '2026-12-01T10:00:00Z' }), /^Dernière session : 20 nov\. 2026 · /);
   assert.equal(campaignFactsLine({}), ALL.fr['cpt.camp.noSession']);
   assert.match(asleepPill({ asleep: true }), /pill warn/);
   assert.equal(asleepPill({ asleep: true, archivedAt: '2026-01-01' }), '', 'archivée : pas « en sommeil »');

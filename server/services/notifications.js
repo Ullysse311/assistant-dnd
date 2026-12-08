@@ -29,8 +29,8 @@ const REMIND = {
 // 2.6 (M13) : MJ d'une sortie (services/gmteam.js, entries.js) ; date de fin d'un MJ invité (AAAA-MM-JJ) lisible
 const dayOf = (d, lang) => { try { return new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }); } catch { return String(d || ''); } };
 const EXP_GM = {
-  fr: (p) => ({ title: { assigned: p.guest ? 'Tu es MJ invité d’une sortie' : 'Tu mènes une sortie', removed: 'Tu ne mènes plus cette sortie', signup: `Inscription : ${p.by || ''}`, signoff: `Désinscription : ${p.by || ''}` }[p.action] || 'Sortie', body: `${p.title || ''}${p.action === 'assigned' && p.guest && p.until ? ` · jusqu’au ${dayOf(p.until, 'fr')}` : ''}` }),
-  en: (p) => ({ title: { assigned: p.guest ? 'You are the guest GM of an outing' : 'You are running an outing', removed: 'You are no longer running this outing', signup: `Sign-up: ${p.by || ''}`, signoff: `Dropped out: ${p.by || ''}` }[p.action] || 'Outing', body: `${p.title || ''}${p.action === 'assigned' && p.guest && p.until ? ` · until ${dayOf(p.until, 'en')}` : ''}` }),
+  fr: (p) => ({ title: { assigned: p.guest ? 'Tu es MJ invité d’une expédition' : 'Tu mènes une expédition', removed: 'Tu ne mènes plus cette expédition', signup: `Inscription : ${p.by || ''}`, signoff: `Désinscription : ${p.by || ''}` }[p.action] || 'Expédition', body: `${p.title || ''}${p.action === 'assigned' && p.guest && p.until ? ` · jusqu’au ${dayOf(p.until, 'fr')}` : ''}` }),
+  en: (p) => ({ title: { assigned: p.guest ? 'You are the guest GM of an expedition' : 'You are running an expedition', removed: 'You are no longer running this expedition', signup: `Sign-up: ${p.by || ''}`, signoff: `Dropped out: ${p.by || ''}` }[p.action] || 'Expedition', body: `${p.title || ''}${p.action === 'assigned' && p.guest && p.until ? ` · until ${dayOf(p.until, 'en')}` : ''}` }),
 };
 
 const ALERT_TITLE = {
@@ -54,8 +54,8 @@ const TEXT = {
     milestone: (p) => ({ title: 'Montée de niveau annoncée', body: p.title || '' }),
     chronicle: (p) => ({ title: p.action === 'published' ? 'Rapport d’expédition publié' : 'Tu es chroniqueur', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
     init_call: (p) => ({ title: 'Lancez l’initiative !', body: p.name ? `${p.name} : saisis ton dé ou lance` : '' }),
-    pause: (p) => ({ title: p.action === 'resumed' ? 'Reprise de la soirée' : 'Pause', body: p.title || '' }),
-    recap: (p) => ({ title: 'Bilan de la soirée publié', body: p.title || '' }),
+    pause: (p) => ({ title: p.action === 'resumed' ? 'Reprise de la session' : 'Pause', body: p.title || '' }),
+    recap: (p) => ({ title: 'Bilan de la session publié', body: p.title || '' }),
     // 2.2.1 (lot « Serveur serein ») : alertes automatiques aux administrateurs (services/alerts.js), hors campagne
     admin_alert: (p) => ({ title: `${ALERT_TITLE.fr[p.action] || 'Alerte'} : ${p.label || ''}`, body: p.text || '' }),
     // 2.3 (lot « Soirée de jeu ») : le MJ demande un jet (services/rollrequests.js)
@@ -69,7 +69,7 @@ const TEXT = {
     gift: (p) => ({ title: { offered: `${p.by} te donne : ${p.what?.fr || ''}`, accepted: `${p.by} a accepté : ${p.what?.fr || ''}`, declined: `${p.by} a refusé : ${p.what?.fr || ''}`, returned: `${p.by} t’a rendu : ${p.what?.fr || ''}` }[p.action] || 'Don', body: p.action === 'offered' ? `Pour ${p.name || ''} : accepte ou refuse dans le Grimoire.` : '' }),
     // 2.9 (M12) : suivants et mercenaires (services/followers.js) : paiement demandé, payé ou refusé, suivant confié
     follower: (p) => ({ title: { pay: `Salaire à payer : ${p.name || ''} · ${p.amount?.fr || ''}`, paid: `${p.by} a payé ${p.name || ''} : ${p.amount?.fr || ''}`, refused: `${p.by} refuse de payer ${p.name || ''}`, entrusted: `Tu contrôles ${p.name || ''}` }[p.action] || 'Suivant', body: p.action === 'pay' ? `De la bourse de ${p.char || ''} : accepte ou refuse dans le Grimoire.` : p.action === 'entrusted' ? `Confié par ${p.by || ''} : au combat et sur le plateau.` : '' }),
-    safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La soirée est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
+    safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La session est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
     // 2.6 (A8) : campagne transmise à un nouveau MJ (services/lifecycle.js)
     campaign_transferred: (p) => ({ title: `Tu mènes maintenant « ${p.campaign || ''} »`, body: p.by ? `${p.by} t’a transmis la campagne : tu en es le MJ.` : 'La campagne t’a été transmise : tu en es le MJ.' }),
     // 2.6 (M13) : MJ d'une sortie, passation après la sortie (aux autres MJ)

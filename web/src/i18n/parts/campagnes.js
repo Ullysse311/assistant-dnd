@@ -25,8 +25,8 @@ const fr = {
   // cycle de vie (MJ)
   'cv.title': 'Cycle de vie de la campagne',
   'cv.clone.title': 'Cloner comme modèle',
-  'cv.clone.hint': 'Une nouvelle campagne qui reprend les réglages, la version de règles, le contenu maison ({hb}), les outils du MJ et le squelette du wiki ({n} pages publiées ou préparées par le MJ) et les fichiers qu’ils citent ({files}). Ni personnages, ni soirées, ni combats, ni jets, ni notes privées. Tu en es le MJ ; personne d’autre n’y est invité.',
-  'cv.clone.formHint': 'Réglages, version de règles, contenu maison, outils du MJ et squelette du wiki ; ni personnages, ni soirées, ni notes privées. Tu en seras le MJ.',
+  'cv.clone.hint': 'Une nouvelle campagne qui reprend les réglages, la version de règles, le contenu maison ({hb}), les outils du MJ et le squelette du wiki ({n} pages publiées ou préparées par le MJ) et les fichiers qu’ils citent ({files}). Ni personnages, ni sessions, ni combats, ni jets, ni notes privées. Tu en es le MJ ; personne d’autre n’y est invité.',
+  'cv.clone.formHint': 'Réglages, version de règles, contenu maison, outils du MJ et squelette du wiki ; ni personnages, ni sessions, ni notes privées. Tu en seras le MJ.',
   'cv.clone.btn': 'Cloner…',
   'cv.clone.name': 'Nom de la nouvelle campagne',
   'cv.clone.defaultName': '{name} (modèle)',

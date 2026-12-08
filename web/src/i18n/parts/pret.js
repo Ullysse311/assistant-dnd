@@ -5,7 +5,7 @@ const fr = {
   'pret.titleN': 'Prêt pour {when} ?',
   'pret.intro': 'Pour {name}, avant « {title} »{at} :',
   'pret.at': ' à {t}',
-  'pret.allGood': 'Tout est prêt pour « {title} »{at}. Bonne séance !',
+  'pret.allGood': 'Tout est prêt pour « {title} »{at}. Bonne session !',
   'pret.level': 'Montée au niveau {n} en attente',
   'pret.levelSub': 'Tu as l’XP : monte de niveau sur ta fiche.',
   'pret.spells': 'Sorts à préparer ({cls})',

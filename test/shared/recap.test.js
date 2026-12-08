@@ -127,7 +127,7 @@ test('citation retirée : la « Voix de la soirée » est recomptée sur les cit
 
 test('texte du journal : français (termes de jeu bilingues), anglais sans français, liens, échappement', () => {
   const fr = recapMarkdown(sample(), 'fr', { date: 'jeudi 3 décembre 2026' });
-  assert.match(fr, /^## Bilan de la soirée — Soirée du pont/);
+  assert.match(fr, /^## Bilan de la session — Soirée du pont/);
   assert.match(fr, /\*jeudi 3 décembre 2026 · 3 h 25 de jeu · pauses : 20 min · 2 h 30 passés dans le monde\*/);
   assert.match(fr, /- \*\*Faveur des étoiles\*\* — Tobin : 2 vingts naturels/);
   assert.match(fr, /Death Saving Throws \(jets de sauvegarde contre la mort\) : 2 succès, 1 échec\b/);

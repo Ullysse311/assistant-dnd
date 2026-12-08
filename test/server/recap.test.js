@@ -157,7 +157,7 @@ test('retrait de lignes, écran de table (sans rien de privé), publication dans
   assert.equal(r.body.entry.visibility, 'group');
   const e = (await P.julien.get(`${B}/entries/${eid}`)).body;
   assert.equal(e.type, 'note'); assert.equal(e.data.kind, 'session-recap');
-  assert.match(e.title, /Bilan de la soirée — Soirée du pont/);
+  assert.match(e.title, /Bilan de la session — Soirée du pont/);
   assert.match(e.body, /Faveur des étoiles/);
   assert.match(e.body, /Death Saving Throws \(jets de sauvegarde contre la mort\)/);
   assert.doesNotMatch(JSON.stringify(e), SECRETS);

@@ -118,7 +118,7 @@ const fr = {
   'lay.start.doneLast': 'La dernière vue ouverte s’ouvrira à ton arrivée.',
   'lay.mj.init': 'Ordre d’initiative, tour suivant ou précédent, bilan du dernier combat.',
   'lay.mj.party': 'Personnages du soir : PV, CA, perceptions passives, états, XP.',
-  'lay.mj.scene': 'Scène en cours du plan de séance : PNJ, lieu, documents, rencontres, indices, scène suivante.', // 2.9 (M10)
+  'lay.mj.scene': 'Scène en cours du plan de session : PNJ, lieu, documents, rencontres, indices, scène suivante.', // 2.9 (M10)
   'lay.mj.tools': 'Minuteur, monnaie et compteurs du MJ.',
   'lay.mj.time': 'Heure, lumière, météo, torches et sorts à durée.',
   'lay.mj.inbox': 'Questions et messages des joueurs non lus.',

@@ -62,10 +62,10 @@ test('avis « exp_gm » et « handover » : textes FR et EN, destinations', () =
   const fr = tr({ ...parts.fr, 'gift.lang': 'fr' });
   const en = tr({ ...parts.en, 'gift.lang': 'en' });
   const n = (kind, payload) => ({ kind, payload });
-  assert.deepEqual(gmtNotif(n('exp_gm', { action: 'assigned', guest: true, until: '2026-12-20', title: 'La tour' }), fr), { title: 'Tu es MJ invité d’une sortie', body: 'La tour · jusqu’au 20 décembre' });
-  assert.deepEqual(gmtNotif(n('exp_gm', { action: 'assigned', guest: true, until: '2026-12-20', title: 'The tower' }), en), { title: 'You are the guest GM of an outing', body: 'The tower · until 20 December' });
-  assert.equal(gmtNotif(n('exp_gm', { action: 'assigned', title: 'X' }), fr).title, 'Tu mènes une sortie');
-  assert.equal(gmtNotif(n('exp_gm', { action: 'removed', title: 'X' }), en).title, 'You are no longer running this outing');
+  assert.deepEqual(gmtNotif(n('exp_gm', { action: 'assigned', guest: true, until: '2026-12-20', title: 'La tour' }), fr), { title: 'Tu es MJ invité d’une expédition', body: 'La tour · jusqu’au 20 décembre' });
+  assert.deepEqual(gmtNotif(n('exp_gm', { action: 'assigned', guest: true, until: '2026-12-20', title: 'The tower' }), en), { title: 'You are the guest GM of an expedition', body: 'The tower · until 20 December' });
+  assert.equal(gmtNotif(n('exp_gm', { action: 'assigned', title: 'X' }), fr).title, 'Tu mènes une expédition');
+  assert.equal(gmtNotif(n('exp_gm', { action: 'removed', title: 'X' }), en).title, 'You are no longer running this expedition');
   assert.equal(gmtNotif(n('exp_gm', { action: 'signup', by: 'Remy', title: 'X' }), fr).title, 'Inscription : Remy');
   assert.equal(gmtNotif(n('exp_gm', { action: 'signoff', by: 'Remy', title: 'X' }), en).title, 'Dropped out: Remy');
   assert.deepEqual(gmtNotif(n('handover', { by: 'Remy', title: 'La tour', entryId: 'h1' }), fr), { title: 'Passation de Remy', body: 'La tour' });

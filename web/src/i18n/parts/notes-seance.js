@@ -3,7 +3,7 @@
 const fr = {
   'ns.sum.edit': 'Corriger le résumé',
   'ns.sum.label': 'Résumé de « {title} »',
-  'ns.sum.hint': 'Tout le groupe voit le résumé corrigé : Chronologie, Livre de campagne, « Précédemment… ». L’ancien texte reste dans l’historique de la soirée, avec qui l’a changé.',
+  'ns.sum.hint': 'Tout le groupe voit le résumé corrigé : Chronologie, Livre de campagne, « Précédemment… ». L’ancien texte reste dans l’historique de la session, avec qui l’a changé.',
   'ns.sum.history': 'Voir l’historique',
   'ns.sum.saved': 'Résumé corrigé.',
   'ns.line.edit': 'Corriger la ligne',

@@ -217,7 +217,7 @@ def t_bilan(b):
             t = tv.inner_text('.tv')
             assert 'Stonebridge' in t and not SECRET.search(t), t
             assert 'Never throw a goblin' not in t, 'la ligne retirée ne va pas à l’écran'
-            assert ('bilan de la soirée' if lang == 'fr' else 'session recap') in t.lower(), t
+            assert ('bilan de la session' if lang == 'fr' else 'session recap') in t.lower(), t
             assert tv.evaluate("parseFloat(getComputedStyle(document.querySelector('.rc-tvtiles .rc-tval')).fontSize)") >= 40, 'lisible à 3 m'
             assert tv.evaluate('document.documentElement.scrollHeight') <= h + 1, 'la page tient dans l’écran'
             if lang == 'en':
@@ -245,7 +245,7 @@ def t_bilan(b):
         pub = api(pN, 'GET', f"{B()}/sessions/{sid}/recap")['body']['published']
         assert pub and pub['entryId'], pub
         extra.insert(0, f"{B()}/entries/{pub['entryId']}")
-        pJ.wait_for_selector('.toast >> text=Bilan de la soirée publié', timeout=10000)
+        pJ.wait_for_selector('.toast >> text=Bilan de la session publié', timeout=10000)
         # ---- julien relit depuis la séance (« Précédemment… »)
         view(pJ, 'session/brief')
         pJ.wait_for_selector('[data-key="rc-link"] a', timeout=10000)

@@ -351,7 +351,7 @@ export default {
     'mj.gen.noAi': 'L’IA n’est pas configurée : les tables hors ligne restent disponibles.',
 
     // expéditions
-    'mj.exp.intro': 'West Marches : proposez une expédition, inscrivez-vous, le MJ fixe la date.',
+    'mj.exp.intro': 'West Marches : les joueurs proposent une expédition et s’y inscrivent, le MJ fixe la date.',
     'mj.exp.propose': 'Proposer une expédition',
     'mj.exp.proposeIntro': 'Les autres pourront s’inscrire avec leur personnage ; le MJ validera la date.',
     'mj.exp.proposeOk': 'Proposer',
@@ -919,7 +919,7 @@ export default {
     'mj.gen.aiAsk.treasure': 'Suggest minor, curious treasures (no powerful magic items) with their value.',
     'mj.gen.noAi': 'AI is not set up: the offline tables are still here.',
 
-    'mj.exp.intro': 'West Marches: propose an expedition, players sign up, the GM sets the date.',
+    'mj.exp.intro': 'West Marches: players propose an expedition and sign up, the GM sets the date.',
     'mj.exp.propose': 'Propose an expedition',
     'mj.exp.proposeIntro': 'Others can sign up with their character; the GM confirms the date.',
     'mj.exp.proposeOk': 'Propose',

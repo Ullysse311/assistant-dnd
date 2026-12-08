@@ -122,6 +122,6 @@ test('nom d’une soirée dans les graphiques : numéro ajouté, jamais répét�
 
 test('dictionnaire du client : reprend tous les textes du bilan (mêmes clés que shared/recap.js)', () => {
   for (const l of ['fr', 'en']) for (const k of Object.keys(TEXT[l])) assert.deepEqual(recapDict[l][k], TEXT[l][k], `${l} ${k}`);
-  assert.equal(recapDict.fr['nav.bilan'], 'Bilans de soirée');
+  assert.equal(recapDict.fr['nav.bilan'], 'Bilans de session');
   assert.equal(recapDict.en['recap.tab.stats'], 'Party statistics');
 });

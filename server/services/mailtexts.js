@@ -123,10 +123,10 @@ const T = {
       ],
     }),
     reminder: (v) => ({
-      subject: `${v.what === 'session' ? 'Séance' : 'Expédition'} ${v.when === 'soon' ? 'bientôt' : v.when === 'today' ? 'aujourd’hui' : 'demain'}${v.time ? ` à ${v.time}` : ''} : ${v.title}`,
+      subject: `${v.what === 'session' ? 'Session' : 'Expédition'} ${v.when === 'soon' ? 'bientôt' : v.when === 'today' ? 'aujourd’hui' : 'demain'}${v.time ? ` à ${v.time}` : ''} : ${v.title}`,
       title: v.title,
       blocks: [
-        { p: `${v.what === 'session' ? 'Séance prévue' : 'Expédition prévue'} ${v.day}${v.time ? ` à ${v.time}` : ''}, dans « ${v.campaign} ».` },
+        { p: `${v.what === 'session' ? 'Session prévue' : 'Expédition prévue'} ${v.day}${v.time ? ` à ${v.time}` : ''}, dans « ${v.campaign} ».` },
         ...(v.missing ? [{ p: `Il manque encore : ${v.missing}.` }] : []),
         { button: { url: v.url, label: 'Voir dans le Grimoire' } },
         { note: 'Ce rappel t’arrive par courriel parce qu’aucune notification n’est active sur tes appareils.' },

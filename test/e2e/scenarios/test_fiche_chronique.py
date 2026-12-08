@@ -241,7 +241,7 @@ def t_fiche_chronique(b):
         t = pn.inner_text('.view-chronique')
         assert 'Dropped to 0 HP' in t and 'Session 7' in t and LINE in t and LEGEND in t, t
         assert pn.locator('[data-a="chr-add"]').count() == 0 and pn.locator('[data-a="chr-line"]').count() == 0, 'le MJ lit, le joueur écrit'
-        for fr in ['Chute', 'Soirée', 'Début de l’aventure', 'Objet magique']:
+        for fr in ['Chute', 'Session de jeu', 'Début de l’aventure', 'Objet magique']:
             assert fr not in t, f'French in English chronicle: {fr!r}'
         no_overflow(pn, 'chronicle 1366')
         shot(pn, 'fiche_chronique_frise_en_1366')

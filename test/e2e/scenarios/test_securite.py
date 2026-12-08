@@ -98,7 +98,7 @@ def t_securite(b):
         assert not low_contrast(pJ, 'dialog.sheet[open]'), low_contrast(pJ, 'dialog.sheet[open]')
         shot(pJ, 'securite_carte_x_390_fr')
         pJ.click('dialog.safe-xsheet [data-safe-x="2"]')
-        pJ.wait_for_function("() => /la soirée est en pause/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
+        pJ.wait_for_function("() => /la session est en pause/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
         # noah : bandeau « X-card » sans nom, et la pause
         pN.wait_for_selector('.safe-xbar', timeout=8000)
         pN.wait_for_selector('.sv-pausebar', timeout=8000); settle(pN, 300)

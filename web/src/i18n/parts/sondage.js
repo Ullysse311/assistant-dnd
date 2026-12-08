@@ -56,7 +56,7 @@ const K = {
   'pl.close': ['Fermer le sondage', 'Close the poll'],
   'pl.closedToast': ['Sondage fermé.', 'Poll closed.'],
   'pl.remove': ['Retirer', 'Remove'],
-  'pl.removeQ': ['Retirer ce sondage ? Il quitte le fil de la séance et l’écran de table.', 'Remove this poll? It leaves the session feed and the table screen.'],
+  'pl.removeQ': ['Retirer ce sondage ? Il quitte le fil de la session et l’écran de table.', 'Remove this poll? It leaves the session feed and the table screen.'],
   'pl.removed': ['Sondage retiré.', 'Poll removed.'],
   'pl.gone': ['Ce sondage est fermé.', 'This poll is closed.'],
   'pl.notif': ['Sondage : {q}', 'Poll: {q}'],
