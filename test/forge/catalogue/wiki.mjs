@@ -71,6 +71,52 @@ export const cas = [
     ],
   },
   {
+    id: 'wiki.corbeille-unique',
+    titre: { fr: 'Corbeille unique de la campagne : voir, restaurer, supprimer pour de bon, vider la sienne' },
+    acteur: 'joueur',
+    etapes: [
+      'Supprimer une note, puis ouvrir la corbeille (☰ → Corbeille, ou l’ancienne adresse wiki?trash=1)',
+      'Restaurer la note ; annuler la restauration',
+      'Supprimer pour de bon (confirmation), vider sa corbeille',
+      'Un autre joueur ouvre la corbeille : rien de ce qui est au premier',
+    ],
+    attendu: 'Chacun ne voit que ce qui est à lui (même masqué par un MJ) ; un autre joueur reçoit 404 ; un invité n’a rien ; 30 jours puis la tâche de nuit corbeille.vider ; types des modules éteints exclus',
+    elements: [
+      'route:GET /campaigns/:cid/trash',
+      'route:POST /campaigns/:cid/trash/:id/restore',
+      'route:DELETE /campaigns/:cid/trash/:id',
+      'route:POST /campaigns/:cid/trash/empty',
+      'ecran:corbeille',
+      'aide:corbeille',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/corbeille.test.js',
+      'e2e:test_palette_annuler.py',
+    ],
+  },
+  {
+    id: 'wiki.corbeille-mj',
+    titre: { fr: 'Corbeille vue par le MJ : remettre ce qui était montré au groupe' },
+    acteur: 'mj',
+    etapes: [
+      'Un joueur supprime une page montrée au groupe ; le MJ ouvre la corbeille',
+      'Le MJ la restaure telle qu’elle était',
+      'Le MJ tente de la supprimer pour de bon',
+    ],
+    attendu: 'Le MJ voit le « groupe » de chacun, jamais le privé, le « au MJ » ni le « choisis » d’un autre ; il restaure mais ne purge pas le contenu d’un autre (403)',
+    elements: [
+      'route:GET /campaigns/:cid/trash',
+      'route:POST /campaigns/:cid/trash/:id/restore',
+      'route:DELETE /campaigns/:cid/trash/:id',
+      'ecran:corbeille',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/corbeille.test.js',
+    ],
+  },
+  {
     id: 'wiki.corbeille',
     titre: { fr: 'Mettre à la corbeille, restaurer, purger' },
     acteur: 'joueur',

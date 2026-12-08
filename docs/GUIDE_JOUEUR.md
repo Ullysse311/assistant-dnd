@@ -25,9 +25,9 @@ En bas de l'écran (à gauche sur PC), cinq espaces. Chacun range ses écrans en
 | Marches | Carte, Expéditions à venir (Expéditions, Disponibilités), Intermèdes |
 | Plus | Règles, Recherche, Claude, Aide, Réglages |
 
-- **En haut** : la loupe (ou la touche **/**) cherche partout ; la cloche montre tes notifications ; **↶** annule ta dernière action ; **☰** ouvre le plan complet, l'**ambiance de nuit** (couleurs adoucies pour une salle sombre), « Changer de campagne » et « Se déconnecter ».
+- **En haut** : la loupe (ou **Ctrl+K**, ou la touche **/**) ouvre la palette de commandes (§ 4, « La palette de commandes ») ; la cloche montre tes notifications ; **↶** annule ta dernière action (**Ctrl+Maj+Z** la rétablit) ; **☰** ouvre le plan complet, l'**ambiance de nuit** (couleurs adoucies pour une salle sombre), « Changer de campagne » et « Se déconnecter ».
 - **Le bandeau de ton personnage**, en haut de Ce soir et de Personnage : PV, CA, états, concentration, emplacements de sorts restants, Inspiration héroïque. Touche les PV pour noter des dégâts ou des soins.
-- Les messages des actions proposent **« Annuler »** pendant quelques secondes.
+- Les messages des actions proposent **« Annuler »** pendant quelques secondes ; après une annulation, **« Annulé : … · Rétablir »** refait le geste (voir « Annuler, rétablir et la corbeille »).
 - **Selon la campagne** (2.6), ton MJ peut ranger les outils dont la table ne se sert pas (expéditions, dîme, citations…) : leurs écrans disparaissent pour tout le monde, et une ancienne adresse dit « Module désactivé dans cette campagne ». Rien n'est effacé : tout revient quand le MJ le rallume. Sans expéditions, l'espace **Marches** s'appelle **Monde** ; le MJ peut aussi choisir les mots de la campagne (« Expéditions » au lieu d'« Expéditions », « impôt » au lieu de « dîme »…).
 
 ### Personnaliser son interface
@@ -157,10 +157,17 @@ La **chronique** (2.8) raconte la vie de ton personnage sur une frise qui s'écr
 - **Qui la lit** : elle suit le partage de ta fiche (**Réglages du personnage**). Fiche complète : toute la chronique ; état seulement : ce que la table sait déjà (sessions, expéditions, combats, niveaux, chutes, butin, mort), sans ton sac, tes cadeaux, ton XP, tes intermèdes ni tes lignes à la main ; nom seul : rien. Toi seul l'écris.
 - **L'imprimer** : **Imprimer** sur l'écran de la chronique, ou la case **Chronique** de la fiche complète à imprimer. Le livre de campagne la reprend en annexe (« Chroniques des personnages »), selon le même partage.
 
-### La barre de commande
+### La palette de commandes
 <!-- aide: commande -->
 
-Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu parles, l'aperçu s'affiche avant Entrée.
+**Ctrl+K** (⌘K) sur n'importe quel écran, la loupe de l'en-tête, ou la barre en tête de Fiche, Sac et Vue d'ensemble (3.0) : une seule case pour **aller à** un écran, **faire** une action, **chercher** dans la campagne et **lancer** les dés. Tape comme tu parles ; les résultats se rangent en quatre groupes, l'aperçu s'affiche avant Entrée.
+
+- **Aller à** : le nom d'un écran, en français ou en anglais, ou un mot proche (`carte`, `sac`, `inventaire`, `quêtes`, `corbeille`, `map`…).
+- **Faire** : les commandes du tableau ci-dessous (`soigner 5`, `-7 gobelin`, `repos long`…) s'appliquent à ton personnage, comme avant.
+- **Lancer** : une formule (`2d6+3`, `1d20+5 adv`) ou un jet de ta fiche (`discrétion`, `stealth`, `sauvegarde dex`, `force`) : le bonus est celui de ta fiche.
+- **Chercher** : tout le reste cherche dans la campagne (PNJ, lieux, notes, règles) ; Entrée ouvre le résultat choisi, **Maj+Entrée** l'ouvre à côté quand l'écran le permet.
+- Palette vide : tes **récents** et des suggestions selon l'écran (sur la fiche **Soigner…**, **Dégâts…**, repos ; au combat **Tour suivant** pour celui qui le mène ; **Noter…** en session et dans la base commune), plus **Annuler** et **Rétablir**.
+- Au clavier : flèches haut et bas pour choisir, Entrée pour ouvrir, Échap pour fermer ; le nombre de résultats est annoncé au lecteur d'écran. Au téléphone, la palette s'ouvre en feuille du bas, le champ près du pouce. Un invité y trouve les écrans et la recherche, sans commande ni dés.
 
 | Tu tapes | Effet |
 | --- | --- |
@@ -172,6 +179,14 @@ Ctrl+K (ou la barre en tête de Fiche, Sac et Vue d'ensemble) : tape comme tu pa
 | `xp +300 gobelins`, `note : le forgeron a menti`, `1d20+6 adv` | XP, note, jet |
 
 Une réaction cochée sur la fiche (Deflect Attacks…) s'applique aussi aux dégâts tapés ici. **?** affiche l'aide complète. Si l'IA est activée (voir § 7), une commande incomprise peut être confiée à Claude.
+
+### Annuler, rétablir et la corbeille
+<!-- aide: corbeille -->
+
+- **Annuler** (3.0) : **↶** dans l'en-tête, **Ctrl+Z** (⌘Z), ou **Annuler** dans le message qui suit le geste. Presque tout s'annule : PV, soins, dégâts, sorts, objets et argent de la fiche ; modifier, publier ou supprimer une page de la base commune ; PV, états et tour suivant au combat ; jetons du plateau ; butin, coffre commun et dettes ; registres, compteurs, notes et notes de session.
+- **Rétablir** : **Ctrl+Maj+Z** (ou Ctrl+Y), **Rétablir** dans le message « Annulé : … », dans le menu **☰** ou dans la palette. Ce qui dépend d'un dé (potion, dés de vie, repos, jet contre la mort) ou d'un assistant (montée de niveau, retour à la vie) s'annule mais ne se rétablit pas : refais le geste.
+- La liste des gestes à annuler suit la campagne affichée : changer de campagne ou se déconnecter la vide. Elle garde les 30 derniers.
+- **Corbeille** : une seule pour toute la campagne (**☰ → Corbeille**, ou `corbeille` dans la palette). Ce que tu supprimes (pages, notes, objets maison, cartes, tables, listes…) y reste **30 jours** : **Restaurer** le remet tel quel (annulable), la poubelle (**Supprimer définitivement**) l'efface (confirmation), **Vider ma corbeille** efface tout ce qui est à toi. Tu n'y vois que ce qui est à toi ; jamais la corbeille d'un autre joueur. Après 30 jours, elle se vide toute seule pendant la nuit. Un personnage supprimé n'y passe pas (la suppression demande une confirmation).
 
 ## 5. Le soir de la partie
 <!-- aide: session combat voyage -->
@@ -236,6 +251,7 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 
 - **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage ; 3.0 : les thèmes sont rangés en huit familles, chacune avec sa matière, ses polices et ses ornements, et chaque thème y garde sa couleur ; le lien **Atelier des thèmes**, ici ou dans l'Aide, montre chaque bouton, carte, jauge ou bandeau dans les huit familles, de jour et à la bougie), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Apparence → Animations, Sons, Vibrations, Lumière** (3.0) : avec **Animations : Normales**, l'appli bouge un peu, comme du papier et de l'encre. Tes PV défilent comme un compteur et la part perdue reste rouge un instant sous la barre ; sous les dégâts, le bandeau tremble et rougit, avec les soins un halo vert monte, au repos long une chandelle s'éteint puis se rallume. Une carte du wiki s'ouvre en glissant jusqu'à sa page ; une feuille du bas suit ton doigt (tire-la vers le bas pour la fermer). Chaque espace a son petit tableau en tête d'écran (auberge, sentier, ville, forêt, tour, arbre) qui glisse au défilement pendant que le titre s'efface et passe dans la barre du haut. Les longues fiches du wiki commencent par une lettrine enluminée, et l'encre « sèche » quand tu enregistres. Les cases se cochent d'un trait de plume, l'onglet choisi glisse comme une goutte. Chaque effet dure moins d'une demi-seconde et ne bloque jamais un toucher. **Réduites** : de simples fondus, rien ne se déplace ; **Aucune** : tout est immobile (le réglage « réduire les animations » de ton appareil l'emporte toujours). **Sons** (coupés par défaut) : en plus des dés, une page qu'on tourne à l'ouverture d'une feuille, la plume quand tu enregistres une note, le sceau quand tu publies au groupe ; **Essayer** les fait entendre. **Vibrations** (coupées par défaut, téléphones Android : l'iPhone ne les permet pas aux sites) : une brève vibration aux dégâts, aux soins, au repos long (l'alerte « À toi de jouer ! » vibre comme avant, sans ce réglage). **Lumière** : à la souris, les reflets dorés (lettrines, objets rares du sac, cartes) suivent le pointeur ; sur téléphone, **La lumière suit l'inclinaison du téléphone** (coupée par défaut ; l'iPhone demande une fois ton accord).
+- **Apparence → Une main** (3.0) : **Mode une main au téléphone** pose un bouton rond en bas, sous le pouce, au-dessus des espaces. Son action change selon l'écran : **Lancer les dés** (la palette avec `1d20`), **Soigner ou dégâts** sur la fiche (le pavé de PV), **Noter** en session et dans la base commune, **Tour suivant** au combat pour celui qui le mène. **Appui long** (ou le petit bouton **⋯**, ou Maj+F10 au clavier) : les autres actions, dont **Annuler**. **Côté du bouton** : **Droitier** ou **Gaucher**. Le bouton se cache pendant que tu écris (jamais devant un champ ni le clavier) et n'apparaît jamais sur l'écran de table ; l'en-tête est un peu plus bas. Le réglage suit ton compte sur tous tes appareils.
 - **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3), **Tes données** et **Supprimer mon compte** (ci-dessous).
 - **Profil** : ton nom affiché, **Ma couleur** (elle te repère auprès des autres : dés, présence, carte), la **Langue** de l'appli (français ou anglais), ton **Mot de passe**.
@@ -279,9 +295,10 @@ Pour aller plus vite, l'appli prépare l'écran visé dès que ton doigt se pose
 
 | Touche | Effet |
 | --- | --- |
-| Ctrl+K (⌘K) | barre de commande |
+| Ctrl+K (⌘K) | palette de commandes (aller à, faire, chercher, lancer) |
 | / | recherche |
 | Ctrl+Z (⌘Z) | annuler |
+| Ctrl+Maj+Z, Ctrl+Y | rétablir |
 | Échap | fermer la fenêtre ouverte |
 | ? | aide de l'écran affiché |
 

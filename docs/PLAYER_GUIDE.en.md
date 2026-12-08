@@ -25,9 +25,9 @@ Five spaces sit at the bottom of the screen (on the left on a computer). Each on
 | Marches | Map, Upcoming expeditions (Expeditions, Availability), Downtime |
 | More | Rules, Search, Claude, Help, Settings |
 
-- **At the top**: the magnifier (or the **/** key) searches everything; the bell shows your notifications; **↶** undoes your last action; **☰** opens the full map of the campaign, **Night mode** (softer colours for a dark room), "Switch campaign" and "Sign out".
+- **At the top**: the magnifier (or **Ctrl+K**, or the **/** key) opens the command palette (§ 4, "The command palette"); the bell shows your notifications; **↶** undoes your last action (**Ctrl+Shift+Z** redoes it); **☰** opens the full map of the campaign, **Night mode** (softer colours for a dark room), "Switch campaign" and "Sign out".
 - **Your character banner**, at the top of Tonight and Character: HP, AC, conditions, Concentration, spell slots left, Heroic Inspiration. Tap the HP to record damage or healing.
-- Action messages offer **Undo** for a few seconds.
+- Action messages offer **Undo** for a few seconds; after an undo, **"Undone: … · Redo"** does it again (see "Undo, redo and the trash").
 - **Depending on the campaign** (2.6), your GM may put away the tools the table does not use (expeditions, tithe, quotes…): their screens disappear for everyone, and an old address says "Module turned off in this campaign". Nothing is deleted: everything comes back when the GM turns it on again. Without expeditions, the **Marches** space is called **World**; the GM may also choose the campaign's words ("Expeditions" instead of "Expeditions", "tax" instead of "tithe"…).
 
 ### Customizing your interface
@@ -157,10 +157,17 @@ The **chronicle** (2.8) tells your character's life on a timeline that writes it
 - **Who reads it**: it follows your sheet sharing (**Character settings**). Full sheet: the whole chronicle; status only: what the table already knows (sessions, expeditions, fights, levels, drops, loot, death), without your bag, gifts, XP, downtime or hand-written lines; name only: nothing. Only you write it.
 - **Print it**: **Print** on the chronicle screen, or the **Chronicle** box of the printable full sheet. The campaign book includes it as an appendix ("Character chronicles"), with the same sharing.
 
-### The command bar
+### The command palette
 <!-- aide: commande -->
 
-Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk; a preview shows before you press Enter.
+**Ctrl+K** (⌘K) on any screen, the magnifier in the header, or the bar at the top of Sheet, Bag and Overview (3.0): one box to **go to** a screen, **do** an action, **search** the campaign and **roll** dice. Type the way you talk; results are sorted into four groups, and a preview shows before you press Enter.
+
+- **Go to**: the name of a screen, in English or French, or a close word (`map`, `bag`, `inventory`, `quests`, `trash`…).
+- **Do**: the commands in the table below (`heal 5`, `-7 goblin`, `long rest`…) apply to your character, as before.
+- **Roll**: a formula (`2d6+3`, `1d20+5 adv`) or a check from your sheet (`stealth`, `dex save`, `strength`): the bonus comes from your sheet.
+- **Search**: anything else searches the campaign (NPCs, places, notes, rules); Enter opens the chosen result, **Shift+Enter** opens it alongside when the screen allows it.
+- Empty palette: your **recent** items and suggestions for the screen (on the sheet **Heal…**, **Damage…**, rests; in combat **Next turn** for whoever runs it; **Note…** in a session and in the shared lore), plus **Undo** and **Redo**.
+- With the keyboard: up and down arrows to choose, Enter to open, Esc to close; the number of results is announced to screen readers. On a phone, the palette opens as a bottom sheet, with the box near your thumb. A guest gets screens and search, without commands or dice.
 
 | You type | What happens |
 | --- | --- |
@@ -172,6 +179,14 @@ Ctrl+K (or the bar at the top of Sheet, Bag and Overview): type the way you talk
 | `xp +300 goblins`, `1d20+6 adv` | XP, a roll |
 
 A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed here. **?** shows the full help. If the in-app AI is on (see § 7), a command the bar does not understand can be handed to Claude.
+
+### Undo, redo and the trash
+<!-- aide: corbeille -->
+
+- **Undo** (3.0): **↶** in the header, **Ctrl+Z** (⌘Z), or **Undo** in the message after the action. Almost everything can be undone: HP, healing, damage, spells, items and money on the sheet; editing, publishing or deleting a page of the shared lore; HP, conditions and next turn in combat; tokens on the board; loot, the shared stash and debts; registers, counters, notes and session notes.
+- **Redo**: **Ctrl+Shift+Z** (or Ctrl+Y), **Redo** in the "Undone: …" message, in the **☰** menu or in the palette. What depends on a die (potion, Hit Point Dice, rests, death saving throw) or on a wizard (level up, back to life) can be undone but not redone: do it again yourself.
+- The list of actions to undo follows the campaign on screen: switching campaign or signing out clears it. It keeps the last 30.
+- **Trash**: a single one for the whole campaign (**☰ → Trash**, or `trash` in the palette). What you delete (pages, notes, homebrew items, maps, tables, lists…) stays there for **30 days**: **Restore** puts it back as it was (can be undone), the bin (**Delete forever**) erases it (confirmation), **Empty my trash** erases everything of yours. You only see what is yours; never another player's trash. After 30 days, it empties itself overnight. A deleted character does not go there (deleting one asks for confirmation).
 
 ## 5. Session
 <!-- aide: session combat voyage -->
@@ -236,6 +251,7 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's; 3.0: themes are grouped into eight families, each with its own texture, fonts and ornaments, and every theme keeps its colour within it; the **Theme workshop** link, here or in Help, shows every button, card, gauge or banner in all eight families, by day and by candlelight), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Appearance → Animations, Sounds, Vibrations, Light** (3.0): with **Animations: Normal**, the app moves a little, like paper and ink. Your hit points roll like a counter and the lost part stays red under the bar for a moment; on damage the banner shakes and glows red, on healing a green halo rises, on a long rest a candle goes out and lights again. A wiki card glides open into its page; a bottom sheet follows your finger (pull it down to close it). Each space has a small picture at the top of the screen (inn, path, town, forest, tower, tree) that glides as you scroll while the title fades and moves into the top bar. Long wiki entries start with an illuminated initial, and the ink "dries" when you save. Boxes are ticked with a quill stroke, the chosen tab slides like a drop. Every effect lasts less than half a second and never blocks a tap. **Reduced**: simple fades, nothing moves around; **None**: everything stays still (your device's "reduce motion" setting always wins). **Sounds** (off by default): besides dice, a turning page when a sheet opens, a quill when you save a note, a seal when you publish to the group; **Test** plays them. **Vibrations** (off by default, Android phones: iPhones do not allow them for websites): a short vibration on damage, healing, long rest (the "Your turn!" alert vibrates as before, without this setting). **Light**: with a mouse, golden glints (initials, rare items in the bag, cards) follow the pointer; on a phone, **Light follows the tilt of the phone** (off by default; an iPhone asks for your permission once).
+- **Appearance → One hand** (3.0): **One-hand mode on the phone** puts a round button at the bottom, under your thumb, above the spaces. Its action changes with the screen: **Roll dice** (the palette with `1d20`), **Heal or damage** on the sheet (the HP pad), **Note** in a session and in the shared lore, **Next turn** in combat for whoever runs it. **Long press** (or the small **⋯** button, or Shift+F10 on a keyboard): the other actions, including **Undo**. **Button side**: **Right hand** or **Left hand**. The button hides while you type (never in front of a field or the keyboard) and never appears on the table screen; the header is a little shorter. The setting follows your account on all your devices.
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3), **Your data** and **Delete my account** (below).
 - **Profile**: your display name, **My color** (it identifies you to the others: dice, presence, map), the app **Language** (English or French), your **Password**.
@@ -279,9 +295,10 @@ To feel faster, the app prepares the next screen as soon as your finger touches 
 
 | Key | What it does |
 | --- | --- |
-| Ctrl+K (⌘K) | command bar |
+| Ctrl+K (⌘K) | command palette (go to, do, search, roll) |
 | / | search |
 | Ctrl+Z (⌘Z) | undo |
+| Ctrl+Shift+Z, Ctrl+Y | redo |
 | Esc | close the open window |
 | ? | help for the current screen |
 

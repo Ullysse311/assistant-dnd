@@ -95,6 +95,7 @@ export const cas = [
       'aide:niveau',
       'aide:chronique',
       'aide:commande',
+      'aide:corbeille',
       'aide:session',
       'aide:combat',
       'aide:voyage',
