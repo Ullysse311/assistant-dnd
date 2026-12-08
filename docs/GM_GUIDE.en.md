@@ -162,6 +162,28 @@ A single trash for the whole campaign (3.0, **☰ → Trash**). What you delete 
 - **Pick the moment of the night**: in **Tonight → Dice**, the star at the end of a public roll in the history (or in the **Slow motion of the night** card) makes it the decisive roll of the session; during a live session, a “Slow motion of the night” line is added to the log with **Replay in slow motion** for the whole table. The filled star removes it. The card also suggests the session's public critical hits and the damage roll that felled the biggest foe of a combat. Only public rolls drawn by the app can be replayed (not real dice, nor a private or GM-only roll).
 - **Floating numbers**: on your screen, each combatant's damage and healing pop up above their row and token (you also see those of NPCs with hidden HP); players only see the HP they can see.
 
+### World light and weather (3.1)
+<!-- aide: lumiere-monde -->
+
+When the time-passing clock is running (**Tonight → Travel**, item 5 above), everyone's interface follows the game hour: a very light tint of the backgrounds, rosy at dawn, amber at dusk, bluish at night (text contrast does not change; anyone can turn it off in **Settings → Appearance → World light**). **Choose the weather** (**Time and weather** card) sets the day's weather instead of rolling it: **Sky**, **Precipitation** (none, rain, storm, snow, sleet; light to heavy), **Wind**, **Temperature**; the message offers **Undo**. Rain, snow or fog then fall, discreetly, on everyone's home screen and on the table screen (still with reduced motion). The next day, the weather is rolled again from the climate. The combat map and the board can pick up the same light (time of day and weather).
+
+### The world moves between sessions: factions, clocks and “Meanwhile…” (3.1)
+<!-- aide: pendant -->
+
+- **Link and pace a clock** (a clock's link button, **Tools → Clocks** on the GM screen): a campaign **Faction** and **Quest**, a **Pace between sessions** (**by hand only**, **at each “meanwhile…”**, or **by in-game days passed**: so many **Segments gained** **Every** N in-game days) and what happens **When it is full**. The clock's line reminds you of its faction, quest and pace.
+- **Meanwhile…** (under the clocks; game time must be set): **Propose “Meanwhile…”** assembles a draft from the campaign, with no outside service or AI: clocks that have a pace and the game days gone by since the last publication, dated events reached, calendar holidays. With the same data, the proposal is always the same. The draft is a **GM-only** note: nothing is published and no clock moves until you approve. Untick a clock so it does not move, rewrite the text freely, **Recompute** if more time has passed, or **Discard the draft**.
+- **Approve and publish**: the ticked clocks move (on the server), the text goes to the table, players are notified and read it on their home screen (and in game night mode). A hidden clock, faction or quest is **never named** in the text (at most “a public faction moves its plans forward”); a clock's consequence only appears if the clock is shown to the table. The published note keeps only the text and the dates, never the list of hidden clocks.
+
+### Documents revealed in pieces (3.1)
+<!-- aide: morceaux -->
+
+**Company → Handouts**, **Document in pieces** button (GM): three kinds, all kept with you when created.
+- **Torn letter**: write the text, pick the **Number of pieces** (2 to 12): it is split between words, into strips with torn edges.
+- **Map in fragments**: pick the image and the number of pieces; it is **cut on your device** (torn edges that fit back exactly) and only the pieces are sent, never the whole image.
+- **Riddle**: the question, the **Accepted answers** (one per line; capitals, accents, punctuation and a leading article don't count) and, if you like, **What the right answer reveals**. The answers never leave the server: neither you nor the players can read them back (**Change the answers** replaces them).
+
+**Manage** opens the document pieced together, with each piece and who has it. **Give to…**: **The whole table**, **Some players** (exactly the ones you tick) or **Keep it** (take it back; whoever had it no longer sees it). Each player holds only their pieces; the document appears for a player as soon as they hold one. For a riddle, **Show the riddle to…** does the same with the question; a player who reads it proposes an answer (5 attempts per minute), the server checks it, and the right answer solves the riddle (by whom, when) and gives the reward to those who read it; you see the number of attempts and who found it. On the table screen, a piece given to the whole table replays the reveal (at most one big moment per minute) and the letter shows pieced together with only the shared pieces (“…” for the gaps); a piece given to a single player never shows there. Deleting the document sends it to the trash with its pieces (it comes back with them).
+
 ### Scene-by-scene session plan (2.9)
 <!-- aide: scenes -->
 
@@ -356,6 +378,11 @@ On a gridded dungeon map, in **View** mode, the **Rooms and traps** panel (yours
 - **Place a trap** (in the room, or from a chosen square: **Place a trap here**): one of the traps of the campaign's rules version — the 8 traps of SRD 5.2.1 (Collapsing Roof, Falling Net, Fire-Casting Statue, Hidden Pit, Poisoned Darts, Poisoned Needle, Rolling Stone, Spiked Pit), or the SRD 5.1 ones for a campaign on the 2014 rules — or one of your homebrew traps. The **level tier** follows the party level (average of the players' active characters) or is chosen. A **hidden token** goes on the board: only you see it, and **Show the hidden tokens** does not reveal it. The reference text of the trap is in its card.
 - **A trap's card** (tap it in the list, or its token on the board): tier, state (**Armed**, **Found**, **Disarmed**, **Sprung**), trigger, effect, then the checks to **Detect**, **Disarm**, **Escape**… with their DC. **Ask** opens the roll request already filled in (skill, hidden DC); the request and how many have answered go into the trap's **Log**. **Trigger**: in combat, the **Area damage** sheet opens filled in (targets whose token is in the room, dice, saving throw and DC of the tier); out of combat, the server rolls the damage and a save is asked of the ticked characters (those whose token is in the room, otherwise the party). **Nothing is taken off the sheets**: the log shows what each one must write down from their answer (half on a success, depending on the trap). A trap that does not reset becomes **Sprung**.
 - **Homebrew traps**: name, severity, levels, trigger, effect, detection and disarm check with their DC, saving throw and DC, damage (two lines at most), condition inflicted, magical. They are your GM settings, stored in the campaign (seen by the GM only); deleting a homebrew trap leaves the copies already placed without a sheet.
+
+### The atlas: nested maps (3.1)
+<!-- aide: atlas -->
+
+Your maps nest inside one another: world, region, city, dungeon. **Atlas level** (at the top of the map, for you or its author): **Automatic** (a hex grid or a generated region is a region, a square grid a dungeon) or a chosen level. To nest a map under another, put a **pin** on the wider one and pick the closer map as its **Linked page**. At the top of each map, the **Atlas: where this map sits** trail leads to wider maps, and **Closer** lists the ones its pins lead to; **Enter** on a pin zooms into the linked map (the map grows from the pin; no animation with reduced motion), and the trail takes you back. A pin can also lead to a wiki entry (NPC, place…). A player only sees in the atlas the maps published for them, and a pin to a map or entry they cannot read has no link: neither its title nor its id reaches them.
 
 ## 6. The table screen (TV or tablet)
 <!-- aide: tv -->

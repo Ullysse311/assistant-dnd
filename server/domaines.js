@@ -141,8 +141,8 @@ export const DOMAINES = {
       ambiance: ['forget', 'remove'],
       // écran de table
       dungeon: ['tvExtra'],
-      // écran de table : un document en morceaux recollé
-      morceaux: ['pourEcran'],
+      // écran de table : un document en morceaux recollé ; suppression par la route commune (avec ses morceaux)
+      morceaux: ['pourEcran', 'retirer'],
       // suivants au combat, dans les préparatifs et le rapport d'expédition ; suppression par la route commune
       followers: ['blockOf', 'combatView', 'combatant', 'fromCombat', 'outOfFight', 'packingSummary', 'remove', 'reportLines'],
       // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique)
