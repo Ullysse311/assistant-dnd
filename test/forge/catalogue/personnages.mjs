@@ -452,4 +452,71 @@ export const cas = [
       'e2e:test_visite.py',
     ],
   },
+  {
+    id: 'personnages.portraits',
+    titre: { fr: 'Portrait du personnage : dessiné à ses couleurs ou photo recadrée, cadre selon le niveau, fiche « parchemin vivant » (3.1)' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir sa fiche : portrait dessiné (espèce, classe, couleur du joueur), cadre du niveau, ruban et emblème de classe',
+      'Changer le portrait : envoyer une photo, la recadrer (glisser, zoom, flèches), choisir une gravure, enregistrer',
+      'Revenir au portrait dessiné',
+      'Voir les portraits dans le combat, la barre de présence et l’ordre d’initiative de l’écran de table',
+      'Ouvrir un PNJ, un lieu ou une faction sans image : blason tiré de sa fiche',
+    ],
+    attendu: 'Seul le joueur règle son portrait ; l’original de la photo n’est jamais retouché ; l’écran de table ne reçoit ni identifiant de personnage ni de compte, la photo seulement si elle est publiée au groupe, ni espèce ni classe au partage « nom seul » ; contraste AA dans les huit familles de thèmes',
+    elements: [
+      'route:PATCH /campaigns/:cid/characters/:id',
+      'route:GET /display/:token',
+      'route:GET /display/:token/assets/:id',
+      'ecran:fiche',
+      'ecran:tv',
+    ],
+    verifie_par: [
+      'unit:test/server/portraits.test.js',
+      'unit:test/web/portrait.test.js',
+      'e2e:test_fiche_sac_sorts.py',
+    ],
+  },
+  {
+    id: 'personnages.sac-visuel',
+    titre: { fr: 'Sac en grille et silhouette d’équipement ; objet non identifié puis révélé (3.1)' },
+    acteur: 'joueur',
+    etapes: [
+      'Passer le sac en grille (choix retenu sur l’appareil)',
+      'Glisser un objet sur un emplacement de la silhouette, ou « Équiper sur… » au clavier et au doigt',
+      'Lire « si tu équipes ceci » (CA recalculée par le moteur) et la jauge de poids',
+      'Voir un objet non identifié (nom générique), puis sa révélation quand le MJ l’identifie',
+    ],
+    attendu: 'Le moteur décide (itemEquip avec emplacement, refus « ne se porte pas là ») ; un seul objet aux emplacements exclusifs ; annulable ; rien d’un objet non identifié n’arrive au navigateur ; grand moment au plus un par minute, éclat ou rien selon les réglages d’animation',
+    elements: [
+      'ecran:sac',
+      'action:itemEquip',
+    ],
+    verifie_par: [
+      'unit:test/shared/emplacements.test.js',
+      'unit:test/web/sac-visuel.test.js',
+      'e2e:test_fiche_sac_sorts.py',
+    ],
+  },
+  {
+    id: 'personnages.sorts-cartes',
+    titre: { fr: 'Sorts en cartes : préparer en glissant, lancer en grand, filtre de portée (3.1)' },
+    acteur: 'joueur',
+    etapes: [
+      'Passer les sorts en cartes (choix retenu sur l’appareil)',
+      'Préparer un sort en glissant sa carte de la réserve au jeu (ou par sa pastille)',
+      'Filtrer par portée',
+      'Lancer un sort : la carte en grand, la gemme de l’emplacement qui s’éteint',
+    ],
+    attendu: 'Le moteur décide (spellPrepare, refus au-delà du maximum) ; vue en liste par défaut et inchangée ; motifs d’école dessinés pour le Grimoire ; animations réduites : version figée',
+    elements: [
+      'ecran:sorts',
+      'action:spellPrepare',
+      'action:cast',
+    ],
+    verifie_par: [
+      'unit:test/web/sorts-cartes.test.js',
+      'e2e:test_fiche_sac_sorts.py',
+    ],
+  },
 ];

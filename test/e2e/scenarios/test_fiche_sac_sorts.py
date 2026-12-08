@@ -593,3 +593,70 @@ def t_largeurs(b):
         clean(p); assert_clean(p, 'largeurs')
     finally:
         ctx.close()
+
+
+# ------------------------------------------------------------------------------------------------ VP3 : écran de table et wiki
+@test('fiche-sac-sorts : portraits dans l’ordre du combat (écran de table, sans identifiant) et dans le combat ; blason d’un PNJ sans image', real=True)
+def t_tv_blason(b):
+    cJ, pJ = start(b, w=390, h=844, theme='registre')
+    c = cid(pJ)
+    cN, pN = new_page(b, w=1366, h=900, real=True, lang='fr')
+    login(pN, 'noah')
+    pN.wait_for_function("location.hash.startsWith('#/c/') || location.hash.startsWith('#/campaigns')", timeout=10000)
+    go(pN, f'#/c/{c}/dashboard'); settle(pN, 500)
+    B = f'/api/campaigns/{c}'
+    tok, cb, npc, ctx_tv = None, None, None, None
+    try:
+        cur = api(pN, 'GET', B + '/combat')['body'].get('current')
+        if cur:
+            api(pN, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+        tobin = char_of(pJ, 'Tobin')
+        cb = api(pN, 'POST', B + '/combats', {'name': 'Portraits', 'combatants': [{'kind': 'npc', 'name': 'Gobelin', 'init': 9, 'hp': 7}]})['body']
+        j = api(pJ, 'POST', f"{B}/combats/{cb['id']}/ops", {'action': 'join', 'args': {'characterId': tobin['id'], 'init': 15}})
+        assert j['status'] == 200, j
+        # écran de table : le portrait dessiné du personnage, ni identifiant de personnage ni de compte
+        tok = api(pN, 'POST', B + '/display-tokens', {'label': 'Portraits'})['body']
+        st = api(pN, 'GET', f"/api/display/{tok['token']}")['body']
+        pc = next(x for x in st['combat']['order'] if x['kind'] == 'pc')
+        por = pc['portrait']
+        assert re.match(r'^#[0-9a-f]{6}$', por['couleur']) and isinstance(por['graine'], int), por
+        dump = json.dumps(st['combat'])
+        assert tobin['id'] not in dump and tobin['ownerId'] not in dump, dump[:400]
+        ctx_tv, tv = new_page(b, w=1366, h=768, real=True, lang='fr', hash='#/tv/' + tok['token'])
+        tv.wait_for_selector('.tv-order .tv-k-pc .pt svg', timeout=12000)
+        tv.wait_for_timeout(1500)
+        bb = tv.locator('.tv-order .tv-k-pc .pt').first.bounding_box()
+        assert bb and bb['width'] >= 24 and abs(bb['width'] - bb['height']) < 2, bb  # lisible à 3 m, rond
+        assert tv.locator('.tv-order .tv-k-npc .pt').count() == 0
+        shot(tv, 'fss_tv_ordre_1366')
+        # combat du joueur : portrait à la place de l'icône
+        go(pJ, f'#/c/{c}/combat'); settle(pJ, 900)
+        pJ.wait_for_selector('.so-kindic .pt', timeout=8000)
+        # wiki : un PNJ sans image reçoit un blason, toujours le même
+        npc = api(pN, 'POST', f'{B}/entries', {'type': 'npc', 'title': 'Héraut sans visage', 'body': 'Porte les couleurs de personne.', 'visibility': 'group'})['body']
+        go(pN, f"#/c/{c}/wiki/{npc['id']}"); settle(pN, 1000)
+        pN.wait_for_selector('.wk-fig .wk-blason svg', timeout=8000)
+        a = pN.inner_html('.wk-fig .wk-blason')
+        go(pN, f'#/c/{c}/dashboard'); settle(pN, 400)
+        go(pN, f"#/c/{c}/wiki/{npc['id']}"); settle(pN, 1000)
+        assert pN.inner_html('.wk-fig .wk-blason') == a, 'blason différent à la seconde visite'
+        shot(pN, 'fss_wiki_blason_1366')
+        # dans la liste (maître-détail) aussi : l'écu a une taille (un padding en % l'écrasait à rien)
+        sz = pN.evaluate("[...document.querySelectorAll('.wk-mitem .wk-blason svg')].map((s) => Math.round(s.getBoundingClientRect().width))")
+        assert sz and min(sz) >= 20, sz
+        go(pJ, f'#/c/{c}/wiki'); settle(pJ, 1000)
+        sz = pJ.evaluate("[...document.querySelectorAll('.wk-card .wk-blason svg')].map((s) => Math.round(s.getBoundingClientRect().width))")
+        assert sz and min(sz) >= 24, sz
+        shot(pJ, 'fss_wiki_liste_390')
+        for p, lab in ((pJ, 'combat 390'), (pN, 'wiki 1366'), (tv, 'tv')):
+            clean(p); assert_clean(p, lab)
+    finally:
+        if cb:
+            api(pN, 'POST', f"{B}/combats/{cb['id']}/ops", {'action': 'end', 'args': {}})
+        if tok:
+            api(pN, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+        if npc:
+            api(pN, 'DELETE', f"{B}/entries/{npc['id']}")
+        for x in (ctx_tv, cN, cJ):
+            if x:
+                x.close()

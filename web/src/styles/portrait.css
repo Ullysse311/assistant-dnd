@@ -67,6 +67,8 @@
 /* combat : portrait à la place de l'icône « personnage » (la puce garde sa place dans la ligne) */
 .so-kindic .pt { width: 24px; height: 24px; --pt-e: 2px; margin-right: 2px; }
 
-/* blason d'une page du wiki sans image (PNJ, lieu, faction) : l'écu tient dans la vignette, sur le fond du papier */
-.wk-portrait.wk-blason { background: color-mix(in oklch, var(--surface2) 70%, var(--or) 6%); padding: 10%; }
-.wk-portrait.wk-blason .arms-svg { width: 100%; height: 100%; display: block; }
+/* blason d'une page du wiki sans image (PNJ, lieu, faction) : l'écu tient dans la vignette, sur le fond du papier.
+   Marge par la taille de l'écu (80 % de la vignette), jamais par un padding en % : il se calcule sur la largeur du
+   parent (la ligne entière d'une liste), ce qui écraserait l'écu à rien. */
+.wk-portrait.wk-blason { background: color-mix(in oklch, var(--surface2) 70%, var(--or) 6%); padding: 0; }
+.wk-portrait.wk-blason .arms-svg { width: 80%; height: 80%; display: block; }

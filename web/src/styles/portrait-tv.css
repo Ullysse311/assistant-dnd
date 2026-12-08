@@ -1,7 +1,8 @@
 /* Portraits dans l'ordre du combat de l'écran de table (3.1, lot 5, VP3). L'écran de table ne charge pas le noyau de
    campagne (ni donc styles/portrait.css) : ses quelques règles sont reprises ici, toutes sous .tv-order, pour rester
-   dans la feuille de la vue « tv ». Tailles en em : l'écran suit la hauteur de la fenêtre. */
-.tv-order .pt { width: 1.7em; height: 1.7em; flex: 0 0 auto; position: relative; isolation: isolate; padding: 0; background: none; font-size: 0;
+   dans la feuille de la vue « tv ». Tailles en em, celles du nom (font-size: inherit : le « font-size: 0 » de portrait.css, chargé dans l’aperçu de la régie, les annulerait) ;
+   l'écran suit la hauteur de la fenêtre. */
+.tv-order .pt { width: 1.7em; height: 1.7em; flex: 0 0 auto; position: relative; isolation: isolate; padding: 0; background: none; font-size: inherit;
   border-radius: var(--portrait-radius, 50%); --pt-e: .13em; --pt-metal: var(--brand); }
 .tv-order .pt::before { content: ""; position: absolute; inset: calc(-1 * var(--pt-e)); z-index: -1; border-radius: inherit; background: var(--pt-metal); }
 .tv-order .pt-in { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
