@@ -168,6 +168,11 @@ test('énigme : au plus 5 propositions par minute et par joueur ; nouvelles rép
   await P.gm.post(`${D()}/${id}/donner`, { piece: id, a: [P.julien.user.id] });
   assert.equal((await P.remy.post(`${D()}/${id}/repondre`, { reponse: 'ami' })).status, 404, 'énigme montrée à Julien seulement');
   for (let i = 0; i < 5; i++) assert.equal((await P.julien.post(`${D()}/${id}/repondre`, { reponse: `faux ${i}` })).body.ok, false);
+  // un invité (lecture seule) lit une énigme montrée à la table, mais n'y répond pas
+  const vue = (await P.gm.post(D(), { kind: 'riddle', title: 'Vue de tous', body: '?', answers: ['oui'] })).body.document.id;
+  await P.gm.post(`${D()}/${vue}/donner`, { piece: vue, a: 'group' });
+  assert.equal((await P.guest.get(`${D()}/${vue}`)).status, 200);
+  assert.equal((await P.guest.post(`${D()}/${vue}/repondre`, { reponse: 'oui' })).status, 403);
   const lim = await P.julien.post(`${D()}/${id}/repondre`, { reponse: 'ami' });
   assert.equal(lim.status, 429);
   assert.ok(Number(lim.headers.get('retry-after')) >= 1);

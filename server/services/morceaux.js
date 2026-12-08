@@ -20,7 +20,7 @@ import { KINDS, MORCEAUX_LIMITS as L, normaliser, grille } from '../../shared/mo
 import { notifyMembers, notifyUser } from './notifications.js';
 import * as entries from './entries.js';
 
-const assertGm = (actor) => { if (!actor.isGm || actor.readOnly || actor.display) throw forbidden('Réservé au MJ.'); };
+const assertGm = (actor) => { if (!actor.isGm || actor.display) throw forbidden('Réservé au MJ.'); };
 const row = (ctx, id) => ctx.db.prepare('SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL').get(String(id || ''));
 const aclOf = (ctx, id) => ctx.db.prepare('SELECT user_id FROM entry_acl WHERE entry_id = ?').all(id).map((r) => r.user_id);
 const enfants = (ctx, doc) => ctx.db.prepare("SELECT * FROM entries WHERE parent_id = ? AND type = 'handout' AND deleted_at IS NULL ORDER BY json_extract(data, '$.piece.i'), created_at").all(doc.id)
@@ -236,7 +236,8 @@ function limiter(ctx, cle) {
  * @param {{ reponse?: unknown }} [body]
  */
 export function repondre(ctx, actor, id, { reponse } = {}) {
-  if (actor.readOnly || actor.display) throw forbidden('Lecture seule.');
+  // un invité (lecture seule) ou l'écran de table lit l'énigme, il n'y répond pas
+  if (actor.role === 'guest' || actor.readOnly || actor.display) throw forbidden('Lecture seule.');
   const doc = docOf(ctx, actor, id);
   const d = parseJson(doc.data) || {};
   if (d.kind !== 'riddle' || !d.riddle) throw bad('Ce document n’est pas une énigme.');

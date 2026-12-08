@@ -289,6 +289,7 @@ function enigme(ctx, st, gm) {
   const msg = ctx.ui.mxMsg?.id === doc.id ? ctx.ui.mxMsg : null;
   const form = r.solved ? `<p class="banner ok mx-ok" role="status">${icon('check')} ${th('monde.mx.solved', { who: r.solved.by || '?' })}</p>`
     : gm ? `<p class="small muted">${th('monde.mx.tries', { n: r.tries || 0 })}</p>`
+      : ctx.role === 'guest' ? '' // un invité lit l'énigme sans y répondre (refusé par le serveur)
       : `<form class="row mx-rep" data-form="mx-repondre" data-id="${esc(doc.id)}" novalidate><label class="sr" for="mx-r-${esc(doc.id)}">${th('monde.mx.answer')}</label><input id="mx-r-${esc(doc.id)}" name="reponse" maxlength="${MORCEAUX_LIMITS.answer}" autocomplete="off" required placeholder="${th('monde.mx.answerPh')}"><button type="submit" class="btn primary">${icon('check')}<span>${th('monde.mx.propose')}</span></button></form>`;
   const fb = msg ? `<p class="small mx-fb ${msg.ok ? 'ok' : 'bad'}" role="status" aria-live="polite">${esc(msg.text)}</p>` : '<p class="small mx-fb" role="status" aria-live="polite"></p>';
   const rec = st.pieces.length ? `<div class="mx-recomp"><h4 class="mj-h3">${icon('star')} ${th('monde.mx.rewardTitle')}</h4>${st.pieces.map((p) => `<div class="card inner mx-bande-r${p.visibility === 'gm' ? ' mx-garde' : ''}" data-mx-piece="${esc(p.id)}">${p.body ? `<div class="prose">${ctx.md(p.body)}</div>` : ''}${p.image ? `<img class="mx-img" src="${esc(p.image)}" alt="">` : ''}${gm ? gmTools(ctx, doc, p) : ''}</div>`).join('')}</div>` : '';
