@@ -19,7 +19,7 @@ export async function openGmBilan(ctx, combat) {
   const xp = defeatedXp(combat.order, monsters);
   const d = dealtOf(combat);
   const when = combat.updatedAt || combat.createdAt;
-  sheet({
+  const s = sheet({
     title: `${icon('flag')} ${th('soir.gmb.title')}${combat.name ? ` — ${esc(combat.name)}` : ''}`,
     body: `${when ? `<p class="small muted">${esc(fmtDate(when, 'medium'))} · ${esc(fmtRel(when))}</p>` : ''}
       <ul class="list sv-bilan"><li><span class="t">${th('soir.bilan.rounds')}</span><b class="num">${esc(combat.round)}</b></li>
@@ -27,10 +27,14 @@ export async function openGmBilan(ctx, combat) {
       ${d.asked > d.real ? `<p class="hint">${th('q2.bilan.dealtHint')}</p>` : ''}
       <h3 class="so-h3">${icon('skull')}${th('soir.gmb.defeated')}</h3>
       ${xp.list.length ? `<ul class="list sv-xp">${xp.list.map((x) => `<li data-key="xp-${esc(x.name)}"><span class="t">${esc(x.name)}${x.n > 1 ? ` ×${x.n}` : ''}</span><b class="num">${x.known ? `${x.xp} XP` : '—'}</b></li>`).join('')}</ul>
-        <p class="sv-xptotal"><b>${th('soir.gmb.total', { n: xp.total })}</b></p><p class="hint">${th('soir.gmb.xpHint')}</p>` : `<p class="muted">${th('soir.gmb.none')}</p>`}`,
+        <p class="sv-xptotal"><b>${th('soir.gmb.total', { n: xp.total })}</b></p><p class="hint">${th('soir.gmb.xpHint')}</p>` : `<p class="muted">${th('soir.gmb.none')}</p>`}
+      ${combat.id ? '<div class="jf-bilan-slot" data-key="jf-bilan"></div>' : ''}`,
     // attribution de l'XP : feuille du MJ (_mj-pj.js) avec la proposition calculée pour ce combat ; rien n'est attribué sans validation
     foot: `${xp.total ? `<button type="button" class="btn" data-a="mh-xp-award" data-combat="${esc(combat.id || '')}" data-reason="${esc(combat.name || '')}">${icon('star')}<span>${th('soir.gmb.award')}</span></button>` : ''}<button type="button" class="btn primary" data-close>${th('ui.close')}</button>`,
   });
+  // 3.1 (BK4) : dégâts infligés, reçus et soins par combattant, lus dans le journal du combat (chargé à la demande)
+  const slot = s.el.querySelector('.jf-bilan-slot');
+  if (slot) import('./_fiche-frise.js').then((m) => m.remplirBilanCombat(slot, ctx, combat.id)).catch(() => { slot.remove(); });
 }
 
 /** Combats terminés (meneur) : pour rouvrir leur bilan. */

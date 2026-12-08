@@ -142,12 +142,13 @@ const estMasque = (b, ph) => !!b && b.source === 'gm' && b.itemId === ph.id && (
 /** Vue MJ d'une ligne (le secret compris). */
 function vueMj(ctx, r) {
   const s = parseJson(r.secret, {});
-  const c = r.character_id ? ctx.db.prepare('SELECT id, name, sheet FROM characters WHERE id = ?').get(r.character_id) : null;
-  const ph = c ? generique(parseJson(c.sheet), r.id) : null;
+  // encore inconnu : le personnage qui le porte (un don à un autre personnage le suit) ; identifié : celui qui l'a identifié
+  const c = !r.revealed_at ? porteur(ctx, r) : r.character_id ? ctx.db.prepare('SELECT id, name, sheet FROM characters WHERE id = ?').get(r.character_id) : null;
+  const ph = c && !r.revealed_at ? generique(parseJson(c.sheet), r.id) : null;
   const noms = ctx.db.prepare('SELECT id, display_name FROM users WHERE id IN (?, ?)').all(r.given_by || '', r.revealed_by || '');
   const nom = (id) => noms.find((u) => u.id === id)?.display_name || null;
   return {
-    id: r.id, characterId: r.character_id, characterName: c?.name || null, itemId: r.item_id,
+    id: r.id, characterId: c?.id || r.character_id, characterName: c?.name || null, itemId: r.item_id,
     name: s.item?.name || '', nameEn: s.item?.nameEn || '', item: s.item || {}, bonuses: s.bonuses || [], look: s.look || {},
     effects: r.effects, allow: parseJson(r.allow, []), held: !!ph || !!r.revealed_at,
     givenBy: r.given_by, givenByName: nom(r.given_by), givenAt: r.given_at,
@@ -164,11 +165,12 @@ function vueMj(ctx, r) {
 export function liste(ctx, actor, q = {}) {
   gmOnly(actor);
   const cond = ['campaign_id = ?'], args = [actor.campaignId];
-  if (q.characterId) { cond.push('character_id = ?'); args.push(String(q.characterId)); }
   if (q.state === 'hidden') cond.push('revealed_at IS NULL');
   else if (q.state === 'revealed') cond.push('revealed_at IS NOT NULL');
   const rows = ctx.db.prepare(`SELECT * FROM unidentified_items WHERE ${cond.join(' AND ')} ORDER BY (revealed_at IS NOT NULL), given_at DESC LIMIT ${MAX_PAR_CAMPAGNE}`).all(...args);
-  return { items: rows.map((r) => vueMj(ctx, r)) };
+  // le personnage est filtré après coup : un objet donné à un autre personnage suit son porteur (vueMj)
+  const items = rows.map((r) => vueMj(ctx, r));
+  return { items: q.characterId ? items.filter((x) => x.characterId === String(q.characterId)) : items };
 }
 
 /**

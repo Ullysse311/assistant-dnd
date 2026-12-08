@@ -263,7 +263,8 @@ export async function openCharacterGm(ctx, c) {
   // 2.8 (J7) : chronique (selon le partage choisi par le joueur) et fiche complète imprimable (fiche partagée en entier)
   const chronLink = moduleOn('chronique') && c.access !== 'name' ? `<a class="btn ghost" href="${esc(chronicleHref(ctx, c.id))}" data-close-go>${ctx.icon('hourglass')}<span>${ctx.th('chr.title')}</span></a>` : '';
   const body = (items) => `<p class="small muted">${esc([c.ownerName || memberName(ctx, c.ownerId), c.level ? t('mj.level', { n: c.level }) : ''].filter(Boolean).join(' · '))}</p>${stats}
-    <div class="row wrap mh-pjtools"><button type="button" class="btn" data-xp>${ctx.icon('star')}<span>${ctx.th(ms ? 'marches.ms.short' : 'marches.xp.short')}</span></button>${chronLink}${full ? `<a class="btn ghost" href="${esc(printHref(ctx, 'fiche', c.id))}" data-close-go>${ctx.icon('printer')}<span>${ctx.th('pr.btn.fiche')}</span></a>` : ''}</div>
+    <div class="row wrap mh-pjtools"><button type="button" class="btn" data-xp>${ctx.icon('star')}<span>${ctx.th(ms ? 'marches.ms.short' : 'marches.xp.short')}</span></button>${chronLink}${full ? `<a class="btn ghost" href="${esc(printHref(ctx, 'fiche', c.id))}" data-close-go>${ctx.icon('printer')}<span>${ctx.th('pr.btn.fiche')}</span></a>` : ''}
+      <button type="button" class="btn ghost" data-frise>${ctx.icon('hourglass')}<span>${ctx.th('jf.frise.open')}</span></button><button type="button" class="btn ghost" data-inconnus>${ctx.icon('gift')}<span>${ctx.th('jf.u.open')}</span></button></div>
     <h3 class="mj-sub">${ctx.th('marches.bonus.title')}</h3><p class="hint">${ctx.th('marches.bonus.hint')}</p>${items === null ? `<p class="muted">${ctx.th('mj.loading')}</p>` : bonusesHtml(ctx, items)}${bonusFormHtml(ctx)}`;
   const s = sheet({ title: `${ctx.icon('user')} ${esc(c.name)}`, body: body(null), wide: true, cls: 'mh-pj' });
   let items = [];
@@ -273,6 +274,9 @@ export async function openCharacterGm(ctx, c) {
     const link = ev.target.closest('[data-close-go]');
     if (link) { ev.preventDefault(); s.close(); go(link.getAttribute('href')); return; } // la feuille se ferme, puis l'écran change
     if (ev.target.closest('[data-xp]')) { s.close(); await openXpAward(ctx, { characterIds: [c.id] }); return; }
+    // 3.1 (lot 5) : frise de la fiche (JO5, selon ce que le joueur montre) et objets inconnus (JO11), chargées à la demande
+    if (ev.target.closest('[data-frise]')) { (await import('./_fiche-frise.js')).openFrise(ctx, c); return; }
+    if (ev.target.closest('[data-inconnus]')) { (await import('./_objets-inconnus.js')).openInconnus(ctx, c); return; }
     const rm = ev.target.closest('[data-brm]');
     if (rm) {
       const b = items.find((x) => x.id === rm.dataset.brm);

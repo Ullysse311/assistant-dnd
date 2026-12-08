@@ -320,6 +320,8 @@ export function onEvent(evt) {
       break;
     }
     case 'whisper': if (!hasItem && !evt.gone) invalidate(`${base}/whispers`, { exact: true }); break;
+    // 3.1 (JO11) : objet inconnu donné, réglé, identifié ou repris (au joueur du personnage et aux MJ ; la fiche suit par « character »)
+    case 'unknown': invalidate(`${base}/unknown-items`); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
     case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); break;
     case 'notification': invalidate('/api/notifications'); break;
