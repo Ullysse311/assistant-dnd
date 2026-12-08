@@ -63,6 +63,7 @@ export function cinemaDrop() {
   if (S.tick) clearInterval(S.tick);
   document.removeEventListener('keydown', onKey);
   S.root?.remove();
+  document.documentElement.classList.remove('cin-tv-scene-on', 'cin-tv-noir');
   Object.assign(S, { root: null, key: '', prev: null, queue: [], cur: null, npcN: null, tick: null, diceSeen: null, black: false, data: null });
 }
 
@@ -145,6 +146,8 @@ function pump() {
   // ouverture : le lieu de départ prend la place du prologue une fois celui-ci lu (minuterie, pas un délai CSS :
   // la version fixe n'anime rien et ne doit pas pour autant cacher le prologue)
   S.cur = { m, el, mode, timer: setTimeout(skip, ms), placeTimer: placeAt ? setTimeout(() => el.classList.add('cin-tv-placeon'), placeAt) : 0 };
+  // un grand moment prend toute la scène : les cartes de dés en cours attendent dessous (cinema-tv.css), puis reviennent
+  document.documentElement.classList.toggle('cin-tv-scene-on', BIG.has(m.kind) && mode !== 'flash');
   if (m.kind === 'credits' && mode === 'big') setTimeout(() => replayBest(), Math.max(0, ms - 2500));
 }
 /** Fin du moment en cours (temps écoulé, toucher, Échap, « Passer ») ; le suivant part. */
@@ -154,6 +157,7 @@ function skip() {
   clearTimeout(c.timer);
   clearTimeout(c.placeTimer);
   S.cur = null;
+  document.documentElement.classList.remove('cin-tv-scene-on');
   c.el.classList.add('cin-tv-out');
   setTimeout(() => c.el.remove(), motionLevel() === 'normal' ? 420 : 80);
   setTimeout(pump, 60);
@@ -209,6 +213,7 @@ function blackSync(on) {
   if (!el || on === S.black) return;
   S.black = on;
   el.hidden = !on;
+  document.documentElement.classList.toggle('cin-tv-noir', on);
   say(on ? t('cin.tv.black') : '');
   if (!on) pump();
 }

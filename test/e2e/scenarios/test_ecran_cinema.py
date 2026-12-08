@@ -563,6 +563,9 @@ def t_credits(b):
         r = api(pN, 'PUT', f"{B()}/sessions/{sid}/recap", {'tv': True})
         assert r['status'] == 200, r
         moment(tv, 'credits', timeout=15000)
+        # les cartes des jets récents attendent sous le générique (elles le couvraient)
+        vis = tv.evaluate("(() => { const l = document.querySelector('.tvd-layer'); return l ? getComputedStyle(l).visibility : 'absent'; })()")
+        assert vis in ('hidden', 'absent'), vis
         txt = tv.inner_text('#cin-tv')
         assert 'Soirée du pont de corde' in txt, txt
         assert tv.locator('.cin-tv-roll li').count() >= 1, txt

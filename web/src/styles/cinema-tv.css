@@ -78,6 +78,9 @@
 .cin-tv-fin { margin: 2vw 0 0; font-family: var(--font-title); font-size: 2.2em; }
 
 /* ---------------------------------------------------------------- écran noir, minuteur */
+/* écran noir : rien d'autre, pas même une carte de dés (calque .tvd-layer, z-index 900) ; grand moment en cours : les
+   cartes de dés attendent dessous et reviennent ensuite si leur durée court encore */
+html.cin-tv-noir .tvd-layer, html.cin-tv-scene-on .tvd-layer { visibility: hidden; }
 .cin-tv-black { position: fixed; inset: 0; background: #000; z-index: 90; pointer-events: auto; animation: cin-in .6s ease-out both; }
 .cin-tv-timer { position: fixed; top: 1.4vw; right: 1.6vw; z-index: 70; display: grid; justify-items: end; gap: .2em; padding: .6em 1em; border-radius: .8em;
   background: color-mix(in srgb, #070605 82%, var(--brand)); color: #f6f1e6; box-shadow: 0 .3vw 1.2vw #0007; }
