@@ -84,11 +84,6 @@ def t_remy(b):
         assert 'joueur' in p.inner_text('.jr-hint')
         # points « En bref » : ceux du joueur et de tous ; ceux du MJ repliés ; ni développeurs ni tests
         assert p.locator(f'{cur} .jr-brief > .jr-l .jr-it').count() >= 1
-        # la 2.9.0 a des points du MJ et un point des joueurs : elle sert de repère, quelle que soit la version en service
-        v29 = '.jr-v[data-version="2.9.0"]'
-        summ = p.inner_text(f'{v29} .jr-other > summary')
-        assert re.search(r'\d+ points? pour d’autres rôles \(MJ', summ), summ
-        assert not p.is_visible(f'{v29} .jr-other .jr-it'), 'repliés tant qu’on ne les ouvre pas'
         assert p.locator('.jr-kind').count() == 0
         no_overflow(p, 'journal 390')
         assert not low_contrast(p), low_contrast(p)
@@ -119,6 +114,12 @@ def t_remy(b):
         p.wait_for_function("document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('jr-h-')", timeout=5000)
         focused = p.evaluate('document.activeElement.closest(".jr-v").dataset.version')
         assert focused == cards(p)[5], (focused, cards(p))
+        # la 2.9.0 a des points du MJ et un point des joueurs : elle sert de repère, quelle que soit la version en service
+        # (vérifiée une fois la deuxième page chargée : la première ne montre que les 5 dernières versions)
+        v29 = '.jr-v[data-version="2.9.0"]'
+        summ = p.inner_text(f'{v29} .jr-other > summary')
+        assert re.search(r'\d+ points? pour d’autres rôles \(MJ', summ), summ
+        assert not p.is_visible(f'{v29} .jr-other .jr-it'), 'repliés tant qu’on ne les ouvre pas'
         no_overflow(p, 'pages 390')
         # recherche d'un mot dans toutes les versions : seulement les points trouvés, surlignés
         p.locator('#jr-q').scroll_into_view_if_needed()
@@ -183,7 +184,6 @@ def t_noah(b):
         # le MJ voit ses points ; ceux des joueurs sont repliés
         top = p.locator('.jr-list > .jr-v').first
         assert top.locator('.jr-role[data-role="gm"]').count() >= 1
-        assert 'other roles (player' in p.inner_text('.jr-v[data-version="2.9.0"] .jr-other > summary')
         left = french_left(p); assert not left, f'journal : {left}'
         no_overflow(p, 'journal 1366')
         assert not low_contrast(p), low_contrast(p)
@@ -195,6 +195,8 @@ def t_noah(b):
             n = len(cards(p))
             p.click('[data-a="jr-more"]'); wait_cards(p, n + 1)
         assert p.locator('.jr-end').count() == 1 and 'very first version' in p.inner_text('.jr-end')
+        # repère : la 2.9.0 (points des joueurs repliés pour le MJ), sur une page suivante depuis la 3.0
+        assert 'other roles (player' in p.inner_text('.jr-v[data-version="2.9.0"] .jr-other > summary')
         all_v = cards(p)
         assert all_v[-1] == '0.1.0' and len(all_v) >= 21, all_v
         assert p.locator('.jr-v[lang="fr"]').count() == 0, 'aucune version repliée sur le français'

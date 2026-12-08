@@ -50,6 +50,19 @@ def long_press(p, cdp, loc, ms=750):
     settle(p, 300)
 
 
+def neutral_point(p):
+    """Un point de l'écran sans rien de touchable (ni lien, ni bouton, ni bandeau des PV, ni aperçu) : depuis la 3.0, la barre
+    de présence d'une session en cours fait descendre le bandeau du personnage, un point fixe pourrait tomber dessus."""
+    return p.evaluate("""() => {
+      const busy = 'a,button,input,select,textarea,label,summary,[role=button],[tabindex],[data-a],[data-peek],[data-peek-local],dialog,#srd-peek,header,nav,.hp-banner,[onclick]';
+      for (const [x, y] of [[4, 420], [4, 320], [4, 520], [386, 420], [195, 420], [20, 120]]) {
+        const e = document.elementFromPoint(x, y);
+        if (e && !e.closest(busy)) return [x, y];
+      }
+      return [4, 420];
+    }""")
+
+
 def tap_at(p, cdp, x, y):
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
@@ -115,7 +128,7 @@ def t_apercus_phone(b):
         no_cover(pj, '.g1-item-n[data-peek="equipement:dagger"]')
         shot(pj, 'apercus_sac_fr_390')
         # un appui ailleurs ferme l'aperçu épinglé
-        tap_at(pj, cdp, 20, 120)
+        tap_at(pj, cdp, *neutral_point(pj))
         assert not peek_visible(pj), 'appui ailleurs : fermé'
         assert pj.locator(TOP).count() == 0
         # objet personnalisé : sa propre carte (catégorie, note), sans requête
@@ -164,7 +177,7 @@ def t_apercus_phone(b):
         txt = peek_ready(pj, has='Dague')
         assert 'Objet personnalisé' in txt and 'Ouvrir la fiche' not in txt, txt
         assert not any('dagger' in u for u in reqs), [u for u in reqs if 'dagger' in u]
-        tap_at(pj, cdp, 20, 120)
+        tap_at(pj, cdp, *neutral_point(pj))
     finally:
         if hidden:
             api(pn, 'PUT', f'/api/campaigns/{cid}/reference/equipement/dagger/hidden', {'hidden': False})

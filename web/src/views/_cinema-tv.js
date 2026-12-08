@@ -31,7 +31,10 @@ const nowMs = () => Date.now();
 // intégration du lot 4 : compteur commun avec les dés 3D de l'écran de table (views/_des-fx.js, clé gdg.moment.at)
 const MOMENT_KEY = 'gdg.moment.at';
 const lastBig = () => { try { const v = Math.max(Number(localStorage.getItem(MOMENT_KEY)) || 0, Number(sessionStorage.getItem(BIG_KEY)) || 0); return v > 0 ? v : null; } catch (e) { return null; } };
-const markBig = () => { try { localStorage.setItem(MOMENT_KEY, String(nowMs())); } catch (e) { /* stockage refusé */ } };
+const markBig = () => { try { localStorage.setItem(MOMENT_KEY, String(nowMs())); sessionStorage.setItem(BIG_KEY, String(nowMs())); } catch (e) { /* stockage refusé */ } };
+// grands moments de l'écran de table seulement (pas les critiques des dés) : le générique demandé par le MJ ne se réduit
+// qu'après un autre grand moment de l'écran de table (rejoué dans la minute), jamais parce qu'un 20 vient de rouler
+const lastCin = () => { try { const v = Number(sessionStorage.getItem(BIG_KEY)) || 0; return v > 0 ? v : null; } catch (e) { return null; } };
 
 function ensureRoot(key) {
   if (S.root?.isConnected && S.key === key) return S.root;
@@ -123,7 +126,7 @@ function modeOf(m) {
   const lvl = motionLevel();
   if (!BIG.has(m.kind)) return lvl === 'normal' ? 'small' : 'fixed';
   // l'ouverture de la soirée et son lieu forment un seul grand moment (VP25) : jamais réduits à un éclair
-  const g = m.kind === 'opening' || (m.kind === 'place' && S.queue.length === 0 && S.lastOpening && nowMs() - S.lastOpening < 120000) ? 'big' : gateMoment(lastBig(), nowMs());
+  const g = m.kind === 'opening' || (m.kind === 'place' && S.queue.length === 0 && S.lastOpening && nowMs() - S.lastOpening < 120000) ? 'big' : gateMoment(m.kind === 'credits' ? lastCin() : lastBig(), nowMs());
   if (g === 'flash') return 'flash';
   return lvl === 'normal' ? 'big' : 'fixed';
 }
