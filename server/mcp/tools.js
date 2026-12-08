@@ -36,16 +36,17 @@ import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.5 (J3) : cr�
 import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { registerPolls, TITLES_PO } from './sondages.js'; // 2.8 (J8) : sondage éclair à la table
-const TITLES_V4 = {};
+import { registerV4, TITLES_V4, SORTIES_V4 } from './v4.js'; // 3.1 (IA2) : vingt et un outils de plus
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 import { formerTool } from '../lib/former.js';
 import { erreurOutil } from './erreurs.js';
 import { listerOutils, avisDepasse } from './catalogue.js';
-import { SORTIES, sortieJson, ecartSortie } from './sorties.js';
+import { SORTIES, sortieJson, ecartSortie, ajouterSorties } from './sorties.js';
 
 /** Hors production (tests, banc QA6, démo) : une sortie qui s'écarte de son schéma devient une erreur visible. */
 const SORTIES_STRICTES = process.env.NODE_ENV !== 'production';
+ajouterSorties(SORTIES_V4);
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -367,16 +368,20 @@ export function buildServer(ctx, user) {
 
   // ============================================================ compte et campagnes
   tool('whoami', { hints: RO,
-    description: D.whoami },
-  async () => {
+    description: D.whoami,
+    input: { members: z.boolean().default(false).describe(D.whoami_members) } },
+  async ({ members }) => {
     const camps = myCampaigns().map((c) => {
       const actor = actorFor(ctx, user, c.id);
-      return { id: c.id, name: c.name, role: c.role, members: c.members, characters: characters.list(ctx, actor, { owner: 'me' }).map((x) => ({ id: x.id, name: x.name, status: x.status, level: x.level ?? null })) };
+      // 3.1 (IA7) : members remplace list_campaigns (dépassé, retiré en 3.2)
+      const memberList = members ? campaigns.getCampaign(ctx, user, c.id).members.map((m) => ({ id: m.id, username: m.username, displayName: m.displayName, role: m.role })) : undefined;
+      return { id: c.id, name: c.name, role: c.role, members: c.members, ...(memberList ? { memberList } : {}), characters: characters.list(ctx, actor, { owner: 'me' }).map((x) => ({ id: x.id, name: x.name, status: x.status, level: x.level ?? null })) };
     });
     const lines = [`# ${user.displayName} (${user.username})`, '', camps.length ? `## ${t.campaignsH}` : t.notMember];
     for (const c of camps) {
       lines.push(t.campaignLine({ ...c, role: t.roles[c.role] || c.role }));
       for (const ch of c.characters) lines.push(t.charOfLine({ ...ch, status: t.charStatus[ch.status] || ch.status }));
+      if (c.memberList) lines.push(`  - ${t.members}${t.colon}${c.memberList.map((m) => `${m.displayName} (${m.username}, ${t.roles[m.role] || m.role})`).join(', ')}`);
     }
     if (camps.length > 1) lines.push('', t.defaultCampaign(camps[0].name));
     return ok(lines.join('\n'), { user: { id: user.id, username: user.username, displayName: user.displayName, lang }, campaigns: camps });
@@ -715,13 +720,8 @@ export function buildServer(ctx, user) {
   });
 
   // ============================================================ table : combat et fil de la séance
-  tool('get_combat', { hints: RO,
-    description: D.get_combat,
-    input: { campaign: campaignArg } },
-  async ({ campaign }) => {
-    const actor = actorIn(campaign);
-    const cb = combatSvc.current(ctx, actor);
-    if (!cb) return ok(t.noCombat, { combat: null });
+  /** Texte et contenu structuré d'un combat tel que l'acteur le voit (get_combat, et les outils de combat de v4.js). */
+  function combatVue(actor, cb) {
     const condL = (x) => { const ci = conditionInfo(x); return ci ? T(ci.en, ci.fr) : x === 'exhaustion' ? T('Exhaustion', 'Épuisement') : x; };
     const cur = cb.order.find((c) => c.id === cb.turnId);
     const started = cb.log.some((l) => l.code === 'turn') || cb.round > 1;
@@ -739,13 +739,23 @@ export function buildServer(ctx, user) {
       if (c.exhaustion) bits.push(`${T('Exhaustion', 'Épuisement')} ${c.exhaustion}`);
       if (c.hidden) bits.push(t.hiddenL);
       if (c.ownerId === actor.userId) bits.push(t.yoursL);
-      lines.push(`${c.id === cb.turnId ? '▶' : ' '} ${i + 1}. **${c.name}** — ${bits.join(' · ')}`);
+      lines.push(`${c.id === cb.turnId ? '▶' : ' '} ${i + 1}. **${c.name}** — ${bits.join(' · ')} — id \`${c.id}\``);
     });
     const log = cb.log.slice(-8);
     if (log.length) lines.push('', `## ${t.combatLog}`, ...log.map((l) => `- ${l.q || l.text || l.code}`));
     lines.push('', `_${t.combatFoot}_`);
     const order = cb.order.map((c) => ({ id: c.id, name: c.name, init: c.init, kind: c.kind, hp: c.hp, hpState: c.hpState, conditions: c.conditions, current: c.id === cb.turnId, mine: c.ownerId === actor.userId }));
-    return ok(lines.join('\n'), { combat: { id: cb.id, name: cb.name, round: cb.round, turnId: cb.turnId, order } });
+    return { text: lines.join('\n'), combat: { id: cb.id, name: cb.name, round: cb.round, turnId: cb.turnId, order } };
+  }
+  tool('get_combat', { hints: RO,
+    description: D.get_combat,
+    input: { campaign: campaignArg } },
+  async ({ campaign }) => {
+    const actor = actorIn(campaign);
+    const cb = combatSvc.current(ctx, actor);
+    if (!cb) return ok(t.noCombat, { combat: null });
+    const v = combatVue(actor, cb);
+    return ok(v.text, { combat: v.combat });
   });
 
   tool('post_session_event', { hints: ADD,
@@ -882,6 +892,9 @@ export function buildServer(ctx, user) {
   registerDungeon({ ctx, lang, T, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD });
   // 2.8 (J8) : sondage éclair à la table (poser, voter, suivre, fermer)
   registerPolls({ ctx, lang, F, tool, ok, localError, actorIn, campaignArg, RO, ADD, EDIT });
+  // 3.1 (IA2) : notifications, question au MJ, dons, intermèdes, suivants, combat, fil, créneaux, brouillard, temps,
+  // horloges, scènes, ambiance
+  registerV4({ ctx, user, lang, T, F, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD, EDIT, myCampaigns, combatVue, slimChar, when });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

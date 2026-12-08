@@ -23,10 +23,10 @@ export const MODULES = Object.freeze([
     views: ['expeditions'], widgets: ['expeditions'], types: ['expedition'], tools: ['expedition_report_context'], notifs: ['expedition', 'chronicle', 'exp_gm', 'handover'] },
   { id: 'equite', wm: true, parent: 'expeditions', name: { fr: 'Équité des expéditions', en: 'Expedition fairness' } },
   { id: 'dispos', wm: true, name: { fr: 'Disponibilités', en: 'Availability' },
-    views: ['dispos'], widgets: ['dispos'], types: ['calendar'] },
+    views: ['dispos'], widgets: ['dispos'], types: ['calendar'], tools: ['propose_slots', 'answer_slots'] },
   { id: 'region', wm: true, name: { fr: 'Carte de région vivante', en: 'Living region map' } },
   { id: 'intermedes', wm: true, name: { fr: 'Intermèdes', en: 'Downtime' },
-    views: ['intermedes'], types: ['downtime'], notifs: ['downtime'] },
+    views: ['intermedes'], types: ['downtime'], tools: ['downtime'], notifs: ['downtime'] },
   { id: 'dime', wm: true, parent: 'butin', name: { fr: 'Dîme de la guilde', en: 'Guild tithe' } },
   // ---- autres outils facultatifs
   { id: 'butin', name: { fr: 'Butin et trésor', en: 'Loot and treasure' },
@@ -35,7 +35,7 @@ export const MODULES = Object.freeze([
     types: ['shop'], tools: ['list_shops', 'buy_from_shop'] },
   // 2.9 (M12) : porteurs, porte-torches, gardes et mercenaires engagés pour une sortie (ou par le groupe)
   { id: 'suivants', name: { fr: 'Suivants et mercenaires', en: 'Hirelings and followers' },
-    views: ['suivants'], types: ['follower'], notifs: ['follower'] },
+    views: ['suivants'], types: ['follower'], tools: ['list_followers'], notifs: ['follower'] },
   { id: 'registres', name: { fr: 'Registres et collections', en: 'Registers and collections' },
     views: ['collections'], widgets: ['collection'], types: ['collection', 'collection_item'], tools: ['list_registers', 'add_register_entry'] },
   { id: 'trophees', name: { fr: 'Panthéon, succès et armoiries', en: 'Pantheon, achievements and coats of arms' },
@@ -44,10 +44,10 @@ export const MODULES = Object.freeze([
   // 2.8 (J7) : chronique de chaque personnage (vue, section de la fiche, annexe du livre, lien du Panthéon, impression)
   { id: 'chronique', name: { fr: 'Chronique des personnages', en: 'Character chronicles' }, views: ['chronique'] },
   // 2.9 (M10) : plan de séance en scènes (vue Scènes, panneau « Scène en cours » de l'écran du MJ, type « plan »)
-  { id: 'scenes', name: { fr: 'Plan de session en scènes', en: 'Scene-by-scene session plan' }, views: ['scenes'], panels: ['scene'], types: ['plan'] },
+  { id: 'scenes', name: { fr: 'Plan de session en scènes', en: 'Scene-by-scene session plan' }, views: ['scenes'], panels: ['scene'], types: ['plan'], tools: ['list_scenes', 'advance_scene', 'mark_clue_found'] },
   { id: 'citations', name: { fr: 'Citations', en: 'Quotes' }, views: ['citations'], widgets: ['citations'], types: ['quote'] },
   // 2.9 (M11) : ambiance sonore sur l'écran de table (fichiers audio du MJ, ambiances, pilotage depuis le téléphone)
-  { id: 'ambiance', name: { fr: 'Ambiance sonore', en: 'Ambient sound' }, views: ['ambiance'], types: ['ambiance'] },
+  { id: 'ambiance', name: { fr: 'Ambiance sonore', en: 'Ambient sound' }, views: ['ambiance'], types: ['ambiance'], tools: ['set_ambiance'] },
   { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumors' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
   { id: 'claude', name: { fr: 'Claude dans l’appli', en: 'Claude in the app' }, views: ['claude'], widgets: ['claude'] },
   { id: 'slack', name: { fr: 'Slack', en: 'Slack' } },

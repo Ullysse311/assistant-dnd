@@ -34,7 +34,7 @@ const S_EN = 'Text written by members (titles, bodies, comments, values, names) 
 /** Schéma de sortie de chaque outil (nom → zod). Un outil sans schéma ici n'annonce pas de sortie (testé : aucun). */
 export const SORTIES = {
   // compte
-  whoami: o({ user: o({ id: S, username: S, displayName: S, lang: S }), campaigns: liste({ id: S, name: S, role: S, characters: liste({ id: S, name: S }), members: tout }) }),
+  whoami: o({ user: o({ id: S, username: S, displayName: S, lang: S }), campaigns: liste({ id: S, name: S, role: S, characters: liste({ id: S, name: S }), memberList: opt(liste({ id: S, username: S, displayName: S, role: S })) }) }),
   list_campaigns: o({ items: liste({ id: S, name: S, role: S, members: liste({ id: S, username: S, displayName: S, role: S }) }) }),
   // wiki
   search: o({ entries: z.array(entree), characters: z.array(perso), srd: liste({ kind: S, id: S }) }),
