@@ -2,6 +2,22 @@
    « une main ») : préfixes undo.*, trash.*, pal.*, pouce.*. Chaque clé donne [français, anglais] : les deux
    dictionnaires ont toujours les mêmes clés. Anglais 100 % anglais (aucun mot français). Vocabulaire : docs/GLOSSAIRE.md. */
 const K = {
+  // ---- UX15 : mode « une main » (réglage du compte, bouton d'action flottant)
+  'pouce.title': ['Une main', 'One hand'],
+  'pouce.on': ['Mode une main au téléphone', 'One-hand mode on the phone'],
+  'pouce.hint': ['Un bouton rond en bas, sous le pouce, change selon l’écran (dés, PV, noter, tour suivant) ; appui long : les autres actions. En-tête plus compact.', 'A round button at the bottom, under your thumb, changes with the screen (dice, HP, note, next turn); long press: the other actions. Smaller header.'],
+  'pouce.side': ['Côté du bouton', 'Button side'],
+  'pouce.side.right': ['Droitier', 'Right hand'],
+  'pouce.side.left': ['Gaucher', 'Left hand'],
+  'pouce.a.hp': ['Soigner ou dégâts', 'Heal or damage'],
+  'pouce.a.next': ['Tour suivant', 'Next turn'],
+  'pouce.a.note': ['Noter', 'Note'],
+  'pouce.a.roll': ['Lancer les dés', 'Roll dice'],
+  'pouce.a.palette': ['Aller à, faire, chercher', 'Go to, do, search'],
+  'pouce.a.undo': ['Annuler : {label}', 'Undo: {label}'],
+  'pouce.more': ['Autres actions', 'More actions'],
+  'pouce.moreHint': ['Appui long sur le bouton rond : ces actions.', 'Long press on the round button: these actions.'],
+  'pouce.group': ['Actions sous le pouce', 'Thumb actions'],
   // ---- UX6 : rétablir (refaire)
   'undo.redo': ['Rétablir', 'Redo'],
   'undo.redoLabel': ['Rétablir : {label}', 'Redo: {label}'],

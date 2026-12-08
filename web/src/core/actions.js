@@ -15,7 +15,7 @@ import { moveInList, LIMITS } from '../../../shared/layouts.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { setLang } from './i18n.js';
-import { getMe, setUserPrefs, userPrefs } from './prefs.js';
+import { getMe, setUserPrefs, userPrefs, onPrefs } from './prefs.js';
 import { play } from './sound.js';
 import { ambient, setAmbient } from './theme.js';
 import { hudActions } from './hud.js';
@@ -249,6 +249,9 @@ export function installActions() {
   onPush(undoToast);
   // 3.0 (UX1) : geste « tirer depuis le haut » (gestes-panneaux, au téléphone) : ouvre la palette dans une campagne
   document.addEventListener('gdg:geste', (ev) => { if (ev.detail?.type === 'tirer-haut' && route().name === 'campaign' && !topSheet()) openPalette(app.ctx()); });
+  // 3.0 (UX15) : mode « une main » : core/pouce.js (bouton flottant) chargé seulement quand le réglage du compte est actif
+  const pouce = () => { if (userPrefs().oneHand) import('./pouce.js').then((m) => m.syncPouce()).catch(report); };
+  onPrefs(pouce); pouce();
   // 3.0 (UX6) : la pile d'annulation est celle de la campagne affichée (vidée quand on passe à une autre)
   setUndoScope(route().name === 'campaign' ? route().cid : null);
   onRoute((r) => setUndoScope(r.name === 'campaign' ? r.cid : null));

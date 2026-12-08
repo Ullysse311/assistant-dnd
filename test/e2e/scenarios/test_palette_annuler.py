@@ -294,3 +294,114 @@ def t_trash(b):
     assert p.evaluate("location.hash").endswith('/corbeille')
     clean(p); assert_clean(p, 'julien corbeille')
     ctx.close()
+
+
+def fab(p):
+    return p.locator('#pouce .umain-fab')
+
+
+def wait_pref(p, key, value):
+    for _ in range(30):
+        if (api(p, 'GET', '/api/me')['body']['user'].get('prefs') or {}).get(key) == value:
+            return
+        p.wait_for_timeout(200)
+    raise AssertionError(f'préférence {key} != {value}')
+
+
+@test('mode une main (UX15) : réglage du compte, bouton sous le pouce selon l’écran (PV, noter, tour suivant du MJ), appui long, Maj+F10, gaucher, caché pendant la saisie, jamais sur l’écran de table', real=True)
+def t_one_hand(b):
+    ctx, p, cid = open_as(b, 'julien', w=390, h=844, touch=True)
+    B = f'/api/campaigns/{cid}'
+    tobin = next(c for c in api(p, 'GET', f'{B}/characters')['body']['items'] if c.get('mine'))
+    # sans le réglage : aucun bouton (core/pouce.js n'est même pas chargé)
+    go(p, f'#/c/{cid}/fiche'); settle(p, 1200)
+    assert p.locator('#pouce').count() == 0
+    shot(p, 'une_main_avant_390')
+    # réglage du compte (Réglages > Apparence)
+    go(p, f'#/c/{cid}/settings/apparence'); settle(p, 1500)
+    sec = p.locator('[data-key="a-onehand"]')
+    assert sec.count() == 1, 'réglage « Une main »'
+    sec.locator('input[data-k="oneHand"]').check(); settle(p, 900)
+    wait_pref(p, 'oneHand', True)
+    assert p.evaluate("document.documentElement.classList.contains('une-main')")
+    assert fab(p).is_visible(), 'bouton dès les réglages'
+    shot(p, 'une_main_reglages_390')
+    # fiche : « Soigner ou dégâts », à droite, sous le pouce ; il ouvre le pavé de PV
+    go(p, f'#/c/{cid}/fiche'); settle(p, 1200)
+    assert 'Soigner' in fab(p).get_attribute('aria-label'), fab(p).get_attribute('aria-label')
+    box = fab(p).bounding_box()
+    assert box['x'] > 390 / 2 and box['y'] > 844 * 0.7, box
+    assert box['width'] >= 44 and box['height'] >= 44
+    top_h = p.evaluate("document.querySelector('#top .top-row').getBoundingClientRect().height")
+    assert top_h <= 46, f'en-tête compact : {top_h}'
+    shot(p, 'une_main_fiche_390')
+    hp0 = hp_of(p, cid, tobin['id'])
+    fab(p).tap(); p.wait_for_selector('dialog.sheet.hp-sheet[open]', timeout=5000); settle(p, 300)
+    p.fill('dialog.sheet.hp-sheet[open] #f-amount', '2')
+    p.click('dialog.sheet.hp-sheet[open] [data-ok]'); settle(p, 900)
+    wait_hp(p, cid, tobin['id'], max(0, hp0 - 2), 'dégâts depuis le bouton')
+    # appui long : les autres actions, dont « Annuler » (la pile commune)
+    fb = fab(p).bounding_box()
+    p.mouse.move(fb['x'] + fb['width'] / 2, fb['y'] + fb['height'] / 2)
+    p.mouse.down(); p.wait_for_timeout(750); p.mouse.up(); settle(p, 400)
+    p.wait_for_selector('dialog.sheet.umain-sheet[open]', timeout=4000)
+    assert p.locator('dialog.sheet.hp-sheet[open]').count() == 0, 'l’appui long n’exécute pas l’action principale'
+    acts = p.locator('dialog.sheet.umain-sheet[open] [data-pouce-act]')
+    names = [acts.nth(i).get_attribute('data-pouce-act') for i in range(acts.count())]
+    assert names[0] == 'hp' and 'undo' in names and 'palette' in names, names
+    shot(p, 'une_main_autres_390')
+    p.click('dialog.sheet.umain-sheet[open] [data-pouce-act="undo"]'); settle(p, 1200)
+    wait_hp(p, cid, tobin['id'], hp0, 'annuler depuis le bouton')
+    # clavier : Maj+F10 sur le bouton ouvre les mêmes actions ; Échap referme
+    fab(p).focus(); p.keyboard.press('Shift+F10'); p.wait_for_selector('dialog.sheet.umain-sheet[open]', timeout=4000)
+    p.keyboard.press('Escape'); settle(p, 400)
+    # le petit bouton « ⋯ » est l'équivalent du geste
+    p.click('#pouce .umain-plus'); p.wait_for_selector('dialog.sheet.umain-sheet[open]', timeout=4000)
+    p.keyboard.press('Escape'); settle(p, 400)
+    # wiki : « Noter » ; caché pendant la saisie (jamais devant un champ ni le clavier)
+    go(p, f'#/c/{cid}/wiki'); settle(p, 1200)
+    assert 'Noter' in fab(p).get_attribute('aria-label')
+    p.focus('#wk-q'); settle(p, 400)
+    assert not fab(p).is_visible(), 'caché pendant la saisie'
+    p.evaluate("document.activeElement.blur()"); settle(p, 500)
+    assert fab(p).is_visible()
+    fab(p).tap(); p.wait_for_selector('dialog.sheet[open] #pal-q', timeout=5000); settle(p, 300)
+    assert p.input_value('#pal-q').startswith('note'), p.input_value('#pal-q')
+    p.keyboard.press('Escape'); settle(p, 400)
+    # gaucher : le bouton passe à gauche
+    go(p, f'#/c/{cid}/settings/apparence'); settle(p, 1200)
+    p.locator('[data-key="a-onehand"] input[data-k="oneHandSide"][value="left"]').check(); settle(p, 900)
+    wait_pref(p, 'oneHandSide', 'left')
+    go(p, f'#/c/{cid}/dashboard'); settle(p, 1200)
+    assert 'Lancer' in fab(p).get_attribute('aria-label')
+    assert fab(p).bounding_box()['x'] < 100, fab(p).bounding_box()
+    no_overflow(p, 'une main 390')
+    shot(p, 'une_main_gaucher_390')
+    # jamais sur l'écran de table
+    go(p, '#/tv'); settle(p, 1200)
+    assert p.locator('#pouce').count() == 0, 'pas de bouton sur l’écran de table'
+    # remis comme avant (le compte de Julien sert à d'autres scénarios)
+    api(p, 'PATCH', '/api/me', {'prefs': {'oneHand': False, 'oneHandSide': 'right'}})
+    clean(p, extra=(404,)); assert_clean(p, 'julien une main')
+    ctx.close()
+    # MJ au combat : « Tour suivant »
+    ctx, p, cid = open_as(b, 'noah', w=390, h=844, lang='en', touch=True)
+    B = f'/api/campaigns/{cid}'
+    api(p, 'PATCH', '/api/me', {'prefs': {'oneHand': True}})
+    cur = api(p, 'GET', f'{B}/combat')['body'].get('current')
+    if cur:
+        api(p, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+    cb = api(p, 'POST', f'{B}/combats', {'name': f'One hand {UNIQ}', 'combatants': [{'kind': 'npc', 'name': f'Goblin {i}', 'init': 20 - i, 'hp': 7} for i in range(1, 4)]})
+    assert cb['status'] == 201, cb
+    p.reload(); settle(p, 1500)
+    go(p, f'#/c/{cid}/combat'); p.wait_for_selector('#pouce .umain-fab', timeout=8000); settle(p, 800)
+    assert 'Next turn' in fab(p).get_attribute('aria-label'), fab(p).get_attribute('aria-label')
+    t0 = api(p, 'GET', f'{B}/combat')['body']['current']['turnId']
+    fab(p).tap(); settle(p, 1200)
+    assert api(p, 'GET', f'{B}/combat')['body']['current']['turnId'] != t0, 'tour suivant depuis le bouton'
+    shot(p, 'une_main_combat_390_en')
+    cur = api(p, 'GET', f'{B}/combat')['body'].get('current')
+    api(p, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+    api(p, 'PATCH', '/api/me', {'prefs': {'oneHand': False}})
+    clean(p); assert_clean(p, 'noah une main')
+    ctx.close()

@@ -1,0 +1,47 @@
+/* Mode « une main » (3.0, UX15, chantier palette-annuler) : bouton d'action flottant (.umain, core/pouce.js) posé au-dessus
+   de la barre des espaces, du côté choisi (.umain-d droitier, .umain-g gaucher), avec le petit bouton « ⋯ » (autres
+   actions, équivalent de l'appui long) côté intérieur ; caché pendant la saisie (.umain-off). Classe une-main sur <html> :
+   en-tête plus bas au téléphone (titre et écran gardés), place gardée en bas des écrans (le bas d'une page ne passe jamais sous le bouton), messages
+   et bouton « fiche papier » remontés au-dessus. Chaque sélecteur porte une classe propre au mode (feuille hors socle).
+   Jetons de la charte. */
+.umain { position: fixed; z-index: 26; bottom: calc(var(--tabs-h) + 14px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: var(--esp-2);
+  transition: transform var(--dur-2) var(--ease), opacity var(--dur-2), visibility 0s; }
+.umain.umain-d { right: max(16px, env(safe-area-inset-right)); }
+.umain.umain-g { left: max(16px, env(safe-area-inset-left)); flex-direction: row-reverse; }
+.umain.umain-off { opacity: 0; transform: translateY(24px); visibility: hidden; pointer-events: none; transition: transform var(--dur-2) var(--ease), opacity var(--dur-2), visibility 0s var(--dur-2); }
+.umain-fab { width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0; background: var(--brand); color: var(--brand-ink);
+  box-shadow: var(--elev-3); cursor: pointer; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  transition: transform var(--dur-1) var(--ease), filter var(--dur-1); }
+.umain-fab .ic { width: 1.75rem; height: 1.75rem; }
+.umain-fab:hover { filter: brightness(1.06); }
+.umain-fab:active { transform: scale(.94); }
+.umain-plus { width: 44px; height: 44px; margin-bottom: 8px; border-radius: 50%; border: var(--border); display: grid; place-items: center; padding: 0;
+  background: var(--surface); color: var(--ink); box-shadow: var(--elev-2); cursor: pointer; touch-action: manipulation; }
+.umain-plus[hidden] { display: none; }
+.umain-fab:focus-visible, .umain-plus:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* feuille « Autres actions » : grandes cibles, une par ligne */
+dialog.sheet.umain-sheet .sheet-b { display: flex; flex-direction: column; gap: var(--esp-2); }
+.umain-list { display: grid; gap: var(--esp-2); }
+.umain-list .umain-act { justify-content: flex-start; width: 100%; min-height: 48px; }
+
+/* téléphone : en-tête plus bas (titre et nom de l'écran gardés), bas de page dégagé, messages au-dessus du bouton */
+html.une-main #view { padding-bottom: calc(var(--tabs-h) + 100px + env(safe-area-inset-bottom)); }
+html.une-main #toasts { bottom: calc(var(--tabs-h) + 88px + env(safe-area-inset-bottom)); }
+html.une-main .esp-fab { bottom: calc(var(--tabs-h) + 92px + env(safe-area-inset-bottom)); }
+@media (max-width: 899px) {
+  html.une-main { --top-h: 44px; }
+  html.une-main .top-t { padding-block: 1px; line-height: 1.1; }
+  html.une-main .top-t b { font-size: 1rem; }
+}
+/* PC : pas de barre du bas ; le bouton reste dans le coin choisi, à côté du rail à gauche */
+@media (min-width: 900px) {
+  .umain { bottom: 24px; }
+  .umain.umain-d { right: 28px; }
+  .umain.umain-g { left: calc(var(--rail-w) + 24px); }
+  .rail-wide ~ .umain.umain-g { left: calc(var(--rail-wide) + 24px); }
+  html.une-main .app:not(.bare) #view { padding-bottom: 104px; }
+  html.une-main #toasts { bottom: 100px; }
+  html.une-main .esp-fab { bottom: 100px; }
+}
+@media print { .umain { display: none; } }
