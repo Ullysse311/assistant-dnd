@@ -8,7 +8,10 @@ import widgetsList from './widgets/index.js';
 import { setHudRules } from './core/hud.js';
 import { derive, concentrationLabel, CONDITIONS } from '../../shared/rules/index.js';
 import { wildFormOf, creatureName } from '../../shared/creatures.js';
+import { installerGestesPanneaux } from './core/gestes-panneaux.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
+// 3.0 (lot 3, UX5 + UX17) : gestes tactiles, menu contextuel, panneau latéral (à la demande) et fenêtres synchronisées
+installerGestesPanneaux();
 
 export { viewsList, widgetsList };

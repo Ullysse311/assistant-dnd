@@ -230,6 +230,9 @@ export const app = {
   ctx: () => makeCtx(currentRoute()),
 };
 
+/** 3.0 (UX5, tirer pour actualiser : core/gestes.js) : clés du store lues par le dernier rendu de l'écran. */
+export const clesLues = () => [...deps];
+
 function uiFor(key) { if (!uiState.has(key)) uiState.set(key, {}); return uiState.get(key); }
 
 /** Personnage actif du joueur dans la campagne (préférence, sinon son premier personnage actif). */
