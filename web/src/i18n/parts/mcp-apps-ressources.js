@@ -8,7 +8,6 @@ const K = {
   'mar.erreur': ['L’outil a répondu par une erreur : son texte est dans la réponse de Claude.', 'The tool returned an error: its text is in Claude’s reply.'],
   'mar.annule': ['Appel annulé.', 'Call cancelled.'],
   'mar.vide': ['Rien à afficher ici : la réponse de Claude contient le détail.', 'Nothing to show here: Claude’s reply has the details.'],
-  'mar.source': ['Grimoire de la Guilde', 'Grimoire de la Guilde'],
   // ---- fiche
   'mar.fiche.pv': ['Points de vie', 'Hit Points'],
   'mar.fiche.temp': ['+{n} temp.', '+{n} temp'],

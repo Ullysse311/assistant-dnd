@@ -8,6 +8,8 @@ import { isTheme, AUTO } from '../core/theme.js';
 import { pont } from './_hote.js';
 
 export { esc };
+/** Nom de l'appli (nom propre, le même dans les deux langues), au pied de chaque vue. */
+const MARQUE = 'Grimoire de la Guilde';
 let lang = 'fr';
 export const langue = () => lang;
 /** Change la langue des textes (tests). @param {'fr'|'en'} l */
@@ -61,7 +63,7 @@ export function demarrerVue({ nom, rendre, apres }) {
     else if (!etat.resultat) html = `<p class="mv-note mv-attente">${th('mar.attente')}</p>`;
     else if (etat.resultat.isError) html = `<p class="mv-note">${th('mar.erreur')}</p>`;
     else html = rendre(v) || `<p class="mv-note">${th('mar.vide')}</p>`;
-    racine.innerHTML = `${html}<p class="mv-pied">${th('mar.source')}</p>`;
+    racine.innerHTML = `${html}<p class="mv-pied">${esc(MARQUE)}</p>`;
     apres?.(racine, v);
     etat.h?.taille();
   };
