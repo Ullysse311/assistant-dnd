@@ -801,11 +801,14 @@ export function renderWiki(ctx) {
 export const wikiActions = actions;
 export const wikiForms = forms;
 export const wikiKeys = keys;
+/** Fil d'Ariane (3.0, UX2) : le titre de l'entrée ouverte, une fois chargée. */
+export const wikiCrumb = (ctx) => currentEntry(ctx)?.title || null;
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 };
 export default {
   ...lazy,
   render: renderWiki,
+  crumb: wikiCrumb,
   actions, forms, keys,
 };

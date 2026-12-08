@@ -12,9 +12,9 @@
 export const SPACES = [
   { id: 'soir', icon: 'spCandle', tabs: ['dashboard', 'session', 'combat', 'des', 'voyage'] },
   { id: 'perso', icon: 'spQuill', tabs: ['fiche', 'sac', 'carnet', 'collections', 'objectifs', 'moi'] },
-  { id: 'compagnie', icon: 'spBook', tabs: ['wiki', 'activite', 'quetes', 'chronologie', 'butin', 'rumeurs', 'citations', 'relations', 'documents', 'boite', { id: 'trophees', views: ['pantheon', 'succes', 'armoiries'] }, 'livre'] },
+  { id: 'compagnie', icon: 'spBook', hub: true, tabs: ['wiki', 'activite', 'quetes', 'chronologie', 'butin', 'rumeurs', 'citations', 'relations', 'documents', 'boite', { id: 'trophees', views: ['pantheon', 'succes', 'armoiries'] }, 'livre'] },
   { id: 'marches', icon: 'spCompass', tabs: ['carte', { id: 'sorties', views: ['expeditions', 'dispos'] }] },
-  { id: 'mj', icon: 'spScreen', roles: ['gm'], tabs: ['ecran-mj', 'preparation', 'rencontres', 'generateurs'] },
+  { id: 'mj', icon: 'spScreen', roles: ['gm'], hub: true, tabs: ['ecran-mj', 'preparation', 'rencontres', 'generateurs'] },
   { id: 'plus', icon: 'spMore', tabs: ['regles', 'recherche', 'claude', 'aide', 'settings'] },
 ];
 export const SPACE_IDS = SPACES.map((s) => s.id);
@@ -69,7 +69,7 @@ export function visibleSpaces({ views, role, prefs, off } = {}) {
   // vues qui déclarent leur espace (chantiers suivants) : ajoutées à la fin, ou après spaceAfter
   const extra = new Map();
   for (const v of list) {
-    if (!v.space || !isSpace(v.space) || SPACES.some((s) => s.tabs.some((tab) => tabViews(tab).includes(v.id)))) continue;
+    if (!v.space || v.hub || !isSpace(v.space) || SPACES.some((s) => s.tabs.some((tab) => tabViews(tab).includes(v.id)))) continue;
     if (!extra.has(v.space)) extra.set(v.space, []);
     extra.get(v.space).push(v);
   }
@@ -88,13 +88,19 @@ export function visibleSpaces({ views, role, prefs, off } = {}) {
       const i = v.spaceAfter ? tabs.findIndex((tab) => tab.views.some((x) => x.id === v.spaceAfter)) : -1;
       tabs.splice(i >= 0 ? i + 1 : tabs.length, 0, { id: v.id, views: [v] });
     }
-    if (tabs.length) out.push({ id: s.id, icon: s.icon, tabs });
+    // 3.0 (UX2) : hub de l'espace (page d'accueil en grille), si son écran est enregistré et permis
+    const hub = !!s.hub && allowedHub(byId.get(s.id), role);
+    if (tabs.length) out.push({ id: s.id, icon: s.icon, tabs, ...(hub ? { hub: true } : {}) });
   }
   return out;
 }
+const allowedHub = (v, role) => !!v && v.hub === true && (!v.roles || v.roles.includes(role));
 
 /** Onglet (et espace) qui contient une vue : { space, tab } ou null. */
 export function locate(spaces, viewId) {
+  // 3.0 (UX2) : le hub d'un espace (#/c/<cid>/compagnie) est dans son espace, sans onglet
+  const hubOf = spaces.find((s) => s.hub && s.id === viewId);
+  if (hubOf) return { space: hubOf, tab: null };
   const att = ATTACHED[viewId];
   for (const s of spaces) {
     for (const tab of s.tabs) if (tab.views.some((v) => v.id === viewId)) return { space: s, tab };
@@ -115,7 +121,8 @@ export function landingView(space, memory = {}) {
   if (!space?.tabs?.length) return null;
   const last = memory?.[space.id];
   if (last && space.tabs.some((tab) => tab.views.some((v) => v.id === last))) return last;
-  return space.tabs[0].views[0].id;
+  // 3.0 (UX2) : un espace à hub arrive sur son hub tant qu'aucun écran n'y a été ouvert
+  return space.hub ? space.id : space.tabs[0].views[0].id;
 }
 /** Vue d'un onglet : la dernière ouverte parmi ses écrans, sinon le premier. */
 export function tabLanding(tab, memory = {}) {
@@ -128,4 +135,37 @@ export function barSpaces(spaces, max = 5) {
   if (spaces.length <= max) return spaces;
   const keep = spaces.filter((s) => s.id !== 'plus');
   return keep.slice(0, max);
+}
+
+/* ------------------------------------------------------------ hubs (3.0, UX2)
+   Compagnie et MJ : quatre onglets épinglés au choix de chacun (préférence de campagne `hubPins`, shared/hubs.js), les
+   autres derrière « Tout » (le hub). L'onglet de l'écran affiché reste montré même s'il n'est pas épinglé. */
+export const PINS_MAX = 4;
+/** Onglets épinglés par défaut : les quatre premiers de l'espace. */
+export const defaultPins = (space) => (space?.tabs || []).slice(0, PINS_MAX).map((tab) => tab.id);
+/** Identifiants épinglés effectifs d'un espace à hub : la préférence (onglets encore visibles), sinon les quatre premiers. */
+export function pinnedTabIds(space, hubPins) {
+  const ids = new Set((space?.tabs || []).map((tab) => tab.id));
+  const pref = hubPins && Array.isArray(hubPins[space?.id]) ? hubPins[space.id] : null;
+  return pref ? pref.filter((id) => ids.has(id)).slice(0, PINS_MAX) : defaultPins(space);
+}
+/**
+ * Onglets montrés dans la bande d'un espace : tous pour un espace sans hub ; pour un hub, les épinglés (dans l'ordre de
+ * l'espace) puis l'onglet courant s'il n'en fait pas partie. Rend [{ tab, pinned }].
+ */
+export function shownTabs(space, hubPins, currentTabId = null) {
+  if (!space?.hub) return (space?.tabs || []).map((tab) => ({ tab, pinned: true }));
+  const pins = new Set(pinnedTabIds(space, hubPins));
+  return space.tabs.filter((tab) => pins.has(tab.id) || tab.id === currentTabId).map((tab) => ({ tab, pinned: pins.has(tab.id) }));
+}
+/** Épingle ou retire un onglet (quatre au plus) : rend la nouvelle liste d'identifiants, ou null si c'est déjà plein. */
+export function togglePin(space, hubPins, tabId, on) {
+  const cur = pinnedTabIds(space, hubPins);
+  const has = cur.includes(tabId);
+  const want = on === undefined ? !has : !!on;
+  if (want === has) return cur;
+  if (!want) return cur.filter((id) => id !== tabId);
+  if (cur.length >= PINS_MAX) return null;
+  const order = (space?.tabs || []).map((tab) => tab.id);
+  return [...cur, tabId].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }

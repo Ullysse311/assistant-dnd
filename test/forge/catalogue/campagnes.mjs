@@ -100,6 +100,30 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.hubs',
+    titre: { fr: 'Naviguer par hubs : Compagnie et MJ en grille, onglets épinglés, fil d’Ariane, récents' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir le hub Compagnie (adresse de l’espace) : une carte par rubrique, compteur et nouveautés depuis sa visite',
+      'Épingler quatre onglets au plus, retrouver les autres derrière « Tout »',
+      'Suivre le fil d’Ariane sous l’en-tête, rouvrir un écran récent depuis le menu',
+      'Le MJ ouvre son hub MJ ; un joueur y est refusé',
+    ],
+    attendu: 'Comptes avec les droits de lecture de chacun (une requête) ; hub MJ refusé à un joueur (403) ; épingles, récents et visites dans les préférences de campagne de chacun ; anciennes adresses valables',
+    elements: [
+      'route:GET /campaigns/:cid/hubs/:space',
+      'ecran:compagnie',
+      'ecran:mj',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/hubs.test.js',
+      'unit:test/web/hubs.test.js',
+      'e2e:test_hubs.py',
+      'e2e:test_fondations.py',
+    ],
+  },
+  {
     id: 'campagnes.activite',
     titre: { fr: 'Quoi de neuf : activité récente de la campagne' },
     acteur: 'joueur',

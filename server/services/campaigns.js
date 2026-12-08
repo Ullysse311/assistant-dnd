@@ -13,6 +13,7 @@ import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { HB_KINDS, checkHidden } from './homebrew.js';
 import { TV_SIZES, TV_DICE_DEFAULTS } from '../../shared/dicelook.js';
 import { sanitizeLayoutPrefs } from '../../shared/layouts.js';
+import { sanitizeNavPrefs } from '../../shared/hubs.js';
 import { cleanDtRules } from '../../shared/downtime.js';
 import { assertMayCreate, applyQuota } from './quotas.js';
 import { cleanModules, cleanVocab, isOn } from '../../shared/modules.js';
@@ -161,7 +162,8 @@ export function getMemberPrefs(ctx, actor) {
 export function setMemberPrefs(ctx, actor, prefs, { merge = true } = {}) {
   const cur = getMemberPrefs(ctx, actor);
   // vues personnalisées (2.2) : dispositions, sections de la fiche et écrans épinglés nettoyés et bornés (shared/layouts.js)
-  const clean = sanitizeLayoutPrefs(obj(prefs, { name: 'préférences', maxBytes: 100000 }) || {});
+  // 3.0 (UX2) : onglets épinglés des hubs, dernières visites des rubriques et écrans récents (shared/hubs.js)
+  const clean = sanitizeNavPrefs(sanitizeLayoutPrefs(obj(prefs, { name: 'préférences', maxBytes: 100000 }) || {}));
   const next = merge ? { ...cur, ...clean } : clean;
   ctx.db.prepare('UPDATE memberships SET prefs = ? WHERE campaign_id = ? AND user_id = ?').run(toJson(next), actor.campaignId, actor.userId);
   // QA joueur J-39 : un autre personnage actif → les listes de personnages (écran du MJ, groupe du soir) se rechargent

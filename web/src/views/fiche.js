@@ -651,6 +651,8 @@ export default {
     }
   },
   render,
+  /** Fil d'Ariane (3.0, UX2) : le nom du personnage affiché quand l'adresse en désigne un. */
+  crumb: (ctx) => shownChar(ctx)?.name || null,
   actions: {
     // sections de la fiche (2.2) : replier / déplier, réorganiser, rétablir
     'fd-sec-peek': (el, ctx) => {

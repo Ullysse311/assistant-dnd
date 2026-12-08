@@ -8,6 +8,8 @@ import widgetsList from './widgets/index.js';
 import { setHudRules } from './core/hud.js';
 import { derive, concentrationLabel, CONDITIONS } from '../../shared/rules/index.js';
 import { wildFormOf, creatureName } from '../../shared/creatures.js';
+// 3.0 (UX2) : fil d'Ariane, « Récents » et dernières visites des rubriques (points d'extension de la coquille)
+import './core/fil.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 

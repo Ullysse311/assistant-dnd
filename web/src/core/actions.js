@@ -10,7 +10,7 @@ import { app, views, widgets, signOut } from './app.js';
 import { route, href, go } from './router.js';
 import { undo, canUndo, lastUndoLabel, undoItem, onPush } from './undo.js';
 import { api } from './api.js';
-import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews } from './shell.js';
+import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews, hooks as shellHooks } from './shell.js';
 import { moveInList, LIMITS } from '../../../shared/layouts.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
@@ -36,6 +36,7 @@ function menuSheet(ctx) {
       ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
       ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${icon('undo')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}</section>
     ${ctx.cid && ctx.role !== 'guest' ? `<section class="menu-sec" aria-labelledby="menu-p"><h3 class="nav-more-h" id="menu-p">${icon('pin')}<span>${esc(t('pin.title'))}</span></h3>${pinsMenuHtml(ctx)}</section>` : ''}
+    ${ctx.cid && shellHooks.recentsMenu ? shellHooks.recentsMenu(ctx) : ''}
     ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
     <section class="menu-sec">
       ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${icon('spark')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
