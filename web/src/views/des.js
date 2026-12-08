@@ -9,10 +9,12 @@ import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
 import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey, revoir, d3Possible } from './_des-fx.js';
 import { rollMarks } from '../../../shared/dicelook.js';
 import { savedRollsHtml, savedRollFor } from './_jets-enreg.js';
+import { registerGlobalActions } from '../core/actions.js';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const MODES = ['normal', 'adv', 'dis'];
 const histKey = (ctx, mine) => ctx.path(`/dice?limit=30${mine ? '&mine=1' : ''}`);
+const momentsKey = (ctx) => ctx.path('/dice/moments');
 const statsKey = (ctx) => ctx.path('/dice/stats');
 
 function sheetInfo(ctx) {
@@ -128,11 +130,33 @@ function histHtml(ctx) {
   const replay = d3Possible() && ctx.prefs?.dice3d !== false;
   const body = q.loading ? S.skel(4) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : items.length
     ? `<ul class="list so-hist">${items.map((x) => `<li data-key="h-${esc(x.id)}" class="${x.userId === ctx.me?.id ? 'so-me' : ''}">${x.look ? `<span class="dz-chip" style="${lookStyle(x.look)}">${dieSvg({ f: 20, v: '' }, x.look, { id: `hc${esc(x.id)}` })}</span>` : ''}<span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}${x.label ? ` (${esc(x.expr)})` : ''}</span><br><span class="s">${esc(x.result?.detail || '')}${(x.result?.notes || []).length ? ' · ' + esc(x.result.notes.join(' · ')) : ''}</span></span>
-        <span class="so-hr"><b class="num so-htotal${((m) => (m.crit ? ' ok' : m.fumble ? ' bad' : ''))(rollMarks(x))}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span>${replay && Number.isSafeInteger(x.result?.seed) ? `<button type="button" class="btn sm ghost d3-revoir" data-a="ds-revoir" data-id="${esc(x.id)}" aria-label="${esc(ctx.t('d3.replay.label'))}" title="${esc(ctx.t('d3.replay.label'))}">${icon('refresh')}<span>${th('d3.replay')}</span></button>` : ''}</span></li>`).join('')}</ul>`
+        <span class="so-hr"><b class="num so-htotal${((m) => (m.crit ? ' ok' : m.fumble ? ' bad' : ''))(rollMarks(x))}">${esc(x.result?.total)}</b><span class="s">${x.visibility !== 'group' ? icon(x.visibility === 'gm' ? 'eye' : 'lock') : ''} ${esc(ctx.fmtRel(x.createdAt))}</span>${S.isGm(ctx) && x.visibility === 'group' && Number.isSafeInteger(x.result?.seed) ? `<button type="button" class="iconbtn sm d3-choisir${x.result?.moment ? ' on' : ''}" data-a="d3-moment" data-id="${esc(x.id)}" data-on="${x.result?.moment ? '0' : '1'}" aria-pressed="${x.result?.moment ? 'true' : 'false'}" aria-label="${esc(ctx.t(x.result?.moment ? 'd3.moment.unchoose' : 'd3.moment.choose'))}" title="${esc(ctx.t(x.result?.moment ? 'd3.moment.unchoose' : 'd3.moment.choose'))}">${icon('star')}</button>` : ''}${replay && Number.isSafeInteger(x.result?.seed) ? `<button type="button" class="btn sm ghost d3-revoir" data-a="ds-revoir" data-id="${esc(x.id)}" aria-label="${esc(ctx.t('d3.replay.label'))}" title="${esc(ctx.t('d3.replay.label'))}">${icon('refresh')}<span>${th('d3.replay')}</span></button>` : ''}</span></li>`).join('')}</ul>`
     : `<div class="empty"><p>${th('soiree.dice.noHist')}</p></div>`;
   return `<section class="card so-histcard" data-key="hist" aria-labelledby="so-hist-h"><div class="card-h"><h2 id="so-hist-h">${icon('clock')}<span>${th('soiree.dice.history')}</span></h2>
     <span class="seg sm" role="radiogroup" aria-label="${th('soiree.dice.history')}"><label><input type="radio" name="ds-hist" value="all" data-a="ds-hist"${mine ? '' : ' checked'}><span>${th('soiree.dice.histAll')}</span></label><label><input type="radio" name="ds-hist" value="mine" data-a="ds-hist"${mine ? ' checked' : ''}><span>${th('soiree.dice.histMine')}</span></label></span></div>
     ${body}<p class="hint">${th('soiree.dice.histHint')}</p></section>`;
+}
+
+/**
+ * Ralenti du soir (3.0, VP36) : le jet décisif de la soirée rejoué en 3D, au ralenti, sous trois angles. Jets choisis par
+ * le MJ, puis proposés par le serveur (coups critiques publics, dégâts qui ont abattu le plus gros adversaire). Le MJ
+ * choisit d'une touche (étoile) ; rien n'apparaît tant qu'il n'y a ni choix ni proposition (sauf pour le MJ : l'aide).
+ */
+function momentsHtml(ctx) {
+  const { th, esc, icon } = ctx;
+  const q = ctx.use(momentsKey(ctx));
+  const d = q.data;
+  const items = [...(d?.chosen || []), ...(d?.proposed || [])].slice(0, 6);
+  if (!items.length && !S.isGm(ctx)) return '';
+  const why = (x) => (x.why === 'chosen' ? th('d3.moment.why.chosen') : x.why === 'boss' ? th('d3.moment.why.boss', { foe: x.foe || '' }) : ctx.term('Critical Hit', 'Coup critique'));
+  const row = (x) => `<li data-key="mo-${esc(x.id)}" class="d3-mo d3-mo-${esc(x.why)}">${x.look ? `<span class="dz-chip" style="${lookStyle(x.look)}">${dieSvg({ f: 20, v: '' }, x.look, { id: `mo${esc(x.id)}` })}</span>` : ''}
+      <span class="grow"><span class="t">${esc(x.userName || '')}</span> <span class="s">· ${esc(x.label || x.expr)}</span><br><span class="pill ${x.why === 'chosen' ? 'brand' : x.why === 'boss' ? 'bad' : 'ok'} sm">${icon(x.why === 'chosen' ? 'star' : x.why === 'boss' ? 'sword' : 'spark')}${why(x)}</span></span>
+      <b class="num so-htotal">${esc(x.result?.total)}</b>
+      <button type="button" class="btn sm primary" data-a="d3-ralenti" data-id="${esc(x.id)}">${icon('refresh')}<span>${th('d3.ralenti.play')}</span></button>
+      ${S.isGm(ctx) ? `<button type="button" class="iconbtn sm d3-choisir${x.why === 'chosen' ? ' on' : ''}" data-a="d3-moment" data-id="${esc(x.id)}" data-on="${x.why === 'chosen' ? '0' : '1'}" aria-pressed="${x.why === 'chosen'}" aria-label="${esc(ctx.t(x.why === 'chosen' ? 'd3.moment.unchoose' : 'd3.moment.choose'))}" title="${esc(ctx.t(x.why === 'chosen' ? 'd3.moment.unchoose' : 'd3.moment.choose'))}">${icon('star')}</button>` : ''}</li>`;
+  const body = q.loading ? S.skel(2) : q.error ? S.errBox(ctx, q.error, 'ds-retry') : items.length ? `<ul class="list d3-moments">${items.map(row).join('')}</ul>` : `<div class="empty"><p>${th('d3.moment.empty')}</p></div>`;
+  return `<section class="card d3-momentscard" data-key="moments" aria-labelledby="d3-mo-h"><div class="card-h"><h2 id="d3-mo-h">${icon('hourglass')}<span>${th('d3.ralenti.title')}</span></h2></div>
+    ${body}<p class="hint">${th(S.isGm(ctx) ? 'd3.moment.hintGm' : 'd3.moment.hint')}</p></section>`;
 }
 
 function statsHtml(ctx) {
@@ -171,7 +195,7 @@ export default {
     const { th } = ctx;
     if (ctx.cid) ctx.use(looksKey(ctx.cid)); // apparence attribuée par la campagne (mes dés par défaut)
     return `<header class="view-h" data-key="head"><div><h1>${th('soiree.dice.title')}</h1><p>${th('soiree.dice.sub')}</p></div>${S.headTools(ctx)}</header>
-      <div class="so-grid2">${rollerHtml(ctx)}${histHtml(ctx)}</div>${savedHtml(ctx)}${statsHtml(ctx)}`;
+      <div class="so-grid2">${rollerHtml(ctx)}${histHtml(ctx)}</div>${momentsHtml(ctx)}${savedHtml(ctx)}${statsHtml(ctx)}`;
   },
 
   actions: {
@@ -189,6 +213,13 @@ export default {
     'ds-vis': (el, ctx) => ctx.set({ vis: el.value }),
     'ds-luckon': (el, ctx) => { ctx.setPrefs({ soireeLuck: el.checked }); ctx.set({ luck: el.checked }); },
     'ds-hist': (el, ctx) => ctx.set({ hist: el.value }),
+    'd3-moment': async (el, ctx) => {
+      const on = el.dataset.on === '1';
+      await (on ? ctx.api.put(ctx.path(`/dice/${el.dataset.id}/moment`), {}) : ctx.api.del(ctx.path(`/dice/${el.dataset.id}/moment`)));
+      ctx.store.invalidate(ctx.path('/dice'));
+      ctx.toast(ctx.t(on ? 'd3.moment.chosen' : 'd3.moment.removed'), { type: 'ok' });
+      ctx.render();
+    },
     'ds-revoir': async (el, ctx) => {
       const it = [true, false].flatMap((m) => ctx.store.get(histKey(ctx, m))?.items || []).find((x) => x.id === el.dataset.id);
       if (!it || !(await revoir(it))) ctx.toast(ctx.t('d3.replay.none'));
@@ -215,3 +246,18 @@ export default {
     },
   },
 };
+
+// 3.0 (VP36) : « Revoir au ralenti » — action globale : boutons de la carte « Ralenti du soir » et des lignes du fil de
+// la soirée (session.js). Le jet est cherché dans les jets déjà chargés, sinon dans les moments du soir puis l'historique.
+registerGlobalActions({
+  'd3-ralenti': async (el, ctx) => {
+    const id = el.dataset.id;
+    const find = (d) => [...(d?.chosen || []), ...(d?.proposed || []), ...(d?.items || [])].find((x) => x && x.id === id);
+    const base = ctx.path('/dice');
+    let it = null;
+    for (const k of ctx.store.keys()) if (!it && String(k).startsWith(base)) it = find(ctx.store.get(k));
+    if (!it) { try { it = find(await ctx.api.get(momentsKey(ctx))) || find(await ctx.api.get(ctx.path('/dice?limit=100'))); } catch (e) { it = null; } }
+    if (!it) { ctx.toast(ctx.t('d3.replay.missing'), { type: 'warn' }); return; }
+    if (!(await revoir(it, { ralenti: true }))) ctx.toast(ctx.t('d3.replay.none'));
+  },
+});

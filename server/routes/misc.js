@@ -1,6 +1,7 @@
 // Recherche, dés, SRD, temps réel
 import * as search from '../services/search.js';
 import * as dice from '../services/dice.js';
+import * as sessions from '../services/sessions.js';
 import * as srd from '../services/srd.js';
 import * as homebrew from '../services/homebrew.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
@@ -24,6 +25,12 @@ export default function (router, ctx) {
   // apparence des dés de chaque membre (« Mes dés », sinon une couleur libre de la palette)
   router.get('/campaigns/:cid/dice/looks', user, actor, (req, res) => res.json(dice.looks(ctx, req.actor)));
   router.get('/campaigns/:cid/dice', user, actor, (req, res) => res.json({ items: dice.recent(ctx, req.actor, { limit: req.query.limit ?? 30, mine: req.query.mine === '1' }) }));
+  // 3.0 (VP36) : ralenti du soir — jets publics choisis par le MJ ou proposés (critiques, coup qui abat le plus gros
+  // adversaire) ; le MJ choisit ou retire ; choisi pendant une soirée en direct, une ligne du fil le propose à tous
+  router.get('/campaigns/:cid/dice/moments', user, actor, (req, res) => res.json(dice.moments(ctx, req.actor, req.query)));
+  const postLive = (req) => (body, data) => { const live = sessions.live(ctx, req.actor)[0]; if (live) sessions.post(ctx, req.actor, live.id, { body, kind: 'other', visibility: 'group', data }); };
+  router.put('/campaigns/:cid/dice/:id/moment', user, actor, (req, res) => res.json(dice.setMoment(ctx, req.actor, req.params.id, true, { post: postLive(req) })));
+  router.delete('/campaigns/:cid/dice/:id/moment', user, actor, (req, res) => res.json(dice.setMoment(ctx, req.actor, req.params.id, false)));
 
   // ?ruleset=<id> (shared/rulesets.js) : données d'une autre version de règles ; SRD 5.2.1 par défaut
   const rsOf = (req) => (req.query.ruleset === undefined ? DEFAULT_RULESET : oneOf(String(req.query.ruleset), RULESET_IDS, { name: 'ruleset' }));

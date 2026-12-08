@@ -1,11 +1,11 @@
 // Jets de dés enregistrés (statistiques, jets publics au groupe)
 import { newId, now } from '../lib/ids.js';
 import { oneOf, str, int } from '../lib/validate.js';
-import { bad } from '../lib/errors.js';
+import { bad, forbidden, notFound } from '../lib/errors.js';
 import { loadRules } from './characters.js';
 import { assertCanCreate } from '../lib/perms.js';
 import { parseJson } from '../db/index.js';
-import { NATURES, assignLooks, normalizeLook } from '../../shared/dicelook.js';
+import { NATURES, assignLooks, normalizeLook, critOf } from '../../shared/dicelook.js';
 import * as rollrequests from './rollrequests.js';
 import { randomInt } from '../lib/hasard.js';
 
@@ -144,4 +144,85 @@ export function stats(ctx, actor, { days = 365 } = {}) {
   const cursed = eligible.length > 1 ? eligible.reduce((a, b) => (b.avg < a.avg ? b : a)) : null;
   const blessed = eligible.length > 1 ? eligible.reduce((a, b) => (b.avg > a.avg ? b : a)) : null;
   return { items: out, cursed: cursed && { userId: cursed.userId, name: cursed.name, avg: cursed.avg }, blessed: blessed && { userId: blessed.userId, name: blessed.name, avg: blessed.avg } };
+}
+
+// ------------------------------------------------------------ ralenti du soir (3.0, VP36)
+// Le jet décisif d'une soirée, rejoué au ralenti : choisi par le MJ (result.moment = { by, at } dans le JSON du jet :
+// pas de table de plus), ou proposé : les coups critiques publics de la soirée et le jet de dégâts public qui a abattu
+// le plus gros adversaire d'un combat. Toujours des jets PUBLICS (« group ») tirés par l'application (graine présente).
+
+/** Début de la soirée en cours (entrée « session » en direct la plus récente), sinon il y a 12 heures. */
+function soireeDepuis(ctx, campaignId) {
+  const s = ctx.db.prepare("SELECT created_at, data FROM entries WHERE campaign_id = ? AND type = 'session' AND data_status = 'live' ORDER BY created_at DESC LIMIT 1").get(campaignId);
+  const d = s ? parseJson(s.data) : null;
+  return (d && typeof d.startedAt === 'string' && d.startedAt) || s?.created_at || new Date(Date.now() - 12 * 3600e3).toISOString();
+}
+
+/** PNJ abattus pendant la fenêtre : { name, t, max } (dernière ligne « PV » qui l'a mis à 0), le plus gros d'abord. */
+function abattus(ctx, campaignId, since) {
+  const out = [];
+  for (const row of ctx.db.prepare('SELECT state FROM combats WHERE campaign_id = ? AND updated_at >= ?').all(campaignId, since)) {
+    const s = parseJson(row.state);
+    for (const c of s.order || []) {
+      if (c.kind === 'pc' || c.creature || c.follower || !c.hp || !(c.hp.max > 0) || c.hp.current > 0) continue;
+      const line = [...(s.log || [])].reverse().find((l) => l.code === 'hp' && l.p?.name === c.name && Number(l.p?.delta) < 0);
+      if (line?.t && line.t >= since) out.push({ name: c.name, t: line.t, max: c.hp.max });
+    }
+  }
+  return out.sort((a, b) => b.max - a.max);
+}
+
+const momentRows = (ctx, campaignId, where, args) => ctx.db.prepare(`SELECT d.*, u.display_name AS user_name FROM dice_rolls d JOIN users u ON u.id = d.user_id
+  WHERE d.campaign_id = @cid AND d.visibility = 'group' AND json_extract(d.result, '$.seed') IS NOT NULL AND ${where} ORDER BY d.created_at DESC LIMIT 40`).all({ cid: campaignId, ...args });
+
+/**
+ * GET …/dice/moments : { since, chosen, proposed } — jets publics de la soirée : choisis par le MJ (les plus récents
+ * d'abord), puis proposés (why: 'crit' coup critique, 'boss' dégâts qui ont abattu le plus gros adversaire). 6 au plus.
+ */
+export function moments(ctx, actor, { since } = {}) {
+  const from = typeof since === 'string' && /^\d{4}-\d\d-\d\dT/.test(since) ? since : soireeDepuis(ctx, actor.campaignId);
+  const map = memberLooks(ctx, actor.campaignId);
+  const item = (r, why) => ({ ...rowItem(ctx, actor.campaignId, r, map), why });
+  const chosen = momentRows(ctx, actor.campaignId, "json_extract(d.result, '$.moment') IS NOT NULL", {}).slice(0, 6).map((r) => item(r, 'chosen'));
+  const seen = new Set(chosen.map((x) => x.id));
+  const recent = momentRows(ctx, actor.campaignId, 'd.created_at >= @since', { since: from });
+  const proposed = [];
+  // dégâts qui ont abattu le plus gros adversaire : le jet de dégâts public le plus proche avant le coup (30 s)
+  for (const b of abattus(ctx, actor.campaignId, from).slice(0, 2)) {
+    const t0 = new Date(Date.parse(b.t) - 30000).toISOString();
+    const r = recent.find((x) => x.created_at <= b.t && x.created_at >= t0 && parseJson(x.result).nature === 'damage');
+    if (r && !seen.has(r.id)) { seen.add(r.id); proposed.push({ ...item(r, 'boss'), foe: b.name }); }
+  }
+  for (const r of recent) {
+    if (seen.has(r.id) || proposed.length >= 6) continue;
+    const res = parseJson(r.result);
+    const nature = typeof res.nature === 'string' ? res.nature : null;
+    if (critOf(nature, res).crit) { seen.add(r.id); proposed.push(item(r, 'crit')); }
+  }
+  return { since: from, chosen, proposed };
+}
+
+/**
+ * PUT / DELETE …/dice/:id/moment (MJ) : choisit (ou retire) le jet décisif de la soirée. Jet public tiré par
+ * l'application seulement. Choisi pendant une soirée en direct : une ligne du fil (« Ralenti du soir ») le propose à
+ * tous. Rend le jet tel que l'historique le montre.
+ */
+export function setMoment(ctx, actor, id, on, { post } = {}) {
+  if (!actor.isGm) throw forbidden('Seul le MJ choisit le moment du soir.');
+  const r = ctx.db.prepare('SELECT d.*, u.display_name AS user_name FROM dice_rolls d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND d.campaign_id = ?').get(String(id), actor.campaignId);
+  if (!r || r.visibility !== 'group') throw notFound('Jet introuvable.');
+  const res = parseJson(r.result);
+  if (!Number.isSafeInteger(res.seed)) throw bad('Ce jet n’a pas été tiré par l’application : il ne se rejoue pas.', 'dice');
+  const had = !!res.moment;
+  if (on) res.moment = { by: actor.userId, at: now() };
+  else delete res.moment;
+  ctx.db.prepare('UPDATE dice_rolls SET result = ? WHERE id = ?').run(JSON.stringify(res), r.id);
+  ctx.hub?.publish(actor.campaignId, { kind: 'dice', id: r.id, action: 'updated' }, () => true);
+  if (on && !had && typeof post === 'function') {
+    const en = actor.user?.lang === 'en';
+    const who = r.user_name || '';
+    const what = r.label || r.expr;
+    try { post(`${en ? 'Slow motion of the night:' : 'Ralenti du soir :'} ${who} · ${what} · ${res.total}`, { diceMoment: r.id }); } catch (e) { /* pas de soirée en direct : rien dans le fil */ }
+  }
+  return { ...rowItem(ctx, actor.campaignId, { ...r, result: JSON.stringify(res) }, null) };
 }

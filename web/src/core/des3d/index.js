@@ -208,18 +208,24 @@ function loop(now) {
   if (scenes.length) raf = requestAnimationFrame(loop);
   else if (canvas) canvas.style.display = 'none';
 }
-/** Mesure des images par seconde : sous 50, résolution réduite ; encore trop lent (< 38), repli SVG retenu 30 jours. */
+/**
+ * Mesure des images par seconde (jets ordinaires seulement : les vues rapprochées du ralenti ne comptent pas) : sous 50,
+ * résolution réduite ; encore trop lent (< 38) sur deux fenêtres de suite, repli SVG retenu 30 jours.
+ */
+let strikes = 0;
 function measure() {
+  if (scenes.some((sc) => sc.passes && sc.pass > 0)) { frameTimes = []; return; }
   if (frameTimes.length < 45) return;
   const s = [...frameTimes].sort((a, b) => a - b);
   const med = s[Math.floor(s.length / 2)];
   if (med > 1 / 50 && !lowered && (R?.dpr || 1) > 1) { lowered = true; frameTimes = []; return; }
-  if (med > 1 / 38) {
-    try { localStorage.setItem(SLOW_KEY, String(Date.now())); } catch (e) { /* */ }
-    frameTimes = [];
-    // le jet en cours se pose aussitôt
-    for (const sc of scenes) if (sc.phase === 'roll') { sc.passes = null; sc.tau = sc.tLand; }
-  }
+  if (med <= 1 / 38) { if (frameTimes.length >= 90) strikes = 0; return; }
+  frameTimes = [];
+  if (++strikes < 2) return;
+  strikes = 0;
+  try { localStorage.setItem(SLOW_KEY, String(Date.now())); } catch (e) { /* */ }
+  // le jet en cours se pose aussitôt
+  for (const sc of scenes) if (sc.phase === 'roll') { sc.passes = null; sc.tau = sc.tLand; }
 }
 function start() { if (!raf) { last = 0; if (canvas) canvas.style.display = 'block'; raf = requestAnimationFrame(loop); } }
 function stopAll() {
@@ -283,6 +289,7 @@ export function rejouer(jet, o = {}) {
   if (!res) return null;
   if (o.libelle !== false && typeof document !== 'undefined') {
     replayBar?.remove();
+    document.querySelector('.d3-voile')?.remove();
     const bar = document.createElement('div');
     bar.className = 'd3-ralenti';
     bar.setAttribute('role', 'region');
@@ -295,9 +302,16 @@ export function rejouer(jet, o = {}) {
     btn.addEventListener('click', skip);
     const key = (e) => { if (e.key === 'Escape') skip(); };
     document.addEventListener('keydown', key);
+    // voile sombre sous les dés : la page s'efface le temps du ralenti ; une touche dessus passe
+    const voile = document.createElement('div');
+    voile.className = 'd3-voile';
+    voile.setAttribute('aria-hidden', 'true');
+    voile.addEventListener('click', skip);
+    document.body.appendChild(voile);
     document.body.appendChild(bar);
     replayBar = bar;
-    res.fini.then(() => { document.removeEventListener('keydown', key); bar.remove(); if (replayBar === bar) replayBar = null; });
+    btn.focus({ preventScroll: true });
+    res.fini.then(() => { document.removeEventListener('keydown', key); bar.remove(); voile.remove(); if (replayBar === bar) replayBar = null; });
   }
   return res;
 }

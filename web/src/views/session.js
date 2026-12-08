@@ -81,7 +81,7 @@ function feedItem(ctx, e, { tools = true, loots = null } = {}) {
     <span class="so-fi-ic" aria-hidden="true">${icon(FEED_ICONS[k] || 'note')}</span>
     <div class="grow">${tools && NS.editing(ctx, 'line', e.id) ? NS.lineEditor(ctx, e) : `<div class="prose">${ctx.md(e.body || e.title || '')}</div>`}
       <small class="so-meta"><b>${th('soiree.kind.' + (k === 'other' ? 'note' : k))}</b> · ${esc(e.ownerName || '')} · ${esc(ctx.fmtDate(e.createdAt || e.data?.at, 'time'))}${e.pending ? ' · ' + th('sync.pendingOne') : ''}${NS.editedMark(ctx, e)} ${S.visBadge(vis)}</small>
-      ${tools && loot ? `<div class="row so-fi-x">${loot}</div>` : ''}</div>
+      ${tools && loot ? `<div class="row so-fi-x">${loot}</div>` : ''}${tools && typeof e.data?.diceMoment === 'string' ? `<div class="row so-fi-x"><button type="button" class="btn sm d3-filralenti" data-a="d3-ralenti" data-id="${esc(e.data.diceMoment)}">${icon('refresh')}<span>${th('d3.ralenti.play')}</span></button></div>` : ''}</div>
     ${tools ? NS.lineButton(ctx, e) : ''}
     ${tools && e.mine && real ? `<button type="button" class="iconbtn sm" data-a="so-feed-del" data-id="${esc(e.id)}" aria-label="${th('soiree.feed.delete')}">${icon('trash')}</button>` : ''}
   </li>`;

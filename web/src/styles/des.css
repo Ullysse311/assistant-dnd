@@ -164,6 +164,9 @@
 .d3-ralenti { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 989; display: flex; align-items: center; gap: var(--esp-3, 12px); max-width: calc(100vw - 24px); padding: var(--esp-1, 4px) var(--esp-1, 4px) var(--esp-1, 4px) var(--esp-4, 16px); border-radius: 999px; background: color-mix(in oklch, var(--surface) 92%, transparent); color: var(--ink); box-shadow: var(--prof-3, 0 6px 20px rgba(0, 0, 0, .25)); }
 .d3-ralenti .btn { min-height: 44px; }
 .d3-ralenti-t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d3-voile { position: fixed; inset: 0; z-index: 984; background: radial-gradient(ellipse at center, rgba(12, 10, 8, .28), rgba(12, 10, 8, .62)); animation: d3-voile .4s ease-out; cursor: pointer; }
+@keyframes d3-voile { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .d3-voile { animation: none; } }
 /* réglages des dés : signatures du critique */
 .dz-sigs { display: flex; flex-wrap: wrap; gap: var(--esp-2, 8px); }
 .dz-sig { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--esp-3, 12px); border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
@@ -174,3 +177,8 @@
 /* 3.0 (VP36) : « Revoir » dans l'historique des jets */
 .so-hist .d3-revoir { margin-inline-start: var(--s-1, 4px); min-height: 32px; padding-inline: 8px; }
 .so-hist .d3-revoir span { font-size: var(--fs-xs, 12px); }
+/* 3.0 (VP36) : ralenti du soir — carte des moments, étoile du MJ */
+.d3-moments > li { display: flex; align-items: center; gap: var(--s-2, 8px); flex-wrap: wrap; }
+.d3-moments .so-htotal { min-width: 2ch; text-align: end; }
+.d3-choisir.on { color: var(--warn, #c08a1e); }
+.d3-choisir.on svg { fill: currentColor; }
