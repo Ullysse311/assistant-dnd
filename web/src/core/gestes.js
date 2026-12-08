@@ -338,7 +338,8 @@ function defileEnY(el) {
 
 // ------------------------------------------------------------ installation
 let installe = false;
-let avaler = 0; // le clic et le menu natif qui suivent un appui long sont absorbés jusqu'à cet instant
+let avaler = 0; // le clic et le menu natif qui suivent un appui long sont absorbés jusqu'à cet instant…
+let avalerDans = null; // … partout (appui long), ou seulement dans la ligne qui a glissé
 let clavierAt = 0;
 /** Écoutes uniques (appelé par le noyau de campagne). */
 export function installGestes() {
@@ -372,6 +373,7 @@ export function installGestes() {
         const v = rec.feed({ type: 'timer', t: now() });
         if (v?.action === 'appui-long' && mine.cible?.isConnected && !menuOuvert) {
           avaler = Date.now() + 1500;
+          avalerDans = null;
           try { getSelection()?.removeAllRanges(); } catch (err) { /* */ }
           buzz('tap');
           ouvrirMenu(mine.cible, { x: mine.x, y: mine.y, feuille: true });
@@ -405,17 +407,24 @@ export function installGestes() {
     if (!dec) return;
     if (dec.action === 'valider') {
       const c = dec.sens === 'gauche' ? cur.g : cur.d;
-      avaler = Date.now() + 400; // le clic du doigt levé ne doit pas aussi toucher un bouton de la ligne
       finLigne(cur, true);
-      if (c) lancer(cur.ligne, c);
+      avaler = 0;
+      if (c) lancer(cur.ligne, c); // (clic synchrone sur le bouton de la ligne : avant d'absorber le clic du doigt levé)
+      avaler = Date.now() + 400; // le clic du doigt levé ne doit pas aussi toucher un bouton de la ligne
+      avalerDans = cur.ligne;
     } else if (dec.action === 'retour') finLigne(cur, false);
-    else if (dec.action === 'avaler') avaler = Date.now() + 450;
+    else if (dec.action === 'avaler') { avaler = Date.now() + 450; avalerDans = null; }
   };
   document.addEventListener('pointerup', (e) => fin(e, 'up'), { passive: true });
   document.addEventListener('pointercancel', (e) => fin(e, 'cancel'), { passive: true });
   // clic qui suit un appui long ou un glisser : absorbé (l'action de l'élément n'a pas lieu en plus)
   // (un seul clic : celui du doigt levé, qui tomberait sinon sur le fond de la feuille du menu et la refermerait)
-  window.addEventListener('click', (e) => { if (Date.now() < avaler) { e.preventDefault(); e.stopImmediatePropagation(); avaler = 0; } }, true);
+  window.addEventListener('click', (e) => {
+    if (Date.now() >= avaler || (avalerDans && !(e.target instanceof Node && avalerDans.contains(e.target)))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    avaler = 0;
+  }, true);
 
   // ---- clic droit (souris), appui long d'Android (contextmenu), touche Menu
   document.addEventListener('contextmenu', (e) => {
@@ -430,7 +439,7 @@ export function installGestes() {
     e.preventDefault();
     const touch = e.pointerType === 'touch' || (st && st.cible === cible);
     if (st) finir();
-    if (ouvrirMenu(cible, { x: e.clientX, y: e.clientY, feuille: touch })) { buzz('tap'); if (touch) avaler = Date.now() + 800; }
+    if (ouvrirMenu(cible, { x: e.clientX, y: e.clientY, feuille: touch })) { buzz('tap'); if (touch) { avaler = Date.now() + 800; avalerDans = null; } }
   }, true);
   document.addEventListener('keydown', (e) => {
     const k = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
@@ -535,4 +544,4 @@ export function installGestes() {
 }
 
 /** Pour les tests de bout en bout : état du module. */
-export const etatGestes = () => ({ installe, menu: !!menuOuvert });
+export const etatGestes = () => ({ installe, menu: !!menuOuvert, avaler: Math.max(0, avaler - Date.now()) });

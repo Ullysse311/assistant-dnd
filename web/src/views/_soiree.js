@@ -431,17 +431,27 @@ function notifListHtml(cid) {
   }
   return notifUl(items);
 }
+// notification qu'on vient de glisser (« marquer lue ») : la ligne garde un bouton « Annuler » quelques secondes (le message
+// éphémère est sous la feuille modale, hors d'atteinte tant qu'elle est ouverte)
+let justRead = null; // { id, at }
 function notifUl(items) {
+  const recent = justRead && Date.now() - justRead.at < 10000 ? justRead.id : null;
   return `<ul class="list so-notifs">${items.map((n) => {
     const x = notifText(n, t);
     // 3.0 (lot 3, UX5) : au doigt, une notification non lue glisse vers la droite : « Marquer lue » (annulable)
     const glisse = n.readAt ? '' : ` data-id="${esc(n.id)}"${glisseAttrs(esc, { d: { a: 'so-notif-lue', lib: t('gp.sw.read'), ic: 'check', ton: 'ok' } })}`;
     return `<li data-key="${esc(n.id)}" class="${n.readAt ? '' : 'so-unread'}"${glisse}><button type="button" class="so-notif" data-a="so-notif-go" data-id="${esc(n.id)}">
       <span class="t">${n.readAt ? '' : `<span class="so-dot" aria-hidden="true"></span><span class="sr">${th('soiree.notif.new')} </span>`}${esc(x.title)}</span>
-      ${x.body ? `<span class="s">${esc(x.body)}</span>` : ''}<span class="s">${esc(fmtRel(n.createdAt))}</span></button></li>`;
+      ${x.body ? `<span class="s">${esc(x.body)}</span>` : ''}<span class="s">${esc(fmtRel(n.createdAt))}</span></button>${n.readAt && n.id === recent ? `<button type="button" class="btn sm ghost gp-notif-undo" data-a="so-notif-unread" data-id="${esc(n.id)}">${icon('undo')}<span>${th('undo.short')}</span></button>` : ''}</li>`;
   }).join('')}</ul>`;
 }
 let notifSheet = null;
+/** Remet une notification en « non lue » (annuler le glisser) puis redessine la liste. */
+async function unread(ctx, id, refresh) {
+  if (justRead?.id === id) justRead = null;
+  await api.post('/api/notifications/unread', { ids: [id] }, { queue: false });
+  await refresh();
+}
 async function markRead(ids) {
   if (!ids.length) return;
   try { await api.post('/api/notifications/read', { ids }, { queue: true }); } catch (e) { /* hors ligne : réessayé plus tard */ }
@@ -475,10 +485,21 @@ registerGlobalActions({
       try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
       notifSheet?.setBody(notifListHtml(ctx.cid));
     };
+    justRead = { id, at: Date.now() };
     await markRead([id]);
     await refresh();
     toast(t('gp.sw.readDone'), { type: 'ok' });
-    pushUndo(t('gp.sw.readUndo'), async () => { await api.post('/api/notifications/unread', { ids: [id] }, { queue: false }); await refresh(); });
+    pushUndo(t('gp.sw.readUndo'), () => unread(ctx, id, refresh));
+  },
+  'so-notif-unread': async (el, ctx) => {
+    const id = el.dataset.id;
+    if (!id) return;
+    await unread(ctx, id, async () => {
+      store.invalidate('/api/notifications');
+      try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
+      notifSheet?.setBody(notifListHtml(ctx.cid));
+    });
+    announce(t('undo.done', { label: t('gp.sw.readUndo') }));
   },
   'so-notif-go': async (el, ctx) => {
     const d = store.get(notifKey(ctx.cid));

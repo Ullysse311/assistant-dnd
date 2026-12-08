@@ -2,8 +2,8 @@
    de campagne (src/noyau.js), jamais par le socle. Le panneau latéral (core/panneau.js) n'est chargé qu'au premier besoin
    (import()) : préférence « ouvert » à rétablir, Maj+clic ou Maj+Entrée sur un lien, « Ouvrir à côté » d'un menu ou d'un
    aperçu, palette de commandes (UX1). */
-import { installGestes } from './gestes.js';
-import { installFenetres, enPanneau } from './fenetres.js';
+import { installGestes, etatGestes } from './gestes.js';
+import { installFenetres, enPanneau, etatFenetres } from './fenetres.js';
 import { userPrefs, onPrefs, getMe } from './prefs.js';
 import { onRoute } from './router.js';
 import { cibleDeLien, cleanPanneau, PANNEAU } from '../../../shared/panneau.js';
@@ -35,6 +35,10 @@ export function installerGestesPanneaux() {
   installe = true;
   installGestes();
   installFenetres();
+  // tests de bout en bout (« ?e2e=1 » : window.__GDG posé par main.js) : état des gestes, des fenêtres et du panneau
+  if (typeof window !== 'undefined' && window.__GDG) {
+    window.__GDG.gp = { ouvrirPanneau, etatGestes, etatFenetres, etatPanneau: () => modulePanneau().then((m) => m.etatPanneau()), charge: () => !!charge };
+  }
   // Maj+clic (sinon : nouvelle fenêtre du navigateur) et Maj+Entrée sur un lien : à côté
   window.addEventListener('click', (e) => {
     if (!e.shiftKey || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !panneauPossible()) return;

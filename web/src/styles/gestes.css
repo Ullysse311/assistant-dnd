@@ -97,3 +97,6 @@
   .gp-tirer.charge .gp-tirer-r, .gp-gestes [data-gp-sel] { animation: none; }
   .gp-pn-cadre, .gp-bande { transition: none; }
 }
+
+/* notification qu'on vient de glisser : « Annuler » dans sa ligne (la feuille modale cache le message éphémère) */
+.gp-notif-undo { margin: 0 12px 10px; }
