@@ -11,7 +11,7 @@
    la comprend pas) ; Maj+Entrée l'ouvre dans le panneau latéral (UX17) quand il existe ; Échap ou Ctrl+K referment.
    Compatible avec la barre de commande d'avant (formulaire .esp-cmd, aperçu #esp-cmd-p-global) pour qui peut écrire. */
 import { app, views } from './app.js';
-import { sheet, toast } from './dom.js';
+import { sheet, toast, morph } from './dom.js';
 import { t, th, getLang, DICTS, termText } from './i18n.js';
 import { go, href } from './router.js';
 import { ls, esc, debounce } from './util.js';
@@ -139,7 +139,8 @@ const search = debounce(async (ctx, q, seq) => {
   cur.sel = at >= 0 ? at : defaultIndex(cur.items);
   draw();
 }, 180);
-const plain = (html) => { const d = document.createElement('template'); d.innerHTML = html; return (d.content.querySelector('.t')?.textContent || d.content.textContent || '').trim(); };
+/** Texte d'un résultat mis en forme par views/recherche.js (document inerte : rien ne s'exécute). */
+const plain = (html) => { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.querySelector('.t')?.textContent || d.body.textContent || '').trim(); };
 
 /** Libellé, détail et icône d'un résultat. */
 function face(it) {
@@ -201,7 +202,7 @@ function draw() {
     html += `<div class="pal-o${n === cur.sel ? ' on' : ''}" role="option" id="pal-o-${n}" data-i="${n}" aria-selected="${n === cur.sel}">${inner}</div>`;
   });
   if (group !== null) html += '</div>';
-  list.innerHTML = html || `<p class="pal-none muted" data-key="none">${th(cur.q?.trim() ? 'pal.none' : 'pal.empty')}</p>`;
+  morph(list, html || `<p class="pal-none muted" data-key="none">${th(cur.q?.trim() ? 'pal.none' : 'pal.empty')}</p>`);
   if (cur.sel >= 0) i?.setAttribute('aria-activedescendant', `pal-o-${cur.sel}`); else i?.removeAttribute('aria-activedescendant');
   const n = cur.items.length;
   cur.s.el.querySelector('#pal-count').textContent = cur.q?.trim() ? t('pal.count', { n }) : '';
