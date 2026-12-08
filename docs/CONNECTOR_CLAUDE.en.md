@@ -159,6 +159,31 @@ The server offers **59 tools**, grouped below by use. The "Writes?" column says 
 
 **Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
 
+### Displays, resources and questions (3.1)
+<!-- aide: connecteur-vues -->
+
+Three additions in 3.1, none of which changes your rights: they show differently what the tools already show.
+
+**Displays in Claude (MCP Apps).** When Claude calls one of the five tools below in a host that can show "MCP Apps" (claude.ai, Claude Desktop), a small Grimoire screen appears under its reply, in your account's theme ("auto" follows Claude's light or dark theme) and in your account's language. It only holds the tool's result: masked sheets, hidden HP, map fog and hidden rules entries are applied by the server before anything is displayed. The screen has no network access; a link in it opens nothing. In a host that cannot show them (Claude Code, another client), you get the text reply, as before.
+
+| Display | Tool | What it shows |
+| --- | --- | --- |
+| Character sheet | `get_character` | HP and bar, AC, initiative, speed, abilities and saves, skills, attacks, spell DC and slots, resources, conditions, XP; a sheet shared as "name only" or "status only" shows no more than that |
+| Combat | `get_combat` | the initiative order, whose turn it is, HP (or their state, depending on what you may see) and conditions |
+| Map | `get_map` | the map drawn as in the app: the players' view with fog for a player, the whole map for the GM; the pins |
+| Poll | `get_poll` | the question, the answers, the counts and your vote; **Vote** asks you to confirm, then votes with `vote_poll` (only in a host that relays the screen's calls; a secret vote never shows a name) |
+| Stat block | `srd_get` | a monster's stat block as in the compendium, or the formatted rules entry; nothing while the GM still hides the stats |
+
+**Resources.** Claude can also read (and attach to a conversation) your sheets, the wiki entries you can read, the rules entries of your campaign's rules version and the current combat, without calling a tool: addresses `grimoire://campaigns/<campaign>/characters/<id>`, `…/entries/<id>`, `…/rules/<kind>/<id>` and `…/combat`. Reading a resource gives exactly the text of the matching tool (`get_character`, `get_entry`, `srd_get`, `get_combat`); the list only shows what you see in the app. A client can **subscribe** to a resource: it is told when it changes; if you lose the right to read it (entry made private again, sheet no longer shared, campaign left), the subscription is cut without revealing anything.
+
+**Questions during a tool.** In a host that allows it, the server itself asks you a question before some actions, in a small Claude window:
+
+- **publishing** an entry (`publish_entry`) or **creating one visible** to others (`create_entry`): "Publish “…” to the whole group? They will see it." — if you decline, nothing is published;
+- **casting a spell** (`cast_spell`) with no level given when several slots fit: which one (slots left, pact slot);
+- **buying** (`buy_from_shop`) or **rolling a check** (`roll_dice` with a skill or a save) without saying for which character, if you have several active ones: which one.
+
+Declining or closing the window cancels the action, and Claude is asked not to try again unless you ask. In a host without these questions, nothing changes: Claude asks you in the conversation, as before. The question only holds what you already see and never asks for a password.
+
 ### Who can do what
 
 Claude has exactly your account's rights in the campaign:
@@ -208,6 +233,7 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 <!-- aide: connecteur-confidentialite -->
 
 - **Claude acts on your behalf, with exactly your rights.** It cannot see other players' private notes, GM-only entries if you are not a GM, campaigns you are not a member of, or unrevealed map cells. It only reads another character's sheet if its player shares it with you in full, and only changes yours. A GM sees through Claude what they see in the Grimoire (including GM-only entries and the whole map). A guest cannot write anything. All these rules are enforced by the server, not by Claude.
+- **Displays, resources and questions** (3.1): a display or a resource never holds anything the matching tool would not give you, and a subscription is checked again against your current rights at every change; a question during a tool only holds what you already see.
 - **What Claude reads is sent to Claude.** The entries Claude looks at (your private notes included) become part of your conversation with Claude and are handled under the terms of your Claude account. Only turn the connector on in conversations where you need it.
 - **Publishing means revealing.** Entries created by Claude are private by default; Claude has to ask you before publishing anything. Check every approval request for tools that write, and keep "Always allow" for read-only tools.
 - **Research mode**: Claude's Research mode can call tools without asking you again; avoid it with a connector that can write, or block the writing tools in the connector's settings.
@@ -243,6 +269,8 @@ If you belong to several campaigns, name the one you mean ("in the Silver Road c
 | Claude asks you to reconnect | The refresh token expired (60 days without use), was revoked, or was reused more than 60 seconds after being replaced: reconnect the connector. |
 | Pages or answers in the wrong language | Pages follow your account language once you are signed in (before that, your browser's); use the **English** / **Français** link. Tool answers follow **Settings → Profile → Language** in the Grimoire. |
 | Claude Code: the browser does not open | Copy the printed address into your browser; on a remote machine, `claude mcp login grimoire --no-browser`. |
+| No display under the reply (sheet, combat, map, poll, stat block) | The host cannot show MCP Apps (Claude Code, another client) or has them turned off: the text reply holds everything. After a Grimoire update, open a new conversation. |
+| No "Vote" button in the poll display | The host does not let the screen call a tool: ask Claude to vote for you. |
 | Claude cannot find an entry | It may be private to someone else, in another campaign (say which one), or in the trash. |
 
 ## 7. For the administrator
@@ -264,7 +292,7 @@ Claude (web, Desktop, mobile) reaches the Grimoire from Anthropic's outbound add
 
 | Path | Purpose |
 | --- | --- |
-| `POST /mcp` | MCP server (Streamable HTTP, stateless, JSON responses); `GET`/`DELETE` → 405; without a valid token → 401 + `WWW-Authenticate` |
+| `POST /mcp` | MCP server (Streamable HTTP, stateless, JSON responses; a tool call from a client that accepts questions answers as an SSE stream); `GET /mcp` (with `Accept: text/event-stream`): the connection's subscription notice stream, token checked again every 25 s (without that header → 406); `DELETE` → 405; without a valid token → 401 + `WWW-Authenticate` |
 | `GET /.well-known/oauth-protected-resource` (and `…/mcp`) | protected resource metadata (RFC 9728) |
 | `GET /.well-known/oauth-authorization-server` (and `/.well-known/openid-configuration`) | authorization server metadata (RFC 8414), including `authorization_response_iss_parameter_supported: true`; a variant with a path (such as `…/oauth-authorization-server/mcp`) answers 404 `{"error":"not_found"}` |
 | `POST /register` | dynamic client registration (RFC 7591, JSON) |

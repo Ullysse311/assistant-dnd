@@ -340,7 +340,12 @@ async function moissonArchive(m, f, det) {
   return n;
 }
 
-/** Connecteur Claude : jeton d'accès posé en base pour chaque compte, outils en lecture seule appelés avec les identifiants des canaris. */
+/**
+ * Connecteur Claude : jeton d'accès posé en base pour chaque compte, outils en lecture seule appelés avec les identifiants des
+ * canaris. 3.1 (lot 7) : le client annonce les MCP Apps (les résultats portent alors les données des vues,
+ * `_meta["grimoire/vue"]`, moissonnées avec eux) ; puis les ressources : liste complète, lecture de chacune et des adresses
+ * des canaris (fiches, entrées, combat), et pages des vues `ui://`.
+ */
 async function moissonMcp(m, f, canaris, det, journal) {
   let n = 0;
   let Client, Transport;
@@ -366,11 +371,11 @@ async function moissonMcp(m, f, canaris, det, journal) {
     if (n0 === 'id' || n0.includes('entry')) return [...idsDe('entries'), f.noteMj, f.note, f.noteCustom].filter(Boolean);
     return null;
   };
-  let outils = 0;
+  let outils = 0, ressources = 0;
   for (const acteur of ['admin', 'ancien', 'invite', 'joueur', 'autre', 'mjinv', 'mj2', 'mj']) {
     const tok = newToken();
     m.ctx.db.prepare('INSERT INTO oauth_tokens (token_hash, kind, client_id, user_id, scope, family, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(sha256(tok), 'access', cid, m.comptes[acteur].id, 'grimoire', newId(), addSeconds(t, 3600), t);
-    const client = new Client({ name: 'forge-qa5', version: '1.0.0' });
+    const client = new Client({ name: 'forge-qa5', version: '1.0.0' }, { capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } } });
     try {
       await client.connect(new Transport(new URL(`${m.base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${tok}` } } }));
       const { tools } = await client.listTools();
@@ -403,9 +408,31 @@ async function moissonMcp(m, f, canaris, det, journal) {
           det.voir(acteur, `outil ${tool.name} ${JSON.stringify(args).slice(0, 120)}`, JSON.stringify(r), r);
         }
       }
+      // ressources (3.1) : ce que la liste montre, plus l'adresse de chaque canari (une ressource illisible est refusée)
+      const uris = new Set();
+      let cursor;
+      for (let i = 0; i < 40; i++) {
+        let lr;
+        try { lr = await client.listResources(cursor ? { cursor } : {}); } catch { break; }
+        n++;
+        det.voir(acteur, 'ressources (liste)', JSON.stringify(lr), lr);
+        for (const x of lr.resources || []) uris.add(x.uri);
+        cursor = lr.nextCursor;
+        if (!cursor) break;
+      }
+      const R = `grimoire://campaigns/${f.cid}`;
+      for (const id of [...idsDe('entries'), f.noteMj, f.note, f.noteCustom, f.carte, f.sondageSecret].filter(Boolean)) uris.add(`${R}/entries/${id}`);
+      for (const id of [f.perso, f.persoAutre, f.persoMjinv].filter(Boolean)) uris.add(`${R}/characters/${id}`);
+      uris.add(`${R}/combat`);
+      for (const u of uris) {
+        let rr;
+        try { rr = await client.readResource({ uri: u }); } catch { continue; }
+        n++; ressources++;
+        det.voir(acteur, `ressource ${u}`, JSON.stringify(rr), rr);
+      }
     } catch (e) { journal(`QA5 : connecteur pour ${acteur} : ${e.message}`); } finally { try { await client.close(); } catch { /* */ } }
   }
-  return { n, outils };
+  return { n, outils, ressources };
 }
 
 /** Flux temps réel de chaque membre (et de l'écran de table) pendant des écritures sur les lieux des canaris. */
@@ -560,8 +587,8 @@ export async function canaris(m, { routes, decl, journal = () => {} }) {
   journal(`QA5 : routes GET et recherche : ${chiffres.requetesGet} requêtes`);
   chiffres.archives = await moissonArchive(m, f, det);
   const mcp = await moissonMcp(m, f, liste, det, journal);
-  chiffres.appelsOutils = mcp.n; chiffres.outilsLecture = mcp.outils;
-  journal(`QA5 : connecteur : ${mcp.n} appels de ${mcp.outils} outils en lecture`);
+  chiffres.appelsOutils = mcp.n; chiffres.outilsLecture = mcp.outils; chiffres.ressourcesLues = mcp.ressources || 0;
+  journal(`QA5 : connecteur : ${mcp.n} appels de ${mcp.outils} outils en lecture, ${mcp.ressources || 0} ressources lues (vues comprises)`);
   chiffres.evenementsFlux = await moissonSse(m, f, liste, det, f.jetonEcran);
   const co = await moissonCoedit(m, f, liste, det);
   chiffres.requetesCoedit = co.n; chiffres.editionsRejointes = co.joints; chiffres.evenementsCoedit = co.evenements;
