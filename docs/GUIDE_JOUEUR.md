@@ -242,6 +242,11 @@ Pour les jets que tu refais chaque session, **Ce soir → Dés → Jets enregist
 
 Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le total, sans rien bloquer (**Animer mes jets** pour la couper). Un jet **public** (pastille **Groupe**) apparaît aussi sur l'écran de table du MJ, en grand, avec le nom de ton personnage, la nature du jet et le total ; un jet privé ou « au MJ » n'y apparaît jamais. Pour qu'on reconnaisse tes dés, choisis leur apparence dans **Réglages → Apparence des dés** (ou le bouton **Apparence des dés** de l'écran Dés) : **Couleur** (l'étoile reprend « Ma couleur » du Profil, ou une couleur que personne d'autre n'a dans la campagne), **Matière** (uni, marbre, nacre, métal, verre, ciel étoilé), **Chiffres** (auto, clairs, sombres, dorés), avec un aperçu et **Lancer pour voir**. **Son des dés** ajoute un bruit de dés (et un accord sur un 20 naturel). Les autres voient ces dés sur l'écran de table et dans l'historique des jets.
 
+### Ouverture de la session et bascule en combat
+<!-- aide: cinema -->
+
+(3.0) Quand le MJ lance la session, ton écran montre « Précédemment… » : le résumé publié de la session d'avant, qui défile, puis le lieu de départ quand la première scène commence. Touche l'écran, **Passer** ou **Échap** pour l'écarter ; il ne revient pas sur cet appareil. Quand un combat commence, les bords de l'écran s'assombrissent, un cadre de métal apparaît, l'écran bat deux fois et l'ordre d'initiative arrive ligne à ligne ; tout redevient normal à la fin du combat. Avec les animations réduites (réglages de l'appareil ou **Réglages → Apparence**), rien ne défile ni ne bat : le texte s'affiche d'un coup et la bascule est un simple fondu. Ton téléphone reste muet tant que tu n'actives pas le son de l'appli ; il joue alors un petit accord quand ton personnage gagne un niveau. Sur l'écran de table, le MJ peut aussi faire parler un PNJ, afficher un minuteur ou passer l'écran au noir : rien de ce qui est caché ou privé n'y apparaît.
+
 ## 6. La compagnie et les Marches
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos intermedes suivants -->
 

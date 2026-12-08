@@ -126,6 +126,7 @@ const fr = {
   'lay.mj.enc': 'Rencontres préparées, prêtes à lancer.',
   'lay.mj.prep': 'Liste de la prochaine session et notes de préparation.',
   'lay.mj.tv': 'Ce que montre l’écran de table.',
+  'lay.mj.regie': 'Régie de l’écran de table : miniature en direct, file de ce qui sera montré, écran noir, minuteur, caméra, PNJ qui parle.',
   'lay.mj.srd': 'Recherche rapide dans les règles.',
   'lay.mj.rolls': 'Demander un jet aux joueurs, suivre leurs résultats, « Qui remarque ? ».',
   // fiche
@@ -282,6 +283,7 @@ const en = {
   'lay.mj.enc': 'Prepared encounters, ready to launch.',
   'lay.mj.prep': 'Next session checklist and prep notes.',
   'lay.mj.tv': 'What the table screen shows.',
+  'lay.mj.regie': 'Table screen control room: live thumbnail, what comes next, black screen, timer, camera, speaking NPC.',
   'lay.mj.srd': 'Quick rules search.',
   'lay.mj.rolls': 'Ask players for a roll, follow their results, “Who notices?”.',
   // fiche

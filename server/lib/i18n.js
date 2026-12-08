@@ -313,6 +313,13 @@ const EXACT = {
   'Trop d’indices au même endroit : 12 par scène et 40 par plan au plus.': 'Too many clues in one place: at most 12 per scene and 40 per plan.',
   'Seul un lieu ou un PNJ se montre sur l’écran de table.': 'Only a place or an NPC can be shown on the table screen.',
   'Publie d’abord cette fiche au groupe : l’écran de table ne montre que ce que la table peut lire.': 'Publish this entry to the group first: the table screen only shows what the table can read.',
+  // 3.0 (lot 4, MJ1) : régie de l'écran de table ; ambiance attachée à une scène (MJ11)
+  'Fiche introuvable : seuls un PNJ, un lieu, un document ou une carte se montrent sur l’écran de table.': 'Entry not found: only an NPC, a place, a handout or a map can be shown on the table screen.',
+  'PNJ introuvable.': 'NPC not found.', 'Champ « nom » obligatoire : qui parle ?': 'Field “name” is required: who is speaking?',
+  'Campagne archivée : lecture seule.': 'Archived campaign: read-only.', 'Aucune soirée en cours.': 'No game night in progress.',
+  'Caméra : mode auto ou director, plan overview, active ou target.': 'Camera: mode auto or director, shot overview, active or target.',
+  'Élément de la file invalide.': 'Invalid queue item.', 'Élément introuvable dans la file.': 'Item not found in the queue.',
+  'Ambiance introuvable : choisis une ambiance de la campagne.': 'Ambience not found: pick an ambience of the campaign.',
   'Un plan de séance se prépare depuis l’écran Scènes.': 'Session plans are prepared from the Scenes screen.', 'Un plan de séance se modifie depuis l’écran Scènes.': 'Session plans are edited from the Scenes screen.',
   // 2.9 (M11) : ambiance sonore sur l'écran de table
   'Fichier audio non reconnu (MP3, OGG/Opus, M4A/AAC, WAV ou FLAC).': 'Audio file not recognized (MP3, OGG/Opus, M4A/AAC, WAV or FLAC).',
@@ -469,6 +476,8 @@ const PATTERNS = [
   // schémas de domaine (2.13, BK3) : data d'une entrée ou fiche de personnage refusée, champ et raison
   [/^Données invalides \(([a-z_]+)\) : (.+) — (.+)\.$/s, (m) => `Invalid data (${m[1]}): ${m[2]} — ${raisonEn(m[3])}.`],
   [/^Fiche invalide : (.+) — (.+)\.$/s, (m) => `Invalid character sheet: ${m[1]} — ${raisonEn(m[2])}.`],
+  // régie de l'écran de table (3.0, lot 4, MJ1)
+  [/^La file de la régie garde (\d+) éléments au plus\.$/, (m) => `The control room queue holds at most ${m[1]} items.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

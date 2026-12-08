@@ -17,6 +17,7 @@
      from: { id, title } | null, to: { id, title } | null }   glissement depuis / vers un autre plan
 
    Une scène : { id, title, hook, place: id | null, npcs: [id], encounters: [id], handouts: [id], clues: [id],
+     ambiance: id | null (3.0, lot 4, MJ11 : ambiance sonore lancée toute seule quand la scène commence),
      notes, minutes (durée prévue), status: 'todo' | 'live' | 'played' | 'skipped' | 'slipped', startedAt,
      spent (secondes passées, scène en cours non comprise), playedAt, from, to }.
 
@@ -31,7 +32,7 @@ export const LIMITS = Object.freeze({ scenes: 40, title: 120, hook: 500, notes: 
 export const LINKS = Object.freeze({ place: Object.freeze(['place']), npcs: Object.freeze(['npc']), encounters: Object.freeze(['encounter']), handouts: Object.freeze(['handout']), clues: Object.freeze(['clue']) });
 export const LIST_LINKS = Object.freeze(['npcs', 'encounters', 'handouts', 'clues']);
 /** Champs qu'une modification du plan peut changer (l'état de jeu reste celui du serveur). */
-export const EDIT_FIELDS = Object.freeze(['title', 'hook', 'place', 'npcs', 'encounters', 'handouts', 'clues', 'notes', 'minutes']);
+export const EDIT_FIELDS = Object.freeze(['title', 'hook', 'place', 'npcs', 'encounters', 'handouts', 'clues', 'ambiance', 'notes', 'minutes']);
 export const OPS = Object.freeze(['start', 'next', 'played', 'skip', 'reset', 'found', 'reorder', 'move', 'close', 'reopen']);
 
 const ID_RE = /^[A-Za-z0-9]{12}$/;
@@ -74,6 +75,7 @@ export function cleanScene(s) {
     place: isEntryId(s.place) ? s.place : null,
     npcs: cleanIds(s.npcs, LIMITS.npcs), encounters: cleanIds(s.encounters, LIMITS.encounters),
     handouts: cleanIds(s.handouts, LIMITS.handouts), clues: cleanIds(s.clues, LIMITS.clues),
+    ambiance: isEntryId(s.ambiance) ? s.ambiance : null,
     notes: cleanText(s.notes, LIMITS.notes), minutes: cleanMinutes(s.minutes),
     status: SCENE_STATUS.includes(s.status) ? s.status : 'todo',
     startedAt: isIso(s.startedAt) ? s.startedAt : null,

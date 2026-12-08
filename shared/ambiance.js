@@ -71,7 +71,11 @@ export const fileLabel = (name) => cleanName(String(name || '').replace(/\.[A-Za
 export function trackDefaults(role) {
   return role === 'fx' ? { vol: 90, loop: false, fadeIn: 0, fadeOut: 0 } : { vol: 70, loop: true, fadeIn: 2, fadeOut: 3 };
 }
-/** Piste propre { id, asset, role, vol, loop, fadeIn, fadeOut }, ou null (pas de fichier). Un bruitage ne boucle jamais. */
+/**
+ * Piste propre { id, asset, role, vol, loop, fadeIn, fadeOut, tension? }, ou null (pas de fichier). Un bruitage ne boucle
+ * jamais. 3.0 (lot 4, VP35) : `tension: true` sur une couche de fond = couche qui ne monte que quand le combat devient
+ * serré (muette sinon).
+ */
 export function cleanTrack(t) {
   if (!t || typeof t !== 'object') return null;
   const asset = typeof t.asset === 'string' && ID_RE.test(t.asset) ? t.asset : null;
@@ -85,6 +89,7 @@ export function cleanTrack(t) {
     loop: role === 'fx' ? false : (t.loop === undefined ? d.loop : t.loop === true),
     fadeIn: cleanFade(t.fadeIn, d.fadeIn),
     fadeOut: cleanFade(t.fadeOut, d.fadeOut),
+    ...(role === 'bed' && t.tension === true ? { tension: true } : {}),
   };
 }
 /** Identifiant court de piste (unique dans l'ambiance). rnd : fonction de 0 à 1 (Math.random par défaut). */
@@ -119,8 +124,25 @@ export function trackCounts(tracks) {
 }
 
 // ------------------------------------------------------------ état diffusé
-/** État vide : rien ne joue, volume général à 80. */
-export const emptyLive = () => ({ seq: 0, at: null, by: null, master: 80, paused: false, bed: null, current: null, pool: [], fx: [], stop: null });
+/** État vide : rien ne joue, volume général à 80. 3.0 (lot 4) : tension du combat (0 à 2) et ambiance lancée toute seule. */
+export const emptyLive = () => ({ seq: 0, at: null, by: null, master: 80, paused: false, bed: null, current: null, pool: [], fx: [], stop: null, tension: 0, auto: null });
+
+// ------------------------------------------------------------ ambiance qui réagit (3.0, lot 4, VP35)
+/** Rampes de la tension : les couches montent en 4 s et retombent en 8 s. */
+export const TENSION_RISE_S = 4;
+export const TENSION_FALL_S = 8;
+/**
+ * Volume (0 à 100) d'une couche de fond selon la tension du combat (0 calme, 1 serré, 2 critique) : une couche
+ * « tension » est muette au calme, à 60 % de son volume quand c'est serré, entière au critique ; les autres couches
+ * gagnent 10 % par cran (sans dépasser 100).
+ * @param {number} vol @param {boolean} layer @param {number} level
+ */
+export function tensionVol(vol, layer, level) {
+  const v = Math.max(0, Math.min(100, Number(vol) || 0));
+  const l = Math.max(0, Math.min(2, Math.round(Number(level) || 0)));
+  if (layer) return l === 0 ? 0 : l === 1 ? Math.round(v * 0.6) : v;
+  return Math.min(100, Math.round(v * (1 + 0.1 * l)));
+}
 
 /**
  * Couche de fond d'une ambiance (pistes « bed » dont le fichier existe) ; exists(asset) dit si le fichier est là.
@@ -128,7 +150,7 @@ export const emptyLive = () => ({ seq: 0, at: null, by: null, master: 80, paused
  * @param {(asset: string) => boolean} [exists]
  */
 export function bedTracks(tracks, exists = () => true) {
-  return (Array.isArray(tracks) ? tracks : []).filter((t) => t && t.role !== 'fx' && exists(t.asset)).map((t) => ({ id: t.id, asset: t.asset, vol: t.vol, loop: !!t.loop, fadeIn: t.fadeIn, fadeOut: t.fadeOut }));
+  return (Array.isArray(tracks) ? tracks : []).filter((t) => t && t.role !== 'fx' && exists(t.asset)).map((t) => ({ id: t.id, asset: t.asset, vol: t.vol, loop: !!t.loop, fadeIn: t.fadeIn, fadeOut: t.fadeOut, ...(t.tension ? { tension: true } : {}) }));
 }
 /**
  * Fichiers des bruitages d'une ambiance (préchargés par l'écran pour partir sans attendre).

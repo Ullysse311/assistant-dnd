@@ -14,6 +14,7 @@ import { head, skel, errBox, gmOnly, emptyBox, memberName, findByTitle, refreshE
 import { plansKey, planKey, cluesKey, refreshScenes, planHref, sceneStatus, planStatus, visPill, refChip, spentTxt, planWhen, clockHtml } from './_scenes-ui.js';
 import { planLive, currentBody, liveActions, planOp, openSlip } from './_scenes-live.js';
 import { LIMITS } from '../../../shared/scenes.js';
+import { moduleOn } from '../core/modules.js'; // 3.0 (lot 4, MJ11) : ambiance d'une scène
 
 const TABS = [['plans', 'scn.tab.plans', 'mjChecklist'], ['live', 'scn.tab.live', 'flame'], ['clues', 'scn.tab.clues', 'search']];
 const tabOf = (ctx) => (ctx.route.id === 'live' || ctx.route.id === 'clues' ? ctx.route.id : ctx.route.id ? 'plan' : 'plans');
@@ -152,7 +153,7 @@ function cluesPage(ctx) {
 
 // ------------------------------------------------------------ éditeurs
 /** Données d'entrée d'une scène (identifiants seulement) à partir de la scène lue. */
-const rawScene = (s) => ({ id: s.id, title: s.title, hook: s.hook, place: s.place?.id || null, npcs: s.npcs.map((r) => r.id), encounters: s.encounters.map((r) => r.id), handouts: s.handouts.map((r) => r.id), clues: s.clues.map((r) => r.id), notes: s.notes, minutes: s.minutes });
+const rawScene = (s) => ({ id: s.id, title: s.title, hook: s.hook, place: s.place?.id || null, npcs: s.npcs.map((r) => r.id), encounters: s.encounters.map((r) => r.id), handouts: s.handouts.map((r) => r.id), clues: s.clues.map((r) => r.id), notes: s.notes, minutes: s.minutes, ambiance: s.ambiance?.id || null });
 const curPlan = (ctx) => ctx.store.get(planKey(ctx, ctx.route.id));
 async function savePlan(ctx, plan, body) {
   try {
@@ -216,13 +217,15 @@ async function createClues(ctx, plan, list) {
   return out;
 }
 async function sceneLists(ctx) {
-  const [people, encounters, handouts, clues] = await Promise.all([
+  const [people, encounters, handouts, clues, ambiances] = await Promise.all([
     listOf(ctx, '/entries?type=npc,place&limit=300&sort=title'),
     listOf(ctx, '/entries?type=encounter&limit=100'),
     listOf(ctx, '/entries?type=handout&limit=100'),
     listOf(ctx, '/entries?type=clue&limit=300&sort=title'),
+    // 3.0 (lot 4, MJ11) : ambiances du MJ (module « Ambiance sonore » éteint : aucune)
+    moduleOn('ambiance') ? ctx.api.get(ctx.path('/ambiance')).then((r) => r?.items || []).catch(() => []) : Promise.resolve([]),
   ]);
-  return { place: people.filter((e) => e.type === 'place'), npcs: people.filter((e) => e.type === 'npc'), encounters, handouts, clues };
+  return { place: people.filter((e) => e.type === 'place'), npcs: people.filter((e) => e.type === 'npc'), encounters, handouts, clues, ambiances };
 }
 
 /** Éditeur d'une scène (nouvelle ou existante). */
@@ -238,6 +241,7 @@ async function sceneEditor(ctx, plan, scene = null) {
     ${pickerHtml(ctx, 'encounters', 'scn.f.encounters', lists.encounters, s.encounters)}
     ${pickerHtml(ctx, 'handouts', 'scn.f.handouts', lists.handouts, s.handouts)}
     ${pickerHtml(ctx, 'clues', 'scn.f.clues', lists.clues, s.clues, { create: true })}
+    ${lists.ambiances.length ? `<div class="field"><label for="sc-f-amb">${th('cin.amb.scene')}</label><select id="sc-f-amb" name="ambiance"><option value="">${th('cin.amb.sceneNone')}</option>${lists.ambiances.map((a) => `<option value="${esc(a.id)}"${s.ambiance?.id === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><span class="hint">${th('cin.amb.sceneHint')}</span></div>` : ''}
     <div class="field"><label for="sc-f-min">${th('scn.f.minutes')}</label><input id="sc-f-min" name="minutes" type="number" inputmode="numeric" min="0" max="${LIMITS.minutes}" step="5" value="${s.minutes || ''}"></div>
     <div class="field full"><label for="sc-f-notes">${th('scn.f.notes')}</label><textarea id="sc-f-notes" name="notes" rows="5" maxlength="${LIMITS.notes}" placeholder="${th('scn.f.notesPh')}">${esc(s.notes)}</textarea><span class="hint">${th('scn.f.notesHint')}</span></div>
     <div class="form-err" role="alert"></div><button type="submit" hidden></button></form>`;
@@ -262,7 +266,8 @@ async function sceneEditor(ctx, plan, scene = null) {
       const cur = ctx.store.get(planKey(ctx, plan.id)) || plan;
       const clueIds = await createClues(ctx, cur, read('clues'));
       const ids = (k) => read(k).map((x) => x.id).filter(Boolean);
-      const next = { ...(scene ? { id: scene.id } : {}), title, hook: f.querySelector('[name="hook"]').value, place: ids('place')[0] || null, npcs: ids('npcs'), encounters: ids('encounters'), handouts: ids('handouts'), clues: clueIds, notes: f.querySelector('[name="notes"]').value, minutes: Number(f.querySelector('[name="minutes"]').value) || 0 };
+      const next = { ...(scene ? { id: scene.id } : {}), title, hook: f.querySelector('[name="hook"]').value, place: ids('place')[0] || null, npcs: ids('npcs'), encounters: ids('encounters'), handouts: ids('handouts'), clues: clueIds, notes: f.querySelector('[name="notes"]').value, minutes: Number(f.querySelector('[name="minutes"]').value) || 0,
+        ambiance: f.querySelector('[name="ambiance"]') ? f.querySelector('[name="ambiance"]').value || null : scene?.ambiance?.id || null };
       const scenes = scene ? cur.scenes.map((x) => (x.id === scene.id ? next : rawScene(x))) : [...cur.scenes.map(rawScene), next];
       await savePlan(ctx, cur, { scenes });
       sh.close(true);

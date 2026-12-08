@@ -52,7 +52,8 @@ let seq = 0;
 const withKey = (x) => ({ ...x, _k: x.id || `n${++seq}` });
 function editor(ctx, a) {
   const { th, icon } = ctx;
-  const st = { id: a?.id || null, version: a?.version ?? null, name: a?.name || '', tracks: (a?.tracks || []).map(withKey), pick: '', role: 'bed', conflict: null, busy: false };
+  // 3.0 (lot 4, MJ11) : trigger, ambiance qui part toute seule (ouverture de la soirée, début d'un combat)
+  const st = { id: a?.id || null, version: a?.version ?? null, name: a?.name || '', trigger: a?.trigger || '', tracks: (a?.tracks || []).map(withKey), pick: '', role: 'bed', conflict: null, busy: false };
   const lib = () => libOf(ctx);
   const nameOf = (asset) => fileOf(lib(), asset)?.name || ctx.t('amb.file.missing');
   const gone = (x) => x.missing || !fileOf(lib(), x.asset);
@@ -74,6 +75,7 @@ function editor(ctx, a) {
       <div class="amb-track-g">
         <div class="field amb-tvol"><label for="amb-vol-${k}">${th('amb.t.vol')} <output class="num" data-out="${k}">${Number(x.vol) || 0} %</output></label><input type="range" id="amb-vol-${k}" min="0" max="100" step="5" value="${Number(x.vol) || 0}" data-k="vol" data-tk="${k}" aria-valuetext="${Number(x.vol) || 0} %"></div>
         ${fx ? '' : `<label class="check amb-tloop"><input type="checkbox" data-k="loop" data-tk="${k}"${x.loop ? ' checked' : ''}><span>${th('amb.t.loop')}</span></label>
+        <label class="check amb-tloop"><input type="checkbox" data-k="tension" data-tk="${k}"${x.tension ? ' checked' : ''}><span>${th('cin.amb.tension')}<small>${th('cin.amb.tensionHint')}</small></span></label>
         <div class="field"><label for="amb-fadeIn-${k}">${th('amb.t.fadeIn')}</label>${fadeSel(x, 'fadeIn')}</div>
         <div class="field"><label for="amb-fadeOut-${k}">${th('amb.t.fadeOut')}</label>${fadeSel(x, 'fadeOut')}</div>`}
       </div></li>`;
@@ -84,6 +86,7 @@ function editor(ctx, a) {
     return `<form class="stack amb-edit" novalidate data-key="ambf">
       ${st.conflict ? `<div class="banner warn" role="alert" data-key="amb-conf"><span class="grow">${th('amb.conflict')}</span><button type="button" class="btn sm" data-reload>${icon('refresh')}<span>${th('amb.reload')}</span></button></div>` : ''}
       <div class="field"><label for="amb-name">${th('amb.f.name')} <span class="req" aria-hidden="true">*</span></label><input id="amb-name" name="name" maxlength="${AMB.name}" value="${esc(st.name)}" placeholder="${th('amb.f.namePh')}" autocomplete="off" required></div>
+      <div class="field"><label for="amb-trigger">${th('cin.amb.trigger')}</label><select id="amb-trigger" name="trigger">${['', 'opening', 'combat'].map((v) => `<option value="${v}"${v === st.trigger ? ' selected' : ''}>${th('cin.amb.trigger.' + (v || 'none'))}</option>`).join('')}</select><p class="hint">${th('cin.amb.triggerHint')}</p></div>
       <h3 class="amb-sub">${th('amb.tracks')} <span class="pill line num">${st.tracks.length}/${AMB.tracks}</span></h3>
       <p class="hint">${th('amb.tracksHint')}</p>
       ${st.tracks.length ? `<ol class="amb-tracks" data-key="amb-tracks">${st.tracks.map((x, i) => row(x, i, st.tracks.length)).join('')}</ol>` : `<p class="muted small" data-key="amb-notrack">${th('amb.noTrack')}</p>`}
@@ -124,6 +127,7 @@ function editor(ctx, a) {
   s.el.addEventListener('change', async (ev) => {
     const el = ev.target;
     if (el.name === 'pick') { st.pick = el.value; return; }
+    if (el.name === 'trigger') { st.trigger = ['opening', 'combat'].includes(el.value) ? el.value : ''; return; }
     if (el.name === 'addrole') { st.role = ROLES.includes(el.value) ? el.value : 'bed'; return; }
     if (el.hasAttribute('data-up')) {
       const list = [...(el.files || [])];
@@ -145,6 +149,7 @@ function editor(ctx, a) {
       redraw();
       s.el.querySelector(`input[name="role-${CSS.escape(x._k)}"]:checked`)?.focus();
     } else if (k === 'loop') x.loop = el.checked;
+    else if (k === 'tension') { if (el.checked) x.tension = true; else delete x.tension; }
     else if (k === 'fadeIn' || k === 'fadeOut') x[k] = Number(el.value) || 0;
     else if (k === 'vol') x.vol = Number(el.value) || 0;
   });
@@ -174,7 +179,7 @@ function editor(ctx, a) {
     } else if (b.hasAttribute('data-reload')) {
       let cur = st.conflict;
       if (!cur?.id) { try { cur = await ctx.api.get(itemsUrl(ctx, st.id)); } catch (x) { err(x.message); return; } }
-      Object.assign(st, { version: cur.version, name: cur.name, tracks: (cur.tracks || []).map(withKey), conflict: null });
+      Object.assign(st, { version: cur.version, name: cur.name, trigger: cur.trigger || '', tracks: (cur.tracks || []).map(withKey), conflict: null });
       redraw();
       const n = s.el.querySelector('#amb-name');
       if (n) n.value = st.name;
@@ -189,8 +194,8 @@ function editor(ctx, a) {
     ok.disabled = true;
     try {
       const r = st.id
-        ? await ctx.api.patch(itemsUrl(ctx, st.id), { name: st.name, tracks, ifVersion: st.version }, { queue: false, label: 'ambiance' })
-        : await ctx.api.post(itemsUrl(ctx), { name: st.name, tracks }, { queue: false, label: 'ambiance' });
+        ? await ctx.api.patch(itemsUrl(ctx, st.id), { name: st.name, tracks, trigger: st.trigger || null, ifVersion: st.version }, { queue: false, label: 'ambiance' })
+        : await ctx.api.post(itemsUrl(ctx), { name: st.name, tracks, ...(st.trigger ? { trigger: st.trigger } : {}) }, { queue: false, label: 'ambiance' });
       refresh(ctx);
       s.close(true);
       ctx.toast(ctx.t('amb.saved', { name: r.name || st.name }), { type: 'ok' });
@@ -221,7 +226,7 @@ function itemCard(ctx, lib, live, a) {
   const label = on ? 'amb.replay' : live.current ? 'amb.crossfade' : 'amb.play';
   const id = esc(a.id);
   return `<li class="card amb-item${on ? ' on' : ''}" data-key="ai-${id}" aria-labelledby="ai-${id}">
-    <div class="amb-item-h"><h3 id="ai-${id}">${esc(a.name)}</h3>${on ? `<span class="pill brand amb-onair">${icon(live.paused ? 'pause' : 'volume')}<span>${th(live.paused ? 'amb.pause' : 'amb.onAir')}</span></span>` : ''}</div>
+    <div class="amb-item-h"><h3 id="ai-${id}">${esc(a.name)}</h3>${a.trigger ? `<span class="pill line">${th('cin.amb.trigger.' + a.trigger)}</span>` : ''}${on ? `<span class="pill brand amb-onair">${icon(live.paused ? 'pause' : 'volume')}<span>${th(live.paused ? 'amb.pause' : 'amb.onAir')}</span></span>` : ''}</div>
     <p class="small muted amb-sum">${esc(summary(a))}${miss ? ` · <span class="amb-miss">${th('amb.missing', { n: miss })}</span>` : ''}</p>
     ${fxButtons(ctx, lib, a)}
     <div class="row wrap amb-item-f"><button type="button" class="btn" data-a="amb-edit" data-id="${id}" aria-label="${th('amb.editSr', { name: a.name })}">${icon('edit')}<span>${th('amb.edit')}</span></button>

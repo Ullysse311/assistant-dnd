@@ -23,6 +23,7 @@ const MJ_PANELS = {
   init: ['mjSwords', 'mj.screen.initiative'], party: ['users', 'mj.screen.party'], rolls: ['d20', 'rq.title'], tools: ['hourglass', 'mjt.title'],
   time: ['clock', 'tm.title'], inbox: ['mjInbox', 'mj.screen.inbox'], reveals: ['mjLetter', 'mj.screen.reveals'],
   enc: ['mjSwords', 'mj.screen.encounters'], prep: ['scroll', 'mj.screen.prep'], tv: ['mjScreen', 'marches.tv.title'],
+  regie: ['mjScreen', 'cin.rg.title'], // 3.0 (lot 4, MJ1) : régie de l'écran de table
   srd: ['book', 'mj.screen.compendium'],
   scene: ['mjChecklist', 'scn.panel'], // 2.9 (M10) : scène en cours du plan de séance
 };

@@ -66,6 +66,8 @@ export function createHub({ db = null, now = () => new Date().toISOString(), log
   let flushing = false;
   /** @type {Set<(campaignId: string) => void>} */
   const connListeners = new Set();
+  /** @type {Set<(campaignId: string, payload: any) => void>} 3.0 (lot 4, ecran-cinema) : abonnés aux publications (ambiance qui réagit au combat, ouverture de la soirée) */
+  const pubListeners = new Set();
   /** @param {string} m @param {any} e */
   const warn = (m, e) => { try { log?.warn?.('temps réel', `${m} : ${e?.message || e}`); } catch { /* */ } };
 
@@ -137,6 +139,11 @@ export function createHub({ db = null, now = () => new Date().toISOString(), log
         if (seq > KEEP && seq % 20 === 0) stmts.trim.run(campaignId, seq - KEEP);
       }
     } catch (e) { warn('journal', e); }
+    // abonnés côté serveur (après l'écriture, hors de la transaction, jamais dans la boucle d'envoi) : l'avis seul
+    if (pubListeners.size) {
+      const notice = { ...noticeOf(payload) };
+      setImmediate(() => { for (const fn of pubListeners) { try { fn(campaignId, notice); } catch (e) { warn('abonné', e); } } });
+    }
     const set = byCampaign.get(campaignId);
     if (!set) return 0;
     let n = 0;
@@ -277,6 +284,12 @@ export function createHub({ db = null, now = () => new Date().toISOString(), log
     send(c, event, data) { try { c.res.write(frame(event, data)); return true; } catch { return false; } },
     /** Connexions ouvertes d'une campagne (présence et gestes en direct). @param {string} campaignId @returns {Conn[]} */
     connections(campaignId) { return [...(byCampaign.get(campaignId) || [])]; },
+    /**
+     * Abonnement aux publications d'une campagne (3.0, lot 4) : fn(campaignId, avis) reçoit l'avis seul ({ kind, id, type,
+     * action }), après l'écriture, au tour suivant de la boucle ; une erreur de l'abonné est seulement notée.
+     * @param {(campaignId: string, notice: any) => void} fn
+     */
+    onPublish(fn) { pubListeners.add(fn); return () => pubListeners.delete(fn); },
     /** Abonnement aux connexions qui s'ouvrent ou se ferment dans une campagne (présence). @param {(cid: string) => void} fn */
     onConnections(fn) { connListeners.add(fn); return () => connListeners.delete(fn); },
     /** Coupe les connexions d'un membre (rôle changé ou retiré) : son client se reconnecte avec ses nouveaux droits. @param {string} campaignId @param {string} userId */

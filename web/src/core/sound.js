@@ -13,6 +13,8 @@ const NOTES = {
   // dés animés : 20 naturel (accord qui monte) et 1 naturel (deux notes qui tombent)
   crit: [[220, 0, .05], [330, .05, .05], [523, .12, .1], [659, .2, .1], [784, .28, .22]],
   fumble: [[220, 0, .05], [330, .05, .05], [262, .14, .14], [175, .3, .28]],
+  // 3.0 (lot 4, VP35) : niveau gagné (petite fanfare : quarte, quinte, octave)
+  level: [[392, 0, .12], [523, .12, .12], [659, .24, .12], [784, .36, .4]],
 };
 /* Timbres de bruit filtré : [début (s), durée (s), filtre, fréquence (Hz), facteur Q, gain, glissement de fréquence].
    papier : froissement bref (passe-bande large, deux frottements) ; plume : grattement aigu en trois traits ; sceau : coup
@@ -46,7 +48,7 @@ function env(g, t, dur, peak) {
   g.gain.exponentialRampToValueAtTime(Math.min(0.12, peak), t + Math.min(0.012, dur / 3));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 }
-/** Joue un son court : dice | crit | fumble | ok | error | tap | bell (fin du minuteur du MJ) | paper | quill | seal.
+/** Joue un son court : dice | crit | fumble | ok | error | tap | bell (fin du minuteur du MJ) | level | paper | quill | seal.
     o.force : même si les sons sont coupés. Renvoie true si le son est parti. */
 export function play(name, o = {}) {
   if ((!enabled && !o.force) || (!NOTES[name] && !NOISES[name])) return false;

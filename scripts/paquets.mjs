@@ -145,11 +145,33 @@ export function dynamicTargets(srcDir) {
       const p = path.join(dir, d.name);
       if (d.isDirectory()) { if (!d.name.startsWith('.')) walk(p); continue; }
       if (!d.name.endsWith('.js') || (d.name === 'index.js' && path.basename(dir) === 'views')) continue;
-      for (const m of fs.readFileSync(p, 'utf8').matchAll(/\bimport\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g)) out.add(path.resolve(dir, m[2]));
+      for (const m of fs.readFileSync(p, 'utf8').matchAll(/\bimport\(\s*(['"])(\.{1,2}\/[^'"?]+)(\?optionnel)?\1\s*\)/g)) {
+        const f = path.resolve(dir, m[2]);
+        // module facultatif (« ?optionnel », greffon optionnels) : seulement s'il existe
+        if (!m[3] || fs.existsSync(f)) out.add(f);
+      }
     }
   };
   walk(srcDir);
   return [...out].sort();
+}
+
+/**
+ * Greffon esbuild (3.0, lot 4) : `import('./module.js?optionnel')` charge le module s'il existe, sinon un module vide
+ * (`export {}`). Sert aux appels d'un chantier vers le code d'un autre chantier pas encore intégré (test d'existence de
+ * l'export à l'exécution : `typeof m.f === 'function'`), sans casser l'assemblage.
+ */
+export function optionnels() {
+  return {
+    name: 'gdg-optionnels',
+    setup(build) {
+      build.onResolve({ filter: /\?optionnel$/ }, (args) => {
+        const f = path.resolve(args.resolveDir, args.path.replace(/\?optionnel$/, ''));
+        return fs.existsSync(f) ? { path: f } : { path: args.path, namespace: 'gdg-optionnel' };
+      });
+      build.onLoad({ filter: /.*/, namespace: 'gdg-optionnel' }, () => ({ contents: 'export {};\n', loader: 'js' }));
+    },
+  };
 }
 
 /**

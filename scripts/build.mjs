@@ -16,7 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
-import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
+import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, optionnels, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
 import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -257,7 +257,7 @@ function jsOptions(version) {
     bundle: true, splitting: true, format: 'esm', platform: 'browser', target: ['es2022', 'safari15.4'],
     minify: !DEV, sourcemap: true, legalComments: 'none', charset: 'utf8', logLevel: 'warning', metafile: true,
     define: { __BUILD__: JSON.stringify(version) },
-    plugins: [socleImport(path.join(SRC, 'main.js'), [...LAZY_FILES, ...dynamicTargets(SRC)], {
+    plugins: [optionnels(), socleImport(path.join(SRC, 'main.js'), [...LAZY_FILES, ...dynamicTargets(SRC)], {
       noyau: NOYAU,
       // l'écran de table (public) et le faux serveur de la démo (core/mock.js) n'ont pas besoin du noyau de campagne
       sansNoyau: [...PUBLIC_LAZY, ...dynamicTargets(SRC).filter((f) => path.relative(SRC, f).startsWith(`core${path.sep}`))],

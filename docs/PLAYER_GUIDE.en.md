@@ -242,6 +242,11 @@ For the rolls you make every session, **Tonight → Dice → …'s saved rolls**
 
 When you roll in the app, a small card shows your dice tumbling, then the total, without getting in the way (**Animate my rolls** turns it off). A **public** roll (**Group** chip) also appears on the GM's table screen, in large type, with your character's name, the kind of roll and the total; a private or GM-only roll never appears there. So that people recognise your dice, pick their look in **Settings → Dice look** (or the **Dice look** button on the Dice screen): **Color** (the star follows "My color" from your Profile, or a color nobody else has in the campaign), **Finish** (solid, marble, pearl, metal, glass, starry sky), **Numbers** (auto, light, dark, gold), with a preview and **Roll to see**. **Dice sound** adds a rattle (and a chord on a natural 20). The others see these dice on the table screen and in the roll history.
 
+### Session opening and switch to combat
+<!-- aide: cinema -->
+
+(3.0) When the GM starts the session, your screen shows “Previously…”: the published summary of the previous session, scrolling, then the starting point when the first scene begins. Tap the screen, **Skip** or **Esc** to dismiss it; it does not come back on this device. When a fight starts, the edges of the screen darken, a metal frame appears, the screen pulses twice and the initiative order arrives row by row; everything goes back to normal when the fight ends. With reduced motion (device settings or **Settings → Appearance**), nothing scrolls or pulses: the text appears at once and the switch is a simple fade. Your phone stays silent until you turn on the app's sound; it then plays a short chord when your character gains a level. On the table screen, the GM can also make an NPC speak, show a timer or black the screen out: nothing hidden or private ever appears there.
+
 ## 6. The company and the Marches
 <!-- aide: wiki e activite quetes chronologie butin rumeurs citations relations documents boite livre pantheon succes armoiries collections objectifs regles carte expeditions dispos intermedes suivants -->
 

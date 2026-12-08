@@ -62,6 +62,8 @@ export function tvSoundAsk(ctx, data) {
   return `<section class="tv-panel tv-soundask" role="status" data-key="tv-soundask"><p class="tv-big">${ctx.icon('volume')}${ctx.th('amb.tv.askTitle')}</p>
     <p class="tv-muted">${ctx.th('amb.tv.askHint')}</p><button type="button" class="btn primary tv-btn" data-a="tv-sound">${ctx.icon('volume')}<span>${ctx.th('amb.tv.enable')}</span></button></section>`;
 }
+/** Sortie audio de l'écran (son libéré, ambiance pas en pause) pour les ponctuations synthétisées (3.0, VP35), ou null. */
+export const tvAudioOut = () => player?.output() || null;
 export const tvAudioActions = {
   'tv-sound': () => { player?.unlock().then(() => app.render()); },
 };
