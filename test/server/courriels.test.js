@@ -235,7 +235,7 @@ test('résumé de la semaine : le lundi à 8 h, ce que le membre peut lire, sans
   assert.equal(m.subject, 'Ta semaine dans le Grimoire');
   assert.match(m.text, /MAGES DE TOULOUSE/);
   assert.match(m.text, /Noah a créé « Aldric le passeur »/);
-  assert.match(m.text, /Séance : Séance 12/);
+  assert.match(m.text, /Session : Séance 12/);
   for (const hidden of ['Secret du MJ', 'Note privée de Rémy', 'Ma propre page', 'Rumeur du port', 'Vieille campagne', 'PNJ de la vieille']) assert.ok(!m.text.includes(hidden), hidden);
   assert.match(m.headers['list-unsubscribe'], /desinscription/);
   assert.equal(runDigests(srv.ctx, now + 3600e3), 0, 'une fois par semaine');
@@ -279,7 +279,7 @@ test('rappels par courriel : la veille, une fois, seulement sans notification pu
   smtp.reset();
   assert.equal(runMailReminders(srv.ctx, eve), 2, 'le gué (plus de push) et la séance');
   await flush();
-  assert.ok(mails().some((x) => /^Séance demain à 19:00 : Séance 13$/.test(x.subject)));
+  assert.ok(mails().some((x) => /^Session demain à 19:00 : Séance 13$/.test(x.subject)));
 });
 
 test('courriel d’essai de l’administrateur, nouvel essai après un refus passager, bilan de santé', async () => {

@@ -139,7 +139,7 @@ const fr = {
   'soiree.end.aiPropose': 'Proposer un résumé (IA)',
   'soiree.end.aiHint': 'L’IA ne lit que ce que tu peux lire ; tu relis avant de publier.',
   'soiree.end.noAi': 'IA indisponible : voici un modèle pré-rempli à partir du fil. Complète-le à ta façon.',
-  'soiree.end.summary': 'Résumé de la soirée',
+  'soiree.end.summary': 'Résumé de la session',
   'soiree.end.validate': 'Valider et terminer',
   'soiree.end.confirm': 'Publier ce résumé au groupe et terminer la session ?',
   'soiree.end.done': 'Session terminée : résumé publié au groupe.',

@@ -66,8 +66,8 @@ test('textes des lignes, en français et sans un mot de français en anglais', (
   const L = (f) => lineText(frx, f);
   assert.deepEqual(L(lines[0]), { title: 'Début de l’aventure', sub: 'au niveau 1' });
   assert.equal(L(lines[1]).title, 'La crique');
-  assert.equal(L(lines[1]).sub, 'Sortie · Trouver l’épave · Soirée n° 3');
-  assert.deepEqual(L(lines[2]), { title: 'Soirée n° 4', sub: 'Soirée de jeu · en cours' });
+  assert.equal(L(lines[1]).sub, 'Expédition · Trouver l’épave · Session 3');
+  assert.deepEqual(L(lines[2]), { title: 'Session 4', sub: 'Session de jeu · en cours' });
   assert.equal(L(lines[3]).sub, 'Vaincus : 2 × Giant Crab, Bandit · 3 rounds');
   assert.deepEqual(L(lines[4]), { title: 'Chute à 0 PV', sub: 'après 12 dégâts' });
   assert.deepEqual(L(lines[5]), { title: 'Niveau 4', sub: 'Rogue (Roublard) 4' });
@@ -113,7 +113,7 @@ test('compteurs non nuls, dans l’ordre, au pluriel', () => {
   const ctx = fakeCtx('fr');
   const list = countsList(ctx, { outings: 2, levels: 0, items: 1, defeated: 5, falls: 1, manual: 3, unknown: 9 });
   assert.deepEqual(list.map((x) => x.k), ['outings', 'items', 'defeated', 'falls', 'manual']);
-  assert.deepEqual(list.map((x) => x.text), ['2 sorties', '1 objet magique', '5 ennemis vaincus', '1 chute à 0 PV', '3 lignes écrites à la main']);
+  assert.deepEqual(list.map((x) => x.text), ['2 expéditions', '1 objet magique', '5 ennemis vaincus', '1 chute à 0 PV', '3 lignes écrites à la main']);
   assert.deepEqual(countsList(ctx, null), []);
   assert.ok(COUNT_KEYS.every((k) => fr.fr[`chr.c.${k}`] && fr.en[`chr.c.${k}`]));
 });

@@ -112,7 +112,7 @@ export default {
   'claude.open': 'Open Claude',
   'claude.name': 'Claude',
   'claude.intro': 'Claude can help you at the table, never seeing more than you do.',
-  'claude.connector': 'The Claude connector links your Claude account to the Grimoire: ask it about your notes, the rules or a session recap.',
+  'claude.connector': 'The Claude connector links your Claude account to the Grimoire: ask it about your notes, the rules or a session summary.',
   'claude.inapp': 'The in-app assistant is coming here soon.',
 
   'vis.private': 'Private',

@@ -225,7 +225,7 @@ const K = {
   'wiki.links.removed': ['Lien retiré.', 'Link removed.'],
   'wiki.backlinks.title': ['Cité dans…', 'Mentioned in…'],
   'wiki.backlinks.none': ['Aucune fiche ne cite encore celle-ci.', 'No page mentions this one yet.'],
-  'wiki.cite.copy': ['Copier un lien à coller dans une autre fiche', 'Copy a link to paste into another page'],
+  'wiki.cite.copy': ['Copier un lien pour une autre fiche', 'Copy a link to paste into another page'],
   'wiki.pick.title': ['Choisir une fiche', 'Pick a page'],
   'wiki.pick.label': ['Chercher une fiche', 'Find a page'],
   'wiki.pick.placeholder': ['Tape un nom…', 'Type a name…'],

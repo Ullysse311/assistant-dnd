@@ -106,7 +106,7 @@ export default {
     'liens.install.desktop.how': 'click the install icon on the right of the address bar.',
     'liens.prev.title': 'Previously…',
     'liens.prev.none': 'No session has ended yet: you are right on time.',
-    'liens.prev.noRecap': 'No written recap for this session.',
+    'liens.prev.noRecap': 'No written summary for this session.',
     'liens.guest.readOnly': 'Read-only',
     'liens.guest.combat': 'Combat in progress',
     'liens.guest.combatNow': '{name}: round {round}.',

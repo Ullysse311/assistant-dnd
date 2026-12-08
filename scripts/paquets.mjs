@@ -11,6 +11,10 @@
 //   éparpillé en dizaines de petits morceaux que la page devrait demander l'un après l'autre.
 // - analyser() lit la carte d'esbuild (metafile) : fichiers à mettre en cache hors ligne, morceaux à précharger,
 //   et vues à la demande qui finissent malgré tout dans le socle (importées par un écran ou un module du socle).
+// - 3.0 (UX13, client trois fois plus léger) : le socle ne garde que la coquille et les écrans publics (connexion,
+//   invitation, liens des courriels : « auth: false ») ; les autres écrans ordinaires forment le « noyau de campagne »
+//   (src/views/_noyau.js, généré ; chargé par src/noyau.js après la connexion, ou tout de suite quand une session est
+//   probable), et chaque vue à la demande importe aussi le noyau (greffon) pour que le code commun y reste en un morceau.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -90,6 +94,7 @@ export function navKeysOutside(source) {
  */
 export function registryCode(dir, items) {
   const name = (i) => `m${i}`;
+  items = items.filter((it) => !it.noyau);
   const lines = items.map((it, i) => (it.lazy
     ? `const ${name(i)} = { ...${it.lazy}, load: () => import('${it.path}') };`
     : `import ${name(i)} from '${it.path}';`));
@@ -98,6 +103,35 @@ export function registryCode(dir, items) {
     + (n ? `// ${n} vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).\n` : '')
     + lines.join('\n') + (items.length ? '\n' : '')
     + `\nexport default [${items.map((_, i) => name(i)).join(', ')}];\n`;
+}
+
+/**
+ * Vue publique (3.0, UX13) : écran ouvert sans session (« auth: false » au premier niveau de « export default { … } » :
+ * connexion, invitation, mot de passe oublié, liens des courriels). Elle reste dans le socle ; les autres vues
+ * ordinaires vont au noyau de campagne.
+ */
+export function isPublicView(source) {
+  const m = /^export default \{(.*)$/m.exec(source);
+  if (!m) return false;
+  const lines = [m[1], ...source.slice(m.index + m[0].length + 1).split('\n')];
+  for (const [i, line] of lines.entries()) {
+    if (i > 0 && /^\}/.test(line)) break;
+    if (i > 0 && !/^ {2}[A-Za-z_$.]/.test(line)) continue;
+    if (/(^\s*|[{,]\s*)auth\s*:\s*false\b/.test(topLevel(line))) return true;
+    if (i === 0 && /\}\s*;?\s*$/.test(topLevel(line))) break;
+  }
+  return false;
+}
+
+/**
+ * Texte du noyau de campagne généré (src/views/_noyau.js) : les vues ordinaires qui ne sont pas publiques, importées
+ * statiquement (un seul morceau, chargé après la connexion par src/noyau.js).
+ */
+export function noyauCode(items) {
+  const list = items.filter((it) => it.noyau);
+  return `// Généré par scripts/build.mjs : ne pas modifier à la main.\n// Noyau de campagne (3.0, UX13) : les écrans ordinaires qui demandent une session, chargés ensemble après la connexion\n// (src/noyau.js). Les écrans publics (« auth: false ») restent dans le socle, les vues « export const lazy » à part.\n`
+    + list.map((it, i) => `import m${i} from '${it.path}';`).join('\n') + (list.length ? '\n' : '')
+    + `\nexport default [${list.map((_, i) => `m${i}`).join(', ')}];\n`;
 }
 
 /**
@@ -122,16 +156,21 @@ export function dynamicTargets(srcDir) {
  * Greffon esbuild : chaque vue à la demande (et chaque module chargé par import()) importe main.js, pour que tout le
  * code commun reste dans le socle.
  */
-export function socleImport(mainFile, lazyFiles) {
+export function socleImport(mainFile, lazyFiles, { noyau = null, sansNoyau = [] } = {}) {
   const set = new Set([...lazyFiles].map((f) => path.resolve(f)));
+  const sans = new Set([...sansNoyau, ...(noyau ? [noyau] : [])].map((f) => path.resolve(f)));
+  const spec = (from, to) => { const rel = path.relative(path.dirname(from), to).split(path.sep).join('/'); return JSON.stringify(rel.startsWith('.') ? rel : `./${rel}`); };
   return {
     name: 'gdg-socle',
     setup(build) {
       build.onLoad({ filter: /\.js$/ }, (args) => {
-        if (!set.has(path.resolve(args.path))) return null;
-        const rel = path.relative(path.dirname(args.path), mainFile).split(path.sep).join('/');
+        const file = path.resolve(args.path);
+        if (!set.has(file)) return null;
         const src = fs.readFileSync(args.path, 'utf8');
-        return { contents: `import ${JSON.stringify(rel.startsWith('.') ? rel : `./${rel}`)};\n${src}`, loader: 'js', resolveDir: path.dirname(args.path) };
+        // 3.0 (UX13) : une vue à la demande (non publique) importe aussi le noyau de campagne : le code qu'elle partage
+        // avec les écrans ordinaires reste dans le morceau du noyau au lieu d'être éparpillé
+        const head = `import ${spec(args.path, mainFile)};\n` + (noyau && !sans.has(file) ? `import ${spec(args.path, noyau)};\n` : '');
+        return { contents: head + src, loader: 'js', resolveDir: path.dirname(args.path) };
       });
     },
   };
@@ -142,7 +181,7 @@ export function socleImport(mainFile, lazyFiles) {
  * lazyFiles : chemins des vues à la demande. Rend { entry, files, preload, socle: {octets, fichiers},
  * lazy: [{ id, file, octets }], lazyInSocle: [{ file, by }] } (chemins relatifs à dist, séparateur « / »).
  */
-export function analyser(metafile, { dist, root = process.cwd(), lazyFiles = [] }) {
+export function analyser(metafile, { dist, root = process.cwd(), lazyFiles = [], noyauFile = null }) {
   const rel = (k) => path.relative(dist, path.resolve(root, k)).split(path.sep).join('/');
   const outs = Object.entries(metafile.outputs).filter(([k]) => !k.endsWith('.map'));
   const byRel = new Map(outs.map(([k, v]) => [rel(k), v]));
@@ -175,11 +214,28 @@ export function analyser(metafile, { dist, root = process.cwd(), lazyFiles = [] 
   const files = outs.map(([k]) => rel(k)).filter((r) => /\.(js|css)$/.test(r)).sort();
   let octets = 0;
   for (const r of socle) octets += byRel.get(r)?.bytes || 0;
+  // 3.0 (UX13) : noyau de campagne (son entrée et ses imports statiques, hors socle) et, pour chaque vue à la demande, les
+  // morceaux à demander en même temps qu'elle (hors socle et noyau) : la page les précharge d'un coup, sans cascade
+  const closure = (r, acc = new Set()) => {
+    if (acc.has(r)) return acc;
+    acc.add(r);
+    for (const i of byRel.get(r)?.imports || []) if (i.kind === 'import-statement') closure(rel(i.path), acc);
+    return acc;
+  };
+  let noyau = null;
+  const noyauOut = noyauFile && outs.find(([, v]) => v.entryPoint && path.resolve(root, v.entryPoint) === path.resolve(noyauFile));
+  if (noyauOut) {
+    const fichiers = [...closure(rel(noyauOut[0]))].filter((r) => !socle.has(r));
+    noyau = { entry: rel(noyauOut[0]), files: fichiers.sort(), octets: fichiers.reduce((n, r) => n + (byRel.get(r)?.bytes || 0), 0) };
+  }
+  const dejaLa = new Set([...socle, ...(noyau?.files || [])]);
+  for (const l of lazy) l.files = [...closure(l.file)].filter((r) => !dejaLa.has(r)).sort();
   return {
     entry: entryRel,
     files,
     preload: [...socle].filter((r) => r !== entryRel).sort(),
     socle: { octets, fichiers: socle.size },
+    noyau,
     lazy,
     lazyInSocle,
   };

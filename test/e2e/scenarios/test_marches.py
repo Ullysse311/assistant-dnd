@@ -79,7 +79,7 @@ def maybe_publish_confirm(p):
         confirm_top(p)
 
 
-FRENCH = ['Personnages', 'Attribuer', 'Choisir', 'Motif', 'Soirée', 'Écran de table', 'Révoquer', 'Bonus du MJ', 'Prendre', 'Donner', 'Chroniqueur', 'Équité']
+FRENCH = ['Personnages', 'Attribuer', 'Choisir', 'Motif', 'Session jouée', 'Écran de table', 'Révoquer', 'Bonus du MJ', 'Prendre', 'Donner', 'Chroniqueur', 'Équité']
 
 
 def no_french(p, label):
@@ -356,7 +356,7 @@ def t_report(b):
     pr.locator('details.mh-equity summary').click()
     settle(pr, 300)
     eq = pr.inner_text('details.mh-equity')
-    assert 'Équité des sorties' in eq and 'sortie' in eq, eq
+    assert 'Équité des expéditions' in eq and 'expédition' in eq, eq
     no_overflow(pr, 'équité 390')
     snap(pr, 'equite_fr_390_tobin', full=True)
     view(pn, 'expeditions')

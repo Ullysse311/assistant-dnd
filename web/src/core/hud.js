@@ -9,15 +9,15 @@
    - setHudHooks({ act, conditions }) : la vue qui sait écrire une fiche (views/fiche.js) fournit l'action du moteur
      de règles (act(ctx, character, action, args, o) avec toast et annulation) et le choix des états ;
    - hudCharacter(ctx, pick) : personnage à montrer (pick(ctx) d'abord, sinon le personnage actif), s'il est à moi.
-   Aucune règle ici : toutes les valeurs viennent de derive() (moteur partagé). */
-import { derive, concentrationLabel, CONDITIONS } from '../../../shared/rules/index.js';
+   Aucune règle ici : toutes les valeurs viennent de derive() (moteur partagé). 3.0 (UX13) : le moteur de règles n'est
+   plus dans le socle (écran de connexion léger) ; le noyau de campagne (src/noyau.js) le branche par setHudRules()
+   avant le premier écran de campagne. */
 import { t, th, termText } from './i18n.js';
 import { icon, conditionIcon } from './icons.js';
 import { esc } from './util.js';
 import { href, go } from './router.js';
 import { openHpPad, hpAction } from './hppad.js';
 import { form } from './dom.js';
-import { wildFormOf, creatureName } from '../../../shared/creatures.js';
 
 /** Espaces où le bandeau s'affiche (Combat fait partie de « Ce soir »). */
 export const hudSpaces = ['soir', 'perso'];
@@ -25,6 +25,9 @@ export const hudSpaces = ['soir', 'perso'];
 const hooks = { act: null, conditions: null };
 /** Branche l'écriture d'une fiche (act) et le choix des états (conditions) : appelé par views/fiche.js. */
 export function setHudHooks(o = {}) { Object.assign(hooks, o); }
+/** Moteur de règles du bandeau : { derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName } (src/noyau.js). */
+let R = null;
+export function setHudRules(r) { R = r || null; }
 
 /** Personnage à montrer : celui que la vue désigne (pick), sinon le personnage actif ; seulement s'il est à moi. */
 export function hudCharacter(ctx, pick) {
@@ -40,7 +43,8 @@ const pct = (n, max) => (max ? Math.max(0, Math.min(100, Math.round((100 * n) / 
 
 /** HTML du bandeau. o.key : clé de réconciliation (morph). */
 export function hudHtml(ctx, c, { key = 'hud' } = {}) {
-  if (!c?.sheet) return '';
+  if (!c?.sheet || !R) return '';
+  const { derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName } = R;
   let d;
   try { d = derive(c.sheet); } catch (e) { return ''; }
   // campagne archivée : lecture seule, rien ne se touche (revue de l'interface, 2.10)

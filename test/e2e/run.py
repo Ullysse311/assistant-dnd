@@ -50,6 +50,12 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def translate_path(self, path):
+        # page d'accueil : dist/index.html comme le vrai serveur (préchargements et, 3.0, manifeste des paquets : sans lui,
+        # ni les feuilles du noyau et des écrans ni les thèmes ne seraient chargés)
+        if path.split('?')[0] in ('/', '/index.html'):
+            built = os.path.join(DIST or os.path.join(lib.ROOT, 'web', 'dist'), 'index.html')
+            if os.path.exists(built):
+                return built
         # /lang/fr.json : dictionnaire d'interface (comme la route du vrai serveur)
         m = re.match(r'^/lang/(fr|en)\.json$', path.split('?')[0])
         if m:

@@ -421,7 +421,7 @@ def t_ia_tableau(b):
         cc = f'li[data-key="cc-{cid}"]'
         pj.click(f'{cc} > details > summary'); settle(pj, 300)
         facts = pj.inner_text(f'{cc} [data-key="cc-facts"]')
-        assert 'Dernière soirée' in facts and 'Dernière activité' in facts, facts
+        assert 'Dernière session' in facts and 'Dernière activité' in facts, facts
         pj.click(f'{cc} [data-a="cv-adm-quota"]')
         pj.wait_for_selector(f'{TOP} #f-aiCostCents', timeout=5000); settle(pj, 200)
         pj.fill(f'{TOP} #f-aiCostCents', 'beaucoup')
@@ -441,7 +441,7 @@ def t_ia_tableau(b):
         section(pj, 'admin')
         pj.wait_for_selector('[data-key="ad-dash"] .cpt-tile', timeout=8000); settle(pj, 300)
         dash = pj.inner_text('[data-key="ad-dash"]')
-        for frag in ['Actifs (30 jours)', 'Campagnes', 'Base de données', 'Soirées par mois', 'Coût estimé de l’IA partagée par mois']:
+        for frag in ['Actifs (30 jours)', 'Campagnes', 'Base de données', 'Sessions par mois', 'Coût estimé de l’IA partagée par mois']:
             assert frag in dash, (frag, dash)
         assert int(pj.inner_text('[data-key="ad-dash"] [data-key="ta"] .cpt-tile-v')) >= 2
         assert pj.locator('[data-key="ch-sessions"] li.cpt-bar').count() == 12

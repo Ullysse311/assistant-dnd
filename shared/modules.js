@@ -21,7 +21,7 @@ export const MODULES = Object.freeze([
   // ---- famille West Marches
   { id: 'expeditions', wm: true, name: { fr: 'Expéditions', en: 'Expeditions' },
     views: ['expeditions'], widgets: ['expeditions'], types: ['expedition'], tools: ['expedition_report_context'], notifs: ['expedition', 'chronicle', 'exp_gm', 'handover'] },
-  { id: 'equite', wm: true, parent: 'expeditions', name: { fr: 'Équité des sorties', en: 'Expedition fairness' } },
+  { id: 'equite', wm: true, parent: 'expeditions', name: { fr: 'Équité des expéditions', en: 'Expedition fairness' } },
   { id: 'dispos', wm: true, name: { fr: 'Disponibilités', en: 'Availability' },
     views: ['dispos'], widgets: ['dispos'], types: ['calendar'] },
   { id: 'region', wm: true, name: { fr: 'Carte de région vivante', en: 'Living region map' } },
@@ -44,7 +44,7 @@ export const MODULES = Object.freeze([
   // 2.8 (J7) : chronique de chaque personnage (vue, section de la fiche, annexe du livre, lien du Panthéon, impression)
   { id: 'chronique', name: { fr: 'Chronique des personnages', en: 'Character chronicles' }, views: ['chronique'] },
   // 2.9 (M10) : plan de séance en scènes (vue Scènes, panneau « Scène en cours » de l'écran du MJ, type « plan »)
-  { id: 'scenes', name: { fr: 'Plan de séance en scènes', en: 'Scene-by-scene session plan' }, views: ['scenes'], panels: ['scene'], types: ['plan'] },
+  { id: 'scenes', name: { fr: 'Plan de session en scènes', en: 'Scene-by-scene session plan' }, views: ['scenes'], panels: ['scene'], types: ['plan'] },
   { id: 'citations', name: { fr: 'Citations', en: 'Quotes' }, views: ['citations'], widgets: ['citations'], types: ['quote'] },
   // 2.9 (M11) : ambiance sonore sur l'écran de table (fichiers audio du MJ, ambiances, pilotage depuis le téléphone)
   { id: 'ambiance', name: { fr: 'Ambiance sonore', en: 'Ambient sound' }, views: ['ambiance'], types: ['ambiance'] },

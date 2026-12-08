@@ -62,9 +62,9 @@ def t_spaces_phone(b):
         assert len(seg) == 3 and seg[1].endswith('*'), seg
         snap(p, 'fd_trophees_390')
         no_overflow(p, 'trophées')
-        # Prochaines sorties : Expéditions + Disponibilités
+        # Expéditions à venir : Expéditions + Disponibilités
         view(p, 'dispos')
-        assert bar(p)[3] == 'marches*' and 'Prochaines sorties*' in stabs(p), (bar(p), stabs(p))
+        assert bar(p)[3] == 'marches*' and 'Expéditions à venir*' in stabs(p), (bar(p), stabs(p))
         assert p.locator('#subnav .sseg').count() == 2
         # adresse d'un espace : le dernier écran ouvert dans cet espace
         go(p, f'#/c/{c}/compagnie'); settle(p, 800)

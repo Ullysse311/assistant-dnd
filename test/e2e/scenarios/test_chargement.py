@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Chantier T2 (2.7) « chargement plus rapide au téléphone » : client découpé par esbuild. Ce soir et la fiche arrivent
-avec le premier paquet (le « socle », précompressé) ; les écrans rares (carte, réglages, base commune…) se chargent à la
+"""Chantier T2 (2.7) « chargement plus rapide au téléphone » : client découpé par esbuild. 3.0 (UX13) : le socle ne porte
+plus que la coquille et les écrans publics (moins de 600 Ko) ; Ce soir et la fiche arrivent avec le noyau de campagne
+(précompressé, préchargé d'un coup) ; les écrans rares (carte, réglages, base commune…) se chargent à la
 demande, avec un squelette ; hors ligne, un écran jamais ouvert s'ouvre quand même (tous les morceaux sont mis en cache
 par le service worker après la première visite) ; sinon un message clair avec « Réessayer ». Téléphone (390 × 844) en
 français, PC (1366 × 900) en anglais sans un mot de français."""
@@ -19,6 +20,13 @@ def chunks(p):
     return p.evaluate("""() => Object.fromEntries(performance.getEntriesByType('resource')
       .filter((e) => new URL(e.name).pathname.startsWith('/dist/') && e.name.endsWith('.js'))
       .map((e) => [new URL(e.name).pathname.replace(/^\\/dist\\//, '').replace(/-[A-Z0-9]{8}\\.js$/, ''), [e.encodedBodySize, e.decodedBodySize]]))""")
+
+
+def fichiers(p):
+    """Fichiers du client chargés par la page, avec leur empreinte : { chemin sous dist/: (octets transférés, octets décodés) }."""
+    return p.evaluate("""() => Object.fromEntries(performance.getEntriesByType('resource')
+      .filter((e) => new URL(e.name).pathname.startsWith('/dist/'))
+      .map((e) => [new URL(e.name).pathname.replace(/^\\/dist\\//, ''), [e.encodedBodySize, e.decodedBodySize]]))""")
 
 
 def clean(p, *extra):
@@ -45,14 +53,18 @@ def t_socle(b):
         assert v in bj['lazy'], (v, bj['lazy'])
     got = chunks(p)
     assert not any(k.startswith('chunks/carte') or k.startswith('chunks/settings') for k in got), sorted(got)
-    # le socle (préchargé par index.html) arrive compressé (Brotli du serveur, ou gzip de Caddy en production)
-    socle = [k for k in got if k.startswith('chunks/chunk')]
-    assert socle, sorted(got)
-    enc, dec = got[socle[0]]
-    assert dec > 500_000 and enc < dec / 2.5, (socle[0], enc, dec)
+    # les morceaux arrivent compressés (Brotli du serveur, ou gzip de Caddy en production) ; 3.0 : le socle (préchargé
+    # par index.html) tient sous 600 Ko, le gros du code (noyau de campagne) vient ensuite, préchargé d'un coup
+    tous = fichiers(p)
+    gros = max((k for k in tous if k.endswith('.js')), key=lambda k: tous[k][1])
+    enc, dec = tous[gros]
+    assert dec > 300_000 and enc < dec / 2.5, (gros, enc, dec)
+    socle = sum(tous.get(f, (0, 0))[1] for f in [bj['entry']] + bj['preload'])
+    assert 0 < socle < 600 * 1024, socle
+    assert all(f in tous for f in bj['noyau']), (bj['noyau'], sorted(tous))
     assert p.locator('link[rel="modulepreload"]').count() >= 1
     shot(p, 'ch_soir_390')
-    # la fiche : dans le socle aussi
+    # la fiche : dans le noyau aussi
     go(p, f'#/c/{cid(p)}/fiche'); wait_view(p, 'fiche')
     assert p.locator('#view .lazy-wait, #view .lazy-fail').count() == 0
     assert not any(k.startswith('chunks/carte') for k in chunks(p))

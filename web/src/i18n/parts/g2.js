@@ -405,7 +405,7 @@ const fr = {
   'g2.xp.addHint': 'Note ici l’XP annoncée par ton MJ à la table (un nombre négatif corrige une erreur). L’XP attribuée depuis l’écran du MJ arrive toute seule.',
   'g2.xp.badAmount': 'Un nombre entier différent de 0.',
   'g2.xp.by': 'par {name}',
-  'g2.xp.session': 'séance {n}',
+  'g2.xp.session': 'session {n}',
   'g2.xp.remove': 'Retirer la ligne ({n} XP)',
   'g2.xp.empty': 'Aucune XP notée pour l’instant.',
   // chantier R2 : choix de création et de montée de niveau, sorts d'aptitude, états qui empêchent de lancer un sort

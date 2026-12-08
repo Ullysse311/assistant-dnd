@@ -1,0 +1,5 @@
+{
+ "v": 1,
+ "_": "Empreintes (SHA-256) des captures de référence de QA9, gardées hors du dépôt (GRIMOIRE_CAPTURES, par défaut ../captures-reference). Réécrit par « python3 test/forge/lib/affichage.py --references », seulement sur accord du propriétaire du dépôt ; vide tant que les références n'ont pas été prises (après la fusion du lot 2).",
+ "captures": {}
+}

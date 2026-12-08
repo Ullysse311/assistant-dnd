@@ -2,7 +2,7 @@
 const fr = {
   'outils.srd.f.lists': 'Listes',
   'espace.type.list': 'Liste de règles',
-  'ls.hint': 'Sorts préparés, achats prévus, monstres de la soirée… Une liste est privée ; la pastille la partage avec le MJ ou la table.',
+  'ls.hint': 'Sorts préparés, achats prévus, monstres de la session… Une liste est privée ; la pastille la partage avec le MJ ou la table.',
   'ls.new': 'Nouvelle liste',
   'ls.create': 'Créer la liste',
   'ls.name': 'Nom de la liste',
@@ -21,7 +21,7 @@ const fr = {
   'ls.all': 'Toutes les listes',
   'ls.missing': 'absente de la version de règles',
   'ls.note': 'Note',
-  'ls.notePh': 'Préparé, à acheter à Port-Sable, pour la séance 12…',
+  'ls.notePh': 'Préparé, à acheter à Port-Sable, pour la session 12…',
   'ls.noteOf': 'Note pour {name}',
   'ls.remove': 'Retirer de la liste',
   'ls.removeOf': 'Retirer {name} de la liste',

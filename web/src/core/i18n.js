@@ -8,6 +8,7 @@
      srdTerm(obj) pour une donnée SRD ({ n | name | en, fr }).
    - fmtDate / fmtNum / fmtRel : formats fr-FR ou en-GB. setLang() met à jour <html lang> et redessine. */
 import { esc } from './util.js';
+import { manifeste, texteDe } from './paquets.js';
 
 /* global __BUILD__ */
 // Dictionnaires chargés à la demande : seule la langue utilisée est téléchargée (/lang/<langue>.json, copie de
@@ -23,16 +24,98 @@ const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const dictBuilds = {};
 /** Vrai si un dictionnaire chargé vient d'une autre version que ce programme (mise à jour en cours) : main.js recharge alors la page une fois. */
 export const staleDict = () => BUILD !== 'dev' && Object.values(dictBuilds).some((b) => b && b !== BUILD);
-const get = (url) => fetch(url).then((r) => {
+/** Réponse déjà demandée par l'amorce (scripts/decoupage.mjs) pour ce fichier, une seule fois ; sinon une vraie requête. */
+function fetchAmorce(url) {
+  const a = typeof window !== 'undefined' ? window.__gdgAmorce : null;
+  const p = a?.pret?.[url];
+  if (p) { delete a.pret[url]; return p.catch(() => fetch(url)); }
+  return fetch(url);
+}
+const get = (url) => fetchAmorce(url).then((r) => {
   if (!r.ok) throw new Error(String(r.status));
   // aussi dans le cache de la coquille (celui du service worker de cette version) : l'appli redémarre hors ligne
   // dans la bonne langue, même si le service worker ne contrôlait pas encore la page
   try { if (typeof caches !== 'undefined') { const copy = r.clone(); caches.open(`gdg-shell-${BUILD}`).then((c) => c.put(url, copy)).catch(() => {}); } } catch (e) { /* navigation privée */ }
   return r.json();
 });
-/** Charge un dictionnaire (une seule fois). */
+/* 3.0 (UX13) : textes par zone. Le manifeste des paquets (core/paquets.js) donne, pour chaque langue, un fichier par zone :
+   « socle » (connexion, coquille), « noyau » (écrans de campagne ordinaires) et une par vue à la demande. L'appli ne
+   charge que les zones demandées (wantTexts : le noyau à la connexion, une vue à sa première ouverture), dans la langue
+   affichée ; changer de langue charge les mêmes zones dans l'autre. Une clé introuvable alors que tout n'est pas chargé
+   (ce qui ne devrait pas arriver : scripts/decoupage.mjs range les clés d'après le code) fait venir le dictionnaire
+   complet (/lang/<langue>.json), puis l'écran se redessine : jamais de clé brute qui reste. */
+const wanted = new Set(['socle']);
+const partsOf = { fr: new Set(), en: new Set() };
+const partLoading = {};
+const split = () => !!manifeste()?.textes;
+function loadPart(L, z) {
+  const url = texteDe(L, z);
+  if (!url || partsOf[L].has(z)) return Promise.resolve();
+  const k = `${L}:${z}`;
+  if (!partLoading[k]) {
+    partLoading[k] = get(url).then((d) => { Object.assign(DICTS[L], d || {}); partsOf[L].add(z); })
+      .catch((e) => { partLoading[k] = null; throw e; });
+  }
+  return partLoading[k];
+}
+/** Toutes les zones demandées sont-elles là dans cette langue ? */
+const ready = (L) => (split() ? [...wanted].every((z) => partsOf[L].has(z) || !texteDe(L, z)) || full[L] : Object.keys(DICTS[L]).length > 0);
+/** Demande les textes d'une zone (noyau, vue) : chargés dans la langue affichée (et dans les autres déjà ouvertes). */
+export function wantTexts(z) {
+  wanted.add(z);
+  if (!split()) return Promise.resolve();
+  // seule la langue affichée est exigée (hors ligne, l'autre langue peut manquer : elle viendra au besoin)
+  const enLigne = typeof navigator === 'undefined' || navigator.onLine !== false;
+  return Promise.all(LANGS.filter((L) => L === lang || (partsOf[L].size && enLigne)).map((L) => (L === lang ? loadPart(L, z) : loadPart(L, z).catch(() => {}))));
+}
+/** Note la langue pour le service worker (il met de côté les textes de cette langue à son installation, web/sw.js). */
+function noteLang(l) {
+  try { if (typeof caches !== 'undefined') caches.open('gdg-data-v1').then((c) => c.put('/__gdg-lang', new Response(l, { headers: { 'Content-Type': 'text/plain' } }))).catch(() => {}); } catch (e) { /* navigation privée */ }
+}
+/** Précharge au calme les textes de toutes les zones de la langue affichée (hors ligne : un écran jamais ouvert garde ses
+ *  textes ; le service worker garde les fichiers à empreinte au passage). */
+export function prefetchTexts() {
+  const m = manifeste();
+  if (!m?.textes?.[lang]) return Promise.resolve();
+  return Promise.all(Object.keys(m.textes[lang]).map((z) => fetch(texteDe(lang, z)).catch(() => null)));
+}
+/** Dictionnaires complets (tests de bout en bout : parité, mots français en anglais ; repli d'une clé introuvable). */
+export const FULL = { fr: {}, en: {} };
+const full = { fr: false, en: false };
+const fullLoading = {};
+function fetchFull(L) {
+  if (!fullLoading[L]) {
+    const v = `?v=${encodeURIComponent(BUILD)}`;
+    fullLoading[L] = get(`/lang/${L}.json${v}`).catch(() => get(`/dist/i18n-${L}.json${v}`)).then((d) => {
+      const { __build: b, ...dict } = d || {};
+      Object.assign(FULL[L], dict);
+      // d'une autre version (fichiers à empreinte de cette version déjà retirés du serveur, repli) : main.js recharge une fois
+      dictBuilds[L] = typeof b === 'string' ? b : null;
+      return { b, dict };
+    }).catch((e) => { fullLoading[L] = null; throw e; });
+  }
+  return fullLoading[L];
+}
+/** Attend les dictionnaires complets en cours de chargement (repli, tests) : main.js vérifie ensuite leur version. */
+export const fullSettled = () => Promise.allSettled(Object.values(fullLoading).filter(Boolean));
+/** Les deux dictionnaires complets dans FULL (tests), sans toucher à ce que l'appli a chargé. */
+export function loadFull() { return Promise.all(LANGS.map(fetchFull)); }
+/** Clés trouvées seulement dans le dictionnaire complet (découpage à revoir ; vérifié par les tests). */
+export const tardives = new Set();
+let rescue = null;
+function rescueMissing(L) {
+  if (rescue || full[L]) return;
+  rescue = fetchFull(L).then(({ dict }) => {
+    for (const [k, v] of Object.entries(dict)) if (!(k in DICTS[L])) DICTS[L][k] = v;
+    full[L] = true;
+    for (const fn of listeners) fn(lang);
+  }).catch(() => {}).finally(() => { rescue = null; });
+}
+
+/** Charge un dictionnaire (une seule fois) ; 3.0 : les zones demandées de cette langue. */
 export function loadLang(l) {
   const L = l === 'en' ? 'en' : 'fr';
+  if (split()) return Promise.all([...wanted].map((z) => loadPart(L, z)));
   if (Object.keys(DICTS[L]).length) return Promise.resolve();
   if (!loading[L]) {
     const v = `?v=${encodeURIComponent(BUILD)}`;
@@ -73,10 +156,11 @@ export function detectLang() {
 export function setLang(l) {
   const next = LANGS.includes(l) ? l : 'fr';
   // dictionnaire pas encore là : on le charge, puis on bascule (l'écran se redessine alors)
-  if (!Object.keys(DICTS[next]).length) { loadLang(next).then(() => setLang(next)).catch(() => {}); return; }
+  if (!ready(next)) { loadLang(next).then(() => { if (ready(next)) setLang(next); }).catch(() => {}); return; }
   if (next === lang && document.documentElement.lang === next) return;
   lang = next;
   document.documentElement.lang = next;
+  noteLang(next);
   for (const fn of listeners) fn(next);
 }
 export const onLang = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -107,6 +191,7 @@ function lookup(key) {
   if (d && key in d) return d[key];
   if (key in fr) return fr[key];
   missing.add(key);
+  if (split() && !full[lang]) { tardives.add(key); rescueMissing(lang); }
   return null;
 }
 

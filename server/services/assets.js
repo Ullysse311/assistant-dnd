@@ -9,6 +9,7 @@ import { oneOf, str } from '../lib/validate.js';
 import { assertCanCreate } from '../lib/perms.js';
 import { checkStorage } from './quotas.js';
 import { AUDIO_TYPES, isAudioMime, sniffAudio } from '../../shared/ambiance.js';
+import { lireFlou, svgFlou } from '../../shared/flou.js';
 
 export const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf', ...AUDIO_TYPES };
 // Signatures de fichiers : on ne fait pas confiance au type annoncé
@@ -29,7 +30,7 @@ export const isAudio = isAudioMime;
  * MJ seulement), toujours réservés aux MJ (visibilité « gm »), taille bornée par MAX_AUDIO_MB ; les joueurs ne les
  * entendent que diffusés par l'écran de table. Les autres fichiers : MAX_UPLOAD_MB.
  */
-export function save(ctx, actor, { buffer, name = '', visibility = 'private', audio = false }) {
+export function save(ctx, actor, { buffer, name = '', visibility = 'private', audio = false, flou = null }) {
   assertCanCreate(actor);
   if (!buffer?.length) throw bad('Fichier vide.');
   const mime = sniff(buffer);
@@ -45,7 +46,27 @@ export function save(ctx, actor, { buffer, name = '', visibility = 'private', au
   fs.writeFileSync(path.join(ctx.config.uploadsDir, id), buffer, { mode: 0o640 });
   ctx.db.prepare('INSERT INTO assets (id, campaign_id, owner_id, mime, size, sha256, name, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, actor.campaignId, actor.userId, mime, buffer.length, crypto.createHash('sha256').update(buffer).digest('hex'), str(name, { max: 200 }), oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }), now());
+  // 3.0 (VP11) : empreinte de flou calculée par le navigateur à l'envoi (shared/flou.js), rangée à côté du fichier
+  // (« <id>.flou », sans migration) ; une empreinte mal formée est ignorée (l'image s'affiche alors sans flou)
+  if (mime.startsWith('image/') && lireFlou(flou)) { try { fs.writeFileSync(flouPath(ctx, id), flou, { mode: 0o640 }); } catch { /* sans flou */ } }
   return meta(ctx, id);
+}
+/** Chemin de l'empreinte de flou d'un fichier (3.0, VP11). */
+export const flouPath = (ctx, id) => path.join(ctx.config.uploadsDir, `${id}.flou`);
+/** Retire un fichier envoyé et son empreinte de flou (absents : rien). */
+export function unlinkUpload(ctx, id) {
+  for (const f of [path.join(ctx.config.uploadsDir, id), flouPath(ctx, id)]) { try { fs.unlinkSync(f); } catch { /* déjà absent */ } }
+}
+/**
+ * Image de remplacement d'un fichier (3.0, VP11) : SVG flou d'après son empreinte, affiché pendant que l'image arrive.
+ * Mêmes droits que la lecture du fichier ; sans empreinte (image envoyée avant la 3.0, PDF) : SVG transparent.
+ */
+export function flouOf(ctx, actor, id) {
+  const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
+  if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
+  let s = null;
+  try { s = fs.readFileSync(flouPath(ctx, a.id), 'utf8'); } catch { /* sans empreinte */ }
+  return { svg: svgFlou(s), etag: crypto.createHash('sha256').update(`${a.sha256}:${s || ''}`).digest('hex').slice(0, 24) };
 }
 export function meta(ctx, id) {
   const a = ctx.db.prepare('SELECT id, campaign_id AS campaignId, owner_id AS ownerId, mime, size, name, visibility, created_at AS createdAt FROM assets WHERE id = ?').get(id);
@@ -77,7 +98,7 @@ export function remove(ctx, actor, id) {
   if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId && !actor.isGm) throw forbidden('Seul l’auteur peut supprimer ce fichier.');
   ctx.db.prepare('DELETE FROM assets WHERE id = ?').run(id);
-  try { fs.unlinkSync(path.join(ctx.config.uploadsDir, id)); } catch { /* déjà absent */ }
+  unlinkUpload(ctx, id);
   return { ok: true };
 }
 export function listMine(ctx, actor) {

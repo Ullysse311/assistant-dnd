@@ -25,7 +25,7 @@ export function packingHtml(ctx, e) {
   const status = packStatus(e.data, signupsOf(e));
   const missing = status.filter((x) => x.missing > 0).length;
   const open = OPEN.has(e.id);
-  const btn = `<button type="button" class="btn sm${open ? ' on' : ''}" data-a="pk-toggle" data-id="${esc(e.id)}" aria-expanded="${open}" aria-controls="pk-${esc(e.id)}">${ctx.icon('bag')}<span>${th('pack.title')}</span>${missing ? `<span class="pill warn">${th('pack.missingN', { n: missing })}</span>` : `<span class="pill ok">${th('pack.ready')}</span>`}</button>`;
+  const btn = `<button type="button" class="btn sm${open ? ' on' : ''}" data-a="pk-toggle" data-id="${esc(e.id)}" aria-expanded="${open}"${open ? ` aria-controls="pk-${esc(e.id)}"` : ''}>${ctx.icon('bag')}<span>${th('pack.title')}</span>${missing ? `<span class="pill warn">${th('pack.missingN', { n: missing })}</span>` : `<span class="pill ok">${th('pack.ready')}</span>`}</button>`;
   return `<div class="pk" data-key="pk-${esc(e.id)}">${btn}${open ? panel(ctx, e) : ''}</div>`;
 }
 

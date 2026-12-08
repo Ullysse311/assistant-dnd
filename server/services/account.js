@@ -209,7 +209,8 @@ async function erase(ctx, u) {
       lang = 'fr', prefs = '{}', disabled = 1, last_seen_at = NULL, deleted_at = ? WHERE id = ?`).run(formerUsername(ctx), FORMER_NAME.fr, t, uid);
     return c;
   })();
-  for (const id of files) { try { fs.unlinkSync(path.join(ctx.config.uploadsDir, id)); } catch { /* déjà absent */ } }
+  // fichier et son empreinte de flou (3.0, « <id>.flou »)
+  for (const id of files) for (const f of [id, `${id}.flou`]) { try { fs.unlinkSync(path.join(ctx.config.uploadsDir, f)); } catch { /* déjà absent */ } }
   revokeDisplays(ctx, uid);
   dropDeadInvites(ctx, campaignIds); // QR code d'une invitation qu'il avait émise : quitte l'écran de table
   ctx.hub?.dropUserEverywhere(uid);

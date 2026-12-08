@@ -8,7 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lazyMeta, navKeysOutside, dynamicTargets, registryCode, indexHtml, analyser, precompress, dropCompressed, staleChunks } from '../../scripts/paquets.mjs';
+import { lazyMeta, navKeysOutside, dynamicTargets, registryCode, noyauCode, isPublicView, socleImport, indexHtml, analyser, precompress, dropCompressed, staleChunks } from '../../scripts/paquets.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -58,6 +58,44 @@ test('registryCode : import statique pour une vue ordinaire, import() pour une v
   assert.doesNotMatch(registryCode('widgets', [{ path: './w.js', lazy: null }]), /à la demande/);
 });
 
+test('3.0 (UX13) : vue publique (« auth: false » au premier niveau) au socle, autre vue ordinaire au noyau de campagne', () => {
+  assert.equal(isPublicView("export default {\n  id: 'login',\n  scope: 'global',\n  auth: false,\n  render() {},\n};\n"), true);
+  assert.equal(isPublicView("export default { id: 'reset', auth: false, render };\n"), true);
+  assert.equal(isPublicView("export default {\n  id: 'fiche',\n  render(ctx) { return x({ auth: false }); },\n};\n"), false, 'objet imbriqué : ne compte pas');
+  assert.equal(isPublicView("export default {\n  id: 'fiche',\n  render,\n};\nconst o = {\n  auth: false,\n};\n"), false, 'après la fin de l’objet');
+  assert.equal(isPublicView('const x = 1;'), false);
+  const items = [{ path: './login.js', lazy: null, noyau: false }, { path: './fiche.js', lazy: null, noyau: true }, { path: './carte.js', lazy: "{ id: 'carte' }", noyau: false }];
+  const idx = registryCode('views', items);
+  assert.match(idx, /import m0 from '\.\/login\.js';/);
+  assert.doesNotMatch(idx, /fiche\.js/, 'un écran du noyau n’est pas dans l’index du socle');
+  assert.match(idx, /import\('\.\/carte\.js'\)/);
+  const noy = noyauCode(items);
+  assert.match(noy, /import m0 from '\.\/fiche\.js';/);
+  assert.match(noy, /export default \[m0\];/);
+  assert.doesNotMatch(noy, /login|carte/);
+  // les vues du dépôt : connexion, invitation et liens des courriels sont publiques ; fiche et tableau de bord non
+  const dir = path.join(ROOT, 'web/src/views');
+  for (const f of ['login.js', 'invite.js', 'oubli.js', 'reset.js', 'courriel.js', 'desinscription.js']) assert.ok(isPublicView(fs.readFileSync(path.join(dir, f), 'utf8')), f);
+  for (const f of ['fiche.js', 'dashboard.js', 'campaigns.js', 'double-auth.js']) assert.ok(!isPublicView(fs.readFileSync(path.join(dir, f), 'utf8')), f);
+});
+
+test('socleImport : une vue à la demande importe main.js et le noyau, sauf l’écran public et le faux serveur', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gdg-socle-'));
+  try {
+    const f = (n, c = 'export default 1;\n') => { const p = path.join(dir, n); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, c); return p; };
+    const main = f('main.js'), noyau = f('noyau.js'), carte = f('views/carte.js'), tv = f('views/tv.js'), mock = f('core/mock.js');
+    const plug = socleImport(main, [carte, tv, mock, noyau], { noyau, sansNoyau: [tv, mock] });
+    const loads = [];
+    plug.setup({ onLoad: (o, fn) => loads.push(fn) });
+    const head = (p) => loads[0]({ path: p }).contents.split('\n').filter((l) => l.startsWith('import')).join('|');
+    assert.equal(head(carte), 'import "../main.js";|import "../noyau.js";');
+    assert.equal(head(tv), 'import "../main.js";');
+    assert.equal(head(mock), 'import "../main.js";');
+    assert.equal(head(noyau), 'import "./main.js";', 'le noyau ne s’importe pas lui-même');
+    assert.equal(loads[0]({ path: path.join(dir, 'autre.js') }), null);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('indexHtml : préchargement des morceaux du socle juste après app.js ; balise absente → erreur', () => {
   const html = '<head>\n<script type="module" src="dist/app.js"></script>\n</head>';
   const out = indexHtml(html, ['chunks/chunk-ABC.js']);
@@ -88,7 +126,9 @@ test('analyser : socle (entrée + imports statiques), vues à la demande, vue re
   assert.equal(r.entry, 'app.js');
   assert.deepEqual(r.preload, ['chunks/chunk-S.js']);
   assert.deepEqual(r.socle, { octets: 1060, fichiers: 2 });
-  assert.deepEqual(r.lazy, [{ id: 'carte', file: 'chunks/carte-X.js', octets: 300 }]);
+  // 3.0 : files = morceaux à demander avec la vue (hors socle et noyau), pour les précharger d'un coup
+  assert.deepEqual(r.lazy, [{ id: 'carte', file: 'chunks/carte-X.js', octets: 300, files: ['chunks/carte-X.js'] }]);
+  assert.equal(r.noyau, null, 'sans noyau de campagne déclaré');
   assert.deepEqual(r.lazyInSocle, [{ file: 'regles.js', by: ['web/src/widgets/regles.js'] }]);
   assert.ok(!r.files.some((f) => f.endsWith('.map')), 'cartes des sources hors de la liste hors ligne');
   assert.ok(r.files.includes('chunks/carte-X.js') && r.files.includes('app.js'));
@@ -145,16 +185,46 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
       const rel = path.relative(dist, path.resolve(ROOT, k)).split(path.sep).join('/');
       if (rel === b.entry || b.preload.includes(rel)) for (const input of Object.keys(v.inputs)) socle.add(input.replace(/^.*web\/src\//, ''));
     }
-    for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'core/shell.js']) assert.ok(socle.has(f), `dans le socle : ${f}`);
-    for (const f of ['views/_perso-niveau.js', 'views/_perso-creation.js', 'views/carte.js', 'views/settings.js']) assert.ok(!socle.has(f), `hors du socle : ${f}`);
+    // 3.0 (UX13) : le socle = la coquille et les écrans publics ; Ce soir, la fiche et le moteur de règles sont au noyau
+    for (const f of ['core/shell.js', 'core/app.js', 'views/login.js', 'views/invite.js']) assert.ok(socle.has(f), `dans le socle : ${f}`);
+    for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'core/mock.js', 'views/_perso-niveau.js', 'views/_perso-creation.js', 'views/carte.js', 'views/settings.js']) assert.ok(!socle.has(f), `hors du socle : ${f}`);
+    assert.ok(![...socle].some((f) => f.includes('shared/rules/')), 'le moteur de règles n’est pas dans le socle');
+    const noyau = new Set();
+    for (const [k, v] of Object.entries(meta.outputs)) {
+      const rel = path.relative(dist, path.resolve(ROOT, k)).split(path.sep).join('/');
+      if (b.noyau.includes(rel)) for (const input of Object.keys(v.inputs)) noyau.add(input.replace(/^.*web\/src\//, ''));
+    }
+    for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'views/campaigns.js', 'widgets/des.js']) assert.ok(noyau.has(f), `dans le noyau : ${f}`);
     for (const f of b.files) assert.ok(fs.existsSync(path.join(dist, f)), `fichier listé absent : ${f}`);
+    for (const f of [...b.textes.fr, ...b.textes.en]) assert.ok(fs.existsSync(path.join(dist, f)), `textes absents : ${f}`);
     assert.ok(b.files.includes('app.js') && b.files.includes('app.css'));
-    // les écrans lourds et rarement ouverts sont à la demande ; Ce soir et la fiche restent dans le socle
+    // les écrans lourds et rarement ouverts sont à la demande ; Ce soir et la fiche sont au noyau
     for (const id of ['carte', 'combat', 'ecran-mj', 'rencontres', 'generateurs', 'preparation', 'settings', 'tv', 'imprimer']) assert.ok(b.lazy.includes(id), `à la demande : ${id}`);
-    for (const id of ['dashboard', 'fiche', 'login', 'campaigns']) assert.ok(!b.lazy.includes(id), `dans le socle : ${id}`);
+    for (const id of ['dashboard', 'fiche', 'login', 'campaigns']) assert.ok(!b.lazy.includes(id), `pas à la demande : ${id}`);
+    // le socle tient sous 600 Ko (UX13 : 1,7 Mo en 2.13)
+    const octets = [b.entry, ...b.preload].reduce((n, f) => n + fs.statSync(path.join(dist, f)).size, 0);
+    assert.ok(octets < 2 * 600 * 1024, `socle (non minifié : environ deux fois la taille livrée) : ${octets} octets`);
     assert.ok(b.preload.length >= 1);
     const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
     for (const p of b.preload) assert.ok(html.includes(`<link rel="modulepreload" href="dist/${p}">`), p);
+    // manifeste des paquets dans la page : noyau, vues, thèmes, textes par langue
+    const m = JSON.parse(/<script type="application\/json" id="gdg-paquets">([\s\S]*?)<\/script>/.exec(html)[1]);
+    assert.equal(m.v, 1);
+    assert.deepEqual(m.noyau.js, b.noyau);
+    assert.ok(m.vues.carte.js[0].startsWith('chunks/carte-'));
+    assert.ok(m.textes.fr.socle && m.textes.en.socle && m.textes.fr.noyau);
+    assert.deepEqual(m.themes.registre, [], 'le thème de index.html est dans app.css');
+    assert.equal(m.themes.tobin.length, 1);
+    // amorce : en tête de page, mise en cache hors ligne, elle connaît les textes du socle et le noyau
+    const am = /<script src="dist\/(chunks\/amorce-[A-Z0-9]{8}\.js)" async><\/script>/.exec(html);
+    assert.ok(am && html.indexOf(am[0]) < html.indexOf('rel="stylesheet"'), 'amorce avant les feuilles');
+    assert.ok(b.files.includes(am[1]));
+    const code = fs.readFileSync(path.join(dist, am[1]), 'utf8');
+    assert.ok(code.includes(m.textes.fr.socle) && code.includes(m.textes.en.noyau) && b.noyau.every((f) => code.includes(f)));
+    // l'écran de table (public) ne tire pas le noyau de campagne
+    const tv = fs.readFileSync(path.join(dist, m.vues.tv.js[0]), 'utf8');
+    const entree = b.noyau.find((f) => /^chunks\/noyau-/.test(f));
+    assert.ok(entree && !tv.includes(path.basename(entree)), 'tv sans le noyau');
     // assemblage rapide : pas de variante précompressée (elle ne correspondrait plus au fichier)
     assert.ok(!fs.existsSync(path.join(dist, 'app.js.br')));
     // l'index généré décrit chaque vue à la demande sans l'importer

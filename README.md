@@ -21,7 +21,7 @@ Plateforme de groupe pour le jeu de rôle (règles SRD 5.2.1 par défaut), pens�
 | Installer, mettre à jour, sauvegarder | [docs/GUIDE_DEPLOIEMENT.md](docs/GUIDE_DEPLOIEMENT.md) ; bilan de santé : `deploy/admin.sh doctor` |
 | Relier son compte Claude | [docs/CONNECTEUR_CLAUDE.md](docs/CONNECTEUR_CLAUDE.md) |
 | Nouveautés et versions | [docs/CHANGELOG.md](docs/CHANGELOG.md) |
-| Développeurs | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture et conventions), [docs/API.md](docs/API.md) (API REST) |
+| Développeurs | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture et conventions), [docs/API.md](docs/API.md) (API REST), [docs/GLOSSAIRE.md](docs/GLOSSAIRE.md) (vocabulaire de l'interface, FR/EN), [docs/FORGE.md](docs/FORGE.md) (tests et Forge de qualité) |
 
 En anglais : [README.en.md](README.en.md), [PLAYER_GUIDE.en.md](docs/PLAYER_GUIDE.en.md), [GM_GUIDE.en.md](docs/GM_GUIDE.en.md), [DEPLOYMENT_GUIDE.en.md](docs/DEPLOYMENT_GUIDE.en.md), [CONNECTOR_CLAUDE.en.md](docs/CONNECTOR_CLAUDE.en.md). Une documentation HTML d'une page, avec captures d'écran, réunit l'installation, l'administration, le jeu et Claude ; elle accompagne chaque version.
 

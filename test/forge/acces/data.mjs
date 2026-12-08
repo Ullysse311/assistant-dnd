@@ -35,6 +35,14 @@ export default {
       { nom: 'image publiée par le MJ', attendu: 'membre', params: { id: 'image' } },
     ],
   },
+  // 3.0 (VP11) : image de remplacement floue, mêmes droits que le fichier
+  'GET /campaigns/:cid/assets/:id/flou': {
+    attendu: 'proprio',
+    variantes: [
+      { nom: 'fichier privé du joueur' },
+      { nom: 'image publiée par le MJ', attendu: 'membre', params: { id: 'image' } },
+    ],
+  },
   // seul l'auteur modifie (les autres ne le voient pas : 404) ; refusé dans une campagne archivée
   'PATCH /campaigns/:cid/assets/:id': { attendu: 'proprio', corps: { name: 'Fichier de la Forge' } },
   // un fichier privé neuf du joueur : lui seul le supprime (le MJ ne lit pas un fichier privé : 404)

@@ -1,10 +1,15 @@
 /* Client de l'API REST : fetch JSON, en-tête anti-CSRF X-Grimoire: 1, erreurs normalisées (ApiError),
    401 → écran de connexion, file d'attente hors ligne persistée (Idempotency-Key, rejeu au retour du réseau),
    client SSE /api/campaigns/:cid/events avec reconnexion, état de synchro pour l'indicateur.
-   En mode démo (?mock=1), toutes les requêtes vont au faux serveur de mock.js. */
+   En mode démo (?mock=1), toutes les requêtes vont au faux serveur de mock.js. 3.0 (UX13) : ce faux serveur (et le
+   moteur de règles qu'il emporte) n'est plus dans le socle : main.js le charge seulement en mode démo et le branche par
+   api.useMock(). */
 import { uid, ls, sleep } from './util.js';
 import { t, has } from './i18n.js';
-import { mock } from './mock.js';
+import { envoiSansFlou, ajouterFlou } from './flou.js';
+
+/** Faux serveur de la démo : une place vide tant que main.js n'a pas chargé core/mock.js. */
+let mock = { enabled: false, offline: false };
 
 export class ApiError extends Error {
   constructor(status, code, message, data) {
@@ -46,6 +51,17 @@ function normalizeError(status, body) {
 
 async function send(method, url, body, headers) {
   if (mock.enabled) return mock.handle(method, url, body, headers);
+  // 3.0 (UX13) : premier GET /api/me déjà lancé par l'amorce (avant l'arrivée du socle), repris une seule fois
+  const a = method === 'GET' && url === '/api/me' && typeof window !== 'undefined' ? window.__gdgAmorce : null;
+  if (a?.me) {
+    const p = a.me; a.me = null;
+    const res = await p.catch(() => null);
+    if (res) {
+      const ct = res.headers.get('content-type') || '';
+      const data = res.status === 204 ? null : ct.includes('json') ? await res.json().catch(() => null) : await res.text();
+      return { status: res.status, body: data };
+    }
+  }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
@@ -74,6 +90,8 @@ async function request(method, path, body, o = {}) {
   const headers = {};
   if (write) { headers['X-Grimoire'] = '1'; headers['Idempotency-Key'] = o.idem || uid('k'); }
   const canQueue = write && o.queue !== false && !url.startsWith('/api/auth/') && !url.startsWith('/api/invites/');
+  // 3.0 (VP11) : une image envoyée part avec son empreinte de flou, calculée ici (core/flou.js)
+  if (method === 'POST' && envoiSansFlou(url, body)) await ajouterFlou(body);
   let res;
   try {
     res = await send(method, url, body, headers);
@@ -256,5 +274,7 @@ export const api = {
   onUnauthorized(fn) { unauthorizedHandler = fn; },
   onMfaRequired(fn) { mfaRequiredHandler = fn; },
   onQueueError(fn) { queueErrorHandler = fn; },
-  mock,
+  /** Faux serveur de la démo (core/mock.js), branché par main.js en mode démo. */
+  get mock() { return mock; },
+  useMock(m) { mock = m; },
 };

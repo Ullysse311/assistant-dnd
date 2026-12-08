@@ -189,7 +189,7 @@ const fr = {
   'espace.col.table': 'Collections de la table',
   'espace.col.new': 'Nouvelle collection',
   'espace.col.none': 'Aucune collection pour l’instant.',
-  'espace.col.startLefty': 'Ouvrir un Registre des chaussures gauches',
+  'espace.col.startLefty': 'Créer un Registre des chaussures gauches',
   'espace.col.tplIntro': 'Choisis un modèle ; tu pourras changer les champs ensuite.',
   'espace.col.tpl.lefty': 'Registre des chaussures gauches',
   'espace.col.tpl.lefty.desc': 'Chaque pièce, son propriétaire, son état et son odeur (de 1 à 5).',

@@ -9,7 +9,7 @@ const TYPES_FR = {
   achievement: ['succès', 'succès'], encounter: ['rencontre', 'rencontres'], reminder: ['rappel', 'rappels'], counter: ['compteur', 'compteurs'], table: ['table aléatoire', 'tables aléatoires'],
   // 2.10 (revue) : types venus depuis (une recherche de Claude les montrait en clé brute)
   list: ['liste de règles', 'listes de règles'], shop: ['boutique', 'boutiques'], clock: ['horloge', 'horloges'], downtime: ['intermède', 'intermèdes'], trap: ['piège maison', 'pièges maison'],
-  poll: ['sondage', 'sondages'], plan: ['plan de séance', 'plans de séance'], ambiance: ['ambiance', 'ambiances'], follower: ['suivant', 'suivants'],
+  poll: ['sondage', 'sondages'], plan: ['plan de session', 'plans de session'], ambiance: ['ambiance', 'ambiances'], follower: ['suivant', 'suivants'],
 };
 const TYPES_EN = {
   note: ['note', 'notes'], npc: ['NPC', 'NPCs'], place: ['place', 'places'], faction: ['faction', 'factions'], item: ['item', 'items'], quest: ['quest', 'quests'],
@@ -133,7 +133,7 @@ const fr = {
   'outils.notif.soundNeedsSounds': 'Active aussi les sons dans « Apparence ».',
 
   // connecteur Claude
-  'outils.cn.intro': 'Relie ton propre compte Claude (claude.ai, Claude Desktop, mobile ou Claude Code) au Grimoire : Claude peut alors chercher dans tes notes, résumer une séance, créer une fiche ou lancer des dés, en ton nom.',
+  'outils.cn.intro': 'Relie ton propre compte Claude (claude.ai, Claude Desktop, mobile ou Claude Code) au Grimoire : Claude peut alors chercher dans tes notes, résumer une session, créer une fiche ou lancer des dés, en ton nom.',
   'outils.cn.rights': 'Claude n’a jamais plus de droits que toi : il ne voit ni les notes privées des autres, ni ce qui est réservé au MJ (sauf si tu es MJ). Ton mot de passe ne quitte jamais le Grimoire.',
   'outils.cn.url': 'Adresse à saisir dans Claude',
   'outils.cn.howto': 'Ajouter le connecteur',
@@ -192,7 +192,7 @@ const fr = {
   'outils.key.removeQ': 'Supprimer ta clé Anthropic du Grimoire ?',
   'outils.key.removed': 'Clé supprimée.',
   'outils.ia.cost.title': 'Combien ça coûte ?',
-  'outils.ia.cost': 'L’API d’Anthropic se paie à l’usage, sur le compte de la clé : une question courte coûte une fraction de centime, un résumé de séance quelques centimes. Fixe une limite de dépense dans ta console Anthropic.',
+  'outils.ia.cost': 'L’API d’Anthropic se paie à l’usage, sur le compte de la clé : une question courte coûte une fraction de centime, un résumé de session quelques centimes. Fixe une limite de dépense dans ta console Anthropic.',
   'outils.ia.connectorFree': 'Le connecteur Claude, lui, utilise ton abonnement Claude : pas de clé, pas de facturation à l’usage.',
 
   // données
@@ -546,7 +546,7 @@ const fr = {
   'outils.help.vis.group': 'Groupe',
   'outils.help.vis.group.read': 'Toute la table (invités compris)',
   'outils.help.vis.group.write': 'Toi ; tous les joueurs pour une page commune ; le MJ modère',
-  'outils.help.vis.group.when': 'PNJ, lieux, quêtes, résumés de séance',
+  'outils.help.vis.group.when': 'PNJ, lieux, quêtes, résumés de session',
   'outils.help.vis.custom': 'Choisis',
   'outils.help.vis.custom.read': 'Toi et les personnes que tu choisis',
   'outils.help.vis.custom.write': 'Toi',
@@ -799,7 +799,7 @@ const en = {
   'outils.key.removeQ': 'Remove your Anthropic key from the Grimoire?',
   'outils.key.removed': 'Key removed.',
   'outils.ia.cost.title': 'What does it cost?',
-  'outils.ia.cost': 'The Anthropic API is paid per use, on the key’s account: a short question costs a fraction of a cent, a session recap a few cents. Set a spending limit in your Anthropic console.',
+  'outils.ia.cost': 'The Anthropic API is paid per use, on the key’s account: a short question costs a fraction of a cent, a session summary a few cents. Set a spending limit in your Anthropic console.',
   'outils.ia.connectorFree': 'The Claude connector, on the other hand, uses your Claude subscription: no key, no per-use billing.',
 
   'outils.ex.title': 'Export',
@@ -844,7 +844,7 @@ const en = {
   'outils.camp.name': 'Campaign name',
   'outils.camp.guild': 'Guild name',
   'outils.camp.lang': 'Language of shared content',
-  'outils.camp.langHint': 'The table’s language (recaps, texts posted to Slack).',
+  'outils.camp.langHint': 'The table’s language (summaries, texts posted to Slack).',
   'outils.camp.tithe': '{Tithe} for {guild} (%)',
   'outils.camp.titheHint': 'Taken from every loot split.',
   'outils.camp.members': 'Members and roles',
@@ -1146,7 +1146,7 @@ const en = {
   'outils.help.vis.group': 'Group',
   'outils.help.vis.group.read': 'The whole table (guests included)',
   'outils.help.vis.group.write': 'You; every player for a shared page; the GM moderates',
-  'outils.help.vis.group.when': 'NPCs, places, quests, session recaps',
+  'outils.help.vis.group.when': 'NPCs, places, quests, session summaries',
   'outils.help.vis.custom': 'Chosen',
   'outils.help.vis.custom.read': 'You and the people you choose',
   'outils.help.vis.custom.write': 'You',

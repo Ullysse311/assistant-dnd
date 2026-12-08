@@ -21,7 +21,7 @@ A group platform for tabletop role-playing (SRD 5.2.1 rules by default), built f
 | Install, update, back up | [docs/DEPLOYMENT_GUIDE.en.md](docs/DEPLOYMENT_GUIDE.en.md); health check: `deploy/admin.sh doctor --lang en` |
 | Link your Claude account | [docs/CONNECTOR_CLAUDE.en.md](docs/CONNECTOR_CLAUDE.en.md) |
 | What's new, versions | [docs/CHANGELOG.md](docs/CHANGELOG.md) (in French) |
-| Developers | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture and conventions), [docs/API.md](docs/API.md) (REST API), both in French |
+| Developers | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture and conventions), [docs/API.md](docs/API.md) (REST API), [docs/FORGE.md](docs/FORGE.md) (tests and quality forge), in French; [docs/GLOSSAIRE.md](docs/GLOSSAIRE.md) (interface vocabulary, French and English) |
 
 In French: [README.md](README.md), [GUIDE_JOUEUR.md](docs/GUIDE_JOUEUR.md), [GUIDE_MJ.md](docs/GUIDE_MJ.md), [GUIDE_DEPLOIEMENT.md](docs/GUIDE_DEPLOIEMENT.md), [CONNECTEUR_CLAUDE.md](docs/CONNECTEUR_CLAUDE.md). A one-page HTML documentation (in French), with screenshots, covers installation, administration, play and Claude; it ships with each release.
 

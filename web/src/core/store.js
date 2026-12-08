@@ -54,6 +54,19 @@ export function use(key, o = {}) {
   return { data: cur?.data, error: cur?.status === 'error' ? cur.error : null, loading: !!cur?.promise && cur?.data === undefined, refreshing: !!cur?.promise, stale: !!cur?.stale };
 }
 
+/**
+ * 3.0 (VP11, prélecture) : recharge une clé absente, périmée ou plus vieille que maxAge, sans suivi ni rendu (l'écran qui
+ * la lira l'aura déjà). Rend vrai si un chargement part.
+ */
+export function warm(key, { maxAge = 30000 } = {}) {
+  const e = entry(key);
+  if (e?.promise) return false;
+  if (e && e.status === 'ok' && !e.stale && Date.now() - e.at < maxAge) return false;
+  if (e?.status === 'error' && Date.now() - e.at < maxAge) return false;
+  fetchKey(key).catch(() => {});
+  return true;
+}
+
 /** Valeur en cache (sans chargement ni suivi). */
 export const get = (key) => entry(key)?.data;
 /** Écrit une valeur (mise à jour optimiste ou donnée connue). */
@@ -306,4 +319,4 @@ export function onEvent(evt) {
 
 /** Clés en cache (tests de bout en bout : rien de ce qui n'est pas pour ce compte ne doit s'y trouver). */
 export const keys = () => [...cache.keys()];
-export const store = { use, get, set, patch, fetch: fetchKey, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };
+export const store = { use, get, set, patch, fetch: fetchKey, warm, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };

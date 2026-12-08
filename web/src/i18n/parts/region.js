@@ -1,7 +1,7 @@
 // 2.4 (lot 3, M5) : carte de région vivante (vue Carte, carte des expéditions). Mêmes clés en français et en anglais.
 const fr = {
   'rg.title': 'Région',
-  'rg.offIntro': 'Fais de cette carte la mémoire des expéditions : chaque sortie trace sa route case par case, les cases découvertes se dégagent pour tout le monde, et chaque case garde son danger, ce qui s’y est passé, ses lieux et ses rumeurs.',
+  'rg.offIntro': 'Fais de cette carte la mémoire des expéditions : chaque expédition trace sa route case par case, les cases découvertes se dégagent pour tout le monde, et chaque case garde son danger, ce qui s’y est passé, ses lieux et ses rumeurs.',
   'rg.enable': 'Activer la carte de région',
   'rg.settings': 'Réglages de la région',
   'rg.settingsIntro': 'Le temps d’une case vient du rythme de marche (règles de voyage du SRD) et du terrain : plaine × 1 ; forêt, collines, marais, eau × 2 ; montagne × 3 ; une route ramène à × 1.',
@@ -88,7 +88,7 @@ const fr = {
 };
 const en = {
   'rg.title': 'Region',
-  'rg.offIntro': 'Turn this map into the expeditions’ memory: each outing traces its route cell by cell, discovered cells clear for everyone, and each cell keeps its danger, what happened there, its places and its rumours.',
+  'rg.offIntro': 'Turn this map into the expeditions’ memory: each expedition traces its route cell by cell, discovered cells clear for everyone, and each cell keeps its danger, what happened there, its places and its rumours.',
   'rg.enable': 'Turn on the region map',
   'rg.settings': 'Region settings',
   'rg.settingsIntro': 'The time to cross a cell comes from the travel pace (SRD travel rules) and the terrain: plains × 1; forest, hills, swamp, water × 2; mountains × 3; a road brings it back to × 1.',

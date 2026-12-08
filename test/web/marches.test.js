@@ -144,7 +144,7 @@ test('rapport : brouillon pré-rempli avec la seule matière fournie, liens vers
   assert.ok(!/ : |Rapport|Objectif|révélées/.test(en.body.replace(/Le moulin hanté|Soirée 6|On a trouvé la meule fendue|Gobelins?|Coffre|Clé|Flèche|Moulin|Lettre|Chasser les gobelins|Léa|Rémy/g, 'X')), en.body);
   // matière vide : un brouillon quand même, sans section inventée
   const empty = reportDraft({ expedition: { id: 'E', title: 'X' } }, { t: T('fr') });
-  assert.ok(empty.body.includes('Le fil commun de la soirée est vide'));
+  assert.ok(empty.body.includes('Le fil commun de la session est vide'));
   assert.ok(!/## Combats|## Butin|## Découvertes/.test(empty.body));
   // un titre avec des crochets ne casse pas le lien
   assert.ok(reportDraft({ expedition: { id: 'E', title: 'A [b] | c' } }, { t: T('fr') }).body.includes('[[entry:E|A  b    c]]'));

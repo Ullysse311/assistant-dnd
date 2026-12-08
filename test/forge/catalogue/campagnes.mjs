@@ -239,6 +239,25 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.images-floues',
+    titre: { fr: 'Images floues puis nettes (empreinte calculée à l’envoi)' },
+    acteur: 'joueur',
+    etapes: [
+      'Envoyer une image (portrait, carte, document)',
+      'Ouvrir un écran qui la montre sur une connexion lente',
+    ],
+    attendu: 'Quelques couleurs floutées tout de suite, puis l’image nette ; seulement pour qui peut lire l’image',
+    elements: [
+      'route:GET /campaigns/:cid/assets/:id/flou',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/flou.test.js',
+      'unit:test/shared/flou.test.js',
+      'e2e:test_vitesse.py',
+    ],
+  },
+  {
     id: 'campagnes.secrets-slack',
     titre: { fr: 'Clés de la campagne et envoi vers Slack' },
     acteur: 'mj',
