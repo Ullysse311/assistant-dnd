@@ -72,6 +72,7 @@ export function estimerEnDirect({ monstres = [], pjs = [], table = null, round =
   const aTerre = etats.filter((p) => p.down).length;
   const fort = parMonstre.slice().sort((a, b) => b.reste - a.reste)[0] || null;
   // PV à retirer au plus fort pour revenir à un niveau donné (jamais plus que ses PV moins un)
+  /** @param {number} cible @returns {{ kind: 'affaiblir', id: string, name: string, pv: number, why: string } | null} */
   const affaiblir = (cible) => {
     if (!fort || !fort.hp || !(fort.xp > 0) || !(Number(fort.hp.max) > 0)) return null;
     const trop = xpRestant - cible;
