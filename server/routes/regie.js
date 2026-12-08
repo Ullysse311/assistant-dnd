@@ -14,6 +14,8 @@ export default function (router, ctx) {
     res.set({ 'Cache-Control': 'no-store' });
     res.json(display.preview(ctx, req.actor));
   });
+  // ouverture de la soirée (VP25) pour tout membre : « Précédemment… » et lieu de départ, publiés au groupe seulement
+  router.get('/campaigns/:cid/regie/ouverture', user, actor, (req, res) => res.json(regie.opening(ctx, req.actor)));
   // niveau de la voix du MJ (0 à 1, calculé sur son appareil) relayé aux seuls écrans de table, jamais gardé
   router.post('/campaigns/:cid/regie/voix', user, actor, (req, res) => res.json(regie.voice(ctx, req.actor, req.body || {})));
 }

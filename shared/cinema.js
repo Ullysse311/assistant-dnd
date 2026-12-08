@@ -236,6 +236,28 @@ export function momentsBetween(prev, next) {
   return out;
 }
 
+/**
+ * État réduit de l'écran de table (réponse de GET /api/display/:jeton) pour momentsBetween : combat (identifiant,
+ * commencé, combattant actif, round), fiche révélée, ouverture et son lieu, générique (rejoué par le MJ, ou bilan envoyé à
+ * l'écran), réplique du PNJ qui parle. null sans état.
+ * @param {any} s
+ */
+export function tvReduce(s) {
+  if (!s || typeof s !== 'object') return null;
+  const c = s.combat || null;
+  const cur = c && Array.isArray(c.order) ? c.order.find((x) => x && x.current) : null;
+  const r = s.regie || {};
+  const rv = s.revealed || null;
+  return {
+    combat: c ? { id: String(c.id || 'combat'), started: !!c.started, turnId: cur?.id || c.turn?.id || null, round: Number(c.round) || 1 } : null,
+    reveal: rv ? `${rv.type}:${rv.id}:${rv.revealedAt || ''}` : null,
+    opening: r.opening?.at || null,
+    place: r.opening?.place?.at || null,
+    credits: r.credits?.at || (s.recap?.session?.id ? `recap:${s.recap.session.id}` : null),
+    npc: r.npc ? String(r.npc.n ?? r.npc.at ?? '') : null,
+  };
+}
+
 // ------------------------------------------------------------ caméra réalisée (VP34)
 /**
  * Plan choisi : en mode réalisateur, celui du MJ (s'il est possible) ; en automatique, la cible d'un sort posée depuis

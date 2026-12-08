@@ -11,7 +11,8 @@
    colonnes) dans plusieurs vues ; sans réglage, l'écran par défaut (tous les panneaux, trois colonnes au PC).
    2.3 (lot « Soirée de jeu ») : panneau « Demandes de jet » (_jets.js) : demander un jet, suivre les réponses, « Qui
    remarque ? ».
-   2.9 (M10) : panneau « Scène en cours » (_scenes-live.js) : la scène du plan de séance de la soirée et ses gestes. */
+   2.9 (M10) : panneau « Scène en cours » (_scenes-live.js) : la scène du plan de séance de la soirée et ses gestes.
+   3.0 (lot 4, MJ1) : panneau « Régie » (_regie.js) : ce que montre l'écran de table et ce qu'il montrera ensuite. */
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -22,6 +23,7 @@ import { totalXp, indexMonsters } from './_mj-enc.js';
 import { useMonsters } from './_mj.js';
 import { useParty, openPartyPicker, openXpAward, openXpJournal } from './_mj-pj.js';
 import { tvPanelBody, tvActions, tvForms } from './_mj-tv.js';
+import { regiePanelBody, regieActions, regieForms } from './_regie.js'; // 3.0 (lot 4, MJ1) : régie de l'écran de table
 import { lastBilanButton } from './_mj-bilan.js';
 import { groupByPlayer, isLightSheet, progressionOf } from './_marches-logic.js';
 import { srdApi } from '../core/ruleset.js';
@@ -121,6 +123,8 @@ function partyPanel(ctx) {
 
 // ------------------------------------------------------------ écran de table (jetons « affichage »)
 function tvPanel(ctx) { return panel(ctx, 'tv', 'mjScreen', 'marches.tv.title', tvPanelBody(ctx)); }
+// 3.0 (lot 4, MJ1) : régie (miniature en direct, file de ce qui sera montré, écran noir, minuteur, PNJ qui parle)
+function regiePanel(ctx) { return panel(ctx, 'regie', 'mjScreen', 'cin.rg.title', regiePanelBody(ctx)); }
 
 // ------------------------------------------------------------ boîte « Au MJ »
 function inboxPanel(ctx) {
@@ -242,7 +246,7 @@ const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${pollPanelH
 const scenePanel = (ctx) => panel(ctx, 'scene', 'mjChecklist', 'scn.panel', scenePanelBody(ctx, { panel: true }));
 
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
-const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, srd: compendiumPanel };
+const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, regie: regiePanel, srd: compendiumPanel };
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] };
@@ -312,12 +316,14 @@ export default {
     'mh-xp-award': (el, ctx) => openXpAward(ctx),
     'mh-xp-journal': (el, ctx) => openXpJournal(ctx),
     ...tvActions,
+    ...regieActions,
     ...outilsActions,
     ...tempsActions,
     ...sceneActions,
   },
   forms: {
     ...tvForms,
+    ...regieForms,
     ...outilsForms,
     ...jetsForms,
     'mj-check-add': async (form, ctx, v) => {

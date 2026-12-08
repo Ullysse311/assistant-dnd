@@ -190,8 +190,17 @@ test('ouverture de la soirée : « Précédemment… » publié seulement, lieu 
   const amb = (await P.gm.post(`${B}/ambiance/items`, { name: 'Ouverture', trigger: 'opening', tracks: [{ asset: f.id, role: 'bed' }] })).body;
   assert.equal(amb.trigger, 'opening');
   assert.equal((await P.gm.post(`${B}/ambiance/items`, { name: 'Mauvais', trigger: 'boum' })).status, 400);
+  // les membres reçoivent un avis sans contenu (ils relisent l'ouverture avec leurs droits) ; l'écran, l'avis de la régie
+  const sse = await listen(`${srv.base}/api/campaigns/${P.cid}/events`, P.julien.cookie);
   const s2 = (await P.gm.post(`${B}/sessions`, { title: 'Soirée 2' })).body;
   await pause(80);
+  await sse.stop();
+  assert.ok(/"action":"opening"/.test(sse.text()), 'avis d’ouverture aux joueurs');
+  assert.ok(!sse.text().includes('Soirée 1'), 'avis sans contenu');
+  const mine = (await P.julien.get(`${B}/regie/ouverture`)).body.opening;
+  assert.equal(mine.title, 'Soirée 2');
+  assert.equal(mine.prev.text, 'Le groupe a traversé le gué avec le passeur.');
+  assert.equal((await srv.client().get(`${B}/regie/ouverture`)).status, 401);
   const st = await tv();
   assert.ok(st.regie.opening, 'ouverture annoncée');
   assert.equal(st.regie.opening.title, 'Soirée 2');
@@ -208,12 +217,14 @@ test('ouverture de la soirée : « Précédemment… » publié seulement, lieu 
   const plan = (await P.gm.post(`${B}/scenes`, { title: 'Plan 2', scenes: [{ title: 'Au gué', place: place.id }] })).body;
   await P.gm.post(`${B}/scenes/${plan.id}/ops`, { op: 'next' });
   assert.equal((await tv()).regie.opening.place.title, 'Le gué');
+  assert.equal((await P.guest.get(`${B}/regie/ouverture`)).body.opening.place.title, 'Le gué');
   // rejouer l'ouverture d'un geste
   const again = (await regie({ action: 'opening' })).body;
   assert.equal(again.opening.sessionId, s2.id); assert.equal(again.opening.fresh, true);
   await P.gm.post(`${B}/sessions/${s2.id}/end`, {});
   assert.equal((await regie({ action: 'opening' })).status, 409);
   assert.equal((await tv()).regie.opening, null, 'soirée finie : plus d’ouverture');
+  assert.equal((await P.julien.get(`${B}/regie/ouverture`)).body.opening, null);
 });
 
 test('ambiance qui suit la soirée : la scène suivante lance son ambiance ; le combat la sienne, puis rend la main', async () => {

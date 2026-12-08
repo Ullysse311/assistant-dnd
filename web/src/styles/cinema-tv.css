@@ -1,0 +1,162 @@
+/* Écran de table cinématique (3.0, lot 4, chantier ecran-cinema : VP7, VP25, VP28, VP34, VP37). Calque des grands
+   moments (views/_cinema-tv.js), caméra de la carte, écran d'attente, cadre de combat. Tailles en vw (lisible à 3 m,
+   la miniature de la régie est le même écran réduit). Les fonds des moments sont sombres et leur texte clair, fixés
+   ici (contraste AA quel que soit le thème) ; le reste suit les jetons du thème. Animations réduites : rien ne bouge,
+   fondus courts (règles en fin de fichier). */
+
+/* ---------------------------------------------------------------- calque */
+.cin-tv-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; font-size: clamp(1rem, 1.6vw, 2.4rem); }
+.cin-tv-stage { position: absolute; inset: 0; }
+.cin-tv-m { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer; color: #f6f1e6;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--brand) 22%, #0c0a08) 0%, #070605 78%); animation: cin-in .4s ease-out both; }
+.cin-tv-m.cin-tv-out { animation: cin-out .4s ease-in both; }
+.cin-tv-in { text-align: center; max-width: 80vw; display: grid; gap: 1.2vw; justify-items: center; }
+.cin-tv-kicker { margin: 0; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; font-size: 1.1em; display: inline-flex; align-items: center; gap: .4em; opacity: .9; }
+.cin-tv-kicker .ic { width: 1.2em; height: 1.2em; }
+.cin-tv-title { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(2.4rem, 6vw, 8rem); line-height: 1.02; text-wrap: balance; }
+.cin-tv-sub { margin: 0; opacity: .85; font-size: 1.3em; }
+.cin-tv-skip { position: absolute; right: 2vw; bottom: 2vw; font-size: 1rem; color: #f6f1e6; border-color: color-mix(in srgb, #f6f1e6 50%, transparent); background: color-mix(in srgb, #000 40%, transparent); }
+.cin-tv-skip:focus-visible { outline: 3px solid #f6f1e6; outline-offset: 3px; }
+/* éclair : déjà un grand moment dans la minute, un bandeau d'une seconde au milieu de l'écran */
+.cin-tv-m.cin-tv-flash { inset: 38% 0 auto 0; padding: 1.4vw 0; background: color-mix(in srgb, #070605 88%, var(--brand)); }
+.cin-tv-m.cin-tv-flash .cin-tv-title { font-size: clamp(1.8rem, 4vw, 5rem); }
+.cin-tv-m.cin-tv-flash .cin-tv-frame { display: none; }
+
+/* ---------------------------------------------------------------- intro du combat */
+.cin-tv-intro { background: radial-gradient(ellipse at center, #3a0d0b 0%, #0b0505 75%); }
+.cin-tv-frame { position: absolute; inset: 1.2vw; border: .45vw solid transparent; border-radius: 1vw; pointer-events: none;
+  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) border-box;
+  box-shadow: inset 0 0 4vw #000c; animation: cin-beat 1.1s ease-out 3; }
+.cin-tv-intro .cin-tv-kicker { color: #ffb3a6; font-size: 1.6em; }
+.cin-tv-cards { list-style: none; margin: 1vw 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .8vw; max-width: 86vw; }
+.cin-tv-card { display: grid; grid-template-columns: auto 1fr; gap: .6em; align-items: center; padding: .5em 1em; border-radius: .6em; min-width: 12vw;
+  background: linear-gradient(180deg, #2a2d31, #16181b); border: 2px solid #6e747c; color: #f6f1e6; animation: cin-card .45s cubic-bezier(.2, .8, .2, 1.1) calc(var(--i, 0) * 180ms + 700ms) both; }
+.cin-tv-card .num { font-weight: 800; color: #ffd27a; min-width: 2ch; text-align: right; }
+.cin-tv-card.cin-tv-k-pc { border-color: #d9b45a; }
+.cin-tv-card.cin-tv-k-monster, .cin-tv-card.cin-tv-k-npc { border-color: #a1453b; }
+
+/* ---------------------------------------------------------------- bannière du tour (petit moment, ne prend rien) */
+.cin-tv-m.cin-tv-turn { inset: auto 0 9vh 0; background: none; pointer-events: none; display: flex; justify-content: flex-start; }
+.cin-tv-banner { display: inline-flex; align-items: center; gap: 1em; padding: .6em 2.4em .6em 3vw; color: var(--brand-ink); background: var(--brand);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1.4em) 100%, 0 100%); box-shadow: 0 .4vw 1.6vw #0008; animation: cin-slide .45s cubic-bezier(.2, .8, .2, 1) both; }
+.cin-tv-banner b { font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(1.8rem, 3.6vw, 5rem); line-height: 1.05; }
+.cin-tv-banner .cin-tv-round { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border: 2px solid currentColor; border-radius: var(--pill); padding: .1em .8em; }
+
+/* ---------------------------------------------------------------- révélation façon parchemin */
+.cin-tv-reveal { background: radial-gradient(ellipse at center, #2a1f12 0%, #090705 78%); }
+.cin-tv-parch { display: grid; justify-items: center; width: min(70vw, 120vh); }
+.cin-tv-rod { width: 104%; height: 2.2vw; border-radius: 1.1vw; background: linear-gradient(180deg, #7a5530, #c79a5e 40%, #5a3a1c); box-shadow: 0 .3vw .8vw #0009; position: relative; z-index: 1; }
+.cin-tv-sheet { width: 100%; box-sizing: border-box; padding: 2.4vw 3vw; display: grid; gap: 1vw; justify-items: center; text-align: center; color: #2b2116;
+  background: radial-gradient(ellipse at 30% 20%, #fbf2d9, #ecdcb4 60%, #d9c08a); transform-origin: top center; animation: cin-unroll .9s cubic-bezier(.3, .7, .2, 1) .15s both; }
+.cin-tv-sheet .cin-tv-kicker { color: #6b4a22; }
+.cin-tv-sheet .cin-tv-title { color: #2b2116; font-size: clamp(2rem, 5vw, 6.5rem); }
+.cin-tv-pimg { max-height: 42vh; max-width: 100%; border-radius: .6vw; box-shadow: 0 .3vw 1vw #0006; object-fit: contain; }
+
+/* ---------------------------------------------------------------- ouverture : « Précédemment… », puis le lieu */
+.cin-tv-prol { width: min(72vw, 120vh); }
+.cin-tv-crawl { height: 52vh; overflow: hidden; width: 100%; -webkit-mask-image: linear-gradient(#0000, #000 18%, #000 78%, #0000); mask-image: linear-gradient(#0000, #000 18%, #000 78%, #0000); }
+.cin-tv-crawlin { font-size: 1.35em; line-height: 1.5; text-align: center; animation: cin-crawl var(--d, 20s) linear both; }
+.cin-tv-crawlin p { margin: 0 0 1em; }
+.cin-tv-place { position: absolute; inset: 0; display: grid; place-items: end start; overflow: hidden; background: #070605; animation: cin-in .7s ease-out var(--delay, 0ms) both; }
+.cin-tv-placeimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cin-zoom 6s ease-out var(--delay, 0ms) both; }
+.cin-tv-noimg { background: radial-gradient(ellipse at 40% 60%, color-mix(in srgb, var(--brand) 35%, #1b1510), #070605 80%); }
+.cin-tv-placetxt { position: relative; padding: 3vw 4vw; background: linear-gradient(90deg, #000c, #0000); }
+
+/* ---------------------------------------------------------------- générique de fin */
+.cin-tv-credits { background: radial-gradient(ellipse at center, #1b1712 0%, #050404 80%); }
+.cin-tv-roll { height: 86vh; width: min(70vw, 110vh); overflow: hidden; -webkit-mask-image: linear-gradient(#0000, #000 12%, #000 85%, #0000); mask-image: linear-gradient(#0000, #000 12%, #000 85%, #0000); }
+.cin-tv-rollin { text-align: center; display: grid; gap: 1.2vw; justify-items: center; animation: cin-roll var(--d, 6s) linear both; }
+.cin-tv-rollin h3 { margin: 1.4vw 0 0; letter-spacing: .14em; text-transform: uppercase; color: #ffd27a; }
+.cin-tv-rollin ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .8vw; }
+.cin-tv-rollin li { display: grid; gap: .1em; }
+.cin-tv-rollin li b { font-family: var(--font-title); font-size: 1.4em; }
+.cin-tv-rollin li span { opacity: .85; }
+.cin-tv-rollin blockquote { margin: 0; font-style: italic; font-size: 1.3em; }
+.cin-tv-fin { margin: 2vw 0 0; font-family: var(--font-title); font-size: 2.2em; }
+
+/* ---------------------------------------------------------------- écran noir, minuteur */
+.cin-tv-black { position: fixed; inset: 0; background: #000; z-index: 90; pointer-events: auto; animation: cin-in .6s ease-out both; }
+.cin-tv-timer { position: fixed; top: 1.4vw; right: 1.6vw; z-index: 70; display: grid; justify-items: end; gap: .2em; padding: .6em 1em; border-radius: .8em;
+  background: color-mix(in srgb, #070605 82%, var(--brand)); color: #f6f1e6; box-shadow: 0 .3vw 1.2vw #0007; }
+.cin-tv-timer b { font-size: clamp(2rem, 4.4vw, 6rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.cin-tv-tlabel { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; opacity: .9; }
+.cin-tv-tlabel .ic { width: 1.1em; height: 1.1em; }
+.cin-tv-timer.cin-tv-soon b { color: #ffd27a; }
+.cin-tv-timer.cin-tv-up { background: #7a1d16; animation: cin-beat 1.2s ease-out 3; }
+
+/* ---------------------------------------------------------------- PNJ qui parle */
+.cin-tv-npc { position: fixed; left: 3vw; right: 3vw; bottom: 3vw; z-index: 65; display: grid; grid-template-columns: 15vw minmax(0, 1fr); gap: 2vw; align-items: end; animation: cin-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.cin-tv-npc.cin-tv-out { animation: cin-out .4s ease-in both; }
+.cin-tv-face { position: relative; width: 15vw; height: 15vw; border-radius: 50%; overflow: hidden; border: .4vw solid #d9b45a; background: #1b1510; box-shadow: 0 0 calc(var(--cin-voix, 0) * 3vw) color-mix(in srgb, #ffd27a 70%, transparent), 0 .4vw 1.4vw #0009;
+  transform: scale(calc(1 + var(--cin-voix, 0) * .06)); transition: transform .09s linear, box-shadow .09s linear; }
+.cin-tv-face img { width: 100%; height: 100%; object-fit: cover; }
+.cin-tv-mono { display: grid; place-items: center; width: 100%; height: 100%; font-family: var(--font-title); font-size: 7vw; color: #f6f1e6; }
+.cin-tv-mouth { position: absolute; left: 35%; right: 35%; bottom: 12%; height: 1.4vw; border-radius: 1vw; background: #ffd27a; opacity: 0; transform: scaleY(calc(.2 + var(--cin-voix, 0) * 1.2)); transition: transform .08s linear, opacity .2s; }
+.cin-tv-voiced .cin-tv-mouth { opacity: .85; }
+.cin-tv-talk { background: color-mix(in srgb, #070605 88%, var(--brand)); color: #f6f1e6; border: 2px solid #d9b45a; border-radius: 1vw; padding: 1.2vw 1.8vw; box-shadow: 0 .4vw 1.4vw #0009; min-height: 9vw; }
+.cin-tv-name { margin: -2.6vw 0 .6vw; display: inline-block; padding: .2em .9em; border-radius: .4em; background: #d9b45a; color: #1b1510; font-weight: 800; font-size: 1.2em; letter-spacing: .03em; }
+.cin-tv-line { margin: 0; font-size: 1.6em; line-height: 1.35; min-height: 1.35em; }
+.cin-tv-line:not(.cin-tv-done)::after { content: "▍"; animation: cin-caret .8s steps(1) infinite; margin-left: .1em; color: #ffd27a; }
+
+/* ---------------------------------------------------------------- caméra réalisée (VP34) */
+.cin-tv-cam { transition: transform 1.4s cubic-bezier(.45, 0, .2, 1); will-change: transform; }
+
+/* ---------------------------------------------------------------- écran d'attente (VP7) */
+.cin-tv-wait { position: relative; overflow: hidden; min-height: 62vh; display: grid; place-items: end start; padding: 0; color: #f6f1e6; background: #0b0907; }
+.cin-tv-scene { position: absolute; inset: 0; }
+.cin-tv-par { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; }
+.cin-tv-par1 { animation: cin-drift 70s ease-in-out infinite alternate; filter: saturate(.85) brightness(.75); }
+.cin-tv-par2 { opacity: .28; mix-blend-mode: screen; transform: scale(1.2); animation: cin-drift2 45s ease-in-out infinite alternate; filter: blur(2px); }
+.cin-tv-parnone { background: radial-gradient(ellipse at 30% 70%, color-mix(in srgb, var(--brand) 30%, #1b1510), #0b0907 75%); }
+.cin-tv-mist { position: absolute; inset: 0; background: linear-gradient(180deg, #0000 30%, #000b 100%), radial-gradient(ellipse at 70% 20%, #fff1 0, #0000 60%); }
+.cin-tv-wtxt { position: relative; padding: 2.4vw 3vw; display: grid; gap: .6vw; max-width: 80%; }
+.cin-tv-wtxt .tv-big { color: #f6f1e6; }
+.cin-tv-wregion { margin: 0; display: inline-flex; align-items: center; gap: .4em; opacity: .9; font-weight: 700; }
+.cin-tv-wregion .ic { width: 1.1em; height: 1.1em; }
+.cin-tv-wquote { margin: .6vw 0 0; font-size: 1.4em; font-style: italic; line-height: 1.35; }
+.cin-tv-wquote p { margin: 0; }
+.cin-tv-wquote footer { font-style: normal; opacity: .85; margin-top: .3em; font-size: .8em; }
+
+/* ---------------------------------------------------------------- bascule en combat sur l'écran (VP28) */
+.tv.cin-tv-fight { position: relative; }
+.tv.cin-tv-fight::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; border: .5vw solid transparent; border-radius: .2vw;
+  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) border-box;
+  box-shadow: inset 0 0 6vw color-mix(in srgb, #3a0d0b 55%, transparent); animation: cin-in .6s ease-out both; }
+.tv.cin-tv-fight .tv-panel { background: color-mix(in srgb, var(--surface) 86%, #1a0606); }
+.tv.cin-tv-fight .tv-turn { background: color-mix(in srgb, var(--brand) 82%, #2a0505); }
+.tv.cin-tv-started::before { animation: cin-in .6s ease-out both, cin-beat 1.1s ease-out .6s 2; }
+
+/* ---------------------------------------------------------------- aperçu de la régie */
+.tv.cin-tv-preview .tv-foot { display: none; }
+
+/* ---------------------------------------------------------------- mouvements */
+@keyframes cin-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cin-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes cin-card { from { opacity: 0; transform: translateY(2vw) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes cin-beat { 0% { box-shadow: inset 0 0 4vw #000c, 0 0 0 0 #c23b2c88; } 30% { box-shadow: inset 0 0 4vw #000c, 0 0 0 1.4vw #c23b2c33; } 100% { box-shadow: inset 0 0 4vw #000c, 0 0 0 0 #c23b2c00; } }
+@keyframes cin-slide { from { transform: translateX(-104%); } to { transform: none; } }
+@keyframes cin-unroll { from { transform: scaleY(0); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes cin-crawl { from { transform: translateY(52vh); } to { transform: translateY(-100%); } }
+@keyframes cin-zoom { from { transform: scale(1); } to { transform: scale(1.22); } }
+@keyframes cin-roll { from { transform: translateY(70vh); } to { transform: translateY(-30%); } }
+@keyframes cin-rise { from { opacity: 0; transform: translateY(3vw); } to { opacity: 1; transform: none; } }
+@keyframes cin-caret { 50% { opacity: 0; } }
+@keyframes cin-drift { from { transform: translate(-2%, 1%) scale(1); } to { transform: translate(2%, -1.5%) scale(1.06); } }
+@keyframes cin-drift2 { from { transform: translate(3%, -2%) scale(1.2); } to { transform: translate(-3%, 2%) scale(1.26); } }
+
+/* ---------------------------------------------------------------- version fixe (animations réduites ou coupées) */
+.cin-tv-m.cin-tv-fixed .cin-tv-crawl { height: auto; max-height: 64vh; overflow: auto; -webkit-mask-image: none; mask-image: none; }
+.cin-tv-m.cin-tv-fixed .cin-tv-crawlin { animation: none; font-size: 1.1em; }
+.cin-tv-m.cin-tv-fixed .cin-tv-roll { height: auto; -webkit-mask-image: none; mask-image: none; }
+.cin-tv-m.cin-tv-fixed .cin-tv-rollin { animation: none; }
+html[data-motion="reduced"] .cin-tv-layer *, html[data-motion="none"] .cin-tv-layer * { animation-duration: .2s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+html[data-motion="reduced"] .cin-tv-card, html[data-motion="reduced"] .cin-tv-sheet, html[data-motion="reduced"] .cin-tv-banner, html[data-motion="reduced"] .cin-tv-placeimg, html[data-motion="reduced"] .cin-tv-npc,
+html[data-motion="none"] .cin-tv-card, html[data-motion="none"] .cin-tv-sheet, html[data-motion="none"] .cin-tv-banner, html[data-motion="none"] .cin-tv-placeimg, html[data-motion="none"] .cin-tv-npc { animation-name: cin-in !important; }
+html[data-motion="reduced"] .cin-tv-cam, html[data-motion="none"] .cin-tv-cam,
+html[data-motion="reduced"] .cin-tv-par, html[data-motion="none"] .cin-tv-par { transition: none !important; animation: none !important; }
+html[data-motion="reduced"] .tv.cin-tv-fight::before, html[data-motion="none"] .tv.cin-tv-fight::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cin-tv-layer * { animation-duration: .2s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+  .cin-tv-card, .cin-tv-sheet, .cin-tv-banner, .cin-tv-placeimg, .cin-tv-npc { animation-name: cin-in !important; }
+  .cin-tv-cam, .cin-tv-par, .tv.cin-tv-fight::before { transition: none !important; animation: none !important; }
+}

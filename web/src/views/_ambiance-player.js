@@ -9,8 +9,11 @@
      caches gdg-* que le service worker purge à chaque version) : une piste déjà jouée repart sans réseau. 40 fichiers
      au plus. La pré-écoute du MJ ne garde rien (keep: false).
    - Les éléments <audio> vivent dans un conteneur caché (#gdg-amb) posé sur <body>, hors du rendu des vues : un nouveau
-     rendu ne coupe pas le son ; data-k, data-kind, data-vol et data-src disent ce qui joue. */
-import { fxToPlay, planBed, fadeOutOf } from '../../../shared/ambiance.js';
+     rendu ne coupe pas le son ; data-k, data-kind, data-vol et data-src disent ce qui joue.
+   - 3.0 (lot 4, VP35) : ambiance qui réagit au combat. `tension` (0 calme, 1 serré, 2 critique) fait monter en fondu la
+     couche marquée « tension » (muette au calme) et un peu les autres (shared/ambiance.js tensionVol) ; elle redescend
+     plus lentement. output() donne la sortie audio (ponctuations synthétisées de l'écran de table), une fois le son libéré. */
+import { fxToPlay, planBed, fadeOutOf, tensionVol, TENSION_RISE_S, TENSION_FALL_S } from '../../../shared/ambiance.js';
 
 const CACHE = 'grimoire-audio-v1';
 const CACHE_MAX = 40;
@@ -65,6 +68,8 @@ export function createPlayer({ onChange, id = 'gdg-amb', keep = true } = {}) {
   let want = null;
   let error = '';
   let dead = false;
+  let tension = 0; // 3.0 (VP35) : niveau de tension du combat reçu
+  const volOf = (t, kind) => (kind === 'bed' ? tensionVol(t.vol ?? 80, !!t.tension, tension) : t.vol ?? 80);
   const tracks = new Map(); // identifiant → { el, g, node, t, kind, stopping }
   let box = document.getElementById(id);
   if (!box) { box = document.createElement('div'); box.id = id; box.hidden = true; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box); }
@@ -124,7 +129,8 @@ export function createPlayer({ onChange, id = 'gdg-amb', keep = true } = {}) {
     const el = document.createElement('audio');
     el.preload = 'auto';
     el.loop = kind === 'bed' && !!t.loop;
-    Object.assign(el.dataset, { k: key, kind, vol: String(t.vol ?? 80), src: t.src });
+    Object.assign(el.dataset, { k: key, kind, vol: String(volOf(t, kind)), src: t.src });
+    if (t.tension) el.dataset.tension = '1';
     box.appendChild(el);
     const g = ac.createGain();
     g.gain.value = 0;
@@ -135,7 +141,7 @@ export function createPlayer({ onChange, id = 'gdg-amb', keep = true } = {}) {
     if (kind === 'fx') el.addEventListener('ended', () => release(key), { once: true });
     try { el.src = await urlFor(t.src, keep); } catch (e) { error = 'load'; release(key); return; }
     if (r.stopping || dead) return;
-    const t0 = ac.currentTime, v = gainOf(t.vol ?? 80);
+    const t0 = ac.currentTime, v = gainOf(volOf(t, kind));
     try {
       g.gain.cancelScheduledValues(t0);
       if (t.fadeIn > 0) { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + Number(t.fadeIn)); } else g.gain.setValueAtTime(v, t0);
@@ -155,12 +161,29 @@ export function createPlayer({ onChange, id = 'gdg-amb', keep = true } = {}) {
     for (const r of tracks.values()) { if (p) r.el.pause(); else if (!r.stopping) r.el.play().catch(() => {}); }
   }
   function stopAll(cut) { for (const [k, r] of tracks) stop(k, fadeOutOf(r.t, cut)); }
+  /** Tension du combat (VP35) : chaque couche de fond glisse vers son volume, en 4 s quand ça monte, 8 s quand ça descend. */
+  function setTension(level) {
+    const l = Math.max(0, Math.min(2, Math.round(Number(level) || 0)));
+    if (l === tension) return;
+    const up = l > tension;
+    tension = l;
+    box.dataset.tension = String(l);
+    for (const r of tracks.values()) {
+      if (r.kind !== 'bed' || r.stopping) continue;
+      const vol = volOf(r.t, 'bed');
+      r.el.dataset.vol = String(vol);
+      if (!ac || !r.g) continue;
+      const g = r.g.gain, t0 = ac.currentTime;
+      try { g.cancelScheduledValues(t0); g.setValueAtTime(Math.max(0.0001, g.value), t0); g.linearRampToValueAtTime(Math.max(0.0001, gainOf(vol)), t0 + (up ? TENSION_RISE_S : TENSION_FALL_S)); } catch (e) { g.value = gainOf(vol); }
+    }
+  }
 
   function sync(state) {
     if (dead) return;
     want = state || null;
     if (!state || state.off) { stopAll(true); bedKey = null; notify(); return; }
     setMaster(state.master);
+    setTension(state.tension);
     if (!ensure()) { notify(); return; }
     // son bloqué (aucun geste encore) : rien ne part ; les bruitages manqués ne rejouent pas après coup
     if (!unlocked()) { lastFx = fxToPlay(state.fx, lastFx ?? -1).last; notify(); return; }
@@ -187,6 +210,8 @@ export function createPlayer({ onChange, id = 'gdg-amb', keep = true } = {}) {
     sync,
     unlocked,
     info,
+    /** Sortie audio (contexte et volume général), seulement une fois le son libéré : ponctuations synthétisées (VP35). */
+    output: () => (unlocked() && master && !paused ? { ac, out: master } : null),
     /** Libère le son (à appeler dans un geste : clic, toucher) puis relance ce qui doit jouer. */
     unlock() {
       if (!ensure()) return Promise.resolve(false);

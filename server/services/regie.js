@@ -43,10 +43,16 @@ export function stateOf(ctx, cid) {
 }
 function save(ctx, cid, s, { publish = true } = {}) {
   const t = now();
+  const before = states(ctx).get(cid) || null;
   const next = cleanRegie({ ...s, seq: (s.seq || 0) + 1, at: t });
   states(ctx).set(cid, next);
   try { ecrireEtat(ctx, SCOPE, cid, next, { expiresAt: Date.parse(t) + REGIE.keepDays * 86400e3 }); } catch (e) { ctx.log?.warn?.('régie', e?.message); }
   if (publish) publishRegie(ctx, cid);
+  // ouverture de la soirée lancée, rejouée ou complétée de son lieu : avis sans contenu aux membres (VP25), qui relisent
+  // GET …/regie/ouverture avec leurs propres droits
+  if (publish && next.opening && JSON.stringify(next.opening) !== JSON.stringify(before?.opening || null)) {
+    ctx.hub?.publish(cid, { kind: 'tv', action: 'opening' }, (a) => !a.display);
+  }
   return next;
 }
 const publishRegie = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'tv', action: 'regie' }, (a) => !!a.display || !!a.isGm);
@@ -281,19 +287,38 @@ export function forDisplay(ctx, actor, assetUrl, session) {
       if (r && !r.deleted_at && r.campaign_id === cid && r.visibility === 'group' && r.type === 'npc') out.npc = { name: r.title, line: s.npc.line, n: s.npc.n, at: s.npc.at, image: portraitOf(ctx, cid, parseJson(r.data), assetUrl), voice: s.auto.voice };
     } else out.npc = { name: s.npc.name, line: s.npc.line, n: s.npc.n, at: s.npc.at, image: null, voice: s.auto.voice };
   }
-  if (s.opening && openingFresh(s.opening, nowMs) && session && session.id === s.opening.sessionId) {
-    const prev = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL AND data_status = 'ended'
-      ORDER BY COALESCE(json_extract(data, '$.endedAt'), created_at) DESC LIMIT 1`).get(cid);
-    const pd = prev ? parseJson(prev.data) : null;
-    let place = null;
-    if (s.opening.place) {
-      const p = rowOf(ctx, s.opening.place.id);
-      if (p && !p.deleted_at && p.campaign_id === cid && p.visibility === 'group' && p.type === 'place') place = { title: p.title, image: portraitOf(ctx, cid, parseJson(p.data), assetUrl), at: s.opening.place.at };
-    }
-    out.opening = { at: s.opening.at, title: session.title, prev: prev ? { title: prev.title, text: prologueText(prev.body || pd?.recap || '') } : null, place };
-  }
+  out.opening = openingView(ctx, cid, s, session, assetUrl, nowMs);
   if (s.credits && nowMs - Date.parse(s.credits.at) < 30 * 60000) out.credits = { at: s.credits.at };
+  // ponctuations sonores (crit, niveau) : seulement si l'ambiance qui réagit est active (VP35)
+  out.react = !!s.auto.tension;
   return out;
+}
+/**
+ * Ouverture de la soirée (VP25), pendant ses REGIE.openingMin minutes : titre de la soirée, « Précédemment… » (résumé de
+ * la dernière soirée finie, publiée au groupe) et lieu de départ (publié au groupe). null sinon.
+ */
+function openingView(ctx, cid, s, session, assetUrl, nowMs = Date.now()) {
+  if (!s.opening || !openingFresh(s.opening, nowMs) || !session || session.id !== s.opening.sessionId) return null;
+  const prev = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL AND data_status = 'ended'
+    ORDER BY COALESCE(json_extract(data, '$.endedAt'), created_at) DESC LIMIT 1`).get(cid);
+  const pd = prev ? parseJson(prev.data) : null;
+  let place = null;
+  if (s.opening.place) {
+    const p = rowOf(ctx, s.opening.place.id);
+    if (p && !p.deleted_at && p.campaign_id === cid && p.visibility === 'group' && p.type === 'place') place = { title: p.title, image: portraitOf(ctx, cid, parseJson(p.data), assetUrl), at: s.opening.place.at };
+  }
+  return { at: s.opening.at, title: session.title, prev: prev ? { title: prev.title, text: prologueText(prev.body || pd?.recap || '') } : null, place };
+}
+/**
+ * Ouverture de la soirée pour un membre (joueur, MJ, invité) : la même que l'écran de table (fiches publiées au groupe
+ * seulement), images servies par la route des fichiers de la campagne. { opening: … | null }.
+ * @param {any} ctx @param {any} actor
+ */
+export function opening(ctx, actor) {
+  const cid = actor.campaignId;
+  const ses = liveSession(ctx, cid);
+  const url = (id) => `/api/campaigns/${encodeURIComponent(cid)}/assets/${encodeURIComponent(id)}`;
+  return { opening: openingView(ctx, cid, stateOf(ctx, cid), ses ? { id: ses.id, title: ses.title } : null, url) };
 }
 
 // ------------------------------------------------------------ ce qui réagit tout seul

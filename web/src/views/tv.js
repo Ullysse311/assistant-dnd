@@ -12,7 +12,12 @@
    2.8 (J8) : sondage éclair de la soirée (question, compte à rebours, barres de résultat ; jamais de nom pour un vote
    secret : le serveur ne les envoie pas), puis son résultat pendant deux minutes. 2.8 (A11) : QR code d'invitation,
    seulement quand le MJ l'y envoie (15 minutes au plus, retiré dès que le lien sert) ; il prend alors tout l'écran.
-   2.9 (M11) : ambiance sonore du MJ jouée par l'écran (views/_ambiance-tv.js : lecteur, « Activer le son »). */
+   2.9 (M11) : ambiance sonore du MJ jouée par l'écran (views/_ambiance-tv.js : lecteur, « Activer le son »).
+   3.0 (lot 4, ecran-cinema) : écran cinématique (views/_cinema-tv.js : grands moments, ouverture de la soirée, PNJ qui
+   parle, écran noir, minuteur, ponctuations), caméra réalisée sur la carte de combat (VP34), écran d'attente avec la
+   carte de région en parallaxe et la citation du soir (VP7), cadre de combat (VP28). Aperçu de la régie du MJ (MJ1) :
+   #/tv/apercu-<campagne>, ouvert dans un cadre de l'écran du MJ, lit GET /api/campaigns/:cid/regie/apercu (mêmes
+   filtres que l'écran, sans le son) et se relit quand la régie le lui demande (postMessage de la même origine). */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
@@ -29,8 +34,32 @@ import { qrSvg } from '../../../shared/qr.js';
 import { tvTimerAttrs, clockNow, ensureTicker } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { pollSummary } from './_sondage-logic.js';
 import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudioActions } from './_ambiance-tv.js'; // 2.9 (M11)
+import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
+import { app } from '../core/app.js';
 
 const keyOf = (token) => `/api/display/${encodeURIComponent(token)}`;
+// aperçu de la régie (MJ1) : #/tv/apercu-<campagne>
+const PREVIEW_RE = /^apercu-([A-Za-z0-9]{12})$/;
+const previewKey = (cid) => `/api/campaigns/${encodeURIComponent(cid)}/regie/apercu`;
+let previewOn = '';
+let previewPoll = null;
+/** Aperçu : relu quand la régie le demande (même origine), et toutes les 20 s. */
+function previewConnect(cid) {
+  if (previewOn === cid) return;
+  previewDisconnect();
+  previewOn = cid;
+  window.addEventListener('message', onPreviewMessage);
+  previewPoll = setInterval(() => store.invalidate(previewKey(cid), { exact: true }), 20000);
+}
+function onPreviewMessage(e) {
+  if (e.origin !== location.origin || !e.data || e.data.gdgApercu !== 'relire' || !previewOn) return;
+  store.invalidate(previewKey(previewOn), { exact: true });
+}
+function previewDisconnect() {
+  window.removeEventListener('message', onPreviewMessage);
+  if (previewPoll) { clearInterval(previewPoll); previewPoll = null; }
+  previewOn = '';
+}
 const diceKeyOf = (token) => `${keyOf(token)}/dice`;
 let es = null;
 let esToken = '';
@@ -48,9 +77,11 @@ function connect(token) {
   // ambiance sonore (2.9) : seulement ce que l'écran joue, tout de suite (un bruitage doit partir avec le geste du MJ)
   const refreshAudio = () => { if (ta) return; ta = setTimeout(() => { ta = null; store.invalidate(tvAudioKey(token), { exact: true }); }, 30); };
   const onChange = (e) => {
-    let kind = '';
-    try { kind = JSON.parse(e.data || '{}').kind || ''; } catch (err) { kind = ''; }
+    let kind = '', ev = {};
+    try { ev = JSON.parse(e.data || '{}') || {}; kind = ev.kind || ''; } catch (err) { kind = ''; }
     if (kind === 'dice') { refreshDice(); return; }
+    // 3.0 (VP35) : niveau gagné, ponctuation sonore de l'écran (rien à relire)
+    if (kind === 'tv' && ev.action === 'sting') { cinemaSting(ev.type === 'level' ? 'level' : 'crit'); return; }
     if (kind === 'ambiance') { refreshAudio(); return; }
     refresh();
     // réglages du MJ (campagne) et combat (« seulement pendant un combat ») changent aussi les jets montrés
@@ -61,6 +92,8 @@ function connect(token) {
   try {
     es = new EventSource(`${keyOf(token)}/events`);
     es.addEventListener('change', onChange);
+    // 3.0 (VP37) : niveau de la voix du MJ pendant qu'un PNJ parle (éphémère : ni numéro ni relecture)
+    es.addEventListener('voix', (e) => { try { cinemaVoice(JSON.parse(e.data || '{}')); } catch (err) { /* illisible */ } });
     // flux coupé (lien révoqué par le MJ, serveur redémarré) : relecture tout de suite ; un lien révoqué affiche alors
     // « lien plus valable » au lieu de garder la partie à l'écran jusqu'à la relecture de secours (QA MJ-06)
     es.addEventListener('error', both);
@@ -175,7 +208,12 @@ function boardHtml(ctx, bv, combat) {
   // vision et lumière (2.5) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
   const layer = `${veilSvg(m, bv.board)}${templatesSvg(m, bv.board?.templates || [], { board: bv.board })}${tokensSvg(m, sorted, face)}`;
   svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);
-  return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>
+  // 3.0 (VP34) : caméra réalisée. Toute la carte passe dans un groupe que la caméra déplace en douceur (transition CSS,
+  // le groupe garde sa clé d'un rendu à l'autre) : vue d'ensemble, gros plan sur le combattant actif, cible d'un sort
+  const cam = cameraOf(m, bv, combat, { x: x0, y: y0, w, h }, tokensBox);
+  svg = svg.replace(/^(<svg[^>]*>)/, `$1<g class="cin-tv-cam" data-key="cin-cam" data-shot="${cam.shot}" style="${cam.style}">`).replace(/<\/svg>\s*$/, '</g></svg>');
+  if (cam.until) setTimeout(() => app.render(), Math.max(50, cam.until - Date.now()));
+  return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h" data-shot="${cam.shot}"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>
     <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}</div></section>`;
 }
 
@@ -202,6 +240,21 @@ function inviteHtml(ctx, inv, storeKey) {
     <p class="tv-iqurl"><code>${esc(inv.url)}</code></p><p class="tv-iqmeta">${th('iq.role', { role: ctx.t('role.' + inv.role) })} · ${th('iq.tvUntil', { t: ctx.fmtDate(inv.until, 'time') })}</p></div></section>`;
 }
 
+/**
+ * Écran d'attente (3.0, VP7) : la carte de région publiée au groupe (son image) glisse lentement en deux plans
+ * (parallaxe ; immobile quand les animations sont réduites), avec la citation du soir par-dessus.
+ */
+function waitHtml(ctx, s) {
+  const { esc, th, icon } = ctx;
+  const img = s.region?.image || '';
+  const layers = img
+    ? `<img class="cin-tv-par cin-tv-par1" src="${esc(img)}" alt=""><img class="cin-tv-par cin-tv-par2" src="${esc(img)}" alt="">`
+    : '<div class="cin-tv-par cin-tv-parnone"></div>';
+  const q = s.quote ? `<blockquote class="cin-tv-wquote"><p>${th('q2.tv.quote', { text: s.quote.text })}</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote>` : '';
+  return `<section class="tv-panel cin-tv-wait" aria-labelledby="cin-tv-wait-h" data-key="cin-wait"><div class="cin-tv-scene" aria-hidden="true">${layers}<div class="cin-tv-mist"></div></div>
+    <div class="cin-tv-wtxt"><h2 id="cin-tv-wait-h" class="tv-big">${icon('campfire')}${th('cin.tv.wait')}</h2>${s.region?.title ? `<p class="cin-tv-wregion">${icon('map')}${esc(s.region.title)}</p>` : ''}${q}</div></section>`;
+}
+
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' };
 export default {
@@ -209,17 +262,22 @@ export default {
   render(ctx) {
     const { th, esc, icon } = ctx;
     const token = ctx.route.id || '';
-    const q = ctx.use(keyOf(token), { ttl: 15000 });
-    const dq = ctx.use(diceKeyOf(token), { ttl: 15000 });
-    const aq = ctx.use(tvAudioKey(token), { ttl: 15000 });
-    if (token && !q.error) connect(token);
+    // 3.0 (MJ1) : aperçu de la régie, dans un cadre de l'écran du MJ (ses droits de MJ, les filtres de l'écran, sans son)
+    const pv = PREVIEW_RE.exec(token);
+    const pq = pv ? ctx.use(previewKey(pv[1]), { ttl: 15000 }) : null;
+    const q = pv ? { ...pq, data: pq.data?.state } : ctx.use(keyOf(token), { ttl: 15000 });
+    const dq = pv ? { data: pq.data?.dice } : ctx.use(diceKeyOf(token), { ttl: 15000 });
+    const aq = pv ? { data: null } : ctx.use(tvAudioKey(token), { ttl: 15000 });
+    if (pv) { if (!q.error) previewConnect(pv[1]); } else if (token && !q.error) connect(token);
     if (token && !q.error && dq.data) setTimeout(() => syncDice(token, dq.data), 0);
     else if (q.error) dropLayer();
-    if (token && !q.error && aq.data) setTimeout(() => tvAudioSync(token, aq.data), 0);
+    if (!pv && token && !q.error && aq.data) setTimeout(() => tvAudioSync(token, aq.data), 0);
     else if (q.error) setTimeout(tvAudioDrop, 0); // lien révoqué : silence (une coupure passagère garde le son activé)
-    setTimeout(() => holdWake(true), 0);
+    if (!pv) setTimeout(() => holdWake(true), 0);
+    // écran cinématique (3.0) : le calque reçoit l'état après le rendu
+    if (token && !q.error && q.data) { const st = q.data, dd = dq.data; setTimeout(() => cinemaSync(token, st, { dice: dd, lang: st.campaign?.lang || ctx.lang, preview: !!pv }), 0); } else if (q.error) setTimeout(cinemaDrop, 0);
     const night = ambient();
-    const tools = `<div class="tv-tools">${tvSoundButton(ctx, aq.data)}<button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
+    const tools = pv ? '' : `<div class="tv-tools">${tvSoundButton(ctx, aq.data)}<button type="button" class="btn ghost tv-btn" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${th('soir.tv.night')}</span></button>
       <button type="button" class="btn ghost tv-btn" data-a="tv-full">${icon('layout')}<span>${th('soir.tv.full')}</span></button></div>`;
     if (q.loading && !q.data) return `<div class="tv" data-key="tv-load"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><p class="tv-big tv-muted">${th('soir.tv.loading')}</p></div>`;
     if (q.error || !q.data) return `<div class="tv" data-key="tv-bad"><div class="tv-top"><b>${th('soir.tv.title')}</b></div><div class="tv-panel"><h1 class="tv-big">${th('soir.tv.invalid')}</h1><p class="tv-muted">${th('soir.tv.invalidHint')}</p></div></div>`;
@@ -242,16 +300,18 @@ export default {
     const board = poll ? '' : boardHtml(ctx, s.board, c);
     const rev = poll ? '' : board || revealedHtml(ctx, s.revealed);
     const read = board ? readHtml(ctx, s.board) : '';
-    const idle = !c && !rev && !poll ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
+    // 3.0 (VP7) : écran d'attente pendant la soirée (rien d'autre à montrer) : carte de région en parallaxe et citation
+    const wait = !c && !rev && !poll && !paused && s.session ? waitHtml(ctx, s) : '';
+    const idle = !c && !rev && !poll && !wait ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
-    const solo = c && !rev && !quote && !poll;
-    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${tvSoundAsk(ctx, aq.data)}${turn}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${quote}</div>`;
+    const solo = (c && !rev && !quote && !poll) || !!wait;
+    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${tvSoundAsk(ctx, aq.data)}${turn}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${wait}${wait ? '' : quote}</div>`;
     // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
     const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
-    return `<div class="tv${c ? ' tv-fight' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
+    return `<div class="tv${c ? ' tv-fight cin-tv-fight' : ''}${c?.started ? ' cin-tv-started' : ''}${wait ? ' cin-tv-waiting' : ''}${pv ? ' cin-tv-preview' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
-  onLeave() { disconnect(); dropLayer(); tvAudioDrop(); holdWake(false); },
+  onLeave() { disconnect(); previewDisconnect(); dropLayer(); tvAudioDrop(); cinemaDrop(); holdWake(false); },
   actions: {
     ...tvAudioActions,
     'tv-full': () => {

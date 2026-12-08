@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  emptyRegie, cleanRegie, cleanQueueItem, queueOp, timerLeft, fmtTimer, gateMoment, momentsBetween, chooseShot, frameAround,
+  tvReduce, emptyRegie, cleanRegie, cleanQueueItem, queueOp, timerLeft, fmtTimer, gateMoment, momentsBetween, chooseShot, frameAround,
   camTransform, tensionRaw, nextTension, autoDecision, autoFades, cleanLevel, levelOf, openingFresh, prologueMs, prologueText,
   REGIE, MOMENT_GAP_MS, TARGET_RECENT_MS,
 } from '../../shared/cinema.js';
@@ -201,3 +201,28 @@ test('ouverture de la soirée : fraîcheur, durée du prologue, texte nettoyé',
   const long = prologueText('Une phrase. '.repeat(300), 200);
   assert.ok(long.length <= 205 && long.endsWith('…'));
 });
+
+test('tvReduce : état réduit de l’écran, puis moments joués d’un état à l’autre', () => {
+  assert.equal(tvReduce(null), null);
+  const base = { combat: null, revealed: null, regie: { opening: null, credits: null, npc: null }, recap: null };
+  const a = tvReduce(base);
+  assert.deepEqual(a, { combat: null, reveal: null, opening: null, place: null, credits: null, npc: null });
+  const fight = { ...base, combat: { id: 'c1', started: false, round: 1, order: [{ id: 'x', current: false }] } };
+  assert.deepEqual(momentsBetween(a, tvReduce(fight)).map((m) => m.kind), ['intro']);
+  const started = { ...fight, combat: { ...fight.combat, started: true, order: [{ id: 'x', current: true }] } };
+  assert.deepEqual(momentsBetween(tvReduce(fight), tvReduce(started)).map((m) => m.kind), ['intro']);
+  const turn2 = { ...started, combat: { ...started.combat, order: [{ id: 'x', current: false }, { id: 'y', current: true }] } };
+  assert.deepEqual(momentsBetween(tvReduce(started), tvReduce(turn2)).map((m) => m.kind), ['turn']);
+  const rev = { ...base, revealed: { type: 'npc', id: 'n1', revealedAt: '2026-01-01T00:00:00Z' } };
+  assert.equal(tvReduce(rev).reveal, 'npc:n1:2026-01-01T00:00:00Z');
+  // bilan envoyé à l'écran : générique ; rejoué par le MJ : nouvelle clé
+  const rc = { ...base, recap: { session: { id: 's1' } } };
+  assert.equal(tvReduce(rc).credits, 'recap:s1');
+  assert.deepEqual(momentsBetween(a, tvReduce(rc)).map((m) => m.kind), ['credits']);
+  const again = { ...rc, regie: { ...rc.regie, credits: { at: '2026-01-01T01:00:00Z' } } };
+  assert.deepEqual(momentsBetween(tvReduce(rc), tvReduce(again)).map((m) => m.kind), ['credits']);
+  const op = { ...base, regie: { ...base.regie, opening: { at: 'o1', place: { at: 'p1' } }, npc: { n: 3 } } };
+  assert.deepEqual(tvReduce(op).place, 'p1');
+  assert.deepEqual(momentsBetween(a, tvReduce(op)).map((m) => m.kind), ['opening', 'npc']);
+});
+

@@ -1,0 +1,358 @@
+# -*- coding: utf-8 -*-
+"""Écran de table cinématique et régie du MJ (3.0, lot 4, chantier ecran-cinema ; vrai serveur : run.py --real).
+1. Ouverture de la soirée (VP25) : le MJ lance la soirée ; l'écran de table (1920) et le téléphone d'un joueur (390)
+   montrent « Précédemment… » (résumé publié de la soirée d'avant), passable ; puis le lieu de départ de la première
+   scène ; jamais une note privée ; version fixe quand les animations sont réduites, phrase pour les lecteurs d'écran.
+2. Combat (VP7, VP28) : intro du combat à l'écran (cartes d'initiative, jamais la créature cachée), bascule des écrans
+   des joueurs (teinte, cadre, battement) ; bannière du tour ; fin du combat.
+3. Régie (MJ1, VP37) : panneau de l'écran du MJ ; écran noir ; minuteur affiché ; PNJ qui parle (nom saisi, réplique
+   tapée, portrait animé par le niveau de la voix, seulement si le MJ le partage) ; file : une fiche pas publiée reste
+   en file (409), une fiche publiée se montre en parchemin ; miniature en direct (l'écran lui-même, dans un cadre).
+4. Écran d'attente (VP7) et réglages d'ambiance (MJ11) : carte de région et citation du soir ; déclencheur d'une
+   ambiance ; trois familles de thèmes à l'écran de table, sans débordement."""
+import os, re, shutil
+from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, PASSWORD
+
+CID = {}
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'captures', 'apres')
+os.makedirs(OUT, exist_ok=True)
+
+
+def snap(p, name, full=False):
+    path = shot(p, 'cin_' + name, full_page=full)
+    try:
+        shutil.copy(path, os.path.join(OUT, name + '.png'))
+    except OSError:
+        pass
+
+
+def api(p, method, path, body=None):
+    return p.evaluate("""async ([m, u, b]) => { const r = await fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: b == null ? undefined : JSON.stringify(b) });
+      let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
+
+
+def clean(p):
+    p.errors[:] = [e for e in p.errors if 'status of 401' not in e and 'status of 409' not in e and 'fonts.g' not in e and 'Content Security Policy' not in e]
+
+
+def open_as(b, user, w=390, h=844, lang='fr', reduced=True):
+    ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, reduced=reduced)
+    for attempt in range(3):
+        p.wait_for_selector('form[data-form="login"]')
+        p.fill('#f-username', user); p.fill('#f-password', PASSWORD)
+        p.click('form[data-form="login"] button[type="submit"]')
+        try:
+            p.wait_for_function("location.hash.startsWith('#/c/') || location.hash.startsWith('#/campaigns')", timeout=8000)
+            break
+        except Exception:  # noqa: BLE001
+            if attempt == 2:
+                raise
+            p.wait_for_timeout(5000)
+    if p.evaluate("location.hash.startsWith('#/campaigns')"):
+        p.click('a.ccard >> text=Mages de Toulouse')
+    p.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+    CID['id'] = p.evaluate("location.hash.split('/')[2]")
+    settle(p, 400)
+    return ctx, p
+
+
+def B():
+    return f"/api/campaigns/{CID['id']}"
+
+
+def view(p, name):
+    go(p, f"#/c/{CID['id']}/{name}")
+    settle(p, 600)
+
+
+def reset(p):
+    for s in api(p, 'GET', B() + '/sessions/live')['body']['items']:
+        api(p, 'POST', f"{B()}/sessions/{s['id']}/end", {})
+    cur = api(p, 'GET', B() + '/combat')['body']['current']
+    if cur:
+        api(p, 'POST', f"{B()}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+    api(p, 'POST', B() + '/regie', {'action': 'black', 'on': False})
+    api(p, 'POST', B() + '/regie', {'action': 'quiet'})
+    api(p, 'POST', B() + '/regie', {'action': 'hide'})
+    api(p, 'POST', B() + '/regie', {'action': 'timer', 'minutes': 0})
+    api(p, 'POST', B() + '/regie', {'action': 'queue', 'op': 'clear'})
+
+
+def open_tv(b, token, w=1920, h=1080, lang='fr', reduced=False):
+    ctx, tv = new_page(b, w=w, h=h, real=True, lang=lang, hash='#/tv/' + token, reduced=reduced)
+    tv.wait_for_selector('.tv[data-key="tv"]', timeout=10000)
+    settle(tv, 800)
+    return ctx, tv
+
+
+def moment(tv, kind, timeout=12000):
+    tv.wait_for_selector(f'.cin-tv-m[data-cin-moment="{kind}"]:not(.cin-tv-out)', timeout=timeout)
+    settle(tv, 200)
+
+
+def no_secret(p, label):
+    txt = p.evaluate("document.body.innerText + ' ' + (document.getElementById('cin-tv')?.innerText || '')")
+    assert 'FUITE-CIN' not in txt and 'SECRET-' not in txt, f'{label} : {txt[:400]}'
+
+
+# ------------------------------------------------------------------------------------------------ 1
+@test('écran cinéma · ouverture de la soirée : « Précédemment… » à l’écran et chez les joueurs, passable, lieu de départ, rien de privé', real=True)
+def t_opening(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900, lang='en')
+    cJ, pJ = open_as(b, 'julien', reduced=False)
+    reset(pN)
+    tok = None
+    ctxs = []
+    try:
+        s1 = api(pN, 'POST', B() + '/sessions', {'title': 'Soirée du gué'})['body']
+        api(pN, 'POST', f"{B()}/sessions/{s1['id']}/end", {'summary': 'Le groupe a **traversé** le gué des Brumes et rencontré la passeuse.\n\nUne lanterne bleue les attendait de l’autre côté.'})
+        api(pJ, 'POST', B() + '/entries', {'type': 'note', 'title': 'FUITE-CIN note', 'body': 'FUITE-CIN privée', 'visibility': 'private'})
+        place = api(pN, 'POST', B() + '/entries', {'type': 'place', 'title': 'Tour de la Lanterne', 'body': 'Une tour.', 'visibility': 'group'})['body']
+        plan = api(pN, 'POST', B() + '/scenes', {'title': 'Plan cinéma', 'scenes': [{'title': 'À la tour', 'place': place['id']}]})['body']
+        tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Cinéma'})['body']
+        ctx, tv = open_tv(b, tok['token'])
+        ctxs.append(ctx)
+        view(pJ, 'dashboard')
+        s2 = api(pN, 'POST', B() + '/sessions', {'title': 'Soirée de la tour'})['body']
+        # écran de table : le prologue défile
+        moment(tv, 'opening')
+        txt = tv.inner_text('#cin-tv')
+        assert 'Précédemment' in txt and 'Soirée de la tour' in txt, txt
+        assert 'traversé le gué des Brumes' in txt and '**' not in txt, txt
+        live = tv.inner_text('[data-cin-live]')
+        assert 'Précédemment' in live, live
+        tv.wait_for_timeout(1500)
+        snap(tv, 'ouverture_tv_1920')
+        # téléphone du joueur : même prologue, passable
+        pJ.wait_for_selector('.cin-op', timeout=10000)
+        settle(pJ, 1200)
+        assert 'traversé le gué des Brumes' in pJ.inner_text('.cin-op')
+        snap(pJ, 'ouverture_joueur_390')
+        no_secret(pJ, 'joueur')
+        pJ.click('[data-cin-op-skip]')
+        pJ.wait_for_selector('.cin-op', state='detached', timeout=3000)
+        # la première scène commence : son lieu publié devient le lieu de départ
+        api(pN, 'POST', f"{B()}/scenes/{plan['id']}/ops", {'op': 'next'})
+        settle(tv, 800)
+        tv.click('.cin-tv-m[data-cin-moment="opening"] [data-cin-skip]')
+        moment(tv, 'place')
+        assert 'Tour de la Lanterne' in tv.inner_text('#cin-tv')
+        snap(tv, 'ouverture_lieu_1920')
+        no_secret(tv, 'écran')
+        # version fixe : animations réduites, le texte ne défile pas
+        ctx2, tv2 = open_tv(b, tok['token'], w=1366, h=768, reduced=True)
+        ctxs.append(ctx2)
+        assert api(pN, 'POST', B() + '/regie', {'action': 'opening'})['status'] == 200
+        tv2.wait_for_selector('.cin-tv-m[data-cin-moment="opening"].cin-tv-fixed', timeout=10000)
+        anim = tv2.evaluate("getComputedStyle(document.querySelector('.cin-tv-crawlin')).animationName")
+        assert anim == 'none', anim
+        snap(tv2, 'ouverture_fixe_1366')
+        # échap passe le moment
+        tv2.keyboard.press('Escape')
+        tv2.wait_for_selector('.cin-tv-m[data-cin-moment="opening"]', state='detached', timeout=3000)
+        api(pN, 'POST', f"{B()}/sessions/{s2['id']}/end", {})
+        for p, label in ((tv, 'tv'), (tv2, 'tv2')):
+            clean(p); assert_clean(p, label)
+    finally:
+        if tok:
+            api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        reset(pN)
+        for c in ctxs:
+            c.close()
+        for c, p, label in ((cN, pN, 'noah'), (cJ, pJ, 'julien')):
+            clean(p); assert_clean(p, label)
+            c.close()
+
+
+# ------------------------------------------------------------------------------------------------ 2
+@test('écran cinéma · combat : intro à l’écran sans la créature cachée, bascule des joueurs, bannière du tour', real=True)
+def t_combat(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900, lang='en')
+    cJ, pJ = open_as(b, 'julien', reduced=False)
+    cS, pS = open_as(b, 'sarah', w=1366, h=900, lang='en', reduced=False)
+    reset(pN)
+    tok = None
+    ctx = None
+    try:
+        api(pN, 'POST', B() + '/sessions', {'title': 'Soirée du pont'})
+        tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Combat'})['body']
+        ctx, tv = open_tv(b, tok['token'])
+        # l'ouverture de la soirée passe d'abord (elle n'est pas le sujet ici)
+        if tv.locator('.cin-tv-m').count():
+            tv.keyboard.press('Escape'); settle(tv, 500)
+        for p in (pJ, pS):
+            if p.locator('.cin-op').count():
+                p.click('[data-cin-op-skip]'); settle(p, 300)
+        view(pJ, 'combat')
+        view(pS, 'dashboard')
+        c = api(pN, 'POST', B() + '/combats', {'name': 'Le pont de corde', 'combatants': [
+            {'kind': 'npc', 'name': 'Goblin 1', 'init': 14, 'hp': 7}, {'kind': 'npc', 'name': 'Goblin 2', 'init': 9, 'hp': 7},
+            {'kind': 'npc', 'name': 'SECRET-LOUP', 'init': 30, 'hp': 11, 'hidden': True}]})['body']
+        moment(tv, 'intro')
+        cards = tv.locator('.cin-tv-card').all_inner_texts()
+        assert any('Goblin 1' in x for x in cards) and not any('SECRET' in x for x in cards), cards
+        tv.wait_for_timeout(1400)
+        snap(tv, 'combat_intro_1920')
+        no_secret(tv, 'intro')
+        # écrans des joueurs : teinte et cadre de combat, battement
+        pJ.wait_for_function("document.documentElement.classList.contains('cin-combat')", timeout=8000)
+        pS.wait_for_function("document.documentElement.classList.contains('cin-combat')", timeout=8000)
+        settle(pJ, 300)
+        snap(pJ, 'combat_bascule_390')
+        snap(pS, 'combat_bascule_1366')
+        # le tour passe : bannière
+        api(pN, 'POST', f"{B()}/combats/{c['id']}/ops", {'action': 'next', 'args': {}})
+        settle(tv, 300)
+        api(pN, 'POST', f"{B()}/combats/{c['id']}/ops", {'action': 'next', 'args': {}})
+        moment(tv, 'turn', timeout=15000)
+        assert 'Au tour de' in tv.inner_text('.cin-tv-banner')
+        snap(tv, 'combat_tour_1920')
+        assert tv.evaluate("document.querySelector('.tv').classList.contains('cin-tv-fight')")
+        no_secret(tv, 'tour')
+        api(pN, 'POST', f"{B()}/combats/{c['id']}/ops", {'action': 'end', 'args': {}})
+        pJ.wait_for_function("!document.documentElement.classList.contains('cin-combat')", timeout=8000)
+        clean(tv); assert_clean(tv, 'tv')
+    finally:
+        if tok:
+            api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        reset(pN)
+        if ctx:
+            ctx.close()
+        for c_, p, label in ((cN, pN, 'noah'), (cJ, pJ, 'julien'), (cS, pS, 'sarah')):
+            clean(p); assert_clean(p, label)
+            c_.close()
+
+
+# ------------------------------------------------------------------------------------------------ 3
+@test('écran cinéma · régie du MJ : écran noir, minuteur, PNJ qui parle, file (non publiée : refusée), parchemin, miniature', real=True)
+def t_regie(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900, lang='fr')
+    reset(pN)
+    tok = None
+    ctx = None
+    try:
+        api(pN, 'POST', B() + '/sessions', {'title': 'Soirée de la régie'})
+        tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Régie'})['body']
+        ctx, tv = open_tv(b, tok['token'])
+        if tv.locator('.cin-tv-m').count():
+            tv.keyboard.press('Escape'); settle(tv, 500)
+        if pN.locator('.cin-op').count():
+            pN.click('[data-cin-op-skip]'); settle(pN, 300)
+        view(pN, 'ecran-mj')
+        pN.wait_for_selector('.mj-p-regie [data-a="rg-black"]', timeout=10000)
+        pN.locator('.mj-p-regie').scroll_into_view_if_needed()
+        # écran noir, d'un geste (annulable)
+        pN.click('.mj-p-regie [data-a="rg-black"]')
+        tv.wait_for_selector('.cin-tv-black:not([hidden])', timeout=8000)
+        pN.click('.mj-p-regie [data-a="rg-black"]')
+        tv.wait_for_selector('.cin-tv-black[hidden]', state='attached', timeout=8000)
+        # minuteur affiché
+        pN.fill('#rg-tmin', '2'); pN.fill('#rg-tlbl', 'Avant l’effondrement')
+        pN.click('form[data-form="rg-timer"] button[type="submit"]')
+        tv.wait_for_selector('.cin-tv-timer', timeout=8000)
+        tv.wait_for_function("/[12]:[0-5][0-9]/.test(document.querySelector('.cin-tv-timer').innerText)", timeout=4000)
+        assert 'effondrement' in tv.inner_text('.cin-tv-timer')
+        # PNJ qui parle : nom saisi, réplique tapée
+        pN.fill('form[data-form="rg-npc"] [name="name"]', 'La voix du puits')
+        pN.fill('form[data-form="rg-npc"] [name="line"]', 'Qui ose troubler mon sommeil ?')
+        pN.click('form[data-form="rg-npc"] button[value="say"]')
+        tv.wait_for_selector('.cin-tv-npc', timeout=8000)
+        tv.wait_for_function("document.querySelector('[data-cin-line]')?.textContent === 'Qui ose troubler mon sommeil ?'", timeout=6000)
+        assert 'La voix du puits' in tv.inner_text('.cin-tv-npc')
+        # niveau de la voix : refusé tant que le MJ ne le partage pas, puis le portrait s'anime
+        assert api(pN, 'POST', B() + '/regie/voix', {'level': 0.8})['body']['ok'] is False
+        pN.check('.mj-p-regie input[data-a="rg-auto"][data-k="voice"]')
+        settle(pN, 600)
+        tv.wait_for_selector('.cin-tv-npc.cin-tv-voiced', timeout=8000)
+        api(pN, 'POST', B() + '/regie/voix', {'level': 0.8})
+        tv.wait_for_function("parseFloat(document.querySelector('.cin-tv-npc').style.getPropertyValue('--cin-voix')) > 0.5", timeout=4000)
+        snap(tv, 'regie_pnj_1920')
+        pN.click('.mj-p-regie [data-a="rg-quiet"]')
+        tv.wait_for_selector('.cin-tv-npc', state='detached', timeout=6000)
+        # file : une fiche pas encore publiée reste en file (409), rien ne sort à l'écran
+        sec = api(pN, 'POST', B() + '/entries', {'type': 'npc', 'title': 'SECRET-PNJ', 'body': 'SECRET-PNJ', 'visibility': 'gm'})['body']
+        pub = api(pN, 'POST', B() + '/entries', {'type': 'npc', 'title': 'Maîtresse des clés', 'body': 'Elle garde la tour.', 'visibility': 'group'})['body']
+        pN.evaluate("(c) => window.__GDG.store.invalidate('/api/campaigns/' + c + '/entries')", CID['id'])
+        settle(pN, 800)
+        pN.select_option('#rg-qwhat', f"reveal:{sec['id']}")
+        pN.click('form[data-form="rg-qadd"] button[type="submit"]')
+        pN.wait_for_selector('.cin-rg-queue li', timeout=6000)
+        pN.click('.cin-rg-queue li [data-a="rg-next"]')
+        pN.wait_for_selector('.toast.warn', timeout=6000)
+        assert pN.locator('.cin-rg-queue li').count() == 1
+        no_secret(tv, 'file non publiée')
+        pN.click('.cin-rg-queue li [data-a="rg-qdel"]')
+        settle(pN, 500)
+        pN.select_option('#rg-qwhat', f"reveal:{pub['id']}")
+        pN.click('form[data-form="rg-qadd"] button[type="submit"]')
+        pN.wait_for_selector('.cin-rg-queue li', timeout=6000)
+        snap(pN, 'regie_panneau_1366')
+        pN.click('.cin-rg-queue li [data-a="rg-next"]')
+        moment(tv, 'reveal')
+        tv.wait_for_timeout(1100)
+        assert 'Maîtresse des clés' in tv.inner_text('#cin-tv')
+        snap(tv, 'regie_parchemin_1920')
+        # miniature en direct : l'écran de table lui-même, dans un cadre
+        pN.click('.mj-p-regie [data-a="rg-mini"]')
+        pN.wait_for_selector('.cin-rg-mini iframe', timeout=6000)
+        fr = pN.frame_locator('.cin-rg-mini iframe')
+        fr.locator('.tv[data-key="tv"]').wait_for(timeout=15000)
+        settle(pN, 1500)
+        assert 'SECRET' not in fr.locator('body').inner_text()
+        pN.locator('.mj-p-regie').scroll_into_view_if_needed()
+        snap(pN, 'regie_miniature_1366')
+        pN.click('.mj-p-regie [data-a="rg-mini"]')
+        no_secret(tv, 'régie')
+        clean(tv); assert_clean(tv, 'tv')
+    finally:
+        if tok:
+            api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        reset(pN)
+        if ctx:
+            ctx.close()
+        clean(pN); assert_clean(pN, 'noah')
+        cN.close()
+
+
+# ------------------------------------------------------------------------------------------------ 4
+@test('écran cinéma · écran d’attente (citation du soir, trois thèmes) et ambiance qui part toute seule', real=True)
+def t_wait(b):
+    cN, pN = open_as(b, 'noah', w=1366, h=900, lang='fr')
+    reset(pN)
+    tok = None
+    ctx = None
+    try:
+        api(pN, 'POST', B() + '/sessions', {'title': 'Soirée d’attente'})
+        api(pN, 'POST', B() + '/entries', {'type': 'quote', 'title': 'Citation', 'body': 'On ne traverse pas deux fois le même gué.', 'visibility': 'group'})
+        tok = api(pN, 'POST', B() + '/display-tokens', {'label': 'Attente'})['body']
+        ctx, tv = open_tv(b, tok['token'])
+        if tv.locator('.cin-tv-m').count():
+            tv.keyboard.press('Escape'); settle(tv, 500)
+        tv.wait_for_selector('.cin-tv-wait', timeout=8000)
+        assert 'gué' in tv.inner_text('.cin-tv-wait')
+        for theme in ('registre', 'forge', 'feerique'):
+            tv.evaluate("(t) => window.__GDG.theme.apply(t)", theme)
+            settle(tv, 600)
+            no_overflow(tv, f'attente {theme}')
+            snap(tv, f'attente_{theme}_1920')
+        # réglages de l'ambiance : déclencheur à l'ouverture ou au combat
+        if pN.locator('.cin-op').count():
+            pN.click('[data-cin-op-skip]'); settle(pN, 300)
+        view(pN, 'ambiance')
+        btn = pN.locator('[data-a="amb-new"], [data-a="amb-add"]').first
+        if btn.count():
+            btn.click()
+            pN.wait_for_selector('#amb-trigger', timeout=6000)
+            opts = pN.eval_on_selector_all('#amb-trigger option', '(o) => o.map((x) => x.value)')
+            assert opts == ['', 'opening', 'combat'], opts
+            snap(pN, 'ambiance_declencheur_1366')
+            pN.keyboard.press('Escape')
+        clean(tv); assert_clean(tv, 'tv')
+    finally:
+        if tok:
+            api(pN, 'DELETE', f"{B()}/display-tokens/{tok['ref']}")
+        reset(pN)
+        if ctx:
+            ctx.close()
+        clean(pN); assert_clean(pN, 'noah')
+        cN.close()

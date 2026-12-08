@@ -1,0 +1,68 @@
+/* Soirée cinématique sur les écrans des membres et régie du MJ (3.0, lot 4, chantier ecran-cinema : VP25, VP28, MJ1).
+   Bascule en combat (core/cinema.js : html.cin-combat, html.cin-bascule), ouverture de la soirée (.cin-op), panneau
+   « Régie » de l'écran du MJ (views/_regie.js, .cin-rg-*). La teinte de combat est une vignette sur les bords et un
+   cadre de métal : le contenu garde ses couleurs (contraste du thème intact). Animations réduites : rien ne bouge. */
+
+/* ---------------------------------------------------------------- VP28 : bascule en combat */
+html.cin-combat::after { content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none; border: 3px solid transparent;
+  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(135deg, #8d939b, #e3e6ea 22%, #5d636b 45%, #c9ced4 70%, #6e747c) border-box;
+  box-shadow: inset 0 0 9vmin color-mix(in srgb, #3a0d0b 42%, transparent); }
+html.cin-bascule::after { animation: cin-pouls 1.1s ease-out 2; }
+html.cin-bascule-court::after { animation: cin-fondu .5s ease-out both; }
+@keyframes cin-pouls { 0% { box-shadow: inset 0 0 9vmin color-mix(in srgb, #3a0d0b 42%, transparent); } 25% { box-shadow: inset 0 0 22vmin color-mix(in srgb, #8a1a10 62%, transparent); } 100% { box-shadow: inset 0 0 9vmin color-mix(in srgb, #3a0d0b 42%, transparent); } }
+@keyframes cin-fondu { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- VP25 : ouverture de la soirée */
+.cin-op { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 6vh 6vw; color: #f6f1e6; cursor: pointer;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--brand) 22%, #0c0a08) 0%, #070605 78%); animation: cin-fondu .4s ease-out both; }
+.cin-op.cin-op-out { animation: cin-sortie .4s ease-in both; }
+@keyframes cin-sortie { from { opacity: 1; } to { opacity: 0; } }
+.cin-op-in { width: min(46rem, 100%); display: grid; gap: 1rem; justify-items: center; text-align: center; }
+.cin-op-kicker { margin: 0; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; font-size: .9rem; opacity: .9; display: inline-flex; align-items: center; gap: .4em; }
+.cin-op-kicker .ic { width: 1.1em; height: 1.1em; }
+.cin-op-title { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(2rem, 8vw, 4.2rem); line-height: 1.05; text-wrap: balance; }
+.cin-op-crawl { height: 56vh; width: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(#0000, #000 16%, #000 80%, #0000); mask-image: linear-gradient(#0000, #000 16%, #000 80%, #0000); }
+.cin-op-crawlin { font-size: clamp(1.05rem, 3.6vw, 1.45rem); line-height: 1.55; animation: cin-defile var(--d, 20s) linear both; }
+.cin-op-crawlin p { margin: 0 0 1em; }
+@keyframes cin-defile { from { transform: translateY(56vh); } to { transform: translateY(-100%); } }
+.cin-op-place { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: end start; background: #070605; animation: cin-fondu .7s ease-out var(--delay, 0ms) both; }
+.cin-op-placeimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cin-approche 6s ease-out var(--delay, 0ms) both; }
+.cin-op-noimg { background: radial-gradient(ellipse at 40% 60%, color-mix(in srgb, var(--brand) 35%, #1b1510), #070605 80%); }
+@keyframes cin-approche { from { transform: scale(1); } to { transform: scale(1.2); } }
+.cin-op-placetxt { position: relative; padding: 2rem 2.4rem 5rem; background: linear-gradient(90deg, #000c, #0000); }
+.cin-op-skip { position: absolute; right: 1.2rem; bottom: max(1.2rem, env(safe-area-inset-bottom)); z-index: 1; min-height: 44px; color: #f6f1e6; background: color-mix(in srgb, #000 45%, transparent); border-color: color-mix(in srgb, #f6f1e6 55%, transparent); }
+.cin-op-skip:focus-visible { outline: 3px solid #f6f1e6; outline-offset: 3px; }
+.cin-op.cin-op-fixed .cin-op-crawl { height: auto; max-height: 62vh; overflow: auto; -webkit-mask-image: none; mask-image: none; }
+.cin-op.cin-op-fixed .cin-op-crawlin { animation: none; }
+
+/* ---------------------------------------------------------------- MJ1 : panneau « Régie » */
+.cin-rg-head { gap: 8px; margin-bottom: 8px; }
+.cin-rg-mini { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line); background: #000; margin-bottom: 10px; }
+.cin-rg-mini iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform: scale(var(--cin-s, .2)); transform-origin: 0 0; pointer-events: none; }
+.cin-rg-quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.cin-rg-h { font-size: .95rem; margin: 0 0 6px; }
+.cin-rg-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: var(--surface2); }
+.cin-rg-line > span { flex: 1 1 12rem; min-width: 0; }
+.cin-rg-line .ic { flex: 0 0 auto; }
+.cin-rg-speaking { box-shadow: inset 3px 0 0 var(--brand); }
+.cin-rg-form { gap: 6px; }
+.cin-rg-form input:not(.cin-rg-num) { flex: 1 1 8rem; min-width: 0; }
+.cin-rg-num { width: 5.5rem; flex: 0 0 auto; }
+.cin-rg-npcf { display: grid; gap: 6px; }
+.cin-rg-npcf .field { margin: 0; }
+.cin-rg-mic { align-items: center; gap: 8px; margin-top: 6px; }
+.cin-rg-meter { display: inline-block; width: 5rem; height: 10px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
+.cin-rg-meter > span { display: block; height: 100%; width: 100%; background: var(--brand); transform: scaleX(var(--cin-mic, 0)); transform-origin: left center; transition: transform .1s linear; }
+.cin-rg-queue li { gap: 6px; align-items: center; }
+.cin-rg-replay { gap: 8px; margin-top: 8px; }
+
+/* ---------------------------------------------------------------- version fixe */
+html[data-motion="reduced"].cin-bascule::after, html[data-motion="none"].cin-bascule::after { animation: none; }
+html[data-motion="reduced"] .cin-op, html[data-motion="none"] .cin-op, html[data-motion="reduced"] .cin-op-place, html[data-motion="none"] .cin-op-place { animation-duration: .15s; }
+html[data-motion="reduced"] .cin-op-placeimg, html[data-motion="none"] .cin-op-placeimg { animation: none; }
+html[data-motion="reduced"] .cin-op-place, html[data-motion="none"] .cin-op-place { animation-delay: var(--delay, 0ms); }
+@media (prefers-reduced-motion: reduce) {
+  html.cin-bascule::after { animation: none; }
+  .cin-op-placeimg, .cin-op-crawlin { animation: none; }
+  .cin-rg-meter > span { transition: none; }
+}
