@@ -75,9 +75,14 @@ export async function semer(m, f) {
   k.refs.entries = f.indice;
   k = canari('acl', 'entrée partagée avec l’autre joueur seulement', ['joueur', 'autre']);
   k.refs.entries = (await entree('joueur', { type: 'note', title: `Pour toi ${k.jeton}`, body: k.jeton, visibility: 'custom', acl: [m.comptes.autre.id] }, k.lieu)).id;
-  k = canari('corbeille', 'entrée du joueur mise à la corbeille', ['joueur']);
+  // 3.0 (UX6, corbeille unique) : une entrée montrée au groupe puis mise à la corbeille reste lisible des MJ (qui la
+  // lisaient et peuvent la modérer : ils la restaurent, sans la purger) ; une note privée à la corbeille, de son seul auteur
+  k = canari('corbeille', 'entrée du groupe mise à la corbeille par le joueur', ['joueur', ...MJS]);
   k.refs.entries = (await entree('joueur', { type: 'note', title: `Jetée ${k.jeton}`, body: k.jeton, visibility: 'group' }, k.lieu)).id;
   ok(await c.joueur.del(`${C}/entries/${k.refs.entries}`), 'corbeille');
+  k = canari('corbeillepriv', 'note privée du joueur mise à la corbeille', ['joueur']);
+  k.refs.entries = (await entree('joueur', { type: 'note', title: `Jetée privée ${k.jeton}`, body: k.jeton, visibility: 'private' }, k.lieu)).id;
+  ok(await c.joueur.del(`${C}/entries/${k.refs.entries}`), 'corbeille privée');
   // ancienne version privée d'une entrée publiée ensuite (historique des versions)
   k = canari('revision', 'ancienne version privée d’une entrée publiée ensuite', ['joueur']);
   {
