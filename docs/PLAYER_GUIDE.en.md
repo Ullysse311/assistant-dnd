@@ -154,6 +154,7 @@ The preview shows the page as it will come out. **Print** opens the print dialog
 - Sheet from 1.x: if your armor is "set in the old sheet", **Link to bag** turns it into an equipped item in your bag (your AC does not change).
 - **Give to…** (the gift button on an item, or **Give money** in the purse): pick another player's character, the quantity and a note. The item leaves your bag right away, with its declared effects; the other player sees "Tobin gives you: …" and **Accepts** or **Declines** (if declined, it comes back to you). Until they answer, **Cancel** it in the **Gifts** card of your bag. Afterwards, whoever received it can **Give back**. Between two of your own characters, the gift moves at once.
 - A debt to another player (**Loot → Debts**): **Pay back** sends the money; once they accept it, the debt is settled (or reduced by that much).
+- **Unknown item** (3.1): your GM can give you an unidentified item. It arrives in your bag as "Unknown item", with only what can be seen (appearance, type, weight), and a message tells you. Its effects are off, or active but hidden ("Unknown effect" in the details of your calculations). **Identify** (in the message, or on its moment in your sheet's timeline) offers the ways your GM left open: studying it during a Short Rest, or casting Identify on it; with no way left, only the GM reveals it. Once identified, the real item takes its place with its effects, and this can't be undone.
 
 ### Experience and levelling up
 <!-- aide: niveau -->
@@ -173,6 +174,16 @@ The **chronicle** (2.8) tells your character's life on a timeline that writes it
 - **Enrich it**: **Add a line** (the real-world date, what happened, an in-game date if you like). Tap a line to **Write a caption** (a few words of your own under the line) or **Hide this line**: it disappears for everyone and waits for you under **Hidden lines** (**Show again**). A hand-written line can be edited or removed. Everything can be undone (**Undo**, History).
 - **Who reads it**: it follows your sheet sharing (**Character settings**). Full sheet: the whole chronicle; status only: what the table already knows (sessions, expeditions, fights, levels, drops, loot, death), without your bag, gifts, XP, downtime or hand-written lines; name only: nothing. Only you write it.
 - **Print it**: **Print** on the chronicle screen, or the **Chronicle** box of the printable full sheet. The campaign book includes it as an appendix ("Character chronicles"), with the same sharing.
+
+### Your sheet's timeline
+<!-- aide: frise -->
+
+The **timeline** (3.1) keeps your sheet's story, change by change: the sheet's **History**, then **Timeline**.
+
+- **Big moments**: creation, levels, items gained or lost, max HP, spells and feats learned, unknown items received or identified, grouped by day. **Every change** also shows each hit taken, healing or expense; an undone change is marked "undone".
+- Tap a moment: **See the sheet** as it was right after (read only), **Compare** with today (what changed, in plain words), **Go back here**.
+- **Go back here** first shows what will change on your sheet, then puts it back in that state in a single step you can undo (**Undo** in the message). Your GM's bonuses and XP, and the items they gave you, stay. Changes older than 90 days are summed up by day: you still see them, but can't go back to them.
+- Your GM sees the timeline of the sheets you fully share with them (shared as "status only": the levels only); they never go back on your behalf. Other players don't see it.
 
 ### The command palette
 <!-- aide: commande -->
@@ -201,7 +212,7 @@ A Reaction ticked on the sheet (Deflect Attacks…) also applies to damage typed
 <!-- aide: corbeille -->
 
 - **Undo** (3.0): **↶** in the header, **Ctrl+Z** (⌘Z), or **Undo** in the message after the action. Almost everything can be undone: HP, healing, damage, spells, items and money on the sheet; editing, publishing or deleting a page of the shared lore; HP, conditions and next turn in combat; tokens on the board; loot, the shared stash and debts; registers, counters, notes and session notes.
-- **Redo**: **Ctrl+Shift+Z** (or Ctrl+Y), **Redo** in the "Undone: …" message, in the **☰** menu or in the palette. What depends on a die (potion, Hit Point Dice, rests, death saving throw) or on a wizard (level up, back to life) can be undone but not redone: do it again yourself.
+- **Redo**: **Ctrl+Shift+Z** (or Ctrl+Y), **Redo** in the "Undone: …" message, in the **☰** menu or in the palette. What depends on a die (potion, Hit Point Dice, rests, death saving throw) is redone exactly (3.1: same dice, same result), as long as the sheet hasn't changed since the undo. What goes through a wizard (level up, back to life) can be undone but not redone: do it again yourself.
 - The list of actions to undo follows the campaign on screen: switching campaign or signing out clears it. It keeps the last 30.
 - **Trash**: a single one for the whole campaign (**☰ → Trash**, or `trash` in the palette). What you delete (pages, notes, homebrew items, maps, tables, lists…) stays there for **30 days**: **Restore** puts it back as it was (can be undone), the bin (**Delete forever**) erases it (confirmation), **Empty my trash** erases everything of yours. You only see what is yours; never another player's trash. After 30 days, it empties itself overnight. A deleted character does not go there (deleting one asks for confirmation).
 

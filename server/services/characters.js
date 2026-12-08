@@ -1,7 +1,7 @@
 // Personnages : fiches, actions de jeu appliquées côté serveur avec le moteur partagé, annulation, partage
 import { randomInt } from '../lib/hasard.js'; // 2.13 (QA8) : rejouable avec GRIMOIRE_TEST_GRAINE
 import { newId, now } from '../lib/ids.js';
-import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
+import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, oneOf, obj } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { assertCanCreate, characterLevelFor } from '../lib/perms.js';
@@ -13,6 +13,8 @@ import { undoCreatures } from '../../shared/creatures.js';
 import { assertModule } from '../lib/modules.js';
 import * as classic from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
 import { fichePrete, monterFiche } from '../schemas/index.js';
+import * as journal from './journal-fiche.js'; // 3.1 (lot 5, BK4) : journal d'événements de la fiche
+import { garderInconnus } from './objets-inconnus.js'; // 3.1 (JO11) : un geste du MJ sur un objet inconnu ne s'annule pas
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -118,6 +120,7 @@ export function createSync(ctx, actor, input, built = null, { importe = false } 
     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`).run(id, actor.campaignId, actor.userId, name, toJson(sheet),
     oneOf(input.shareGroup || 'status', ['full', 'status', 'name'], { name: 'partage groupe' }), oneOf(input.shareGm || 'full', ['full', 'status'], { name: 'partage MJ' }), input.theme || null, t, t);
   logActivity(ctx, actor, 'character_created', { characterId: id });
+  journal.noterFiche(ctx, { campaignId: actor.campaignId, characterId: id, actorId: actor.userId, kind: 'created', label: name, avantTexte: '{}', apres: sheet, at: t, toujours: true });
   publish(ctx, actor.campaignId, id, 'created');
   return get(ctx, actor, id);
 }
@@ -146,7 +149,7 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   if (!hadBonuses && Array.isArray(next.bonuses) && !next.bonuses.length) delete next.bonuses;
   if (!hadXp && Array.isArray(next.xpLog) && !next.xpLog.length) delete next.xpLog;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
-  save(ctx, actor, row, next, { q, d: '', i18n: label ? undefined : { fr: { q: 'Fiche modifiée' }, en: { q: 'Sheet edited' } } });
+  save(ctx, actor, row, next, { q, d: '', kind: 'edit', i18n: label ? undefined : { fr: { q: 'Fiche modifiée' }, en: { q: 'Sheet edited' } } });
   return get(ctx, actor, id);
 }
 /** Réglages hors fiche : nom, statut, partage, thème. */
@@ -161,10 +164,18 @@ export function updateMeta(ctx, actor, id, input) {
   };
   ctx.db.prepare('UPDATE characters SET name=@name, status=@status, share_group=@share_group, share_gm=@share_gm, theme=@theme, version=version+1, updated_at=@t WHERE id=@id').run({ ...next, t: now(), id });
   if (input.epitaph !== undefined || input.portrait !== undefined) {
-    const sheet = parseJson(ctx.db.prepare('SELECT sheet FROM characters WHERE id = ?').get(id).sheet);
+    const before = ctx.db.prepare('SELECT sheet FROM characters WHERE id = ?').get(id).sheet;
+    const sheet = parseJson(before);
     if (input.epitaph !== undefined) sheet.epitaph = str(input.epitaph || '', { max: 500 });
     if (input.portrait !== undefined) sheet.portrait = input.portrait ? str(input.portrait, { max: 40 }) : null;
-    ctx.db.prepare('UPDATE characters SET sheet = ? WHERE id = ?').run(toJson(sheet), id);
+    const text = toJson(sheet);
+    ctx.db.prepare('UPDATE characters SET sheet = ? WHERE id = ?').run(text, id);
+    // 3.1 (BK4) : épitaphe et portrait changent la fiche hors du moteur : notés au journal (sans révision, comme avant)
+    journal.noterFiche(ctx, { campaignId: row.campaign_id, characterId: id, actorId: actor.userId, kind: 'meta', avantTexte: before, apres: sheet, apresTexte: text });
+  }
+  if (next.status !== row.status) {
+    const cur = ctx.db.prepare('SELECT sheet FROM characters WHERE id = ?').get(id).sheet;
+    journal.noterFiche(ctx, { campaignId: row.campaign_id, characterId: id, actorId: actor.userId, kind: 'status', avantTexte: cur, apresTexte: cur, toujours: true, faits: { statut: [row.status, next.status] }, jalon: true });
   }
   if (next.status !== row.status) logActivity(ctx, actor, next.status === 'dead' ? 'character_died' : 'character_status', { characterId: id, detail: { status: next.status } });
   publish(ctx, actor.campaignId, id, 'updated');
@@ -216,7 +227,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   const done = ctx.db.transaction(() => {
     const cur = ctx.db.prepare('SELECT version FROM characters WHERE id = ?').get(id);
     if (cur.version !== row.version) return false;
-    save(ctx, actor, row, res.sheet, res);
+    save(ctx, actor, row, res.sheet, { ...res, kind: action });
     return true;
   })();
   if (!done) {
@@ -231,14 +242,17 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
 }
 
 /** Enregistrement d'une fiche par un autre service (bonus du MJ) : révision, activité et temps réel, comme une action. */
-export function saveSheetAs(ctx, actor, row, sheet, meta) { save(ctx, actor, row, sheet, meta || {}); }
+export function saveSheetAs(ctx, actor, row, sheet, meta) { save(ctx, actor, row, sheet, { kind: 'gm', ...(meta || {}) }); }
 
-function save(ctx, actor, row, sheet, { q, d, i18n }) {
+function save(ctx, actor, row, sheet, { q, d, i18n, kind }) {
   sheet = fichePrete(sheet, { avant: parseJson(row.sheet) }); // BK3 : ce qui était déjà enregistré n'est jamais refusé
   const t = now();
-  ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);
+  const rev = ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);
   ctx.db.prepare('DELETE FROM character_revisions WHERE character_id = ? AND id NOT IN (SELECT id FROM character_revisions WHERE character_id = ? ORDER BY id DESC LIMIT 200)').run(row.id, row.id);
-  ctx.db.prepare('UPDATE characters SET sheet = ?, name = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(sheet), String(sheet.name || row.name).slice(0, 80), t, row.id);
+  const text = toJson(sheet);
+  ctx.db.prepare('UPDATE characters SET sheet = ?, name = ?, version = version + 1, updated_at = ? WHERE id = ?').run(text, String(sheet.name || row.name).slice(0, 80), t, row.id);
+  // 3.1 (BK4) : le geste au journal (changements exacts, valeurs utiles, révision qui garde la fiche d'avant)
+  journal.noterFiche(ctx, { campaignId: row.campaign_id, characterId: row.id, actorId: actor.userId, kind: kind || 'edit', label: q, detail: d, i18n, avantTexte: row.sheet, apres: sheet, apresTexte: text, revisionId: Number(rev.lastInsertRowid), at: t });
   if (q) logActivity(ctx, actor, 'character_action', { characterId: row.id, detail: { q, d, ...(i18n ? { i18n } : {}) } });
   publish(ctx, row.campaign_id, row.id, 'updated');
 }
@@ -249,10 +263,12 @@ export function undo(ctx, actor, id) {
   // les gestes du MJ (bonus, XP) ne s'annulent pas depuis la fiche du joueur : on saute ses révisions et l'on annule
   // la dernière modification du JOUEUR ; la version restaurée garde les marques du MJ ACTUELLES (ni un bonus qu'il a
   // retiré, ni l'oubli d'un bonus ou d'une XP qu'il a accordés entre-temps) — audit 2.0, M-4 et QA MJ-01
-  const rev = ctx.db.prepare('SELECT * FROM character_revisions WHERE character_id = ? AND (actor_id IS NULL OR actor_id = ?) ORDER BY id DESC LIMIT 1').get(id, row.owner_id);
+  // 3.1 (JO11) : identifier un objet inconnu ne s'annule pas non plus (le secret révélé ne se recache pas)
+  const rev = ctx.db.prepare(`SELECT * FROM character_revisions WHERE character_id = ? AND (actor_id IS NULL OR actor_id = ?)
+    AND id NOT IN (SELECT revision_id FROM journal_events WHERE character_id = ? AND kind = 'identified' AND revision_id IS NOT NULL) ORDER BY id DESC LIMIT 1`).get(id, row.owner_id, id);
   if (!rev) throw bad('Rien à annuler.', 'nothing_to_undo');
   const t = now();
-  const cur = parseJson(row.sheet), back = restoreKeepingGm(parseJson(row.sheet), parseJson(rev.sheet));
+  const cur = parseJson(row.sheet), back = garderInconnus(ctx, id, cur, restoreKeepingGm(parseJson(row.sheet), parseJson(rev.sheet)));
   // 2.5 (J3) : le MJ a pu écrire les créatures depuis (dégâts en combat) : seules celles que le geste annulé a changées
   // reprennent leur état d'avant (état juste après ce geste : la révision suivante, sinon la fiche actuelle)
   const next = ctx.db.prepare('SELECT sheet FROM character_revisions WHERE character_id = ? AND id > ? ORDER BY id ASC LIMIT 1').get(id, rev.id);
@@ -261,14 +277,65 @@ export function undo(ctx, actor, id) {
     if (merged !== undefined) back.creatures = merged;
   }
   const restored = toJson(back);
+  const i18n = { fr: { q: `Annulé : ${rev.label || 'modification'}` }, en: { q: `Undone: ${LABEL_EN[rev.label] || rev.label || 'change'}` } };
   ctx.db.transaction(() => {
     ctx.db.prepare('DELETE FROM character_revisions WHERE id = ?').run(rev.id);
     ctx.db.prepare('UPDATE characters SET sheet = ?, version = version + 1, updated_at = ? WHERE id = ?').run(restored, t, id);
-    logActivity(ctx, actor, 'character_action', { characterId: id, detail: { q: `Annulé : ${rev.label || 'modification'}`, i18n: { fr: { q: `Annulé : ${rev.label || 'modification'}` }, en: { q: `Undone: ${LABEL_EN[rev.label] || rev.label || 'change'}` } } } });
+    logActivity(ctx, actor, 'character_action', { characterId: id, detail: { q: i18n.fr.q, i18n } });
+    // 3.1 (BK4) : l'annulation au journal, reliée au geste qu'elle défait (rétablir la rejoue exactement)
+    const ev = journal.noterFiche(ctx, { campaignId: row.campaign_id, characterId: id, actorId: actor.userId, kind: 'undo', label: i18n[actor.user?.lang === 'en' ? 'en' : 'fr'].q, i18n, avantTexte: row.sheet, apres: back, apresTexte: restored, at: t, toujours: true });
+    journal.marquerAnnule(ctx, id, rev.id, ev);
   })();
   publish(ctx, row.campaign_id, id, 'updated');
   return { character: get(ctx, actor, id), undone: rev.label };
 }
+/**
+ * Rétablit la dernière annulation (3.1, BK4) : rejoue exactement l'état d'avant l'annulation, lu dans le journal (mêmes
+ * dés, même résultat), si la fiche n'a pas changé depuis ; sinon 409 « nothing_to_redo ». Un geste ordinaire (révision,
+ * activité, annulable à son tour).
+ */
+export function redo(ctx, actor, id) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  const r = journal.aRetablir(ctx, id, row.sheet);
+  if (!r) throw new AppError(409, 'nothing_to_redo', 'Rien à rétablir : la fiche a changé depuis l’annulation.');
+  const undone = ctx.db.prepare('SELECT label, i18n FROM journal_events WHERE undone_by = ? ORDER BY id DESC LIMIT 1').get(r.undo);
+  const tr = parseJson(undone?.i18n, null);
+  const fr = tr?.fr?.q || undone?.label || 'modification', en = tr?.en?.q || LABEL_EN[undone?.label] || undone?.label || 'change';
+  const i18n = { fr: { q: `Rétabli : ${fr}` }, en: { q: `Redone: ${en}` } };
+  const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
+  // les marques du MJ restent celles d'aujourd'hui (comme l'annulation)
+  const next = garderInconnus(ctx, id, parseJson(row.sheet), restoreKeepingGm(parseJson(row.sheet), r.fiche));
+  save(ctx, actor, row, next, { q: i18n[lang].q, d: '', i18n, kind: 'redo' });
+  return { character: get(ctx, actor, id), redone: i18n[lang].q };
+}
+
+/**
+ * Revient à un moment de la frise (3.1, JO5) : la fiche reprend l'état d'après l'événement choisi, en un seul geste
+ * (révision, journal, activité : annulable comme les autres). Les marques du MJ (bonus, XP accordée) et l'instantané des
+ * règles restent ceux d'aujourd'hui. Le joueur seul.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ * @param {{ event?: any, ifVersion?: any }} input
+ */
+export function revert(ctx, actor, id, input = {}) {
+  const row = rowOf(ctx, id); mustOwn(actor, row);
+  if (input.ifVersion != null && Number(input.ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });
+  const ev = ctx.db.prepare('SELECT id, label, i18n, created_at FROM journal_events WHERE id = ? AND character_id = ?').get(Number.parseInt(String(input.event ?? ''), 10) || -1, id);
+  if (!ev) throw notFound('Moment introuvable dans la frise.');
+  const st = journal.etatApres(ctx, id, ev.id);
+  if (!st || st.approx) throw bad('Ce moment n’est plus gardé en détail : choisis-en un plus récent.', 'journal_compacted');
+  const cur = parseJson(row.sheet);
+  const next = garderInconnus(ctx, id, cur, restoreKeepingGm(JSON.parse(row.sheet), st.sheet));
+  if (cur.rules) { next.rules = cur.rules; next.ruleset = cur.ruleset; } else { delete next.rules; }
+  const tr = parseJson(ev.i18n, null);
+  const what = { fr: tr?.fr?.q || ev.label || '', en: tr?.en?.q || ev.label || '' };
+  const i18n = { fr: { q: 'Retour à un moment de la frise', d: what.fr ? `après « ${what.fr} »` : '' }, en: { q: 'Back to a moment of the timeline', d: what.en ? `after “${what.en}”` : '' } };
+  const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
+  save(ctx, actor, row, next, { q: i18n[lang].q, d: i18n[lang].d, i18n, kind: 'revert' });
+  return { character: get(ctx, actor, id), at: ev.created_at };
+}
+
 export function history(ctx, actor, id, { limit = 50 } = {}) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   return ctx.db.prepare('SELECT id, label AS q, detail AS d, created_at AS createdAt FROM character_revisions WHERE character_id = ? AND label IS NOT NULL ORDER BY id DESC LIMIT ?').all(id, Math.min(500, Number(limit) || 50));

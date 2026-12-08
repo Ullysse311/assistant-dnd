@@ -37,6 +37,7 @@ const FIELDS = {
   'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
   'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
   'niveau': 'level', // message à tous (2.7, A7)
+  'apparence': 'appearance', 'base': 'base item', 'catégorie': 'category', 'effets': 'effects', 'moyen': 'way', // objets non identifiés (3.1, JO11)
   'salaire': 'wage', 'charge': 'carrying capacity', 'part': 'loot share', // suivants (2.9, M12)
   'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
 };
@@ -375,6 +376,19 @@ const EXACT = {
   'Aucune soirée en cours : on chuchote pendant la soirée.': 'No game night in progress: whispers happen during the game night.',
   'Un invité ne chuchote pas.': 'Guests cannot whisper.', 'Chuchotement introuvable.': 'Whisper not found.',
   'Un invité ne réagit pas.': 'Guests cannot react.', 'Ligne du fil introuvable.': 'Feed line not found.', 'Réaction inconnue.': 'Unknown reaction.',
+  // journal de la fiche et frise (3.1, lot 5, BK4 et JO5)
+  'Seuls le joueur de ce personnage et le MJ voient sa frise.': 'Only this character’s player and the GM can see its timeline.',
+  'Moment introuvable dans la frise.': 'Moment not found in the timeline.', 'La fiche n’a pas encore d’histoire à cette date.': 'The sheet has no history yet at this date.',
+  'Le joueur ne te montre que l’état de ce personnage.': 'The player only shows you this character’s status.', 'Cet état n’est plus gardé.': 'This state is no longer kept.',
+  'Ce moment n’est plus gardé en détail : choisis-en un plus récent.': 'This moment is no longer kept in detail: choose a more recent one.',
+  'Rien à rétablir : la fiche a changé depuis l’annulation.': 'Nothing to redo: the sheet has changed since the undo.',
+  // objets non identifiés (3.1, lot 5, JO11)
+  'Objet inconnu introuvable.': 'Unknown item not found.', 'Décris le vrai objet (item).': 'Describe the real item (item).', 'Objet invalide.': 'Invalid item.',
+  'Trop d’objets inconnus en attente dans cette campagne.': 'Too many unknown items waiting in this campaign.', 'Objet inconnu non posé.': 'Unknown item not placed.',
+  'Objet déjà identifié.': 'Item already identified.', 'L’objet a changé de sac : réessaie.': 'The item has changed bags: try again.',
+  'Le MJ n’a pas ouvert ce moyen d’identifier cet objet.': 'The GM has not opened this way of identifying this item.',
+  'Ce moyen n’est pas ouvert pour cet objet.': 'This way is not open for this item.',
+  'L’objet n’est plus dans un sac (jeté, vendu ou en cours de don).': 'The item is no longer in a bag (dropped, sold or being given).',
 };
 /** Raisons d'échec du client SMTP (server/lib/smtp.js), pour le courriel d'essai de l'administrateur. */
 /** @type {[RegExp, (m: RegExpMatchArray) => string][]} */

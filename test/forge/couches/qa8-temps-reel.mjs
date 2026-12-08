@@ -68,6 +68,9 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
     journal(`QA8 diffusion : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
     await direct(m, f, v, chiffres);
     journal(`QA8 en direct (chuchotements, réactions, curseurs, écran du MJ) : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
+    // 3.1 (lot 5, JO11) : objets non identifiés (avis « unknown » au joueur du personnage et aux MJ seulement)
+    await inconnus(m, f, v, chiffres);
+    journal(`QA8 objets inconnus : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
     // 3.0 (lot 4, ecran-cinema) : avis de la régie de l'écran de table (tv/regie, tv/opening, tv/sting, voix)
     await regieDiffusion(m, f, v, chiffres, { flux, attendre, fermer, pause });
     journal(`QA8 régie de l'écran de table : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
@@ -220,6 +223,40 @@ async function direct(m, f, v, chiffres) {
     }
     v.ok('écran de table : ni chuchotement ni réaction', !changes(fx.ecran).some((e) => e.data.kind === 'whisper' || (e.data.kind === 'reaction' && e.data.item)));
     for (const a of ['invite', 'ecran']) v.ok(`ni curseur ni présence (${a})`, !fx[a].events.some((e) => e.event === 'presence' || e.event === 'live'));
+    chiffres.evenements += Object.values(fx).reduce((t, x) => t + x.events.length, 0);
+  } finally { fermer(fx); }
+}
+
+// ------------------------------------------------------------------------------------------------ objets inconnus (3.1, lot 5)
+// Le MJ donne un objet non identifié au personnage du joueur : son vrai nom ne passe dans aucun flux tant qu'il est caché
+// (l'avis ne porte que des identifiants) ; l'avis « unknown » ne va qu'au joueur du personnage et aux MJ, jamais à
+// l'autre joueur, à l'invité ni à l'écran de table ; identifié par le joueur, l'avis « identified » arrive chez lui et
+// chez les MJ.
+async function inconnus(m, f, v, chiffres) {
+  const c = m.clients;
+  const C = `/api/campaigns/${f.cid}`;
+  const fx = await flux(m, f, ['mj', 'mj2', 'joueur', 'autre', 'invite', 'ecran']);
+  try {
+    const canari = `qa8-canari-inconnu-${f.newId().slice(0, 6)}`;
+    const d = await c.mj.post(`${C}/characters/${f.perso}/unknown-items`, { item: { name: canari, cat: 'magic' }, look: { desc: 'QA8 bague terne' }, allow: ['study', 'gm'] });
+    v.ok('objet inconnu donné par le MJ', d.status === 201 && d.body?.unknown?.id, `${d.status} ${d.text?.slice(0, 120)}`);
+    const uid = d.body?.unknown?.id;
+    for (const a of ['joueur', 'mj', 'mj2']) {
+      const e = await attendre(() => changes(fx[a]).find((x) => x.data.kind === 'unknown' && x.data.id === uid && x.data.action === 'given'));
+      v.ok(`objet inconnu : l’avis arrive (${a})`, !!e && e.data.characterId === f.perso);
+    }
+    await pause(400);
+    for (const a of ['autre', 'invite', 'ecran']) if (!v.ok(`objet inconnu : aucun avis (${a})`, !changes(fx[a]).some((x) => x.data.kind === 'unknown'))) chiffres.fuites++;
+    for (const a of ['mj', 'mj2', 'joueur', 'autre', 'invite', 'ecran']) if (!v.ok(`objet inconnu : son vrai nom absent du flux (${a})`, !fx[a].brut().includes(canari))) chiffres.fuites++;
+    v.ok('objet inconnu : l’autre joueur ne l’identifie pas (404)', (await c.autre.post(`${C}/unknown-items/${uid}/identify`, { how: 'study' })).status === 404);
+    const idf = await c.joueur.post(`${C}/unknown-items/${uid}/identify`, { how: 'study' });
+    v.ok('objet inconnu : le joueur l’identifie (étude)', idf.status === 200 && idf.body?.item?.name === canari, `${idf.status} ${idf.text?.slice(0, 120)}`);
+    for (const a of ['joueur', 'mj']) {
+      const e = await attendre(() => changes(fx[a]).find((x) => x.data.kind === 'unknown' && x.data.id === uid && x.data.action === 'identified'));
+      v.ok(`objet identifié : l’avis arrive (${a})`, !!e && e.data.how === 'study');
+    }
+    await pause(300);
+    for (const a of ['autre', 'invite', 'ecran']) if (!v.ok(`objet identifié : toujours aucun avis (${a})`, !changes(fx[a]).some((x) => x.data.kind === 'unknown'))) chiffres.fuites++;
     chiffres.evenements += Object.values(fx).reduce((t, x) => t + x.events.length, 0);
   } finally { fermer(fx); }
 }

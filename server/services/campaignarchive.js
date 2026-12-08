@@ -32,6 +32,7 @@ import { normalize as hbNormalize, HB_KINDS } from './homebrew.js';
 import { sniff, MIMES } from './assets.js';
 import { createUser } from './users.js';
 import { exportEntry, exportRoll, exportAsset, exportComment, archiveName, remapIds, freeUsername } from '../../shared/campagnes.js';
+import { pourArchive, depuisArchive } from './journal-fiche.js'; // 3.1 (BK4) : journal des fiches et des combats
 
 export const FORMAT = 'grimoire-campaign';
 export const FORMAT_V = 1;
@@ -104,6 +105,8 @@ export function collect(ctx, user, cid) {
     safety: all('SELECT * FROM safety_limits WHERE campaign_id = ?', c.id).filter((x) => consent.has(x.user_id)).map((x) => pick(x, COLS.safety)),
     gifts: all('SELECT * FROM gifts WHERE campaign_id = ?', c.id).filter((g) => consent.has(g.from_user)).map((x) => pick(x, COLS.gifts)),
     assets: all('SELECT * FROM assets WHERE campaign_id = ?', c.id).filter((a) => exportAsset(a, consent)).map((a) => ({ ...pick(a, COLS.assets), entry_id: a.entry_id && eids.has(a.entry_id) ? a.entry_id : null })),
+    // 3.1 (BK4, JO11) : journal des personnages exportés et des combats, objets non identifiés donnés par le MJ
+    journal: pourArchive(ctx, c.id, cids),
   };
   // personnes citées (auteurs, membres, propriétaires) : identifiant, nom affiché, langue, rôle ; ni adresse ni mot de passe
   const refs = new Set();
@@ -223,7 +226,7 @@ export function cancelImport(ctx, admin, token) {
 
 // ------------------------------------------------------------ import : lecture et validation
 
-const LIMITS = { entries: 100000, characters: 2000, comments: 200000, dice: 500000, combats: 20000, homebrew: 5000, xp: 100000, assets: 20000, members: 1000, people: 2000, json: 512 * 1024 * 1024, file: 512 * 1024 * 1024 };
+const LIMITS = { journal: 2000000, entries: 100000, characters: 2000, comments: 200000, dice: 500000, combats: 20000, homebrew: 5000, xp: 100000, assets: 20000, members: 1000, people: 2000, json: 512 * 1024 * 1024, file: 512 * 1024 * 1024 };
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const ID = /^[A-Za-z0-9]{12}$/;
 const archiveError = (msg) => new AppError(400, 'bad_archive', msg);
@@ -275,6 +278,14 @@ function checkData(data, got) {
     if (LIMITS[k] && data[k].length > LIMITS[k]) throw archiveError(`Archive de campagne trop volumineuse (${k}).`);
   }
   if (!isObj(data.campaign) || typeof data.campaign.name !== 'string') throw archiveError('Archive de campagne abîmée (campaign).');
+  // 3.1 (BK4) : journal facultatif (archives d'avant la 3.1 : absent)
+  if (data.journal !== undefined) {
+    if (!isObj(data.journal)) throw archiveError('Archive de campagne abîmée (journal).');
+    for (const k of ['evenements', 'instantanes', 'inconnus']) {
+      const v = data.journal[k];
+      if (v !== undefined && (!Array.isArray(v) || !v.every(isObj) || v.length > LIMITS.journal)) throw archiveError(`Archive de campagne abîmée (journal.${k}).`);
+    }
+  }
   const people = new Set();
   for (const p of data.people) {
     if (!ID.test(String(p.ref)) || typeof p.username !== 'string') throw archiveError('Archive de campagne abîmée (people).');
@@ -436,6 +447,11 @@ export function applyImport(ctx, admin, token, { people: choice = {}, name } = {
       for (const x of data.combats) {
         ctx.db.prepare('INSERT INTO combats (id, campaign_id, state, status, version, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
           .run(map.get(x.id), cid, R(jsonCol(x.state)), x.status === 'active' ? 'active' : 'ended', Math.max(1, intOr(x.version, 1)), U(x.created_by), isoOr(x.created_at), isoOr(x.updated_at));
+      }
+      // 3.1 (BK4, JO11) : journal des personnages et des combats importés, identifiants remplacés comme le reste
+      if (data.journal) {
+        const importes = new Set([...data.characters.map((h) => String(h.id)), ...data.combats.map((x) => String(x.id))]);
+        depuisArchive(ctx, cid, data.journal, (id) => (importes.has(id) ? map.get(id) : undefined), (ref) => U(ref), R);
       }
       for (const h of hb) {
         ctx.db.prepare('INSERT INTO homebrew (id, campaign_id, kind, slug, data, published, version, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(campaign_id, kind, slug) DO NOTHING')

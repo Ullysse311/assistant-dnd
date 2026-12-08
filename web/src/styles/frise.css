@@ -1,0 +1,58 @@
+/* Frise de la fiche (3.1, JO5), bilan d'un combat par combattant (BK4) et objets non identifiés (JO11).
+   Téléphone d'abord ; cibles de 44 px ; couleurs du thème (variables) ; lisible en noir et blanc (un moment annulé est
+   barré, pas seulement grisé). */
+.jf-tools { gap: 8px; align-items: center; margin-bottom: 8px; }
+.jf-line, .jf-items { list-style: none; margin: 0; padding: 0; }
+.jf-day + .jf-day { margin-top: 12px; }
+.jf-dayh { position: sticky; top: 0; z-index: 2; margin: 0 0 4px; padding: 6px 0; font-size: .92rem; font-weight: 600; color: var(--on-muted); background: var(--bg, var(--surface)); text-transform: none; }
+.jf-items { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.jf-items::before { content: ''; position: absolute; left: 17px; top: 14px; bottom: 14px; width: 2px; background: var(--line); }
+.jf-it { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: start; padding: 4px 0; }
+.jf-dot { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); color: var(--muted); }
+.jf-dot .ic { width: 18px; height: 18px; }
+.jf-it.is-jalon .jf-dot { border-color: var(--brand); color: var(--brand); }
+.jf-body { min-width: 0; }
+.jf-body p { margin: 0; }
+.jf-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; min-height: 44px; padding: 4px 8px; margin: -4px 0 0 -8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.jf-pick:hover { background: color-mix(in oklch, var(--brand) 8%, transparent); }
+.jf-pick[aria-expanded="true"] { background: color-mix(in oklch, var(--brand) 12%, transparent); }
+.jf-t { font-weight: 600; overflow-wrap: anywhere; }
+.jf-s { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.jf-when { font-size: .85rem; color: var(--on-muted); margin-top: 2px !important; }
+.jf-facts { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 4px 0 0; padding: 0; }
+.jf-facts .pill { white-space: normal; overflow-wrap: anywhere; }
+.jf-it.is-undone .jf-t { text-decoration: line-through; text-decoration-thickness: 1px; }
+.jf-it.is-undone .jf-facts { opacity: .7; }
+.jf-acts { gap: 8px; margin-top: 8px; }
+.jf-more { margin-top: 12px; text-align: center; }
+.jf-h { margin: 4px 0 6px; font-family: var(--font-title); }
+.jf-h:focus { outline: none; }
+.jf-h4 { display: flex; align-items: center; gap: 6px; margin: 14px 0 4px; font-size: 1rem; }
+.jf-h4 .ic { width: 18px; height: 18px; color: var(--brand); }
+.jf-kv { margin: 8px 0; }
+.jf-names li, .jf-changes li { min-height: 36px; }
+.jf-ch.is-ok .t::before { content: '▲ '; color: var(--ok, var(--brand)); }
+.jf-ch.is-bad .t::before { content: '▼ '; color: var(--bad, var(--muted)); }
+
+/* bilan par combattant : tableau compact, défilable sur un téléphone */
+.jf-tblwrap { overflow-x: auto; margin: 6px 0; }
+.jf-bilan { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.jf-bilan th, .jf-bilan td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: start; }
+.jf-bilan .num { text-align: end; font-variant-numeric: tabular-nums lining-nums; }
+.jf-bilan thead th { font-size: .85rem; color: var(--on-muted); font-weight: 600; }
+.jf-bilan tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.jf-bilan tr.is-pc th { color: var(--brand); }
+.jf-bilan tfoot th, .jf-bilan tfoot td { font-weight: 700; border-bottom: 0; }
+
+/* objets inconnus : liste du MJ, formulaire, identification */
+.jf-urow { flex-wrap: wrap; gap: 8px; }
+.jf-urow.is-gone .t { text-decoration: line-through; text-decoration-thickness: 1px; }
+.jf-uacts { gap: 6px; }
+.jf-uform fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.jf-uform fieldset > .full, .jf-uform fieldset > .check { grid-column: 1 / -1; }
+.jf-uform legend { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; font-weight: 600; }
+.jf-uform legend .ic { width: 18px; height: 18px; color: var(--brand); }
+.jf-legend2 { margin: 0; font-weight: 600; }
+.jf-erows { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.jf-erow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 44px; gap: 8px; align-items: end; }
+.jf-erow .iconbtn { width: 44px; height: 44px; }

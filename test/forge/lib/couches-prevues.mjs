@@ -19,9 +19,9 @@ export const COUCHES_PREVUES = {
 /** Couches dont l'absence est signalée à chaque niveau (lot 0 ; un lot qui livre une couche l'ajoute ici). */
 export const ATTENDUES = {
   eclair: ['QA1', 'QA2'],
-  chantier: ['QA1', 'QA2', 'QA4', 'QA5', 'QA6', 'QA8', 'QA9', 'QA10'],
-  version: ['QA1', 'QA2', 'QA4', 'QA5', 'QA6', 'QA8', 'QA9', 'QA10'],
-  nuit: ['QA8', 'QA10'],
+  chantier: ['QA1', 'QA2', 'QA3', 'QA4', 'QA5', 'QA6', 'QA8', 'QA9', 'QA10'],
+  version: ['QA1', 'QA2', 'QA3', 'QA4', 'QA5', 'QA6', 'QA8', 'QA9', 'QA10'],
+  nuit: ['QA3', 'QA8', 'QA10'],
 };
 
 /** Code d'une couche d'après son fichier : « qa4-contrat-api.mjs » → « QA4 » (null si le nom ne suit pas la règle). */
