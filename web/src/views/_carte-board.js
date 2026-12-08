@@ -299,7 +299,7 @@ function tplSpellBox(ctx, shape) {
   useRefData(ctx, 'srd-sorts.json'); // sorts de la version de règles de la campagne (en cache une journée)
   const spells = ctx.store.get(refKey('srd-sorts.json')) || [];
   const fr = ctx.lang === 'fr';
-  const names = Array.isArray(spells) ? spells.filter((x) => /(Sphere|Cone|Line|Cube|Cylinder|Emanation)\b|\b(darts?|rays?)\b/i.test(x.d || '')).map((x) => (fr && x.fr) || x.n).filter(Boolean) : [];
+  const names = Array.isArray(spells) ? spells.filter((x) => /(Sphere|Cone|Line|Cube|Cylinder|Emanation)\b|\b(darts?|rays?)\b|\b(acid|cold|fire|force|lightning|necrotic|poison|psychic|radiant|thunder) damage\b/i.test(x.d || '')).map((x) => (fr && x.fr) || x.n).filter(Boolean) : [];
   const fx = FX_TYPES.includes(ctx.ui.tplFx) ? ctx.ui.tplFx : '';
   const opts = [`<option value="">${th('cv.fx.none')}</option>`, ...DAMAGE_TYPES.filter((d) => FX_TYPES.includes(d.id)).map((d) => `<option value="${d.id}"${d.id === fx ? ' selected' : ''}>${esc(termText(d.en, d.fr))}</option>`)].join('');
   const ray = shape === 'line' ? `<div class="field ct-tplray"><label for="bt-ray">${th('cv.fx.darts')}</label><input id="bt-ray" type="number" min="0" max="10" step="1" value="${Number(ctx.ui.tplRay) || 0}" inputmode="numeric" data-bind="bt-ray"><small class="hint">${th('cv.fx.dartsHint')}</small></div>` : '';

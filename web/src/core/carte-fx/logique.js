@@ -66,7 +66,7 @@ export function choisirEffet({ type = null, forme = null, projectiles = 1 } = {}
 /** Effet d'un gabarit du plateau ({ shape, fx, ray }). */
 export const effetDuGabarit = (tpl) => choisirEffet({ type: tpl?.fx || null, forme: formeDuGabarit(tpl), projectiles: tpl?.ray || 1 });
 
-const NOMBRES = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10 };
+const NOMBRES = { pair: 2, trio: 3, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10 };
 const FORME_EN = { sphere: 'sphere', cylinder: 'sphere', emanation: 'sphere', cone: 'cone', line: 'ligne', cube: 'cube' };
 const FORME_FR = { 'sphère': 'sphere', sphere: 'sphere', cylindre: 'sphere', 'émanation': 'sphere', emanation: 'sphere', 'cône': 'cone', cone: 'cone', ligne: 'ligne', cube: 'cube' };
 /**
@@ -88,7 +88,7 @@ export function effetDuSort(sort) {
   let type = null;
   for (const m of txt.matchAll(/\b([A-Za-z]+) damage\b|dégâts (?:de |d')?([a-zéèêàç]+)/gi)) { type = typeFx(m[1] || m[2]); if (type) break; }
   // fléchettes, rayons : un rayon par projectile
-  const pr = txt.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:glowing\s+|fiery\s+|beams? of\s+)?(darts?|rays?|beams?)\b/i)
+  const pr = txt.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|pair|trio|\d+)\s+(?:of\s+)?(?:glowing\s+|fiery\s+|beams? of\s+)?(darts?|rays?|beams?)\b/i)
     || txt.match(/\b(un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|\d+)\s+(fléchettes?|rayons?)\b/i);
   // zone : « 20-foot-radius Sphere », « 15-foot Cone », « 100-foot-long, 5-foot-wide Line », « sphère de 6 mètres »
   let forme = null, taille = null;
@@ -101,7 +101,8 @@ export function effetDuSort(sort) {
     const n = NOMBRES[pr[1].toLowerCase()] ?? Number(pr[1]);
     return { nom, type: type || (/\bdarts?\b|fléchettes?/i.test(pr[2]) ? 'force' : null), forme: 'rayon', taille: null, projectiles: Math.max(1, Math.min(10, n || 1)) };
   }
-  if (!forme) return null;
+  // aucune zone dans le texte (certaines versions de règles la donnent ailleurs) : le type seul, le MJ choisit la forme
+  if (!forme) return type ? { nom, type, forme: null, taille: null, projectiles: 1 } : null;
   return { nom, type, forme, taille, projectiles: 1 };
 }
 

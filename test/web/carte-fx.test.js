@@ -88,8 +88,18 @@ test('effet lu dans le sort (SRD, toute version) : Boule de feu, Projectile magi
   assert.equal(effetDuSort({ n: 'Lumière', d: 'You touch one object.' }), null);
   // tout le SRD : jamais d'erreur ; chaque sort à zone ou à projectiles reconnu a une forme connue
   let zones = 0;
-  for (const s of SPELLS) { const e = effetDuSort(s); if (e) { zones++; assert.ok(FX_FORMES.includes(e.forme), s.id); } }
+  for (const s of SPELLS) { const e = effetDuSort(s); if (e?.forme) { zones++; assert.ok(FX_FORMES.includes(e.forme), s.id); } }
   assert.ok(zones >= 40, `${zones} sorts à effet`);
+  // versions de règles dont le texte ne donne pas la zone : le type seul (le MJ choisit la forme) ; « a trio of darts »
+  assert.deepEqual(effetDuSort({ n: 'Cone of Cold', d: 'Frigid cold blasts from your hands. Each creature in the area takes 8d8 cold damage.' }), { nom: 'Cone of Cold', type: 'cold', forme: null, taille: null, projectiles: 1 });
+  const trio = effetDuSort({ n: 'Magic Missile', d: 'A trio of glowing darts of magical force unerringly strike the targets, each dealing 1d4+1 force damage.' });
+  assert.equal(trio.forme, 'rayon'); assert.equal(trio.projectiles, 3); assert.equal(trio.type, 'force');
+  for (const rs of ['srd51', 'a5e', 'bfrd']) {
+    const L = JSON.parse(fs.readFileSync(new URL(`../../web/data/rulesets/${rs}/srd-sorts.json`, import.meta.url), 'utf8'));
+    let n = 0;
+    for (const s of L) { const e = effetDuSort(s); if (e) { n++; assert.ok(e.forme === null || FX_FORMES.includes(e.forme), `${rs} ${s.id}`); } }
+    assert.ok(n >= 20, `${rs} : ${n} sorts à effet`);
+  }
 });
 
 test('qualité adaptée : sous 50 i/s deux fenêtres → basse ; sous 28 deux fenêtres → fixe (gardée) ; ≥ 57 six fenêtres → haute', () => {
