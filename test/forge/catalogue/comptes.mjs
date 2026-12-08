@@ -258,6 +258,7 @@ export const cas = [
       'route:POST /me/api-tokens',
       'route:DELETE /me/api-tokens/:id',
       'ecran:settings',
+      'aide:settings/api',
     ],
     verifie_par: [
       'QA4',

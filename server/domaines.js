@@ -27,6 +27,8 @@ export const DOMAINES = {
       'entretien',
       // 3.1 (lot 7, BK6) : jetons d'API personnels (/api/v1)
       'apitokens',
+      // 3.1 (lot 7, IA6) : Claude voit l'écran (résumé projeté avec les droits du membre)
+      'ai-ecran',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
