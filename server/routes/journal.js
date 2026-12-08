@@ -15,5 +15,5 @@ export default function (router, ctx) {
   router.post(`${base}/redo`, user, actor, (req, res) => res.json(characters.redo(ctx, req.actor, req.params.id)));
   // bilan exact d'un combat et son journal complet (chacun selon ses droits)
   router.get('/campaigns/:cid/combats/:id/report', user, actor, (req, res) => res.json(journal.bilan(ctx, req.actor, req.params.id)));
-  router.get('/campaigns/:cid/combats/:id/events', user, actor, async (req, res) => res.json(await journal.journalCombat(ctx, req.actor, req.params.id, req.query)));
+  router.get('/campaigns/:cid/combats/:id/journal', user, actor, async (req, res) => res.json(await journal.journalCombat(ctx, req.actor, req.params.id, req.query)));
 }

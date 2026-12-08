@@ -236,8 +236,8 @@ test('combat : chaque opération au journal ; bilan exact par combattant, selon 
   assert.ok(!rb.combattants.some((x) => x.nom === 'Garde' && (x.recus || x.soins)));
   assert.equal(rb.combattants.find((x) => x.nom === 'Gobelin').recus, 5);
   // journal du combat : le MJ voit tout, l'autre joueur les lignes qu'il peut lire
-  const jm = (await P.gm.get(C(`/combats/${cb.id}/events`))).body;
-  const jr = (await P.remy.get(C(`/combats/${cb.id}/events`))).body;
+  const jm = (await P.gm.get(C(`/combats/${cb.id}/journal`))).body;
+  const jr = (await P.remy.get(C(`/combats/${cb.id}/journal`))).body;
   assert.ok(jm.items.length > jr.items.length);
   assert.doesNotMatch(JSON.stringify(jr), /Ombre/);
   assert.ok(jm.items.some((x) => x.lignes.some((l) => /Gobelin/.test(l.q))));

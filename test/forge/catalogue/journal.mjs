@@ -62,7 +62,7 @@ export const cas = [
     attendu: 'Bilan lu dans le journal, juste au point près ; un joueur ne voit ni les lignes secrètes ni les PV d’un personnage qui ne lui sont pas montrés',
     elements: [
       'route:GET /campaigns/:cid/combats/:id/report',
-      'route:GET /campaigns/:cid/combats/:id/events',
+      'route:GET /campaigns/:cid/combats/:id/journal',
       'aide:bilan-combat',
     ],
     verifie_par: [

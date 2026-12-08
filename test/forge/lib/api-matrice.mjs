@@ -27,6 +27,7 @@ const DEFAUTS = {
   'shops/:id': (f) => f.boutique,
   'xp-awards/:id': (f) => f.xp,
   'gm-bonuses/:bid': (f) => f.bonus,
+  'unknown-items/:uid': (f) => f.inconnu,
   'comments/:commentId': (f) => f.commentaire,
   'links/:to': (f) => f.quete,
   'invites/:ref': (f) => f.refInvitation,

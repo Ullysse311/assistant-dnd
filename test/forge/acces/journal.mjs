@@ -28,5 +28,5 @@ export default {
   'POST /campaigns/:cid/characters/:id/redo': { attendu: 'membre', sauf: JOUEUR_SEUL, avant: annulation },
   // bilan et journal d'un combat : tout membre, chacun selon ses droits (lignes secrètes au MJ et à leur auteur)
   'GET /campaigns/:cid/combats/:id/report': { attendu: 'membre' },
-  'GET /campaigns/:cid/combats/:id/events': { attendu: 'membre' },
+  'GET /campaigns/:cid/combats/:id/journal': { attendu: 'membre' },
 };

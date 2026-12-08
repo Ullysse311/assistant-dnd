@@ -304,6 +304,8 @@ async function remplir(monde, f, C, c) {
   const xp = await post('mj', '/xp-awards', { awards: [{ characterId: f.perso, amount: 100 }], reason: 'Forge' }, 'XP');
   f.xp = xp.items?.[0]?.id;
   f.bonus = (await post('mj', `/characters/${f.perso}/gm-bonuses`, { target: 'ac', value: 1, label: 'Bénédiction' }, 'bonus du MJ')).bonus?.id;
+  // 3.1 (JO11) : objet inconnu donné par le MJ au personnage du joueur (étude laissée au joueur), jamais identifié ici
+  f.inconnu = (await post('mj', `/characters/${f.perso}/unknown-items`, { item: { name: 'Anneau du monde', cat: 'magic' }, look: { cat: 'misc', desc: 'Un anneau terne' }, allow: ['study'] }, 'objet inconnu')).unknown?.id;
   const ecran = await post('mj', '/display-tokens', { label: 'Télé' }, 'jeton d’écran');
   f.jetonEcran = ecran.token; f.refEcran = ecran.ref || ecran.id;
   const inv = await post('mj', '/invites', { role: 'player' }, 'invitation');
