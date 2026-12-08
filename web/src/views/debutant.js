@@ -15,7 +15,7 @@ export default {
   render(ctx) {
     const { th, icon, esc } = ctx;
     const moi = `<a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'moi' }))}">${icon('user')}<span>${th('espace.nav.moi')}</span></a>`;
-    const intro = head(ctx, 'hp.db.title', 'hp.db.hint', moi, 'question');
+    const intro = head(ctx, 'hp.db.title', 'hp.db.hint', moi);
     if (!userPrefs().beginner) {
       return `${intro}<section class="card hr-db-page" data-key="db-off"><p>${th('hp.db.pageOff')}</p>
         <p><button type="button" class="btn primary" data-a="hr-db-on">${icon('check')}<span>${th('hp.db.on')}</span></button></p></section>`;
