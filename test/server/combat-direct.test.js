@@ -8,20 +8,20 @@ import * as R from '../../shared/rules/index.js';
 import { generate, modelToData } from '../../shared/mapgen.js';
 import { cellCenter } from '../../shared/mapdata.js';
 
-let srv, P, B, cb, aria, tobin;
+let srv, P, B, cb, aria, pip;
 const NOW = '2026-12-08T10:00:00.000Z';
 const prep = (sheet, ...steps) => steps.reduce((s, [a, args]) => R.apply(s, a, args, { now: NOW, rng: () => 3 }).sheet, sheet);
 // magicienne : Dex 14 (CA 12), Bouclier et Contresort préparés
 const ariaSheet = () => prep(R.newSheet({ name: 'Aria', species: 'human', classes: [{ id: 'wizard', level: 5 }], abilities: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 } }),
   ['spellAdd', { spell: { id: 'shield', n: 'Shield', fr: 'Bouclier', lvl: 1 }, classId: 'wizard', prepared: true }],
   ['spellAdd', { spell: { id: 'counterspell', n: 'Counterspell', fr: 'Contresort', lvl: 3 }, classId: 'wizard', prepared: true }]);
-const tobinSheet = () => R.newSheet({ name: 'Tobin', species: 'halfling', classes: [{ id: 'rogue', level: 5 }], abilities: { str: 8, dex: 18, con: 14, int: 12, wis: 12, cha: 10 } });
+const pipSheet = () => R.newSheet({ name: 'Pip', species: 'halfling', classes: [{ id: 'rogue', level: 5 }], abilities: { str: 8, dex: 18, con: 14, int: 12, wis: 12, cha: 10 } });
 
 before(async () => {
   srv = await startServer(); P = await party(srv);
   B = `/api/campaigns/${P.cid}`;
   aria = (await P.julien.post(`${B}/characters`, { name: 'Aria', sheet: ariaSheet(), shareGroup: 'full' })).body.id;
-  tobin = (await P.remy.post(`${B}/characters`, { name: 'Tobin', sheet: tobinSheet(), shareGroup: 'name' })).body.id;
+  pip = (await P.remy.post(`${B}/characters`, { name: 'Pip', sheet: pipSheet(), shareGroup: 'name' })).body.id;
   const r = await P.gm.post(`${B}/combats`, { name: 'Embuscade', combatants: [
     { kind: 'npc', name: 'Dragon', init: 20, hp: 256, ac: 19, srd: 'adult-red-dragon' },
     { kind: 'npc', name: 'Gobelin', init: 15, hp: 10, ac: 15, srd: 'goblin-warrior' },
@@ -33,7 +33,7 @@ before(async () => {
   assert.equal(r.status, 201, r.text);
   cb = r.body;
   assert.equal((await P.julien.post(`${B}/combats/${cb.id}/ops`, { action: 'join', args: { characterId: aria, init: 12 } })).status, 200);
-  const j = await P.remy.post(`${B}/combats/${cb.id}/ops`, { action: 'join', args: { characterId: tobin, init: 11 } });
+  const j = await P.remy.post(`${B}/combats/${cb.id}/ops`, { action: 'join', args: { characterId: pip, init: 11 } });
   assert.equal(j.status, 200, j.text);
   cb = j.body;
 });
@@ -146,8 +146,8 @@ test('Bouclier accepté : l’attaque rate, emplacement dépensé, +5 CA sur la 
 });
 
 test('Esquive instinctive : dégâts divisés par deux, appliqués par le geste du joueur ; un coup en attente s’annule avec le geste', async () => {
-  const ogre = C(cb, 'Ogre').id, tob = C(cb, 'Tobin').id;
-  const hp0 = (await sheetOf(P.remy, tobin)).sheet.hp.current;
+  const ogre = C(cb, 'Ogre').id, tob = C(cb, 'Pip').id;
+  const hp0 = (await sheetOf(P.remy, pip)).sheet.hp.current;
   let r = await op(P.gm, 'monsterAct', { id: ogre, action: 'ac_:greatclub', targets: [tob], d20: [19] });
   const pv = await view(P.remy);
   const o = pv.offers[0];
@@ -155,9 +155,9 @@ test('Esquive instinctive : dégâts divisés par deux, appliqués par le geste 
   const n = pv.hits[0].n;
   r = await op(P.remy, 'react', { offer: o.id, option: 'uncanny-dodge' });
   assert.equal(r.status, 200, r.text);
-  assert.equal((await sheetOf(P.remy, tobin)).sheet.hp.current, Math.max(0, hp0 - Math.floor(n / 2)));
+  assert.equal((await sheetOf(P.remy, pip)).sheet.hp.current, Math.max(0, hp0 - Math.floor(n / 2)));
   assert.ok(r.body.log.some((l) => l.code === 'react' && l.p.n === Math.floor(n / 2) && l.p.avant === n));
-  // Tobin partage « nom seulement » : Aria (autre joueur) ne voit pas sa ligne de coup en détail, mais la ligne publique
+  // Pip partage « nom seulement » : Aria (autre joueur) ne voit pas sa ligne de coup en détail, mais la ligne publique
   // du journal ne donne que la réaction ; un nouveau coup en attente puis annulation par le meneur
   r = await op(P.gm, 'monsterAct', { id: ogre, action: 'ac_:greatclub', targets: [tob], d20: [19] });
   const act = r.body.acts.at(-1);

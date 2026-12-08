@@ -83,8 +83,10 @@ export const DOMAINES = {
   table: {
     nom: { fr: 'Soirée à la table', en: 'Game night at the table' },
     role: 'La soirée en direct : séance et son fil, combat partagé, dés et demandes de jet, sondage éclair, sécurité de la '
-      + 'table, écran de table, plateau de jeu et vision, bilan de la soirée, butin pris.',
-    services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence'],
+      + 'table, écran de table, plateau de jeu et vision, bilan de la soirée, butin pris ; combat en direct (tour de monstre '
+      + 'en un geste, réactions hors tour, difficulté en direct), chuchotements et réactions du fil.',
+    services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence',
+      'combat-direct', 'chuchotements', 'reactionsfil'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],

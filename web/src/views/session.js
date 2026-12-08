@@ -12,6 +12,8 @@ import { loadLang } from '../core/i18n.js'; // 3.0 : textes de la langue de la c
 import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
 import * as NS from './_notes-seance.js'; // 2.11 : corriger une ligne du fil, et le résumé depuis « Précédemment… »
 import { usePresence, typingHtml, screenLabel } from './_presence.js'; // 2.13 (BK1) : qui est en ligne, « … écrit »
+import { reactionsHtml } from './_soiree-reactions.js'; // 3.0 (JO4) : réactions sur les lignes du fil
+import { chuchoCardHtml } from './_soiree-chuchotements.js'; // 3.0 (JO4) : chuchotements à la table
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -81,7 +83,7 @@ function feedItem(ctx, e, { tools = true, loots = null } = {}) {
     <span class="so-fi-ic" aria-hidden="true">${icon(FEED_ICONS[k] || 'note')}</span>
     <div class="grow">${tools && NS.editing(ctx, 'line', e.id) ? NS.lineEditor(ctx, e) : `<div class="prose">${ctx.md(e.body || e.title || '')}</div>`}
       <small class="so-meta"><b>${th('soiree.kind.' + (k === 'other' ? 'note' : k))}</b> · ${esc(e.ownerName || '')} · ${esc(ctx.fmtDate(e.createdAt || e.data?.at, 'time'))}${e.pending ? ' · ' + th('sync.pendingOne') : ''}${NS.editedMark(ctx, e)} ${S.visBadge(vis)}</small>
-      ${tools && loot ? `<div class="row so-fi-x">${loot}</div>` : ''}</div>
+      ${tools && loot ? `<div class="row so-fi-x">${loot}</div>` : ''}${reactionsHtml(ctx, e)}</div>
     ${tools ? NS.lineButton(ctx, e) : ''}
     ${tools && e.mine && real ? `<button type="button" class="iconbtn sm" data-a="so-feed-del" data-id="${esc(e.id)}" aria-label="${th('soiree.feed.delete')}">${icon('trash')}</button>` : ''}
   </li>`;
@@ -159,6 +161,7 @@ function liveHtml(ctx, s) {
       <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span></div>
       ${S.isGuest(ctx) ? '' : feedForm(ctx, s) + typingHtml(ctx, s.id)}${list}
     </section>
+    ${chuchoCardHtml(ctx, s, { key: 'ch-card' })}
     <div class="row so-endbar" data-key="endbar">
       <a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'combat' }))}">${icon('sword')}<span>${th('soiree.session.toCombat')}</span></a>
       ${canEnd(ctx, s) ? `<button type="button" class="btn ghost danger" data-a="so-end-start">${icon('flag')}<span>${th('soiree.session.end')}</span></button>` : ''}
