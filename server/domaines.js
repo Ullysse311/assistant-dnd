@@ -42,7 +42,7 @@ export const DOMAINES = {
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
       + 'commentaires, corbeille), fichiers, fil d’activité, recherche, exports, vues personnalisées, succès du groupe, Slack.',
     services: [
-      'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove',
+      'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements',
     ],
     interface: {

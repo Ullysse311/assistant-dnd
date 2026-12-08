@@ -146,7 +146,8 @@ const EXACT = {
   'Un invité ne modifie pas le combat.': 'Guests cannot change the combat.', 'Un invité ne peut pas commenter.': 'Guests cannot comment.', 'Un invité ne peut pas voter.': 'Guests cannot vote.',
   'Un invité ne peut rien créer.': 'Guests cannot create anything.', 'Un invité ne peut utiliser que les questions.': 'Guests can only ask questions.',
   'Un invité ne publie pas sur Slack.': 'Guests cannot post to Slack.', 'Un élément ne peut pas être son propre parent.': 'An item cannot be its own parent.',
-  'Utilisateur introuvable.': 'User not found.', 'Élément introuvable dans ta corbeille.': 'Item not found in your trash.', 'Élément introuvable.': 'Item not found.',
+  'Utilisateur introuvable.': 'User not found.', 'Élément introuvable dans ta corbeille.': 'Item not found in your trash.', 'Un invité ne supprime rien.': 'Guests cannot delete anything.', // corbeille unique (3.0, UX6)
+  'Élément introuvable.': 'Item not found.',
   'Élément parent introuvable.': 'Parent item not found.', 'Idempotency-Key trop longue.': 'Idempotency-Key too long.',
   'La clé Anthropic est refusée. Vérifie-la dans tes réglages.': 'The Anthropic key was rejected. Check it in your settings.',
   'Le service IA est surchargé : réessaie dans un instant.': 'The AI service is overloaded: try again in a moment.',
