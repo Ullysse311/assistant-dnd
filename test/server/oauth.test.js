@@ -15,11 +15,11 @@ before(async () => { srv = await startServer(); P = await party(srv); });
 after(async () => { await srv.close(); });
 
 const mcpGet = (token) => fetch(`${srv.base}/mcp`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
-/** Le jeton est-il accepté par /mcp ? (GET authentifié → 405, refusé → 401) */
+/** Le jeton est-il accepté par /mcp ? (GET authentifié sans demander de flux → 406 depuis la 3.1, 405 avant ; refusé → 401) */
 async function accepted(token) {
   const r = await mcpGet(token);
-  assert.ok([401, 405].includes(r.status), `statut ${r.status}`);
-  return r.status === 405;
+  assert.ok([401, 406].includes(r.status), `statut ${r.status}`);
+  return r.status === 406;
 }
 
 // ------------------------------------------------------------ découverte
