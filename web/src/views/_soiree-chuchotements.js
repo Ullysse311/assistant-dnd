@@ -114,8 +114,8 @@ export function openThread(ctx, id) {
   });
 }
 
-/** Feuille « Chuchoter à… » : 1 à 3 personnes de la table, premier message. */
-async function openNew(ctx) {
+/** Feuille « Chuchoter à… » : 1 à 3 personnes de la table, premier message ; pre : déjà cochées (portrait, VP43). */
+async function openNew(ctx, pre = []) {
   const key = whisperKey(ctx);
   let data = store.get(key);
   if (!data) { try { data = await store.fetch(key); } catch (e) { data = null; } }
@@ -127,7 +127,7 @@ async function openNew(ctx) {
     cls: 'ch-sheet',
     body: `<form class="ch-new" data-ch="new" autocomplete="off">
       <fieldset class="ch-pick"><legend>${th('ch.pick', { n: maxOthers })}</legend>
-        ${table.map((m) => `<label class="check" data-key="chp-${esc(m.id)}"><input type="checkbox" name="with" value="${esc(m.id)}"><span>${esc(m.name)}${m.gm ? ` <small class="pill sm">${th('ch.gm')}</small>` : ''}</span></label>`).join('')}
+        ${table.map((m) => `<label class="check" data-key="chp-${esc(m.id)}"><input type="checkbox" name="with" value="${esc(m.id)}"${pre.includes(m.id) ? ' checked' : ''}><span>${esc(m.name)}${m.gm ? ` <small class="pill sm">${th('ch.gm')}</small>` : ''}</span></label>`).join('')}
       </fieldset>
       <label class="field"><span>${th('ch.msg')}</span><input name="body" type="text" maxlength="${CHUCHO.texte}" placeholder="${th('ch.ph')}" required></label>
       <p class="form-err" role="alert"></p>
@@ -188,6 +188,6 @@ api.events.on((evt) => {
 });
 
 registerGlobalActions({
-  'ch-new': (el, ctx) => openNew(ctx),
+  'ch-new': (el, ctx) => openNew(ctx, el.dataset.with ? [el.dataset.with] : []),
   'ch-open': (el, ctx) => openThread(ctx, el.dataset.id),
 });

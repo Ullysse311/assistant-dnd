@@ -11,7 +11,10 @@
 //   ET que la carte n'a ni brouillard ni vision (la position pendant le geste pourrait traverser une zone cachée : ils
 //   attendent le dépôt, l'événement « board » ordinaire), sauf les jetons de personnage, toujours montrés aux joueurs
 //   (même règle que la projection du plateau) ; au plus LIVE_HZ positions par seconde et par personne ;
-// - curseur : celui d'un MJ (ou de l'auteur de la carte) qui l'a choisi, à qui peut lire la carte.
+// - curseur : celui d'un membre qui l'a choisi (3.0, VP43 : aussi les joueurs, chacun à sa couleur ; le MJ ou l'auteur
+//   de la carte comme avant), à qui peut lire la carte : un joueur ne pointe que ce qu'il voit, rien de caché ne part ;
+// - 3.0 (VP43) : l'écran précis d'un MJ (l'entrée ou la fiche qu'il regarde) n'est jamais montré à un joueur, seulement
+//   l'écran commun (« Combat », « Soirée ») ; le MJ voit qui regarde quoi (selon ce qu'il peut lire, c'est-à-dire tout).
 import { AppError, bad, forbidden, notFound } from '../lib/errors.js';
 import { assertReadEntry, canReadEntry } from '../lib/perms.js';
 import { parseJson } from '../db/index.js';
@@ -171,7 +174,9 @@ export function viewFor(ctx, cid, to, read = readerOf(ctx), conns = ctx.hub?.con
     if (!u) { u = { id: a.userId, name: a.user?.display_name || a.user?.displayName || '', gm: !!a.isGm, tabs: 0, screens: [], typing: [] }; users.set(a.userId, u); }
     u.tabs++;
     const p = c.presence || {};
-    const sc = screenFor(read, to, p.screen);
+    let sc = screenFor(read, to, p.screen);
+    // 3.0 (VP43) : ce que regarde le MJ (quelle entrée, quelle fiche) ne part jamais vers un joueur
+    if (sc && sc.id && a.isGm && !to.isGm) sc = { view: sc.view };
     if (sc && !u.screens.some((x) => x.view === sc.view && x.id === sc.id)) u.screens.push(sc);
     const ty = p.typing;
     if (ty && ty.until > t && (!ty.gm || to.isGm) && read.entry(to, ty.id) === 'yes' && !u.typing.includes(ty.id)) u.typing.push(ty.id);
@@ -234,7 +239,7 @@ export function live(ctx, actor, mapId, body = {}) {
     ev.token = { id, x, y, ...(b.end ? { end: true } : {}) };
   }
   if ('cursor' in b) {
-    if (!full) throw forbidden('Seul le MJ ou l’auteur de la carte modifie ce plateau.');
+    // 3.0 (VP43) : tout membre qui lit la carte peut montrer son curseur (relayé à qui peut la lire)
     const cu = b.cursor;
     if (cu == null) ev.cursor = null;
     else {

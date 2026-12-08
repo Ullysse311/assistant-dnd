@@ -25,7 +25,7 @@ import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
 import { canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2) : tour de monstre en un geste depuis la carte
 import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
-import { liveToken, onLiveToken, useCursor, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct
+import { liveToken, onLiveToken, useCursors, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct ; 3.0 (VP43) : curseurs de chacun
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -179,9 +179,8 @@ export function layerHtml(ctx, map, m, bd) {
     const label = tokenLabel(ctx, t, combat) + (out ? ` · ${ctx.t('vis.unseen')}` : '');
     return `<button type="button" data-key="tk-${esc(t.id)}" class="ct-tok k-${esc(t.k)}${t.id === sel ? ' sel' : ''}${t.hidden ? ' hid' : ''}${out ? ' unseen' : ''}${o.turn ? ' turn' : ''}${grab ? ' grab' : ''}${drag && drag.id === t.id ? ' dragging' : ''}" data-a="tok-sel" data-tok="${esc(t.id)}"${t.combatantId ? ` data-sel="combattant:${esc(t.combatantId)}"` : ''}${grab ? ' data-grab="1"' : ''} style="left:${pct(at.x / W)};top:${pct(at.y / H)};width:${pct(d / W)}" aria-label="${esc(label)}" aria-pressed="${t.id === sel}" title="${esc(label)}"><svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true" focusable="false">${tokenFace(t, { ...o, nameSize: 22 })}</svg></button>`;
   }).join('');
-  // 2.13 (BK1) : curseur montré par un MJ (relatif à la carte), jamais le sien
-  const cu = useCursor(ctx, map.id);
-  const cursor = cu && cu.by !== ctx.me?.id ? `<div class="rt-cursor" data-key="rt-cursor" style="left:${pct(cu.x)};top:${pct(cu.y)}" role="img" aria-label="${esc(ctx.t('rt.cursorOf', { name: cu.name || '?' }))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 2l7 19 2.5-7.5L20 11z"/></svg>${cu.name ? `<span>${esc(cu.name)}</span>` : ''}</div>` : '';
+  // 2.13 (BK1) : curseur montré (relatif à la carte), jamais le sien ; 3.0 (VP43) : un par personne, à sa couleur
+  const cursor = useCursors(ctx, map.id).map((cu) => `<div class="rt-cursor" data-key="rt-cursor-${esc(cu.by)}" style="left:${pct(cu.x)};top:${pct(cu.y)};--rt-c:${esc(cu.couleur)}" role="img" aria-label="${esc(ctx.t('rt.cursorOf', { name: cu.name || '?' }))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 2l7 19 2.5-7.5L20 11z"/></svg>${cu.name ? `<span>${esc(cu.name)}</span>` : ''}</div>`).join('');
   return `${svg}<div class="ct-toks" data-key="toks">${toks}</div>${cursor}`;
 }
 
@@ -304,11 +303,17 @@ function settingsBox(ctx, map, bd) {
   const group = map.visibility === 'group';
   return `<details class="ct-bset" data-key="bset"><summary>${icon('gear')} ${th('plateau.settings')}</summary>
     <label class="check"><input type="checkbox" data-a="bt-pmove"${b.playersMove ? ' checked' : ''}><span>${th('plateau.set.playersMove')}<small>${th('plateau.set.playersMoveHint')}</small></span></label>
-    ${bd.canEdit ? `<label class="check"><input type="checkbox" data-a="bt-cursor"${cursorShown(map.id) ? ' checked' : ''}><span>${th('rt.cursor')}<small>${th('rt.cursorHint')}</small></span></label>` : ''}
+    ${cursorCheck(ctx)}
     <div class="field ct-ftfield"><label for="bt-ft">${th(map.data?.grid?.kind === 'hex' ? 'plateau.set.ftHex' : 'plateau.set.ft')}</label><input id="bt-ft" type="number" min="1" max="${BOARD_LIMITS.ft}" step="1" value="${ftOf(b)}" inputmode="numeric" data-a="bt-ft"></div>
     ${gm ? `<label class="check"><input type="checkbox" data-a="bt-tv"${b.tv ? ' checked' : ''}${group ? '' : ' disabled'}><span>${icon('ctTv')} ${th('plateau.set.tv')}<small>${th(group ? 'plateau.set.tvHint' : 'plateau.set.tvGroup')}</small></span></label>` : ''}
     <div class="row">${hidden ? `<button type="button" class="btn sm" data-a="bt-reveal-all">${icon('eye')}<span>${th('plateau.set.revealAll', { n: hidden })}</span></button>` : ''}
       ${b.tokens.length ? `<button type="button" class="btn sm ghost danger" data-a="bt-clear">${icon('trash')}<span>${th('plateau.set.clear')}</span></button>` : ''}</div></details>`;
+}
+
+/** « Montrer mon curseur » (3.0, VP43 : tout membre ; un invité ne montre rien). */
+function cursorCheck(ctx) {
+  if (!ctx.role || ctx.role === 'guest') return '';
+  return `<label class="check" data-key="bt-cursor"><input type="checkbox" data-a="bt-cursor"${cursorShown(ctx.cid) ? ' checked' : ''}><span>${ctx.th(ctx.role === 'gm' ? 'rt.cursor' : 'pb.cursor')}<small>${ctx.th('rt.cursorHint')}</small></span></label>`;
 }
 
 /** Panneau du plateau (colonne de droite ; sous la carte au téléphone). */
@@ -333,7 +338,7 @@ export function panel(ctx, map, m, bd) {
     ${rulerBox}${tool === 'tpl' ? tplPanel(ctx, map, bd, m) : ''}
     ${list}
     ${VIS.panelBox(ctx, map, m, bd)}
-    ${bd.canEdit ? settingsBox(ctx, map, bd) : b.playersMove && b.tokens.some((t) => t.ctrl === ctx.me?.id) ? `<p class="hint small">${th('plateau.youMove')}</p>` : ''}</section>`;
+    ${bd.canEdit ? settingsBox(ctx, map, bd) : `${b.playersMove && b.tokens.some((t) => t.ctrl === ctx.me?.id) ? `<p class="hint small">${th('plateau.youMove')}</p>` : ''}${cursorCheck(ctx)}`}</section>`;
 }
 
 // ------------------------------------------------------------ gestes dans la scène
@@ -784,7 +789,7 @@ export function boardActions(env) {
     },
     'bt-place': async (el, ctx) => { const c = cur(ctx); if (c) await placeCombatants(ctx, c.map, c.m, c.bd); },
     'bt-fight': async (el, ctx) => { const c = cur(ctx); if (c) await startFight(ctx, c.map, c.bd); },
-    'bt-cursor': (el, ctx) => { const c = cur(ctx); if (c) showCursor(ctx.cid, c.map.id, el.checked); },
+    'bt-cursor': (el, ctx) => showCursor(ctx.cid, cur(ctx)?.map.id, el.checked),
     'bt-pmove': async (el, ctx) => { const c = cur(ctx); if (!c) return; await send(ctx, c.map, { op: 'settings', playersMove: el.checked }); ctx.toast(ctx.t(el.checked ? 'plateau.set.pmOn' : 'plateau.set.pmOff'), { type: 'ok' }); },
     'bt-ft': async (el, ctx) => { const c = cur(ctx); const v = Number(el.value); if (!c || !(v > 0 && v <= BOARD_LIMITS.ft)) return; await send(ctx, c.map, { op: 'settings', ft: v }); },
     'bt-tv': async (el, ctx) => {

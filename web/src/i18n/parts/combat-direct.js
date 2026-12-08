@@ -138,6 +138,19 @@ const fr = {
   'cdf.s.apply': '−{n} PV',
   'cdf.weakened': '{name} : {n} PV de moins.',
   'cdf.undoWeaken': '{name} affaibli',
+  // VP43 — présence vivante
+  'pb.title': 'À la table en ce moment : {n}',
+  'pb.gm': 'MJ',
+  'pb.gmShort': 'MJ',
+  'pb.typing': 'écrit…',
+  'pb.rolling': 'lance les dés',
+  'pb.on': 'regarde : {view}',
+  'pb.onSheet': 'regarde la fiche de {name}',
+  'pb.onMySheet': 'regarde ta fiche',
+  'pb.nowhere': 'Écran pas partagé avec toi.',
+  'pb.whisper': 'Chuchoter',
+  'pb.close': 'Fermer',
+  'pb.cursor': 'Montrer mon curseur à la table',
 };
 const en = {
   'cd.tour.act': 'Act',
@@ -274,5 +287,18 @@ const en = {
   'cdf.s.apply': '−{n} HP',
   'cdf.weakened': '{name}: {n} fewer HP.',
   'cdf.undoWeaken': '{name} weakened',
+  // VP43 — living presence
+  'pb.title': 'At the table right now: {n}',
+  'pb.gm': 'GM',
+  'pb.gmShort': 'GM',
+  'pb.typing': 'typing…',
+  'pb.rolling': 'rolling dice',
+  'pb.on': 'looking at: {view}',
+  'pb.onSheet': 'looking at {name}’s sheet',
+  'pb.onMySheet': 'looking at your sheet',
+  'pb.nowhere': 'Screen not shared with you.',
+  'pb.whisper': 'Whisper',
+  'pb.close': 'Close',
+  'pb.cursor': 'Show my cursor to the table',
 };
 export default { fr, en };

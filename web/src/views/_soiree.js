@@ -30,6 +30,7 @@ import { zoneBanner } from './_combat-zone.js'; // dégâts de zone à subir (2.
 import { reactionBanner } from './_combat-reactions.js'; // coups reçus et réactions proposées hors tour (3.0, JO3)
 import { xBanner } from './_securite.js'; // carte X, pour le MJ (2.3)
 import { pollBanner } from './_sondage.js'; // sondage éclair (2.8, J8)
+import { presenceBarHtml } from './_presence-barre.js'; // portraits de la table en direct (3.0, VP43)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
@@ -520,7 +521,8 @@ export function charOfCombatant(ctx, c) {
 export function turnBanner(ctx) {
   if (isGuest(ctx)) return '';
   // sondage éclair (2.8) : même pendant la pause (« pizza ou sushis ? »)
-  return xBanner(ctx) + pollBanner(ctx) + (pauseBanner(ctx) || requestBanner(ctx) + giftBanner(ctx) + reactionBanner(ctx) + zoneBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx));
+  // 3.0 (VP43) : les portraits de ceux qui sont là (pendant une session en cours), en tête
+  return presenceBarHtml(ctx) + xBanner(ctx) + pollBanner(ctx) + (pauseBanner(ctx) || requestBanner(ctx) + giftBanner(ctx) + reactionBanner(ctx) + zoneBanner(ctx) + initCallBanner(ctx) + combatBanner(ctx));
 }
 /** « Pause » (geste du MJ) : bandeau pour les présents et le MJ, avec les notifications retenues ; « Reprise » pour le MJ. */
 function pauseBanner(ctx) {
