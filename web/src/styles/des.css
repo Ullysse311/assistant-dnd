@@ -175,7 +175,9 @@
 .dz-sig:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dz-sig-ic { width: 14px; height: 14px; border-radius: 50%; background: var(--sig, var(--brand)); flex: none; }
 /* 3.0 (VP36) : « Revoir » dans l'historique des jets */
-.so-hist .d3-revoir { margin-inline-start: var(--s-1, 4px); min-height: 32px; padding-inline: 8px; }
+/* cible de 36 px au moins (44 au doigt, comme acces-2.css) */
+.so-hist .d3-revoir { margin-inline-start: var(--s-1, 4px); min-height: 36px; padding-inline: 8px; }
+@media (pointer: coarse) { .so-hist .d3-revoir { min-height: 44px; } }
 .so-hist .d3-revoir span { font-size: var(--fs-xs, 12px); }
 /* 3.0 (VP36) : ralenti du soir — carte des moments, étoile du MJ */
 .d3-moments > li { display: flex; align-items: center; gap: var(--s-2, 8px); flex-wrap: wrap; }
