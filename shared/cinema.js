@@ -127,7 +127,8 @@ export function cleanRegie(s) {
     at: isIso(s.at) ? s.at : null,
     black: s.black === true,
     timer: cleanTimer(s.timer),
-    camera: { mode: CAMERA_MODES.includes(cam.mode) ? cam.mode : 'auto', shot: SHOTS.includes(cam.shot) ? cam.shot : 'overview' },
+    // 3.1 (VP33, carte vivante) : plateau en relief à l'écran de table (absent = vue de dessus)
+    camera: { mode: CAMERA_MODES.includes(cam.mode) ? cam.mode : 'auto', shot: SHOTS.includes(cam.shot) ? cam.shot : 'overview', ...(cam.relief === true ? { relief: true } : {}) },
     npc: cleanNpc(s.npc),
     show: isObj(s.show) && isEntryId(s.show.id) && isIso(s.show.at) ? { id: s.show.id, at: s.show.at } : null,
     queue,

@@ -13,8 +13,10 @@
    groupe translucide (les bords communs des cases ne se doublent pas) ; chemins gardés en mémoire selon la vue reçue. */
 import { decodeSight, decodeLit, lightLit } from '../../../shared/vision.js';
 import { UNKNOWN } from '../../../shared/mapdata.js';
-import { tokenDiameter } from '../../../shared/board.js';
+import { tokenDiameter, stepOf, ftOf } from '../../../shared/board.js';
 import { cellsPath, cellsBorder } from './_carte-render.js';
+// 3.1 (VP31) : lumière qui s'arrête aux murs CONNUS du lecteur, ombres douces des jetons
+import { mursConnus, polygoneVisibilite, ombreJeton } from '../core/carte-fx/logique.js';
 
 const NIGHT = '#05060c'; // ténèbres
 const MAGIC = '#2a0f45'; // ténèbres magiques (sort Darkness)
@@ -102,10 +104,71 @@ function lightMarks(m, board, { gm = false, clock = {}, at = null } = {}) {
       out.push(`<circle class="ct-vis-halo${on ? '' : ' off'}" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r)}" fill="none" stroke="${on ? col : '#8a8f98'}" stroke-width="${f(S * 0.1)}"${on ? ` stroke-opacity=".9"` : ` stroke-dasharray="${f(S * 0.12)} ${f(S * 0.1)}" stroke-opacity=".8"`}/>`);
     } else if (Number.isFinite(l.x) && Number.isFinite(l.y)) {
       const r = S * 0.26, sc = (r * 1.5) / 24;
-      out.push(`<g class="ct-vis-lamp${on ? '' : ' off'}"${on ? '' : ' opacity=".55"'}><circle cx="${f(l.x)}" cy="${f(l.y)}" r="${f(r)}" fill="${on ? col : '#8a8f98'}" stroke="${l.dark ? '#d9c8f0' : INK}" stroke-width="${f(S * 0.04)}"/><path transform="translate(${f(l.x - 12 * sc)} ${f(l.y - 12 * sc)}) scale(${Math.round(sc * 1000) / 1000})" d="${FLAME}" fill="${l.dark ? '#d9c8f0' : INK}"/></g>`);
+      out.push(`<g class="ct-vis-lamp${on ? '' : ' off'}${on && FEU.has(l.kind) ? ' cv-vacille' : ''}"${on ? '' : ' opacity=".55"'}><circle cx="${f(l.x)}" cy="${f(l.y)}" r="${f(r)}" fill="${on ? col : '#8a8f98'}" stroke="${l.dark ? '#d9c8f0' : INK}" stroke-width="${f(S * 0.04)}"/><path transform="translate(${f(l.x - 12 * sc)} ${f(l.y - 12 * sc)}) scale(${Math.round(sc * 1000) / 1000})" d="${FLAME}" fill="${l.dark ? '#d9c8f0' : INK}"/></g>`);
     }
   }
   return out.join('');
+}
+
+const FEU = new Set(['torch', 'candle', 'lamp', 'lantern', 'lanternLow', 'produce', 'continual']);
+/** Cases que ce lecteur voit (chemin, mis en mémoire) : MJ → '' (rien à découper) ; joueur → connues et vues. */
+export function cellulesVuesD(m, board, gm) {
+  if (gm || !m) return '';
+  const cellsKey = typeof m.cells === 'string' ? m.cells.length + ':' + hashStr(m.cells) : m.n;
+  return memo(`v|${mkey(m)}|${board?.vision?.on ? board?.sight || '' : '-'}|${m.rev ? hashStr(m.rev) : ''}|${cellsKey}`, () => {
+    const level = board?.vision?.on ? (board.sight && decodeSight(board.sight, m.n)) || new Uint8Array(m.n) : null;
+    return cellsPath(m, (i) => m.cells[i] !== UNKNOWN && (!m.fogOn || !m.rev || m.rev[i] === 'r') && (!level || level[i] > 0)) || 'M0 0';
+  });
+}
+/**
+ * 3.1 (VP31) : lueur des lumières (dégradé chaud arrêté par les murs connus : un mur que le joueur n'a pas découvert ne
+ * fait pas d'ombre, il ne se trahit donc pas), ombres douces des jetons portées à l'opposé de chaque lumière, halo de
+ * vision autour des personnages ; le tout découpé aux cases que le lecteur voit. Lumières : celles que le serveur envoie
+ * (un joueur ne reçoit que celles qui éclairent une case vue). Torches, lampes, bougies : la lueur vacille doucement.
+ */
+function lueurs(m, board, { gm = false, clock = {}, at = null, key = 'v' } = {}) {
+  const v = board?.vision;
+  const lights = (v?.lights || []).filter((l) => !l.dark && (gm ? lightLit(l, clock.trackers, clock.now) : true));
+  const byId = new Map((board.tokens || []).map((t) => [t.id, t]));
+  const posOf = (t) => (at ? at(t) : t);
+  const u = stepOf(m) / ftOf(board);
+  const k = String(key).replace(/[^\w-]/g, '');
+  const murs = memo(`w|${mkey(m)}|${typeof m.cells === 'string' ? hashStr(m.cells) : ''}`, () => mursConnus(m));
+  const defs = [], glow = [], shade = [];
+  const toks = (board.tokens || []).filter((t) => (gm || !t.hidden) && t.k !== 'marker' && t.k !== 'trap');
+  lights.slice(0, 12).forEach((l, n) => {
+    const t = l.tok ? byId.get(l.tok) : null;
+    if (l.tok && (!t || (!gm && t.hidden))) return;
+    const p = t ? posOf(t) : { x: l.x, y: l.y };
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+    const R = Math.max(m.cell, ((Number(l.bright) || 0) + (Number(l.dim) || 0)) * u);
+    if (!(R > 0)) return;
+    const poly = polygoneVisibilite(p.x, p.y, R, murs);
+    const d = `M${poly.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`;
+    const id = `cv-lux-${k}-${n}`;
+    const share = Math.max(0.05, Math.min(0.95, (Number(l.bright) || 0) * u / R));
+    defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(R)}"><stop offset="0" stop-color="${GLOW}" stop-opacity=".34"/><stop offset="${share.toFixed(2)}" stop-color="${GLOW}" stop-opacity=".16"/><stop offset="1" stop-color="${GLOW}" stop-opacity="0"/></radialGradient><clipPath id="${id}-c"><path d="${d}"/></clipPath>`);
+    glow.push(`<path class="cv-lux${FEU.has(l.kind) ? ' cv-feu' : ''}" d="${d}" fill="url(#${id})"/>`);
+    // ombres des jetons proches (hors celui qui porte la lumière), dans la zone éclairée seulement
+    const sh = [];
+    for (const o of toks) {
+      if (o.id === l.tok) continue;
+      const q = posOf(o);
+      const r = tokenDiameter(m, o) * 0.36;
+      if (Math.hypot(q.x - p.x, q.y - p.y) > R) continue;
+      const pts = ombreJeton(p.x, p.y, q.x, q.y, r, R * 0.6);
+      if (pts) sh.push(`M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`);
+      if (sh.length >= 16) break;
+    }
+    if (sh.length) shade.push(`<path clip-path="url(#${id}-c)" d="${sh.join('')}" fill="#000" fill-opacity=".24"/>`);
+  });
+  // halo de vision : autour des personnages des joueurs (et des jetons qu'un joueur dirige)
+  const halos = toks.filter((t) => t.k === 'pc' || t.ctrl).slice(0, 12).map((t) => { const q = posOf(t); return `<circle class="cv-halo-vue" cx="${f(q.x)}" cy="${f(q.y)}" r="${f(tokenDiameter(m, t) * 1.15)}" fill="url(#cv-vue-${k})"/>`; });
+  if (!glow.length && !halos.length) return '';
+  defs.push(`<radialGradient id="cv-vue-${k}"><stop offset=".45" stop-color="#fff6dc" stop-opacity=".22"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient><filter id="cv-flou-${k}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f(m.cell * 0.14)}"/></filter>`);
+  const clip = cellulesVuesD(m, board, gm);
+  const inner = `<g class="cv-ombres" filter="url(#cv-flou-${k})">${shade.join('')}</g><g class="cv-lueurs">${glow.join('')}</g>${halos.join('')}`;
+  return `<defs>${defs.join('')}${clip ? `<clipPath id="cv-vu-${k}"><path d="${clip}"/></clipPath>` : ''}</defs><g class="cv-lumiere"${clip ? ` clip-path="url(#cv-vu-${k})"` : ''}>${inner}</g>`;
 }
 
 /**
@@ -116,7 +179,7 @@ function lightMarks(m, board, { gm = false, clock = {}, at = null } = {}) {
 export function veilSvg(m, board, o = {}) {
   if (!m || !board?.vision?.on || !(m.n > 0)) return '';
   const paths = o.gm ? gmPaths(m, board.lit, board.sight) : playerPaths(m, board.sight);
-  return `<g class="ct-veil" pointer-events="none">${paths}${lightMarks(m, board, o)}</g>`;
+  return `<g class="ct-veil" pointer-events="none">${o.lueurs === false ? '' : lueurs(m, board, o)}${paths}${lightMarks(m, board, o)}</g>`;
 }
 /** Vide la mémoire des chemins (tests). */
 export const clearVeil = () => MEMO.clear();

@@ -11,7 +11,7 @@ import { esc } from '../core/util.js';
 import { sheet } from '../core/dom.js';
 import { app } from '../core/app.js';
 import { store } from '../core/store.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, termText } from '../core/i18n.js';
 import { isGm, useMonsters } from './_mj.js';
 import { charsKey } from './_mj-pj.js';
 import { indexMonsters, combatants as encCombatants } from './_mj-enc.js';
@@ -26,6 +26,15 @@ import { canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2) : tour d
 import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 import { liveToken, onLiveToken, useCursors, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct ; 3.0 (VP43) : curseurs de chacun
+// 3.1 (carte vivante : VP8, VP29, VP32) : jetons à portrait et états animés, gabarits de sort, déplacement case par case
+import { noterDeplacementLocal, noterDirect } from '../core/carte-fx/index.js';
+import { etatsAnimes, effetDuSort, gabaritDeForme, FX_TYPES } from '../core/carte-fx/logique.js';
+import { portraitJeton } from './_carte-tokens.js';
+import { cellulesVuesD } from './_carte-veil.js';
+import { DAMAGE_TYPES } from '../../../shared/i18n-terms.js';
+import { useRefData } from './_outils.js';
+import { refKey } from '../core/ruleset.js';
+import { SOLS } from './_carte-render.js';
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -35,6 +44,7 @@ Object.assign(P, {
   ctToken: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M8.5 14.5c2 2 5 2 7 0',
   ctFight: 'M5 3l9 9M3 5l2-2M14 12l-2 2 4 4 2-2zM19 3l-9 9M21 5l-2-2M10 12l2 2-4 4-2-2z',
   ctTv: 'M3 5h18v12H3zM8 21h8M12 17v4',
+  cvRelief: 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5', // 3.1 (VP33) : plateau en relief
 });
 
 export const boardKey = (ctx, id) => ctx.path(`/entries/${id}/board`);
@@ -92,7 +102,10 @@ function faceOpts(ctx, t, combat, { sel = false, name = false } = {}) {
   const c = combatantOf(combat, t);
   const conds = c ? (c.conditions || []).length + (c.exhaustion ? 1 : 0) : 0;
   const first = c && (c.conditions || [])[0];
-  return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 && first ? P[conditionIcon(first)] || '' : '', turn: !!(combat && c && combat.turnId === c.id), hidden: !!t.hidden, sel, name };
+  // 3.1 : portrait du personnage (liste des personnages telle que le lecteur la reçoit), états animés du combattant
+  // projeté (un état ou une concentration que le MJ cache n'y est pas : rien ne les trahit)
+  const ch = t.k === 'pc' && t.charId ? (ctx.store.get(charsKey(ctx))?.items || []).find((x) => x.id === t.charId) : null;
+  return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 && first ? P[conditionIcon(first)] || '' : '', turn: !!(combat && c && combat.turnId === c.id), hidden: !!t.hidden, sel, name, etats: etatsAnimes(c), portrait: ch ? portraitJeton(ch, { cid: ctx.cid }) : null, uid: `m-${t.id}` };
 }
 /** Nom lisible d'un jeton pour les lecteurs d'écran : nom, genre, taille, PV et états connus, tour, caché. */
 function tokenLabel(ctx, t, combat) {
@@ -150,6 +163,7 @@ export function exportLayer(ctx, map, m, { full = false } = {}) {
 export function layerHtml(ctx, map, m, bd) {
   if (!m || !bd?.b) return '';
   const combat = bd.b.tokens.some((t) => t.combatantId) ? useCombat(ctx) : null;
+  if (bd.b.tokens.some((t) => t.k === 'pc' && t.charId)) ctx.use(charsKey(ctx)); // 3.1 : portraits dans les jetons
   // MJ qui « voit comme les joueurs » (vision et lumière, 2.5) : le plateau projeté comme pour le groupe
   const sb = VIS.previewBoard(ctx, map, bd, (combat?.order || []).filter((c) => c.hidden).map((c) => c.id));
   const b = sb.b;
@@ -163,7 +177,9 @@ export function layerHtml(ctx, map, m, bd) {
     const z = cellAt(m, drag.x, drag.y);
     if (drag.cell0 >= 0 && z >= 0 && z !== drag.cell0) rulerPart = rulerSvg(m, drag.cell0, z, rulerText(ctx, m, b, drag.cell0, z));
   }
-  const tpls = templatesSvg(m, b.templates, { board: b, label: (tpl) => tplMapLabel(ctx, tpl), draft: draft ? { ...draft, id: 'draft' } : null });
+  // 3.1 : joueurs (et MJ qui voit comme eux), gabarits découpés aux cases vues ; jamais dessinés sur le brouillard
+  const seesAll = !!sb.canEdit && !sb.preview;
+  const tpls = templatesSvg(m, b.templates, { board: b, label: (tpl) => tplMapLabel(ctx, tpl), draft: draft ? { ...draft, id: 'draft' } : null, clip: seesAll ? null : cellulesVuesD(m, b, false), clipId: `cv-tplclip-${map.id}` });
   const veil = VIS.layerVeil(ctx, m, sb, drag ? (t) => (t.id === drag.id ? { x: drag.x, y: drag.y } : t) : null);
   const svg = veil || tpls || rulerPart ? `<svg class="ct-board-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${veil}${tpls}${rulerPart}</svg>` : '';
   const unseen = VIS.unseenIds(m, sb);
@@ -269,7 +285,26 @@ function tplPanel(ctx, map, bd, m) {
   const sizeF = `<div class="field ct-tplsize"><label for="bt-size">${th(shape === 'sphere' ? 'plateau.tpl.radius' : 'plateau.tpl.size')}</label><input id="bt-size" type="number" min="5" max="${BOARD_LIMITS.tplFt}" step="5" value="${size}" inputmode="numeric" data-bind="bt-size"></div>`;
   const shared = (bd.b.templates || []).length ? `<ul class="list ct-tpllist">${bd.b.templates.map((tp) => `<li data-key="tp-${esc(tp.id)}"><span class="grow">${icon('ctTpl')} ${esc(tplLabel(ctx, tp))}</span>${tplZoneBtn(ctx, m, bd, tp)}${bd.canEdit ? `<button type="button" class="iconbtn sm" data-a="tpl-del" data-id="${esc(tp.id)}" aria-label="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}" title="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>` : '';
   const acts = draft ? `<div class="row">${bd.canEdit ? `<button type="button" class="btn sm primary" data-a="tpl-share">${icon('users')}<span>${th('plateau.tpl.share')}</span></button>` : ''}<button type="button" class="btn sm ghost" data-a="tpl-clear">${icon('x')}<span>${th('plateau.tpl.clear')}</span></button></div>` : '';
-  return `<div class="ct-tplbox" data-key="tplbox">${seg}${sizeF}<p class="hint small">${th(shape === 'sphere' ? 'plateau.tpl.hintSphere' : 'plateau.tpl.hint')}${bd.canEdit ? '' : ' ' + th('plateau.tpl.hintMine')}</p>${acts}${shared ? `<h3 class="mj-h4">${th('plateau.tpl.sharedList')}</h3>${shared}` : ''}</div>`;
+  return `<div class="ct-tplbox" data-key="tplbox">${tplSpellBox(ctx, shape)}${seg}${sizeF}<p class="hint small">${th(shape === 'sphere' ? 'plateau.tpl.hintSphere' : 'plateau.tpl.hint')}${bd.canEdit ? '' : ' ' + th('plateau.tpl.hintMine')}</p>${acts}${shared ? `<h3 class="mj-h4">${th('plateau.tpl.sharedList')}</h3>${shared}` : ''}</div>`;
+}
+
+/**
+ * 3.1 (VP29) : sort du gabarit (facultatif) et son effet. Choisir un sort de la version de règles de la campagne règle
+ * forme, taille et type de dégâts (Boule de feu : sphère de 20 pieds, feu ; Projectile magique : rayon de 3 fléchettes
+ * de force) ; pour un sort maison, la forme et le type suffisent. Le type colore le gabarit et choisit l'effet joué chez
+ * tous ceux qui voient la zone (et à l'écran de table) quand le MJ le partage.
+ */
+function tplSpellBox(ctx, shape) {
+  const { th } = ctx;
+  useRefData(ctx, 'srd-sorts.json'); // sorts de la version de règles de la campagne (en cache une journée)
+  const spells = ctx.store.get(refKey('srd-sorts.json')) || [];
+  const fr = ctx.lang === 'fr';
+  const names = Array.isArray(spells) ? spells.filter((x) => /(Sphere|Cone|Line|Cube|Cylinder|Emanation)\b|\b(darts?|rays?)\b/i.test(x.d || '')).map((x) => (fr && x.fr) || x.n).filter(Boolean) : [];
+  const fx = FX_TYPES.includes(ctx.ui.tplFx) ? ctx.ui.tplFx : '';
+  const opts = [`<option value="">${th('cv.fx.none')}</option>`, ...DAMAGE_TYPES.filter((d) => FX_TYPES.includes(d.id)).map((d) => `<option value="${d.id}"${d.id === fx ? ' selected' : ''}>${esc(termText(d.en, d.fr))}</option>`)].join('');
+  const ray = shape === 'line' ? `<div class="field ct-tplray"><label for="bt-ray">${th('cv.fx.darts')}</label><input id="bt-ray" type="number" min="0" max="10" step="1" value="${Number(ctx.ui.tplRay) || 0}" inputmode="numeric" data-bind="bt-ray"><small class="hint">${th('cv.fx.dartsHint')}</small></div>` : '';
+  return `<div class="ct-tplspell" data-key="tplspell"><div class="field"><label for="bt-sort">${th('cv.fx.spell')}</label><input id="bt-sort" type="text" list="bt-sorts" maxlength="60" autocomplete="off" value="${esc(ctx.ui.tplSp || '')}" data-a="bt-sort" placeholder="${th('cv.fx.spellPh')}"><datalist id="bt-sorts">${names.slice(0, 400).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>
+    <div class="field"><label for="bt-fx">${th('cv.fx.type')}</label><select id="bt-fx" data-a="bt-fx">${opts}</select></div>${ray}</div>`;
 }
 
 /** Combattants du combat en cours qui n'ont pas encore de jeton sur cette carte. */
@@ -305,6 +340,7 @@ function settingsBox(ctx, map, bd) {
     <label class="check"><input type="checkbox" data-a="bt-pmove"${b.playersMove ? ' checked' : ''}><span>${th('plateau.set.playersMove')}<small>${th('plateau.set.playersMoveHint')}</small></span></label>
     ${cursorCheck(ctx)}
     <div class="field ct-ftfield"><label for="bt-ft">${th(map.data?.grid?.kind === 'hex' ? 'plateau.set.ftHex' : 'plateau.set.ft')}</label><input id="bt-ft" type="number" min="1" max="${BOARD_LIMITS.ft}" step="1" value="${ftOf(b)}" inputmode="numeric" data-a="bt-ft"></div>
+    ${bd.canEdit ? `<div class="field ct-solfield"><label for="bt-sol">${th('cv.sol.label')}</label><select id="bt-sol" data-a="bt-sol"><option value="">${th('cv.sol.auto')}</option>${SOLS.map((x) => `<option value="${x}"${b.sol === x ? ' selected' : ''}>${th('cv.sol.' + x)}</option>`).join('')}</select></div>` : ''}
     ${gm ? `<label class="check"><input type="checkbox" data-a="bt-tv"${b.tv ? ' checked' : ''}${group ? '' : ' disabled'}><span>${icon('ctTv')} ${th('plateau.set.tv')}<small>${th(group ? 'plateau.set.tvHint' : 'plateau.set.tvGroup')}</small></span></label>` : ''}
     <div class="row">${hidden ? `<button type="button" class="btn sm" data-a="bt-reveal-all">${icon('eye')}<span>${th('plateau.set.revealAll', { n: hidden })}</span></button>` : ''}
       ${b.tokens.length ? `<button type="button" class="btn sm ghost danger" data-a="bt-clear">${icon('trash')}<span>${th('plateau.set.clear')}</span></button>` : ''}</div></details>`;
@@ -472,6 +508,7 @@ export function cancel(ctx, map) {
 /** Déplace un jeton (glisser ou flèches) : affiché tout de suite, envoyé au serveur ; annonce la distance parcourue. */
 function moveToken(ctx, map, m, t, at, { from } = {}) {
   const a = cellAt(m, from ? from[0] : t.x, from ? from[1] : t.y), z = cellAt(m, at[0], at[1]);
+  noterDeplacementLocal(t.id); // 3.1 : déjà à sa place sous le doigt, pas de pas à pas en plus
   patchLocal(ctx, map, (b) => ({ ...b, tokens: b.tokens.map((x) => (x.id === t.id ? { ...x, x: at[0], y: at[1] } : x)) }));
   send(ctx, map, { op: 'move', id: t.id, x: at[0], y: at[1] }).catch(() => {});
   // 3.0 (UX6) : le déplacement entre dans la pile commune (Ctrl+Z le ramène, Ctrl+Maj+Z le refait)
@@ -774,6 +811,10 @@ export function boardActions(env) {
     'tpl-share': async (el, ctx) => {
       const c = cur(ctx); const d = ctx.ui.tplDraft; if (!c || !d) return;
       const tpl = { id: newTokId(), shape: d.shape, x: d.x, y: d.y, dir: d.dir, size: d.size };
+      // 3.1 (VP29) : type de dégâts, nom du sort, rayon (fléchettes) : l'effet se joue chez chacun selon ce qu'il voit
+      if (FX_TYPES.includes(ctx.ui.tplFx)) tpl.fx = ctx.ui.tplFx;
+      if (ctx.ui.tplSp) tpl.sp = String(ctx.ui.tplSp).slice(0, 60);
+      if (d.shape === 'line' && Number(ctx.ui.tplRay) > 0) tpl.ray = Math.min(10, Math.round(Number(ctx.ui.tplRay)));
       await send(ctx, c.map, { op: 'tplAdd', tpl });
       ctx.set({ tplDraft: null });
       // 3.0 (UX6) : gabarit partagé, retiré d'un Ctrl+Z, remis d'un Ctrl+Maj+Z
@@ -781,6 +822,24 @@ export function boardActions(env) {
       ctx.toast(ctx.t('plateau.tpl.sharedOk'), { type: 'ok' });
     },
     'tpl-clear': (el, ctx) => ctx.set({ tplDraft: null }),
+    'bt-fx': (el, ctx) => ctx.set({ tplFx: FX_TYPES.includes(el.value) ? el.value : '' }),
+    'bt-sort': (el, ctx) => {
+      // un sort reconnu règle forme, taille, type et fléchettes ; un nom maison est seulement gardé comme étiquette
+      const name = String(el.value || '').trim().slice(0, 60);
+      const spells = ctx.store.get(refKey('srd-sorts.json')) || [];
+      const sp = Array.isArray(spells) ? spells.find((x) => x.n?.toLowerCase() === name.toLowerCase() || x.fr?.toLowerCase() === name.toLowerCase()) : null;
+      const e = sp ? effetDuSort(sp) : null;
+      const shape = e ? gabaritDeForme(e.forme) : null;
+      const patch = { tplSp: name };
+      if (e) {
+        if (e.type) patch.tplFx = e.type;
+        if (shape) { patch.tplShape = shape; patch.tplSize = e.taille || (e.forme === 'rayon' ? 60 : TPL_FT[shape]); patch.tplRay = e.forme === 'rayon' ? e.projectiles : 0; }
+        const d = ctx.ui.tplDraft;
+        if (d && shape) patch.tplDraft = { ...d, shape, size: patch.tplSize };
+      }
+      ctx.set(patch);
+    },
+    'bt-sol': async (el, ctx) => { const c = cur(ctx); if (!c) return; await send(ctx, c.map, { op: 'settings', sol: SOLS.includes(el.value) ? el.value : '' }); },
     'tpl-del': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;
       const tpl = (c.bd.b.templates || []).find((x) => x.id === el.dataset.id);
@@ -821,6 +880,7 @@ export function boardActions(env) {
 /** Case choisie (vue Carte) : porte ouverte ou fermée, lumière posée ici (vision et lumière, 2.5). */
 export const cellVision = (ctx, map, m, bd, i) => VIS.cellBits(ctx, map, m, bd, i);
 export const boardBinds = {
+  'bt-ray': (v, ctx) => { ctx.ui.tplRay = Math.max(0, Math.min(10, Math.round(Number(v) || 0))); ctx.render(); },
   'bt-size': (v, ctx) => {
     const n = Math.max(5, Math.min(BOARD_LIMITS.tplFt, Math.round(Number(v) || 0)));
     if (!Number.isFinite(n)) return;
@@ -837,6 +897,7 @@ const liveFallback = new Map();
 onLiveToken((cid, mapId, token) => {
   const key = `/api/campaigns/${cid}/entries/${mapId}/board`;
   if (TD.t === 'tok' && TD.map === mapId && TD.id === token.id) return; // je le tiens moi-même
+  noterDirect(token.id); // 3.1 : il suit déjà le geste de l'autre, pas de pas à pas en plus
   const d = store.get(key);
   if (!d?.board?.tokens?.some((t) => t.id === token.id)) return;
   store.patch(key, (x) => (x ? { ...x, board: { ...x.board, tokens: x.board.tokens.map((t) => (t.id === token.id ? { ...t, x: token.x, y: token.y } : t)) } } : x));

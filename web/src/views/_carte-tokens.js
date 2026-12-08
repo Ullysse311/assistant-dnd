@@ -6,10 +6,26 @@
 import { tokenColor, initials, tokenDiameter, templateCells, stepOf, ftOf, SIZES, projectBoard } from '../../../shared/board.js';
 import { cellCorners, cellCenter } from '../../../shared/mapdata.js';
 import { SYM_PATHS } from './_carte-render.js';
+// 3.1 (carte vivante) : couleur d'un gabarit selon le type de dégâts de son sort
+import { RECETTES } from '../core/carte-fx/logique.js';
+import { portraitSvg, speciesKey, classKey } from '../core/portrait.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 const escX = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const cellsD = (m, cells) => cells.map((i) => `M${cellCorners(m, i).map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`).join('');
+/**
+ * 3.1 (VP8) : portrait à mettre dans le jeton d'un personnage, d'après ce que le lecteur en reçoit (liste des
+ * personnages : photo publiée et espèce/classes selon le partage ; écran de table : portrait déjà projeté par le
+ * serveur, couleur et graine sans identifiant). → { img } (adresse de la photo) | { svg } (portrait dessiné) | null.
+ */
+export function portraitJeton(p, { cid = '' } = {}) {
+  if (!p || typeof p !== 'object') return null;
+  const img = p.image || (p.portrait && cid ? `/api/campaigns/${encodeURIComponent(cid)}/assets/${encodeURIComponent(p.portrait)}` : '');
+  if (img) return { img };
+  const classes = Array.isArray(p.classes) ? p.classes : Array.isArray(p.sheet?.classes) ? p.sheet.classes : [];
+  return { svg: portraitSvg({ espece: speciesKey(p.species ?? p.sheet?.species), classe: classKey(classes.filter((c) => c && c.id)), couleur: p.couleur || p.ownerId || '', graine: Number.isInteger(p.graine) ? p.graine : p.id || p.name || '' }) };
+}
+
 /** Pictogramme des jetons qui ne sont pas des créatures (trésor, piège ; marqueur sans nom). */
 const GLYPH = { treasure: 'chest', trap: 'trap' };
 const TONE = { ok: '#2e9e4f', warn: '#e0a100', hurt: '#e0a100', bad: '#d0342c' };
@@ -47,12 +63,20 @@ export function shortName(name, max = 12) {
 export function tokenFace(t, o = {}) {
   const col = tokenColor(t);
   const out = [];
-  if (o.turn) out.push('<circle class="ct-tok-turn" cx="50" cy="50" r="58" fill="none" stroke="#f5b400" stroke-width="9"/>');
+  // 3.1 (VP32) : anneau d'initiative qui tourne lentement (pointillés), halo qui respire ; états animés (o.etats)
+  if (o.turn) out.push('<circle class="ct-tok-turn" cx="50" cy="50" r="58" fill="none" stroke="#f5b400" stroke-width="9"/><circle class="cv-tour" cx="50" cy="50" r="64" fill="none" stroke="#f5b400" stroke-width="3" stroke-dasharray="10 9" stroke-linecap="round"/>');
   if (o.sel) out.push('<circle cx="50" cy="50" r="58" fill="none" stroke="#1a73e8" stroke-width="7" stroke-dasharray="14 7"/>');
-  out.push(`<circle cx="50" cy="50" r="48" fill="#111" opacity="${o.hidden ? 0.25 : 0.55}"/>`);
+  out.push(`<circle class="cv-souffle" cx="50" cy="50" r="48" fill="#111" opacity="${o.hidden ? 0.25 : 0.55}"/>`);
   out.push(`<circle cx="50" cy="50" r="44" fill="${col}" stroke="#fff" stroke-width="5"${o.hidden ? ' stroke-dasharray="9 6" fill-opacity=".55"' : ''}/>`);
   const glyph = GLYPH[t.k] || (!t.name && t.k === 'marker' ? 'star' : '');
-  if (glyph && SYM_PATHS[glyph]) out.push(`<path d="${SYM_PATHS[glyph]}" transform="translate(22 22) scale(2.33)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+  // 3.1 (VP8) : portrait du personnage dans son jeton (image envoyée ou portrait dessiné), découpé en cercle
+  const pid = o.portrait && o.uid ? `cv-pc-${String(o.uid).replace(/[^\w-]/g, '')}` : '';
+  if (pid && (o.portrait.img || o.portrait.svg)) {
+    const inner = o.portrait.img
+      ? `<image href="${escX(o.portrait.img)}" x="9" y="9" width="82" height="82" preserveAspectRatio="xMidYMid slice"/>`
+      : String(o.portrait.svg).replace(/^<svg\b/, '<svg x="9" y="9" width="82" height="82"');
+    out.push(`<clipPath id="${pid}"><circle cx="50" cy="50" r="41"/></clipPath><g clip-path="url(#${pid})"${o.hidden ? ' opacity=".55"' : ''}>${inner}</g>`);
+  } else if (glyph && SYM_PATHS[glyph]) out.push(`<path d="${SYM_PATHS[glyph]}" transform="translate(22 22) scale(2.33)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
   else {
     const ini = initials(t.name);
     out.push(`<text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-weight="800" font-size="${ini.length > 2 ? 30 : 38}" fill="#fff">${escX(ini)}</text>`);
@@ -69,6 +93,7 @@ export function tokenFace(t, o = {}) {
     else out.push(`<text x="86" y="15" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-weight="800" font-size="20" fill="#fff">${o.conds > 9 ? '9+' : o.conds}</text>`);
   }
   if (o.hidden) out.push('<circle cx="14" cy="86" r="15" fill="#2b2b2b" stroke="#fff" stroke-width="3"/><path d="M5 86q9-9 18 0q-9 9-18 0zM6 78l16 16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>');
+  for (const e of o.etats || []) out.push(ETAT_SVG[e] || '');
   if (o.name && t.name) {
     // taille du nom constante d'une taille de jeton à l'autre (un Grand n'a pas un nom deux fois plus gros)
     const fs = (o.nameSize || 24) / Math.max(0.5, SIZES[t.size] || 1);
@@ -78,11 +103,34 @@ export function tokenFace(t, o = {}) {
   return out.join('');
 }
 
-/** Jetons en SVG (écran de table, export PNG) : un SVG imbriqué par jeton, au centre de sa case, à sa taille. */
-export function tokensSvg(m, tokens, faceOf = () => ({})) {
+/**
+ * 3.1 (VP32) : états animés, dessinés dans le visage (viewBox 0 0 100 100) : bulles de poison, flammes, miroitement de
+ * l'invisibilité, orbe de concentration. Mouvements lents et discrets (styles de core/carte-fx) ; immobiles en
+ * « Animations : Réduites/Aucune » (version fixe lisible : les mêmes dessins, à l'arrêt).
+ */
+const ETAT_SVG = {
+  poison: '<g class="cv-et cv-et-poison" fill="#8fdc6a" stroke="#1d3b12" stroke-width="2"><circle class="cv-bulle" cx="30" cy="30" r="6"/><circle class="cv-bulle b2" cx="44" cy="22" r="4.5"/><circle class="cv-bulle b3" cx="22" cy="44" r="3.8"/></g>',
+  flammes: '<g class="cv-et cv-et-flammes" fill="#ff8a1f" stroke="#7a2600" stroke-width="2" stroke-linejoin="round"><path class="cv-flamme" d="M26 92c-6-6-4-14 2-19 0 5 3 7 5 7-1-6 2-11 6-14-1 7 6 11 4 19-1 5-9 10-17 7z"/><path class="cv-flamme b2" d="M62 94c-5-5-3-12 2-16 0 4 3 6 4 6-1-5 2-9 5-11-1 6 5 9 3 16-1 4-8 8-14 5z"/></g>',
+  invisible: '<g class="cv-et cv-et-invisible"><circle class="cv-miroir" cx="50" cy="50" r="47" fill="none" stroke="#bfe8ff" stroke-width="4" stroke-dasharray="6 10" stroke-opacity=".9"/></g>',
+  concentration: '<g class="cv-et cv-et-conc"><g class="cv-orbite"><circle cx="50" cy="-8" r="8" fill="#b9a2ff" stroke="#fff" stroke-width="2.5"/><circle cx="50" cy="-8" r="3" fill="#fff"/></g></g>',
+};
+
+/**
+ * Jetons en SVG (écran de table, export PNG) : un SVG imbriqué par jeton, au centre de sa case, à sa taille, marqué de
+ * son identifiant (et de son combattant : flash quand il est touché). o.debout (vue en relief de l'écran de table,
+ * VP33) : facteur k = 1 / cos(inclinaison) ; le jeton se dresse sur sa case (base au centre, étiré d'autant : il paraît
+ * droit une fois le plateau incliné), une ombre ovale au pied.
+ */
+export function tokensSvg(m, tokens, faceOf = () => ({}), o = {}) {
   return (tokens || []).map((t) => {
     const d = tokenDiameter(m, t);
-    return `<svg x="${f(t.x - d / 2)}" y="${f(t.y - d / 2)}" width="${f(d)}" height="${f(d)}" viewBox="0 0 100 100" overflow="visible">${tokenFace(t, faceOf(t))}</svg>`;
+    const attrs = `data-tok="${escX(t.id)}"${t.combatantId ? ` data-sel="combattant:${escX(t.combatantId)}"` : ''}`;
+    const face = tokenFace(t, faceOf(t));
+    if (o.debout > 1) {
+      const k = o.debout;
+      return `<g class="cv-jeton cv-debout" ${attrs}><ellipse cx="${f(t.x)}" cy="${f(t.y)}" rx="${f(d * 0.42)}" ry="${f(d * 0.42)}" fill="#000" fill-opacity=".3"/><g transform="translate(${f(t.x)} ${f(t.y)}) scale(1 ${Math.round(k * 1000) / 1000}) translate(${f(-t.x)} ${f(-t.y)})"><svg x="${f(t.x - d / 2)}" y="${f(t.y - d)}" width="${f(d)}" height="${f(d)}" viewBox="0 0 100 100" overflow="visible">${face}</svg></g></g>`;
+    }
+    return `<g class="cv-jeton" ${attrs}><svg x="${f(t.x - d / 2)}" y="${f(t.y - d / 2)}" width="${f(d)}" height="${f(d)}" viewBox="0 0 100 100" overflow="visible">${face}</svg></g>`;
   }).join('');
 }
 
@@ -125,19 +173,31 @@ const TPL_COLOR = '#d9480f';
 export function templatesSvg(m, list, o = {}) {
   const S = m.cell;
   const one = (tpl, draft) => {
-    const col = (tpl.color && /^#/.test(tpl.color)) ? tpl.color : TPL_COLOR;
-    const cells = templateCells(m, tpl, o.board);
+    // 3.1 (VP29) : un gabarit de sort prend la couleur de son type de dégâts ; un rayon est un trait fin (fléchettes)
+    const col = (tpl.color && /^#/.test(tpl.color)) ? tpl.color : RECETTES[tpl.fx]?.teinte || TPL_COLOR;
     const sh = templateShape(m, tpl, o.board);
-    const outline = sh.circle ? `<circle cx="${f(sh.circle[0])}" cy="${f(sh.circle[1])}" r="${f(sh.circle[2])}"` : `<path d="${sh.d}"`;
-    const lab = o.label ? o.label(tpl, cells.length) : '';
+    const lab = o.label ? o.label(tpl) : '';
     const fs = S * 0.42;
     const [lx, ly] = sh.tip;
-    return `<g class="ct-tpl${draft ? ' draft' : ''}" pointer-events="none">${cells.length ? `<path d="${cellsD(m, cells)}" fill="${col}" fill-opacity=".28" stroke="none"/>` : ''}
+    const key = draft ? '' : ` data-key="tpl-${escX(tpl.id)}" data-tpl="${escX(tpl.id)}"`;
+    const cls = `ct-tpl${draft ? ' draft' : ''}${tpl.fx ? ` cv-fx-${escX(tpl.fx)}` : ''}${tpl.ray ? ' cv-rayon' : ''}`;
+    const text = lab ? `<text x="${f(lx)}" y="${f(ly - S * 0.2)}" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="${f(fs)}" fill="#fff" stroke="${col}" stroke-width="${f(fs * 0.3)}" stroke-linejoin="round" paint-order="stroke">${escX(lab)}</text>` : '';
+    if (tpl.ray) {
+      const [x1, y1] = sh.tip;
+      return `<g class="${cls}"${key} pointer-events="none"><path d="M${f(tpl.x)} ${f(tpl.y)}L${f(x1)} ${f(y1)}" stroke="${col}" stroke-width="${f(S * 0.08)}" stroke-linecap="round" stroke-dasharray="${f(S * 0.3)} ${f(S * 0.16)}"/><circle cx="${f(tpl.x)}" cy="${f(tpl.y)}" r="${f(S * 0.12)}" fill="${col}" stroke="#fff" stroke-width="${f(S * 0.04)}"/><circle cx="${f(x1)}" cy="${f(y1)}" r="${f(S * 0.18)}" fill="none" stroke="${col}" stroke-width="${f(S * 0.06)}"/>${text}</g>`;
+    }
+    const cells = templateCells(m, tpl, o.board);
+    const outline = sh.circle ? `<circle cx="${f(sh.circle[0])}" cy="${f(sh.circle[1])}" r="${f(sh.circle[2])}"` : `<path d="${sh.d}"`;
+    return `<g class="${cls}"${key} pointer-events="none">${cells.length ? `<path d="${cellsD(m, cells)}" fill="${col}" fill-opacity=".28" stroke="none"/>` : ''}
       ${outline} fill="none" stroke="${col}" stroke-width="${f(S * 0.07)}"${draft ? ` stroke-dasharray="${f(S * 0.2)} ${f(S * 0.12)}"` : ''}/>
       <circle cx="${f(tpl.x)}" cy="${f(tpl.y)}" r="${f(S * 0.12)}" fill="${col}" stroke="#fff" stroke-width="${f(S * 0.04)}"/>
-      ${lab ? `<text x="${f(lx)}" y="${f(ly - S * 0.2)}" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="${f(fs)}" fill="#fff" stroke="${col}" stroke-width="${f(fs * 0.3)}" stroke-linejoin="round" paint-order="stroke">${escX(lab)}</text>` : ''}</g>`;
+      ${text}</g>`;
   };
-  return [...(list || []).map((t) => one(t, false)), ...(o.draft ? [one(o.draft, true)] : [])].join('');
+  const html = (list || []).map((t) => one(t, false)).join('');
+  // 3.1 : joueurs et écran de table, gabarits découpés aux cases qu'ils voient (o.clip : chemin) ; jamais dessinés sur le
+  // brouillard (un gabarit posé dans le noir ne dit rien de ce qui s'y trouve)
+  const kept = o.clip != null && html ? `<clipPath id="${escX(o.clipId || 'cv-tplclip')}"><path d="${o.clip || 'M0 0'}"/></clipPath><g clip-path="url(#${escX(o.clipId || 'cv-tplclip')})">${html}</g>` : html;
+  return kept + (o.draft ? one(o.draft, true) : '');
 }
 
 /** Règle de mesure : de la case a à la case b (centres), cases d'arrivée et de départ marquées, texte au bout. */

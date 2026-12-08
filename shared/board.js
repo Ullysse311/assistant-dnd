@@ -28,6 +28,9 @@ export const KINDS = ['pc', 'npc', 'monster', 'treasure', 'trap', 'object', 'mar
 export const SIZES = { T: 0.5, S: 1, M: 1, L: 2, H: 3, G: 4 };
 export const SIZE_IDS = Object.keys(SIZES);
 export const SHAPES = ['cone', 'sphere', 'line', 'cube'];
+/** 3.1 (carte vivante, VP29) : types de dégâts d'un gabarit de sort (effet joué, couleur) ; VP8 : sols au choix du MJ. */
+export const TPL_FX = ['fire', 'cold', 'lightning', 'acid', 'necrotic', 'radiant', 'psychic', 'thunder', 'force', 'poison'];
+export const BOARD_SOLS = ['pierre', 'bois', 'sable', 'herbe', 'terre'];
 export const COLOR_IDS = Object.keys(COLORS);
 export const BOARD_LIMITS = { tokens: 300, templates: 40, name: 60, note: 500, ft: 5280, tplFt: 1000 };
 
@@ -211,6 +214,11 @@ export function normalizeTemplate(tpl, { w = 1e6, h = 1e6 } = {}) {
   if (![x, y, size, dir].every(Number.isFinite) || x < -1 || y < -1 || x > w + 1 || y > h + 1 || size < 1 || size > BOARD_LIMITS.tplFt) throw new Error('gabarit invalide');
   const out = { id: tpl.id, shape: tpl.shape, x: r1(x), y: r1(y), size: Math.round(size), dir: Math.round((((dir % 360) + 360) % 360) * 10) / 10 };
   const color = cleanColor(tpl.color); if (color) out.color = color;
+  // 3.1 (VP29) : sort du gabarit (type de dégâts, nom montré, rayon : nombre de projectiles d'une ligne)
+  if (TPL_FX.includes(tpl.fx)) out.fx = tpl.fx;
+  if (typeof tpl.sp === 'string' && tpl.sp.trim()) out.sp = tpl.sp.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const ray = Math.round(num(tpl.ray));
+  if (tpl.shape === 'line' && ray >= 1 && ray <= 10) out.ray = ray;
   return out;
 }
 /** Plateau vérifié (forme stockée) ; un plateau absent donne un plateau vide. */
@@ -222,6 +230,7 @@ export function normalizeBoard(b, ext = {}) {
   if (templates.length > BOARD_LIMITS.templates) throw new Error('trop de gabarits');
   const out = { tokens: tokens.map((t) => normalizeToken(t, ext)), templates: templates.map((t) => normalizeTemplate(t, ext)), playersMove: !!src.playersMove, ft: ftOf(src) };
   if (src.tv) { out.tv = true; if (typeof src.tvAt === 'string') out.tvAt = src.tvAt.slice(0, 40); }
+  if (BOARD_SOLS.includes(src.sol)) out.sol = src.sol;
   const vision = normalizeVision(src.vision, ext, out.tokens);
   if (vision) out.vision = vision;
   const ids = new Set();
@@ -265,8 +274,19 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
   const tokens = b.tokens
     .filter((t) => !t.hidden && !(t.combatantId && hc.has(t.combatantId)) && (t.k === 'pc' || t.cr || t.fl || (shownAt(t) && seen(t))))
     .map(({ note: _n, srd: _s, ...t }) => t);
-  const out = { tokens, templates: b.templates, playersMove: b.playersMove, ft: b.ft };
+  // 3.1 : un gabarit n'est envoyé que s'il touche une case que le groupe voit (révélée ; vue quand la vision est active) :
+  // posé dans le noir, il ne dit rien de ce qui s'y trouve (ni effet, ni nom de sort)
+  /** @type {(tp: any) => boolean} */
+  let tplShown = () => true;
+  if (rev || b.vision?.on) {
+    try {
+      const g = vg || gridInfo(mapData?.grid);
+      tplShown = (tp) => templateCells(g, tp, b).some((i) => (b.vision?.on ? !!level && level[i] > 0 : rev[i] === 'r'));
+    } catch { tplShown = () => false; }
+  }
+  const out = { tokens, templates: b.templates.filter(tplShown), playersMove: b.playersMove, ft: b.ft };
   if (b.tv) out.tv = true;
+  if (b.sol) out.sol = b.sol;
   if (b.vision?.on) {
     const shownIds = new Set(tokens.map((t) => t.id));
     out.vision = projectVision(b.vision, { level, g: vg, shownIds, tokensById: new Map(tokens.map((t) => [t.id, t])), clock: sight?.clock });
@@ -342,6 +362,7 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         if ('playersMove' in o) b.playersMove = !!o.playersMove;
         if ('ft' in o) { const v = num(o.ft); if (!(v > 0 && v <= BOARD_LIMITS.ft)) throw new Error('échelle invalide'); b.ft = v; }
         if ('tv' in o) { if (o.tv) { b.tv = true; b.tvAt = at; } else { delete b.tv; delete b.tvAt; } }
+        if ('sol' in o) { if (o.sol && !BOARD_SOLS.includes(o.sol)) throw new Error('sol invalide'); if (o.sol) b.sol = o.sol; else delete b.sol; }
         return b;
       }
       case 'tplAdd': {

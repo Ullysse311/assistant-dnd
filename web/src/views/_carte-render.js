@@ -4,6 +4,8 @@
    les 18 thèmes, en sombre et sous l'ambiance de nuit. Les règles de classes vivent ici (une seule source) : injectées
    une fois dans la page, et recopiées avec les couleurs résolues dans l'export PNG. Dessins de symboles originaux. */
 import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cellAt, decodeMap, hasGrid, TERRAIN_LETTERS } from '../../../shared/mapdata.js';
+// 3.1 (VP8, carte vivante) : relief ombré des régions
+import { reliefOmbre } from '../core/carte-fx/logique.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -56,6 +58,15 @@ export const SVG_RULES = `
 .ct-pick{fill:none;stroke:var(--ct-sel);stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:6 3}
 .ct-pickf{fill:var(--ct-sel);fill-opacity:.14}
 .ct-kc{fill:none;stroke:var(--ct-sel);stroke-linecap:round}
+.ct-wall-sh{fill:none;stroke:#000;stroke-opacity:.26;stroke-linecap:round;stroke-linejoin:round}
+.cv-tx{fill:none;stroke:var(--ct-ink);stroke-opacity:.14;stroke-linecap:round;stroke-linejoin:round}
+.cv-txd{fill:var(--ct-ink);fill-opacity:.09}
+.cv-txg{fill:none;stroke:var(--ct-g-p);stroke-opacity:.5;stroke-linecap:round}
+.cv-clair{fill:#fff;fill-opacity:.16}
+.cv-ombre{fill:#000;fill-opacity:.14}
+.cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
+.cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
+.cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
 `;
 
 let styled = false;
@@ -358,21 +369,23 @@ function baseLayers(m, o) {
   // un chemin par couche ET par bande (clé stable) : un coup de pinceau ne change que les chemins de sa bande,
   // le navigateur ne relit et ne redessine que ceux-là
   const parts = [];
-  const emit = (name, attrs) => bands.forEach((x, b) => { const d = x.layers[name]; if (d) parts.push(`<path data-key="${name}${b}" ${attrs} d="${d}"/>`); });
+  const emit = (name, attrs, alias = name) => bands.forEach((x, b) => { const d = x.layers[name]; if (d) parts.push(`<path data-key="${alias}${b}" ${attrs} d="${d}"/>`); });
+  // 3.1 (VP8) : sols texturés (motif du sol choisi, défini par mapSvg), murs épais à l'ombre portée, eau qui ondule
+  const pid = String(o.key || 'm').replace(/[^\w-]/g, '');
   const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
   const R = m.kind === 'square' ? m.cell * 0.55 : m.cell;
   const overlay = !!o.overlay;
   // terrains (extérieur) : contour de chaque hexagone porté par son chemin ; cases carrées : lignes de grille à part
   const outline = m.kind === 'hex' && (!overlay || o.gridLines !== false);
   const lw = f(m.cell * (overlay ? 0.035 : 0.045));
-  for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}`);
+  for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}${code === 'p' && !overlay ? ` style="fill:url(#${pid}-herbe)"` : ''}`);
   emit('rockt', 'class="ct-rockt"');
   emit('hatch', `class="ct-hatch" stroke-width="${f(S * 0.05)}"`);
-  emit('floor', 'class="ct-floor"');
+  emit('floor', overlay ? 'class="ct-floor"' : `class="ct-floor" style="fill:url(#${pid}-sol)"`);
   emit('grid', `class="ct-gridl" stroke-width="${f(S * 0.03)}"`);
   emit('gridt', `class="ct-gridl ct-gridt" stroke-width="${f(m.cell * 0.04)}"`);
   emit('water', 'class="ct-wat"');
-  emit('waves', `class="ct-wave" stroke-width="${f(S * 0.045)}"`);
+  emit('waves', `class="ct-wave cv-houle" style="--cv-houle:${f(S * 0.12)}px" stroke-width="${f(S * 0.045)}"`);
   emit('rough', 'class="ct-rough"');
   emit('stairs', `class="ct-stairs" stroke-width="${f(S * 0.06)}"`);
   const gw = f(R * 0.06);
@@ -380,13 +393,80 @@ function baseLayers(m, o) {
   for (const g of ['p', 'f', 'h', 'm', 'w', 's']) emit('g' + g, `class="ct-g ct-g-${g}" stroke-width="${gw}"`);
   emit('roads', `class="ct-road" stroke-width="${f(R * 0.13)}" stroke-dasharray="${f(R * 0.32)} ${f(R * 0.12)}"`);
   emit('houses', `class="ct-house" stroke-width="${f(R * 0.05)}"`);
-  emit('walls', `class="ct-wall" stroke-width="${f(S * 0.14)}"`);
+  if (!overlay) emit('walls', `class="ct-wall-sh" transform="translate(${f(S * 0.07)} ${f(S * 0.09)})" stroke-width="${f(S * 0.24)}"`, 'wsh');
+  emit('walls', `class="ct-wall" stroke-width="${f(S * (overlay ? 0.14 : 0.19))}"`);
   emit('doors', `class="ct-door" stroke-width="${f(S * 0.06)}"`);
   c = { geo, bands, cells: m.cells, feat: m.feat, html: parts.join('') };
   LAYERS.delete(k);
   LAYERS.set(k, c);
   if (LAYERS.size > 16) LAYERS.delete(LAYERS.keys().next().value);
   return c.html;
+}
+
+// ------------------------------------------------------------ 3.1 (VP8) : textures, relief ombré, murs en volume
+/** Sols au choix du MJ (réglage du plateau) ; « auto » : dalles de pierre. Dessins originaux, en motifs SVG. */
+export const SOLS = ['pierre', 'bois', 'sable', 'herbe', 'terre'];
+const dots = (S, n, seed, w, h) => { let d = ''; for (let k = 0; k < n; k++) { const x = (hh(seed * 97 + k * 13) * w), y = (hh(seed * 89 + k * 31 + 5) * h), r = S * (0.018 + 0.02 * hh(seed + k * 7)); d += `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`; } return d; };
+/** Motif d'un sol (tuile carrée) : fond de la couleur du sol, joints et grain à l'encre très légère. */
+function motifSol(id, sol, S, base = 'ct-floor') {
+  const lw = f(S * 0.035), lw2 = f(S * 0.02);
+  if (sol === 'bois') {
+    const T = S;
+    const d = `M0 0H${f(T)}M0 ${f(T / 4)}H${f(T)}M0 ${f(T / 2)}H${f(T)}M0 ${f((3 * T) / 4)}H${f(T)}M${f(T * 0.3)} 0V${f(T / 4)}M${f(T * 0.8)} ${f(T / 4)}V${f(T / 2)}M${f(T * 0.15)} ${f(T / 2)}V${f((3 * T) / 4)}M${f(T * 0.62)} ${f((3 * T) / 4)}V${f(T)}`;
+    const g = `M${f(T * 0.45)} ${f(T * 0.12)}q${f(T * 0.12)} ${f(-T * 0.05)} ${f(T * 0.24)} 0M${f(T * 0.05)} ${f(T * 0.38)}q${f(T * 0.1)} ${f(T * 0.05)} ${f(T * 0.2)} 0M${f(T * 0.36)} ${f(T * 0.62)}q${f(T * 0.14)} ${f(-T * 0.05)} ${f(T * 0.28)} 0M${f(T * 0.7)} ${f(T * 0.88)}q${f(T * 0.1)} ${f(T * 0.04)} ${f(T * 0.2)} 0`;
+    return `<pattern id="${id}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="${base}" width="${f(T)}" height="${f(T)}"/><path class="cv-tx" stroke-width="${lw}" d="${d}"/><path class="cv-tx" stroke-width="${lw2}" d="${g}"/></pattern>`;
+  }
+  if (sol === 'sable') {
+    const T = S * 0.8;
+    return `<pattern id="${id}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="${base}" width="${f(T)}" height="${f(T)}"/><path class="cv-txd" d="${dots(S, 9, 3, T, T)}"/><path class="cv-tx" stroke-width="${lw2}" d="M${f(T * 0.1)} ${f(T * 0.7)}q${f(T * 0.2)} ${f(-T * 0.1)} ${f(T * 0.4)} 0t${f(T * 0.4)} 0"/></pattern>`;
+  }
+  if (sol === 'herbe') {
+    const T = S * 0.9;
+    let d = '';
+    for (const [x, y] of [[0.2, 0.3], [0.7, 0.2], [0.45, 0.72], [0.88, 0.8]]) d += `M${f(T * x - S * 0.06)} ${f(T * y - S * 0.08)}l${f(S * 0.06)} ${f(S * 0.1)}l${f(S * 0.06)} ${f(-S * 0.12)}M${f(T * x)} ${f(T * y + S * 0.02)}v${f(-S * 0.13)}`;
+    return `<pattern id="${id}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="${base}" width="${f(T)}" height="${f(T)}"/><path class="cv-txg" stroke-width="${lw}" d="${d}"/></pattern>`;
+  }
+  if (sol === 'terre') {
+    const T = S * 1.4;
+    return `<pattern id="${id}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="${base}" width="${f(T)}" height="${f(T)}"/><path class="cv-txd" d="M${f(T * 0.2)} ${f(T * 0.3)}a${f(T * 0.14)} ${f(T * 0.08)} 0 1 0 ${f(T * 0.28)} 0a${f(T * 0.14)} ${f(T * 0.08)} 0 1 0 ${f(-T * 0.28)} 0M${f(T * 0.55)} ${f(T * 0.75)}a${f(T * 0.12)} ${f(T * 0.07)} 0 1 0 ${f(T * 0.24)} 0a${f(T * 0.12)} ${f(T * 0.07)} 0 1 0 ${f(-T * 0.24)} 0${dots(S, 6, 11, T, T)}"/></pattern>`;
+  }
+  // pierre : dalles irrégulières sur une tuile de 2 × 2 cases
+  const T = S * 2;
+  const d = `M0 0H${f(T)}M0 ${f(S * 0.7)}H${f(T)}M0 ${f(S * 1.35)}H${f(T)}`
+    + `M${f(S * 0.55)} 0V${f(S * 0.7)}M${f(S * 1.3)} 0V${f(S * 0.7)}M${f(S * 0.2)} ${f(S * 0.7)}V${f(S * 1.35)}M${f(S * 0.95)} ${f(S * 0.7)}V${f(S * 1.35)}M${f(S * 1.7)} ${f(S * 0.7)}V${f(S * 1.35)}M${f(S * 0.6)} ${f(S * 1.35)}V${f(T)}M${f(S * 1.45)} ${f(S * 1.35)}V${f(T)}`;
+  return `<pattern id="${id}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="${base}" width="${f(T)}" height="${f(T)}"/><path class="cv-tx" stroke-width="${lw}" d="${d}"/><path class="cv-txd" d="${dots(S, 7, 1, T, T)}"/></pattern>`;
+}
+const OMBRES = new Map();
+/** Relief ombré (régions) : deux chemins, mis en cache par carte. */
+function reliefHtml(m, key) {
+  if (!m.cells || !/[pfhmws]/.test(m.cells)) return '';
+  const k = `${key}|${m.kind}|${m.cols}|${m.rows}|${m.cell}`;
+  const c = OMBRES.get(k);
+  if (c && c.cells === m.cells) return c.html;
+  const { clair, ombre } = reliefOmbre(m);
+  const a = new Set(clair), b = new Set(ombre);
+  const dc = a.size ? cellsPath(m, (i) => a.has(i)) : '', dO = b.size ? cellsPath(m, (i) => b.has(i)) : '';
+  const html = `${dc ? `<path class="cv-clair" d="${dc}"/>` : ''}${dO ? `<path class="cv-ombre" d="${dO}"/>` : ''}`;
+  OMBRES.delete(k); OMBRES.set(k, { cells: m.cells, html });
+  if (OMBRES.size > 8) OMBRES.delete(OMBRES.keys().next().value);
+  return html;
+}
+/**
+ * Murs en volume (vue en relief, VP33) : la roche qui borde un passage, recopiée de plus en plus haut ; le décalage suit
+ * l'inclinaison et la rotation de la vue par deux variables CSS (--cv-dx, --cv-dy : posées par la scène), sans redessin.
+ */
+function mursRelief(m) {
+  if (m.kind !== 'square' && m.kind !== 'hex') return '';
+  const near = new Uint8Array(m.n);
+  for (let i = 0; i < m.n; i++) {
+    if (m.cells[i] !== SQ.rock) continue;
+    for (const j of neighborsOf(m, i, true)) if (isW(m.cells[j])) { near[i] = 1; break; }
+  }
+  const d = cellsPath(m, (i) => near[i] === 1);
+  if (!d) return '';
+  const H = m.cell * 0.55;
+  const tr = (k) => `transform:translate(calc(var(--cv-dx, 0) * ${f(H * k)}px), calc(var(--cv-dy, 0) * ${f(H * k)}px))`;
+  return `<g class="cv-murs3d">${[0.25, 0.5, 0.75].map((k) => `<path class="cv-mur-face" style="${tr(k)}" d="${d}"/>`).join('')}<path class="cv-mur-haut" style="${tr(1)}" stroke-width="${f(m.cell * 0.05)}" d="${d}"/></g>`;
 }
 
 // ------------------------------------------------------------ zones (brouillard, sélection)
@@ -438,9 +518,14 @@ export function mapSvg(m, o = {}) {
   const parts = [];
   if (o.style) parts.push(`<style>${o.style}</style>`);
   const pat = `${key}-fp`;
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern></defs>`);
+  // 3.1 (VP8) : motifs du sol (choisi par le MJ dans les réglages du plateau : o.sol) et de l'herbe des plaines
+  const sol = SOLS.includes(o.sol) ? o.sol : 'pierre';
+  const motifs = o.overlay ? '' : motifSol(`${key}-sol`, sol, S) + motifSol(`${key}-herbe`, 'herbe', S, 'ct-t-p');
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`);
   parts.push(baseLayers(m, o));
+  if (!o.overlay) parts.push(reliefHtml(m, key));
+  if (o.relief && !o.overlay) parts.push(mursRelief(m));
   // symboles et étiquettes
   const showGm = o.showGm !== false && o.view !== 'player';
   const sz = S * 0.84, sc = sz / 24;
@@ -465,7 +550,8 @@ export function mapSvg(m, o = {}) {
       const d = `M0 0H${f(W)}V${f(H)}H0Z${cellsPath(m, shown)}`;
       // remplissage sans trait (sinon un trait par bande de cases recouvre les murs), puis bord adouci sur la seule frontière
       const edge = cellsBorder(m, shown);
-      parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${pat})" fill-rule="evenodd" d="${d}"/>${edge ? `<path class="ct-fog-edge" fill="none" stroke-width="${f(S * 0.34)}" d="${edge}"/>` : ''}`);
+      // 3.1 (VP8) : volutes le long du bord (du brouillard en plus, jamais en moins : rien ne se voit dessous)
+      parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${pat})" fill-rule="evenodd" d="${d}"/>${edge ? `<path class="ct-fog-edge" fill="none" stroke-width="${f(S * 0.34)}" d="${edge}"/><path class="cv-volute" stroke-width="${f(S * 0.46)}" stroke-dasharray="0 ${f(S * 0.62)}" style="--cv-vol:${f(S * 0.62 * 4)}px" d="${edge}"/>` : ''}`);
     } else {
       const d = cellsPath(m, (i) => m.rev[i] !== 'r');
       if (d) parts.push(`<path class="ct-fog-gm" d="${d}"/><path fill="url(#${pat})" d="${d}"/>`);

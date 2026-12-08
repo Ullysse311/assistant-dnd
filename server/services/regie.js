@@ -152,7 +152,7 @@ function checkItem(ctx, actor, item) {
 export const ACTIONS = ['black', 'timer', 'camera', 'npc', 'quiet', 'show', 'hide', 'queue', 'next', 'auto', 'opening', 'credits'];
 /**
  * Geste du MJ sur la régie : { action, … }.
- * - black { on } : écran noir ; timer { minutes, label } (minutes 0 : arrêter) ; camera { mode?, shot? } ;
+ * - black { on } : écran noir ; timer { minutes, label } (minutes 0 : arrêter) ; camera { mode?, shot?, relief? } ;
  * - npc { entryId? (PNJ publié), name? (sinon), line } : le PNJ parle ; quiet : il se tait ;
  * - show { entryId } : fiche publiée montrée en grand ; hide : retirée ;
  * - queue { op: add|remove|move|clear, item?, id?, dir? } ; next { id? } : montrer l'élément (le premier sinon) ;
@@ -180,8 +180,10 @@ export function command(ctx, actor, body = {}) {
       const mode = b.mode === undefined ? s.camera.mode : b.mode;
       const shot = b.shot === undefined ? s.camera.shot : b.shot;
       if (!CAMERA_MODES.includes(mode) || !SHOTS.includes(shot)) throw bad('Caméra : mode auto ou director, plan overview, active ou target.');
+      // 3.1 (VP33) : relief { relief: true|false } (seul : ne change ni le mode ni le plan)
+      const relief = b.relief === undefined ? s.camera.relief === true : b.relief === true;
       // choisir un plan, c'est reprendre la main (mode réalisateur)
-      s = { ...s, camera: { mode: b.shot !== undefined && b.mode === undefined ? 'director' : mode, shot } };
+      s = { ...s, camera: { mode: b.shot !== undefined && b.mode === undefined ? 'director' : mode, shot, ...(relief ? { relief: true } : {}) } };
       break;
     }
     case 'npc': s = speak(ctx, actor, s, b); break;

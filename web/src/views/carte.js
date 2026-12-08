@@ -14,7 +14,11 @@ import { esc, ls } from '../core/util.js';
 import { sheet } from '../core/dom.js';
 import { P } from '../core/icons.js';
 import { app } from '../core/app.js';
-import { installStage, stStyle, stZoom, stReset, stFocus, stFit, stPoint, stJustHandled, stPan, stKeepVisible } from './_carte-stage.js';
+import { installStage, stStyle, stZoom, stReset, stFocus, stFit, stPoint, stJustHandled, stPan, stKeepVisible, stRelief, stSetRelief } from './_carte-stage.js';
+// 3.1 (carte vivante : VP8, VP29, VP31, VP32, VP33) : lecteur des effets après chaque rendu, teinte du monde, relief
+import * as FX from '../core/carte-fx/index.js';
+import { decodeSight } from '../../../shared/vision.js';
+import { cellulesVuesD } from './_carte-veil.js';
 import { mapSvg, modelOf, mapStats } from './_carte-render.js';
 import * as ED from './_carte-edit.js';
 import * as BD from './_carte-board.js';
@@ -119,7 +123,7 @@ function shown(ctx, map) {
       if (cells.length) {
         const id = Date.now().toString(36);
         RECENT.set(map.id, { id, cells });
-        setTimeout(() => { if (RECENT.get(map.id)?.id === id) { RECENT.delete(map.id); app.render(); } }, 480);
+        setTimeout(() => { if (RECENT.get(map.id)?.id === id) { RECENT.delete(map.id); app.render(); } }, 950); // 3.1 : le brouillard se dissipe en volutes
       }
     }
     LAST_REV.set(map.id, m.rev);
@@ -167,9 +171,11 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const imgSrc = s.image ? assetUrl(ctx, s.image) : '';
   const img = imgSrc ? `<img class="mj-map-img" src="${esc(imgSrc)}" alt="" draggable="false" data-a="map-tap" decoding="async">` : '';
   let grid = '';
+  const relief = stRelief(id);
   if (m) {
     grid = mapSvg(m, {
       key: `v-${map.id}`, view: s.view, overlay: !!imgSrc || !!map.data?.image, showGm: s.view === 'full',
+      relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '',
       sel: ctx.ui.cell ?? null, cursor: tool && tool.kind !== 'select' && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
       preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null, pick,
       attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"',
@@ -192,10 +198,31 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const aiming = !!(mode || tool);
   const kc = aiming && ctx.ui.kc ? `<span class="ct-kcur" style="left:${pct(ctx.ui.kc[0])};top:${pct(ctx.ui.kc[1])}" aria-hidden="true"></span>` : '';
   const cls = tool ? ` tool-${tool.kind === 'tap' ? 'tap' : tool.kind === 'select' ? 'select' : 'paint'}` : !ctx.ui.ct && bd && (ctx.ui.bt === 'ruler' || ctx.ui.bt === 'tpl') ? ' tool-paint' : '';
+  // 3.1 : teinte du moment du monde (au-dessus de la carte, sous les jetons) ; lecteur des effets après le rendu
+  const tint = m && !ctx.ui.ct ? FX.teinteHtml() : '';
+  if (m && bd?.b && !ctx.ui.ct) setTimeout(() => brancherFx(ctx, id, m, bd), 0);
   return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}">
-    <div class="ct-pz mj-pz-map${cls}" data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))">
-      <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
+    <div class="ct-pz mj-pz-map${cls}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))">
+      <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${tint}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
     </div></div>`;
+}
+
+/**
+ * 3.1 : branche le lecteur de la carte vivante sur le plateau affiché (effets de sorts découpés aux cases que ce lecteur
+ * voit, déplacements case par case, gabarits qui se déploient). Le MJ voit tout, sauf s'il « voit comme les joueurs ».
+ */
+function brancherFx(ctx, id, m, bd) {
+  const racine = document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]`);
+  if (!racine || !bd?.b) return;
+  const b = bd.b;
+  const gm = !!bd.canEdit && !ctx.ui.asPlayers;
+  const sight = b.vision?.on && b.sight ? decodeSight(b.sight, m.n) : null;
+  FX.apresRendu({
+    cle: id, racine, m, board: b, gm, sight, vu: gm ? '' : cellulesVuesD(m, b, false),
+    ref: () => racine.querySelector(':scope > .mj-pz-layer > svg.ct-svg'),
+    jeton: (tid) => racine.querySelector(`.ct-tok[data-tok="${CSS.escape(tid)}"]`),
+    unite: () => FX.uniteCalque(racine, m),
+  });
 }
 
 /** Description pour les lecteurs d'écran (taille, part révélée). */
@@ -219,7 +246,10 @@ function legacyBar(ctx, map, offline = false, boardTools = '') {
 }
 function zoomTools(ctx, id) {
   const b = (op, ic, key) => `<button type="button" class="iconbtn bordered" data-a="mj-pz" data-pz-id="${esc(id)}" data-op="${op}" aria-label="${ctx.th(key)}" title="${ctx.th(key)}">${ctx.icon(ic)}</button>`;
-  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}</div>`;
+  // 3.1 (VP33) : plateau en relief (facultatif au PC, coupé au départ au téléphone) ; le même bouton ramène la vue de dessus
+  const on = stRelief(id);
+  const relief = `<button type="button" class="iconbtn bordered cv-relief-btn" data-a="ct-relief" data-pz-id="${esc(id)}" aria-pressed="${on}" aria-label="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}" title="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}">${ctx.icon('cvRelief')}</button>`;
+  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}${relief}</div>`;
 }
 const TOOL_ICON = { select: 'ctSelect', floor: 'ctFloor', wall: 'ctWall', door: 'ctDoor', water: 'ctWater', rough: 'ctRough', stairs: 'ctStairs', room: 'ctRoom', label: 'ctLabel', symbol: 'star', erase: 'ctErase', road: 'ctRoad', village: 'ctVillage', reveal: 'eye', hide: 'eyeoff', area: 'ctArea' };
 const T_NAME = { p: 'plain', f: 'forest', h: 'hills', m: 'mountain', w: 'water', s: 'swamp', _: 'none', '?': 'unknown' };
@@ -1061,6 +1091,7 @@ export default {
     }),
     ...DJ.dungeonActions({ curMap, model: (ctx, map) => shown(ctx, map).m, scheduleSave, flush: flushEditor, historyStep }),
     'mj-pz': (el) => { const id = el.dataset.pzId; if (el.dataset.op === 'in') stZoom(id, 1.4); else if (el.dataset.op === 'out') stZoom(id, 1 / 1.4); else stReset(id); },
+    'ct-relief': (el, ctx) => { const id = el.dataset.pzId; const on = stSetRelief(id, !stRelief(id)); ctx.announce?.(ctx.t(on ? 'cv.relief.onNow' : 'cv.relief.offNow')); app.render(); },
     'map-new': (el, ctx) => newMapSheet(ctx),
     'map-pick': (el, ctx) => { const prev = curMap(ctx); if (prev && ED.peekEditor(prev.id)) flushEditor(ctx, prev.id); ctx.set({ mapId: el.value, sel: null, mode: '', draft: [], cell: null, ct: '', calib: null, asPlayers: false, pal: null, tool: null, tok: null, bt: '', ruler: null, tplDraft: null, djRoom: null, djTrap: null }); },
     'map-mode': (el, ctx) => { ctx.set({ mode: ctx.ui.mode === el.dataset.m ? '' : el.dataset.m, draft: [], kc: ctx.ui.kc || [0.5, 0.5], bt: '', tok: null }); },

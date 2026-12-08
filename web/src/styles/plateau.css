@@ -15,8 +15,9 @@
 .ct-tok:focus-visible { outline: calc(3px / var(--pz-s, 1)) solid var(--focus, var(--brand)); outline-offset: calc(3px / var(--pz-s, 1)); }
 :root[data-motion="none"] .ct-tok, :root[data-motion="reduced"] .ct-tok { transition: none; }
 @media (prefers-reduced-motion: reduce) { .ct-tok { transition: none; } }
-.ct-tok-turn { animation: ct-turn 1.6s ease-in-out infinite; transform-origin: 50% 50%; }
-@keyframes ct-turn { 50% { opacity: .45; } }
+/* 3.1 (VP32) : l'anneau du tour respire lentement (charte : effet permanent ≥ 4 s, jamais de clignotement) */
+.ct-tok-turn { animation: ct-turn 4.4s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes ct-turn { 50% { opacity: .55; } }
 :root[data-motion="none"] .ct-tok-turn, :root[data-motion="reduced"] .ct-tok-turn { animation: none; }
 
 /* outils du plateau (dans la barre au-dessus de la carte, à côté du zoom) et panneau (colonne ; sous la carte au
