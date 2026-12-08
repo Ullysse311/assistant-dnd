@@ -4,8 +4,8 @@
      espaces : son action change selon l'écran (core/pouce-logic.js) : Lancer les dés, Soigner ou dégâts (fiche),
      Noter (session, wiki), Tour suivant (combat, MJ) ; palette seule pour un invité.
    - Appui long (500 ms), clic droit, Maj+F10 ou le petit bouton « ⋯ » (équivalent du geste) : les autres actions.
-   - Jamais devant un champ ni le clavier (caché pendant la saisie, clavier du téléphone ouvert, éditeur du wiki ouvert),
-     jamais sur l'écran de table, ni hors d'une campagne.
+   - Jamais devant un champ ni le clavier (caché pendant la saisie, clavier du téléphone ouvert, éditeur du wiki ouvert,
+     champ passé sous le bouton en défilant), jamais sur l'écran de table, ni hors d'une campagne, ni au PC (CSS).
    - Classe une-main sur <html> : en-tête compact au téléphone, place gardée en bas des écrans (styles/c-pouce.css). */
 import { app } from './app.js';
 import { route, onRoute } from './router.js';
@@ -73,12 +73,25 @@ export function syncPouce() {
   visible();
 }
 
-/** Caché pendant la saisie, clavier du téléphone ouvert ou éditeur du wiki ouvert (jamais devant un champ). */
+/** Un champ de saisie ou un formulaire (son bouton d'envoi compris) passe-t-il sous le bouton (page défilée) ? Quelques
+    points du bouton, éléments dessous. */
+function overField() {
+  const r = el.getBoundingClientRect();
+  if (!r.width || typeof document.elementsFromPoint !== 'function') return false;
+  const pts = [[r.left + 6, r.top + 6], [r.right - 6, r.top + 6], [r.left + r.width / 2, r.top + r.height / 2], [r.left + 6, r.bottom - 6], [r.right - 6, r.bottom - 6]];
+  for (const [x, y] of pts) {
+    for (const n of document.elementsFromPoint(x, y)) if (!el.contains(n) && (n.tagName === 'FORM' || hiddenFor({ focus: n }))) return true;
+  }
+  return false;
+}
+
+/** Caché pendant la saisie, clavier du téléphone ouvert, éditeur du wiki ouvert ou champ sous le bouton : jamais devant
+    un champ ni le clavier. */
 function visible() {
   if (!el) return;
   const vv = window.visualViewport;
   const off = hiddenFor({ focus: document.activeElement, vv: vv ? vv.height : null, full: window.innerHeight })
-    || !!document.querySelector('#view .wk-edit-actions');
+    || !!document.querySelector('#view .wk-edit-actions') || overField();
   el.classList.toggle('umain-off', off);
   if (off) el.setAttribute('inert', ''); else el.removeAttribute('inert');
 }
@@ -182,4 +195,10 @@ function wire() {
   document.addEventListener('focusin', () => visible());
   document.addEventListener('focusout', () => setTimeout(visible, 0));
   window.visualViewport?.addEventListener('resize', () => visible());
+  let scrolling = false;
+  window.addEventListener('scroll', () => {
+    if (scrolling) return;
+    scrolling = true;
+    requestAnimationFrame(() => { scrolling = false; visible(); });
+  }, { passive: true });
 }

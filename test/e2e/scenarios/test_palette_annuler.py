@@ -352,6 +352,13 @@ def t_one_hand(b):
     shot(p, 'une_main_autres_390')
     p.click('dialog.sheet.umain-sheet[open] [data-pouce-act="undo"]'); settle(p, 1200)
     wait_hp(p, cid, tobin['id'], hp0, 'annuler depuis le bouton')
+    # jamais devant un champ : la barre de commande de la fiche (champ et bouton OK) passe sous le bouton en défilant, il s'efface
+    p.evaluate("""() => { const i = document.querySelector('#view form.esp-cmd input[name="q"]'); const f = document.querySelector('#pouce .umain-fab');
+      const a = i.getBoundingClientRect(), b = f.getBoundingClientRect(); window.scrollBy(0, (a.top + a.height / 2) - (b.top + b.height / 2)); }""")
+    settle(p, 500)
+    assert not fab(p).is_visible(), 'caché quand un champ passe dessous'
+    p.evaluate("window.scrollTo(0, 0)"); settle(p, 500)
+    assert fab(p).is_visible()
     # clavier : Maj+F10 sur le bouton ouvre les mêmes actions ; Échap referme
     fab(p).focus(); p.keyboard.press('Shift+F10'); p.wait_for_selector('dialog.sheet.umain-sheet[open]', timeout=4000)
     p.keyboard.press('Escape'); settle(p, 400)
@@ -377,6 +384,10 @@ def t_one_hand(b):
     assert fab(p).bounding_box()['x'] < 100, fab(p).bounding_box()
     no_overflow(p, 'une main 390')
     shot(p, 'une_main_gaucher_390')
+    # au PC (900 px et plus) : pas de bouton, le réglage dit « au téléphone »
+    p.set_viewport_size({'width': 1366, 'height': 900}); settle(p, 600)
+    assert not fab(p).is_visible(), 'pas de bouton au PC'
+    p.set_viewport_size({'width': 390, 'height': 844}); settle(p, 600)
     # jamais sur l'écran de table
     go(p, '#/tv'); settle(p, 1200)
     assert p.locator('#pouce').count() == 0, 'pas de bouton sur l’écran de table'
