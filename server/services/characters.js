@@ -15,6 +15,7 @@ import * as classic from './classic.js'; // 2.10 (T4) : fiches des versions de 2
 import { fichePrete, monterFiche } from '../schemas/index.js';
 import * as journal from './journal-fiche.js'; // 3.1 (lot 5, BK4) : journal d'événements de la fiche
 import { garderInconnus } from './objets-inconnus.js'; // 3.1 (JO11) : un geste du MJ sur un objet inconnu ne s'annule pas
+import { lookAGarder } from '../../shared/portrait.js'; // 3.1 (VP3) : recadrage et gravure d'une photo de portrait
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -52,7 +53,7 @@ function classSummary(sheet) {
 export function project(actor, row) {
   const level = characterLevelFor(actor, row);
   const sheet = monterFiche(parseJson(row.sheet)); // BK3 : fiche sans version (PV en un seul nombre) mise à niveau à la lecture
-  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
+  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, portraitLook: sheet.portrait ? lookAGarder(sheet.portraitLook) : null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
   if (level === 'name') return base;
   /** @type {Record<string, any>} */
   const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
@@ -60,6 +61,19 @@ export function project(actor, row) {
   if (level === 'status' && Array.isArray(sheet.creatures) && sheet.creatures.length) summary.creatures = creatureSummaries(sheet, actor.user?.lang === 'en' ? 'en' : 'fr');
   if (level === 'status') return summary;
   return { ...summary, sheet, version: row.version, shareGroup: row.share_group, shareGm: row.share_gm };
+}
+/**
+ * Ce qu'un acteur voit du portrait d'un personnage de sa campagne (3.1, VP3 : écran de table) : la projection selon le
+ * partage, réduite au portrait (espèce, classes et niveau seulement au-delà du « nom seul »). null si introuvable.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} id
+ */
+export function portraitOf(ctx, actor, id) {
+  const row = rowOf(ctx, id);
+  if (!row || row.campaign_id !== actor.campaignId) return null;
+  const v = project(actor, row);
+  return { id: row.id, ownerId: row.owner_id, access: v.access, species: v.species ?? null, classes: v.classes || [], level: v.level ?? null, portrait: v.portrait, portraitLook: v.portraitLook };
 }
 function rowOf(ctx, id) {
   return ctx.db.prepare('SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(id);
@@ -152,7 +166,7 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   save(ctx, actor, row, next, { q, d: '', kind: 'edit', i18n: label ? undefined : { fr: { q: 'Fiche modifiée' }, en: { q: 'Sheet edited' } } });
   return get(ctx, actor, id);
 }
-/** Réglages hors fiche : nom, statut, partage, thème. */
+/** Réglages hors fiche : nom, statut, partage, thème ; épitaphe, portrait et son réglage d'affichage (dans la fiche). */
 export function updateMeta(ctx, actor, id, input) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   const next = {
@@ -163,11 +177,16 @@ export function updateMeta(ctx, actor, id, input) {
     theme: input.theme !== undefined ? (input.theme ? str(input.theme, { max: 40 }) : null) : row.theme,
   };
   ctx.db.prepare('UPDATE characters SET name=@name, status=@status, share_group=@share_group, share_gm=@share_gm, theme=@theme, version=version+1, updated_at=@t WHERE id=@id').run({ ...next, t: now(), id });
-  if (input.epitaph !== undefined || input.portrait !== undefined) {
+  if (input.epitaph !== undefined || input.portrait !== undefined || input.portraitLook !== undefined) {
     const before = ctx.db.prepare('SELECT sheet FROM characters WHERE id = ?').get(id).sheet;
     const sheet = parseJson(before);
     if (input.epitaph !== undefined) sheet.epitaph = str(input.epitaph || '', { max: 500 });
     if (input.portrait !== undefined) sheet.portrait = input.portrait ? str(input.portrait, { max: 40 }) : null;
+    // 3.1 (VP3) : recadrage et gravure d'une photo ; une nouvelle photo (ou aucune) repart de l'original sans réglage
+    if (input.portraitLook !== undefined || input.portrait !== undefined) {
+      const look = input.portraitLook !== undefined ? lookAGarder(input.portraitLook) : null;
+      if (look && sheet.portrait) sheet.portraitLook = look; else delete sheet.portraitLook;
+    }
     const text = toJson(sheet);
     ctx.db.prepare('UPDATE characters SET sheet = ? WHERE id = ?').run(text, id);
     // 3.1 (BK4) : épitaphe et portrait changent la fiche hors du moteur : notés au journal (sans révision, comme avant)

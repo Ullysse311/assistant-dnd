@@ -19,6 +19,8 @@ import { tvShown as sceneForDisplay } from './scenes.js';
 import { inviteIssuerOk } from './campaigns.js';
 import { isArchived } from '../lib/archived.js';
 import { forDisplay as regieForDisplay, shownForDisplay as regieShown } from './regie.js';
+import { portraitOf } from './characters.js';
+import { graineDe, couleurJoueur } from '../../shared/portrait.js';
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -117,8 +119,24 @@ function liveSession(ctx, cid) {
   return { id: r.id, title: r.title, number: d.number ?? null, gameDate: d.gameDate ?? null, startedAt: d.startedAt || r.created_at, paused: d.pause?.at ? { at: d.pause.at } : null };
 }
 
+/**
+ * Portrait d'un personnage joueur pour l'ordre du combat de l'écran de table (3.1, lot 5, VP3) : ce qu'en voit un membre
+ * du groupe (partage « nom seul » : silhouette sans espèce, classe ni niveau), la photo seulement si elle est publiée au
+ * groupe ; ni identifiant de personnage ni de compte : la couleur du joueur et la graine du dessin, déjà calculées.
+ */
+function portraitForDisplay(ctx, actor, characterId, assetUrl) {
+  const v = characterId ? portraitOf(ctx, actor, characterId) : null;
+  if (!v) return null;
+  const image = v.portrait && visibleAsset(ctx, actor.campaignId, v.portrait) ? assetUrl(v.portrait) : null;
+  const sp = v.species && typeof v.species === 'object' ? v.species.id || null : v.species || null;
+  return {
+    couleur: couleurJoueur(v.ownerId), graine: graineDe(v.id),
+    ...(v.access !== 'name' ? { species: sp, classes: (v.classes || []).map((c) => ({ id: c.id, level: c.level })), level: v.level ?? null } : {}),
+    portrait: image ? v.portrait : null, portraitLook: image ? v.portraitLook || null : null, image,
+  };
+}
 /** Combat en cours vu par l'écran : la projection d'un non-MJ, réduite (pas de PV chiffrés, de CA, de note ni de journal). */
-function combatView(ctx, actor) {
+function combatView(ctx, actor, assetUrl) {
   const row = ctx.db.prepare("SELECT * FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(actor.campaignId);
   if (!row) return null;
   const p = projectCombat(ctx, actor, row);
@@ -127,6 +145,7 @@ function combatView(ctx, actor) {
   const order = p.order.filter((c) => !c.hidden).map((c) => ({
     id: c.id, name: c.name, kind: c.kind, init: c.init ?? null, current: c.id === p.turnId,
     ...(c.hpState ? { hpState: c.hpState } : {}), conditions: Array.isArray(c.conditions) ? c.conditions : [], ...(c.exhaustion ? { exhaustion: c.exhaustion } : {}),
+    ...(c.kind === 'pc' && c.characterId ? { portrait: portraitForDisplay(ctx, actor, c.characterId, assetUrl) } : {}),
   }));
   const cur = order.find((c) => c.current) || null;
   return { id: p.id, name: p.name || '', round: p.round, started, turn: cur ? { id: cur.id, name: cur.name, kind: cur.kind } : null, order, updatedAt: p.updatedAt };
@@ -210,7 +229,7 @@ function regionView(ctx, actor, assetUrl) {
 function stateOf(ctx, row, assetUrl) {
   const actor = actorOf(row);
   const session = liveSession(ctx, actor.campaignId);
-  const combat = combatView(ctx, actor);
+  const combat = combatView(ctx, actor, assetUrl);
   const revealed = revealedNow(ctx, actor, assetUrl, session);
   return {
     campaign: { id: row.campaign_id, name: row.campaign_name, lang: actor.user.lang },
@@ -294,7 +313,9 @@ export function asset(ctx, token, assetId) {
   const rg = regieForDisplay(ctx, actor, urls, session);
   const region = session ? regionView(ctx, actor, urls) : null;
   const want = String(assetId || '');
-  const allowed = [rev?.image, brd?.image, rg?.npc?.image, rg?.opening?.place?.image, region?.image].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
+  // 3.1 (VP3) : photos publiées des personnages dans l'ordre du combat en cours
+  const pcs = (combatView(ctx, actor, urls)?.order || []).map((x) => x.portrait?.image);
+  const allowed = [rev?.image, brd?.image, rg?.npc?.image, rg?.opening?.place?.image, region?.image, ...pcs].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
   const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
   if (!a) throw notFound('Fichier introuvable.');
   return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };

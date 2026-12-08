@@ -2093,7 +2093,7 @@ export const ACTIONS = Object.freeze([
   ['setField', 'Modifier un champ de la fiche', 'Edit a sheet field', 'path, value'],
   // 2.0 (chantier B1)
   ['bonus', 'Bonus sourcé (ajout, modification, retrait ; bonus du MJ : option gm)', 'Sourced bonus (add, edit, remove; GM bonus: gm option)', 'op?: add|edit|remove, id?, target, value, label?, source?: gm|item|feat|other, note?, requires?: {equipped?, attuned?}, itemId?, perLevel?'],
-  ['itemEquip', 'Équiper ou retirer un objet (armure, bouclier, arme)', 'Equip or unequip an item (armor, Shield, weapon)', 'id|query, on?'],
+  ['itemEquip', 'Équiper ou retirer un objet (armure, bouclier, arme, objet porté ; emplacement facultatif)', 'Equip or unequip an item (armor, Shield, weapon, worn item; optional slot)', 'id|query, on?, slot?: head|neck|shoulders|body|wrists|hands|waist|ring|feet|main|off|other'],
   ['armorLink', 'Relier l’armure de l’ancienne fiche au sac (objet équipé)', 'Link the old sheet’s armor to the bag (equipped item)', ''],
   ['itemCharges', 'Charges d’un objet', 'Item charges', 'id|query, op?: use|recover|set|reset, n?, value?, max?, reset?: manual|long'],
   ['throwWeapon', 'Lancer une arme (suivie pour le ramassage)', 'Throw a weapon (tracked for pick-up)', 'id|query, n?'],

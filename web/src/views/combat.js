@@ -22,6 +22,7 @@ import { monHtml, monActions } from './_combat-monstres.js';
 import { zoneCardHtml } from './_combat-zone.js';
 import { tourBtn, actsCardHtml, chipBar, groupSel, groupTargets, canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2)
 import { difficulteCardHtml } from './_combat-difficulte.js'; // 3.0 (lot 4, MJ9) : difficulté en direct (MJ)
+import { portraitHtml } from '../core/portrait.js'; // 3.1 (lot 5, VP3)
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -89,7 +90,9 @@ function expiredHtml(ctx, combat) {
 }
 function kindIcon(ctx, c) {
   const k = c.kind === 'pc' ? 'user' : c.kind === 'ally' ? 'shield' : c.kind === 'lair' ? 'castle' : 'skull';
-  return `<span class="so-kindic" title="${ctx.th('soiree.combat.kind.' + c.kind)}">${ctx.icon(k)}<span class="sr">${ctx.th('soiree.combat.kind.' + c.kind)}</span></span>`;
+  // 3.1 (VP3) : un personnage joueur montre son portrait (ce que l'on en voit selon son partage), plus l'icône générique
+  const pc = c.kind === 'pc' && c.characterId ? (ctx.store.get(ctx.path('/characters'))?.items || []).find((x) => x.id === c.characterId) : null;
+  return `<span class="so-kindic" title="${ctx.th('soiree.combat.kind.' + c.kind)}">${pc ? portraitHtml(pc, { taille: 'xs', cid: ctx.cid }) : ctx.icon(k)}<span class="sr">${ctx.th('soiree.combat.kind.' + c.kind)}</span></span>`;
 }
 
 /** Bloc de stats d'une créature (pour les puces d'actions légendaires du suivi), s'il est chargé. */

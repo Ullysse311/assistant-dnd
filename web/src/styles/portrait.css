@@ -1,0 +1,74 @@
+/* Portraits, cadres et gravure (3.1, lot 5, chantier fiche-sac-sorts, VP3 ; core/portrait.js).
+   Le portrait garde la classe historique .portrait (taille, rayon de la famille : --portrait-radius) ; .pt ajoute le
+   cadre de métal selon le niveau (data-cadre), le dessin généré ou la photo recadrée (.pt-in les découpe). Les métaux
+   dérivent de l'or du thème (--or) : un cadre a une valeur dans les huit familles. Rien ne bouge (matière, niveau 1) ;
+   seul le cadre enluminé a un reflet qui suit la lumière (VP17) quand les animations sont permises. */
+.pt { --pt-e: 3px; --pt-metal: var(--brand); position: relative; isolation: isolate; padding: 0; background: none; font-size: 0; overflow: visible;
+  box-shadow: none; }
+.pt::before { content: ""; position: absolute; inset: calc(-1 * var(--pt-e)); z-index: -1; border-radius: inherit; background: var(--pt-metal);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--ink) 30%, transparent), 0 1px 3px color-mix(in oklch, var(--ombre) 35%, transparent); }
+.pt-in { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; background: var(--surface2);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent); }
+.pt-svg, .pt-img { display: block; width: 100%; height: 100%; }
+.pt-svg { color: var(--ink); } /* le dessin a ses couleurs ; currentColor (contours éventuels) reste lisible */
+.pt-img { object-fit: cover; }
+
+/* tailles (52 px : la taille historique) */
+.pt.pt-xs { width: 28px; height: 28px; --pt-e: 2px; }
+.pt.pt-s { width: 36px; height: 36px; --pt-e: 2px; }
+.pt.pt-m { width: 52px; height: 52px; --pt-e: 3px; }
+.pt.pt-l { width: 64px; height: 64px; --pt-e: 4px; }
+.pt.pt-xl { width: 112px; height: 112px; --pt-e: 6px; }
+
+/* métaux du cadre : bronze 1-4, argent 5-10, or 11-16, enluminé 17-20 */
+.pt[data-cadre="bronze"] { --pt-metal: linear-gradient(150deg, color-mix(in oklch, var(--or) 40%, oklch(.72 .1 55)), color-mix(in oklch, var(--or) 30%, oklch(.46 .09 45)) 55%, color-mix(in oklch, var(--or) 45%, oklch(.66 .1 52))); }
+.pt[data-cadre="argent"] { --pt-metal: linear-gradient(150deg, color-mix(in oklch, var(--or) 8%, oklch(.93 .005 250)), color-mix(in oklch, var(--or) 6%, oklch(.6 .01 250)) 55%, color-mix(in oklch, var(--or) 8%, oklch(.84 .008 250))); }
+.pt[data-cadre="or"] { --pt-metal: linear-gradient(150deg, color-mix(in oklch, var(--or) 70%, oklch(.95 .06 95)), color-mix(in oklch, var(--or) 80%, oklch(.45 .08 70)) 55%, var(--or)); }
+.pt[data-cadre="enlumine"] { --pt-e: 5px;
+  --pt-metal: repeating-conic-gradient(from 0deg, var(--or) 0 22deg, color-mix(in oklch, var(--brand) 85%, var(--or)) 22deg 30deg, var(--or) 30deg 45deg); }
+.pt.pt-xs[data-cadre="enlumine"], .pt.pt-s[data-cadre="enlumine"] { --pt-e: 3px; }
+.pt.pt-xl[data-cadre="enlumine"] { --pt-e: 8px; }
+.pt[data-cadre="enlumine"]::after { content: ""; position: absolute; inset: calc(-1 * var(--pt-e)); z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--mvt-lx, 30%) var(--mvt-ly, 20%), oklch(1 0 0 / .55), transparent 45%); mix-blend-mode: soft-light; }
+
+/* gravure d'une photo (filtre d'affichage : l'original est gardé) */
+.pt-img[data-grave="sepia"] { filter: sepia(.85) saturate(.85) contrast(1.06) brightness(1.02); }
+.pt-img[data-grave="encre"] { filter: grayscale(1) contrast(1.9) brightness(1.08) sepia(.22); }
+:root[data-ambient="night"] .pt .pt-img { filter: brightness(.86); }
+:root[data-ambient="night"] .pt .pt-img[data-grave="sepia"] { filter: sepia(.85) saturate(.85) contrast(1.06) brightness(.86); }
+:root[data-ambient="night"] .pt .pt-img[data-grave="encre"] { filter: grayscale(1) contrast(1.9) brightness(.9) sepia(.22); }
+
+/* outil de recadrage natif (feuille « Portrait ») */
+.pt-crop { display: grid; gap: var(--esp-3); justify-items: center; }
+.pt-crop-zone { position: relative; width: min(260px, 70vw); aspect-ratio: 1; border-radius: var(--portrait-radius); overflow: hidden; touch-action: none; cursor: grab;
+  background: var(--surface2); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand); }
+.pt-crop-zone:focus-visible { outline: 3px solid var(--focus); outline-offset: 6px; }
+.pt-crop-zone.pt-drag { cursor: grabbing; }
+.pt-crop-zone img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; }
+.pt-crop-grid { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(90deg, transparent calc(33.3% - .5px), oklch(1 0 0 / .45) calc(33.3% - .5px) calc(33.3% + .5px), transparent calc(33.3% + .5px) calc(66.6% - .5px), oklch(1 0 0 / .45) calc(66.6% - .5px) calc(66.6% + .5px), transparent calc(66.6% + .5px)),
+  linear-gradient(0deg, transparent calc(33.3% - .5px), oklch(1 0 0 / .45) calc(33.3% - .5px) calc(33.3% + .5px), transparent calc(33.3% + .5px) calc(66.6% - .5px), oklch(1 0 0 / .45) calc(66.6% - .5px) calc(66.6% + .5px), transparent calc(66.6% + .5px)); }
+.pt-crop .field { width: 100%; }
+.pt-crop input[type="range"] { width: 100%; min-height: 44px; }
+.pt-crop-apercus { display: flex; gap: var(--esp-4); align-items: center; justify-content: center; flex-wrap: wrap; }
+
+@media (forced-colors: active) {
+  .pt::before, .pt::after { forced-color-adjust: none; background: CanvasText; }
+}
+@media print {
+  .pt::before, .pt::after { background: #000; box-shadow: none; }
+  .pt-img[data-grave] { filter: none; }
+}
+
+/* portrait dans la barre de présence (VP43) : il remplit la pastille, le cercle de couleur du joueur reste autour */
+.pb-av .pt { width: 100%; height: 100%; border-radius: 50%; }
+.pb-av .pt::before { display: none; }
+
+/* combat : portrait à la place de l'icône « personnage » (la puce garde sa place dans la ligne) */
+.so-kindic .pt { width: 24px; height: 24px; --pt-e: 2px; margin-right: 2px; }
+
+/* blason d'une page du wiki sans image (PNJ, lieu, faction) : l'écu tient dans la vignette, sur le fond du papier.
+   Marge par la taille de l'écu (80 % de la vignette), jamais par un padding en % : il se calcule sur la largeur du
+   parent (la ligne entière d'une liste), ce qui écraserait l'écu à rien. */
+.wk-portrait.wk-blason { background: color-mix(in oklch, var(--surface2) 70%, var(--or) 6%); padding: 0; }
+.wk-portrait.wk-blason .arms-svg { width: 80%; height: 80%; display: block; }

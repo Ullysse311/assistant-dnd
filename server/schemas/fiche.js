@@ -19,7 +19,7 @@ const ressource = () => objet({ max: nombre(), used: nombre(), value: nombre(), 
 export const SCHEMA_FICHE = z.looseObject({
   v: entier(0, 1000),
   name: texte(), player: texte(), background: ou(texte(), objetBrut()), alignment: texte(), notes: texte(), vision: texte(),
-  species: ou(texte(), objetBrut()), size: texte(), ruleset: texte(), rules: objetBrut(), portrait: id(), epitaph: texte(), importedFrom: texte(),
+  species: ou(texte(), objetBrut()), size: texte(), ruleset: texte(), rules: objetBrut(), portrait: id(), portraitLook: objet({ x: nombre(0, 100), y: nombre(0, 100), z: nombre(1, 4), style: texte() }), epitaph: texte(), importedFrom: texte(),
   level: nombre(0, 30), xp: nombre(0), hpMaxBonus: nombre(),
   classes: liste(objet({ id: texte(), level: nombre(0, 30), subclass: texte() })),
   abilities: objet(Object.fromEntries(ABILITES.map((a) => [a, nombre(0, 99)]))),

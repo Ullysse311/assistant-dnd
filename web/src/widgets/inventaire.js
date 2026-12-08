@@ -2,7 +2,7 @@
    d'un objet (Entrée) ; en grand, tout le sac en liste compacte. */
 import { act } from '../views/_espace.js';
 import { wChar, noChar, loading } from '../views/_espace-widgets.js';
-import { itemPeek } from '../views/sac.js';
+import { itemPeek } from '../views/_sac-apercu.js'; // 3.1 : la vue « sac » se charge à la demande
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 

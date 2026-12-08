@@ -4,6 +4,7 @@
    Module pur : aucune dépendance à character.js (les actions reçoivent leurs outils par injection, voir itemActions). */
 import { norm, clamp } from './util.js';
 import { getClass } from './classes.js';
+import { EMPLACEMENTS, SLOT_IDS, emplacementDe, emplacementNaturel, emplacementsPossibles, aRetirer } from './emplacements.js'; // 3.1 (JO1)
 
 const str = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const int = (v, d = 0) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.trunc(Number(v)) : d);
@@ -286,11 +287,13 @@ export function normItemV2(o, it) {
     const ways = Array.isArray(it.identify) ? it.identify.filter((w) => IDENTIFY_WAYS.includes(w)) : [];
     if (ways.length) o.identify = [...new Set(ways)];
   }
+  // 3.1 (JO1) : emplacement choisi par le joueur (objet porté qui n'est ni arme ni armure ; arme dans l'autre main)
+  if (SLOT_IDS.includes(it.slot)) o.slot = it.slot;
   return o;
 }
 /** Applique une modification (champs v2) à un objet existant ; null ou '' efface un champ. */
 export function updateItemV2(it, f) {
-  for (const k of ['desc', 'weight', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId']) {
+  for (const k of ['desc', 'weight', 'rarity', 'attunement', 'equipped', 'charges', 'weapon', 'armor', 'entryId', 'slot']) {
     if (f[k] === undefined) continue;
     delete it[k];
     if (f[k] === null || f[k] === '' || f[k] === false) continue;
@@ -430,7 +433,11 @@ export function potionExpr(it) {
 export function itemActions(K) {
   const { M, findItem, itemLabel, fail, num } = K;
   return {
-    /** Équiper / déséquiper (armure, bouclier, arme). Une seule armure et un seul bouclier portés à la fois. */
+    /**
+     * Équiper / déséquiper (armure, bouclier, arme, objet porté). Une seule armure et un seul bouclier portés à la fois ;
+     * 3.1 (JO1) : un seul objet à la fois aux emplacements exclusifs (coiffe, cape, bracelets, gants, bottes :
+     * shared/rules/emplacements.js), et `slot` facultatif pour choisir l'emplacement (silhouette du sac, « Équiper sur… »).
+     */
     itemEquip(s, a, ctx) {
       const { t, lang } = ctx;
       const it = findItem(s.inventory, a.id ?? a.query ?? a.name, true, lang);
@@ -439,6 +446,19 @@ export function itemActions(K) {
       const msgs = [];
       if (on) {
         if (it.qty < 1) fail(t(`${lab} : plus aucun exemplaire dans le sac.`, `${lab}: none left in the bag.`), 'item-qty');
+        if (a.slot !== undefined && a.slot !== null && a.slot !== '') {
+          const ok = emplacementsPossibles(it);
+          const def = EMPLACEMENTS.find((e) => e.id === a.slot);
+          if (!def || !ok.includes(a.slot)) fail(t(`${lab} ne se porte pas là${def ? ` (${def.fr.toLowerCase()})` : ''}.`, `${lab} can't be worn there${def ? ` (${def.en.toLowerCase()})` : ''}.`), 'slot-invalid');
+          if (a.slot === emplacementNaturel(it) || (it.weapon && a.slot === 'main')) delete it.slot; else it.slot = a.slot;
+        }
+        const slot = emplacementDe(it);
+        for (const x of slot ? aRetirer(s.inventory, it, slot) : []) {
+          if (x.armor) continue; // armure et bouclier : la règle historique ci-dessous (même message)
+          delete x.equipped;
+          const def = EMPLACEMENTS.find((e) => e.id === slot);
+          msgs.push(M('info', t(`Retiré : ${itemLabel(x)} (un seul objet à la fois : ${def.fr.toLowerCase()}).`, `${itemLabel(x, 'en')} taken off: only one item at a time (${def.en.toLowerCase()}).`), 'item-unequipped', { id: x.id, slot }));
+        }
         if (it.armor) {
           const shieldSlot = it.armor.type === 'shield';
           for (const x of s.inventory) {

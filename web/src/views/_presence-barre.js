@@ -16,6 +16,7 @@ import { icon } from '../core/icons.js';
 import { usePresence, screenLabel } from './_presence.js';
 import { pickLive } from './_soiree-logic.js';
 import { barreModele, ouTexte, HALO_DES_MS } from './_presence-barre-logic.js';
+import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3)
 
 export const desKey = (cid) => `rt:des:${cid}`;
 const LOCAL = (key) => ({ loader: async () => store.get(key) ?? null, ttl: Infinity });
@@ -36,7 +37,9 @@ export function presenceBarHtml(ctx) {
   const items = gens.map((p) => {
     const where = ou(p);
     const etats = [p.mj ? t('pb.gm') : '', p.perso ? p.perso : '', p.ecrit ? t('pb.typing') : '', p.lance ? t('pb.rolling') : '', where].filter(Boolean).join(', ');
-    const av = p.portrait ? `<img src="${esc(ctx.path(`/assets/${encodeURIComponent(p.portrait)}`))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">${esc(p.initiales)}</span>`;
+    // 3.1 (VP3) : le personnage à la table a son portrait (photo recadrée ou dessin) ; sans personnage, les initiales
+    const po = p.persoId ? persos.find((c) => c && c.id === p.persoId) : null;
+    const av = po ? portraitHtml(po, { taille: 's', cadre: false, cid: ctx.cid }) : p.portrait ? `<img src="${esc(ctx.path(`/assets/${encodeURIComponent(p.portrait)}`))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">${esc(p.initiales)}</span>`;
     return `<li class="pb-p${p.ecrit ? ' typing' : ''}${p.lance ? ' rolling' : ''}${p.id === ouvert ? ' on' : ''}" data-key="pb-${esc(p.id)}" style="--pb-c:${esc(p.couleur)}">
       <button type="button" class="pb-face" data-a="pb-who" data-id="${esc(p.id)}" aria-expanded="${p.id === ouvert}" aria-controls="pb-card" aria-label="${esc(p.nom + (etats ? ` (${etats})` : ''))}" title="${esc(p.nom + (where ? ` · ${where}` : ''))}">
         <span class="pb-av">${av}</span>${p.mj ? `<span class="pb-gm" aria-hidden="true">${th('pb.gmShort')}</span>` : ''}${p.lance ? `<span class="pb-badge" aria-hidden="true">${icon('dice')}</span>` : p.ecrit ? `<span class="pb-badge pb-dots" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}

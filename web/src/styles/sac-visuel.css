@@ -1,0 +1,102 @@
+/* Sac visuel (3.1, lot 5, chantier fiche-sac-sorts, JO1) : silhouette d'équipement, grille des objets, jauge selon la
+   version de règles, révélation d'un objet identifié. Couleurs dérivées des jetons du thème (8 familles, jour et nuit). */
+
+/* colonne « suivis + silhouette » : sur grand écran, la silhouette reste en vue à côté de l'inventaire */
+.view-sac .fss-cote { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+@media (min-width: 1100px) {
+  .view-sac .esp-sac > .fss-cote { grid-column: 1; align-self: stretch; }
+  .view-sac .esp-sac > .fss-cote + [data-key="inv"] { grid-column: 2; }
+  .view-sac .fss-cote > .fss-equip { position: sticky; top: calc(var(--top-h, 56px) + var(--hud-h, 56px) + 12px); }
+}
+
+/* silhouette : emplacements de part et d'autre d'une figure dessinée */
+.fss-poupee { display: grid; grid-template-columns: minmax(0, 1fr) clamp(64px, 22vw, 120px) minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.fss-col { display: grid; gap: 6px; align-content: start; }
+.fss-slot { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 44px; min-width: 0; padding: 4px 8px;
+  border: 1px dashed color-mix(in oklch, var(--muted) 60%, var(--surface)); border-radius: var(--radius); background: transparent; color: var(--ink); text-align: start; font: inherit; }
+button.fss-slot { cursor: pointer; }
+.fss-slot.on { border-style: solid; border-color: color-mix(in oklch, var(--brand) 55%, var(--line)); background: color-mix(in oklch, var(--brand) 8%, var(--surface)); }
+.fss-slot-k { font-size: .72rem; font-weight: 700; letter-spacing: .03em; color: var(--muted); text-transform: uppercase; }
+.fss-slot-v { font-size: .86rem; line-height: 1.2; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fss-slot:not(.on) .fss-slot-v { color: var(--muted); font-style: italic; }
+button.fss-slot:hover { border-color: var(--brand); }
+.fss-fig { width: 100%; height: auto; max-height: 300px; align-self: center; }
+.fss-fig .fss-fig-b { fill: none; stroke: color-mix(in oklch, var(--ink) 35%, var(--surface)); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.fss-fig .fss-z { fill: color-mix(in oklch, var(--ink) 10%, var(--surface)); stroke: color-mix(in oklch, var(--ink) 45%, var(--surface)); stroke-width: 1.4; }
+.fss-fig .fss-z.on { fill: color-mix(in oklch, var(--brand) 45%, var(--surface)); stroke: var(--brand); }
+.fss-fig .fss-z-arme { fill: none; stroke-width: 3; stroke-linecap: round; }
+.fss-fig .fss-z[data-zone="main"]:not(.on), .fss-fig .fss-z[data-zone="off"]:not(.on) { fill: none; stroke-dasharray: 2 2; }
+/* glisser-déposer (souris) : emplacements permis soulignés, celui survolé allumé ; une étiquette suit le pointeur */
+html.fss-glisse, html.fss-glisse * { cursor: grabbing !important; user-select: none; }
+.fss-slot.fss-ok { border-style: solid; border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in oklch, var(--brand) 30%, transparent); }
+.fss-slot.fss-over { background: color-mix(in oklch, var(--brand) 22%, var(--surface)); box-shadow: 0 0 0 3px var(--brand); }
+html.fss-glisse .fss-slot:not(.fss-ok) { opacity: .55; }
+.fss-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; padding: 4px 10px; border-radius: var(--pill, 999px); max-width: 240px;
+  background: var(--brand); color: var(--on-solid, #fff); font-weight: 700; font-size: .85rem; box-shadow: var(--elev-2, 0 4px 12px rgb(0 0 0 / .25)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view-sac [data-fss-drag] { cursor: grab; }
+
+/* menus « Équiper sur… » et emplacement : choix en grandes lignes */
+.fss-picks { list-style: none; margin: 0 0 var(--esp-3, 12px); padding: 0; display: grid; gap: 6px; }
+.fss-pick { width: 100%; min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 12px; text-align: start;
+  font: inherit; color: var(--ink); background: var(--surface2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.fss-pick small { color: var(--muted); }
+.fss-pick small.ok { color: var(--ok); font-weight: 700; }
+.fss-pick.on { border-color: var(--brand); }
+.fss-pick[aria-disabled="true"], .fss-pick:disabled { opacity: .7; cursor: default; }
+.fss-pick:not(:disabled):hover { border-color: var(--brand); }
+
+/* bascule liste / grille */
+.fss-vue .ic { width: 1rem; height: 1rem; }
+
+/* grille des objets */
+.fss-grille { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); }
+.fss-tile { position: relative; min-width: 0; border-radius: var(--radius); background: var(--surface2); border: 1px solid var(--line); }
+.view-sac li.fss-tile[data-rarity] { box-shadow: inset 0 3px 0 var(--fss-rar); }
+.fss-tile.eq { border-color: color-mix(in oklch, var(--brand) 60%, var(--line)); }
+.fss-t-b { width: 100%; min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 10px 6px 8px;
+  background: none; border: 0; border-radius: inherit; color: var(--ink); font: inherit; cursor: pointer; text-align: center; }
+.fss-ic { width: 32px; height: 32px; color: color-mix(in oklch, var(--brand) 50%, var(--ink)); flex: none; }
+.view-sac li.fss-tile[data-rarity] .fss-ic { color: color-mix(in oklch, var(--fss-rar) 60%, var(--ink)); }
+.fss-t-n { font-size: .84rem; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fss-t-q { position: absolute; top: 4px; left: 6px; font-size: .78rem; color: var(--muted); }
+.fss-t-ch { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+.fss-t-ch i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid color-mix(in oklch, var(--brand) 70%, var(--ink)); }
+.fss-t-ch i.on { background: var(--brand); }
+.fss-t-eq, .fss-t-at { position: absolute; top: 4px; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--on-solid, #fff); }
+.fss-t-eq { right: 6px; background: var(--ok); }
+.fss-t-at { right: 26px; background: var(--brand); }
+.fss-t-eq .ic, .fss-t-at .ic { width: 12px; height: 12px; }
+.fss-t-menu { position: absolute; bottom: 2px; right: 2px; }
+.fss-t-id { position: absolute; bottom: 2px; left: 2px; }
+.fss-tile.m .fss-t-b { padding-bottom: 30px; }
+.fss-tile.fss-inconnu { border-style: dashed; background: repeating-linear-gradient(135deg, var(--surface2) 0 8px, color-mix(in oklch, var(--surface2) 92%, var(--ink)) 8px 16px); }
+.fss-tile.fss-inconnu .fss-ic { color: var(--muted); }
+.fss-tile.fss-inconnu .fss-t-n { font-style: italic; }
+.esp-item.fss-inconnu .g1-item-n { font-style: italic; }
+
+/* jauge : repères de la variante « encombrement » (règles de 2014) */
+.g1-carry .bar { position: relative; }
+.fss-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); opacity: .7; border-radius: 1px; }
+.fss-mark[data-mark="heavy"] { width: 3px; }
+.fss-marks-l { margin: 4px 0 0; color: var(--on-muted, var(--muted)); }
+
+/* révélation d'un objet identifié (grand moment, 3 à 4 s, se passe d'un toucher) */
+.fss-rev { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; background: color-mix(in oklch, var(--ombre, #000) 45%, transparent);
+  animation: fss-rev-in .3s ease-out both; }
+.fss-rev.out { animation: fss-rev-out .35s ease-in both; }
+.fss-rev-p { position: relative; overflow: hidden; display: grid; gap: 6px; justify-items: center; text-align: center; min-width: min(80vw, 280px); max-width: 90vw; padding: 22px 28px;
+  color: var(--ink); background: color-mix(in oklch, var(--surface) 90%, var(--or)); border: 2px solid color-mix(in oklch, var(--or) 70%, var(--ink)); border-radius: 6px;
+  box-shadow: 0 10px 40px color-mix(in oklch, var(--ombre, #000) 50%, transparent); transform-origin: 50% 0; animation: fss-deroule .9s var(--mvt-courbe-sortie, ease-out) both; }
+.fss-rev-p::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, color-mix(in oklch, var(--surface) 30%, var(--or)) 50%, transparent 65%);
+  background-size: 250% 100%; background-repeat: no-repeat; mix-blend-mode: soft-light; animation: fss-reflet-rev 1.6s .6s ease-in-out both; }
+.fss-rev-k { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fss-rev-n { font-family: var(--font-title); font-size: 1.5rem; line-height: 1.2; animation: fss-rev-nom .5s .55s ease-out both; }
+.fss-rev-r { font-size: .85rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.fss-rev-more { font-size: .8rem; color: var(--muted); }
+@keyframes fss-rev-in { from { opacity: 0; } }
+@keyframes fss-rev-out { to { opacity: 0; } }
+@keyframes fss-deroule { from { clip-path: inset(0 0 100% 0); transform: scaleY(.6); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes fss-rev-nom { from { opacity: 0; letter-spacing: .3em; } }
+@keyframes fss-reflet-rev { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) { .fss-rev, .fss-rev-p, .fss-rev-p::after, .fss-rev-n { animation: none; } }
+@media (forced-colors: active) { .fss-slot, .fss-tile { forced-color-adjust: auto; } .fss-fig .fss-z.on { fill: Highlight; } }
