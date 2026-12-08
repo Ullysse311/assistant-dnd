@@ -28,6 +28,10 @@ await characters.loadRules().catch(() => null);
 import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN, srdKindOf, SRD_KIND_ALIASES, SRD_KIND_INPUTS } from './i18n.js';
 import { DESC } from './descriptions.js';
 import { computed } from '../services/sheetsummary.js';
+// 3.1 (lot 7) : ressources et abonnements (IA3), vues MCP Apps (IA1), questions pendant un outil (IA5)
+import { registerRessources } from './ressources.js';
+import { metaVue, crochetVues, avecVues } from './apps.js';
+import { crochetQuestions } from './questions.js';
 import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distText, speedParts } from './v2.js';
 import { TITLES_V2 } from './v2-text.js';
 import { registerV3 } from './v3.js';
@@ -231,8 +235,12 @@ function formatters(t, T = (en, fr) => en || fr) {
 
 // ---------------------------------------------------------------- serveur par requête
 
-/** Serveur MCP lié à un utilisateur (une instance par requête HTTP, mode sans état). */
-export function buildServer(ctx, user) {
+/**
+ * Serveur MCP lié à un utilisateur (une instance par requête HTTP, mode sans état).
+ * conn (3.1, lot 7) : ce que index.js sait de la connexion (capacités du client, version, appel en flux) ; vide hors requête.
+ * @param {any} ctx @param {any} user @param {{ cle?: string, caps?: any, version?: string|null, connue?: boolean, flux?: boolean }} [conn]
+ */
+export function buildServer(ctx, user, conn = {}) {
   const lang = normLang(user.lang);
   const t = TEXT[lang];
   const D = DESC[lang];
@@ -315,12 +323,22 @@ export function buildServer(ctx, user) {
     campaignsForTools ??= myCampaigns();
     return !campaignsForTools.length || campaignsForTools.some((c) => isOn(c.settings, mod));
   };
+  // 3.1 (lot 7) : fonctions des outils (les ressources se lisent par elles), crochets avant (questions) et après (vues)
+  const outils = new Map();
+  const questions = crochetQuestions({ ctx, lang, conn, actorIn, actorForEntry, actorForCharacter });
+  const vues = crochetVues({ ctx, user, lang, T, style, actorForEntry, actif: avecVues(conn) });
   function tool(name, { description, input = {}, hints }, fn) {
     if (!toolOffered(name)) return;
     const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name])[lang];
-    server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
+    const meta = metaVue(name);
+    const run = async (args, extra) => {
       writing = !hints?.readOnlyHint;
-      try { const out = await fn(args || {}); return lang === 'en' ? formerTool(ctx, out) : out; } catch (e) {
+      try {
+        const q = await questions.avant(name, args || {}, extra);
+        if (q.fin) return q.fin;
+        const out = await fn(q.args);
+        return vues.apres(name, q.args, lang === 'en' ? formerTool(ctx, out) : out);
+      } catch (e) {
         if (e instanceof AppError) {
           const cur = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';
           const msg = errorMessage(e, lang);
@@ -331,7 +349,9 @@ export function buildServer(ctx, user) {
         recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: `MCP ${name}`, userId: user?.id });
         return fail(t.internal);
       }
-    });
+    };
+    outils.set(name, run);
+    server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints }, ...(meta ? { _meta: meta } : {}) }, run);
   }
   /** Résultat structuré léger : la fiche complète est déjà dans le texte de get_character (et coûte ~7 ko par réponse). */
   const slimChar = (c) => {
@@ -938,7 +958,10 @@ export function buildServer(ctx, user) {
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.end(a).join('\n') } }] }));
 
-  // serveur sans état : il ne peut jamais notifier un changement de liste, donc il ne l'annonce pas
+  // 3.1 (lot 7, IA3) : fiches, entrées, règles et combat comme ressources (lues par les fonctions des outils ci-dessus)
+  registerRessources({ ctx, server, user, lang, conn, outils, myCampaigns, typeL: F.typeL, visL: F.visL, libres: FREE_TEXT_TITLES, construire: (u) => buildServer(ctx, u) });
+
+  // la liste des outils et des modèles ne change pas pendant une connexion : elle n'est pas annoncée comme changeante
   server.server.registerCapabilities({ tools: { listChanged: false }, prompts: { listChanged: false } });
   return server;
 }

@@ -339,11 +339,15 @@ test('prompts session_recap et prepare_turn', async () => {
   assert.match(b.messages[0].content.text, /gobelin/);
 });
 
-test('transport HTTP : GET → 405, JSON invalide → -32700, Accept manquant → 406', async () => {
+test('transport HTTP : GET sans text/event-stream → 406, DELETE → 405, JSON invalide → -32700, Accept manquant → 406', async () => {
   const h = { authorization: `Bearer ${M.remy.tokens.access_token}` };
+  // 3.1 (lot 7, IA3) : GET /mcp ouvre le flux des avis d'abonnement (text/event-stream) ; sans cet Accept : 406
   const g = await fetch(`${srv.base}/mcp`, { headers: h });
-  assert.equal(g.status, 405);
-  assert.equal(g.headers.get('allow'), 'POST');
+  assert.equal(g.status, 406);
+  assert.equal((await g.json()).error.code, -32000);
+  const del = await fetch(`${srv.base}/mcp`, { method: 'DELETE', headers: h });
+  assert.equal(del.status, 405);
+  assert.equal(del.headers.get('allow'), 'GET, POST');
   const bad = await fetch(`${srv.base}/mcp`, { method: 'POST', headers: { ...h, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: '{oops' });
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).error.code, -32700);
