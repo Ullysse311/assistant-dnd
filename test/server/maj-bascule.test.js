@@ -42,6 +42,7 @@ function serveur(o = {}) {
   for (const f of [...DEPLOY, 'backup.sh']) fs.copyFileSync(path.join(f === 'backup.sh' ? path.join(R, 'deploy') : path.join(ROOT, 'deploy'), f), path.join(src, 'deploy', f));
   fs.writeFileSync(path.join(src, 'package.json'), `{ "version": "${nouvelle}" }\n`);
   if (o.caddyfileNouveau) fs.appendFileSync(path.join(src, 'deploy', 'Caddyfile'), o.caddyfileNouveau);
+  if (o.archiveDeploy) o.archiveDeploy(path.join(src, 'deploy'));
   const archive = path.join(t, 'grimoire-v2.14.0.tar.gz');
   assert.equal(spawnSync('tar', ['-czf', archive, '-C', path.join(t, 'src'), 'grimoire-v2.14.0']).status, 0);
   const bin = path.join(t, 'bin');
@@ -329,4 +330,112 @@ test('sans systemd : fin programmée par un processus détaché, qui ne garde pa
       assert.equal(vivant(pid), false, 'minuterie annulée par le retour');
       assert.deepEqual(groupe(pid), [], 'plus aucun processus du groupe détaché');
     } finally { s.fin(); }
+  });
+
+// ---------------------------------------------------------------- 3.0.1 : API d'administration de Caddy (8 décembre 2026)
+// Passage réel : sur le serveur (IPv6), « localhost » mène d'abord à ::1 dans le conteneur de Caddy, où son API
+// d'administration n'écoute pas (127.0.0.1 seulement) ; le wget de busybox n'essaie pas l'autre adresse. La bascule se
+// faisait (caddy reload, en Go, essaie les deux) mais ne pouvait ni se confirmer ni se défaire : update.sh s'arrêtait en
+// phase « bascule », l'ancienne version toujours servie, le relais en marche.
+const DEPLOY_300 = (() => {
+  const r = spawnSync('git', ['-C', ROOT, 'cat-file', '-e', 'v3.0.0:deploy/lib.sh']);
+  return r.status === 0 ? 'v3.0.0' : null;
+})();
+
+test('3.0.1 : API d’administration de Caddy joignable seulement par 127.0.0.1 — la bascule se confirme, se lit et se termine sans coupure',
+  { skip: SKIP, timeout: 120_000 }, () => {
+    const s = serveur({ docker: { scenario: { adminLocalhostMuet: true } } });
+    try {
+      const r = s.maj();
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(r.e.coupures, [], r.out);
+      assert.equal(r.e.caddy.amont, 'relais');
+      assert.match(r.out, /Caddy sert la nouvelle version/);
+      assert.match(s.etatBascule(), /^phase=fenetre$/m);
+      assert.match(s.jouer('--etat').out, /phase fenetre, Caddy → relais \(configuration active : relais\)/);
+      const f = s.jouer('--terminer');
+      assert.equal(f.status, 0, f.out);
+      assert.deepEqual(f.e.coupures, [], f.out);
+      assert.equal(f.e.caddy.amont, 'app');
+      assert.equal(version(f.e, 'app'), '2.14.0');
+      assert.equal(s.etatBascule(), '');
+    } finally { s.fin(); }
+  });
+
+test('3.0.1 : API d’administration de Caddy illisible — méthode habituelle d’emblée (une bascule ne pourrait ni se confirmer ni se défaire)',
+  { skip: SKIP, timeout: 120_000 }, () => {
+    const s = serveur({ docker: { scenario: { adminMuet: true } } });
+    try {
+      const r = s.maj();
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.out, /configuration active de Caddy illisible par son API d'administration/);
+      assert.match(r.out, /Mise à jour par redémarrage/);
+      assert.equal(r.e.journal.some((l) => l.includes('création relais')), false, 'aucun relais');
+      assert.equal(version(r.e, 'app'), '2.14.0');
+      assert.equal(s.etatBascule(), '');
+    } finally { s.fin(); }
+  });
+
+test('3.0.1 : bascule restée en phase « bascule » par les scripts de la 3.0.0 (passage du 8 décembre) — refermée d’abord, puis nouvelle bascule sans coupure',
+  { skip: (SKIP || (!DEPLOY_300 && 'étiquette v3.0.0 absente du dépôt')), timeout: 180_000 }, () => {
+    // scripts installés : ceux de la 3.0.0 (update.sh, lib.sh), le reste de ce dépôt
+    const ancien = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-deploy-300-'));
+    for (const f of DEPLOY) fs.copyFileSync(path.join(ROOT, 'deploy', f), path.join(ancien, f));
+    for (const f of ['update.sh', 'lib.sh']) {
+      fs.writeFileSync(path.join(ancien, f), spawnSync('git', ['-C', ROOT, 'show', `${DEPLOY_300}:deploy/${f}`], { encoding: 'utf8' }).stdout, { mode: 0o755 });
+    }
+    const s = serveur({ deployInitial: ancien, docker: { scenario: { adminLocalhostMuet: true } } });
+    try {
+      // 1. la 3.0.0 reproduit le passage réel : arrêt en phase « bascule », ancienne version servie, relais en marche
+      const a = s.maj();
+      assert.equal(a.status, 1, a.out);
+      assert.match(a.out, /n'envoie pas au relais/);
+      assert.match(a.out, /Caddy n'a pas pu revenir à l'ancienne version/);
+      assert.deepEqual(a.e.coupures, [], a.out);
+      assert.equal(a.e.caddy.amont, 'app');
+      assert.equal(version(a.e, 'app'), '2.13.0');
+      assert.equal(version(a.e, 'relais'), '2.14.0', 'relais laissé en marche');
+      assert.match(s.etatBascule(), /^phase=bascule$/m);
+      // 2. scripts de la 3.0.1 en place (comme serveur-distant.sh le fait avant update.sh), nouvelle mise à jour
+      for (const f of ['update.sh', 'lib.sh']) fs.copyFileSync(path.join(ROOT, 'deploy', f), path.join(s.R, 'deploy', f));
+      changerFauxDocker(s.etat, (e) => { e.versionNouvelle = '2.14.1'; });
+      const r = s.maj();
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.out, /Bascule précédente interrompue avant le passage de Caddy à la nouvelle version : l'ancienne reste en service/);
+      assert.match(r.out, /Bascule précédente refermée : Grimoire de la Guilde 2\.13\.0 en service/);
+      assert.deepEqual(r.e.coupures, [], r.out);
+      assert.deepEqual(r.e.sansService, []);
+      assert.equal(r.e.caddy.amont, 'relais');
+      assert.equal(version(r.e, 'relais'), '2.14.1');
+      assert.equal(version(r.e, 'app'), '2.13.0', 'l’ancienne version, jamais arrêtée, attend en retrait');
+      assert.match(s.etatBascule(), /^phase=fenetre$/m);
+      assert.match(s.etatBascule(), /^version_ancienne=2\.13\.0$/m);
+    } finally { s.fin(); fs.rmSync(ancien, { recursive: true, force: true }); }
+  });
+
+test('3.0.1 : update.sh installe d’abord update.sh et lib.sh de l’archive, puis repart avec eux (une fois) ; scripts illisibles écartés',
+  { skip: SKIP, timeout: 180_000 }, () => {
+    const marque = (d) => {
+      const f = path.join(d, 'update.sh');
+      const t = fs.readFileSync(f, 'utf8');
+      const ancre = '\ntake_lock update\n';
+      assert.ok(t.includes(ancre));
+      fs.writeFileSync(f, t.replace(ancre, '\ninfo "Scripts de l\'archive en marche."' + ancre));
+    };
+    const s = serveur({ archiveDeploy: marque });
+    try {
+      const r = s.maj();
+      assert.equal(r.status, 0, r.out);
+      assert.equal(r.out.split("Scripts de mise à jour de la nouvelle version installés d'abord").length - 1, 1, r.out);
+      assert.match(r.out, /Scripts de l'archive en marche\./);
+      assert.match(fs.readFileSync(path.join(s.R, 'deploy', 'update.sh'), 'utf8'), /Scripts de l'archive en marche/);
+      assert.equal(fs.statSync(path.join(s.R, 'deploy', 'update.sh')).mode & 0o777, fs.statSync(path.join(ROOT, 'deploy', 'update.sh')).mode & 0o777, 'droits gardés');
+      assert.deepEqual(fs.readdirSync(path.join(s.R, 'deploy')).filter((f) => f.endsWith('.nouveau')), []);
+      assert.deepEqual(r.e.coupures, [], r.out);
+    } finally { s.fin(); }
+    const casse = serveur({ archiveDeploy: (d) => fs.appendFileSync(path.join(d, 'lib.sh'), '\nif then fi (\n') });
+    try {
+      const r = casse.maj();
+      assert.doesNotMatch(r.out, /installés d'abord/, 'script illisible : jamais installé d’avance');
+    } finally { casse.fin(); }
   });

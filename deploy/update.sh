@@ -28,6 +28,7 @@ set -euo pipefail
 
 usage() { print_header "${BASH_SOURCE[0]}"; }
 
+ARGS_INITIAUX=("$@")
 NEW_ARCHIVE='' DO_BACKUP=1 ASSUME_YES=0 ACTION=maj CLASSIQUE=0
 while (($#)); do
   case $1 in
@@ -53,6 +54,32 @@ need_root
 detect_mode
 check_env
 
+# 3.0.1 : avec --archive, les scripts de mise à jour de la nouvelle version (update.sh et lib.sh) remplacent d'abord
+# ceux du serveur, puis la mise à jour repart avec eux. Un correctif de ces scripts sert donc dès son installation (fin
+# d'une bascule restée ouverte comprise), et non à la mise à jour suivante. Remplacement par renommage (le bash en
+# cours garde l'ancien fichier ouvert), scripts vérifiés (bash -n) avant ; une seule fois (GRIMOIRE_SCRIPTS_ARCHIVE).
+scripts_de_l_archive() {
+  local t top f change=0
+  t=$(mktemp -d /var/tmp/grimoire-scripts.XXXXXX) || return 1
+  tar --extract --file "$1" --directory "$t" --no-same-owner --wildcards '*deploy/update.sh' '*deploy/lib.sh' 2>/dev/null || { rm -rf -- "$t"; return 1; }
+  top=$(find "$t" -path '*/deploy/update.sh' -printf '%h\n' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
+  if [[ -z $top || ! -f $top/lib.sh ]] || ! bash -n "$top/update.sh" || ! bash -n "$top/lib.sh"; then rm -rf -- "$t"; return 1; fi
+  for f in lib.sh update.sh; do
+    cmp -s "$top/$f" "$DEPLOY_DIR/$f" && continue
+    cp -- "$top/$f" "$DEPLOY_DIR/.$f.nouveau" &&
+      chmod --reference="$DEPLOY_DIR/$f" -- "$DEPLOY_DIR/.$f.nouveau" &&
+      chown --reference="$DEPLOY_DIR/$f" -- "$DEPLOY_DIR/.$f.nouveau" &&
+      mv -f -- "$DEPLOY_DIR/.$f.nouveau" "$DEPLOY_DIR/$f" || { rm -f -- "$DEPLOY_DIR/.$f.nouveau"; rm -rf -- "$t"; return 1; }
+    change=1
+  done
+  rm -rf -- "$t"
+  ((change))
+}
+if [[ $ACTION == maj && -n $NEW_ARCHIVE && -f $NEW_ARCHIVE && ${GRIMOIRE_SCRIPTS_ARCHIVE:-} != 1 ]] && scripts_de_l_archive "$NEW_ARCHIVE"; then
+  info "Scripts de mise à jour de la nouvelle version installés d'abord : la mise à jour repart avec eux."
+  exec env GRIMOIRE_SCRIPTS_ARCHIVE=1 bash "$DEPLOY_DIR/update.sh" "${ARGS_INITIAUX[@]}"
+fi
+
 # ---------------------------------------------------------------- bascule sans coupure (2.13)
 # Chaque fonction ci-dessous rend 1 au premier échec, sans rien laisser de bancal : l'appelant revient à la situation
 # d'avant (bascule_abandonner) puis à la méthode habituelle. Elles sont appelées dans un « if » : « set -e » n'y joue
@@ -75,6 +102,9 @@ bascule_possible() {
   compose_relais config --services 2>/dev/null | grep -qx relais || { RAISON="docker-compose.yml sans service relais"; return 1; }
   [[ $(service_sante app) == healthy ]] || { RAISON="la version actuelle ne tourne pas ou n'est pas en bonne santé"; return 1; }
   caddy_pret_bascule || { RAISON="Caddy ne tourne pas ou son Caddyfile ne lit pas UPSTREAM_HOST"; return 1; }
+  # 3.0.1 : la bascule se vérifie par la configuration active de Caddy ; illisible, elle ne pourrait ni se confirmer ni
+  # se défaire (passage réel du 8 décembre 2026) : méthode habituelle
+  [[ $(caddy_amont_reel) == app ]] || { RAISON="configuration active de Caddy illisible par son API d'administration"; return 1; }
   local mem
   mem=$(memoire_libre_mo)
   if [[ -n $mem ]] && ((mem < 300)); then RAISON="mémoire disponible insuffisante pour deux versions côte à côte ($mem Mo, 300 au moins)"; return 1; fi
@@ -144,8 +174,18 @@ bascule_abandonner() {
 # fin de la bascule : la nouvelle image reprend le service « app » (recréé pendant que le relais sert), Caddy revient
 # à app, le relais se retire puis s'arrête. Sans coupure. Rend 1 si quelque chose résiste (le relais sert alors toujours).
 bascule_terminer() {
-  local v
+  local v phase
   bascule_minuterie_annuler
+  phase=$(bascule_get phase)
+  if [[ ($phase == demarrage || $phase == bascule) && $(caddy_amont_reel) == app ]]; then
+    # 3.0.1 : bascule interrompue avant que Caddy ne serve le relais (ou revenue sur app sans pouvoir le confirmer) :
+    # la version en service (app) reste, le relais s'arrête ; « latest » la suit, pour qu'un redémarrage ne change rien
+    info "Bascule précédente interrompue avant le passage de Caddy à la nouvelle version : l'ancienne reste en service, le relais s'arrête."
+    bascule_abandonner || return 1
+    docker image tag "$(service_image app)" "$IMAGE:latest" 2>/dev/null || true
+    ok "Bascule précédente refermée : Grimoire de la Guilde $(app_version app) en service (service app)."
+    return 0
+  fi
   if [[ -z $(service_cid relais) || $(service_sante relais) != healthy ]]; then
     # relais absent (serveur redémarré pendant la fenêtre, conteneur arrêté) : app sert ; s'il n'a pas la nouvelle
     # image, nouvelle bascule complète vers elle
@@ -229,7 +269,7 @@ bascule_etat() {
   fi
   local fin reste
   fin=$(bascule_get fin)
-  echo "Bascule en cours : phase $(bascule_get phase), Caddy → $(caddy_amont)."
+  echo "Bascule en cours : phase $(bascule_get phase), Caddy → $(caddy_amont) (configuration active : $(caddy_amont_reel || true))."
   echo "  ancienne version $(bascule_get version_ancienne) (app : $(service_sante app)), nouvelle $(bascule_get version_nouvelle) (relais : $(service_sante relais))."
   if [[ $fin =~ ^[0-9]+$ ]]; then
     reste=$(((fin - $(date +%s) + 59) / 60))

@@ -297,9 +297,29 @@ caddy_vers() {
 }
 # recharge Caddy en gardant l'amont actuel (environnement d'essai, réglages modifiés pendant une bascule)
 caddy_recharger() { caddy_vers "$(caddy_amont)"; }
-# la configuration active de Caddy (lue par son API d'administration, dans son conteneur) envoie-t-elle à cet amont ?
+# configuration active de Caddy, lue par son API d'administration depuis son conteneur (JSON sur une ligne ; vide si
+# l'API ne répond pas). 3.0.1 : l'API écoute sur « localhost:2019 », que Caddy ouvre en IPv4 seulement (127.0.0.1) ;
+# dans un conteneur où « localhost » désigne d'abord ::1 (serveur avec IPv6), le wget de busybox s'arrête à ::1 sans
+# essayer 127.0.0.1, alors que « caddy reload » (Go) essaie les deux. D'où 127.0.0.1 d'abord, puis localhost et ::1.
+caddy_config() {
+  local a c
+  for a in 127.0.0.1 localhost '[::1]'; do
+    c=$(compose exec -T caddy wget -q -T 5 -O - "http://$a:2019/config/" 2>/dev/null) || c=''
+    if [[ $c == '{'* ]]; then printf '%s' "$c"; return 0; fi
+  done
+  return 1
+}
+# amont réellement servi par la configuration active de Caddy : app, relais, ou vide (API illisible, autre amont)
+caddy_amont_reel() {
+  local c
+  c=$(caddy_config) || return 0
+  if grep -Eq '"dial": ?"relais:' <<<"$c"; then printf relais; elif grep -Eq '"dial": ?"app:' <<<"$c"; then printf app; fi
+}
+# la configuration active de Caddy envoie-t-elle à cet amont (app ou relais) ?
 caddy_sert() {
-  compose exec -T caddy wget -q -O - http://localhost:2019/config/ 2>/dev/null | grep -q "\"dial\":\"$1:"
+  local c
+  c=$(caddy_config) || return 1
+  grep -Eq "\"dial\": ?\"$1:" <<<"$c"
 }
 # Caddy joint-il ce service par le réseau interne ? (sa propre santé, vue depuis le conteneur de Caddy)
 caddy_joint() {

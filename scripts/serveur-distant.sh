@@ -65,6 +65,48 @@ essai_caddy() {
   [[ -n $c ]] && docker exec "$c" test -d /etc/caddy/essai.d >/dev/null 2>&1
 }
 
+# Caddy en service : conteneur, adresses de son API d'administration qui répondent, amont réellement servi (3.0.1)
+caddy_cid() { docker ps -q --filter label=com.docker.compose.project=grimoire --filter label=com.docker.compose.service=caddy 2>/dev/null | head -n 1; }
+caddy_diagnostic() {
+  local k a c ok='' amont=''
+  k=$(caddy_cid)
+  [[ -n $k ]] || return 0
+  for a in 127.0.0.1 localhost; do
+    c=$(docker exec "$k" wget -q -T 5 -O - "http://$a:2019/config/" 2>/dev/null) || c=''
+    if [[ $c == '{'* ]]; then
+      ok+="$a "
+      if [[ -z $amont ]]; then
+        if grep -Eq '"dial": ?"relais:' <<<"$c"; then amont=relais; elif grep -Eq '"dial": ?"app:' <<<"$c"; then amont=app; else amont=autre; fi
+      fi
+    fi
+  done
+  echo "caddy_admin=${ok% }"
+  echo "caddy_amont_reel=$amont"
+  echo "caddy_localhost_ipv6=$(docker exec "$k" grep -Eq '^[[:space:]]*::1[[:space:]].*localhost' /etc/hosts 2>/dev/null && echo 1 || echo 0)"
+  echo "caddy_version=$(docker exec "$k" caddy version 2>/dev/null | cut -d' ' -f1 | tr -cd '[:alnum:]._+-')"
+}
+
+# 3.0.1 : update.sh et lib.sh de l'archive remplacent d'abord ceux du serveur quand ceux-ci ne le font pas eux-mêmes
+# (update.sh d'avant la 3.0.1) : un correctif des scripts de mise à jour sert dès cette mise à jour. Même méthode
+# qu'update.sh : scripts vérifiés (bash -n), remplacés par renommage, propriétaire et droits gardés. Rend 0 si changé.
+scripts_de_l_archive() {
+  local t top f change=0
+  t=$(mktemp -d /var/tmp/grimoire-scripts.XXXXXX) || return 1
+  tar --extract --file "$1" --directory "$t" --no-same-owner --wildcards '*deploy/update.sh' '*deploy/lib.sh' 2>/dev/null || { rm -rf -- "$t"; return 1; }
+  top=$(find "$t" -path '*/deploy/update.sh' -printf '%h\n' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
+  if [[ -z $top || ! -f $top/lib.sh ]] || ! bash -n "$top/update.sh" || ! bash -n "$top/lib.sh"; then rm -rf -- "$t"; return 1; fi
+  for f in lib.sh update.sh; do
+    cmp -s "$top/$f" "$D/$f" && continue
+    cp -- "$top/$f" "$D/.$f.nouveau" &&
+      chmod --reference="$D/$f" -- "$D/.$f.nouveau" &&
+      chown --reference="$D/$f" -- "$D/.$f.nouveau" &&
+      mv -f -- "$D/.$f.nouveau" "$D/$f" || { rm -f -- "$D/.$f.nouveau"; rm -rf -- "$t"; return 1; }
+    change=1
+  done
+  rm -rf -- "$t"
+  ((change))
+}
+
 # lance une commande en tâche détachée (une coupure de la connexion SSH ne l'interrompt pas), avec son journal $1,
 # son numéro de processus ($1.pid) et son code de sortie ($1.rc), puis suit le journal : detacher JOURNAL UNITE DESCRIPTION CMD…
 detacher() {
@@ -164,6 +206,14 @@ case $mode in
     echo "bascule_fin=$(bascule_var fin)"
     echo "bascule_ancienne=$(bascule_var version_ancienne)"
     echo "bascule_nouvelle=$(bascule_var version_nouvelle)"
+    # 3.0.1 : conteneur relais (nouvelle version pendant une bascule) et Caddy vu de l'intérieur
+    rcid=$(docker ps -q --filter label=com.docker.compose.project=grimoire --filter label=com.docker.compose.service=relais 2>/dev/null | head -n 1)
+    if [[ -n $rcid ]]; then
+      echo "relais_sante=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$rcid" 2>/dev/null)"
+      echo "relais_version=$(docker exec "$rcid" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(j=>console.log(j.version||''),()=>console.log(''))" 2>/dev/null)"
+    fi
+    caddy_diagnostic
+    echo "docker_version=$(docker version -f '{{.Server.Version}}' 2>/dev/null | tr -cd '[:alnum:]._+-')"
     echo "redemarrage_requis=$([[ -f /var/run/reboot-required ]] && echo 1 || echo 0)"
     echo "essai=$([[ -f $E/docker-compose.yml ]] && echo 1 || echo 0)"
     echo "essai_version=$(essai_var GRIMOIRE_ESSAI_VERSION)"
@@ -219,6 +269,9 @@ case $mode in
     [[ -f $A ]] || { echo "Archive introuvable sur le serveur : $A" >&2; exit 2; }
     [[ -x $D/update.sh ]] || { echo "$D/update.sh introuvable." >&2; exit 2; }
     if update_en_cours; then echo "Une mise à jour est déjà en cours sur le serveur." >&2; exit 3; fi
+    if ! grep -q 'GRIMOIRE_SCRIPTS_ARCHIVE' "$D/update.sh" 2>/dev/null && scripts_de_l_archive "$A"; then
+      echo "Scripts de mise à jour de la nouvelle version installés d'abord (ceux du serveur ne le faisaient pas encore)."
+    fi
     detacher "$J/grimoire-maj-$T.log" "grimoire-maj-$T" "Mise a jour du Grimoire de la Guilde" "$D/update.sh" --archive "$A" --yes
     ;;
 
