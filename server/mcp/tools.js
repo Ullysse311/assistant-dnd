@@ -922,7 +922,7 @@ export function buildServer(ctx, user) {
     ],
   } : {
     recap: ({ session_id, campaign, style }) => [
-      'Rédige le résumé de notre dernière séance de jeu à partir du Grimoire de la Guilde.',
+      'Rédige le résumé de notre dernière session de jeu à partir du Grimoire de la Guilde.',
       `1. Appelle l'outil session_recap_context${session_id ? ` avec session_id="${session_id}"` : ''}${campaign ? ` et campaign="${campaign}"` : ''} pour rassembler la matière.`,
       '2. Écris en français un résumé vivant mais fidèle : événements dans l’ordre, PNJ rencontrés, lieux, quêtes ouvertes ou terminées, butin, questions en suspens.',
       '3. N’invente rien. Signale ce qui est incertain. Ne révèle pas le contenu des entrées privées, « gm » ou « custom » dans un texte destiné au groupe sans me le demander.',
@@ -937,11 +937,11 @@ export function buildServer(ctx, user) {
       '5. N’applique aucune action à ma fiche (character_action) et ne lance aucun dé sans me le demander.',
     ],
     end: ({ character_id, campaign }) => [
-      'La séance vient de se terminer : aide-moi à mettre le Grimoire à jour.',
+      'La session vient de se terminer : aide-moi à mettre le Grimoire à jour.',
       `1. Lis mon personnage avec get_character${character_id ? ` (character_id="${character_id}")` : ' (trouve-le d’abord avec whoami)'}${campaign ? `, campaign="${campaign}"` : ''}, puis session_recap_context pour ce qui est déjà noté.`,
       '2. Pose-moi en UNE seule liste courte : présents, ce qui s’est passé, combats, butin et argent, PNJ, lieux, indices, mes PV et consommables restants.',
       '3. Montre-moi la liste exacte des changements de ma fiche (character_action : dégâts, soins, argent, objets, états, repos…) et ne les applique qu’après mon accord.',
-      '4. Rédige un court résumé en anglais pour le groupe et une note privée avec les indices et les questions en suspens ; enregistre-les avec create_entry en privé et laisse-moi décider de ce que je publie. Ne publie jamais rien au groupe ni sur Slack toi-même.',
+      '4. Rédige un court résumé en français pour le groupe et une note privée avec les indices et les questions en suspens ; enregistre-les avec create_entry en privé et laisse-moi décider de ce que je publie. Ne publie jamais rien au groupe ni sur Slack toi-même.',
     ],
   };
 

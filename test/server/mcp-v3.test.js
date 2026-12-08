@@ -99,7 +99,7 @@ test('tables : un joueur tire sur une table partagée (dés et table imbriquée)
   await errCall('julien', 'roll_table', { table: priv.id }, /introuvable/i);
   await errCall('julien', 'roll_table', { table: 'Trahisons' }, /introuvable/i);
   assert.match(textOf(await okCall('noah', 'roll_table', { table: 'Trahisons' })), /doppelgänger/);
-  await errCall('julien', 'roll_table', { table: 'Bibelots', post: 'group' }, /Aucune séance en cours/);
+  await errCall('julien', 'roll_table', { table: 'Bibelots', post: 'group' }, /Aucune session en cours/);
   const s = (await P.gm.post(`${B}/sessions`, { title: 'Soirée 7' })).body;
   const posted = await okCall('julien', 'roll_table', { table: 'Bibelots', post: 'group' });
   assert.equal(posted.structuredContent.result.posted.visibility, 'group');
@@ -174,7 +174,7 @@ test('plateau : le MJ pose des jetons par case (combattant, personnage, piège c
   ] });
   const t = textOf(r);
   assert.match(t, /\*\*Goblin Boss 1\*\* — monstre · B2 · taille S · relié au combat/);
-  assert.match(t, /\*\*Tobin\*\* — PJ · A1 · déplacé par julien/);
+  assert.match(t, /\*\*Tobin\*\* — personnage · A1 · déplacé par julien/);
   assert.match(t, /\*\*Fosse\*\* — piège · C3 · caché aux joueurs/);
   assert.match(t, /\*\*Ours\*\* — monstre · E2 · taille L/);
   const seen = textOf(await okCall('julien', 'get_map', { map_id: map.id }));

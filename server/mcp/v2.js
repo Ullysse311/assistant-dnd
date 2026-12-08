@@ -646,7 +646,7 @@ export function registerV2(K) {
     if (mode === 'milestones') out.push(`- ${L('La campagne progresse aux jalons : le MJ décide des montées de niveau, l’XP n’est qu’indicative.', 'The campaign uses milestones: the GM decides when characters level up, XP is only for information.')}`);
     else if (mode === 'xp') out.push(`- ${L('La campagne progresse à l’XP.', 'The campaign levels up with XP.')}`);
     out.push('', `## ${L('Registre d’XP', 'XP log')} (${(c.sheet.xpLog || []).length})`);
-    out.push(...(log.length ? log.map((e) => `- ${e.at ? when(e.at) : '?'} · ${Number(e.amount) >= 0 ? '+' : '−'}${numText(Math.abs(Number(e.amount) || 0), lang)} XP${e.reason ? ` — ${e.reason}` : ''}${e.by ? ` — ${L('par', 'by')} ${e.by}` : ''}${e.session ? ` — ${L('séance', 'session')} ${e.session}` : ''}`) : [L('Vide.', 'Empty.')]));
+    out.push(...(log.length ? log.map((e) => `- ${e.at ? when(e.at) : '?'} · ${Number(e.amount) >= 0 ? '+' : '−'}${numText(Math.abs(Number(e.amount) || 0), lang)} XP${e.reason ? ` — ${e.reason}` : ''}${e.by ? ` — ${L('par', 'by')} ${e.by}` : ''}${e.session ? ` — ${L('session', 'session')} ${e.session}` : ''}`) : [L('Vide.', 'Empty.')]));
     return ok(out.join('\n'), { characterId: c.id, xp: x, progression: mode, log });
   });
 
@@ -953,13 +953,13 @@ export function registerV2(K) {
       }
       if (d.reportId) out.push(`- ${L('Rapport existant', 'Existing report')}${C}\`${d.reportId}\``);
       if (exp.body) out.push('', `## ${L('Texte de l’expédition', 'Expedition text')}`, '', F.member(F.clip(exp.body, 3000), exp.ownerName));
-    } else out.push(`# ${L('Rapport d’expédition : matière', 'Expedition report: material')}`, '', L('Aucune expédition lisible : matière tirée de la dernière séance.', 'No readable expedition: material taken from the latest session.'));
+    } else out.push(`# ${L('Rapport d’expédition : matière', 'Expedition report: material')}`, '', L('Aucune expédition lisible : matière tirée de la dernière session.', 'No readable expedition: material taken from the latest session.'));
     const structured = { expedition: exp ? { id: exp.id, title: exp.title, data: exp.data, visibility: exp.visibility } : null, sessions: [] };
     for (const sid of sids) {
       let s;
       try { s = entries.get(ctx, actor, sid, { withContext: false }); } catch { continue; }
       if (s.type !== 'session') continue;
-      out.push('', `## ${L('Séance', 'Session')} — ${F.title(s.title)} (\`${s.id}\`)${s.data?.date ? ` — ${s.data.date}` : ''}`);
+      out.push('', `## ${L('Session', 'Session')} — ${F.title(s.title)} (\`${s.id}\`)${s.data?.date ? ` — ${s.data.date}` : ''}`);
       if (s.body) out.push('', F.member(F.clip(s.body, 3000), s.ownerName));
       const feed = sessions.feed(ctx, actor, s.id).slice(0, max_entries);
       if (feed.length) {
@@ -980,7 +980,7 @@ export function registerV2(K) {
         for (const l of dg.loot) out.push(`- ${F.title(l.title)}${Object.keys(l.coins || {}).length ? ` — ${Object.entries(l.coins).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(' ')}` : ''}${l.items.length ? ` — ${l.items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ''}`).join(', ')}` : ''}`);
       }
       if (dg.revealed.length) out.push('', `### ${L('Documents révélés', 'Handouts revealed')}`, ...dg.revealed.map((x) => `- ${F.title(x.title)} (\`${x.id}\`)`));
-      // cartes mises à jour pendant la séance : la vue des JOUEURS seulement (brouillard appliqué), cartes publiées
+      // cartes mises à jour pendant la session : la vue des JOUEURS seulement (brouillard appliqué), cartes publiées
       const maps = entries.list(ctx, actor, { type: 'map', since: dg.from, limit: 20, full: false }).items.filter((m) => m.visibility === 'group');
       if (maps.length) {
         out.push('', `### ${L('Cartes mises à jour (vue des joueurs)', 'Maps updated (players’ view)')}`);
@@ -988,7 +988,7 @@ export function registerV2(K) {
       }
       structured.sessions.push({ id: s.id, title: s.title, feed: feed.length, combats: dg.combats, damage: dg.damage, loot: dg.loot, revealed: dg.revealed });
     }
-    if (!sids.length) out.push('', L('Aucune séance reliée à cette expédition : donne session_id si elle a eu lieu pendant une séance.', 'No session linked to this expedition: give session_id if it happened during a session.'));
+    if (!sids.length) out.push('', L('Aucune session reliée à cette expédition : donne session_id si elle a eu lieu pendant une session.', 'No session linked to this expedition: give session_id if it happened during a session.'));
     out.push('', L('Rédige le rapport uniquement à partir de cette matière ; signale ce qui est incertain. Un rapport pour le groupe ne reprend que ce que le groupe peut lire (éléments marqués PRIVÉE, MJ ou PERSONNALISÉE : seulement avec l’accord de l’utilisateur). Ne publie rien sans son accord.',
       'Write the report only from this material; say when something is unclear. A report for the group only uses what the group can read (items marked PRIVATE, GM ONLY or CUSTOM: only with the user’s agreement). Publish nothing without their agreement.'));
     return ok(out.join('\n'), structured);
@@ -1019,11 +1019,11 @@ export function registerV2(K) {
       '4. Montre-moi le brouillon. Ensuite seulement, propose de l’enregistrer avec create_entry (type "note", visibilité "private", data {"kind": "expedition-report", "expeditionId": "<id>"}) en citant l’expédition avec entry:<id>. Ne publie jamais rien (publish_entry, post_session_event) sans mon accord explicite.',
     ],
     prepare: ({ campaign, expedition_id, focus }) => [
-      'Aide-moi à préparer la prochaine séance : je suis le MJ.',
+      'Aide-moi à préparer la prochaine session : je suis le MJ.',
       `1. Vérifie avec whoami que je suis MJ de la campagne${campaign ? ` « ${campaign} »` : ''} ; sinon, dis-le et arrête-toi.`,
-      `2. Rassemble la matière : session_recap_context (dernière séance), list_entries (quêtes ouvertes : type "quest" ; rumeurs : "rumor" ; expéditions prévues : "expedition"), list_characters (la compagnie et ses niveaux), get_map (cartes et zones révélées), recent_activity.${expedition_id ? ` Concentre-toi sur l’expédition ${expedition_id} (get_entry, expedition_report_context).` : ''}${focus ? ` Thème : ${focus}.` : ''}`,
+      `2. Rassemble la matière : session_recap_context (dernière session), list_entries (quêtes ouvertes : type "quest" ; rumeurs : "rumor" ; expéditions prévues : "expedition"), list_characters (la compagnie et ses niveaux), get_map (cartes et zones révélées), recent_activity.${expedition_id ? ` Concentre-toi sur l’expédition ${expedition_id} (get_entry, expedition_report_context).` : ''}${focus ? ` Thème : ${focus}.` : ''}`,
       '3. Propose : 3 à 5 scènes possibles, les secrets et indices à révéler (chaque secret avec deux ou trois façons de le découvrir), 2 ou 3 rencontres du SRD adaptées au niveau de la compagnie (srd_lookup / srd_get, avec l’XP de chaque créature et le budget d’XP par personnage du SRD), des PNJ à faire revenir, et les fils en suspens.',
-      '4. Rien de tout cela ne doit être vu par les joueurs : ne publie rien et n’écris pas dans le fil de la séance. Si je te demande de l’enregistrer, crée une note avec create_entry en visibilité "gm" (MJ seulement), jamais "group".',
+      '4. Rien de tout cela ne doit être vu par les joueurs : ne publie rien et n’écris pas dans le fil de la session. Si je te demande de l’enregistrer, crée une note avec create_entry en visibilité "gm" (MJ seulement), jamais "group".',
     ],
   };
 

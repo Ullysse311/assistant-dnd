@@ -69,7 +69,7 @@ const DESC = {
     gg_amount: 'Somme (avec unit)', gg_unit: 'Pièces : cp, sp, ep, gp, pp', gg_note: 'Mot joint',
     answer_gift: 'Sans answer : tes dons en attente. Avec : accepter ou refuser un don reçu, annuler le tien, rendre un don accepté. Change une fiche : demande d’abord.',
     an_id: 'Id du don', an_answer: 'accept, decline, cancel (le tien) ou give_back', an_character: 'Ton personnage qui reçoit (accept ; par défaut celui choisi)',
-    downtime: 'Intermèdes entre les sorties : list (défaut), declare (activité et jours pour ton personnage, validée par le MJ), continue (projet en cours), withdraw (retirer ta demande). Demande d’abord avant d’écrire.',
+    downtime: 'Intermèdes entre les expéditions : list (défaut), declare (activité et jours pour ton personnage, validée par le MJ), continue (projet en cours), withdraw (retirer ta demande). Demande d’abord avant d’écrire.',
     dt_action: 'list, declare, continue ou withdraw', dt_character: 'Ton personnage (declare)', dt_activity: 'craft, learn, work, rumors, shop ou other',
     dt_days: 'Jours de jeu', dt_note: 'Mot au MJ', dt_details: 'Selon l’activité : item, priceCp, recipe ; learn {kind, name} ; job, skilled ; topic ; shopId, buy [{i, qty}] ; text', dt_id: 'Id de l’intermède (continue, withdraw)',
     list_followers: 'Suivants et mercenaires que tu vois : rôle, état, solde, qui les mène, demandes de paie en attente. Lecture seule.',

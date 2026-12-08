@@ -21,22 +21,22 @@ export const TITLES_DJ = {
 };
 const DESC = {
   en: {
-    list_traps: 'GM only: the traps of the campaign’s rules version (SRD 5.2.1: the 8 example traps with their level tiers; SRD 5.1 for a 2014 campaign) and the campaign’s homebrew traps. With trap (id like srd:hidden-pit, hb:…, or name): its trigger, effect, detection and disarm DCs, save and damage for each level tier. With map_id: the traps placed on that map (state, tier, room, cell). Read-only.',
-    lt_trap: 'A trap: its id (srd:…, hb:…) or its name', lt_map: 'Id of a map entry: list the traps placed on it',
-    place_trap: 'GM only: place a trap on a dungeon map, like “Place a trap” in the app: in a room (by name, number or id) and/or on a cell (named as get_map names them, e.g. C4). The level tier follows the party level unless given; a hidden trap token goes on the board (players never see it). Nothing is rolled and no sheet changes. Ask the GM first.',
-    pt_map: 'Id of the map entry', pt_trap: 'The trap: its id (srd:…, hb:…) or its name (list_traps)', pt_room: 'Room: its name, its number (1, 2…) or its id', pt_cell: 'Cell, e.g. C4 (default: a free cell of the room)',
-    pt_tier: 'Level tier, 1 to 4 (default: from the party level)', pt_token: 'Put a hidden trap token on the board (default true)', pt_name: 'Displayed name (optional)', pt_note: 'GM note (optional)',
-    get_room: 'GM only: the rooms of a dungeon map (name, size, what their sheet holds, traps). With room (name, number or id): its sheet — read-aloud text, GM description, linked encounter, treasure, traps placed there, how much is revealed. Read-only; players never see room sheets.',
-    gr_map: 'Id of the map entry', gr_room: 'Room: its name, its number (1, 2…) or its id',
+    list_traps: 'GM only: the traps of the campaign’s rules version and its homebrew traps. trap (id srd:…, hb:… or name): trigger, effect, DCs, save and damage per tier. map_id: the traps placed on that map. Read-only.',
+    lt_trap: 'Trap id (srd:…, hb:…) or name', lt_map: 'Map entry id: traps placed on it',
+    place_trap: 'GM only: place a trap on a dungeon map, in a room and/or on a cell (C4). Tier from the party level unless given; a hidden trap piece goes on the board. Nothing is rolled, no sheet changes. Ask the GM first.',
+    pt_map: 'Map entry id', pt_trap: 'Trap id or name (list_traps)', pt_room: 'Room name, number or id', pt_cell: 'Cell, e.g. C4 (default: a free cell of the room)',
+    pt_tier: 'Level tier 1 to 4', pt_token: 'Hidden trap piece on the board (default true)', pt_name: 'Displayed name', pt_note: 'GM note',
+    get_room: 'GM only: the rooms of a dungeon map; room (name, number or id): its sheet (read-aloud text, GM description, encounter, treasure, traps). Read-only; never read the GM text to players.',
+    gr_map: 'Map entry id', gr_room: 'Room name, number or id',
   },
   fr: {
-    list_traps: 'Réservé au MJ : les pièges de la version de règles de la campagne (SRD 5.2.1 : les 8 pièges d’exemple avec leurs tranches de niveaux ; SRD 5.1 pour une campagne en règles 2014) et les pièges maison de la campagne. Avec trap (identifiant comme srd:hidden-pit, hb:…, ou nom) : déclencheur, effet, DD de détection et de désamorçage, sauvegarde et dégâts de chaque tranche. Avec map_id : les pièges posés sur cette carte (état, tranche, salle, case). Lecture seule.',
-    lt_trap: 'Un piège : son identifiant (srd:…, hb:…) ou son nom', lt_map: 'Identifiant d’une entrée « carte » : liste les pièges qui y sont posés',
-    place_trap: 'Réservé au MJ : pose un piège sur une carte de donjon, comme « Poser un piège » dans l’appli : dans une salle (par nom, numéro ou identifiant) et/ou sur une case (nommée comme get_map, par ex. C4). La tranche de niveaux suit le niveau du groupe sauf si elle est donnée ; un jeton de piège caché va sur le plateau (les joueurs ne le voient jamais). Rien n’est lancé et aucune fiche ne change. Demande d’abord au MJ.',
-    pt_map: 'Identifiant de l’entrée « carte »', pt_trap: 'Le piège : son identifiant (srd:…, hb:…) ou son nom (list_traps)', pt_room: 'Salle : son nom, son numéro (1, 2…) ou son identifiant', pt_cell: 'Case, par ex. C4 (par défaut : une case libre de la salle)',
-    pt_tier: 'Tranche de niveaux, de 1 à 4 (par défaut : d’après le niveau du groupe)', pt_token: 'Poser un jeton de piège caché sur le plateau (vrai par défaut)', pt_name: 'Nom affiché (facultatif)', pt_note: 'Note du MJ (facultative)',
-    get_room: 'Réservé au MJ : les salles d’une carte de donjon (nom, taille, contenu de leur fiche, pièges). Avec room (nom, numéro ou identifiant) : sa fiche — texte à lire, description du MJ, rencontre liée, trésor, pièges posés, part révélée. Lecture seule ; les joueurs ne voient jamais les fiches des salles.',
-    gr_map: 'Identifiant de l’entrée « carte »', gr_room: 'Salle : son nom, son numéro (1, 2…) ou son identifiant',
+    list_traps: 'Réservé au MJ : les pièges de la version de règles de la campagne et ses pièges maison. trap (identifiant srd:…, hb:… ou nom) : déclencheur, effet, DD, sauvegarde et dégâts par tranche. map_id : les pièges posés sur cette carte. Lecture seule.',
+    lt_trap: 'Identifiant (srd:…, hb:…) ou nom du piège', lt_map: 'Identifiant d’une carte : ses pièges posés',
+    place_trap: 'Réservé au MJ : pose un piège sur une carte de donjon, dans une salle et/ou sur une case (C4). Tranche d’après le niveau du groupe sauf si donnée ; un jeton de piège caché va sur le plateau. Rien n’est lancé, aucune fiche ne change. Demande d’abord au MJ.',
+    pt_map: 'Identifiant de la carte', pt_trap: 'Identifiant ou nom du piège (list_traps)', pt_room: 'Nom, numéro ou identifiant de la salle', pt_cell: 'Case, par ex. C4 (par défaut : une case libre de la salle)',
+    pt_tier: 'Tranche de niveaux de 1 à 4', pt_token: 'Jeton de piège caché sur le plateau (vrai par défaut)', pt_name: 'Nom affiché', pt_note: 'Note du MJ',
+    get_room: 'Réservé au MJ : les salles d’une carte de donjon ; room (nom, numéro ou identifiant) : sa fiche (texte à lire, description du MJ, rencontre, trésor, pièges). Lecture seule ; ne lis jamais le texte du MJ aux joueurs.',
+    gr_map: 'Identifiant de la carte', gr_room: 'Nom, numéro ou identifiant de la salle',
   },
 };
 
