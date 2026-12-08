@@ -177,3 +177,33 @@ test('stèle du Panthéon : la vitrine suit le partage (état : oui ; nom : non)
   // le joueur du personnage voit ses exploits
   assert.ok(Array.isArray((await P.remy.get(`${B}/pantheon`)).body.items.find((x) => x.id === vu).deeds));
 });
+
+// ------------------------------------------------------------ JO7 : tableau de bord personnel
+test('tableau de bord : mes jets seulement (secrets compris), jamais ceux des autres ; dégâts reçus de mes personnages', async () => {
+  const C = `${B}/characters`;
+  const mine = (await P.julien.post(C, { name: 'Brin', sheet: { name: 'Brin', hp: { current: 20, max: 20, temp: 0 }, classes: [{ id: 'fighter', level: 2 }] } })).body.id;
+  const before = (await P.julien.get(`${B}/me/stats`)).body;
+  const remyAvant = (await P.remy.get(`${B}/me/stats`)).body;
+  for (const visibility of ['private', 'gm', 'group']) assert.equal((await P.julien.post(`${B}/dice`, { expr: '1d20', visibility, given: [20], characterId: mine })).status, 201);
+  assert.equal((await P.julien.post(`${B}/dice`, { expr: '2d6', visibility: 'group', dice: [6, 6], kind: 'damage', characterId: mine })).status, 201);
+  for (let i = 0; i < 3; i++) await P.remy.post(`${B}/dice`, { expr: '1d20', visibility: 'group', given: [1] });
+  await P.julien.post(`${C}/${mine}/actions`, { action: 'damage', args: { amount: 7 } });
+  await P.julien.post(`${C}/${mine}/actions`, { action: 'heal', args: { amount: 3 } });
+  const r = await P.julien.get(`${B}/me/stats`);
+  assert.equal(r.status, 200);
+  const s = r.body;
+  assert.equal(s.jets - before.jets, 4, 'mes quatre jets, le secret au MJ compris ; aucun de rémy');
+  assert.equal(s.crits.nat20 - before.crits.nat20, 3); assert.equal(s.crits.nat1 - before.crits.nat1, 0);
+  assert.equal(s.degats.inflige - before.degats.inflige, 12);
+  assert.ok(s.des.find((d) => d.f === 6).n >= 2);
+  // un seul personnage
+  const one = (await P.julien.get(`${B}/me/stats?character=${mine}`)).body;
+  assert.deepEqual([one.character, one.jets, one.degats.recus, one.degats.soins], [mine, 4, 7, 3]);
+  assert.ok(one.characters.some((c) => c.id === mine));
+  // rémy ne voit que ses jets ; le personnage de julien ne compte pas chez lui
+  const rs = (await P.remy.get(`${B}/me/stats?character=${mine}`)).body;
+  assert.equal(rs.character, null); assert.ok(!rs.characters.some((c) => c.id === mine));
+  const ra = (await P.remy.get(`${B}/me/stats`)).body;
+  assert.deepEqual([ra.jets - remyAvant.jets, ra.crits.nat20 - remyAvant.crits.nat20, ra.crits.nat1 - remyAvant.crits.nat1], [3, 0, 3]);
+  assert.equal((await P.julien.get(`${B}/me/stats?days=0`)).status, 400);
+});

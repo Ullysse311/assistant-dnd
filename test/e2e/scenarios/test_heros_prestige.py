@@ -243,3 +243,52 @@ def t_carte(b):
         assert_clean(p); assert_clean(s)
     finally:
         ctx.close(); cs.close()
+
+
+# ------------------------------------------------------------ 7. JO7 : tableau de bord personnel
+@test('héros · tableau de bord personnel : mes jets (secrets compris), moyenne attendue par dé, jamais ceux des autres', real=True)
+def t_tableau(b):
+    ctx, p = open_as(b, 'julien')
+    cs, s = open_as(b, 'sarah', w=1366, h=900, lang='en', scheme='dark')
+    try:
+        tid = my_char(p)['id']
+        for vis, given in (('private', 20), ('gm', 20), ('group', 1), ('group', 12)):
+            r = api(p, 'POST', B() + '/dice', {'expr': '1d20', 'visibility': vis, 'given': [given], 'characterId': tid})
+            assert r['status'] == 201, r
+        r = api(p, 'POST', B() + '/dice', {'expr': '2d6+2', 'visibility': 'group', 'dice': [5, 6], 'kind': 'damage', 'characterId': tid})
+        assert r['status'] == 201, r
+        sarah0 = api(s, 'GET', B() + '/me/stats')['body']
+        # depuis « Mon espace » : la tuile du tableau de bord
+        view(p, 'moi')
+        p.click('a.esp-tile[data-key="t-tableau"]')
+        p.wait_for_selector('.view-tableau .hr-tb-tiles', timeout=10000)
+        settle(p, 400)
+        tiles = p.locator('.hr-tb-tiles').inner_text()
+        assert '20 naturels' in tiles and 'Dégâts infligés' in tiles, tiles
+        assert p.locator('.hr-tb-tile[data-key="tile-nat20"] b').inner_text().strip() == '2', 'les deux 20 secrets comptent'
+        assert p.locator('.hr-tb-tile[data-key="tile-dealt"] b').inner_text().strip() == '13'
+        assert p.locator('.hr-tb-row[data-die="20"]').count() == 1 and p.locator('.hr-tb-row[data-die="6"]').count() == 1
+        tip = p.locator('.hr-tb-row[data-die="20"] title').text_content()
+        assert '10,5 attendu' in tip, tip
+        # la table du graphique
+        p.click('.hr-tb-table summary')
+        assert 'd20' in p.locator('.hr-tb-table table').inner_text()
+        no_overflow(p, 'tableau 390')
+        snap(p, 'tableau_390', full=True)
+        # une autre période : la donnée relue
+        p.click('label:has(input[name="hr-tb-days"][value="30"])')
+        p.wait_for_selector('input[name="hr-tb-days"][value="30"]:checked', timeout=4000)
+        settle(p, 500)
+        assert p.locator('.hr-tb-tile[data-key="tile-nat20"] b').inner_text().strip() == '2'
+        # chez sarah : ses jets à elle, rien de julien (même ses jets publics)
+        view(s, 'tableau')
+        s.wait_for_selector('.view-tableau .hr-tb-tiles', timeout=10000)
+        settle(s, 400)
+        assert s.locator('.hr-tb-tile[data-key="tile-nat20"] b').inner_text().strip() == str(sarah0['crits']['nat20'])
+        assert s.locator('.hr-tb-tile[data-key="tile-dealt"] b').inner_text().strip() == str(sarah0['degats']['inflige'])
+        assert 'Only your data' in s.locator('[data-key="mine"]').inner_text()
+        snap(s, 'tableau_1366_sombre_en', full=True)
+        clean(p); clean(s)
+        assert_clean(p); assert_clean(s)
+    finally:
+        ctx.close(); cs.close()

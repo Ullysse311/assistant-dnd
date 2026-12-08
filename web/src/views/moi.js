@@ -71,6 +71,8 @@ function tiles(ctx, list) {
     ${tile('collections', 'boot', 'espace.nav.collections', cols.data ? ctx.t('espace.moi.cols', { n: (cols.data.items || []).length }) : '…')}
     ${tile('objectifs', 'quest', 'espace.nav.objectifs', g.data ? ctx.t('espace.moi.quests', { n: quests }) : '…')}
     ${tile('objectifs', 'bell', 'espace.goal.reminders', g.data ? ctx.t('espace.moi.rems', { n: rems }) : '…', 'rappels')}
+    ${/* 3.1 (JO7, VP40) : mon tableau de bord, la carte de héros du personnage actif */ ''}${tile('tableau', 'dice', 'hp.tb.title', ctx.t('hp.tb.tile'))}
+    ${c ? `<a class="esp-tile" data-key="t-heros" href="${esc(ctx.href({ cid: ctx.cid, view: 'heros', id: c.id }))}">${icon('star')}<b>${th('hp.card.title')}</b><small>${esc(c.name)}</small></a>` : ''}
   </nav>`;
 }
 

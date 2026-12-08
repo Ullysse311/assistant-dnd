@@ -252,3 +252,39 @@ test('carte de héros : rien de masqué (PV du moment, états, objets, argent, n
   assert.equal(nomFichierCarte('Tobin « Lefty » Sinistrel'), 'carte-tobin-lefty-sinistrel.png');
   assert.equal(nomFichierCarte('***'), 'carte-heros.png');
 });
+
+// ------------------------------------------------------------ JO7 : tableau de bord personnel
+test('tableau de bord : moyenne attendue par dé, moyenne réelle, critiques, dégâts, dé maudit, PV reçus, sorts favoris', async () => {
+  const { attendue, statsJets, pvRecus, sortsFavoris, sortDuLibelle, DES, MAUDIT_MIN } = await import('../../shared/tableau-bord.js');
+  assert.deepEqual(DES.map(attendue), [2.5, 3.5, 4.5, 5.5, 6.5, 10.5, 50.5]);
+  // un dé équilibré tiré sur toutes ses faces : moyenne réelle = attendue
+  for (const f of DES) {
+    const st = statsJets([{ faces: Array.from({ length: f }, (_, i) => ({ f, v: i + 1 })) }]);
+    const d = st.des.find((x) => x.f === f);
+    assert.equal(d.moyenne, attendue(f)); assert.equal(d.ecart, 0); assert.equal(d.n, f);
+    assert.ok(d.compte.every((c) => c === 1));
+  }
+  const R = await import('../../shared/rules/index.js');
+  const jets = [
+    R.rollDice('1d20+5', { given: [20] }), R.rollDice('1d20', { given: [1] }), R.rollDice('1d20', { adv: true, given: [3, 17] }),
+    R.rollDice('2d6+3', { dice: [6, 6], kind: 'damage' }), { ...R.rollDice('1d8', { dice: [2] }), nature: 'damage' },
+    ...Array.from({ length: MAUDIT_MIN }, () => R.rollDice('1d4', { dice: [1] })),
+  ];
+  const st = statsJets(jets);
+  assert.equal(st.jets, jets.length);
+  assert.deepEqual(st.crits, { tests: 3, nat20: 1, nat1: 1 });
+  assert.equal(st.des.find((d) => d.f === 20).n, 4, 'le dé écarté par l’avantage a roulé : il compte');
+  assert.deepEqual(st.degats, { coups: 2, inflige: 15 + 2, max: 15 });
+  assert.deepEqual(st.maudit, { f: 4, n: MAUDIT_MIN, moyenne: 1, attendue: 2.5 });
+  assert.equal(statsJets([R.rollDice('1d4', { dice: [1] })]).maudit, null, 'trop peu de jets pour accuser un dé');
+  // faces impossibles ignorées
+  assert.equal(statsJets([{ faces: [{ f: 6, v: 9 }, { f: 7, v: 3 }, null] }]).des.every((d) => d.n === 0), true);
+  // PV reçus : dégâts (temporaires compris), chute à 0, soins ; une montée de niveau n'est pas un soin
+  const v = (cur, max = 20, temp = 0) => ({ hp: { current: cur, max, temp } });
+  assert.deepEqual(pvRecus([v(20, 20, 5), v(20), v(8), v(0), v(4), v(30, 30)]), { recus: 5 + 12 + 8, soins: 4, chutes: 1 });
+  // sorts favoris lus dans l'historique (français et anglais)
+  assert.equal(sortDuLibelle('Sort : Magic Missile (Projectile magique) · niveau 2'), 'Magic Missile (Projectile magique)');
+  assert.equal(sortDuLibelle('Cantrip: Fire Bolt'), 'Fire Bolt');
+  assert.equal(sortDuLibelle('Dégâts : 7'), null);
+  assert.deepEqual(sortsFavoris(['Sort mineur : Fire Bolt', 'Sort mineur : Fire Bolt', 'Spell: Shield · level 1', 'Repos long']), [{ nom: 'Fire Bolt', fois: 2 }, { nom: 'Shield', fois: 1 }]);
+});
