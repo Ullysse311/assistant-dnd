@@ -17,6 +17,11 @@ import { peekName } from './_peek.js';
 import { bareName } from './_peek-logic.js';
 import { glisseAttrs } from '../core/gestes-logique.js';
 import { giftsCard } from './_dons.js'; // 2.4 (J4) : « Donner à… »
+// 3.1 (lot 5, JO1) : sac en grille, silhouette d'équipement, jauge selon la version de règles, objets non identifiés
+import { inconnu, jaugePoids, vueSac, retenirVue, revelations, emplacementsPossibles } from './_sac-logic.js';
+import { grilleHtml } from './_sac-grille.js';
+import { silhouetteHtml, equiperSurMenu, emplacementMenu, brancherGlisser } from './_sac-silhouette.js';
+import { reveler } from './_sac-revelation.js';
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 /** J-37 : attaque calculée par la fiche pour un objet du sac (arme équipée, ou arme de l'ancienne fiche du même nom). */
@@ -82,8 +87,28 @@ function carry(ctx, d, c) {
     miss.unknown ? ctx.th('g1.carry.unknown', { n: miss.unknown }) : '',
   ].filter(Boolean).join(' · ')}${miss.fill.length && c.access === 'owner' ? ` <button type="button" class="btn sm" data-a="sac-fillw">${ctx.icon('check')}<span>${ctx.th('g1.carry.fill', { n: miss.fill.length })}</span></button>` : ''}</p>` : '';
   return `<section class="card g1-carry${k.tone ? ' ' + k.tone : ''}" data-key="carry" aria-labelledby="ca-h"><div class="card-h"><h2 id="ca-h">${ctx.icon('bag')}${ctx.th('g1.carry.title')}</h2><b class="num">${ctx.esc(fmtWeight(k.weight, lang))} / ${ctx.esc(fmtWeight(k.capacity, lang))}</b></div>
-    <div class="bar ${k.tone}" role="meter" aria-label="${ctx.th('g1.carry.meter', { w: fmtWeight(k.weight, lang), cap: fmtWeight(k.capacity, lang) })}" aria-valuemin="0" aria-valuemax="${k.capacity}" aria-valuenow="${Math.min(k.weight, k.capacity)}"><i style="width:${Math.min(100, k.pct)}%"></i></div>
-    <p class="hint">${ctx.th(k.weight > k.capacity ? 'g1.carry.over' : 'g1.carry.hint', { drag: fmtWeight(k.drag, lang) })}</p>${est}</section>`;
+    <div class="bar ${k.tone}" role="meter" aria-label="${ctx.th('g1.carry.meter', { w: fmtWeight(k.weight, lang), cap: fmtWeight(k.capacity, lang) })}" aria-valuemin="0" aria-valuemax="${k.capacity}" aria-valuenow="${Math.min(k.weight, k.capacity)}"><i style="width:${Math.min(100, k.pct)}%"></i>${marksHtml(ctx, d, c, lang)}</div>
+    ${marksLegend(ctx, d, c, lang)}<p class="hint">${ctx.th(k.weight > k.capacity ? 'g1.carry.over' : 'g1.carry.hint', { drag: fmtWeight(k.drag, lang) })}</p>${est}</section>`;
+}
+
+/** 3.1 (JO1) : repères de la jauge selon la version de règles (variante « encombrement » des règles de 2014). */
+function marksHtml(ctx, d, c) {
+  const j = jaugePoids(d.carry, c.sheet.ruleset);
+  return (j?.marks || []).map((m) => `<span class="fss-mark" data-mark="${m.key}" style="left:${m.at}%" aria-hidden="true"></span>`).join('');
+}
+function marksLegend(ctx, d, c, lang) {
+  const j = jaugePoids(d.carry, c.sheet.ruleset);
+  if (!j?.marks.length) return '';
+  const zone = j.weight > j.marks[1].value ? 'heavy' : j.weight > j.marks[0].value ? 'enc' : '';
+  return `<p class="small fss-marks-l" data-key="fss-marks">${ctx.th('fss.sac.variant', { enc: fmtWeight(j.marks[0].value, lang), heavy: fmtWeight(j.marks[1].value, lang) })}${zone ? ` <b>${ctx.th('fss.sac.zone.' + zone)}</b>` : ''}</p>`;
+}
+
+/** 3.1 (JO1) : suivis et silhouette d'équipement, dans une colonne : sur grand écran, la silhouette reste en vue à côté
+    de l'inventaire (glisser un objet dessus) ; elle n'apparaît que si le sac contient un objet qui se porte. */
+function cote(ctx, c, inv) {
+  const portable = inv.some((it) => it.equipped || emplacementsPossibles(it).length);
+  const t = tracked(ctx, c, inv);
+  return t || portable ? `<div class="fss-cote" data-key="fss-cote">${t}${portable ? silhouetteHtml(ctx, c) : ''}</div>` : '';
 }
 
 function tracked(ctx, c, inv) {
@@ -127,6 +152,8 @@ function inventory(ctx, c, inv, d) {
   const cats = ITEM_CATEGORIES.map((cat) => [cat, shown.filter((it) => (it.cat || 'misc') === cat.id)]).filter(([, l]) => l.length);
   const legacyId = own ? legacyArmorItem(c.sheet)?.id : null;
   const row = (it) => {
+    // 3.1 (JO1) : objet non identifié (projection du serveur, chantier journal-fiche) : nom générique, ni rareté ni effets
+    if (inconnu(it)) return `<li class="esp-item fss-inconnu" data-key="it-${esc(it.id)}" data-unidentified="true"><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: ctx.t('fss.sac.unknown') })}">${th('fss.sac.unknown')}</button> <span class="pill warn">${th('fss.sac.unknownPill')}</span></div><div class="row nowrap esp-item-c"><b class="num esp-qty">×${it.qty}</b></div></li>`;
     const nm = nameOf(ctx, it);
     const pills = [
       it.equipped ? `<span class="pill ok">${icon('check')}${th('g1.item.equippedPill')}</span>` : '',
@@ -153,7 +180,8 @@ function inventory(ctx, c, inv, d) {
     // 3.0 (lot 3, UX5) : au doigt, la ligne glisse : à droite « Utiliser 1 », à gauche « Retirer » (les boutons de la ligne,
     // mêmes confirmations, même annulation)
     const glisse = own ? glisseAttrs(esc, { g: { a: 'sac-rm', lib: th('espace.inv.remove'), ic: 'trash', ton: 'bad' }, d: it.qty > 0 ? { a: 'sac-use', lib: th('gp.sw.useOne'), ic: 'minus' } : null }) : '';
-    return `<li class="esp-item" data-key="it-${esc(it.id)}"${it.rarity ? ` data-rarity="${esc(it.rarity)}"` : ''}${glisse}><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}"${itemPeek(ctx, it, { attuned: attuned.has(it.id) })}>${itemTerm(ctx, it)}</button> ${pills}
+    const drag = own && emplacementsPossibles(it).length ? ` data-fss-drag="${esc(it.id)}"` : '';
+    return `<li class="esp-item" data-key="it-${esc(it.id)}"${it.rarity ? ` data-rarity="${esc(it.rarity)}"` : ''}${glisse}${drag}><div class="grow"><button type="button" class="g1-item-n t" data-a="g1-item-open" data-char="${esc(c.id)}" data-id="${esc(it.id)}" aria-label="${th('g1.item.open', { name: nm })}"${itemPeek(ctx, it, { attuned: attuned.has(it.id) })}>${itemTerm(ctx, it)}</button> ${pills}
       ${facts.length || charges || nb ? `<br><span class="s g1-facts-line">${facts.map((x) => `<span>${x.startsWith('<') ? x : esc(x)}</span>`).join('')}${nb ? `<span>${th('g1.item.effectsN', { n: nb })}</span>` : ''}</span>${charges}` : ''}
       ${it.note ? `<br><span class="s q1-note">${th('q1.item.note', { note: it.note })}</span>` : ''}
       ${it.desc ? `<details class="g1-desc-d"><summary>${th('g1.item.desc')}</summary><div class="prose g1-desc">${ctx.md(it.desc)}</div></details>` : ''}</div>
@@ -166,7 +194,10 @@ function inventory(ctx, c, inv, d) {
       <button type="button" class="iconbtn" data-a="sac-rm" data-id="${esc(it.id)}" aria-label="${th('espace.inv.removeOne', { name: nm })}">${icon('trash')}</button>` : ''}</div></li>`;
   };
   const magicCount = attuned.size || inv.some((it) => it.attunement || it.cat === 'magic') ? `<span class="pill">${ctx.term('Attunement', 'Harmonisation')} ${attuned.size}/${d.attunementMax}</span>` : '';
-  return `<section class="card" data-key="inv" aria-labelledby="iv-h"><div class="card-h"><h2 id="iv-h">${icon('bag')}${th('espace.inv.title')}</h2><span class="row nowrap">${magicCount}<span class="pill line">${th('espace.moi.items', { n: inv.length })}</span></span></div>
+  const vue = vueSac();
+  const bascule = `<span class="seg sm fss-vue" role="radiogroup" aria-label="${th('fss.sac.view')}">${['liste', 'grille'].map((v) => `<label><input type="radio" name="fss-vue" value="${v}" data-a="fss-vue"${vue === v ? ' checked' : ''}><span>${icon(v === 'grille' ? 'grid' : 'menu')}<span class="sr">${th('fss.sac.view.' + v)}</span></span></label>`).join('')}</span>`;
+  const revele = new Set((ctx.ui.fssRevele || []).map((x) => x.id));
+  return `<section class="card" data-key="inv" aria-labelledby="iv-h"><div class="card-h"><h2 id="iv-h">${icon('bag')}${th('espace.inv.title')}</h2><span class="row nowrap">${magicCount}<span class="pill line">${th('espace.moi.items', { n: inv.length })}</span>${bascule}</span></div>
     ${own ? `<form class="esp-additem" data-form="sac-add" data-key="addform"><label class="sr" for="sac-name">${th('espace.inv.name')}</label><input id="sac-name" name="name" type="text" maxlength="80" placeholder="${th('espace.inv.addPh')}" autocomplete="off" data-keep="1" enterkeyhint="done" list="sac-srd" aria-describedby="sac-add-h">
       <label class="sr" for="sac-qty">${th('espace.inv.qty')}</label><input id="sac-qty" name="qty" type="number" inputmode="numeric" min="1" max="9999" value="1" class="esp-num">
       <label class="sr" for="sac-cat">${th('espace.inv.cat')}</label><select id="sac-cat" name="cat">${ITEM_CATEGORIES.map((x) => `<option value="${x.id}"${x.id === (ctx.ui.lastCat || 'gear') ? ' selected' : ''}>${esc(ctx.termText(x.en, x.fr))}</option>`).join('')}</select>
@@ -174,7 +205,8 @@ function inventory(ctx, c, inv, d) {
       <p class="hint" id="sac-add-h">${th('g1.sac.addHint')}</p>
       <div class="row g1-sac-more" data-key="sac-more"><button type="button" class="btn ghost sm" data-a="g1-item-new" data-char="${esc(c.id)}">${icon('edit')}<span>${th('g1.sac.full')}</span></button><button type="button" class="btn ghost sm" data-a="g1-take-pick" data-char="${esc(c.id)}">${icon('book')}<span>${th('g1.take.fromCampaign')}</span></button></div>` : ''}
     ${inv.length > 6 ? `<label class="sr" for="sac-q">${th('espace.inv.search')}</label><input id="sac-q" type="search" data-bind="q" value="${esc(ctx.ui.q || '')}" placeholder="${th('espace.inv.search')}" autocomplete="off" class="esp-search">` : ''}
-    ${cats.length ? cats.map(([cat, l]) => `<h3 class="esp-cat" data-key="cat-${cat.id}">${esc(ctx.termText(cat.en, cat.fr))} <small class="muted">${l.length}</small></h3><ul class="list esp-items" data-key="cl-${cat.id}">${l.map(row).join('')}</ul>`).join('')
+    ${vue === 'grille' ? grilleHtml(ctx, c, shown, { own, attuned, nom: (it) => nameOf(ctx, it), peek: (it) => itemPeek(ctx, it, { attuned: attuned.has(it.id) }), revele })
+    : cats.length ? cats.map(([cat, l]) => `<h3 class="esp-cat" data-key="cat-${cat.id}">${esc(ctx.termText(cat.en, cat.fr))} <small class="muted">${l.length}</small></h3><ul class="list esp-items" data-key="cl-${cat.id}">${l.map(row).join('')}</ul>`).join('')
     : `<div class="empty"><p>${th(inv.length ? 'espace.inv.noMatch' : 'espace.inv.empty')}</p></div>`}</section>`;
 }
 
@@ -192,9 +224,23 @@ export default {
     }
     const inv = (c.sheet.inventory || []).filter(Boolean);
     const d = derive(c.sheet);
-    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${c.access === 'owner' ? giftsCard(ctx) : ''}${purse(ctx, c)}${carry(ctx, d, c)}${tracked(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
+    if (c.access === 'owner') {
+      brancherGlisser(ctx, c);
+      // 3.1 (JO1) : objets identifiés depuis la dernière visite → révélation (une fois, par appareil)
+      const rev = revelations(c.id, inv);
+      if (rev.length) {
+        ctx.ui.fssRevele = rev;
+        setTimeout(() => reveler(rev, { nom: (it) => nameOf(ctx, it), rarete: (it) => (it.rarity ? ctx.t('g1.rarity.' + it.rarity) : ''), toast: ctx.toast }), 350);
+        setTimeout(() => { ctx.ui.fssRevele = null; }, 5000);
+      }
+    }
+    return `${head}${espNav(ctx, 'sac')}${c.access === 'owner' ? commandBar(ctx, { id: 'sac', hint: false }) : ''}<div class="esp-sac">${c.access === 'owner' ? giftsCard(ctx) : ''}${purse(ctx, c)}${carry(ctx, d, c)}${cote(ctx, c, inv)}${inventory(ctx, c, inv, d)}</div>`;
   },
   actions: {
+    // 3.1 (JO1) : liste ou grille (retenue sur l'appareil), « Équiper sur… », emplacement de la silhouette
+    'fss-vue': (el, ctx) => { retenirVue(el.value); ctx.set({}); },
+    'fss-equip-on': (el, ctx) => { const c = shownChar(ctx); if (c?.access === 'owner') equiperSurMenu(ctx, c, el.dataset.id); },
+    'fss-slot': (el, ctx) => { const c = shownChar(ctx); if (c?.access === 'owner') emplacementMenu(ctx, c, el.dataset.slot); },
     'sac-money': (el, ctx) => moneyFlow(ctx, shownChar(ctx), el.dataset.m),
     // poids du SRD inscrits sur les objets qui n'en ont pas (fiches 1.x, imports) : un geste du joueur, chaque ligne annulable
     'sac-fillw': async (el, ctx) => {

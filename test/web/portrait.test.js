@@ -84,7 +84,8 @@ test('photo : l’original est gardé, recadrage et gravure en réglage d’affi
   assert.equal(glisser({ x: 50, y: 50, z: 1 }, 26, 0, 260).x, 40);
   assert.equal(glisser({ x: 50, y: 50, z: 2 }, 26, 0, 260).x, 45);
   assert.equal(glisser({ x: 2, y: 50, z: 1 }, 260, 0, 260).x, 0, 'borné');
-  assert.equal(touche({ x: 50, y: 50, z: 1 }, 'ArrowRight').x, 52);
+  assert.equal(touche({ x: 50, y: 50, z: 1 }, 'ArrowRight').x, 48, 'la photo suit la flèche, comme au glisser');
+  assert.equal(glisser({ x: 50, y: 50, z: 1 }, 10, 0, 100).x < 50, true, 'glisser à droite : même sens');
   assert.equal(touche({ x: 50, y: 50, z: 1 }, '+').z, 1.1);
   assert.deepEqual(touche({ x: 10, y: 90, z: 3, style: 'sepia' }, 'Home'), { x: 50, y: 50, z: 1, style: 'sepia' });
   assert.equal(touche({}, 'a'), null);

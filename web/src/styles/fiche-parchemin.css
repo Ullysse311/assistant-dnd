@@ -31,22 +31,22 @@
 .view-fiche .esp-abil-b:hover b { box-shadow: 0 0 0 2px var(--focus-halo, var(--surface)), 0 0 0 4px var(--brand); }
 
 /* rareté des objets (fiche et sac) : un liseré et une pastille de la couleur de la rareté ; le texte garde l'encre */
-:is(.view-fiche, .view-sac) li[data-rarity] { --fss-rar: transparent; box-shadow: inset 4px 0 0 var(--fss-rar); }
-:is(.view-fiche, .view-sac) li[data-rarity="common"] { --fss-rar: color-mix(in oklch, var(--ink) 45%, var(--surface)); }
-:is(.view-fiche, .view-sac) li[data-rarity="uncommon"] { --fss-rar: color-mix(in oklch, var(--ok) 85%, var(--ink)); }
-:is(.view-fiche, .view-sac) li[data-rarity="rare"] { --fss-rar: color-mix(in oklch, oklch(.55 .16 255) 85%, var(--ink)); }
-:is(.view-fiche, .view-sac) li[data-rarity="very-rare"] { --fss-rar: color-mix(in oklch, oklch(.5 .18 305) 85%, var(--ink)); }
-:is(.view-fiche, .view-sac) li[data-rarity="legendary"] { --fss-rar: color-mix(in oklch, var(--or) 70%, oklch(.6 .17 55)); }
-:is(.view-fiche, .view-sac) li[data-rarity="artifact"] { --fss-rar: color-mix(in oklch, var(--bad) 80%, var(--ink)); }
-:is(.view-fiche, .view-sac) li[data-rarity="varies"] { --fss-rar: color-mix(in oklch, var(--accent, var(--brand)) 70%, var(--ink)); }
+.view-fiche li[data-rarity], .view-sac li[data-rarity] { --fss-rar: transparent; box-shadow: inset 4px 0 0 var(--fss-rar); }
+.view-fiche li[data-rarity="common"], .view-sac li[data-rarity="common"] { --fss-rar: color-mix(in oklch, var(--ink) 45%, var(--surface)); }
+.view-fiche li[data-rarity="uncommon"], .view-sac li[data-rarity="uncommon"] { --fss-rar: color-mix(in oklch, var(--ok) 85%, var(--ink)); }
+.view-fiche li[data-rarity="rare"], .view-sac li[data-rarity="rare"] { --fss-rar: color-mix(in oklch, oklch(.55 .16 255) 85%, var(--ink)); }
+.view-fiche li[data-rarity="very-rare"], .view-sac li[data-rarity="very-rare"] { --fss-rar: color-mix(in oklch, oklch(.5 .18 305) 85%, var(--ink)); }
+.view-fiche li[data-rarity="legendary"], .view-sac li[data-rarity="legendary"] { --fss-rar: color-mix(in oklch, var(--or) 70%, oklch(.6 .17 55)); }
+.view-fiche li[data-rarity="artifact"], .view-sac li[data-rarity="artifact"] { --fss-rar: color-mix(in oklch, var(--bad) 80%, var(--ink)); }
+.view-fiche li[data-rarity="varies"], .view-sac li[data-rarity="varies"] { --fss-rar: color-mix(in oklch, var(--accent, var(--brand)) 70%, var(--ink)); }
 /* très rare et légendaire : un reflet qui passe de temps en temps (VP17 ; immobile si les animations sont réduites) */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduced"]):not([data-motion="none"]) :is(.view-fiche, .view-sac) li:is([data-rarity="very-rare"], [data-rarity="legendary"], [data-rarity="artifact"]) {
+  :root:not([data-motion="reduced"]):not([data-motion="none"]) .view-fiche li[data-rarity="very-rare"], :root:not([data-motion="reduced"]):not([data-motion="none"]) .view-fiche li[data-rarity="legendary"], :root:not([data-motion="reduced"]):not([data-motion="none"]) .view-fiche li[data-rarity="artifact"], :root:not([data-motion="reduced"]):not([data-motion="none"]) .view-sac li[data-rarity="very-rare"], :root:not([data-motion="reduced"]):not([data-motion="none"]) .view-sac li[data-rarity="legendary"], :root:not([data-motion="reduced"]):not([data-motion="none"]) .view-sac li[data-rarity="artifact"] {
     background-image: linear-gradient(110deg, transparent 40%, color-mix(in oklch, var(--surface) 60%, var(--or) 6%) 50%, transparent 60%);
     background-size: 250% 100%; background-repeat: no-repeat; animation: fss-reflet 7s var(--mvt-courbe-sortie, ease-in-out) infinite; }
 }
 @keyframes fss-reflet { 0%, 70% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
-@media (forced-colors: active) { :is(.view-fiche, .view-sac) li[data-rarity] { box-shadow: inset 4px 0 0 CanvasText; background-image: none; } }
+@media (forced-colors: active) { .view-fiche li[data-rarity], .view-sac li[data-rarity] { box-shadow: inset 4px 0 0 CanvasText; background-image: none; } }
 
 /* harmonisation : une gemme par place */
 .fss-harmo { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: auto; margin-inline-end: 8px; }

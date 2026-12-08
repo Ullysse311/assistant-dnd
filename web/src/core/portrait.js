@@ -140,10 +140,11 @@ export function glisser(look, dx, dy, taille) {
 export function touche(look, key) {
   const l = lookDe(look);
   switch (key) {
-    case 'ArrowLeft': return lookDe({ ...l, x: l.x - PAS });
-    case 'ArrowRight': return lookDe({ ...l, x: l.x + PAS });
-    case 'ArrowUp': return lookDe({ ...l, y: l.y - PAS });
-    case 'ArrowDown': return lookDe({ ...l, y: l.y + PAS });
+    // les flèches déplacent la photo comme le glisser (→ : la photo va à droite, on en voit davantage la gauche)
+    case 'ArrowLeft': return lookDe({ ...l, x: l.x + PAS });
+    case 'ArrowRight': return lookDe({ ...l, x: l.x - PAS });
+    case 'ArrowUp': return lookDe({ ...l, y: l.y + PAS });
+    case 'ArrowDown': return lookDe({ ...l, y: l.y - PAS });
     case '+': case '=': return lookDe({ ...l, z: l.z + PAS_ZOOM });
     case '-': case '_': return lookDe({ ...l, z: l.z - PAS_ZOOM });
     case 'Home': return lookDe({ style: l.style });
