@@ -494,7 +494,8 @@ def t_montee(b):
         p.wait_for_selector('.hr-lv.hr-lv-big', timeout=10000)
         assert p.locator('.hr-lv .hr-lv-num').inner_text().strip() == str(lvl0 + 1)
         assert 'Tobin' in p.locator('.hr-lv .hr-lv-name').inner_text()
-        assert p.evaluate("document.activeElement?.matches('[data-hr-lv-skip]')"), 'le bouton « Passer » a le focus'
+        # le focus arrive 40 ms après l'affichage (_montee.js) : on l'attend, au lieu de le lire aussitôt (raté sous charge)
+        p.wait_for_function("document.activeElement?.matches('[data-hr-lv-skip]')", timeout=3000)
         settle(p, 2900)  # le niveau gravé (1,5 s + 1,1 s), avant la fermeture (5 s)
         snap(p, 'montee_390')
         # animations réduites (même compte, autre appareil) : la version fixe, sans mouvement
