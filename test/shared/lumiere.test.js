@@ -1,10 +1,10 @@
 // 3.1 (lot 6, VP12) lumière et météo du monde : lumiereDuMonde (forme stable lue par carte-vivante), effets, teintes
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lumiereDuMonde, TEINTES, VOILES, EFFETS, soleilDe, effetDe, meteoDuJour, cleLumiere, LUMIERE_V } from '../../shared/lumiere.js';
+import { lumiereDuMonde, TEINTES, VOILES, EFFETS, soleilDe, effetDe, meteoDuJour, cleLumiere, LUMIERE_V, motMeteo, METEOS } from '../../shared/lumiere.js';
 import { PHASES } from '../../shared/gametime.js';
 
-const CLES = ['v', 'actif', 'minute', 'phase', 'moment', 'lumiere', 'soleil', 'teinte', 'voile', 'meteo', 'effet'];
+const CLES = ['v', 'actif', 'minute', 'phase', 'moment', 'lumiere', 'soleil', 'teinte', 'voile', 'meteo', 'temps', 'effet'];
 
 test('sans horloge : lumière neutre de midi, temps clair, aucune teinte ; forme complète', () => {
   for (const st of [undefined, null, {}, { clock: null }, { gameDate: { year: 3, dayOfYear: 4 } }]) {
@@ -14,7 +14,7 @@ test('sans horloge : lumière neutre de midi, temps clair, aucune teinte ; forme
     assert.equal(l.actif, false);
     assert.equal(l.phase, 'midday'); assert.equal(l.moment, 'jour'); assert.equal(l.lumiere, 'bright'); assert.equal(l.soleil, 1);
     assert.equal(l.teinte.force, 0); assert.equal(l.voile.a, 0);
-    assert.equal(l.meteo, null); assert.deepEqual(l.effet, { genre: null, force: 0, vent: 0 });
+    assert.equal(l.meteo, 'clair'); assert.equal(l.temps, null); assert.deepEqual(l.effet, { genre: null, force: 0, vent: 0 });
   }
 });
 
@@ -46,9 +46,14 @@ test('chaque moment a sa teinte et son voile, discrets', () => {
 test('la météo du jour (réglée par le MJ) donne l’effet ; une météo d’un autre jour ne compte pas', () => {
   const pluie = { day: 3, temp: 3, sky: 'overcast', precip: { kind: 'rain', level: 'moderate' }, wind: 'windy' };
   const l = lumiereDuMonde({ clock: { day: 3, minute: 600, weather: pluie } });
-  assert.deepEqual(l.meteo, { ciel: 'overcast', precip: { kind: 'rain', level: 'moderate' }, vent: 'windy', temp: 3 });
+  assert.equal(l.meteo, 'pluie');
+  assert.deepEqual(l.temps, { ciel: 'overcast', precip: { kind: 'rain', level: 'moderate' }, vent: 'windy', temp: 3 });
   assert.deepEqual(l.effet, { genre: 'pluie', force: 0.6, vent: 0.35 });
-  assert.equal(lumiereDuMonde({ clock: { day: 4, minute: 600, weather: pluie } }).meteo, null, 'météo de la veille');
+  assert.equal(lumiereDuMonde({ clock: { day: 4, minute: 600, weather: pluie } }).temps, null, 'météo de la veille');
+  assert.equal(lumiereDuMonde({ clock: { day: 4, minute: 600, weather: pluie } }).meteo, 'clair');
+  assert.equal(motMeteo({ ciel: 'overcast', precip: null, vent: 'calm' }), 'couvert');
+  assert.equal(motMeteo({ ciel: 'cloudy', precip: null, vent: 'calm' }), 'nuageux');
+  for (const m of ['clair', 'pluie', 'brume', 'neige']) assert.ok(METEOS.includes(m));
   // date en jeu : le jour absolu vient du calendrier
   const cal = { gameDate: { year: 2, dayOfYear: 10 } };
   const jour = 2 * 360 + 10;

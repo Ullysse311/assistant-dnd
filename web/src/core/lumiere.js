@@ -2,7 +2,7 @@
    campagne (src/noyau.js), branché après chaque rendu (chaîné à app.onRendered, comme core/portes.js) :
    - teinte très légère de l'interface d'après l'heure de jeu de la campagne affichée (classe lm-on et data-lumiere sur
      <html>) : les fonds (--bg, --surface, --surface2, --texture) reçoivent sur <body> la teinte mêlée à clarté égale
-     (color-mix en OKLCH avec la même couleur à sa propre clarté) : le contraste ne bouge pas ; posé en propriétés par le
+     (color-mix en OKLab avec la même couleur à sa propre clarté) : le contraste ne bouge pas ; posé en propriétés par le
      script (aucune feuille : la même chose vaut pour les écrans de campagne et pour l'écran de table, chargé sans noyau) ;
    - pluie, neige ou brume sur l'accueil quand le MJ a réglé la météo du jour ; fond vivant de la famille du thème sur
      l'accueil sinon (core/fond-vivant.js, chargé à la demande seulement s'il sert) ;
@@ -15,14 +15,23 @@ import { app } from './app.js';
 import { store } from './store.js';
 import { route } from './router.js';
 import { motionLevel, onTheme } from './theme.js';
-import { lumiereDuMonde, cleLumiere, TEINTES } from '../../../shared/lumiere.js';
+import { lumiereDuMonde as calculer, cleLumiere, TEINTES } from '../../../shared/lumiere.js';
 import { valeursTeintees, styleFixe, TOKENS } from './lumiere-logique.js';
+import { teinteEffet } from './fond-vivant-logique.js';
 
-export { lumiereDuMonde };
+let derniere = null; // dernière lumière appliquée (campagne affichée ou écran de table)
+/**
+ * Point de contact du lot 6 (lu par carte-vivante) : sans argument, la lumière de l'écran affiché (campagne ou écran
+ * de table ; valeur neutre, actif: false, hors campagne) ; avec les réglages d'une campagne, la sienne.
+ * @param {any} [settings]
+ */
+export function lumiereDuMonde(settings) { return settings === undefined ? (derniere || calculer(null)) : calculer(settings); }
+if (typeof globalThis !== 'undefined') /** @type {any} */ (globalThis).grimoireMonde = { lumiereDuMonde, lumiereCourante, etatFond: () => fond?.etat() || null };
 const CLE_TEINTE = 'gdg.lumiere';
 const CLE_FOND = 'gdg.fond';
 const CLE_LENT = 'gdg.fond.lent';
 const LENT_JOURS = 30;
+let echec = false; // le fond n'a pas pu s'animer pendant cette visite (pas de WebGL utilisable, contexte perdu, trop lent)
 const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const ecrire = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* stockage refusé */ } };
 
@@ -32,7 +41,7 @@ export function setTeinteVoulue(on) { ecrire(CLE_TEINTE, on ? null : 'off'); syn
 /** Réglage « Fond animé » : 'auto' (si l'appareil tient la cadence), 'on', 'off'. */
 export const FONDS = ['auto', 'on', 'off'];
 export const fondReglage = () => { const v = lire(CLE_FOND); return FONDS.includes(v) ? v : 'auto'; };
-export function setFondReglage(v) { ecrire(CLE_FOND, FONDS.includes(v) && v !== 'auto' ? v : null); if (v !== 'off') ecrire(CLE_LENT, null); synchroniser(); }
+export function setFondReglage(v) { ecrire(CLE_FOND, FONDS.includes(v) && v !== 'auto' ? v : null); if (v !== 'off') { ecrire(CLE_LENT, null); echec = false; } synchroniser(); }
 /** Appareil mesuré trop lent pour le fond animé (moins de 50 images par seconde même en qualité réduite), pour 30 jours. */
 export function fondLent() { const at = Number(lire(CLE_LENT)); return !!at && Date.now() - at < LENT_JOURS * 86400000; }
 export const marquerLent = () => ecrire(CLE_LENT, String(Date.now()));
@@ -49,9 +58,10 @@ export function fondAnime() {
   const r = fondReglage();
   if (r === 'off') return false;
   if (r === 'auto' && fondLent()) return false;
+  if (echec) return false;
   const c = /** @type {any} */ (navigator).connection;
   if (c?.saveData) return false; // économie de données demandée par l'appareil
-  if (/[?&]e2e\b/.test(location.search) && !/[?&]fond\b/.test(location.search)) return false; // tests : seulement sur demande
+  if (/[?&](e2e|mock)\b/.test(location.search) && !/[?&]fond\b/.test(location.search)) return false; // tests : seulement sur demande
   return webgl2();
 }
 
@@ -60,7 +70,7 @@ export function lumiereCourante() {
   const r = route();
   if (r?.name !== 'campaign' || !r.cid) return null;
   const c = store.get(`/api/campaigns/${r.cid}`);
-  return c?.settings ? lumiereDuMonde(c.settings) : null;
+  return c?.settings ? calculer(c.settings) : null;
 }
 
 let source = '';
@@ -75,10 +85,13 @@ function teinter(phase) {
   if (k === teinteActive) return;
   teinteActive = k;
   for (const n of [...TOKENS, 'texture']) body.style.removeProperty(`--${n}`);
+  root.style.removeProperty('background-color');
   if (!phase || !CSS.supports?.('color', 'oklch(from red l c h)')) return;
   const cs = getComputedStyle(root);
   const vals = valeursTeintees((n) => cs.getPropertyValue(n).trim(), TEINTES[phase], root.dataset.ambient === 'night');
   for (const [n, v] of Object.entries(vals || {})) body.style.setProperty(n, v);
+  // le fond de <html> (sous la matière du thème, et celui que mesurent les outils de contraste) suit la même teinte
+  if (vals?.['--bg']) root.style.setProperty('background-color', vals['--bg']);
 }
 /**
  * Applique une lumière : teinte des fonds (lm-on et data-lumiere sur <html>, valeurs sur <body>), et prévient
@@ -89,6 +102,7 @@ export function appliquerLumiere(l, src = 'campagne') {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   source = l ? src : '';
+  derniere = l || null;
   const teinte = !!l && l.actif && teinteVoulue();
   root.classList.toggle('lm-on', teinte);
   if (teinte) root.dataset.lumiere = l.phase; else delete root.dataset.lumiere;
@@ -100,6 +114,7 @@ export function appliquerLumiere(l, src = 'campagne') {
 // ------------------------------------------------------------ fond vivant (VP19) et météo de l'accueil (VP12)
 let fond = null; // module core/fond-vivant.js, une fois chargé
 let chargement = null;
+const repli = () => { echec = true; setTimeout(synchroniser, 0); }; // le fond n'a pas pu s'animer : version fixe
 /** Ce que le fond doit montrer sur l'écran affiché : null, { meteo } ou { famille }. */
 function voulu(l) {
   const r = route();
@@ -116,11 +131,39 @@ export function poserFond(v) {
   const anime = !!v && fondAnime();
   fixe(v?.meteo && !anime ? v.meteo : null);
   if (!anime) { fond?.arreter(); return; }
-  if (fond) { fond.montrer(v); return; }
+  if (fond) { fond.montrer(v, { repli }); return; }
   if (!chargement) {
     chargement = import('./fond-vivant.js').then((m) => { fond = m; return m; }).catch((e) => { console.error(e); chargement = null; return null; });
   }
-  chargement.then((m) => { if (m && fondAnime()) m.montrer(voulu(lumiereCourante()) || v); });
+  chargement.then((m) => { if (m && fondAnime()) m.montrer(voulu(lumiereCourante()) || v, { repli }); });
+}
+// couleurs réelles du thème (sRGB 0..255), lues sur <body> (là où la teinte est posée) par une sonde et un canvas d'un pixel
+let sonde = null, c2d = null;
+function rgbDe(prop) {
+  if (!document.body) return null;
+  sonde ||= document.createElement('i');
+  sonde.style.cssText = `position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;color:var(${prop})`;
+  document.body.appendChild(sonde);
+  const css = getComputedStyle(sonde).color;
+  sonde.remove();
+  c2d ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (!c2d) return null;
+  c2d.fillStyle = '#010203';
+  c2d.fillStyle = css;
+  if (c2d.fillStyle === '#010203') return null; // couleur que le canvas ne sait pas lire
+  c2d.clearRect(0, 0, 1, 1);
+  c2d.fillRect(0, 0, 1, 1);
+  const d = c2d.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2]];
+}
+/**
+ * Couleurs d'un effet du fond (mode de fond-vivant-logique.js) et son opacité la plus forte sur le thème affiché : le
+ * texte posé sur le fond de page (--bg-ink, --bg-muted) garde son contraste (jamais sous AA, au plus 20 % de perte).
+ * @param {string} mode
+ */
+export function couleursEffet(mode) {
+  const fond = rgbDe('--bg');
+  return teinteEffet(mode, fond, [rgbDe('--bg-ink'), rgbDe('--bg-muted')].filter(Boolean), document.documentElement.dataset.dark === 'true');
 }
 function fixe(effet) {
   let el = document.getElementById('fv-fixe');
@@ -131,10 +174,12 @@ function fixe(effet) {
     el.setAttribute('aria-hidden', 'true');
     document.body.prepend(el);
   }
-  if (el.dataset.meteo === effet.genre && el.dataset.f === String(effet.force)) return;
+  const k = `${effet.genre}|${effet.force}|${effet.vent}|${teinteActive}|${document.documentElement.className}|${source}`;
+  if (el.dataset.k === k) return;
+  el.dataset.k = k;
   el.dataset.meteo = effet.genre;
-  el.dataset.f = String(effet.force);
-  el.style.cssText = `position:fixed;inset:0;z-index:-1;pointer-events:none;${styleFixe(effet)}`;
+  const t = couleursEffet(effet.genre);
+  el.style.cssText = `position:fixed;inset:0;z-index:-1;pointer-events:none;${styleFixe(effet, t.c.map((x) => x * 255), t.a, source === 'tv')}`;
 }
 
 /** Une passe après chaque rendu : lumière de la campagne affichée et fond de l'écran. */
@@ -155,5 +200,5 @@ export function installerLumiere() {
   const prev = app.onRendered;
   app.onRendered = (main) => { try { prev?.(main); } finally { try { synchroniser(); } catch (e) { console.error(e); } } };
   // thème ou ambiance de nuit changés : la teinte se recalcule sur les nouveaux jetons
-  onTheme(() => { teinteActive = '-'; const r = document.documentElement; teinter(r.classList.contains('lm-on') ? r.dataset.lumiere || '' : ''); });
+  onTheme(() => { teinteActive = '-'; const r = document.documentElement; teinter(r.classList.contains('lm-on') ? r.dataset.lumiere || '' : ''); synchroniser(); });
 }

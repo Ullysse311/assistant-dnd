@@ -60,17 +60,26 @@ export function effetDe(meteo) {
   if (meteo.ciel === 'fog') return { genre: 'brume', force: 0.6, vent };
   return { genre: null, force: 0, vent };
 }
+/** Le temps du jour en un mot (clair, nuageux, couvert, brume, pluie, orage, neige, neige-fondue). */
+export const METEOS = ['clair', 'nuageux', 'couvert', ...EFFETS];
+export function motMeteo(temps) {
+  if (!temps) return 'clair';
+  const e = effetDe(temps).genre;
+  return e || (temps.ciel === 'cloudy' ? 'nuageux' : temps.ciel === 'overcast' ? 'couvert' : 'clair');
+}
 
 /**
  * Lumière et météo du monde d'une campagne, d'après ses réglages (settings de GET /api/campaigns/:cid, ou de la ligne
  * campaigns côté serveur). Toujours un objet complet :
  * { v, actif, minute, phase, moment, lumiere, soleil, teinte: { h, c, force }, voile: { r, g, b, a },
- *   meteo: null | { ciel, precip: null | { kind, level }, vent, temp }, effet: { genre, force, vent } }
+ *   meteo: 'clair' | 'nuageux' | 'couvert' | 'brume' | 'pluie' | 'orage' | 'neige' | 'neige-fondue',
+ *   temps: null | { ciel, precip: null | { kind, level }, vent, temp }, effet: { genre, force, vent } }
  * - actif : la campagne suit le temps de jeu (horloge réglée) ; faux = valeurs neutres (midi, temps clair) ;
  * - phase : night | dawn | morning | midday | afternoon | dusk | evening ; moment : nuit | aube | jour | crepuscule ;
  * - lumiere : bright | dim | darkness (la lumière du dehors des règles) ; soleil : part de jour continue 0..1 ;
  * - teinte : teinte légère de l'interface ; voile : teinte proposée pour une carte (plus marquée) ;
- * - meteo / effet : le temps du jour réglé par le MJ (null s'il n'y en a pas pour aujourd'hui).
+ * - meteo : le temps du jour en un mot (« clair » sans temps réglé) ; temps : son détail (null s'il n'y en a pas pour
+ *   aujourd'hui) ; effet : ce qu'il faut en montrer (pluie, neige, brume…), avec sa force et le vent.
  * @param {any} settings
  */
 export function lumiereDuMonde(settings) {
@@ -79,7 +88,7 @@ export function lumiereDuMonde(settings) {
   const minute = actif ? mod(int(clock.minute, 480), DAY) : 12 * 60;
   const phase = actif ? phaseOf(minute) : 'midday';
   const today = actif ? currentDay({ day: int(clock.day, 0) }, settingsDate(settings), settingsCal(settings)) : 0;
-  const meteo = actif ? meteoDuJour(clock, today) : null;
+  const temps = actif ? meteoDuJour(clock, today) : null;
   return {
     v: LUMIERE_V,
     actif,
@@ -90,8 +99,9 @@ export function lumiereDuMonde(settings) {
     soleil: actif ? soleilDe(minute) : 1,
     teinte: { ...TEINTES[phase] },
     voile: { ...VOILES[phase] },
-    meteo,
-    effet: effetDe(meteo),
+    meteo: motMeteo(temps),
+    temps,
+    effet: effetDe(temps),
   };
 }
 /** Clé courte d'une lumière (pour savoir si elle a changé). */

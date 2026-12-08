@@ -1,0 +1,163 @@
+# -*- coding: utf-8 -*-
+"""3.1 (lot 6, chantier monde-atlas) contre le VRAI serveur (run.py --real) : lumière et météo du monde (VP12), fond
+animé par thème (VP19), monde qui avance entre les sessions (MJ4), atlas à plusieurs niveaux (MJ5), documents à révéler
+par morceaux (MJ10). Filtre commun : « monde-atlas »."""
+import re
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast
+
+TOP = 'dialog.sheet[open]'
+
+# contraste des jetons de fond (teintés sur <body>) et de leurs textes, mesuré dans la page (canvas d'un pixel)
+CONTRASTES = r"""() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true });
+  const i = document.createElement('i'); document.body.appendChild(i);
+  const rgb = (p) => { i.style.color = `var(${p})`; const c = getComputedStyle(i).color; g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const k = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };
+  const out = { bgInk: k('--bg-ink', '--bg'), ink: k('--ink', '--surface'), ink2: k('--ink', '--surface2'), muted: k('--muted', '--surface') };
+  i.remove(); return out;
+}"""
+
+
+def clean(p):
+    p.errors[:] = [e for e in p.errors if 'fonts.g' not in e and 'Content Security Policy' not in e and 'status of 401' not in e]
+
+
+def api(p, method, path, body=None):
+    return p.evaluate('''async ([m, u, b]) => { const r = await fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: b ? JSON.stringify(b) : undefined });
+      return { status: r.status, body: await r.json().catch(() => null) }; }''', [method, path, body])
+
+
+def gm_and_player(b, w_gm=1366, w_pl=390, reduced=True, query=''):
+    cn, pn = new_page(b, w=w_gm, h=900, real=True, lang='en')
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    cj, pj = new_page(b, w=w_pl, h=844, real=True, lang='fr', reduced=reduced, query=query)
+    login(pj, 'julien')
+    pj.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000); settle(pj, 400)
+    return cn, pn, cj, pj, cid
+
+
+@test('monde-atlas · lumière : la nuit teinte l’accueil (contraste AA) ; la pluie choisie par le MJ tombe sur l’accueil et l’écran de table', real=True)
+def t_lumiere(b):
+    cn, pn, cj, pj, cid = gm_and_player(b)
+    B = f'/api/campaigns/{cid}'
+    before = api(pn, 'GET', B)['body']['settings']
+    tok = None
+    try:
+        # midi : la campagne suit le temps de jeu, aucune teinte
+        r = api(pn, 'PATCH', B, {'settings': {'gameDate': None, 'clock': {'day': 40, 'minute': 12 * 60}}})
+        assert r['status'] == 200, r
+        go(pj, f'#/c/{cid}/dashboard')
+        pj.wait_for_selector('.view-dashboard', timeout=8000)
+        pj.wait_for_function("document.documentElement.dataset.lumiere === 'midday'", timeout=6000)
+        assert pj.evaluate("document.body.style.getPropertyValue('--bg')") == '', 'midi : pas de teinte'
+        assert pj.evaluate('grimoireMonde.lumiereDuMonde().moment') == 'jour'
+        shot(pj, 'monde-lumiere-midi-390')
+        # 23 h : la nuit tombe chez le joueur (temps réel), fonds teintés à clarté égale, contraste AA partout
+        api(pn, 'PATCH', B, {'settings': {'clock': {'day': 40, 'minute': 23 * 60}}})
+        pj.wait_for_function("document.documentElement.dataset.lumiere === 'night'", timeout=8000); settle(pj, 300)
+        assert 'color-mix' in pj.evaluate("document.body.style.getPropertyValue('--bg')")
+        l = pj.evaluate('grimoireMonde.lumiereDuMonde()')
+        assert l['moment'] == 'nuit' and l['phase'] == 'night' and l['meteo'] == 'clair' and l['actif'], l
+        k = pj.evaluate(CONTRASTES)
+        assert all(v >= 4.5 for v in k.values()), k
+        bad = low_contrast(pj)
+        assert not bad, bad
+        shot(pj, 'monde-lumiere-nuit-390')
+        # le MJ choisit le temps : pluie forte (Temps et voyage → Choisir le temps)
+        go(pn, f'#/c/{cid}/voyage')
+        pn.wait_for_selector('[data-key="tmcard"] [data-a="tm-choose"]', timeout=10000); settle(pn, 300)
+        pn.click('[data-key="tmcard"] [data-a="tm-choose"]')
+        d = pn.locator(TOP).last
+        d.locator('#f-precip').select_option('rain:heavy'); d.locator('#f-wind').select_option('windy')
+        d.locator('[data-ok]').click(); settle(pn, 900)
+        w = api(pn, 'GET', B)['body']['settings']['clock']['weather']
+        assert w['precip'] == {'kind': 'rain', 'level': 'heavy'} and w['chosen'] and w['day'] == 40, w
+        assert pn.locator('[data-key="tm-wtext"]').count() == 1
+        # chez le joueur (animations réduites) : la pluie fixe sur l'accueil, et seulement sur l'accueil
+        pj.wait_for_selector('#fv-fixe[data-meteo="pluie"]', state='attached', timeout=8000)
+        assert pj.evaluate('grimoireMonde.lumiereDuMonde().meteo') == 'pluie'
+        assert pj.locator('canvas#fv').count() == 0, 'animations réduites : aucun fond animé'
+        k = pj.evaluate(CONTRASTES)
+        assert all(v >= 4.5 for v in k.values()), k
+        bad = low_contrast(pj)
+        assert not bad, bad
+        no_overflow(pj, 'accueil sous la pluie')
+        shot(pj, 'monde-pluie-accueil-390')
+        go(pj, f'#/c/{cid}/wiki'); settle(pj, 400)
+        assert pj.locator('#fv-fixe').count() == 0, 'la pluie ne tombe que sur l’accueil'
+        go(pj, f'#/c/{cid}/dashboard'); pj.wait_for_selector('#fv-fixe', state='attached', timeout=6000)
+        # écran de table : lumière et pluie venues du serveur (état « monde »)
+        tok = api(pn, 'POST', B + '/display-tokens', {'label': 'Monde'})['body']
+        ct, tv = new_page(b, w=1920, h=1080, real=True, lang='fr', hash='#/tv/' + tok['token'])
+        try:
+            st = api(tv, 'GET', f"/api/display/{tok['token']}")['body']
+            assert st['monde']['phase'] == 'night' and st['monde']['effet']['genre'] == 'pluie', st.get('monde')
+            tv.wait_for_selector('#fv-fixe[data-meteo="pluie"]', state='attached', timeout=8000)
+            tv.wait_for_function("document.documentElement.dataset.lumiere === 'night'", timeout=6000)
+            shot(tv, 'monde-pluie-tv-1920')
+            clean(tv); assert_clean(tv, 'écran de table')
+        finally:
+            ct.close()
+        # « Lumière du monde » coupée sur cet appareil (Réglages → Apparence) : plus de teinte
+        go(pj, f'#/c/{cid}/settings/apparence')
+        pj.wait_for_selector('[data-a="lm-teinte"]', timeout=8000)
+        pj.click('label:has([data-a="lm-teinte"])'); settle(pj, 300)
+        assert pj.evaluate("document.body.style.getPropertyValue('--bg')") == ''
+        assert not pj.evaluate("document.documentElement.classList.contains('lm-on')")
+        for p, label in ((pn, 'MJ'), (pj, 'joueur')):
+            clean(p); assert_clean(p, label)
+    finally:
+        if tok:
+            api(pn, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+        api(pn, 'PATCH', B, {'settings': {'clock': before.get('clock'), 'gameDate': before.get('gameDate')}})
+        cn.close(); cj.close()
+
+
+@test('monde-atlas · fond animé : vivant sur l’accueil (WebGL, couleurs sûres), coupé par les animations réduites et par le réglage', real=True)
+def t_fond(b):
+    cj, pj = new_page(b, w=1366, h=900, real=True, lang='fr', reduced=False, query='?e2e=1&fond')
+    login(pj, 'julien')
+    pj.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000); settle(pj, 400)
+    cid = pj.evaluate("location.hash.split('/')[2]")
+    try:
+        go(pj, f'#/c/{cid}/dashboard')
+        pj.wait_for_selector('.view-dashboard', timeout=8000)
+        gl2 = pj.evaluate("!!document.createElement('canvas').getContext('webgl2')")
+        if gl2:
+            pj.wait_for_selector('canvas#fv', state='attached', timeout=8000)
+            pj.wait_for_function('() => document.documentElement.dataset.fond', timeout=6000)
+            e = pj.evaluate('grimoireMonde.etatFond()')
+            fam = pj.evaluate('document.documentElement.dataset.famille')
+            assert e['actif'] and e['mode'], e
+            assert 0 < e['alpha'] <= 0.55, e
+            # derrière tout : position fixe, z-index -1, ne capte aucun clic
+            css = pj.evaluate("(() => { const s = getComputedStyle(document.getElementById('fv')); return [s.position, s.zIndex, s.pointerEvents]; })()")
+            assert css == ['fixed', '-1', 'none'], css
+            pj.wait_for_timeout(3200)  # mesure des images par seconde (2,5 s)
+            e = pj.evaluate('grimoireMonde.etatFond()')
+            print(f"    fond « {e['mode']} » ({fam}) : {e['ips']} i/s, qualité {e['qualite']}, opacité {e['alpha']}")
+            bad = low_contrast(pj)
+            assert not bad, bad
+            shot(pj, f'monde-fond-{fam}-1366')
+        else:
+            assert pj.locator('canvas#fv').count() == 0
+        # animations réduites (réglage de l'appareil) : plus de fond animé
+        pj.evaluate("window.__GDG.prefs.setUserPrefs({ motion: 'reduced' })"); settle(pj, 500)
+        assert pj.locator('canvas#fv').count() == 0, 'animations réduites : le fond animé est coupé'
+        assert not pj.evaluate('document.documentElement.dataset.fond')
+        pj.evaluate("window.__GDG.prefs.setUserPrefs({ motion: 'normal' })"); settle(pj, 500)
+        if gl2:
+            pj.wait_for_selector('canvas#fv', state='attached', timeout=6000)
+        # réglage « Fond animé » : Coupé
+        go(pj, f'#/c/{cid}/settings/apparence')
+        pj.wait_for_selector('input[name="lm-fond"][value="off"]', state='attached', timeout=8000)
+        pj.click('label:has(input[name="lm-fond"][value="off"])'); settle(pj, 300)
+        go(pj, f'#/c/{cid}/dashboard'); settle(pj, 600)
+        assert pj.locator('canvas#fv').count() == 0, 'réglage Coupé'
+        clean(pj); assert_clean(pj, 'joueur')
+    finally:
+        pj.evaluate("localStorage.removeItem('gdg.fond')")
+        cj.close()

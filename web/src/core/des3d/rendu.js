@@ -10,6 +10,7 @@ import { maillage } from './geometrie.js';
 import { texteEtiquette, souligne } from './plan.js';
 import { quatMat } from './physique.js';
 import { SYMBOLES } from '../../../../shared/des-symboles.js';
+import { contexteGl, programme, uniformes, liberer } from './gl.js';
 
 const STYLES = { solid: 0, marble: 1, pearl: 2, metal: 3, glass: 4, starry: 5 };
 const ENGRAVE = { classic: 0, deep: 1, hollow: 2, raised: 3 };
@@ -174,17 +175,11 @@ function makeAtlas(font) {
  * alpha, shadow }] }.
  */
 export function creerRendu(canvas, { font = 'Bitter, Georgia, serif' } = {}) {
-  let gl = null;
-  try { gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false, stencil: true, powerPreference: 'low-power' }); } catch (e) { gl = null; }
+  // 3.1 (lot 6) : contexte et programme par le petit socle partagé (des3d/gl.js), aussi utilisé par le fond vivant
+  const gl = contexteGl(canvas, { alpha: true, antialias: true, premultipliedAlpha: false, stencil: true, powerPreference: 'low-power' });
   if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'programme');
-  const U = {};
-  for (const n of ['uModel', 'uViewProj', 'uShadow', 'uPass', 'uColor', 'uFace', 'uInk', 'uEye', 'uLight', 'uStyle', 'uAlpha', 'uDim', 'uGlow', 'uGlowColor', 'uAtlas', 'uEngrave', 'uHas2', 'uColor2']) U[n] = gl.getUniformLocation(prog, n);
+  const prog = programme(gl, VS, FS);
+  const U = uniformes(gl, prog, ['uModel', 'uViewProj', 'uShadow', 'uPass', 'uColor', 'uFace', 'uInk', 'uEye', 'uLight', 'uStyle', 'uAlpha', 'uDim', 'uGlow', 'uGlowColor', 'uAtlas', 'uEngrave', 'uHas2', 'uColor2']);
   const atlas = makeAtlas(font);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -285,7 +280,7 @@ export function creerRendu(canvas, { font = 'Bitter, Georgia, serif' } = {}) {
     for (const m of meshes.values()) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); }
     meshes.clear();
     gl.deleteTexture(tex); gl.deleteProgram(prog);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    liberer(gl);
   }
   return { gl, draw, resize, destroy, get dpr() { return dpr; }, lost: () => gl.isContextLost() };
 }
