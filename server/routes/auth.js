@@ -55,7 +55,8 @@ export default function (router, ctx) {
     res.json({ user: withMfa(ctx, u) });
   });
 
-  router.get('/me', user, (req, res) => res.json({ user: withMfa(ctx, req.user), campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
+  // 3.2 (AD4) : adminRoles = rôles délégués du compte (portées, campagnes modérées), null sinon
+  router.get('/me', user, (req, res) => res.json({ user: { ...withMfa(ctx, req.user), adminRoles: admin.myRoles(ctx, req.user) }, campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
   router.patch('/me', user, (req, res) => res.json({ user: withMfa(ctx, users.updateProfile(ctx, req.user.id, req.body || {})) }));
   router.post('/me/password', loginLimit, user, (req, res) => {
     users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);

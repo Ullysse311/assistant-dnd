@@ -15,6 +15,7 @@ import { checkSettings } from './campaigns.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
 import { usage } from './quotas.js';
 import { campaignFacts } from './dashboard.js';
+import { aPortee, rolesDe, estAdministration, PORTEES, MODERATION, ROLES_DELEGUES } from '../lib/roles-admin.js';
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
 export function needConfirm(body) {
@@ -58,11 +59,13 @@ export function revokeIssued(ctx, userId, { adminOnly = false } = {}) {
       : ctx.db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(userId).changes,
   }))();
 }
-/** Un secret émis par `createdBy` vaut-il encore ? (NULL : ligne de commande ou démarrage, toujours valable.) */
+/**
+ * Un secret émis par `createdBy` vaut-il encore ? (NULL : ligne de commande ou démarrage, toujours valable.)
+ * 3.2 (AD4) : un co-administrateur « comptes » émet aussi des liens de réinitialisation ; le lien tombe avec son rôle.
+ */
 export function issuerStillAdmin(ctx, createdBy) {
   if (!createdBy) return true;
-  const u = ctx.db.prepare('SELECT is_admin, disabled FROM users WHERE id = ?').get(createdBy);
-  return !!u && !!u.is_admin && !u.disabled;
+  return aPortee(ctx, createdBy, 'comptes');
 }
 
 // ------------------------------------------------------------ lecture
@@ -293,11 +296,12 @@ export function removeMember(ctx, admin, campaignId, userId) {
 }
 
 /** Révoque n'importe quelle invitation encore utilisable (référence = début du hachage). */
-export function revokeInvite(ctx, admin, ref) {
+export function revokeInvite(ctx, admin, ref, { voit = () => true } = {}) {
   const r = String(ref || '');
   if (!/^[0-9a-f]{12}$/.test(r)) throw notFound('Invitation introuvable ou déjà utilisée.');
   const i = ctx.db.prepare('SELECT i.*, c.name AS campaign_name FROM invites i LEFT JOIN campaigns c ON c.id = i.campaign_id WHERE substr(i.token_hash, 1, 12) = ? AND i.used_at IS NULL').get(r);
-  if (!i) throw notFound('Invitation introuvable ou déjà utilisée.');
+  // 3.2 (AD4) : un modérateur ne voit (et ne révoque) que les invitations de ses campagnes
+  if (!i || !voit(i.campaign_id)) throw notFound('Invitation introuvable ou déjà utilisée.');
   ctx.db.prepare('DELETE FROM invites WHERE token_hash = ?').run(i.token_hash);
   logAdmin(ctx, admin.id, 'invite_revoked', { campaignId: i.campaign_id, detail: { ref: r, role: i.role, makeAdmin: !!i.make_admin, campaignName: i.campaign_name || null, note: i.note || '' } });
   return { ok: true };
@@ -325,3 +329,68 @@ export function createCampaign(ctx, admin, { name, settings = {}, gmUserId } = {
   logAdmin(ctx, admin.id, 'campaign_created', { targetUserId: gm.id, campaignId: id, detail: { campaignName: nm, ...who(gm) } });
   return { id, name: nm, createdAt: t, gmUserId: gm.id, settings: parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(id).settings) };
 }
+
+// ------------------------------------------------------------ 3.2 (lot 8, AD4) : rôles délégués
+
+/** Comptes qui ont un rôle délégué, avec leurs portées et les campagnes qu'ils modèrent (administrateur complet seulement). */
+export function listRoles(ctx) {
+  const rows = ctx.db.prepare(`SELECT r.user_id AS uid, r.role, r.campaign_id AS cid, c.name AS campaignName, r.granted_at AS grantedAt, g.display_name AS grantedByName,
+      u.username, u.display_name AS displayName, u.disabled
+    FROM admin_roles r JOIN users u ON u.id = r.user_id LEFT JOIN campaigns c ON c.id = r.campaign_id LEFT JOIN users g ON g.id = r.granted_by
+    WHERE u.deleted_at IS NULL ORDER BY u.display_name COLLATE NOCASE, r.role`).all();
+  const by = new Map();
+  for (const r of rows) {
+    if (!by.has(r.uid)) by.set(r.uid, { userId: r.uid, username: r.username, displayName: r.displayName, disabled: !!r.disabled, portees: [], campagnes: [], grantedAt: r.grantedAt, grantedByName: r.grantedByName || null });
+    const x = by.get(r.uid);
+    if (r.role === MODERATION && r.cid) x.campagnes.push({ id: r.cid, name: r.campaignName || '' });
+    else if (PORTEES.includes(r.role) && !r.cid) x.portees.push(r.role);
+    if (r.grantedAt > x.grantedAt) x.grantedAt = r.grantedAt;
+  }
+  for (const x of by.values()) x.portees = PORTEES.filter((p) => x.portees.includes(p));
+  return { items: [...by.values()], portees: PORTEES, roles: ROLES_DELEGUES };
+}
+
+/**
+ * Remplace les rôles délégués d'un compte : `portees` (parmi PORTEES) et `campagnes` (campagnes modérées). Listes
+ * vides : plus aucun rôle. Jamais pour un administrateur complet (il a déjà tout) ni pour soi-même.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {string} userId
+ * @param {{ portees?: any, campagnes?: any }} input
+ */
+export function setRoles(ctx, admin, userId, { portees = [], campagnes = [] } = {}) {
+  const u = userRow(ctx, userId);
+  if (u.id === admin.id) throw forbidden('Tu ne peux pas changer tes propres rôles.');
+  if (u.is_admin) throw bad('Ce compte est déjà administrateur : il a tous les droits.', 'already_admin');
+  if (u.disabled) throw bad('Ce compte est bloqué.');
+  if (!Array.isArray(portees) || !Array.isArray(campagnes) || portees.length > 10 || campagnes.length > 50) throw bad('Rôles invalides.');
+  const ps = [...new Set(portees.map((p) => oneOf(p, PORTEES, { name: 'portée' })))];
+  const cs = [...new Set(campagnes.map((c) => String(c || '')))];
+  const known = cs.length ? new Map(ctx.db.prepare(`SELECT id, name FROM campaigns WHERE id IN (${cs.map(() => '?').join(',')})`).all(...cs).map((c) => [c.id, c.name])) : new Map();
+  for (const c of cs) if (!known.has(c)) throw notFound('Campagne introuvable.');
+  const before = rolesDe(ctx, u.id);
+  const t = now();
+  ctx.db.transaction(() => {
+    ctx.db.prepare('DELETE FROM admin_roles WHERE user_id = ?').run(u.id);
+    const ins = ctx.db.prepare('INSERT INTO admin_roles (user_id, role, campaign_id, granted_by, granted_at) VALUES (?, ?, ?, ?, ?)');
+    for (const p of ps) ins.run(u.id, p, null, admin?.id || null, t);
+    for (const c of cs) ins.run(u.id, MODERATION, c, admin?.id || null, t);
+  })();
+  const after = rolesDe(ctx, u.id);
+  // un rôle retiré : ses liens de réinitialisation et invitations en attente qui n'ont plus d'émetteur valable tombent
+  // d'eux-mêmes (issuerStillAdmin, campaigns.inviteIssuerOk) ; ses connexions ne sont pas coupées (il reste membre)
+  const action = !ps.length && !cs.length ? 'admin_roles_removed' : (before.portees.length || before.campagnes.length) ? 'admin_roles_changed' : 'admin_roles_granted';
+  logAdmin(ctx, admin.id, action, { targetUserId: u.id, detail: { ...who(u), portees: after.portees, campagnes: cs.map((c) => known.get(c)), avant: before.portees } });
+  ctx.hub?.dropUserEverywhere?.(u.id); // son menu se relit (le flux se reconnecte seul)
+  return { ok: true, userId: u.id, ...after };
+}
+
+/** Rôles délégués d'un compte, pour son propre client (`/me`) : portées et campagnes modérées (identifiant, nom). */
+export function myRoles(ctx, user) {
+  if (!user || user.isAdmin) return null;
+  const r = rolesDe(ctx, user.id);
+  if (!r.portees.length && !r.campagnes.length) return null;
+  const names = r.campagnes.length ? new Map(ctx.db.prepare(`SELECT id, name FROM campaigns WHERE id IN (${r.campagnes.map(() => '?').join(',')})`).all(...r.campagnes).map((c) => [c.id, c.name])) : new Map();
+  return { portees: r.portees, campagnes: r.campagnes.map((id) => ({ id, name: names.get(id) || '' })) };
+}
+export { estAdministration };
