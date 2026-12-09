@@ -113,3 +113,18 @@ test('saison : le MJ lit avec ses droits (PNJ du MJ compris) ; invité ; année 
   assert.ok(n, 'notification « season » reçue');
   assert.equal(n.payload.year, y);
 });
+
+test('butin : un objet non identifié ne garde ni rareté, ni règle liée, ni fiche, quel que soit le client (VP27)', async () => {
+  const items = [
+    { name: 'Épée longue', qty: 1, rarity: 'rare', srd: { kind: 'item', id: 'longsword' } },
+    { name: 'Fiole trouble', qty: 1, unknown: true, rarity: 'legendary', srd: { kind: 'item', id: 'CANARI-SRD' }, entryId: 'CANARI-FICHE', srdName: 'CANARI-NOM' },
+  ];
+  const l = (await P.gm.post(`${B}/entries`, { type: 'loot', title: 'Coffre du gué', visibility: 'group', data: { coins: { gp: 30 }, items } })).body;
+  const vu = (await P.julien.get(`${B}/entries/${l.id}`)).body;
+  assert.equal(vu.data.items[0].rarity, 'rare', 'un objet identifié garde sa rareté');
+  assert.deepEqual(vu.data.items[1], { name: 'Fiole trouble', qty: 1, unknown: true });
+  // une modification qui tenterait de remettre le secret le perd aussi
+  const m = await P.gm.patch(`${B}/entries/${l.id}`, { data: { ...vu.data, items: [vu.data.items[0], { ...items[1] }] } });
+  assert.equal(m.status, 200);
+  assert.doesNotMatch(JSON.stringify((await P.julien.get(`${B}/entries/${l.id}`)).body), CANARI);
+});

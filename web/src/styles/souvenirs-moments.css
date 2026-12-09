@@ -77,6 +77,8 @@
 
 /* version fixe : tout est posé, rien ne bouge */
 .ssm-fixed, .ssm-fixed *, .ssm-fixed *::before, .ssm-fixed *::after { animation: none !important; transition: none !important; }
+.ssm-fixed { pointer-events: none; background: color-mix(in oklch, var(--bg) 55%, transparent); }
+.ssm-fixed .ssm-in { pointer-events: auto; padding: 18px; border-radius: calc(var(--radius, 8px) + 4px); background: color-mix(in oklch, var(--bg) 92%, transparent); box-shadow: var(--elev-3, var(--shadow)); }
 @media (prefers-reduced-motion: reduce) { .ssm, .ssm *, .ssm *::before, .ssm *::after { animation: none !important; transition: none !important; } .ssm .ssm-obj, .ssm .ssm-cachet { opacity: 1; transform: none; } }
 @media (forced-colors: active) { .ssm-cachet { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 2px CanvasText; } .ssm-obj { border: 1px solid CanvasText; } }
 

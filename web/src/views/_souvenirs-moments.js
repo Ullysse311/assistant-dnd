@@ -24,10 +24,11 @@ let cur = null; // { el, timers, onKey, retour }
 
 function fermer() {
   if (!cur) return;
-  const { el, timers, onKey, retour } = cur;
+  const { el, timers, onKey, onDown, retour } = cur;
   cur = null;
   for (const x of timers) clearTimeout(x);
   document.removeEventListener('keydown', onKey, true);
+  if (onDown) document.removeEventListener('pointerdown', onDown, true);
   el.classList.add('ssm-out');
   setTimeout(() => el.remove(), el.classList.contains('ssm-fixed') ? 0 : 320);
   try { retour?.focus?.({ preventScroll: true }); } catch (e) { /* élément parti */ }
@@ -47,7 +48,8 @@ function calque(cls, m, { labelId }) {
   const el = document.createElement('div');
   el.className = `ssm ${cls} ssm-${m}`;
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
+  // version fixe : posée sans bloquer l'écran (un toucher ailleurs la ferme ET atteint ce qu'il visait, « Annuler » compris)
+  el.setAttribute('aria-modal', m === 'fixed' ? 'false' : 'true');
   el.setAttribute('aria-labelledby', labelId);
   const retour = document.activeElement;
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); } };
@@ -57,8 +59,10 @@ function calque(cls, m, { labelId }) {
     if (!x || x.closest('[data-ssm-souvenir]')) return;
     if (x.closest('[data-ssm-close]') || !x.closest('.ssm-in') || m === 'big') fermer();
   });
+  const onDown = m === 'fixed' ? (e) => { const x = e.target instanceof Element ? e.target : null; if (!x || !x.closest('.ssm-in')) fermer(); } : null;
+  if (onDown) document.addEventListener('pointerdown', onDown, true);
   document.body.appendChild(el);
-  cur = { el, timers: [], onKey, retour };
+  cur = { el, timers: [], onKey, onDown, retour };
   setTimeout(() => el.querySelector('[data-ssm-close]')?.focus({ preventScroll: true }), 40);
   return el;
 }

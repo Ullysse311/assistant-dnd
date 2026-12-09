@@ -128,7 +128,7 @@ export function miseEnPage(c, { mesure, kind = 'crit' } = {}) {
   const texte = (t, taille, police, couleur, o = {}) => ops.push({ op: 'texte', x: cx, y, texte: t, taille, police, couleur, align: 'center', ...o });
   if (c.surtitre) { texte(c.surtitre.toUpperCase(), 30, 'corps', 'accent', { espace: 4 }); y += 34; }
   ops.push({ op: 'filet', x1: cx - 180, x2: cx + 180, y, couleur: 'or' });
-  y += 90;
+  y += 100;
   if (c.titre) {
     const m = (s) => (x) => mesure(x, s, 'titre');
     const taille = tailleQuiTient(c.titre, w, 2, { max: 96, min: 48 }, (x, s) => m(s)(x));
@@ -138,7 +138,7 @@ export function miseEnPage(c, { mesure, kind = 'crit' } = {}) {
   if (c.grand) {
     y += 230;
     texte(c.grand, c.grand.length > 3 ? 220 : 300, 'num', 'accent', { gras: true, grave: true });
-    y += 70;
+    y += 110; // place des chiffres elzéviriens (le 5, le 9 descendent sous la ligne dans certaines polices de thème)
   } else {
     // pas de grand nombre : le cachet prend la place, au centre
     ops.push({ op: 'cachet', x: cx, y: y + 150, r: 120, embleme: EMBLEME[kind] || 'laurel' });

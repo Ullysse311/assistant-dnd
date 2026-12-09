@@ -33,7 +33,7 @@ export function cartesSaison(s, { t, fmtNum = String, fmtSpan = (m) => `${m} min
   if (s.sessions.last && s.sessions.last.id !== s.sessions.first?.id) lignesS.push(t('ss.sessions.last', { title: s.sessions.last.title }));
   out.push({ id: 'sessions', kicker: t('ss.sessions.kicker'), title: t('ss.sessions.title'), big: fmtNum(nb), sub: t('ss.card.season.sessions', { n: nb }), lines: lignesS, souvenir: null });
   if (s.dice?.d20) {
-    const lines = [t('ss.dice.nat1', { n: s.dice.nat1 || 0 }), t('ss.dice.rolls', { n: s.dice.rolls || 0 })];
+    const lines = [...(s.dice.nat1 ? [t('ss.dice.nat1', { n: s.dice.nat1 })] : []), t('ss.dice.rolls', { n: s.dice.rolls || 0 })];
     for (const c of (s.crits || []).filter((x) => x.nat20).slice(0, 4)) lines.push(t('ss.dice.who', { name: c.name, n: c.nat20 }));
     out.push({ id: 'dice', kicker: t('ss.dice.kicker'), title: t('ss.dice.title'), big: fmtNum(s.dice.nat20 || 0), sub: t('ss.dice.nat20', { n: s.dice.nat20 || 0 }), lines, souvenir: null });
   }
