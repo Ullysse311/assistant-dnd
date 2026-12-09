@@ -209,6 +209,7 @@ export const cas = [
     attendu: 'L’appli ne lance rien sur l’hôte ; réservé à l’administrateur ; notes affichées en texte échappé ; la page se relit seule pendant une mise à jour',
     elements: [
       'route:GET /admin/maj',
+      'aide:mise-a-jour-appli',
     ],
     verifie_par: [
       'QA4',

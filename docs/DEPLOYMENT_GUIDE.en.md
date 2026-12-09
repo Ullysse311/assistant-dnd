@@ -914,6 +914,14 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 - One trial at a time: starting another one replaces the previous one, copy of the data included. After a server reboot, the trial stays stopped (run `essai` again).
 - The trial takes about 1 GB of disk (image and copy): the script asks for 3 GB free. Erase it when you are done (`essai --effacer`); `etat` and `deployer` remind you as long as it exists.
 - Installation without Docker (§ 14): no trial environment.
+
+**Trial on a pseudonymised copy (3.2).** With `--pseudonymiser` ("pseudonymise"), the copy is transformed **before anything starts** by `scripts/pseudonymiser.mjs` (run in the trial image, without network): usernames, display names and addresses of the accounts replaced by pseudonyms (`joueur-…`, made-up first name, `…@essai.invalid`), players' names replaced wherever they appear (shared texts, logs), private texts (private notes and their versions, whispered messages, safety limits and feedback, gift and roll-request notes) replaced by a dummy text of the same shape, sessions, tokens, keys, codes and subscriptions erased, search indexes rebuilt, file rewritten without free pages. The production secret is not copied (the trial creates its own). You can thus test on real volumes without exposing the players. It is **deterministic** (same pseudonyms from one trial to the next, thanks to a key kept on the server in `/var/lib/grimoire-pseudonymes/cle`, root only, never copied) and **irreversible** (no mapping table). Nobody can log in with their password: the summary gives the pseudonymous usernames of the administrators, and `sudo docker exec grimoire-essai node scripts/admin.mjs reset-link joueur-xxxxxxxx` creates a login link. Uploaded files (images, maps) are copied as they are. If the pseudonymisation fails, the copy is erased and the trial is not started.
+
+```bash
+node scripts/serveur.mjs essai path/grimoire-vX.Y.Z.tar.gz --pseudonymiser
+```
+
+The nightly task that would redo this trial every day does not exist yet: run the command when you need it.
 - On the server: each trial's log is in `/var/log/grimoire-essai-YYYYMMDD-HHMMSS.log`; its files are in `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
 
 ### 10.8 Zero-downtime updates (2.13): switch, return window, fallback

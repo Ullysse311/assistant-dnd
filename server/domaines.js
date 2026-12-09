@@ -29,6 +29,8 @@ export const DOMAINES = {
       'apitokens',
       // 3.1 (lot 7, IA6) : Claude voit l'écran (résumé projeté avec les droits du membre)
       'ai-ecran',
+      // 3.2 (lot 8, SV4 / AD2) : état de l'hôte (durcir --verifier) et mise à jour vue depuis l'appli
+      'hote', 'maj',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)

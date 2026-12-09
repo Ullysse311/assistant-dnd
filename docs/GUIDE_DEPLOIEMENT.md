@@ -910,6 +910,14 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 - Un seul essai à la fois : en relancer un remplace le précédent, copie des données comprise. Après un redémarrage du serveur, l'essai reste arrêté (relance `essai`).
 - L'essai prend environ 1 Go de disque (image et copie) : le script demande 3 Go libres. Efface-le une fois l'essai fini (`essai --effacer`) ; `etat` et `deployer` te le rappellent tant qu'il existe.
 - Installation sans Docker (§ 14) : pas d'environnement d'essai.
+
+**Essai sur une copie pseudonymisée (3.2).** Avec `--pseudonymiser`, la copie est transformée **avant tout démarrage** par `scripts/pseudonymiser.mjs` (lancé dans l'image de l'essai, sans réseau) : identifiants, noms affichés et adresses des comptes remplacés par des pseudonymes (`joueur-…`, prénom inventé, `…@essai.invalid`), noms des joueurs remplacés partout où ils apparaissent (textes partagés, journaux), textes privés (notes privées et leurs versions, messages chuchotés, limites et retours de sécurité, mots des cadeaux et des demandes de jet) remplacés par un texte factice de même forme, sessions, jetons, clés, codes et abonnements effacés, index de recherche reconstruits, fichier réécrit sans pages libres. Le secret de la production n'est pas copié (l'essai crée le sien). On essaie ainsi sur des volumes réels sans exposer les joueurs. C'est **déterministe** (mêmes pseudonymes d'un essai à l'autre, grâce à une clé gardée sur le serveur dans `/var/lib/grimoire-pseudonymes/cle`, root seulement, jamais copiée) et **irréversible** (aucune table de correspondance). Personne ne peut se connecter avec son mot de passe : le bilan donne les identifiants pseudonymes des administrateurs, et `sudo docker exec grimoire-essai node scripts/admin.mjs reset-link joueur-xxxxxxxx` crée un lien de connexion. Les fichiers envoyés (images, cartes) sont copiés tels quels. Si la pseudonymisation échoue, la copie est effacée et l'essai n'est pas démarré.
+
+```bash
+node scripts/serveur.mjs essai chemin/grimoire-vX.Y.Z.tar.gz --pseudonymiser
+```
+
+La tâche de nuit qui referait cet essai tous les jours n'existe pas encore : lance la commande quand tu en as besoin.
 - Sur le serveur : le journal de chaque essai est dans `/var/log/grimoire-essai-AAAAMMJJ-HHMMSS.log` ; ses fichiers sont dans `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
 
 ### 10.8 Mise à jour sans coupure (2.13) : bascule, fenêtre de retour, repli

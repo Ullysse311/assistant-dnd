@@ -21,6 +21,7 @@
 //        (base, conteneur, deploy/.env, instantané OVH) n'est pas touchée
 //        --dry-run                à blanc : plan et fichiers qui seraient écrits sur le serveur, sans s'y connecter
 //        --nouvelle               copie une sauvegarde neuve (backup.sh) plutôt que la dernière sauvegarde du serveur
+//        --pseudonymiser          (3.2) copie pseudonymisée : noms, adresses, textes privés et secrets remplacés
 //        --adresse <nom>          autre adresse que essai.<domaine> (enregistrement DNS vers ce serveur)
 //        --oui                    lance sans poser la question
 //   node scripts/serveur.mjs essai --etat                où en est l'environnement d'essai ; ne modifie rien
@@ -1217,13 +1218,14 @@ caddy_recharger() { compose exec -T caddy env "UPSTREAM_HOST=$(declare -F caddy_
 `;
 
 /** Script qui prépare l'essai sur le serveur (copie des données, image, conteneur, adresse). */
-export function scriptEssai({ racine, archive, profondeur, adresse, version, nouvelle = false, dossier = ESSAI.dossier }) {
+export function scriptEssai({ racine, archive, profondeur, adresse, version, nouvelle = false, pseudo = false, dossier = ESSAI.dossier }) {
   if (!CHEMIN_DISTANT.test(archive)) throw new Arret(`Chemin inattendu sur le serveur : ${archive}`);
   if (!Number.isInteger(profondeur) || profondeur < 0 || profondeur > 5) throw new Arret('Archive : profondeur de dossier inattendue.');
   if (!/^\d+\.\d+\.\d+[\w.+-]*$/.test(version)) throw new Arret(`Version inattendue : ${version}`);
   return `${debutScript({ racine, dossier, titre: `environnement d'essai du Grimoire ${version}` })}A=${shq(archive)}
 ADRESSE=${shq(adresse)}
 VERSION=${shq(version)}
+PSEUDO=${pseudo ? 1 : 0}
 
 # 1. données : une sauvegarde de la production (${nouvelle ? 'neuve' : 'la plus récente'}), jamais la base en service
 B=$(env_get BACKUP_DIR /var/backups/grimoire)
@@ -1250,6 +1252,7 @@ rm -rf -- "$E/code"
 mkdir -p "$E/code"
 tar --extract --gzip --file "$A" --directory "$E/code" --strip-components=${profondeur} --no-same-owner || die "Archive illisible."
 [[ -f $E/code/deploy/Dockerfile && -f $E/code/server/lib/essai.js ]] || die "Cette version ne sait pas couper ses sorties (server/lib/essai.js absent) : rien n'a été lancé."
+[[ $PSEUDO == 0 || -f $E/code/scripts/pseudonymiser.mjs ]] || die "Cette version ne sait pas pseudonymiser (scripts/pseudonymiser.mjs absent, 3.2) : rien n'a été lancé."
 
 # 4. copie des données (base, fichiers, clé de chiffrement ; ni vapid.json ni .env : pas de push depuis l'essai)
 info "Copie des données…"
@@ -1260,7 +1263,8 @@ tar --extract --gzip --file "$S" --directory "$W" --no-same-owner || { rm -rf --
 mkdir -p "$E/data/backups"
 mv -- "$W/grimoire.db" "$E/data/grimoire.db"
 if [[ -d $W/uploads ]]; then mv -- "$W/uploads" "$E/data/uploads"; else mkdir -p "$E/data/uploads"; fi
-if [[ -f $W/secret ]]; then mv -- "$W/secret" "$E/data/secret"; fi
+# 3.2 (SV6) : copie pseudonymisée : ni le secret de la production (l'essai crée le sien), ni ce qu'il chiffre
+if [[ -f $W/secret && $PSEUDO == 0 ]]; then mv -- "$W/secret" "$E/data/secret"; fi
 rm -rf -- "$W"
 chown -R "$(env_get APP_UID 1000):$(env_get APP_GID 1000)" "$E/data"
 chmod 750 "$E/data"
@@ -1272,6 +1276,23 @@ info "Construction de l'image ${ESSAI.image} (3 à 5 min ; le vrai Grimoire rest
 docker build --pull --build-arg NODE_VERSION="$(env_get NODE_VERSION 24)" -f "$E/code/deploy/Dockerfile" -t ${ESSAI.image} "$E/code" ||
   die "La construction a échoué : l'essai n'a pas été démarré."
 
+# 5 bis. (3.2, SV6) pseudonymisation de la copie, avant tout démarrage : noms, adresses, textes privés, secrets.
+# Clé du HMAC (déterministe d'une fois sur l'autre, irréversible sans elle) : sur l'hôte, root seulement, jamais copiée.
+if [[ $PSEUDO == 1 ]]; then
+  K=\${GRIMOIRE_PSEUDO_CLE:-/var/lib/grimoire-pseudonymes/cle} # (réglable seulement pour les tests)
+  install -d -m 700 "$(dirname "$K")"
+  if [[ ! -s $K ]]; then (umask 077 && head -c 32 /dev/urandom | base64 >"$K"); fi
+  info "Pseudonymisation de la copie (noms, adresses, textes privés, secrets)…"
+  if ! res=$(docker run --rm --network none --user 0 --entrypoint node -v "$E/data:/data" -v "$K:/cle:ro" ${ESSAI.image} scripts/pseudonymiser.mjs --base /data/grimoire.db --cle /cle); then
+    rm -rf -- "$E/data"
+    die "La pseudonymisation a échoué : la copie des données a été effacée, l'essai n'a pas été démarré."
+  fi
+  chown -R "$(env_get APP_UID 1000):$(env_get APP_GID 1000)" "$E/data"
+  chmod 600 "$E/data/grimoire.db"
+  ok "Copie pseudonymisée : $res"
+  echo "@@ESSAI_PSEUDO $res"
+fi
+
 # 6. réglages et docker-compose.yml de l'essai
 {
   echo "GRIMOIRE_ESSAI_COPIE=$COPIE"
@@ -1279,6 +1300,7 @@ docker build --pull --build-arg NODE_VERSION="$(env_get NODE_VERSION 24)" -f "$E
   echo "GRIMOIRE_ESSAI_ADRESSE=$ADRESSE"
   echo "GRIMOIRE_ESSAI_SAUVEGARDE=$(basename "$S")"
   echo "GRIMOIRE_ESSAI_DEPUIS=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "GRIMOIRE_ESSAI_PSEUDO=$PSEUDO"
 } >"$E/essai.env"
 chmod 644 "$E/essai.env"
 cat >"$E/docker-compose.yml" <<'GRIMOIRE_ESSAI_FIN'
@@ -1464,7 +1486,7 @@ export async function essai(ctx, fichier, options = {}) {
   if (etat) log.ok(`Serveur joint : ${etat.hote || config.hote}, Grimoire ${etat.version_service || etat.version_code || '?'} (${etat.sante || '?'}).`);
   const d = aBlanc ? null : await resoudreDns(ctx, adresse);
   const plan = planEssai({ config, etat, archive, adresse, dns: d, options });
-  const fabriquer = (chemin) => scriptEssai({ racine: config.racine, archive: chemin, profondeur: archive.racine ? archive.racine.split('/').length : 0, adresse, version: archive.version, nouvelle: !!options.nouvelle });
+  const fabriquer = (chemin) => scriptEssai({ racine: config.racine, archive: chemin, profondeur: archive.racine ? archive.racine.split('/').length : 0, adresse, version: archive.version, nouvelle: !!options.nouvelle, pseudo: !!options.pseudonymiser });
   const texte = fabriquer(`${config.utilisateur === 'root' ? '/root' : `/home/${config.utilisateur}`}/grimoire-maj/${archive.fichier}`);
 
   log.brut('');
@@ -1628,6 +1650,7 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
         'remplacer-instantane': { type: 'boolean' },
         'version-anterieure': { type: 'boolean' },
         nouvelle: { type: 'boolean' },
+        pseudonymiser: { type: 'boolean' },
         tester: { type: 'boolean' },
         installer: { type: 'boolean' },
         desinstaller: { type: 'boolean' },
