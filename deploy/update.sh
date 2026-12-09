@@ -294,7 +294,7 @@ case $ACTION in
     [[ $MODE == docker ]] || die "La bascule sans coupure demande l'installation Docker."
     take_lock update
     # une restauration en cours a la main (elle interrompt elle-même la bascule)
-    if [[ -e /run/lock/grimoire-restore.lock ]] && ! flock -n /run/lock/grimoire-restore.lock true 2>/dev/null; then die "Une restauration est en cours."; fi
+    if [[ -e $LOCK_DIR/grimoire-restore.lock ]] && ! flock -n "$LOCK_DIR/grimoire-restore.lock" true 2>/dev/null; then die "Une restauration est en cours."; fi
     if [[ $ACTION == retour ]]; then bascule_retour; exit 0; fi
     if ! bascule_ouverte; then ok "Aucune bascule en cours."; exit 0; fi
     bascule_terminer || die "La fin de la bascule n'a pas abouti (voir ci-dessus) ; le site reste servi. Relance : sudo $DEPLOY_DIR/update.sh --terminer"

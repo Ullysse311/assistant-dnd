@@ -233,9 +233,13 @@ check_public() {
 }
 
 # Verrou pour éviter deux exécutions simultanées : take_lock nom
+# (dossier des verrous réglable seulement pour les tests : GRIMOIRE_LOCK_DIR, sinon /run/lock ; deux suites de tests
+# lancées en même temps sur une machine ne se gênent plus)
+LOCK_DIR="${GRIMOIRE_LOCK_DIR:-/run/lock}"
 take_lock() {
   local name=$1
-  exec 9>"/run/lock/grimoire-$name.lock"
+  mkdir -p "$LOCK_DIR"
+  exec 9>"$LOCK_DIR/grimoire-$name.lock"
   flock -n 9 || die "Une autre opération « $name » est déjà en cours."
 }
 

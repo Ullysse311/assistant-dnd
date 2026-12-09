@@ -50,7 +50,7 @@ function serveur(o = {}) {
   installerFauxDocker(bin, etat, { caddyfile: path.join(R, 'deploy', 'Caddyfile'), ...o.docker });
   const env = {
     ...process.env, PATH: [bin, process.env.PATH].join(path.delimiter), FAUX_ETAT: etat, GRIMOIRE_MODE: 'docker',
-    GRIMOIRE_BASCULE_DIR: path.join(t, 'bascule'), BASCULE_DRAIN: '0', ...(o.envProcess || {}),
+    GRIMOIRE_BASCULE_DIR: path.join(t, 'bascule'), BASCULE_DRAIN: '0', GRIMOIRE_LOCK_DIR: path.join(t, 'verrous'), ...(o.envProcess || {}),
   };
   const jouer = (...args) => {
     const r = spawnSync(BASH, [path.join(R, 'deploy', 'update.sh'), ...args], { encoding: 'utf8', env, timeout: 60_000 });
