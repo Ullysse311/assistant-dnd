@@ -12,6 +12,15 @@ Le Grimoire est la mémoire de la table : ta fiche et ton sac, ton carnet, ce qu
 3. Au premier lancement, une visite de trois écrans présente l'interface (les espaces, le bandeau de ton personnage, le reste). Pour la revoir : menu **☰** → **Visite de l'interface**, ou **Plus → Aide** → **Visite de l'interface**. L'aide intégrée (centre d'aide, tutoriels, premiers pas) est décrite au § 10.
 4. Ensuite, le Grimoire (installé ou non) s'ouvre directement sur ta campagne : la seule, ou la dernière ouverte sur cet appareil. Pour en changer : menu **☰** → **Changer de campagne**. Une campagne terminée que le MJ a **archivée** y est rangée sous **Campagnes archivées** : elle reste lisible (bandeau « Campagne archivée »), mais plus rien ne s'y écrit et elle n'envoie plus de notifications. Si l'administrateur t'a donné le droit de créer des campagnes, le bouton **Créer ma campagne** apparaît sur cet écran : tu deviens le MJ de la nouvelle campagne.
 
+### Campagne d'essai
+<!-- aide: essai -->
+
+(3.2) Pour découvrir le Grimoire sans rien abîmer : sur l'écran des campagnes (menu **☰** → **Changer de campagne** ; la proposition y est ouverte si tu n'as encore aucune campagne, repliée sinon), **Essayer sans risque** puis **Essayer en joueur** ou **Essayer en MJ**. Le Grimoire prépare une campagne d'essai rien qu'à toi : un personnage d'exemple, un PNJ (l'aubergiste), une petite carte et un faux combat déjà lancé.
+
+- Un bandeau en haut de l'écran te guide pas à pas (**Essai · étape 2 sur 6**) : en joueur la fiche, les dés, le combat, un PNJ, la carte ; en MJ le PNJ, la carte, le combat, l'écran du MJ, la fiche telle que le joueur la voit. **Y aller** ouvre le bon écran, **C'est fait** coche l'étape. Dans l'essai, la visite de l'interface laisse la place à ce guide.
+- À la fin : **Supprimer l'essai** l'efface d'un geste (après confirmation ; tes vraies campagnes ne changent pas), ou **Garder pour plus tard**. Sur l'écran des campagnes, la carte **Ta campagne d'essai** dit où tu en es, avec **Reprendre l'essai** et **Supprimer l'essai**.
+- Elle reste privée : personne ne peut y être invité ; elle ne se transmet, ne se clone, ne s'archive ni ne s'expose dans la vitrine, et l'administrateur ne la compte pas parmi les campagnes actives. Une seule à la fois, 5 Mo de fichiers, aucune IA payée par une clé partagée. Le Grimoire ne s'y ouvre jamais tout seul : il continue de s'ouvrir sur ta vraie campagne.
+
 ## 2. Se repérer : cinq espaces
 <!-- aide: dashboard -->
 
@@ -238,6 +247,7 @@ La **frise** (3.1) garde l'histoire de ta fiche, geste par geste : **Historique*
 - **Chercher** : tout le reste cherche dans la campagne (PNJ, lieux, notes, règles) ; Entrée ouvre le résultat choisi, **Maj+Entrée** l'ouvre à côté quand l'écran le permet.
 - Palette vide : tes **récents** et des suggestions selon l'écran (sur la fiche **Soigner…**, **Dégâts…**, repos ; au combat **Tour suivant** pour celui qui le mène ; **Noter…** en session et dans la base commune), plus **Annuler** et **Rétablir**.
 - Au clavier : flèches haut et bas pour choisir, Entrée pour ouvrir, Échap pour fermer ; le nombre de résultats est annoncé au lecteur d'écran. Au téléphone, la palette s'ouvre en feuille du bas, le champ près du pouce. Un invité y trouve les écrans et la recherche, sans commande ni dés.
+- **À la voix** (3.2, coupé par défaut) : avec les **Commandes vocales** activées (Réglages → Apparence), le micro à côté du champ écoute une phrase (« lance deux d six plus trois ») et l'écrit dans le champ en commande (`lance 2d6+3`). Rien ne se fait avant que tu confirmes par Entrée ou en touchant un résultat. Voir « Commandes vocales » (§ 8).
 
 | Tu tapes | Effet |
 | --- | --- |
@@ -386,6 +396,7 @@ Dans **Marches → Carte**, les cartes du MJ se rangent les unes dans les autres
 - **Apparence** : thème (**Registre**, **Registre de nuit**, « Automatique », ou celui de ton personnage ; 3.0 : les thèmes sont rangés en huit familles, chacune avec sa matière, ses polices et ses ornements, et chaque thème y garde sa couleur ; le lien **Atelier des thèmes**, ici ou dans l'Aide, montre chaque bouton, carte, jauge ou bandeau dans les huit familles, de jour et à la bougie), taille du texte, densité, **Termes de jeu** en français (bilingue, français seul, anglais seul), **Distances** (**Selon la langue** : mètres en français, pieds en anglais ; **Pieds** ; **Mètres**), animations, ambiance de nuit, onglets visibles.
 - **Apparence → Animations, Sons, Vibrations, Lumière** (3.0) : avec **Animations : Normales**, l'appli bouge un peu, comme du papier et de l'encre. Tes PV défilent comme un compteur et la part perdue reste rouge un instant sous la barre ; sous les dégâts, le bandeau tremble et rougit, avec les soins un halo vert monte, au repos long une chandelle s'éteint puis se rallume. Une carte du wiki s'ouvre en glissant jusqu'à sa page ; une feuille du bas suit ton doigt (tire-la vers le bas pour la fermer). Chaque espace a son petit tableau en tête d'écran (auberge, sentier, ville, forêt, tour, arbre) qui glisse au défilement pendant que le titre s'efface et passe dans la barre du haut. Les longues fiches du wiki commencent par une lettrine enluminée, et l'encre « sèche » quand tu enregistres. Les cases se cochent d'un trait de plume, l'onglet choisi glisse comme une goutte. Chaque effet dure moins d'une demi-seconde et ne bloque jamais un toucher. 3.2 : à la connexion, la carte se referme comme la couverture d'un livre ; en passant d'une campagne à l'autre (**Changer de campagne**), l'écran se replie puis se déplie comme une carte. Si l'appli met plus d'un instant à s'ouvrir, quelques runes se tracent avec la dernière citation de ta campagne (rien du tout quand elle s'ouvre vite). **Réduites** : de simples fondus, rien ne se déplace ; **Aucune** : tout est immobile (le réglage « réduire les animations » de ton appareil l'emporte toujours). **Sons** (coupés par défaut) : en plus des dés, une page qu'on tourne à l'ouverture d'une feuille, la plume quand tu enregistres une note, le sceau quand tu publies au groupe ; **Essayer** les fait entendre. **Vibrations** (coupées par défaut, téléphones Android : l'iPhone ne les permet pas aux sites) : une brève vibration aux dégâts, aux soins, au repos long (l'alerte « À toi de jouer ! » vibre comme avant, sans ce réglage). **Lumière** : à la souris, les reflets dorés (lettrines, objets rares du sac, cartes) suivent le pointeur ; sur téléphone, **La lumière suit l'inclinaison du téléphone** (coupée par défaut ; l'iPhone demande une fois ton accord).
 - **Apparence → Une main** (3.0) : **Mode une main au téléphone** pose un bouton rond en bas, sous le pouce, au-dessus des espaces. Son action change selon l'écran : **Lancer les dés** (la palette avec `1d20`), **Soigner ou dégâts** sur la fiche (le pavé de PV), **Noter** en session et dans la base commune, **Tour suivant** au combat pour celui qui le mène. **Appui long** (ou le petit bouton **⋯**, ou Maj+F10 au clavier) : les autres actions, dont **Annuler**. **Côté du bouton** : **Droitier** ou **Gaucher**. Le bouton se cache pendant que tu écris ou quand un champ passe dessous (jamais devant un champ ni le clavier), et n'apparaît ni sur l'écran de table ni au PC ; l'en-tête est un peu plus bas. Le réglage suit ton compte sur tous tes appareils.
+- **Apparence → Accessibilité** (3.2) : **Grandes cibles (56 px)** et **Couleurs doublées de motifs** ; **Apparence → Commandes vocales** : le micro de la palette. Voir « Accessibilité » et « Commandes vocales » ci-dessous.
 - **Apparence → Lumière du monde, Fond animé** (3.1) : **Teinter l'interface selon l'heure de jeu** (activé par défaut, propre à cet appareil) ; **Fond animé** : **Automatique** (seulement si cet appareil tient la cadence : mesurée au premier affichage, le fond reste fixe sinon), **Activé** ou **Coupé**. Voir « Le monde qui vit » (§ 6).
 - **Apparence des dés** : couleur, matière et chiffres de tes dés (vus par tous sur l'écran de table), animation et son de tes jets.
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3), **Tes données** et **Supprimer mon compte** (ci-dessous).
@@ -395,6 +406,34 @@ Dans **Marches → Carte**, les cartes du MJ se rangent les unes dans les autres
 - **Connexion et sécurité** : double authentification et clés d'accès (ci-dessous).
 - **Jetons d'API** : pour qu'un script ou un robot de ton groupe lise et écrive en ton nom (ci-dessous).
 - **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
+
+### Accessibilité
+<!-- aide: accessibilite -->
+
+(3.2) **Réglages → Apparence → Accessibilité** ; ces réglages suivent ton compte sur tous tes appareils.
+
+- **Grandes cibles (56 px)** : tous les boutons, champs, onglets et cases font au moins 56 pixels (44 sans ce réglage), au doigt comme à la souris. Le dessin de la carte ne change pas.
+- **Couleurs doublées de motifs** (daltonisme) : les jauges (PV…) sont pleines quand tout va bien, rayées à mi-chemin, quadrillées au plus bas ; un dé de réussite critique porte une étoile et un trait plein, un échec critique une croix et un trait tireté.
+- **Annonces du combat** (lecteur d'écran, sans réglage) : le début et la fin du combat, chaque round, à qui c'est le tour, « C'est ton tour, … » et les PV qui changent (« Gobelin perd 7 PV », « est à terre ») sont lus poliment, sans couper la lecture en cours. Un combattant que le MJ cache n'est jamais annoncé.
+- **La carte au clavier** : Tab jusqu'à un jeton, Entrée pour le choisir, flèches pour le déplacer (Maj : cinq cases), Échap pour le lâcher. Avec la **Règle**, les flèches mesurent depuis le jeton choisi (ou le tien) et la distance est lue ; Entrée repart du bout. Avec le **Gabarit**, les flèches déplacent son origine (le centre d'une sphère), **R** le tourne de 15° (**Maj+R** dans l'autre sens) ; Échap l'efface. Le lecteur d'écran trouve ces touches dans la description de la carte.
+
+| Touche (carte) | Effet |
+| --- | --- |
+| Tab, puis Entrée | choisir un jeton |
+| Flèches (Maj : cinq cases) | déplacer le jeton ; avec la règle, mesurer ; avec le gabarit, le déplacer |
+| Entrée (règle) | repartir du bout de la mesure |
+| R, Maj+R (gabarit) | tourner de 15° |
+| Échap | lâcher le jeton, finir la mesure ou effacer le gabarit |
+
+### Commandes vocales
+<!-- aide: voix -->
+
+(3.2) Coupées par défaut. **Réglages → Apparence → Commandes vocales** → **Dire une commande dans la palette (micro)** : un avertissement explique ce qui se passe, **Activer** confirme. Ensuite, la palette (Ctrl+K) a un micro à côté du champ.
+
+- Touche le micro et dis ta commande : « lance deux d six plus trois », « dégâts cinq », « jet de discrétion », « aller à la carte ». Les nombres dits en lettres deviennent des chiffres. La phrase entendue s'écrit dans le champ (`lance 2d6+3`) et la palette montre ce qu'elle va faire : **rien ne se fait avant que tu confirmes**, par Entrée ou en touchant un résultat ; Échap ferme sans rien faire.
+- La voix est reconnue **sur ton appareil seulement**, par ton navigateur : elle ne part vers aucun service en ligne. Si le navigateur peut installer cette reconnaissance, le bouton **Installer la reconnaissance sur cet appareil** la télécharge (un téléchargement fait une fois par le navigateur, seulement quand tu le touches).
+- Si la reconnaissance sur l'appareil n'existe pas pour ta langue, si le navigateur ne sait pas la faire, ou si le micro n'est pas permis, le micro reste grisé et la raison s'affiche sous le champ ; il n'y a pas de repli vers un service en ligne.
+- Le réglage suit ton compte ; la disponibilité dépend de chaque appareil. La **Dictée vocale** (Apparence), pour dicter tes notes et tes questions, est un autre réglage, inchangé.
 
 ### Connexion et sécurité : double authentification et clés d'accès
 <!-- aide: settings/connexion -->
