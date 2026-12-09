@@ -9,6 +9,10 @@ import { parseSmtpUrl, isLoopback } from '../lib/smtp.js';
 import { mailState } from './mail.js';
 import { etatTaches, lireEtat } from '../lib/taches.js';
 import { lentesResume } from '../db/lentes.js';
+// 3.2 (lot 8, SV3 + QA11) : lenteur, certificat HTTPS, sonde de production
+import { recentes, SEUIL_LENTEUR_MS, MIN_LENTEUR } from './mesures.js';
+import { derniereLecture, jugerCertificat, hoteCertificat } from './certificat.js';
+import { sondeOn, dernierResultat, RETARD_MS as SONDE_RETARD_MS } from './sonde.js';
 
 const T = {
   fr: {
@@ -113,6 +117,21 @@ const T = {
     errorsNone: 'Journal des erreurs : rien de nouveau depuis 24 h',
     errorsNew: 'Journal des erreurs : {n} erreur(s) nouvelle(s) depuis 24 h ({c} fois en tout)',
     'errorsNew.fix': 'Réglages → Administration → Journal des erreurs : copie le rapport pour Claude ou pour qui maintient l’appli, puis marque-les comme vues.',
+    // 3.2 (lot 8, SV3 + QA11) : lenteur, certificat, sauvegarde de la nuit manquée, sonde de production
+    slowOk: 'Temps de réponse des {min} dernières minutes : 95 % des requêtes en moins de {p95} ms ({n} requêtes)',
+    slowBad: 'Serveur lent : 95 % des requêtes en plus de {p95} ms sur les {min} dernières minutes ({n} requêtes)',
+    'slowBad.fix': 'Réglages → Administration → Serveur en direct montre les routes les plus lentes ; regarde aussi la mémoire et la place disque. Un redémarrage (sudo docker compose restart app) soulage en attendant.',
+    certOk: 'Certificat HTTPS de {host} : valable jusqu’au {date} (encore {d} jours)',
+    certSoon: 'Certificat HTTPS de {host} : expire le {date} (dans {d} jours)',
+    'certSoon.fix': 'Caddy renouvelle seul ses certificats 30 jours avant l’échéance : vérifie qu’il tourne, que les ports 80 et 443 sont ouverts et que le nom de domaine pointe sur le serveur (sudo docker compose logs caddy | tail -n 50).',
+    certUnread: 'Certificat HTTPS de {host} : lecture impossible depuis le serveur ({error})',
+    certNone: 'Certificat HTTPS : pas encore lu (deux fois par jour)',
+    backupMissed: 'Sauvegarde de la nuit manquée : la dernière du serveur date du {date} (il y a {h} h)',
+    probeOk: 'Sonde de production : tous les parcours passent ({date}, {ms} ms)',
+    probeFail: 'Sonde de production en échec ({date}) : {steps}',
+    'probeFail.fix': 'Réglages → Administration → Surveillance → Sonde de production : l’étape en échec et son message ; le journal des erreurs en dit souvent plus.',
+    probePending: 'Sonde de production allumée : premier passage dans quelques minutes',
+    probeLate: 'Sonde de production : dernier passage le {date}',
     title: 'Bilan de santé du Grimoire de la Guilde — {url}',
     sumErr: 'Problèmes à corriger : {e} ; points à regarder : {w}.',
     sumWarn: 'Rien de bloquant ; points à regarder : {w}.',
@@ -220,6 +239,21 @@ const T = {
     errorsNone: 'Error log: nothing new in the last 24 h',
     errorsNew: 'Error log: {n} new error(s) in the last 24 h ({c} times in all)',
     'errorsNew.fix': 'Settings → Administration → Error log: copy the report for Claude or whoever maintains the app, then mark them as seen.',
+    // 3.2 (lot 8, SV3 + QA11): slowness, certificate, missed nightly backup, production probe
+    slowOk: 'Response times over the last {min} minutes: 95% of requests under {p95} ms ({n} requests)',
+    slowBad: 'Slow server: 95% of requests above {p95} ms over the last {min} minutes ({n} requests)',
+    'slowBad.fix': 'Settings → Administration → Live server shows the slowest routes; also check memory and disk space. A restart (sudo docker compose restart app) helps in the meantime.',
+    certOk: 'HTTPS certificate of {host}: valid until {date} ({d} days left)',
+    certSoon: 'HTTPS certificate of {host}: expires on {date} (in {d} days)',
+    'certSoon.fix': 'Caddy renews its certificates by itself 30 days ahead: check that it runs, that ports 80 and 443 are open and that the domain name points to the server (sudo docker compose logs caddy | tail -n 50).',
+    certUnread: 'HTTPS certificate of {host}: cannot be read from the server ({error})',
+    certNone: 'HTTPS certificate: not read yet (twice a day)',
+    backupMissed: 'Nightly backup missed: the latest server backup is from {date} ({h} h ago)',
+    probeOk: 'Production probe: every path passes ({date}, {ms} ms)',
+    probeFail: 'Production probe failing ({date}): {steps}',
+    'probeFail.fix': 'Settings → Administration → Monitoring → Production probe: the failing step and its message; the error log often says more.',
+    probePending: 'Production probe on: first run in a few minutes',
+    probeLate: 'Production probe: last run on {date}',
     title: 'Grimoire de la Guilde health check — {url}',
     sumErr: 'Number of problems to fix: {e}; items to look at: {w}.',
     sumWarn: 'Nothing blocking; items to look at: {w}.',
@@ -394,7 +428,8 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
     const st = fs.statfsSync(cfg.dataDir);
     const free = st.bavail * st.bsize, total = st.blocks * st.bsize;
     const pct = total ? Math.round((free / total) * 100) : 100;
-    const level = free < 200 * 1024 * 1024 ? 'error' : free < 1024 * 1024 * 1024 || pct < 10 ? 'warn' : 'ok';
+    // 3.2 (SV3) : à regarder dès que le disque est plein à 80 % (moins de 20 % libres)
+    const level = free < 200 * 1024 * 1024 ? 'error' : free < 1024 * 1024 * 1024 || pct < 20 ? 'warn' : 'ok';
     add('disk', level, 'disk', { free: human(free, L), total: human(total, L), pct }, level === 'ok' ? '' : 'disk.fix');
   } catch { add('disk', 'warn', 'diskUnknown'); }
   const up = dirSize(cfg.uploadsDir);
@@ -413,6 +448,11 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
     if (lb.source === 'app') {
       if (!lb.server) add('backup-daily', 'warn', 'backupDailyNone', {}, 'backupDailyNone.fix');
       else if (hoursAgo(lb.server.date) > 48) add('backup-daily', 'warn', 'backupDaily', { date: stamp(lb.server.date), h: hoursAgo(lb.server.date) }, 'backupLate.fix');
+    }
+    // 3.2 (SV3) : sauvegarde de la nuit manquée (repère de deploy/backup.sh de plus de 26 h, avant le retard de 48 h)
+    if (lb.server) {
+      const hs = hoursAgo(lb.server.date);
+      if (hs > 26 && hs <= 48) add('backup-missed', 'warn', 'backupMissed', { date: stamp(lb.server.date), h: hs }, 'backupLate.fix');
     }
   }
 
@@ -442,6 +482,32 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
     if (e.n) add('errors', 'warn', 'errorsNew', { n: e.n, c: e.c }, 'errorsNew.fix');
     else add('errors', 'ok', 'errorsNone');
   } catch { /* table absente : migration non appliquée (signalée plus haut) */ }
+
+  // 3.2 (lot 8, SV3) : lenteur (15 dernières minutes, mesures du processus en marche)
+  if (ctx.mesures) {
+    const r = recentes(ctx, 15);
+    if (r.n >= MIN_LENTEUR && (r.p95 ?? 0) > SEUIL_LENTEUR_MS) add('slow', 'warn', 'slowBad', { min: r.min, p95: Math.round(r.p95), n: r.n }, 'slowBad.fix');
+    else if (r.n) add('slow', 'ok', 'slowOk', { min: r.min, p95: Math.max(1, Math.round(r.p95 ?? 0)), n: r.n });
+  }
+  // certificat HTTPS (lu deux fois par jour sur l'adresse publique : services/certificat.js)
+  const cible = hoteCertificat(cfg);
+  if (cible) {
+    const lu = derniereLecture(ctx);
+    const j = jugerCertificat(lu?.ok ? lu : null, Date.now());
+    if (j) add('cert', j.level, j.level === 'ok' ? 'certOk' : 'certSoon', { host: lu.host, date: stamp(lu.validTo).slice(0, 10), d: Math.max(0, j.days) }, j.level === 'ok' ? '' : 'certSoon.fix');
+    else if (lu) add('cert', 'ok', 'certUnread', { host: lu.host, error: lu.error || '?' });
+    else add('cert', 'ok', 'certNone');
+  }
+  // 3.2 (lot 8, QA11) : sonde de production (seulement quand l'administrateur l'a allumée)
+  try {
+    if (sondeOn(ctx)) {
+      const r = dernierResultat(ctx);
+      if (!r) add('probe', 'ok', 'probePending');
+      else if (!r.ok) add('probe', 'error', 'probeFail', { date: stamp(r.at), steps: (r.steps || []).filter((x) => !x.ok).map((x) => `${x.id} (${x.error || '?'})`).join(', ') || '?' }, 'probeFail.fix');
+      else if (Date.now() - Date.parse(r.at) > SONDE_RETARD_MS) add('probe', 'warn', 'probeLate', { date: stamp(r.at) }, 'tasksLate.fix');
+      else add('probe', 'ok', 'probeOk', { date: stamp(r.at), ms: r.ms });
+    }
+  } catch { /* table absente */ }
 
   const errors = checks.filter((c) => c.level === 'error').length;
   const warnings = checks.filter((c) => c.level === 'warn').length;

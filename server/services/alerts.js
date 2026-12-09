@@ -9,7 +9,9 @@ import { notifyUser } from './notifications.js';
 import { derniereExecution } from '../lib/taches.js';
 
 /** Points du bilan surveillés : ceux qui peuvent se dégrader en marche (les réglages fixes restent dans le bilan). */
-export const WATCHED = ['secret', 'db', 'db-check', 'db-wal', 'db-wal-size', 'migrations', 'tasks', 'client', 'srd', 'admin', 'disk', 'backup', 'backup-daily', 'errors', 'offsite', 'restore-test'];
+export const WATCHED = ['secret', 'db', 'db-check', 'db-wal', 'db-wal-size', 'migrations', 'tasks', 'client', 'srd', 'admin', 'disk', 'backup', 'backup-daily', 'errors', 'offsite', 'restore-test',
+  // 3.2 (lot 8, SV3 + QA11) : lenteur, certificat HTTPS, sauvegarde de la nuit manquée, sonde de production
+  'slow', 'cert', 'backup-missed', 'probe'];
 export const REMIND_MS = 24 * 3600e3;
 const RANK = { ok: 0, warn: 1, error: 2 };
 
@@ -20,12 +22,14 @@ export const LABELS = {
     migrations: 'Schéma de la base', client: 'Client web', srd: 'Données de règles', admin: 'Administrateurs', disk: 'Place disque',
     backup: 'Sauvegardes', 'backup-daily': 'Sauvegarde quotidienne', errors: 'Erreurs de l’appli', offsite: 'Copie des sauvegardes hors serveur',
     'restore-test': 'Test de restauration', test: 'Alerte d’essai',
+    slow: 'Lenteur du serveur', cert: 'Certificat HTTPS', 'backup-missed': 'Sauvegarde de la nuit', probe: 'Sonde de production', 'mass-read': 'Lecture massive',
   },
   en: {
     secret: 'Server secret', db: 'Database', 'db-check': 'Database integrity check', tasks: 'Scheduled tasks', 'db-wal': 'Database journal', 'db-wal-size': 'Database journal',
     migrations: 'Database schema', client: 'Web client', srd: 'Rules data', admin: 'Administrators', disk: 'Disk space',
     backup: 'Backups', 'backup-daily': 'Daily backup', errors: 'App errors', offsite: 'Off-site copy of backups',
     'restore-test': 'Restore test', test: 'Test alert',
+    slow: 'Server slowness', cert: 'HTTPS certificate', 'backup-missed': 'Nightly backup', probe: 'Production probe', 'mass-read': 'Mass reading',
   },
 };
 const label = (id, lang) => LABELS[lang === 'en' ? 'en' : 'fr'][id] || id;

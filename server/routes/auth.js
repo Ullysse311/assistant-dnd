@@ -7,6 +7,9 @@ import * as admin from '../services/admin.js';
 import { str } from '../lib/validate.js';
 import { langOf, tr } from '../lib/i18n.js';
 import { startStep, withMfa } from '../services/mfa.js';
+import { usageOn } from '../services/usage.js';
+import { estLocal } from '../services/mesures.js';
+import { resumeSonde } from '../services/sonde.js';
 
 export default function (router, ctx) {
   const { user } = ctx.mw;
@@ -75,7 +78,11 @@ export default function (router, ctx) {
     ctx.db.prepare('DELETE FROM auth_sessions WHERE user_id = ? AND substr(id_hash,1,10) = ?').run(req.user.id, str(req.params.ref, { max: 10 }));
     res.json({ ok: true });
   });
-  router.get('/health', (_req, res) => res.json({ ok: true, version: ctx.version }));
+  // 3.2 (lot 8, QA11) : en local seulement (serveur.mjs etat, sonde de santé du conteneur), résumé de la sonde de production
+  router.get('/health', (req, res) => {
+    const sonde = estLocal(req) ? resumeSonde(ctx) : null;
+    res.json({ ok: true, version: ctx.version, ...(sonde ? { probe: sonde } : {}) });
+  });
 }
 
 /** Fonctions disponibles sur ce serveur (le client masque le reste). */
@@ -89,5 +96,6 @@ export function features(ctx) {
     srd: true,
     baseUrl: ctx.config.baseUrl,
     version: ctx.version,
+    usage: usageOn(ctx), // 3.2 (lot 8, AD9) : mesures d'usage anonymes permises par l'administrateur
   };
 }

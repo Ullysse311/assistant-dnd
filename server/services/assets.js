@@ -8,6 +8,7 @@ import { bad, forbidden, notFound } from '../lib/errors.js';
 import { oneOf, str } from '../lib/validate.js';
 import { assertCanCreate } from '../lib/perms.js';
 import { checkStorage } from './quotas.js';
+import { verifierPlaceMembre } from './limites.js';
 import { AUDIO_TYPES, isAudioMime, sniffAudio } from '../../shared/ambiance.js';
 import { lireFlou, svgFlou } from '../../shared/flou.js';
 
@@ -42,6 +43,7 @@ export function save(ctx, actor, { buffer, name = '', visibility = 'private', au
   if (sound && !audio) throw bad('Un fichier audio s’envoie depuis l’écran Ambiance (MJ).');
   if (sound) { if (!actor.isGm) throw forbidden('Seul le MJ envoie des fichiers audio.'); visibility = 'gm'; }
   checkStorage(ctx, actor.campaignId, buffer.length); // 2.6 (A13) : place de la campagne réglée par l'administrateur
+  verifierPlaceMembre(ctx, actor.userId, buffer.length); // 3.2 (SV10) : place maximale par membre, toutes campagnes
   const id = newId();
   fs.writeFileSync(path.join(ctx.config.uploadsDir, id), buffer, { mode: 0o640 });
   ctx.db.prepare('INSERT INTO assets (id, campaign_id, owner_id, mime, size, sha256, name, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')

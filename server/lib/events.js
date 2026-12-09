@@ -305,6 +305,12 @@ export function createHub({ db = null, now = () => new Date().toISOString(), log
       if (campaignId === undefined) { let n = 0; for (const set of byCampaign.values()) n += set.size; return n; }
       return byCampaign.get(campaignId)?.size || 0;
     },
+    /** 3.2 (lot 8, SV3) : connexions ouvertes, comptes distincts et campagnes ouvertes (tableau de bord, Prometheus). */
+    stats() {
+      let connections = 0; const users = new Set();
+      for (const set of byCampaign.values()) for (const c of set) { connections++; if (c.actor?.userId) users.add(c.actor.userId); }
+      return { connections, users: users.size, campaigns: byCampaign.size };
+    },
     /** Ping de toutes les connexions (25 s), revérification de chacune, et ménage du journal (durée de rétention). */
     pingAll() {
       for (const [cid, set] of [...byCampaign]) for (const c of [...set]) {
