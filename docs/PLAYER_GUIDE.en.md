@@ -404,6 +404,10 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 
 **Usage metrics** (3.2): to help the administrator see which screens are useful and what is slow, the Grimoire counts, per day and on this server only, the screens opened and their loading times: never what you write, nor your name, nor your account, and no outside service. Check **Settings → Privacy and sharing → Usage metrics → Do not count my visits in the usage metrics** so that none of your visits is counted; the administrator can also turn them off for the whole server.
 
+**Download all my data** (3.2) gives, as a single JSON file, your whole account, in every campaign you are a member of: your account and preferences, your campaigns, your notes and pages (private ones and trash included), your characters, your comments, your votes, your rolls, your whispers, the list of your files, your security (without any password, code or key) and your access requests. Never another member's private content. What you wrote in a campaign you have left stays with that campaign: you no longer read it, and neither does the export (download your data before leaving). The download is written to the administration log.
+
+**Lighter images** (3.2): a portrait photo is scaled down (768 px at most) and converted to WebP by your browser before it is sent: it uploads faster and loads faster for everyone. Your original image stays on your device; images already sent do not change.
+
 **Delete my account…** cannot be undone:
 
 - **Erased**: your account (name, username, address, password, preferences, your Anthropic key), your two-step verification and passkeys, your signed-in devices and the Claude connector, your notifications, your campaign memberships, **your characters**, your private notes and your bin, your private rolls, your private files, what you asked the AI with your own key, your unused invitations. Gifts waiting for you are declined (the item goes back to its giver); the ones you had made are cancelled. A follower's payment requests waiting for you are cancelled, and the followers you controlled go back to the GM (2.10).

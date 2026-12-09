@@ -76,6 +76,8 @@ const TEXT = {
     exp_gm: EXP_GM.fr,
     handover: (p) => ({ title: `Passation de ${p.by || 'un MJ'}`, body: p.title || '' }),
     // 2.7 (A4) : un administrateur a réinitialisé la double authentification du compte (hors campagne)
+    access_request: (p) => ({ title: `Demande d’accès : ${p.by || ''}`, body: `Veut héberger « ${p.campaign || ''} » sur ce Grimoire.` }),
+    access_answer: (p) => ({ title: p.accepted ? 'Ta demande d’accès est acceptée' : 'Ta demande d’accès est refusée', body: p.reply || (p.accepted ? `Tu peux créer ${p.max || 1} campagne(s).` : '') }),
     mfa_reset: (p) => ({ title: 'Double authentification réinitialisée', body: `${p.by ? `${p.by} a retiré` : 'L’administrateur a retiré'} ton appli d’authentification, tes codes de secours et tes clés d’accès. Réactive-les dans Réglages → Connexion et sécurité.` }),
   },
   en: {
@@ -104,6 +106,8 @@ const TEXT = {
     campaign_transferred: (p) => ({ title: `You now run “${p.campaign || ''}”`, body: p.by ? `${p.by} handed the campaign over to you: you are its GM.` : 'The campaign was handed over to you: you are its GM.' }),
     exp_gm: EXP_GM.en,
     handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
+    access_request: (p) => ({ title: `Access request: ${p.by || ''}`, body: `Wants to host “${p.campaign || ''}” on this Grimoire.` }),
+    access_answer: (p) => ({ title: p.accepted ? 'Your access request was accepted' : 'Your access request was declined', body: p.reply || (p.accepted ? `You can create ${p.max || 1} campaign(s).` : '') }),
     mfa_reset: (p) => ({ title: 'Two-step verification reset', body: `${p.by || 'The administrator'} removed your authenticator app, backup codes and passkeys. Set them up again in Settings → Sign-in security.` }),
   },
 };
@@ -193,7 +197,7 @@ async function sendPush(ctx, userId, kind, payload, campaignId) {
   if (prefs.push === false || (prefs.pushKinds && prefs.pushKinds[kind] === false)) return;
   const subs = ctx.db.prepare('SELECT endpoint, keys FROM push_subscriptions WHERE user_id = ?').all(userId);
   const msg = render(kind, payload, urow?.lang);
-  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : kind === 'mfa_reset' ? '/#/settings/connexion' : '/#/';
+  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : kind === 'mfa_reset' ? '/#/settings/connexion' : kind === 'access_request' ? '/#/settings/admin' : kind === 'access_answer' ? '/#/campaigns' : '/#/';
   const body = JSON.stringify({ ...msg, kind, campaignId, payload, url });
   for (const s of subs) {
     try { await wp.sendNotification({ endpoint: s.endpoint, keys: JSON.parse(s.keys) }, body, { TTL: 3600 }); } catch (e) {

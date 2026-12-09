@@ -4,6 +4,7 @@ import { createContext, createApp, ensureBootstrap } from './app.js';
 import { demarrerTaches, arreterTaches } from './lib/taches.js';
 import { planifierEntretien } from './services/entretien.js';
 import { planifierCorbeille } from './services/corbeille.js';
+import { planifierDonnees } from './services/donnees-perso.js';
 import { planifierJournal } from './services/journal-fiche.js';
 import { planifierRecherche } from './services/search.js';
 import { planifierCoedition } from './services/coedition.js';
@@ -27,6 +28,8 @@ const ping = setInterval(() => ctx.hub.pingAll(), 25_000);
 planifierEntretien(ctx);
 // 3.0 (UX6) : corbeille unique, vidée chaque nuit de ce qui y reste depuis plus de 30 jours (services/corbeille.js)
 planifierCorbeille(ctx);
+// 3.2 (AD8) : traces des comptes supprimés (noms du journal d'administration) purgées chaque nuit passé le délai réglé
+planifierDonnees(ctx);
 // 3.1 (BK4) : journal des fiches et des combats compacté chaque nuit ; révisions d'avant la 3.1 reprises au journal
 planifierJournal(ctx);
 // 3.1 (BK7) : index de recherche contrôlé chaque nuit ; fiches des règles indexées si elles manquent ou ont changé

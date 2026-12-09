@@ -301,13 +301,15 @@ export function probePanel(ctx) {
 }
 
 /** Les six panneaux, dans l'ordre de la page d'administration (sub : enveloppe de section des réglages). */
-export function supervisionPanels(ctx, sub, { auditLine } = {}) {
-  return `${sub(th('sv.live.title'), livePanel(ctx), 'ad-live')}
-    ${sub(th('sv.usage.title'), usagePanel(ctx), 'ad-usage')}
-    ${sub(th('sv.audit.title'), auditSearchPanel(ctx, { line: auditLine }), 'ad-auditx')}
-    ${sub(th('sv.acc.title'), accountsPanel(ctx), 'ad-accounts')}
-    ${sub(th('sv.lim.title'), limitsPanel(ctx), 'ad-limits')}
-    ${sub(th('sv.probe.title'), probePanel(ctx), 'ad-probe')}`;
+export function supervisionPanels(ctx, sub, { auditLine, can = () => true, full = true } = {}) {
+  // 3.2 (intégration du lot 8) : chaque panneau suit la portée de ses routes (lib/roles-admin.js) ; limites et sonde
+  // sont des réglages du serveur, réservés à l'administrateur complet
+  return `${can('surveillance') ? sub(th('sv.live.title'), livePanel(ctx), 'ad-live') : ''}
+    ${can('surveillance') ? sub(th('sv.usage.title'), usagePanel(ctx), 'ad-usage') : ''}
+    ${can('surveillance') ? sub(th('sv.audit.title'), auditSearchPanel(ctx, { line: auditLine }), 'ad-auditx') : ''}
+    ${can('comptes') ? sub(th('sv.acc.title'), accountsPanel(ctx), 'ad-accounts') : ''}
+    ${full ? sub(th('sv.lim.title'), limitsPanel(ctx), 'ad-limits') : ''}
+    ${full ? sub(th('sv.probe.title'), probePanel(ctx), 'ad-probe') : ''}`;
 }
 
 // ------------------------------------------------------------ envoi des formulaires (Réglages : forms de la vue)

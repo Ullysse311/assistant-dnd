@@ -313,6 +313,114 @@ export const cas = [
       'unit:test/server/api-v1.test.js',
       'e2e:test_api_v1.py',
     ],
+  },  {
+    id: 'administration.roles-delegues',
+    titre: { fr: 'Partager l’administration : co-administrateur borné et modérateur de campagne (3.2, AD4)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Rôles délégués',
+      'Donner à un compte une ou plusieurs portées (comptes, campagnes, sauvegardes, surveillance) ou la modération d’une campagne',
+      'Le co-administrateur ne voit que les panneaux de ses portées ; le modérateur modère la base commune de sa campagne',
+      'Retirer le rôle (confirmation)',
+    ],
+    attendu: 'Portée vérifiée par le serveur sur chaque route /admin (403 sinon) ; rôles, identité, données personnelles et administration complète réservés à l’administrateur complet ; tout est journalisé',
+    elements: [
+      'route:GET /admin/roles',
+      'route:POST /admin/roles/:uid',
+      'aide:roles-delegues',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/roles-delegues.test.js',
+      'e2e:test_administration_deleguee.py',
+    ],
+  },
+  {
+    id: 'administration.demandes-acces',
+    titre: { fr: 'Répondre aux demandes d’accès des MJ : accepter avec quotas en un geste, ou refuser avec un mot (3.2, AD7)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Demandes d’accès des MJ',
+      'Lire la demande (campagne, nombre de joueurs, message)',
+      'Accepter avec les quotas proposés (ou ajustés), ou refuser avec un mot',
+    ],
+    attendu: 'Le compte devient MJ autonome avec ses quotas ; la personne est prévenue par courriel si le courriel est configuré, sinon par un avis dans l’appli ; une demande traitée ne se traite pas deux fois (409)',
+    elements: [
+      'route:GET /admin/access-requests',
+      'route:POST /admin/access-requests/:id/accept',
+      'route:POST /admin/access-requests/:id/refuse',
+      'aide:demandes-acces',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/demandes-acces.test.js',
+      'e2e:test_administration_deleguee.py',
+    ],
+  },
+  {
+    id: 'administration.restauration-ciblee',
+    titre: { fr: 'Restaurer une entrée supprimée, une fiche à une date ou une campagne depuis une sauvegarde (3.2, AD3)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Sauvegardes → Restauration ciblée',
+      'Choisir une sauvegarde, puis une campagne et ce qu’on veut retrouver (entrée, fiche, ou toute la campagne)',
+      'Lire l’aperçu (ce qui changera, ce qui sera recréé)',
+      'Confirmer : une sauvegarde automatique est faite juste avant',
+    ],
+    attendu: 'Seul l’élément choisi change ; la campagne revient en nouvelle campagne sans rien remplacer ; la fiche reprend son état (journal ou sauvegarde) ; les sauvegardes ne sont jamais modifiées ; journal d’administration (restore_*)',
+    elements: [
+      'route:GET /admin/restore/:name',
+      'route:POST /admin/restore/preview',
+      'route:POST /admin/restore/apply',
+      'aide:restauration-ciblee',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/restauration.test.js',
+      'e2e:test_administration_deleguee.py',
+    ],
+  },
+  {
+    id: 'administration.donnees-personnelles',
+    titre: { fr: 'Registre des traitements, politique de confidentialité types et purge des comptes supprimés (3.2, AD8)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Données personnelles',
+      'Télécharger le registre ou la politique (français ou anglais) et les compléter',
+      'Régler le délai de purge des comptes supprimés et le contact affiché',
+    ],
+    attendu: 'Documents types marqués « pas un avis juridique » ; purge nocturne après le délai, idempotente et journalisée ; réservé à l’administrateur complet',
+    elements: [
+      'route:GET /admin/privacy',
+      'route:PUT /admin/privacy',
+      'aide:donnees-personnelles',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/donnees-perso.test.js',
+    ],
+  },
+  {
+    id: 'administration.identite',
+    titre: { fr: 'Identité de l’instance : nom, emblème, couleurs, page d’accueil publique facultative (3.2, AD10)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Identité de l’instance',
+      'Donner un nom, choisir un emblème dessiné ou importer une image, deux couleurs',
+      'Allumer, si on veut, la page d’accueil publique (coupée par défaut) et son texte en français et en anglais',
+    ],
+    attendu: 'Page de connexion et titre de l’onglet à l’identité de l’instance, en français comme en anglais ; aucune campagne sur la page publique sans l’accord de son MJ',
+    elements: [
+      'route:GET /instance',
+      'route:GET /admin/identity',
+      'route:PUT /admin/identity',
+      'aide:identite-instance',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/identite.test.js',
+      'e2e:test_administration_deleguee.py',
+    ],
   },
   // 3.2 (lot 8, chantier supervision-usage)
   {

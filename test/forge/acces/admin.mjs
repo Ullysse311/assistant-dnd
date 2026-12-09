@@ -41,6 +41,9 @@ export default {
   'GET /admin/campaigns': ADMIN,
   'POST /admin/campaigns': { ...ADMIN, ok: 201, corps: { ...C, name: 'Campagne de l’administrateur de la Forge' } },
   'GET /admin/audit': ADMIN,
+  // 3.2 (AD4) : rôles délégués, administrateur complet seulement ; le compte visé est neuf (rôle « comptes » posé)
+  'GET /admin/roles': ADMIN,
+  'POST /admin/roles/:uid': { ...SUR_COMPTE_NEUF, corps: { ...C, portees: ['comptes'] } },
   'GET /admin/backups': ADMIN,
   // une sauvegarde par quelques minutes au plus : celle-ci sert aussi au téléchargement (lancée avant lui)
   'POST /admin/backups': { ...ADMIN, ok: 201, corps: C, ordre: -50, apres: (m, f, a, r) => { if (r.status === 201) m.sauvegardeForge = r.body.name; } },

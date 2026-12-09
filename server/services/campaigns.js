@@ -8,6 +8,7 @@ import { str, oneOf, obj, int } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { createUser } from './users.js';
 import { ROLES } from '../lib/perms.js';
+import { rolesDe } from '../lib/roles-admin.js';
 import { invalidateNames } from './entries.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
 import { HB_KINDS, checkHidden } from './homebrew.js';
@@ -180,7 +181,8 @@ export function createInvite(ctx, user, { campaignId = null, role = 'player', da
     const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(campaignId, user.id);
     if (!user.isAdmin && m?.role !== 'gm') throw forbidden('Seul le MJ ou l’administrateur invite dans cette campagne.');
   } else if (!user.isAdmin) throw forbidden('Réservé à l’administrateur.');
-  if (makeAdmin && !user.isAdmin) throw forbidden('Réservé à l’administrateur.');
+  // 3.2 (AD4) : un co-administrateur (user.delegue) ne crée jamais un administrateur
+  if (makeAdmin && (!user.isAdmin || user.delegue)) throw forbidden('Réservé à l’administrateur.');
   if (campaignId && isArchived(ctx, campaignId)) throw archivedError();
   const token = newToken(24);
   const t = now();
@@ -212,8 +214,13 @@ export function inviteIssuerOk(ctx, i) {
   if (!i.created_by) return true;
   const u = ctx.db.prepare('SELECT is_admin, disabled FROM users WHERE id = ?').get(i.created_by);
   if (!u || u.disabled) return false;
-  if (i.make_admin || !i.campaign_id) return !!u.is_admin;
+  if (i.make_admin) return !!u.is_admin;
   if (u.is_admin) return true;
+  // 3.2 (AD4) : un co-administrateur « comptes » invite (compte seul ou campagne) ; un modérateur, dans sa campagne
+  const roles = rolesDe(ctx, i.created_by);
+  if (roles.portees.includes('comptes')) return true;
+  if (!i.campaign_id) return false;
+  if (roles.campagnes.includes(i.campaign_id)) return true;
   return ctx.db.prepare("SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?").get(i.campaign_id, i.created_by)?.role === 'gm';
 }
 /** Infos publiques d'une invitation (avant inscription) : compte seul (sans campagne) et administrateur distingués. */

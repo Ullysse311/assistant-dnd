@@ -2,6 +2,7 @@
 import { newToken, sha256, now, addSeconds } from './ids.js';
 import { unauthorized, forbidden } from './errors.js';
 import { parseJson } from '../db/index.js';
+import { autoriserDelegue } from './roles-admin.js';
 
 export const COOKIE = 'gdg_session';
 
@@ -50,7 +51,13 @@ export function requireUser(ctx) {
 }
 export function requireAdmin(ctx) {
   const ru = requireUser(ctx);
-  return (req, res, next) => ru(req, res, (err) => { if (err) return next(err); if (!req.user.isAdmin) return next(forbidden('Réservé à l’administrateur.')); next(); });
+  // 3.2 (lot 8, AD4) : administrateur complet, ou compte délégué dont la portée couvre la route (lib/roles-admin.js)
+  return (req, res, next) => ru(req, res, (err) => {
+    if (err) return next(err);
+    if (req.user.isAdmin) return next(); // administrateur complet (ou délégué déjà autorisé pour cette requête)
+    const refus = autoriserDelegue(ctx, req);
+    next(refus || undefined);
+  });
 }
 /** Anti-CSRF : toute écriture de l'API exige l'en-tête X-Grimoire (impossible à poser depuis un autre site sans CORS). */
 export function csrfGuard(req, _res, next) {

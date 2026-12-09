@@ -10,12 +10,16 @@ import { startStep, withMfa } from '../services/mfa.js';
 import { usageOn } from '../services/usage.js';
 import { estLocal } from '../services/mesures.js';
 import { resumeSonde } from '../services/sonde.js';
+import { pourFonctions } from '../services/identite.js';
 
 export default function (router, ctx) {
   const { user } = ctx.mw;
   // LOGIN_RATE_LIMIT (lu par loadConfig) : un seul compteur par IP, partagé avec la page /authorize du connecteur
   const loginLimit = sharedLoginLimit(ctx, (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de tentatives. Réessaie dans une minute.', langOf(req)) } }));
 
+  // 3.2 (AD4) : adminRoles = rôles délégués du compte (portées, campagnes modérées), null sinon ; dans toute réponse
+  // qui rend le compte (connexion, /me, profil), pour que le client montre tout de suite les panneaux de ses portées
+  const moi = (u) => ({ ...withMfa(ctx, u), adminRoles: admin.myRoles(ctx, u) });
   router.post('/auth/login', loginLimit, (req, res) => {
     const u = users.checkLogin(ctx, req.body?.username, req.body?.password, loginContext(ctx, req));
     // 2.7 (A4) : double authentification active → « code demandé » (étape courte, sans session), puis /auth/login/2fa
@@ -24,7 +28,7 @@ export default function (router, ctx) {
     const token = createSession(ctx, u.id, req.get('user-agent'));
     setSessionCookie(ctx, res, token);
     rememberDevice(ctx, req, res, u.id); // appareil connu : jamais ralenti par le plafond du compte (M-1)
-    res.json({ user: withMfa(ctx, u) });
+    res.json({ user: moi(u) });
   });
   router.post('/auth/logout', (req, res) => {
     const u = userFromRequest(ctx, req);
@@ -55,11 +59,11 @@ export default function (router, ctx) {
     if (step) { clearSessionCookie(ctx, res); return res.json({ mfa: step }); }
     setSessionCookie(ctx, res, createSession(ctx, u.id, req.get('user-agent')));
     rememberDevice(ctx, req, res, u.id);
-    res.json({ user: withMfa(ctx, u) });
+    res.json({ user: moi(u) });
   });
 
-  router.get('/me', user, (req, res) => res.json({ user: withMfa(ctx, req.user), campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
-  router.patch('/me', user, (req, res) => res.json({ user: withMfa(ctx, users.updateProfile(ctx, req.user.id, req.body || {})) }));
+  router.get('/me', user, (req, res) => res.json({ user: moi(req.user), campaigns: campaigns.listCampaigns(ctx, req.user), features: features(ctx) }));
+  router.patch('/me', user, (req, res) => res.json({ user: moi(users.updateProfile(ctx, req.user.id, req.body || {})) }));
   router.post('/me/password', loginLimit, user, (req, res) => {
     users.changePassword(ctx, req.user.id, req.body?.current, req.body?.next);
     // déconnecte les autres appareils
@@ -97,5 +101,7 @@ export function features(ctx) {
     baseUrl: ctx.config.baseUrl,
     version: ctx.version,
     usage: usageOn(ctx), // 3.2 (lot 8, AD9) : mesures d'usage anonymes permises par l'administrateur
+    // 3.2 (AD10) : identité de l'instance (nom, emblème, couleurs) pour le titre et la marque de l'appli
+    identity: pourFonctions(ctx),
   };
 }

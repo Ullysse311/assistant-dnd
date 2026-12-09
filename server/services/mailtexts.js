@@ -132,6 +132,17 @@ const T = {
         { note: 'Ce rappel t’arrive par courriel parce qu’aucune notification n’est active sur tes appareils.' },
       ],
     }),
+    // 3.2 (lot 8, AD7) : réponse à une demande d'accès d'un MJ
+    access_answer: (v) => ({
+      subject: v.accepted ? 'Ta demande pour héberger ta campagne est acceptée' : 'Réponse à ta demande pour héberger ta campagne',
+      title: v.accepted ? 'Demande acceptée' : 'Demande refusée',
+      blocks: [
+        { p: `Bonjour ${v.name},` },
+        { p: v.accepted ? `Ta demande pour « ${v.campaign} » est acceptée : tu peux créer ${v.max} campagne(s) sur ce Grimoire.` : `Ta demande pour « ${v.campaign} » n’a pas été acceptée.` },
+        ...(v.reply ? [{ p: `Le mot de l’administrateur : ${v.reply}` }] : []),
+        { button: { url: v.url, label: 'Ouvrir le Grimoire' } },
+      ],
+    }),
     test: (v) => ({
       subject: 'Courriel d’essai du Grimoire de la Guilde',
       title: 'Les courriels fonctionnent',
@@ -190,6 +201,17 @@ const T = {
         ...(v.missing ? [{ p: `Still missing: ${v.missing}.` }] : []),
         { button: { url: v.url, label: 'Open in the Grimoire' } },
         { note: 'This reminder comes by email because no notifications are turned on on your devices.' },
+      ],
+    }),
+    // 3.2 (lot 8, AD7): answer to a GM's access request
+    access_answer: (v) => ({
+      subject: v.accepted ? 'Your request to host your campaign was accepted' : 'Answer to your request to host your campaign',
+      title: v.accepted ? 'Request accepted' : 'Request declined',
+      blocks: [
+        { p: `Hello ${v.name},` },
+        { p: v.accepted ? `Your request for “${v.campaign}” was accepted: you can create ${v.max} campaign(s) on this Grimoire.` : `Your request for “${v.campaign}” was not accepted.` },
+        ...(v.reply ? [{ p: `A word from the administrator: ${v.reply}` }] : []),
+        { button: { url: v.url, label: 'Open the Grimoire' } },
       ],
     }),
     test: (v) => ({

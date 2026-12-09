@@ -454,7 +454,7 @@ function renderView(r, view) {
     // 3.0 (VP18) : tableau de l'espace en tête de l'écran (plans superposés, décoratif ; core/motion-tableau.js)
     const tableau = bare ? '' : tableauHtml(root.dataset.space, view.id);
     morph(main, `${tableau}<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
-    document.title = `${titrePrefixe()}${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${t('app.short')}`;
+    document.title = `${titrePrefixe()}${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${app.features?.identity?.name || t('app.short')}`; // 3.2 (AD10) : nom de l'instance
     if (r.hash !== lastHash) {
       const first = lastHash === null;
       lastHash = r.hash;

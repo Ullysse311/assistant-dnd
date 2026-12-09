@@ -12,6 +12,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { bool } from '../lib/validate.js';
 import { loginLimit, loginContext } from '../lib/login-limit.js';
 import { langOf, tr } from '../lib/i18n.js';
+import { voitCampagne } from '../lib/roles-admin.js';
 
 export default function (router, ctx) {
   const A = ctx.mw.admin;
@@ -39,14 +40,22 @@ export default function (router, ctx) {
   router.post('/admin/campaigns/:cid/members/:uid/remove', A, (req, res) => { confirmed(req); res.json(admin.removeMember(ctx, req.user, req.params.cid, req.params.uid)); });
 
   // ---- invitations en attente
-  router.get('/admin/invites', A, (req, res) => res.json({ items: admin.listPendingInvites(ctx) }));
-  router.post('/admin/invites/:ref/revoke', A, (req, res) => { confirmed(req); res.json(admin.revokeInvite(ctx, req.user, req.params.ref)); });
+  // 3.2 (AD4) : un modérateur de campagne ne voit que les invitations et les campagnes qu'il modère (voitCampagne)
+  router.get('/admin/invites', A, (req, res) => res.json({ items: admin.listPendingInvites(ctx).filter((i) => voitCampagne(req.user, i.campaignId)) }));
+  router.post('/admin/invites/:ref/revoke', A, (req, res) => { confirmed(req); res.json(admin.revokeInvite(ctx, req.user, req.params.ref, { voit: (cid) => voitCampagne(req.user, cid) })); });
 
   // ---- campagnes
-  router.get('/admin/campaigns', A, (req, res) => res.json({ items: admin.listAllCampaigns(ctx) }));
+  router.get('/admin/campaigns', A, (req, res) => res.json({ items: admin.listAllCampaigns(ctx).filter((c) => voitCampagne(req.user, c.id)) }));
   router.post('/admin/campaigns', A, (req, res) => {
     const b = confirmed(req);
     res.status(201).json(admin.createCampaign(ctx, req.user, { name: b.name, settings: b.settings || {}, gmUserId: b.gmUserId || null }));
+  });
+
+  // ---- 3.2 (lot 8, AD4) : rôles délégués (administrateur complet seulement : lib/roles-admin.js, règle « null »)
+  router.get('/admin/roles', A, (req, res) => res.json(admin.listRoles(ctx)));
+  router.post('/admin/roles/:uid', A, (req, res) => {
+    const b = confirmed(req);
+    res.json(admin.setRoles(ctx, req.user, req.params.uid, { portees: b.portees ?? [], campagnes: b.campagnes ?? [] }));
   });
 
   // ---- journal d'administration
@@ -77,6 +86,8 @@ export default function (router, ctx) {
     if (b.makeAdmin) admin.needConfirm(b);
     const campaignId = b.campaignId ? String(b.campaignId) : null;
     if (campaignId && !ctx.db.prepare('SELECT 1 FROM campaigns WHERE id = ?').get(campaignId)) throw notFound('Campagne introuvable.');
+    // 3.2 (AD4) : un modérateur invite seulement dans une campagne qu'il modère ; un co-administrateur jamais « administrateur »
+    if (!voitCampagne(req.user, campaignId)) throw notFound('Campagne introuvable.');
     const out = campaigns.createInvite(ctx, req.user, { ...b, campaignId });
     logAdmin(ctx, req.user.id, 'invite_created', { campaignId, detail: { role: out.role, makeAdmin: !!b.makeAdmin, expiresAt: out.expiresAt } });
     res.status(201).json(out);

@@ -28,6 +28,7 @@ import * as AT from './_carte-atlas.js'; // 3.1 (lot 6, MJ5) : atlas à plusieur
 import { generate, modelToData, genGrid, handmade } from '../../../shared/mapgen.js';
 import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf, palOf, stepCell } from '../../../shared/mapdata.js';
 import { moduleOn } from '../core/modules.js';
+import { alleger } from '../core/alleger.js'; // 3.2 (SV8) : images allégées
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -779,7 +780,8 @@ function newMapSheet(ctx) {
     title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true, cls: 'ct-newmap',
     body: `<form class="form ct-genf" novalidate><div class="field full"><label for="map-title">${ctx.th('mj.titleField')} <span class="req" aria-hidden="true">*</span></label><input id="map-title" name="title" maxlength="160" required autocomplete="off"></div>
       <fieldset class="field full"><legend>${th('cartes.src')}</legend>${segR('src', src, 'image')}</fieldset>
-      <div class="full" data-part="image"><div class="field full"><label for="map-file">${ctx.th('mj.map.image')}</label><input id="map-file" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"><span class="hint">${ctx.th('mj.map.imageHint', { n: MAX_MB })}</span></div></div>
+      <div class="full" data-part="image"><div class="field full"><label for="map-file">${ctx.th('mj.map.image')}</label><input id="map-file" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"><span class="hint">${ctx.th('mj.map.imageHint', { n: MAX_MB })}</span></div>
+        <label class="check full" data-part="orig"><input type="checkbox" name="original"><span>${th('adr.img.original')}<small>${th('adr.img.originalHint')}</small></span></label></div>
       <fieldset class="field full" data-part="grid"><legend>${th('cartes.new.grid')}</legend>${segR('igrid', [['none', th('cartes.grid.none')], ['square', th('cartes.grid.square')], ['hex', th('cartes.grid.hex')]], 'none')}</fieldset>
       <fieldset class="field full" data-part="pal" hidden><legend>${th('cartes.pal')}</legend>${segR('ipal', [['dungeon', th('cartes.pal.dungeon')], ['terrain', th('cartes.pal.terrain')]], 'dungeon')}</fieldset>
       <div class="full" data-part="gen" hidden>${ED.genFieldsHtml(ctx, { type: 'dungeon', size: 'm', density: '0.5', seed: ED.randomSeedSafe(), orient: 'flat' }, ['dungeon'])}</div>
@@ -821,7 +823,9 @@ function newMapSheet(ctx) {
     const title = el('title').value.trim();
     if (!title) { err(ctx.t('ui.required', { label: ctx.t('mj.titleField') })); el('title').focus(); return; }
     const srcV = f.querySelector('input[name="src"]:checked')?.value || 'image';
-    const file = srcV === 'image' ? el('file').files?.[0] || null : null;
+    const choisi = srcV === 'image' ? el('file').files?.[0] || null : null;
+    // 3.2 (SV8) : carte réduite (4096 px au plus) et réencodée en WebP dans le navigateur, sauf « garder l'original »
+    const file = choisi ? (await alleger(choisi, 'carte', { original: !!el('original')?.checked })).file : null;
     if (file && file.size > MAX_MB * 1024 * 1024) { err(ctx.t('mj.doc.tooBig', { n: MAX_MB })); return; }
     const visibility = f.querySelector('input[name="vis"]:checked')?.value === 'group' ? 'group' : 'private';
     const fog = !!el('fog')?.checked && !f.querySelector('[data-part="fog"]').hidden;

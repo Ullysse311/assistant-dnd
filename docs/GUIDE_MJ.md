@@ -57,6 +57,10 @@ L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interfa
 
 **Créer ta campagne** (2.6) : si l'administrateur t'a donné le droit de créer des campagnes (§ 9, « MJ autonomes, quotas et campagnes du serveur »), le bouton **Créer ma campagne** apparaît sur l'écran des campagnes (menu **☰** → **Changer de campagne**). Un nom, la langue du contenu partagé, et la campagne s'ouvre sur **Réglages → Campagne** : tu en es le MJ. Choisis ensuite la version de règles (**Réglages de jeu**) et invite ta table (**Invitations**). Le droit fixe combien de campagnes **actives** tu peux mener à la fois : une campagne archivée ne compte plus. À la limite, le bouton est remplacé par l'explication (« Limite atteinte : 1 campagne(s) active(s) sur 1… »).
 
+**Demander à héberger ta campagne** (3.2) : sans ce droit, le bouton **Demander à héberger ma campagne** (écran des campagnes) envoie à l'administrateur le nom de ta campagne, le nombre de joueurs et un mot. Tu suis l'état de ta demande au même endroit (**Retirer** tant qu'elle attend) ; acceptée, **Créer ma campagne** apparaît avec les quotas donnés ; refusée, tu lis le mot de l'administrateur. La réponse arrive aussi par courriel si le serveur en envoie, sinon par un avis dans la cloche.
+
+**Page d'accueil publique** (3.2) : si l'administrateur l'a allumée, **Réglages → Campagne → Page d'accueil publique** te laisse montrer ta campagne sur la page de connexion du serveur : coche **Présenter cette campagne sur la page d’accueil publique** et écris une courte présentation (300 caractères). Seuls le nom de la campagne et cette présentation y paraissent, rien d'autre ; décoche pour la retirer. Une campagne archivée disparaît de la page.
+
 **Place et IA de la campagne** (Réglages → Campagne, en bas) : ce que la campagne consomme, avec les plafonds fixés par l'administrateur.
 
 - **Fichiers envoyés** : la place prise par les cartes, portraits et documents envoyés dans la campagne.
@@ -311,6 +315,8 @@ Les succès du groupe débloquent, pour toute la campagne, des cadres de portrai
 <!-- aide: carte -->
 
 **Marches → Carte → Nouvelle carte** : **Titre**, **Fond de la carte** (**Image**, **Parchemin**, **Donjon**, **Grotte**, **Région**), **Grille** (Aucune, Cases carrées, Hexagones ; pour une image ou un parchemin), **Palette** (Souterrain ou Extérieur, pour un parchemin quadrillé), **Brouillard de découverte** (coché par défaut), **Visibilité**, puis **Créer la carte**. **Tous les types de carte existent en cases carrées comme en hexagones** : un donjon en hexagones, une région en cases carrées, un parchemin quadrillé de l'une ou l'autre forme.
+
+**Image de carte plus légère** (3.2) : une image de carte envoyée est réduite à 4096 px au plus et convertie en WebP par ton navigateur, bien plus rapide à charger pour toute la table (et sur l'écran de table). Pour un plan dont chaque détail compte, coche **Garder l’image d’origine** : elle part telle quelle (dans la limite de taille du serveur). Les cartes déjà envoyées ne changent pas.
 
 **Générateur** (Donjon, Grotte, Région) : **Cases** (Carrées ou Hexagones : la région se propose en hexagones, le donjon et la grotte en cases carrées), **Taille** (Petite, Moyenne, Grande), **Densité** (Clairsemée, Normale, Touffue), **Graine** (**Autre graine** pour en tirer une autre ; même graine et mêmes réglages donnent la même carte) et, en hexagones, l'orientation. L'aperçu suit tes réglages. Le résultat est une carte ordinaire, modifiable. Les numéros de salle et les pièges du donjon sont des éléments « MJ » : jamais montrés aux joueurs.
 

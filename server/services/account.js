@@ -183,6 +183,9 @@ async function erase(ctx, u) {
     run('account', 'DELETE FROM password_resets WHERE user_id = ? OR (created_by = ? AND used_at IS NULL)', uid, uid);
     run('account', "DELETE FROM secrets WHERE scope = 'user' AND scope_id = ?", uid);
     run('account', 'DELETE FROM campaign_creators WHERE user_id = ?', uid);
+    // 3.2 (lot 8) : rôles délégués (AD4) et demandes d'accès (AD7) partent avec le compte
+    run('account', 'DELETE FROM admin_roles WHERE user_id = ?', uid);
+    run('account', 'DELETE FROM access_requests WHERE user_id = ?', uid);
     run('account', 'DELETE FROM export_consents WHERE user_id = ?', uid);
     run('account', 'DELETE FROM idempotency WHERE user_id = ?', uid);
     run('invites', 'DELETE FROM invites WHERE created_by = ? AND used_at IS NULL', uid);

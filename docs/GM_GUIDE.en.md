@@ -57,6 +57,10 @@ The **GM screen** is arranged like your Home (see "Customizing your interface" i
 
 **Creating your campaign** (2.6): if the administrator gave you the right to create campaigns (§ 9, "Self-service GMs, quotas and campaigns on this server"), the **Create my campaign** button appears on the campaigns screen (the **☰** menu → **Switch campaign**). A name, the language of shared content, and the campaign opens on **Settings → Campaign**: you are its GM. Then pick the rules version (**Game settings**) and invite your table (**Invitations**). The right sets how many **active** campaigns you can run at once: an archived campaign no longer counts. At the limit, the button is replaced by the reason ("Limit reached: 1 active campaign(s) out of 1…").
 
+**Asking to host your campaign** (3.2): without that right, the **Ask to host my campaign** button (campaigns screen) sends the administrator your campaign's name, the number of players and a note. You follow your request's status in the same place (**Withdraw** while it waits); accepted, **Create my campaign** appears with the quotas given; refused, you read the administrator's note. The answer also comes by email if the server sends email, otherwise as a notice in the bell.
+
+**Public home page** (3.2): if the administrator turned it on, **Settings → Campaign → Public home page** lets you show your campaign on the server's sign-in page: tick **Present this campaign on the public home page** and write a short pitch (300 characters). Only the campaign's name and that pitch appear there, nothing else; untick to remove it. An archived campaign disappears from the page.
+
 **Campaign storage and AI** (Settings → Campaign, at the bottom): what the campaign uses, with the limits set by the administrator.
 
 - **Uploaded files**: the space taken by the maps, portraits and documents uploaded to the campaign.
@@ -311,6 +315,8 @@ The party's achievements unlock, for the whole campaign, portrait frames, auras,
 <!-- aide: carte -->
 
 **Marches → Map → New map**: a title, **Map background** (**Picture**, **Parchment**, **Dungeon**, **Cave**, **Region**), **Grid** (None, Squares, Hexes; for a picture or a parchment), **Palette** (Underground or Outdoors, for a gridded parchment), **Fog of discovery** (ticked by default), **Visibility**, then **Create map**. **Every kind of map comes in squares or hexes**: a dungeon on hexes, a region on squares, a gridded parchment of either shape.
+
+**Lighter map images** (3.2): a map image you send is scaled down to 4096 px at most and converted to WebP by your browser, much faster to load for the whole table (and on the table screen). For a plan where every detail matters, tick **Keep the original image**: it is sent as is (within the server's size limit). Maps already sent do not change.
 
 **Generator** (Dungeon, Cave, Region): **Cells** (Squares or Hexes: a region starts on hexes, a dungeon or a cave on squares), **Size** (Small, Medium, Large), **Density** (Sparse, Normal, Dense), **Seed** (**New seed** draws another one; the same seed and settings always give the same map) and, for hexes, the orientation. The preview follows your settings. The result is an ordinary map that you can edit. Dungeon room numbers and traps are GM-only: never shown to players.
 

@@ -469,5 +469,22 @@ export const cas = [
       'unit:test/server/gestes-panneaux.test.js',
       'e2e:test_gestes_panneaux.py',
     ],
+  },  {
+    id: 'campagnes.vitrine',
+    titre: { fr: 'Montrer sa campagne sur la page d’accueil publique de l’instance (3.2, AD10)' },
+    acteur: 'mj',
+    etapes: [
+      'Ouvrir Réglages → Campagne → Page d’accueil publique (visible quand l’administrateur l’a allumée)',
+      'Cocher « Montrer cette campagne » et écrire une courte présentation',
+    ],
+    attendu: 'Réservé au MJ (403 sinon) ; seule la présentation écrite par le MJ est montrée, rien d’autre de la campagne ; une campagne archivée n’y figure plus',
+    elements: [
+      'route:GET /campaigns/:cid/public-listing',
+      'route:PUT /campaigns/:cid/public-listing',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/identite.test.js',
+    ],
   },
 ];

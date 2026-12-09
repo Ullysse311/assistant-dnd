@@ -7,6 +7,7 @@
      d'un autre, compléments de « Campagnes du serveur » (dernière soirée, activité, en sommeil, IA du mois).
    Le serveur décide de tout (services/aiusage.js, account.js, dashboard.js) : cette interface ne fait que le refléter. */
 import { registerGlobalActions } from '../core/actions.js';
+import { accountExportLink } from './_admin-donnees.js'; // 3.2 (AD8)
 import { t, th, fmtDate, getLang as lang } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import { esc } from '../core/util.js';
@@ -61,6 +62,7 @@ export function tesDonnees(ctx) {
     body = `<p class="small muted" data-key="cpt-since">${th('cpt.data.since', { date: fmtDate(d.account?.createdAt, 'medium') })}</p>
       <ul class="list cpt-cats">${cats}</ul>
       <p class="hint" data-key="cpt-backups">${th('cpt.data.backups', { n: d.retention?.backups ?? 5 })}</p>
+      <h4 class="ou-h4">${icon('download')} ${th('adr.pv.mineTitle')}</h4>${accountExportLink()}
       <h4 class="ou-h4">${icon('download')} ${th('cpt.data.export')}</h4><p class="hint">${th('cpt.data.exportHint')}</p>${exp}`;
   }
   return sub(th('cpt.data.title'), `<p class="hint">${th('cpt.data.hint')}</p>${body}`, 'c-data');

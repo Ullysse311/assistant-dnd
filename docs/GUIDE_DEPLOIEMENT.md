@@ -291,6 +291,49 @@ Une archive de campagne n'est pas une sauvegarde : elle ne contient qu'une campa
 
 Rappel des règles de confidentialité : une note **privée** n'est lisible que par son auteur, ni par le MJ ni par l'administrateur, même en accédant au serveur par l'application. (L'administrateur système qui a accès au fichier de base de données peut techniquement tout lire : c'est toi, garde cet accès pour toi.)
 
+### 5.1 Partager l'administration : rôles délégués (3.2)
+<!-- aide: roles-delegues -->
+
+Tu n'as pas à tout faire seul, ni à donner l'administration complète. **Réglages → Administration → Rôles délégués** donne à un compte une ou plusieurs **portées** :
+
+| Portée | Ce que la personne peut faire |
+| --- | --- |
+| **Comptes** | voir les comptes, bloquer, débloquer, déconnecter, créer des liens de réinitialisation et des invitations |
+| **Campagnes** | campagnes du serveur, MJ autonomes et quotas, demandes d'accès des MJ, message à tous, suivi de l'IA |
+| **Sauvegardes** | sauvegarder maintenant, télécharger une sauvegarde (mot de passe redemandé), restauration ciblée |
+| **Surveillance** | santé du serveur, journal des erreurs, alertes |
+
+ou la **modération d'une campagne** : la personne gère les membres (rôle, retrait) et les invitations de cette campagne seulement.
+
+Le serveur vérifie la portée à **chaque** requête (pas seulement l'affichage) : un co-administrateur ne voit que les panneaux de ses portées et reçoit un refus partout ailleurs. Restent à toi seul, administrateur complet : les rôles délégués eux-mêmes, nommer un administrateur, l'identité de l'instance, les données personnelles et les politiques de double authentification et de jetons d'API. Chaque rôle donné ou retiré s'inscrit au journal d'administration.
+
+### 5.2 Demandes d'accès des MJ (3.2)
+<!-- aide: demandes-acces -->
+
+Un membre qui veut héberger sa propre campagne clique **« Demander à héberger ma campagne »** sur l'écran des campagnes (nom de la campagne, nombre de joueurs, un mot). Tu es prévenu ; **Réglages → Administration → Demandes d’accès des MJ** montre chaque demande avec deux gestes :
+
+- **Accepter** : le compte devient MJ autonome avec les quotas proposés (nombre de campagnes, place des fichiers, requêtes IA), que tu peux ajuster, en un seul geste ;
+- **Refuser** : avec un mot, que la personne lit.
+
+La réponse part par courriel si le courriel est configuré (§ 8.2) et l'adresse vérifiée, sinon par un avis dans l'appli. Une personne a une demande en attente à la fois, trois par mois au plus.
+
+### 5.3 Identité de l'instance et page d'accueil publique (3.2)
+<!-- aide: identite-instance -->
+
+**Réglages → Administration → Identité de l'instance** (administrateur complet) : un **nom** (affiché sur la page de connexion et dans le titre de l'onglet), un **emblème** (un des motifs dessinés de l'appli, ou une image importée, PNG, WebP ou JPEG, réduite dans le navigateur ; jamais de SVG) et deux **couleurs**. Rien ne change sur le serveur lui-même : seul l'affichage suit.
+
+La **page d'accueil publique** est **coupée par défaut**. Allumée, elle montre sur la page de connexion un texte que tu écris (en français et en anglais) et, si tu veux, les campagnes **dont le MJ a lui-même demandé** à y figurer (Réglages → Campagne → Page d'accueil publique) : seulement leur nom et la courte présentation écrite par ce MJ, jamais rien d'autre de la campagne. Une campagne archivée n'y figure plus.
+
+### 5.4 Données personnelles (3.2)
+<!-- aide: donnees-personnelles -->
+
+Si tu héberges d'autres personnes que toi, tu es responsable de leurs données. **Réglages → Administration → Données personnelles** (administrateur complet) :
+
+- **Registre des traitements** et **politique de confidentialité** types, en français et en anglais, générés depuis la configuration de ton serveur (courriel, notifications, IA, durées de conservation) : télécharge-les, complète les passages entre crochets, relis-les. **Ce n'est pas un avis juridique.**
+- **Contact** affiché dans la politique, et **délai de purge** des comptes supprimés (30 jours par défaut, de 7 à 365) : chaque nuit, passé ce délai, les noms d'un compte supprimé encore gardés au journal d'administration deviennent « Ancien membre ».
+
+Chaque membre exporte lui-même **tout son compte** en un fichier (Réglages → Confidentialité et partage → Tes données → **Télécharger toutes mes données**) : ce qu'il a écrit ou possède, jamais le contenu privé d'un autre membre ni aucun secret.
+
 ---
 
 ## 6. Connecteur Claude
@@ -610,6 +653,17 @@ Pour envoyer une copie chiffrée sur un serveur (restauration, reprise), déchif
 ```bash
 node scripts/chiffre.mjs dechiffrer ~/Sauvegardes/grimoire/grimoire-AAAAMMJJ-HHMMSS.tar.gz.chiffre    # --cle F, --vers F
 ```
+
+### 9.9 Restauration ciblée depuis l'appli (3.2)
+<!-- aide: restauration-ciblee -->
+
+Pour retrouver **une seule chose** sans tout remettre en arrière (et sans perdre ce que les autres ont écrit depuis) : **Réglages → Administration → Sauvegardes → Restauration ciblée** (administrateur ou co-administrateur « sauvegardes »). Choisis une sauvegarde faite depuis l'appli, puis une campagne, puis :
+
+- **une entrée supprimée** (ou mise à la corbeille depuis) : elle revient telle qu'elle était, avec ses commentaires ;
+- **une fiche de personnage** telle qu'elle était dans la sauvegarde, ou **à un moment de son journal** (bouton « À une date… ») ;
+- **toute la campagne** : elle revient **en nouvelle campagne**, à côté de l'actuelle ; rien d'existant n'est remplacé.
+
+Un **aperçu** montre d'abord ce qui changera ; à la confirmation, **une sauvegarde automatique est faite juste avant**, puis seul l'élément choisi est écrit, et le geste s'inscrit au journal. Les sauvegardes elles-mêmes ne sont jamais modifiées. Pour remettre **tout** le serveur à une date, c'est toujours `restore.sh` (§ 9.4).
 
 ---
 
