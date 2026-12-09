@@ -107,8 +107,6 @@ const fr = {
   'outils.rp.hint': 'Désactivé par défaut : l’IA conseille la tactique et les règles, sans parler à ta place.',
 
   // notifications
-  'outils.notif.kinds': 'Ce qui me prévient',
-  'outils.notif.kindsHint': 'Dans la cloche du Grimoire et, si tu l’actives, en notification sur cet appareil.',
   'outils.notif.k.your_turn': 'C’est mon tour en combat',
   'outils.notif.k.revealed': 'Le MJ révèle quelque chose',
   'outils.notif.k.gm_answer': 'Le MJ répond à ma question',
@@ -714,8 +712,6 @@ const en = {
   'outils.rp.on': 'The AI may suggest in-character lines for me to say',
   'outils.rp.hint': 'Off by default: the AI advises on tactics and rules without speaking for you.',
 
-  'outils.notif.kinds': 'What I get notified about',
-  'outils.notif.kindsHint': 'In the Grimoire bell and, if you turn it on, as a notification on this device.',
   'outils.notif.k.your_turn': 'It is my turn in combat',
   'outils.notif.k.revealed': 'The GM reveals something',
   'outils.notif.k.gm_answer': 'The GM answers my question',

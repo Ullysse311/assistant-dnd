@@ -34,7 +34,7 @@ const B = () => `/api/campaigns/${P.cid}`;
 test('texte : soirée planifiée en français et en anglais, titre échappé, mentions neutralisées', () => {
   const src = { event: 'session_planned', title: 'La *crypte* [piège](https://x.example) @everyone', date: '2026-12-12', time: '20:30', url: 'https://grimoire.example/#/c/c1/wiki/s1', campaign: 'Campagne' };
   const fr = discordText(src, { lang: 'fr' }).text;
-  assert.equal(fr, '**Prochaine soirée · Campagne : La \\*crypte\\* \\[piège\\](https://x.example) @\u200beveryone**\nLe samedi 12 décembre 2026 à 20:30.\nSur le Grimoire : <https://grimoire.example/#/c/c1/wiki/s1>');
+  assert.equal(fr, '**Prochaine session · Campagne : La \\*crypte\\* \\[piège\\](https://x.example) @\u200beveryone**\nLe samedi 12 décembre 2026 à 20:30.\nSur le Grimoire : <https://grimoire.example/#/c/c1/wiki/s1>');
   const en = discordText({ ...src, title: 'Session 4', time: null }, { lang: 'en' }).text;
   assert.equal(en, '**Next session · Campagne: Session 4**\nOn Saturday, 12 December 2026.\nOn the Grimoire: <https://grimoire.example/#/c/c1/wiki/s1>');
   assert.match(discordText({ ...src, date: null }, { lang: 'fr' }).text, /Date à fixer\./);
@@ -45,7 +45,7 @@ test('texte : résumé (liens internes réduits, variantes bilingues, titres), m
   assert.deepEqual(variantsOf(body), ['all', 'first', 'second']);
   assert.deepEqual(variantsOf('sans séparateur'), ['all']);
   const first = discordText({ event: 'recap_published', title: 'Soirée 3', body, url: 'https://g.example/x' }, { variant: 'first' }).text;
-  assert.equal(first, '**Résumé de la soirée : Soirée 3**\n\n# Ce soir\n\n- Le passeur a parlé à <@\u200b123> et @\u200bhere\n- Voir la carte\n**Détail**\n\nSur le Grimoire : <https://g.example/x>');
+  assert.equal(first, '**Résumé de la session : Soirée 3**\n\n# Ce soir\n\n- Le passeur a parlé à <@\u200b123> et @\u200bhere\n- Voir la carte\n**Détail**\n\nSur le Grimoire : <https://g.example/x>');
   const second = discordText({ event: 'recap_published', title: 'Soirée 3', body, url: 'https://g.example/x' }, { variant: 'second', lang: 'en' }).text;
   assert.equal(second, '**Session recap: Soirée 3**\n\n# Tonight\n\nEnglish part\n\nOn the Grimoire: <https://g.example/x>');
   // neutralisation idempotente, sur toutes les formes de mention
@@ -104,7 +104,7 @@ test('aperçu : texte exact pour le MJ et l’auteur ; jamais un invité, un aut
   assert.deepEqual(st.body, { configured: true });
   const p = await P.gm.get(`${B()}/discord/preview?event=session_planned&id=${planned.id}`);
   assert.equal(p.status, 200, p.text);
-  assert.equal(p.body.text, `**Prochaine soirée · Mages de Toulouse : Soirée 5**\nLe samedi 19 décembre 2026 à 20:00.\nSur le Grimoire : <${srv.base}/#/c/${P.cid}/wiki/${planned.id}>`);
+  assert.equal(p.body.text, `**Prochaine session · Mages de Toulouse : Soirée 5**\nLe samedi 19 décembre 2026 à 20:00.\nSur le Grimoire : <${srv.base}/#/c/${P.cid}/wiki/${planned.id}>`);
   assert.equal(p.body.chars, p.body.text.length);
   assert.equal(p.body.postedAt, null);
   const r = await P.julien.get(`${B()}/discord/preview?event=recap_published&id=${ended.id}&lang=en`);

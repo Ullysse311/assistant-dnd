@@ -34,6 +34,7 @@ import { modulesSection, modulesActions, modulesForms } from './_modules.js';
 import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
 import { jetonsSection, jetonsForms, adminJetonsPanel } from './_jetons-api.js'; // 3.1 (lot 7, BK6) : jetons d'API personnels
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
+import { notifTopicsBlock } from './_notifs-reglages.js'; // 3.2 (lot 10, UX8) : un canal par type de notification
 import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
 import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
 import { adminCan, hasAdminSection, delegueBanner, rolesPanel, demandesPanel, moderationPanel } from './_admin-roles.js'; // 3.2 (lot 8, AD4 + AD7)
@@ -228,7 +229,8 @@ function notifications(ctx) {
   }
   // carte X (2.3, pour qui mène une table) ; alertes d'administration (2.2.1)
   const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
-  return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
+  // 3.2 (UX8) : d'abord le canal de chaque type (appli, courriel, coupé), puis ce qui sonne aussi sur l'appareil
+  return `${notifTopicsBlock(ctx)}${sub(th('nc.push.kinds'), `<p class="hint">${th('nc.push.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
     ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}
     ${mailPrefsBlock(ctx)}`;

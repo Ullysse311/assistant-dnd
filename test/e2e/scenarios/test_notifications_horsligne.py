@@ -126,3 +126,121 @@ def t_discord(b):
         ctx2.close(); ctx.close()
     finally:
         faux.close()
+
+
+def chars(p, B):
+    return api(p, 'GET', f'{B}/characters')['body']['items']
+
+
+@test('notifications : regroupées par sujet, « pendant ton absence », don accepté depuis le centre, réglage par type', real=True)
+def t_notifs(b):
+    # le MJ clôt la session en cours des données de démonstration (julien n'est plus « en jeu » : rien n'est retenu)
+    ctxN, n, cid = open_as(b, 'noah', w=1366, h=900)
+    B = f'/api/campaigns/{cid}'
+    for s in api(n, 'GET', f'{B}/sessions/live')['body']['items']:
+        assert api(n, 'POST', f'{B}/sessions/{s["id"]}/end', {})['status'] == 200
+    ctxN.close()
+    # rémy (joueur) prépare un don pour Tobin et commente deux fois la page de julien
+    ctxR, r, _ = open_as(b, 'remy', w=1366, h=900)
+    ctxJ, j, _ = open_as(b, 'julien', w=390, h=844)
+    page = api(j, 'POST', f'{B}/entries', {'type': 'note', 'title': 'Carnet de route de Tobin', 'visibility': 'group', 'body': 'Ce que nous savons de la crypte.'})
+    assert page['status'] == 201, page
+    pid = page['body']['id']
+    mass = next(c for c in chars(r, B) if c.get('mine'))
+    tobin = next(c for c in chars(r, B) if c['name'].startswith('Tobin'))
+    assert api(r, 'POST', f'{B}/characters/{mass["id"]}/actions', {'action': 'itemAdd', 'args': {'id': 'corde-e2e', 'name': 'Corde en soie', 'nameEn': 'Silk rope', 'qty': 2, 'cat': 'gear'}})['status'] == 200
+    g = api(r, 'POST', f'{B}/gifts', {'characterId': mass['id'], 'to': tobin['id'], 'itemId': 'corde-e2e', 'qty': 1, 'note': 'Pour la crypte'})
+    assert g['status'] == 201, g
+    for txt in ('La porte nord est piégée.', 'Et la clé est chez le prêtre.'):
+        assert api(r, 'POST', f'{B}/entries/{pid}/comments', {'body': txt})['status'] == 201
+    # julien revient après 5 heures d'absence (dernière visite gardée par l'appareil)
+    uid = api(j, 'GET', '/api/me')['body']['user']['id']
+    j.evaluate("([k]) => localStorage.setItem(k, JSON.stringify(new Date(Date.now() - 5 * 3600e3).toISOString()))", [f'gdg.vu.{uid}.{cid}'])
+    j.reload(); j.wait_for_selector('#top .so-bell', timeout=10000); settle(j, 500)
+    go(j, f'#/c/{cid}')
+    card = j.locator('[data-key="nc-away"]')
+    card.wait_for(timeout=8000)
+    txt = card.inner_text()
+    assert 'Pendant ton absence' in txt and re.search(r'\d+ nouvelles notifications', txt), txt
+    assert '1 chose t’attend' in txt, txt
+    assert not low_contrast(j, '[data-key="nc-away"]'), low_contrast(j, '[data-key="nc-away"]')
+    shot(j, 'nh-absence-accueil-390')
+    # le centre : « À faire » (le don, avec ses boutons), puis les groupes ; les deux commentaires sur une seule ligne
+    card.locator('[data-a="so-notif-open"]').click()
+    j.wait_for_selector('dialog.sheet[open] .nc-todo [data-a="gift-accept"]', timeout=8000)
+    j.wait_for_selector('dialog.sheet[open] .nc-group .so-notifs li', timeout=8000)
+    settle(j, 300)
+    sheet = j.locator('dialog.sheet[open]')
+    todo = sheet.locator('.nc-todo').text_content()
+    assert 'te donne' in todo and 'Corde en soie' in todo and 'Pour la crypte' in todo, todo
+    ligne = sheet.locator('.so-notifs li:has-text("Carnet de route de Tobin")')
+    assert ligne.count() == 1, f'un seul sujet pour les deux commentaires : {ligne.count()}'
+    assert '×2' in ligne.text_content(), ligne.text_content()
+    assert sheet.locator('.nc-group .nc-h:has-text("Session : Session 2")').count() == 1, 'groupe de la session'
+    assert sheet.locator('.nc-group .nc-h').count() >= 1
+    assert j.evaluate("() => { const d = document.querySelector('dialog.sheet[open]'); return d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().right <= innerWidth + 1; }"), 'centre sans débordement à 390 px'
+    small = j.evaluate("() => [...document.querySelectorAll('dialog.sheet[open] .nc-todo button, dialog.sheet[open] .so-notif')].filter((e) => e.getBoundingClientRect().height < 44).length")
+    assert small == 0, f'cibles de moins de 44 px : {small}'
+    assert not low_contrast(j, 'dialog.sheet[open]'), low_contrast(j, 'dialog.sheet[open]')
+    shot(j, 'nh-centre-390')
+    # action directe : accepter le don depuis la notification (même route et mêmes droits que le bandeau)
+    sheet.locator('.nc-todo [data-a="gift-accept"]').click()
+    j.wait_for_function("() => !document.querySelector('dialog.sheet[open] .nc-todo [data-a=\"gift-accept\"]')", timeout=8000)
+    gifts = api(j, 'GET', f'{B}/gifts')['body']['items']
+    assert any(x['id'] == g['body']['gift']['id'] and x['status'] == 'accepted' for x in gifts), gifts
+    inv = api(j, 'GET', f'{B}/characters/{tobin["id"]}')['body']['sheet']['inventory']
+    assert any(i.get('name') == 'Corde en soie' for i in inv), 'la corde est dans le sac de Tobin'
+    # ouvrir la ligne marque lu tout le sujet (les deux commentaires)
+    sheet.locator('.so-notifs li:has-text("Carnet de route de Tobin") [data-a="so-notif-go"]').click()
+    j.wait_for_function(f"() => location.hash.includes('{pid}')", timeout=8000)
+    settle(j, 600)
+    items = api(j, 'GET', f'/api/notifications?campaign={cid}&limit=50')['body']['items']
+    com = [n for n in items if n['kind'] == 'comment' and n['payload'].get('entryId') == pid]
+    assert len(com) == 2 and all(n['readAt'] for n in com), com
+    # « Vu » : la carte de l'accueil s'efface
+    go(j, f'#/c/{cid}')
+    if j.locator('[data-key="nc-away"] [data-a="nc-away-ok"]').count():
+        j.click('[data-key="nc-away"] [data-a="nc-away-ok"]'); settle(j, 300)
+    assert j.locator('[data-key="nc-away"]').count() == 0
+    # réglage par type : « Dons et compagnons » coupé → un nouveau don n'apparaît pas dans la cloche, mais reste à faire
+    go(j, '#/settings/notifications')
+    j.wait_for_selector('[data-key="nct-dons"] input[value="off"]', state='attached', timeout=8000)
+    assert j.locator('[data-key="nct-table"] input[value="mail"]').count() == 0, 'pas de courriel pour la table'
+    assert j.locator('[data-key="nct-compte"] input').count() == 0, 'compte et sécurité : jamais coupé'
+    j.click('[data-key="nct-dons"] label:has(input[value="off"])')
+    j.wait_for_function("() => true", timeout=1000); settle(j, 800)
+    me = api(j, 'GET', '/api/me')['body']
+    assert me['user']['prefs'].get('notifTopics', {}).get('dons') == 'off', me['user']['prefs'].get('notifTopics')
+    assert not low_contrast(j, '[data-key="n-topics"]'), low_contrast(j, '[data-key="n-topics"]')
+    shot(j, 'nh-reglages-390')
+    avant = api(j, 'GET', f'/api/notifications?campaign={cid}&limit=50')['body']['items']
+    g2 = api(r, 'POST', f'{B}/gifts', {'characterId': mass['id'], 'to': tobin['id'], 'itemId': 'corde-e2e', 'qty': 1})
+    assert g2['status'] == 201, g2
+    apres = api(j, 'GET', f'/api/notifications?campaign={cid}&limit=50')['body']['items']
+    assert len(apres) == len(avant), 'don coupé : rien dans la cloche'
+    go(j, f'#/c/{cid}')
+    j.click('#top [data-a="so-notif-open"]')
+    j.wait_for_selector('dialog.sheet[open] .nc-todo [data-a="gift-accept"]', timeout=8000)
+    j.click('dialog.sheet[open] [data-close]'); settle(j, 300)
+    api(j, 'PATCH', '/api/me', {'prefs': {**me['user']['prefs'], 'notifTopics': {}}})
+    clean(j); assert_clean(j, 'notifications joueur')
+    clean(r); assert_clean(r, 'notifications rémy')
+    ctxJ.close(); ctxR.close()
+
+
+@test('notifications : centre à 1366 px en thème sombre (captures)', real=True)
+def t_notifs_sombre(b):
+    ctx, p, cid = open_as(b, 'julien', w=1366, h=900, scheme='dark')
+    p.click('#top [data-a="so-notif-open"]')
+    p.wait_for_selector('dialog.sheet[open] .so-notifs, dialog.sheet[open] .empty', state='attached', timeout=8000)
+    settle(p, 400)
+    assert not low_contrast(p, 'dialog.sheet[open]'), low_contrast(p, 'dialog.sheet[open]')
+    shot(p, 'nh-centre-1366-sombre')
+    p.click('dialog.sheet[open] [data-close]')
+    go(p, '#/settings/notifications')
+    p.wait_for_selector('[data-key="n-topics"]', timeout=8000)
+    settle(p, 300)
+    assert not low_contrast(p, '[data-key="n-topics"]'), low_contrast(p, '[data-key="n-topics"]')
+    shot(p, 'nh-reglages-1366-sombre')
+    clean(p); assert_clean(p, 'centre sombre')
+    ctx.close()

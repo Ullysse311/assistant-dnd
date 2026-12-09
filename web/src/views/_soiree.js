@@ -10,7 +10,7 @@ import { registerGlobalActions } from '../core/actions.js';
 import { confirmGroupPublish } from '../core/publish.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
-import { t, th, term, termText, fmtRel, DICTS } from '../core/i18n.js';
+import { t, th, term, termText, DICTS } from '../core/i18n.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
 import { P, icon } from '../core/icons.js';
 import { toast, sheet, copy, announce, confirm } from '../core/dom.js';
@@ -20,7 +20,6 @@ import { userPrefs } from '../core/prefs.js';
 import { openHpPad, hpAction } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
 import { pushUndo } from '../core/undo.js';
-import { glisseAttrs } from '../core/gestes-logique.js';
 import { actionsGestes } from '../core/gestes.js';
 import { encounterCombatants, notifText, notifTarget, parseSse, pickLive, turnKey, currentTurn, onDeckFor, myCombatant, VIS, HP_STATES, isUrgent, pauseOf, inPlay } from './_soiree-logic.js';
 import { act } from './_espace.js';
@@ -31,6 +30,7 @@ import { reactionBanner } from './_combat-reactions.js'; // coups reçus et réa
 import { xBanner } from './_securite.js'; // carte X, pour le MJ (2.3)
 import { pollBanner } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { presenceBarHtml } from './_presence-barre.js'; // portraits de la table en direct (3.0, VP43)
+import { notifKey, noteVisit, groupsHtml, centerTopHtml, centerKeys, centerWatches } from './_notifs.js'; // centre repensé (3.2, UX8)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
@@ -391,8 +391,8 @@ export function confirmSlack(ctx, variants, { sessionId = null, postedAt = null 
 export { copy };
 
 // ------------------------------------------------------------ notifications (cloche)
-const NOTIF_LIMIT = 30;
-export const notifKey = (cid) => `/api/notifications?${cid ? `campaign=${encodeURIComponent(cid)}&` : ''}limit=${NOTIF_LIMIT}`;
+// 3.2 (lot 10, UX8) : clé, regroupement, « À faire » et « pendant ton absence » dans _notifs.js
+export { notifKey };
 
 /**
  * Bouton cloche avec le nombre de notifications non lues (à poser dans l'en-tête de la coquille, ou d'un écran).
@@ -412,6 +412,7 @@ export function notificationsButton(ctx, { cls = 'iconbtn' } = {}) {
   if (!ctx.me) return '';
   const q = ctx.use(notifKey(ctx.cid));
   if (ctx.cid) ctx.use(ctx.path('/sessions/live'));
+  noteVisit(ctx); // 3.2 (UX8) : dernière visite de la campagne sur cet appareil (« pendant ton absence »)
   // pendant le jeu, la pastille ne compte que l'urgent ; le reste attend la pause (chantier F, mode Soirée)
   const held = playing(ctx) ? (q.data?.items || []).filter((x) => !x.readAt && !isUrgent(x)).length : 0;
   const n = Math.max(0, (Number(q.data?.unread) || 0) - held);
@@ -419,40 +420,35 @@ export function notificationsButton(ctx, { cls = 'iconbtn' } = {}) {
   return `<button type="button" class="${esc(cls)} so-bell" data-a="so-notif-open" aria-label="${esc(label)}" title="${esc(label)}" data-key="so-bell">${icon('bell')}${n ? `<span class="so-badge" aria-hidden="true">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
 }
 
-function notifListHtml(cid) {
+function notifListHtml(ctx) {
+  const cid = ctx?.cid;
   const d = store.get(notifKey(cid));
   const items = d?.items || [];
   if (!d) return skel(3);
-  if (!items.length) return `<div class="empty"><p>${th('soiree.notif.none')}</p></div>`;
+  const recent = justRead && Date.now() - justRead.at < 10000 ? justRead : null;
+  // 3.2 (UX8) : « pendant ton absence » et « À faire » (dons, jets, sondages : actions directes) en tête
+  const top = centerTopHtml(ctx, items);
+  if (!items.length) return `${top}<div class="empty"><p>${th('soiree.notif.none')}</p></div>`;
   const me = app.me;
   const live = cid ? pickLive(store.get(cpath(cid, '/sessions/live'))?.items) : null;
   // en jeu : l'urgent d'abord, le reste replié (« retenues jusqu'à la pause »)
   if (me && inPlay(live, me.id)) {
     const held = items.filter((n) => !n.readAt && !isUrgent(n));
     const rest = items.filter((n) => !held.includes(n));
-    if (held.length) return `${rest.length ? notifUl(rest) : ''}<details class="sv-held" data-key="held"><summary>${th('soir.notif.held', { n: held.length })}</summary>${notifUl(held)}</details>`;
+    if (held.length) return `${top}${rest.length ? groupsHtml(ctx, rest, { recent }) : ''}<details class="sv-held" data-key="held"><summary>${th('soir.notif.held', { n: held.length })}</summary>${groupsHtml(ctx, held, { recent })}</details>`;
   }
-  return notifUl(items);
+  return top + groupsHtml(ctx, items, { recent });
 }
 // notification qu'on vient de glisser (« marquer lue ») : la ligne garde un bouton « Annuler » quelques secondes (le message
-// éphémère est sous la feuille modale, hors d'atteinte tant qu'elle est ouverte)
-let justRead = null; // { id, at }
-function notifUl(items) {
-  const recent = justRead && Date.now() - justRead.at < 10000 ? justRead.id : null;
-  return `<ul class="list so-notifs">${items.map((n) => {
-    const x = notifText(n, t);
-    // 3.0 (lot 3, UX5) : au doigt, une notification non lue glisse vers la droite : « Marquer lue » (annulable)
-    const glisse = n.readAt ? '' : ` data-id="${esc(n.id)}"${glisseAttrs(esc, { d: { a: 'so-notif-lue', lib: t('gp.sw.read'), ic: 'check', ton: 'ok' } })}`;
-    return `<li data-key="${esc(n.id)}" class="${n.readAt ? '' : 'so-unread'}"${glisse}><button type="button" class="so-notif" data-a="so-notif-go" data-id="${esc(n.id)}">
-      <span class="t">${n.readAt ? '' : `<span class="so-dot" aria-hidden="true"></span><span class="sr">${th('soiree.notif.new')} </span>`}${esc(x.title)}</span>
-      ${x.body ? `<span class="s">${esc(x.body)}</span>` : ''}<span class="s">${esc(fmtRel(n.createdAt))}</span></button>${n.readAt && n.id === recent ? `<button type="button" class="btn sm ghost gp-notif-undo" data-a="so-notif-unread" data-id="${esc(n.id)}">${icon('undo')}<span>${th('undo.short')}</span></button>` : ''}</li>`;
-  }).join('')}</ul>`;
-}
+// éphémère est sous la feuille modale, hors d'atteinte tant qu'elle est ouverte) ; 3.2 (UX8) : tout le sujet
+let justRead = null; // { id, ids, at }
+const idsOf = (el) => { const l = String(el.dataset.ids || '').split(',').filter(Boolean); return l.length ? l : [el.dataset.id].filter(Boolean); };
 let notifSheet = null;
-/** Remet une notification en « non lue » (annuler le glisser) puis redessine la liste. */
-async function unread(ctx, id, refresh) {
-  if (justRead?.id === id) justRead = null;
-  await api.post('/api/notifications/unread', { ids: [id] }, { queue: false });
+let notifWatch = null; // désabonnement du store pendant que le centre est ouvert
+/** Remet des notifications en « non lues » (annuler le glisser) puis redessine la liste. */
+async function unread(ctx, ids, refresh) {
+  if (justRead && ids.includes(justRead.id)) justRead = null;
+  await api.post('/api/notifications/unread', { ids }, { queue: false });
   await refresh();
 }
 async function markRead(ids) {
@@ -463,29 +459,36 @@ async function markRead(ids) {
 registerGlobalActions({
   'so-notif-open': async (el, ctx) => {
     const key = notifKey(ctx.cid);
+    notifWatch?.();
     notifSheet = sheet({
       title: `${icon('bell')} ${th('soiree.notif.title')}`,
-      body: notifListHtml(ctx.cid),
+      body: notifListHtml(ctx),
       foot: `<button type="button" class="btn ghost" data-a="so-notif-all">${icon('check')}<span>${th('soiree.notif.allRead')}</span></button><button type="button" class="btn primary" data-close>${th('ui.close')}</button>`,
-      onClose: () => { notifSheet = null; },
+      onClose: () => { notifSheet = null; notifWatch?.(); notifWatch = null; },
     });
-    try { await store.fetch(key, { force: true }); } catch (e) { /* liste vide */ }
-    notifSheet?.setBody(notifListHtml(ctx.cid));
+    // 3.2 (UX8) : le centre suit les caches qu'il montre (un don accepté, un vote, une demande close, une notification)
+    let pending = 0;
+    notifWatch = store.onChange((k) => {
+      if (!notifSheet || pending || !centerWatches(ctx, k)) return;
+      pending = setTimeout(() => { pending = 0; notifSheet?.setBody(notifListHtml(ctx)); }, 30);
+    });
+    await Promise.all([key, ...centerKeys(ctx)].map((k) => store.fetch(k, { force: k === key }).catch(() => null)));
+    notifSheet?.setBody(notifListHtml(ctx));
   },
   'so-notif-all': async (el, ctx) => {
     try { await api.post('/api/notifications/read', { ids: 'all' }, { queue: true }); } catch (e) { /* */ }
     store.invalidate('/api/notifications');
     try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* */ }
-    notifSheet?.setBody(notifListHtml(ctx.cid));
+    notifSheet?.setBody(notifListHtml(ctx));
     announce(t('soiree.notif.allReadDone'));
   },
   'so-notif-unread': async (el, ctx) => {
-    const id = el.dataset.id;
-    if (!id) return;
-    await unread(ctx, id, async () => {
+    const ids = idsOf(el);
+    if (!ids.length) return;
+    await unread(ctx, ids, async () => {
       store.invalidate('/api/notifications');
       try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
-      notifSheet?.setBody(notifListHtml(ctx.cid));
+      notifSheet?.setBody(notifListHtml(ctx));
     });
     announce(t('undo.done', { label: t('gp.sw.readUndo') }));
   },
@@ -494,7 +497,9 @@ registerGlobalActions({
     const n = (d?.items || []).find((x) => x.id === el.dataset.id);
     if (!n) return;
     const cid = n.campaignId || ctx.cid;
-    if (!n.readAt) markRead([n.id]);
+    // 3.2 (UX8) : ouvrir une ligne marque lu tout son sujet (même don, même page…)
+    const ids = idsOf(el).filter((id) => (d?.items || []).some((x) => x.id === id && !x.readAt));
+    if (ids.length) markRead(ids);
     notifSheet?.close(null);
     const tg = notifTarget(n);
     // hors campagne (alertes d'administration) : dans la campagne ouverte s'il y en a une, sinon les réglages généraux
@@ -544,16 +549,17 @@ actionsGestes({
   'so-notif-lue': async (el, ctx) => {
     const id = el.dataset.id;
     if (!id) return;
+    const ids = idsOf(el); // 3.2 (UX8) : tout le sujet de la ligne
     const refresh = async () => {
       store.invalidate('/api/notifications');
       try { await store.fetch(notifKey(ctx.cid), { force: true }); } catch (e) { /* liste gardée */ }
-      notifSheet?.setBody(notifListHtml(ctx.cid));
+      notifSheet?.setBody(notifListHtml(ctx));
     };
-    justRead = { id, at: Date.now() };
-    await markRead([id]);
+    justRead = { id, ids, at: Date.now() };
+    await markRead(ids);
     await refresh();
     toast(t('gp.sw.readDone'), { type: 'ok' });
-    pushUndo(t('gp.sw.readUndo'), () => unread(ctx, id, refresh));
+    pushUndo(t('gp.sw.readUndo'), () => unread(ctx, ids, refresh));
   },
 });
 registerGlobalActions({ 'sv-init-later': (el) => { dismissedCalls.add(el.dataset.k); app.render(); } });

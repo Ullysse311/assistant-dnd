@@ -30,13 +30,13 @@ function source(ctx, actor, event, id) {
   if (actor.role === 'guest') throw forbidden('Un invité n’annonce rien sur Discord.');
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
   if (!row || row.deleted_at || row.type !== 'session' || !canReadEntry(ctx, actor, row)) throw notFound('Session introuvable.');
-  if (!actor.isGm && row.owner_id !== actor.userId) throw forbidden('Seuls le MJ et l’auteur de la soirée l’annoncent sur Discord.');
-  if (row.visibility !== 'group') throw new AppError(409, 'not_published', 'Publie d’abord la soirée au groupe : une annonce ne montre que ce que tout le groupe peut lire.');
+  if (!actor.isGm && row.owner_id !== actor.userId) throw forbidden('Seuls le MJ et l’auteur de la session l’annoncent sur Discord.');
+  if (row.visibility !== 'group') throw new AppError(409, 'not_published', 'Publie d’abord la session au groupe : une annonce ne montre que ce que tout le groupe peut lire.');
   const d = parseJson(row.data) || {};
-  if (event === 'session_planned' && d.status !== 'planned') throw new AppError(409, 'wrong_state', 'Cette soirée n’est plus planifiée.');
+  if (event === 'session_planned' && d.status !== 'planned') throw new AppError(409, 'wrong_state', 'Cette session n’est plus planifiée.');
   if (event === 'recap_published') {
-    if (d.status !== 'ended') throw new AppError(409, 'wrong_state', 'Cette soirée n’est pas terminée.');
-    if (!String(row.body || '').trim()) throw new AppError(409, 'wrong_state', 'Cette soirée n’a pas encore de résumé.');
+    if (d.status !== 'ended') throw new AppError(409, 'wrong_state', 'Cette session n’est pas terminée.');
+    if (!String(row.body || '').trim()) throw new AppError(409, 'wrong_state', 'Cette session n’a pas encore de résumé.');
   }
   return { row, d };
 }
@@ -97,7 +97,7 @@ export async function post(ctx, actor, body = {}) {
   const url = getSecret(ctx, 'campaign', actor.campaignId, 'discord_webhook');
   if (!url) throw new AppError(412, 'discord_unconfigured', 'Discord n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).');
   // le texte montré doit être exactement celui qui part : sinon la soirée a changé depuis la confirmation
-  if (shown !== c.text) throw new AppError(409, 'discord_changed', 'La soirée a changé depuis l’aperçu : relis le texte avant de l’envoyer.', { current: c.text });
+  if (shown !== c.text) throw new AppError(409, 'discord_changed', 'La session a changé depuis l’aperçu : relis le texte avant de l’envoyer.', { current: c.text });
   if (sortieCoupee(ctx, 'discord')) throw new AppError(409, 'essai', 'Environnement d’essai : rien n’est envoyé sur Discord.');
   const send = ctx.discordFetch || fetch;
   let r;
