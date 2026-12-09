@@ -1,0 +1,7 @@
+/* 3.2 (lot 8, administration-deleguee) : restauration ciblée (AD3), données personnelles (AD8). Cibles de 44 px. */
+.adr-restore { margin-top: 10px; padding: 10px 12px; }
+.adr-restore h4 { margin: 0; }
+.adr-restore h5 { margin: 14px 0 4px; }
+.adr-restore .list > li { gap: 8px; align-items: center; }
+.adr-doc > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.adr-doc-txt { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; font-size: .85em; padding: 8px; border-radius: 6px; background: var(--surface-2, rgba(127, 127, 127, .08)); }

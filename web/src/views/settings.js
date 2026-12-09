@@ -19,6 +19,7 @@ import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
 import { restoreSection } from './_admin-restauration.js';
+import { privacyPanel } from './_admin-donnees.js';
 import { alertsPanel, errorsPanel } from './_admin-surveillance.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS, isClassic } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
@@ -669,6 +670,7 @@ function admin(ctx) {
     ${can('comptes') ? sub(th('apiv1.adm.title'), adminJetonsPanel(ctx), 'ad-api') : ''}
     ${can('campagnes') ? annoncesAdminPanel(ctx) : ''}
     ${full ? sub(th('adr.title'), rolesPanel(ctx), 'ad-roles') : ''}
+    ${full ? sub(th('adr.pv.title'), privacyPanel(ctx), 'ad-privacy') : ''}
     ${can('surveillance') ? sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit') : ''}
     ${can('sauvegardes') ? sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups') : ''}
     ${can('sauvegardes') ? sub(th('adr.rs.section'), restoreSection(ctx), 'ad-restore') : ''}

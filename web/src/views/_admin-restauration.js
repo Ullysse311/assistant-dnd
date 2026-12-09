@@ -5,12 +5,15 @@
    aussi revenir à une date de son journal (sans sauvegarde). Une campagne revient comme une NOUVELLE campagne. */
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th, fmtDate, fmtRel } from '../core/i18n.js';
-import { icon } from '../core/icons.js';
+import { icon, P } from '../core/icons.js';
 import { esc } from '../core/util.js';
 import { toast, form } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { skel, loadError } from './_outils.js';
+
+// icône propre (celle de la corbeille vit dans une vue chargée à part)
+Object.assign(P, { adrRestore: 'M4.5 12a7.5 7.5 0 1 0 2.6-5.7M4.5 4v4h4' });
 
 const INV = (name) => `/api/admin/restore/${encodeURIComponent(name)}`;
 
@@ -27,7 +30,7 @@ export function restoreSection(ctx) {
   const pick = items.some((x) => x.name === ctx.ui.adrRestorePick) ? ctx.ui.adrRestorePick : items[0].name;
   return `<p class="hint">${th('adr.rs.intro')}</p>
     <div class="row"><label class="field grow"><span>${th('adr.rs.pick')}</span><select data-bind="adrRestorePick" name="adr-rs-pick">${items.map((x) => `<option value="${esc(x.name)}"${x.name === pick ? ' selected' : ''}>${esc(fmtDate(x.createdAt, 'medium'))} · ${esc(x.name)}</option>`).join('')}</select></label>
-      <button type="button" class="btn" data-a="adr-rs-open" data-name="${esc(pick)}">${icon('restore')}<span>${th('adr.rs.open')}</span></button></div>
+      <button type="button" class="btn" data-a="adr-rs-open" data-name="${esc(pick)}">${icon('adrRestore')}<span>${th('adr.rs.open')}</span></button></div>
     ${restorePanel(ctx)}`;
 }
 
@@ -39,7 +42,7 @@ export function restorePanel(ctx) {
   if (!name) return '';
   const url = INV(name);
   const q = ctx.use(url, { ttl: 60000 });
-  const head = `<div class="row"><h4 class="grow">${icon('restore')} ${th('adr.rs.title', { name })}</h4><button type="button" class="btn ghost sm" data-a="adr-rs-close">${icon('x')}<span>${th('ui.close')}</span></button></div>`;
+  const head = `<div class="row"><h4 class="grow">${icon('adrRestore')} ${th('adr.rs.title', { name })}</h4><button type="button" class="btn ghost sm" data-a="adr-rs-close">${icon('x')}<span>${th('ui.close')}</span></button></div>`;
   if (q.loading) return `<section class="adr-restore" data-key="adr-restore">${head}${skel(3)}</section>`;
   if (q.error) return `<section class="adr-restore" data-key="adr-restore">${head}${loadError(q.error, url)}</section>`;
   const d = q.data || {};

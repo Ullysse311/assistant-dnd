@@ -30,7 +30,7 @@ export const DOMAINES = {
       // 3.1 (lot 7, IA6) : Claude voit l'écran (résumé projeté avec les droits du membre)
       'ai-ecran',
       // 3.2 (lot 8, AD7, AD3, AD8) : demandes d'accès des MJ, restauration ciblée, données personnelles
-      'demandes-acces', 'restauration',
+      'demandes-acces', 'restauration', 'donnees-perso',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
