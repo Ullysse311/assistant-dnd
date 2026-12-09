@@ -1,0 +1,14 @@
+/* 3.2 (lot 9, chantier joueurs-ponctuels) : notes vocales de session (JO9), prétirés (JO8). Couleurs du thème seulement. */
+.vn-list { margin-block: .5rem; }
+.vn-row { align-items: flex-start; gap: .5rem; }
+.vn-row .grow { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.vn-audio { width: 100%; max-width: 28rem; height: 2.25rem; margin-top: .25rem; }
+.vn-acts { flex-wrap: wrap; justify-content: flex-end; gap: .25rem; }
+.vn-rec { align-items: center; gap: .5rem; flex-wrap: wrap; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bad-soft); }
+.vn-dot { width: .75rem; height: .75rem; border-radius: 50%; background: var(--bad); flex: none; }
+.vn-timer { font-variant-numeric: tabular-nums; min-width: 2.75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .vn-dot { animation: vn-pulse 1.2s ease-in-out infinite; }
+  @keyframes vn-pulse { 50% { opacity: .35; } }
+}
+.pt-row .pt-acts { flex-wrap: wrap; justify-content: flex-end; gap: .25rem; }

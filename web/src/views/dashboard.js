@@ -37,6 +37,7 @@ function templatesHtml(ctx) {
 }
 
 /** Page de l'invité : ce qui s'est passé et ce qui se passe, sans rien à écrire. */
+// 3.2 (lot 9, JO8 et JO10) : l'invité voit aussi les prétirés à prendre et les sondages entre deux sessions (momentHtml)
 function guestHome(ctx) {
   const { th, esc, icon } = ctx;
   const last = lastEndedSession(ctx);
@@ -56,7 +57,7 @@ function guestHome(ctx) {
     <div class="liens-guest stack" data-key="guest">
       <section class="card" data-key="g-prev" aria-labelledby="g-prev-h"><div class="card-h"><h2 id="g-prev-h">${icon('scroll')}${th('liens.prev.title')}</h2></div>${prev}
         <div class="row"><a class="btn ghost sm" href="${esc(ctx.href({ cid: ctx.cid, view: views.has('chronologie') ? 'chronologie' : 'wiki' }))}">${icon('calendar')}<span>${th('liens.guest.all')}</span></a></div></section>
-      ${fight}${papers}
+      ${momentHtml(ctx, useMoment(ctx))}${fight}${papers}
       <p class="hint">${th('liens.guest.hint')}</p></div>`;
 }
 

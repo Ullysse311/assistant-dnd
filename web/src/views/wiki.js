@@ -25,6 +25,7 @@ import { feedback } from '../core/motion.js';
 import { tier, wikiSplit } from '../core/mise-en-page.js'; // 3.0 (UX3, UX4) : maître-détail à partir de la tablette
 import { coediter } from './_coedition.js'; // 3.1 (BK8) : édition à plusieurs en direct
 import { fusionner } from '../../../shared/coedition.js';
+import { voiceEntryHtml } from './_notes-vocales.js'; // 3.2 (JO9) : une note vocale s'écoute depuis sa page
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -432,7 +433,7 @@ function pageView(ctx, id) {
         <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1>${esc(e.title || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
-    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}${e.type === 'poll' && e.poll ? pollCardHtml(ctx, e.poll, { key: 'wk-poll', card: false }) : ''}
+    : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}${e.type === 'poll' && e.poll ? pollCardHtml(ctx, e.poll, { key: 'wk-poll', card: false }) : ''}${voiceEntryHtml(ctx, e)}
       <div class="prose wk-body">${e.body ? lettrineHtml(mdEntry(ctx, e), e.id) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
       ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}${e.type === 'list' ? listEntryHtml(ctx, e, srdRef) : ''}</article>`;
   const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
