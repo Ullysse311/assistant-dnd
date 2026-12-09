@@ -78,6 +78,8 @@ const TEXT = {
     // 2.7 (A4) : un administrateur a réinitialisé la double authentification du compte (hors campagne)
     access_request: (p) => ({ title: `Demande d’accès : ${p.by || ''}`, body: `Veut héberger « ${p.campaign || ''} » sur ce Grimoire.` }),
     access_answer: (p) => ({ title: p.accepted ? 'Ta demande d’accès est acceptée' : 'Ta demande d’accès est refusée', body: p.reply || (p.accepted ? `Tu peux créer ${p.max || 1} campagne(s).` : '') }),
+    // 3.2 (JO8) : prétiré pris ou rendu (aux MJ)
+    pregen: (p) => ({ title: p.action === 'returned' ? `${p.by || '?'} a rendu ${p.name || ''}` : `${p.by || '?'} joue ${p.name || ''}`, body: p.action === 'returned' ? 'Le prétiré est de nouveau libre.' : 'Prétiré pris pour la session.' }),
     // 3.2 (JO10) : sondage entre deux soirées posé, puis son résultat (services/polls.js ; jamais de nom de votant)
     poll: (p) => (p.action === 'closed'
       ? { title: `Sondage clos : ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Égalité : ${p.winners.join(', ')}` : `« ${p.winners?.[0] || ''} » l’emporte`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'Aucun vote.' }
@@ -112,6 +114,7 @@ const TEXT = {
     handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
     access_request: (p) => ({ title: `Access request: ${p.by || ''}`, body: `Wants to host “${p.campaign || ''}” on this Grimoire.` }),
     access_answer: (p) => ({ title: p.accepted ? 'Your access request was accepted' : 'Your access request was declined', body: p.reply || (p.accepted ? `You can create ${p.max || 1} campaign(s).` : '') }),
+    pregen: (p) => ({ title: p.action === 'returned' ? `${p.by || '?'} handed back ${p.name || ''}` : `${p.by || '?'} is playing ${p.name || ''}`, body: p.action === 'returned' ? 'The pre-generated character is free again.' : 'Pre-generated character taken for the session.' }),
     poll: (p) => (p.action === 'closed'
       ? { title: `Poll closed: ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Tie: ${p.winners.join(', ')}` : `“${p.winners?.[0] || ''}” wins`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'No votes.' }
       : { title: `Poll from ${p.by || '?'}: ${p.title || ''}`, body: 'Vote before the next session.' }),

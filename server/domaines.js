@@ -87,7 +87,9 @@ export const DOMAINES = {
       + '2014, créatures, marques et bonus du MJ, expérience, dons entre joueurs, intermèdes), fiche calculée pour Claude, '
       + 'chronique du personnage, journal des gestes et frise de la fiche, objets non identifiés, vitrine, tableau de bord personnel.',
     services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime', 'journal-fiche',
-      'objets-inconnus', 'prestige', 'tableaubord'],
+      'objets-inconnus', 'prestige', 'tableaubord',
+      // 3.2 (lot 9, JO8) : personnages prétirés (pris, repris, donnés)
+      'pretires'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       // 3.1 (VP3) : portrait selon le partage (écran de table)
@@ -105,6 +107,8 @@ export const DOMAINES = {
       sheetsummary: ['computed', 'registers', 'reserves', 'reservesText'],
       // 3.1 (VP39) : signatures du critique gagnées par les succès, montrées avec les dés de la campagne
       prestige: ['signaturesDebloquees'],
+      // 3.2 (JO8) : un membre qui quitte la campagne rend les prétirés qu'il jouait
+      pretires: ['onMemberGone'],
     },
   },
 
