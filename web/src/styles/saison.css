@@ -1,0 +1,50 @@
+/* 3.2 (lot 9, chantier souvenirs-saison, VP14) : rétrospective « La saison » (views/saison.js, vue à la demande).
+   Grille de cartes (version fixe, lisible, imprimable) et récit plein écran, une carte à la fois (transition < 0,6 s
+   jouée par le code, aucune en animations réduites). Couleurs dérivées des jetons du thème ; aucun texte porté par une
+   ombre ou un dégradé. */
+.ss-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px 2px 6px; margin: 0 -2px 10px; }
+.ss-tabs .chip { flex: none; text-decoration: none; }
+.ss-tabs .chip .ic { width: 1.1rem; height: 1.1rem; }
+.ss-tabs .chip.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.ss-years { margin: 0 0 10px; }
+.ss-acts { margin: 0 0 14px; gap: 8px; }
+.ss-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: 12px; margin: 0 0 12px; }
+.ss-carte { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 11.5rem; padding: 16px 16px 14px;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--or) 7%, var(--surface)) 0%, var(--surface) 55%);
+  box-shadow: inset 0 2px 0 var(--or), inset 0 3px 0 color-mix(in oklch, var(--or) 40%, transparent), var(--elev-1, none); }
+.ss-carte[data-ss-id="cover"] { grid-column: 1 / -1; min-height: 9rem; }
+.ss-carte.ss-moi { box-shadow: inset 0 2px 0 var(--or), 0 0 0 2px color-mix(in oklch, var(--brand) 55%, transparent), var(--elev-1, none); }
+.ss-k { margin: 0; color: var(--muted); font-size: .8rem; }
+.ss-t { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 1.2rem; line-height: 1.2; overflow-wrap: anywhere; }
+.ss-t a { color: inherit; }
+.ss-big { margin: 4px 0 0; font-size: clamp(2.2rem, 7vw, 3.2rem); line-height: 1; color: color-mix(in oklch, var(--brand) 82%, var(--ink)); }
+.ss-sub { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.ss-lines { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; font-size: .92rem; }
+.ss-lines li { padding-top: 3px; border-top: 1px dotted color-mix(in oklch, var(--line) 80%, transparent); overflow-wrap: anywhere; }
+.ss-souv { align-self: flex-start; margin-top: auto; }
+.ss-lines + .ss-souv, .ss-sub + .ss-souv { margin-top: max(10px, 0px); }
+.ss-flip { transform: scaleX(-1); }
+
+/* récit plein écran : une carte à la fois, progression en haut, précédente / suivante en bas (pouces au téléphone) */
+.ss-recit-ouvert body { overflow: hidden; }
+.ss-recit { position: fixed; inset: 0; z-index: 1150; display: grid; place-items: center; overscroll-behavior: contain;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: color-mix(in oklch, var(--bg) 86%, var(--ombre, black)); }
+.ss-recit-in { position: relative; width: min(30rem, 100%); height: 100%; max-height: 46rem; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; }
+.ss-prog { display: flex; gap: 4px; margin-right: 52px; align-self: center; }
+.ss-pt { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in oklch, var(--ink) 16%, transparent); }
+.ss-pt.vu, .ss-pt.on { background: var(--or); }
+.ss-scene { min-height: 0; overflow: auto; display: grid; }
+.ss-scene .ss-carte { min-height: 100%; justify-content: center; align-items: center; text-align: center; padding: 28px 20px; gap: 8px;
+  box-shadow: inset 0 2px 0 var(--or), var(--elev-3, var(--shadow)); }
+.ss-scene .ss-t { font-size: clamp(1.5rem, 6vw, 2.1rem); }
+.ss-scene .ss-big { font-size: clamp(3.4rem, 17vw, 5.6rem); }
+.ss-scene .ss-lines { justify-items: center; }
+.ss-scene .ss-lines li { border-top: 0; }
+.ss-scene .ss-souv { align-self: center; margin-top: 12px; }
+.ss-nav { display: flex; gap: 10px; }
+.ss-nav .btn { flex: 1; justify-content: center; min-height: 48px; }
+.ss-x { position: absolute; top: -6px; right: 0; }
+@media (min-width: 900px) { .ss-recit-in { max-height: 44rem; } }
+@media print { .ss-acts, .ss-years, .ss-souv, .ss-tabs { display: none; } .ss-carte { break-inside: avoid; box-shadow: none; border: 1px solid; } }
+@media (forced-colors: active) { .ss-carte { border: 1px solid CanvasText; } .ss-pt.vu, .ss-pt.on { background: Highlight; } }

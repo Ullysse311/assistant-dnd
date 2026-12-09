@@ -572,4 +572,45 @@ export const cas = [
       'e2e:test_visite.py',
     ],
   },
+  {
+    id: 'soiree.saison',
+    titre: { fr: 'La saison : rétrospective en cartes, carte souvenir' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir Bilans de session → La saison (ou la notification du MJ)',
+      'Choisir une année ou toute la campagne ; voir le récit carte par carte',
+      'Télécharger une carte souvenir (saison, sa carte de joueur, critique public, niveau, quête accomplie)',
+    ],
+    attendu: 'Agrégats calculés par le serveur avec les droits du lecteur : jamais un jet secret, une note privée d’un autre ni un secret du MJ ; carte souvenir refusée pour un jet ou une quête non publiés ; rien ne se télécharge sans le geste',
+    elements: [
+      'route:GET /campaigns/:cid/season',
+      'ecran:saison',
+      'aide:saison',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/saison.test.js',
+      'unit:test/web/souvenirs.test.js',
+      'e2e:test_souvenirs_saison.py',
+    ],
+  },
+  {
+    id: 'soiree.saison-annonce',
+    titre: { fr: 'Annoncer la saison à la table' },
+    acteur: 'mj',
+    etapes: [
+      'Ouvrir La saison',
+      'Annoncer à la table (confirmation)',
+    ],
+    attendu: 'MJ seulement (403 pour les autres) ; une notification par membre sans contenu calculé, chacun relit sa propre saison',
+    elements: [
+      'route:POST /campaigns/:cid/season/announce',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/saison.test.js',
+      'e2e:test_souvenirs_saison.py',
+    ],
+  },
 ];

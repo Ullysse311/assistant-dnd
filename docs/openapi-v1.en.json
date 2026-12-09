@@ -14946,6 +14946,28 @@
                               ]
                             }
                           ]
+                        },
+                        "rarity": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "unknown": {
+                          "anyOf": [
+                            {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            {
+                              "enum": [
+                                0,
+                                1
+                              ]
+                            }
+                          ]
                         }
                       },
                       "additionalProperties": {}

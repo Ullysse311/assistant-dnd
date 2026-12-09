@@ -6,6 +6,7 @@ import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
 import * as W from './_wiki.js';
 import { parseTags } from './_wikilib.js';
+import { nouvellesQuetesFaites } from './_souvenirs-moments-logic.js';
 
 const STATUS = ['open', 'active', 'done', 'abandoned'];
 const ICON = { open: 'quest', active: 'flame', done: 'check', abandoned: 'x' };
@@ -14,6 +15,21 @@ const npcKey = (ctx) => ctx.path('/entries?type=npc&visibility=group&limit=300&s
 const isPersonal = (e) => !!e.data?.personal || e.data?.status === 'personal';
 export const questStatus = (e) => (STATUS.includes(e?.data?.status) ? e.data.status : 'open');
 const groupQuests = (items) => (items || []).filter((e) => !isPersonal(e) && (e.visibility === 'group' || e.mine));
+
+// 3.2 (VP26) : quête accomplie (views/_souvenirs-moments.js, chargé au geste). Joué pour qui la termine, et pour ses
+// participants qui ont l'écran ouvert quand le MJ la termine (statuts vus d'un rendu à l'autre ; rien au premier rendu).
+const vus = new Map(); // cid → Map(id quête → statut vu)
+const joues = new Set(); // quêtes déjà jouées sur cet écran
+function quetesVues(ctx, items) {
+  if (!vus.has(ctx.cid)) vus.set(ctx.cid, new Map());
+  for (const e of nouvellesQuetesFaites(vus.get(ctx.cid), items, ctx.me?.id)) if (!joues.has(e.id)) { joues.add(e.id); setTimeout(() => accomplie(ctx, e), 60); }
+}
+async function accomplie(ctx, e) {
+  try {
+    const m = await import('./_souvenirs-moments.js');
+    m.jouerQuete(e, { names: (ids) => ids.map((u) => W.memberName(ctx, u)), campaign: ctx.campaign?.name || '' });
+  } catch (err) { /* le statut est déjà enregistré : le moment n'est qu'un plus */ }
+}
 
 let dndReady = false;
 function installDnd() {
@@ -57,7 +73,7 @@ async function setStatus(ctx, id, status) {
     const res = await W.mutateData(ctx, e, (d) => ({ ...d, status }));
     ctx.toast(ctx.t('wiki.q.moved', { title: e.title, status: ctx.t('w.quetes.status.' + status) }), { type: 'ok' });
     ctx.announce(ctx.t('wiki.q.moved', { title: e.title, status: ctx.t('w.quetes.status.' + status) }));
-    ctx.play(status === 'done' ? 'ok' : 'tap');
+    if (status === 'done') { joues.add(id); accomplie(ctx, { ...e, ...res, data: { ...(e.data || {}), ...(res?.data || {}), status } }); } else ctx.play('tap');
     ctx.pushUndo(ctx.t('wiki.q.undoStatus', { title: e.title }), () => W.mutateData(ctx, res, (d) => ({ ...d, status: prev })));
   } catch (err) {
     ctx.store.invalidate(key);
@@ -105,6 +121,7 @@ export default {
     if (q.error) return head + W.subnav(ctx, 'quetes') + W.errHtml(ctx, q.error, listKey(ctx));
     const u = ctx.ui;
     const me = ctx.me?.id;
+    quetesVues(ctx, q.data?.items);
     let list = groupQuests(q.data?.items);
     const total = list.length;
     if (u.mineOnly) list = list.filter((e) => (e.data?.participants || []).includes(me));

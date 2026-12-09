@@ -133,7 +133,8 @@ export function toLoot(t, nameOf = (x) => x.n) {
   const items = [
     ...group(t.gems).map((g) => ({ name: g.name, value: g.value, qty: g.qty, carrier: 'guild', magic: false })),
     ...group(t.art).map((g) => ({ name: g.name, value: g.value, qty: g.qty, carrier: 'guild', magic: false })),
-    ...t.magic.map((x) => ({ name: nameOf(x), value: 0, qty: 1, carrier: 'guild', magic: true, srd: { kind: 'objet', id: x.id } })),
+    // 3.2 (VP27) : la rareté suit l'objet tiré (lueur du butin qui s'ouvre)
+    ...t.magic.map((x) => ({ name: nameOf(x), value: 0, qty: 1, carrier: 'guild', magic: true, srd: { kind: 'objet', id: x.id }, ...(x.rar ? { rarity: String(x.rar).toLowerCase().replace(/\s+/g, '-') } : {}) })),
   ];
   const coins = Object.fromEntries(COINS.filter((c) => t.coins[c]).map((c) => [c, t.coins[c]]));
   return { coins, items, participants: [], settled: false };

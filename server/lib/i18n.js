@@ -466,6 +466,8 @@ const EXACT = {
   'Cette demande a déjà été traitée.': 'This request was already answered.',
   'Ce compte est bloqué ou supprimé.': 'This account is blocked or deleted.',
   'Tu ne réponds pas à ta propre demande.': 'You cannot answer your own request.',
+  // 3.2 (lot 9, souvenirs-saison) : rétrospective « La saison »
+  'Année invalide.': 'Invalid year.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {

@@ -307,6 +307,15 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 - **Revoir** : au bout d'un jet de l'historique (**Ce soir → Dés**), rejoue ce jet en 3D, à l'identique.
 - **Ralenti du soir** (carte de **Ce soir → Dés**) : le jet décisif de la session, choisi par le MJ, ou proposé d'office (coups critiques publics, coup qui a abattu le plus gros adversaire) ; **Revoir au ralenti** le rejoue au ralenti, vu de dessus, de côté puis de près, sur un voile sombre. **Passer** (ou Échap, ou une touche sur le voile) l'arrête.
 
+### La saison, tes cartes souvenirs et les grands moments
+<!-- aide: saison -->
+
+- **La saison** (3.2, **Compagnie → Bilans de session → La saison**, ou la notification quand le MJ l'annonce) : le récit de vos sessions en cartes. La couverture, vos sessions (temps de jeu, la première et la dernière), les grands moments du d20, le **dé maudit** (la plus basse moyenne parmi ceux qui ont lancé au moins 5 d20), le PNJ le plus cité, la distance parcourue sur les cartes, les quêtes terminées, les combats et le butin, puis **une carte par joueur** (la tienne est marquée **Ta saison**). Choisis une année ou **Toute la campagne** ; **Voir le récit** les montre une à une en plein écran (flèches, balayage du doigt, **Échap** pour fermer).
+- Tout est calculé par le serveur **avec tes droits** : seulement les jets publics, les entrées que tu peux lire et les joueurs qui partagent leurs statistiques de dés ; jamais un jet secret, une note privée d'un autre ni un secret du MJ. Un personnage partagé « nom seul » n'y montre que son nom.
+- **Carte souvenir** : une image (PNG) à garder ou partager, dessinée dans ton thème (sa famille, ses couleurs, ses polices) et dans ta langue. Elle se propose pour la couverture de la saison et ta carte de joueur, pour un **coup critique public** (bouton étoile au bout du jet dans **Ce soir → Dés**), pour un **niveau gagné** (bouton **Carte souvenir** de la montée de niveau) et pour une **quête accomplie** publiée au groupe. Rien ne se télécharge ni ne part tout seul : **Télécharger l'image** (ou **Partager** quand l'appareil le permet). Jamais de carte pour un jet privé ou « au MJ ».
+- **Quête accomplie** : quand une quête du groupe où tu es inscrit passe à **Terminée**, le parchemin se déroule, la cire le scelle, la récompense vole vers ton sac et l'or se compte pièce par pièce. **Butin** : **Ouvrir le coffre** sur un butin ; le coffre s'ouvre, les objets sortent un à un avec la lueur de leur rareté et l'or tombe en se comptant. Un objet **non identifié** sort sous le nom que le MJ lui a donné, sans lueur ni rareté.
+- Ces grands moments durent 3 à 6 secondes, au plus un par minute (sinon un simple éclat sur la carte) ; un toucher, **Échap** ou **Passer** les arrête. Avec **Animations : réduites** ou **aucune** (ou le réglage du système), une version fixe s'affiche à la place, avec **Continuer**.
+
 ### L'atelier de dés et ta boîte à dés
 <!-- aide: settings/des -->
 

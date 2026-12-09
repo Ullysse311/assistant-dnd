@@ -59,7 +59,8 @@ function lootFormHtml(ctx, s) {
         </div>
         <div class="row between"><span class="row">
           <label class="check"><input type="checkbox" name="it-magic"${it.magic ? ' checked' : ''}><span>${th('wiki.loot.magic')}</span></label>
-          <label class="check"><input type="checkbox" name="it-keep"${it.keep ? ' checked' : ''}><span>${th('wiki.loot.keep')}</span></label></span>
+          <label class="check"><input type="checkbox" name="it-keep"${it.keep ? ' checked' : ''}><span>${th('wiki.loot.keep')}</span></label>
+          <label class="check"><input type="checkbox" name="it-unknown"${it.unknown ? ' checked' : ''}><span>${th('ssm.loot.unknownBox')}<br><span class="small muted">${th('ssm.loot.unknownHint')}</span></span></label></span>
           <button type="button" class="iconbtn sm" data-wk="del-item" data-i="${i}" aria-label="${th('wiki.loot.removeItem', { name: it.name || '' })}">${icon('trash')}</button></div>
         <label class="wk-itatt"${it.magic ? '' : ' hidden'}><span>${th('wiki.loot.attuned')}</span><select name="it-attuned">${opt(chars, it.attuned)}</select></label>
       </div>`).join('') : `<p class="small muted">${th('wiki.loot.noItems')}</p>`}
@@ -81,7 +82,7 @@ function readLootForm(f, s) {
     const g = (n) => row.querySelector(`[name="${n}"]`);
     const qty = Number(g('it-qty').value);
     const value = Number(String(g('it-value').value).replace(',', '.'));
-    return { ...s.items[i], name: g('it-name').value.trim(), qty: Number.isFinite(qty) && qty >= 0 ? Math.floor(qty) : 1, value: Number.isFinite(value) && value >= 0 ? value : 0, carrier: g('it-carrier').value || null, magic: g('it-magic').checked, keep: g('it-keep').checked, attuned: g('it-magic').checked ? (g('it-attuned').value || null) : null };
+    return { ...s.items[i], name: g('it-name').value.trim(), qty: Number.isFinite(qty) && qty >= 0 ? Math.floor(qty) : 1, value: Number.isFinite(value) && value >= 0 ? value : 0, carrier: g('it-carrier').value || null, magic: g('it-magic').checked, keep: g('it-keep').checked, unknown: !!g('it-unknown')?.checked, attuned: g('it-magic').checked ? (g('it-attuned').value || null) : null };
   });
   s.participants = new Set(Array.from(f.querySelectorAll('[name="part"]:checked')).map((x) => x.value));
   const tf = f.querySelector('[name="tithe"]'); // absent quand la dîme est éteinte (2.6, A14)
@@ -97,8 +98,13 @@ function lootData(s) {
     const o = { id: it.id || uid('i'), name: it.name, qty: it.qty ?? 1, value: it.value || 0, carrier: it.carrier || null };
     if (it.magic) { o.magic = true; if (it.attuned) o.attuned = it.attuned; }
     if (it.keep) o.keep = true;
-    if (it.entryId) o.entryId = it.entryId; // objet maison de la campagne (fiche « objet » du wiki, chantier H)
-    if (it.srd?.kind && it.srd?.id && it.name === it.srdName) o.srd = { kind: it.srd.kind, id: it.srd.id }; // règle liée (trésor selon le FP), gardée tant que le nom ne change pas
+    // 3.2 (VP27, JO11) : objet non identifié : son nom est l'apparence écrite par le MJ ; ni règle liée, ni fiche, ni
+    // rareté ne sont gardées (elles trahiraient l'objet à qui lit le butin)
+    if (it.unknown) { o.unknown = true; } else {
+      if (it.entryId) o.entryId = it.entryId; // objet maison de la campagne (fiche « objet » du wiki, chantier H)
+      if (it.srd?.kind && it.srd?.id && it.name === it.srdName) o.srd = { kind: it.srd.kind, id: it.srd.id }; // règle liée (trésor selon le FP), gardée tant que le nom ne change pas
+      if (it.rarity) o.rarity = String(it.rarity).slice(0, 20); // 3.2 (VP27) : rareté (trésor selon le FP), lueur du butin qui s'ouvre
+    }
     // QA joueur J-36 : les prises des joueurs (« Prendre ») restent notées quand le MJ modifie le butin
     if (Array.isArray(it.taken) && it.taken.length) o.taken = it.taken;
     if (it.prevCarrier !== undefined) o.prevCarrier = it.prevCarrier;
@@ -200,7 +206,7 @@ function lootCard(ctx, l, hl) {
     const btn = canTake ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
     return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}</span>${btn}`;
   };
-  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${lootRef(ctx, it)}</b>${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
+  const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${it.unknown ? esc(it.name) : lootRef(ctx, it)}</b>${it.unknown ? ` <span class="pill line">${icon('question')}${th('ssm.loot.unknown')}</span>` : ''}${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
       <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span>${take(it, i)}</li>`).join('');
   const mine = (d.participants || []).includes(me);
   const shares = (d.participants || []).map((u) => `<span class="pill${u === me ? ' brand' : ''}">${esc(W.memberName(ctx, u))} · ${esc(W.coins(ctx, sp.shareCp))}</span>`).join('');
@@ -211,6 +217,7 @@ function lootCard(ctx, l, hl) {
       <span class="row nowrap">${d.settled ? `<span class="pill ok">${icon('check')}${th('wiki.loot.settled')}</span>` : `<span class="pill warn">${th('wiki.loot.unsettled')}</span>`}${l.visibility !== 'group' ? W.visChip(ctx, l) : ''}</span></header>
     <p class="small muted">${th('wiki.by', { name: l.ownerName || '?' })} · ${esc(fmtRel(l.createdAt))}${d.sessionId || l.sessionId ? ` · <a href="${esc(W.entryHref(ctx, l.sessionId || d.sessionId))}">${th('wiki.loot.sessionLink')}</a>` : ''}</p>
     ${coinsTxt ? `<p>${icon('coin')} <b>${esc(coinsTxt)}</b></p>` : ''}
+    ${coinsTxt || items.length ? `<p class="ssm-ouvrir"><button type="button" class="btn sm" data-a="ss-loot-open" data-id="${esc(l.id)}" aria-label="${th('ssm.loot.openOf', { title: l.title })}">${icon('wkChest')}<span>${th('ssm.loot.open')}</span></button></p>` : ''}
     ${items.length ? `<ul class="list wk-itlist">${itemRows}</ul>` : ''}
     <div class="wk-split card inner">
       <div class="wk-splitrow"><span>${th('wiki.loot.total')}</span><b class="num">${esc(W.coins(ctx, sp.totalCp))}</b></div>
@@ -329,6 +336,12 @@ export default {
     return `${head}${W.subnav(ctx, 'butin')}${seg}<div class="wk-tabbody stack" data-key="tab-${tab}">${body}</div>`;
   },
   actions: {
+    // 3.2 (VP27) : le butin s'ouvre (grand moment, éclat ou version fixe ; views/_souvenirs-moments.js, chargé au geste)
+    'ss-loot-open': async (el, ctx) => {
+      const l = (ctx.store.get(lootKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
+      if (!l) return;
+      try { (await import('./_souvenirs-moments.js')).jouerButin(l); } catch (e) { ctx.toast(e.message, { type: 'error' }); }
+    },
     ...W.SHARED_ACTIONS,
     ...shopActions,
     'wk-tab': (el, ctx) => ctx.set({ tab: el.value }),

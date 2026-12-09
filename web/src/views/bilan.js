@@ -15,7 +15,7 @@ const errHtml = (ctx, e) => `<div class="banner bad" role="alert">${ctx.icon('x'
 function tabs(ctx, on) {
   const { th, esc, icon } = ctx;
   const item = (id, k, ic, href) => `<a class="chip${on === id ? ' on' : ''}" href="${esc(href)}"${on === id ? ' aria-current="page"' : ''} data-key="tab-${id}">${icon(ic)}<span>${th(k)}</span></a>`;
-  return `<nav class="rc-tabs" aria-label="${th('recap.tabs')}" data-key="tabs">${item('recap', 'recap.tab.recapShort', 'rcLaurel', ctx.href({ cid: ctx.cid, view: 'bilan' }))}${item('stats', 'recap.tab.statsShort', 'rcChart', ctx.href({ cid: ctx.cid, view: 'bilan', id: 'stats' }))}</nav>`;
+  return `<nav class="rc-tabs" aria-label="${th('recap.tabs')}" data-key="tabs">${item('recap', 'recap.tab.recapShort', 'rcLaurel', ctx.href({ cid: ctx.cid, view: 'bilan' }))}${item('stats', 'recap.tab.statsShort', 'rcChart', ctx.href({ cid: ctx.cid, view: 'bilan', id: 'stats' }))}${item('saison', 'ss.tab', 'star', ctx.href({ cid: ctx.cid, view: 'saison' }))}</nav>`; // 3.2 (VP14) : rétrospective « La saison »
 }
 
 function recapPage(ctx) {
