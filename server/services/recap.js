@@ -474,15 +474,18 @@ export function forDisplay(ctx, cid) {
  * Statistiques sur toutes les soirées (commencées) de la campagne, calculées comme le bilan (ce que voit le groupe) :
  * par soirée (série des graphiques), par joueur et pour la compagnie. Le détail des dés d'un joueur (jets, moyenne du
  * d20, 20 et 1 naturels, dégâts de ses jets) n'est montré qu'à lui-même, ou à tous s'il partage ses statistiques de dés.
+ * year (3.2) : seulement les soirées commencées cette année-là (rétrospective « La saison », services/saison.js).
  */
-export function partyStats(ctx, actor) {
+export function partyStats(ctx, actor, { year = null } = {}) {
   const cid = actor.campaignId;
+  // 3.2 (VP14, rétrospective « La saison ») : une année seulement (soirées commencées cette année-là)
+  const inYear = (from) => !year || String(from || '').slice(0, 4) === String(year);
   const lang = contentLang(settingsOf(ctx, cid));
   const members = memberMap(ctx, cid);
   const chars = charMap(ctx, cid);
   const sessions = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL
       AND data_status IN ('live', 'ended') ORDER BY COALESCE(json_extract(data, '$.startedAt'), created_at) DESC LIMIT 300`).all(cid).reverse()
-    .map((r) => { const w = windowOf(r); return { row: r, ...w }; });
+    .map((r) => { const w = windowOf(r); return { row: r, ...w }; }).filter((s) => inYear(s.from));
   const me = members.get(actor.userId);
   const empty = { sessions: [], players: [], totals: { sessions: 0, minutes: 0, rolls: 0, d20: 0, avg: null, nat20: 0, nat1: 0, dealt: 0, taken: 0, healed: 0, defeated: 0, gold: 0, xp: 0, quotes: 0, falls: 0 }, me: { consent: !!me?.consent }, lang };
   if (!sessions.length) return empty;

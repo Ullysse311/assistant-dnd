@@ -114,7 +114,9 @@ export const DOMAINES = {
       + 'table, écran de table, plateau de jeu et vision, bilan de session, butin pris ; combat en direct (tour de monstre '
       + 'en un geste, réactions hors tour, difficulté en direct), chuchotements et réactions du fil.',
     services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence',
-      'combat-direct', 'chuchotements', 'reactionsfil', 'difficulte'],
+      'combat-direct', 'chuchotements', 'reactionsfil', 'difficulte',
+      // 3.2 (lot 9, VP14) : rétrospective « La saison » (agrégats du bilan avec les droits du lecteur)
+      'saison'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],
@@ -149,6 +151,8 @@ export const DOMAINES = {
       homebrew: ['HB_KINDS', 'checkHidden', 'getRef', 'hiddenFilter', 'hiddenRefs', 'list', 'normalize', 'onlyKinds'],
       // rappels par courriel de qui n'a pas de notification push (compte/maildigest)
       reminders: ['dueReminders', 'runReminders'],
+      // 3.2 (lot 9, VP14) : distance parcourue de la saison, routes projetées pour le lecteur (table/saison)
+      region: ['get'],
       // 3.1 (BK7) : la recherche plein texte indexe les fiches de la version de règles de la campagne
       srd: ['KINDS', 'all', 'available', 'get', 'rulesetFor', 'search', 'toText'],
     },
