@@ -43,7 +43,9 @@ export function lazyMeta(source, file = 'vue') {
   }
   let meta;
   try {
-    meta = vm.runInNewContext(`(${m[1]})`, Object.create(null), { timeout: 50 });
+    // délai large : sur une machine chargée (construction de l'image pendant une mise à jour sur un petit serveur), créer
+    // le premier contexte vm peut dépasser 50 ms et faisait échouer la construction (3.2, vu en répétition sous Docker)
+    meta = vm.runInNewContext(`(${m[1]})`, Object.create(null), { timeout: 2000 });
   } catch (e) {
     throw new Error(`${file} : « export const lazy » doit être un objet littéral (chaînes, nombres, booléens, listes) : ${e.message}`);
   }

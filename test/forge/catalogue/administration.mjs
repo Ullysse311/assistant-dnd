@@ -197,6 +197,28 @@ export const cas = [
     ],
   },
   {
+    id: 'administration.mise-a-jour',
+    titre: { fr: 'Mise à jour vue depuis l’appli : archive déposée, notes, commande à copier, suivi, retour' },
+    acteur: 'admin',
+    etapes: [
+      'Déposer une archive de version sur le serveur (node scripts/serveur.mjs deposer)',
+      'Lire sa version et ses notes dans Réglages → Administration → Mise à jour',
+      'Copier la commande exacte et la lancer sur le serveur',
+      'Suivre les étapes de la mise à jour, puis la fenêtre de retour (commande de retour) ou l’échec (commande de restauration)',
+    ],
+    attendu: 'L’appli ne lance rien sur l’hôte ; réservé à l’administrateur ; notes affichées en texte échappé ; la page se relit seule pendant une mise à jour',
+    elements: [
+      'route:GET /admin/maj',
+      'aide:mise-a-jour-appli',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/maj-page.test.js',
+      'unit:test/server/continu-hote.test.js',
+      'e2e:test_sauvegarde_hote.py',
+    ],
+  },
+  {
     id: 'administration.annonces',
     titre: { fr: 'Message à tous (serveur ou campagne)' },
     acteur: 'admin',

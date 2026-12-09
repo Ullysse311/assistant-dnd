@@ -6,6 +6,10 @@
 //   node scripts/backup.mjs --verify fichier.db  vérifie une copie (PRAGMA integrity_check) sans rien écrire
 //   node scripts/backup.mjs --mark-offsite '<json>'  note la dernière copie rapatriée sur l'ordinateur de l'administrateur
 //                                                (DATA_DIR/backups/offsite-copy.json ; écrit par scripts/serveur-distant.sh)
+//   node scripts/backup.mjs --mark-hote '<json>'    note la dernière vérification de l'hôte (3.2 : deploy/durcir.sh --verifier ;
+//                                                DATA_DIR/backups/hote.json, lu par le bilan de santé)
+//   node scripts/backup.mjs --mark-maj '<json>'     note où en est une mise à jour (3.2 : deploy/update.sh ; DATA_DIR/backups/
+//                                                maj-etat.json, lu par Réglages → Administration → Mise à jour)
 //
 // Sortie : une ligne JSON sur la sortie standard, par exemple
 //   {"ok":true,"file":"/data/backups/grimoire-20261202-031500.db","bytes":1234567,"integrity":"ok",...}
@@ -17,6 +21,8 @@ import { pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import { loadConfig } from '../server/config.js';
 import { writeOffsite } from '../server/services/offsite.js';
+import { writeHote } from '../server/services/hote.js';
+import { writeMajEtat } from '../server/services/maj.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 /** Horodatage local (fuseau TZ du serveur) : AAAAMMJJ-HHMMSS */
@@ -79,6 +85,8 @@ async function main() {
       verify: { type: 'string' },
       mark: { type: 'string' },
       'mark-offsite': { type: 'string' },
+      'mark-hote': { type: 'string' },
+      'mark-maj': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
     strict: true,
@@ -125,6 +133,18 @@ async function main() {
     let m;
     try { m = JSON.parse(values['mark-offsite']); } catch { throw new Error('Repère illisible (JSON attendu).'); }
     const { file } = writeOffsite(loadConfig(), m);
+    process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
+    return;
+  }
+  /** @type {Array<[string, (cfg: any, m: any) => { file: string }]>} */
+  const reperes = [['mark-hote', writeHote], ['mark-maj', writeMajEtat]];
+  for (const [opt, write] of reperes) {
+    const texte = /** @type {string | undefined} */ (values[opt]);
+    if (texte === undefined) continue;
+    // repères de deploy/durcir.sh et deploy/update.sh (3.2), écrits par l'application elle-même (jamais par root)
+    let m;
+    try { m = JSON.parse(texte); } catch { throw new Error('Repère illisible (JSON attendu).'); }
+    const { file } = write(loadConfig(), m);
     process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
     return;
   }

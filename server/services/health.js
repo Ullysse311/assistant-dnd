@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { now } from '../lib/ids.js';
 import { readOffsite, OFFSITE_LATE_H, RESTORE_LATE_D } from './offsite.js';
+import { hostChecks } from './hote.js';
 import { parseSmtpUrl, isLoopback } from '../lib/smtp.js';
 import { mailState } from './mail.js';
 import { etatTaches, lireEtat } from '../lib/taches.js';
@@ -434,6 +435,8 @@ export function healthReport(ctx, { lang = 'fr' } = {}) {
     }
   } else if (lb?.server?.offsite === true || (lb?.source === 'server' && lb.offsite === true)) add('offsite', 'ok', 'offsiteRclone');
   else add('offsite-none', 'warn', 'offsiteNone', {}, 'offsiteNone.fix');
+  // hôte (3.2, SV4, chantier sauvegarde-hote) : résultat du dernier « durcir --verifier » ; rien tant qu'il n'a pas tourné
+  for (const p of hostChecks(ctx.config, { lang: L })) checks.push(p);
 
   // journal des erreurs (2.2.1) : erreurs du serveur ou du navigateur apparues ou revenues depuis 24 h, pas encore vues
   try {

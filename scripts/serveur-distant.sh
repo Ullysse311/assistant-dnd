@@ -12,8 +12,14 @@
 #   essai-etat  RACINE                     où en est l'environnement d'essai (clé=valeur, fin de son dernier journal)
 #   retour      RACINE HORODATAGE          (2.13) deploy/update.sh --retour pendant la fenêtre de retour d'une bascule sans
 #                                          coupure, en tâche détachée, puis suivre
+#   continu     RACINE --verifier|--appliquer|--retirer [--effacer]   (3.2) sauvegarde continue (deploy/continu.sh)
+#   continu-liste RACINE                   fichiers du journal continu (taille, empreinte, chemin relatif)
+#   lire-continu RACINE CHAINE/FICHIER     contenu brut d'un fichier du journal continu (rien d'autre n'est lisible)
+#   lire-continu-lot RACINE F1 F2…         (3.2) ces fichiers du journal continu dans un tar.gz (une connexion par lot)
+#   deposer     RACINE ARCHIVE             (3.2) range une archive envoyée dans les données (maj/), lisible par l'appli
+#   durcir      RACINE --verifier|--appliquer|--retirer [--image-hebdo]   (3.2) durcissement de l'hôte (deploy/durcir.sh)
 # Lignes repères pour serveur.mjs : @@ETAT, @@ESSAI_ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu,
-# @@SAUVEGARDE <octets> <sha256> <chemin>, @@LIGNE <texte>.
+# @@SAUVEGARDE <octets> <sha256> <chemin>, @@LIGNE <texte>, @@CONTINU <octets> <sha256> <chaine/fichier>.
 set -uo pipefail
 
 mode=${1:-}
@@ -38,6 +44,9 @@ env_get() {
   printf '%s' "${v:-${2:-}}"
 }
 backup_dir() { env_get BACKUP_DIR /var/backups/grimoire; }
+# journal continu (3.2, SV2) ; un fichier de ce journal : chaîne (AAAAMMJJ-HHMMSS) / base.db.gz ou seg-…gdgw
+continu_dir() { env_get CONTINU_DIR "$(backup_dir)/continu"; }
+FICHIER_CONTINU='^[0-9]{8}-[0-9]{6}/(base\.db\.gz|seg-[0-9]{8}-[0-9]{6}(-[0-9]{1,3})?\.gdgw)$'
 plus_recente() { find "$@" -maxdepth 1 -name 'grimoire-*.tar.gz' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-; }
 derniere() {
   local b
@@ -320,6 +329,63 @@ case $mode in
     detect_mode
     run_app_node scripts/backup.mjs --mark-offsite "$M" >/dev/null || { echo "Repère de copie non écrit." >&2; exit 5; }
     echo "@@COPIE ok"
+    ;;
+
+  continu)
+    a=${3:-}
+    case $a in --verifier | --appliquer | --retirer) ;; *) echo "Action inconnue : $a" >&2; exit 2 ;; esac
+    [[ -x $D/continu.sh ]] || { echo "deploy/continu.sh absent : mets d'abord le serveur à jour (3.2 ou plus)." >&2; exit 2; }
+    if [[ ${4:-} == --effacer ]]; then exec "$D/continu.sh" "$a" --effacer; fi
+    exec "$D/continu.sh" "$a"
+    ;;
+
+  continu-liste)
+    C=$(continu_dir)
+    [[ -d $C ]] || exit 0
+    find "$C" -mindepth 2 -maxdepth 2 -type f \( -name 'base.db.gz' -o -name 'seg-*.gdgw' \) -printf '%P\n' 2>/dev/null | sort | while IFS= read -r f; do
+      [[ $f =~ $FICHIER_CONTINU ]] || continue
+      echo "@@CONTINU $(stat -c %s "$C/$f") $(sha256sum "$C/$f" | cut -d' ' -f1) $f"
+    done
+    ;;
+
+  lire-continu)
+    f=${3:-}
+    [[ $f =~ $FICHIER_CONTINU ]] || { echo "Fichier du journal continu refusé : $f" >&2; exit 2; }
+    [[ -f $(continu_dir)/$f ]] || { echo "Fichier du journal continu introuvable : $f" >&2; exit 2; }
+    exec cat -- "$(continu_dir)/$f"
+    ;;
+
+  lire-continu-lot)
+    C=$(continu_dir)
+    shift 2
+    (($#)) || { echo "Aucun fichier demandé." >&2; exit 2; }
+    for f in "$@"; do
+      [[ $f =~ $FICHIER_CONTINU ]] || { echo "Fichier du journal continu refusé : $f" >&2; exit 2; }
+      [[ -f $C/$f ]] || { echo "Fichier du journal continu introuvable : $f" >&2; exit 2; }
+    done
+    exec tar -czf - -C "$C" -- "$@"
+    ;;
+
+  deposer)
+    A=${3:-}
+    [[ -f $A && $(basename "$A") =~ ^grimoire-v?[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9._+-]*\.tar\.gz$ ]] || { echo "Archive refusée : $A" >&2; exit 2; }
+    # shellcheck source=/dev/null
+    . "$D/lib.sh" || exit 4
+    detect_mode
+    M=$(data_dir)/maj
+    install -d -m 750 -o "$(data_owner | cut -d: -f1)" -g "$(data_owner | cut -d: -f2)" "$M" || exit 4
+    install -m 640 -o "$(data_owner | cut -d: -f1)" -g "$(data_owner | cut -d: -f2)" -- "$A" "$M/$(basename "$A")" || exit 4
+    # trois archives gardées au plus (les plus récentes)
+    find "$M" -maxdepth 1 -name 'grimoire-*.tar.gz' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- | while IFS= read -r f; do rm -f -- "$f"; done
+    echo "@@DEPOSEE $M/$(basename "$A")"
+    ;;
+
+  durcir)
+    a=${3:-}
+    case $a in --verifier | --appliquer | --retirer) ;; *) echo "Action inconnue : $a" >&2; exit 2 ;; esac
+    [[ -x $D/durcir.sh ]] || { echo "deploy/durcir.sh absent : mets d'abord le serveur à jour (3.2 ou plus)." >&2; exit 2; }
+    if [[ ${4:-} == --image-hebdo ]]; then exec "$D/durcir.sh" "$a" --image-hebdo; fi
+    exec "$D/durcir.sh" "$a"
     ;;
 
   *)

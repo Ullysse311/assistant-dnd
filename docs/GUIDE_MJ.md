@@ -566,6 +566,18 @@ Chaque geste est inscrit au **journal d'administration** : droit donné, modifi�
 
 Si l'administrateur a mis en place la **copie quotidienne vers son ordinateur** (guide de déploiement, § 9.2), l'écran Sauvegardes donne aussi la date de la dernière copie et du dernier **test de restauration** (fait tout seul tous les 30 jours) ; une copie qui n'arrive plus ou un test en échec déclenche une alerte.
 
+### Mise à jour depuis l'appli
+<!-- aide: mise-a-jour-appli -->
+
+**Réglages → Administration → Mise à jour** (3.2) prépare et suit une mise à jour, sans rien lancer sur le serveur : l'application n'y a aucun droit.
+
+- Dépose d'abord l'archive de la nouvelle version, depuis ton ordinateur : `node scripts/serveur.mjs deposer grimoire-vX.Y.Z.tar.gz` (guide de déploiement, § 10.6). Les trois plus récentes restent sur le serveur.
+- L'écran montre chaque archive déposée : sa version (**plus récente**, **déjà en service** ou **plus ancienne**), ses **notes de version** (la partie du journal des changements de cette version, dans ta langue) et la **commande exacte** à copier et lancer sur le serveur (`update.sh --archive …`), ou depuis ton ordinateur (`serveur.mjs deployer …`).
+- Pendant la mise à jour, l'écran suit les étapes tout seul (sauvegarde, construction, bascule sans coupure, fenêtre de retour, terminée). Pendant la **fenêtre de retour**, il donne la commande qui remet l'ancienne version en service tout de suite ; après un **échec**, la commande qui restaure la sauvegarde faite juste avant.
+- Depuis une 3.1, les étapes n'apparaissent qu'à partir de la mise à jour suivante (l'ancienne version ne sait pas encore les noter).
+
+Le résultat du dernier **durcissement du serveur** (`serveur.mjs durcir`, guide de déploiement, § 12) apparaît aussi dans **Santé du serveur** (point « Hôte »).
+
 ### En ligne de commande
 <!-- aide: cli -->
 

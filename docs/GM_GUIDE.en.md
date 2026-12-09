@@ -566,6 +566,18 @@ Every action is written to the **administration log**: right granted, changed or
 
 If the administrator has set up the **daily copy to their computer** (deployment guide, § 9.2), the Backups screen also shows the date of the latest copy and of the latest **restore test** (run by itself every 30 days); a copy that stops arriving or a failed test triggers an alert.
 
+### Updating from the app
+<!-- aide: mise-a-jour-appli -->
+
+**Settings → Administration → Update** (3.2) prepares and follows an update without running anything on the server: the application has no rights there.
+
+- First drop off the new version's archive from your computer: `node scripts/serveur.mjs deposer grimoire-vX.Y.Z.tar.gz` (deployment guide, § 10.6). The three most recent stay on the server.
+- The screen shows each archive dropped off: its version (**newer**, **already in service** or **older**), its **release notes** (that version's part of the changelog, in your language) and the **exact command** to copy and run on the server (`update.sh --archive …`), or from your computer (`serveur.mjs deployer …`).
+- During the update, the screen follows the steps by itself (backup, build, switch without downtime, rollback window, done). During the **rollback window** it gives the command that puts the previous version back in service right away; after a **failure**, the command that restores the backup taken just before.
+- Coming from 3.1, the steps only appear from the following update on (the old version cannot record them yet).
+
+The result of the latest **server hardening** (`serveur.mjs durcir`, deployment guide, § 12) also shows in **Server health** (the "Host" point).
+
 ### On the command line
 <!-- aide: cli -->
 

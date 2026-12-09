@@ -401,7 +401,7 @@ sudo /opt/grimoire/deploy/backup.sh --manual
 sudo ls -lh /var/backups/grimoire/quotidienne /var/backups/grimoire/hebdomadaire /var/backups/grimoire/manuelle
 ```
 
-Les réglages (dossier, nombre d'archives, copie extérieure) sont dans `deploy/.env` : `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL`.
+Les réglages (dossier, nombre d'archives, copie extérieure) sont dans `deploy/.env` : `BACKUP_DIR`, `KEEP_DAILY`, `KEEP_WEEKLY`, `KEEP_MANUAL`, `RCLONE_REMOTE`, `HEALTHCHECK_PING_URL` ; ceux de la sauvegarde continue (§ 9.7) : `CONTINU_DIR`, `CONTINU_JOURS`.
 
 **Depuis l'appli** (administrateur) : Réglages → Administration → **Sauvegardes** → « Sauvegarder maintenant ». L'appli fait la même copie cohérente de la base et une archive au même format (sans `.env`, qu'elle ne lit pas) dans `data/backups/` (`/opt/grimoire/deploy/data/backups/` avec Docker) ; elle garde les `KEEP_APP_BACKUPS` plus récentes (5 par défaut). L'écran les liste avec leur date et leur taille, et propose de les **télécharger** (ton mot de passe est redemandé : l'archive contient toutes les données, notes privées comprises, et le secret du serveur ; chaque téléchargement est inscrit au journal d'administration). Ces archives ne remplacent pas la sauvegarde de la nuit : elles restent sur le serveur, sans copie extérieure, et `backup.sh` ne les recopie pas dans ses propres archives. Le bilan de santé les reconnaît, et signale toujours une sauvegarde de la nuit qui ne passe plus.
 
@@ -552,6 +552,64 @@ Une sauvegarde jamais testée n'est qu'un espoir. Deux niveaux :
    ```
 
    `--with-env` reprend l'ancien `.env` (clés VAPID, clé Anthropic, réglages ; les clés de notification créées par l'appli, `data/vapid.json`, sont de toute façon dans l'archive) ; l'uid de l'application est réajusté automatiquement. Les comptes, sessions et connecteurs Claude des joueurs continuent de fonctionner.
+
+**En une commande, avec un rapport (3.2) : `reprise.sh`.** Les étapes 2 et 3 sont enchaînées par `deploy/reprise.sh`, lancé depuis une copie du code sur le serveur neuf (archive de version décompressée dans `/root/grimoire`, ou `git clone`) :
+
+```bash
+sudo bash /root/grimoire/deploy/reprise.sh /root/grimoire-AAAAMMJJ-HHMMSS.tar.gz
+```
+
+Le script vérifie l'archive (lisible, base et configuration présentes), lance `install.sh` avec le domaine et l'e-mail de l'archive, restaure avec `--with-env`, contrôle la santé, la version, le contenu de la base et l'accès HTTPS, puis écrit un **rapport daté** (`/var/log/grimoire-reprise-AAAAMMJJ-HHMMSS.txt`, lisible par root seulement) : le temps de chaque étape, le total comparé à l'objectif de 30 minutes, et ce qui reste à faire. Il ne rallume rien de ce qui écrit hors du serveur (sauvegarde continue, copie vers ton ordinateur, durcissement) : le rapport donne les commandes. Options : `--domaine test-grimoire.mondomaine.fr` pour un **exercice** sur un serveur d'essai (la configuration de l'archive n'est alors pas reprise telle quelle : ni courriels, ni copie rclone, ni IA, ni ping), `--email`, `--sans-systeme` (Docker déjà installé : pas d'`install.sh`, le code est utilisé là où il est), `--rapport DOSSIER`, `--yes`. Une copie chiffrée (§ 9.8) se déchiffre d'abord sur ton ordinateur : le script la refuse, la clé ne va jamais sur le serveur.
+
+Répétée sous Docker (dépôt, `test/forge/lib/repetition-sauvegarde.mjs`), la reprise prend moins d'une minute une fois Docker installé ; sur un serveur vraiment neuf, compte en plus l'installation des paquets et de Docker et le téléchargement des images (quelques minutes, selon le réseau de l'hébergeur).
+
+### 9.7 Sauvegarde continue : revenir à la minute près (3.2)
+
+La sauvegarde de la nuit fait perdre jusqu'à 24 heures d'écritures. La **sauvegarde continue** les réduit à une minute : chaque minute, `deploy/continu.sh` relève les transactions validées du journal de SQLite (WAL) et les range hors des données, dans `CONTINU_DIR` (par défaut `/var/backups/grimoire/continu`, root seulement). Une chaîne commence par une copie cohérente de la base, puis un segment par minute avec des écritures ; une nouvelle chaîne commence chaque jour et chaque fois que SQLite recommence son journal. Les chaînes de plus de `CONTINU_JOURS` jours (3 par défaut) sont retirées. Le site n'est jamais interrompu.
+
+**Elle est coupée par défaut** : rien ne tourne tant que tu ne l'as pas allumée, et une mise à jour ne l'allume jamais.
+
+```bash
+sudo /opt/grimoire/deploy/continu.sh --verifier     # allumée ou non, dernier relevé, période couverte ; ne modifie rien
+sudo /opt/grimoire/deploy/continu.sh --appliquer    # l'allume : première copie, puis un relevé par minute (/etc/cron.d/grimoire-continu)
+sudo /opt/grimoire/deploy/continu.sh --retirer      # l'éteint ; le journal déjà fait est gardé (--effacer : l'efface aussi)
+```
+
+Depuis ton ordinateur : `node scripts/serveur.mjs continu --verifier`, `--appliquer`, `--retirer` (la même chose, après `OUI`). Le journal est dans `/var/log/grimoire-continu.log`.
+
+**Restaurer à la minute** : la base revient telle qu'elle était au dernier relevé avant la minute donnée (heure du serveur). Les fichiers envoyés, le secret et `.env` actuels sont gardés ; la base actuelle est mise de côté comme pour toute restauration (§ 9.4), et l'ancien état revient tout seul si l'application ne redémarre pas.
+
+```bash
+sudo /opt/grimoire/deploy/restore.sh --a "2026-12-09 14:32"            # demande RESTAURER, puis restaure
+sudo /opt/grimoire/deploy/restore.sh --a "2026-12-09 14:32" --check    # reconstruit et vérifie cette base, sans rien modifier
+```
+
+Pendant la restauration, le relevé est suspendu ; ensuite, une nouvelle chaîne commence.
+
+**Le journal voyage avec la copie quotidienne** : `node scripts/serveur.mjs copie` (§ 9.2) rapatrie aussi, par lots, les fichiers du journal qui manquent sur ton ordinateur (dossier `continu/` des copies, empreinte vérifiée, gardés 7 jours). Si le serveur est perdu, tu peux reconstruire sur ton ordinateur la base d'une minute donnée, puis la déposer sur le serveur neuf :
+
+```bash
+node scripts/continu.mjs restaurer --dossier ~/Sauvegardes/grimoire/continu --a "2026-12-09 14:32" --vers grimoire.db
+# copies chiffrées (§ 9.8) : ajoute --cle ~/.grimoire-cle-sauvegardes
+```
+
+`continu.sh --verifier` montre si elle est allumée, l'heure du dernier relevé, la période couverte et la place prise.
+
+### 9.8 Chiffrer les copies qui arrivent sur ton ordinateur (3.2)
+
+Les archives contiennent `.env`, le secret et les hachages des mots de passe. Pour que les copies rangées sur ton ordinateur (copie quotidienne, journal continu, `sauvegarde`) soient chiffrées, crée une clé, **une seule fois**, sur ton ordinateur :
+
+```bash
+node scripts/serveur.mjs cle --creer          # écrit ~/.grimoire-cle-sauvegardes (600) et affiche son empreinte, jamais la clé
+```
+
+puis ajoute à ta configuration (§ 10.6) : `"chiffrement": "~/.grimoire-cle-sauvegardes"`. Les copies suivantes arrivent en `….tar.gz.chiffre` (AES-256-GCM, avec l'empreinte de la clé dans l'en-tête : une autre clé ou un fichier modifié sont refusés). La clé reste sur ton ordinateur : elle n'est jamais envoyée au serveur ni écrite dans une archive. **Garde-en une copie ailleurs** (gestionnaire de mots de passe, clé USB) : sans elle, les copies chiffrées sont illisibles. Une clé existante n'est jamais remplacée. Le test de restauration mensuel (§ 9.5) déchiffre dans un dossier temporaire, effacé ensuite.
+
+Pour envoyer une copie chiffrée sur un serveur (restauration, reprise), déchiffre-la d'abord :
+
+```bash
+node scripts/chiffre.mjs dechiffrer ~/Sauvegardes/grimoire/grimoire-AAAAMMJJ-HHMMSS.tar.gz.chiffre    # --cle F, --vers F
+```
 
 ---
 
@@ -787,7 +845,7 @@ Rien n'est modifié avant que tu aies tapé `OUI` (ou passé `--oui`). Aucun sec
 }
 ```
 
-Champs facultatifs : `port` (22), `racine` (`/opt/grimoire`), `ssh` (chemin du client), `sauvegardes` (sans lui, pas de copie chez toi), `garder` (rangement des copies quotidiennes, § 9.2) et `ovh` (sans lui, pas d'instantané). Le fichier `~/.ovh.conf` a le format de la bibliothèque officielle python-ovh : `endpoint=ovh-eu` dans `[default]`, puis `application_key`, `application_secret` et `consumer_key` dans `[ovh-eu]`. Crée le jeton sur <https://eu.api.ovh.com/createToken/> avec au moins `GET /auth/currentCredential`, `GET /vps/*`, `POST /vps/*/createSnapshot` et `DELETE /vps/*/snapshot`. L'option « Instantané » du VPS doit être souscrite.
+Champs facultatifs : `port` (22), `racine` (`/opt/grimoire`), `ssh` (chemin du client), `sauvegardes` (sans lui, pas de copie chez toi), `garder` (rangement des copies quotidiennes, § 9.2), `chiffrement` (3.2 : fichier de la clé qui chiffre les copies, § 9.8) et `ovh` (sans lui, pas d'instantané). Le fichier `~/.ovh.conf` a le format de la bibliothèque officielle python-ovh : `endpoint=ovh-eu` dans `[default]`, puis `application_key`, `application_secret` et `consumer_key` dans `[ovh-eu]`. Crée le jeton sur <https://eu.api.ovh.com/createToken/> avec au moins `GET /auth/currentCredential`, `GET /vps/*`, `POST /vps/*/createSnapshot` et `DELETE /vps/*/snapshot`. L'option « Instantané » du VPS doit être souscrite.
 
 **Les commandes** (`npm run serveur -- …` marche aussi) :
 
@@ -801,7 +859,13 @@ node scripts/serveur.mjs sauvegarde                                 # copie ici 
 node scripts/serveur.mjs sauvegarde --nouvelle                      # en fait une d'abord, puis la copie
 node scripts/serveur.mjs copie                                      # copie quotidienne : copie, rangement, test de restauration (§ 9.2)
 node scripts/serveur.mjs copie --installer                          # la planifie chaque jour (tâche Windows ; ailleurs, ligne cron)
+node scripts/serveur.mjs deposer chemin/grimoire-vX.Y.Z.tar.gz      # 3.2 : dépose l'archive ; l'appli montre ses notes et la commande
+node scripts/serveur.mjs continu --verifier                         # 3.2 : sauvegarde continue (§ 9.7) ; --appliquer / --retirer
+node scripts/serveur.mjs cle --creer                                # 3.2 : clé qui chiffre les copies sur ton ordinateur (§ 9.8)
+node scripts/serveur.mjs durcir --verifier                          # 3.2 : durcissement du serveur (§ 12) ; --appliquer / --retirer
 ```
+
+**Mise à jour vue depuis l'appli (3.2).** `deposer` envoie l'archive (empreinte contrôlée) et la range dans les données du serveur, sans rien lancer. **Réglages → Administration → Mise à jour** montre alors l'archive déposée, sa version (plus récente ou plus ancienne que celle en service), ses notes de version, et **la commande exacte** à lancer sur le serveur (`sudo /opt/grimoire/deploy/update.sh --archive …`), avec un bouton pour la copier. Pendant la mise à jour, la page suit les étapes (sauvegarde, construction, bascule, contrôle de santé, fenêtre de retour) et affiche la commande de retour (`update.sh --retour`) tant que la fenêtre est ouverte ; un échec est signalé avec le nom du journal. L'appli ne lance jamais rien sur le serveur : elle n'en a pas les droits. La première mise à jour depuis la 3.1 est faite par le `update.sh` de la 3.1, qui ne renseigne pas encore la page : elle la suit à partir de la mise à jour suivante. Les archives déposées sont gardées dans `deploy/data/maj/` (les 3 plus récentes).
 
 Options de `deployer` : `--oui` (pas de question ; indispensable hors d'un terminal), `--sans-instantane`, `--remplacer-instantane` et `--version-anterieure`. OVHcloud ne garde **qu'un seul** instantané par VPS : s'il en existe déjà un, le script s'arrête avant toute modification, et ne le supprime qu'avec `--remplacer-instantane` (irréversible). Une archive plus ancienne que la version en service est refusée sans `--version-anterieure`, car revenir au code d'avant ne remet pas les données dans leur état d'avant (voir `restore.sh`, § 9.4).
 
@@ -846,6 +910,23 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 - Un seul essai à la fois : en relancer un remplace le précédent, copie des données comprise. Après un redémarrage du serveur, l'essai reste arrêté (relance `essai`).
 - L'essai prend environ 1 Go de disque (image et copie) : le script demande 3 Go libres. Efface-le une fois l'essai fini (`essai --effacer`) ; `etat` et `deployer` te le rappellent tant qu'il existe.
 - Installation sans Docker (§ 14) : pas d'environnement d'essai.
+
+**Essai sur une copie pseudonymisée (3.2).** Avec `--pseudonymiser`, la copie est transformée **avant tout démarrage** par `scripts/pseudonymiser.mjs` (lancé dans l'image de l'essai, sans réseau) : identifiants, noms affichés et adresses des comptes remplacés par des pseudonymes (`joueur-…`, prénom inventé, `…@essai.invalid`), noms des joueurs remplacés partout où ils apparaissent (textes partagés, journaux), textes privés (notes privées et leurs versions, messages chuchotés, limites et retours de sécurité, mots des cadeaux et des demandes de jet) remplacés par un texte factice de même forme, sessions, jetons, clés, codes et abonnements effacés, index de recherche reconstruits, fichier réécrit sans pages libres. Le secret de la production n'est pas copié (l'essai crée le sien). On essaie ainsi sur des volumes réels sans exposer les joueurs. C'est **déterministe** (mêmes pseudonymes d'un essai à l'autre, grâce à une clé gardée sur le serveur dans `/var/lib/grimoire-pseudonymes/cle`, root seulement, jamais copiée) et **irréversible** (aucune table de correspondance). Personne ne peut se connecter avec son mot de passe : le bilan donne les identifiants pseudonymes des administrateurs, et `sudo docker exec grimoire-essai node scripts/admin.mjs reset-link joueur-xxxxxxxx` crée un lien de connexion. Les fichiers envoyés gardés pour soi (une photo dans une note privée, un document personnel) sont retirés de la copie et leur nom remplacé ; les fichiers partagés (images, cartes) et ceux qu'une page partagée montre encore (image des joueurs d'une carte sous brouillard) sont copiés tels quels. Si la pseudonymisation échoue, la copie est effacée et l'essai n'est pas démarré.
+
+```bash
+node scripts/serveur.mjs essai chemin/grimoire-vX.Y.Z.tar.gz --pseudonymiser
+```
+
+**Chaque nuit (facultatif, coupé par défaut).** Une fois un essai pseudonymisé en place, `deploy/essai-nuit.sh` peut remplacer ses données chaque nuit à 4 h 45 par une copie pseudonymisée de la dernière sauvegarde (même code, même image). La copie est pseudonymisée à part, avant de remplacer les données de l'essai : en cas d'échec, l'essai garde ses données d'avant. Une mise à jour ne l'allume jamais, et `essai --effacer` l'éteint.
+
+```bash
+sudo /opt/grimoire/deploy/essai-nuit.sh --verifier     # allumé ou non, dernier passage ; ne modifie rien
+sudo /opt/grimoire/deploy/essai-nuit.sh --appliquer    # l'allume (/etc/cron.d/grimoire-essai-nuit)
+sudo /opt/grimoire/deploy/essai-nuit.sh --passage      # un rafraîchissement tout de suite
+sudo /opt/grimoire/deploy/essai-nuit.sh --retirer      # l'éteint (l'essai reste)
+```
+
+Journal : `/var/log/grimoire-essai-nuit.log`.
 - Sur le serveur : le journal de chaque essai est dans `/var/log/grimoire-essai-AAAAMMJJ-HHMMSS.log` ; ses fichiers sont dans `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
 
 ### 10.8 Mise à jour sans coupure (2.13) : bascule, fenêtre de retour, repli
@@ -871,6 +952,25 @@ Depuis la 2.13, `update.sh` met à jour **sans couper le site** (installation Do
 - (3.0.1) `update.sh --archive` installe d'abord les scripts de mise à jour de la nouvelle version (`update.sh`, `lib.sh`), puis repart avec eux : un correctif de ces scripts sert dès son installation.
 
 **Première mise à jour depuis la 2.12 (ou avant).** Elle est faite par le `update.sh` **déjà installé** sur le serveur, celui de ta version actuelle : c'est lui qui tourne quand tu lances la mise à jour (le nouveau fichier ne prend effet qu'à la fois suivante). Elle se passe donc **exactement comme avant** : sauvegarde, construction, redémarrage de l'application (5 à 10 secondes de coupure), contrôle de santé et retour automatique à l'image précédente en cas d'échec ; comme `docker-compose.yml` change (second conteneur `relais`, jamais démarré par `docker compose up`), Caddy est aussi redémarré, une à deux secondes. Rien à faire de plus. **À partir de la mise à jour suivante**, `update.sh` de la 2.13 fait la bascule sans coupure. Le plan affiché par `node scripts/serveur.mjs deployer` dit laquelle des deux méthodes servira.
+
+### 10.9 Plusieurs instances sur un même serveur (3.2)
+
+**L'instance unique reste le mode normal** : un serveur, un Grimoire, autant de MJ et de campagnes qu'on veut. Si un autre groupe veut **son propre Grimoire** (ses comptes, son administrateur, ses données à lui), `deploy/instance.sh` installe sur le même serveur une **instance isolée** : son domaine, sa base, ses fichiers, son secret, ses sauvegardes et son conteneur à elle. Le Caddy de l'installation principale les sert toutes, avec un certificat HTTPS chacune. Rien ne se fait sans commande : une mise à jour (`update.sh`) ne crée, ne démarre ni ne met à jour aucune instance.
+
+```bash
+sudo /opt/grimoire/deploy/instance.sh --verifier                                    # instances, état, version ; ne modifie rien
+sudo /opt/grimoire/deploy/instance.sh --appliquer jeudi --domaine jeudi.exemple.fr   # crée (données vides) et démarre l'instance
+sudo docker exec -it grimoire-i-jeudi node scripts/admin.mjs create-admin <identifiant>   # son premier administrateur
+sudo /opt/grimoire/deploy/instance.sh --mettre-a-jour                               # après update.sh : les instances, une par une
+sudo /opt/grimoire/deploy/instance.sh --retirer jeudi                               # arrête l'instance ; ses données sont gardées
+```
+
+- **Avant** : un enregistrement DNS (A/AAAA) du nouveau domaine vers ce serveur, et l'installation principale en service, en 2.7 ou plus (son Caddy importe le dossier des sites supplémentaires).
+- **Ce qui est séparé** : tout est dans `/var/lib/grimoire-instances/<nom>/` : `instance.env` (ses réglages ; rien n'est repris de `deploy/.env` de l'installation principale : ni clé Claude du serveur, ni clés push, ni courriel ; ajoute-y les variables voulues, mêmes noms que `deploy/.env.example`, puis relance `--appliquer <nom>`), `docker-compose.yml`, `data/` (base, fichiers, secret) et `data/backups/` (ses sauvegardes). Projet Compose, conteneur et image s'appellent `grimoire-i-<nom>` / `grimoire-app:i-<nom>` ; son site est `/var/lib/grimoire-essai/caddy/instance-<nom>.caddy`.
+- **Sauvegardes** : `--appliquer` pose une sauvegarde quotidienne de chaque instance (3 h 50, `/etc/cron.d/grimoire-instances`, retirée avec la dernière instance) ; les 14 plus récentes sont gardées dans son `data/backups/`. `--sauvegarder [nom]` en fait une tout de suite. La copie vers ton ordinateur (`serveur.mjs copie`) ne concerne que l'installation principale : récupère au besoin le dossier `data/backups/` d'une instance par `scp`. Pour restaurer une instance : `--retirer`, remplacer `data/grimoire.db` du dossier gardé par la copie voulue, le renommer en `<nom>`, puis `--appliquer <nom>`.
+- **Mise à jour en série** : `update.sh` met à jour l'installation principale (et construit l'image `grimoire-app:latest`) ; `--mettre-a-jour` passe ensuite chaque instance sur cette image, **une par une** : sauvegarde, redémarrage (quelques secondes de coupure pour cette instance), contrôle de santé. Au premier échec, l'instance revient à son image précédente et **la mise à jour s'arrête** : les suivantes ne sont pas touchées (la commande les cite). `--verifier` dit pour chacune si elle est à jour (`a_jour=1`).
+- **Ressources** : chaque instance est un processus Node.js de plus (comptez 100 à 200 Mo de mémoire chacune).
+- Répété sous Docker (dépôt, `test/forge/lib/repetition-instances.mjs`) : deux instances créées en 3 secondes chacune derrière le Caddy commun, comptes séparés, puis une seule des deux mise à jour (3 secondes, sauvegarde comprise), l'autre restée sur sa version.
 
 ---
 
@@ -919,6 +1019,17 @@ Ce que fait `install.sh`, et ce qui reste à ta charge :
 | Application sans privilèges : utilisateur non root, aucune capacité Linux, port 3000 jamais publié | activé (`docker-compose.yml`) | `sudo docker compose ps` (seul Caddy publie 80/443) |
 | HTTPS partout, HSTS, en-têtes de sécurité (CSP…) | activé (Caddy + application) | test sur securityheaders.com |
 | Secrets : `deploy/.env` lisible par root seulement ; `data/secret` et `data/vapid.json` en 600, propriété du compte de l'application, dans un dossier 750 ; archives en 600 dans un dossier 700 | activé | `sudo ls -l /opt/grimoire/deploy/.env /opt/grimoire/deploy/data` |
+
+**Vérifier et compléter (3.2) : `durcir.sh`.** Ces réglages peuvent s'effacer avec le temps (paquet retiré, pare-feu coupé à la main, image jamais reconstruite). `durcir.sh --verifier` les contrôle sans rien modifier : mises à jour de sécurité automatiques, pare-feu (SSH, 80 et 443 seulement), fail2ban pour SSH, image du Grimoire à jour (Node.js, Debian), redémarrage en attente, connexion SSH par clé. Son résultat apparaît aussi dans le bilan de santé (point « Hôte »), et `node scripts/serveur.mjs durcir --verifier` y ajoute l'audit des dépendances (`npm audit`), fait sur ton ordinateur.
+
+```bash
+sudo /opt/grimoire/deploy/durcir.sh --verifier                   # lecture seule : rapport point par point
+sudo /opt/grimoire/deploy/durcir.sh --appliquer                  # met en place ce qui manque
+sudo /opt/grimoire/deploy/durcir.sh --appliquer --image-hebdo    # et reconstruit l'image chaque dimanche à 5 h 30
+sudo /opt/grimoire/deploy/durcir.sh --retirer                    # défait exactement ce que --appliquer a fait
+```
+
+**Rien ne change tout seul** : une mise à jour n'appelle jamais `durcir.sh`. La configuration de SSH (`sshd_config`) n'est jamais modifiée ; avant d'activer le pare-feu, les ports SSH (ceux de `sshd -T` et celui de ta connexion) sont autorisés, et sans port SSH connu le pare-feu n'est pas touché : l'accès par clé n'est jamais coupé. Ce que `--appliquer` change est noté dans `/var/lib/grimoire-durcir/etat`, que `--retirer` relit. La reconstruction hebdomadaire lance `update.sh --reconstruire` (même code, image reconstruite avec les derniers correctifs de Node.js et de Debian, bascule sans coupure, retour automatique à l'image précédente si la santé échoue) ; journal : `/var/log/grimoire-image.log`. `sudo /opt/grimoire/deploy/update.sh --reconstruire` le fait à la main.
 
 Bonnes pratiques :
 
@@ -1129,10 +1240,17 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Vérifier le Caddyfile | `sudo docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` |
 | Recharger Caddy sans coupure | `sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
 | Journal de l'environnement d'essai | `sudo docker logs -f grimoire-essai` |
+| Sauvegarde continue : état / allumer / éteindre (3.2) | `sudo /opt/grimoire/deploy/continu.sh --verifier` / `--appliquer` / `--retirer` |
+| Restaurer la base à une minute précise (3.2) | `sudo /opt/grimoire/deploy/restore.sh --a "AAAA-MM-JJ HH:MM"` |
+| Reconstruire sur un serveur neuf (3.2) | `sudo bash /root/grimoire/deploy/reprise.sh /root/grimoire-AAAAMMJJ-HHMMSS.tar.gz` |
+| Durcissement : vérifier / appliquer / retirer (3.2) | `sudo /opt/grimoire/deploy/durcir.sh --verifier` / `--appliquer` / `--retirer` |
+| Reconstruire l'image (correctifs Node.js et Debian, 3.2) | `sudo /opt/grimoire/deploy/update.sh --reconstruire` |
+| Essai pseudonymisé rafraîchi chaque nuit : état / allumer / éteindre (3.2) | `sudo /opt/grimoire/deploy/essai-nuit.sh --verifier` / `--appliquer` / `--retirer` |
+| Instances isolées : état / créer / mettre à jour en série / retirer (3.2) | `sudo /opt/grimoire/deploy/instance.sh --verifier` / `--appliquer NOM --domaine DOMAINE` / `--mettre-a-jour` / `--retirer NOM` |
 
 `admin.sh` accepte `--json` pour une sortie machine et `--help` pour la liste complète.
 
-Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde` et `suivre` (§ 10.6), `essai` (§ 10.7).
+Depuis ton ordinateur : `node scripts/serveur.mjs etat`, `deployer`, `sauvegarde`, `suivre`, `deposer`, `continu`, `durcir` (§ 10.6), `cle` (§ 9.8), `essai` (§ 10.7) ; `node scripts/chiffre.mjs dechiffrer` (§ 9.8).
 
 ### Réglages de `deploy/.env`
 
@@ -1170,6 +1288,8 @@ Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vi
 | `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MANUAL` | 7 / 4 / 10 | archives quotidiennes, hebdomadaires et manuelles gardées |
 | `RCLONE_REMOTE` | vide | copie hors serveur avec rclone (§ 9.3) |
 | `HEALTHCHECK_PING_URL` | vide | adresse de ping healthchecks.io, prévenue à chaque sauvegarde (§ 11) |
+| `CONTINU_DIR` | `$BACKUP_DIR/continu` | dossier du journal de la sauvegarde continue (3.2, § 9.7) |
+| `CONTINU_JOURS` | 3 | jours de journal continu gardés sur le serveur (3.2, § 9.7) |
 | `UPDATE_MODE` | `bascule` | `classique` : `update.sh` redémarre l'application au lieu de la bascule sans coupure (2.13, § 10.8) |
 | `UPDATE_RETURN_MINUTES` | 10 | durée de la fenêtre de retour après une bascule sans coupure (0 : pas de fenêtre ; 1440 au plus) |
 
