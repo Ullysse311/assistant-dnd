@@ -277,7 +277,7 @@ Effacé : compte, double authentification et clés d'accès, appareils (`auth_se
 
 | Méthode | Route | Notes |
 | --- | --- | --- |
-| GET | `/me/export` | fichier JSON en pièce jointe (`grimoire-mes-donnees-<identifiant>-<date>.json`, `Cache-Control: no-store`) : `{ format: 'grimoire-account', v: 1, exportedAt, version, note, account, campaigns, entries, characters, comments, votes, rolls, whispers, files, security, ai, accessRequests }` ; seulement ce que le compte a écrit ou possède : jamais le contenu privé d'un autre compte, ni hachage de mot de passe, secret de double authentification, jeton ou clé (clé Anthropic : seulement « présente ») ; journal `account_exported` |
+| GET | `/me/export` | fichier JSON en pièce jointe (`grimoire-mes-donnees-<identifiant>-<date>.json`, `Cache-Control: no-store`) : `{ format: 'grimoire-account', v: 1, exportedAt, version, note, account, campaigns, entries, characters, comments, votes, rolls, whispers, files, security, ai, accessRequests }` ; seulement ce que le compte a écrit ou possède, dans les campagnes dont il est membre aujourd'hui (une campagne quittée ne part plus) : jamais le contenu privé d'un autre compte, ni hachage de mot de passe, secret de double authentification, jeton ou clé (clé Anthropic : seulement « présente ») ; journal `account_exported` |
 | GET | `/admin/privacy` | administrateur complet : `{ settings: { purgeDays, contact }, notLegalAdvice: true, fr: { registre, politique }, en: { registre, politique } }` (Markdown généré depuis la configuration du serveur, « ce n'est pas un avis juridique ») |
 | PUT | `/admin/privacy` | `{ confirm, purgeDays? (7 à 365, 30 par défaut), contact? (200 caractères) }` → `{ purgeDays, contact, documents }` ; journal `privacy_settings` |
 

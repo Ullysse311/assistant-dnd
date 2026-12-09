@@ -77,6 +77,23 @@ test('export : chacun a les siens (corbeille comprise), et rien de plus', async 
   assert.ok(!g.includes('secret de A') && !g.includes('CANARI-PRIVE-B'));
 });
 
+test('export : une campagne quittée ne part plus (ce qu’il y a écrit reste à la campagne, comme à l’écran)', async () => {
+  const inv = (await P.gm.post(`${B}/invites`, { role: 'player' })).body;
+  const c = srv.client();
+  const r = await c.post(`/api/invites/${inv.token}/accept`, { username: 'partira', password: 'motdepasse-solide', displayName: 'partira' });
+  assert.equal(r.status, 201, r.text);
+  const note = (await c.post(`${B}/entries`, { type: 'note', title: 'CANARI-QUITTEE', body: 'CANARI-QUITTEE', visibility: 'private' })).body.id;
+  assert.equal((await c.post(`${B}/dice`, { expr: '1d20', label: 'CANARI-QUITTEE-JET', visibility: 'private' })).status, 201);
+  assert.ok((await c.get('/api/me/export')).text.includes('CANARI-QUITTEE'), 'membre : sa note part');
+  srv.ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(P.cid, r.body.user.id);
+  assert.notEqual((await c.get(`${B}/entries/${note}`)).status, 200, 'parti : il ne la relit plus à l’écran');
+  const d = await c.get('/api/me/export');
+  assert.equal(d.status, 200);
+  assert.ok(!d.text.includes('CANARI-QUITTEE'), 'parti : ni sa note ni son jet dans l’export');
+  assert.equal(d.body.account.username, 'partira');
+  assert.deepEqual(d.body.campaigns, []);
+});
+
 test('purge planifiée : traces d’un compte supprimé retirées après le délai, pas avant ; idempotente', async () => {
   const ctx = srv.ctx;
   const u = createUser(ctx, { username: 'partant', displayName: 'Nom-Tres-Reconnaissable', password: 'motdepasse-solide' });

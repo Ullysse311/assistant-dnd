@@ -3,7 +3,9 @@
 //    (sans mot de passe, secrets ni jetons), ses campagnes, SES entrées (privées et corbeille comprises, telles qu'il les
 //    lit), ses fiches, ses commentaires, ses votes, ses jets, ses messages chuchotés, ses fichiers (description), ses
 //    appareils et connexions (sans jeton). Jamais le contenu des autres : seules les lignes dont il est l'auteur partent,
-//    et les données d'entrée passent par la même projection que l'écran (entries.present) ;
+//    et les données d'entrée passent par la même projection que l'écran (entries.present). Seulement les campagnes dont
+//    il est membre AUJOURD'HUI : ce qu'il a écrit dans une campagne quittée reste à cette campagne (il ne le relit plus
+//    à l'écran, l'export non plus : canari « ancien membre » de la Forge QA5) ;
 //  - purge planifiée des comptes supprimés : la suppression (services/account.js) vide déjà le compte ; passé le délai
 //    réglé par l'administrateur (30 jours par défaut), la tâche de nuit « comptes.purger » retire aussi les noms gardés
 //    dans le journal d'administration et le lien des appels d'IA payés par la campagne ou le serveur ;
@@ -71,7 +73,7 @@ export function regler(ctx, admin, input = {}) {
 
 // ------------------------------------------------------------ export d'un compte
 
-/** Acteur de lecture des entrées du compte : son rôle dans la campagne, sinon joueur (campagne quittée). */
+/** Acteur de lecture des entrées du compte : son rôle dans la campagne (l'export ne lit que ses campagnes actuelles). */
 function acteur(ctx, user, campaignId) {
   const role = roleIn(ctx, user.id, campaignId) || 'player';
   const a = { user, userId: user.id, campaignId, role, isGm: role === 'gm' };
@@ -89,25 +91,27 @@ export function exportCompte(ctx, user) {
   const u = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
   if (!u || u.deleted_at) throw notFound('Utilisateur introuvable.');
   const all = (sql, ...p) => ctx.db.prepare(sql).all(uid, ...p);
+  // campagnes dont il est membre aujourd'hui (une campagne quittée ne se relit plus, par l'export non plus)
+  const MEMBRE = 'IN (SELECT campaign_id FROM memberships WHERE user_id = ?)';
   const campaigns = all(`SELECT c.id, c.name, m.role, m.joined_at AS joinedAt, m.prefs, c.archived_at AS archivedAt FROM memberships m JOIN campaigns c ON c.id = m.campaign_id
     WHERE m.user_id = ? ORDER BY c.name COLLATE NOCASE`).map((c) => ({ ...c, prefs: parseJson(c.prefs, {}) }));
   const nomCamp = new Map(ctx.db.prepare('SELECT id, name FROM campaigns').all().map((c) => [c.id, c.name]));
   // entrées : celles dont il est l'auteur, lues comme il les lit (données réservées au MJ retirées par la projection)
   const acteurs = new Map();
   const act = (cid) => { if (!acteurs.has(cid)) acteurs.set(cid, acteur(ctx, { ...user, isAdmin: false }, cid)); return acteurs.get(cid); };
-  const entries = all('SELECT * FROM entries WHERE owner_id = ? ORDER BY campaign_id, created_at').map((row) => {
+  const entries = all(`SELECT * FROM entries WHERE owner_id = ? AND campaign_id ${MEMBRE} ORDER BY campaign_id, created_at`, uid).map((row) => {
     const p = present(ctx, act(row.campaign_id), row);
     return { id: p.id, campaignId: p.campaignId, campaignName: nomCamp.get(p.campaignId) || null, type: p.type, title: p.title, body: p.body, data: p.data,
       visibility: p.visibility, parentId: p.parentId, createdAt: p.createdAt, updatedAt: p.updatedAt, deletedAt: p.deletedAt };
   });
-  const characters = all('SELECT id, campaign_id AS campaignId, name, status, sheet, created_at AS createdAt, updated_at AS updatedAt FROM characters WHERE owner_id = ? ORDER BY name COLLATE NOCASE')
+  const characters = all(`SELECT id, campaign_id AS campaignId, name, status, sheet, created_at AS createdAt, updated_at AS updatedAt FROM characters WHERE owner_id = ? AND campaign_id ${MEMBRE} ORDER BY name COLLATE NOCASE`, uid)
     .map((h) => ({ ...h, campaignName: nomCamp.get(h.campaignId) || null, sheet: parseJson(h.sheet, {}) }));
-  const comments = all('SELECT k.id, k.entry_id AS entryId, e.campaign_id AS campaignId, k.body, k.created_at AS createdAt, k.updated_at AS updatedAt, k.deleted_at AS deletedAt FROM comments k JOIN entries e ON e.id = k.entry_id WHERE k.author_id = ? ORDER BY k.created_at');
-  const votes = all('SELECT v.entry_id AS entryId, e.campaign_id AS campaignId, v.value, v.created_at AS createdAt FROM votes v JOIN entries e ON e.id = v.entry_id WHERE v.user_id = ? ORDER BY v.created_at');
-  const rolls = all('SELECT id, campaign_id AS campaignId, character_id AS characterId, label, expr, result, visibility, created_at AS createdAt FROM dice_rolls WHERE user_id = ? ORDER BY created_at')
+  const comments = all(`SELECT k.id, k.entry_id AS entryId, e.campaign_id AS campaignId, k.body, k.created_at AS createdAt, k.updated_at AS updatedAt, k.deleted_at AS deletedAt FROM comments k JOIN entries e ON e.id = k.entry_id WHERE k.author_id = ? AND e.campaign_id ${MEMBRE} ORDER BY k.created_at`, uid);
+  const votes = all(`SELECT v.entry_id AS entryId, e.campaign_id AS campaignId, v.value, v.created_at AS createdAt FROM votes v JOIN entries e ON e.id = v.entry_id WHERE v.user_id = ? AND e.campaign_id ${MEMBRE} ORDER BY v.created_at`, uid);
+  const rolls = all(`SELECT id, campaign_id AS campaignId, character_id AS characterId, label, expr, result, visibility, created_at AS createdAt FROM dice_rolls WHERE user_id = ? AND campaign_id ${MEMBRE} ORDER BY created_at`, uid)
     .map((r) => ({ ...r, result: parseJson(r.result, r.result) }));
-  const whispers = all('SELECT m.id, m.whisper_id AS whisperId, w.campaign_id AS campaignId, m.body, m.created_at AS createdAt FROM whisper_messages m JOIN whispers w ON w.id = m.whisper_id WHERE m.user_id = ? ORDER BY m.created_at');
-  const files = all('SELECT id, campaign_id AS campaignId, name, mime, size, visibility, entry_id AS entryId, created_at AS createdAt FROM assets WHERE owner_id = ? ORDER BY created_at');
+  const whispers = all(`SELECT m.id, m.whisper_id AS whisperId, w.campaign_id AS campaignId, m.body, m.created_at AS createdAt FROM whisper_messages m JOIN whispers w ON w.id = m.whisper_id WHERE m.user_id = ? AND w.campaign_id ${MEMBRE} ORDER BY m.created_at`, uid);
+  const files = all(`SELECT id, campaign_id AS campaignId, name, mime, size, visibility, entry_id AS entryId, created_at AS createdAt FROM assets WHERE owner_id = ? AND campaign_id ${MEMBRE} ORDER BY created_at`, uid);
   const t = now();
   const security = {
     sessions: all('SELECT created_at AS createdAt, expires_at AS expiresAt, ua FROM auth_sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at', t),
