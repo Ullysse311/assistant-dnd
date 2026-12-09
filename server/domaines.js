@@ -69,7 +69,8 @@ export const DOMAINES = {
       achievements: ['compute'],
       activity: ['listActivity', 'logActivity'],
       // fichiers envoyés par un autre domaine (audio de l'ambiance, import) ; 3.2 (JO9) : fichier d'une note vocale retiré
-      assets: ['save', 'unlinkUpload'],
+      // 3.2 (MJ6) : open : la bibliothèque du MJ garde l'image d'une carte ou le portrait d'un PNJ qu'il lit
+      assets: ['open', 'save', 'unlinkUpload'],
       campaigns: ['checkSettings', 'inviteIssuerOk'],
       // 3.2 (AD3) : une campagne rendue depuis une sauvegarde passe par l'export et l'import d'archive éprouvés
       campaignarchive: ['CHUNK', 'appendChunk', 'applyImport', 'buildArchive', 'previewImport', 'startImport'],
@@ -157,7 +158,8 @@ export const DOMAINES = {
       // réglages de la campagne : le temps de jeu qui avance déclenche les événements programmés
       gameevents: ['onSettingsChange'],
       // contenu maison : fiches résolues pour le combat, les créatures, les suivants, l'IA, l'export de campagne
-      homebrew: ['HB_KINDS', 'checkHidden', 'getRef', 'hiddenFilter', 'hiddenRefs', 'list', 'normalize', 'onlyKinds'],
+      // 3.2 (MJ6) : get et create : la bibliothèque du MJ copie une fiche maison et la recopie dans une autre campagne
+      homebrew: ['HB_KINDS', 'checkHidden', 'create', 'get', 'getRef', 'hiddenFilter', 'hiddenRefs', 'list', 'normalize', 'onlyKinds'],
       // rappels par courriel de qui n'a pas de notification push (compte/maildigest)
       reminders: ['dueReminders', 'runReminders'],
       // 3.2 (lot 9, VP14) : distance parcourue de la saison, routes projetées pour le lecteur (table/saison)
@@ -170,8 +172,12 @@ export const DOMAINES = {
   mj: {
     nom: { fr: 'Outils du MJ', en: 'GM tools' },
     role: 'Ce que prépare et mène le MJ : rencontres, plan de session en scènes, donjons et pièges, suivants et mercenaires, '
-      + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques, documents à révéler par morceaux.',
-    services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux'],
+      + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques, documents à révéler par morceaux, '
+      + 'bibliothèque personnelle du MJ, carnet de bord de la soirée, équilibre des projecteurs, brouillon de séance assisté.',
+    services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux',
+      // 3.2 (lot 10, mj-carnet) : bibliothèque personnelle du MJ (MJ6), carnet de bord (MJ7), équilibre des projecteurs (MJ8),
+      // brouillon de séance assisté (MJ3)
+      'bibliotheque', 'carnet', 'projecteurs', 'brouillon'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
       ambiance: ['forget', 'remove'],

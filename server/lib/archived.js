@@ -15,10 +15,11 @@ export function assertNotArchived(ctx, campaignId) {
 
 /**
  * Écritures REST encore permises dans une campagne archivée (chemin relatif à /api) : préférences d'affichage du
- * membre, départ d'un membre (lui-même), et les gestes du cycle de vie (désarchiver, transmettre, cloner, exporter,
- * accord pour l'export). Tout le reste (entrées, fiches, dés, combats, fichiers, IA, invitations…) est refusé.
+ * membre, départ d'un membre (lui-même), les gestes du cycle de vie (désarchiver, transmettre, cloner, exporter,
+ * accord pour l'export) et l'envoi d'un élément à la bibliothèque du MJ (3.2, MJ6 : rien n'est écrit dans la campagne). Tout le reste (entrées, fiches, dés, combats, fichiers, IA, invitations…) est refusé.
  */
-const ARCHIVED_OK = /^\/campaigns\/[^/]+\/(?:prefs|lifecycle\/(?:unarchive|transfer|clone|export|consent))$/;
+// 3.2 (lot 10, MJ6) : « Envoyer à ma bibliothèque » copie hors de la campagne, sans rien y écrire
+const ARCHIVED_OK = /^\/campaigns\/[^/]+\/(?:prefs|library|lifecycle\/(?:unarchive|transfer|clone|export|consent))$/;
 export function archivedWriteAllowed(req) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
   if (ARCHIVED_OK.test(req.path)) return true;

@@ -193,6 +193,9 @@ async function erase(ctx, u) {
     // chuchotements (3.0, JO4 ; migration 020) : privés et éphémères, ses messages et sa place partent avec le compte
     run('whispers', 'DELETE FROM whisper_messages WHERE user_id = ?', uid);
     run('whispers', 'DELETE FROM whisper_members WHERE user_id = ?', uid);
+    // bibliothèque personnelle du MJ (3.2, MJ6 ; migration 028) : propre au compte, elle part avec lui (fichiers compris)
+    run('library', 'DELETE FROM gm_library_files WHERE item_id IN (SELECT id FROM gm_library WHERE owner_id = ?)', uid);
+    run('library', 'DELETE FROM gm_library WHERE owner_id = ?', uid);
     ctx.db.prepare('UPDATE error_log SET user_id = NULL WHERE user_id = ?').run(uid);
     // dons qu'il avait faits et qui attendaient : annulés (ses fiches n'existent plus)
     run('giftsCancelled', "UPDATE gifts SET status = 'cancelled', answered_at = ? WHERE from_user = ? AND status = 'pending'", t, uid);
