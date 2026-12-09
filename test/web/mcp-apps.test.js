@@ -125,7 +125,11 @@ test('pont avec l’hôte : poignée de main, contexte, résultat, ping, requêt
   const { win, auParent, recevoir, ecouteurs } = fenetres();
   const vu = { entrees: [], resultats: [], annule: 0, contextes: [] };
   const h = pont({ win, nom: 'fiche', version: '3.1.0', surEntree: (a) => vu.entrees.push(a), surResultat: (r) => vu.resultats.push(r), surAnnulation: () => vu.annule++, surContexte: (c) => vu.contextes.push(c), delaiMs: 2000 });
+  h.taille();
+  assert.equal(auParent.length, 0, 'avant la poignée de main : aucune taille envoyée à l’hôte');
   const pret = h.demarrer();
+  h.taille();
+  assert.equal(auParent.length, 1, 'pendant la poignée de main : seulement ui/initialize');
   const init = auParent[0];
   assert.equal(init.jsonrpc, '2.0');
   assert.equal(init.method, 'ui/initialize');
@@ -145,6 +149,11 @@ test('pont avec l’hôte : poignée de main, contexte, résultat, ping, requêt
   assert.deepEqual(auParent[2], { jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: 321, height: 480 } });
   h.taille();
   assert.equal(auParent.length, 3, 'même taille : rien de renvoyé');
+  // le contenu rapetisse (la confirmation se referme) : la hauteur annoncée suit le contenu, pas le cadre agrandi
+  win.document.documentElement.getBoundingClientRect = () => ({ width: 321, height: 300.4 });
+  h.taille();
+  assert.deepEqual(auParent[3], { jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: 321, height: 301 } });
+  auParent.pop();
 
   recevoir({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { character_id: 'abc' } } });
   recevoir({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: 'ok' }], structuredContent: { a: 1 } } });

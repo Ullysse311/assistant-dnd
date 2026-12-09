@@ -58,16 +58,20 @@ export function pont(o = {}) {
   }
   win.addEventListener('message', surMessage);
 
-  /** Taille du contenu annoncée à l'hôte (il ajuste le cadre) ; une seule fois par image. */
-  let prevu = false, derniere = '';
+  /** Taille du contenu annoncée à l'hôte (il ajuste le cadre) ; une seule fois par image. Rien n'est envoyé avant la fin
+      de la poignée de main (ui/notifications/initialized) : la vue ne parle à l'hôte qu'une fois initialisée. */
+  let prevu = false, derniere = '', initialisee = false;
   function taille() {
-    if (prevu) return;
+    if (prevu || !initialisee) return;
     prevu = true;
     (win.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => {
       prevu = false;
       const d = win.document?.documentElement;
       if (!d) return;
-      const t = { width: Math.ceil(d.scrollWidth), height: Math.ceil(d.scrollHeight) };
+      // hauteur du CONTENU (boîte de <html>, hauteur automatique) : scrollHeight ne descend jamais sous la hauteur du
+      // cadre, et la vue ne pourrait plus rapetisser (confirmation du vote refermée, par exemple)
+      const r = typeof d.getBoundingClientRect === 'function' ? d.getBoundingClientRect() : null;
+      const t = { width: Math.ceil(d.scrollWidth), height: Math.ceil(r && r.height > 0 ? r.height : d.scrollHeight) };
       const k = `${t.width}x${t.height}`;
       if (k !== derniere) { derniere = k; notifier('ui/notifications/size-changed', t); }
     });
@@ -82,6 +86,7 @@ export function pont(o = {}) {
       contexte = r?.hostContext || {};
       capacites = r?.hostCapabilities || {};
       notifier('ui/notifications/initialized');
+      initialisee = true;
       if (typeof win.ResizeObserver === 'function' && win.document?.documentElement) new win.ResizeObserver(taille).observe(win.document.documentElement);
       taille();
       return contexte;

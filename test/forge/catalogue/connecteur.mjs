@@ -85,6 +85,7 @@ export const cas = [
       'unit:test/server/mcp-apps-ressources.test.js',
       'unit:test/web/mcp-apps.test.js',
       'unit:test/shared/help.test.js',
+      'e2e:test_mcp_apps.py',
     ],
   },
 ];
