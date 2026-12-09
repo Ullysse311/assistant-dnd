@@ -80,7 +80,7 @@ export function remove(ctx, user, id) {
 }
 
 // ------------------------------------------------------------ envoyer depuis une campagne
-const gmOnly = (actor) => { if (!actor?.isGm || actor.readOnly || actor.display) throw forbidden('Réservé au MJ de la campagne.'); };
+const gmOnly = (actor) => { if (!actor?.isGm || actor.readOnly || actor.display) throw forbidden('Réservé au MJ.'); };
 
 /** Fichier de la campagne lu avec les droits du MJ ({ mime, bytes }), ou null s'il ne le lit pas. */
 function readAsset(ctx, actor, id) {

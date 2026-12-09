@@ -1,0 +1,20 @@
+/* 3.2 (lot 10, mj-carnet) : bibliothèque du MJ (MJ6), carnet de bord en direct (MJ7), équilibre des projecteurs (MJ8),
+   brouillon de session avec Claude (MJ3). Téléphone d'abord (390 px), PC ensuite ; cibles de 44 px au doigt
+   (acces-2.css), variables du thème (clair, sombre, parchemin…). */
+
+/* ---- bibliothèque */
+.lib-kinds { margin: 0 0 8px; }
+.lib-used { margin: 0 0 12px; }
+.lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.lib-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lib-item-h { gap: 8px; align-items: flex-start; }
+.lib-t { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; }
+.lib-k { flex: none; }
+.lib-meta, .lib-ex, .lib-src-l { margin: 0; overflow-wrap: anywhere; }
+.lib-ex { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-diff { color: var(--warn, inherit); font-weight: 600; }
+.lib-acts { margin-top: auto; gap: 8px; }
+.lib-acts .iconbtn { margin-left: auto; }
+.lib-src-g + .lib-src-g { margin-top: 12px; }
+.lib-src li { gap: 8px; }
+.lib-src .s { display: block; }

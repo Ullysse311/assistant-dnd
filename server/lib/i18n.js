@@ -41,6 +41,7 @@ const FIELDS = {
   'apparence': 'appearance', 'base': 'base item', 'catégorie': 'category', 'effets': 'effects', 'moyen': 'way', // objets non identifiés (3.1, JO11)
   'salaire': 'wage', 'charge': 'carrying capacity', 'part': 'loot share', // suivants (2.9, M12)
   'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
+  'genre': 'kind', 'consigne': 'brief', // bibliothèque, carnet de bord et brouillon du MJ (3.2, lot 10, mj-carnet)
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -163,7 +164,6 @@ const EXACT = {
   'Un invité ne peut rien créer.': 'Guests cannot create anything.', 'Un invité ne peut utiliser que les questions.': 'Guests can only ask questions.',
   'Un invité ne publie pas sur Slack.': 'Guests cannot post to Slack.', 'Un élément ne peut pas être son propre parent.': 'An item cannot be its own parent.',
   'Utilisateur introuvable.': 'User not found.', 'Élément introuvable dans ta corbeille.': 'Item not found in your trash.', 'Un invité ne supprime rien.': 'Guests cannot delete anything.', // corbeille unique (3.0, UX6)
-  'Élément introuvable.': 'Item not found.',
   'Élément parent introuvable.': 'Parent item not found.', 'Idempotency-Key trop longue.': 'Idempotency-Key too long.',
   'La clé Anthropic est refusée. Vérifie-la dans tes réglages.': 'The Anthropic key was rejected. Check it in your settings.',
   'Le service IA est surchargé : réessaie dans un instant.': 'The AI service is overloaded: try again in a moment.',
@@ -492,6 +492,13 @@ const EXACT = {
   'Tu ne réponds pas à ta propre demande.': 'You cannot answer your own request.',
   // 3.2 (lot 9, souvenirs-saison) : rétrospective « La saison »
   'Année invalide.': 'Invalid year.',
+  // 3.2 (lot 10, mj-carnet) : bibliothèque du MJ (MJ6)
+  'Élément de bibliothèque introuvable.': 'Library item not found.',
+  'Élément introuvable.': 'Item not found.',
+  'Piège maison illisible.': 'Unreadable homebrew trap.',
+  'Élément trop gros pour la bibliothèque.': 'Item too large for the library.',
+  'Ta bibliothèque garde 500 éléments au plus : retires-en d\'abord.': 'Your library keeps at most 500 items: remove some first.',
+  'Ta bibliothèque est pleine (images) : retires-en une carte ou un portrait d’abord.': 'Your library is full (images): remove a map or a portrait first.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {

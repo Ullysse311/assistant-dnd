@@ -4,6 +4,7 @@
    de la version masquées (settings.hiddenRefs, _masquer.js), et collage d'un bloc de texte (monstre ou sort,
    _coller-logic.js) qui remplit le formulaire à vérifier.
    Le serveur valide tout (services/homebrew.js) ; ici, seulement la saisie. */
+import { sendButton } from './_bibliotheque.js'; // 3.2 (MJ6) : monstre et objet maison → bibliothèque du MJ
 import { HB_KINDS, SCHOOLS, RARITIES, SIZES, CRS, ITEM_CATS, toForm, fromForm, readImport } from './_maison-logic.js';
 import { parseBlock, formKeys, IMPORTANT, MAX_PASTE } from './_coller-logic.js';
 import { hiddenPanel } from './_masquer.js';
@@ -127,6 +128,7 @@ export function maisonPanel(ctx) {
     <ul class="list hb-list">${l.map((x) => `<li data-key="hb-${esc(x.id)}"><span class="grow"><span class="t">${ctx.srdTerm({ n: x.data.n, fr: x.data.fr }, { bold: false })}</span>${x.published ? '' : ` <span class="pill warn">${th('hb.draft')}</span>`}</span>
       <a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'regles', id: x.kind, rest: [x.ref] }))}">${icon('book')}<span>${th('hb.see')}</span></a>
       <button type="button" class="btn sm" data-a="hb-edit" data-id="${esc(x.id)}">${icon('edit')}<span>${th('hb.edit')}</span></button>
+      ${sendButton(ctx, x.kind, x.id, ctx.termText(x.data.n, x.data.fr))}
       <button type="button" class="btn sm ghost" data-a="hb-del" data-id="${esc(x.id)}" data-name="${esc(x.data.n)}" aria-label="${esc(t('hb.delA', { name: x.data.n }))}">${icon('trash')}</button></li>`).join('')}</ul>`).join('')
     : `<p class="muted">${th('hb.none')}</p>`;
   const onlyHtml = `<fieldset class="field full hb-only" data-key="hb-only"><legend>${th('hb.onlyTitle')}</legend><p class="hint">${th('hb.onlyHint')}</p>
