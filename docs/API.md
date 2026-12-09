@@ -575,7 +575,7 @@ Un prétiré est un personnage d'un MJ marqué par la clé protégée `sheet.pre
 
 | Méthode | Route | Notes |
 | --- | --- | --- |
-| GET | `/campaigns/:cid/pregens` | `{ available: [<personnage résumé + pregen>], mine: [<personnage>], held: [<personnage>] (MJ : ses prétirés pris), canTake, isGm }` ; `pregen = { free, pitch, gmId, since, played? (MJ et preneur) }` |
+| GET | `/campaigns/:cid/pregens` | `{ available: [<personnage résumé + pregen>], mine: [<personnage>], held: [<personnage>] (MJ : ses prétirés pris), canTake, isGm }` ; `pregen = { free, pitch, gmId, since, played? (MJ et preneur) }` ; `labels = { classes: [{ en, fr, level }], species: { en, fr } \| null }` (noms des classes et de l'espèce, montrés avec `term()`) |
 | POST | `/campaigns/:cid/pregens/:id/mark` | Le MJ propriétaire : `{ pitch? (200), on?: false }` → `<personnage>` (marqué ou démarqué) ; 409 `pregen_held` s'il est pris |
 | POST | `/campaigns/:cid/pregens/:id/take` | Joueur ou invité (MJ : 403) → `<personnage>` (`access: owner`) ; 409 `pregen_taken` (déjà pris), `pregen_one` (un seul prétiré à la fois), `pregen_changed` (pris au même instant par un autre) |
 | POST | `/campaigns/:cid/pregens/:id/release` | Le MJ ou le preneur : `{ reset? }` → le prétiré revient au MJ ; `reset: true` (MJ) : fiche remise à son état d'avant la prise (journal) |

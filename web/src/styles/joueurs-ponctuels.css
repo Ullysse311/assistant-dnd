@@ -11,4 +11,5 @@
   .vn-dot { animation: vn-pulse 1.2s ease-in-out infinite; }
   @keyframes vn-pulse { 50% { opacity: .35; } }
 }
-.pt-row .pt-acts { flex-wrap: wrap; justify-content: flex-end; gap: .25rem; }
+.pt-row .pt-acts { flex-wrap: wrap; justify-content: flex-end; gap: .25rem; flex-shrink: 0; max-width: 60%; }
+.pt-row .pt-acts .btn { white-space: nowrap; }

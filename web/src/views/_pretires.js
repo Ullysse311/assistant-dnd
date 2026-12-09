@@ -6,7 +6,7 @@
    Le serveur décide de tout (services/pretires.js) : droits, un seul preneur, rôle de l'invité inchangé.
    Fichier « _ » : pas une vue. */
 import { esc } from '../core/util.js';
-import { t, th, fmtDate } from '../core/i18n.js';
+import { t, th, fmtDate, termText } from '../core/i18n.js';
 import { toast, confirm, form } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { registerGlobalActions } from '../core/actions.js';
@@ -20,8 +20,9 @@ const base = (cid) => `/api/campaigns/${cid}/pregens`;
 
 /** « Guerrier 3 · Nain » : classes et niveau, espèce (résumé que tout le monde voit). */
 function lineOf(ctx, c) {
-  const cls = (c.classes || []).map((k) => `${k.en || k.id || ''}${k.level ? ` ${k.level}` : ''}`).filter(Boolean).join(' / ');
-  const sp = typeof c.species === 'string' ? c.species : c.species?.name || '';
+  const L = c.labels || {};
+  const cls = (L.classes || c.classes || []).map((k) => `${k.en ? termText(k.en, k.fr) : k.id || ''}${k.level ? ` ${k.level}` : ''}`).filter((x) => x.trim()).join(' / ');
+  const sp = L.species ? termText(L.species.en, L.species.fr) : typeof c.species === 'string' ? c.species : c.species?.name || '';
   return [cls, sp].filter(Boolean).join(' · ');
 }
 function rowHtml(ctx, c, acts, extra = '') {

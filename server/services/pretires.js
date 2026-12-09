@@ -23,7 +23,7 @@ import { str } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { now } from '../lib/ids.js';
 import * as journal from './journal-fiche.js';
-import { project, publishCharacter } from './characters.js';
+import { project, publishCharacter, rulesSync } from './characters.js';
 import { notifyMembers } from './notifications.js';
 import { PRETIRE, pretireOf, isFree as libre } from '../../shared/pretires.js';
 
@@ -79,6 +79,17 @@ function setActive(ctx, campaignId, userId, id, on) {
   ctx.db.prepare('UPDATE memberships SET prefs = ? WHERE campaign_id = ? AND user_id = ?').run(toJson(prefs), campaignId, userId);
 }
 const langOf = (actor) => (actor.user?.lang === 'en' ? 'en' : 'fr');
+/**
+ * Noms anglais et français des classes et de l'espèce (le client les montre avec term()) ; repli sur l'identifiant.
+ * @param {any} v personnage projeté
+ */
+function labelsOf(v) {
+  const R = rulesSync();
+  const nom = (/** @type {any} */ d, /** @type {string} */ id) => (d?.en ? { en: d.en, fr: d.fr || d.en } : { en: id, fr: id });
+  const classes = (Array.isArray(v.classes) ? v.classes : []).map((/** @type {any} */ x) => ({ ...nom(R?.getClass?.(x.id), String(x.id || '')), level: x.level || null }));
+  const sp = typeof v.species === 'string' ? v.species : v.species?.id || v.species?.name || '';
+  return { classes, species: sp ? nom(R?.getSpecies?.(sp), sp) : null };
+}
 
 /**
  * Prétirés de la campagne vus par l'acteur : { available (libres, en résumé), mine (ceux qu'il tient), held (MJ : ceux
@@ -93,6 +104,7 @@ export function list(ctx, actor) {
     const p = pretireOf(parseJson(row.sheet));
     if (!p) continue;
     const v = project(actor, row);
+    v.labels = labelsOf(v);
     if (isFree(row, p)) out.available.push(v);
     else if (row.owner_id === actor.userId) out.mine.push(v);
     else if (actor.isGm) out.held.push(v);

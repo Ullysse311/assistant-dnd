@@ -238,7 +238,9 @@ function activeCharacter(cid, cprefs) {
   if (!cid || !me) return null;
   const q = store.use(`/api/campaigns/${cid}/characters`);
   const list = q.data?.items || [];
-  return list.find((c) => c.id === cprefs?.activeCharacter && c.mine) || list.find((c) => c.mine && c.status === 'active') || null;
+  // 3.2 (JO8) : un prétiré libre que le MJ garde pour les autres n'est pas « son » personnage (bandeau, alliés)
+  const own = list.filter((c) => c.mine && !c.pregen?.free);
+  return own.find((c) => c.id === cprefs?.activeCharacter) || own.find((c) => c.status === 'active') || null;
 }
 
 /** Construit le contexte passé à render(ctx), aux actions et aux modules. */

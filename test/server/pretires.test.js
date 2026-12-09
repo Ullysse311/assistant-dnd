@@ -55,6 +55,7 @@ test('marquer : le MJ seul, sur son personnage ; un joueur ne crée pas de prét
   assert.equal(v.access, 'status');
   assert.equal(v.sheet, undefined, 'aucune fiche entière avant de le prendre');
   assert.ok(v.classes?.length, 'classe et niveau pour choisir');
+  assert.deepEqual(v.labels, { classes: [{ en: 'Fighter', fr: 'Guerrier', level: 1 }], species: { en: 'Dwarf', fr: 'Nain' } }, 'noms montrés avec term()');
   assert.equal(lg.body.canTake, true);
   assert.equal(v.pregen.played, undefined);
 });
