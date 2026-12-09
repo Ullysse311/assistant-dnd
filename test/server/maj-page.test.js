@@ -73,3 +73,40 @@ test('page : mise à jour en cours, fenêtre de retour (commande de retour), ter
     assert.equal(natif.depot, `${path.join(d, 'donnees')}/maj`);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('GET /api/admin/maj (administrateur seulement) et point « hôte » du bilan de santé après un durcir --verifier', async () => {
+  const { startServer, party } = await import('./helpers.js');
+  const { writeHote } = await import('../../server/services/hote.js');
+  const { writeTarGz } = await import('../../server/lib/tar.js');
+  const srv = await startServer();
+  try {
+    const P = await party(srv);
+    assert.equal((await srv.client().get('/api/admin/maj')).status, 401);
+    assert.equal((await P.julien.get('/api/admin/maj')).status, 403, 'un joueur ne voit pas la page');
+    let r = await P.gm.get('/api/admin/maj');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.archives, []);
+    assert.equal(r.body.enService, srv.ctx.version || null);
+    // une archive déposée (comme « serveur.mjs deposer ») : version, notes, commande
+    const dir = path.join(srv.ctx.config.dataDir, 'maj');
+    fs.mkdirSync(dir, { recursive: true });
+    await writeTarGz(path.join(dir, 'grimoire-v9.0.0.tar.gz'), [
+      { name: 'grimoire-v9.0.0/package.json', data: JSON.stringify({ name: 'grimoire-de-la-guilde', version: '9.0.0' }) },
+      { name: 'grimoire-v9.0.0/docs/CHANGELOG.md', data: '# Journal\n\n## 9.0.0 (1er janvier 2027)\n\n- Nouveauté <img src=x onerror=alert(1)>.\n' },
+    ]);
+    r = await P.gm.get('/api/admin/maj');
+    assert.equal(r.body.archives.length, 1);
+    assert.equal(r.body.archives[0].version, '9.0.0');
+    assert.match(r.body.archives[0].commande, /^sudo \/opt\/grimoire\/deploy\/update\.sh --archive .*\/maj\/grimoire-v9\.0\.0\.tar\.gz$/);
+    assert.match(r.body.archives[0].notes, /Nouveauté/, 'texte brut : échappé par le client');
+    // bilan de santé : rien tant que durcir n'a pas tourné, puis le point « hôte »
+    let h = await P.gm.get('/api/admin/health');
+    assert.ok(!h.body.checks.some((c) => c.id === 'hote'));
+    writeHote(srv.ctx.config, { date: new Date().toISOString(), majAuto: 1, pareFeu: 0, pareFeuEnTrop: '', sshProtection: 1, motDePasseSsh: 'no', imageAgeJours: 3, redemarrageRequis: 0, imageHebdo: 0, aCorriger: 1 });
+    h = await P.gm.get('/api/admin/health');
+    const p = h.body.checks.find((c) => c.id === 'hote');
+    assert.equal(p.level, 'warn');
+    assert.match(p.text, /pare-feu/);
+    assert.match(p.fix, /durcir/);
+  } finally { await srv.close(); }
+});
