@@ -7,7 +7,9 @@
 //      attendu, même verdict que la route REST équivalente, forme, langue, texte des membres entre <member_content> ;
 //      un outil sans cas fait échouer la couche ;
 //   4. affichages MCP Apps (ressources ui://) rendus dans un hôte simulé (mcp-apps.mjs) : « rien à vérifier » tant
-//      que le connecteur n'en a aucun ; aux niveaux « version » et « nuit », le témoin garde le harnais en état.
+//      que le connecteur n'en a aucun ; aux niveaux « version » et « nuit », le témoin garde le harnais en état ;
+//   5. ressources et abonnements, questions pendant un outil (élicitation), vues réelles avec les données du monde
+//      (mcp-ressources.mjs, lot 7) : rien de plus que l'outil, canaris du MJ jamais chez un joueur, FR et EN.
 // Interface commune : voir refonte/fiches/lot0-commun.md. Seule : node test/forge/couches/qa6-connecteur.mjs
 // [--niveau=chantier|version|nuit] [--filtre=<outil>] [--details].
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -18,6 +20,7 @@ import { verifierProtocole } from '../lib/mcp-protocole.mjs';
 import { verifierOAuth } from '../lib/mcp-oauth.mjs';
 import { lancerMatrice } from '../lib/mcp-matrice.mjs';
 import { verifierAffichages } from '../lib/mcp-apps.mjs';
+import { verifierRessources } from '../lib/mcp-ressources.mjs';
 
 export const couche = { code: 'QA6', nom: { fr: 'Banc du connecteur', en: 'Connector bench' }, niveaux: ['chantier', 'version', 'nuit'] };
 
@@ -93,6 +96,19 @@ export async function lancer({ niveau = 'chantier', journal = () => {}, filtre }
         infos.push({ message: 'MCP Apps : rien à vérifier (aucune ressource ui:// ; le premier affichage viendra avec IA1)', ou: 'mcp-apps' });
         journal('QA6 MCP Apps : rien à vérifier (aucune ressource ui://)');
       }
+    }
+
+    // lot 7 (mcp-apps-ressources) : ressources et abonnements, questions pendant un outil, vues réelles (données du monde)
+    const lot7 = await etape('ressources et vues', () => verifierRessources({ srv, fr, en, mk }));
+    if (lot7) {
+      problemes.push(...lot7.problemes);
+      chiffres.ressourcesVerifications = lot7.chiffres.verifications;
+      chiffres.ressourcesReussies = lot7.chiffres.reussies;
+      chiffres.ressourcesLues = lot7.chiffres.ressourcesLues;
+      chiffres.vuesReellesRendues = lot7.chiffres.vuesRendues;
+      chiffres.questionsPosees = lot7.chiffres.questions;
+      chiffres.avisAbonnement = lot7.chiffres.avis;
+      for (const k of lot7.couvre) couvre.add(k);
     }
   } finally {
     await srv.fermer();

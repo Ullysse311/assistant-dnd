@@ -189,6 +189,31 @@ Le serveur propose **80 outils**, rangés ci-dessous par usage ; `list_campaigns
 - **Résultats structurés.** Chaque outil déclare un schéma de sortie (`outputSchema`) et rend, à côté du texte que Claude lit, un `structuredContent` conforme à ce schéma (identifiants, comptes, état d'un combat, d'un plan, d'une horloge…), que les clients et les vues peuvent lire sans analyser le texte.
 - **Erreurs normalisées.** Une erreur d'outil commence toujours par « Erreur (code) : cause », suivie d'une ligne « Remède : … » dans la langue du compte (en anglais « Error (code): … » et « Fix: … »). Le code entre parenthèses est celui du serveur (`forbidden`, `not_found`, `no_live_session`…) ; pour un programme, `_meta["grimoire/erreur"]` reprend le code, la cause et le remède, et range l'erreur (`aide`) dans un vocabulaire stable : `invalid`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `archived`, `module_off`, `no_session`, `unavailable`, `too_large`, `rate_limited`, `cancelled` ou `error`. Un refus de droits (`forbidden`) dit à Claude de ne pas chercher un autre chemin.
 
+### Affichages, ressources et questions (3.1)
+<!-- aide: connecteur-vues -->
+
+Trois nouveautés de la 3.1, qui ne changent rien à tes droits : elles montrent autrement ce que les outils montrent déjà.
+
+**Affichages dans Claude (MCP Apps).** Quand Claude appelle l'un des cinq outils ci-dessous dans un hôte qui sait afficher les « MCP Apps » (claude.ai, Claude Desktop), un petit écran du Grimoire apparaît sous sa réponse, au thème de ton compte (« auto » suit le thème clair ou sombre de Claude) et dans la langue de ton compte. Il ne contient que le résultat de l'outil : fiche masquée, PV cachés, brouillard de la carte et fiches de règles masquées sont appliqués par le serveur avant l'affichage. L'écran n'a pas accès au réseau ; un lien n'y ouvre rien. Dans un hôte qui ne sait pas les afficher (Claude Code, autre client), tu as la réponse en texte, comme avant.
+
+| Affichage | Outil | Ce qu'il montre |
+| --- | --- | --- |
+| Fiche de personnage | `get_character` | PV et jauge, CA, initiative, vitesse, caractéristiques et sauvegardes, compétences, attaques, DD et emplacements de sorts, ressources, états, XP ; une fiche partagée « nom seul » ou « état seul » n'en montre pas plus |
+| Combat | `get_combat` | l'ordre d'initiative, à qui c'est le tour, PV (ou leur état, selon ce que tu as le droit de voir) et états |
+| Carte | `get_map` | le dessin de la carte comme dans l'appli : vue des joueurs avec le brouillard pour un joueur, carte entière pour le MJ ; les repères |
+| Sondage | `get_poll` | la question, les réponses, les comptes et ton vote ; **Voter** te demande de confirmer, puis vote avec `vote_poll` (seulement dans un hôte qui relaie les appels de l'écran ; un vote secret ne montre aucun nom) |
+| Bloc de statistiques | `srd_get` | le bloc d'un monstre comme dans le compendium, ou la fiche de règles mise en forme ; rien si le MJ cache encore les statistiques |
+
+**Ressources.** Claude peut aussi lire (et joindre à une conversation) tes fiches, les entrées du wiki que tu lis, les fiches de règles de la version de ta campagne et le combat en cours, sans appeler d'outil : adresses `grimoire://campaigns/<campagne>/characters/<id>`, `…/entries/<id>`, `…/rules/<genre>/<id>` et `…/combat`. Lire une ressource donne exactement le texte de l'outil correspondant (`get_character`, `get_entry`, `srd_get`, `get_combat`) ; la liste ne montre que ce que tu vois dans l'appli. Un client peut **s'abonner** à une ressource : il est prévenu quand elle change ; si tu perds le droit de la lire (entrée repassée en privé, fiche plus partagée, campagne quittée), l'abonnement est coupé sans rien révéler.
+
+**Questions pendant un outil.** Dans un hôte qui le permet, le serveur te pose lui-même une question avant certaines actions, dans une petite fenêtre de Claude :
+
+- **publier** une entrée (`publish_entry`) ou en **créer une visible** par d'autres (`create_entry`) : « Publier « … » pour tout le groupe ? Ils la verront. » — si tu refuses, rien n'est publié ;
+- **lancer un sort** (`cast_spell`) sans niveau précisé quand plusieurs emplacements conviennent : lequel (niveaux restants, emplacement de pacte) ;
+- **acheter** (`buy_from_shop`) ou **lancer un test** (`roll_dice` avec une compétence ou une sauvegarde) sans dire pour quel personnage, si tu en as plusieurs actifs : lequel.
+
+Refuser ou fermer la fenêtre annule l'action, et Claude est prié de ne pas recommencer sans que tu le demandes. Dans un hôte sans ces questions, rien ne change : Claude te demande dans la conversation, comme avant. La question ne contient que ce que tu vois déjà et ne te demande jamais de mot de passe.
+
 ### Qui peut faire quoi
 
 Claude a exactement les droits de ton compte dans la campagne :
@@ -247,6 +272,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 <!-- aide: connecteur-confidentialite -->
 
 - **Claude agit en ton nom, avec exactement tes droits.** Il ne voit pas les notes privées des autres joueurs, ni les entrées réservées au MJ si tu n'es pas MJ, ni les campagnes dont tu n'es pas membre, ni les cases non révélées d'une carte. Il ne lit la fiche d'un autre personnage que si son joueur te la partage en entier, et ne modifie que la tienne. Un MJ voit via Claude ce qu'il voit dans le Grimoire (dont les entrées « MJ » et toute la carte). Un invité ne peut rien écrire. Toutes ces règles sont appliquées par le serveur, pas par Claude.
+- **Affichages, ressources et questions** (3.1) : un affichage ou une ressource ne contient rien que l'outil correspondant ne te rendrait pas, et un abonnement est revérifié avec tes droits du moment à chaque changement ; une question pendant un outil ne contient que ce que tu vois déjà.
 - **Ce que Claude lit est envoyé à Claude.** Les entrées que Claude consulte (y compris tes notes privées) entrent dans ta conversation avec Claude et sont traitées selon les conditions de ton compte Claude. N'active le connecteur que dans les conversations où tu en as besoin.
 - **Publier, c'est révéler.** Les entrées créées par Claude sont privées par défaut ; Claude doit te demander avant de publier quoi que ce soit. Vérifie chaque demande d'approbation d'outil qui écrit, et réserve « Always allow » aux outils de lecture.
 - **Recherche approfondie** : le mode Research de Claude peut appeler les outils sans te redemander ; évite-le avec un connecteur capable d'écrire, ou bloque les outils d'écriture dans les réglages du connecteur.
@@ -282,6 +308,8 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 | Claude demande de se reconnecter | Jeton de renouvellement expiré (60 jours sans usage), révoqué, ou réutilisé plus de 60 secondes après son remplacement : reconnecte le connecteur. |
 | Pages ou réponses dans la mauvaise langue | Les pages suivent la langue de ton compte une fois connecté (avant : celle du navigateur) ; utilise le lien **English** / **Français**. Les réponses des outils suivent **Réglages → Profil → Langue** dans le Grimoire. |
 | Claude Code : le navigateur ne s'ouvre pas | Copie l'adresse affichée dans ton navigateur ; à distance, `claude mcp login grimoire --no-browser`. |
+| Pas d'affichage sous la réponse (fiche, combat, carte, sondage, bloc de statistiques) | L'hôte ne sait pas afficher les MCP Apps (Claude Code, autre client) ou les a désactivées : la réponse en texte contient tout. Après une mise à jour du Grimoire, ouvre une nouvelle conversation. |
+| Pas de bouton « Voter » dans l'affichage du sondage | L'hôte n'autorise pas l'écran à appeler un outil : demande à Claude de voter pour toi. |
 | Claude ne trouve pas une entrée | Elle est peut-être privée à quelqu'un d'autre, dans une autre campagne (précise laquelle), ou à la corbeille. |
 
 ## 7. Pour l'administrateur
@@ -303,7 +331,7 @@ Claude (web, Desktop, mobile) joint le Grimoire depuis la plage d'adresses sorta
 
 | Chemin | Rôle |
 | --- | --- |
-| `POST /mcp` | serveur MCP (Streamable HTTP, sans état, réponses JSON) ; `GET`/`DELETE` → 405 ; sans jeton valide → 401 + `WWW-Authenticate` |
+| `POST /mcp` | serveur MCP (Streamable HTTP, sans état, réponses JSON ; un appel d'outil d'un client qui accepte les questions répond en flux SSE) ; `GET /mcp` (avec `Accept: text/event-stream`) : flux des avis d'abonnement de la connexion, jeton revérifié toutes les 25 s (sans cet en-tête → 406) ; `DELETE` → 405 ; sans jeton valide → 401 + `WWW-Authenticate` |
 | `GET /.well-known/oauth-protected-resource` (et `…/mcp`) | métadonnées de la ressource (RFC 9728) |
 | `GET /.well-known/oauth-authorization-server` (et `/.well-known/openid-configuration`) | métadonnées du serveur d'autorisation (RFC 8414), dont `authorization_response_iss_parameter_supported: true` ; une variante avec un chemin (ex. `…/oauth-authorization-server/mcp`) répond 404 `{"error":"not_found"}` |
 | `POST /register` | enregistrement dynamique des clients (RFC 7591, JSON) |

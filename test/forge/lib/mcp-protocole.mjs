@@ -135,12 +135,21 @@ export async function verifierProtocole({ base, fr, en }) {
     else assert.equal(r.json?.error?.code, -32601, r.text);
   });
 
-  await V.verif('HTTP : GET et DELETE /mcp → 405 (Allow: POST) ; sans jeton → 401 + WWW-Authenticate resource_metadata ; corps trop gros → 413', async () => {
-    for (const method of ['GET', 'DELETE']) {
-      const r = await rpc(base, tok, null, { method });
-      assert.equal(r.status, 405, `${method} ${r.text}`);
-      assert.equal(r.headers.get('allow'), 'POST');
-    }
+  await V.verif('HTTP : GET /mcp = flux text/event-stream (406 sans cet Accept), DELETE → 405 (Allow: GET, POST) ; sans jeton → 401 + WWW-Authenticate resource_metadata ; corps trop gros → 413', async () => {
+    // 3.1 (lot 7, IA3) : GET ouvre le flux des avis d'abonnement aux ressources (lu jusqu'aux en-têtes, puis coupé)
+    const fin = new AbortController();
+    const g = await fetch(`${base}/mcp`, { headers: { authorization: `Bearer ${tok}`, accept: 'text/event-stream' }, signal: fin.signal });
+    assert.equal(g.status, 200);
+    assert.match(g.headers.get('content-type') || '', /^text\/event-stream/);
+    assert.equal(g.headers.get('mcp-session-id'), null);
+    fin.abort();
+    const g2 = await rpc(base, tok, null, { method: 'GET', headers: { accept: 'application/json' } });
+    assert.equal(g2.status, 406, g2.text);
+    const d = await rpc(base, tok, null, { method: 'DELETE' });
+    assert.equal(d.status, 405, d.text);
+    assert.equal(d.headers.get('allow'), 'GET, POST');
+    const g3 = await fetch(`${base}/mcp`, { headers: { accept: 'text/event-stream' } });
+    assert.equal(g3.status, 401);
     const a = await rpc(base, null, req('tools/list'));
     assert.equal(a.status, 401);
     assert.match(a.headers.get('www-authenticate') || '', /^Bearer .*resource_metadata="[^"]+\/\.well-known\/oauth-protected-resource"/);

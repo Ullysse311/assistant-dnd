@@ -4,6 +4,7 @@
    Routes : #/c/<cid>/regles · #/c/<cid>/regles/<genre>/<id> (fiche) · ?tab=lexique|commandes */
 import { helpFor } from '../../../shared/rules/parser.js';
 import { SKILLS, ABILITIES } from '../../../shared/i18n-terms.js';
+import { blocks, L, kv, monsterBody } from './_bloc-stats.js';
 import { setUserPrefs } from '../core/prefs.js';
 import { useData, useRefData, rulesetBadge, buildIndex, searchIndex, srdSub, SRD_FILTERS, attributionHtml, skel, speakEn, canSpeak, CLASS_FR_EN } from './_outils.js';
 import { usePhrases, phraseLi, phraseMatch, featureLi } from './_dire.js';
@@ -52,13 +53,8 @@ export function useIndex(ctx) {
 export const entryHref = (ctx, r) => ctx.href({ cid: ctx.cid, view: 'regles', id: r.kind, rest: [r.id] });
 
 // ------------------------------------------------------------ mise en forme des fiches
-const fmtCr = (cr) => (cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr));
-const modOf = (n) => { const m = Math.floor((Number(n) - 10) / 2); return (m >= 0 ? '+' : '−') + Math.abs(m); };
-/** Paires [nom, texte] ou objets { n, d } → liste de paragraphes « **Nom.** texte ». */
-const blocks = (ctx, arr) => (Array.isArray(arr) ? arr : []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x)).filter((x) => x && (x.n || x.d))
-  .map((x) => `<div class="ou-trait"><div class="prose">${ctx.md(`**${String(x.n || '').replace(/\*/g, '')}.** ${x.d || ''}`)}</div></div>`).join('');
-const L = (ctx, en, fr) => ctx.term(en, fr, { bold: false });
-const kv = (ctx, items) => `<dl class="ou-kv">${items.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+// 3.1 (lot 7, IA1) : aides de mise en forme et bloc de statistiques dans _bloc-stats.js (pur : aussi la vue MCP Apps)
+export { monsterBody };
 
 function spellBody(ctx, x) {
   const { esc } = ctx;
@@ -69,20 +65,6 @@ function spellBody(ctx, x) {
       [L(ctx, 'Duration', 'Durée'), esc(x.dur)], [L(ctx, 'Concentration', 'Concentration'), x.conc ? ctx.th('outils.srd.yes') : ctx.th('outils.srd.no')], [ctx.th('outils.srd.classes'), esc((x.cls || []).join(', '))]])}
     <div class="prose" lang="en">${ctx.md(x.d || '')}</div>
     ${x.hl ? `<div class="prose" lang="en"><p><b>${L(ctx, 'Using a Higher-Level Spell Slot', 'Emplacement de niveau supérieur')}.</b> ${esc(x.hl)}</p></div>` : ''}`;
-}
-/** Bloc de statistiques d'un monstre (aussi utilisé par le bestiaire de la base commune). */
-export function monsterBody(ctx, x) {
-  const { esc } = ctx;
-  const abil = ABILITIES.map((a, i) => `<div><dt>${esc(ctx.lang === 'en' ? a.abbr.en : (ctx.prefs.termsStyle === 'french' ? a.abbr.fr : a.abbr.en))}</dt><dd>${esc(x.ab?.[i] ?? '—')} <span class="small muted">(${esc(modOf(x.ab?.[i] ?? 10))})</span></dd></div>`).join('');
-  const sec = (en, fr, arr) => (Array.isArray(arr) && arr.length ? `<h3 class="ou-h4">${L(ctx, en, fr)}</h3>${blocks(ctx, arr)}` : '');
-  return `<p class="ou-sub" lang="en">${esc(x.sz)} ${esc(x.ty)}, ${esc(x.al)}</p>
-    <div class="ou-statblock">
-    ${kv(ctx, [[L(ctx, 'Armor Class', 'Classe d’armure'), esc(x.ac)], [L(ctx, 'Hit Points', 'Points de vie'), `${esc(x.hp)} <span class="small muted">(${esc(x.hd)})</span>`], [L(ctx, 'Speed', 'Vitesse'), esc(x.spd)],
-      [L(ctx, 'Challenge Rating', 'Facteur de puissance'), `${esc(fmtCr(x.cr))} <span class="small muted">(${esc(ctx.fmtNum(x.xp))} XP · ${L(ctx, 'PB', 'BM')} +${esc(x.pb)})</span>`]])}
-    <dl class="ou-abil">${abil}</dl>
-    ${kv(ctx, [[L(ctx, 'Saving Throws', 'Jets de sauvegarde'), esc(x.sv)], [L(ctx, 'Skills', 'Compétences'), esc(x.sk)], [L(ctx, 'Vulnerabilities', 'Vulnérabilités'), esc(x.vul)], [L(ctx, 'Resistances', 'Résistances'), esc(x.res)],
-      [L(ctx, 'Immunities', 'Immunités'), esc([x.imm, x.ci].filter(Boolean).join(' ; '))], [L(ctx, 'Senses', 'Sens'), esc(x.sen)], [L(ctx, 'Languages', 'Langues'), esc(x.lng)]])}
-    <div lang="en">${sec('Traits', 'Traits', x.tr)}${sec('Actions', 'Actions', x.ac_)}${sec('Bonus Actions', 'Actions bonus', x.ba)}${sec('Reactions', 'Réactions', x.re)}${sec('Legendary Actions', 'Actions légendaires', x.la)}</div></div>`;
 }
 function itemBody(ctx, x) {
   const { esc } = ctx;

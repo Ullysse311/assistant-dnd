@@ -201,6 +201,7 @@ export const cas = [
       'aide:connecteur-confidentialite',
       'aide:connecteur-revoquer',
       'aide:connecteur-depannage',
+      'aide:connecteur-vues',
     ],
     verifie_par: [
       'unit:test/shared/help.test.js',

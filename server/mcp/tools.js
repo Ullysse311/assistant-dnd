@@ -29,6 +29,10 @@ await characters.loadRules().catch(() => null);
 import { TEXT, TITLES, normLang, errorMessage, srdHitLine, srdText, detailText, SRD_KINDS_EN, srdKindOf, SRD_KIND_ALIASES, SRD_KIND_INPUTS } from './i18n.js';
 import { DESC } from './descriptions.js';
 import { computed } from '../services/sheetsummary.js';
+// 3.1 (lot 7) : ressources et abonnements (IA3), vues MCP Apps (IA1), questions pendant un outil (IA5)
+import { registerRessources } from './ressources.js';
+import { metaVue, crochetVues, avecVues } from './apps.js';
+import { crochetQuestions } from './questions.js';
 import { registerV2, actionText, offersOf, srdStatsRule, hideMonsterSub, distText, speedParts } from './v2.js';
 import { TITLES_V2 } from './v2-text.js';
 import { registerV3 } from './v3.js';
@@ -182,7 +186,9 @@ function formatters(t, T = (en, fr) => en || fr) {
     if (e.acl?.length) out.push(`- ${f.sharedWith}${t.colon}${(e.aclNames || e.acl).join(', ')}`);
     if (tagsOf(e).length) out.push(`- ${f.tags}${t.colon}${tagsOf(e).join(', ')}`);
     const data = { ...(e.data || {}) }; delete data.tags;
-    if (Object.keys(data).length) out.push(`- ${f.data}${t.colon.trimEnd()}`, '```json', json(data, 8000), '```');
+    // 3.1 (lot 7) : les données d'une entrée reprennent le texte de ses membres (options d'un sondage, lignes d'une table,
+    // but d'une expédition…) : balisées comme le corps, pour l'outil comme pour la ressource qui le reprend mot pour mot
+    if (Object.keys(data).length) out.push(`- ${f.data}${t.colon.trimEnd()}`, memberBlock(['```json', json(data, 8000), '```'].join('\n'), e.mine ? t.you : e.ownerName));
     if (e.parentId) out.push(`- ${f.parent}${t.colon}\`${e.parentId}\``);
     if (e.sessionId) out.push(`- ${f.session}${t.colon}\`${e.sessionId}\``);
     if (e.characterId) out.push(`- ${f.character}${t.colon}\`${e.characterId}\``);
@@ -239,8 +245,12 @@ function formatters(t, T = (en, fr) => en || fr) {
 
 // ---------------------------------------------------------------- serveur par requête
 
-/** Serveur MCP lié à un utilisateur (une instance par requête HTTP, mode sans état). */
-export function buildServer(ctx, user) {
+/**
+ * Serveur MCP lié à un utilisateur (une instance par requête HTTP, mode sans état).
+ * conn (3.1, lot 7) : ce que index.js sait de la connexion (capacités du client, version, appel en flux) ; vide hors requête.
+ * @param {any} ctx @param {any} user @param {{ cle?: string, caps?: any, version?: string|null, connue?: boolean, flux?: boolean }} [conn]
+ */
+export function buildServer(ctx, user, conn = {}) {
   const lang = normLang(user.lang);
   const t = TEXT[lang];
   const D = DESC[lang];
@@ -325,6 +335,10 @@ export function buildServer(ctx, user) {
   };
   /** Outils enregistrés, dans l'ordre : la liste `tools/list` en est tirée (catalogue.js). */
   const catalogue = [];
+  // 3.1 (lot 7) : fonctions des outils (les ressources se lisent par elles), crochets avant (questions) et après (vues)
+  const outils = new Map();
+  const questions = crochetQuestions({ ctx, lang, T, conn, actorIn, actorForEntry, actorForCharacter });
+  const vues = crochetVues({ ctx, user, lang, T, style, actorForEntry, actif: avecVues(conn) });
   /** Erreur d'un outil → résultat d'erreur normalisé (code, cause dans la langue du membre, remède : erreurs.js). */
   function erreurDe(name, e) {
     if (e instanceof AppError) {
@@ -342,11 +356,16 @@ export function buildServer(ctx, user) {
     // 3.1 (IA7) : un outil dépassé l'annonce au début de sa description (le seul texte que le modèle lit)
     const desc = avisDepasse(name, lang) + description;
     const annotations = { title, ...hints };
+    const meta = metaVue(name); // 3.1 (IA1) : vue MCP Apps reliée à l'outil (gardée dans tools/list)
     catalogue.push({ name, title, description: desc, input, annotations });
-    server.registerTool(name, { title, description: desc, inputSchema: input, annotations }, async (args) => {
+    const run = async (args, extra) => {
       writing = !hints?.readOnlyHint;
-      let out;
-      try { out = await fn(args || {}); } catch (e) { return erreurDe(name, e); }
+      let q, out;
+      try {
+        q = await questions.avant(name, args || {}, extra); // 3.1 (IA5) : question pendant l'outil (élicitation)
+        if (q.fin) return q.fin; // refus d'une question : résultat d'erreur sans structuredContent
+        out = await fn(q.args);
+      } catch (e) { return erreurDe(name, e); }
       // 3.1 (IA4) : chaque réponse réussie suit le schéma de sortie annoncé (sorties.js)
       const ecart = out && !out.isError ? ecartSortie(name, out.structuredContent) : null;
       if (ecart) {
@@ -354,8 +373,10 @@ export function buildServer(ctx, user) {
         recordError(ctx, { source: 'server', message: `sortie hors schéma : ${ecart}`, place: `MCP ${name}`, userId: user?.id });
         if (SORTIES_STRICTES) return erreurOutil({ code: 'internal', status: 500, cause: `${t.internal} (${ecart})`, lang });
       }
-      return lang === 'en' ? formerTool(ctx, out) : out;
-    });
+      return vues.apres(name, q.args, lang === 'en' ? formerTool(ctx, out) : out);
+    };
+    outils.set(name, run);
+    server.registerTool(name, { title, description: desc, inputSchema: input, annotations, ...(meta ? { _meta: meta } : {}) }, run);
   }
   /** Résultat structuré léger : la fiche complète est déjà dans le texte de get_character (et coûte ~7 ko par réponse). */
   const slimChar = (c) => {
@@ -974,7 +995,10 @@ export function buildServer(ctx, user) {
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P.end(a).join('\n') } }] }));
 
-  // serveur sans état : il ne peut jamais notifier un changement de liste, donc il ne l'annonce pas
+  // 3.1 (lot 7, IA3) : fiches, entrées, règles et combat comme ressources (lues par les fonctions des outils ci-dessus)
+  registerRessources({ ctx, server, user, lang, conn, outils, myCampaigns, typeL: F.typeL, visL: F.visL, libres: FREE_TEXT_TITLES, construire: (u) => buildServer(ctx, u) });
+
+  // la liste des outils et des modèles ne change pas pendant une connexion : elle n'est pas annoncée comme changeante
   server.server.registerCapabilities({ tools: { listChanged: false }, prompts: { listChanged: false } });
   // 3.1 (IA4, IA7) : `tools/list` servie par le catalogue (ordre fixe par groupe, version, outils dépassés, schéma de
   // sortie de chaque outil) ; le `_meta` posé à l'enregistrement (vues MCP Apps…) est gardé

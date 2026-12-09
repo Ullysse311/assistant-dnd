@@ -169,7 +169,7 @@ export function bearerAuth(ctx) {
     // dernière utilisation : au plus une écriture par minute
     ctx.db.prepare('UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ? AND (last_used_at IS NULL OR last_used_at < ?)').run(t, row.token_hash, addSeconds(t, -60));
     req.mcpUser = publicUser(user);
-    req.mcpAuth = { clientId: row.client_id, scope: row.scope, family: row.family };
+    req.mcpAuth = { clientId: row.client_id, scope: row.scope, family: row.family, tokenHash: row.token_hash };
     next();
   };
 }

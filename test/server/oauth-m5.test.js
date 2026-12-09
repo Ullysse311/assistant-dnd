@@ -18,11 +18,11 @@ let srv;
 before(async () => { srv = await startServer({ OAUTH_EXTRA_REDIRECT_URIS: EXTRA }); await party(srv); });
 after(async () => { await srv.close(); });
 
-/** Le jeton est-il accepté par /mcp ? (GET authentifié → 405, refusé → 401) */
+/** Le jeton est-il accepté par /mcp ? (GET authentifié sans demander de flux → 406 depuis la 3.1, 405 avant ; refusé → 401) */
 async function accepted(token) {
   const r = await fetch(`${srv.base}/mcp`, { headers: { authorization: `Bearer ${token}` } });
-  assert.ok([401, 405].includes(r.status), `statut ${r.status}`);
-  return r.status === 405;
+  assert.ok([401, 406].includes(r.status), `statut ${r.status}`);
+  return r.status === 406;
 }
 /** Capture les lignes ctx.log.info pendant fn(). */
 async function captureLog(fn) {
