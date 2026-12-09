@@ -15,7 +15,6 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { getMe, setMe } from '../core/prefs.js';
 import { acceptMe, app } from '../core/app.js';
-import { qrSvg } from '../../../shared/qr.js';
 import { copyBtn, skel, loadError, deviceName } from './_outils.js';
 import { creationOptions, requestOptions, credentialJson, passkeysUsable, groupSecret, backupText, factorState } from './_double-auth-logic.js';
 
@@ -135,10 +134,18 @@ function codesHtml(ctx, codes, { done = 'mfa-codes-done' } = {}) {
 }
 
 // ------------------------------------------------------------ appli d'authentification
+// 3.2 (UX13) : le dessin du QR code (core/qr.js) n'est chargé qu'au moment d'activer l'appli, hors du socle ; sans lui,
+// le secret à recopier et le lien « Ouvrir l'appli » suffisent
+/** @type {null | ((text: string, o?: { label?: string }) => string)} */
+let qrSvg = null;
+const chargerQr = async () => {
+  if (qrSvg) return;
+  try { qrSvg = (await import('../core/qr.js')).qrSvg; } catch { /* hors ligne ou morceau introuvable : sans QR code */ }
+};
 function setupHtml(ctx, setup) {
   const label = t('mfa.totp.qrLabel');
   let qr = '';
-  try { qr = qrSvg(setup.uri, { label }); } catch { qr = ''; }
+  try { qr = qrSvg ? qrSvg(setup.uri, { label }) : ''; } catch { qr = ''; }
   return `<div class="mfa-setup" data-key="mfa-setup">
     <ol class="mfa-steps">
       <li>${th('mfa.totp.step1')}</li>
@@ -219,6 +226,7 @@ registerGlobalActions({
       onSubmit: (v) => api.post(`${MFA}/totp/start`, { password: v.password }, { queue: false }) });
     if (!r) return;
     ctx.ui.mfaErr = '';
+    await chargerQr();
     keep({ setup: { secret: r.secret, uri: r.uri } });
     setTimeout(() => document.querySelector('[data-key="mfa-setup"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
   },
