@@ -51,12 +51,14 @@ function animerRebours(t, today) {
   }, 30000);
 }
 
+/* .couv-m : texte écrit par les membres (titres, lignes du fil, citation), une donnée affichée telle quelle dans sa
+   langue : les contrôles « aucun mot français » des tests en anglais l'écartent comme .prose. */
 function prochaineHtml(ctx, b) {
   const { th, esc, icon } = ctx;
   if (b.enCours) {
     const href = views.has('session') ? ctx.href({ cid: ctx.cid, view: 'session' }) : '';
     return `<div class="couv-next couv-live" data-key="couv-next"><span class="couv-next-k c-sc">${th('couv.live')}</span>
-      <b class="couv-next-v">${esc(b.enCours.title || '')}</b>${href && ctx.role !== 'guest' ? `<a class="btn sm" href="${esc(href)}">${icon('campfire')}<span>${th('couv.live.open')}</span></a>` : ''}</div>`;
+      <b class="couv-next-v couv-m">${esc(b.enCours.title || '')}</b>${href && ctx.role !== 'guest' ? `<a class="btn sm" href="${esc(href)}">${icon('campfire')}<span>${th('couv.live.open')}</span></a>` : ''}</div>`;
   }
   const p = b.prochaine;
   if (!p) return `<div class="couv-next couv-none" data-key="couv-next"><span class="couv-next-k c-sc">${th('couv.next')}</span><span class="couv-next-w">${th(ctx.role === 'gm' ? 'couv.next.noneGm' : 'couv.next.none')}</span></div>`;
@@ -64,7 +66,7 @@ function prochaineHtml(ctx, b) {
   const txt = reboursTexte(ctx.t, p, { today: b.today });
   return `<div class="couv-next" data-key="couv-next" role="group" aria-labelledby="couv-next-k"><span class="couv-next-k c-sc" id="couv-next-k">${th('couv.next')}</span>
     <b class="couv-next-v c-grave" data-rebours="${esc(JSON.stringify({ at: p.at, date: p.date, time: p.time }))}">${esc(txt)}</b>
-    <span class="couv-next-w"><span class="couv-next-t">${esc(p.title)}</span> · <time datetime="${esc(p.at)}">${esc(when)}</time></span></div>`;
+    <span class="couv-next-w"><span class="couv-next-t couv-m">${esc(p.title)}</span> · <time datetime="${esc(p.at)}">${esc(when)}</time></span></div>`;
 }
 
 function friseHtml(ctx, b) {
@@ -72,7 +74,7 @@ function friseHtml(ctx, b) {
   const items = b.frise || [];
   const book = views.has('livre') ? `<a class="btn ghost sm couv-book" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('scroll')}<span>${th('couv.book')}</span></a>` : '';
   return `<section class="couv-frise-w" data-key="couv-frise" aria-labelledby="couv-frise-h"><div class="couv-frise-h"><h2 id="couv-frise-h" class="c-sc">${th('couv.frise')}</h2>${book}</div>
-    ${items.length ? `<ol class="couv-frise">${items.map((x) => `<li data-key="couvf-${esc(x.id)}">${icon(EVENT_ICON[x.kind] || 'feather')}<span class="couv-frise-t">${esc(x.text)}</span><time datetime="${esc(x.at)}">${esc(ctx.fmtRel(x.at))}</time></li>`).join('')}</ol>`
+    ${items.length ? `<ol class="couv-frise">${items.map((x) => `<li data-key="couvf-${esc(x.id)}">${icon(EVENT_ICON[x.kind] || 'feather')}<span class="couv-frise-t couv-m">${esc(x.text)}</span><time datetime="${esc(x.at)}">${esc(ctx.fmtRel(x.at))}</time></li>`).join('')}</ol>`
       : `<p class="couv-frise-none">${th('couv.frise.none')}</p>`}</section>`;
 }
 
@@ -87,7 +89,7 @@ export function couvertureHtml(ctx, { sous = '', greet = '', boutons = '' } = {}
   const name = b.name || ctx.campaign?.name || '';
   if (q.data) { retenirCitation(ctx.t, ctx.cid, b.citation); if (b.prochaine) animerRebours(ctx.t, b.today); }
   const fond = b.fond?.assetId ? `<img class="couv-img" src="${esc(ctx.path('/assets/' + b.fond.assetId))}" alt="" decoding="async" data-fond="${esc(b.fond.entryId)}">` : emblem(themeInfo(ctx.theme).motif, 'xl');
-  const cit = b.citation ? `<blockquote class="couv-cit"><p>${th('couv.quote', { text: b.citation.text })}</p>${b.citation.author ? `<footer>${esc(b.citation.author)}</footer>` : ''}</blockquote>` : '';
+  const cit = b.citation ? `<blockquote class="couv-cit couv-m"><p>${th('couv.quote', { text: b.citation.text })}</p>${b.citation.author ? `<footer>${esc(b.citation.author)}</footer>` : ''}</blockquote>` : '';
   const body = q.loading && !q.data ? `<span class="skel" style="width:60%"></span>` : `${prochaineHtml(ctx, b)}${friseHtml(ctx, b)}`;
   return `<header class="view-h couv${b.fond ? ' couv-a-fond' : ''}" data-key="head" data-vt="camp-${esc(ctx.cid)}" aria-label="${th('couv.label')}">
     <div class="couv-fond" aria-hidden="true">${fond}</div>
