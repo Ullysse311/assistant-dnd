@@ -133,7 +133,7 @@ const fr = {
   // ---- AD8 données personnelles
   'adr.pv.mineTitle': 'Toutes mes données',
   'adr.pv.mine': 'Télécharger toutes mes données',
-  'adr.pv.mineHint': 'Un fichier JSON avec ce que tu as écrit ou possèdes : ton compte, tes entrées (privées et corbeille comprises), tes fiches, tes commentaires, tes votes, tes jets, tes messages chuchotés, la liste de tes fichiers et de tes appareils. Le contenu des autres membres n’y est jamais. Ni mot de passe ni jeton.',
+  'adr.pv.mineHint': 'Un fichier JSON avec ce que tu as écrit ou possèdes dans les campagnes dont tu es membre : ton compte, tes entrées (privées et corbeille comprises), tes fiches, tes commentaires, tes votes, tes jets, tes messages chuchotés, la liste de tes fichiers et de tes appareils. Le contenu des autres membres n’y est jamais. Ni mot de passe ni jeton. Une campagne quittée n’y est plus : télécharge avant de partir.',
   'adr.pv.title': 'Données personnelles',
   'adr.pv.hint': 'Registre des traitements et politique de confidentialité types, générés d’après ce que fait ce serveur (courriels, notifications, IA, sauvegardes, durées). Relis-les, complète les passages entre crochets, puis publie-les où tes joueurs les trouveront.',
   'adr.pv.legal': 'Ces documents sont des modèles : ce n’est pas un avis juridique.',
@@ -319,7 +319,7 @@ const en = {
   // ---- AD8 personal data
   'adr.pv.mineTitle': 'All my data',
   'adr.pv.mine': 'Download all my data',
-  'adr.pv.mineHint': 'A JSON file with what you wrote or own: your account, your entries (private ones and trash included), your sheets, comments, votes, dice rolls, whispered messages, the list of your files and devices. Other members’ content is never included. No password, no token.',
+  'adr.pv.mineHint': 'A JSON file with what you wrote or own in the campaigns you are a member of: your account, your entries (private ones and trash included), your sheets, comments, votes, dice rolls, whispered messages, the list of your files and devices. Other members’ content is never included. No password, no token. A campaign you have left is no longer included: download before leaving.',
   'adr.pv.title': 'Personal data',
   'adr.pv.hint': 'Template record of processing activities and privacy policy, generated from what this server does (emails, notifications, AI, backups, retention). Review them, fill in the bracketed parts, then publish them where your players will find them.',
   'adr.pv.legal': 'These documents are templates: they are not legal advice.',
