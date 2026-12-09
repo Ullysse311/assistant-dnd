@@ -11524,7 +11524,7 @@
                         }
                       }
                     ],
-                    "description": "Personnages visés, ou « present » (ceux de la soirée)"
+                    "description": "Personnages visés, ou « present » (ceux de la session)"
                   },
                   "dc": {
                     "type": "integer",

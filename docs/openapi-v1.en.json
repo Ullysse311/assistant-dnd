@@ -11524,7 +11524,7 @@
                         }
                       }
                     ],
-                    "description": "Target characters, or “present” (those of the evening)"
+                    "description": "Target characters, or “present” (those of the session)"
                   },
                   "dc": {
                     "type": "integer",

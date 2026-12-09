@@ -209,7 +209,7 @@ export const B = {
   }),
   demandeJet: z.strictObject({
     check: z.strictObject({ type: d(z.enum(CHECK_TYPES), 'Genre de jet', 'Kind of roll'), id: d(z.string().max(40), 'Compétence ou caractéristique (stealth, dex…)', 'Skill or ability (stealth, dex…)') }),
-    targets: d(z.union([z.literal('present'), z.array(z.string().max(64)).max(30)]), 'Personnages visés, ou « present » (ceux de la soirée)', 'Target characters, or “present” (those of the evening)').optional(),
+    targets: d(z.union([z.literal('present'), z.array(z.string().max(64)).max(30)]), 'Personnages visés, ou « present » (ceux de la session)', 'Target characters, or “present” (those of the session)').optional(),
     dc: z.number().int().min(1).max(40).optional(),
     showDc: z.boolean().optional(),
     mode: z.enum(['adv', 'dis']).optional(),
