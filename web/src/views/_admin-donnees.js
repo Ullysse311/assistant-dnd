@@ -29,9 +29,13 @@ export function privacyPanel(ctx) {
   if (q.error) return loadError(q.error, PRIVACY);
   const d = q.data || {};
   const s = d.settings || {};
-  const docs = ['fr', 'en'].map((lg) => DOCS.map(([k, label]) => `<details class="adr-doc" data-key="pv-${lg}-${k}"><summary>${th(label)} · ${esc(lg.toUpperCase())}</summary>
-      <div class="row"><button type="button" class="btn sm" data-a="adr-pv-dl" data-lang="${lg}" data-doc="${k}">${icon('download')}<span>${th('adr.pv.download')}</span></button></div>
-      <pre class="adr-doc-txt">${esc(d[lg]?.[k] || '')}</pre></details>`).join('')).join('');
+  // 3.2 (intégration du lot 8) : le texte se relit dans la langue de l'écran ; l'autre langue se télécharge seulement
+  // (un écran en anglais ne montre aucun texte français, et l'inverse)
+  const ici = ctx.lang === 'en' ? 'en' : 'fr', autre = ici === 'en' ? 'fr' : 'en';
+  const dl = (lg, k) => `<button type="button" class="btn sm" data-a="adr-pv-dl" data-lang="${lg}" data-doc="${k}">${icon('download')}<span>${th('adr.pv.download')} · ${esc(lg.toUpperCase())}</span></button>`;
+  const docs = DOCS.map(([k, label]) => `<details class="adr-doc" data-key="pv-${ici}-${k}"><summary>${th(label)}</summary>
+      <div class="row">${dl(ici, k)}${dl(autre, k)}</div>
+      <pre class="adr-doc-txt" lang="${ici}">${esc(d[ici]?.[k] || '')}</pre></details>`).join('');
   return `<p class="hint">${th('adr.pv.hint')}</p>
     <p class="banner warn small" data-key="pv-legal">${icon('question')}<span>${th('adr.pv.legal')}</span></p>
     <p data-key="pv-settings">${th('adr.pv.settings', { n: s.purgeDays ?? 30 })} ${s.contact ? th('adr.pv.contactIs', { c: s.contact }) : th('adr.pv.contactNone')}</p>

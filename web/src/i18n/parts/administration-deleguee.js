@@ -185,6 +185,26 @@ const fr = {
   'adr.id.gmOn': 'Campagne présentée sur la page d’accueil.',
   'adr.id.gmOff': 'Campagne retirée de la page d’accueil.',
   'adm.log.instance_identity': '{actor} a modifié l’identité de l’instance',
+  // ---- AD10 noms des emblèmes (intégration du lot 8 : plus d'identifiant brut à l'écran)
+  'adr.id.emb.blason': 'Blason',
+  'adr.id.emb.livre': 'Livre',
+  'adr.id.emb.boussole': 'Boussole',
+  'adr.id.emb.enclume': 'Enclume',
+  'adr.id.emb.lune': 'Lune',
+  'adr.id.emb.chope': 'Chope',
+  'adr.id.emb.botte': 'Botte',
+  'adr.id.emb.coffre': 'Coffre',
+  'adr.id.emb.crochets': 'Crochets',
+  'adr.id.emb.baguette': 'Baguette',
+  'adr.id.emb.lampe': 'Lampe',
+  'adr.id.emb.totem': 'Totem',
+  'adr.id.emb.oeil': 'Œil',
+  'adr.id.emb.spirale': 'Spirale',
+  'adr.id.emb.fleur': 'Fleur',
+  'adr.id.emb.feuille': 'Feuille',
+  'adr.id.emb.epi': 'Épi de blé',
+  'adr.id.emb.sceau': 'Sceau',
+  'adr.id.emb.bougie': 'Bougie',
 };
 
 const en = {
@@ -371,6 +391,26 @@ const en = {
   'adr.id.gmOn': 'Campaign presented on the home page.',
   'adr.id.gmOff': 'Campaign removed from the home page.',
   'adm.log.instance_identity': '{actor} changed the instance identity',
+// ---- AD10 emblem names
+  'adr.id.emb.blason': 'Coat of arms',
+  'adr.id.emb.livre': 'Book',
+  'adr.id.emb.boussole': 'Compass',
+  'adr.id.emb.enclume': 'Anvil',
+  'adr.id.emb.lune': 'Moon',
+  'adr.id.emb.chope': 'Tankard',
+  'adr.id.emb.botte': 'Boot',
+  'adr.id.emb.coffre': 'Chest',
+  'adr.id.emb.crochets': 'Lockpicks',
+  'adr.id.emb.baguette': 'Wand',
+  'adr.id.emb.lampe': 'Lamp',
+  'adr.id.emb.totem': 'Totem',
+  'adr.id.emb.oeil': 'Eye',
+  'adr.id.emb.spirale': 'Spiral',
+  'adr.id.emb.fleur': 'Flower',
+  'adr.id.emb.feuille': 'Leaf',
+  'adr.id.emb.epi': 'Ear of wheat',
+  'adr.id.emb.sceau': 'Seal',
+  'adr.id.emb.bougie': 'Candle',
 };
 
 export default { fr, en };

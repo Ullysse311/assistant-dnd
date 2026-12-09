@@ -277,7 +277,7 @@ No advertising, no resale, no tracking by third parties. ${f.ai ? 'When you use 
 Sessions: ${f.sessionDays} days. Trash: ${f.trashDays} days. Backups: the ${f.backups} most recent copies. After an account is deleted, its private content is erased at once; what you had shown to others stays under the name “Former member”, and the remaining traces (names in the administration log) are removed after ${f.purgeDays} days.
 
 ## Your rights
-Download all your data at any time (Settings → Privacy → Download my data); delete your account (Settings → Privacy). For any other request (correction, objection, question): ${c}. You can also lodge a complaint with your data protection authority.
+Download all your data at any time (Settings → Privacy → Download my data); delete your account (Settings → Privacy). For any other request (correcting your data, objecting to a use of it, asking a question): ${c}. You can also lodge a complaint with your data protection authority.
 `;
   }
   return `# Politique de confidentialité — ${f.nom}

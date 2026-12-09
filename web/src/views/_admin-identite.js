@@ -30,7 +30,7 @@ export function identityPanel(ctx) {
   const img = ctx.ui.adrIdImg ?? (cur.emblem.kind === 'image' ? cur.emblem.data : null);
   const choix = ctx.ui.adrIdEmb || (cur.emblem.kind === 'image' ? 'image' : cur.emblem.id);
   const apercu = { ...cur, emblem: choix === 'image' && img ? { kind: 'image', data: img } : { kind: 'builtin', id: choix === 'image' ? 'blason' : choix } };
-  const embs = EMBLEMES.map((id) => `<label class="adr-emb" title="${esc(id)}"><input type="radio" name="adr-emb" value="${esc(id)}"${choix === id ? ' checked' : ''} data-a="adr-id-emb"><span>${emblem(id)}</span><span class="sr">${esc(id)}</span></label>`).join('');
+  const embs = EMBLEMES.map((id) => `<label class="adr-emb" title="${th('adr.id.emb.' + id)}"><input type="radio" name="adr-emb" value="${esc(id)}"${choix === id ? ' checked' : ''} data-a="adr-id-emb"><span>${emblem(id)}</span><span class="sr">${th('adr.id.emb.' + id)}</span></label>`).join('');
   const listed = (q.data?.campaigns || []).map((c) => `<li>${esc(c.name)}${c.pitch ? ` · <span class="s">${esc(c.pitch)}</span>` : ''}</li>`).join('');
   return `<p class="hint">${th('adr.id.hint')}</p>
     <div class="adr-inst-prev auth-h adr-inst" data-key="adr-id-prev" style="${varsCouleurs(cur)}">${emblemeHtml(apercu, 'lg')}<b>${esc(cur.name || t('app.name'))}</b></div>
