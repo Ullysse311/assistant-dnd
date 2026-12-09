@@ -8,13 +8,14 @@
    lettrine et enluminure générées (core/motion-encre.js, _livre-logic.js). Le DOM reste un document dans l'ordre de
    lecture (le lecteur d'écran lit tout, dans l'ordre) ; l'export PDF passe par l'impression du navigateur (@page,
    numéros de page, un chapitre par page, sommaire). Logique pure : _livre-logic.js. */
+import { app } from '../core/app.js';
 import { themeInfo } from '../core/theme.js';
 import { emblem } from '../core/icons.js';
 import { attributionHtml, skel, typeName, loadError } from './_outils.js';
 import { vocabWord } from '../../../shared/modules.js';
 import { countsHtml, timelineHtml, classLineOf } from './_chronique.js'; // 2.8 (J7) : annexe des chroniques
 import { pollSummary } from './_sondage-logic.js';
-import { chapitres, pagesDuLivre, pageVisee, pageDuDefilement, enluminureSvg } from './_livre-logic.js';
+import { sessionsJouees, chapitres, pagesDuLivre, pageVisee, pageDuDefilement, enluminureSvg } from './_livre-logic.js';
 import { lettrineHtml } from '../core/motion-encre.js';
 
 const WIKI_ORDER = ['npc', 'place', 'faction', 'item', 'quest', 'creature', 'quote'];
@@ -72,17 +73,23 @@ function allerA(ctx, i, { focus = false } = {}) {
   if (focus) pages[i].focus({ preventScroll: true });
 }
 
+/** Défilement des pages (doigt, molette, barre) : l'indicateur suit, une écriture par image au plus. L'écoute est
+    déléguée (en capture : « scroll » ne remonte pas) car l'écran se redessine quand le livre arrive ou change de mode et
+    l'élément qui défile peut changer ; une seule écoute, posée à l'entrée, retirée à la sortie ; le contexte est relu. */
 let ecoute = null;
-/** Défilement des pages (doigt, molette, barre) : l'indicateur suit, une écriture par image au plus. */
-function installerDefilement(ctx) {
-  const box = document.querySelector('.lv-pages');
-  if (!box || box === ecoute) return;
-  ecoute = box;
+function installerDefilement() {
+  if (ecoute) return;
   let rq = 0;
-  box.addEventListener('scroll', () => {
-    if (rq) return;
-    rq = requestAnimationFrame(() => { rq = 0; if (box.isConnected) majPosition(ctx, pageCourante()); });
-  }, { passive: true });
+  ecoute = (e) => {
+    if (rq || !(e.target instanceof Element) || !e.target.classList.contains('lv-pages')) return;
+    rq = requestAnimationFrame(() => { rq = 0; const c = app.ctx(); if (e.target.isConnected && c.view?.id === 'livre') majPosition(c, pageCourante()); });
+  };
+  document.addEventListener('scroll', ecoute, { capture: true, passive: true });
+}
+function retirerDefilement() {
+  if (!ecoute) return;
+  document.removeEventListener('scroll', ecoute, { capture: true });
+  ecoute = null;
 }
 
 export default {
@@ -92,13 +99,13 @@ export default {
     const q = ctx.use(ctx.path('/book'));
     const flip = (ctx.ui.mode || 'flip') === 'flip';
     const tools = `<div class="ou-book-tools" data-key="tools"><a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'donnees' }))}">${icon('chevl')}<span>${th('nav.settings')}</span></a>
-      <span class="seg lv-mode" role="group" aria-label="${th('lv.mode.label')}"><button type="button" class="btn sm" data-a="lv-mode" data-mode="flip" aria-pressed="${flip}">${icon('scroll')}<span>${th('lv.mode.flip')}</span></button><button type="button" class="btn sm" data-a="lv-mode" data-mode="read" aria-pressed="${!flip}">${icon('list')}<span>${th('lv.mode.read')}</span></button></span>
+      <span class="lv-mode" role="group" aria-label="${th('lv.mode.label')}"><button type="button" class="btn sm" data-a="lv-mode" data-mode="flip" aria-pressed="${flip}">${icon('scroll')}<span>${th('lv.mode.flip')}</span></button><button type="button" class="btn sm" data-a="lv-mode" data-mode="read" aria-pressed="${!flip}">${icon('list')}<span>${th('lv.mode.read')}</span></button></span>
       <button type="button" class="btn primary" data-a="ou-print"${q.data ? '' : ' disabled'}>${icon('printer')}<span>${th('lv.pdf')}</span></button>
       <p class="hint grow">${th('lv.pdfHint')}</p></div>`;
     if (q.loading) return `${tools}<div class="card">${skel(6)}</div>`;
     if (q.error) return `${tools}${loadError(q.error, ctx.path('/book'))}`;
     const b = q.data || {};
-    const sessions = b.sessions || [];
+    const sessions = sessionsJouees(b.sessions);
     const chaps = chapitres(sessions);
     const wiki = b.wiki || [];
     const byType = WIKI_ORDER.map((t) => [t, wiki.filter((e) => e.type === t)]).filter(([, l]) => l.length);
@@ -141,7 +148,8 @@ export default {
         ${chr.map((x) => { const c = x.character; const sub = [classLineOf(ctx, c), c.ownerName].filter(Boolean).join(' · '); return `<article class="ou-bpage ou-bchr ${pg}" id="ou-bc-${esc(c.id)}" data-key="bc-${esc(c.id)}"><h3>${esc(c.name)}</h3>${sub ? `<p class="small muted">${esc(sub)}</p>` : ''}${c.epitaph ? `<p class="esp-epitaph">« ${esc(c.epitaph)} »</p>` : ''}${countsHtml(ctx, x.counts)}${timelineHtml(ctx, x.items, { print: true })}</article>`; }).join('')}</div>` : ''}
       <footer class="ou-bfoot ${pg}" data-key="foot"><p class="lv-fin">${th('lv.end')}</p>${attributionHtml()}</footer></div></div>`;
   },
-  onEnter(ctx) { requestAnimationFrame(() => installerDefilement(ctx)); },
+  onEnter() { installerDefilement(); },
+  onLeave() { retirerDefilement(); },
   actions: {
     'ou-print': () => window.print(),
     // sommaire : en mode Feuilleter, la page du chapitre ; sinon, défilement jusqu'à lui (focus sur son titre)
@@ -154,8 +162,8 @@ export default {
       const h = t.querySelector('h2, h3');
       h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true });
     },
-    'lv-turn': (el, ctx) => { installerDefilement(ctx); const i = pageVisee(pageCourante(), pagesEl().length, el.dataset.dir); if (i != null) allerA(ctx, i); },
-    'lv-mode': (el, ctx) => { ctx.set({ mode: el.dataset.mode === 'read' ? 'read' : 'flip', page: 0 }); requestAnimationFrame(() => installerDefilement(ctx)); },
+    'lv-turn': (el, ctx) => { const i = pageVisee(pageCourante(), pagesEl().length, el.dataset.dir); if (i != null) allerA(ctx, i); },
+    'lv-mode': (el, ctx) => ctx.set({ mode: el.dataset.mode === 'read' ? 'read' : 'flip', page: 0 }),
   },
   /** Clavier sur les pages (mode Feuilleter, data-keys="pages") : flèches, Page préc./suiv., Début, Fin tournent les pages. */
   keys: {
@@ -164,7 +172,6 @@ export default {
       if (e.target.closest?.('a, button, input, textarea, select') && !['PageDown', 'PageUp'].includes(e.key)) return false;
       const i = pageVisee(pageCourante(), pagesEl().length, e.key);
       if (i == null) return false;
-      installerDefilement(ctx);
       allerA(ctx, i);
       return true;
     },

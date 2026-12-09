@@ -2,7 +2,7 @@
 // au clavier, page d'après le défilement, enluminures générées (déterministes, au trait, sans rien d'extérieur).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chapitres, pagesDuLivre, pageVisee, pageDuDefilement, enluminureSvg, graine } from '../../web/src/views/_livre-logic.js';
+import { sessionsJouees, chapitres, pagesDuLivre, pageVisee, pageDuDefilement, enluminureSvg, graine } from '../../web/src/views/_livre-logic.js';
 
 test('chapitres : un par session, dans l’ordre du livre, numérotés depuis 1', () => {
   const c = chapitres([
@@ -14,6 +14,12 @@ test('chapitres : un par session, dans l’ordre du livre, numérotés depuis 1'
   ]);
   assert.deepEqual(c.map((x) => [x.n, x.id, x.titre, x.date]), [[1, 's1', 'La plage', '2026-11-02'], [2, 's2', '', '2026-11-09'], [3, 's3', 'Le gué', '']]);
   assert.deepEqual(chapitres(null), []);
+});
+
+test('sessions du livre : celles qui ont eu lieu, pas celles encore planifiées', () => {
+  const s = sessionsJouees([{ id: 'a', data: { status: 'ended' } }, { id: 'b', data: { status: 'planned' } }, { id: 'c', data: { status: 'live' } }, { id: 'd' }, null]);
+  assert.deepEqual(s.map((x) => x.id), ['a', 'c', 'd']);
+  assert.deepEqual(sessionsJouees(undefined), []);
 });
 
 test('pages : couverture, sommaire, intertitres, chapitres, wiki, chroniques, fin (ordre de lecture)', () => {

@@ -39,8 +39,8 @@ def api(p, method, path, body=None):
       let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
 
 
-def open_as(b, user, w=390, h=844, lang='fr', reduced=True, scheme='light', touch=False):
-    ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, reduced=reduced, scheme=scheme, touch=touch)
+def open_as(b, user, w=390, h=844, lang='fr', reduced=True, scheme='light', touch=False, query=''):
+    ctx, p = new_page(b, w=w, h=h, real=True, lang=lang, reduced=reduced, scheme=scheme, touch=touch, query=query)
     p.wait_for_selector('form[data-form="login"]')
     p.fill('#f-username', user); p.fill('#f-password', PASSWORD)
     p.click('form[data-form="login"] button[type="submit"]')
@@ -127,7 +127,8 @@ def t_couverture(b):
     assert 'Session en cours' in pR.inner_text('.couv-next'), pR.inner_text('.couv-next')
     frise = pR.inner_text('.couv-frise')
     assert 'Le crabe géant recule' in frise, frise
-    assert pR.locator('.couv-btns [data-a="dash-edit"], .couv-btns button, .couv-btns a').count() >= 1, 'boutons de l’accueil gardés'
+    # remy n’a pas encore composé son tableau de bord et n’est pas à la table ce soir : pas de bouton d’en-tête (comme sur main)
+    assert pR.locator('.couv-frise-w a[href*="/livre"], .couv-frise-w [data-a]').count() >= 1, 'le livre s’ouvre depuis la frise'
     assert pR.locator('.couv-cit').count() == 1
     # citation retenue pour le chargement suivant (VP44)
     assert 'mush' in (pR.evaluate("localStorage.getItem('gdg.citation')") or '')
@@ -169,9 +170,10 @@ def t_livre(b):
     cN, pN = open_as(b, 'noah', w=1366, h=900, lang='en')
     cid = cid_of(pN)
     B = f'/api/campaigns/{cid}'
-    live = api(pN, 'GET', f'{B}/sessions/live')['body']['items'][0]
-    api(pN, 'PATCH', f"{B}/entries/{live['id']}", {'body': 'Les aventuriers débarquent sur la plage au petit matin. ' * 4, 'visibility': 'group'})
-    api(pN, 'POST', f"{B}/sessions/{live['id']}/end", {})
+    # la session en cours des données de démo (déjà finie si le scénario de l'accueil est passé avant) : un chapitre de plus
+    for live in api(pN, 'GET', f'{B}/sessions/live')['body']['items']:
+        api(pN, 'PATCH', f"{B}/entries/{live['id']}", {'body': 'Les aventuriers débarquent sur la plage au petit matin. ' * 4, 'visibility': 'group'})
+        api(pN, 'POST', f"{B}/sessions/{live['id']}/end", {})
     s2 = api(pN, 'POST', f'{B}/entries', {'type': 'session', 'title': 'Session 3 — Le gué', 'visibility': 'group', 'body': 'Le gué était gardé par un troll fatigué.', 'data': {'status': 'ended', 'date': in_days(-1)}})['body']
     cN.close()
     # ---- remy, PC : clavier
@@ -218,10 +220,19 @@ def t_livre(b):
     cT, t = open_as(b, 'remy', w=390, h=844, lang='fr', touch=True)
     go(t, f'#/c/{cid}/livre'); t.wait_for_selector('.lv-pages', timeout=12000); settle(t, 600)
     x, y, w, h = t.evaluate("(() => { const r = document.querySelector('.lv-pages').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
-    # vrai geste de glisser au doigt (le défilement accroché fait le reste)
+    # vrai geste de glisser au doigt (Input.dispatchTouchEvent, comme test_gestes_panneaux : Chrome en tire le défilement
+    # natif) ; le défilement accroché fait le reste
     cdp = cT.new_cdp_session(t)
-    cdp.send('Input.synthesizeScrollGesture', {'x': int(x + w * 0.8), 'y': int(y + min(h * 0.4, 300)), 'xDistance': -int(w * 0.6), 'yDistance': 0, 'gestureSourceType': 'touch', 'speed': 1200})
-    settle(t, 800)
+
+    def doigt(kind, px=None, py=None):
+        pts = [] if kind == 'touchEnd' else [{'x': px, 'y': py, 'id': 1, 'radiusX': 4, 'radiusY': 4, 'force': 1}]
+        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': pts})
+    x0, y0, x1 = x + w * 0.85, y + min(h * 0.4, 300), x + w * 0.2
+    doigt('touchStart', x0, y0)
+    for k in range(1, 13):
+        t.wait_for_timeout(16); doigt('touchMove', x0 + (x1 - x0) * k / 12, y0)
+    t.wait_for_timeout(16); doigt('touchEnd')
+    settle(t, 900)
     assert t.inner_text('[data-lv-pos]').strip().startswith('Page 2 '), t.inner_text('[data-lv-pos]')
     no_overflow(t, 'livre 390')
     shot(t, 'couv_livre_flip_390')
@@ -232,7 +243,8 @@ def t_livre(b):
 def t_voyage(b):
     D = prepare(b)
     cid = D['cid']
-    ctx, p = open_as(b, 'remy', w=1366, h=900, lang='fr', reduced=False)
+    # sans service worker : sinon il sert app.js de son cache et le retard simulé plus bas ne passerait pas par page.route
+    ctx, p = open_as(b, 'remy', w=1366, h=900, lang='fr', reduced=False, query='?nosw=1')
     go(p, f'#/c/{cid}'); p.wait_for_selector('.couv h1', timeout=10000); settle(p, 600)
     assert p.evaluate("localStorage.getItem('gdg.citation')"), 'citation retenue'
     # le hall puis la campagne : data-vt-voyage posé pendant la transition, la carte et la couverture ont le même data-vt
@@ -242,25 +254,30 @@ def t_voyage(b):
     p.wait_for_selector(f'.couv[data-vt="camp-{cid}"]', timeout=10000); settle(p, 900)
     assert p.evaluate('window.__voyage') == ['normal'], p.evaluate('window.__voyage')
     assert p.evaluate('document.documentElement.dataset.vtVoyage') is None, 'retiré à la fin'
-    # chargement lent simulé : le socle (app.js) retardé de 1,2 s → runes puis citation, avant que l'appli ne dessine
-    url = p.url
-    p.route(re.compile(r'.*/dist/app\.js(\?.*)?$'), lambda r: (time.sleep(1.2), r.continue_()))
-    p.goto(url)
+    # chargement lent simulé : le socle (app.js) retenu tant que le test ne le libère pas → runes puis citation, avant que
+    # l'appli ne dessine (rechargement complet : un goto vers la même adresse ne changerait que l'ancre)
+    APP = re.compile(r'.*/dist/app\.js(\?.*)?$')
+    retenus = []
+    p.route(APP, lambda r: retenus.append(r))
+    p.reload(wait_until='commit')
     p.wait_for_function('!!window.__gdgRunes', timeout=5000)
     runes = p.evaluate('window.__gdgRunes')
     assert runes['citation'] and not runes['fixe'], runes
     assert 'mush' in p.inner_text('#view .gdg-cit')
     assert p.locator('#view .gdg-runes svg').count() == 5
+    p.wait_for_timeout(1400)  # les runes se tracent (le socle est toujours retenu)
     shot(p, 'couv_chargement_lent_1366')
+    for r in retenus:
+        r.continue_()
+    p.unroute(APP)
     p.wait_for_selector('.couv h1', timeout=15000)
     assert p.locator('.gdg-runes').count() == 0, 'les runes partent avec le premier écran'
-    p.unroute(re.compile(r'.*/dist/app\.js(\?.*)?$'))
     # chargement rapide : rien. Le moment du premier écran de l'appli est relevé dès le début de la page : s'il arrive avant
     # 0,4 s, ni runes ni citation (sur une machine chargée il peut arriver plus tard : alors seulement les runes ont le droit)
     p.add_init_script("""window.__premier = 0; new MutationObserver(() => { if (!window.__premier && document.querySelector('#view > .view')) window.__premier = performance.now(); }).observe(document, { subtree: true, childList: true });""")
     vus = []
     for _ in range(3):
-        p.goto(url)
+        p.reload()
         p.wait_for_selector('.couv h1', timeout=15000); settle(p, 300)
         premier, runes = p.evaluate('window.__premier'), p.evaluate('window.__gdgRunes || null')
         vus.append((round(premier), bool(runes)))

@@ -6,6 +6,9 @@
 .lv-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); margin: var(--esp-3) 0 var(--esp-1); }
 .lv-pos { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--on-ink); text-align: center; }
 .lv-keys { margin: 0 0 var(--esp-2); color: var(--on-muted); font-size: var(--fs-0); }
+/* au doigt, l'aide du clavier reste lue (description des pages) sans prendre de place à l'écran */
+@media (pointer: coarse) { .lv-keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } }
+.lv-mode { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .lv-mode .btn { min-height: 44px; }
 .lv-mode .btn[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
 /* chapitre : numéro, titre, enluminure générée, date */
@@ -18,7 +21,7 @@
 .lv-livre[data-mode="flip"] { padding: 0; gap: 0; overflow: hidden; }
 .lv-livre[data-mode="flip"] .lv-pages { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; outline-offset: -3px; }
 .lv-livre[data-mode="flip"] .ou-bpart { display: contents; }
-.lv-livre[data-mode="flip"] .lv-page { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; height: min(76vh, 860px); overflow-y: auto; margin: 0;
+.lv-livre[data-mode="flip"] .lv-page { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; height: min(76vh, 860px); overflow-x: hidden; overflow-y: auto; margin: 0;
   padding: clamp(18px, 4vw, 48px); border-radius: 0; background: linear-gradient(90deg, color-mix(in oklch, var(--ink) 9%, transparent), transparent 28px) var(--surface); }
 .lv-livre[data-mode="flip"] .ou-cover.lv-page { background: var(--header-bg); }
 .lv-livre[data-mode="flip"] .lv-inter { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }

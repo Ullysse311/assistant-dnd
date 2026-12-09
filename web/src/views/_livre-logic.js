@@ -16,6 +16,15 @@ function suite(seed) {
 const r1 = (x) => Math.round(x * 10) / 10;
 
 /**
+ * Sessions qui entrent dans le livre : celles qui ont eu lieu (en cours ou finies, ou sans statut). Une session encore
+ * planifiée n'est pas un chapitre : le livre raconte ce qui a été joué (elle figure à l'agenda et sur la couverture).
+ * @param {any[]} sessions
+ */
+export function sessionsJouees(sessions) {
+  return (Array.isArray(sessions) ? sessions : []).filter((s) => s && s.data?.status !== 'planned');
+}
+
+/**
  * Chapitres : une session publiée = un chapitre, dans l'ordre du livre (date de la session, sinon création, déjà triées
  * par le serveur), numérotés à partir de 1. Une session sans titre garde un titre vide (la vue affiche « Chapitre n »).
  * @param {Array<{ id: string, title?: string, data?: any, createdAt?: string, feed?: any[] }>} sessions
