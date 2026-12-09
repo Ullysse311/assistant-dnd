@@ -22,10 +22,7 @@ export function reveler(items, { nom, rarete, toast } = {}) {
   const sorte = sorteMoment();
   if (sorte === 'none') { toast?.(phrase, { type: 'ok' }); return 'none'; }
   const eclat = () => {
-    for (const x of items) {
-      const el = document.querySelector(`[data-key="gt-${CSS.escape(x.id)}"], [data-key="it-${CSS.escape(x.id)}"]`);
-      el?.animate?.([{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 0 4px var(--or), 0 0 18px 4px var(--or)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' });
-    }
+    for (const x of items) lueurRarete(document.querySelector(`[data-key="gt-${CSS.escape(x.id)}"], [data-key="it-${CSS.escape(x.id)}"]`), x.rarity);
   };
   if (sorte === 'flash') { eclat(); return 'flash'; }
   const layer = document.createElement('div');
@@ -39,4 +36,23 @@ export function reveler(items, { nom, rarete, toast } = {}) {
   document.addEventListener('keydown', esc2);
   setTimeout(fin, 3600);
   return 'big';
+}
+
+/** Teinte de la lueur de chaque rareté (jetons du thème, comme le liseré du sac : fiche-parchemin.css). */
+const TEINTE = {
+  common: 'color-mix(in oklch, var(--ink) 45%, var(--surface))',
+  uncommon: 'color-mix(in oklch, var(--ok) 85%, var(--ink))',
+  rare: 'color-mix(in oklch, oklch(.55 .16 255) 85%, var(--ink))',
+  'very-rare': 'color-mix(in oklch, oklch(.5 .18 305) 85%, var(--ink))',
+  legendary: 'color-mix(in oklch, var(--or) 70%, oklch(.6 .17 55))',
+  artifact: 'color-mix(in oklch, var(--bad) 80%, var(--ink))',
+};
+/**
+ * Lueur d'un objet qui se révèle (3.2, VP27 : aussi le butin qui s'ouvre, views/_souvenirs-moments.js) : un halo de la
+ * couleur de sa rareté (l'or si elle est inconnue), animation Web de 0,9 s (survit à un rendu). Rien si l'élément manque.
+ * @param {Element|null} el @param {string} [rarity]
+ */
+export function lueurRarete(el, rarity) {
+  const c = TEINTE[rarity] || 'var(--or)';
+  el?.animate?.([{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: `0 0 0 4px ${c}, 0 0 18px 4px ${c}` }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' });
 }

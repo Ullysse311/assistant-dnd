@@ -67,7 +67,8 @@ export const SCHEMAS_DONNEES = Object.freeze({
   handout: type({ assetId: id(), revealAt: instant(), pieces: objet({ n: entier(0, 12) }), piece: objetBrut(), riddle: objetBrut() }),
   loot: type({
     coins: dico(nombre(0)), participants: liste(id()), tithe: nombre(0, 1), split: objetBrut(), settled: bool(), sessionId: id(), fromEvent: id(), followers: listeBrute(),
-    items: liste(objet({ name: texteOuNombre(), value: nombre(), qty: nombre(), carrier: texte(), magic: bool(), attuned: texte(), keep: bool() })),
+    // 3.2 (VP27) : rareté (lueur du butin qui s'ouvre) ; objet non identifié (son nom est l'apparence, son secret gardé)
+    items: liste(objet({ name: texteOuNombre(), value: nombre(), qty: nombre(), carrier: texte(), magic: bool(), attuned: texte(), keep: bool(), rarity: texte(), unknown: bool() })),
   }),
   collection: type({ fields: liste(texte()), icon: texte(), template: texte(), schema: liste(objet({ key: texte(), type: texte(), label: texte() })), groupBy: texte(), summary: objetBrut(), related: liste(id()), stock: objetBrut() }),
   collection_item: type({ n: nombre() }),

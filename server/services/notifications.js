@@ -56,6 +56,8 @@ const TEXT = {
     init_call: (p) => ({ title: 'Lancez l’initiative !', body: p.name ? `${p.name} : saisis ton dé ou lance` : '' }),
     pause: (p) => ({ title: p.action === 'resumed' ? 'Reprise de la session' : 'Pause', body: p.title || '' }),
     recap: (p) => ({ title: 'Bilan de la session publié', body: p.title || '' }),
+    // 3.2 (lot 9, VP14) : le MJ annonce la rétrospective « La saison »
+    season: (p) => ({ title: p.year ? `La saison ${p.year} est prête` : 'La saison est prête', body: p.title || '' }),
     // 2.2.1 (lot « Serveur serein ») : alertes automatiques aux administrateurs (services/alerts.js), hors campagne
     admin_alert: (p) => ({ title: `${ALERT_TITLE.fr[p.action] || 'Alerte'} : ${p.label || ''}`, body: p.text || '' }),
     // 2.3 (lot « Soirée de jeu ») : le MJ demande un jet (services/rollrequests.js)
@@ -102,6 +104,7 @@ const TEXT = {
     init_call: (p) => ({ title: 'Roll initiative!', body: p.name ? `${p.name}: enter your die or roll` : '' }),
     pause: (p) => ({ title: p.action === 'resumed' ? 'Back to the game' : 'Break', body: p.title || '' }),
     recap: (p) => ({ title: 'Session recap published', body: p.title || '' }),
+    season: (p) => ({ title: p.year ? `The ${p.year} season is ready` : 'The season is ready', body: p.title || '' }),
     admin_alert: (p) => ({ title: `${ALERT_TITLE.en[p.action] || 'Alert'}: ${p.label || ''}`, body: p.text || '' }),
     roll_request: (p) => ({ title: 'The GM asks for a roll', body: [p.name, [p.check?.en, p.check?.en && p.dc ? `DC ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(': ') }),
     game_event: (p) => ({ title: `Event: ${p.title || ''}`, body: 'Game time has reached it.' }),

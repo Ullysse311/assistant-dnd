@@ -473,6 +473,14 @@ Le joueur ne voit que « Objet inconnu », nulle part le nom, la rareté ni les 
 
 À côté, **Frise** ouvre l'histoire de la fiche (si le joueur te la montre en entier ; sinon ses niveaux) : voir la fiche à un moment, comparer deux moments. Revenir à un moment reste un geste du joueur.
 
+### La saison, la quête accomplie et le butin qui s'ouvre
+<!-- aide: saison -->
+
+- **La saison** (3.2, **Compagnie → Bilans de session → La saison**) : la rétrospective de la campagne ou d'une année, en cartes (sessions, dés, dé maudit, PNJ le plus cité, distance parcourue, quêtes, combats, une carte par joueur). **Annoncer à la table** envoie une notification à chaque membre ; chacun ouvre alors **sa** saison, calculée avec **ses** droits (jamais un jet secret, une note privée ni ce qui t'est réservé). Tu la vois toi-même avec tes droits de MJ, mais seulement les jets publics des joueurs y comptent.
+- **Quête accomplie** : passer une quête du groupe à **Terminée** joue le grand moment chez toi et chez ses participants (parchemin, cire, récompense qui vole vers le sac, or compté si la récompense en contient, par exemple « 150 po »).
+- **Butin qui s'ouvre** : chaque butin a **Ouvrir le coffre** ; les objets sortent dans l'ordre où tu les as écrits, avec la lueur de leur rareté (celle du trésor tiré selon le FP) ; aucun hasard n'est ajouté. Dans l'éditeur du butin, coche **Non identifié** sur une ligne : les joueurs ne voient que le nom que tu lui donnes (son apparence), sans rareté, sans lien vers les règles ni fiche ; le coffre le sort sans lueur. Pour un objet qui doit garder des effets cachés jusqu'à son identification, donne-le plutôt par **Objets inconnus** (ci-dessus).
+- Ces grands moments passent par le compteur commun de l'appareil (au plus un par minute, sinon un simple éclat) et ont une version fixe quand les animations sont réduites.
+
 ## 8. Expéditions, chroniqueur et équité
 <!-- aide: expeditions dispos intermedes -->
 

@@ -473,6 +473,14 @@ The player only sees "Unknown item", never its name, rarity or effects anywhere 
 
 Next to it, **Timeline** opens the sheet's story (if the player fully shares it with you; otherwise its levels): see the sheet at a moment, compare two moments. Going back to a moment stays the player's own move.
 
+### The season, quest accomplished and loot that opens
+<!-- aide: saison -->
+
+- **The season** (3.2, **Company → Session recaps → The season**): the look back on the campaign or on a year, in cards (sessions, dice, cursed die, most mentioned NPC, distance travelled, quests, fights, one card per player). **Announce to the table** sends a notification to every member; each one then opens **their own** season, worked out with **their** rights (never a secret roll, a private note or what is kept for you). You see it with your GM rights, but only the players' public rolls count.
+- **Quest accomplished**: marking a group quest **Done** plays the great moment for you and for its participants (scroll, wax, reward flying to the bag, gold counted when the reward has some, for instance "150 gp").
+- **Loot that opens**: each loot entry has **Open the chest**; the items come out in the order you wrote them, with the glow of their rarity (the one of the treasure rolled by CR); no randomness is added. In the loot editor, tick **Unidentified** on a line: players only see the name you give it (its appearance), with no rarity, no rules link and no page; the chest brings it out without a glow. For an item that must keep hidden effects until it is identified, give it through **Unidentified items** instead (above).
+- These great moments go through the device's shared counter (at most one per minute, otherwise a simple flash) and have a still version when animations are reduced.
+
 ## 8. Expeditions, chronicler and fair share
 <!-- aide: expeditions dispos intermedes -->
 

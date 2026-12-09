@@ -80,7 +80,8 @@ test('regroupement et format « loot » : pièces non nulles, gemmes regroupées
   assert.deepEqual(loot.coins, { gp: 120, sp: 30 });
   assert.deepEqual(loot.items[0], { name: 'onyx', value: 50, qty: 2, carrier: 'guild', magic: false });
   assert.equal(loot.items[1].name, 'a mask');
-  assert.deepEqual(loot.items[2], { name: 'Sac sans fond (Bag of Holding)', value: 0, qty: 1, carrier: 'guild', magic: true, srd: { kind: 'objet', id: 'bag-of-holding' } });
+  // 3.2 (VP27) : la rareté suit l'objet magique tiré (lueur du butin qui s'ouvre)
+  assert.deepEqual(loot.items[2], { name: 'Sac sans fond (Bag of Holding)', value: 0, qty: 1, carrier: 'guild', magic: true, srd: { kind: 'objet', id: 'bag-of-holding' }, rarity: 'uncommon' });
   assert.equal(loot.settled, false);
 });
 

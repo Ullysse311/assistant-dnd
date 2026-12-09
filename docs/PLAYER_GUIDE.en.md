@@ -311,6 +311,15 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 - **Replay**: at the end of a roll in the history (**Tonight → Dice**), replays that roll in 3D, identically.
 - **Slow motion of the night** (card in **Tonight → Dice**): the decisive roll of the session, picked by the GM, or suggested automatically (public critical hits, the blow that felled the biggest foe); **Replay in slow motion** replays it slowly, from above, from the side then up close, over a dark veil. **Skip** (or Escape, or a tap on the veil) stops it.
 
+### The season, your souvenir cards and the great moments
+<!-- aide: saison -->
+
+- **The season** (3.2, **Company → Session recaps → The season**, or the notification when the GM announces it): the story of your sessions in cards. The cover, your sessions (play time, the first and the latest), the great d20 moments, the **cursed die** (the lowest average among those who rolled at least 5 d20s), the most mentioned NPC, the distance travelled on the maps, the quests completed, the fights and the loot, then **one card per player** (yours is marked **Your season**). Pick a year or **Whole campaign**; **Play the story** shows them one by one in full screen (arrows, finger swipe, **Esc** to close).
+- Everything is worked out by the server **with your rights**: only public rolls, the entries you can read and the players who share their dice statistics; never a secret roll, someone else's private note or a GM secret. A character shared "name only" shows nothing but its name.
+- **Souvenir card**: a picture (PNG) to keep or share, drawn in your theme (its family, colours and fonts) and in your language. It is offered for the season cover and your player card, for a **public critical hit** (star button at the end of the roll in **Tonight → Dice**), for a **level gained** (**Souvenir card** button of the level-up) and for a **quest accomplished** that is shared with the group. Nothing downloads or leaves on its own: **Download the picture** (or **Share** when the device allows it). Never a card for a private or "to the GM" roll.
+- **Quest accomplished**: when a group quest you take part in is marked **Done**, the scroll unrolls, the wax seals it, the reward flies to your bag and the gold is counted coin by coin. **Loot**: **Open the chest** on a loot entry; the chest opens, the items come out one by one with the glow of their rarity and the gold falls while it is counted. An **unidentified** item comes out under the name the GM gave it, with no glow or rarity.
+- These great moments last 3 to 6 seconds, at most one per minute (otherwise a simple flash on the card); a tap, **Esc** or **Skip** stops them. With **Animations: reduced** or **none** (or the system setting), a still version is shown instead, with **Continue**.
+
 ### The dice workshop and your dice box
 <!-- aide: settings/des -->
 

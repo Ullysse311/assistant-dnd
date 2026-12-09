@@ -342,6 +342,7 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   if (v.type === 'follower' && !trusted) throw forbidden('Un suivant s’engage depuis l’écran Suivants.');
   // part des suivants sur un butin (2.9, M12) : notée par services/followers.js à la fin d'une sortie
   if (v.type === 'loot' && v.data && typeof v.data === 'object' && !trusted) delete v.data.followers;
+  if (v.type === 'loot' && v.data && typeof v.data === 'object') v.data = butinSansSecret(v.data);
   // préparatifs (2.4, J2) et trajet sur la carte de région (M5) d'une expédition : seulement par services/packing.js et
   // services/region.js ; MJ de la sortie et passation (2.6, M13) : seulement par services/gmteam.js
   if (v.type === 'expedition' && v.data && typeof v.data === 'object') { delete v.data.packing; delete v.data.route; for (const k of GM_KEYS) delete v.data[k]; }
@@ -435,6 +436,7 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
   // gardée telle que ce service l'a notée (une copie client ne l'écrase ni ne l'invente)
   if ((v.type !== undefined && (v.type === 'follower') !== (row.type === 'follower')) || (row.type === 'follower' && (v.data !== undefined || (v.visibility !== undefined && v.visibility !== row.visibility)))) throw forbidden('Un suivant se modifie depuis l’écran Suivants.');
   if (row.type === 'loot' && v.data && typeof v.data === 'object') { const keep = (parseJson(row.data) || {}).followers; v.data = { ...v.data }; if (keep === undefined) delete v.data.followers; else v.data.followers = keep; }
+  if ((v.type || row.type) === 'loot' && v.data && typeof v.data === 'object') v.data = butinSansSecret(v.data);
   // changement de nature (note → carte, → soirée…) : la data existante est relue comme une data neuve de la nouvelle
   // nature, avec ses garde-fous (un plateau ou un bilan glissé dans une note ne passe pas par un changement de type)
   const type = v.type || row.type;
@@ -542,6 +544,15 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
  * 2.6 (A14) : dîme de la guilde éteinte par le MJ : pas de NOUVELLE dîme sur un butin (celle d'un butin plus ancien,
  * déjà enregistrée, reste telle quelle et revient avec le module).
  */
+/**
+ * 3.2 (VP27) : objet non identifié d'un butin (`items[].unknown`) : son nom est l'apparence écrite par le MJ ; ni rareté,
+ * ni règle liée, ni fiche n'en sont gardées (elles trahiraient l'objet à qui lit le butin), quel que soit le client.
+ */
+export function butinSansSecret(data) {
+  if (!Array.isArray(data.items) || !data.items.some((it) => it && it.unknown)) return data;
+  const SECRETS = ['rarity', 'srd', 'entryId', 'srdName'];
+  return { ...data, items: data.items.map((it) => (it && it.unknown ? Object.fromEntries(Object.entries(it).filter(([k]) => !SECRETS.includes(k))) : it)) };
+}
 function guardTithe(ctx, actor, type, data, prev) {
   if (type !== 'loot' || !data || typeof data !== 'object') return;
   const t = Number(data.tithe);

@@ -324,6 +324,8 @@ export function notifText(n, t) {
     const amount = p.amount?.[t('fl.lang') === 'en' ? 'en' : 'fr'] || p.amount?.fr || '';
     return { title: t(`fl.notif.${act}`, { by: p.by || '', name: p.name || '', amount }), body: act === 'pay' ? t('fl.notif.payBody', { char: p.char || '' }) : act === 'entrusted' ? t('fl.notif.entrustedBody', { by: p.by || '' }) : '' };
   }
+  // 3.2 (lot 9, VP14) : le MJ annonce la rétrospective « La saison »
+  if (n?.kind === 'season') return { title: p.year ? t('ss.notif.year', { year: p.year }) : t('ss.notif.title'), body: t('ss.notif.body', { title: String(p.title || '') }) };
   const kind = NOTIF_KINDS.includes(n?.kind) ? n.kind : 'other';
   const title = String(p.title || '').replace(/ commence$/, '');
   const vars = { name: p.name || '', round: p.round ?? '', by: p.by || '', title };
@@ -351,6 +353,7 @@ export function notifTarget(n) {
   if (n?.kind === 'follower') return { view: 'suivants', id: null }; // 2.9 (M12) : paiement à accepter, suivant confié
   if (n?.kind === 'session') return { view: 'session', id: null };
   if (n?.kind === 'recap') return { view: 'bilan', id: p.sessionId || null }; // bilan de la soirée publié par le MJ
+  if (n?.kind === 'season') return { view: 'saison', id: p.year ? String(p.year) : null }; // 3.2 (VP14) : rétrospective annoncée par le MJ
   if (p.entryId && p.type === 'map') return { view: 'carte', id: p.entryId }; // carte révélée (chantier D)
   if (p.entryId) return { view: 'wiki', id: p.entryId };
   return { view: 'dashboard', id: null };

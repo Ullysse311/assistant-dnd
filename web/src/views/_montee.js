@@ -53,9 +53,18 @@ export function jouerMontee({ perso, from, to, features = [], mode = 'big' }) {
       ${metalAvant !== metalApres ? `<p class="hr-lv-metal">${th('hp.lv.metal', { metal: t('hp.lv.m.' + metalApres) })}</p>` : ''}
       ${cartesHtml}
     </div>
-    <button type="button" class="btn hr-lv-skip" data-hr-lv-skip>${th(mode === 'fixed' ? 'hp.lv.continue' : 'hp.lv.skip')}</button>`;
+    <div class="hr-lv-acts"><button type="button" class="btn hr-lv-souv" data-hr-lv-souvenir>${th('ss.card.make')}</button><button type="button" class="btn hr-lv-skip" data-hr-lv-skip>${th(mode === 'fixed' ? 'hp.lv.continue' : 'hp.lv.skip')}</button></div>`;
   const retour = document.activeElement;
-  el.addEventListener('click', (e) => { if (e.target instanceof Element) fermer(); });
+  el.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element)) return;
+    // 3.2 (VP15) : carte souvenir du niveau gagné (core/souvenirs/, chargée au geste), dessinée dans la famille du thème
+    if (e.target.closest('[data-hr-lv-souvenir]')) {
+      fermer();
+      import('../core/souvenirs/index.js').then((m) => m.ouvrirSouvenir('level', { name: perso.name, level: to, classes: (perso.classes || []).map((c) => ({ name: c.name, level: c.level })), date: new Date().toLocaleDateString(t('ssm.locale')), key: `${perso.id}|${to}` })).catch(() => {});
+      return;
+    }
+    fermer();
+  });
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); } };
   document.addEventListener('keydown', onKey, true);
   document.body.appendChild(el);

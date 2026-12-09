@@ -355,4 +355,26 @@ export const cas = [
       'e2e:test_q1.py',
     ],
   },
+  {
+    id: 'wiki.quete-accomplie-butin',
+    titre: { fr: 'Quête accomplie et butin qui s’ouvre (grands moments)' },
+    acteur: 'joueur',
+    etapes: [
+      'Passer une quête du groupe à Terminée (ou la voir terminer par le MJ)',
+      'Ouvrir le coffre d’un butin : les objets sortent un à un, l’or se compte',
+      'Avec les animations réduites : version fixe',
+    ],
+    attendu: 'Un grand moment au plus par minute (compteur commun), sinon un éclat ; version fixe en animations réduites ; un objet non identifié sort sans rareté ni lueur ; aucun hasard ajouté',
+    elements: [
+      'ecran:quetes',
+      'ecran:butin',
+      'aide:saison',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA9',
+      'unit:test/web/souvenirs.test.js',
+      'e2e:test_souvenirs_saison.py',
+    ],
+  },
 ];
