@@ -243,6 +243,37 @@ export const cas = [
     ],
   },
   {
+    // 3.2 (lot 10, UX8)
+    id: 'comptes.notifications-regroupees',
+    titre: { fr: 'Notifications regroupées, « pendant ton absence », actions directes, réglage par type' },
+    acteur: 'joueur',
+    etapes: [
+      'Revenir après plus de trois heures : la carte « Pendant ton absence » résume ce qui est arrivé',
+      'Ouvrir la cloche : notifications rangées par session puis par sujet ; « À faire » en tête',
+      'Accepter un don (ou lancer le jet demandé, ou voter) depuis la liste',
+      'Réglages → Notifications : choisir, sujet par sujet, Dans l’appli, Par courriel ou Coupé',
+    ],
+    attendu: 'Mêmes routes et mêmes droits que l’écran d’origine pour les actions directes ; un sujet coupé ne garde ni ne pousse rien (la carte X arrive toujours au MJ) ; « par courriel » : au plus un courriel par heure, seulement le non-lu ; jamais un secret du MJ ni une note privée (QA5)',
+    elements: [
+      'route:GET /notifications',
+      'route:POST /notifications/read',
+      'route:PATCH /me',
+      'route:POST /campaigns/:cid/gifts/:id/accept',
+      'route:POST /campaigns/:cid/gifts/:id/decline',
+      'route:POST /campaigns/:cid/polls/:id/vote',
+      'route:GET /mail/unsubscribe/:token',
+      'ecran:settings',
+      'aide:notifications',
+      'aide:settings/notifications',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/notifs.test.js',
+      'e2e:test_notifications_horsligne.py',
+    ],
+  },
+  {
     id: 'comptes.jetons-api',
     titre: { fr: 'Créer, voir et révoquer ses jetons d’API (3.1, BK6)' },
     acteur: 'joueur',

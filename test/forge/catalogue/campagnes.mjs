@@ -500,6 +500,32 @@ export const cas = [
     ],
   },
   {
+    // 3.2 (lot 10, BK9)
+    id: 'campagnes.annonces-discord',
+    titre: { fr: 'Annoncer une soirée ou son résumé sur Discord' },
+    acteur: 'mj',
+    etapes: [
+      'Enregistrer le webhook Discord de la campagne',
+      'Planifier une soirée publiée au groupe, ou terminer une soirée avec son résumé',
+      'Ouvrir « Annoncer sur Discord » : le texte exact est montré, avec son nombre de caractères',
+      'Envoyer après confirmation',
+    ],
+    attendu: 'Rien ne part sans confirmation ; le texte envoyé est celui montré (recomposé et comparé par le serveur) ; aucune mention ne sonne ; 2000 caractères au plus ; coupé en environnement d’essai ; seuls le MJ et l’auteur de la soirée annoncent',
+    elements: [
+      'route:GET /campaigns/:cid/discord',
+      'route:GET /campaigns/:cid/discord/preview',
+      'route:POST /campaigns/:cid/discord',
+      'route:PUT /campaigns/:cid/secrets/:kind',
+      'module:discord',
+      'aide:discord',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/discord.test.js',
+      'e2e:test_notifications_horsligne.py',
+    ],
+  },
+  {
     id: 'campagnes.modules',
     titre: { fr: 'Éteindre un module de la campagne' },
     acteur: 'mj',

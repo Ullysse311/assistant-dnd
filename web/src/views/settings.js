@@ -35,6 +35,7 @@ import { modulesSection, modulesActions, modulesForms } from './_modules.js';
 import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
 import { jetonsSection, jetonsForms, adminJetonsPanel } from './_jetons-api.js'; // 3.1 (lot 7, BK6) : jetons d'API personnels
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
+import { notifTopicsBlock } from './_notifs-reglages.js'; // 3.2 (lot 10, UX8) : un canal par type de notification
 import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
 import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
 import { adminCan, hasAdminSection, delegueBanner, rolesPanel, demandesPanel, moderationPanel } from './_admin-roles.js'; // 3.2 (lot 8, AD4 + AD7)
@@ -238,7 +239,8 @@ function notifications(ctx) {
   }
   // carte X (2.3, pour qui mène une table) ; alertes d'administration (2.2.1)
   const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
-  return `${sub(th('outils.notif.kinds'), `<p class="hint">${th('outils.notif.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
+  // 3.2 (UX8) : d'abord le canal de chaque type (appli, courriel, coupé), puis ce qui sonne aussi sur l'appareil
+  return `${notifTopicsBlock(ctx)}${sub(th('nc.push.kinds'), `<p class="hint">${th('nc.push.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
     ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}
     ${mailPrefsBlock(ctx)}`;
@@ -458,8 +460,8 @@ function campagne(ctx) {
         ${d.set ? `<button type="button" class="btn ghost danger" data-a="ou-csecret-del" data-kind="${kind}">${icon('trash')}<span>${th('outils.key.remove')}</span></button>` : ''}</div></form>`;
     };
     // Slack et Claude dans l'appli éteints par le MJ (2.6, A14) : leur secret n'est plus proposé (il reste enregistré)
-    const offNote = ['slack', 'claude'].filter((m) => !moduleOn(m)).map((m) => t('mod.' + m)).join(', ');
-    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${moduleOn('slack') ? one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…') : ''}${moduleOn('claude') ? one('anthropic', 'key', 'password', 'sk-ant-…') : ''}
+    const offNote = ['slack', 'discord', 'claude'].filter((m) => !moduleOn(m)).map((m) => t('mod.' + m)).join(', ');
+    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${moduleOn('slack') ? one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…') : ''}${moduleOn('discord') ? one('discord_webhook', 'send', 'url', 'https://discord.com/api/webhooks/…') : ''}${moduleOn('claude') ? one('anthropic', 'key', 'password', 'sk-ant-…') : ''}
       ${offNote ? `<p class="hint" data-key="cs-off">${icon('eyeoff')} ${th('mod.secretsOff', { list: offNote })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'modules' }))}">${th('outils.s.modules')}</a></p>` : ''}`;
   }
   // calendrier et date en jeu
@@ -1078,6 +1080,7 @@ export default {
       await ctx.api.del(ctx.path(`/secrets/${kind}`), { queue: false });
       ctx.store.invalidate(ctx.path('/secrets'), { exact: true });
       ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.store.invalidate(ctx.path('/discord'), { exact: true });
       ctx.toast(ctx.t('outils.key.removed'), { type: 'ok' });
     },
     'ou-cal-add': (el, ctx) => {
@@ -1200,6 +1203,7 @@ export default {
       form.reset();
       ctx.store.invalidate(ctx.path('/secrets'), { exact: true });
       ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.store.invalidate(ctx.path('/discord'), { exact: true }); // 3.2 (BK9) : le bouton « Annoncer sur Discord » apparaît
       ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
     },
     async 'ou-cal'(form, ctx) {

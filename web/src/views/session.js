@@ -4,6 +4,7 @@
    « Précédemment… » (#/c/<cid>/session/brief) : dernier résumé, quêtes ouvertes, PNJ récents, version IA. */
 import * as S from './_soiree.js';
 import { FEED_KINDS, FEED_ICONS, feedKind, recapTemplate, tidyRecap, splitBilingual, slackText, pickLastEnded, lootFromLine, pauseOf } from './_soiree-logic.js';
+import { discordButton } from './_discord.js'; // 3.2 (BK9) : annonce du résumé sur Discord, confirmée
 import { registerGlobalActions } from '../core/actions.js';
 import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions globales du chantier F
 import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
@@ -224,7 +225,7 @@ function doneHtml(ctx) {
     <div class="card-h"><h2 id="so-done-h">${icon('check')}<span>${th('soiree.done.title')}</span></h2><span class="pill ok">${icon('users')}${th('soiree.done.published')}</span></div>
     <p class="hint">${th('soiree.done.by', { title: s.title, name: s.ownerName || '' })}</p>
     <div class="prose so-recap">${s.body ? ctx.md(s.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>
-    <div class="row">${share}${ctx.ui.slackSent ? `<span class="pill ok">${icon('check')}${th('soiree.slack.sentPill')}</span>` : ''}</div>
+    <div class="row">${share}${discordButton(ctx, s)}${ctx.ui.slackSent ? `<span class="pill ok">${icon('check')}${th('soiree.slack.sentPill')}</span>` : ''}</div>
     ${S.isGm(ctx) ? `<div class="banner ok rc-donebar" data-key="rc-done">${icon('rcLaurel')}<div class="grow"><p><b>${th('recap.mo.gm')}</b></p><p class="hint">${th('recap.mo.gmHint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div></div>` : ''}
     ${inspiReminder(ctx, true)}
     <div class="row end"><a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'session', id: 'brief' }))}">${icon('book')}<span>${th('soiree.brief.title')}</span></a><button type="button" class="btn ghost" data-a="so-done-close">${th('ui.close')}</button></div>

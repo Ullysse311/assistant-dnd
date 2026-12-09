@@ -130,13 +130,15 @@ const GLOBAL = {
     el.setAttribute('aria-label', t(show ? 'ui.hidePassword' : 'ui.showPassword'));
     el.innerHTML = icon(show ? 'eyeoff' : 'eye');
   },
-  'sync-info': () => {
+  // 3.2 (UX10) : file d'envoi visible (saisies en attente, conflits avec les deux versions), chargée à la demande ;
+  // hors ligne et morceau absent : le détail simple d'avant
+  'sync-info': () => import('./file-envoi.js').then((m) => m.ouvrirFile()).catch(() => {
     const s = sheet({
       title: `${icon('refresh')} ${esc(t('sync.title'))}`, body: syncDetails(),
       foot: `<button type="button" class="btn ghost" data-close>${esc(t('ui.close'))}</button><button type="button" class="btn primary" data-sync-now>${esc(t('sync.retry'))}</button>`,
     });
     s.el.querySelector('[data-sync-now]').onclick = async () => { await api.queue.flush(); s.setBody(syncDetails()); renderSync(); };
-  },
+  }),
   claude: (el, ctx) => {
     if (views.has('claude') && viewOn('claude') && ctx.cid) {
       // 3.1 (lot 7, IA6) : l'écran ouvert accompagne l'assistant, mais seulement LEQUEL (vue et identifiant) : le serveur

@@ -40,8 +40,8 @@ export const DOMAINES = {
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
       notifications: ['notifyMembers', 'notifyUser'],
-      // webhook Slack de la campagne (campagne/slack)
-      secrets: ['getSecret'],
+      // webhook Slack de la campagne (campagne/slack) ; 3.2 (lot 10, BK9) : webhook Discord (campagne/discord : réglé ou non)
+      secrets: ['describe', 'getSecret'],
       // compte créé à l'acceptation d'une invitation ou à l'import d'une campagne
       users: ['createUser'],
       // 3.2 (lot 8, SV10) : place maximale par membre, vérifiée à l'envoi d'un fichier (campagne/assets)
@@ -55,7 +55,7 @@ export const DOMAINES = {
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
       + 'commentaires, corbeille, écriture à plusieurs en direct), fichiers, fil d’activité, recherche plein texte, exports, vues '
       + 'personnalisées, résumé des hubs de navigation, couverture de la campagne, '
-      + 'succès du groupe, Slack, campagne d’essai des premiers pas.',
+      + 'succès du groupe, Slack et Discord, campagne d’essai des premiers pas.',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
@@ -65,6 +65,8 @@ export const DOMAINES = {
       'couverture',
       // 3.2 (lot 10, UX7) : campagne d'essai privée et guidée (bac à sable des premiers pas)
       'bacasable',
+      // 3.2 (lot 10, BK9) : annonces vers Discord (soirée planifiée, résumé publié), toujours confirmées
+      'discord',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage

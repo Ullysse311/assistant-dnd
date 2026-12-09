@@ -675,4 +675,33 @@ export const cas = [
       'e2e:test_souvenirs_saison.py',
     ],
   },
+  {
+    // 3.2 (lot 10, UX10)
+    id: 'soiree.hors-ligne-table',
+    titre: { fr: 'Hors ligne à la table : lire et modifier sans réseau, file d’envoi visible, conflit tranché' },
+    acteur: 'joueur',
+    etapes: [
+      'Lire sa fiche et ses notes avec du réseau (copie gardée pour ce compte)',
+      'Couper le réseau, recharger : la fiche et les notes restent lisibles',
+      'Modifier une note et une page commune : elles attendent dans la file d’envoi (nombre, contenu, Retirer)',
+      'Pendant ce temps, le MJ modifie la page commune',
+      'Retour du réseau : la file part dans l’ordre, sans doublon ; le conflit montre les deux versions ; Garder la mienne',
+    ],
+    attendu: 'Rien d’un autre joueur gardé au-delà de ce qu’il voyait ; copies effacées à la déconnexion ; une opération envoyée deux fois n’écrit qu’une fois (409 idem_pending pendant la première) ; aucun texte écrasé sans choix',
+    elements: [
+      'route:GET /campaigns/:cid/entries/:id',
+      'route:PATCH /campaigns/:cid/entries/:id',
+      'route:POST /campaigns/:cid/characters/:id/actions',
+      'route:GET /campaigns/:cid/characters',
+      'ecran:fiche',
+      'ecran:wiki',
+      'aide:hors-ligne',
+    ],
+    verifie_par: [
+      'QA8',
+      'unit:test/web/file-horsligne.test.js',
+      'unit:test/server/file-horsligne.test.js',
+      'e2e:test_notifications_horsligne.py',
+    ],
+  },
 ];

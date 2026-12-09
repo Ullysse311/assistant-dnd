@@ -191,6 +191,20 @@ export function requestBanner(ctx) {
   }).join('');
 }
 
+/**
+ * 3.2 (lot 10, UX8) : demandes de jet en attente, en lignes du centre de notifications (« À faire ») : même action
+ * (rq-answer), même route et mêmes droits que le bandeau. Lit les caches (sans s'y abonner).
+ */
+export function requestTodoItems(ctx) {
+  if (ctx.role !== 'player') return [];
+  const phys = physicalDice(ctx);
+  return myPending(ctx, store.get(rqKey(ctx))?.items).map(({ r, chars }) => {
+    const sub = [r.dc != null ? th('rq.dcTag', { n: r.dc }) : '', r.mode ? th('soiree.dice.' + r.mode) : '', r.secret ? th('rq.secretTag') : '', r.note ? esc(r.note) : ''].filter(Boolean).join(' · ');
+    return `<li class="nc-todo-li" data-key="nc-rq-${esc(r.id)}"><span class="grow">${icon('d20')} <b>${th('rq.banner')}${t('ui.colon')}${checkHtml(r.check)}</b>${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
+      <span class="row nowrap">${chars.map((c) => `<button type="button" class="btn sm primary" data-a="rq-answer" data-req="${esc(r.id)}" data-char="${esc(c.id)}">${icon('d20')}<span>${chars.length > 1 ? th(phys ? 'rq.rolledFor' : 'rq.rollFor', { name: c.name }) : th(phys ? 'soir.init.rolled' : 'rq.roll')}</span></button>`).join('')}</span></li>`;
+  });
+}
+
 /** Répond à une demande : la fiche calcule le jet ; le serveur le refait d'après la fiche et impose la visibilité. */
 async function answer(ctx, req, char, { gm = false } = {}) {
   const d = char?.sheet ? safeDerive(char.sheet) : null;

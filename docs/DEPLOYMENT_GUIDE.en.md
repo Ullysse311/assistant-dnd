@@ -368,7 +368,7 @@ To revoke Claude's access for an account (lost device, or any doubt): `sudo /opt
 The Grimoire's built-in AI features use an Anthropic API key, in this order of priority:
 
 1. a player's **personal key**, entered in **Settings → In-app AI → My Anthropic key** (stored encrypted on the server);
-2. the **campaign key**, entered by the GM in **Settings → Campaign → Campaign Slack and AI → Campaign Anthropic key**;
+2. the **campaign key**, entered by the GM in **Settings → Campaign → Campaign Slack, Discord and AI → Campaign Anthropic key**;
 3. the **server key**, `ANTHROPIC_API_KEY` in `deploy/.env`.
 
 With no key at all, these features are simply hidden. The Claude connector (§ 6) needs no key: it uses each player's own Claude subscription.
@@ -1351,7 +1351,7 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `UPDATE_MODE` | `bascule` | `classique`: `update.sh` restarts the application instead of the zero-downtime switch (2.13, § 10.8) |
 | `UPDATE_RETURN_MINUTES` | 10 | length of the return window after a zero-downtime switch (0: no window; 1440 at most) |
 
-Do not put these in `deploy/.env`: `PORT`, `DATA_DIR`, `TRUST_PROXY` and `NODE_ENV`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development; `GRIMOIRE_TEST_GRAINE` and `GRIMOIRE_TEST_HORLOGE` (2.13), test randomness and clock to replay a failure exactly, ignored when `NODE_ENV=production` (Docker image, `grimoire.service`).
+Do not put these in `deploy/.env`: `PORT`, `DATA_DIR`, `TRUST_PROXY` and `NODE_ENV`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development; `GRIMOIRE_TEST_GRAINE` and `GRIMOIRE_TEST_HORLOGE` (2.13), test randomness and clock to replay a failure exactly, and `GRIMOIRE_TEST_DISCORD` (3.2), which accepts a fake local Discord webhook for end-to-end tests, all ignored when `NODE_ENV=production` (Docker image, `grimoire.service`).
 
 ---
 

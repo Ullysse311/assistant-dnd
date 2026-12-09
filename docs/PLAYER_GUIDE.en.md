@@ -402,7 +402,7 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3), **Your data** and **Delete my account** (below).
 - **Profile**: your display name, **My color** (it identifies you to the others: dice, presence, map), the app **Language** (English or French), your **Password**.
 - **Profile → Email address** (only if the administrator has set up email on the server): type your address and your current password, then open the link you receive (valid for 48 h) and tap **Confirm your address**. Only a verified address receives emails; it is never shown to other members (the administrator can see it). It is used by the **Forgot your password?** link on the sign-in screen (a link valid for one hour, single use).
-- **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first). **By email** (verified address): the **Weekly summary** (on Monday morning, what happened in your campaigns and what is coming up, only what you can read) and **Session and expedition reminders** (the day before, only if no notification is active on your devices). Every email has a link to stop receiving it.
+- **Notifications**: **By type of notification** (3.2, see "Notifications" below), then **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first). **By email** (verified address): the **Weekly summary** (on Monday morning, what happened in your campaigns and what is coming up, only what you can read) and **Session and expedition reminders** (the day before, only if no notification is active on your devices). Every email has a link to stop receiving it.
 - **Sign-in security**: two-step verification and passkeys (below).
 - **API tokens**: so that a script or a bot of your group reads and writes on your behalf (below).
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
@@ -434,6 +434,16 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - Speech is recognized **on your device only**, by your browser: it is never sent to an online service. If the browser can install this recognition, the **Install recognition on this device** button downloads it (a one-time download by the browser, only when you tap it).
 - If on-device recognition does not exist for your language, if the browser cannot do it, or if the microphone is not allowed, the microphone stays greyed out and the reason shows under the field; there is no fallback to an online service.
 - The setting follows your account; availability depends on each device. **Voice dictation** (Appearance), to dictate your notes and questions, is a separate setting, unchanged.
+
+### Notifications (3.2)
+<!-- aide: notifications settings/notifications -->
+
+The bell at the top of the screen opens your notifications, **grouped by session, then by subject**: three comments on the same page make a single line ("×3"), and what happened during a session is gathered under its name. Tapping a line opens what it is about and marks it read (with the others on the same subject); **Mark all as read** at the bottom of the list; swiping a line to the right marks it read.
+
+- **To do**, at the top: what is waiting for your answer, with the button to do it without leaving the list: **Accept** (or **Decline**) a gift, **Roll** what the GM asks for, **vote** in a between-sessions poll. These are the same actions, with the same rights, as on their own screen.
+- **While you were away**: when you come back after more than three hours without opening the campaign, a card on the home screen (and the top of the list) sums up what happened: how many notifications, by subject, and what is waiting for you. **Seen** puts it away.
+- **By type of notification** (**Settings → Notifications**): for each subject (the table, the GM, gifts, polls, discussions, sessions, the party), **In the app** (the bell, and your phone if you turned notifications on there), **By email** (verified address; at most one email an hour, only for what you have not read after ten minutes) or **Off** (nothing at all). What concerns your account cannot be turned off, and the **X card** always reaches the GM.
+- A notification never carries a GM secret or someone's private note: only what you could already read.
 
 ### Sign-in security: two-step verification and passkeys
 <!-- aide: settings/connexion -->
@@ -482,7 +492,7 @@ To confirm: your password, a code from your authenticator app (or a backup code,
 ## 9. Offline and shortcuts
 <!-- aide: raccourcis -->
 
-Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates. If the app restarts with no network, it shows "No network" (you are not signed out) and recovers on its own. Less common screens (map, settings, campaign wiki…) download the first time you open them; after a first visit with a network, the app keeps them all on your device. A screen not saved yet says so: open it again with a network.
+Without a network, what you enter waits in a queue and is sent when the connection comes back, without duplicates (see "Offline at the table" below). If the app restarts with no network and nothing kept on this device, it shows "No network" (you are not signed out) and recovers on its own. Less common screens (map, settings, campaign wiki…) download the first time you open them; after a first visit with a network, the app keeps them all on your device. A screen not saved yet says so: open it again with a network.
 
 To feel faster, the app prepares the next screen as soon as your finger touches a link (or your mouse rests on it); if it is not ready yet, the previous screen stays a brief moment instead of an empty one. Images uploaded to the campaign first appear as a blur of their colours, then sharp as soon as they have arrived. In data saver mode (or on 2G), nothing is prepared ahead.
 
@@ -494,6 +504,17 @@ To feel faster, the app prepares the next screen as soon as your finger touches 
 | Ctrl+Shift+Z, Ctrl+Y | redo |
 | Esc | close the open window |
 | ? | help for the current screen |
+
+
+### Offline at the table (3.2)
+<!-- aide: hors-ligne -->
+
+The room's Wi-Fi drops? Your **character sheet**, your **spells**, the **rules** you already opened and your **notes** (and the shared wiki pages you have read) stay readable: the app keeps on this device a copy of what **you** have read, as you saw it, and shows it without a network, even after reloading the page. Nothing is read in advance, and nothing another player keeps to themselves goes in. These copies are erased when you sign out, when your session ends or when someone else signs in on the device.
+
+- **You can keep writing**: a page changed without a network shows your text at once; an action on your sheet (damage, spell cast…) applies too. Everything waits in the **send queue**.
+- **The send queue**: tap the sync indicator (at the top, "2 waiting"): every change waiting, in sending order, with its time; **Remove** takes one out (and **Undo** puts it back); the date of the copy you are reading is shown. When the network is back, everything is sent in order and **without duplicates**, even if the connection dropped in the middle of a send or two tabs send the same thing again.
+- **If someone changed the same page in the meantime**, nothing is overwritten: a message tells you and the queue shows **both versions** side by side (**Your version**, **Their version**). **Keep mine** saves it over the current version; **Take theirs** drops yours. The indicator shows "To decide" until you have chosen.
+- Signing out with changes still waiting asks for confirmation: they would be lost.
 
 ### Gestures, menu and pages beside
 <!-- aide: gestes -->

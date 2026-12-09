@@ -1,0 +1,3 @@
+/* Indicateur de synchro (3.2, lot 10, UX10) : état « à trancher » (une modification hors ligne refusée parce que la page
+   a changé entre-temps attend un choix dans la file d'envoi). Les autres états sont dans themes/base.css. */
+.sync[data-state="conflict"] i { background: #e6b13e; }

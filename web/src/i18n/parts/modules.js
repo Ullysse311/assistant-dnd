@@ -70,6 +70,9 @@ const fr = {
   'mod.claude.d': 'Assistant IA dans l’appli (le connecteur Claude de chacun n’est pas concerné).',
   'mod.slack': 'Slack',
   'mod.slack.d': 'Annonces de la campagne sur un salon Slack.',
+  // 3.2 (lot 10, BK9)
+  'mod.discord': 'Discord',
+  'mod.discord.d': 'Annonces de la campagne sur un salon Discord (session planifiée, résumé publié), toujours confirmées.',
   // vocabulaire
   'mod.voc.title': 'Vocabulaire',
   'mod.voc.hint': 'Les mots de ta campagne, en français et en anglais (chacun voit l’appli dans sa langue). Vide : le mot de l’appli.',
@@ -169,6 +172,9 @@ const en = {
   'mod.claude.d': 'AI assistant inside the app (each member’s Claude connector is not affected).',
   'mod.slack': 'Slack',
   'mod.slack.d': 'Campaign announcements in a Slack channel.',
+  // 3.2 (lot 10, BK9)
+  'mod.discord': 'Discord',
+  'mod.discord.d': 'Campaign announcements in a Discord channel (planned session, published recap), always confirmed.',
   'mod.voc.title': 'Vocabulary',
   'mod.voc.hint': 'Your campaign’s words, in French and English (everyone sees the app in their own language). Empty: the app’s word.',
   'mod.voc.guild': 'Name of the guild or company',

@@ -46,7 +46,7 @@ export function pushActive(ctx, userId, kind = null) {
 // ------------------------------------------------------------ liens des courriels
 const base = (ctx) => ctx.config.baseUrl;
 export const prefsUrl = (ctx) => `${base(ctx)}/#/settings/notifications`;
-const UNSUB = ['digest', 'reminders', 'all'];
+const UNSUB = ['digest', 'reminders', 'notifs', 'all']; // 3.2 (UX8) : notifs = courriel des notifications
 const unsubMac = (ctx, uid, what) => crypto.createHmac('sha256', String(ctx.config.secret)).update(`mail-unsub|${uid}|${what}`).digest('base64url').slice(0, 24);
 /** Jeton de désinscription signé (sans date : un lien de désinscription ne périme pas). */
 export function unsubToken(ctx, userId, what) { return `${userId}.${what}.${unsubMac(ctx, userId, what)}`; }
@@ -241,15 +241,24 @@ export function peekUnsubscribe(ctx, token) {
   if (!r) throw notFound('Lien de désinscription invalide.');
   return { what: r.what };
 }
-/** Coupe le résumé, les rappels, ou les deux (sans connexion : le lien signé suffit). */
+/** Coupe le résumé, les rappels, le courriel des notifications, ou tout (sans connexion : le lien signé suffit). */
 export function unsubscribe(ctx, token) {
   const r = readUnsub(ctx, token);
   if (!r) throw notFound('Lien de désinscription invalide.');
   const p = prefsRow(ctx, r.uid);
-  if (p) {
+  if (p && r.what !== 'notifs') {
     const digest = r.what === 'reminders' ? p.digest : 0;
     const reminders = r.what === 'digest' ? p.reminders : 0;
     ctx.db.prepare('UPDATE mail_prefs SET digest = ?, reminders = ?, updated_at = ? WHERE user_id = ?').run(digest, reminders, now(), r.uid);
+  }
+  // 3.2 (UX8) : les sujets réglés « par courriel » reviennent « dans l'appli » (rien n'est coupé en plus)
+  if (r.what === 'notifs' || r.what === 'all') {
+    const u = userRow(ctx, r.uid);
+    const prefs = parseJson(u?.prefs);
+    if (prefs.notifTopics && Object.values(prefs.notifTopics).includes('mail')) {
+      prefs.notifTopics = Object.fromEntries(Object.entries(prefs.notifTopics).filter(([, v]) => v !== 'mail'));
+      ctx.db.prepare('UPDATE users SET prefs = ? WHERE id = ?').run(JSON.stringify(prefs), r.uid);
+    }
   }
   return { ok: true, what: r.what };
 }

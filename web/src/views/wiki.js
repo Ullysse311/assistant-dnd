@@ -27,6 +27,7 @@ import { tier, wikiSplit } from '../core/mise-en-page.js'; // 3.0 (UX3, UX4) : m
 import { coediter } from './_coedition.js'; // 3.1 (BK8) : édition à plusieurs en direct
 import { fusionner } from '../../../shared/coedition.js';
 import { voiceEntryHtml } from './_notes-vocales.js'; // 3.2 (JO9) : une note vocale s'écoute depuis sa page
+import { discordButton } from './_discord.js'; // 3.2 (BK9) : annonce d'une soirée sur Discord, confirmée
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -190,6 +191,9 @@ function kvHtml(ctx, e) {
     if (Array.isArray(d.present) && d.present.length) add(ctx.t('wiki.f.present'), esc(d.present.map((x) => W.memberName(ctx, x)).join(', ')));
     // 3.1 (UX11) : chercher dans le fil, les notes et les commentaires de cette soirée
     add(ctx.t('nav.recherche'), `<a class="rwd-insess" href="${esc(ctx.href({ cid: ctx.cid, view: 'recherche' }, { session: e.id }))}">${ctx.icon('search')} ${ctx.th('rwd.searchSession')}</a>`);
+    // 3.2 (BK9) : annoncer la soirée planifiée ou son résumé sur Discord (texte exact confirmé avant l'envoi)
+    const dc = discordButton(ctx, e, { cls: 'btn sm' });
+    if (dc) add('Discord', dc);
   }
   return rows.length ? `<div class="kv wk-kv" data-key="kv">${rows.join('')}</div>` : '';
 }
@@ -806,7 +810,17 @@ const forms = {
     try {
       res = await W.saveEntry(ctx, before, { title, body, data });
     } catch (e) {
-      ctx.set({ saving: false, editError: e.offline ? ctx.t('wiki.edit.offline') : e.message });
+      // 3.2 (lot 10, UX10) : sans réseau, la modification attend dans la file d'envoi (version de départ gardée : un
+      // conflit au retour montrera les deux versions) ; l'écran montre déjà le nouveau texte
+      if (e.offline) {
+        W.saveEntryOffline(ctx, before, { title, body, data });
+        setLeaveGuard(null);
+        ctx.ui.saving = false;
+        ctx.set({ edit: null });
+        ctx.toast(ctx.t('nc.q.savedOffline'), { type: 'warn' });
+        return;
+      }
+      ctx.set({ saving: false, editError: e.message });
       return;
     }
     ctx.ui.saving = false;

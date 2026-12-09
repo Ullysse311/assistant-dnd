@@ -201,8 +201,21 @@ export async function act(ctx, c, action, args = {}, o = {}) {
   }
   const batch = `b${++offerSeq}`;
   try {
-    const res = await api.post(ctx.path(`/characters/${cur.id}/actions`), { action, args }, { label: 'character' });
-    if (res.queued) { toast(t('sync.queuedToast'), { type: 'warn' }); if (o.offers !== false) showOffers(ctx, cur, local?.msgs, { batch }); return res; }
+    const res = await api.post(ctx.path(`/characters/${cur.id}/actions`), { action, args }, { label: 'character', meta: { title: `${cur.name || ''} · ${actionLabel(action, ctx.lang)}` } });
+    if (res.queued) {
+      toast(t('sync.queuedToast'), { type: 'warn' });
+      if (o.offers !== false) showOffers(ctx, cur, local?.msgs, { batch });
+      // 3.2 (UX10) : annuler retire le geste de la file d'envoi tant qu'il attend (et que c'est le dernier de la fiche)
+      if (!o.noUndo && res.id) {
+        const url = ctx.path(`/characters/${cur.id}/actions`);
+        pushUndo(actionLabel(action, ctx.lang), () => {
+          const last = api.queue.list().filter((x) => x.url === url).pop();
+          if (last?.id !== res.id || !api.queue.remove(res.id)) { toast(t('nc.q.tooLate'), { type: 'warn' }); return; }
+          if (prev) store.set(key, prev);
+        });
+      }
+      return res;
+    }
     if (res.character) patchChar(ctx, cur.id, res.character, true);
     const extra = importantMsgs(res.msgs);
     const info = usefulInfo(res.msgs);

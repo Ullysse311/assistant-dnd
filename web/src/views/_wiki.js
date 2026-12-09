@@ -15,6 +15,7 @@ import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl,
 import { privateNotesPanel } from './_espace.js';
 import { videHtml, erreurHtml } from './_vide.js';
 import { blasonSvg, TYPES_BLASON } from './_blason.js'; // 3.1 (lot 5, VP3)
+import { fusionner as fusionnerHorsLigne } from '../core/file-logique.js'; // 3.2 (UX10)
 
 // ------------------------------------------------------------ icônes (dessins originaux, 24×24, trait)
 Object.assign(P, {
@@ -374,6 +375,30 @@ export async function saveEntry(ctx, base, patch, { allowMerge = true } = {}) {
     }
     return { merge: { base: current, title, body: m.text, data, conflicts: m.conflicts } };
   }
+}
+
+/**
+ * 3.2 (lot 10, UX10, hors ligne de table) : enregistrement d'une entrée sans réseau. La modification attend dans la file
+ * d'envoi avec sa version de départ (au retour, si quelqu'un d'autre a modifié l'entrée entre-temps, la file d'envoi
+ * montre les deux versions et laisse choisir) ; deux modifications hors ligne de la même entrée n'en font qu'une. La
+ * copie locale de l'entrée montre tout de suite le nouveau texte. Annuler (UX6) retire la modification tant qu'elle
+ * attend. Rend { queued: true, id, entry }.
+ */
+export function saveEntryOffline(ctx, base, patch) {
+  const key = ctx.path(`/entries/${base.id}`);
+  const pending = ctx.api.queue.list().find((x) => x.method === 'PATCH' && x.url === key && x.meta?.kind === 'entry' && !ctx.api.queue.sending(x.id)) || null;
+  const { body, meta } = fusionnerHorsLigne(pending, patch, base);
+  const res = ctx.api.queue.add('PATCH', key, body, { label: 'note', meta, replace: pending?.id });
+  const before = ctx.store.get(key) || base;
+  const entry = { ...before, ...(patch.title != null ? { title: patch.title } : {}), ...(patch.body != null ? { body: patch.body } : {}), ...(patch.data ? { data: patch.data } : {}) };
+  ctx.store.set(key, entry);
+  const op = ctx.api.queue.get(res.id);
+  ctx.pushUndo(t('wiki.undo.edit', { title: entry.title || base.title || '' }), () => {
+    if (!ctx.api.queue.remove(res.id)) { ctx.toast(t('nc.q.tooLate'), { type: 'warn' }); return; }
+    if (pending) ctx.api.queue.restore(pending);
+    ctx.store.set(key, before);
+  }, { redo: () => { if (!op) return; if (pending) ctx.api.queue.remove(pending.id); ctx.api.queue.restore(op); ctx.store.set(key, entry); } });
+  return { ...res, entry };
 }
 
 /** Feuille de conflit : 'mine' | 'theirs' | 'merge' | null. */

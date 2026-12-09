@@ -113,6 +113,16 @@ export function giftBanner(ctx) {
     <div class="tb-acts"><button type="button" class="btn tb-btn tb-main" data-a="gift-accept" data-id="${esc(g.id)}">${icon('check')}<span>${th('gift.accept')}</span></button><button type="button" class="btn tb-btn" data-a="gift-decline" data-id="${esc(g.id)}">${th('gift.decline')}</button><button type="button" class="btn tb-btn" data-a="gift-later" data-id="${esc(g.id)}">${th('soir.init.later')}</button></div></section>`).join('');
 }
 
+/**
+ * 3.2 (lot 10, UX8) : dons à accepter, en lignes du centre de notifications (« À faire ») : mêmes actions (gift-accept,
+ * gift-decline), même route et mêmes droits que le bandeau et le sac. Lit le cache des dons (sans s'y abonner).
+ */
+export function giftTodoItems(ctx) {
+  if (ctx.role !== 'player') return [];
+  return splitGifts(store.get(giftsKey(ctx))?.items, ctx.me?.id).incoming.map((g) => `<li class="nc-todo-li" data-key="nc-gift-${esc(g.id)}"><span class="grow">${icon('gift')} <b>${th('gift.banner', { by: g.from.name, what: whatOf(g) })}</b><br><small class="muted">${[th('gift.forChar', { name: g.to.name }), g.note ? esc(g.note) : ''].filter(Boolean).join(' — ')}</small></span>
+    <span class="row nowrap"><button type="button" class="btn sm primary" data-a="gift-accept" data-id="${esc(g.id)}">${icon('check')}<span>${th('gift.accept')}</span></button><button type="button" class="btn sm ghost" data-a="gift-decline" data-id="${esc(g.id)}">${th('gift.decline')}</button></span></li>`);
+}
+
 const STATUS_PILL = { accepted: 'ok', declined: 'warn', cancelled: 'line', returned: 'line' };
 /** Carte « Dons » du sac : à accepter, mes dons en attente (Annuler), reçus (Rendre), réglés récemment. */
 export function giftsCard(ctx) {

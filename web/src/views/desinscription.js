@@ -16,7 +16,7 @@ export default {
     else if (q.error) body = `<div class="card one empty" role="alert" data-key="unsub-bad"><p>${th('mail.unsub.bad')}</p><div class="row">${prefs}</div></div>`;
     else if (ui.done) body = `<div class="card one ml-done" role="status" data-key="unsub-done"><p>${icon('check')} <b>${th('mail.unsub.what.' + (q.data?.what || 'all'))}</b></p><p>${th('mail.unsub.done')}</p><div class="row">${prefs}</div></div>`;
     else {
-      const what = ['digest', 'reminders', 'all'].includes(q.data?.what) ? q.data.what : 'all';
+      const what = ['digest', 'reminders', 'notifs', 'all'].includes(q.data?.what) ? q.data.what : 'all';
       body = `<div class="card one" data-key="unsub-ask"><p><b>${th('mail.unsub.what.' + what)}</b></p><p class="hint">${th('mail.unsub.note')}</p>
         <div class="row"><button type="button" class="btn primary lg" data-a="unsub-go"${ui.busy ? ' disabled aria-busy="true"' : ''}>${icon('check')}<span>${th('mail.unsub.go')}</span></button></div>${ui.error ? `<p class="form-err" role="alert">${esc(ui.error)}</p>` : ''}</div>`;
     }

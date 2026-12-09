@@ -19,6 +19,7 @@ import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { widgetOn } from '../core/modules.js';
 import { couvertureHtml } from './_couverture.js'; // 3.2 (lot 9, VP10) : l'accueil en couverture de livre
+import { absenceCardHtml } from './_notifs.js'; // 3.2 (lot 10, UX8) : « pendant ton absence »
 
 const current = (ctx) => layoutOf(ctx, DASH);
 const save = (ctx, next, label) => saveLayout(ctx, DASH, next, label);
@@ -109,7 +110,7 @@ export default {
     const back = m.moment === 'live' && m.here && ctx.role !== 'gm' ? `<button type="button" class="btn primary" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>` : '';
     // 3.2 (VP10) : hors du mode « Personnaliser », l'en-tête est la couverture de la campagne (mêmes boutons, à portée)
     const head = `${editing ? `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${d ? editingLine(ctx, d) : ''}</div>
-      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${back}${headButtons(ctx, DASH, d, { editing })}` })}${editing ? '' : momentHtml(ctx, m) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
+      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${back}${headButtons(ctx, DASH, d, { editing })}` })}${editing ? '' : momentHtml(ctx, m) + absenceCardHtml(ctx) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
 
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>

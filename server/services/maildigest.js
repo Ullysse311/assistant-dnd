@@ -15,6 +15,9 @@ import { memberFoot, pushActive } from './courriels.js';
 import { isOn, moduleOfType } from '../../shared/modules.js';
 import { activeLead } from '../../shared/gmteam.js';
 import { packingStarted, packMissing, missingText } from '../../shared/packing.js';
+import { channelOf, NOTIF_TOPICS } from '../../shared/notifs.js';
+import { render as renderNotif } from './notifications.js';
+import { lireEtat, ecrireEtat } from '../lib/taches.js';
 
 const DAY = 864e5;
 export const DIGEST_HOUR = '08:00';
@@ -211,8 +214,58 @@ export function runMailReminders(ctx, nowMs = Date.now()) {
   return n;
 }
 
-/** Les deux passes (appelées toutes les 5 minutes par server/index.js). */
+// ------------------------------------------------------------ courriel des notifications (3.2, lot 10, UX8)
+/** Une notification attend au moins 10 minutes (le temps de la lire dans l'appli) ; au plus un courriel par heure. */
+export const NOTIF_MAIL_DELAY_MS = 10 * 60 * 1000;
+export const NOTIF_MAIL_EVERY_MS = 3600 * 1000;
+const NOTIF_MAIL_LINES = 12;
+const ALL_KINDS = NOTIF_TOPICS.flatMap((t) => t.kinds);
+
+/**
+ * Passe du courriel des notifications : pour chaque compte (adresse vérifiée) qui a réglé au moins un sujet « par
+ * courriel », les notifications de ces sujets encore non lues, arrivées depuis le dernier passage (repère gardé dans
+ * durable_state 'notifs-courriel'), d'une campagne dont il est encore membre (ou hors campagne). Le texte est celui de
+ * la cloche (même rendu, mêmes données : rien de plus que ce que le destinataire voit déjà). Rend le nombre de courriels.
+ */
+export function runNotifMails(ctx, nowMs = Date.now()) {
+  if (!mailOn(ctx)) return 0;
+  const people = ctx.db.prepare(`SELECT * FROM users WHERE disabled = 0 AND email IS NOT NULL AND email_verified_at IS NOT NULL AND prefs LIKE '%"mail"%'`).all();
+  const member = ctx.db.prepare('SELECT 1 FROM memberships WHERE campaign_id = ? AND user_id = ?');
+  let n = 0;
+  for (const u of people) {
+    try {
+      const prefs = parseJson(u.prefs);
+      const kinds = ALL_KINDS.filter((k) => channelOf(prefs, k) === 'mail');
+      if (!kinds.length) continue;
+      const st = lireEtat(ctx, 'notifs-courriel', u.id) || {};
+      if (st.sentAt && nowMs - Date.parse(st.sentAt) < NOTIF_MAIL_EVERY_MS) continue;
+      const upTo = new Date(nowMs - NOTIF_MAIL_DELAY_MS).toISOString();
+      const since = st.upTo || new Date(nowMs - DAY).toISOString();
+      const rows = ctx.db.prepare(`SELECT n.kind, n.payload, n.campaign_id, n.created_at, c.name AS campaign FROM notifications n LEFT JOIN campaigns c ON c.id = n.campaign_id
+        WHERE n.user_id = ? AND n.read_at IS NULL AND n.created_at > ? AND n.created_at <= ? AND n.kind IN (${kinds.map(() => '?').join(', ')})
+        ORDER BY n.created_at`).all(u.id, since, upTo, ...kinds)
+        .filter((r) => !r.campaign_id || member.get(r.campaign_id, u.id));
+      ecrireEtat(ctx, 'notifs-courriel', u.id, { upTo, sentAt: rows.length ? new Date(nowMs).toISOString() : st.sentAt || null });
+      if (!rows.length) continue;
+      const lang = u.lang === 'en' ? 'en' : 'fr';
+      const byCamp = new Map();
+      for (const r of rows) {
+        const k = r.campaign_id || '';
+        if (!byCamp.has(k)) byCamp.set(k, { name: r.campaign || 'Grimoire', url: `${ctx.config.baseUrl}/#/${r.campaign_id ? `c/${r.campaign_id}` : ''}`, all: [] });
+        const x = renderNotif(r.kind, parseJson(r.payload), lang);
+        byCamp.get(k).all.push(x.body ? `${x.title} — ${x.body}` : x.title);
+      }
+      const campaigns = [...byCamp.values()].map((c) => ({ name: c.name, url: c.url, lines: c.all.slice(-NOTIF_MAIL_LINES), more: Math.max(0, c.all.length - NOTIF_MAIL_LINES) }));
+      const { foot, headers } = memberFoot(ctx, u.id, 'notifs');
+      const m = renderMail('notifs', lang, { name: u.display_name, total: rows.length, campaigns }, foot);
+      if (queueMail(ctx, { to: u.email, ...m, headers, kind: 'notifs' })) n++;
+    } catch (e) { ctx.log?.warn?.('courriel des notifications', e?.message); }
+  }
+  return n;
+}
+
+/** Les passes (appelées toutes les 5 minutes par server/index.js). */
 export function runMailJobs(ctx, nowMs = Date.now()) {
-  if (!mailOn(ctx)) return { digests: 0, reminders: 0 };
-  return { digests: runDigests(ctx, nowMs), reminders: runMailReminders(ctx, nowMs) };
+  if (!mailOn(ctx)) return { digests: 0, reminders: 0, notifs: 0 };
+  return { digests: runDigests(ctx, nowMs), reminders: runMailReminders(ctx, nowMs), notifs: runNotifMails(ctx, nowMs) };
 }

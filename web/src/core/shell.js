@@ -3,7 +3,7 @@
    gauche (PC ≥ 900 px, 72 px, dépliable à 248 px). Les espaces et leurs onglets viennent de core/spaces.js, filtrés
    par rôle et par le réglage « écrans masqués » (prefs.hiddenTabs, ou l'ancien prefs.tabs relu). */
 import { esc, ls } from './util.js';
-import { t, th, fmtNum } from './i18n.js';
+import { t, th, fmtNum, has } from './i18n.js';
 import { icon, emblem } from './icons.js';
 import { morph } from './dom.js';
 import { href } from './router.js';
@@ -284,7 +284,7 @@ export { SPACES };
 export function syncDetails() {
   const s = api.sync.get();
   const q = api.queue.list();
-  return `<p>${th('sync.' + s.state, { n: s.pending })}</p>${q.length ? `<ul class="list">${q.map((x) => `<li data-key="${esc(x.id)}"><span><span class="t">${esc(x.label ? t('sync.kind.' + x.label) : x.method)}</span><br><span class="s">${esc(x.method)} ${esc(x.url)}</span></span></li>`).join('')}</ul>` : ''}<p class="hint">${th('sync.help', { n: fmtNum(q.length) })}</p>`;
+  return `<p>${th('sync.' + s.state, { n: s.pending })}</p>${q.length ? `<ul class="list">${q.map((x) => `<li data-key="${esc(x.id)}"><span><span class="t">${esc(x.label && has('sync.kind.' + x.label) ? t('sync.kind.' + x.label) : x.method)}</span><br><span class="s">${esc(x.method)} ${esc(x.url)}</span></span></li>`).join('')}</ul>` : ''}<p class="hint">${th('sync.help', { n: fmtNum(q.length) })}</p>`;
 }
 
 /** Plan de la campagne (menu de l'en-tête) : tous les espaces et leurs écrans, pour y aller d'un geste. */

@@ -8,6 +8,7 @@ import { moduleOfNotif } from '../../shared/modules.js';
 import { moduleOn } from '../lib/modules.js';
 import { sortieCoupee } from '../lib/essai.js';
 import { FORMER_NAME } from '../../shared/compte.js';
+import { channelOf } from '../../shared/notifs.js';
 
 let webpush = null;
 async function pushLib(ctx) {
@@ -166,6 +167,12 @@ export function inPlay(ctx, userId, campaignId) {
   } catch { return false; }
 }
 
+/** Canal choisi par le destinataire pour ce genre (3.2, UX8 : shared/notifs.js) : 'app' | 'mail' | 'off'. */
+export function channelFor(ctx, userId, kind) {
+  const u = ctx.db.prepare('SELECT prefs FROM users WHERE id = ?').get(userId);
+  return channelOf(parseJson(u?.prefs), kind);
+}
+
 /** Notifie un utilisateur. store=false : seulement temps réel + push (ex. « c'est ton tour »). */
 export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push = true, store = true } = {}) {
   // 2.6 (A8) : une campagne archivée ne notifie plus personne (sauf le geste qui la transmet à un nouveau MJ)
@@ -173,6 +180,11 @@ export function notifyUser(ctx, userId, campaignId, kind, payload = {}, { push =
   // 2.6 (A14) : notification d'un module éteint par le MJ (rappel d'expédition, intermède…) : rien n'est envoyé
   const mod = moduleOfNotif(kind);
   if (mod && campaignId && !moduleOn(ctx, campaignId, mod)) return null;
+  // 3.2 (UX8) : sujet coupé par le destinataire : rien (ni cloche, ni temps réel, ni push) ; « par courriel » : dans la
+  // cloche sans push, le courriel des notifications (services/maildigest.js runNotifMails) reprend les non lues
+  const channel = channelFor(ctx, userId, kind);
+  if (channel === 'off') return null;
+  if (channel === 'mail') push = false;
   const id = newId();
   if (push && !URGENT.includes(kind) && inPlay(ctx, userId, campaignId)) push = false; // retenu jusqu'à la pause
   const t = now();

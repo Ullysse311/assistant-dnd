@@ -1,0 +1,25 @@
+/* Centre de notifications repensé et réglages par type (3.2, lot 10, UX8 : web/src/views/_notifs.js, _notifs-reglages.js). */
+
+/* ------------------------------------------------------------ centre : groupes, « À faire », « pendant ton absence » */
+.nc-h { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: 1rem; }
+.nc-h .pill { margin-left: auto; }
+.nc-group:first-child .nc-h, .nc-away:first-child .nc-h, .nc-todo:first-child .nc-h { margin-top: 0; }
+.nc-count { margin-left: 4px; font-weight: 700; }
+.nc-todo, .nc-away { padding: 8px 10px 10px; margin-bottom: 10px; border-radius: var(--radius); background: var(--surface2); border-left: 4px solid var(--brand); }
+.nc-todo-list > li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
+.nc-todo-list > li > .grow { min-width: 12rem; flex: 1 1 12rem; overflow-wrap: anywhere; }
+.nc-todo-list > li .btn { min-height: 44px; }
+.nc-todo-list > li.nc-poll { display: block; }
+.nc-todo-list .pl-block { padding: 0; }
+.nc-away-topics { gap: 6px; margin: 6px 0; }
+.nc-away-todo { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.nc-away .btn, .nc-away-card .btn { min-height: 44px; }
+
+/* ------------------------------------------------------------ réglages : un canal par type */
+.nct-list { display: flex; flex-direction: column; gap: 4px; }
+.nct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.nct-row:last-child { border-bottom: 0; }
+.nct-l { display: flex; flex-direction: column; gap: 2px; flex: 1 1 14rem; min-width: 0; }
+.nct-l small { color: var(--muted); }
+.nct-seg label { min-height: 44px; }
+.nct-seg label.dis { opacity: .6; }

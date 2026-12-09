@@ -1,12 +1,16 @@
 /* Client de l'API REST : fetch JSON, en-tête anti-CSRF X-Grimoire: 1, erreurs normalisées (ApiError),
    401 → écran de connexion, file d'attente hors ligne persistée (Idempotency-Key, rejeu au retour du réseau),
    client SSE /api/campaigns/:cid/events avec reconnexion, état de synchro pour l'indicateur.
+   3.2 (lot 10, UX10, hors ligne de table) : logique de la file dans core/file-logique.js (ordre, opération en cours
+   d'envoi jamais remplacée, versions rebasées, conflits gardés avec les deux versions dans gdg.conflits) ; une lecture
+   servie par la copie du service worker (en-tête x-gdg-copie) laisse l'état « hors ligne » avec la date de la copie.
    En mode démo (?mock=1), toutes les requêtes vont au faux serveur de mock.js. 3.0 (UX13) : ce faux serveur (et le
    moteur de règles qu'il emporte) n'est plus dans le socle : main.js le charge seulement en mode démo et le branche par
    api.useMock(). */
 import { uid, ls, sleep } from './util.js';
 import { t, has } from './i18n.js';
 import { envoiSansFlou, ajouterFlou } from './flou.js';
+import { enfiler, prochaine, sans, issue, rebaser, conflit, corpsGarder } from './file-logique.js';
 
 /** Faux serveur de la démo : une place vide tant que main.js n'a pas chargé core/mock.js. */
 let mock = { enabled: false, offline: false };
@@ -24,9 +28,17 @@ export class ApiError extends Error {
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const Q_KEY = 'gdg.queue';
+const C_KEY = 'gdg.conflits';
 const TIMEOUT = 20000;
-let queue = ls.get(Q_KEY, []);
-if (!Array.isArray(queue)) queue = [];
+const lireListe = (k) => { const v = ls.get(k, []); return Array.isArray(v) ? v : []; };
+let queue = lireListe(Q_KEY);
+/** 3.2 (UX10) : modifications refusées parce que l'entrée a changé entre-temps (les deux versions, jusqu'au choix). */
+let conflicts = lireListe(C_KEY);
+/** Opérations en cours d'envoi (jamais remplacées ni retirées pendant l'envoi). */
+const enCours = new Set();
+/** Date de la plus ancienne copie hors ligne affichée (lectures rendues par le service worker), ou null. */
+let copyAt = null;
+let conflictHandler = null;
 let flushing = false;
 let netDown = false;
 let unauthorizedHandler = null;
@@ -39,6 +51,8 @@ const eventListeners = new Set();
 
 const norm = (path) => (path.startsWith('/api') ? path : '/api' + (path.startsWith('/') ? path : '/' + path));
 const saveQueue = () => { ls.set(Q_KEY, queue); emitSync(); };
+const saveConflicts = () => { ls.set(C_KEY, conflicts); emitSync(); };
+const mine = (x) => !x.owner || x.owner === ownerOf();
 
 function normalizeError(status, body) {
   const e = body && typeof body === 'object' ? body.error : null;
@@ -59,7 +73,7 @@ async function send(method, url, body, headers, signal = null) {
     if (res) {
       const ct = res.headers.get('content-type') || '';
       const data = res.status === 204 ? null : ct.includes('json') ? await res.json().catch(() => null) : await res.text();
-      return { status: res.status, body: data };
+      return { status: res.status, body: data, copie: res.headers.get('x-gdg-copie') || null };
     }
   }
   const ctl = new AbortController();
@@ -76,7 +90,7 @@ async function send(method, url, body, headers, signal = null) {
     });
     const ct = res.headers.get('content-type') || '';
     const data = res.status === 204 ? null : ct.includes('json') ? await res.json().catch(() => null) : await res.text();
-    return { status: res.status, body: data };
+    return { status: res.status, body: data, copie: res.headers.get('x-gdg-copie') || null };
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 
@@ -84,8 +98,10 @@ async function send(method, url, body, headers, signal = null) {
  * Requête générique. o : { queue (écritures : mise en file si hors ligne, vrai par défaut sauf /api/auth et
  * /api/invites), collapse (une écriture plus récente au même endroit remplace celle en attente), idem (clé
  * d'idempotence imposée), label (sync.kind.<label> dans la file), noAuthRedirect, signal (AbortSignal : requête annulée
- * par l'appelant → ApiError 0 « aborted », sans passer « hors ligne ») }
- * Renvoie le corps JSON ; une écriture mise en file renvoie { queued: true }.
+ * par l'appelant → ApiError 0 « aborted », sans passer « hors ligne »), meta (3.2, UX10 : { kind: 'entry', id, title,
+ * base } pour une modification d'entrée : version de départ gardée pour montrer un conflit ; title : ce que la file
+ * visible montre), replace (identifiant d'une opération en attente que celle-ci remplace) }
+ * Renvoie le corps JSON ; une écriture mise en file renvoie { queued: true, id }.
  */
 async function request(method, path, body, o = {}) {
   method = method.toUpperCase();
@@ -102,63 +118,151 @@ async function request(method, path, body, o = {}) {
   } catch (e) {
     if (o.signal?.aborted) throw new ApiError(0, 'aborted', 'aborted');
     netDown = true; emitSync();
-    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label, o.collapse);
+    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o);
     throw new ApiError(0, 'offline', t('api.err.offline'));
   }
   if (res.status === 503 && res.body?.error?.code === 'offline') {
     netDown = true; emitSync();
-    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o.label, o.collapse);
+    if (canQueue) return enqueue(method, url, body, headers['Idempotency-Key'], o);
     throw new ApiError(0, 'offline', t('api.err.offline'));
   }
-  if (netDown) { netDown = false; emitSync(); if (queue.length) flush(); }
+  if (res.copie) {
+    // 3.2 (UX10) : lecture rendue par la copie hors ligne du service worker : toujours hors ligne, date de la copie
+    netDown = true;
+    if (!copyAt || res.copie < copyAt) copyAt = res.copie;
+    emitSync();
+  } else if (netDown) backOnline();
   if (res.status === 401 && !o.noAuthRedirect && unauthorizedHandler) unauthorizedHandler();
   if (res.status === 403 && res.body?.error?.code === 'mfa_required' && mfaRequiredHandler) mfaRequiredHandler();
   if (res.status < 200 || res.status >= 300) throw normalizeError(res.status, res.body);
   return res.body ?? {};
 }
 
-function enqueue(method, url, body, key, label, collapse) {
-  // un PUT remplace entièrement la ressource ; une écriture marquée collapse remplace la précédente au même endroit
-  if (method === 'PUT' || collapse) queue = queue.filter((q) => !(q.method === method && q.url === url && (method === 'PUT' || q.label === (label || ''))));
-  queue.push({ id: uid('q'), method, url, body, key, label: label || '', at: new Date().toISOString(), owner: ownerOf() || null });
-  saveQueue();
-  return { queued: true };
+/** Le réseau répond de nouveau (réponse réelle) : la file repart ; les écrans lus sur la copie sont relus. */
+function backOnline() {
+  const fromCopy = !!copyAt;
+  netDown = false; copyAt = null; emitSync();
+  if (fromCopy && esCid) dispatch({ kind: 'resync', cid: esCid });
+  if (queue.length) flush();
 }
 
-/** Rejoue la file dans l'ordre. S'arrête au premier échec réseau (on réessaiera plus tard). */
+let lastN = 0;
+const rang = (x) => x.n ?? (Date.parse(x.at) || 0) * 1000;
+function enqueue(method, url, body, key, o = {}) {
+  // un PUT remplace entièrement la ressource ; une écriture marquée collapse remplace la précédente au même endroit
+  // (core/file-logique.js : jamais une opération en cours d'envoi)
+  // n : rang croissant (deux saisies dans la même milliseconde gardent leur ordre ; « Rétablir » remet à sa place)
+  lastN = Math.max(Date.now() * 1000, lastN + 1);
+  const op = { id: uid('q'), method, url, body, key, label: o.label || '', at: new Date().toISOString(), n: lastN, owner: ownerOf() || null };
+  if (o.meta) op.meta = o.meta;
+  if (o.replace) op.replace = o.replace;
+  queue = enfiler(queue, op, { collapse: !!o.collapse, enCours });
+  saveQueue();
+  return { queued: true, id: op.id };
+}
+
+/** 3.2 (UX10) : garde un conflit (une seule fois par opération) et le signale. */
+function addConflict(c) {
+  conflicts = [...conflicts.filter((x) => x.id !== c.id), c];
+  saveConflicts();
+  if (conflictHandler) { try { conflictHandler(c); } catch (e) { console.error(e); } }
+}
+
+/**
+ * Rejoue la file dans l'ordre, avec l'identifiant d'opération de chaque saisie (rejeu sans doublon). S'arrête au premier
+ * échec réseau (on réessaiera plus tard) ; une opération « déjà en cours d'envoi » (autre onglet) est réessayée un peu
+ * plus tard ; un conflit de version est gardé avec les deux versions (gdg.conflits) et la file continue.
+ */
 async function flush() {
   if (flushing || !queue.length) return;
   flushing = true; emitSync();
+  let attente = 0;
   try {
-    while (queue.length) {
+    for (;;) {
       // les saisies d'une autre personne (appareil partagé) attendent son retour : jamais rejouées sous ce compte
-      const me = ownerOf();
-      const idx = queue.findIndex((x) => !x.owner || x.owner === me);
-      if (idx < 0) break;
-      const q = queue[idx];
+      const q = prochaine(queue, ownerOf());
+      if (!q) break;
       let res;
+      enCours.add(q.id);
       try {
         res = await send(q.method, q.url, q.body, { 'X-Grimoire': '1', 'Idempotency-Key': q.key });
-      } catch (e) { netDown = true; break; }
+      } catch (e) { netDown = true; break; } finally { enCours.delete(q.id); }
       if (res.status === 503 && res.body?.error?.code === 'offline') { netDown = true; break; }
-      netDown = false;
-      if (res.status === 401) { if (unauthorizedHandler) unauthorizedHandler(); break; }
-      if (res.status === 408 || res.status === 429 || res.status >= 500) { await sleep(500); break; }
-      queue.splice(queue.indexOf(q), 1); saveQueue();
-      if (res.status >= 400 && queueErrorHandler) queueErrorHandler(q, normalizeError(res.status, res.body));
-      else if (res.status < 400) for (const fn of eventListeners) fn({ kind: 'replayed', url: q.url, method: q.method });
+      netDown = false; copyAt = null;
+      const suite = issue(res.status, res.body, q);
+      if (suite === 'auth') { if (unauthorizedHandler) unauthorizedHandler(); break; }
+      if (suite === 'retry') {
+        // même opération encore en cours ailleurs (autre onglet) : on attend sa fin, puis la réponse gardée revient
+        if (res.status === 409 && attente < 3) { attente++; await sleep(700); continue; }
+        await sleep(500); break;
+      }
+      attente = 0;
+      queue = sans(queue, q.id);
+      if (suite === 'done') queue = rebaser(queue, q, res.body);
+      saveQueue();
+      if (suite === 'conflict') addConflict(conflit(q, res.body.error.current));
+      else if (suite === 'error') { if (queueErrorHandler) queueErrorHandler(q, normalizeError(res.status, res.body)); }
+      else for (const fn of eventListeners) fn({ kind: 'replayed', url: q.url, method: q.method, id: q.id });
     }
   } finally { flushing = false; emitSync(); }
 }
 
+/**
+ * 3.2 (UX10) : choix pour un conflit : 'mine' (ma version repart sur la version actuelle du serveur ; hors ligne, elle
+ * attend dans la file), 'theirs' (la leur reste, la mienne est abandonnée). Rend { ok } ou { conflict } si l'entrée a
+ * encore changé entre-temps (le conflit est mis à jour avec la nouvelle version).
+ */
+async function resolveConflict(id, choice) {
+  const c = conflicts.find((x) => x.id === id && mine(x));
+  if (!c) return { ok: false };
+  if (choice === 'mine') {
+    const meta = { kind: 'entry', id: c.entryId || null, title: c.mine.title || c.title, base: { ...c.base, version: c.theirs.version, title: c.theirs.title, body: c.theirs.body, data: c.theirs.data } };
+    try {
+      await request(c.method || 'PATCH', c.url, corpsGarder(c), { label: c.label, meta });
+    } catch (e) {
+      if (e.status === 409 && e.current) {
+        conflicts = conflicts.map((x) => (x.id === id ? { ...conflit({ ...c, body: c.patch, meta: { kind: 'entry', id: c.entryId, title: c.title, base: c.base } }, e.current), id } : x));
+        saveConflicts();
+        return { conflict: true };
+      }
+      throw e;
+    }
+  }
+  conflicts = conflicts.filter((x) => x.id !== id);
+  saveConflicts();
+  for (const fn of eventListeners) fn({ kind: 'replayed', url: c.url, method: c.method, id });
+  return { ok: true };
+}
+
+// ------------------------------------------------------------ copies hors ligne (service worker)
+/**
+ * 3.2 (UX10) : note le compte dont le service worker garde les lectures (gdg-data-v1, /__gdg-owner) et efface les copies
+ * de tout autre compte ; id null (déconnexion, session finie) : toutes les copies sont effacées.
+ * @param {string|null} id
+ */
+async function offlineOwner(id) {
+  if (mock.enabled || typeof caches === 'undefined') return;
+  try {
+    const data = await caches.open('gdg-data-v1');
+    if (id) await data.put('/__gdg-owner', new Response(String(id), { headers: { 'Content-Type': 'text/plain' } }));
+    else await data.delete('/__gdg-owner');
+    for (const k of await caches.keys()) if (k.startsWith('gdg-api-') && (!id || k !== `gdg-api-${id}`)) await caches.delete(k);
+    navigator.serviceWorker?.controller?.postMessage({ type: 'gdg-owner' });
+  } catch (e) { /* navigation privée, stockage refusé : rien n'est gardé */ }
+}
+
 // ------------------------------------------------------------ état de synchro
 let sseState = 'off'; // off | connecting | open | closed
-/** État : online | connecting | syncing | pending | offline, avec le nombre d'écritures en attente. */
+/**
+ * État : online | connecting | syncing | pending | offline | conflict, avec le nombre d'écritures en attente (de ce compte),
+ * le nombre de conflits à trancher et la date de la copie hors ligne affichée (copyAt, sinon null).
+ */
 export function syncState() {
-  const pending = queue.length;
+  const pending = queue.filter(mine).length;
+  const conflictsN = conflicts.filter(mine).length;
   const offline = netDown || (typeof navigator !== 'undefined' && navigator.onLine === false) || (mock.enabled && mock.offline);
-  const state = offline ? (pending ? 'pending' : 'offline') : flushing ? 'syncing' : pending ? 'pending' : sseState === 'connecting' || sseState === 'closed' ? 'connecting' : 'online';
-  return { state, pending, sse: sseState };
+  const state = conflictsN && !offline && !flushing ? 'conflict' : offline ? (pending ? 'pending' : 'offline') : flushing ? 'syncing' : pending ? 'pending' : sseState === 'connecting' || sseState === 'closed' ? 'connecting' : 'online';
+  return { state, pending, conflicts: conflictsN, copyAt: offline ? copyAt : null, sse: sseState };
 }
 function emitSync() { const s = syncState(); for (const fn of syncListeners) fn(s); }
 
@@ -246,6 +350,11 @@ function closeEvents() {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => { netDown = false; emitSync(); flush(); if (esCid && sseState !== 'open') { retry = 0; openEvents(); } });
+  // 3.2 (UX10) : un autre onglet a changé la file ou les conflits : on relit (les opérations en cours ici restent)
+  window.addEventListener('storage', (e) => {
+    if (e.key === Q_KEY) { const autre = lireListe(Q_KEY); queue = [...queue.filter((x) => enCours.has(x.id) && !autre.some((y) => y.id === x.id)), ...autre]; emitSync(); }
+    else if (e.key === C_KEY) { conflicts = lireListe(C_KEY); emitSync(); }
+  });
   window.addEventListener('offline', () => emitSync());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && esCid && sseState === 'closed') { retry = 0; openEvents(); } });
   setInterval(() => { if (queue.length && !flushing) flush(); }, 30000);
@@ -259,12 +368,36 @@ export const api = {
   patch: (path, body, o) => request('PATCH', path, body ?? {}, o),
   del: (path, o) => request('DELETE', path, null, o),
   queue: {
-    list: () => queue.filter((x) => !x.owner || x.owner === ownerOf()), size: () => queue.filter((x) => !x.owner || x.owner === ownerOf()).length, flush,
-    clear() { queue = []; saveQueue(); },
-    /** Retire les saisies en attente d'une personne (déconnexion). */
-    clearFor(userId) { queue = queue.filter((x) => x.owner && x.owner !== userId); saveQueue(); },
+    list: () => queue.filter(mine), size: () => queue.filter(mine).length, flush,
+    clear() { queue = queue.filter((x) => enCours.has(x.id)); saveQueue(); conflicts = []; saveConflicts(); },
+    /** Retire les saisies en attente d'une personne (déconnexion), et ses conflits. */
+    clearFor(userId) { queue = queue.filter((x) => (x.owner && x.owner !== userId) || enCours.has(x.id)); saveQueue(); conflicts = conflicts.filter((x) => x.owner && x.owner !== userId); saveConflicts(); },
+    /**
+     * 3.2 (UX10) : met une écriture en file sans essayer le réseau (on le sait absent) : mêmes options que request
+     * (label, meta, replace, collapse). Rend { queued: true, id }.
+     */
+    add(method, path, body, o = {}) {
+      method = String(method).toUpperCase();
+      const r = enqueue(method, norm(path), body ?? {}, o.idem || uid('k'), o);
+      netDown = true; emitSync();
+      return r;
+    },
+    /** 3.2 (UX10) : opération en attente (de ce compte) ; null si elle est déjà partie. */
+    get: (id) => queue.find((x) => x.id === id && mine(x)) || null,
+    /** L'opération est-elle en cours d'envoi ? (elle ne peut plus être retirée) */
+    sending: (id) => enCours.has(id),
+    /** Retire une opération en attente (« Retirer » de la file visible, ou Annuler) ; false si elle part déjà. */
+    remove(id) { if (enCours.has(id) || !queue.some((x) => x.id === id && mine(x))) return false; queue = sans(queue, id); saveQueue(); return true; },
+    /** Remet une opération retirée (Rétablir), à sa place d'origine (ordre d'arrivée). */
+    restore(op) { if (!op?.id || queue.some((x) => x.id === op.id)) return; queue = [...queue, op].sort((a, b) => rang(a) - rang(b)); saveQueue(); },
+    conflicts: () => conflicts.filter(mine),
+    resolve: resolveConflict,
   },
+  /** 3.2 (UX10) : fn(conflit) à chaque conflit gardé pendant un rejeu. */
+  onConflict(fn) { conflictHandler = fn; },
   setOwner(fn) { ownerOf = typeof fn === 'function' ? fn : () => null; },
+  /** 3.2 (UX10) : copies de lecture hors ligne du service worker (compte noté, ou tout effacé avec null). */
+  offline: { owner: offlineOwner, forget: () => offlineOwner(null) },
   events: {
     connect(cid) { if (cid === esCid && sseState !== 'off') return; closeEvents(); esCid = cid; openEvents(); },
     // déconnexion (compte, campagne quittée) : le numéro de reprise est oublié, la prochaine connexion relit tout
