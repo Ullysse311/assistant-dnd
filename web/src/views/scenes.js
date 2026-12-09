@@ -15,6 +15,8 @@ import { plansKey, planKey, cluesKey, refreshScenes, planHref, sceneStatus, plan
 import { planLive, currentBody, liveActions, planOp, openSlip } from './_scenes-live.js';
 import { LIMITS } from '../../../shared/scenes.js';
 import { moduleOn } from '../core/modules.js'; // 3.0 (lot 4, MJ11) : ambiance d'une scène
+import { carriedBlock, logbookKey, refreshLogbook } from './_carnet-bord.js'; // 3.2 (lot 10, MJ7) : carnet de bord
+import { draftButton } from './_brouillon.js'; // 3.2 (lot 10, MJ3) : brouillon de session avec Claude
 
 const TABS = [['plans', 'scn.tab.plans', 'mjChecklist'], ['live', 'scn.tab.live', 'flame'], ['clues', 'scn.tab.clues', 'search']];
 const tabOf = (ctx) => (ctx.route.id === 'live' || ctx.route.id === 'clues' ? ctx.route.id : ctx.route.id ? 'plan' : 'plans');
@@ -45,7 +47,8 @@ function listPage(ctx) {
   const q = ctx.use(plansKey(ctx, all));
   if (denied(q)) return gmOnly(ctx);
   const btn = `<button type="button" class="btn primary" data-a="sc-new">${ctx.icon('plus')}<span>${th('scn.new')}</span></button>`;
-  const top = `${head(ctx, 'nav.scenes', 'scn.intro', btn)}${tabs(ctx, 'plans')}`;
+  const draft = draftButton(ctx);
+  const top = `${head(ctx, 'nav.scenes', 'scn.intro', btn + draft.btn)}${draft.why}${tabs(ctx, 'plans')}`;
   if (q.loading && !q.data) return top + skel(3);
   if (q.error) return top + errBox(ctx, q.error);
   const d = q.data;
@@ -127,7 +130,9 @@ function planPage(ctx) {
       ${closed ? `<button type="button" class="btn" data-a="sc-op" data-op="reopen" data-plan="${esc(p.id)}">${ctx.icon('undo')}<span>${th('scn.reopen')}</span></button>` : `<button type="button" class="btn ghost" data-a="sc-close">${ctx.icon('check')}<span>${th('scn.close')}</span></button>`}
       ${p.mine ? `<button type="button" class="btn ghost danger" data-a="sc-plan-del">${ctx.icon('trash')}<span>${th('scn.delPlan')}</span></button>` : ''}
     </div>`;
-  return `${back}${header}${conduct}<section class="stack tight" data-key="scs" aria-labelledby="sc-s-h"><div class="row between"><h2 id="sc-s-h" class="mj-h2">${th('scn.scenes')}</h2>${n > 1 ? `<span class="small muted">${th('scn.reorderHint')}</span>` : ''}</div>${scenes}${add}</section>${clues}${notes}${foot}`;
+  // 3.2 (lot 10, MJ7) : marques ouvertes du carnet de bord (sessions passées), à ajouter au plan
+  const carried = closed ? '' : carriedBlock(ctx, p);
+  return `${back}${header}${conduct}<section class="stack tight" data-key="scs" aria-labelledby="sc-s-h"><div class="row between"><h2 id="sc-s-h" class="mj-h2">${th('scn.scenes')}</h2>${n > 1 ? `<span class="small muted">${th('scn.reorderHint')}</span>` : ''}</div>${scenes}${add}</section>${carried}${clues}${notes}${foot}`;
 }
 
 // ------------------------------------------------------------ indices à placer
@@ -475,5 +480,21 @@ export default {
     },
     'sc-place': (el, ctx) => { const c = (ctx.store.get(cluesKey(ctx))?.items || []).find((x) => x.id === el.dataset.id); if (c) placeSheet(ctx, c); },
     'sc-slip': (el, ctx) => openSlip(ctx, el.dataset.plan),
+    // 3.2 (lot 10, MJ7) : une marque du carnet de bord devient une scène du plan (la marque reste ouverte, « dans ce plan »)
+    'lgb-to-plan': async (el, ctx) => {
+      const p = curPlan(ctx);
+      const x = (ctx.store.get(logbookKey(ctx))?.carried || []).find((i) => i.id === el.dataset.id);
+      if (!p || !x || p.scenes.length >= LIMITS.scenes) return;
+      const kind = ctx.t('lgb.k.' + x.kind);
+      const title = (x.text || kind).slice(0, LIMITS.title);
+      const notes = `${ctx.t('lgb.sceneNote', { kind })}${x.userName ? ` ${ctx.t('lgb.for', { name: x.characterName || x.userName })}` : ''}`;
+      el.disabled = true;
+      try {
+        await savePlan(ctx, p, { scenes: [...p.scenes.map(rawScene), { title, hook: '', place: null, npcs: [], encounters: [], handouts: [], clues: [], notes, minutes: 0, ambiance: null }] });
+        await ctx.api.patch(ctx.path(`/logbook/${encodeURIComponent(x.id)}`), { planId: p.id }, { queue: false, label: 'logbook' });
+        refreshLogbook(ctx);
+        ctx.toast(ctx.t('lgb.toPlanDone', { title }), { type: 'ok' });
+      } finally { if (el.isConnected) el.disabled = false; }
+    },
   },
 };

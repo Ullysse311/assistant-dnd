@@ -4,6 +4,7 @@
    [[entry:ID]], auteur et « publié par », liens et liens retour (« cité dans… »), témoignages signés, encart
    « Ce que je sais en privé », commentaires, votes (rumeurs, théories, citations), historique (différences,
    restauration), édition collaborative avec gestion du conflit 409, corbeille et modération du MJ. */
+import { sendButton, LIB_SOURCE_TYPES } from './_bibliotheque.js'; // 3.2 (MJ6) : « Envoyer à ma bibliothèque » (MJ)
 import { fieldHtml, copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { app } from '../core/app.js';
@@ -424,6 +425,7 @@ function pageView(ctx, id) {
       <button type="button" class="btn" data-a="wk-history">${icon('wkHistory')}<span>${th('wiki.history')}</span>${e.revisionCount ? ` <span class="pill line">${e.revisionCount}</span>` : ''}</button>
       ${VOTED.has(e.type) && e.visibility === 'group' ? W.voteHtml(ctx, e, e.votes, { down: e.type !== 'quote' }) : ''}
       ${e.type === 'item' && !ed ? itemActionsHtml(ctx, e) : ''}
+      ${LIB_SOURCE_TYPES[e.type] && !e.deletedAt && !ed ? sendButton(ctx, LIB_SOURCE_TYPES[e.type], e.id, e.title, { small: false }) : ''}
       ${home !== 'wiki' ? `<a class="btn ghost" href="${esc(W.viewHref(ctx, home))}">${icon(W.typeIcon(e.type))}<span>${esc(W.viewTitle(home))}</span></a>` : ''}
     </div>`;
   const head = `<header class="wk-head" data-key="head" data-vt="e-${esc(e.id)}">

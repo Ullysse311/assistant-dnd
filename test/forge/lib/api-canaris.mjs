@@ -187,6 +187,21 @@ export async function semer(m, f) {
     const b = ok(await c.mj.post(`${C}/pendant`, { lang: 'fr' }), 'pendant ce temps (brouillon)');
     ok(await c.mj.post(`${C}/pendant/${b.entry?.id || b.brouillon?.id || b.id}/publier`, {}), 'pendant ce temps (publié)');
   }
+  // 3.2 (lot 10, mj-carnet) : la bibliothèque du MJ est propre à son COMPTE (ni le second MJ, ni un joueur, ni un autre
+  // compte ne la lisent, MJ6) ; le carnet de bord est aux MJ de la campagne (MJ7) ; une quête personnelle gardée
+  // privée par le joueur ne sort ni par les projecteurs (MJ8) ni par « Claude lira… » du brouillon (MJ3)
+  k = canari('biblio', 'élément de la bibliothèque personnelle du MJ', ['mj']);
+  {
+    const { newId, now } = await m.imp('server/lib/ids.js');
+    const id = newId();
+    m.ctx.db.prepare("INSERT INTO gm_library (id, owner_id, kind, title, ruleset, data, source_campaign, source_ref, version, created_at, updated_at) VALUES (?, ?, 'npc', ?, NULL, ?, NULL, NULL, 1, ?, ?)")
+      .run(id, m.comptes.mj.id, `Mentor ${k.jeton}`, JSON.stringify({ fields: {}, body: `Secret ${k.jeton}` }), now(), now());
+    k.refs.library = id;
+  }
+  k = canari('carnet', 'marque du carnet de bord du MJ', MJS);
+  k.refs.logbook = ok(await c.mj.post(`${C}/logbook`, { kind: 'promise', text: `Promesse ${k.jeton}`, userId: m.comptes.joueur.id }), k.lieu).id;
+  k = canari('queteperso', 'quête personnelle gardée privée par le joueur', ['joueur']);
+  k.refs.entries = (await entree('joueur', { type: 'quest', title: `Quête ${k.jeton}`, body: k.jeton, visibility: 'private', data: { status: 'open', personal: true, participants: [m.comptes.joueur.id] } }, k.lieu)).id;
   // bilan de sécurité : mot anonyme (lu par les MJ, jamais relié à son auteur)
   // (soirée jetable terminée où le joueur était présent)
   // une seule réponse : sous le seuil d'anonymat (2), personne ne la lit, le MJ non plus
@@ -259,7 +274,7 @@ export async function semer(m, f) {
 
 const GET_VARIANTES = (d0) => (d0.variantes ? d0.variantes.map((v) => ({ ...d0, variantes: undefined, ...v })) : [d0]);
 /** Segment de chemin → genre de référence d'un canari (identifiants devinés). */
-const SEGMENTS = { entries: 'entries', characters: 'characters', assets: 'assets', 'roll-requests': 'roll-requests', gifts: 'gifts', combats: 'combats', homebrew: 'homebrew', expeditions: 'expeditions', scenes: 'entries', notes: 'entries', items: 'entries', followers: 'entries', polls: 'entries', sessions: 'entries', documents: 'entries', morceaux: 'entries' };
+const SEGMENTS = { entries: 'entries', characters: 'characters', assets: 'assets', 'roll-requests': 'roll-requests', gifts: 'gifts', combats: 'combats', homebrew: 'homebrew', expeditions: 'expeditions', scenes: 'entries', notes: 'entries', items: 'entries', followers: 'entries', polls: 'entries', sessions: 'entries', documents: 'entries', morceaux: 'entries', library: 'library', logbook: 'logbook' };
 
 /** Moisson HTTP (routes GET déclarées, identifiants devinés, recherche) pour chaque acteur. */
 async function moissonGet(m, f, canaris, det, { routes, decl }) {

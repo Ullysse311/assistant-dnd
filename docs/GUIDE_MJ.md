@@ -131,6 +131,17 @@ Dans une campagne en SRD 5.1, Level Up A5E ou Black Flag, la **création guidée
 
 Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
 
+### Ma bibliothèque (3.2)
+<!-- aide: bibliotheque -->
+
+**MJ → Bibliothèque** : tes monstres et objets maison, tes PNJ, tes pièges maison et tes cartes, gardés **dans ton compte**, hors de toute campagne. Personne d'autre ne la voit : ni les autres MJ, ni les joueurs, ni l'administrateur depuis l'appli.
+
+- **Envoyer à ma bibliothèque** : sur la fiche d'un PNJ, d'une carte ou d'un piège maison dans le wiki, ou dans **Réglages → Campagne → Contenu maison** pour un monstre ou un objet. **Envoyer depuis cette campagne** (en haut de Ma bibliothèque) liste tout ce que tu peux envoyer d'ici. Une copie part dans ta bibliothèque, avec le portrait ou l'image de la carte ; rien ne change dans la campagne. Envoyer de nouveau le même élément met ta copie à jour (**Mettre à jour**) au lieu d'en faire une deuxième. Une campagne archivée peut encore envoyer.
+- **Reprendre ici** : copie l'élément dans la campagne ouverte. Un monstre ou un objet arrive en brouillon dans le contenu maison, un PNJ ou une carte en « Moi seul », un piège maison visible des MJ : publie-les quand tu veux. Si l'élément vient d'une campagne qui joue avec une autre version des règles, l'appli le dit avant de copier : la copie garde ses valeurs, relis-la.
+- **Renommer** et **Supprimer** ne touchent que ta bibliothèque, jamais les campagnes où tu as repris l'élément.
+
+Ta bibliothèque garde 500 éléments et 64 Mo d'images au plus. Supprimer ton compte l'efface.
+
 ### La corbeille de la campagne
 <!-- aide: corbeille -->
 
@@ -254,6 +265,35 @@ Le **Bilan de la session** montre aussi aux MJ, et à eux seuls, les scènes jou
 - Depuis la carte d'une expédition, **Plan de session** ouvre les plans de l'expédition.
 
 Le module **Plan de session en scènes** s'éteint dans **Réglages → Modules**.
+
+### Brouillon de session avec Claude (3.2)
+<!-- aide: brouillon -->
+
+Dans **MJ → Scènes**, **Brouillon avec Claude** te propose le plan de la prochaine session, en trois à six scènes. Le bouton est grisé, avec sa raison, quand l'IA n'est pas disponible : aucune clé IA (l'administrateur, ou toi dans tes réglages, peut en ajouter une) ou Claude éteint dans **Réglages → Modules**.
+
+- La feuille dit d'abord **ce que Claude lira**, avec tes droits de MJ : le résumé de la dernière session terminée, les quêtes ouvertes, les indices pas encore trouvés, les marques du carnet de bord à reprendre et les joueurs restés dans l'ombre. Ce qu'un joueur garde privé n'y est jamais. C'est le serveur qui rassemble tout cela : l'appli n'envoie que ta consigne.
+- Écris une **consigne** si tu veux (« une session courte, centrée sur le port »), puis **Proposer un plan**.
+- Le brouillon montre chaque scène : titre, accroche, durée, lieu, PNJ et indices reliés (seulement des fiches qui existent), et tes notes. Change le titre du plan si tu veux.
+- **Rien n'est créé tant que tu n'as pas choisi Garder.** **Garder** crée le plan (« Moi seul ») et l'ouvre : complète-le comme un autre. **Autre proposition** redemande ; **Annuler** ferme sans rien garder.
+
+Chaque demande compte dans le suivi et les quotas de l'IA, comme les autres usages de Claude.
+
+### Carnet de bord en direct (3.2)
+<!-- aide: carnet-de-bord -->
+
+Le panneau **Carnet de bord** de l'écran du MJ (à ajouter depuis **Disposition** s'il n'y est pas) note la session pendant qu'elle se joue. Il est visible des MJ de la campagne seulement.
+
+- Le **chronomètre** suit la session en cours (les pauses ne comptent pas) ; chaque marque garde le moment où tu l'as prise.
+- Écris quelques mots, choisis au besoin **Pour qui** (un joueur ou son personnage), puis un bouton : **À reprendre**, **Idée**, **Promesse** (faite à un joueur), **A brillé** (le joueur choisi a eu son moment ; pas besoin de texte) ou **Note**.
+- **Fait** range une marque ; **Rouvrir** la ressort ; la corbeille la supprime.
+- Les marques **À reprendre**, **Idée** et **Promesse** encore ouvertes reviennent dans le plan de la session suivante, sous **Du carnet de bord** (**MJ → Scènes**, dans le plan). **Ajouter au plan** en fait une scène du plan ; **Fait** la retire.
+
+### Équilibre des projecteurs (3.2)
+<!-- aide: projecteurs -->
+
+**MJ → Projecteurs** montre, pour chaque joueur et pour les dernières sessions jouées (2, 4 ou 8), qui a eu la lumière : les fois où il **a brillé** (tes marques du carnet de bord), ses lignes au fil, les jets que tu lui as demandés et ceux qu'il a lancés, le temps de ses tours de combat, et ses quêtes personnelles en attente. Les joueurs sont rangés par ordre alphabétique : ce n'est pas un classement, et les joueurs ne le voient jamais.
+
+Un joueur nettement sous la moyenne des présents est **dans l'ombre** pour cette session. Resté dans l'ombre deux sessions de suite, il déclenche une **alerte douce** ici et dans le carnet de bord : de quoi penser à une scène pour son personnage. **Comment c'est compté** détaille le calcul. Ce qu'un joueur garde privé (ligne privée, jet secret, quête personnelle privée) ne compte pas, et les demandes de jet s'effacent 12 heures après leur clôture : pour une session plus ancienne, seuls les jets lancés restent.
 
 ## 3. Le combat
 <!-- aide: combat rencontres -->

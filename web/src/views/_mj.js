@@ -49,6 +49,11 @@ Object.assign(P, {
   mjNext: 'M6 5l8 7-8 7zM17 5v14',
   mjPrev: 'M18 5l-8 7 8 7zM7 5v14',
   mjChecklist: 'M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9',
+  // 3.2 (lot 10, mj-carnet) : bibliothèque du MJ, carnet de bord, projecteurs, brouillon de session
+  mjShelf: 'M3 20h18M5 5h3v15H5zM9 7h3v13H9zM14.6 6.4l2.9-.8 3.4 13.6-2.9.8z',
+  mjLogbook: 'M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2zM6 19a2 2 0 0 1 2-2h11M10 7h6M10 11h4',
+  mjSpot: 'M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M8 14a4 4 0 1 1 8 0v2H8zM9 19h6M10 21h4',
+  mjDraft: 'M5 4h10l4 4v12H5zM14 4v5h5M8 13h3M8 17h6M16 12l1.5-1.5',
 });
 /** Icônes des succès du serveur (noms du service) → nos dessins. */
 export const ACH_ICONS = { calendar: 'calendar', scroll: 'scroll', flame: 'flame', paw: 'mjPaw', coins: 'mjCoins', quote: 'mjQuote', skull: 'mjSkull', d20: 'mjD20', compass: 'mjCompass' };

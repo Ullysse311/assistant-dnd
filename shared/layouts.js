@@ -32,7 +32,8 @@ export { LIMITS, TYPE_RE, cleanIdList, moveInList };
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 /** Panneaux de l'écran du MJ, dans l'ordre de l'écran par défaut (tous en « petit » : trois colonnes au PC). */
 // 3.0 (lot 4, MJ1) : « regie », régie de l'écran de table (miniature à la demande, file, écran noir, minuteur)
-export const ECRAN_MJ_PANELS = ['init', 'party', 'scene', 'rolls', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'regie', 'srd'];
+// 3.2 (lot 10, MJ7) : « log », le carnet de bord de la session (chronomètre, marques rapides)
+export const ECRAN_MJ_PANELS = ['init', 'party', 'scene', 'rolls', 'tools', 'time', 'inbox', 'reveals', 'enc', 'prep', 'tv', 'regie', 'srd', 'log'];
 
 /** Grille libre (3.0, UX3) : douze colonnes ; bornes d'une place (ligne de départ, hauteur, largeur minimale). La
  *  logique de placement est dans shared/grille-libre.js (chargée avec l'écran du MJ, pas avec le socle). */
