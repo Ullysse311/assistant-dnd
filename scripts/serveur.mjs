@@ -25,6 +25,14 @@
 //        --oui                    lance sans poser la question
 //   node scripts/serveur.mjs essai --etat                où en est l'environnement d'essai ; ne modifie rien
 //   node scripts/serveur.mjs essai --effacer [--oui]     arrête l'essai et efface sa copie des données, son image et son adresse
+//   node scripts/serveur.mjs continu --verifier          (3.2) sauvegarde continue de la base (un relevé du journal par minute) :
+//        --appliquer [--oui]      l'allume (coupée par défaut) ; --retirer [--effacer] [--oui] l'éteint (et efface le journal)
+//   node scripts/serveur.mjs cle --creer [--fichier F]   (3.2) crée la clé qui chiffre les copies arrivées sur cet ordinateur
+//        (AES-256-GCM ; à déclarer dans « chiffrement » de la configuration ; elle ne quitte jamais cet ordinateur)
+//   node scripts/serveur.mjs deposer <archive.tar.gz>    (3.2) dépose l'archive sur le serveur : Réglages → Administration → Mise à
+//        jour montre ses notes et la commande exacte à lancer (rien n'est lancé)
+//   node scripts/serveur.mjs durcir --verifier           (3.2) durcissement du serveur : mises à jour de sécurité, pare-feu,
+//        protection SSH, image à jour, dépendances ; ne modifie rien. --appliquer [--image-hebdo] [--oui] / --retirer [--oui]
 //   option commune : --config <fichier>  (défaut : ~/.grimoire-deploy.json ; modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6)
 //
 // Déroulement de « deployer » : vérifications (archive, serveur, OVH) → instantané du VPS → envoi de l'archive (empreinte
@@ -44,6 +52,7 @@ import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chargerCle, chiffrerFichier, dechiffrerFichier, empreinteTexte, nouvelleCle, SUFFIXE as SUFFIXE_CHIFFRE, ErreurChiffre } from './chiffre.mjs';
 
 export const CONFIG_DEFAUT = path.join(os.homedir(), '.grimoire-deploy.json');
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -125,6 +134,8 @@ export function lireConfig(texte, source = 'configuration') {
     garder: lireGarder(c.garder, source),
     ssh: typeof c.ssh === 'string' && c.ssh.trim() ? c.ssh : 'ssh',
     ovh,
+    // 3.2 (SV2) : fichier de la clé qui chiffre les copies arrivées sur cet ordinateur (null : copies en clair)
+    chiffrement: typeof c.chiffrement === 'string' && c.chiffrement.trim() ? developperChemin(c.chiffrement) : null,
   };
 }
 
@@ -580,6 +591,12 @@ export async function copierSauvegarde(ctx, quoi = 'derniere') {
   if (r.code !== 0 || !m) throw new Arret(`Sauvegarde introuvable sur le serveur : ${erreurSsh(r)}`);
   const [, taille, empreinte, chemin] = m;
   const dest = path.join(config.sauvegardes, path.posix.basename(chemin));
+  const cle = cleCopies(ctx);
+  // copie chiffrée déjà là (écrite d'un coup, par renommage : présente = complète)
+  if (cle && fs.existsSync(dest + SUFFIXE_CHIFFRE)) {
+    log.ok(`Sauvegarde déjà copiée (chiffrée) : ${dest + SUFFIXE_CHIFFRE}`);
+    return { chemin, local: dest + SUFFIXE_CHIFFRE, deja: true, octets: Number(taille), sha256: empreinte, chiffree: true };
+  }
   if (fs.existsSync(dest) && sha256(fs.readFileSync(dest)) === empreinte) {
     log.ok(`Sauvegarde déjà copiée : ${dest}`);
     return { chemin, local: dest, deja: true, octets: Number(taille), sha256: empreinte };
@@ -592,16 +609,72 @@ export async function copierSauvegarde(ctx, quoi = 'derniere') {
     fs.rmSync(part, { force: true });
     throw new Arret(`Copie de la sauvegarde incomplète (empreinte différente${d.code ? ` ; ${erreurSsh(d)}` : ''}) : rien n’a été gardé. Relance la commande.`);
   }
+  if (cle) {
+    // 3.2 (SV2) : la copie reste chiffrée sur cet ordinateur (AES-256-GCM) ; le fichier en clair est effacé
+    try { await chiffrerFichier(part, dest + SUFFIXE_CHIFFRE, cle); } finally { fs.rmSync(part, { force: true }); }
+    log.ok(`Sauvegarde copiée, empreinte vérifiée, chiffrée : ${dest + SUFFIXE_CHIFFRE} (${formatOctets(d.octets)})`);
+    return { chemin, local: dest + SUFFIXE_CHIFFRE, deja: false, octets: d.octets, sha256: empreinte, chiffree: true };
+  }
   fs.renameSync(part, dest);
   log.ok(`Sauvegarde copiée, empreinte vérifiée : ${dest} (${formatOctets(d.octets)})`);
   return { chemin, local: dest, deja: false, octets: d.octets, sha256: empreinte };
+}
+
+/** Clé de chiffrement des copies (3.2, SV2), lue une fois ; null sans « chiffrement » dans la configuration. */
+export function cleCopies(ctx) {
+  if (ctx.cle !== undefined) return ctx.cle;
+  if (!ctx.config.chiffrement) { ctx.cle = null; return null; }
+  try { ctx.cle = chargerCle(ctx.config.chiffrement); } catch (e) { throw new Arret(e.message, 2); }
+  return ctx.cle;
+}
+
+// ---------------------------------------------------------------- journal continu (3.2, SV2)
+export const DOSSIER_CONTINU = 'continu';
+const FICHIER_CONTINU = /^(\d{8}-\d{6})\/(base\.db\.gz|seg-\d{8}-\d{6}(?:-\d{1,3})?\.gdgw)$/;
+export const CONTINU_JOURS_ICI = 7;
+
+/**
+ * Rapatrie ici les fichiers du journal continu qui manquent (empreinte vérifiée ; chiffrés si une clé est configurée),
+ * puis retire les chaînes de plus de 7 jours. Rend { copies, deja, retirees }. Sans journal sur le serveur : rien.
+ */
+export async function copierContinu(ctx) {
+  const { config, log } = ctx;
+  const r = await ctx.ssh.lancer(commandeDistante(config, 'continu-liste'), { entree: ctx.script() });
+  if (r.code !== 0) throw new Arret(`Liste du journal continu impossible : ${erreurSsh(r)}`);
+  const fichiers = [...r.stdout.matchAll(/^@@CONTINU (\d+) ([0-9a-f]{64}) (\S+)$/gm)].map((m) => ({ octets: Number(m[1]), sha256: m[2], rel: m[3] })).filter((f) => FICHIER_CONTINU.test(f.rel));
+  const cle = cleCopies(ctx);
+  const racine = path.join(config.sauvegardes, DOSSIER_CONTINU);
+  let copies = 0;
+  let deja = 0;
+  for (const f of fichiers) {
+    const dest = path.join(racine, ...f.rel.split('/'));
+    if (fs.existsSync(dest) || fs.existsSync(dest + SUFFIXE_CHIFFRE)) { deja++; continue; }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const part = `${dest}.part`;
+    const d = await ctx.ssh.lancer(commandeDistante(config, 'lire-continu', f.rel), { entree: ctx.script(), versFichier: part });
+    if (d.code !== 0 || d.sha256 !== f.sha256 || d.octets !== f.octets) { fs.rmSync(part, { force: true }); throw new Arret(`Copie du journal continu incomplète (${f.rel}) : relance la copie.`); }
+    if (cle) { try { await chiffrerFichier(part, dest + SUFFIXE_CHIFFRE, cle); } finally { fs.rmSync(part, { force: true }); } } else fs.renameSync(part, dest);
+    copies++;
+  }
+  const limite = ctx.maintenant() - CONTINU_JOURS_ICI * JOUR_MS;
+  const retirees = [];
+  if (fs.existsSync(racine)) {
+    for (const n of fs.readdirSync(racine)) {
+      const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(n);
+      if (!m || Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) >= limite) continue;
+      fs.rmSync(path.join(racine, n), { recursive: true, force: true });
+      retirees.push(n);
+    }
+  }
+  if (copies) log.ok(`Journal continu : ${copies} fichier(s) copié(s)${cle ? ', chiffrés' : ''} dans ${racine}.`);
+  return { copies, deja, retirees, fichiers: fichiers.length };
 }
 
 // ---------------------------------------------------------------- copie quotidienne vers cet ordinateur (2.2.1)
 export const ETAT_COPIE = '.grimoire-copie.json';
 export const JOURNAL_COPIE = 'copie.log';
 export const TACHE = 'Grimoire - copie des sauvegardes';
-const NOM_COPIE = /^grimoire-(\d{8})-(\d{6})(?:-\d{1,3})?\.tar\.gz$/;
+const NOM_COPIE = /^grimoire-(\d{8})-(\d{6})(?:-\d{1,3})?\.tar\.gz(?:\.chiffre)?$/;
 const JOUR_MS = 86_400_000;
 export const TEST_TOUS_LES_JOURS = 30;
 
@@ -719,9 +792,17 @@ export async function demarrerCopie(ctx, donnees, { delaiMs = 60_000 } = {}) {
  */
 export async function testerRestauration(ctx, fichier, { demarrer = true } = {}) {
   const debut = Date.now();
-  const res = { date: new Date(ctx.maintenant()).toISOString(), ok: false, archive: path.basename(fichier), version: null, counts: {}, migrations: null, uploads: null, secret: false, env: false, app: null, error: null };
+  const res = { date: new Date(ctx.maintenant()).toISOString(), ok: false, archive: path.basename(fichier).replace(/\.chiffre$/, ''), version: null, counts: {}, migrations: null, uploads: null, secret: false, env: false, app: null, error: null };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-test-restauration-'));
   try {
+    if (fichier.endsWith(SUFFIXE_CHIFFRE)) {
+      // 3.2 (SV2) : copie chiffrée, déchiffrée dans le dossier temporaire (effacé ensuite) avec la clé de cet ordinateur
+      const cle = cleCopies(ctx);
+      if (!cle) throw new Arret('Copie chiffrée, mais aucune clé dans la configuration (« chiffrement »).');
+      const clair = path.join(tmp, 'archive.tar.gz');
+      try { await dechiffrerFichier(fichier, clair, cle); } catch (e) { throw e instanceof ErreurChiffre ? new Arret(e.message) : e; }
+      fichier = clair;
+    }
     extraireTarGz(fs.readFileSync(fichier), tmp);
     const manifeste = fs.existsSync(path.join(tmp, 'MANIFEST.txt')) ? fs.readFileSync(path.join(tmp, 'MANIFEST.txt'), 'utf8') : '';
     res.version = /^version=(.*)$/m.exec(manifeste)?.[1]?.trim() || null;
@@ -782,6 +863,9 @@ export async function copieQuotidienne(ctx, { tester = false } = {}) {
     }
     if (retirees.length) log.ok(`Anciennes copies retirées : ${retirees.length}`);
   }
+  // 3.2 (SV2) : journal continu (s'il est allumé sur le serveur) ; un échec n'empêche pas la copie de la nuit
+  let continu = null;
+  try { continu = await copierContinu(ctx); } catch (e) { log.warn(`Journal continu non copié : ${e.message}`); }
   // test de restauration
   let test = null;
   const dernier = etat.dernierTest;
@@ -802,9 +886,9 @@ export async function copieQuotidienne(ctx, { tester = false } = {}) {
     note = r.code === 0 && /@@COPIE ok/.test(r.stdout);
     if (!note) log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${erreurSsh(r)}`);
   } catch (e) { log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${e.message}`); }
-  journal(`copie ${path.basename(copie.local)}${copie.deja ? ' (déjà là)' : ''}${retirees.length ? ` ; retirées ${retirees.length}` : ''}${test ? ` ; test de restauration ${resumeTest(test)}` : ''}${note ? '' : ' ; repère non noté sur le serveur'}`);
+  journal(`copie ${path.basename(copie.local)}${copie.deja ? ' (déjà là)' : ''}${continu?.copies ? ` ; journal continu ${continu.copies}` : ''}${retirees.length ? ` ; retirées ${retirees.length}` : ''}${test ? ` ; test de restauration ${resumeTest(test)}` : ''}${note ? '' : ' ; repère non noté sur le serveur'}`);
   if (test && !test.ok) throw new Arret(`Test de restauration en échec : ${test.error}`);
-  return { copie, retirees, test, note };
+  return { copie, retirees, test, note, continu };
 }
 
 /** Texte PowerShell qui (ré)installe la tâche planifiée Windows de la copie quotidienne (pur : testé). */
@@ -1394,6 +1478,112 @@ export async function essai(ctx, fichier, options = {}) {
   return { archive, plan, adresse: maj.reperes.ESSAI_ADRESSE || null, tunnel: commandeTunnel(config), journal: maj.journal };
 }
 
+// ---------------------------------------------------------------- 3.2 : commandes de l'hôte (--verifier, puis --appliquer / --retirer)
+/** Action d'hôte : --verifier (lecture seule) par défaut ; --appliquer et --retirer seulement après OUI (ou --oui). */
+export function actionHote(o) {
+  const n = ['verifier', 'appliquer', 'retirer'].filter((k) => o[k]);
+  if (n.length > 1) throw new Arret('--verifier, --appliquer ou --retirer : un seul à la fois.', 2);
+  return n[0] || 'verifier';
+}
+
+/** Lance une commande d'hôte (deploy/continu.sh, deploy/durcir.sh) par serveur-distant.sh et affiche sa sortie. */
+async function commandeHote(ctx, mode, action, extra, { question, oui }) {
+  const { log, config } = ctx;
+  if (action !== 'verifier') {
+    log.brut(question);
+    if (!oui && !(await ctx.confirmer(`Tape OUI pour lancer « ${mode} --${action} » sur ${config.utilisateur}@${config.hote} : `))) throw new Arret('Annulé : rien n’a été modifié.', 3);
+  }
+  const lignes = [];
+  const r = await ctx.ssh.lancer(commandeDistante(config, mode, `--${action}`, ...(extra ? [extra] : [])), {
+    entree: ctx.script(),
+    surLigne: (l) => { const x = l.replace(ANSI, ''); lignes.push(x); if (!x.startsWith('@@') && !/^[a-z_]+=/.test(x)) log.brut(`   │ ${x}`); },
+  });
+  if (r.code !== 0) throw new Arret(`« ${mode} --${action} » a échoué sur le serveur : ${erreurSsh(r)}`);
+  return { lignes, etat: lireEtat(lignes.join('\n').replace(/@@(CONTINU|DURCIR)\b/, '@@ETAT')) };
+}
+
+/** Sauvegarde continue (SV2) : état, allumer, éteindre (deploy/continu.sh sur le serveur). */
+export async function continu(ctx, o = {}) {
+  const action = actionHote(o);
+  const q = action === 'appliquer'
+    ? 'Allumer la sauvegarde continue : première copie de la base, puis un relevé du journal par minute (tâche /etc/cron.d/grimoire-continu). Le site n’est pas interrompu.'
+    : `Éteindre la sauvegarde continue (tâche retirée)${o.effacer ? ' ET effacer le journal déjà fait' : ' ; le journal déjà fait est gardé'}.`;
+  return commandeHote(ctx, 'continu', action, action === 'retirer' && o.effacer ? '--effacer' : null, { question: q, oui: o.oui });
+}
+
+/**
+ * Dépendances analysées (SV4) : npm audit du verrou de CE dépôt (la version qu'on déploie), sur cet ordinateur ; rend
+ * { ok, vulnerabilites: { critical, high, moderate, low }, erreur }. Hors ligne : erreur, sans bloquer.
+ */
+export async function auditDependances(racine = path.resolve(ICI, '..')) {
+  return new Promise((resolve) => {
+    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    let p;
+    try { p = spawn(npm, ['audit', '--omit=dev', '--json', '--package-lock-only'], { cwd: racine, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: process.platform === 'win32' }); } catch (e) { resolve({ ok: false, erreur: e.message }); return; }
+    const out = [];
+    p.stdout.on('data', (b) => out.push(b));
+    p.on('error', (e) => resolve({ ok: false, erreur: e.message }));
+    p.on('close', () => {
+      try {
+        const j = JSON.parse(Buffer.concat(out).toString('utf8'));
+        if (j.error) { resolve({ ok: false, erreur: j.error.summary || j.error.code || 'npm audit' }); return; }
+        const v = j.metadata?.vulnerabilities || {};
+        resolve({ ok: true, vulnerabilites: { critical: v.critical || 0, high: v.high || 0, moderate: v.moderate || 0, low: v.low || 0 } });
+      } catch { resolve({ ok: false, erreur: 'réponse de npm audit illisible (hors ligne ?)' }); }
+    });
+  });
+}
+
+/** Durcissement de l'hôte (SV4) : rapport (lecture seule) ; --appliquer / --retirer après OUI. */
+export async function durcir(ctx, o = {}) {
+  const action = actionHote(o);
+  const q = action === 'appliquer'
+    ? `Durcir le serveur : mises à jour de sécurité automatiques, fail2ban pour SSH, pare-feu (ports SSH, 80 et 443 ; SSH autorisé AVANT l’activation)${o['image-hebdo'] ? ', reconstruction de l’image chaque dimanche à 5 h 30 (retour automatique si la santé échoue)' : ''}. La configuration de SSH n’est jamais modifiée ; tout se défait par durcir --retirer.`
+    : 'Défaire exactement ce que durcir --appliquer a fait (règles du pare-feu ajoutées, fichiers créés ; pare-feu remis dans son état d’avant).';
+  const r = await commandeHote(ctx, 'durcir', action, action === 'appliquer' && o['image-hebdo'] ? '--image-hebdo' : null, { question: q, oui: o.oui });
+  if (action === 'verifier') {
+    const a = await (ctx.audit || auditDependances)();
+    if (!a.ok) ctx.log.warn(`Dépendances : analyse impossible (${a.erreur}) ; relance avec le réseau.`);
+    else {
+      const v = a.vulnerabilites;
+      const n = v.critical + v.high;
+      (n ? ctx.log.warn : ctx.log.ok)(`Dépendances de cette version (npm audit, production) : ${v.critical} critique(s), ${v.high} élevée(s), ${v.moderate} moyenne(s), ${v.low} faible(s).`);
+    }
+    r.audit = a;
+  }
+  return r;
+}
+
+/** Dépose une archive de version sur le serveur, là où Réglages → Administration → Mise à jour la voit (3.2, AD2). */
+export async function deposer(ctx, fichier) {
+  const archive = lireFichierArchive(fichier, 'deposer');
+  ctx.log.ok(`Archive ${archive.fichier} : Grimoire ${archive.version}.`);
+  const distant = await envoyerArchive(ctx, fichier, archive);
+  const r = await ctx.ssh.lancer(commandeDistante(ctx.config, 'deposer', distant), { entree: ctx.script() });
+  const m = /@@DEPOSEE (\S+)/.exec(r.stdout);
+  if (r.code !== 0 || !m) throw new Arret(`Dépôt impossible : ${erreurSsh(r)}`);
+  ctx.log.ok(`Déposée : ${m[1]}. Réglages → Administration → Mise à jour montre ses notes et la commande à lancer.`);
+  return { archive, chemin: m[1] };
+}
+
+/** Crée la clé de chiffrement des copies sur cet ordinateur (jamais affichée, jamais envoyée). */
+export function creerCle(ctx, fichier) {
+  const f = path.resolve(developperChemin(fichier));
+  if (fs.existsSync(f)) {
+    let e = '?';
+    try { e = empreinteTexte(chargerCle(f)); } catch { /* illisible */ }
+    throw new Arret(`Une clé existe déjà : ${f} (empreinte ${e}). Elle n’est jamais remplacée : sans elle, les copies déjà chiffrées seraient perdues.`, 2);
+  }
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const cle = nouvelleCle();
+  fs.writeFileSync(f, `${cle}\n`, { mode: 0o600, flag: 'wx' });
+  const empreinte = empreinteTexte(chargerCle(f));
+  ctx.log.ok(`Clé créée : ${f} (empreinte ${empreinte}).`);
+  ctx.log.brut(`  Ajoute « "chiffrement": "${fichier}" » à ta configuration (${CONFIG_DEFAUT}) : les copies suivantes arriveront chiffrées.`);
+  ctx.log.brut('  Garde une copie de ce fichier ailleurs (gestionnaire de mots de passe, clé USB) : sans lui, les copies chiffrées sont illisibles.');
+  return { fichier: f, empreinte };
+}
+
 // ---------------------------------------------------------------- ligne de commande
 function aide() {
   const lignes = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/).slice(1);
@@ -1424,6 +1614,12 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
         etat: { type: 'boolean' },
         effacer: { type: 'boolean' },
         adresse: { type: 'string' },
+        verifier: { type: 'boolean' },
+        appliquer: { type: 'boolean' },
+        retirer: { type: 'boolean' },
+        'image-hebdo': { type: 'boolean' },
+        creer: { type: 'boolean' },
+        fichier: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -1433,8 +1629,15 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
   const { values: o, positionals } = parsed;
   const [commande, ...reste] = positionals;
   if (o.help || !commande) { console.log(aide()); return o.help ? 0 : 2; }
-  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie', 'essai', 'retour'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
+  if (!['etat', 'deployer', 'sauvegarde', 'suivre', 'copie', 'essai', 'retour', 'continu', 'cle', 'durcir', 'deposer'].includes(commande)) throw new Arret(`Commande inconnue : ${commande}\n\n${aide()}`, 2);
   const fichierConfig = o.config ? path.resolve(o.config) : CONFIG_DEFAUT;
+  if (commande === 'cle') {
+    // la clé se crée sans configuration ni serveur (aucune connexion)
+    if (!o.creer) throw new Arret('cle --creer [--fichier chemin] : crée la clé de chiffrement des copies.', 2);
+    const conf = fs.existsSync(fichierConfig) ? lireConfig(fs.readFileSync(fichierConfig, 'utf8'), fichierConfig) : null;
+    creerCle({ log: journalConsole() }, o.fichier || conf?.chiffrement || '~/.grimoire-cle-sauvegardes');
+    return 0;
+  }
   if (!fs.existsSync(fichierConfig)) throw new Arret(`Configuration introuvable : ${fichierConfig} (modèle : docs/GUIDE_DEPLOIEMENT.md § 10.6).`, 2);
   const config = lireConfig(fs.readFileSync(fichierConfig, 'utf8'), fichierConfig);
   if (commande === 'copie' && (o.installer || o.desinstaller)) {
@@ -1455,6 +1658,9 @@ export async function main(argv = process.argv.slice(2), surcharges = {}) {
   else if (commande === 'sauvegarde') await copierSauvegarde(ctx, o.nouvelle ? 'nouvelle' : 'derniere');
   else if (commande === 'copie') await copieQuotidienne(ctx, { tester: !!o.tester });
   else if (commande === 'retour') await retour(ctx, o);
+  else if (commande === 'continu') await continu(ctx, o);
+  else if (commande === 'durcir') await durcir(ctx, o);
+  else if (commande === 'deposer') await deposer(ctx, reste[0] && path.resolve(reste[0]));
   else await suivre(ctx);
   return 0;
 }

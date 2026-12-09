@@ -15,6 +15,8 @@
 #   sudo /opt/grimoire/deploy/update.sh
 #   sudo /opt/grimoire/deploy/update.sh --archive /root/grimoire-0.2.0.tar.gz
 #   options : --no-backup (déconseillé)   --yes (sans question)   --classique (redémarrage, sans bascule)
+#             --reconstruire (3.2) : même code, image reconstruite avec les derniers correctifs de Node.js et de Debian
+#             (ni git pull ni archive ; c'est ce que lance la tâche hebdomadaire de deploy/durcir.sh --image-hebdo)
 # Pendant la fenêtre de retour :
 #   sudo /opt/grimoire/deploy/update.sh --retour     revient tout de suite à la version d'avant (sans redémarrage)
 #   sudo /opt/grimoire/deploy/update.sh --terminer   ferme la fenêtre maintenant (sinon : tout seul, à l'échéance)
@@ -29,7 +31,7 @@ set -euo pipefail
 usage() { print_header "${BASH_SOURCE[0]}"; }
 
 ARGS_INITIAUX=("$@")
-NEW_ARCHIVE='' DO_BACKUP=1 ASSUME_YES=0 ACTION=maj CLASSIQUE=0
+NEW_ARCHIVE='' DO_BACKUP=1 ASSUME_YES=0 ACTION=maj CLASSIQUE=0 RECONSTRUIRE=0
 while (($#)); do
   case $1 in
     --archive)
@@ -40,6 +42,7 @@ while (($#)); do
     --no-backup) DO_BACKUP=0 ;;
     --yes | -y) ASSUME_YES=1 ;;
     --classique) CLASSIQUE=1 ;;
+    --reconstruire) RECONSTRUIRE=1 ;;
     --retour) ACTION=retour ;;
     --terminer) ACTION=terminer ;;
     --etat) ACTION=etat ;;
@@ -49,6 +52,7 @@ while (($#)); do
   shift
 done
 export ASSUME_YES
+[[ $RECONSTRUIRE == 0 || -z $NEW_ARCHIVE ]] || die "--reconstruire et --archive ne vont pas ensemble."
 
 need_root
 detect_mode
@@ -214,6 +218,7 @@ bascule_terminer() {
   relais_retirer
   bascule_effacer
   v=$(app_version app)
+  VERSION_NOUVELLE=$v maj_noter termine
   ok "Fenêtre de retour fermée : Grimoire de la Guilde $v en service (service app)."
   # Caddy lui-même a changé (nouvelle image, Caddyfile modifié) : recréé maintenant (une à deux secondes)
   caddy_a_jour
@@ -256,6 +261,7 @@ bascule_retour() {
   sauvegarde=$(bascule_get sauvegarde)
   bascule_effacer
   v=$(app_version app)
+  MAJ_AVANT=$v maj_noter retour
   ok "Retour fait : Grimoire de la Guilde ${v:-$(bascule_get version_ancienne)} de nouveau en service."
   warn "La nouvelle version a pu modifier la base (migrations, ajouts compatibles), comme lors d'un retour arrière classique."
   [[ -n $sauvegarde ]] && warn "Si des données semblent abîmées : sudo $DEPLOY_DIR/restore.sh $sauvegarde"
@@ -306,6 +312,8 @@ if [[ -n $NEW_ARCHIVE || $MODE == native ]]; then
   command -v rsync >/dev/null 2>&1 || die "rsync est nécessaire : sudo apt install rsync"
 fi
 BACKUP_DIR=$(env_get BACKUP_DIR /var/backups/grimoire)
+MAJ_AVANT=$(app_version "$([[ $MODE == docker ]] && service_vivant || echo app)" 2>/dev/null || true)
+maj_noter debut
 
 avail=$(df -PB1 "$ROOT_DIR" | awk 'NR == 2 { print $4 }')
 ((avail > 2 * 1024 * 1024 * 1024)) || warn "Moins de 2 Go libres sur le disque : la construction peut échouer (docker system prune -f libère de la place)."
@@ -316,6 +324,7 @@ if ((DO_BACKUP)); then
   info "Sauvegarde avant mise à jour…"
   "$DEPLOY_DIR/backup.sh" --manual --no-offsite || die "La sauvegarde a échoué : mise à jour annulée (rien n'a changé)."
   backup_file=$(find "$BACKUP_DIR/manuelle" -maxdepth 1 -name 'grimoire-*.tar.gz' | sort | tail -n 1)
+  maj_noter sauvegarde
 else
   warn "Mise à jour sans sauvegarde préalable (--no-backup)."
 fi
@@ -341,7 +350,9 @@ fi
 caddy_before=$(cat "$DEPLOY_DIR/Caddyfile" "$COMPOSE_FILE" 2>/dev/null | sha256sum)
 
 # ---------------------------------------------------------------- 3. nouveau code
-if [[ -n $NEW_ARCHIVE ]]; then
+if ((RECONSTRUIRE)); then
+  ok "Même code ($(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$ROOT_DIR/package.json" | head -n 1)) : reconstruction de l'image pour les correctifs de Node.js et de Debian."
+elif [[ -n $NEW_ARCHIVE ]]; then
   [[ -f $NEW_ARCHIVE ]] || die "Archive introuvable : $NEW_ARCHIVE"
   info "Déballage de $NEW_ARCHIVE…"
   src=$(mktemp -d /var/tmp/grimoire-maj.XXXXXX)
@@ -390,6 +401,7 @@ rollback() {
     warn "L'ancienne version ne redémarre pas non plus."
   fi
   [[ -n $backup_file ]] && warn "Si des données semblent abîmées : sudo $DEPLOY_DIR/restore.sh $backup_file"
+  maj_noter echec
   die "Mise à jour échouée. Signale les messages ci-dessus au développeur."
 }
 
@@ -401,11 +413,13 @@ native_build() {
 
 if [[ $MODE == docker ]]; then
   info "Construction de la nouvelle image (le site reste en ligne)…"
-  compose build --pull app || die "La construction a échoué : l'ancienne version tourne toujours, rien n'a été redémarré."
+  maj_noter construction
+  compose build --pull app || { maj_noter echec; die "La construction a échoué : l'ancienne version tourne toujours, rien n'a été redémarré."; }
   compose pull --quiet caddy || warn "Impossible de récupérer la dernière image de Caddy (on garde l'actuelle)."
   # ------------------------------------------------------------ 4. bascule sans coupure (2.13)
   if bascule_possible; then
     VERSION_NOUVELLE=''
+    maj_noter bascule
     if bascule_vers_relais; then
       # l'ancienne version se met en retrait : flux temps réel fermés (les navigateurs se reconnectent à la nouvelle),
       # minuteries suspendues ; elle répond toujours, pour un retour instantané
@@ -419,6 +433,7 @@ if [[ $MODE == docker ]]; then
         bascule_set fin "$(($(date +%s) + minutes * 60))" || true
         bascule_set phase fenetre || true
         bascule_programmer "$minutes" || warn "Fin automatique non programmée : lance « sudo $DEPLOY_DIR/update.sh --terminer » une fois satisfait."
+        maj_noter fenetre
         ok "Grimoire de la Guilde $VERSION_NOUVELLE en service, sans coupure."
         printf '%s\n' "Retour instantané possible pendant $minutes min : sudo $DEPLOY_DIR/update.sh --retour"
         printf '%s\n' "Ensuite, tout seul : la nouvelle version reprend le service « app » et l'ancienne s'arrête (sudo $DEPLOY_DIR/update.sh --terminer pour le faire tout de suite)."
@@ -436,6 +451,7 @@ if [[ $MODE == docker ]]; then
     info "Mise à jour par redémarrage ($RAISON)."
   fi
   # ------------------------------------------------------------ 5. méthode habituelle
+  maj_noter redemarrage
   info "Redémarrage…"
   compose up -d --no-build --remove-orphans
   caddy_after=$(cat "$DEPLOY_DIR/Caddyfile" "$COMPOSE_FILE" 2>/dev/null | sha256sum)
@@ -451,7 +467,9 @@ fi
 
 info "Contrôle de santé…"
 wait_healthy 180 || rollback
-ok "Grimoire de la Guilde $(app_version) en service."
+VERSION_NOUVELLE=$(app_version)
+maj_noter termine
+ok "Grimoire de la Guilde $VERSION_NOUVELLE en service."
 if [[ $MODE == docker ]]; then
   docker image prune -f >/dev/null 2>&1 || true
   check_public || true

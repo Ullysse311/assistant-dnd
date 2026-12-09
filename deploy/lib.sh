@@ -384,6 +384,22 @@ bascule_minuterie_annuler() {
   esac
 }
 
+# 3.2 (AD2) : où en est la mise à jour, pour Réglages → Administration → Mise à jour. Écrit par l'application elle-même
+# (scripts/backup.mjs --mark-maj, dans la version en service) ; jamais bloquant : une version d'avant la 3.2 ne connaît
+# pas ce repère, et rien n'est lancé si aucun conteneur ne tourne. maj_noter PHASE (debut, sauvegarde, construction,
+# bascule, fenetre, redemarrage, termine, retour, echec). Variables lues : MAJ_AVANT, VERSION_NOUVELLE, backup_file,
+# NEW_ARCHIVE, et la fin de la fenêtre de retour (état de la bascule).
+maj_noter() {
+  local fin=''
+  if [[ $MODE == docker ]]; then
+    [[ -n $(service_cid "$(service_vivant)") ]] || return 0
+    fin=$(bascule_get fin 2>/dev/null || true)
+  fi
+  [[ $fin =~ ^[0-9]+$ ]] || fin=0
+  run_app_node scripts/backup.mjs --mark-maj "$(printf '{"date":"%s","phase":"%s","racine":"%s","versionAvant":"%s","versionNouvelle":"%s","fin":%s,"sauvegarde":"%s","archive":"%s"}' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$ROOT_DIR" "${MAJ_AVANT:-}" "${VERSION_NOUVELLE:-}" "$fin" "${backup_file:-}" "$(basename "${NEW_ARCHIVE:-}")")" >/dev/null 2>&1 || true
+}
+
 # avant une restauration (restore.sh) : une bascule en cours est abandonnée (Caddy revient à app, relais arrêté)
 bascule_interrompre() {
   [[ $MODE == docker ]] || return 0
