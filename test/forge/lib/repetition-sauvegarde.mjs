@@ -18,8 +18,8 @@ import https from 'node:https';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const DOMAINE = 'grimoire.localhost';
-const DOCKERFILE = `# Dockerfile de répétition (test/forge/lib/repetition-sauvegarde.mjs) : node_modules du dépôt copiés, rien de téléchargé
+export const DOMAINE = 'grimoire.localhost';
+export const DOCKERFILE = `# Dockerfile de répétition (test/forge/lib/repetition-sauvegarde.mjs) : node_modules du dépôt copiés, rien de téléchargé
 FROM node:22-trixie-slim
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000 TRUST_PROXY=1
 WORKDIR /app
@@ -33,21 +33,21 @@ CMD ["node", "server/index.js"]
 `;
 const DOCKERIGNORE = '.git\ndeploy/data\ndeploy/.env\n**/*.db\n**/*.db-wal\n**/*.db-shm\n';
 
-const sh = (cmd, args, o = {}) => {
+export const sh = (cmd, args, o = {}) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...o });
   if (r.status !== 0 && !o.tolere) throw new Error(`${cmd} ${args.join(' ')} (code ${r.status}) :\n${(r.stdout || '').slice(-3000)}\n${(r.stderr || '').slice(-3000)}`);
   return r;
 };
-const portLibre = (port) => new Promise((ok) => { const s = net.createServer().once('error', () => ok(false)).listen(port, '0.0.0.0', () => s.close(() => ok(true))); });
-const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrono = () => { const t = Date.now(); return () => Math.round((Date.now() - t) / 100) / 10; };
+export const portLibre = (port) => new Promise((ok) => { const s = net.createServer().once('error', () => ok(false)).listen(port, '0.0.0.0', () => s.close(() => ok(true))); });
+export const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+export const chrono = () => { const t = Date.now(); return () => Math.round((Date.now() - t) / 100) / 10; };
 
-function requete(methode, chemin, { corps, cookie } = {}) {
+export function requete(methode, chemin, { corps, cookie, domaine = DOMAINE } = {}) {
   return new Promise((ok, ko) => {
     const donnees = corps ? JSON.stringify(corps) : null;
     const req = https.request({
-      host: '127.0.0.1', port: 443, servername: DOMAINE, method: methode, path: chemin, rejectUnauthorized: false, timeout: 8000,
-      headers: { host: DOMAINE, ...(cookie ? { cookie } : {}), ...(donnees ? { 'content-type': 'application/json', 'x-grimoire': '1' } : {}) },
+      host: '127.0.0.1', port: 443, servername: domaine, method: methode, path: chemin, rejectUnauthorized: false, timeout: 8000,
+      headers: { host: domaine, ...(cookie ? { cookie } : {}), ...(donnees ? { 'content-type': 'application/json', 'x-grimoire': '1' } : {}) },
     }, (res) => {
       let t = '';
       res.setEncoding('utf8');
@@ -60,16 +60,16 @@ function requete(methode, chemin, { corps, cookie } = {}) {
     req.end();
   });
 }
-async function enLigne(maxS = 240) {
+export async function enLigne(maxS = 240, domaine = DOMAINE) {
   for (let i = 0; i < maxS * 2; i++) {
-    try { const r = await requete('GET', '/api/health'); if (r.status === 200) return r.json; } catch { /* pas encore */ }
+    try { const r = await requete('GET', '/api/health', { domaine }); if (r.status === 200) return r.json; } catch { /* pas encore */ }
     await attendre(500);
   }
   throw new Error('le site ne répond pas par Caddy');
 }
 
 /** Copie « serveur » du code : HEAD de ce dépôt, node_modules, Dockerfile de répétition. */
-function copieCode(racine, dest) {
+export function copieCode(racine, dest) {
   fs.mkdirSync(dest, { recursive: true });
   const tar = sh('git', ['-C', racine, 'archive', '--format=tar', 'HEAD'], { encoding: 'buffer' }).stdout;
   sh('tar', ['-x', '-C', dest], { input: tar, encoding: 'buffer' });

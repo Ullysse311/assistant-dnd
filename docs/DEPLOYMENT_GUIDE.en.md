@@ -974,6 +974,7 @@ sudo /opt/grimoire/deploy/instance.sh --retirer jeudi                           
 - **Backups**: `--appliquer` sets up a daily backup of each instance (3:50, `/etc/cron.d/grimoire-instances`, removed with the last instance); the 14 most recent are kept in its `data/backups/`. `--sauvegarder [name]` makes one right away. The copy to your computer (`serveur.mjs copie`) only covers the main installation: fetch an instance's `data/backups/` folder with `scp` if needed. To restore an instance: `--retirer`, replace `data/grimoire.db` in the kept folder with the copy you want, rename the folder back to `<name>`, then `--appliquer <name>`.
 - **Updates in series**: `update.sh` updates the main installation (and builds the `grimoire-app:latest` image); `--mettre-a-jour` then moves each instance to that image, **one at a time**: backup, restart (a few seconds of downtime for that instance), health check. On the first failure, that instance goes back to its previous image and **the update stops**: the following ones are not touched (the command lists them). `--verifier` tells for each one whether it is up to date (`a_jour=1`).
 - **Resources**: each instance is one more Node.js process (count 100 to 200 MB of memory each).
+- Rehearsed under Docker (repository, `test/forge/lib/repetition-instances.mjs`): two instances created in 3 seconds each behind the shared Caddy, separate accounts, then only one of the two updated (3 seconds, backup included), the other one kept on its version.
 
 ---
 
