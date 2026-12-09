@@ -259,11 +259,11 @@ function politique(f, lang) {
 
 ${AVERTISSEMENT.en}
 
-${f.nom} is a private server for tabletop role-playing groups, run by [name] (${c}). Only people invited by an administrator or a game master can join.
+${f.nom} is a private server for tabletop role-playing groups, run by [name] (${c}). Only people invited by an administrator or a GM can join.
 
 ## What we keep
 - Your account: username, display name, language and preferences; an email address only if you give one; your password is stored as a hash only.
-- What you write and do in your campaigns: entries, character sheets, comments, votes, dice rolls, files and whispers. Each item is visible only to the people its visibility allows (yourself, the group, the game master, chosen readers).
+- What you write and do in your campaigns: entries, character sheets, comments, votes, dice rolls, files and whispers. Each item is visible only to the people its visibility allows (yourself, the group, the GM, chosen readers).
 - Technical data: active sessions (device description), errors (${f.errorDays} days).
 
 ## What we do not do

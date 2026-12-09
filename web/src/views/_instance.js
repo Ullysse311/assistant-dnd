@@ -26,7 +26,7 @@ export function enteteInstance(ctx, sous, repli) {
   if (ctx.api.mock.enabled) return repli;
   const i = ctx.use(INSTANCE, { ttl: 300000 }).data;
   if (!i?.name) return repli;
-  return `<header class="auth-h adr-inst" data-key="auth-h" style="${varsCouleurs(i)}">${emblemeHtml(i, 'xl')}<h1>${esc(i.name)}</h1>${sous ? `<p>${esc(sous)}</p>` : ''}<p class="small adr-inst-by">${th('adr.id.by')}</p></header>`;
+  return `<header class="auth-h adr-inst" data-key="auth-h" style="${varsCouleurs(i)}">${emblemeHtml(i, 'xl')}<h1>${esc(i.name)}</h1>${sous ? `<p>${esc(sous)}</p>` : ''}<p class="small adr-inst-by">${th('app.name')}</p></header>`;
 }
 
 /** Page d'accueil publique (sous le formulaire de connexion), si l'administrateur l'a allumée. */
