@@ -47,6 +47,7 @@ export ASSUME_YES
 need_root
 [[ -f $ARCHIVE ]] || die "Archive introuvable : $ARCHIVE"
 ARCHIVE=$(readlink -f -- "$ARCHIVE")
+[[ $ARCHIVE != *.chiffre ]] || die "Copie chiffrée (3.2) : déchiffre-la d'abord sur ton ordinateur (node scripts/chiffre.mjs dechiffrer $(basename -- "$ARCHIVE")), puis envoie l'archive .tar.gz ; la clé ne va jamais sur le serveur."
 [[ -z $NOUVEAU_DOMAINE || $NOUVEAU_DOMAINE =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || die "Domaine invalide : $NOUVEAU_DOMAINE"
 [[ -z $EMAIL || $EMAIL =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || die "E-mail invalide : $EMAIL"
 mkdir -p "$RAPPORT_DIR"

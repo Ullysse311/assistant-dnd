@@ -6,8 +6,17 @@
 //   « GDGC1\0 » (6 octets) | empreinte de la clé (8 octets : début du SHA-256 de la clé) | nonce (12 octets)
 //   | données chiffrées | étiquette GCM (16 octets)
 // L'en-tête (magie + empreinte) est authentifié avec les données (AAD) : un fichier modifié ou une autre clé sont refusés.
+//
+// Ligne de commande (sur l'ordinateur de l'administrateur, par exemple avant d'envoyer une copie sur un serveur neuf) :
+//   node scripts/chiffre.mjs dechiffrer COPIE.tar.gz.chiffre [--cle FICHIER] [--vers FICHIER]
+//        --cle   fichier de la clé (défaut : ~/.grimoire-cle-sauvegardes) ; --vers : défaut, COPIE sans « .chiffre »
+//        (un fichier existant n'est jamais écrasé ; rien n'est écrit si la clé ou le fichier sont refusés)
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import crypto from 'node:crypto';
+import { parseArgs } from 'node:util';
+import { pathToFileURL } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 
 export const MAGIE = Buffer.from('GDGC1\0', 'latin1');
@@ -132,3 +141,35 @@ export function chargerCle(fichier) {
   }
   return lireCle(texte);
 }
+
+export const CLE_DEFAUT = '~/.grimoire-cle-sauvegardes';
+const developper = (f) => (f === '~' || f.startsWith('~/') || f.startsWith('~\\') ? path.join(os.homedir(), f.slice(1)) : f);
+
+/** Ligne de commande : « dechiffrer COPIE [--cle F] [--vers F] ». Rend le code de sortie. */
+export async function main(argv = process.argv.slice(2), sortie = console) {
+  let v;
+  try {
+    v = parseArgs({ args: argv, allowPositionals: true, options: { cle: { type: 'string' }, vers: { type: 'string' } } });
+  } catch (e) { sortie.error(e.message); return 2; }
+  const [commande, src] = v.positionals;
+  if (commande !== 'dechiffrer' || !src) {
+    sortie.error('Utilisation : node scripts/chiffre.mjs dechiffrer COPIE.chiffre [--cle FICHIER] [--vers FICHIER]');
+    return 2;
+  }
+  const dest = path.resolve(developper(v.values.vers ?? (src.endsWith(SUFFIXE) ? src.slice(0, -SUFFIXE.length) : `${src}.clair`)));
+  if (fs.existsSync(dest)) { sortie.error(`${dest} existe déjà : rien n'est écrasé (--vers pour un autre nom).`); return 2; }
+  try {
+    const cle = chargerCle(path.resolve(developper(v.values.cle ?? CLE_DEFAUT)));
+    await dechiffrerFichier(path.resolve(developper(src)), dest, cle);
+  } catch (e) {
+    sortie.error(e instanceof ErreurChiffre || e?.code === 'ENOENT' ? e.message : `Déchiffrement impossible : ${e?.message ?? e}`);
+    return 1;
+  }
+  sortie.log(`Déchiffrée : ${dest}`);
+  return 0;
+}
+
+const estPrincipal = () => {
+  try { return !!process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href; } catch { return false; }
+};
+if (estPrincipal()) process.exitCode = await main();

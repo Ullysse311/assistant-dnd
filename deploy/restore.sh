@@ -148,6 +148,7 @@ if [[ -z $ARCHIVE ]]; then
 fi
 [[ -f $ARCHIVE ]] || die "Archive introuvable : $ARCHIVE"
 ARCHIVE=$(readlink -f "$ARCHIVE")
+[[ $ARCHIVE != *.chiffre ]] || die "Copie chiffrée (3.2) : déchiffre-la d'abord sur ton ordinateur (node scripts/chiffre.mjs dechiffrer $(basename -- "$ARCHIVE")), puis envoie l'archive .tar.gz ; la clé ne va jamais sur le serveur."
 
 # ---------------------------------------------------------------- extraction et vérification
 WORK=$(mktemp -d /var/tmp/grimoire-restauration.XXXXXX)

@@ -211,6 +211,34 @@ test('chiffrement AES-256-GCM : aller-retour, mauvaise clé refusée, fichier mo
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('chiffre.mjs dechiffrer (ligne de commande) : bonne clé, mauvaise clé, fichier existant jamais écrasé', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-dechiffrer-'));
+  try {
+    const cleTexte = nouvelleCle();
+    fs.writeFileSync(path.join(dir, 'cle'), `${cleTexte}\n`, { mode: 0o600 });
+    fs.writeFileSync(path.join(dir, 'autre'), `${nouvelleCle()}\n`, { mode: 0o600 });
+    const donnees = crypto.randomBytes(70000);
+    const src = path.join(dir, 'grimoire-20261209-033000.tar.gz');
+    fs.writeFileSync(src, donnees);
+    await chiffrerFichier(src, `${src}.chiffre`, lireCle(cleTexte));
+    fs.rmSync(src);
+    const { main } = await import('../../scripts/chiffre.mjs');
+    const sortie = () => { const o = { lignes: [], log: (l) => o.lignes.push(l), error: (l) => o.lignes.push(l) }; return o; };
+    let s = sortie();
+    assert.equal(await main(['dechiffrer', `${src}.chiffre`, '--cle', path.join(dir, 'autre')], s), 1);
+    assert.match(s.lignes.join(' '), /autre clé/);
+    assert.ok(!fs.existsSync(src), 'rien n’est écrit avec une mauvaise clé');
+    s = sortie();
+    assert.equal(await main(['dechiffrer', `${src}.chiffre`, '--cle', path.join(dir, 'cle')], s), 0, s.lignes.join(' '));
+    assert.deepEqual(fs.readFileSync(src), donnees);
+    assert.ok(!s.lignes.join(' ').includes(cleTexte), 'la clé n’est jamais affichée');
+    s = sortie();
+    assert.equal(await main(['dechiffrer', `${src}.chiffre`, '--cle', path.join(dir, 'cle')], s), 2, 'un fichier existant n’est pas écrasé');
+    assert.equal(await main(['dechiffrer'], sortie()), 2);
+    assert.equal(await main(['dechiffrer', path.join(dir, 'absent.chiffre'), '--cle', path.join(dir, 'cle')], sortie()), 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('journal continu chiffré sur l’ordinateur : restauration avec la clé, refusée sans elle', async () => {
   const a = appli();
   try {
