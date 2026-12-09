@@ -55,3 +55,16 @@
 .spot-ms { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .9rem; }
 .spot-l { color: var(--on-muted, inherit); }
 .spot-how { margin-top: 12px; }
+
+/* ---- brouillon de session avec Claude (MJ3) */
+.brd-why { margin: -4px 0 10px; }
+.brd-reads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.brd-reads li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; }
+.brd-reads li > .ic { flex: none; margin-top: 2px; color: var(--muted); }
+.brd-scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.brd-scene { display: grid; gap: 6px; padding: 10px 12px; }
+.brd-st { overflow-wrap: anywhere; }
+.brd-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
+.brd-acts { gap: 8px; margin-top: 4px; }
+.brd-wait { display: flex; gap: 8px; align-items: center; }
+.brd-ai .ic { flex: none; }

@@ -16,6 +16,7 @@ import { planLive, currentBody, liveActions, planOp, openSlip } from './_scenes-
 import { LIMITS } from '../../../shared/scenes.js';
 import { moduleOn } from '../core/modules.js'; // 3.0 (lot 4, MJ11) : ambiance d'une scène
 import { carriedBlock, logbookKey, refreshLogbook } from './_carnet-bord.js'; // 3.2 (lot 10, MJ7) : carnet de bord
+import { draftButton } from './_brouillon.js'; // 3.2 (lot 10, MJ3) : brouillon de session avec Claude
 
 const TABS = [['plans', 'scn.tab.plans', 'mjChecklist'], ['live', 'scn.tab.live', 'flame'], ['clues', 'scn.tab.clues', 'search']];
 const tabOf = (ctx) => (ctx.route.id === 'live' || ctx.route.id === 'clues' ? ctx.route.id : ctx.route.id ? 'plan' : 'plans');
@@ -46,7 +47,8 @@ function listPage(ctx) {
   const q = ctx.use(plansKey(ctx, all));
   if (denied(q)) return gmOnly(ctx);
   const btn = `<button type="button" class="btn primary" data-a="sc-new">${ctx.icon('plus')}<span>${th('scn.new')}</span></button>`;
-  const top = `${head(ctx, 'nav.scenes', 'scn.intro', btn)}${tabs(ctx, 'plans')}`;
+  const draft = draftButton(ctx);
+  const top = `${head(ctx, 'nav.scenes', 'scn.intro', btn + draft.btn)}${draft.why}${tabs(ctx, 'plans')}`;
   if (q.loading && !q.data) return top + skel(3);
   if (q.error) return top + errBox(ctx, q.error);
   const d = q.data;

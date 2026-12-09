@@ -93,7 +93,10 @@ export function view(ctx, actor, { session } = {}) {
   };
 }
 
-/** Marques ouvertes reprises (pour le plan de session et le brouillon). */
+/**
+ * Marques ouvertes reprises (pour le plan de session et le brouillon).
+ * @param {any} ctx @param {any} actor @param {{ exceptSession?: string|null, limit?: number }} [q]
+ */
 export function carried(ctx, actor, { exceptSession = null, limit = LOG_LIMITS.list } = {}) {
   assertGm(actor);
   const cache = newCache();

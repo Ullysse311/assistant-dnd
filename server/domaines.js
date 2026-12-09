@@ -173,14 +173,16 @@ export const DOMAINES = {
     nom: { fr: 'Outils du MJ', en: 'GM tools' },
     role: 'Ce que prépare et mène le MJ : rencontres, plan de session en scènes, donjons et pièges, suivants et mercenaires, '
       + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques, documents à révéler par morceaux, '
-      + 'bibliothèque personnelle du MJ, carnet de bord de la soirée, équilibre des projecteurs, brouillon de séance assisté.',
+      + 'bibliothèque personnelle du MJ, carnet de bord de la session, équilibre des projecteurs, brouillon de session assisté.',
     services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux',
       // 3.2 (lot 10, mj-carnet) : bibliothèque personnelle du MJ (MJ6), carnet de bord (MJ7), équilibre des projecteurs (MJ8),
-      // brouillon de séance assisté (MJ3)
+      // brouillon de session assisté (MJ3)
       'bibliotheque', 'carnetbord', 'projecteurs', 'brouillon'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
       ambiance: ['forget', 'remove'],
+      // 3.2 (MJ3) : l'IA (mode « plan ») lit la matière du brouillon avec les droits du MJ et vérifie la réponse
+      brouillon: ['contexte', 'valider'],
       // écran de table
       dungeon: ['tvExtra'],
       // écran de table : un document en morceaux recollé ; suppression par la route commune (avec ses morceaux)

@@ -296,3 +296,143 @@ def t_projecteurs(b):
         assert not [e for e in p.errors if 'status of 4' not in e], p.errors
     for c in (cg, cj, cr):
         c.close()
+
+
+# ------------------------------------------------------------ 4. MJ3 : brouillon de session avec Claude (flux simulé)
+AI_KEY = 'sk-ant-api03-E2E-MJ3-BROUILLON-ABCDEFGHIJ'
+AI_RE = __import__('re').compile(r'.*/api/campaigns/[^/]+/ai(\?.*)?$')
+
+
+def ai_intercept(ctx, calls, make):
+    """Réponse de Claude simulée (comme les scénarios IA existants : aucun appel réel, rien de payant). Seul POST …/ai
+    est intercepté : l'état de l'IA (GET …/ai) et « Claude lira… » (GET …/plan-draft) viennent du vrai serveur."""
+    def on_ai(route):
+        req = route.request
+        if req.method != 'POST':
+            return route.continue_()
+        body = json.loads(req.post_data or '{}')
+        calls.append(body)
+        route.fulfill(status=200, headers={'Content-Type': 'application/json; charset=utf-8'}, body=json.dumps(make(body, len(calls))))
+    ctx.route(AI_RE, on_ai)
+
+
+def first_id(p, typ):
+    items = api(p, 'GET', B() + f'/entries?type={typ}&limit=5')['body']['items']
+    return (items[0]['id'], items[0]['title']) if items else (None, None)
+
+
+def draft_reply(lang, n, place, npc):
+    """Ce que renverrait le serveur après vérification (services/brouillon.js valider)."""
+    fr = lang == 'fr'
+    refs = {}
+    if place[0]:
+        refs[place[0]] = {'type': 'place', 'title': place[1]}
+    if npc[0]:
+        refs[npc[0]] = {'type': 'npc', 'title': npc[1]}
+    scenes = [
+        {'title': ('Retour au port' if fr else 'Back to the harbour') + ('' if n == 1 else f' ({n})'), 'hook': 'La brume cache un navire.' if fr else 'The fog hides a ship.',
+         'notes': 'Lâcher la lettre ici.\nSi les joueurs hésitent : une cloche sonne.' if fr else 'Drop the letter here.\nIf the players stall: a bell rings.', 'minutes': 40,
+         'place': place[0], 'npcs': [npc[0]] if npc[0] else [], 'clues': []},
+        {'title': 'Le phare' if fr else 'The lighthouse', 'hook': 'La lanterne est froide.' if fr else 'The lantern is cold.', 'notes': '', 'minutes': 50, 'place': None, 'npcs': [], 'clues': []},
+        {'title': 'Une promesse tenue' if fr else 'A promise kept', 'hook': 'La sœur de Brom réapparaît.' if fr else 'Brom’s sister shows up.', 'notes': '', 'minutes': 30, 'place': None, 'npcs': [], 'clues': []},
+    ]
+    title = ('Plan des brumes' if fr else 'Plan of the mists') + ('' if n == 1 else f' {n}')
+    return {'mode': 'plan', 'text': json.dumps({'title': title}), 'json': {'title': title, 'scenes': scenes, 'clues': [], 'refs': refs}, 'proposals': []}
+
+
+def plans_count(p):
+    return len(api(p, 'GET', B() + '/scenes?all=1')['body']['items'])
+
+
+def set_key(p):
+    assert api(p, 'PUT', '/api/me/secrets/anthropic', {'value': AI_KEY})['status'] == 200
+    p.evaluate("(c) => window.__GDG && window.__GDG.store && window.__GDG.store.invalidate('/api/campaigns/' + c + '/ai', { exact: true })", CID['id'])
+
+
+def open_draft(p):
+    p.wait_for_selector('[data-a="brd-open"]:not([disabled])', timeout=10000)
+    p.click('[data-a="brd-open"]')
+    p.wait_for_selector('dialog.sheet[open] .brd-reads', timeout=10000)
+    settle(p, 300)
+
+
+@test('mj-carnet · brouillon avec Claude (flux simulé, FR et EN) : grisé sans clé, rien de créé avant « Garder »', real=True)
+def t_brouillon(b):
+    # --- en français (Noah passe son compte en français le temps du scénario)
+    cg, g = open_as(b, 'noah', w=390, h=844, lang='fr')
+    me = api(g, 'PATCH', '/api/me', {'lang': 'fr'})
+    assert me['status'] == 200, me
+    g.reload(); g.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000); settle(g, 600)
+    assert api(g, 'GET', B() + '/ai')['body']['available'] is False, 'pas de clé IA dans la démo'
+    view(g, 'scenes', 1200)
+    g.wait_for_selector('[data-a="brd-open"][disabled]')
+    assert 'aucune clé IA' in g.inner_text('.brd-why')
+    assert g.get_attribute('[data-a="brd-open"]', 'aria-describedby') == 'brd-why'
+    snap(g, 'brouillon_grise_fr_390')
+    place, npc = first_id(g, 'place'), first_id(g, 'npc')
+    calls = []
+    ai_intercept(cg, calls, lambda body, n: draft_reply(body.get('lang'), n, place, npc))
+    set_key(g)
+    open_draft(g)
+    reads = g.inner_text('dialog.sheet[open] .brd-reads')
+    assert 'quête' in reads and 'indice' in reads and 'carnet de bord' in reads, reads
+    n0 = plans_count(g)
+    g.fill('dialog.sheet[open] textarea[name="brd-brief"]', 'Une session courte, centrée sur le port')
+    g.click('dialog.sheet[open] [data-a="brd-go"]')
+    g.wait_for_selector('dialog.sheet[open] .brd-scene')
+    assert calls[-1] == {'mode': 'plan', 'input': 'Une session courte, centrée sur le port', 'lang': 'fr'}, calls[-1]
+    assert g.locator('dialog.sheet[open] .brd-scene').count() == 3
+    assert '3 scènes proposées' in g.inner_text('dialog.sheet[open]')
+    assert 'Rien n’est créé' in g.inner_text('dialog.sheet[open]')
+    if place[0]:
+        assert place[1] in g.inner_text('dialog.sheet[open] .brd-scene >> nth=0')
+    assert plans_count(g) == n0, 'rien de créé avant « Garder »'
+    no_overflow(g, 'brouillon 390')
+    snap(g, 'brouillon_apercu_fr_390', full=True)
+    # « Autre proposition » : nouvelle demande, toujours rien de créé
+    g.click('dialog.sheet[open] [data-a="brd-again"]')
+    g.wait_for_function("document.querySelector('dialog.sheet[open] input[name=\"brd-title\"]')?.value === 'Plan des brumes 2'")
+    assert len(calls) == 2 and plans_count(g) == n0
+    # « Annuler » : la feuille se ferme, rien de gardé
+    g.click('dialog.sheet[open] [data-a="brd-cancel"]')
+    g.wait_for_function("!document.querySelector('dialog.sheet[open]')")
+    assert plans_count(g) == n0
+    # « Garder » : le plan est créé (moi seul) et s'ouvre
+    open_draft(g)
+    g.click('dialog.sheet[open] [data-a="brd-go"]')
+    g.wait_for_selector('dialog.sheet[open] [data-a="brd-keep"]')
+    g.fill('dialog.sheet[open] input[name="brd-title"]', 'Plan gardé du port')
+    g.click('dialog.sheet[open] [data-a="brd-keep"]')
+    g.wait_for_function("/\\/scenes\\/[A-Za-z0-9]{12}/.test(location.hash)", timeout=10000)
+    g.wait_for_selector('.sc-list > li')
+    assert plans_count(g) == n0 + 1
+    assert 'Plan gardé du port' in g.inner_text('h1')
+    assert g.locator('.sc-list > li').count() == 3
+    assert 'Retour au port' in g.inner_text('.sc-list')
+    # --- en anglais, sur PC, thème sombre
+    assert api(g, 'PATCH', '/api/me', {'lang': 'en'})['status'] == 200
+    cg.close()
+    ce, e = open_as(b, 'noah', w=1366, h=900, lang='en', scheme='dark')
+    calls_en = []
+    ai_intercept(ce, calls_en, lambda body, n: draft_reply(body.get('lang'), n, place, npc))
+    view(e, 'scenes', 1200)
+    open_draft(e)
+    assert 'Claude will read, with your GM rights' in e.inner_text('dialog.sheet[open]')
+    e.click('dialog.sheet[open] [data-a="brd-go"]')
+    e.wait_for_selector('dialog.sheet[open] .brd-scene')
+    assert calls_en[-1] == {'mode': 'plan', 'input': '', 'lang': 'en'}, calls_en[-1]
+    txt = e.inner_text('dialog.sheet[open]')
+    assert '3 scenes suggested' in txt and 'Nothing is created until you choose “Keep”.' in txt and 'Another suggestion' in txt
+    no_overflow(e, 'brouillon sombre 1366')
+    snap(e, 'brouillon_apercu_sombre_en_1366')
+    e.click('dialog.sheet[open] [data-a="brd-cancel"]')
+    # QA4 côté écran : ni bouton ni matière pour un joueur
+    cr, r = open_as(b, 'remy')
+    assert api(r, 'GET', B() + '/plan-draft')['status'] == 403
+    assert api(r, 'POST', B() + '/ai', {'mode': 'plan', 'input': ''})['status'] in (403, 412)
+    view(r, 'scenes', 900)
+    assert r.locator('[data-a="brd-open"]').count() == 0
+    for p in (e, r):
+        assert not [x for x in p.errors if 'status of 4' not in x], p.errors
+    for c in (ce, cr):
+        c.close()
