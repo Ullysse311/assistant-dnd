@@ -121,6 +121,10 @@ def english_words():
         for f in glob.glob(os.path.join(ROOT, 'web', 'data', 'srd-*.json')):
             with open(f, encoding='utf-8') as fh:
                 walk(json.load(fh))
+        # mots anglais des textes écrits par le serveur qui sont aussi des mots français de l'interface : « third
+        # parties » (politique de confidentialité anglaise, services/donnees-perso.js) contre « tes prochaines parties »
+        # (souvenirs-saison, lot 9) ; sans eux, l'écran anglais de l'administrateur était signalé à tort
+        words.update(['parties'])
         _EN.extend(sorted(words))
     return _EN
 
