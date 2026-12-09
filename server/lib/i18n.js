@@ -46,6 +46,14 @@ const FIELDS = {
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 3.2 (lot 10, UX7) : campagne d'essai (bac à sable)
+  'La campagne d’essai reste privée : ni invitation, ni transmission, ni copie.': 'The practice campaign stays private: no invitations, no handover, no copy.',
+  'Tu as déjà une campagne d’essai.': 'You already have a practice campaign.',
+  'Trop de campagnes d’essai aujourd’hui : réessaie demain.': 'Too many practice campaigns today: try again tomorrow.',
+  'Pas de campagne d’essai ici.': 'This is not a practice campaign.',
+  'Liste d’étapes attendue.': 'A list of steps is expected.',
+  'Pas de campagne d’essai.': 'No practice campaign.',
+  'Seule une campagne d’essai s’efface ainsi.': 'Only a practice campaign can be deleted this way.',
   // 3.2 (lot 8, supervision-usage) : limites, journal d'audit, santé des comptes, mesures d'usage, sonde
   'Réponse trop grande : affine la demande (filtre, page suivante).': 'Response too large: narrow the request (filter, next page).',
   'Place par membre : un nombre entier de Mo (0 = sans limite).': 'Storage per member: a whole number of MB (0 = no limit).',

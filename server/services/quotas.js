@@ -3,6 +3,7 @@
 // maximal de campagnes actives et les quotas appliqués à chacune ; il règle aussi les quotas de n'importe quelle
 // campagne. Les quotas sont vérifiés ici, côté serveur, au moment de l'envoi d'un fichier (assets.save) et d'un appel
 // à l'IA payé par une clé partagée (ai.js) ; la clé personnelle d'un joueur ne compte pas.
+import { sqlHorsBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 import { now } from '../lib/ids.js';
 import { AppError, forbidden, notFound } from '../lib/errors.js';
 import { int, oneOf } from '../lib/validate.js';
@@ -37,12 +38,13 @@ export function grantOf(ctx, userId) {
 }
 /** Campagnes actives (non archivées) créées par ce compte. */
 export function activeCreated(ctx, userId) {
-  return ctx.db.prepare('SELECT COUNT(*) n FROM campaigns WHERE created_by = ? AND archived_at IS NULL').get(String(userId || '')).n;
+  // 3.2 (lot 10, UX7) : la campagne d'essai ne consomme pas le droit de créer des campagnes
+  return ctx.db.prepare(`SELECT COUNT(*) n FROM campaigns c WHERE c.created_by = ? AND c.archived_at IS NULL AND ${sqlHorsBac('c')}`).get(String(userId || '')).n;
 }
 /** Comptes qui ont le droit, avec leur nombre de campagnes actives (administration). */
 export function listGrants(ctx) {
   return ctx.db.prepare(`SELECT g.*, u.username, u.display_name AS displayName, u.disabled, gb.display_name AS grantedByName,
-      (SELECT COUNT(*) FROM campaigns c WHERE c.created_by = g.user_id AND c.archived_at IS NULL) AS active
+      (SELECT COUNT(*) FROM campaigns c WHERE c.created_by = g.user_id AND c.archived_at IS NULL AND ${sqlHorsBac('c')}) AS active
     FROM campaign_creators g JOIN users u ON u.id = g.user_id LEFT JOIN users gb ON gb.id = g.granted_by ORDER BY u.display_name COLLATE NOCASE`).all()
     .map((r) => ({ ...shapeGrant(r), username: r.username, displayName: r.displayName, disabled: !!r.disabled, grantedByName: r.grantedByName || null, active: r.active }));
 }

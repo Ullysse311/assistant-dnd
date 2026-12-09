@@ -2,6 +2,7 @@
 // passe, blocage, déconnexion partout, droits d'administration, adhésions, invitations en attente, campagnes.
 // Règles : toute écriture exige confirm: true (confirmation dans l'interface), laisse une ligne au journal
 // d'administration, ne retire jamais le dernier administrateur actif et ne laisse pas un administrateur se bloquer.
+import { sqlHorsBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 import { newId, newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf, obj } from '../lib/validate.js';
@@ -90,8 +91,9 @@ function shapeUser(r, memberships) {
 function membershipsOf(ctx, ids) {
   const m = new Map();
   if (!ids.length) return m;
+  // 3.2 (lot 10, UX7) : la campagne d'essai d'un compte n'est pas une de ses campagnes aux yeux de l'administration
   const rows = ctx.db.prepare(`SELECT m.user_id AS uid, c.id, c.name, m.role, m.joined_at AS joinedAt FROM memberships m JOIN campaigns c ON c.id = m.campaign_id
-    WHERE m.user_id IN (${ids.map(() => '?').join(',')}) ORDER BY c.created_at`).all(...ids);
+    WHERE m.user_id IN (${ids.map(() => '?').join(',')}) AND ${sqlHorsBac('c')} ORDER BY c.created_at`).all(...ids);
   for (const r of rows) { if (!m.has(r.uid)) m.set(r.uid, []); m.get(r.uid).push({ id: r.id, name: r.name, role: r.role, joinedAt: r.joinedAt }); }
   return m;
 }
@@ -147,6 +149,7 @@ export function listAllCampaigns(ctx) {
       (SELECT COUNT(*) FROM characters h WHERE h.campaign_id = c.id) AS characters
     FROM campaigns c LEFT JOIN users uc ON uc.id = c.created_by
     WHERE COALESCE(json_extract(c.settings, '$.sonde'), 0) != 1 -- 3.2 (lot 8) : la campagne cachée de la sonde n'est pas une campagne du serveur
+      AND ${sqlHorsBac('c')} -- 3.2 (lot 10, UX7) : ni les campagnes d'essai des comptes
     ORDER BY c.archived_at IS NOT NULL, c.created_at`).all();
   const members = ctx.db.prepare(`SELECT u.id, u.username, u.display_name AS displayName, u.disabled, m.role FROM memberships m JOIN users u ON u.id = m.user_id
     WHERE m.campaign_id = ? ORDER BY CASE m.role WHEN 'gm' THEN 0 WHEN 'player' THEN 1 ELSE 2 END, u.display_name COLLATE NOCASE`);

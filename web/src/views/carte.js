@@ -232,7 +232,7 @@ function describe(ctx, map, s) {
   const m = s.m;
   if (!m) return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th('mj.map.stageLabel', { title: map.title })}</p>`;
   const st = mapStats(m, s.view);
-  return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th(m.kind === 'hex' ? (palOf(m) === 'terrain' ? 'cartes.desc.hex' : 'cartes.desc.hexd') : 'cartes.desc.sq', { cols: m.cols, rows: m.rows })}${m.fogOn ? ' ' + ctx.th(m.kind === 'hex' ? 'q2.map.descFogHex' : 'cartes.desc.fog', { shown: st.shown, total: st.total }) : ''}</p>`;
+  return `<p id="ct-desc" class="sr" data-key="desc">${ctx.th(m.kind === 'hex' ? (palOf(m) === 'terrain' ? 'cartes.desc.hex' : 'cartes.desc.hexd') : 'cartes.desc.sq', { cols: m.cols, rows: m.rows })}${m.fogOn ? ' ' + ctx.th(m.kind === 'hex' ? 'q2.map.descFogHex' : 'cartes.desc.fog', { shown: st.shown, total: st.total }) : ''} ${ctx.th('a11y.map.desc')}</p>`; // 3.2 (lot 10, UX9) : la carte au clavier
 }
 
 // ------------------------------------------------------------ barres d'outils

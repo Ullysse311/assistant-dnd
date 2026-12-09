@@ -55,7 +55,7 @@ export const DOMAINES = {
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
       + 'commentaires, corbeille, écriture à plusieurs en direct), fichiers, fil d’activité, recherche plein texte, exports, vues '
       + 'personnalisées, résumé des hubs de navigation, couverture de la campagne, '
-      + 'succès du groupe, Slack.',
+      + 'succès du groupe, Slack, campagne d’essai des premiers pas.',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
@@ -63,6 +63,8 @@ export const DOMAINES = {
       'coedition',
       // 3.2 (lot 9, VP10) : couverture de la campagne (ce qui est publié à toute la table)
       'couverture',
+      // 3.2 (lot 10, UX7) : campagne d'essai privée et guidée (bac à sable des premiers pas)
+      'bacasable',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage

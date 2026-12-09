@@ -12,6 +12,15 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 3. The first time you open the app, a three-screen tour introduces the interface (the spaces, your character banner, the rest). To see it again: the **☰** menu → **Tour of the interface**, or **More → Help** → **Tour of the interface**. The built-in help (help centre, tutorials, first steps) is described in § 10.
 4. From then on, the Grimoire (installed or not) opens straight on your campaign: your only one, or the last one opened on this device. To change: the **☰** menu → **Switch campaign**. A finished campaign the GM has **archived** is filed there under **Archived campaigns**: it stays readable ("Archived campaign" banner), but nothing can be written to it any more and it sends no notifications. If the administrator gave you the right to create campaigns, the **Create my campaign** button appears on that screen: you become the GM of the new campaign.
 
+### Practice campaign
+<!-- aide: essai -->
+
+(3.2) To discover the Grimoire without breaking anything: on the campaigns screen (the **☰** menu → **Switch campaign**; the offer is open there if you have no campaign yet, folded otherwise), **Try it risk-free**, then **Try as a player** or **Try as a GM**. The Grimoire prepares a practice campaign just for you: a sample character, an NPC (the innkeeper), a small map and a mock fight already under way.
+
+- A banner at the top of the screen guides you step by step (**Practice · step 2 of 6**): as a player the sheet, the dice, the fight, an NPC, the map; as a GM the NPC, the map, the fight, the GM screen, the sheet as the player sees it. **Go there** opens the right screen, **Done** ticks the step. In the practice campaign, the tour of the interface gives way to this guide.
+- At the end: **Delete practice** erases it in one go (after a confirmation; your real campaigns do not change), or **Keep it for later**. On the campaigns screen, the **Your practice campaign** card shows where you are, with **Resume practice** and **Delete practice**.
+- It stays private: nobody can be invited to it; it cannot be handed over, cloned, archived or shown in the showcase, and the administrator does not count it among active campaigns. One at a time, 5 MB of files, no AI paid by a shared key. The Grimoire never opens on it by itself: it keeps opening on your real campaign.
+
 ## 2. Finding your way: five spaces
 <!-- aide: dashboard -->
 
@@ -238,6 +247,7 @@ The **timeline** (3.1) keeps your sheet's story, change by change: the sheet's *
 - **Search**: anything else searches the campaign (NPCs, places, notes, rules); Enter opens the chosen result, **Shift+Enter** opens it alongside when the screen allows it.
 - Empty palette: your **recent** items and suggestions for the screen (on the sheet **Heal…**, **Damage…**, rests; in combat **Next turn** for whoever runs it; **Note…** in a session and in the shared lore), plus **Undo** and **Redo**.
 - With the keyboard: up and down arrows to choose, Enter to open, Esc to close; the number of results is announced to screen readers. On a phone, the palette opens as a bottom sheet, with the box near your thumb. A guest gets screens and search, without commands or dice.
+- **By voice** (3.2, off by default): with **Voice commands** turned on (Settings → Appearance), the microphone next to the field listens to one sentence ("roll one d twenty plus five") and writes it in the field as a command (`roll 1d20+5`). Nothing happens until you confirm with Enter or by tapping a result. See "Voice commands" (§ 8).
 
 | You type | What happens |
 | --- | --- |
@@ -386,6 +396,7 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - **Appearance**: theme (**Ledger**, **Night Ledger**, Automatic, or your character's; 3.0: themes are grouped into eight families, each with its own texture, fonts and ornaments, and every theme keeps its colour within it; the **Theme workshop** link, here or in Help, shows every button, card, gauge or banner in all eight families, by day and by candlelight), text size, density, **Distances** (**Follow the language**: feet in English, metres in French; **Feet**; **Metres**), animations, night mode, visible tabs.
 - **Appearance → Animations, Sounds, Vibrations, Light** (3.0): with **Animations: Normal**, the app moves a little, like paper and ink. Your hit points roll like a counter and the lost part stays red under the bar for a moment; on damage the banner shakes and glows red, on healing a green halo rises, on a long rest a candle goes out and lights again. A wiki card glides open into its page; a bottom sheet follows your finger (pull it down to close it). Each space has a small picture at the top of the screen (inn, path, town, forest, tower, tree) that glides as you scroll while the title fades and moves into the top bar. Long wiki entries start with an illuminated initial, and the ink "dries" when you save. Boxes are ticked with a quill stroke, the chosen tab slides like a drop. Every effect lasts less than half a second and never blocks a tap. 3.2: when you sign in, the card closes like a book cover; when you go from one campaign to another (**Switch campaign**), the screen folds then unfolds like a map. If the app takes more than a moment to open, a few runes are drawn with your campaign's latest quote (nothing at all when it opens quickly). **Reduced**: simple fades, nothing moves around; **None**: everything stays still (your device's "reduce motion" setting always wins). **Sounds** (off by default): besides dice, a turning page when a sheet opens, a quill when you save a note, a seal when you publish to the group; **Test** plays them. **Vibrations** (off by default, Android phones: iPhones do not allow them for websites): a short vibration on damage, healing, long rest (the "Your turn!" alert vibrates as before, without this setting). **Light**: with a mouse, golden glints (initials, rare items in the bag, cards) follow the pointer; on a phone, **Light follows the tilt of the phone** (off by default; an iPhone asks for your permission once).
 - **Appearance → One hand** (3.0): **One-hand mode on the phone** puts a round button at the bottom, under your thumb, above the spaces. Its action changes with the screen: **Roll dice** (the palette with `1d20`), **Heal or damage** on the sheet (the HP pad), **Note** in a session and in the shared lore, **Next turn** in combat for whoever runs it. **Long press** (or the small **⋯** button, or Shift+F10 on a keyboard): the other actions, including **Undo**. **Button side**: **Right hand** or **Left hand**. The button hides while you type or when a field scrolls under it (never in front of a field or the keyboard), and never appears on the table screen or on a computer; the header is a little shorter. The setting follows your account on all your devices.
+- **Appearance → Accessibility** (3.2): **Large targets (56 px)** and **Patterns as well as colors**; **Appearance → Voice commands**: the palette microphone. See "Accessibility" and "Voice commands" below.
 - **Appearance → World light, Animated background** (3.1): **Tint the interface with the in-game hour** (on by default, for this device); **Animated background**: **Automatic** (only if this device keeps up: measured on first display, otherwise the background stays still), **On** or **Off**. See “The living world” (§ 6).
 - **Dice look**: color, finish and numbers of your dice (seen by everyone on the table screen), animation and sound of your rolls.
 - **Privacy and sharing**: default visibility of your notes, what others see of your characters, dice statistics, consent for the campaign export (§ 3), **Your data** and **Delete my account** (below).
@@ -395,6 +406,34 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - **Sign-in security**: two-step verification and passkeys (below).
 - **API tokens**: so that a script or a bot of your group reads and writes on your behalf (below).
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
+
+### Accessibility
+<!-- aide: accessibilite -->
+
+(3.2) **Settings → Appearance → Accessibility**; these settings follow your account on all your devices.
+
+- **Large targets (56 px)**: every button, field, tab and box is at least 56 pixels (44 without this setting), by touch or with a mouse. The drawing of the map does not change.
+- **Patterns as well as colors** (color blindness): gauges (HP…) are solid when all is well, striped halfway, cross-hatched when low; a critical-hit die carries a star and a solid line, a critical miss a cross and a dashed line.
+- **Combat announcements** (screen reader, no setting): the start and end of the fight, each round, whose turn it is, "It's your turn, …" and changing HP ("Goblin loses 7 HP", "is down") are read politely, without cutting off what is being read. A combatant the GM hides is never announced.
+- **The map with a keyboard**: Tab to a token, Enter to select it, arrows to move it (Shift: five squares), Esc to let go. With the **Measure** tool, the arrows measure from the selected token (or yours) and the distance is read out; Enter starts again from the end. With the **Template**, the arrows move its origin (the center of a sphere), **R** rotates it by 15° (**Shift+R** the other way); Esc clears it. Screen readers find these keys in the map description.
+
+| Key (map) | Effect |
+| --- | --- |
+| Tab, then Enter | select a token |
+| Arrows (Shift: five squares) | move the token; with the ruler, measure; with the template, move it |
+| Enter (ruler) | start again from the end of the measure |
+| R, Shift+R (template) | rotate by 15° |
+| Esc | let go of the token, finish measuring or clear the template |
+
+### Voice commands
+<!-- aide: voix -->
+
+(3.2) Off by default. **Settings → Appearance → Voice commands** → **Speak a command in the palette (microphone)**: a warning explains what happens, **Turn on** confirms. From then on, the palette (Ctrl+K) has a microphone next to the field.
+
+- Tap the microphone and say your command: "roll one d twenty plus five", "damage five", "stealth check", "go to the map". Numbers spoken as words become digits. The sentence it heard is written in the field (`roll 1d20+5`) and the palette shows what it will do: **nothing happens until you confirm**, with Enter or by tapping a result; Esc closes without doing anything.
+- Speech is recognized **on your device only**, by your browser: it is never sent to an online service. If the browser can install this recognition, the **Install recognition on this device** button downloads it (a one-time download by the browser, only when you tap it).
+- If on-device recognition does not exist for your language, if the browser cannot do it, or if the microphone is not allowed, the microphone stays greyed out and the reason shows under the field; there is no fallback to an online service.
+- The setting follows your account; availability depends on each device. **Voice dictation** (Appearance), to dictate your notes and questions, is a separate setting, unchanged.
 
 ### Sign-in security: two-step verification and passkeys
 <!-- aide: settings/connexion -->

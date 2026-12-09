@@ -25,6 +25,10 @@ import { commandPreview, runCommand, rollDice, shownChar, writable } from '../vi
 import { results as searchResults, openSrd } from '../views/recherche.js';
 import { chercheur, urlRecherche } from '../views/_recherche.js';
 import { derive } from '../../../shared/rules/index.js';
+import { userPrefs } from './prefs.js';
+// 3.2 (lot 10, UX14) : commandes vocales (reconnaissance sur l'appareil seulement ; phrase montrée, puis confirmée)
+import { etatVoix, iconeEtatVoix, surEtatVoix, installerVoix, ecouterVoix } from './voix.js';
+import { versCommande } from './voix-logic.js';
 
 const recentKey = (ctx) => `gdg.pal.recent.${ctx.me?.id || 'anon'}.${ctx.cid}`;
 /** Écrans hors des onglets que la palette propose aussi (si le rôle les permet). */
@@ -39,20 +43,24 @@ export function openPalette(ctx, o = {}) {
   if (!ctx?.cid) return null;
   if (cur) { const i = input(); if (i) { if (o.q) { i.value = o.q; update(); } i.focus(); } return cur.s; }
   const canAct = writable(ctx);
+  const voix = userPrefs().voiceCommands === true; // coupées par défaut (Réglages › Apparence)
   const form = `<form class="${canAct ? 'esp-cmd ' : ''}pal-form" data-key="pal-form" role="search" aria-label="${th('pal.title')}" novalidate>
       <span class="esp-cmd-i pal-i" aria-hidden="true">${icon('search')}</span>
       <label class="sr" for="pal-q">${th('pal.label')}</label>
       <input id="pal-q" name="q" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-describedby="pal-count pal-keys"
         autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="${th(canAct ? 'pal.ph' : 'pal.phGuest')}" value="${esc(o.q || '')}" autofocus>
+      ${voix ? micHtml(etatVoix(), false) : ''}
       ${canAct ? `<button type="submit" class="btn primary sm">${th('espace.cmd.go')}</button>
       <button type="button" class="iconbtn sm" data-a="esp-cmd-help" aria-label="${th('espace.cmd.help')}" title="${th('espace.cmd.help')}">${icon('question')}</button>` : ''}
     </form>
+    ${voix ? `<div class="pal-voix" id="pal-voix" data-key="pal-voix">${voixBloc(etatVoix())}</div><p class="pal-voix-dit" id="pal-voix-dit" aria-live="polite"></p>` : ''}
     ${canAct ? '<p class="esp-cmd-prev pal-prev" id="esp-cmd-p-global" aria-live="polite"></p>' : ''}
     <p class="sr" id="pal-count" aria-live="polite" aria-atomic="true"></p>
     <div class="pal-list" id="pal-list" role="listbox" aria-label="${th('pal.results')}"></div>
     <p class="hint pal-keys" id="pal-keys"><kbd>↑</kbd> <kbd>↓</kbd> ${th('pal.k.move')} · <kbd>${th('wiki.search.enterKey')}</kbd> ${th('pal.k.open')} · <kbd>${th('pal.k.shift')}</kbd>+<kbd>${th('wiki.search.enterKey')}</kbd> ${th('pal.k.side')} · <kbd>${th('pal.k.esc')}</kbd> ${th('pal.k.close')}</p>`;
-  const s = sheet({ title: `${icon('search')} ${th('pal.title')}`, label: t('pal.title'), cls: 'pal-sheet', body: form, onClose: () => { if (cur?.s === s) cur = null; } });
+  const s = sheet({ title: `${icon('search')} ${th('pal.title')}`, label: t('pal.title'), cls: 'pal-sheet', body: form, onClose: () => { if (cur?.s === s) { finVoix(); cur = null; } } });
   cur = { s, ctx, q: null, items: [], sel: -1, seq: 0, found: [] };
+  if (voix) brancherVoix(s);
   const i = input();
   i.addEventListener('input', update);
   i.addEventListener('keydown', onKey);
@@ -71,6 +79,72 @@ export function openPalette(ctx, o = {}) {
 }
 
 const input = () => cur?.s?.el?.querySelector('#pal-q');
+
+// ------------------------------------------------------------ 3.2 (lot 10, UX14) : commandes vocales
+/** Bouton micro : actif seulement quand la reconnaissance est prête sur l'appareil ; sinon grisé (raison dessous). */
+function micHtml(e, on) {
+  const ok = e === 'available';
+  const lab = th(on ? 'voix.stop' : ok ? 'voix.dire' : 'voix.direGrise');
+  return `<button type="button" class="iconbtn sm pal-mic${on ? ' on' : ''}" data-voix="ecouter" aria-pressed="${on}" aria-label="${lab}" title="${lab}" aria-describedby="pal-voix"${ok ? '' : ' disabled'}>${icon('mic')}</button>`;
+}
+/** État de la reconnaissance (raison quand c'est grisé, bouton d'installation quand elle peut l'être). */
+function voixBloc(e) {
+  if (e === 'available') return `<p class="hint voix-etat sr" data-etat="available">${th('voix.etat.available')}</p>`;
+  const btn = e === 'downloadable' ? `<button type="button" class="btn block voix-inst" data-voix="installer">${icon('plus')}<span class="grow"><b>${th('voix.installer')}</b> <small>${th('voix.installerNote')}</small></span></button>` : '';
+  return `<p class="hint voix-etat" data-etat="${e}">${icon(iconeEtatVoix(e))} <span>${th('voix.etat.' + e)}</span></p>${btn}`;
+}
+function dit(msg) { const p = cur?.s?.el?.querySelector('#pal-voix-dit'); if (p) p.textContent = msg || ''; }
+function dessinerVoix() {
+  const el = cur?.s?.el;
+  if (!el) return;
+  const e = etatVoix();
+  const mic = el.querySelector('.pal-mic');
+  if (mic) { // en place : le focus reste sur le bouton
+    const on = !!cur.stop;
+    const lab = t(on ? 'voix.stop' : e === 'available' ? 'voix.dire' : 'voix.direGrise');
+    mic.disabled = e !== 'available';
+    mic.classList.toggle('on', on);
+    mic.setAttribute('aria-pressed', String(on));
+    mic.setAttribute('aria-label', lab);
+    mic.title = lab;
+  }
+  const b = el.querySelector('#pal-voix');
+  if (b) b.innerHTML = voixBloc(e);
+}
+function brancherVoix(s) {
+  cur.offVoix = surEtatVoix(() => dessinerVoix());
+  s.el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-voix]');
+    if (!b || b.disabled) return;
+    ev.preventDefault();
+    if (b.dataset.voix === 'installer') installerVoix(); // geste explicite : le navigateur télécharge la reconnaissance
+    else if (b.dataset.voix === 'ecouter') basculerEcoute();
+  });
+  dessinerVoix();
+}
+function finVoix() { try { cur?.stop?.(); } catch (e) { /* déjà arrêtée */ } cur?.offVoix?.(); }
+/** Écoute une phrase : elle devient le texte de la palette, MONTRÉ, et rien ne part avant Entrée (ou un résultat choisi). */
+function basculerEcoute() {
+  if (!cur) return;
+  if (cur.stop) { cur.stop(); return; }
+  const stop = ecouterVoix({
+    onTexte: (x) => {
+      const cmd = versCommande(x, getLang());
+      const i = input();
+      if (!i || !cmd) return;
+      i.value = cmd;
+      update();
+      i.focus();
+      dit(t('voix.entendu', { text: cmd }));
+    },
+    onErreur: (code) => dit(t(code === 'no-speech' ? 'voix.err.rien' : code === 'not-allowed' ? 'voix.err.micro' : code === 'aborted' ? 'voix.err.arret' : 'voix.err.autre')),
+    onFin: () => { if (cur) { cur.stop = null; dessinerVoix(); } },
+  });
+  if (!stop) { dit(t('voix.err.autre')); return; }
+  cur.stop = stop;
+  dessinerVoix();
+  dit(t('voix.ecoute'));
+}
 
 /** Contexte de l'analyse : écrans permis, droits, fiche affichée, écran courant, récents, pile d'annulation. */
 function envOf(ctx) {

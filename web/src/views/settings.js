@@ -8,6 +8,7 @@ import { hiddenSet, visibleSpaces } from '../core/spaces.js';
 import { viewLabel } from '../core/shell.js';
 import { ambient } from '../core/theme.js';
 import { setMe, setUserPrefs } from '../core/prefs.js';
+import { etatVoix, iconeEtatVoix, installerVoix, surEtatVoix } from '../core/voix.js'; // 3.2 (lot 10, UX14)
 import { signOut, views, app } from '../core/app.js';
 import { play } from '../core/sound.js';
 import { setVibrate, buzz } from '../core/motion.js'; // 3.0 (VP6) : vibrations
@@ -151,6 +152,7 @@ function apparence(ctx) {
       <p class="hint" data-key="atelier"><a href="#/atelier">${icon('brush')} ${th('atelier.lien')}</a> · ${th('atelier.lien.desc')}</p>`, 'a-theme')}
     ${sub(th('settings.textSize'), seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize'), 'a-text')}
     ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
+    ${sub(th('a11y.set.title'), `${check(ctx, 'bigTargets', p.bigTargets, t('a11y.set.big'), t('a11y.set.bigHint'))}${check(ctx, 'colorblind', p.colorblind, t('a11y.set.cb'), t('a11y.set.cbHint'))}<p class="hint">${th('a11y.set.hint')}</p>`, 'a-a11y')}
     ${sub(th('pouce.title'), `${check(ctx, 'oneHand', p.oneHand, t('pouce.on'), t('pouce.hint'))}<p class="hint">${th('pouce.side')}</p>${seg(ctx, 'oneHandSide', [['right', 'pouce.side.right'], ['left', 'pouce.side.left']], p.oneHandSide === 'left' ? 'left' : 'right', 'pouce.side')}`, 'a-onehand')}
     ${sub(th('hp.db.title'), `${check(ctx, 'beginner', p.beginner, t('hp.db.on'), t('hp.db.hint'))}`, 'a-beginner')}
     ${ctx.lang === 'fr' ? sub(th('settings.terms'), `${seg(ctx, 'termsStyle', [['bilingual', 'settings.terms.bilingual'], ['french', 'settings.terms.french'], ['english', 'settings.terms.english']], p.termsStyle || 'bilingual', 'settings.terms')}<p class="hint">${th('settings.termsHint')} <span class="ou-example" data-key="terms-ex">${ctx.term('Cunning Action', 'Ruse')}</span></p>`, 'a-terms') : ''}
@@ -159,11 +161,19 @@ function apparence(ctx) {
     ${sub(th('mvt.vibrate'), `<label class="check"><input type="checkbox" data-a="mvt-vibrate"${p.gestureVibrate ? ' checked' : ''}${canVibrate() ? '' : ' disabled'}><span>${th('mvt.vibrateOn')}<small>${th(canVibrate() ? 'mvt.vibrateHint' : 'mvt.vibrateNone')}</small></span></label>`, 'a-vibrate')}
     ${sub(th('mvt.light'), `<label class="check"><input type="checkbox" data-a="mvt-tilt"${p.tiltLight ? ' checked' : ''}><span>${th('mvt.tiltOn')}<small>${th(ctx.ui.tiltError || 'mvt.tiltHint')}</small></span></label>`, 'a-light')}
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
+    ${sub(th('voix.set.title'), `<label class="check"><input type="checkbox" data-a="voix-pref"${p.voiceCommands === true ? ' checked' : ''}><span>${th('voix.set.on')}<small>${th('voix.set.hint')}</small></span></label>${voixEtat(ctx, etatVoix())}`, 'a-voix')}
     ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')} ${th('mvt.motionHint')}</p>`, 'a-motion')}
     ${sub(th('fd.set.ambient'), `<label class="check"><input type="checkbox" data-a="ambient-toggle"${ambient() ? ' checked' : ''}><span>${th('fd.set.ambientOn')}<small>${th('fd.menu.nightHint')}</small></span></label>`, 'a-ambient')}
     ${sub(th('monde.set.light'), `<label class="check"><input type="checkbox" data-a="lm-teinte"${teinteVoulue() ? ' checked' : ''}><span>${th('monde.set.lightOn')}<small>${th('monde.set.lightHint')}</small></span></label>`, 'a-monde')}
     ${sub(th('monde.set.fond'), `${radios(ctx, 'lm-fond', FONDS.map((v) => [v, t('monde.set.fond.' + v)]), fondReglage(), t('monde.set.fond'), 'lm-fond')}<p class="hint">${th('monde.set.fondHint')}${fondLent() && fondReglage() === 'auto' ? ` ${th('monde.set.fondSlow')}` : ''}</p>`, 'a-fond')}
     ${ctx.cid ? sub(th('settings.tabs'), tabsBlock(ctx), 'a-tabs') : ''}`;
+}
+
+/** 3.2 (lot 10, UX14) : reconnaissance vocale sur cet appareil (raison quand c'est indisponible, installation sur un geste). */
+function voixEtat(ctx, e) {
+  const { th, icon } = ctx;
+  const btn = e === 'downloadable' ? `<button type="button" class="btn block voix-inst" data-a="voix-installer">${icon('plus')}<span class="grow"><b>${th('voix.installer')}</b> <small>${th('voix.installerNote')}</small></span></button>` : '';
+  return `<div class="voix-bloc" data-key="voix-etat"><p class="hint voix-etat" data-etat="${e}">${icon(iconeEtatVoix(e))} <span>${th('voix.etat.' + e)}</span></p>${btn}</div>`;
 }
 
 // ------------------------------------------------------------ Confidentialité et partage
@@ -786,6 +796,9 @@ async function saveSettings(ctx, patch, okKey = 'ui.saved') {
   return res;
 }
 
+// 3.2 (lot 10, UX14) : l'état de la reconnaissance sur l'appareil (vérifiée, installée) se redessine aussitôt
+surEtatVoix(() => app.render());
+
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'settings', scope: 'any', title: 'nav.settings', icon: 'gear', nav: true, order: 90, pinned: true };
 export default {
@@ -841,6 +854,14 @@ export default {
     'lm-teinte': (el) => setTeinteVoulue(el.checked),
     'lm-fond': (el, ctx) => { setFondReglage(el.value); ctx.render(); },
     'ou-color': (el) => setUserPrefs({ color: el.value }),
+    // 3.2 (lot 10, UX14) : commandes vocales, coupées par défaut ; l'avertissement passe avant l'activation
+    'voix-pref': async (el, ctx) => {
+      if (!el.checked) { setUserPrefs({ voiceCommands: false }); return; }
+      el.checked = false;
+      const ok = await ctx.confirm(ctx.t('voix.avert.text'), { title: ctx.t('voix.avert.title'), ok: ctx.t('voix.avert.ok'), careful: true });
+      if (ok) setUserPrefs({ voiceCommands: true }); else ctx.render();
+    },
+    'voix-installer': () => installerVoix(), // geste explicite : le navigateur télécharge la reconnaissance
     'tab-toggle': (el, ctx) => {
       const hidden = hiddenSet(ctx.prefs);
       if (el.checked) hidden.delete(el.dataset.id); else hidden.add(el.dataset.id);

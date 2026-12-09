@@ -14,7 +14,7 @@ import { api } from './api.js';
 import { store } from './store.js';
 import { ls, debounce } from './util.js';
 
-export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false, units: 'auto', oneHand: false, oneHandSide: 'right', beginner: false };
+export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false, units: 'auto', oneHand: false, oneHandSide: 'right', beginner: false, bigTargets: false, colorblind: false, voiceCommands: false };
 export const CAMPAIGN_DEFAULTS = { dashboard: null, activeCharacter: null };
 
 let me = null;
@@ -43,7 +43,7 @@ export function setUserPrefs(patch) {
   ls.set(uKey(), next);
   if (me) { me = { ...me, prefs: next }; api.patch('/api/me', { prefs: next }, { label: 'prefs', collapse: true }).catch(() => {}); }
   // l'écran de connexion reprend le dernier thème et l'affichage de l'appareil
-  ls.set('gdg.device', { theme: next.theme, textSize: next.textSize, density: next.density, motion: next.motion });
+  ls.set('gdg.device', { theme: next.theme, textSize: next.textSize, density: next.density, motion: next.motion, bigTargets: next.bigTargets, colorblind: next.colorblind });
   emit();
   return next;
 }

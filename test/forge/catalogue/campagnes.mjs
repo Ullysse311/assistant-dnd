@@ -270,6 +270,50 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.accessibilite',
+    titre: { fr: 'Accessibilité : grandes cibles de 56 px, couleurs doublées de motifs (3.2, UX9)' },
+    acteur: 'joueur',
+    etapes: [
+      'Réglages → Apparence → Accessibilité : coupées par défaut ; activer « Grandes cibles (56 px) »',
+      'Parcourir fiche, dés, combat, palette, réglages au téléphone : chaque cible fait au moins 56 px',
+      'Activer « Couleurs doublées de motifs » : jauges rayées ou quadrillées, dés critiques étoile et croix',
+      'Recharger : les réglages suivent le compte',
+    ],
+    attendu: 'Préférences du compte en booléens stricts (le serveur refuse tout autre valeur) ; rien ne change dans le dessin de la carte ; aucun constat QA9 sur les parcours lus (combat, carte, apparence)',
+    elements: [
+      'route:PATCH /me',
+      'ecran:settings',
+      'aide:accessibilite',
+    ],
+    verifie_par: [
+      'QA9',
+      'unit:test/server/bacasable.test.js',
+      'unit:test/web/accessibilite.test.js',
+      'e2e:test_accessibilite.py',
+    ],
+  },
+  {
+    id: 'campagnes.voix',
+    titre: { fr: 'Commandes vocales de la palette : reconnaissance sur l’appareil seulement, phrase montrée puis confirmée (3.2, UX14)' },
+    acteur: 'joueur',
+    etapes: [
+      'Réglages → Apparence → Commandes vocales : coupées par défaut ; les activer passe par un avertissement',
+      'Ctrl+K, micro, dire « lance deux d six plus trois » : la palette montre « lance 2d6+3 »',
+      'Confirmer par Entrée (ou Échap : rien ne se fait)',
+      'Reconnaissance à installer : bouton « Installer la reconnaissance sur cet appareil » ; indisponible : micro grisé avec la raison',
+    ],
+    attendu: 'Reconnaissance seulement avec processLocally (available) ; install() seulement sur le geste ; aucun repli en ligne ; rien ne s’exécute sans confirmation ; nombres en lettres FR/EN',
+    elements: [
+      'route:PATCH /me',
+      'ecran:settings',
+      'aide:voix',
+    ],
+    verifie_par: [
+      'unit:test/web/voix.test.js',
+      'e2e:test_voix.py',
+    ],
+  },
+  {
     id: 'campagnes.cycle-de-vie',
     titre: { fr: 'Cycle de vie : archiver, désarchiver, transférer, cloner, exporter avec accord' },
     acteur: 'mj',
@@ -361,6 +405,33 @@ export const cas = [
       'unit:test/server/couverture.test.js',
       'unit:test/shared/couverture.test.js',
       'e2e:test_couverture_livre.py',
+    ],
+  },
+  {
+    id: 'campagnes.essai',
+    titre: { fr: 'Premiers pas : campagne d’essai privée, guidée selon le rôle, supprimée d’un geste (3.2, UX7)' },
+    acteur: 'joueur',
+    etapes: [
+      'Depuis le hall, ouvrir une campagne d’essai en joueur ou en MJ (aucun droit de créer demandé)',
+      'Suivre le guide pas à pas (fiche, dés, combat, PNJ, carte ; ou PNJ, carte, combat, écran du MJ, fiche)',
+      'Supprimer l’essai d’un geste, puis en rouvrir un autre',
+    ],
+    attendu: 'Seul le compte la voit : ni invitation, ni transmission, ni copie, ni archive, ni vitrine (403 sandbox_private) ; '
+      + 'l’administration ne la compte pas comme campagne du serveur ; 5 Mo, aucune IA sur clé partagée, une à la fois (409), '
+      + 'quelques-unes par jour (429) ; supprimée, rien n’en reste (tables, index, fichiers sur le disque)',
+    elements: [
+      'route:GET /me/sandbox',
+      'route:POST /me/sandbox',
+      'route:DELETE /me/sandbox',
+      'route:PUT /campaigns/:cid/sandbox',
+      'ecran:campaigns',
+      'aide:essai',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/bacasable.test.js',
+      'e2e:test_premiers_pas.py',
     ],
   },
   {

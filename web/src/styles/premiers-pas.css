@@ -1,0 +1,28 @@
+/* 3.2 (lot 10, UX7) : campagne d'essai guidée. Hall (offre, essai en cours) et bandeau du guide dans l'en-tête. */
+.bac-hall { margin-top: 12px; }
+.wide-auth > .clist + .bac-hall, .wide-auth > .bac-hall { max-width: 100%; }
+.bac-hall h2, .bac-offer > summary { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1.15rem; }
+.bac-offer > summary { min-height: 44px; cursor: pointer; font-weight: 700; font-family: var(--font-title); }
+.bac-hall p { margin: 4px 0 8px; }
+.bac-hall .row { gap: 8px; flex-wrap: wrap; }
+.bac-roles .btn { flex: 1 1 12rem; }
+
+/* bandeau du guide : même gabarit que le bandeau de tour, trait de couleur et puces d'avancement */
+.bac-guide { background: var(--surface); color: var(--ink); border-left: 6px solid var(--ok, var(--brand)); }
+.bac-guide .tb-txt b { font-size: 1.05rem; }
+.bac-guide .tb-txt span { font-weight: 600; }
+.bac-guide .tb-main { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 800; }
+.bac-guide + .tb-turn { margin-top: 6px; }
+.bac-dots { display: flex; align-items: center; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.bac-guide .tb-txt > span { flex-basis: 100%; }
+/* faite : pleine ; en cours : contour épais ; à venir : contour fin (la forme dit l'état, pas seulement la couleur) */
+.bac-dots li { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+.bac-dots li.on { background: var(--ink); border-color: var(--ink); }
+.bac-dots li.cur { border: 3px solid var(--ink); }
+@media (max-width: 599px) {
+  /* téléphone : le guide reste lisible sans manger l'écran (titre court, consigne plus petite, boutons de 44 px) */
+  .bac-guide { padding: 6px 8px; }
+  .bac-guide .tb-txt b { font-size: .98rem; }
+  .bac-guide .tb-txt > span { font-size: .9rem; line-height: 1.3; }
+  .bac-guide .tb-acts { gap: 6px; }
+}

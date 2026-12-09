@@ -9,6 +9,7 @@ import { now } from '../lib/ids.js';
 import { AppError, bad, forbidden } from '../lib/errors.js';
 import { logAdmin } from '../lib/audit.js';
 import { parseJson } from '../db/index.js';
+import { refuserSiBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 import { lireIdentite, validerIdentite, PITCH_MAX } from '../../shared/identite.js';
 
 const CLE = 'instance.identity';
@@ -86,6 +87,7 @@ export function reglerVitrine(ctx, actor, input = {}) {
   if (!actor.isGm) throw forbidden('Réservé au MJ.');
   const all = liste(ctx);
   if (input.listed === true) {
+    refuserSiBac(ctx, actor.campaignId); // la campagne d'essai ne se présente jamais sur la page publique
     const pitch = String(input.pitch ?? '').trim();
     if (pitch.length > PITCH_MAX) throw bad(`Présentation trop longue : ${PITCH_MAX} caractères au plus.`, 'pitch_too_long');
     all[actor.campaignId] = { pitch, by: actor.userId, at: now() };

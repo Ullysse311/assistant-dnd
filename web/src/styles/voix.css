@@ -1,0 +1,21 @@
+/* Commandes vocales de la palette (3.2, lot 10, UX14) : micro dans le champ de la palette, état de la reconnaissance
+   sur l'appareil (raison quand c'est grisé, bouton d'installation), phrase entendue à confirmer. */
+.pal-form .pal-mic { flex: none; border: 1px solid var(--line); background: var(--surface); }
+.pal-form .pal-mic.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.pal-form .pal-mic:disabled { opacity: .5; cursor: not-allowed; }
+.voix-etat { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; }
+.voix-etat > span { flex: 1; min-width: 0; }
+.voix-etat > svg { flex: none; margin-top: 2px; }
+.pal-voix .voix-etat[data-etat="unavailable"], .pal-voix .voix-etat[data-etat="ancien"], .pal-voix .voix-etat[data-etat="absent"], .pal-voix .voix-etat[data-etat="bloque"] { color: var(--muted); }
+.pal-voix-dit { margin: 6px 0 0; font-weight: 600; }
+.pal-voix-dit:empty { display: none; }
+/* écoute en cours : un halo qui respire (rien si les animations sont réduites ou coupées) */
+@media (prefers-reduced-motion: no-preference) {
+  .pal-form .pal-mic.on { animation: voix-souffle 1.4s ease-in-out infinite; }
+}
+.pal-form .pal-mic.on:is([data-motion="none"] *, [data-motion="reduced"] *) { animation: none; }
+@keyframes voix-souffle { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--brand) 30%, transparent); } }
+/* bouton d'installation : un bouton-carte pleine largeur (le libellé voulu passe à la ligne sur un téléphone) */
+.voix-inst { margin-top: 8px; justify-content: flex-start; text-align: start; white-space: normal; }
+.voix-inst .grow { display: flex; flex-direction: column; gap: 2px; }
+.voix-inst small { font-weight: 400; font-size: var(--fs-1); color: var(--muted); }

@@ -26,7 +26,9 @@ export default {
     const inCombat = combat.order.some((c) => c.ownerId === ctx.me?.id);
     const head = `<div class="row between"><span class="pill brand">${th('soiree.combat.round', { n: combat.round })}</span><b class="so-wturn">${esc(cur ? th('soiree.combat.turnOf', { name: cur.name }) : th('soiree.combat.waiting'))}</b></div>`;
     const deck = !mine && !S.isGuest(ctx) ? onDeckFor(combat, ctx.me?.id) : null;
-    const yt = mine ? `<div class="so-yourturn so-small" role="alert"><b>${th('soiree.turn.banner')}</b><button type="button" class="btn so-endturn" data-a="wi-next">${icon('check')}<span>${th('soiree.turn.end')}</span></button></div>`
+    // 3.2 (lot 10, UX9) : plus d'alerte (assertive) ici : « C'est ton tour » est dit poliment par la région des annonces
+    // du combat (views/_combat-annonces.js) ; ce bloc reste un repère lisible
+    const yt = mine ? `<div class="so-yourturn so-small"><b>${th('soiree.turn.banner')}</b><button type="button" class="btn so-endturn" data-a="wi-next">${icon('check')}<span>${th('soiree.turn.end')}</span></button></div>`
       : deck ? `<p class="tb-wdeck">${icon('hourglassTurn')}<b>${th('table.deck.banner')}</b> <span class="muted">${esc(deck.name)}</span></p>` : '';
     const list = `<ol class="so-worder">${view.map((g) => {
       const on = g.members.some((m) => m.id === combat.turnId);
