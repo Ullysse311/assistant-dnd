@@ -13020,6 +13020,39 @@
                 "type": "null"
               }
             ]
+          },
+          "asset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "pattern": "^\\S*$"
+          },
+          "durationS": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ],
+            "pattern": "^$|^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*$",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "mime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "pattern": "^$|^\\s*[+-]?\\d+(?:\\.0*)?(?:[eE]\\+?\\d+)?\\s*$",
+            "minimum": 0
           }
         },
         "additionalProperties": {}
@@ -18183,6 +18216,22 @@
               "string",
               "number",
               "null"
+            ]
+          },
+          "between": {
+            "anyOf": [
+              {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ]
+              }
             ]
           }
         },
